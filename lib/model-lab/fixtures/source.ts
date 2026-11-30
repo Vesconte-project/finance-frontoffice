@@ -117,7 +117,7 @@ type World = {
   counter: number
 }
 
-const SET1_VALUES: ParamValues = { ...defaultValues(), model: ['logit', 'forest', 'gbm'], conf: [50, 55, 60], horizon: [5, 10, 20] }
+const SET1_VALUES: ParamValues = { ...defaultValues(), label: ['outperform'], model: ['logit', 'forest', 'gbm'], conf: [50, 55, 60], horizon: [5, 10, 20] }
 
 const isoDaysAgo = (days: number): string => daysAgoIso(days)
 

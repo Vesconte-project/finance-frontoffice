@@ -42,8 +42,6 @@ test('the home lists theses and opens one with its evidence', async ({ page }) =
 
 test('a first test goes from the composer to the run and on to a thesis', async ({ page }) => {
   await page.goto('/models/new')
-  await page.getByRole('button', { name: 'my whole watchlist' }).click()
-  await page.getByRole('button', { name: /^my stocks/ }).click()
 
   const run = page.getByRole('button', { name: /^Run test/ })
   await expect(run).toBeDisabled()
@@ -68,7 +66,7 @@ test('a first test goes from the composer to the run and on to a thesis', async 
 test('a failed run says what happened and that the cost came back', async ({ page }) => {
   await preview(page, 'run=fail')
   await page.goto('/models/new')
-  await page.getByRole('button', { name: 'my whole watchlist' }).click()
+  await page.getByRole('button', { name: 'my stocks', exact: true }).click()
   await page.getByRole('button', { name: /US stocks/ }).click()
   const run = page.getByRole('button', { name: /^Run test/ })
   await expect(run).toBeEnabled({ timeout: 10_000 })
