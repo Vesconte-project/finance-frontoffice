@@ -444,127 +444,6 @@
   color: var(--text-small);
 }
 
-/* ---- Locked: the list in silhouette, the offer on top ---- */
-
-.locked {
-  display: grid;
-  min-width: 0;
-}
-
-.locked > * {
-  grid-area: 1 / 1;
-}
-
-.ghostList {
-  margin: 0;
-  padding: 0;
-  border-top: 1px solid var(--line);
-  list-style: none;
-  pointer-events: none;
-  user-select: none;
-}
-
-.ghost {
-  display: grid;
-  grid-template-columns: 2.25rem minmax(0, 1fr) 3rem;
-  align-items: center;
-  gap: 1rem;
-  padding: 1.5rem 0.25rem;
-  border-bottom: 1px solid var(--line-soft);
-  animation: rise var(--motion-xslow) var(--motion-ease-soft) both;
-  animation-delay: calc(var(--i, 0) * 45ms);
-}
-
-@media (min-width: 720px) {
-  .ghost {
-    grid-template-columns: 3rem minmax(11rem, 1.1fr) minmax(0, 2fr) 4.5rem;
-    gap: 1.75rem;
-  }
-}
-
-.ghostBar {
-  display: block;
-  height: 0.625rem;
-  border-radius: 3px;
-  background: var(--line-soft);
-}
-
-.ghostParts {
-  display: none;
-}
-
-@media (min-width: 720px) {
-  .ghostParts {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 1.25rem;
-  }
-}
-
-.offer {
-  z-index: 1;
-  align-self: center;
-  justify-self: center;
-  display: grid;
-  justify-items: center;
-  gap: 0.75rem;
-  width: min(100% - 2rem, 27rem);
-  margin-block: 2rem;
-  padding: 1.75rem 1.5rem 1.5rem;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
-  text-align: center;
-  animation: rise var(--motion-xslow) var(--motion-ease-soft) 200ms both;
-}
-
-.offerIcon {
-  display: grid;
-  place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  color: var(--text);
-}
-
-.offerCount {
-  margin: 0.25rem 0 0;
-  font-family: var(--font-display);
-  font-size: 1.5rem;
-  font-weight: 500;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
-  color: var(--text);
-}
-
-.offerCount span {
-  font-family: var(--font-mono);
-}
-
-.offerText {
-  max-width: 22rem;
-  margin: 0;
-  font-size: 0.9rem;
-  line-height: 1.5;
-  color: var(--text-body);
-}
-
-.offerActions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-}
-
-.offerSignIn {
-  margin: 0.25rem 0 0;
-  font-size: 0.8rem;
-  color: var(--text-muted);
-}
-
-.offerSignIn a,
 .inlineLink {
   color: var(--text);
   text-decoration: underline;
@@ -1053,8 +932,6 @@
   .row::after,
   .row:hover::after,
   .fill,
-  .ghost,
-  .offer,
   .weight,
   .foldBody,
   .empty,

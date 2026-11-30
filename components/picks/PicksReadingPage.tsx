@@ -1,13 +1,35 @@
-import RetryButton from '@/components/ui/RetryButton'
+import type { ReactNode } from 'react'
 import Link from 'next/link'
 import PickCard from '@/components/picks/PickCard'
 import PickDisclosure from '@/components/picks/PickDisclosure'
-import PickLockedRows from '@/components/picks/PickLockedRows'
 import PickReadingRail from '@/components/picks/PickReadingRail'
 import { RankingsHeader, RankingsStage } from '@/components/picks/RankingsChrome'
+import { buttonClass } from '@/components/ui/Button'
+import PromptPanel from '@/components/ui/PromptPanel'
 import { resolveVisiblePicks } from '@/lib/picks-access'
-import { PICK_READING_CONTENT, PICK_SCORE_CAVEAT, formatSnapshotDate, type PickReadingKey } from '@/lib/picks-content'
+import { PICK_READING_CONTENT, PICK_READING_TO_SLUG, PICK_SCORE_CAVEAT, formatSnapshotDate, picksSignInHref, type PickReadingKey } from '@/lib/picks-content'
+import { stateCopy, type ResolvedStateCopy } from '@/lib/state-copy'
 import styles from './Rankings.module.css'
+
+const primary = buttonClass({ variant: 'primary', size: 'md' })
+const secondary = buttonClass({ variant: 'ghost', size: 'md' })
+
+/** A ranking with nothing to show this reader: the whole body is one page state. */
+function RankingState({ copy, actions }: { copy: ResolvedStateCopy; actions: ReactNode }) {
+  return (
+    <PromptPanel
+      surface="page"
+      headingLevel="h2"
+      status={copy.status}
+      statusLabel={copy.statusLabel}
+      title={copy.title}
+      description={copy.description}
+      section={copy.section}
+      note={copy.note}
+      actions={actions}
+    />
+  )
+}
 
 /**
  * The body of a ranking page, shared by the three routes. Every row gets the same card:
@@ -38,46 +60,70 @@ export default async function PicksReadingPage({ reading }: { reading: PickReadi
     />
   )
 
-  if (result.status === 'locked') return (
-    <RankingsStage seed={content.label}>
-      {head}
-      <div className={styles.empty}>
-        <h2 className={styles.emptyTitle}>This ranking requires Pro access</h2>
-        <p className={styles.emptyText}>Choose an account with Pro access to view this ranking.</p>
-        <Link href="/dashboard/research/synthetic" className="underline">
-          {result.tier === 'anonymous' ? 'Sign in to view account access' : 'View account and subscription'}
-        </Link>
-      </div>
-    </RankingsStage>
-  )
+  const list = { list: content.label }
 
-  if (result.status === 'unavailable') {
+  // Signed out, a locked ranking signs in and returns here; signed in, it opens
+  // the plans. Auth links are not prefetched: a prefetched auth redirect is a
+  // cross-origin request and fails.
+  if (result.status === 'locked') {
+    const signedOut = result.tier === 'anonymous'
+    const copy = stateCopy(signedOut ? 'picks.pro-only.signed-out' : 'picks.pro-only', list)
     return (
       <RankingsStage seed={content.label}>
         {head}
-        <div className={styles.empty} data-analytics-id={`picks_unavailable:${reading}`}>
-          <h2 className={styles.emptyTitle}>This ranking is temporarily unavailable</h2>
-          <p className={styles.emptyText}>The latest snapshot did not load. Nothing is wrong with your account.</p>
-          <RetryButton analyticsId="picks_unavailable_retry">Retry</RetryButton>
+        <RankingState
+          copy={copy}
+          actions={signedOut ? (
+            <>
+              <Link prefetch={false} href={picksSignInHref(reading)} className={primary}
+                data-analytics-event="auth_start" data-analytics-intent="sign_in">{copy.primary}</Link>
+              <Link href="/pricing" className={secondary}>{copy.secondary}</Link>
+            </>
+          ) : (
+            <>
+              <Link href="/pricing" className={primary}>{copy.primary}</Link>
+              <Link href="/picks/weekly" className={secondary}>{copy.secondary}</Link>
+            </>
+          )}
+        />
+      </RankingsStage>
+    )
+  }
+
+  if (result.status === 'unavailable') {
+    const copy = stateCopy('picks.failed', list)
+    return (
+      <RankingsStage seed={content.label}>
+        {head}
+        <div data-analytics-id={`picks_unavailable:${reading}`}>
+          <RankingState
+            copy={copy}
+            actions={(
+              <>
+                {/* Reopening the ranking renders it afresh (the route is dynamic).
+                    RetryButton's reserved message line would break the action row. */}
+                <Link prefetch={false} href={`/picks/${PICK_READING_TO_SLUG[reading]}`} className={primary}
+                  data-analytics-id="picks_unavailable_retry">{copy.primary}</Link>
+                <Link href="/picks/weekly" className={secondary}>{copy.secondary}</Link>
+              </>
+            )}
+          />
         </div>
       </RankingsStage>
     )
   }
 
   if (result.totalRanked === 0) {
+    const copy = stateCopy('picks.none-ranked')
     return (
       <RankingsStage seed={content.label}>
         {head}
-        <div className={styles.empty}>
-          <h2 className={styles.emptyTitle}>Nothing qualified for this ranking</h2>
-          <p className={styles.emptyText}>
-            Every tracked name was held back by the data floor or is not a company. That is a data problem, not an
-            empty market.
-          </p>
-        </div>
+        <RankingState copy={copy} actions={<Link href="/picks/weekly" className={primary}>{copy.primary}</Link>} />
       </RankingsStage>
     )
   }
+
+  const lockedRows = result.lockedCount > 0 ? stateCopy('picks.locked-rows', { count: result.totalRanked }) : null
 
   return (
     <RankingsStage seed={content.label}>
@@ -96,7 +142,20 @@ export default async function PicksReadingPage({ reading }: { reading: PickReadi
             </>
           ) : null}
 
-          <PickLockedRows lockedCount={result.lockedCount} totalRanked={result.totalRanked} tier={result.tier} />
+          {lockedRows ? (
+            <PromptPanel
+              surface="inline"
+              status={lockedRows.status}
+              statusLabel={lockedRows.statusLabel}
+              title={lockedRows.title}
+              description={lockedRows.description}
+              actions={(
+                <Link href="/pricing" data-analytics-id="picks_locked_pricing" className={buttonClass({ variant: 'primary', size: 'sm' })}>
+                  {lockedRows.primary}
+                </Link>
+              )}
+            />
+          ) : null}
         </div>
 
         <PickReadingRail reading={reading} filters={result.filters} />

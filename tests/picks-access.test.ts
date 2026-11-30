@@ -9,7 +9,7 @@ import {
   tierFor,
   type PickTier,
 } from '../lib/picks-access-rules'
-import { PICK_READING_KEYS, PICK_READING_TO_SLUG } from '../lib/picks-content'
+import { PICK_READING_KEYS, PICK_READING_TO_SLUG, picksSignInHref } from '../lib/picks-content'
 
 function readRepoFile(relativePath: string): string {
   return fs.readFileSync(path.join(process.cwd(), relativePath), 'utf8')
@@ -124,4 +124,20 @@ test('no client component reaches the gate or the raw ranking', () => {
 
   for (const root of roots) walk(root)
   assert.deepEqual(offenders, [])
+})
+
+test('a signed-out reader of a locked ranking signs in and comes back to it', () => {
+  assert.equal(picksSignInHref('longTerm'), '/sign-in?redirect_url=%2Fpicks%2Flong-term')
+  for (const reading of PICK_READING_KEYS) {
+    const back = new URLSearchParams(picksSignInHref(reading).split('?')[1]).get('redirect_url')
+    assert.equal(back, `/picks/${PICK_READING_TO_SLUG[reading]}`)
+  }
+  // Clerk's forceRedirectUrl outranks redirect_url, so the auth pages may only set a fallback.
+  for (const page of ['app/(auth)/sign-in/[[...sign-in]]/page.tsx', 'app/(auth)/sign-up/[[...sign-up]]/page.tsx']) {
+    assert.doesNotMatch(readRepoFile(page), /forceRedirectUrl/, page)
+    assert.match(readRepoFile(page), /fallbackRedirectUrl="\/dashboard"/, page)
+  }
+  const page = readRepoFile('components/picks/PicksReadingPage.tsx')
+  assert.match(page, /picksSignInHref\(reading\)/)
+  assert.doesNotMatch(page, /dashboard\/research\/synthetic/)
 })

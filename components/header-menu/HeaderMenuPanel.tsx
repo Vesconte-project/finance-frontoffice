@@ -42,7 +42,7 @@ export default function HeaderMenuPanel({
           className="site-header__dropgrid"
           style={{ ['--menu-tiles' as string]: String(menu.tiles.length) }}
         >
-          <HeaderMenuIntro eyebrow={menu.label} blurb={menu.blurb}>
+          <HeaderMenuIntro eyebrow={menu.label} blurb={menu.blurb} identity={menu.identity}>
             {intro ?? <HeaderMenuViewLink href={menu.href} onNavigate={onNavigate} />}
           </HeaderMenuIntro>
           {menu.tiles.map((tile) => (
@@ -57,17 +57,21 @@ export default function HeaderMenuPanel({
 export function HeaderMenuIntro({
   eyebrow,
   blurb,
+  identity,
   children,
 }: {
   eyebrow: string
-  blurb: string
+  blurb?: string
+  /** Who the account menu belongs to, in mono under the eyebrow. */
+  identity?: string
   children: ReactNode
 }) {
   return (
     <div className="site-header__tile site-header__tile--text">
       <div>
         <p className="site-header__tile-eyebrow">{eyebrow}</p>
-        <p className="site-header__tile-blurb">{blurb}</p>
+        {identity ? <p className="site-header__tile-identity" data-account-identity="">{identity}</p> : null}
+        {blurb ? <p className="site-header__tile-blurb">{blurb}</p> : null}
       </div>
       {children}
     </div>
@@ -90,10 +94,26 @@ export function HeaderMenuTile({
   tile: HeaderMenuTileData
   onNavigate: () => void
 }) {
+  // A described tile keeps the label as its name and the line as its description.
+  const descriptionId = tile.description ? `header-menu-tile-${tile.href.replace(/[^a-z0-9]+/gi, '-')}` : undefined
   return (
-    <Link href={tile.href} onClick={onNavigate} className="site-header__tile">
+    <Link
+      href={tile.href}
+      onClick={onNavigate}
+      className="site-header__tile"
+      aria-label={tile.description ? tile.label : undefined}
+      aria-describedby={descriptionId}
+      data-account-tile={tile.description ? '' : undefined}
+    >
       <span className="site-header__tile-media" aria-hidden="true" />
-      <span className="site-header__tile-label">{tile.label}</span>
+      <span className="site-header__tile-copy">
+        <span className="site-header__tile-label">{tile.label}</span>
+        {tile.description ? (
+          <span id={descriptionId} className="site-header__tile-description" data-tile-description="">
+            {tile.description}
+          </span>
+        ) : null}
+      </span>
       <ChevronRight className="site-header__tile-chevron size-4" aria-hidden="true" />
     </Link>
   )

@@ -1,0 +1,303 @@
+import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test, type Page } from '@playwright/test'
+import { clerk, clerkSetup } from '@clerk/testing/playwright'
+import { createClerkClient } from '@clerk/backend'
+
+/*
+ * The header's account menu, the Correlation menu, the removed Community route,
+ * the site 404 and the rankings' locked state.
+ *
+ * The signed-in part runs through a real Clerk Development session: the user is
+ * created for this file and deleted after it, and those tests skip without the
+ * Development key pair, as the rest of the signed-in browser QA does.
+ *
+ * PLAYWRIGHT_CAPTURE=1 also writes screenshots and the visible word count of
+ * each first viewport to test-results/header-account-menu/<NAV_CAPTURE_PHASE>.
+ * NAV_CAPTURE_PHASE=before captures main without asserting the new behaviour.
+ */
+const secretKey = process.env.CLERK_SECRET_KEY
+const signedInAvailable = Boolean(secretKey?.startsWith('sk_test_'))
+const capture = process.env.PLAYWRIGHT_CAPTURE === '1'
+const phase = process.env.NAV_CAPTURE_PHASE || 'after'
+const after = phase === 'after'
+const email = `vesconte-nav-${Date.now()}+clerk_test@example.com`
+let userId: string | null = null
+
+// One worker, in order: the capture appends to one words.json.
+test.describe.configure({ mode: 'default' })
+
+test.beforeAll(async () => {
+  if (!signedInAvailable) return
+  await clerkSetup()
+  const user = await createClerkClient({ secretKey }).users.createUser({ emailAddress: [email], skipPasswordRequirement: true })
+  userId = user.id
+})
+
+test.afterAll(async () => {
+  if (userId) await createClerkClient({ secretKey }).users.deleteUser(userId)
+})
+
+const VIEWPORTS = [
+  { name: 'desktop', width: 1440, height: 900 },
+  { name: 'mobile', width: 390, height: 844 },
+] as const
+const SCHEMES = ['light', 'dark'] as const
+
+const directory = join(process.cwd(), 'test-results', 'header-account-menu', phase)
+
+/** Words a reader can see in the first viewport: rendered text only, clipped to the screen. */
+function visibleWords(page: Page) {
+  return page.evaluate(() => {
+    let count = 0
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const parent = node.parentElement
+      const text = node.textContent?.trim()
+      if (!parent || !text) continue
+      if (parent.closest('script, style, noscript, nextjs-portal, [inert]')) continue
+      if (!parent.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+      const range = document.createRange()
+      range.selectNodeContents(node)
+      const onScreen = [...range.getClientRects()].some((rect) => rect.width > 0 && rect.height > 0
+        && rect.bottom > 0 && rect.top < window.innerHeight && rect.right > 0 && rect.left < window.innerWidth)
+      if (!onScreen) continue
+      count += text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length
+    }
+    return count
+  })
+}
+
+async function shot(page: Page, name: string) {
+  if (!capture) return
+  mkdirSync(directory, { recursive: true })
+  await page.screenshot({ path: join(directory, `${name}.png`) })
+  const file = join(directory, 'words.json')
+  const words = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) as Record<string, number> : {}
+  words[name] = await visibleWords(page)
+  writeFileSync(file, JSON.stringify(words, null, 2))
+}
+
+async function prepare(page: Page, viewport: (typeof VIEWPORTS)[number], colorScheme: (typeof SCHEMES)[number]) {
+  await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: viewport.width, height: viewport.height })
+}
+
+async function signIn(page: Page) {
+  await page.goto('/faq')
+  await clerk.signIn({ page, emailAddress: email })
+}
+
+async function openMenu(page: Page, name: RegExp | string) {
+  const trigger = page.locator('.site-header').getByRole('button', { name })
+  await expect(trigger).toBeVisible()
+  await trigger.click()
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+  const panel = page.locator('#site-header-menu')
+  await expect(panel).toHaveAttribute('aria-hidden', 'false')
+  // The panel opens with a max-height transition; reduced motion still runs it.
+  await page.waitForTimeout(600)
+  return panel
+}
+
+/** The ranking streams in after a skeleton: wait for its body, whichever state it is. */
+async function waitForRanking(page: Page) {
+  await page.waitForLoadState('networkidle')
+  await page.locator('main [data-prompt-panel], main ol[aria-label$="ranking"], main [class*="empty"]').first()
+    .waitFor({ state: 'visible', timeout: 20_000 })
+  await page.waitForTimeout(400)
+}
+
+/** Clerk resolves after hydration; until then the header holds an empty slot. */
+async function signedOutHeader(page: Page) {
+  const join = page.locator('.site-header').getByRole('link', { name: 'Join' })
+  if (after) await expect(join).toBeVisible({ timeout: 15_000 })
+  else await join.waitFor({ timeout: 8_000 }).catch(() => undefined) // main's 404 has no header
+}
+
+const hideDevOverlay = (page: Page) => page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' })
+
+function noConsoleErrors(page: Page) {
+  const errors: string[] = []
+  page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
+  return () => errors.filter((text) => !/Clerk has been loaded with development keys|status of 404/.test(text))
+}
+
+test.describe('signed in', () => {
+  test.skip(!signedInAvailable, 'The account menu needs the Development Clerk key pair.')
+
+  for (const viewport of VIEWPORTS) {
+    for (const colorScheme of SCHEMES) {
+      test(`account menu ${viewport.name} ${colorScheme}`, async ({ page }) => {
+        const errors = noConsoleErrors(page)
+        await prepare(page, viewport, colorScheme)
+        await signIn(page)
+        await page.goto('/picks/weekly')
+        await hideDevOverlay(page)
+
+        const panel = await openMenu(page, /^Account menu for /)
+        await shot(page, `account-${viewport.name}-${colorScheme}`)
+
+        if (after) {
+          await expect(panel.locator('[data-account-tile]')).toHaveCount(4)
+          for (const [label, href] of [
+            ['Watchlist', '/dashboard/watchlist'],
+            ['Research', '/dashboard/research'],
+            ['Alerts', '/models/alerts'],
+            ['Model Lab', '/models'],
+          ]) {
+            const tile = panel.getByRole('link', { name: label, exact: true })
+            await expect(tile).toHaveAttribute('href', href)
+            await expect(tile.locator('[data-tile-description]')).not.toBeEmpty()
+          }
+          await expect(panel.getByText('Community')).toHaveCount(0)
+          await expect(panel.locator('[data-account-identity]')).toHaveText(email)
+          await expect(panel.getByRole('button', { name: 'Manage account' })).toBeVisible()
+          await expect(panel.getByRole('button', { name: 'Sign out' })).toBeVisible()
+          expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+        }
+
+        await page.keyboard.press('Escape')
+        await expect(panel).toHaveAttribute('aria-hidden', 'true')
+        expect(errors()).toEqual([])
+      })
+    }
+  }
+
+  for (const colorScheme of SCHEMES) {
+    test(`the account trigger shows keyboard focus, ${colorScheme}`, async ({ page }) => {
+      await prepare(page, VIEWPORTS[0], colorScheme)
+      await signIn(page)
+      await page.goto('/picks/weekly')
+      await hideDevOverlay(page)
+      const trigger = page.locator('.site-header').getByRole('button', { name: /^Account menu for / })
+      await expect(trigger).toBeVisible()
+      // Tab onto the trigger from the control before it, so :focus-visible applies.
+      await page.locator('.site-header').getByRole('button', { name: 'Correlation' }).focus()
+      await page.keyboard.press('Tab')
+      await expect(trigger).toBeFocused()
+      if (capture) {
+        mkdirSync(directory, { recursive: true })
+        await page.locator('.site-header__bar').screenshot({ path: join(directory, `account-focus-${colorScheme}.png`) })
+      }
+      if (after) {
+        const ring = await trigger.locator('.site-header__account-avatar').evaluate((node) => getComputedStyle(node).outlineStyle)
+        expect(ring).toBe('solid')
+      }
+    })
+  }
+
+  for (const width of [320, 820, 1024]) {
+    test(`the signed-in header and account menu fit at ${width}px`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.setViewportSize({ width, height: 900 })
+      await signIn(page)
+      await page.goto('/picks/weekly')
+      await hideDevOverlay(page)
+      const trigger = page.locator('.site-header').getByRole('button', { name: /^Account menu for / })
+      await expect(trigger).toBeVisible()
+      const header = await trigger.evaluate((node) => node.getBoundingClientRect().right <= window.innerWidth)
+      await shot(page, `header-${width}-light`)
+      if (!after && !header) return // On main the trigger can sit past the right edge.
+      expect(header).toBe(true)
+      const panel = await openMenu(page, /^Account menu for /)
+      await shot(page, `account-${width}-light`)
+      if (after) {
+        await expect(panel.locator('[data-account-tile]')).toHaveCount(4)
+        const fits = await panel.evaluate((node) => {
+          const grid = node.firstElementChild!.getBoundingClientRect()
+          return grid.left >= 0 && grid.right <= window.innerWidth
+        })
+        expect(fits).toBe(true)
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+      }
+    })
+  }
+
+  test('the ticker menu lists the same account destinations', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await signIn(page)
+    await page.goto('/stocks/QAS')
+    await page.getByRole('button', { name: /menu/i }).first().click()
+    const account = page.getByRole('navigation', { name: 'Account' })
+    await shot(page, 'ticker-menu-mobile-light')
+    if (after) await expect(account.getByRole('link')).toHaveText(['Watchlist', 'Research', 'Alerts', 'Model Lab'])
+  })
+
+  for (const viewport of VIEWPORTS) {
+    for (const colorScheme of SCHEMES) {
+      test(`rankings, signed in, ${viewport.name} ${colorScheme}`, async ({ page }) => {
+        await prepare(page, viewport, colorScheme)
+        await signIn(page)
+        await page.goto('/picks/long-term')
+        await hideDevOverlay(page)
+        // Capture only: against the e2e stub a signed-in viewer's access read
+        // fails upstream and the route error boundary renders instead.
+        await page.waitForLoadState('networkidle')
+        await page.locator('main [data-prompt-panel], main h1, main h2').first().waitFor({ timeout: 20_000 })
+        await page.waitForTimeout(400)
+        await shot(page, `picks-signed-in-${viewport.name}-${colorScheme}`)
+      })
+    }
+  }
+})
+
+test.describe('signed out', () => {
+  for (const viewport of VIEWPORTS) {
+    for (const colorScheme of SCHEMES) {
+      test(`Correlation menu ${viewport.name} ${colorScheme}`, async ({ page }) => {
+        await prepare(page, viewport, colorScheme)
+        await page.goto('/picks/weekly')
+        await hideDevOverlay(page)
+        const panel = await openMenu(page, 'Correlation')
+        await shot(page, `correlation-${viewport.name}-${colorScheme}`)
+        if (after) {
+          const tiles = panel.locator('.site-header__tile:not(.site-header__tile--text)')
+          await expect(tiles).toHaveText(['Network', 'Signals'])
+          await expect(panel.locator('a[href="/markets"]')).toHaveCount(0)
+        }
+      })
+
+      test(`Community is gone and unknown pages get the 404, ${viewport.name} ${colorScheme}`, async ({ page }) => {
+        await prepare(page, viewport, colorScheme)
+        const community = await page.goto('/community')
+        await hideDevOverlay(page)
+        await signedOutHeader(page)
+        await shot(page, `community-${viewport.name}-${colorScheme}`)
+        if (after) expect(community?.status()).toBe(404)
+
+        const missing = await page.goto('/no-such-page')
+        await hideDevOverlay(page)
+        await signedOutHeader(page)
+        await shot(page, `not-found-${viewport.name}-${colorScheme}`)
+        if (after) {
+          expect(missing?.status()).toBe(404)
+          const prompt = page.locator('[data-prompt-panel]')
+          await expect(prompt).toHaveAttribute('data-surface', 'page')
+          await expect(page.getByRole('heading', { level: 1 })).toHaveText('This page doesn’t exist')
+          await expect(prompt.getByRole('link', { name: 'Go home' })).toHaveAttribute('href', '/')
+          // The site header is there, so search and the menus still work from a dead link.
+          await expect(page.locator('.site-header').getByRole('button', { name: 'Today' })).toBeVisible()
+        }
+      })
+
+      test(`rankings, signed out, ${viewport.name} ${colorScheme}`, async ({ page }) => {
+        await prepare(page, viewport, colorScheme)
+        await page.goto('/picks/long-term')
+        await hideDevOverlay(page)
+        await waitForRanking(page)
+        await signedOutHeader(page)
+        await shot(page, `picks-signed-out-${viewport.name}-${colorScheme}`)
+        if (after) {
+          const prompt = page.locator('main [data-prompt-panel]')
+          await expect(prompt).toHaveCount(1)
+          // Signed out, a locked ranking signs in and comes back to the same ranking.
+          if ((await prompt.getAttribute('data-status')) === 'locked') {
+            await expect(prompt.getByRole('link', { name: 'Sign in' }))
+              .toHaveAttribute('href', `/sign-in?redirect_url=${encodeURIComponent('/picks/long-term')}`)
+          }
+        }
+      })
+    }
+  }
+})

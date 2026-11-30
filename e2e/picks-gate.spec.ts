@@ -28,7 +28,7 @@ for (const reading of READINGS) {
     expect(response?.status()).toBe(200)
     await page.waitForLoadState('networkidle')
 
-    const lockedBlock = page.locator('[data-picks-locked]')
+    const lockedBlock = page.locator('main [data-prompt-panel][data-status="locked"]')
     if ((await lockedBlock.count()) === 0) {
       test.skip(true, 'ranking unavailable or empty; nothing to assert')
     }
@@ -43,7 +43,7 @@ for (const reading of READINGS) {
   })
 }
 
-test('the locked block advertises a count and the free surfaces, never a name', async ({ page }) => {
+test('the locked block advertises a count and the plans, never a name', async ({ page }) => {
   await page.goto('/picks/long-term')
   await page.waitForLoadState('networkidle')
 
@@ -51,16 +51,8 @@ test('the locked block advertises a count and the free surfaces, never a name', 
   if ((await locked.count()) === 0) test.skip(true, 'ranking unavailable')
 
   await expect(locked).toBeVisible()
-  await expect(page.getByRole('link', { name: /see plans/i })).toBeVisible()
-  await expect(page.getByRole('link', { name: /this week's free ranking/i })).toHaveAttribute('href', '/picks/weekly')
+  await expect(page.getByRole('link', { name: /see plans/i })).toHaveAttribute('href', '/pricing')
   await expect(page.locator('[data-pick-disclosure]')).toContainText('not personal advice')
-
-  // The placeholder rows must be decorative: no ticker text, and hidden from AT.
-  const placeholders = page.locator('ul[aria-hidden="true"] li')
-  expect(await placeholders.count()).toBeGreaterThan(0)
-  for (const text of await placeholders.allInnerTexts()) {
-    expect(text.trim()).toMatch(/^\d*$/)
-  }
 })
 
 test('the weekly ranking is public and never mislabels the market as a sector', async ({ page }) => {

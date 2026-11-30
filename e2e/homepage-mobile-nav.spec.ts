@@ -128,7 +128,7 @@ test('mobile Correlation opens the shared menu panel as a vertical list', async 
   const panel = page.locator('#site-header-menu')
   await expect(panel.locator('.site-header__tile--text')).toContainText('Correlation')
   const tiles = panel.locator('a.site-header__tile')
-  await expect(tiles).toHaveText(['Network', 'Pairs', 'Sectors', 'Signals'])
+  await expect(tiles).toHaveText(['Network', 'Signals'])
 
   // One column: every row starts at the same x and stacks downwards.
   const boxes = await tiles.evaluateAll((nodes) =>

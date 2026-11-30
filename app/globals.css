@@ -1732,11 +1732,15 @@ html[data-scroll-profile='operational'] .site-header[data-internal] .site-header
   border-radius: 6px;
 }
 .site-header[data-internal] .site-header__bar {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 520px) minmax(0, 1fr);
+  /* The search column gives way below ~1100px. Held at 520px, the two side
+     columns got ~150px each at 820px, and the signed-in cluster (Today,
+     Correlation, account: ~250px) pushed the account trigger off the screen. */
+  --site-header-search-max: min(520px, calc(100vw - 580px));
+  grid-template-columns: minmax(0, 1fr) minmax(0, var(--site-header-search-max)) minmax(0, 1fr);
 }
 .site-header[data-internal] .site-header__row [data-header-search] {
-  width: min(520px, 100%);
-  max-width: 520px;
+  width: min(var(--site-header-search-max, 520px), 100%);
+  max-width: var(--site-header-search-max, 520px);
   transition: max-width var(--chrome-dur) var(--chrome-ease);
 }
 .site-header[data-internal] .site-header__row [data-header-search] :is(input) {
@@ -1919,6 +1923,13 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
   .site-header__dropgrid .site-header__tile {
     min-height: 170px;
   }
+  /* Intro plus four account tiles: the intro takes the full row, so no tile
+     is left alone on the last one. */
+  .site-header__dropgrid:has([data-account-tile]) > .site-header__tile--text {
+    grid-column: 1 / -1;
+    min-height: 0;
+    gap: 16px;
+  }
 }
 /* Compact: the same panel and the same menus, laid out as a vertical list. The
    intro card leads; each destination is a full-width row. The panel scrolls
@@ -1975,6 +1986,16 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
   .site-header__dropgrid .site-header__tile-label {
     font-size: 19px;
     color: var(--text);
+  }
+  .site-header__dropgrid .site-header__tile[data-account-tile] {
+    min-height: 64px;
+    padding-block: 10px;
+  }
+  .site-header__dropgrid .site-header__tile-copy {
+    gap: 2px;
+  }
+  .site-header__dropgrid .site-header__tile-description {
+    font-size: 13px;
   }
   .site-header__tile-chevron {
     display: block;
@@ -2346,6 +2367,28 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
   letter-spacing: normal;
   color: var(--menu-tile-label, var(--content-primary));
 }
+.site-header__tile-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+/* What an account destination holds, in a few words under its label. */
+.site-header__tile-description {
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--text-muted);
+  transition: color 160ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .site-header__tile:hover .site-header__tile-description {
+    color: var(--text-body, var(--text));
+  }
+}
+.site-header__tile:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 /* text tile */
 .site-header__tile--text {
   justify-content: space-between;
@@ -2361,6 +2404,15 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--brand-spark);
+}
+.site-header__tile-identity {
+  margin-top: 10px;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text);
+  /* An email has no natural break; a long one ran off the card. */
+  overflow-wrap: anywhere;
 }
 .site-header__tile-blurb {
   margin-top: 10px;
@@ -2439,13 +2491,18 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
   transform: rotate(180deg);
 }
 .site-header__account[aria-expanded='true'] .site-header__account-avatar {
-  border-color: transparent;
+  border-color: var(--text);
   box-shadow: none;
 }
-.site-header__account:focus-visible {
+/* Keyboard focus rings the avatar, the visible part of the trigger. The
+   .site-header prefix outranks the site-wide :focus-visible ring further down,
+   which would otherwise draw a second ring around the whole trigger. */
+.site-header .site-header__account:focus-visible {
   outline: none;
 }
 .site-header__account:focus-visible .site-header__account-avatar {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
   box-shadow: none;
 }
 .site-header__account-avatar {

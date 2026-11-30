@@ -16,7 +16,6 @@
     "components/model-lab/ResultStates.tsx": 1,
     "components/model-lab/SetResults.tsx": 2,
     "components/model-lab/thesis/EvidenceTab.tsx": 2,
-    "components/picks/PickLockedRows.tsx": 1,
     "components/research/NativeComparison.tsx": 1,
     "components/stocks/financials/SalesFlowChapter.tsx": 1
   },
@@ -63,7 +62,6 @@
     "components/stocks/ownership/PriceStoryChapters.tsx": 4
   },
   "state-outside-catalog": {
-    "app/(app)/community/page.tsx": 2,
     "app/(app)/dashboard/page.tsx": 3,
     "app/(app)/dashboard/research/[id]/page.tsx": 2,
     "app/(app)/dashboard/watchlist/page.tsx": 3,
@@ -96,7 +94,6 @@
     "components/model-lab/RunProgress.tsx": 1,
     "components/model-lab/SetResults.tsx": 5,
     "components/model-lab/StockPicker.tsx": 2,
-    "components/picks/PicksReadingPage.tsx": 2,
     "components/picks/WeeklyCutPage.tsx": 3,
     "components/research/NativeComparison.tsx": 2,
     "components/research/RunAuditEvidence.tsx": 1,
@@ -113,7 +110,6 @@
     "components/ui/RouteErrorFallback.tsx": 2
   },
   "state-without-prompt-panel": {
-    "app/(app)/community/page.tsx": 1,
     "app/(app)/dashboard/page.tsx": 1,
     "app/(app)/dashboard/research/[id]/page.tsx": 1,
     "app/(app)/dashboard/watchlist/page.tsx": 1,
@@ -151,8 +147,6 @@
     "components/atlas/AtlasUpsell.tsx": 1,
     "components/model-lab/Problem.tsx": 1,
     "components/model-lab/ResultStates.tsx": 2,
-    "components/picks/PickLockedRows.tsx": 1,
-    "components/picks/PicksReadingPage.tsx": 1,
     "components/stocks/ResearchUnavailable.tsx": 2,
     "components/ui/DataTable.tsx": 1,
     "components/ui/EmptyState.tsx": 1,

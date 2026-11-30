@@ -35,8 +35,7 @@ export default function HeaderBar({ isHome }: { isHome: boolean }) {
 
   const menus = useMemo<HeaderMenuData[]>(() => {
     if (!isSignedIn) return HEADER_MENUS
-    const blurb = user?.primaryEmailAddress?.emailAddress ?? user?.username ?? 'Signed in.'
-    return [...HEADER_MENUS, accountMenu(blurb)]
+    return [...HEADER_MENUS, accountMenu(user?.primaryEmailAddress?.emailAddress ?? user?.username ?? undefined)]
   }, [isSignedIn, user])
 
   const { openKey, displayed, toggle, close } = useHeaderDisclosure({ menus, rowRef, panelRef })

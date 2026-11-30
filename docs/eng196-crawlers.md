@@ -3,8 +3,8 @@
 The sitemap and robots policy share `lib/crawl-policy.ts`. Index the canonical
 institutional pages (`/`, `/product`, `/pricing`, `/faq`, `/about`), `/markets`,
 the four public Picks landing pages (including their anonymous previews), and
-only `/stocks/{ticker}`. Community is an unavailable placeholder; redirect
-aliases, models/research, calendars and personal/authenticated pages are absent.
+only `/stocks/{ticker}`. Redirect aliases, models/research, calendars and
+personal/authenticated pages are absent.
 All ticker subpages, including events, ownership, relationships, signals and
 financials, and query variants are disallowed: the overview is the search entry
 point; detail views multiply backend work and add little discovery value.
