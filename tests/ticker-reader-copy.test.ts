@@ -1,54 +1,7 @@
 import assert from 'node:assert/strict'
-import fs from 'node:fs'
-import path from 'node:path'
 import test from 'node:test'
 import type * as TypeScript from 'typescript'
-
-// Tests compile to a temporary directory, so the compiler is loaded from the
-// repository explicitly.
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const ts = require(path.join(process.cwd(), 'node_modules', 'typescript')) as typeof TypeScript
-
-function readRepoFile(relativePath: string): string {
-  return fs.readFileSync(path.join(process.cwd(), relativePath), 'utf8')
-}
-
-function walk(relativeDir: string, pattern: RegExp): string[] {
-  const directory = path.join(process.cwd(), relativeDir)
-  return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const relativePath = path.join(relativeDir, entry.name)
-    if (entry.isDirectory()) return walk(relativePath, pattern)
-    return pattern.test(entry.name) ? [relativePath] : []
-  })
-}
-
-/**
- * Text a reader can see: JSX text and string literals, minus module specifiers
- * and the arguments of server-side logging calls.
- */
-function visibleStrings(relativePath: string): Array<{ text: string; line: number }> {
-  const source = ts.createSourceFile(relativePath, readRepoFile(relativePath), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
-  const found: Array<{ text: string; line: number }> = []
-  const isLogCall = (node: TypeScript.Node): boolean => {
-    for (let parent = node.parent; parent; parent = parent.parent) {
-      if (ts.isCallExpression(parent)) {
-        const callee = parent.expression.getText(source)
-        if (/^console\.|logStockPageEvent|logEvent|logger\./.test(callee)) return true
-      }
-    }
-    return false
-  }
-  const visit = (node: TypeScript.Node) => {
-    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node) || ts.isImportTypeNode(node) || ts.isLiteralTypeNode(node)) return
-    if (ts.isJsxText(node) || ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) {
-      const text = node.text.trim()
-      if (text && !isLogCall(node)) found.push({ text, line: source.getLineAndCharacterOfPosition(node.getStart()).line + 1 })
-    }
-    ts.forEachChild(node, visit)
-  }
-  visit(source)
-  return found
-}
+import { readRepoFile, ts, visibleStrings, walk } from './copy-scan'
 
 // StockInsightSummary is no longer rendered by any tab.
 const NOT_RENDERED = new Set(['components/stocks/StockInsightSummary.tsx'])

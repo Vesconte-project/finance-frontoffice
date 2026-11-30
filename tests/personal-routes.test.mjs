@@ -192,6 +192,7 @@ test('failed watchlist read renders an explicit unavailable state, without guess
     'lucide-react': { Loader2: () => null, RotateCcw: () => null, Star: () => null },
     '@/components/ui/Button': { buttonClass: () => '' }, '@/lib/utils': { cn: (...args) => args.join(' ') },
     '@/components/ui/Dialog': () => null, '@/components/ui/PromptPanel': () => null,
+    '@/lib/state-copy': load('lib/state-copy.ts', {}),
   }, {}, () => { throw Error('Unavailable state must not mutate') })
   const html = renderToStaticMarkup(React.createElement(button.default,
     { ticker: data.ticker, ...data.watchlist }))

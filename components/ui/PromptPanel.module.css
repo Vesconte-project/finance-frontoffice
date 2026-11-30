@@ -1,7 +1,12 @@
 /*
- * Account, plan and outcome prompts in the site's identity: a constellation
- * header like the homepage network, a status label, a Source Serif title and
- * numbered points in Plex Mono.
+ * Invite, locked, error and empty states in the site's identity: a
+ * constellation header like the homepage network, a status label, a title in
+ * the display face (Plex Sans, `--font-display`) and numbered points in Plex Mono.
+ *
+ * Three surfaces share one anatomy (status label, title, at most one sentence,
+ * actions): `dialog` fills the Dialog panel, `page` stands alone centred in the
+ * route, `inline` drops the constellation and takes the place of one block,
+ * centring its words in a reading column when the block is wide.
  *
  * Each status has its own signature, chosen to be told apart before reading
  * (colour, glyph shape, the state of the field and one motion), and always
@@ -135,6 +140,8 @@
 
 .glyph {
   display: block;
+  width: 20px;
+  height: 20px;
 }
 
 .badgeRing {
@@ -163,7 +170,8 @@
   animation: turn 700ms var(--ease) 300ms both;
 }
 
-.ticker {
+/* The ticker, or on a page without one the section, named beside the glyph. */
+.name {
   position: absolute;
   top: 64px;
   left: calc(50% + 34px);
@@ -174,6 +182,12 @@
   font-weight: 500;
   letter-spacing: 0.06em;
   animation: fade-in var(--reveal) ease-out 200ms both;
+}
+
+/* A section name reads as a label beside the glyph, like a ticker. */
+.name[data-kind='section'] {
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 
 .body {
@@ -214,10 +228,11 @@
   margin: 8px 0 0;
   padding-right: 24px;
   color: var(--text);
-  font-family: var(--font-display), serif;
+  font-family: var(--font-display), sans-serif;
   font-size: clamp(22px, 6cqi, 26px);
   font-weight: 500;
   line-height: 1.15;
+  text-wrap: balance;
   animation-delay: 180ms;
 }
 
@@ -278,13 +293,120 @@
   flex: 1 1 auto;
 }
 
-.note {
+.note,
+.reference {
   margin: 12px 0 0;
   color: var(--text-muted);
   font-family: var(--font-mono), monospace;
   font-size: 11px;
   letter-spacing: 0.04em;
   animation: fade-in var(--reveal) ease-out 520ms both;
+}
+
+/* Page: the route has nothing to show, so the panel stands alone in the gutter. */
+.page {
+  display: grid;
+  justify-items: center;
+  padding: clamp(24px, 8vh, 96px) 16px clamp(32px, 10vh, 120px);
+}
+
+.prompt[data-surface='page'] {
+  width: 100%;
+  max-width: 29rem;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.prompt[data-surface='page'][data-status='error'] {
+  border-color: color-mix(in srgb, var(--down) 40%, var(--line));
+}
+
+/*
+ * Inline: in place of the one block that could not render. No constellation;
+ * the glyph shrinks into the status row, and the panel keeps to its block.
+ */
+.prompt[data-surface='inline'] {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.prompt[data-surface='inline'][data-status='error'] {
+  border-color: color-mix(in srgb, var(--down) 40%, var(--line));
+  background: color-mix(in srgb, var(--down) 4%, var(--surface));
+}
+
+.prompt[data-surface='inline'] .body {
+  padding: 16px 20px 18px;
+}
+
+.prompt[data-surface='inline'] .status {
+  gap: 10px;
+  letter-spacing: 0.14em;
+}
+
+.prompt[data-surface='inline'] .badge {
+  position: relative;
+  top: auto;
+  left: auto;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  border-width: 1.5px;
+}
+
+.prompt[data-surface='inline'] .glyph {
+  width: 14px;
+  height: 14px;
+}
+
+.prompt[data-surface='inline'] .title {
+  margin-top: 10px;
+  padding-right: 0;
+  font-size: 18px;
+  line-height: 1.25;
+}
+
+.prompt[data-surface='inline'] .description {
+  margin-top: 6px;
+}
+
+.prompt[data-surface='inline'] .actions {
+  margin-top: 14px;
+}
+
+.prompt[data-surface='inline'] .actions > :first-child {
+  flex: 0 0 auto;
+}
+
+/*
+ * A wide block (a full-width tab or chapter) would leave the words hugging its
+ * left edge and the rest empty. From 40rem the block keeps its full width, but
+ * its content is centred in a reading column and the block gains some height,
+ * so it still reads as the block it replaces. Narrow blocks stay left-aligned.
+ */
+@container (min-width: 40rem) {
+  .prompt[data-surface='inline'] .body {
+    max-width: 34rem;
+    margin-inline: auto;
+    padding: 40px 32px 44px;
+    align-items: center;
+    text-align: center;
+  }
+
+  .prompt[data-surface='inline'] .status {
+    align-self: center;
+  }
+
+  .prompt[data-surface='inline'] .actions {
+    justify-content: center;
+  }
+}
+
+.reference {
+  font-variant-numeric: tabular-nums;
 }
 
 @keyframes draw {
@@ -363,13 +485,14 @@
   .badge,
   .badgeRing,
   .glyph,
-  .ticker,
+  .name,
   .status,
   .title,
   .description,
   .point,
   .actions,
   .note,
+  .reference,
   .prompt[data-status] .badge,
   .prompt[data-status] .badgeRing,
   .prompt[data-status] .glyph {

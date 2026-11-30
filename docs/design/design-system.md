@@ -28,6 +28,8 @@ The base palette above remains the only set of literal colours. `globals.css` de
 
 `app/layout.tsx` loads the vendored official IBM Plex Sans and IBM Plex Mono files through `next/font/local`, each at 400 and 500. `--font-display` resolves to Plex Sans: page and section headings, FAQ questions, the company name at the top of a company page, and the wordmark use it with slightly tight tracking (`-0.01em`). Interface copy and controls use Plex Sans. Tickers, prices, scores, and dates use Plex Mono. Numbers use tabular figures.
 
+No serif face is loaded. `--font-display` is Plex Sans everywhere, including the PromptPanel title and the Fundamentals card figures; a `serif` fallback in a stylesheet is never reached. Two stylesheets still name `'Source Serif 4'` directly (`components/atlas/AtlasExplorer.module.css` `.panelTitle`, `components/atlas/AtlasHelp.module.css` `.help h2`); because the face is not loaded, those headings render in the Georgia fallback. That is a known divergence to remove, not a second heading face.
+
 The only logo is “VESCONTE” in Plex Sans 500 uppercase, about 15 px, with `0.2em` letter spacing and `--text`. There is no separate symbol. Do not add the old initials or footer slash mark.
 
 ## Components
@@ -48,6 +50,46 @@ Absolute financial amounts use neutral ink marks in charts; signed changes may u
 **Scoped exception — Fundamentals measure colours.** The founder asked on 2026-11-09 for the Fundamentals tab to carry identity and read at a glance. Each chapter has one measure colour, matching the Financials flow: Revenue uses the theme accent (sales), Operating margin and Cash use `--up`, Debt uses the soft terracotta the flow uses for costs, and Dividends mix accent and up (`components/stocks/fundamentals/measures.ts`). The latest year carries the colour in full; earlier years are the colour mixed into a mid grey (never into the page, which turns it muddy on the dark background). The chapter heading is written in the colour (large text, 3:1 in both themes) and each chart panel has a lit top edge of it, fading from the left: colour on marks and hairlines, never on areas. Background washes were tried and rejected by the founder (they read as haze); the page stays a clean canvas. Each chart sits in a solid panel spanning the chapter's main column, and chapters are separated by a hairline instead of alternating bands. Fundamentals bars use the `slim` drawing: narrower, with a rounded data end and a wider-than-tall frame.
 
 A `LeadStat` names its figure above it at reading size (`label`) and finishes the sentence beside it (`context`), so the meaning is read with the number; the figure uses Plex Sans with proportional digits. Dates are there to answer a doubt, not to be read first: each chapter states them once, in a quiet `ChapterNote` at its foot. Cash and debt is a two-sided bar table, latest year on top: debt grows left of a centre line and cash right, with each amount written at its bar and net cash in its own column; the column heads name the marks, so there is no legend.
+
+## States
+
+`components/ui/PromptPanel.tsx` is the only way to show an invite, locked, error or empty state (founder decision, 2026-11-30). Do not build another empty, unavailable, unpublished or error component; if no surface fits, stop and ask.
+
+`BeingBuilt` (`components/stocks/research/BeingBuilt.tsx`) stays, with one use only (founder decision, 2026-11-30): the in-block placeholder for research data that has not arrived yet, in the block's final place on a research tab (as in Fundamentals). It is not a fifth status and never replaces PromptPanel: an invite, a locked feature, an error or an empty route or block is always a PromptPanel. Do not use it outside research blocks or extend it.
+
+| Status | Means | Signature |
+| --- | --- | --- |
+| `invite` | An account unlocks it | Accent, star, connected field, one ring leaves the glyph |
+| `locked` | A paid plan unlocks it | Accent, lock, quieter field, the lock settles |
+| `error` | Something failed | `--down`, warning glyph, broken edges, one shake |
+| `empty` | Nothing is wrong, there is nothing yet | Neutral grey, hourglass, unconnected nodes, the hourglass turns |
+
+The surface follows the trigger, never the mood:
+
+| Surface | Use it when | Shape | Heading |
+| --- | --- | --- | --- |
+| `dialog` | Only right after the reader did something that cannot complete (pressed the star signed out, a save failed). Never on page load. | Inside `Dialog`; constellation header with the ticker beside the glyph | `h2` |
+| `page` | The whole route has nothing to show this reader | Panel alone, centred in the page gutter, 29rem wide at most; constellation header with the ticker, or the section name ("Watchlist"), or nothing beside the glyph | `h1` |
+| `inline` | One block failed or is gated; the rest of the page works | In place of that block, at its width; no constellation, the glyph sits small in the status row. From 40rem of block width the words are centred in a 34rem reading column; narrower blocks stay left-aligned | `h3` |
+
+Anatomy, in order: status label, title, at most one sentence, actions, then the note or the error reference in small print. The title never repeats the status label, and the sentence never repeats either. A dialog closes with its ✕, so it never adds a second Close button. Numbered points are for `invite` and `locked` dialogs only. Reduced motion shows each finished picture without movement.
+
+Render order: loading, then error, then empty, then content. Loading keeps the content's shape (skeletons); it never shows an empty or error state. A missing value is never shown as 0. Filtered to nothing is an `empty` state whose action clears the filter.
+
+Every word a state shows lives in `lib/state-copy.ts`, one entry per state, with placeholders (`{ticker}`, `{count}`, `{list}`) that `stateCopy()` fills or refuses. The caller adds behaviour (links, retry), never words. The watchlist star's dialogs (`components/WatchlistButton.tsx`) use the catalog's short versions: on 2026-11-30 the founder replaced their earlier copy, which had been kept verbatim, with these. `/qa/states` draws every status on every surface from the catalog for review; it needs `STATE_GALLERY=true` and never runs on Vercel Production.
+
+## Copy
+
+Budgets, approved by the founder on 2026-11-30 as starting values to tune after review:
+
+- Page title: 4 words or fewer. No lede or intro paragraph under it by default.
+- Sentences: 20 words or fewer. Running prose: 40 words or fewer per screen.
+- Buttons: 1–3 words, a verb that says what happens.
+- PromptPanel: status label 1–2 words; title 2–6 words, no final punctuation; at most one sentence of 14 words or fewer; one verb button plus at most one secondary; note 5 words or fewer.
+
+Never describe the page, the product's history, how it was built, or why data is missing. Banned on screen: internal terms (scorecard readings, platform, cron, fixtures, rebuilt, bolted, backend, pipeline, endpoint, dataset, canonical, ticket ids) and self-justification ("rather than", "stand behind", "we do not"). States never say sorry, please or oops, never use exclamation marks, never promise ("soon", "coming") and never talk about "we".
+
+`tests/site-copy-lint.test.ts` enforces this over every `.tsx` file in `app/` and `components/`: the banned phrases, sentence and prose length, page titles, ledes, button labels, state wording outside the catalog, legacy state components (`EmptyState`, `RouteErrorFallback`, `ResearchUnavailable` and the like) and PromptPanel copy written in place. Pages that already broke a rule when the lint arrived are counted in `tests/fixtures/copy-lint-baseline.json`; a file may not get worse, and a fix lowers its count in the same change. The catalog itself has no baseline: every entry must fit the budgets exactly.
 
 ## Accessibility and implementation
 

@@ -29,6 +29,8 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     await page.setViewportSize(viewport)
     await page.goto('/stocks/FXA1/relationships')
     const orbit = page.locator('[data-relationship-orbit]')
+    // A streamed chunk briefly holds a second copy until React swaps it in.
+    await expect(orbit).toHaveCount(1)
     await expect(orbit).toBeVisible()
     const plot = orbit.locator(`[data-chart-variant="${viewport.width >= 900 ? 'wide' : 'compact'}"]`)
     await expect(plot.getByRole('link')).toHaveCount(5)
@@ -71,6 +73,8 @@ test('reduced motion draws the orbit at rest', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/stocks/FXA1/relationships')
   const orbit = page.locator('[data-relationship-orbit]')
+  // A streamed chunk briefly holds a second copy until React swaps it in.
+  await expect(orbit).toHaveCount(1)
   await expect(orbit).toBeVisible()
   const animation = await orbit.locator('[data-chart-variant="wide"] svg path').first().evaluate((node) => getComputedStyle(node).animationName)
   expect(animation).toBe('none')
@@ -81,6 +85,8 @@ test.describe('on a phone', () => {
 
   test('a tap reads a company over the orbit, a second tap opens it', async ({ page }) => {
     await page.goto('/stocks/FXA1/relationships')
+    // A streamed chunk briefly holds a second copy until React swaps it in.
+    await expect(page.locator('[data-relationship-orbit]')).toHaveCount(1)
     const plot = page.locator('[data-relationship-orbit] [data-chart-variant="compact"]')
     const first = plot.getByRole('link').first()
     const symbol = (await first.textContent())?.trim() ?? ''

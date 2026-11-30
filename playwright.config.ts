@@ -24,6 +24,8 @@ const appServerEnv = {
   BACKEND_BASE_URL: stubBaseUrl,
   NEXT_PUBLIC_CLERK_KEYLESS_DISABLED: 'true',
   MODEL_LAB_FIXTURES: 'true',
+  // The PromptPanel state gallery at /qa/states (never on Vercel Production).
+  STATE_GALLERY: 'true',
 }
 
 const appServer = useProductionServer

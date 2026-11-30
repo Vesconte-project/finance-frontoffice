@@ -1,0 +1,236 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import test from 'node:test'
+import { stateGalleryEnabled } from '../lib/qa/state-gallery'
+import { STATE_COPY, stateCopy, type StateCopy, type StateId } from '../lib/state-copy'
+import { isProse, readRepoFile, scanCopy, sentences, walk, words, type FileCopy } from './copy-scan'
+
+/*
+ * Site-wide copy lint: the founder's copy budgets of 2026-11-30, the banned
+ * phrases, and the rule that every invite, locked, error and empty state is a
+ * PromptPanel whose words come from lib/state-copy.ts.
+ * The rules are written out in docs/design/design-system.md, "Copy" and "States".
+ *
+ * Offences that were already on main when the lint arrived are counted per file
+ * in tests/fixtures/copy-lint-baseline.json. A file may never have more than its
+ * baseline; when a page is fixed, lower its count (or remove it) in the same
+ * change. Set COPY_LINT_REPORT=<path> to write every finding as JSON.
+ */
+
+// Internal and self-justifying language (decision 1): never on screen.
+const INTERNAL = /\b(scorecard readings?|platform|cron|fixtures?|rebuilt|rebuilding|bolted( onto)?|rather than|stand behind|we do not|we don['’]t|canonical|payload|endpoints?|dataset|pipeline|backend|finance-backend|ENG-\d+|REQ-\d+)\b/i
+// Apology and filler: never anywhere.
+const APOLOGY = /\b(sorry|oops|uh-oh|unfortunately|please)\b/i
+// Words that mean a state is being drawn: they belong in the catalog only.
+const STATE_SIGNS = /\b(did(n['’]t| not) (load|arrive|finish)|could(n['’]t| not) (load|be loaded|update|reach|read|finish)|(temporarily |currently )?unavailable|not available|failed to load|went wrong|unexpected error|no (results|data|matches) (yet|found)|nothing (yet|here|saved)|not (published|ready|open) yet)\b/i
+// A component that draws a state of its own instead of PromptPanel.
+const STATE_COMPONENT = /(Empty|Unavailable|Unpublished|Locked|Problem|Upsell|Callout|Error(State|Fallback|Page|Panel))/
+const ALLOWED_STATE_COMPONENTS = new Set(['PromptPanel', 'BeingBuilt', 'BeingBuiltBadge'])
+// The legacy state components; importing one builds a state without PromptPanel.
+const STATE_IMPORTS = /\/(EmptyState|RouteErrorFallback|ResearchUnavailable|PremiumPreviewCallout|AtlasUpsell|PickLockedRows|Problem|LifecycleUnavailable)$/
+
+const SENTENCE_WORDS = 20
+const PROSE_WORDS = 40
+const TITLE_WORDS = 4
+const BUTTON_WORDS = 3
+
+const BASELINE_PATH = 'tests/fixtures/copy-lint-baseline.json'
+
+// Files that are not seen by readers, or are already covered elsewhere.
+const NOT_SCANNED = [
+  /^app\/api\//,
+  /^app\/.*\/(route|sitemap|robots|manifest|opengraph-image|icon)\.tsx?$/,
+  /\.test\.tsx?$/,
+]
+
+export const SCANNED = [...walk('app', /\.tsx$/), ...walk('components', /\.tsx$/)]
+  .filter((file) => !NOT_SCANNED.some((pattern) => pattern.test(file)))
+  .sort()
+
+type Finding = { rule: string; file: string; line: number; text: string }
+
+function lintFile(copy: FileCopy): Finding[] {
+  const findings: Finding[] = []
+  const add = (rule: string, line: number, text: string) => findings.push({ rule, file: copy.file, line, text: text.slice(0, 120) })
+  const prose = copy.strings.filter(isProse)
+
+  for (const entry of prose) {
+    if (INTERNAL.test(entry.text)) add('internal-language', entry.line, entry.text)
+    if (APOLOGY.test(entry.text)) add('apology', entry.line, entry.text)
+    // A one-word marker in a value cell ("Unavailable") is a missing value, not a state.
+    if (STATE_SIGNS.test(entry.text) && words(entry.text).length > 1) add('state-outside-catalog', entry.line, entry.text)
+    const long = sentences(entry.text).find((sentence) => words(sentence).length > SENTENCE_WORDS)
+    if (long) add('sentence-over-20-words', entry.line, long)
+    if (words(entry.text).length > PROSE_WORDS && sentences(entry.text).length > 1) add('prose-over-40-words', entry.line, entry.text)
+  }
+  for (const title of copy.pageTitles) {
+    if (words(title.text).length > TITLE_WORDS) add('page-title-over-4-words', title.line, title.text)
+  }
+  for (const lede of copy.ledes) add('page-lede', lede.line, lede.text)
+  for (const button of copy.buttons) {
+    if (words(button.text).length > BUTTON_WORDS) add('button-over-3-words', button.line, button.text)
+  }
+  for (const specifier of copy.imports) {
+    if (STATE_IMPORTS.test(specifier)) add('state-without-prompt-panel', 0, `imports ${specifier}`)
+  }
+  for (const component of copy.components) {
+    if (STATE_COMPONENT.test(component.name) && !ALLOWED_STATE_COMPONENTS.has(component.name)) add('state-without-prompt-panel', component.line, `declares ${component.name}`)
+  }
+  if (copy.promptPanels.length > 0 && !copy.imports.includes('@/lib/state-copy')) {
+    for (const line of copy.promptPanels) add('prompt-panel-copy-outside-catalog', line, 'PromptPanel copy is written in place')
+  }
+  return findings
+}
+
+export function lintSite(files: readonly string[] = SCANNED): Finding[] {
+  return files.flatMap((file) => lintFile(scanCopy(file)))
+}
+
+type Baseline = Record<string, Record<string, number>>
+
+function countByRuleAndFile(findings: readonly Finding[]): Baseline {
+  const counts: Baseline = {}
+  for (const finding of findings) {
+    counts[finding.rule] ??= {}
+    counts[finding.rule][finding.file] = (counts[finding.rule][finding.file] ?? 0) + 1
+  }
+  return counts
+}
+
+const findings = lintSite()
+
+if (process.env.COPY_LINT_REPORT) {
+  fs.mkdirSync(path.dirname(process.env.COPY_LINT_REPORT), { recursive: true })
+  fs.writeFileSync(process.env.COPY_LINT_REPORT, JSON.stringify({ counts: countByRuleAndFile(findings), findings }, null, 2))
+}
+
+test('no page adds copy that breaks the budgets, the banned phrases or the state rule', () => {
+  const baseline = JSON.parse(readRepoFile(BASELINE_PATH)) as Baseline
+  const counts = countByRuleAndFile(findings)
+  const over: string[] = []
+  const under: string[] = []
+  for (const rule of new Set([...Object.keys(counts), ...Object.keys(baseline)])) {
+    for (const file of new Set([...Object.keys(counts[rule] ?? {}), ...Object.keys(baseline[rule] ?? {})])) {
+      const now = counts[rule]?.[file] ?? 0
+      const allowed = baseline[rule]?.[file] ?? 0
+      if (now > allowed) {
+        const examples = findings.filter((finding) => finding.rule === rule && finding.file === file).map((finding) => `  ${file}:${finding.line} ${finding.text}`)
+        over.push(`${rule}: ${file} has ${now}, baseline ${allowed}\n${examples.join('\n')}`)
+      }
+      if (now < allowed) under.push(`${rule}: ${file} has ${now}, baseline ${allowed}`)
+    }
+  }
+  assert.deepEqual(over, [], 'new copy offences (fix the copy; see docs/design/design-system.md, "Copy")')
+  assert.deepEqual(under, [], `fixed offences: lower ${BASELINE_PATH} to match`)
+})
+
+test('the lint sees the offences it is meant to catch', () => {
+  assert.ok(INTERNAL.test('Rebuilt on the scorecard readings rather than bolted onto the old screener'))
+  assert.ok(INTERNAL.test('numbers we do not stand behind') && INTERNAL.test('the cron job'))
+  assert.ok(APOLOGY.test('Sorry, please try again') && APOLOGY.test('Oops'))
+  assert.ok(STATE_SIGNS.test('Watchlist is temporarily unavailable') && STATE_SIGNS.test('AAPL did not load'))
+  assert.ok(STATE_SIGNS.test('Signals are not published yet'))
+  assert.ok(!STATE_SIGNS.test('Being built') && !INTERNAL.test('Revenue grew 12% in 2025'))
+  assert.equal(words('Save {ticker} to your watchlist').length, 5)
+  assert.deepEqual(sentences('One short one. Two words.'), ['One short one.', 'Two words.'])
+  assert.ok(STATE_COMPONENT.test('EmptyState') && STATE_COMPONENT.test('UnpublishedPage') && STATE_COMPONENT.test('ResearchUnavailable'))
+  assert.ok(!STATE_COMPONENT.test('PromptPanel'))
+  // Every rule fires on a file built to break it.
+  const rules = new Set(lintSite(['tests/fixtures/copy-lint-offender.tsx']).map((finding) => finding.rule))
+  for (const rule of [
+    'internal-language', 'apology', 'state-outside-catalog', 'sentence-over-20-words', 'prose-over-40-words',
+    'page-title-over-4-words', 'page-lede', 'button-over-3-words', 'state-without-prompt-panel', 'prompt-panel-copy-outside-catalog',
+  ]) assert.ok(rules.has(rule), `${rule} does not fire on the offender fixture`)
+})
+
+test('the lint covers every page and component, and the catalog stays clean', () => {
+  for (const file of ['app/(app)/dashboard/watchlist/page.tsx', 'app/(marketing)/pricing/page.tsx', 'components/ui/PromptPanel.tsx', 'components/WatchlistButton.tsx', 'app/(app)/qa/states/page.tsx']) {
+    assert.ok(SCANNED.includes(file), `${file} is not scanned`)
+  }
+  assert.equal(SCANNED.some((file) => file.startsWith('app/api/')), false)
+  // The gallery and the component render only catalog words.
+  assert.deepEqual(findings.filter((finding) => finding.file.includes('/qa/states/') || finding.file === 'components/ui/PromptPanel.tsx'), [])
+})
+
+/* The catalog: every state's words, held to the PromptPanel budgets exactly. */
+
+const entries = Object.entries(STATE_COPY) as Array<[StateId, StateCopy]>
+const shown = (entry: StateCopy) => [entry.statusLabel, entry.title, entry.description, entry.primary, entry.secondary, entry.note].filter((text): text is string => Boolean(text))
+
+test('every state fits the PromptPanel budgets', () => {
+  const problems: string[] = []
+  const check = (id: string, ok: boolean, message: string) => { if (!ok) problems.push(`${id}: ${message}`) }
+  for (const [id, entry] of entries) {
+    const label = words(entry.statusLabel).length
+    check(id, label >= 1 && label <= 2, `status label "${entry.statusLabel}" is ${label} words (1–2)`)
+    const title = words(entry.title).length
+    check(id, title >= 2 && title <= 6, `title "${entry.title}" is ${title} words (2–6)`)
+    check(id, !/[.!?:;]$/.test(entry.title), `title "${entry.title}" ends with punctuation`)
+    if (entry.description !== undefined) {
+      check(id, sentences(entry.description).length === 1, `description "${entry.description}" is more than one sentence`)
+      check(id, words(entry.description).length <= 14, `description "${entry.description}" is over 14 words`)
+      check(id, words(entry.description).join(' ').toLowerCase() !== words(entry.title).join(' ').toLowerCase(), 'description repeats the title')
+    }
+    for (const action of [entry.primary, entry.secondary].filter((text): text is string => Boolean(text))) {
+      const count = words(action).length
+      check(id, count >= 1 && count <= 3, `action "${action}" is ${count} words (1–3)`)
+      check(id, !/[.!?]$/.test(action), `action "${action}" ends with punctuation`)
+      check(id, !/^(ok|yes|no|submit|go|click here|learn more)$/i.test(action), `action "${action}" does not say what happens`)
+    }
+    if (entry.note !== undefined) {
+      check(id, words(entry.note).length <= 5, `note "${entry.note}" is over 5 words`)
+      check(id, entry.status === 'invite' || entry.status === 'locked', 'only invite and locked states carry a note')
+    }
+    for (const text of shown(entry)) {
+      check(id, !INTERNAL.test(text), `"${text}" uses internal language`)
+      check(id, !APOLOGY.test(text), `"${text}" apologises`)
+      check(id, !text.includes('!'), `"${text}" has an exclamation mark`)
+      check(id, !/\bwe\b/i.test(text), `"${text}" talks about us`)
+      check(id, !/\b(soon|coming|because|so that|in case|this page shows|below|above)\b/i.test(text), `"${text}" explains or promises`)
+    }
+    if (entry.status === 'error') check(id, !entry.note, 'an error carries no note')
+    if (entry.surface === 'dialog') check(id, entry.secondary !== 'Close', 'a dialog closes with its ✕; no second Close button')
+    check(id, !words(entry.title).join(' ').toLowerCase().includes(words(entry.statusLabel).join(' ').toLowerCase()), `title "${entry.title}" repeats the status label`)
+    if (entry.description !== undefined) check(id, !entry.description.toLowerCase().includes(entry.statusLabel.toLowerCase()), `description repeats the status label "${entry.statusLabel}"`)
+  }
+  assert.deepEqual(problems, [])
+})
+
+test('the catalog has one entry for every status on every surface', () => {
+  for (const surface of ['dialog', 'page', 'inline'] as const) {
+    for (const status of ['invite', 'locked', 'error', 'empty'] as const) {
+      assert.ok(entries.some(([, entry]) => entry.surface === surface && entry.status === status), `${surface}/${status} has no entry`)
+    }
+  }
+})
+
+test('placeholders are filled, and a missing value throws instead of printing a brace', () => {
+  assert.equal(stateCopy('watchlist.save.signed-out', { ticker: 'AAPL' }).title, 'Save AAPL to your watchlist')
+  assert.equal(stateCopy('picks.locked-rows', { count: 120 }).title, '120 companies ranked')
+  assert.throws(() => stateCopy('research.failed'), /\{ticker\}/)
+  for (const [id] of entries) {
+    const copy = stateCopy(id, { ticker: 'AAPL', count: 3, list: 'Income' })
+    for (const text of [copy.title, copy.description ?? '']) assert.doesNotMatch(text, /[{}]/, id)
+  }
+})
+
+test('PromptPanel keeps one anatomy on three surfaces, with its motion and reduced motion', () => {
+  const panel = readRepoFile('components/ui/PromptPanel.tsx')
+  const css = readRepoFile('components/ui/PromptPanel.module.css')
+  assert.match(panel, /surface\?: PromptSurface/)
+  assert.match(panel, /surface === 'inline' \? null/, 'inline drops the constellation')
+  assert.match(panel, /page: 'h1'/, 'a page state is the page heading')
+  for (const surface of ['page', 'inline']) assert.match(css, new RegExp(`data-surface='${surface}'`))
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)/)
+  assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b/i, 'literal colours belong in app/globals.css')
+  assert.doesNotMatch(css, /Source Serif|[^-]serif;/, 'the title uses the display face, Plex Sans')
+})
+
+test('the state gallery is closed without its flag, and always on Vercel Production', () => {
+  assert.equal(stateGalleryEnabled({}), false)
+  assert.equal(stateGalleryEnabled({ STATE_GALLERY: 'true', VERCEL_ENV: 'production' }), false)
+  assert.equal(stateGalleryEnabled({ STATE_GALLERY: 'true', VERCEL_ENV: 'preview' }), true)
+  assert.match(readRepoFile('app/(app)/qa/states/page.tsx'), /if \(!stateGalleryEnabled\(\)\) notFound\(\)/)
+  assert.match(readRepoFile('app/(app)/qa/states/page.tsx'), /robots: \{ index: false, follow: false \}/)
+})

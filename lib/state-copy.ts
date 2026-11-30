@@ -1,0 +1,206 @@
+/**
+ * Every word a state shows: invite, locked, error and empty, on each surface.
+ *
+ * `PromptPanel` is the only way to draw one of these states, and this catalog
+ * is the only place its words live, so they can be read side by side and held
+ * to the same budgets (`docs/design/design-system.md`, "States"). The budgets
+ * and banned phrases are enforced by `tests/site-copy-lint.test.ts`.
+ *
+ * A title may name `{ticker}`, `{count}` or `{list}`; `stateCopy()` fills them.
+ * Behaviour (where a button goes, what it retries) belongs to the caller; the
+ * catalog only holds what the reader reads.
+ *
+ * The founder approved these words in the round-2 review of 2026-11-30.
+ */
+
+/** What kind of moment it is. Each status has its own glyph, colour and motion. */
+export type PromptStatus = 'invite' | 'locked' | 'error' | 'empty'
+
+/**
+ * Where the state is drawn. The trigger decides, not the mood:
+ * - `dialog`: right after the reader did something that cannot complete;
+ * - `page`: the whole route has nothing to show this reader;
+ * - `inline`: one block could not render, the rest of the page still works.
+ */
+export type PromptSurface = 'dialog' | 'page' | 'inline'
+
+export type StateCopy = {
+  status: PromptStatus
+  surface: PromptSurface
+  /** 1–2 words: the category, repeated in words so colour is never the only cue. */
+  statusLabel: string
+  /** 2–6 words: what happened or what is missing, in the reader's words. */
+  title: string
+  /** At most one sentence of 14 words or fewer; leave it out if it adds nothing. */
+  description?: string
+  /** 1–3 words, a verb that says what happens. */
+  primary: string
+  /** At most one secondary action, 1–3 words. Never "Close" in a dialog: its ✕ closes it. */
+  secondary?: string
+  /** Small print under the actions, 5 words or fewer: invite and locked only. */
+  note?: string
+  /** Shown beside the glyph on a page without a ticker. */
+  section?: string
+  /** Where the state appears, for review. Never shown. */
+  where: string
+}
+
+export const STATE_COPY = {
+  // Dialog: only right after a reader's action.
+  'watchlist.save.signed-out': {
+    status: 'invite',
+    surface: 'dialog',
+    statusLabel: 'Free account',
+    title: 'Save {ticker} to your watchlist',
+    primary: 'Create account',
+    secondary: 'Sign in',
+    note: 'No card, no trial.',
+    where: 'Company page: the star, pressed while signed out',
+  },
+  'export.pro-only': {
+    status: 'locked',
+    surface: 'dialog',
+    statusLabel: 'Pro feature',
+    title: 'Export {ticker} to a spreadsheet',
+    primary: 'See plans',
+    where: 'Company page: Export, pressed on a free account',
+  },
+  'watchlist.save.failed': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Error',
+    title: '{ticker} wasn’t saved',
+    description: 'Your watchlist didn’t change.',
+    primary: 'Try again',
+    where: 'Company page: the star, when saving fails',
+  },
+  'watchlist.remove.failed': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Error',
+    title: '{ticker} wasn’t removed',
+    description: 'Your watchlist didn’t change.',
+    primary: 'Try again',
+    where: 'Company page: the filled star, when removing fails',
+  },
+  'export.no-rows': {
+    status: 'empty',
+    surface: 'dialog',
+    statusLabel: 'Empty',
+    title: 'Nothing to export for {ticker}',
+    primary: 'Close',
+    where: 'Company page: Export, when the period has no figures',
+  },
+
+  // Page: the whole route has nothing to show this reader.
+  'watchlist.signed-out': {
+    status: 'invite',
+    surface: 'page',
+    section: 'Watchlist',
+    statusLabel: 'Free account',
+    title: 'Sign in to see your watchlist',
+    description: 'Save companies with the star on their page.',
+    primary: 'Sign in',
+    secondary: 'Create account',
+    note: 'No card, no trial.',
+    where: '/dashboard/watchlist, signed out',
+  },
+  'picks.pro-only': {
+    status: 'locked',
+    surface: 'page',
+    section: 'Picks',
+    statusLabel: 'Pro feature',
+    title: '{list} picks, in rank order',
+    description: 'Weekly picks stay free.',
+    primary: 'See plans',
+    secondary: 'See weekly picks',
+    where: '/picks/long-term, /picks/short-term, /picks/income without Pro',
+  },
+  'route.failed': {
+    status: 'error',
+    surface: 'page',
+    statusLabel: 'Error',
+    title: 'This page didn’t load',
+    primary: 'Try again',
+    secondary: 'Go home',
+    where: 'Every route error boundary (app, auth, marketing, global)',
+  },
+  'watchlist.empty': {
+    status: 'empty',
+    surface: 'page',
+    section: 'Watchlist',
+    statusLabel: 'Empty',
+    title: 'No companies saved yet',
+    description: 'Press the star on any company page to save it.',
+    primary: 'Find a company',
+    where: '/dashboard/watchlist, signed in with nothing saved',
+  },
+
+  // Inline: one block failed or is gated; the rest of the page works.
+  'atlas-place.signed-out': {
+    status: 'invite',
+    surface: 'inline',
+    statusLabel: 'Free account',
+    title: 'See {ticker} on the map',
+    description: 'Its real place and links appear after you sign in.',
+    primary: 'Sign in',
+    secondary: 'Create account',
+    where: 'Company page: the map block, signed out',
+  },
+  'picks.locked-rows': {
+    status: 'locked',
+    surface: 'inline',
+    statusLabel: 'Pro feature',
+    title: '{count} companies ranked',
+    description: 'Their names and order open with Pro.',
+    primary: 'See plans',
+    where: 'Picks: the rows above a free reader’s cut',
+  },
+  'research.failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: '{ticker} research didn’t load',
+    primary: 'Try again',
+    where: 'Company page: a research tab whose data failed',
+  },
+  'panels.empty': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No panels yet',
+    description: 'Combine tested theses into one panel.',
+    primary: 'Build a panel',
+    where: '/models/panels with no panel',
+  },
+} as const satisfies Record<string, StateCopy>
+
+export type StateId = keyof typeof STATE_COPY
+
+export type StateParams = { ticker?: string; count?: number | string; list?: string }
+
+export type ResolvedStateCopy = Omit<StateCopy, 'where'> & { id: StateId }
+
+function fill(text: string, params: StateParams): string {
+  return text.replace(/\{(ticker|count|list)\}/g, (match, key: keyof StateParams) => {
+    const value = params[key]
+    if (value === undefined || value === '') throw new Error(`State copy needs {${key}}`)
+    return String(value)
+  })
+}
+
+/** The catalog entry with its placeholders filled. A missing value throws, never prints a placeholder. */
+export function stateCopy(id: StateId, params: StateParams = {}): ResolvedStateCopy {
+  const { where: _where, ...entry } = STATE_COPY[id] as StateCopy
+  void _where
+  return {
+    ...entry,
+    id,
+    title: fill(entry.title, params),
+    description: entry.description === undefined ? undefined : fill(entry.description, params),
+  }
+}
+
+/** The four statuses and three surfaces, in the order the gallery and the docs show them. */
+export const PROMPT_STATUSES: readonly PromptStatus[] = ['invite', 'locked', 'error', 'empty']
+export const PROMPT_SURFACES: readonly PromptSurface[] = ['dialog', 'page', 'inline']
