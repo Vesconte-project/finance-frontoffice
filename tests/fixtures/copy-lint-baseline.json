@@ -41,7 +41,6 @@
     "components/marketing/ProductPage.tsx": 1
   },
   "prompt-panel-copy-outside-catalog": {
-    "components/WatchlistButton.tsx": 2,
     "components/atlas/RelationshipOrbit.tsx": 1
   },
   "prose-over-40-words": {
@@ -78,7 +77,7 @@
     "app/(auth)/error.tsx": 2,
     "app/(marketing)/error.tsx": 2,
     "app/global-error.tsx": 1,
-    "components/WatchlistButton.tsx": 3,
+    "components/WatchlistButton.tsx": 2,
     "components/atlas/AtlasExplorer.tsx": 3,
     "components/atlas/AtlasLayers.tsx": 1,
     "components/atlas/AtlasNotebook.tsx": 1,

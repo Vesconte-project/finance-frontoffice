@@ -53,7 +53,9 @@ A `LeadStat` names its figure above it at reading size (`label`) and finishes th
 
 ## States
 
-`components/ui/PromptPanel.tsx` is the only way to show an invite, locked, error or empty state (founder decision, 2026-11-30). Do not build another empty, unavailable, unpublished or error component; if no surface fits, stop and ask. `BeingBuilt` remains the in-block placeholder for a block whose data has not arrived; it is not a fifth status.
+`components/ui/PromptPanel.tsx` is the only way to show an invite, locked, error or empty state (founder decision, 2026-11-30). Do not build another empty, unavailable, unpublished or error component; if no surface fits, stop and ask.
+
+`BeingBuilt` (`components/stocks/research/BeingBuilt.tsx`) stays, with one use only (founder decision, 2026-11-30): the in-block placeholder for research data that has not arrived yet, in the block's final place on a research tab (as in Fundamentals). It is not a fifth status and never replaces PromptPanel: an invite, a locked feature, an error or an empty route or block is always a PromptPanel. Do not use it outside research blocks or extend it.
 
 | Status | Means | Signature |
 | --- | --- | --- |
@@ -68,13 +70,13 @@ The surface follows the trigger, never the mood:
 | --- | --- | --- | --- |
 | `dialog` | Only right after the reader did something that cannot complete (pressed the star signed out, a save failed). Never on page load. | Inside `Dialog`; constellation header with the ticker beside the glyph | `h2` |
 | `page` | The whole route has nothing to show this reader | Panel alone, centred in the page gutter, 29rem wide at most; constellation header with the ticker, or the section name ("Watchlist"), or nothing beside the glyph | `h1` |
-| `inline` | One block failed or is gated; the rest of the page works | In place of that block, at its width; no constellation, the glyph sits small in the status row | `h3` |
+| `inline` | One block failed or is gated; the rest of the page works | In place of that block, at its width; no constellation, the glyph sits small in the status row. From 40rem of block width the words are centred in a 34rem reading column; narrower blocks stay left-aligned | `h3` |
 
 Anatomy, in order: status label, title, at most one sentence, actions, then the note or the error reference in small print. The title never repeats the status label, and the sentence never repeats either. A dialog closes with its ✕, so it never adds a second Close button. Numbered points are for `invite` and `locked` dialogs only. Reduced motion shows each finished picture without movement.
 
 Render order: loading, then error, then empty, then content. Loading keeps the content's shape (skeletons); it never shows an empty or error state. A missing value is never shown as 0. Filtered to nothing is an `empty` state whose action clears the filter.
 
-Every word a state shows lives in `lib/state-copy.ts`, one entry per state, with placeholders (`{ticker}`, `{count}`, `{list}`) that `stateCopy()` fills or refuses. The caller adds behaviour (links, retry), never words. `/qa/states` draws every status on every surface from the catalog for review; it needs `STATE_GALLERY=true` and never runs on Vercel Production.
+Every word a state shows lives in `lib/state-copy.ts`, one entry per state, with placeholders (`{ticker}`, `{count}`, `{list}`) that `stateCopy()` fills or refuses. The caller adds behaviour (links, retry), never words. The watchlist star's dialogs (`components/WatchlistButton.tsx`) use the catalog's short versions: on 2026-11-30 the founder replaced their earlier copy, which had been kept verbatim, with these. `/qa/states` draws every status on every surface from the catalog for review; it needs `STATE_GALLERY=true` and never runs on Vercel Production.
 
 ## Copy
 

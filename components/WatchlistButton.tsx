@@ -7,19 +7,17 @@ import { buttonClass } from '@/components/ui/Button'
 import { cn } from '@/lib/utils'
 import Dialog from '@/components/ui/Dialog'
 import PromptPanel from '@/components/ui/PromptPanel'
+import { stateCopy } from '@/lib/state-copy'
 
-/**
- * Founder-approved copy. Preserve verbatim — these strings are product scope,
- * not implementation detail.
+/*
+ * The dialogs' words come from the state catalog (lib/state-copy.ts). The
+ * founder replaced the earlier long dialog copy with these short versions on
+ * 2026-11-30. The announcements below are read only by assistive technology.
  */
-const SIGNED_OUT_EXPLANATION = 'Sign in to save this ticker to your watchlist.'
-const SIGN_IN_LABEL = 'Sign in'
-const CREATE_ACCOUNT_LABEL = 'Create account'
 const SAVING_ANNOUNCEMENT = 'Saving…'
 const REMOVING_ANNOUNCEMENT = 'Removing…'
 const SAVED_ANNOUNCEMENT = 'Saved to watchlist.'
 const REMOVED_ANNOUNCEMENT = 'Removed from watchlist.'
-const MUTATION_ERROR = 'Couldn’t update your watchlist. Try again.'
 
 type WatchlistButtonProps = {
   ticker: string
@@ -49,13 +47,13 @@ export default function WatchlistButton({
 }: WatchlistButtonProps) {
   const [inWatchlist, setInWatchlist] = useState(initialInWatchlist)
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  // Which change failed, so the dialog names it; null while nothing failed.
+  const [error, setError] = useState<'save' | 'remove' | null>(null)
   const [recoveryOpen, setRecoveryOpen] = useState(false)
   const [announcement, setAnnouncement] = useState('')
 
   const recoveryId = useId()
   const titleId = `${recoveryId}-title`
-  const descriptionId = `${recoveryId}-description`
   const starRef = useRef<HTMLButtonElement>(null)
   const createAccountRef = useRef<HTMLAnchorElement>(null)
   const retryRef = useRef<HTMLButtonElement>(null)
@@ -85,9 +83,9 @@ export default function WatchlistButton({
       setAnnouncement(nextState ? SAVED_ANNOUNCEMENT : REMOVED_ANNOUNCEMENT)
     } catch {
       // A failed request leaves the control in its true prior state, and the
-      // reader gets the human-readable message rather than the upstream one.
+      // reader sees the catalog's error, never the upstream message.
       setAnnouncement('')
-      setError(MUTATION_ERROR)
+      setError(nextState ? 'save' : 'remove')
     } finally {
       setPending(false)
     }
@@ -97,6 +95,9 @@ export default function WatchlistButton({
     setError(null)
     void onClick()
   }
+
+  const invite = stateCopy('watchlist.save.signed-out', { ticker })
+  const failure = stateCopy(error === 'remove' ? 'watchlist.remove.failed' : 'watchlist.save.failed', { ticker })
 
   const label = unavailable ? 'Watchlist temporarily unavailable' : inWatchlist ? 'Remove from watchlist' : 'Add to watchlist'
 
@@ -140,24 +141,17 @@ export default function WatchlistButton({
           open={recoveryOpen}
           onClose={closeRecovery}
           labelledBy={titleId}
-          describedBy={descriptionId}
           initialFocusRef={createAccountRef}
           returnFocusRef={starRef}
         >
           <div id={recoveryId} data-watchlist-recovery="open">
             <PromptPanel
               ticker={ticker}
-              status="invite"
-              statusLabel="Free account"
-              title={`Save ${ticker} to your watchlist`}
+              status={invite.status}
+              statusLabel={invite.statusLabel}
+              title={invite.title}
               titleId={titleId}
-              description={`${SIGNED_OUT_EXPLANATION} A free account gives you:`}
-              descriptionId={descriptionId}
-              points={[
-                <>A watchlist to keep {ticker} and the other tickers you follow</>,
-                <>A dashboard with the latest changes on the tickers you saved</>,
-              ]}
-              note="No card, no trial."
+              note={invite.note}
               actions={(
                 <>
                   <Link
@@ -165,10 +159,10 @@ export default function WatchlistButton({
                     href="/sign-up"
                     className={buttonClass({ variant: 'primary', size: 'md' })}
                   >
-                    {CREATE_ACCOUNT_LABEL}
+                    {invite.primary}
                   </Link>
                   <Link href="/sign-in" className={buttonClass({ variant: 'ghost', size: 'md' })}>
-                    {SIGN_IN_LABEL}
+                    {invite.secondary}
                   </Link>
                 </>
               )}
@@ -189,27 +183,22 @@ export default function WatchlistButton({
           <div data-watchlist-error="">
             <PromptPanel
               ticker={ticker}
-              status="error"
-              statusLabel="Error · not saved"
-              title={`${ticker} wasn’t ${inWatchlist ? 'removed' : 'saved'}`}
+              status={failure.status}
+              statusLabel={failure.statusLabel}
+              title={failure.title}
               titleId={`${recoveryId}-error-title`}
-              description={`${MUTATION_ERROR} Nothing changed in your watchlist.`}
+              description={failure.description}
               descriptionId={`${recoveryId}-error-description`}
               actions={(
-                <>
-                  <button
-                    ref={retryRef}
-                    type="button"
-                    onClick={retry}
-                    className={cn(buttonClass({ variant: 'primary', size: 'md' }), 'gap-2')}
-                  >
-                    <RotateCcw size={15} aria-hidden="true" />
-                    Try again
-                  </button>
-                  <button type="button" onClick={() => setError(null)} className={buttonClass({ variant: 'ghost', size: 'md' })}>
-                    Close
-                  </button>
-                </>
+                <button
+                  ref={retryRef}
+                  type="button"
+                  onClick={retry}
+                  className={cn(buttonClass({ variant: 'primary', size: 'md' }), 'gap-2')}
+                >
+                  <RotateCcw size={15} aria-hidden="true" />
+                  {failure.primary}
+                </button>
               )}
             />
           </div>

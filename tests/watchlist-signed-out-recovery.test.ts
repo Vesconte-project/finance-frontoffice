@@ -5,8 +5,9 @@ import test from 'node:test'
 
 /**
  * Watchlist Save — Signed-out Recovery V1, revised 2026-10-03: the founder
- * replaced the in-place recovery panel with a modal account prompt that says
- * what a free account gives. Everything else in V1 stands.
+ * replaced the in-place recovery panel with a modal account prompt, and on
+ * 2026-11-30 its words with the state catalog's short version. Everything else
+ * in V1 stands.
  *
  * This component has no DOM-level coverage available: the repository's unit
  * runner is `node --test` over compiled TypeScript, with no renderer and no
@@ -28,24 +29,28 @@ function signedOutBranch(source: string): string {
   return source.slice(start, end)
 }
 
-test('founder-approved copy appears verbatim', () => {
+test('the dialogs take their words from the state catalog', () => {
   const source = readRepoFile('components/WatchlistButton.tsx')
 
-  for (const copy of [
+  // The founder replaced the long dialog copy with the catalog's short versions on 2026-11-30.
+  assert.match(source, /stateCopy\('watchlist\.save\.signed-out', \{ ticker \}\)/)
+  assert.match(source, /'watchlist\.remove\.failed' : 'watchlist\.save\.failed'/)
+  for (const retired of [
     'Sign in to save this ticker to your watchlist.',
-    'Saving…',
-    'Removing…',
-    'Saved to watchlist.',
-    'Removed from watchlist.',
+    'A free account gives you',
     'Couldn’t update your watchlist. Try again.',
+    'Error · not saved',
+    'Preserve verbatim',
   ]) {
-    assert.ok(source.includes(copy), `missing approved copy: ${copy}`)
+    assert.ok(!source.includes(retired), `retired copy is back: ${retired}`)
   }
 
-  assert.match(source, /const SIGN_IN_LABEL = 'Sign in'/)
-  assert.match(source, /const CREATE_ACCOUNT_LABEL = 'Create account'/)
+  // The announcements, heard only through assistive technology, are unchanged.
+  for (const copy of ['Saving…', 'Removing…', 'Saved to watchlist.', 'Removed from watchlist.']) {
+    assert.ok(source.includes(copy), `missing announcement: ${copy}`)
+  }
 
-  // The generic message replaces any raw upstream message in the reader's view.
+  // The catalog's error replaces any raw upstream message in the reader's view.
   assert.doesNotMatch(source, /setError\(err/)
   assert.doesNotMatch(source, /Failed to update watchlist/)
 })
@@ -128,9 +133,9 @@ test('outcomes are announced through polite live regions', () => {
   assert.match(source, /className="sr-only" role="status" aria-live="polite"/)
   assert.match(source, /setAnnouncement\(nextState \? SAVING_ANNOUNCEMENT : REMOVING_ANNOUNCEMENT\)/)
   assert.match(source, /setAnnouncement\(nextState \? SAVED_ANNOUNCEMENT : REMOVED_ANNOUNCEMENT\)/)
-  // A failure opens a dialog that names and describes itself with the approved copy.
+  // A failure opens a dialog that names and describes itself with the catalog's copy.
   assert.match(source, /open=\{error !== null\}/)
-  assert.match(source, /description=\{`\$\{MUTATION_ERROR\}/)
+  assert.match(source, /description=\{failure\.description\}/)
 
   // The control keeps an accurate name and programmatic pressed state.
   assert.match(source, /aria-label=\{label\}/)
@@ -160,8 +165,12 @@ test('the account prompt is a real modal: focus moves in, Escape closes, focus r
 test('a failed save or removal is shown in the shared dialog, never inline in the hero', () => {
   const source = readRepoFile('components/WatchlistButton.tsx')
 
-  // The same modal as the account prompt, drawn as unavailable, with a retry.
-  assert.match(source, /status="error"/)
+  // The same modal as the account prompt, drawn as a catalog error, with a retry.
+  assert.match(source, /status=\{failure\.status\}/)
+  const catalog = readRepoFile('lib/state-copy.ts')
+  for (const id of ['watchlist.save.failed', 'watchlist.remove.failed']) {
+    assert.match(catalog, new RegExp(`'${id.replace(/\./g, '\\.')}': \\{\\s+status: 'error',\\s+surface: 'dialog'`))
+  }
   assert.match(source, /onClick=\{retry\}/)
   assert.match(source, /initialFocusRef=\{retryRef\}/)
 
@@ -196,6 +205,7 @@ test('no new dependency or design token is introduced; the modal is the shared p
     '@/components/ui/Button',
     '@/components/ui/Dialog',
     '@/components/ui/PromptPanel',
+    '@/lib/state-copy',
     '@/lib/utils',
     'lucide-react',
     'next/link',

@@ -29,7 +29,7 @@ function prompt(page: Page) {
 }
 
 test.describe('signed-out watchlist account prompt', () => {
-  test('activation opens the prompt with what an account gives, and no mutation', async ({ page }) => {
+  test('activation opens the short account prompt, and no mutation', async ({ page }) => {
     const watchlistRequests: string[] = []
     page.on('request', (request) => {
       if (request.url().includes('/api/watchlist')) watchlistRequests.push(`${request.method()} ${request.url()}`)
@@ -44,9 +44,10 @@ test.describe('signed-out watchlist account prompt', () => {
 
     const dialog = prompt(page)
     await expect(dialog).toBeVisible()
-    await expect(dialog).toContainText('Sign in to save this ticker to your watchlist.')
-    await expect(dialog).toContainText(`A watchlist to keep ${TICKER}`)
-    await expect(dialog).toContainText('A dashboard with the latest changes on the tickers you saved')
+    // The catalog's short version (lib/state-copy.ts), approved by the founder on 2026-11-30.
+    await expect(dialog).toContainText('Free account')
+    await expect(dialog).toContainText('No card, no trial.')
+    await expect(dialog).not.toContainText('A free account gives you')
     await expect(dialog).not.toContainText('companies per reading')
 
     const createAccount = dialog.getByRole('link', { name: 'Create account', exact: true })

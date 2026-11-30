@@ -9,6 +9,8 @@
  * A title may name `{ticker}`, `{count}` or `{list}`; `stateCopy()` fills them.
  * Behaviour (where a button goes, what it retries) belongs to the caller; the
  * catalog only holds what the reader reads.
+ *
+ * The founder approved these words in the round-2 review of 2026-11-30.
  */
 
 /** What kind of moment it is. Each status has its own glyph, colour and motion. */
@@ -71,6 +73,15 @@ export const STATE_COPY = {
     description: 'Your watchlist didn’t change.',
     primary: 'Try again',
     where: 'Company page: the star, when saving fails',
+  },
+  'watchlist.remove.failed': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Error',
+    title: '{ticker} wasn’t removed',
+    description: 'Your watchlist didn’t change.',
+    primary: 'Try again',
+    where: 'Company page: the filled star, when removing fails',
   },
   'export.no-rows': {
     status: 'empty',

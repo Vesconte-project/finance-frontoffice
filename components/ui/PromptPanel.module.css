@@ -5,7 +5,8 @@
  *
  * Three surfaces share one anatomy (status label, title, at most one sentence,
  * actions): `dialog` fills the Dialog panel, `page` stands alone centred in the
- * route, `inline` drops the constellation and takes the place of one block.
+ * route, `inline` drops the constellation and takes the place of one block,
+ * centring its words in a reading column when the block is wide.
  *
  * Each status has its own signature, chosen to be told apart before reading
  * (colour, glyph shape, the state of the field and one motion), and always
@@ -378,6 +379,30 @@
 
 .prompt[data-surface='inline'] .actions > :first-child {
   flex: 0 0 auto;
+}
+
+/*
+ * A wide block (a full-width tab or chapter) would leave the words hugging its
+ * left edge and the rest empty. From 40rem the block keeps its full width, but
+ * its content is centred in a reading column and the block gains some height,
+ * so it still reads as the block it replaces. Narrow blocks stay left-aligned.
+ */
+@container (min-width: 40rem) {
+  .prompt[data-surface='inline'] .body {
+    max-width: 34rem;
+    margin-inline: auto;
+    padding: 40px 32px 44px;
+    align-items: center;
+    text-align: center;
+  }
+
+  .prompt[data-surface='inline'] .status {
+    align-self: center;
+  }
+
+  .prompt[data-surface='inline'] .actions {
+    justify-content: center;
+  }
 }
 
 .reference {
