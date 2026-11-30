@@ -1,0 +1,277 @@
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { expect, test, type Page } from '@playwright/test'
+import { clerk, clerkSetup } from '@clerk/testing/playwright'
+import { createClerkClient } from '@clerk/backend'
+
+/**
+ * The personal area: the watchlist, saved AI research and the old addresses
+ * that lead to them.
+ *
+ * Signed-out checks run everywhere. The signed-in checks need a real Clerk
+ * Development session and the platform API switched on, so they run only when
+ * E2E_PERSONAL_SIGNED_IN=1 (with NEXT_PUBLIC_PLATFORM_API_ENABLED=true and the
+ * Clerk Development keys in the process environment). They create one Clerk
+ * test user (`+clerk_test` address) and delete it at the end. The fixture
+ * backend serves the account, watchlist, scorecards and runs from
+ * e2e/fixtures/personal.mjs; the spec picks the scenario before each page.
+ *
+ * PLAYWRIGHT_CAPTURE=1 adds one test that captures every personal screen at
+ * 1440×900 and 390×844 in both themes into PERSONAL_CAPTURE_DIR (default
+ * test-results/personal): the first viewport and the full page, plus
+ * words.json with the visible word count of each first viewport. It asserts
+ * nothing about the design, so it can capture any revision.
+ */
+
+const signedInEnabled = process.env.E2E_PERSONAL_SIGNED_IN === '1'
+const stub = `http://127.0.0.1:${process.env.E2E_BACKEND_STUB_PORT || 3101}`
+const capture = process.env.PLAYWRIGHT_CAPTURE === '1'
+const captureDir = process.env.PERSONAL_CAPTURE_DIR || 'test-results/personal'
+const VIEWPORTS = { desktop: { width: 1440, height: 900 }, mobile: { width: 390, height: 844 } } as const
+const RUN_ID = '7a1d2c3e-1f2a-4b3c-8d4e-5f6a7b8c9d01'
+const FAILED_RUN_ID = '7a1d2c3e-1f2a-4b3c-8d4e-5f6a7b8c9d03'
+const STARTED_RUN_ID = '7a1d2c3e-1f2a-4b3c-8d4e-5f6a7b8c9d04'
+
+type Scenario = 'several' | 'scored' | 'empty' | 'error'
+
+async function scenario(name: Scenario) {
+  const response = await fetch(`${stub}/__qa/personal?scenario=${name}`, { method: 'POST' })
+  expect(response.status).toBe(200)
+}
+
+async function sidewaysOverflow(page: Page) {
+  return page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+}
+
+function collectConsoleErrors(page: Page) {
+  const errors: string[] = []
+  page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
+  page.on('pageerror', (error) => errors.push(error.message))
+  return errors
+}
+
+/** Words a reader can see in the first viewport: rendered text nodes inside it, whole page and main alone. */
+async function visibleWords(page: Page) {
+  return page.evaluate(() => {
+    const count = (root: Element | null) => {
+      if (!root) return 0
+      let total = 0
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const text = node.textContent?.trim()
+        const parent = node.parentElement
+        if (!text || !parent) continue
+        const style = getComputedStyle(parent)
+        if (style.visibility === 'hidden' || style.display === 'none' || Number(style.opacity) === 0) continue
+        if (parent.closest('[aria-hidden="true"], .sr-only, script, style, noscript')) continue
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        const rect = range.getBoundingClientRect()
+        if (rect.width === 0 || rect.height === 0 || rect.bottom <= 0 || rect.top >= window.innerHeight) continue
+        total += text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length
+      }
+      return total
+    }
+    return { page: count(document.body), main: count(document.querySelector('main')) }
+  })
+}
+
+test.describe('personal area, signed out', () => {
+  test('the watchlist is private', async ({ page }) => {
+    await page.goto('/dashboard/watchlist')
+    await page.waitForLoadState('networkidle')
+    // Clerk protects the personal area; without Clerk the page shows its own invite.
+    const url = new URL(page.url())
+    if (url.pathname === '/dashboard/watchlist') {
+      await expect(page.getByRole('heading', { level: 1, name: 'Sign in to see your watchlist' })).toBeVisible()
+      await expect(page.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', /\/sign-in/)
+    } else {
+      expect(url.pathname).toMatch(/^\/sign-in/)
+    }
+  })
+})
+
+test.describe('personal area, signed in', () => {
+  test.describe.configure({ mode: 'serial' })
+  test.skip(!signedInEnabled, 'needs E2E_PERSONAL_SIGNED_IN=1 with Clerk Development keys and the platform API')
+
+  const email = `vesconte-personal-${Date.now()}+clerk_test@example.com`
+  let userId: string | null = null
+  const api = () => createClerkClient({ secretKey: process.env.CLERK_SECRET_KEY })
+
+  test.beforeAll(async () => {
+    process.env.CLERK_PUBLISHABLE_KEY ||= process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
+    await clerkSetup()
+    const user = await api().users.createUser({ emailAddress: [email], skipPasswordRequirement: true })
+    userId = user.id
+  })
+
+  test.afterAll(async () => {
+    if (userId) await api().users.deleteUser(userId)
+  })
+
+  async function signIn(page: Page) {
+    await page.goto('/')
+    await clerk.signIn({ page, emailAddress: email })
+  }
+
+  test('watchlist: five dimensions with their date, sortable, coverage explicit', async ({ page }) => {
+    const errors = collectConsoleErrors(page)
+    await scenario('several')
+    await signIn(page)
+    await page.setViewportSize(VIEWPORTS.desktop)
+    await page.goto('/dashboard/watchlist')
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Watchlist' })).toBeVisible()
+    await expect(page.locator('[data-watchlist-count]')).toHaveText('6')
+    await expect(page.getByRole('link', { name: 'Method' })).toHaveAttribute('href', '/product#methodology')
+    // One personal area, no sub-navigation and no second Today.
+    await expect(page.locator('main').getByRole('link', { name: 'Today', exact: true })).toHaveCount(0)
+
+    const table = page.getByRole('table', { name: 'Watchlist' })
+    await expect(table.locator('[data-watchlist-row]')).toHaveCount(6)
+    const qas = table.locator('[data-watchlist-row="QAS"]')
+    await expect(qas).toContainText('Qa Short Inc.')
+    await expect(qas.locator('[data-axis]')).toHaveText(['38', '81', '74', '—', '88'])
+    await expect(qas.locator('[data-axis="income"]')).toHaveAttribute('aria-label', 'Income: no score')
+    await expect(qas.locator('[data-as-of]')).toHaveText(/^Nov 27/)
+    await expect(qas.getByRole('link', { name: /QAS/ })).toHaveAttribute('href', '/stocks/QAS')
+
+    // Coverage stays explicit row by row and never falls back to sample scores.
+    await expect(table.locator('[data-watchlist-row="QANEW"] [data-row-state]')).toHaveText('Being built')
+    await expect(table.locator('[data-watchlist-row="QAFAIL"] [data-row-state]')).toHaveText('Unavailable')
+    await expect(table.locator('[data-watchlist-row="QAFAIL"] [data-axis]')).toHaveText(['—', '—', '—', '—', '—'])
+    await expect(page.getByRole('heading', { level: 3, name: 'Some scores didn’t load' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
+
+    // A dimension's column header sorts by it, highest first, unscored last; a second press restores your order.
+    const value = page.getByRole('columnheader', { name: 'Value' })
+    await value.getByRole('button').click()
+    await expect(value).toHaveAttribute('aria-sort', 'descending')
+    await expect(table.locator('[data-watchlist-row]').first()).toHaveAttribute('data-watchlist-row', 'QAK')
+    await expect(table.locator('[data-watchlist-row]').last()).toHaveAttribute('data-watchlist-row', 'QAFAIL')
+    await value.getByRole('button').click()
+    await expect(value).not.toHaveAttribute('aria-sort', 'descending')
+    await expect(table.locator('[data-watchlist-row]').first()).toHaveAttribute('data-watchlist-row', 'QAS')
+
+    for (const size of [VIEWPORTS.mobile, { width: 320, height: 640 }]) {
+      await page.setViewportSize(size)
+      expect(await sidewaysOverflow(page), `watchlist overflows at ${size.width}px`).toBeLessThanOrEqual(0)
+    }
+    expect(errors).toEqual([])
+  })
+
+  test('watchlist: empty and failed', async ({ page }) => {
+    await scenario('empty')
+    await signIn(page)
+    await page.goto('/dashboard/watchlist')
+    await expect(page.getByRole('heading', { level: 1, name: 'No companies saved yet' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Find a company' })).toHaveAttribute('href', '/picks/weekly')
+
+    await scenario('error')
+    await page.goto('/dashboard/watchlist')
+    await expect(page.getByRole('heading', { level: 1, name: 'Your watchlist didn’t load' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
+  })
+
+  test('old personal addresses lead to their new places', async ({ page }) => {
+    await scenario('several')
+    await signIn(page)
+    await page.goto('/dashboard')
+    await expect(page).toHaveURL(/\/dashboard\/watchlist$/)
+    await page.goto('/dashboard/alerts')
+    await expect(page).toHaveURL(/\/models\/alerts/)
+    await page.goto(`/dashboard/ai-research/${RUN_ID}`)
+    await expect(page).toHaveURL(new RegExp(`/dashboard/research/${RUN_ID}$`))
+  })
+
+  test('saved research: newest first, dated, one line each', async ({ page }) => {
+    const errors = collectConsoleErrors(page)
+    await scenario('several')
+    await signIn(page)
+    await page.setViewportSize(VIEWPORTS.desktop)
+    await page.goto('/dashboard/research')
+    await expect(page.getByRole('heading', { level: 1, name: 'Saved research' })).toBeVisible()
+    await expect(page.locator('[data-research-count]')).toHaveText('4')
+    const runs = page.locator('[data-run]')
+    await expect(runs).toHaveCount(4)
+    const first = runs.first()
+    await expect(first.locator('time')).toHaveAttribute('datetime', '2026-11-28T14:12:00Z')
+    await expect(first.locator('[data-run-sources]')).toHaveText('3')
+    await expect(page.locator('[data-run-status="failed"]')).toHaveText('Unfinished')
+    await expect(page.locator('[data-run-status="started"]')).toHaveText('Writing')
+    for (const size of [VIEWPORTS.mobile, { width: 320, height: 640 }]) {
+      await page.setViewportSize(size)
+      expect(await sidewaysOverflow(page), `saved research overflows at ${size.width}px`).toBeLessThanOrEqual(0)
+    }
+    await first.getByRole('link', { name: /What changed in the latest quarter/ }).click()
+    await expect(page).toHaveURL(new RegExp(`/dashboard/research/${RUN_ID}$`))
+    expect(errors).toEqual([])
+  })
+
+  test('saved research: empty and failed', async ({ page }) => {
+    await scenario('empty')
+    await signIn(page)
+    await page.goto('/dashboard/research')
+    await expect(page.getByRole('heading', { level: 1, name: 'No saved research yet' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Find a company' })).toHaveAttribute('href', '/picks/weekly')
+
+    await scenario('error')
+    await page.goto('/dashboard/research')
+    await expect(page.getByRole('heading', { level: 1, name: 'Saved research didn’t load' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
+  })
+
+  test('saved answer: question, answer, sources', async ({ page }) => {
+    await scenario('several')
+    await signIn(page)
+    await page.goto(`/dashboard/research/${RUN_ID}`)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('What changed in the latest quarter, and does it alter the long-term case?')
+    await expect(page.locator('[data-run-answer] p')).toHaveCount(2)
+    await expect(page.locator('[data-run-sources] li')).toHaveCount(3)
+    await expect(page.getByRole('link', { name: 'Ask again' })).toHaveAttribute('href', '/stocks/QAM/ai-research')
+    await expect(page.getByRole('link', { name: 'Saved research' })).toHaveAttribute('href', '/dashboard/research')
+
+    await page.goto(`/dashboard/research/${FAILED_RUN_ID}`)
+    await expect(page.getByRole('heading', { level: 3, name: 'This answer didn’t finish' })).toBeVisible()
+    await expect(page.getByRole('main').getByRole('link', { name: 'Ask again' }).first()).toHaveAttribute('href', '/stocks/QAL/ai-research')
+
+    await page.goto(`/dashboard/research/${STARTED_RUN_ID}`)
+    await expect(page.getByRole('heading', { level: 3, name: 'Answer still being written' })).toBeVisible()
+  })
+
+  test('capture every personal screen', async ({ page }) => {
+    test.skip(!capture, 'PLAYWRIGHT_CAPTURE=1 only')
+    test.setTimeout(10 * 60_000)
+    await signIn(page)
+    const screens: Array<{ name: string; scenario: Scenario; path: string }> = [
+      { name: 'watchlist', scenario: 'several', path: '/dashboard/watchlist' },
+      { name: 'watchlist-scored', scenario: 'scored', path: '/dashboard/watchlist' },
+      { name: 'watchlist-empty', scenario: 'empty', path: '/dashboard/watchlist' },
+      { name: 'watchlist-error', scenario: 'error', path: '/dashboard/watchlist' },
+      { name: 'research', scenario: 'several', path: '/dashboard/research' },
+      { name: 'research-empty', scenario: 'empty', path: '/dashboard/research' },
+      { name: 'research-error', scenario: 'error', path: '/dashboard/research' },
+      { name: 'research-detail', scenario: 'several', path: `/dashboard/research/${RUN_ID}` },
+      { name: 'research-detail-failed', scenario: 'several', path: `/dashboard/research/${FAILED_RUN_ID}` },
+      { name: 'research-detail-started', scenario: 'several', path: `/dashboard/research/${STARTED_RUN_ID}` },
+    ]
+    mkdirSync(captureDir, { recursive: true })
+    const words: Record<string, { page: number; main: number }> = {}
+    for (const screen of screens) {
+      await scenario(screen.scenario)
+      for (const [viewport, size] of Object.entries(VIEWPORTS)) {
+        for (const colorScheme of ['light', 'dark'] as const) {
+          await page.setViewportSize(size)
+          await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+          await page.goto(screen.path)
+          await page.waitForLoadState('networkidle')
+          const file = `${captureDir}/${screen.name}-${viewport}-${colorScheme}`
+          await page.screenshot({ path: `${file}.png` })
+          await page.screenshot({ path: `${file}-full.png`, fullPage: true })
+          if (colorScheme === 'light') words[`${screen.name}-${viewport}`] = await visibleWords(page)
+        }
+      }
+    }
+    writeFileSync(`${captureDir}/words.json`, `${JSON.stringify(words, null, 2)}\n`)
+  })
+})

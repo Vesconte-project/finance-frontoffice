@@ -1,19 +1,102 @@
-import { platformEnabled } from '@/lib/platform-server'
+import type { CSSProperties } from 'react'
 import Link from 'next/link'
-import Card from '@/components/ui/Card'
+import { Link2 } from 'lucide-react'
+import RetryButton from '@/components/ui/RetryButton'
 import { buttonClass } from '@/components/ui/Button'
+import CatalogPrompt from '@/components/dashboard/CatalogPrompt'
+import PersonalHead from '@/components/dashboard/PersonalHead'
+import { questionText } from '@/components/dashboard/research-links'
+import { formatDay, formatTime } from '@/components/dashboard/dates'
+import styles from '@/components/dashboard/Personal.module.css'
+import { getRecentAiResearchRuns, type AiResearchRun } from '@/lib/ai-research'
+import { getViewerUserId } from '@/lib/auth'
+import { platformEnabled } from '@/lib/platform-server'
+import { stateCopy } from '@/lib/state-copy'
 
-export default function DashboardResearchIndexPage() {
+export const dynamic = 'force-dynamic'
+
+/** The most the saved-runs read returns in one page. */
+const RUN_LIMIT = 20
+
+/** A run that is not a finished answer says so beside its ticker. */
+const RUN_STATUS: Record<Exclude<AiResearchRun['status'], 'completed'>, string> = {
+  failed: 'Unfinished',
+  started: 'Writing',
+}
+
+export default async function SavedResearchPage() {
+  if (!(await getViewerUserId())) {
+    const copy = stateCopy('research.saved.signed-out')
+    return (
+      <CatalogPrompt
+        id="research.saved.signed-out"
+        actions={
+          <>
+            <Link href="/sign-in?redirect_url=%2Fdashboard%2Fresearch" className={buttonClass()}>{copy.primary}</Link>
+            <Link href="/sign-up?redirect_url=%2Fdashboard%2Fresearch" className={buttonClass({ variant: 'ghost' })}>{copy.secondary}</Link>
+          </>
+        }
+      />
+    )
+  }
+
+  let runs: AiResearchRun[]
+  try {
+    runs = await getRecentAiResearchRuns({ limit: RUN_LIMIT })
+  } catch {
+    return (
+      <CatalogPrompt
+        id="research.saved.failed"
+        actions={<RetryButton variant="primary" analyticsId="saved_research_retry">{stateCopy('research.saved.failed').primary}</RetryButton>}
+      />
+    )
+  }
+
+  if (runs.length === 0) {
+    return (
+      <CatalogPrompt
+        id="research.saved.empty"
+        actions={<Link href="/picks/weekly" className={buttonClass()}>{stateCopy('research.saved.empty').primary}</Link>}
+      />
+    )
+  }
+
   return (
-    <Card>
-      <h1 className="text-section-title text-content-primary">Research</h1>
-      <p className="text-body mt-2">Review saved AI research runs from your Today workflows.</p>
-      {platformEnabled() ? <div className="mt-4"><Link href="/dashboard/research/synthetic" className={buttonClass({ variant: 'secondary' })}>Compare synthetic variants</Link></div> : null}
-      <div className="mt-4">
-        <Link href="/dashboard" className={buttonClass({ variant: 'secondary' })}>
-          Open Today
-        </Link>
-      </div>
-    </Card>
+    <>
+      <PersonalHead title="Saved research" count={runs.length} countName="research">
+        {platformEnabled() ? <Link href="/dashboard/research/synthetic">Compare variants</Link> : null}
+      </PersonalHead>
+      <ol className={styles.runs} data-saved-research="">
+        {runs.map((run, index) => {
+          const day = formatDay(run.createdAt)
+          const time = formatTime(run.createdAt)
+          const sources = run.citations.length
+          return (
+            <li key={run.id} className={styles.run} style={{ '--i': index } as CSSProperties} data-run={run.id}>
+              <time className={styles.when} dateTime={run.createdAt}>
+                {day ?? run.createdAt.slice(0, 10)}
+                {time ? <span className={styles.whenTime}>{time}</span> : null}
+              </time>
+              <span className={styles.runTicker}>{run.ticker}</span>
+              <Link href={`/dashboard/research/${run.id}`} className={styles.question}>
+                {questionText(run)}
+              </Link>
+              <span className={styles.runMeta}>
+                {run.status === 'completed' ? null : (
+                  <span className={styles.runStatus} data-run-status={run.status}>{RUN_STATUS[run.status]}</span>
+                )}
+                {sources > 0 ? (
+                  <span className={styles.sources} title={sources === 1 ? '1 source' : `${sources} sources`}>
+                    <Link2 aria-hidden="true" size={14} strokeWidth={1.5} />
+                    <span data-run-sources="">{sources}</span>
+                    <span className="sr-only">{sources === 1 ? 'source' : 'sources'}</span>
+                  </span>
+                ) : null}
+              </span>
+            </li>
+          )
+        })}
+      </ol>
+    </>
   )
 }

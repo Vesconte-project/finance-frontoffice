@@ -1,0 +1,569 @@
+/*
+ * The personal pages: the watchlist and saved research. Working pages in the
+ * Rankings list language (rows on hairlines, the whole row is the link, thin
+ * bars in neutral ink), with numbers first and no prose around them.
+ */
+
+/* ---- Heading: name, count, one quiet link ---- */
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  padding: 1.5rem 0 1.25rem;
+}
+
+@media (min-width: 768px) {
+  .head {
+    padding-top: 2.5rem;
+  }
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+  color: var(--text);
+}
+
+.count {
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-small);
+}
+
+.headLink {
+  margin-left: auto;
+  font-size: 0.875rem;
+}
+
+.headLink a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--text-body);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 0.2em;
+}
+
+.headLink a:hover {
+  color: var(--accent);
+  text-decoration-color: currentColor;
+}
+
+.after {
+  margin-top: 1.5rem;
+}
+
+/* ---- Watchlist table ---- */
+
+.table {
+  container-type: inline-size;
+  border-top: 1px solid var(--line);
+}
+
+.headRow,
+.row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  column-gap: 0.5rem;
+}
+
+.headRow {
+  align-items: end;
+  border-bottom: 1px solid var(--line);
+}
+
+.colCompany,
+.colDate {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.colAxis {
+  min-width: 0;
+}
+
+.sortButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.75rem;
+  color: var(--text-small);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sortButton:hover,
+.sortButton[data-sorted='true'] {
+  color: var(--text);
+}
+
+.sortButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.sortMark {
+  font-family: var(--font-mono);
+  color: var(--accent);
+  opacity: 0;
+}
+
+.sortButton[data-sorted='true'] .sortMark {
+  opacity: 1;
+}
+
+.row {
+  position: relative;
+  grid-template-areas:
+    'identity identity identity identity date'
+    'a1 a2 a3 a4 a5';
+  align-items: center;
+  row-gap: 0.625rem;
+  padding: 0.875rem 0 1rem;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.identity {
+  grid-area: identity;
+  min-width: 0;
+}
+
+.identityLink {
+  display: flex;
+  align-items: baseline;
+  gap: 0.625rem;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* The whole row is the link's target; the anchor stays the one focus stop. */
+.identityLink::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.identityLink:focus-visible {
+  outline: none;
+}
+
+.row:has(.identityLink:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.ticker {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  font-weight: 500;
+  color: var(--text);
+  transition: color var(--motion-normal) var(--motion-ease-standard);
+}
+
+.row:hover .ticker {
+  color: var(--accent);
+}
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.875rem;
+  color: var(--text-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.axis {
+  display: grid;
+  gap: 0.375rem;
+  min-width: 0;
+  max-width: 4.5rem;
+}
+
+.axis:nth-of-type(2) { grid-area: a1; }
+.axis:nth-of-type(3) { grid-area: a2; }
+.axis:nth-of-type(4) { grid-area: a3; }
+.axis:nth-of-type(5) { grid-area: a4; }
+.axis:nth-of-type(6) { grid-area: a5; }
+
+.value,
+.missing {
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--text);
+}
+
+.missing {
+  color: var(--text-small);
+}
+
+.track {
+  position: relative;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--line-soft);
+}
+
+.fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--w, 0%);
+  border-radius: 2px;
+  background: var(--text-muted);
+}
+
+.axis[data-sorted='true'] .fill {
+  background: var(--text);
+}
+
+.date {
+  grid-area: date;
+  justify-self: end;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-small);
+  white-space: nowrap;
+}
+
+.date [data-row-state] {
+  font-family: inherit;
+}
+
+@container (min-width: 44rem) {
+  .headRow,
+  .row {
+    grid-template-columns: minmax(12rem, 2fr) repeat(5, minmax(3.5rem, 1fr)) 5rem;
+    column-gap: 1.25rem;
+  }
+
+  .row {
+    grid-template-areas: 'identity a1 a2 a3 a4 a5 date';
+    padding: 1rem 0;
+  }
+
+  .colCompany,
+  .colDate {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+    align-self: center;
+    font-size: 0.75rem;
+    color: var(--text-small);
+  }
+
+  .colDate {
+    text-align: right;
+  }
+
+  .sortButton {
+    font-size: 0.8125rem;
+  }
+}
+
+/* ---- Saved research list ---- */
+
+.runs {
+  container-type: inline-size;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.run {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'when ticker meta'
+    'question question question';
+  align-items: baseline;
+  gap: 0.375rem 0.75rem;
+  padding: 0.875rem 0 1rem;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.when {
+  grid-area: when;
+  display: inline-flex;
+  gap: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-body);
+  white-space: nowrap;
+}
+
+.whenTime {
+  color: var(--text-small);
+}
+
+.runTicker {
+  grid-area: ticker;
+  font-family: var(--font-mono);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.question {
+  grid-area: question;
+  min-width: 0;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.question::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.question:focus-visible {
+  outline: none;
+}
+
+.run:has(.question:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.run:hover .question,
+.run:hover .runTicker {
+  color: var(--accent);
+}
+
+.runMeta {
+  grid-area: meta;
+  display: inline-flex;
+  align-items: center;
+  justify-self: end;
+  gap: 0.75rem;
+  font-size: 0.75rem;
+  color: var(--text-small);
+  white-space: nowrap;
+}
+
+.runStatus {
+  color: var(--text-body);
+}
+
+.sources {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+@container (min-width: 44rem) {
+  .run {
+    grid-template-columns: 8.5rem 4.5rem minmax(0, 1fr) auto;
+    grid-template-areas: 'when ticker question meta';
+    gap: 1.25rem;
+    padding: 1rem 0;
+  }
+
+  .question {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* ---- Saved answer ---- */
+
+.detail {
+  padding-top: 1.25rem;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 44px;
+  font-size: 0.875rem;
+  color: var(--text-body);
+  text-decoration: none;
+}
+
+.back:hover {
+  color: var(--accent);
+}
+
+.detailHead {
+  display: grid;
+  gap: 0.625rem;
+  padding: 0.5rem 0 1.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.detailMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.875rem;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-small);
+}
+
+.detailTicker {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.detailTicker:hover {
+  color: var(--accent);
+}
+
+.detailTitle {
+  max-width: 48rem;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.375rem, 1.15rem + 0.8vw, 1.75rem);
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.detailBody {
+  display: grid;
+  gap: 2rem;
+  padding-top: 1.5rem;
+}
+
+@media (min-width: 960px) {
+  .detailBody {
+    grid-template-columns: minmax(0, 1fr) 18rem;
+    gap: 3rem;
+  }
+}
+
+.answer {
+  min-width: 0;
+}
+
+.answerText {
+  max-width: 42rem;
+}
+
+.answerText p + p {
+  margin-top: 1rem;
+}
+
+.side {
+  display: grid;
+  align-content: start;
+  gap: 1.5rem;
+}
+
+.facts {
+  display: grid;
+  gap: 1.25rem;
+  margin: 0;
+}
+
+.fact {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.fact dt {
+  font-size: 0.75rem;
+  color: var(--text-small);
+}
+
+.fact dd {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-body);
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.none {
+  color: var(--text-small);
+}
+
+.sourceList {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line-soft);
+  list-style: none;
+}
+
+.sourceList li {
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.sourceLink {
+  display: grid;
+  gap: 0.125rem;
+  padding: 0.5rem 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.sourceHost {
+  font-size: 0.875rem;
+  color: var(--text);
+}
+
+.sourcePath {
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sourceLink:hover .sourceHost {
+  color: var(--accent);
+}
+
+.sideActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

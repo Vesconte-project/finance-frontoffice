@@ -1,28 +1,69 @@
 import Link from 'next/link'
-import Card from '@/components/ui/Card'
-import EmptyState from '@/components/ui/EmptyState'
-import PageHeader from '@/components/ui/PageHeader'
 import RetryButton from '@/components/ui/RetryButton'
 import { buttonClass } from '@/components/ui/Button'
+import CatalogPrompt from '@/components/dashboard/CatalogPrompt'
+import PersonalHead from '@/components/dashboard/PersonalHead'
 import WatchlistTable from '@/components/dashboard/WatchlistTable'
+import styles from '@/components/dashboard/Personal.module.css'
 import { getViewerUserId } from '@/lib/auth'
-import { getWatchlistWorkspace } from '@/lib/watchlist-workspace'
+import { stateCopy } from '@/lib/state-copy'
+import { getWatchlistWorkspace, type WatchlistWorkspace } from '@/lib/watchlist-workspace'
 
 export const dynamic = 'force-dynamic'
-export default async function WorkspacePage() {
-  if (!(await getViewerUserId())) return <EmptyState title="Sign in to open your watchlist"
-    description="Your saved tickers and research are private."
-    action={<Link href="/sign-in" className={buttonClass()}>Sign in</Link>} />
-  let workspace: Awaited<ReturnType<typeof getWatchlistWorkspace>>
-  try { workspace = await getWatchlistWorkspace() }
-  catch { return <EmptyState title="Watchlist is temporarily unavailable"
-    description="Your saved watchlist could not be loaded." action={<RetryButton>Retry</RetryButton>} /> }
-  return <div className="section-gap">
-    <PageHeader title="Watchlist" subtitle="Your saved tickers and company research." />
-    <p className="text-body text-content-muted">Directional signals, signal alerts and CSV exports are unavailable.</p>
-    {workspace.tickers.length ? <WatchlistTable rows={workspace.watchlistRows} /> :
-      <Card><h2 className="text-section-title">Your watchlist is empty</h2>
-        <p className="text-body mt-2">Open a ticker page and choose Add to Watchlist.</p>
-        <Link prefetch={false} href="/stocks/SPY" className={buttonClass({ variant: 'secondary' })}>Open SPY</Link></Card>}
-  </div>
+
+export default async function WatchlistPage() {
+  if (!(await getViewerUserId())) {
+    const copy = stateCopy('watchlist.signed-out')
+    return (
+      <CatalogPrompt
+        id="watchlist.signed-out"
+        actions={
+          <>
+            <Link href="/sign-in?redirect_url=%2Fdashboard%2Fwatchlist" className={buttonClass()}>{copy.primary}</Link>
+            <Link href="/sign-up?redirect_url=%2Fdashboard%2Fwatchlist" className={buttonClass({ variant: 'ghost' })}>{copy.secondary}</Link>
+          </>
+        }
+      />
+    )
+  }
+
+  let workspace: WatchlistWorkspace
+  try {
+    workspace = await getWatchlistWorkspace()
+  } catch {
+    return (
+      <CatalogPrompt
+        id="watchlist.failed"
+        actions={<RetryButton variant="primary" analyticsId="watchlist_retry">{stateCopy('watchlist.failed').primary}</RetryButton>}
+      />
+    )
+  }
+
+  const { companies } = workspace
+  if (companies.length === 0) {
+    return (
+      <CatalogPrompt
+        id="watchlist.empty"
+        actions={<Link href="/picks/weekly" className={buttonClass()}>{stateCopy('watchlist.empty').primary}</Link>}
+      />
+    )
+  }
+
+  const unavailable = companies.some((company) => company.state === 'unavailable')
+  return (
+    <>
+      <PersonalHead title="Watchlist" count={companies.length} countName="watchlist">
+        <Link href="/product#methodology">Method</Link>
+      </PersonalHead>
+      <WatchlistTable companies={companies} />
+      {unavailable ? (
+        <div className={styles.after}>
+          <CatalogPrompt
+            id="watchlist.scores-failed"
+            actions={<RetryButton variant="primary" size="sm" analyticsId="watchlist_scores_retry">{stateCopy('watchlist.scores-failed').primary}</RetryButton>}
+          />
+        </div>
+      ) : null}
+    </>
+  )
 }

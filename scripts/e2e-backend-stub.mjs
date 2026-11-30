@@ -48,6 +48,14 @@ import {
   tickerTechnicalSeriesFixture,
   tickerSummaryFixture,
 } from '../e2e/fixtures/ticker-page.mjs'
+import {
+  PERSONAL_ACCOUNT_ID,
+  PERSONAL_SCENARIOS,
+  PERSONAL_TICKERS,
+  PERSONAL_USER_ID,
+  personalRun,
+  personalScorecard,
+} from '../e2e/fixtures/personal.mjs'
 
 const HOST = '127.0.0.1'
 const PORT = Number(process.env.E2E_BACKEND_STUB_PORT || 3101)
@@ -86,6 +94,46 @@ function sendTickerRead(response, url, kind, ticker, payload) {
   send(response, 200, annotateFixture(kind, payload, { listingCurrency: fixtureCurrency(ticker), target }))
 }
 
+// The personal area's scenario (e2e/fixtures/personal.mjs). The personal spec
+// switches it before each page; nothing else reads these routes.
+let personalScenario = 'several'
+
+/**
+ * The signed-in reader's account, watchlist and saved AI research. Only a
+ * request carrying a session reaches them, as with the real backend; the
+ * session itself is Clerk's, and the stub does not inspect it.
+ */
+function handlePersonal(request, response, url, path) {
+  if (path === '/__qa/personal' && request.method === 'POST') {
+    const scenario = url.searchParams.get('scenario')
+    if (!Object.hasOwn(PERSONAL_SCENARIOS, scenario)) return send(response, 422, { detail: 'unknown scenario' }), true
+    personalScenario = scenario
+    return send(response, 200, { scenario }), true
+  }
+  const personal = path === '/v1/me' || path === '/v1/watchlist' || path.startsWith('/v1/ai-research/runs')
+  if (!personal) return false
+  if (!request.headers.authorization) return send(response, 401, { detail: 'not_authenticated' }), true
+  if (path === '/v1/me') {
+    return send(response, 200, { user: { id: PERSONAL_USER_ID }, accounts: [{
+      id: PERSONAL_ACCOUNT_ID, type: 'personal', status: 'active', role: 'owner', clerk_organization_id: null }] }), true
+  }
+  const scenario = PERSONAL_SCENARIOS[personalScenario]
+  if (path === '/v1/watchlist' && request.method === 'GET') {
+    return scenario.watchlist ? send(response, 200, { tickers: scenario.watchlist }) : send(response, 503, { detail: 'fixture_watchlist_unavailable' }), true
+  }
+  if (path === '/v1/ai-research/runs' && request.method === 'GET') {
+    if (!scenario.runs) return send(response, 503, { detail: 'fixture_research_unavailable' }), true
+    const limit = Number(url.searchParams.get('limit') || 5)
+    return send(response, 200, { runs: scenario.runs.slice(0, limit) }), true
+  }
+  const runRoute = path.match(/^\/v1\/ai-research\/runs\/([^/]+)$/)
+  if (runRoute && request.method === 'GET') {
+    const run = personalRun(personalScenario, decodeURIComponent(runRoute[1]))
+    return run ? send(response, 200, { run }) : send(response, 404, { detail: 'not_found' }), true
+  }
+  return send(response, 405, { detail: 'method_not_allowed' }), true
+}
+
 const server = createServer((request, response) => {
   const url = new URL(request.url ?? '/', `http://${HOST}:${PORT}`)
   const path = url.pathname.replace(/\/+$/, '') || '/'
@@ -95,6 +143,13 @@ const server = createServer((request, response) => {
     send(response, 200, currenciesFixture())
     return
   }
+
+  if (handlePersonal(request, response, url, path)) return
+
+  // A watched company's scorecard (e2e/fixtures/personal.mjs); other symbols stay unavailable.
+  const scorecardRoute = path.match(/^\/v1\/tickers\/([^/]+)\/scorecard$/)
+  const scorecardRead = scorecardRoute ? personalScorecard(decodeURIComponent(scorecardRoute[1]).toUpperCase()) : null
+  if (scorecardRead) return send(response, scorecardRead.status, scorecardRead.body)
 
   if (path === '/health') {
     send(response, 200, { status: 'ok', fixture: true })
@@ -123,7 +178,8 @@ const server = createServer((request, response) => {
   // Every page renders the header search, which loads this once. Serving it
   // keeps the browser console clean without weakening any assertion.
   if (path === '/v1/tickers/index') {
-    send(response, 200, tickerIndexFixture())
+    const index = tickerIndexFixture()
+    send(response, 200, { ...index, items: [...index.items, ...PERSONAL_TICKERS.map((item) => ({ ...item, exchange: 'FIXTURE', hasSignals: false }))] })
     return
   }
 

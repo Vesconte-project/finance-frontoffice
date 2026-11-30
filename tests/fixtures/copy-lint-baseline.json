@@ -21,8 +21,6 @@
     "components/stocks/financials/SalesFlowChapter.tsx": 1
   },
   "internal-language": {
-    "app/(app)/dashboard/alerts/page.tsx": 1,
-    "app/(app)/dashboard/research/[id]/page.tsx": 1,
     "app/(app)/models/compare/page.tsx": 1,
     "app/(app)/screener/page.tsx": 2,
     "components/ScreenerSignalCard.tsx": 1,
@@ -30,10 +28,6 @@
     "components/model-lab/SetResults.tsx": 3,
     "components/stocks/ExpandedChartDialog.tsx": 1,
     "components/stocks/StockDataExportButton.tsx": 1
-  },
-  "page-lede": {
-    "app/(app)/dashboard/page.tsx": 1,
-    "app/(app)/dashboard/watchlist/page.tsx": 1
   },
   "page-title-over-4-words": {
     "app/(app)/dashboard/research/synthetic/page.tsx": 1,
@@ -64,9 +58,6 @@
   },
   "state-outside-catalog": {
     "app/(app)/community/page.tsx": 2,
-    "app/(app)/dashboard/page.tsx": 3,
-    "app/(app)/dashboard/research/[id]/page.tsx": 2,
-    "app/(app)/dashboard/watchlist/page.tsx": 3,
     "app/(app)/error.tsx": 2,
     "app/(app)/markets/network/page.tsx": 2,
     "app/(app)/markets/page.tsx": 1,
@@ -114,9 +105,6 @@
   },
   "state-without-prompt-panel": {
     "app/(app)/community/page.tsx": 1,
-    "app/(app)/dashboard/page.tsx": 1,
-    "app/(app)/dashboard/research/[id]/page.tsx": 1,
-    "app/(app)/dashboard/watchlist/page.tsx": 1,
     "app/(app)/error.tsx": 1,
     "app/(app)/markets/network/page.tsx": 1,
     "app/(app)/markets/page.tsx": 2,
