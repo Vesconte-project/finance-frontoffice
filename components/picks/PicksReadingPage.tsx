@@ -2,9 +2,11 @@ import RetryButton from '@/components/ui/RetryButton'
 import Link from 'next/link'
 import PickCard from '@/components/picks/PickCard'
 import PickDisclosure from '@/components/picks/PickDisclosure'
-import PickLockedRows from '@/components/picks/PickLockedRows'
+import PickGatedRows from '@/components/picks/PickGatedRows'
 import PickReadingRail from '@/components/picks/PickReadingRail'
 import { RankingsHeader, RankingsStage } from '@/components/picks/RankingsChrome'
+import StatePrompt from '@/components/ui/StatePrompt'
+import { buttonClass } from '@/components/ui/Button'
 import { resolveVisiblePicks } from '@/lib/picks-access'
 import { PICK_READING_CONTENT, PICK_SCORE_CAVEAT, formatSnapshotDate, type PickReadingKey } from '@/lib/picks-content'
 import styles from './Rankings.module.css'
@@ -39,26 +41,36 @@ export default async function PicksReadingPage({ reading }: { reading: PickReadi
   )
 
   if (result.status === 'locked') return (
-    <RankingsStage seed={content.label}>
-      {head}
-      <div className={styles.empty}>
-        <h2 className={styles.emptyTitle}>This ranking requires Pro access</h2>
-        <p className={styles.emptyText}>Choose an account with Pro access to view this ranking.</p>
-        <Link href="/dashboard/research/synthetic" className="underline">
-          {result.tier === 'anonymous' ? 'Sign in to view account access' : 'View account and subscription'}
-        </Link>
-      </div>
-    </RankingsStage>
+    <StatePrompt
+      id="picks.pro-only"
+      params={{ list: content.label }}
+      actions={(copy) => (
+        <>
+          <Link href="/pricing" data-analytics-id="picks_locked_pricing" className={buttonClass({ variant: 'primary' })}>
+            {copy.primary}
+          </Link>
+          <Link href="/picks/weekly" data-analytics-id="picks_locked_weekly" className={buttonClass({ variant: 'ghost' })}>
+            {copy.secondary}
+          </Link>
+        </>
+      )}
+    />
   )
 
   if (result.status === 'unavailable') {
     return (
       <RankingsStage seed={content.label}>
         {head}
-        <div className={styles.empty} data-analytics-id={`picks_unavailable:${reading}`}>
-          <h2 className={styles.emptyTitle}>This ranking is temporarily unavailable</h2>
-          <p className={styles.emptyText}>The latest snapshot did not load. Nothing is wrong with your account.</p>
-          <RetryButton analyticsId="picks_unavailable_retry">Retry</RetryButton>
+        <div data-analytics-id={`picks_unavailable:${reading}`}>
+          <StatePrompt
+            id="picks.failed"
+            params={{ list: content.label }}
+            actions={(copy) => (
+              <RetryButton feedback={false} variant="primary" size="sm" analyticsId="picks_unavailable_retry">
+                {copy.primary}
+              </RetryButton>
+            )}
+          />
         </div>
       </RankingsStage>
     )
@@ -68,13 +80,14 @@ export default async function PicksReadingPage({ reading }: { reading: PickReadi
     return (
       <RankingsStage seed={content.label}>
         {head}
-        <div className={styles.empty}>
-          <h2 className={styles.emptyTitle}>Nothing qualified for this ranking</h2>
-          <p className={styles.emptyText}>
-            Every tracked name was held back by the data floor or is not a company. That is a data problem, not an
-            empty market.
-          </p>
-        </div>
+        <StatePrompt
+          id="picks.empty"
+          actions={(copy) => (
+            <Link href="/picks/weekly" className={buttonClass({ variant: 'primary', size: 'sm' })}>
+              {copy.primary}
+            </Link>
+          )}
+        />
       </RankingsStage>
     )
   }
@@ -96,7 +109,7 @@ export default async function PicksReadingPage({ reading }: { reading: PickReadi
             </>
           ) : null}
 
-          <PickLockedRows lockedCount={result.lockedCount} totalRanked={result.totalRanked} tier={result.tier} />
+          <PickGatedRows lockedCount={result.lockedCount} totalRanked={result.totalRanked} />
         </div>
 
         <PickReadingRail reading={reading} filters={result.filters} />

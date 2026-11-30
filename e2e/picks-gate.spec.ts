@@ -52,7 +52,7 @@ test('the locked block advertises a count and the free surfaces, never a name', 
 
   await expect(locked).toBeVisible()
   await expect(page.getByRole('link', { name: /see plans/i })).toBeVisible()
-  await expect(page.getByRole('link', { name: /this week's free ranking/i })).toHaveAttribute('href', '/picks/weekly')
+  await expect(page.getByRole('link', { name: 'See weekly picks' })).toHaveAttribute('href', '/picks/weekly')
   await expect(page.locator('[data-pick-disclosure]')).toContainText('not personal advice')
 
   // The placeholder rows must be decorative: no ticker text, and hidden from AT.
@@ -91,11 +91,11 @@ test('an unknown reading is a 404 rather than a fallback ranking', async ({ requ
   expect(response.status()).toBe(404)
 })
 
-test('Signals is locked and kept out of the index while it is rebuilt', async ({ page }) => {
+test('Signals is a page state, kept out of the index', async ({ page }) => {
   await page.goto('/screener')
 
-  await expect(page.getByRole('heading', { name: /signals is in development/i })).toBeVisible()
-  await expect(page.getByRole('heading', { name: /come back in the near future/i })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Signals aren’t published yet' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Open rankings' })).toHaveAttribute('href', '/picks/long-term')
   const robotsTags = page.locator('meta[name="robots"]')
   expect(await robotsTags.count()).toBeGreaterThan(0)
   for (const tag of await robotsTags.all()) {

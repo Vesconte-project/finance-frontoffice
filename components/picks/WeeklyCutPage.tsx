@@ -3,6 +3,8 @@ import RetryButton from '@/components/ui/RetryButton'
 import PickCard from '@/components/picks/PickCard'
 import PickDisclosure from '@/components/picks/PickDisclosure'
 import { RankingsHeader, RankingsStage } from '@/components/picks/RankingsChrome'
+import StatePrompt from '@/components/ui/StatePrompt'
+import { buttonClass } from '@/components/ui/Button'
 import { getSectorCut, type SectorCut } from '@/lib/picks'
 import {
   PICK_READING_CONTENT,
@@ -60,19 +62,29 @@ export default async function WeeklyCutPage() {
       />
 
       {state === 'unavailable' ? (
-        <div className={styles.empty} data-analytics-id="picks_weekly_unavailable">
-          <h2 className={styles.emptyTitle}>This week&apos;s ranking is temporarily unavailable</h2>
-          <p className={styles.emptyText}>The latest snapshot did not load. Nothing is wrong with your account.</p>
-          <RetryButton analyticsId="picks_weekly_retry">Retry</RetryButton>
+        <div data-analytics-id="picks_weekly_unavailable">
+          <StatePrompt
+            id="picks.failed"
+            params={{ list: 'Weekly' }}
+            actions={(copy) => (
+              <RetryButton feedback={false} variant="primary" size="sm" analyticsId="picks_weekly_retry">
+                {copy.primary}
+              </RetryButton>
+            )}
+          />
         </div>
       ) : null}
 
       {state === 'unpublished' ? (
-        <div className={styles.empty} data-analytics-id="picks_weekly_unpublished">
-          <h2 className={styles.emptyTitle}>Not published yet</h2>
-          <p className={styles.emptyText}>
-            Sector rankings are on their way. Until then, any company&apos;s standing is free on its own page.
-          </p>
+        <div data-analytics-id="picks_weekly_unpublished">
+          <StatePrompt
+            id="picks.weekly.unpublished"
+            actions={(copy) => (
+              <Link href="/picks/long-term" className={buttonClass({ variant: 'primary', size: 'sm' })}>
+                {copy.primary}
+              </Link>
+            )}
+          />
         </div>
       ) : null}
 

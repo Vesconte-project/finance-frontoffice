@@ -6,7 +6,9 @@
  * to the same budgets (`docs/design/design-system.md`, "States"). The budgets
  * and banned phrases are enforced by `tests/site-copy-lint.test.ts`.
  *
- * A title may name `{ticker}`, `{count}` or `{list}`; `stateCopy()` fills them.
+ * A title or description may name `{ticker}`, `{count}`, `{list}`, `{name}` (a
+ * feature or range the reader picked) or `{wait}` ("in about 3 hours");
+ * `stateCopy()` fills them.
  * Behaviour (where a button goes, what it retries) belongs to the caller; the
  * catalog only holds what the reader reads.
  *
@@ -63,7 +65,17 @@ export const STATE_COPY = {
     statusLabel: 'Pro feature',
     title: 'Export {ticker} to a spreadsheet',
     primary: 'See plans',
-    where: 'Company page: Export, pressed on a free account',
+    secondary: 'Sign in',
+    where: 'Company page: Export, pressed on a free account (Sign in only when signed out)',
+  },
+  'atlas.pro-only': {
+    status: 'locked',
+    surface: 'dialog',
+    statusLabel: 'Pro feature',
+    title: '{name} with Pro',
+    primary: 'See plans',
+    secondary: 'Sign in',
+    where: 'Atlas: a Pro tool or layer, pressed without Pro (Sign in only when signed out)',
   },
   'watchlist.save.failed': {
     status: 'error',
@@ -135,6 +147,25 @@ export const STATE_COPY = {
     primary: 'Find a company',
     where: '/dashboard/watchlist, signed in with nothing saved',
   },
+  'signals.unpublished': {
+    status: 'empty',
+    surface: 'page',
+    section: 'Signals',
+    statusLabel: 'Being built',
+    title: 'Signals aren’t published yet',
+    primary: 'Open rankings',
+    where: '/screener',
+  },
+  'markets.unpublished': {
+    status: 'empty',
+    surface: 'page',
+    section: 'Markets',
+    statusLabel: 'Being built',
+    title: 'Market direction isn’t published yet',
+    primary: 'Open rankings',
+    secondary: 'Open calendar',
+    where: '/markets',
+  },
 
   // Inline: one block failed or is gated; the rest of the page works.
   'atlas-place.signed-out': {
@@ -154,6 +185,7 @@ export const STATE_COPY = {
     title: '{count} companies ranked',
     description: 'Their names and order open with Pro.',
     primary: 'See plans',
+    secondary: 'See weekly picks',
     where: 'Picks: the rows above a free reader’s cut',
   },
   'research.failed': {
@@ -173,16 +205,100 @@ export const STATE_COPY = {
     primary: 'Build a panel',
     where: '/models/panels with no panel',
   },
+  'company.failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: '{ticker} didn’t load',
+    primary: 'Try again',
+    where: 'Company page: the overview or the listing status failed, under the company header',
+  },
+  'company.limit.signed-out': {
+    status: 'invite',
+    surface: 'inline',
+    statusLabel: 'Free account',
+    title: 'Keep reading with an account',
+    description: 'Or open more company pages {wait}.',
+    primary: 'Create account',
+    secondary: 'Sign in',
+    note: 'No card, no trial.',
+    where: 'Company page: the browsing limit, reached signed out',
+  },
+  'company.limit.plan': {
+    status: 'locked',
+    surface: 'inline',
+    statusLabel: 'Plan limit',
+    title: 'Company page limit reached',
+    description: 'More pages open {wait}.',
+    primary: 'See plans',
+    where: 'Company page: the plan’s limit, reached signed in',
+  },
+  'company.signals.unpublished': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Being built',
+    title: '{ticker} signals aren’t published yet',
+    primary: 'Open overview',
+    where: '/stocks/{ticker}/signals',
+  },
+  'picks.failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: '{list} ranking didn’t load',
+    primary: 'Try again',
+    where: 'Picks: the ranking list, when the snapshot fails',
+  },
+  'picks.empty': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No companies qualified',
+    primary: 'See weekly picks',
+    where: 'Picks: a ranking where no company qualified',
+  },
+  'picks.weekly.unpublished': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Being built',
+    title: 'Sector picks aren’t published yet',
+    primary: 'Open rankings',
+    where: '/picks/weekly before the first sector week',
+  },
+  'chart.indicator.missing': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'No data',
+    title: '{name} not calculated',
+    primary: 'Dismiss',
+    where: 'Expanded chart: an indicator pressed while its series is missing',
+  },
+  'chart.intraday.missing': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'No data',
+    title: 'No intraday prices for {name}',
+    primary: 'Dismiss',
+    where: 'Expanded chart: an intraday range (1D, 5D) pressed',
+  },
+  'chart.events.failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'Events didn’t load',
+    primary: 'Dismiss',
+    where: 'Expanded chart: Events pressed after the events failed',
+  },
 } as const satisfies Record<string, StateCopy>
 
 export type StateId = keyof typeof STATE_COPY
 
-export type StateParams = { ticker?: string; count?: number | string; list?: string }
+export type StateParams = { ticker?: string; count?: number | string; list?: string; name?: string; wait?: string }
 
 export type ResolvedStateCopy = Omit<StateCopy, 'where'> & { id: StateId }
 
 function fill(text: string, params: StateParams): string {
-  return text.replace(/\{(ticker|count|list)\}/g, (match, key: keyof StateParams) => {
+  return text.replace(/\{(ticker|count|list|name|wait)\}/g, (match, key: keyof StateParams) => {
     const value = params[key]
     if (value === undefined || value === '') throw new Error(`State copy needs {${key}}`)
     return String(value)

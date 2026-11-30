@@ -210,7 +210,7 @@ test('placeholders are filled, and a missing value throws instead of printing a 
   assert.equal(stateCopy('picks.locked-rows', { count: 120 }).title, '120 companies ranked')
   assert.throws(() => stateCopy('research.failed'), /\{ticker\}/)
   for (const [id] of entries) {
-    const copy = stateCopy(id, { ticker: 'AAPL', count: 3, list: 'Income' })
+    const copy = stateCopy(id, { ticker: 'AAPL', count: 3, list: 'Income', name: 'RSI', wait: 'in about 3 hours' })
     for (const text of [copy.title, copy.description ?? '']) assert.doesNotMatch(text, /[{}]/, id)
   }
 })

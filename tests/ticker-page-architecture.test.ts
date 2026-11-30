@@ -506,7 +506,7 @@ test('Signals, Events, Relationships, AI Research and Methodology are research c
     assert.deepEqual([...positions].sort((a, b) => a - b), positions, `${name}: chapters follow the set order`)
   }
   const retiredSignals = readRepoFile('app/(app)/stocks/[ticker]/signals/page.tsx')
-  assert.match(retiredSignals, /Directional signals are currently unavailable/)
+  assert.match(retiredSignals, /id="company\.signals\.unpublished"/)
   assert.doesNotMatch(retiredSignals, /getSignalResearchData|fetch\(/)
 
   const events = readRepoFile('components/stocks/StockEventsResearch.tsx')

@@ -3,11 +3,8 @@ import test from 'node:test'
 import type * as TypeScript from 'typescript'
 import { readRepoFile, ts, visibleStrings, walk } from './copy-scan'
 
-// StockInsightSummary is no longer rendered by any tab.
-const NOT_RENDERED = new Set(['components/stocks/StockInsightSummary.tsx'])
-
 const TICKER_SURFACES = [
-  ...walk('components/stocks', /\.tsx$/).filter((file) => !NOT_RENDERED.has(file)),
+  ...walk('components/stocks', /\.tsx$/),
   ...walk('app/(app)/stocks/[ticker]', /\.tsx$/),
   // Shared components the ticker tabs render.
   'components/atlas/CompanyAtlasPlace.tsx',

@@ -1,26 +1,23 @@
 import Link from 'next/link'
 import type { CSSProperties } from 'react'
-import { Lock } from 'lucide-react'
+import StatePrompt from '@/components/ui/StatePrompt'
 import { buttonClass } from '@/components/ui/Button'
-import type { PickTier } from '@/lib/picks-access-rules'
 import styles from './Rankings.module.css'
 
 /**
- * The ranking a reader is not entitled to, drawn as its silhouette.
+ * The ranking a reader is not entitled to: its silhouette, with the catalog's
+ * `picks.locked-rows` prompt on top.
  *
  * The ghost rows are built from nothing: no rank, no blurred real data and no
- * hidden payload behind them, because the rows they stand for were dropped
+ * hidden data behind them, because the rows they stand for were dropped
  * server-side in `lib/picks-access.ts` — `lockedCount` is a number, not a list.
- * What stays free is pointed to: a company's own standing, and the weekly ranking.
  */
-export default function PickLockedRows({
+export default function PickGatedRows({
   lockedCount,
   totalRanked,
-  tier,
 }: {
   lockedCount: number
   totalRanked: number
-  tier: PickTier
 }) {
   if (lockedCount <= 0) return null
 
@@ -46,30 +43,21 @@ export default function PickLockedRows({
         ))}
       </ul>
 
-      <div className={styles.offer}>
-        <span className={styles.offerIcon} aria-hidden="true">
-          <Lock className="h-4 w-4" strokeWidth={1.5} />
-        </span>
-        <h2 className={styles.offerCount}>
-          <span>{totalRanked}</span> companies ranked
-        </h2>
-        <p className={styles.offerText}>The current order is part of a paid plan.</p>
-        <div className={styles.offerActions}>
-          <Link href="/pricing" data-analytics-id="picks_locked_pricing" className={buttonClass({ variant: 'primary' })}>
-            See plans
-          </Link>
-          <Link href="/picks/weekly" data-analytics-id="picks_locked_weekly" className={buttonClass({ variant: 'secondary' })}>
-            This week&apos;s free ranking
-          </Link>
-        </div>
-        {tier === 'anonymous' ? (
-          <p className={styles.offerSignIn}>
-            Already a member?{' '}
-            <Link href="/sign-in" data-analytics-id="picks_locked_sign_in" data-analytics-event="auth_start" data-analytics-intent="sign_in">
-              Sign in
-            </Link>
-          </p>
-        ) : null}
+      <div className={styles.gate}>
+        <StatePrompt
+          id="picks.locked-rows"
+          params={{ count: totalRanked }}
+          actions={(copy) => (
+            <>
+              <Link href="/pricing" data-analytics-id="picks_locked_pricing" className={buttonClass({ variant: 'primary', size: 'sm' })}>
+                {copy.primary}
+              </Link>
+              <Link href="/picks/weekly" data-analytics-id="picks_locked_weekly" className={buttonClass({ variant: 'ghost', size: 'sm' })}>
+                {copy.secondary}
+              </Link>
+            </>
+          )}
+        />
       </div>
     </div>
   )

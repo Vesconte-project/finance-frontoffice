@@ -286,10 +286,9 @@ dialog.dialog > div {
   color: var(--text);
 }
 
-.statusError {
-  border: 1px solid var(--down);
-  background: color-mix(in srgb, var(--down) 8%, var(--surface));
-  color: var(--text);
+/* What cannot be drawn: a catalog prompt in place of the help line. */
+.notice {
+  margin: 0 16px 8px;
 }
 
 .statusClose {

@@ -1,8 +1,27 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
-import EmptyState from '@/components/ui/EmptyState'
+import StatePrompt from '@/components/ui/StatePrompt'
 import { buttonClass } from '@/components/ui/Button'
 
-export default function DirectionalSignalsUnavailablePage() {
-  return <EmptyState title="Markets" description="Directional signals are currently unavailable. Price history and company research remain available."
-    action={<Link href="/calendar" className={buttonClass({ variant: 'secondary' })}>Open market calendar</Link>} />
+export const metadata: Metadata = {
+  title: 'Markets',
+  description: 'Market direction isn’t published yet. Company rankings and the event calendar are open now.',
+}
+
+export default function MarketsPage() {
+  return (
+    <StatePrompt
+      id="markets.unpublished"
+      actions={(copy) => (
+        <>
+          <Link href="/picks/long-term" data-analytics-id="markets_rankings" className={buttonClass({ variant: 'primary' })}>
+            {copy.primary}
+          </Link>
+          <Link href="/calendar" data-analytics-id="markets_calendar" className={buttonClass({ variant: 'ghost' })}>
+            {copy.secondary}
+          </Link>
+        </>
+      )}
+    />
+  )
 }

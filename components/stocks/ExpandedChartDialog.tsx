@@ -7,6 +7,8 @@ import { browserRead } from '@/lib/read-client'
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import MeasureSummary, { describeMeasurement } from '@/components/charts/MeasureSummary'
 import Dialog from '@/components/ui/Dialog'
+import StatePrompt from '@/components/ui/StatePrompt'
+import { buttonClass } from '@/components/ui/Button'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import { measureBetween } from '@/lib/chart-measure'
 import { formatMoney, formatSignedMoney } from '@/lib/currency'
@@ -40,17 +42,19 @@ import styles from './ExpandedChart.module.css'
 
 type Indicator = 'moving-averages' | 'bollinger' | 'rsi'
 
-// Errors name no ticket: the gaps behind them (ENG-152 indicators, ENG-153
-// intraday prices, ENG-156 events) are recorded for the team, not the reader.
-type Status = { kind: 'info' | 'error'; title: string; body: string }
+// Drawing help. What cannot be drawn is a catalog prompt (`Notice`); it names no
+// ticket: the gaps behind it (ENG-152 indicators, ENG-153 intraday prices,
+// ENG-156 events) are recorded for the team, not the reader.
+type Status = { kind: 'info'; title: string; body: string }
+type Notice = { id: 'chart.indicator.missing' | 'chart.intraday.missing' | 'chart.events.failed'; name?: string }
 
 const KIND_OPTIONS = ['Candles', 'Line'] as const
 type KindLabel = (typeof KIND_OPTIONS)[number]
 
-const INDICATORS: Array<{ key: Indicator; label: string; missing: string; about: string }> = [
-  { key: 'moving-averages', label: 'Moving averages', missing: 'Moving averages are not available yet.', about: 'The average of the last 20, 50 and 200 closes.' },
-  { key: 'bollinger', label: 'Bollinger bands', missing: 'Bollinger bands are not available yet.', about: 'A band two typical deviations either side of the 20-day average.' },
-  { key: 'rsi', label: 'RSI', missing: 'RSI is not available yet.', about: 'Compares recent gains with recent losses on a 0 to 100 scale over 14 days.' },
+const INDICATORS: Array<{ key: Indicator; label: string; about: string }> = [
+  { key: 'moving-averages', label: 'Moving averages', about: 'The average of the last 20, 50 and 200 closes.' },
+  { key: 'bollinger', label: 'Bollinger bands', about: 'A band two typical deviations either side of the 20-day average.' },
+  { key: 'rsi', label: 'RSI', about: 'Compares recent gains with recent losses on a 0 to 100 scale over 14 days.' },
 ]
 
 const DRAWING_HELP: Record<DrawingTool, Status> = {
@@ -139,6 +143,7 @@ export default function ExpandedChartDialog({ open, onClose, ticker, currency, b
   const [drawings, setDrawings] = useState<ChartDrawing[]>([])
   const [inspected, setInspected] = useState<number | null>(null)
   const [status, setStatus] = useState<Status | null>(null)
+  const [notice, setNotice] = useState<Notice | null>(null)
   const [summary, setSummary] = useState('')
   const [announcement, setAnnouncement] = useState('')
   const canvasFocusRef = useRef<HTMLCanvasElement | null>(null)
@@ -225,6 +230,7 @@ export default function ExpandedChartDialog({ open, onClose, ticker, currency, b
     const next = drawTool === tool ? null : tool
     setDrawTool(next)
     setPending(null)
+    setNotice(null)
     setStatus(next ? DRAWING_HELP[next] : null)
   }
 
@@ -245,20 +251,18 @@ export default function ExpandedChartDialog({ open, onClose, ticker, currency, b
     const keys = indicator.key === 'moving-averages' ? ['sma_20', 'sma_50', 'sma_200']
       : indicator.key === 'bollinger' ? ['bb_20_2'] : ['rsi_14']
     if (!keys.every(key => readyOverlays.some(series => series.key === key))) {
-      setStatus({ kind: 'error', title: indicator.missing,
-        body: 'Os indicadores estão indisponíveis ou aguardam recálculo. Nada é desenhado enquanto a base não estiver validada.' })
+      setStatus(null)
+      setNotice({ id: 'chart.indicator.missing', name: indicator.label })
       return
     }
     setSelectedIndicators(current => keys.every(key => current.includes(key)) ? current.filter(key => !keys.includes(key)) : [...new Set([...current, ...keys])])
     setStatus(null)
+    setNotice(null)
   }
 
   const showIntradayError = (label: string) => {
-    setStatus({
-      kind: 'error',
-      title: `Intraday prices are missing for ${label}.`,
-      body: 'There is one price per day, so this range stays blocked rather than showing an approximation.',
-    })
+    setStatus(null)
+    setNotice({ id: 'chart.intraday.missing', name: label })
   }
 
   // Choosing an event from the card brings it into view if it is off screen.
@@ -274,7 +278,8 @@ export default function ExpandedChartDialog({ open, onClose, ticker, currency, b
 
   const toggleEvents = () => {
     if (events === null) {
-      setStatus({ kind: 'error', title: 'Events could not be loaded.', body: 'The company events for this chart are unavailable right now, so none are marked.' })
+      setStatus(null)
+      setNotice({ id: 'chart.events.failed' })
       return
     }
     // Turning the layer on marks the events; a card opens only for the one the reader picks.
@@ -286,6 +291,7 @@ export default function ExpandedChartDialog({ open, onClose, ticker, currency, b
     setDrawTool(null)
     setPending(null)
     setStatus(null)
+    setNotice(null)
     setInspected(null)
     onClose()
   }
@@ -449,11 +455,20 @@ export default function ExpandedChartDialog({ open, onClose, ticker, currency, b
           />
         </div>
 
-        {status ? (
-          <div
-            className={cn(styles.status, status.kind === 'error' ? styles.statusError : styles.statusInfo)}
-            role={status.kind === 'error' ? 'alert' : 'status'}
-          >
+        {notice ? (
+          <div className={styles.notice} role="alert" data-chart-notice={notice.id}>
+            <StatePrompt
+              id={notice.id}
+              params={{ name: notice.name }}
+              actions={(copy) => (
+                <button type="button" className={buttonClass({ variant: 'secondary', size: 'sm' })} onClick={() => setNotice(null)}>
+                  {copy.primary}
+                </button>
+              )}
+            />
+          </div>
+        ) : status ? (
+          <div className={cn(styles.status, styles.statusInfo)} role="status">
             <div>
               <strong>{status.title}</strong> {status.body}
             </div>
@@ -474,6 +489,7 @@ export default function ExpandedChartDialog({ open, onClose, ticker, currency, b
               setDrawTool(null)
               setPending(null)
               setStatus(null)
+              setNotice(null)
             }}
           >
             <span className={styles.toolDot} aria-hidden="true" />Compare currencies
@@ -491,7 +507,7 @@ export default function ExpandedChartDialog({ open, onClose, ticker, currency, b
             type="button"
             className={cn(styles.tool, events === null && styles.unavailableTool)}
             aria-pressed={events === null ? undefined : showEvents}
-            aria-label={events === null ? 'Events, not available right now' : undefined}
+            aria-label={events === null ? 'Events, missing' : undefined}
             disabled={eventsLoading}
             data-events-toggle=""
             onClick={toggleEvents}

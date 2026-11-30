@@ -1,6 +1,6 @@
 import CurrencyNotice, { keptAsReported } from '@/components/stocks/CurrencyNotice'
 import StockEventsResearch from '@/components/stocks/StockEventsResearch'
-import ResearchUnavailable from '@/components/stocks/ResearchUnavailable'
+import ResearchFailed from '@/components/stocks/ResearchFailed'
 import { getTickerCorporateActions, getTickerDisclosures, getTickerEvents } from '@/lib/canonical-research'
 import { getClosesIn } from '@/lib/finance'
 import { getStockResearchIdentity } from '@/lib/stock-research'
@@ -44,7 +44,7 @@ export default async function EventsPage({ params, searchParams }: { params: Pro
     getTickerCorporateActions(ticker, { limit: 200, displayCurrency }).catch(() => null),
     prices,
   ])
-  if (!data) return <ResearchUnavailable ticker={ticker.toUpperCase()} />
+  if (!data) return <ResearchFailed ticker={ticker.toUpperCase()} />
   const closes = points.map((row) => ({ date: row.date.slice(0, 10), close: row.close }))
   return (
     <>

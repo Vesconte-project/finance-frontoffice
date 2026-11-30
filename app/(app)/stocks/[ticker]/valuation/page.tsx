@@ -1,6 +1,6 @@
 import CurrencyNotice, { keptAsReported } from '@/components/stocks/CurrencyNotice'
 import StockValuationResearch from '@/components/stocks/StockValuationResearch'
-import ResearchUnavailable from '@/components/stocks/ResearchUnavailable'
+import ResearchFailed from '@/components/stocks/ResearchFailed'
 import { getTickerMarketMetrics } from '@/lib/canonical-research'
 import { getStockResearchData } from '@/lib/stock-research'
 import { resolveDisplayCurrency } from '@/lib/display-currency-server'
@@ -21,7 +21,7 @@ export default async function ValuationPage({ params, searchParams }: { params: 
       limit: 1000,
     }).catch(() => null)),
   ])
-  if (!data) return <ResearchUnavailable ticker={ticker} />
+  if (!data) return <ResearchFailed ticker={ticker} />
   const series = Object.fromEntries(
     VALUATION_MULTIPLES.map((multiple, index) => {
       const payload = payloads[index]

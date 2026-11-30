@@ -1,4 +1,4 @@
-/* The atlas's Pro and history pieces: time bar, tool rail, workbench, layers, cards and the upsell (pro-spec §1–§8). */
+/* The atlas's Pro and history pieces: time bar, tool rail, workbench, layers, cards (pro-spec §1–§8); the Pro prompt is AtlasProDialog. */
 
 .eyebrow {
   margin: 0;
@@ -84,7 +84,7 @@
   color: var(--accent);
 }
 
-/* A Pro control seen without Pro: the accent dot, and the press opens the upsell. */
+/* A Pro control seen without Pro: the accent dot, and the press opens the Pro dialog. */
 .rail [data-locked],
 .actions [data-locked] {
   position: relative;
@@ -119,8 +119,6 @@
 .rail button:focus-visible,
 .timeline button:focus-visible,
 .timeline input:focus-visible,
-.upsell a:focus-visible,
-.upsell button:focus-visible,
 .dock select:focus-visible,
 .dockClose:focus-visible,
 .tabs button:focus-visible,
@@ -1108,75 +1106,6 @@
 .trackLock:hover .historyBadge {
   border-color: var(--accent);
   color: var(--text);
-}
-
-.upsell {
-  position: absolute;
-  z-index: 40;
-  top: 4.4rem;
-  left: 50%;
-  box-sizing: border-box;
-  width: min(22rem, calc(100% - 2rem));
-  padding: 0.9rem 1rem;
-  transform: translateX(-50%);
-  border: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
-  border-radius: 12px;
-  background: var(--surface);
-  box-shadow: 0 16px 40px rgba(11, 18, 32, 0.18);
-  color: var(--text);
-  font-size: 0.84rem;
-}
-
-.upsell h3 {
-  margin: 0.25rem 0 0.3rem;
-  font-size: 0.98rem;
-}
-
-.upsell p {
-  margin: 0;
-  line-height: 1.45;
-}
-
-.upsellTag .proTag {
-  margin-left: 0;
-}
-
-.upsellActions {
-  display: flex;
-  gap: 0.5rem;
-  margin-top: 0.8rem;
-}
-
-.upsellActions a,
-.upsellActions button {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.2rem;
-  padding: 0 0.95rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  font-size: 0.82rem;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.upsellActions .primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: #fff;
-}
-
-.upsellAnon {
-  margin-top: 0.7rem !important;
-  color: var(--text-muted);
-  font-size: 0.78rem;
-}
-
-.upsellAnon a {
-  color: var(--accent);
 }
 
 /* The legend starts folded here, so the capsule only needs to clear its button and the zoom. */

@@ -1,0 +1,38 @@
+import type { ReactNode } from 'react'
+import PromptPanel from '@/components/ui/PromptPanel'
+import { stateCopy, type ResolvedStateCopy, type StateId, type StateParams } from '@/lib/state-copy'
+
+type StatePromptProps = {
+  /** The catalog entry: it decides the status, the surface and every word. */
+  id: StateId
+  params?: StateParams
+  /** The behaviour behind the catalog's buttons; the words come in `copy`. */
+  actions: (copy: ResolvedStateCopy) => ReactNode
+  /** Named beside the glyph on the dialog and page surfaces. */
+  ticker?: string
+  /** An error's reference (a digest), in small print. */
+  reference?: string
+  titleId?: string
+  descriptionId?: string
+}
+
+/**
+ * A PromptPanel drawn from one `lib/state-copy.ts` entry, so a caller adds
+ * behaviour (links, retry) and never words (`docs/design/design-system.md`, "States").
+ */
+export default function StatePrompt({ id, params, actions, ...rest }: StatePromptProps) {
+  const copy = stateCopy(id, params)
+  return (
+    <PromptPanel
+      surface={copy.surface}
+      status={copy.status}
+      statusLabel={copy.statusLabel}
+      title={copy.title}
+      description={copy.description}
+      section={copy.section}
+      note={copy.note}
+      {...rest}
+      actions={actions(copy)}
+    />
+  )
+}

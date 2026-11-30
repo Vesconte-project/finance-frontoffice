@@ -1,6 +1,6 @@
 import CurrencyNotice, { keptAsReported } from '@/components/stocks/CurrencyNotice'
 import StockFundamentalsResearch from '@/components/stocks/StockFundamentalsResearch'
-import ResearchUnavailable from '@/components/stocks/ResearchUnavailable'
+import ResearchFailed from '@/components/stocks/ResearchFailed'
 import { getTickerCorporateActions, getTickerFinancialStatements } from '@/lib/canonical-research'
 import { capitalHistory } from '@/lib/capital-statements'
 import { cashForOwners } from '@/lib/cash-for-owners'
@@ -22,7 +22,7 @@ export default async function FundamentalsPage({ params, searchParams }: { param
     getTickerFinancialStatements(ticker, { statementType: 'income_statement', periodType: 'annual', limit: 500, displayCurrency }).catch(() => null),
     getTickerCorporateActions(ticker, { actionType: 'dividend', limit: 200, displayCurrency }).catch(() => null),
   ])
-  if (!data) return <ResearchUnavailable ticker={ticker} />
+  if (!data) return <ResearchFailed ticker={ticker} />
   const [balance,cashflow] = data.kind === 'fund' ? [null,null] : await Promise.all([
     getTickerFinancialStatements(ticker, { statementType: 'balance_sheet', periodType: 'annual', limit: 500, displayCurrency }).catch(() => null),
     getTickerFinancialStatements(ticker, { statementType: 'cash_flow', periodType: 'annual', limit: 500, displayCurrency }).catch(() => null),

@@ -1,0 +1,189 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { expect, test, type Page } from '@playwright/test'
+
+/**
+ * States outside Model Lab, drawn by PromptPanel from lib/state-copy.ts.
+ *
+ * The route states (/screener, /markets) are page panels below the fixed header
+ * with no horizontal scroll; the ticker states sit inline under the company
+ * header. With PLAYWRIGHT_CAPTURE=1 the spec also writes the review screenshots
+ * (desktop and phone, light and dark) and the words visible in the first
+ * viewport to STATES_CAPTURE_DIR, labelled STATES_CAPTURE_LABEL (before/after).
+ */
+
+const capture = process.env.PLAYWRIGHT_CAPTURE === '1'
+const captureDir = process.env.STATES_CAPTURE_DIR || 'test-results/redesign-states'
+const captureLabel = process.env.STATES_CAPTURE_LABEL || 'after'
+
+function trackErrors(page: Page) {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() !== 'error') return
+    const text = message.text()
+    // Clerk's development instance warns about its keys in the console.
+    if (/clerk/i.test(text)) return
+    errors.push(text)
+  })
+  return errors
+}
+
+for (const route of [
+  { path: '/screener', title: 'Signals aren’t published yet', action: 'Open rankings' },
+  { path: '/markets', title: 'Market direction isn’t published yet', action: 'Open rankings' },
+]) {
+  test(`${route.path} is one page state, clear of the header, with no sideways scroll`, async ({ page }) => {
+    test.setTimeout(120_000)
+    const errors = trackErrors(page)
+    for (const width of [1440, 390, 320]) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto(route.path, { waitUntil: 'load' })
+      const panel = page.locator('[data-prompt-panel][data-surface="page"][data-status="empty"]')
+      await expect(panel).toHaveCount(1)
+      const title = panel.getByRole('heading', { level: 1, name: route.title })
+      await expect(title).toBeVisible()
+      const header = await page.getByRole('banner').first().boundingBox()
+      const box = await panel.boundingBox()
+      expect(header && box).toBeTruthy()
+      expect(box!.y).toBeGreaterThanOrEqual(header!.y + header!.height + 16)
+      // The panel sits inside the page gutter.
+      expect(box!.x).toBeGreaterThanOrEqual(16)
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width - 16)
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    }
+    const primary = page.getByRole('link', { name: route.action })
+    await expect(primary).toHaveAttribute('href', '/picks/long-term')
+    await primary.focus()
+    await expect(primary).toBeFocused()
+    expect(errors).toEqual([])
+  })
+}
+
+test('a ticker without published signals says so under the company header', async ({ page }) => {
+  test.setTimeout(60_000)
+  const errors = trackErrors(page)
+  await page.goto('/stocks/QAS/signals')
+  const panel = page.locator('[data-prompt-panel][data-surface="inline"][data-status="empty"]')
+  await expect(panel.getByRole('heading', { level: 3, name: 'QAS signals aren’t published yet' })).toBeVisible()
+  await expect(panel.getByRole('link', { name: 'Open overview' })).toHaveAttribute('href', '/stocks/QAS')
+  expect(errors).toEqual([])
+})
+
+test('an unknown ticker fails closed with the inline error', async ({ page }) => {
+  test.setTimeout(60_000)
+  const errors = trackErrors(page)
+  await page.goto('/stocks/NOFIXTURE')
+  const panel = page.locator('[data-prompt-panel][data-surface="inline"][data-status="error"]')
+  await expect(panel.getByRole('heading', { level: 3, name: 'NOFIXTURE didn’t load' })).toBeVisible()
+  await expect(panel.getByRole('button', { name: 'Try again' })).toBeVisible()
+  await page.waitForTimeout(1500)
+  expect(errors).toEqual([])
+})
+
+/* ---------------------------------------------------------------- capture */
+
+const VIEWPORTS = [
+  { name: 'desktop', width: 1440, height: 900 },
+  { name: 'mobile', width: 390, height: 844 },
+] as const
+
+const SCHEMES = ['light', 'dark'] as const
+
+type Shot = { slug: string; path: string; open?: (page: Page) => Promise<void> }
+
+const SHOTS: Shot[] = [
+  { slug: 'screener', path: '/screener' },
+  { slug: 'markets', path: '/markets' },
+  { slug: 'ticker-signals', path: '/stocks/QAS/signals' },
+  { slug: 'ticker-failed', path: '/stocks/NOFIXTURE' },
+  // The fixture backend serves no ranking snapshot, so this is the failed ranking.
+  { slug: 'picks-failed', path: '/picks/long-term' },
+  {
+    slug: 'export-signed-out',
+    path: '/stocks/QAK',
+    open: async (page) => {
+      if ((page.viewportSize()?.width ?? 0) < 768) {
+        await page.locator('[data-ticker-chrome="ready"]').getByRole('button', { name: 'Menu' }).click()
+      }
+      await page.getByRole('button', { name: 'Export QAK data as CSV' }).click()
+      await expect(page.getByRole('dialog', { name: /Export QAK/ })).toBeVisible()
+    },
+  },
+  {
+    slug: 'chart-notice',
+    path: '/stocks/QAS',
+    open: async (page) => {
+      await page.getByRole('button', { name: 'Expand chart' }).click()
+      const dialog = page.getByRole('dialog', { name: 'QAS' })
+      await expect(dialog).toBeVisible()
+      await dialog.getByRole('button', { name: 'RSI', exact: true }).click()
+    },
+  },
+  {
+    slug: 'atlas-pro',
+    path: '/markets/network',
+    open: async (page) => {
+      await expect(page.getByRole('application', { name: /Relationship atlas/ })).toBeVisible({ timeout: 30_000 })
+      await page.getByRole('button', { name: 'Earlier weeks: Pro' }).click()
+      await expect(page.getByRole('dialog', { name: /A year of history/ })).toBeVisible()
+    },
+  },
+  // Route errors and research errors cannot be forced on the fixture backend;
+  // the gallery draws the same catalog entries on the same surfaces.
+  { slug: 'route-failed-gallery', path: '/qa/states?surface=page&status=error' },
+  { slug: 'research-failed-gallery', path: '/qa/states?surface=inline&status=error' },
+  { slug: 'picks-locked-rows-gallery', path: '/qa/states?surface=inline&status=locked' },
+]
+
+/** Words a reader can see in the first viewport, outside the site header. */
+function visibleWords(page: Page) {
+  return page.evaluate(() => {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    const words: string[] = []
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const parent = node.parentElement
+      if (!parent || parent.closest('.site-header, script, style, [aria-hidden="true"], .sr-only')) continue
+      const style = getComputedStyle(parent)
+      if (style.visibility === 'hidden' || style.display === 'none' || Number(style.opacity) === 0) continue
+      const range = document.createRange()
+      range.selectNodeContents(node)
+      const rect = range.getBoundingClientRect()
+      if (rect.width === 0 || rect.height === 0 || rect.bottom <= 0 || rect.top >= window.innerHeight) continue
+      words.push(...(node.textContent ?? '').split(/\s+/).filter((token) => /[\p{L}\p{N}]/u.test(token)))
+    }
+    return words.length
+  })
+}
+
+if (capture) {
+  for (const shot of SHOTS) {
+    test(`capture ${shot.slug}`, async ({ page }) => {
+      test.setTimeout(240_000)
+      fs.mkdirSync(captureDir, { recursive: true })
+      const counts: Record<string, number> = {}
+      for (const scheme of SCHEMES) {
+        await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+        for (const viewport of VIEWPORTS) {
+          await page.setViewportSize({ width: viewport.width, height: viewport.height })
+          await page.goto(shot.path, { waitUntil: 'load' })
+          await expect(page.locator('body')).toBeVisible()
+          if (shot.open) {
+            try {
+              await shot.open(page)
+            } catch (error) {
+              // A "before" capture of a state that main draws differently still gets its picture.
+              console.warn(`${shot.slug}: ${(error as Error).message.split('\n')[0]}`)
+            }
+          }
+          await page.evaluate(() => document.fonts.ready)
+          await page.waitForTimeout(700)
+          const name = `${captureLabel}-${shot.slug}-${viewport.name}-${scheme}`
+          counts[`${viewport.name}-${scheme}`] = await visibleWords(page)
+          await page.screenshot({ path: path.join(captureDir, `${name}.png`) })
+        }
+      }
+      fs.writeFileSync(path.join(captureDir, `${captureLabel}-${shot.slug}-words.json`), JSON.stringify(counts, null, 2))
+    })
+  }
+}

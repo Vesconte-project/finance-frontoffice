@@ -131,9 +131,9 @@ test('expanded chart reads, draws and explains what is missing', async ({ page }
 
   // Intraday ranges and indicators answer with an explicit error and draw nothing.
   await dialog.getByRole('button', { name: '1D, intraday prices missing' }).click()
-  await expect(dialog.getByRole('alert')).toContainText('Intraday prices are missing for 1D.')
+  await expect(dialog.getByRole('alert')).toContainText('No intraday prices for 1D')
   await dialog.getByRole('button', { name: 'RSI', exact: true }).click()
-  await expect(dialog.getByRole('alert')).toContainText('RSI is not available yet.')
+  await expect(dialog.getByRole('alert')).toContainText('RSI not calculated')
   await expect(dialog.getByRole('alert')).not.toContainText('ENG-152')
 
   // Fibonacci: two picks on the chart draw the levels.
@@ -240,6 +240,6 @@ test('ready overlays with an incorrect price basis stay unavailable', async ({ p
   const rsi = dialog.getByRole('button', { name: 'RSI', exact: true })
   await rsi.click()
   await expect(rsi).toHaveAttribute('aria-pressed', 'false')
-  await expect(dialog.getByRole('alert')).toContainText('RSI is not available yet.')
+  await expect(dialog.getByRole('alert')).toContainText('RSI not calculated')
   expect(errors).toEqual([])
 })

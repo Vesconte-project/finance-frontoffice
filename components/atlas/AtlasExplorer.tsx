@@ -105,7 +105,7 @@ import AtlasMapInfo from './AtlasMapInfo'
 import AtlasThemeMenu from './AtlasThemeMenu'
 import AtlasTimeBar from './AtlasTimeBar'
 import AtlasToolRail, { toolIcon, type AtlasTool } from './AtlasToolRail'
-import AtlasUpsell from './AtlasUpsell'
+import AtlasProDialog from './AtlasProDialog'
 import { AtlasDock, AtlasTray, type DockKind, type DockSource, type TestState } from './AtlasWorkbench'
 import { fetchAtlasJson, useAtlasJson, type Remote } from './use-atlas-json'
 import styles from './AtlasExplorer.module.css'
@@ -1551,9 +1551,9 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
             onPlay={togglePlay}
             onLocked={gate}
           />
-
-          {upsell ? <AtlasUpsell feature={upsell} signedIn={signedIn} onClose={closeUpsell} /> : null}
         </div>
+
+        <AtlasProDialog feature={upsell} signedIn={signedIn} onClose={closeUpsell} />
 
         {selection ? (
           <aside className={styles.panel} aria-live="polite" aria-label="Details" data-lenis-prevent="">

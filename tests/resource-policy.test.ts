@@ -22,7 +22,7 @@ test('calendar and research tab links fetch only on navigation', () => {
     ['components/marketing/HeaderBar.tsx', /href="\/"/],
     ['components/SiteFooter.tsx', /href="\/"/],
     ['components/stocks/StockEventsResearch.tsx', /href="\/calendar"/],
-    ['app/(app)/stocks/[ticker]/signals/page.tsx', /href="\/calendar"/],
+    ['app/(app)/stocks/[ticker]/signals/page.tsx', /href=\{`\/stocks\//],
     ['components/stocks/StockRankingsResearch.tsx', /href=\{href\}/],
   ] as const) {
     const links = [...source(file).matchAll(/<Link\b[^>]*>/g)].filter((link) => destination.test(link[0]))

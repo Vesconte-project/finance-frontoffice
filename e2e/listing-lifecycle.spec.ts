@@ -25,7 +25,7 @@ for (const width of [390, 1366, 1920]) {
 // No summary is served for unmodelled tickers: never infer an active lifecycle.
 test('missing lifecycle summary does not expose a current ranking', async ({ page }) => {
   await page.goto('/stocks/QAUNKNOWN/rankings')
-  await expect(page.getByRole('status').filter({ hasText: 'Ticker status is temporarily unavailable.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'QAUNKNOWN didn’t load' })).toBeVisible()
   await expect(page.locator('[data-ticker-rankings]')).toHaveCount(0)
   await expect(page.locator('[data-ticker-price]')).toHaveCount(0)
   await expect(page.locator('[data-display-currency]')).toHaveCount(0)

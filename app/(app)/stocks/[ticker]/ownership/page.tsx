@@ -1,6 +1,6 @@
 import CurrencyNotice, { keptAsReported } from '@/components/stocks/CurrencyNotice'
 import StockOwnershipResearch from '@/components/stocks/StockOwnershipResearch'
-import ResearchUnavailable from '@/components/stocks/ResearchUnavailable'
+import ResearchFailed from '@/components/stocks/ResearchFailed'
 import { getTickerEquityCapitalEvents, getTickerFinancialStatements } from '@/lib/canonical-research'
 import { capitalHistory, shareCounts } from '@/lib/capital-statements'
 import { buybackExecutions, buybackSummary, pricePeriods, sharesBoughtBack, singleCurrency } from '@/lib/capital-reading'
@@ -20,7 +20,7 @@ export default async function OwnershipPage({ params, searchParams }: { params: 
     getStockResearchData(ticker, displayCurrency).catch(() => null),
     getTickerEquityCapitalEvents(ticker, { limit: 500, displayCurrency }).catch(() => null),
   ])
-  if (!data) return <ResearchUnavailable ticker={ticker} />
+  if (!data) return <ResearchFailed ticker={ticker} />
   // Prices follow the page: in the display currency only when the page's amounts are.
   const { points: prices } = await getClosesIn(ticker, BACKEND_HISTORY_PERIOD_DAYS_MAX, data.displayCurrency).catch(() => ({ points: [], currency: null }))
   const [balance,cashflow] = data.kind === 'fund' ? [null,null] : await Promise.all([

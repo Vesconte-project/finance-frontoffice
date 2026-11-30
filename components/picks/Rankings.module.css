@@ -444,7 +444,7 @@
   color: var(--text-small);
 }
 
-/* ---- Locked: the list in silhouette, the offer on top ---- */
+/* ---- Locked: the list in silhouette, the prompt on top ---- */
 
 .locked {
   display: grid;
@@ -501,70 +501,14 @@
   }
 }
 
-.offer {
+.gate {
   z-index: 1;
   align-self: center;
   justify-self: center;
-  display: grid;
-  justify-items: center;
-  gap: 0.75rem;
-  width: min(100% - 2rem, 27rem);
+  width: min(100% - 2rem, 29rem);
   margin-block: 2rem;
-  padding: 1.75rem 1.5rem 1.5rem;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
-  text-align: center;
-  animation: rise var(--motion-xslow) var(--motion-ease-soft) 200ms both;
 }
 
-.offerIcon {
-  display: grid;
-  place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  color: var(--text);
-}
-
-.offerCount {
-  margin: 0.25rem 0 0;
-  font-family: var(--font-display);
-  font-size: 1.5rem;
-  font-weight: 500;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
-  color: var(--text);
-}
-
-.offerCount span {
-  font-family: var(--font-mono);
-}
-
-.offerText {
-  max-width: 22rem;
-  margin: 0;
-  font-size: 0.9rem;
-  line-height: 1.5;
-  color: var(--text-body);
-}
-
-.offerActions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-}
-
-.offerSignIn {
-  margin: 0.25rem 0 0;
-  font-size: 0.8rem;
-  color: var(--text-muted);
-}
-
-.offerSignIn a,
 .inlineLink {
   color: var(--text);
   text-decoration: underline;
@@ -780,34 +724,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 2rem;
   }
-}
-
-/* ---- Empty and unavailable ---- */
-
-.empty {
-  display: grid;
-  justify-items: start;
-  gap: 0.5rem;
-  padding: 2rem 0 2.25rem;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line-soft);
-  animation: rise var(--motion-xslow) var(--motion-ease-soft) both;
-}
-
-.emptyTitle {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 1.375rem;
-  font-weight: 500;
-  color: var(--text);
-}
-
-.emptyText {
-  max-width: 34rem;
-  margin: 0;
-  font-size: 0.925rem;
-  line-height: 1.5;
-  color: var(--text-body);
 }
 
 /* ---- A company's standing (ticker page) ----
@@ -1054,10 +970,8 @@
   .row:hover::after,
   .fill,
   .ghost,
-  .offer,
   .weight,
   .foldBody,
-  .empty,
   .standing,
   .dot,
   .self,
