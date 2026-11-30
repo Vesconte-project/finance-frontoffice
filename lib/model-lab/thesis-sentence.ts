@@ -73,10 +73,15 @@ export type ThesisSentence = Readonly<{
   losses: readonly number[]
 }>
 
+/**
+ * What a new draft starts with. Only options the platform can run today belong
+ * here, so a first visit is not greeted by blocks. The other options stay on offer
+ * and the quote explains why each cannot run yet.
+ */
 export const DEFAULT_SENTENCE: ThesisSentence = {
   who: 'momentum',
-  universe: 'watchlist',
-  does: 'outperform',
+  universe: 'picks',
+  does: 'rise',
   benchmark: 'market',
   condition: 'any',
   horizons: [10],

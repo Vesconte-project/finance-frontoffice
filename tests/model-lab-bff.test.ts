@@ -13,7 +13,7 @@ const call = (request: Partial<BffRequest> & Pick<BffRequest, 'method' | 'parts'
 
 const goodDraft = () => ({
   sentence: { ...DEFAULT_SENTENCE },
-  assets: [],
+  assets: ['AAPL', 'MSFT'],
   rigor: 'standard',
   values: { ...defaultValues() },
   families: ['Momentum'],

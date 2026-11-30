@@ -19,12 +19,12 @@ test('the summary reads back the sentence and follows each choice', async ({ pag
   await page.setViewportSize({ width: 1280, height: 900 })
   await open(page)
   await expect(summary(page)).toContainText(
-    'Among my whole watchlist, recent winners will outperform the market over two weeks.'
+    'Among my stocks, recent winners will go up over two weeks.'
   )
 
   await page.getByRole('button', { name: 'recent winners' }).click()
   await page.getByRole('button', { name: /cheap, profitable companies/ }).click()
-  await expect(summary(page)).toContainText('cheap, profitable companies will outperform')
+  await expect(summary(page)).toContainText('cheap, profitable companies will go up')
 
   await page.getByRole('button', { name: 'in any conditions' }).click()
   await page.getByRole('button', { name: /when the market is falling/ }).click()
@@ -33,8 +33,11 @@ test('the summary reads back the sentence and follows each choice', async ({ pag
 
 test('a verb without a comparison drops the benchmark blank', async ({ page }) => {
   await open(page)
+  await expect(page.getByRole('button', { name: 'the market' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'go up', exact: true }).click()
+  await page.getByRole('button', { name: /^outperform/ }).click()
   await expect(page.getByRole('button', { name: 'the market' })).toBeVisible()
-  await page.getByRole('button', { name: 'outperform' }).first().click()
+  await page.getByRole('button', { name: 'outperform', exact: true }).click()
   await page.getByRole('button', { name: /^go up/ }).click()
   await expect(page.getByRole('button', { name: 'the market' })).toHaveCount(0)
   await expect(summary(page)).toContainText('will go up over two weeks.')
@@ -42,7 +45,7 @@ test('a verb without a comparison drops the benchmark blank', async ({ page }) =
 
 test('the gain and loss version turns both targets into blanks', async ({ page }) => {
   await open(page)
-  await page.getByRole('button', { name: 'outperform' }).first().click()
+  await page.getByRole('button', { name: 'go up', exact: true }).click()
   await page.getByRole('button', { name: /reach a gain before a loss/ }).click()
   await expect(page.getByRole('button', { name: '+5%' })).toBeVisible()
   await expect(page.getByRole('button', { name: '−3%' })).toBeVisible()

@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils'
 import type { Draft, ParamValue, Quote, Rigor, Run, Unit } from '@/lib/model-lab/contract'
 import { describeError, labFetch, newIdempotencyKey } from '@/lib/model-lab/client'
 import {
+  DEFAULT_FAMILIES,
   FAMILIES,
   LAYERS,
   defaultValues,
@@ -58,7 +59,7 @@ export default function Composer({ initial, depth, isAdmin }: ComposerProps) {
   const [rigor, setRigor] = useState<Rigor>('standard')
   const [values, setValues] = useState<Record<string, ParamValue[]>>(() => defaultValues())
   const [several, setSeveral] = useState<ReadonlySet<string>>(new Set())
-  const [families, setFamilies] = useState<string[]>([...FAMILIES])
+  const [families, setFamilies] = useState<string[]>([...DEFAULT_FAMILIES])
   const [diagnostics, setDiagnostics] = useState({ scout: false, decay: true, robust: true, lookahead: true })
   const [register, setRegister] = useState(false)
 

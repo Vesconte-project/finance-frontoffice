@@ -11,10 +11,10 @@ const make = (patch: Partial<typeof DEFAULT_FIXTURE_STATE> = {}) => new FixtureS
 
 function draft(patch: Partial<Draft> = {}): Draft {
   return {
-    sentence: { ...DEFAULT_SENTENCE, universe: 'picks' },
+    sentence: { ...DEFAULT_SENTENCE },
     assets: ['AAPL', 'MSFT', 'NVDA', 'COST', 'V', 'LLY'],
     rigor: 'standard',
-    values: { ...defaultValues(), label: ['outperform'], regime: ['any'], bench: ['market'], horizon: [10] },
+    values: defaultValues(),
     families: ['Momentum'],
     diagnostics: { scout: true, decay: true, robust: true, lookahead: true },
     reuseTestId: null,
@@ -85,7 +85,7 @@ test('stale and partial data show up in the evidence', async () => {
 test('a quote prices a set above a single test, and reuse below a new model', async () => {
   const source = make()
   const single = await source.quote(draft())
-  const set = await source.quote(draft({ values: { ...draft().values, model: ['logit', 'forest', 'gbm'], horizon: [5, 10, 20] }, sentence: { ...DEFAULT_SENTENCE, universe: 'picks', horizons: [5, 10, 20] } }))
+  const set = await source.quote(draft({ values: { ...draft().values, model: ['logit', 'forest', 'gbm'], horizon: [5, 10, 20] }, sentence: { ...DEFAULT_SENTENCE, horizons: [5, 10, 20] } }))
   assert.ok(set.total > single.total)
   assert.equal(set.variants, 9)
   const reuse = await source.quote(draft({ reuseTestId: '3f2b8c1e-6d4a-4b7e-9c10-2a5d7e8f9b01' }))

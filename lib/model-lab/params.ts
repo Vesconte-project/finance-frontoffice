@@ -97,7 +97,7 @@ export const PARAMS: readonly ParamDef[] = [
   num('history', 'data', 'How much history', 'Years of past data to learn from and be tested on.', 'advanced', false, 'years', [1, 3, 5], 1, 10, 1, [3]),
   num('horizon', 'model', 'Over how long', 'The holding period the idea is judged on.', 'guided', true, 'days', [5, 10, 20], 1, 120, 1, [10], 'log', [5, 20]),
   choice('model', 'model', 'Model', 'The learning method. Simple ones are fast and hard to fool. Richer ones can find more, and overfit more easily.', 'advanced', true, MODEL_OPTIONS, ['gbm']),
-  choice('label', 'model', 'What counts as success', 'What the model is trying to predict.', 'guided', true, [['rise', 'Price is higher after the hold'], ['outperform', 'Beats the benchmark'], ['fall-less', 'Falls less than the benchmark'], ['barrier', 'Gains before it loses']], ['outperform']),
+  choice('label', 'model', 'What counts as success', 'What the model is trying to predict.', 'guided', true, [['rise', 'Price is higher after the hold'], ['outperform', 'Beats the benchmark'], ['fall-less', 'Falls less than the benchmark'], ['barrier', 'Gains before it loses']], ['rise']),
   num('gain', 'model', 'Target gain', 'The gain that counts as a success.', 'guided', true, '%', [3, 5, 10], 1, 50, 0.5, [5], 'log', [3, 10]),
   num('loss', 'model', 'Stop-loss', 'The loss that counts as a failure.', 'guided', true, '%', [2, 3, 5], 1, 50, 0.5, [3], 'log', [2, 5]),
   num('train', 'model', 'Learning window', 'How much recent history each period learns from.', 'advanced', true, 'days', [252, 504, 756], 60, 2520, 1, [504], 'log', [252, 756]),
@@ -186,3 +186,6 @@ export function countCombinations(values: ParamValues): number {
 }
 
 export const FAMILIES = ['Momentum', 'Quality', 'Value', 'Volatility', 'Liquidity', 'Growth'] as const
+
+/** The families a new draft starts with: the ones the platform can run today. */
+export const DEFAULT_FAMILIES: readonly (typeof FAMILIES)[number][] = ['Momentum', 'Volatility', 'Liquidity']
