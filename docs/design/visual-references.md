@@ -2,6 +2,8 @@
 
 External work is inspiration for principles, never a source to copy branding, layouts, copy, code, or assets. Record enough provenance to review rights and transformation.
 
+External product screens (Koyfin, Stripe, Linear, TradingView, Morningstar Design System and others) are indexed in the [design reference board](reference-board.md), with a three-line note per screen. The images stay on the station, not in Git.
+
 ## Current repository references
 
 | Reference | Status | Use |
