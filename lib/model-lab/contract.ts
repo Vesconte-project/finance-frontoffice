@@ -266,6 +266,9 @@ export type Variant = Readonly<{
   benchmarkSeries: readonly number[] | null
   /** Null when the benchmark is not a single traded symbol, such as cash. */
   benchmarkSymbol: string | null
+  /** Days the benchmark had no price, out of the days compared; null when the run does not prove it. */
+  benchmarkDaysMissing: number | null
+  benchmarkDaysTotal: number | null
   unavailable: Unavailable
 }>
 export type ResultDimension = Readonly<{ id: string; label: string; values: readonly ParamValue[]; labels: readonly string[] }>
@@ -448,6 +451,7 @@ export type ModelLabErrorCode =
   | 'quota'
   | 'rate-limited'
   | 'unavailable'
+  | 'failed-verification'
   | 'upstream'
 
 export const MODEL_LAB_ERROR_MESSAGES: Readonly<Record<ModelLabErrorCode, string>> = {
@@ -459,6 +463,7 @@ export const MODEL_LAB_ERROR_MESSAGES: Readonly<Record<ModelLabErrorCode, string
   quota: 'You have reached your limit for this period.',
   'rate-limited': 'Too many requests. Try again in a moment.',
   unavailable: 'The Model Lab is not available right now.',
+  'failed-verification': 'The stored results of this test failed verification. Trying again will not change this.',
   upstream: 'Something went wrong on our side. Try again.',
 }
 
@@ -483,6 +488,11 @@ export function errorFromStatus(status: number, retryAfter: number | null = null
   return new ModelLabError('upstream')
 }
 
+/** On test results a 500 says the stored results failed verification: a permanent failure, unlike elsewhere. */
+export function errorFromResultsStatus(status: number, retryAfter: number | null = null): ModelLabError {
+  return status === 500 ? new ModelLabError('failed-verification') : errorFromStatus(status, retryAfter)
+}
+
 export function statusFromError(error: ModelLabError): number {
   switch (error.code) {
     case 'unauthenticated': return 401
@@ -493,6 +503,7 @@ export function statusFromError(error: ModelLabError): number {
     case 'quota': return 402
     case 'rate-limited': return 429
     case 'unavailable': return 503
+    case 'failed-verification': return 500
     default: return 502
   }
 }

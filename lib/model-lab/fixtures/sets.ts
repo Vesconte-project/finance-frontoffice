@@ -32,6 +32,9 @@ const NOT_BUILT = {
   grids: { status: 'not_available', reason: 'not_built' },
 } as const
 
+/** No count: cash has no benchmark, and an unproven run records none. */
+const NO_DAYS = { benchmarkDaysMissing: null, benchmarkDaysTotal: null } as const
+
 const variantName = (index: number) => `v${String(index + 1).padStart(3, '0')}`
 
 export function dimensionsOf(values: ParamValues): ResultDimension[] {
@@ -85,6 +88,8 @@ export function buildResults(args: {
       dates: null,
       benchmarkSeries: null,
       benchmarkSymbol: BENCHMARK_SYMBOL[String(v.bench)] ?? null,
+      benchmarkDaysMissing: 0,
+      benchmarkDaysTotal: DATES.length,
       unavailable: {},
     }
   })
@@ -106,7 +111,8 @@ export function buildResults(args: {
 /**
  * The gaps the platform really answers with: a test against cash, shorter
  * periods that leave no shared axis, a run whose worker did not save the daily
- * series and one whose older export lacks some numbers.
+ * series, a variant that never held a position and one whose benchmark had days
+ * without a price.
  */
 export function withGaps(results: TestResults): TestResults {
   const variants = results.variants.map((variant): Variant => {
@@ -114,9 +120,9 @@ export function withGaps(results: TestResults): TestResults {
     const from = history === 1 ? Math.floor(DATES.length / 2) : 0
     const dates = DATES.slice(from)
     const rebased = (line: readonly number[]) => line.slice(from).map((x) => round(x / line[from], 6))
-    const own = { ...variant, dates, series: rebased(variant.series!), benchmarkSeries: rebased(BENCH) }
+    const own = { ...variant, dates, series: rebased(variant.series!), benchmarkSeries: rebased(BENCH), benchmarkDaysTotal: dates.length }
     if (bench === 'cash') {
-      const cash = { ...own, benchmarkSeries: null, excessPoints: null, unavailable: { benchmarkSeries: 'benchmark_is_cash', excessPoints: 'benchmark_is_cash' } }
+      const cash = { ...own, ...NO_DAYS, benchmarkSeries: null, excessPoints: null, unavailable: { benchmarkSeries: 'benchmark_is_cash', excessPoints: 'benchmark_is_cash' } }
       if (history !== 1) return cash
       return {
         ...cash,
@@ -126,17 +132,29 @@ export function withGaps(results: TestResults): TestResults {
         unavailable: { ...cash.unavailable, series: 'daily_series_not_exported', hitRate: 'daily_series_not_exported' },
       }
     }
-    if (history === 3 && bench === 'big-tech') {
+    if (bench !== 'big-tech') return own
+    if (history === 3) {
+      const flat = dates.map(() => 1)
       return {
         ...own,
-        benchmarkSeries: null,
+        series: flat,
+        benchmarkSeries: flat,
+        netReturn: 0,
         excessPoints: null,
         sharpe: null,
         hitRate: null,
-        unavailable: { benchmarkSeries: 'benchmark_not_exported', excessPoints: 'not_recorded', sharpe: 'not_recorded', hitRate: 'no_active_positions' },
+        unavailable: { excessPoints: 'no_activity', sharpe: 'undefined_no_volatility', hitRate: 'no_active_positions' },
       }
     }
-    return own
+    return {
+      ...own,
+      benchmarkSeries: null,
+      benchmarkDaysMissing: 3,
+      excessPoints: null,
+      sharpe: null,
+      hitRate: null,
+      unavailable: { benchmarkSeries: 'benchmark_days_missing', excessPoints: 'benchmark_days_missing', sharpe: 'not_recorded', hitRate: 'symbol_summary_invalid' },
+    }
   })
   return {
     ...results,
@@ -148,13 +166,31 @@ export function withGaps(results: TestResults): TestResults {
 }
 
 /**
- * Shared dates and no benchmark line anywhere: the stored export has no benchmark
- * series, while the points against it still come from the recorded totals.
+ * Shared dates and no benchmark line anywhere: the stored series does not agree
+ * with the recorded total, while the points against it still come from the totals.
  */
 export function withoutBenchmarkSeries(results: TestResults): TestResults {
   return {
     ...results,
-    variants: results.variants.map((v): Variant => ({ ...v, unavailable: { benchmarkSeries: 'benchmark_not_exported' } })),
+    variants: results.variants.map((v): Variant => ({ ...v, unavailable: { benchmarkSeries: 'benchmark_series_invalid' } })),
+    benchmarkSeries: null,
+    unavailable: { benchmarkSeries: 'benchmark_incomplete' },
+  }
+}
+
+/**
+ * A run from before the engine marked each benchmark day: no variant has a
+ * benchmark line or points against it.
+ */
+export function withUnprovenBenchmark(results: TestResults): TestResults {
+  return {
+    ...results,
+    variants: results.variants.map((v): Variant => ({
+      ...v,
+      ...NO_DAYS,
+      excessPoints: null,
+      unavailable: { benchmarkSeries: 'benchmark_completeness_unknown', excessPoints: 'benchmark_completeness_unknown' },
+    })),
     benchmarkSeries: null,
     unavailable: { benchmarkSeries: 'benchmark_incomplete' },
   }

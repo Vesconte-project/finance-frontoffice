@@ -18,6 +18,7 @@ function isRecord(value: unknown): value is Json {
 
 const isText = (value: unknown): value is string => typeof value === 'string'
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
+const isCount = (value: unknown): value is number => isNumber(value) && Number.isInteger(value) && value >= 0
 
 /** `null` is an answer; a key that is absent is a different contract and is refused. */
 function orNull(value: unknown, check: (item: unknown) => boolean): void {
@@ -48,6 +49,8 @@ function checkVariant(variant: unknown, sharedDates: unknown, sharedBenchmark: u
   orNull(variant.dates, (v) => listOf(v, isText))
   orNull(variant.benchmarkSeries, (v) => listOf(v, isNumber))
   orNull(variant.benchmarkSymbol, isText)
+  orNull(variant.benchmarkDaysMissing, isCount)
+  orNull(variant.benchmarkDaysTotal, isCount)
   checkReasons(variant.unavailable)
   const dates = variant.dates ?? sharedDates
   const benchmark = variant.benchmarkSeries ?? sharedBenchmark
@@ -78,7 +81,9 @@ export function parseTestResults(value: unknown): TestResults {
 
 const REASONS: Readonly<Record<string, string>> = {
   benchmark_is_cash: 'It compares with cash, and no benchmark is measured for cash.',
-  benchmark_not_exported: 'The benchmark series was not saved for this run.',
+  benchmark_completeness_unknown: 'This run did not record whether the benchmark had a price every day, so its line and the points against it are not shown.',
+  benchmark_days_missing: 'The benchmark had days without a price, so its line and the points against it are not shown.',
+  benchmark_series_invalid: 'The stored benchmark series could not be read or does not match the recorded total.',
   benchmark_incomplete: 'The benchmark series is missing for at least one variant.',
   daily_series_incomplete: 'The daily series is missing for at least one variant.',
   variants_use_different_periods: 'The variants cover different periods, so each keeps its own dates.',
@@ -86,13 +91,24 @@ const REASONS: Readonly<Record<string, string>> = {
   daily_series_not_exported: 'The daily series was not saved for this run.',
   daily_series_invalid: 'The stored daily series could not be read.',
   no_active_positions: 'No held position could be counted for this variant.',
+  symbol_summary_invalid: 'The stored per-stock summary could not be read.',
+  undefined_no_volatility: 'Every daily return was the same, so this ratio is not defined.',
+  no_activity: 'The strategy never held a position, so there is nothing to compare.',
   test_purged: 'The test was removed after its retention period.',
   not_recorded: 'This number was not recorded for this run.',
   not_built: 'Not built yet.',
 }
 
-/** A reason code in words. A code this page does not know is not shown as one. */
-export function reasonText(reason: string | undefined): string {
+type BenchmarkDays = Pick<Variant, 'benchmarkDaysMissing' | 'benchmarkDaysTotal'>
+
+/**
+ * A reason code in words; `days` adds the variant's own count of missing benchmark
+ * days. A code this page does not know is not shown as one.
+ */
+export function reasonText(reason: string | undefined, days?: BenchmarkDays): string {
+  if (reason === 'benchmark_days_missing' && days?.benchmarkDaysMissing && days.benchmarkDaysTotal) {
+    return `The benchmark had no price on ${days.benchmarkDaysMissing} of ${days.benchmarkDaysTotal} days, so its line and the points against it are not shown.`
+  }
   return (reason && REASONS[reason]) || 'The platform did not provide it.'
 }
 
@@ -100,8 +116,12 @@ export function reasonText(reason: string | undefined): string {
 export function noBenchmarkAtAll(results: TestResults): string | null {
   if (results.benchmarkSeries || results.variants.some((v) => v.benchmarkSeries)) return null
   const own = new Set(results.variants.map((v) => v.unavailable.benchmarkSeries))
+  const shared = own.size === 1 ? results.variants[0]?.unavailable.benchmarkSeries : undefined
   // One reason shared by every variant says more than the set's "missing for some".
-  return reasonText(own.size === 1 && results.variants[0]?.unavailable.benchmarkSeries ? results.variants[0].unavailable.benchmarkSeries : results.unavailable.benchmarkSeries)
+  if (!shared) return reasonText(results.unavailable.benchmarkSeries)
+  const worded = new Set(results.variants.map((v) => reasonText(shared, v)))
+  // Counts that differ between variants are left to the general sentence.
+  return worded.size === 1 ? [...worded][0] : reasonText(shared)
 }
 
 export type DrawnLine = Readonly<{ name: string; series: readonly number[]; variantId: string | null }>

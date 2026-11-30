@@ -117,6 +117,12 @@ test('results with gaps say what is not available and never draw what is missing
     await page.getByRole('button', { name: measure, exact: true }).click()
   }
   await expect(page.getByText('does not measure how often the model predicted correctly', { exact: false })).toBeVisible()
+  await expect(page.getByText('The stored per-stock summary could not be read.', { exact: false })).toBeVisible()
+  await page.getByRole('button', { name: 'Points vs benchmark', exact: true }).click()
+  await expect(page.getByText(/The benchmark had no price on 3 of \d+ days/).first()).toBeVisible()
+  await expect(page.getByText('The strategy never held a position, so there is nothing to compare.', { exact: false })).toBeVisible()
+  await page.getByRole('button', { name: 'Return for the risk taken', exact: true }).click()
+  await expect(page.getByText('Every daily return was the same, so this ratio is not defined.', { exact: false })).toBeVisible()
   await page.setViewportSize({ width: 320, height: 800 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
   expect(errors).toEqual([])
@@ -126,11 +132,29 @@ test('a result without any benchmark series draws the variants alone and says wh
   await openQuietTests(page)
   await page.getByRole('link', { name: 'Set of variants of 2' }).click()
   await expect(page.getByRole('heading', { name: 'Drawn over time' })).toBeVisible()
-  await expect(page.getByText('There is no benchmark line for this result. The benchmark series was not saved for this run.')).toBeVisible()
+  await expect(page.getByText('There is no benchmark line for this result. The stored benchmark series could not be read or does not match the recorded total.')).toBeVisible()
   await expect(page.getByRole('img', { name: /Pinned variants/ })).toHaveCount(0)
   await page.getByRole('table').getByRole('button').first().click()
   await expect(page.getByRole('img', { name: 'Pinned variants', exact: true })).toBeVisible()
   await expect(page.getByRole('list', { name: 'Lines' }).getByText('Benchmark', { exact: false })).toHaveCount(0)
+})
+
+test('a result without proof of every benchmark day opens on returns and says why', async ({ page }) => {
+  await openQuietTests(page)
+  await page.getByRole('link', { name: 'Set of variants of 4' }).click()
+  await expect(page.getByRole('button', { name: 'Return after costs', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByText('There is no benchmark line for this result. This run did not record whether the benchmark had a price every day', { exact: false })).toBeVisible()
+  await page.getByRole('button', { name: 'Points vs benchmark', exact: true }).click()
+  await expect(page.getByText('Points vs benchmark is not available for these variants. This run did not record', { exact: false })).toBeVisible()
+})
+
+test('results that failed verification say so and offer no retry', async ({ page }) => {
+  await openQuietTests(page)
+  await page.getByRole('link', { name: 'Set of variants of 5' }).click()
+  const alert = page.getByRole('alert').filter({ hasText: 'These results cannot be shown' })
+  await expect(alert).toContainText('Trying again will not change this.')
+  await expect(alert.getByRole('link', { name: 'All theses' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0)
 })
 
 test('an expired test has its own state and shows no numbers', async ({ page }) => {

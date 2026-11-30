@@ -32,7 +32,8 @@ function median(values: number[]): number {
 }
 
 export default function SetResults({ results }: { results: TestResults }) {
-  const [metricKey, setMetricKey] = useState<ResultMetric>('excessPoints')
+  // A set with no points against the benchmark at all opens on its returns.
+  const [metricKey, setMetricKey] = useState<ResultMetric>(() => (results.variants.some((v) => v.excessPoints !== null) ? 'excessPoints' : 'netReturn'))
   const [pinned, setPinned] = useState<string[]>([])
   const metric = METRICS.find((m) => m.key === metricKey) ?? METRICS[0]
   const [rowDim, colDim, ...sliceDims] = results.dimensions
@@ -127,7 +128,7 @@ export default function SetResults({ results }: { results: TestResults }) {
                         <button
                           type="button"
                           aria-pressed={on}
-                          aria-label={`${dimsLabel(results, v)}: ${n === null ? `not available. ${reasonText(v.unavailable[metric.key])}` : metric.text(n)}`}
+                          aria-label={`${dimsLabel(results, v)}: ${n === null ? `not available. ${reasonText(v.unavailable[metric.key], v)}` : metric.text(n)}`}
                           onClick={() => togglePin(v.id)}
                           style={{ background: n === null ? 'var(--surface)' : `color-mix(in srgb, var(--accent) ${Math.round(8 + t * 40)}%, var(--surface))` }}
                           className={cn(
@@ -180,8 +181,8 @@ function Drawn({ results, pinned }: { results: TestResults; pinned: readonly str
   const shown = alone ? [alone] : groups
   const gaps = chosen.flatMap((v) => {
     const name = dimsLabel(results, v)
-    if (!v.series || !(v.dates ?? results.dates)) return [`${name} has no daily series to draw. ${reasonText(v.unavailable.series)}`]
-    if (!absent && !(v.benchmarkSeries ?? results.benchmarkSeries)) return [`${name} has no benchmark line. ${reasonText(v.unavailable.benchmarkSeries)}`]
+    if (!v.series || !(v.dates ?? results.dates)) return [`${name} has no daily series to draw. ${reasonText(v.unavailable.series, v)}`]
+    if (!absent && !(v.benchmarkSeries ?? results.benchmarkSeries)) return [`${name} has no benchmark line. ${reasonText(v.unavailable.benchmarkSeries, v)}`]
     return []
   })
   const noShared = results.unavailable.benchmarkSeries ?? results.unavailable.dates
@@ -245,7 +246,7 @@ function NotBuilt({ results }: { results: TestResults }) {
 }
 
 function reasonsFor(variants: readonly Variant[], field: ResultMetric): string[] {
-  return [...new Set(variants.map((v) => reasonText(v.unavailable[field])))]
+  return [...new Set(variants.map((v) => reasonText(v.unavailable[field], v)))]
 }
 
 function dimsLabel(results: TestResults, v: Variant): string {

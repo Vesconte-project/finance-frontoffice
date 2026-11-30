@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { beforeEach } from 'node:test'
 import { camelizeKeys } from '../lib/model-lab/case'
-import { ModelLabError, type TestResults } from '../lib/model-lab/contract'
+import { ModelLabError, errorFromResultsStatus, errorFromStatus, statusFromError, type TestResults } from '../lib/model-lab/contract'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/model-lab/fixtures/source'
 import { resultsId } from '../lib/model-lab/fixtures/sets'
 import { specId } from '../lib/model-lab/fixtures/theses'
@@ -9,7 +9,7 @@ import { chartGroups, noBenchmarkAtAll, parseTestResults, reasonText } from '../
 
 /*
  * The shapes below follow finance-backend `GET /v1/model-lab/tests/{id}/results`
- * (PR #121, head 25686dc), in the snake_case it sends. Numbers are synthetic.
+ * (PR #121, head 30786d4), in the snake_case it sends. Numbers are synthetic.
  */
 
 const NOT_BUILT = { status: 'not_available', reason: 'not_built' }
@@ -17,7 +17,8 @@ const NOT_BUILT = { status: 'not_available', reason: 'not_built' }
 function variant(patch: Record<string, unknown> = {}) {
   return {
     id: 'v001', values: { conf: 60 }, excess_points: 7.5, net_return: 10, sharpe: 1.2, hit_rate: 0.5,
-    series: [1.01, 1.1], dates: null, benchmark_series: null, benchmark_symbol: 'SPY', unavailable: {}, ...patch,
+    series: [1.01, 1.1], dates: null, benchmark_series: null, benchmark_symbol: 'SPY',
+    benchmark_days_missing: 0, benchmark_days_total: 2, unavailable: {}, ...patch,
   }
 }
 
@@ -84,6 +85,8 @@ test('an answer that does not fit the contract is refused instead of drawn', () 
   // An absent number is not the same as null.
   refused(payload({ variants: [variant({ sharpe: undefined })] }))
   refused(payload({ variants: [variant({ net_return: '10' })] }))
+  refused(payload({ variants: [variant({ benchmark_days_missing: undefined })] }))
+  refused(payload({ variants: [variant({ benchmark_days_total: 1.5 })] }))
   // Lines that do not match their dates cannot be placed in time.
   refused(payload({ variants: [variant({ series: [1] })] }))
   refused(payload({ dates: null, benchmark_series: null }))
@@ -116,27 +119,55 @@ test('variants on a shared axis share one chart and one benchmark line', () => {
 })
 
 test('a result with no benchmark series anywhere says why and keeps its points against it', () => {
-  const missing = { benchmark_series: null, unavailable: { benchmark_series: 'benchmark_not_exported' } }
+  const missing = { benchmark_series: null, unavailable: { benchmark_series: 'benchmark_series_invalid' } }
   const results = parse(payload({
     benchmark_series: null,
     unavailable: { benchmark_series: 'benchmark_incomplete' },
     variants: [variant(missing), variant({ ...missing, id: 'v002' })],
   }))
-  assert.equal(noBenchmarkAtAll(results), reasonText('benchmark_not_exported'))
+  assert.equal(noBenchmarkAtAll(results), reasonText('benchmark_series_invalid'))
   assert.equal(results.variants[0].excessPoints, 7.5)
   assert.deepEqual(chartGroups(results, results.variants, (v) => v.id)[0].benchmarks, [])
   assert.equal(noBenchmarkAtAll(parse(payload())), null)
 })
 
 test('every reason code of the platform has words, and an unknown code is not printed', () => {
+  // The reason table of finance-backend docs/model-lab-api.md at the head above.
   const codes = [
-    'benchmark_is_cash', 'benchmark_not_exported', 'benchmark_incomplete', 'daily_series_incomplete', 'variants_use_different_periods',
+    'benchmark_is_cash', 'benchmark_completeness_unknown', 'benchmark_days_missing', 'benchmark_series_invalid',
+    'undefined_no_volatility', 'no_activity', 'benchmark_incomplete', 'daily_series_incomplete', 'variants_use_different_periods',
     'variants_use_different_benchmarks_or_periods', 'daily_series_not_exported', 'daily_series_invalid', 'no_active_positions',
-    'test_purged', 'not_recorded', 'not_built',
+    'symbol_summary_invalid', 'test_purged', 'not_recorded', 'not_built',
   ]
   const unknown = reasonText(undefined)
   for (const code of codes) assert.notEqual(reasonText(code), unknown, code)
   assert.equal(reasonText('something_new'), unknown)
+})
+
+test('missing benchmark days are said with their count', () => {
+  const days = { benchmarkDaysMissing: 3, benchmarkDaysTotal: 250 }
+  assert.match(reasonText('benchmark_days_missing', days), /no price on 3 of 250 days/)
+  assert.equal(reasonText('benchmark_days_missing', { benchmarkDaysMissing: null, benchmarkDaysTotal: null }), reasonText('benchmark_days_missing'))
+  assert.equal(reasonText('not_recorded', days), reasonText('not_recorded'))
+
+  const gone = (id: string, missing: number) => variant({
+    id, excess_points: null, benchmark_days_missing: missing, benchmark_days_total: 250,
+    unavailable: { benchmark_series: 'benchmark_days_missing', excess_points: 'benchmark_days_missing' },
+  })
+  const none = (...variants: unknown[]) => noBenchmarkAtAll(parse(payload({ benchmark_series: null, unavailable: { benchmark_series: 'benchmark_incomplete' }, variants })))
+  assert.match(none(gone('v001', 3), gone('v002', 3))!, /3 of 250 days/)
+  assert.equal(none(gone('v001', 3), gone('v002', 4)), reasonText('benchmark_days_missing'))
+})
+
+test('a 500 on results is permanent, while a 503 and other failures can be tried again', () => {
+  assert.equal(errorFromResultsStatus(500).code, 'failed-verification')
+  assert.equal(statusFromError(errorFromResultsStatus(500)), 500)
+  assert.equal(errorFromResultsStatus(503, 7).code, 'unavailable')
+  assert.equal(errorFromResultsStatus(503, 7).retryAfter, 7)
+  assert.equal(errorFromResultsStatus(502).code, 'upstream')
+  assert.equal(errorFromResultsStatus(409).code, 'conflict')
+  // Elsewhere a 500 stays the general failure.
+  assert.equal(errorFromStatus(500).code, 'upstream')
 })
 
 test('the fixtures cover the real cases and satisfy the same check as the platform', async () => {
@@ -150,12 +181,18 @@ test('the fixtures cover the real cases and satisfy the same check as the platfo
   const gaps = await read('set-gaps')
   assert.equal(gaps.dates, null)
   assert.equal(gaps.benchmarkSeries, null)
-  for (const reason of ['benchmark_is_cash', 'benchmark_not_exported', 'daily_series_not_exported', 'not_recorded', 'no_active_positions'])
+  for (const reason of ['benchmark_is_cash', 'daily_series_not_exported', 'not_recorded', 'no_active_positions', 'no_activity', 'undefined_no_volatility', 'benchmark_days_missing', 'symbol_summary_invalid'])
     assert.ok(gaps.variants.some((v) => Object.values(v.unavailable).includes(reason)), reason)
   assert.equal(chartGroups(gaps, gaps.variants, (v) => v.id).length, 2)
 
   const plain = await read('set-no-benchmark')
   assert.ok(plain.dates && noBenchmarkAtAll(plain))
+
+  const unproven = await read('set-unproven')
+  assert.ok(unproven.variants.every((v) => v.excessPoints === null && v.netReturn !== null))
+  assert.equal(noBenchmarkAtAll(unproven), reasonText('benchmark_completeness_unknown'))
+
+  await assert.rejects(source.getTestResults(resultsId('set-unverifiable')), (error: unknown) => error instanceof ModelLabError && error.code === 'failed-verification')
 
   const expired = await read('set-expired')
   assert.equal(expired.status, 'expired')

@@ -32,7 +32,7 @@ import type { ModelLabSource, PanelPatch } from '../source'
 import { describeThesis } from '../thesis-sentence'
 import { libraryModels, memberFor, memberKeyOfRun, initialPanels, panelAlerts, panelEvidence, panelToday } from './panels'
 import { CREDIT_UNIT, quoteDraft } from './quote'
-import { buildResults, expired, resultsId, seedFor, withGaps, withoutBenchmarkSeries } from './sets'
+import { buildResults, expired, resultsId, seedFor, withGaps, withUnprovenBenchmark, withoutBenchmarkSeries } from './sets'
 import { initialCandidates, lineageOf, pipelineOf, readinessChecks, sharedByOthers } from './admin'
 import { DEFAULT_WATCH, THESIS_SPECS, evidenceOf, specId, summaryOf, testId, type ThesisSpec } from './theses'
 import { fixtureId, hash, rng } from './random'
@@ -117,6 +117,7 @@ type World = {
   counter: number
 }
 
+const UNVERIFIABLE = 'set-unverifiable'
 const SET1_VALUES: ParamValues = { ...defaultValues(), label: ['outperform'], model: ['logit', 'forest', 'gbm'], conf: [50, 55, 60], horizon: [5, 10, 20] }
 
 const isoDaysAgo = (days: number): string => daysAgoIso(days)
@@ -136,7 +137,8 @@ function createWorld(): World {
   const gaps = withGaps(quietSet('set-gaps', { ...defaultValues(), history: [1, 3], bench: ['market', 'big-tech', 'cash'] }, 520))
   const old = expired(quietSet('set-expired', { ...defaultValues(), conf: [50, 55, 60] }, 610), true)
   const plain = withoutBenchmarkSeries(quietSet('set-no-benchmark', { ...defaultValues(), model: ['logit', 'forest'] }, 705))
-  const results = new Map<string, TestResults>([[set1.id, set1], [gaps.id, gaps], [plain.id, plain], [old.id, old]])
+  const unproven = withUnprovenBenchmark(quietSet('set-unproven', { ...defaultValues(), model: ['logit', 'forest'], conf: [50, 55] }, 815))
+  const results = new Map<string, TestResults>([[set1.id, set1], [gaps.id, gaps], [plain.id, plain], [unproven.id, unproven], [old.id, old]])
   const tests = new Map<string, TestSummary[]>([
     [specId('winners'), [
       { id: set1.id, kind: 'set', at: isoDaysAgo(2), variants: set1.variants.length, cost: set1Receipt.total, status: 'completed' },
@@ -146,6 +148,8 @@ function createWorld(): World {
       { id: testId('one-2'), kind: 'single', at: isoDaysAgo(1), variants: 1, cost: 2.4, status: 'completed' },
       { id: gaps.id, kind: 'set', at: isoDaysAgo(6), variants: gaps.variants.length, cost: 4.8, status: 'completed' },
       { id: plain.id, kind: 'set', at: isoDaysAgo(8), variants: plain.variants.length, cost: 3.2, status: 'completed' },
+      { id: unproven.id, kind: 'set', at: isoDaysAgo(11), variants: unproven.variants.length, cost: 3.6, status: 'completed' },
+      { id: resultsId(UNVERIFIABLE), kind: 'set', at: isoDaysAgo(14), variants: 5, cost: 4.1, status: 'completed' },
       { id: old.id, kind: 'set', at: isoDaysAgo(120), variants: 3, cost: null, status: 'expired' },
     ]],
     [specId('cheap'), [{ id: testId('one-3'), kind: 'single', at: isoDaysAgo(21), variants: 1, cost: 2.4, status: 'completed' }]],
@@ -249,6 +253,8 @@ export class FixtureSource implements ModelLabSource {
   }
 
   async getTestResults(id: string): Promise<TestResults> {
+    // The platform answers 500 for a test whose stored results fail verification.
+    if (id === resultsId(UNVERIFIABLE)) throw new ModelLabError('failed-verification')
     const found = this.world.results.get(id)
     if (!found) throw new ModelLabError('not-found')
     return found
