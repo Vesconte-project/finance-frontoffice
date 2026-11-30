@@ -6,7 +6,7 @@ Audience and task: a signed-in research user configures two permitted variants, 
 
 ## Inherited material
 
-[`design-system.md`](design-system.md) describes the incumbent identity; `app/globals.css` remains the runtime token source. The surface inherits paper/ink light and dark themes, semantic surface, border and content roles, and ochre keyboard focus. Source Serif headings, Plex Sans controls and Plex Mono identifiers preserve the established reading hierarchy.
+[`design-system.md`](design-system.md) describes the incumbent identity; `app/globals.css` remains the runtime token source. The surface inherits paper/ink light and dark themes, semantic surface, border and content roles, and ochre keyboard focus. Plex Sans headings (`--font-display`), Plex Sans controls and Plex Mono identifiers preserve the established reading hierarchy.
 
 The implementation reuses `Button`, `Input`, `Badge` and `Card`, flat bordered `surface-secondary` fieldsets, restrained corners and existing title utilities. It introduces no surface-specific palette or global token changes.
 
