@@ -25,6 +25,15 @@ function effect(v: VariantValues): number {
 
 const PRIORITY = ['model', 'conf', 'horizon']
 
+const BENCHMARK_SYMBOL: Readonly<Record<string, string>> = { market: 'SPY', 'big-tech': 'QQQ', 'total-market': 'VTI', 'small-caps': 'IWM' }
+/** The platform has not built the sealed hold-out or the precomputed settings. */
+const NOT_BUILT = {
+  holdOut: { status: 'not_available', reason: 'not_built', applied: false },
+  grids: { status: 'not_available', reason: 'not_built' },
+} as const
+
+const variantName = (index: number) => `v${String(index + 1).padStart(3, '0')}`
+
 export function dimensionsOf(values: ParamValues): ResultDimension[] {
   const ids = PARAMS.map((p) => p.id)
   const order = [...PRIORITY, ...ids.filter((i) => !PRIORITY.includes(i))]
@@ -61,18 +70,22 @@ export function buildResults(args: {
   const combos = cartesian(dims).slice(0, 400)
   const r = rng(args.seed)
   const spikeAt = combos.length >= 9 ? args.seed % combos.length : -1
-  const variants: Variant[] = combos.map((c, i) => {
+  const variants: Variant[] = combos.map((c, i): Variant => {
     const v: Record<string, ParamValue> = { ...c }
     for (const p of PARAMS) if (v[p.id] == null) v[p.id] = (args.values[p.id] ?? [p.def[0]])[0]
     const ex = args.base + effect(v) + (i === spikeAt ? 2.6 : 0) + gauss(r) * 0.7
     return {
-      id: dims.map((d) => v[d.id]).join('|') || 'single',
+      id: variantName(i),
       values: v,
       excessPoints: round(ex, 1),
       netReturn: round(BENCH_STATS.ret * 100 + ex, 1),
       sharpe: round(0.55 + ex * 0.16 + gauss(r) * 0.08, 2),
       hitRate: round(0.505 + ex * 0.004 + gauss(r) * 0.004, 3),
       series: shaped(args.seed + i * 7, ex, 1.2),
+      dates: null,
+      benchmarkSeries: null,
+      benchmarkSymbol: BENCHMARK_SYMBOL[String(v.bench)] ?? null,
+      unavailable: {},
     }
   })
   return {
@@ -81,9 +94,82 @@ export function buildResults(args: {
     statement: args.statement,
     dimensions: dims,
     variants,
+    status: 'completed',
     benchmarkSeries: BENCH,
     dates: DATES,
+    unavailable: {},
     receipt: args.receipt,
+    ...NOT_BUILT,
+  }
+}
+
+/**
+ * The gaps the platform really answers with: a test against cash, shorter
+ * periods that leave no shared axis, a run whose worker did not save the daily
+ * series and one whose older export lacks some numbers.
+ */
+export function withGaps(results: TestResults): TestResults {
+  const variants = results.variants.map((variant): Variant => {
+    const { history, bench } = variant.values
+    const from = history === 1 ? Math.floor(DATES.length / 2) : 0
+    const dates = DATES.slice(from)
+    const rebased = (line: readonly number[]) => line.slice(from).map((x) => round(x / line[from], 6))
+    const own = { ...variant, dates, series: rebased(variant.series!), benchmarkSeries: rebased(BENCH) }
+    if (bench === 'cash') {
+      const cash = { ...own, benchmarkSeries: null, excessPoints: null, unavailable: { benchmarkSeries: 'benchmark_is_cash', excessPoints: 'benchmark_is_cash' } }
+      if (history !== 1) return cash
+      return {
+        ...cash,
+        series: null,
+        dates: null,
+        hitRate: null,
+        unavailable: { ...cash.unavailable, series: 'daily_series_not_exported', hitRate: 'daily_series_not_exported' },
+      }
+    }
+    if (history === 3 && bench === 'big-tech') {
+      return {
+        ...own,
+        benchmarkSeries: null,
+        excessPoints: null,
+        sharpe: null,
+        hitRate: null,
+        unavailable: { benchmarkSeries: 'benchmark_not_exported', excessPoints: 'not_recorded', sharpe: 'not_recorded', hitRate: 'no_active_positions' },
+      }
+    }
+    return own
+  })
+  return {
+    ...results,
+    variants,
+    dates: null,
+    benchmarkSeries: null,
+    unavailable: { dates: 'daily_series_incomplete', benchmarkSeries: 'benchmark_incomplete' },
+  }
+}
+
+/**
+ * Shared dates and no benchmark line anywhere: the stored export has no benchmark
+ * series, while the points against it still come from the recorded totals.
+ */
+export function withoutBenchmarkSeries(results: TestResults): TestResults {
+  return {
+    ...results,
+    variants: results.variants.map((v): Variant => ({ ...v, unavailable: { benchmarkSeries: 'benchmark_not_exported' } })),
+    benchmarkSeries: null,
+    unavailable: { benchmarkSeries: 'benchmark_incomplete' },
+  }
+}
+
+/** A test whose results retention removed; `purged` also removes the receipt with the job. */
+export function expired(results: TestResults, purged: boolean): TestResults {
+  return {
+    ...results,
+    status: 'expired',
+    variants: [],
+    dates: null,
+    benchmarkSeries: null,
+    unavailable: purged ? { receipt: 'test_purged' } : {},
+    receipt: purged ? null : results.receipt,
   }
 }
 

@@ -1,5 +1,6 @@
 import 'server-only'
 import { camelizeKeys, snakeizeKeys } from './case'
+import { parseTestResults } from './results'
 import {
   ModelLabError,
   errorFromStatus,
@@ -84,7 +85,7 @@ export class BackendSource implements ModelLabSource {
   async listTheses() { return this.list<ThesisSummary>(await this.read('/model-lab/theses'), 'theses') }
   getThesis = (id: string) => this.read<ThesisDetail>(`/model-lab/theses/${id}`)
   getEvidence = (id: string) => this.read<ThesisEvidence>(`/model-lab/theses/${id}/evidence`)
-  getTestResults = (id: string) => this.read<TestResults>(`/model-lab/tests/${id}/results`)
+  getTestResults = async (id: string): Promise<TestResults> => parseTestResults(await this.read(`/model-lab/tests/${id}/results`))
   addNote = (thesisId: string, text: string) => this.send<Note>('POST', `/model-lab/theses/${thesisId}/notes`, { text })
   updateWatch = (thesisId: string, watch: WatchSettings) => this.send<WatchSettings>('PATCH', `/model-lab/theses/${thesisId}/watch`, watch)
   shareThesis = (thesisId: string) => this.send<ThesisSummary>('POST', `/model-lab/theses/${thesisId}/share`, {})

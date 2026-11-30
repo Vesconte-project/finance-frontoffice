@@ -29,7 +29,9 @@ export default async function ModelsLayout({ children }: { children: React.React
   }
   const { viewer, depth, fixtureState } = context
   const quota = viewer.quota
-  const share = quota.limit > 0 ? Math.max(0, Math.min(100, (quota.remaining / quota.limit) * 100)) : 0
+  // A balance the platform cannot read is said as such, never drawn as zero.
+  const balance = quota.remaining === null || quota.limit === null ? null : { remaining: quota.remaining, limit: quota.limit }
+  const share = balance && balance.limit > 0 ? Math.max(0, Math.min(100, (balance.remaining / balance.limit) * 100)) : 0
   return (
     <div className="container-md section-gap">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-[var(--line)]">
@@ -41,9 +43,11 @@ export default async function ModelsLayout({ children }: { children: React.React
               <Tag>Free plan</Tag>
               <Link href="/pricing" className="text-label-sm text-[var(--color-accent)] underline underline-offset-2">Upgrade</Link>
             </>
+          ) : balance === null ? (
+            <span className="text-label-sm text-content-secondary">Allowance not available right now</span>
           ) : (
             <div className="flex items-center gap-2 text-label-sm text-content-secondary" aria-label="Your allowance">
-              <span className="tabular-nums">{quotaText(quota.remaining, quota.limit, quota.unit, quota.kind)}</span>
+              <span className="tabular-nums">{quotaText(balance.remaining, balance.limit, quota.unit, quota.kind)}</span>
               <span aria-hidden="true" className="h-1.5 w-16 overflow-hidden rounded-sm bg-[var(--line)]">
                 <i className="block h-full bg-[var(--accent)]" style={{ width: `${share}%` }} />
               </span>

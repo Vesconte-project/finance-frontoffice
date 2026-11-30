@@ -34,7 +34,8 @@ export default function EquityChart({ dates, items, label, height = 260 }: Props
   const lo = Math.min(...all)
   const hi = Math.max(...all)
   const span = hi - lo || 1
-  const x = (i: number) => L + (i / (n - 1)) * (W - L - R)
+  // A single day has no width to spread over; it sits in the middle.
+  const x = (i: number) => L + (n > 1 ? i / (n - 1) : 0.5) * (W - L - R)
   const y = (v: number) => T + (1 - (v - lo) / span) * (height - T - B)
 
   function onMove(clientX: number) {
@@ -44,8 +45,10 @@ export default function EquityChart({ dates, items, label, height = 260 }: Props
     setHover(Math.max(0, Math.min(n - 1, Math.round(((rel - L) / (W - L - R)) * (n - 1)))))
   }
 
-  const ticks = [0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => Math.round(t * (n - 1)))
+  const ticks = [...new Set([0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => Math.round(t * (n - 1))))]
   const gridValues = [0, 1, 2, 3].map((k) => lo + (span * k) / 3)
+
+  if (n === 0 || all.length === 0) return null
 
   return (
     <div className="space-y-2">
@@ -73,7 +76,7 @@ export default function EquityChart({ dates, items, label, height = 260 }: Props
             </g>
           ))}
           {ticks.map((i) => (
-            <text key={i} x={x(i)} y={height - 6} textAnchor="middle" className="fill-[var(--text-muted)] text-[11px]">{monthLabel(dates[i])}</text>
+            <text key={i} x={x(i)} y={height - 6} textAnchor={i === 0 && n > 1 ? 'start' : 'middle'} className="fill-[var(--text-muted)] text-[11px]">{monthLabel(dates[i])}</text>
           ))}
           {items.map((item) => (
             <g key={item.name}>

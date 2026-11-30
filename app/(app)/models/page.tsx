@@ -22,7 +22,7 @@ export default async function ModelsHomePage() {
         <PageTitle title="Test an idea before you trust it" actions={<Link href="/models/new" className={buttonClass()}>Test your first thesis</Link>}>
           Write down what you believe about a few stocks, check it against the past with costs included, and keep watching whether it still holds.
         </PageTitle>
-        <FirstUse allowance={viewer.plan === 'free' ? null : `Your first tests are included in your allowance of ${viewer.quota.limit} ${viewer.quota.unit.many} a period.`} />
+        <FirstUse allowance={viewer.plan === 'free' || viewer.quota.limit === null ? null : `Your first tests are included in your allowance of ${viewer.quota.limit} ${viewer.quota.unit.many} a period.`} />
       </>
     )
   }
