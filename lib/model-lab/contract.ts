@@ -2,8 +2,8 @@ import type { ThesisSentence } from './thesis-sentence'
 
 /**
  * The Model Lab data contract: what the frontoffice reads from and sends to the
- * platform API under `/v1/model-lab`. The backend does not serve it yet; the
- * pages are written against these shapes so they work as soon as it does.
+ * platform API under `/v1/model-lab`. The backend serves part of it; a route it
+ * does not serve ends in `not-found` or `unavailable` and the page says so.
  *
  * Rules the shapes follow:
  * - The platform shows numbers and the facts about them. No field carries a
@@ -26,8 +26,9 @@ export type Quota = Readonly<{
   /** `credits` for customers, `budget` for admins (an internal budget). */
   kind: 'credits' | 'budget'
   unit: Unit
-  remaining: number
-  limit: number
+  /** Null when the platform cannot read the balance. Never read it as zero. */
+  remaining: number | null
+  limit: number | null
   periodEndsAt: string | null
 }>
 
@@ -142,13 +143,15 @@ export type Note = Readonly<{ id: string; at: string; text: string; checksHoldin
 export type Version = Readonly<{ id: string; label: string; at: string; summary: string; current: boolean }>
 
 export type TestKind = 'single' | 'set' | 'reuse'
-export type TestStatus = 'completed' | 'failed' | 'running' | 'cancelled'
+/** `expired`: retention removed the results, so neither they nor the outcome can be read. */
+export type TestStatus = 'completed' | 'failed' | 'running' | 'cancelled' | 'expired'
 export type TestSummary = Readonly<{
   id: string
   kind: TestKind
   at: string
   variants: number
-  cost: number
+  /** Null when what was charged is not recorded. Never read it as free. */
+  cost: number | null
   status: TestStatus
 }>
 
@@ -238,25 +241,55 @@ export type Run = Readonly<{
 }>
 
 export type VariantValues = Readonly<Record<string, ParamValue>>
+export type ResultMetric = 'netReturn' | 'excessPoints' | 'sharpe' | 'hitRate'
+export type ResultField = ResultMetric | 'series' | 'dates' | 'benchmarkSeries' | 'receipt'
+/** Why a field is null: a reason code from the platform. `lib/model-lab/results.ts` words it. */
+export type Unavailable = Readonly<Partial<Record<ResultField, string>>>
+
+/** One variant of a test. A field without a stored source is null, with its reason in `unavailable`. */
 export type Variant = Readonly<{
+  /** The engine's name for the variant (`v001`, ...). */
   id: string
   values: VariantValues
-  excessPoints: number
-  netReturn: number
-  sharpe: number
-  hitRate: number
-  series: readonly number[]
+  /** Points ahead of (+) or behind (−) the benchmark. */
+  excessPoints: number | null
+  /** Percent, after costs. */
+  netReturn: number | null
+  sharpe: number | null
+  /** 0 to 1: the share of held position-days with a positive contribution. Not model accuracy. */
+  hitRate: number | null
+  /** Value of 1 held from the start; one point per date. */
+  series: readonly number[] | null
+  /** Set only when the variants do not share one axis; otherwise `TestResults.dates` applies. */
+  dates: readonly string[] | null
+  /** Set only when the variants do not share one benchmark; otherwise `TestResults.benchmarkSeries` applies. */
+  benchmarkSeries: readonly number[] | null
+  /** Null when the benchmark is not a single traded symbol, such as cash. */
+  benchmarkSymbol: string | null
+  /** Days the benchmark had no price, out of the days compared; null when the run does not prove it. */
+  benchmarkDaysMissing: number | null
+  benchmarkDaysTotal: number | null
+  unavailable: Unavailable
 }>
 export type ResultDimension = Readonly<{ id: string; label: string; values: readonly ParamValue[]; labels: readonly string[] }>
+/** A part of the results the platform may not have built; `reason` says why. */
+export type ResultFeature = Readonly<{ status: string; reason: string }>
 export type TestResults = Readonly<{
   id: string
   thesisId: string
   statement: string
+  /** An `expired` test has no variants and no series. */
+  status: 'completed' | 'expired'
   dimensions: readonly ResultDimension[]
   variants: readonly Variant[]
-  benchmarkSeries: readonly number[]
-  dates: readonly string[]
+  benchmarkSeries: readonly number[] | null
+  dates: readonly string[] | null
+  unavailable: Unavailable
   receipt: Quote | null
+  /** When `applied` is false nothing is held back: the series cover the whole out-of-sample period. */
+  holdOut: ResultFeature & Readonly<{ applied: boolean }>
+  /** Precomputed settings for adjusting a result without a new run. */
+  grids: ResultFeature
 }>
 
 /* ---------- panels ---------- */
@@ -418,6 +451,7 @@ export type ModelLabErrorCode =
   | 'quota'
   | 'rate-limited'
   | 'unavailable'
+  | 'failed-verification'
   | 'upstream'
 
 export const MODEL_LAB_ERROR_MESSAGES: Readonly<Record<ModelLabErrorCode, string>> = {
@@ -429,6 +463,7 @@ export const MODEL_LAB_ERROR_MESSAGES: Readonly<Record<ModelLabErrorCode, string
   quota: 'You have reached your limit for this period.',
   'rate-limited': 'Too many requests. Try again in a moment.',
   unavailable: 'The Model Lab is not available right now.',
+  'failed-verification': 'The stored results of this test failed verification. Trying again will not change this.',
   upstream: 'Something went wrong on our side. Try again.',
 }
 
@@ -453,6 +488,11 @@ export function errorFromStatus(status: number, retryAfter: number | null = null
   return new ModelLabError('upstream')
 }
 
+/** On test results a 500 says the stored results failed verification: a permanent failure, unlike elsewhere. */
+export function errorFromResultsStatus(status: number, retryAfter: number | null = null): ModelLabError {
+  return status === 500 ? new ModelLabError('failed-verification') : errorFromStatus(status, retryAfter)
+}
+
 export function statusFromError(error: ModelLabError): number {
   switch (error.code) {
     case 'unauthenticated': return 401
@@ -463,6 +503,7 @@ export function statusFromError(error: ModelLabError): number {
     case 'quota': return 402
     case 'rate-limited': return 429
     case 'unavailable': return 503
+    case 'failed-verification': return 500
     default: return 502
   }
 }

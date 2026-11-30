@@ -1,7 +1,9 @@
 import 'server-only'
 import { camelizeKeys, snakeizeKeys } from './case'
+import { parseTestResults } from './results'
 import {
   ModelLabError,
+  errorFromResultsStatus,
   errorFromStatus,
   type AlertItem,
   type Candidate,
@@ -56,12 +58,12 @@ export class BackendSource implements ModelLabSource {
     return `${path}${path.includes('?') ? '&' : '?'}account_id=${this.session.account.id}`
   }
 
-  private async read<T>(path: string): Promise<T> {
+  private async read<T>(path: string, failure: (error: unknown) => ModelLabError = toModelLabError): Promise<T> {
     try {
       const response = await this.session.request(this.scoped(path))
       return camelizeKeys<T>(await response.json())
     } catch (error) {
-      throw toModelLabError(error)
+      throw failure(error)
     }
   }
 
@@ -84,7 +86,7 @@ export class BackendSource implements ModelLabSource {
   async listTheses() { return this.list<ThesisSummary>(await this.read('/model-lab/theses'), 'theses') }
   getThesis = (id: string) => this.read<ThesisDetail>(`/model-lab/theses/${id}`)
   getEvidence = (id: string) => this.read<ThesisEvidence>(`/model-lab/theses/${id}/evidence`)
-  getTestResults = (id: string) => this.read<TestResults>(`/model-lab/tests/${id}/results`)
+  getTestResults = async (id: string): Promise<TestResults> => parseTestResults(await this.read(`/model-lab/tests/${id}/results`, toResultsError))
   addNote = (thesisId: string, text: string) => this.send<Note>('POST', `/model-lab/theses/${thesisId}/notes`, { text })
   updateWatch = (thesisId: string, watch: WatchSettings) => this.send<WatchSettings>('PATCH', `/model-lab/theses/${thesisId}/watch`, watch)
   shareThesis = (thesisId: string) => this.send<ThesisSummary>('POST', `/model-lab/theses/${thesisId}/share`, {})
@@ -110,6 +112,10 @@ export class BackendSource implements ModelLabSource {
   async adminCandidates() { return this.list<Candidate>(await this.read('/model-lab/admin/candidates'), 'candidates') }
   selectCandidate = (thesisId: string) => this.send<Candidate>('POST', '/model-lab/admin/candidates', { thesisId })
   adminPipeline = (kind: PipelineKind) => this.read<PipelineView>(`/model-lab/admin/pipeline/${kind}`)
+}
+
+function toResultsError(error: unknown): ModelLabError {
+  return error instanceof PlatformError ? errorFromResultsStatus(error.status, error.retryAfter) : toModelLabError(error)
 }
 
 export function toModelLabError(error: unknown): ModelLabError {

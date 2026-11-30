@@ -1,6 +1,6 @@
 # Model Lab API (target contract)
 
-Status: **not served by the backend yet.** This is the contract the frontoffice is built against. `lib/model-lab/contract.ts` holds the TypeScript types, `lib/model-lab/backend-source.ts` the client, and `lib/model-lab/fixtures/` a synthetic implementation of the same interface for design review and browser QA. When the backend serves these routes, the contract here and in `finance-backend/docs/api-contract.json` must be reconciled; the backend repository is the source of truth once it exists. Until then every call ends in `unavailable` or `not-found` and the pages say so instead of inventing data.
+Status: **partly served by the backend.** `finance-backend` serves the viewer, theses, sharing, quotes and runs; its `docs/model-lab-api.md` and `docs/api-contract.json` are the source of truth for what it serves. Test results are in [finance-backend PR #121](https://github.com/Vesconte-project/finance-backend/pull/121) (not merged when this was written; read at head `30786d4`). Evidence, notes, watch, panels, alerts and candidates are not served. This document is the frontoffice's consumption note: `lib/model-lab/contract.ts` holds the TypeScript types, `lib/model-lab/backend-source.ts` the client, and `lib/model-lab/fixtures/` a synthetic implementation of the same interface for design review and browser QA. A route that is not served ends in `unavailable` or `not-found` and the page says so instead of inventing data.
 
 ## Modes
 
@@ -20,13 +20,13 @@ Status: **not served by the backend yet.** This is the contract the frontoffice 
 
 | Method and path | Purpose | Who |
 |---|---|---|
-| `GET /model-lab/viewer` | Role (`investor` or `admin`), plan, quota (`kind`, `unit`, `remaining`, `limit`, `period_ends_at`), unread alerts | signed in |
+| `GET /model-lab/viewer` | Role (`investor` or `admin`), plan, quota (`kind`, `unit`, `remaining`, `limit`, `period_ends_at`; `remaining` and `limit` are null when the balance cannot be read), unread alerts | signed in |
 | `GET /model-lab/theses` · `GET /model-lab/theses/{id}` | Summaries; one thesis with notes, versions, tests and (admins only) lineage | owner |
 | `GET /model-lab/theses/{id}/evidence` | Checks, performance, contributions, limits, history, watch settings; `ordering` only for admins | owner |
 | `POST /model-lab/theses/{id}/notes` | Add a note (≤ 4000 chars) | owner |
 | `PATCH /model-lab/theses/{id}/watch` | Re-test cadence and alert settings | owner |
 | `POST /model-lab/theses/{id}/share` | Share the thesis with the other admins (read-only for them) | admin, owner |
-| `GET /model-lab/tests/{id}/results` | Variants of a set, dimensions, series | owner |
+| `GET /model-lab/tests/{id}/results` | Variants of a test, dimensions, series (see Test results) | owner |
 | `POST /model-lab/quotes` | Price and preflight findings for a draft; no side effects | Pro |
 | `POST /model-lab/runs` | Start a run from a draft (202). Requires `Idempotency-Key`; the same key returns the same run | Pro |
 | `GET /model-lab/runs/{id}` · `POST /model-lab/runs/{id}/cancel` | Progress, stages, failure and refund; cancel | owner |
@@ -40,9 +40,26 @@ Status: **not served by the backend yet.** This is the contract the frontoffice 
 
 `admin` is the role behind the permission `research.internal.run` today. The mapping is the backend's to confirm (ENG-259).
 
+## Test results
+
+`parseTestResults` (`lib/model-lab/results.ts`) checks the answer; a shape that does not fit is `upstream`.
+
+- `status` is `completed` or `expired`. An `expired` test has `variants: []` and no series. After the job is purged `receipt` is null with `unavailable.receipt = "test_purged"`.
+- A field without a stored source is `null`, with a reason code in the variant's or the top-level `unavailable`. The page words the reason and never reads null as zero.
+- `dates` and `benchmark_series` are set once at the top when every variant shares them. Otherwise each variant carries its own, and the page draws one chart per period without re-aligning or re-basing.
+- Units: `net_return` in percent, `excess_points` in points, `hit_rate` from 0 to 1. Series use 1 as the value before the first day, so `series[0]` already includes that day.
+- The benchmark line and `excess_points` are served only when the run proves the benchmark had a price on every day. Otherwise both are null, with `benchmark_completeness_unknown` or `benchmark_days_missing`; the latter fills `benchmark_days_missing` and `benchmark_days_total` on the variant, and the page says the count. Runs from before the new engine and worker are installed are all unproven, so the page opens on the return after costs when no variant has points against the benchmark.
+- Excess points can be present while the benchmark series is not: a series that does not match the recorded total is withheld as `benchmark_series_invalid`.
+- `hit_rate` is the share of held position-days with a positive contribution. It is not model accuracy.
+- `variants[].id` is the engine's variant name (`v001`, ...); `benchmark_symbol` is null for cash and for benchmarks that are not one symbol.
+- `hold_out` and `grids` are `{ status: "not_available", reason: "not_built" }` (`hold_out.applied: false`): nothing is held back and there are no precomputed settings.
+- 500 means the stored results failed verification or a stored object no longer exists. It is permanent: the frontoffice reads it as `failed-verification` on this route only and offers no retry. 503 is temporary and keeps the retry.
+- 409 means the run has not completed (queued, running, failed or cancelled). 404 is a test that is not the caller's, or a platform without this route yet.
+- In the thesis detail a test's `status` can be `expired`, and its `cost` is null when what was charged is not recorded.
+
 ## Errors
 
-`unauthenticated` (401), `forbidden` (403), `not-found` (404), `conflict` (409), `invalid` (400/422), `quota` (402), `rate-limited` (429 with `Retry-After`), `unavailable` (503), `upstream` (anything else). The frontoffice maps the status, never echoes backend text.
+`unauthenticated` (401), `forbidden` (403), `not-found` (404), `conflict` (409), `invalid` (400/422), `quota` (402), `rate-limited` (429 with `Retry-After`), `unavailable` (503), `failed-verification` (500, test results only), `upstream` (anything else). The frontoffice maps the status, never echoes backend text.
 
 ## Rules the backend must keep
 

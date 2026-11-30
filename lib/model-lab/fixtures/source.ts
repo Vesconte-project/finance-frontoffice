@@ -32,7 +32,7 @@ import type { ModelLabSource, PanelPatch } from '../source'
 import { describeThesis } from '../thesis-sentence'
 import { libraryModels, memberFor, memberKeyOfRun, initialPanels, panelAlerts, panelEvidence, panelToday } from './panels'
 import { CREDIT_UNIT, quoteDraft } from './quote'
-import { buildResults, resultsId, seedFor } from './sets'
+import { buildResults, expired, resultsId, seedFor, withGaps, withUnprovenBenchmark, withoutBenchmarkSeries } from './sets'
 import { initialCandidates, lineageOf, pipelineOf, readinessChecks, sharedByOthers } from './admin'
 import { DEFAULT_WATCH, THESIS_SPECS, evidenceOf, specId, summaryOf, testId, type ThesisSpec } from './theses'
 import { fixtureId, hash, rng } from './random'
@@ -117,6 +117,7 @@ type World = {
   counter: number
 }
 
+const UNVERIFIABLE = 'set-unverifiable'
 const SET1_VALUES: ParamValues = { ...defaultValues(), label: ['outperform'], model: ['logit', 'forest', 'gbm'], conf: [50, 55, 60], horizon: [5, 10, 20] }
 
 const isoDaysAgo = (days: number): string => daysAgoIso(days)
@@ -130,13 +131,27 @@ function createWorld(): World {
     '3 Nov'
   )
   const set1 = buildResults({ id: resultsId('set-1'), thesisId: specId('winners'), statement: specs[0].statement, values: SET1_VALUES, seed: 400, base: 1.1, receipt: set1Receipt })
-  const results = new Map<string, TestResults>([[set1.id, set1]])
+  const quiet = specs.find((s) => s.key === 'quiet')!
+  const quietSet = (key: string, values: ParamValues, seed: number) =>
+    buildResults({ id: resultsId(key), thesisId: specId('quiet'), statement: quiet.statement, values, seed, base: 0.8, receipt: set1Receipt })
+  const gaps = withGaps(quietSet('set-gaps', { ...defaultValues(), history: [1, 3], bench: ['market', 'big-tech', 'cash'] }, 520))
+  const old = expired(quietSet('set-expired', { ...defaultValues(), conf: [50, 55, 60] }, 610), true)
+  const plain = withoutBenchmarkSeries(quietSet('set-no-benchmark', { ...defaultValues(), model: ['logit', 'forest'] }, 705))
+  const unproven = withUnprovenBenchmark(quietSet('set-unproven', { ...defaultValues(), model: ['logit', 'forest'], conf: [50, 55] }, 815))
+  const results = new Map<string, TestResults>([[set1.id, set1], [gaps.id, gaps], [plain.id, plain], [unproven.id, unproven], [old.id, old]])
   const tests = new Map<string, TestSummary[]>([
     [specId('winners'), [
       { id: set1.id, kind: 'set', at: isoDaysAgo(2), variants: set1.variants.length, cost: set1Receipt.total, status: 'completed' },
       { id: testId('one-1'), kind: 'single', at: isoDaysAgo(21), variants: 1, cost: 2.4, status: 'completed' },
     ]],
-    [specId('quiet'), [{ id: testId('one-2'), kind: 'single', at: isoDaysAgo(1), variants: 1, cost: 2.4, status: 'completed' }]],
+    [specId('quiet'), [
+      { id: testId('one-2'), kind: 'single', at: isoDaysAgo(1), variants: 1, cost: 2.4, status: 'completed' },
+      { id: gaps.id, kind: 'set', at: isoDaysAgo(6), variants: gaps.variants.length, cost: 4.8, status: 'completed' },
+      { id: plain.id, kind: 'set', at: isoDaysAgo(8), variants: plain.variants.length, cost: 3.2, status: 'completed' },
+      { id: unproven.id, kind: 'set', at: isoDaysAgo(11), variants: unproven.variants.length, cost: 3.6, status: 'completed' },
+      { id: resultsId(UNVERIFIABLE), kind: 'set', at: isoDaysAgo(14), variants: 5, cost: 4.1, status: 'completed' },
+      { id: old.id, kind: 'set', at: isoDaysAgo(120), variants: 3, cost: null, status: 'expired' },
+    ]],
     [specId('cheap'), [{ id: testId('one-3'), kind: 'single', at: isoDaysAgo(21), variants: 1, cost: 2.4, status: 'completed' }]],
   ])
   return {
@@ -238,6 +253,8 @@ export class FixtureSource implements ModelLabSource {
   }
 
   async getTestResults(id: string): Promise<TestResults> {
+    // The platform answers 500 for a test whose stored results fail verification.
+    if (id === resultsId(UNVERIFIABLE)) throw new ModelLabError('failed-verification')
     const found = this.world.results.get(id)
     if (!found) throw new ModelLabError('not-found')
     return found
@@ -479,7 +496,7 @@ export class FixtureSource implements ModelLabSource {
     }
     items.push(
       { id: fixtureId('alert:t:quiet'), kind: 'thesis', source: 'Quiet stocks hold up', sourceId: specId('quiet'), tone: 'warn', at: daysAgoIso(1, 18), title: 'Checks that hold: 4 to 3 of 5', why: 'The last three months were weaker than the full period. This is the third test in a row that has moved the same way.', rule: 'Monthly re-test · alert on weaker evidence', before: { count: 4, of: 5 }, after: { count: 3, of: 5 } },
-      { id: fixtureId('alert:t:winners'), kind: 'thesis', source: 'Winners keep winning', sourceId: specId('winners'), tone: 'ok', at: daysAgoIso(1, 9), title: 'Re-test finished on 27 variants', why: `${this.world.results.get(resultsId('set-1'))?.variants.filter((v) => v.excessPoints > 0).length ?? 0} of 27 stayed ahead after costs.`, rule: 'Monthly re-test', before: null, after: null },
+      { id: fixtureId('alert:t:winners'), kind: 'thesis', source: 'Winners keep winning', sourceId: specId('winners'), tone: 'ok', at: daysAgoIso(1, 9), title: 'Re-test finished on 27 variants', why: `${this.world.results.get(resultsId('set-1'))?.variants.filter((v) => v.excessPoints !== null && v.excessPoints > 0).length ?? 0} of 27 stayed ahead after costs.`, rule: 'Monthly re-test', before: null, after: null },
       { id: fixtureId('alert:t:cheap'), kind: 'thesis', source: 'Cheap and sound recovers', sourceId: specId('cheap'), tone: 'bad', at: daysAgoIso(3, 10), title: 'Still behind the benchmark after costs', why: 'Nothing has changed since the last test. We stopped re-testing it until you edit the idea.', rule: 'Monthly re-test', before: null, after: null }
     )
     items.sort((a, b) => b.at.localeCompare(a.at))

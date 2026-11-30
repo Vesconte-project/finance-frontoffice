@@ -13,6 +13,7 @@ const TITLES: Readonly<Record<ModelLabError['code'], string>> = {
   quota: 'You have reached your limit',
   'rate-limited': 'Too many requests',
   unavailable: 'The Model Lab is not open yet',
+  'failed-verification': 'These results cannot be shown',
   upstream: 'Something went wrong',
 }
 
