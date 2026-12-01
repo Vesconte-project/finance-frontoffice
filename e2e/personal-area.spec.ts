@@ -438,47 +438,82 @@ test.describe('personal area, signed in', () => {
 
   /**
    * WATCHLIST_CAPTURE=1: the watchlist views for design review, with four and
-   * twelve companies, at 1440×900 and 390×844 in both themes, plus a picked
-   * company and a sorted list. WATCHLIST_CAPTURE_VIEWS limits the views
+   * twelve companies, at 1440×900 and 390×844 (a touch context) in both
+   * themes, plus a company pinned on a sorted list and, on a phone, one pinned
+   * from the middle of the list. WATCHLIST_CAPTURE_VIEWS limits the views
    * (comma-separated). Asserts nothing about the design.
    */
-  test('capture the watchlist views', async ({ page }) => {
+  test('capture the watchlist views', async ({ browser, baseURL }) => {
     test.skip(!watchlistCapture, 'WATCHLIST_CAPTURE=1 only')
     test.setTimeout(10 * 60_000)
-    await signIn(page)
     const views = (process.env.WATCHLIST_CAPTURE_VIEWS || 'A,B').split(',').map((view) => view.trim()).filter(Boolean)
     const paths: Record<string, string> = { A: '/dashboard/watchlist', B: '/dashboard/watchlist?view=matrix' }
     const words: Record<string, { page: number; main: number }> = {}
-    for (const view of views) {
-      const dir = `${watchlistCaptureDir}/${view}`
-      mkdirSync(dir, { recursive: true })
-      for (const [count, name] of [['4', 'scored'], ['12', 'many']] as const) {
-        await scenario(name)
-        for (const [viewport, size] of Object.entries(VIEWPORTS)) {
+    // The phone captures come from a touch context, so touch-only affordances show.
+    for (const [viewport, size] of Object.entries(VIEWPORTS)) {
+      const touch = viewport === 'mobile'
+      const context = await browser.newContext({ baseURL, viewport: size, hasTouch: touch, isMobile: touch })
+      const signedIn = await context.newPage()
+      await signIn(signedIn)
+      await signedIn.close()
+      let page = signedIn
+      // A mouse click in a touch context switches Chromium to a fine pointer, so touch taps.
+      const press = (name: string, role: 'button' | 'radio' = 'button') => {
+        const target = page.getByRole(role, { name })
+        return touch ? target.tap() : target.click()
+      }
+      for (const view of views) {
+        const dir = `${watchlistCaptureDir}/${view}`
+        mkdirSync(dir, { recursive: true })
+        for (const [count, name] of [['4', 'scored'], ['12', 'many']] as const) {
+          await scenario(name)
           for (const colorScheme of ['light', 'dark'] as const) {
-            await page.setViewportSize(size)
+            // A full-page shot ends Chromium's touch emulation for its page, so
+            // each round gets a fresh page and takes the full page last.
+            page = await context.newPage()
             await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
             await page.goto(paths[view])
             await page.waitForLoadState('networkidle')
-            await page.mouse.move(0, 0)
+            if (!touch) await page.mouse.move(0, 0)
             const file = `${dir}/${count}-${viewport}-${colorScheme}`
             await page.screenshot({ path: `${file}.png` })
-            await page.screenshot({ path: `${file}-full.png`, fullPage: true })
             if (colorScheme === 'light') words[`${view}-${count}-${viewport}`] = await visibleWords(page)
-            // A picked company on a sorted list.
-            await page.getByRole('radio', { name: 'Value' }).click()
             if (view === 'A') {
-              await page.getByRole('button', { name: 'Highlight QAL' }).click()
-              await page.mouse.move(0, 0)
+              // A company pinned on a sorted list.
+              await press('Value', 'radio')
+              await press('Highlight QAL')
+              if (!touch) await page.mouse.move(0, 0)
+              await page.waitForTimeout(300)
+              await page.screenshot({ path: `${file}-pinned.png` })
+              if (touch && count === '12') {
+                // Pinning a row near the top of the screen, with the strips scrolled away above it.
+                await press('Unpin QAL')
+                await page.evaluate(() => window.scrollTo(0, 0))
+                const row = page.locator('[data-watchlist-row="QAD"]')
+                await row.evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().top - 140))
+                await page.waitForTimeout(300)
+                await page.screenshot({ path: `${file}-before-pin.png` })
+                await press('Highlight QAD')
+                await page.waitForTimeout(600)
+                await page.screenshot({ path: `${file}-pinned-scrolled.png` })
+              }
             } else {
+              await press('Value', 'radio')
               const tile = page.locator('[data-watchlist-row="QAL"] [data-axis="health"]')
               await tile.scrollIntoViewIfNeeded()
-              await tile.hover()
+              if (touch) await tile.tap()
+              else await tile.hover()
+              await page.screenshot({ path: `${file}-selected.png` })
             }
-            await page.screenshot({ path: `${file}-selected.png` })
+            await page.goto(paths[view])
+            await page.waitForLoadState('networkidle')
+            if (!touch) await page.mouse.move(0, 0)
+            await page.screenshot({ path: `${file}-full.png`, fullPage: true })
+            await page.close()
           }
         }
       }
+      await context.close()
     }
     writeFileSync(`${watchlistCaptureDir}/words.json`, `${JSON.stringify(words, null, 2)}\n`)
   })

@@ -132,6 +132,9 @@
 
 /* The key to the roses heads the rose column where the list has a head row;
    on a phone it sits in the strips' legend instead (.panelKey). */
+.headProfile > .roseKey {
+  display: none;
+}
 
 .roseKey {
   display: block;
@@ -544,6 +547,10 @@
     font-size: 0.75rem;
     color: var(--text-small);
     white-space: nowrap;
+  }
+
+  .headProfile > .roseKey {
+    display: block;
   }
 
   .listHead > .headProfile {
@@ -1041,9 +1048,23 @@
     font-size: 0.75rem;
   }
 
+  /* A lit company without a score here is named left of the scale, above
+     the lowest company, so the strip keeps its height. */
+  .strip {
+    position: relative;
+  }
+
   .stripMissing {
-    order: 2;
+    position: absolute;
+    top: 0.25rem;
+    left: 5rem;
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.25rem;
+    width: 3rem;
     margin: 0;
+    font-size: 0.6875rem;
+    white-space: nowrap;
   }
 
   .stripBody,
