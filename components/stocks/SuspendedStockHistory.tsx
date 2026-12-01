@@ -1,34 +1,81 @@
-import TemporalLineChart from '@/components/charts/TemporalLineChart'
+import HeaderSearchButton from '@/components/ui/HeaderSearchButton'
+import RetryButton from '@/components/ui/RetryButton'
+import StatePrompt from '@/components/ui/StatePrompt'
+import { ChapterCard, ChapterNote, LeadStat } from '@/components/stocks/research/ResearchChapter'
+import PausedPriceHistory from '@/components/stocks/lifecycle/PausedPriceHistory'
+import PauseTimeline from '@/components/stocks/lifecycle/PauseTimeline'
+import styles from '@/components/stocks/lifecycle/PausedListing.module.css'
+import { formatMoney } from '@/lib/currency'
 import { BACKEND_HISTORY_PERIOD_DAYS_MAX, getHistoricalData } from '@/lib/finance'
-import { historyThrough, type lifecycleView } from '@/lib/listing-lifecycle'
+import { formatFullDay } from '@/lib/format-date'
+import { historyThrough, pauseEvents, type LifecycleView } from '@/lib/listing-lifecycle'
 import type { TickerPageSummary } from '@/lib/ticker-data'
 
-type Suspended = Extract<ReturnType<typeof lifecycleView>, { state: 'suspended' }>
+type Suspended = Extract<LifecycleView, { state: 'suspended' }>
 
+/**
+ * Every tab of a suspended listing: its current figures are paused for review, so
+ * the page answers what the reader can still use. The state (an `inline` PromptPanel
+ * with the hourglass) sits where the current figures would, with the pause beside it
+ * (last session, paused, today, review by); under them, the price history up to the
+ * last session. Nothing current is shown, and no reason from the source reaches the
+ * reader.
+ */
 export default async function SuspendedStockHistory({ ticker, summary, lifecycle }: {
   ticker: string; summary: TickerPageSummary; lifecycle: Suspended
 }) {
   let points: { date: string; value: number }[] = []
   let failed = false
   try {
-    points = historyThrough(await getHistoricalData(ticker, BACKEND_HISTORY_PERIOD_DAYS_MAX), lifecycle.date)
+    points = historyThrough(await getHistoricalData(ticker, BACKEND_HISTORY_PERIOD_DAYS_MAX), lifecycle.since)
       .map((point) => ({ date: point.date, value: point.close }))
   } catch { failed = true }
+
+  const currency = summary.asset?.currency ?? summary.fundamentalsSummary?.currency ?? null
+  const last = points.at(-1) ?? null
+  const noHistory = !failed && points.length === 0
+  const events = pauseEvents({
+    lastSession: last?.date ?? null,
+    since: lifecycle.since,
+    reviewBy: lifecycle.reviewBy,
+    today: new Date().toISOString().slice(0, 10),
+  })
+  const lastClose = last ? formatMoney(last.value, currency) : null
+  const timeline = <ChapterCard title="Pause"><PauseTimeline events={events} /></ChapterCard>
+
   return (
-    <section className="space-y-6" data-suspended-ticker="" lang="pt">
-      <div role="status" className="max-w-prose space-y-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-5">
-        <h2 className="text-lg font-semibold text-content-primary">Dados temporariamente suspensos</h2>
-        <p className="text-sm text-content-secondary">{lifecycle.reason}</p>
-        <p className="text-sm text-content-secondary">Suspensão em <time dateTime={summary.suspended_at ?? lifecycle.date}>{lifecycle.date}</time>. O histórico disponível continua acessível. Os indicadores e rankings atuais estão suspensos.</p>
-        {lifecycle.reviewBy ? <p className="text-sm text-content-secondary">Revisão prevista até <time dateTime={summary.review_by ?? lifecycle.reviewBy}>{lifecycle.reviewBy}</time>; esta data não garante a retoma.</p> : null}
+    // Every tab shows this same view, so a sideways swipe has nowhere to go.
+    <div className={styles.root} data-suspended-ticker="" data-swipe-ignore="">
+      <div className={styles.status}>
+        <StatePrompt
+          id={noHistory ? 'company.paused.no-history' : 'company.paused'}
+          actions={(copy) => (
+            <HeaderSearchButton variant="primary" size="sm" analyticsId="suspended_find_company">{copy.primary}</HeaderSearchButton>
+          )}
+        />
+        {timeline}
       </div>
-      <div className="space-y-3" data-suspended-history="">
-        <h2 className="text-lg font-semibold text-content-primary">Histórico até à suspensão</h2>
-        <p className="text-sm text-content-secondary">Preços ajustados. Última sessão disponível: {points.at(-1)?.date ?? 'indisponível'}.</p>
-        <TemporalLineChart points={points} ariaLabel={`Histórico de ${ticker} até à suspensão`} valueFormat={summary.asset?.currency || summary.fundamentalsSummary?.currency ? "currency" : "number"}
-          currency={summary.asset?.currency ?? summary.fundamentalsSummary?.currency ?? undefined}
-          emptyState={<p>{failed ? 'Não foi possível carregar o histórico. Tenta novamente mais tarde.' : 'Sem histórico disponível até à suspensão.'}</p>} />
-      </div>
-    </section>
+      {noHistory ? null : (
+        <PausedPriceHistory
+          points={points}
+          currency={currency}
+          ticker={ticker}
+          lead={lastClose && last ? (
+            <LeadStat label="Last close" value={lastClose} context={`on ${formatFullDay(last.date)}`} />
+          ) : undefined}
+          note={<ChapterNote>Adjusted prices{currency ? `, in ${currency}` : ''}.</ChapterNote>}
+        >
+          {failed ? (
+            <StatePrompt
+              id="company.prices.failed"
+              params={{ ticker }}
+              actions={(copy) => (
+                <RetryButton feedback={false} variant="primary" size="sm" analyticsId="suspended_history_retry">{copy.primary}</RetryButton>
+              )}
+            />
+          ) : undefined}
+        </PausedPriceHistory>
+      )}
+    </div>
   )
 }

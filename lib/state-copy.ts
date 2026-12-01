@@ -489,6 +489,29 @@ export const STATE_COPY = {
     primary: 'Clear filters',
     where: '/models/alerts: the timeline, when the filters leave nothing',
   },
+
+  // ── Listing lifecycle (round 4, listing-states unit; owner of this block only) ──
+  // A suspended listing: its current figures are paused for review and its price
+  // history stays readable. The hourglass (`empty`) says "nothing now, may return":
+  // never `error`, which reads as our fault, and never a promise of a date.
+  'company.paused': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Paused',
+    title: 'Current figures under review',
+    description: 'Price history up to the last session stays available.',
+    primary: 'Find a company',
+    where: 'Company page, every tab: a suspended listing, above its price history',
+  },
+  'company.paused.no-history': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Paused',
+    title: 'Current figures under review',
+    primary: 'Find a company',
+    where: 'Company page, every tab: a suspended listing with no stored price history',
+  },
+  // ── End of the listing lifecycle block ──
 } as const satisfies Record<string, StateCopy>
 
 export type StateId = keyof typeof STATE_COPY

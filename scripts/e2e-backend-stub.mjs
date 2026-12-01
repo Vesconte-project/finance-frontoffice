@@ -378,6 +378,9 @@ const server = createServer((request, response) => {
     const ticker = decodeURIComponent(tickerRoute[1])
     const periodDays = url.searchParams.get('period_days')
     if (tickerRoute[2] === 'summary') sendTickerRead(response, url, 'summary', ticker, tickerSummaryFixture(ticker))
+    // Suspended listings without a readable history: one fails, one has none stored.
+    else if (tickerRoute[2] === 'history' && ticker === 'QAPAUSEFAIL') send(response, 503, { error: 'fixture_history_unavailable', path })
+    else if (tickerRoute[2] === 'history' && ticker === 'QAPAUSENONE') sendTickerRead(response, url, 'history', ticker, [])
     else if (tickerRoute[2] === 'technical-series') sendTickerRead(response, url, 'technical-series', ticker, tickerTechnicalSeriesFixture(ticker))
     else if (['QA30', 'QANEW', 'QAHIST', 'QASLOW', 'QAFAIL', 'QARECOVER'].includes(ticker)) {
       const resource = tickerRoute[2]

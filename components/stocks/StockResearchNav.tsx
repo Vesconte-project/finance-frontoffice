@@ -36,7 +36,18 @@ function chosenStillOnItsWay(chosen: { key: string; from: string } | null, activ
   return at >= Math.min(from, to) && at <= Math.max(from, to)
 }
 
-export default function StockResearchNav({ ticker }: { ticker: string }) {
+/** Why a tab cannot open while a listing is suspended: every tab would show the same paused view. */
+const PAUSED_REASON = 'Paused for review'
+
+export default function StockResearchNav({ ticker, paused = false }: {
+  ticker: string
+  /**
+   * A suspended listing: only Overview opens; the other tabs stay visible,
+   * disabled, with their reason in a tooltip (design-system.md, "States": a
+   * control that cannot work yet), so none leads to the same paused view again.
+   */
+  paused?: boolean
+}) {
   const pathname = usePathname()
   const scrollerRef = useRef<HTMLDivElement>(null)
   const railRef = useRef<HTMLSpanElement>(null)
@@ -49,7 +60,8 @@ export default function StockResearchNav({ ticker }: { ticker: string }) {
   // rather than when its route arrives. The page itself (aria-current) is still
   // the one on screen until then.
   const [chosen, setChosen] = useState<{ key: string; from: string } | null>(null)
-  const shownKey = chosenStillOnItsWay(chosen, activeKey) ? chosen!.key : activeKey
+  // While paused, every tab is the overview's view, so Overview stays selected.
+  const shownKey = paused ? 'overview' : chosenStillOnItsWay(chosen, activeKey) ? chosen!.key : activeKey
   const placedOnce = useRef(false)
 
   useEffect(() => {
@@ -138,6 +150,22 @@ export default function StockResearchNav({ ticker }: { ticker: string }) {
         <div ref={scrollerRef} className={styles.scroller}>
           {stockResearchPrimaryItems.map((item) => {
             const selected = shownKey === item.key
+            if (paused && item.key !== 'overview') {
+              return (
+                <div key={item.key} className={styles.item} data-active={false} data-disabled="true">
+                  <span
+                    role="link"
+                    aria-disabled="true"
+                    title={PAUSED_REASON}
+                    className={styles.link}
+                    data-paused-tab=""
+                  >
+                    <span className={styles.linkLabel}>{item.label}</span>
+                    <span className="sr-only">, {PAUSED_REASON.toLowerCase()}</span>
+                  </span>
+                </div>
+              )
+            }
             return (
               <div key={item.key} className={styles.item} data-active={selected}>
                 <Link

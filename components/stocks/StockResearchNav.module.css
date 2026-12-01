@@ -121,3 +121,17 @@
     transition: none;
   }
 }
+
+/* A tab that cannot open while the listing is suspended: visible, quiet, dashed, its
+   reason in the tooltip (design-system.md, "States": a control that cannot work yet). */
+.item[data-disabled='true'] .link,
+.item[data-disabled='true'] .link:hover {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.item[data-disabled='true'] .linkLabel {
+  text-decoration: underline dashed var(--line-strong);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 6px;
+}

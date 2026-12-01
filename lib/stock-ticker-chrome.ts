@@ -19,6 +19,12 @@ export type StockTickerChromeData = {
   dailyMoveAmount: number | null
   dailyMovePercent: number | null
   identityColor: string
+  /**
+   * A suspended listing: the UTC day its current figures were paused (`YYYY-MM-DD`).
+   * The header names the pause where the price would be, and the tabs other than
+   * Overview are disabled, since every tab shows the same paused view.
+   */
+  pausedSince: string | null
   /** The listings of the same company we track; null when the backend sends none. */
   listings: TrackedListings | null
   watchlist: {
@@ -50,7 +56,8 @@ export async function getStockTickerChromeData(tickerRaw: string): Promise<Stock
         latestFundamentals: summary.latestFundamentals,
       }).badge
     : 'Equity'
-  const current = lifecycleView(summary).state === 'available'
+  const lifecycle = lifecycleView(summary)
+  const current = lifecycle.state === 'available'
   return {
     ticker,
     displayName,
@@ -61,6 +68,7 @@ export async function getStockTickerChromeData(tickerRaw: string): Promise<Stock
     dailyMoveAmount: current ? quote?.change ?? null : null,
     dailyMovePercent: current ? quote?.changePercent ?? null : null,
     identityColor: tickerIdentityColor(ticker),
+    pausedSince: lifecycle.state === 'suspended' ? lifecycle.since : null,
     listings: parseTrackedListings(summary?.listings),
     watchlist: {
       signedIn: Boolean(viewerUserId),

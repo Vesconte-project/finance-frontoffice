@@ -190,6 +190,7 @@ export default function TemporalLineChart({
   measurable = false,
   onMeasureActiveChange,
   reservedCorner,
+  pausedTail,
 }: {
   points: TemporalLinePoint[]
   ariaLabel: string
@@ -206,6 +207,13 @@ export default function TemporalLineChart({
   onMeasureActiveChange?: (active: boolean) => void
   /** Top-left area that controls laid over the chart occupy; the reading avoids it. */
   reservedCorner?: { width: number; height: number }
+  /**
+   * A history that stops (a suspended listing): the line ends at its last session,
+   * marked with a dot, and the plot keeps a short dashed zone after it, named with
+   * `label` ("Paused"), in the dashed language of a missing value. No point is drawn
+   * or invented in it; it only shows that nothing follows.
+   */
+  pausedTail?: { label: string }
 }) {
   const [hoverIndex, setHoverIndex] = useState<number | null>(null)
   // A touch reading has no hover to end it, so it stays until a tap elsewhere.
@@ -361,17 +369,28 @@ export default function TemporalLineChart({
         const floor = min - spread * 0.08
         const ceiling = max + spread * 0.08
         const yOf = (value: number) => padding.top + (1 - (value - floor) / (ceiling - floor)) * innerHeight
+        // The paused zone shows a tenth of the plot, never less than its label needs. The
+        // value labels can be wider than the right padding (long currencies), so the zone
+        // starts that much further left and always ends clear of them.
+        const valueLabelWidth = pausedTail
+          ? Math.max(...twoGridValues(floor, ceiling).map((tick) => formatChartValue(tick, valueFormat, currency).length)) * (compact ? 7.9 : 7.3) + 10
+          : 0
+        const tailVisible = pausedTail ? Math.max(60, Math.round(innerWidth * 0.1)) : 0
+        const labelOverflow = Math.max(0, valueLabelWidth - (padding.right - 4))
+        const tail = pausedTail ? Math.min(Math.round(innerWidth * 0.45), tailVisible + 8 + labelOverflow) : 0
+        const plotWidth = Math.max(1, innerWidth - tail)
+        const tailRight = Math.min(padding.left + plotWidth + 8 + tailVisible, width - 4 - valueLabelWidth)
         const renderedPoints = points.map((point, index) => ({
           ...point,
-          x: padding.left + (index / Math.max(1, points.length - 1)) * innerWidth,
+          x: padding.left + (index / Math.max(1, points.length - 1)) * plotWidth,
           y: yOf(point.value),
         }))
         const linePath = renderedPoints.map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x.toFixed(2)} ${point.y.toFixed(2)}`).join(' ')
         const areaPath = `${linePath} L${renderedPoints.at(-1)?.x.toFixed(2)} ${(padding.top + innerHeight).toFixed(2)} L${renderedPoints[0]?.x.toFixed(2)} ${(padding.top + innerHeight).toFixed(2)} Z`
         // Each date label needs roughly 96px; fit as many as the plot width holds, fewer when compact.
-        const xTickLimit = compact ? Math.max(2, Math.min(4, Math.floor(innerWidth / 80))) : Math.max(2, Math.min(6, Math.floor(innerWidth / 96) + 1))
+        const xTickLimit = compact ? Math.max(2, Math.min(4, Math.floor(plotWidth / 80))) : Math.max(2, Math.min(6, Math.floor(plotWidth / 96) + 1))
         const xTicks = buildXTicks(points.map((point) => point.date), xTickLimit, compact)
-        const xLabels = placeXLabels(xTicks, renderedPoints, padding.left, innerWidth)
+        const xLabels = placeXLabels(xTicks, renderedPoints, padding.left, plotWidth)
         const yTicks = twoGridValues(floor, ceiling)
         // The reading and a measured span never show at once.
         const spanShown = measure !== null && measure.first !== measure.second
@@ -398,7 +417,7 @@ export default function TemporalLineChart({
           unknown: { wicks: '', bodies: '' },
         }
         if (candles) {
-          const step = innerWidth / Math.max(1, points.length - 1)
+          const step = plotWidth / Math.max(1, points.length - 1)
           const bodyWidth = Math.max(1, Math.min(12, step * 0.66))
           renderedPoints.forEach((point) => {
             const paths = candlePaths[candleDirection(point.open, point.value)]
@@ -477,8 +496,31 @@ export default function TemporalLineChart({
             <svg width={width} height={height} className={styles.svg} role="img" aria-label={ariaLabel}>
               {yTicks.map((tick) => {
                 const y = yOf(tick)
-                return <line key={tick} x1={padding.left} y1={y} x2={padding.left + innerWidth} y2={y} className={styles.gridLine} />
+                return <line key={tick} x1={padding.left} y1={y} x2={padding.left + plotWidth} y2={y} className={styles.gridLine} />
               })}
+
+              {tail > 0 && pausedTail ? (
+                <g data-chart-paused-tail="" aria-hidden="true">
+                  <rect
+                    x={padding.left + plotWidth + 8}
+                    y={padding.top}
+                    width={Math.max(1, tailRight - (padding.left + plotWidth + 8))}
+                    height={innerHeight}
+                    rx={3}
+                    className={styles.pausedTail}
+                  />
+                  {tailRight - (padding.left + plotWidth + 8) >= 44 ? (
+                    <text
+                      x={(padding.left + plotWidth + 8 + tailRight) / 2}
+                      y={padding.top + 18}
+                      textAnchor="middle"
+                      className={styles.pausedLabel}
+                    >
+                      {pausedTail.label}
+                    </text>
+                  ) : null}
+                </g>
+              ) : null}
 
               {measureLeft && measureRight ? (
                 <g data-measure-band="">
@@ -531,6 +573,16 @@ export default function TemporalLineChart({
                 </>
               )}
 
+              {tail > 0 && renderedPoints.length > 0 ? (
+                <circle
+                  cx={renderedPoints.at(-1)!.x}
+                  cy={renderedPoints.at(-1)!.y}
+                  r="4"
+                  className={styles.lastSession}
+                  data-chart-last-session=""
+                />
+              ) : null}
+
               {measureLeft && measureRight ? (
                 <>
                   <circle cx={measureLeft.x} cy={measureLeft.y} r="4" className={styles.measureDot} />
@@ -562,11 +614,11 @@ export default function TemporalLineChart({
               <rect
                 x={padding.left}
                 y={padding.top}
-                width={innerWidth}
+                width={plotWidth}
                 height={innerHeight}
                 fill="transparent"
                 onPointerDown={(event) => {
-                  const index = indexAt(event, renderedPoints.length, innerWidth)
+                  const index = indexAt(event, renderedPoints.length, plotWidth)
                   // A tap on the chart clears a finished measurement before anything else.
                   if (measure && !measuring) clearMeasure()
                   readPoint(index, event.pointerType)
@@ -592,7 +644,7 @@ export default function TemporalLineChart({
                   gestureRef.current = gesture
                 }}
                 onPointerMove={(event) => {
-                  const index = indexAt(event, renderedPoints.length, innerWidth)
+                  const index = indexAt(event, renderedPoints.length, plotWidth)
                   const gesture = gestureRef.current
                   if (gesture && gesture.pointerId === event.pointerId) {
                     const moved = Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY)
