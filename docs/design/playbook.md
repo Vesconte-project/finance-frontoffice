@@ -179,9 +179,24 @@ Recorded, not planned for now. When he chose one month-first format for the whol
 - What is ready: every date already goes through `lib/format-date.ts`, so a locale changes one module, not its callers. Words on screen are not centralised yet beyond `lib/state-copy.ts`; translation would need that first.
 - Questions for then: which signal picks the locale (the browser, an account setting, the site's address), whether times stay in UTC or move to the reader's zone, and how a page rendered on the server matches the browser's locale without a flash.
 
+## Cost discipline
+
+Measured from session logs on 2026-12-01 (founder). One redesign thread used 1.91B context tokens in about 27 h. The 12 agents at `xhigh` used 1.19B (about 99M each); the 45 at `high` used 0.72B (about 16M each). One Model Lab "lead" agent ran four builders plus critics as subagents in one process for 7 h: 574M tokens, 1,495 calls at about 384k context each, 178 Monitor polls, 55 background commands, 153 screenshot reads, and nothing the founder could review. Small single-page units at `high` with a fresh critic produced the merged PRs #154–#160 at 5–30M each.
+
+Rules (full text in `vesconte-ui-orchestrator`, "Cost discipline"):
+
+1. **Effort and model.** Default `high`. Mechanical work (fix rounds, PR/CI/publish, captures) at `medium`, on Sonnet 5.5 where possible. `xhigh` only occasionally, with the reason in the brief; `max` only when the founder asks. Opus 5.5 for orchestrator, design builders and critics; Sonnet 5.5 at `medium` for mechanical work and multi-source reading.
+2. **One agent per page or unit.** No lead agent running several builders in its own process; the orchestrator launches units directly.
+3. **No polling.** No Monitor loops, heartbeats or "wait until test N/51" watchers; every wake-up re-reads the whole context. One blocking wait, or end the turn and get woken. No background command left pending.
+4. **Context hygiene.** Few images read back: build a contact sheet, view it once. Long logs go to files and are grepped, never catted.
+5. **Fresh agents for new rounds.** After a rate limit or for a fix round, start a new agent from the branch with a short summary; never resume a bloated context.
+6. **Parallelism fits the machine.** At most two heavy UI units (dev server plus Playwright) at once on the 15 GB laptop; one Next server per unit; reuse installed `node_modules` where the station allows.
+7. **Cost reporting.** Every unit report states approximate token use (calls and context). The orchestrator stops any unit past about 40M tokens or 2 h without a contact sheet and asks the founder before continuing.
+8. **A result to show beats a long run.** First contact sheet within about 1 h.
+
 ## Keeping this playbook alive
 
 - A new verdict goes to [`founder-verdicts.md`](founder-verdicts.md) first, the same day; the rule it produces goes to `design-system.md`, the copy lint or a test.
 - A new lesson about the process (a failure a critic caught, a pitfall) goes into the two tables above, with where it happened.
 - A lesson that changes how agents work goes to the catalog skills through `team-skills propose`, at the end of the wave.
-- Keep numbers out of this file. Link to the section of `design-system.md` that holds them.
+- Keep design numbers (sizes, budgets) out of this file; the cost evidence above is the exception. Link to the section of `design-system.md` that holds them.
