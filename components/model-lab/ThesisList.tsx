@@ -235,7 +235,7 @@ function ChecksStrip({ theses, active, onToggle }: { theses: readonly ThesisSumm
               disabled={n === 0 && !pressed}
               onClick={() => onToggle(count)}
               className={cn(
-                'flex w-7 cursor-pointer flex-col items-center gap-1 rounded-[4px] border px-0.5 pt-1.5 pb-1 sm:w-8 focus-visible:outline-2 focus-visible:outline-[var(--accent)] disabled:cursor-default',
+                'flex w-6 cursor-pointer flex-col items-center gap-1 rounded-[4px] border px-0.5 pt-1.5 pb-1 sm:w-8 focus-visible:outline-2 focus-visible:outline-[var(--accent)] disabled:cursor-default',
                 pressed ? 'border-[var(--accent)]' : 'border-transparent hover:border-[var(--line-strong)]',
                 active !== null && !pressed && 'opacity-45'
               )}
@@ -291,7 +291,7 @@ export default function ThesisList({ theses, aside }: Props) {
 
   return (
     <div className="space-y-6">
-      <section aria-label="All your theses" className="flex flex-wrap items-end gap-x-6 gap-y-5 rounded-md border border-[var(--line)] bg-[var(--surface)] p-4 sm:gap-x-10 sm:p-5 lg:grid lg:grid-cols-[auto_minmax(0,1fr)_auto]">
+      <section aria-label="All your theses" className="flex flex-wrap items-end gap-x-4 gap-y-5 rounded-md border border-[var(--line)] bg-[var(--surface)] p-4 sm:gap-x-10 sm:p-5 lg:grid lg:grid-cols-[auto_minmax(0,1fr)_auto]">
         <ChecksStrip theses={theses} active={checks} onToggle={(n) => setChecks((c) => (c === n ? null : n))} />
         <div className="shrink-0 lg:order-3">
           <p id="status-group" className="text-caption text-content-muted">Status</p>
