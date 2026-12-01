@@ -4,7 +4,7 @@ import { cache } from 'react'
 import { fetchBackendJson } from './backend'
 import { PICK_FULL_LIST } from './picks-access-rules'
 import type { PickReadingKey } from './picks-content'
-import { WEEKLY_CUT_SIZE, isSectorCutValid } from './picks-weekly'
+import { WEEKLY_CUT_SIZE, isSectorCutValid, weeklyCutFor } from './picks-weekly'
 import { parseEligibilityRule, type EligibilityRule } from './reading-eligibility'
 
 /**
@@ -219,3 +219,18 @@ async function loadSectorCut(reading: PickReadingKey, sector: string): Promise<S
 
 /** Free to every reader by design, so the cached value is safe to share as is. */
 export const getSectorCut = cache(async (reading: PickReadingKey, sector: string): Promise<SectorCut> => loadSectorCut(reading, sector))
+
+/**
+ * Whether this week's free ranking has rows, so a page with nothing to show can send
+ * a reader there. A failed read counts as not published: the reader then gets the
+ * company search, never a second empty page.
+ */
+export async function weeklyRankingPublished(now: Date = new Date()): Promise<boolean> {
+  const week = weeklyCutFor(now)
+  try {
+    const cut = await getSectorCut(week.reading, week.sector)
+    return cut.status === 'ok' && cut.ranking.items.length > 0
+  } catch {
+    return false
+  }
+}

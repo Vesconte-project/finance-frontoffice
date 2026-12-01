@@ -4,7 +4,7 @@ import PickCard from '@/components/picks/PickCard'
 import PickDisclosure from '@/components/picks/PickDisclosure'
 import { RankingsHeader, RankingsStage } from '@/components/picks/RankingsChrome'
 import StatePrompt from '@/components/ui/StatePrompt'
-import { buttonClass } from '@/components/ui/Button'
+import HeaderSearchButton from '@/components/ui/HeaderSearchButton'
 import { getSectorCut, type SectorCut } from '@/lib/picks'
 import {
   PICK_READING_CONTENT,
@@ -80,9 +80,9 @@ export default async function WeeklyCutPage() {
           <StatePrompt
             id="picks.weekly.unpublished"
             actions={(copy) => (
-              <Link href="/picks/long-term" className={buttonClass({ variant: 'primary', size: 'sm' })}>
+              <HeaderSearchButton size="sm" analyticsId="picks_weekly_search">
                 {copy.primary}
-              </Link>
+              </HeaderSearchButton>
             )}
           />
         </div>

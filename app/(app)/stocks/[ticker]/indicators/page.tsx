@@ -1,4 +1,5 @@
-import { permanentRedirect } from 'next/navigation'
+import { permanentRedirect, redirect } from 'next/navigation'
+import { SIGNALS_PUBLISHED, companySignalsHref } from '@/lib/signals-publication'
 
 export default async function IndicatorsPage({
   params,
@@ -15,5 +16,7 @@ export default async function IndicatorsPage({
     if (typeof value === 'string' && value.trim()) next.set(key, value)
   }
   next.set('family', next.get('family') ?? 'oscillators')
-  permanentRedirect(`/stocks/${ticker.toUpperCase()}/signals?${next.toString()}`)
+  // An old path: the Signals tab once published (permanently), the overview until then.
+  if (SIGNALS_PUBLISHED) permanentRedirect(companySignalsHref(ticker, next))
+  redirect(companySignalsHref(ticker, next))
 }

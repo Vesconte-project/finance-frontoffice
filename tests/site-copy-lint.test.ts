@@ -156,7 +156,7 @@ test('the lint covers every page and component, and the catalog stays clean', ()
 /* The catalog: every state's words, held to the PromptPanel budgets exactly. */
 
 const entries = Object.entries(STATE_COPY) as Array<[StateId, StateCopy]>
-const shown = (entry: StateCopy) => [entry.statusLabel, entry.title, entry.description, entry.primary, entry.secondary, entry.note].filter((text): text is string => Boolean(text))
+const shown = (entry: StateCopy) => [entry.statusLabel, entry.title, entry.description, entry.primary, entry.secondary, entry.fallback, entry.note].filter((text): text is string => Boolean(text))
 
 test('every state fits the PromptPanel budgets', () => {
   const problems: string[] = []
@@ -172,7 +172,7 @@ test('every state fits the PromptPanel budgets', () => {
       check(id, words(entry.description).length <= 14, `description "${entry.description}" is over 14 words`)
       check(id, words(entry.description).join(' ').toLowerCase() !== words(entry.title).join(' ').toLowerCase(), 'description repeats the title')
     }
-    for (const action of [entry.primary, entry.secondary].filter((text): text is string => Boolean(text))) {
+    for (const action of [entry.primary, entry.secondary, entry.fallback].filter((text): text is string => Boolean(text))) {
       const count = words(action).length
       check(id, count >= 1 && count <= 3, `action "${action}" is ${count} words (1–3)`)
       check(id, !/[.!?]$/.test(action), `action "${action}" ends with punctuation`)

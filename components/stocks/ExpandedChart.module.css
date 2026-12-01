@@ -289,6 +289,51 @@ dialog.dialog > div {
   margin: 0 16px 8px;
 }
 
+/*
+ * On a phone the chart keeps the room: the events notice becomes one row,
+ * the status and title on the left and its two buttons on the right.
+ */
+@media (max-width: 639px) {
+  .notice [data-prompt-panel][data-surface='inline'] > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 12px;
+    row-gap: 2px;
+    padding: 10px 12px;
+  }
+
+  .notice [data-prompt-panel][data-surface='inline'] [data-prompt-status] {
+    grid-column: 1;
+    gap: 6px;
+    font-size: 10px;
+  }
+
+  .notice [data-prompt-panel][data-surface='inline'] [data-prompt-status] > span {
+    width: 18px;
+    height: 18px;
+  }
+
+  .notice [data-prompt-panel][data-surface='inline'] [data-prompt-status] > span svg {
+    width: 10px;
+    height: 10px;
+  }
+
+  .notice [data-prompt-panel][data-surface='inline'] [data-prompt-title] {
+    grid-column: 1;
+    margin-top: 0;
+    font-size: 15px;
+  }
+
+  .notice [data-prompt-panel][data-surface='inline'] [data-prompt-actions] {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    flex-wrap: nowrap;
+    margin-top: 0;
+    gap: 4px;
+  }
+}
+
 .statusClose {
   min-height: 32px;
   margin-left: auto;

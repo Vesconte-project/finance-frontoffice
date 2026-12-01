@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import StatePrompt from '@/components/ui/StatePrompt'
-import { buttonClass } from '@/components/ui/Button'
+import WeeklyRankingWayOut from '@/components/picks/WeeklyRankingWayOut'
 
 /**
  * Signals are not published (`SIGNALS_PUBLISHED` in lib/signals-publication.ts); the
@@ -10,19 +9,17 @@ import { buttonClass } from '@/components/ui/Button'
 
 export const metadata: Metadata = {
   title: 'Signals',
-  description: 'Signals aren’t published yet. Company rankings are open now.',
+  description: 'Signals aren’t published yet.',
   robots: { index: false, follow: true },
 }
+
+export const dynamic = 'force-dynamic'
 
 export default function SignalsPage() {
   return (
     <StatePrompt
       id="signals.unpublished"
-      actions={(copy) => (
-        <Link href="/picks/long-term" data-analytics-id="signals_rankings" className={buttonClass({ variant: 'primary' })}>
-          {copy.primary}
-        </Link>
-      )}
+      actions={(copy) => <WeeklyRankingWayOut copy={copy} analyticsId="signals_way_out" />}
     />
   )
 }

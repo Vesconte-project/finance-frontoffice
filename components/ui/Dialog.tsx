@@ -32,7 +32,8 @@ type DialogProps = {
  * Closing is immediate: the page behind stops being inert and gets focus back
  * at once, so the next key (a second Escape, a Tab) reaches it. The exit is a
  * CSS transition that keeps the closed dialog painted in the top layer for a
- * moment (`Dialog.module.css`); it never holds the modal state.
+ * moment (`Dialog.module.css`); it never holds the modal state, and the
+ * closed dialog is `inert` meanwhile so nothing in it takes a click or focus.
  */
 export default function Dialog({
   open,
@@ -87,6 +88,7 @@ export default function Dialog({
       aria-labelledby={labelledBy}
       aria-describedby={describedBy}
       data-lenis-prevent=""
+      inert={open ? undefined : true}
       onClose={(event) => {
         // React carries a nested dialog's close and cancel up through this one
         // (they are not target-only like scroll); only this dialog's own count.

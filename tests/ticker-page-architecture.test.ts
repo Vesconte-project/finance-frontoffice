@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
+import { SIGNALS_PUBLISHED, companySignalsHref } from '../lib/signals-publication'
 
 function readRepoFile(relativePath: string): string {
   return fs.readFileSync(path.join(process.cwd(), relativePath), 'utf8')
@@ -156,14 +157,18 @@ test('legacy ticker detail routes resolve to stable research destinations', () =
   const expectedRedirects: Array<[string, string]> = [
     ['app/(app)/stocks/[ticker]/financials/[statement]/page.tsx', '/financials'],
     ['app/(app)/stocks/[ticker]/holdings-dividends/page.tsx', '/fundamentals'],
-    ['app/(app)/stocks/[ticker]/signal-history/page.tsx', '/signals'],
-    ['app/(app)/stocks/[ticker]/performance/page.tsx', '/signals'],
   ]
 
   for (const [file, anchor] of expectedRedirects) {
     const source = readRepoFile(file)
     assert.match(source, /permanentRedirect/)
     assert.ok(source.includes(anchor), `${file} should redirect to ${anchor}`)
+  }
+  // The old Signals paths follow the publication switch (see the Signals test below).
+  for (const file of ['signal-history', 'performance', 'indicators']) {
+    const source = readRepoFile(`app/(app)/stocks/[ticker]/${file}/page.tsx`)
+    assert.match(source, /if \(SIGNALS_PUBLISHED\) permanentRedirect\(companySignalsHref\(/)
+    assert.match(source, /\n  redirect\(companySignalsHref\(/)
   }
   // Profile was renamed Business (Spec PRD-78); the old path redirects.
   assert.match(readRepoFile('app/(app)/stocks/[ticker]/profile/page.tsx'), /permanentRedirect\(`\/stocks\/\$\{ticker\.toUpperCase\(\)\}\/business`\)/)
@@ -506,7 +511,7 @@ test('Signals, Events, Relationships, AI Research and Methodology are research c
     assert.deepEqual([...positions].sort((a, b) => a - b), positions, `${name}: chapters follow the set order`)
   }
   const retiredSignals = readRepoFile('app/(app)/stocks/[ticker]/signals/page.tsx')
-  assert.match(retiredSignals, /id="company\.signals\.unpublished"/)
+  assert.match(retiredSignals, /redirect\(companySignalsHref\(ticker\)\)/)
   assert.doesNotMatch(retiredSignals, /getSignalResearchData|fetch\(/)
 
   const events = readRepoFile('components/stocks/StockEventsResearch.tsx')
@@ -545,4 +550,12 @@ test('the company Signals tab follows the one Signals publication switch', () =>
   assert.match(navigation, /filter\(\(item\) => SIGNALS_PUBLISHED \|\| item\.key !== 'signals'\)/)
   assert.match(overview, /\{SIGNALS_PUBLISHED \? \(\s*<Link[^>]*\/signals`/)
   assert.match(readRepoFile('app/(app)/screener/page.tsx'), /SIGNALS_PUBLISHED/)
+  // The tab's own URL opens the overview while Signals are hidden.
+  assert.match(readRepoFile('app/(app)/stocks/[ticker]/signals/page.tsx'), /if \(!SIGNALS_PUBLISHED\) redirect\(companySignalsHref\(ticker\)\)/)
+})
+
+test('a company Signals URL leads to the overview while Signals are unpublished', () => {
+  assert.equal(SIGNALS_PUBLISHED, false)
+  assert.equal(companySignalsHref('qas'), '/stocks/QAS')
+  assert.equal(companySignalsHref('BRK.B', new URLSearchParams({ family: 'trend' })), '/stocks/BRK.B')
 })

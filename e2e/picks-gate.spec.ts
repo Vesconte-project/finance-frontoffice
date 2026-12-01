@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 /**
  * The rankings gate, checked where it actually matters: the bytes sent to the browser.
@@ -11,6 +11,23 @@ import { expect, test } from '@playwright/test'
  */
 
 const READINGS = ['long-term', 'income', 'short-term'] as const
+
+/** Whether this fixture run publishes the free weekly ranking (it decides the way out of an empty page). */
+async function weeklyPublished(page: Page) {
+  await page.goto('/picks/weekly')
+  return (await page.locator('[data-weekly-cut]').getAttribute('data-weekly-cut')) === 'ok'
+}
+
+/** The way out of a page with nothing to show: the weekly ranking when it has rows, else the company search; never a Pro gate. */
+async function expectWayOut(scope: Locator, published: boolean) {
+  if (published) {
+    await expect(scope.getByRole('link', { name: 'Open weekly ranking' })).toHaveAttribute('href', '/picks/weekly')
+  } else {
+    await expect(scope.getByRole('button', { name: 'Find a company' })).toBeVisible()
+    await expect(scope.getByRole('link', { name: /ranking/i })).toHaveCount(0)
+  }
+  await expect(scope.locator('a[href^="/picks/long-term"], a[href^="/picks/income"], a[href^="/picks/short-term"]')).toHaveCount(0)
+}
 
 /** Every ranked card links to /stocks/{symbol}; nothing else on the page does. */
 function symbolsInPayload(body: string): string[] {
@@ -59,6 +76,7 @@ const LABELS = { 'long-term': 'Long term', income: 'Income', 'short-term': 'Shor
 for (const reading of READINGS) {
   const state = STATES[MODE][reading]
   test(`${reading} keeps its header, tabs and method around its ${state} state (${MODE} fixture)`, async ({ page }) => {
+    const published = state === 'empty' ? await weeklyPublished(page) : false
     await page.goto(`/picks/${reading}`)
     const label = LABELS[reading]
     const signIn = `/sign-in?redirect_url=%2Fpicks%2F${reading}`
@@ -85,7 +103,7 @@ for (const reading of READINGS) {
       await expect(panel).toHaveAttribute('data-status', 'empty')
       await expect(panel).toContainText('Empty')
       await expect(panel.getByRole('heading', { level: 2, name: 'No companies qualified' })).toBeVisible()
-      await expect(panel.getByRole('link', { name: 'See weekly picks' })).toHaveAttribute('href', '/picks/weekly')
+      await expectWayOut(panel, published)
     } else if (state === 'locked-rows') {
       const gate = page.locator('[data-picks-locked]')
       await expect(panel).toHaveAttribute('data-status', 'locked')
@@ -93,14 +111,14 @@ for (const reading of READINGS) {
       await expect(gate.getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/pricing')
       // Signed out, the second action is Sign in, back to this ranking.
       await expect(gate.getByRole('link', { name: 'Sign in', exact: true })).toHaveAttribute('href', signIn)
-      await expect(gate.getByRole('link', { name: 'See weekly picks' })).toHaveCount(0)
+      await expect(gate.getByRole('link', { name: 'Open weekly ranking' })).toHaveCount(0)
       // A count, and nothing drawn for the rows it stands for.
       await expect(page.locator('main li[aria-hidden="true"], main [aria-hidden="true"] li')).toHaveCount(0)
     } else {
       const locked = page.locator('[data-picks-pro-only]')
       await expect(panel).toHaveAttribute('data-status', 'locked')
-      await expect(locked.getByRole('heading', { level: 2, name: `${label} picks, in rank order` })).toBeVisible()
-      await expect(locked).toContainText('Weekly picks stay free.')
+      await expect(locked.getByRole('heading', { level: 2, name: `${label} ranking, in full` })).toBeVisible()
+      await expect(locked).toContainText('The weekly ranking stays free.')
       await expect(locked.getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/pricing')
       await expect(locked.getByRole('link', { name: 'Sign in', exact: true })).toHaveAttribute('href', signIn)
     }
@@ -115,6 +133,11 @@ test('the weekly ranking is public and never mislabels the market as a sector', 
   if (state === 'ok') {
     expect(await page.locator('main a[href^="/stocks/"]').count()).toBeLessThanOrEqual(10)
     await expect(page.locator('[data-pick-disclosure]')).toBeVisible()
+  }
+  if (state === 'unpublished') {
+    const panel = page.locator('[data-prompt-panel][data-surface="inline"][data-status="empty"]')
+    await expect(panel.getByRole('heading', { name: 'Weekly ranking isn’t published yet' })).toBeVisible()
+    await expectWayOut(panel, false)
   }
 })
 
@@ -136,10 +159,11 @@ test('an unknown reading is a 404 rather than a fallback ranking', async ({ requ
 })
 
 test('Signals is a page state, kept out of the index', async ({ page }) => {
+  const published = await weeklyPublished(page)
   await page.goto('/screener')
 
   await expect(page.getByRole('heading', { level: 1, name: 'Signals aren’t published yet' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Open rankings' })).toHaveAttribute('href', '/picks/long-term')
+  await expectWayOut(page.locator('[data-prompt-panel]'), published)
   const robotsTags = page.locator('meta[name="robots"]')
   expect(await robotsTags.count()).toBeGreaterThan(0)
   for (const tag of await robotsTags.all()) {

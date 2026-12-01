@@ -7,6 +7,7 @@ import PickGatedRows from '@/components/picks/PickGatedRows'
 import PickReadingRail from '@/components/picks/PickReadingRail'
 import { RankingsHeader, RankingsStage } from '@/components/picks/RankingsChrome'
 import StatePrompt from '@/components/ui/StatePrompt'
+import WeeklyRankingWayOut from '@/components/picks/WeeklyRankingWayOut'
 import { buttonClass } from '@/components/ui/Button'
 import { resolveVisiblePicks } from '@/lib/picks-access'
 import { PICK_READING_CONTENT, PICK_SCORE_CAVEAT, formatSnapshotDate, picksSignInHref, type PickReadingKey } from '@/lib/picks-content'
@@ -113,11 +114,7 @@ export default async function PicksReadingPage({ reading }: { reading: PickReadi
         <StatePrompt
           id="picks.empty"
           headingLevel="h2"
-          actions={(copy) => (
-            <Link href="/picks/weekly" className={buttonClass({ variant: 'primary', size: 'sm' })}>
-              {copy.primary}
-            </Link>
-          )}
+          actions={(copy) => <WeeklyRankingWayOut copy={copy} size="sm" analyticsId="picks_empty" />}
         />
       </div>,
       result.filters,

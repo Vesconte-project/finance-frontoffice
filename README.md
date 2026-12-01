@@ -95,7 +95,8 @@ Watchlist persistence is now served through `finance-backend` `/site/*` endpoint
 O cron, reserva/entrega, CSV e contratos direcionais foram apagados, incluindo o
 script antigo de upload de sinais. Não instalar tokens nem preparar o cron.
 O regresso depende da ENG-230. Watchlist e páginas de preços/fundamentais mantêm-se;
-`/stocks/[ticker]/signals` e `/markets` explicam a indisponibilidade. O painel
+`/markets` explica a indisponibilidade; `/stocks/[ticker]/signals` (e os caminhos
+antigos `signal-history`, `performance`, `indicators`) abre a visão geral da empresa. O painel
 cross-sectional só mostra score/rank publicados em produção, sem inventar direção.
 As tabelas históricas ficam na base de dados.
 

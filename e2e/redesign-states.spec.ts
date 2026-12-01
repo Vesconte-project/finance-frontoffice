@@ -17,17 +17,20 @@ const captureDir = process.env.STATES_CAPTURE_DIR || 'test-results/redesign-stat
 const captureLabel = process.env.STATES_CAPTURE_LABEL || 'after'
 
 /**
- * Console errors and page errors, minus Clerk's development-key warning. A test
+ * Console errors and page errors, minus Clerk's development-key warning (and
+ * nothing else from Clerk). A test
  * that drives a failure on purpose names the one server log `next dev` replays
  * for it (`expected`); every other error still fails the test.
  */
+const CLERK_DEV_KEYS = /^Clerk: Clerk has been loaded with development keys\./
+
 function trackErrors(page: Page, expected: RegExp[] = []) {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => {
     if (message.type() !== 'error') return
     const text = message.text()
-    if (/clerk/i.test(text) || expected.some((pattern) => pattern.test(text))) return
+    if (CLERK_DEV_KEYS.test(text) || expected.some((pattern) => pattern.test(text))) return
     errors.push(text)
   })
   return errors
@@ -36,13 +39,20 @@ function trackErrors(page: Page, expected: RegExp[] = []) {
 /** The summary failure `next dev` replays from the server for one ticker. */
 const summaryFailed = (ticker: string) => new RegExp(`\\[stock-page\\] required summary unavailable[\\s\\S]*\\bticker: ${ticker}\\b`)
 
+/** Whether this fixture run publishes the free weekly ranking, which decides the way out. */
+async function weeklyPublished(page: Page) {
+  await page.goto('/picks/weekly')
+  return (await page.locator('[data-weekly-cut]').getAttribute('data-weekly-cut')) === 'ok'
+}
+
 for (const route of [
-  { path: '/screener', title: 'Signals aren’t published yet', action: 'Open rankings' },
-  { path: '/markets', title: 'Market direction isn’t published yet', action: 'Open rankings' },
+  { path: '/screener', title: 'Signals aren’t published yet' },
+  { path: '/markets', title: 'Market direction isn’t published yet' },
 ]) {
   test(`${route.path} is one page state, clear of the header, with no sideways scroll`, async ({ page }) => {
     test.setTimeout(120_000)
     const errors = trackErrors(page)
+    const published = await weeklyPublished(page)
     for (const width of [1440, 390, 320]) {
       await page.setViewportSize({ width, height: 900 })
       await page.goto(route.path, { waitUntil: 'load' })
@@ -59,22 +69,33 @@ for (const route of [
       expect(box!.x + box!.width).toBeLessThanOrEqual(width - 16)
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     }
-    const primary = page.getByRole('link', { name: route.action })
-    await expect(primary).toHaveAttribute('href', '/picks/long-term')
-    await primary.focus()
-    await expect(primary).toBeFocused()
+    // The way out: the weekly ranking when it has rows, else the company search; never a Pro gate.
+    await expect(page.locator('main a[href^="/picks/long-term"], main a[href^="/picks/income"], main a[href^="/picks/short-term"]')).toHaveCount(0)
+    if (published) {
+      await expect(page.getByRole('link', { name: 'Open weekly ranking' })).toHaveAttribute('href', '/picks/weekly')
+    } else {
+      await expect(page.getByRole('link', { name: /ranking/i })).toHaveCount(0)
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 900 })
+        await page.goto(route.path, { waitUntil: 'load' })
+        await page.getByRole('button', { name: 'Find a company' }).click()
+        // Wide: the header field takes focus. Narrow: the header's search opens.
+        if (width >= 768) await expect(page.locator('[data-header-search] input')).toBeFocused()
+        else await expect(page.locator('button[aria-controls="site-header-search"]')).toHaveAttribute('aria-expanded', 'true')
+      }
+    }
     expect(errors).toEqual([])
   })
 }
 
-test('a ticker without published signals says so under the company header', async ({ page }) => {
+test('every Signals URL of a company opens its overview while Signals are unpublished', async ({ request }) => {
   test.setTimeout(60_000)
-  const errors = trackErrors(page)
-  await page.goto('/stocks/QAS/signals')
-  const panel = page.locator('[data-prompt-panel][data-surface="inline"][data-status="empty"]')
-  await expect(panel.getByRole('heading', { level: 3, name: 'QAS signals aren’t published yet' })).toBeVisible()
-  await expect(panel.getByRole('link', { name: 'Open overview' })).toHaveAttribute('href', '/stocks/QAS')
-  expect(errors).toEqual([])
+  for (const path of ['/stocks/QAS/signals', '/stocks/qas/signal-history', '/stocks/QAS/performance', '/stocks/QAS/indicators?family=trend']) {
+    const response = await request.get(path, { maxRedirects: 0 })
+    // Temporary: once Signals are published these paths lead to the tab again.
+    expect(response.status(), path).toBe(307)
+    expect(response.headers()['location'], path).toBe('/stocks/QAS')
+  }
 })
 
 test('an unknown ticker fails closed with the inline error', async ({ page }) => {
@@ -108,9 +129,10 @@ test('company pages link to no Signals tab while Signals are unpublished', async
   await expect(nav.getByRole('link', { name: 'Overview', exact: true })).toBeVisible()
   await expect(nav.getByRole('link', { name: 'Signals', exact: true })).toHaveCount(0)
   await expect(page.getByRole('link', { name: /Indicator details/ })).toHaveCount(0)
-  // The route still answers by URL with its state.
+  // A Signals URL opens the overview.
   await page.goto('/stocks/QAS/signals')
-  await expect(page.getByRole('heading', { level: 3, name: 'QAS signals aren’t published yet' })).toBeVisible()
+  await expect(page).toHaveURL(/\/stocks\/QAS$/)
+  await expect(nav.getByRole('link', { name: 'Overview', exact: true })).toHaveAttribute('aria-current', 'page')
 })
 
 test('a route that throws draws the real route error boundary', async ({ page }) => {
@@ -159,7 +181,6 @@ async function openChart(page: Page) {
 const SHOTS: Shot[] = [
   { slug: 'screener', path: '/screener' },
   { slug: 'markets', path: '/markets' },
-  { slug: 'ticker-signals', path: '/stocks/QAS/signals' },
   { slug: 'ticker-failed', path: '/stocks/NOFIXTURE' },
   { slug: 'company-limit-signed-out', path: '/stocks/QALIMIT' },
   // Signed in needs Clerk, which browser QA does not run: the gallery draws the catalog entry.
@@ -191,8 +212,14 @@ const SHOTS: Shot[] = [
     slug: 'chart-indicator',
     path: '/stocks/QAS',
     open: async (page) => {
+      // Pressed once its series have arrived, so the shot shows RSI drawn, not "Loading".
+      const series = page.waitForResponse((response) => response.url().includes('/api/stocks/QAS/technical-series'))
       const dialog = await openChart(page)
-      await dialog.getByRole('button', { name: 'RSI', exact: true }).click({ force: true })
+      await series
+      const rsi = dialog.getByRole('button', { name: 'RSI', exact: true })
+      await expect(rsi).not.toHaveAttribute('aria-disabled', 'true')
+      await rsi.click({ force: true })
+      await expect(rsi).toHaveAttribute('aria-pressed', 'true')
     },
   },
   {

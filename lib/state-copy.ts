@@ -39,6 +39,11 @@ export type StateCopy = {
   primary: string
   /** At most one secondary action, 1–3 words. Never "Close" in a dialog: its ✕ closes it. */
   secondary?: string
+  /**
+   * The primary's words when its destination has nothing yet (the weekly ranking
+   * before its first week): the button then opens the company search.
+   */
+  fallback?: string
   /** Small print under the actions, 5 words or fewer: invite and locked only. */
   note?: string
   /** Shown beside the glyph on a page without a ticker. */
@@ -142,7 +147,8 @@ export const STATE_COPY = {
     section: 'Signals',
     statusLabel: 'Being built',
     title: 'Signals aren’t published yet',
-    primary: 'Open rankings',
+    primary: 'Open weekly ranking',
+    fallback: 'Find a company',
     where: '/screener',
   },
   'markets.unpublished': {
@@ -151,7 +157,8 @@ export const STATE_COPY = {
     section: 'Markets',
     statusLabel: 'Being built',
     title: 'Market direction isn’t published yet',
-    primary: 'Open rankings',
+    primary: 'Open weekly ranking',
+    fallback: 'Find a company',
     secondary: 'Open calendar',
     where: '/markets',
   },
@@ -171,18 +178,18 @@ export const STATE_COPY = {
     status: 'locked',
     surface: 'inline',
     statusLabel: 'Pro feature',
-    title: '{list} picks, in rank order',
-    description: 'Weekly picks stay free.',
+    title: '{list} ranking, in full',
+    description: 'The weekly ranking stays free.',
     primary: 'See plans',
-    secondary: 'See weekly picks',
+    secondary: 'Open weekly ranking',
     where: 'Picks: a ranking the account refuses without Pro, signed in, in the list’s place under its header and tabs',
   },
   'picks.pro-only.signed-out': {
     status: 'locked',
     surface: 'inline',
     statusLabel: 'Pro feature',
-    title: '{list} picks, in rank order',
-    description: 'Weekly picks stay free.',
+    title: '{list} ranking, in full',
+    description: 'The weekly ranking stays free.',
     primary: 'See plans',
     secondary: 'Sign in',
     where: 'Picks: a ranking the account refuses without Pro, signed out, in the list’s place under its header and tabs',
@@ -194,7 +201,7 @@ export const STATE_COPY = {
     title: '{count} companies ranked',
     description: 'Their names and order open with Pro.',
     primary: 'See plans',
-    secondary: 'See weekly picks',
+    secondary: 'Open weekly ranking',
     where: 'Picks: the rows above a free reader’s cut, signed in',
   },
   'picks.locked-rows.signed-out': {
@@ -268,14 +275,6 @@ export const STATE_COPY = {
     primary: 'Open fundamentals',
     where: 'Company page: the price chart, when the company has no price history',
   },
-  'company.signals.unpublished': {
-    status: 'empty',
-    surface: 'inline',
-    statusLabel: 'Being built',
-    title: '{ticker} signals aren’t published yet',
-    primary: 'Open overview',
-    where: '/stocks/{ticker}/signals',
-  },
   'picks.failed': {
     status: 'error',
     surface: 'inline',
@@ -289,15 +288,16 @@ export const STATE_COPY = {
     surface: 'inline',
     statusLabel: 'Empty',
     title: 'No companies qualified',
-    primary: 'See weekly picks',
+    primary: 'Open weekly ranking',
+    fallback: 'Find a company',
     where: 'Picks: a ranking where no company qualified',
   },
   'picks.weekly.unpublished': {
     status: 'empty',
     surface: 'inline',
     statusLabel: 'Being built',
-    title: 'Sector picks aren’t published yet',
-    primary: 'Open rankings',
+    title: 'Weekly ranking isn’t published yet',
+    primary: 'Find a company',
     where: '/picks/weekly before the first sector week',
   },
   'chart.events.failed': {
