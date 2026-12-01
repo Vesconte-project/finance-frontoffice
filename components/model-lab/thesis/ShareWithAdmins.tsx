@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Users } from 'lucide-react'
 import { labFetch } from '@/lib/model-lab/client'
 import Button, { buttonClass } from '@/components/ui/Button'
@@ -16,12 +16,20 @@ export default function ShareWithAdmins({ thesisId, shared }: { thesisId: string
   const [failed, setFailed] = useState(false)
   const openRef = useRef<HTMLButtonElement>(null)
   const shareRef = useRef<HTMLButtonElement>(null)
+  const doneRef = useRef<HTMLSpanElement>(null)
+  const [justShared, setJustShared] = useState(false)
+
+  // After sharing, the button becomes the "Shared" fact: focus moves to it, not to the page.
+  useEffect(() => {
+    if (shared && justShared) doneRef.current?.focus()
+  }, [shared, justShared])
 
   async function share() {
     setBusy(true)
     try {
       await labFetch(`theses/${thesisId}/share`, { method: 'POST', body: {} })
       setConfirming(false)
+      setJustShared(true)
       router.refresh()
     } catch {
       setFailed(true)
@@ -32,7 +40,7 @@ export default function ShareWithAdmins({ thesisId, shared }: { thesisId: string
 
   if (shared) {
     return (
-      <span className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[var(--line)] px-3 text-label-sm text-content-secondary">
+      <span ref={doneRef} tabIndex={-1} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[var(--line)] px-3 text-label-sm text-content-secondary focus:outline-none focus-visible:outline-2 focus-visible:outline-[var(--accent)]">
         <Users aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.5} />
         Shared with admins
       </span>

@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { buttonClass } from '@/components/ui/Button'
 import MissingValue from '@/components/ui/MissingValue'
 import SegmentedControl from '@/components/ui/SegmentedControl'
@@ -51,6 +51,7 @@ export default function SetResults({ results }: { results: TestResults }) {
   const [metricKey, setMetricKey] = useState<ResultMetric>(() => (results.variants.some((v) => v.excessPoints !== null) ? 'excessPoints' : 'netReturn'))
   const [pinned, setPinned] = useState<string[]>([])
   const [active, setActive] = useState<string | null>(null)
+  const gridRef = useRef<HTMLTableElement>(null)
   const metric = METRICS.find((m) => m.key === metricKey) ?? METRICS[0]
   const [rowDim, colDim, ...sliceDims] = results.dimensions
   const [slice, setSlice] = useState<Record<string, ParamValue>>(() => Object.fromEntries(sliceDims.map((d) => [d.id, d.values[0]])))
@@ -138,7 +139,7 @@ export default function SetResults({ results }: { results: TestResults }) {
         </figure>
 
         <div className="mt-5 overflow-x-auto">
-          <table className="border-collapse text-center">
+          <table ref={gridRef} className="border-collapse text-center">
             <caption className="sr-only">{metric.title} for each variant. Select a cell to draw it on the chart.</caption>
             <thead>
               <tr>
@@ -202,7 +203,7 @@ export default function SetResults({ results }: { results: TestResults }) {
           <span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="block h-2 w-2 rounded-full border-[1.5px] border-[var(--text)]" />Best</span>
           <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-2.5 border-l border-[var(--line-strong)]" />{metric.signed ? 'Zero' : '50%'} in each cell</span>
           <span>Select up to {MAX_PINNED} cells to draw them</span>
-          {pinned.length ? <button type="button" className="min-h-6 cursor-pointer text-[var(--color-accent)] underline underline-offset-2" onClick={() => setPinned([])}>Clear lines</button> : null}
+          {pinned.length ? <button type="button" className="min-h-6 cursor-pointer text-[var(--color-accent)] underline underline-offset-2" onClick={() => { setPinned([]); gridRef.current?.querySelector<HTMLButtonElement>('button[data-variant]')?.focus() }}>Clear lines</button> : null}
         </p>
       </Section>
 

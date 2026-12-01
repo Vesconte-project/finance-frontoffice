@@ -178,18 +178,18 @@ function PeriodBars({ periods }: { periods: readonly number[] }) {
   return (
     <figure className="mt-3 max-w-md">
       <figcaption className="mb-1.5 text-caption text-content-muted">Points against the benchmark, {ahead} of {periods.length} periods ahead</figcaption>
-      <ol className="flex h-14 items-stretch gap-1" aria-label={periods.map((p, i) => `Period ${i + 1}: ${signedPoints(p)}`).join(', ')}>
+      <div role="img" className="flex h-14 items-stretch gap-1" aria-label={periods.map((p, i) => `Period ${i + 1}: ${signedPoints(p)}`).join(', ')}>
         {periods.map((p, i) => (
-          <li key={i} className="relative flex-1" title={`Period ${i + 1}: ${signedPoints(p)}`}>
+          <div key={i} className="relative flex-1" title={`Period ${i + 1}: ${signedPoints(p)}`}>
             <span aria-hidden="true" className="absolute inset-x-0 top-1/2 border-t border-[var(--line-strong)]" />
             <i
               aria-hidden="true"
               className="absolute inset-x-0.5 block rounded-[1px]"
               style={{ [p >= 0 ? 'bottom' : 'top']: '50%', height: `${(Math.abs(p) / max) * 50}%`, background: p >= 0 ? 'var(--up)' : 'var(--down)' }}
             />
-          </li>
+          </div>
         ))}
-      </ol>
+      </div>
       <div aria-hidden="true" className="mt-1 flex justify-between font-mono text-[11px] text-content-muted">
         <span>1</span>
         <span>{periods.length}</span>
@@ -226,7 +226,7 @@ function LimitLegend({ states }: { states: readonly LimitState[] }) {
     <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
       {order.filter((s) => states.includes(s)).map((s) => (
         <span key={s} className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className="scale-75"><LimitMark state={s} /></span>
+          <span aria-hidden="true" className="inline-flex"><LimitMark state={s} size="sm" /></span>
           <span className="font-mono tabular-nums text-content-primary">{states.filter((x) => x === s).length}</span> {LIMIT_WORDS[s]}
         </span>
       ))}
