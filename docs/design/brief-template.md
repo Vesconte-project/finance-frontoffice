@@ -85,6 +85,17 @@ Render order loading → error → empty → content. A missing value is never 0
 - Checks: `npm run verify` with the copy lint at zero for touched files; the relevant Playwright specs, none skipped without a reason; overflow 0 at 320 px; no console errors.
 - Record progress on the key: branch, head SHA, capture paths, next action "independent critique, then founder review". Do not self-certify.
 
+## Cost and process rules
+
+- Effort: `high` default, `medium` for mechanical work, `xhigh` only with a reason, `max` only if the founder asked. Chosen: ___ . Reason if not `high`/`medium`:
+- Model: Opus 5.5 for design builders and critics; Sonnet 5.5 at `medium` for mechanical work and multi-source reading. Chosen: ___ .
+- One agent for this unit. It starts no subagents unless this brief says so.
+- No polling: no Monitor, heartbeat or "wait until N/M" loop; one blocking wait or end the turn; no background command left pending.
+- Images: one contact sheet, viewed once; long logs go to files and are grepped.
+- Parallelism: at most two heavy UI units at once; one Next server per unit.
+- Report: end with approximate token use (calls and context) and the first contact sheet within about 1 h.
+- Stop threshold: about 40M tokens or 2 h without a contact sheet; stop, report and ask the founder before continuing.
+
 ## Acceptance
 
 - Functional criteria:
