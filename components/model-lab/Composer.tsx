@@ -1,16 +1,25 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import Link from 'next/link'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Card from '@/components/ui/Card'
+import Dialog from '@/components/ui/Dialog'
+import PromptPanel from '@/components/ui/PromptPanel'
+import SegmentedControl from '@/components/ui/SegmentedControl'
 import { buttonClass } from '@/components/ui/Button'
 import ParamEditor from '@/components/model-lab/ParamEditor'
 import SentenceBuilder from '@/components/model-lab/SentenceBuilder'
 import StockPicker from '@/components/model-lab/StockPicker'
-import { Note, Section } from '@/components/model-lab/ui'
+import { AllowanceBar, FindingList, FindingMark, FindingStatus, PriceBars, QuoteSkeleton, WhatRuns } from '@/components/model-lab/composer/TestQuote'
+import { Section, Tag } from '@/components/model-lab/ui'
+import { waitText } from '@/components/model-lab/Problem'
 import { cn } from '@/lib/utils'
-import type { Draft, ParamValue, Quote, Rigor, Run, Unit } from '@/lib/model-lab/contract'
-import { describeError, labFetch, newIdempotencyKey } from '@/lib/model-lab/client'
+import { ModelLabError, type Draft, type ParamValue, type Plan, type Quota, type Quote, type Rigor, type Run } from '@/lib/model-lab/contract'
+import { labFetch, newIdempotencyKey } from '@/lib/model-lab/client'
+import { amountText, keepsIdempotencyKey, refusalAction, refusalStateId, type RefusalAction } from '@/lib/model-lab/composer-view'
+import { formatFullDay } from '@/lib/format-date'
+import { stateCopy } from '@/lib/state-copy'
 import {
   DEFAULT_FAMILIES,
   FAMILIES,
@@ -25,12 +34,15 @@ import { describeThesis, optionText, UNIVERSE_OPTIONS, type ThesisSentence } fro
 /** Settings the sentence already decides; the sections below never repeat them. */
 const SENTENCE_IDS = new Set(['horizon', 'label', 'gain', 'loss', 'regime', 'bench'])
 const LAYER_ORDER: readonly Layer[] = ['data', 'model', 'signal', 'backtest']
-const RIGOR: readonly { key: Rigor; name: string; hint: string }[] = [
-  { key: 'quick', name: 'Quick', hint: 'Fewer checks. Cheapest, and a rougher answer.' },
-  { key: 'standard', name: 'Standard', hint: 'The usual set of checks.' },
-  { key: 'thorough', name: 'Thorough', hint: 'More periods and more checks. Costs the most.' },
-]
+const RIGORS = ['quick', 'standard', 'thorough'] as const satisfies readonly Rigor[]
+const RIGOR: Readonly<Record<Rigor, { label: string; title: string; line: string }>> = {
+  quick: { label: 'Quick', title: 'Fewer checks, the cheapest', line: 'Fewer periods and checks. The cheapest, and the roughest answer.' },
+  standard: { label: 'Standard', title: 'The usual checks', line: 'The usual periods and checks.' },
+  thorough: { label: 'Thorough', title: 'More periods and checks, the most expensive', line: 'More periods and more checks. It costs the most.' },
+}
 const QUOTE_DELAY_MS = 400
+/** Where the sticky "Your test" column sits below the header, in px (`lg:top-24`). */
+const STICKY_TOP = 96
 
 export type ComposerInitial = Readonly<{
   sentence: ThesisSentence
@@ -45,14 +57,21 @@ type ComposerProps = {
   initial: ComposerInitial
   depth: Depth
   isAdmin: boolean
+  /** Quotes and runs are Pro routes: on Free the composer shows what a test is and where it opens. */
+  plan: Plan
+  quota: Quota
 }
 
-function amountText(amount: number, unit: Unit): string {
-  const rounded = amount < 10 ? amount.toFixed(1) : String(Math.round(amount))
-  return `${rounded} ${rounded === '1.0' || rounded === '1' ? unit.one : unit.many}`
-}
+type QuoteState = 'idle' | 'loading' | 'ready' | 'failed'
 
-export default function Composer({ initial, depth, isAdmin }: ComposerProps) {
+/**
+ * "Test a thesis": the idea as one sentence, the stocks and how careful, the
+ * settings by depth, and beside it what the test will run, cost and need
+ * before it can run. Every state is a PromptPanel with the catalog's words
+ * (`lab.composer.*`): inline in the block it concerns, a dialog only right after
+ * Run was refused.
+ */
+export default function Composer({ initial, depth, isAdmin, plan, quota }: ComposerProps) {
   const router = useRouter()
   const [sentence, setSentence] = useState<ThesisSentence>(initial.sentence)
   const [assets, setAssets] = useState<string[]>([...initial.assets])
@@ -64,13 +83,23 @@ export default function Composer({ initial, depth, isAdmin }: ComposerProps) {
   const [register, setRegister] = useState(false)
 
   const [quote, setQuote] = useState<Quote | null>(null)
-  const [quoteState, setQuoteState] = useState<'loading' | 'ready' | 'failed'>('loading')
-  const [quoteError, setQuoteError] = useState('')
-  const [submitState, setSubmitState] = useState<'idle' | 'sending' | 'failed'>('idle')
-  const [submitError, setSubmitError] = useState('')
+  const [quoteState, setQuoteState] = useState<QuoteState>('idle')
+  const [quoteAttempt, setQuoteAttempt] = useState(0)
+  const [sending, setSending] = useState(false)
+  const [refusal, setRefusal] = useState<ModelLabError | null>(null)
   const keyRef = useRef<{ draft: string; key: string } | null>(null)
+  const runRef = useRef<HTMLButtonElement>(null)
+  const stockInputRef = useRef<HTMLInputElement>(null)
+  const statusRef = useRef<HTMLParagraphElement>(null)
+  const asideRef = useRef<HTMLElement>(null)
+  const [stick, setStick] = useState(true)
+  const statusId = useId()
+  const dialogId = useId()
 
   const reuse = initial.reuse
+  const free = plan === 'free'
+  const noStocks = sentence.universe === 'picks' && assets.length === 0
+  const quoteNeeded = !free && !noStocks
 
   const draft: Draft = useMemo(
     () => ({
@@ -97,6 +126,7 @@ export default function Composer({ initial, depth, isAdmin }: ComposerProps) {
   const draftJson = JSON.stringify(draft)
 
   useEffect(() => {
+    if (!quoteNeeded) return
     const controller = new AbortController()
     const timer = setTimeout(() => {
       setQuoteState('loading')
@@ -107,7 +137,6 @@ export default function Composer({ initial, depth, isAdmin }: ComposerProps) {
         })
         .catch((error: unknown) => {
           if (error instanceof DOMException && error.name === 'AbortError') return
-          setQuoteError(describeError(error))
           setQuoteState('failed')
         })
     }, QUOTE_DELAY_MS)
@@ -115,7 +144,22 @@ export default function Composer({ initial, depth, isAdmin }: ComposerProps) {
       clearTimeout(timer)
       controller.abort()
     }
-  }, [draftJson])
+  }, [draftJson, quoteNeeded, quoteAttempt])
+
+  // The column sticks beside the settings only while all of it fits under the header.
+  useLayoutEffect(() => {
+    const aside = asideRef.current
+    if (!aside || typeof ResizeObserver === 'undefined') return
+    const measure = () => setStick(aside.offsetHeight <= window.innerHeight - STICKY_TOP - 16)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(aside)
+    window.addEventListener('resize', measure)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [])
 
   function setParam(id: string, next: ParamValue[]) {
     setValues((current) => ({ ...current, [id]: next }))
@@ -134,120 +178,113 @@ export default function Composer({ initial, depth, isAdmin }: ComposerProps) {
     if (key === 'dropGrowth') setFamilies((current) => current.filter((f) => f !== 'Growth'))
     else if (key === 'moreHistory') setParam('history', [5])
     else if (key === 'quick') setRigor('quick')
+    // The fix button goes with its finding; the reader lands on the new status.
+    requestAnimationFrame(() => statusRef.current?.focus())
+  }
+
+  function focusStocks() {
+    const input = stockInputRef.current
+    if (!input) return
+    input.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    input.focus({ preventScroll: true })
   }
 
   async function submit() {
-    if (!quote || quoteState !== 'ready' || quote.findings.some((f) => f.severity === 'block')) return
+    if (!quote || quoteState !== 'ready' || quote.findings.some((f) => f.severity === 'block') || noStocks || free) return
     if (!keyRef.current || keyRef.current.draft !== draftJson) keyRef.current = { draft: draftJson, key: newIdempotencyKey() }
-    setSubmitState('sending')
+    setSending(true)
+    setRefusal(null)
     try {
       const run = await labFetch<Run>('runs', { method: 'POST', body: draft, idempotencyKey: keyRef.current.key })
       router.push(`/models/runs/${run.id}`)
     } catch (error) {
-      setSubmitError(describeError(error))
-      setSubmitState('failed')
+      const failure = error instanceof ModelLabError ? error : new ModelLabError('upstream')
+      if (!keepsIdempotencyKey(failure.code)) keyRef.current = null
+      setRefusal(failure)
+      setSending(false)
     }
   }
 
+  function onRefusalAction(action: RefusalAction) {
+    setRefusal(null)
+    if (action === 'retry') void submit()
+    else if (action === 'review') requestAnimationFrame(() => statusRef.current?.focus())
+  }
+
   const blocked = quote?.findings.some((f) => f.severity === 'block') ?? false
-  const canSubmit = quoteState === 'ready' && quote !== null && !blocked && submitState !== 'sending'
+  const canSubmit = quoteNeeded && quoteState === 'ready' && quote !== null && !blocked && !sending
   const title = initial.mode === 'edit' ? 'Edit thesis' : initial.mode === 'again' ? 'Test again' : 'Test a new thesis'
+  const shownQuote = quoteNeeded && quoteState !== 'failed' ? quote : null
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
-      <div className="space-y-8">
-        <h1 className="text-page-title text-content-primary">{title}</h1>
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="min-w-0 space-y-6">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <h1 className="text-page-title text-content-primary">{title}</h1>
+          {reuse ? <Tag>Trained model reused</Tag> : null}
+        </div>
 
         <Section title="Your thesis">
-          {reuse ? (
-            <Card padding="lg">
-              <p className="font-[var(--font-display)] text-[1.35rem] leading-snug text-content-primary">{describeThesis(sentence)}.</p>
-              <p className="mt-3 text-body-sm text-content-muted">
-                This test reuses the model trained earlier, so the thesis and the model settings stay as they were. You can change the rules and the trading assumptions.
-              </p>
-            </Card>
-          ) : (
-            <SentenceBuilder sentence={sentence} onChange={setSentence} />
-          )}
+          {reuse ? <ReuseCard sentence={sentence} /> : <SentenceBuilder sentence={sentence} onChange={setSentence} />}
         </Section>
 
         {sentence.universe === 'picks' ? (
           <Section title="Your stocks">
-            <Card padding="md">
-              <StockPicker value={assets} onChange={setAssets} />
-            </Card>
+            <StockPicker value={assets} onChange={setAssets} inputRef={stockInputRef} onAddRequest={focusStocks} />
           </Section>
         ) : (
           <p className="text-body-sm text-content-muted">Testing on {optionText(UNIVERSE_OPTIONS, sentence.universe)}.</p>
         )}
 
         <Section title="How careful">
-          <ul className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="How careful">
-            {RIGOR.map((r) => (
-              <li key={r.key}>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={rigor === r.key}
-                  onClick={() => setRigor(r.key)}
-                  className={cn(
-                    'flex min-h-11 w-full cursor-pointer flex-col items-start rounded-md border px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-[var(--accent)]',
-                    rigor === r.key ? 'border-[var(--accent)] bg-[var(--surface-soft)]' : 'border-[var(--line)] bg-[var(--surface)] hover:border-[var(--line-strong)]'
-                  )}
-                >
-                  <span className="text-sm font-medium text-content-primary">{r.name}</span>
-                  <span className="text-caption text-content-muted">{r.hint}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <div className="space-y-3">
+            <SegmentedControl options={RIGORS} optionDetails={RIGOR} value={rigor} onChange={setRigor} ariaLabel="How careful" fill />
+            <p className="text-body-sm text-content-muted" aria-live="polite">{RIGOR[rigor].line}</p>
+          </div>
         </Section>
 
         {depth !== 'guided'
           ? LAYER_ORDER.filter((layer) => !(reuse && (layer === 'data' || layer === 'model'))).map((layer) => {
               const params = shownParams(layer, depth, draft.values).filter((p) => !SENTENCE_IDS.has(p.id))
-              const showFamilies = layer === 'data'
+              const showFamilies = layer === 'data' && !reuse
               if (params.length === 0 && !showFamilies) return null
               return (
                 <Section key={layer} title={LAYERS[layer].name} aside={LAYERS[layer].tag}>
-                  <Card padding="md">
-                    <p className="text-body-sm text-content-muted">{LAYERS[layer].sub}</p>
-                    {showFamilies && !reuse ? (
-                      <fieldset className="mt-3 border-t border-[var(--line)] pt-4">
-                        <legend className="text-card-title text-content-primary">Signal families</legend>
-                        <ul className="mt-2 flex flex-wrap gap-2">
-                          {FAMILIES.map((family) => {
-                            const on = families.includes(family)
-                            return (
-                              <li key={family}>
-                                <button
-                                  type="button"
-                                  aria-pressed={on}
-                                  onClick={() => setFamilies((current) => (on ? current.filter((f) => f !== family) : [...current, family]))}
-                                  className={cn(
-                                    'min-h-11 cursor-pointer rounded-md border px-3 text-sm text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)]',
-                                    on ? 'border-[var(--accent)] bg-[var(--surface-soft)]' : 'border-[var(--line)] bg-[var(--surface)]'
-                                  )}
-                                >
-                                  {family}
-                                </button>
-                              </li>
-                            )
-                          })}
-                        </ul>
-                      </fieldset>
-                    ) : null}
-                    {params.map((p) => (
-                      <ParamEditor
-                        key={p.id}
-                        param={p}
-                        values={draft.values[p.id] ?? []}
-                        several={several.has(p.id)}
-                        onChange={(next) => setParam(p.id, next)}
-                        onSeveral={(on) => setSeveralFor(p.id, on)}
-                      />
-                    ))}
-                  </Card>
+                  {showFamilies ? (
+                    <fieldset className="border-b border-[var(--line)] pb-4">
+                      <legend className="text-card-title text-content-primary">Signal families</legend>
+                      <ul className="mt-2 flex flex-wrap gap-2">
+                        {FAMILIES.map((family) => {
+                          const on = families.includes(family)
+                          return (
+                            <li key={family}>
+                              <button
+                                type="button"
+                                aria-pressed={on}
+                                onClick={() => setFamilies((current) => (on ? current.filter((f) => f !== family) : [...current, family]))}
+                                className={cn(
+                                  'min-h-11 cursor-pointer rounded-md border px-3 text-sm text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)]',
+                                  on ? 'border-[var(--accent)] bg-[var(--surface-soft)]' : 'border-[var(--line)] bg-[var(--surface)]'
+                                )}
+                              >
+                                {family}
+                              </button>
+                            </li>
+                          )
+                        })}
+                      </ul>
+                    </fieldset>
+                  ) : null}
+                  {params.map((p) => (
+                    <ParamEditor
+                      key={p.id}
+                      param={p}
+                      values={draft.values[p.id] ?? []}
+                      several={several.has(p.id)}
+                      onChange={(next) => setParam(p.id, next)}
+                      onSeveral={(on) => setSeveralFor(p.id, on)}
+                    />
+                  ))}
                 </Section>
               )
             })
@@ -255,104 +292,217 @@ export default function Composer({ initial, depth, isAdmin }: ComposerProps) {
 
         {depth === 'lab' ? (
           <Section title="Extra checks">
-            <Card padding="md">
-              <ul className="space-y-1">
-                {([['scout', 'Scout the signals first'], ['decay', 'Report if the model is fading'], ['robust', 'Robustness checks'], ['lookahead', 'Look-ahead check']] as const).map(([key, label]) => (
-                  <li key={key}>
-                    <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-content-primary">
-                      <input
-                        type="checkbox"
-                        checked={diagnostics[key]}
-                        onChange={(event) => setDiagnostics((current) => ({ ...current, [key]: event.target.checked }))}
-                        className="h-4 w-4 cursor-pointer accent-[var(--accent)]"
-                      />
-                      {label}
-                    </label>
-                  </li>
-                ))}
-                {isAdmin ? (
-                  <li>
-                    <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-content-primary">
-                      <input type="checkbox" checked={register} onChange={(event) => setRegister(event.target.checked)} className="h-4 w-4 cursor-pointer accent-[var(--accent)]" />
-                      Register the result as a candidate
-                    </label>
-                  </li>
-                ) : null}
-              </ul>
-            </Card>
+            <ul className="space-y-1">
+              {([['scout', 'Scout the signals first'], ['decay', 'Report if the model is fading'], ['robust', 'Robustness checks'], ['lookahead', 'Look-ahead check']] as const).map(([key, label]) => (
+                <li key={key}>
+                  <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-content-primary">
+                    <input
+                      type="checkbox"
+                      checked={diagnostics[key]}
+                      onChange={(event) => setDiagnostics((current) => ({ ...current, [key]: event.target.checked }))}
+                      className="h-4 w-4 cursor-pointer accent-[var(--accent)]"
+                    />
+                    {label}
+                  </label>
+                </li>
+              ))}
+              {isAdmin ? (
+                <li>
+                  <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-content-primary">
+                    <input type="checkbox" checked={register} onChange={(event) => setRegister(event.target.checked)} className="h-4 w-4 cursor-pointer accent-[var(--accent)]" />
+                    Register the result as a candidate
+                  </label>
+                </li>
+              ) : null}
+            </ul>
           </Section>
         ) : null}
       </div>
 
-      <aside aria-label="Your test" className="lg:sticky lg:top-24 lg:self-start">
-        <Card padding="md">
-          <h2 className="text-card-title text-content-primary">Your test</h2>
-          <p className="mt-2 font-[var(--font-display)] text-base leading-snug text-content-primary" aria-live="polite">
-            {describeThesis(sentence)}.
-          </p>
-
-          <div className="mt-4 border-t border-[var(--line)] pt-3" aria-live="polite">
-            {quoteState === 'failed' ? (
-              <Note tone="warn">{quoteError || 'The price could not be worked out.'} Change something to try again.</Note>
-            ) : quote ? (
-              <div className={cn(quoteState === 'loading' && 'opacity-60')}>
-                <p className="text-body-sm text-content-primary">
-                  {quote.variants === 1 ? 'One test' : `${quote.variants} tests`}
-                  {quote.trainings > 0 ? `, ${quote.trainings} ${quote.trainings === 1 ? 'model' : 'models'} to train` : ', no training'}
-                </p>
-                <dl className="mt-2 space-y-1 text-body-sm">
-                  {quote.lines.map((line) => (
-                    <div key={line.label} className="flex justify-between gap-3">
-                      <dt className="text-content-muted">{line.label}</dt>
-                      <dd className="text-content-primary">{line.amount === 0 ? 'Free' : amountText(line.amount, quote.unit)}</dd>
-                    </div>
-                  ))}
-                  <div className="flex justify-between gap-3 border-t border-[var(--line)] pt-2 font-medium">
-                    <dt className="text-content-primary">Total</dt>
-                    <dd className="text-content-primary">{amountText(quote.total, quote.unit)}</dd>
-                  </div>
-                </dl>
-                {quote.naiveTotal - quote.total >= 0.1 ? (
-                  <p className="mt-2 text-caption text-content-muted">
-                    Reusing work between variants saves {amountText(quote.naiveTotal - quote.total, quote.unit)}.
-                  </p>
-                ) : null}
-              </div>
-            ) : (
-              <p className="text-body-sm text-content-muted" role="status">Working out the price…</p>
-            )}
+      <aside
+        ref={asideRef}
+        aria-label="Your test"
+        data-sticky={stick ? '' : undefined}
+        className={cn('min-w-0 lg:self-start', stick && 'lg:sticky lg:top-24')}
+      >
+        <Card padding="md" className="space-y-5">
+          <div>
+            <h2 className="text-card-title text-content-primary">Your test</h2>
+            <p className="mt-2 font-[var(--font-display)] text-base leading-snug text-content-primary" aria-live="polite">
+              {describeThesis(sentence)}.
+            </p>
           </div>
 
-          {quote && quote.findings.length > 0 ? (
-            <ul className="mt-4 space-y-3" aria-label="Before you run">
-              {quote.findings.map((f) => (
-                <li key={f.title} className={cn('rounded-md border p-3', f.severity === 'block' ? 'border-[var(--down)]' : 'border-[var(--line-strong)]')}>
-                  <p className="text-sm font-medium text-content-primary">
-                    <span className="sr-only">{f.severity === 'block' ? 'Must fix: ' : 'Heads up: '}</span>
-                    {f.title}
-                  </p>
-                  <p className="mt-1 text-caption text-content-muted">{f.detail}</p>
-                  {f.fix ? (
-                    <button type="button" onClick={() => applyFix(f.fix!.key)} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'mt-2')}>
-                      {f.fix.label}
-                    </button>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-
-          <button type="button" onClick={submit} disabled={!canSubmit} className={cn(buttonClass({ size: 'md' }), 'mt-4 w-full disabled:cursor-not-allowed disabled:opacity-50')}>
-            {submitState === 'sending' ? 'Starting…' : quote ? `Run test · ${amountText(quote.total, quote.unit)}` : 'Run test'}
-          </button>
-          {submitState === 'failed' ? (
-            <p role="alert" className="mt-2 text-body-sm text-content-primary">
-              {submitError} Nothing was charged. <button type="button" onClick={submit} className="underline">Try again</button>
+          {free ? (
+            <ProGate />
+          ) : noStocks ? (
+            <p className="flex items-center gap-2 border-t border-[var(--line)] pt-4 text-sm font-medium text-content-primary" id={statusId} data-composer-status="no-stocks">
+              <FindingMark severity="block" size="sm" />
+              Stocks needed
+              <button type="button" onClick={focusStocks} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'ml-auto')}>Add a stock</button>
             </p>
-          ) : null}
-          <p className="mt-3 text-caption text-content-muted">Runs on past data. It does not say what will happen next.</p>
+          ) : quoteState === 'failed' ? (
+            <QuoteFailed onRetry={() => setQuoteAttempt((n) => n + 1)} />
+          ) : (
+            <div className={cn('space-y-5 border-t border-[var(--line)] pt-4', quoteState === 'loading' && shownQuote && 'opacity-60')} aria-busy={quoteState !== 'ready'}>
+              {shownQuote ? (
+                <>
+                  <WhatRuns quote={shownQuote} reuse={reuse !== null} />
+                  <PriceBars quote={shownQuote} />
+                </>
+              ) : (
+                <QuoteSkeleton />
+              )}
+              <AllowanceBar quota={quota} total={shownQuote ? shownQuote.total : null} />
+              {shownQuote ? (
+                <div className="space-y-3 border-t border-[var(--line)] pt-4" aria-live="polite">
+                  <FindingStatus findings={shownQuote.findings} statusRef={statusRef} id={statusId} />
+                  <FindingList findings={shownQuote.findings} onFix={applyFix} />
+                </div>
+              ) : null}
+            </div>
+          )}
+
+          {free ? null : (
+            <button
+              ref={runRef}
+              type="button"
+              onClick={submit}
+              disabled={!canSubmit}
+              aria-describedby={statusId}
+              className={cn(buttonClass({ size: 'md' }), 'w-full disabled:cursor-not-allowed disabled:opacity-50')}
+            >
+              {sending ? 'Starting…' : shownQuote ? `Run test · ${amountText(shownQuote.total, shownQuote.unit)}` : 'Run test'}
+            </button>
+          )}
+          <p className="text-caption text-content-muted">Runs on past data. It does not say what will happen next.</p>
         </Card>
       </aside>
+
+      <RefusalDialog
+        refusal={refusal}
+        periodEnd={quota.periodEndsAt}
+        id={dialogId}
+        returnFocusRef={runRef}
+        onClose={() => setRefusal(null)}
+        onAction={onRefusalAction}
+      />
     </div>
+  )
+}
+
+/** A reused trained model: the thesis as it was, and which parts can still change. */
+function ReuseCard({ sentence }: { sentence: ThesisSentence }) {
+  const parts: readonly (readonly [Layer, boolean])[] = [['data', true], ['model', true], ['signal', false], ['backtest', false]]
+  return (
+    <div className="space-y-4">
+      <p className="font-[var(--font-display)] text-[1.35rem] leading-snug text-content-primary">{describeThesis(sentence)}.</p>
+      <ul className="grid gap-2 sm:grid-cols-4" aria-label="What this test can change">
+        {parts.map(([layer, fixed]) => (
+          <li
+            key={layer}
+            data-fixed={fixed ? '' : undefined}
+            className={cn(
+              'flex flex-col gap-0.5 rounded-md border px-3 py-2 text-sm text-content-primary',
+              fixed ? 'border-dashed border-[var(--line-strong)] bg-[var(--surface-soft)]' : 'border-[var(--line)]'
+            )}
+          >
+            <span>{LAYERS[layer].name}</span>
+            <span className="text-caption text-content-muted">{fixed ? 'As trained' : 'Can change'}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function ProGate() {
+  const copy = stateCopy('lab.composer.pro')
+  return (
+    <PromptPanel
+      surface={copy.surface}
+      status={copy.status}
+      statusLabel={copy.statusLabel}
+      title={copy.title}
+      description={copy.description}
+      actions={<Link href="/pricing" className={buttonClass({ size: 'sm' })}>{copy.primary}</Link>}
+    />
+  )
+}
+
+function QuoteFailed({ onRetry }: { onRetry: () => void }) {
+  const copy = stateCopy('lab.composer.quote.failed')
+  return (
+    <PromptPanel
+      surface={copy.surface}
+      status={copy.status}
+      statusLabel={copy.statusLabel}
+      title={copy.title}
+      description={copy.description}
+      actions={<button type="button" onClick={onRetry} className={buttonClass({ size: 'sm' })}>{copy.primary}</button>}
+    />
+  )
+}
+
+const ACTION_HREF: Readonly<Partial<Record<RefusalAction, string>>> = {
+  plans: '/pricing',
+  plan: '/account/plan',
+  theses: '/models',
+  'sign-in': '/sign-in?redirect_url=%2Fmodels%2Fnew',
+}
+
+/** Right after Run: why the run was refused, that nothing was charged, and one way on. */
+function RefusalDialog({
+  refusal,
+  periodEnd,
+  id,
+  returnFocusRef,
+  onClose,
+  onAction,
+}: {
+  refusal: ModelLabError | null
+  periodEnd: string | null
+  id: string
+  returnFocusRef: React.RefObject<HTMLButtonElement | null>
+  onClose: () => void
+  onAction: (action: RefusalAction) => void
+}) {
+  const primaryRef = useRef<HTMLElement>(null)
+  const renews = formatFullDay(periodEnd)
+  const shown = refusal ?? new ModelLabError('upstream')
+  const copy = stateCopy(refusalStateId(shown, renews), {
+    wait: shown.code === 'quota' ? `on ${renews ?? ''}` : waitText(shown.retryAfter),
+  })
+  const action = refusalAction(shown)
+  const href = ACTION_HREF[action]
+  return (
+    <Dialog
+      open={refusal !== null}
+      onClose={onClose}
+      labelledBy={`${id}-title`}
+      describedBy={copy.description ? `${id}-description` : undefined}
+      initialFocusRef={primaryRef}
+      returnFocusRef={returnFocusRef}
+    >
+      <PromptPanel
+        surface="dialog"
+        status={copy.status}
+        statusLabel={copy.statusLabel}
+        section="Model Lab"
+        title={copy.title}
+        titleId={`${id}-title`}
+        description={copy.description}
+        descriptionId={`${id}-description`}
+        actions={
+          href ? (
+            <Link ref={primaryRef as React.RefObject<HTMLAnchorElement>} href={href} className={buttonClass()}>{copy.primary}</Link>
+          ) : (
+            <button ref={primaryRef as React.RefObject<HTMLButtonElement>} type="button" onClick={() => onAction(action)} className={buttonClass()}>
+              {copy.primary}
+            </button>
+          )
+        }
+      />
+    </Dialog>
   )
 }
