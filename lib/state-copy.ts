@@ -201,14 +201,13 @@ export const STATE_COPY = {
     primary: 'Try again',
     where: '/models/alerts, when the inbox cannot be read',
   },
-  'alerts.not-open': {
+  'alerts.unpublished': {
     status: 'empty',
-    surface: 'page',
-    section: 'Alerts',
-    statusLabel: 'Not open',
+    surface: 'inline',
+    statusLabel: 'Being built',
     title: 'Alerts aren’t open yet',
     primary: 'Open theses',
-    where: '/models/alerts, when the inbox is not served',
+    where: '/models/alerts: the timeline column, when the inbox is not served (404); watched theses and panels show beside it as quiet sources',
   },
   'alerts.new': {
     status: 'empty',
@@ -460,7 +459,7 @@ export const STATE_COPY = {
   'research.answer.writing': {
     status: 'empty',
     surface: 'inline',
-    statusLabel: 'In progress',
+    statusLabel: 'Empty',
     title: 'Answer still being written',
     primary: 'Check again',
     where: '/dashboard/research/[id]: the answer block of a run still writing',

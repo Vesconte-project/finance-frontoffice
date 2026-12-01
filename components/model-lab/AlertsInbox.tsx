@@ -9,7 +9,7 @@ import Dialog from '@/components/ui/Dialog'
 import PromptPanel from '@/components/ui/PromptPanel'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import { stateCopy } from '@/lib/state-copy'
-import type { AlertItem, PanelSummary, ThesisSummary } from '@/lib/model-lab/contract'
+import type { AlertItem, AlertTone, PanelSummary, ThesisSummary } from '@/lib/model-lab/contract'
 import {
   applyFilter,
   byDay,
@@ -32,6 +32,7 @@ import styles from './alerts/alerts.module.css'
 
 const FILTERS: readonly InboxFilter[] = ['all', 'unread', 'thesis', 'panel']
 const FILTER_LABELS = { all: { label: 'All' }, unread: { label: 'Unread' }, thesis: { label: 'Theses' }, panel: { label: 'Panels' } } as const
+const TONE_ORDER: readonly AlertTone[] = ['ok', 'warn', 'bad']
 
 type Props = {
   alerts: readonly AlertItem[]
@@ -42,6 +43,8 @@ type Props = {
   panels: readonly PanelSummary[] | null
   /** The server's unread count for the whole inbox, from the viewer. */
   unreadTotal: number | null
+  /** The inbox is not served yet (404): the timeline says so and the sources show as quiet. */
+  notOpen?: boolean
 }
 
 function AlertRow({ alert, pending, onRead }: { alert: AlertItem; pending: boolean; onRead: (event: MouseEvent<HTMLButtonElement>) => void }) {
@@ -109,7 +112,7 @@ function AlertRow({ alert, pending, onRead }: { alert: AlertItem; pending: boole
   )
 }
 
-export default function AlertsInbox({ alerts, todayDay, theses, panels, unreadTotal }: Props) {
+export default function AlertsInbox({ alerts, todayDay, theses, panels, unreadTotal, notOpen = false }: Props) {
   const router = useRouter()
   const [filter, setFilter] = useState<InboxFilter>('all')
   const [source, setSource] = useState<string | null>(null)
@@ -138,6 +141,8 @@ export default function AlertsInbox({ alerts, todayDay, theses, panels, unreadTo
   const hidden = shown.length - shownRecent.length
   const groups = byDay(older ? shown : shownRecent)
   const order = groups.flatMap((g) => g.items.map((a) => a.id))
+  // A legend for the rail's marks, in the contract's words, counted over what the band counts.
+  const tones = TONE_ORDER.map((tone) => ({ tone, count: recent.filter((a) => a.tone === tone).length }))
 
   useEffect(() => {
     if (!focusAfter) return
@@ -165,6 +170,9 @@ export default function AlertsInbox({ alerts, todayDay, theses, panels, unreadTo
   }
 
   function toggleSource(key: string) {
+    // A source of the other kind than the kind filter would leave nothing: the kind filter steps back to All.
+    const kind = sources.find((s) => s.key === key)?.kind
+    if (source !== key && kind && (filter === 'thesis' || filter === 'panel') && filter !== kind) setFilter('all')
     setSource((current) => (current === key ? null : key))
     setOlder(false)
     // On a narrow screen the sources sit under the timeline: bring the result and its filter chip into view.
@@ -176,7 +184,7 @@ export default function AlertsInbox({ alerts, todayDay, theses, panels, unreadTo
     timelineRef.current?.focus()
   }
 
-  const empty = stateCopy('alerts.empty')
+  const empty = stateCopy(notOpen ? 'alerts.unpublished' : 'alerts.empty')
   const none = stateCopy('alerts.filtered')
   const failure = stateCopy('alerts.mark-read.failed')
 
@@ -200,21 +208,32 @@ export default function AlertsInbox({ alerts, todayDay, theses, panels, unreadTo
       {recent.length > 0 ? (
         <section aria-labelledby="alerts-month" className="grid gap-x-10 gap-y-4 rounded-md border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5 md:grid-cols-[auto_minmax(0,1fr)] md:items-end">
           <h2 id="alerts-month" className="sr-only">Last 30 days</h2>
-          <dl className="flex gap-8">
-            <div>
-              <dt className="text-caption text-content-muted">Unread</dt>
-              <dd className={cn('mt-1 font-mono text-[1.75rem] leading-none tabular-nums md:text-[2rem]', unread ? 'text-[var(--accent)]' : 'text-content-primary')}>{unread}</dd>
-            </div>
-            <div>
-              <dt className="text-caption text-content-muted">Last 30 days shown</dt>
-              <dd className="mt-1 font-mono text-[1.75rem] leading-none tabular-nums text-content-primary md:text-[2rem]">{recent.length}</dd>
-            </div>
-          </dl>
+          <div className="grid gap-3">
+            <dl className="flex gap-8">
+              <div>
+                <dt className="text-caption text-content-muted">Unread</dt>
+                <dd className={cn('mt-1 font-mono text-[1.75rem] leading-none tabular-nums md:text-[2rem]', unread ? 'text-[var(--accent)]' : 'text-content-primary')}>{unread}</dd>
+              </div>
+              <div>
+                <dt className="text-caption text-content-muted">Last 30 days shown</dt>
+                <dd className="mt-1 font-mono text-[1.75rem] leading-none tabular-nums text-content-primary md:text-[2rem]">{recent.length}</dd>
+              </div>
+            </dl>
+            <p className={styles.toneLegend} data-tone-legend="">
+              {tones.map(({ tone, count }, index) => (
+                <span key={tone} className={styles.toneLegendItem}>
+                  {index > 0 ? <span aria-hidden="true" className={styles.toneLegendDot}>·</span> : null}
+                  <span aria-hidden="true"><ToneMark tone={tone} size="sm" /></span>
+                  <span className="font-mono tabular-nums">{count}</span> {toneLabel(tone)}
+                </span>
+              ))}
+            </p>
+          </div>
           <AlertsPulse days={pulse(live, todayDay)} label={`${recent.length} alerts shown from the last 30 days, ${unread} unread`} />
         </section>
       ) : null}
 
-      <div className="grid gap-x-8 gap-y-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className={cn('grid gap-x-8 gap-y-10', sources.length > 0 && 'lg:grid-cols-[minmax(0,1fr)_20rem]')}>
         <section ref={timelineRef} tabIndex={-1} aria-label="Alerts by day" className={cn(styles.timelineWrap, 'scroll-mt-24 focus:outline-none')}>
           {alerts.length === 0 ? (
             <PromptPanel
@@ -227,6 +246,20 @@ export default function AlertsInbox({ alerts, todayDay, theses, panels, unreadTo
             />
           ) : (
             <>
+              {sources.length > 1 ? (
+                // On a phone the source cards sit under the list: their names come first as a row of chips.
+                <ul aria-label="Sources" className={cn(styles.sourceChips, 'mb-4 lg:hidden')}>
+                  {sources.map((s) => (
+                    <li key={s.key}>
+                      <button type="button" className={styles.sourceChip} aria-pressed={source === s.key} onClick={() => toggleSource(s.key)}>
+                        <SourceIcon kind={s.kind} />
+                        <span>{s.name}</span>
+                        {s.unread ? <b className="font-mono tabular-nums"><span className="sr-only">, </span>{s.unread}<span className="sr-only"> unread</span></b> : null}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
               <div className="mb-5 flex flex-wrap items-center gap-3">
                 <SegmentedControl options={FILTERS} optionDetails={FILTER_LABELS} value={filter} onChange={(next) => { setFilter(next); setOlder(false) }} ariaLabel="Show" analyticsId="model-lab-alerts-filter" />
                 {activeSource ? (
@@ -277,15 +310,13 @@ export default function AlertsInbox({ alerts, todayDay, theses, panels, unreadTo
 
         {sources.length > 0 ? (
           <aside aria-labelledby="alerts-sources" className="space-y-3">
-            <div className="flex items-baseline justify-between">
-              <h2 id="alerts-sources" className="text-card-title text-content-primary">Sources</h2>
-              <span className="text-caption text-content-muted">Last 30 days shown</span>
-            </div>
+            <h2 id="alerts-sources" className="text-card-title text-content-primary">Sources</h2>
             <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
               {sources.map((s) => (
                 <li key={s.key}>
                   <SourceCard
                     source={s}
+                    quiet={notOpen}
                     days={pulse(recent.filter((a) => sourceKey(a.kind, a.sourceId) === s.key), todayDay)}
                     active={source === s.key}
                     onToggle={() => toggleSource(s.key)}

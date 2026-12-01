@@ -16,17 +16,17 @@ export default async function AlertsPage() {
   const [alerts, theses, panels] = await Promise.all([load(() => source.listAlerts()), load(() => source.listTheses()), load(() => source.listPanels())])
 
   if (!alerts.ok) {
-    // An inbox that is not served yet is not a failure.
+    // An inbox that is not served yet is not a failure: the page keeps its frame, the
+    // timeline holds the state and the theses and panels being watched show beside it.
     if (alerts.error.code === 'not-found') {
-      const copy = stateCopy('alerts.not-open')
       return (
-        <PromptPanel
-          surface="page"
-          section={copy.section}
-          status={copy.status}
-          statusLabel={copy.statusLabel}
-          title={copy.title}
-          actions={<Link href="/models" className={buttonClass({ variant: 'secondary' })}>{copy.primary}</Link>}
+        <AlertsInbox
+          alerts={[]}
+          notOpen
+          todayDay={new Date(currentTimeMs()).toISOString().slice(0, 10)}
+          theses={theses.ok ? theses.data : null}
+          panels={panels.ok ? panels.data : null}
+          unreadTotal={null}
         />
       )
     }

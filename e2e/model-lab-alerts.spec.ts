@@ -73,13 +73,16 @@ test.describe('the inbox', () => {
     await expect(first.getByRole('img', { name: /^\d of 4 models agree, was \d$/ })).toBeVisible()
     await expect(first.getByText(/^Agreement needed: 3 of 4/)).toBeVisible()
     await expect(first.getByRole('link', { name: 'Open panel' })).toHaveAttribute('href', /^\/models\/panels\//)
-    // No buy or sell colours, and no tone counts until the contract says what tone means.
+    // No buy or sell words: the band's legend counts the rail's marks in the contract's own words.
     await expect(page.getByText(/Positive|Negative|Mixed/)).toHaveCount(0)
+    await expect(page.locator('[data-tone-legend]')).toHaveText(/^\d+ OK·\d+ Warning·\d+ Problem$/)
     const sources = page.getByRole('complementary', { name: 'Sources' })
     await expect(sources.getByRole('button', { name: /Core panel/ })).toHaveAttribute('aria-pressed', 'false')
     await expect(sources.getByRole('img', { name: '3 of 4 models needed' })).toBeVisible()
     await expect(sources.getByText('Weekly limit')).toBeVisible()
-    await expect(sources.getByText(/vs SPY [+-]/).first()).toBeVisible()
+    // The test's benchmark is not in the summary, so the return names none.
+    await expect(sources.getByText(/vs benchmark [+−-]/).first()).toBeVisible()
+    await expect(sources.getByText('Last 30 days shown')).toHaveCount(0)
     const settings = sources.getByRole('link', { name: 'Alert settings' }).first()
     await expect(settings).toHaveAttribute('href', /\?tab=(alerts|watching)$/)
     expect((await settings.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(24)
@@ -95,10 +98,16 @@ test.describe('the inbox', () => {
     await expect(page.getByRole('link', { name: 'Open panel' })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Open thesis' }).first()).toBeVisible()
 
+    // A panel chosen under Theses: the kind filter steps back to All rather than leave nothing.
     const core = page.getByRole('complementary', { name: 'Sources' }).getByRole('button', { name: /Core panel/ })
     await core.click()
     await expect(core).toHaveAttribute('aria-pressed', 'true')
+    await expect(show.getByRole('radio', { name: 'All' })).toBeChecked()
     await expect(page.getByRole('button', { name: 'Remove filter: Core panel' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Open thesis' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Open panel' }).first()).toBeVisible()
+    // Theses chosen with a panel still picked leaves nothing, and the state offers to clear both.
+    await show.getByRole('radio', { name: 'Theses' }).click()
     await expect(page.getByRole('heading', { name: 'No alerts match', level: 3 })).toBeVisible()
     await page.getByRole('button', { name: 'Clear filters' }).click()
     await expect(show.getByRole('radio', { name: 'All' })).toBeChecked()
@@ -107,10 +116,15 @@ test.describe('the inbox', () => {
     await expect(page.getByRole('link', { name: 'Open panel' }).first()).toBeVisible()
   })
 
-  test('on a phone a chosen source shows as a chip at the top of the list, and the chip removes it', async ({ page }) => {
+  test('on a phone the sources lead the list as chips, and a chosen one is removed from its chip', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/models/alerts')
-    await page.getByRole('complementary', { name: 'Sources' }).getByRole('button', { name: /Winners keep winning/ }).click()
+    const chips = page.getByRole('list', { name: 'Sources' })
+    await expect(chips).toBeInViewport()
+    const listTop = (await page.getByRole('region', { name: 'Alerts by day' }).locator('[data-alert-id]').first().boundingBox())?.y ?? 0
+    expect((await chips.boundingBox())?.y ?? Infinity).toBeLessThan(listTop)
+    await chips.getByRole('button', { name: /Winners keep winning/ }).click()
+    await expect(chips.getByRole('button', { name: /Winners keep winning/ })).toHaveAttribute('aria-pressed', 'true')
     const chip = page.getByRole('button', { name: 'Remove filter: Winners keep winning' })
     await expect(chip).toBeInViewport()
     await expect(page.getByRole('link', { name: 'Open panel' })).toHaveCount(0)
@@ -141,7 +155,7 @@ test.describe('the inbox', () => {
     await expect(empty.getByRole('link', { name: 'Open theses' })).toHaveAttribute('href', '/models')
     await expect(page.getByRole('button', { name: 'Mark all read' })).toHaveCount(0)
     // Nothing in 30 days: no band of zeros above the empty state.
-    await expect(page.getByText('Last 30 days shown')).toHaveCount(1)
+    await expect(page.getByText('Last 30 days shown')).toHaveCount(0)
     await expect(page.getByRole('img', { name: /alerts shown from the last 30 days, \d+ unread/ })).toHaveCount(0)
     await expect(page.getByRole('complementary', { name: 'Sources' }).getByRole('button', { name: /Core panel/ })).toBeVisible()
 
@@ -150,10 +164,21 @@ test.describe('the inbox', () => {
     await expect(page.getByRole('heading', { name: 'Alerts didn’t load', level: 1 })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Try again' })).toBeEnabled()
 
+    // Not served yet (production today): the page keeps its frame, the timeline holds the
+    // state, and the theses and panels being watched show beside it with no counts or filter.
     await scenario(page, 'closed')
     await page.goto('/models/alerts')
-    await expect(page.getByRole('heading', { name: 'Alerts aren’t open yet', level: 1 })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Open theses' })).toHaveAttribute('href', '/models')
+    await expect(page.getByRole('heading', { name: 'Alerts', level: 1 })).toBeVisible()
+    const closed = page.getByRole('region', { name: 'Alerts by day' }).locator('[data-prompt-panel]')
+    await expect(closed).toHaveAttribute('data-surface', 'inline')
+    await expect(closed.getByRole('heading', { name: 'Alerts aren’t open yet', level: 3 })).toBeVisible()
+    await expect(closed.getByText('Being built')).toBeVisible()
+    await expect(closed.getByRole('link', { name: 'Open theses' })).toHaveAttribute('href', '/models')
+    const quiet = page.getByRole('complementary', { name: 'Sources' })
+    await expect(quiet.locator('[data-quiet]').first()).toBeVisible()
+    await expect(quiet.getByRole('button')).toHaveCount(0)
+    await expect(quiet.getByRole('link', { name: 'Alert settings' }).first()).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Mark all read' })).toHaveCount(0)
 
     await scenario(page, 'some', ';account=empty')
     await page.goto('/models/alerts')

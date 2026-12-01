@@ -556,6 +556,94 @@
   border-radius: 2px;
 }
 
+/* A quiet card: the inbox is not served yet, so the name heads it without a filter. */
+.sourceHead {
+  min-height: 24px;
+}
+
+/* ---------- phone source chips (above the list; the cards sit under it) ---------- */
+
+.sourceChips {
+  display: flex;
+  gap: 8px;
+  margin-inline: 0;
+  padding: 0 0 2px;
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+}
+
+.sourceChips::-webkit-scrollbar {
+  display: none;
+}
+
+.sourceChips > li {
+  flex: 0 0 auto;
+}
+
+.sourceChip {
+  display: inline-flex;
+  min-height: 36px;
+  max-width: 15rem;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.sourceChip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sourceChip > b {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.sourceChip[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.sourceChip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- tone legend (under the band's counts) ---------- */
+
+.toneLegend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 0;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.toneLegendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.toneLegendItem > span:not([aria-hidden]) {
+  color: var(--text);
+}
+
+.toneLegendDot {
+  padding: 0 8px;
+}
+
 /* ---------- active source ---------- */
 
 .activeSource {
