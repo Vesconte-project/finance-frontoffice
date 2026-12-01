@@ -168,7 +168,7 @@ const SCHEMES = ['light', 'dark'] as const
  * E2E_STUB_PICKS=ranked, `platform` with E2E_PLATFORM=1; otherwise the default run.
  */
 type Mode = 'default' | 'ranked' | 'platform'
-type Shot = { slug: string; path: string; open?: (page: Page) => Promise<void>; mode?: Mode }
+type Shot = { slug: string; path: string; open?: (page: Page) => Promise<void>; mode?: Mode; fullPage?: boolean }
 const MODE: Mode = process.env.E2E_PLATFORM === '1' ? 'platform' : process.env.E2E_STUB_PICKS === 'ranked' ? 'ranked' : 'default'
 
 async function openChart(page: Page) {
@@ -197,6 +197,23 @@ const SHOTS: Shot[] = [
   { slug: 'picks-pro-only', path: '/picks/long-term', mode: 'platform' },
   // Signed in needs Clerk, which browser QA does not run: the gallery draws the catalog entry.
   { slug: 'picks-pro-only-signed-in-gallery', path: '/qa/states?id=picks.pro-only' },
+  { slug: 'picks-locked-rows-signed-in-gallery', path: '/qa/states?id=picks.locked-rows' },
+  // Every block state the routes above do not reach, as the gallery draws it.
+  ...[
+    'atlas-place.signed-out',
+    'research.failed',
+    'panels.empty',
+    'company.failed',
+    'company.limit.signed-out',
+    'company.prices.failed',
+    'company.prices.empty',
+    'picks.failed',
+    'picks.empty',
+    'picks.weekly.unpublished',
+    'chart.events.failed',
+  ].map((id) => ({ slug: `gallery-${id.replaceAll('.', '-')}`, path: `/qa/states?id=${id}` })),
+  // Every catalog entry on one sheet.
+  { slug: 'gallery-sheet', path: '/qa/states?sheet=1', fullPage: true },
   {
     slug: 'export-signed-out',
     path: '/stocks/QAK',
@@ -294,7 +311,7 @@ if (capture) {
           await page.waitForTimeout(700)
           const name = `${captureLabel}-${shot.slug}-${viewport.name}-${scheme}`
           counts[`${viewport.name}-${scheme}`] = await visibleWords(page)
-          await page.screenshot({ path: path.join(captureDir, `${name}.png`) })
+          await page.screenshot({ path: path.join(captureDir, `${name}.png`), fullPage: shot.fullPage ?? false })
         }
       }
       fs.writeFileSync(path.join(captureDir, `${captureLabel}-${shot.slug}-words.json`), JSON.stringify(counts, null, 2))
