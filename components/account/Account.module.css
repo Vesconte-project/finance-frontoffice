@@ -419,7 +419,7 @@ a.planValue:hover,
 
 .compare thead th {
   height: 2.25rem;
-  width: 5.5rem;
+  width: 4rem;
   color: var(--text-small);
   font-size: 0.8125rem;
   font-weight: 500;
@@ -452,6 +452,12 @@ a.planValue:hover,
 
 .compare td svg {
   display: inline-block;
+}
+
+@media (min-width: 40rem) {
+  .compare thead th {
+    width: 5.5rem;
+  }
 }
 
 .compareLink {
@@ -552,7 +558,7 @@ a.planValue:hover,
 }
 
 .profile .clerkPageScroll {
-  padding: 1.5rem 1.25rem 2rem;
+  padding: 1rem 0.75rem 1.5rem;
 }
 
 @media (min-width: 48rem) {
@@ -620,9 +626,10 @@ a.planValue:hover,
   box-shadow: none;
 }
 
+/* Clerk draws the device as a solid block in both themes; the OS and browser
+   lines beside it already name the device. */
 .profile .clerkDeviceIcon {
-  color: var(--text-muted);
-  background: transparent;
+  display: none;
 }
 
 .profile .clerkPrimary {

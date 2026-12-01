@@ -44,7 +44,7 @@ export const config = {
     // The ticker currency list is a market read like the others.
     '/api/currencies(.*)',
     '/dashboard(.*)',
-    // The account page: Clerk's profile and the plan read from the platform.
+    // The account page: the Clerk profile and the plan, signed in only.
     '/account(.*)',
     '/stocks(.*)',
     // The calendar reads the viewer to decide how much of it is open.
