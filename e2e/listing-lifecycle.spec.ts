@@ -64,7 +64,7 @@ test('a review still ahead hangs from a dashed line; the header names the pause'
 test('a paused phone header keeps the word, not the day', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
   await page.goto('/stocks/QAPAUSE')
-  await expect(page.locator('[data-ticker-paused]')).toHaveText('Paused')
+  await expect(page.locator('[data-ticker-paused]')).toHaveText('Paused', { useInnerText: true })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
 
