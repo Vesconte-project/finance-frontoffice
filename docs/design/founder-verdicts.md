@@ -1,0 +1,162 @@
+# Founder verdicts
+
+Every visual verdict the founder gave on frontoffice work: what he accepted, rejected or adjusted, in his own words, and the rule each one produced. Builders read it to know his taste; critics use it as their calibration set. The rules themselves live in [`design-system.md`](design-system.md); this file records where they came from. Process: [`playbook.md`](playbook.md).
+
+## How to add a verdict
+
+Required for every agent that receives one. Do it the same day.
+
+1. Add an entry at the end of [Verdicts](#verdicts), with the next number. Never rewrite an old entry; if a later verdict reverses it, say so in the new entry and add "Superseded by FV-NN" to the old one's **Rule** line.
+2. Quote the founder **verbatim, in the original language** (Portuguese), typos included, then give a one-line English gist. If he attached images, say what they showed.
+3. Fill every field: **Verdict** (accepted · rejected · adjusted · direction), **Screen**, **Words**, **Gist**, **Changed**, **Rule** (and where it now lives), **Evidence** (PR, commit; station artifact paths are local and not durable).
+4. Turn the rule into `design-system.md`, the copy lint or a test wherever code can check it, in the same PR when you can.
+5. Add the screen as a calibration example to the `vesconte-ui-critic` skill (`references/calibration.md` in `finance-adaptive-agents`) through the Team Skills workflow.
+6. Calls the orchestrator took on the founder's delegation go under [Orchestrator calls](#orchestrator-calls), not here. They are reversible until he confirms them.
+
+Sources for the entries below: the redesign orchestration conversation (2026-11-30 to 2026-12-01) for FV-08 onwards; for FV-01 to FV-07, `design-system.md` and `visual-references.md`, which recorded the decision but not his words.
+
+## Verdicts
+
+### Before the redesign wave
+
+**FV-01 · 2026-10-04 · accepted · company page tabs**
+- **Words:** not preserved. Recorded as the founder-accepted Spec "Página de ticker — leitura em camadas V1" (PRD-78), and the rule for Fundamentals and Financials.
+- **Gist:** the company page is read in layers of research chapters; only values the backend reports are shown.
+- **Changed:** `ResearchChapter`, `LeadStat`, `ChapterCard`, `ChartFrame`, `BeingBuilt` (PRD-78 phases 1–5).
+- **Rule:** growth, changes on the year before, ratios and differences between line items stay "Being built" until the backend sends them. Lives in `visual-references.md`, "Ticker Fundamentals and Financials".
+
+**FV-02 · 2026-10-07 · accepted · light theme and network light**
+- **Words:** not preserved. Recorded as founder choices H9 and B.
+- **Gist:** light mode is neutral paper (white panels on a grey page, near-black ink, one blue accent); each ETF is a light source whose accent fades along the links; the universe continues faintly behind every company page.
+- **Rule:** `design-system.md`, "Color roles" and the network paragraph under "Components".
+
+**FV-03 · 2026-10-08 · adjusted · events calendar**
+- **Words:** not preserved.
+- **Gist:** no large title and no introductory copy on the calendar.
+- **Rule:** `visual-references.md`, "Events calendar week view". An early instance of the later copy budgets.
+
+**FV-04 · 2026-10-18 · accepted · weekly market atlas**
+- **Words:** not preserved. Recorded as the founder-approved atlas prototype, version 18.
+- **Rule:** `visual-references.md`, "Weekly market atlas". Superseded in part by FV-10: the atlas's locked Pro control now opens a PromptPanel dialog.
+
+**FV-05 · 2026-11-04 · accepted · Financials flow colours**
+- **Words:** not preserved; "requested and approved the colour proposal in conversation".
+- **Gist:** sales in the theme accent, results in `--up`, costs in a soft terracotta derived from `--down`; terracotta names a category, not a worsening.
+- **Rule:** `design-system.md`, "Scoped exception — Financials flow and selected history".
+
+**FV-06 · 2026-11-05 · rejected, then rebuilt · company Events and Relationships tabs**
+- **Words:** not preserved except "it should sit in a corner, not take a whole row" (next earnings).
+- **Gist:** the Events tab was plain (a lone date, an empty month grid, a table half "Not reported", raw form codes). Relationships should read like the atlas, and signed-out readers should see that locked ties exist.
+- **Changed:** event timeline, earnings against estimate, plain filing names; the relationship orbit with locked ties behind an invite.
+- **Rule:** no amount computed in the frontend; a measure the source does not carry is one sentence, not a column of "Not reported". `visual-references.md`, "Events tab" and "Relationship orbit".
+
+**FV-07 · 2026-11-09 · adjusted · Fundamentals identity**
+- **Words:** not preserved; background washes "read as haze".
+- **Gist:** the tab should carry identity and read at a glance. One measure colour per chapter, on marks and hairlines. Washes behind charts were tried and rejected.
+- **Rule:** colour on marks and hairlines, never on areas; the page stays a clean canvas. `design-system.md`, "Scoped exception — Fundamentals measure colours". Critics cite it as "haze" (the locked overlay preview was tuned against it on 2026-12-01).
+
+### 2026-11-30
+
+**FV-08 · 2026-11-30 · direction · the whole frontoffice**
+- **Words:** "gostava de trabalhar contigo no design das nossas paginas em frontend. eu diria que as unicas paginas que estão de acordo com o estilo que queremos estão em paginas como financials, fundamentals, home page ... [two images] . pelo menos em cores e organizacao. no geral precisamos de trabalhar imenso em melhorar o nosso website. como paginas como watchlist [image] que estão a usar coisas antigas e precisa de um design mais interessante. [image] nem vamos falar das tabs que temos que nem fazem sentido, tipo community nem é uma feature que temos nem está em desenvolvimento.... investiga sobre o assunto. precisamos de elevar a qualidade do nossso webstite"
+- **Images:** the Financials and Fundamentals tabs (good), the old watchlist and the account menu with a Community tile (bad).
+- **Gist:** the company tabs, the homepage and the Rankings header are the target style; everything else is old; Community does not exist.
+- **Changed:** the wave-1 brief named those exemplars; Community was deleted (D1).
+- **Rule:** new pages start from the company-tab, homepage and Rankings exemplars ([visual references](visual-references.md)).
+
+**FV-09 · 2026-11-30 · direction · process**
+- **Words:** "precisamos de mudar compeltamente a versao antiga. tipo mudar para a nova completamente e apagar a antiga. https://www.vesconte.com/markets/network também precisa de rework mas é outro tipo de rework por isso nao tocava nesse para já. mas o resto gostava que tu como agente orchestrador arranjasses vários subagentes com skills de design e profissionais em design para trabalhar nas mudanças. acho que a ideia depois seria eu poder ver visualmente aqui localmente antes de criarmos os prs e metermos o ci a correr. ver localmente ou por screenshots"
+- **Gist:** replace the old UI completely and delete it; leave `/markets/network` for a separate rework; the orchestrator runs several design subagents; he reviews visually before any PR or CI run.
+- **Rule:** delete, don't keep beside; visual review before PR (playbook, "The loop").
+
+**FV-10 · 2026-11-30 · rejected · wave 1 (states, `/markets`, `/screener`, navigation, personal area)**
+- **Words:** "em relação a [the old `/screener` capture], eu gostava que as nossas paginas de erro e warnings e isso tudo fossem oficialmente aqueles pop ups que criámos. não consigo encontrar mas sei que existem diferentes variações e tal. outra coisa que reparei na maior parte das paginas que criaste, tem todas muito texto longo. não percebo o porque? ttipo uma pessoa vê isso e pensa automaticamente em slop website. um website é suposto ter design, ser fluido,... os teus agentes não devem ter as skills necessários para o trabalho profundo que queremos. faz uma investigação nisso"
+- **Gist:** every error, warning and empty state must be the existing PromptPanel pop-ups; long text reads as a "slop website"; the agents lack the skills.
+- **Changed:** four research tracks ([research](research/README.md)); PromptPanel became the only state pattern with `dialog`, `page` and `inline` surfaces; all state copy moved to `lib/state-copy.ts`; the site-wide copy lint; the wave-1 branches were never pushed (PR #154).
+- **Rule:** `design-system.md`, "States" and "Copy"; `tests/site-copy-lint.test.ts`. Rejected examples for critics: "Signal monitoring is moving onto the scorecard readings rather than being bolted onto the old screener. Until it is worth reading, this page shows no numbers we do not stand behind."
+
+**FV-11 · 2026-11-30 · direction · agent capability**
+- **Words:** "pede para fazer investigação de skills, de templates,... a ideia é aprenderem e se tornarem os mais profissional que existe em design de websites, human behavior para produto, estudo de produto,...."
+- **Gist:** research skills and templates so the agents become the most professional in web design, human behaviour for product and product study.
+- **Changed:** the four reports in [research/](research/README.md).
+
+**FV-12 · 2026-11-30 · accepted, with a question · budgets, skills, reference libraries**
+- **Words:** "aprovo os limites e as skills. em relação a mobbin ou refero... tipo o mobbin ou refero... não sei se estou disposto a pagar algo que nem sei o que é. investiga melhor isso. vale mesmo a pena pagar por isso? sassframe ou outros que seja gratis poderão ser melhores? ou aliás pensa no que esses websites fazem extamente e se precisamos mesmo do que eles fazem e não de outras coisas que eles fazem"
+- **Gist:** approves the copy budgets and the three skills; doubts paying for Mobbin or Refero and asks what they actually do and whether we need it.
+- **Changed:** the budgets entered `design-system.md` as starting values to tune; `vesconte-ui-builder`, `-writer` and `-critic` went to the catalog (finance-adaptive-agents PR #26); the paid libraries were not bought ([decision](research/reference-libraries-decision.md)).
+- **Rule:** `design-system.md`, "Copy" (approved 2026-11-30).
+
+**FV-13 · 2026-11-30 · accepted · state foundation and reference board**
+- **Words:** "concordo contigo em tudo"
+- **Gist:** agrees with every recommendation in the state-foundation review: the watchlist star dialogs take the short catalog copy (replacing copy he had approved earlier); `BeingBuilt` stays only for research data that has not arrived; the new catalog copy is approved; wide `inline` blocks centre their words in a reading column; a free reference board replaces a paid library.
+- **Changed:** PR #154 (states foundation), PR #155 ([reference board](reference-board.md)).
+- **Rule:** `design-system.md`, "States" (the `BeingBuilt` paragraph, the star dialogs, `inline` width); the "Empty" status label.
+
+### 2026-12-01
+
+**FV-14 · 2026-12-01 · rejected · watchlist round 2 and the locked ranking**
+- **Words:** "é assim... o watchlist ficou muito mais feio. tipo tiraste coisas como [the round-1 segmented sort] e [the round-1 dot-strip chart] que tornam o design muito mais engraçado. tipo em termos do que tem que estar lá está lá mas está tao boring... tipo um watchlist é suposto me dar certas imformações, né? tens que pensar quais sao e como as posso ver. por exemplo o grafico da segunda imagem, em termos de imformação é basicamente inutil porque é muito confuso mas pode-se pensar em algo que seja semelhante e consiga transmitir bem a imformação. tipo nao basta simplesmente reduzirmos o texto. ao reduzirmos o texto conseguimos concentrar os pontos de visualizacao e criar algo mais focado. mas algo que ocupa espaço e continua a dar a mesma quantidade se nao mais imformação sao graficos e imagens. têm que pensar como ir para além do básico."
+  "em relação aos picks bloqueados nao percebo porque é que está a usar um método diferente do que tinhamos dito que era o oficial [the locked ranking drawn as a plain inline card]. se nao tens a variante que queres, cria mais variantes. tipo nao tem que ser sempre em pop up. é só engraçado usar esse formato porque a imagem é sempre engraçada e bonita de se ver. possivelmente até diria que podia fingir que tem coisas escritas nos picks mas estão a baço porque temos o "pop up" por cima. ou outra ideia. só no sentido de enriquecermos o website visualmente em vez de ser tudo tão blank. mas aviso se fores para fazer isso, não podemos de todo chamar a api para este tipo de casos. não queremos tornar num exploit que as pessoas manipulam o javascript para poder ver o que está por trás e tal."
+- **Gist:** the round-2 watchlist has the right content but is boring: it lost the sort control and the chart; a confusing chart should be redesigned, not removed; less text should focus the eye, and charts and images should fill the space. The locked ranking must use PromptPanel: create a variant (for example, the panel over blurred made-up rows), and never call the API for the picture.
+- **Changed:** watchlist round 3 with two directions, A "Profiles" (a rose per company, a strip per dimension) chosen; the PromptPanel `overlay` surface over a fake, client-generated ranking, with canary leak tests; the `inline` surface kept a compact constellation band; the builder, writer and critic skills gained the reader-questions, information-inventory and locked-preview rules (finance-adaptive-agents PR #27).
+- **Rule:** `design-system.md`, "States" ("no state is a plain card", the `overlay` surface, "Scoped exception — locked overlay preview"); playbook, "Method" and "Less text is not blank". Calibration: round 2 is the rejected "boring" example; round 1's sort and chart are the liked parts.
+
+**FV-15 · 2026-12-01 · direction · header menu backdrop**
+- **Words:** "aproveito para lançar um tema já agora. em [the account-menu capture, open over a blank test page], temos o header e dpeois está tudo a branco. o que está a branco nao deveria estar a branco. deveria ser a pagina onde estavamos mas a baço. estilo transição que quando clicamos para expandir coisas nesse header, o resto nao interessa e fica a baço"
+  "e nao é simplesmente escurecida do tipo tudo igual, devia ser em forma de gradiente de cima para baixo, do tipo onde temos o header naao nos interessa o fundo entao fica mais escurecido. o gradiente acho que é daqueles casos que melhora o design mas tem que ser feito de forma discreta de forma a que só notas se tiveres a prestar atençao, e nao ser marcante para os olhos de forma a achar estranho para quem vê"
+- **Gist:** behind an open header menu, the page should stay visible, blurred, as a transition; the dim is a top-to-bottom gradient, darkest by the header, so discreet you notice it only if you look.
+- **Changed:** `.site-header__backdrop`; the critic measured the dark theme as too strong and it was retuned; canvases pause while a menu is open; weak devices drop the blur.
+- **Rule:** `design-system.md`, "Scoped exception — header menu backdrop" (values there). Capture effects over a real page.
+
+**FV-16 · 2026-12-01 · direction · alerts and account pages**
+- **Words:** "gostava que se tiveres tempo e tal também dessem uma vista de olhos na pagina de alertas e desenhassem como deverá ficar para o futuro. e também a pagina de manage account. ambas estão muito más e precisam de complete overall"
+- **Gist:** redesign `/models/alerts` and "Manage account" from scratch; both are very bad.
+- **Changed:** the alerts inbox (timeline by day, tone in ink shapes, a 30-day chart, a card per source); `/account` inside the site with our own tabs and a PromptPanel invite on the Free plan.
+
+**FV-17 · 2026-12-01 · accepted · the integrated wave**
+- **Words:** "está bastante bom. posso dar nitpicking de algumas coisas mas em geral está bastante bom e diria queu está pronto para fazermos pr e metermos merge para depois passarmos para outras tópicos e páginas"
+- **Gist:** the integrated wave (states with the overlay, navigation and backdrop, watchlist A, account, alerts) is good and ready for PR and merge; nitpicks to follow.
+- **Changed:** PR #156, merged 2026-12-01 (`4961415`).
+- **Rule:** the whole of [`design-system.md`](design-system.md) as of `4961415`. Calibration: the final contact sheet is the accepted example for Operate screens. The orchestrator calls listed below were part of what he accepted; account deletion stayed open.
+
+**FV-18 · 2026-12-01 · accepted, with a mandate · after testing the shipped wave**
+- **Words:** "testei e honestamente está muito fixe. há coisas que podem ainda melhorar para além do que está em aberto que dizes. quero levantar o team das skills outra vez. skills ou outras coisas como prompts ou outros. design é daqueles fields que é muito dificil para agentes acertarem e de melhorarem. acho que estamos num otimo caminho na ideia dos agentes conseguirem fazer um bom trabalho, mas certamente conseguirao fazer melhor e vamos continuar a testar e tentar melhorar com o trabalho que nos falta fazer em paginas. isto para dizer que preciso que este tipo de knowledge e até aprendizagem de conseguir melhorar são coisas que tem que ficar muito bem documentadas e registadas. tipo num futuro posso estar a falar com outro agente para fazer uma pagina nova, eu nao quero ter que começar do inicio em algo que requer muita dificuldade para agentes de compreender o "abstrato", o que os humanos gostam de ver/sentir"
+- **Gist:** tested it, it is really good, and it can still improve. Design is very hard for agents; this knowledge and the way we learned it must be documented so a future agent building a new page does not start from zero.
+- **Changed:** this file, [`playbook.md`](playbook.md), [`research/`](research/README.md), the `AGENTS.md` rule, and a catalog round for the skills plus `vesconte-ui-orchestrator`.
+- **Rule:** read the playbook and this file before any UI work; append every verdict the same day.
+
+## Orchestrator calls
+
+Taken by the orchestrator under the founder's delegation, recorded so nobody mistakes them for his verdicts. Everything here shipped in PR #156, which he accepted as a whole (FV-17); none was confirmed individually. Change one by asking him, then record his answer as a verdict.
+
+**2026-11-30**
+- **D1–D5, information architecture.** Community deleted. One "Today": the header's market menu; `/dashboard` redirects to the watchlist and its sub-navigation is gone. "Alerts" points to `/models/alerts`. `/dashboard/research` lists saved AI research. The account menu has four destinations (Watchlist, Research, Alerts, Model Lab), each with a short line.
+- **Status labels.** "Being built" only for a whole feature no reader has yet; "Empty" for data empty for this reader or query (`design-system.md`, "States").
+- **The atlas Pro control** opens a PromptPanel dialog; the 30/11 state rule supersedes the October prototype's upsell card.
+- **Unavailable chart indicators** are disabled controls with their reason in the tooltip, not a panel inside the chart.
+
+**2026-12-01**
+- **The company Signals tab is hidden** until signals are published, and returns by itself when they are (critic's proposal, put to the founder, not answered individually).
+- **404 is an `error`** labelled "Not found", in red: the hourglass of `empty` would promise the page is coming.
+- **Correlation is a direct link** to the network. Pairs, Sectors and Signals left the header and stay in the footer, the homepage and `/product`.
+- **Ranking states are owned by the states unit.** Signed out and locked: [See plans] [Sign in] with "Weekly picks stay free."; one term, "ranking".
+- **Watchlist direction A** over B (the critic's recommendation; B is in Git history at `481d47a`). The pinned panel stays, with the small-phone rule; desktop research links appear on hover and focus. One extra fix round, beyond the two-round limit, for phones under 380 px.
+- **Account.** Clerk keeps Profile and Security inside our own tabs; no direct upgrade while `/pricing` has no checkout; "Pro has no checkout yet." dropped; Lab credits only where the Lab is open; signed-in account specs are opt-in.
+- **Alerts.** Tone uses the contract's words (OK, Warning, Problem) in ink shapes with a legend line; the per-alert threshold is hidden until the backend stores the one in force; the "why" line is always visible, at most 14 words (it wraps to two lines on phones, accepted by the critic).
+- **Backdrop.** Dark dim retuned to the lighter values now in `design-system.md`; Today and account tiles compact, with a static glyph; the blur drops only after two slow openings; animated canvases pause while a menu is open, except the homepage's (reserved path).
+- **The `overlay` surface stays rankings-only** for now; the expanded chart's events notice drops the constellation band; the overlay is short enough to keep the ranking disclosure in the first viewport at 1440 × 900.
+
+**Still open for the founder:** self-serve account deletion; a dash for missing values (playbook, "Known inconsistencies"); whether the homepage adopts the backdrop's canvas pause; whether CI gets a signed-in test user with guaranteed cleanup.
+
+## Calibration set
+
+For critics: compare a new screen with these before judging it. The captures are local station evidence under `artifacts/` and may be gone; the PRs and the descriptions above are the durable record.
+
+| Kind | Screen | Founder's reason | Local evidence |
+| --- | --- | --- | --- |
+| Accepted | Company Financials and Fundamentals tabs, homepage, Rankings header | The target style, "em cores e organizacao" (FV-08) | The live site |
+| Accepted | The integrated wave: watchlist A, locked ranking overlay, Today menu with backdrop, alerts, account | "está bastante bom", "honestamente está muito fixe" (FV-17, FV-18) | `artifacts/finance-frontoffice-redesign-integration-r1b-99a63af5/redesign-final/` |
+| Rejected | Wave 1: `/screener`, `/markets`, `/signals`, the personal area | Long text, "slop website", invented states (FV-10) | `artifacts/finance-frontoffice-redesign-states-c43deac0/`, `…-redesign-nav-bdbfd997/`, `…-redesign-personal-ba7278f4/` |
+| Rejected | Watchlist round 2 | "está tao boring": sort and chart lost (FV-14) | `artifacts/finance-frontoffice-redesign-personal-r2-polish-233a3562/` |
+| Rejected | Locked ranking as a plain card | Not the official pattern; "cria mais variantes" (FV-14) | `artifacts/finance-frontoffice-redesign-states-r2-fix2-bbe2ac0b/` |
+| Adjusted | Fundamentals with background washes | Washes read as haze (FV-07) | Not preserved |

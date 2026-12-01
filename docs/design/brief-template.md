@@ -1,45 +1,98 @@
-# Design Brief: <Feature>
+# Design brief: <unit or page>
+
+One brief per unit of work, written by the orchestrator before any building. Copy this file into the task notes, fill every line, or write "n/a" with a reason. Shared rules for a whole wave can sit in one common brief that each unit brief points to. Derived from the 2026-11-30 and 2026-12-01 redesign briefs: round 1 was rejected, and the rounds that passed added the reader-question, inventory, ownership and evidence sections below. Method: [`playbook.md`](playbook.md).
+
+## Founder intent
+
+- His words, verbatim, in the original language, with the date:
+- Screens he named as good or bad (route, capture or exemplar):
+- Verdicts in [`founder-verdicts.md`](founder-verdicts.md) that bind this work (FV numbers):
+- Existing plan or spec read in full (Linear, Notion, repo), and what it constrains:
 
 ## Outcome
 
-- Objective:
+- Mode: Operate / Read / Persuade (Persuade is the homepage hero only):
+- The screen's one job, in one line:
 - Audience and context:
-- User decision or task improved:
-- Success signal:
+- Primary action:
+- Success signal (what the founder must see on the contact sheet):
 
-## Required inputs
+## Reader questions and visual answers
 
-- Mandatory content/data:
-- Existing route/components to preserve:
-- API contracts and source states:
-- Brand/product constraints:
+| # | Reader question | Data that answers it (verified contract and field) | Visual encoding | In the first viewport? |
+| --- | --- | --- | --- | --- |
+| 1 |  |  |  |  |
 
-## Direction
+At least one visual per question. Position and length before colour; colour for category or direction only. A question answered only by text or a plain table is a gap to solve, not a design.
 
-- Preferences:
-- Decisions open to the designer:
-- Approved visual references and transformed principles:
-- Interactions and motion purpose:
-- Density and information hierarchy:
+## The current screen
 
-## States and responsive behavior
+| Fact, chart, image or control on `origin/main` | Keep · replace with (name it) · drop (why) |
+| --- | --- |
+|  |  |
 
-- Default/success:
-- Loading/empty/error/timeout/offline/unauthorized:
-- Keyboard, focus, touch, and reduced motion:
-- Mobile small / mobile / tablet / laptop / desktop / wide desktop:
-- Long content, localization, and zoom considerations:
+Nothing is lost without a better replacement (FV-14).
+
+## Inputs
+
+- Verified contracts (backend `docs/api-contract.json`, `docs/openapi.json`) and their states:
+- Data we would like but no contract serves (record a gap; design without it; never derive or invent it):
+- Exemplars to study, code and CSS module (see [`visual-references.md`](visual-references.md)):
+- Reference-board entries that apply: id, the principle borrowed, what is left out ([`reference-board.md`](reference-board.md)):
+- Routes, components and behaviour to preserve:
+
+## Reuse ladder
+
+For every new component, variant or style, one line per step: native element → `components/ui` primitive → an exemplar → a composition of existing pieces → a variant → a new pattern, and why each earlier step fails. A new pattern needs the founder's approval. A state with no fitting PromptPanel surface gets a new PromptPanel variant, recorded in `design-system.md`; never a plain card.
+
+## States
+
+| State | PromptPanel status and surface, or `BeingBuilt` | `lib/state-copy.ts` id |
+| --- | --- | --- |
+| Loading | Skeleton in the content's shape | n/a |
+| Error |  |  |
+| Empty |  |  |
+| Filtered to nothing |  |  |
+| Locked or invite |  |  |
+| Partial, stale, missing value |  |  |
+
+Render order loading → error → empty → content. A missing value is never 0. A locked block with a picture uses made-up data generated client-side, never requested for that reader: say how it is generated and which test proves nothing real reaches the browser.
+
+## Copy
+
+- Budgets and banned phrases: `design-system.md`, "Copy" (cite; do not restate).
+- Copy deck: every visible string with its word count, filled before building.
+
+## Ownership
+
+- Files this unit owns:
+- Files it must not touch (other units, reserved paths in `vesconte work list`):
+- Shared components touched this wave and their single owner:
+
+## Responsive, input and themes
+
+- Phones 320×568, 360×640, 375×667 and 390×844 (all four for anything sticky, pinned or fixed); tablet; 1440×900; wide:
+- Light and dark, both designed; reduced motion; forced colours:
+- Keyboard, including where focus returns after a dialog closes or a selection clears; touch targets at least 24 px, 44 preferred:
+- Effects captured over a real page (company page, ranking), not a blank test page:
+
+## Evidence and process
+
+- Station: claim a key, work in a managed task, commit often. No push, no PR, until the founder has approved the screens.
+- Captures: before (`origin/main`) and after, 1440×900 and 390×844, light and dark, every forced state, into `$VESCONTE_ARTIFACTS/<wave>/<unit>/`, `chmod go-w`. No IP addresses, cities or real accounts in any capture.
+- Word count of the first viewport for each screen.
+- Notes beside the captures: mode, job, reader questions, inventory, reuse ladder, states.
+- Checks: `npm run verify` with the copy lint at zero for touched files; the relevant Playwright specs, none skipped without a reason; overflow 0 at 320 px; no console errors.
+- Record progress on the key: branch, head SHA, capture paths, next action "independent critique, then founder review". Do not self-certify.
 
 ## Acceptance
 
 - Functional criteria:
 - Visual criteria:
-- Accessibility/performance criteria:
-- Browser evidence required:
+- Accessibility and performance criteria:
 - Tests and commands:
 
 ## Non-goals
 
 - Out of scope:
-- Protected files/behaviors:
-- Deferred decisions:
+- Deferred decisions, and who owns each:
