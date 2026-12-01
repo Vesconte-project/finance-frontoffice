@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { usePathname } from 'next/navigation'
 import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
 import { applyBackdropMode, watchBackdropCost } from '@/components/header-menu/backdrop-cost'
+import { setHeaderMenuOpen } from '@/components/header-menu/menu-open-signal'
 
 /* Matches the panel's own max-height transition, so the last menu stays mounted
    while it collapses. */
@@ -97,13 +98,13 @@ export function useHeaderDisclosure<T extends DisclosureMenu>({
   // scroll lock. The page is only locked where the panel covers most of it.
   useEffect(() => {
     const root = document.documentElement
-    root.classList.toggle('has-header-menu', !!openKey)
+    setHeaderMenuOpen(!!openKey)
     if (!openKey) return
     const stopWatching = watchBackdropCost(root)
     const release = window.matchMedia(COMPACT_QUERY).matches ? runtime.acquireLock() : null
     return () => {
       stopWatching()
-      root.classList.remove('has-header-menu')
+      setHeaderMenuOpen(false)
       release?.()
     }
   }, [openKey, runtime])

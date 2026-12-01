@@ -141,6 +141,7 @@ test.describe('signed in', () => {
             const tile = panel.getByRole('link', { name: label, exact: true })
             await expect(tile).toHaveAttribute('href', href)
             await expect(tile.locator('[data-tile-description]')).not.toBeEmpty()
+            await expect(tile.locator('.site-header__tile-glyph svg')).toBeVisible()
           }
           await expect(panel.getByText('Community')).toHaveCount(0)
           await expect(panel.locator('[data-account-identity]')).toHaveText(email)
@@ -209,6 +210,20 @@ test.describe('signed in', () => {
         })
         expect(fits).toBe(true)
         expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+        // The email breaks before its @ or ends in an ellipsis, never inside a word,
+        // and the full address stays readable.
+        const identity = panel.locator('[data-account-identity]')
+        await expect(identity).toHaveText(email)
+        await expect(identity).toHaveAttribute('title', email)
+        const parts = await identity.locator('.site-header__tile-identity-part').evaluateAll((nodes) => nodes.map((node) => {
+          const style = getComputedStyle(node)
+          return { lines: Math.round(node.getBoundingClientRect().height / parseFloat(style.lineHeight)), right: node.getBoundingClientRect().right }
+        }))
+        const card = await panel.locator('.site-header__tile--text').boundingBox()
+        for (const part of parts) {
+          expect(part.lines).toBe(1)
+          expect(part.right).toBeLessThanOrEqual(card!.x + card!.width)
+        }
       }
     })
   }
@@ -275,6 +290,60 @@ test.describe('signed out', () => {
       })
     }
   }
+
+  for (const viewport of VIEWPORTS) {
+    test(`Today's destinations are compact rows with a mark and a line, ${viewport.name}`, async ({ page }) => {
+      test.skip(!after, 'Compact Today tiles are new.')
+      await prepare(page, viewport, 'light')
+      await page.goto('/picks/weekly')
+      await hideDevOverlay(page)
+      await signedOutHeader(page)
+      const panel = await openMenu(page, 'Today')
+      const tiles = panel.locator('[data-menu-tile]')
+      await expect(tiles).toHaveCount(5)
+      for (const label of ['Long term', 'Income', 'Short term', 'This week', 'Calendar']) {
+        const tile = panel.getByRole('link', { name: label, exact: true })
+        await expect(tile.locator('.site-header__tile-glyph svg')).toBeVisible()
+        const line = await tile.locator('[data-tile-description]').innerText()
+        expect(line.trim().split(/\s+/).length).toBeLessThanOrEqual(4)
+      }
+      // No empty art box: every row is short, and on desktop they pair beside the intro.
+      const heights = await tiles.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height))
+      for (const height of heights) expect(height).toBeLessThanOrEqual(96)
+      if (viewport.name === 'desktop') {
+        const card = await panel.locator('.site-header__tile--text').boundingBox()
+        const last = await tiles.last().boundingBox()
+        expect(Math.abs(last!.y + last!.height - (card!.y + card!.height))).toBeLessThanOrEqual(2)
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+    })
+  }
+
+  test('tabbing past the last destination closes the menu', async ({ page }) => {
+    test.skip(!after, 'Closing on focus leaving the header is new.')
+    await prepare(page, VIEWPORTS[0], 'light')
+    await page.goto('/picks/weekly')
+    await hideDevOverlay(page)
+    await signedOutHeader(page)
+    const trigger = page.locator('.site-header').getByRole('button', { name: 'Today' })
+    await trigger.focus()
+    await page.keyboard.press('Enter')
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    const panel = page.locator('#site-header-menu')
+    // A keyboard opening lands on the first destination (View).
+    await expect(panel.getByRole('link', { name: 'View' })).toBeFocused()
+    const stops = await panel.locator('a[href], button:not([disabled])').count()
+    // Shift+Tab back to the trigger stays inside the header: still open.
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Tab')
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    for (let index = 1; index < stops; index += 1) await page.keyboard.press('Tab')
+    await expect(panel.getByRole('link', { name: 'Calendar', exact: true })).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    await expect(panel).toHaveAttribute('aria-hidden', 'true')
+    expect(await page.evaluate(() => !document.activeElement?.closest('[data-site-header-row]'))).toBe(true)
+  })
 
   // The search column narrows below 1100px; the long placeholder was cut off there.
   for (const [width, placeholder] of [[820, 'Search tickers'], [1024, 'Search tickers'], [1440, 'Search tickers or companies']] as const) {

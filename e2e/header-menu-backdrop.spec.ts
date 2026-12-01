@@ -212,29 +212,69 @@ test.describe('signed out', () => {
     await expectClosedBackdrop(page)
   })
 
-  test('a device that cannot keep up gets the dim without the blur', async ({ page }) => {
-    test.skip(!after, 'The backdrop is new.')
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await visit(page, '/picks/weekly')
-    await page.evaluate(() => { document.documentElement.dataset.headerBackdrop = 'dim' })
-    await openToday(page)
-    const style = await backdropStyle(page)
-    expect(style.opacity).toBe(1)
-    expect(style.backgroundImage).toContain('linear-gradient')
-    expect(style.backdropFilter).toBe('none')
-    await shot(page, 'ranking-today-desktop-light-dim-only')
-  })
+  for (const colorScheme of SCHEMES) {
+    test(`a device that cannot keep up gets the dim without the blur, ${colorScheme}`, async ({ page }) => {
+      test.skip(!after, 'The backdrop is new.')
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+      await page.setViewportSize({ width: 1440, height: 900 })
+      for (const target of PAGES) {
+        await visit(page, target.path)
+        await page.evaluate(() => { document.documentElement.dataset.headerBackdrop = 'dim' })
+        await openToday(page)
+        const style = await backdropStyle(page)
+        expect(style.opacity).toBe(1)
+        expect(style.backgroundImage).toContain('linear-gradient')
+        expect(style.backdropFilter).toBe('none')
+        await shot(page, `${target.name}-today-desktop-${colorScheme}-dim-only`)
+        await page.keyboard.press('Escape')
+      }
+    })
+  }
 
-  test('a device that drops frames while the menu opens keeps the dim and loses the blur', async ({ page }) => {
+  // A canvas animating under the blur would be blurred again on every frame: it pauses instead.
+  for (const target of [{ name: 'ranking', path: '/picks/weekly' }, { name: 'home', path: '/' }] as const) {
+    test(`the ${target.name} canvas pauses under an open menu and resumes after`, async ({ page }) => {
+      test.skip(!after, 'The pause is new.')
+      await page.addInitScript(() => {
+        const w = window as unknown as { __draws: number }
+        w.__draws = 0
+        for (const proto of [window.CanvasRenderingContext2D?.prototype, window.WebGLRenderingContext?.prototype] as unknown as Record<string, unknown>[]) {
+          const method = proto && ('clearRect' in proto ? 'clearRect' : 'clear')
+          const original = proto?.[method]
+          if (!proto || typeof original !== 'function') continue
+          proto[method] = function (this: unknown, ...args: unknown[]) {
+            w.__draws += 1
+            return (original as (...a: unknown[]) => unknown).apply(this, args)
+          }
+        }
+      })
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+      await visit(page, target.path)
+      await page.waitForTimeout(2500)
+      const drawsOver = async (ms: number) => {
+        const start = await page.evaluate(() => (window as unknown as { __draws: number }).__draws)
+        await page.waitForTimeout(ms)
+        return (await page.evaluate(() => (window as unknown as { __draws: number }).__draws)) - start
+      }
+      expect(await drawsOver(800)).toBeGreaterThan(3)
+      const trigger = await openToday(page)
+      expect(await drawsOver(800)).toBeLessThanOrEqual(1)
+      await page.keyboard.press('Escape')
+      await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+      expect(await drawsOver(800)).toBeGreaterThan(3)
+    })
+  }
+
+  test('a device that drops frames on two openings keeps the dim and loses the blur', async ({ page }) => {
     test.skip(!after, 'The backdrop is new.')
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await visit(page, '/picks/weekly', { pinBlur: false })
-    await page.evaluate(() => {
-      delete document.documentElement.dataset.headerBackdrop
-      // Every frame for the next second takes 40ms: a device at 25 fps.
-      const until = performance.now() + 1000
+    const mode = () => page.evaluate(() => document.documentElement.dataset.headerBackdrop ?? null)
+    const slowSecond = () => page.evaluate(() => {
+      // Every frame for the next 1.5 s takes 40ms: a device at 25 fps.
+      const until = performance.now() + 1500
       const busy = () => {
         const end = performance.now() + 40
         while (performance.now() < end) { /* hold the frame */ }
@@ -242,80 +282,143 @@ test.describe('signed out', () => {
       }
       requestAnimationFrame(busy)
     })
-    await page.locator('.site-header').getByRole('button', { name: 'Today' }).click()
-    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.headerBackdrop ?? null)).toBe('dim')
+    await page.evaluate(() => {
+      delete document.documentElement.dataset.headerBackdrop
+      try { sessionStorage.clear() } catch {}
+    })
+    const trigger = page.locator('.site-header').getByRole('button', { name: 'Today' })
+
+    // One slow opening is a hiccup: the blur stays.
+    await slowSecond()
+    await trigger.click()
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem('vesconte:header-backdrop-slow'))).toBe('1')
+    expect(await mode()).toBeNull()
+    expect((await backdropStyle(page)).backdropFilter).toContain('blur(')
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(1600)
+
+    // The second drops it.
+    await slowSecond()
+    await trigger.click()
+    await expect.poll(mode).toBe('dim')
     expect((await backdropStyle(page)).backdropFilter).toBe('none')
     await page.keyboard.press('Escape')
     // The verdict holds for the session: the next page starts on the dim.
     await page.reload()
-    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.headerBackdrop ?? null)).toBe('dim')
+    await expect.poll(mode).toBe('dim')
   })
 
   /*
-   * What the blur costs on a long page: frame intervals while the menu opens,
-   * blurred against dim-only, at normal speed and with the CPU slowed 4x.
-   * Software compositing in headless Chromium makes this an upper bound.
+   * What the blur costs: frame intervals while Today opens, blurred against
+   * dim-only, at normal speed and with the CPU slowed 4x, on a long company
+   * page and on the pages with a canvas animating under the menu (the homepage
+   * constellation, the correlation atlas). Canvas draws per second tell whether
+   * the canvas keeps animating under the open menu. Software compositing in
+   * headless Chromium makes these upper bounds.
    */
-  test('backdrop cost on a long page', async ({ page }) => {
-    test.skip(!capture, 'Capture only.')
-    test.setTimeout(180_000)
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await page.emulateMedia({ reducedMotion: 'no-preference' })
-    await visit(page, '/stocks/QAM', { pinBlur: false })
-    await page.mouse.wheel(0, 1400)
-    await page.waitForTimeout(600)
-    await page.mouse.wheel(0, -60)
-    await page.waitForTimeout(800)
-    const cdp = await page.context().newCDPSession(page)
-    const trigger = page.locator('.site-header').getByRole('button', { name: 'Today' })
-    const results: Record<string, unknown>[] = []
-    for (const rate of [1, 4]) {
-      await cdp.send('Emulation.setCPUThrottlingRate', { rate })
-      for (const mode of ['blur', 'dim'] as const) {
-        const intervals: number[] = []
-        let downgraded = 0
-        for (let run = 0; run < 4; run += 1) {
-          await page.evaluate((dim) => {
-            try { sessionStorage.removeItem('vesconte:header-backdrop') } catch {}
-            if (dim) document.documentElement.dataset.headerBackdrop = 'dim'
-            else delete document.documentElement.dataset.headerBackdrop
-            const w = window as unknown as { __frames: number[] }
-            w.__frames = []
-            let last = 0
-            const until = performance.now() + 700
-            const tick = (now: number) => {
-              if (last) w.__frames.push(now - last)
-              last = now
-              if (now < until) requestAnimationFrame(tick)
-            }
-            requestAnimationFrame(tick)
-          }, mode === 'dim')
-          await trigger.click()
-          await page.waitForTimeout(900)
-          const frames = await page.evaluate(() => (window as unknown as { __frames: number[] }).__frames)
-          intervals.push(...frames.slice(1))
-          if (mode === 'blur' && await page.evaluate(() => document.documentElement.dataset.headerBackdrop === 'dim')) downgraded += 1
-          await page.keyboard.press('Escape')
-          await page.waitForTimeout(500)
+  const COST_PAGES = [
+    { name: 'company-scrolled', path: '/stocks/QAM', scroll: 1400 },
+    { name: 'company-top', path: '/stocks/QAM', scroll: 0 },
+    { name: 'ranking', path: '/picks/weekly', scroll: 0 },
+    { name: 'atlas', path: '/markets/network', scroll: 0 },
+    { name: 'home', path: '/', scroll: 0 },
+  ] as const
+  for (const target of COST_PAGES) {
+    test(`backdrop cost, ${target.name}`, async ({ page }) => {
+      test.skip(!capture, 'Capture only.')
+      test.setTimeout(240_000)
+      await page.addInitScript(() => {
+        const w = window as unknown as { __canvasDraws: number }
+        w.__canvasDraws = 0
+        const count = (proto: { prototype: object } | undefined, method: string) => {
+          const target = proto?.prototype as Record<string, unknown> | undefined
+          const original = target?.[method]
+          if (!target || typeof original !== 'function') return
+          target[method] = function (this: unknown, ...args: unknown[]) {
+            w.__canvasDraws += 1
+            return (original as (...a: unknown[]) => unknown).apply(this, args)
+          }
         }
-        const sorted = [...intervals].sort((a, b) => a - b)
-        const mean = intervals.reduce((sum, value) => sum + value, 0) / intervals.length
-        results.push({
-          cpuSlowdown: rate,
-          mode,
-          frames: intervals.length,
-          meanMs: Number(mean.toFixed(1)),
-          p95Ms: Number(sorted[Math.floor(sorted.length * 0.95)].toFixed(1)),
-          maxMs: Number(sorted[sorted.length - 1].toFixed(1)),
-          over25ms: intervals.filter((value) => value > 25).length,
-          downgradedToDim: downgraded,
-        })
+        count(window.CanvasRenderingContext2D, 'clearRect')
+        count(window.WebGLRenderingContext, 'clear')
+        count(window.WebGL2RenderingContext, 'clear')
+      })
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+      await visit(page, target.path, { pinBlur: false })
+      await page.waitForTimeout(2500)
+      if (target.scroll) {
+        await page.mouse.wheel(0, target.scroll)
+        await page.waitForTimeout(600)
+        await page.mouse.wheel(0, -60)
+        await page.waitForTimeout(800)
       }
-    }
-    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
-    mkdirSync(directory, { recursive: true })
-    writeFileSync(join(directory, 'backdrop-cost.json'), JSON.stringify(results, null, 2))
-  })
+      const cdp = await page.context().newCDPSession(page)
+      const trigger = page.locator('.site-header').getByRole('button', { name: 'Today' })
+      const results: Record<string, unknown>[] = []
+      for (const rate of [1, 4]) {
+        await cdp.send('Emulation.setCPUThrottlingRate', { rate })
+        for (const mode of ['blur', 'dim'] as const) {
+          const intervals: number[] = []
+          const drawsPerSecond: number[] = []
+          for (let run = 0; run < 4; run += 1) {
+            await page.evaluate((dim) => {
+              try { sessionStorage.clear() } catch {}
+              // Pinned, so the frame watch does not switch modes mid-measurement.
+              document.documentElement.dataset.headerBackdrop = dim ? 'dim' : 'blur'
+              const w = window as unknown as { __frames: number[]; __canvasDraws: number; __drawsAtOpen: number }
+              w.__frames = []
+              w.__drawsAtOpen = w.__canvasDraws
+              let last = 0
+              const until = performance.now() + 1000
+              const tick = (now: number) => {
+                if (last) w.__frames.push(now - last)
+                last = now
+                if (now < until) requestAnimationFrame(tick)
+              }
+              requestAnimationFrame(tick)
+            }, mode === 'dim')
+            await trigger.click()
+            await page.waitForTimeout(1200)
+            const sample = await page.evaluate(() => {
+              const w = window as unknown as { __frames: number[]; __canvasDraws: number; __drawsAtOpen: number }
+              const elapsed = w.__frames.reduce((sum, value) => sum + value, 0)
+              return { frames: w.__frames, draws: w.__canvasDraws - w.__drawsAtOpen, elapsed }
+            })
+            intervals.push(...sample.frames.slice(1))
+            drawsPerSecond.push(sample.draws / Math.max(1, sample.elapsed / 1000) )
+            await page.keyboard.press('Escape')
+            await page.waitForTimeout(500)
+          }
+          const sorted = [...intervals].sort((a, b) => a - b)
+          const mean = intervals.reduce((sum, value) => sum + value, 0) / intervals.length
+          results.push({
+            page: target.name,
+            cpuSlowdown: rate,
+            mode,
+            frames: intervals.length,
+            meanMs: Number(mean.toFixed(1)),
+            p95Ms: Number(sorted[Math.floor(sorted.length * 0.95)].toFixed(1)),
+            maxMs: Number(sorted[sorted.length - 1].toFixed(1)),
+            over25ms: intervals.filter((value) => value > 25).length,
+            canvasDrawsPerSecond: Number((drawsPerSecond.reduce((sum, value) => sum + value, 0) / drawsPerSecond.length).toFixed(1)),
+          })
+        }
+      }
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+      // What the page itself does while the menu is open, with no pin: the mode the page chose.
+      await page.evaluate(() => { delete document.documentElement.dataset.headerBackdrop })
+      await trigger.click()
+      await page.waitForTimeout(600)
+      const chosen = await backdropStyle(page)
+      await page.keyboard.press('Escape')
+      mkdirSync(directory, { recursive: true })
+      writeFileSync(
+        join(directory, `backdrop-cost-${target.name}.json`),
+        JSON.stringify({ page: target.path, unpinnedBackdropFilter: chosen.backdropFilter, results }, null, 2)
+      )
+    })
+  }
 
   /*
    * The transition itself, for review: a frame strip sampled from the running

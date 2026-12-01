@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
 import { createUniverse, ensureOwnLinks, projectUniverse, type ProjectedNode } from '@/lib/ticker-universe'
 import { drawUniverseFrame, planCamera, readPalette, viewAt } from '@/lib/universe-flight'
+import { headerMenuOpen, onHeaderMenuChange } from '@/components/header-menu/menu-open-signal'
 import styles from './Rankings.module.css'
 
 /**
@@ -81,7 +82,8 @@ export default function RankingsUniverse({ seed, subject = true }: {
       schedule()
     }
     function schedule() {
-      if (rafId || !visible || document.hidden || reducedMotion) return
+      // Paused under an open header menu, as in a hidden tab (menu-open-signal).
+      if (rafId || !visible || document.hidden || reducedMotion || headerMenuOpen()) return
       rafId = requestAnimationFrame(tick)
     }
 
@@ -91,6 +93,7 @@ export default function RankingsUniverse({ seed, subject = true }: {
     })
     observer.observe(canvas)
     const onVisibility = () => { if (!document.hidden) schedule() }
+    const stopMenuWatch = onHeaderMenuChange((open) => { if (!open) schedule() })
     const onResize = () => frame()
     document.addEventListener('visibilitychange', onVisibility)
     window.addEventListener('resize', onResize)
@@ -100,6 +103,7 @@ export default function RankingsUniverse({ seed, subject = true }: {
     return () => {
       if (rafId) cancelAnimationFrame(rafId)
       observer.disconnect()
+      stopMenuWatch()
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('resize', onResize)
     }

@@ -8,6 +8,7 @@ import { scrollMotionTokens } from '@/components/motion/scroll-tokens'
 import { parseCompanyPanel } from '@/lib/atlas-model'
 import { PICK_READING_CONTENT, PICK_READING_KEYS } from '@/lib/picks-content'
 import { provideUniverse, startFlight } from '@/lib/universe-flight'
+import { headerMenuOpen, onHeaderMenuChange } from '@/components/header-menu/menu-open-signal'
 import { createHomeStory, homeStoryProgress, homeStoryScrollProgress, type StoryFieldNode } from './home-story-field'
 
 
@@ -700,7 +701,8 @@ export default function HeroConstellation() {
         fx.clearRect(0, 0, W, H)
         frontDrawn = false
       }
-      if (!reducedMotion) rafId = requestAnimationFrame(render)
+      // Paused under an open header menu, as in a hidden tab (menu-open-signal).
+      if (!reducedMotion && !headerMenuOpen()) rafId = requestAnimationFrame(render)
     }
 
     const interactiveForeground = 'a,button,input,textarea,select,label,header,nav,footer,[contenteditable],[data-dock-search],[role="button"],[role="radio"]'
@@ -777,6 +779,9 @@ export default function HeroConstellation() {
       }
     }
     document.addEventListener('visibilitychange', onVisibilityChange)
+    const stopMenuWatch = onHeaderMenuChange((open) => {
+      if (!open && !document.hidden && !reducedMotion && !rafId) rafId = requestAnimationFrame(render)
+    })
     resize(); build(); onVisibilityChange()
 
     // beats
@@ -1114,6 +1119,7 @@ export default function HeroConstellation() {
 
     return () => {
       cancelAnimationFrame(rafId)
+      stopMenuWatch()
       document.removeEventListener('visibilitychange', onVisibilityChange)
       unsubscribeStaticScroll?.()
       window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseout', onOut); window.removeEventListener('resize', onResize)
