@@ -232,7 +232,8 @@ test.describe('signed out', () => {
   }
 
   // A canvas animating under the blur would be blurred again on every frame: it pauses instead.
-  for (const target of [{ name: 'ranking', path: '/picks/weekly' }, { name: 'home', path: '/' }] as const) {
+  // The homepage constellation keeps its current behaviour until the homepage work takes the pause.
+  for (const target of [{ name: 'ranking', path: '/picks/weekly' }] as const) {
     test(`the ${target.name} canvas pauses under an open menu and resumes after`, async ({ page }) => {
       test.skip(!after, 'The pause is new.')
       await page.addInitScript(() => {
