@@ -2028,8 +2028,12 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
     color: var(--text);
   }
   .site-header__dropgrid .site-header__tile-glyph {
-    width: 32px;
-    height: 32px;
+    width: 36px;
+    height: 36px;
+  }
+  .site-header__dropgrid .header-glyph {
+    width: 24px;
+    height: 24px;
   }
   .site-header__dropgrid .site-header__tile-copy {
     gap: 2px;
@@ -2428,8 +2432,8 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border: 1px solid var(--line-soft);
   border-radius: 6px;
   background: var(--bg);
@@ -2442,19 +2446,19 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
 }
 .header-glyph {
   display: block;
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: 28px;
   overflow: visible;
 }
 .header-glyph__edge {
   fill: none;
-  stroke: color-mix(in srgb, var(--text) 42%, transparent);
-  stroke-width: 1.1;
+  stroke: color-mix(in srgb, var(--text) 52%, transparent);
+  stroke-width: 1.15;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 .header-glyph__edge--faint {
-  stroke: color-mix(in srgb, var(--text) 22%, transparent);
+  stroke: color-mix(in srgb, var(--text) 28%, transparent);
 }
 .header-glyph__node {
   fill: color-mix(in srgb, var(--text) 72%, transparent);
