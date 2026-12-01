@@ -141,6 +141,14 @@ Sources for the entries below: the redesign orchestration conversation (2026-11-
 - **Rule:** month first, English month names, UTC, through `lib/format-date.ts` only. Lives in `design-system.md`, "Dates"; held by `tests/format-guard.test.ts`. Locale-aware dates and languages: playbook, "Future: locale-aware dates and languages (founder 2026-12-01)". Record it, do not build it.
 - **Evidence:** the same PR as FV-19.
 
+**FV-21 · 2026-12-01 · direction · account deletion, `/account` Security**
+- **Words:** "sim manda fazer o Apagar conta"
+- **What he chose:** the option the orchestrator put to him after the wave (FV-17 left it open): replace Clerk's self-serve "Delete account" with "Request deletion". Deleting the Clerk user alone removed the sign-in but left a paid Stripe plan billing and the account's data on the platform.
+- **Gist:** yes, do the account deletion change: no self-serve delete until a real deletion exists; the reader asks support.
+- **Changed:** Clerk's delete section is hidden through its keyed element, `profileSection__danger`, on the account page and on the global Clerk appearance, by code only (the Clerk instance setting is unchanged). Security gets our own row under Clerk's card, on the grid of its rows: "Delete account" · [Request deletion], a mailto to the support address from `components/marketing/site-config.ts` with the account ID in the subject and body, and one line, "Opens an email to support@vesconte.com with your account ID." The action is the quiet underlined style of Clerk's rows, not red: nothing is deleted on the page. Words in `lib/state-copy.ts` (`ACCOUNT_DELETION_COPY`), built by `lib/account-deletion.ts`.
+- **Rule:** no surface offers self-serve account deletion until a deletion contract cancels the plan, closes the platform account and purges its data; until then, Delete account is a request to support. Held by `tests/account-deletion.test.ts` and `e2e/account-page.spec.ts` (signed in, opt-in). Lives in `design-system.md`, "Account deletion".
+- **Evidence:** finance-frontoffice PR for FV-21 (branch `codex/account-request-deletion-664b386c`). The backend gap is listed in that PR.
+
 ## Orchestrator calls
 
 Taken by the orchestrator under the founder's delegation, recorded so nobody mistakes them for his verdicts. Everything here shipped in PR #156, which he accepted as a whole (FV-17); none was confirmed individually. Change one by asking him, then record his answer as a verdict.
@@ -162,7 +170,7 @@ Taken by the orchestrator under the founder's delegation, recorded so nobody mis
 - **Backdrop.** Dark dim retuned to the lighter values now in `design-system.md`; Today and account tiles compact, with a static glyph; the blur drops only after two slow openings; animated canvases pause while a menu is open, except the homepage's (reserved path).
 - **The `overlay` surface stays rankings-only** for now; the expanded chart's events notice drops the constellation band; the overlay is short enough to keep the ranking disclosure in the first viewport at 1440 × 900.
 
-**Still open for the founder:** self-serve account deletion; whether the homepage adopts the backdrop's canvas pause; whether CI gets a signed-in test user with guaranteed cleanup.
+**Still open for the founder:** whether the homepage adopts the backdrop's canvas pause; whether CI gets a signed-in test user with guaranteed cleanup. Self-serve account deletion was decided on 2026-12-01 (FV-21).
 
 ## Calibration set
 
