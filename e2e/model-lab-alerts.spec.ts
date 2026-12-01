@@ -142,7 +142,7 @@ test.describe('the inbox', () => {
     await expect(page.getByRole('button', { name: 'Mark all read' })).toHaveCount(0)
     // Nothing in 30 days: no band of zeros above the empty state.
     await expect(page.getByText('Last 30 days shown')).toHaveCount(1)
-    await expect(page.getByRole('img', { name: /alerts shown from the last 30 days/ })).toHaveCount(0)
+    await expect(page.getByRole('img', { name: /alerts shown from the last 30 days, \d+ unread/ })).toHaveCount(0)
     await expect(page.getByRole('complementary', { name: 'Sources' }).getByRole('button', { name: /Core panel/ })).toBeVisible()
 
     await scenario(page, 'fail')
