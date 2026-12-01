@@ -113,7 +113,7 @@ Founder decision, 2026-12-01 (FV-20): month first everywhere, English month name
 | --- | --- | --- |
 | Full day | `Nov 28, 2026` | `formatFullDay` |
 | Day in the current year, where the surface already omits the year | `Nov 28` (`Nov 28, 2025` outside it) | `formatDay`; `formatDayMonth` inside a group that names the year |
-| With time, 24-hour, zone named | `Nov 28, 14:12 UTC` | `formatMoment`; `formatTime` for `14:12 UTC` inside a dated group |
+| With time, 24-hour, zone named | `Nov 28, 14:12 UTC` | `formatMoment`; `formatTime` for `14:12 UTC` inside a dated group; `formatClock` for `14:12` where the surface names the zone once (the alerts inbox: "Times in UTC") |
 | Month | `Nov 2026` | `formatMonth` |
 | Chart ticks, compact | `Nov`, `Nov '26`, `2026` | `formatMonthTick`, `formatMonthYearTick`, `formatYearTick` |
 

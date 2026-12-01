@@ -7,6 +7,7 @@
  * - `formatDayMonth` `Nov 28`, for a surface that already omits the year (inside a dated group)
  * - `formatMoment`   `Nov 28, 14:12 UTC` (24-hour clock, zone named)
  * - `formatMonth`    `Nov 2026`
+ * - `formatTime`     `14:12 UTC`; `formatClock` `14:12` where the surface names the zone once
  * - compact chart ticks: `formatMonthTick` (`Nov`), `formatMonthYearTick` (`Nov '26`), `formatYearTick` (`2026`)
  *
  * Calendar days (`2026-11-28`) are read as UTC days, so they never move with the reader's
@@ -62,8 +63,14 @@ export function formatDayMonth(value: DateInput | null | undefined): string | nu
 
 /** `14:12 UTC`. */
 export function formatTime(value: DateInput | null | undefined): string | null {
+  const clock = formatClock(value)
+  return clock ? `${clock} UTC` : null
+}
+
+/** `14:12`, in UTC: only on a surface that names the zone once ("Times in UTC"). */
+export function formatClock(value: DateInput | null | undefined): string | null {
   const date = parseDate(value)
-  return date ? `${two(date.getUTCHours())}:${two(date.getUTCMinutes())} UTC` : null
+  return date ? `${two(date.getUTCHours())}:${two(date.getUTCMinutes())}` : null
 }
 
 /** `Nov 28, 14:12 UTC`, or `Nov 28, 2025, 14:12 UTC` outside the current year. */

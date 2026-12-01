@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import ts from 'typescript'
 import {
+  formatClock,
   formatDay,
   formatDayMonth,
   formatDayRange,
@@ -115,6 +116,7 @@ test('every date is read in UTC, whatever the reader’s zone', () => {
   // 23:30 at UTC−2 is the next day in UTC: the day shown is the UTC one.
   assert.equal(formatFullDay('2026-11-28T23:30:00-02:00'), 'Nov 29, 2026')
   assert.equal(formatTime('2026-11-28T23:30:00-02:00'), '01:30 UTC')
+  assert.equal(formatClock('2026-11-28T23:30:00-02:00'), '01:30')
   // A calendar day never moves: it is that day's UTC midnight.
   assert.equal(parseDate('2026-01-01')?.toISOString(), '2026-01-01T00:00:00.000Z')
   assert.equal(formatFullDay(Date.UTC(2026, 0, 1)), 'Jan 1, 2026')
