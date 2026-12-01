@@ -43,6 +43,9 @@ export const clerkAppearance = {
     },
     // The same dim as the site's own Dialog backdrop.
     modalBackdrop: { backgroundColor: 'color-mix(in srgb, var(--bg) 78%, transparent)' },
+    // No Clerk surface offers self-serve delete: it left a paid plan billing and
+    // the account's data. The account page asks support instead (FV-21).
+    profileSection__danger: { display: 'none' },
   },
 } satisfies NextClerkProviderProps['appearance']
 

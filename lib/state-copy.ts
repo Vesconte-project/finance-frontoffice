@@ -520,3 +520,17 @@ export function stateCopy(id: StateId, params: StateParams = {}): ResolvedStateC
 /** The four statuses and three surfaces, in the order the gallery and the docs show them. */
 export const PROMPT_STATUSES: readonly PromptStatus[] = ['invite', 'locked', 'error', 'empty']
 export const PROMPT_SURFACES: readonly PromptSurface[] = ['dialog', 'page', 'inline', 'overlay']
+
+/* ---------- Account: deletion request (founder FV-21, 2026-12-01) ----------
+ * Not a state, so no PromptPanel: the Security tab's own row, in place of
+ * Clerk's self-serve delete. Deleting the Clerk user alone left a paid plan
+ * billing and the account's data in place, so the reader asks support.
+ * `{email}` is the support address; the subject and body name the account ID
+ * only. Budgets: title and button 1–3 words, the line one sentence. */
+export const ACCOUNT_DELETION_COPY = {
+  title: 'Delete account',
+  action: 'Request deletion',
+  line: 'Opens an email to {email} with your account ID.',
+  subject: 'Delete my Vesconte account ({id})',
+  body: 'Account ID: {id}',
+} as const

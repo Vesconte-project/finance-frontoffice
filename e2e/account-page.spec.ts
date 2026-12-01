@@ -88,6 +88,36 @@ test.describe('signed in', () => {
     await expect(page.locator('[data-account-allowance]')).toHaveCount(0)
   })
 
+  // Founder FV-21, 2026-12-01: Clerk's self-serve delete left a paid plan billing
+  // and the account's data, so Security asks support instead.
+  test("Security has no Clerk delete control, and Request deletion emails support", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await signIn(page)
+    await page.goto('/account/security')
+    await page.locator('.cl-userProfile-root').first().waitFor()
+    await page.locator('.cl-profileSection__password, .cl-profileSection__activeDevices').first().waitFor()
+
+    await expect(page.locator('.cl-profileSection__danger')).toBeHidden()
+    await expect(page.locator('.cl-profileSectionPrimaryButton__danger')).toBeHidden()
+    await expect(page.getByRole('button', { name: /delete account/i })).toHaveCount(0)
+
+    const row = page.locator('[data-account-deletion]')
+    await expect(row.getByRole('heading', { name: 'Delete account' })).toBeVisible()
+    const link = row.getByRole('link', { name: 'Request deletion' })
+    await expect(link).toBeVisible()
+    await expect(link).toHaveAccessibleDescription(/support@vesconte\.com/)
+    const href = new URL((await link.getAttribute('href')) ?? '')
+    expect(href.protocol).toBe('mailto:')
+    expect(href.pathname).toBe('support@vesconte.com')
+    expect(href.searchParams.get('subject')).toBe(`Delete my Vesconte account (${userId})`)
+    expect(href.searchParams.get('body')).toBe(`Account ID: ${userId}`)
+
+    // Only on Security: Profile and Plan keep their own content.
+    await page.goto('/account')
+    await page.locator('.cl-userProfile-root').first().waitFor()
+    await expect(page.locator('[data-account-deletion]')).toHaveCount(0)
+  })
+
   for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
     test(`at ${viewport.width}px one Account heading and our own section row`, async ({ page }) => {
       await page.setViewportSize(viewport)

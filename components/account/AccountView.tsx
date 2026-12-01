@@ -9,6 +9,7 @@ import Tabs from '@/components/ui/Tabs'
 import { accountVariables } from '@/lib/clerk-appearance'
 import { cn } from '@/lib/utils'
 import styles from './Account.module.css'
+import AccountDeletion from './AccountDeletion'
 import MissingValue from '@/components/ui/MissingValue'
 import { formatMonth } from '@/lib/format-date'
 
@@ -68,7 +69,10 @@ export default function AccountView({ plan, planPage }: { plan: Plan | null; pla
         profileSection: styles.clerkSection,
         profileSectionTitleText: styles.clerkSectionTitle,
         profileSectionPrimaryButton: styles.clerkAction,
-        profileSectionPrimaryButton__danger: styles.clerkDanger,
+        // Clerk's self-serve delete removed the sign-in but left a paid plan
+        // billing and the account's data: our own row below asks support
+        // instead (founder FV-21, 2026-12-01).
+        profileSection__danger: styles.clerkHidden,
         menuButton__connectedAccounts: styles.clerkAction,
         badge: styles.clerkBadge,
         activeDeviceIcon: styles.clerkDeviceIcon,
@@ -104,6 +108,7 @@ export default function AccountView({ plan, planPage }: { plan: Plan | null; pla
           </UserProfile>
         </Suspense>
       </div>
+      {section === 'security' ? <AccountDeletion /> : null}
     </div>
   )
 }
