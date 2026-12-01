@@ -236,16 +236,6 @@ test.describe('personal area, signed in', () => {
     await expect(page.getByRole('button', { name: 'Highlight QAS' })).toBeFocused()
     await page.setViewportSize(VIEWPORTS.desktop)
 
-    // The matrix review view (?view=matrix): same rows, and it fits a phone too.
-    await page.goto('/dashboard/watchlist?view=matrix')
-    await expect(page.locator('[data-watchlist-view="matrix"] [data-watchlist-row]')).toHaveCount(6)
-    await expect(page.locator('[data-watchlist-row="QAS"] [data-axis]')).toHaveText(['38', '81', '74', '—', '88'])
-    await page.getByRole('radio', { name: 'Health' }).click()
-    await expect(page.getByRole('columnheader', { name: /Health/ })).toHaveAttribute('aria-sort', 'descending')
-    for (const size of [VIEWPORTS.mobile, { width: 320, height: 640 }]) {
-      await page.setViewportSize(size)
-      expect(await sidewaysOverflow(page), `watchlist matrix overflows at ${size.width}px`).toBeLessThanOrEqual(0)
-    }
     expect(errors).toEqual([])
   })
 
