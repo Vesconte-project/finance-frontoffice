@@ -7,7 +7,7 @@ import { useAuth, useClerk } from '@clerk/nextjs'
 import { Menu, Search } from 'lucide-react'
 import Dialog from '@/components/ui/Dialog'
 import HeaderSearch from '@/components/HeaderSearch'
-import { ACCOUNT_MENU_TILES, HEADER_MENUS } from '@/components/header-menu/header-menus'
+import { ACCOUNT_MENU_TILES, HEADER_LINKS, HEADER_MENUS } from '@/components/header-menu/header-menus'
 import { buttonClass } from '@/components/ui/Button'
 import styles from './TickerMobileControls.module.css'
 
@@ -123,6 +123,11 @@ export default function TickerMobileControls({
                     </li>
                   ))}
                 </ul>
+              </div>
+            ))}
+            {HEADER_LINKS.map((link) => (
+              <div key={link.key} className={styles.section}>
+                <Link prefetch={false} href={link.href} className={styles.sectionLink}>{link.label}</Link>
               </div>
             ))}
           </nav>

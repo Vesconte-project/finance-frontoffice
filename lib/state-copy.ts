@@ -134,6 +134,15 @@ export const STATE_COPY = {
     secondary: 'Go home',
     where: 'Every route error boundary (app, auth, marketing, global)',
   },
+  // Navigation unit: an address with no page.
+  'route.not-found': {
+    status: 'error',
+    surface: 'page',
+    statusLabel: 'Not found',
+    title: 'This page doesn’t exist',
+    primary: 'Go home',
+    where: 'Any address with no page (app/not-found.tsx)',
+  },
   'watchlist.empty': {
     status: 'empty',
     surface: 'page',

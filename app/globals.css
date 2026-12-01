@@ -1732,11 +1732,15 @@ html[data-scroll-profile='operational'] .site-header[data-internal] .site-header
   border-radius: 6px;
 }
 .site-header[data-internal] .site-header__bar {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 520px) minmax(0, 1fr);
+  /* The search column gives way below ~1100px. Held at 520px, the two side
+     columns got ~150px each at 820px, and the signed-in cluster (Today,
+     Correlation, account: ~250px) pushed the account trigger off the screen. */
+  --site-header-search-max: min(520px, calc(100vw - 580px));
+  grid-template-columns: minmax(0, 1fr) minmax(0, var(--site-header-search-max)) minmax(0, 1fr);
 }
 .site-header[data-internal] .site-header__row [data-header-search] {
-  width: min(520px, 100%);
-  max-width: 520px;
+  width: min(var(--site-header-search-max, 520px), 100%);
+  max-width: var(--site-header-search-max, 520px);
   transition: max-width var(--chrome-dur) var(--chrome-ease);
 }
 .site-header[data-internal] .site-header__row [data-header-search] :is(input) {
@@ -1904,10 +1908,20 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
 }
 .site-header__dropgrid {
   display: grid;
-  /* Text panel, then one column per tile — menus do not all carry the same count. */
-  grid-template-columns: 1.15fr repeat(var(--menu-tiles, 3), minmax(0, 1fr));
+  /* Desktop: the intro card on the left spanning every row, the destinations
+     paired beside it as compact rows (Today: five, the last one full width;
+     account: two by two). */
+  grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr));
   gap: 8px;
   padding: 2px 12px 12px;
+}
+.site-header__dropgrid > .site-header__tile--text {
+  grid-row: span var(--menu-rows, 2);
+  min-height: 0;
+  gap: 20px;
+}
+.site-header__dropgrid > [data-menu-tile]:last-child:nth-child(even) {
+  grid-column: span 2;
 }
 @media (min-width: 768px) and (max-width: 1024px) {
   .site-header__dropgrid {
@@ -1916,8 +1930,46 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
   .site-header__row[data-menu-open] .site-header__dropdowns {
     max-height: 700px;
   }
-  .site-header__dropgrid .site-header__tile {
-    min-height: 170px;
+  /* The intro takes the full row, the destinations pair under it. */
+  .site-header__dropgrid > .site-header__tile--text {
+    grid-row: auto;
+    grid-column: 1 / -1;
+    gap: 16px;
+  }
+}
+/* A destination is a compact row on every width above phones: its mark, its
+   name and what it holds, a chevron on the right. */
+@media (min-width: 768px) {
+  .site-header__dropgrid .site-header__tile[data-menu-tile] {
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+    min-height: 0;
+    padding: 14px 16px;
+    border-color: var(--glass-border);
+    transition: border-color 160ms ease;
+  }
+  .site-header__dropgrid .site-header__tile[data-menu-tile] .site-header__tile-label {
+    font-size: 19px;
+    line-height: 1.2;
+  }
+  .site-header__dropgrid .site-header__tile[data-menu-tile] .site-header__tile-copy {
+    gap: 4px;
+  }
+  .site-header__dropgrid .site-header__tile[data-menu-tile] .site-header__tile-chevron {
+    display: block;
+    flex-shrink: 0;
+    color: var(--content-secondary);
+    transition: transform 160ms ease, color 160ms ease;
+  }
+}
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  .site-header__dropgrid .site-header__tile[data-menu-tile]:hover {
+    border-color: color-mix(in srgb, var(--content-primary) 22%, transparent);
+  }
+  .site-header__dropgrid .site-header__tile[data-menu-tile]:hover .site-header__tile-chevron {
+    color: var(--content-primary);
+    transform: translateX(2px);
   }
 }
 /* Compact: the same panel and the same menus, laid out as a vertical list. The
@@ -1951,9 +2003,9 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
   .site-header__dropgrid .site-header__tile:not(.site-header__tile--text) {
     flex-direction: row;
     align-items: center;
-    justify-content: space-between;
-    min-height: 52px;
-    padding: 0 12px;
+    gap: 12px;
+    min-height: 64px;
+    padding: 10px 12px;
     border: 0;
     border-top: 1px solid var(--line-soft);
     border-radius: 0;
@@ -1961,8 +2013,7 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
     -webkit-tap-highlight-color: transparent;
     transition: background-color 120ms ease;
   }
-  .site-header__dropgrid .site-header__tile:not(.site-header__tile--text)::after,
-  .site-header__dropgrid .site-header__tile-media {
+  .site-header__dropgrid .site-header__tile:not(.site-header__tile--text)::after {
     display: none;
   }
   .site-header__dropgrid .site-header__tile:not(.site-header__tile--text):active {
@@ -1975,6 +2026,20 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
   .site-header__dropgrid .site-header__tile-label {
     font-size: 19px;
     color: var(--text);
+  }
+  .site-header__dropgrid .site-header__tile-glyph {
+    width: 36px;
+    height: 36px;
+  }
+  .site-header__dropgrid .header-glyph {
+    width: 24px;
+    height: 24px;
+  }
+  .site-header__dropgrid .site-header__tile-copy {
+    gap: 2px;
+  }
+  .site-header__dropgrid .site-header__tile-description {
+    font-size: 13px;
   }
   .site-header__tile-chevron {
     display: block;
@@ -1993,11 +2058,9 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
   html.has-header-menu {
     overflow: hidden;
   }
-  /* Below a phone panel the page stays in view, faded back, so the open menu
-     or search reads as sitting on the page rather than replacing it. */
+  /* Reach under the browser's collapsing toolbar too. */
   :root .site-header .site-header__backdrop {
     height: 100lvh;
-    background: color-mix(in srgb, var(--bg) 78%, transparent);
   }
 }
 
@@ -2048,10 +2111,14 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
     min-height: 40px;
     padding-inline: 8px;
   }
-  /* The bar's own edges give the menus their room; the chevrons would take it
-     back. The expanded state still marks the open trigger. */
+  /* A smaller chevron marks Today as a menu, so it reads apart from the
+     Correlation link beside it. */
+  .site-header .site-nav__trigger {
+    gap: 2px;
+  }
   .site-header .site-nav__trigger .site-nav__chev {
-    display: none;
+    width: 12px;
+    height: 12px;
   }
   /* One height in every scroll state: the desktop pill shrinks Join as it
      condenses, which on a bar that never condenses read as Join collapsing. */
@@ -2205,7 +2272,6 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  min-height: 250px;
   padding: 16px;
   border: 1px solid var(--menu-tile-border, transparent);
   background: var(--menu-tile-bg, transparent);
@@ -2213,24 +2279,12 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
   overflow: hidden;
   isolation: isolate;
 }
-/* media tile: gradient placeholder "photo" + dark bottom scrim + hover scale */
-.site-header__tile-media {
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  background: var(--surface);
-  opacity: var(--menu-media-opacity, 1);
-  transition: transform 0.5s var(--chrome-ease);
-}
 .site-header__tile::after {
   content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
   background: var(--surface);
-}
-.site-header__tile:hover .site-header__tile-media {
-  transform: scale(1.05);
 }
 /* Tile artwork — inline SVG (see TileArt.tsx), so hover can reach individual
    strokes and bars. Sits above the gradient media and under the label scrim. */
@@ -2346,6 +2400,72 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
   letter-spacing: normal;
   color: var(--menu-tile-label, var(--content-primary));
 }
+.site-header__tile-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+/* What a destination holds, in a few words under its label. */
+.site-header__tile-copy {
+  flex: 1;
+}
+.site-header__tile-description {
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--text-muted);
+  transition: color 160ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .site-header__tile:hover .site-header__tile-description {
+    color: var(--text-body, var(--text));
+  }
+}
+.site-header__tile:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* A destination's mark (HeaderMenuGlyph): nodes and edges like PromptPanel's
+   constellation, one node in the accent. Static. */
+.site-header__tile-glyph {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  background: var(--bg);
+  transition: border-color 160ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .site-header__tile:hover .site-header__tile-glyph {
+    border-color: var(--line);
+  }
+}
+.header-glyph {
+  display: block;
+  width: 28px;
+  height: 28px;
+  overflow: visible;
+}
+.header-glyph__edge {
+  fill: none;
+  stroke: color-mix(in srgb, var(--text) 52%, transparent);
+  stroke-width: 1.15;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.header-glyph__edge--faint {
+  stroke: color-mix(in srgb, var(--text) 28%, transparent);
+}
+.header-glyph__node {
+  fill: color-mix(in srgb, var(--text) 72%, transparent);
+}
+.header-glyph__node--accent {
+  fill: var(--accent);
+}
 /* text tile */
 .site-header__tile--text {
   justify-content: space-between;
@@ -2361,6 +2481,23 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--brand-spark);
+}
+.site-header__tile-identity {
+  margin-top: 10px;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text);
+}
+/* The local part and the @domain: one line when they fit, two when not, and an
+   ellipsis only for a part longer than the card (HeaderMenuPanel). */
+.site-header__tile-identity-part {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: top;
 }
 .site-header__tile-blurb {
   margin-top: 10px;
@@ -2439,13 +2576,18 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
   transform: rotate(180deg);
 }
 .site-header__account[aria-expanded='true'] .site-header__account-avatar {
-  border-color: transparent;
+  border-color: var(--text);
   box-shadow: none;
 }
-.site-header__account:focus-visible {
+/* Keyboard focus rings the avatar, the visible part of the trigger. The
+   .site-header prefix outranks the site-wide :focus-visible ring further down,
+   which would otherwise draw a second ring around the whole trigger. */
+.site-header .site-header__account:focus-visible {
   outline: none;
 }
 .site-header__account:focus-visible .site-header__account-avatar {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
   box-shadow: none;
 }
 .site-header__account-avatar {
@@ -2475,38 +2617,101 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
   border-color: color-mix(in srgb, var(--brand-spark) 45%, transparent);
 }
 
-/* Page backdrop while a menu is open (part of the fixed header, above the page).
-   .site-header carries will-change: transform, so it is the containing block for
-   this fixed child — inset: 0 would only cover the header's own box and cut the
-   dim off on a hard line. Sized explicitly against the viewport instead. */
+/* Page backdrop while a header menu or the compact search is open (founder,
+   2026-12-01; the scoped exception in docs/design/design-system.md). The page
+   stays in view, softly blurred, under a dim that is strongest beside the
+   header, the area that matters least now, and fades going down. It should
+   read only to someone looking for it.
+
+   Part of the fixed header, above the page. .site-header carries will-change:
+   transform, so it is the containing block for this fixed child: inset: 0
+   would only cover the header's own box, hence the explicit viewport size.
+
+   Cost: the blur is the expensive half. Hidden, the layer is not painted at
+   all (visibility waits for the fade-out, then hides it). A device that drops
+   frames while it fades in, or reports very little memory or few cores, gets
+   html[data-header-backdrop='dim'] from useHeaderDisclosure: the dim alone.
+   Browsers without backdrop-filter get the same by ignoring the property. */
+:root {
+  --header-backdrop-ink: var(--text);
+  --header-backdrop-top: 11%;
+  --header-backdrop-bottom: 2%;
+  --header-backdrop-blur: 6px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']):not(.light) {
+    --header-backdrop-ink: color-mix(in srgb, var(--bg) 35%, black);
+    --header-backdrop-top: 22%;
+    --header-backdrop-bottom: 5%;
+  }
+}
+:root[data-theme='dark'], :root.dark {
+  --header-backdrop-ink: color-mix(in srgb, var(--bg) 35%, black);
+  --header-backdrop-top: 22%;
+  --header-backdrop-bottom: 5%;
+}
 .site-header__backdrop {
   position: fixed;
   top: 0;
   left: 0;
   width: 100%;
-  /* Tint the viewport without filtering every pixel of the ticker canvas or
-     correlation atlas while the menu animates over them. */
   height: 100vh;
   z-index: 0;
-  background: var(--surface);
+  /* Eased rather than linear: most of the fall happens in the top half, so no
+     band edge shows where the dim gives out. */
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--header-backdrop-ink) var(--header-backdrop-top), transparent) 0%,
+    color-mix(
+        in srgb,
+        var(--header-backdrop-ink) calc(var(--header-backdrop-bottom) + (var(--header-backdrop-top) - var(--header-backdrop-bottom)) * 0.4),
+        transparent
+      )
+      40%,
+    color-mix(in srgb, var(--header-backdrop-ink) var(--header-backdrop-bottom), transparent) 100%
+  );
+  -webkit-backdrop-filter: blur(var(--header-backdrop-blur));
+  backdrop-filter: blur(var(--header-backdrop-blur));
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.35s var(--chrome-ease);
+  /* Exit: quicker than the panel's collapse, so the page is back as the menu goes. */
+  transition:
+    opacity var(--motion-normal, 180ms) var(--motion-ease-standard, ease-out),
+    visibility 0s linear var(--motion-normal, 180ms);
 }
 html.has-header-menu .site-header__backdrop {
   opacity: 1;
+  visibility: visible;
   pointer-events: auto;
+  /* Enter: in step with the panel opening (its opacity runs 280ms). */
+  transition:
+    opacity var(--motion-slow, 280ms) var(--motion-ease-soft, ease-out),
+    visibility 0s;
+}
+html[data-header-backdrop='dim'] .site-header__backdrop {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .site-header__backdrop {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .site-header__dropdowns,
-  .site-nav__chev,
-  .site-header__backdrop {
+  .site-nav__chev {
     transition: opacity 0.2s ease;
+  }
+  /* The page is blurred and dimmed at once, and given back at once. */
+  .site-header__backdrop,
+  html.has-header-menu .site-header__backdrop {
+    transition: none;
   }
   /* The tile hover is one gesture — the media scale and every animated mark in
      the artwork stand down together. */
-  .site-header__tile:hover .site-header__tile-media,
   .site-header__tile:hover .tile-art :is(rect, circle, path, g) {
     transform: none;
   }
@@ -2564,10 +2769,6 @@ main.marketing-pricing .site-header__row::before {
   border-color: color-mix(in srgb, var(--line) 13%, transparent);
   background: var(--bg);
   box-shadow: none;
-}
-
-main.marketing-pricing .site-header__backdrop {
-  background: var(--surface);
 }
 
 .pricing-ambient {

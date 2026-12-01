@@ -54,7 +54,6 @@
     "components/stocks/ownership/PriceStoryChapters.tsx": 4
   },
   "state-outside-catalog": {
-    "app/(app)/community/page.tsx": 2,
     "app/(app)/dashboard/page.tsx": 3,
     "app/(app)/dashboard/research/[id]/page.tsx": 2,
     "app/(app)/dashboard/watchlist/page.tsx": 3,
@@ -88,7 +87,6 @@
     "components/stocks/StockRankingsResearch.tsx": 1
   },
   "state-without-prompt-panel": {
-    "app/(app)/community/page.tsx": 1,
     "app/(app)/dashboard/page.tsx": 1,
     "app/(app)/dashboard/research/[id]/page.tsx": 1,
     "app/(app)/dashboard/watchlist/page.tsx": 1,

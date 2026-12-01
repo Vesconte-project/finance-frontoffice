@@ -1,63 +1,82 @@
+/** The static mark beside each destination (HeaderMenuGlyph). */
+export type HeaderMenuGlyphName =
+  | 'long-term'
+  | 'income'
+  | 'short-term'
+  | 'week'
+  | 'calendar'
+  | 'watchlist'
+  | 'research'
+  | 'alerts'
+  | 'lab'
+
 export type HeaderMenuTileData = {
   label: string
   href: string
+  /** What the destination holds, in at most four words. */
+  description: string
+  /** Its static mark (HeaderMenuGlyph). */
+  glyph: HeaderMenuGlyphName
 }
 
 export type HeaderMenuData = {
   key: string
   label: string
   href: string
-  blurb: string
+  blurb?: string
   tiles: HeaderMenuTileData[]
   /* The account menu swaps the text tile's single View link for the two account
      actions, which are Clerk calls rather than routes. */
   kind?: 'account'
+  /** The signed-in viewer's email or username, shown in the account menu. */
+  identity?: string
 }
 
 export const HEADER_MENUS: HeaderMenuData[] = [
   {
     key: 'today',
     label: 'Today',
-    href: '/dashboard',
+    // The market menu. The viewer's own area is the account menu, so this
+    // menu's View link opens the free weekly ranking, not /dashboard.
+    href: '/picks/weekly',
     blurb: 'The market changes every day. The kind of investor you are does not. Start there.',
     // The three readings are one measurement seen from three horizons, not three
     // weightings of one score — short term barely touches the axes the other two
     // live on.
     tiles: [
-      { label: 'Long term', href: '/picks/long-term' },
-      { label: 'Income', href: '/picks/income' },
-      { label: 'Short term', href: '/picks/short-term' },
-      { label: 'This week', href: '/picks/weekly' },
-      { label: 'Calendar', href: '/calendar' },
-    ],
-  },
-  {
-    key: 'correlation',
-    label: 'Correlation',
-    href: '/markets/network',
-    blurb: 'How names move together — the network, the pairs that track each other, and where a sector ends.',
-    tiles: [
-      { label: 'Network', href: '/markets/network' },
-      { label: 'Pairs', href: '/markets' },
-      { label: 'Sectors', href: '/markets' },
-      { label: 'Signals', href: '/screener' },
+      { label: 'Long term', href: '/picks/long-term', description: 'Balance sheet, price, growth', glyph: 'long-term' },
+      { label: 'Income', href: '/picks/income', description: 'Yield the cash covers', glyph: 'income' },
+      { label: 'Short term', href: '/picks/short-term', description: 'Trend and momentum', glyph: 'short-term' },
+      { label: 'This week', href: '/picks/weekly', description: 'Top ten, one sector', glyph: 'week' },
+      { label: 'Calendar', href: '/calendar', description: 'Earnings, dividends, macro dates', glyph: 'calendar' },
     ],
   },
 ]
 
+/** A header destination with one place behind it: a link, not a menu. */
+export type HeaderLinkData = { key: string; label: string; href: string }
+
+export const HEADER_LINKS: HeaderLinkData[] = [
+  { key: 'correlation', label: 'Correlation', href: '/markets/network' },
+]
+
+/* Alerts are Model Lab's: the only alerts the product produces. No counts: no
+   contract serves one, and fetching each list from the header to count it
+   would add requests to every signed-in page. */
 export const ACCOUNT_MENU_TILES: HeaderMenuTileData[] = [
-  { label: 'Watchlist', href: '/dashboard/watchlist' },
-  { label: 'Alerts', href: '/dashboard/alerts' },
-  { label: 'Model Lab', href: '/models' },
-  { label: 'Community', href: '/community' },
+  { label: 'Watchlist', href: '/dashboard/watchlist', description: 'Companies you follow', glyph: 'watchlist' },
+  { label: 'Research', href: '/dashboard/research', description: 'Saved AI research', glyph: 'research' },
+  { label: 'Alerts', href: '/models/alerts', description: 'Thesis and panel changes', glyph: 'alerts' },
+  { label: 'Model Lab', href: '/models', description: 'Test ideas on history', glyph: 'lab' },
 ]
 
-export function accountMenu(blurb: string): HeaderMenuData {
+/** The account menu. `identity` is the viewer's email or username, when Clerk has one. */
+export function accountMenu(identity?: string): HeaderMenuData {
   return {
     key: 'account',
     label: 'Account',
-    href: '/dashboard',
-    blurb,
+    href: '/dashboard/watchlist',
+    identity: identity?.trim() || undefined,
     tiles: ACCOUNT_MENU_TILES,
     kind: 'account',
   }

@@ -26,7 +26,7 @@ test('search engines can crawl every sitemap URL, and rendering assets', () => {
 
 test('APIs, personal routes, placeholders, all ticker subpages and filters are excluded', () => {
   for (const path of ['/api', '/api/tickers/index', '/dashboard', '/dashboard/watchlist', '/sign-in', '/sign-up',
-    '/community', '/models/new', '/calendar?month=2026-10', '/stocks/AAPL?month=2026-10',
+    '/models/new', '/calendar?month=2026-10', '/stocks/AAPL?month=2026-10',
     ...['events', 'ownership', 'relationships', 'signals', 'financials', 'profile', 'financials/income-statement'].map(tab => `/stocks/AAPL/${tab}`)]) {
     assert.equal(allowed(path, 'Googlebot'), false, path)
   }
@@ -88,6 +88,5 @@ test('sitemap deduplicates tickers, rejects paths, and invents no modification d
   for (const entry of entries) {
     assert.equal(entry.lastModified, undefined)
     assert.equal(allowed(new URL(entry.url).pathname), true)
-    assert.equal(entry.url.includes('/community'), false)
   }
 })

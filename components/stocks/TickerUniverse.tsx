@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { useParams } from 'next/navigation'
 import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
 import { createUniverse, ensureOwnLinks, projectUniverse, type ProjectedNode } from '@/lib/ticker-universe'
+import { headerMenuOpen, onHeaderMenuChange } from '@/components/header-menu/menu-open-signal'
 import {
   adoptFlight,
   ARRIVAL_MS,
@@ -145,7 +146,9 @@ export default function TickerUniverse() {
 
     let lastFrame = 0
     function schedule() {
-      if (rafId || !visible || document.hidden || (reducedMotion && done)) return
+      // At rest it pauses under an open header menu, as in a hidden tab
+      // (menu-open-signal); an arrival flight always finishes.
+      if (rafId || !visible || document.hidden || (reducedMotion && done) || (done && headerMenuOpen())) return
       rafId = requestAnimationFrame(tick)
     }
     function tick(now: number) {
@@ -162,6 +165,7 @@ export default function TickerUniverse() {
     })
     observer.observe(canvas)
     const onVisibility = () => { if (!document.hidden) schedule() }
+    const stopMenuWatch = onHeaderMenuChange((open) => { if (!open) schedule() })
     const onResize = () => { remembered = false; if (!rafId) frame(performance.now()) }
     document.addEventListener('visibilitychange', onVisibility)
     window.addEventListener('resize', onResize)
@@ -172,6 +176,7 @@ export default function TickerUniverse() {
     return () => {
       if (rafId) cancelAnimationFrame(rafId)
       observer.disconnect()
+      stopMenuWatch()
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('resize', onResize)
       window.clearTimeout(rising)
