@@ -151,7 +151,6 @@ export default async function StateGalleryPage({
 
   if (surface === 'page') return <Panel copy={copy} surface="page" />
 
-
   if (surface === 'inline' || surface === 'overlay') {
     return (
       <div className="container-md" data-state-gallery-block="">

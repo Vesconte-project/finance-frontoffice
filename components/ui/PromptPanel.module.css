@@ -328,8 +328,8 @@
 /*
  * Inline: in place of the one block that could not render. The constellation
  * becomes a low band across the block's top, the glyph at its centre, and the
- * panel keeps to its block. The band's field is long (720 × 72) so a narrow
- * block shows its middle and a wide one scales it up a little.
+ * panel keeps to its block. The band's field is long (960 × 72) so a narrow
+ * block shows its middle and a wide one draws it whole.
  */
 .prompt[data-surface='inline'] {
   overflow: hidden;
@@ -441,12 +441,12 @@
   pointer-events: none;
   user-select: none;
   /* The picture dissolves into the page towards the bottom, never a hard edge. */
-  mask-image: linear-gradient(180deg, black 0, black 45%, transparent 100%);
+  mask-image: linear-gradient(180deg, black 0, black 55%, transparent 100%);
 }
 
 .previewPicture {
-  filter: blur(5px);
-  opacity: 0.55;
+  filter: blur(4px);
+  opacity: 0.85;
 }
 
 .prompt[data-surface='overlay'] {

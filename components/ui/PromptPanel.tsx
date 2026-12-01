@@ -80,7 +80,7 @@ type PromptPanelProps = {
  *
  * Two layouts of the same field: the header of dialog, page and overlay, and a
  * long, low band for inline, wide enough that a narrow block shows its middle
- * and a wide one scales it up a little rather than leaving its ends empty.
+ * and a wide one (up to about 1100 px) draws it whole, without cropping a node.
  */
 type Node = { x: number; y: number; r: number; accent?: boolean }
 type Field = {
@@ -118,29 +118,31 @@ const HEADER: Field = {
 }
 
 const BAND: Field = {
-  width: 720,
+  width: 960,
   height: 72,
-  center: { x: 360, y: 36 },
+  center: { x: 480, y: 36 },
   clearance: 22,
   neighbours: [
-    { x: 286, y: 20, r: 2.6, accent: true },
-    { x: 304, y: 54, r: 2.2 },
-    { x: 434, y: 18, r: 2.8 },
-    { x: 446, y: 54, r: 2.4, accent: true },
-    { x: 214, y: 40, r: 2.2 },
-    { x: 516, y: 36, r: 2 },
+    { x: 406, y: 20, r: 2.6, accent: true },
+    { x: 424, y: 54, r: 2.2 },
+    { x: 554, y: 18, r: 2.8 },
+    { x: 566, y: 54, r: 2.4, accent: true },
+    { x: 334, y: 40, r: 2.2 },
+    { x: 636, y: 36, r: 2 },
   ],
   outer: [
-    { x: 236, y: 16, r: 1.6, from: 0 },
-    { x: 150, y: 30, r: 1.8, from: 4 },
-    { x: 590, y: 22, r: 1.8, from: 5 },
-    { x: 560, y: 58, r: 1.6, from: 3 },
-    { x: 96, y: 50, r: 1.4, from: 4 },
-    { x: 640, y: 46, r: 1.4, from: 5 },
+    { x: 356, y: 16, r: 1.6, from: 0 },
+    { x: 270, y: 30, r: 1.8, from: 4 },
+    { x: 710, y: 22, r: 1.8, from: 5 },
+    { x: 680, y: 56, r: 1.6, from: 3 },
+    { x: 216, y: 50, r: 1.4, from: 4 },
+    { x: 760, y: 46, r: 1.4, from: 5 },
+    { x: 132, y: 26, r: 1.6, from: 4 },
+    { x: 846, y: 30, r: 1.6, from: 5 },
   ],
   dust: [
-    [24, 22], [58, 58], [120, 14], [184, 60], [252, 62], [336, 10], [394, 64], [482, 12],
-    [536, 60], [612, 10], [668, 30], [700, 58], [12, 42], [372, 20],
+    [24, 22], [70, 58], [120, 12], [178, 62], [240, 12], [300, 62], [456, 10], [514, 62],
+    [602, 12], [656, 62], [732, 10], [792, 62], [880, 14], [936, 50], [20, 44], [906, 36],
   ],
 }
 

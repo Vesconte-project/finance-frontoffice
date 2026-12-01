@@ -28,7 +28,7 @@ const HEADING: Record<(typeof SURFACES)[number], string> = { dialog: 'h2', page:
 const FIELD: Record<(typeof SURFACES)[number], string> = {
   dialog: '0 0 400 132',
   page: '0 0 400 132',
-  inline: '0 0 720 72',
+  inline: '0 0 960 72',
   overlay: '0 0 400 132',
 }
 
