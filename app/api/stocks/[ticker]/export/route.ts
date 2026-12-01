@@ -1,7 +1,7 @@
 import { fetchBackendResponse, BackendDataError } from '@/lib/backend'
 import { getViewerAccess } from '@/lib/billing'
 import { PlatformError } from '@/lib/platform-client'
-import { lifecycleView } from '@/lib/listing-lifecycle'
+import { calendarDay, lifecycleView } from '@/lib/listing-lifecycle'
 import { exportTicker, TickerExportError } from '@/lib/ticker-export'
 import { getTickerPageSummary } from '@/lib/ticker-data'
 
@@ -20,8 +20,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ tick
       }
     },
     lifecycle: async () => {
-      const view = lifecycleView(await getTickerPageSummary(ticker))
-      return view.state === 'suspended' ? { state: 'suspended', since: view.since } : view
+      const summary = await getTickerPageSummary(ticker)
+      const view = lifecycleView(summary)
+      if (view.state === 'suspended') return { state: 'suspended', since: view.since }
+      if (view.state === 'ended') return { state: 'ended', lastPrice: calendarDay(summary.coverage?.lastPriceDate) }
+      return view
     },
     read: async (path, signal) => {
       try { return await fetchBackendResponse(path, { context: 'ticker.csv-export', timeoutMs: 15000, init: { signal } }) }

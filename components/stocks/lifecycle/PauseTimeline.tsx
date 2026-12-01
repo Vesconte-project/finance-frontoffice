@@ -5,6 +5,7 @@ import { MISSING_REASON } from '@/lib/missing-value'
 import styles from './PausedListing.module.css'
 
 const LABELS: Record<PauseEvent['key'], string> = {
+  'first-session': 'First session',
   'last-session': 'Last session',
   paused: 'Paused',
   today: 'Today',

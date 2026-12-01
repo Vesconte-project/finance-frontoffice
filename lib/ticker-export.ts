@@ -117,10 +117,15 @@ type Dependencies = {
   now?: () => Date
   /**
    * The listing's lifecycle (docs/operations/listing-lifecycle.md): a suspended
-   * listing's prices end at its suspension day, as on its page. `unavailable`
-   * refuses the price export rather than risk prices after the boundary.
+   * listing's prices end at its suspension day, as on its page, and a listing that
+   * is not tracked any more ends at its last price. `unavailable` refuses the price
+   * export rather than risk prices after the boundary.
    */
-  lifecycle?: () => Promise<{ state: 'available' | 'unavailable' } | { state: 'suspended'; since: string }>
+  lifecycle?: () => Promise<
+    | { state: 'available' | 'unavailable' }
+    | { state: 'suspended'; since: string }
+    | { state: 'ended'; lastPrice: string | null }
+  >
 }
 export async function exportTicker(request: Request, rawTicker: string, deps: Dependencies): Promise<Response> {
   try {
@@ -136,8 +141,10 @@ export async function exportTicker(request: Request, rawTicker: string, deps: De
       const lifecycle = await deps.lifecycle().catch(() => ({ state: 'unavailable' as const }))
       if (lifecycle.state === 'unavailable') throw new TickerExportError(503, 'Data is temporarily unavailable. Try again later.')
       if (lifecycle.state === 'suspended' && lifecycle.since < end) end = lifecycle.since
+      if (lifecycle.state === 'ended' && lifecycle.lastPrice && lifecycle.lastPrice < end) end = lifecycle.lastPrice
     }
-    // A year up to the export's last day: today, or a suspended listing's suspension day.
+    // A year up to the export's last day: today, a suspended listing's suspension day,
+    // or the last price of a listing that is not tracked.
     const start = new Date(Date.parse(`${end}T00:00:00Z`) - 365 * 86400000).toISOString().slice(0, 10)
     const query = options.dataset === 'prices'
       ? new URLSearchParams({ period_days: '365', startDate: start, endDate: end })

@@ -18,14 +18,26 @@ const REASONS = new Set(['provider_unavailable', 'identity_migration_pending', '
 const KNOWN = new Set(['active', 'suspended', 'pending_validation', 'rejected', 'removed', 'inactive', 'legacy_unregistered'])
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 
+/**
+ * Registry states whose listing is no longer refreshed: the source universe selects
+ * `active` listings only (finance-data-ops `reconcile_source_refresh_universe`), and the
+ * summary returns one of these only when the symbol has no active or suspended row. The
+ * contract carries no date or reason for them, so the page names only that the listing
+ * is not tracked and dates it by its last price.
+ */
+const NOT_TRACKED = new Set(['inactive', 'removed', 'rejected'])
+
 export type LifecycleView =
   | { state: 'unavailable' }
   | { state: 'available' }
   /** `since` and `reviewBy` are UTC calendar days (`YYYY-MM-DD`). */
   | { state: 'suspended'; since: string; reviewBy: string | null }
+  /** Not tracked any more: history only, up to its last price. */
+  | { state: 'ended' }
 
 export function lifecycleView(value: Partial<Lifecycle> | null | undefined): LifecycleView {
   if (!value || !value.lifecycle_state || !KNOWN.has(value.lifecycle_state)) return { state: 'unavailable' }
+  if (NOT_TRACKED.has(value.lifecycle_state)) return { state: 'ended' }
   if (value.lifecycle_state !== 'suspended') return { state: 'available' }
   const since = value.suspended_at?.slice(0, 10)
   if (!value.suspension_reason || !REASONS.has(value.suspension_reason) || !since || !DAY.test(since)
@@ -40,7 +52,7 @@ export function historyThrough<T extends { date: string }>(rows: T[], suspendedA
 }
 
 export type PauseEvent = {
-  key: 'last-session' | 'paused' | 'today' | 'review'
+  key: 'first-session' | 'last-session' | 'paused' | 'today' | 'review'
   /** `YYYY-MM-DD`, or null when the day is not known (the history did not load). */
   day: string | null
   /** The day has not come yet. */
@@ -70,4 +82,75 @@ export function pauseEvents({ lastSession, since, reviewBy, today }: {
     .map((event, index) => ({ event, index }))
     .sort((a, b) => (rank(a.event) < rank(b.event) ? -1 : rank(a.event) > rank(b.event) ? 1 : a.index - b.index))
     .map(({ event }) => event)
+}
+
+/**
+ * A listing that is not tracked any more, as the reader reads it: the first and the
+ * last session its history holds, and today. Unknown days (the history did not load)
+ * keep their place, before today.
+ */
+export function endedEvents({ firstSession, lastSession, today }: {
+  firstSession: string | null
+  lastSession: string | null
+  today: string
+}): PauseEvent[] {
+  return [
+    { key: 'first-session', day: firstSession, ahead: false },
+    { key: 'last-session', day: lastSession, ahead: false },
+    { key: 'today', day: today, ahead: false },
+  ]
+}
+
+/** A UTC calendar day, or null. */
+export function calendarDay(value: string | null | undefined): string | null {
+  const day = value?.slice(0, 10) ?? null
+  return day && DAY.test(day) ? day : null
+}
+
+/** The overview chart's ranges (`components/stocks/StockOverviewClient.tsx`). */
+export type HeroRange = '1D' | '5D' | '1M' | '3M' | 'YTD' | '1Y' | '5Y' | '10Y' | 'ALL'
+
+const SHORT_HISTORY_DAYS = 330
+
+function daysBefore(day: string, days: number): string {
+  return new Date(Date.parse(`${day}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10)
+}
+
+/**
+ * A newly listed company: its history starts less than about a year (330 days)
+ * before its last session. Returns that first day, or null for a longer history
+ * (or none). The contract carries no listing date, so this is the history's start.
+ */
+export function shortHistoryStart(first: string | null, last: string | null): string | null {
+  if (!first || !last || !DAY.test(first) || !DAY.test(last)) return null
+  // 330 days, not 365: the overview first loads only the last year of a long history,
+  // whose first session falls a few days inside that year; it must not read as new.
+  return first > daysBefore(last, SHORT_HISTORY_DAYS) ? first : null
+}
+
+/**
+ * The ranges a short history fills: a range that would draw the same line as ALL is
+ * not offered, so a newly listed company's control never holds YTD, 1Y, 5Y and 10Y
+ * that all look alike. ALL is always offered. A history a year long or longer keeps
+ * every range.
+ */
+export function rangesForHistory(ranges: readonly HeroRange[], history: { first: string | null; last: string | null; sessions: number }): HeroRange[] {
+  const first = shortHistoryStart(history.first, history.last)
+  const last = history.last
+  if (!first || !last) return [...ranges]
+  const start: Record<Exclude<HeroRange, '1D' | '5D' | 'ALL'>, string> = {
+    '1M': daysBefore(last, 30),
+    '3M': daysBefore(last, 90),
+    YTD: `${last.slice(0, 4)}-01-01`,
+    '1Y': daysBefore(last, 365),
+    '5Y': daysBefore(last, 1825),
+    '10Y': daysBefore(last, 3650),
+  }
+  return ranges.filter((range) => {
+    if (range === 'ALL') return true
+    // The chart draws the last 2 or 5 sessions for these.
+    if (range === '1D') return history.sessions > 2
+    if (range === '5D') return history.sessions > 5
+    return first < start[range]
+  })
 }
