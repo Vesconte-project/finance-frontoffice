@@ -46,7 +46,12 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: join(directory, `${name}.png`) })
 }
 
-async function visit(page: Page, path: string) {
+/*
+ * Headless Chromium composites in software, slower than any real GPU, so the
+ * frame watch would drop the blur on most openings here. Visits pin the blur,
+ * except where the test is about that fallback.
+ */
+async function visit(page: Page, path: string, { pinBlur = true } = {}) {
   await page.goto(path)
   await hideDevOverlay(page)
   await page.evaluate(() => document.fonts.ready)
@@ -54,6 +59,7 @@ async function visit(page: Page, path: string) {
   await page.locator('.site-header').getByRole('button', { name: 'Today' }).or(
     page.locator('[data-ticker-mobile-controls]').getByRole('button', { name: /menu/i })
   ).first().waitFor({ timeout: 30_000 })
+  if (pinBlur) await page.evaluate(() => { document.documentElement.dataset.headerBackdrop = 'blur' })
 }
 
 /** Whatever the backdrop shows right now, as the browser computed it. */
@@ -70,7 +76,6 @@ function backdropStyle(page: Page) {
       transitionDuration: style.transitionDuration,
       top: parseFloat(root.getPropertyValue('--header-backdrop-top')),
       bottom: parseFloat(root.getPropertyValue('--header-backdrop-bottom')),
-      lite: document.documentElement.dataset.headerBackdrop === 'dim',
     }
   })
 }
@@ -100,8 +105,7 @@ async function expectOpenBackdrop(page: Page) {
   // A gradient, not a flat fill, and stronger at the top than at the bottom.
   expect(style.backgroundImage).toContain('linear-gradient')
   expect(style.top).toBeGreaterThan(style.bottom)
-  // Blurred, unless this device was found too slow for it.
-  if (!style.lite) expect(style.backdropFilter).toContain('blur(')
+  expect(style.backdropFilter).toContain('blur(')
 }
 
 async function expectClosedBackdrop(page: Page) {
@@ -222,6 +226,31 @@ test.describe('signed out', () => {
     await shot(page, 'ranking-today-desktop-light-dim-only')
   })
 
+  test('a device that drops frames while the menu opens keeps the dim and loses the blur', async ({ page }) => {
+    test.skip(!after, 'The backdrop is new.')
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await visit(page, '/picks/weekly', { pinBlur: false })
+    await page.evaluate(() => {
+      delete document.documentElement.dataset.headerBackdrop
+      // Every frame for the next second takes 40ms: a device at 25 fps.
+      const until = performance.now() + 1000
+      const busy = () => {
+        const end = performance.now() + 40
+        while (performance.now() < end) { /* hold the frame */ }
+        if (performance.now() < until) requestAnimationFrame(busy)
+      }
+      requestAnimationFrame(busy)
+    })
+    await page.locator('.site-header').getByRole('button', { name: 'Today' }).click()
+    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.headerBackdrop ?? null)).toBe('dim')
+    expect((await backdropStyle(page)).backdropFilter).toBe('none')
+    await page.keyboard.press('Escape')
+    // The verdict holds for the session: the next page starts on the dim.
+    await page.reload()
+    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.headerBackdrop ?? null)).toBe('dim')
+  })
+
   /*
    * What the blur costs on a long page: frame intervals while the menu opens,
    * blurred against dim-only, at normal speed and with the CPU slowed 4x.
@@ -232,7 +261,7 @@ test.describe('signed out', () => {
     test.setTimeout(180_000)
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.emulateMedia({ reducedMotion: 'no-preference' })
-    await visit(page, '/stocks/QAM')
+    await visit(page, '/stocks/QAM', { pinBlur: false })
     await page.mouse.wheel(0, 1400)
     await page.waitForTimeout(600)
     await page.mouse.wheel(0, -60)

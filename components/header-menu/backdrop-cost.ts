@@ -5,12 +5,16 @@
  * Two signals decide. A device that reports very little memory or very few
  * cores starts on the dim. Any other device is watched while a menu opens: if
  * most frames of that moment miss 40 fps, the blur is dropped for the rest of
- * the session, so the next opening is smooth.
+ * the session, so the next opening is smooth. A frame that slow leaves few
+ * samples in the window, so one is enough for a verdict.
+ *
+ * data-header-backdrop='blur' pins the blur and skips the watch (browser QA
+ * captures, whose software compositing is slower than any real GPU).
  */
 const STORAGE_KEY = 'vesconte:header-backdrop'
 const SAMPLE_MS = 400
 const SLOW_FRAME_MS = 25
-const MIN_FRAMES = 2
+const MIN_FRAMES = 1
 /* A gap this long means the tab was hidden, not that the device is slow. */
 const HIDDEN_GAP_MS = 1000
 
@@ -27,7 +31,7 @@ function dimOnly(root: HTMLElement) {
 
 /** Sets the dim-only mode up front when the device or this session already calls for it. */
 export function applyBackdropMode(root: HTMLElement) {
-  if (root.dataset.headerBackdrop === 'dim') return
+  if (root.dataset.headerBackdrop) return
   const hints = navigator as DeviceHints
   const weak = (hints.deviceMemory !== undefined && hints.deviceMemory <= 2)
     || (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 2)
@@ -45,7 +49,7 @@ export function applyBackdropMode(root: HTMLElement) {
  * when the menu closes first; a hidden tab produces no frames and no verdict.
  */
 export function watchBackdropCost(root: HTMLElement): () => void {
-  if (root.dataset.headerBackdrop === 'dim') return () => {}
+  if (root.dataset.headerBackdrop) return () => {}
   const intervals: number[] = []
   let frame = 0
   let start = 0

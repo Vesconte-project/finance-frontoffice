@@ -2606,8 +2606,8 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
    Browsers without backdrop-filter get the same by ignoring the property. */
 :root {
   --header-backdrop-ink: var(--text);
-  --header-backdrop-top: 14%;
-  --header-backdrop-bottom: 3%;
+  --header-backdrop-top: 11%;
+  --header-backdrop-bottom: 2%;
   --header-backdrop-blur: 6px;
 }
 @media (prefers-color-scheme: dark) {
