@@ -33,7 +33,8 @@ export type PickLoaders = {
   summary: () => Promise<PickRankingSummary | null>
 }
 
-const DEFAULT_FILTERS: PickFilters = { minCoverage: 0, eligibility: null, includeNonCompanies: false,
+/** The filters a ranking reports when no ranking was read (a count, or a locked list). */
+export const DEFAULT_PICK_FILTERS: PickFilters = { minCoverage: 0, eligibility: null, includeNonCompanies: false,
   nonCompanyRule: null, sector: null }
 
 function logUnavailable(what: string, reading: PickReadingKey, error: unknown) {
@@ -50,7 +51,7 @@ export async function resolvePicksFor(reading: PickReadingKey, tier: PickTier, l
       const summary = await loaders.summary()
       const totalRanked = summary?.ranked[reading]
       if (!summary || totalRanked === undefined) return { status: 'unavailable', reading, tier }
-      return { status: 'ok', reading, tier, asOf: summary.asOf, filters: DEFAULT_FILTERS,
+      return { status: 'ok', reading, tier, asOf: summary.asOf, filters: DEFAULT_PICK_FILTERS,
         items: [], lockedCount: totalRanked, totalRanked }
     } catch (error) {
       logUnavailable('ranking summary', reading, error)

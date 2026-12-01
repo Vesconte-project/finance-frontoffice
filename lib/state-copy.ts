@@ -6,7 +6,9 @@
  * to the same budgets (`docs/design/design-system.md`, "States"). The budgets
  * and banned phrases are enforced by `tests/site-copy-lint.test.ts`.
  *
- * A title may name `{ticker}`, `{count}` or `{list}`; `stateCopy()` fills them.
+ * A title or description may name `{ticker}`, `{count}`, `{list}`, `{name}` (a
+ * feature or range the reader picked) or `{wait}` ("in about 3 hours");
+ * `stateCopy()` fills them.
  * Behaviour (where a button goes, what it retries) belongs to the caller; the
  * catalog only holds what the reader reads.
  *
@@ -20,9 +22,12 @@ export type PromptStatus = 'invite' | 'locked' | 'error' | 'empty'
  * Where the state is drawn. The trigger decides, not the mood:
  * - `dialog`: right after the reader did something that cannot complete;
  * - `page`: the whole route has nothing to show this reader;
- * - `inline`: one block could not render, the rest of the page still works.
+ * - `inline`: one block could not render, the rest of the page still works;
+ * - `overlay`: a block a plan unlocks, drawn as a blurred, made-up picture of
+ *   itself under the panel (a ranking's rows). The picture is fake and built in
+ *   the browser; the gated data never reaches this reader.
  */
-export type PromptSurface = 'dialog' | 'page' | 'inline'
+export type PromptSurface = 'dialog' | 'page' | 'inline' | 'overlay'
 
 export type StateCopy = {
   status: PromptStatus
@@ -37,6 +42,11 @@ export type StateCopy = {
   primary: string
   /** At most one secondary action, 1–3 words. Never "Close" in a dialog: its ✕ closes it. */
   secondary?: string
+  /**
+   * The primary's words when its destination has nothing yet (the weekly ranking
+   * before its first week): the button then opens the company search.
+   */
+  fallback?: string
   /** Small print under the actions, 5 words or fewer: invite and locked only. */
   note?: string
   /** Shown beside the glyph on a page without a ticker. */
@@ -63,7 +73,17 @@ export const STATE_COPY = {
     statusLabel: 'Pro feature',
     title: 'Export {ticker} to a spreadsheet',
     primary: 'See plans',
-    where: 'Company page: Export, pressed on a free account',
+    secondary: 'Sign in',
+    where: 'Company page: Export, pressed on a free account (Sign in only when signed out)',
+  },
+  'atlas.pro-only': {
+    status: 'locked',
+    surface: 'dialog',
+    statusLabel: 'Pro feature',
+    title: '{name} with Pro',
+    primary: 'See plans',
+    secondary: 'Sign in',
+    where: 'Atlas: a Pro tool or layer, pressed without Pro (Sign in only when signed out)',
   },
   'watchlist.save.failed': {
     status: 'error',
@@ -83,6 +103,15 @@ export const STATE_COPY = {
     primary: 'Try again',
     where: 'Company page: the filled star, when removing fails',
   },
+  'account.billing.failed': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Error',
+    title: 'Billing didn’t open',
+    description: 'Your plan didn’t change.',
+    primary: 'Try again',
+    where: '/account/plan: Manage billing, when the billing page fails to open',
+  },
   'export.no-rows': {
     status: 'empty',
     surface: 'dialog',
@@ -90,6 +119,15 @@ export const STATE_COPY = {
     title: 'Nothing to export for {ticker}',
     primary: 'Close',
     where: 'Company page: Export, when the period has no figures',
+  },
+  'alerts.mark-read.failed': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Error',
+    title: 'Alerts weren’t marked read',
+    description: 'They stay unread.',
+    primary: 'Try again',
+    where: '/models/alerts: Mark read or Mark all read, when it fails',
   },
 
   // Page: the whole route has nothing to show this reader.
@@ -105,17 +143,6 @@ export const STATE_COPY = {
     note: 'No card, no trial.',
     where: '/dashboard/watchlist, signed out',
   },
-  'picks.pro-only': {
-    status: 'locked',
-    surface: 'page',
-    section: 'Picks',
-    statusLabel: 'Pro feature',
-    title: '{list} picks, in rank order',
-    description: 'Weekly picks stay free.',
-    primary: 'See plans',
-    secondary: 'See weekly picks',
-    where: '/picks/long-term, /picks/short-term, /picks/income without Pro',
-  },
   'route.failed': {
     status: 'error',
     surface: 'page',
@@ -124,6 +151,15 @@ export const STATE_COPY = {
     primary: 'Try again',
     secondary: 'Go home',
     where: 'Every route error boundary (app, auth, marketing, global)',
+  },
+  // Navigation unit: an address with no page.
+  'route.not-found': {
+    status: 'error',
+    surface: 'page',
+    statusLabel: 'Not found',
+    title: 'This page doesn’t exist',
+    primary: 'Go home',
+    where: 'Any address with no page (app/not-found.tsx)',
   },
   'watchlist.empty': {
     status: 'empty',
@@ -134,6 +170,54 @@ export const STATE_COPY = {
     description: 'Press the star on any company page to save it.',
     primary: 'Find a company',
     where: '/dashboard/watchlist, signed in with nothing saved',
+  },
+  'signals.unpublished': {
+    status: 'empty',
+    surface: 'page',
+    section: 'Signals',
+    statusLabel: 'Being built',
+    title: 'Signals aren’t published yet',
+    primary: 'Open weekly ranking',
+    fallback: 'Find a company',
+    where: '/screener',
+  },
+  'markets.unpublished': {
+    status: 'empty',
+    surface: 'page',
+    section: 'Markets',
+    statusLabel: 'Being built',
+    title: 'Market direction isn’t published yet',
+    primary: 'Open weekly ranking',
+    fallback: 'Find a company',
+    secondary: 'Open calendar',
+    where: '/markets',
+  },
+  'alerts.failed': {
+    status: 'error',
+    surface: 'page',
+    section: 'Alerts',
+    statusLabel: 'Error',
+    title: 'Alerts didn’t load',
+    primary: 'Try again',
+    where: '/models/alerts, when the inbox cannot be read',
+  },
+  'alerts.unpublished': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Being built',
+    title: 'Alerts aren’t open yet',
+    primary: 'Open theses',
+    where: '/models/alerts: the timeline column, when the inbox is not served (404); watched theses and panels show beside it as quiet sources',
+  },
+  'alerts.new': {
+    status: 'empty',
+    surface: 'page',
+    section: 'Alerts',
+    statusLabel: 'Empty',
+    title: 'No alerts yet',
+    description: 'Watch a tested thesis to hear when its evidence moves.',
+    primary: 'Test a thesis',
+    where: '/models/alerts, on an account with no theses and no panels',
   },
 
   // Inline: one block failed or is gated; the rest of the page works.
@@ -147,15 +231,50 @@ export const STATE_COPY = {
     secondary: 'Create account',
     where: 'Company page: the map block, signed out',
   },
+
+  // Overlay: a block a plan unlocks, over a blurred, made-up picture of itself.
+  'picks.pro-only': {
+    status: 'locked',
+    surface: 'overlay',
+    statusLabel: 'Pro feature',
+    title: '{list} ranking, in full',
+    description: 'The weekly ranking stays free.',
+    primary: 'See plans',
+    secondary: 'Open weekly ranking',
+    where: 'Picks: a ranking the account refuses without Pro, signed in, in the list’s place under its header and tabs',
+  },
+  'picks.pro-only.signed-out': {
+    status: 'locked',
+    surface: 'overlay',
+    statusLabel: 'Pro feature',
+    title: '{list} ranking, in full',
+    description: 'The weekly ranking stays free.',
+    primary: 'See plans',
+    secondary: 'Sign in',
+    where: 'Picks: a ranking the account refuses without Pro, signed out, in the list’s place under its header and tabs',
+  },
   'picks.locked-rows': {
     status: 'locked',
-    surface: 'inline',
+    surface: 'overlay',
     statusLabel: 'Pro feature',
     title: '{count} companies ranked',
     description: 'Their names and order open with Pro.',
     primary: 'See plans',
-    where: 'Picks: the rows above a free reader’s cut',
+    secondary: 'Open weekly ranking',
+    where: 'Picks: the rows above a free reader’s cut, signed in',
   },
+  'picks.locked-rows.signed-out': {
+    status: 'locked',
+    surface: 'overlay',
+    statusLabel: 'Pro feature',
+    title: '{count} companies ranked',
+    description: 'Their names and order open with Pro.',
+    primary: 'See plans',
+    secondary: 'Sign in',
+    where: 'Picks: the rows above the cut, signed out',
+  },
+
+  // Inline, continued.
   'research.failed': {
     status: 'error',
     surface: 'inline',
@@ -163,6 +282,22 @@ export const STATE_COPY = {
     title: '{ticker} research didn’t load',
     primary: 'Try again',
     where: 'Company page: a research tab whose data failed',
+  },
+  'account.plan.failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'Your plan didn’t load',
+    primary: 'Try again',
+    where: '/account/plan: the plan block, when the account read fails',
+  },
+  'account.plan.free': {
+    status: 'invite',
+    surface: 'inline',
+    statusLabel: 'Pro plan',
+    title: 'Research, rankings and Model Lab',
+    primary: 'See plans',
+    where: '/account/plan on a Free account: what Pro opens, with one point per plan row',
   },
   'panels.empty': {
     status: 'empty',
@@ -173,16 +308,197 @@ export const STATE_COPY = {
     primary: 'Build a panel',
     where: '/models/panels with no panel',
   },
+  'company.failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: '{ticker} didn’t load',
+    primary: 'Try again',
+    where: 'Company page: the overview or the listing status failed, under the company header',
+  },
+  'company.limit.signed-out': {
+    status: 'invite',
+    surface: 'inline',
+    statusLabel: 'Free account',
+    title: 'Keep reading with an account',
+    description: 'More company pages open {wait} without an account.',
+    primary: 'Create account',
+    secondary: 'Sign in',
+    note: 'No card, no trial.',
+    where: 'Company page: the browsing limit, reached signed out',
+  },
+  'company.limit.plan': {
+    status: 'locked',
+    surface: 'inline',
+    statusLabel: 'Plan limit',
+    title: 'Company page limit reached',
+    description: 'More pages open {wait}.',
+    primary: 'See plans',
+    where: 'Company page: the plan’s limit, reached signed in',
+  },
+  'company.prices.failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: '{ticker} prices didn’t load',
+    primary: 'Try again',
+    where: 'Company page: the price chart, when its history failed',
+  },
+  'company.prices.empty': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No prices for {ticker}',
+    primary: 'Open fundamentals',
+    where: 'Company page: the price chart, when the company has no price history',
+  },
+  'picks.failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: '{list} ranking didn’t load',
+    primary: 'Try again',
+    where: 'Picks: the ranking list, when the snapshot fails',
+  },
+  'picks.empty': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No companies qualified',
+    primary: 'Open weekly ranking',
+    fallback: 'Find a company',
+    where: 'Picks: a ranking where no company qualified',
+  },
+  'picks.weekly.unpublished': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Being built',
+    title: 'Weekly ranking isn’t published yet',
+    primary: 'Find a company',
+    where: '/picks/weekly before the first sector week',
+  },
+  'chart.events.failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'Events didn’t load',
+    primary: 'Try again',
+    secondary: 'Dismiss',
+    where: 'Expanded chart: Events pressed after the events failed',
+  },
+
+  // The personal area: the watchlist and saved research.
+  'watchlist.failed': {
+    status: 'error',
+    surface: 'page',
+    section: 'Watchlist',
+    statusLabel: 'Error',
+    title: 'Your watchlist didn’t load',
+    description: 'Your saved companies are safe.',
+    primary: 'Try again',
+    where: '/dashboard/watchlist, when the list itself fails',
+  },
+  'watchlist.scores-failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'Some scores didn’t load',
+    primary: 'Try again',
+    where: '/dashboard/watchlist, under the list, when some companies’ scores fail',
+  },
+  'research.saved.signed-out': {
+    status: 'invite',
+    surface: 'page',
+    section: 'Saved research',
+    statusLabel: 'Free account',
+    title: 'Sign in to see saved research',
+    description: 'Your questions and answers, private to you.',
+    primary: 'Sign in',
+    secondary: 'Create account',
+    note: 'No card, no trial.',
+    where: '/dashboard/research, signed out',
+  },
+  'research.saved.empty': {
+    status: 'empty',
+    surface: 'page',
+    section: 'Saved research',
+    statusLabel: 'Empty',
+    title: 'No saved research yet',
+    description: 'Ask a question on any company’s AI Research tab.',
+    primary: 'Find a company',
+    where: '/dashboard/research, signed in with no saved question',
+  },
+  'research.saved.failed': {
+    status: 'error',
+    surface: 'page',
+    section: 'Saved research',
+    statusLabel: 'Error',
+    title: 'Saved research didn’t load',
+    description: 'Your questions and answers are safe.',
+    primary: 'Try again',
+    where: '/dashboard/research, when the list fails',
+  },
+  'research.answer.failed': {
+    status: 'error',
+    surface: 'page',
+    section: 'Saved research',
+    statusLabel: 'Error',
+    title: 'This answer didn’t load',
+    primary: 'Try again',
+    secondary: 'Open saved research',
+    where: '/dashboard/research/[id], when the saved answer fails to load',
+  },
+  'research.answer.unfinished': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'This answer didn’t finish',
+    primary: 'Ask again',
+    where: '/dashboard/research/[id]: the answer block of a run that failed',
+  },
+  'research.answer.writing': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'Answer still being written',
+    primary: 'Check again',
+    where: '/dashboard/research/[id]: the answer block of a run still writing',
+  },
+  'research.answer.none': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No answer saved',
+    primary: 'Ask again',
+    where: '/dashboard/research/[id]: the answer block of a finished run with no text',
+  },
+  'alerts.empty': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No alerts yet',
+    description: 'They arrive when a thesis or panel you watch changes.',
+    primary: 'Open theses',
+    where: '/models/alerts: the timeline, when the inbox is empty',
+  },
+  'alerts.filtered': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No alerts match',
+    primary: 'Clear filters',
+    where: '/models/alerts: the timeline, when the filters leave nothing',
+  },
 } as const satisfies Record<string, StateCopy>
 
 export type StateId = keyof typeof STATE_COPY
 
-export type StateParams = { ticker?: string; count?: number | string; list?: string }
+export type StateParams = { ticker?: string; count?: number | string; list?: string; name?: string; wait?: string }
 
 export type ResolvedStateCopy = Omit<StateCopy, 'where'> & { id: StateId }
 
 function fill(text: string, params: StateParams): string {
-  return text.replace(/\{(ticker|count|list)\}/g, (match, key: keyof StateParams) => {
+  return text.replace(/\{(ticker|count|list|name|wait)\}/g, (match, key: keyof StateParams) => {
     const value = params[key]
     if (value === undefined || value === '') throw new Error(`State copy needs {${key}}`)
     return String(value)
@@ -203,4 +519,4 @@ export function stateCopy(id: StateId, params: StateParams = {}): ResolvedStateC
 
 /** The four statuses and three surfaces, in the order the gallery and the docs show them. */
 export const PROMPT_STATUSES: readonly PromptStatus[] = ['invite', 'locked', 'error', 'empty']
-export const PROMPT_SURFACES: readonly PromptSurface[] = ['dialog', 'page', 'inline']
+export const PROMPT_SURFACES: readonly PromptSurface[] = ['dialog', 'page', 'inline', 'overlay']

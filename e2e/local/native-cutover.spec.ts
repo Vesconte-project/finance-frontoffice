@@ -54,12 +54,12 @@ test('public reads, legacy 404s and exact monitor exception',async({page,request
   expect((await raw.get(backend+'/analyst/relationship-map/source-health',{headers:{Authorization:'Bearer synthetic-other-service-credential'}})).status()).toBe(403)
   expect((await raw.get(backend+'/v1/admin/me',{headers:{Authorization:'Bearer '+monitor}})).status()).toBe(403)
   await page.goto('/stocks/ACME');await expect(page.getByRole('heading',{level:1}).first()).toBeVisible()
-  await expect(page.getByText('Ticker data is temporarily unavailable',{exact:true})).toHaveCount(0)
+  await expect(page.getByRole('heading',{name:'ACME didn’t load'})).toHaveCount(0)
   await page.goto('/calendar');await expect(page.getByRole('heading',{level:1})).toBeVisible()
   // The weekly atlas is open without a session (backend rule 7): a map or an atlas state, never a sign-in wall.
   await page.goto('/markets/network');await expect(page.getByText(/atlas/i).first()).toBeVisible()
   await expect(page.getByRole('heading',{name:'Sign in to explore relationships'})).toHaveCount(0)
-  await page.goto('/stocks/ACME/signals');await expect(page.getByRole('heading',{name:'Directional signals',exact:true})).toBeVisible()
+  await page.goto('/stocks/ACME/signals');await expect(page.getByRole('heading',{name:'ACME signals aren’t published yet',exact:true})).toBeVisible()
   results.public_and_retired='PASS';results.me_without_credentials='401';results.monitor_exception='PASS'
 })
 test('two real Development sessions keep watchlists private and the BFF works',async({page,browser})=>{

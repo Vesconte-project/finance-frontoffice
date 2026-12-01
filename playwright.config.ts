@@ -26,6 +26,11 @@ const appServerEnv = {
   MODEL_LAB_FIXTURES: 'true',
   // The PromptPanel state gallery at /qa/states (never on Vercel Production).
   STATE_GALLERY: 'true',
+  // E2E_PLATFORM=1 reads rankings through the platform session, as production
+  // does once it is on: signed out, the account refusal is a 401 and the ranking
+  // shows its locked state (e2e/picks-gate.spec.ts). No Clerk runs here, so
+  // nobody is signed in.
+  ...(process.env.E2E_PLATFORM === '1' ? { NEXT_PUBLIC_PLATFORM_API_ENABLED: 'true' } : {}),
 }
 
 const appServer = useProductionServer

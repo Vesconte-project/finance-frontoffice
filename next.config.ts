@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { SIGNALS_PUBLISHED } from "./lib/signals-publication";
 
 const distDir = process.env.NEXT_DIST_DIR?.trim();
 
@@ -10,6 +11,19 @@ const nextConfig: NextConfig = {
     "127.0.0.1",
     "172.23.117.103",
   ],
+  // While Signals are unpublished (lib/signals-publication.ts), a company's Signals
+  // URLs, old and current, open its overview. Here rather than in the pages, so the
+  // reader gets a real 307 before the ticker layout starts streaming.
+  async redirects() {
+    if (SIGNALS_PUBLISHED) return [];
+    return [
+      {
+        source: "/stocks/:ticker/:path(signals|signal-history|performance|indicators)",
+        destination: "/stocks/:ticker",
+        permanent: false,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

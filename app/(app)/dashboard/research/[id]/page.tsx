@@ -1,210 +1,161 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import Breadcrumbs from '@/components/Breadcrumbs'
-import Card from '@/components/ui/Card'
-import Badge from '@/components/ui/Badge'
-import EmptyState from '@/components/ui/EmptyState'
-import { buttonClass } from '@/components/ui/Button'
+import { ArrowLeft } from 'lucide-react'
 import RetryButton from '@/components/ui/RetryButton'
+import { buttonClass } from '@/components/ui/Button'
+import CatalogPrompt from '@/components/dashboard/CatalogPrompt'
+import { askAgainHref, questionText } from '@/components/dashboard/research-links'
+import { formatMoment } from '@/components/dashboard/dates'
+import styles from '@/components/dashboard/Personal.module.css'
 import { getViewerUserId } from '@/lib/auth'
-import { getAiResearchRunById } from '@/lib/ai-research'
+import { getAiResearchRunById, type AiResearchRun } from '@/lib/ai-research'
 import { PlatformError } from '@/lib/platform-client'
+import { stateCopy } from '@/lib/state-copy'
 
 export const dynamic = 'force-dynamic'
-
-function formatDateTime(value: string): string {
-  const parsed = Date.parse(value)
-  if (!Number.isFinite(parsed)) return 'Recent'
-  return new Date(parsed).toLocaleString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  })
-}
-
-function statusTone(status: 'started' | 'completed' | 'failed'): 'success' | 'danger' | 'neutral' {
-  if (status === 'completed') return 'success'
-  if (status === 'failed') return 'danger'
-  return 'neutral'
-}
 
 function asRunId(value: string): string | null {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value) ? value : null
 }
 
-function buildRerunHref(ticker: string, question: string | null, promptLabel: string | null): string {
-  const params = new URLSearchParams()
-  if (question) params.set('aiQuestion', question)
-  if (promptLabel) params.set('aiPromptLabel', promptLabel)
-  const query = params.toString()
-  return query ? `/stocks/${ticker}?${query}` : `/stocks/${ticker}`
+/** A source as its site and the rest of its address, so a list of links reads. */
+function sourceParts(url: string): { host: string; path: string } {
+  try {
+    const parsed = new URL(url)
+    const path = `${parsed.pathname}${parsed.search}`.replace(/\/$/, '')
+    return { host: parsed.hostname.replace(/^www\./, ''), path }
+  } catch {
+    return { host: url, path: '' }
+  }
 }
 
-export default async function AiResearchRunDetailPage({
-  params,
-}: {
-  params: Promise<{ id: string }>
-}) {
+function paragraphs(text: string): string[] {
+  return text.split(/\n{2,}/).map((part) => part.trim()).filter(Boolean)
+}
+
+/** The saved answer, or the catalog state of its block when there is none to read. */
+function Answer({ run }: { run: AiResearchRun }) {
+  if (run.status === 'failed') {
+    return (
+      <CatalogPrompt
+        id="research.answer.unfinished"
+        actions={<Link href={askAgainHref(run)} className={buttonClass({ size: 'sm' })}>{stateCopy('research.answer.unfinished').primary}</Link>}
+      />
+    )
+  }
+  if (!run.responseExcerpt) {
+    if (run.status === 'started') {
+      return (
+        <CatalogPrompt
+          id="research.answer.writing"
+          actions={<RetryButton variant="primary" size="sm" analyticsId="saved_answer_check">{stateCopy('research.answer.writing').primary}</RetryButton>}
+        />
+      )
+    }
+    return (
+      <CatalogPrompt
+        id="research.answer.none"
+        actions={<Link href={askAgainHref(run)} className={buttonClass({ size: 'sm' })}>{stateCopy('research.answer.none').primary}</Link>}
+      />
+    )
+  }
+  return (
+    <div className={`reading-copy ${styles.answerText}`} data-run-answer="">
+      {paragraphs(run.responseExcerpt).map((part, index) => <p key={index}>{part}</p>)}
+    </div>
+  )
+}
+
+export default async function SavedAnswerPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const runId = asRunId(id)
   const userId = await getViewerUserId()
-
   if (!runId || !userId) notFound()
 
-  let run
+  let run: AiResearchRun
   try {
     run = await getAiResearchRunById({ runId })
   } catch (error) {
     if (error instanceof PlatformError && error.status === 404) notFound()
+    const copy = stateCopy('research.answer.failed')
     return (
-      <EmptyState
-        title="AI research run is temporarily unavailable"
-        description="The frontend could not load this saved run from finance-backend."
-        action={
-          <div className="flex flex-col items-center gap-3 sm:flex-row">
-            <RetryButton>Retry</RetryButton>
-            <Link href="/dashboard" className={buttonClass({ variant: 'ghost' })}>
-              Return to Today
-            </Link>
-          </div>
+      <CatalogPrompt
+        id="research.answer.failed"
+        actions={
+          <>
+            <RetryButton variant="primary" analyticsId="saved_answer_retry">{copy.primary}</RetryButton>
+            <Link href="/dashboard/research" className={buttonClass({ variant: 'ghost' })}>{copy.secondary}</Link>
+          </>
         }
       />
     )
   }
   if (!run) notFound()
 
+  const saved = formatMoment(run.createdAt)
+  const model = [run.provider, run.model].filter(Boolean).join(' · ')
+  const answered = run.status === 'completed' && Boolean(run.responseExcerpt)
+
   return (
-    <div className="section-gap">
-        <Breadcrumbs
-          items={[
-            { label: 'Home', href: '/' },
-            { label: 'Today', href: '/dashboard' },
-            { label: 'Research', href: '/dashboard/research' },
-            { label: `Run #${run.id}` },
-          ]}
-        />
+    <article className={styles.detail}>
+      <Link href="/dashboard/research" className={styles.back}>
+        <ArrowLeft aria-hidden="true" size={16} strokeWidth={1.5} />
+        Saved research
+      </Link>
+      <header className={styles.detailHead}>
+        <p className={styles.detailMeta}>
+          <Link prefetch={false} href={`/stocks/${encodeURIComponent(run.ticker)}`} className={styles.detailTicker}>{run.ticker}</Link>
+          {saved ? <time dateTime={run.createdAt}>{saved}</time> : null}
+        </p>
+        <h1 className={styles.detailTitle}>{questionText(run)}</h1>
+      </header>
 
-        <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <div>
-            <div className="flex items-center gap-3">
-              <h1 className="text-page-title tracking-tight text-content-primary">
-                {run.ticker} AI Research Run
-              </h1>
-              <Badge variant={statusTone(run.status)}>
-                {run.status.toUpperCase()}
-              </Badge>
-            </div>
-            <p className="text-body-sm mt-2 text-content-muted">
-              Saved on <span className="numeric-tabular">{formatDateTime(run.createdAt)}</span>
-            </p>
-          </div>
+      <div className={styles.detailBody}>
+        <section className={styles.answer} aria-label="Answer">
+          <Answer run={run} />
+        </section>
 
-          <Link
-            href={buildRerunHref(run.ticker, run.question, run.promptLabel)}
-            className={buttonClass({ variant: 'primary' })}
-          >
-            Re-run This Prompt
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[320px_1fr]">
-          <div className="space-y-6">
-            <Card padding="none" className="overflow-hidden">
-              <div className="border-b border-border bg-surface-elevated px-5 py-4">
-                <h2 className="text-card-title text-content-primary">Run Metadata</h2>
-              </div>
-              <div className="text-body-sm px-5 py-4">
-                <div className="flex items-center justify-between py-2 border-b border-border">
-                  <span className="text-content-muted">Ticker</span>
-                  <span className="text-label-md text-content-primary">{run.ticker}</span>
-                </div>
-                <div className="flex items-center justify-between py-2 border-b border-border">
-                  <span className="text-content-muted">Prompt</span>
-                  <span className="text-label-md text-content-primary text-right max-w-[180px] truncate">
-                    {run.promptLabel ?? 'Custom'}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between py-2 border-b border-border">
-                  <span className="text-content-muted">Signal Date</span>
-                  <span className="text-label-md numeric-tabular text-content-primary">{run.signalDate ?? '—'}</span>
-                </div>
-                <div className="flex items-center justify-between py-2 border-b border-border">
-                  <span className="text-content-muted">Direction</span>
-                  <span className="text-label-md text-content-primary">{run.signalDirection.toUpperCase()}</span>
-                </div>
-                <div className="flex items-center justify-between py-2 border-b border-border">
-                  <span className="text-content-muted">Conviction</span>
-                  <span className="text-label-md numeric-tabular text-content-primary">
-                    {run.conviction === null ? '—' : `${Math.round(run.conviction * 100)}%`}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between py-2 border-b border-border">
-                  <span className="text-content-muted">Horizon</span>
-                  <span className="text-label-md numeric-tabular text-content-primary">
-                    {run.predictionHorizon === null ? '—' : `${run.predictionHorizon}d`}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between py-2 border-b border-border">
-                  <span className="text-content-muted">Provider</span>
-                  <span className="text-label-md text-content-primary">{run.provider ?? '—'}</span>
-                </div>
-                <div className="flex items-center justify-between py-2">
-                  <span className="text-content-muted">Model</span>
-                  <span className="text-label-md text-content-primary">{run.model ?? '—'}</span>
-                </div>
-              </div>
-            </Card>
-
-            <Card padding="none" className="overflow-hidden">
-              <div className="border-b border-border bg-surface-elevated px-5 py-4">
-                <h2 className="text-card-title text-content-primary">Question</h2>
-              </div>
-              <div className="text-body-sm px-5 py-4 leading-6 text-content-secondary">
-                {run.question ?? run.promptLabel ?? 'No question saved for this run.'}
-              </div>
-            </Card>
-          </div>
-
-          <div className="space-y-6">
-            <Card padding="none" className="overflow-hidden">
-              <div className="border-b border-border bg-surface-elevated px-5 py-4">
-                <h2 className="text-card-title text-content-primary">Saved Response</h2>
-              </div>
-              <div className="px-5 py-5">
-                <pre className="text-body-sm whitespace-pre-wrap font-mono leading-6 text-content-primary">
-                  {run.responseExcerpt || run.errorMessage || 'No response excerpt was stored for this run.'}
-                </pre>
-              </div>
-            </Card>
-
-            <Card padding="none" className="overflow-hidden">
-              <div className="border-b border-border bg-surface-elevated px-5 py-4">
-                <h2 className="text-card-title text-content-primary">Sources</h2>
-              </div>
-              <div className="px-5 py-4">
-                {run.citations.length === 0 ? (
-                  <div className="text-body-sm text-content-muted">No sources were saved for this run.</div>
+        <aside className={styles.side} aria-label="Sources and model">
+          <dl className={styles.facts}>
+            {answered || run.citations.length ? (
+            <div className={styles.fact}>
+              <dt>Sources</dt>
+              <dd>
+                {run.citations.length ? (
+                  <ol className={styles.sourceList} data-run-sources="">
+                    {run.citations.map((url) => {
+                      const { host, path } = sourceParts(url)
+                      return (
+                        <li key={url}>
+                          <a href={url} target="_blank" rel="noopener noreferrer" className={styles.sourceLink}>
+                            <span className={styles.sourceHost}>{host}</span>
+                            {path ? <span className={styles.sourcePath}>{path}</span> : null}
+                          </a>
+                        </li>
+                      )
+                    })}
+                  </ol>
                 ) : (
-                  <div className="space-y-2">
-                    {run.citations.map((url) => (
-                      <a
-                        key={url}
-                        href={url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-body-sm block truncate text-accent-text hover:underline"
-                      >
-                        {url}
-                      </a>
-                    ))}
-                  </div>
+                  <span className={styles.none}>None</span>
                 )}
+              </dd>
+            </div>
+            ) : null}
+            {model ? (
+              <div className={styles.fact}>
+                <dt>Model</dt>
+                <dd>{model}</dd>
               </div>
-            </Card>
+            ) : null}
+          </dl>
+          <div className={styles.sideActions}>
+            {answered ? <Link href={askAgainHref(run)} className={buttonClass({ size: 'sm' })}>Ask again</Link> : null}
+            <Link prefetch={false} href={`/stocks/${encodeURIComponent(run.ticker)}`} className={buttonClass({ variant: 'secondary', size: 'sm' })}>
+              Open {run.ticker}
+            </Link>
           </div>
-        </div>
-    </div>
+        </aside>
+      </div>
+    </article>
   )
 }

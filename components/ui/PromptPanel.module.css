@@ -3,10 +3,12 @@
  * constellation header like the homepage network, a status label, a title in
  * the display face (Plex Sans, `--font-display`) and numbered points in Plex Mono.
  *
- * Three surfaces share one anatomy (status label, title, at most one sentence,
- * actions): `dialog` fills the Dialog panel, `page` stands alone centred in the
- * route, `inline` drops the constellation and takes the place of one block,
- * centring its words in a reading column when the block is wide.
+ * Four surfaces share one anatomy (constellation, status label, title, at most
+ * one sentence, actions): `dialog` fills the Dialog panel, `page` stands alone
+ * centred in the route, `inline` takes the place of one block under a compact
+ * constellation band, centring its words in a reading column when the block is
+ * wide, and `overlay` sits centred over a blurred, made-up picture of the block
+ * a plan unlocks.
  *
  * Each status has its own signature, chosen to be told apart before reading
  * (colour, glyph shape, the state of the field and one motion), and always
@@ -115,7 +117,7 @@
   stroke-width: 1;
 }
 
-/* The status glyph sits where the ticker node would be. */
+/* The status glyph sits where the ticker node would be: the field's centre. */
 .badge {
   position: absolute;
   top: 64px;
@@ -324,13 +326,33 @@
 }
 
 /*
- * Inline: in place of the one block that could not render. No constellation;
- * the glyph shrinks into the status row, and the panel keeps to its block.
+ * Inline: in place of the one block that could not render. The constellation
+ * becomes a low band across the block's top, the glyph at its centre, and the
+ * panel keeps to its block. The band's field is long (960 × 72) so a narrow
+ * block shows its middle and a wide one draws it whole.
  */
 .prompt[data-surface='inline'] {
+  overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--surface);
+}
+
+.prompt[data-surface='inline'] .visual {
+  height: 64px;
+}
+
+.prompt[data-surface='inline'] .badge {
+  top: 50%;
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  border-width: 1.5px;
+}
+
+.prompt[data-surface='inline'] .glyph {
+  width: 15px;
+  height: 15px;
 }
 
 .prompt[data-surface='inline'][data-status='error'] {
@@ -343,23 +365,7 @@
 }
 
 .prompt[data-surface='inline'] .status {
-  gap: 10px;
   letter-spacing: 0.14em;
-}
-
-.prompt[data-surface='inline'] .badge {
-  position: relative;
-  top: auto;
-  left: auto;
-  width: 28px;
-  height: 28px;
-  margin: 0;
-  border-width: 1.5px;
-}
-
-.prompt[data-surface='inline'] .glyph {
-  width: 14px;
-  height: 14px;
 }
 
 .prompt[data-surface='inline'] .title {
@@ -391,7 +397,7 @@
   .prompt[data-surface='inline'] .body {
     max-width: 34rem;
     margin-inline: auto;
-    padding: 40px 32px 44px;
+    padding: 24px 32px 32px;
     align-items: center;
     text-align: center;
   }
@@ -407,6 +413,57 @@
 
 .reference {
   font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Overlay: a block a plan unlocks keeps its place and its shape. Behind the
+ * panel lies a made-up picture of that block (fake rows built in the browser
+ * from a fixed seed, never the gated data), blurred and dimmed, and the panel
+ * with its full constellation header sits centred over it. Founder-approved on
+ * 2026-12-01: the blur, the dimming and the fade are scoped to this
+ * locked-content placeholder and are not a panel style anywhere else.
+ */
+.overlay {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  /* Low enough that the ranking's disclosure under it stays in the first viewport at 1440 × 900. */
+  min-height: 26rem;
+  padding: 40px 16px;
+  overflow: hidden;
+}
+
+.preview {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  /* The picture dissolves into the page towards the bottom, never a hard edge. */
+  mask-image: linear-gradient(180deg, black 0, black 55%, transparent 100%);
+}
+
+.previewPicture {
+  filter: blur(4px) contrast(var(--locked-preview-contrast, 1));
+  opacity: var(--locked-preview-opacity, 0.85);
+}
+
+.prompt[data-surface='overlay'] {
+  width: 100%;
+  max-width: 27rem;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+/* Forced colours drop filters' meaning: show the panel alone on the page. */
+@media (forced-colors: active) {
+  .preview {
+    display: none;
+  }
 }
 
 @keyframes draw {

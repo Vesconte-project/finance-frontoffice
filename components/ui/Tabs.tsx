@@ -16,6 +16,8 @@ type TabsProps = {
   className?: string
   variant?: TabsVariant
   onChange?: (key: string) => void
+  /** Names the navigation for assistive technology: "Account sections". */
+  label?: string
 }
 
 function pillClass(active: boolean, disabled: boolean): string {
@@ -48,12 +50,14 @@ export default function Tabs({
   className,
   variant = 'pill',
   onChange,
+  label,
 }: TabsProps) {
   const isUnderline = variant === 'underline'
 
   return (
     <div className={cn(className)}>
       <nav
+        aria-label={label}
         className={cn(
           'flex items-center overflow-x-auto whitespace-nowrap [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
           isUnderline ? 'gap-6 border-b border-[var(--color-border-light)]' : 'gap-2'
@@ -70,7 +74,7 @@ export default function Tabs({
 
           if (item.href && !item.disabled) {
             return (
-              <Link key={item.key} href={item.href} className={sharedClass}>
+              <Link key={item.key} href={item.href} className={sharedClass} aria-current={active ? 'page' : undefined}>
                 {item.label}
               </Link>
             )

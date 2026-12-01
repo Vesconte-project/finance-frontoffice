@@ -1472,15 +1472,6 @@
   color: var(--color-accent);
 }
 
-.emptyState {
-  padding: 14px;
-  border: 1px dashed var(--color-border);
-  border-radius: 6px;
-  background: var(--bg-surface-raised);
-  font-size: 13px;
-  color: var(--color-text-muted);
-}
-
 .signalOverview {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

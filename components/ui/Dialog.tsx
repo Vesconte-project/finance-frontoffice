@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { X } from 'lucide-react'
 import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
 import { cn } from '@/lib/utils'
@@ -21,17 +21,19 @@ type DialogProps = {
   children: ReactNode
 }
 
-/** Matches the exit animation in Dialog.module.css. */
-const EXIT_MS = 200
-
 /**
  * Modal dialog on the native `<dialog>` element.
  *
  * `showModal()` gives the browser's own focus containment, inert background,
  * top-layer stacking and Escape handling. On top of that: a click on the
  * backdrop closes, the shared scroll runtime is locked so the page behind
- * stays still, focus returns to the control that opened the dialog, and the
- * dialog animates out before it closes unless motion is reduced.
+ * stays still and focus returns to the control that opened the dialog.
+ *
+ * Closing is immediate: the page behind stops being inert and gets focus back
+ * at once, so the next key (a second Escape, a Tab) reaches it. The exit is a
+ * CSS transition that keeps the closed dialog painted in the top layer for a
+ * moment (`Dialog.module.css`); it never holds the modal state, and the
+ * closed dialog is `inert` meanwhile so nothing in it takes a click or focus.
  */
 export default function Dialog({
   open,
@@ -44,27 +46,11 @@ export default function Dialog({
   children,
 }: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
-  const exitTimerRef = useRef<number | null>(null)
-  const [closing, setClosing] = useState(false)
   const { runtime } = useScrollRuntime()
 
   const requestClose = useCallback(() => {
     const dialog = dialogRef.current
-    if (!dialog?.open || exitTimerRef.current !== null) return
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      dialog.close()
-      return
-    }
-    setClosing(true)
-    exitTimerRef.current = window.setTimeout(() => {
-      exitTimerRef.current = null
-      setClosing(false)
-      dialog.close()
-    }, EXIT_MS)
-  }, [])
-
-  useEffect(() => () => {
-    if (exitTimerRef.current !== null) window.clearTimeout(exitTimerRef.current)
+    if (dialog?.open) dialog.close()
   }, [])
 
   useEffect(() => {
@@ -102,18 +88,12 @@ export default function Dialog({
       aria-labelledby={labelledBy}
       aria-describedby={describedBy}
       data-lenis-prevent=""
-      data-closing={closing ? 'true' : undefined}
+      inert={open ? undefined : true}
       onClose={(event) => {
         // React carries a nested dialog's close and cancel up through this one
         // (they are not target-only like scroll); only this dialog's own count.
         if (event.target !== event.currentTarget) return
         handleClose()
-      }}
-      onCancel={(event) => {
-        if (event.target !== event.currentTarget) return
-        // Escape: animate out first, then close.
-        event.preventDefault()
-        requestClose()
       }}
       onClick={(event) => {
         // Only the backdrop reports the dialog itself as the target.

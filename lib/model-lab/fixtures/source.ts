@@ -36,6 +36,7 @@ import { buildResults, expired, resultsId, seedFor, withGaps, withUnprovenBenchm
 import { initialCandidates, lineageOf, pipelineOf, readinessChecks, sharedByOthers } from './admin'
 import { DEFAULT_WATCH, THESIS_SPECS, evidenceOf, specId, summaryOf, testId, type ThesisSpec } from './theses'
 import { fixtureId, hash, rng } from './random'
+import { fixtureAlerts, type AlertsScenario } from './alerts'
 import { daysAgoIso } from './world'
 
 export type FixtureState = Readonly<{
@@ -45,9 +46,11 @@ export type FixtureState = Readonly<{
   credits: 'plenty' | 'low'
   run: 'ok' | 'fail'
   data: 'fresh' | 'partial' | 'stale'
+  /** The alerts inbox: a few, a busy two months, none, a failed read, or not served (404, as in production today). */
+  alerts: AlertsScenario | 'none' | 'fail' | 'closed'
 }>
 
-export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh' }
+export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some' }
 
 const CHOICES = {
   role: ['investor', 'admin'],
@@ -56,6 +59,7 @@ const CHOICES = {
   credits: ['plenty', 'low'],
   run: ['ok', 'fail'],
   data: ['fresh', 'partial', 'stale'],
+  alerts: ['some', 'many', 'none', 'fail', 'closed'],
 } as const
 
 export const FIXTURE_STATE_COOKIE = 'model_lab_preview'
@@ -220,7 +224,7 @@ export class FixtureSource implements ModelLabSource {
       role: this.state.role,
       plan: this.state.plan,
       quota: { kind: this.isAdmin() ? 'budget' : 'credits', unit: CREDIT_UNIT, remaining: round1(this.remaining()), limit: 100, periodEndsAt: '2026-11-03T00:00:00.000Z' },
-      unreadAlerts: (await this.listAlerts()).filter((a) => !a.read).length,
+      unreadAlerts: await this.unreadAlerts(),
       premiumDeletedAt: this.state.plan === 'free' ? '2027-01-12T00:00:00.000Z' : null,
     }
   }
@@ -399,6 +403,8 @@ export class FixtureSource implements ModelLabSource {
   }
 
   async listPanels(): Promise<readonly PanelSummary[]> {
+    // A panel combines tested theses: an account with none has no panel either.
+    if (this.state.account === 'empty') return []
     return this.world.panels
   }
 
@@ -471,36 +477,19 @@ export class FixtureSource implements ModelLabSource {
   }
 
   async listAlerts(): Promise<readonly AlertItem[]> {
-    if (this.state.account === 'empty') return []
-    const panel = this.world.panels[0]
-    const items: Omit<AlertItem, 'read'>[] = []
-    if (panel) {
-      const n = panel.members.length
-      const rule = `Agreement needed: ${panel.agreementNeeded} of ${n}, held ${panel.holdDays} days`
-      panelToday(panel).rows.filter((r) => r.changed).slice(0, 3).forEach((row, i) => {
-        const nowFlag = row.votes >= panel.agreementNeeded
-        const wasFlag = row.previousVotes >= panel.agreementNeeded
-        const state = (flag: boolean) => (flag ? 'flagged' : 'not flagged')
-        items.push({
-          id: fixtureId(`alert:p:${panel.id}:${row.ticker}`), kind: 'panel', source: panel.name, sourceId: panel.id, tone: nowFlag ? 'ok' : 'warn', at: daysAgoIso(0, 7 + i),
-          title:
-            nowFlag === wasFlag
-              ? `${row.ticker} is still ${state(nowFlag)}, but agreement moved`
-              : `${row.ticker} went from ${state(wasFlag)} to ${state(nowFlag)}`,
-          why: `${row.votes} of ${n} models now flag it, against ${row.previousVotes} yesterday.`, rule,
-          before: { count: row.previousVotes, of: n }, after: { count: row.votes, of: n },
-        })
-      })
-      items.push({ id: fixtureId(`alert:cond:${panel.id}`), kind: 'panel', source: panel.name, sourceId: panel.id, tone: 'ok', at: daysAgoIso(0, 7), title: 'Conditions changed: high volatility', why: 'The volatility flag has been on for 6 days. Two of the four models have a good record on days like this.', rule: 'Alert: conditions change, held 2 days', before: null, after: null })
-      items.push({ id: fixtureId(`alert:split:${panel.id}`), kind: 'panel', source: panel.name, sourceId: panel.id, tone: 'warn', at: daysAgoIso(2, 8), title: 'INTC: the models split', why: 'Agreement dropped from 4 of 4 to 2 of 4 in one day.', rule: 'Alert: models split', before: { count: 4, of: 4 }, after: { count: 2, of: 4 } })
-    }
-    items.push(
-      { id: fixtureId('alert:t:quiet'), kind: 'thesis', source: 'Quiet stocks hold up', sourceId: specId('quiet'), tone: 'warn', at: daysAgoIso(1, 18), title: 'Checks that hold: 4 to 3 of 5', why: 'The last three months were weaker than the full period. This is the third test in a row that has moved the same way.', rule: 'Monthly re-test · alert on weaker evidence', before: { count: 4, of: 5 }, after: { count: 3, of: 5 } },
-      { id: fixtureId('alert:t:winners'), kind: 'thesis', source: 'Winners keep winning', sourceId: specId('winners'), tone: 'ok', at: daysAgoIso(1, 9), title: 'Re-test finished on 27 variants', why: `${this.world.results.get(resultsId('set-1'))?.variants.filter((v) => v.excessPoints !== null && v.excessPoints > 0).length ?? 0} of 27 stayed ahead after costs.`, rule: 'Monthly re-test', before: null, after: null },
-      { id: fixtureId('alert:t:cheap'), kind: 'thesis', source: 'Cheap and sound recovers', sourceId: specId('cheap'), tone: 'bad', at: daysAgoIso(3, 10), title: 'Still behind the benchmark after costs', why: 'Nothing has changed since the last test. We stopped re-testing it until you edit the idea.', rule: 'Monthly re-test', before: null, after: null }
-    )
-    items.sort((a, b) => b.at.localeCompare(a.at))
-    return items.map((item, i) => ({ ...item, read: this.world.read.has(item.id) || i >= 5 }))
+    if (this.state.alerts === 'fail') throw new ModelLabError('upstream')
+    if (this.state.alerts === 'closed') throw new ModelLabError('not-found')
+    if (this.state.account === 'empty' || this.state.alerts === 'none') return []
+    const names: Readonly<Record<string, string>> = { winners: 'Winners keep winning', quiet: 'Quiet stocks fall less', cheap: 'Cheap and sound recovers' }
+    const theses = this.world.specs.map((spec) => ({ ...summaryOf(spec, null), name: names[spec.key] ?? spec.statement }))
+    const aheadOf27 = this.world.results.get(resultsId('set-1'))?.variants.filter((v) => v.excessPoints !== null && v.excessPoints > 0).length ?? 0
+    return fixtureAlerts(this.state.alerts, { panel: this.world.panels[0] ?? null, theses, aheadOf27 }, this.world.read)
+  }
+
+  /** The viewer's unread count; a failed or unserved inbox leaves it at zero. */
+  private async unreadAlerts(): Promise<number> {
+    if (this.state.alerts === 'fail' || this.state.alerts === 'closed') return 0
+    return (await this.listAlerts()).filter((a) => !a.read).length
   }
 
   async markAlertsRead(ids: readonly string[] | 'all'): Promise<void> {

@@ -47,22 +47,5 @@ export const getTickerScorecard = cache(async (ticker: string): Promise<Scorecar
     }
   })
 
-export async function getTickerScorecards(tickers: string[]): Promise<Record<string, Scorecard>> {
-  const normalizedTickers = [...new Set(tickers.map(normalizeTicker).filter(Boolean))]
-  if (normalizedTickers.length === 0) return {}
-
-  const entries = await Promise.all(
-    normalizedTickers.map(async (ticker) => {
-      try {
-        return [ticker, await getTickerScorecard(ticker)] as const
-      } catch {
-        return [ticker, buildFixtureScorecard(ticker)] as const
-      }
-    })
-  )
-
-  return Object.fromEntries(entries)
-}
-
 export type { Scorecard, ScorecardAxis, ScorecardAxisKey, ScorecardOverall } from './scorecard-types'
 export { scoreColor } from './scorecard-types'

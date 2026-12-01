@@ -6,11 +6,11 @@ test.describe('Product marketing page', () => {
     await page.goto('/product', { waitUntil: 'load' })
 
     await expect(page.getByRole('heading', { name: 'Research the market with more context.' })).toBeVisible()
-    // The reduced marketing navigation is HeaderBar's desktop nav, which renders
-    // one menu trigger per MENUS entry as a button. Join is a link, and it sits
-    // in the header cluster beside the nav rather than inside it.
-    await expect(page.locator('.site-header__bar nav button')).toHaveText(['Today', 'Correlation'])
-    await expect(page.locator('.site-header__bar nav a')).toHaveCount(0)
+    // The reduced marketing navigation is HeaderBar's desktop nav: Today opens a
+    // menu, Correlation is a direct link. Join is a link too, and it sits in the
+    // header cluster beside the nav rather than inside it.
+    await expect(page.locator('.site-header__bar nav button')).toHaveText(['Today'])
+    await expect(page.locator('.site-header__bar nav a')).toHaveText(['Correlation'])
     await expect(page.locator('.site-header__bar .site-header__join')).toHaveText('Join')
     await expect(page.locator('#flow')).toBeVisible()
     await expect(page.locator('#ticker-pages')).toBeVisible()
@@ -59,3 +59,9 @@ for (const viewport of [
     }
   })
 }
+
+test('the product page sends no reader to Signals while they are unpublished', async ({ page }) => {
+  await page.goto('/product', { waitUntil: 'load' })
+  await expect(page.locator('main a[href="/screener"]')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Explore relationships' }).first()).toHaveAttribute('href', '/markets/network')
+})

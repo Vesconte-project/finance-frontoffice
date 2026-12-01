@@ -13,7 +13,7 @@ import {
   HeaderSearchTrigger,
   openSearchFromTrigger,
 } from '@/components/header-menu/HeaderSearchDisclosure'
-import { HEADER_MENUS, accountMenu, type HeaderMenuData } from '@/components/header-menu/header-menus'
+import { HEADER_LINKS, HEADER_MENUS, accountMenu, type HeaderMenuData } from '@/components/header-menu/header-menus'
 import { useHeaderDisclosure } from '@/components/header-menu/useHeaderDisclosure'
 import { cn } from '@/lib/utils'
 import { BRAND_NAME } from '@/components/marketing/site-config'
@@ -35,8 +35,7 @@ export default function HeaderBar({ isHome }: { isHome: boolean }) {
 
   const menus = useMemo<HeaderMenuData[]>(() => {
     if (!isSignedIn) return HEADER_MENUS
-    const blurb = user?.primaryEmailAddress?.emailAddress ?? user?.username ?? 'Signed in.'
-    return [...HEADER_MENUS, accountMenu(blurb)]
+    return [...HEADER_MENUS, accountMenu(user?.primaryEmailAddress?.emailAddress ?? user?.username ?? undefined)]
   }, [isSignedIn, user])
 
   const { openKey, displayed, toggle, close } = useHeaderDisclosure({ menus, rowRef, panelRef })
@@ -100,7 +99,7 @@ export default function HeaderBar({ isHome }: { isHome: boolean }) {
             data-header-search
             className="site-header__search hidden w-full min-w-0 max-w-[520px] md:block md:justify-self-center"
           >
-            <HeaderSearch className="w-full" />
+            <HeaderSearch className="w-full" compactPlaceholder="Search tickers" />
           </div>
         )}
 
@@ -123,6 +122,19 @@ export default function HeaderBar({ isHome }: { isHome: boolean }) {
                 {m.label}
                 <ChevronDown className="site-nav__chev size-3.5" aria-hidden="true" />
               </HeaderMenuTrigger>
+            ))}
+            {HEADER_LINKS.map((link) => (
+              <Link
+                key={link.key}
+                prefetch={false}
+                href={link.href}
+                // Already on the page, the click navigates nowhere: close any open menu here.
+                onClick={() => close()}
+                data-analytics-id={`header_nav_${link.key}`}
+                className="site-header__navlink"
+              >
+                {link.label}
+              </Link>
             ))}
           </nav>
           <HeaderAccountControl
@@ -150,17 +162,10 @@ export default function HeaderBar({ isHome }: { isHome: boolean }) {
         intro={
           displayed?.kind === 'account' ? (
             <div className="site-header__tile-actions">
-              <button
-                type="button"
-                className="site-header__tile-view"
-                onClick={() => {
-                  close()
-                  void clerk.openUserProfile()
-                }}
-              >
+              <Link href="/account" className="site-header__tile-view" onClick={() => close()}>
                 Manage account
                 <ArrowRight className="size-4" aria-hidden="true" />
-              </button>
+              </Link>
               <button
                 type="button"
                 className="site-header__tile-signout"

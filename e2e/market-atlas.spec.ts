@@ -25,11 +25,11 @@ for (const width of [375, 1440]) {
     await expect(page.getByRole('link', { name: 'Create a free account' }).first()).toHaveAttribute('href', /^\/sign-up\?redirect_url=/)
     // The time bar, and the movement it tracks, are Pro: locked, and a press says what unlocks them.
     await page.getByRole('button', { name: 'Earlier weeks: Pro' }).click()
-    const upsell = page.getByRole('dialog', { name: 'A year of history' })
+    const upsell = page.getByRole('dialog', { name: 'A year of history with Pro' })
     await expect(upsell).toBeVisible()
-    await expect(upsell.getByText('Pro tools need an account.')).toBeVisible()
+    await expect(upsell.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', /^\/sign-in\?redirect_url=/)
     await expect(upsell.getByRole('link', { name: 'See plans' })).toBeFocused()
-    await upsell.getByRole('button', { name: 'Not now' }).click()
+    await upsell.getByRole('button', { name: 'Close' }).click()
     await expect(upsell).toHaveCount(0)
     // The canvas is painted.
     await expect.poll(() => page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {

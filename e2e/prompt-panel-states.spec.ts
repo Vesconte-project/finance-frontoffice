@@ -11,13 +11,26 @@ import { expect, test, type Page } from '@playwright/test'
  */
 
 const STATUSES = ['invite', 'locked', 'error', 'empty'] as const
-const SURFACES = ['dialog', 'page', 'inline'] as const
+const SURFACES = ['dialog', 'page', 'inline', 'overlay'] as const
 const VIEWPORTS = [
   { name: 'desktop', width: 1440, height: 900 },
   { name: 'mobile', width: 390, height: 844 },
 ] as const
 const SCHEMES = ['light', 'dark'] as const
-const HEADING: Record<(typeof SURFACES)[number], string> = { dialog: 'h2', page: 'h1', inline: 'h3' }
+/**
+ * No route is locked whole: a locked ranking keeps its frame (docs/design/design-system.md,
+ * "States"). An overlay pictures a gated block, so only locked uses it today.
+ */
+const unused = (surface: string, status: string) =>
+  (surface === 'page' && status === 'locked') || (surface === 'overlay' && status !== 'locked')
+const HEADING: Record<(typeof SURFACES)[number], string> = { dialog: 'h2', page: 'h1', inline: 'h3', overlay: 'h3' }
+/** The constellation's field: the full header, or the inline band. */
+const FIELD: Record<(typeof SURFACES)[number], string> = {
+  dialog: '0 0 400 132',
+  page: '0 0 400 132',
+  inline: '0 0 960 72',
+  overlay: '0 0 400 132',
+}
 
 const captureDir = process.env.STATE_SCREENSHOTS?.trim() || (process.env.PLAYWRIGHT_CAPTURE ? 'test-results/prompt-panel-states' : '')
 
@@ -43,6 +56,7 @@ async function open(page: Page, surface: string, status: string) {
 
 for (const surface of SURFACES) {
   for (const status of STATUSES) {
+    if (unused(surface, status)) continue
     test(`${surface} ${status}: one anatomy, copy within budget, no errors, no overflow`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
       await page.setViewportSize({ width: 1440, height: 900 })
@@ -72,8 +86,22 @@ for (const surface of SURFACES) {
         expect(words).toBeGreaterThanOrEqual(1)
         expect(words).toBeLessThanOrEqual(3)
       }
-      // The constellation belongs to dialog and page; inline keeps to its block.
-      await expect(panel.locator('svg[viewBox="0 0 400 132"]')).toHaveCount(surface === 'inline' ? 0 : 1)
+      // No state is a plain card: every surface draws the constellation, inline as a band.
+      await expect(panel.locator('[data-prompt-constellation]')).toHaveCount(1)
+      await expect(panel.locator('[data-prompt-constellation]')).toHaveAttribute('viewBox', FIELD[surface])
+      if (surface === 'overlay') {
+        // The picture under the panel: made up, hidden from assistive technology and inert.
+        const preview = page.locator('[data-locked-preview]')
+        await expect(preview).toHaveAttribute('aria-hidden', 'true')
+        await expect(preview).toHaveAttribute('inert', '')
+        await expect(preview.locator('[data-preview-row]').first()).toBeAttached()
+        // The panel sits over the picture, centred across it.
+        const stage = await page.locator('[data-prompt-overlay]').boundingBox()
+        const box = await panel.boundingBox()
+        expect(stage && box).toBeTruthy()
+        expect(Math.abs(stage!.x + stage!.width / 2 - (box!.x + box!.width / 2))).toBeLessThanOrEqual(1)
+        expect(Math.abs(stage!.y + stage!.height / 2 - (box!.y + box!.height / 2))).toBeLessThanOrEqual(1)
+      }
 
       for (const width of [320, 390, 1440]) {
         await page.setViewportSize({ width, height: 844 })
@@ -119,6 +147,7 @@ test.describe('screenshots for visual review', () => {
         const counts: Record<string, Record<string, number>> = {}
         for (const surface of SURFACES) {
           for (const status of STATUSES) {
+            if (unused(surface, status)) continue
             await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
             await page.setViewportSize({ width: viewport.width, height: viewport.height })
             const errors = await open(page, surface, status)

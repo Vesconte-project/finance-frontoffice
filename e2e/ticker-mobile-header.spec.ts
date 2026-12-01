@@ -58,7 +58,7 @@ test.describe('phone', () => {
     }
 
     const site = menu.getByRole('navigation', { name: 'Site' })
-    await expect(site.getByRole('link', { name: 'Today', exact: true })).toHaveAttribute('href', '/dashboard')
+    await expect(site.getByRole('link', { name: 'Today', exact: true })).toHaveAttribute('href', '/picks/weekly')
     await expect(site.getByRole('link', { name: 'Correlation', exact: true })).toHaveAttribute('href', '/markets/network')
     await expect(menu.getByRole('link', { name: 'Join' })).toHaveAttribute('href', '/sign-up')
 

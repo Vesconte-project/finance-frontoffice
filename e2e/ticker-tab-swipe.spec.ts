@@ -45,7 +45,7 @@ test('swiping left opens the next tab, swiping right the previous one', async ({
   await swipeReady(page)
   const again = await headingCentre(page)
   await swipe(page, { x: 70, y: again.y }, { x: 320, y: again.y })
-  await expect(page).toHaveURL(/\/stocks\/QAS\/signals$/)
+  await expect(page).toHaveURL(/\/stocks\/QAS\/valuation$/)
 })
 
 test('the page follows the finger and the next tab slides in beside it', async ({ page }) => {
@@ -119,7 +119,8 @@ test('swipes that follow one another faster than tabs load are never ignored', a
   await quickSwipe(page, y)
   await expect(page).toHaveURL(/\/stocks\/QAS\/relationships$/)
 
-  // Three in a row the other way: Rankings, Signals, Valuation, Financials.
+  // Three in a row the other way: Rankings, Valuation, Financials, Fundamentals
+  // (Signals has no tab while it is unpublished, lib/signals-publication.ts).
   await page.goto('/stocks/QAS/rankings')
   await page.waitForLoadState('networkidle')
   await swipeReady(page)
@@ -127,7 +128,7 @@ test('swipes that follow one another faster than tabs load are never ignored', a
   await back()
   await back()
   await back()
-  await expect(page).toHaveURL(/\/stocks\/QAS\/financials$/)
+  await expect(page).toHaveURL(/\/stocks\/QAS\/fundamentals$/)
 })
 
 // A swipe that starts while the panel in front is still sliding picks it up where
@@ -142,13 +143,13 @@ for (const offset of [-170, -300]) {
     const back = async () => swipe(page, { x: 90, y }, { x: 330, y })
 
     await back()
-    await expect(page).toHaveURL(/\/stocks\/QAS\/signals$/)
+    await expect(page).toHaveURL(/\/stocks\/QAS\/valuation$/)
     await expect(page.locator('[data-ticker-tab-peek][data-visible="true"]')).toHaveCount(0, { timeout: 5000 })
 
-    // Valuation stays on its way until the third gesture has been let go.
+    // Financials stays on its way until the third gesture has been let go.
     let arrive!: () => void
     const held = new Promise<void>((resolve) => { arrive = resolve })
-    await page.route(/\/stocks\/QAS\/valuation\?_rsc/, async (route) => {
+    await page.route(/\/stocks\/QAS\/financials\?_rsc/, async (route) => {
       await held
       await route.continue()
     })
@@ -163,7 +164,7 @@ for (const offset of [-170, -300]) {
 
     await back()
     arrive()
-    await expect(page).toHaveURL(/\/stocks\/QAS\/financials$/)
+    await expect(page).toHaveURL(/\/stocks\/QAS\/fundamentals$/)
   })
 }
 

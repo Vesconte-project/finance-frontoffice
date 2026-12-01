@@ -1,8 +1,12 @@
-import Link from 'next/link'
-import EmptyState from '@/components/ui/EmptyState'
-import { buttonClass } from '@/components/ui/Button'
+import { notFound, redirect } from 'next/navigation'
+import { SIGNALS_PUBLISHED, companySignalsHref } from '@/lib/signals-publication'
 
-export default function DirectionalSignalsUnavailablePage() {
-  return <EmptyState title="Directional signals" description="Directional signals are currently unavailable. Price history and company research remain available."
-    action={<Link prefetch={false} href="/calendar" className={buttonClass({ variant: 'secondary' })}>Open market calendar</Link>} />
+/**
+ * Signals aren't published (`lib/signals-publication.ts`), so the tab is hidden and
+ * its URL opens the company overview. Publishing Signals builds this page.
+ */
+export default async function TickerSignalsPage({ params }: { params: Promise<{ ticker: string }> }) {
+  const { ticker } = await params
+  if (!SIGNALS_PUBLISHED) redirect(companySignalsHref(ticker))
+  notFound()
 }

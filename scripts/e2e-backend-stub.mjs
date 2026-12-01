@@ -4,7 +4,9 @@
  * The market atlas page fetches its atlas server-side, so a Playwright
  * page.route() mock cannot reach it. This serves the weekly atlas endpoints
  * from repository-owned synthetic data, a homepage briefing, an empty Picks
- * ranking, three synthetic ticker pages and a synthetic public calendar.
+ * ranking (or, with E2E_STUB_PICKS=ranked, a gated one), synthetic ticker pages,
+ * a company page over its limit (QALIMIT), a failing converted summary (QAS in KRW)
+ * and a synthetic public calendar.
  * Browser QA needs no external backend infrastructure or credentials.
  *
  * Every other path answers 503, which is what the app already sees when no
@@ -32,6 +34,7 @@ import {
   weeksFixture,
 } from '../e2e/fixtures/market-atlas-pro.mjs'
 import { calendarFixture } from '../e2e/fixtures/calendar.mjs'
+import { canaryRankingFixture } from '../e2e/fixtures/picks-canary.mjs'
 import { annotateFixture, currenciesFixture, isListedCurrency, unsupportedCurrencyFixture } from '../e2e/fixtures/display-currency.mjs'
 import {
   fixtureCurrency,
@@ -48,6 +51,15 @@ import {
   tickerTechnicalSeriesFixture,
   tickerSummaryFixture,
 } from '../e2e/fixtures/ticker-page.mjs'
+import {
+  PERSONAL_ACCOUNT_ID,
+  PERSONAL_SCENARIOS,
+  PERSONAL_TICKERS,
+  PERSONAL_MORE_TICKERS,
+  PERSONAL_USER_ID,
+  personalRun,
+  personalScorecard,
+} from '../e2e/fixtures/personal.mjs'
 
 const HOST = '127.0.0.1'
 const PORT = Number(process.env.E2E_BACKEND_STUB_PORT || 3101)
@@ -86,6 +98,46 @@ function sendTickerRead(response, url, kind, ticker, payload) {
   send(response, 200, annotateFixture(kind, payload, { listingCurrency: fixtureCurrency(ticker), target }))
 }
 
+// The personal area's scenario (e2e/fixtures/personal.mjs). The personal spec
+// switches it before each page; nothing else reads these routes.
+let personalScenario = 'several'
+
+/**
+ * The signed-in reader's account, watchlist and saved AI research. Only a
+ * request carrying a session reaches them, as with the real backend; the
+ * session itself is Clerk's, and the stub does not inspect it.
+ */
+function handlePersonal(request, response, url, path) {
+  if (path === '/__qa/personal' && request.method === 'POST') {
+    const scenario = url.searchParams.get('scenario')
+    if (!Object.hasOwn(PERSONAL_SCENARIOS, scenario)) return send(response, 422, { detail: 'unknown scenario' }), true
+    personalScenario = scenario
+    return send(response, 200, { scenario }), true
+  }
+  const personal = path === '/v1/me' || path === '/v1/watchlist' || path.startsWith('/v1/ai-research/runs')
+  if (!personal) return false
+  if (!request.headers.authorization) return send(response, 401, { detail: 'not_authenticated' }), true
+  if (path === '/v1/me') {
+    return send(response, 200, { user: { id: PERSONAL_USER_ID }, accounts: [{
+      id: PERSONAL_ACCOUNT_ID, type: 'personal', status: 'active', role: 'owner', clerk_organization_id: null }] }), true
+  }
+  const scenario = PERSONAL_SCENARIOS[personalScenario]
+  if (path === '/v1/watchlist' && request.method === 'GET') {
+    return scenario.watchlist ? send(response, 200, { tickers: scenario.watchlist }) : send(response, 503, { detail: 'fixture_watchlist_unavailable' }), true
+  }
+  if (path === '/v1/ai-research/runs' && request.method === 'GET') {
+    if (!scenario.runs) return send(response, 503, { detail: 'fixture_research_unavailable' }), true
+    const limit = Number(url.searchParams.get('limit') || 5)
+    return send(response, 200, { runs: scenario.runs.slice(0, limit) }), true
+  }
+  const runRoute = path.match(/^\/v1\/ai-research\/runs\/([^/]+)$/)
+  if (runRoute && request.method === 'GET') {
+    const run = personalRun(personalScenario, decodeURIComponent(runRoute[1]))
+    return run ? send(response, 200, { run }) : send(response, 404, { detail: 'not_found' }), true
+  }
+  return send(response, 405, { detail: 'method_not_allowed' }), true
+}
+
 const server = createServer((request, response) => {
   const url = new URL(request.url ?? '/', `http://${HOST}:${PORT}`)
   const path = url.pathname.replace(/\/+$/, '') || '/'
@@ -95,6 +147,13 @@ const server = createServer((request, response) => {
     send(response, 200, currenciesFixture())
     return
   }
+
+  if (handlePersonal(request, response, url, path)) return
+
+  // A watched company's scorecard (e2e/fixtures/personal.mjs); other symbols stay unavailable.
+  const scorecardRoute = path.match(/^\/v1\/tickers\/([^/]+)\/scorecard$/)
+  const scorecardRead = scorecardRoute ? personalScorecard(decodeURIComponent(scorecardRoute[1]).toUpperCase()) : null
+  if (scorecardRead) return send(response, scorecardRead.status, scorecardRead.body)
 
   if (path === '/health') {
     send(response, 200, { status: 'ok', fixture: true })
@@ -123,7 +182,8 @@ const server = createServer((request, response) => {
   // Every page renders the header search, which loads this once. Serving it
   // keeps the browser console clean without weakening any assertion.
   if (path === '/v1/tickers/index') {
-    send(response, 200, tickerIndexFixture())
+    const index = tickerIndexFixture()
+    send(response, 200, { ...index, items: [...index.items, ...[...PERSONAL_TICKERS, ...PERSONAL_MORE_TICKERS].map((item) => ({ ...item, exchange: 'FIXTURE', hasSignals: false }))] })
     return
   }
 
@@ -151,6 +211,65 @@ const server = createServer((request, response) => {
   if (path.startsWith('/v1/atlas')) {
     handleAtlas(request, response, url, path, { tier, signedIn, refuse, proOnly })
     return
+  }
+
+  // E2E_STUB_PICKS=ranked: a published snapshot as an anonymous or free reader meets it,
+  // through the summary that names no company (e2e/picks-gate.spec.ts). Long term has
+  // ranked companies behind the gate, income has none (no company qualified), and short
+  // term is missing, so its ranking fails. Off by default: the homepage reads the same
+  // summary, and its specs are written against the unavailable one.
+  if (process.env.E2E_STUB_PICKS === 'ranked' && path === '/v1/screener/rankings/summary') {
+    send(response, 200, { asOf: '2026-11-28', readings: { longTerm: { ranked: 120 }, income: { ranked: 0 } } })
+    return
+  }
+
+  // QAS in won: the converted summary fails while the plain one works, so a research tab
+  // opened with ?currency=KRW fails on its own read under a working company header.
+  if (path === '/v1/tickers/QAS/summary' && url.searchParams.get('currency') === 'KRW') {
+    send(response, 503, { detail: 'Synthetic converted summary failure' })
+    return
+  }
+
+  // QALIMIT: a company page over the reader's market budget, a 429 that frees up in three hours.
+  if (path === '/v1/tickers/QALIMIT/summary') {
+    const body = JSON.stringify({ detail: 'market_limit_reached' })
+    response.writeHead(429, { 'content-type': 'application/json', 'cache-control': 'no-store', 'retry-after': '10800', 'content-length': Buffer.byteLength(body) })
+    response.end(body)
+    return
+  }
+
+  // E2E_STUB_PICKS=ranked: the full long-term ranking, as a Pro reader's request receives it,
+  // with canary rows that a locked reader must never receive (e2e/picks-gate.spec.ts). The
+  // weekly cut asks with a sector and keeps the empty answer below.
+  if (process.env.E2E_STUB_PICKS === 'ranked' && path === '/v1/screener/rankings'
+    && url.searchParams.get('reading') === 'longTerm' && !url.searchParams.get('sector')) {
+    send(response, 200, canaryRankingFixture())
+    return
+  }
+
+  // What the signed-in account can open (the account page's plan), for the account
+  // /v1/me names (handlePersonal answers /v1/me). E2E_STUB_TIER=pro answers as a Pro
+  // account with a billing customer; E2E_STUB_ACCOUNT=down fails the access read. The
+  // billing portal is never modelled: it answers as billing that is not configured.
+  const accessRoute = path.match(/^\/v1\/accounts\/([^/]+)\/access$/)
+  if (accessRoute || path === '/v1/billing/portal') {
+    if (!request.headers.authorization) return send(response, 401, { detail: 'Invalid Clerk session' })
+    if (path === '/v1/billing/portal') return send(response, 503, { detail: 'Billing unavailable or not configured' })
+    if (process.env.E2E_STUB_ACCOUNT === 'down') return send(response, 503, { detail: 'Platform authorization is not configured' })
+    const pro = tier === 'pro'
+    return send(response, 200, {
+      account_id: decodeURIComponent(accessRoute[1]),
+      policy_version: '2026-11-15.1',
+      can_manage_billing: true,
+      features: {
+        'rankings.read': { allowed: pro, reason: pro ? 'authorized' : 'plan_required' },
+        'research.ai': { allowed: pro, reason: pro ? 'authorized' : 'plan_required' },
+      },
+      commercial_sync: pro
+        ? { status: 'current', last_confirmed_at: '2026-12-01T00:00:00Z', operational_read_until: '2026-12-02T00:00:00Z' }
+        : { status: 'not_confirmed', last_confirmed_at: null, operational_read_until: null },
+      research_actions: null,
+    })
   }
 
   // Homepage reads all three rankings server-side. A successful empty fixture

@@ -22,6 +22,11 @@ type RetryButtonProps = {
   children?: ReactNode
   /** Names the retry in telemetry, so repeat retries on one surface are countable. */
   analyticsId?: string
+  /**
+   * Shows the pending and settled line under the button. A PromptPanel action
+   * turns it off: the panel's own title already says what failed.
+   */
+  feedback?: boolean
 } & Omit<ButtonProps, 'children' | 'onClick'>
 
 type StoredRetryFeedback = {
@@ -70,14 +75,15 @@ function consumeStoredRetryFeedback(currentRetryKey: string): boolean {
 export default function RetryButton({
   onRetry,
   retryKey,
-  pendingMessage = 'Refreshing this page and requesting the latest data...',
-  settledMessage = 'Still unavailable after the last retry. You can try again in a moment.',
-  pendingLabel = 'Retrying...',
+  pendingMessage = 'Loading again…',
+  settledMessage = 'No change yet. Try again in a minute.',
+  pendingLabel = 'Retrying…',
   variant = 'secondary',
   size = 'md',
   className,
   children = 'Retry',
   analyticsId,
+  feedback = true,
   ...props
 }: RetryButtonProps) {
   const router = useRouter()
@@ -130,22 +136,28 @@ export default function RetryButton({
     })
   }
 
+  const button = (
+    <Button
+      variant={variant}
+      size={size}
+      className={cn('min-w-[10.5rem] gap-2', className)}
+      data-analytics-ignore=""
+      aria-live="polite"
+      aria-busy={isPending}
+      disabled={isPending}
+      onClick={handleClick}
+      {...props}
+    >
+      {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCw className="h-4 w-4" />}
+      <span>{isPending ? pendingLabel : children}</span>
+    </Button>
+  )
+
+  if (!feedback) return button
+
   return (
     <div className="flex flex-col items-center gap-2 text-center">
-      <Button
-        variant={variant}
-        size={size}
-        className={cn('min-w-[10.5rem] gap-2', className)}
-        data-analytics-ignore=""
-        aria-live="polite"
-        aria-busy={isPending}
-        disabled={isPending}
-        onClick={handleClick}
-        {...props}
-      >
-        {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCw className="h-4 w-4" />}
-        <span>{isPending ? pendingLabel : children}</span>
-      </Button>
+      {button}
       <p
         className={cn(
           'min-h-[1.25rem] max-w-[26rem] text-caption transition-opacity duration-[var(--motion-normal)]',

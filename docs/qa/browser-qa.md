@@ -28,10 +28,10 @@ candidate remains available locally as `npm run qa:frontend`.
 GitHub-connected Vercel—not Actions—creates the frontend Preview.
 
 CI prepares the candidate once. For browser changes it archives the production
-build without its build cache and runs two Playwright shards on separate runners,
+build without its build cache and runs four Playwright shards on separate runners,
 each with one worker and its own runtime preflight and report. The build receives
 the Clerk publishable key. The Clerk secret is scoped to each browser runtime.
-The `Frontend candidate` check requires prepare and both shards to pass for
+The `Frontend candidate` check requires prepare and every shard to pass for
 browser changes, and requires prepare alone when browser QA is not applicable.
 
 Prepare has a 15-minute job limit, with 5-minute limits on verify and build.

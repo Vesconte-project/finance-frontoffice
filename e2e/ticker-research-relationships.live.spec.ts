@@ -117,13 +117,13 @@ test.describe('Phase 3 relationship evidence', () => {
     await page.goto('/stocks/QQQ/relationships')
     // The map, the chapter's Being built block, or the retry state when the data
     // cannot be read — never internal wording.
-    await expect(page.locator('[data-research-chapter="related-companies"]').or(page.getByRole('button', { name: 'Retry' }))).toBeVisible()
+    await expect(page.locator('[data-research-chapter="related-companies"]').or(page.getByRole('button', { name: 'Try again' }))).toBeVisible()
     await expect(page.getByText(/relationship endpoint|Dataset /)).toHaveCount(0)
     await expectNoHorizontalOverflow(page)
     await capture(page, testInfo, 'qqq-relationships-partial')
 
     await page.goto('/stocks/0005.HK/relationships')
-    await expect(page.locator('[data-research-chapter="related-companies"]').or(page.getByRole('button', { name: 'Retry' }))).toBeVisible()
+    await expect(page.locator('[data-research-chapter="related-companies"]').or(page.getByRole('button', { name: 'Try again' }))).toBeVisible()
     await expectNoHorizontalOverflow(page)
     await capture(page, testInfo, '0005-relationships-partial')
   })

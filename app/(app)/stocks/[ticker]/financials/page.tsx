@@ -1,6 +1,6 @@
 import CurrencyNotice, { keptAsReported } from '@/components/stocks/CurrencyNotice'
 import StockFinancialsResearch from '@/components/stocks/StockFinancialsResearch'
-import ResearchUnavailable from '@/components/stocks/ResearchUnavailable'
+import ResearchFailed from '@/components/stocks/ResearchFailed'
 import { getTickerFinancialStatements } from '@/lib/canonical-research'
 import { annualSeries, incomeSeries, reportedYears } from '@/lib/statement-reading'
 import { getStockResearchIdentity } from '@/lib/stock-research'
@@ -22,7 +22,7 @@ export default async function FinancialsPage({ params, searchParams }: { params:
     getTickerFinancialStatements(ticker, { statementType: 'income_statement', periodType: 'annual', limit: 500, displayCurrency }).catch(() => null),
     getTickerFinancialStatements(ticker, { statementType: 'cash_flow', periodType: 'annual', limit: 500, displayCurrency }).catch(() => null),
   ])
-  if (!data) return <ResearchUnavailable ticker={ticker} />
+  if (!data) return <ResearchFailed ticker={ticker} />
   const series = {
     ...incomeSeries(income?.available ? income.rows : []),
     interestPaid: cashflow?.available ? annualSeries(cashflow.rows, 'interestPaid') : [],

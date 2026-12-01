@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest, type NextFetchEvent } from 'next/server
 
 const isProtectedRoute = createRouteMatcher([
   '/dashboard(.*)',
+  '/account(.*)',
   '/api/watchlist(.*)',
 ])
 
@@ -43,6 +44,8 @@ export const config = {
     // The ticker currency list is a market read like the others.
     '/api/currencies(.*)',
     '/dashboard(.*)',
+    // The account page: the Clerk profile and the plan, signed in only.
+    '/account(.*)',
     '/stocks(.*)',
     // The calendar reads the viewer to decide how much of it is open.
     '/calendar(.*)',

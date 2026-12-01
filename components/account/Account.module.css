@@ -1,0 +1,623 @@
+/*
+ * The account page (/account, /account/security, /account/plan).
+ * Solid panels, 1 px lines, Plex Sans for words and Plex Mono for dates and
+ * amounts, the accent only where the reader is. Clerk's profile takes the
+ * `clerk*` classes below through `appearance.elements` (AccountView), Clerk's
+ * supported hook; nothing here selects Clerk's own markup.
+ */
+
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  padding-top: 0.5rem;
+}
+
+.title {
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  color: var(--text);
+}
+
+.mono {
+  font-family: var(--font-mono), monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.quiet {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+/* ---------- Identity band: who, on which plan, how they sign in ---------- */
+
+.identity {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'cluster who'
+    'facts facts';
+  align-items: center;
+  column-gap: 1rem;
+  row-gap: 1.25rem;
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+@media (min-width: 48rem) {
+  .identity {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'cluster who facts';
+    column-gap: 1.5rem;
+    padding: 1.25rem 2rem 1.25rem 1.25rem;
+  }
+}
+
+.cluster {
+  grid-area: cluster;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 6rem;
+  height: 6rem;
+}
+
+.field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.field line {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.field circle {
+  fill: var(--network-node);
+}
+
+.field circle[data-accent] {
+  fill: var(--accent);
+}
+
+.avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  color: var(--text);
+  font-family: var(--font-display), sans-serif;
+  font-size: 1.5rem;
+  font-weight: 500;
+  overflow: hidden;
+}
+
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.who {
+  grid-area: who;
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.name {
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.625rem);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.email {
+  color: var(--text-body);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.facts {
+  grid-area: facts;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line-soft);
+}
+
+@media (min-width: 48rem) {
+  .facts {
+    grid-template-columns: auto auto auto;
+    gap: 0 2rem;
+    padding: 0.25rem 0 0.25rem 1.75rem;
+    border-top: 0;
+    border-left: 1px solid var(--line-soft);
+  }
+}
+
+.fact {
+  display: grid;
+  align-content: start;
+  gap: 0.375rem;
+}
+
+.factWide {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 48rem) {
+  .factWide {
+    grid-column: auto;
+  }
+}
+
+.fact dt {
+  color: var(--text-small);
+  font-size: 0.8125rem;
+}
+
+.fact dd {
+  color: var(--text);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.planValue {
+  font-family: var(--font-display), sans-serif;
+  font-size: 1.375rem;
+  font-weight: 500;
+  line-height: 1.1;
+  color: var(--text);
+  text-decoration: none;
+}
+
+a.planValue:hover,
+.marks:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 4px;
+}
+
+.marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 1rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text);
+  font-size: 0.9375rem;
+  white-space: nowrap;
+}
+
+.mark i {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 999px;
+  background: var(--text);
+}
+
+.planValue:focus-visible,
+.marks:focus-visible,
+.compareLink:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* ---------- Sections: our own tab row above the profile card ---------- */
+
+.sections {
+  margin-bottom: -0.5rem;
+}
+
+/* ---------- Loading shapes ---------- */
+
+.skeleton {
+  background: var(--surface-soft);
+  animation: account-pulse 1.6s ease-in-out infinite;
+}
+
+.skeletonLine {
+  display: block;
+  height: 1.25rem;
+  width: min(16rem, 70%);
+  border-radius: 4px;
+}
+
+.skeletonShort {
+  width: min(11rem, 50%);
+  height: 0.875rem;
+}
+
+.profileSkeleton {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 28rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.skeletonRows {
+  display: grid;
+  align-content: start;
+  gap: 1.5rem;
+  padding: 2rem;
+}
+
+.skeletonRow {
+  display: block;
+  height: 3.5rem;
+  border-radius: 4px;
+}
+
+@keyframes account-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* ---------- Plan page (custom page inside the profile frame) ---------- */
+
+.planPage {
+  display: grid;
+}
+
+.pageTitle {
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+  font-family: var(--font-display), sans-serif;
+  font-size: 1.125rem;
+  font-weight: 500;
+  line-height: 1.75rem;
+}
+
+.planBlock {
+  padding: 1.25rem 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.planBlock:last-child {
+  border-bottom: 0;
+}
+
+.row {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.25rem 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+@media (min-width: 40rem) {
+  .row {
+    grid-template-columns: 11rem minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+}
+
+.rowTitle {
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 2rem;
+}
+
+.rowBody {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+}
+
+.allowance {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.allowanceValue {
+  font-family: var(--font-mono), monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 1.75rem;
+  line-height: 1;
+  color: var(--text);
+}
+
+.allowanceMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.inlineLink {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 4px;
+}
+
+.inlineLink:hover {
+  text-decoration-color: currentColor;
+}
+
+.inlineLink:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.meter {
+  position: relative;
+  width: min(100%, 26rem);
+  height: 0.5rem;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.meter i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--text);
+}
+
+.meter b {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--surface);
+}
+
+/* Free and Pro side by side; the reader's own column is marked in the accent. */
+.compare {
+  width: min(100%, 28rem);
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.compare th,
+.compare td {
+  height: 2.75rem;
+  padding: 0 0.75rem;
+  border-bottom: 1px solid var(--line-soft);
+  text-align: center;
+  vertical-align: middle;
+}
+
+.compare tbody tr:last-child th,
+.compare tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.compare thead th {
+  height: 2.25rem;
+  width: 4rem;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  border-bottom: 1px solid var(--line);
+}
+
+.compare thead th[data-current] {
+  color: var(--text);
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.compare tbody th {
+  padding-left: 0;
+  color: var(--text);
+  font-weight: 400;
+  text-align: left;
+}
+
+.compare td {
+  color: var(--text-muted);
+}
+
+.compare td[data-open] {
+  color: var(--text);
+}
+
+.compare td[data-current] {
+  background: var(--surface-soft);
+}
+
+.compare td svg {
+  display: inline-block;
+}
+
+@media (min-width: 40rem) {
+  .compare thead th {
+    width: 5.5rem;
+  }
+}
+
+.compareLink {
+  color: inherit;
+  text-decoration: none;
+}
+
+.compareLink:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 4px;
+}
+
+/* ---------- Clerk's profile, in our frame (classes passed through appearance.elements) ---------- */
+
+.profile {
+  min-width: 0;
+  min-height: 28rem;
+}
+
+.profile .clerkRoot {
+  width: 100%;
+}
+
+.profile .clerkCard {
+  width: 100%;
+  max-width: none;
+  height: auto;
+  min-height: 28rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: none;
+}
+
+/* Clerk's rail and phone menu row: our tab row replaces them. Clerk draws the
+   phone row from a media query, so only an important rule outranks it. */
+.profile .clerkHidden {
+  display: none !important;
+}
+
+.profile .clerkScroll {
+  background: var(--surface);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.profile .clerkPageScroll {
+  padding: 1rem 0.75rem 1.5rem;
+}
+
+@media (min-width: 48rem) {
+  .profile .clerkPageScroll {
+    padding: 1.75rem 2rem 2.5rem;
+  }
+}
+
+.profile .clerkHeader {
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.profile .clerkHeaderTitle {
+  color: var(--text);
+  font-family: var(--font-display), sans-serif;
+  font-size: 1.125rem;
+  font-weight: 500;
+  line-height: 1.75rem;
+}
+
+.profile .clerkSection {
+  padding: 1.25rem 0;
+  border-top: 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.profile .clerkSection:last-child {
+  border-bottom: 0;
+}
+
+.profile .clerkSectionTitle {
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.profile .clerkAction {
+  min-height: 2.25rem;
+  color: var(--text);
+  font-weight: 500;
+  background: transparent;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 4px;
+}
+
+.profile .clerkAction:hover {
+  background: var(--surface-soft);
+  text-decoration-color: currentColor;
+}
+
+.profile .clerkDanger {
+  color: var(--down);
+  text-decoration-color: color-mix(in srgb, var(--down) 45%, transparent);
+}
+
+.profile .clerkBadge {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-small);
+  font-family: var(--font-mono), monospace;
+  font-size: 0.75rem;
+  box-shadow: none;
+}
+
+/* Clerk draws the device as a solid block in both themes; the OS and browser
+   lines beside it already name the device. */
+.profile .clerkDeviceIcon {
+  display: none;
+}
+
+.profile .clerkPrimary {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  border: 1px solid var(--btn-primary-bg);
+  box-shadow: none;
+}
+
+.profile .clerkInput {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--line-strong);
+  box-shadow: none;
+}
+
+.profile .clerkInput:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.profile .clerkFooter {
+  background: transparent;
+}
+
+/* Clerk's default picture, drawn neutral in the band and in the profile alike. */
+.defaultAvatar,
+.profile .clerkDefaultAvatar {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}

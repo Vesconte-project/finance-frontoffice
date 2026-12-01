@@ -3,14 +3,14 @@
 import { usePathname } from 'next/navigation'
 import ResearchViewShell from '@/components/stocks/ResearchViewShell'
 import {
+  allStockResearchItems,
   stockResearchKeyFromPath,
-  stockResearchPrimaryItems,
 } from '@/components/stocks/stock-nav-config'
 import LoadingPulse from '@/components/ui/LoadingPulse'
 import styles from './TickerResearchLoading.module.css'
 
 function destination(pathname: string) {
-  const item = stockResearchPrimaryItems.find(
+  const item = allStockResearchItems.find(
     (candidate) => candidate.key === stockResearchKeyFromPath(pathname),
   )
   return {

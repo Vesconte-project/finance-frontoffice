@@ -156,7 +156,7 @@ test('the lint covers every page and component, and the catalog stays clean', ()
 /* The catalog: every state's words, held to the PromptPanel budgets exactly. */
 
 const entries = Object.entries(STATE_COPY) as Array<[StateId, StateCopy]>
-const shown = (entry: StateCopy) => [entry.statusLabel, entry.title, entry.description, entry.primary, entry.secondary, entry.note].filter((text): text is string => Boolean(text))
+const shown = (entry: StateCopy) => [entry.statusLabel, entry.title, entry.description, entry.primary, entry.secondary, entry.fallback, entry.note].filter((text): text is string => Boolean(text))
 
 test('every state fits the PromptPanel budgets', () => {
   const problems: string[] = []
@@ -172,7 +172,7 @@ test('every state fits the PromptPanel budgets', () => {
       check(id, words(entry.description).length <= 14, `description "${entry.description}" is over 14 words`)
       check(id, words(entry.description).join(' ').toLowerCase() !== words(entry.title).join(' ').toLowerCase(), 'description repeats the title')
     }
-    for (const action of [entry.primary, entry.secondary].filter((text): text is string => Boolean(text))) {
+    for (const action of [entry.primary, entry.secondary, entry.fallback].filter((text): text is string => Boolean(text))) {
       const count = words(action).length
       check(id, count >= 1 && count <= 3, `action "${action}" is ${count} words (1–3)`)
       check(id, !/[.!?]$/.test(action), `action "${action}" ends with punctuation`)
@@ -197,11 +197,31 @@ test('every state fits the PromptPanel budgets', () => {
   assert.deepEqual(problems, [])
 })
 
-test('the catalog has one entry for every status on every surface', () => {
+test('the catalog has one entry for every status on every surface, and no route is locked whole', () => {
   for (const surface of ['dialog', 'page', 'inline'] as const) {
     for (const status of ['invite', 'locked', 'error', 'empty'] as const) {
-      assert.ok(entries.some(([, entry]) => entry.surface === surface && entry.status === status), `${surface}/${status} has no entry`)
+      const used = entries.some(([, entry]) => entry.surface === surface && entry.status === status)
+      // A locked ranking keeps its header, tabs and method; its state is in the list's place (design-system.md, "States").
+      if (surface === 'page' && status === 'locked') assert.equal(used, false, 'page/locked is not a surface any state uses')
+      else assert.ok(used, `${surface}/${status} has no entry`)
     }
+  }
+  // An overlay pictures a block that exists but is gated: invite or locked, never an error or an empty block.
+  const overlays = entries.filter(([, entry]) => entry.surface === 'overlay')
+  assert.ok(overlays.some(([, entry]) => entry.status === 'locked'), 'overlay/locked has no entry')
+  for (const [id, entry] of overlays) assert.ok(entry.status === 'invite' || entry.status === 'locked', `${id}: an overlay is only for a gated block`)
+  // Every locked ranking state draws the overlay (founder decision, 2026-12-01).
+  for (const id of ['picks.pro-only', 'picks.pro-only.signed-out', 'picks.locked-rows', 'picks.locked-rows.signed-out'] as const) {
+    assert.equal(STATE_COPY[id].surface, 'overlay', id)
+  }
+})
+
+test('status labels: Being built for a whole unpublished route or tab, Empty for empty data', () => {
+  // docs/design/design-system.md, "States": one rule for the two empty labels; "No data" is not a label.
+  for (const [id, entry] of entries) {
+    assert.notEqual(entry.statusLabel, 'No data', id)
+    if (entry.statusLabel === 'Being built') assert.ok(entry.status === 'empty' && id.endsWith('.unpublished'), `${id}: Being built is only for an unpublished route or tab`)
+    if (entry.status === 'empty' && !id.endsWith('.unpublished')) assert.equal(entry.statusLabel, 'Empty', id)
   }
 })
 
@@ -210,18 +230,24 @@ test('placeholders are filled, and a missing value throws instead of printing a 
   assert.equal(stateCopy('picks.locked-rows', { count: 120 }).title, '120 companies ranked')
   assert.throws(() => stateCopy('research.failed'), /\{ticker\}/)
   for (const [id] of entries) {
-    const copy = stateCopy(id, { ticker: 'AAPL', count: 3, list: 'Income' })
+    const copy = stateCopy(id, { ticker: 'AAPL', count: 3, list: 'Income', name: 'RSI', wait: 'in about 3 hours' })
     for (const text of [copy.title, copy.description ?? '']) assert.doesNotMatch(text, /[{}]/, id)
   }
 })
 
-test('PromptPanel keeps one anatomy on three surfaces, with its motion and reduced motion', () => {
+test('PromptPanel keeps one anatomy on four surfaces, with its motion and reduced motion', () => {
   const panel = readRepoFile('components/ui/PromptPanel.tsx')
   const css = readRepoFile('components/ui/PromptPanel.module.css')
   assert.match(panel, /surface\?: PromptSurface/)
-  assert.match(panel, /surface === 'inline' \? null/, 'inline drops the constellation')
+  // No state is a plain card: every surface draws the constellation, inline as a compact band.
+  assert.doesNotMatch(panel, /surface === 'inline' \? null/, 'inline keeps its constellation')
+  assert.match(panel, /<Constellation status=\{status\} field=\{band \? BAND : HEADER\} \/>/)
   assert.match(panel, /page: 'h1'/, 'a page state is the page heading')
-  for (const surface of ['page', 'inline']) assert.match(css, new RegExp(`data-surface='${surface}'`))
+  for (const surface of ['page', 'inline', 'overlay']) assert.match(css, new RegExp(`data-surface='${surface}'`))
+  // The overlay's picture is hidden from assistive technology and unreachable; the blur is scoped to it.
+  assert.match(panel, /aria-hidden="true" inert data-locked-preview=""/)
+  assert.deepEqual(css.match(/filter: blur\(/g)?.length, 1, 'blur only on the locked-content placeholder')
+  assert.match(css, /\.previewPicture \{\n  filter: blur\(/)
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/)
   assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b/i, 'literal colours belong in app/globals.css')
   assert.doesNotMatch(css, /Source Serif|[^-]serif;/, 'the title uses the display face, Plex Sans')
@@ -233,4 +259,7 @@ test('the state gallery is closed without its flag, and always on Vercel Product
   assert.equal(stateGalleryEnabled({ STATE_GALLERY: 'true', VERCEL_ENV: 'preview' }), true)
   assert.match(readRepoFile('app/(app)/qa/states/page.tsx'), /if \(!stateGalleryEnabled\(\)\) notFound\(\)/)
   assert.match(readRepoFile('app/(app)/qa/states/page.tsx'), /robots: \{ index: false, follow: false \}/)
+  // The forced route error behind the same flag.
+  assert.match(readRepoFile('app/(app)/qa/route-error/page.tsx'), /if \(!stateGalleryEnabled\(\)\) notFound\(\)/)
+  assert.match(readRepoFile('app/(app)/qa/route-error/page.tsx'), /robots: \{ index: false, follow: false \}/)
 })

@@ -129,12 +129,21 @@ test('expanded chart reads, draws and explains what is missing', async ({ page }
   await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.4)
   await expect(dialog.locator('[data-expanded-chart-legend]')).not.toContainText('Sep 30, 2026')
 
-  // Intraday ranges and indicators answer with an explicit error and draw nothing.
-  await dialog.getByRole('button', { name: '1D, intraday prices missing' }).click()
-  await expect(dialog.getByRole('alert')).toContainText('Intraday prices are missing for 1D.')
-  await dialog.getByRole('button', { name: 'RSI', exact: true }).click()
-  await expect(dialog.getByRole('alert')).toContainText('RSI is not available yet.')
-  await expect(dialog.getByRole('alert')).not.toContainText('ENG-152')
+  // Intraday ranges and indicators without data are disabled controls: the tooltip gives
+  // the reason, pressing one repeats it in the help line and draws nothing.
+  const oneDay = dialog.getByRole('button', { name: '1D', exact: true })
+  await expect(oneDay).toHaveAttribute('aria-disabled', 'true')
+  await expect(oneDay).toHaveAttribute('title', 'Daily prices only')
+  // aria-disabled keeps it focusable and pressable; Playwright waits for enabled unless forced.
+  await oneDay.click({ force: true })
+  await expect(dialog.getByRole('status').filter({ hasText: '1D' })).toContainText('Daily prices only')
+  const rsiMissing = dialog.getByRole('button', { name: 'RSI', exact: true })
+  await expect(rsiMissing).toHaveAttribute('aria-disabled', 'true')
+  await expect(rsiMissing).toHaveAttribute('title', 'Not calculated for QAS')
+  await rsiMissing.click({ force: true })
+  await expect(dialog.getByRole('status').filter({ hasText: 'RSI' })).toContainText('Not calculated for QAS')
+  await expect(dialog.getByRole('alert')).toHaveCount(0)
+  await expect(dialog).not.toContainText('ENG-152')
 
   // Fibonacci: two picks on the chart draw the levels.
   await dialog.getByRole('button', { name: 'Fibonacci' }).click()
@@ -238,8 +247,37 @@ test('ready overlays with an incorrect price basis stay unavailable', async ({ p
   const { dialog } = await openExpandedChart(page, watchConsole)
   await loaded
   const rsi = dialog.getByRole('button', { name: 'RSI', exact: true })
-  await rsi.click()
-  await expect(rsi).toHaveAttribute('aria-pressed', 'false')
-  await expect(dialog.getByRole('alert')).toContainText('RSI is not available yet.')
+  await expect(rsi).toHaveAttribute('aria-disabled', 'true')
+  await expect(rsi).toHaveAttribute('title', 'Not calculated for QAS')
+  await rsi.click({ force: true })
+  await expect(rsi).not.toHaveAttribute('aria-pressed', 'true')
   expect(errors).toEqual([])
+})
+
+test('a failed events load offers Try again and recovers', async ({ page }) => {
+  // Every read fails until the reader presses Try again. A 500, not a 503: the read
+  // client backs off and retries a 503, which only delays the same failure.
+  let failing = true
+  await page.route('**/api/stocks/QAS/chart-events', async (route) => {
+    if (failing) {
+      await route.fulfill({ status: 500, json: { detail: 'unavailable' } })
+      return
+    }
+    await route.fulfill({ json: [] })
+  })
+  const { errors, watchConsole } = trackErrors(page)
+  const { dialog } = await openExpandedChart(page, watchConsole)
+  const events = dialog.locator('[data-events-toggle]')
+  await expect(events).toHaveAttribute('aria-disabled', 'true')
+  await events.click({ force: true })
+  const notice = dialog.locator('[data-chart-notice="chart.events.failed"]')
+  await expect(notice).toContainText('Events didn’t load')
+  if (capture) await page.screenshot({ path: 'test-results/expanded-chart-events-failed.png' })
+  failing = false
+  await notice.getByRole('button', { name: 'Try again' }).click()
+  await expect(notice).toHaveCount(0)
+  await expect(events).not.toHaveAttribute('aria-disabled', 'true')
+  await events.click()
+  await expect(events).toHaveAttribute('aria-pressed', 'true')
+  expect(errors.filter((error) => !/the server responded with a status of 500/.test(error))).toEqual([])
 })
