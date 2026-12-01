@@ -25,7 +25,7 @@ export function glossaryText(term: string): string {
 export function Term({ children, term }: { children: React.ReactNode; term: string }) {
   const text = glossaryText(term)
   return (
-    <span className="group relative inline-block cursor-help border-b border-dotted border-[var(--text-muted)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]" tabIndex={0} aria-label={`${term}: ${text}`}>
+    <span className="group relative inline-flex min-h-6 cursor-help items-center border-b border-dotted border-[var(--text-muted)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]" tabIndex={0} aria-label={`${term}: ${text}`}>
       {children}
       <span role="tooltip" aria-hidden="true" className="pointer-events-none absolute left-0 top-full z-30 mt-1 hidden w-64 max-w-[calc(100vw-2rem)] rounded-md bg-[var(--text)] px-3 py-2 text-caption font-normal normal-case leading-snug tracking-normal text-[var(--bg)] group-focus:block group-hover:block">
         {text}
