@@ -52,7 +52,7 @@ test.describe('the list', () => {
     expect(await noSideScroll(page)).toBeLessThanOrEqual(0)
     await scenario(page, 'panels=long')
     await page.goto('/models/panels')
-    await expect(page.getByRole('heading', { name: /^Large-cap quality compounders with a falling-market specialist/ })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Large-cap quality compounders, a falling-market specialist and earnings drift' })).toBeVisible()
     await expect(page.getByRole('list', { name: '14 stocks' }).getByText('+6')).toBeVisible()
     expect(await noSideScroll(page)).toBeLessThanOrEqual(0)
   })

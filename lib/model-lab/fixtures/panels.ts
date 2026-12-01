@@ -359,7 +359,7 @@ const MANY: readonly Readonly<{ name: string; keys: readonly string[]; rule: Pan
 
 const LONG: readonly Readonly<{ name: string; keys: readonly string[]; rule: PanelSummary['rule']; needed: number; assets: readonly string[] }>[] = [
   {
-    name: 'Large-cap quality compounders with a falling-market specialist and earnings drift',
+    name: 'Large-cap quality compounders, a falling-market specialist and earnings drift',
     keys: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'],
     rule: 'agree',
     needed: 4,

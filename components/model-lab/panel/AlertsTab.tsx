@@ -99,7 +99,7 @@ export default function AlertsTab({ panel, replays }: { panel: PanelSummary; rep
                 <label className="flex min-h-11 cursor-pointer items-start gap-3">
                   <input type="checkbox" checked={on} onChange={(e) => { setAlerts({ ...alerts, [key]: e.target.checked }); touch() }} className="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-[var(--text)]" />
                   <span>
-                    <span className={cn('block text-sm font-medium', on ? 'text-content-primary' : 'text-content-muted')}>{name}</span>
+                    <span className={`block text-sm font-medium ${on ? 'text-content-primary' : 'text-content-muted'}`}>{name}</span>
                     <span className="block text-caption text-content-muted">{hint}</span>
                   </span>
                 </label>

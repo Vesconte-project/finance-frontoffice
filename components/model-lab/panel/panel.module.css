@@ -165,7 +165,7 @@
   container-name: skills;
 }
 
-.keyCompact {
+.scaleKey.keyCompact {
   display: none;
 }
 
@@ -196,11 +196,11 @@
     text-align: left;
   }
 
-  .keyFull {
+  .scaleKey.keyFull {
     display: none;
   }
 
-  .keyCompact {
+  .scaleKey.keyCompact {
     display: inline-flex;
   }
 }

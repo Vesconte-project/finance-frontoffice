@@ -26,7 +26,8 @@ export function ModelNumber({ n, solid = false, size = 'md', className }: { n: n
 export function StatusMark({ status, className }: { status: PanelSummary['status']; className?: string }) {
   const Icon = status === 'watching' ? Eye : Pause
   return (
-    <span className={cn('inline-flex items-center gap-1.5 text-caption font-medium', status === 'watching' ? 'text-content-primary' : 'text-content-muted', className)}>
+    // Joined by hand: tailwind-merge reads the size and the colour roles as one group and would drop the size.
+    <span className={`inline-flex items-center gap-1.5 text-caption font-medium ${status === 'watching' ? 'text-content-primary' : 'text-content-muted'}${className ? ` ${className}` : ''}`}>
       <Icon aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
       {status === 'watching' ? 'Watching' : 'Paused'}
     </span>
