@@ -162,17 +162,10 @@ export default function HeaderBar({ isHome }: { isHome: boolean }) {
         intro={
           displayed?.kind === 'account' ? (
             <div className="site-header__tile-actions">
-              <button
-                type="button"
-                className="site-header__tile-view"
-                onClick={() => {
-                  close()
-                  void clerk.openUserProfile()
-                }}
-              >
+              <Link href="/account" className="site-header__tile-view" onClick={() => close()}>
                 Manage account
                 <ArrowRight className="size-4" aria-hidden="true" />
-              </button>
+              </Link>
               <button
                 type="button"
                 className="site-header__tile-signout"

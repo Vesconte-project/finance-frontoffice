@@ -144,16 +144,9 @@ export default function TickerMobileControls({
                   ))}
                 </ul>
                 <div className={styles.accountActions}>
-                  <button
-                    type="button"
-                    className={buttonClass({ variant: 'ghost', size: 'md' })}
-                    onClick={() => {
-                      setMenuOpen(false)
-                      void clerk.openUserProfile()
-                    }}
-                  >
+                  <Link href="/account" className={buttonClass({ variant: 'ghost', size: 'md' })} onClick={() => setMenuOpen(false)}>
                     Manage account
-                  </button>
+                  </Link>
                   <button
                     type="button"
                     className={buttonClass({ variant: 'ghost', size: 'md' })}
