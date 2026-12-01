@@ -5,7 +5,6 @@ import type { MissingReason } from '@/lib/missing-value'
 import { cn } from '@/lib/utils'
 import styles from './MissingValue.module.css'
 
-
 type MissingValueProps = {
   /** Why the value is missing, 1–3 words ("Not scored", "Not reported"). */
   reason: MissingReason

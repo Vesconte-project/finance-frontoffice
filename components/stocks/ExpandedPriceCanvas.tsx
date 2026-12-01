@@ -126,7 +126,6 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath()
 }
 
-
 /**
  * The expanded chart's drawing surface: candles or a close line, volume, axes,
  * a reading crosshair and the reader's drawings, on one Canvas 2D context.

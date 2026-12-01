@@ -8,7 +8,6 @@ import { VALUATION_MULTIPLES, formatMultiple, type MultipleKey, type MultiplePoi
 import styles from './Valuation.module.css'
 import { formatFullDay } from '@/lib/format-date'
 
-
 /**
  * Multiples: the reported history of the chosen multiple, with its highest
  * point and today's value written on the line. The usual range, the median,

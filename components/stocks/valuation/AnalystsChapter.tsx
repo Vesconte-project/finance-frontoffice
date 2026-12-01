@@ -5,7 +5,6 @@ import type { StockResearchData } from '@/lib/stock-research'
 import styles from './AnalystsChapter.module.css'
 import { formatFullDay } from '@/lib/format-date'
 
-
 function TargetRange({ snapshot }: { snapshot: AnalystConsensus }) {
   const { low, median, high } = snapshot.targets
   if (!snapshot.currency || low === null || median === null || high === null) return null
