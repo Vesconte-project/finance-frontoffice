@@ -1,6 +1,8 @@
-# Suspended ticker pages
+# Listing states on the company page
 
-Part of ENG-172, phase 2a. Deploy after the backend summary exposes the live canonical lifecycle overlay. Phase 1 cutover PRs are unchanged.
+Suspended, not tracked, newly listed and limited coverage. The suspended part is ENG-172, phase 2a.
+
+Deploy the suspended state after the backend summary exposes the live canonical lifecycle overlay. Phase 1 cutover PRs are unchanged.
 
 The summary adds `lifecycle_state`, public translation code `suspension_reason`, UTC `suspended_at`, `review_by`, and a `lifecycle_revision`. `lib/listing-lifecycle.ts` checks the reason code against the backend's three public codes and fails closed on any other, but never shows it: the reader is told the current figures are under review, not why the source failed (founder, 2026-12-01). Audit approvals, evidence and actors are neither fetched nor rendered.
 
@@ -17,7 +19,37 @@ The Pro price export (`lib/ticker-export.ts`) uses the same boundary: a suspende
 
 Fixtures (`e2e/fixtures/ticker-page.mjs`): QASUSP (review passed), QAPAUSE (dates relative to the clock, review ahead, DKK), QAPAUSEFAIL (history fails) and QAPAUSENONE (no history); `e2e/listing-lifecycle.spec.ts` reaches each.
 
-The other lifecycle values (`pending_validation`, `rejected`, `removed`, `inactive`, `legacy_unregistered`) render as an active listing, as before; the search index, the watchlist's scorecard and the ranking responses carry no lifecycle field, so a suspended company is not marked there (the rankings exclude it on the backend).
+## Not tracked (`inactive`, `removed`, `rejected`)
+
+The source universe refreshes `active` listings only (finance-data-ops `reconcile_source_refresh_universe`), and the summary returns one of these states only when the symbol has no active or suspended row (feature-store `ticker_registry_read`). Such a listing is no longer updated. The contract carries no date, no reason and no "delisted" or "merged" fact for them, so the page names only that it is not tracked and dates it by its sessions; it never says why or since when.
+
+Every tab shows the suspended listing's frame with its own words (`components/stocks/SuspendedStockHistory.tsx`):
+
+- `company.ended`: an `inline` PromptPanel, the `empty` hourglass, the label "Not tracked", title "No longer updated", Find a company.
+- Beside it, the coverage card: first session, last session and today, from the price history (from the summary's `coverage.firstPriceDate` and `lastPriceDate` when the history fails; "Not known" when neither has them).
+- The price history chapter as for a suspended listing; the dashed zone after the last session is named "Not tracked".
+- The header band names "Not tracked" where the price would be (its tooltip gives the last session, from `coverage.lastPriceDate`); the other tabs are disabled with the reason "Not tracked".
+- The Pro price export ends its year at the last price (`coverage.lastPriceDate`).
+
+`pending_validation` and `legacy_unregistered` render as an active listing, as before. Fixtures: QAENDED (`inactive`, history to Jul 31, 2026) and QAREMOVED (`removed`, no stored history).
+
+## Newly listed (a history shorter than about a year)
+
+The contract carries no listing date, so "newly listed" is read from the price history: its first session is less than 330 days before its last (`shortHistoryStart` in `lib/listing-lifecycle.ts`; 330, not 365, because the overview first loads only the last year of a long history). The Overview then:
+
+- offers only the ranges that draw less than the whole history, with ALL standing in for the default 1Y (`rangesForHistory`; QANEW's four months give 1D · 5D · 1M · 3M · ALL);
+- adds "Prices since Aug 3, 2026" to the chart's reference facts;
+- shows a score not built for the company as the "Not scored" missing-value mark, missing technical readings as "Not calculated" marks (reason "Not enough price history"), and the empty technical board as `company.technicals.short`, an `inline` PromptPanel.
+
+The price basis line reads "Adjusted for splits and dividends" (it was Portuguese). Fixture: QANEW, whose `coverage` now matches its own history.
+
+## Limited coverage
+
+An active listing with part of its research missing (a scorecard with dimensions not observed, no fundamentals) keeps every tab: each block states its own absence (`MissingValue`, `BeingBuilt` for research that has not arrived, "Partial coverage" with "2 of 5 dimensions observed"). Fixture: QAPART (long history, two of five dimensions scored, no fundamentals).
+
+## Where else a listing appears
+
+The search index, the watchlist's scorecard and the ranking responses carry no lifecycle field, so a suspended or not-tracked company is not marked there (the rankings exclude a suspended one on the backend). These are backend gaps, listed in the delivery.
 
 The shell remains synchronous and streams the lifecycle-dependent content through its own boundary. Backend request authentication, rate limits and the owned browser QA server configuration are unchanged. The screener/ranking exclusion is enforced by the backend before ranking, rather than hidden only in this UI.
 
