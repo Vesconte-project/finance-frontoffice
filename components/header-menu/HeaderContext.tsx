@@ -13,6 +13,7 @@ import { useIndexedTicker } from '@/components/search/TickerSearchCombobox'
 import { tickerEntityDisplayName } from '@/lib/ticker-search'
 import { tickerMark } from '@/lib/ticker-mark'
 import { useHeaderVariant } from '@/components/header-menu/header-variant'
+import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
 
 type Place =
   | { kind: 'company'; symbol: string; tab: string }
@@ -41,10 +42,6 @@ function placeFor(pathname: string): Place | null {
   return destination ? { kind: 'destination', label: destination.label, glyph: destination.glyph } : null
 }
 
-function backToTop() {
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' })
-}
 
 /**
  * Where the reader is, for the compact header once the page's own heading has
@@ -59,6 +56,8 @@ export default function HeaderContext() {
   // Review only: in the omnibox direction the place is written inside the
   // search field, which takes the press, so it is a label, not a button.
   const omnibox = useHeaderVariant() === 'omnibox'
+  const { runtime, reducedMotion } = useScrollRuntime()
+  const backToTop = () => runtime.scrollTo(0, { smooth: !reducedMotion })
   if (!place) return null
   const Element = omnibox ? 'span' : 'button'
   const interactive = omnibox

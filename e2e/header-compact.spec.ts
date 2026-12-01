@@ -109,7 +109,7 @@ test.describe('compact header', () => {
     await expect(unknown.locator('.ticker-search__venue')).toHaveCount(0)
 
     // Names start after the widest plate, and line up.
-    const lefts = await page.locator('[role="option"] .ticker-search__name').evaluateAll((nodes) =>
+    const lefts = await page.getByRole('option').locator('.ticker-search__name').evaluateAll((nodes) =>
       nodes.map((node) => Math.round(node.getBoundingClientRect().left)),
     )
     expect(new Set(lefts).size).toBe(1)

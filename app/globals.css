@@ -3711,7 +3711,10 @@ html[data-theme="dark"] .marketing-home .dock-search .ticker-search__root[data-o
   animation: none;
 }
 .marketing-home .dock-search .ticker-search__panel button {
-  min-height: 52px;
+  /* The hero's open/close choreography (e2e/homepage-search.spec.ts) is
+     measured against 58px rows, the height the letter avatar gave them before
+     the ticker plate (round 4). Keep it when the row's content changes. */
+  min-height: 58px;
   border-color: transparent;
   background: transparent;
   transition:
