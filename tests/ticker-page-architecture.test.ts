@@ -534,3 +534,15 @@ test('Signals, Events, Relationships, AI Research and Methodology are research c
   // A fund is not scored, so its methodology does not define the score.
   assert.match(methodology, /isFund \? null : <div><strong>Score<\/strong>/)
 })
+
+test('the company Signals tab follows the one Signals publication switch', () => {
+  // /screener and every company's Signals tab answer from the same switch: while it is
+  // off no company page links to the tab, and turning it on brings the tab back.
+  const publication = readRepoFile('lib/signals-publication.ts')
+  const navigation = readRepoFile('components/stocks/stock-nav-config.ts')
+  const overview = readRepoFile('components/stocks/StockOverviewClient.tsx')
+  assert.match(publication, /export const SIGNALS_PUBLISHED = false/)
+  assert.match(navigation, /filter\(\(item\) => SIGNALS_PUBLISHED \|\| item\.key !== 'signals'\)/)
+  assert.match(overview, /\{SIGNALS_PUBLISHED \? \(\s*<Link[^>]*\/signals`/)
+  assert.match(readRepoFile('app/(app)/screener/page.tsx'), /SIGNALS_PUBLISHED/)
+})

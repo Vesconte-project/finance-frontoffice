@@ -141,8 +141,13 @@ const VIEWPORTS = [
 
 const SCHEMES = ['light', 'dark'] as const
 
-/** `picks`: shots that need the fixture backend started with E2E_STUB_PICKS=ranked. */
-type Shot = { slug: string; path: string; open?: (page: Page) => Promise<void>; picks?: boolean }
+/**
+ * `mode`: the fixture run a shot needs (see e2e/picks-gate.spec.ts): `ranked` with
+ * E2E_STUB_PICKS=ranked, `platform` with E2E_PLATFORM=1; otherwise the default run.
+ */
+type Mode = 'default' | 'ranked' | 'platform'
+type Shot = { slug: string; path: string; open?: (page: Page) => Promise<void>; mode?: Mode }
+const MODE: Mode = process.env.E2E_PLATFORM === '1' ? 'platform' : process.env.E2E_STUB_PICKS === 'ranked' ? 'ranked' : 'default'
 
 async function openChart(page: Page) {
   await page.getByRole('button', { name: 'Expand chart' }).click()
@@ -165,10 +170,12 @@ const SHOTS: Shot[] = [
   { slug: 'picks-weekly-unpublished', path: '/picks/weekly' },
   // Without E2E_STUB_PICKS the summary is missing, so this is the failed ranking.
   { slug: 'picks-failed', path: '/picks/long-term' },
-  { slug: 'picks-locked-rows', path: '/picks/long-term', picks: true },
-  { slug: 'picks-empty', path: '/picks/income', picks: true },
-  // The account refusal needs the platform session: the gallery draws the catalog entry.
-  { slug: 'picks-pro-only-gallery', path: '/qa/states?id=picks.pro-only.signed-out' },
+  { slug: 'picks-locked-rows', path: '/picks/long-term', mode: 'ranked' },
+  { slug: 'picks-empty', path: '/picks/income', mode: 'ranked' },
+  // The account refuses a signed-out reader (401) through the platform session.
+  { slug: 'picks-pro-only', path: '/picks/long-term', mode: 'platform' },
+  // Signed in needs Clerk, which browser QA does not run: the gallery draws the catalog entry.
+  { slug: 'picks-pro-only-signed-in-gallery', path: '/qa/states?id=picks.pro-only' },
   {
     slug: 'export-signed-out',
     path: '/stocks/QAK',
@@ -237,7 +244,7 @@ function visibleWords(page: Page) {
 }
 
 if (capture) {
-  for (const shot of SHOTS.filter((entry) => Boolean(entry.picks) === (process.env.E2E_STUB_PICKS === 'ranked'))) {
+  for (const shot of SHOTS.filter((entry) => (entry.mode ?? 'default') === MODE)) {
     test(`capture ${shot.slug}`, async ({ page }) => {
       test.setTimeout(240_000)
       fs.mkdirSync(captureDir, { recursive: true })
