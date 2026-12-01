@@ -463,19 +463,27 @@
   background: var(--text);
 }
 
+/* Narrow: the head goes, the name takes a line, and each cell names itself above its bar. */
 @container (max-width: 40rem) {
-  .barHead,
-  .barRow {
-    grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
-    gap: 4px 10px;
+  .barHead {
+    display: none;
   }
 
-  .barHead > :first-child {
-    display: none;
+  .barRow {
+    grid-template-columns: repeat(var(--narrow-cols, var(--cols, 4)), minmax(0, 1fr));
+    gap: 6px 14px;
   }
 
   .barName {
     grid-column: 1 / -1;
+  }
+
+  .barRow > [data-cell]::before {
+    display: block;
+    margin-bottom: 2px;
+    color: var(--text-muted);
+    font-size: 11px;
+    content: attr(data-cell);
   }
 }
 

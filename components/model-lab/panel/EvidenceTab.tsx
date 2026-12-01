@@ -40,8 +40,13 @@ function Slope({ panel, heldOut }: { panel: PanelSummary; heldOut: PanelEvidence
       <div key={r.name} className={styles.slopeLabel} data-side={side} data-lead={r.isPanel ? '' : undefined}>
         <span className={styles.place}>{side === 'left' ? r.chosenOnPlace : r.heldOutPlace}</span>
         <span>
-          <span className="inline-flex items-center gap-1.5">{side === 'left' && n ? <ModelNumber n={n} size="sm" /> : null}{r.name}{side === 'right' && n ? <ModelNumber n={n} size="sm" /> : null}</span>
-          <small>{side === 'left' ? signedPercent(r.chosenOnReturn) : `${signedPercent(r.heldOutReturn)} · worst ${signedPercent(r.heldOutWorstFall)}`}</small>
+          <span className="inline-flex items-center gap-1.5">
+            {side === 'left' && n ? <ModelNumber n={n} size="sm" /> : null}
+            <span className={n ? 'hidden sm:inline' : undefined}>{r.name}</span>
+            {side === 'right' && n ? <ModelNumber n={n} size="sm" /> : null}
+          </span>
+          <small>{side === 'left' ? signedPercent(r.chosenOnReturn) : signedPercent(r.heldOutReturn)}</small>
+          {side === 'right' ? <small>worst {signedPercent(r.heldOutWorstFall)}</small> : null}
         </span>
       </div>
     )
@@ -118,7 +123,7 @@ export default function EvidenceTab({ panel, evidence }: { panel: PanelSummary; 
             { name: 'Benchmark', series: series.benchmark, color: 'var(--text-muted)', dash: '4 3' },
           ]}
         />
-        <div className={`${styles.barTable} mt-6`} style={{ ['--cols' as never]: 4 }}>
+        <div className={`${styles.barTable} mt-6`} style={{ ['--cols' as never]: 4, ['--narrow-cols' as never]: 2 }}>
           <div className={styles.barHead} aria-hidden="true">
             <span />
             <span>Return after costs</span>
@@ -130,10 +135,10 @@ export default function EvidenceTab({ panel, evidence }: { panel: PanelSummary; 
             {rows.map((r, i) => (
               <li key={r.name} className={styles.barRow} data-lead={i === 0 && r.name === 'Panel' ? '' : undefined}>
                 <Name panel={panel} name={r.name} lead={r.name === 'Panel'} />
-                <SignedBar value={r.returnAfterCosts} max={maxReturn} text={signedPercent(r.returnAfterCosts)} label={`${r.name}, return after costs`} />
-                <SizeBar value={Math.abs(r.worstFall)} max={maxFall} text={signedPercent(r.worstFall)} label={`${r.name}, worst fall`} />
-                <Meter value={r.invested} label={`${r.name}, invested`} />
-                <SizeBar value={r.positionChanges} max={maxChanges} text={String(r.positionChanges)} label={`${r.name}, position changes`} />
+                <span data-cell="Return after costs"><SignedBar value={r.returnAfterCosts} max={maxReturn} text={signedPercent(r.returnAfterCosts)} label={`${r.name}, return after costs`} /></span>
+                <span data-cell="Worst fall"><SizeBar value={Math.abs(r.worstFall)} max={maxFall} text={signedPercent(r.worstFall)} label={`${r.name}, worst fall`} /></span>
+                <span data-cell="Invested"><Meter value={r.invested} label={`${r.name}, invested`} /></span>
+                <span data-cell="Position changes"><SizeBar value={r.positionChanges} max={maxChanges} text={String(r.positionChanges)} label={`${r.name}, position changes`} /></span>
               </li>
             ))}
           </ul>
@@ -160,9 +165,9 @@ export default function EvidenceTab({ panel, evidence }: { panel: PanelSummary; 
             {agreement.map((b) => (
               <li key={b.votes} className={styles.barRow}>
                 <span className={styles.barName}><CountDots before={null} after={{ count: b.votes, of: n }} noun="models agree" /></span>
-                <SizeBar value={b.days} max={maxDays} text={String(b.days)} label={`${b.votes} agreeing, days`} />
-                {b.averageMove === null ? <MissingValue variant="label" reason={NOT_ENOUGH} subject="Average move" /> : <SignedBar value={b.averageMove} max={maxMove} text={signedPercent(b.averageMove)} label={`${b.votes} agreeing, average move`} />}
-                {b.hitRate === null ? <MissingValue variant="label" reason={NOT_ENOUGH} subject="Higher 5 days later" /> : <Meter value={b.hitRate} label={`${b.votes} agreeing, higher 5 days later`} />}
+                <span data-cell="Days"><SizeBar value={b.days} max={maxDays} text={String(b.days)} label={`${b.votes} agreeing, days`} /></span>
+                <span data-cell="Average move">{b.averageMove === null ? <MissingValue variant="label" reason={NOT_ENOUGH} subject="Average move" /> : <SignedBar value={b.averageMove} max={maxMove} text={signedPercent(b.averageMove)} label={`${b.votes} agreeing, average move`} />}</span>
+                <span data-cell="Higher">{b.hitRate === null ? <MissingValue variant="label" reason={NOT_ENOUGH} subject="Higher 5 days later" /> : <Meter value={b.hitRate} label={`${b.votes} agreeing, higher 5 days later`} />}</span>
               </li>
             ))}
           </ul>
