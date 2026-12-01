@@ -17,6 +17,8 @@ const VIEWPORTS = [
   { name: 'mobile', width: 390, height: 844 },
 ] as const
 const SCHEMES = ['light', 'dark'] as const
+/** No route is locked whole: a locked ranking keeps its frame (docs/design/design-system.md, "States"). */
+const unused = (surface: string, status: string) => surface === 'page' && status === 'locked'
 const HEADING: Record<(typeof SURFACES)[number], string> = { dialog: 'h2', page: 'h1', inline: 'h3' }
 
 const captureDir = process.env.STATE_SCREENSHOTS?.trim() || (process.env.PLAYWRIGHT_CAPTURE ? 'test-results/prompt-panel-states' : '')
@@ -43,6 +45,7 @@ async function open(page: Page, surface: string, status: string) {
 
 for (const surface of SURFACES) {
   for (const status of STATUSES) {
+    if (unused(surface, status)) continue
     test(`${surface} ${status}: one anatomy, copy within budget, no errors, no overflow`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
       await page.setViewportSize({ width: 1440, height: 900 })
@@ -119,6 +122,7 @@ test.describe('screenshots for visual review', () => {
         const counts: Record<string, Record<string, number>> = {}
         for (const surface of SURFACES) {
           for (const status of STATUSES) {
+            if (unused(surface, status)) continue
             await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
             await page.setViewportSize({ width: viewport.width, height: viewport.height })
             const errors = await open(page, surface, status)

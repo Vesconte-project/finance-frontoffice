@@ -255,11 +255,12 @@ test('ready overlays with an incorrect price basis stay unavailable', async ({ p
 })
 
 test('a failed events load offers Try again and recovers', async ({ page }) => {
-  // Every read fails (the client retries once) until the reader presses Try again.
+  // Every read fails until the reader presses Try again. A 500, not a 503: the read
+  // client backs off and retries a 503, which only delays the same failure.
   let failing = true
   await page.route('**/api/stocks/QAS/chart-events', async (route) => {
     if (failing) {
-      await route.fulfill({ status: 503, json: { detail: 'unavailable' } })
+      await route.fulfill({ status: 500, json: { detail: 'unavailable' } })
       return
     }
     await route.fulfill({ json: [] })
@@ -278,5 +279,5 @@ test('a failed events load offers Try again and recovers', async ({ page }) => {
   await expect(events).not.toHaveAttribute('aria-disabled', 'true')
   await events.click()
   await expect(events).toHaveAttribute('aria-pressed', 'true')
-  expect(errors.filter((error) => !/503|Failed to load resource/.test(error))).toEqual([])
+  expect(errors.filter((error) => !/the server responded with a status of 500/.test(error))).toEqual([])
 })

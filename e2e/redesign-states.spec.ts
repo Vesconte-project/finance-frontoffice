@@ -34,7 +34,7 @@ function trackErrors(page: Page, expected: RegExp[] = []) {
 }
 
 /** The summary failure `next dev` replays from the server for one ticker. */
-const summaryFailed = (ticker: string) => new RegExp(`^\\[stock-page\\] required summary unavailable[\\s\\S]*\\b${ticker}\\b`)
+const summaryFailed = (ticker: string) => new RegExp(`\\[stock-page\\] required summary unavailable[\\s\\S]*\\bticker: ${ticker}\\b`)
 
 for (const route of [
   { path: '/screener', title: 'Signals aren’t published yet', action: 'Open rankings' },
@@ -207,7 +207,7 @@ const SHOTS: Shot[] = [
     slug: 'chart-events',
     path: '/stocks/QAS',
     open: async (page) => {
-      await page.route('**/api/stocks/QAS/chart-events', (route) => route.fulfill({ status: 503, json: { detail: 'unavailable' } }))
+      await page.route('**/api/stocks/QAS/chart-events', (route) => route.fulfill({ status: 500, json: { detail: 'unavailable' } }))
       const dialog = await openChart(page)
       await dialog.locator('[data-events-toggle]').click({ force: true })
     },
