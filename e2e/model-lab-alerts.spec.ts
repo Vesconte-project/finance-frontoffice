@@ -225,6 +225,8 @@ test.describe('the inbox', () => {
 
 test('capture the alerts inbox in every state', async ({ page }) => {
   test.skip(!capture, 'PLAYWRIGHT_CAPTURE=1 only')
+  // A local review tool: in CI it ran until the suite's 10-minute global timeout.
+  test.skip(Boolean(process.env.CI), 'review capture; run it locally')
   // Before anything marks an alert read; run it alone: `-g capture`.
   test.setTimeout(10 * 60_000)
   const screens: Array<{ name: string; alerts: Scenario }> = [
