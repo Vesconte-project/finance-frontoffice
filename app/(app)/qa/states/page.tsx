@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import PromptPanel from '@/components/ui/PromptPanel'
+import RankingPreview from '@/components/picks/RankingPreview'
 import { buttonClass } from '@/components/ui/Button'
 import {
   PROMPT_STATUSES,
@@ -15,6 +16,7 @@ import {
 } from '@/lib/state-copy'
 import { stateGalleryEnabled } from '@/lib/qa/state-gallery'
 import DialogPreview from './DialogPreview'
+import styles from './StateSheet.module.css'
 
 export const dynamic = 'force-dynamic'
 
@@ -51,7 +53,7 @@ function Actions({ copy, size }: { copy: ResolvedStateCopy; size: 'sm' | 'md' })
   )
 }
 
-function Panel({ copy, surface }: { copy: ResolvedStateCopy; surface: 'page' | 'inline' }) {
+function Panel({ copy, surface, ticker }: { copy: ResolvedStateCopy; surface: PromptSurface; ticker?: string }) {
   return (
     <PromptPanel
       surface={surface}
@@ -60,10 +62,45 @@ function Panel({ copy, surface }: { copy: ResolvedStateCopy; surface: 'page' | '
       title={copy.title}
       description={copy.description}
       section={copy.section}
+      ticker={ticker}
       note={copy.note}
       reference={copy.status === 'error' && surface === 'page' ? '4f1c9a07' : undefined}
-      actions={<Actions copy={copy} size={surface === 'inline' ? 'sm' : 'md'} />}
+      // Every overlay on the site today locks a ranking; the gallery draws the same made-up rows.
+      preview={surface === 'overlay' ? <RankingPreview seed={SAMPLE.list} /> : undefined}
+      actions={<Actions copy={copy} size={surface === 'inline' || surface === 'overlay' ? 'sm' : 'md'} />}
     />
+  )
+}
+
+/** Every catalog entry at once, grouped by surface; a dialog is drawn in its frame, not opened. */
+function Sheet() {
+  const ids = Object.keys(STATE_COPY) as StateId[]
+  return (
+    <div className={`container-md ${styles.sheet}`} data-state-sheet="">
+      <h1 className="text-section-title">States</h1>
+      {PROMPT_SURFACES.map((surface) => (
+        <section key={surface} className={styles.group} data-sheet-surface={surface}>
+          <h2 className={styles.groupTitle}>{surface}</h2>
+          <div className={styles.grid} data-surface={surface}>
+            {ids.filter((id) => STATE_COPY[id].surface === surface).map((id) => {
+              const copy = stateCopy(id, SAMPLE)
+              return (
+                <div key={id} className={styles.cell}>
+                  <p className={styles.id}>{id}</p>
+                  {surface === 'dialog' ? (
+                    <div className={styles.dialogFrame}>
+                      <Panel copy={copy} surface="dialog" ticker={SAMPLE.ticker} />
+                    </div>
+                  ) : (
+                    <Panel copy={copy} surface={surface} />
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      ))}
+    </div>
   )
 }
 
@@ -101,6 +138,7 @@ export default async function StateGalleryPage({
 }) {
   if (!stateGalleryEnabled()) notFound()
   const params = await searchParams
+  if (params.sheet === '1') return <Sheet />
   // `?id=` draws one catalog entry on its own surface; `?surface=&status=` the first of that pair.
   const named = (Object.keys(STATE_COPY) as StateId[]).find((key) => key === params.id)
   const surface = named ? STATE_COPY[named].surface : PROMPT_SURFACES.find((value) => value === params.surface)
@@ -113,12 +151,13 @@ export default async function StateGalleryPage({
 
   if (surface === 'page') return <Panel copy={copy} surface="page" />
 
-  if (surface === 'inline') {
+
+  if (surface === 'inline' || surface === 'overlay') {
     return (
       <div className="container-md" data-state-gallery-block="">
         <h2 className="text-section-title">{BLOCK[status]}</h2>
         <div className="mt-4">
-          <Panel copy={copy} surface="inline" />
+          <Panel copy={copy} surface={surface} />
         </div>
       </div>
     )

@@ -34,6 +34,7 @@ import {
   weeksFixture,
 } from '../e2e/fixtures/market-atlas-pro.mjs'
 import { calendarFixture } from '../e2e/fixtures/calendar.mjs'
+import { canaryRankingFixture } from '../e2e/fixtures/picks-canary.mjs'
 import { annotateFixture, currenciesFixture, isListedCurrency, unsupportedCurrencyFixture } from '../e2e/fixtures/display-currency.mjs'
 import {
   fixtureCurrency,
@@ -177,6 +178,15 @@ const server = createServer((request, response) => {
     const body = JSON.stringify({ detail: 'market_limit_reached' })
     response.writeHead(429, { 'content-type': 'application/json', 'cache-control': 'no-store', 'retry-after': '10800', 'content-length': Buffer.byteLength(body) })
     response.end(body)
+    return
+  }
+
+  // E2E_STUB_PICKS=ranked: the full long-term ranking, as a Pro reader's request receives it,
+  // with canary rows that a locked reader must never receive (e2e/picks-gate.spec.ts). The
+  // weekly cut asks with a sector and keeps the empty answer below.
+  if (process.env.E2E_STUB_PICKS === 'ranked' && path === '/v1/screener/rankings'
+    && url.searchParams.get('reading') === 'longTerm' && !url.searchParams.get('sector')) {
+    send(response, 200, canaryRankingFixture())
     return
   }
 

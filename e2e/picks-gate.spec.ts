@@ -1,4 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { CANARY_NAMES, CANARY_SYMBOLS } from './fixtures/picks-canary.mjs'
+import { PREVIEW_ROW_COUNT, PREVIEW_SYMBOL_PATTERN } from '../lib/ranking-preview'
 
 /**
  * The rankings gate, checked where it actually matters: the bytes sent to the browser.
@@ -55,12 +57,33 @@ for (const reading of READINGS) {
   })
 }
 
+/**
+ * The made-up picture under a locked ranking: hidden from assistive technology, inert,
+ * always the same number of rows, and every symbol one no exchange can list.
+ */
+async function expectMadeUpPreview(page: Page) {
+  const preview = page.locator('[data-prompt-overlay] [data-locked-preview]')
+  await expect(preview).toHaveCount(1)
+  await expect(preview).toHaveAttribute('aria-hidden', 'true')
+  await expect(preview).toHaveAttribute('inert', '')
+  await expect(preview.locator('a, button, input, [tabindex]')).toHaveCount(0)
+  // Built in the browser once hydrated, never in the server's HTML.
+  await expect(preview.locator('[data-preview-row]')).toHaveCount(PREVIEW_ROW_COUNT)
+  for (const symbol of await preview.locator('[data-preview-symbol]').allInnerTexts()) {
+    expect(symbol, 'a placeholder symbol no exchange lists').toMatch(PREVIEW_SYMBOL_PATTERN)
+  }
+  // The prompt over it is the block's accessible content.
+  await expect(page.locator('[data-prompt-overlay] [data-prompt-panel]')).not.toHaveAttribute('aria-hidden', /.*/)
+}
+
 /*
  * Every state of a ranking, signed out, on the real route. The fixture backend decides
  * which state each ranking is in:
  * - default: no ranking summary, so every ranking failed to load;
  * - E2E_STUB_PICKS=ranked: long term has 120 companies behind the gate, income has none
- *   (no company qualified) and short term is missing (failed);
+ *   (no company qualified) and short term is missing (failed). The stub also holds the
+ *   full long-term ranking with canary rows (e2e/fixtures/picks-canary.mjs) that a
+ *   locked reader must never receive;
  * - E2E_PLATFORM=1: rankings are read through the platform session, which refuses a
  *   signed-out reader (401), so every ranking is the Pro-only state.
  */
@@ -90,9 +113,12 @@ for (const reading of READINGS) {
     await expect(page.getByRole('heading', { level: 2, name: /How it.s read/ })).toBeVisible()
     await expect(page.locator('[data-pick-disclosure]')).toContainText('not personal advice')
 
-    // The state sits inline in the list's place; no state takes the whole page.
+    // The state sits in the list's place; no state takes the whole page. A locked
+    // ranking is the overlay over made-up rows, a failed or empty one the inline state.
     await expect(page.locator('[data-prompt-panel][data-surface="page"]')).toHaveCount(0)
-    const panel = page.locator('[data-prompt-panel][data-surface="inline"]')
+    const locked = state === 'locked-rows' || state === 'pro-only'
+    const panel = page.locator(`[data-prompt-panel][data-surface="${locked ? 'overlay' : 'inline'}"]`)
+    await expect(page.locator('[data-prompt-panel]')).toHaveCount(1)
     await expect(panel).toHaveCount(1)
 
     if (state === 'failed') {
@@ -112,18 +138,83 @@ for (const reading of READINGS) {
       // Signed out, the second action is Sign in, back to this ranking.
       await expect(gate.getByRole('link', { name: 'Sign in', exact: true })).toHaveAttribute('href', signIn)
       await expect(gate.getByRole('link', { name: 'Open weekly ranking' })).toHaveCount(0)
-      // A count, and nothing drawn for the rows it stands for.
-      await expect(page.locator('main li[aria-hidden="true"], main [aria-hidden="true"] li')).toHaveCount(0)
+      // The count, and under it a made-up picture: no real row, no link to a company.
+      await expectMadeUpPreview(page)
+      await expect(page.locator('main a[href^="/stocks/"], [data-pick-card]')).toHaveCount(0)
     } else {
-      const locked = page.locator('[data-picks-pro-only]')
+      const gate = page.locator('[data-picks-pro-only]')
       await expect(panel).toHaveAttribute('data-status', 'locked')
-      await expect(locked.getByRole('heading', { level: 2, name: `${label} ranking, in full` })).toBeVisible()
-      await expect(locked).toContainText('The weekly ranking stays free.')
-      await expect(locked.getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/pricing')
-      await expect(locked.getByRole('link', { name: 'Sign in', exact: true })).toHaveAttribute('href', signIn)
+      await expect(gate.getByRole('heading', { level: 2, name: `${label} ranking, in full` })).toBeVisible()
+      await expect(gate).toContainText('The weekly ranking stays free.')
+      await expect(gate.getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/pricing')
+      await expect(gate.getByRole('link', { name: 'Sign in', exact: true })).toHaveAttribute('href', signIn)
+      await expectMadeUpPreview(page)
+      await expect(page.locator('main a[href^="/stocks/"], [data-pick-card]')).toHaveCount(0)
     }
   })
 }
+
+/*
+ * The locked ranking's leak test: the page's HTML and flight data, and every response the
+ * browser receives while it loads and hydrates, carry no ranked row. A signed-out reader on
+ * the real route (ranked: the summary's count; platform: the account's 401). A signed-in free
+ * reader needs Clerk, which browser QA does not run; its data path is the same summary read,
+ * held by tests/locked-preview.test.ts.
+ *
+ * Positive control (ranked): the fixture backend holds the full long-term ranking with canary
+ * rows one hop from the app, so the canaries' absence means the app never read or forwarded
+ * them, not that there was nothing to leak.
+ */
+test.describe('a locked ranking sends no ranked row', () => {
+  test.skip(MODE === 'default', 'needs a locked ranking: E2E_STUB_PICKS=ranked or E2E_PLATFORM=1')
+
+  test(`long-term: no real row in the HTML, the flight data or any response; the picture is made up (${MODE} fixture)`, async ({ page, request }) => {
+    test.setTimeout(90_000)
+    if (MODE === 'ranked') {
+      const stub = `http://127.0.0.1:${process.env.E2E_BACKEND_STUB_PORT || 3101}`
+      const upstream = await (await request.get(`${stub}/v1/screener/rankings?reading=longTerm&limit=25`)).text()
+      expect(upstream, 'the canary ranking exists upstream').toContain(CANARY_SYMBOLS[0])
+    }
+
+    const received: Promise<{ url: string; body: string }>[] = []
+    const asked: string[] = []
+    page.on('request', (sent) => {
+      if (['fetch', 'xhr', 'eventsource', 'websocket'].includes(sent.resourceType())) asked.push(sent.url())
+    })
+    page.on('response', (response) => {
+      if (['image', 'font', 'media'].includes(response.request().resourceType())) return
+      received.push(response.text().then((body) => ({ url: response.url(), body }), () => ({ url: response.url(), body: '' })))
+    })
+
+    const landing = await page.goto('/picks/long-term')
+    expect(landing?.status()).toBe(200)
+    await page.waitForLoadState('networkidle')
+    await expectMadeUpPreview(page)
+
+    // The document itself: no company link, no ranked card, in the HTML or its flight data.
+    const html = await landing!.text()
+    expect(symbolsInPayload(html), 'company links in the locked page').toEqual([])
+    expect(html).not.toContain('data-pick-card')
+    // The made-up rows are built in the browser: the server's HTML has none.
+    expect(html).not.toContain('data-preview-row')
+
+    // Every response the browser received while loading and hydrating.
+    const bodies = await Promise.all(received)
+    expect(bodies.length).toBeGreaterThan(1)
+    for (const { url, body } of bodies) {
+      for (const canary of [...CANARY_SYMBOLS, ...CANARY_NAMES]) {
+        expect(body.includes(canary), `${canary} in ${url}`).toBe(false)
+      }
+    }
+    // Nothing in the browser asks for a ranking: the picture needs no data.
+    expect(asked.filter((url) => /rank|pick/i.test(new URL(url).pathname) && !new URL(url).searchParams.has('_rsc')), 'ranking requests from the browser').toEqual([])
+
+    // And what the reader's DOM holds after hydration.
+    expect(await page.locator('[data-pick-card], main a[href^="/stocks/"]').count()).toBe(0)
+    const dom = await page.content()
+    for (const canary of CANARY_SYMBOLS) expect(dom.includes(canary), `${canary} in the DOM`).toBe(false)
+  })
+})
 
 test('the weekly ranking is public and never mislabels the market as a sector', async ({ page }) => {
   const response = await page.goto('/picks/weekly')

@@ -16,6 +16,11 @@ type StatePromptProps = {
   descriptionId?: string
   /** A page state under the route's own `h1` (a ranking's header) steps down to `h2`. */
   headingLevel?: 'h1' | 'h2' | 'h3'
+  /**
+   * An `overlay` entry's made-up picture of the locked block, built in the browser
+   * (`components/picks/RankingPreview.tsx`); never the gated data.
+   */
+  preview?: ReactNode
 }
 
 /**

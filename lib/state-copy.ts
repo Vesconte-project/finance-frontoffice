@@ -22,9 +22,12 @@ export type PromptStatus = 'invite' | 'locked' | 'error' | 'empty'
  * Where the state is drawn. The trigger decides, not the mood:
  * - `dialog`: right after the reader did something that cannot complete;
  * - `page`: the whole route has nothing to show this reader;
- * - `inline`: one block could not render, the rest of the page still works.
+ * - `inline`: one block could not render, the rest of the page still works;
+ * - `overlay`: a block a plan unlocks, drawn as a blurred, made-up picture of
+ *   itself under the panel (a ranking's rows). The picture is fake and built in
+ *   the browser; the gated data never reaches this reader.
  */
-export type PromptSurface = 'dialog' | 'page' | 'inline'
+export type PromptSurface = 'dialog' | 'page' | 'inline' | 'overlay'
 
 export type StateCopy = {
   status: PromptStatus
@@ -174,9 +177,11 @@ export const STATE_COPY = {
     secondary: 'Create account',
     where: 'Company page: the map block, signed out',
   },
+
+  // Overlay: a block a plan unlocks, over a blurred, made-up picture of itself.
   'picks.pro-only': {
     status: 'locked',
-    surface: 'inline',
+    surface: 'overlay',
     statusLabel: 'Pro feature',
     title: '{list} ranking, in full',
     description: 'The weekly ranking stays free.',
@@ -186,7 +191,7 @@ export const STATE_COPY = {
   },
   'picks.pro-only.signed-out': {
     status: 'locked',
-    surface: 'inline',
+    surface: 'overlay',
     statusLabel: 'Pro feature',
     title: '{list} ranking, in full',
     description: 'The weekly ranking stays free.',
@@ -196,7 +201,7 @@ export const STATE_COPY = {
   },
   'picks.locked-rows': {
     status: 'locked',
-    surface: 'inline',
+    surface: 'overlay',
     statusLabel: 'Pro feature',
     title: '{count} companies ranked',
     description: 'Their names and order open with Pro.',
@@ -206,7 +211,7 @@ export const STATE_COPY = {
   },
   'picks.locked-rows.signed-out': {
     status: 'locked',
-    surface: 'inline',
+    surface: 'overlay',
     statusLabel: 'Pro feature',
     title: '{count} companies ranked',
     description: 'Their names and order open with Pro.',
@@ -214,6 +219,8 @@ export const STATE_COPY = {
     secondary: 'Sign in',
     where: 'Picks: the rows above the cut, signed out',
   },
+
+  // Inline, continued.
   'research.failed': {
     status: 'error',
     surface: 'inline',
@@ -339,4 +346,4 @@ export function stateCopy(id: StateId, params: StateParams = {}): ResolvedStateC
 
 /** The four statuses and three surfaces, in the order the gallery and the docs show them. */
 export const PROMPT_STATUSES: readonly PromptStatus[] = ['invite', 'locked', 'error', 'empty']
-export const PROMPT_SURFACES: readonly PromptSurface[] = ['dialog', 'page', 'inline']
+export const PROMPT_SURFACES: readonly PromptSurface[] = ['dialog', 'page', 'inline', 'overlay']

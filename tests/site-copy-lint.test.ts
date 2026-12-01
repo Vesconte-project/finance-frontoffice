@@ -201,10 +201,18 @@ test('the catalog has one entry for every status on every surface, and no route 
   for (const surface of ['dialog', 'page', 'inline'] as const) {
     for (const status of ['invite', 'locked', 'error', 'empty'] as const) {
       const used = entries.some(([, entry]) => entry.surface === surface && entry.status === status)
-      // A locked ranking keeps its header, tabs and method; its state is inline (design-system.md, "States").
+      // A locked ranking keeps its header, tabs and method; its state is in the list's place (design-system.md, "States").
       if (surface === 'page' && status === 'locked') assert.equal(used, false, 'page/locked is not a surface any state uses')
       else assert.ok(used, `${surface}/${status} has no entry`)
     }
+  }
+  // An overlay pictures a block that exists but is gated: invite or locked, never an error or an empty block.
+  const overlays = entries.filter(([, entry]) => entry.surface === 'overlay')
+  assert.ok(overlays.some(([, entry]) => entry.status === 'locked'), 'overlay/locked has no entry')
+  for (const [id, entry] of overlays) assert.ok(entry.status === 'invite' || entry.status === 'locked', `${id}: an overlay is only for a gated block`)
+  // Every locked ranking state draws the overlay (founder decision, 2026-12-01).
+  for (const id of ['picks.pro-only', 'picks.pro-only.signed-out', 'picks.locked-rows', 'picks.locked-rows.signed-out'] as const) {
+    assert.equal(STATE_COPY[id].surface, 'overlay', id)
   }
 })
 
@@ -227,13 +235,19 @@ test('placeholders are filled, and a missing value throws instead of printing a 
   }
 })
 
-test('PromptPanel keeps one anatomy on three surfaces, with its motion and reduced motion', () => {
+test('PromptPanel keeps one anatomy on four surfaces, with its motion and reduced motion', () => {
   const panel = readRepoFile('components/ui/PromptPanel.tsx')
   const css = readRepoFile('components/ui/PromptPanel.module.css')
   assert.match(panel, /surface\?: PromptSurface/)
-  assert.match(panel, /surface === 'inline' \? null/, 'inline drops the constellation')
+  // No state is a plain card: every surface draws the constellation, inline as a compact band.
+  assert.doesNotMatch(panel, /surface === 'inline' \? null/, 'inline keeps its constellation')
+  assert.match(panel, /<Constellation status=\{status\} field=\{band \? BAND : HEADER\} \/>/)
   assert.match(panel, /page: 'h1'/, 'a page state is the page heading')
-  for (const surface of ['page', 'inline']) assert.match(css, new RegExp(`data-surface='${surface}'`))
+  for (const surface of ['page', 'inline', 'overlay']) assert.match(css, new RegExp(`data-surface='${surface}'`))
+  // The overlay's picture is hidden from assistive technology and unreachable; the blur is scoped to it.
+  assert.match(panel, /aria-hidden="true" inert data-locked-preview=""/)
+  assert.deepEqual(css.match(/filter: blur\(/g)?.length, 1, 'blur only on the locked-content placeholder')
+  assert.match(css, /\.previewPicture \{\n  filter: blur\(/)
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/)
   assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b/i, 'literal colours belong in app/globals.css')
   assert.doesNotMatch(css, /Source Serif|[^-]serif;/, 'the title uses the display face, Plex Sans')

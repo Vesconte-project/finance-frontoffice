@@ -290,11 +290,17 @@ dialog.dialog > div {
 }
 
 /*
- * On a phone the chart keeps the room: the events notice becomes one row,
- * the status and title on the left and its two buttons on the right.
+ * On a phone the chart keeps the room: the events notice drops its
+ * constellation band and becomes one row, the status and title on the left
+ * and its two buttons on the right. From 640px it is the inline state with
+ * its band.
  */
 @media (max-width: 639px) {
-  .notice [data-prompt-panel][data-surface='inline'] > div {
+  .notice [data-prompt-panel][data-surface='inline'] [data-prompt-visual] {
+    display: none;
+  }
+
+  .notice [data-prompt-panel][data-surface='inline'] [data-prompt-body] {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
@@ -307,16 +313,6 @@ dialog.dialog > div {
     grid-column: 1;
     gap: 6px;
     font-size: 10px;
-  }
-
-  .notice [data-prompt-panel][data-surface='inline'] [data-prompt-status] > span {
-    width: 18px;
-    height: 18px;
-  }
-
-  .notice [data-prompt-panel][data-surface='inline'] [data-prompt-status] > span svg {
-    width: 10px;
-    height: 10px;
   }
 
   .notice [data-prompt-panel][data-surface='inline'] [data-prompt-title] {

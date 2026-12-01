@@ -5,6 +5,7 @@ import PickCard from '@/components/picks/PickCard'
 import PickDisclosure from '@/components/picks/PickDisclosure'
 import PickGatedRows from '@/components/picks/PickGatedRows'
 import PickReadingRail from '@/components/picks/PickReadingRail'
+import RankingPreview from '@/components/picks/RankingPreview'
 import { RankingsHeader, RankingsStage } from '@/components/picks/RankingsChrome'
 import StatePrompt from '@/components/ui/StatePrompt'
 import WeeklyRankingWayOut from '@/components/picks/WeeklyRankingWayOut'
@@ -59,7 +60,8 @@ export default async function PicksReadingPage({ reading }: { reading: PickReadi
     </RankingsStage>
   )
 
-  // Refused by the account: nothing of the ranking is shown.
+  // Refused by the account: nothing of the ranking is read or shown. The rows under
+  // the prompt are made up in the browser (`RankingPreview`).
   if (result.status === 'locked') {
     const signedOut = result.tier === 'anonymous'
     return framed(
@@ -68,6 +70,7 @@ export default async function PicksReadingPage({ reading }: { reading: PickReadi
           id={signedOut ? 'picks.pro-only.signed-out' : 'picks.pro-only'}
           params={{ list: content.label }}
           headingLevel="h2"
+          preview={<RankingPreview seed={reading} />}
           actions={(copy) => (
             <>
               <Link href="/pricing" data-analytics-id="picks_locked_pricing" className={buttonClass({ variant: 'primary', size: 'sm' })}>
