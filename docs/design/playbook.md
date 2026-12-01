@@ -112,7 +112,8 @@ From the behaviour research ([research 03](research/03-behaviour-writing.md), §
 - Red only for losses and negative changes, always with a sign. The PromptPanel `error` colour is part of the component contract and is exempt.
 - A colour or tone must not read as advice. A green "flagged" alert reads as a buy signal.
 - Every change has its base and period; every score its scale, date and a peer reference ("3rd of 11").
-- A missing value is never drawn as 0, on a scale or in a number. Keep it off the track and say so ("QAS —"; see "Known inconsistencies").
+- A missing value is never drawn as 0, a blank or "—", on a scale or in a number. Keep it off the track and put the dashed missing-value mark with its reason in its place (FV-19; `design-system.md`, "Missing values").
+- Dates are month first, in UTC, from `lib/format-date.ts` only (FV-20; `design-system.md`, "Dates").
 - Default to long horizons. No streaks, confetti, leaderboards, flashing prices or a movers hero.
 - Only values the backend reports. Growth, ratios and differences wait for the backend (founder, 2026-10-04).
 
@@ -166,10 +167,17 @@ What a unit hands to its critic, and what the critic re-captures where it can:
 
 ## Known inconsistencies (open)
 
-- **A dash for a missing value.** The ticker-page rules say no dashes in place of values ([visual references](visual-references.md), conformance pass, 2026-10-05) and the reference board lists "—" for missing values as something to avoid, but the accepted watchlist shows a missing score as "QAS —". The founder has not ruled; until he does, follow the nearest exemplar on the same kind of surface and flag it in the brief.
 - **`EmptyState` survives** in `app/(app)/markets/network/page.tsx` and `app/(app)/models/panels/page.tsx`, outside the wave's scope. Do not copy it; migrate it when those pages are redesigned.
 - **Source Serif references** remain in two atlas stylesheets (`design-system.md`, "Type and logo").
 - **Founder decisions pending** after the wave: self-serve account deletion (the backend does not cancel Stripe or clear data), whether the homepage adopts the backdrop's canvas pause, and whether CI gets a signed-in test user with guaranteed cleanup.
+
+## Future: locale-aware dates and languages (founder 2026-12-01)
+
+Recorded, not planned for now. When he chose one month-first format for the whole site (FV-20), the founder added: "acho que deixa um ponto para o futuro que é a forma como as pessoas à volta do mundo lêem. se calhar deveriamos estar a mudar de acordo onde estás. mas isso também fica uma situação para o futuro. que podemos mudar as linguas e tal". A future initiative may show dates in each reader's own order and language, and translate the site.
+
+- Do not build it, or a per-reader date setting, without a new founder decision.
+- What is ready: every date already goes through `lib/format-date.ts`, so a locale changes one module, not its callers. Words on screen are not centralised yet beyond `lib/state-copy.ts`; translation would need that first.
+- Questions for then: which signal picks the locale (the browser, an account setting, the site's address), whether times stay in UTC or move to the reader's zone, and how a page rendered on the server matches the browser's locale without a flash.
 
 ## Keeping this playbook alive
 
