@@ -18,7 +18,7 @@ type DisclosureMenu = { key: string }
  * and, on compact screens, the search folded into the bar.
  *
  * One disclosure is open at a time. It closes on an outside press, Escape, a route
- * change, or real scrolling. On compact screens the open panel fills most of
+ * change, real scrolling, or keyboard focus leaving the header. On compact screens the open panel fills most of
  * the viewport, so the page underneath is locked through the shared scroll
  * runtime instead of being closed by the first touch scroll.
  */
@@ -151,16 +151,27 @@ export function useHeaderDisclosure<T extends DisclosureMenu>({
     const onScroll = () => {
       if (Math.abs(window.scrollY - openedAt) > 24) close()
     }
+    // Tabbing past the last destination lands on the blurred page: close, so
+    // the focused element is never hidden behind the backdrop. Focus that goes
+    // nowhere (a press on the page, another window) has its own rules above.
+    const row = rowRef.current
+    const onFocusOut = (e: FocusEvent) => {
+      const next = e.relatedTarget
+      if (!(next instanceof Node) || row?.contains(next) || panelRef.current?.contains(next)) return
+      close()
+    }
     window.addEventListener('pointerdown', onDown)
     window.addEventListener('keydown', onKey)
     window.addEventListener('scroll', onScroll, { passive: true })
+    row?.addEventListener('focusout', onFocusOut)
     return () => {
       pendingClose?.()
       window.removeEventListener('pointerdown', onDown)
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('scroll', onScroll)
+      row?.removeEventListener('focusout', onFocusOut)
     }
-  }, [openKey, rowRef, close])
+  }, [openKey, rowRef, panelRef, close])
 
   return { openKey, displayed, toggle, close }
 }

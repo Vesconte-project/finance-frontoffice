@@ -135,6 +135,6 @@ test('a signed-out reader of a locked ranking signs in and comes back to it', ()
   // Clerk's forceRedirectUrl outranks redirect_url, so the auth pages may only set a fallback.
   for (const page of ['app/(auth)/sign-in/[[...sign-in]]/page.tsx', 'app/(auth)/sign-up/[[...sign-up]]/page.tsx']) {
     assert.doesNotMatch(readRepoFile(page), /forceRedirectUrl/, page)
-    assert.match(readRepoFile(page), /fallbackRedirectUrl="\/dashboard"/, page)
+    assert.match(readRepoFile(page), /fallbackRedirectUrl="\/dashboard\/watchlist"/, page)
   }
 })

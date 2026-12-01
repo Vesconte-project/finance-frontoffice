@@ -1,8 +1,22 @@
+/** The static mark beside each destination (HeaderMenuGlyph). */
+export type HeaderMenuGlyphName =
+  | 'long-term'
+  | 'income'
+  | 'short-term'
+  | 'week'
+  | 'calendar'
+  | 'watchlist'
+  | 'research'
+  | 'alerts'
+  | 'lab'
+
 export type HeaderMenuTileData = {
   label: string
   href: string
-  /** A few words on what the destination holds. Only the account tiles carry one. */
-  description?: string
+  /** What the destination holds, in at most four words. */
+  description: string
+  /** Its static mark (HeaderMenuGlyph). */
+  glyph: HeaderMenuGlyphName
 }
 
 export type HeaderMenuData = {
@@ -30,11 +44,11 @@ export const HEADER_MENUS: HeaderMenuData[] = [
     // weightings of one score — short term barely touches the axes the other two
     // live on.
     tiles: [
-      { label: 'Long term', href: '/picks/long-term' },
-      { label: 'Income', href: '/picks/income' },
-      { label: 'Short term', href: '/picks/short-term' },
-      { label: 'This week', href: '/picks/weekly' },
-      { label: 'Calendar', href: '/calendar' },
+      { label: 'Long term', href: '/picks/long-term', description: 'Balance sheet, price, growth', glyph: 'long-term' },
+      { label: 'Income', href: '/picks/income', description: 'Yield the cash covers', glyph: 'income' },
+      { label: 'Short term', href: '/picks/short-term', description: 'Trend and momentum', glyph: 'short-term' },
+      { label: 'This week', href: '/picks/weekly', description: 'Top ten, one sector', glyph: 'week' },
+      { label: 'Calendar', href: '/calendar', description: 'Earnings, dividends, macro dates', glyph: 'calendar' },
     ],
   },
 ]
@@ -50,10 +64,10 @@ export const HEADER_LINKS: HeaderLinkData[] = [
    contract serves one, and fetching each list from the header to count it
    would add requests to every signed-in page. */
 export const ACCOUNT_MENU_TILES: HeaderMenuTileData[] = [
-  { label: 'Watchlist', href: '/dashboard/watchlist', description: 'Companies you follow' },
-  { label: 'Research', href: '/dashboard/research', description: 'Saved AI research' },
-  { label: 'Alerts', href: '/models/alerts', description: 'Thesis and panel changes' },
-  { label: 'Model Lab', href: '/models', description: 'Test ideas on history' },
+  { label: 'Watchlist', href: '/dashboard/watchlist', description: 'Companies you follow', glyph: 'watchlist' },
+  { label: 'Research', href: '/dashboard/research', description: 'Saved AI research', glyph: 'research' },
+  { label: 'Alerts', href: '/models/alerts', description: 'Thesis and panel changes', glyph: 'alerts' },
+  { label: 'Model Lab', href: '/models', description: 'Test ideas on history', glyph: 'lab' },
 ]
 
 /** The account menu. `identity` is the viewer's email or username, when Clerk has one. */

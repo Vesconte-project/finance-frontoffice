@@ -3,30 +3,62 @@
  * afford it keeps the dim alone: html[data-header-backdrop='dim'] (globals.css).
  *
  * Two signals decide. A device that reports very little memory or very few
- * cores starts on the dim. Any other device is watched while a menu opens: if
- * most frames of that moment miss 40 fps, the blur is dropped for the rest of
- * the session, so the next opening is smooth. A frame that slow leaves few
- * samples in the window, so one is enough for a verdict.
+ * cores starts on the dim. Any other device is watched while a menu opens: an
+ * opening is slow when most of its frames miss 40 fps. One slow opening can be
+ * a hiccup (the panel's own first layout, a page script, a busy tab), so the
+ * blur is dropped only after the second one in the session; from then on the
+ * dim alone holds for the rest of the session.
+ *
+ * A verdict needs at least MIN_FRAMES frames. The watch keeps sampling past
+ * SAMPLE_MS until it has them, up to MAX_SAMPLE_MS; a device too slow to
+ * render that many frames by then counts as slow.
  *
  * data-header-backdrop='blur' pins the blur and skips the watch (browser QA
  * captures, whose software compositing is slower than any real GPU).
  */
-const STORAGE_KEY = 'vesconte:header-backdrop'
+export const BACKDROP_STORAGE_KEY = 'vesconte:header-backdrop'
+export const SLOW_OPENINGS_KEY = 'vesconte:header-backdrop-slow'
 const SAMPLE_MS = 400
+const MAX_SAMPLE_MS = 1200
 const SLOW_FRAME_MS = 25
-const MIN_FRAMES = 1
+export const MIN_FRAMES = 8
+export const SLOW_OPENINGS_TO_DIM = 2
 /* A gap this long means the tab was hidden, not that the device is slow. */
 const HIDDEN_GAP_MS = 1000
 
 type DeviceHints = Navigator & { deviceMemory?: number }
 
+/* Counted here too, so a browser that blocks storage still decides within the page. */
+let slowOpeningsInPage = 0
+
+function readStorage(key: string): string | null {
+  try {
+    return window.sessionStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function writeStorage(key: string, value: string) {
+  try {
+    window.sessionStorage.setItem(key, value)
+  } catch {
+    // Storage can be blocked; the attribute and the in-page count still hold.
+  }
+}
+
 function dimOnly(root: HTMLElement) {
   root.dataset.headerBackdrop = 'dim'
-  try {
-    window.sessionStorage.setItem(STORAGE_KEY, 'dim')
-  } catch {
-    // Storage can be blocked; the attribute still holds for this page.
-  }
+  writeStorage(BACKDROP_STORAGE_KEY, 'dim')
+}
+
+/** Records one slow opening; the second in a session drops the blur. */
+function recordSlowOpening(root: HTMLElement) {
+  const stored = Number(readStorage(SLOW_OPENINGS_KEY)) || 0
+  const count = Math.max(stored, slowOpeningsInPage) + 1
+  slowOpeningsInPage = count
+  writeStorage(SLOW_OPENINGS_KEY, String(count))
+  if (count >= SLOW_OPENINGS_TO_DIM) dimOnly(root)
 }
 
 /** Sets the dim-only mode up front when the device or this session already calls for it. */
@@ -35,18 +67,23 @@ export function applyBackdropMode(root: HTMLElement) {
   const hints = navigator as DeviceHints
   const weak = (hints.deviceMemory !== undefined && hints.deviceMemory <= 2)
     || (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 2)
-  let remembered = false
-  try {
-    remembered = window.sessionStorage.getItem(STORAGE_KEY) === 'dim'
-  } catch {
-    remembered = false
-  }
-  if (weak || remembered) root.dataset.headerBackdrop = 'dim'
+  if (weak || readStorage(BACKDROP_STORAGE_KEY) === 'dim') root.dataset.headerBackdrop = 'dim'
+}
+
+/**
+ * Judges the frame intervals of one opening: 'slow', 'fine', or null when
+ * there is no fair verdict (a hidden tab).
+ */
+export function judgeOpening(intervals: number[], timedOut: boolean): 'slow' | 'fine' | null {
+  if (intervals.some((interval) => interval > HIDDEN_GAP_MS)) return null
+  if (intervals.length < MIN_FRAMES) return timedOut ? 'slow' : null
+  const slow = intervals.filter((interval) => interval > SLOW_FRAME_MS).length
+  return slow * 2 > intervals.length ? 'slow' : 'fine'
 }
 
 /**
  * Watches the frames right after a menu opens. Returns a stop function for
- * when the menu closes first; a hidden tab produces no frames and no verdict.
+ * when the menu closes first; a stopped or hidden watch gives no verdict.
  */
 export function watchBackdropCost(root: HTMLElement): () => void {
   if (root.dataset.headerBackdrop) return () => {}
@@ -61,15 +98,15 @@ export function watchBackdropCost(root: HTMLElement): () => void {
       intervals.push(now - last)
     }
     last = now
-    if (now - start < SAMPLE_MS) {
+    const elapsed = now - start
+    // The first interval carries the opening's own render; judge the rest.
+    const judged = intervals.slice(1)
+    const timedOut = elapsed >= MAX_SAMPLE_MS
+    if (!timedOut && (elapsed < SAMPLE_MS || judged.length < MIN_FRAMES)) {
       frame = requestAnimationFrame(tick)
       return
     }
-    // The first interval carries the opening's own render; judge the rest.
-    const rest = intervals.slice(1)
-    if (rest.length < MIN_FRAMES || rest.some((interval) => interval > HIDDEN_GAP_MS)) return
-    const slow = rest.filter((interval) => interval > SLOW_FRAME_MS).length
-    if (slow * 2 > rest.length) dimOnly(root)
+    if (judgeOpening(judged, timedOut) === 'slow') recordSlowOpening(root)
   }
   frame = requestAnimationFrame(tick)
   return () => cancelAnimationFrame(frame)

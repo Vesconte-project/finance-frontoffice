@@ -1908,10 +1908,20 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
 }
 .site-header__dropgrid {
   display: grid;
-  /* Text panel, then one column per tile — menus do not all carry the same count. */
-  grid-template-columns: 1.15fr repeat(var(--menu-tiles, 3), minmax(0, 1fr));
+  /* Desktop: the intro card on the left spanning every row, the destinations
+     paired beside it as compact rows (Today: five, the last one full width;
+     account: two by two). */
+  grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr));
   gap: 8px;
   padding: 2px 12px 12px;
+}
+.site-header__dropgrid > .site-header__tile--text {
+  grid-row: span var(--menu-rows, 2);
+  min-height: 0;
+  gap: 20px;
+}
+.site-header__dropgrid > [data-menu-tile]:last-child:nth-child(even) {
+  grid-column: span 2;
 }
 @media (min-width: 768px) and (max-width: 1024px) {
   .site-header__dropgrid {
@@ -1920,57 +1930,33 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
   .site-header__row[data-menu-open] .site-header__dropdowns {
     max-height: 700px;
   }
-  .site-header__dropgrid .site-header__tile {
-    min-height: 170px;
-  }
-  /* Intro plus four account tiles: the intro takes the full row, so no tile
-     is left alone on the last one. */
-  .site-header__dropgrid:has([data-account-tile]) > .site-header__tile--text {
+  /* The intro takes the full row, the destinations pair under it. */
+  .site-header__dropgrid > .site-header__tile--text {
+    grid-row: auto;
     grid-column: 1 / -1;
-    min-height: 0;
     gap: 16px;
   }
-  .site-header__dropgrid .site-header__tile[data-account-tile] {
-    min-height: 0;
-  }
 }
-/* Desktop account menu: the account card on the left, the four destinations as
-   a two-by-two grid beside it, each row half the card's height. */
-@media (min-width: 1025px) {
-  .site-header__dropgrid:has([data-account-tile]) {
-    grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr));
-    grid-auto-rows: minmax(0, 1fr);
-  }
-  .site-header__dropgrid:has([data-account-tile]) > .site-header__tile--text {
-    grid-row: span 2;
-    min-height: 0;
-    gap: 20px;
-  }
-}
-/* An account destination is a compact row on every width above phones: its
-   name and what it holds on the left, a chevron on the right, no artwork. */
+/* A destination is a compact row on every width above phones: its mark, its
+   name and what it holds, a chevron on the right. */
 @media (min-width: 768px) {
-  .site-header__dropgrid .site-header__tile[data-account-tile] {
+  .site-header__dropgrid .site-header__tile[data-menu-tile] {
     flex-direction: row;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
+    gap: 14px;
     min-height: 0;
-    padding: 16px 18px;
+    padding: 14px 16px;
     border-color: var(--glass-border);
     transition: border-color 160ms ease;
   }
-  .site-header__dropgrid .site-header__tile[data-account-tile] .site-header__tile-media {
-    display: none;
-  }
-  .site-header__dropgrid .site-header__tile[data-account-tile] .site-header__tile-label {
+  .site-header__dropgrid .site-header__tile[data-menu-tile] .site-header__tile-label {
     font-size: 19px;
     line-height: 1.2;
   }
-  .site-header__dropgrid .site-header__tile[data-account-tile] .site-header__tile-copy {
+  .site-header__dropgrid .site-header__tile[data-menu-tile] .site-header__tile-copy {
     gap: 4px;
   }
-  .site-header__dropgrid .site-header__tile[data-account-tile] .site-header__tile-chevron {
+  .site-header__dropgrid .site-header__tile[data-menu-tile] .site-header__tile-chevron {
     display: block;
     flex-shrink: 0;
     color: var(--content-secondary);
@@ -1978,10 +1964,10 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
   }
 }
 @media (min-width: 768px) and (hover: hover) and (pointer: fine) {
-  .site-header__dropgrid .site-header__tile[data-account-tile]:hover {
+  .site-header__dropgrid .site-header__tile[data-menu-tile]:hover {
     border-color: color-mix(in srgb, var(--content-primary) 22%, transparent);
   }
-  .site-header__dropgrid .site-header__tile[data-account-tile]:hover .site-header__tile-chevron {
+  .site-header__dropgrid .site-header__tile[data-menu-tile]:hover .site-header__tile-chevron {
     color: var(--content-primary);
     transform: translateX(2px);
   }
@@ -2017,9 +2003,9 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
   .site-header__dropgrid .site-header__tile:not(.site-header__tile--text) {
     flex-direction: row;
     align-items: center;
-    justify-content: space-between;
-    min-height: 52px;
-    padding: 0 12px;
+    gap: 12px;
+    min-height: 64px;
+    padding: 10px 12px;
     border: 0;
     border-top: 1px solid var(--line-soft);
     border-radius: 0;
@@ -2027,8 +2013,7 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
     -webkit-tap-highlight-color: transparent;
     transition: background-color 120ms ease;
   }
-  .site-header__dropgrid .site-header__tile:not(.site-header__tile--text)::after,
-  .site-header__dropgrid .site-header__tile-media {
+  .site-header__dropgrid .site-header__tile:not(.site-header__tile--text)::after {
     display: none;
   }
   .site-header__dropgrid .site-header__tile:not(.site-header__tile--text):active {
@@ -2042,9 +2027,9 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
     font-size: 19px;
     color: var(--text);
   }
-  .site-header__dropgrid .site-header__tile[data-account-tile] {
-    min-height: 64px;
-    padding-block: 10px;
+  .site-header__dropgrid .site-header__tile-glyph {
+    width: 32px;
+    height: 32px;
   }
   .site-header__dropgrid .site-header__tile-copy {
     gap: 2px;
@@ -2283,7 +2268,6 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  min-height: 250px;
   padding: 16px;
   border: 1px solid var(--menu-tile-border, transparent);
   background: var(--menu-tile-bg, transparent);
@@ -2291,24 +2275,12 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
   overflow: hidden;
   isolation: isolate;
 }
-/* media tile: gradient placeholder "photo" + dark bottom scrim + hover scale */
-.site-header__tile-media {
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  background: var(--surface);
-  opacity: var(--menu-media-opacity, 1);
-  transition: transform 0.5s var(--chrome-ease);
-}
 .site-header__tile::after {
   content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
   background: var(--surface);
-}
-.site-header__tile:hover .site-header__tile-media {
-  transform: scale(1.05);
 }
 /* Tile artwork — inline SVG (see TileArt.tsx), so hover can reach individual
    strokes and bars. Sits above the gradient media and under the label scrim. */
@@ -2430,7 +2402,10 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
   gap: 6px;
   min-width: 0;
 }
-/* What an account destination holds, in a few words under its label. */
+/* What a destination holds, in a few words under its label. */
+.site-header__tile-copy {
+  flex: 1;
+}
 .site-header__tile-description {
   font-size: 14px;
   line-height: 1.4;
@@ -2445,6 +2420,47 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
 .site-header__tile:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+/* A destination's mark (HeaderMenuGlyph): nodes and edges like PromptPanel's
+   constellation, one node in the accent. Static. */
+.site-header__tile-glyph {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  background: var(--bg);
+  transition: border-color 160ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .site-header__tile:hover .site-header__tile-glyph {
+    border-color: var(--line);
+  }
+}
+.header-glyph {
+  display: block;
+  width: 22px;
+  height: 22px;
+  overflow: visible;
+}
+.header-glyph__edge {
+  fill: none;
+  stroke: color-mix(in srgb, var(--text) 42%, transparent);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.header-glyph__edge--faint {
+  stroke: color-mix(in srgb, var(--text) 22%, transparent);
+}
+.header-glyph__node {
+  fill: color-mix(in srgb, var(--text) 72%, transparent);
+}
+.header-glyph__node--accent {
+  fill: var(--accent);
 }
 /* text tile */
 .site-header__tile--text {
@@ -2468,8 +2484,16 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
   font-size: 13px;
   line-height: 1.45;
   color: var(--text);
-  /* An email has no natural break; a long one ran off the card. */
-  overflow-wrap: anywhere;
+}
+/* The local part and the @domain: one line when they fit, two when not, and an
+   ellipsis only for a part longer than the card (HeaderMenuPanel). */
+.site-header__tile-identity-part {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: top;
 }
 .site-header__tile-blurb {
   margin-top: 10px;
@@ -2613,14 +2637,14 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']):not(.light) {
     --header-backdrop-ink: color-mix(in srgb, var(--bg) 35%, black);
-    --header-backdrop-top: 46%;
-    --header-backdrop-bottom: 14%;
+    --header-backdrop-top: 22%;
+    --header-backdrop-bottom: 5%;
   }
 }
 :root[data-theme='dark'], :root.dark {
   --header-backdrop-ink: color-mix(in srgb, var(--bg) 35%, black);
-  --header-backdrop-top: 46%;
-  --header-backdrop-bottom: 14%;
+  --header-backdrop-top: 22%;
+  --header-backdrop-bottom: 5%;
 }
 .site-header__backdrop {
   position: fixed;
@@ -2684,7 +2708,6 @@ html[data-header-backdrop='dim'] .site-header__backdrop {
   }
   /* The tile hover is one gesture — the media scale and every animated mark in
      the artwork stand down together. */
-  .site-header__tile:hover .site-header__tile-media,
   .site-header__tile:hover .tile-art :is(rect, circle, path, g) {
     transform: none;
   }
