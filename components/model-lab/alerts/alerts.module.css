@@ -384,15 +384,28 @@
   letter-spacing: 0.01em;
 }
 
-/* One line, always visible; longer reasons are cut to fourteen words upstream. */
+/*
+ * Always visible, at most fourteen words (cut upstream). One line where the card
+ * is wide; a phone-width card cannot fit fourteen words on one line, so there it
+ * takes two rather than lose the end of the fact.
+ */
 .why {
+  display: -webkit-box;
   margin: 0;
   overflow: hidden;
   color: var(--text-body, var(--text-muted));
   font-size: 13px;
   line-height: 1.45;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+@container (min-width: 34rem) {
+  .why {
+    display: block;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
 .actions {
