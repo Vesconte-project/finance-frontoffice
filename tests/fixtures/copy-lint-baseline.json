@@ -66,7 +66,6 @@
     "components/model-lab/ResultStates.tsx": 3,
     "components/model-lab/RunProgress.tsx": 1,
     "components/model-lab/SetResults.tsx": 5,
-    "components/model-lab/StockPicker.tsx": 2,
     "components/research/NativeComparison.tsx": 2,
     "components/research/RunAuditEvidence.tsx": 1,
     "components/search/TickerSearchCombobox.tsx": 2,
