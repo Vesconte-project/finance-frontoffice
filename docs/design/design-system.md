@@ -72,6 +72,8 @@ The surface follows the trigger, never the mood:
 | `page` | The whole route has nothing to show this reader | Panel alone, centred in the page gutter, 29rem wide at most; constellation header with the ticker, or the section name ("Watchlist"), or nothing beside the glyph | `h1` |
 | `inline` | One block failed or is gated; the rest of the page works | In place of that block, at its width; no constellation, the glyph sits small in the status row. From 40rem of block width the words are centred in a 34rem reading column; narrower blocks stay left-aligned | `h3` |
 
+**Inline with its constellation** (`constellation` on an inline panel; a PromptPanel variant the founder pre-approved on 2026-12-01). When the block that is empty or gated is a whole list in its own right, such as the alerts timeline, the inline panel keeps the page panel's constellation header above its words, at the block's width with the field centred at the page panel's proportions. The rest of the page still works, so it stays inline (`h3`). Use it for a block that is a list, never for a small block inside a chapter.
+
 Anatomy, in order: status label, title, at most one sentence, actions, then the note or the error reference in small print. The title never repeats the status label, and the sentence never repeats either. A dialog closes with its ✕, so it never adds a second Close button. Numbered points are for `invite` and `locked` dialogs only. Reduced motion shows each finished picture without movement.
 
 Render order: loading, then error, then empty, then content. Loading keeps the content's shape (skeletons); it never shows an empty or error state. A missing value is never shown as 0. Filtered to nothing is an `empty` state whose action clears the filter.

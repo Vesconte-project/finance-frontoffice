@@ -61,6 +61,12 @@ type PromptPanelProps = {
   actions: ReactNode
   /** Overrides the surface's heading level (dialog h2, page h1, inline h3). */
   headingLevel?: 'h1' | 'h2' | 'h3'
+  /**
+   * Inline only: keep the constellation header of a page state above the words.
+   * For a block that is a whole list in its own right (an empty inbox), where the
+   * rest of the page still works but the block needs the state's full picture.
+   */
+  constellation?: boolean
 }
 
 /*
@@ -187,14 +193,16 @@ export default function PromptPanel({
   reference,
   actions,
   headingLevel,
+  constellation = false,
 }: PromptPanelProps) {
   const Heading = headingLevel ?? HEADINGS[surface]
+  const pictured = surface === 'inline' && constellation
   const name = ticker ?? section
   const withPoints = points && points.length > 0 && (status === 'invite' || status === 'locked')
 
   const panel = (
-    <div className={styles.prompt} data-status={status} data-surface={surface} data-prompt-panel="">
-      {surface === 'inline' ? null : (
+    <div className={styles.prompt} data-status={status} data-surface={surface} data-constellation={pictured ? '' : undefined} data-prompt-panel="">
+      {surface === 'inline' && !constellation ? null : (
         <div className={styles.visual}>
           <Constellation status={status} />
           <Badge status={status} />
@@ -207,7 +215,7 @@ export default function PromptPanel({
       )}
       <div className={styles.body}>
         <p className={styles.status} data-prompt-status={status}>
-          {surface === 'inline' ? <Badge status={status} /> : <span className={styles.statusDot} aria-hidden="true" />}
+          {surface === 'inline' && !constellation ? <Badge status={status} /> : <span className={styles.statusDot} aria-hidden="true" />}
           {statusLabel}
         </p>
         <Heading id={titleId} className={styles.title} data-prompt-title="">{title}</Heading>
