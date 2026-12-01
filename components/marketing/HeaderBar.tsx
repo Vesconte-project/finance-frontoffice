@@ -99,7 +99,7 @@ export default function HeaderBar({ isHome }: { isHome: boolean }) {
             data-header-search
             className="site-header__search hidden w-full min-w-0 max-w-[520px] md:block md:justify-self-center"
           >
-            <HeaderSearch className="w-full" compactPlaceholder="Search tickers" />
+            <HeaderSearch className="w-full" compactPlaceholder="Search tickers" compactHeader />
           </div>
         )}
 
