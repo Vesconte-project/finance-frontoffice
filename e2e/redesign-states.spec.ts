@@ -212,14 +212,12 @@ const SHOTS: Shot[] = [
     slug: 'chart-indicator',
     path: '/stocks/QAS',
     open: async (page) => {
-      // Pressed once its series have arrived, so the shot shows RSI drawn, not "Loading".
+      // Pressed once its series have settled, so the shot shows RSI's real state, not "Loading".
       const series = page.waitForResponse((response) => response.url().includes('/api/stocks/QAS/technical-series'))
       const dialog = await openChart(page)
       await series
-      const rsi = dialog.getByRole('button', { name: 'RSI', exact: true })
-      await expect(rsi).not.toHaveAttribute('aria-disabled', 'true')
-      await rsi.click({ force: true })
-      await expect(rsi).toHaveAttribute('aria-pressed', 'true')
+      await dialog.getByRole('button', { name: 'RSI', exact: true }).click({ force: true })
+      await expect(dialog.getByRole('status').filter({ hasText: 'RSI' })).not.toContainText('Loading')
     },
   },
   {

@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { ArrowRight, ArrowUpRight, Bookmark, BrainCircuit, GitBranch, History, Search, ShieldCheck, SlidersHorizontal, Sparkles } from 'lucide-react'
 import { SiteHeader, sharedHeaderSpacerClass } from '@/components/marketing/site-chrome'
+import { SIGNALS_PUBLISHED } from '@/lib/signals-publication'
 
 const productPath = [
   { label: 'Search', body: 'Find a ticker or company by symbol, name, or exchange.', icon: Search },
@@ -53,11 +54,12 @@ export default function ProductPage() {
               Vesconte connects ticker search, market signals, company data, comparisons, saved names, and AI research in one practical flow.
             </p>
             <div className="mt-9 flex flex-col gap-4 sm:flex-row sm:items-center">
+              {/* While Signals are unpublished, the first step leads to the relationship map. */}
               <Link
-                href="/screener"
+                href={SIGNALS_PUBLISHED ? '/screener' : '/markets/network'}
                 className="inline-flex h-12 items-center justify-center gap-3 rounded-md bg-[var(--btn-primary-bg)] px-6 font-medium text-[var(--btn-primary-fg)] transition"
               >
-                Open the screener <ArrowRight className="size-4" aria-hidden="true" />
+                {SIGNALS_PUBLISHED ? 'Open the screener' : 'Explore relationships'} <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
               <Link href="/pricing" className="inline-flex items-center gap-2 text-sm font-semibold text-content-secondary transition hover:text-brand-spark">
                 See access <ArrowUpRight className="size-4" aria-hidden="true" />
@@ -152,9 +154,11 @@ export default function ProductPage() {
               The screener ranks live signal rows so you can filter by direction, conviction, freshness, ticker, or daily movement before opening the names that deserve a closer read.
             </p>
             <div className="mt-7 flex flex-wrap gap-x-5 gap-y-3 text-sm font-semibold">
-              <Link href="/screener" className="inline-flex items-center gap-2 text-brand-spark transition hover:gap-3">
-                Open Signals <ArrowRight className="size-4" aria-hidden="true" />
-              </Link>
+              {SIGNALS_PUBLISHED ? (
+                <Link href="/screener" className="inline-flex items-center gap-2 text-brand-spark transition hover:gap-3">
+                  Open Signals <ArrowRight className="size-4" aria-hidden="true" />
+                </Link>
+              ) : null}
               <Link href="/markets/network" className="inline-flex items-center gap-2 text-content-secondary transition hover:text-brand-spark">
                 Explore relationships <ArrowUpRight className="size-4" aria-hidden="true" />
               </Link>
