@@ -21,6 +21,17 @@ export const PERSONAL_TICKERS = [
   { symbol: 'QAFAIL', name: 'Qa Failed History Inc.' },
 ]
 
+/** Seven more watched companies, for a longer list (the `many` scenario). */
+export const PERSONAL_MORE_TICKERS = [
+  { symbol: 'QAB', name: 'Qa Brightline Logistics Corp.' },
+  { symbol: 'QAC', name: 'Qa Coastal Utilities Inc.' },
+  { symbol: 'QAD', name: 'Qa Delta Pharmaceuticals plc' },
+  { symbol: 'QAE', name: 'Qa Evergreen Foods Co.' },
+  { symbol: 'QAG', name: 'Qa Granite Industrials Inc.' },
+  { symbol: 'QAH', name: 'Qa Harbor Bank Corp.' },
+  { symbol: 'QAN', name: 'Qa Northwind Software Inc.' },
+]
+
 const AXES = ['value', 'potential', 'health', 'income', 'momentum']
 const LABELS = { value: 'Value', potential: 'Potential', health: 'Health', income: 'Income', momentum: 'Momentum' }
 
@@ -56,6 +67,13 @@ const SCORECARDS = {
   QAL: scorecard({ value: 72, potential: 49, health: 91, income: 77, momentum: 55 }, { label: 'Strong', asOf: '2026-11-26' }),
   QAK: scorecard({ value: 83, potential: 34, health: 58, income: 62, momentum: 22 }, { label: 'Mixed', asOf: '2026-11-27' }),
   QANEW: scorecard({}, { readiness: 'pending_build' }),
+  QAB: scorecard({ value: 55, potential: 62, health: 48, income: 31, momentum: 70 }),
+  QAC: scorecard({ value: 61, potential: 28, health: 66, income: 92, momentum: 35 }, { asOf: '2026-11-26' }),
+  QAD: scorecard({ value: 47, potential: 76, health: 39, income: null, momentum: 64 }),
+  QAE: scorecard({ value: 69, potential: 41, health: 71, income: 58, momentum: 49 }),
+  QAG: scorecard({ value: 52, potential: 58, health: 63, income: 44, momentum: 79 }),
+  QAH: scorecard({ value: 88, potential: 36, health: 52, income: 81, momentum: 27 }),
+  QAN: scorecard({ value: 24, potential: 93, health: 85, income: null, momentum: 91 }),
 }
 
 /** A scorecard read: the stored snapshot, or a 503 for the company whose read fails. */
@@ -148,12 +166,16 @@ const RUNS = [
 
 /**
  * The scenarios the personal spec switches between: a full list with every
- * coverage case, a list whose scores all arrived, a new reader with nothing
+ * coverage case, a list whose scores all arrived, a longer list of twelve, a new reader with nothing
  * saved, and personal reads that fail upstream.
  */
 export const PERSONAL_SCENARIOS = {
   several: { watchlist: PERSONAL_TICKERS.map((ticker) => ticker.symbol), runs: RUNS },
   scored: { watchlist: ['QAS', 'QAM', 'QAL', 'QAK'], runs: RUNS.filter((run) => run.status === 'completed') },
+  many: {
+    watchlist: ['QAS', 'QAM', 'QAL', 'QAK', ...PERSONAL_MORE_TICKERS.map((ticker) => ticker.symbol), 'QANEW'],
+    runs: RUNS.filter((run) => run.status === 'completed'),
+  },
   empty: { watchlist: [], runs: [] },
   error: { watchlist: null, runs: null },
 }

@@ -26,12 +26,14 @@ const signedInEnabled = process.env.E2E_PERSONAL_SIGNED_IN === '1'
 const stub = `http://127.0.0.1:${process.env.E2E_BACKEND_STUB_PORT || 3101}`
 const capture = process.env.PLAYWRIGHT_CAPTURE === '1'
 const captureDir = process.env.PERSONAL_CAPTURE_DIR || 'test-results/personal'
+const watchlistCapture = process.env.WATCHLIST_CAPTURE === '1'
+const watchlistCaptureDir = process.env.WATCHLIST_CAPTURE_DIR || 'test-results/watchlist'
 const VIEWPORTS = { desktop: { width: 1440, height: 900 }, mobile: { width: 390, height: 844 } } as const
 const RUN_ID = '7a1d2c3e-1f2a-4b3c-8d4e-5f6a7b8c9d01'
 const FAILED_RUN_ID = '7a1d2c3e-1f2a-4b3c-8d4e-5f6a7b8c9d03'
 const STARTED_RUN_ID = '7a1d2c3e-1f2a-4b3c-8d4e-5f6a7b8c9d04'
 
-type Scenario = 'several' | 'scored' | 'empty' | 'error'
+type Scenario = 'several' | 'scored' | 'many' | 'empty' | 'error'
 
 async function scenario(name: Scenario) {
   const response = await fetch(`${stub}/__qa/personal?scenario=${name}`, { method: 'POST' })
@@ -126,7 +128,7 @@ test.describe('personal area, signed in', () => {
     await clerk.signIn({ page, emailAddress: email })
   }
 
-  test('watchlist: five dimensions with their date, sortable, coverage explicit', async ({ page }) => {
+  test('watchlist: five dimensions with their date, sortable, linked to the list strips, coverage explicit', async ({ page }) => {
     const errors = collectConsoleErrors(page)
     await scenario('several')
     await signIn(page)
@@ -157,13 +159,38 @@ test.describe('personal area, signed in', () => {
     await expect(page.getByRole('heading', { level: 3, name: 'Some scores didn’t load' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
 
-    // A dimension's column header sorts by it, highest first, unscored last; a second press restores your order.
+    // Beside the list, each dimension across it: the whole list counts, so missing scores show.
+    const strip = (key: string) => page.locator(`[data-strip="${key}"]`)
+    await expect(strip('value').locator('[data-strip-count]')).toHaveText('4/6')
+    await expect(strip('income').locator('[data-strip-count]')).toHaveText('3/6')
+    // With nothing picked, the first company of the order is lit.
+    await expect(strip('value').locator('[data-marker]')).toHaveAttribute('data-marker', 'QAS')
+
+    // The sort control orders by a dimension, highest first, unscored last; List restores your order.
+    await page.getByRole('radio', { name: 'Value' }).click()
     const value = page.getByRole('columnheader', { name: 'Value' })
-    await value.getByRole('button').click()
     await expect(value).toHaveAttribute('aria-sort', 'descending')
     await expect(table.locator('[data-watchlist-row]').first()).toHaveAttribute('data-watchlist-row', 'QAK')
     await expect(table.locator('[data-watchlist-row]').last()).toHaveAttribute('data-watchlist-row', 'QAFAIL')
-    await value.getByRole('button').click()
+    await expect(strip('value').locator('[data-marker]')).toHaveAttribute('data-marker', 'QAK')
+
+    // Pointing at a row or focusing it lights it in the strips; pressing its rose keeps it lit.
+    await table.locator('[data-watchlist-row="QAM"]').hover()
+    await expect(table.locator('[data-watchlist-row="QAM"]')).toHaveAttribute('data-active', 'true')
+    await expect(strip('health').locator('[data-marker]')).toHaveAttribute('data-marker', 'QAM')
+    await page.getByRole('button', { name: 'Highlight QAS' }).click()
+    await page.mouse.move(0, 0)
+    await expect(page.getByRole('button', { name: 'Highlight QAS' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(strip('value').locator('[data-marker]')).toHaveAttribute('data-marker', 'QAS')
+    // QAS has no Income score: the strip marks it without placing it.
+    await expect(strip('income').locator('[data-marker-missing]')).toBeVisible()
+    await table.locator('[data-watchlist-row="QAL"] a').focus()
+    await expect(strip('value').locator('[data-marker]')).toHaveAttribute('data-marker', 'QAL')
+    // A tick in a strip lights its row.
+    await strip('momentum').locator('[data-tick="QAK"]').hover()
+    await expect(table.locator('[data-watchlist-row="QAK"]')).toHaveAttribute('data-active', 'true')
+
+    await page.getByRole('radio', { name: 'List' }).click()
     await expect(value).not.toHaveAttribute('aria-sort', 'descending')
     await expect(table.locator('[data-watchlist-row]').first()).toHaveAttribute('data-watchlist-row', 'QAS')
 
@@ -297,5 +324,52 @@ test.describe('personal area, signed in', () => {
       }
     }
     writeFileSync(`${captureDir}/words.json`, `${JSON.stringify(words, null, 2)}\n`)
+  })
+
+  /**
+   * WATCHLIST_CAPTURE=1: the watchlist views for design review, with four and
+   * twelve companies, at 1440×900 and 390×844 in both themes, plus a picked
+   * company and a sorted list. WATCHLIST_CAPTURE_VIEWS limits the views
+   * (comma-separated). Asserts nothing about the design.
+   */
+  test('capture the watchlist views', async ({ page }) => {
+    test.skip(!watchlistCapture, 'WATCHLIST_CAPTURE=1 only')
+    test.setTimeout(10 * 60_000)
+    await signIn(page)
+    const views = (process.env.WATCHLIST_CAPTURE_VIEWS || 'A,B').split(',').map((view) => view.trim()).filter(Boolean)
+    const paths: Record<string, string> = { A: '/dashboard/watchlist', B: '/dashboard/watchlist?view=matrix' }
+    const words: Record<string, { page: number; main: number }> = {}
+    for (const view of views) {
+      const dir = `${watchlistCaptureDir}/${view}`
+      mkdirSync(dir, { recursive: true })
+      for (const [count, name] of [['4', 'scored'], ['12', 'many']] as const) {
+        await scenario(name)
+        for (const [viewport, size] of Object.entries(VIEWPORTS)) {
+          for (const colorScheme of ['light', 'dark'] as const) {
+            await page.setViewportSize(size)
+            await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+            await page.goto(paths[view])
+            await page.waitForLoadState('networkidle')
+            await page.mouse.move(0, 0)
+            const file = `${dir}/${count}-${viewport}-${colorScheme}`
+            await page.screenshot({ path: `${file}.png` })
+            await page.screenshot({ path: `${file}-full.png`, fullPage: true })
+            if (colorScheme === 'light') words[`${view}-${count}-${viewport}`] = await visibleWords(page)
+            // A picked company on a sorted list.
+            await page.getByRole('radio', { name: 'Value' }).click()
+            if (view === 'A') {
+              await page.getByRole('button', { name: 'Highlight QAL' }).click()
+              await page.mouse.move(0, 0)
+            } else {
+              const tile = page.locator('[data-watchlist-row="QAL"] [data-axis="health"]')
+              await tile.scrollIntoViewIfNeeded()
+              await tile.hover()
+            }
+            await page.screenshot({ path: `${file}-selected.png` })
+          }
+        }
+      }
+    }
+    writeFileSync(`${watchlistCaptureDir}/words.json`, `${JSON.stringify(words, null, 2)}\n`)
   })
 })

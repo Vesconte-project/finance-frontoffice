@@ -1,20 +1,30 @@
 import Skeleton from '@/components/ui/Skeleton'
-import styles from '@/components/dashboard/Personal.module.css'
+import personal from '@/components/dashboard/Personal.module.css'
+import styles from '@/components/dashboard/Watchlist.module.css'
 
-/** The watchlist's shape while it loads: heading, then rows on hairlines. */
+/** The watchlist's shape while it loads: heading, the sort, then rows with their roses beside the panel. */
 export default function WatchlistLoading() {
   return (
     <div aria-busy="true" data-watchlist-loading="">
-      <div className={styles.head}>
+      <div className={personal.head}>
         <Skeleton className="h-9 w-40" />
       </div>
-      <div className={styles.table}>
-        {Array.from({ length: 6 }, (_, index) => (
-          <div key={index} className={styles.row}>
-            <Skeleton className="h-5 w-48 max-w-full [grid-area:identity]" />
-            <Skeleton className="h-4 w-12 [grid-area:date] justify-self-end" />
+      <div className={styles.profiles}>
+        <Skeleton className="mb-5 h-10 w-80 max-w-full rounded-full" />
+        <div className={styles.profilesBody}>
+          <div className={styles.listFrame}>
+            <div className={styles.list}>
+              {Array.from({ length: 5 }, (_, index) => (
+                <div key={index} className={styles.row}>
+                  <Skeleton className="size-12 rounded-full [grid-area:rose]" />
+                  <Skeleton className="h-5 w-40 max-w-full [grid-area:id]" />
+                  <Skeleton className="h-4 w-12 justify-self-end [grid-area:date]" />
+                </div>
+              ))}
+            </div>
           </div>
-        ))}
+          <Skeleton className="h-80 w-full" />
+        </div>
       </div>
     </div>
   )

@@ -52,6 +52,7 @@ import {
   PERSONAL_ACCOUNT_ID,
   PERSONAL_SCENARIOS,
   PERSONAL_TICKERS,
+  PERSONAL_MORE_TICKERS,
   PERSONAL_USER_ID,
   personalRun,
   personalScorecard,
@@ -179,7 +180,7 @@ const server = createServer((request, response) => {
   // keeps the browser console clean without weakening any assertion.
   if (path === '/v1/tickers/index') {
     const index = tickerIndexFixture()
-    send(response, 200, { ...index, items: [...index.items, ...PERSONAL_TICKERS.map((item) => ({ ...item, exchange: 'FIXTURE', hasSignals: false }))] })
+    send(response, 200, { ...index, items: [...index.items, ...[...PERSONAL_TICKERS, ...PERSONAL_MORE_TICKERS].map((item) => ({ ...item, exchange: 'FIXTURE', hasSignals: false }))] })
     return
   }
 

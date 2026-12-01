@@ -4,7 +4,7 @@ import { buttonClass } from '@/components/ui/Button'
 import CatalogPrompt from '@/components/dashboard/CatalogPrompt'
 import FindCompanyButton from '@/components/dashboard/FindCompanyButton'
 import PersonalHead from '@/components/dashboard/PersonalHead'
-import WatchlistTable from '@/components/dashboard/WatchlistTable'
+import WatchlistProfiles from '@/components/dashboard/WatchlistProfiles'
 import styles from '@/components/dashboard/Personal.module.css'
 import { getViewerUserId } from '@/lib/auth'
 import { stateCopy } from '@/lib/state-copy'
@@ -57,7 +57,7 @@ export default async function WatchlistPage() {
         <span className={styles.scale} data-score-scale="">Scores 0–100</span>
         <Link href="/product#methodology">Method</Link>
       </PersonalHead>
-      <WatchlistTable companies={companies} />
+      <WatchlistProfiles companies={companies} />
       {unavailable ? (
         <div className={styles.after}>
           <CatalogPrompt

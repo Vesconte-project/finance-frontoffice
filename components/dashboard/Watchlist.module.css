@@ -1,0 +1,682 @@
+/*
+ * The watchlist. Rows on hairlines in the Rankings language; marks in ink,
+ * the accent only for the company the reader points at or picks, and for the
+ * sorted dimension's underline. Plex Mono for tickers, scores and dates.
+ * Motion is CSS only; reduced motion shows the end state.
+ */
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---- Sort ---- */
+
+.sort {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+  max-width: 100%;
+  margin-bottom: 1.25rem;
+}
+
+.sortLabel {
+  flex: none;
+  font-size: 0.8125rem;
+  color: var(--text-small);
+}
+
+.sortControl {
+  --segmented-option-padding: 10px;
+  --segmented-option-font-size: 12.5px;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+@container (max-width: 26rem) {
+  .sortLabel {
+    display: none;
+  }
+
+  .sortControl {
+    --segmented-option-padding: 7px;
+    --segmented-option-font-size: 12px;
+  }
+}
+
+/* ======================================================================
+ * Direction A: profiles
+ * ==================================================================== */
+
+.profiles {
+  container-type: inline-size;
+}
+
+.profilesBody {
+  display: grid;
+  gap: 2rem;
+  align-items: start;
+}
+
+@container (min-width: 60rem) {
+  .profilesBody {
+    grid-template-columns: minmax(0, 1fr) 21.5rem;
+    gap: 2.5rem;
+  }
+
+  .panel {
+    position: sticky;
+    top: 6rem;
+  }
+}
+
+.listFrame {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.list {
+  border-top: 1px solid var(--line);
+}
+
+.listHead,
+.row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  column-gap: 0.5rem;
+}
+
+.listHead {
+  border-bottom: 1px solid var(--line);
+}
+
+.listHead > * {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.row {
+  position: relative;
+  grid-template-areas:
+    'rose id id id date'
+    'a1 a2 a3 a4 a5';
+  align-items: center;
+  row-gap: 0.625rem;
+  padding: 0.875rem 0 1rem;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+/* The company the reader is on: a short accent edge, and its rose lights. */
+.row::after {
+  content: '';
+  position: absolute;
+  top: 0.75rem;
+  bottom: 0.75rem;
+  left: -0.75rem;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity var(--motion-fast, 150ms) ease;
+}
+
+.row[data-active='true']::after {
+  opacity: 1;
+}
+
+.roseCell {
+  grid-area: rose;
+  display: grid;
+  place-items: center start;
+}
+
+.roseButton {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  margin: -0.125rem 0 0 -0.125rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.roseButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+
+.rose {
+  display: block;
+  overflow: visible;
+}
+
+.roseRing {
+  fill: var(--surface);
+  stroke: var(--line);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.roseHalf {
+  fill: none;
+  stroke: var(--line-soft);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.petal {
+  fill: color-mix(in oklab, var(--text-muted) 62%, var(--surface));
+  transform-box: view-box;
+  transform-origin: 50px 50px;
+  transition: fill var(--motion-fast, 150ms) ease;
+  animation: petal-grow 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.petal[data-emphasis='true'] {
+  fill: var(--text);
+}
+
+.row[data-active='true'] .petal {
+  fill: color-mix(in oklab, var(--accent) 55%, var(--surface));
+}
+
+.row[data-active='true'] .petal[data-emphasis='true'] {
+  fill: var(--accent);
+}
+
+.roseMissing {
+  fill: none;
+  stroke: var(--text-small);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+  vector-effect: non-scaling-stroke;
+}
+
+@keyframes petal-grow {
+  from {
+    transform: scale(0.15);
+    opacity: 0.3;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.identity {
+  grid-area: id;
+  min-width: 0;
+  margin-left: -0.75rem;
+}
+
+.identityLink {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* The whole row opens the company; the anchor stays the one focus stop. */
+.identityLink::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.identityLink:focus-visible {
+  outline: none;
+}
+
+.row:has(.identityLink:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.ticker {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--text);
+  transition: color var(--motion-fast, 150ms) ease;
+}
+
+.row:hover .ticker {
+  color: var(--accent);
+}
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  color: var(--text-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.axis {
+  position: relative;
+  display: grid;
+  gap: 0.25rem;
+  align-content: center;
+  min-width: 0;
+}
+
+.axis:nth-of-type(3) { grid-area: a1; }
+.axis:nth-of-type(4) { grid-area: a2; }
+.axis:nth-of-type(5) { grid-area: a3; }
+.axis:nth-of-type(6) { grid-area: a4; }
+.axis:nth-of-type(7) { grid-area: a5; }
+
+/* Narrow rows name each score; wide lists name them once in the head. */
+.axis::before {
+  content: attr(data-label);
+  overflow: hidden;
+  font-size: 0.6875rem;
+  color: var(--text-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.value,
+.missing {
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  color: var(--text-body);
+}
+
+.axis[data-sorted='true'] .value {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.missing {
+  color: var(--text-small);
+}
+
+/* The sorted dimension's scores grow a bar, so the order reads as a staircase. */
+.cellBar {
+  position: absolute;
+  top: calc(100% + 0.3125rem);
+  left: 0;
+  display: block;
+  width: var(--w, 0%);
+  max-width: 3.5rem;
+  height: 3px;
+  border-radius: 0 2px 2px 0;
+  background: var(--text);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.axis[data-sorted='true'] .cellBar {
+  transform: scaleX(1);
+}
+
+.row[data-active='true'] .axis[data-sorted='true'] .cellBar {
+  background: var(--accent);
+}
+
+.date {
+  grid-area: date;
+  justify-self: end;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-small);
+  white-space: nowrap;
+}
+
+.date [data-row-state] {
+  font-family: var(--font-body, inherit);
+}
+
+@container (min-width: 34rem) {
+  .listHead,
+  .row {
+    grid-template-columns: 3.75rem minmax(8.5rem, 1.8fr) repeat(5, minmax(2.75rem, 1fr)) 3.5rem;
+    column-gap: 0.875rem;
+  }
+
+  .row {
+    grid-template-areas: 'rose id a1 a2 a3 a4 a5 date';
+    padding: 0.625rem 0;
+  }
+
+  .listHead > * {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+    align-self: end;
+    padding: 0.75rem 0 0.625rem;
+    font-size: 0.75rem;
+    color: var(--text-small);
+    white-space: nowrap;
+  }
+
+  .listHead > .srOnly {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    padding: 0;
+  }
+
+  .headCompany {
+    grid-column: 2;
+  }
+
+  .headAxis[data-sorted='true'] {
+    color: var(--text);
+    text-decoration: underline 2px var(--accent);
+    text-underline-offset: 6px;
+  }
+
+  .headDate {
+    text-align: right;
+  }
+
+  .identity {
+    margin-left: 0;
+  }
+
+  .name {
+    max-width: 100%;
+  }
+
+  .axis::before {
+    content: none;
+  }
+
+  .row {
+    min-height: 4.5rem;
+  }
+}
+
+/* ---- Your list: one strip per dimension ---- */
+
+.panel {
+  padding: 1.125rem 1.25rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.panelHead {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.panelTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 1rem;
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--text-small);
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.legendItem[data-legend-active] {
+  font-family: var(--font-mono);
+  color: var(--text);
+}
+
+.keyDot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.keyBand {
+  width: 16px;
+  height: 7px;
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--text-muted) 24%, var(--surface));
+}
+
+.keyTick {
+  width: 2px;
+  height: 12px;
+  border-radius: 1px;
+  background: var(--text-muted);
+}
+
+.strips {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.strip {
+  padding: 0.5rem 0 0.25rem;
+  border-top: 1px solid var(--line-soft);
+}
+
+.strip:first-child {
+  border-top: 0;
+}
+
+.stripHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.stripName {
+  color: var(--text-body);
+}
+
+.strip[data-sorted='true'] .stripName {
+  color: var(--text);
+  text-decoration: underline 2px var(--accent);
+  text-underline-offset: 4px;
+}
+
+.stripCount {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-small);
+}
+
+.stripBody,
+.stripScale {
+  display: grid;
+  grid-template-columns: 3.75rem minmax(0, 1fr) 3.75rem;
+  gap: 0.625rem;
+}
+
+.stripBody {
+  align-items: end;
+}
+
+.stripEnd {
+  padding-bottom: 0.125rem;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  color: var(--text-small);
+  white-space: nowrap;
+}
+
+.stripEnd[data-end='low'] {
+  text-align: right;
+}
+
+.stripEnd b {
+  font-weight: 500;
+  color: var(--text-body);
+}
+
+.stripEnd[data-active='true'],
+.stripEnd[data-active='true'] b {
+  color: var(--text);
+}
+
+.plot {
+  position: relative;
+  height: 2.375rem;
+}
+
+.track {
+  position: absolute;
+  right: 0;
+  bottom: 0.5rem;
+  left: 0;
+  height: 1px;
+  background: var(--line);
+}
+
+.band {
+  position: absolute;
+  bottom: calc(0.5rem - 3px);
+  left: var(--from);
+  width: calc(var(--to) - var(--from));
+  min-width: 3px;
+  height: 7px;
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--text-muted) 24%, var(--surface));
+}
+
+.tick {
+  position: absolute;
+  bottom: calc(0.5rem - 6px);
+  left: var(--p);
+  width: 2px;
+  height: 13px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--text-muted);
+}
+
+/* A target wider than the mark. */
+.tick::before {
+  content: '';
+  position: absolute;
+  inset: -8px -6px;
+}
+
+.tick[data-active='true'] {
+  opacity: 0;
+}
+
+.marker {
+  position: absolute;
+  bottom: calc(0.5rem - 6px);
+  left: var(--p);
+  width: 13px;
+  height: 13px;
+  margin-left: -6.5px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface);
+  pointer-events: none;
+  transition: left 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.markerLabel {
+  position: absolute;
+  bottom: calc(100% + 3px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--text);
+}
+
+.markerMissing {
+  position: absolute;
+  bottom: calc(0.5rem - 6px);
+  left: 0;
+  width: 13px;
+  height: 13px;
+  margin-left: -6.5px;
+  border: 1.5px dashed var(--accent);
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.markerMissing .markerLabel {
+  color: var(--text-small);
+}
+
+.stripScale {
+  margin-top: 0.125rem;
+}
+
+.scaleMarks {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  color: var(--text-small);
+}
+
+.scaleMarks > :first-child {
+  transform: translateX(-35%);
+}
+
+.scaleMarks > :last-child {
+  transform: translateX(35%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .petal {
+    animation: none;
+  }
+
+  .petal,
+  .cellBar,
+  .marker,
+  .row::after,
+  .ticker {
+    transition: none;
+  }
+}
