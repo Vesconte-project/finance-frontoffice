@@ -46,7 +46,12 @@ export default async function SuspendedStockHistory({ ticker, summary, lifecycle
       today,
     })
   const lastClose = last ? formatMoney(last.value, currency) : null
-  const timeline = <ChapterCard title={paused ? 'Pause' : 'Coverage'}><PauseTimeline events={events} label={paused ? 'Pause' : 'Coverage'} /></ChapterCard>
+  // No stored history: its sessions do not exist, so they are left out rather than marked
+  // "Not known". The pause keeps its own days; a coverage card with only today goes.
+  const shownEvents = noHistory ? events.filter((event) => event.key !== 'first-session' && event.key !== 'last-session') : events
+  const timeline = paused || !noHistory
+    ? <ChapterCard title={paused ? 'Pause' : 'Coverage'}><PauseTimeline events={shownEvents} label={paused ? 'Pause' : 'Coverage'} /></ChapterCard>
+    : null
 
   return (
     // Every tab shows this same view, so a sideways swipe has nowhere to go.

@@ -138,6 +138,18 @@
   color: var(--text-muted);
 }
 
+/* In dark the muted ink is nearly as bright as an open tab, so it is mixed towards the page. */
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)) .item[data-disabled='true'] .link {
+    color: color-mix(in srgb, var(--text-muted) 66%, var(--bg));
+  }
+}
+
+:global(:root[data-theme='dark']) .item[data-disabled='true'] .link,
+:global(:root.dark) .item[data-disabled='true'] .link {
+  color: color-mix(in srgb, var(--text-muted) 66%, var(--bg));
+}
+
 .pausedTip {
   position: fixed;
   z-index: 70;

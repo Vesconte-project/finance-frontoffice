@@ -98,6 +98,8 @@ test('a suspended listing with no stored history shows the pause alone', async (
   await expect(panel.getByRole('heading', { name: 'Current figures under review' })).toBeVisible()
   await expect(page.locator('[data-research-chapter="price-history"]')).toHaveCount(0)
   await expect(page.locator('[data-pause-timeline]')).toBeVisible()
+  // No stored history: the pause keeps its days, with no last session to mark unknown.
+  await expect(page.locator('[data-pause-timeline] [data-event="last-session"]')).toHaveCount(0)
 })
 
 // No summary is served for unmodelled tickers: never infer an active lifecycle.
@@ -147,8 +149,8 @@ test('a removed listing with no stored history shows its state and coverage alon
   await page.goto('/stocks/QAREMOVED')
   await expect(ended(page).getByRole('heading', { name: 'No longer updated' })).toBeVisible()
   await expect(page.locator('[data-research-chapter="price-history"]')).toHaveCount(0)
-  // No session is known: the marks say so instead of a blank or a dash.
-  await expect(page.locator('[data-pause-timeline] [data-event="last-session"] [data-missing-value]')).toBeVisible()
+  // Nothing is stored, so there are no sessions to date: no coverage card of unknowns.
+  await expect(page.locator('[data-pause-timeline]')).toHaveCount(0)
   await expect(page.locator('[data-ticker-ended]')).toBeVisible()
 })
 
@@ -162,9 +164,10 @@ test('a newly listed company offers only the ranges its history fills and says w
   await expect(page.locator('[data-chart-facts]')).toContainText(/Prices since\s*[A-Z][a-z]{2} \d{1,2}, 20\d\d/)
   // Absences in our language: a score not built is the missing mark, technicals an inline state.
   await expect(page.locator('[data-overview-grade] [data-missing-value][data-reason="Not scored"]')).toBeVisible()
-  await expect(page.locator('#signals').getByRole('heading', { name: 'Not enough price history' })).toBeVisible()
-  await expect(page.locator('[data-key-readings] [data-missing-value]').first()).toBeAttached()
   for (const text of ['ajustado', 'Unavailable']) await expect(page.locator('main')).not.toContainText(text)
+  // The whole history is in the daily year: ALL draws every session, and the technical board has its readings.
+  await expect(page.locator('#signals [data-technical-board]')).toBeVisible()
+  await expect(page.locator('[data-overview-grade]')).not.toContainText(/\bF\b/)
   await expect(page.locator('main')).toContainText('Adjusted for splits and dividends')
 })
 

@@ -159,6 +159,14 @@
   .pausedSince {
     display: none;
   }
+
+  /* On a phone's band the state's word is set in the small sans of the band's labels,
+     so "Not tracked" stays on the ticker's line beside the star. */
+  .paused {
+    gap: 4px;
+    font-family: var(--font-body), sans-serif;
+    font-size: 12px;
+  }
 }
 
 .converted {

@@ -537,7 +537,12 @@ export default function StockOverviewClient({
   const fullState = fullHistoryState(fullHistory, currentHistory?.failed ?? false)
   const fullLoaded = fullState === 'loaded' && fullHistory !== null
   // Reported prices only: the technical read never uses the display-currency bars.
-  const ohlcData = fullLoaded ? fullHistory.rows : dailyOhlcData
+  // A newly listed company: the last year of daily prices already holds its whole history,
+  // so the chart and the technical readings keep those daily bars rather than the complete
+  // history's weekly ones (docs/operations/listing-lifecycle.md, "Newly listed").
+  const dailyIsWholeHistory = dailyResolution === 'daily'
+    && shortHistoryStart(dailyOhlcData[0]?.date ?? null, dailyOhlcData.at(-1)?.date ?? null) !== null
+  const ohlcData = fullLoaded && !dailyIsWholeHistory ? fullHistory.rows : dailyOhlcData
   const fullResolution: MarketResolution = fullLoaded ? fullHistory.resolution ?? null : dailyResolution
   const historicalChartState: HistoricalChartState = fullLoaded ? 'loaded' : firstChartState
   // The display-currency bars: undefined while loading, null when the conversion failed.
@@ -611,7 +616,9 @@ export default function StockOverviewClient({
     displayCurrency && convertedState !== 'error' ? displayBars : null,
     displayCurrency && convertedState !== 'error' ? dailyDisplayBars : null,
   )
-  const chartBars = barsForRange(heroRange, fullChartBars, recentChartBars, dailyResolution)
+  const chartBars = dailyIsWholeHistory && recentChartBars.length > 0
+    ? recentChartBars
+    : barsForRange(heroRange, fullChartBars, recentChartBars, dailyResolution)
   const chartCurrency = barsConverted && displayCurrency ? displayCurrency : currency
   const chartConversion: ConversionState = !displayCurrency
     ? 'none'
@@ -619,8 +626,9 @@ export default function StockOverviewClient({
       : barsConverted ? 'loaded'
         : displaySeries === undefined ? 'loading' : 'error'
   const currencyNotice = conversionNotice(chartConversion, displayCurrency, isoCurrency(currency) ?? currency)
-  const historyNotice = historicalChartState === 'loaded' ? longRangeNotice(fullState, heroRange) : null
-  const technicalNotice = technicalBaseNotice(fullState, signalTimeframe)
+  // The last year is the whole history of a newly listed company: nothing more is on its way.
+  const historyNotice = historicalChartState === 'loaded' && !dailyIsWholeHistory ? longRangeNotice(fullState, heroRange) : null
+  const technicalNotice = dailyIsWholeHistory ? null : technicalBaseNotice(fullState, signalTimeframe)
   const showCandles = chartKind === 'candles' && canExpandChart
   const heroPoints = useMemo<TemporalLinePoint[]>(
     () => filterChartData(chartBars, heroRange).map((bar) => ({

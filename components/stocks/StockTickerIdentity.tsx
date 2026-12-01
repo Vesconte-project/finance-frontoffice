@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { CircleDashed, Hourglass } from 'lucide-react'
+import { Hourglass } from 'lucide-react'
 import LoadingPulse from '@/components/ui/LoadingPulse'
 import type { AssetMetadataParts } from '@/lib/asset-metadata'
 import { formatMoney, formatSignedMoney } from '@/lib/currency'
@@ -118,7 +118,7 @@ export default function StockTickerIdentity({
                     ) : listingMark?.kind === 'ended' ? (
                       // Not tracked: no date or reason in the contract; the last session dates it.
                       <span className={styles.paused} data-ticker-ended="" title={listingMark.lastSession ? `Last session ${formatFullDay(listingMark.lastSession)}` : undefined}>
-                        <CircleDashed className={styles.pausedGlyph} strokeWidth={1.75} aria-hidden="true" />
+                        <Hourglass className={styles.pausedGlyph} strokeWidth={1.75} aria-hidden="true" />
                         <span>Not tracked</span>
                       </span>
                     ) : null}
