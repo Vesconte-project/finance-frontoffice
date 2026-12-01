@@ -1,37 +1,86 @@
 import Link from 'next/link'
-import Card from '@/components/ui/Card'
-import RetryButton from '@/components/ui/RetryButton'
 import { buttonClass } from '@/components/ui/Button'
-import { MODEL_LAB_ERROR_MESSAGES, type ModelLabError } from '@/lib/model-lab/contract'
+import PromptPanel from '@/components/ui/PromptPanel'
+import RetryButton from '@/components/ui/RetryButton'
+import type { ModelLabError, ModelLabErrorCode } from '@/lib/model-lab/contract'
+import { stateCopy, type StateId } from '@/lib/state-copy'
 
-const TITLES: Readonly<Record<ModelLabError['code'], string>> = {
-  unauthenticated: 'Sign in to use the Model Lab',
-  forbidden: 'Not available on your account',
-  'not-found': 'We could not find that',
-  conflict: 'That changed',
-  invalid: 'Something in the request was not right',
-  quota: 'You have reached your limit',
-  'rate-limited': 'Too many requests',
-  unavailable: 'The Model Lab is not open yet',
-  'failed-verification': 'These results cannot be shown',
-  upstream: 'Something went wrong',
+/** Codes a second try can change; the others offer a way on instead. */
+const RETRY: ReadonlySet<ModelLabErrorCode> = new Set(['upstream', 'unavailable', 'rate-limited', 'conflict'])
+
+/** Where the catalog's primary action leads when there is nothing to retry and no `back`. */
+const WAY_ON: Readonly<Partial<Record<ModelLabErrorCode, string>>> = {
+  unauthenticated: '/sign-in?redirect_url=%2Fmodels',
+  quota: '/pricing',
 }
 
-/** The one place a failed read becomes something a person can act on. */
-export default function Problem({ error, back }: { error: ModelLabError; back?: { href: string; label: string } }) {
-  const retry = error.code === 'upstream' || error.code === 'rate-limited' || error.code === 'conflict' || error.code === 'unavailable'
+/** "in 30 seconds", "in 2 minutes", or "in a moment" when the server gave no wait. */
+export function waitText(seconds: number | null): string {
+  if (seconds === null || !Number.isFinite(seconds) || seconds <= 0) return 'in a moment'
+  if (seconds < 90) return `in ${Math.round(seconds)} ${Math.round(seconds) === 1 ? 'second' : 'seconds'}`
+  const minutes = Math.round(seconds / 60)
+  return `in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`
+}
+
+/** The catalog entry for an error code on a surface: `lab.error.<code>`, or `.inline` for one block. */
+export function labErrorId(code: ModelLabErrorCode, surface: 'page' | 'inline' = 'page'): StateId {
+  return (surface === 'inline' ? `lab.error.${code}.inline` : `lab.error.${code}`) as StateId
+}
+
+/**
+ * The one place a failed Model Lab read becomes something a person can act on:
+ * a PromptPanel with the catalog's words for its error code (`lib/state-copy.ts`,
+ * `lab.error.*`). `page` when the route has nothing to show, `inline` in place
+ * of the one block that failed. Retry where a second try can change the result;
+ * `back` is then the secondary action, otherwise the way on.
+ */
+export default function LabErrorPrompt({
+  error,
+  back,
+  surface = 'page',
+}: {
+  error: ModelLabError
+  back?: { href: string; label: string }
+  surface?: 'page' | 'inline'
+}) {
+  const copy = stateCopy(labErrorId(error.code, surface), { wait: waitText(error.retryAfter) })
+  const size = surface === 'inline' ? 'sm' : 'md'
+  const retry = RETRY.has(error.code)
+  let actions: React.ReactNode
+  if (retry) {
+    actions = (
+      <>
+        <RetryButton feedback={false} variant="primary" size={size} analyticsId={`model_lab_${error.code}_retry`}>{copy.primary}</RetryButton>
+        {back ? <Link href={back.href} className={buttonClass({ variant: 'ghost', size })}>{back.label}</Link> : null}
+      </>
+    )
+  } else if (error.code === 'unauthenticated') {
+    actions = (
+      <>
+        <Link href={WAY_ON.unauthenticated!} className={buttonClass({ size })}>{copy.primary}</Link>
+        <Link href="/sign-up?redirect_url=%2Fmodels" className={buttonClass({ variant: 'ghost', size })}>{copy.secondary}</Link>
+      </>
+    )
+  } else if (back && error.code !== 'quota') {
+    actions = <Link href={back.href} className={buttonClass({ size })}>{back.label}</Link>
+  } else {
+    actions = (
+      <>
+        <Link href={WAY_ON[error.code] ?? '/models'} className={buttonClass({ size })}>{copy.primary}</Link>
+        {back ? <Link href={back.href} className={buttonClass({ variant: 'ghost', size })}>{back.label}</Link> : null}
+      </>
+    )
+  }
   return (
-    <Card role="alert" padding="lg" className="mt-6">
-      <h2 className="text-section-title text-content-primary">{TITLES[error.code]}</h2>
-      <p className="text-body mt-2 max-w-[60ch]">{MODEL_LAB_ERROR_MESSAGES[error.code]}</p>
-      {error.retryAfter ? <p className="text-body-sm mt-1 text-content-muted">Try again in {error.retryAfter} seconds.</p> : null}
-      <div className="mt-4 flex flex-wrap gap-2">
-        {error.code === 'unauthenticated' ? (
-          <Link href="/sign-in?redirect_url=%2Fmodels" className={buttonClass()}>Sign in</Link>
-        ) : null}
-        {retry ? <RetryButton variant="secondary">Try again</RetryButton> : null}
-        {back ? <Link href={back.href} className={buttonClass({ variant: 'secondary' })}>{back.label}</Link> : null}
-      </div>
-    </Card>
+    <PromptPanel
+      surface={copy.surface}
+      status={copy.status}
+      statusLabel={copy.statusLabel}
+      section={copy.section}
+      title={copy.title}
+      description={copy.description}
+      note={copy.note}
+      actions={actions}
+    />
   )
 }
