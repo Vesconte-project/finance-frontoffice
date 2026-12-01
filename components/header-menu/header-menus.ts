@@ -37,18 +37,13 @@ export const HEADER_MENUS: HeaderMenuData[] = [
       { label: 'Calendar', href: '/calendar' },
     ],
   },
-  {
-    key: 'correlation',
-    label: 'Correlation',
-    href: '/markets/network',
-    blurb: 'Which companies move together, week by week.',
-    // Only destinations that exist. Pairs and Sectors pointed at /markets, which
-    // has neither.
-    tiles: [
-      { label: 'Network', href: '/markets/network' },
-      { label: 'Signals', href: '/screener' },
-    ],
-  },
+]
+
+/** A header destination with one place behind it: a link, not a menu. */
+export type HeaderLinkData = { key: string; label: string; href: string }
+
+export const HEADER_LINKS: HeaderLinkData[] = [
+  { key: 'correlation', label: 'Correlation', href: '/markets/network' },
 ]
 
 /* Alerts are Model Lab's: the only alerts the product produces. No counts: no

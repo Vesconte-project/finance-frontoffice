@@ -104,56 +104,31 @@ test('Escape closes the mobile search and returns focus to its icon', async ({ p
   await expect(trigger).toBeFocused()
 })
 
-test('mobile header exposes the same Today and Correlation triggers as desktop, no toggle/menu icon', async ({ page }) => {
+test('mobile header exposes the same Today menu and Correlation link as desktop, no toggle/menu icon', async ({ page }) => {
   await stubBackends(page)
   await page.goto('/', { waitUntil: 'load' })
   await page.evaluate(() => document.fonts.ready)
 
-  // Same buttons as desktop (not a separate mobile-only element) — below md
-  // they open the same menu panel, laid out as a vertical list.
-  await expect(page.locator('.site-header__bar nav button')).toHaveText(['Today', 'Correlation'])
-  await expect(page.locator('.site-header__bar nav a')).toHaveCount(0)
+  // Same controls as desktop (not a separate mobile-only element): Today opens
+  // the shared menu panel, Correlation goes straight to its one page.
+  await expect(page.locator('.site-header__bar nav button')).toHaveText(['Today'])
+  await expect(page.locator('.site-header__bar nav a')).toHaveText(['Correlation'])
 })
 
-test('mobile Correlation opens the shared menu panel as a vertical list', async ({ page }) => {
+test('mobile Correlation is a link straight to the network', async ({ page }) => {
   await stubBackends(page)
   await page.goto('/faq', { waitUntil: 'load' })
   await page.evaluate(() => document.fonts.ready)
 
-  const trigger = page.getByRole('button', { name: 'Correlation', exact: true })
-  await trigger.click()
-  await expect(trigger).toHaveAttribute('aria-expanded', 'true')
-  await expect(page).toHaveURL(/\/faq$/)
+  const link = page.locator('.site-header').getByRole('link', { name: 'Correlation', exact: true })
+  await expect(link).toHaveAttribute('href', '/markets/network')
+  const box = await link.boundingBox()
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(40)
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390)
 
-  const panel = page.locator('#site-header-menu')
-  await expect(panel.locator('.site-header__tile--text')).toContainText('Correlation')
-  const tiles = panel.locator('a.site-header__tile')
-  await expect(tiles).toHaveText(['Network', 'Signals'])
-
-  // One column: every row starts at the same x and stacks downwards.
-  const boxes = await tiles.evaluateAll((nodes) =>
-    nodes.map((node) => {
-      const rect = node.getBoundingClientRect()
-      return { left: rect.left, top: rect.top, right: rect.right, height: rect.height }
-    })
-  )
-  for (let index = 1; index < boxes.length; index++) {
-    expect(Math.abs(boxes[index].left - boxes[0].left)).toBeLessThanOrEqual(1)
-    expect(boxes[index].top).toBeGreaterThan(boxes[index - 1].top)
-  }
-  for (const box of boxes) {
-    expect(box.height).toBeGreaterThanOrEqual(44)
-    expect(box.right).toBeLessThanOrEqual(390)
-  }
-
-  // The page underneath is locked.
-  // Lenis clips the root when the runtime lock stops it; native mode hides it.
-  await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).overflow)).toMatch(/^(hidden|clip)$/)
-
-  await tiles.filter({ hasText: 'Network' }).click()
+  await link.click()
   // The first visit compiles the route under `next dev`.
   await expect(page).toHaveURL(/\/markets\/network$/, { timeout: 30_000 })
-  await expect(page.getByRole('button', { name: 'Correlation', exact: true })).toHaveAttribute('aria-expanded', 'false')
 })
 
 test('mobile menu panel closes on an outside tap and on Escape', async ({ page }) => {

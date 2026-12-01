@@ -137,7 +137,4 @@ test('a signed-out reader of a locked ranking signs in and comes back to it', ()
     assert.doesNotMatch(readRepoFile(page), /forceRedirectUrl/, page)
     assert.match(readRepoFile(page), /fallbackRedirectUrl="\/dashboard"/, page)
   }
-  const page = readRepoFile('components/picks/PicksReadingPage.tsx')
-  assert.match(page, /picksSignInHref\(reading\)/)
-  assert.doesNotMatch(page, /dashboard\/research\/synthetic/)
 })

@@ -125,6 +125,15 @@ export const STATE_COPY = {
     secondary: 'Go home',
     where: 'Every route error boundary (app, auth, marketing, global)',
   },
+  // Navigation unit: an address with no page.
+  'route.not-found': {
+    status: 'error',
+    surface: 'page',
+    statusLabel: 'Not found',
+    title: 'This page doesn’t exist',
+    primary: 'Go home',
+    where: 'Any address with no page (app/not-found.tsx)',
+  },
   'watchlist.empty': {
     status: 'empty',
     surface: 'page',
@@ -172,46 +181,6 @@ export const STATE_COPY = {
     description: 'Combine tested theses into one panel.',
     primary: 'Build a panel',
     where: '/models/panels with no panel',
-  },
-
-  // Navigation: rankings and missing pages.
-  'picks.pro-only.signed-out': {
-    status: 'locked',
-    surface: 'page',
-    section: 'Picks',
-    statusLabel: 'Pro feature',
-    title: '{list} picks, in rank order',
-    description: 'Sign in to open them with your plan.',
-    primary: 'Sign in',
-    secondary: 'See plans',
-    where: '/picks/long-term, /picks/short-term, /picks/income, signed out',
-  },
-  'picks.failed': {
-    status: 'error',
-    surface: 'page',
-    section: 'Picks',
-    statusLabel: 'Error',
-    title: '{list} picks didn’t load',
-    primary: 'Try again',
-    secondary: 'See weekly picks',
-    where: '/picks/long-term, /picks/short-term, /picks/income when the ranking fails',
-  },
-  'picks.none-ranked': {
-    status: 'empty',
-    surface: 'page',
-    section: 'Picks',
-    statusLabel: 'Empty',
-    title: 'No companies ranked',
-    primary: 'See weekly picks',
-    where: '/picks/long-term, /picks/short-term, /picks/income when nothing qualified',
-  },
-  'route.not-found': {
-    status: 'error',
-    surface: 'page',
-    statusLabel: 'Not found',
-    title: 'This page doesn’t exist',
-    primary: 'Go home',
-    where: 'Any address with no page (app/not-found.tsx)',
   },
 } as const satisfies Record<string, StateCopy>
 

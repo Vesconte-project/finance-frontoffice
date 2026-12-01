@@ -5,8 +5,8 @@ import { clerk, clerkSetup } from '@clerk/testing/playwright'
 import { createClerkClient } from '@clerk/backend'
 
 /*
- * The header's account menu, the Correlation menu, the removed Community route,
- * the site 404 and the rankings' locked state.
+ * The header's account menu, the Correlation link, the search placeholder, the
+ * removed Community route and the site 404.
  *
  * The signed-in part runs through a real Clerk Development session: the user is
  * created for this file and deleted after it, and those tests skip without the
@@ -100,14 +100,6 @@ async function openMenu(page: Page, name: RegExp | string) {
   return panel
 }
 
-/** The ranking streams in after a skeleton: wait for its body, whichever state it is. */
-async function waitForRanking(page: Page) {
-  await page.waitForLoadState('networkidle')
-  await page.locator('main [data-prompt-panel], main ol[aria-label$="ranking"], main [class*="empty"]').first()
-    .waitFor({ state: 'visible', timeout: 20_000 })
-  await page.waitForTimeout(400)
-}
-
 /** Clerk resolves after hydration; until then the header holds an empty slot. */
 async function signedOutHeader(page: Page) {
   const join = page.locator('.site-header').getByRole('link', { name: 'Join' })
@@ -173,7 +165,8 @@ test.describe('signed in', () => {
       const trigger = page.locator('.site-header').getByRole('button', { name: /^Account menu for / })
       await expect(trigger).toBeVisible()
       // Tab onto the trigger from the control before it, so :focus-visible applies.
-      await page.locator('.site-header').getByRole('button', { name: 'Correlation' }).focus()
+      // On main Correlation is a menu button; it is a link now.
+      await page.locator('.site-header').getByRole(after ? 'link' : 'button', { name: 'Correlation', exact: true }).focus()
       await page.keyboard.press('Tab')
       await expect(trigger).toBeFocused()
       if (capture) {
@@ -223,39 +216,31 @@ test.describe('signed in', () => {
     await shot(page, 'ticker-menu-mobile-light')
     if (after) await expect(account.getByRole('link')).toHaveText(['Watchlist', 'Research', 'Alerts', 'Model Lab'])
   })
-
-  for (const viewport of VIEWPORTS) {
-    for (const colorScheme of SCHEMES) {
-      test(`rankings, signed in, ${viewport.name} ${colorScheme}`, async ({ page }) => {
-        await prepare(page, viewport, colorScheme)
-        await signIn(page)
-        await page.goto('/picks/long-term')
-        await hideDevOverlay(page)
-        // Capture only: against the e2e stub a signed-in viewer's access read
-        // fails upstream and the route error boundary renders instead.
-        await page.waitForLoadState('networkidle')
-        await page.locator('main [data-prompt-panel], main h1, main h2').first().waitFor({ timeout: 20_000 })
-        await page.waitForTimeout(400)
-        await shot(page, `picks-signed-in-${viewport.name}-${colorScheme}`)
-      })
-    }
-  }
 })
 
 test.describe('signed out', () => {
   for (const viewport of VIEWPORTS) {
     for (const colorScheme of SCHEMES) {
-      test(`Correlation menu ${viewport.name} ${colorScheme}`, async ({ page }) => {
+      test(`Correlation ${viewport.name} ${colorScheme}`, async ({ page }) => {
         await prepare(page, viewport, colorScheme)
         await page.goto('/picks/weekly')
         await hideDevOverlay(page)
-        const panel = await openMenu(page, 'Correlation')
-        await shot(page, `correlation-${viewport.name}-${colorScheme}`)
-        if (after) {
-          const tiles = panel.locator('.site-header__tile:not(.site-header__tile--text)')
-          await expect(tiles).toHaveText(['Network', 'Signals'])
-          await expect(panel.locator('a[href="/markets"]')).toHaveCount(0)
+        const header = page.locator('.site-header')
+        if (!after) {
+          // Main: Correlation opens a menu.
+          await openMenu(page, 'Correlation')
+          await shot(page, `correlation-${viewport.name}-${colorScheme}`)
+          return
         }
+        // One place behind it, so a link: no menu, no tiles.
+        await expect(header.getByRole('button', { name: 'Correlation' })).toHaveCount(0)
+        const link = header.getByRole('link', { name: 'Correlation', exact: true })
+        await expect(link).toHaveAttribute('href', '/markets/network')
+        await shot(page, `correlation-${viewport.name}-${colorScheme}`)
+        await link.click()
+        // The first visit compiles the route under `next dev`.
+        await expect(page).toHaveURL(/\/markets\/network$/, { timeout: 30_000 })
+        await expect(page.locator('#site-header-menu')).toHaveAttribute('aria-hidden', 'true')
       })
 
       test(`Community is gone and unknown pages get the 404, ${viewport.name} ${colorScheme}`, async ({ page }) => {
@@ -280,24 +265,32 @@ test.describe('signed out', () => {
           await expect(page.locator('.site-header').getByRole('button', { name: 'Today' })).toBeVisible()
         }
       })
-
-      test(`rankings, signed out, ${viewport.name} ${colorScheme}`, async ({ page }) => {
-        await prepare(page, viewport, colorScheme)
-        await page.goto('/picks/long-term')
-        await hideDevOverlay(page)
-        await waitForRanking(page)
-        await signedOutHeader(page)
-        await shot(page, `picks-signed-out-${viewport.name}-${colorScheme}`)
-        if (after) {
-          const prompt = page.locator('main [data-prompt-panel]')
-          await expect(prompt).toHaveCount(1)
-          // Signed out, a locked ranking signs in and comes back to the same ranking.
-          if ((await prompt.getAttribute('data-status')) === 'locked') {
-            await expect(prompt.getByRole('link', { name: 'Sign in' }))
-              .toHaveAttribute('href', `/sign-in?redirect_url=${encodeURIComponent('/picks/long-term')}`)
-          }
-        }
-      })
     }
+  }
+
+  // The search column narrows below 1100px; the long placeholder was cut off there.
+  for (const [width, placeholder] of [[820, 'Search tickers'], [1024, 'Search tickers'], [1440, 'Search tickers or companies']] as const) {
+    test(`the header search placeholder fits at ${width}px`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/picks/weekly')
+      await hideDevOverlay(page)
+      await signedOutHeader(page)
+      const input = page.locator('[data-header-search] input')
+      await expect(input).toBeVisible()
+      if (after) await expect(input).toHaveAttribute('placeholder', placeholder)
+      await shot(page, `header-signed-out-${width}-light`)
+      if (after) {
+        const fits = await input.evaluate((node) => {
+          const field = node as HTMLInputElement
+          const probe = document.createElement('canvas').getContext('2d')!
+          const style = getComputedStyle(field)
+          probe.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+          const room = field.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+          return probe.measureText(field.placeholder).width <= room
+        })
+        expect(fits).toBe(true)
+      }
+    })
   }
 })

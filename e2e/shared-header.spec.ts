@@ -38,7 +38,7 @@ for (const width of [820, 1920]) {
   test(`shared header menu fits ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/')
-    await page.locator('.site-header').getByRole('button', { name: 'Correlation' }).click()
+    await page.locator('.site-header').getByRole('button', { name: 'Today' }).click()
     const grid = page.locator('.site-header__dropgrid')
     await expect(grid).toBeVisible()
     const fits = await grid.evaluate((node) => {
