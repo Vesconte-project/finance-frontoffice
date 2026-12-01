@@ -329,7 +329,7 @@ test.describe('signed out', () => {
         viewport: { width: 1440, height: 900 },
         colorScheme,
         reducedMotion: 'no-preference',
-        recordVideo: { dir: join(directory, 'video'), size: { width: 1440, height: 900 } },
+        recordVideo: { dir: join(directory, 'video-raw'), size: { width: 1440, height: 900 } },
       })
       const page = await context.newPage()
       await visit(page, '/stocks/QAM')
@@ -353,7 +353,10 @@ test.describe('signed out', () => {
         await page.screenshot({ path: join(directory, 'frames', `open-${colorScheme}-${String(ms).padStart(3, '0')}ms.png`) })
       }
       await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()))
+      const video = page.video()
       await context.close()
+      await video?.saveAs(join(directory, 'video', `open-close-${colorScheme}.webm`))
+      await video?.delete()
     }
   })
 })
