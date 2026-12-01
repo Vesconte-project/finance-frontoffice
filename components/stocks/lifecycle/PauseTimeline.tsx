@@ -16,10 +16,12 @@ const LABELS: Record<PauseEvent['key'], string> = {
  * The pause in four days, in the order they fall: the last session the history
  * holds, the day the figures were paused, today and the review date. A day still
  * ahead hangs from a dashed line. The review date is a review, never a return.
+ * A listing not tracked any more shows its coverage instead: the first and the last
+ * session, then today.
  */
-export default function PauseTimeline({ events }: { events: PauseEvent[] }) {
+export default function PauseTimeline({ events, label = 'Pause' }: { events: PauseEvent[]; label?: string }) {
   return (
-    <ol className={styles.timeline} aria-label="Pause" data-pause-timeline="">
+    <ol className={styles.timeline} aria-label={label} data-pause-timeline="">
       {events.map((event) => (
         <li
           key={event.key}

@@ -17,17 +17,21 @@ function yearsBefore(day: string, years: number): string {
 }
 
 /**
- * A suspended listing's price history, up to its last session, as a research
- * chapter: the last close, a range control and the line, which stops there; the
- * dashed zone after it says nothing follows. A range shorter than the history is
- * offered only when the history is longer than it. Long range by default.
+ * A suspended or not-tracked listing's price history, up to its last session, as a
+ * research chapter: the last close, a range control and the line, which stops there;
+ * the dashed zone after it, named for the state, says nothing follows. A range
+ * shorter than the history is offered only when the history is longer than it. Long
+ * range by default.
  */
-export default function PausedPriceHistory({ points, currency, ticker, through, lead, note, children }: {
+export default function PausedPriceHistory({ points, currency, ticker, through, tailLabel = 'Paused', analyticsId = 'suspended_history_range', lead, note, children }: {
   points: { date: string; value: number }[]
   currency: string | null
   ticker: string
   /** Today, a UTC day: the dashed zone after the last session runs to it. */
   through: string
+  /** The dashed zone's name: the state's own label ("Paused", "Not tracked"). */
+  tailLabel?: string
+  analyticsId?: string
   /** The chapter's large number: the last close. */
   lead?: ReactNode
   /** The chapter's foot note: the price basis and currency. */
@@ -59,7 +63,7 @@ export default function PausedPriceHistory({ points, currency, ticker, through, 
           value={range}
           onChange={setRange}
           ariaLabel="Price history range"
-          analyticsId="suspended_history_range"
+          analyticsId={analyticsId}
         />
       ) : undefined}
     >
@@ -72,7 +76,7 @@ export default function PausedPriceHistory({ points, currency, ticker, through, 
             currency={currency ?? undefined}
             showRangeChange
             measurable
-            pausedTail={{ label: 'Paused', through }}
+            pausedTail={{ label: tailLabel, through }}
           />
         </div>
       )}

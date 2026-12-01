@@ -14,6 +14,12 @@ const FIXTURE_TICKERS = {
   QAPAUSE: { name: 'Qa Paused Pharma A/S', price: 642.1, change: 0, changePercent: 0, marketCapText: 'DKK 2.1T', exchange: 'CPH', currency: 'DKK' },
   QAPAUSEFAIL: { name: 'Qa Paused History Failed Inc.', price: 42, change: 0, changePercent: 0, marketCapText: '$1B' },
   QAPAUSENONE: { name: 'Qa Paused No History Inc.', price: 42, change: 0, changePercent: 0, marketCapText: '$1B' },
+  // Listings that are not tracked any more (registry inactive, removed): history only.
+  // ENDED's history stops on ENDED_LAST_SESSION; REMOVED has none stored.
+  QAENDED: { name: 'Qa Retired Holdings Inc.', price: 18.4, change: 0, changePercent: 0, marketCapText: '$310M' },
+  QAREMOVED: { name: 'Qa Removed Listing Corp.', price: 7.2, change: 0, changePercent: 0, marketCapText: '$90M' },
+  // Limited coverage: a long price history, two of five dimensions scored, no fundamentals.
+  QAPART: { name: 'Qa Partial Coverage Ltd.', price: 23.9, change: 0.31, changePercent: 1.31, marketCapText: '$2.4B' },
   QAHIST: {name:'Qa Full Price History Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
   QANEW: {name:'Qa Newly Listed Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
   QA30: {name:'Qa Thirty Five Years Inc.',price:40,change:0,changePercent:0,marketCapText:'$1B'},
@@ -81,7 +87,12 @@ export function pauseFixtureDates() {
   return { lastSession, suspendedAt, reviewBy: day(10) }
 }
 
+/** QAENDED's last session (a Friday), long before the clock: it is not refreshed. */
+export const ENDED_LAST_SESSION = '2026-07-31'
+
 function suspensionFields(ticker) {
+  if (ticker === 'QAENDED') return { lifecycle_state: 'inactive', suspension_reason: null, suspended_at: null, review_by: null }
+  if (ticker === 'QAREMOVED') return { lifecycle_state: 'removed', suspension_reason: null, suspended_at: null, review_by: null }
   if (ticker === 'QASUSP') {
     return { lifecycle_state: 'suspended', suspension_reason: 'invalid_source_data', suspended_at: '2026-09-23T12:00:00Z', review_by: '2026-11-12T12:00:00Z' }
   }
@@ -112,7 +123,8 @@ function closes(ticker, periodDays) {
   const rows = []
   for (let offset = days; offset >= 0; offset -= 1) {
     const end = ['QA30', 'QANEW', 'QAHIST'].includes(ticker) ? modelCaptureTime().getTime()
-      : PAUSED_FIXTURES.includes(ticker) ? pauseFixtureDates().lastSession.getTime() : LAST_DATE
+      : PAUSED_FIXTURES.includes(ticker) ? pauseFixtureDates().lastSession.getTime()
+        : ticker === 'QAENDED' ? Date.parse(`${ENDED_LAST_SESSION}T00:00:00Z`) : LAST_DATE
     const time = end - offset * DAY_MS
     const weekday = new Date(time).getUTCDay()
     if (weekday === 0 || weekday === 6) continue
@@ -184,6 +196,20 @@ export function tickerTechnicalSeriesFixture(ticker, { ready = false } = {}) {
   }
 }
 
+/**
+ * The coverage's price span. The short and the not-tracked fixtures report their own
+ * history's first and last day, so the page's dates agree with the chart; the others
+ * keep the long default. REMOVED has no stored prices.
+ */
+function coverageDates(ticker, asOfDate) {
+  if (ticker === 'QAREMOVED') return { priceRows: 0, firstPriceDate: null, lastPriceDate: null }
+  if (['QANEW', 'QAENDED'].includes(ticker)) {
+    const rows = closes(ticker, 0)
+    return { priceRows: rows.length, firstPriceDate: rows[0].date, lastPriceDate: rows.at(-1).date }
+  }
+  return { priceRows: 2500, firstPriceDate: '2016-09-30', lastPriceDate: asOfDate }
+}
+
 export function tickerSummaryFixture(ticker) {
   const fixture = FIXTURE_TICKERS[ticker]
   const asOf = (ticker==='QA30'?modelCaptureTime():new Date(LAST_DATE)).toISOString()
@@ -228,11 +254,9 @@ export function tickerSummaryFixture(ticker) {
     coverage: {
       ticker,
       hasMarketData: true,
-      hasPrices: true,
-      priceRows: 2500,
+      hasPrices: ticker !== 'QAREMOVED',
+      ...coverageDates(ticker, asOfDate),
       technicalRows: null,
-      firstPriceDate: '2016-09-30',
-      lastPriceDate: asOfDate,
       hasTechnicals: false,
       hasFundamentals: false,
       hasEarnings: true,

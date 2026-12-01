@@ -108,3 +108,70 @@ test('missing lifecycle summary does not expose a current ranking', async ({ pag
   await expect(page.locator('[data-ticker-price]')).toHaveCount(0)
   await expect(page.locator('[data-display-currency]')).toHaveCount(0)
 })
+
+// QAENDED (registry inactive) and QAREMOVED (removed) are not tracked any more: they are
+// not refreshed, and the contract gives no date or reason. History only, dated by its sessions.
+const ended = (page: import('@playwright/test').Page) => page.locator('[data-ended-ticker]')
+
+for (const width of [390, 1440]) {
+  test(`a listing that is not tracked shows its history up to the last session at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+    await page.goto('/stocks/QAENDED/financials')
+    const panel = ended(page).locator('[data-prompt-panel]').first()
+    await expect(panel.getByRole('heading', { level: 2, name: 'No longer updated' })).toBeVisible()
+    await expect(panel.locator('[data-prompt-status]')).toHaveText('Not tracked')
+    await expect(page.getByRole('heading', { level: 1, name: 'Qa Retired Holdings Inc.' })).toBeVisible()
+    // Its coverage, month first: first and last session, then today. No source state on screen.
+    const timeline = page.locator('[data-pause-timeline]')
+    await expect(timeline).toHaveAttribute('aria-label', 'Coverage')
+    await expect(timeline.locator('li')).toHaveCount(3)
+    await expect(timeline.locator('[data-event="last-session"]')).toContainText('Jul 31, 2026')
+    await expect(timeline.locator('[data-event="first-session"]')).toContainText(/[A-Z][a-z]{2} \d{1,2}, 2016/)
+    for (const text of ['inactive', '2026-07-31', 'Dados']) await expect(page.locator('main')).not.toContainText(text)
+    await expect(page.locator('[data-lead-stat]')).toContainText('on Jul 31, 2026')
+    await expect(page.locator('[data-chart-paused-tail]')).toContainText('Not tracked')
+    // The header names the state in the price's place; no current price, no other tab opens.
+    await expect(page.locator('[data-ticker-price]')).toHaveCount(0)
+    await expect(page.locator('[data-ticker-ended]')).toHaveText('Not tracked', { useInnerText: true })
+    const nav = page.getByRole('navigation', { name: 'Ticker research' })
+    await expect(nav.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
+    const financials = nav.getByRole('button', { name: 'Financials' })
+    await expect(financials).toHaveAccessibleDescription('Not tracked')
+    await financials.click({ force: true })
+    await expect(page.locator('[data-paused-tip]')).toHaveText('Not tracked')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  })
+}
+
+test('a removed listing with no stored history shows its state and coverage alone', async ({ page }) => {
+  await page.goto('/stocks/QAREMOVED')
+  await expect(ended(page).getByRole('heading', { name: 'No longer updated' })).toBeVisible()
+  await expect(page.locator('[data-research-chapter="price-history"]')).toHaveCount(0)
+  // No session is known: the marks say so instead of a blank or a dash.
+  await expect(page.locator('[data-pause-timeline] [data-event="last-session"] [data-missing-value]')).toBeVisible()
+  await expect(page.locator('[data-ticker-ended]')).toBeVisible()
+})
+
+// QANEW's history starts about four months before its last session (e2e/fixtures/ticker-page.mjs).
+test('a newly listed company offers only the ranges its history fills and says when its prices start', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/stocks/QANEW')
+  const range = page.getByRole('radiogroup', { name: 'Chart timeframe' })
+  await expect(range.getByRole('radio')).toHaveText(['1D', '5D', '1M', '3M', 'ALL'])
+  await expect(range.getByRole('radio', { name: 'ALL', exact: true })).toHaveAttribute('aria-checked', 'true')
+  await expect(page.locator('[data-chart-facts]')).toContainText(/Prices since\s*[A-Z][a-z]{2} \d{1,2}, 20\d\d/)
+  // Absences in our language: a score not built is the missing mark, technicals an inline state.
+  await expect(page.locator('[data-overview-grade] [data-missing-value][data-reason="Not scored"]')).toBeVisible()
+  await expect(page.locator('#signals').getByRole('heading', { name: 'Not enough price history' })).toBeVisible()
+  await expect(page.locator('[data-key-readings] [data-missing-value]').first()).toBeAttached()
+  for (const text of ['ajustado', 'Unavailable']) await expect(page.locator('main')).not.toContainText(text)
+  await expect(page.locator('main')).toContainText('Adjusted for splits and dividends')
+})
+
+test('a long history keeps every range and no start date', async ({ page }) => {
+  await page.goto('/stocks/QAPART')
+  const range = page.getByRole('radiogroup', { name: 'Chart timeframe' })
+  await expect(range.getByRole('radio')).toHaveCount(9)
+  await expect(range.getByRole('radio', { name: '1Y', exact: true })).toHaveAttribute('aria-checked', 'true')
+  await expect(page.locator('[data-chart-facts]')).not.toContainText('Prices since')
+})

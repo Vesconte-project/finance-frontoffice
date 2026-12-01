@@ -1,5 +1,5 @@
 import 'server-only'
-import { lifecycleView } from '@/lib/listing-lifecycle'
+import { calendarDay, lifecycleView, listingMark, type ListingMark } from '@/lib/listing-lifecycle'
 
 import { getViewerUserId } from '@/lib/auth'
 import { currencyForTicker } from '@/lib/currency'
@@ -20,11 +20,12 @@ export type StockTickerChromeData = {
   dailyMovePercent: number | null
   identityColor: string
   /**
-   * A suspended listing: the UTC day its current figures were paused (`YYYY-MM-DD`).
-   * The header names the pause where the price would be, and the tabs other than
-   * Overview are disabled, since every tab shows the same paused view.
+   * A suspended listing (the UTC day its figures were paused) or one not tracked any
+   * more (its last session, from the coverage): the header names it where the price
+   * would be, and the tabs other than Overview are disabled, since every tab shows
+   * the same history view.
    */
-  pausedSince: string | null
+  listingMark: ListingMark | null
   /** The listings of the same company we track; null when the backend sends none. */
   listings: TrackedListings | null
   watchlist: {
@@ -68,7 +69,7 @@ export async function getStockTickerChromeData(tickerRaw: string): Promise<Stock
     dailyMoveAmount: current ? quote?.change ?? null : null,
     dailyMovePercent: current ? quote?.changePercent ?? null : null,
     identityColor: tickerIdentityColor(ticker),
-    pausedSince: lifecycle.state === 'suspended' ? lifecycle.since : null,
+    listingMark: listingMark(lifecycle, calendarDay(summary?.coverage?.lastPriceDate)),
     listings: parseTrackedListings(summary?.listings),
     watchlist: {
       signedIn: Boolean(viewerUserId),

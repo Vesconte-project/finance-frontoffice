@@ -37,15 +37,17 @@ function chosenStillOnItsWay(chosen: { key: string; from: string } | null, activ
   return at >= Math.min(from, to) && at <= Math.max(from, to)
 }
 
-export default function StockResearchNav({ ticker, paused = false }: {
+export default function StockResearchNav({ ticker, closedReason = null }: {
   ticker: string
   /**
-   * A suspended listing: only Overview opens; the other tabs stay visible and
-   * disabled (design-system.md, "States": a control that cannot work yet), so none
-   * leads to the same paused view again (`PausedResearchTab` carries their reason).
+   * A suspended listing or one not tracked any more: only Overview opens; the other
+   * tabs stay visible and disabled (design-system.md, "States": a control that cannot
+   * work yet), so none leads to the same history view again. Their reason
+   * ("Paused for review", "Not tracked") is carried by `PausedResearchTab`.
    */
-  paused?: boolean
+  closedReason?: string | null
 }) {
+  const paused = closedReason !== null
   const pathname = usePathname()
   const scrollerRef = useRef<HTMLDivElement>(null)
   const railRef = useRef<HTMLSpanElement>(null)
@@ -148,10 +150,10 @@ export default function StockResearchNav({ ticker, paused = false }: {
         <div ref={scrollerRef} className={styles.scroller}>
           {stockResearchPrimaryItems.map((item) => {
             const selected = shownKey === item.key
-            if (paused && item.key !== 'overview') {
+            if (closedReason !== null && item.key !== 'overview') {
               return (
                 <div key={item.key} className={styles.item} data-active={false} data-disabled="true">
-                  <PausedResearchTab label={item.label} className={styles.link} labelClassName={styles.linkLabel} tipClassName={styles.pausedTip} />
+                  <PausedResearchTab label={item.label} reason={closedReason} className={styles.link} labelClassName={styles.linkLabel} tipClassName={styles.pausedTip} />
                 </div>
               )
             }

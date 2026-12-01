@@ -46,6 +46,26 @@ export function lifecycleView(value: Partial<Lifecycle> | null | undefined): Lif
   return { state: 'suspended', since, reviewBy: reviewBy && DAY.test(reviewBy) ? reviewBy : null }
 }
 
+/**
+ * What the company band names in the price's place while the listing's current
+ * figures are not shown, and why the other tabs do not open: every tab shows the
+ * same history view.
+ */
+export type ListingMark =
+  | { kind: 'paused'; since: string }
+  | { kind: 'ended'; lastSession: string | null }
+
+export const CLOSED_TAB_REASON: Record<ListingMark['kind'], string> = {
+  paused: 'Paused for review',
+  ended: 'Not tracked',
+}
+
+export function listingMark(view: LifecycleView, lastSession: string | null): ListingMark | null {
+  if (view.state === 'suspended') return { kind: 'paused', since: view.since }
+  if (view.state === 'ended') return { kind: 'ended', lastSession }
+  return null
+}
+
 /** Keep the source's dates; never extend a frozen history to today's date. */
 export function historyThrough<T extends { date: string }>(rows: T[], suspendedAt: string): T[] {
   return rows.filter((row) => DAY.test(row.date) && row.date <= suspendedAt.slice(0, 10))

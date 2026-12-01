@@ -67,6 +67,8 @@ const SCORECARDS = {
   QAL: scorecard({ value: 72, potential: 49, health: 91, income: 77, momentum: 55 }, { label: 'Strong', asOf: '2026-11-26' }),
   QAK: scorecard({ value: 83, potential: 34, health: 58, income: 62, momentum: 22 }, { label: 'Mixed', asOf: '2026-11-27' }),
   QANEW: scorecard({}, { readiness: 'pending_build' }),
+  // Limited coverage: two of five dimensions scored (e2e/fixtures/ticker-page.mjs).
+  QAPART: scorecard({ value: 57, momentum: 44 }, { label: 'Mixed', asOf: '2026-11-27' }),
   QAB: scorecard({ value: 55, potential: 62, health: 48, income: 31, momentum: 70 }),
   QAC: scorecard({ value: 61, potential: 28, health: 66, income: 92, momentum: 35 }, { asOf: '2026-11-26' }),
   QAD: scorecard({ value: 47, potential: 76, health: 39, income: null, momentum: 64 }),

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { lifecycleView, historyThrough, pauseEvents } from '../lib/listing-lifecycle'
+import { CLOSED_TAB_REASON, calendarDay, endedEvents, historyThrough, lifecycleView, listingMark, pauseEvents, rangesForHistory, shortHistoryStart } from '../lib/listing-lifecycle'
 const suspended = { lifecycle_state: 'suspended', suspension_reason: 'invalid_source_data', suspended_at: '2026-09-23T12:00:00Z', review_by: '2026-11-12T12:00:00Z', lifecycle_revision: 'synthetic' }
 test('a suspension carries its UTC days and a dated historical boundary, never the source reason', () => {
   const view = lifecycleView(suspended)
@@ -24,4 +24,29 @@ test('the pause reads in date order, with days still ahead marked', () => {
   const unknown = pauseEvents({ lastSession: null, since: '2026-11-11', reviewBy: null, today: '2026-12-01' })
   assert.deepEqual(keys(unknown), ['last-session', 'paused', 'today'])
   assert.equal(unknown[0]!.day, null)
+})
+test('a listing that is not tracked any more is history only, dated by its sessions', () => {
+  for (const state of ['inactive', 'removed', 'rejected']) assert.deepEqual(lifecycleView({ lifecycle_state: state }), { state: 'ended' })
+  // Still refreshed or never registered: the page stays current.
+  for (const state of ['active', 'pending_validation', 'legacy_unregistered']) assert.equal(lifecycleView({ lifecycle_state: state }).state, 'available')
+  assert.deepEqual(endedEvents({ firstSession: '2016-08-02', lastSession: '2026-07-31', today: '2026-12-01' }).map((event) => event.key), ['first-session', 'last-session', 'today'])
+  assert.deepEqual(listingMark({ state: 'ended' }, '2026-07-31'), { kind: 'ended', lastSession: '2026-07-31' })
+  assert.deepEqual(listingMark({ state: 'suspended', since: '2026-11-11', reviewBy: null }, null), { kind: 'paused', since: '2026-11-11' })
+  assert.equal(listingMark({ state: 'available' }, '2026-07-31'), null)
+  assert.equal(CLOSED_TAB_REASON.ended, 'Not tracked')
+  assert.equal(calendarDay('2026-07-31T22:00:00Z'), '2026-07-31')
+  assert.equal(calendarDay('soon'), null)
+})
+test('a short history offers only the ranges it fills, and ALL always', () => {
+  const ranges = ['1D', '5D', '1M', '3M', 'YTD', '1Y', '5Y', '10Y', 'ALL'] as const
+  // About four months: the calendar ranges from YTD up would all draw the same line as ALL.
+  assert.deepEqual(rangesForHistory(ranges, { first: '2026-08-03', last: '2026-11-30', sessions: 86 }), ['1D', '5D', '1M', '3M', 'ALL'])
+  assert.equal(shortHistoryStart('2026-08-03', '2026-11-30'), '2026-08-03')
+  // A long history, read from its last year only (first session a few days inside it), keeps every range.
+  assert.deepEqual(rangesForHistory(ranges, { first: '2025-12-03', last: '2026-11-30', sessions: 250 }), [...ranges])
+  assert.equal(shortHistoryStart('2025-12-03', '2026-11-30'), null)
+  // Three sessions: 1D still differs from ALL, 5D does not.
+  assert.deepEqual(rangesForHistory(ranges, { first: '2026-11-26', last: '2026-11-30', sessions: 3 }), ['1D', 'ALL'])
+  // Nothing loaded yet: every range, as before.
+  assert.deepEqual(rangesForHistory(ranges, { first: null, last: null, sessions: 0 }), [...ranges])
 })

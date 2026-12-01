@@ -8,47 +8,56 @@ import styles from '@/components/stocks/lifecycle/PausedListing.module.css'
 import { formatMoney } from '@/lib/currency'
 import { BACKEND_HISTORY_PERIOD_DAYS_MAX, getHistoricalData } from '@/lib/finance'
 import { formatFullDay } from '@/lib/format-date'
-import { historyThrough, pauseEvents, type LifecycleView } from '@/lib/listing-lifecycle'
+import { calendarDay, endedEvents, historyThrough, pauseEvents, type LifecycleView } from '@/lib/listing-lifecycle'
 import type { TickerPageSummary } from '@/lib/ticker-data'
 
-type Suspended = Extract<LifecycleView, { state: 'suspended' }>
+type Closed = Extract<LifecycleView, { state: 'suspended' } | { state: 'ended' }>
 
 /**
- * Every tab of a suspended listing: its current figures are paused for review, so
- * the page answers what the reader can still use. The state (an `inline` PromptPanel
- * with the hourglass) sits where the current figures would, with the pause beside it
- * (last session, paused, today, review by); under them, the price history up to the
- * last session. Nothing current is shown, and no reason from the source reaches the
- * reader.
+ * Every tab of a listing whose current figures are not shown: suspended (paused for
+ * review) or not tracked any more (`inactive`, `removed`, `rejected`). The page
+ * answers what the reader can still use. The state (an `inline` PromptPanel with the
+ * hourglass) sits where the current figures would, with its dates beside it (the
+ * pause: last session, paused, today, review by; or the coverage: first and last
+ * session, today); under them, the price history up to the last session. Nothing
+ * current is shown, and no reason from the source reaches the reader.
  */
 export default async function SuspendedStockHistory({ ticker, summary, lifecycle }: {
-  ticker: string; summary: TickerPageSummary; lifecycle: Suspended
+  ticker: string; summary: TickerPageSummary; lifecycle: Closed
 }) {
+  const paused = lifecycle.state === 'suspended'
   let points: { date: string; value: number }[] = []
   let failed = false
   try {
-    points = historyThrough(await getHistoricalData(ticker, BACKEND_HISTORY_PERIOD_DAYS_MAX), lifecycle.since)
-      .map((point) => ({ date: point.date, value: point.close }))
+    const rows = await getHistoricalData(ticker, BACKEND_HISTORY_PERIOD_DAYS_MAX)
+    points = (paused ? historyThrough(rows, lifecycle.since) : rows).map((point) => ({ date: point.date, value: point.close }))
   } catch { failed = true }
 
   const currency = summary.asset?.currency ?? summary.fundamentalsSummary?.currency ?? null
   const last = points.at(-1) ?? null
   const noHistory = !failed && points.length === 0
   const today = new Date().toISOString().slice(0, 10)
-  const events = pauseEvents({ lastSession: last?.date ?? null, since: lifecycle.since, reviewBy: lifecycle.reviewBy, today })
+  // A history that did not load leaves the coverage's own days, when it has them.
+  const events = paused
+    ? pauseEvents({ lastSession: last?.date ?? null, since: lifecycle.since, reviewBy: lifecycle.reviewBy, today })
+    : endedEvents({
+      firstSession: points[0]?.date ?? (failed ? calendarDay(summary.coverage?.firstPriceDate) : null),
+      lastSession: last?.date ?? (failed ? calendarDay(summary.coverage?.lastPriceDate) : null),
+      today,
+    })
   const lastClose = last ? formatMoney(last.value, currency) : null
-  const timeline = <ChapterCard title="Pause"><PauseTimeline events={events} /></ChapterCard>
+  const timeline = <ChapterCard title={paused ? 'Pause' : 'Coverage'}><PauseTimeline events={events} label={paused ? 'Pause' : 'Coverage'} /></ChapterCard>
 
   return (
     // Every tab shows this same view, so a sideways swipe has nowhere to go.
-    <div className={styles.root} data-suspended-ticker="" data-swipe-ignore="">
+    <div className={styles.root} {...(paused ? { 'data-suspended-ticker': '' } : { 'data-ended-ticker': '' })} data-swipe-ignore="">
       <div className={styles.status}>
-        {/* Under the company name (the page's h1 on every tab while paused). */}
+        {/* Under the company name (the page's h1 on every tab in this state). */}
         <StatePrompt
-          id="company.paused"
+          id={paused ? 'company.paused' : 'company.ended'}
           headingLevel="h2"
           actions={(copy) => (
-            <HeaderSearchButton variant="primary" size="sm" analyticsId="suspended_find_company">{copy.primary}</HeaderSearchButton>
+            <HeaderSearchButton variant="primary" size="sm" analyticsId={paused ? 'suspended_find_company' : 'ended_find_company'}>{copy.primary}</HeaderSearchButton>
           )}
         />
         {timeline}
@@ -59,6 +68,8 @@ export default async function SuspendedStockHistory({ ticker, summary, lifecycle
           currency={currency}
           ticker={ticker}
           through={today}
+          tailLabel={paused ? 'Paused' : 'Not tracked'}
+          analyticsId={paused ? 'suspended_history_range' : 'ended_history_range'}
           lead={lastClose && last ? (
             <LeadStat label="Last close" value={lastClose} context={`on ${formatFullDay(last.date)}`} />
           ) : undefined}
@@ -69,7 +80,7 @@ export default async function SuspendedStockHistory({ ticker, summary, lifecycle
               id="company.prices.failed"
               params={{ ticker }}
               actions={(copy) => (
-                <RetryButton feedback={false} variant="primary" size="sm" analyticsId="suspended_history_retry">{copy.primary}</RetryButton>
+                <RetryButton feedback={false} variant="primary" size="sm" analyticsId={paused ? 'suspended_history_retry' : 'ended_history_retry'}>{copy.primary}</RetryButton>
               )}
             />
           ) : undefined}

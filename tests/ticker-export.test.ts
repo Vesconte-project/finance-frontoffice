@@ -175,7 +175,10 @@ test('a suspended listing exports prices up to its suspension day, and an unread
   assert.match(requested, /startDate=2025-09-23/)
   assert.match(response.headers.get('content-disposition') ?? '', /2025-09-23_2026-09-23/)
   // A listing that is not tracked any more ends its year at its last price.
-  const ended = await exportTicker(new Request(url + '?dataset=prices'), 'AAPL', deps(async () => ({ state: 'ended', lastPrice: '2026-07-31' })))
+  const ended = await exportTicker(new Request(url + '?dataset=prices'), 'AAPL', {
+    ...deps(async () => ({ state: 'ended', lastPrice: '2026-07-31' })),
+    read: async (path: string) => { requested = path; return json([{ ...candle, date: '2026-07-31' }], { 'x-market-resolution': 'daily' }) },
+  })
   assert.equal(ended.status, 200)
   assert.match(requested, /endDate=2026-07-31/)
   assert.match(requested, /startDate=2025-07-31/)

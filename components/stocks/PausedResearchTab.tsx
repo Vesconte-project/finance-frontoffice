@@ -3,18 +3,18 @@
 import { useEffect, useId, useState } from 'react'
 import { createPortal } from 'react-dom'
 
-/** Why a tab cannot open while a listing is suspended: every tab would show the same paused view. */
-export const PAUSED_TAB_REASON = 'Paused for review'
-
 /**
- * A company tab that cannot open while the listing is suspended (design-system.md,
+ * A company tab that cannot open while the listing is suspended or not tracked, since
+ * every tab would show the same history view (design-system.md,
  * "States": a control that cannot work yet stays visible, disabled, with its reason).
  * The reason reaches every reader: in the accessible description, and in a tip on
  * hover, keyboard focus or a tap, since touch has no hover. The header band clips
  * what overflows it, so the tip is drawn on the page, under the tab.
  */
-export default function PausedResearchTab({ label, className, labelClassName, tipClassName }: {
+export default function PausedResearchTab({ label, reason, className, labelClassName, tipClassName }: {
   label: string
+  /** Why it cannot open (`CLOSED_TAB_REASON` in `lib/listing-lifecycle.ts`). */
+  reason: string
   className: string
   labelClassName: string
   tipClassName: string
@@ -56,10 +56,10 @@ export default function PausedResearchTab({ label, className, labelClassName, ti
       >
         <span className={labelClassName}>{label}</span>
       </button>
-      <span id={reasonId} hidden>{PAUSED_TAB_REASON}</span>
+      <span id={reasonId} hidden>{reason}</span>
       {tip ? createPortal(
         <span className={tipClassName} aria-hidden="true" data-paused-tip="" style={{ left: tip.left, top: tip.top }}>
-          {PAUSED_TAB_REASON}
+          {reason}
         </span>,
         document.body,
       ) : null}

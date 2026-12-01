@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
-import { Hourglass } from 'lucide-react'
+import { CircleDashed, Hourglass } from 'lucide-react'
 import LoadingPulse from '@/components/ui/LoadingPulse'
 import type { AssetMetadataParts } from '@/lib/asset-metadata'
 import { formatMoney, formatSignedMoney } from '@/lib/currency'
 import { formatDay, formatFullDay } from '@/lib/format-date'
+import type { ListingMark } from '@/lib/listing-lifecycle'
 import { cn } from '@/lib/utils'
 import styles from './StockTickerIdentity.module.css'
 
@@ -52,10 +53,10 @@ type StockTickerIdentityProps = {
   /** The listings-and-currency control, shown in place of the currency label. */
   currencyControl?: ReactNode
   /**
-   * A suspended listing: the UTC day (`YYYY-MM-DD`) its current figures were
-   * paused. Named where the price would be, so the price line is never blank.
+   * A suspended listing (the UTC day its figures were paused) or one not tracked
+   * any more. Named where the price would be, so the price line is never blank.
    */
-  pausedSince?: string | null
+  listingMark?: ListingMark | null
 }
 
 /**
@@ -77,7 +78,7 @@ export default function StockTickerIdentity({
   actions,
   converted = null,
   currencyControl = null,
-  pausedSince = null,
+  listingMark = null,
 }: StockTickerIdentityProps) {
   const name = nameAsHeading
     ? <h1 className={styles.name} title={displayName} data-ticker-name="">{displayName}</h1>
@@ -109,10 +110,16 @@ export default function StockTickerIdentity({
                     <span className={styles.tickerBadge} data-ticker-symbol="">{ticker}</span>
                     {isFiniteNumber(price) ? (
                       <strong className={styles.price} data-ticker-price="">{formatMoney(price, currency)}</strong>
-                    ) : pausedSince ? (
-                      <span className={styles.paused} data-ticker-paused="" title={`Current figures paused since ${formatFullDay(pausedSince)}`}>
+                    ) : listingMark?.kind === 'paused' ? (
+                      <span className={styles.paused} data-ticker-paused="" title={`Current figures paused since ${formatFullDay(listingMark.since)}`}>
                         <Hourglass className={styles.pausedGlyph} strokeWidth={1.75} aria-hidden="true" />
-                        <span>Paused<span className={styles.pausedSince}> since <time dateTime={pausedSince}>{formatDay(pausedSince)}</time></span></span>
+                        <span>Paused<span className={styles.pausedSince}> since <time dateTime={listingMark.since}>{formatDay(listingMark.since)}</time></span></span>
+                      </span>
+                    ) : listingMark?.kind === 'ended' ? (
+                      // Not tracked: no date or reason in the contract; the last session dates it.
+                      <span className={styles.paused} data-ticker-ended="" title={listingMark.lastSession ? `Last session ${formatFullDay(listingMark.lastSession)}` : undefined}>
+                        <CircleDashed className={styles.pausedGlyph} strokeWidth={1.75} aria-hidden="true" />
+                        <span>Not tracked</span>
                       </span>
                     ) : null}
                   </span>
