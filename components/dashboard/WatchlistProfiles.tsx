@@ -54,18 +54,22 @@ function scoresOf(company: WatchlistCompany): Record<ScorecardAxisKey, number | 
  *
  * On one column the strips sit above the rows and, while a company is pinned,
  * stay on screen just under the site header (which still hides on scroll down
- * and returns on scroll up, as on every page). Pinning a row the strips would
- * cover scrolls it to just below them; the legend names the pinned company
- * with a chip that unpins it.
+ * and returns on scroll up, as on every page), unless they would take more
+ * than STICK_SHARE of the screen: then they stay in place and the rows keep
+ * the screen. Pinning a row sticking strips would cover scrolls it to just
+ * below them; the legend names the pinned company with a chip that unpins it.
  *
  * Keyboard: the rows are the path. Each row's link and rose button light the
  * company in the strips; the strip ticks are pointer shortcuts only, hidden
  * from assistive technology, and each strip's accessible name carries its
  * range, median and the lit company's place. The unpin chip is the panel's one
- * focus stop; pressing the rose again also unpins.
+ * focus stop and hands focus back to the company's rose; pressing the rose
+ * again also unpins.
  */
 /** Space kept between the strips and a row revealed under them. */
 const REVEAL_GAP = 8
+/** The most of the screen's height the strips may hold while they stick. */
+const STICK_SHARE = 0.45
 
 function siteHeaderHeight() {
   return document.querySelector<HTMLElement>('.site-header')?.getBoundingClientRect().height ?? 0
@@ -78,6 +82,7 @@ export default function WatchlistProfiles({ companies }: { companies: WatchlistC
   const [axis, setAxis] = useState<ScorecardAxisKey | null>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const reveal = useRef<string | null>(null)
+  const refocus = useRef<string | null>(null)
   const sorted = useMemo(() => sortCompanies(companies, sort), [companies, sort])
   const summaries = useMemo(() => SCORECARD_AXIS_ORDER.map((key) => summarizeDimension(companies, key)), [companies])
   const active = hovered ?? pinned
@@ -90,18 +95,35 @@ export default function WatchlistProfiles({ companies }: { companies: WatchlistC
     setPinned(next)
   }, [pinned])
 
-  // While pinned on one column the strips stick under the site header. Keep
-  // that offset current, and bring a just-pinned row out from under them.
+  // The chip hands focus back to the company's rose, so the next Tab carries on from its row.
+  const unpin = useCallback(() => {
+    refocus.current = pinned
+    setPinned(null)
+  }, [pinned])
+
+  useLayoutEffect(() => {
+    const ticker = refocus.current
+    refocus.current = null
+    if (!ticker || pinned) return
+    bodyRef.current?.querySelector<HTMLElement>(`[data-watchlist-row="${CSS.escape(ticker)}"] [data-rose-button]`)?.focus()
+  }, [pinned])
+
+  // While pinned on one column the strips stick under the site header when
+  // they leave the rows enough of the screen. Keep that offset and choice
+  // current, and bring a just-pinned row out from under them.
   useLayoutEffect(() => {
     const body = bodyRef.current
     if (!body || !pinned) return
-    const measure = () => body.style.setProperty('--pin-top', `${siteHeaderHeight()}px`)
+    const panel = body.querySelector<HTMLElement>('[data-watchlist-strips]')
+    const measure = () => {
+      body.style.setProperty('--pin-top', `${siteHeaderHeight()}px`)
+      body.dataset.stick = panel && panel.offsetHeight <= window.innerHeight * STICK_SHARE ? 'true' : 'false'
+    }
     measure()
     const ticker = reveal.current
     reveal.current = null
-    const panel = body.querySelector<HTMLElement>('[data-watchlist-strips]')
     const row = ticker ? body.querySelector<HTMLElement>(`[data-watchlist-row="${CSS.escape(ticker)}"]`) : null
-    if (panel && row) {
+    if (panel && row && body.dataset.stick === 'true') {
       const panelBox = panel.getBoundingClientRect()
       const rowBox = row.getBoundingClientRect()
       const stacked = panelBox.left < rowBox.right && panelBox.right > rowBox.left
@@ -113,7 +135,10 @@ export default function WatchlistProfiles({ companies }: { companies: WatchlistC
       }
     }
     window.addEventListener('resize', measure)
-    return () => window.removeEventListener('resize', measure)
+    return () => {
+      window.removeEventListener('resize', measure)
+      delete body.dataset.stick
+    }
   }, [pinned])
 
   return (
@@ -182,7 +207,7 @@ export default function WatchlistProfiles({ companies }: { companies: WatchlistC
           emphasis={emphasis}
           onActive={setHovered}
           onAxis={setAxis}
-          onUnpin={() => setPinned(null)}
+          onUnpin={unpin}
         />
       </div>
     </div>
@@ -233,6 +258,7 @@ function ProfileRow({
           <button
             type="button"
             className={styles.roseButton}
+            data-rose-button=""
             aria-pressed={pinned}
             aria-label={`Highlight ${ticker}`}
             onClick={() => onPin(ticker)}
