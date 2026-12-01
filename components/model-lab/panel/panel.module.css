@@ -1,0 +1,709 @@
+/*
+ * The panels screens: model numbers, flag dots, skill tracks, ink bars and the
+ * held-out slope. Colour only from the semantic roles in globals.css. Ink carries
+ * every mark; the gain and loss colours appear only on signed returns and moves,
+ * always beside their signed number. A flag is not a call to buy: it is ink.
+ */
+
+/* ---------- model number ---------- */
+
+.num {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.num[data-size='sm'] {
+  width: 16px;
+  height: 16px;
+  font-size: 9.5px;
+}
+
+.num[data-solid] {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--surface);
+}
+
+/* ---------- flag dot: solid ink flags, a ring does not, grey is not suited today ---------- */
+
+.flag {
+  display: inline-flex;
+  width: 20px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+}
+
+.flag > i {
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.flag[data-flagged] > i {
+  background: var(--text);
+}
+
+.flag:not([data-flagged]) > i {
+  border: 1.5px solid var(--line-strong);
+}
+
+.flag[data-unsuited][data-flagged] > i {
+  background: color-mix(in srgb, var(--text-muted) 55%, var(--surface));
+}
+
+
+/* ---------- legend line ---------- */
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.legend .flag {
+  width: 16px;
+  height: 16px;
+}
+
+/* ---------- skill track: a hit rate on a 40–70% window, with the 55% reference tick ---------- */
+
+.skillRow {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px 10px;
+}
+
+.skill {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 2.1em;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.track {
+  position: relative;
+  display: block;
+  height: 14px;
+}
+
+.track::before {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: var(--line-strong);
+  content: '';
+}
+
+/* The reference: 55% on the window. */
+.track > b {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  left: calc(var(--ref) * 100%);
+  width: 1px;
+  background: var(--text-muted);
+}
+
+.track > i {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--at) * 100%);
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border-radius: 50%;
+  background: var(--text);
+}
+
+.track[data-below] > i {
+  border: 1.5px solid var(--text-muted);
+  background: var(--surface);
+}
+
+.skillValue {
+  color: var(--text);
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.skillValue[data-below] {
+  color: var(--text-muted);
+}
+
+/* The area that holds a skill key, head and rows: narrow, each track folds to a dot and its number. */
+.skillArea {
+  container-name: skills;
+}
+
+.keyCompact {
+  display: none;
+}
+
+@container skills (max-width: 26rem) {
+  .skill {
+    grid-template-columns: 9px auto;
+    justify-content: start;
+    gap: 4px;
+  }
+
+  .skill .track {
+    width: 9px;
+    height: 9px;
+  }
+
+  .skill .track::before,
+  .skill .track > b {
+    display: none;
+  }
+
+  .skill .track > i {
+    top: 0;
+    left: 0;
+    margin: 0;
+  }
+
+  .skillValue {
+    text-align: left;
+  }
+
+  .keyFull {
+    display: none;
+  }
+
+  .keyCompact {
+    display: inline-flex;
+  }
+}
+
+.keyDot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--text);
+}
+
+.keyDot[data-below] {
+  border: 1.5px solid var(--text-muted);
+  background: var(--surface);
+}
+
+.skillHead {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px 10px;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+.scaleKey {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+}
+
+.scaleKey .track {
+  width: 64px;
+}
+
+/* ---------- cover strips: every chosen model's dot on one track per condition ---------- */
+
+.cover {
+  display: grid;
+  gap: 2px;
+  container-type: inline-size;
+}
+
+.coverRow {
+  display: grid;
+  grid-template-columns: minmax(6.5rem, 9rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 14px;
+  min-height: 40px;
+}
+
+@container (max-width: 32rem) {
+  .coverRow {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 4px 0;
+  }
+}
+
+.coverName {
+  color: var(--text);
+  font-size: 13px;
+}
+
+.coverName small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.coverTrack {
+  position: relative;
+  height: 26px;
+}
+
+.coverTrack::before {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: var(--line-strong);
+  content: '';
+}
+
+.coverTrack > b {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--ref) * 100%);
+  width: 1px;
+  background: var(--text-muted);
+}
+
+.coverTrack > .num {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--at) * 100%);
+  margin: -8px 0 0 -8px;
+  transform: translateY(calc(var(--lift, 0) * -9px));
+}
+
+.coverScale {
+  position: relative;
+  height: 14px;
+  color: var(--text-muted);
+  font-family: var(--font-mono), monospace;
+  font-size: 10.5px;
+}
+
+.coverScale > span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+}
+
+.coverScale > span:first-child {
+  transform: none;
+}
+
+.coverScale > span:last-child {
+  transform: translateX(-100%);
+}
+
+/* ---------- bars ---------- */
+
+.bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.barTrack {
+  position: relative;
+  display: block;
+  height: 10px;
+  min-width: 2.5rem;
+}
+
+.barTrack > i {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  border-radius: 1px;
+  background: var(--text-muted);
+}
+
+.barTrack[data-kind='meter'] {
+  border-bottom: 1px solid var(--line);
+}
+
+.barTrack[data-kind='meter'] > i {
+  left: 0;
+  background: var(--text-muted);
+}
+
+.barTrack[data-size='thin'] {
+  height: 6px;
+}
+
+.barTrack[data-size='thin'] > i {
+  top: 0;
+  bottom: 0;
+}
+
+/* A diverging bar: zero in the middle, the sign colour on the mark only. */
+.barTrack[data-kind='signed']::before {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  left: 50%;
+  width: 1px;
+  background: var(--line-strong);
+  content: '';
+}
+
+.barTrack[data-kind='signed'] > i[data-sign='up'] {
+  background: var(--up);
+}
+
+.barTrack[data-kind='signed'] > i[data-sign='down'] {
+  background: var(--down);
+}
+
+.barTrack[data-kind='signed'][data-ink] > i {
+  background: var(--text-muted);
+}
+
+/* On a phone a narrow column keeps the number and drops the bar. */
+@media (max-width: 39.99rem) {
+  .bar[data-phone='value'] {
+    grid-template-columns: auto;
+  }
+
+  .bar[data-phone='value'] > .barTrack {
+    display: none;
+  }
+}
+
+.barValue {
+  min-width: 3.6em;
+  color: var(--text);
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* ---------- bar table (evidence rows, agreement buckets) ---------- */
+
+.barTable {
+  container-type: inline-size;
+}
+
+.barHead,
+.barRow {
+  display: grid;
+  grid-template-columns: minmax(9rem, 14rem) repeat(var(--cols, 4), minmax(0, 1fr));
+  align-items: center;
+  gap: 6px 18px;
+}
+
+.barHead {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.barRow {
+  min-height: 44px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.barRow:last-child {
+  border-bottom: 0;
+}
+
+.barName {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.barRow[data-lead] .barName {
+  font-weight: 600;
+}
+
+.barRow[data-lead] .barTrack[data-kind='meter'] > i,
+.barRow[data-lead] .barTrack[data-kind='signed'][data-ink] > i {
+  background: var(--text);
+}
+
+@container (max-width: 40rem) {
+  .barHead,
+  .barRow {
+    grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
+    gap: 4px 10px;
+  }
+
+  .barHead > :first-child {
+    display: none;
+  }
+
+  .barName {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---------- held-out slope ---------- */
+
+.slope {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(48px, 10rem) minmax(0, 1fr);
+  column-gap: 10px;
+}
+
+.slopeHead {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.slopeHead strong {
+  display: block;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.slopeHead[data-side='left'] {
+  text-align: right;
+}
+
+.slopeCol {
+  display: grid;
+  grid-auto-rows: 48px;
+}
+
+.slopeLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.slopeLabel[data-side='left'] {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+
+.slopeLabel > span {
+  min-width: 0;
+}
+
+.slopeLabel[data-lead] {
+  font-weight: 600;
+}
+
+.slopeLabel small {
+  display: block;
+  color: var(--text-muted);
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.place {
+  flex-shrink: 0;
+  min-width: 1.4em;
+  color: var(--text-muted);
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  text-align: center;
+}
+
+.slopeLines {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* ---------- independence ---------- */
+
+.opinions {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  height: 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+}
+
+.opinions > span + span {
+  border-left: 1px solid var(--line);
+}
+
+.opinions > i {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  border-radius: 1px;
+  background: var(--text);
+}
+
+.opinionScale {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-family: var(--font-mono), monospace;
+  font-size: 10.5px;
+}
+
+.opinionScale > span {
+  text-align: right;
+}
+
+/* ---------- replay strip (alerts tab) ---------- */
+
+.replay {
+  display: block;
+  width: 100%;
+  height: 64px;
+  overflow: visible;
+}
+
+.replayAxis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+}
+
+/* ---------- condition chips (today) ---------- */
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  min-height: 26px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.chip[data-on] {
+  border-color: var(--text);
+  color: var(--text);
+}
+
+.chip[data-on]::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text);
+  content: '';
+}
+
+/* ---------- step rail (lineage) ---------- */
+
+.rail {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rail::before {
+  position: absolute;
+  top: 16px;
+  bottom: 16px;
+  left: 11px;
+  width: 1px;
+  background: var(--line-strong);
+  content: '';
+}
+
+.step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  column-gap: 16px;
+  padding: 8px 0;
+}
+
+.stepIndex {
+  position: relative;
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 12px;
+  border: 1.5px solid var(--text);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+}
+
+.step[data-reused] .stepIndex {
+  border-style: dashed;
+  border-color: var(--text-muted);
+  color: var(--text-muted);
+}
+
+@media (forced-colors: active) {
+  .flag[data-flagged] > i,
+  .track > i,
+  .barTrack > i,
+  .opinions > i,
+  .num[data-solid] {
+    background: CanvasText;
+    color: Canvas;
+  }
+}

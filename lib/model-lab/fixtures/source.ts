@@ -30,7 +30,7 @@ import {
 import { defaultValues, isSetOfTests, type ParamValues } from '../params'
 import type { ModelLabSource, PanelPatch } from '../source'
 import { describeThesis } from '../thesis-sentence'
-import { libraryModels, memberFor, memberKeyOfRun, initialPanels, panelAlerts, panelEvidence, panelToday } from './panels'
+import { memberFor, memberKeyOfRun, initialPanels, panelAlerts, panelEvidence, panelToday, scenarioLibrary, scenarioPanels, withFewAgreementDays, type PanelsScenario } from './panels'
 import { CREDIT_UNIT, quoteDraft } from './quote'
 import { buildResults, expired, resultsId, seedFor, withGaps, withUnprovenBenchmark, withoutBenchmarkSeries } from './sets'
 import { initialCandidates, lineageOf, pipelineOf, readinessChecks, sharedByOthers } from './admin'
@@ -48,9 +48,11 @@ export type FixtureState = Readonly<{
   data: 'fresh' | 'partial' | 'stale'
   /** The alerts inbox: a few, a busy two months, none, a failed read, or not served (404, as in production today). */
   alerts: AlertsScenario | 'none' | 'fail' | 'closed'
+  /** Panels unit: the panels screens (`fixtures/panels.ts`, "review scenarios"). */
+  panels: PanelsScenario
 }>
 
-export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some' }
+export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', panels: 'some' }
 
 const CHOICES = {
   role: ['investor', 'admin'],
@@ -60,6 +62,8 @@ const CHOICES = {
   run: ['ok', 'fail'],
   data: ['fresh', 'partial', 'stale'],
   alerts: ['some', 'many', 'none', 'fail', 'closed'],
+  // Panels unit.
+  panels: ['some', 'many', 'long', 'none', 'empty-library', 'fail', 'tabs-fail', 'few-days'],
 } as const
 
 export const FIXTURE_STATE_COOKIE = 'model_lab_preview'
@@ -403,13 +407,20 @@ export class FixtureSource implements ModelLabSource {
   }
 
   async listPanels(): Promise<readonly PanelSummary[]> {
+    // Panels unit: a failed list and the review scenarios.
+    if (this.state.panels === 'fail') throw new ModelLabError('upstream')
     // A panel combines tested theses: an account with none has no panel either.
     if (this.state.account === 'empty') return []
-    return this.world.panels
+    return scenarioPanels(this.state.panels, this.world.panels)
+  }
+
+  /** Panels unit: the tabs' reads fail in the `tabs-fail` scenario; the panel itself still reads. */
+  private panelTab(): void {
+    if (this.state.panels === 'tabs-fail') throw new ModelLabError('upstream')
   }
 
   private panel(id: string): PanelSummary {
-    const found = this.world.panels.find((p) => p.id === id)
+    const found = scenarioPanels(this.state.panels === 'many' || this.state.panels === 'long' ? this.state.panels : 'some', this.world.panels).find((p) => p.id === id)
     if (!found) throw new ModelLabError('not-found')
     return found
   }
@@ -461,19 +472,26 @@ export class FixtureSource implements ModelLabSource {
   }
 
   async panelToday(id: string): Promise<PanelToday> {
-    return panelToday(this.panel(id))
+    const panel = this.panel(id)
+    this.panelTab()
+    return panelToday(panel)
   }
 
   async panelEvidence(id: string): Promise<PanelEvidence> {
-    return panelEvidence(this.panel(id))
+    const panel = this.panel(id)
+    this.panelTab()
+    const evidence = panelEvidence(panel)
+    return this.state.panels === 'few-days' ? withFewAgreementDays(evidence) : evidence
   }
 
   async panelAlerts(id: string): Promise<PanelAlerts> {
-    return panelAlerts(this.panel(id))
+    const panel = this.panel(id)
+    this.panelTab()
+    return panelAlerts(panel)
   }
 
   async libraryModels(): Promise<readonly LibraryModel[]> {
-    return libraryModels()
+    return scenarioLibrary(this.state.panels, this.state.account === 'empty')
   }
 
   async listAlerts(): Promise<readonly AlertItem[]> {
