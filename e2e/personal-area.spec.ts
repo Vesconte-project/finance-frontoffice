@@ -182,7 +182,7 @@ test.describe('personal area, signed in', () => {
 
     // The sort control orders by a dimension, highest first, unscored last; List restores your order.
     await page.getByRole('radio', { name: 'Value' }).click()
-    const value = page.getByRole('columnheader', { name: 'Value' })
+    const value = page.getByRole('columnheader', { name: 'Value', exact: true })
     await expect(value).toHaveAttribute('aria-sort', 'descending')
     await expect(table.locator('[data-watchlist-row]').first()).toHaveAttribute('data-watchlist-row', 'QAK')
     await expect(table.locator('[data-watchlist-row]').last()).toHaveAttribute('data-watchlist-row', 'QAFAIL')
