@@ -4,6 +4,7 @@ import { buttonClass } from '@/components/ui/Button'
 import CatalogPrompt from '@/components/dashboard/CatalogPrompt'
 import FindCompanyButton from '@/components/dashboard/FindCompanyButton'
 import PersonalHead from '@/components/dashboard/PersonalHead'
+import WatchlistMatrix from '@/components/dashboard/WatchlistMatrix'
 import WatchlistProfiles from '@/components/dashboard/WatchlistProfiles'
 import styles from '@/components/dashboard/Personal.module.css'
 import { getViewerUserId } from '@/lib/auth'
@@ -12,7 +13,15 @@ import { getWatchlistWorkspace, type WatchlistWorkspace } from '@/lib/watchlist-
 
 export const dynamic = 'force-dynamic'
 
-export default async function WatchlistPage() {
+type SearchParams = Promise<Record<string, string | string[] | undefined>>
+
+/**
+ * `?view=matrix` draws the matrix direction instead of the profiles, for the
+ * founder's side-by-side review only (round 3, 2026-12-01). One of the two is
+ * removed once he picks; nothing links to the parameter.
+ */
+export default async function WatchlistPage({ searchParams }: { searchParams: SearchParams }) {
+  const matrix = (await searchParams).view === 'matrix'
   if (!(await getViewerUserId())) {
     const copy = stateCopy('watchlist.signed-out')
     return (
@@ -57,7 +66,7 @@ export default async function WatchlistPage() {
         <span className={styles.scale} data-score-scale="">Scores 0–100</span>
         <Link href="/product#methodology">Method</Link>
       </PersonalHead>
-      <WatchlistProfiles companies={companies} />
+      {matrix ? <WatchlistMatrix companies={companies} /> : <WatchlistProfiles companies={companies} />}
       {unavailable ? (
         <div className={styles.after}>
           <CatalogPrompt
