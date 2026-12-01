@@ -16,19 +16,25 @@ const capture = process.env.PLAYWRIGHT_CAPTURE === '1'
 const captureDir = process.env.STATES_CAPTURE_DIR || 'test-results/redesign-states'
 const captureLabel = process.env.STATES_CAPTURE_LABEL || 'after'
 
-function trackErrors(page: Page) {
+/**
+ * Console errors and page errors, minus Clerk's development-key warning. A test
+ * that drives a failure on purpose names the one server log `next dev` replays
+ * for it (`expected`); every other error still fails the test.
+ */
+function trackErrors(page: Page, expected: RegExp[] = []) {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => {
     if (message.type() !== 'error') return
     const text = message.text()
-    // Clerk's development instance warns about its keys in the console, and
-    // `next dev` replays the server's own logs (a failed summary logs one).
-    if (/clerk/i.test(text) || /\[stock-page\].*required summary unavailable/.test(text)) return
+    if (/clerk/i.test(text) || expected.some((pattern) => pattern.test(text))) return
     errors.push(text)
   })
   return errors
 }
+
+/** The summary failure `next dev` replays from the server for one ticker. */
+const summaryFailed = (ticker: string) => new RegExp(`^\\[stock-page\\] required summary unavailable[\\s\\S]*\\b${ticker}\\b`)
 
 for (const route of [
   { path: '/screener', title: 'Signals aren’t published yet', action: 'Open rankings' },
@@ -73,7 +79,7 @@ test('a ticker without published signals says so under the company header', asyn
 
 test('an unknown ticker fails closed with the inline error', async ({ page }) => {
   test.setTimeout(60_000)
-  const errors = trackErrors(page)
+  const errors = trackErrors(page, [summaryFailed('NOFIXTURE')])
   await page.goto('/stocks/NOFIXTURE')
   const panel = page.locator('[data-prompt-panel][data-surface="inline"][data-status="error"]')
   await expect(panel.getByRole('heading', { level: 3, name: 'NOFIXTURE didn’t load' })).toBeVisible()
@@ -84,15 +90,15 @@ test('an unknown ticker fails closed with the inline error', async ({ page }) =>
 
 test('a company page over its limit invites a free account, signed out', async ({ page }) => {
   test.setTimeout(60_000)
-  const errors = trackErrors(page)
+  const errors = trackErrors(page, [summaryFailed('QALIMIT')])
   await page.goto('/stocks/QALIMIT')
   const panel = page.locator('[data-prompt-panel][data-surface="inline"][data-status="invite"]')
   await expect(panel.getByRole('heading', { level: 3, name: 'Keep reading with an account' })).toBeVisible()
-  await expect(panel).toContainText('More company pages open in about 3 hours without one.')
+  await expect(panel).toContainText('More company pages open in about 3 hours without an account.')
   await expect(panel.getByRole('link', { name: 'Create account' })).toHaveAttribute('href', '/sign-up?redirect_url=%2Fstocks%2FQALIMIT')
   await expect(panel.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in?redirect_url=%2Fstocks%2FQALIMIT')
   await expect(panel.getByRole('button', { name: 'Try again' })).toHaveCount(0)
-  expect(errors.filter((error) => !/\[stock-page\].*required summary unavailable|429/.test(error))).toEqual([])
+  expect(errors).toEqual([])
 })
 
 test('company pages link to no Signals tab while Signals are unpublished', async ({ page }) => {

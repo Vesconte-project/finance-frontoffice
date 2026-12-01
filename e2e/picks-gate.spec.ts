@@ -28,12 +28,7 @@ for (const reading of READINGS) {
     expect(response?.status()).toBe(200)
     await page.waitForLoadState('networkidle')
 
-    const lockedBlock = page.locator('[data-picks-locked]')
-    if ((await lockedBlock.count()) === 0) {
-      test.skip(true, 'no gated ranking here; the fixture backend serves one with E2E_STUB_PICKS=ranked')
-    }
-
-    // What the reader sees.
+    // What the reader sees, whatever state the ranking is in.
     expect(await page.locator('main a[href^="/stocks/"]').count()).toBe(0)
 
     // What was actually sent. This is the assertion that matters.
@@ -43,43 +38,74 @@ for (const reading of READINGS) {
   })
 }
 
-test('the locked block advertises a count and Sign in to a signed-out reader, never a name', async ({ page }) => {
-  await page.goto('/picks/long-term')
-  await page.waitForLoadState('networkidle')
+/*
+ * Every state of a ranking, signed out, on the real route. The fixture backend decides
+ * which state each ranking is in:
+ * - default: no ranking summary, so every ranking failed to load;
+ * - E2E_STUB_PICKS=ranked: long term has 120 companies behind the gate, income has none
+ *   (no company qualified) and short term is missing (failed);
+ * - E2E_PLATFORM=1: rankings are read through the platform session, which refuses a
+ *   signed-out reader (401), so every ranking is the Pro-only state.
+ */
+type RankingState = 'failed' | 'empty' | 'locked-rows' | 'pro-only'
+const MODE = process.env.E2E_PLATFORM === '1' ? 'platform' : process.env.E2E_STUB_PICKS === 'ranked' ? 'ranked' : 'default'
+const STATES: Record<typeof MODE, Record<(typeof READINGS)[number], RankingState>> = {
+  default: { 'long-term': 'failed', income: 'failed', 'short-term': 'failed' },
+  ranked: { 'long-term': 'locked-rows', income: 'empty', 'short-term': 'failed' },
+  platform: { 'long-term': 'pro-only', income: 'pro-only', 'short-term': 'pro-only' },
+}
+const LABELS = { 'long-term': 'Long term', income: 'Income', 'short-term': 'Short term' } as const
 
-  const locked = page.getByRole('heading', { name: /companies ranked/i })
-  if ((await locked.count()) === 0) test.skip(true, 'no gated ranking; run with E2E_STUB_PICKS=ranked')
+for (const reading of READINGS) {
+  const state = STATES[MODE][reading]
+  test(`${reading} keeps its header, tabs and method around its ${state} state (${MODE} fixture)`, async ({ page }) => {
+    await page.goto(`/picks/${reading}`)
+    const label = LABELS[reading]
+    const signIn = `/sign-in?redirect_url=%2Fpicks%2F${reading}`
 
-  await expect(locked).toBeVisible()
-  const gate = page.locator('[data-picks-locked]')
-  await expect(gate.getByRole('link', { name: /see plans/i })).toHaveAttribute('href', '/pricing')
-  // Signed out, the second action is Sign in, back to this ranking.
-  await expect(gate.getByRole('link', { name: 'Sign in', exact: true })).toHaveAttribute('href', '/sign-in?redirect_url=%2Fpicks%2Flong-term')
-  await expect(gate.getByRole('link', { name: 'See weekly picks' })).toHaveCount(0)
-  // The ranking around the gate stays: its header, tabs, method and disclosure.
-  await expect(page.getByRole('heading', { level: 1, name: 'Long term' })).toBeVisible()
-  await expect(page.getByRole('link', { name: /This week/ })).toHaveAttribute('href', '/picks/weekly')
-  await expect(page.locator('[data-pick-disclosure]')).toContainText('not personal advice')
+    // The frame: the ranking's own h1, the tabs (this one current), its method and disclosure.
+    await expect(page.getByRole('heading', { level: 1, name: label })).toBeVisible()
+    const tabs = page.getByRole('navigation', { name: 'Rankings' })
+    await expect(tabs.getByRole('link')).toHaveCount(4)
+    await expect(tabs.getByRole('link', { name: label, exact: true })).toHaveAttribute('aria-current', 'page')
+    await expect(tabs.getByRole('link', { name: /This week/ })).toHaveAttribute('href', '/picks/weekly')
+    await expect(page.getByRole('heading', { level: 2, name: /How it.s read/ })).toBeVisible()
+    await expect(page.locator('[data-pick-disclosure]')).toContainText('not personal advice')
 
-  // The placeholder rows must be decorative: no ticker text, and hidden from AT.
-  const placeholders = page.locator('ul[aria-hidden="true"] li')
-  expect(await placeholders.count()).toBeGreaterThan(0)
-  for (const text of await placeholders.allInnerTexts()) {
-    expect(text.trim()).toMatch(/^\d*$/)
-  }
-})
+    // The state sits inline in the list's place; no state takes the whole page.
+    await expect(page.locator('[data-prompt-panel][data-surface="page"]')).toHaveCount(0)
+    const panel = page.locator('[data-prompt-panel][data-surface="inline"]')
+    await expect(panel).toHaveCount(1)
 
-test('a ranking where no company qualified is empty, and a missing one failed', async ({ page }) => {
-  test.skip(process.env.E2E_STUB_PICKS !== 'ranked', 'needs the fixture backend started with E2E_STUB_PICKS=ranked')
-  await page.goto('/picks/income')
-  const empty = page.locator('[data-prompt-panel][data-status="empty"]')
-  await expect(empty.getByRole('heading', { name: 'No companies qualified' })).toBeVisible()
-  await expect(empty.getByRole('link', { name: 'See weekly picks' })).toHaveAttribute('href', '/picks/weekly')
-  await page.goto('/picks/short-term')
-  const failed = page.locator('[data-prompt-panel][data-status="error"]')
-  await expect(failed.getByRole('heading', { name: 'Short term ranking didn’t load' })).toBeVisible()
-  await expect(failed.getByRole('button', { name: 'Try again' })).toBeVisible()
-})
+    if (state === 'failed') {
+      await expect(panel).toHaveAttribute('data-status', 'error')
+      await expect(panel.getByRole('heading', { level: 2, name: `${label} ranking didn’t load` })).toBeVisible()
+      await expect(panel.getByRole('button', { name: 'Try again' })).toBeVisible()
+    } else if (state === 'empty') {
+      await expect(panel).toHaveAttribute('data-status', 'empty')
+      await expect(panel).toContainText('Empty')
+      await expect(panel.getByRole('heading', { level: 2, name: 'No companies qualified' })).toBeVisible()
+      await expect(panel.getByRole('link', { name: 'See weekly picks' })).toHaveAttribute('href', '/picks/weekly')
+    } else if (state === 'locked-rows') {
+      const gate = page.locator('[data-picks-locked]')
+      await expect(panel).toHaveAttribute('data-status', 'locked')
+      await expect(gate.getByRole('heading', { level: 2, name: '120 companies ranked' })).toBeVisible()
+      await expect(gate.getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/pricing')
+      // Signed out, the second action is Sign in, back to this ranking.
+      await expect(gate.getByRole('link', { name: 'Sign in', exact: true })).toHaveAttribute('href', signIn)
+      await expect(gate.getByRole('link', { name: 'See weekly picks' })).toHaveCount(0)
+      // A count, and nothing drawn for the rows it stands for.
+      await expect(page.locator('main li[aria-hidden="true"], main [aria-hidden="true"] li')).toHaveCount(0)
+    } else {
+      const locked = page.locator('[data-picks-pro-only]')
+      await expect(panel).toHaveAttribute('data-status', 'locked')
+      await expect(locked.getByRole('heading', { level: 2, name: `${label} picks, in rank order` })).toBeVisible()
+      await expect(locked).toContainText('Weekly picks stay free.')
+      await expect(locked.getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/pricing')
+      await expect(locked.getByRole('link', { name: 'Sign in', exact: true })).toHaveAttribute('href', signIn)
+    }
+  })
+}
 
 test('the weekly ranking is public and never mislabels the market as a sector', async ({ page }) => {
   const response = await page.goto('/picks/weekly')

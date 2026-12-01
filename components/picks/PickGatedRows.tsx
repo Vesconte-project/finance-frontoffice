@@ -30,6 +30,7 @@ export default function PickGatedRows({
       <StatePrompt
         id={signedOut ? 'picks.locked-rows.signed-out' : 'picks.locked-rows'}
         params={{ count: totalRanked }}
+        headingLevel="h2"
         actions={(copy) => (
           <>
             <Link href="/pricing" data-analytics-id="picks_locked_pricing" className={buttonClass({ variant: 'primary', size: 'sm' })}>
