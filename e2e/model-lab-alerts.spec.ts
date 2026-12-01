@@ -56,6 +56,79 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
 })
 
+/*
+ * The review capture runs first, before the inbox tests below mark alerts read:
+ * the fixture world lives in the app server, so read state stays read for every
+ * later test on that server. Run after them, the capture found no "Mark read"
+ * button and waited on it until the suite's global timeout (CI, PR #156). The
+ * file runs in order in one worker, and so in one shard; a bounded action
+ * timeout turns any missing control into a prompt failure.
+ */
+test.describe.configure({ mode: 'default' })
+
+test.describe('review capture', () => {
+  test.use({ actionTimeout: 15_000 })
+
+  test('capture the alerts inbox in every state', async ({ page }) => {
+    test.skip(!capture, 'PLAYWRIGHT_CAPTURE=1 only')
+    test.setTimeout(3 * 60_000)
+    await scenario(page, 'some')
+    await page.goto('/models/alerts')
+    await expect(
+      page.getByRole('button', { name: 'Mark read' }).first(),
+      'the fixture inbox starts with unread alerts; a test that marks them read ran first on this server'
+    ).toBeVisible()
+    const screens: Array<{ name: string; alerts: Scenario }> = [
+      { name: 'populated', alerts: 'some' },
+      { name: 'many', alerts: 'many' },
+      { name: 'empty', alerts: 'none' },
+      { name: 'error', alerts: 'fail' },
+      { name: 'not-open', alerts: 'closed' },
+    ]
+    mkdirSync(captureDir, { recursive: true })
+    const words: Record<string, { page: number; main: number }> = {}
+    for (const screen of screens) {
+      await scenario(page, screen.alerts)
+      for (const [viewport, size] of Object.entries(VIEWPORTS)) {
+        for (const colorScheme of ['light', 'dark'] as const) {
+          await page.setViewportSize(size)
+          await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+          await page.goto('/models/alerts')
+          await page.waitForLoadState('networkidle')
+          // The fixture-only "States" switcher is a review tool, not part of the page.
+          await page.addStyleTag({ content: '.fixed.bottom-4.right-4 { display: none !important; }' })
+          const file = `${captureDir}/${screen.name}-${viewport}-${colorScheme}`
+          await page.screenshot({ path: `${file}.png` })
+          await page.screenshot({ path: `${file}-full.png`, fullPage: true })
+          if (colorScheme === 'light') words[`${screen.name}-${viewport}`] = await visibleWords(page)
+        }
+      }
+    }
+    // A chosen source, and the dialog when marking read fails, in both themes at both widths.
+    await scenario(page, 'some')
+    for (const [viewport, size] of Object.entries(VIEWPORTS)) {
+      for (const colorScheme of ['light', 'dark'] as const) {
+        await page.setViewportSize(size)
+        await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+        await page.goto('/models/alerts')
+        await page.waitForLoadState('networkidle')
+        await page.addStyleTag({ content: '.fixed.bottom-4.right-4 { display: none !important; }' })
+        await page.getByRole('complementary', { name: 'Sources' }).getByRole('button', { name: /Winners keep winning/ }).click()
+        await page.getByRole('button', { name: /^Remove filter/ }).waitFor()
+        await page.screenshot({ path: `${captureDir}/filter-${viewport}-${colorScheme}.png` })
+        await page.getByRole('button', { name: /^Remove filter/ }).click()
+        await page.route('**/api/model-lab/alerts/read', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }))
+        await page.getByRole('button', { name: 'Mark read' }).first().click()
+        await page.getByRole('dialog').waitFor()
+        await page.waitForTimeout(400)
+        await page.screenshot({ path: `${captureDir}/dialog-${viewport}-${colorScheme}.png` })
+        await page.unroute('**/api/model-lab/alerts/read')
+      }
+    }
+    writeFileSync(`${captureDir}/words.json`, `${JSON.stringify(words, null, 2)}\n`)
+  })
+})
+
 test.describe('the inbox', () => {
   // The fixture world is shared by the run: the test that marks alerts read goes last.
   test.describe.configure({ mode: 'serial' })
@@ -221,60 +294,4 @@ test.describe('the inbox', () => {
     await expect(page.getByRole('button', { name: 'Mark read' })).toHaveCount(0)
     await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link', { name: 'Alerts', exact: true })).toBeVisible()
   })
-})
-
-test('capture the alerts inbox in every state', async ({ page }) => {
-  test.skip(!capture, 'PLAYWRIGHT_CAPTURE=1 only')
-  // A local review tool: in CI it ran until the suite's 10-minute global timeout.
-  test.skip(Boolean(process.env.CI), 'review capture; run it locally')
-  // Before anything marks an alert read; run it alone: `-g capture`.
-  test.setTimeout(10 * 60_000)
-  const screens: Array<{ name: string; alerts: Scenario }> = [
-    { name: 'populated', alerts: 'some' },
-    { name: 'many', alerts: 'many' },
-    { name: 'empty', alerts: 'none' },
-    { name: 'error', alerts: 'fail' },
-    { name: 'not-open', alerts: 'closed' },
-  ]
-  mkdirSync(captureDir, { recursive: true })
-  const words: Record<string, { page: number; main: number }> = {}
-  for (const screen of screens) {
-    await scenario(page, screen.alerts)
-    for (const [viewport, size] of Object.entries(VIEWPORTS)) {
-      for (const colorScheme of ['light', 'dark'] as const) {
-        await page.setViewportSize(size)
-        await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
-        await page.goto('/models/alerts')
-        await page.waitForLoadState('networkidle')
-        // The fixture-only "States" switcher is a review tool, not part of the page.
-        await page.addStyleTag({ content: '.fixed.bottom-4.right-4 { display: none !important; }' })
-        const file = `${captureDir}/${screen.name}-${viewport}-${colorScheme}`
-        await page.screenshot({ path: `${file}.png` })
-        await page.screenshot({ path: `${file}-full.png`, fullPage: true })
-        if (colorScheme === 'light') words[`${screen.name}-${viewport}`] = await visibleWords(page)
-      }
-    }
-  }
-  // A chosen source, and the dialog when marking read fails, in both themes at both widths.
-  await scenario(page, 'some')
-  for (const [viewport, size] of Object.entries(VIEWPORTS)) {
-    for (const colorScheme of ['light', 'dark'] as const) {
-      await page.setViewportSize(size)
-      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
-      await page.goto('/models/alerts')
-      await page.waitForLoadState('networkidle')
-      await page.addStyleTag({ content: '.fixed.bottom-4.right-4 { display: none !important; }' })
-      await page.getByRole('complementary', { name: 'Sources' }).getByRole('button', { name: /Winners keep winning/ }).click()
-      await page.getByRole('button', { name: /^Remove filter/ }).waitFor()
-      await page.screenshot({ path: `${captureDir}/filter-${viewport}-${colorScheme}.png` })
-      await page.getByRole('button', { name: /^Remove filter/ }).click()
-      await page.route('**/api/model-lab/alerts/read', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }))
-      await page.getByRole('button', { name: 'Mark read' }).first().click()
-      await page.getByRole('dialog').waitFor()
-      await page.waitForTimeout(400)
-      await page.screenshot({ path: `${captureDir}/dialog-${viewport}-${colorScheme}.png` })
-      await page.unroute('**/api/model-lab/alerts/read')
-    }
-  }
-  writeFileSync(`${captureDir}/words.json`, `${JSON.stringify(words, null, 2)}\n`)
 })

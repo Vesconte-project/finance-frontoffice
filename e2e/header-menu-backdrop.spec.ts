@@ -13,8 +13,12 @@ import { createClerkClient } from '@clerk/backend'
  * PLAYWRIGHT_CAPTURE=1 writes screenshots to
  * test-results/header-menu-backdrop/<BACKDROP_CAPTURE_PHASE>;
  * BACKDROP_CAPTURE_PHASE=before captures the base without asserting the backdrop.
+ * BACKDROP_MEASURE=1 also runs the frame-cost benchmark (about 3 minutes); CI
+ * leaves it out, because its runners composite in software and the numbers
+ * only mean something on the machine that measures them.
  */
 const capture = process.env.PLAYWRIGHT_CAPTURE === '1'
+const measure = process.env.BACKDROP_MEASURE === '1'
 const phase = process.env.BACKDROP_CAPTURE_PHASE || 'after'
 const after = phase === 'after'
 const directory = join(process.cwd(), 'test-results', 'header-menu-backdrop', phase)
@@ -327,7 +331,7 @@ test.describe('signed out', () => {
   ] as const
   for (const target of COST_PAGES) {
     test(`backdrop cost, ${target.name}`, async ({ page }) => {
-      test.skip(!capture, 'Capture only.')
+      test.skip(!measure, 'Benchmark: BACKDROP_MEASURE=1 only.')
       test.setTimeout(240_000)
       await page.addInitScript(() => {
         const w = window as unknown as { __canvasDraws: number }
