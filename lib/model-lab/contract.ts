@@ -454,17 +454,23 @@ export type ModelLabErrorCode =
   | 'failed-verification'
   | 'upstream'
 
+/**
+ * One line per error code, for the places that say it inline right after a
+ * reader's action (saving a note, a watch setting, a quote, a run, a candidate).
+ * The reader's words: no "we", no apology, no internal terms. Page and block
+ * states use the PromptPanel catalog instead (`lib/state-copy.ts`, `lab.error.*`).
+ */
 export const MODEL_LAB_ERROR_MESSAGES: Readonly<Record<ModelLabErrorCode, string>> = {
-  unauthenticated: 'Sign in to use the Model Lab.',
-  forbidden: 'Your account does not have access to this.',
-  'not-found': 'We could not find that.',
-  conflict: 'That changed while you were looking. Reload and try again.',
+  unauthenticated: 'Sign in to use Model Lab.',
+  forbidden: 'Your account can’t do this.',
+  'not-found': 'Not found in your Model Lab.',
+  conflict: 'This changed since you opened it. Reload and try again.',
   invalid: 'Check what you entered and try again.',
-  quota: 'You have reached your limit for this period.',
-  'rate-limited': 'Too many requests. Try again in a moment.',
-  unavailable: 'The Model Lab is not available right now.',
-  'failed-verification': 'The stored results of this test failed verification. Trying again will not change this.',
-  upstream: 'Something went wrong on our side. Try again.',
+  quota: 'Your test allowance is used up for this period.',
+  'rate-limited': 'Too many requests at once. Try again in a moment.',
+  unavailable: 'Model Lab didn’t respond. Try again in a moment.',
+  'failed-verification': 'These results failed verification. Trying again won’t change them.',
+  upstream: 'That didn’t go through. Try again.',
 }
 
 export class ModelLabError extends Error {
