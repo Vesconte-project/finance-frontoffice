@@ -152,9 +152,10 @@ test('a result without proof of every benchmark day opens on returns and says wh
 test('results that failed verification say so and offer no retry', async ({ page }) => {
   await openQuietTests(page)
   await page.getByRole('link', { name: 'Set of variants of 5' }).click()
-  const alert = page.getByRole('alert').filter({ hasText: 'These results cannot be shown' })
-  await expect(alert).toContainText('Trying again will not change this.')
-  await expect(alert.getByRole('link', { name: 'All theses' })).toBeVisible()
+  const panel = page.locator('[data-prompt-panel][data-status="error"]')
+  await expect(panel.getByRole('heading', { name: 'These results failed verification', level: 1 })).toBeVisible()
+  await expect(panel).toContainText('Trying again won’t change them.')
+  await expect(panel.getByRole('link', { name: 'All theses' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0)
 })
 
@@ -202,7 +203,7 @@ test('compare puts two theses side by side', async ({ page }) => {
 
 test('admin tools are closed to customers, and admins share and select candidates', async ({ page }) => {
   await page.goto('/models/admin')
-  await expect(page.getByText('Not available on your account')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Not open to your account' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Admin' })).toHaveCount(0)
   await page.goto('/models')
   await page.getByRole('region', { name: 'Theses you follow' }).locator('a[href^="/models/theses/"]').first().click()
