@@ -1,4 +1,4 @@
-import { SCORECARD_AXIS_ORDER, type ScorecardAxisKey } from '@/lib/scorecard-types'
+import { SCORECARD_AXIS_LABELS, SCORECARD_AXIS_ORDER, type ScorecardAxisKey } from '@/lib/scorecard-types'
 import styles from './Watchlist.module.css'
 
 const CENTER = 50
@@ -22,15 +22,18 @@ function wedge(radius: number, start: number, end: number) {
  * A company's five scores as one shape: five petals clockwise from Value at
  * the top, each as long as its score, inside a ring at 100. The same geometry
  * as the disc on a company page, drawn in ink alone, with no grade. A dimension
- * without a score is an empty dashed petal. The sorted dimension is drawn darker.
+ * without a score is an empty dashed petal. The sorted dimension is drawn darker;
+ * the dimension under the reader's pointer is lit.
  */
 export default function ScoreRose({
   scores,
   emphasis,
+  lit,
   size = 48,
 }: {
   scores: Readonly<Record<ScorecardAxisKey, number | null>> | null
   emphasis?: ScorecardAxisKey | null
+  lit?: ScorecardAxisKey | null
   size?: number
 }) {
   return (
@@ -43,7 +46,16 @@ export default function ScoreRose({
             const end = (index + 1) * SLICE - GAP / 2
             const score = scores[key]
             if (score === null) {
-              return <path key={key} d={wedge(MISSING, start + 4, end - 4)} className={styles.roseMissing} data-petal={key} data-missing="" />
+              return (
+                <path
+                  key={key}
+                  d={wedge(MISSING, start + 4, end - 4)}
+                  className={styles.roseMissing}
+                  data-petal={key}
+                  data-missing=""
+                  data-lit={lit === key ? 'true' : undefined}
+                />
+              )
             }
             const radius = INNER + ((OUTER - INNER) * score) / 100
             return (
@@ -53,11 +65,42 @@ export default function ScoreRose({
                 className={styles.petal}
                 data-petal={key}
                 data-emphasis={emphasis === key ? 'true' : undefined}
+                data-lit={lit === key ? 'true' : undefined}
                 style={{ animationDelay: `${index * 36}ms` }}
               />
             )
           })
         : null}
+    </svg>
+  )
+}
+
+const KEY_LABEL = 60
+
+/**
+ * The key to every rose: five equal petals, each with its dimension's initial
+ * where its petal sits. The dimension under the pointer, or the sorted one, is
+ * lit, matching the column. Hidden from assistive technology: the column
+ * header names the five dimensions in words.
+ */
+export function RoseKey({ lit, emphasis, size = 52 }: { lit: ScorecardAxisKey | null; emphasis: ScorecardAxisKey | null; size?: number }) {
+  return (
+    <svg viewBox="-14 -14 128 128" width={size} height={size} className={styles.roseKey} aria-hidden="true" data-rose-key="">
+      <circle cx={CENTER} cy={CENTER} r={OUTER} className={styles.roseRing} />
+      {SCORECARD_AXIS_ORDER.map((key, index) => {
+        const start = index * SLICE + GAP / 2
+        const end = (index + 1) * SLICE - GAP / 2
+        const [x, y] = point(KEY_LABEL, index * SLICE + SLICE / 2).split(' ')
+        const on = (lit ?? emphasis) === key
+        return (
+          <g key={key} data-key-petal={key} data-lit={on ? 'true' : undefined}>
+            <path d={wedge(OUTER - 8, start, end)} className={styles.keyPetal} />
+            <text x={x} y={y} className={styles.keyLetter} textAnchor="middle" dominantBaseline="central">
+              {SCORECARD_AXIS_LABELS[key].charAt(0)}
+            </text>
+          </g>
+        )
+      })}
     </svg>
   )
 }

@@ -150,7 +150,13 @@ test.describe('personal area, signed in', () => {
     await expect(qas.locator('[data-axis]')).toHaveText(['38', '81', '74', '—', '88'])
     await expect(qas.locator('[data-axis="income"]')).toHaveAttribute('aria-label', 'Income: no score')
     await expect(qas.locator('[data-as-of]')).toHaveText(/^Nov 27/)
-    await expect(qas.getByRole('link', { name: /QAS/ })).toHaveAttribute('href', '/stocks/QAS')
+    await expect(qas.getByRole('link', { name: /^QAS Qa Short/ })).toHaveAttribute('href', '/stocks/QAS')
+    // Each row also opens the company's research tabs.
+    await expect(qas.locator('[data-research-links] a')).toHaveText(['Fundamentals', 'Financials', 'Valuation'])
+    await expect(qas.getByRole('link', { name: 'QAS Valuation' })).toHaveAttribute('href', '/stocks/QAS/valuation')
+    // One key names the petals of every rose.
+    await expect(page.locator('[data-rose-key] [data-key-petal]')).toHaveCount(5)
+    await expect(page.getByRole('columnheader', { name: /^Profile: Value, Potential, Health, Income, Momentum/ })).toBeAttached()
 
     // Coverage stays explicit row by row and never falls back to sample scores.
     await expect(table.locator('[data-watchlist-row="QANEW"] [data-row-state]')).toHaveText('Being built')
@@ -163,8 +169,16 @@ test.describe('personal area, signed in', () => {
     const strip = (key: string) => page.locator(`[data-strip="${key}"]`)
     await expect(strip('value').locator('[data-strip-count]')).toHaveText('4/6')
     await expect(strip('income').locator('[data-strip-count]')).toHaveText('3/6')
-    // With nothing picked, the first company of the order is lit.
-    await expect(strip('value').locator('[data-marker]')).toHaveAttribute('data-marker', 'QAS')
+    // With nothing picked, nothing is lit: each strip shows the list's median.
+    await expect(table.locator('[data-watchlist-row][data-active]')).toHaveCount(0)
+    await expect(page.locator('[data-watchlist-strips] [data-marker]')).toHaveCount(0)
+    await expect(strip('value').locator('[data-median]')).toHaveAttribute('data-median', '68')
+    await expect(strip('value').getByRole('img')).toHaveAccessibleName(/median 68/)
+    // Pointing at a column lights its petal in the key and in every rose.
+    await table.locator('[data-watchlist-row="QAM"] [data-axis="health"]').hover()
+    await expect(page.locator('[data-rose-key] [data-key-petal="health"]')).toHaveAttribute('data-lit', 'true')
+    await expect(table.locator('[data-watchlist-row="QAS"] [data-petal="health"]')).toHaveAttribute('data-lit', 'true')
+    await page.mouse.move(0, 0)
 
     // The sort control orders by a dimension, highest first, unscored last; List restores your order.
     await page.getByRole('radio', { name: 'Value' }).click()
@@ -172,19 +186,24 @@ test.describe('personal area, signed in', () => {
     await expect(value).toHaveAttribute('aria-sort', 'descending')
     await expect(table.locator('[data-watchlist-row]').first()).toHaveAttribute('data-watchlist-row', 'QAK')
     await expect(table.locator('[data-watchlist-row]').last()).toHaveAttribute('data-watchlist-row', 'QAFAIL')
-    await expect(strip('value').locator('[data-marker]')).toHaveAttribute('data-marker', 'QAK')
+    await expect(page.locator('[data-rose-key] [data-key-petal="value"]')).toHaveAttribute('data-lit', 'true')
 
     // Pointing at a row or focusing it lights it in the strips; pressing its rose keeps it lit.
     await table.locator('[data-watchlist-row="QAM"]').hover()
     await expect(table.locator('[data-watchlist-row="QAM"]')).toHaveAttribute('data-active', 'true')
     await expect(strip('health').locator('[data-marker]')).toHaveAttribute('data-marker', 'QAM')
+    // The lit company's place sits beside its dot and in the strip's name.
+    await expect(strip('value').locator('[data-place]')).toHaveText('3rd of 4')
+    await expect(strip('value').getByRole('img')).toHaveAccessibleName(/QAM 64, 3rd of 4/)
     await page.getByRole('button', { name: 'Highlight QAS' }).click()
     await page.mouse.move(0, 0)
     await expect(page.getByRole('button', { name: 'Highlight QAS' })).toHaveAttribute('aria-pressed', 'true')
     await expect(strip('value').locator('[data-marker]')).toHaveAttribute('data-marker', 'QAS')
-    // QAS has no Income score: the strip marks it without placing it.
-    await expect(strip('income').locator('[data-marker-missing]')).toBeVisible()
-    await table.locator('[data-watchlist-row="QAL"] a').focus()
+    // QAS has no Income score: the strip names it with "—" and keeps it off the scale.
+    await expect(strip('income').locator('[data-strip-missing]')).toHaveText('QAS —')
+    await expect(strip('income').locator('[data-marker]')).toHaveCount(0)
+    await expect(strip('income').getByRole('img')).toHaveAccessibleName(/QAS no score/)
+    await table.locator('[data-watchlist-row="QAL"] a').first().focus()
     await expect(strip('value').locator('[data-marker]')).toHaveAttribute('data-marker', 'QAL')
     // A tick in a strip lights its row.
     await strip('momentum').locator('[data-tick="QAK"]').hover()
@@ -198,6 +217,12 @@ test.describe('personal area, signed in', () => {
       await page.setViewportSize(size)
       expect(await sidewaysOverflow(page), `watchlist overflows at ${size.width}px`).toBeLessThanOrEqual(0)
     }
+    // On a phone the strips come before the rows.
+    await page.setViewportSize(VIEWPORTS.mobile)
+    const stripsBox = await page.locator('[data-watchlist-strips]').boundingBox()
+    const firstRowBox = await table.locator('[data-watchlist-row]').first().boundingBox()
+    expect(stripsBox && firstRowBox && stripsBox.y < firstRowBox.y, 'strips above the rows at 390px').toBe(true)
+    await page.setViewportSize(VIEWPORTS.desktop)
 
     // The matrix review view (?view=matrix): same rows, and it fits a phone too.
     await page.goto('/dashboard/watchlist?view=matrix')

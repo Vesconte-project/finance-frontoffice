@@ -98,3 +98,9 @@ export function ordinal(value: number): string {
   const suffix = { 1: 'st', 2: 'nd', 3: 'rd' }[value % 10] ?? 'th'
   return `${value}${suffix}`
 }
+
+/** A company's place on one dimension among the companies scored there: "3rd of 11". */
+export function placeText(summary: DimensionSummary, ticker: string): string | null {
+  const rank = rankOf(summary, ticker)
+  return rank === null ? null : `${ordinal(rank)} of ${summary.points.length}`
+}

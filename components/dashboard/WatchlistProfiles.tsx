@@ -4,14 +4,13 @@ import { useMemo, useState, type CSSProperties } from 'react'
 import Link from 'next/link'
 import { SCORECARD_AXIS_LABELS, SCORECARD_AXIS_ORDER, type ScorecardAxisKey } from '@/lib/scorecard-types'
 import type { WatchlistCompany } from '@/lib/watchlist-workspace'
-import ScoreRose from './ScoreRose'
+import ScoreRose, { RoseKey } from './ScoreRose'
 import WatchlistSort from './WatchlistSort'
 import { formatDay } from './dates'
 import {
   axisHint,
   axisScore,
-  ordinal,
-  rankOf,
+  placeText,
   sortCompanies,
   summarizeDimension,
   type DimensionSummary,
@@ -26,6 +25,20 @@ const ROW_STATE: Record<Exclude<WatchlistCompany['state'], 'scored'>, string> = 
   unavailable: 'Unavailable',
 }
 
+/** A company's research tabs, beside its overview. */
+const RESEARCH_TABS = [
+  { slug: 'fundamentals', label: 'Fundamentals' },
+  { slug: 'financials', label: 'Financials' },
+  { slug: 'valuation', label: 'Valuation' },
+] as const
+
+const ROSE_ORDER = `${SCORECARD_AXIS_ORDER.map((key) => SCORECARD_AXIS_LABELS[key]).join(', ')}, clockwise from the top`
+
+function stockHref(ticker: string, slug?: string) {
+  const base = `/stocks/${encodeURIComponent(ticker)}`
+  return slug ? `${base}/${slug}` : base
+}
+
 function scoresOf(company: WatchlistCompany): Record<ScorecardAxisKey, number | null> | null {
   if (company.state !== 'scored') return null
   return Object.fromEntries(SCORECARD_AXIS_ORDER.map((key) => [key, axisScore(company, key)])) as Record<ScorecardAxisKey, number | null>
@@ -33,19 +46,27 @@ function scoresOf(company: WatchlistCompany): Record<ScorecardAxisKey, number | 
 
 /**
  * The watchlist as profiles: each company's five scores as a rose beside the
- * numbers, and beside the list, where your companies sit on each dimension.
+ * numbers, and with the list, where your companies sit on each dimension.
  * Pointing at or focusing a company lights it in both; pressing its rose keeps
- * it lit. With nothing picked, the first company of the current order is lit.
+ * it lit. With nothing picked, nothing is lit and each strip shows its median.
+ * Pointing at a dimension (a column or a strip) lights its petal in every rose
+ * and in the key.
+ *
+ * Keyboard: the rows are the path. Each row's link and rose button light the
+ * company in the strips; the strip ticks are pointer shortcuts only, hidden
+ * from assistive technology, and each strip's accessible name carries its
+ * range, median and the lit company's place.
  */
 export default function WatchlistProfiles({ companies }: { companies: WatchlistCompany[] }) {
   const [sort, setSort] = useState<SortKey>('list')
   const [hovered, setHovered] = useState<string | null>(null)
   const [pinned, setPinned] = useState<string | null>(null)
+  const [axis, setAxis] = useState<ScorecardAxisKey | null>(null)
   const sorted = useMemo(() => sortCompanies(companies, sort), [companies, sort])
   const summaries = useMemo(() => SCORECARD_AXIS_ORDER.map((key) => summarizeDimension(companies, key)), [companies])
-  const lead = sorted.find((company) => company.state === 'scored')?.ticker ?? null
-  const active = hovered ?? pinned ?? lead
+  const active = hovered ?? pinned
   const emphasis = sort === 'list' ? null : sort
+  const strong = axis ?? emphasis
 
   return (
     <div className={styles.profiles} data-watchlist-view="profiles">
@@ -58,11 +79,16 @@ export default function WatchlistProfiles({ companies }: { companies: WatchlistC
             aria-rowcount={companies.length + 1}
             className={styles.list}
             data-watchlist-table=""
-            onPointerLeave={() => setHovered(null)}
+            onPointerLeave={() => {
+              setHovered(null)
+              setAxis(null)
+            }}
           >
             <div role="rowgroup">
               <div role="row" className={styles.listHead}>
-                <span role="columnheader" className={styles.srOnly}>Profile</span>
+                <span role="columnheader" className={styles.headProfile} aria-label={`Profile: ${ROSE_ORDER}`}>
+                  <RoseKey lit={axis} emphasis={emphasis} />
+                </span>
                 <span role="columnheader" className={styles.headCompany}>Company</span>
                 {SCORECARD_AXIS_ORDER.map((key) => (
                   <span
@@ -71,6 +97,8 @@ export default function WatchlistProfiles({ companies }: { companies: WatchlistC
                     aria-sort={sort === key ? 'descending' : 'none'}
                     className={styles.headAxis}
                     data-sorted={sort === key ? 'true' : undefined}
+                    data-lit={axis === key ? 'true' : undefined}
+                    onPointerEnter={() => setAxis(key)}
                   >
                     {SCORECARD_AXIS_LABELS[key]}
                   </span>
@@ -85,16 +113,26 @@ export default function WatchlistProfiles({ companies }: { companies: WatchlistC
                   company={company}
                   index={index}
                   emphasis={emphasis}
+                  strong={strong}
+                  lit={axis}
                   active={active === company.ticker}
                   pinned={pinned === company.ticker}
                   onHover={setHovered}
+                  onAxis={setAxis}
                   onPin={(ticker) => setPinned((current) => (current === ticker ? null : ticker))}
                 />
               ))}
             </div>
           </div>
         </div>
-        <ListStrips summaries={summaries} active={active} sort={sort} onActive={setHovered} />
+        <ListStrips
+          summaries={summaries}
+          active={active}
+          sort={sort}
+          lit={axis}
+          onActive={setHovered}
+          onAxis={setAxis}
+        />
       </div>
     </div>
   )
@@ -104,17 +142,23 @@ function ProfileRow({
   company,
   index,
   emphasis,
+  strong,
+  lit,
   active,
   pinned,
   onHover,
+  onAxis,
   onPin,
 }: {
   company: WatchlistCompany
   index: number
   emphasis: ScorecardAxisKey | null
+  strong: ScorecardAxisKey | null
+  lit: ScorecardAxisKey | null
   active: boolean
   pinned: boolean
   onHover: (ticker: string | null) => void
+  onAxis: (key: ScorecardAxisKey | null) => void
   onPin: (ticker: string) => void
 }) {
   const { ticker, name, scorecard, state } = company
@@ -133,7 +177,7 @@ function ProfileRow({
       onFocus={() => onHover(ticker)}
       onBlur={() => onHover(null)}
     >
-      <span role="cell" className={styles.roseCell}>
+      <span role="cell" className={styles.roseCell} onPointerEnter={() => onAxis(null)}>
         {scores ? (
           <button
             type="button"
@@ -142,17 +186,30 @@ function ProfileRow({
             aria-label={`Highlight ${ticker}`}
             onClick={() => onPin(ticker)}
           >
-            <ScoreRose scores={scores} emphasis={emphasis} size={50} />
+            <ScoreRose scores={scores} emphasis={strong} lit={lit} size={50} />
           </button>
         ) : (
           <ScoreRose scores={null} size={50} />
         )}
       </span>
-      <span role="rowheader" className={styles.identity}>
-        <Link prefetch={false} href={`/stocks/${encodeURIComponent(ticker)}`} className={styles.identityLink}>
+      <span role="rowheader" className={styles.identity} onPointerEnter={() => onAxis(null)}>
+        <Link prefetch={false} href={stockHref(ticker)} className={styles.identityLink}>
           <span className={styles.ticker}>{ticker}</span>
           {name ? <span className={styles.name} title={name}>{name}</span> : null}
         </Link>
+        <span className={styles.tabs} data-research-links="">
+          {RESEARCH_TABS.map((tab) => (
+            <Link
+              key={tab.slug}
+              prefetch={false}
+              href={stockHref(ticker, tab.slug)}
+              className={styles.tabLink}
+              aria-label={`${ticker} ${tab.label}`}
+            >
+              {tab.label}
+            </Link>
+          ))}
+        </span>
       </span>
       {SCORECARD_AXIS_ORDER.map((key) => {
         const score = axisScore(company, key)
@@ -165,8 +222,10 @@ function ProfileRow({
             data-axis={key}
             data-label={label}
             data-sorted={emphasis === key ? 'true' : undefined}
+            data-lit={lit === key ? 'true' : undefined}
             aria-label={score === null ? `${label}: no score` : undefined}
             title={score === null ? axisHint(company, key) ?? undefined : undefined}
+            onPointerEnter={() => onAxis(key)}
           >
             {score === null ? <span className={styles.missing}>—</span> : <span className={styles.value}>{Math.round(score)}</span>}
             {score === null ? null : (
@@ -175,7 +234,7 @@ function ProfileRow({
           </span>
         )
       })}
-      <span role="cell" className={styles.date}>
+      <span role="cell" className={styles.date} onPointerEnter={() => onAxis(null)}>
         {state === 'scored' ? (
           asOf ? <time dateTime={scorecard?.asOf ?? undefined} data-as-of="">{asOf}</time> : null
         ) : (
@@ -186,20 +245,37 @@ function ProfileRow({
   )
 }
 
-/** Each dimension across the list: its range, every company as a tick, the lowest and highest named at the ends. */
+/**
+ * Each dimension across the list: its range, every company as a tick, the
+ * median, and the lowest and highest named at the ends. A lit company is an
+ * accent dot with its score and place; without a score there it is named in
+ * the strip head with "—" and kept off the scale.
+ */
 function ListStrips({
   summaries,
   active,
   sort,
+  lit,
   onActive,
+  onAxis,
 }: {
   summaries: DimensionSummary[]
   active: string | null
   sort: SortKey
+  lit: ScorecardAxisKey | null
   onActive: (ticker: string | null) => void
+  onAxis: (key: ScorecardAxisKey | null) => void
 }) {
   return (
-    <aside className={styles.panel} aria-labelledby="watchlist-strips" data-watchlist-strips="" onPointerLeave={() => onActive(null)}>
+    <aside
+      className={styles.panel}
+      aria-labelledby="watchlist-strips"
+      data-watchlist-strips=""
+      onPointerLeave={() => {
+        onActive(null)
+        onAxis(null)
+      }}
+    >
       <div className={styles.panelHead}>
         <h2 id="watchlist-strips" className={styles.panelTitle}>Your list</h2>
         <p className={styles.legend} aria-hidden="true">
@@ -209,6 +285,10 @@ function ListStrips({
               {active}
             </span>
           ) : null}
+          <span className={styles.legendItem}>
+            <span className={styles.keyMedian} />
+            Median
+          </span>
           <span className={styles.legendItem}>
             <span className={styles.keyBand} />
             Range
@@ -221,7 +301,15 @@ function ListStrips({
       </div>
       <ul className={styles.strips}>
         {summaries.map((summary) => (
-          <Strip key={summary.key} summary={summary} active={active} sorted={sort === summary.key} onActive={onActive} />
+          <Strip
+            key={summary.key}
+            summary={summary}
+            active={active}
+            sorted={sort === summary.key}
+            lit={lit === summary.key}
+            onActive={onActive}
+            onAxis={onAxis}
+          />
         ))}
       </ul>
       <div className={styles.stripScale} aria-hidden="true">
@@ -237,34 +325,59 @@ function ListStrips({
   )
 }
 
+/** Where a label beside a mark at this position should hang so it stays inside the strip. */
+function edgeOf(score: number): 'start' | 'end' | undefined {
+  if (score < 20) return 'start'
+  if (score > 80) return 'end'
+  return undefined
+}
+
 function Strip({
   summary,
   active,
   sorted,
+  lit,
   onActive,
+  onAxis,
 }: {
   summary: DimensionSummary
   active: string | null
   sorted: boolean
+  lit: boolean
   onActive: (ticker: string | null) => void
+  onAxis: (key: ScorecardAxisKey | null) => void
 }) {
   const label = SCORECARD_AXIS_LABELS[summary.key]
-  const { low, high, points, total } = summary
+  const { low, high, points, total, median } = summary
   const current = active ? points.find((point) => point.ticker === active) ?? null : null
-  const rank = active && current ? rankOf(summary, active) : null
+  const place = current ? placeText(summary, current.ticker) : null
+  const missing = active !== null && current === null
   const description = high && low
     ? [
         `${label}, ${points.length} of ${total} scored`,
+        median !== null ? `median ${Math.round(median)}` : null,
         `lowest ${low.ticker} ${Math.round(low.score)}`,
         `highest ${high.ticker} ${Math.round(high.score)}`,
-        current && rank ? `${current.ticker} ${Math.round(current.score)}, ${ordinal(rank)}` : null,
+        current ? `${current.ticker} ${Math.round(current.score)}, ${place}` : null,
+        missing ? `${active} no score` : null,
       ].filter(Boolean).join(', ')
     : `${label}, none of ${total} scored`
   const showLow = low && high && low.ticker !== high.ticker
   return (
-    <li className={styles.strip} data-strip={summary.key} data-sorted={sorted ? 'true' : undefined}>
+    <li
+      className={styles.strip}
+      data-strip={summary.key}
+      data-sorted={sorted ? 'true' : undefined}
+      data-lit={lit ? 'true' : undefined}
+      onPointerEnter={() => onAxis(summary.key)}
+    >
       <div className={styles.stripHead}>
         <span className={styles.stripName}>{label}</span>
+        {missing ? (
+          <span className={styles.stripMissing} data-strip-missing="">
+            {active} <b>—</b>
+          </span>
+        ) : null}
         <span className={styles.stripCount} data-strip-count="">{points.length}/{total}</span>
       </div>
       <div className={styles.stripBody}>
@@ -275,7 +388,7 @@ function Strip({
             </>
           ) : null}
         </span>
-        <div className={styles.plot} role="img" aria-label={description}>
+        <div className={styles.plot} role="img" aria-label={description} data-has-marker={current ? 'true' : undefined}>
           <span className={styles.track} />
           {high && low ? (
             <span className={styles.band} style={{ '--from': `${low.score}%`, '--to': `${high.score}%` } as CSSProperties} />
@@ -284,19 +397,36 @@ function Strip({
             <span
               key={point.ticker}
               className={styles.tick}
+              aria-hidden="true"
               data-tick={point.ticker}
               data-active={point.ticker === active ? 'true' : undefined}
               style={{ '--p': `${point.score}%` } as CSSProperties}
               onPointerEnter={() => onActive(point.ticker)}
             />
           ))}
-          {current ? (
-            <span className={styles.marker} style={{ '--p': `${current.score}%` } as CSSProperties} data-marker={current.ticker}>
-              <span className={styles.markerLabel}>{Math.round(current.score)}</span>
+          {median !== null ? (
+            <span
+              className={styles.median}
+              aria-hidden="true"
+              data-median={Math.round(median)}
+              data-edge={edgeOf(median)}
+              style={{ '--p': `${median}%` } as CSSProperties}
+            >
+              <span className={styles.medianLabel}>{Math.round(median)}</span>
             </span>
-          ) : active && points.length ? (
-            <span className={styles.markerMissing} data-marker-missing="">
-              <span className={styles.markerLabel}>—</span>
+          ) : null}
+          {current ? (
+            <span
+              className={styles.marker}
+              aria-hidden="true"
+              data-marker={current.ticker}
+              data-edge={edgeOf(current.score)}
+              style={{ '--p': `${current.score}%` } as CSSProperties}
+            >
+              <span className={styles.markerLabel}>
+                <b>{Math.round(current.score)}</b>
+                <span className={styles.markerPlace} data-place="">{place}</span>
+              </span>
             </span>
           ) : null}
         </div>

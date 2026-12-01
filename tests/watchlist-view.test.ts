@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { axisScore, ordinal, rankOf, sortCompanies, summarizeDimension, type ViewCompany } from '../components/dashboard/watchlist-view'
+import { axisScore, ordinal, placeText, rankOf, sortCompanies, summarizeDimension, type ViewCompany } from '../components/dashboard/watchlist-view'
 
 type Scores = Partial<Record<'value' | 'potential' | 'health' | 'income' | 'momentum', number | null>>
 
@@ -65,4 +65,13 @@ test('equal scores share a place and a company without a score has none', () => 
 
 test('ordinals', () => {
   assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22, 112].map(ordinal), ['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '112th'])
+})
+
+test('a place reads against the companies scored on that dimension', () => {
+  const income = summarizeDimension(list, 'income')
+  assert.equal(placeText(income, 'QAL'), '1st of 3')
+  assert.equal(placeText(income, 'QAM'), '3rd of 3')
+  // No score on the dimension: no place, never last.
+  assert.equal(placeText(income, 'QAS'), null)
+  assert.equal(placeText(income, 'QANEW'), null)
 })

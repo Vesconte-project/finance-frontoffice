@@ -64,7 +64,18 @@
   align-items: start;
 }
 
+/* One column (phones, narrow windows): the strips come first, compact, so
+   lighting a company shows on screen. The panel has no focus stops, so the
+   visual order never contradicts the keyboard order. */
+.profilesBody > .panel {
+  order: -1;
+}
+
 @container (min-width: 60rem) {
+  .profilesBody > .panel {
+    order: 0;
+  }
+
   .profilesBody {
     grid-template-columns: minmax(0, 1fr) 21.5rem;
     gap: 2.5rem;
@@ -103,6 +114,44 @@
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+/* The key to the roses stays visible at every width, above the first rose. */
+.listHead > .headProfile {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip: auto;
+  display: grid;
+  place-items: center start;
+  padding: 0.375rem 0 0.25rem;
+}
+
+.roseKey {
+  display: block;
+  overflow: visible;
+}
+
+.keyPetal {
+  fill: color-mix(in oklab, var(--text-muted) 30%, var(--surface));
+  transition: fill var(--motion-fast, 150ms) ease;
+}
+
+.keyLetter {
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 500;
+  fill: var(--text-small);
+  transition: fill var(--motion-fast, 150ms) ease;
+}
+
+[data-key-petal][data-lit='true'] .keyPetal {
+  fill: var(--text);
+}
+
+[data-key-petal][data-lit='true'] .keyLetter {
+  fill: var(--text);
 }
 
 .row {
@@ -199,6 +248,10 @@
   fill: var(--accent);
 }
 
+.roseMissing[data-lit='true'] {
+  stroke: var(--text);
+}
+
 .roseMissing {
   fill: none;
   stroke: var(--text-small);
@@ -252,15 +305,66 @@
 
 .ticker {
   flex: none;
+  align-self: start;
   font-family: var(--font-mono);
   font-size: 1rem;
   font-weight: 500;
   color: var(--text);
-  transition: color var(--motion-fast, 150ms) ease;
+  text-decoration: underline 1px color-mix(in oklab, var(--text-muted) 55%, transparent);
+  text-underline-offset: 4px;
+  transition:
+    color var(--motion-fast, 150ms) ease,
+    text-decoration-color var(--motion-fast, 150ms) ease;
 }
 
-.row:hover .ticker {
+.row:hover .ticker,
+.identityLink:focus-visible .ticker {
   color: var(--accent);
+  text-decoration-color: var(--accent);
+}
+
+/* A company's research tabs: quiet under its name, full strength on the row
+   the reader is on. Always shown where there is no hover. */
+.tabs {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  margin-top: 0.25rem;
+  font-size: 0.6875rem;
+  line-height: 1.5;
+}
+
+.tabLink {
+  color: var(--text-small);
+  text-decoration: none;
+}
+
+.tabLink:hover {
+  color: var(--accent);
+  text-decoration: underline 1px;
+  text-underline-offset: 3px;
+}
+
+.tabLink:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 2px;
+  color: var(--text);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tabs {
+    opacity: 0;
+    transition: opacity var(--motion-fast, 150ms) ease;
+  }
+
+  .row:hover .tabs,
+  .row:focus-within .tabs,
+  .row[data-active='true'] .tabs {
+    opacity: 1;
+  }
 }
 
 .name {
@@ -308,6 +412,11 @@
 .axis[data-sorted='true'] .value {
   color: var(--text);
   font-weight: 500;
+}
+
+.axis[data-lit='true'] .value,
+.axis[data-lit='true'] .missing {
+  color: var(--text);
 }
 
 .missing {
@@ -377,17 +486,17 @@
     white-space: nowrap;
   }
 
-  .listHead > .srOnly {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    padding: 0;
+  .listHead > .headProfile {
+    align-self: end;
+    padding: 0.375rem 0 0.25rem;
   }
 
   .headCompany {
     grid-column: 2;
+  }
+
+  .headAxis[data-lit='true'] {
+    color: var(--text);
   }
 
   .headAxis[data-sorted='true'] {
@@ -508,10 +617,27 @@
   color: var(--text-body);
 }
 
+.strip[data-lit='true'] .stripName {
+  color: var(--text);
+}
+
 .strip[data-sorted='true'] .stripName {
   color: var(--text);
   text-decoration: underline 2px var(--accent);
   text-underline-offset: 4px;
+}
+
+.stripMissing {
+  margin-right: auto;
+  margin-left: 0.25rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text);
+}
+
+.stripMissing b {
+  font-weight: 500;
+  color: var(--text-small);
 }
 
 .stripCount {
@@ -533,7 +659,7 @@
 }
 
 .stripEnd {
-  padding-bottom: 0.125rem;
+  padding-bottom: 0.75rem;
   overflow: hidden;
   font-family: var(--font-mono);
   font-size: 0.6875rem;
@@ -558,14 +684,15 @@
 }
 
 .plot {
+  --base: 1.125rem;
   position: relative;
-  height: 2.375rem;
+  height: 3rem;
 }
 
 .track {
   position: absolute;
   right: 0;
-  bottom: 0.5rem;
+  bottom: var(--base);
   left: 0;
   height: 1px;
   background: var(--line);
@@ -573,7 +700,7 @@
 
 .band {
   position: absolute;
-  bottom: calc(0.5rem - 3px);
+  bottom: calc(var(--base) - 3px);
   left: var(--from);
   width: calc(var(--to) - var(--from));
   min-width: 3px;
@@ -584,7 +711,7 @@
 
 .tick {
   position: absolute;
-  bottom: calc(0.5rem - 6px);
+  bottom: calc(var(--base) - 6px);
   left: var(--p);
   width: 2px;
   height: 13px;
@@ -606,7 +733,7 @@
 
 .marker {
   position: absolute;
-  bottom: calc(0.5rem - 6px);
+  bottom: calc(var(--base) - 6px);
   left: var(--p);
   width: 13px;
   height: 13px;
@@ -622,29 +749,77 @@
   position: absolute;
   bottom: calc(100% + 3px);
   left: 50%;
+  display: flex;
+  align-items: baseline;
+  gap: 0.3125rem;
   transform: translateX(-50%);
   font-family: var(--font-mono);
-  font-size: 0.8125rem;
-  font-weight: 500;
   font-variant-numeric: tabular-nums;
   line-height: 1;
+  white-space: nowrap;
+}
+
+.markerLabel b {
+  font-size: 0.8125rem;
+  font-weight: 500;
   color: var(--text);
 }
 
-.markerMissing {
-  position: absolute;
-  bottom: calc(0.5rem - 6px);
-  left: 0;
-  width: 13px;
-  height: 13px;
-  margin-left: -6.5px;
-  border: 1.5px dashed var(--accent);
-  border-radius: 50%;
-  background: var(--surface);
+.markerPlace {
+  font-size: 0.6875rem;
+  color: var(--text-body);
 }
 
-.markerMissing .markerLabel {
-  color: var(--text-small);
+.marker[data-edge='start'] .markerLabel {
+  left: -2px;
+  transform: none;
+}
+
+.marker[data-edge='end'] .markerLabel {
+  right: -2px;
+  left: auto;
+  transform: none;
+}
+
+/* The list's median: an ink tick through the track, its value under it. */
+.median {
+  position: absolute;
+  bottom: calc(var(--base) - 9px);
+  left: var(--p);
+  width: 2px;
+  height: 19px;
+  margin-left: -1px;
+  background: var(--text);
+  pointer-events: none;
+}
+
+.medianLabel {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--text-body);
+}
+
+.median[data-edge='start'] .medianLabel {
+  left: 0;
+  transform: none;
+}
+
+.median[data-edge='end'] .medianLabel {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
+.keyMedian {
+  width: 2px;
+  height: 13px;
+  background: var(--text);
 }
 
 .stripScale {
@@ -665,6 +840,65 @@
 
 .scaleMarks > :last-child {
   transform: translateX(35%);
+}
+
+@container (min-width: 22rem) and (max-width: 59.99rem) {
+  .panel {
+    padding: 0.75rem 1rem 0.625rem;
+  }
+
+  .panelHead {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0.75rem;
+    margin-bottom: 0.25rem;
+  }
+
+  .legend {
+    justify-content: flex-end;
+    gap: 0.25rem 0.75rem;
+  }
+
+  .strip {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    gap: 0.5rem;
+    align-items: end;
+    padding: 0;
+  }
+
+  .stripHead {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-end;
+    gap: 0.0625rem;
+    padding-bottom: 0.625rem;
+    font-size: 0.75rem;
+  }
+
+  .stripMissing {
+    order: 2;
+    margin: 0;
+  }
+
+  .stripBody,
+  .stripScale {
+    grid-template-columns: 3rem minmax(0, 1fr) 3rem;
+    gap: 0.5rem;
+  }
+
+  .stripScale {
+    margin-left: 5rem;
+  }
+
+  .stripEnd {
+    font-size: 0.625rem;
+  }
+
+  .plot {
+    --base: 1rem;
+    height: 2.625rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
