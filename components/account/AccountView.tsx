@@ -1,0 +1,221 @@
+'use client'
+
+import { Suspense, useMemo, type ReactNode } from 'react'
+import Link from 'next/link'
+import { UserProfile, useUser } from '@clerk/nextjs'
+import { Gauge } from 'lucide-react'
+import { accountVariables } from '@/lib/clerk-appearance'
+import { cn } from '@/lib/utils'
+import styles from './Account.module.css'
+
+type Plan = 'free' | 'pro'
+
+const PLAN_NAMES: Record<Plan, string> = { free: 'Free', pro: 'Pro' }
+
+const PROVIDER_NAMES: Record<string, string> = { github: 'GitHub', linkedin_oidc: 'LinkedIn' }
+
+const monthYear = new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric' })
+
+function providerName(provider: string): string {
+  const key = provider.replace(/^oauth_/, '')
+  return PROVIDER_NAMES[key] ?? key.charAt(0).toUpperCase() + key.slice(1)
+}
+
+/*
+ * The account page: who is signed in, on which plan and how they sign in, read
+ * at a glance in the identity band; then Clerk's profile and security pages and
+ * the Vesconte plan page, in one frame drawn with our tokens. The band reads the
+ * live Clerk user, so a new photo, name or sign-in method shows at once.
+ */
+export default function AccountView({ plan, planPage }: { plan: Plan | null; planPage: ReactNode }) {
+  const { user } = useUser()
+  const hasImage = user?.hasImage ?? true
+
+  // Clerk's supported styling hook: our module classes on its named elements.
+  const appearance = useMemo(
+    () => ({
+      variables: accountVariables,
+      elements: {
+        rootBox: styles.clerkRoot,
+        cardBox: styles.clerkCard,
+        navbar: styles.clerkNavbar,
+        navbarButtons: styles.clerkNavbarButtons,
+        navbarButton: styles.clerkNavbarButton,
+        navbarButton__active: styles.clerkNavbarButtonActive,
+        navbarButtonIcon: styles.clerkNavbarIcon,
+        navbarMobileMenuRow: styles.clerkMobileRow,
+        navbarMobileMenuButton: styles.clerkMobileButton,
+        scrollBox: styles.clerkScroll,
+        pageScrollBox: styles.clerkPageScroll,
+        header: styles.clerkHeader,
+        headerTitle: styles.clerkHeaderTitle,
+        profileSection: styles.clerkSection,
+        profileSectionTitleText: styles.clerkSectionTitle,
+        profileSectionPrimaryButton: styles.clerkAction,
+        profileSectionPrimaryButton__danger: styles.clerkDanger,
+        menuButton__connectedAccounts: styles.clerkAction,
+        badge: styles.clerkBadge,
+        activeDeviceIcon: styles.clerkDeviceIcon,
+        formButtonPrimary: styles.clerkPrimary,
+        formFieldInput: styles.clerkInput,
+        footer: styles.clerkFooter,
+        // Without a photo Clerk draws its own coloured avatar: show it neutral.
+        ...(hasImage ? {} : { avatarImage: styles.clerkDefaultAvatar }),
+      },
+    }),
+    [hasImage]
+  )
+
+  return (
+    <div data-account-page="" className={cn('container-md', styles.page)}>
+      <h1 className={styles.title}>Account</h1>
+      <IdentityBand plan={plan} />
+      <div className={styles.profile}>
+        <Suspense fallback={<ProfileSkeleton />}>
+          <UserProfile path="/account" routing="path" appearance={appearance} fallback={<ProfileSkeleton />}>
+            <UserProfile.Page label="account" />
+            <UserProfile.Page label="security" />
+            <UserProfile.Page label="Plan" url="plan" labelIcon={<Gauge size={16} strokeWidth={1.5} aria-hidden="true" />}>
+              {planPage}
+            </UserProfile.Page>
+          </UserProfile>
+        </Suspense>
+      </div>
+    </div>
+  )
+}
+
+function IdentityBand({ plan }: { plan: Plan | null }) {
+  const { isLoaded, user } = useUser()
+
+  if (!isLoaded || !user) {
+    return (
+      <section className={styles.identity} aria-busy="true" aria-label="Signed in as">
+        <span className={styles.cluster}>
+          <span className={cn(styles.avatar, styles.skeleton)} />
+        </span>
+        <span className={styles.who}>
+          <span className={cn(styles.skeletonLine, styles.skeleton)} />
+          <span className={cn(styles.skeletonLine, styles.skeletonShort, styles.skeleton)} />
+        </span>
+      </section>
+    )
+  }
+
+  const email = user.primaryEmailAddress?.emailAddress ?? null
+  const name = user.fullName?.trim() || user.username || null
+  const initial = (user.firstName || name || email || '?').trim().charAt(0).toUpperCase()
+  const passkeys = user.passkeys?.length ?? 0
+
+  // The ways this reader signs in today: only what is set, never an "off" a
+  // reader may have no way to turn on.
+  const methods = [
+    ...(user.passwordEnabled ? ['Password'] : []),
+    ...user.externalAccounts.map((account) => providerName(account.provider)),
+    ...(passkeys > 0 ? [passkeys > 1 ? `${passkeys} passkeys` : 'Passkey'] : []),
+    ...(user.twoFactorEnabled ? ['Two-step'] : []),
+  ]
+  if (methods.length === 0 && email) methods.push('Email')
+
+  return (
+    <section className={styles.identity} aria-label="Signed in as">
+      <div className={styles.cluster}>
+        <IdentityField />
+        <span className={styles.avatar} aria-hidden="true">
+          {user.hasImage ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={user.imageUrl} alt="" width={64} height={64} />
+          ) : (
+            initial
+          )}
+        </span>
+      </div>
+
+      <div className={styles.who}>
+        <p className={styles.name}>{name ?? email}</p>
+        {name && email ? <p className={styles.email}>{email}</p> : null}
+      </div>
+
+      <dl className={styles.facts}>
+        <div className={styles.fact}>
+          <dt>Plan</dt>
+          <dd>
+            {plan ? (
+              <Link href="/account/plan" className={styles.planValue}>
+                {PLAN_NAMES[plan]}
+              </Link>
+            ) : (
+              <span className={styles.planValue}>
+                <span aria-hidden="true">—</span>
+                <span className="sr-only">Unknown</span>
+              </span>
+            )}
+          </dd>
+        </div>
+        <div className={styles.fact}>
+          <dt>Member since</dt>
+          <dd className={styles.mono}>{user.createdAt ? monthYear.format(user.createdAt) : '—'}</dd>
+        </div>
+        <div className={cn(styles.fact, styles.factWide)}>
+          <dt>Signs in with</dt>
+          <dd>
+            <Link href="/account/security" className={styles.marks}>
+              {methods.map((method) => (
+                <span key={method} className={styles.mark}>
+                  <i aria-hidden="true" />
+                  {method}
+                </span>
+              ))}
+            </Link>
+          </dd>
+        </div>
+      </dl>
+    </section>
+  )
+}
+
+/*
+ * The reader as a node of the network the homepage draws: short links leave
+ * the avatar. Decorative only (no relationship is implied) and still.
+ */
+const FIELD_CENTER = { x: 48, y: 48 }
+const FIELD_CLEARANCE = 35
+const FIELD_NODES = [
+  { x: 9, y: 17, r: 1.8 },
+  { x: 47, y: 3, r: 1.4 },
+  { x: 86, y: 12, r: 2.2, accent: true },
+  { x: 93, y: 60, r: 1.6 },
+  { x: 70, y: 92, r: 2 },
+  { x: 6, y: 74, r: 2.2 },
+] as const
+
+function IdentityField() {
+  return (
+    <svg className={styles.field} viewBox="0 0 96 96" aria-hidden="true">
+      {FIELD_NODES.map((node, index) => {
+        const dx = node.x - FIELD_CENTER.x
+        const dy = node.y - FIELD_CENTER.y
+        const length = Math.hypot(dx, dy)
+        const start = { x: FIELD_CENTER.x + (dx / length) * FIELD_CLEARANCE, y: FIELD_CENTER.y + (dy / length) * FIELD_CLEARANCE }
+        return <line key={`edge-${index}`} x1={start.x} y1={start.y} x2={node.x} y2={node.y} />
+      })}
+      {FIELD_NODES.map((node, index) => (
+        <circle key={`node-${index}`} cx={node.x} cy={node.y} r={node.r} data-accent={'accent' in node ? '' : undefined} />
+      ))}
+    </svg>
+  )
+}
+
+/** Holds the profile's shape while Clerk loads: a rail and three rows. */
+function ProfileSkeleton() {
+  return (
+    <div className={styles.profileSkeleton} aria-hidden="true">
+      <span className={styles.skeletonRail} />
+      <span className={styles.skeletonRows}>
+        {[0, 1, 2].map((row) => (
+          <span key={row} className={cn(styles.skeletonRow, styles.skeleton)} />
+        ))}
+      </span>
+    </div>
+  )
+}

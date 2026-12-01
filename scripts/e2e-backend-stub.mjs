@@ -153,6 +153,37 @@ const server = createServer((request, response) => {
     return
   }
 
+  // The account a signed-in request belongs to, and what it can open (the account
+  // page's plan). Synthetic ids. E2E_STUB_TIER=pro answers as a Pro account with a
+  // billing customer; E2E_STUB_ACCOUNT=down fails the access read. The billing
+  // portal is never modelled: it answers as billing that is not configured.
+  const STUB_ACCOUNT = '00000000-0000-4000-8000-00000000a11c'
+  if (path === '/v1/me' || path === `/v1/accounts/${STUB_ACCOUNT}/access` || path === '/v1/billing/portal') {
+    if (!request.headers.authorization) return send(response, 401, { detail: 'Invalid Clerk session' })
+    if (path === '/v1/me') {
+      return send(response, 200, {
+        user: { id: '00000000-0000-4000-8000-0000000000a5' },
+        accounts: [{ id: STUB_ACCOUNT, type: 'personal', status: 'active', role: 'owner', clerk_organization_id: null }],
+      })
+    }
+    if (path === '/v1/billing/portal') return send(response, 503, { detail: 'Billing unavailable or not configured' })
+    if (process.env.E2E_STUB_ACCOUNT === 'down') return send(response, 503, { detail: 'Platform authorization is not configured' })
+    const pro = tier === 'pro'
+    return send(response, 200, {
+      account_id: STUB_ACCOUNT,
+      policy_version: '2026-11-15.1',
+      can_manage_billing: true,
+      features: {
+        'rankings.read': { allowed: pro, reason: pro ? 'authorized' : 'plan_required' },
+        'research.ai': { allowed: pro, reason: pro ? 'authorized' : 'plan_required' },
+      },
+      commercial_sync: pro
+        ? { status: 'current', last_confirmed_at: '2026-12-01T00:00:00Z', operational_read_until: '2026-12-02T00:00:00Z' }
+        : { status: 'not_confirmed', last_confirmed_at: null, operational_read_until: null },
+      research_actions: null,
+    })
+  }
+
   // Homepage reads all three rankings server-side. A successful empty fixture
   // keeps the smoke test focused on layout and unexpected console errors;
   // Picks data and entitlement behavior are tested separately.

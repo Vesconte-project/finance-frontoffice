@@ -83,6 +83,15 @@ export const STATE_COPY = {
     primary: 'Try again',
     where: 'Company page: the filled star, when removing fails',
   },
+  'account.billing.failed': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Error',
+    title: 'Billing didn’t open',
+    description: 'Your plan didn’t change.',
+    primary: 'Try again',
+    where: '/account/plan: Manage billing, when the billing page fails to open',
+  },
   'export.no-rows': {
     status: 'empty',
     surface: 'dialog',
@@ -163,6 +172,14 @@ export const STATE_COPY = {
     title: '{ticker} research didn’t load',
     primary: 'Try again',
     where: 'Company page: a research tab whose data failed',
+  },
+  'account.plan.failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'Your plan didn’t load',
+    primary: 'Try again',
+    where: '/account/plan: the plan block, when the account read fails',
   },
   'panels.empty': {
     status: 'empty',

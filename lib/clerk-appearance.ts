@@ -1,30 +1,58 @@
 import type { NextClerkProviderProps } from '@clerk/nextjs/types'
 
+/*
+ * Clerk's own colours, mapped to the site's roles. Shared by every Clerk surface:
+ * the account page and the dialogs Clerk opens over it (a second check before a
+ * security change, for example). Solid panels on the page background, no glass.
+ */
+const clerkVariables = {
+  colorBackground: 'var(--surface)',
+  colorBorder: 'var(--line)',
+  colorForeground: 'var(--text)',
+  colorMutedForeground: 'var(--text-muted)',
+  colorMuted: 'var(--surface-soft)',
+  colorNeutral: 'var(--text)',
+  colorPrimary: 'var(--btn-primary-bg)',
+  colorPrimaryForeground: 'var(--btn-primary-fg)',
+  colorInput: 'var(--surface)',
+  colorInputForeground: 'var(--text)',
+  colorDanger: 'var(--down)',
+  colorSuccess: 'var(--up)',
+  colorRing: 'var(--accent)',
+  colorShadow: 'transparent',
+  colorModalBackdrop: 'var(--bg)',
+  borderRadius: '6px',
+  fontFamily: 'var(--font-body), sans-serif',
+  fontFamilyButtons: 'var(--font-body), sans-serif',
+} as const
+
 export const clerkAppearance = {
-  variables: {
-    colorBackground: 'var(--glass-bg)',
-    colorBorder: 'var(--glass-border)',
-    colorForeground: 'var(--color-text-primary)',
-    colorMutedForeground: 'var(--color-text-secondary)',
-    colorPrimary: 'var(--btn-primary-bg)',
-    colorPrimaryForeground: 'var(--btn-primary-fg)',
-    borderRadius: '6px',
-  },
+  variables: clerkVariables,
   elements: {
     card: {
-      backgroundColor: 'var(--glass-bg)',
-      border: '1px solid var(--glass-border)',
-      boxShadow: 'var(--glass-shadow)',
-      color: 'var(--color-text-primary)',
+      backgroundColor: 'var(--surface)',
+      border: '1px solid var(--line)',
+      boxShadow: 'none',
+      color: 'var(--text)',
     },
     userButtonPopoverCard: {
-      backgroundColor: 'var(--glass-bg)',
-      border: '1px solid var(--glass-border)',
-      boxShadow: 'var(--glass-shadow)',
-      color: 'var(--color-text-primary)',
+      backgroundColor: 'var(--surface)',
+      border: '1px solid var(--line)',
+      boxShadow: 'none',
+      color: 'var(--text)',
     },
+    // The same dim as the site's own Dialog backdrop.
+    modalBackdrop: { backgroundColor: 'color-mix(in srgb, var(--bg) 78%, transparent)' },
   },
 } satisfies NextClerkProviderProps['appearance']
+
+/*
+ * The profile embedded at /account: Clerk's colours from the site's roles. Its
+ * geometry and type are classes from components/account/Account.module.css,
+ * passed through `appearance.elements` by the account page, so no stylesheet
+ * depends on Clerk's internal markup.
+ */
+export const accountVariables = { ...clerkVariables, fontSize: '0.9375rem' } as const
 
 export const authAppearance = {
   options: { elevation: 'flush' },
