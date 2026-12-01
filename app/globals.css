@@ -1930,6 +1930,61 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
     min-height: 0;
     gap: 16px;
   }
+  .site-header__dropgrid .site-header__tile[data-account-tile] {
+    min-height: 0;
+  }
+}
+/* Desktop account menu: the account card on the left, the four destinations as
+   a two-by-two grid beside it, each row half the card's height. */
+@media (min-width: 1025px) {
+  .site-header__dropgrid:has([data-account-tile]) {
+    grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr));
+    grid-auto-rows: minmax(0, 1fr);
+  }
+  .site-header__dropgrid:has([data-account-tile]) > .site-header__tile--text {
+    grid-row: span 2;
+    min-height: 0;
+    gap: 20px;
+  }
+}
+/* An account destination is a compact row on every width above phones: its
+   name and what it holds on the left, a chevron on the right, no artwork. */
+@media (min-width: 768px) {
+  .site-header__dropgrid .site-header__tile[data-account-tile] {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 0;
+    padding: 16px 18px;
+    border-color: var(--glass-border);
+    transition: border-color 160ms ease;
+  }
+  .site-header__dropgrid .site-header__tile[data-account-tile] .site-header__tile-media {
+    display: none;
+  }
+  .site-header__dropgrid .site-header__tile[data-account-tile] .site-header__tile-label {
+    font-size: 19px;
+    line-height: 1.2;
+  }
+  .site-header__dropgrid .site-header__tile[data-account-tile] .site-header__tile-copy {
+    gap: 4px;
+  }
+  .site-header__dropgrid .site-header__tile[data-account-tile] .site-header__tile-chevron {
+    display: block;
+    flex-shrink: 0;
+    color: var(--content-secondary);
+    transition: transform 160ms ease, color 160ms ease;
+  }
+}
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  .site-header__dropgrid .site-header__tile[data-account-tile]:hover {
+    border-color: color-mix(in srgb, var(--content-primary) 22%, transparent);
+  }
+  .site-header__dropgrid .site-header__tile[data-account-tile]:hover .site-header__tile-chevron {
+    color: var(--content-primary);
+    transform: translateX(2px);
+  }
 }
 /* Compact: the same panel and the same menus, laid out as a vertical list. The
    intro card leads; each destination is a full-width row. The panel scrolls
@@ -2069,10 +2124,14 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
     min-height: 40px;
     padding-inline: 8px;
   }
-  /* The bar's own edges give the menus their room; the chevrons would take it
-     back. The expanded state still marks the open trigger. */
+  /* A smaller chevron marks Today as a menu, so it reads apart from the
+     Correlation link beside it. */
+  .site-header .site-nav__trigger {
+    gap: 2px;
+  }
   .site-header .site-nav__trigger .site-nav__chev {
-    display: none;
+    width: 12px;
+    height: 12px;
   }
   /* One height in every scroll state: the desktop pill shrinks Join as it
      condenses, which on a bar that never condenses read as Join collapsing. */

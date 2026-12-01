@@ -146,6 +146,12 @@ test.describe('signed in', () => {
           await expect(panel.locator('[data-account-identity]')).toHaveText(email)
           await expect(panel.getByRole('button', { name: 'Manage account' })).toBeVisible()
           await expect(panel.getByRole('button', { name: 'Sign out' })).toBeVisible()
+          if (viewport.name === 'desktop') {
+            // Compact destinations: two rows of tiles as tall as the account card, no empty art area.
+            const card = await panel.locator('.site-header__tile--text').boundingBox()
+            const tiles = await panel.locator('[data-account-tile]').evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height))
+            for (const height of tiles) expect(height).toBeLessThanOrEqual(card!.height / 2)
+          }
           expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
         }
 
@@ -232,8 +238,10 @@ test.describe('signed out', () => {
           await shot(page, `correlation-${viewport.name}-${colorScheme}`)
           return
         }
-        // One place behind it, so a link: no menu, no tiles.
+        // One place behind it, so a link: no menu, no tiles. Today, a menu, keeps its chevron at every width.
         await expect(header.getByRole('button', { name: 'Correlation' })).toHaveCount(0)
+        await expect(header.getByRole('button', { name: 'Today' }).locator('.site-nav__chev')).toBeVisible()
+        await expect(header.getByRole('link', { name: 'Correlation', exact: true }).locator('svg')).toHaveCount(0)
         const link = header.getByRole('link', { name: 'Correlation', exact: true })
         await expect(link).toHaveAttribute('href', '/markets/network')
         await shot(page, `correlation-${viewport.name}-${colorScheme}`)
