@@ -228,9 +228,12 @@ test.describe('personal area, signed in', () => {
     // scroll: at the top once the header slides away on scroll down.
     await table.locator('[data-watchlist-row]').last().scrollIntoViewIfNeeded()
     await expect.poll(async () => Math.round((await page.locator('[data-watchlist-strips]').boundingBox())?.y ?? -1)).toBe(0)
-    await page.getByRole('button', { name: 'Unpin QAS' }).click()
+    await page.getByRole('button', { name: 'Unpin QAS' }).focus()
+    await page.keyboard.press('Enter')
     await expect(page.getByRole('button', { name: 'Highlight QAS' })).toHaveAttribute('aria-pressed', 'false')
     await expect(page.locator('[data-unpin]')).toHaveCount(0)
+    // Unpinning hands focus back to the company's rose.
+    await expect(page.getByRole('button', { name: 'Highlight QAS' })).toBeFocused()
     await page.setViewportSize(VIEWPORTS.desktop)
 
     // The matrix review view (?view=matrix): same rows, and it fits a phone too.
@@ -309,6 +312,59 @@ test.describe('personal area, signed in', () => {
       await expect(page.getByRole('button', { name: 'Highlight QAD' })).toHaveAttribute('aria-pressed', 'false')
       expect(errors).toEqual([])
     })
+
+    // Small phones: the strips stay one line per dimension, and stick only
+    // when they leave the rows more than half the screen.
+    for (const size of [
+      { width: 320, height: 568 },
+      { width: 360, height: 640 },
+      { width: 375, height: 667 },
+      { width: 390, height: 844 },
+    ]) {
+      test(`watchlist: a pinned row stays in view below the strips at ${size.width}×${size.height}`, async ({ page }, testInfo) => {
+        const errors = collectConsoleErrors(page)
+        await scenario('many')
+        await signIn(page)
+        await page.setViewportSize(size)
+        await page.goto('/dashboard/watchlist')
+        const table = page.getByRole('table', { name: 'Watchlist' })
+        const panel = page.locator('[data-watchlist-strips]')
+        await expect(table.locator('[data-watchlist-row]')).toHaveCount(12)
+        expect(await sidewaysOverflow(page), `watchlist overflows at ${size.width}px`).toBeLessThanOrEqual(0)
+        const before = (await panel.boundingBox())?.height ?? 0
+        // One line per strip at every phone width: name and count beside the scale, no label row above it.
+        for (const box of await Promise.all((await panel.locator('[data-strip]').all()).map((item) => item.boundingBox()))) {
+          expect(box?.height ?? 0, `strip height at ${size.width}px`).toBeLessThanOrEqual(56)
+        }
+
+        const target = table.locator('[data-watchlist-row="QAD"]')
+        await target.evaluate((row) => window.scrollBy(0, row.getBoundingClientRect().top - 140))
+        await page.waitForTimeout(700)
+        const rose = page.getByRole('button', { name: 'Highlight QAD' })
+        await rose.tap()
+        await expect(rose).toHaveAttribute('aria-pressed', 'true')
+        const stick = await page.locator('[data-watchlist-view="profiles"] > [data-stick]').getAttribute('data-stick')
+        const height = (await panel.boundingBox())?.height ?? 0
+        testInfo.annotations.push({ type: 'strips', description: `${size.width}×${size.height}: ${Math.round(height)} px, stick ${stick}` })
+        expect(Math.abs(height - before), 'panel height change on pin').toBeLessThanOrEqual(1)
+        // Sticking strips never take more than 45 % of the screen.
+        expect(stick === 'true', `strips stick at ${size.width}×${size.height}`).toBe(height <= size.height * 0.45)
+        // The pinned row is below the strips, its rose and name on screen.
+        await expect.poll(async () => {
+          const [row, strips, button] = await Promise.all([target.boundingBox(), panel.boundingBox(), rose.boundingBox()])
+          if (!row || !strips || !button) return 'missing'
+          if (row.y < strips.y + strips.height) return `row at ${row.y}, strips end ${strips.y + strips.height}`
+          if (button.y < 0 || button.y + button.height > size.height) return `rose at ${button.y}`
+          return 'clear'
+        }, { timeout: 5_000 }).toBe('clear')
+        expect(await sidewaysOverflow(page), `watchlist overflows pinned at ${size.width}px`).toBeLessThanOrEqual(0)
+
+        await page.getByRole('button', { name: 'Unpin QAD' }).tap()
+        await expect(rose).toHaveAttribute('aria-pressed', 'false')
+        await expect(rose).toBeFocused()
+        expect(errors).toEqual([])
+      })
+    }
   })
 
   test('watchlist: empty and failed', async ({ page }) => {
@@ -516,5 +572,75 @@ test.describe('personal area, signed in', () => {
       await context.close()
     }
     writeFileSync(`${watchlistCaptureDir}/words.json`, `${JSON.stringify(words, null, 2)}\n`)
+  })
+
+  /**
+   * WATCHLIST_CAPTURE=1 also captures view A with twelve companies on small
+   * phones (touch, both themes): a company pinned from near the top of the
+   * screen, then the list scrolled on with it pinned, with the strips' height
+   * and whether they stick in phones.json. Asserts nothing about the design.
+   */
+  test('capture the pinned watchlist on small phones', async ({ browser, baseURL }) => {
+    test.skip(!watchlistCapture, 'WATCHLIST_CAPTURE=1 only')
+    test.setTimeout(10 * 60_000)
+    const dir = `${watchlistCaptureDir}/A/phones`
+    mkdirSync(dir, { recursive: true })
+    const metrics: Record<string, unknown> = {}
+    await scenario('many')
+    for (const size of [
+      { width: 320, height: 568 },
+      { width: 360, height: 640 },
+      { width: 375, height: 667 },
+      { width: 390, height: 844 },
+    ]) {
+      const context = await browser.newContext({ baseURL, viewport: size, hasTouch: true, isMobile: true, deviceScaleFactor: 3 })
+      const signedIn = await context.newPage()
+      await signIn(signedIn)
+      await signedIn.close()
+      for (const colorScheme of ['light', 'dark'] as const) {
+        const page = await context.newPage()
+        await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+        await page.goto('/dashboard/watchlist')
+        await page.waitForLoadState('networkidle')
+        const file = `${dir}/${size.width}x${size.height}-${colorScheme}`
+        await page.screenshot({ path: `${file}-load.png` })
+        const row = page.locator('[data-watchlist-row="QAD"]')
+        await row.evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().top - 140))
+        await page.waitForTimeout(300)
+        await page.getByRole('button', { name: 'Highlight QAD' }).tap()
+        await page.waitForTimeout(600)
+        await page.screenshot({ path: `${file}-pinned.png` })
+        // The strips close up (3× device pixels), wherever they are on the page.
+        const stuck = (await page.locator('[data-stick]').getAttribute('data-stick')) === 'true'
+        await page.locator('[data-watchlist-strips]').screenshot({ path: `${file}-strips.png` })
+        if (!stuck) {
+          // Back to where the reader pinned it.
+          await row.evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().top - 140))
+          await page.waitForTimeout(600)
+        }
+        const read = () => page.evaluate(() => {
+          const box = (selector: string) => {
+            const rect = document.querySelector(selector)?.getBoundingClientRect()
+            return rect ? { top: Math.round(rect.top), bottom: Math.round(rect.bottom), height: Math.round(rect.height) } : null
+          }
+          return {
+            scrollY: Math.round(window.scrollY),
+            stick: document.querySelector<HTMLElement>('[data-stick]')?.dataset.stick ?? null,
+            header: box('.site-header'),
+            panel: box('[data-watchlist-strips]'),
+            pinnedRow: box('[data-watchlist-row="QAD"]'),
+            overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          }
+        })
+        const pinned = await read()
+        await page.evaluate(() => window.scrollBy(0, 400))
+        await page.waitForTimeout(600)
+        await page.screenshot({ path: `${file}-pinned-scrolled.png` })
+        metrics[`${size.width}x${size.height}-${colorScheme}`] = { pinned, scrolled: await read() }
+        await page.close()
+      }
+      await context.close()
+    }
+    writeFileSync(`${dir}/phones.json`, `${JSON.stringify(metrics, null, 2)}\n`)
   })
 })
