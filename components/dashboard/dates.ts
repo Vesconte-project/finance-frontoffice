@@ -1,5 +1,6 @@
 /**
- * Dates on the personal pages. Calendar days (`2026-11-27`) are read as UTC
+ * Dates on the personal pages, one format everywhere: the day as `Nov 27`,
+ * and where a time shows, `Nov 27, 14:12 UTC`. Calendar days (`2026-11-27`) are read as UTC
  * days so they never move with the reader's time zone; timestamps are shown in
  * UTC with the zone named, so server and browser render the same text.
  */
@@ -23,17 +24,14 @@ export function formatDay(value: string, now: Date = new Date()): string | null 
   })
 }
 
-/** `Nov 28, 2026, 14:12 UTC`. */
-export function formatMoment(value: string): string | null {
+/**
+ * The same day, with its UTC time: `Nov 28, 14:12 UTC`, or
+ * `Nov 28, 2025, 14:12 UTC` outside the current year.
+ */
+export function formatMoment(value: string, now: Date = new Date()): string | null {
   const date = parse(value)
-  if (!date) return null
-  const day = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+  const day = formatDay(value, now)
+  if (!date || !day) return null
   const time = date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })
   return `${day}, ${time} UTC`
-}
-
-/** `14:12` in UTC, for a row that already shows the day. */
-export function formatTime(value: string): string | null {
-  const date = parse(value)
-  return date ? date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }) : null
 }

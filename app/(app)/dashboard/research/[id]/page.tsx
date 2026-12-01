@@ -94,7 +94,6 @@ export default async function SavedAnswerPage({ params }: { params: Promise<{ id
 
   const saved = formatMoment(run.createdAt)
   const model = [run.provider, run.model].filter(Boolean).join(' · ')
-  const prompt = run.promptLabel && run.question && run.promptLabel !== run.question ? run.promptLabel : null
   const answered = run.status === 'completed' && Boolean(run.responseExcerpt)
 
   return (
@@ -142,16 +141,10 @@ export default async function SavedAnswerPage({ params }: { params: Promise<{ id
               </dd>
             </div>
             ) : null}
-            {prompt ? (
-              <div className={styles.fact}>
-                <dt>Prompt</dt>
-                <dd>{prompt}</dd>
-              </div>
-            ) : null}
             {model ? (
               <div className={styles.fact}>
                 <dt>Model</dt>
-                <dd className={styles.mono}>{model}</dd>
+                <dd>{model}</dd>
               </div>
             ) : null}
           </dl>

@@ -38,8 +38,18 @@
 }
 
 .headLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 1rem;
   margin-left: auto;
   font-size: 0.875rem;
+}
+
+.scale {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-small);
 }
 
 .headLink a {
@@ -125,6 +135,10 @@
   font-family: var(--font-mono);
   color: var(--accent);
   opacity: 0;
+}
+
+.sortButton:is(:hover, :focus-visible) .sortMark {
+  opacity: 0.4;
 }
 
 .sortButton[data-sorted='true'] .sortMark {
@@ -290,8 +304,11 @@
 
 /* ---- Saved research list ---- */
 
-.runs {
+.runsFrame {
   container-type: inline-size;
+}
+
+.runs {
   margin: 0;
   padding: 0;
   border-top: 1px solid var(--line);
@@ -313,17 +330,11 @@
 
 .when {
   grid-area: when;
-  display: inline-flex;
-  gap: 0.5rem;
   font-family: var(--font-mono);
   font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
   color: var(--text-body);
   white-space: nowrap;
-}
-
-.whenTime {
-  color: var(--text-small);
 }
 
 .runTicker {
@@ -388,10 +399,17 @@
 }
 
 @container (min-width: 44rem) {
+  /* Date and ticker columns as wide as their longest entry, shared by every row. */
+  .runs {
+    display: grid;
+    grid-template-columns: max-content max-content minmax(0, 1fr) auto;
+    column-gap: 1.25rem;
+  }
+
   .run {
-    grid-template-columns: 8.5rem 4.5rem minmax(0, 1fr) auto;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
     grid-template-areas: 'when ticker question meta';
-    gap: 1.25rem;
     padding: 1rem 0;
   }
 
@@ -514,10 +532,6 @@
   margin: 0;
   font-size: 0.875rem;
   color: var(--text-body);
-}
-
-.mono {
-  font-family: var(--font-mono);
 }
 
 .none {

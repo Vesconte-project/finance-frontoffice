@@ -8,13 +8,15 @@ export default function SavedResearchLoading() {
       <div className={styles.head}>
         <Skeleton className="h-9 w-56" />
       </div>
-      <div className={styles.runs}>
-        {Array.from({ length: 5 }, (_, index) => (
-          <div key={index} className={styles.run}>
-            <Skeleton className="h-4 w-24 [grid-area:when]" />
-            <Skeleton className="h-5 w-full [grid-area:question]" />
-          </div>
-        ))}
+      <div className={styles.runsFrame}>
+        <div className={styles.runs}>
+          {Array.from({ length: 5 }, (_, index) => (
+            <div key={index} className={styles.run}>
+              <Skeleton className="h-4 w-32 [grid-area:when]" />
+              <Skeleton className="h-5 w-full [grid-area:question]" />
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   )

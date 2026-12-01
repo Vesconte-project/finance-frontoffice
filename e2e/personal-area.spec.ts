@@ -75,6 +75,18 @@ async function visibleWords(page: Page) {
   })
 }
 
+/** "Find a company" hands the reader to the header search: the field on wide screens, the folded search on phones. */
+async function expectFindCompanyOpensSearch(page: Page) {
+  await page.setViewportSize(VIEWPORTS.desktop)
+  await page.getByRole('button', { name: 'Find a company' }).click()
+  await expect(page.locator('[data-header-search] input')).toBeFocused()
+  await page.setViewportSize(VIEWPORTS.mobile)
+  await page.reload()
+  await page.getByRole('button', { name: 'Find a company' }).click()
+  await expect(page.locator('[data-mobile-search] input')).toBeFocused()
+  await expect(page.locator('button[aria-controls="site-header-search"]')).toHaveAttribute('aria-expanded', 'true')
+}
+
 test.describe('personal area, signed out', () => {
   test('the watchlist is private', async ({ page }) => {
     await page.goto('/dashboard/watchlist')
@@ -124,6 +136,8 @@ test.describe('personal area, signed in', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Watchlist' })).toBeVisible()
     await expect(page.locator('[data-watchlist-count]')).toHaveText('6')
     await expect(page.getByRole('link', { name: 'Method' })).toHaveAttribute('href', '/product#methodology')
+    // The scale is said once, beside the method.
+    await expect(page.locator('[data-score-scale]')).toHaveText('Scores 0–100')
     // One personal area, no sub-navigation and no second Today.
     await expect(page.locator('main').getByRole('link', { name: 'Today', exact: true })).toHaveCount(0)
 
@@ -165,7 +179,7 @@ test.describe('personal area, signed in', () => {
     await signIn(page)
     await page.goto('/dashboard/watchlist')
     await expect(page.getByRole('heading', { level: 1, name: 'No companies saved yet' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Find a company' })).toHaveAttribute('href', '/picks/weekly')
+    await expectFindCompanyOpensSearch(page)
 
     await scenario('error')
     await page.goto('/dashboard/watchlist')
@@ -196,6 +210,8 @@ test.describe('personal area, signed in', () => {
     await expect(runs).toHaveCount(4)
     const first = runs.first()
     await expect(first.locator('time')).toHaveAttribute('datetime', '2026-11-28T14:12:00Z')
+    await expect(first.locator('time')).toHaveText(/^Nov 28, (2026, )?14:12 UTC$/)
+    await expect(page.getByRole('link', { name: 'Compare variants' })).toHaveCount(0)
     await expect(first.locator('[data-run-sources]')).toHaveText('3')
     await expect(page.locator('[data-run-status="failed"]')).toHaveText('Unfinished')
     await expect(page.locator('[data-run-status="started"]')).toHaveText('Writing')
@@ -213,7 +229,7 @@ test.describe('personal area, signed in', () => {
     await signIn(page)
     await page.goto('/dashboard/research')
     await expect(page.getByRole('heading', { level: 1, name: 'No saved research yet' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Find a company' })).toHaveAttribute('href', '/picks/weekly')
+    await expectFindCompanyOpensSearch(page)
 
     await scenario('error')
     await page.goto('/dashboard/research')
@@ -228,6 +244,10 @@ test.describe('personal area, signed in', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('What changed in the latest quarter, and does it alter the long-term case?')
     await expect(page.locator('[data-run-answer] p')).toHaveCount(2)
     await expect(page.locator('[data-run-sources] li')).toHaveCount(3)
+    // Same date format as the list; the model is named, the prompt label is not repeated.
+    await expect(page.locator('header time')).toHaveText(/^Nov 28, (2026, )?14:12 UTC$/)
+    await expect(page.getByRole('complementary').getByText('Prompt', { exact: true })).toHaveCount(0)
+    await expect(page.getByRole('complementary').getByText('Model', { exact: true })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Ask again' })).toHaveAttribute('href', '/stocks/QAM/ai-research')
     await expect(page.getByRole('link', { name: 'Saved research' })).toHaveAttribute('href', '/dashboard/research')
 

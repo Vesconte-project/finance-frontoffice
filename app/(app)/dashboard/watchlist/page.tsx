@@ -2,6 +2,7 @@ import Link from 'next/link'
 import RetryButton from '@/components/ui/RetryButton'
 import { buttonClass } from '@/components/ui/Button'
 import CatalogPrompt from '@/components/dashboard/CatalogPrompt'
+import FindCompanyButton from '@/components/dashboard/FindCompanyButton'
 import PersonalHead from '@/components/dashboard/PersonalHead'
 import WatchlistTable from '@/components/dashboard/WatchlistTable'
 import styles from '@/components/dashboard/Personal.module.css'
@@ -44,7 +45,7 @@ export default async function WatchlistPage() {
     return (
       <CatalogPrompt
         id="watchlist.empty"
-        actions={<Link href="/picks/weekly" className={buttonClass()}>{stateCopy('watchlist.empty').primary}</Link>}
+        actions={<FindCompanyButton>{stateCopy('watchlist.empty').primary}</FindCompanyButton>}
       />
     )
   }
@@ -53,6 +54,7 @@ export default async function WatchlistPage() {
   return (
     <>
       <PersonalHead title="Watchlist" count={companies.length} countName="watchlist">
+        <span className={styles.scale} data-score-scale="">Scores 0–100</span>
         <Link href="/product#methodology">Method</Link>
       </PersonalHead>
       <WatchlistTable companies={companies} />
