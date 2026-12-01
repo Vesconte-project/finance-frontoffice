@@ -6,14 +6,18 @@ import { exchangeDisplayName } from './exchange-names'
  * name. Presentation only. A suffix or exchange code not listed here is never
  * guessed at: the whole symbol stays the code and no venue is named.
  *
+ * Venues are named by their city, as readers say them ("Copenhagen", "Tokyo"),
+ * except where a city has two venues (Xetra and Frankfurt, Seoul and Kosdaq,
+ * NSE and BSE India) and in the US, where the exchange is the name (Nasdaq, NYSE).
+ *
  * Suffixes follow the symbol convention the index already uses (`.CO`, `.SZ`,
  * `.HK`; see `lib/currency.ts`). US listings carry no suffix; their venue comes
  * from the index's exchange code through `exchangeDisplayName`.
  */
 const SUFFIX_VENUES: Readonly<Record<string, string>> = {
   AS: 'Amsterdam',
-  AX: 'Australia',
-  BO: 'Bombay',
+  AX: 'Sydney',
+  BO: 'BSE India',
   BR: 'Brussels',
   CO: 'Copenhagen',
   DE: 'Xetra',
@@ -21,24 +25,24 @@ const SUFFIX_VENUES: Readonly<Record<string, string>> = {
   HE: 'Helsinki',
   HK: 'Hong Kong',
   KQ: 'Kosdaq',
-  KS: 'Korea',
+  KS: 'Seoul',
   L: 'London',
   LS: 'Lisbon',
   MC: 'Madrid',
   MI: 'Milan',
-  NS: 'India NSE',
+  NS: 'NSE India',
   OL: 'Oslo',
   PA: 'Paris',
   SA: 'São Paulo',
   SI: 'Singapore',
-  SR: 'Saudi',
+  SR: 'Riyadh',
   SS: 'Shanghai',
   ST: 'Stockholm',
-  SW: 'Swiss',
+  SW: 'Zurich',
   SZ: 'Shenzhen',
   T: 'Tokyo',
   TO: 'Toronto',
-  TW: 'Taiwan',
+  TW: 'Taipei',
   VI: 'Vienna',
 }
 

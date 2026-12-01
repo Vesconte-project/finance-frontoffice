@@ -1,11 +1,12 @@
 'use client'
 
-import { useSyncExternalStore } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { usePathname } from 'next/navigation'
 import TickerSearchCombobox from '@/components/search/TickerSearchCombobox'
 import HeaderContext from '@/components/header-menu/HeaderContext'
 import { useSearchShortcut, useSearchShortcutLabel } from '@/components/header-menu/useSearchShortcut'
 import { useHeaderVariantSwitch } from '@/components/header-menu/header-variant'
+import { useSearchBackdrop } from '@/components/header-menu/useSearchBackdrop'
 import { ATLAS_ROUTE, announceAtlasPick } from '@/lib/atlas-ticker-pick'
 
 /* The internal header's search column narrows below this width (see
@@ -49,6 +50,9 @@ export default function HeaderSearch({
   )
   useSearchShortcut(compactHeader)
   useHeaderVariantSwitch()
+  // The open panel takes the header's backdrop, as an open menu does.
+  const [panelOpen, setPanelOpen] = useState(false)
+  useSearchBackdrop(compactHeader && panelOpen)
   const shortcut = useSearchShortcutLabel()
   const search = (
     <TickerSearchCombobox
@@ -59,6 +63,7 @@ export default function HeaderSearch({
       routeForTicker={(symbol) => `/stocks/${encodeURIComponent(symbol)}`}
       onPickTicker={onAtlas ? announceAtlasPick : undefined}
       variant="header"
+      onOpenChange={compactHeader ? setPanelOpen : undefined}
     />
   )
   if (!compactHeader) return search

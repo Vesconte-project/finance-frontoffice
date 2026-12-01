@@ -7,6 +7,7 @@ import {
   tickerEntitySiblingListings,
   tickerIndexItemToSearchResult,
 } from '../lib/ticker-search'
+import { tickerMark } from '../lib/ticker-mark'
 
 const payload = {
   items: [
@@ -294,4 +295,15 @@ test('malformed sibling entries are dropped during normalization', () => {
 
   assert.ok(index)
   assert.deepEqual(index.items[0].siblingSymbols, ['HUT', 'HUT.TO'])
+})
+
+test('a ticker plate splits only a known venue suffix and never guesses a venue', () => {
+  assert.deepEqual(tickerMark('NOVO-B.CO', 'CPH'), { code: 'NOVO-B', suffix: '.CO', venue: 'Copenhagen' })
+  // A numeric code keeps its digits; there is no initial-letter avatar to show a "0".
+  assert.deepEqual(tickerMark('000858.SZ', 'SHZ'), { code: '000858', suffix: '.SZ', venue: 'Shenzhen' })
+  assert.deepEqual(tickerMark('AAPL', 'NMS'), { code: 'AAPL', suffix: null, venue: 'Nasdaq' })
+  // A US class share's dot is part of the symbol, not a venue.
+  assert.deepEqual(tickerMark('BRK.B', 'NYQ'), { code: 'BRK.B', suffix: null, venue: 'NYSE' })
+  assert.deepEqual(tickerMark('QAZ.XX', 'ZZZ'), { code: 'QAZ.XX', suffix: null, venue: null })
+  assert.deepEqual(tickerMark('qasap.de'), { code: 'QASAP', suffix: '.DE', venue: 'Xetra' })
 })

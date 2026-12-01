@@ -40,6 +40,8 @@ type TickerSearchComboboxProps = {
   onPickTicker?: (symbol: string) => void
   submitLabel?: string | null
   variant: 'header' | 'panel'
+  /* Told when the suggestions panel opens or closes (the header's backdrop follows it). */
+  onOpenChange?: (open: boolean) => void
 }
 
 type DisplaySource = 'recent' | 'featured' | 'result'
@@ -220,6 +222,7 @@ export default function TickerSearchCombobox({
   onPickTicker,
   submitLabel = null,
   variant,
+  onOpenChange,
 }: TickerSearchComboboxProps) {
   const router = useRouter()
   const [search, setSearch] = useState(initialValue)
@@ -544,6 +547,13 @@ export default function TickerSearchCombobox({
     return Math.max(40, Math.ceil(longest * 7.2 + 14))
   }, [selectableItems])
   const shouldShowDropdown = isOpen && (sections.length > 0 || normalizedSearch.length > 0)
+  const onOpenChangeRef = useRef(onOpenChange)
+  useEffect(() => {
+    onOpenChangeRef.current = onOpenChange
+  }, [onOpenChange])
+  useEffect(() => {
+    onOpenChangeRef.current?.(shouldShowDropdown)
+  }, [shouldShowDropdown])
   const highlightedItem = highlightedIndex >= 0 ? selectableItems[highlightedIndex] : undefined
   const activeDescendantId = highlightedItem
     ? `${listboxId}-option-${highlightedItem.displaySource}-${highlightedItem.symbol}`
@@ -696,7 +706,13 @@ export default function TickerSearchCombobox({
           )}
         >
           {/* The ticker as listed: its local code, the venue suffix dimmed. */}
-          <span className="ticker-search__mark numeric-tabular" data-numeric-code={/^\d/.test(mark.code) ? '' : undefined}>
+          {/* Screen readers hear the symbol whole ("NOVO-B.CO"); the plate splits it for the eye. */}
+          <span className="sr-only">{item.symbol}</span>
+          <span
+            className="ticker-search__mark numeric-tabular"
+            aria-hidden="true"
+            data-numeric-code={/^\d/.test(mark.code) ? '' : undefined}
+          >
             <span className="ticker-search__mark-code">{mark.code}</span>
             {mark.suffix ? <span className="ticker-search__mark-suffix">{mark.suffix}</span> : null}
           </span>
