@@ -2,7 +2,11 @@
 // Never rendered or imported.
 import EmptyState from '@/components/ui/EmptyState'
 import PromptPanel from '@/components/ui/PromptPanel'
-import PageHeader from '@/components/ui/PageHeader'
+
+// The retired page header with a lede, by its tag name (the lint reads tags, not imports).
+function PageHeader(props: { title: string; subtitle?: string }) {
+  return <header>{props.title}</header>
+}
 
 export function UnpublishedPage() {
   return (
