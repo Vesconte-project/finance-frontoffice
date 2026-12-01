@@ -483,17 +483,16 @@ test.describe('personal area, signed in', () => {
   })
 
   /**
-   * WATCHLIST_CAPTURE=1: the watchlist views for design review, with four and
+   * WATCHLIST_CAPTURE=1: the watchlist for design review, with four and
    * twelve companies, at 1440×900 and 390×844 (a touch context) in both
    * themes, plus a company pinned on a sorted list and, on a phone, one pinned
-   * from the middle of the list. WATCHLIST_CAPTURE_VIEWS limits the views
-   * (comma-separated). Asserts nothing about the design.
+   * from the middle of the list. Asserts nothing about the design.
    */
   test('capture the watchlist views', async ({ browser, baseURL }) => {
     test.skip(!watchlistCapture, 'WATCHLIST_CAPTURE=1 only')
     test.setTimeout(10 * 60_000)
-    const views = (process.env.WATCHLIST_CAPTURE_VIEWS || 'A,B').split(',').map((view) => view.trim()).filter(Boolean)
-    const paths: Record<string, string> = { A: '/dashboard/watchlist', B: '/dashboard/watchlist?view=matrix' }
+    const views = ['A']
+    const paths: Record<string, string> = { A: '/dashboard/watchlist' }
     const words: Record<string, { page: number; main: number }> = {}
     // The phone captures come from a touch context, so touch-only affordances show.
     for (const [viewport, size] of Object.entries(VIEWPORTS)) {
@@ -543,13 +542,6 @@ test.describe('personal area, signed in', () => {
                 await page.waitForTimeout(600)
                 await page.screenshot({ path: `${file}-pinned-scrolled.png` })
               }
-            } else {
-              await press('Value', 'radio')
-              const tile = page.locator('[data-watchlist-row="QAL"] [data-axis="health"]')
-              await tile.scrollIntoViewIfNeeded()
-              if (touch) await tile.tap()
-              else await tile.hover()
-              await page.screenshot({ path: `${file}-selected.png` })
             }
             await page.goto(paths[view])
             await page.waitForLoadState('networkidle')
