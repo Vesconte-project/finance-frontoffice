@@ -128,8 +128,10 @@ export default function StockTickerChrome({
               dailyMoveAmount={resolved.dailyMoveAmount}
               dailyMovePercent={resolved.dailyMovePercent}
               identityColor={resolved.identityColor}
-              nameAsHeading={isOverview}
+              // While paused every tab is the same view, so the name heads each one.
+              nameAsHeading={isOverview || resolved.pausedSince !== null}
               converted={converted}
+              pausedSince={resolved.pausedSince}
               actions={(
                 <>
                   {/* On a phone these two move into the menu; the star stays in the band. */}
@@ -177,7 +179,7 @@ export default function StockTickerChrome({
             />
           )}
         />
-        <div className={styles.navigation} data-ticker-navigation="" data-chrome-collision=""><StockResearchNav ticker={resolved.ticker} /></div>
+        <div className={styles.navigation} data-ticker-navigation="" data-chrome-collision=""><StockResearchNav ticker={resolved.ticker} paused={resolved.pausedSince !== null} /></div>
       </div>
     </section>
   )

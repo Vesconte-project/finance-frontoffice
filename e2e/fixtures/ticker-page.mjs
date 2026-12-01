@@ -9,6 +9,11 @@
 
 const FIXTURE_TICKERS = {
   QASUSP: { name: 'Qa Suspended Company', price: 42, change: 0, changePercent: 0, marketCapText: '$1B' },
+  // Suspended listings whose dates move with the clock, so the review stays ahead
+  // (pauseFixtureDates). FAIL's history does not load; NONE has no stored history.
+  QAPAUSE: { name: 'Qa Paused Pharma A/S', price: 642.1, change: 0, changePercent: 0, marketCapText: 'DKK 2.1T', exchange: 'CPH', currency: 'DKK' },
+  QAPAUSEFAIL: { name: 'Qa Paused History Failed Inc.', price: 42, change: 0, changePercent: 0, marketCapText: '$1B' },
+  QAPAUSENONE: { name: 'Qa Paused No History Inc.', price: 42, change: 0, changePercent: 0, marketCapText: '$1B' },
   QAHIST: {name:'Qa Full Price History Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
   QANEW: {name:'Qa Newly Listed Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
   QA30: {name:'Qa Thirty Five Years Inc.',price:40,change:0,changePercent:0,marketCapText:'$1B'},
@@ -48,6 +53,45 @@ function modelCaptureTime() {
   return day
 }
 
+const PAUSED_FIXTURES = ['QAPAUSE', 'QAPAUSEFAIL', 'QAPAUSENONE']
+
+/** True for the fixture listings that are suspended. */
+export function isSuspendedFixture(ticker) {
+  return ticker === 'QASUSP' || PAUSED_FIXTURES.includes(ticker)
+}
+
+/**
+ * Dates for the moving suspended fixtures: the last session two weekdays before
+ * the pause, the pause 20 days ago and the review 10 days ahead, all UTC.
+ */
+export function pauseFixtureDates() {
+  const day = (offset) => {
+    const date = new Date()
+    date.setUTCHours(12, 0, 0, 0)
+    date.setUTCDate(date.getUTCDate() + offset)
+    return date
+  }
+  const suspendedAt = day(-20)
+  const lastSession = new Date(suspendedAt)
+  let weekdays = 0
+  while (weekdays < 2) {
+    lastSession.setUTCDate(lastSession.getUTCDate() - 1)
+    if (![0, 6].includes(lastSession.getUTCDay())) weekdays += 1
+  }
+  return { lastSession, suspendedAt, reviewBy: day(10) }
+}
+
+function suspensionFields(ticker) {
+  if (ticker === 'QASUSP') {
+    return { lifecycle_state: 'suspended', suspension_reason: 'invalid_source_data', suspended_at: '2026-09-23T12:00:00Z', review_by: '2026-11-12T12:00:00Z' }
+  }
+  if (PAUSED_FIXTURES.includes(ticker)) {
+    const { suspendedAt, reviewBy } = pauseFixtureDates()
+    return { lifecycle_state: 'suspended', suspension_reason: 'provider_unavailable', suspended_at: suspendedAt.toISOString(), review_by: reviewBy.toISOString() }
+  }
+  return { lifecycle_state: 'active', suspension_reason: null, suspended_at: null, review_by: null }
+}
+
 /** The listing currency of a fixture ticker. */
 export function fixtureCurrency(ticker) {
   return FIXTURE_TICKERS[ticker]?.currency ?? 'USD'
@@ -67,7 +111,9 @@ function closes(ticker, periodDays) {
   const days = ticker === 'QANEW' ? Math.min(requestedDays, 120) : requestedDays
   const rows = []
   for (let offset = days; offset >= 0; offset -= 1) {
-    const time = (['QA30', 'QANEW', 'QAHIST'].includes(ticker) ? modelCaptureTime().getTime() : LAST_DATE) - offset * DAY_MS
+    const end = ['QA30', 'QANEW', 'QAHIST'].includes(ticker) ? modelCaptureTime().getTime()
+      : PAUSED_FIXTURES.includes(ticker) ? pauseFixtureDates().lastSession.getTime() : LAST_DATE
+    const time = end - offset * DAY_MS
     const weekday = new Date(time).getUTCDay()
     if (weekday === 0 || weekday === 6) continue
     const wave = Math.sin(offset / 9) * 0.04 + Math.sin(offset / 37) * 0.07
@@ -154,10 +200,7 @@ export function tickerSummaryFixture(ticker) {
   } : null
   return {
     ticker, analystConsensus,
-    lifecycle_state: ticker === 'QASUSP' ? 'suspended' : 'active',
-    suspension_reason: ticker === 'QASUSP' ? 'invalid_source_data' : null,
-    suspended_at: ticker === 'QASUSP' ? '2026-09-23T12:00:00Z' : null,
-    review_by: ticker === 'QASUSP' ? '2026-11-12T12:00:00Z' : null,
+    ...suspensionFields(ticker),
     lifecycle_revision: 'synthetic-lifecycle-revision',
     asset: { assetType: 'equity', currency: fixtureCurrency(ticker), exchange: fixture.exchange ?? 'NASDAQ', exchangeMic: null, region: fixture.currency === 'KRW' ? 'KR' : 'US' },
     quote: {

@@ -115,6 +115,12 @@ type Dependencies = {
   access: () => Promise<{ isSignedIn: boolean; isPro: boolean }>
   read: (path: string, signal: AbortSignal) => Promise<Response>
   now?: () => Date
+  /**
+   * The listing's lifecycle (docs/operations/listing-lifecycle.md): a suspended
+   * listing's prices end at its suspension day, as on its page. `unavailable`
+   * refuses the price export rather than risk prices after the boundary.
+   */
+  lifecycle?: () => Promise<{ state: 'available' | 'unavailable' } | { state: 'suspended'; since: string }>
 }
 export async function exportTicker(request: Request, rawTicker: string, deps: Dependencies): Promise<Response> {
   try {
@@ -124,8 +130,15 @@ export async function exportTicker(request: Request, rawTicker: string, deps: De
     const viewer = await deps.access()
     if (!viewer.isSignedIn) throw new TickerExportError(401, 'Sign in to export data.')
     if (!viewer.isPro) return Response.json({ error: 'CSV exports are available with Pro.', upgradeUrl: '/pricing' }, { status: 403, headers: PRIVATE })
-    const now = deps.now?.() ?? new Date(), end = now.toISOString().slice(0, 10)
-    const start = new Date(now.getTime() - 365 * 86400000).toISOString().slice(0, 10)
+    const now = deps.now?.() ?? new Date()
+    let end = now.toISOString().slice(0, 10)
+    if (options.dataset === 'prices' && deps.lifecycle) {
+      const lifecycle = await deps.lifecycle().catch(() => ({ state: 'unavailable' as const }))
+      if (lifecycle.state === 'unavailable') throw new TickerExportError(503, 'Data is temporarily unavailable. Try again later.')
+      if (lifecycle.state === 'suspended' && lifecycle.since < end) end = lifecycle.since
+    }
+    // A year up to the export's last day: today, or a suspended listing's suspension day.
+    const start = new Date(Date.parse(`${end}T00:00:00Z`) - 365 * 86400000).toISOString().slice(0, 10)
     const query = options.dataset === 'prices'
       ? new URLSearchParams({ period_days: '365', startDate: start, endDate: end })
       : new URLSearchParams({ statementType: options.statement, periodType: options.period, latestOnly: 'true', limit: String(EXPORT_MAX_ROWS), page: '0' })
