@@ -2,11 +2,15 @@
 
 import { useEffect, useSyncExternalStore } from 'react'
 
-/** Apple keyboards say ⌘K; every other keyboard says Ctrl K. */
-function readShortcutLabel(): string {
+function isApplePlatform(): boolean {
   const platform =
     (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform ?? navigator.platform ?? ''
-  return /mac|iphone|ipad|ipod/i.test(platform) ? '⌘K' : 'Ctrl K'
+  return /mac|iphone|ipad|ipod/i.test(platform)
+}
+
+/** Apple keyboards say ⌘K; every other keyboard says Ctrl K. */
+function readShortcutLabel(): string {
+  return isApplePlatform() ? '⌘K' : 'Ctrl K'
 }
 
 const noop = () => () => {}
@@ -29,9 +33,12 @@ function isVisible(element: HTMLElement) {
 export function useSearchShortcut(enabled = true) {
   useEffect(() => {
     if (!enabled) return
+    // On a Mac, Ctrl K in a text box deletes to the end of the line: only ⌘K
+    // is ours there. Elsewhere only Ctrl K.
+    const apple = isApplePlatform()
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() !== 'k' || event.altKey || event.shiftKey) return
-      if (!(event.metaKey || event.ctrlKey)) return
+      if (apple ? !event.metaKey || event.ctrlKey : !event.ctrlKey || event.metaKey) return
       const field = document.querySelector<HTMLInputElement>('[data-header-search] input')
       if (field && isVisible(field)) {
         event.preventDefault()

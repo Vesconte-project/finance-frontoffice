@@ -4,7 +4,8 @@ import { browserRead } from '@/lib/read-client'
 
 import { History, Loader2, Radar, Search } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
+import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
 import Input from '@/components/ui/Input'
 import { buttonClass } from '@/components/ui/Button'
 import {
@@ -59,6 +60,16 @@ const RECENT_TICKERS_STORAGE_KEY = 'spy_recent_tickers_v1'
 const TICKER_INDEX_STORAGE_KEY = 'spy_ticker_index_v1'
 
 let memoryTickerIndex: CachedTickerIndex | null = null
+
+/* Paths compared as the reader would read them (`%5EGSPC` is `^GSPC`). */
+function readablePath(path: string): string {
+  const bare = path.split(/[?#]/)[0]
+  try {
+    return decodeURIComponent(bare)
+  } catch {
+    return bare
+  }
+}
 let memoryTickerIndexPromise: Promise<CachedTickerIndex | null> | null = null
 const tickerIndexListeners = new Set<() => void>()
 
@@ -225,6 +236,17 @@ export default function TickerSearchCombobox({
   onOpenChange,
 }: TickerSearchComboboxProps) {
   const router = useRouter()
+  const pathname = usePathname()
+  const { runtime } = useScrollRuntime()
+  // A company picked here opens at its top. The router's own scroll is undone
+  // by Lenis on a page it drives, so the reader landed mid-page, with no name,
+  // price or chart in view (critic P1, round 4; also on main).
+  const openAtTopRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (openAtTopRef.current === null || openAtTopRef.current !== readablePath(pathname)) return
+    openAtTopRef.current = null
+    runtime.scrollTo(0, { smooth: false })
+  }, [pathname, runtime])
   const [search, setSearch] = useState(initialValue)
   const [typedHint, setTypedHint] = useState<string | null>(null)
   const [caretOn, setCaretOn] = useState(true)
@@ -542,11 +564,17 @@ export default function TickerSearchCombobox({
   // The ticker column is as wide as the longest ticker on show (Plex Mono at
   // 12px is 7.2px a character, plus the plate's padding and border), so names
   // start right after it and still line up.
-  const markColumnWidth = useMemo(() => {
-    const longest = selectableItems.reduce((max, item) => Math.max(max, item.symbol.length), 0)
-    return Math.max(40, Math.ceil(longest * 7.2 + 14))
-  }, [selectableItems])
+  const longestSymbol = useMemo(
+    () => selectableItems.reduce((max, item) => Math.max(max, item.symbol.length), 0),
+    [selectableItems],
+  )
   const shouldShowDropdown = isOpen && (sections.length > 0 || normalizedSearch.length > 0)
+  // While the panel stays open the column only grows, so names do not shift
+  // left and right with each keystroke; it is measured afresh on each opening.
+  const [widestSymbol, setWidestSymbol] = useState(0)
+  if (!shouldShowDropdown && widestSymbol !== 0) setWidestSymbol(0)
+  else if (shouldShowDropdown && longestSymbol > widestSymbol) setWidestSymbol(longestSymbol)
+  const markColumnWidth = Math.max(40, Math.ceil(Math.max(widestSymbol, longestSymbol) * 7.2 + 14))
   const onOpenChangeRef = useRef(onOpenChange)
   useEffect(() => {
     onOpenChangeRef.current = onOpenChange
@@ -623,7 +651,11 @@ export default function TickerSearchCombobox({
     // From the homepage, the flight into the ticker page starts now, while
     // the page loads (lib/universe-flight).
     flyToTicker(symbol)
-    router.push(routeForTicker(symbol))
+    const route = routeForTicker(symbol)
+    const target = readablePath(route)
+    if (target === readablePath(pathname)) runtime.scrollTo(0, { smooth: false })
+    else openAtTopRef.current = target
+    router.push(route)
   }
 
   function submitSearch() {
@@ -683,12 +715,10 @@ export default function TickerSearchCombobox({
     const displayName = tickerEntityDisplayName(item)
     const mark = tickerMark(item.symbol, item.exchange)
     const optionId = `${listboxId}-option-${item.displaySource}-${item.symbol}`
-    const source =
-      item.displaySource === 'recent'
-        ? { Icon: History, label: 'Recent' }
-        : item.hasSignals
-          ? { Icon: Radar, label: item.displaySource === 'featured' ? 'Tracked' : 'Signal' }
-          : null
+    // One cue for a tracked company: the chip says it on wide rows; phone rows
+    // drop the chip and show the radar glyph in the venue line instead (CSS).
+    const recent = item.displaySource === 'recent'
+    const tracked = item.hasSignals && !recent
     return (
       <li key={`${item.displaySource}-${item.symbol}`} role="presentation">
         <button
@@ -720,16 +750,22 @@ export default function TickerSearchCombobox({
             <span className="ticker-search__name block min-w-0 truncate" title={displayName}>
               {displayName}
             </span>
-            {mark.venue || source || otherListings.length ? (
+            {mark.venue || recent || tracked || otherListings.length ? (
               <span className="ticker-search__meta">
                 {mark.venue ? <span className="ticker-search__venue">{mark.venue}</span> : null}
                 {otherListings.length ? (
                   <span className="ticker-search__also">Also {otherListings.join(', ')}</span>
                 ) : null}
-                {source ? (
+                {recent ? (
                   <span className="ticker-search__source">
-                    <source.Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                    {source.label}
+                    <History className="h-3.5 w-3.5" aria-hidden="true" />
+                    Recent
+                  </span>
+                ) : null}
+                {tracked ? (
+                  <span className="ticker-search__signal">
+                    <Radar className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span className="sr-only">Tracked</span>
                   </span>
                 ) : null}
               </span>

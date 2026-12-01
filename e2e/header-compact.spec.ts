@@ -13,6 +13,7 @@ const INDEX = {
     { symbol: '990858.SZ', name: 'Qa Yibin Spirits Co.,Ltd.', exchange: 'SHZ', hasSignals: false },
     { symbol: 'QAMP', name: 'QAMP', legal_name: 'Qa Meta Platforms, Inc.', entity_id: 'qa-e2', exchange: 'NMS', hasSignals: false },
     { symbol: 'QAZ.XX', name: 'Qa Unknown Venue Ltd', exchange: 'ZZZ', hasSignals: false },
+    { symbol: 'QAK', name: 'Qa Korea Electronics Co., Ltd.', exchange: 'NMS', hasSignals: false },
   ],
 }
 
@@ -51,8 +52,68 @@ test.describe('compact header', () => {
     await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 5000 }).toBeLessThan(5)
   })
 
-  test('names a header destination with its menu name', async ({ page }) => {
+  test('the place waits until the page heading has scrolled under the bar', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
+    await withIndex(page)
+    await page.goto('/stocks/QAM')
+    await page.mouse.move(400, 400)
+    await page.mouse.wheel(0, 60)
+    await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('chrome-scrolled'))).toBe(true)
+    // The company's own name is still on screen: the bar does not repeat it.
+    await expect(page.locator('main h1')).toBeInViewport()
+    await expect(page.locator('.site-header__context')).toBeHidden()
+  })
+
+  test('keyboard: Tab reaches the place, Enter goes to the top and focus lands on the page heading', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await withIndex(page)
+    await page.goto('/stocks/QAM')
+    await scrollIntoCompact(page)
+    const place = page.locator('.site-header__context')
+    await expect(place).toBeVisible()
+    await page.locator('.site-header__brand').focus()
+    await page.keyboard.press('Tab')
+    await expect(place).toBeFocused()
+    // Focus on the place keeps the bar as it is: the place stays in view.
+    await page.waitForTimeout(700)
+    await expect(place).toBeVisible()
+    await expect(place).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 5000 }).toBeLessThan(5)
+    await expect(page.locator('main h1')).toBeFocused()
+  })
+
+  test('a company picked from the compact search opens at its top', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await withIndex(page)
+    await page.goto('/stocks/QAM')
+    await scrollIntoCompact(page)
+    await page.keyboard.press('ControlOrMeta+k')
+    await page.keyboard.type('qak')
+    await expect(page.getByRole('option', { name: /QAK/ })).toBeVisible()
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/\/stocks\/QAK$/)
+    await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 5000 }).toBeLessThan(5)
+  })
+
+  test('the open search panel takes the header backdrop, and a press on it acts on nothing', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await withIndex(page)
+    await page.goto('/stocks/QAM')
+    await scrollIntoCompact(page)
+    await page.keyboard.press('ControlOrMeta+k')
+    await expect(page.getByRole('listbox', { name: 'Ticker suggestions' })).toBeVisible()
+    await expect(page.locator('html')).toHaveClass(/has-header-menu/)
+    const url = page.url()
+    await page.mouse.click(720, 700)
+    await expect(page.getByRole('listbox', { name: 'Ticker suggestions' })).toBeHidden()
+    await expect(page.locator('html')).not.toHaveClass(/has-header-menu/)
+    expect(page.url()).toBe(url)
+  })
+
+  test('names a header destination with its menu name', async ({ page }) => {
+    // Short enough for the ranking's title to scroll under the bar.
+    await page.setViewportSize({ width: 1440, height: 480 })
     await withIndex(page)
     await page.goto('/picks/weekly')
     await scrollIntoCompact(page)

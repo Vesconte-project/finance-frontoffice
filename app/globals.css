@@ -1754,10 +1754,10 @@ html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-men
   max-width: 500px;
   border-radius: 6px;
 }
-html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):has([data-header-context='destination']) {
+html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):has([data-header-context='destination'][data-away]) {
   max-width: 640px;
 }
-html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):has([data-header-context='company']) {
+html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):has([data-header-context='company'][data-away]) {
   max-width: 840px;
 }
 html.chrome-scrolled .site-header[data-internal] .site-header__bar {
@@ -1778,8 +1778,12 @@ html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-men
 }
 html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]) [data-header-search]:not(:focus-within) :is(input)::placeholder {
   color: transparent;
+  /* Forced colours override the colour; opacity still hides it under the label. */
+  opacity: 0;
 }
-html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):focus-within {
+/* Only the search field's own focus widens the bar (Tab onto the place or a
+   menu keeps the bar as it is). */
+html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):has([data-header-search] input:focus) {
   max-width: 680px;
 }
 html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]) [data-header-search] .ticker-search__panel {
@@ -1934,9 +1938,17 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
   flex-shrink: 0;
   color: var(--text-muted);
 }
+@media (max-width: 64rem) {
+  /* Too narrow for the name beside the search: the plate and the tab say it
+     (the button's accessible name keeps the name). */
+  [data-header-context='company'] .site-header__context-name {
+    display: none;
+  }
+}
 .site-header__context-name + .site-header__context-tab::before,
 .site-header__context-plate + .site-header__context-tab::before {
   content: '·';
+  content: '·' / '';
   margin-right: 8px;
   color: var(--text-muted);
 }
@@ -1983,7 +1995,7 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
 }
 
 /* Scrolled and resting: the place shows, the field reads "Search  ⌘K". */
-html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):not(:focus-within) .site-header__context {
+html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):not(:has([data-header-search] input:focus)) .site-header__context[data-away] {
   max-width: 24rem;
   margin-right: 12px;
   padding-inline: 6px 8px;
@@ -1996,12 +2008,12 @@ html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-men
     visibility 0s,
     background-color 150ms ease;
 }
-html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):not(:focus-within) .site-header__compact-search {
+html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):not(:has([data-header-search] input:focus)) .site-header__compact-search {
   flex: 0 0 10.5rem;
   max-width: 10.5rem;
   margin-left: auto;
 }
-html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):not(:focus-within) .site-header__compact-search:has(input:placeholder-shown) .site-header__search-hint {
+html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):not(:has([data-header-search] input:focus)) .site-header__compact-search:has(input:placeholder-shown) .site-header__search-hint {
   display: flex;
 }
 html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]) [data-header-search] .site-header__compact-search :is(input) {
@@ -2013,10 +2025,10 @@ html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-men
    is written inside the search field, like a browser's address bar; focusing
    the field replaces it with the query. Deleted with header-variant.ts once the
    founder chooses. */
-html[data-header-variant='omnibox'].chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):not(:focus-within):has([data-header-context='company']) {
+html[data-header-variant='omnibox'].chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):not(:has([data-header-search] input:focus)):has([data-header-context='company'][data-away]) {
   max-width: 700px;
 }
-html[data-header-variant='omnibox'].chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):not(:focus-within):has([data-header-context='destination']) {
+html[data-header-variant='omnibox'].chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):not(:has([data-header-search] input:focus)):has([data-header-context='destination'][data-away]) {
   max-width: 600px;
 }
 html[data-header-variant='omnibox'] .site-header__compact {
@@ -2027,7 +2039,7 @@ html[data-header-variant='omnibox'] .site-header__compact {
 html[data-header-variant='omnibox'] .site-header__compact > * {
   grid-area: 1 / 1;
 }
-html[data-header-variant='omnibox'].chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):not(:focus-within) .site-header__context {
+html[data-header-variant='omnibox'].chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):not(:has([data-header-search] input:focus)) .site-header__context[data-away] {
   z-index: 1;
   justify-self: start;
   max-width: calc(100% - 4.5rem);
@@ -2036,12 +2048,12 @@ html[data-header-variant='omnibox'].chrome-scrolled .site-header[data-internal] 
   background: none;
   pointer-events: none;
 }
-html[data-header-variant='omnibox'].chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):not(:focus-within) .site-header__compact-search {
+html[data-header-variant='omnibox'].chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):not(:has([data-header-search] input:focus)) .site-header__compact-search {
   flex: none;
   max-width: none;
   margin-left: 0;
 }
-html[data-header-variant='omnibox'].chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):not(:focus-within) .site-header__compact:has([data-header-context]) .site-header__search-hint-word {
+html[data-header-variant='omnibox'].chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):not(:has([data-header-search] input:focus)) .site-header__compact:has([data-header-context][data-away]) .site-header__search-hint-word {
   visibility: hidden;
 }
 
@@ -2049,7 +2061,7 @@ html[data-header-variant='omnibox'].chrome-scrolled .site-header[data-internal] 
    drawn by the scroll position itself (no script, nothing animates on its own).
    The accent marks where the reader is (design-system "Color roles"). */
 @supports (animation-timeline: scroll()) {
-  html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):not(:focus-within)::after {
+  html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):not(:has([data-header-search] input:focus))::after {
     content: '';
     position: absolute;
     right: 6px;
@@ -2066,7 +2078,8 @@ html[data-header-variant='omnibox'].chrome-scrolled .site-header[data-internal] 
   }
 }
 @media (max-width: 767px) {
-  html.chrome-scrolled .site-header[data-internal] .site-header__row::after {
+  /* Phones: the line runs the bar's full width (same selector, so it wins). */
+  html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):not(:has([data-header-search] input:focus))::after {
     right: 0;
     left: 0;
   }
@@ -2079,7 +2092,7 @@ html[data-header-variant='omnibox'].chrome-scrolled .site-header[data-internal] 
 @media (prefers-reduced-motion: reduce) {
   .site-header__context,
   .site-header__compact-search,
-  html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):not(:focus-within) .site-header__context {
+  html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):not(:has([data-header-search] input:focus)) .site-header__context[data-away] {
     transition: opacity 120ms ease, visibility 0s;
   }
 }
@@ -2449,6 +2462,9 @@ html[data-header-variant='omnibox'].chrome-scrolled .site-header[data-internal] 
   :is(.site-header__search-field, .dock-search) .ticker-search__trail,
   :is(.site-header__search-field, .dock-search) .ticker-search__source {
     display: none;
+  }
+  :is(.site-header__search-field, .dock-search) .ticker-search__signal {
+    display: inline-flex;
   }
   .site-header__search-cancel {
     flex-shrink: 0;
@@ -4394,7 +4410,18 @@ h1, h2, h3, .marketing-logo-type, .auth-page__brand { font-family: var(--font-di
 .ticker-search__venue + .ticker-search__source::before,
 .ticker-search__also + .ticker-search__source::before {
   content: '·';
+  /* Decoration: screen readers do not hear the dot. */
+  content: '·' / '';
   margin-inline: 6px;
+}
+/* F5 (round 4): one cue for a tracked company. Wide rows say it in their chip;
+   phone rows, which drop the chip, show the radar glyph in the venue line. */
+.ticker-search__signal {
+  display: none;
+  flex-shrink: 0;
+  align-items: center;
+  margin-left: 6px;
+  color: var(--text-muted);
 }
 .ticker-search__panel .ticker-search__option[data-highlighted='true'] .ticker-search__mark,
 .ticker-search__panel .ticker-search__option:hover .ticker-search__mark {

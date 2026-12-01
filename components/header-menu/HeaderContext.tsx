@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import HeaderMenuGlyph from '@/components/header-menu/HeaderMenuGlyph'
 import {
@@ -42,6 +42,56 @@ function placeFor(pathname: string): Place | null {
   return destination ? { kind: 'destination', label: destination.label, glyph: destination.glyph } : null
 }
 
+/* The compact bar's foot, with a little air: the page's own heading counts as
+   gone once it has passed under it. */
+const BAR_FOOT_PX = 56
+
+function pageHeading(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('main h1')
+}
+
+/**
+ * Whether the page's own heading (the company's name, the ranking's title) has
+ * scrolled under the bar. Until it has, the place would repeat it, so the bar
+ * stays short. A page without a heading counts as scrolled away.
+ */
+function useHeadingAway(pathname: string): boolean {
+  const [away, setAway] = useState(false)
+  useEffect(() => {
+    let observer: IntersectionObserver | null = null
+    let frame = 0
+    let tries = 0
+    const watch = () => {
+      const heading = pageHeading()
+      if (!heading) {
+        // The new page may not have rendered its heading yet.
+        if (tries++ < 60) frame = window.requestAnimationFrame(watch)
+        else setAway(true)
+        return
+      }
+      observer = new IntersectionObserver(
+        ([entry]) => setAway(!entry.isIntersecting && entry.boundingClientRect.bottom < BAR_FOOT_PX),
+        { rootMargin: `-${BAR_FOOT_PX}px 0px 0px 0px` },
+      )
+      observer.observe(heading)
+    }
+    watch()
+    return () => {
+      window.cancelAnimationFrame(frame)
+      observer?.disconnect()
+    }
+  }, [pathname])
+  return away
+}
+
+/* After back to top the compact bar (and this button) folds away: focus goes
+   to the page's heading, so a keyboard reader is not left on nothing. */
+function focusPageTop() {
+  const target = pageHeading() ?? document.querySelector<HTMLElement>('main')
+  if (!target) return
+  if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1')
+  target.focus({ preventScroll: true })
+}
 
 /**
  * Where the reader is, for the compact header once the page's own heading has
@@ -57,7 +107,11 @@ export default function HeaderContext() {
   // search field, which takes the press, so it is a label, not a button.
   const omnibox = useHeaderVariant() === 'omnibox'
   const { runtime, reducedMotion } = useScrollRuntime()
-  const backToTop = () => runtime.scrollTo(0, { smooth: !reducedMotion })
+  const away = useHeadingAway(pathname)
+  const backToTop = () => {
+    runtime.scrollTo(0, { smooth: !reducedMotion })
+    focusPageTop()
+  }
   if (!place) return null
   const Element = omnibox ? 'span' : 'button'
   const interactive = omnibox
@@ -69,6 +123,7 @@ export default function HeaderContext() {
       <Element
         {...interactive}
         data-header-context="destination"
+        data-away={away ? '' : undefined}
         className="site-header__context"
         aria-label={omnibox ? undefined : `${place.label}, back to top`}
       >
@@ -86,6 +141,7 @@ export default function HeaderContext() {
     <Element
       {...interactive}
       data-header-context="company"
+      data-away={away ? '' : undefined}
       className="site-header__context"
       aria-label={omnibox ? undefined : `${name ?? place.symbol}, ${place.tab}, back to top`}
     >
