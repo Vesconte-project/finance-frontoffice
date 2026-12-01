@@ -27,7 +27,7 @@ const ROW_STATE: Record<Exclude<WatchlistCompany['state'], 'scored'>, string> = 
 }
 
 /** Why a cell has no score: the row's state, or the dimension's own reason when the row is scored. */
-const MISSING_REASON: Record<WatchlistCompany['state'], string> = {
+const CELL_REASON: Record<WatchlistCompany['state'], string> = {
   scored: 'Not scored',
   building: 'Not scored',
   not_scored: 'Not scored',
@@ -312,7 +312,7 @@ function ProfileRow({
             onPointerEnter={() => onAxis(key)}
           >
             {score === null ? (
-              <MissingValue className={styles.missing} reason={MISSING_REASON[state]} subject={label} detail={axisHint(company, key)} />
+              <MissingValue className={styles.missing} reason={CELL_REASON[state]} subject={label} detail={axisHint(company, key)} />
             ) : (
               <span className={styles.value}>{Math.round(score)}</span>
             )}

@@ -1,18 +1,10 @@
 'use client'
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+import type { MissingReason } from '@/lib/missing-value'
 import { cn } from '@/lib/utils'
 import styles from './MissingValue.module.css'
 
-/** Reasons a value can be missing, in the reader's words. One term per reason across the site. */
-export const MISSING_REASON = {
-  notScored: 'Not scored',
-  notReported: 'Not reported',
-  notCalculated: 'Not calculated',
-  notKnown: 'Not known',
-} as const
-
-export type MissingReason = (typeof MISSING_REASON)[keyof typeof MISSING_REASON] | (string & {})
 
 type MissingValueProps = {
   /** Why the value is missing, 1–3 words ("Not scored", "Not reported"). */

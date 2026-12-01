@@ -11,7 +11,8 @@ import {
 } from '@/lib/earnings-chart'
 import styles from './EarningsAgainstEstimate.module.css'
 import { formatFullDay } from '@/lib/format-date'
-import MissingValue, { MISSING_REASON } from '@/components/ui/MissingValue'
+import MissingValue from '@/components/ui/MissingValue'
+import { MISSING_REASON } from '@/lib/missing-value'
 
 const WIDE = { width: 1000, height: 300 }
 const COMPACT = { width: 600, height: 340 }
