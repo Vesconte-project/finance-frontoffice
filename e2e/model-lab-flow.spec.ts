@@ -46,7 +46,7 @@ test('a first test goes from the composer to the run and on to a thesis', async 
 
   const run = page.getByRole('button', { name: /^Run test/ })
   await expect(run).toBeDisabled()
-  await expect(page.getByText('Choose at least two stocks')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'No stocks chosen yet' })).toBeVisible()
 
   const search = page.getByLabel('Add a stock')
   for (const symbol of ['AAPL', 'MSFT']) {
@@ -84,7 +84,7 @@ test('a set of variants shows a grid and draws pinned cells', async ({ page }) =
   await page.getByLabel('Compare several values').check()
   await page.getByRole('button', { name: 'a week', exact: true }).click()
   await page.getByRole('button', { name: 'a month', exact: true }).click()
-  await expect(page.getByRole('complementary', { name: 'Your test' })).toContainText('3 tests')
+  await expect(page.getByRole('complementary', { name: 'Your test' })).toContainText('3 variants')
 })
 
 async function openQuietTests(page: Page) {

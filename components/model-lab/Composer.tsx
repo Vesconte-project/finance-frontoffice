@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils'
 import { ModelLabError, type Draft, type ParamValue, type Plan, type Quota, type Quote, type Rigor, type Run } from '@/lib/model-lab/contract'
 import { labFetch, newIdempotencyKey } from '@/lib/model-lab/client'
 import { amountText, keepsIdempotencyKey, refusalAction, refusalStateId, type RefusalAction } from '@/lib/model-lab/composer-view'
-import { formatFullDay } from '@/lib/format-date'
+import { formatDay } from '@/lib/format-date'
 import { stateCopy } from '@/lib/state-copy'
 import {
   DEFAULT_FAMILIES,
@@ -468,7 +468,7 @@ function RefusalDialog({
   onAction: (action: RefusalAction) => void
 }) {
   const primaryRef = useRef<HTMLElement>(null)
-  const renews = formatFullDay(periodEnd)
+  const renews = formatDay(periodEnd)
   const shown = refusal ?? new ModelLabError('upstream')
   const copy = stateCopy(refusalStateId(shown, renews), {
     wait: shown.code === 'quota' ? `on ${renews ?? ''}` : waitText(shown.retryAfter),

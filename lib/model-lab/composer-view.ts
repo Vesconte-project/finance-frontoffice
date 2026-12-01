@@ -19,6 +19,11 @@ export function amountFigure(amount: number): string {
   return amount < 10 ? amount.toFixed(1) : String(Math.round(amount))
 }
 
+/** An allowance figure as the Lab frame writes it: one decimal at most ("74.9", "100"). */
+export function allowanceFigure(amount: number): string {
+  return String(Math.round(amount * 10) / 10)
+}
+
 /* ---------- what runs ---------- */
 
 export type StageRow = Readonly<{ key: 'trainings' | 'ruleSets' | 'simulations'; label: string; count: number }>

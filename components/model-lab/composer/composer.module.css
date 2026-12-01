@@ -41,7 +41,7 @@
 
 .rowNote {
   grid-column: 1 / -1;
-  margin-top: -2px;
+  margin-top: -5px;
   color: var(--text-muted);
   font-size: 12px;
   line-height: 1.35;
@@ -58,8 +58,8 @@
 
 .dots > i {
   display: block;
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--text);
 }

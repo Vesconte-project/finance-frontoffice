@@ -4,6 +4,7 @@ import { buttonClass } from '@/components/ui/Button'
 import type { PreflightFinding, Quota, Quote } from '@/lib/model-lab/contract'
 import {
   STAGE_DOTS_MAX,
+  allowanceFigure,
   allowanceMeter,
   amountFigure,
   amountText,
@@ -13,6 +14,7 @@ import {
   sortedFindings,
   stageEncoding,
   stageRows,
+  variantsText,
 } from '@/lib/model-lab/composer-view'
 import { formatDay } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
@@ -40,7 +42,7 @@ export function WhatRuns({ quote, reuse }: { quote: Quote; reuse: boolean }) {
       <div className="flex items-baseline justify-between gap-3">
         <Heading>What runs</Heading>
         <span className="font-mono text-label-sm tabular-nums text-content-primary">
-          {quote.variants === 1 ? '1 variant' : `${quote.variants} variants`}
+          {variantsText(quote.variants)}
         </span>
       </div>
       <dl className={styles.rows}>
@@ -146,7 +148,7 @@ export function AllowanceBar({ quota, total }: { quota: Quota; total: number | n
           <span
             role="img"
             className={styles.meter}
-            aria-label={`${amountFigure(meter.remaining)} of ${amountFigure(meter.limit)} ${quota.unit.many} left${total !== null ? `; this test costs ${amountText(total, quota.unit)}` : ''}${meter.over > 0 ? ', more than is left' : ''}`}
+            aria-label={`${allowanceFigure(meter.remaining)} of ${allowanceFigure(meter.limit)} ${quota.unit.many} left${total !== null ? `; this test costs ${amountText(total, quota.unit)}` : ''}${meter.over > 0 ? ', more than is left' : ''}`}
           >
             <i data-part="left" style={{ width: `calc(${meter.left * 100}% + 1px)` }} />
             {meter.costTo > meter.costFrom ? (
@@ -155,7 +157,7 @@ export function AllowanceBar({ quota, total }: { quota: Quota; total: number | n
             {meter.over > 0 ? <i data-part="over" style={{ left: `${meter.left * 100}%`, width: `${meter.over * 100}%` }} /> : null}
           </span>
           <p className={styles.key} aria-hidden="true">
-            <span className={styles.keyItem}><span className={styles.swatch} data-part="left" /><b>{amountFigure(meter.remaining)}</b> of {amountFigure(meter.limit)} left</span>
+            <span className={styles.keyItem}><span className={styles.swatch} data-part="left" /><b>{allowanceFigure(meter.remaining)}</b> of {allowanceFigure(meter.limit)} left</span>
             {total !== null ? (
               <span className={styles.keyItem}>
                 <span className={styles.swatch} data-part={meter.over > 0 ? 'over' : 'cost'} />
