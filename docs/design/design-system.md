@@ -72,11 +72,15 @@ The surface follows the trigger, never the mood:
 | `page` | The whole route has nothing to show this reader | Panel alone, centred in the page gutter, 29rem wide at most; constellation header with the ticker, or the section name ("Watchlist"), or nothing beside the glyph | `h1` |
 | `inline` | One block failed or is gated; the rest of the page works | In place of that block, at its width; no constellation, the glyph sits small in the status row. From 40rem of block width the words are centred in a 34rem reading column; narrower blocks stay left-aligned | `h3` |
 
+A route that still works around its state keeps its frame: a ranking that is locked, failed or empty shows its header, tabs and method, with the `inline` state in the list's place (orchestrator decision, 2026-11-30). No route is locked whole, so no state uses `page` with `locked`.
+
 Anatomy, in order: status label, title, at most one sentence, actions, then the note or the error reference in small print. The title never repeats the status label, and the sentence never repeats either. A dialog closes with its ✕, so it never adds a second Close button. Numbered points are for `invite` and `locked` dialogs only. Reduced motion shows each finished picture without movement.
+
+Status labels, one rule (orchestrator decision, 2026-11-30): "Being built" only for a whole feature that no reader has yet, a route or a tab (`/screener`, `/markets`, a company's Signals tab, sector picks). "Empty" (founder-approved, 2026-11-30) for data that is empty for this reader or this query (an empty watchlist, a ranking where no company qualified, a period with nothing to export). "No data" is not a label. A control that cannot work yet (an indicator not calculated, a range without intraday prices) is not a state at all: it stays visible, disabled, with its reason in its tooltip.
 
 Render order: loading, then error, then empty, then content. Loading keeps the content's shape (skeletons); it never shows an empty or error state. A missing value is never shown as 0. Filtered to nothing is an `empty` state whose action clears the filter.
 
-Every word a state shows lives in `lib/state-copy.ts`, one entry per state, with placeholders (`{ticker}`, `{count}`, `{list}`) that `stateCopy()` fills or refuses. The caller adds behaviour (links, retry), never words. The watchlist star's dialogs (`components/WatchlistButton.tsx`) use the catalog's short versions: on 2026-11-30 the founder replaced their earlier copy, which had been kept verbatim, with these. `/qa/states` draws every status on every surface from the catalog for review; it needs `STATE_GALLERY=true` and never runs on Vercel Production.
+Every word a state shows lives in `lib/state-copy.ts`, one entry per state, with placeholders (`{ticker}`, `{count}`, `{list}`) that `stateCopy()` fills or refuses. The caller adds behaviour (links, retry), never words. The watchlist star's dialogs (`components/WatchlistButton.tsx`) use the catalog's short versions: on 2026-11-30 the founder replaced their earlier copy, which had been kept verbatim, with these. `/qa/states` draws every status on every surface from the catalog for review (`?id=<entry>` draws one entry); `/qa/route-error` throws while rendering so browser QA sees the real route error boundary. Both need `STATE_GALLERY=true` and never run on Vercel Production.
 
 ## Copy
 

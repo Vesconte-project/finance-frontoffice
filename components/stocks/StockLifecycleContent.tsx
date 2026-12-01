@@ -4,6 +4,7 @@ import RetryButton from '@/components/ui/RetryButton'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { getTickerPageSummary } from '@/lib/ticker-data'
 import { lifecycleView } from '@/lib/listing-lifecycle'
+import { marketLimitNotice } from '@/lib/market-limit'
 
 type StockTickerLayoutProps = { params: Promise<{ ticker: string }>; children: React.ReactNode }
 
@@ -23,7 +24,14 @@ async function ResolvedLifecycleContent({ params, children }: StockTickerLayoutP
   const { ticker } = await params
   const symbol = ticker.toUpperCase()
   // No state, no current indicators: errors and unknown lifecycle values fail closed.
-  const summary = await getTickerPageSummary(ticker).catch(() => null)
+  // A reached market limit is not an error: the page explains it (`company.limit.*`).
+  let summary: Awaited<ReturnType<typeof getTickerPageSummary>> | null
+  try {
+    summary = await getTickerPageSummary(ticker)
+  } catch (error) {
+    if (marketLimitNotice(error)) return children
+    summary = null
+  }
   if (!summary) return <LifecycleFailed ticker={symbol} />
   const lifecycle = lifecycleView(summary)
   if (lifecycle.state === 'unavailable') return <LifecycleFailed ticker={symbol} />

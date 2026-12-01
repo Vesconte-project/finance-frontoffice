@@ -24,7 +24,7 @@ function trackErrors(page: Page) {
     const text = message.text()
     // Clerk's development instance warns about its keys in the console, and
     // `next dev` replays the server's own logs (a failed summary logs one).
-    if (/clerk/i.test(text) || /\[stock-page\]/.test(text)) return
+    if (/clerk/i.test(text) || /\[stock-page\].*required summary unavailable/.test(text)) return
     errors.push(text)
   })
   return errors
@@ -82,6 +82,50 @@ test('an unknown ticker fails closed with the inline error', async ({ page }) =>
   expect(errors).toEqual([])
 })
 
+test('a company page over its limit invites a free account, signed out', async ({ page }) => {
+  test.setTimeout(60_000)
+  const errors = trackErrors(page)
+  await page.goto('/stocks/QALIMIT')
+  const panel = page.locator('[data-prompt-panel][data-surface="inline"][data-status="invite"]')
+  await expect(panel.getByRole('heading', { level: 3, name: 'Keep reading with an account' })).toBeVisible()
+  await expect(panel).toContainText('More company pages open in about 3 hours without one.')
+  await expect(panel.getByRole('link', { name: 'Create account' })).toHaveAttribute('href', '/sign-up?redirect_url=%2Fstocks%2FQALIMIT')
+  await expect(panel.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in?redirect_url=%2Fstocks%2FQALIMIT')
+  await expect(panel.getByRole('button', { name: 'Try again' })).toHaveCount(0)
+  expect(errors.filter((error) => !/\[stock-page\].*required summary unavailable|429/.test(error))).toEqual([])
+})
+
+test('company pages link to no Signals tab while Signals are unpublished', async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.goto('/stocks/QAS')
+  const nav = page.getByRole('navigation', { name: 'Ticker research' })
+  await expect(nav.getByRole('link', { name: 'Overview', exact: true })).toBeVisible()
+  await expect(nav.getByRole('link', { name: 'Signals', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /Indicator details/ })).toHaveCount(0)
+  // The route still answers by URL with its state.
+  await page.goto('/stocks/QAS/signals')
+  await expect(page.getByRole('heading', { level: 3, name: 'QAS signals aren’t published yet' })).toBeVisible()
+})
+
+test('a route that throws draws the real route error boundary', async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.goto('/qa/route-error')
+  const panel = page.locator('[data-prompt-panel][data-surface="page"][data-status="error"]')
+  await expect(panel.getByRole('heading', { level: 1, name: 'This page didn’t load' })).toBeVisible()
+  await expect(panel.getByRole('button', { name: 'Try again' })).toBeVisible()
+  await expect(panel.getByRole('link', { name: 'Go home' })).toHaveAttribute('href', '/')
+})
+
+test('a research tab whose data failed is the inline error, under the company header', async ({ page }) => {
+  test.setTimeout(60_000)
+  // The fixture's converted summary fails; the plain one behind the company header works.
+  await page.goto('/stocks/QAS/business?currency=KRW')
+  const panel = page.locator('[data-prompt-panel][data-surface="inline"][data-status="error"]')
+  await expect(panel.getByRole('heading', { level: 3, name: 'QAS research didn’t load' })).toBeVisible()
+  await expect(panel.getByRole('button', { name: 'Try again' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Ticker research' })).toBeVisible()
+})
+
 /* ---------------------------------------------------------------- capture */
 
 const VIEWPORTS = [
@@ -91,15 +135,34 @@ const VIEWPORTS = [
 
 const SCHEMES = ['light', 'dark'] as const
 
-type Shot = { slug: string; path: string; open?: (page: Page) => Promise<void> }
+/** `picks`: shots that need the fixture backend started with E2E_STUB_PICKS=ranked. */
+type Shot = { slug: string; path: string; open?: (page: Page) => Promise<void>; picks?: boolean }
+
+async function openChart(page: Page) {
+  await page.getByRole('button', { name: 'Expand chart' }).click()
+  const dialog = page.getByRole('dialog', { name: 'QAS' })
+  await expect(dialog).toBeVisible()
+  return dialog
+}
 
 const SHOTS: Shot[] = [
   { slug: 'screener', path: '/screener' },
   { slug: 'markets', path: '/markets' },
   { slug: 'ticker-signals', path: '/stocks/QAS/signals' },
   { slug: 'ticker-failed', path: '/stocks/NOFIXTURE' },
-  // The fixture backend serves no ranking snapshot, so this is the failed ranking.
+  { slug: 'company-limit-signed-out', path: '/stocks/QALIMIT' },
+  // Signed in needs Clerk, which browser QA does not run: the gallery draws the catalog entry.
+  { slug: 'company-limit-plan-gallery', path: '/qa/states?id=company.limit.plan' },
+  // The real boundaries: a route that throws, and a research tab whose own read fails.
+  { slug: 'route-failed', path: '/qa/route-error' },
+  { slug: 'research-failed', path: '/stocks/QAS/business?currency=KRW' },
+  { slug: 'picks-weekly-unpublished', path: '/picks/weekly' },
+  // Without E2E_STUB_PICKS the summary is missing, so this is the failed ranking.
   { slug: 'picks-failed', path: '/picks/long-term' },
+  { slug: 'picks-locked-rows', path: '/picks/long-term', picks: true },
+  { slug: 'picks-empty', path: '/picks/income', picks: true },
+  // The account refusal needs the platform session: the gallery draws the catalog entry.
+  { slug: 'picks-pro-only-gallery', path: '/qa/states?id=picks.pro-only.signed-out' },
   {
     slug: 'export-signed-out',
     path: '/stocks/QAK',
@@ -112,13 +175,28 @@ const SHOTS: Shot[] = [
     },
   },
   {
-    slug: 'chart-notice',
+    slug: 'chart-indicator',
     path: '/stocks/QAS',
     open: async (page) => {
-      await page.getByRole('button', { name: 'Expand chart' }).click()
-      const dialog = page.getByRole('dialog', { name: 'QAS' })
-      await expect(dialog).toBeVisible()
-      await dialog.getByRole('button', { name: 'RSI', exact: true }).click()
+      const dialog = await openChart(page)
+      await dialog.getByRole('button', { name: 'RSI', exact: true }).click({ force: true })
+    },
+  },
+  {
+    slug: 'chart-intraday',
+    path: '/stocks/QAS',
+    open: async (page) => {
+      const dialog = await openChart(page)
+      await dialog.getByRole('button', { name: /^1D/ }).click({ force: true })
+    },
+  },
+  {
+    slug: 'chart-events',
+    path: '/stocks/QAS',
+    open: async (page) => {
+      await page.route('**/api/stocks/QAS/chart-events', (route) => route.fulfill({ status: 503, json: { detail: 'unavailable' } }))
+      const dialog = await openChart(page)
+      await dialog.locator('[data-events-toggle]').click({ force: true })
     },
   },
   {
@@ -130,11 +208,6 @@ const SHOTS: Shot[] = [
       await expect(page.getByRole('dialog', { name: /A year of history/ })).toBeVisible()
     },
   },
-  // Route errors and research errors cannot be forced on the fixture backend;
-  // the gallery draws the same catalog entries on the same surfaces.
-  { slug: 'route-failed-gallery', path: '/qa/states?surface=page&status=error' },
-  { slug: 'research-failed-gallery', path: '/qa/states?surface=inline&status=error' },
-  { slug: 'picks-locked-rows-gallery', path: '/qa/states?surface=inline&status=locked' },
 ]
 
 /** Words a reader can see in the first viewport, outside the site header. */
@@ -158,7 +231,7 @@ function visibleWords(page: Page) {
 }
 
 if (capture) {
-  for (const shot of SHOTS) {
+  for (const shot of SHOTS.filter((entry) => Boolean(entry.picks) === (process.env.E2E_STUB_PICKS === 'ranked'))) {
     test(`capture ${shot.slug}`, async ({ page }) => {
       test.setTimeout(240_000)
       fs.mkdirSync(captureDir, { recursive: true })
@@ -178,6 +251,8 @@ if (capture) {
             }
           }
           await page.evaluate(() => document.fonts.ready)
+          // `next dev` marks a thrown route error with its own badge; the reader never sees it.
+          await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' })
           await page.waitForTimeout(700)
           const name = `${captureLabel}-${shot.slug}-${viewport.name}-${scheme}`
           counts[`${viewport.name}-${scheme}`] = await visibleWords(page)

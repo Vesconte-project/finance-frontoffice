@@ -88,7 +88,8 @@ test.describe('live ticker architecture', () => {
     await expect(activeRail).toBeVisible()
     expect((await activeRail.boundingBox())?.width ?? 0).toBeGreaterThan(20)
     await expect(researchNav.getByRole('link', { name: 'Financials', exact: true })).toHaveAttribute('href', '/stocks/AAPL/financials')
-    await expect(researchNav.getByRole('link', { name: 'Signals', exact: true })).toHaveAttribute('href', '/stocks/AAPL/signals')
+    // Signals are unpublished (lib/signals-publication.ts): no company page links to the tab.
+    await expect(researchNav.getByRole('link', { name: 'Signals', exact: true })).toHaveCount(0)
     await expect(researchNav.getByRole('link', { name: 'Ownership & Capital', exact: true })).toHaveAttribute('href', '/stocks/AAPL/ownership')
     await expect(researchNav.getByRole('button')).toHaveCount(0)
     await expect(page.getByRole('menu')).toHaveCount(0)

@@ -30,7 +30,7 @@ for (const reading of READINGS) {
 
     const lockedBlock = page.locator('[data-picks-locked]')
     if ((await lockedBlock.count()) === 0) {
-      test.skip(true, 'ranking unavailable or empty; nothing to assert')
+      test.skip(true, 'no gated ranking here; the fixture backend serves one with E2E_STUB_PICKS=ranked')
     }
 
     // What the reader sees.
@@ -43,16 +43,22 @@ for (const reading of READINGS) {
   })
 }
 
-test('the locked block advertises a count and the free surfaces, never a name', async ({ page }) => {
+test('the locked block advertises a count and Sign in to a signed-out reader, never a name', async ({ page }) => {
   await page.goto('/picks/long-term')
   await page.waitForLoadState('networkidle')
 
   const locked = page.getByRole('heading', { name: /companies ranked/i })
-  if ((await locked.count()) === 0) test.skip(true, 'ranking unavailable')
+  if ((await locked.count()) === 0) test.skip(true, 'no gated ranking; run with E2E_STUB_PICKS=ranked')
 
   await expect(locked).toBeVisible()
-  await expect(page.getByRole('link', { name: /see plans/i })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'See weekly picks' })).toHaveAttribute('href', '/picks/weekly')
+  const gate = page.locator('[data-picks-locked]')
+  await expect(gate.getByRole('link', { name: /see plans/i })).toHaveAttribute('href', '/pricing')
+  // Signed out, the second action is Sign in, back to this ranking.
+  await expect(gate.getByRole('link', { name: 'Sign in', exact: true })).toHaveAttribute('href', '/sign-in?redirect_url=%2Fpicks%2Flong-term')
+  await expect(gate.getByRole('link', { name: 'See weekly picks' })).toHaveCount(0)
+  // The ranking around the gate stays: its header, tabs, method and disclosure.
+  await expect(page.getByRole('heading', { level: 1, name: 'Long term' })).toBeVisible()
+  await expect(page.getByRole('link', { name: /This week/ })).toHaveAttribute('href', '/picks/weekly')
   await expect(page.locator('[data-pick-disclosure]')).toContainText('not personal advice')
 
   // The placeholder rows must be decorative: no ticker text, and hidden from AT.
@@ -61,6 +67,18 @@ test('the locked block advertises a count and the free surfaces, never a name', 
   for (const text of await placeholders.allInnerTexts()) {
     expect(text.trim()).toMatch(/^\d*$/)
   }
+})
+
+test('a ranking where no company qualified is empty, and a missing one failed', async ({ page }) => {
+  test.skip(process.env.E2E_STUB_PICKS !== 'ranked', 'needs the fixture backend started with E2E_STUB_PICKS=ranked')
+  await page.goto('/picks/income')
+  const empty = page.locator('[data-prompt-panel][data-status="empty"]')
+  await expect(empty.getByRole('heading', { name: 'No companies qualified' })).toBeVisible()
+  await expect(empty.getByRole('link', { name: 'See weekly picks' })).toHaveAttribute('href', '/picks/weekly')
+  await page.goto('/picks/short-term')
+  const failed = page.locator('[data-prompt-panel][data-status="error"]')
+  await expect(failed.getByRole('heading', { name: 'Short term ranking didn’t load' })).toBeVisible()
+  await expect(failed.getByRole('button', { name: 'Try again' })).toBeVisible()
 })
 
 test('the weekly ranking is public and never mislabels the market as a sector', async ({ page }) => {

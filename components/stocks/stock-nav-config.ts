@@ -1,3 +1,5 @@
+import { SIGNALS_PUBLISHED } from '@/lib/signals-publication'
+
 export type StockTabKey = 'overview' | 'relationships' | 'research'
 export type StockResearchNavKey =
   | 'overview'
@@ -28,7 +30,8 @@ export type StockResearchLink = {
   query?: string
 }
 
-export const stockResearchPrimaryItems: readonly StockResearchLink[] = [
+/** Every company view, published or not: a route reached by URL still needs its loading title. */
+export const allStockResearchItems: readonly StockResearchLink[] = [
   { key: 'overview', label: 'Overview', loadingTitle: '', slug: '' },
   { key: 'fundamentals', label: 'Fundamentals', loadingTitle: '', slug: 'fundamentals' },
   { key: 'financials', label: 'Financials', loadingTitle: '', slug: 'financials' },
@@ -42,6 +45,10 @@ export const stockResearchPrimaryItems: readonly StockResearchLink[] = [
   { key: 'ai-research', label: 'AI Research', loadingTitle: '', slug: 'ai-research' },
   { key: 'methodology', label: 'Methodology', loadingTitle: '', slug: 'methodology' },
 ] as const
+
+/** The company tabs, in order. Signals stays out until it is published (`lib/signals-publication.ts`). */
+export const stockResearchPrimaryItems: readonly StockResearchLink[] = allStockResearchItems
+  .filter((item) => SIGNALS_PUBLISHED || item.key !== 'signals')
 
 export function stockResearchHref(
   ticker: string,

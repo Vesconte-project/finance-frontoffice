@@ -23,7 +23,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
-const SAMPLE = { ticker: 'AAPL', count: 120, list: 'Long-term' }
+const SAMPLE = { ticker: 'AAPL', count: 120, list: 'Long term', name: 'RSI', wait: 'in about 3 hours' }
 
 /** Where each inline state sits: the block it replaces. */
 const BLOCK: Record<PromptStatus, string> = {
@@ -33,12 +33,11 @@ const BLOCK: Record<PromptStatus, string> = {
   empty: 'Panels',
 }
 
-function entryFor(surface: PromptSurface, status: PromptStatus): StateId {
-  const id = (Object.keys(STATE_COPY) as StateId[]).find(
+/** The first entry of a surface and status; none for a pair no state uses (a whole route locked). */
+function entryFor(surface: PromptSurface, status: PromptStatus): StateId | undefined {
+  return (Object.keys(STATE_COPY) as StateId[]).find(
     (key) => STATE_COPY[key].surface === surface && STATE_COPY[key].status === status,
   )
-  if (!id) throw new Error(`No catalog entry for ${surface}/${status}`)
-  return id
 }
 
 function Actions({ copy, size }: { copy: ResolvedStateCopy; size: 'sm' | 'md' }) {
@@ -83,11 +82,10 @@ function Index() {
           {PROMPT_SURFACES.map((surface) => (
             <tr key={surface}>
               <th scope="row">{surface}</th>
-              {PROMPT_STATUSES.map((status) => (
-                <td key={status}>
-                  <Link href={`/qa/states?surface=${surface}&status=${status}`}>{entryFor(surface, status)}</Link>
-                </td>
-              ))}
+              {PROMPT_STATUSES.map((status) => {
+                const id = entryFor(surface, status)
+                return <td key={status}>{id ? <Link href={`/qa/states?id=${id}`}>{id}</Link> : '—'}</td>
+              })}
             </tr>
           ))}
         </tbody>
@@ -103,11 +101,15 @@ export default async function StateGalleryPage({
 }) {
   if (!stateGalleryEnabled()) notFound()
   const params = await searchParams
-  const surface = PROMPT_SURFACES.find((value) => value === params.surface)
-  const status = PROMPT_STATUSES.find((value) => value === params.status)
+  // `?id=` draws one catalog entry on its own surface; `?surface=&status=` the first of that pair.
+  const named = (Object.keys(STATE_COPY) as StateId[]).find((key) => key === params.id)
+  const surface = named ? STATE_COPY[named].surface : PROMPT_SURFACES.find((value) => value === params.surface)
+  const status = named ? STATE_COPY[named].status : PROMPT_STATUSES.find((value) => value === params.status)
   if (!surface || !status) return <Index />
 
-  const copy = stateCopy(entryFor(surface, status), SAMPLE)
+  const id = named ?? entryFor(surface, status)
+  if (!id) return <Index />
+  const copy = stateCopy(id, SAMPLE)
 
   if (surface === 'page') return <Panel copy={copy} surface="page" />
 

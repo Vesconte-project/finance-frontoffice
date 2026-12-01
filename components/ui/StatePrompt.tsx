@@ -14,6 +14,8 @@ type StatePromptProps = {
   reference?: string
   titleId?: string
   descriptionId?: string
+  /** A page state under the route's own `h1` (a ranking's header) steps down to `h2`. */
+  headingLevel?: 'h1' | 'h2' | 'h3'
 }
 
 /**

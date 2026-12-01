@@ -40,6 +40,10 @@ import styles from './StockOverviewClient.module.css'
 import expandedChartStyles from './ExpandedChart.module.css'
 import ScorecardDisc from './ScorecardDisc'
 import CurrencyStory from './CurrencyStory'
+import { SIGNALS_PUBLISHED } from '@/lib/signals-publication'
+import StatePrompt from '@/components/ui/StatePrompt'
+import RetryButton from '@/components/ui/RetryButton'
+import { buttonClass } from '@/components/ui/Button'
 
 // The expanded chart's code loads only when a reader opens it.
 const ExpandedChartDialog = dynamic(() => import('./ExpandedChartDialog'), { ssr: false })
@@ -209,6 +213,7 @@ function gaugeArcPath(cx: number, cy: number, r: number, startDeg: number, endDe
 const HERO_TOOLS_CORNER = { width: 102, height: 54 }
 
 function HeroPriceChart({
+  ticker,
   points,
   mode,
   state,
@@ -217,6 +222,7 @@ function HeroPriceChart({
   onMeasureActiveChange,
   reservedCorner,
 }: {
+  ticker: string
   points: TemporalLinePoint[]
   mode: 'line' | 'candles'
   onMeasureActiveChange: (active: boolean) => void
@@ -237,11 +243,27 @@ function HeroPriceChart({
       valueFormat="currency"
       currency={currency}
       showRangeChange
-      emptyState={
-        <div className={styles.emptyState}>
-          {state === 'error' ? 'Historical price data could not be loaded.' : 'Historical price data is unavailable.'}
-        </div>
-      }
+      emptyState={state === 'error' ? (
+        <StatePrompt
+          id="company.prices.failed"
+          params={{ ticker }}
+          actions={(copy) => (
+            <RetryButton feedback={false} variant="primary" size="sm" analyticsId="ticker_prices_retry">
+              {copy.primary}
+            </RetryButton>
+          )}
+        />
+      ) : (
+        <StatePrompt
+          id="company.prices.empty"
+          params={{ ticker }}
+          actions={(copy) => (
+            <Link prefetch={false} href={`/stocks/${encodeURIComponent(ticker)}/fundamentals`} className={buttonClass({ variant: 'primary', size: 'sm' })}>
+              {copy.primary}
+            </Link>
+          )}
+        />
+      )}
     />
   )
 }
@@ -690,7 +712,9 @@ export default function StockOverviewClient({
             ))}
           </dl>
           {technicalNotice ? <p className={styles.chartStatus} role="status" data-technical-base="">{technicalNotice}</p> : null}
-          <Link prefetch={false} href={`/stocks/${ticker}/signals`} className={styles.inlineArrow}>Indicator details →</Link>
+          {SIGNALS_PUBLISHED ? (
+            <Link prefetch={false} href={`/stocks/${ticker}/signals`} className={styles.inlineArrow}>Indicator details →</Link>
+          ) : null}
         </ChapterCard>
       )}
     >
@@ -710,7 +734,7 @@ export default function StockOverviewClient({
   const sinceSection = (
     <ResearchChapter id="since-last-visit" label="Since your last visit" band>
       <BeingBuilt size="inline">
-        What changed for {ticker} since you last looked — results, its standing in each reading, insider trades and how it moved against its sector — is being added.
+        Results, standing, insider trades and sector moves for {ticker} since your last look are being added.
       </BeingBuilt>
     </ResearchChapter>
   )
@@ -792,6 +816,7 @@ export default function StockOverviewClient({
             <p className={styles.chartStatus}>{ADJUSTED_PRICE_LABEL}</p>
             <div className={styles.heroChartWrap}>
               <HeroPriceChart
+                ticker={ticker}
                 points={heroPoints}
                 mode={showCandles ? 'candles' : 'line'}
                 onMeasureActiveChange={setHeroMeasuring}

@@ -20,7 +20,7 @@ The backend decides; the screen only draws what arrives and says what unlocks th
 | Total co-movement lens, fidelity ring, influence, cohesion chart | locked (upsell) | locked, no data | yes |
 | Tool rail (select, compare, test a link, notebook, groups) | locked (upsell) | locked (upsell) | yes |
 
-Locked UI follows prototype v27 §8: Pro tags on Layers sections, 55% opacity locked layers, an accent dot on gated buttons, and a non-modal upsell ("See plans" → `/pricing`, "Not now"; signed out also "Pro tools need an account. Create free account · Sign in"). Product decision ENG-232 wins over v27: free sees the newest week only (no six-month timeline or movement). Pro is `access.pro` from the backend; `atlas.pro` is not registered, so nobody is Pro in production yet.
+Locked UI follows prototype v27 §8: Pro tags on Layers sections, 55% opacity locked layers, an accent dot on gated buttons, and, when a locked control is pressed, the catalog's `atlas.pro-only` PromptPanel in the shared `Dialog` ("{feature} with Pro", "See plans" → `/pricing`; signed out also "Sign in"; `components/atlas/AtlasProDialog.tsx`). The founder's state rule of 2026-11-30 (every invite, locked, error and empty state is a PromptPanel, and a dialog follows a reader's action) supersedes v27's non-modal upsell card; Escape, the ✕ or the backdrop close it and focus returns to the control. Product decision ENG-232 wins over v27: free sees the newest week only (no six-month timeline or movement). Pro is `access.pro` from the backend; `atlas.pro` is not registered, so nobody is Pro in production yet.
 
 ## On the map
 
@@ -78,7 +78,7 @@ draws a ranked company's strongest ties.
 `e2e/market-atlas.spec.ts` covers the signed-out map at 375 and 1440 px (painted
 canvas, no horizontal overflow, no console errors), the keyboard list path and
 panels, and the local routes' refusals. The fixture backend answers as a free
-reader with `E2E_STUB_SIGNED_IN=1` (`e2e/market-atlas-free.spec.ts`: locked UI, upsell,
+reader with `E2E_STUB_SIGNED_IN=1` (`e2e/market-atlas-free.spec.ts`: locked UI, the Pro dialog,
 themes, accuracy) and as a Pro reader with `E2E_STUB_TIER=pro`
 (`e2e/market-atlas-pro.spec.ts`, synthetic history in `e2e/fixtures/market-atlas-pro.mjs`:
 time bar, movement, layers, themes, influence, tool rail). Each spec skips unless the stub

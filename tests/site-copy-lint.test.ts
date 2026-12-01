@@ -197,11 +197,23 @@ test('every state fits the PromptPanel budgets', () => {
   assert.deepEqual(problems, [])
 })
 
-test('the catalog has one entry for every status on every surface', () => {
+test('the catalog has one entry for every status on every surface, and no route is locked whole', () => {
   for (const surface of ['dialog', 'page', 'inline'] as const) {
     for (const status of ['invite', 'locked', 'error', 'empty'] as const) {
-      assert.ok(entries.some(([, entry]) => entry.surface === surface && entry.status === status), `${surface}/${status} has no entry`)
+      const used = entries.some(([, entry]) => entry.surface === surface && entry.status === status)
+      // A locked ranking keeps its header, tabs and method; its state is inline (design-system.md, "States").
+      if (surface === 'page' && status === 'locked') assert.equal(used, false, 'page/locked is not a surface any state uses')
+      else assert.ok(used, `${surface}/${status} has no entry`)
     }
+  }
+})
+
+test('status labels: Being built for a whole unpublished route or tab, Empty for empty data', () => {
+  // docs/design/design-system.md, "States": one rule for the two empty labels; "No data" is not a label.
+  for (const [id, entry] of entries) {
+    assert.notEqual(entry.statusLabel, 'No data', id)
+    if (entry.statusLabel === 'Being built') assert.ok(entry.status === 'empty' && id.endsWith('.unpublished'), `${id}: Being built is only for an unpublished route or tab`)
+    if (entry.status === 'empty' && !id.endsWith('.unpublished')) assert.equal(entry.statusLabel, 'Empty', id)
   }
 })
 
@@ -233,4 +245,7 @@ test('the state gallery is closed without its flag, and always on Vercel Product
   assert.equal(stateGalleryEnabled({ STATE_GALLERY: 'true', VERCEL_ENV: 'preview' }), true)
   assert.match(readRepoFile('app/(app)/qa/states/page.tsx'), /if \(!stateGalleryEnabled\(\)\) notFound\(\)/)
   assert.match(readRepoFile('app/(app)/qa/states/page.tsx'), /robots: \{ index: false, follow: false \}/)
+  // The forced route error behind the same flag.
+  assert.match(readRepoFile('app/(app)/qa/route-error/page.tsx'), /if \(!stateGalleryEnabled\(\)\) notFound\(\)/)
+  assert.match(readRepoFile('app/(app)/qa/route-error/page.tsx'), /robots: \{ index: false, follow: false \}/)
 })

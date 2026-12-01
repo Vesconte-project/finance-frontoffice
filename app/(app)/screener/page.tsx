@@ -3,7 +3,10 @@ import Link from 'next/link'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { buttonClass } from '@/components/ui/Button'
 
-/** Signals are not published; the route stays out of the index (see tests/faq-content.test.ts). */
+/**
+ * Signals are not published (`SIGNALS_PUBLISHED` in lib/signals-publication.ts); the
+ * route stays out of the index (see tests/faq-content.test.ts).
+ */
 
 export const metadata: Metadata = {
   title: 'Signals',

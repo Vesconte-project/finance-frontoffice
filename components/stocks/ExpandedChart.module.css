@@ -257,9 +257,7 @@ dialog.dialog > div {
   background: transparent;
   color: var(--text-muted);
   font: 500 13px var(--font-mono), monospace;
-  text-decoration: line-through;
-  text-decoration-color: var(--down);
-  cursor: pointer;
+  cursor: not-allowed;
 }
 
 .status {
@@ -367,13 +365,19 @@ dialog.dialog > div {
   color: var(--surface);
 }
 
+/* Disabled but still focusable (aria-disabled): the tooltip gives the reason. */
 .unavailableTool {
   border-style: dashed;
   color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.unavailableTool:hover {
+  border-color: var(--line);
 }
 
 .unavailableTool .toolDot {
-  border: 1px solid var(--down);
+  border: 1px solid var(--text-muted);
   background: transparent;
 }
 
