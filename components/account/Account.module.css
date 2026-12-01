@@ -229,6 +229,12 @@ a.planValue:hover,
   border-radius: 4px;
 }
 
+/* ---------- Sections: our own tab row above the profile card ---------- */
+
+.sections {
+  margin-bottom: -0.5rem;
+}
+
 /* ---------- Loading shapes ---------- */
 
 .skeleton {
@@ -250,17 +256,12 @@ a.planValue:hover,
 
 .profileSkeleton {
   display: grid;
-  grid-template-columns: 15rem minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   min-height: 28rem;
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--surface);
   overflow: hidden;
-}
-
-.skeletonRail {
-  background: var(--surface-soft);
-  border-right: 1px solid var(--line);
 }
 
 .skeletonRows {
@@ -274,15 +275,6 @@ a.planValue:hover,
   display: block;
   height: 3.5rem;
   border-radius: 4px;
-}
-
-@media (max-width: 47.99rem) {
-  .profileSkeleton {
-    grid-template-columns: 1fr;
-  }
-  .skeletonRail {
-    display: none;
-  }
 }
 
 @keyframes account-pulse {
@@ -305,6 +297,15 @@ a.planValue:hover,
   font-size: 1.125rem;
   font-weight: 500;
   line-height: 1.75rem;
+}
+
+.planBlock {
+  padding: 1.25rem 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.planBlock:last-child {
+  border-bottom: 0;
 }
 
 .row {
@@ -338,26 +339,6 @@ a.planValue:hover,
   justify-items: start;
 }
 
-.planName {
-  font-family: var(--font-display), sans-serif;
-  font-size: 2rem;
-  font-weight: 500;
-  letter-spacing: -0.01em;
-  line-height: 1;
-  color: var(--text);
-}
-
-.planActions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem 1rem;
-}
-
-.planActions:empty {
-  display: none;
-}
-
 .allowance {
   display: flex;
   align-items: baseline;
@@ -371,6 +352,31 @@ a.planValue:hover,
   font-size: 1.75rem;
   line-height: 1;
   color: var(--text);
+}
+
+.allowanceMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.inlineLink {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 4px;
+}
+
+.inlineLink:hover {
+  text-decoration-color: currentColor;
+}
+
+.inlineLink:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 4px;
 }
 
 .meter {
@@ -493,64 +499,6 @@ a.planValue:hover,
   box-shadow: none;
 }
 
-.profile .clerkNavbar {
-  background: var(--surface-soft);
-  border-right: 1px solid var(--line);
-  padding: 1.25rem 0.75rem;
-}
-
-/* The page's own title names the account; the rail lists its sections only. */
-.profile .clerkNavbar h1,
-.profile .clerkNavbar h1 + p {
-  display: none;
-}
-
-.profile .clerkNavbarButtons {
-  gap: 0.125rem;
-}
-
-.profile .clerkNavbarButton {
-  min-height: 2.75rem;
-  padding: 0 0.75rem;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text-body);
-  font-size: 0.9375rem;
-  box-shadow: none;
-}
-
-.profile .clerkNavbarButton:hover {
-  background: var(--surface);
-  color: var(--text);
-}
-
-.profile .clerkNavbarButtonActive,
-.profile .clerkNavbarButtonActive:hover {
-  background: var(--surface);
-  color: var(--text);
-  font-weight: 500;
-  box-shadow: inset 2px 0 0 var(--accent);
-}
-
-.profile .clerkNavbarIcon {
-  color: currentColor;
-  opacity: 0.8;
-}
-
-.profile .clerkMobileRow {
-  background: var(--surface-soft);
-  border-bottom: 1px solid var(--line);
-}
-
-.profile .clerkMobileButton {
-  min-height: 2.75rem;
-  min-width: 2.75rem;
-  color: var(--text);
-  font-family: var(--font-display), sans-serif;
-  font-size: 1rem;
-  font-weight: 500;
-}
-
 .profile .clerkScroll {
   background: var(--surface);
   border-radius: 0;
@@ -655,6 +603,8 @@ a.planValue:hover,
   background: transparent;
 }
 
+/* Clerk's default picture, drawn neutral in the band and in the profile alike. */
+.defaultAvatar,
 .profile .clerkDefaultAvatar {
   filter: grayscale(1);
   opacity: 0.45;

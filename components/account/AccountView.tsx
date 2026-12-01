@@ -2,8 +2,10 @@
 
 import { Suspense, useMemo, type ReactNode } from 'react'
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { UserProfile, useUser } from '@clerk/nextjs'
 import { Gauge } from 'lucide-react'
+import Tabs from '@/components/ui/Tabs'
 import { accountVariables } from '@/lib/clerk-appearance'
 import { cn } from '@/lib/utils'
 import styles from './Account.module.css'
@@ -13,6 +15,19 @@ type Plan = 'free' | 'pro'
 const PLAN_NAMES: Record<Plan, string> = { free: 'Free', pro: 'Pro' }
 
 const PROVIDER_NAMES: Record<string, string> = { github: 'GitHub', linkedin_oidc: 'LinkedIn' }
+
+/** Our own section row; Clerk's rail and phone menu are hidden through their keyed elements. */
+const SECTIONS = [
+  { key: 'profile', label: 'Profile', href: '/account' },
+  { key: 'security', label: 'Security', href: '/account/security' },
+  { key: 'plan', label: 'Plan', href: '/account/plan' },
+] as const
+
+function sectionFor(path: string): (typeof SECTIONS)[number]['key'] {
+  if (path.startsWith('/account/security')) return 'security'
+  if (path.startsWith('/account/plan')) return 'plan'
+  return 'profile'
+}
 
 const monthYear = new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric' })
 
@@ -30,6 +45,7 @@ function providerName(provider: string): string {
 export default function AccountView({ plan, planPage }: { plan: Plan | null; planPage: ReactNode }) {
   const { user } = useUser()
   const hasImage = user?.hasImage ?? true
+  const section = sectionFor(usePathname() ?? '/account')
 
   // Clerk's supported styling hook: our module classes on its named elements.
   const appearance = useMemo(
@@ -38,13 +54,10 @@ export default function AccountView({ plan, planPage }: { plan: Plan | null; pla
       elements: {
         rootBox: styles.clerkRoot,
         cardBox: styles.clerkCard,
-        navbar: styles.clerkNavbar,
-        navbarButtons: styles.clerkNavbarButtons,
-        navbarButton: styles.clerkNavbarButton,
-        navbarButton__active: styles.clerkNavbarButtonActive,
-        navbarButtonIcon: styles.clerkNavbarIcon,
-        navbarMobileMenuRow: styles.clerkMobileRow,
-        navbarMobileMenuButton: styles.clerkMobileButton,
+        // Sections are our own tab row above the card: Clerk's rail (with its
+        // "Account" title) and its phone menu row are not drawn.
+        navbar: { display: 'none' },
+        navbarMobileMenuRow: { display: 'none' },
         scrollBox: styles.clerkScroll,
         pageScrollBox: styles.clerkPageScroll,
         header: styles.clerkHeader,
@@ -70,6 +83,13 @@ export default function AccountView({ plan, planPage }: { plan: Plan | null; pla
     <div data-account-page="" className={cn('container-md', styles.page)}>
       <h1 className={styles.title}>Account</h1>
       <IdentityBand plan={plan} />
+      <Tabs
+        label="Account sections"
+        variant="underline"
+        className={styles.sections}
+        activeKey={section}
+        items={SECTIONS.map(({ key, label, href }) => ({ key, label, href }))}
+      />
       <div className={styles.profile}>
         <Suspense fallback={<ProfileSkeleton />}>
           <UserProfile path="/account" routing="path" appearance={appearance} fallback={<ProfileSkeleton />}>
@@ -104,7 +124,6 @@ function IdentityBand({ plan }: { plan: Plan | null }) {
 
   const email = user.primaryEmailAddress?.emailAddress ?? null
   const name = user.fullName?.trim() || user.username || null
-  const initial = (user.firstName || name || email || '?').trim().charAt(0).toUpperCase()
   const passkeys = user.passkeys?.length ?? 0
 
   // The ways this reader signs in today: only what is set, never an "off" a
@@ -121,13 +140,10 @@ function IdentityBand({ plan }: { plan: Plan | null }) {
     <section className={styles.identity} aria-label="Signed in as">
       <div className={styles.cluster}>
         <IdentityField />
+        {/* The same picture the profile below shows: the photo, or Clerk's default drawn neutral. */}
         <span className={styles.avatar} aria-hidden="true">
-          {user.hasImage ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={user.imageUrl} alt="" width={64} height={64} />
-          ) : (
-            initial
-          )}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={user.imageUrl} alt="" width={64} height={64} className={user.hasImage ? undefined : styles.defaultAvatar} />
         </span>
       </div>
 
@@ -206,11 +222,10 @@ function IdentityField() {
   )
 }
 
-/** Holds the profile's shape while Clerk loads: a rail and three rows. */
+/** Holds the profile's shape while Clerk loads: three rows. */
 function ProfileSkeleton() {
   return (
     <div className={styles.profileSkeleton} aria-hidden="true">
-      <span className={styles.skeletonRail} />
       <span className={styles.skeletonRows}>
         {[0, 1, 2].map((row) => (
           <span key={row} className={cn(styles.skeletonRow, styles.skeleton)} />

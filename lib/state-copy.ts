@@ -181,6 +181,15 @@ export const STATE_COPY = {
     primary: 'Try again',
     where: '/account/plan: the plan block, when the account read fails',
   },
+  'account.plan.free': {
+    status: 'invite',
+    surface: 'inline',
+    statusLabel: 'Pro plan',
+    title: 'Research, rankings and Model Lab',
+    description: 'Pro has no checkout yet.',
+    primary: 'See plans',
+    where: '/account/plan on a Free account: what Pro opens, with one point per plan row',
+  },
   'panels.empty': {
     status: 'empty',
     surface: 'inline',
