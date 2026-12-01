@@ -1,0 +1,143 @@
+import { expect, test, type Page } from '@playwright/test'
+
+/* The compact (scrolled) header: where the reader is, a readable search with
+   its shortcut, and result rows that show the ticker as listed. The index is
+   synthetic: suffixed and numeric symbols, and legal names in capitals beside
+   listing names, which is the shape the founder's capture showed. */
+const INDEX = {
+  version: 'header-compact',
+  generatedAt: '2026-12-01T00:00:00Z',
+  items: [
+    { symbol: 'QAM', name: 'Quality Assurance Micro Devices, Inc.', exchange: 'NMS', hasSignals: false },
+    { symbol: 'QANV-B.CO', name: 'Qa Nordic Pharma A/S', legal_name: 'QA NORDIC PHARMA A/S', entity_id: 'qa-e1', exchange: 'CPH', hasSignals: false },
+    { symbol: '990858.SZ', name: 'Qa Yibin Spirits Co.,Ltd.', exchange: 'SHZ', hasSignals: false },
+    { symbol: 'QAMP', name: 'QAMP', legal_name: 'Qa Meta Platforms, Inc.', entity_id: 'qa-e2', exchange: 'NMS', hasSignals: false },
+    { symbol: 'QAZ.XX', name: 'Qa Unknown Venue Ltd', exchange: 'ZZZ', hasSignals: false },
+  ],
+}
+
+async function withIndex(page: Page) {
+  await page.route('**/api/tickers/index', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(INDEX) }),
+  )
+}
+
+async function scrollIntoCompact(page: Page) {
+  await page.mouse.move(400, 400)
+  await page.mouse.wheel(0, 900)
+  await page.waitForTimeout(400)
+  // Scrolling back up brings the header back from its scroll-down hiding.
+  await page.mouse.wheel(0, -200)
+  await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('chrome-scrolled'))).toBe(true)
+}
+
+test.describe('compact header', () => {
+  test.skip(!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && !process.env.PLAYWRIGHT_BASE_URL,
+    'Ticker browser QA needs the dedicated Development Clerk key to avoid keyless redirects.')
+
+  test('names the company, its tab and goes back to the top', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await withIndex(page)
+    await page.goto('/stocks/QAM')
+    const place = page.locator('.site-header__context')
+    await expect(place).toBeHidden()
+
+    await scrollIntoCompact(page)
+    await expect(place).toBeVisible()
+    await expect(place).toHaveAttribute('aria-label', 'Quality Assurance Micro Devices, Inc., Overview, back to top')
+    await expect(place.locator('.site-header__context-plate')).toHaveText('QAM')
+
+    await place.click()
+    await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 5000 }).toBeLessThan(5)
+  })
+
+  test('names a header destination with its menu name', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await withIndex(page)
+    await page.goto('/picks/weekly')
+    await scrollIntoCompact(page)
+    await expect(page.locator('.site-header__context')).toHaveAttribute('aria-label', 'This week, back to top')
+  })
+
+  test('the compact field reads Search, and the shortcut opens it', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await withIndex(page)
+    await page.goto('/stocks/QAM')
+    await scrollIntoCompact(page)
+    await expect(page.locator('.site-header__search-hint')).toBeVisible()
+    await expect(page.locator('.site-header__search-hint-word')).toHaveText('Search')
+
+    // Scrolled down, the header hides; the shortcut still reaches the field.
+    await page.mouse.wheel(0, 600)
+    await page.waitForTimeout(400)
+    await page.keyboard.press('ControlOrMeta+k')
+    const field = page.locator('[data-header-search] input')
+    await expect(field).toBeFocused()
+    await expect(page.locator('.site-header')).toBeInViewport()
+    await expect(page.locator('.site-header__context')).toBeHidden()
+    await expect(page.getByRole('listbox', { name: 'Ticker suggestions' })).toBeVisible()
+
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('listbox', { name: 'Ticker suggestions' })).toBeHidden()
+  })
+
+  test('results show the ticker as listed, its venue and the listing name', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await withIndex(page)
+    await page.goto('/stocks/QAM')
+    await scrollIntoCompact(page)
+    await page.keyboard.press('ControlOrMeta+k')
+    await page.keyboard.type('qa')
+
+    const nordic = page.getByRole('option', { name: /QANV-B\.CO/ })
+    await expect(nordic.locator('.ticker-search__mark-code')).toHaveText('QANV-B')
+    await expect(nordic.locator('.ticker-search__mark-suffix')).toHaveText('.CO')
+    await expect(nordic.locator('.ticker-search__venue')).toHaveText('Copenhagen')
+    // The listing's own name, not the register's capitals.
+    await expect(nordic.locator('.ticker-search__name')).toHaveText('Qa Nordic Pharma A/S')
+
+    const numeric = page.getByRole('option', { name: /990858\.SZ/ })
+    await expect(numeric.locator('.ticker-search__mark-code')).toHaveText('990858')
+    await expect(numeric.locator('.ticker-search__venue')).toHaveText('Shenzhen')
+
+    // A listing named only by its symbol shows the legal name instead.
+    await expect(page.getByRole('option', { name: /QAMP/ }).locator('.ticker-search__name')).toHaveText('Qa Meta Platforms, Inc.')
+
+    // An unknown suffix is not guessed: the whole symbol, no venue.
+    const unknown = page.getByRole('option', { name: /QAZ\.XX/ })
+    await expect(unknown.locator('.ticker-search__mark-code')).toHaveText('QAZ.XX')
+    await expect(unknown.locator('.ticker-search__venue')).toHaveCount(0)
+
+    // Names start after the widest plate, and line up.
+    const lefts = await page.locator('[role="option"] .ticker-search__name').evaluateAll((nodes) =>
+      nodes.map((node) => Math.round(node.getBoundingClientRect().left)),
+    )
+    expect(new Set(lefts).size).toBe(1)
+  })
+
+  for (const width of [320, 360, 375, 390]) {
+    test(`phone ${width}px: the bar fits and search rows keep the plate`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 640 })
+      await withIndex(page)
+      await page.goto('/picks/weekly')
+      await scrollIntoCompact(page)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+      await page.locator('.site-header__search-trigger').click()
+      await page.keyboard.type('qa')
+      const row = page.getByRole('option', { name: /QANV-B\.CO/ })
+      await expect(row.locator('.ticker-search__mark-code')).toHaveText('QANV-B')
+      const fits = await row.evaluate((node) => node.getBoundingClientRect().right <= window.innerWidth)
+      expect(fits).toBe(true)
+    })
+  }
+
+  test('reduced motion: the place appears without moving', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await withIndex(page)
+    await page.goto('/stocks/QAM')
+    await scrollIntoCompact(page)
+    const transition = await page.locator('.site-header__context').evaluate((node) => getComputedStyle(node).transitionProperty)
+    expect(transition).not.toContain('max-width')
+  })
+})
