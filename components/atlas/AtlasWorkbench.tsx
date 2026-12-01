@@ -7,6 +7,7 @@ import type { AtlasCompare, AtlasTest } from '@/lib/atlas-pro-model'
 import { formatCap } from './atlas-format'
 import type { Remote } from './use-atlas-json'
 import styles from './AtlasPro.module.css'
+import MissingValue from '@/components/ui/MissingValue'
 
 export type DockKind = 'compare' | 'test'
 /** Something a dock can compare or test: the selection, a company, a saved group or a region. */
@@ -131,7 +132,7 @@ function CompareBody({ compare, labelA, labelB, onNote }: { compare: Remote<Atla
   if (compare.status !== 'ok') return <p className={styles.empty}>This comparison could not load.</p>
   const data = compare.data
   const chart = compareChart(data.series.map((point) => point.value))
-  const number = (value: number | null) => (value === null ? '—' : value.toFixed(2))
+  const number = (value: number | null, subject: string) => (value === null ? <MissingValue reason="Not calculated" subject={subject} /> : value.toFixed(2))
   return (
     <>
       {chart ? (
@@ -147,10 +148,10 @@ function CompareBody({ compare, labelA, labelB, onNote }: { compare: Remote<Atla
         </svg>
       ) : <p className={styles.empty}>Not enough shared history for a line.</p>}
       <div className={styles.dockNumbers}>
-        <span>Year <b>{number(data.year)}</b></span>
-        <span>First half <b>{number(data.firstHalf)}</b></span>
-        <span>Second half <b>{number(data.secondHalf)}</b></span>
-        <span>Last 3 months <b>{number(data.last3Months)}</b></span>
+        <span>Year <b>{number(data.year, 'Year')}</b></span>
+        <span>First half <b>{number(data.firstHalf, 'First half')}</b></span>
+        <span>Second half <b>{number(data.secondHalf, 'Second half')}</b></span>
+        <span>Last 3 months <b>{number(data.last3Months, 'Last 3 months')}</b></span>
         <span>{data.a.count} vs {data.b.count} companies</span>
       </div>
       <p className={styles.dockFoot}>
@@ -183,7 +184,14 @@ function TestBody({ test, testsRun, onRun, onNote }: { test: TestState; testsRun
             {rows.map((row) => (
               <tr key={row.label}>
                 <th scope="row">{row.label}</th>
-                <td className={styles.number}>{row.value}</td>
+                <td className={styles.number}>
+                  {row.values.map((value, index) => (
+                    <span key={index}>
+                      {index ? ' / ' : null}
+                      {value ?? <MissingValue reason="Not calculated" subject={row.label} />}
+                    </span>
+                  ))}
+                </td>
                 <td className={row.pass ? styles.pass : styles.fail} aria-label={row.pass ? 'meets the threshold' : 'does not meet the threshold'}>{row.pass ? '✓' : '✗'}</td>
                 <td>{row.rule}</td>
               </tr>

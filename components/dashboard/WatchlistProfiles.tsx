@@ -17,10 +17,19 @@ import {
   type SortKey,
 } from './watchlist-view'
 import styles from './Watchlist.module.css'
+import MissingValue from '@/components/ui/MissingValue'
 
 /** What a row shows in place of its date when none of its scores arrived. */
 const ROW_STATE: Record<Exclude<WatchlistCompany['state'], 'scored'>, string> = {
   building: 'Being built',
+  not_scored: 'Not scored',
+  unavailable: 'Unavailable',
+}
+
+/** Why a cell has no score: the row's state, or the dimension's own reason when the row is scored. */
+const MISSING_REASON: Record<WatchlistCompany['state'], string> = {
+  scored: 'Not scored',
+  building: 'Not scored',
   not_scored: 'Not scored',
   unavailable: 'Unavailable',
 }
@@ -300,11 +309,13 @@ function ProfileRow({
             data-label={label}
             data-sorted={emphasis === key ? 'true' : undefined}
             data-lit={lit === key ? 'true' : undefined}
-            aria-label={score === null ? `${label}: no score` : undefined}
-            title={score === null ? axisHint(company, key) ?? undefined : undefined}
             onPointerEnter={() => onAxis(key)}
           >
-            {score === null ? <span className={styles.missing}>—</span> : <span className={styles.value}>{Math.round(score)}</span>}
+            {score === null ? (
+              <MissingValue className={styles.missing} reason={MISSING_REASON[state]} subject={label} detail={axisHint(company, key)} />
+            ) : (
+              <span className={styles.value}>{Math.round(score)}</span>
+            )}
             {score === null ? null : (
               <span className={styles.cellBar} aria-hidden="true" style={{ '--w': `${score}%` } as CSSProperties} />
             )}
@@ -480,7 +491,7 @@ function Strip({
         <span className={styles.stripName}>{label}</span>
         {missing ? (
           <span className={styles.stripMissing} data-strip-missing="">
-            {active} <b>—</b>
+            {active} <MissingValue reason="Not scored" subject={`${active} ${label}`} />
           </span>
         ) : null}
         <span className={styles.stripCount} data-strip-count="">{points.length}/{total}</span>

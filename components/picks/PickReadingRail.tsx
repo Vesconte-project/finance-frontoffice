@@ -3,6 +3,7 @@ import { PICK_READING_CONTENT, type PickReadingKey } from '@/lib/picks-content'
 import type { PickFilters } from '@/lib/picks'
 import { eligibilitySentence } from '@/lib/reading-eligibility'
 import styles from './Rankings.module.css'
+import MissingValue from '@/components/ui/MissingValue'
 
 /**
  * "How it's read": what the reading weighs, drawn as one bar, and what it ignores.
@@ -43,7 +44,7 @@ export default function PickReadingRail({
           <li key={measure.label} className={styles.legendItem}>
             <span className={styles.swatch} aria-hidden="true" />
             <span className={styles.legendLabel}>{measure.label}</span>
-            <span className={styles.legendWeight}>{measure.weight ?? '—'}</span>
+            <span className={styles.legendWeight}>{measure.weight ?? <MissingValue reason="Not weighted" subject={`${measure.label} weight`} />}</span>
             <span className={styles.legendDetail}>{measure.detail}</span>
           </li>
         ))}

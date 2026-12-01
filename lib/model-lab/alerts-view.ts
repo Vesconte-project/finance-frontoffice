@@ -1,5 +1,5 @@
 import type { AlertItem, PanelSummary, ThesisSummary } from './contract'
-import { formatDayMonth, formatFullDay } from '../format-date'
+import { formatDayMonth, formatFullDay, formatTime } from '../format-date'
 
 /**
  * What the alerts inbox draws, computed from the alerts the API returns and the
@@ -30,10 +30,10 @@ export function dayOf(iso: string): string | null {
   return ms === null ? null : new Date(ms).toISOString().slice(0, 10)
 }
 
-/** The UTC time of day, `07:00`, or the missing-value glyph. */
-export function timeOf(iso: string): string {
+/** The time of day in UTC, `07:00 UTC`, or null when the alert has none. */
+export function timeOf(iso: string): string | null {
   const ms = instantOf(iso)
-  return ms === null ? '—' : new Date(ms).toISOString().slice(11, 16)
+  return ms === null ? null : formatTime(ms)
 }
 
 /** Newest first; an undated alert sorts last. */

@@ -52,8 +52,10 @@ function normalizeMoneyValue(
 }
 
 /** Formata um valor monetário na moeda dada (trata GBp->£ ÷100). */
-export function formatMoney(value: number | null | undefined, currency: string | null | undefined): string {
-  if (value === null || value === undefined || !Number.isFinite(value)) return '—'
+export function formatMoney(value: number, currency: string | null | undefined): string
+export function formatMoney(value: number | null | undefined, currency: string | null | undefined): string | null
+export function formatMoney(value: number | null | undefined, currency: string | null | undefined): string | null {
+  if (value === null || value === undefined || !Number.isFinite(value)) return null
 
   const normalized = normalizeMoneyValue(value, currency)
   const code = normalized.currency
@@ -66,14 +68,18 @@ export function formatMoney(value: number | null | undefined, currency: string |
 }
 
 /** Variação assinada na moeda dada (ex. "+€1.20" / "-£0.40"). */
-export function formatSignedMoney(value: number | null | undefined, currency: string | null | undefined): string {
-  if (value === null || value === undefined || !Number.isFinite(value)) return '—'
+export function formatSignedMoney(value: number, currency: string | null | undefined): string
+export function formatSignedMoney(value: number | null | undefined, currency: string | null | undefined): string | null
+export function formatSignedMoney(value: number | null | undefined, currency: string | null | undefined): string | null {
+  if (value === null || value === undefined || !Number.isFinite(value)) return null
   const sign = value >= 0 ? '+' : '-'
-  return `${sign}${formatMoney(Math.abs(value), currency)}`
+  return `${sign}${formatMoney(Math.abs(value), currency) ?? ''}`
 }
 
-export function formatCompactMoney(value: number | null | undefined, currency: string | null | undefined): string {
-  if (value === null || value === undefined || !Number.isFinite(value)) return '—'
+export function formatCompactMoney(value: number, currency: string | null | undefined): string
+export function formatCompactMoney(value: number | null | undefined, currency: string | null | undefined): string | null
+export function formatCompactMoney(value: number | null | undefined, currency: string | null | undefined): string | null {
+  if (value === null || value === undefined || !Number.isFinite(value)) return null
 
   const normalized = normalizeMoneyValue(value, currency)
   const formatted = new Intl.NumberFormat('en-US', {
@@ -91,8 +97,10 @@ export function formatCompactMoney(value: number | null | undefined, currency: s
  * A short amount for writing on a chart: three significant figures, compact,
  * with the minus sign ahead of the currency (−$3.2B, $394B, $0.24).
  */
-export function formatChartMoney(value: number | null | undefined, currency: string | null | undefined): string {
-  if (value === null || value === undefined || !Number.isFinite(value)) return '—'
+export function formatChartMoney(value: number, currency: string | null | undefined): string
+export function formatChartMoney(value: number | null | undefined, currency: string | null | undefined): string | null
+export function formatChartMoney(value: number | null | undefined, currency: string | null | undefined): string | null {
+  if (value === null || value === undefined || !Number.isFinite(value)) return null
   const normalized = normalizeMoneyValue(Math.abs(value), currency)
   const formatted = new Intl.NumberFormat('en-US', {
     notation: 'compact',

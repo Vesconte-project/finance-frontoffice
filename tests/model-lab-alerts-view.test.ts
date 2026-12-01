@@ -36,10 +36,10 @@ test('the window keeps the last 30 days', () => {
 test('times are parsed, so an offset lands on its UTC day and time, and a bad time is undated', () => {
   // 00:30 in Lisbon summer time is 23:30 UTC the day before.
   assert.equal(dayOf('2026-07-01T00:30:00+01:00'), '2026-06-30')
-  assert.equal(timeOf('2026-07-01T00:30:00+01:00'), '23:30')
-  assert.equal(timeOf('2026-12-01T07:05:00Z'), '07:05')
+  assert.equal(timeOf('2026-07-01T00:30:00+01:00'), '23:30 UTC')
+  assert.equal(timeOf('2026-12-01T07:05:00Z'), '07:05 UTC')
   assert.equal(dayOf('yesterday'), null)
-  assert.equal(timeOf(''), '—')
+  assert.equal(timeOf(''), null)
   const late = alert('late', '2026-12-01T00:30:00+01:00')
   const odd = alert('odd', 'not a time')
   const groups = byDay([odd, late, ...alerts])
@@ -65,9 +65,9 @@ test('days are newest first, and so are the alerts in a day', () => {
   assert.deepEqual(groups[0].items.map((a) => a.id), ['a', 'b'])
   assert.equal(dayLabel('2026-12-01', TODAY), 'Today')
   assert.equal(dayLabel('2026-11-30', TODAY), 'Yesterday')
-  assert.equal(dayLabel('2026-11-02', TODAY), '2 Nov')
-  assert.equal(dayLabel('2025-11-02', TODAY), '2 Nov 2025')
-  assert.equal(timeOf('2026-12-01T07:05:00.000Z'), '07:05')
+  assert.equal(dayLabel('2026-11-02', TODAY), 'Nov 2')
+  assert.equal(dayLabel('2025-11-02', TODAY), 'Nov 2, 2025')
+  assert.equal(timeOf('2026-12-01T07:05:00.000Z'), '07:05 UTC')
 })
 
 test('sources count their alerts, keep quiet watched ones and join the current rule', () => {

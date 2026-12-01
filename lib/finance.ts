@@ -12,7 +12,7 @@ import { getCachedTickerSummary } from './ticker-data'
 import { formatCompactMoney, formatMoney } from './currency'
 import { convertedClosesFromHistory, convertedOhlcFromRows, type ConvertedClose } from './display-currency'
 import type { OhlcPoint as ConvertedBar } from './ohlc-data'
-import { formatFullDay } from '@/lib/format-date'
+import { formatFullDay } from './format-date'
 
 const FUNDAMENTALS_FRESH_MS = 6 * 60 * 60 * 1000
 /** `period_days` maximum for ticker history and OHLC in finance-backend OpenAPI. */
@@ -197,7 +197,7 @@ function hasMeaningfulFundamentalsData(fundamentals: TickerFundamentals): boolea
   ) {
     return true
   }
-  return fundamentals.snapshot.some((row) => row.value !== '—')
+  return fundamentals.snapshot.length > 0
 }
 
 function buildPortfolioRows(
@@ -379,12 +379,9 @@ function buildFallbackFundamentalsFromBackendSummary(
       const valueDisplay = typeof row?.valueDisplay === 'string' && row.valueDisplay.trim() ? row.valueDisplay : null
       const valueNumber = typeof row?.valueNumber === 'number' && Number.isFinite(row.valueNumber) ? row.valueNumber : null
       if (!label) return null
-      return {
-        label,
-        value:
-          formatBackendRowValue(label, valueDisplay ?? valueNumber, currency) ??
-          (valueNumber !== null ? String(valueNumber) : '—'),
-      }
+      // A metric with no figure is left out rather than drawn as a dash.
+      const value = formatBackendRowValue(label, valueDisplay ?? valueNumber, currency) ?? (valueNumber !== null ? String(valueNumber) : null)
+      return value === null ? null : { label, value }
     })
     .filter((row): row is TickerFinancialRow => row !== null)
     .slice(0, 10)

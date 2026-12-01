@@ -621,7 +621,7 @@ export default function StockOverviewClient({
   )
   const hasTechnicalData =
     ohlcData.length >= 30 &&
-    [...technicalSummary.oscillatorRows, ...technicalSummary.movingAverageRows].some((row) => row.value !== '—')
+    [...technicalSummary.oscillatorRows, ...technicalSummary.movingAverageRows].some((row) => row.value !== null)
   const technicalGauges = [
     { key: 'summary', label: 'Summary', gauge: technicalSummary.gauges.summary },
     { key: 'oscillators', label: 'Oscillators', gauge: technicalSummary.gauges.oscillators },

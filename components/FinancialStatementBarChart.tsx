@@ -59,7 +59,7 @@ function FinancialTooltip({
       rows={[
         {
           label: 'Value',
-          value: point.formatted ?? '—',
+          value: point.formatted,
           swatchColor: palette.primary,
         },
       ]}

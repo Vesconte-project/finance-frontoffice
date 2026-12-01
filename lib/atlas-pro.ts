@@ -413,9 +413,10 @@ export function compareChart(values: readonly number[]): CompareChart | null {
 
 // ------------------------------------------------------------------ test a link
 
-export type TestRow = { label: string; value: string; pass: boolean; rule: string }
+/** `values` holds one figure, or two for the two halves; null where it cannot be calculated. */
+export type TestRow = { label: string; values: Array<string | null>; pass: boolean; rule: string }
 
-const fixed = (value: number | null, digits: number) => (value === null ? '—' : value.toFixed(digits))
+const fixed = (value: number | null, digits: number) => (value === null ? null : value.toFixed(digits))
 
 /**
  * The link test's table (pro-spec §7), with the platform's thresholds; the
@@ -435,22 +436,22 @@ export function testRows(result: AtlasTest, testsRun: number): TestRow[] | null 
   const steady = h1 !== null && h2 !== null && Math.sign(h1) === sign && Math.sign(h2) === sign && Math.abs(h1) >= 1.5 && Math.abs(h2) >= 1.5
   const pick = (given: boolean | null, computed: boolean) => (given === null ? computed : given)
   return [
-    { label: 'Report days', value: n === null ? '—' : String(Math.round(n)), pass: pick(result.reportDays.pass, n !== null && n >= 12), rule: '≥ 12' },
-    { label: 'Same-day response (t)', value: fixed(result.sameDayT.value, 1), pass: true, rule: sign < 0 ? 'down' : 'up' },
+    { label: 'Report days', values: [n === null ? null : String(Math.round(n))], pass: pick(result.reportDays.pass, n !== null && n >= 12), rule: '≥ 12' },
+    { label: 'Same-day response (t)', values: [fixed(result.sameDayT.value, 1)], pass: true, rule: sign < 0 ? 'down' : 'up' },
     {
       label: 'Permutation p',
-      value: p === null ? '—' : p < 1e-4 ? p.toExponential(1) : p.toFixed(4),
+      values: [p === null ? null : p < 1e-4 ? p.toExponential(1) : p.toFixed(4)],
       pass: pick(result.permutationP.pass, p !== null && p < bar),
       rule: `< ${bar < 1e-3 ? bar.toExponential(1) : bar.toFixed(3)} (0.05 ÷ ${k} tests)`,
     },
-    { label: 'Reverse direction p', value: fixed(back, 2), pass: pick(result.reverseP.pass, back !== null && back > 0.2), rule: '> 0.20' },
+    { label: 'Reverse direction p', values: [fixed(back, 2)], pass: pick(result.reverseP.pass, back !== null && back > 0.2), rule: '> 0.20' },
     {
       label: 'First half / second half (t)',
-      value: `${fixed(h1, 1)} / ${fixed(h2, 1)}`,
+      values: [fixed(h1, 1), fixed(h2, 1)],
       pass: result.firstHalfT.pass !== null && result.secondHalfT.pass !== null ? result.firstHalfT.pass && result.secondHalfT.pass : steady,
       rule: 'same sign, |t| ≥ 1.5',
     },
-    { label: 'Placebo, dates +10 days (t)', value: fixed(placebo, 1), pass: pick(result.placeboT.pass, placebo !== null && Math.abs(placebo) < 2), rule: '|t| < 2' },
+    { label: 'Placebo, dates +10 days (t)', values: [fixed(placebo, 1)], pass: pick(result.placeboT.pass, placebo !== null && Math.abs(placebo) < 2), rule: '|t| < 2' },
   ]
 }
 

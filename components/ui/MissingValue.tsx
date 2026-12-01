@@ -8,10 +8,8 @@ import styles from './MissingValue.module.css'
 export const MISSING_REASON = {
   notScored: 'Not scored',
   notReported: 'Not reported',
-  notPublished: 'Not published',
-  noData: 'No figure',
   notCalculated: 'Not calculated',
-  noDate: 'No date',
+  notKnown: 'Not known',
 } as const
 
 export type MissingReason = (typeof MISSING_REASON)[keyof typeof MISSING_REASON] | (string & {})
@@ -61,23 +59,21 @@ function MissingMark({ name, reason, detail, className }: { name: string; reason
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
   const [pinned, setPinned] = useState(false)
-  const [shift, setShift] = useState(0)
   const rootRef = useRef<HTMLSpanElement>(null)
   const tipRef = useRef<HTMLSpanElement>(null)
   const tipId = useId()
   const open = hovered || focused || pinned
 
-  // Keep the tip inside the screen: it is drawn only while open, then nudged in.
+  // Keep the tip inside the screen: it is drawn only while open, then nudged in before paint.
   useLayoutEffect(() => {
-    if (!open) return
     const tip = tipRef.current
-    if (!tip) return
+    if (!open || !tip) return
     const rect = tip.getBoundingClientRect()
     const gutter = 8
     const width = document.documentElement.clientWidth
-    const next = rect.left - shift < gutter ? gutter - (rect.left - shift) : rect.right - shift > width - gutter ? width - gutter - (rect.right - shift) : 0
-    if (next !== shift) setShift(next)
-  }, [open, shift])
+    const shift = rect.left < gutter ? gutter - rect.left : rect.right > width - gutter ? width - gutter - rect.right : 0
+    tip.style.translate = shift ? `${shift}px 0` : ''
+  }, [open])
 
   // A tap pins the tip; a press anywhere else or Escape closes it.
   useEffect(() => {
@@ -132,7 +128,6 @@ function MissingMark({ name, reason, detail, className }: { name: string; reason
           id={tipId}
           role="tooltip"
           className={styles.tip}
-          style={shift ? { translate: `${shift}px 0` } : undefined}
           data-missing-tip=""
         >
           <span className={styles.tipReason}>{reason}</span>

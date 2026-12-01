@@ -185,11 +185,6 @@
   color: var(--down);
 }
 
-.notReported {
-  font-weight: 400;
-  color: var(--text-muted);
-}
-
 @keyframes earnings-pop {
   from { opacity: 0; }
   to { opacity: 1; }

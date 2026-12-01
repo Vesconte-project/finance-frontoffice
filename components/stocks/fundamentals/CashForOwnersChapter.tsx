@@ -7,6 +7,7 @@ import { formatChartMoney, formatCompactMoney } from '@/lib/currency'
 import { lineName, shortYear, sourceName } from '@/lib/statement-reading'
 import { FUNDAMENTALS_MEASURES } from './measures'
 import styles from './Fundamentals.module.css'
+import MissingValue from '@/components/ui/MissingValue'
 
 /**
  * Free cash flow: how much cash is left for the owners after everything the
@@ -48,7 +49,7 @@ export default function CashForOwnersChapter({ cash, band = false }: { cash: Cas
                     {latest.parts.map((part) => (
                       <div key={part.lineItemId} data-cash-part={part.lineItemId}>
                         <dt>{lineName(part.lineItemId)}</dt>
-                        <dd>{formatChartMoney(part.value, latest.currency)}</dd>
+                        <dd>{formatChartMoney(part.value, latest.currency) ?? <MissingValue reason="Not reported" subject={lineName(part.lineItemId)} variant="label" />}</dd>
                       </div>
                     ))}
                     {latest.reinvestment !== null ? (
