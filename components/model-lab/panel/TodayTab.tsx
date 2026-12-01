@@ -77,10 +77,12 @@ export default function TodayTab({ panel, today }: { panel: PanelSummary; today:
       <Section title="Stock by stock">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
-            <caption className="sr-only">Which models flag each stock today, how many agree against yesterday, and the exposure</caption>
+            <caption className="sr-only">Each stock today: how many models agree against yesterday, the exposure, and which models flag it</caption>
             <thead>
               <tr className="border-b border-[var(--line)] text-caption text-content-muted">
                 <th scope="col" className="py-2 pr-2 font-medium">Stock</th>
+                <th scope="col" className="py-2 pr-3 align-bottom font-medium">Agree</th>
+                <th scope="col" className="py-2 pr-4 align-bottom font-medium">Exposure</th>
                 {panel.members.map((m, i) => (
                   <th key={m.id} scope="col" className="px-0 py-2 text-center align-bottom font-medium md:max-w-28 md:px-2 md:text-left">
                     <span className="sr-only">{m.name}</span>
@@ -90,8 +92,6 @@ export default function TodayTab({ panel, today }: { panel: PanelSummary; today:
                     </span>
                   </th>
                 ))}
-                <th scope="col" className="py-2 pl-2 pr-2 align-bottom font-medium">Agree</th>
-                <th scope="col" className="py-2 align-bottom font-medium">Exposure</th>
               </tr>
             </thead>
             {sections.map((g) => (
@@ -104,6 +104,12 @@ export default function TodayTab({ panel, today }: { panel: PanelSummary; today:
                 {g.rows.map((r) => (
                   <tr key={r.ticker} className="border-b border-[var(--line)] last:border-0" data-changed={r.changed ? '' : undefined}>
                     <th scope="row" className="py-2.5 pr-2 font-mono text-sm font-medium text-content-primary">{r.ticker}</th>
+                    <td className="py-2.5 pr-3">
+                      <CountDots before={{ count: r.previousVotes, of: n }} after={{ count: r.votes, of: n }} noun="models agree" />
+                    </td>
+                    <td className="py-2.5 pr-4 sm:w-40">
+                      <Meter value={r.exposure} thin phoneValueOnly label={`${r.ticker} exposure`} />
+                    </td>
                     {panel.members.map((m, i) => (
                       <td key={m.id} className="px-0 py-2.5 text-center md:px-2 md:text-left">
                         <FlagDot
@@ -113,12 +119,6 @@ export default function TodayTab({ panel, today }: { panel: PanelSummary; today:
                         />
                       </td>
                     ))}
-                    <td className="py-2.5 pl-2 pr-2">
-                      <CountDots before={{ count: r.previousVotes, of: n }} after={{ count: r.votes, of: n }} noun="models agree" />
-                    </td>
-                    <td className="py-2.5 sm:w-36">
-                      <Meter value={r.exposure} thin phoneValueOnly label={`${r.ticker} exposure`} />
-                    </td>
                   </tr>
                 ))}
               </tbody>

@@ -9,7 +9,8 @@ import { Meter, ModelNumber, SignedBar, SizeBar } from './PanelMarks'
 import styles from './panel.module.css'
 
 const NOT_ENOUGH = 'Not enough days'
-const ROW = 48
+/** One slope row, in step with `.slopeCol` in panel.module.css. */
+const ROW = 56
 
 /** The model's number on this panel, found by name (evidence rows carry names, not member ids). */
 function numberOf(panel: PanelSummary, name: string): number | null {
