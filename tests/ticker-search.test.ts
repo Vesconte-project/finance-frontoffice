@@ -144,6 +144,15 @@ test('search results carry entity fields through to display helpers', () => {
   assert.deepEqual(tickerEntitySiblingListings(sap), ['SAP', 'SAP.DE'])
 })
 
+test('the listing name is shown before a capitalised legal name', () => {
+  const listed = { symbol: 'NOVO-B.CO', name: 'Novo Nordisk A/S', legalName: 'NOVO NORDISK A/S' }
+  assert.equal(tickerEntityDisplayName(listed), 'Novo Nordisk A/S')
+  // The index names a listing by its symbol when it has no name: the legal name is better than that.
+  const unnamed = { symbol: 'NOVO-B.CO', name: 'NOVO-B.CO', legalName: 'Novo Nordisk A/S' }
+  assert.equal(tickerEntityDisplayName(unnamed), 'Novo Nordisk A/S')
+  assert.equal(tickerEntityDisplayName({ symbol: 'QAS', name: 'QAS' }), 'QAS')
+})
+
 test('sibling symbols match the collapsed row in search', () => {
   const items = entityItems()
 
