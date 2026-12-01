@@ -134,6 +134,27 @@ export default function RunProgress({ initial }: { initial: Run }) {
         </dl>
       </header>
 
+      {/* When the run has ended, its outcome and the way on come before the stages. */}
+      {outcome ? (
+        <StatePrompt
+          id={outcome}
+          params={{ name: amount(run.cost, run.unit) }}
+          actions={(copy) => (
+            <>
+              <Link href={changeHref} className={buttonClass()}>{copy.primary}</Link>
+              {thesisHref && copy.secondary ? <Link href={thesisHref} className={buttonClass({ variant: 'secondary' })}>{copy.secondary}</Link> : null}
+            </>
+          )}
+        />
+      ) : null}
+
+      {run.state === 'completed' ? (
+        <div className="flex flex-wrap gap-2">
+          {run.isSet && run.resultTestId ? <Link href={`/models/tests/${run.resultTestId}`} className={buttonClass()}>Compare the variants</Link> : null}
+          {thesisHref ? <Link href={thesisHref} className={buttonClass({ variant: run.isSet && run.resultTestId ? 'secondary' : 'primary' })}>See the evidence</Link> : null}
+        </div>
+      ) : null}
+
       <section aria-labelledby="run-progress" className="rounded-md border border-[var(--line)] bg-[var(--surface)] p-5">
         <div className="flex items-baseline justify-between gap-3">
           <h2 id="run-progress" className="text-card-title text-content-primary">Progress</h2>
@@ -177,28 +198,13 @@ export default function RunProgress({ initial }: { initial: Run }) {
         </div>
       </section>
 
-      {outcome ? (
-        <StatePrompt
-          id={outcome}
-          params={{ name: amount(run.cost, run.unit) }}
-          actions={(copy) => (
-            <>
-              <Link href={changeHref} className={buttonClass()}>{copy.primary}</Link>
-              {thesisHref && copy.secondary ? <Link href={thesisHref} className={buttonClass({ variant: 'secondary' })}>{copy.secondary}</Link> : null}
-            </>
-          )}
-        />
-      ) : null}
-
-      <div className="flex flex-wrap gap-2">
-        {!ended ? (
+      {!ended ? (
+        <div className="flex flex-wrap gap-2">
           <button type="button" onClick={cancel} disabled={cancelling} className={cn(buttonClass({ variant: 'secondary' }), 'disabled:opacity-50')}>
             {cancelling ? 'Cancelling…' : 'Cancel test'}
           </button>
-        ) : null}
-        {run.state === 'completed' && run.isSet && run.resultTestId ? <Link href={`/models/tests/${run.resultTestId}`} className={buttonClass()}>Compare the variants</Link> : null}
-        {run.state === 'completed' && thesisHref ? <Link href={thesisHref} className={buttonClass({ variant: run.isSet && run.resultTestId ? 'secondary' : 'primary' })}>See the evidence</Link> : null}
-      </div>
+        </div>
+      ) : null}
     </div>
   )
 }

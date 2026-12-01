@@ -19,7 +19,7 @@ function HistoryDots({ history, total }: { history: readonly HistoryPoint[]; tot
       <div
         role="img"
         className="grid items-end gap-x-1"
-        style={{ gridTemplateColumns: `repeat(${Math.max(history.length, 1)}, minmax(1.5rem, 3rem))` }}
+        style={{ gridTemplateColumns: `repeat(${Math.max(history.length, 1)}, minmax(1.75rem, 4.5rem))` }}
         aria-label={`Checks that held at each re-test, out of ${total}: ${history.map((h) => `${h.label} ${h.holding}`).join(', ')}`}
       >
         {history.map((h, i) => {
@@ -30,11 +30,11 @@ function HistoryDots({ history, total }: { history: readonly HistoryPoint[]; tot
                 {h.holding}
                 {was !== null && was !== h.holding ? <span className="sr-only">, was {was}</span> : null}
               </span>
-              <span className="flex flex-col-reverse gap-[3px]">
+              <span className="flex flex-col-reverse gap-1">
                 {Array.from({ length: total }, (_, k) => (
                   <i
                     key={k}
-                    className={k < h.holding ? 'block h-2.5 w-2.5 rounded-full bg-[var(--text)]' : 'block h-2.5 w-2.5 rounded-full border border-[var(--line-strong)]'}
+                    className={k < h.holding ? 'block h-3.5 w-3.5 rounded-full bg-[var(--text)]' : 'block h-3.5 w-3.5 rounded-full border border-[var(--line-strong)]'}
                   />
                 ))}
               </span>
@@ -90,7 +90,7 @@ export default function WatchingTab({ thesisId, history, total, initial }: { the
   )
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
       <Section title="Checks held at each re-test" aside={`Out of ${total}`}>
         <div className="overflow-x-auto pb-1">
           <HistoryDots history={history} total={total} />

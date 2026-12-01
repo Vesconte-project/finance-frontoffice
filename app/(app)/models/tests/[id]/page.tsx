@@ -26,9 +26,9 @@ export default async function TestResultsPage({ params }: { params: Promise<{ id
       <header className="max-w-4xl space-y-2">
         <h1 className="text-page-title text-content-primary">{r.dimensions.length ? 'Set of variants' : 'Test results'}</h1>
         <p className="font-[var(--font-display)] text-lg leading-snug text-content-primary">{r.statement}</p>
-        {r.dimensions.length ? (
+        {r.dimensions.length && r.status !== 'expired' ? (
           <p className="flex flex-wrap gap-x-2 text-caption text-content-muted">
-            <span>{r.status === 'expired' ? 'Settings varied:' : `${r.variants.length} variants from`}</span>
+            <span>{`${r.variants.length} variants from`}</span>
             <span className="text-content-primary">{r.dimensions.map((d) => `${d.label} (${d.values.length})`).join(' × ')}</span>
           </p>
         ) : null}

@@ -143,14 +143,14 @@ export default function SetResults({ results }: { results: TestResults }) {
             <caption className="sr-only">{metric.title} for each variant. Select a cell to draw it on the chart.</caption>
             <thead>
               <tr>
-                <th scope="col" className="p-2 text-left text-caption font-normal text-content-muted">{rowDim && colDim ? `${rowDim.label} ↓  ${colDim.label} →` : rowDim?.label ?? ''}</th>
+                <th scope="col" className="max-w-[7rem] p-2 text-left text-caption font-normal text-content-muted">{rowDim && colDim ? `${rowDim.label} ↓  ${colDim.label} →` : rowDim?.label ?? ''}</th>
                 {colDim ? colDim.labels.map((l) => <th key={l} scope="col" className="p-2 text-caption font-medium text-content-primary">{l}</th>) : <th scope="col" className="p-2 text-caption font-medium text-content-primary">Result</th>}
               </tr>
             </thead>
             <tbody>
               {rowValues.map((rv, ri) => (
                 <tr key={String(rv ?? 'single')}>
-                  <th scope="row" className="p-2 text-left text-caption font-medium text-content-primary">{rowDim ? rowDim.labels[ri] : 'This test'}</th>
+                  <th scope="row" className="max-w-[7rem] p-2 text-left text-caption font-medium text-content-primary">{rowDim ? rowDim.labels[ri] : 'This test'}</th>
                   {colValues.map((cv, ci) => {
                     const v = cell(rv, cv)
                     if (!v) return <td key={ci} className="p-1"><MissingValue reason="Not tested" variant="label" /></td>
@@ -171,7 +171,7 @@ export default function SetResults({ results }: { results: TestResults }) {
                           onBlur={() => setActive((a) => (a === v.id ? null : a))}
                           data-variant={v.id}
                           className={cn(
-                            'relative flex h-14 w-full min-w-[5.25rem] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-sm border bg-[var(--surface)] px-2 focus-visible:outline-2 focus-visible:outline-[var(--accent)]',
+                            'relative flex h-14 w-full min-w-[4rem] cursor-pointer sm:min-w-[5.25rem] flex-col items-center justify-center gap-1.5 rounded-sm border bg-[var(--surface)] px-2 focus-visible:outline-2 focus-visible:outline-[var(--accent)]',
                             pin >= 0 ? 'border-[var(--text)]' : 'border-[var(--line)] hover:border-[var(--line-strong)]'
                           )}
                         >
@@ -259,25 +259,26 @@ function VariantStrip({
   }
   const lo = Math.min(...points.map((p) => p.value))
   const hi = Math.max(...points.map((p) => p.value))
-  // Labels at their own positions: the median first, then the reference line and the two ends, if there is room.
+  // The median is labelled above the axis; zero (or 50%) and both ends below it, where there is room.
   const ticks: { key: string; x: number; text: string }[] = []
   const place = (key: string, value: number, text: string) => {
     const x = Math.max(4, Math.min(96, at(value)))
-    if (ticks.every((t) => Math.abs(t.x - x) > (t.key === 'median' || key === 'median' ? 14 : 8))) ticks.push({ key, x, text })
+    if (ticks.every((t) => Math.abs(t.x - x) > 14)) ticks.push({ key, x, text })
   }
-  if (typical !== null) place('median', typical, `median ${metric.text(typical)}`)
   place('reference', metric.reference, metric.signed ? '0' : '50%')
   place('lo', lo, metric.text(lo))
   place('hi', hi, metric.text(hi))
+  const shift = (x: number) => `translateX(${x < 12 ? -10 : x > 88 ? -90 : -50}%)`
   return (
     <div className="flex items-stretch gap-3">
-      <div role="img" aria-label={label} className="relative h-[4.75rem] min-w-0 flex-1">
-        <span aria-hidden="true" className="absolute inset-x-0 top-[2.1rem] border-t border-[var(--line)]" />
-        <span aria-hidden="true" className="absolute top-2 h-[2.9rem] border-l border-[var(--line-strong)]" style={{ left: `${at(metric.reference)}%` }} />
+      <div role="img" aria-label={label} className="relative h-[5rem] min-w-0 flex-1">
+        <span aria-hidden="true" className="absolute inset-x-0 top-[2.35rem] border-t border-[var(--line)]" />
+        <span aria-hidden="true" className="absolute top-4 h-[2.75rem] border-l border-[var(--line-strong)]" style={{ left: `${at(metric.reference)}%` }} />
         {typical !== null ? (
-          <span aria-hidden="true" className="absolute top-1 flex h-[3.2rem] -translate-x-1/2 flex-col items-center" style={{ left: `${at(typical)}%` }}>
-            <span className="h-full border-l-2 border-[var(--text-muted)]" />
-          </span>
+          <>
+            <span aria-hidden="true" className="absolute top-3 h-[2.4rem] -translate-x-1/2 border-l-2 border-[var(--text-muted)]" style={{ left: `${at(typical)}%` }} />
+            <span aria-hidden="true" className="absolute top-0 whitespace-nowrap font-mono text-[11px] leading-none text-content-primary" style={{ left: `${Math.max(4, Math.min(96, at(typical)))}%`, transform: shift(at(typical)) }}>median {metric.text(typical)}</span>
+          </>
         ) : null}
         {points.map((p) => {
           const lane = lanes.get(p.id) ?? 0
@@ -294,7 +295,7 @@ function VariantStrip({
                 pin >= 0 ? 'h-[18px] w-[18px] border-[1.5px] border-[var(--text)] bg-[var(--surface)] font-mono text-[10px] text-content-primary' : isBest ? 'h-3.5 w-3.5 border-2 border-[var(--text)] bg-[var(--surface)]' : near ? 'h-2.5 w-2.5 border-[1.5px] border-[var(--text)] bg-[var(--surface)]' : 'h-2.5 w-2.5 bg-[var(--text-muted)]',
                 lit && 'outline outline-2 outline-offset-2 outline-[var(--accent)]'
               )}
-              style={{ left: `${at(p.value)}%`, top: `${2.1 + (lane - 1) * 0.85}rem` }}
+              style={{ left: `${at(p.value)}%`, top: `${2.35 + (lane - 1) * 0.85}rem` }}
             >
               {pin >= 0 ? pin + 1 : null}
             </span>
@@ -302,7 +303,7 @@ function VariantStrip({
         })}
         <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-4 font-mono text-[11px] text-content-muted">
           {ticks.map((t) => (
-            <span key={t.key} className={cn('absolute whitespace-nowrap', t.key === 'median' && 'text-content-primary')} style={{ left: `${t.x}%`, transform: `translateX(${t.x < 12 ? -10 : t.x > 88 ? -90 : -50}%)` }}>
+            <span key={t.key} className="absolute whitespace-nowrap" style={{ left: `${t.x}%`, transform: shift(t.x) }}>
               {t.text}
             </span>
           ))}
