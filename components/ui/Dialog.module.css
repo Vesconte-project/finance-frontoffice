@@ -29,13 +29,37 @@
   animation: dialog-fade var(--motion-slow, 280ms) ease-out;
 }
 
-/* Exit: a shorter, quieter reverse before the dialog closes. */
-.dialog[data-closing='true'] {
-  animation: dialog-exit 200ms var(--motion-ease-standard, ease-in) forwards;
-}
+/*
+ * Exit: the dialog is already closed (not modal, the page behind already has
+ * focus) and stays painted in the top layer for a shorter, quieter reverse.
+ * Only where the browser can keep a closed dialog in the top layer; elsewhere
+ * it disappears at once rather than dropping into the page for 200 ms.
+ */
+@supports (overlay: auto) {
+  .dialog {
+    transition:
+      opacity 200ms var(--motion-ease-standard, ease-in),
+      transform 200ms var(--motion-ease-standard, ease-in),
+      overlay 200ms allow-discrete,
+      display 200ms allow-discrete;
+  }
 
-.dialog[data-closing='true']::backdrop {
-  animation: dialog-unfade 200ms ease-in forwards;
+  .dialog:not([open]) {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+    pointer-events: none;
+  }
+
+  .dialog::backdrop {
+    transition:
+      opacity 200ms ease-in,
+      overlay 200ms allow-discrete,
+      display 200ms allow-discrete;
+  }
+
+  .dialog:not([open])::backdrop {
+    opacity: 0;
+  }
 }
 
 .panel {
@@ -84,31 +108,21 @@
   }
 }
 
-@keyframes dialog-exit {
-  to {
-    opacity: 0;
-    transform: translateY(8px) scale(0.98);
-  }
-}
-
 @keyframes dialog-fade {
   from {
     opacity: 0;
   }
 }
 
-@keyframes dialog-unfade {
-  to {
-    opacity: 0;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .dialog[open],
-  .dialog[open]::backdrop,
-  .dialog[data-closing='true'],
-  .dialog[data-closing='true']::backdrop {
+  .dialog[open]::backdrop {
     animation: none;
+  }
+
+  .dialog,
+  .dialog::backdrop {
+    transition: none;
   }
 
   .close {

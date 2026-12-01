@@ -257,9 +257,7 @@ dialog.dialog > div {
   background: transparent;
   color: var(--text-muted);
   font: 500 13px var(--font-mono), monospace;
-  text-decoration: line-through;
-  text-decoration-color: var(--down);
-  cursor: pointer;
+  cursor: not-allowed;
 }
 
 .status {
@@ -286,10 +284,50 @@ dialog.dialog > div {
   color: var(--text);
 }
 
-.statusError {
-  border: 1px solid var(--down);
-  background: color-mix(in srgb, var(--down) 8%, var(--surface));
-  color: var(--text);
+/* What cannot be drawn: a catalog prompt in place of the help line. */
+.notice {
+  margin: 0 16px 8px;
+}
+
+/*
+ * On a phone the chart keeps the room: the events notice drops its
+ * constellation band and becomes one row, the status and title on the left
+ * and its two buttons on the right. From 640px it is the inline state with
+ * its band.
+ */
+@media (max-width: 639px) {
+  .notice [data-prompt-panel][data-surface='inline'] [data-prompt-visual] {
+    display: none;
+  }
+
+  .notice [data-prompt-panel][data-surface='inline'] [data-prompt-body] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 12px;
+    row-gap: 2px;
+    padding: 10px 12px;
+  }
+
+  .notice [data-prompt-panel][data-surface='inline'] [data-prompt-status] {
+    grid-column: 1;
+    gap: 6px;
+    font-size: 10px;
+  }
+
+  .notice [data-prompt-panel][data-surface='inline'] [data-prompt-title] {
+    grid-column: 1;
+    margin-top: 0;
+    font-size: 15px;
+  }
+
+  .notice [data-prompt-panel][data-surface='inline'] [data-prompt-actions] {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    flex-wrap: nowrap;
+    margin-top: 0;
+    gap: 4px;
+  }
 }
 
 .statusClose {
@@ -368,13 +406,19 @@ dialog.dialog > div {
   color: var(--surface);
 }
 
+/* Disabled but still focusable (aria-disabled): the tooltip gives the reason. */
 .unavailableTool {
   border-style: dashed;
   color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.unavailableTool:hover {
+  border-color: var(--line);
 }
 
 .unavailableTool .toolDot {
-  border: 1px solid var(--down);
+  border: 1px solid var(--text-muted);
   background: transparent;
 }
 

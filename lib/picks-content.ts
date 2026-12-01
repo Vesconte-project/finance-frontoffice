@@ -29,6 +29,11 @@ export const PICK_READING_TO_SLUG: Record<PickReadingKey, PickReadingSlug> = {
   shortTerm: 'short-term',
 }
 
+/** Sign in, then come back to the same ranking (Clerk honours `redirect_url`). */
+export function picksSignInHref(reading: PickReadingKey): string {
+  return `/sign-in?redirect_url=${encodeURIComponent(`/picks/${PICK_READING_TO_SLUG[reading]}`)}`
+}
+
 export type PickReadingContent = {
   key: PickReadingKey
   slug: PickReadingSlug

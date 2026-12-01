@@ -1,12 +1,19 @@
+import type { ReactNode } from 'react'
 import RetryButton from '@/components/ui/RetryButton'
 import Link from 'next/link'
 import PickCard from '@/components/picks/PickCard'
 import PickDisclosure from '@/components/picks/PickDisclosure'
-import PickLockedRows from '@/components/picks/PickLockedRows'
+import PickGatedRows from '@/components/picks/PickGatedRows'
 import PickReadingRail from '@/components/picks/PickReadingRail'
+import RankingPreview from '@/components/picks/RankingPreview'
 import { RankingsHeader, RankingsStage } from '@/components/picks/RankingsChrome'
+import StatePrompt from '@/components/ui/StatePrompt'
+import WeeklyRankingWayOut from '@/components/picks/WeeklyRankingWayOut'
+import { buttonClass } from '@/components/ui/Button'
 import { resolveVisiblePicks } from '@/lib/picks-access'
-import { PICK_READING_CONTENT, PICK_SCORE_CAVEAT, formatSnapshotDate, type PickReadingKey } from '@/lib/picks-content'
+import { PICK_READING_CONTENT, PICK_SCORE_CAVEAT, formatSnapshotDate, picksSignInHref, type PickReadingKey } from '@/lib/picks-content'
+import type { PickFilters } from '@/lib/picks'
+import { DEFAULT_PICK_FILTERS } from '@/lib/picks-resolution'
 import styles from './Rankings.module.css'
 
 /**
@@ -38,44 +45,83 @@ export default async function PicksReadingPage({ reading }: { reading: PickReadi
     />
   )
 
-  if (result.status === 'locked') return (
+  // Every state of a ranking (locked, failed, empty) sits where its list would be,
+  // under the header and tabs and beside its method, so a reader can still switch
+  // ranking or read how this one works. The header holds the page's h1, so the
+  // state's title is an h2.
+  const framed = (state: ReactNode, filters: PickFilters, stamp: string | null) => (
     <RankingsStage seed={content.label}>
       {head}
-      <div className={styles.empty}>
-        <h2 className={styles.emptyTitle}>This ranking requires Pro access</h2>
-        <p className={styles.emptyText}>Choose an account with Pro access to view this ranking.</p>
-        <Link href="/dashboard/research/synthetic" className="underline">
-          {result.tier === 'anonymous' ? 'Sign in to view account access' : 'View account and subscription'}
-        </Link>
+      <div className={styles.body}>
+        <div className={styles.main}>{state}</div>
+        <PickReadingRail reading={reading} filters={filters} />
       </div>
+      <PickDisclosure asOfLabel={stamp} />
     </RankingsStage>
   )
 
+  // Refused by the account: nothing of the ranking is read or shown. The rows under
+  // the prompt are made up in the browser (`RankingPreview`).
+  if (result.status === 'locked') {
+    const signedOut = result.tier === 'anonymous'
+    return framed(
+      <div className={styles.state} data-picks-pro-only="">
+        <StatePrompt
+          id={signedOut ? 'picks.pro-only.signed-out' : 'picks.pro-only'}
+          params={{ list: content.label }}
+          headingLevel="h2"
+          preview={<RankingPreview seed={reading} />}
+          actions={(copy) => (
+            <>
+              <Link href="/pricing" data-analytics-id="picks_locked_pricing" className={buttonClass({ variant: 'primary', size: 'sm' })}>
+                {copy.primary}
+              </Link>
+              <Link
+                href={signedOut ? picksSignInHref(reading) : '/picks/weekly'}
+                data-analytics-id={signedOut ? 'picks_locked_sign_in' : 'picks_locked_weekly'}
+                className={buttonClass({ variant: 'ghost', size: 'sm' })}
+              >
+                {copy.secondary}
+              </Link>
+            </>
+          )}
+        />
+      </div>,
+      DEFAULT_PICK_FILTERS,
+      null,
+    )
+  }
+
   if (result.status === 'unavailable') {
-    return (
-      <RankingsStage seed={content.label}>
-        {head}
-        <div className={styles.empty} data-analytics-id={`picks_unavailable:${reading}`}>
-          <h2 className={styles.emptyTitle}>This ranking is temporarily unavailable</h2>
-          <p className={styles.emptyText}>The latest snapshot did not load. Nothing is wrong with your account.</p>
-          <RetryButton analyticsId="picks_unavailable_retry">Retry</RetryButton>
-        </div>
-      </RankingsStage>
+    return framed(
+      <div className={styles.state} data-analytics-id={`picks_unavailable:${reading}`}>
+        <StatePrompt
+          id="picks.failed"
+          params={{ list: content.label }}
+          headingLevel="h2"
+          actions={(copy) => (
+            <RetryButton feedback={false} variant="primary" size="sm" analyticsId="picks_unavailable_retry">
+              {copy.primary}
+            </RetryButton>
+          )}
+        />
+      </div>,
+      DEFAULT_PICK_FILTERS,
+      null,
     )
   }
 
   if (result.totalRanked === 0) {
-    return (
-      <RankingsStage seed={content.label}>
-        {head}
-        <div className={styles.empty}>
-          <h2 className={styles.emptyTitle}>Nothing qualified for this ranking</h2>
-          <p className={styles.emptyText}>
-            Every tracked name was held back by the data floor or is not a company. That is a data problem, not an
-            empty market.
-          </p>
-        </div>
-      </RankingsStage>
+    return framed(
+      <div className={styles.state} data-picks-empty="">
+        <StatePrompt
+          id="picks.empty"
+          headingLevel="h2"
+          actions={(copy) => <WeeklyRankingWayOut copy={copy} size="sm" analyticsId="picks_empty" />}
+        />
+      </div>,
+      result.filters,
+      asOfLabel,
     )
   }
 
@@ -96,7 +142,12 @@ export default async function PicksReadingPage({ reading }: { reading: PickReadi
             </>
           ) : null}
 
-          <PickLockedRows lockedCount={result.lockedCount} totalRanked={result.totalRanked} tier={result.tier} />
+          <PickGatedRows
+            reading={reading}
+            lockedCount={result.lockedCount}
+            totalRanked={result.totalRanked}
+            signedOut={result.tier === 'anonymous'}
+          />
         </div>
 
         <PickReadingRail reading={reading} filters={result.filters} />

@@ -6,7 +6,9 @@
  * to the same budgets (`docs/design/design-system.md`, "States"). The budgets
  * and banned phrases are enforced by `tests/site-copy-lint.test.ts`.
  *
- * A title may name `{ticker}`, `{count}` or `{list}`; `stateCopy()` fills them.
+ * A title or description may name `{ticker}`, `{count}`, `{list}`, `{name}` (a
+ * feature or range the reader picked) or `{wait}` ("in about 3 hours");
+ * `stateCopy()` fills them.
  * Behaviour (where a button goes, what it retries) belongs to the caller; the
  * catalog only holds what the reader reads.
  *
@@ -20,9 +22,12 @@ export type PromptStatus = 'invite' | 'locked' | 'error' | 'empty'
  * Where the state is drawn. The trigger decides, not the mood:
  * - `dialog`: right after the reader did something that cannot complete;
  * - `page`: the whole route has nothing to show this reader;
- * - `inline`: one block could not render, the rest of the page still works.
+ * - `inline`: one block could not render, the rest of the page still works;
+ * - `overlay`: a block a plan unlocks, drawn as a blurred, made-up picture of
+ *   itself under the panel (a ranking's rows). The picture is fake and built in
+ *   the browser; the gated data never reaches this reader.
  */
-export type PromptSurface = 'dialog' | 'page' | 'inline'
+export type PromptSurface = 'dialog' | 'page' | 'inline' | 'overlay'
 
 export type StateCopy = {
   status: PromptStatus
@@ -37,6 +42,11 @@ export type StateCopy = {
   primary: string
   /** At most one secondary action, 1–3 words. Never "Close" in a dialog: its ✕ closes it. */
   secondary?: string
+  /**
+   * The primary's words when its destination has nothing yet (the weekly ranking
+   * before its first week): the button then opens the company search.
+   */
+  fallback?: string
   /** Small print under the actions, 5 words or fewer: invite and locked only. */
   note?: string
   /** Shown beside the glyph on a page without a ticker. */
@@ -63,7 +73,17 @@ export const STATE_COPY = {
     statusLabel: 'Pro feature',
     title: 'Export {ticker} to a spreadsheet',
     primary: 'See plans',
-    where: 'Company page: Export, pressed on a free account',
+    secondary: 'Sign in',
+    where: 'Company page: Export, pressed on a free account (Sign in only when signed out)',
+  },
+  'atlas.pro-only': {
+    status: 'locked',
+    surface: 'dialog',
+    statusLabel: 'Pro feature',
+    title: '{name} with Pro',
+    primary: 'See plans',
+    secondary: 'Sign in',
+    where: 'Atlas: a Pro tool or layer, pressed without Pro (Sign in only when signed out)',
   },
   'watchlist.save.failed': {
     status: 'error',
@@ -105,17 +125,6 @@ export const STATE_COPY = {
     note: 'No card, no trial.',
     where: '/dashboard/watchlist, signed out',
   },
-  'picks.pro-only': {
-    status: 'locked',
-    surface: 'page',
-    section: 'Picks',
-    statusLabel: 'Pro feature',
-    title: '{list} picks, in rank order',
-    description: 'Weekly picks stay free.',
-    primary: 'See plans',
-    secondary: 'See weekly picks',
-    where: '/picks/long-term, /picks/short-term, /picks/income without Pro',
-  },
   'route.failed': {
     status: 'error',
     surface: 'page',
@@ -135,6 +144,27 @@ export const STATE_COPY = {
     primary: 'Find a company',
     where: '/dashboard/watchlist, signed in with nothing saved',
   },
+  'signals.unpublished': {
+    status: 'empty',
+    surface: 'page',
+    section: 'Signals',
+    statusLabel: 'Being built',
+    title: 'Signals aren’t published yet',
+    primary: 'Open weekly ranking',
+    fallback: 'Find a company',
+    where: '/screener',
+  },
+  'markets.unpublished': {
+    status: 'empty',
+    surface: 'page',
+    section: 'Markets',
+    statusLabel: 'Being built',
+    title: 'Market direction isn’t published yet',
+    primary: 'Open weekly ranking',
+    fallback: 'Find a company',
+    secondary: 'Open calendar',
+    where: '/markets',
+  },
 
   // Inline: one block failed or is gated; the rest of the page works.
   'atlas-place.signed-out': {
@@ -147,15 +177,50 @@ export const STATE_COPY = {
     secondary: 'Create account',
     where: 'Company page: the map block, signed out',
   },
+
+  // Overlay: a block a plan unlocks, over a blurred, made-up picture of itself.
+  'picks.pro-only': {
+    status: 'locked',
+    surface: 'overlay',
+    statusLabel: 'Pro feature',
+    title: '{list} ranking, in full',
+    description: 'The weekly ranking stays free.',
+    primary: 'See plans',
+    secondary: 'Open weekly ranking',
+    where: 'Picks: a ranking the account refuses without Pro, signed in, in the list’s place under its header and tabs',
+  },
+  'picks.pro-only.signed-out': {
+    status: 'locked',
+    surface: 'overlay',
+    statusLabel: 'Pro feature',
+    title: '{list} ranking, in full',
+    description: 'The weekly ranking stays free.',
+    primary: 'See plans',
+    secondary: 'Sign in',
+    where: 'Picks: a ranking the account refuses without Pro, signed out, in the list’s place under its header and tabs',
+  },
   'picks.locked-rows': {
     status: 'locked',
-    surface: 'inline',
+    surface: 'overlay',
     statusLabel: 'Pro feature',
     title: '{count} companies ranked',
     description: 'Their names and order open with Pro.',
     primary: 'See plans',
-    where: 'Picks: the rows above a free reader’s cut',
+    secondary: 'Open weekly ranking',
+    where: 'Picks: the rows above a free reader’s cut, signed in',
   },
+  'picks.locked-rows.signed-out': {
+    status: 'locked',
+    surface: 'overlay',
+    statusLabel: 'Pro feature',
+    title: '{count} companies ranked',
+    description: 'Their names and order open with Pro.',
+    primary: 'See plans',
+    secondary: 'Sign in',
+    where: 'Picks: the rows above the cut, signed out',
+  },
+
+  // Inline, continued.
   'research.failed': {
     status: 'error',
     surface: 'inline',
@@ -173,16 +238,94 @@ export const STATE_COPY = {
     primary: 'Build a panel',
     where: '/models/panels with no panel',
   },
+  'company.failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: '{ticker} didn’t load',
+    primary: 'Try again',
+    where: 'Company page: the overview or the listing status failed, under the company header',
+  },
+  'company.limit.signed-out': {
+    status: 'invite',
+    surface: 'inline',
+    statusLabel: 'Free account',
+    title: 'Keep reading with an account',
+    description: 'More company pages open {wait} without an account.',
+    primary: 'Create account',
+    secondary: 'Sign in',
+    note: 'No card, no trial.',
+    where: 'Company page: the browsing limit, reached signed out',
+  },
+  'company.limit.plan': {
+    status: 'locked',
+    surface: 'inline',
+    statusLabel: 'Plan limit',
+    title: 'Company page limit reached',
+    description: 'More pages open {wait}.',
+    primary: 'See plans',
+    where: 'Company page: the plan’s limit, reached signed in',
+  },
+  'company.prices.failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: '{ticker} prices didn’t load',
+    primary: 'Try again',
+    where: 'Company page: the price chart, when its history failed',
+  },
+  'company.prices.empty': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No prices for {ticker}',
+    primary: 'Open fundamentals',
+    where: 'Company page: the price chart, when the company has no price history',
+  },
+  'picks.failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: '{list} ranking didn’t load',
+    primary: 'Try again',
+    where: 'Picks: the ranking list, when the snapshot fails',
+  },
+  'picks.empty': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No companies qualified',
+    primary: 'Open weekly ranking',
+    fallback: 'Find a company',
+    where: 'Picks: a ranking where no company qualified',
+  },
+  'picks.weekly.unpublished': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Being built',
+    title: 'Weekly ranking isn’t published yet',
+    primary: 'Find a company',
+    where: '/picks/weekly before the first sector week',
+  },
+  'chart.events.failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'Events didn’t load',
+    primary: 'Try again',
+    secondary: 'Dismiss',
+    where: 'Expanded chart: Events pressed after the events failed',
+  },
 } as const satisfies Record<string, StateCopy>
 
 export type StateId = keyof typeof STATE_COPY
 
-export type StateParams = { ticker?: string; count?: number | string; list?: string }
+export type StateParams = { ticker?: string; count?: number | string; list?: string; name?: string; wait?: string }
 
 export type ResolvedStateCopy = Omit<StateCopy, 'where'> & { id: StateId }
 
 function fill(text: string, params: StateParams): string {
-  return text.replace(/\{(ticker|count|list)\}/g, (match, key: keyof StateParams) => {
+  return text.replace(/\{(ticker|count|list|name|wait)\}/g, (match, key: keyof StateParams) => {
     const value = params[key]
     if (value === undefined || value === '') throw new Error(`State copy needs {${key}}`)
     return String(value)
@@ -203,4 +346,4 @@ export function stateCopy(id: StateId, params: StateParams = {}): ResolvedStateC
 
 /** The four statuses and three surfaces, in the order the gallery and the docs show them. */
 export const PROMPT_STATUSES: readonly PromptStatus[] = ['invite', 'locked', 'error', 'empty']
-export const PROMPT_SURFACES: readonly PromptSurface[] = ['dialog', 'page', 'inline']
+export const PROMPT_SURFACES: readonly PromptSurface[] = ['dialog', 'page', 'inline', 'overlay']

@@ -59,3 +59,9 @@ for (const viewport of [
     }
   })
 }
+
+test('the product page sends no reader to Signals while they are unpublished', async ({ page }) => {
+  await page.goto('/product', { waitUntil: 'load' })
+  await expect(page.locator('main a[href="/screener"]')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Explore relationships' }).first()).toHaveAttribute('href', '/markets/network')
+})

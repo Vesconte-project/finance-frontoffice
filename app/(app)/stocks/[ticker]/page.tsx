@@ -1,12 +1,12 @@
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import Badge from '@/components/ui/Badge'
-import EmptyState from '@/components/ui/EmptyState'
 import Link from 'next/link'
 import { buttonClass } from '@/components/ui/Button'
 import { marketLimitWait } from '@/lib/market-limit'
 import { loadStockSummaryState } from '@/lib/stock-summary-state'
 import RetryButton from '@/components/ui/RetryButton'
+import StatePrompt from '@/components/ui/StatePrompt'
 import TrackEventOnMount from '@/components/analytics/TrackEventOnMount'
 import StockOverviewClient from '@/components/stocks/StockOverviewClient'
 import {
@@ -264,44 +264,50 @@ export default async function TickerPage({
     if (summaryState.status === 'limit') {
       // A reached limit, not a fault: no retry button, which would only spend the wait.
       const wait = marketLimitWait(summaryState.notice)
-      return (
-        <div className="space-y-4">
-          {summaryState.signedIn ? (
-            <EmptyState
-              title="You have reached your plan's limit for company pages"
-              description={`You can open more company pages ${wait}.`}
-              action={
-                <Link prefetch={false} href="/pricing" className={buttonClass({ variant: 'secondary' })}
-                  data-analytics-id="market_limit_plans">
-                  See plans
-                </Link>
-              }
-              analyticsId="market_limit_reached_signed_in"
-            />
-          ) : (
-            <EmptyState
-              title="You have reached the limit for browsing without an account"
-              description={`Create a free account to keep reading, or come back ${wait}.`}
-              action={
+      return summaryState.signedIn ? (
+        <div>
+          <TrackEventOnMount eventName="empty_state_shown" payload={{ control: 'market_limit_reached_signed_in' }} />
+          <StatePrompt
+            id="company.limit.plan"
+            params={{ wait }}
+            actions={(copy) => (
+              <Link prefetch={false} href="/pricing" className={buttonClass({ variant: 'primary', size: 'sm' })}
+                data-analytics-id="market_limit_plans">
+                {copy.primary}
+              </Link>
+            )}
+          />
+        </div>
+      ) : (
+        <div>
+          <TrackEventOnMount eventName="empty_state_shown" payload={{ control: 'market_limit_reached' }} />
+          <StatePrompt
+            id="company.limit.signed-out"
+            params={{ wait }}
+            actions={(copy) => (
+              <>
                 <Link prefetch={false} href={`/sign-up?redirect_url=${encodeURIComponent(`/stocks/${ticker}`)}`}
-                  className={buttonClass({ variant: 'primary' })} data-analytics-id="market_limit_sign_up">
-                  Create a free account
+                  className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="market_limit_sign_up">
+                  {copy.primary}
                 </Link>
-              }
-              analyticsId="market_limit_reached"
-            />
-          )}
+                <Link prefetch={false} href={`/sign-in?redirect_url=${encodeURIComponent(`/stocks/${ticker}`)}`}
+                  className={buttonClass({ variant: 'ghost', size: 'sm' })} data-analytics-id="market_limit_sign_in">
+                  {copy.secondary}
+                </Link>
+              </>
+            )}
+          />
         </div>
       )
     }
     return (
-      <div className="space-y-4">
-        <EmptyState
-          title="Ticker data is temporarily unavailable"
-          description="The summary for this ticker could not be loaded right now."
-          action={<RetryButton>Retry</RetryButton>}
-        />
-      </div>
+      <StatePrompt
+        id="company.failed"
+        params={{ ticker }}
+        actions={(copy) => (
+          <RetryButton feedback={false} variant="primary" size="sm" analyticsId="ticker_summary_retry">{copy.primary}</RetryButton>
+        )}
+      />
     )
   }
   const tickerSummary = summaryState.summary
@@ -325,7 +331,7 @@ export default async function TickerPage({
   const fullOhlcPromise: Promise<OhlcLoadResult> = runWithBackendRequestLogContext(requestLogContext,
     () => loadStockOhlcDataset(requestLogContext, tickerSummary.coverage))
     .catch((error: unknown) => ohlcBackendFailureResult({
-      reason: error instanceof Error ? error.message : 'complete history unavailable', backendStatus: null }))
+      reason: error instanceof Error ? error.message : 'complete_history_unavailable', backendStatus: null }))
   const revenuePromise = runWithBackendRequestLogContext(requestLogContext, () =>
     loadOptionalStockDataset<ReportedPoint[] | null>(requestLogContext, `/tickers/${ticker}/financial-statements`, null, async () => {
       const income = await getTickerFinancialStatements(ticker, { statementType: 'income_statement', periodType: 'annual', limit: 500, displayCurrency })

@@ -85,7 +85,7 @@ only when the automatic capture is not enough.
    twice; `TrackedLink`, `TrackedButton`, and `RetryButton` already do.
 
 Shared primitives take an `analyticsId` prop: `EmptyState`, `FilterChip`,
-`SegmentedControl`, `RetryButton`, `PremiumPreviewCallout`.
+`SegmentedControl`, `RetryButton`, `HeaderSearchButton`.
 
 Every event name lives in `lib/analytics-events.ts` and carries a category
 (`page`, `navigation`, `interaction`, `feature`, `state`, `performance`) so logs

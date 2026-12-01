@@ -18,7 +18,7 @@ const sizeClasses: Record<ButtonSize, string> = {
   md: 'h-11 px-[18px] py-[12px] text-sm',
 }
 
-type ButtonClassOptions = {
+export type ButtonClassOptions = {
   variant?: ButtonVariant
   size?: ButtonSize
 }

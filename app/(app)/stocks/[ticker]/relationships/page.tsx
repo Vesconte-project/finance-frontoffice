@@ -1,9 +1,7 @@
 import Link from 'next/link'
 import type { Metadata } from 'next'
-import EmptyState from '@/components/ui/EmptyState'
-import RetryButton from '@/components/ui/RetryButton'
 import ResearchViewShell from '@/components/stocks/ResearchViewShell'
-import ResearchUnavailable from '@/components/stocks/ResearchUnavailable'
+import ResearchFailed from '@/components/stocks/ResearchFailed'
 import BeingBuilt from '@/components/stocks/research/BeingBuilt'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import CompanyAtlasPlace from '@/components/atlas/CompanyAtlasPlace'
@@ -31,10 +29,8 @@ export default async function RelationshipsPage({ params }: { params: Promise<{ 
     getAtlasOverview(0),
   ])
 
-  if (!researchResult) return <ResearchUnavailable ticker={ticker} />
-  if (atlas.status === 'unavailable') {
-    return <EmptyState title="Relationships are temporarily unavailable" description="The weekly atlas could not be loaded right now." action={<RetryButton>Retry</RetryButton>} />
-  }
+  if (!researchResult) return <ResearchFailed ticker={ticker} />
+  if (atlas.status === 'unavailable') return <ResearchFailed ticker={ticker} />
 
   return (
     <ResearchViewShell title="Relationships" showHeader={false}>

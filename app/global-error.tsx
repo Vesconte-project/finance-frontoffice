@@ -1,6 +1,6 @@
 'use client'
 
-import RouteErrorFallback from '@/components/ui/RouteErrorFallback'
+import RouteFailed from '@/components/ui/RouteFailed'
 import './globals.css'
 
 export default function GlobalError({
@@ -13,14 +13,7 @@ export default function GlobalError({
   return (
     <html lang="en" className="h-full antialiased">
       <body className="min-h-full bg-background text-foreground">
-        <RouteErrorFallback
-          error={error}
-          unstable_retry={unstable_retry}
-          title="The site ran into an unexpected error"
-          description="Retry will ask the server to render this page again with fresh data."
-          homeHref="/"
-          homeLabel="Return Home"
-        />
+        <RouteFailed error={error} unstable_retry={unstable_retry} />
       </body>
     </html>
   )

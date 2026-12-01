@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import PromptPanel from '@/components/ui/PromptPanel'
+import RankingPreview from '@/components/picks/RankingPreview'
 import { buttonClass } from '@/components/ui/Button'
 import {
   PROMPT_STATUSES,
@@ -15,6 +16,7 @@ import {
 } from '@/lib/state-copy'
 import { stateGalleryEnabled } from '@/lib/qa/state-gallery'
 import DialogPreview from './DialogPreview'
+import styles from './StateSheet.module.css'
 
 export const dynamic = 'force-dynamic'
 
@@ -23,7 +25,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
-const SAMPLE = { ticker: 'AAPL', count: 120, list: 'Long-term' }
+const SAMPLE = { ticker: 'AAPL', count: 120, list: 'Long term', name: 'RSI', wait: 'in about 3 hours' }
 
 /** Where each inline state sits: the block it replaces. */
 const BLOCK: Record<PromptStatus, string> = {
@@ -33,12 +35,11 @@ const BLOCK: Record<PromptStatus, string> = {
   empty: 'Panels',
 }
 
-function entryFor(surface: PromptSurface, status: PromptStatus): StateId {
-  const id = (Object.keys(STATE_COPY) as StateId[]).find(
+/** The first entry of a surface and status; none for a pair no state uses (a whole route locked). */
+function entryFor(surface: PromptSurface, status: PromptStatus): StateId | undefined {
+  return (Object.keys(STATE_COPY) as StateId[]).find(
     (key) => STATE_COPY[key].surface === surface && STATE_COPY[key].status === status,
   )
-  if (!id) throw new Error(`No catalog entry for ${surface}/${status}`)
-  return id
 }
 
 function Actions({ copy, size }: { copy: ResolvedStateCopy; size: 'sm' | 'md' }) {
@@ -52,7 +53,7 @@ function Actions({ copy, size }: { copy: ResolvedStateCopy; size: 'sm' | 'md' })
   )
 }
 
-function Panel({ copy, surface }: { copy: ResolvedStateCopy; surface: 'page' | 'inline' }) {
+function Panel({ copy, surface, ticker }: { copy: ResolvedStateCopy; surface: PromptSurface; ticker?: string }) {
   return (
     <PromptPanel
       surface={surface}
@@ -61,10 +62,45 @@ function Panel({ copy, surface }: { copy: ResolvedStateCopy; surface: 'page' | '
       title={copy.title}
       description={copy.description}
       section={copy.section}
+      ticker={ticker}
       note={copy.note}
       reference={copy.status === 'error' && surface === 'page' ? '4f1c9a07' : undefined}
-      actions={<Actions copy={copy} size={surface === 'inline' ? 'sm' : 'md'} />}
+      // Every overlay on the site today locks a ranking; the gallery draws the same made-up rows.
+      preview={surface === 'overlay' ? <RankingPreview seed={SAMPLE.list} /> : undefined}
+      actions={<Actions copy={copy} size={surface === 'inline' || surface === 'overlay' ? 'sm' : 'md'} />}
     />
+  )
+}
+
+/** Every catalog entry at once, grouped by surface; a dialog is drawn in its frame, not opened. */
+function Sheet() {
+  const ids = Object.keys(STATE_COPY) as StateId[]
+  return (
+    <div className={`container-md ${styles.sheet}`} data-state-sheet="">
+      <h1 className="text-section-title">States</h1>
+      {PROMPT_SURFACES.map((surface) => (
+        <section key={surface} className={styles.group} data-sheet-surface={surface}>
+          <h2 className={styles.groupTitle}>{surface}</h2>
+          <div className={styles.grid} data-surface={surface}>
+            {ids.filter((id) => STATE_COPY[id].surface === surface).map((id) => {
+              const copy = stateCopy(id, SAMPLE)
+              return (
+                <div key={id} className={styles.cell}>
+                  <p className={styles.id}>{id}</p>
+                  {surface === 'dialog' ? (
+                    <div className={styles.dialogFrame}>
+                      <Panel copy={copy} surface="dialog" ticker={SAMPLE.ticker} />
+                    </div>
+                  ) : (
+                    <Panel copy={copy} surface={surface} />
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      ))}
+    </div>
   )
 }
 
@@ -83,11 +119,10 @@ function Index() {
           {PROMPT_SURFACES.map((surface) => (
             <tr key={surface}>
               <th scope="row">{surface}</th>
-              {PROMPT_STATUSES.map((status) => (
-                <td key={status}>
-                  <Link href={`/qa/states?surface=${surface}&status=${status}`}>{entryFor(surface, status)}</Link>
-                </td>
-              ))}
+              {PROMPT_STATUSES.map((status) => {
+                const id = entryFor(surface, status)
+                return <td key={status}>{id ? <Link href={`/qa/states?id=${id}`}>{id}</Link> : '—'}</td>
+              })}
             </tr>
           ))}
         </tbody>
@@ -103,20 +138,25 @@ export default async function StateGalleryPage({
 }) {
   if (!stateGalleryEnabled()) notFound()
   const params = await searchParams
-  const surface = PROMPT_SURFACES.find((value) => value === params.surface)
-  const status = PROMPT_STATUSES.find((value) => value === params.status)
+  if (params.sheet === '1') return <Sheet />
+  // `?id=` draws one catalog entry on its own surface; `?surface=&status=` the first of that pair.
+  const named = (Object.keys(STATE_COPY) as StateId[]).find((key) => key === params.id)
+  const surface = named ? STATE_COPY[named].surface : PROMPT_SURFACES.find((value) => value === params.surface)
+  const status = named ? STATE_COPY[named].status : PROMPT_STATUSES.find((value) => value === params.status)
   if (!surface || !status) return <Index />
 
-  const copy = stateCopy(entryFor(surface, status), SAMPLE)
+  const id = named ?? entryFor(surface, status)
+  if (!id) return <Index />
+  const copy = stateCopy(id, SAMPLE)
 
   if (surface === 'page') return <Panel copy={copy} surface="page" />
 
-  if (surface === 'inline') {
+  if (surface === 'inline' || surface === 'overlay') {
     return (
       <div className="container-md" data-state-gallery-block="">
         <h2 className="text-section-title">{BLOCK[status]}</h2>
         <div className="mt-4">
-          <Panel copy={copy} surface="inline" />
+          <Panel copy={copy} surface={surface} />
         </div>
       </div>
     )

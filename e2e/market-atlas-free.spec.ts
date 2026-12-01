@@ -218,18 +218,17 @@ test('every locked feature opens its upsell, which closes and gives focus back',
 
   const timeline = page.getByRole('button', { name: 'Earlier weeks: Pro' })
   await timeline.click()
-  const upsell = page.getByRole('dialog', { name: 'A year of history' })
-  await expect(upsell.getByText('Earlier weeks, and how companies moved between regions, are part of Pro.')).toBeVisible()
+  const upsell = page.getByRole('dialog', { name: 'A year of history with Pro' })
   await expect(upsell.getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/pricing')
   await expect(upsell.getByRole('link', { name: 'See plans' })).toBeFocused()
   // a signed-in reader already has an account
-  await expect(upsell.getByText('Pro tools need an account.')).toHaveCount(0)
+  await expect(upsell.getByRole('link', { name: 'Sign in' })).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect(upsell).toHaveCount(0)
   await expect(timeline).toBeFocused()
 
   await page.getByRole('button', { name: 'Compare: Pro' }).click()
-  await expect(page.getByRole('dialog', { name: 'Compare' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Compare with Pro' })).toBeVisible()
   await page.keyboard.press('Escape')
 
   // Layers: the Pro sections are tagged and dimmed, and any press opens the upsell instead
@@ -239,10 +238,10 @@ test('every locked feature opens its upsell, which closes and gives focus back',
   await expect(layers.getByLabel('Map key')).toHaveCount(0)
   await expect(layers.getByLabel('Names on the map')).toHaveCount(0)
   await layers.getByRole('radio', { name: 'Total co-movement' }).click()
-  await expect(page.getByRole('dialog', { name: 'Total co-movement' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Total co-movement with Pro' })).toBeVisible()
   await page.keyboard.press('Escape')
   await layers.getByLabel('Influence arrows').click()
-  await expect(page.getByRole('dialog', { name: 'Influence arrows' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Influence arrows with Pro' })).toBeVisible()
   await expect(layers.getByLabel('Influence arrows')).not.toBeChecked()
   await page.keyboard.press('Escape')
   // a locked feature carries no data
@@ -255,7 +254,7 @@ test('every locked feature opens its upsell, which closes and gives focus back',
   await expect(page.getByRole('region', { name: 'This map' }).getByText(/of 10/).first()).toBeVisible()
   await expect(page.getByRole('img', { name: /Average correlation over the last year/ })).toHaveCount(0)
   await page.getByRole('button', { name: /Average correlation across the market/ }).click()
-  await expect(page.getByRole('dialog', { name: 'Market cohesion' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Market cohesion with Pro' })).toBeVisible()
   await page.keyboard.press('Escape')
   await openBrowse(page)
   await page.getByRole('tab', { name: 'Groups' }).click()
@@ -295,7 +294,7 @@ test('a free reader picks a theme and reads a company’s accuracy and themes, w
   await expect(panel.getByText(/stronger|weaker/)).toHaveCount(0)
   await expect(panel.getByText('Then and now')).toHaveCount(0)
   await panel.getByRole('button', { name: '+ Selection: Pro' }).click()
-  await expect(page.getByRole('dialog', { name: 'Select companies' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Select companies with Pro' })).toBeVisible()
   expect(errors).toEqual([])
 })
 

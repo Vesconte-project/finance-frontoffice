@@ -4,7 +4,9 @@
  * The market atlas page fetches its atlas server-side, so a Playwright
  * page.route() mock cannot reach it. This serves the weekly atlas endpoints
  * from repository-owned synthetic data, a homepage briefing, an empty Picks
- * ranking, three synthetic ticker pages and a synthetic public calendar.
+ * ranking (or, with E2E_STUB_PICKS=ranked, a gated one), synthetic ticker pages,
+ * a company page over its limit (QALIMIT), a failing converted summary (QAS in KRW)
+ * and a synthetic public calendar.
  * Browser QA needs no external backend infrastructure or credentials.
  *
  * Every other path answers 503, which is what the app already sees when no
@@ -32,6 +34,7 @@ import {
   weeksFixture,
 } from '../e2e/fixtures/market-atlas-pro.mjs'
 import { calendarFixture } from '../e2e/fixtures/calendar.mjs'
+import { canaryRankingFixture } from '../e2e/fixtures/picks-canary.mjs'
 import { annotateFixture, currenciesFixture, isListedCurrency, unsupportedCurrencyFixture } from '../e2e/fixtures/display-currency.mjs'
 import {
   fixtureCurrency,
@@ -150,6 +153,40 @@ const server = createServer((request, response) => {
   }
   if (path.startsWith('/v1/atlas')) {
     handleAtlas(request, response, url, path, { tier, signedIn, refuse, proOnly })
+    return
+  }
+
+  // E2E_STUB_PICKS=ranked: a published snapshot as an anonymous or free reader meets it,
+  // through the summary that names no company (e2e/picks-gate.spec.ts). Long term has
+  // ranked companies behind the gate, income has none (no company qualified), and short
+  // term is missing, so its ranking fails. Off by default: the homepage reads the same
+  // summary, and its specs are written against the unavailable one.
+  if (process.env.E2E_STUB_PICKS === 'ranked' && path === '/v1/screener/rankings/summary') {
+    send(response, 200, { asOf: '2026-11-28', readings: { longTerm: { ranked: 120 }, income: { ranked: 0 } } })
+    return
+  }
+
+  // QAS in won: the converted summary fails while the plain one works, so a research tab
+  // opened with ?currency=KRW fails on its own read under a working company header.
+  if (path === '/v1/tickers/QAS/summary' && url.searchParams.get('currency') === 'KRW') {
+    send(response, 503, { detail: 'Synthetic converted summary failure' })
+    return
+  }
+
+  // QALIMIT: a company page over the reader's market budget, a 429 that frees up in three hours.
+  if (path === '/v1/tickers/QALIMIT/summary') {
+    const body = JSON.stringify({ detail: 'market_limit_reached' })
+    response.writeHead(429, { 'content-type': 'application/json', 'cache-control': 'no-store', 'retry-after': '10800', 'content-length': Buffer.byteLength(body) })
+    response.end(body)
+    return
+  }
+
+  // E2E_STUB_PICKS=ranked: the full long-term ranking, as a Pro reader's request receives it,
+  // with canary rows that a locked reader must never receive (e2e/picks-gate.spec.ts). The
+  // weekly cut asks with a sector and keeps the empty answer below.
+  if (process.env.E2E_STUB_PICKS === 'ranked' && path === '/v1/screener/rankings'
+    && url.searchParams.get('reading') === 'longTerm' && !url.searchParams.get('sector')) {
+    send(response, 200, canaryRankingFixture())
     return
   }
 
