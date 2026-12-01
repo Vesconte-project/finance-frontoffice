@@ -146,7 +146,8 @@ test.describe('signed in', () => {
           }
           await expect(panel.getByText('Community')).toHaveCount(0)
           await expect(panel.locator('[data-account-identity]')).toHaveText(email)
-          await expect(panel.getByRole('button', { name: 'Manage account' })).toBeVisible()
+          // Manage account opens the account page (the account unit), no longer Clerk's modal.
+          await expect(panel.getByRole('link', { name: 'Manage account' })).toHaveAttribute('href', '/account')
           await expect(panel.getByRole('button', { name: 'Sign out' })).toBeVisible()
           if (viewport.name === 'desktop') {
             // Compact destinations: two rows of tiles as tall as the account card, no empty art area.
@@ -236,7 +237,10 @@ test.describe('signed in', () => {
     await page.getByRole('button', { name: /menu/i }).first().click()
     const account = page.getByRole('navigation', { name: 'Account' })
     await shot(page, 'ticker-menu-mobile-light')
-    if (after) await expect(account.getByRole('link')).toHaveText(['Watchlist', 'Research', 'Alerts', 'Model Lab'])
+    if (after) {
+      await expect(account.getByRole('list').getByRole('link')).toHaveText(['Watchlist', 'Research', 'Alerts', 'Model Lab'])
+      await expect(account.getByRole('link', { name: 'Manage account' })).toHaveAttribute('href', '/account')
+    }
   })
 })
 
