@@ -155,7 +155,7 @@ test.describe('personal area, signed in', () => {
     await expect(qas.locator('[data-research-links] a')).toHaveText(['Fundamentals', 'Financials', 'Valuation'])
     await expect(qas.getByRole('link', { name: 'QAS Valuation' })).toHaveAttribute('href', '/stocks/QAS/valuation')
     // One key names the petals of every rose.
-    await expect(page.locator('[data-rose-key] [data-key-petal]')).toHaveCount(5)
+    await expect(table.locator('[data-rose-key] [data-key-petal]')).toHaveCount(5)
     await expect(page.getByRole('columnheader', { name: /^Profile: Value, Potential, Health, Income, Momentum/ })).toBeAttached()
 
     // Coverage stays explicit row by row and never falls back to sample scores.
@@ -176,7 +176,7 @@ test.describe('personal area, signed in', () => {
     await expect(strip('value').getByRole('img')).toHaveAccessibleName(/median 68/)
     // Pointing at a column lights its petal in the key and in every rose.
     await table.locator('[data-watchlist-row="QAM"] [data-axis="health"]').hover()
-    await expect(page.locator('[data-rose-key] [data-key-petal="health"]')).toHaveAttribute('data-lit', 'true')
+    await expect(table.locator('[data-rose-key] [data-key-petal="health"]')).toHaveAttribute('data-lit', 'true')
     await expect(table.locator('[data-watchlist-row="QAS"] [data-petal="health"]')).toHaveAttribute('data-lit', 'true')
     await page.mouse.move(0, 0)
 
@@ -186,7 +186,7 @@ test.describe('personal area, signed in', () => {
     await expect(value).toHaveAttribute('aria-sort', 'descending')
     await expect(table.locator('[data-watchlist-row]').first()).toHaveAttribute('data-watchlist-row', 'QAK')
     await expect(table.locator('[data-watchlist-row]').last()).toHaveAttribute('data-watchlist-row', 'QAFAIL')
-    await expect(page.locator('[data-rose-key] [data-key-petal="value"]')).toHaveAttribute('data-lit', 'true')
+    await expect(table.locator('[data-rose-key] [data-key-petal="value"]')).toHaveAttribute('data-lit', 'true')
 
     // Pointing at a row or focusing it lights it in the strips; pressing its rose keeps it lit.
     await table.locator('[data-watchlist-row="QAM"]').hover()
@@ -203,6 +203,8 @@ test.describe('personal area, signed in', () => {
     await expect(strip('income').locator('[data-strip-missing]')).toHaveText('QAS —')
     await expect(strip('income').locator('[data-marker]')).toHaveCount(0)
     await expect(strip('income').getByRole('img')).toHaveAccessibleName(/QAS no score/)
+    // The legend names the pinned company with a chip that unpins it.
+    await expect(page.getByRole('button', { name: 'Unpin QAS' })).toBeVisible()
     await table.locator('[data-watchlist-row="QAL"] a').first().focus()
     await expect(strip('value').locator('[data-marker]')).toHaveAttribute('data-marker', 'QAL')
     // A tick in a strip lights its row.
@@ -222,9 +224,13 @@ test.describe('personal area, signed in', () => {
     const stripsBox = await page.locator('[data-watchlist-strips]').boundingBox()
     const firstRowBox = await table.locator('[data-watchlist-row]').first().boundingBox()
     expect(stripsBox && firstRowBox && stripsBox.y < firstRowBox.y, 'strips above the rows at 390px').toBe(true)
-    // While a company is pinned there, the strips stay on screen as the rows scroll.
+    // While a company is pinned there, the strips stay on screen as the rows
+    // scroll: at the top once the header slides away on scroll down.
     await table.locator('[data-watchlist-row]').last().scrollIntoViewIfNeeded()
     await expect.poll(async () => Math.round((await page.locator('[data-watchlist-strips]').boundingBox())?.y ?? -1)).toBe(0)
+    await page.getByRole('button', { name: 'Unpin QAS' }).click()
+    await expect(page.getByRole('button', { name: 'Highlight QAS' })).toHaveAttribute('aria-pressed', 'false')
+    await expect(page.locator('[data-unpin]')).toHaveCount(0)
     await page.setViewportSize(VIEWPORTS.desktop)
 
     // The matrix review view (?view=matrix): same rows, and it fits a phone too.
@@ -238,6 +244,71 @@ test.describe('personal area, signed in', () => {
       expect(await sidewaysOverflow(page), `watchlist matrix overflows at ${size.width}px`).toBeLessThanOrEqual(0)
     }
     expect(errors).toEqual([])
+  })
+
+  test.describe('on a touch phone', () => {
+    test.use({ viewport: VIEWPORTS.mobile, hasTouch: true, isMobile: true })
+
+    test('watchlist: a pinned row is never under the strips, and the header comes back', async ({ page }) => {
+      const errors = collectConsoleErrors(page)
+      await scenario('many')
+      await signIn(page)
+      await page.goto('/dashboard/watchlist')
+      const table = page.getByRole('table', { name: 'Watchlist' })
+      const panel = page.locator('[data-watchlist-strips]')
+      const header = page.locator('.site-header')
+      await expect(table.locator('[data-watchlist-row]')).toHaveCount(12)
+      for (const width of [390, 320]) {
+        await page.setViewportSize({ width, height: 844 })
+        expect(await sidewaysOverflow(page), `watchlist overflows at ${width}px on touch`).toBeLessThanOrEqual(0)
+      }
+      await page.setViewportSize(VIEWPORTS.mobile)
+
+      // The key to the roses sits in the strips' legend, not on a row of its own.
+      await expect(panel.locator('[data-rose-key]')).toBeVisible()
+      await expect(table.locator('[data-rose-key]')).toBeHidden()
+      const letter = await panel.locator('[data-rose-key] text').first().boundingBox()
+      expect(letter && letter.height >= 11, 'key letters at least 11 px').toBe(true)
+      // Nothing lit yet: the legend says the roses can be pressed.
+      await expect(panel.locator('[data-pick-hint]')).toHaveText('Tap a rose')
+      // Research links are touch-sized.
+      for (const link of await table.locator('[data-watchlist-row="QAS"] [data-research-links] a').all()) {
+        expect((await link.boundingBox())?.height ?? 0, 'research link height').toBeGreaterThanOrEqual(24)
+      }
+      const before = (await panel.boundingBox())?.height ?? 0
+
+      // A row near the top of the screen, with the strips scrolled away above it.
+      const target = table.locator('[data-watchlist-row="QAD"]')
+      await target.evaluate((row) => window.scrollBy(0, row.getBoundingClientRect().top - 140))
+      await page.waitForTimeout(700)
+      await page.getByRole('button', { name: 'Highlight QAD' }).tap()
+      await expect(page.getByRole('button', { name: 'Highlight QAD' })).toHaveAttribute('aria-pressed', 'true')
+      await expect(page.getByRole('button', { name: 'Unpin QAD' })).toBeVisible()
+      // The row settles just below the strips, which sit just below the header.
+      await expect.poll(async () => {
+        const [row, strips, bar] = await Promise.all([target.boundingBox(), panel.boundingBox(), header.boundingBox()])
+        if (!row || !strips || !bar) return 'missing'
+        if (Math.round(strips.y) !== Math.round(bar.y + bar.height)) return `strips at ${strips.y}, header ends ${bar.y + bar.height}`
+        return row.y >= strips.y + strips.height ? 'clear' : `row at ${row.y}, strips end ${strips.y + strips.height}`
+      }, { timeout: 5_000 }).toBe('clear')
+      // Lighting a company keeps the legend on one line: the strips keep their height.
+      expect(Math.abs(((await panel.boundingBox())?.height ?? 0) - before), 'panel height change on pin').toBeLessThanOrEqual(1)
+
+      // Scrolling down tucks the header away and the strips move up with it;
+      // scrolling up brings both back.
+      await page.evaluate(() => window.scrollBy(0, 600))
+      await expect.poll(async () => Math.round((await panel.boundingBox())?.y ?? -1)).toBe(0)
+      await page.evaluate(() => window.scrollBy(0, -200))
+      await expect.poll(async () => {
+        const [strips, bar] = await Promise.all([panel.boundingBox(), header.boundingBox()])
+        return strips && bar && bar.y >= 0 && Math.round(strips.y) === Math.round(bar.y + bar.height)
+      }).toBe(true)
+
+      // The chip unpins.
+      await page.getByRole('button', { name: 'Unpin QAD' }).tap()
+      await expect(page.getByRole('button', { name: 'Highlight QAD' })).toHaveAttribute('aria-pressed', 'false')
+      expect(errors).toEqual([])
+    })
   })
 
   test('watchlist: empty and failed', async ({ page }) => {

@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState, type CSSProperties } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import Link from 'next/link'
 import { SCORECARD_AXIS_LABELS, SCORECARD_AXIS_ORDER, type ScorecardAxisKey } from '@/lib/scorecard-types'
 import type { WatchlistCompany } from '@/lib/watchlist-workspace'
@@ -53,28 +53,73 @@ function scoresOf(company: WatchlistCompany): Record<ScorecardAxisKey, number | 
  * and in the key.
  *
  * On one column the strips sit above the rows and, while a company is pinned,
- * stay at the top of the screen so its marks remain in view.
+ * stay on screen just under the site header (which still hides on scroll down
+ * and returns on scroll up, as on every page). Pinning a row the strips would
+ * cover scrolls it to just below them; the legend names the pinned company
+ * with a chip that unpins it.
  *
  * Keyboard: the rows are the path. Each row's link and rose button light the
  * company in the strips; the strip ticks are pointer shortcuts only, hidden
  * from assistive technology, and each strip's accessible name carries its
- * range, median and the lit company's place.
+ * range, median and the lit company's place. The unpin chip is the panel's one
+ * focus stop; pressing the rose again also unpins.
  */
+/** Space kept between the strips and a row revealed under them. */
+const REVEAL_GAP = 8
+
+function siteHeaderHeight() {
+  return document.querySelector<HTMLElement>('.site-header')?.getBoundingClientRect().height ?? 0
+}
+
 export default function WatchlistProfiles({ companies }: { companies: WatchlistCompany[] }) {
   const [sort, setSort] = useState<SortKey>('list')
   const [hovered, setHovered] = useState<string | null>(null)
   const [pinned, setPinned] = useState<string | null>(null)
   const [axis, setAxis] = useState<ScorecardAxisKey | null>(null)
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const reveal = useRef<string | null>(null)
   const sorted = useMemo(() => sortCompanies(companies, sort), [companies, sort])
   const summaries = useMemo(() => SCORECARD_AXIS_ORDER.map((key) => summarizeDimension(companies, key)), [companies])
   const active = hovered ?? pinned
   const emphasis = sort === 'list' ? null : sort
   const strong = axis ?? emphasis
 
+  const pin = useCallback((ticker: string) => {
+    const next = pinned === ticker ? null : ticker
+    reveal.current = next
+    setPinned(next)
+  }, [pinned])
+
+  // While pinned on one column the strips stick under the site header. Keep
+  // that offset current, and bring a just-pinned row out from under them.
+  useLayoutEffect(() => {
+    const body = bodyRef.current
+    if (!body || !pinned) return
+    const measure = () => body.style.setProperty('--pin-top', `${siteHeaderHeight()}px`)
+    measure()
+    const ticker = reveal.current
+    reveal.current = null
+    const panel = body.querySelector<HTMLElement>('[data-watchlist-strips]')
+    const row = ticker ? body.querySelector<HTMLElement>(`[data-watchlist-row="${CSS.escape(ticker)}"]`) : null
+    if (panel && row) {
+      const panelBox = panel.getBoundingClientRect()
+      const rowBox = row.getBoundingClientRect()
+      const stacked = panelBox.left < rowBox.right && panelBox.right > rowBox.left
+      // Scrolling up brings the header back, so the strips settle under it.
+      const clear = siteHeaderHeight() + panelBox.height + REVEAL_GAP
+      if (stacked && rowBox.top < clear) {
+        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        window.scrollBy({ top: rowBox.top - clear, behavior: reduce ? 'auto' : 'smooth' })
+      }
+    }
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [pinned])
+
   return (
     <div className={styles.profiles} data-watchlist-view="profiles">
       <WatchlistSort value={sort} onChange={setSort} />
-      <div className={styles.profilesBody} data-pinned={pinned ? 'true' : undefined}>
+      <div ref={bodyRef} className={styles.profilesBody} data-pinned={pinned ? 'true' : undefined}>
         <div className={styles.listFrame}>
           <div
             role="table"
@@ -122,7 +167,7 @@ export default function WatchlistProfiles({ companies }: { companies: WatchlistC
                   pinned={pinned === company.ticker}
                   onHover={setHovered}
                   onAxis={setAxis}
-                  onPin={(ticker) => setPinned((current) => (current === ticker ? null : ticker))}
+                  onPin={pin}
                 />
               ))}
             </div>
@@ -131,10 +176,13 @@ export default function WatchlistProfiles({ companies }: { companies: WatchlistC
         <ListStrips
           summaries={summaries}
           active={active}
+          pinned={pinned}
           sort={sort}
           lit={axis}
+          emphasis={emphasis}
           onActive={setHovered}
           onAxis={setAxis}
+          onUnpin={() => setPinned(null)}
         />
       </div>
     </div>
@@ -257,38 +305,65 @@ function ProfileRow({
 function ListStrips({
   summaries,
   active,
+  pinned,
   sort,
   lit,
+  emphasis,
   onActive,
   onAxis,
+  onUnpin,
 }: {
   summaries: DimensionSummary[]
   active: string | null
+  pinned: string | null
   sort: SortKey
   lit: ScorecardAxisKey | null
+  emphasis: ScorecardAxisKey | null
   onActive: (ticker: string | null) => void
   onAxis: (key: ScorecardAxisKey | null) => void
+  onUnpin: () => void
 }) {
+  const passing = active && active !== pinned ? active : null
   return (
     <aside
       className={styles.panel}
       aria-labelledby="watchlist-strips"
       data-watchlist-strips=""
-      data-chrome-collision=""
       onPointerLeave={() => {
         onActive(null)
         onAxis(null)
       }}
     >
       <div className={styles.panelHead}>
+        <span className={styles.panelKey}>
+          <RoseKey lit={lit} emphasis={emphasis} size={48} />
+        </span>
         <h2 id="watchlist-strips" className={styles.panelTitle}>Your list</h2>
-        <p className={styles.legend} aria-hidden="true">
-          {active ? (
-            <span className={styles.legendItem} data-legend-active="">
+        <div className={styles.pick} data-legend-pick="">
+          {passing ? (
+            <span className={styles.legendItem} data-legend-active="" aria-hidden="true">
               <span className={styles.keyDot} />
-              {active}
+              {passing}
             </span>
           ) : null}
+          {pinned ? (
+            <button
+              type="button"
+              className={styles.unpin}
+              data-unpin={pinned}
+              aria-label={`Unpin ${pinned}`}
+              onClick={onUnpin}
+            >
+              <span className={styles.keyDot} data-dim={passing ? 'true' : undefined} />
+              {pinned}
+              <span className={styles.unpinMark} aria-hidden="true">✕</span>
+            </button>
+          ) : null}
+          {!active ? (
+            <span className={styles.pickHint} data-pick-hint="" aria-hidden="true">Tap a rose</span>
+          ) : null}
+        </div>
+        <p className={styles.legend} aria-hidden="true">
           <span className={styles.legendItem}>
             <span className={styles.keyMedian} />
             Median

@@ -75,7 +75,10 @@ export default function ScoreRose({
   )
 }
 
-const KEY_LABEL = 60
+// Initials sit outside the ring; the view box leaves them room, and their size
+// in it keeps them at 11 px or more when the key is drawn at 48 px.
+const KEY_LABEL = 62
+const KEY_VIEW = '-24 -24 148 148'
 
 /**
  * The key to every rose: five equal petals, each with its dimension's initial
@@ -83,9 +86,9 @@ const KEY_LABEL = 60
  * lit, matching the column. Hidden from assistive technology: the column
  * header names the five dimensions in words.
  */
-export function RoseKey({ lit, emphasis, size = 52 }: { lit: ScorecardAxisKey | null; emphasis: ScorecardAxisKey | null; size?: number }) {
+export function RoseKey({ lit, emphasis, size = 56 }: { lit: ScorecardAxisKey | null; emphasis: ScorecardAxisKey | null; size?: number }) {
   return (
-    <svg viewBox="-14 -14 128 128" width={size} height={size} className={styles.roseKey} aria-hidden="true" data-rose-key="">
+    <svg viewBox={KEY_VIEW} width={size} height={size} className={styles.roseKey} aria-hidden="true" data-rose-key="">
       <circle cx={CENTER} cy={CENTER} r={OUTER} className={styles.roseRing} />
       {SCORECARD_AXIS_ORDER.map((key, index) => {
         const start = index * SLICE + GAP / 2
