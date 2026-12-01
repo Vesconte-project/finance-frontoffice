@@ -61,7 +61,7 @@ function PeriodBars({ periods }: { periods: readonly number[] }) {
         <span key={i} className="relative block h-full w-[5px]">
           <span className="absolute inset-x-0 top-1/2 h-px bg-[var(--line-strong)]" />
           <i
-            className={cn('absolute inset-x-0 block rounded-[1px]', p >= 0 ? 'bg-[var(--up)]' : 'bg-[var(--down)]')}
+            className={cn('absolute inset-x-0 block rounded-[1px] forced-colors:bg-[CanvasText]', p >= 0 ? 'bg-[var(--up)]' : 'bg-[var(--down)]')}
             style={p >= 0 ? { bottom: '50%', height: `${(p / most) * 50}%` } : { top: '50%', height: `${(-p / most) * 50}%` }}
           />
         </span>
@@ -80,10 +80,10 @@ function AxisBar({ value, lo, hi, tick, label }: { value: number; lo: number; hi
   return (
     <span role="img" aria-label={label} className="relative block h-5 min-w-0 flex-1">
       <span className="absolute inset-x-0 top-1/2 h-px bg-[var(--line)]" />
-      <i className="absolute top-1/2 block h-2 -translate-y-1/2 rounded-[2px] bg-[var(--text)]" style={{ left: `${left}%`, width: `${Math.max(width, 0.6)}%` }} />
+      <i className="absolute top-1/2 block h-2 -translate-y-1/2 rounded-[2px] bg-[var(--text)] forced-colors:bg-[CanvasText]" style={{ left: `${left}%`, width: `${Math.max(width, 0.6)}%` }} />
       <span className="absolute inset-y-0 w-px bg-[var(--line-strong)]" style={{ left: `${zero}%` }} />
       {tick !== null && tick !== undefined ? (
-        <span className="absolute inset-y-[-2px] w-[2px] rounded-full bg-[var(--text-muted)]" style={{ left: `calc(${at(tick)}% - 1px)` }} />
+        <span className="absolute inset-y-[-2px] w-[2px] rounded-full bg-[var(--text-muted)] forced-colors:bg-[CanvasText]" style={{ left: `calc(${at(tick)}% - 1px)` }} />
       ) : null}
     </span>
   )

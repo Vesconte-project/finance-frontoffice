@@ -43,7 +43,7 @@ export default function Allowance({ viewer }: { viewer: Viewer }) {
     <div className="flex items-center gap-2.5 text-label-sm" data-allowance="meter">
       <span className="text-content-muted">{name}</span>
       <span role="img" aria-label={label} className="relative block h-2 w-20 overflow-hidden rounded-[2px] border border-[var(--line-strong)]">
-        <i className="absolute inset-y-0 left-0 block bg-[var(--text)]" style={{ width: `${share * 100}%` }} />
+        <i className="absolute inset-y-0 left-0 block bg-[var(--text)] forced-colors:bg-[CanvasText]" style={{ width: `${share * 100}%` }} />
       </span>
       <span aria-hidden="true" className="whitespace-nowrap font-mono tabular-nums text-content-primary">
         {left}

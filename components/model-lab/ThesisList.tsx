@@ -94,7 +94,7 @@ export function ThesisRow({ thesis: t, href, example = false, className }: { the
             {t.returnAfterCosts !== null ? (
               <>
                 <span className="sr-only">After costs </span>
-                <span className="block text-[15px] leading-tight"><Return value={t.returnAfterCosts} /></span>
+                <span className="block text-[15px] leading-tight" data-return=""><Return value={t.returnAfterCosts} /></span>
                 <span className="block text-caption text-content-muted">
                   vs{' '}
                   {t.benchmarkReturn !== null ? <span className="font-mono tabular-nums">{pct(t.benchmarkReturn)}</span> : <MissingValue variant="label" reason={MISSING_REASON.notCalculated} subject="Benchmark" />}
@@ -188,13 +188,13 @@ function ReturnsStrip({ theses }: { theses: readonly ThesisSummary[] }) {
         {drawn.length < done.length ? <span className="font-mono tabular-nums">{drawn.length} of {done.length} drawn</span> : null}
       </p>
       <div role="img" aria-label={label} className="relative mt-2 h-[4.25rem]">
-        <span className="absolute inset-x-0 bottom-5 h-px bg-[var(--line-strong)]" />
+        <span className="absolute inset-x-0 bottom-5 h-px bg-[var(--line-strong)] forced-colors:bg-[CanvasText]" />
         <span className="absolute bottom-3.5 h-3 w-px bg-[var(--text-muted)]" style={{ left: `${at(0)}%` }} />
         {marks.map((m) => (
-          <span key={m} className="absolute bottom-5 h-9 w-[2px] -translate-x-1/2 rounded-full bg-[var(--text-muted)] opacity-70" style={{ left: `${at(m)}%` }} />
+          <span key={m} className="absolute bottom-5 h-9 w-[2px] -translate-x-1/2 rounded-full bg-[var(--text-muted)] opacity-70 forced-colors:bg-[CanvasText]" style={{ left: `${at(m)}%` }} />
         ))}
         {placed.map((p, i) => (
-          <i key={drawn[i].id} className="absolute block h-[9px] w-[9px] -translate-x-1/2 rounded-full bg-[var(--text)] ring-2 ring-[var(--surface)]" style={{ left: `${p.x}%`, bottom: `${23 + p.row * 11}px` }} />
+          <i key={drawn[i].id} className="absolute block h-[9px] w-[9px] -translate-x-1/2 rounded-full bg-[var(--text)] ring-2 ring-[var(--surface)] forced-colors:bg-[CanvasText]" style={{ left: `${p.x}%`, bottom: `${23 + p.row * 11}px` }} />
         ))}
         <span aria-hidden="true" className="absolute bottom-0 -translate-x-1/2 font-mono text-[11px] text-content-muted" style={{ left: `${at(0)}%` }}>0%</span>
         {lo < 0 && at(0) > 18 ? <span aria-hidden="true" className="absolute bottom-0 left-0 font-mono text-[11px] text-content-muted">{pct(lo)}</span> : null}
@@ -241,7 +241,7 @@ function ChecksStrip({ theses, active, onToggle }: { theses: readonly ThesisSumm
               )}
             >
               <span aria-hidden="true" className="flex flex-col-reverse items-center gap-[3px]" style={{ height: `${tallest * 13}px` }}>
-                {Array.from({ length: shown }, (_, i) => <i key={i} className="block h-[10px] w-[10px] rounded-[1.5px] bg-[var(--text)]" />)}
+                {Array.from({ length: shown }, (_, i) => <i key={i} className="block h-[10px] w-[10px] rounded-[1.5px] bg-[var(--text)] forced-colors:bg-[CanvasText]" />)}
                 {shown === 0 ? <i className="block h-px w-3 bg-[var(--line-strong)]" /> : null}
               </span>
               {n > STACK ? <span aria-hidden="true" className="font-mono text-[10px] leading-none text-content-muted">+{n - STACK}</span> : null}
