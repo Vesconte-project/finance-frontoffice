@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import FilterChip from '@/components/ui/FilterChip'
 import { FILING_GROUP_LABEL, type FilingGroup } from '@/lib/filing-labels'
 import styles from './FilingsList.module.css'
+import { formatDayMonth, formatMonth } from '@/lib/format-date'
 
 export type Filing = {
   key: string
@@ -19,11 +20,12 @@ const GROUPS: FilingGroup[] = ['results', 'insiders', 'holders', 'meetings', 'ot
 const FIRST = 12
 
 function monthLabel(date: string): string {
-  return new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date.slice(0, 7)}-01T00:00:00Z`))
+  return formatMonth(date.slice(0, 7)) ?? date
 }
 
+/** Inside a month's group the year is already given. */
 function dayLabel(date: string): string {
-  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${date.slice(0, 10)}T00:00:00Z`))
+  return formatDayMonth(date.slice(0, 10)) ?? date
 }
 
 /**

@@ -1,0 +1,13 @@
+/**
+ * Reasons a single value can be missing, in the reader's words, for `components/ui/MissingValue.tsx`
+ * (founder decision FV-19, 2026-12-01). One term per reason across the site. A plain module, not
+ * the client component, so server components can read the words.
+ */
+export const MISSING_REASON = {
+  notScored: 'Not scored',
+  notReported: 'Not reported',
+  notCalculated: 'Not calculated',
+  notKnown: 'Not known',
+} as const
+
+export type MissingReason = (typeof MISSING_REASON)[keyof typeof MISSING_REASON] | (string & {})

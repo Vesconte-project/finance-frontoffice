@@ -1,10 +1,12 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import ChartContainer, {
   type ChartPalette,
   ChartTooltipCard,
 } from '@/components/charts/ChartContainer'
+import { formatDayMonth, formatFullDay } from '@/lib/format-date'
+import MissingValue from '@/components/ui/MissingValue'
 
 type SignalDirection = 'bullish' | 'neutral' | 'bearish'
 
@@ -97,26 +99,15 @@ function smoothPath(points: Point[]): string {
 }
 
 function formatDate(dateStr: string): string {
-  const parsed = Date.parse(dateStr)
-  if (!Number.isFinite(parsed)) return dateStr
-  return new Date(parsed).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  })
+  return formatFullDay(dateStr) ?? dateStr
 }
 
 function formatDateShort(dateStr: string): string {
-  const parsed = Date.parse(dateStr)
-  if (!Number.isFinite(parsed)) return dateStr
-  return new Date(parsed).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-  })
+  return formatDayMonth(dateStr) ?? dateStr
 }
 
-function formatConviction(conviction: number | null): string {
-  if (conviction === null || !Number.isFinite(conviction)) return '—'
+function formatConviction(conviction: number | null): ReactNode {
+  if (conviction === null || !Number.isFinite(conviction)) return <MissingValue reason="Not reported" subject="Conviction" variant="label" />
   return `${Math.round(conviction * 100)}%`
 }
 

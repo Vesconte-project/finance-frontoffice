@@ -9,6 +9,7 @@ import type { CorporateActionRow } from './canonical-research'
 import type { EarningsObservation } from './earnings-chart'
 import type { TimelineClose, TimelineEvent } from './event-timeline'
 import { markerBarIndex } from './event-markers'
+import { formatFullDay } from './format-date'
 
 export type EventFact = { label: string; value: string }
 export type EventDocument = { label: string; url: string }
@@ -54,8 +55,7 @@ export function formatAmount(value: number, currency: string | null): string {
 }
 
 function formatDay(date: string): string {
-  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
-    .format(new Date(`${date.slice(0, 10)}T00:00:00Z`))
+  return formatFullDay(date.slice(0, 10)) ?? date
 }
 
 const number = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 2 })

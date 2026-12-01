@@ -1,9 +1,11 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, type ReactNode } from 'react'
 import type { PricePoint } from '@/lib/finance'
 import { formatMoney } from '@/lib/currency'
 import ChartContainer, { CHART_MARGINS, type ChartPalette, ChartTooltipCard } from '@/components/charts/ChartContainer'
+import { formatDayMonth, formatFullDay } from '@/lib/format-date'
+import MissingValue from '@/components/ui/MissingValue'
 
 type Point = { x: number; y: number; value: number; date: string }
 type HoverState = { index: number; mouseX: number; mouseY: number; yOnCurve: number }
@@ -41,8 +43,7 @@ function withAlpha(hex: string, alpha: number): string {
 }
 
 function formatDateShort(date: string): string {
-  const d = new Date(date)
-  return `${d.toLocaleString('en-US', { month: 'short' })} ${d.getDate()}`
+  return formatDayMonth(date) ?? date
 }
 
 function formatPrice(value: number, currency: string): string {
@@ -50,12 +51,11 @@ function formatPrice(value: number, currency: string): string {
 }
 
 function formatDateLong(date: string): string {
-  const d = new Date(date)
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+  return formatFullDay(date) ?? date
 }
 
-function formatConviction(prob: number | null): string {
-  if (prob === null) return '—'
+function formatConviction(prob: number | null): ReactNode {
+  if (prob === null) return <MissingValue reason="Not reported" subject="Conviction" variant="label" />
   return `${(prob * 100).toFixed(0)}%`
 }
 
@@ -515,29 +515,29 @@ export default function StockChart({
                       value: formatMoney(hoverPoint.value, currency),
                       swatchColor: palette.primary,
                     },
-                    ...(hasSignalContext
+                    ...(hasSignalContext && hoverSignalMarker
                       ? [
                           {
-                            label: hoverSignalMarker ? signalKindLabel(hoverSignalMarker.kind) : 'Signal Context',
-                            value: hoverSignalMarker ? signalDirectionLabel(hoverSignalMarker.direction) : '—',
-                            ...(hoverSignalMarker
-                              ? { swatchColor: signalColor(hoverSignalMarker.direction, palette).solid }
-                              : {}),
+                            label: signalKindLabel(hoverSignalMarker.kind),
+                            value: signalDirectionLabel(hoverSignalMarker.direction),
+                            swatchColor: signalColor(hoverSignalMarker.direction, palette).solid,
                           },
                           {
-                            label: 'Signal Date',
-                            value: hoverSignalMarker ? formatDateLong(hoverSignalMarker.date) : '—',
+                            label: 'Signal date',
+                            value: formatDateLong(hoverSignalMarker.date),
                           },
                           {
                             label: 'Conviction',
-                            value: hoverSignalMarker ? formatConviction(hoverSignalMarker.conviction) : '—',
+                            value: formatConviction(hoverSignalMarker.conviction),
                           },
                           {
                             label: 'Horizon',
-                            value: hoverSignalMarker ? `${hoverSignalMarker.horizon}d` : '—',
+                            value: `${hoverSignalMarker.horizon}d`,
                           },
                         ]
-                      : []),
+                      : hasSignalContext
+                        ? [{ label: 'Signal', value: 'None this day' }]
+                        : []),
                   ]}
                 />
               </div>

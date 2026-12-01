@@ -29,6 +29,7 @@ import AlertsPulse from './alerts/AlertsPulse'
 import SourceCard from './alerts/SourceCard'
 import { CountDots, SourceIcon, ToneMark, toneLabel } from './alerts/marks'
 import styles from './alerts/alerts.module.css'
+import MissingValue from '@/components/ui/MissingValue'
 
 const FILTERS: readonly InboxFilter[] = ['all', 'unread', 'thesis', 'panel']
 const FILTER_LABELS = { all: { label: 'All' }, unread: { label: 'Unread' }, thesis: { label: 'Theses' }, panel: { label: 'Panels' } } as const
@@ -57,7 +58,7 @@ function AlertRow({ alert, pending, onRead }: { alert: AlertItem; pending: boole
       <article aria-labelledby={titleId} className={styles.card}>
         <div className={styles.cardMain}>
           <div className={styles.headline}>
-            <time dateTime={alert.at} className={styles.time}>{timeOf(alert.at)}</time>
+            {timeOf(alert.at) ? <time dateTime={alert.at} className={styles.time}>{timeOf(alert.at)}</time> : <span className={styles.time}><MissingValue reason="No time" subject="Time" /></span>}
             <h3 id={titleId} className={styles.title}>
               <span className="sr-only">{alert.read ? '' : 'Unread, '}{toneLabel(alert.tone)}: </span>
               {alert.title}

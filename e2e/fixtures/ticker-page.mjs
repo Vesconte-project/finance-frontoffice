@@ -218,6 +218,9 @@ export function tickerSummaryFixture(ticker) {
         epsSurprisePct: null, revenueActual: null, revenueEstimate: null, revenueSurprisePct: null },
       { ticker, earningsDate: '2026-04-30', fiscalPeriod: '2026Q2', epsActual: 1.5, epsEstimate: 1.4,
         epsSurprisePct: null, revenueActual: null, revenueEstimate: null, revenueSurprisePct: null },
+      // No estimate this quarter: the table shows the missing-value mark with its reason.
+      { ticker, earningsDate: '2026-01-29', fiscalPeriod: '2026Q1', epsActual: 1.3, epsEstimate: null,
+        epsSurprisePct: null, revenueActual: null, revenueEstimate: null, revenueSurprisePct: null },
     ] : [],
     ...(['QAS', 'QAM'].includes(ticker) ? { profile: {
       ticker, about: 'A synthetic company description for browser QA.',

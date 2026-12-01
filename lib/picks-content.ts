@@ -1,3 +1,4 @@
+import { formatFullDay } from './format-date'
 /**
  * Reading identity and editorial copy for the picks pages.
  *
@@ -135,13 +136,5 @@ export const PICK_DISCLOSURE = {
 
 /** A snapshot date (YYYY-MM-DD) as "Oct 3, 2026", or null when it is missing or malformed. */
 export function formatSnapshotDate(asOf: string | null): string | null {
-  if (!asOf) return null
-  const parsed = new Date(`${asOf}T00:00:00Z`)
-  if (Number.isNaN(parsed.getTime())) return null
-  return parsed.toLocaleDateString('en-US', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  })
+  return formatFullDay(asOf)
 }

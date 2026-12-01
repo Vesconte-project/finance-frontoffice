@@ -1,3 +1,4 @@
+import { formatFullDay } from '../../lib/format-date'
 /** Small formatting and link helpers shared by the atlas's client components. */
 
 export const SIGN_UP_HREF = '/sign-up?redirect_url=/markets/network'
@@ -14,8 +15,7 @@ export function formatCap(value: number | null): string | null {
 }
 
 export function formatDate(iso: string): string {
-  const date = new Date(`${iso}T00:00:00Z`)
-  return Number.isNaN(date.getTime()) ? iso : date.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+  return formatFullDay(iso) ?? iso
 }
 
 /** A plain-language strength for a tie, so the panel reads without a coefficient. */

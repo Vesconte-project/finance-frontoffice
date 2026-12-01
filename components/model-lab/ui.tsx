@@ -1,6 +1,7 @@
 import { Check, Info, Minus, X } from 'lucide-react'
 import type { CheckState, LimitState } from '@/lib/model-lab/contract'
 import { cn } from '@/lib/utils'
+import { formatFullDay } from '@/lib/format-date'
 
 const CHECK_LABEL: Readonly<Record<CheckState, string>> = { holds: 'Holds', partly: 'Partly', fails: 'Does not hold' }
 
@@ -89,8 +90,7 @@ export const pct = (x: number, digits = 1) => `${x >= 0 ? '+' : ''}${(x * 100).t
 export const signed = (x: number, digits = 1) => `${x >= 0 ? '+' : ''}${x.toFixed(digits)}`
 
 export function formatDate(iso: string): string {
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+  return formatFullDay(iso) ?? iso
 }
 
 export function formatWhen(iso: string, nowMs = Date.now()): string {

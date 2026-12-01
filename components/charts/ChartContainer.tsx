@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 export type ChartPalette = {
@@ -95,7 +95,8 @@ export const CHART_MARGINS = {
 
 type ChartTooltipRow = {
   label: string
-  value: string
+  /** A missing value is a `MissingValue` with its reason, never a dash. */
+  value: ReactNode
   swatchColor?: string
 }
 

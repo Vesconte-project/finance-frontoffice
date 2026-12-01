@@ -23,12 +23,10 @@ import {
   type SeriesOrigin,
 } from '@/lib/statement-reading'
 import type { StockResearchData } from '@/lib/stock-research'
-
-const dateFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+import { formatFullDay } from '@/lib/format-date'
 
 function formatDay(value: string): string {
-  const parsed = Date.parse(`${value.slice(0, 10)}T00:00:00Z`)
-  return Number.isFinite(parsed) ? dateFormat.format(parsed) : value
+  return formatFullDay(value.slice(0, 10)) ?? value
 }
 
 /** "As of Sep 30, 2025. " once per chapter, however many figures share the date. */

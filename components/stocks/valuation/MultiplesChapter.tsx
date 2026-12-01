@@ -6,8 +6,7 @@ import ReportedLine from '@/components/stocks/research/ReportedLine'
 import ResearchChapter, { ChapterCard, LeadStat } from '@/components/stocks/research/ResearchChapter'
 import { VALUATION_MULTIPLES, formatMultiple, type MultipleKey, type MultiplePoint } from '@/lib/valuation-reading'
 import styles from './Valuation.module.css'
-
-const dayFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+import { formatFullDay } from '@/lib/format-date'
 
 /**
  * Multiples: the reported history of the chosen multiple, with its highest
@@ -33,7 +32,7 @@ export default function MultiplesChapter({
       label="Multiples over time"
       lead={latest ? (
         <>
-          <LeadStat value={formatMultiple(latest.value)} context={`${chosen.label} today · as of ${dayFormat.format(Date.parse(`${latest.date}T00:00:00Z`))}`} />
+          <LeadStat value={formatMultiple(latest.value)} context={`${chosen.label} today · as of ${formatFullDay(latest.date) ?? latest.date}`} />
           <p className={styles.leadNote}><BeingBuiltBadge /> Its usual range and median are being added.</p>
         </>
       ) : (

@@ -1,4 +1,3 @@
-import { formatCompactMoney } from '@/lib/currency'
 import type { StockResearchData } from '@/lib/stock-research'
 
 export type CurrentResearchSnapshot = {
@@ -27,29 +26,4 @@ export function currentResearchSnapshot(data: StockResearchData): CurrentResearc
     reportingPeriod: fundamentals?.periodEnd ?? null,
     trailingPe: fundamentals?.trailingPe ?? null,
   }
-}
-
-export function formatResearchMoney(value: number | null, currency: string): string {
-  return formatCompactMoney(value, currency)
-}
-
-export function formatResearchShares(value: number | null): string {
-  if (value === null || !Number.isFinite(value)) return '—'
-  return new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 }).format(value)
-}
-
-export function formatResearchMultiple(value: number | null): string {
-  if (value === null || !Number.isFinite(value)) return '—'
-  return `${value.toFixed(2)}x`
-}
-
-export function formatResearchDate(value: string | null): string {
-  if (!value) return '—'
-  const timestamp = Date.parse(value)
-  if (!Number.isFinite(timestamp)) return value
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(new Date(timestamp))
 }

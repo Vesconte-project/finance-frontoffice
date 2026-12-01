@@ -13,14 +13,12 @@ import { parseOwnershipSnapshot } from '@/lib/ownership-snapshot'
 import { tickerMarketCap } from '@/lib/ticker-page-stats'
 import type { StockResearchData } from '@/lib/stock-research'
 import styles from './StockOwnershipResearch.module.css'
+import { formatFullDay } from '@/lib/format-date'
 
 
 const shareCount = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 })
-const dayFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
-
 function formatDay(value: string): string {
-  const parsed = Date.parse(`${value.slice(0, 10)}T00:00:00Z`)
-  return Number.isFinite(parsed) ? dayFormat.format(parsed) : value
+  return formatFullDay(value.slice(0, 10)) ?? value
 }
 
 /**

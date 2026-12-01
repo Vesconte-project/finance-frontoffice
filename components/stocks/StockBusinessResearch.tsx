@@ -8,6 +8,7 @@ import { assetMetadataParts } from '@/lib/asset-metadata'
 import { resolveStockAsset } from '@/lib/stock-asset-kind'
 import styles from './ResearchViews.module.css'
 import business from './StockBusinessResearch.module.css'
+import { formatFullDay } from '@/lib/format-date'
 
 function safeWebsite(value: string): string | null {
   try {
@@ -71,10 +72,7 @@ function Facts({ rows }: { rows: TickerFinancialRow[] }) {
 function BusinessDescription({ data }: { data: StockResearchData }) {
   const source = data.fundamentals.aboutSource
   const fetchedAt = data.fundamentals.aboutFetchedAt
-  const timestamp = fetchedAt ? Date.parse(fetchedAt) : NaN
-  const date = Number.isFinite(timestamp)
-    ? new Intl.DateTimeFormat('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(timestamp)
-    : null
+  const date = formatFullDay(fetchedAt)
   const sourceLabel = descriptionSourceLabel(source)
   return (
     <div>

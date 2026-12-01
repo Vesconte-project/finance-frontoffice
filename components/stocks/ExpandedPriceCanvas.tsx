@@ -17,6 +17,7 @@ import { stackMarkerLevels, type EventMarkerCategory } from '@/lib/event-markers
 import { readyAdjustedOverlays, type TechnicalChartPayload } from '@/lib/price-basis'
 import type { OhlcPoint } from '@/lib/ohlc-data'
 import styles from './ExpandedChart.module.css'
+import { formatFullDay } from '@/lib/format-date'
 
 export type ChartKind = 'candles' | 'line'
 export type DrawingTool = 'fibonacci' | 'trend'
@@ -124,8 +125,6 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.arcTo(x, y, x + w, y, r)
   ctx.closePath()
 }
-
-const DATE_FORMAT = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 
 /**
  * The expanded chart's drawing surface: candles or a close line, volume, axes,
@@ -593,7 +592,7 @@ export default function ExpandedPriceCanvas({
           const price = geometry.max - ((cross.y - geometry.priceTop) / (geometry.priceBottom - geometry.priceTop)) * (geometry.max - geometry.min)
           axisTag(cross.y, money(price), palette.text, palette.surface)
         }
-        const dateText = DATE_FORMAT.format(new Date(`${data[index].date}T00:00:00Z`))
+        const dateText = formatFullDay(data[index].date) ?? data[index].date
         const tagWidth = ctx.measureText(dateText).width + 12
         const tagLeft = Math.min(Math.max(x - tagWidth / 2, 0), plotWidth - tagWidth)
         ctx.fillStyle = palette.text

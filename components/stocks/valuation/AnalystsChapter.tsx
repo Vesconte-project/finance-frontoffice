@@ -3,8 +3,7 @@ import ResearchChapter, { ChapterCard, LeadStat } from '@/components/stocks/rese
 import { analystPrice, readAnalystConsensus, recommendationLabel, targetDistance, type AnalystConsensus } from '@/lib/analyst-consensus'
 import type { StockResearchData } from '@/lib/stock-research'
 import styles from './AnalystsChapter.module.css'
-
-const dateFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+import { formatFullDay } from '@/lib/format-date'
 
 function TargetRange({ snapshot }: { snapshot: AnalystConsensus }) {
   const { low, median, high } = snapshot.targets
@@ -32,7 +31,7 @@ function TargetRange({ snapshot }: { snapshot: AnalystConsensus }) {
           <div key={label}><dt>{label}</dt><dd>{format(value)}</dd></div>
         ))}
       </dl>
-      {snapshot.referencePrice ? <p className={styles.priceNote}>Triangle: latest price {format(snapshot.referencePrice.value)} · {dateFormat.format(Date.parse(snapshot.referencePrice.asOf))}</p> : null}
+      {snapshot.referencePrice ? <p className={styles.priceNote}>Triangle: latest price {format(snapshot.referencePrice.value)} · {formatFullDay(snapshot.referencePrice.asOf)}</p> : null}
     </figure>
   )
 }
@@ -60,7 +59,7 @@ export default function AnalystsChapter({ data }: { data: StockResearchData }) {
       )}
     >
       {hasRange && snapshot ? <TargetRange snapshot={snapshot} /> : <BeingBuilt size="chart">The range of price targets, from the lowest to the highest, with the price and the median, is being added.</BeingBuilt>}
-      {snapshot && (median !== null || recommendation) ? <p className={styles.source}>Yahoo Finance · observed {dateFormat.format(Date.parse(snapshot.observedAt))}</p> : null}
+      {snapshot && (median !== null || recommendation) ? <p className={styles.source}>Yahoo Finance · observed {formatFullDay(snapshot.observedAt)}</p> : null}
     </ResearchChapter>
   )
 }

@@ -147,8 +147,16 @@ test.describe('personal area, signed in', () => {
     await expect(table.locator('[data-watchlist-row]')).toHaveCount(6)
     const qas = table.locator('[data-watchlist-row="QAS"]')
     await expect(qas).toContainText('Qa Short Inc.')
-    await expect(qas.locator('[data-axis]')).toHaveText(['38', '81', '74', '—', '88'])
-    await expect(qas.locator('[data-axis="income"]')).toHaveAttribute('aria-label', 'Income: no score')
+    // A missing score is the dashed mark with its reason (FV-19): no dash, no 0, and the reason
+    // in its name for screen readers, in a tip on hover or focus, and on a tap.
+    await expect(qas.locator('[data-axis]')).toHaveText(['38', '81', '74', '', '88'])
+    const income = qas.locator('[data-axis="income"] [data-missing-value]')
+    await expect(income).toHaveAttribute('data-reason', 'Not scored')
+    const incomeMark = qas.getByRole('button', { name: 'Income: Not scored. Dividend history is not captured yet.' })
+    await incomeMark.hover()
+    await expect(page.getByRole('tooltip')).toContainText('Dividend history is not captured yet.')
+    await page.mouse.move(0, 0)
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
     await expect(qas.locator('[data-as-of]')).toHaveText(/^Nov 27/)
     await expect(qas.getByRole('link', { name: /^QAS Qa Short/ })).toHaveAttribute('href', '/stocks/QAS')
     // Each row also opens the company's research tabs.
@@ -161,7 +169,8 @@ test.describe('personal area, signed in', () => {
     // Coverage stays explicit row by row and never falls back to sample scores.
     await expect(table.locator('[data-watchlist-row="QANEW"] [data-row-state]')).toHaveText('Being built')
     await expect(table.locator('[data-watchlist-row="QAFAIL"] [data-row-state]')).toHaveText('Unavailable')
-    await expect(table.locator('[data-watchlist-row="QAFAIL"] [data-axis]')).toHaveText(['—', '—', '—', '—', '—'])
+    await expect(table.locator('[data-watchlist-row="QAFAIL"] [data-axis] [data-missing-value]')).toHaveCount(5)
+    await expect(table.locator('[data-watchlist-row="QAFAIL"] [data-axis] [data-reason="Unavailable"]')).toHaveCount(5)
     await expect(page.getByRole('heading', { level: 3, name: 'Some scores didn’t load' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
 
@@ -199,8 +208,9 @@ test.describe('personal area, signed in', () => {
     await page.mouse.move(0, 0)
     await expect(page.getByRole('button', { name: 'Highlight QAS' })).toHaveAttribute('aria-pressed', 'true')
     await expect(strip('value').locator('[data-marker]')).toHaveAttribute('data-marker', 'QAS')
-    // QAS has no Income score: the strip names it with "—" and keeps it off the scale.
-    await expect(strip('income').locator('[data-strip-missing]')).toHaveText('QAS —')
+    // QAS has no Income score: the strip names it with the missing mark and keeps it off the scale.
+    await expect(strip('income').locator('[data-strip-missing]')).toHaveText('QAS')
+    await expect(strip('income').getByRole('button', { name: 'QAS Income: Not scored' })).toBeVisible()
     await expect(strip('income').locator('[data-marker]')).toHaveCount(0)
     await expect(strip('income').getByRole('img')).toHaveAccessibleName(/QAS no score/)
     // The legend names the pinned company with a chip that unpins it.

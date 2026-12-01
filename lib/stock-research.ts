@@ -83,6 +83,9 @@ function repairLabel(value: string): string {
     .join(' ')
 }
 
+/** A source that writes a dash for a missing figure: the figure is missing, not a value. */
+const DASH_ONLY = /^\s*[—–-]\s*$/
+
 function formatMetricValue(row: LatestFundamentalsRow, currency: string): string | null {
   const display = row.valueDisplay?.trim()
   const value = row.valueNumber
@@ -107,7 +110,7 @@ function latestMetrics(rows: LatestFundamentalsRow[], currency: string): Researc
     const key = normalizeLabel(row.metric || row.metricLabel)
     const identity = dedupeKey(row.metric || row.metricLabel)
     const value = formatMetricValue(row, currency)
-    if (!key || seen.has(identity) || !value || value === '—') return []
+    if (!key || seen.has(identity) || !value || DASH_ONLY.test(value)) return []
     seen.add(identity)
     return [{
       key,
@@ -125,7 +128,7 @@ function appendFormattedRows(metrics: ResearchMetric[], rows: TickerFinancialRow
   for (const row of rows) {
     const key = normalizeLabel(row.label)
     const identity = dedupeKey(row.label)
-    if (!key || seen.has(identity) || !row.value || row.value === '—') continue
+    if (!key || seen.has(identity) || !row.value || DASH_ONLY.test(row.value)) continue
     seen.add(identity)
     next.push({ key, label: repairLabel(row.label), value: row.value, period: null, unit: null })
   }

@@ -13,7 +13,8 @@ type Bar = {
 
 export type TechnicalIndicatorRow = {
   name: string
-  value: string
+  /** Null when the indicator cannot be calculated from the bars there are. */
+  value: string | null
   action: TechnicalAction
 }
 
@@ -118,8 +119,8 @@ function average(values: number[]): number | null {
   return values.reduce((sum, value) => sum + value, 0) / values.length
 }
 
-function formatNumber(value: number | null, digits: number = 2): string {
-  if (value === null || !Number.isFinite(value)) return '—'
+function formatNumber(value: number | null, digits: number = 2): string | null {
+  if (value === null || !Number.isFinite(value)) return null
   return value.toFixed(digits)
 }
 
@@ -412,13 +413,13 @@ function actionFromPriceLevel(current: number | null, level: number | null): Tec
   return 'Neutral'
 }
 
-function formatPriceLevel(level: number | null): string {
-  if (level === null || !Number.isFinite(level)) return '—'
+function formatPriceLevel(level: number | null): string | null {
+  if (level === null || !Number.isFinite(level)) return null
   return level.toFixed(2)
 }
 
-function formatSignedLevel(level: number | null): string {
-  if (level === null || !Number.isFinite(level)) return '—'
+function formatSignedLevel(level: number | null): string | null {
+  if (level === null || !Number.isFinite(level)) return null
   return `${level > 0 ? '+' : ''}${level.toFixed(2)}`
 }
 

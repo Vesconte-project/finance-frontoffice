@@ -284,7 +284,7 @@ export function buildUnavailableScorecard(label = 'No data'): Scorecard {
     promotionStatus: null,
     overall: {
       score: null,
-      grade: '–',
+      grade: '',
       label,
     },
     axes: SCORECARD_AXIS_ORDER.map((key) => ({

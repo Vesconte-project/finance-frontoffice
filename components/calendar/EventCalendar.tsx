@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { ArrowLeft, ArrowRight, CalendarDays } from 'lucide-react'
 import { CALENDAR_CATEGORIES, calendarDay, humanDate, monthBounds, readableTitle, shiftMonth, type CalendarCategory, type CalendarEvent } from '@/lib/calendar-model'
 import styles from './EventCalendar.module.css'
+import { formatMonth } from '@/lib/format-date'
 
 type Props = {
   month: string
@@ -46,7 +47,7 @@ export default function EventCalendar({ month, selectedDay, category, events, sc
   const byDay = new Map<string, CalendarEvent[]>()
   for (const event of events) byDay.set(event.date, [...(byDay.get(event.date) ?? []), event])
   const agenda = byDay.get(selected) ?? []
-  const monthTitle = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T12:00:00Z`))
+  const monthTitle = formatMonth(month) ?? month
   const href = (targetMonth: string, day?: string, targetCategory = category) => {
     const path = scope === 'global' ? `/calendar${targetCategory === 'all' ? '' : `/${targetCategory}`}` : basePath
     const params = new URLSearchParams({ ...extraParams, month: targetMonth })

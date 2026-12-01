@@ -2,6 +2,7 @@ import Card from '@/components/ui/Card'
 import type { PanelEvidence } from '@/lib/model-lab/contract'
 import EquityChart from '../EquityChart'
 import { Note, Section, formatDate, pct } from '../ui'
+import MissingValue from '@/components/ui/MissingValue'
 
 export default function EvidenceTab({ evidence }: { evidence: PanelEvidence }) {
   const { series, rows, heldOut, agreement, conditions, fit, correlations } = evidence
@@ -81,8 +82,8 @@ export default function EvidenceTab({ evidence }: { evidence: PanelEvidence }) {
                 <tr key={b.votes} className="border-b border-[var(--line)] last:border-0">
                   <th scope="row" className="py-2 pr-3 text-body-sm font-medium text-content-primary">{b.votes}</th>
                   <td className="py-2 pr-3 text-right text-body-sm tabular-nums">{b.days}</td>
-                  <td className="py-2 pr-3 text-right text-body-sm tabular-nums">{b.averageMove === null ? '–' : pct(b.averageMove)}</td>
-                  <td className="py-2 text-right text-body-sm tabular-nums">{b.hitRate === null ? '–' : `${Math.round(b.hitRate * 100)}%`}</td>
+                  <td className="py-2 pr-3 text-right text-body-sm tabular-nums">{b.averageMove === null ? <MissingValue reason="Not enough days" subject="Average move" /> : pct(b.averageMove)}</td>
+                  <td className="py-2 text-right text-body-sm tabular-nums">{b.hitRate === null ? <MissingValue reason="Not enough days" subject="Higher after 5 days" /> : `${Math.round(b.hitRate * 100)}%`}</td>
                 </tr>
               ))}
             </tbody>

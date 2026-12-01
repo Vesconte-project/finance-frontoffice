@@ -125,6 +125,22 @@ Sources for the entries below: the redesign orchestration conversation (2026-11-
 - **Changed:** this file, [`playbook.md`](playbook.md), [`research/`](research/README.md), the `AGENTS.md` rule, and a catalog round for the skills plus `vesconte-ui-orchestrator`.
 - **Rule:** read the playbook and this file before any UI work; append every verdict the same day.
 
+**FV-19 · 2026-12-01 · direction · missing values, the whole frontoffice**
+- **Words:** "o C é capaz de ser o melhor. retira todo o tipo de confusoes acho."
+- **What he chose:** option C as put to him by the orchestrator: a dashed empty mark in the value's place, in the same dashed language as "Being built", with the reason ("Not scored", "Not reported"). The other options are in the orchestration conversation, not here.
+- **Gist:** C. A missing value is a dashed empty mark with its reason; it removes every confusion between "missing", "zero" and "punctuation".
+- **Changed:** `components/ui/MissingValue.tsx` (reasons in `lib/missing-value.ts`), used wherever one value is missing: watchlist cells and strip heads ("QAS —" became "QAS" and the mark), the earnings table ("Not reported" became the mark labelled "Not reported"), chart readouts, the account facts, Model Lab tables, the atlas test table and the ranking method rail. Formatters return `null` for a missing value instead of "—" (`lib/currency.ts`, `lib/technicalSignals.ts`, `lib/atlas-pro.ts`, `lib/model-lab/alerts-view.ts`).
+- **Rule:** never "—", a blank or 0 for a missing value. The reason is in the accessible name, in a tip on hover and keyboard focus, on a tap for touch, or written on the mark where the space allows. `BeingBuilt` keeps its meaning: a feature or block that has not arrived; the mark is for one value. Lives in `design-system.md`, "Missing values"; held by `tests/format-guard.test.ts` (no value drawn as a dash) and `e2e/missing-value.spec.ts`. Resolves the playbook's "a dash for a missing value" inconsistency.
+- **Evidence:** finance-frontoffice PR for FV-19 and FV-20 (branch `codex/fv19-fv20-missing-dates-4a041d36`).
+
+**FV-20 · 2026-12-01 · direction · dates, the whole frontoffice**
+- **Words:** "podes seguir com o A para deixarmos tudo igual. mas acho que deixa um ponto para o futuro que é a forma como as pessoas à volta do mundo lêem. se calhar deveriamos estar a mudar de acordo onde estás. mas isso também fica uma situação para o futuro. que podemos mudar as linguas e tal"
+- **What he chose:** option A as put to him by the orchestrator: month first everywhere. The other options are in the orchestration conversation, not here.
+- **Gist:** A, so every page reads the same. Reading dates the way each reader's country does, and changing languages, is a point for the future, not for now.
+- **Changed:** `lib/format-date.ts`, the only module that formats a date, always in UTC: `Nov 28, 2026` (full day), `Nov 28` (current year, where the surface already omits it), `Nov 28, 14:12 UTC` (with time, 24-hour), `Nov 2026` (month), plus compact chart ticks (`Nov`, `Nov '26`, `2026`). Every `toLocaleDateString` and `Intl.DateTimeFormat` in `app/`, `components/` and `lib/` moved to it, including the en-GB ones in Model Lab, alerts, account and admin. `components/stocks/StockEventsResearch.tsx`, `SignalFlowStream`, `StockChart`, `TemporalLineChart`, `AtlasNotebook`, `AccountView` and `lib/finance.ts` formatted without a time zone and could show the day before to readers west of UTC; they now read UTC.
+- **Rule:** month first, English month names, UTC, through `lib/format-date.ts` only. Lives in `design-system.md`, "Dates"; held by `tests/format-guard.test.ts`. Locale-aware dates and languages: playbook, "Future: locale-aware dates and languages (founder 2026-12-01)". Record it, do not build it.
+- **Evidence:** the same PR as FV-19.
+
 ## Orchestrator calls
 
 Taken by the orchestrator under the founder's delegation, recorded so nobody mistakes them for his verdicts. Everything here shipped in PR #156, which he accepted as a whole (FV-17); none was confirmed individually. Change one by asking him, then record his answer as a verdict.
@@ -146,7 +162,7 @@ Taken by the orchestrator under the founder's delegation, recorded so nobody mis
 - **Backdrop.** Dark dim retuned to the lighter values now in `design-system.md`; Today and account tiles compact, with a static glyph; the blur drops only after two slow openings; animated canvases pause while a menu is open, except the homepage's (reserved path).
 - **The `overlay` surface stays rankings-only** for now; the expanded chart's events notice drops the constellation band; the overlay is short enough to keep the ranking disclosure in the first viewport at 1440 × 900.
 
-**Still open for the founder:** self-serve account deletion; a dash for missing values (playbook, "Known inconsistencies"); whether the homepage adopts the backdrop's canvas pause; whether CI gets a signed-in test user with guaranteed cleanup.
+**Still open for the founder:** self-serve account deletion; whether the homepage adopts the backdrop's canvas pause; whether CI gets a signed-in test user with guaranteed cleanup.
 
 ## Calibration set
 

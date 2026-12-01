@@ -91,9 +91,33 @@ Anatomy, in order: the constellation (header or band) with the status glyph, sta
 
 Status labels, one rule (orchestrator decision, 2026-11-30): "Being built" only for a whole feature that no reader has yet, a route or a tab (`/screener`, `/markets`, a company's Signals tab, sector picks). "Empty" (founder-approved, 2026-11-30) for data that is empty for this reader or this query (an empty watchlist, a ranking where no company qualified, a period with nothing to export). "No data" is not a label. A control that cannot work yet (an indicator not calculated, a range without intraday prices) is not a state at all: it stays visible, disabled, with its reason in its tooltip.
 
-Render order: loading, then error, then empty, then content. Loading keeps the content's shape (skeletons); it never shows an empty or error state. A missing value is never shown as 0. Filtered to nothing is an `empty` state whose action clears the filter.
+Render order: loading, then error, then empty, then content. Loading keeps the content's shape (skeletons); it never shows an empty or error state. A missing value is never shown as 0 (see "Missing values"). Filtered to nothing is an `empty` state whose action clears the filter.
 
 Every word a state shows lives in `lib/state-copy.ts`, one entry per state, with placeholders (`{ticker}`, `{count}`, `{list}`) that `stateCopy()` fills or refuses. The caller adds behaviour (links, retry), never words. The watchlist star's dialogs (`components/WatchlistButton.tsx`) use the catalog's short versions: on 2026-11-30 the founder replaced their earlier copy, which had been kept verbatim, with these. `/qa/states` draws every status on every surface from the catalog for review (`?id=<entry>` draws one entry, `?sheet=1` every entry on one sheet); `/qa/route-error` throws while rendering so browser QA sees the real route error boundary. Both need `STATE_GALLERY=true` and never run on Vercel Production.
+
+## Missing values
+
+Founder decision, 2026-12-01 (FV-19): one value that a company or a source does not have is a dashed empty mark in that value's place, `components/ui/MissingValue.tsx`. It is the dashed language of `BeingBuilt` (`--line-strong` dashed border on `--surface-soft`, 3 px radius) at the size of one value, about the width of a two-digit figure, so a row or a strip does not move. It is never "—", a blank or 0, and it is never drawn on a scale.
+
+- **The reason is always there**, in the reader's words, 1–3 words: "Not scored", "Not reported", "Not calculated", "Not known" (`lib/missing-value.ts`; a scorecard's own hint is added as the detail). It reaches every reader: in the accessible name ("Income: Not scored. Dividend history is not captured yet."), in a tip on hover and on keyboard focus, and on a tap for touch, which has no hover. The tip closes on Escape, on a press elsewhere or when focus leaves, and is nudged inside the screen at 320 px. The touch target is at least 24 px.
+- **Two variants.** `mark` (default) where a short value sits (a score cell, a strip head, a weight): the mark alone, its reason in the tip. `label` where the space allows the reason as visible text (a table cell, a chart readout, an account fact): the dashed mark carries "Not reported". Inside a link or a hover card use `label`, which is not a button.
+- **Not `BeingBuilt`.** `BeingBuilt` and its badge mean a feature or a research block that has not arrived; the mark means one value is missing. A measure the source does not carry for any row stays one sentence, not a column of marks (FV-06).
+- **Zero is a value.** A count of 0 events is "0"; only a value that is absent gets the mark.
+- **In code**, formatters return `null` for a missing value (`formatMoney`, `formatCompactMoney`, technical indicator rows, the atlas test rows), and the caller draws the mark. `tests/format-guard.test.ts` fails on any string or JSX text that is only a dash in `app/`, `components/` or `lib/`; dashes inside prose and ranges ("Nov 24 – 30") stay punctuation. `e2e/missing-value.spec.ts` holds hover, keyboard, tap, the accessible name and 320 px.
+
+## Dates
+
+Founder decision, 2026-12-01 (FV-20): month first everywhere, English month names, always in UTC, through `lib/format-date.ts` and nothing else.
+
+| Form | Example | Function |
+| --- | --- | --- |
+| Full day | `Nov 28, 2026` | `formatFullDay` |
+| Day in the current year, where the surface already omits the year | `Nov 28` (`Nov 28, 2025` outside it) | `formatDay`; `formatDayMonth` inside a group that names the year |
+| With time, 24-hour, zone named | `Nov 28, 14:12 UTC` | `formatMoment`; `formatTime` for `14:12 UTC` inside a dated group; `formatClock` for `14:12` where the surface names the zone once (the alerts inbox: "Times in UTC") |
+| Month | `Nov 2026` | `formatMonth` |
+| Chart ticks, compact | `Nov`, `Nov '26`, `2026` | `formatMonthTick`, `formatMonthYearTick`, `formatYearTick` |
+
+Weekdays (`Mon`, `Monday`) and ranges (`Nov 24 – 30, 2026`) come from the same module. Calendar days (`2026-11-28`) are read as UTC days, so they never move with the reader's time zone; instants are shown in UTC, so the server and the browser render the same text. A month and day with a two-digit year (`Nov 26`) is never a tick: it reads as a day. `tests/format-guard.test.ts` fails on `toLocaleDateString`, `toLocaleTimeString`, `Intl.DateTimeFormat` or a `toLocaleString` with date fields anywhere else. Reading dates in each reader's locale and language is a later initiative (playbook, "Future: locale-aware dates and languages"); it will change this module, not its callers.
 
 ## Copy
 

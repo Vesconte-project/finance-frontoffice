@@ -11,8 +11,16 @@ test('description provenance and reported earnings render from published summary
     await page.goto('/stocks/QAS/events')
     const nextDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(Date.now() + 2 * 86_400_000)
     await expect(page.locator('#next-event')).toContainText(nextDate)
-    await expect(page.locator('#reported-against-estimate tbody tr')).toHaveCount(2)
+    await expect(page.locator('#reported-against-estimate tbody tr')).toHaveCount(3)
     await expect(page.locator('#reported-against-estimate tbody')).toContainText('2026Q3')
+    // A quarter without an estimate shows the dashed mark with its reason, never a dash or a blank (FV-19).
+    const missing = page.locator('#reported-against-estimate tbody tr', { hasText: '2026Q1' }).locator('[data-missing-value]')
+    await expect(missing).toHaveCount(1)
+    await expect(missing).toHaveAttribute('data-reason', 'Not reported')
+    await page.locator('#reported-against-estimate summary').click()
+    await expect(missing).toBeVisible()
+    await expect(missing).toHaveText('Not reported')
+    await expect(page.locator('#reported-against-estimate tbody')).not.toContainText('—')
     // EPS is drawn against its estimate; what the source does not carry yet is one sentence, not empty columns.
     await expect(page.locator('#reported-against-estimate [data-earnings-measure="eps"]')).toBeVisible()
     await expect(page.locator('#reported-against-estimate [data-earnings-measure="revenue"]')).toHaveCount(0)

@@ -1,4 +1,5 @@
 import type { AlertItem, PanelSummary, ThesisSummary } from './contract'
+import { formatClock, formatDayMonth, formatFullDay } from '../format-date'
 
 /**
  * What the alerts inbox draws, computed from the alerts the API returns and the
@@ -29,10 +30,10 @@ export function dayOf(iso: string): string | null {
   return ms === null ? null : new Date(ms).toISOString().slice(0, 10)
 }
 
-/** The UTC time of day, `07:00`, or the missing-value glyph. */
-export function timeOf(iso: string): string {
+/** The time of day in UTC, `07:00` (the inbox says "Times in UTC" once), or null when the alert has none. */
+export function timeOf(iso: string): string | null {
   const ms = instantOf(iso)
-  return ms === null ? '—' : new Date(ms).toISOString().slice(11, 16)
+  return ms === null ? null : formatClock(ms)
 }
 
 /** Newest first; an undated alert sorts last. */
@@ -181,9 +182,9 @@ export function dayLabel(day: string, todayDay: string): string {
   const diff = daysBetween(day, todayDay)
   if (diff === 0) return 'Today'
   if (diff === 1) return 'Yesterday'
-  return new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC', ...(day.slice(0, 4) === todayDay.slice(0, 4) ? {} : { year: 'numeric' }) })
+  return (day.slice(0, 4) === todayDay.slice(0, 4) ? formatDayMonth(day) : formatFullDay(day)) ?? day
 }
 
 export function shortDay(day: string): string {
-  return new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+  return formatDayMonth(day) ?? day
 }

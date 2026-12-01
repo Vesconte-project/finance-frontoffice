@@ -1,4 +1,5 @@
 import type { MarketResolution, OhlcPoint } from './ohlc-data'
+import { formatMonthTick, formatYearTick } from './format-date'
 
 /*
  * Pure geometry and range logic for the expanded ticker chart.
@@ -173,8 +174,6 @@ export function visibleExtent(bars: readonly OhlcPoint[], from: number, to: numb
 
 export type TimeLabel = { index: number; text: string; year: boolean }
 
-const MONTH_FORMAT = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' })
-
 /**
  * Month or year boundaries inside the view, thinned so labels never sit
  * closer than `minGapPx`. Year boundaries are labelled with the year.
@@ -202,7 +201,7 @@ export function timeAxisLabels(
     if (!wanted) continue
     const x = (i - view.from + 0.5) * barWidth
     if (x < 20 || x > plotWidth - 20 || x - lastX < minGapPx) continue
-    labels.push({ index: i, text: newYear ? String(current.getUTCFullYear()) : MONTH_FORMAT.format(current), year: newYear })
+    labels.push({ index: i, text: (newYear ? formatYearTick(current) : formatMonthTick(current)) ?? '', year: newYear })
     lastX = x
   }
   return labels

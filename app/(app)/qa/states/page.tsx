@@ -17,6 +17,7 @@ import {
 import { stateGalleryEnabled } from '@/lib/qa/state-gallery'
 import DialogPreview from './DialogPreview'
 import styles from './StateSheet.module.css'
+import MissingValue from '@/components/ui/MissingValue'
 
 export const dynamic = 'force-dynamic'
 
@@ -121,7 +122,7 @@ function Index() {
               <th scope="row">{surface}</th>
               {PROMPT_STATUSES.map((status) => {
                 const id = entryFor(surface, status)
-                return <td key={status}>{id ? <Link href={`/qa/states?id=${id}`}>{id}</Link> : '—'}</td>
+                return <td key={status}>{id ? <Link href={`/qa/states?id=${id}`}>{id}</Link> : <MissingValue reason="No entry" variant="label" />}</td>
               })}
             </tr>
           ))}

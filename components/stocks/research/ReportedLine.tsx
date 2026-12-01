@@ -2,14 +2,13 @@ import ChartFrame, { ChartLabel, ChartPlot } from '@/components/stocks/research/
 import type { PlotBox } from '@/lib/chart-labels'
 import { highestPoint, lineGeometry, timeTicks, type MultiplePoint } from '@/lib/valuation-reading'
 import styles from './ReportedLine.module.css'
+import { formatFullDay } from '@/lib/format-date'
 
 const WIDE: PlotBox = { width: 640, height: 260 }
 const COMPACT: PlotBox = { width: 320, height: 220 }
 
-const dayFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
-
 function formatDay(date: string): string {
-  return dayFormat.format(Date.parse(`${date}T00:00:00Z`))
+  return formatFullDay(date) ?? date
 }
 
 function Plot({

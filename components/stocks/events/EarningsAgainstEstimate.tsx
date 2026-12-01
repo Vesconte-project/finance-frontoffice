@@ -10,13 +10,15 @@ import {
   type EarningsObservation,
 } from '@/lib/earnings-chart'
 import styles from './EarningsAgainstEstimate.module.css'
+import { formatFullDay } from '@/lib/format-date'
+import MissingValue from '@/components/ui/MissingValue'
+import { MISSING_REASON } from '@/lib/missing-value'
 
 const WIDE = { width: 1000, height: 300 }
 const COMPACT = { width: 600, height: 340 }
 
 function formatDate(value: string): string {
-  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
-    .format(new Date(`${value.slice(0, 10)}T00:00:00Z`))
+  return formatFullDay(value.slice(0, 10)) ?? value
 }
 
 function formatNumber(value: number): string {
@@ -28,9 +30,9 @@ function formatSurprise(value: number): string {
   return `${value >= 0 ? '+' : '−'}${rounded}%`
 }
 
-/** A reported figure, or a plain "Not reported" — never a blank cell or a dash. */
+/** A reported figure, or the missing-value mark with its reason: never a blank cell, a dash or 0. */
 function Cell({ value }: { value: string | null }) {
-  return value ? <>{value}</> : <span className={styles.notReported}>Not reported</span>
+  return value ? <>{value}</> : <MissingValue reason={MISSING_REASON.notReported} variant="label" />
 }
 
 function Dumbbells({ chart, measure, format, variant }: {
