@@ -2,8 +2,8 @@
 
 import { browserRead } from '@/lib/read-client'
 
-import { CircleAlert, History, Loader2, Radar, Search } from 'lucide-react'
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { History, Loader2, Radar, Search } from 'lucide-react'
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import Input from '@/components/ui/Input'
 import { buttonClass } from '@/components/ui/Button'
@@ -16,11 +16,13 @@ import {
   tickerEntitySiblingListings,
   tickerIndexItemToSearchResult,
   type CachedTickerIndex,
+  type TickerIndexItem,
   type TickerIndexPayload,
   type TickerSearchResult,
 } from '@/lib/ticker-search'
 import { trackEvent } from '@/lib/analytics'
 import { flyToTicker } from '@/lib/universe-flight'
+import { tickerMark } from '@/lib/ticker-mark'
 import { cn } from '@/lib/utils'
 
 type TickerSearchComboboxProps = {
@@ -56,6 +58,39 @@ const TICKER_INDEX_STORAGE_KEY = 'spy_ticker_index_v1'
 
 let memoryTickerIndex: CachedTickerIndex | null = null
 let memoryTickerIndexPromise: Promise<CachedTickerIndex | null> | null = null
+const tickerIndexListeners = new Set<() => void>()
+
+/* Every search on the page shares one copy of the index; the compact header
+   reads the current company's name from the same copy (`useIndexedTicker`). */
+function keepTickerIndex(next: CachedTickerIndex) {
+  if (memoryTickerIndex === next) return
+  memoryTickerIndex = next
+  for (const listener of tickerIndexListeners) listener()
+}
+
+function subscribeTickerIndex(listener: () => void) {
+  tickerIndexListeners.add(listener)
+  return () => {
+    tickerIndexListeners.delete(listener)
+  }
+}
+
+/**
+ * The index entry for a symbol, from the copy the header search already loaded
+ * (it is fetched once and filtered locally; this makes no request of its own).
+ * A sibling listing (SAP.DE for the collapsed SAP row) finds its entity's row.
+ */
+export function useIndexedTicker(symbol: string | null): TickerIndexItem | null {
+  const index = useSyncExternalStore(subscribeTickerIndex, () => memoryTickerIndex, () => null)
+  return useMemo(() => {
+    if (!symbol || !index) return null
+    return (
+      index.items.find((item) => item.symbol === symbol) ??
+      index.items.find((item) => item.siblingSymbols?.includes(symbol)) ??
+      null
+    )
+  }, [index, symbol])
+}
 
 function readSessionTickerIndex(): CachedTickerIndex | null {
   if (typeof window === 'undefined') return null
@@ -116,13 +151,13 @@ async function loadTickerIndex(): Promise<CachedTickerIndex | null> {
 
   const existing = memoryTickerIndex ?? readSessionTickerIndex()
   if (!memoryTickerIndex && existing) {
-    memoryTickerIndex = existing
+    keepTickerIndex(existing)
   }
 
   memoryTickerIndexPromise = fetchTickerIndex(existing)
     .then((next) => {
       if (next) {
-        memoryTickerIndex = next
+        keepTickerIndex(next)
         writeSessionTickerIndex(next)
         return next
       }
@@ -169,22 +204,10 @@ function sourceLabel(item: DisplayItem): string | null {
 
 function rightSubLabel(item: DisplayItem): string | null {
   if (item.convictionPct !== null && item.tone) return item.tone.toUpperCase()
-  return item.exchange
-}
-
-function statusIconClass(item: DisplayItem): string {
-  if (item.readiness?.label === 'Rejected') return 'border-danger/25 bg-danger/10 text-danger'
-  if (item.readiness?.tone === 'missing') return 'border-[var(--line)] bg-[var(--text-muted)] text-[var(--text-muted)]'
-  if (item.readiness?.tone === 'partial') return 'border-primary/25 bg-primary/10 text-accent-text'
-  if (item.hasSignals) return 'border-primary/25 bg-primary/10 text-accent-text'
-  return 'border-border bg-surface-elevated text-content-muted'
-}
-
-function statusIcon(item: DisplayItem): typeof CircleAlert | typeof Radar | null {
-  if (item.readiness?.label === 'Rejected' || item.readiness?.tone === 'missing') return CircleAlert
-  if (item.readiness?.tone === 'partial' || item.hasSignals) return Radar
   return null
 }
+
+
 
 export default function TickerSearchCombobox({
   className,
@@ -298,7 +321,7 @@ export default function TickerSearchCombobox({
 
     const cached = readSessionTickerIndex()
     if (!memoryTickerIndex && cached) {
-      memoryTickerIndex = cached
+      keepTickerIndex(cached)
       setTickerIndex(cached)
       if (cached.items.length > 0) {
         setHasLoadedIndexOnce(true)
@@ -331,7 +354,7 @@ export default function TickerSearchCombobox({
     let isCurrent = true
     const cached = memoryTickerIndex ?? readSessionTickerIndex()
     if (cached) {
-      memoryTickerIndex = cached
+      keepTickerIndex(cached)
       setTickerIndex(cached)
     }
 
@@ -513,6 +536,13 @@ export default function TickerSearchCombobox({
   }, [maxSuggestions, sections])
 
   const selectableItems = useMemo(() => visibleSections.flatMap((section) => section.items), [visibleSections])
+  // The ticker column is as wide as the longest ticker on show (Plex Mono at
+  // 12px is 7.2px a character, plus the plate's padding and border), so names
+  // start right after it and still line up.
+  const markColumnWidth = useMemo(() => {
+    const longest = selectableItems.reduce((max, item) => Math.max(max, item.symbol.length), 0)
+    return Math.max(40, Math.ceil(longest * 7.2 + 14))
+  }, [selectableItems])
   const shouldShowDropdown = isOpen && (sections.length > 0 || normalizedSearch.length > 0)
   const highlightedItem = highlightedIndex >= 0 ? selectableItems[highlightedIndex] : undefined
   const activeDescendantId = highlightedItem
@@ -522,7 +552,7 @@ export default function TickerSearchCombobox({
   function queueTickerIndexLoad() {
     const cached = memoryTickerIndex ?? tickerIndex ?? readSessionTickerIndex()
     if (cached && cached !== tickerIndex) {
-      memoryTickerIndex = cached
+      keepTickerIndex(cached)
       setTickerIndex(cached)
       if (cached.items.length > 0) {
         setHasLoadedIndexOnce(true)
@@ -638,10 +668,17 @@ export default function TickerSearchCombobox({
   function renderSuggestion(item: DisplayItem, index: number) {
     const labelText = sourceLabel(item)
     const subLabelText = rightSubLabel(item)
-    const StatusIcon = statusIcon(item)
     const siblingListings = tickerEntitySiblingListings(item)
+    const otherListings = siblingListings?.filter((symbol) => symbol !== item.symbol) ?? []
     const displayName = tickerEntityDisplayName(item)
+    const mark = tickerMark(item.symbol, item.exchange)
     const optionId = `${listboxId}-option-${item.displaySource}-${item.symbol}`
+    const source =
+      item.displaySource === 'recent'
+        ? { Icon: History, label: 'Recent' }
+        : item.hasSignals
+          ? { Icon: Radar, label: item.displaySource === 'featured' ? 'Tracked' : 'Signal' }
+          : null
     return (
       <li key={`${item.displaySource}-${item.symbol}`} role="presentation">
         <button
@@ -654,56 +691,44 @@ export default function TickerSearchCombobox({
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => navigateToTicker(item.symbol)}
           className={cn(
-            'ticker-search__option state-interactive grid w-full cursor-pointer grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-3 rounded-md border px-3.5 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/45 focus-visible:ring-inset',
+            'ticker-search__option state-interactive grid w-full cursor-pointer items-center rounded-md border text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/45 focus-visible:ring-inset',
             index === highlightedIndex ? 'bg-surface-hover' : 'hover:bg-surface-elevated'
           )}
         >
-          <div className="flex items-center justify-center">
-            <span className={cn('flex h-10 w-10 items-center justify-center rounded-full border', statusIconClass(item))}>
-              {StatusIcon ? (
-                <StatusIcon className="h-4 w-4" />
-              ) : (
-                <span className="text-micro font-semibold">{item.symbol.slice(0, 1)}</span>
-              )}
+          {/* The ticker as listed: its local code, the venue suffix dimmed. */}
+          <span className="ticker-search__mark numeric-tabular" data-numeric-code={/^\d/.test(mark.code) ? '' : undefined}>
+            <span className="ticker-search__mark-code">{mark.code}</span>
+            {mark.suffix ? <span className="ticker-search__mark-suffix">{mark.suffix}</span> : null}
+          </span>
+          <span className="ticker-search__option-content min-w-0">
+            <span className="ticker-search__name block min-w-0 truncate" title={displayName}>
+              {displayName}
             </span>
-          </div>
-          <div className="ticker-search__option-content min-w-0">
-            <div className="flex min-w-0 items-center gap-2">
-              <div className="ticker-search__name min-w-0 truncate text-body-sm font-semibold text-content-primary" title={displayName}>
-                {displayName}
-              </div>
-              <span className="ticker-search__symbol numeric-tabular shrink-0 text-micro font-semibold text-content-secondary">
-                {item.symbol}
+            {mark.venue || source || otherListings.length ? (
+              <span className="ticker-search__meta">
+                {mark.venue ? <span className="ticker-search__venue">{mark.venue}</span> : null}
+                {otherListings.length ? (
+                  <span className="ticker-search__also">Also {otherListings.join(', ')}</span>
+                ) : null}
+                {source ? (
+                  <span className="ticker-search__source">
+                    <source.Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                    {source.label}
+                  </span>
+                ) : null}
               </span>
-              {item.displaySource === 'recent' ? (
-                <span className="ticker-search__source inline-flex shrink-0 items-center gap-1 text-micro text-content-muted">
-                  <History className="h-3.5 w-3.5" />
-                  Recent
-                </span>
-              ) : item.displaySource === 'featured' && item.hasSignals ? (
-                <span className="ticker-search__source inline-flex shrink-0 items-center gap-1 text-micro text-content-muted">
-                  <Radar className="h-3.5 w-3.5" />
-                  Tracked
-                </span>
-              ) : item.hasSignals ? (
-                <span className="ticker-search__source inline-flex shrink-0 items-center gap-1 text-micro text-content-muted">
-                  <Radar className="h-3.5 w-3.5" />
-                  Signal
+            ) : null}
+          </span>
+          {labelText || subLabelText ? (
+            <span className="ticker-search__trail flex shrink-0 items-center gap-2 text-right">
+              {labelText ? (
+                <span className={cn('ticker-search__status-chip rounded-md border px-1.5 py-0.5 text-micro', sourceChipClass(item))}>
+                  {labelText}
                 </span>
               ) : null}
-            </div>
-            {siblingListings ? (
-              <span className="sr-only">Also listed: {siblingListings.filter((symbol) => symbol !== item.symbol).join(', ')}</span>
-            ) : null}
-          </div>
-          <div className="flex shrink-0 items-center gap-2 text-right">
-            {labelText ? (
-              <span className={cn('ticker-search__status-chip rounded-md border px-1.5 py-0.5 text-micro', sourceChipClass(item))}>
-                {labelText}
-              </span>
-            ) : null}
-            {subLabelText ? <span className="ticker-search__exchange text-micro text-content-muted">{subLabelText}</span> : null}
-          </div>
+              {subLabelText ? <span className="ticker-search__exchange text-micro text-content-muted">{subLabelText}</span> : null}
+            </span>
+          ) : null}
         </button>
       </li>
     )
@@ -805,7 +830,10 @@ export default function TickerSearchCombobox({
             ref={scrollRef}
             data-lenis-prevent
             className="ticker-search__scroll max-h-[28rem] overflow-auto p-1.5"
-            style={maxPanelHeight != null ? { maxHeight: `${maxPanelHeight}px` } : undefined}
+            style={{
+              ...(maxPanelHeight != null ? { maxHeight: `${maxPanelHeight}px` } : {}),
+              ['--ticker-mark-width' as string]: `${markColumnWidth}px`,
+            }}
           >
             {visibleSections.map((section, sectionGroupIndex) => {
               let runningIndex = 0

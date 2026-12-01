@@ -90,8 +90,16 @@ function pickEntityFields(item: TickerEntityFields): TickerEntityFields {
   }
 }
 
-export function tickerEntityDisplayName(item: TickerEntityFields & { name: string }): string {
-  return item.legalName ?? item.name
+/**
+ * The name a reader sees: the listing's own name, the one the company page
+ * shows. The entity's legal name comes from the register and is often written
+ * in capitals ("NOVO NORDISK A/S"), so it is shown only when the listing has no
+ * name of its own (the index falls back to the symbol). It still matches a query.
+ */
+export function tickerEntityDisplayName(item: TickerEntityFields & { name: string; symbol?: string }): string {
+  const name = item.name.trim()
+  const ownName = name && name.toUpperCase() !== item.symbol?.toUpperCase()
+  return ownName ? name : item.legalName ?? name
 }
 
 export function tickerEntitySiblingListings(item: TickerEntityFields): string[] | null {

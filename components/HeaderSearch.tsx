@@ -3,6 +3,9 @@
 import { useSyncExternalStore } from 'react'
 import { usePathname } from 'next/navigation'
 import TickerSearchCombobox from '@/components/search/TickerSearchCombobox'
+import HeaderContext from '@/components/header-menu/HeaderContext'
+import { useSearchShortcut, useSearchShortcutLabel } from '@/components/header-menu/useSearchShortcut'
+import { useHeaderVariantSwitch } from '@/components/header-menu/header-variant'
 import { ATLAS_ROUTE, announceAtlasPick } from '@/lib/atlas-ticker-pick'
 
 /* The internal header's search column narrows below this width (see
@@ -21,6 +24,7 @@ export default function HeaderSearch({
   placeholder = 'Search tickers or companies',
   compactPlaceholder,
   typingHints,
+  compactHeader = false,
 }: {
   className?: string
   maxSuggestions?: number
@@ -28,6 +32,12 @@ export default function HeaderSearch({
   /** Shown instead of `placeholder` where the header's search column narrows. */
   compactPlaceholder?: string
   typingHints?: readonly string[]
+  /**
+   * The internal header's search. Once the page scrolls and the header folds
+   * into its compact bar, it carries where the reader is (`HeaderContext`), a
+   * readable "Search" label with its shortcut, and ⌘K / Ctrl K opens it.
+   */
+  compactHeader?: boolean
 }) {
   // On the atlas a ticker is selected on the map rather than opened.
   const onAtlas = usePathname() === ATLAS_ROUTE
@@ -37,7 +47,10 @@ export default function HeaderSearch({
     () => window.matchMedia(NARROW_SEARCH_QUERY).matches,
     () => false,
   )
-  return (
+  useSearchShortcut(compactHeader)
+  useHeaderVariantSwitch()
+  const shortcut = useSearchShortcutLabel()
+  const search = (
     <TickerSearchCombobox
       className={className}
       maxSuggestions={maxSuggestions}
@@ -47,5 +60,19 @@ export default function HeaderSearch({
       onPickTicker={onAtlas ? announceAtlasPick : undefined}
       variant="header"
     />
+  )
+  if (!compactHeader) return search
+  return (
+    <div className="site-header__compact">
+      <HeaderContext />
+      <div className="site-header__compact-search">
+        {search}
+        {/* The compact field's visible label; the input keeps its own accessible name. */}
+        <span className="site-header__search-hint" aria-hidden="true">
+          <span className="site-header__search-hint-word">Search</span>
+          {shortcut ? <kbd className="site-header__kbd">{shortcut}</kbd> : null}
+        </span>
+      </div>
+    </div>
   )
 }
