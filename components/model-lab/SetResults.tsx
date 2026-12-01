@@ -258,6 +258,16 @@ function VariantStrip({
   }
   const lo = Math.min(...points.map((p) => p.value))
   const hi = Math.max(...points.map((p) => p.value))
+  // Labels at their own positions: the median first, then the reference line and the two ends, if there is room.
+  const ticks: { key: string; x: number; text: string }[] = []
+  const place = (key: string, value: number, text: string) => {
+    const x = Math.max(4, Math.min(96, at(value)))
+    if (ticks.every((t) => Math.abs(t.x - x) > (t.key === 'median' || key === 'median' ? 14 : 8))) ticks.push({ key, x, text })
+  }
+  if (typical !== null) place('median', typical, `median ${metric.text(typical)}`)
+  place('reference', metric.reference, metric.signed ? '0' : '50%')
+  place('lo', lo, metric.text(lo))
+  place('hi', hi, metric.text(hi))
   return (
     <div className="flex items-stretch gap-3">
       <div role="img" aria-label={label} className="relative h-[4.75rem] min-w-0 flex-1">
@@ -289,10 +299,12 @@ function VariantStrip({
             </span>
           )
         })}
-        <div aria-hidden="true" className="absolute inset-x-0 bottom-0 font-mono text-[11px] text-content-muted">
-          <span className="absolute left-0">{metric.text(lo)}</span>
-          {typical !== null ? <span className="absolute -translate-x-1/2 whitespace-nowrap text-content-primary" style={{ left: `${Math.min(84, Math.max(16, at(typical)))}%` }}>median {metric.text(typical)}</span> : null}
-          <span className="absolute right-0">{metric.text(hi)}</span>
+        <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-4 font-mono text-[11px] text-content-muted">
+          {ticks.map((t) => (
+            <span key={t.key} className={cn('absolute whitespace-nowrap', t.key === 'median' && 'text-content-primary')} style={{ left: `${t.x}%`, transform: `translateX(${t.x < 12 ? -10 : t.x > 88 ? -90 : -50}%)` }}>
+              {t.text}
+            </span>
+          ))}
         </div>
       </div>
       {missing > 0 ? (

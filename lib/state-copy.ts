@@ -692,14 +692,6 @@ export const STATE_COPY = {
   // ---------- end of lab.* (home unit) ----------
 
   // ---- Model Lab thesis and results unit (lab.thesis.*, lab.results.*, lab.run.*): begin ----
-  'lab.thesis.evidence-failed': {
-    status: 'error',
-    surface: 'inline',
-    statusLabel: 'Error',
-    title: 'Evidence didn’t load',
-    primary: 'Try again',
-    where: '/models/theses/[id]: the Evidence and Watching tabs when the evidence read fails; header and tabs stay',
-  },
   'lab.thesis.tests-empty': {
     status: 'empty',
     surface: 'inline',
@@ -753,15 +745,6 @@ export const STATE_COPY = {
     secondary: 'Open thesis',
     where: '/models/tests/[id], a test whose results retention removed; its settings stay beside it',
   },
-  'lab.results.unverified': {
-    status: 'error',
-    surface: 'page',
-    statusLabel: 'Error',
-    title: 'Results failed verification',
-    description: 'Trying again won’t change this.',
-    primary: 'All theses',
-    where: '/models/tests/[id], when the stored results fail verification (500); no retry',
-  },
   'lab.results.not-completed': {
     status: 'empty',
     surface: 'page',
@@ -770,15 +753,6 @@ export const STATE_COPY = {
     description: 'It may still be running, or it stopped early.',
     primary: 'All theses',
     where: '/models/tests/[id], when the run has not completed (409)',
-  },
-  'lab.results.unavailable': {
-    status: 'error',
-    surface: 'page',
-    statusLabel: 'Error',
-    title: 'Results didn’t load',
-    primary: 'Try again',
-    secondary: 'All theses',
-    where: '/models/tests/[id], when the results cannot be read right now (503)',
   },
   'lab.run.failed': {
     status: 'error',

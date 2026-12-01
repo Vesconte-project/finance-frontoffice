@@ -1,10 +1,8 @@
 import Link from 'next/link'
 import StatePrompt from '@/components/ui/StatePrompt'
-import RetryButton from '@/components/ui/RetryButton'
 import { buttonClass } from '@/components/ui/Button'
 import MissingValue from '@/components/ui/MissingValue'
 import type { ModelLabError, TestResults } from '@/lib/model-lab/contract'
-import type { StateId } from '@/lib/state-copy'
 import { reasonText, reasonWord } from '@/lib/model-lab/results'
 import Problem from './Problem'
 
@@ -45,29 +43,11 @@ export function ExpiredResults({ results }: { results: TestResults }) {
   )
 }
 
-/** The results route's own failures: permanent, not finished, or not readable now. Anything else is the Lab's. */
-const STATES: Partial<Record<ModelLabError['code'], StateId>> = {
-  'failed-verification': 'lab.results.unverified',
-  conflict: 'lab.results.not-completed',
-  unavailable: 'lab.results.unavailable',
-}
-
+/**
+ * On this route a 409 means the run has not completed, not that something changed:
+ * it has its own words. Every other failure (verification, outage, not found) is the Lab's.
+ */
 export function ResultsNotShown({ error }: { error: ModelLabError }) {
-  const id = STATES[error.code]
-  if (!id) return <Problem error={error} back={BACK} />
-  return (
-      <StatePrompt
-        id={id}
-        actions={(copy) =>
-          id === 'lab.results.unavailable' ? (
-            <>
-              <RetryButton variant="primary" feedback={false} analyticsId="model-lab-results-retry">{copy.primary}</RetryButton>
-              <Link href={BACK.href} className={buttonClass({ variant: 'secondary' })}>{copy.secondary}</Link>
-            </>
-          ) : (
-            <Link href={BACK.href} className={buttonClass({ variant: 'secondary' })}>{copy.primary}</Link>
-          )
-        }
-      />
-  )
+  if (error.code !== 'conflict') return <Problem error={error} back={BACK} />
+  return <StatePrompt id="lab.results.not-completed" actions={(copy) => <Link href={BACK.href} className={buttonClass({ variant: 'secondary' })}>{copy.primary}</Link>} />
 }

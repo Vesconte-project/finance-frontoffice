@@ -6,7 +6,6 @@ import NotesTab from '@/components/model-lab/thesis/NotesTab'
 import ShareWithAdmins from '@/components/model-lab/thesis/ShareWithAdmins'
 import TestsTab from '@/components/model-lab/thesis/TestsTab'
 import WatchingTab from '@/components/model-lab/thesis/WatchingTab'
-import EvidenceRetry from '@/components/model-lab/thesis/EvidenceRetry'
 import Problem from '@/components/model-lab/Problem'
 import SelectCandidate from '@/components/model-lab/SelectCandidate'
 import { CountDots } from '@/components/model-lab/alerts/marks'
@@ -53,12 +52,12 @@ export default async function ThesisPage({ params, searchParams }: { params: Pro
   let body: React.ReactNode
   if (active === 'evidence') {
     const evidence = await load(() => source.getEvidence(id))
-    body = evidence.ok ? <EvidenceTab summary={summary} evidence={evidence.data} depth={depth} lastTestId={lastSet?.id ?? null} /> : <EvidenceRetry />
+    body = evidence.ok ? <EvidenceTab summary={summary} evidence={evidence.data} depth={depth} lastTestId={lastSet?.id ?? null} /> : <Problem error={evidence.error} surface="inline" />
   } else if (active === 'tests') {
     body = <TestsTab thesisId={id} tests={tests} unit={viewer.quota.unit} />
   } else if (active === 'watching') {
     const evidence = await load(() => source.getEvidence(id))
-    body = evidence.ok ? <WatchingTab thesisId={id} history={evidence.data.history} total={summary.checksTotal} initial={evidence.data.watch} /> : <EvidenceRetry />
+    body = evidence.ok ? <WatchingTab thesisId={id} history={evidence.data.history} total={summary.checksTotal} initial={evidence.data.watch} /> : <Problem error={evidence.error} surface="inline" />
   } else if (active === 'notes') {
     body = <NotesTab thesisId={id} notes={notes} versions={versions} holding={summary.checksHolding} total={summary.checksTotal} nowMs={currentTimeMs()} />
   } else {

@@ -16,7 +16,8 @@ function HistoryDots({ history, total }: { history: readonly HistoryPoint[]; tot
   const last = history.length - 1
   return (
     <figure>
-      <ol
+      <div
+        role="img"
         className="grid items-end gap-x-1"
         style={{ gridTemplateColumns: `repeat(${Math.max(history.length, 1)}, minmax(1.5rem, 3rem))` }}
         aria-label={`Checks that held at each re-test, out of ${total}: ${history.map((h) => `${h.label} ${h.holding}`).join(', ')}`}
@@ -24,7 +25,7 @@ function HistoryDots({ history, total }: { history: readonly HistoryPoint[]; tot
         {history.map((h, i) => {
           const was = i > 0 ? history[i - 1].holding : null
           return (
-            <li key={`${h.label}-${i}`} className="flex flex-col items-center gap-1.5" aria-hidden="true">
+            <div key={`${h.label}-${i}`} className="flex flex-col items-center gap-1.5" aria-hidden="true" data-retest="">
               <span className="font-mono text-[12px] tabular-nums text-content-primary">
                 {h.holding}
                 {was !== null && was !== h.holding ? <span className="sr-only">, was {was}</span> : null}
@@ -38,10 +39,10 @@ function HistoryDots({ history, total }: { history: readonly HistoryPoint[]; tot
                 ))}
               </span>
               <span className={i === last ? 'text-caption font-medium text-content-primary' : 'text-caption text-content-muted'}>{h.label}</span>
-            </li>
+            </div>
           )
         })}
-      </ol>
+      </div>
       <figcaption className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-content-muted">
         <span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="block h-2.5 w-2.5 rounded-full bg-[var(--text)]" />Held</span>
         <span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="block h-2.5 w-2.5 rounded-full border border-[var(--line-strong)]" />Did not hold</span>

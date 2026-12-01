@@ -37,7 +37,7 @@ test('the home lists theses and opens one with its evidence', async ({ page }) =
   await expect(depth.getByRole('radio', { name: 'Advanced' })).toBeChecked()
   // A thesis from the list, not an alert that links to one.
   await page.getByRole('region', { name: 'Theses you follow' }).locator('a[href^="/models/theses/"]').first().click()
-  await expect(page.getByRole('heading', { name: 'Does it hold up?' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Each check' })).toBeVisible()
   await expect(page.getByText('not a forecast', { exact: false }).first()).toBeVisible()
 })
 
@@ -61,7 +61,7 @@ test('a first test goes from the composer to the run and on to a thesis', async 
   await expect(page.getByRole('progressbar', { name: 'Test progress' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Your test is ready' })).toBeVisible({ timeout: 60_000 })
   await page.getByRole('link', { name: 'See the evidence' }).click()
-  await expect(page.getByRole('heading', { name: 'Does it hold up?' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Each check' })).toBeVisible()
 })
 
 test('a failed run says what happened and that the cost came back', async ({ page }) => {
@@ -72,8 +72,8 @@ test('a failed run says what happened and that the cost came back', async ({ pag
   const run = page.getByRole('button', { name: /^Run test/ })
   await expect(run).toBeEnabled({ timeout: 10_000 })
   await run.click()
-  await expect(page.getByRole('heading', { name: 'The test did not finish' })).toBeVisible({ timeout: 60_000 })
-  await expect(page.getByText('were returned to you')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Test stopped', exact: true })).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByText('went back to your allowance', { exact: false })).toBeVisible()
 })
 
 test('a set of variants shows a grid and draws pinned cells', async ({ page }) => {
@@ -99,31 +99,31 @@ test('results with gaps say what is not available and never draw what is missing
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await openQuietTests(page)
-  await page.getByRole('link', { name: 'Set of variants of 6' }).click()
+  await page.getByRole('link', { name: 'Open set of 6 variants' }).click()
   await expect(page.getByRole('heading', { name: 'Set of variants', level: 1 })).toBeVisible()
-  await expect(page.getByText('It compares with cash', { exact: false }).first()).toBeVisible()
-  await expect(page.getByText('There is no single benchmark line for this set.', { exact: false })).toBeVisible()
-  await expect(page.getByText('Held-back period: not available yet')).toBeVisible()
-  await expect(page.getByText('Sliders to change settings without a new run: not available yet')).toBeVisible()
+  await expect(page.getByRole('button', { name: /Cash: Not calculated\. Compared with cash/ }).first()).toBeVisible()
+  await expect(page.getByText('Shared benchmark line', { exact: false })).toBeVisible()
+  await expect(page.getByText('No period held back')).toBeVisible()
+  await expect(page.getByText('No precomputed settings')).toBeVisible()
 
   // A cell without a number can still be selected; a variant without a series says so.
-  await page.getByRole('button', { name: /1 year.*Cash: not available/ }).click()
-  await expect(page.getByText('has no daily series to draw', { exact: false })).toBeVisible()
+  await page.getByRole('button', { name: /1 year.*Cash: Not calculated/ }).click()
+  await expect(page.getByText('The daily series was not kept for this run.')).toBeVisible()
   await page.getByRole('button', { name: /1 year.*The market:/ }).click()
   await page.getByRole('button', { name: /3 years.*The market:/ }).click()
-  await expect(page.getByText('each period has its own chart', { exact: false })).toBeVisible()
+  await expect(page.getByText('2 periods, one chart each')).toBeVisible()
   await expect(page.getByRole('img', { name: 'Pinned variants against the benchmark' })).toHaveCount(2)
 
-  for (const measure of ['Return after costs', 'Return for the risk taken', 'Held days that gained']) {
-    await page.getByRole('button', { name: measure, exact: true }).click()
+  for (const measure of ['Return', 'Sharpe', 'Gaining days']) {
+    await page.getByRole('radio', { name: measure, exact: true }).click()
   }
-  await expect(page.getByText('does not measure how often the model predicted correctly', { exact: false })).toBeVisible()
-  await expect(page.getByText('The stored per-stock summary could not be read.', { exact: false })).toBeVisible()
-  await page.getByRole('button', { name: 'Points vs benchmark', exact: true }).click()
-  await expect(page.getByText(/The benchmark had no price on 3 of \d+ days/).first()).toBeVisible()
-  await expect(page.getByText('The strategy never held a position, so there is nothing to compare.', { exact: false })).toBeVisible()
-  await page.getByRole('button', { name: 'Return for the risk taken', exact: true }).click()
-  await expect(page.getByText('Every daily return was the same, so this ratio is not defined.', { exact: false })).toBeVisible()
+  await expect(page.getByLabel(/^Gaining days: .*does not measure model accuracy/).first()).toBeAttached()
+  await expect(page.getByRole('button', { name: /per-stock summary cannot be read/ }).first()).toBeVisible()
+  await page.getByRole('radio', { name: 'Points ahead', exact: true }).click()
+  await expect(page.getByRole('button', { name: /no price on 3 of \d+ days/ }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: /never held a position/ }).first()).toBeVisible()
+  await page.getByRole('radio', { name: 'Sharpe', exact: true }).click()
+  await expect(page.getByRole('button', { name: /Daily returns never moved/ }).first()).toBeVisible()
   await page.setViewportSize({ width: 320, height: 800 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
   expect(errors).toEqual([])
@@ -131,9 +131,9 @@ test('results with gaps say what is not available and never draw what is missing
 
 test('a result without any benchmark series draws the variants alone and says why', async ({ page }) => {
   await openQuietTests(page)
-  await page.getByRole('link', { name: 'Set of variants of 2' }).click()
+  await page.getByRole('link', { name: 'Open set of 2 variants' }).click()
   await expect(page.getByRole('heading', { name: 'Drawn over time' })).toBeVisible()
-  await expect(page.getByText('There is no benchmark line for this result. The stored benchmark series could not be read or does not match the recorded total.')).toBeVisible()
+  await expect(page.getByText('The benchmark line does not match its total.')).toBeVisible()
   await expect(page.getByRole('img', { name: /Pinned variants/ })).toHaveCount(0)
   await page.getByRole('table').getByRole('button').first().click()
   await expect(page.getByRole('img', { name: 'Pinned variants', exact: true })).toBeVisible()
@@ -142,16 +142,17 @@ test('a result without any benchmark series draws the variants alone and says wh
 
 test('a result without proof of every benchmark day opens on returns and says why', async ({ page }) => {
   await openQuietTests(page)
-  await page.getByRole('link', { name: 'Set of variants of 4' }).click()
-  await expect(page.getByRole('button', { name: 'Return after costs', exact: true })).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByText('There is no benchmark line for this result. This run did not record whether the benchmark had a price every day', { exact: false })).toBeVisible()
-  await page.getByRole('button', { name: 'Points vs benchmark', exact: true }).click()
-  await expect(page.getByText('Points vs benchmark is not available for these variants. This run did not record', { exact: false })).toBeVisible()
+  await page.getByRole('link', { name: 'Open set of 4 variants' }).click()
+  await expect(page.getByRole('radio', { name: 'Return', exact: true })).toBeChecked()
+  await expect(page.getByText('Benchmark prices are not confirmed for every day.')).toBeVisible()
+  await page.getByRole('radio', { name: 'Points ahead', exact: true }).click()
+  await expect(page.getByText('0 of 4 variants on the scale')).toBeVisible()
+  await expect(page.getByRole('button', { name: /Not known\. Benchmark prices are not confirmed/ }).first()).toBeVisible()
 })
 
 test('results that failed verification say so and offer no retry', async ({ page }) => {
   await openQuietTests(page)
-  await page.getByRole('link', { name: 'Set of variants of 5' }).click()
+  await page.getByRole('link', { name: 'Open set of 5 variants' }).click()
   const panel = page.locator('[data-prompt-panel][data-status="error"]')
   await expect(panel.getByRole('heading', { name: 'These results failed verification', level: 1 })).toBeVisible()
   await expect(panel).toContainText('Trying again won’t change them.')
@@ -161,11 +162,12 @@ test('results that failed verification say so and offer no retry', async ({ page
 
 test('an expired test has its own state and shows no numbers', async ({ page }) => {
   await openQuietTests(page)
-  const row = page.getByRole('row').filter({ hasText: 'Expired' })
+  const row = page.getByRole('listitem').filter({ hasText: 'Set of 3 variants' })
+  await expect(row).toContainText('Expired')
   await expect(row).toContainText('Not recorded')
-  await row.getByRole('link', { name: 'Set of variants of 3' }).click()
-  await expect(page.getByRole('heading', { name: 'These results have expired' })).toBeVisible()
-  await expect(page.getByText('The cost receipt is not available.', { exact: false })).toBeVisible()
+  await row.getByRole('link', { name: 'Open set of 3 variants' }).click()
+  await expect(page.getByRole('heading', { name: 'These results were removed' })).toBeVisible()
+  await expect(page.getByText('Removed after its retention period.')).toBeVisible()
   await expect(page.getByRole('table')).toHaveCount(0)
   await expect(page.getByRole('img', { name: /Pinned variants/ })).toHaveCount(0)
 })
