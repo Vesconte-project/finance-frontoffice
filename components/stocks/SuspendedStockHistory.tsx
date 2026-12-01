@@ -34,12 +34,8 @@ export default async function SuspendedStockHistory({ ticker, summary, lifecycle
   const currency = summary.asset?.currency ?? summary.fundamentalsSummary?.currency ?? null
   const last = points.at(-1) ?? null
   const noHistory = !failed && points.length === 0
-  const events = pauseEvents({
-    lastSession: last?.date ?? null,
-    since: lifecycle.since,
-    reviewBy: lifecycle.reviewBy,
-    today: new Date().toISOString().slice(0, 10),
-  })
+  const today = new Date().toISOString().slice(0, 10)
+  const events = pauseEvents({ lastSession: last?.date ?? null, since: lifecycle.since, reviewBy: lifecycle.reviewBy, today })
   const lastClose = last ? formatMoney(last.value, currency) : null
   const timeline = <ChapterCard title="Pause"><PauseTimeline events={events} /></ChapterCard>
 
@@ -47,8 +43,10 @@ export default async function SuspendedStockHistory({ ticker, summary, lifecycle
     // Every tab shows this same view, so a sideways swipe has nowhere to go.
     <div className={styles.root} data-suspended-ticker="" data-swipe-ignore="">
       <div className={styles.status}>
+        {/* Under the company name (the page's h1 on every tab while paused). */}
         <StatePrompt
-          id={noHistory ? 'company.paused.no-history' : 'company.paused'}
+          id="company.paused"
+          headingLevel="h2"
           actions={(copy) => (
             <HeaderSearchButton variant="primary" size="sm" analyticsId="suspended_find_company">{copy.primary}</HeaderSearchButton>
           )}
@@ -60,6 +58,7 @@ export default async function SuspendedStockHistory({ ticker, summary, lifecycle
           points={points}
           currency={currency}
           ticker={ticker}
+          through={today}
           lead={lastClose && last ? (
             <LeadStat label="Last close" value={lastClose} context={`on ${formatFullDay(last.date)}`} />
           ) : undefined}

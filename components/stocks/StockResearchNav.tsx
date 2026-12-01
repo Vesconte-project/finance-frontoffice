@@ -10,6 +10,7 @@ import {
   TICKER_TAB_SWIPE_EVENT,
   type TickerTabSwipeDetail,
 } from '@/components/stocks/stock-nav-config'
+import PausedResearchTab from '@/components/stocks/PausedResearchTab'
 import { useDisplayCurrencyParam } from '@/hooks/useDisplayCurrency'
 import { withDisplayCurrency } from '@/lib/display-currency'
 import styles from './StockResearchNav.module.css'
@@ -36,15 +37,12 @@ function chosenStillOnItsWay(chosen: { key: string; from: string } | null, activ
   return at >= Math.min(from, to) && at <= Math.max(from, to)
 }
 
-/** Why a tab cannot open while a listing is suspended: every tab would show the same paused view. */
-const PAUSED_REASON = 'Paused for review'
-
 export default function StockResearchNav({ ticker, paused = false }: {
   ticker: string
   /**
-   * A suspended listing: only Overview opens; the other tabs stay visible,
-   * disabled, with their reason in a tooltip (design-system.md, "States": a
-   * control that cannot work yet), so none leads to the same paused view again.
+   * A suspended listing: only Overview opens; the other tabs stay visible and
+   * disabled (design-system.md, "States": a control that cannot work yet), so none
+   * leads to the same paused view again (`PausedResearchTab` carries their reason).
    */
   paused?: boolean
 }) {
@@ -60,7 +58,7 @@ export default function StockResearchNav({ ticker, paused = false }: {
   // rather than when its route arrives. The page itself (aria-current) is still
   // the one on screen until then.
   const [chosen, setChosen] = useState<{ key: string; from: string } | null>(null)
-  // While paused, every tab is the overview's view, so Overview stays selected.
+  // While paused, every tab is the overview's view, so Overview stays selected and current.
   const shownKey = paused ? 'overview' : chosenStillOnItsWay(chosen, activeKey) ? chosen!.key : activeKey
   const placedOnce = useRef(false)
 
@@ -153,16 +151,7 @@ export default function StockResearchNav({ ticker, paused = false }: {
             if (paused && item.key !== 'overview') {
               return (
                 <div key={item.key} className={styles.item} data-active={false} data-disabled="true">
-                  <span
-                    role="link"
-                    aria-disabled="true"
-                    title={PAUSED_REASON}
-                    className={styles.link}
-                    data-paused-tab=""
-                  >
-                    <span className={styles.linkLabel}>{item.label}</span>
-                    <span className="sr-only">, {PAUSED_REASON.toLowerCase()}</span>
-                  </span>
+                  <PausedResearchTab label={item.label} className={styles.link} labelClassName={styles.linkLabel} tipClassName={styles.pausedTip} />
                 </div>
               )
             }
@@ -171,7 +160,7 @@ export default function StockResearchNav({ ticker, paused = false }: {
                 <Link
                   prefetch={false}
                   href={withDisplayCurrency(stockResearchHref(ticker, item), displayCurrency)}
-                  aria-current={activeKey === item.key ? 'page' : undefined}
+                  aria-current={activeKey === item.key || (paused && item.key === 'overview') ? 'page' : undefined}
                   onClick={(event) => choose(event, item.key)}
                   className={styles.link}
                 >

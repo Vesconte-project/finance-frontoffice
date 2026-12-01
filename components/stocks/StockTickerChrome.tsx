@@ -128,7 +128,8 @@ export default function StockTickerChrome({
               dailyMoveAmount={resolved.dailyMoveAmount}
               dailyMovePercent={resolved.dailyMovePercent}
               identityColor={resolved.identityColor}
-              nameAsHeading={isOverview}
+              // While paused every tab is the same view, so the name heads each one.
+              nameAsHeading={isOverview || resolved.pausedSince !== null}
               converted={converted}
               pausedSince={resolved.pausedSince}
               actions={(

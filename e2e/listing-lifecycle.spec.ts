@@ -40,10 +40,19 @@ for (const width of [390, 1366, 1920]) {
     await expect(page.locator('[data-ticker-price]')).toHaveCount(0)
     const nav = page.getByRole('navigation', { name: 'Ticker research' })
     await expect(nav.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '/stocks/QASUSP')
-    const rankings = nav.locator('[data-paused-tab]', { hasText: 'Rankings' })
+    // Overview is the current page on every tab while paused; the name heads each one.
+    await expect(nav.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
+    await expect(page.getByRole('heading', { level: 1, name: 'Qa Suspended Company' })).toBeVisible()
+    const rankings = nav.getByRole('button', { name: 'Rankings' })
     await expect(rankings).toHaveAttribute('aria-disabled', 'true')
-    await expect(rankings).toHaveAttribute('title', 'Paused for review')
+    await expect(rankings).toHaveAccessibleDescription('Paused for review')
     await expect(nav.locator('a[href*="/stocks/QASUSP/"]')).toHaveCount(0)
+    // The reason shows on a press (touch has no hover) and on keyboard focus, and pressing goes nowhere.
+    await rankings.click()
+    await expect(page.locator('[data-paused-tip]')).toHaveText('Paused for review')
+    await expect(page).toHaveURL(/\/stocks\/QASUSP\/rankings$/)
+    await page.keyboard.press('Escape')
+    await expect(page.locator('[data-paused-tip]')).toHaveCount(0)
   })
 }
 
@@ -57,8 +66,13 @@ test('a review still ahead hangs from a dashed line; the header names the pause'
   await expect(page.locator('[data-ticker-paused]')).toContainText(/Paused since [A-Z][a-z]{2} \d{1,2}/)
   // The range control offers shorter ranges only because the history is longer than them.
   const range = page.getByRole('radiogroup', { name: 'Price history range' })
-  await expect(range.getByRole('radio')).toHaveText(['1Y', '5Y', 'Max'])
-  await expect(range.getByRole('radio', { name: 'Max' })).toHaveAttribute('aria-checked', 'true')
+  await expect(range.getByRole('radio')).toHaveText(['1Y', '5Y', 'ALL'])
+  await expect(range.getByRole('radio', { name: 'ALL' })).toHaveAttribute('aria-checked', 'true')
+  // The dashed zone runs from the last session to today on the axis's time scale: thin at ALL, wider at 1Y.
+  const zoneWidth = () => page.locator('[data-chart-paused-tail] rect').evaluate((rect) => rect.getBoundingClientRect().width)
+  const atAll = await zoneWidth()
+  await range.getByRole('radio', { name: '1Y' }).click()
+  await expect.poll(zoneWidth).toBeGreaterThan(atAll * 2)
 })
 
 test('a paused phone header keeps the word, not the day', async ({ page }) => {
@@ -81,7 +95,6 @@ test('a suspended listing with no stored history shows the pause alone', async (
   await page.goto('/stocks/QAPAUSENONE')
   const panel = paused(page).locator('[data-prompt-panel]').first()
   await expect(panel.getByRole('heading', { name: 'Current figures under review' })).toBeVisible()
-  await expect(panel.locator('[data-prompt-description]')).toHaveCount(0)
   await expect(page.locator('[data-research-chapter="price-history"]')).toHaveCount(0)
   await expect(page.locator('[data-pause-timeline]')).toBeVisible()
 })

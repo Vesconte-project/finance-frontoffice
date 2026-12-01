@@ -209,11 +209,11 @@ export default function TemporalLineChart({
   reservedCorner?: { width: number; height: number }
   /**
    * A history that stops (a suspended listing): the line ends at its last session,
-   * marked with a dot, and the plot keeps a short dashed zone after it, named with
-   * `label` ("Paused"), in the dashed language of a missing value. No point is drawn
-   * or invented in it; it only shows that nothing follows.
+   * marked with a dot, and a dashed zone runs from it to `through` (today, a UTC day),
+   * drawn to the axis's time scale and named with `label` ("Paused") above the plot,
+   * in the dashed language of a missing value. No point is drawn or invented in it.
    */
-  pausedTail?: { label: string }
+  pausedTail?: { label: string; through: string }
 }) {
   const [hoverIndex, setHoverIndex] = useState<number | null>(null)
   // A touch reading has no hover to end it, so it stays until a tap elsewhere.
@@ -358,7 +358,8 @@ export default function TemporalLineChart({
         const candles = mode === 'candles'
         // The chart picks its compact drawing from its own width, never the device's.
         const compact = width <= 519
-        const padding = { top: 12, right: 58, bottom: 24, left: 6 }
+        // A paused history names its zone above the plot.
+        const padding = { top: pausedTail ? 26 : 12, right: 58, bottom: 24, left: 6 }
         const innerWidth = Math.max(1, width - padding.left - padding.right)
         const innerHeight = Math.max(1, height - padding.top - padding.bottom)
         const lows = points.map((point) => (candles && typeof point.low === 'number' ? point.low : point.value))
@@ -369,14 +370,19 @@ export default function TemporalLineChart({
         const floor = min - spread * 0.08
         const ceiling = max + spread * 0.08
         const yOf = (value: number) => padding.top + (1 - (value - floor) / (ceiling - floor)) * innerHeight
-        // The paused zone shows a tenth of the plot, never less than its label needs. The
-        // value labels can be wider than the right padding (long currencies), so the zone
-        // starts that much further left and always ends clear of them.
+        // The paused zone is drawn to the axis's time scale: its share of the plot is the
+        // pause's share of the days shown (the line's points are sessions, close to even in
+        // time), at least 12 px so it can be seen. The value labels can be wider than the
+        // right padding (long currencies), so the zone always ends clear of them.
         const valueLabelWidth = pausedTail
           ? Math.max(...twoGridValues(floor, ceiling).map((tick) => formatChartValue(tick, valueFormat, currency).length)) * (compact ? 7.9 : 7.3) + 10
           : 0
-        const tailVisible = pausedTail ? Math.max(60, Math.round(innerWidth * 0.1)) : 0
         const labelOverflow = Math.max(0, valueLabelWidth - (padding.right - 4))
+        const dayOf = (day: string | undefined) => (day ? Date.parse(`${day.slice(0, 10)}T00:00:00Z`) : Number.NaN)
+        const pausedDays = pausedTail ? Math.max(0, (dayOf(pausedTail.through) - dayOf(points.at(-1)?.date)) / 86_400_000) : 0
+        const shownDays = Math.max(1, (dayOf(points.at(-1)?.date) - dayOf(points[0]?.date)) / 86_400_000)
+        const pausedShare = Number.isFinite(pausedDays) ? pausedDays / (shownDays + pausedDays) : 0
+        const tailVisible = pausedTail ? Math.max(12, Math.round((innerWidth - 8 - labelOverflow) * pausedShare)) : 0
         const tail = pausedTail ? Math.min(Math.round(innerWidth * 0.45), tailVisible + 8 + labelOverflow) : 0
         const plotWidth = Math.max(1, innerWidth - tail)
         const tailRight = Math.min(padding.left + plotWidth + 8 + tailVisible, width - 4 - valueLabelWidth)
@@ -509,16 +515,9 @@ export default function TemporalLineChart({
                     rx={3}
                     className={styles.pausedTail}
                   />
-                  {tailRight - (padding.left + plotWidth + 8) >= 44 ? (
-                    <text
-                      x={(padding.left + plotWidth + 8 + tailRight) / 2}
-                      y={padding.top + 18}
-                      textAnchor="middle"
-                      className={styles.pausedLabel}
-                    >
-                      {pausedTail.label}
-                    </text>
-                  ) : null}
+                  <text x={tailRight} y={padding.top - 9} textAnchor="end" className={styles.pausedLabel}>
+                    {pausedTail.label}
+                  </text>
                 </g>
               ) : null}
 

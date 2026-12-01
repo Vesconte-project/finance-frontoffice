@@ -499,17 +499,8 @@ export const STATE_COPY = {
     surface: 'inline',
     statusLabel: 'Paused',
     title: 'Current figures under review',
-    description: 'Price history up to the last session stays available.',
     primary: 'Find a company',
-    where: 'Company page, every tab: a suspended listing, above its price history',
-  },
-  'company.paused.no-history': {
-    status: 'empty',
-    surface: 'inline',
-    statusLabel: 'Paused',
-    title: 'Current figures under review',
-    primary: 'Find a company',
-    where: 'Company page, every tab: a suspended listing with no stored price history',
+    where: 'Company page, every tab: a suspended listing, above the pause and its price history',
   },
   // ── End of the listing lifecycle block ──
 } as const satisfies Record<string, StateCopy>
