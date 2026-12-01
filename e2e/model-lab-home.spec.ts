@@ -55,7 +55,7 @@ test.describe('the home', () => {
     const first = list.locator('a[href^="/models/theses/"]').first()
     await expect(first.getByRole('img', { name: /^\d of 5 checks hold$/ })).toBeVisible()
     await expect(first.getByRole('img', { name: 'Path after costs against the benchmark' })).toBeVisible()
-    await expect(first).toContainText(/[+−]\d+\.\d% vs [+−]\d+\.\d%/)
+    await expect(first).toContainText(/[+−]\d+\.\d%\s*vs [+−]\d+\.\d%/)
     await expect(first.locator('time')).toHaveText(/^[A-Z][a-z]{2} \d{1,2}$/)
     // No lede under the title; one shared footnote at the foot.
     await expect(page.locator('[data-past-data-note]')).toHaveText('Past data only. Not a forecast, not advice.')
@@ -172,7 +172,7 @@ test.describe('admin', () => {
     await preview(page, 'role=admin', 'lab')
     await page.goto('/models/admin?tab=candidates')
     await expect(page.getByText('Approval happens in the backoffice.')).toBeVisible()
-    await expect(page.getByRole('list', { name: 'Readiness' }).first().getByRole('img')).toHaveCount(5)
+    await expect(page.getByRole('list', { name: 'Readiness', exact: true }).first().getByRole('img')).toHaveCount(5)
     await expect(page.getByText(/^(Waiting for approval|Approved|Declined)$/).first()).toBeVisible()
   })
 
