@@ -120,6 +120,15 @@ export const STATE_COPY = {
     primary: 'Close',
     where: 'Company page: Export, when the period has no figures',
   },
+  'alerts.mark-read.failed': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Error',
+    title: 'Alerts weren’t marked read',
+    description: 'They stay unread.',
+    primary: 'Try again',
+    where: '/models/alerts: Mark read or Mark all read, when it fails',
+  },
 
   // Page: the whole route has nothing to show this reader.
   'watchlist.signed-out': {
@@ -182,6 +191,34 @@ export const STATE_COPY = {
     fallback: 'Find a company',
     secondary: 'Open calendar',
     where: '/markets',
+  },
+  'alerts.failed': {
+    status: 'error',
+    surface: 'page',
+    section: 'Alerts',
+    statusLabel: 'Error',
+    title: 'Alerts didn’t load',
+    primary: 'Try again',
+    where: '/models/alerts, when the inbox cannot be read',
+  },
+  'alerts.not-open': {
+    status: 'empty',
+    surface: 'page',
+    section: 'Alerts',
+    statusLabel: 'Not open',
+    title: 'Alerts aren’t open yet',
+    primary: 'Open theses',
+    where: '/models/alerts, when the inbox is not served',
+  },
+  'alerts.new': {
+    status: 'empty',
+    surface: 'page',
+    section: 'Alerts',
+    statusLabel: 'Empty',
+    title: 'No alerts yet',
+    description: 'Watch a tested thesis to hear when its evidence moves.',
+    primary: 'Test a thesis',
+    where: '/models/alerts, on an account with no theses and no panels',
   },
 
   // Inline: one block failed or is gated; the rest of the page works.
@@ -436,6 +473,23 @@ export const STATE_COPY = {
     title: 'No answer saved',
     primary: 'Ask again',
     where: '/dashboard/research/[id]: the answer block of a finished run with no text',
+  },
+  'alerts.empty': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No alerts yet',
+    description: 'They arrive when a thesis or panel you watch changes.',
+    primary: 'Open theses',
+    where: '/models/alerts: the timeline, when the inbox is empty',
+  },
+  'alerts.filtered': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No alerts match',
+    primary: 'Clear filters',
+    where: '/models/alerts: the timeline, when the filters leave nothing',
   },
 } as const satisfies Record<string, StateCopy>
 

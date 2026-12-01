@@ -46,9 +46,10 @@ test('the preview state survives a round trip and ignores anything unknown', () 
   assert.deepEqual(parseFixtureState(undefined), DEFAULT_FIXTURE_STATE)
 })
 
-test('an empty account has no theses and no alerts', async () => {
+test('an empty account has no theses, no panels and no alerts', async () => {
   const source = make({ account: 'empty' })
   assert.equal((await source.listTheses()).length, 0)
+  assert.equal((await source.listPanels()).length, 0)
   assert.equal((await source.listAlerts()).length, 0)
 })
 
@@ -237,6 +238,40 @@ test('alerts can be marked read one at a time or all at once', async () => {
   await source.markAlertsRead('all')
   assert.equal((await source.listAlerts()).filter((a) => !a.read).length, 0)
   assert.equal((await source.viewer()).unreadAlerts, 0)
+})
+
+test('the alert scenarios: a few, a busy two months, none and a failed read', async () => {
+  const DAY = 86_400_000
+  const ageDays = (iso: string) => Math.floor((Date.now() - Date.parse(iso)) / DAY)
+  const some = await make().listAlerts()
+  const many = await make({ alerts: 'many' }).listAlerts()
+  assert.ok(some.length >= 8 && some.length <= 12, `some: ${some.length}`)
+  assert.ok(many.length >= 35, `many: ${many.length}`)
+  assert.ok(many.some((a) => ageDays(a.at) > 30), 'many reaches back further than 30 days')
+  for (const list of [some, many]) {
+    assert.deepEqual([...list].sort((a, b) => b.at.localeCompare(a.at)).map((a) => a.id), list.map((a) => a.id))
+    assert.equal(new Set(list.map((a) => a.id)).size, list.length)
+    assert.ok(new Set(list.filter((a) => a.kind === 'thesis').map((a) => a.sourceId)).size >= 3, 'several theses')
+    for (const a of list) {
+      if (a.before && a.after) assert.equal(a.before.of, a.after.of)
+      if (a.before && a.after) assert.notEqual(a.before.count, a.after.count)
+    }
+  }
+  // The panel never goes past its weekly limit in any seven days.
+  const source = make({ alerts: 'many' })
+  const [panel] = await source.listPanels()
+  const days = many.filter((a) => a.kind === 'panel').map((a) => ageDays(a.at))
+  for (let start = 0; start < 60; start++) {
+    assert.ok(days.filter((d) => d >= start && d <= start + 6).length <= panel.weeklyCap, `days ${start}–${start + 6}`)
+  }
+  // A thesis's newest checks change ends on the count its summary shows.
+  for (const thesis of await source.listTheses()) {
+    const latest = many.find((a) => a.sourceId === thesis.id && a.after)
+    if (latest?.after) assert.equal(latest.after.count, thesis.checksHolding)
+  }
+  assert.equal((await make({ alerts: 'none' }).listAlerts()).length, 0)
+  await assert.rejects(() => make({ alerts: 'fail' }).listAlerts(), (e: unknown) => e instanceof ModelLabError && e.code === 'upstream')
+  assert.equal((await make({ alerts: 'fail' }).viewer()).unreadAlerts, 0)
 })
 
 test('the admin tools are closed to everyone else', async () => {

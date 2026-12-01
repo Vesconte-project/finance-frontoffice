@@ -1,19 +1,72 @@
+import Link from 'next/link'
 import AlertsInbox from '@/components/model-lab/AlertsInbox'
-import Problem from '@/components/model-lab/Problem'
-import { PageTitle } from '@/components/model-lab/ui'
+import ReloadButton from '@/components/model-lab/alerts/ReloadButton'
+import { buttonClass } from '@/components/ui/Button'
+import PromptPanel from '@/components/ui/PromptPanel'
 import { labContext, load } from '@/lib/model-lab/context'
 import { currentTimeMs } from '@/lib/model-lab/time'
+import { stateCopy } from '@/lib/state-copy'
 
+export const metadata = { title: 'Alerts' }
 export const dynamic = 'force-dynamic'
 
 export default async function AlertsPage() {
-  const { source } = await labContext()
-  const alerts = await load(() => source.listAlerts())
-  if (!alerts.ok) return <Problem error={alerts.error} />
+  const { source, viewer } = await labContext()
+  // The theses and panels add their current state beside the alerts; the inbox stands without them.
+  const [alerts, theses, panels] = await Promise.all([load(() => source.listAlerts()), load(() => source.listTheses()), load(() => source.listPanels())])
+
+  if (!alerts.ok) {
+    // An inbox that is not served yet is not a failure.
+    if (alerts.error.code === 'not-found') {
+      const copy = stateCopy('alerts.not-open')
+      return (
+        <PromptPanel
+          surface="page"
+          section={copy.section}
+          status={copy.status}
+          statusLabel={copy.statusLabel}
+          title={copy.title}
+          actions={<Link href="/models" className={buttonClass({ variant: 'secondary' })}>{copy.primary}</Link>}
+        />
+      )
+    }
+    const copy = stateCopy('alerts.failed')
+    return (
+      <PromptPanel
+        surface="page"
+        section={copy.section}
+        status={copy.status}
+        statusLabel={copy.statusLabel}
+        title={copy.title}
+        actions={<ReloadButton>{copy.primary}</ReloadButton>}
+      />
+    )
+  }
+
+  // Nothing to watch yet: no thesis and no panel. A list that failed to load is not "nothing".
+  const nothingWatched = theses.ok && theses.data.length === 0 && (!panels.ok || panels.data.length === 0)
+  if (alerts.data.length === 0 && nothingWatched) {
+    const copy = stateCopy('alerts.new')
+    return (
+      <PromptPanel
+        surface="page"
+        section={copy.section}
+        status={copy.status}
+        statusLabel={copy.statusLabel}
+        title={copy.title}
+        description={copy.description}
+        actions={<Link href="/models/new" className={buttonClass()}>{copy.primary}</Link>}
+      />
+    )
+  }
+
   return (
-    <div className="space-y-6">
-      <PageTitle title="Alerts">What changed in the theses and panels you follow, and why. Alerts describe the evidence. They do not predict anything.</PageTitle>
-      <AlertsInbox alerts={alerts.data} todayIso={new Date(currentTimeMs()).toISOString().slice(0, 10)} />
-    </div>
+    <AlertsInbox
+      alerts={alerts.data}
+      todayDay={new Date(currentTimeMs()).toISOString().slice(0, 10)}
+      theses={theses.ok ? theses.data : null}
+      panels={panels.ok ? panels.data : null}
+      unreadTotal={Number.isFinite(viewer.unreadAlerts) ? viewer.unreadAlerts : null}
+    />
   )
 }
