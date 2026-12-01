@@ -53,32 +53,46 @@ function pageHeading(): HTMLElement | null {
 /**
  * Whether the page's own heading (the company's name, the ranking's title) has
  * scrolled under the bar. Until it has, the place would repeat it, so the bar
- * stays short. A page without a heading counts as scrolled away.
+ * stays short. A page that renders no heading counts as scrolled away.
+ *
+ * Pages replace their heading while they load (a server heading, then the
+ * client's), so the watch follows whichever `main h1` is in the page now: a
+ * detached node reports an empty box, which read as "scrolled away" at the top.
  */
 function useHeadingAway(pathname: string): boolean {
   const [away, setAway] = useState(false)
   useEffect(() => {
-    let observer: IntersectionObserver | null = null
+    let watched: HTMLElement | null = null
     let frame = 0
-    let tries = 0
-    const watch = () => {
+    let noHeading = 0
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.target.isConnected) return
+        setAway(!entry.isIntersecting && entry.boundingClientRect.bottom < BAR_FOOT_PX)
+      },
+      { rootMargin: `-${BAR_FOOT_PX}px 0px 0px 0px` },
+    )
+    const attach = () => {
+      frame = 0
       const heading = pageHeading()
-      if (!heading) {
-        // The new page may not have rendered its heading yet.
-        if (tries++ < 60) frame = window.requestAnimationFrame(watch)
-        else setAway(true)
-        return
-      }
-      observer = new IntersectionObserver(
-        ([entry]) => setAway(!entry.isIntersecting && entry.boundingClientRect.bottom < BAR_FOOT_PX),
-        { rootMargin: `-${BAR_FOOT_PX}px 0px 0px 0px` },
-      )
-      observer.observe(heading)
+      if (heading === watched) return
+      if (watched) observer.unobserve(watched)
+      watched = heading
+      window.clearTimeout(noHeading)
+      if (heading) observer.observe(heading)
+      // Give a loading page a moment to render its heading before counting it as absent.
+      else noHeading = window.setTimeout(() => setAway(true), 1000)
     }
-    watch()
+    const mutations = new MutationObserver(() => {
+      if (!frame) frame = window.requestAnimationFrame(attach)
+    })
+    mutations.observe(document.body, { childList: true, subtree: true })
+    attach()
     return () => {
       window.cancelAnimationFrame(frame)
-      observer?.disconnect()
+      window.clearTimeout(noHeading)
+      mutations.disconnect()
+      observer.disconnect()
     }
   }, [pathname])
   return away

@@ -1776,7 +1776,7 @@ html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-men
      does not have, which clipped the placeholder mid-word. */
   padding-right: 12px;
 }
-html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]) [data-header-search]:not(:focus-within) :is(input)::placeholder {
+html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]) [data-header-search] .site-header__compact-search:not(:focus-within) :is(input)::placeholder {
   color: transparent;
   /* Forced colours override the colour; opacity still hides it under the label. */
   opacity: 0;
@@ -2019,6 +2019,12 @@ html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-men
 html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]) [data-header-search] .site-header__compact-search :is(input) {
   border-color: var(--line-strong);
   background: var(--surface);
+}
+
+/* Folded by the field's focus, the place stays in the tab order: Shift+Tab
+   from the field lands on it, the field loses focus and the place unfolds. */
+html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):has([data-header-search] input:focus) .site-header__context[data-away] {
+  visibility: visible;
 }
 
 /* REVIEW ONLY (round 4): the "omnibox" direction, ?header=omnibox. The place
@@ -2462,9 +2468,6 @@ html[data-header-variant='omnibox'].chrome-scrolled .site-header[data-internal] 
   :is(.site-header__search-field, .dock-search) .ticker-search__trail,
   :is(.site-header__search-field, .dock-search) .ticker-search__source {
     display: none;
-  }
-  :is(.site-header__search-field, .dock-search) .ticker-search__signal {
-    display: inline-flex;
   }
   .site-header__search-cancel {
     flex-shrink: 0;
@@ -4408,20 +4411,27 @@ h1, h2, h3, .marketing-logo-type, .auth-page__brand { font-family: var(--font-di
 }
 .ticker-search__venue + .ticker-search__also::before,
 .ticker-search__venue + .ticker-search__source::before,
-.ticker-search__also + .ticker-search__source::before {
+.ticker-search__also + .ticker-search__source::before,
+.ticker-search__venue + .ticker-search__signal::before,
+.ticker-search__signal + .ticker-search__also::before,
+.ticker-search__signal + .ticker-search__source::before {
   content: '·';
   /* Decoration: screen readers do not hear the dot. */
   content: '·' / '';
   margin-inline: 6px;
 }
-/* F5 (round 4): one cue for a tracked company. Wide rows say it in their chip;
-   phone rows, which drop the chip, show the radar glyph in the venue line. */
+/* One cue for a tracked company, at every width: the radar glyph and the word,
+   quiet, in the venue line (round 4; it was a chip louder than the name). */
 .ticker-search__signal {
-  display: none;
+  display: inline-flex;
   flex-shrink: 0;
   align-items: center;
-  margin-left: 6px;
-  color: var(--text-muted);
+  gap: 4px;
+}
+/* The chips left (readiness, conviction) sit below the name in the hierarchy. */
+.ticker-search__panel .ticker-search__status-chip {
+  font-size: 11px;
+  line-height: 16px;
 }
 .ticker-search__panel .ticker-search__option[data-highlighted='true'] .ticker-search__mark,
 .ticker-search__panel .ticker-search__option:hover .ticker-search__mark {

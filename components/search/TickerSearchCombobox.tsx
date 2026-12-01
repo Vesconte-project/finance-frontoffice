@@ -211,7 +211,7 @@ function sourceChipClass(item: DisplayItem): string {
 function sourceLabel(item: DisplayItem): string | null {
   if (item.readiness && item.readiness.label !== 'Tracked') return item.readiness.label
   if (item.convictionPct !== null) return `${item.convictionPct}%`
-  if (item.hasSignals) return 'Tracked'
+  // Tracking is said once, quietly, in the venue line (renderSuggestion).
   return null
 }
 
@@ -715,10 +715,10 @@ export default function TickerSearchCombobox({
     const displayName = tickerEntityDisplayName(item)
     const mark = tickerMark(item.symbol, item.exchange)
     const optionId = `${listboxId}-option-${item.displaySource}-${item.symbol}`
-    // One cue for a tracked company: the chip says it on wide rows; phone rows
-    // drop the chip and show the radar glyph in the venue line instead (CSS).
+    // One cue for a tracked company, at every width and in every section
+    // (recent rows too): the radar glyph and the word in the venue line.
     const recent = item.displaySource === 'recent'
-    const tracked = item.hasSignals && !recent
+    const tracked = item.hasSignals || item.readiness?.label === 'Tracked'
     return (
       <li key={`${item.displaySource}-${item.symbol}`} role="presentation">
         <button
@@ -753,6 +753,12 @@ export default function TickerSearchCombobox({
             {mark.venue || recent || tracked || otherListings.length ? (
               <span className="ticker-search__meta">
                 {mark.venue ? <span className="ticker-search__venue">{mark.venue}</span> : null}
+                {tracked ? (
+                  <span className="ticker-search__signal">
+                    <Radar className="h-3.5 w-3.5" aria-hidden="true" />
+                    Tracked
+                  </span>
+                ) : null}
                 {otherListings.length ? (
                   <span className="ticker-search__also">Also {otherListings.join(', ')}</span>
                 ) : null}
@@ -760,12 +766,6 @@ export default function TickerSearchCombobox({
                   <span className="ticker-search__source">
                     <History className="h-3.5 w-3.5" aria-hidden="true" />
                     Recent
-                  </span>
-                ) : null}
-                {tracked ? (
-                  <span className="ticker-search__signal">
-                    <Radar className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span className="sr-only">Tracked</span>
                   </span>
                 ) : null}
               </span>

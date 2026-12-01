@@ -9,7 +9,7 @@ const INDEX = {
   generatedAt: '2026-12-01T00:00:00Z',
   items: [
     { symbol: 'QAM', name: 'Quality Assurance Micro Devices, Inc.', exchange: 'NMS', hasSignals: false },
-    { symbol: 'QANV-B.CO', name: 'Qa Nordic Pharma A/S', legal_name: 'QA NORDIC PHARMA A/S', entity_id: 'qa-e1', exchange: 'CPH', hasSignals: false },
+    { symbol: 'QANV-B.CO', name: 'Qa Nordic Pharma A/S', legal_name: 'QA NORDIC PHARMA A/S', entity_id: 'qa-e1', exchange: 'CPH', hasSignals: true },
     { symbol: '990858.SZ', name: 'Qa Yibin Spirits Co.,Ltd.', exchange: 'SHZ', hasSignals: false },
     { symbol: 'QAMP', name: 'QAMP', legal_name: 'Qa Meta Platforms, Inc.', entity_id: 'qa-e2', exchange: 'NMS', hasSignals: false },
     { symbol: 'QAZ.XX', name: 'Qa Unknown Venue Ltd', exchange: 'ZZZ', hasSignals: false },
@@ -23,13 +23,32 @@ async function withIndex(page: Page) {
   )
 }
 
+/* Lenis eases a wheel turn over several frames: wait until the page has moved
+   from where it was and then stopped. */
+async function wheelAndSettle(page: Page, deltaY: number) {
+  const start = await page.evaluate(() => window.scrollY)
+  await page.mouse.wheel(0, deltaY)
+  let last = Number.NaN
+  await expect
+    .poll(
+      async () => {
+        const y = await page.evaluate(() => window.scrollY)
+        const settled = y !== start && y === last
+        last = y
+        return settled
+      },
+      { intervals: [150], timeout: 10_000 },
+    )
+    .toBe(true)
+}
+
 async function scrollIntoCompact(page: Page) {
   await page.mouse.move(400, 400)
-  await page.mouse.wheel(0, 900)
-  await page.waitForTimeout(400)
+  await wheelAndSettle(page, 900)
   // Scrolling back up brings the header back from its scroll-down hiding.
-  await page.mouse.wheel(0, -200)
+  await wheelAndSettle(page, -200)
   await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('chrome-scrolled'))).toBe(true)
+  await expect(page.locator('.site-header')).toBeInViewport()
 }
 
 test.describe('compact header', () => {
@@ -39,7 +58,7 @@ test.describe('compact header', () => {
   test('names the company, its tab and goes back to the top', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await withIndex(page)
-    await page.goto('/stocks/QAM')
+    await page.goto('/stocks/QAM', { waitUntil: 'networkidle' })
     const place = page.locator('.site-header__context')
     await expect(place).toBeHidden()
 
@@ -55,7 +74,11 @@ test.describe('compact header', () => {
   test('the place waits until the page heading has scrolled under the bar', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await withIndex(page)
-    await page.goto('/stocks/QAM')
+    await page.goto('/stocks/QAM', { waitUntil: 'networkidle' })
+    // At the top, after the page has replaced its heading while loading, the
+    // place is not marked as scrolled away.
+    await page.waitForTimeout(1200)
+    await expect(page.locator('.site-header__context')).not.toHaveAttribute('data-away', '')
     await page.mouse.move(400, 400)
     await page.mouse.wheel(0, 60)
     await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('chrome-scrolled'))).toBe(true)
@@ -67,17 +90,29 @@ test.describe('compact header', () => {
   test('keyboard: Tab reaches the place, Enter goes to the top and focus lands on the page heading', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await withIndex(page)
-    await page.goto('/stocks/QAM')
+    await page.goto('/stocks/QAM', { waitUntil: 'networkidle' })
     await scrollIntoCompact(page)
     const place = page.locator('.site-header__context')
     await expect(place).toBeVisible()
     await page.locator('.site-header__brand').focus()
     await page.keyboard.press('Tab')
     await expect(place).toBeFocused()
-    // Focus on the place keeps the bar as it is: the place stays in view.
+    // Focus on the place keeps the bar as it is: the place stays in view, and
+    // the field still reads "Search" (its placeholder stays hidden under the label).
     await page.waitForTimeout(700)
     await expect(place).toBeVisible()
     await expect(place).toBeFocused()
+    const placeholderOpacity = await page
+      .locator('[data-header-search] input')
+      .evaluate((input) => getComputedStyle(input, '::placeholder').opacity)
+    expect(placeholderOpacity).toBe('0')
+    // Tab into the field folds the place; Shift+Tab comes back to it and unfolds it.
+    await page.keyboard.press('Tab')
+    await expect(page.locator('[data-header-search] input')).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(place).toBeFocused()
+    await page.waitForTimeout(700)
+    await expect(place).toBeVisible()
     await page.keyboard.press('Enter')
     await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 5000 }).toBeLessThan(5)
     await expect(page.locator('main h1')).toBeFocused()
@@ -86,7 +121,7 @@ test.describe('compact header', () => {
   test('a company picked from the compact search opens at its top', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await withIndex(page)
-    await page.goto('/stocks/QAM')
+    await page.goto('/stocks/QAM', { waitUntil: 'networkidle' })
     await scrollIntoCompact(page)
     await page.keyboard.press('ControlOrMeta+k')
     await page.keyboard.type('qak')
@@ -99,7 +134,7 @@ test.describe('compact header', () => {
   test('the open search panel takes the header backdrop, and a press on it acts on nothing', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await withIndex(page)
-    await page.goto('/stocks/QAM')
+    await page.goto('/stocks/QAM', { waitUntil: 'networkidle' })
     await scrollIntoCompact(page)
     await page.keyboard.press('ControlOrMeta+k')
     await expect(page.getByRole('listbox', { name: 'Ticker suggestions' })).toBeVisible()
@@ -115,7 +150,7 @@ test.describe('compact header', () => {
     // Short enough for the ranking's title to scroll under the bar.
     await page.setViewportSize({ width: 1440, height: 480 })
     await withIndex(page)
-    await page.goto('/picks/weekly')
+    await page.goto('/picks/weekly', { waitUntil: 'networkidle' })
     await scrollIntoCompact(page)
     await expect(page.locator('.site-header__context')).toHaveAttribute('aria-label', 'This week, back to top')
   })
@@ -123,7 +158,7 @@ test.describe('compact header', () => {
   test('the compact field reads Search, and the shortcut opens it', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await withIndex(page)
-    await page.goto('/stocks/QAM')
+    await page.goto('/stocks/QAM', { waitUntil: 'networkidle' })
     await scrollIntoCompact(page)
     await expect(page.locator('.site-header__search-hint')).toBeVisible()
     await expect(page.locator('.site-header__search-hint-word')).toHaveText('Search')
@@ -145,7 +180,7 @@ test.describe('compact header', () => {
   test('results show the ticker as listed, its venue and the listing name', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await withIndex(page)
-    await page.goto('/stocks/QAM')
+    await page.goto('/stocks/QAM', { waitUntil: 'networkidle' })
     await scrollIntoCompact(page)
     await page.keyboard.press('ControlOrMeta+k')
     await page.keyboard.type('qa')
@@ -176,11 +211,29 @@ test.describe('compact header', () => {
     expect(new Set(lefts).size).toBe(1)
   })
 
+  test('phone: a tracked company says so once, in its venue line, recent rows too', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.addInitScript(() => {
+      try {
+        localStorage.setItem('spy_recent_tickers_v1', JSON.stringify(['QANV-B.CO']))
+      } catch {}
+    })
+    await withIndex(page)
+    await page.goto('/picks/weekly', { waitUntil: 'networkidle' })
+    await scrollIntoCompact(page)
+    await page.locator('.site-header__search-trigger').click()
+    const row = page.getByRole('option', { name: /QANV-B\.CO/ }).first()
+    await expect(row).toBeVisible()
+    await expect(row.locator('.ticker-search__signal')).toBeVisible()
+    await expect(row.locator('.ticker-search__signal')).toHaveText('Tracked')
+    await expect(row.locator('.ticker-search__status-chip')).toHaveCount(0)
+  })
+
   for (const width of [320, 360, 375, 390]) {
     test(`phone ${width}px: the bar fits and search rows keep the plate`, async ({ page }) => {
       await page.setViewportSize({ width, height: 640 })
       await withIndex(page)
-      await page.goto('/picks/weekly')
+      await page.goto('/picks/weekly', { waitUntil: 'networkidle' })
       await scrollIntoCompact(page)
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
       await page.locator('.site-header__search-trigger').click()
@@ -196,7 +249,7 @@ test.describe('compact header', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.setViewportSize({ width: 1440, height: 900 })
     await withIndex(page)
-    await page.goto('/stocks/QAM')
+    await page.goto('/stocks/QAM', { waitUntil: 'networkidle' })
     await scrollIntoCompact(page)
     const transition = await page.locator('.site-header__context').evaluate((node) => getComputedStyle(node).transitionProperty)
     expect(transition).not.toContain('max-width')
