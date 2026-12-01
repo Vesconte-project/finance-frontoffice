@@ -24,6 +24,8 @@ export type ThesisSpec = Readonly<{
   turnover: number
   fading: boolean
   testedDaysAgo: number
+  /** List-level gaps for the `many` account: a field the summary does not carry (home unit). */
+  missing?: Readonly<{ returns?: boolean; sparkline?: boolean; tested?: boolean }>
 }>
 
 const STATE: Readonly<Record<'ok' | 'warn' | 'bad', CheckState>> = { ok: 'holds', warn: 'partly', bad: 'fails' }
@@ -87,6 +89,35 @@ export const THESIS_SPECS: readonly ThesisSpec[] = [
   },
 ]
 
+/* ---------- the `many` account: list-level data, home unit (2026-12-01) ---------- */
+
+const many = (
+  key: string,
+  statement: string,
+  assets: readonly string[],
+  sentence: ThesisSentence,
+  rest: Omit<ThesisSpec, 'key' | 'statement' | 'assets' | 'sentence' | 'robust' | 'turnover' | 'fading'> & Partial<Pick<ThesisSpec, 'fading'>>,
+): ThesisSpec => ({ key, statement, assets, sentence, robust: 9, turnover: 18, fading: false, ...rest })
+
+const S = { universe: 'picks', benchmark: 'market', condition: 'any', gains: [5], losses: [3] } as const
+
+/**
+ * Nine more theses for the `many` account, on top of the three above: twelve in all,
+ * with a long statement, a long stock list, two drafts never tested and two tested
+ * theses whose summary lacks its returns or its path. Synthetic; no market data.
+ */
+export const MANY_THESIS_SPECS: readonly ThesisSpec[] = [
+  many('m-quality', 'High-quality companies with strong balance sheets outperform the market over a month', ['MSFT', 'JNJ', 'PG', 'KO', 'PEP', 'COST', 'V', 'MA', 'ADP', 'ITW', 'MMM', 'HD'], { ...S, who: 'quality', does: 'outperform', horizons: [20] }, { status: 'watching', seed: 71, ex: 2.1, checks: ['ok', 'ok', 'warn', 'ok', 'warn'], testedDaysAgo: 4 }),
+  many('m-growth', 'Fast growers rise over two weeks', ['NVDA', 'AMD', 'AVGO', 'NOW'], { ...S, who: 'growth', does: 'rise', horizons: [10] }, { status: 'tested', seed: 82, ex: 6.4, checks: ['ok', 'ok', 'ok', 'ok', 'ok'], testedDaysAgo: 9 }),
+  many('m-liquid', 'Heavily traded stocks fall less than the market when volatility is high, over a week, after costs and slippage on every position change', ['SPY', 'AAPL', 'TSLA', 'AMZN', 'META'], { ...S, who: 'liquid', does: 'fall-less', condition: 'volatile', horizons: [5] }, { status: 'watching', seed: 93, ex: -0.8, checks: ['warn', 'bad', 'warn', 'ok', 'bad'], testedDaysAgo: 33, fading: true }),
+  many('m-earnings', 'Companies just after earnings keep drifting the way the report pushed them', ['AAPL', 'MSFT', 'GOOGL'], { ...S, who: 'earnings', does: 'outperform', horizons: [10] }, { status: 'tested', seed: 104, ex: 0.6, checks: ['warn', 'warn', 'bad', 'warn', 'warn'], testedDaysAgo: 48 }),
+  many('m-calm', 'Quiet stocks rise in calm markets over a month', ['KO', 'PG', 'CL'], { ...S, who: 'lowvol', does: 'rise', condition: 'calm', horizons: [20] }, { status: 'draft', seed: 115, ex: 0, checks: ['bad', 'bad', 'bad', 'bad', 'bad'], testedDaysAgo: 0 }),
+  many('m-pullback', 'Recent winners recover after a pullback within a week', ['NVDA', 'META'], { ...S, who: 'momentum', does: 'rise', condition: 'pullback', horizons: [5] }, { status: 'draft', seed: 126, ex: 0, checks: ['bad', 'bad', 'bad', 'bad', 'bad'], testedDaysAgo: 0 }),
+  many('m-value-eu', 'Cheap, profitable companies outperform big tech over a month', ['SAP', 'ASML', 'NOVO'], { ...S, who: 'value', does: 'outperform', benchmark: 'big-tech', horizons: [20] }, { status: 'tested', seed: 137, ex: -4.2, checks: ['bad', 'warn', 'bad', 'bad', 'warn'], testedDaysAgo: 16, missing: { returns: true } }),
+  many('m-falling', 'Quiet stocks fall less than the market when it is falling, over two weeks', ['KO', 'PG', 'JNJ', 'PEP', 'WMT'], { ...S, who: 'lowvol', does: 'fall-less', condition: 'falling', horizons: [10] }, { status: 'watching', seed: 148, ex: 3.0, checks: ['ok', 'ok', 'ok', 'warn', 'ok'], testedDaysAgo: 3, missing: { sparkline: true } }),
+  many('m-winners-big', 'Recent winners outperform the rest of my list over two weeks', ['AAPL', 'MSFT', 'NVDA', 'GOOGL', 'AMZN', 'META', 'TSLA', 'AVGO'], { ...S, who: 'momentum', does: 'outperform', benchmark: 'peers', horizons: [10] }, { status: 'tested', seed: 159, ex: 1.2, checks: ['ok', 'warn', 'warn', 'bad', 'ok'], testedDaysAgo: 62, missing: { tested: true } }),
+]
+
 export function specId(key: string): string {
   return fixtureId(`thesis:${key}`)
 }
@@ -127,18 +158,21 @@ function build(spec: ThesisSpec): Built {
 export function summaryOf(spec: ThesisSpec, sharedAt: string | null): ThesisSummary {
   const b = build(spec)
   const st = stats(b.strategy)
+  // A draft was never tested: no date, no returns, no path, no check holding.
+  const draft = spec.status === 'draft'
+  const gap = spec.missing ?? {}
   return {
     id: specId(spec.key),
     statement: spec.statement,
     sentence: spec.sentence,
     assets: spec.assets,
     status: spec.status,
-    checksHolding: b.holding,
+    checksHolding: draft ? 0 : b.holding,
     checksTotal: 5,
-    testedAt: isoDaysAgo(spec.testedDaysAgo),
-    returnAfterCosts: st.ret,
-    benchmarkReturn: BENCH_STATS.ret,
-    sparkline: { thesis: downsample(b.strategy), benchmark: downsample(BENCH) },
+    testedAt: draft || gap.tested ? null : isoDaysAgo(spec.testedDaysAgo),
+    returnAfterCosts: draft || gap.returns ? null : st.ret,
+    benchmarkReturn: draft || gap.returns ? null : BENCH_STATS.ret,
+    sparkline: draft || gap.sparkline ? null : { thesis: downsample(b.strategy), benchmark: downsample(BENCH) },
     sharedAt,
   }
 }

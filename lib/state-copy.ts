@@ -689,6 +689,49 @@ export const STATE_COPY = {
     primary: 'Try again',
     where: '/models/**: one block, any other failed read',
   },
+  // The home unit's screens: /models, /models/compare, /models/admin.
+  'lab.home.filtered': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No theses match',
+    primary: 'Clear filters',
+    where: '/models: the list, when the search, checks or status filter leaves nothing',
+  },
+  'lab.home.alerts.failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'Alerts didn’t load',
+    primary: 'Try again',
+    where: '/models: the "Since you last looked" column, when the inbox read fails (not when it is not served)',
+  },
+  'lab.compare.too-few': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'Two tested theses needed',
+    primary: 'Test a thesis',
+    where: '/models/compare: the picker, with fewer than two tested theses',
+  },
+  'lab.admin.shared.empty': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'Nothing shared yet',
+    description: 'Share one of your theses from its page.',
+    primary: 'Open theses',
+    where: '/models/admin, Shared models: no admin has shared a thesis',
+  },
+  'lab.admin.candidates.empty': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No candidates yet',
+    description: 'Select one from the shared models.',
+    primary: 'Open shared models',
+    where: '/models/admin, Candidates: no admin has selected a candidate',
+  },
   // ---------- end of lab.* (home unit) ----------
 } as const satisfies Record<string, StateCopy>
 

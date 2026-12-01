@@ -1,33 +1,64 @@
 import Link from 'next/link'
+import { ArrowRight } from 'lucide-react'
 import type { AlertItem } from '@/lib/model-lab/contract'
-import { CountDots, ToneMark } from './alerts/marks'
-import { Section } from './ui'
+import { formatDay } from '@/lib/format-date'
+import { CountDots, SourceIcon, ToneMark, toneLabel } from './alerts/marks'
 
 export function alertHref(a: AlertItem): string {
   return a.kind === 'panel' ? `/models/panels/${a.sourceId}` : `/models/theses/${a.sourceId}${a.title.startsWith('Checks that hold') ? '?tab=watching' : ''}`
 }
 
-export default function AlertsFeed({ alerts }: { alerts: readonly AlertItem[] }) {
-  const top = alerts.slice(0, 4)
+const SHOWN = 4
+const PHONE = 2
+
+/**
+ * What changed since the reader last looked: the newest unread alerts, in the
+ * inbox's own marks (tone in ink shapes, counts as dots before and after), each
+ * opening its thesis or panel; the header names the whole unread count and opens the
+ * inbox. Nothing unread draws nothing (the Lab navigation shows no count then).
+ */
+export default function AlertsFeed({ alerts, unread }: { alerts: readonly AlertItem[]; unread: number }) {
+  const top = alerts.filter((a) => !a.read).slice(0, SHOWN)
   if (!top.length) return null
   return (
-    <Section title="Since you last looked" aside={<Link href="/models/alerts" className="text-[var(--color-accent)] underline underline-offset-2">All alerts</Link>}>
+    <section aria-labelledby="since-heading" className="rounded-md border border-[var(--line)] bg-[var(--surface)]">
+      <div className="flex items-baseline justify-between gap-3 border-b border-[var(--line)] px-4 py-3">
+        <h2 id="since-heading" className="text-card-title text-content-primary">Since you last looked</h2>
+        <Link href="/models/alerts" className="inline-flex min-h-6 items-center text-label-sm text-[var(--color-accent)] underline underline-offset-2">
+          {unread > 0 ? `${unread} unread` : 'All alerts'}
+        </Link>
+      </div>
       <ul className="divide-y divide-[var(--line)]">
-        {top.map((a) => (
-          <li key={a.id} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
-            <ToneMark tone={a.tone} className="mt-0.5" />
-            <div className="min-w-0 flex-1 space-y-1">
-              <p className="text-body-sm font-medium text-content-primary">{a.title}</p>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-content-muted">
-                <span>{a.source}</span>
-                {a.after ? <CountDots before={a.before} after={a.after} noun={a.kind === 'panel' ? 'models agree' : 'checks hold'} /> : null}
-              </div>
-              <p className="text-body-sm text-content-muted">{a.why}</p>
-            </div>
-            <Link href={alertHref(a)} className="shrink-0 text-label-sm text-[var(--color-accent)] underline underline-offset-2">Open</Link>
-          </li>
-        ))}
+        {top.map((a, i) => {
+          const day = formatDay(a.at)
+          return (
+            // On a narrow screen the feed sits above the list: two alerts, the rest one tap away.
+            <li key={a.id} className={i >= PHONE ? 'max-lg:hidden' : undefined}>
+              <Link href={alertHref(a)} className="group grid grid-cols-[22px_minmax(0,1fr)_auto] gap-x-3 px-4 py-3 hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)]">
+                <ToneMark tone={a.tone} />
+                <span className="min-w-0 space-y-1">
+                  <span className="block text-body-sm font-medium leading-snug text-content-primary">
+                    <span className="sr-only">{toneLabel(a.tone)}: </span>
+                    {a.title}
+                  </span>
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-content-muted">
+                    <span className="inline-flex min-w-0 items-center gap-1.5">
+                      <SourceIcon kind={a.kind} />
+                      <span className="sr-only">{a.kind === 'panel' ? 'Panel' : 'Thesis'} </span>
+                      <span className="truncate">{a.source}</span>
+                    </span>
+                    {a.after ? <CountDots before={a.before} after={a.after} noun={a.kind === 'panel' ? 'models agree' : 'checks hold'} /> : null}
+                  </span>
+                </span>
+                <span className="flex flex-col items-end justify-between gap-1 text-caption text-content-muted">
+                  {day ? <time dateTime={a.at} className="font-mono tabular-nums">{day}</time> : null}
+                  <ArrowRight aria-hidden="true" className="h-3.5 w-3.5 text-content-muted group-hover:text-content-primary" />
+                </span>
+              </Link>
+            </li>
+          )
+        })}
       </ul>
-    </Section>
+    </section>
   )
 }
