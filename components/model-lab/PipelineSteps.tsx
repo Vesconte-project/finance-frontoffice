@@ -12,12 +12,13 @@ export default function PipelineSteps({ view }: { view: PipelineView }) {
         <p className="text-caption text-content-muted"><span className="font-mono tabular-nums text-content-primary">{view.steps.length}</span> stages · <span className="font-mono tabular-nums text-content-primary">{reused}</span> reused</p>
       </div>
       <ol className={styles.rail}>
-        {view.steps.map((s) => (
+        {view.steps.map((s, i) => (
+          // Numbered by the order served: `index` has no stated base, and the panel's starts at 1.
           <li key={s.index} className={styles.step} data-reused={s.reused ? '' : undefined}>
-            <span className={styles.stepIndex} aria-hidden="true">{s.index + 1}</span>
+            <span className={styles.stepIndex} aria-hidden="true">{i + 1}</span>
             <div className="min-w-0 rounded-md border border-[var(--line)] bg-[var(--surface)] px-4 py-3">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <h3 className="text-card-title text-content-primary"><span className="sr-only">Stage {s.index + 1}: </span>{s.title}</h3>
+                <h3 className="text-card-title text-content-primary"><span className="sr-only">Stage {i + 1}: </span>{s.title}</h3>
                 <p className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-content-muted">
                   <span>{s.owner}</span>
                   {s.reused ? <Tag className="h-5 font-sans">Reused</Tag> : null}
@@ -29,7 +30,7 @@ export default function PipelineSteps({ view }: { view: PipelineView }) {
                 <ul className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2">
                   {s.members.map((m) => (
                     <li key={m.id} className="text-caption text-content-muted">
-                      <span className="text-content-primary">{m.name}</span> · {m.how}{m.note ? ` · ${m.note}` : ''} <span className="font-mono">{m.id}</span>
+                      <span className="text-content-primary">{m.name}</span> · {m.how}{m.note ? ` · ${m.note}` : ''} · <span className="font-mono">{m.id}</span>
                     </li>
                   ))}
                 </ul>
