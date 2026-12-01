@@ -48,7 +48,8 @@ for (const width of [390, 1366, 1920]) {
     await expect(rankings).toHaveAccessibleDescription('Paused for review')
     await expect(nav.locator('a[href*="/stocks/QASUSP/"]')).toHaveCount(0)
     // The reason shows on a press (touch has no hover) and on keyboard focus, and pressing goes nowhere.
-    await rankings.click()
+    // aria-disabled, so Playwright's actionability check refuses it; a reader's press still lands.
+    await rankings.click({ force: true })
     await expect(page.locator('[data-paused-tip]')).toHaveText('Paused for review')
     await expect(page).toHaveURL(/\/stocks\/QASUSP\/rankings$/)
     await page.keyboard.press('Escape')
