@@ -9,6 +9,17 @@
 
 const FIXTURE_TICKERS = {
   QASUSP: { name: 'Qa Suspended Company', price: 42, change: 0, changePercent: 0, marketCapText: '$1B' },
+  // Suspended listings whose dates move with the clock, so the review stays ahead
+  // (pauseFixtureDates). FAIL's history does not load; NONE has no stored history.
+  QAPAUSE: { name: 'Qa Paused Pharma A/S', price: 642.1, change: 0, changePercent: 0, marketCapText: 'DKK 2.1T', exchange: 'CPH', currency: 'DKK' },
+  QAPAUSEFAIL: { name: 'Qa Paused History Failed Inc.', price: 42, change: 0, changePercent: 0, marketCapText: '$1B' },
+  QAPAUSENONE: { name: 'Qa Paused No History Inc.', price: 42, change: 0, changePercent: 0, marketCapText: '$1B' },
+  // Listings that are not tracked any more (registry inactive, removed): history only.
+  // ENDED's history stops on ENDED_LAST_SESSION; REMOVED has none stored.
+  QAENDED: { name: 'Qa Retired Holdings Inc.', price: 18.4, change: 0, changePercent: 0, marketCapText: '$310M' },
+  QAREMOVED: { name: 'Qa Removed Listing Corp.', price: 7.2, change: 0, changePercent: 0, marketCapText: '$90M' },
+  // Limited coverage: a long price history, two of five dimensions scored, no fundamentals.
+  QAPART: { name: 'Qa Partial Coverage Ltd.', price: 23.9, change: 0.31, changePercent: 1.31, marketCapText: '$2.4B' },
   QAHIST: {name:'Qa Full Price History Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
   QANEW: {name:'Qa Newly Listed Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
   QA30: {name:'Qa Thirty Five Years Inc.',price:40,change:0,changePercent:0,marketCapText:'$1B'},
@@ -48,6 +59,50 @@ function modelCaptureTime() {
   return day
 }
 
+const PAUSED_FIXTURES = ['QAPAUSE', 'QAPAUSEFAIL', 'QAPAUSENONE']
+
+/** True for the fixture listings that are suspended. */
+export function isSuspendedFixture(ticker) {
+  return ticker === 'QASUSP' || PAUSED_FIXTURES.includes(ticker)
+}
+
+/**
+ * Dates for the moving suspended fixtures: the last session two weekdays before
+ * the pause, the pause 20 days ago and the review 10 days ahead, all UTC.
+ */
+export function pauseFixtureDates() {
+  const day = (offset) => {
+    const date = new Date()
+    date.setUTCHours(12, 0, 0, 0)
+    date.setUTCDate(date.getUTCDate() + offset)
+    return date
+  }
+  const suspendedAt = day(-20)
+  const lastSession = new Date(suspendedAt)
+  let weekdays = 0
+  while (weekdays < 2) {
+    lastSession.setUTCDate(lastSession.getUTCDate() - 1)
+    if (![0, 6].includes(lastSession.getUTCDay())) weekdays += 1
+  }
+  return { lastSession, suspendedAt, reviewBy: day(10) }
+}
+
+/** QAENDED's last session (a Friday), long before the clock: it is not refreshed. */
+export const ENDED_LAST_SESSION = '2026-07-31'
+
+function suspensionFields(ticker) {
+  if (ticker === 'QAENDED') return { lifecycle_state: 'inactive', suspension_reason: null, suspended_at: null, review_by: null }
+  if (ticker === 'QAREMOVED') return { lifecycle_state: 'removed', suspension_reason: null, suspended_at: null, review_by: null }
+  if (ticker === 'QASUSP') {
+    return { lifecycle_state: 'suspended', suspension_reason: 'invalid_source_data', suspended_at: '2026-09-23T12:00:00Z', review_by: '2026-11-12T12:00:00Z' }
+  }
+  if (PAUSED_FIXTURES.includes(ticker)) {
+    const { suspendedAt, reviewBy } = pauseFixtureDates()
+    return { lifecycle_state: 'suspended', suspension_reason: 'provider_unavailable', suspended_at: suspendedAt.toISOString(), review_by: reviewBy.toISOString() }
+  }
+  return { lifecycle_state: 'active', suspension_reason: null, suspended_at: null, review_by: null }
+}
+
 /** The listing currency of a fixture ticker. */
 export function fixtureCurrency(ticker) {
   return FIXTURE_TICKERS[ticker]?.currency ?? 'USD'
@@ -67,7 +122,10 @@ function closes(ticker, periodDays) {
   const days = ticker === 'QANEW' ? Math.min(requestedDays, 120) : requestedDays
   const rows = []
   for (let offset = days; offset >= 0; offset -= 1) {
-    const time = (['QA30', 'QANEW', 'QAHIST'].includes(ticker) ? modelCaptureTime().getTime() : LAST_DATE) - offset * DAY_MS
+    const end = ['QA30', 'QANEW', 'QAHIST'].includes(ticker) ? modelCaptureTime().getTime()
+      : PAUSED_FIXTURES.includes(ticker) ? pauseFixtureDates().lastSession.getTime()
+        : ticker === 'QAENDED' ? Date.parse(`${ENDED_LAST_SESSION}T00:00:00Z`) : LAST_DATE
+    const time = end - offset * DAY_MS
     const weekday = new Date(time).getUTCDay()
     if (weekday === 0 || weekday === 6) continue
     const wave = Math.sin(offset / 9) * 0.04 + Math.sin(offset / 37) * 0.07
@@ -138,6 +196,20 @@ export function tickerTechnicalSeriesFixture(ticker, { ready = false } = {}) {
   }
 }
 
+/**
+ * The coverage's price span. The short and the not-tracked fixtures report their own
+ * history's first and last day, so the page's dates agree with the chart; the others
+ * keep the long default. REMOVED has no stored prices.
+ */
+function coverageDates(ticker, asOfDate) {
+  if (ticker === 'QAREMOVED') return { priceRows: 0, firstPriceDate: null, lastPriceDate: null }
+  if (['QANEW', 'QAENDED'].includes(ticker)) {
+    const rows = closes(ticker, 0)
+    return { priceRows: rows.length, firstPriceDate: rows[0].date, lastPriceDate: rows.at(-1).date }
+  }
+  return { priceRows: 2500, firstPriceDate: '2016-09-30', lastPriceDate: asOfDate }
+}
+
 export function tickerSummaryFixture(ticker) {
   const fixture = FIXTURE_TICKERS[ticker]
   const asOf = (ticker==='QA30'?modelCaptureTime():new Date(LAST_DATE)).toISOString()
@@ -154,10 +226,7 @@ export function tickerSummaryFixture(ticker) {
   } : null
   return {
     ticker, analystConsensus,
-    lifecycle_state: ticker === 'QASUSP' ? 'suspended' : 'active',
-    suspension_reason: ticker === 'QASUSP' ? 'invalid_source_data' : null,
-    suspended_at: ticker === 'QASUSP' ? '2026-09-23T12:00:00Z' : null,
-    review_by: ticker === 'QASUSP' ? '2026-11-12T12:00:00Z' : null,
+    ...suspensionFields(ticker),
     lifecycle_revision: 'synthetic-lifecycle-revision',
     asset: { assetType: 'equity', currency: fixtureCurrency(ticker), exchange: fixture.exchange ?? 'NASDAQ', exchangeMic: null, region: fixture.currency === 'KRW' ? 'KR' : 'US' },
     quote: {
@@ -185,11 +254,9 @@ export function tickerSummaryFixture(ticker) {
     coverage: {
       ticker,
       hasMarketData: true,
-      hasPrices: true,
-      priceRows: 2500,
+      hasPrices: ticker !== 'QAREMOVED',
+      ...coverageDates(ticker, asOfDate),
       technicalRows: null,
-      firstPriceDate: '2016-09-30',
-      lastPriceDate: asOfDate,
       hasTechnicals: false,
       hasFundamentals: false,
       hasEarnings: true,
@@ -229,7 +296,34 @@ export function tickerSummaryFixture(ticker) {
       profile: [], portfolio: [], distributions: [], risk: [],
     } } : {}),
     componentMissingInputs: [],
+    ...(ticker === 'QAPART' ? { scorecard: partialScorecardFixture() } : {}),
+    // A newly listed company's score is not built yet (as in e2e/fixtures/personal.mjs).
+    ...(ticker === 'QANEW' ? { scorecard: pendingScorecardFixture() } : {}),
     ...listingsFixture(ticker),
+  }
+}
+
+const SCORE_LABELS = { value: 'Value', potential: 'Potential', health: 'Health', income: 'Income', momentum: 'Momentum' }
+
+function pendingScorecardFixture() {
+  return {
+    asOf: null, readiness: 'pending_build', buildStatus: 'pending_build', missingInputs: [], buildReadiness: 'unknown', buildMissingInputs: [],
+    hasPrices: true, hasTechnicals: false, hasScorecard: false,
+    overall: { score: null, grade: '', label: 'Pending' },
+    axes: Object.entries(SCORE_LABELS).map(([key, label]) => ({ key, label, score: null, available: false })),
+  }
+}
+
+/** Limited coverage: a materialized scorecard with two of its five dimensions observed. */
+function partialScorecardFixture() {
+  const scores = { value: 57, potential: null, health: null, income: null, momentum: 44 }
+  const labels = SCORE_LABELS
+  return {
+    asOf: '2026-11-27', readiness: 'scorecard_ready', buildStatus: 'scorecard_ready', materializationReadiness: 'scorecard_ready',
+    buildReadiness: 'partial', buildMissingInputs: ['fundamentals', 'latest_fundamentals'], missingInputs: [],
+    hasPrices: true, hasTechnicals: true, hasScorecard: true,
+    overall: { score: 51, grade: 'C+', label: 'Mixed' },
+    axes: Object.entries(scores).map(([key, score]) => ({ key, label: labels[key], score, available: score !== null })),
   }
 }
 

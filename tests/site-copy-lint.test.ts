@@ -221,7 +221,11 @@ test('status labels: Being built for a whole unpublished route or tab, Empty for
   for (const [id, entry] of entries) {
     assert.notEqual(entry.statusLabel, 'No data', id)
     if (entry.statusLabel === 'Being built') assert.ok(entry.status === 'empty' && id.endsWith('.unpublished'), `${id}: Being built is only for an unpublished route or tab`)
-    if (entry.status === 'empty' && !id.endsWith('.unpublished')) assert.equal(entry.statusLabel, 'Empty', id)
+    // A suspended listing is not empty: its current figures are paused (design-system.md, "States").
+    if (entry.statusLabel === 'Paused') assert.ok(entry.status === 'empty' && id.startsWith('company.paused'), `${id}: Paused is only for a suspended listing`)
+    // Nor is a listing that is not tracked any more: its history stays readable.
+    else if (entry.statusLabel === 'Not tracked') assert.ok(entry.status === 'empty' && id === 'company.ended', `${id}: Not tracked is only for a listing no longer updated`)
+    else if (entry.status === 'empty' && !id.endsWith('.unpublished')) assert.equal(entry.statusLabel, 'Empty', id)
   }
 })
 

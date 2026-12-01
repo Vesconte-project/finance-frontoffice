@@ -45,6 +45,9 @@ import StatePrompt from '@/components/ui/StatePrompt'
 import RetryButton from '@/components/ui/RetryButton'
 import { buttonClass } from '@/components/ui/Button'
 import { formatDay as formatCurrentYearDay, formatFullDay } from '@/lib/format-date'
+import MissingValue from '@/components/ui/MissingValue'
+import { MISSING_REASON } from '@/lib/missing-value'
+import { rangesForHistory, shortHistoryStart } from '@/lib/listing-lifecycle'
 
 // The expanded chart's code loads only when a reader opens it.
 const ExpandedChartDialog = dynamic(() => import('./ExpandedChartDialog'), { ssr: false })
@@ -138,9 +141,11 @@ function formatCompactPercent(value: number): string {
 
 function scorecardReadinessMessage(scorecard: Scorecard): string | null {
   if (hasUsableMaterializedScorecard(scorecard)) return null
-  if (scorecard.readiness === 'pending_build') return 'Being built'
   if (scorecard.readiness === 'unavailable_missing_inputs') return 'Partial coverage'
-  return 'Unavailable'
+  // The score could not be read: nobody knows it, which is not "not scored".
+  if (scorecard.readiness === 'error') return MISSING_REASON.notKnown
+  // Pending or not tracked for this company: the score is missing, not a feature being built.
+  return MISSING_REASON.notScored
 }
 
 function actionTone(action: TechnicalAction): string {
@@ -532,7 +537,14 @@ export default function StockOverviewClient({
   const fullState = fullHistoryState(fullHistory, currentHistory?.failed ?? false)
   const fullLoaded = fullState === 'loaded' && fullHistory !== null
   // Reported prices only: the technical read never uses the display-currency bars.
-  const ohlcData = fullLoaded ? fullHistory.rows : dailyOhlcData
+  // The complete history as served (weekly over long spans): the expanded chart's own source.
+  const completeOhlcData = fullLoaded ? fullHistory.rows : dailyOhlcData
+  // A newly listed company: the last year of daily prices already holds its whole history,
+  // so the hero chart and the technical readings keep those daily bars rather than the
+  // complete history's weekly ones (docs/operations/listing-lifecycle.md, "Newly listed").
+  const dailyIsWholeHistory = dailyResolution === 'daily'
+    && shortHistoryStart(dailyOhlcData[0]?.date ?? null, dailyOhlcData.at(-1)?.date ?? null) !== null
+  const ohlcData = dailyIsWholeHistory ? dailyOhlcData : completeOhlcData
   const fullResolution: MarketResolution = fullLoaded ? fullHistory.resolution ?? null : dailyResolution
   const historicalChartState: HistoricalChartState = fullLoaded ? 'loaded' : firstChartState
   // The display-currency bars: undefined while loading, null when the conversion failed.
@@ -551,6 +563,18 @@ export default function StockOverviewClient({
   const displayBars = displaySeries?.full ?? null
   const dailyDisplayBars = displaySeries?.daily ?? null
   const [heroTimeframe, setHeroTimeframe] = useState<ChartTimeframe>('1Y')
+  // A newly listed company (a history shorter than a year): the ranges that would draw
+  // the same line as ALL are not offered, and ALL stands in for the default 1Y
+  // (docs/operations/listing-lifecycle.md). Before the complete history arrives this
+  // reads the last year, which is the whole history when the history is short.
+  const historyFirst = ohlcData[0]?.date ?? null
+  const historyLast = ohlcData.at(-1)?.date ?? null
+  const heroRanges = useMemo(
+    () => rangesForHistory(HERO_TIMEFRAMES, { first: historyFirst, last: historyLast, sessions: ohlcData.length }),
+    [historyFirst, historyLast, ohlcData.length],
+  )
+  const heroRange: ChartTimeframe = heroRanges.includes(heroTimeframe) ? heroTimeframe : 'ALL'
+  const historySince = shortHistoryStart(historyFirst, historyLast)
   const [signalTimeframe, setSignalTimeframe] = useState<TechnicalTimeframe>('1D')
   const [selectedAxis, setSelectedAxis] = useState<ScorecardAxis['key'] | null>(null)
   const [chartExpanded, setChartExpanded] = useState(false)
@@ -560,7 +584,7 @@ export default function StockOverviewClient({
   const [heroMeasuring, setHeroMeasuring] = useState(false)
   const expandButtonRef = useRef<HTMLButtonElement>(null)
   // The expanded chart offers ALL: it opens only over the loaded complete history.
-  const canExpandChart = historicalChartState === 'loaded' && canExpandHistory(fullState, ohlcData.length)
+  const canExpandChart = historicalChartState === 'loaded' && canExpandHistory(fullState, completeOhlcData.length)
   const scorecardMessage = scorecardReadinessMessage(scorecard)
 
   // The chart in the display currency: chosen once, in the header, for the whole page.
@@ -583,18 +607,20 @@ export default function StockOverviewClient({
   const showConverted = Boolean(displayCurrency) && convertedSeries !== null
   // Every day of the visible range, with or without a conversion; days without one are left out of the line.
   const convertedRange = useMemo(
-    () => (showConverted && convertedSeries ? filterChartData(convertedSeries, heroTimeframe) : []),
-    [showConverted, convertedSeries, heroTimeframe],
+    () => (showConverted && convertedSeries ? filterChartData(convertedSeries, heroRange) : []),
+    [showConverted, convertedSeries, heroRange],
   )
   const decomposition = useMemo(() => currencyDecomposition(convertedRange), [convertedRange])
 
   // Use one currency for both resolutions, including after a failed conversion.
   const { full: fullChartBars, recent: recentChartBars, converted: barsConverted } = chartCurrencySeries(
-    ohlcData, dailyOhlcData,
+    completeOhlcData, dailyOhlcData,
     displayCurrency && convertedState !== 'error' ? displayBars : null,
     displayCurrency && convertedState !== 'error' ? dailyDisplayBars : null,
   )
-  const chartBars = barsForRange(heroTimeframe, fullChartBars, recentChartBars, dailyResolution)
+  const chartBars = dailyIsWholeHistory && recentChartBars.length > 0
+    ? recentChartBars
+    : barsForRange(heroRange, fullChartBars, recentChartBars, dailyResolution)
   const chartCurrency = barsConverted && displayCurrency ? displayCurrency : currency
   const chartConversion: ConversionState = !displayCurrency
     ? 'none'
@@ -602,16 +628,17 @@ export default function StockOverviewClient({
       : barsConverted ? 'loaded'
         : displaySeries === undefined ? 'loading' : 'error'
   const currencyNotice = conversionNotice(chartConversion, displayCurrency, isoCurrency(currency) ?? currency)
-  const historyNotice = historicalChartState === 'loaded' ? longRangeNotice(fullState, heroTimeframe) : null
-  const technicalNotice = technicalBaseNotice(fullState, signalTimeframe)
+  // The last year is the whole history of a newly listed company: nothing more is on its way.
+  const historyNotice = historicalChartState === 'loaded' && !dailyIsWholeHistory ? longRangeNotice(fullState, heroRange) : null
+  const technicalNotice = dailyIsWholeHistory ? null : technicalBaseNotice(fullState, signalTimeframe)
   const showCandles = chartKind === 'candles' && canExpandChart
   const heroPoints = useMemo<TemporalLinePoint[]>(
-    () => filterChartData(chartBars, heroTimeframe).map((bar) => ({
+    () => filterChartData(chartBars, heroRange).map((bar) => ({
       date: bar.date,
       value: bar.close,
       ...(showCandles ? { open: bar.open, high: bar.high, low: bar.low } : {}),
     })),
-    [showCandles, chartBars, heroTimeframe],
+    [showCandles, chartBars, heroRange],
   )
   const technicalSummary = useMemo(
     () => buildTechnicalSummary(ohlcData, signalTimeframe),
@@ -635,7 +662,7 @@ export default function StockOverviewClient({
   const researchVerdicts = [
     {
       label: `Technical · ${signalTimeframe}`,
-      value: hasTechnicalData ? technicalSummary.gauges.summary.verdict : 'Not enough price history',
+      value: hasTechnicalData ? technicalSummary.gauges.summary.verdict : null,
       tone: hasTechnicalData ? actionTone(technicalSummary.gauges.summary.verdictAction) : undefined,
       detail: hasTechnicalData ? `${Math.round(technicalSummary.gauges.summary.position)}/100` : null,
     },
@@ -644,6 +671,8 @@ export default function StockOverviewClient({
     ? formatCurrentYearDay(nextEarnings.date)
     : null
   const referenceFacts = [
+    // A newly listed company: when its prices start, so a short line reads as a short history.
+    historySince ? { label: 'Prices since', value: formatFullDay(historySince) } : null,
     marketCap ? { label: 'Market cap', value: marketCap } : null,
     nextEarningsReference
       ? { label: 'Next earnings', value: nextEarningsReference }
@@ -693,7 +722,7 @@ export default function StockOverviewClient({
             {keyReadings.map((reading) => (
               <div key={reading.label}>
                 <dt>{reading.label}</dt>
-                <dd data-tone={reading.tone}>{reading.value ?? 'Not enough history'}</dd>
+                <dd data-tone={reading.tone}>{reading.value ?? <MissingValue reason={MISSING_REASON.notCalculated} subject={reading.label} detail="Not enough price history" />}</dd>
               </div>
             ))}
           </dl>
@@ -712,7 +741,14 @@ export default function StockOverviewClient({
           ))}
         </div>
       ) : (
-        <div className={styles.inlineDataState}><span>Technicals</span><strong>Not enough price history</strong></div>
+        <StatePrompt
+          id="company.technicals.short"
+          actions={(copy) => (
+            <Link prefetch={false} href={`/stocks/${encodeURIComponent(ticker)}/fundamentals`} className={buttonClass({ variant: 'primary', size: 'sm' })}>
+              {copy.primary}
+            </Link>
+          )}
+        />
       )}
     </ResearchChapter>
   )
@@ -848,7 +884,7 @@ export default function StockOverviewClient({
                     fullResolution={fullResolution}
                     dailyListingBars={dailyOhlcData}
                     listingCurrency={isoCurrency(currency) ?? currency}
-                    listingBars={ohlcData}
+                    listingBars={completeOhlcData}
                     displayCurrency={barsConverted ? displayCurrency : null}
                     kind={chartKind}
                     onKindChange={setChartKind}
@@ -868,8 +904,8 @@ export default function StockOverviewClient({
               ) : null}
               <div className={styles.chartFooterControl} data-chart-range="">
                 <SegmentedControl
-                  options={HERO_TIMEFRAMES}
-                  value={heroTimeframe}
+                  options={heroRanges}
+                  value={heroRange}
                   onChange={selectHeroTimeframe}
                   ariaLabel="Chart timeframe"
                   analyticsId="ticker_hero_timeframe"
@@ -916,7 +952,12 @@ export default function StockOverviewClient({
                   </div>
                   <div className={styles.snapshotSummary}>
                     <span>Research score</span>
-                    <strong>{scorecardMessage ?? scorecard.overall.label}</strong>
+                    {scorecardMessage === MISSING_REASON.notScored || scorecardMessage === MISSING_REASON.notKnown ? (
+                      // Not built or not readable: one missing value, never a word in the score's place (FV-19).
+                      <strong><MissingValue reason={scorecardMessage} subject="Research score" variant="label" /></strong>
+                    ) : (
+                      <strong>{scorecardMessage ?? scorecard.overall.label}</strong>
+                    )}
                     <p>{availableScorecardAxes} of {scorecard.axes.length} dimensions observed</p>
                   </div>
                 </div>
@@ -937,7 +978,11 @@ export default function StockOverviewClient({
                 <div key={verdict.label} className={styles.snapshotVerdict}>
                   <dt>{verdict.label}</dt>
                   <dd>
-                    <strong className={verdict.tone}>{verdict.value}</strong>
+                    {verdict.value === null ? (
+                      <strong><MissingValue reason={MISSING_REASON.notCalculated} subject={verdict.label} detail="Not enough price history" variant="label" /></strong>
+                    ) : (
+                      <strong className={verdict.tone}>{verdict.value}</strong>
+                    )}
                     {verdict.detail ? <span> · {verdict.detail}</span> : null}
                   </dd>
                 </div>
@@ -953,7 +998,7 @@ export default function StockOverviewClient({
             ticker={ticker}
             listing={isoCurrency(currency) ?? currency}
             display={displayCurrency}
-            range={heroTimeframe}
+            range={heroRange}
             points={convertedRange}
             split={decomposition.result}
             excludedDays={decomposition.excludedDays}

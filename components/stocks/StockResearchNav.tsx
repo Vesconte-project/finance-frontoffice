@@ -10,6 +10,7 @@ import {
   TICKER_TAB_SWIPE_EVENT,
   type TickerTabSwipeDetail,
 } from '@/components/stocks/stock-nav-config'
+import PausedResearchTab from '@/components/stocks/PausedResearchTab'
 import { useDisplayCurrencyParam } from '@/hooks/useDisplayCurrency'
 import { withDisplayCurrency } from '@/lib/display-currency'
 import styles from './StockResearchNav.module.css'
@@ -36,7 +37,17 @@ function chosenStillOnItsWay(chosen: { key: string; from: string } | null, activ
   return at >= Math.min(from, to) && at <= Math.max(from, to)
 }
 
-export default function StockResearchNav({ ticker }: { ticker: string }) {
+export default function StockResearchNav({ ticker, closedReason = null }: {
+  ticker: string
+  /**
+   * A suspended listing or one not tracked any more: only Overview opens; the other
+   * tabs stay visible and disabled (design-system.md, "States": a control that cannot
+   * work yet), so none leads to the same history view again. Their reason
+   * ("Paused for review", "Not tracked") is carried by `PausedResearchTab`.
+   */
+  closedReason?: string | null
+}) {
+  const paused = closedReason !== null
   const pathname = usePathname()
   const scrollerRef = useRef<HTMLDivElement>(null)
   const railRef = useRef<HTMLSpanElement>(null)
@@ -49,7 +60,8 @@ export default function StockResearchNav({ ticker }: { ticker: string }) {
   // rather than when its route arrives. The page itself (aria-current) is still
   // the one on screen until then.
   const [chosen, setChosen] = useState<{ key: string; from: string } | null>(null)
-  const shownKey = chosenStillOnItsWay(chosen, activeKey) ? chosen!.key : activeKey
+  // While paused, every tab is the overview's view, so Overview stays selected and current.
+  const shownKey = paused ? 'overview' : chosenStillOnItsWay(chosen, activeKey) ? chosen!.key : activeKey
   const placedOnce = useRef(false)
 
   useEffect(() => {
@@ -138,12 +150,19 @@ export default function StockResearchNav({ ticker }: { ticker: string }) {
         <div ref={scrollerRef} className={styles.scroller}>
           {stockResearchPrimaryItems.map((item) => {
             const selected = shownKey === item.key
+            if (closedReason !== null && item.key !== 'overview') {
+              return (
+                <div key={item.key} className={styles.item} data-active={false} data-disabled="true">
+                  <PausedResearchTab label={item.label} reason={closedReason} className={styles.link} labelClassName={styles.linkLabel} tipClassName={styles.pausedTip} />
+                </div>
+              )
+            }
             return (
               <div key={item.key} className={styles.item} data-active={selected}>
                 <Link
                   prefetch={false}
                   href={withDisplayCurrency(stockResearchHref(ticker, item), displayCurrency)}
-                  aria-current={activeKey === item.key ? 'page' : undefined}
+                  aria-current={activeKey === item.key || (paused && item.key === 'overview') ? 'page' : undefined}
                   onClick={(event) => choose(event, item.key)}
                   className={styles.link}
                 >

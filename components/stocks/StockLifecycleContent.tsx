@@ -35,7 +35,7 @@ async function ResolvedLifecycleContent({ params, children }: StockTickerLayoutP
   if (!summary) return <LifecycleFailed ticker={symbol} />
   const lifecycle = lifecycleView(summary)
   if (lifecycle.state === 'unavailable') return <LifecycleFailed ticker={symbol} />
-  if (lifecycle.state === 'suspended') return <SuspendedStockHistory ticker={symbol} summary={summary} lifecycle={lifecycle} />
+  if (lifecycle.state === 'suspended' || lifecycle.state === 'ended') return <SuspendedStockHistory ticker={symbol} summary={summary} lifecycle={lifecycle} />
   return children
 }
 

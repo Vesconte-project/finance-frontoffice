@@ -135,6 +135,40 @@
   letter-spacing: normal;
 }
 
+/* A suspended listing: the pause, in the price's place, quiet and dated. */
+.paused {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pausedGlyph {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+/* A phone's band keeps the word and the hourglass; the day is in the page's pause card
+   and in the tooltip. */
+@container (width < 30rem) {
+  .pausedSince {
+    display: none;
+  }
+
+  /* On a phone's band the state's word is set in the small sans of the band's labels,
+     so "Not tracked" stays on the ticker's line beside the star. */
+  .paused {
+    gap: 4px;
+    font-family: var(--font-body), sans-serif;
+    font-size: 12px;
+  }
+}
+
 .converted {
   font-family: var(--font-mono), monospace;
   color: var(--color-text-secondary);
