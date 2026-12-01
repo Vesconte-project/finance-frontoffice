@@ -248,6 +248,10 @@ test.describe('personal area, signed in', () => {
     await expect(page.locator('header time')).toHaveText(/^Nov 28, (2026, )?14:12 UTC$/)
     await expect(page.getByRole('complementary').getByText('Prompt', { exact: true })).toHaveCount(0)
     await expect(page.getByRole('complementary').getByText('Model', { exact: true })).toBeVisible()
+    for (const size of [VIEWPORTS.mobile, { width: 320, height: 640 }]) {
+      await page.setViewportSize(size)
+      expect(await sidewaysOverflow(page), `saved answer overflows at ${size.width}px`).toBeLessThanOrEqual(0)
+    }
     await expect(page.getByRole('link', { name: 'Ask again' })).toHaveAttribute('href', '/stocks/QAM/ai-research')
     await expect(page.getByRole('link', { name: 'Saved research' })).toHaveAttribute('href', '/dashboard/research')
 
