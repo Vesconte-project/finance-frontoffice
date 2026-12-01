@@ -20,7 +20,8 @@ const after = phase === 'after'
 const directory = join(process.cwd(), 'test-results', 'header-menu-backdrop', phase)
 
 const secretKey = process.env.CLERK_SECRET_KEY
-const signedInAvailable = Boolean(secretKey?.startsWith('sk_test_'))
+// Opt-in, as in e2e/account-page.spec.ts: signed-in runs create a Clerk user, which CI does not want.
+const signedInAvailable = process.env.E2E_ACCOUNT_SIGNED_IN === '1' && Boolean(secretKey?.startsWith('sk_test_'))
 const email = `vesconte-backdrop-${Date.now()}+clerk_test@example.com`
 let userId: string | null = null
 
@@ -466,7 +467,7 @@ test.describe('signed out', () => {
 })
 
 test.describe('signed in', () => {
-  test.skip(!signedInAvailable, 'The account menu needs the Development Clerk key pair.')
+  test.skip(!signedInAvailable, 'Opt-in: E2E_ACCOUNT_SIGNED_IN=1 with the Development Clerk key pair')
 
   test.beforeAll(async () => {
     await clerkSetup()

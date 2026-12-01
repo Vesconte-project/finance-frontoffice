@@ -35,6 +35,8 @@ export default function AccountPlanPage({ plan }: { plan: AccountPlan }) {
   }
 
   const pro = plan.plan === 'pro'
+  // The Lab balance only means something where the Lab is open; a Free account sees the Lab among Pro's points.
+  const labOpen = plan.features.some((feature) => feature.key === 'lab' && feature.open)
   const billing = pro && plan.canManageBilling && plan.hasBillingCustomer
   const adminBilling = pro && !plan.canManageBilling
 
@@ -44,7 +46,7 @@ export default function AccountPlanPage({ plan }: { plan: AccountPlan }) {
 
       {pro ? <CompareRow features={plan.features} /> : <ProInvite features={plan.features} />}
 
-      {plan.allowance ? <AllowanceRow allowance={plan.allowance} /> : null}
+      {plan.allowance && labOpen ? <AllowanceRow allowance={plan.allowance} /> : null}
 
       {billing || adminBilling ? (
         <section className={styles.row} aria-labelledby="account-plan-billing">
@@ -69,7 +71,6 @@ function ProInvite({ features }: { features: readonly PlanFeatureRow[] }) {
         status={invite.status}
         statusLabel={invite.statusLabel}
         title={invite.title}
-        description={invite.description}
         points={points}
         actions={
           <Link href="/pricing" className={buttonClass({ variant: 'primary', size: 'md' })}>

@@ -58,6 +58,9 @@ export default function AccountView({ plan, planPage }: { plan: Plan | null; pla
         // "Account" title) and its phone menu row are not drawn.
         navbar: styles.clerkHidden,
         navbarMobileMenuRow: styles.clerkHidden,
+        // The identity band above already shows the photo and name; the Profile
+        // row keeps only its Update profile action.
+        userPreview: styles.clerkHidden,
         scrollBox: styles.clerkScroll,
         pageScrollBox: styles.clerkPageScroll,
         header: styles.clerkHeader,

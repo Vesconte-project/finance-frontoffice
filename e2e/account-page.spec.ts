@@ -20,15 +20,18 @@ for (const path of ['/account', '/account/security', '/account/plan']) {
 
 /*
  * Signed in, with a synthetic `+clerk_test` user created on the Clerk
- * Development instance for this run and deleted after it. Only Development
- * keys are accepted; without them these tests are skipped.
+ * Development instance for this run and deleted after it. Opt-in: CI holds
+ * Development keys, and a run that creates (and, if cancelled, leaves) a Clerk
+ * user each time is not wanted there. Run with E2E_ACCOUNT_SIGNED_IN=1 and
+ * Development keys; Production keys are never accepted.
  */
 const publishableKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim() ?? ''
 const secretKey = process.env.CLERK_SECRET_KEY?.trim() ?? ''
 const developmentKeys = publishableKey.startsWith('pk_test_') && secretKey.startsWith('sk_test_')
+const signedInEnabled = process.env.E2E_ACCOUNT_SIGNED_IN === '1' && developmentKeys
 
 test.describe('signed in', () => {
-  test.skip(!developmentKeys, 'Needs Clerk Development keys in the environment')
+  test.skip(!signedInEnabled, 'Opt-in: E2E_ACCOUNT_SIGNED_IN=1 with Clerk Development keys')
   test.describe.configure({ mode: 'serial' })
 
   const email = `vesconte-account-${Date.now()}-${randomBytes(3).toString('hex')}+clerk_test@example.com`
@@ -79,11 +82,10 @@ test.describe('signed in', () => {
     await expect(invite.locator('li')).toHaveText(['AI research', 'Model Lab tests', 'Picks in rank order', 'Spreadsheet export'].map((label) => new RegExp(label)))
     await expect(invite.getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/pricing')
 
-    // The Model Lab balance is labelled and leads to the Lab; a past period end is not shown.
-    const allowance = page.locator('[data-account-allowance]')
-    await expect(allowance.getByRole('heading', { name: 'Lab credits' })).toBeVisible()
-    await expect(allowance.getByRole('link', { name: 'Open Model Lab' })).toHaveAttribute('href', '/models')
-    await expect(allowance).not.toContainText('Period ends')
+    // The invite has no sentence of its own: the points say what Pro opens.
+    await expect(invite.locator('[data-prompt-description]')).toHaveCount(0)
+    // The Model Lab is one of Pro's points here, so its balance is not shown to a Free account.
+    await expect(page.locator('[data-account-allowance]')).toHaveCount(0)
   })
 
   for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
@@ -100,6 +102,9 @@ test.describe('signed in', () => {
       // Clerk's own rail and phone menu row are not drawn.
       await expect(page.locator('.cl-navbar')).toBeHidden()
       await expect(page.locator('.cl-navbarMobileMenuRow')).toBeHidden()
+      // The photo and name show once, in the identity band; the Profile row keeps its action.
+      await expect(page.locator('.cl-userPreview')).toBeHidden()
+      await expect(page.locator('.cl-profileSectionPrimaryButton__profile')).toBeVisible()
 
       await sections.getByRole('link', { name: 'Security' }).click()
       await expect(page).toHaveURL(/\/account\/security$/)

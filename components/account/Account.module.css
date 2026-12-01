@@ -308,12 +308,6 @@ a.planValue:hover,
   border-bottom: 0;
 }
 
-/* Under PromptPanel's 40rem wide-block breakpoint, so the invite reads left-aligned
-   with its points in one column, like a panel on its own. */
-.planBlock[data-account-invite] > * {
-  max-width: 34rem;
-}
-
 .row {
   display: grid;
   gap: 0.75rem;
