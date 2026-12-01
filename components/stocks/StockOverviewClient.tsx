@@ -537,12 +537,14 @@ export default function StockOverviewClient({
   const fullState = fullHistoryState(fullHistory, currentHistory?.failed ?? false)
   const fullLoaded = fullState === 'loaded' && fullHistory !== null
   // Reported prices only: the technical read never uses the display-currency bars.
+  // The complete history as served (weekly over long spans): the expanded chart's own source.
+  const completeOhlcData = fullLoaded ? fullHistory.rows : dailyOhlcData
   // A newly listed company: the last year of daily prices already holds its whole history,
-  // so the chart and the technical readings keep those daily bars rather than the complete
-  // history's weekly ones (docs/operations/listing-lifecycle.md, "Newly listed").
+  // so the hero chart and the technical readings keep those daily bars rather than the
+  // complete history's weekly ones (docs/operations/listing-lifecycle.md, "Newly listed").
   const dailyIsWholeHistory = dailyResolution === 'daily'
     && shortHistoryStart(dailyOhlcData[0]?.date ?? null, dailyOhlcData.at(-1)?.date ?? null) !== null
-  const ohlcData = fullLoaded && !dailyIsWholeHistory ? fullHistory.rows : dailyOhlcData
+  const ohlcData = dailyIsWholeHistory ? dailyOhlcData : completeOhlcData
   const fullResolution: MarketResolution = fullLoaded ? fullHistory.resolution ?? null : dailyResolution
   const historicalChartState: HistoricalChartState = fullLoaded ? 'loaded' : firstChartState
   // The display-currency bars: undefined while loading, null when the conversion failed.
@@ -582,7 +584,7 @@ export default function StockOverviewClient({
   const [heroMeasuring, setHeroMeasuring] = useState(false)
   const expandButtonRef = useRef<HTMLButtonElement>(null)
   // The expanded chart offers ALL: it opens only over the loaded complete history.
-  const canExpandChart = historicalChartState === 'loaded' && canExpandHistory(fullState, ohlcData.length)
+  const canExpandChart = historicalChartState === 'loaded' && canExpandHistory(fullState, completeOhlcData.length)
   const scorecardMessage = scorecardReadinessMessage(scorecard)
 
   // The chart in the display currency: chosen once, in the header, for the whole page.
@@ -612,7 +614,7 @@ export default function StockOverviewClient({
 
   // Use one currency for both resolutions, including after a failed conversion.
   const { full: fullChartBars, recent: recentChartBars, converted: barsConverted } = chartCurrencySeries(
-    ohlcData, dailyOhlcData,
+    completeOhlcData, dailyOhlcData,
     displayCurrency && convertedState !== 'error' ? displayBars : null,
     displayCurrency && convertedState !== 'error' ? dailyDisplayBars : null,
   )
@@ -882,7 +884,7 @@ export default function StockOverviewClient({
                     fullResolution={fullResolution}
                     dailyListingBars={dailyOhlcData}
                     listingCurrency={isoCurrency(currency) ?? currency}
-                    listingBars={ohlcData}
+                    listingBars={completeOhlcData}
                     displayCurrency={barsConverted ? displayCurrency : null}
                     kind={chartKind}
                     onKindChange={setChartKind}
