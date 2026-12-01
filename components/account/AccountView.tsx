@@ -56,8 +56,8 @@ export default function AccountView({ plan, planPage }: { plan: Plan | null; pla
         cardBox: styles.clerkCard,
         // Sections are our own tab row above the card: Clerk's rail (with its
         // "Account" title) and its phone menu row are not drawn.
-        navbar: { display: 'none' },
-        navbarMobileMenuRow: { display: 'none' },
+        navbar: styles.clerkHidden,
+        navbarMobileMenuRow: styles.clerkHidden,
         scrollBox: styles.clerkScroll,
         pageScrollBox: styles.clerkPageScroll,
         header: styles.clerkHeader,
