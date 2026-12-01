@@ -11,7 +11,7 @@ export const metadata = { title: 'Alerts' }
 export const dynamic = 'force-dynamic'
 
 export default async function AlertsPage() {
-  const { source } = await labContext()
+  const { source, viewer } = await labContext()
   // The theses and panels add their current state beside the alerts; the inbox stands without them.
   const [alerts, theses, panels] = await Promise.all([load(() => source.listAlerts()), load(() => source.listTheses()), load(() => source.listPanels())])
 
@@ -66,6 +66,7 @@ export default async function AlertsPage() {
       todayDay={new Date(currentTimeMs()).toISOString().slice(0, 10)}
       theses={theses.ok ? theses.data : null}
       panels={panels.ok ? panels.data : null}
+      unreadTotal={Number.isFinite(viewer.unreadAlerts) ? viewer.unreadAlerts : null}
     />
   )
 }

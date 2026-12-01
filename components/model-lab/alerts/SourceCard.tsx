@@ -1,13 +1,22 @@
 import Link from 'next/link'
-import type { AlertSource, PulseDay } from '@/lib/model-lab/alerts-view'
+import { dayOf, shortDay, type AlertSource, type PulseDay } from '@/lib/model-lab/alerts-view'
+import type { ThesisSummary } from '@/lib/model-lab/contract'
+import { BENCHMARK_OPTIONS } from '@/lib/model-lab/thesis-sentence'
 import Sparkline from '../Sparkline'
 import { pct } from '../ui'
 import AlertsPulse from './AlertsPulse'
-import { CountDots, LimitMeter, SourceIcon } from './marks'
+import { CountDots, NeededMark, SourceIcon } from './marks'
 import styles from './alerts.module.css'
 
 export function settingsHref(source: Pick<AlertSource, 'kind' | 'id'>): string {
   return source.kind === 'panel' ? `/models/panels/${source.id}?tab=alerts` : `/models/theses/${source.id}?tab=watching`
+}
+
+/** The benchmark by its ticker ("SPY"), or the option's own words ("cash"). */
+export function benchmarkName(thesis: Pick<ThesisSummary, 'sentence'>): string | null {
+  const option = BENCHMARK_OPTIONS.find((o) => o.key === thesis.sentence?.benchmark)
+  if (!option) return null
+  return /\(([A-Z]{2,5})\)/.exec(option.hint)?.[1] ?? option.text
 }
 
 /**
@@ -16,7 +25,9 @@ export function settingsHref(source: Pick<AlertSource, 'kind' | 'id'>): string {
  */
 export default function SourceCard({ source, days, active, onToggle }: { source: AlertSource; days: readonly PulseDay[]; active: boolean; onToggle: () => void }) {
   const { thesis, panel } = source
-  const strip = `${source.total} ${source.total === 1 ? 'alert' : 'alerts'} in 30 days`
+  const strip = `${source.total} ${source.total === 1 ? 'alert' : 'alerts'} shown from the last 30 days`
+  const bench = thesis ? benchmarkName(thesis) : null
+  const testedDay = thesis?.testedAt ? dayOf(thesis.testedAt) : null
   return (
     <div className={styles.source} data-active={active ? '' : undefined}>
       <button type="button" className={styles.sourceToggle} aria-pressed={active} onClick={onToggle}>
@@ -41,15 +52,16 @@ export default function SourceCard({ source, days, active, onToggle }: { source:
               <div className={styles.fact}>
                 <dt>Agreement needed</dt>
                 <dd>
-                  <CountDots before={null} after={{ count: panel.needed, of: panel.of }} noun="models" label={`${panel.needed} of ${panel.of} models needed`} />
+                  <NeededMark needed={panel.needed} of={panel.of} />
                 </dd>
               </div>
               <div className={styles.fact}>
-                <dt>Last 7 days</dt>
-                <dd>
-                  <LimitMeter used={source.lastSevenDays} cap={panel.weeklyCap} />
-                  <span aria-hidden="true">{source.lastSevenDays}/{panel.weeklyCap}</span>
-                </dd>
+                <dt>Alerts, last 7 days</dt>
+                <dd>{source.lastSevenDays}</dd>
+              </div>
+              <div className={styles.fact}>
+                <dt>Weekly limit</dt>
+                <dd>{panel.weeklyCap}</dd>
               </div>
             </>
           ) : null}
@@ -63,10 +75,10 @@ export default function SourceCard({ source, days, active, onToggle }: { source:
               </div>
               {thesis.sparkline && thesis.returnAfterCosts !== null && thesis.benchmarkReturn !== null ? (
                 <div className={styles.fact}>
-                  <dt>After costs</dt>
+                  <dt>{testedDay ? `Test of ${shortDay(testedDay)}` : 'Last test'}, after costs</dt>
                   <dd className="flex-col !items-end !gap-1">
                     <Sparkline thesis={thesis.sparkline.thesis} benchmark={thesis.sparkline.benchmark} />
-                    <span>{pct(thesis.returnAfterCosts)} vs {pct(thesis.benchmarkReturn)}</span>
+                    <span>{pct(thesis.returnAfterCosts)} vs {bench ? `${bench} ` : 'benchmark '}{pct(thesis.benchmarkReturn)}</span>
                   </dd>
                 </div>
               ) : null}

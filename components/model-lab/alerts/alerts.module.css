@@ -1,8 +1,8 @@
 /*
  * The alerts inbox: a pulse of the last 30 days, a timeline rail grouped by day,
  * and one card per source. Colour only from the semantic roles in globals.css:
- * the positive and negative data roles for tone, ink for what is kept, the accent
- * only for what is unread.
+ * ink and muted ink carry every mark, the accent only what is unread or chosen.
+ * The gain and loss colours stay out: an alert is not a call to buy or sell.
  */
 
 /* ---------- tone mark ---------- */
@@ -37,19 +37,19 @@
   height: 9px;
 }
 
+/* OK: a quiet ring. Warning: an ink ring. Problem: solid ink. */
 .tone[data-tone='ok'] {
-  --tone-ink: var(--up-ink, var(--up));
-  background: color-mix(in srgb, var(--up) 12%, var(--surface));
-}
-
-.tone[data-tone='bad'] {
-  --tone-ink: var(--down);
-  background: color-mix(in srgb, var(--down) 12%, var(--surface));
+  border-color: var(--line-strong);
 }
 
 .tone[data-tone='warn'] {
-  border-color: var(--line-strong);
-  background: var(--surface-soft);
+  --tone-ink: var(--text);
+}
+
+.tone[data-tone='bad'] {
+  --tone-ink: var(--surface);
+  border-color: var(--text);
+  background: var(--text);
 }
 
 /* ---------- count dots ---------- */
@@ -67,12 +67,6 @@
   gap: 3px;
 }
 
-.dotSlot {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}
-
 .dot {
   display: block;
   width: 9px;
@@ -85,25 +79,19 @@
   background: var(--text);
 }
 
+/* Gained: the same ink dot, ringed, so new agreement stands out without colour. */
 .dot[data-state='gained'] {
-  background: var(--up);
+  margin: 0 2px;
+  background: var(--text);
+  box-shadow: 0 0 0 1.5px var(--surface), 0 0 0 2.5px var(--text);
 }
 
 .dot[data-state='lost'] {
-  border: 1.5px solid var(--down);
+  border: 1.5px dashed var(--text-muted);
 }
 
 .dot[data-state='off'] {
   border: 1px solid var(--line-strong);
-}
-
-/* The agreement the panel's rule needs: a tick after the last dot it needs. */
-.needed {
-  display: block;
-  width: 1.5px;
-  height: 15px;
-  margin: 0 1px;
-  background: var(--text-muted);
 }
 
 .bar {
@@ -128,16 +116,30 @@
 }
 
 .bar > i[data-state='gained'] {
-  background: var(--up);
+  background: repeating-linear-gradient(90deg, var(--text) 0 2px, transparent 2px 3px);
 }
 
 .bar > i[data-state='lost'] {
-  background: color-mix(in srgb, var(--down) 35%, transparent);
+  border: 1px dashed var(--text-muted);
 }
 
-.barNeeded {
-  width: 1.5px;
-  background: var(--text-muted);
+/* A panel's rule: square slots, the ones it needs hatched. Never dots, never filled. */
+.needs {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.needs > i {
+  display: block;
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 1px;
+}
+
+.needs > i[data-needed] {
+  border-color: var(--text-muted);
+  background: repeating-linear-gradient(135deg, var(--text-muted) 0 1px, transparent 1px 3px);
 }
 
 .countText {
@@ -150,33 +152,6 @@
 .countText b {
   margin-left: 6px;
   font-weight: 500;
-}
-
-.countText b[data-sign='up'] {
-  color: var(--up-ink, var(--up));
-}
-
-.countText b[data-sign='down'] {
-  color: var(--down);
-}
-
-/* ---------- weekly limit ---------- */
-
-.limit {
-  display: inline-flex;
-  gap: 2px;
-}
-
-.limit > i {
-  display: block;
-  width: 10px;
-  height: 6px;
-  border-radius: 1px;
-  background: var(--line);
-}
-
-.limit > i[data-on] {
-  background: var(--text);
 }
 
 /* ---------- pulse ---------- */
@@ -219,24 +194,13 @@
   width: min(9px, 70%);
   aspect-ratio: 1;
   border-radius: 1.5px;
-  background: var(--text-muted);
+  background: var(--accent);
 }
 
-.pulseDay > i[data-tone='ok'] {
-  background: var(--up);
-}
-
-.pulseDay > i[data-tone='bad'] {
-  background: var(--down);
-}
-
-.pulseDay > i[data-tone='warn'] {
-  background: var(--text-muted);
-}
-
-/* Read alerts recede; unread ones stay at full strength. */
+/* Read alerts recede to muted ink; unread ones stay in the accent. */
 .pulseDay > i[data-read] {
-  opacity: 0.42;
+  background: var(--text-muted);
+  opacity: 0.5;
 }
 
 .pulseDay > b {
@@ -420,11 +384,15 @@
   letter-spacing: 0.01em;
 }
 
+/* One line, always visible; longer reasons are cut to fourteen words upstream. */
 .why {
   margin: 0;
+  overflow: hidden;
   color: var(--text-body, var(--text-muted));
   font-size: 13px;
   line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .actions {
@@ -557,18 +525,67 @@
 }
 
 .settings {
+  display: inline-flex;
+  min-height: 24px;
+  align-items: center;
   justify-self: start;
+  margin: -2px 0 -4px;
+  padding: 0 2px;
   color: var(--accent);
   font-size: 12px;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
+.settings:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* ---------- active source ---------- */
+
+.activeSource {
+  display: inline-flex;
+  min-height: 32px;
+  max-width: 100%;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 0 12px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.activeSource > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activeSource:hover {
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+}
+
+.activeSource:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 @media (forced-colors: active) {
   .dot[data-state='kept'],
   .dot[data-state='gained'],
-  .pulseDay > i,
-  .limit > i[data-on] {
+  .pulseDay > i {
     background: CanvasText;
+  }
+
+  .tone[data-tone='bad'] {
+    border-width: 3px;
+    background: Canvas;
+    color: CanvasText;
   }
 }

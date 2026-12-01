@@ -46,8 +46,8 @@ export type FixtureState = Readonly<{
   credits: 'plenty' | 'low'
   run: 'ok' | 'fail'
   data: 'fresh' | 'partial' | 'stale'
-  /** The alerts inbox: a few, a busy two months, none, or a failed read. */
-  alerts: AlertsScenario | 'none' | 'fail'
+  /** The alerts inbox: a few, a busy two months, none, a failed read, or not served (404, as in production today). */
+  alerts: AlertsScenario | 'none' | 'fail' | 'closed'
 }>
 
 export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some' }
@@ -59,7 +59,7 @@ const CHOICES = {
   credits: ['plenty', 'low'],
   run: ['ok', 'fail'],
   data: ['fresh', 'partial', 'stale'],
-  alerts: ['some', 'many', 'none', 'fail'],
+  alerts: ['some', 'many', 'none', 'fail', 'closed'],
 } as const
 
 export const FIXTURE_STATE_COOKIE = 'model_lab_preview'
@@ -478,6 +478,7 @@ export class FixtureSource implements ModelLabSource {
 
   async listAlerts(): Promise<readonly AlertItem[]> {
     if (this.state.alerts === 'fail') throw new ModelLabError('upstream')
+    if (this.state.alerts === 'closed') throw new ModelLabError('not-found')
     if (this.state.account === 'empty' || this.state.alerts === 'none') return []
     const names: Readonly<Record<string, string>> = { winners: 'Winners keep winning', quiet: 'Quiet stocks fall less', cheap: 'Cheap and sound recovers' }
     const theses = this.world.specs.map((spec) => ({ ...summaryOf(spec, null), name: names[spec.key] ?? spec.statement }))
@@ -485,9 +486,9 @@ export class FixtureSource implements ModelLabSource {
     return fixtureAlerts(this.state.alerts, { panel: this.world.panels[0] ?? null, theses, aheadOf27 }, this.world.read)
   }
 
-  /** The viewer's unread count; a failed inbox leaves it at zero. */
+  /** The viewer's unread count; a failed or unserved inbox leaves it at zero. */
   private async unreadAlerts(): Promise<number> {
-    if (this.state.alerts === 'fail') return 0
+    if (this.state.alerts === 'fail' || this.state.alerts === 'closed') return 0
     return (await this.listAlerts()).filter((a) => !a.read).length
   }
 

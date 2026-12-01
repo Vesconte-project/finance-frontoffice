@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { AlertItem, PanelSummary, ThesisSummary } from '../lib/model-lab/contract'
-import { applyFilter, byDay, dayLabel, pulse, sourceKey, sourcesOf, timeOf, toneCounts, withinDays } from '../lib/model-lab/alerts-view'
+import { UNDATED, applyFilter, byDay, dayLabel, dayOf, pulse, shortWhy, sourceKey, sourcesOf, timeOf, withinDays } from '../lib/model-lab/alerts-view'
 
 const TODAY = '2026-12-01'
 
@@ -23,14 +23,40 @@ test('the pulse has one day per day of the window, oldest first, ending today', 
   assert.equal(days[0].day, '2026-11-02')
   assert.equal(days[29].day, TODAY)
   assert.deepEqual(days[29].marks.map((m) => m.id), ['b', 'a'], 'oldest at the bottom of the stack')
+  assert.deepEqual(days[29].marks[0], { id: 'b', read: true }, 'a mark carries read, not tone')
   assert.deepEqual(days[0].marks.map((m) => m.id), ['d'])
   assert.equal(days.reduce((n, d) => n + d.marks.length, 0), 4, 'an alert older than the window is left out')
 })
 
-test('counts by tone and the window', () => {
+test('the window keeps the last 30 days', () => {
   const recent = withinDays(alerts, TODAY)
   assert.deepEqual(recent.map((a) => a.id), ['a', 'b', 'c', 'd'])
-  assert.deepEqual(toneCounts(recent), { ok: 2, warn: 1, bad: 1 })
+})
+
+test('times are parsed, so an offset lands on its UTC day and time, and a bad time is undated', () => {
+  // 00:30 in Lisbon summer time is 23:30 UTC the day before.
+  assert.equal(dayOf('2026-07-01T00:30:00+01:00'), '2026-06-30')
+  assert.equal(timeOf('2026-07-01T00:30:00+01:00'), '23:30')
+  assert.equal(timeOf('2026-12-01T07:05:00Z'), '07:05')
+  assert.equal(dayOf('yesterday'), null)
+  assert.equal(timeOf(''), '—')
+  const late = alert('late', '2026-12-01T00:30:00+01:00')
+  const odd = alert('odd', 'not a time')
+  const groups = byDay([odd, late, ...alerts])
+  assert.equal(groups.find((g) => g.items.some((a) => a.id === 'late'))?.day, '2026-11-30')
+  assert.equal(groups.at(-1)?.day, UNDATED, 'undated alerts come last')
+  assert.equal(dayLabel(UNDATED, TODAY), 'No date')
+  assert.ok(!withinDays([odd], TODAY).length, 'an undated alert is in no window')
+  assert.equal(pulse([odd], TODAY).reduce((n, d) => n + d.marks.length, 0), 0)
+})
+
+test('the reason stays on one line of at most fourteen words', () => {
+  assert.deepEqual(shortWhy('3 of 4 models now flag it, against 1 the day before.'), { text: '3 of 4 models now flag it, against 1 the day before.', cut: false })
+  const long = shortWhy('The volatility flag has been on for six days, and two of the four models have a good record.')
+  assert.equal(long.cut, true)
+  assert.equal(long.text.replace('…', '').split(' ').length, 14)
+  assert.ok(long.text.endsWith('…'))
+  assert.equal(shortWhy('  ').text, '')
 })
 
 test('days are newest first, and so are the alerts in a day', () => {

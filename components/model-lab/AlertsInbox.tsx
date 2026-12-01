@@ -2,8 +2,8 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useId, useMemo, useRef, useState } from 'react'
-import { ArrowRight, Check, RotateCcw } from 'lucide-react'
+import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { ArrowRight, Check, RotateCcw, X } from 'lucide-react'
 import Button, { buttonClass } from '@/components/ui/Button'
 import Dialog from '@/components/ui/Dialog'
 import PromptPanel from '@/components/ui/PromptPanel'
@@ -14,15 +14,13 @@ import {
   applyFilter,
   byDay,
   dayLabel,
-  panelRule,
   pulse,
+  shortWhy,
   sourceKey,
   sourcesOf,
   timeOf,
-  toneCounts,
   withinDays,
   type InboxFilter,
-  type PanelRule,
 } from '@/lib/model-lab/alerts-view'
 import { labFetch } from '@/lib/model-lab/client'
 import { cn } from '@/lib/utils'
@@ -42,13 +40,16 @@ type Props = {
   /** The reader's theses and panels; null when they could not be read. */
   theses: readonly ThesisSummary[] | null
   panels: readonly PanelSummary[] | null
+  /** The server's unread count for the whole inbox, from the viewer. */
+  unreadTotal: number | null
 }
 
-function AlertRow({ alert, rule, pending, onRead }: { alert: AlertItem; rule: PanelRule | null; pending: boolean; onRead: () => void }) {
+function AlertRow({ alert, pending, onRead }: { alert: AlertItem; pending: boolean; onRead: (event: MouseEvent<HTMLButtonElement>) => void }) {
   const titleId = useId()
   const counts = alert.before && alert.after ? { before: alert.before, after: alert.after } : alert.after ? { before: null, after: alert.after } : null
+  const why = shortWhy(alert.why)
   return (
-    <li className={styles.item} data-unread={alert.read ? undefined : ''}>
+    <li className={styles.item} data-unread={alert.read ? undefined : ''} data-alert-id={alert.id}>
       <ToneMark tone={alert.tone} />
       <article aria-labelledby={titleId} className={styles.card}>
         <div className={styles.cardMain}>
@@ -66,16 +67,22 @@ function AlertRow({ alert, rule, pending, onRead }: { alert: AlertItem; rule: Pa
               {alert.source}
             </span>
             {counts ? (
-              <CountDots
-                before={counts.before}
-                after={counts.after}
-                needed={alert.kind === 'panel' && rule && rule.of === counts.after.of ? rule.needed : null}
-                noun={alert.kind === 'panel' ? 'models agree' : 'checks hold'}
-              />
+              <CountDots before={counts.before} after={counts.after} noun={alert.kind === 'panel' ? 'models agree' : 'checks hold'} />
             ) : null}
             <span className={styles.rule}>{alert.rule}</span>
           </div>
-          <p className={styles.why}>{alert.why}</p>
+          {why.text ? (
+            <p className={styles.why} title={why.cut ? alert.why : undefined}>
+              {why.cut ? (
+                <>
+                  <span aria-hidden="true">{why.text}</span>
+                  <span className="sr-only">{alert.why}</span>
+                </>
+              ) : (
+                why.text
+              )}
+            </p>
+          ) : null}
         </div>
         <div className={styles.actions}>
           <Link href={alertHref(alert)} className={cn(buttonClass({ variant: 'ghost', size: 'sm' }), 'gap-1.5 !px-2 text-[var(--text)]')}>
@@ -83,7 +90,15 @@ function AlertRow({ alert, rule, pending, onRead }: { alert: AlertItem; rule: Pa
             <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
           </Link>
           {alert.read ? null : (
-            <Button variant="ghost" size="sm" className="gap-1.5 !px-2" onClick={onRead} disabled={pending} aria-describedby={titleId}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="gap-1.5 !px-2"
+              onClick={(event) => { if (!pending) onRead(event) }}
+              aria-disabled={pending || undefined}
+              aria-describedby={titleId}
+              data-mark-read=""
+            >
               <Check aria-hidden="true" className="h-3.5 w-3.5" />
               Mark read
             </Button>
@@ -94,7 +109,7 @@ function AlertRow({ alert, rule, pending, onRead }: { alert: AlertItem; rule: Pa
   )
 }
 
-export default function AlertsInbox({ alerts, todayDay, theses, panels }: Props) {
+export default function AlertsInbox({ alerts, todayDay, theses, panels, unreadTotal }: Props) {
   const router = useRouter()
   const [filter, setFilter] = useState<InboxFilter>('all')
   const [source, setSource] = useState<string | null>(null)
@@ -102,27 +117,45 @@ export default function AlertsInbox({ alerts, todayDay, theses, panels }: Props)
   const [pending, setPending] = useState<readonly string[] | 'all' | null>(null)
   const [failed, setFailed] = useState<readonly string[] | 'all' | null>(null)
   const [older, setOlder] = useState(false)
+  // After a row is marked read its button goes: focus moves to the next row.
+  const [focusAfter, setFocusAfter] = useState<{ next: string | null } | null>(null)
   const timelineRef = useRef<HTMLElement>(null)
+  const titleRef = useRef<HTMLHeadingElement>(null)
   const retryRef = useRef<HTMLButtonElement>(null)
-  const markAllRef = useRef<HTMLButtonElement>(null)
+  // The button that asked to mark read: focus returns to it when the failure dialog closes.
+  const triggerRef = useRef<HTMLElement | null>(null)
   const dialogId = useId()
 
   const live = useMemo(() => alerts.map((a) => (read.has(a.id) && !a.read ? { ...a, read: true } : a)), [alerts, read])
   const recent = useMemo(() => withinDays(live, todayDay), [live, todayDay])
-  const tones = toneCounts(recent)
-  const unread = live.filter((a) => !a.read).length
+  // The server counts the whole inbox; take away what this page marked before the refresh lands.
+  const markedHere = alerts.filter((a) => !a.read && read.has(a.id)).length
+  const unread = unreadTotal === null ? live.filter((a) => !a.read).length : Math.max(0, unreadTotal - markedHere)
   const sources = useMemo(() => sourcesOf(recent, todayDay, theses, panels), [recent, todayDay, theses, panels])
-  const rules = useMemo(() => new Map((panels ?? []).map((p) => [p.id, panelRule(p)])), [panels])
+  const activeSource = source ? sources.find((s) => s.key === source) ?? null : null
   const shown = applyFilter(live, filter, source, read)
   const shownRecent = withinDays(shown, todayDay)
   const hidden = shown.length - shownRecent.length
   const groups = byDay(older ? shown : shownRecent)
+  const order = groups.flatMap((g) => g.items.map((a) => a.id))
 
-  async function mark(ids: readonly string[] | 'all') {
+  useEffect(() => {
+    if (!focusAfter) return
+    setFocusAfter(null)
+    const row = focusAfter.next ? timelineRef.current?.querySelector<HTMLElement>(`[data-alert-id="${CSS.escape(focusAfter.next)}"]`) : null
+    const target = row?.querySelector<HTMLElement>('[data-mark-read]') ?? row?.querySelector<HTMLElement>('a') ?? titleRef.current
+    target?.focus()
+  }, [focusAfter])
+
+  async function mark(ids: readonly string[] | 'all', trigger: HTMLElement | null) {
+    triggerRef.current = trigger
+    const at = ids === 'all' ? -1 : order.indexOf(ids[0])
+    const next = at < 0 ? null : order[at + 1] ?? order[at - 1] ?? null
     setPending(ids)
     try {
       await labFetch('alerts/read', { method: 'POST', body: { ids } })
       setRead((current) => new Set([...current, ...(ids === 'all' ? alerts.map((a) => a.id) : ids)]))
+      setFocusAfter({ next })
       router.refresh()
     } catch {
       setFailed(ids)
@@ -134,8 +167,13 @@ export default function AlertsInbox({ alerts, todayDay, theses, panels }: Props)
   function toggleSource(key: string) {
     setSource((current) => (current === key ? null : key))
     setOlder(false)
-    // On a narrow screen the sources sit under the timeline: bring the result into view.
+    // On a narrow screen the sources sit under the timeline: bring the result and its filter chip into view.
     if (window.matchMedia('(max-width: 63.99rem)').matches) timelineRef.current?.scrollIntoView({ block: 'start' })
+  }
+
+  function clearSource() {
+    setSource(null)
+    timelineRef.current?.focus()
   }
 
   const empty = stateCopy('alerts.empty')
@@ -145,48 +183,42 @@ export default function AlertsInbox({ alerts, todayDay, theses, panels }: Props)
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-page-title text-content-primary">Alerts</h1>
+        <h1 ref={titleRef} tabIndex={-1} className="text-page-title text-content-primary focus:outline-none">Alerts</h1>
         {alerts.length > 0 ? (
-          <button ref={markAllRef} type="button" className={buttonClass({ variant: 'secondary', size: 'sm' })} onClick={() => mark('all')} disabled={unread === 0 || pending !== null}>
+          <button
+            type="button"
+            className={buttonClass({ variant: 'secondary', size: 'sm' })}
+            onClick={(event) => { if (pending === null) void mark('all', event.currentTarget) }}
+            disabled={unread === 0}
+            aria-disabled={pending !== null || undefined}
+          >
             Mark all read
           </button>
         ) : null}
       </div>
 
-      <section aria-labelledby="alerts-month" className="grid gap-x-10 gap-y-4 rounded-md border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5 md:grid-cols-[auto_minmax(0,1fr)] md:items-end md:gap-y-6">
-        <h2 id="alerts-month" className="sr-only">Last 30 days</h2>
-        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3 md:grid md:justify-start md:gap-4">
+      {recent.length > 0 ? (
+        <section aria-labelledby="alerts-month" className="grid gap-x-10 gap-y-4 rounded-md border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5 md:grid-cols-[auto_minmax(0,1fr)] md:items-end">
+          <h2 id="alerts-month" className="sr-only">Last 30 days</h2>
           <dl className="flex gap-8">
             <div>
               <dt className="text-caption text-content-muted">Unread</dt>
               <dd className={cn('mt-1 font-mono text-[1.75rem] leading-none tabular-nums md:text-[2rem]', unread ? 'text-[var(--accent)]' : 'text-content-primary')}>{unread}</dd>
             </div>
             <div>
-              <dt className="text-caption text-content-muted">Last 30 days</dt>
+              <dt className="text-caption text-content-muted">Last 30 days shown</dt>
               <dd className="mt-1 font-mono text-[1.75rem] leading-none tabular-nums text-content-primary md:text-[2rem]">{recent.length}</dd>
             </div>
           </dl>
-          {recent.length > 0 ? (
-            <ul aria-label="By tone, last 30 days" className="flex flex-wrap gap-x-4 gap-y-1">
-              {(['ok', 'warn', 'bad'] as const).map((tone) => (
-                <li key={tone} className="inline-flex items-center gap-1.5 text-caption text-content-muted">
-                  <ToneMark tone={tone} size="sm" />
-                  <span className="font-mono tabular-nums text-content-primary">{tones[tone]}</span>
-                  {toneLabel(tone)}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-        <AlertsPulse days={pulse(live, todayDay)} label={`${recent.length} alerts in the last 30 days, ${unread} unread`} />
-      </section>
+          <AlertsPulse days={pulse(live, todayDay)} label={`${recent.length} alerts shown from the last 30 days, ${unread} unread`} />
+        </section>
+      ) : null}
 
       <div className="grid gap-x-8 gap-y-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <section ref={timelineRef} aria-label="Alerts by day" className={cn(styles.timelineWrap, 'scroll-mt-24')}>
+        <section ref={timelineRef} tabIndex={-1} aria-label="Alerts by day" className={cn(styles.timelineWrap, 'scroll-mt-24 focus:outline-none')}>
           {alerts.length === 0 ? (
             <PromptPanel
               surface="inline"
-              constellation
               status={empty.status}
               statusLabel={empty.statusLabel}
               title={empty.title}
@@ -195,14 +227,20 @@ export default function AlertsInbox({ alerts, todayDay, theses, panels }: Props)
             />
           ) : (
             <>
-              <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+              <div className="mb-5 flex flex-wrap items-center gap-3">
                 <SegmentedControl options={FILTERS} optionDetails={FILTER_LABELS} value={filter} onChange={(next) => { setFilter(next); setOlder(false) }} ariaLabel="Show" analyticsId="model-lab-alerts-filter" />
-                <span className="text-caption text-content-muted">Times in UTC</span>
+                {activeSource ? (
+                  <button type="button" className={styles.activeSource} onClick={clearSource} aria-label={`Remove filter: ${activeSource.name}`}>
+                    <SourceIcon kind={activeSource.kind} />
+                    <span>{activeSource.name}</span>
+                    <X aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                  </button>
+                ) : null}
+                <span className="ml-auto text-caption text-content-muted">Times in UTC</span>
               </div>
               {groups.length === 0 ? (
                 <PromptPanel
                   surface="inline"
-                  constellation
                   status={none.status}
                   statusLabel={none.statusLabel}
                   title={none.title}
@@ -220,9 +258,8 @@ export default function AlertsInbox({ alerts, todayDay, theses, panels }: Props)
                         <AlertRow
                           key={a.id}
                           alert={a}
-                          rule={a.kind === 'panel' ? rules.get(a.sourceId) ?? null : null}
                           pending={pending === 'all' || (Array.isArray(pending) && pending.includes(a.id))}
-                          onRead={() => mark([a.id])}
+                          onRead={(event) => void mark([a.id], event.currentTarget)}
                         />
                       ))}
                     </ol>
@@ -242,7 +279,7 @@ export default function AlertsInbox({ alerts, todayDay, theses, panels }: Props)
           <aside aria-labelledby="alerts-sources" className="space-y-3">
             <div className="flex items-baseline justify-between">
               <h2 id="alerts-sources" className="text-card-title text-content-primary">Sources</h2>
-              <span className="text-caption text-content-muted">30 days</span>
+              <span className="text-caption text-content-muted">Last 30 days shown</span>
             </div>
             <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
               {sources.map((s) => (
@@ -266,7 +303,7 @@ export default function AlertsInbox({ alerts, todayDay, theses, panels }: Props)
         labelledBy={`${dialogId}-title`}
         describedBy={`${dialogId}-description`}
         initialFocusRef={retryRef}
-        returnFocusRef={markAllRef}
+        returnFocusRef={triggerRef}
       >
         <PromptPanel
           status={failure.status}
@@ -283,7 +320,7 @@ export default function AlertsInbox({ alerts, todayDay, theses, panels }: Props)
               onClick={() => {
                 const ids = failed
                 setFailed(null)
-                if (ids) void mark(ids)
+                if (ids) void mark(ids, triggerRef.current)
               }}
             >
               <RotateCcw size={15} aria-hidden="true" />

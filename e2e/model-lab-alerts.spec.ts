@@ -3,12 +3,14 @@ import { expect, test, type Page } from '@playwright/test'
 
 /*
  * The Model Lab alerts inbox on its synthetic fixtures (MODEL_LAB_FIXTURES=true).
- * The fixture "alerts" state picks the inbox: some (default), many, none or fail.
+ * The fixture "alerts" state picks the inbox: some (default), many, none, fail or
+ * closed (the route is not served: a 404, as production answers today).
  *
  * PLAYWRIGHT_CAPTURE=1 adds one test that captures the inbox in every state at
  * 1440×900 and 390×844 in both themes into ALERTS_CAPTURE_DIR (default
- * test-results/alerts): the first viewport and the full page, plus words.json
- * with the visible word count of each first viewport. It asserts nothing about
+ * test-results/alerts): the first viewport and the full page, plus a source
+ * filter and the failure dialog, and words.json with the visible word count of
+ * each first viewport. It asserts nothing about
  * the design, so it can capture any revision.
  */
 
@@ -17,7 +19,7 @@ const captureDir = process.env.ALERTS_CAPTURE_DIR || 'test-results/alerts'
 const VIEWPORTS = { desktop: { width: 1440, height: 900 }, mobile: { width: 390, height: 844 } } as const
 const ORIGIN = 'http://localhost:3100'
 
-type Scenario = 'some' | 'many' | 'none' | 'fail'
+type Scenario = 'some' | 'many' | 'none' | 'fail' | 'closed'
 
 /** Picks the inbox through the fixture state cookie, encoded as the States switcher writes it. */
 async function scenario(page: Page, alerts: Scenario, extra = '') {
@@ -61,16 +63,26 @@ test.describe('the inbox', () => {
   test('says what fired, where, how strong and when', async ({ page }) => {
     await page.goto('/models/alerts')
     await expect(page.getByRole('heading', { name: 'Alerts', level: 1 })).toBeVisible()
-    await expect(page.getByRole('img', { name: /alerts in the last 30 days, \d+ unread/ })).toBeVisible()
+    await expect(page.getByRole('img', { name: /alerts shown from the last 30 days, \d+ unread/ })).toBeVisible()
+    await expect(page.getByText('Last 30 days shown').first()).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Today', level: 2 })).toBeVisible()
     const first = page.getByRole('article').first()
+    await expect(first.getByRole('heading', { level: 3 })).toContainText(/^(Unread, )?(OK|Warning|Problem): /)
     await expect(first.getByRole('heading', { level: 3 })).toContainText(/flagged|agreement moved/)
-    await expect(first.getByRole('img', { name: /^\d of 4 models agree, was \d, 3 needed$/ })).toBeVisible()
+    // The alert carries no threshold of its own: no "needed" on its dots, the rule stays in words.
+    await expect(first.getByRole('img', { name: /^\d of 4 models agree, was \d$/ })).toBeVisible()
+    await expect(first.getByText(/^Agreement needed: 3 of 4/)).toBeVisible()
     await expect(first.getByRole('link', { name: 'Open panel' })).toHaveAttribute('href', /^\/models\/panels\//)
+    // No buy or sell colours, and no tone counts until the contract says what tone means.
+    await expect(page.getByText(/Positive|Negative|Mixed/)).toHaveCount(0)
     const sources = page.getByRole('complementary', { name: 'Sources' })
     await expect(sources.getByRole('button', { name: /Core panel/ })).toHaveAttribute('aria-pressed', 'false')
     await expect(sources.getByRole('img', { name: '3 of 4 models needed' })).toBeVisible()
-    await expect(sources.getByRole('link', { name: 'Alert settings' }).first()).toHaveAttribute('href', /\?tab=(alerts|watching)$/)
+    await expect(sources.getByText('Weekly limit')).toBeVisible()
+    await expect(sources.getByText(/vs SPY [+-]/).first()).toBeVisible()
+    const settings = sources.getByRole('link', { name: 'Alert settings' }).first()
+    await expect(settings).toHaveAttribute('href', /\?tab=(alerts|watching)$/)
+    expect((await settings.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(24)
   })
 
   test('filters and a source narrow the timeline, and nothing left offers to clear them', async ({ page }) => {
@@ -86,11 +98,26 @@ test.describe('the inbox', () => {
     const core = page.getByRole('complementary', { name: 'Sources' }).getByRole('button', { name: /Core panel/ })
     await core.click()
     await expect(core).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('button', { name: 'Remove filter: Core panel' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'No alerts match', level: 3 })).toBeVisible()
     await page.getByRole('button', { name: 'Clear filters' }).click()
     await expect(show.getByRole('radio', { name: 'All' })).toBeChecked()
     await expect(core).toHaveAttribute('aria-pressed', 'false')
+    await expect(page.getByRole('button', { name: /^Remove filter/ })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Open panel' }).first()).toBeVisible()
+  })
+
+  test('on a phone a chosen source shows as a chip at the top of the list, and the chip removes it', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/models/alerts')
+    await page.getByRole('complementary', { name: 'Sources' }).getByRole('button', { name: /Winners keep winning/ }).click()
+    const chip = page.getByRole('button', { name: 'Remove filter: Winners keep winning' })
+    await expect(chip).toBeInViewport()
+    await expect(page.getByRole('link', { name: 'Open panel' })).toHaveCount(0)
+    await chip.click()
+    await expect(chip).toHaveCount(0)
+    await expect(page.getByRole('region', { name: 'Alerts by day' })).toBeFocused()
+    await expect(page.getByRole('link', { name: 'Open panel' }).first()).toBeAttached()
   })
 
   test('a busy inbox keeps 30 days in view and the rest one press away, without sideways scroll', async ({ page }) => {
@@ -109,16 +136,24 @@ test.describe('the inbox', () => {
   test('an empty, a failed and a new inbox each get their state', async ({ page }) => {
     await scenario(page, 'none')
     await page.goto('/models/alerts')
-    const empty = page.locator('[data-prompt-panel][data-constellation]')
+    const empty = page.locator('[data-prompt-panel]')
     await expect(empty.getByRole('heading', { name: 'No alerts yet', level: 3 })).toBeVisible()
     await expect(empty.getByRole('link', { name: 'Open theses' })).toHaveAttribute('href', '/models')
     await expect(page.getByRole('button', { name: 'Mark all read' })).toHaveCount(0)
+    // Nothing in 30 days: no band of zeros above the empty state.
+    await expect(page.getByText('Last 30 days shown')).toHaveCount(1)
+    await expect(page.getByRole('img', { name: /alerts shown from the last 30 days/ })).toHaveCount(0)
     await expect(page.getByRole('complementary', { name: 'Sources' }).getByRole('button', { name: /Core panel/ })).toBeVisible()
 
     await scenario(page, 'fail')
     await page.goto('/models/alerts')
     await expect(page.getByRole('heading', { name: 'Alerts didn’t load', level: 1 })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Try again' })).toBeEnabled()
+
+    await scenario(page, 'closed')
+    await page.goto('/models/alerts')
+    await expect(page.getByRole('heading', { name: 'Alerts aren’t open yet', level: 1 })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Open theses' })).toHaveAttribute('href', '/models')
 
     await scenario(page, 'some', ';account=empty')
     await page.goto('/models/alerts')
@@ -131,12 +166,14 @@ test.describe('the inbox', () => {
     const unread = page.getByRole('definition').first()
     const count = await unread.textContent()
     await page.route('**/api/model-lab/alerts/read', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }))
-    await page.getByRole('button', { name: 'Mark read' }).first().click()
+    const trigger = page.getByRole('button', { name: 'Mark read' }).nth(1)
+    await trigger.click()
     const dialog = page.getByRole('dialog', { name: 'Alerts weren’t marked read' })
     await expect(dialog).toBeVisible()
     await expect(dialog.getByRole('button', { name: 'Try again' })).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
+    await expect(trigger).toBeFocused()
     await expect(unread).toHaveText(count ?? '')
   })
 
@@ -145,12 +182,17 @@ test.describe('the inbox', () => {
     const unread = page.getByRole('definition').first()
     const before = Number(await unread.textContent())
     expect(before).toBeGreaterThan(1)
-    await page.getByRole('button', { name: 'Mark read' }).first().click()
+    const rows = page.locator('[data-alert-id]')
+    const nextRow = rows.nth(1)
+    await rows.first().getByRole('button', { name: 'Mark read' }).click()
     await expect(unread).toHaveText(String(before - 1))
+    // The pressed button is gone: focus moves to the next row, not to the page.
+    await expect(nextRow.locator(':focus')).toHaveCount(1)
     await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link', { name: `Alerts (${before - 1})` })).toBeVisible()
     await page.getByRole('button', { name: 'Mark all read' }).click()
     await expect(unread).toHaveText('0')
     await expect(page.getByRole('button', { name: 'Mark all read' })).toBeDisabled()
+    await expect(page.getByRole('heading', { name: 'Alerts', level: 1 })).toBeFocused()
     await expect(page.getByRole('button', { name: 'Mark read' })).toHaveCount(0)
     await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link', { name: 'Alerts', exact: true })).toBeVisible()
   })
@@ -165,6 +207,7 @@ test('capture the alerts inbox in every state', async ({ page }) => {
     { name: 'many', alerts: 'many' },
     { name: 'empty', alerts: 'none' },
     { name: 'error', alerts: 'fail' },
+    { name: 'not-open', alerts: 'closed' },
   ]
   mkdirSync(captureDir, { recursive: true })
   const words: Record<string, { page: number; main: number }> = {}
@@ -183,6 +226,27 @@ test('capture the alerts inbox in every state', async ({ page }) => {
         await page.screenshot({ path: `${file}-full.png`, fullPage: true })
         if (colorScheme === 'light') words[`${screen.name}-${viewport}`] = await visibleWords(page)
       }
+    }
+  }
+  // A chosen source, and the dialog when marking read fails, in both themes at both widths.
+  await scenario(page, 'some')
+  for (const [viewport, size] of Object.entries(VIEWPORTS)) {
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.setViewportSize(size)
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+      await page.goto('/models/alerts')
+      await page.waitForLoadState('networkidle')
+      await page.addStyleTag({ content: '.fixed.bottom-4.right-4 { display: none !important; }' })
+      await page.getByRole('complementary', { name: 'Sources' }).getByRole('button', { name: /Winners keep winning/ }).click()
+      await page.getByRole('button', { name: /^Remove filter/ }).waitFor()
+      await page.screenshot({ path: `${captureDir}/filter-${viewport}-${colorScheme}.png` })
+      await page.getByRole('button', { name: /^Remove filter/ }).click()
+      await page.route('**/api/model-lab/alerts/read', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }))
+      await page.getByRole('button', { name: 'Mark read' }).first().click()
+      await page.getByRole('dialog').waitFor()
+      await page.waitForTimeout(400)
+      await page.screenshot({ path: `${captureDir}/dialog-${viewport}-${colorScheme}.png` })
+      await page.unroute('**/api/model-lab/alerts/read')
     }
   }
   writeFileSync(`${captureDir}/words.json`, `${JSON.stringify(words, null, 2)}\n`)

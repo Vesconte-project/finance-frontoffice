@@ -5,20 +5,23 @@ import styles from './alerts.module.css'
 
 /*
  * The marks the alerts inbox is read through. Each carries its meaning in shape
- * and in words for assistive technology, so colour is never the only cue.
+ * and in words for assistive technology. None uses the gain or loss colours: an
+ * alert is not a call to buy or sell, and the contract does not say what its
+ * tone means beyond its three names.
  */
 
+/** The contract's own words for `tone`: ok, warn, bad. */
 const TONES: Readonly<Record<AlertTone, { label: string; Icon: typeof Check }>> = {
-  ok: { label: 'Positive', Icon: Check },
-  warn: { label: 'Mixed', Icon: Minus },
-  bad: { label: 'Negative', Icon: X },
+  ok: { label: 'OK', Icon: Check },
+  warn: { label: 'Warning', Icon: Minus },
+  bad: { label: 'Problem', Icon: X },
 }
 
 export function toneLabel(tone: AlertTone): string {
   return TONES[tone].label
 }
 
-/** The alert's tone: a tick, a dash or a cross in a ring. */
+/** The alert's tone: a tick, a dash or a cross, from a quiet ring to solid ink. */
 export function ToneMark({ tone, size = 'md', className }: { tone: AlertTone; size?: 'sm' | 'md'; className?: string }) {
   const { label, Icon } = TONES[tone]
   return (
@@ -42,30 +45,24 @@ export function signedCount(n: number): string {
 type Count = Readonly<{ count: number; of: number }>
 
 /**
- * How strong, against the scale and, for a panel, the agreement its rule needs.
- * One dot per model or check: kept in ink, gained in the positive colour, lost
- * as an empty ring in the negative colour. A tick stands after the last dot the
- * rule needs. Past ten, a bar with the same marks.
+ * How many models agree, or checks hold, now and before. One solid dot per model
+ * or check: kept in ink, gained in ink with a ring around it, lost as a dashed
+ * empty ring. Past ten, a bar with the same marks.
  */
 export function CountDots({
   before,
   after,
-  needed = null,
   noun,
-  label: named,
   className,
 }: {
   before: Count | null
   after: Count
-  needed?: number | null
   noun: string
-  /** Replaces the spoken reading when the dots show something other than a count. */
-  label?: string
   className?: string
 }) {
   const was = before && before.of === after.of ? before.count : null
   const change = was === null ? 0 : after.count - was
-  const label = named ?? `${after.count} of ${after.of} ${noun}${was !== null && change !== 0 ? `, was ${was}` : ''}${needed !== null ? `, ${needed} needed` : ''}`
+  const label = `${after.count} of ${after.of} ${noun}${was !== null && change !== 0 ? `, was ${was}` : ''}`
   const dots = after.of <= 10
   return (
     <span className={cn(styles.count, className)}>
@@ -75,12 +72,7 @@ export function CountDots({
               const now = i < after.count
               const then = was === null ? now : i < was
               const state = now && then ? 'kept' : now ? 'gained' : then ? 'lost' : 'off'
-              return (
-                <span key={i} className={styles.dotSlot}>
-                  <i className={styles.dot} data-state={state} />
-                  {needed !== null && i === needed - 1 && needed < after.of ? <i className={styles.needed} /> : null}
-                </span>
-              )
+              return <i key={i} className={styles.dot} data-state={state} />
             })
           : (
               <span className={styles.bar}>
@@ -91,24 +83,29 @@ export function CountDots({
                     data-state={change > 0 ? 'gained' : 'lost'}
                   />
                 ) : null}
-                {needed !== null ? <i className={styles.barNeeded} style={{ left: `${(needed / after.of) * 100}%` }} /> : null}
               </span>
             )}
       </span>
       <span aria-hidden="true" className={styles.countText}>
         {after.count}/{after.of}
-        {change !== 0 ? <b data-sign={change > 0 ? 'up' : 'down'}>{signedCount(change)}</b> : null}
+        {change !== 0 ? <b>{signedCount(change)}</b> : null}
       </span>
     </span>
   )
 }
 
-/** A panel's alerts in the last seven days, one segment per alert its weekly limit allows. */
-export function LimitMeter({ used, cap }: { used: number; cap: number }) {
-  const shown = Math.min(cap, 20)
+/**
+ * A panel's rule, not a count of anything: one square slot per model, the slots
+ * the rule needs hatched, so it never reads as models that agree.
+ */
+export function NeededMark({ needed, of }: { needed: number; of: number }) {
+  const slots = Math.min(of, 10)
   return (
-    <span role="img" aria-label={`${used} alerts in 7 days, limit ${cap} a week`} className={styles.limit}>
-      {Array.from({ length: shown }, (_, i) => <i key={i} data-on={i < used ? '' : undefined} />)}
+    <span className={styles.count}>
+      <span role="img" aria-label={`${needed} of ${of} models needed`} className={styles.needs}>
+        {Array.from({ length: slots }, (_, i) => <i key={i} data-needed={i < Math.round((needed / of) * slots) ? '' : undefined} />)}
+      </span>
+      <span aria-hidden="true" className={styles.countText}>{needed} of {of}</span>
     </span>
   )
 }
