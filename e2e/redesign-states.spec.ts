@@ -22,8 +22,9 @@ function trackErrors(page: Page) {
   page.on('console', (message) => {
     if (message.type() !== 'error') return
     const text = message.text()
-    // Clerk's development instance warns about its keys in the console.
-    if (/clerk/i.test(text)) return
+    // Clerk's development instance warns about its keys in the console, and
+    // `next dev` replays the server's own logs (a failed summary logs one).
+    if (/clerk/i.test(text) || /\[stock-page\]/.test(text)) return
     errors.push(text)
   })
   return errors
