@@ -52,6 +52,9 @@ function scoresOf(company: WatchlistCompany): Record<ScorecardAxisKey, number | 
  * Pointing at a dimension (a column or a strip) lights its petal in every rose
  * and in the key.
  *
+ * On one column the strips sit above the rows and, while a company is pinned,
+ * stay at the top of the screen so its marks remain in view.
+ *
  * Keyboard: the rows are the path. Each row's link and rose button light the
  * company in the strips; the strip ticks are pointer shortcuts only, hidden
  * from assistive technology, and each strip's accessible name carries its
@@ -71,7 +74,7 @@ export default function WatchlistProfiles({ companies }: { companies: WatchlistC
   return (
     <div className={styles.profiles} data-watchlist-view="profiles">
       <WatchlistSort value={sort} onChange={setSort} />
-      <div className={styles.profilesBody}>
+      <div className={styles.profilesBody} data-pinned={pinned ? 'true' : undefined}>
         <div className={styles.listFrame}>
           <div
             role="table"
@@ -271,6 +274,7 @@ function ListStrips({
       className={styles.panel}
       aria-labelledby="watchlist-strips"
       data-watchlist-strips=""
+      data-chrome-collision=""
       onPointerLeave={() => {
         onActive(null)
         onAxis(null)

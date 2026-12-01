@@ -222,6 +222,9 @@ test.describe('personal area, signed in', () => {
     const stripsBox = await page.locator('[data-watchlist-strips]').boundingBox()
     const firstRowBox = await table.locator('[data-watchlist-row]').first().boundingBox()
     expect(stripsBox && firstRowBox && stripsBox.y < firstRowBox.y, 'strips above the rows at 390px').toBe(true)
+    // While a company is pinned there, the strips stay on screen as the rows scroll.
+    await table.locator('[data-watchlist-row]').last().scrollIntoViewIfNeeded()
+    await expect.poll(async () => Math.round((await page.locator('[data-watchlist-strips]').boundingBox())?.y ?? -1)).toBe(0)
     await page.setViewportSize(VIEWPORTS.desktop)
 
     // The matrix review view (?view=matrix): same rows, and it fits a phone too.
