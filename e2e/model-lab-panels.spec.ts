@@ -1,0 +1,224 @@
+import { expect, test, type Page } from '@playwright/test'
+
+/*
+ * The Model Lab panels on their synthetic fixtures (MODEL_LAB_FIXTURES=true):
+ * /models/panels, /models/panels/new and every tab of /models/panels/[id].
+ * The fixture "panels" state picks the scenario: some (default), many, long,
+ * none, empty-library, fail, tabs-fail or few-days (lib/model-lab/fixtures/panels.ts).
+ */
+
+const BASE = process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100'
+
+/** Puts the Model Lab into a fixture state, encoded as the States switcher writes it. */
+async function scenario(page: Page, state: string, depth = 'guided') {
+  await page.context().addCookies([
+    { name: 'model_lab_preview', value: encodeURIComponent(state), url: BASE },
+    { name: 'model_lab_depth', value: depth, url: BASE },
+  ])
+}
+
+async function openCore(page: Page, tab = '') {
+  await page.goto('/models/panels')
+  const href = await page.locator('a[href^="/models/panels/"]:not([href$="/new"])').filter({ hasText: 'Core panel' }).first().getAttribute('href')
+  await page.goto(`${href}${tab ? `?tab=${tab}` : ''}`)
+  await expect(page.getByRole('heading', { name: 'Core panel', level: 1 })).toBeVisible()
+}
+
+const noSideScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
+})
+
+test.describe('the list', () => {
+  test('names each panel’s rule, models, stocks and whether it is watching', async ({ page }) => {
+    await page.goto('/models/panels')
+    await expect(page.getByRole('heading', { name: 'Panels', level: 1 })).toBeVisible()
+    const card = page.locator('a[href^="/models/panels/"]').filter({ hasText: 'Core panel' })
+    await expect(card.getByRole('img', { name: '3 of 4 models needed' })).toBeVisible()
+    await expect(card.getByRole('list', { name: '4 models' }).getByRole('listitem')).toHaveCount(4)
+    await expect(card.getByRole('list', { name: '6 stocks' })).toContainText('AAPL')
+    await expect(card.getByText('Watching')).toBeVisible()
+    await expect(page.getByText('1 panel · 1 watching')).toBeVisible()
+  })
+
+  test('a dozen panels and long names stay inside a 320 px screen', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await scenario(page, 'panels=many')
+    await page.goto('/models/panels')
+    await expect(page.locator('a[href^="/models/panels/"]:not([href$="/new"])')).toHaveCount(12)
+    expect(await noSideScroll(page)).toBeLessThanOrEqual(0)
+    await scenario(page, 'panels=long')
+    await page.goto('/models/panels')
+    await expect(page.getByRole('heading', { name: /^Large-cap quality compounders with a falling-market specialist/ })).toBeVisible()
+    await expect(page.getByRole('list', { name: '14 stocks' }).getByText('+6')).toBeVisible()
+    expect(await noSideScroll(page)).toBeLessThanOrEqual(0)
+  })
+
+  test('an empty list is the catalog’s inline state, and leads to the builder or to a first test', async ({ page }) => {
+    await scenario(page, 'panels=none')
+    await page.goto('/models/panels')
+    const empty = page.locator('[data-prompt-panel]')
+    await expect(empty).toHaveAttribute('data-surface', 'inline')
+    await expect(empty.getByRole('heading', { name: 'No panels yet', level: 3 })).toBeVisible()
+    await expect(empty.getByRole('link', { name: 'Build a panel' })).toHaveAttribute('href', '/models/panels/new')
+    await scenario(page, 'account=empty')
+    await page.goto('/models/panels')
+    await expect(page.locator('[data-prompt-panel]').getByRole('link', { name: 'Test a thesis' })).toHaveAttribute('href', '/models/new')
+  })
+
+  test('a list that fails is a page state with a retry', async ({ page }) => {
+    await scenario(page, 'panels=fail')
+    await page.goto('/models/panels')
+    await expect(page.getByRole('heading', { name: 'This page didn’t load', level: 1 })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeEnabled()
+  })
+})
+
+test.describe('the builder', () => {
+  test('shows where each model is skilled and whether the chosen ones cover each other', async ({ page }) => {
+    await page.goto('/models/panels/new')
+    const models = page.getByRole('list', { name: 'Tested models' })
+    const winners = models.getByRole('button', { name: /Winners keep winning/ })
+    await expect(winners.getByRole('img', { name: 'Calm: 60%' })).toBeVisible()
+    await expect(page.getByText('Hit rate on days like this').first()).toBeVisible()
+    await expect(page.getByText('What these models cover')).toHaveCount(0)
+    await winners.click()
+    await expect(winners).toHaveAttribute('aria-pressed', 'true')
+    await models.getByRole('button', { name: /Quiet stocks fall less/ }).click()
+    await expect(page.getByText('What these models cover')).toBeVisible()
+    await expect(page.getByRole('img', { name: /^Falling market: Winners keep winning 44%, Quiet stocks fall less 64%$/ })).toBeVisible()
+    // Agreement needed stops at the number of models chosen.
+    const more = page.getByRole('button', { name: 'Agreement needed: one more' })
+    await expect(page.getByRole('img', { name: '2 of 2 models needed' })).toBeVisible()
+    await expect(more).toBeDisabled()
+    await page.getByRole('button', { name: 'Agreement needed: one fewer' }).click()
+    await expect(page.getByRole('img', { name: '1 of 2 models needed' })).toBeVisible()
+    await page.getByRole('radiogroup', { name: 'How the models combine' }).getByRole('radio', { name: 'Specialists' }).click()
+    await expect(page.getByText('Follow the models with a good record in today’s conditions.')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Agreement needed: one more' })).toHaveCount(0)
+  })
+
+  test('a failed create says so in a dialog and keeps the choices', async ({ page }) => {
+    const runs = (await (await page.request.get('/api/model-lab/library')).json()).models.slice(0, 2).map((m: { runId: string }) => m.runId)
+    await page.goto(`/models/panels/new?models=${runs.join(',')}`)
+    await page.getByLabel('Panel name').fill('Failing panel')
+    await page.route('**/api/model-lab/panels', (route) => (route.request().method() === 'POST' ? route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }) : route.continue()))
+    const create = page.getByRole('button', { name: 'Create panel' })
+    await create.click()
+    const dialog = page.getByRole('dialog', { name: 'Panel wasn’t created' })
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Try again' })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(create).toBeFocused()
+    await expect(page.getByLabel('Panel name')).toHaveValue('Failing panel')
+    await expect(page.getByRole('list', { name: 'Tested models' }).getByRole('button', { pressed: true })).toHaveCount(2)
+  })
+
+  test('with no tested model the models block offers a first test', async ({ page }) => {
+    await scenario(page, 'panels=empty-library')
+    await page.goto('/models/panels/new')
+    const empty = page.locator('[data-prompt-panel]')
+    await expect(empty.getByRole('heading', { name: 'No tested models yet', level: 3 })).toBeVisible()
+    await expect(empty.getByRole('link', { name: 'Test a thesis' })).toHaveAttribute('href', '/models/new')
+    await expect(page.getByRole('button', { name: 'Create panel' })).toBeDisabled()
+  })
+})
+
+test.describe('a panel', () => {
+  test('today draws flags in ink and each stock’s agreement against yesterday', async ({ page }) => {
+    await openCore(page)
+    const table = page.getByRole('table')
+    const rows = table.locator('tbody tr:has(th[scope="row"])')
+    await expect(rows).toHaveCount(6)
+    await expect(table.getByRole('img', { name: /^Winners keep winning: (flags it|does not flag it)/ })).toHaveCount(6)
+    await expect(table.getByRole('img', { name: /^\d of 4 models agree/ })).toHaveCount(6)
+    await expect(table.locator('th[scope="rowgroup"]').filter({ hasText: /^(Reach|Below) 3 of 4/ }).first()).toBeVisible()
+    await expect(page.locator('[data-flag-legend]')).toContainText('Flags it')
+    // A flag is ink, never the gain colour.
+    const colours = await page.evaluate(() => {
+      const probe = document.createElement('span')
+      probe.style.color = 'var(--text)'
+      document.body.append(probe)
+      const ink = getComputedStyle(probe).color
+      probe.style.color = 'var(--up)'
+      const up = getComputedStyle(probe).color
+      probe.remove()
+      const flagged = document.querySelector('[data-flagged]:not([data-unsuited]) > i')
+      return { ink, up, flag: flagged ? getComputedStyle(flagged).backgroundColor : null }
+    })
+    expect(colours.flag).toBe(colours.ink)
+    expect(colours.flag).not.toBe(colours.up)
+    await expect(page.getByRole('list', { name: 'Conditions the models are rated on' }).getByRole('listitem')).toHaveCount(5)
+  })
+
+  test('on a phone today keeps the page inside the screen', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 })
+    await openCore(page)
+    expect(await noSideScroll(page)).toBeLessThanOrEqual(0)
+  })
+
+  test('evidence draws the parts, the days it was not chosen on and too few days as a missing value', async ({ page }) => {
+    await openCore(page, 'evidence')
+    await expect(page.getByRole('img', { name: 'Panel, best single model and benchmark' })).toBeVisible()
+    await expect(page.getByRole('list', { name: 'Return and risk for the panel and each model' }).getByRole('listitem')).toHaveCount(5)
+    await expect(page.getByText('Picked on', { exact: true })).toBeVisible()
+    await expect(page.getByRole('table', { name: /Place and return on the period/ })).toBeAttached()
+    await expect(page.getByRole('img', { name: /independent opinions out of 4 models/ })).toBeVisible()
+    await expect(page.getByRole('list', { name: /Correlation of positions/ }).getByRole('listitem')).toHaveCount(6)
+    await scenario(page, 'panels=few-days')
+    await page.reload()
+    await expect(page.locator('[data-missing-value][data-reason="Not enough days"]').first()).toBeVisible()
+  })
+
+  test('a tab that fails keeps the header and the tabs, with the state in its place', async ({ page }) => {
+    await scenario(page, 'panels=tabs-fail')
+    for (const tab of ['', 'evidence', 'alerts']) {
+      await openCore(page, tab)
+      await expect(page.getByRole('link', { name: 'Models and rule' })).toBeVisible()
+      const state = page.locator('[data-prompt-panel]')
+      await expect(state).toHaveAttribute('data-surface', 'inline')
+      await expect(state.getByRole('heading', { name: 'This section didn’t load', level: 3 })).toBeVisible()
+      await expect(state.getByRole('button', { name: 'Try again' })).toBeVisible()
+    }
+  })
+
+  test('a rule that fails to save opens a dialog and gives focus back to Save', async ({ page }) => {
+    await openCore(page, 'models')
+    await page.route('**/api/model-lab/panels/*', (route) => (route.request().method() === 'PATCH' ? route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }) : route.continue()))
+    const save = page.getByRole('button', { name: 'Save rule' })
+    await save.click()
+    const dialog = page.getByRole('dialog', { name: 'Changes weren’t saved' })
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Try again' })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(save).toBeFocused()
+  })
+
+  test('the alerts tab replays each alert and saves its limits', async ({ page }) => {
+    await openCore(page, 'alerts')
+    await expect(page.getByRole('img', { name: /times over these days, the market line behind$/ })).toHaveCount(5)
+    await expect(page.getByText(/^\d+ times · about \d+\.\d a month/).first()).toBeVisible()
+    await page.getByRole('button', { name: 'Alerts a week, at most: one more' }).click()
+    await page.getByRole('button', { name: 'Save alerts' }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible()
+    await page.getByRole('button', { name: 'Alerts a week, at most: one fewer' }).click()
+    await page.getByRole('button', { name: 'Save alerts' }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible()
+  })
+
+  test('admins in the Lab depth see how a panel is calculated', async ({ page }) => {
+    await scenario(page, 'role=admin', 'lab')
+    await openCore(page)
+    await page.getByRole('link', { name: 'How it was calculated' }).click()
+    await expect(page.getByRole('heading', { name: 'A panel', level: 2 })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /^Stage \d+: / })).toHaveCount(7)
+  })
+
+  test('a panel that does not exist is a page state with the way back', async ({ page }) => {
+    await page.goto('/models/panels/00000000-0000-4000-8000-000000000000')
+    await expect(page.getByRole('heading', { name: 'Not in your Model Lab', level: 1 })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'All panels' })).toHaveAttribute('href', '/models/panels')
+  })
+})
