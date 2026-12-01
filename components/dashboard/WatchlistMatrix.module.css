@@ -1,0 +1,506 @@
+/* ======================================================================
+ * Direction B: the watchlist as a matrix (review view, ?view=matrix).
+ * Tiles on the surface, fills in ink as tall as the score, the accent only
+ * for the row and tile the reader points at and the sorted column underline.
+ * ==================================================================== */
+
+.matrixView {
+  container-type: inline-size;
+}
+
+.matrixFrame {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.matrix {
+  display: grid;
+  grid-template-columns: 3.5rem repeat(5, minmax(0, 1fr));
+  column-gap: 0.25rem;
+  transition: grid-template-columns 380ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.mGroup,
+.mHead,
+.mRow {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.mHead {
+  align-items: end;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.mCorner {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.mHeadAxis {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+  padding: 0 0.125rem;
+  font-size: 0.6875rem;
+  color: var(--text-small);
+  transition: color var(--motion-fast, 150ms) ease;
+}
+
+.mHeadAxis:nth-child(2) {
+  grid-column: 2;
+}
+
+.mHeadName {
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.mHeadAxis[data-focus='true'] .mHeadName {
+  color: var(--text);
+  text-decoration: underline 2px var(--accent);
+  text-underline-offset: 5px;
+}
+
+.mHeadAxis[data-hot='true'] {
+  color: var(--text);
+}
+
+.mHeadCount {
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-small);
+}
+
+.mHeadDate {
+  display: none;
+}
+
+.mRow {
+  position: relative;
+  align-items: stretch;
+  padding: 0.1875rem 0;
+}
+
+.mRow[data-watchlist-row] + .mRow[data-watchlist-row] {
+  border-top: 0;
+}
+
+/* The row the reader is on: a short accent edge at the left. */
+.mRow[data-watchlist-row]::after {
+  content: '';
+  position: absolute;
+  top: 0.5rem;
+  bottom: 0.5rem;
+  left: -0.625rem;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity var(--motion-fast, 150ms) ease;
+}
+
+.mRow[data-active='true']::after {
+  opacity: 1;
+}
+
+.mIdentity {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.mLink {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.mLink::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.mLink:focus-visible {
+  outline: none;
+}
+
+.mRow:has(.mLink:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.mRow:hover .mTicker {
+  color: var(--accent);
+}
+
+.mTicker {
+  font-family: var(--font-mono);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--text);
+  transition: color var(--motion-fast, 150ms) ease;
+}
+
+.mName {
+  display: none;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.75rem;
+  color: var(--text-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mWhen {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  color: var(--text-small);
+  white-space: nowrap;
+}
+
+.mDate {
+  display: none;
+}
+
+/* ---- Tiles ---- */
+
+.tile {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+  min-height: 3.5rem;
+  padding: 0.375rem 0.4375rem;
+  overflow: hidden;
+  border: 1px solid var(--line-soft);
+  border-radius: 4px;
+  background: var(--surface);
+  transition: border-color var(--motion-fast, 150ms) ease;
+}
+
+.tileFill {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: var(--s, 0%);
+  border-top: 2px solid color-mix(in oklab, var(--text-muted) 70%, var(--surface));
+  background: color-mix(in oklab, var(--text-muted) 15%, var(--surface));
+  transition:
+    height 380ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color var(--motion-fast, 150ms) ease,
+    opacity 200ms ease;
+}
+
+/* The number rides the fill's top edge: above it, or just under it for high scores. */
+.tileValue {
+  position: absolute;
+  bottom: calc(var(--s, 0%) + 3px);
+  left: 0.4375rem;
+  font-family: var(--font-mono);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  color: var(--text-body);
+  transition: bottom 380ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.tile[data-cap='inside'] .tileValue {
+  bottom: calc(var(--s, 0%) - 1.4em);
+}
+
+.mMissing {
+  font-family: var(--font-mono);
+  color: var(--text-small);
+}
+
+.tile .mMissing {
+  position: relative;
+  font-size: 0.9375rem;
+}
+
+.tile[data-missing='true'] {
+  border-style: dashed;
+  border-color: var(--line);
+  background: transparent;
+}
+
+.tile[data-focus='true'] .tileFill {
+  border-top-color: var(--text);
+  background: color-mix(in oklab, var(--text-muted) 32%, var(--surface));
+}
+
+.tile[data-focus='true'] .tileValue {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.mRow[data-active='true'] .tile:not([data-missing]) {
+  border-color: var(--line-strong);
+}
+
+.tile[data-hot='true'] .tileFill {
+  border-top-color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 18%, var(--surface));
+}
+
+.matrix[data-hot-axis='value'] .tile[data-axis='value'],
+.matrix[data-hot-axis='potential'] .tile[data-axis='potential'],
+.matrix[data-hot-axis='health'] .tile[data-axis='health'],
+.matrix[data-hot-axis='income'] .tile[data-axis='income'],
+.matrix[data-hot-axis='momentum'] .tile[data-axis='momentum'] {
+  border-color: var(--line-strong);
+}
+
+/* The tile under the pointer says its place on the list. */
+.tile[data-rank]::after {
+  content: attr(data-rank);
+  z-index: 1;
+  position: absolute;
+  right: 0.375rem;
+  bottom: 0.25rem;
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  color: var(--text-body);
+  opacity: 0;
+  transition: opacity var(--motion-fast, 150ms) ease;
+}
+
+.tile[data-hot='true'] {
+  border-color: var(--accent);
+}
+
+.tile[data-hot='true']::after {
+  opacity: 1;
+}
+
+.tileTrack,
+.tileRange {
+  display: none;
+}
+
+/* ---- Median row ---- */
+
+.mRow[data-matrix-summary] {
+  margin-top: 0.375rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.mSummaryLabel {
+  display: flex;
+  align-items: center;
+  font-size: 0.75rem;
+  color: var(--text-small);
+}
+
+.tile[data-summary] {
+  border-color: transparent;
+  background: var(--surface-soft, var(--bg));
+}
+
+.tile[data-summary] .tileFill {
+  border-top-color: color-mix(in oklab, var(--text-muted) 55%, var(--surface-soft, var(--bg)));
+  background: color-mix(in oklab, var(--text-muted) 12%, var(--surface-soft, var(--bg)));
+}
+
+.tile[data-summary] .tileRange {
+  position: absolute;
+  top: 0.375rem;
+  right: 0.4375rem;
+  display: none;
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-small);
+}
+
+/* ---- Wide: names, dates, and the sorted column as ranked bars ---- */
+
+@container (min-width: 44rem) {
+  .matrix {
+    grid-template-columns: var(--matrix-columns);
+    column-gap: 0.375rem;
+  }
+
+  .mHeadAxis {
+    font-size: 0.75rem;
+  }
+
+  .mHeadDate {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--text-small);
+    text-align: right;
+  }
+
+  .mName {
+    display: block;
+  }
+
+  .mWhen {
+    display: none;
+  }
+
+  .mDate {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-small);
+    white-space: nowrap;
+  }
+
+  .mDate [data-row-state] {
+    font-family: var(--font-body, inherit);
+  }
+
+  .mRow {
+    padding: 0.25rem 0;
+  }
+
+  .tile {
+    min-height: 4rem;
+    padding: 0.4375rem 0.625rem;
+  }
+
+  .tile[data-rank]::after {
+    content: attr(data-rank) ' of ' attr(data-count);
+  }
+
+  .tileValue {
+    left: 0.625rem;
+    font-size: 1.0625rem;
+  }
+
+  .tile[data-summary] .tileRange {
+    display: block;
+  }
+
+  .tile[data-summary][data-cap='inside'] .tileRange {
+    top: auto;
+    bottom: 0.375rem;
+  }
+
+  /* The sorted column: the number, then a bar on 0–100 with the list's median through it. */
+  .tile[data-focus='true'] {
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .tile[data-focus='true'] .tileFill {
+    opacity: 0;
+  }
+
+  .tile[data-focus='true'] .tileValue {
+    position: static;
+    flex: none;
+    width: 1.75rem;
+  }
+
+  .tile[data-focus='true'] .tileTrack {
+    position: relative;
+    display: block;
+    flex: 1;
+    align-self: stretch;
+    margin-right: 3.75rem;
+  }
+
+  .tile[data-focus='true'][data-summary] {
+    flex-direction: row;
+  }
+
+  .tile[data-focus='true'][data-summary] .tileRange {
+    display: none;
+  }
+
+  .tileBar {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: var(--s, 0%);
+    height: 8px;
+    margin-top: -4px;
+    border-radius: 0 4px 4px 0;
+    background: var(--text);
+    animation: bar-grow 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    transform-origin: left center;
+  }
+
+  .mRow[data-active='true'] .tileBar {
+    background: var(--accent);
+  }
+
+  .tileMedian {
+    position: absolute;
+    top: 0.125rem;
+    bottom: 0.125rem;
+    left: var(--m, 50%);
+    width: 1px;
+    background: var(--text-muted);
+  }
+
+  .tileSpan {
+    position: absolute;
+    top: 50%;
+    left: var(--from);
+    width: calc(var(--to) - var(--from));
+    min-width: 3px;
+    height: 8px;
+    margin-top: -4px;
+    border-radius: 4px;
+    background: color-mix(in oklab, var(--text-muted) 30%, var(--surface));
+  }
+
+  .tile[data-focus='true'][data-rank]::after {
+    top: 50%;
+    bottom: auto;
+    font-size: 0.6875rem;
+    color: var(--text-small);
+    opacity: 1;
+    transform: translateY(-50%);
+  }
+
+  .tile[data-focus='true'][data-hot='true']::after {
+    color: var(--text);
+  }
+}
+
+@keyframes bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .matrix,
+  .tileFill,
+  .tile,
+  .tile::after,
+  .mHeadAxis,
+  .mRow::after {
+    transition: none;
+  }
+
+  .tileBar {
+    animation: none;
+  }
+}
