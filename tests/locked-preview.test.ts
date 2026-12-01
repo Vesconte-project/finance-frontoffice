@@ -90,10 +90,10 @@ test('with the platform on, a refused account returns locked before any ranking 
 })
 
 test('the made-up rows: fixed count, impossible symbols, the same picture for the same seed', () => {
-  const rows = previewRows('Long term')
+  const rows = previewRows('longTerm')
   assert.equal(rows.length, PREVIEW_ROW_COUNT)
-  assert.deepEqual(previewRows('Long term'), rows, 'deterministic for a seed')
-  assert.notDeepEqual(previewRows('Income'), rows, 'each ranking has its own picture')
+  assert.deepEqual(previewRows('longTerm'), rows, 'deterministic for a seed')
+  assert.notDeepEqual(previewRows('income'), rows, 'each ranking has its own picture')
   assert.deepEqual(rows.map((row) => row.rank), [1, 2, 3, 4, 5, 6])
   for (const row of rows) {
     assert.match(row.symbol, PREVIEW_SYMBOL_PATTERN)
@@ -106,7 +106,7 @@ test('the made-up rows: fixed count, impossible symbols, the same picture for th
   // Read top to bottom like a ranking.
   assert.deepEqual([...rows].sort((a, b) => b.score - a.score), rows)
   // The count of a real ranking never shapes the picture.
-  assert.equal(previewRows('Long term').length, previewRows('Short term').length)
+  assert.equal(previewRows('longTerm').length, previewRows('shortTerm').length)
 })
 
 test('the picture is built in the browser from its seed alone, never from ranking data', () => {

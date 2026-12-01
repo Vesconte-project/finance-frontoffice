@@ -428,8 +428,9 @@
   isolation: isolate;
   display: grid;
   place-items: center;
-  min-height: 30rem;
-  padding: 56px 16px;
+  /* Low enough that the ranking's disclosure under it stays in the first viewport at 1440 × 900. */
+  min-height: 26rem;
+  padding: 40px 16px;
   overflow: hidden;
 }
 
@@ -445,8 +446,8 @@
 }
 
 .previewPicture {
-  filter: blur(4px);
-  opacity: 0.85;
+  filter: blur(4px) contrast(var(--locked-preview-contrast, 1));
+  opacity: var(--locked-preview-opacity, 0.85);
 }
 
 .prompt[data-surface='overlay'] {

@@ -2617,6 +2617,24 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
   border-color: color-mix(in srgb, var(--brand-spark) 45%, transparent);
 }
 
+/* The locked overlay's made-up rows (PromptPanel `overlay`; the scoped exception
+   in docs/design/design-system.md). On the light page the blurred rows at the dark
+   theme's strength read as haze, so they keep full strength and a little contrast. */
+:root {
+  --locked-preview-opacity: 1;
+  --locked-preview-contrast: 1.2;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']):not(.light) {
+    --locked-preview-opacity: 0.85;
+    --locked-preview-contrast: 1;
+  }
+}
+:root[data-theme='dark'], :root.dark {
+  --locked-preview-opacity: 0.85;
+  --locked-preview-contrast: 1;
+}
+
 /* Page backdrop while a header menu or the compact search is open (founder,
    2026-12-01; the scoped exception in docs/design/design-system.md). The page
    stays in view, softly blurred, under a dim that is strongest beside the
