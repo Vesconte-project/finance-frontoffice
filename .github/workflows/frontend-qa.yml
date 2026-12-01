@@ -96,8 +96,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Four shards keep each under Playwright's 10-minute global timeout
-        # (the suite needs about 26 minutes with one worker, 1 December 2026).
+        # Four shards keep each well under Playwright's 10-minute global timeout.
+        # On main 4cd7c16 (1 December 2026) one worker needed 18 minutes in all
+        # and the slowest shard 6.6, half of it a benchmark since moved out of CI
+        # (docs/qa/browser-qa.md, "CI time budget"). Shards split by test count,
+        # not duration: check the slowest shard before adding a long test.
         shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
