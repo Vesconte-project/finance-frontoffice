@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import ChartFrame, { ChartPlot } from '@/components/stocks/research/ChartFrame'
 import FilterChip from '@/components/ui/FilterChip'
 import SegmentedControl from '@/components/ui/SegmentedControl'
@@ -139,7 +139,8 @@ export default function EventTimeline({
         </ChartFrame>
       </div>
       <aside className={styles.side} aria-label="Next results and the chosen event">
-        {side}
+        {/* `side` usually comes from a server component; a keyed wrapper keeps React from asking for a key on it. */}
+        <Fragment key="side">{side}</Fragment>
         {selected ? <Reading event={selected} detail={details[selected.id]} /> : (
           <p className={styles.empty}>No {shown === 'all' ? '' : `${EVENT_CATEGORY_LABEL[shown].toLowerCase()} `}events in this window.</p>
         )}
