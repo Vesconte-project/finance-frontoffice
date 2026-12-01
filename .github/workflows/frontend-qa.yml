@@ -126,11 +126,38 @@ jobs:
           tar -xzf "$RUNNER_TEMP/frontend-candidate.tgz"
           test -s .next/BUILD_ID
 
-      - name: Install Chromium
-        # Includes fresh apt packages/fonts: runner mirror latency can exceed 3m
-        # before the browser download starts. Keep this bounded and browser QA mandatory.
-        timeout-minutes: 10
+      - name: Key the Chromium system packages
+        id: debs
+        # Playwright's version decides the package list; the ISO week refreshes
+        # the cached versions as Ubuntu publishes updates.
         run: |
+          echo "key=playwright-debs-ubuntu-24.04-$(node -p "require('@playwright/test/package.json').version")-$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+          echo "dir=$RUNNER_TEMP/playwright-debs" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Chromium system packages
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.debs.outputs.dir }}
+          key: ${{ steps.debs.outputs.key }}
+
+      - name: Install Chromium
+        # Fetching the ~21 MB of system packages and fonts is the slow part: the
+        # official archive answered at 86 kB/s on 1 December 2026 (4 of the 4.8 minutes).
+        # Cached .deb files skip that fetch; apt still checks them against the
+        # signed package index, and fetches any that changed. The browser itself
+        # downloads in seconds. Keep this bounded and browser QA mandatory.
+        timeout-minutes: 10
+        env:
+          DEBS: ${{ steps.debs.outputs.dir }}
+        run: |
+          # Keep what apt downloads, so a cache miss can save it for later runs.
+          echo 'APT::Keep-Downloaded-Packages "true"; Binary::apt::APT::Keep-Downloaded-Packages "true";' |
+            sudo tee /etc/apt/apt.conf.d/99keep-downloaded-packages >/dev/null
+          sudo rm -f /etc/apt/apt.conf.d/docker-clean
+          if compgen -G "$DEBS/*.deb" >/dev/null; then
+            sudo cp "$DEBS"/*.deb /var/cache/apt/archives/
+            echo "Restored $(ls "$DEBS"/*.deb | wc -l) cached packages"
+          fi
           # The runner's Azure apt mirror stalled font downloads in two runs.
           # Use the official Ubuntu archive; keep apt signature checks intact.
           if [[ -f /etc/apt/apt-mirrors.txt ]]; then
@@ -148,6 +175,11 @@ jobs:
             fi
           done
           npx playwright install --with-deps chromium
+          mkdir -p "$DEBS"
+          if compgen -G "/var/cache/apt/archives/*.deb" >/dev/null; then
+            cp /var/cache/apt/archives/*.deb "$DEBS"/
+          fi
+          echo "Packages for the cache: $(ls "$DEBS" | wc -l)"
 
       - name: Check browser runtime and interface
         timeout-minutes: 12
