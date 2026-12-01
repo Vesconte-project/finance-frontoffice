@@ -9,6 +9,14 @@ Plans and architecture are in [Agents OS on Notion](https://app.notion.com/p/426
 Merges to `main`, production operations, credential changes, and spending remain
 with Francisco unless he explicitly delegates them. The rest of this file applies.
 
+## UI and page work: start from the design playbook
+
+Before any UI, page or visual change, read `docs/design/playbook.md` and
+`docs/design/founder-verdicts.md`, and load the catalog skills `vesconte-ui-builder`,
+`vesconte-ui-writer` and `vesconte-ui-critic` (plus `vesconte-ui-orchestrator` when you
+run a wave). After any founder verdict on a visual result, append it to
+`founder-verdicts.md` the same day, in his own words, and turn it into a rule or test.
+
 ## Route the work first
 
 Main is the Product Lead and may work alone. Classify a task before editing:
@@ -23,7 +31,7 @@ Specialists are conditional, not gates or a mandatory team. Use the smallest set
 - Stack: Next.js 16.2 App Router, React 19, strict TypeScript, Tailwind CSS 4, Clerk, and server-side access to `finance-backend`.
 - Runtime UI truth is `app/globals.css` and rendered components. `design/` is reference only. Preserve the homepage structure, copy, motion, and identity unless homepage work is explicit.
 - GitHub is durable implementation and technical evidence, not governance or Acceptance authority. Vercel Preview is the frontend human-review surface; deployment ownership is routed by `docs/agents/system-topology.md`.
-- Before visual work, study `docs/design/visual-references.md`. Tokens alone are not a brief.
+- Before visual work, follow `docs/design/playbook.md` and study `docs/design/visual-references.md`. Tokens alone are not a brief.
 
 ## Before editing
 
