@@ -1,58 +1,73 @@
 import Link from 'next/link'
-import Card from '@/components/ui/Card'
+import StatePrompt from '@/components/ui/StatePrompt'
 import RetryButton from '@/components/ui/RetryButton'
 import { buttonClass } from '@/components/ui/Button'
+import MissingValue from '@/components/ui/MissingValue'
 import type { ModelLabError, TestResults } from '@/lib/model-lab/contract'
-import { reasonText } from '@/lib/model-lab/results'
+import type { StateId } from '@/lib/state-copy'
+import { reasonText, reasonWord } from '@/lib/model-lab/results'
 import Problem from './Problem'
 
 const BACK = { href: '/models', label: 'All theses' } as const
 
-/** Retention removed the results: the settings of the test remain, its numbers do not. */
+/** Retention removed the results: the settings that were tested stay beside the state. */
 export function ExpiredResults({ results }: { results: TestResults }) {
   return (
-    <Card padding="lg">
-      <h2 className="text-section-title text-content-primary">These results have expired</h2>
-      <p className="text-body mt-2 max-w-[60ch]">The numbers and series of this test can no longer be read.</p>
-      {results.receipt === null ? (
-        <p className="text-body-sm mt-2 max-w-[60ch] text-content-secondary">The cost receipt is not available. {reasonText(results.unavailable.receipt)}</p>
-      ) : null}
-      {results.dimensions.length ? (
-        <dl className="mt-4 space-y-1 text-body-sm">
-          {results.dimensions.map((d) => (
-            <div key={d.id} className="flex flex-wrap gap-x-2">
-              <dt className="text-content-muted">{d.label}:</dt>
-              <dd className="text-content-primary">{d.labels.join(', ')}</dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Link href={`/models/new?thesis=${results.thesisId}`} className={buttonClass()}>Test again</Link>
-        <Link href={`/models/theses/${results.thesisId}`} className={buttonClass({ variant: 'secondary' })}>Back to the thesis</Link>
-      </div>
-    </Card>
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <StatePrompt
+        id="lab.results.expired"
+        actions={(copy) => (
+          <>
+            <Link href={`/models/new?thesis=${results.thesisId}`} className={buttonClass()}>{copy.primary}</Link>
+            <Link href={`/models/theses/${results.thesisId}`} className={buttonClass({ variant: 'secondary' })}>{copy.secondary}</Link>
+          </>
+        )}
+      />
+      <section aria-labelledby="tested-settings" className="rounded-md border border-[var(--line)] bg-[var(--surface)] p-5">
+        <h2 id="tested-settings" className="text-card-title text-content-primary">Settings tested</h2>
+        {results.dimensions.length ? (
+          <dl className="mt-3 space-y-2 text-body-sm">
+            {results.dimensions.map((d) => (
+              <div key={d.id}>
+                <dt className="text-caption text-content-muted">{d.label}</dt>
+                <dd className="flex flex-wrap gap-1 pt-0.5">{d.labels.map((l) => <span key={l} className="rounded-sm border border-[var(--line)] px-1.5 py-0.5 font-mono text-[11px] text-content-secondary">{l}</span>)}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+        {results.receipt === null ? (
+          <p className="mt-4 flex flex-wrap items-center gap-2 text-caption text-content-muted">
+            Receipt <MissingValue reason={reasonWord(results.unavailable.receipt)} subject="Receipt" variant="label" /> <span>{reasonText(results.unavailable.receipt)}</span>
+          </p>
+        ) : null}
+      </section>
+    </div>
   )
 }
 
-/** What a failed read of test results means; a conflict or an outage here is not the general one. */
-const COPY: Partial<Record<ModelLabError['code'], Readonly<{ title: string; text: string }>>> = {
-  conflict: { title: 'No results for this test', text: 'The run has not completed. It may still be waiting or running, or it failed or was cancelled.' },
-  unavailable: { title: 'Results are not available right now', text: 'The platform could not read the results of this test.' },
+/** The results route's own failures: permanent, not finished, or not readable now. Anything else is the Lab's. */
+const STATES: Partial<Record<ModelLabError['code'], StateId>> = {
+  'failed-verification': 'lab.results.unverified',
+  conflict: 'lab.results.not-completed',
+  unavailable: 'lab.results.unavailable',
 }
 
-export function ResultsProblem({ error }: { error: ModelLabError }) {
-  const copy = COPY[error.code]
-  if (!copy) return <Problem error={error} back={BACK} />
+export function ResultsNotShown({ error }: { error: ModelLabError }) {
+  const id = STATES[error.code]
+  if (!id) return <Problem error={error} back={BACK} />
   return (
-    <Card role="alert" padding="lg" className="mt-6">
-      <h2 className="text-section-title text-content-primary">{copy.title}</h2>
-      <p className="text-body mt-2 max-w-[60ch]">{copy.text}</p>
-      {error.retryAfter ? <p className="text-body-sm mt-1 text-content-muted">Try again in {error.retryAfter} seconds.</p> : null}
-      <div className="mt-4 flex flex-wrap gap-2">
-        <RetryButton variant="secondary">Try again</RetryButton>
-        <Link href={BACK.href} className={buttonClass({ variant: 'secondary' })}>{BACK.label}</Link>
-      </div>
-    </Card>
+      <StatePrompt
+        id={id}
+        actions={(copy) =>
+          id === 'lab.results.unavailable' ? (
+            <>
+              <RetryButton variant="primary" feedback={false} analyticsId="model-lab-results-retry">{copy.primary}</RetryButton>
+              <Link href={BACK.href} className={buttonClass({ variant: 'secondary' })}>{copy.secondary}</Link>
+            </>
+          ) : (
+            <Link href={BACK.href} className={buttonClass({ variant: 'secondary' })}>{copy.primary}</Link>
+          )
+        }
+      />
   )
 }

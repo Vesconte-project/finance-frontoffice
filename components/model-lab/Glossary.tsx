@@ -1,15 +1,20 @@
 export const GLOSSARY: readonly (readonly [string, string])[] = [
-  ['Return after costs', 'What you would have made, once trading costs and slippage are taken off.'],
+  ['Return after costs', 'What you would have made once trading costs and slippage are taken off.'],
   ['Worst fall', 'The biggest drop from a high point to the next low, over the test.'],
-  ['Points ahead', 'How many percentage points more (or less) than the benchmark it finished.'],
+  ['Points ahead', 'How many percentage points more, or less, than the benchmark it finished.'],
   ['Sharpe', 'Return for each unit of ups and downs. Higher means a smoother ride for the same gain.'],
-  ['Hit rate', 'How often the call was right. Above 50% means right more often than not.'],
+  ['Gaining days', 'The share of held position-days that added to the result. It does not measure model accuracy.'],
   ['Market conditions', 'A label for the kind of market a day was in: calm, rising, falling, high volatility, choppy.'],
   ['Out of sample', 'Days the model never saw while it was learning or while the rule was being chosen.'],
-  ['Benchmark', 'What you compare against, usually the whole market. Beating cash is not enough.'],
-  ['Point in time', 'Using only what was publicly known on each simulated day, not figures that were published later.'],
+  ['Benchmark', 'What the result is compared with, usually the whole market. Beating cash is not enough.'],
+  ['Point in time', 'Using only what was publicly known on each simulated day, not figures published later.'],
   ['Survivorship', 'Leaving out companies that disappeared, which makes past results look better than they were.'],
-  ['Rank IC', 'How well the model’s scores put stocks in the same order as what happened next. Zero means no relationship.'],
+  ['Rank IC', 'How well the scores put stocks in the order of what happened next. Zero means no relationship.'],
+  ['Rank IC stability', 'Rank IC divided by how much it moves from day to day.'],
+  ['Top minus bottom tenth', 'The average gap between the stocks scored highest and lowest, in basis points.'],
+  ['Positive periods', 'Separate test periods in which the average rank IC was above zero.'],
+  ['Held back', 'No period was kept aside, so the best variant here is not tested on unseen days.'],
+  ['Permutation p-value', 'How often shuffled scores do as well. Smaller means shuffling rarely matches it.'],
 ]
 
 export function glossaryText(term: string): string {
@@ -20,9 +25,9 @@ export function glossaryText(term: string): string {
 export function Term({ children, term }: { children: React.ReactNode; term: string }) {
   const text = glossaryText(term)
   return (
-    <span className="group relative inline-block cursor-help border-b border-dotted border-[var(--text-muted)]" tabIndex={0} aria-label={`${term}: ${text}`}>
+    <span className="group relative inline-block cursor-help border-b border-dotted border-[var(--text-muted)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]" tabIndex={0} aria-label={`${term}: ${text}`}>
       {children}
-      <span role="tooltip" aria-hidden="true" className="pointer-events-none absolute left-0 top-full z-30 mt-1 hidden w-64 rounded-md bg-[var(--text)] px-3 py-2 text-caption font-normal leading-snug text-[var(--bg)] group-focus:block group-hover:block">
+      <span role="tooltip" aria-hidden="true" className="pointer-events-none absolute left-0 top-full z-30 mt-1 hidden w-64 max-w-[calc(100vw-2rem)] rounded-md bg-[var(--text)] px-3 py-2 text-caption font-normal normal-case leading-snug tracking-normal text-[var(--bg)] group-focus:block group-hover:block">
         {text}
       </span>
     </span>
@@ -32,7 +37,7 @@ export function Term({ children, term }: { children: React.ReactNode; term: stri
 export default function Glossary() {
   return (
     <details className="rounded-md border border-[var(--line)] bg-[var(--surface)]">
-      <summary className="cursor-pointer px-5 py-3 text-card-title text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)]">Words we use</summary>
+      <summary className="cursor-pointer px-5 py-3 text-card-title text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)]">Glossary</summary>
       <dl className="grid gap-x-8 gap-y-3 px-5 pb-5 sm:grid-cols-2">
         {GLOSSARY.map(([term, text]) => (
           <div key={term}>

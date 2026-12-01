@@ -1,98 +1,124 @@
 'use client'
 
-import { useState } from 'react'
-import { labFetch, describeError } from '@/lib/model-lab/client'
+import { useRef, useState } from 'react'
+import { labFetch } from '@/lib/model-lab/client'
 import type { HistoryPoint, WatchSettings } from '@/lib/model-lab/contract'
-import { Note, Section } from '../ui'
+import SegmentedControl from '@/components/ui/SegmentedControl'
+import { Section } from '../ui'
+import RetryDialog from './RetryDialog'
 
-function HistoryChart({ history }: { history: readonly HistoryPoint[] }) {
-  const W = 520
-  const H = 150
-  const L = 30
-  const R = 14
-  const T = 12
-  const B = 24
-  const x = (i: number) => L + (i / (history.length - 1)) * (W - L - R)
-  const y = (v: number) => T + (1 - v / 5) * (H - T - B)
+/**
+ * Checks that held at each re-test: one column per re-test, one dot per check,
+ * filled from the bottom for each check that held. Counts by position, like the
+ * alerts' count dots, so a fall or a rise reads without a line or a colour.
+ */
+function HistoryDots({ history, total }: { history: readonly HistoryPoint[]; total: number }) {
+  const last = history.length - 1
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Checks that hold at each re-test: ${history.map((h) => `${h.label} ${h.holding}`).join(', ')}`} className="block w-full">
-      {[0, 1, 2, 3, 4, 5].map((k) => (
-        <g key={k}>
-          <line x1={L} x2={W - R} y1={y(k)} y2={y(k)} stroke="var(--line)" />
-          <text x={L - 8} y={y(k) + 4} textAnchor="end" className="fill-[var(--text-muted)] text-[11px]">{k}</text>
-        </g>
-      ))}
-      <path d={history.map((h, i) => `${i ? 'L' : 'M'}${x(i)} ${y(h.holding)}`).join(' ')} fill="none" stroke="var(--text)" strokeWidth="2" strokeLinejoin="round" />
-      {history.map((h, i) => (
-        <g key={h.label}>
-          <circle cx={x(i)} cy={y(h.holding)} r="4" fill="var(--text)" stroke="var(--surface)" strokeWidth="2"><title>{`${h.label}: ${h.holding} of 5 checks hold`}</title></circle>
-          <text x={x(i)} y={H - 6} textAnchor="middle" className="fill-[var(--text-muted)] text-[11px]">{h.label}</text>
-        </g>
-      ))}
-    </svg>
+    <figure>
+      <ol
+        className="grid items-end gap-x-1"
+        style={{ gridTemplateColumns: `repeat(${Math.max(history.length, 1)}, minmax(1.5rem, 3rem))` }}
+        aria-label={`Checks that held at each re-test, out of ${total}: ${history.map((h) => `${h.label} ${h.holding}`).join(', ')}`}
+      >
+        {history.map((h, i) => {
+          const was = i > 0 ? history[i - 1].holding : null
+          return (
+            <li key={`${h.label}-${i}`} className="flex flex-col items-center gap-1.5" aria-hidden="true">
+              <span className="font-mono text-[12px] tabular-nums text-content-primary">
+                {h.holding}
+                {was !== null && was !== h.holding ? <span className="sr-only">, was {was}</span> : null}
+              </span>
+              <span className="flex flex-col-reverse gap-[3px]">
+                {Array.from({ length: total }, (_, k) => (
+                  <i
+                    key={k}
+                    className={k < h.holding ? 'block h-2.5 w-2.5 rounded-full bg-[var(--text)]' : 'block h-2.5 w-2.5 rounded-full border border-[var(--line-strong)]'}
+                  />
+                ))}
+              </span>
+              <span className={i === last ? 'text-caption font-medium text-content-primary' : 'text-caption text-content-muted'}>{h.label}</span>
+            </li>
+          )
+        })}
+      </ol>
+      <figcaption className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-content-muted">
+        <span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="block h-2.5 w-2.5 rounded-full bg-[var(--text)]" />Held</span>
+        <span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="block h-2.5 w-2.5 rounded-full border border-[var(--line-strong)]" />Did not hold</span>
+        <span>{history.length} {history.length === 1 ? 're-test' : 're-tests'}</span>
+      </figcaption>
+    </figure>
   )
 }
 
-const RETEST: readonly (readonly [WatchSettings['retest'], string])[] = [['weekly', 'Every week'], ['monthly', 'Every month'], ['quarterly', 'Every quarter'], ['off', 'Never']]
+const RETEST: readonly WatchSettings['retest'][] = ['weekly', 'monthly', 'quarterly', 'off']
+const RETEST_LABELS = { weekly: { label: 'Weekly' }, monthly: { label: 'Monthly' }, quarterly: { label: 'Quarterly' }, off: { label: 'Off' } } as const
 
-export default function WatchingTab({ thesisId, history, initial }: { thesisId: string; history: readonly HistoryPoint[]; initial: WatchSettings }) {
+type Toggle = keyof Pick<WatchSettings, 'alertOnWeaker' | 'alertOnBetter' | 'email' | 'inApp'>
+const WHEN: readonly (readonly [Toggle, string])[] = [['alertOnWeaker', 'Fewer checks hold'], ['alertOnBetter', 'More checks hold']]
+const WHERE: readonly (readonly [Toggle, string])[] = [['email', 'Email'], ['inApp', 'Model Lab alerts']]
+
+export default function WatchingTab({ thesisId, history, total, initial }: { thesisId: string; history: readonly HistoryPoint[]; total: number; initial: WatchSettings }) {
   const [watch, setWatch] = useState(initial)
-  const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
-  const [message, setMessage] = useState('')
+  const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle')
+  const [failed, setFailed] = useState<WatchSettings | null>(null)
+  const actedRef = useRef<HTMLElement | null>(null)
 
   async function save(next: WatchSettings) {
+    // The control the reader used; a retry from the dialog keeps the first one.
+    const active = document.activeElement
+    if (active instanceof HTMLElement && !active.closest('dialog')) actedRef.current = active
     const previous = watch
     setWatch(next)
     setState('saving')
     try {
       setWatch(await labFetch<WatchSettings>(`theses/${thesisId}/watch`, { method: 'PATCH', body: next }))
       setState('saved')
-    } catch (error) {
+    } catch {
       setWatch(previous)
-      setMessage(describeError(error))
-      setState('error')
+      setState('idle')
+      setFailed(next)
     }
   }
 
-  const toggles: readonly (readonly [keyof Pick<WatchSettings, 'alertOnWeaker' | 'alertOnBetter' | 'email' | 'inApp'>, string, string])[] = [
-    ['alertOnWeaker', 'Tell me when fewer checks hold', 'When a re-test finds fewer checks holding than the last one.'],
-    ['alertOnBetter', 'Tell me when more checks hold', 'When a re-test finds more checks holding than the last one.'],
-    ['email', 'By email', 'A short note, never more than one a day.'],
-    ['inApp', 'In the Model Lab', 'Shows up under Alerts.'],
-  ]
+  const box = (key: Toggle, label: string) => (
+    <label key={key} className="flex min-h-11 cursor-pointer items-center gap-3">
+      <input type="checkbox" checked={watch[key]} onChange={(e) => void save({ ...watch, [key]: e.target.checked })} className="h-4 w-4 cursor-pointer accent-[var(--accent)]" />
+      <span className="text-body-sm text-content-primary">{label}</span>
+    </label>
+  )
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <Section title="Checks that hold, over time" aside="Out of 5">
-        <HistoryChart history={history} />
-        <p className="text-body-sm mt-2 text-content-muted">Each point is one re-test. The line is how many of the five checks held.</p>
-      </Section>
-      <Section title="Watching">
-        <div className="space-y-4">
-          <div>
-            <label htmlFor="retest" className="text-body-sm font-medium text-content-primary">Test it again</label>
-            <select
-              id="retest"
-              value={watch.retest}
-              onChange={(e) => save({ ...watch, retest: e.target.value as WatchSettings['retest'] })}
-              className="mt-1 h-10 w-full rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 text-sm text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
-            >
-              {RETEST.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select>
-          </div>
-          {toggles.map(([key, label, hint]) => (
-            <label key={key} className="flex min-h-11 cursor-pointer items-start gap-3">
-              <input type="checkbox" checked={watch[key]} onChange={(e) => save({ ...watch, [key]: e.target.checked })} className="mt-1 h-4 w-4 cursor-pointer accent-[var(--accent)]" />
-              <span>
-                <span className="block text-body-sm font-medium text-content-primary">{label}</span>
-                <span className="block text-caption text-content-muted">{hint}</span>
-              </span>
-            </label>
-          ))}
-          <p className="text-caption text-content-muted" role="status" aria-live="polite">{state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved.' : ''}</p>
-          {state === 'error' ? <Note tone="warn">{message}</Note> : null}
+      <Section title="Checks held at each re-test" aside={`Out of ${total}`}>
+        <div className="overflow-x-auto pb-1">
+          <HistoryDots history={history} total={total} />
         </div>
       </Section>
+      <Section title="Watching">
+        <div className="space-y-5">
+          <div className="space-y-2">
+            <p id="retest-label" className="text-body-sm font-medium text-content-primary">Re-test</p>
+            <SegmentedControl options={RETEST} optionDetails={RETEST_LABELS} value={watch.retest} onChange={(next) => void save({ ...watch, retest: next })} ariaLabel="Re-test" analyticsId="model-lab-watch-retest" fill />
+          </div>
+          <fieldset className="space-y-0.5">
+            <legend className="mb-1 text-body-sm font-medium text-content-primary">Alert me when</legend>
+            {WHEN.map(([key, label]) => box(key, label))}
+          </fieldset>
+          <fieldset className="space-y-0.5">
+            <legend className="mb-1 text-body-sm font-medium text-content-primary">Send to</legend>
+            {WHERE.map(([key, label]) => box(key, label))}
+          </fieldset>
+          <p className="min-h-5 text-caption text-content-muted" role="status" aria-live="polite">{state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : ''}</p>
+        </div>
+      </Section>
+      <RetryDialog
+        open={failed !== null}
+        state="lab.thesis.watch-failed"
+        onClose={() => setFailed(null)}
+        onRetry={() => { if (failed) void save(failed) }}
+        returnFocusRef={actedRef}
+      />
     </div>
   )
 }
