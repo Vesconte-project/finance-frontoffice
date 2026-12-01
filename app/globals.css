@@ -2069,11 +2069,9 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
   html.has-header-menu {
     overflow: hidden;
   }
-  /* Below a phone panel the page stays in view, faded back, so the open menu
-     or search reads as sitting on the page rather than replacing it. */
+  /* Reach under the browser's collapsing toolbar too. */
   :root .site-header .site-header__backdrop {
     height: 100lvh;
-    background: color-mix(in srgb, var(--bg) 78%, transparent);
   }
 }
 
@@ -2591,34 +2589,98 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
   border-color: color-mix(in srgb, var(--brand-spark) 45%, transparent);
 }
 
-/* Page backdrop while a menu is open (part of the fixed header, above the page).
-   .site-header carries will-change: transform, so it is the containing block for
-   this fixed child — inset: 0 would only cover the header's own box and cut the
-   dim off on a hard line. Sized explicitly against the viewport instead. */
+/* Page backdrop while a header menu or the compact search is open (founder,
+   2026-12-01; the scoped exception in docs/design/design-system.md). The page
+   stays in view, softly blurred, under a dim that is strongest beside the
+   header, the area that matters least now, and fades going down. It should
+   read only to someone looking for it.
+
+   Part of the fixed header, above the page. .site-header carries will-change:
+   transform, so it is the containing block for this fixed child: inset: 0
+   would only cover the header's own box, hence the explicit viewport size.
+
+   Cost: the blur is the expensive half. Hidden, the layer is not painted at
+   all (visibility waits for the fade-out, then hides it). A device that drops
+   frames while it fades in, or reports very little memory or few cores, gets
+   html[data-header-backdrop='dim'] from useHeaderDisclosure: the dim alone.
+   Browsers without backdrop-filter get the same by ignoring the property. */
+:root {
+  --header-backdrop-ink: var(--text);
+  --header-backdrop-top: 14%;
+  --header-backdrop-bottom: 3%;
+  --header-backdrop-blur: 6px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']):not(.light) {
+    --header-backdrop-ink: color-mix(in srgb, var(--bg) 35%, black);
+    --header-backdrop-top: 46%;
+    --header-backdrop-bottom: 14%;
+  }
+}
+:root[data-theme='dark'], :root.dark {
+  --header-backdrop-ink: color-mix(in srgb, var(--bg) 35%, black);
+  --header-backdrop-top: 46%;
+  --header-backdrop-bottom: 14%;
+}
 .site-header__backdrop {
   position: fixed;
   top: 0;
   left: 0;
   width: 100%;
-  /* Tint the viewport without filtering every pixel of the ticker canvas or
-     correlation atlas while the menu animates over them. */
   height: 100vh;
   z-index: 0;
-  background: var(--surface);
+  /* Eased rather than linear: most of the fall happens in the top half, so no
+     band edge shows where the dim gives out. */
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--header-backdrop-ink) var(--header-backdrop-top), transparent) 0%,
+    color-mix(
+        in srgb,
+        var(--header-backdrop-ink) calc(var(--header-backdrop-bottom) + (var(--header-backdrop-top) - var(--header-backdrop-bottom)) * 0.4),
+        transparent
+      )
+      40%,
+    color-mix(in srgb, var(--header-backdrop-ink) var(--header-backdrop-bottom), transparent) 100%
+  );
+  -webkit-backdrop-filter: blur(var(--header-backdrop-blur));
+  backdrop-filter: blur(var(--header-backdrop-blur));
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.35s var(--chrome-ease);
+  /* Exit: quicker than the panel's collapse, so the page is back as the menu goes. */
+  transition:
+    opacity var(--motion-normal, 180ms) var(--motion-ease-standard, ease-out),
+    visibility 0s linear var(--motion-normal, 180ms);
 }
 html.has-header-menu .site-header__backdrop {
   opacity: 1;
+  visibility: visible;
   pointer-events: auto;
+  /* Enter: in step with the panel opening (its opacity runs 280ms). */
+  transition:
+    opacity var(--motion-slow, 280ms) var(--motion-ease-soft, ease-out),
+    visibility 0s;
+}
+html[data-header-backdrop='dim'] .site-header__backdrop {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .site-header__backdrop {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .site-header__dropdowns,
-  .site-nav__chev,
-  .site-header__backdrop {
+  .site-nav__chev {
     transition: opacity 0.2s ease;
+  }
+  /* The page is blurred and dimmed at once, and given back at once. */
+  .site-header__backdrop,
+  html.has-header-menu .site-header__backdrop {
+    transition: none;
   }
   /* The tile hover is one gesture — the media scale and every animated mark in
      the artwork stand down together. */
@@ -2680,10 +2742,6 @@ main.marketing-pricing .site-header__row::before {
   border-color: color-mix(in srgb, var(--line) 13%, transparent);
   background: var(--bg);
   box-shadow: none;
-}
-
-main.marketing-pricing .site-header__backdrop {
-  background: var(--surface);
 }
 
 .pricing-ambient {

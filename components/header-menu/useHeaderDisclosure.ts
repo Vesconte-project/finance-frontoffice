@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { usePathname } from 'next/navigation'
 import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
+import { applyBackdropMode, watchBackdropCost } from '@/components/header-menu/backdrop-cost'
 
 /* Matches the panel's own max-height transition, so the last menu stays mounted
    while it collapses. */
@@ -87,13 +88,21 @@ export function useHeaderDisclosure<T extends DisclosureMenu>({
     setOpenKey(null)
   }
 
-  // Page dim, and the compact-screen scroll lock.
+  // Whether this device blurs the page behind a menu or only dims it.
+  useEffect(() => {
+    applyBackdropMode(document.documentElement)
+  }, [])
+
+  // The blurred, dimmed page behind the open menu, and the compact-screen
+  // scroll lock. The page is only locked where the panel covers most of it.
   useEffect(() => {
     const root = document.documentElement
     root.classList.toggle('has-header-menu', !!openKey)
     if (!openKey) return
+    const stopWatching = watchBackdropCost(root)
     const release = window.matchMedia(COMPACT_QUERY).matches ? runtime.acquireLock() : null
     return () => {
+      stopWatching()
       root.classList.remove('has-header-menu')
       release?.()
     }
