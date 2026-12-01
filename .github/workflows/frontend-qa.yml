@@ -88,7 +88,7 @@ jobs:
           retention-days: 14
 
   browser:
-    name: Browser QA (${{ matrix.shard }}/2)
+    name: Browser QA (${{ matrix.shard }}/4)
     needs: prepare
     if: needs.prepare.outputs.browser == 'true'
     runs-on: ubuntu-24.04
@@ -96,7 +96,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        # Four shards keep each under Playwright's 10-minute global timeout
+        # (the suite needs about 26 minutes with one worker, 1 December 2026).
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -153,7 +155,7 @@ jobs:
           PLAYWRIGHT_SERVER_MODE: production
           PLAYWRIGHT_CAPTURE: '1'
           BROWSER_SHARD: ${{ matrix.shard }}
-        run: npm run qa:browser -- --workers=1 "--shard=${BROWSER_SHARD}/2"
+        run: npm run qa:browser -- --workers=1 "--shard=${BROWSER_SHARD}/4"
 
       - name: Keep browser report and failure evidence for review
         if: always()
@@ -180,7 +182,7 @@ jobs:
           BROWSER_RESULT: ${{ needs.browser.result }}
         run: |
           case "$PREPARE_RESULT:$BROWSER_REQUIRED:$BROWSER_RESULT" in
-            success:true:success) echo "Build and both browser shards passed." ;;
+            success:true:success) echo "Build and every browser shard passed." ;;
             success:false:skipped) echo "Preparation passed; browser QA is not applicable." ;;
             *) echo "Frontend QA did not pass (prepare=$PREPARE_RESULT, browser required=$BROWSER_REQUIRED, browser=$BROWSER_RESULT)."; exit 1 ;;
           esac
