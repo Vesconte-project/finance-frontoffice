@@ -15,6 +15,7 @@ import { isoCurrency } from '@/lib/display-currency'
 import type { StockTickerChromeData } from '@/lib/stock-ticker-chrome'
 import { tickerIdentityColor } from '@/lib/ticker-identity-color'
 import styles from './StockTickerChrome.module.css'
+import { formatFullDay } from '@/lib/format-date'
 
 /**
  * On a phone the site header steps aside on ticker pages and this band carries
@@ -68,12 +69,8 @@ export function StockTickerChromeFallback({
   )
 }
 
-const rateDay = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
-
 function formatRateDay(value: unknown): string | null {
-  if (typeof value !== 'string') return null
-  const parsed = Date.parse(`${value.slice(0, 10)}T00:00:00Z`)
-  return Number.isFinite(parsed) ? rateDay.format(parsed) : null
+  return typeof value === 'string' ? formatFullDay(value.slice(0, 10)) : null
 }
 
 /**

@@ -1,3 +1,4 @@
+import { formatDayRange, formatFullDay, formatWeekday } from './format-date'
 export type CalendarCategory = 'all' | 'earnings' | 'dividends' | 'company' | 'macro' | 'holidays'
 
 export type CalendarEvent = {
@@ -51,9 +52,11 @@ export function eventCategory(domain: string, type: string, title: string): Cale
   return 'company'
 }
 
-export function humanDate(date: string, options: Intl.DateTimeFormatOptions = {}): string {
-  return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric', ...options })
-    .format(new Date(`${date.slice(0, 10)}T12:00:00Z`))
+/** `Nov 28, 2026`, or `Saturday, Nov 28, 2026` with the weekday. */
+export function humanDate(date: string, weekday = false): string {
+  const day = date.slice(0, 10)
+  const text = formatFullDay(day) ?? day
+  return weekday ? `${formatWeekday(day, 'long') ?? ''}, ${text}` : text
 }
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -121,13 +124,7 @@ export function resolveCalendarWindow({ view, week, month, day, today }: {
 }
 
 export function humanWeek(monday: string): string {
-  const sunday = shiftDay(monday, 6)
-  const startFormat: Intl.DateTimeFormatOptions = { timeZone: 'UTC', month: 'short', day: 'numeric' }
-  const sameMonth = monday.slice(0, 7) === sunday.slice(0, 7)
-  const sameYear = monday.slice(0, 4) === sunday.slice(0, 4)
-  const start = new Intl.DateTimeFormat('en-US', sameYear ? startFormat : { ...startFormat, year: 'numeric' }).format(new Date(`${monday}T12:00:00Z`))
-  const endMonth = sameMonth ? '' : `${new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short' }).format(new Date(`${sunday}T12:00:00Z`))} `
-  return `${start} – ${endMonth}${Number(sunday.slice(8))}, ${sunday.slice(0, 4)}`
+  return formatDayRange(monday, shiftDay(monday, 6)) ?? monday
 }
 
 /** Event wording from the source, readable: `cash_dividend ex-date` → `Cash dividend ex-date`. */

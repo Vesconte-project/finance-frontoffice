@@ -11,6 +11,7 @@ import type { PlotBox } from '@/lib/chart-labels'
 import { formatCompactMoney, formatMoney, formatSignedMoney } from '@/lib/currency'
 import { connectorPath } from '@/lib/sales-flow'
 import styles from './Ownership.module.css'
+import { formatFullDay } from '@/lib/format-date'
 
 type PaysNode = 'shares' | 'debt' | 'company' | 'business' | 'cash' | 'profits' | 'growth'
 
@@ -127,11 +128,8 @@ export function PricePaysForChapter({ marketCap, marketCapAsOf, currency, cashDe
   )
 }
 
-const dayFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
-
 function formatDay(value: string): string {
-  const parsed = Date.parse(`${value.slice(0, 10)}T00:00:00Z`)
-  return Number.isFinite(parsed) ? dayFormat.format(parsed) : value
+  return formatFullDay(value.slice(0, 10)) ?? value
 }
 
 const WIDE: PlotBox = { width: 640, height: 260 }

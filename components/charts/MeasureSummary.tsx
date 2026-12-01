@@ -2,11 +2,10 @@ import type { CSSProperties } from 'react'
 import { formatSignedPercent, formatSpan, type Measurement } from '@/lib/chart-measure'
 import { cn } from '@/lib/utils'
 import styles from './MeasureSummary.module.css'
-
-const DATE_FORMAT = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+import { formatFullDay } from '@/lib/format-date'
 
 function formatDate(date: string): string {
-  return DATE_FORMAT.format(new Date(`${date}T00:00:00Z`))
+  return formatFullDay(date) ?? date
 }
 
 /** One sentence for screen readers; the visible bar shows the same facts. */

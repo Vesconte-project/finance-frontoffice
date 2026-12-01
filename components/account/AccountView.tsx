@@ -9,6 +9,8 @@ import Tabs from '@/components/ui/Tabs'
 import { accountVariables } from '@/lib/clerk-appearance'
 import { cn } from '@/lib/utils'
 import styles from './Account.module.css'
+import MissingValue from '@/components/ui/MissingValue'
+import { formatMonth } from '@/lib/format-date'
 
 type Plan = 'free' | 'pro'
 
@@ -28,8 +30,6 @@ function sectionFor(path: string): (typeof SECTIONS)[number]['key'] {
   if (path.startsWith('/account/plan')) return 'plan'
   return 'profile'
 }
-
-const monthYear = new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric' })
 
 function providerName(provider: string): string {
   const key = provider.replace(/^oauth_/, '')
@@ -164,16 +164,13 @@ function IdentityBand({ plan }: { plan: Plan | null }) {
                 {PLAN_NAMES[plan]}
               </Link>
             ) : (
-              <span className={styles.planValue}>
-                <span aria-hidden="true">—</span>
-                <span className="sr-only">Unknown</span>
-              </span>
+              <MissingValue reason="Not known" subject="Plan" variant="label" />
             )}
           </dd>
         </div>
         <div className={styles.fact}>
           <dt>Member since</dt>
-          <dd className={styles.mono}>{user.createdAt ? monthYear.format(user.createdAt) : '—'}</dd>
+          <dd className={styles.mono}>{formatMonth(user.createdAt) ?? <MissingValue reason="Not known" subject="Member since" variant="label" />}</dd>
         </div>
         <div className={cn(styles.fact, styles.factWide)}>
           <dt>Signs in with</dt>

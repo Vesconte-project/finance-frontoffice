@@ -1,4 +1,5 @@
 import type { AlertItem, PanelSummary, ThesisSummary } from './contract'
+import { formatDayMonth, formatFullDay } from '../format-date'
 
 /**
  * What the alerts inbox draws, computed from the alerts the API returns and the
@@ -181,9 +182,9 @@ export function dayLabel(day: string, todayDay: string): string {
   const diff = daysBetween(day, todayDay)
   if (diff === 0) return 'Today'
   if (diff === 1) return 'Yesterday'
-  return new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC', ...(day.slice(0, 4) === todayDay.slice(0, 4) ? {} : { year: 'numeric' }) })
+  return (day.slice(0, 4) === todayDay.slice(0, 4) ? formatDayMonth(day) : formatFullDay(day)) ?? day
 }
 
 export function shortDay(day: string): string {
-  return new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+  return formatDayMonth(day) ?? day
 }

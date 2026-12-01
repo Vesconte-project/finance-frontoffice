@@ -1,6 +1,7 @@
 'use client'
 
 import { useId, useRef, useState } from 'react'
+import { formatMonthYearTick } from '@/lib/format-date'
 
 export type ChartItem = Readonly<{ name: string; series: readonly number[]; color: string; dash?: string }>
 
@@ -20,8 +21,7 @@ const B = 26
 const pct = (v: number) => `${v - 1 >= 0 ? '+' : ''}${((v - 1) * 100).toFixed(1)}%`
 
 function monthLabel(iso: string): string {
-  const d = new Date(`${iso}T00:00:00Z`)
-  return `${d.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })} ${String(d.getUTCFullYear()).slice(2)}`
+  return formatMonthYearTick(iso) ?? iso
 }
 
 /** Lines drawn on one scale, with a crosshair and a reading for every line. */

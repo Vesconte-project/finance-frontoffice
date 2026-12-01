@@ -6,7 +6,7 @@ import { SCORECARD_AXIS_LABELS, SCORECARD_AXIS_ORDER, type ScorecardAxisKey } fr
 import type { WatchlistCompany } from '@/lib/watchlist-workspace'
 import ScoreRose, { RoseKey } from './ScoreRose'
 import WatchlistSort from './WatchlistSort'
-import { formatDay } from './dates'
+import { formatDay } from '@/lib/format-date'
 import {
   axisHint,
   axisScore,

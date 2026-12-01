@@ -10,13 +10,13 @@ import {
   type EarningsObservation,
 } from '@/lib/earnings-chart'
 import styles from './EarningsAgainstEstimate.module.css'
+import { formatFullDay } from '@/lib/format-date'
 
 const WIDE = { width: 1000, height: 300 }
 const COMPACT = { width: 600, height: 340 }
 
 function formatDate(value: string): string {
-  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
-    .format(new Date(`${value.slice(0, 10)}T00:00:00Z`))
+  return formatFullDay(value.slice(0, 10)) ?? value
 }
 
 function formatNumber(value: number): string {

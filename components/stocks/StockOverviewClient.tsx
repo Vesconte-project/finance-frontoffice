@@ -44,6 +44,7 @@ import { SIGNALS_PUBLISHED } from '@/lib/signals-publication'
 import StatePrompt from '@/components/ui/StatePrompt'
 import RetryButton from '@/components/ui/RetryButton'
 import { buttonClass } from '@/components/ui/Button'
+import { formatDay as formatCurrentYearDay, formatFullDay } from '@/lib/format-date'
 
 // The expanded chart's code loads only when a reader opens it.
 const ExpandedChartDialog = dynamic(() => import('./ExpandedChartDialog'), { ssr: false })
@@ -131,17 +132,7 @@ type StockOverviewClientProps = {
 const HERO_TIMEFRAMES: ChartTimeframe[] = ['1D', '5D', '1M', '3M', 'YTD', '1Y', '5Y', '10Y', 'ALL']
 const SIGNAL_TIMEFRAMES: TechnicalTimeframe[] = ['1D', '1W', '1M']
 
-function formatDate(value: string | null, options?: Intl.DateTimeFormatOptions): string | null {
-  if (!value) return null
-  const parsed = Date.parse(value)
-  if (!Number.isFinite(parsed)) return null
-  return new Date(parsed).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    ...options,
-  })
-}
+
 
 function formatCompactPercent(value: number): string {
   return `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toFixed(2)}%`
@@ -431,11 +422,8 @@ function TechnicalRow({ label, gauge }: { label: string; gauge: TechnicalGaugeDa
   )
 }
 
-const dayFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
-
 function formatDay(value: string): string {
-  const parsed = Date.parse(`${value.slice(0, 10)}T00:00:00Z`)
-  return Number.isFinite(parsed) ? dayFormat.format(parsed) : value
+  return formatFullDay(value.slice(0, 10)) ?? value
 }
 
 /**
@@ -655,7 +643,7 @@ export default function StockOverviewClient({
     },
   ]
   const nextEarningsReference = nextEarnings?.date
-    ? formatDate(nextEarnings.date, { month: 'short', day: 'numeric' })
+    ? formatCurrentYearDay(nextEarnings.date)
     : null
   const referenceFacts = [
     marketCap ? { label: 'Market cap', value: marketCap } : null,

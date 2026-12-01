@@ -3,6 +3,7 @@ import ChartFrame, { ChartLabel, ChartPlot } from '@/components/stocks/research/
 import ResearchChapter, { ChapterCard } from '@/components/stocks/research/ResearchChapter'
 import { currencyName, indexedInBothCurrencies, type ConvertedClose, type CurrencyDecomposition } from '@/lib/display-currency'
 import styles from './CurrencyStory.module.css'
+import { formatFullDay } from '@/lib/format-date'
 
 const WIDE = { width: 1000, height: 300 }
 const COMPACT = { width: 600, height: 380 }
@@ -25,7 +26,7 @@ function percent(value: number, signed = true): string {
 }
 
 function day(date: string): string {
-  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))
+  return formatFullDay(date) ?? date
 }
 
 const tone = (value: number) => (value > 0 ? 'up' : value < 0 ? 'down' : undefined)

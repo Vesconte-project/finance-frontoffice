@@ -5,6 +5,7 @@ import ChartContainer, {
   type ChartPalette,
   ChartTooltipCard,
 } from '@/components/charts/ChartContainer'
+import { formatDayMonth, formatFullDay } from '@/lib/format-date'
 
 type SignalDirection = 'bullish' | 'neutral' | 'bearish'
 
@@ -97,22 +98,11 @@ function smoothPath(points: Point[]): string {
 }
 
 function formatDate(dateStr: string): string {
-  const parsed = Date.parse(dateStr)
-  if (!Number.isFinite(parsed)) return dateStr
-  return new Date(parsed).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  })
+  return formatFullDay(dateStr) ?? dateStr
 }
 
 function formatDateShort(dateStr: string): string {
-  const parsed = Date.parse(dateStr)
-  if (!Number.isFinite(parsed)) return dateStr
-  return new Date(parsed).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-  })
+  return formatDayMonth(dateStr) ?? dateStr
 }
 
 function formatConviction(conviction: number | null): string {

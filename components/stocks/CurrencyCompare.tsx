@@ -7,6 +7,7 @@ import { compareFrom, percentTicks, type CompareSeries } from '@/lib/currency-co
 import { DISPLAY_CURRENCY_PARAM, currencyName, parseConvertedCloses } from '@/lib/display-currency'
 import { ADJUSTED_CHART_VERSION } from '@/lib/price-basis'
 import styles from './CurrencyCompare.module.css'
+import { formatFullDay } from '@/lib/format-date'
 
 /** At most this many currencies on the chart at once, so the lines stay readable. */
 export const MAX_COMPARED = 4
@@ -23,7 +24,7 @@ function percent(value: number): string {
 }
 
 function day(date: string): string {
-  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))
+  return formatFullDay(date) ?? date
 }
 
 /**

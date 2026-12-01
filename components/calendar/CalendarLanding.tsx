@@ -11,11 +11,11 @@ import { getCalendarSectors } from '@/lib/calendar-sectors'
 import SectorSelect from '@/components/calendar/SectorSelect'
 import { CALENDAR_CATEGORIES, calendarFocus, calendarHref, focusParams as focusParamsFor, keepCompanies, keepSector, sectorCounts, humanWeek, resolveCalendarWindow, shiftDay, shiftMonth, type CalendarCategory, type CalendarView } from '@/lib/calendar-model'
 import styles from './CalendarWeek.module.css'
+import { formatMonth } from '@/lib/format-date'
 
 export type CalendarQuery = { view?: string; week?: string; month?: string; day?: string; list?: string; around?: string }
 
-const monthTitle = (month: string) =>
-  new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T12:00:00Z`))
+const monthTitle = (month: string) => formatMonth(month) ?? month
 
 export default async function CalendarLanding({ category, query }: { category: CalendarCategory; query: CalendarQuery }) {
   const today = new Date().toISOString().slice(0, 10)

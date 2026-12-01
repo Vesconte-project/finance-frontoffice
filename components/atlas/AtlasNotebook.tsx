@@ -4,6 +4,7 @@ import { X } from 'lucide-react'
 import { noteDetails, type NotebookEntry } from '@/lib/atlas-pro'
 import base from './AtlasExplorer.module.css'
 import styles from './AtlasPro.module.css'
+import { formatFullDay } from '@/lib/format-date'
 
 /**
  * The notebook (pro-spec §7): views saved with the reader's own notes, kept in
@@ -36,7 +37,7 @@ export default function AtlasNotebook({ notes, stored, onSave, onOpen, onDelete,
                 <button type="button" onClick={() => onOpen(entry)} aria-label={`Open ${entry.title}`}>Open</button>
                 <button type="button" onClick={() => onDelete(entry)} aria-label={`Delete ${entry.title}`}>Delete</button>
               </span>
-              <small>{new Date(entry.savedAt).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })} · {noteDetails(entry.view)}</small>
+              <small>{formatFullDay(entry.savedAt)} · {noteDetails(entry.view)}</small>
               <textarea aria-label={`Note for ${entry.title}`} placeholder="Your note" defaultValue={entry.note} maxLength={4000} onChange={(event) => onNote(entry, event.target.value)} />
             </li>
           ))}

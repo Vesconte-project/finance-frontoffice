@@ -7,10 +7,10 @@ import type { AtlasCompanyPanel } from '@/lib/atlas-model'
 import RelationshipOrbit from './RelationshipOrbit'
 import { OrbitFocusProvider, OrbitReading, type OrbitZone } from './OrbitFocus'
 import styles from './CompanyAtlasPlace.module.css'
+import { formatFullDay } from '@/lib/format-date'
 
 function formatWeek(iso: string): string {
-  const date = new Date(`${iso}T00:00:00Z`)
-  return Number.isNaN(date.getTime()) ? iso : date.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+  return formatFullDay(iso) ?? iso
 }
 
 const readable = (label: string) => label.replace(/_/g, ' ')

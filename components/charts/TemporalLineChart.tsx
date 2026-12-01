@@ -8,6 +8,7 @@ import { LONG_PRESS_MS, LONG_PRESS_SLOP_PX, measureBetween, placeReading } from 
 import { formatMoney, formatSignedMoney } from '@/lib/currency'
 import { cn } from '@/lib/utils'
 import styles from './TemporalLineChart.module.css'
+import { formatDayMonth, formatFullDay, formatMonthTick } from '@/lib/format-date'
 
 export type TemporalLinePoint = {
   date: string
@@ -36,12 +37,12 @@ export type TemporalValueFormat = 'currency' | 'multiple' | 'number'
 
 type XTick = { index: number; label: string }
 
-function formatDate(value: string, options?: Intl.DateTimeFormatOptions): string {
-  const parsed = Date.parse(value)
-  if (!Number.isFinite(parsed)) return value
-  return new Date(parsed).toLocaleDateString('en-US', {
-    month: 'short', day: 'numeric', year: 'numeric', ...options,
-  })
+function formatDate(value: string): string {
+  return formatFullDay(value) ?? value
+}
+
+function formatTickDay(value: string): string {
+  return formatDayMonth(value) ?? value
 }
 
 function parseChartDate(value: string): number {
@@ -123,7 +124,7 @@ function twoGridValues(floor: number, ceiling: number): number[] {
 function buildXTicks(dates: string[], maxTicks = 6, compact = false): XTick[] {
   const total = dates.length
   if (total === 0) return []
-  if (total === 1) return [{ index: 0, label: formatDate(dates[0], { month: 'short', day: 'numeric' }) }]
+  if (total === 1) return [{ index: 0, label: formatTickDay(dates[0]) }]
 
   const spanDays = (parseChartDate(dates[total - 1]) - parseChartDate(dates[0])) / 86_400_000
   if (spanDays > 700) {
@@ -148,7 +149,7 @@ function buildXTicks(dates: string[], maxTicks = 6, compact = false): XTick[] {
           index,
           label: parsed.getUTCMonth() === 0
             ? compact ? shortYear(parsed.getUTCFullYear()) : String(parsed.getUTCFullYear())
-            : parsed.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }),
+            : formatMonthTick(parsed) ?? '',
         })
       }
       previousMonth = monthKey
@@ -161,7 +162,7 @@ function buildXTicks(dates: string[], maxTicks = 6, compact = false): XTick[] {
   for (let position = 0; position < count; position++) {
     const index = Math.round((position / Math.max(1, count - 1)) * (total - 1))
     if (!ticks.some((tick) => tick.index === index)) {
-      ticks.push({ index, label: formatDate(dates[index], { month: 'short', day: 'numeric' }) })
+      ticks.push({ index, label: formatTickDay(dates[index]) })
     }
   }
   return ticks

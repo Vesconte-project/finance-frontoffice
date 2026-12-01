@@ -12,6 +12,7 @@ import { getCachedTickerSummary } from './ticker-data'
 import { formatCompactMoney, formatMoney } from './currency'
 import { convertedClosesFromHistory, convertedOhlcFromRows, type ConvertedClose } from './display-currency'
 import type { OhlcPoint as ConvertedBar } from './ohlc-data'
+import { formatFullDay } from '@/lib/format-date'
 
 const FUNDAMENTALS_FRESH_MS = 6 * 60 * 60 * 1000
 /** `period_days` maximum for ticker history and OHLC in finance-backend OpenAPI. */
@@ -118,11 +119,7 @@ function getDisplayValue(value: unknown): string | null {
 
 function formatUnixDateDisplay(rawSeconds: number | null): string | null {
   if (rawSeconds === null || !Number.isFinite(rawSeconds)) return null
-  return new Date(rawSeconds * 1000).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  })
+  return formatFullDay(rawSeconds * 1000)
 }
 
 function formatCurrencyCompact(raw: number | null): string | null {
@@ -259,15 +256,7 @@ function formatBackendMoney(raw: number | null, currency: string | null = null):
 function formatBackendDate(value: unknown): string | null {
   const direct = getString(value)
   if (direct) {
-    const parsed = Date.parse(direct)
-    if (Number.isFinite(parsed)) {
-      return new Date(parsed).toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      })
-    }
-    return direct
+    return formatFullDay(direct) ?? direct
   }
 
   const numeric = getRawNumber(value)

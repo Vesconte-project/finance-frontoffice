@@ -16,10 +16,11 @@ import EarningsAgainstEstimate from '@/components/stocks/events/EarningsAgainstE
 import FilingsList, { type Filing } from '@/components/stocks/events/FilingsList'
 import type { StockResearchIdentity } from '@/lib/stock-research'
 import styles from './StockEventsResearch.module.css'
+import { formatFullDay, formatWeekday } from '@/lib/format-date'
 
+/** The day in UTC: a local-zone reading would show the day before for readers west of UTC. */
 function formatDate(value: string | null): string {
-  if (!value || Number.isNaN(Date.parse(value))) return ''
-  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(value))
+  return formatFullDay(value) ?? ''
 }
 
 function formatNumber(value: number | null): string {
@@ -72,7 +73,7 @@ function timelineEvent(row: CanonicalEvent, key: string): TimelineEvent | null {
 }
 
 function formatDay(date: string): string {
-  return new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${date.slice(0, 10)}T00:00:00Z`))
+  return formatWeekday(date.slice(0, 10), 'long') ?? ''
 }
 
 export default function StockEventsResearch({

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { formatDay, formatMoment } from '../components/dashboard/dates'
+import { formatDay, formatMoment } from '../lib/format-date'
 
 const now = new Date('2026-12-01T10:00:00Z')
 

@@ -18,6 +18,7 @@ import {
   type TimelineRange,
 } from '@/lib/event-timeline'
 import styles from './EventTimeline.module.css'
+import { formatFullDay, formatWeekday } from '@/lib/format-date'
 
 const WIDE = { width: 1000, height: 330 }
 const COMPACT = { width: 600, height: 460 }
@@ -26,13 +27,8 @@ const MARKER_GAP_PX = 22
 const CATEGORIES: EventMarkerCategory[] = ['earnings', 'dividends', 'guidance', 'company']
 
 function formatDate(date: string, weekday = false): string {
-  return new Intl.DateTimeFormat('en-US', {
-    ...(weekday ? { weekday: 'short' as const } : {}),
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(`${date}T00:00:00Z`))
+  const day = formatFullDay(date) ?? date
+  return weekday ? `${formatWeekday(date) ?? ''}, ${day}` : day
 }
 
 function formatMove(value: number): string {

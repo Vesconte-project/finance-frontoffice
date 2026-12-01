@@ -6,8 +6,7 @@ import type { AccountAllowance, AccountPlan, PlanFeatureRow } from '@/lib/accoun
 import { stateCopy } from '@/lib/state-copy'
 import { AccountRetry, ManageBillingButton } from './AccountPlanActions'
 import styles from './Account.module.css'
-
-const dayMonthYear = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+import { formatFullDay } from '@/lib/format-date'
 
 /*
  * The Vesconte plan page, drawn inside the profile frame at /account/plan. The
@@ -133,7 +132,7 @@ function AllowanceRow({ allowance }: { allowance: AccountAllowance }) {
   const left = Math.round(allowance.remaining * 10) / 10
   const share = Math.max(0, Math.min(100, (allowance.remaining / allowance.limit) * 100))
   const unit = left === 1 ? allowance.unit.one : allowance.unit.many
-  const resets = allowance.periodEndsAt ? dayMonthYear.format(new Date(allowance.periodEndsAt)) : null
+  const resets = formatFullDay(allowance.periodEndsAt)
   const title = allowance.kind === 'budget' ? 'Lab budget' : 'Lab credits'
   return (
     <section className={styles.row} aria-labelledby="account-plan-allowance" data-account-allowance="">

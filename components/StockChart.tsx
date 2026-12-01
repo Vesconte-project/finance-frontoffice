@@ -4,6 +4,7 @@ import React, { useState } from 'react'
 import type { PricePoint } from '@/lib/finance'
 import { formatMoney } from '@/lib/currency'
 import ChartContainer, { CHART_MARGINS, type ChartPalette, ChartTooltipCard } from '@/components/charts/ChartContainer'
+import { formatDayMonth, formatFullDay } from '@/lib/format-date'
 
 type Point = { x: number; y: number; value: number; date: string }
 type HoverState = { index: number; mouseX: number; mouseY: number; yOnCurve: number }
@@ -41,8 +42,7 @@ function withAlpha(hex: string, alpha: number): string {
 }
 
 function formatDateShort(date: string): string {
-  const d = new Date(date)
-  return `${d.toLocaleString('en-US', { month: 'short' })} ${d.getDate()}`
+  return formatDayMonth(date) ?? date
 }
 
 function formatPrice(value: number, currency: string): string {
@@ -50,8 +50,7 @@ function formatPrice(value: number, currency: string): string {
 }
 
 function formatDateLong(date: string): string {
-  const d = new Date(date)
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+  return formatFullDay(date) ?? date
 }
 
 function formatConviction(prob: number | null): string {

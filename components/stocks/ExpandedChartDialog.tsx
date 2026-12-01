@@ -40,6 +40,7 @@ import ExpandedPriceCanvas, {
   type DrawingTool,
 } from './ExpandedPriceCanvas'
 import styles from './ExpandedChart.module.css'
+import { formatFullDay } from '@/lib/format-date'
 
 type Indicator = 'moving-averages' | 'bollinger' | 'rsi'
 
@@ -77,11 +78,10 @@ const DRAWING_HELP: Record<DrawingTool, Status> = {
 
 const EMPTY_BARS: readonly OhlcPoint[] = []
 
-const DATE_FORMAT = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 const VOLUME_FORMAT = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })
 
 function formatDate(date: string): string {
-  return DATE_FORMAT.format(new Date(`${date}T00:00:00Z`))
+  return formatFullDay(date) ?? date
 }
 
 export type ExpandedChartDialogProps = {

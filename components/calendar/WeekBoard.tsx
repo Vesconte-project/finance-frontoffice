@@ -2,6 +2,7 @@ import Link from 'next/link'
 import type { CSSProperties, ReactNode } from 'react'
 import { CALENDAR_CATEGORIES, humanDate, readableTitle, weekDays, type CalendarCategory, type CalendarEvent } from '@/lib/calendar-model'
 import styles from './CalendarWeek.module.css'
+import { formatWeekday } from '@/lib/format-date'
 
 type EventKind = CalendarEvent['category']
 
@@ -115,7 +116,7 @@ export default function WeekBoard({ week, today, events, names, relations = {}, 
 
   if (!available) return <p className={styles.unavailable}>{reason ?? 'This calendar source is unavailable.'}</p>
 
-  const weekday = (date: string) => new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))
+  const weekday = (date: string) => formatWeekday(date) ?? date
 
   return (
     <>
@@ -124,10 +125,10 @@ export default function WeekBoard({ week, today, events, names, relations = {}, 
       {days.map((date) => {
         const count = byDay.get(date)?.length ?? 0
         return (
-          <a key={date} href={`#day-${date}`} data-today={date === today || undefined} data-empty={count === 0 || undefined} aria-label={`${humanDate(date, { weekday: 'long' })}: ${count} ${count === 1 ? 'event' : 'events'}`}>
+          <a key={date} href={`#day-${date}`} data-today={date === today || undefined} data-empty={count === 0 || undefined} aria-label={`${humanDate(date, true)}: ${count} ${count === 1 ? 'event' : 'events'}`}>
             <span className={styles.stripDay}>{weekday(date)}</span>
             <span className={styles.stripDate}>{Number(date.slice(8))}</span>
-            <span className={styles.stripCount}>{count || '–'}</span>
+            <span className={styles.stripCount}>{count}</span>
           </a>
         )
       })}
@@ -142,7 +143,7 @@ export default function WeekBoard({ week, today, events, names, relations = {}, 
         })
         const isToday = date === today
         return (
-          <section key={date} id={`day-${date}`} className={styles.column} data-today={isToday || undefined} data-empty={groups.length === 0 || undefined} aria-label={`${humanDate(date, { weekday: 'long' })}; ${dayEvents.length} ${dayEvents.length === 1 ? 'event' : 'events'}`}>
+          <section key={date} id={`day-${date}`} className={styles.column} data-today={isToday || undefined} data-empty={groups.length === 0 || undefined} aria-label={`${humanDate(date, true)}; ${dayEvents.length} ${dayEvents.length === 1 ? 'event' : 'events'}`}>
             <h3 className={styles.columnHead}>
               <span className={styles.weekday}>{weekday(date)}</span>
               <time dateTime={date} className={styles.date}>{Number(date.slice(8))}</time>

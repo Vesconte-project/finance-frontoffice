@@ -7,6 +7,7 @@ import ResearchChapter, { ChapterCard } from '@/components/stocks/research/Resea
 import { labelPosition, type PlotBox } from '@/lib/chart-labels'
 import { formatMoney } from '@/lib/currency'
 import styles from './Signals.module.css'
+import { formatDayMonth, formatFullDay } from '@/lib/format-date'
 
 export type TimelineClose = { date: string; close: number }
 
@@ -22,12 +23,8 @@ export type TimelineSignal = {
 const WIDE: PlotBox = { width: 720, height: 260 }
 const COMPACT: PlotBox = { width: 320, height: 230 }
 
-const dayFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
-const shortDay = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
-
 function formatDay(value: string, short = false): string {
-  const parsed = Date.parse(`${value.slice(0, 10)}T00:00:00Z`)
-  return Number.isFinite(parsed) ? (short ? shortDay : dayFormat).format(parsed) : value
+  return (short ? formatDayMonth(value.slice(0, 10)) : formatFullDay(value.slice(0, 10))) ?? value
 }
 
 function directionLabel(value: TimelineSignal['direction']): string {
