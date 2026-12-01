@@ -80,7 +80,7 @@ function AxisBar({ value, lo, hi, tick, label }: { value: number; lo: number; hi
   return (
     <span role="img" aria-label={label} className="relative block h-5 min-w-0 flex-1">
       <span className="absolute inset-x-0 top-1/2 h-px bg-[var(--line)]" />
-      <i className="absolute top-1/2 block h-2.5 -translate-y-1/2 rounded-[2px] bg-[var(--text)]" style={{ left: `${left}%`, width: `${Math.max(width, 0.6)}%` }} />
+      <i className="absolute top-1/2 block h-2 -translate-y-1/2 rounded-[2px] bg-[var(--text)]" style={{ left: `${left}%`, width: `${Math.max(width, 0.6)}%` }} />
       <span className="absolute inset-y-0 w-px bg-[var(--line-strong)]" style={{ left: `${zero}%` }} />
       {tick !== null && tick !== undefined ? (
         <span className="absolute inset-y-[-2px] w-[2px] rounded-full bg-[var(--text-muted)]" style={{ left: `calc(${at(tick)}% - 1px)` }} />
@@ -129,11 +129,11 @@ export default function CompareResults({ rows }: { rows: readonly CompareRow[] }
 
       <Section title="Checks" aside={<span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1"><span className="inline-flex items-center gap-1.5"><CheckMark state="holds" size="sm" />Holds</span><span className="inline-flex items-center gap-1.5"><CheckMark state="partly" size="sm" />Partly</span><span className="inline-flex items-center gap-1.5"><CheckMark state="fails" size="sm" />Does not hold</span></span>}>
         <div className="-mx-5 overflow-x-auto px-5">
-          <table className="w-full min-w-[20rem] table-fixed border-collapse text-left">
+          <table className="w-full table-fixed border-collapse text-left" style={{ minWidth: `${8.5 + rows.length * 6.5}rem` }}>
             <caption className="sr-only">Each check for each thesis</caption>
             <colgroup>
               <col />
-              {rows.map((r) => <col key={r.summary.id} style={{ width: rows.length > 2 ? '5.5rem' : '8rem' }} />)}
+              {rows.map((r) => <col key={r.summary.id} className={rows.length > 2 ? 'w-[6.5rem] lg:w-[7.5rem]' : 'w-[6.5rem] sm:w-[9rem]'} />)}
             </colgroup>
             <thead>
               <tr className="border-b border-[var(--line)]">

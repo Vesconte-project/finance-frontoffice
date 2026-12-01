@@ -9,7 +9,7 @@ export function alertHref(a: AlertItem): string {
 }
 
 const SHOWN = 4
-const PHONE = 2
+const PHONE = 1
 
 /**
  * What changed since the reader last looked: the newest unread alerts, in the
@@ -32,7 +32,7 @@ export default function AlertsFeed({ alerts, unread }: { alerts: readonly AlertI
         {top.map((a, i) => {
           const day = formatDay(a.at)
           return (
-            // On a narrow screen the feed sits above the list: two alerts, the rest one tap away.
+            // On a narrow screen the feed sits above the list: the newest alert, the rest one tap away.
             <li key={a.id} className={i >= PHONE ? 'max-lg:hidden' : undefined}>
               <Link href={alertHref(a)} className="group grid grid-cols-[22px_minmax(0,1fr)_auto] gap-x-3 px-4 py-3 hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)]">
                 <ToneMark tone={a.tone} />

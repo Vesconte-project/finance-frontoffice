@@ -220,9 +220,9 @@ function ChecksStrip({ theses, active, onToggle }: { theses: readonly ThesisSumm
   // At least four squares high, so a short list still reads as a chart.
   const tallest = Math.min(STACK, Math.max(4, ...columns))
   return (
-    <div className="min-w-0">
+    <div className="min-w-0 shrink-0">
       <p id="checks-strip" className="text-caption text-content-muted">Checks holding <span className="font-mono">0–{total}</span></p>
-      <div role="group" aria-labelledby="checks-strip" className="mt-2 flex items-end gap-1.5">
+      <div role="group" aria-labelledby="checks-strip" className="mt-2 flex items-end gap-1 sm:gap-1.5">
         {columns.map((n, count) => {
           const pressed = active === count
           const shown = Math.min(n, STACK)
@@ -235,7 +235,7 @@ function ChecksStrip({ theses, active, onToggle }: { theses: readonly ThesisSumm
               disabled={n === 0 && !pressed}
               onClick={() => onToggle(count)}
               className={cn(
-                'flex w-8 cursor-pointer flex-col items-center gap-1 rounded-[4px] border px-0.5 pt-1.5 pb-1 focus-visible:outline-2 focus-visible:outline-[var(--accent)] disabled:cursor-default',
+                'flex w-7 cursor-pointer flex-col items-center gap-1 rounded-[4px] border px-0.5 pt-1.5 pb-1 sm:w-8 focus-visible:outline-2 focus-visible:outline-[var(--accent)] disabled:cursor-default',
                 pressed ? 'border-[var(--accent)]' : 'border-transparent hover:border-[var(--line-strong)]',
                 active !== null && !pressed && 'opacity-45'
               )}
@@ -291,11 +291,11 @@ export default function ThesisList({ theses, aside }: Props) {
 
   return (
     <div className="space-y-6">
-      <section aria-label="All your theses" className="grid gap-x-8 gap-y-5 rounded-md border border-[var(--line)] bg-[var(--surface)] p-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:p-5 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-end lg:gap-x-10">
+      <section aria-label="All your theses" className="flex flex-wrap items-end gap-x-6 gap-y-5 rounded-md border border-[var(--line)] bg-[var(--surface)] p-4 sm:gap-x-10 sm:p-5 lg:grid lg:grid-cols-[auto_minmax(0,1fr)_auto]">
         <ChecksStrip theses={theses} active={checks} onToggle={(n) => setChecks((c) => (c === n ? null : n))} />
-        <div className="lg:order-3">
+        <div className="shrink-0 lg:order-3">
           <p id="status-group" className="text-caption text-content-muted">Status</p>
-          <div role="group" aria-labelledby="status-group" className="mt-2 flex flex-wrap gap-1.5 sm:flex-col sm:gap-1">
+          <div role="group" aria-labelledby="status-group" className="mt-2 flex flex-col gap-1">
             {STATUS_ORDER.map((s) => {
               const { plural, Icon } = STATUS[s]
               const pressed = status === s
@@ -307,19 +307,19 @@ export default function ThesisList({ theses, aside }: Props) {
                   disabled={counts[s] === 0 && !pressed}
                   onClick={() => setStatus((c) => (c === s ? null : s))}
                   className={cn(
-                    'inline-flex min-h-8 cursor-pointer items-center gap-2 rounded-md border px-2.5 text-label-sm focus-visible:outline-2 focus-visible:outline-[var(--accent)] disabled:cursor-default disabled:opacity-60',
+                    'inline-flex min-h-8 cursor-pointer items-center gap-2 rounded-md border px-2 text-label-sm sm:px-2.5 focus-visible:outline-2 focus-visible:outline-[var(--accent)] disabled:cursor-default disabled:opacity-60',
                     pressed ? 'border-[var(--accent)] text-content-primary' : 'border-[var(--line)] text-content-secondary hover:text-content-primary'
                   )}
                 >
                   <Icon aria-hidden="true" strokeWidth={1.75} className="h-3.5 w-3.5" />
                   <span>{plural}</span>
-                  <span className="ml-auto pl-3 font-mono tabular-nums text-content-primary">{counts[s]}</span>
+                  <span className="ml-auto pl-2 font-mono tabular-nums text-content-primary sm:pl-3">{counts[s]}</span>
                 </button>
               )
             })}
           </div>
         </div>
-        <div className="sm:col-span-2 lg:order-2 lg:col-span-1">
+        <div className="min-w-0 basis-full lg:order-2">
           <ReturnsStrip theses={theses} />
         </div>
       </section>
