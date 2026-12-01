@@ -35,7 +35,8 @@ test('the home lists theses and opens one with its evidence', async ({ page }) =
   await expect(depth.locator('[data-segmented-drop]')).toBeVisible()
   await depth.getByRole('radio', { name: 'Guided' }).press('ArrowRight')
   await expect(depth.getByRole('radio', { name: 'Advanced' })).toBeChecked()
-  await page.locator('a[href^="/models/theses/"]').first().click()
+  // A thesis from the list, not an alert that links to one.
+  await page.getByRole('region', { name: 'Theses you follow' }).locator('a[href^="/models/theses/"]').first().click()
   await expect(page.getByRole('heading', { name: 'Does it hold up?' })).toBeVisible()
   await expect(page.getByText('not a forecast', { exact: false }).first()).toBeVisible()
 })
@@ -77,7 +78,7 @@ test('a failed run says what happened and that the cost came back', async ({ pag
 
 test('a set of variants shows a grid and draws pinned cells', async ({ page }) => {
   await page.goto('/models')
-  await page.locator('a[href^="/models/theses/"]').first().click()
+  await page.getByRole('region', { name: 'Theses you follow' }).locator('a[href^="/models/theses/"]').first().click()
   await page.getByRole('link', { name: 'Test again' }).first().click()
   await page.getByRole('button', { name: 'two weeks' }).click()
   await page.getByLabel('Compare several values').check()
@@ -184,18 +185,10 @@ test('panels list, build and open', async ({ page }) => {
   await expect(page).toHaveURL(/\/models\/panels\/[0-9a-f-]{36}/, { timeout: 30_000 })
   await expect(page.getByRole('heading', { name: 'E2E panel', level: 1 })).toBeVisible()
   for (const tab of ['Models and rule', 'Evidence', 'Alerts']) {
-    await page.getByRole('link', { name: tab, exact: true }).click()
+    // The panel's own tab; the Lab navigation also has an "Alerts" link once every alert is read.
+    await page.getByRole('link', { name: tab, exact: true }).and(page.locator('[href*="?tab="]')).click()
     await expect(page).toHaveURL(new RegExp(`tab=${tab === 'Models and rule' ? 'models' : tab.toLowerCase()}`))
   }
-})
-
-test('alerts can be filtered and marked as read', async ({ page }) => {
-  await page.goto('/models/alerts')
-  await expect(page.getByRole('heading', { name: 'Alerts', level: 1 })).toBeVisible()
-  await page.getByRole('button', { name: 'Mark all as read' }).click()
-  await expect(page.getByRole('button', { name: 'Mark all as read' })).toBeDisabled()
-  await page.getByRole('button', { name: 'Unread' }).click()
-  await expect(page.getByText('Nothing matches this filter.')).toBeVisible()
 })
 
 test('compare puts two theses side by side', async ({ page }) => {
@@ -212,7 +205,7 @@ test('admin tools are closed to customers, and admins share and select candidate
   await expect(page.getByText('Not available on your account')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Admin' })).toHaveCount(0)
   await page.goto('/models')
-  await page.locator('a[href^="/models/theses/"]').first().click()
+  await page.getByRole('region', { name: 'Theses you follow' }).locator('a[href^="/models/theses/"]').first().click()
   await expect(page.getByRole('link', { name: 'Edit thesis' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Share with admins' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Select as candidate' })).toHaveCount(0)

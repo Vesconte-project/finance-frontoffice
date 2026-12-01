@@ -219,7 +219,7 @@ test('PromptPanel keeps one anatomy on three surfaces, with its motion and reduc
   const panel = readRepoFile('components/ui/PromptPanel.tsx')
   const css = readRepoFile('components/ui/PromptPanel.module.css')
   assert.match(panel, /surface\?: PromptSurface/)
-  assert.match(panel, /surface === 'inline' \? null/, 'inline drops the constellation')
+  assert.match(panel, /surface === 'inline' && !constellation \? null/, 'inline drops the constellation unless the block asks for it')
   assert.match(panel, /page: 'h1'/, 'a page state is the page heading')
   for (const surface of ['page', 'inline']) assert.match(css, new RegExp(`data-surface='${surface}'`))
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/)

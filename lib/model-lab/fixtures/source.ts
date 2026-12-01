@@ -403,6 +403,8 @@ export class FixtureSource implements ModelLabSource {
   }
 
   async listPanels(): Promise<readonly PanelSummary[]> {
+    // A panel combines tested theses: an account with none has no panel either.
+    if (this.state.account === 'empty') return []
     return this.world.panels
   }
 

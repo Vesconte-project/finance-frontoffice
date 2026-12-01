@@ -46,9 +46,10 @@ test('the preview state survives a round trip and ignores anything unknown', () 
   assert.deepEqual(parseFixtureState(undefined), DEFAULT_FIXTURE_STATE)
 })
 
-test('an empty account has no theses and no alerts', async () => {
+test('an empty account has no theses, no panels and no alerts', async () => {
   const source = make({ account: 'empty' })
   assert.equal((await source.listTheses()).length, 0)
+  assert.equal((await source.listPanels()).length, 0)
   assert.equal((await source.listAlerts()).length, 0)
 })
 

@@ -382,6 +382,35 @@
 }
 
 /*
+ * Inline with its constellation: a block that is a whole list in its own right
+ * (an empty inbox) keeps the page state's header at the block's width. The field
+ * keeps the page panel's proportions, centred, so it never stretches.
+ */
+.prompt[data-surface='inline'][data-constellation] {
+  overflow: hidden;
+}
+
+.prompt[data-surface='inline'][data-constellation] .constellation {
+  max-width: 29rem;
+  margin-inline: auto;
+}
+
+.prompt[data-surface='inline'][data-constellation] .visual .badge {
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  border-width: 2px;
+}
+
+.prompt[data-surface='inline'][data-constellation] .visual .glyph {
+  width: 20px;
+  height: 20px;
+}
+
+/*
  * A wide block (a full-width tab or chapter) would leave the words hugging its
  * left edge and the rest empty. From 40rem the block keeps its full width, but
  * its content is centred in a reading column and the block gains some height,

@@ -15,7 +15,7 @@ One Model Lab for a self-directed investor, replacing the three older labs. Dept
 | `/models/tests/[id]` | Set of variants: grid by measure, slices, one-cell warning, pinned lines |
 | `/models/compare` | Two to four theses side by side |
 | `/models/panels`, `/new`, `/[id]` | Combine tested models: Today, Models and rule, Evidence, Alerts, How it was calculated (Lab) |
-| `/models/alerts` | Inbox with filters, day groups, mark as read |
+| `/models/alerts` | Inbox: unread and 30-day counts with a pulse of alerts per day by tone; a timeline by day where each alert shows its tone, source and, when it has counts, dots for before and after against the panel's agreement needed; one card per thesis or panel with its 30-day rhythm, current checks or rule and weekly limit; filters, a source filter, mark as read |
 | `/models/admin` | Models shared between admins, and candidates for production (admins only). Approval is in the backoffice |
 
 ## Where it lives

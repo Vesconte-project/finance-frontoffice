@@ -59,7 +59,7 @@ Status: **partly served by the backend.** `finance-backend` serves the viewer, t
 
 ## Errors
 
-`unauthenticated` (401), `forbidden` (403), `not-found` (404), `conflict` (409), `invalid` (400/422), `quota` (402), `rate-limited` (429 with `Retry-After`), `unavailable` (503), `failed-verification` (500, test results only), `upstream` (anything else). The frontoffice maps the status, never echoes backend text.
+`unauthenticated` (401), `forbidden` (403), `not-found` (404), `conflict` (409), `invalid` (400/422), `quota` (402), `rate-limited` (429 with `Retry-After`), `unavailable` (503), `failed-verification` (500, test results only), `upstream` (anything else). The frontoffice maps the status, never echoes backend text. On `/models/alerts`, a 404 for the inbox reads as "not open yet" (an `empty` state), because the backend does not serve the route; any other failure is an `error` with a retry. The page also reads the theses and panels to show each source's current checks, its agreement needed and its weekly limit; the inbox stands without them.
 
 ## Rules the backend must keep
 

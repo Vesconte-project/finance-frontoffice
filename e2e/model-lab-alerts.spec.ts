@@ -19,8 +19,9 @@ const ORIGIN = 'http://localhost:3100'
 
 type Scenario = 'some' | 'many' | 'none' | 'fail'
 
+/** Picks the inbox through the fixture state cookie, encoded as the States switcher writes it. */
 async function scenario(page: Page, alerts: Scenario, extra = '') {
-  await page.context().addCookies([{ name: 'model_lab_preview', value: `alerts=${alerts}${extra}`, url: ORIGIN }])
+  await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(`alerts=${alerts}${extra}`), url: ORIGIN }])
 }
 
 /** Words a reader can see in the first viewport: rendered text nodes inside it, whole page and main alone. */
@@ -53,8 +54,111 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
 })
 
+test.describe('the inbox', () => {
+  // The fixture world is shared by the run: the test that marks alerts read goes last.
+  test.describe.configure({ mode: 'serial' })
+
+  test('says what fired, where, how strong and when', async ({ page }) => {
+    await page.goto('/models/alerts')
+    await expect(page.getByRole('heading', { name: 'Alerts', level: 1 })).toBeVisible()
+    await expect(page.getByRole('img', { name: /alerts in the last 30 days, \d+ unread/ })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Today', level: 2 })).toBeVisible()
+    const first = page.getByRole('article').first()
+    await expect(first.getByRole('heading', { level: 3 })).toContainText(/flagged|agreement moved/)
+    await expect(first.getByRole('img', { name: /^\d of 4 models agree, was \d, 3 needed$/ })).toBeVisible()
+    await expect(first.getByRole('link', { name: 'Open panel' })).toHaveAttribute('href', /^\/models\/panels\//)
+    const sources = page.getByRole('complementary', { name: 'Sources' })
+    await expect(sources.getByRole('button', { name: /Core panel/ })).toHaveAttribute('aria-pressed', 'false')
+    await expect(sources.getByRole('img', { name: '3 of 4 models needed' })).toBeVisible()
+    await expect(sources.getByRole('link', { name: 'Alert settings' }).first()).toHaveAttribute('href', /\?tab=(alerts|watching)$/)
+  })
+
+  test('filters and a source narrow the timeline, and nothing left offers to clear them', async ({ page }) => {
+    await page.goto('/models/alerts')
+    const show = page.getByRole('radiogroup', { name: 'Show' })
+    await show.getByRole('radio', { name: 'All' }).focus()
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+    await expect(show.getByRole('radio', { name: 'Theses' })).toBeChecked()
+    await expect(page.getByRole('link', { name: 'Open panel' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Open thesis' }).first()).toBeVisible()
+
+    const core = page.getByRole('complementary', { name: 'Sources' }).getByRole('button', { name: /Core panel/ })
+    await core.click()
+    await expect(core).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('heading', { name: 'No alerts match', level: 3 })).toBeVisible()
+    await page.getByRole('button', { name: 'Clear filters' }).click()
+    await expect(show.getByRole('radio', { name: 'All' })).toBeChecked()
+    await expect(core).toHaveAttribute('aria-pressed', 'false')
+    await expect(page.getByRole('link', { name: 'Open panel' }).first()).toBeVisible()
+  })
+
+  test('a busy inbox keeps 30 days in view and the rest one press away, without sideways scroll', async ({ page }) => {
+    await scenario(page, 'many')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/models/alerts')
+    const before = await page.getByRole('article').count()
+    const older = page.getByRole('button', { name: /^Show \d+ older$/ })
+    await expect(older).toBeVisible()
+    await older.click()
+    await expect(older).toHaveCount(0)
+    expect(await page.getByRole('article').count()).toBeGreaterThan(before)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+  })
+
+  test('an empty, a failed and a new inbox each get their state', async ({ page }) => {
+    await scenario(page, 'none')
+    await page.goto('/models/alerts')
+    const empty = page.locator('[data-prompt-panel][data-constellation]')
+    await expect(empty.getByRole('heading', { name: 'No alerts yet', level: 3 })).toBeVisible()
+    await expect(empty.getByRole('link', { name: 'Open theses' })).toHaveAttribute('href', '/models')
+    await expect(page.getByRole('button', { name: 'Mark all read' })).toHaveCount(0)
+    await expect(page.getByRole('complementary', { name: 'Sources' }).getByRole('button', { name: /Core panel/ })).toBeVisible()
+
+    await scenario(page, 'fail')
+    await page.goto('/models/alerts')
+    await expect(page.getByRole('heading', { name: 'Alerts didn’t load', level: 1 })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeEnabled()
+
+    await scenario(page, 'some', ';account=empty')
+    await page.goto('/models/alerts')
+    await expect(page.getByRole('heading', { name: 'No alerts yet', level: 1 })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Test a thesis' })).toHaveAttribute('href', '/models/new')
+  })
+
+  test('marking read that fails says so in a dialog and changes nothing', async ({ page }) => {
+    await page.goto('/models/alerts')
+    const unread = page.getByRole('definition').first()
+    const count = await unread.textContent()
+    await page.route('**/api/model-lab/alerts/read', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }))
+    await page.getByRole('button', { name: 'Mark read' }).first().click()
+    const dialog = page.getByRole('dialog', { name: 'Alerts weren’t marked read' })
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Try again' })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(unread).toHaveText(count ?? '')
+  })
+
+  test('marking read updates the count, the rows and the Lab tab', async ({ page }) => {
+    await page.goto('/models/alerts')
+    const unread = page.getByRole('definition').first()
+    const before = Number(await unread.textContent())
+    expect(before).toBeGreaterThan(1)
+    await page.getByRole('button', { name: 'Mark read' }).first().click()
+    await expect(unread).toHaveText(String(before - 1))
+    await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link', { name: `Alerts (${before - 1})` })).toBeVisible()
+    await page.getByRole('button', { name: 'Mark all read' }).click()
+    await expect(unread).toHaveText('0')
+    await expect(page.getByRole('button', { name: 'Mark all read' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Mark read' })).toHaveCount(0)
+    await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link', { name: 'Alerts', exact: true })).toBeVisible()
+  })
+})
+
 test('capture the alerts inbox in every state', async ({ page }) => {
   test.skip(!capture, 'PLAYWRIGHT_CAPTURE=1 only')
+  // Before anything marks an alert read; run it alone: `-g capture`.
   test.setTimeout(10 * 60_000)
   const screens: Array<{ name: string; alerts: Scenario }> = [
     { name: 'populated', alerts: 'some' },
