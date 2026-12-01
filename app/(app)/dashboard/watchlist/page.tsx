@@ -2,7 +2,7 @@ import Link from 'next/link'
 import RetryButton from '@/components/ui/RetryButton'
 import { buttonClass } from '@/components/ui/Button'
 import CatalogPrompt from '@/components/dashboard/CatalogPrompt'
-import FindCompanyButton from '@/components/dashboard/FindCompanyButton'
+import HeaderSearchButton from '@/components/ui/HeaderSearchButton'
 import PersonalHead from '@/components/dashboard/PersonalHead'
 import WatchlistProfiles from '@/components/dashboard/WatchlistProfiles'
 import styles from '@/components/dashboard/Personal.module.css'
@@ -45,7 +45,7 @@ export default async function WatchlistPage() {
     return (
       <CatalogPrompt
         id="watchlist.empty"
-        actions={<FindCompanyButton>{stateCopy('watchlist.empty').primary}</FindCompanyButton>}
+        actions={<HeaderSearchButton>{stateCopy('watchlist.empty').primary}</HeaderSearchButton>}
       />
     )
   }

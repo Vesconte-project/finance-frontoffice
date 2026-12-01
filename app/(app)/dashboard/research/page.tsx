@@ -4,7 +4,7 @@ import { Link2 } from 'lucide-react'
 import RetryButton from '@/components/ui/RetryButton'
 import { buttonClass } from '@/components/ui/Button'
 import CatalogPrompt from '@/components/dashboard/CatalogPrompt'
-import FindCompanyButton from '@/components/dashboard/FindCompanyButton'
+import HeaderSearchButton from '@/components/ui/HeaderSearchButton'
 import PersonalHead from '@/components/dashboard/PersonalHead'
 import { questionText } from '@/components/dashboard/research-links'
 import { formatMoment } from '@/components/dashboard/dates'
@@ -56,7 +56,7 @@ export default async function SavedResearchPage() {
     return (
       <CatalogPrompt
         id="research.saved.empty"
-        actions={<FindCompanyButton>{stateCopy('research.saved.empty').primary}</FindCompanyButton>}
+        actions={<HeaderSearchButton>{stateCopy('research.saved.empty').primary}</HeaderSearchButton>}
       />
     )
   }
