@@ -550,6 +550,8 @@ test('the company Signals tab follows the one Signals publication switch', () =>
   assert.match(navigation, /filter\(\(item\) => SIGNALS_PUBLISHED \|\| item\.key !== 'signals'\)/)
   assert.match(overview, /\{SIGNALS_PUBLISHED \? \(\s*<Link[^>]*\/signals`/)
   assert.match(readRepoFile('app/(app)/screener/page.tsx'), /SIGNALS_PUBLISHED/)
+  // Every Signals URL answers 307 to the overview before the ticker layout streams.
+  assert.match(readRepoFile('next.config.ts'), /if \(SIGNALS_PUBLISHED\) return \[\];[\s\S]*source: "\/stocks\/:ticker\/:path\(signals\|signal-history\|performance\|indicators\)",\s*destination: "\/stocks\/:ticker",\s*permanent: false/)
   // The tab's own URL opens the overview while Signals are hidden.
   assert.match(readRepoFile('app/(app)/stocks/[ticker]/signals/page.tsx'), /if \(!SIGNALS_PUBLISHED\) redirect\(companySignalsHref\(ticker\)\)/)
 })
