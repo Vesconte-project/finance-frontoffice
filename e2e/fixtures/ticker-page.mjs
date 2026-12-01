@@ -296,7 +296,34 @@ export function tickerSummaryFixture(ticker) {
       profile: [], portfolio: [], distributions: [], risk: [],
     } } : {}),
     componentMissingInputs: [],
+    ...(ticker === 'QAPART' ? { scorecard: partialScorecardFixture() } : {}),
+    // A newly listed company's score is not built yet (as in e2e/fixtures/personal.mjs).
+    ...(ticker === 'QANEW' ? { scorecard: pendingScorecardFixture() } : {}),
     ...listingsFixture(ticker),
+  }
+}
+
+const SCORE_LABELS = { value: 'Value', potential: 'Potential', health: 'Health', income: 'Income', momentum: 'Momentum' }
+
+function pendingScorecardFixture() {
+  return {
+    asOf: null, readiness: 'pending_build', buildStatus: 'pending_build', missingInputs: [], buildReadiness: 'unknown', buildMissingInputs: [],
+    hasPrices: true, hasTechnicals: false, hasScorecard: false,
+    overall: { score: null, grade: '', label: 'Pending' },
+    axes: Object.entries(SCORE_LABELS).map(([key, label]) => ({ key, label, score: null, available: false })),
+  }
+}
+
+/** Limited coverage: a materialized scorecard with two of its five dimensions observed. */
+function partialScorecardFixture() {
+  const scores = { value: 57, potential: null, health: null, income: null, momentum: 44 }
+  const labels = SCORE_LABELS
+  return {
+    asOf: '2026-11-27', readiness: 'scorecard_ready', buildStatus: 'scorecard_ready', materializationReadiness: 'scorecard_ready',
+    buildReadiness: 'partial', buildMissingInputs: ['fundamentals', 'latest_fundamentals'], missingInputs: [],
+    hasPrices: true, hasTechnicals: true, hasScorecard: true,
+    overall: { score: 51, grade: 'C+', label: 'Mixed' },
+    axes: Object.entries(scores).map(([key, score]) => ({ key, label: labels[key], score, available: score !== null })),
   }
 }
 

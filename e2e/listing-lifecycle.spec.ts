@@ -168,10 +168,18 @@ test('a newly listed company offers only the ranges its history fills and says w
   await expect(page.locator('main')).toContainText('Adjusted for splits and dividends')
 })
 
-test('a long history keeps every range and no start date', async ({ page }) => {
+test('a long history keeps every range and no start date; limited coverage keeps its partial score', async ({ page }) => {
   await page.goto('/stocks/QAPART')
   const range = page.getByRole('radiogroup', { name: 'Chart timeframe' })
   await expect(range.getByRole('radio')).toHaveCount(9)
   await expect(range.getByRole('radio', { name: '1Y', exact: true })).toHaveAttribute('aria-checked', 'true')
   await expect(page.locator('[data-chart-facts]')).not.toContainText('Prices since')
+  // Limited coverage: the score stands on the dimensions observed, and says how many.
+  await expect(page.locator('[data-overview-grade]')).toContainText('2 of 5 dimensions observed')
+})
+
+test('a score that could not be read is not known, not unscored', async ({ page }) => {
+  // QAS's summary carries no scorecard (the read is unavailable to the page).
+  await page.goto('/stocks/QAS')
+  await expect(page.locator('[data-overview-grade] [data-missing-value][data-reason="Not known"]')).toBeVisible()
 })

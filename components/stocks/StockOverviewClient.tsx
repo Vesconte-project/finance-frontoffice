@@ -142,7 +142,9 @@ function formatCompactPercent(value: number): string {
 function scorecardReadinessMessage(scorecard: Scorecard): string | null {
   if (hasUsableMaterializedScorecard(scorecard)) return null
   if (scorecard.readiness === 'unavailable_missing_inputs') return 'Partial coverage'
-  // Pending or unavailable for this company: the score is missing, not a feature being built.
+  // The score could not be read: nobody knows it, which is not "not scored".
+  if (scorecard.readiness === 'error') return MISSING_REASON.notKnown
+  // Pending or not tracked for this company: the score is missing, not a feature being built.
   return MISSING_REASON.notScored
 }
 
@@ -940,9 +942,9 @@ export default function StockOverviewClient({
                   </div>
                   <div className={styles.snapshotSummary}>
                     <span>Research score</span>
-                    {scorecardMessage === MISSING_REASON.notScored ? (
-                      // Not built for this company: one missing value, never a word in the score's place (FV-19).
-                      <strong><MissingValue reason={MISSING_REASON.notScored} subject="Research score" variant="label" /></strong>
+                    {scorecardMessage === MISSING_REASON.notScored || scorecardMessage === MISSING_REASON.notKnown ? (
+                      // Not built or not readable: one missing value, never a word in the score's place (FV-19).
+                      <strong><MissingValue reason={scorecardMessage} subject="Research score" variant="label" /></strong>
                     ) : (
                       <strong>{scorecardMessage ?? scorecard.overall.label}</strong>
                     )}
