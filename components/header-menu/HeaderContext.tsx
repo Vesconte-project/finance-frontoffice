@@ -12,6 +12,7 @@ import { allStockResearchItems, stockResearchKeyFromPath } from '@/components/st
 import { useIndexedTicker } from '@/components/search/TickerSearchCombobox'
 import { tickerEntityDisplayName } from '@/lib/ticker-search'
 import { tickerMark } from '@/lib/ticker-mark'
+import { useHeaderVariant } from '@/components/header-menu/header-variant'
 
 type Place =
   | { kind: 'company'; symbol: string; tab: string }
@@ -55,36 +56,39 @@ export default function HeaderContext() {
   const pathname = usePathname()
   const place = useMemo(() => placeFor(pathname), [pathname])
   const entry = useIndexedTicker(place?.kind === 'company' ? place.symbol : null)
+  // Review only: in the omnibox direction the place is written inside the
+  // search field, which takes the press, so it is a label, not a button.
+  const omnibox = useHeaderVariant() === 'omnibox'
   if (!place) return null
+  const Element = omnibox ? 'span' : 'button'
+  const interactive = omnibox
+    ? { 'aria-hidden': true as const }
+    : { type: 'button' as const, onClick: backToTop, title: 'Back to top' }
 
   if (place.kind === 'destination') {
     return (
-      <button
-        type="button"
+      <Element
+        {...interactive}
         data-header-context="destination"
         className="site-header__context"
-        onClick={backToTop}
-        aria-label={`${place.label}, back to top`}
-        title="Back to top"
+        aria-label={omnibox ? undefined : `${place.label}, back to top`}
       >
         <span className="site-header__context-glyph">
           <HeaderMenuGlyph name={place.glyph} />
         </span>
         <span className="site-header__context-name">{place.label}</span>
-      </button>
+      </Element>
     )
   }
 
   const mark = tickerMark(place.symbol, entry?.exchange ?? null)
   const name = entry ? tickerEntityDisplayName(entry) : null
   return (
-    <button
-      type="button"
+    <Element
+      {...interactive}
       data-header-context="company"
       className="site-header__context"
-      onClick={backToTop}
-      aria-label={`${name ?? place.symbol}, ${place.tab}, back to top`}
-      title="Back to top"
+      aria-label={omnibox ? undefined : `${name ?? place.symbol}, ${place.tab}, back to top`}
     >
       <span className="site-header__context-plate numeric-tabular" aria-hidden="true">
         <span className="ticker-search__mark-code">{mark.code}</span>
@@ -92,6 +96,6 @@ export default function HeaderContext() {
       </span>
       {name ? <span className="site-header__context-name">{name}</span> : null}
       <span className="site-header__context-tab">{place.tab}</span>
-    </button>
+    </Element>
   )
 }

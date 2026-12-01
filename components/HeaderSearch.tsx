@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 import TickerSearchCombobox from '@/components/search/TickerSearchCombobox'
 import HeaderContext from '@/components/header-menu/HeaderContext'
 import { useSearchShortcut, useSearchShortcutLabel } from '@/components/header-menu/useSearchShortcut'
+import { useHeaderVariantSwitch } from '@/components/header-menu/header-variant'
 import { ATLAS_ROUTE, announceAtlasPick } from '@/lib/atlas-ticker-pick'
 
 /* The internal header's search column narrows below this width (see
@@ -47,6 +48,7 @@ export default function HeaderSearch({
     () => false,
   )
   useSearchShortcut(compactHeader)
+  useHeaderVariantSwitch()
   const shortcut = useSearchShortcutLabel()
   const search = (
     <TickerSearchCombobox

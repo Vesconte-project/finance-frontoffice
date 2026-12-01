@@ -2009,6 +2009,42 @@ html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-men
   background: var(--surface);
 }
 
+/* REVIEW ONLY (round 4): the "omnibox" direction, ?header=omnibox. The place
+   is written inside the search field, like a browser's address bar; focusing
+   the field replaces it with the query. Deleted with header-variant.ts once the
+   founder chooses. */
+html[data-header-variant='omnibox'].chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):not(:focus-within):has([data-header-context='company']) {
+  max-width: 700px;
+}
+html[data-header-variant='omnibox'].chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):not(:focus-within):has([data-header-context='destination']) {
+  max-width: 600px;
+}
+html[data-header-variant='omnibox'] .site-header__compact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+}
+html[data-header-variant='omnibox'] .site-header__compact > * {
+  grid-area: 1 / 1;
+}
+html[data-header-variant='omnibox'].chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):not(:focus-within) .site-header__context {
+  z-index: 1;
+  justify-self: start;
+  max-width: calc(100% - 4.5rem);
+  margin: 0 0 0 30px;
+  padding-inline: 4px;
+  background: none;
+  pointer-events: none;
+}
+html[data-header-variant='omnibox'].chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):not(:focus-within) .site-header__compact-search {
+  flex: none;
+  max-width: none;
+  margin-left: 0;
+}
+html[data-header-variant='omnibox'].chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):not(:focus-within) .site-header__compact:has([data-header-context]) .site-header__search-hint-word {
+  visibility: hidden;
+}
+
 /* Where the reader is in the page: a 1px accent line along the bar's foot,
    drawn by the scroll position itself (no script, nothing animates on its own).
    The accent marks where the reader is (design-system "Color roles"). */
