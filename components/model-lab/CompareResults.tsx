@@ -111,7 +111,8 @@ function CheckRow({ cols, title, strong, findings, children }: { cols: string; t
         <details className="group mt-2 lg:col-[2/-1]">
           <summary className="inline-flex min-h-6 cursor-pointer list-none items-center gap-1 text-caption text-content-secondary underline-offset-2 hover:underline [&::-webkit-details-marker]:hidden">
             <span aria-hidden="true" className="inline-block transition-transform group-open:rotate-90 motion-reduce:transition-none">›</span>
-            Show findings
+            <span className="group-open:hidden">Show findings</span>
+            <span className="hidden group-open:inline">Hide findings</span>
           </summary>
           <ul className="mt-1.5 grid gap-x-4 gap-y-1.5 lg:grid-cols-[repeat(var(--n),minmax(0,1fr))]" style={{ ['--n' as string]: findings.length }}>
             {findings.map((f, i) => (f ? (
