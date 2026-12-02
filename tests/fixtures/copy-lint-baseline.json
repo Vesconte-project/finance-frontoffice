@@ -62,7 +62,7 @@
   },
   "state-without-prompt-panel": {
     "app/(app)/markets/network/page.tsx": 1,
-    "app/(app)/models/panels/page.tsx": 1,
+    "app/(app)/lab/panels/page.tsx": 1,
     "components/ui/DataTable.tsx": 1,
     "components/ui/EmptyState.tsx": 1
   }

@@ -53,25 +53,54 @@ test('an empty account has no theses, no panels and no alerts', async () => {
   assert.equal((await source.listAlerts()).length, 0)
 })
 
-test('every thesis has five checks, a change, and no verdict field', async () => {
+test('evidence is served as the platform builds it: no checks, no count, no variant picked from a set', async () => {
   const source = make()
+  const statuses = new Set<string>()
   for (const thesis of await source.listTheses()) {
     const evidence = await source.getEvidence(thesis.id)
-    assert.equal(evidence.checks.length, 5)
-    assert.equal(thesis.checksHolding, evidence.checks.filter((c) => c.state === 'holds').length)
-    assert.ok(evidence.change.currentHolding === thesis.checksHolding)
+    statuses.add(evidence.status)
+    // Checks are not built: none listed, none counted, the reason named (finance-backend PR #129).
+    assert.equal(evidence.checks.length, 0)
+    assert.equal(evidence.unavailable.checks, 'not_built')
+    assert.equal(thesis.checksTotal, 0)
+    assert.equal(evidence.change, null)
+    assert.equal(evidence.watch, null)
     assert.ok(!('strength' in thesis) && !('verdict' in evidence))
-    assert.ok(evidence.limits.some((l) => l.key === 'survivors' && l.state === 'unknown'))
+    const latest = (await source.getThesis(thesis.id)).tests.find((t) => t.status === 'completed' || t.status === 'expired')
+    assert.equal(evidence.testId, latest?.id ?? null)
+    if (latest?.kind === 'set') {
+      assert.equal(evidence.performance, null)
+      assert.equal(evidence.unavailable.performance, 'test_is_a_set')
+    }
+    if (evidence.performance) {
+      // Signed shares: the magnitudes add up to 1, and a loss-maker stays negative.
+      const total = evidence.contributions.reduce((sum, c) => sum + Math.abs(c.share ?? 0), 0)
+      assert.ok(Math.abs(total - 1) < 0.01, `shares add to ${total}`)
+      assert.ok(evidence.contributions.some((c) => (c.share ?? 0) < 0))
+      assert.equal(evidence.performance.series.baseline, null)
+      // A single run opens at the results the evidence names.
+      assert.ok(evidence.testId)
+      assert.equal((await source.getTestResults(evidence.testId)).variants.length, 1)
+    }
   }
+  assert.ok(statuses.has('available'))
 })
 
-test('ordering measures and lineage are for admins only', async () => {
+test('a thesis with no finished run reads untested', async () => {
+  const [first] = await make().listTheses()
+  const evidence = await make({ thesis: 'new' }).getEvidence(first.id)
+  assert.equal(evidence.status, 'untested')
+  assert.equal(evidence.testId, null)
+  assert.equal(evidence.performance, null)
+})
+
+test('lineage is for admins only; ordering is not built for anyone', async () => {
   const investor = make()
   const admin = make({ role: 'admin' })
   const [first] = await investor.listTheses()
   assert.equal((await investor.getEvidence(first.id)).ordering, null)
   assert.equal((await investor.getThesis(first.id)).lineage, null)
-  assert.ok((await admin.getEvidence(first.id)).ordering)
+  assert.equal((await admin.getEvidence(first.id)).ordering, null)
   assert.ok((await admin.getThesis(first.id)).lineage)
 })
 
@@ -79,6 +108,7 @@ test('stale and partial data show up in the evidence', async () => {
   const [first] = await make().listTheses()
   assert.equal((await make({ data: 'stale' }).getEvidence(first.id)).staleDays, 2)
   const partial = await make({ data: 'partial' }).getEvidence(first.id)
+  assert.ok(partial.coverage)
   assert.equal(partial.coverage.left.length, 2)
   assert.equal(partial.coverage.used, partial.coverage.total - 2)
 })
@@ -264,10 +294,10 @@ test('the alert scenarios: a few, a busy two months, none and a failed read', as
   for (let start = 0; start < 60; start++) {
     assert.ok(days.filter((d) => d >= start && d <= start + 6).length <= panel.weeklyCap, `days ${start}–${start + 6}`)
   }
-  // A thesis's newest checks change ends on the count its summary shows.
+  // A thesis alert never carries a count of checks: checks are not built.
   for (const thesis of await source.listTheses()) {
     const latest = many.find((a) => a.sourceId === thesis.id && a.after)
-    if (latest?.after) assert.equal(latest.after.count, thesis.checksHolding)
+    assert.equal(latest, undefined)
   }
   assert.equal((await make({ alerts: 'none' }).listAlerts()).length, 0)
   await assert.rejects(() => make({ alerts: 'fail' }).listAlerts(), (e: unknown) => e instanceof ModelLabError && e.code === 'upstream')

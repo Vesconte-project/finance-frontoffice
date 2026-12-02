@@ -1,4 +1,4 @@
-import { ALERTS_PATH, LAB_BASE, LAB_TITLE } from '@/lib/model-lab/ia'
+import { ALERTS_PATH, LAB_BASE, LAB_TITLE } from '../../lib/model-lab/ia'
 
 /** The static mark beside each destination (HeaderMenuGlyph). */
 export type HeaderMenuGlyphName =

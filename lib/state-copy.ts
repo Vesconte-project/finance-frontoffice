@@ -724,14 +724,6 @@ export const STATE_COPY = {
     primary: 'See shared theses',
     where: '/lab/review, Candidates: no admin has selected a candidate',
   },
-  'lab.review.candidates-not-open': {
-    status: 'empty',
-    surface: 'inline',
-    statusLabel: 'Being built',
-    title: 'Candidates aren’t open yet',
-    primary: 'See shared theses',
-    where: '/lab/review, Candidates: the list is not served yet (404)',
-  },
   'lab.admin.select-failed': {
     status: 'error',
     surface: 'dialog',

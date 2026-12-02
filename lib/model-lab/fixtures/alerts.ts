@@ -188,7 +188,8 @@ function many({ panel, theses, aheadOf27 }: Sources): Draft[] {
     }
   }
   theses.forEach((t, index) => {
-    const weekly = t.status === 'watching'
+    // The first two theses re-test weekly, the rest monthly (the platform serves no schedule yet).
+    const weekly = index < 2
     const cadence = weekly ? 'Weekly' : 'Monthly'
     const every = weekly ? 7 : 30
     const runs = Math.floor(DAYS / every)

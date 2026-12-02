@@ -7,7 +7,6 @@ import { PageTitle, pct } from '@/components/model-lab/ui'
 import { buttonClass } from '@/components/ui/Button'
 import MissingValue from '@/components/ui/MissingValue'
 import PromptPanel from '@/components/ui/PromptPanel'
-import StatePrompt from '@/components/ui/StatePrompt'
 import { labContext, load } from '@/lib/model-lab/context'
 import { ModelLabError, type Candidate, type SharedModel } from '@/lib/model-lab/contract'
 import { formatDay } from '@/lib/format-date'
@@ -119,11 +118,10 @@ export default async function ReviewPage() {
   }
 
   let candidatesBody: React.ReactNode
-  if (!candidates.ok && candidates.error.code === 'not-found') {
-    candidatesBody = <StatePrompt id="lab.review.candidates-not-open" actions={(copy) => <Link href="#shared" className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</Link>} />
-  } else if (!candidates.ok) {
+  // Not served yet (404): there are none for this reader, which is the empty state.
+  if (!candidates.ok && candidates.error.code !== 'not-found') {
     candidatesBody = <Problem error={candidates.error} surface="inline" />
-  } else if (candidates.data.length === 0) {
+  } else if (!candidates.ok || candidates.data.length === 0) {
     const copy = stateCopy('lab.admin.candidates.empty')
     candidatesBody = (
       <PromptPanel
