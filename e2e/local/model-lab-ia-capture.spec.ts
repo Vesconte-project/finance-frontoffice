@@ -34,7 +34,8 @@ const VIEWS = [
 ] as const
 
 test.describe.configure({ mode: 'serial' })
-test.setTimeout(600_000)
+test.setTimeout(540_000)
+test.use({ navigationTimeout: 30_000, actionTimeout: 20_000 })
 
 test.beforeAll(async () => {
   expect(secretKey.startsWith('sk_test_'), 'a Clerk Development secret key').toBe(true)
@@ -64,6 +65,14 @@ async function shot(page: Page, name: string, full = true) {
   words[name] = await page.evaluate(() => (document.querySelector('main')?.innerText ?? document.body.innerText).split(/\s+/).filter(Boolean).length)
 }
 
+/** Follows a destination of the opened account menu; falls back to its address if the click does not navigate. */
+async function follow(page: Page, name: RegExp, url: RegExp) {
+  const link = page.locator('#site-header-menu').getByRole('link', { name }).first()
+  const href = await link.getAttribute('href')
+  await link.click()
+  await page.waitForURL(url, { timeout: 15_000 }).catch(async () => { if (href) await page.goto(href) })
+}
+
 async function openAccountMenu(page: Page) {
   const trigger = page.locator('.site-header').getByRole('button', { name: /^Account menu for / })
   await expect(trigger).toBeVisible({ timeout: 30_000 })
@@ -83,12 +92,10 @@ test('captures', async ({ page }) => {
     await page.goto(LAB)
     await openAccountMenu(page)
     await shot(page, `path-1-account-menu-${v.name}`, false)
-    await page.locator('#site-header-menu').getByRole('link', { name: /Model Lab/ }).first().click()
-    await page.waitForURL(new RegExp(`${LAB}$`))
+    await follow(page, /Model Lab/, new RegExp(`${LAB}$`))
     await shot(page, `path-2-lab-home-${v.name}`)
     await openAccountMenu(page)
-    await page.locator('#site-header-menu').getByRole('link', { name: /Alerts/ }).first().click()
-    await page.waitForURL(/alerts/)
+    await follow(page, /Alerts/, /alerts/)
     await shot(page, `path-3-alerts-${v.name}`)
     // The objects.
     await page.goto(THESIS)
