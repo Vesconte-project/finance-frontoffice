@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import type { AlertItem } from '@/lib/model-lab/contract'
 import { formatDay } from '@/lib/format-date'
+import { shortWhy } from '@/lib/model-lab/alerts-view'
 import { CountDots, SourceIcon, ToneMark, toneLabel } from './alerts/marks'
 
 export function alertHref(a: AlertItem): string {
@@ -9,6 +10,7 @@ export function alertHref(a: AlertItem): string {
 }
 
 const SHOWN = 4
+const TONES = ['ok', 'warn', 'bad'] as const
 const PHONE = 1
 
 /**
@@ -20,6 +22,8 @@ const PHONE = 1
 export default function AlertsFeed({ alerts, unread }: { alerts: readonly AlertItem[]; unread: number }) {
   const top = alerts.filter((a) => !a.read).slice(0, SHOWN)
   if (!top.length) return null
+  // The inbox's legend, for the tones this feed shows, in the contract's words.
+  const tones = TONES.filter((tone) => top.some((a) => a.tone === tone))
   return (
     <section aria-labelledby="since-heading" className="rounded-md border border-[var(--line)] bg-[var(--surface)]">
       <div className="flex items-baseline justify-between gap-3 border-b border-[var(--line)] px-4 py-3">
@@ -28,6 +32,15 @@ export default function AlertsFeed({ alerts, unread }: { alerts: readonly AlertI
           {unread > 0 ? `${unread} unread` : 'All alerts'}
         </Link>
       </div>
+      <p aria-hidden="true" className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-[var(--line)] px-4 py-2 text-caption text-content-muted" data-tone-legend="">
+        {tones.map((tone, i) => (
+          <span key={tone} className="inline-flex items-center gap-1.5">
+            {i > 0 ? <span className="pr-0.5">·</span> : null}
+            <ToneMark tone={tone} size="sm" />
+            {toneLabel(tone)}
+          </span>
+        ))}
+      </p>
       <ul className="divide-y divide-[var(--line)]">
         {top.map((a, i) => {
           const day = formatDay(a.at)
@@ -49,6 +62,8 @@ export default function AlertsFeed({ alerts, unread }: { alerts: readonly AlertI
                     </span>
                     {a.after ? <CountDots before={a.before} after={a.after} noun={a.kind === 'panel' ? 'models agree' : 'checks hold'} /> : null}
                   </span>
+                  {/* With no counts to draw, the why line is the alert's one fact. */}
+                  {!a.after && a.why ? <span className="block text-caption text-content-secondary">{shortWhy(a.why).text}</span> : null}
                 </span>
                 <span className="flex flex-col items-end justify-between gap-1 text-caption text-content-muted">
                   {day ? <time dateTime={a.at} className="font-mono tabular-nums">{day}</time> : null}

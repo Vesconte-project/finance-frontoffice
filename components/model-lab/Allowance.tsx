@@ -40,7 +40,7 @@ export default function Allowance({ viewer }: { viewer: Viewer }) {
   const unit = left === 1 ? quota.unit.one : quota.unit.many
   const label = `${name}: ${left} of ${quota.limit} ${unit} left${renews ? `, renews ${renews}` : ''}`
   return (
-    <div className="flex items-center gap-2.5 text-label-sm" data-allowance="meter">
+    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-label-sm" data-allowance="meter">
       <span className="text-content-muted">{name}</span>
       <span role="img" aria-label={label} className="relative block h-2 w-20 overflow-hidden rounded-[2px] border border-[var(--line-strong)]">
         <i className="absolute inset-y-0 left-0 block bg-[var(--text)] forced-colors:bg-[CanvasText]" style={{ width: `${share * 100}%` }} />

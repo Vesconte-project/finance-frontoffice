@@ -51,7 +51,7 @@ test.describe('the home', () => {
   test('answers each thesis with marks: checks, path, return after costs, freshness', async ({ page }) => {
     await page.goto('/models')
     await expect(page.getByRole('heading', { name: 'Your theses', level: 1 })).toBeVisible()
-    const list = page.getByRole('region', { name: 'Theses you follow' })
+    const list = page.getByRole('region', { name: 'Theses', exact: true })
     const first = list.locator('a[href^="/models/theses/"]').first()
     await expect(first.getByRole('img', { name: /^\d of 5 checks hold$/ })).toBeVisible()
     await expect(first.getByRole('img', { name: 'Path after costs against the benchmark' })).toBeVisible()
@@ -64,7 +64,7 @@ test.describe('the home', () => {
   test('the checks strip filters the list, and filtered to nothing offers Clear filters with focus back on the search', async ({ page }) => {
     await preview(page, 'account=many')
     await page.goto('/models')
-    const rows = page.getByRole('region', { name: 'Theses you follow' }).locator('a[href^="/models/theses/"]')
+    const rows = page.getByRole('region', { name: 'Theses', exact: true }).locator('a[href^="/models/theses/"]')
     // The fixture world is shared by the run: a composer test may have added a thesis.
     const all = await rows.count()
     expect(all).toBeGreaterThanOrEqual(12)
@@ -86,7 +86,7 @@ test.describe('the home', () => {
   test('many theses: drafts are not tested, a missing value is the dashed mark with its reason', async ({ page }) => {
     await preview(page, 'account=many')
     await page.goto('/models')
-    const list = page.getByRole('region', { name: 'Theses you follow' })
+    const list = page.getByRole('region', { name: 'Theses', exact: true })
     await expect(list.locator('[data-missing-value][data-reason="Not tested"]')).toHaveCount(2)
     await expect(list.locator('[data-missing-value][data-reason="Not calculated"]')).toHaveCount(2)
     await expect(list.locator('[data-missing-value][data-reason="Not known"]')).toHaveCount(1)
@@ -110,7 +110,7 @@ test.describe('the home', () => {
     await preview(page, 'alerts=fail')
     await page.reload()
     await expect(page.getByRole('heading', { name: 'Alerts didn’t load', level: 3 })).toBeVisible()
-    await expect(page.getByRole('region', { name: 'Theses you follow' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Theses', exact: true })).toBeVisible()
     await preview(page, 'alerts=closed')
     await page.reload()
     await expect(page.getByRole('region', { name: 'Since you last looked' })).toHaveCount(0)

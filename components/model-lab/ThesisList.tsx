@@ -158,11 +158,18 @@ export function PathKey({ className }: { className?: string }) {
  * benchmark's return as a tick: where the theses sit against zero and against the
  * benchmark, from the values each summary serves. Nothing is computed between them.
  */
-function ReturnsStrip({ theses }: { theses: readonly ThesisSummary[] }) {
+function ReturnsStrip({ theses, active }: { theses: readonly ThesisSummary[]; active: string | null }) {
   const done = theses.filter(tested)
   const drawn = done.filter((t) => t.returnAfterCosts !== null).sort((a, b) => (a.returnAfterCosts ?? 0) - (b.returnAfterCosts ?? 0))
   const marks = [...new Set(drawn.map((t) => t.benchmarkReturn).filter((v): v is number => v !== null))]
   if (!drawn.length) return null
+  // Returns are only put on one axis when they share one benchmark figure: the summary
+  // names neither the period nor the benchmark, so different figures cannot be paired.
+  if (marks.length > 1) {
+    return (
+      <p className="text-caption text-content-muted">After costs <span aria-hidden="true">·</span> benchmarks differ</p>
+    )
+  }
   const values = [...drawn.map((t) => t.returnAfterCosts as number), ...marks, 0]
   const lo = Math.min(...values)
   const hi = Math.max(...values)
@@ -194,7 +201,7 @@ function ReturnsStrip({ theses }: { theses: readonly ThesisSummary[] }) {
           <span key={m} className="absolute bottom-5 h-9 w-[2px] -translate-x-1/2 rounded-full bg-[var(--text-muted)] opacity-70 forced-colors:bg-[CanvasText]" style={{ left: `${at(m)}%` }} />
         ))}
         {placed.map((p, i) => (
-          <i key={drawn[i].id} className="absolute block h-[9px] w-[9px] -translate-x-1/2 rounded-full bg-[var(--text)] ring-2 ring-[var(--surface)] forced-colors:bg-[CanvasText]" style={{ left: `${p.x}%`, bottom: `${23 + p.row * 11}px` }} />
+          <i key={drawn[i].id} data-thesis-dot={drawn[i].id} className={cn('absolute block h-[9px] w-[9px] -translate-x-1/2 rounded-full ring-2 forced-colors:bg-[CanvasText]', active === drawn[i].id ? 'z-10 scale-150 bg-[var(--accent)] ring-[var(--surface)]' : 'bg-[var(--text)] ring-[var(--surface)]')} style={{ left: `${p.x}%`, bottom: `${23 + p.row * 11}px` }} />
         ))}
         <span aria-hidden="true" className="absolute bottom-0 -translate-x-1/2 font-mono text-[11px] text-content-muted" style={{ left: `${at(0)}%` }}>0%</span>
         {lo < 0 && at(0) > 18 ? <span aria-hidden="true" className="absolute bottom-0 left-0 font-mono text-[11px] text-content-muted">{pct(lo)}</span> : null}
@@ -221,7 +228,7 @@ function ChecksStrip({ theses, active, onToggle }: { theses: readonly ThesisSumm
   const tallest = Math.min(STACK, Math.max(4, ...columns))
   return (
     <div className="min-w-0 shrink-0">
-      <p id="checks-strip" className="text-caption text-content-muted">Checks holding <span className="font-mono">0–{total}</span></p>
+      <p id="checks-strip" className="text-caption text-content-muted">Checks hold <span className="font-mono">0–{total}</span></p>
       <div role="group" aria-labelledby="checks-strip" className="mt-2 flex items-end gap-1 sm:gap-1.5">
         {columns.map((n, count) => {
           const pressed = active === count
@@ -265,6 +272,8 @@ export default function ThesisList({ theses, aside }: Props) {
   const [checks, setChecks] = useState<number | null>(null)
   const [status, setStatus] = useState<ThesisStatus | null>(null)
   const [sort, setSort] = useState<Sort>('newest')
+  // The row under the pointer or focus lights its dot on the after-costs strip.
+  const [hovered, setHovered] = useState<string | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const listId = useId()
 
@@ -320,7 +329,7 @@ export default function ThesisList({ theses, aside }: Props) {
           </div>
         </div>
         <div className="min-w-0 basis-full lg:order-2">
-          <ReturnsStrip theses={theses} />
+          <ReturnsStrip theses={theses} active={hovered} />
         </div>
       </section>
 
@@ -329,7 +338,7 @@ export default function ThesisList({ theses, aside }: Props) {
         <section aria-labelledby="theses-heading" className="min-w-0 space-y-3 lg:order-1">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <div className="flex items-baseline gap-3">
-              <h2 id="theses-heading" className="text-section-title text-content-primary">Theses you follow</h2>
+              <h2 id="theses-heading" className="sr-only">Theses</h2>
               <span className="text-caption tabular-nums text-content-muted" aria-live="polite">{shown.length} of {theses.length}</span>
             </div>
             <SegmentedControl options={SORTS} optionDetails={SORT_LABELS} value={sort} onChange={setSort} ariaLabel="Sort theses" />
@@ -364,7 +373,7 @@ export default function ThesisList({ theses, aside }: Props) {
               <RowHeads />
               <ul id={listId} className="space-y-2">
                 {shown.map((t) => (
-                  <li key={t.id}>
+                  <li key={t.id} onMouseEnter={() => setHovered(t.id)} onMouseLeave={() => setHovered(null)} onFocus={() => setHovered(t.id)} onBlur={() => setHovered(null)}>
                     <ThesisRow thesis={t} href={`/models/theses/${t.id}`} />
                   </li>
                 ))}

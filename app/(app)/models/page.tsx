@@ -31,6 +31,7 @@ export default async function ModelsHomePage() {
       <>
         <PageTitle title="Your theses" actions={actions} />
         <FirstUse />
+        <PastDataNote />
       </>
     )
   }
