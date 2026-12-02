@@ -366,7 +366,8 @@ export class FixtureSource implements ModelLabSource {
     }
     const tid = rec.isSet ? resultsId(`run-${rec.id}`) : testId(`run-${rec.id}`)
     rec.testId = tid
-    if (rec.isSet) {
+    // Every run has results, single ones too (finance-backend serves them for every completed test).
+    {
       const spec = this.spec(id)
       this.world.results.set(tid, buildResults({ id: tid, thesisId: id, statement: spec.statement, values: draft.values, seed: seedFor(rec.id), base: 0.3 + rng(hash(rec.id))() * 1.2, receipt: rec.quote }))
     }

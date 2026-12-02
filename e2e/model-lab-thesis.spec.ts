@@ -65,7 +65,7 @@ test('latest run: a single run shows its numbers as a price return, signed contr
   const shares = await block.locator('[data-share]').evaluateAll((els) => els.map((el) => Number(el.getAttribute('data-share'))))
   expect(shares.some((x) => x < 0)).toBe(true)
   expect(Math.abs(shares.reduce((sum, x) => sum + Math.abs(x), 0) - 1)).toBeLessThan(0.01)
-  await expect(block.getByText('Held days')).toBeAttached()
+  await expect(block.getByText('Held days', { exact: true }).first()).toBeAttached()
   await expect(block.getByRole('link', { name: 'Open run' })).toHaveAttribute('href', /^\/lab\/runs\/[0-9a-f-]{36}$/)
   // The chart reads by keyboard: focus shows the last day, arrows move it.
   await block.getByRole('group', { name: /Arrow keys read each day/ }).focus()
