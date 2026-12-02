@@ -45,11 +45,12 @@ export type ChoiceParam = BaseParam &
 
 export type ParamDef = NumParam | ChoiceParam
 
-export const LAYERS: Readonly<Record<Layer, Readonly<{ name: string; tag: string; sub: string }>>> = {
-  data: { name: 'Data', tag: "Uses today's snapshot", sub: 'What the test learns from and is judged on.' },
-  model: { name: 'The model', tag: 'Retrains the model', sub: 'Changing these means training again, which is where most of the cost is.' },
-  signal: { name: 'When to act', tag: 'Reuses the trained model', sub: 'Turns the model’s predictions into positions. Cheap to change.' },
-  backtest: { name: 'Trading assumptions', tag: 'Reuses model and rules', sub: 'How those positions would have been traded. The cheapest to change.' },
+/** Each group's name and what changing it costs, in the order a test runs them. The price by step is in the quote. */
+export const LAYERS: Readonly<Record<Layer, Readonly<{ name: string; tag: string }>>> = {
+  data: { name: 'Data', tag: 'Today’s prices' },
+  model: { name: 'The model', tag: 'Retrains the model' },
+  signal: { name: 'When to act', tag: 'Reuses the trained model' },
+  backtest: { name: 'Trading assumptions', tag: 'Reuses model and rules' },
 }
 
 export const MODEL_OPTIONS = [
@@ -96,32 +97,32 @@ function choice(
 export const PARAMS: readonly ParamDef[] = [
   num('history', 'data', 'How much history', 'Years of past data to learn from and be tested on.', 'advanced', false, 'years', [1, 3, 5], 1, 10, 1, [3]),
   num('horizon', 'model', 'Over how long', 'The holding period the idea is judged on.', 'guided', true, 'days', [5, 10, 20], 1, 120, 1, [10], 'log', [5, 20]),
-  choice('model', 'model', 'Model', 'The learning method. Simple ones are fast and hard to fool. Richer ones can find more, and overfit more easily.', 'advanced', true, MODEL_OPTIONS, ['gbm']),
+  choice('model', 'model', 'Model', 'Simpler methods are harder to fool; richer ones overfit more easily.', 'advanced', true, MODEL_OPTIONS, ['gbm']),
   choice('label', 'model', 'What counts as success', 'What the model is trying to predict.', 'guided', true, [['rise', 'Price is higher after the hold'], ['outperform', 'Beats the benchmark'], ['fall-less', 'Falls less than the benchmark'], ['barrier', 'Gains before it loses']], ['rise']),
   num('gain', 'model', 'Target gain', 'The gain that counts as a success.', 'guided', true, '%', [3, 5, 10], 1, 50, 0.5, [5], 'log', [3, 10]),
   num('loss', 'model', 'Stop-loss', 'The loss that counts as a failure.', 'guided', true, '%', [2, 3, 5], 1, 50, 0.5, [3], 'log', [2, 5]),
   num('train', 'model', 'Learning window', 'How much recent history each period learns from.', 'advanced', true, 'days', [252, 504, 756], 60, 2520, 1, [504], 'log', [252, 756]),
   num('test', 'model', 'Test period length', 'Each separate period the model is judged on.', 'lab', true, 'days', [21, 63, 126], 5, 252, 1, [63], 'log'),
   num('embargo', 'model', 'Gap between learning and testing', 'Days skipped so a label never overlaps the test period.', 'lab', true, 'days', [0, 5, 10], 0, 60, 1, [5], 'sqrt'),
-  num('lag', 'model', 'Delay before a signal is usable', 'Every input is delayed so a day never sees itself. Zero is not allowed.', 'lab', false, 'days', [1, 2], 1, 5, 1, [1]),
+  num('lag', 'model', 'Delay before a signal is usable', 'Each input is delayed at least a day, so no day sees itself.', 'lab', false, 'days', [1, 2], 1, 5, 1, [1]),
   num('alpha', 'model', 'Regularisation strength', 'Higher values keep the model simpler.', 'lab', true, '', [0.1, 1, 10], 0.001, 1000, 0.001, [1], 'log'),
   num('trees', 'model', 'Number of trees', 'For forests and gradient boosting.', 'lab', true, '', [100, 300, 600], 10, 2000, 1, [300], 'log'),
   choice('calib', 'model', 'Calibrate probabilities', 'Makes “60% sure” mean about 60%.', 'lab', false, [['none', 'No'], ['sigmoid', 'Sigmoid'], ['isotonic', 'Isotonic']], ['none']),
   choice('regime', 'signal', 'Only act when', 'Limits the idea to certain market conditions.', 'guided', true, [['any', 'In any conditions'], ['falling', 'When the market is falling'], ['rising', 'When the market is rising'], ['pullback', 'After a pullback'], ['calm', 'In calm markets'], ['volatile', 'When volatility is high']], ['any']),
-  num('conf', 'signal', 'How sure before acting', 'The model must be at least this sure that the price will rise.', 'advanced', true, '%', [50, 55, 60], 50, 95, 1, [55], 'linear', [50, 65]),
+  num('conf', 'signal', 'How sure before acting', 'How sure the model must be that the price will rise.', 'advanced', true, '%', [50, 55, 60], 50, 95, 1, [55], 'linear', [50, 65]),
   num('exitgap', 'signal', 'Stay in until confidence falls below', 'A lower exit than entry stops constant flipping.', 'advanced', true, '%', [45, 50, 55], 40, 90, 1, [50]),
-  num('smooth', 'signal', 'Smooth the signal over', 'Averages recent predictions so one noisy day does not trigger a trade.', 'advanced', true, 'days', [1, 3, 5, 10], 1, 60, 1, [5], 'log', [3, 10]),
+  num('smooth', 'signal', 'Smooth the signal over', 'Averages recent predictions, so one noisy day is not a trade.', 'advanced', true, 'days', [1, 3, 5, 10], 1, 60, 1, [5], 'log', [3, 10]),
   num('minhold', 'signal', 'Minimum days to hold', 'After buying, hold at least this long.', 'advanced', true, 'days', [0, 3, 5, 10], 0, 60, 1, [0], 'sqrt', [0, 10]),
   num('cool', 'signal', 'Cool-off after selling', 'Days to wait before buying the same stock again.', 'lab', true, 'days', [0, 2, 5], 0, 30, 1, [0], 'sqrt'),
-  choice('decay', 'signal', 'If the model is fading', 'Uses the engine’s decay report on the model.', 'advanced', true, [['ignore', 'Ignore it'], ['reduce', 'Halve the position'], ['suppress', 'Stand aside']], ['ignore']),
+  choice('decay', 'signal', 'If the model is fading', 'What to do when the model starts to fade.', 'advanced', true, [['ignore', 'Ignore it'], ['reduce', 'Halve the position'], ['suppress', 'Stand aside']], ['ignore']),
   choice('sizing', 'signal', 'Position size', 'Fixed, or larger when the model is more sure.', 'advanced', false, [['constant', 'Fixed'], ['conviction', 'Scale with confidence']], ['constant']),
-  num('maxexp', 'signal', 'Maximum invested', 'Cap on how much of the portfolio can be in positions.', 'advanced', true, '%', [50, 100], 10, 100, 1, [100]),
+  num('maxexp', 'signal', 'Maximum invested', 'The most of the portfolio that can be in positions.', 'advanced', true, '%', [50, 100], 10, 100, 1, [100]),
   num('cost', 'backtest', 'Trading cost', 'Charged whenever a position changes. 1 bps is 0.01%.', 'advanced', true, 'bps', [1, 5, 10], 0, 100, 0.5, [5], 'sqrt', [1, 10]),
   num('slip', 'backtest', 'Slippage', 'The price moving against you while you trade.', 'advanced', true, 'bps', [0, 2, 5], 0, 100, 0.5, [2], 'sqrt', [0, 5]),
   choice('exec', 'backtest', 'When trades happen', 'Trading at the same close the signal used is optimistic.', 'advanced', true, [['signal_close', 'Same close'], ['next_close', 'Next close'], ['next_open', 'Next open']], ['next_close']),
   choice('bench', 'backtest', 'Benchmark', 'What the thesis has to beat.', 'guided', true, [['market', 'The market'], ['big-tech', 'Big tech'], ['total-market', 'The total market'], ['small-caps', 'Small caps'], ['peers', 'The rest of my list'], ['cash', 'Cash']], ['market']),
-  choice('pmode', 'backtest', 'How stocks share the portfolio', 'Follow the signal sizes, or split equally across active names.', 'lab', true, [['target', 'Follow signal sizes'], ['equal', 'Equal weight']], ['target']),
-  choice('cash', 'backtest', 'If cash runs short', 'What the simulation does when positions need more cash than exists.', 'lab', false, [['scale', 'Scale positions down'], ['reject', 'Fail the test'], ['margin', 'Allow margin']], ['scale']),
+  choice('pmode', 'backtest', 'How stocks share the portfolio', 'Follow the signal sizes, or split equally.', 'lab', true, [['target', 'Follow signal sizes'], ['equal', 'Equal weight']], ['target']),
+  choice('cash', 'backtest', 'If cash runs short', 'When positions need more cash than there is.', 'lab', false, [['scale', 'Scale positions down'], ['reject', 'Fail the run'], ['margin', 'Allow margin']], ['scale']),
 ]
 
 export const PARAM_IDS: readonly string[] = PARAMS.map((p) => p.id)

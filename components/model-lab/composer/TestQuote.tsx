@@ -1,0 +1,234 @@
+import { Minus, X } from 'lucide-react'
+import MissingValue from '@/components/ui/MissingValue'
+import { buttonClass } from '@/components/ui/Button'
+import type { PreflightFinding, Quota, Quote } from '@/lib/model-lab/contract'
+import {
+  STAGE_DOTS_MAX,
+  allowanceFigure,
+  allowanceMeter,
+  amountFigure,
+  amountText,
+  findingCounts,
+  priceRows,
+  showsReuse,
+  sortedFindings,
+  stageEncoding,
+  stageRows,
+  variantsText,
+} from '@/lib/model-lab/composer-view'
+import { formatDay } from '@/lib/format-date'
+import { MISSING_REASON } from '@/lib/missing-value'
+import { cn } from '@/lib/utils'
+import alertStyles from '../alerts/alerts.module.css'
+import styles from './composer.module.css'
+
+/*
+ * The pieces of "Your run", each answering one question from the quote the
+ * platform sends: what runs, what it costs by step, how that sits in the
+ * allowance, and what has to change before it can run.
+ */
+
+function Heading({ children, id }: { children: React.ReactNode; id?: string }) {
+  return <h3 id={id} className="text-label-sm font-medium text-content-primary">{children}</h3>
+}
+
+/** How many trainings, rule sets and simulations the run makes: one ink dot each, or bars past 24. */
+export function WhatRuns({ quote, reuse }: { quote: Quote; reuse: boolean }) {
+  const rows = stageRows(quote)
+  const encoding = stageEncoding(rows)
+  const scale = Math.max(1, ...rows.map((row) => row.count))
+  return (
+    <div className="space-y-2" data-composer-runs="">
+      <div className="flex items-baseline justify-between gap-3">
+        <Heading>In this run</Heading>
+        <span className="font-mono text-label-sm tabular-nums text-content-primary">
+          {variantsText(quote.variants)}
+        </span>
+      </div>
+      <dl className={styles.rows}>
+        {rows.map((row) => (
+          <div key={row.key} className={styles.row}>
+            <dt className={styles.rowLabel}>{row.label}</dt>
+            <dd className="m-0 min-w-0" aria-hidden="true">
+              {encoding === 'dots' ? (
+                <span className={styles.dots}>
+                  {row.count === 0 ? <i data-empty="" /> : Array.from({ length: Math.min(row.count, STAGE_DOTS_MAX) }, (_, i) => <i key={i} />)}
+                </span>
+              ) : (
+                <span className={styles.track}>
+                  <i style={{ width: `${(row.count / scale) * 100}%` }} />
+                </span>
+              )}
+            </dd>
+            <dd className={cn(styles.rowFigure, 'm-0')}>
+              <span className="sr-only">{row.label}: </span>
+              {row.count}
+            </dd>
+            {row.key === 'trainings' && row.count === 0 && reuse ? <dd className={cn(styles.rowNote, 'm-0')}>Trained model reused</dd> : null}
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
+}
+
+/** The quote's lines as bars on its total, the total, and the total without reuse when the quote says reuse saves. */
+export function PriceBars({ quote }: { quote: Quote }) {
+  const rows = priceRows(quote)
+  const reuse = showsReuse(quote)
+  const reuseScale = Math.max(quote.naiveTotal, quote.total)
+  return (
+    <div className="space-y-2" data-composer-price="">
+      <div className="flex items-baseline justify-between gap-3">
+        <Heading>Price by step</Heading>
+        <span className="text-caption text-content-muted">{quote.unit.many}</span>
+      </div>
+      <dl className={styles.rows}>
+        {rows.map(({ line, share }) => (
+          <div key={line.label} className={styles.row}>
+            <dt className={styles.rowLabel}>{line.label}</dt>
+            <dd className="m-0 min-w-0" aria-hidden="true">
+              <span className={styles.track}>{share > 0 ? <i style={{ width: `${share * 100}%` }} /> : null}</span>
+            </dd>
+            <dd className={cn(styles.rowFigure, 'm-0')}>{line.amount === 0 ? 'Free' : amountFigure(line.amount)}</dd>
+            {line.note ? <dd className={cn(styles.rowNote, 'm-0')}>{line.note}</dd> : null}
+          </div>
+        ))}
+      </dl>
+      <dl className={cn(styles.rows, 'border-t border-[var(--line)] pt-2')}>
+        <div className={styles.row}>
+          <dt className="text-sm font-medium text-content-primary">Total</dt>
+          <dd className="m-0 min-w-0" aria-hidden="true">
+            {reuse ? <span className={styles.track}><i style={{ width: `${(quote.total / reuseScale) * 100}%` }} /></span> : null}
+          </dd>
+          <dd className={cn(styles.rowFigure, 'm-0 font-medium')}>{amountFigure(quote.total)}</dd>
+        </div>
+        {reuse ? (
+          <div className={styles.row} data-composer-reuse="">
+            <dt className={styles.rowLabel}>Without reuse</dt>
+            <dd className="m-0 min-w-0" aria-hidden="true">
+              <span className={styles.track}><i data-tone="quiet" style={{ width: '100%' }} /></span>
+            </dd>
+            <dd className={cn(styles.rowFigure, 'm-0 text-content-muted')}>{amountFigure(quote.naiveTotal)}</dd>
+          </div>
+        ) : null}
+      </dl>
+    </div>
+  )
+}
+
+/** Loading keeps the block's shape: three rows of the size the price takes. */
+export function QuoteSkeleton() {
+  return (
+    <div className="space-y-3" aria-hidden="true" data-composer-loading="">
+      {[0, 1, 2, 3].map((i) => (
+        <span key={i} className={styles.skeleton} style={{ width: `${92 - i * 14}%` }} />
+      ))}
+    </div>
+  )
+}
+
+/** The allowance on its limit, with this run's cost drawn where it would come out of it. */
+export function AllowanceBar({ quota, total }: { quota: Quota; total: number | null }) {
+  const meter = allowanceMeter(quota, total)
+  const name = quota.kind === 'budget' ? 'Internal budget' : 'Allowance'
+  const resets = formatDay(quota.periodEndsAt)
+  return (
+    <div data-composer-allowance="">
+      <div className="flex items-baseline justify-between gap-3">
+        <Heading>{name}</Heading>
+        {resets ? <span className="text-caption text-content-muted">Renews {resets}</span> : null}
+      </div>
+      {meter === null ? (
+        <p className="mt-2 text-label-sm text-content-secondary">
+          <MissingValue variant="label" subject={name} reason={MISSING_REASON.notKnown} />
+        </p>
+      ) : (
+        <>
+          <span
+            role="img"
+            className={styles.meter}
+            aria-label={`${allowanceFigure(meter.remaining)} of ${allowanceFigure(meter.limit)} ${quota.unit.many} left${total !== null ? `; this run costs ${amountText(total, quota.unit)}` : ''}${meter.over > 0 ? ', more than is left' : ''}`}
+          >
+            <i data-part="left" style={{ width: `calc(${meter.left * 100}% + 1px)` }} />
+            {meter.costTo > meter.costFrom ? (
+              <i data-part="cost" style={{ left: `${meter.costFrom * 100}%`, width: `${(meter.costTo - meter.costFrom) * 100}%` }} />
+            ) : null}
+            {meter.over > 0 ? <i data-part="over" style={{ left: `${meter.left * 100}%`, width: `${meter.over * 100}%` }} /> : null}
+          </span>
+          <p className={styles.key} aria-hidden="true">
+            <span className={styles.keyItem}><span className={styles.swatch} data-part="left" /><b>{allowanceFigure(meter.remaining)}</b> of {allowanceFigure(meter.limit)} left</span>
+            {total !== null ? (
+              <span className={styles.keyItem}>
+                <span className={styles.swatch} data-part={meter.over > 0 ? 'over' : 'cost'} />
+                This run <b>{amountFigure(total)}</b>
+              </span>
+            ) : null}
+            {total !== null && meter.over > 0 ? <span className={cn(styles.keyItem, 'text-content-primary')}>More than is left</span> : null}
+          </p>
+        </>
+      )}
+    </div>
+  )
+}
+
+const SEVERITY = {
+  block: { label: 'Blocks the run', tone: 'bad', Icon: X },
+  warn: { label: 'Worth a look', tone: 'warn', Icon: Minus },
+} as const
+
+/** A finding's severity in the alerts' ink language: a cross in solid ink blocks, a dash in an ink ring is to read. */
+export function FindingMark({ severity, size = 'md' }: { severity: PreflightFinding['severity']; size?: 'sm' | 'md' }) {
+  const { label, tone, Icon } = SEVERITY[severity]
+  return (
+    <span role="img" aria-label={label} data-tone={tone} data-size={size} className={alertStyles.tone}>
+      <Icon aria-hidden="true" strokeWidth={2.5} />
+    </span>
+  )
+}
+
+/** Ready, or how many findings block and how many are worth a look. Focus lands here after a fix. */
+export function FindingStatus({
+  findings,
+  statusRef,
+  id,
+}: {
+  findings: readonly PreflightFinding[]
+  statusRef?: React.Ref<HTMLParagraphElement>
+  id?: string
+}) {
+  const { block, warn } = findingCounts(findings)
+  return (
+    <p ref={statusRef} id={id} tabIndex={-1} className={styles.status} data-composer-status={block > 0 ? 'blocked' : 'ready'}>
+      {block > 0 ? (
+        <span className={styles.statusItem}><FindingMark severity="block" size="sm" />{block} to fix before it runs</span>
+      ) : (
+        <span className={styles.statusItem}>Ready to run</span>
+      )}
+      {warn > 0 ? <span className={cn(styles.statusItem, 'font-normal text-content-muted')}><FindingMark severity="warn" size="sm" />{warn} worth a look</span> : null}
+    </p>
+  )
+}
+
+/** Each finding with its mark, title, detail and, when the quote offers one, the fix. */
+export function FindingList({ findings, onFix }: { findings: readonly PreflightFinding[]; onFix: (key: string) => void }) {
+  if (findings.length === 0) return null
+  return (
+    <ul className={styles.findings} aria-label="Before you run">
+      {sortedFindings(findings).map((f) => (
+        <li key={`${f.severity}:${f.title}`} className={styles.finding} data-severity={f.severity}>
+          <FindingMark severity={f.severity} />
+          <p className="text-sm font-medium leading-snug text-content-primary">{f.title}</p>
+          <p className="text-caption text-content-muted">{f.detail}</p>
+          {f.fix ? (
+            <div>
+              <button type="button" onClick={() => onFix(f.fix!.key)} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'mt-1')}>
+                {f.fix.label}
+              </button>
+            </div>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  )
+}

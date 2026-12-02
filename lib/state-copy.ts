@@ -887,6 +887,143 @@ export const STATE_COPY = {
     where: 'Company overview, Technicals: a short price history, in place of the technical board',
   },
   // ── End of the listing lifecycle block ──
+  // ---------- Model Lab · composer unit (lab.composer.*) ----------
+  // Owned by the composer unit (2026-12-01; on /lab and the noun "run" since 2026-12-02): /lab/new. The caller is
+  // components/model-lab/Composer.tsx; lib/model-lab/composer-view.ts picks the id.
+  // A refused Run is a dialog, right after the reader pressed Run; everything
+  // else is inline, in the block it concerns. `lab.composer.refused.<code>` is
+  // keyed by error code; a closed refusal reason the platform may send later
+  // (ENG-259) slots in as `lab.composer.refused.<reason>` and wins over the code.
+
+  // Inline: one block of the composer.
+  'lab.composer.no-stocks': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No stocks chosen yet',
+    description: 'A run on your stocks needs at least two.',
+    primary: 'Add a stock',
+    where: '/lab/new, "my stocks" with none chosen: Your stocks, in place of the chosen list',
+  },
+  'lab.composer.stocks.failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'Stock search didn’t load',
+    primary: 'Try again',
+    where: '/lab/new, Your stocks: the ticker list failed to load',
+  },
+  'lab.composer.quote.failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'The price didn’t load',
+    description: 'Your choices are kept.',
+    primary: 'Try again',
+    where: '/lab/new, Your run: the quote failed, in place of the price and checks',
+  },
+  'lab.composer.pro': {
+    status: 'locked',
+    surface: 'inline',
+    statusLabel: 'Pro feature',
+    title: 'Start runs with Pro',
+    description: 'The price, the checks and the run open with Pro.',
+    primary: 'See plans',
+    where: '/lab/new on a Free account: Your run, in place of the price, checks and Run',
+  },
+
+  // Dialog: right after Run, when the run was refused.
+  'lab.composer.refused.quota': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Limit reached',
+    title: 'Run allowance used up',
+    description: 'Nothing was charged.',
+    primary: 'See plans',
+    where: '/lab/new: Run refused for the allowance (402), renewal date not known',
+  },
+  'lab.composer.refused.quota.dated': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Limit reached',
+    title: 'Run allowance used up',
+    description: 'Nothing was charged; your allowance renews {wait}.',
+    primary: 'See plans',
+    where: '/lab/new: Run refused for the allowance (402), with the period end',
+  },
+  'lab.composer.refused.forbidden': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'No access',
+    title: 'Your account can’t start this run',
+    description: 'Nothing was charged.',
+    primary: 'Open your plan',
+    where: '/lab/new: Run refused (403)',
+  },
+  'lab.composer.refused.unavailable': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Error',
+    title: 'The run couldn’t start',
+    description: 'Nothing was charged; try again {wait}.',
+    primary: 'Try again',
+    where: '/lab/new: Run refused, Model Lab not ready to run it (503)',
+  },
+  'lab.composer.refused.rate-limited': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Error',
+    title: 'Too many runs at once',
+    description: 'Nothing was charged; try again {wait}.',
+    primary: 'Try again',
+    where: '/lab/new: Run refused, too many requests (429)',
+  },
+  'lab.composer.refused.invalid': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Error',
+    title: 'This run can’t start as set',
+    description: 'Nothing was charged; check the list in Your run.',
+    primary: 'Check the run',
+    where: '/lab/new: Run refused, the draft does not pass (400, 422)',
+  },
+  'lab.composer.refused.conflict': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Error',
+    title: 'This run changed',
+    description: 'Nothing was charged; start it again to send this version.',
+    primary: 'Start again',
+    where: '/lab/new: Run refused, the same submission key came with another draft (409)',
+  },
+  'lab.composer.refused.not-found': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Not found',
+    title: 'Thesis not in your Model Lab',
+    description: 'Nothing was charged.',
+    primary: 'Open theses',
+    where: '/lab/new (again, edit, reuse): Run refused, the thesis or run is gone (404)',
+  },
+  'lab.composer.refused.unauthenticated': {
+    status: 'invite',
+    surface: 'dialog',
+    statusLabel: 'Signed out',
+    title: 'Sign in again to start',
+    description: 'Nothing was charged.',
+    primary: 'Sign in',
+    where: '/lab/new: Run refused, the session ended (401)',
+  },
+  'lab.composer.refused.upstream': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Error',
+    title: 'No answer came back',
+    description: 'Trying again won’t charge twice.',
+    primary: 'Try again',
+    where: '/lab/new: Run sent, answer lost or unknown (the same key is sent again)',
+  },
+  // ---------- end of lab.composer.* (composer unit) ----------
 } as const satisfies Record<string, StateCopy>
 
 export type StateId = keyof typeof STATE_COPY

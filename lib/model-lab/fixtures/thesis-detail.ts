@@ -6,7 +6,8 @@ import { fixtureId } from './random'
  * Detail and evidence variants of one thesis for design review (thesis and results
  * unit). They change only what the thesis page reads, never the list on /models:
  * - `full`: the thesis as the fixtures build it;
- * - `new`: no run listed yet, no notes, one version, so its evidence reads `untested`;
+ * - `new`: no run listed yet, no notes, one version, so its evidence reads `untested`,
+ *   and nothing calculated yet, so an admin at Full reads no lineage;
  * - `busy`: a long statement, 18 stocks, 12 tests in every status (two with no recorded
  *   cost), 8 notes, 5 versions and a year of monthly re-tests;
  * - `failing`: the evidence read fails, so its block shows its inline error.
@@ -56,7 +57,7 @@ function busyVersions(id: string): Version[] {
 export function thesisDetailVariant(scenario: ThesisDetailScenario, detail: ThesisDetail): ThesisDetail {
   const id = detail.summary.id
   if (scenario === 'new') {
-    return { ...detail, tests: [], notes: [], versions: detail.versions.slice(0, 1).map((v) => ({ ...v, current: true })) }
+    return { ...detail, tests: [], notes: [], versions: detail.versions.slice(0, 1).map((v) => ({ ...v, current: true })), lineage: null }
   }
   if (scenario === 'busy') {
     return {

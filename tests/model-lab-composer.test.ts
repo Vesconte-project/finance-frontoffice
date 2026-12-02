@@ -1,0 +1,145 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import type { ModelLabErrorCode, Quota, Quote } from '../lib/model-lab/contract'
+import {
+  STAGE_DOTS_MAX,
+  allowanceFigure,
+  allowanceMeter,
+  amountFigure,
+  amountText,
+  findingCounts,
+  keepsIdempotencyKey,
+  priceRows,
+  refusalAction,
+  refusalStateId,
+  showsReuse,
+  sortedFindings,
+  stageEncoding,
+  stageRows,
+} from '../lib/model-lab/composer-view'
+import { STATE_COPY, stateCopy, type StateCopy } from '../lib/state-copy'
+
+/*
+ * The composer's "Your run" block (components/model-lab/Composer.tsx): what it
+ * draws from the quote and the viewer, and which catalog entry a refused Run
+ * shows. Nothing here may print an amount the platform did not send.
+ */
+
+const UNIT = { one: 'coin', many: 'coins' }
+const quota = (patch: Partial<Quota> = {}): Quota => ({ kind: 'credits', unit: UNIT, remaining: 78, limit: 100, periodEndsAt: '2026-12-03T00:00:00.000Z', ...patch })
+const quote = (patch: Partial<Quote> = {}): Quote => ({
+  unit: UNIT,
+  lines: [
+    { label: 'Data', amount: 0, note: 'Today’s snapshot' },
+    { label: 'Training · 3 models', amount: 9, note: null },
+    { label: 'Rules · 3 sets', amount: 0.15, note: null },
+  ],
+  total: 9.3,
+  naiveTotal: 9.3,
+  variants: 3,
+  trainings: 3,
+  ruleSets: 3,
+  simulations: 3,
+  findings: [],
+  ...patch,
+})
+
+const CODES: readonly ModelLabErrorCode[] = ['unauthenticated', 'forbidden', 'not-found', 'conflict', 'invalid', 'quota', 'rate-limited', 'unavailable', 'failed-verification', 'upstream']
+
+test('every refused Run code has a dialog entry from the catalog, and an unknown one reads as no answer', () => {
+  for (const code of CODES) {
+    const id = refusalStateId({ code }, null)
+    const entry = STATE_COPY[id] as StateCopy
+    assert.equal(entry.surface, 'dialog', `${code} → ${id}`)
+    assert.ok(id.startsWith('lab.composer.refused.'), id)
+  }
+  assert.equal(refusalStateId({ code: 'failed-verification' }, null), 'lab.composer.refused.upstream')
+  assert.equal(refusalStateId({ code: 'quota' }, null), 'lab.composer.refused.quota')
+  assert.equal(refusalStateId({ code: 'quota' }, 'Dec 3'), 'lab.composer.refused.quota.dated')
+  assert.equal(stateCopy('lab.composer.refused.quota.dated', { wait: 'on Dec 3' }).description, 'Nothing was charged; your allowance renews on Dec 3.')
+})
+
+test('a closed refusal reason slots in only when the catalog has its entry; otherwise the code decides', () => {
+  // The unpublished ENG-259 branch names reasons such as plan-required; main has no entry for them yet.
+  assert.equal(refusalStateId({ code: 'forbidden', reason: 'plan-required' }, null), 'lab.composer.refused.forbidden')
+  assert.equal(refusalStateId({ code: 'unavailable', reason: null }, null), 'lab.composer.refused.unavailable')
+  // A reason that matches an existing entry wins over the code.
+  assert.equal(refusalStateId({ code: 'upstream', reason: 'quota' }, null), 'lab.composer.refused.quota')
+})
+
+test('each refusal leads somewhere: plans, the plan, the list, sign-in or a retry with the same key', () => {
+  assert.equal(refusalAction({ code: 'quota' }), 'plans')
+  assert.equal(refusalAction({ code: 'forbidden' }), 'plan')
+  assert.equal(refusalAction({ code: 'invalid' }), 'review')
+  assert.equal(refusalAction({ code: 'not-found' }), 'theses')
+  assert.equal(refusalAction({ code: 'unauthenticated' }), 'sign-in')
+  for (const code of ['upstream', 'unavailable', 'rate-limited', 'conflict'] as const) assert.equal(refusalAction({ code }), 'retry')
+  // A lost answer is sent again with the same key, so it cannot charge twice; every definite refusal needs a new one.
+  assert.equal(keepsIdempotencyKey('upstream'), true)
+  for (const code of ['conflict', 'quota', 'forbidden', 'invalid', 'not-found', 'unauthenticated', 'unavailable', 'rate-limited'] as const) {
+    assert.equal(keepsIdempotencyKey(code), false, code)
+  }
+})
+
+test('the composer states are inline in their block, words within the budgets the lint holds', () => {
+  for (const id of ['lab.composer.no-stocks', 'lab.composer.stocks.failed', 'lab.composer.quote.failed', 'lab.composer.pro'] as const) {
+    assert.equal(STATE_COPY[id].surface, 'inline', id)
+  }
+  assert.equal(STATE_COPY['lab.composer.pro'].status, 'locked')
+  assert.equal(STATE_COPY['lab.composer.no-stocks'].status, 'empty')
+})
+
+test('the allowance meter places the cost inside what is left, past it when it does not fit, and is absent when unknown', () => {
+  const fits = allowanceMeter(quota(), 9.3)!
+  assert.equal(fits.left, 0.78)
+  assert.ok(Math.abs(fits.costFrom - 0.687) < 1e-9 && fits.costTo === 0.78 && fits.over === 0)
+  const over = allowanceMeter(quota({ remaining: 2.4 }), 9.3)!
+  const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≠ ${b}`)
+  near(over.costFrom, 0)
+  near(over.costTo, 0.024)
+  near(over.over, 0.069)
+  const empty = allowanceMeter(quota({ remaining: 0 }), 3)!
+  near(empty.left, 0)
+  near(empty.over, 0.03)
+  // A balance the platform cannot read is never drawn as zero.
+  assert.equal(allowanceMeter(quota({ remaining: null }), 3), null)
+  assert.equal(allowanceMeter(quota({ limit: null }), 3), null)
+  assert.equal(allowanceMeter(quota({ limit: 0 }), 3), null)
+})
+
+test('the price bars are shares of the served total, starting at zero; reuse shows only when the quote says it saves', () => {
+  const rows = priceRows(quote())
+  assert.deepEqual(rows.map((r) => r.line.label), ['Data', 'Training · 3 models', 'Rules · 3 sets'])
+  assert.equal(rows[0].share, 0)
+  assert.ok(rows[1].share > 0.96 && rows[1].share <= 1)
+  assert.equal(showsReuse(quote()), false)
+  assert.equal(showsReuse(quote({ naiveTotal: 20.1 })), true)
+  assert.deepEqual(priceRows(quote({ total: 0, lines: [{ label: 'Data', amount: 0, note: null }] })).map((r) => r.share), [0])
+})
+
+test('what runs is counted by the quote: dots while every stage fits, bars on one scale past that', () => {
+  const rows = stageRows(quote())
+  assert.deepEqual(rows.map((r) => r.count), [3, 3, 3])
+  assert.equal(stageEncoding(rows), 'dots')
+  assert.equal(stageEncoding(stageRows(quote({ trainings: 3, ruleSets: 9, simulations: STAGE_DOTS_MAX + 1 }))), 'bars')
+})
+
+test('findings: blocking ones first, counted as the quote lists them', () => {
+  const findings = [
+    { severity: 'warn', title: 'Only 3 stocks', detail: 'x', fix: null },
+    { severity: 'block', title: 'Not enough credit', detail: 'y', fix: { key: 'quick', label: 'Switch to Quick' } },
+  ] as const
+  assert.deepEqual(sortedFindings(findings).map((f) => f.severity), ['block', 'warn'])
+  assert.deepEqual(findingCounts(findings), { block: 1, warn: 1 })
+})
+
+test('amounts read as sent: a small charge is never 0.0, the allowance keeps one decimal', () => {
+  assert.equal(amountFigure(0), '0')
+  assert.equal(amountFigure(0.02), '0.02')
+  assert.equal(amountFigure(3.14), '3.1')
+  assert.equal(amountFigure(22.2), '22')
+  assert.equal(amountText(1, UNIT), '1.0 coin')
+  assert.equal(amountText(9.3, UNIT), '9.3 coins')
+  assert.equal(allowanceFigure(74.94), '74.9')
+  assert.equal(allowanceFigure(100), '100')
+})

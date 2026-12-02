@@ -51,7 +51,6 @@
     "components/charts/TemporalLineChart.tsx": 1,
     "components/marketing/HomeBoard.tsx": 1,
     "components/marketing/HomeMarketChanges.tsx": 2,
-    "components/model-lab/StockPicker.tsx": 2,
     "components/research/NativeComparison.tsx": 2,
     "components/research/RunAuditEvidence.tsx": 1,
     "components/search/TickerSearchCombobox.tsx": 2,

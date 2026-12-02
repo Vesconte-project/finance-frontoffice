@@ -237,10 +237,8 @@ export default function ValueTrack({ label, spec, values, onChange, format, tick
         </form>
       </div>
       <p id={helpId} className="text-caption text-content-muted">
-        {multi
-          ? 'Click the line to add a value. Drag a point to move it. With a point focused, arrow keys move it and Delete removes it.'
-          : 'Click the line or drag the point. With the point focused, arrow keys move it.'}
-        {full ? ` You can compare up to ${TRACK_MAX_VALUES} values.` : ''}
+        {multi ? 'Click to add, drag to move. Arrows move a point; Delete removes it.' : 'Click or drag. Arrows move the point.'}
+        {full ? ` Up to ${TRACK_MAX_VALUES} values.` : ''}
       </p>
     </div>
   )

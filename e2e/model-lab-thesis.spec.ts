@@ -204,6 +204,19 @@ test('an admin opens How it was calculated from the switch in its own header, an
   await expect(page.getByRole('region', { name: 'Outcome' }).getByRole('radiogroup', { name: 'Detail' }).getByRole('radio', { name: 'Full' })).toBeChecked()
 })
 
+test('an admin at Full on a thesis with no lineage reads the missing-value mark, and the switch stays', async ({ page }) => {
+  await preview(page, encodeURIComponent('role=admin;thesis=new'), 'lab')
+  await openThesis(page, /Recent strong performers/)
+  const lineage = page.getByRole('region', { name: 'How it was calculated' })
+  await expect(lineage.locator('[data-missing-value]')).toBeVisible()
+  await expect(lineage.getByRole('heading', { name: 'Provenance' })).toHaveCount(0)
+  const detail = lineage.getByRole('radiogroup', { name: 'Detail' })
+  await expect(detail.getByRole('radio', { name: 'Full' })).toBeChecked()
+  await detail.getByRole('radio', { name: 'Advanced' }).click()
+  await expect(lineage.getByText('Details show at Full.')).toBeVisible()
+  await expect(lineage.locator('[data-missing-value]')).toHaveCount(0)
+})
+
 test('at 320 px an admin\'s detail switch stays inside its block', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 })
   await preview(page, 'role=admin', 'advanced')
@@ -222,7 +235,7 @@ async function startRun(page: Page) {
   await page.goto('/lab/new')
   await page.getByRole('button', { name: 'my stocks', exact: true }).click()
   await page.getByRole('button', { name: /US stocks/ }).click()
-  const run = page.getByRole('button', { name: /^Run test/ })
+  const run = page.getByRole('button', { name: /^Start run/ })
   await expect(run).toBeEnabled({ timeout: 45_000 })
   await run.click()
   await expect(page).toHaveURL(/\/lab\/runs\//)

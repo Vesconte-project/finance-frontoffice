@@ -21,10 +21,10 @@ export const WHO_OPTIONS = [
 export const UNIVERSE_OPTIONS = [
   { key: 'picks', text: 'my stocks', hint: 'The ones you choose.' },
   { key: 'watchlist', text: 'my whole watchlist', hint: 'Every stock you follow.' },
-  { key: 'covered', text: 'everything we cover', hint: 'Every stock with a ready data snapshot.' },
-  { key: 'us', text: 'US stocks', hint: 'Stocks we cover in the US region.' },
-  { key: 'eu', text: 'European stocks', hint: 'Stocks we cover in the EU region.' },
-  { key: 'apac', text: 'Asia-Pacific stocks', hint: 'Stocks we cover in the APAC region.' },
+  { key: 'covered', text: 'every covered stock', hint: 'Every stock with prices ready to test.' },
+  { key: 'us', text: 'US stocks', hint: 'Covered stocks in the US.' },
+  { key: 'eu', text: 'European stocks', hint: 'Covered stocks in Europe.' },
+  { key: 'apac', text: 'Asia-Pacific stocks', hint: 'Covered stocks in Asia-Pacific.' },
 ] as const satisfies readonly Option<string>[]
 
 export const DOES_OPTIONS = [

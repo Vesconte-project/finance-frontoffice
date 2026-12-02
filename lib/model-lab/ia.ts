@@ -4,13 +4,15 @@
  * page title reads these. Both names were chosen on 2026-12-02 (orchestrator call on
  * the founder's delegation, plan section 6) and stay one edit away:
  *
- * - `LAB_BASE`: the recommended `/lab`. `/models/*` redirects to it (next.config.ts).
+ * - `LAB_BASE`: the recommended `/lab`. `/models/*` redirects to it permanently (308,
+ *   next.config.ts) since the orchestrator made the rename final on 2026-12-02.
  *   Reverting to `/models` means changing this constant and renaming the
  *   `app/(app)/lab` folder back; Next.js routes are folders, so the folder is the
- *   one other place the base is written.
+ *   one other place the base is written. Browsers cache a 308, so a revert would
+ *   also need the old addresses served again from `/lab`.
  * - `RUN`: the recommended noun "run" for one execution of a thesis. "Test" stays a
- *   verb on buttons only ("Test again", "Test thesis"). The composer's "Run test" button
- *   and "Your test" summary keep the noun until the composer unit (F2.3) resumes.
+ *   verb on buttons and titles only ("Test again", "Test thesis", "Test a new thesis").
+ *   The composer says "Your run" and "Start run".
  *
  * Alerts are a site place, not a Lab place: the inbox is `ALERTS_PATH`, reached from
  * the account menu, and the Lab only links into it, filtered.
@@ -40,7 +42,7 @@ const q = (params: Record<string, string | null | undefined>): string => {
 
 export const labHref = {
   home: (): string => LAB_BASE,
-  /** The composer for a new thesis. The composer keeps its own address until its unit resumes. */
+  /** The composer for a new thesis. */
   newThesis: (params: Readonly<{ idea?: string }> = {}): string => `${LAB_BASE}/new${q({ idea: params.idea })}`,
   /** The composer for a new run of an existing thesis; `edit` makes a new version, `reuse` keeps a trained model. */
   newRun: (thesisId: string, params: Readonly<{ edit?: boolean; reuse?: string }> = {}): string =>
@@ -62,22 +64,22 @@ export const alertsHref = (filter: Readonly<{ source?: Readonly<{ kind: 'thesis'
 export const inLab = (path: string): boolean => path === LAB_BASE || path.startsWith(`${LAB_BASE}/`)
 
 /**
- * Old Lab addresses and where they now open. Temporary (307) while the rename is
- * undecided, so no browser caches an address the founder may still change. Order
- * matters: the first match wins.
+ * Old Lab addresses and where they now open. Permanent (308, query string kept) since
+ * `/lab` became final on 2026-12-02; they were temporary (307) while it could change.
+ * Order matters: the first match wins.
  */
-export const LAB_REDIRECTS: readonly Readonly<{ source: string; destination: string; permanent: false }>[] = [
-  { source: `${LEGACY_LAB_BASE}/alerts`, destination: ALERTS_PATH, permanent: false },
-  { source: `${LEGACY_LAB_BASE}/tests/:id`, destination: `${LAB_BASE}/runs/:id`, permanent: false },
-  { source: `${LEGACY_LAB_BASE}/admin`, destination: `${LAB_BASE}/review`, permanent: false },
+export const LAB_REDIRECTS: readonly Readonly<{ source: string; destination: string; permanent: true }>[] = [
+  { source: `${LEGACY_LAB_BASE}/alerts`, destination: ALERTS_PATH, permanent: true },
+  { source: `${LEGACY_LAB_BASE}/tests/:id`, destination: `${LAB_BASE}/runs/:id`, permanent: true },
+  { source: `${LEGACY_LAB_BASE}/admin`, destination: `${LAB_BASE}/review`, permanent: true },
   // Compare of theses is gone (plan section 4): runs are compared, theses are not.
-  { source: `${LEGACY_LAB_BASE}/compare`, destination: LAB_BASE, permanent: false },
+  { source: `${LEGACY_LAB_BASE}/compare`, destination: LAB_BASE, permanent: true },
   // With the base reverted to the legacy one these two would loop, so they drop out.
   ...((LAB_BASE as string) === LEGACY_LAB_BASE
     ? []
     : [
-        { source: LEGACY_LAB_BASE, destination: LAB_BASE, permanent: false as const },
-        { source: `${LEGACY_LAB_BASE}/:path*`, destination: `${LAB_BASE}/:path*`, permanent: false as const },
+        { source: LEGACY_LAB_BASE, destination: LAB_BASE, permanent: true as const },
+        { source: `${LEGACY_LAB_BASE}/:path*`, destination: `${LAB_BASE}/:path*`, permanent: true as const },
       ]),
 ]
 

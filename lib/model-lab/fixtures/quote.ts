@@ -3,6 +3,16 @@ import { PARAMS, isSetOfTests, type Layer } from '../params'
 
 export const CREDIT_UNIT: Unit = { one: 'coin', many: 'coins' }
 
+/**
+ * Fixture review only: a long list of chosen stocks for the composer ("States" →
+ * Composer → Long list). The symbols are the e2e stub's own synthetic tickers,
+ * which no exchange lists; the composer shows no value beside them.
+ */
+export const LONG_STOCK_LIST: readonly string[] = [
+  ...['A', 'B', 'C'].flatMap((g) => [1, 2, 3, 4, 5, 6].map((n) => `FX${g}${n}`)),
+  'QAS', 'QAM', 'QAL', 'QAK', 'QANEW', 'QAB', 'QAC', 'QAD', 'QAE', 'QAG', 'QAH', 'QAN',
+]
+
 const MODEL_BASE: Readonly<Record<string, number>> = { logit: 1, ridge: 1, knn: 1.5, svm: 2, forest: 2.5, gbm: 3 }
 const RIGOR_FACTOR = { quick: 0.5, standard: 1, thorough: 2 } as const
 const CHECK_COST = { quick: 0, standard: 0.03, thorough: 0.08 } as const
@@ -61,9 +71,9 @@ export function quoteDraft(draft: Draft, remaining: number, data: 'ok' | 'stale'
   const testLen = Number((v.test ?? [63])[0])
   const folds = Math.floor((hist * 252 - train_) / testLen)
   if (data === 'partial' && draft.families.includes('Growth')) {
-    findings.push({ severity: 'block', title: 'Growth signals are out of date', detail: 'The latest Growth snapshot is 4 days old and tests need data from the last 3 days.', fix: { key: 'dropGrowth', label: 'Leave Growth out' } })
+    findings.push({ severity: 'block', title: 'Growth signals are out of date', detail: 'The latest Growth data is 4 days old; a run needs the last 3 days.', fix: { key: 'dropGrowth', label: 'Leave Growth out' } })
   }
-  if (data === 'stale') findings.push({ severity: 'warn', title: 'Prices are 2 days old', detail: 'Results will use data up to 12 Oct. Run again tomorrow for the latest.', fix: null })
+  if (data === 'stale') findings.push({ severity: 'warn', title: 'Prices are 2 days old', detail: 'Results use prices up to Oct 12. Run again tomorrow for the latest.', fix: null })
   if (folds < 4) {
     findings.push({ severity: 'block', title: 'Not enough history for four test periods', detail: `With ${hist} ${hist === 1 ? 'year' : 'years'} of history and a ${train_}-day learning window there are ${Math.max(0, folds)} separate test periods. Four is the minimum.`, fix: { key: 'moreHistory', label: 'Use 5 years of history' } })
   }
@@ -71,7 +81,7 @@ export function quoteDraft(draft: Draft, remaining: number, data: 'ok' | 'stale'
     findings.push({ severity: 'warn', title: `Only ${assets} stocks`, detail: 'With so few stocks, one name can drive the whole result. Five or more is steadier.', fix: null })
   }
   if (draft.sentence.universe === 'picks' && assets < 2) {
-    findings.push({ severity: 'block', title: 'Choose at least two stocks', detail: 'A test needs a few stocks to compare. Add more below.', fix: null })
+    findings.push({ severity: 'block', title: 'Choose at least two stocks', detail: 'A run needs a few stocks to compare.', fix: null })
   }
   if ((draft.sentence.universe === 'eu' || draft.sentence.universe === 'apac') && (v.bench ?? []).includes('market') && ((v.label ?? []).includes('outperform') || (v.label ?? []).includes('fall-less'))) {
     findings.push({ severity: 'warn', title: 'US benchmark for non-US stocks', detail: 'Currency and market hours differ, so the comparison may mislead.', fix: null })
@@ -81,7 +91,7 @@ export function quoteDraft(draft: Draft, remaining: number, data: 'ok' | 'stale'
     findings.push({ severity: 'warn', title: 'A set across every covered stock is expensive', detail: 'Try it on a smaller list first, then widen.', fix: null })
   }
   if (total > remaining) {
-    findings.push({ severity: 'block', title: 'Not enough credit', detail: `This needs ${total.toFixed(1)} and you have ${remaining.toFixed(1)}. Your allowance resets on ${resetsOn}.`, fix: { key: 'quick', label: 'Switch to Quick' } })
+    findings.push({ severity: 'block', title: 'Not enough credit', detail: `This needs ${total.toFixed(1)} and ${remaining.toFixed(1)} is left. Your allowance renews on ${resetsOn}.`, fix: { key: 'quick', label: 'Switch to Quick' } })
   }
   return { unit: CREDIT_UNIT, lines, total, naiveTotal: naive, variants: sims, trainings, ruleSets: builds, simulations: sims, findings }
 }

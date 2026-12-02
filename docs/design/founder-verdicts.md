@@ -237,7 +237,7 @@ Taken by the orchestrator under the founder's delegation, recorded so nobody mis
 
 **2026-12-02** (on "vai como achares melhor", after he approved the IA shell: "segue … parece bom")
 - **Model Lab top bar: option A** (FV-29). B (a sticky strip under the header) needs new motion code and a second floating layer; C hides what the setting does.
-- **Model Lab plan, section 6: all eight recommendations.** The Lab lives at `/lab` and one execution is a "run" (`lib/model-lab/ia.ts`; `/models/*` redirects with 307 while reversible); hold-out stays off until Phase 3; the trial ledger keeps its planned scope; counsel before any external display; retention as planned; one integration branch; the tab row lists only collections with a backend.
+- **Model Lab plan, section 6: all eight recommendations.** The Lab lives at `/lab` and one execution is a "run" (`lib/model-lab/ia.ts`; `/models/*` redirected with 307 while reversible, and with a permanent 308 since the orchestrator made the rename final on 2026-12-02); hold-out stays off until Phase 3; the trial ledger keeps its planned scope; counsel before any external display; retention as planned; one integration branch; the tab row lists only collections with a backend.
 
 **Still open for the founder:** whether the homepage adopts the backdrop's canvas pause; whether CI gets a signed-in test user with guaranteed cleanup. Self-serve account deletion was decided on 2026-12-01 (FV-21).
 

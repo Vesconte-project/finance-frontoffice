@@ -67,6 +67,14 @@ test.describe('the Lab frame', () => {
     await expect(page).toHaveURL(/\/lab$/)
   })
 
+  test('the old addresses redirect permanently and keep their query string', async ({ request }) => {
+    const response = await request.get('/models/new?idea=momentum&edit=1', { maxRedirects: 0 })
+    expect(response.status()).toBe(308)
+    const location = new URL(response.headers()['location'] ?? '', 'http://x')
+    expect(location.pathname).toBe('/lab/new')
+    expect(location.search).toBe('?idea=momentum&edit=1')
+  })
+
   test('a free account reads its plan, how long Pro results are kept, and where the plans are', async ({ page }) => {
     await preview(page, 'plan=free')
     await page.goto('/lab')

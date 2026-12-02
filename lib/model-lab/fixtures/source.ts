@@ -38,6 +38,7 @@ import { MANY_THESIS_SPECS, THESIS_SPECS, evidenceOf, specId, summaryOf, testId,
 import { fixtureId, hash, rng } from './random'
 import { fixtureAlerts, type AlertsScenario } from './alerts'
 import { BENCH, daysAgoIso, downsample } from './world'
+import { formatDay } from '../../format-date'
 import { thesisDetailVariant, thesisEvidenceVariant, type ThesisDetailScenario } from './thesis-detail'
 
 export type FixtureState = Readonly<{
@@ -45,7 +46,7 @@ export type FixtureState = Readonly<{
   plan: Plan
   /** `many`: twelve theses, with long names, drafts and missing values (home unit). */
   account: 'full' | 'many' | 'empty'
-  credits: 'plenty' | 'low'
+  credits: 'plenty' | 'low' | 'none'
   /** thesis unit: `fail-kept` fails without a refund, `queued` never starts, `stalls` stops answering after the page loads. */
   run: 'ok' | 'fail' | 'fail-kept' | 'queued' | 'stalls'
   data: 'fresh' | 'partial' | 'stale'
@@ -55,19 +56,22 @@ export type FixtureState = Readonly<{
   /** One thesis's detail: as built, brand new (no tests, notes or history), busy (many of each, long names), or its evidence read failing. */
   thesis: ThesisDetailScenario
   // thesis unit: end
+  /* composer unit (lab.composer.*): a long list of chosen stocks, a failing quote, or a Run the platform refuses. */
+  composer: 'ok' | 'long-list' | 'quote-fail' | 'refuse-quota' | 'refuse-forbidden' | 'refuse-unavailable'
 }>
 
-export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full' }
+export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok' }
 
 const CHOICES = {
   role: ['investor', 'admin'],
   plan: ['pro', 'free'],
   account: ['full', 'many', 'empty'],
-  credits: ['plenty', 'low'],
+  credits: ['plenty', 'low', 'none'],
   run: ['ok', 'fail', 'fail-kept', 'queued', 'stalls'],
   data: ['fresh', 'partial', 'stale'],
   alerts: ['some', 'many', 'none', 'fail', 'closed'],
   thesis: ['full', 'new', 'busy', 'failing'],
+  composer: ['ok', 'long-list', 'quote-fail', 'refuse-quota', 'refuse-forbidden', 'refuse-unavailable'],
 } as const
 
 export const FIXTURE_STATE_COOKIE = 'model_lab_preview'
@@ -135,6 +139,8 @@ const UNVERIFIABLE = 'set-unverifiable'
 const SET1_VALUES: ParamValues = { ...defaultValues(), label: ['outperform'], model: ['logit', 'forest', 'gbm'], conf: [50, 55, 60], horizon: [5, 10, 20] }
 
 const isoDaysAgo = (days: number): string => daysAgoIso(days)
+/** When the viewer's allowance renews: the meter and the quote's findings both read it. */
+const periodEndsAt = (): string => daysAgoIso(-22, 0)
 
 function createWorld(): World {
   const specs = [...THESIS_SPECS]
@@ -234,6 +240,7 @@ export class FixtureSource implements ModelLabSource {
   }
 
   private remaining(): number {
+    if (this.state.credits === 'none') return 0 // composer unit: an allowance used up
     return this.state.credits === 'low' ? Math.min(2.4, this.world.credits) : this.world.credits
   }
 
@@ -242,7 +249,7 @@ export class FixtureSource implements ModelLabSource {
       role: this.state.role,
       plan: this.state.plan,
       // The period ends 22 days from today, so the frame always reads a future renewal.
-      quota: { kind: this.isAdmin() ? 'budget' : 'credits', unit: CREDIT_UNIT, remaining: round1(this.remaining()), limit: 100, periodEndsAt: daysAgoIso(-22, 0) },
+      quota: { kind: this.isAdmin() ? 'budget' : 'credits', unit: CREDIT_UNIT, remaining: round1(this.remaining()), limit: 100, periodEndsAt: periodEndsAt() },
       unreadAlerts: await this.unreadAlerts(),
       premiumDeletedAt: this.state.plan === 'free' ? '2027-01-12T00:00:00.000Z' : null,
     }
@@ -333,9 +340,13 @@ export class FixtureSource implements ModelLabSource {
   }
 
   async quote(draft: Draft): Promise<Quote> {
-    const quote = quoteDraft(draft, this.remaining(), this.state.data === 'stale' ? 'stale' : this.state.data === 'partial' ? 'partial' : 'ok', '3 Nov')
+    // composer unit: the quote failing; the renewal day month first (FV-20).
+    if (this.state.composer === 'quote-fail') throw new ModelLabError('unavailable')
+    // The finding names the same renewal day the allowance meter reads (viewer `periodEndsAt`).
+    const renews = formatDay(periodEndsAt()) ?? 'the next period'
+    const quote = quoteDraft(draft, this.remaining(), this.state.data === 'stale' ? 'stale' : this.state.data === 'partial' ? 'partial' : 'ok', renews)
     if (this.state.plan === 'free') {
-      return { ...quote, findings: [{ severity: 'block', title: 'Running tests needs Pro', detail: 'Free accounts can read results but not run new tests.', fix: null }, ...quote.findings] }
+      return { ...quote, findings: [{ severity: 'block', title: 'Runs need Pro', detail: 'Free accounts can read results but not start new runs.', fix: null }, ...quote.findings] }
     }
     return quote
   }
@@ -348,6 +359,10 @@ export class FixtureSource implements ModelLabSource {
       return this.getRun(earlier.runId)
     }
     if (this.state.plan === 'free') throw new ModelLabError('forbidden')
+    // composer unit: a Run the platform refuses after a clean quote (allowance spent meanwhile, no access, not ready).
+    if (this.state.composer === 'refuse-quota') throw new ModelLabError('quota')
+    if (this.state.composer === 'refuse-forbidden') throw new ModelLabError('forbidden')
+    if (this.state.composer === 'refuse-unavailable') throw new ModelLabError('unavailable', 30)
     const quote = await this.quote(draft)
     if (quote.findings.some((f) => f.severity === 'block')) throw new ModelLabError(quote.total > this.remaining() ? 'quota' : 'invalid')
     const id = fixtureId(`run:${this.world.counter++}`)
