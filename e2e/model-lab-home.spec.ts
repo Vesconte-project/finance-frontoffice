@@ -95,7 +95,8 @@ test.describe('the home', () => {
     await page.goto('/lab')
     const list = page.getByRole('region', { name: 'Theses', exact: true })
     await expect(list.locator('[data-missing-value][data-reason="Not tested"]')).toHaveCount(2)
-    await expect(list.locator('[data-missing-value][data-reason="Not calculated"]')).toHaveCount(2)
+    // Two summaries lack returns or a path, and a thesis whose latest run is a set has no figures to show.
+    await expect(list.locator('[data-missing-value][data-reason="Not calculated"]')).toHaveCount(4)
     await expect(list.locator('[data-missing-value][data-reason="Not known"]')).toHaveCount(1)
     await page.getByRole('radio', { name: 'Return' }).click()
     const returns = await list.locator('a[href^="/lab/theses/"] [data-return]').allTextContents()
