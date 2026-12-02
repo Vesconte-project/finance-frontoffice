@@ -333,3 +333,83 @@ export function panelAlerts(panel: PanelSummary): PanelAlerts {
 }
 
 export const BENCH_RETURN = BENCH_STATS.ret
+
+/* ---------- review scenarios (the fixtures "States" switcher, `panels=…`) ---------- */
+
+/**
+ * What the panels screens show in fixtures mode: a few panels (the default), a dozen, long
+ * names and long lists, none, none and no tested model to build one from, a failed list, the
+ * tabs' reads failing, or evidence with too few days of agreement to say anything.
+ */
+export type PanelsScenario = 'some' | 'many' | 'long' | 'none' | 'empty-library' | 'fail' | 'tabs-fail' | 'few-days'
+
+const MANY: readonly Readonly<{ name: string; keys: readonly string[]; rule: PanelSummary['rule']; needed: number; status: PanelSummary['status']; assets: readonly string[] }>[] = [
+  { name: 'Momentum trio', keys: ['m1', 'm5', 'm6'], rule: 'agree', needed: 2, status: 'watching', assets: ['NVDA', 'AVGO', 'META', 'AMZN'] },
+  { name: 'Falling-market guard', keys: ['m2', 'm3'], rule: 'spec', needed: 1, status: 'watching', assets: ['COST', 'PG', 'KO', 'JNJ', 'WMT'] },
+  { name: 'Value after a dip', keys: ['m4', 'm2', 'm6'], rule: 'agree', needed: 3, status: 'paused', assets: ['JPM', 'BAC', 'CVX'] },
+  { name: 'Blend of five', keys: ['m1', 'm2', 'm3', 'm4', 'm5'], rule: 'blend', needed: 3, status: 'watching', assets: ['AAPL', 'MSFT', 'GOOGL', 'AMZN', 'META', 'NVDA', 'TSLA'] },
+  { name: 'Earnings season', keys: ['m5', 'm1'], rule: 'agree', needed: 2, status: 'paused', assets: ['NFLX', 'ADBE'] },
+  { name: 'Quiet compounders', keys: ['m6', 'm2'], rule: 'agree', needed: 1, status: 'watching', assets: ['V', 'MA', 'COST', 'LLY'] },
+  { name: 'Volatility pair', keys: ['m3', 'm4'], rule: 'spec', needed: 1, status: 'watching', assets: ['XOM', 'CVX', 'SLB'] },
+  { name: 'All six', keys: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'], rule: 'agree', needed: 4, status: 'watching', assets: ['AAPL', 'MSFT', 'NVDA', 'COST', 'V', 'LLY', 'JPM', 'UNH'] },
+  { name: 'Tech watch', keys: ['m1', 'm4'], rule: 'agree', needed: 2, status: 'paused', assets: ['ORCL', 'CRM', 'INTU'] },
+  { name: 'Defensive core', keys: ['m2', 'm6', 'm3'], rule: 'blend', needed: 2, status: 'watching', assets: ['PG', 'KO', 'PEP', 'MCD', 'WMT', 'COST'] },
+  { name: 'Small test', keys: ['m4', 'm5'], rule: 'agree', needed: 1, status: 'paused', assets: ['AMD'] },
+]
+
+const LONG: readonly Readonly<{ name: string; keys: readonly string[]; rule: PanelSummary['rule']; needed: number; assets: readonly string[] }>[] = [
+  {
+    name: 'Large-cap quality compounders, a falling-market specialist and earnings drift',
+    keys: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'],
+    rule: 'agree',
+    needed: 4,
+    assets: ['AAPL', 'MSFT', 'NVDA', 'COST', 'V', 'LLY', 'BRK.B', 'JPM', 'UNH', 'AVGO', 'GOOGL', 'AMZN', 'META', 'TSM'],
+  },
+  {
+    name: 'Defensive dividend payers that held up in high volatility and choppy months',
+    keys: ['m2', 'm3', 'm6'],
+    rule: 'spec',
+    needed: 2,
+    assets: ['PG', 'KO', 'PEP', 'JNJ', 'MRK', 'ABBV', 'MCD', 'WMT', 'HD', 'TXN'],
+  },
+]
+
+function scenarioPanel(prefix: string, i: number, spec: { name: string; keys: readonly string[]; rule: PanelSummary['rule']; needed: number; status?: PanelSummary['status']; assets: readonly string[] }): PanelSummary {
+  return {
+    id: fixtureId(`panel:${prefix}:${i}`),
+    name: spec.name.slice(0, 80),
+    members: spec.keys.map(memberFor),
+    rule: spec.rule,
+    agreementNeeded: Math.min(spec.needed, spec.keys.length),
+    below: i % 3 === 1 ? 'half' : 'flat',
+    holdDays: 1 + (i % 4),
+    quietDays: 2 + (i % 3),
+    weeklyCap: 2 + (i % 5),
+    alerts: { reached: true, flip: i % 2 === 0, collapse: i % 3 === 0, spec: spec.rule === 'spec', blind: true },
+    channels: i % 2 ? ['app'] : ['email', 'app'],
+    assets: spec.assets,
+    status: spec.status ?? 'watching',
+  }
+}
+
+/** The panels the list shows for a scenario; the account's own panels come first. */
+export function scenarioPanels(scenario: PanelsScenario, own: readonly PanelSummary[]): PanelSummary[] {
+  if (scenario === 'none' || scenario === 'empty-library') return []
+  if (scenario === 'many') return [...own, ...MANY.map((spec, i) => scenarioPanel('many', i, spec))]
+  if (scenario === 'long') return [...LONG.map((spec, i) => scenarioPanel('long', i, spec)), ...own]
+  return [...own]
+}
+
+/** Tested models a panel can be built from: none on an empty account or the "no models" scenario. */
+export function scenarioLibrary(scenario: PanelsScenario, emptyAccount: boolean): LibraryModel[] {
+  return emptyAccount || scenario === 'empty-library' ? [] : libraryModels()
+}
+
+/** Evidence with too few days of agreement: thin buckets and the held-out hit rate have no value. */
+export function withFewAgreementDays(evidence: PanelEvidence): PanelEvidence {
+  return {
+    ...evidence,
+    heldOut: { ...evidence.heldOut, agreementHitRate: null, agreementDays: 5 },
+    agreement: evidence.agreement.map((b) => (b.votes >= evidence.agreement.length - 2 ? { ...b, days: Math.min(b.days, 4), averageMove: null, hitRate: null } : b)),
+  }
+}

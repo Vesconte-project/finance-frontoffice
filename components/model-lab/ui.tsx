@@ -52,11 +52,12 @@ export function Note({ children, tone = 'plain', className }: { children: React.
   )
 }
 
-export function Section({ title, aside, children, className }: { title: string; aside?: React.ReactNode; children: React.ReactNode; className?: string }) {
+export function Section({ title, aside, children, className, level = 2 }: { title: string; aside?: React.ReactNode; children: React.ReactNode; className?: string; /** 3 when the section sits inside a page block that has its own heading. */ level?: 2 | 3 }) {
+  const Heading = level === 3 ? 'h3' : 'h2'
   return (
     <section className={cn('overflow-hidden rounded-md border border-[var(--line)] bg-[var(--surface)]', className)}>
       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--line)] px-5 py-3">
-        <h2 className="text-card-title text-content-primary">{title}</h2>
+        <Heading className="text-card-title text-content-primary">{title}</Heading>
         {aside ? <div className="text-caption text-content-muted">{aside}</div> : null}
       </div>
       <div className="p-5">{children}</div>
