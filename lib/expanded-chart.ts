@@ -12,15 +12,20 @@ import { formatMonthTick, formatYearTick } from './format-date'
 
 export type ExpandedChartRange = '1M' | '3M' | 'YTD' | '1Y' | '5Y' | '10Y' | 'ALL'
 
-/** Short ranges use daily bars only when the backend explicitly confirms them. */
+/**
+ * Short ranges use daily bars only when the backend explicitly confirms them. For a
+ * newly listed company the daily year is the whole history, so every range, ALL included,
+ * is drawn from it (`wholeIsDaily`), as the overview's hero chart does.
+ */
 export function barsForRange<T>(
   range: string,
   full: readonly T[],
   recent: readonly T[],
   recentResolution: MarketResolution,
+  wholeIsDaily = false,
 ): readonly T[] {
-  return ['1M', '3M', 'YTD', '1Y'].includes(range) && recentResolution === 'daily' && recent.length > 0
-    ? recent : full
+  if (recentResolution !== 'daily' || recent.length === 0) return full
+  return wholeIsDaily || ['1M', '3M', 'YTD', '1Y'].includes(range) ? recent : full
 }
 
 /** A failed conversion in either resolution keeps both charts in the listing currency. */

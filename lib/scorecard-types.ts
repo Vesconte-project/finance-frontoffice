@@ -160,7 +160,8 @@ export function normalizeScorecard(raw: unknown): Scorecard | null {
   const grade =
     typeof overallRecord.grade === 'string' && overallRecord.grade.trim()
       ? overallRecord.grade.trim().slice(0, 3)
-      : scoreGrade(overallScore)
+      // A missing score has no grade: "F" would read as a failing score (FV-19).
+      : overallScore === null ? '' : scoreGrade(overallScore)
   const label =
     typeof overallRecord.label === 'string' && overallRecord.label.trim()
       ? overallRecord.label.trim().slice(0, 24)

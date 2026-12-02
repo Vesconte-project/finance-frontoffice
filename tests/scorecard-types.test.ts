@@ -87,3 +87,8 @@ test('not_tracked scorecard renders as an explicit non-ready state', () => {
   assert.equal(scorecard.overall.label, 'Not tracked')
   assert.equal(scorecard.axes.every((axis) => axis.available === false), true)
 })
+
+test('a missing overall score has no grade, never "F"', () => {
+  const scorecard = normalizeScorecard({ readiness: 'pending_build', hasScorecard: false, overall: { score: null, grade: '', label: 'Pending' }, axes: [] })
+  assert.equal(scorecard?.overall.grade, '')
+})

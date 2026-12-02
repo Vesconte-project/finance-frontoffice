@@ -121,3 +121,12 @@ test('converted OHLC requests preserve the period and apply identical backend cu
     Object.assign(process.env, env)
   }
 })
+
+test('a newly listed company draws every range, ALL included, from its daily year', () => {
+  for (const range of ['1M', '3M', 'YTD', '1Y', '5Y', '10Y', 'ALL']) {
+    assert.equal(barsForRange(range, weekly, daily, 'daily', true), daily)
+    // Without a confirmed daily resolution the complete history is still the only source.
+    assert.equal(barsForRange(range, weekly, daily, 'weekly', true), weekly)
+    assert.equal(barsForRange(range, weekly, [], 'daily', true), weekly)
+  }
+})

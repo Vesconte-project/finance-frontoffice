@@ -242,3 +242,51 @@
   stroke: var(--text);
   stroke-width: 2;
 }
+
+/* A history that stops: the zone after the last session, in the dashed language of
+   a missing value (`components/ui/MissingValue.module.css`). */
+.pausedTail {
+  fill: var(--surface-soft);
+  stroke: var(--line-strong);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+
+.pausedLabel {
+  fill: var(--text-small);
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+[data-chart-variant='compact'] .pausedLabel {
+  font-size: 12px;
+}
+
+/* The last session: where the line stops. */
+.lastSession {
+  fill: var(--text);
+  stroke: var(--surface);
+  stroke-width: 2;
+  opacity: 0;
+  animation: fade-in 240ms ease 860ms forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lastSession {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+@media (forced-colors: active) {
+  .pausedTail {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+
+  .pausedLabel,
+  .lastSession {
+    fill: CanvasText;
+  }
+}

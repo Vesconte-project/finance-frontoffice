@@ -224,7 +224,7 @@ test('adjusted chart draws only ready same-basis overlays', async ({ page }) => 
   const { dialog } = await openExpandedChart(page, watchConsole)
   await loaded
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-  await expect(dialog).toContainText('ajustado a splits e dividendos')
+  await expect(dialog).toContainText('Adjusted for splits and dividends')
   const rsi = dialog.getByRole('button', { name: 'RSI', exact: true })
   const canvas = dialog.locator('[data-expanded-chart-canvas] canvas')
   await expect.poll(() => paintedPixels(page)).toBeGreaterThan(500)

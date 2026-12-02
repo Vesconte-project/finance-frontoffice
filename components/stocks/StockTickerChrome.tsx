@@ -130,6 +130,7 @@ export default function StockTickerChrome({
               identityColor={resolved.identityColor}
               nameAsHeading={isOverview}
               converted={converted}
+              listingMark={resolved.listingMark}
               actions={(
                 <>
                   {/* On a phone these two move into the menu; the star stays in the band. */}

@@ -161,3 +161,30 @@ test('transport failure does not turn into an empty or successful file', async (
   assert.equal(response.status, 502)
   assert.doesNotMatch(await response.text(), /secret transport detail/)
 })
+
+test('a suspended listing exports prices up to its suspension day, and an unreadable lifecycle exports none', async () => {
+  let requested = ''
+  type Lifecycle = { state: 'available' | 'unavailable' } | { state: 'suspended'; since: string } | { state: 'ended'; lastPrice: string | null }
+  const deps = (lifecycle: () => Promise<Lifecycle>) => ({
+    now, access: async () => ({ isSignedIn: true, isPro: true }), lifecycle,
+    read: async (path: string) => { requested = path; return json([{ ...candle, date: '2026-09-22' }], { 'x-market-resolution': 'daily' }) },
+  })
+  const response = await exportTicker(new Request(url + '?dataset=prices'), 'AAPL', deps(async () => ({ state: 'suspended', since: '2026-09-23' })))
+  assert.equal(response.status, 200)
+  assert.match(requested, /endDate=2026-09-23/)
+  assert.match(requested, /startDate=2025-09-23/)
+  assert.match(response.headers.get('content-disposition') ?? '', /2025-09-23_2026-09-23/)
+  // A listing that is not tracked any more ends its year at its last price.
+  const ended = await exportTicker(new Request(url + '?dataset=prices'), 'AAPL', {
+    ...deps(async () => ({ state: 'ended', lastPrice: '2026-07-31' })),
+    read: async (path: string) => { requested = path; return json([{ ...candle, date: '2026-07-31' }], { 'x-market-resolution': 'daily' }) },
+  })
+  assert.equal(ended.status, 200)
+  assert.match(requested, /endDate=2026-07-31/)
+  assert.match(requested, /startDate=2025-07-31/)
+  const refused = await exportTicker(new Request(url + '?dataset=prices'), 'AAPL', deps(async () => ({ state: 'unavailable' })))
+  assert.equal(refused.status, 503)
+  // Reported statements are history; the lifecycle does not gate them.
+  const statements = await exportTicker(new Request(url + query), 'AAPL', { ...deps(async () => { assert.fail('not read for statements') }), read: async () => json(financial()) })
+  assert.equal(statements.status, 200)
+})

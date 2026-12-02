@@ -5,6 +5,7 @@ import BeingBuilt, { BeingBuiltBadge } from '@/components/stocks/research/BeingB
 import ResearchChapter, { ChapterCard, LeadStat } from '@/components/stocks/research/ResearchChapter'
 import { parseScenario, scenarioInputs, type Scenario } from '@/lib/earnings-scenario'
 import { retryAfterMs } from '@/lib/retry-policy'
+import { formatFullDay } from '@/lib/format-date'
 import styles from './Valuation.module.css'
 
 const FIELDS = [
@@ -14,7 +15,7 @@ const FIELDS = [
   {key:'years',label:'Years from now',min:1,max:100,step:1,suffix:'years'},
 ] as const
 
-export default function PriceAssumesChapter({ticker,inputs}:{ticker:string;inputs?:unknown}) {
+export default function PriceAssumesChapter({ticker,inputs,lastSession=false}:{ticker:string;inputs?:unknown;lastSession?:boolean}) {
   const ready=scenarioInputs(inputs,ticker)
   const [values,setValues]=useState<Record<string,string>>({growthPercent:'',exitPe:'',requiredReturnPercent:'',years:''})
   const [result,setResult]=useState<Scenario|null>(null)
@@ -66,13 +67,13 @@ export default function PriceAssumesChapter({ticker,inputs}:{ticker:string;input
   const gridNumber=(value:number)=>new Intl.NumberFormat('en-US',{notation:value<0.001?'scientific':'compact',maximumSignificantDigits:3}).format(value)
   const money=(value:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:result?.inputs.currency??ready?.currency??'USD',notation:value>0&&value<0.01?'scientific':'compact',maximumSignificantDigits:5}).format(value)
   return <ResearchChapter id="price-assumes" label="What the price assumes"
-    lead={result?<LeadStat value={money(result.presentValue)} context={`Scenario value today · ${result.assumptions.years} years · ${(result.differenceFraction*100).toFixed(1)}% versus the reference price`}/>:!ready?<BeingBuilt size="inline">The value of a {ticker} share at your assumptions is being added.</BeingBuilt>:failed?<div className={styles.scenarioPrompt} role="alert"><p>Couldn&apos;t load the scenario, try again.</p><button type="button" className={`${styles.stepButton} ${styles.retryButton}`} disabled={retryAt>0} onClick={()=>{setFailed(false);setLoading(true);setRetryVersion(v=>v+1)}}>Try again</button>{retryAt>0?<p>Please wait before trying again.</p>:null}</div>:<p className={styles.scenarioPrompt}>Choose your growth, future P/E, required return and horizon to see a scenario.</p>}
+    lead={result?<LeadStat value={money(result.presentValue)} context={`Scenario value${lastSession?' at the last session':' today'} · ${result.assumptions.years} years · ${(result.differenceFraction*100).toFixed(1)}% versus the reference price${lastSession?' at the last session':''}`}/>:!ready?<BeingBuilt size="inline">The value of a {ticker} share at your assumptions is being added.</BeingBuilt>:failed?<div className={styles.scenarioPrompt} role="alert"><p>Couldn&apos;t load the scenario, try again.</p><button type="button" className={`${styles.stepButton} ${styles.retryButton}`} disabled={retryAt>0} onClick={()=>{setFailed(false);setLoading(true);setRetryVersion(v=>v+1)}}>Try again</button>{retryAt>0?<p>Please wait before trying again.</p>:null}</div>:<p className={styles.scenarioPrompt}>Choose your growth, future P/E, required return and horizon to see a scenario.</p>}
     aside={result?<ChapterCard title="Value per share" meta={result.inputs.currency}>
       <div className={styles.scenarioGridWrap} role="region" tabIndex={0} aria-label="Scenario sensitivity values"><table className={styles.scenarioGrid} aria-label="Scenario sensitivity: annual growth by future P/E"><thead><tr><th scope="col">Growth</th>{result.exitPeAxis.map(pe=><th scope="col" key={pe}>{pe}×</th>)}</tr></thead><tbody>{result.grid.map((line,i)=><tr key={result.growthAxis[i]}><th scope="row">{result.growthAxis[i]}%</th>{line.map((cell,j)=><td key={result.exitPeAxis[j]} data-tone={cell.differenceFraction===null?undefined:cell.differenceFraction>=0?'up':'down'} title={cell.value===null?undefined:money(cell.value)}>{cell.value===null?<BeingBuiltBadge/>:gridNumber(cell.value)}</td>)}</tr>)}</tbody></table></div>
       <p className={styles.cardNote}>Your horizon and required return apply to every cell.</p>
     </ChapterCard>:ready?<ChapterCard title="Value per share"><p className={styles.cardNote}>Choose the assumptions to fill the sensitivity grid.</p></ChapterCard>:<BeingBuilt label="Value per share">A grid of the value per share for your assumptions is being added.</BeingBuilt>}
   >
-    {displayedInputs?<p className={styles.chartNote}>Trailing earnings per share: {money(displayedInputs.eps)} · Yahoo Finance · Captured {displayedInputs.observedAt.slice(0,10)}</p>:null}
+    {displayedInputs?<p className={styles.chartNote}>Trailing earnings per share: {money(displayedInputs.eps)} · Yahoo Finance · Captured {formatFullDay(displayedInputs.observedAt.slice(0,10))??displayedInputs.observedAt.slice(0,10)}</p>:null}
     <div className={styles.assumptions} data-assumptions="">{FIELDS.map(f=><div className={styles.step} key={f.key}>
       <label className={styles.stepLabel} htmlFor={`scenario-${f.key}`}>{f.label}</label>
       {ready?<div className={styles.stepper} role="group" aria-label={f.label}>
