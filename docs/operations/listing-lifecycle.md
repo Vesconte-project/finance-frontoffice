@@ -6,9 +6,9 @@ Deploy the suspended state after the backend summary exposes the live canonical 
 
 The summary adds `lifecycle_state`, public translation code `suspension_reason`, UTC `suspended_at`, `review_by`, and a `lifecycle_revision`. `lib/listing-lifecycle.ts` checks the reason code against the backend's three public codes and fails closed on any other, but never shows it: the reader is told the current figures are under review, not why the source failed (founder, 2026-12-01). Audit approvals, evidence and actors are neither fetched nor rendered.
 
-A suspended listing keeps its direct URL, identity, watchlist controls and adjusted price history through the suspension date. The header suppresses price, daily changes and currency-conversion quote requests and names the pause in the price's place ("Paused since Nov 11"; "Paused" on a phone). All ticker tabs/deep links use the same lifecycle boundary: while suspended they show dated history instead of frozen current scores, indicators, valuations or rankings, so only Overview opens and is the current page, and the company name is the page's h1 on every tab; the other tabs stay visible and disabled, with "Paused for review" in their accessible description and in a tip on hover, keyboard focus or a tap (`components/stocks/PausedResearchTab.tsx`), and a sideways swipe does nothing. Unknown/missing lifecycle state, unknown public reason and missing suspension evidence render unavailable rather than old current indicators.
+A suspended listing keeps its direct URL, identity, watchlist controls and adjusted price history through the suspension date. The header suppresses price, daily changes and currency-conversion quote requests and names the pause in the price's place ("Paused since Nov 11"; "Paused" on a phone). The Overview shows dated history instead of frozen current scores and indicators. Every other tab stays open (founder FV-22, 2026-12-01): Financials, Events and the rest show the history they have, each with its own "as of" or last-reported date, a missing value is the `MissingValue` mark, and the header keeps the pause. Only figures presented as current (price, live signals, scores) must not read as current. The layout no longer replaces the tabs; `app/(app)/stocks/[ticker]/page.tsx` draws the lifecycle view for the Overview alone. Unknown/missing lifecycle state, unknown public reason and missing suspension evidence render unavailable rather than old current indicators.
 
-What every tab shows while suspended (`components/stocks/SuspendedStockHistory.tsx`), in English, dates from `lib/format-date.ts`:
+What the Overview shows while suspended (`components/stocks/SuspendedStockHistory.tsx`), in English, dates from `lib/format-date.ts`:
 
 - The state, `company.paused` in `lib/state-copy.ts`: an `inline` PromptPanel with the `empty` hourglass and the label "Paused" (never `error`, which reads as a fault), title "Current figures under review", no sentence (the page shows what is still usable), one way on (Find a company, which opens the header search, or the ticker band's search on a phone).
 - Beside it, the pause card: last session, paused, today and review by, in the order they fall; a day still ahead hangs from a dashed line. The review date is labelled "Review by", never a promise to resume; a review date that has passed stays where it falls, before today.
@@ -23,12 +23,12 @@ Fixtures (`e2e/fixtures/ticker-page.mjs`): QASUSP (review passed), QAPAUSE (date
 
 The source universe refreshes `active` listings only (finance-data-ops `reconcile_source_refresh_universe`), and the summary returns one of these states only when the symbol has no active or suspended row (feature-store `ticker_registry_read`). Such a listing is no longer updated. The contract carries no date, no reason and no "delisted" or "merged" fact for them, so the page names only that it is not tracked and dates it by its sessions; it never says why or since when.
 
-Every tab shows the suspended listing's frame with its own words (`components/stocks/SuspendedStockHistory.tsx`):
+The Overview shows the not-tracked listing's frame with its own words (`components/stocks/SuspendedStockHistory.tsx`):
 
 - `company.ended`: an `inline` PromptPanel, the `empty` hourglass, the label "Not tracked", title "No longer updated", Find a company.
 - Beside it, the coverage card: first session, last session and today, from the price history (from the summary's `coverage.firstPriceDate` and `lastPriceDate` when the history fails; "Not known" when neither has them).
 - The price history chapter as for a suspended listing; the dashed zone after the last session is named "Not tracked".
-- The header band names "Not tracked" where the price would be (its tooltip gives the last session, from `coverage.lastPriceDate`); the other tabs are disabled with the reason "Not tracked".
+- The header band names "Not tracked" where the price would be (its tooltip gives the last session, from `coverage.lastPriceDate`). The other tabs stay open with the history they have (FV-22).
 - The Pro price export ends its year at the last price (`coverage.lastPriceDate`).
 
 `pending_validation` and `legacy_unregistered` render as an active listing, as before. Fixtures: QAENDED (`inactive`, history to Jul 31, 2026) and QAREMOVED (`removed`, no stored history).
@@ -41,7 +41,11 @@ The contract carries no listing date, so "newly listed" is read from the price h
 - adds "Prices since Aug 3, 2026" to the chart's reference facts;
 - shows a score not built for the company as the "Not scored" missing-value mark, missing technical readings as "Not calculated" marks (reason "Not enough price history"), and the empty technical board as `company.technicals.short`, an `inline` PromptPanel.
 
-The price basis line reads "Adjusted for splits and dividends" (it was Portuguese). Fixture: QANEW, whose `coverage` now matches its own history.
+- derives "newly listed" from the price history alone and puts no mark in the header (founder FV-24). A listing resumed after a long suspension is not new: the daily year must hold the complete history's first row too (`dailyYearIsWholeHistory`, fixture QAREINST), otherwise every range stays and "Prices since" is not shown. Until the complete history arrives the page reads the daily year, so a reinstated listing may show the new-listing view briefly;
+- counts only the indicators it can calculate as technical votes: "21 of 27 indicators", the split bar's dashed end and "6 not calculated" name the rest, and under half the indicators the board gives way to `company.technicals.short` (`gaugeVotes`, `lib/technicalSignals.ts`);
+- opens the expanded chart on the overview's range with the same ranges and daily bars for ALL (`wholeIsDaily` in `components/stocks/ExpandedChartDialog.tsx`).
+
+The price basis line reads "Adjusted for splits and dividends" (it was Portuguese). Fixtures: QANEW, whose `coverage` matches its own history, and QAREINST (ten years, a long gap, trading again for about 100 days).
 
 ## Limited coverage
 

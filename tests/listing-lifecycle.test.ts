@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { CLOSED_TAB_REASON, calendarDay, endedEvents, historyThrough, lifecycleView, listingMark, pauseEvents, rangesForHistory, shortHistoryStart } from '../lib/listing-lifecycle'
+import { dailyYearIsWholeHistory, calendarDay, endedEvents, historyThrough, lifecycleView, listingMark, pauseEvents, rangesForHistory, shortHistoryStart } from '../lib/listing-lifecycle'
 const suspended = { lifecycle_state: 'suspended', suspension_reason: 'invalid_source_data', suspended_at: '2026-09-23T12:00:00Z', review_by: '2026-11-12T12:00:00Z', lifecycle_revision: 'synthetic' }
 test('a suspension carries its UTC days and a dated historical boundary, never the source reason', () => {
   const view = lifecycleView(suspended)
@@ -33,7 +33,6 @@ test('a listing that is not tracked any more is history only, dated by its sessi
   assert.deepEqual(listingMark({ state: 'ended' }, '2026-07-31'), { kind: 'ended', lastSession: '2026-07-31' })
   assert.deepEqual(listingMark({ state: 'suspended', since: '2026-11-11', reviewBy: null }, null), { kind: 'paused', since: '2026-11-11' })
   assert.equal(listingMark({ state: 'available' }, '2026-07-31'), null)
-  assert.equal(CLOSED_TAB_REASON.ended, 'Not tracked')
   assert.equal(calendarDay('2026-07-31T22:00:00Z'), '2026-07-31')
   assert.equal(calendarDay('soon'), null)
 })
@@ -49,4 +48,17 @@ test('a short history offers only the ranges it fills, and ALL always', () => {
   assert.deepEqual(rangesForHistory(ranges, { first: '2026-11-26', last: '2026-11-30', sessions: 3 }), ['1D', 'ALL'])
   // Nothing loaded yet: every range, as before.
   assert.deepEqual(rangesForHistory(ranges, { first: null, last: null, sessions: 0 }), [...ranges])
+})
+
+test('a resumed listing is not new: the complete history must start inside the daily year too', () => {
+  const daily = { first: '2026-08-20', last: '2026-12-01' }
+  // Short daily year, complete history not loaded yet or starting with it (a weekly bar a few days earlier): new.
+  assert.equal(dailyYearIsWholeHistory(daily, null), true)
+  assert.equal(dailyYearIsWholeHistory(daily, '2026-08-20'), true)
+  assert.equal(dailyYearIsWholeHistory(daily, '2026-08-17'), true)
+  // The complete history starts years earlier: reinstated after a long pause, not newly listed.
+  assert.equal(dailyYearIsWholeHistory(daily, '2016-08-02'), false)
+  // A daily year that is already a year long is never the whole of a short history.
+  assert.equal(dailyYearIsWholeHistory({ first: '2025-12-02', last: '2026-12-01' }, null), false)
+  assert.equal(dailyYearIsWholeHistory({ first: null, last: null }, null), false)
 })

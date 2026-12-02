@@ -500,7 +500,7 @@ export const STATE_COPY = {
     statusLabel: 'Paused',
     title: 'Current figures under review',
     primary: 'Find a company',
-    where: 'Company page, every tab: a suspended listing, above the pause and its price history',
+    where: 'Company Overview: a suspended listing, above the pause and its price history',
   },
   // A listing that is not tracked any more (registry `inactive`, `removed` or `rejected`):
   // it is no longer refreshed, and the contract gives no date or reason, so the state
@@ -511,7 +511,7 @@ export const STATE_COPY = {
     statusLabel: 'Not tracked',
     title: 'No longer updated',
     primary: 'Find a company',
-    where: 'Company page, every tab: a listing that is not tracked, above its history card and price history',
+    where: 'Company Overview: a listing that is not tracked, above its history card and price history',
   },
   // A newly listed company: its history is too short for the technical readings.
   'company.technicals.short': {

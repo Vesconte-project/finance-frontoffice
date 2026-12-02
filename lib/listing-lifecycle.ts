@@ -55,11 +55,6 @@ export type ListingMark =
   | { kind: 'paused'; since: string }
   | { kind: 'ended'; lastSession: string | null }
 
-export const CLOSED_TAB_REASON: Record<ListingMark['kind'], string> = {
-  paused: 'Paused for review',
-  ended: 'Not tracked',
-}
-
 export function listingMark(view: LifecycleView, lastSession: string | null): ListingMark | null {
   if (view.state === 'suspended') return { kind: 'paused', since: view.since }
   if (view.state === 'ended') return { kind: 'ended', lastSession }
@@ -146,6 +141,19 @@ export function shortHistoryStart(first: string | null, last: string | null): st
   // 330 days, not 365: the overview first loads only the last year of a long history,
   // whose first session falls a few days inside that year; it must not read as new.
   return first > daysBefore(last, SHORT_HISTORY_DAYS) ? first : null
+}
+
+/**
+ * Whether the daily year is a company's whole history. A listing reinstated after a
+ * long suspension has a daily year that starts recently, but its complete history
+ * starts years earlier: it is not new. `completeFirst` is the complete history's first
+ * row once loaded (null while it is pending); a weekly first bar may begin a few days
+ * before the first daily session, so one week of slack is allowed.
+ */
+export function dailyYearIsWholeHistory(daily: { first: string | null; last: string | null }, completeFirst: string | null): boolean {
+  if (shortHistoryStart(daily.first, daily.last) === null) return false
+  if (!completeFirst || !daily.first) return true
+  return completeFirst >= daysBefore(daily.first, 7)
 }
 
 /**

@@ -9,6 +9,7 @@ import MeasureSummary, { describeMeasurement } from '@/components/charts/Measure
 import Dialog from '@/components/ui/Dialog'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { stateCopy } from '@/lib/state-copy'
+import { rangesForHistory } from '@/lib/listing-lifecycle'
 import { buttonClass } from '@/components/ui/Button'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import { measureBetween } from '@/lib/chart-measure'
@@ -100,6 +101,10 @@ export type ExpandedChartDialogProps = {
   listingBars?: readonly OhlcPoint[]
   /** Set when `bars` are in a display currency: the indicators are asked in it too. */
   displayCurrency?: string | null
+  /** A newly listed company: the daily year is the whole history, so ranges and ALL follow it. */
+  wholeIsDaily?: boolean
+  /** The range the overview chart shows when opened; the dialog falls back to ALL or 1Y. */
+  initialRange?: ExpandedChartRange
   /** Line or candles, shared with the hero chart. */
   kind: ChartKind
   onKindChange: (kind: ChartKind) => void
@@ -115,15 +120,23 @@ export type ExpandedChartDialogProps = {
  * Missing/stale indicators and the intraday ranges stay visible but disabled,
  * with their reason in the tooltip.
  */
-export default function ExpandedChartDialog({ open, onClose, ticker, currency, bars: fullBars, dailyBars = EMPTY_BARS, dailyListingBars, dailyResolution = null, fullResolution = null, listingCurrency, listingBars, displayCurrency = null, kind, onKindChange, returnFocusRef }: ExpandedChartDialogProps) {
-  const [range, setRange] = useState<ExpandedChartRange>('1Y')
-  const bars = useMemo(() => barsForRange(range, fullBars, dailyBars, dailyResolution), [range, fullBars, dailyBars, dailyResolution])
+export default function ExpandedChartDialog({ open, onClose, ticker, currency, bars: fullBars, dailyBars = EMPTY_BARS, dailyListingBars, dailyResolution = null, fullResolution = null, listingCurrency, listingBars, displayCurrency = null, wholeIsDaily = false, initialRange, kind, onKindChange, returnFocusRef }: ExpandedChartDialogProps) {
+  const wholeDaily = wholeIsDaily && dailyResolution === 'daily' && dailyBars.length > 0
+  // Only the ranges the history can fill; a newly listed company keeps the ranges the overview offers.
+  const ranges = useMemo(() => {
+    const all = availableRanges(fullBars)
+    return wholeDaily
+      ? rangesForHistory(all, { first: dailyBars[0]?.date ?? null, last: dailyBars.at(-1)?.date ?? null, sessions: dailyBars.length }) as ExpandedChartRange[]
+      : all
+  }, [fullBars, wholeDaily, dailyBars])
+  const [range, setRange] = useState<ExpandedChartRange>(() =>
+    wholeDaily ? (initialRange && ranges.includes(initialRange) ? initialRange : ranges.at(-1) ?? 'ALL') : '1Y')
+  const bars = useMemo(() => barsForRange(range, fullBars, dailyBars, dailyResolution, wholeDaily), [range, fullBars, dailyBars, dailyResolution, wholeDaily])
   const resolution = bars === dailyBars ? dailyResolution : fullResolution
   const [events, setEvents] = useState<readonly EventMarker[] | null>([])
   const [eventsLoading, setEventsLoading] = useState(true)
   // Bumped by "Try again" on a failed events load.
   const [eventsAttempt, setEventsAttempt] = useState(0)
-  const ranges = useMemo(() => availableRanges(fullBars), [fullBars])
   // Coverage describes the complete converted history, independently of the selected resolution.
   const missingConversions = useMemo(() => displayCurrency && listingBars
     ? missingPriceConversions(listingBars, fullBars) : [], [displayCurrency, listingBars, fullBars])
@@ -150,7 +163,7 @@ export default function ExpandedChartDialog({ open, onClose, ticker, currency, b
   }, [ticker, eventsAttempt])
   const readyOverlays = readyAdjustedOverlays(overlayPayload, bars)
 
-  const [viewRequest, setViewRequest] = useState(() => ({ view: viewForRange(bars, '1Y'), id: 0 }))
+  const [viewRequest, setViewRequest] = useState(() => ({ view: viewForRange(bars, range), id: 0 }))
   const [measure, setMeasure] = useState<ChartMeasure | null>(null)
   const [measuring, setMeasuring] = useState(false)
   const chartAreaRef = useRef<HTMLDivElement>(null)
@@ -169,7 +182,7 @@ export default function ExpandedChartDialog({ open, onClose, ticker, currency, b
   // Comparing the price in several currencies replaces the price chart while on.
   const [comparing, setComparing] = useState(false)
   const compareListing = listingCurrency ?? currency
-  const compareBars = barsForRange(range, listingBars ?? fullBars, dailyListingBars ?? [], dailyResolution)
+  const compareBars = barsForRange(range, listingBars ?? fullBars, dailyListingBars ?? [], dailyResolution, wholeDaily)
   const compareCloses = useMemo(() => compareBars.map((item) => ({ date: item.date, value: item.close })), [compareBars])
   const compareStart = compareBars[rangeStartIndex(compareBars, range)]?.date ?? compareBars[0]?.date ?? ''
   const [selectedEvent, setSelectedEvent] = useState<string | null>(null)
@@ -217,7 +230,7 @@ export default function ExpandedChartDialog({ open, onClose, ticker, currency, b
 
   const requestRange = useCallback((next: ExpandedChartRange) => {
     setRange(next)
-    const nextBars = barsForRange(next, fullBars, dailyBars, dailyResolution)
+    const nextBars = barsForRange(next, fullBars, dailyBars, dailyResolution, wholeDaily)
     setViewRequest((current) => ({ view: viewForRange(nextBars, next), id: current.id + 1 }))
     // These interactions store bar indices; a resolution change gives them new meanings.
     setInspected(null)
@@ -225,7 +238,7 @@ export default function ExpandedChartDialog({ open, onClose, ticker, currency, b
     setPending(null)
     setDrawings([])
     setSelectedEvent(null)
-  }, [fullBars, dailyBars, dailyResolution])
+  }, [fullBars, dailyBars, dailyResolution, wholeDaily])
 
   useEffect(() => () => {
     if (summaryTimer.current !== null) window.clearTimeout(summaryTimer.current)

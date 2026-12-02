@@ -19,6 +19,7 @@ import {
   distanceFromAverage,
   type TechnicalAction,
   type TechnicalGaugeData,
+  gaugeVotes,
   type TechnicalTimeframe,
 } from '@/lib/technicalSignals'
 import type { ScorecardAxis } from '@/lib/scorecard-types'
@@ -47,7 +48,7 @@ import { buttonClass } from '@/components/ui/Button'
 import { formatDay as formatCurrentYearDay, formatFullDay } from '@/lib/format-date'
 import MissingValue from '@/components/ui/MissingValue'
 import { MISSING_REASON } from '@/lib/missing-value'
-import { rangesForHistory, shortHistoryStart } from '@/lib/listing-lifecycle'
+import { dailyYearIsWholeHistory, rangesForHistory, shortHistoryStart } from '@/lib/listing-lifecycle'
 
 // The expanded chart's code loads only when a reader opens it.
 const ExpandedChartDialog = dynamic(() => import('./ExpandedChartDialog'), { ssr: false })
@@ -338,15 +339,16 @@ function RelatedAssetsContent({
 
 /** Sell, neutral and buy counts in words, for the split bar and its rows. */
 function countsLabel(counts: TechnicalGaugeData['counts']): string {
-  return `${counts.sell} sell · ${counts.neutral} neutral · ${counts.buy} buy`
+  const votes = `${counts.sell} sell · ${counts.neutral} neutral · ${counts.buy} buy`
+  return counts.notCalculated ? `${votes} · ${counts.notCalculated} not calculated` : votes
 }
 
 /** The technical summary: a dial, the verdict with its position, and every indicator's vote. */
 function TechnicalSummaryPanel({ gauge }: { gauge: TechnicalGaugeData }) {
   const clamped = Math.max(0, Math.min(100, gauge.position))
   const needleAngle = (clamped / 100) * 180 - 90
-  const total = gauge.counts.sell + gauge.counts.neutral + gauge.counts.buy
-  const share = (count: number) => (total ? `${(count / total) * 100}%` : '0%')
+  const { voted, all } = gaugeVotes(gauge)
+  const share = (count: number) => (all ? `${(count / all) * 100}%` : '0%')
   return (
     <div className={styles.technicalSummary} data-technical-summary="">
       <div className={styles.dialFrame}>
@@ -366,7 +368,9 @@ function TechnicalSummaryPanel({ gauge }: { gauge: TechnicalGaugeData }) {
         <span className={styles.dialEnd} data-end="buy" aria-hidden="true">Strong buy</span>
       </div>
       <div className={styles.technicalVerdict}>
-        <span className={styles.technicalCaption}>All {total} indicators</span>
+        <span className={styles.technicalCaption} data-technical-voters="">
+          {voted === all ? `All ${all} indicators` : `${voted} of ${all} indicators`}
+        </span>
         <p>
           <strong className={actionTone(gauge.verdictAction)}>{gauge.verdict}</strong>
           <span>{Math.round(clamped)}/100</span>
@@ -375,6 +379,7 @@ function TechnicalSummaryPanel({ gauge }: { gauge: TechnicalGaugeData }) {
           <span data-vote="sell" style={{ width: share(gauge.counts.sell) }} />
           <span data-vote="neutral" style={{ width: share(gauge.counts.neutral) }} />
           <span data-vote="buy" style={{ width: share(gauge.counts.buy) }} />
+          <span data-vote="none" style={{ width: share(gauge.counts.notCalculated) }} />
         </div>
         <p className={styles.technicalCounts}>{countsLabel(gauge.counts)}</p>
       </div>
@@ -420,6 +425,7 @@ function TechnicalRow({ label, gauge }: { label: string; gauge: TechnicalGaugeDa
       <strong className={cn(styles.technicalRowVerdict, actionTone(gauge.verdictAction))}>{gauge.verdict}</strong>
       <span className={styles.technicalRowCounts} aria-label={countsLabel(gauge.counts)}>
         {gauge.counts.sell} · {gauge.counts.neutral} · {gauge.counts.buy}
+        {gauge.counts.notCalculated ? <span className={styles.technicalRowNone} data-none="">{gauge.counts.notCalculated} not calculated</span> : null}
       </span>
     </div>
   )
@@ -542,8 +548,13 @@ export default function StockOverviewClient({
   // A newly listed company: the last year of daily prices already holds its whole history,
   // so the hero chart and the technical readings keep those daily bars rather than the
   // complete history's weekly ones (docs/operations/listing-lifecycle.md, "Newly listed").
+  // A listing resumed after a long suspension has a recent daily year but an old complete
+  // history: it is not new, so the complete history's first row must fall inside that year too.
   const dailyIsWholeHistory = dailyResolution === 'daily'
-    && shortHistoryStart(dailyOhlcData[0]?.date ?? null, dailyOhlcData.at(-1)?.date ?? null) !== null
+    && dailyYearIsWholeHistory(
+      { first: dailyOhlcData[0]?.date ?? null, last: dailyOhlcData.at(-1)?.date ?? null },
+      fullLoaded ? fullHistory.rows[0]?.date ?? null : null,
+    )
   const ohlcData = dailyIsWholeHistory ? dailyOhlcData : completeOhlcData
   const fullResolution: MarketResolution = fullLoaded ? fullHistory.resolution ?? null : dailyResolution
   const historicalChartState: HistoricalChartState = fullLoaded ? 'loaded' : firstChartState
@@ -644,9 +655,10 @@ export default function StockOverviewClient({
     () => buildTechnicalSummary(ohlcData, signalTimeframe),
     [ohlcData, signalTimeframe]
   )
-  const hasTechnicalData =
-    ohlcData.length >= 30 &&
-    [...technicalSummary.oscillatorRows, ...technicalSummary.movingAverageRows].some((row) => row.value !== null)
+  // Fewer than half of the indicators calculable: the board would be a verdict from a few votes, so the
+  // short-history state takes its place (the Key readings card still shows what can be read).
+  const summaryVotes = gaugeVotes(technicalSummary.gauges.summary)
+  const hasTechnicalData = ohlcData.length >= 30 && summaryVotes.voted > 0 && summaryVotes.voted * 2 >= summaryVotes.all
   const technicalGauges = [
     { key: 'summary', label: 'Summary', gauge: technicalSummary.gauges.summary },
     { key: 'oscillators', label: 'Oscillators', gauge: technicalSummary.gauges.oscillators },
@@ -886,6 +898,8 @@ export default function StockOverviewClient({
                     listingCurrency={isoCurrency(currency) ?? currency}
                     listingBars={completeOhlcData}
                     displayCurrency={barsConverted ? displayCurrency : null}
+                    wholeIsDaily={dailyIsWholeHistory}
+                    initialRange={heroRange === '1D' || heroRange === '5D' ? undefined : heroRange}
                     kind={chartKind}
                     onKindChange={setChartKind}
                     returnFocusRef={expandButtonRef}

@@ -22,6 +22,8 @@ const FIXTURE_TICKERS = {
   QAPART: { name: 'Qa Partial Coverage Ltd.', price: 23.9, change: 0.31, changePercent: 1.31, marketCapText: '$2.4B' },
   QAHIST: {name:'Qa Full Price History Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
   QANEW: {name:'Qa Newly Listed Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
+  // Ten years of prices, a long gap, and trading again for the last ~100 days: it is not new.
+  QAREINST: {name:'Qa Reinstated Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
   QA30: {name:'Qa Thirty Five Years Inc.',price:40,change:0,changePercent:0,marketCapText:'$1B'},
   // ENG-272: the complete history streams after the page. QASLOW's arrives late, QAFAIL's never.
   QASLOW: {name:'Qa Slow History Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
@@ -122,9 +124,11 @@ function closes(ticker, periodDays) {
   const days = ticker === 'QANEW' ? Math.min(requestedDays, 120) : requestedDays
   const rows = []
   for (let offset = days; offset >= 0; offset -= 1) {
-    const end = ['QA30', 'QANEW', 'QAHIST'].includes(ticker) ? modelCaptureTime().getTime()
+    const end = ['QA30', 'QANEW', 'QAHIST', 'QAREINST'].includes(ticker) ? modelCaptureTime().getTime()
       : PAUSED_FIXTURES.includes(ticker) ? pauseFixtureDates().lastSession.getTime()
         : ticker === 'QAENDED' ? Date.parse(`${ENDED_LAST_SESSION}T00:00:00Z`) : LAST_DATE
+    // A reinstated listing has no sessions through its long suspension.
+    if (ticker === 'QAREINST' && offset > 100 && offset < 1000) continue
     const time = end - offset * DAY_MS
     const weekday = new Date(time).getUTCDay()
     if (weekday === 0 || weekday === 6) continue
@@ -398,6 +402,28 @@ export function tickerEventsFixture(ticker) {
       source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null,
     })
   }
+  // A suspended and a not-tracked listing keep the events that happened until their last
+  // session, and none after it: nothing is scheduled for a listing that is not refreshed.
+  const closedAnchor = ticker === 'QASUSP' ? Date.parse('2026-09-22T00:00:00Z')
+    : ticker === 'QAENDED' ? Date.parse(`${ENDED_LAST_SESSION}T00:00:00Z`) : null
+  if (closedAnchor !== null) {
+    const day = (offset) => new Date(closedAnchor - offset * DAY_MS).toISOString().slice(0, 10)
+    for (let quarter = 0; quarter < 8; quarter += 1) {
+      const offset = 40 + quarter * 91
+      rows.push({
+        domain: 'earningsEvents', eventId: `${ticker}-earnings-${quarter}`, symbol: ticker, eventType: 'earnings',
+        title: `${ticker} quarterly results (fixture ${8 - quarter})`, classification: 'scheduled',
+        occursAt: day(offset), occursAtRole: 'event_date', knownAt: `${day(offset + 30)}T00:00:00Z`,
+        source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null,
+      })
+      rows.push({
+        domain: 'corporateActions', eventId: `${ticker}-dividend-${quarter}`, symbol: ticker, eventType: 'cash_dividend',
+        title: `${ticker} quarterly dividend (fixture)`, classification: 'declared',
+        occursAt: day(offset + 1), occursAtRole: 'ex_date', knownAt: `${day(offset + 20)}T00:00:00Z`,
+        source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null,
+      })
+    }
+  }
   return {
     available: true, reason: null, symbol: ticker, count: rows.length,
     snapshotMode: 'latest', isPointInTime: false, startDate: null, endDate: null, unavailableDomains: [], rows,
@@ -410,10 +436,9 @@ export function tickerEventsFixture(ticker) {
  * gross profit for 2023 (the flow must keep a thin line and say what is
  * missing); QAL reports none.
  */
-const STATEMENT_FIXTURES = {
-  QAS: Array.from({ length: 10 }, (_, index) => {
-    const year = 2016 + index
-    const revenue = 180e9 * 1.09 ** index
+const incomeYears = (firstYear, base) => Array.from({ length: 10 }, (_, index) => {
+    const year = firstYear + index
+    const revenue = base * 1.09 ** index
     return { year, revenue, gross_profit: revenue * 0.44, operating_income: revenue * 0.3, net_income: revenue * 0.24,
       cost_of_revenue: revenue * 0.56, operating_expenses: revenue * 0.14, income_tax_expense: revenue * 0.06,
       research_and_development: revenue * .06, selling_general_and_administrative: revenue * .08,
@@ -427,7 +452,13 @@ const STATEMENT_FIXTURES = {
       ...(index > 0 ? { revenue_growth_yoy:.09, gross_profit_growth_yoy:.09, operating_income_growth_yoy:.09,
         net_income_growth_yoy:.09, cost_of_revenue_growth_yoy:.09, operating_expenses_growth_yoy:.09, income_tax_expense_growth_yoy:.09 } : {}),
     }
-  }),
+  })
+
+const STATEMENT_FIXTURES = {
+  QAS: incomeYears(2016, 180e9),
+  // A suspended and a not-tracked listing report up to their last filing: ten years, then nothing.
+  QASUSP: incomeYears(2015, 4e9),
+  QAENDED: incomeYears(2015, 0.9e9),
   QAM: [
     { year: 2022, revenue: 42e9, gross_profit: 21e9, operating_income: null, net_income: 4.4e9,
       stock_based_compensation_expense: 200e6 },

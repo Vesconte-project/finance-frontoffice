@@ -16,7 +16,6 @@ import type { StockTickerChromeData } from '@/lib/stock-ticker-chrome'
 import { tickerIdentityColor } from '@/lib/ticker-identity-color'
 import styles from './StockTickerChrome.module.css'
 import { formatFullDay } from '@/lib/format-date'
-import { CLOSED_TAB_REASON } from '@/lib/listing-lifecycle'
 
 /**
  * On a phone the site header steps aside on ticker pages and this band carries
@@ -129,8 +128,7 @@ export default function StockTickerChrome({
               dailyMoveAmount={resolved.dailyMoveAmount}
               dailyMovePercent={resolved.dailyMovePercent}
               identityColor={resolved.identityColor}
-              // While paused or not tracked every tab is the same view, so the name heads each one.
-              nameAsHeading={isOverview || resolved.listingMark !== null}
+              nameAsHeading={isOverview}
               converted={converted}
               listingMark={resolved.listingMark}
               actions={(
@@ -180,7 +178,7 @@ export default function StockTickerChrome({
             />
           )}
         />
-        <div className={styles.navigation} data-ticker-navigation="" data-chrome-collision=""><StockResearchNav ticker={resolved.ticker} closedReason={resolved.listingMark ? CLOSED_TAB_REASON[resolved.listingMark.kind] : null} /></div>
+        <div className={styles.navigation} data-ticker-navigation="" data-chrome-collision=""><StockResearchNav ticker={resolved.ticker} /></div>
       </div>
     </section>
   )

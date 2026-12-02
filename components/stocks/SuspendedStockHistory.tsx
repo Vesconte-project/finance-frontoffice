@@ -14,9 +14,9 @@ import type { TickerPageSummary } from '@/lib/ticker-data'
 type Closed = Extract<LifecycleView, { state: 'suspended' } | { state: 'ended' }>
 
 /**
- * Every tab of a listing whose current figures are not shown: suspended (paused for
- * review) or not tracked any more (`inactive`, `removed`, `rejected`). The page
- * answers what the reader can still use. The state (an `inline` PromptPanel with the
+ * The Overview of a listing whose current figures are not shown: suspended (paused for
+ * review) or not tracked any more (`inactive`, `removed`, `rejected`). The other tabs
+ * keep their own content and dates (FV-22). The page answers what the reader can still use. The state (an `inline` PromptPanel with the
  * hourglass) sits where the current figures would, with its dates beside it (the
  * pause: last session, paused, today, review by; or the coverage: first and last
  * session, today); under them, the price history up to the last session. Nothing
@@ -54,9 +54,8 @@ export default async function SuspendedStockHistory({ ticker, summary, lifecycle
     : null
 
   return (
-    // Every tab shows this same view, so a sideways swipe has nowhere to go.
-    <div className={styles.root} {...(paused ? { 'data-suspended-ticker': '' } : { 'data-ended-ticker': '' })} data-swipe-ignore="">
-      <div className={styles.status}>
+    <div className={styles.root} {...(paused ? { 'data-suspended-ticker': '' } : { 'data-ended-ticker': '' })}>
+      <div className={styles.status} {...(timeline ? { 'data-timeline': '' } : {})}>
         {/* Under the company name (the page's h1 on every tab in this state). */}
         <StatePrompt
           id={paused ? 'company.paused' : 'company.ended'}

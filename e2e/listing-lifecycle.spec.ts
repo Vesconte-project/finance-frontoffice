@@ -33,27 +33,26 @@ for (const width of [390, 1366, 1920]) {
     await expect(line).toHaveCSS('stroke-dashoffset', '0px')
     await expect(page.locator('[data-chart-paused-tail]')).toHaveCount(1)
     await page.screenshot({ path: testInfo.outputPath(`synthetic-suspended-${width}.png`), fullPage: true })
-    // An old deep link must not restore a frozen current ranking, and no tab but Overview opens.
-    await page.goto('/stocks/QASUSP/rankings')
-    await expect(paused(page).getByRole('heading', { name: 'Current figures under review' })).toBeVisible()
-    await expect(page.locator('[data-ticker-rankings]')).toHaveCount(0)
-    await expect(page.locator('[data-ticker-price]')).toHaveCount(0)
+    // Every tab stays open (FV-22): Financials shows its reported years, the header keeps the pause,
+    // and nothing on it reads as a current price.
     const nav = page.getByRole('navigation', { name: 'Ticker research' })
     await expect(nav.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '/stocks/QASUSP')
-    // Overview is the current page on every tab while paused; the name heads each one.
-    await expect(nav.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
-    await expect(page.getByRole('heading', { level: 1, name: 'Qa Suspended Company' })).toBeVisible()
-    const rankings = nav.getByRole('button', { name: 'Rankings' })
-    await expect(rankings).toHaveAttribute('aria-disabled', 'true')
-    await expect(rankings).toHaveAccessibleDescription('Paused for review')
-    await expect(nav.locator('a[href*="/stocks/QASUSP/"]')).toHaveCount(0)
-    // The reason shows on a press (touch has no hover) and on keyboard focus, and pressing goes nowhere.
-    // aria-disabled, so Playwright's actionability check refuses it; a reader's press still lands.
-    await rankings.click({ force: true })
-    await expect(page.locator('[data-paused-tip]')).toHaveText('Paused for review')
-    await expect(page).toHaveURL(/\/stocks\/QASUSP\/rankings$/)
-    await page.keyboard.press('Escape')
-    await expect(page.locator('[data-paused-tip]')).toHaveCount(0)
+    await expect(nav.locator('[aria-disabled], [data-disabled]')).toHaveCount(0)
+    await nav.getByRole('link', { name: 'Financials' }).click()
+    await expect(page).toHaveURL(/\/stocks\/QASUSP\/financials$/)
+    await expect(nav.getByRole('link', { name: 'Financials' })).toHaveAttribute('aria-current', 'page')
+    await expect(page.getByRole('heading', { name: 'Where each dollar of sales goes' })).toBeVisible()
+    await expect(paused(page)).toHaveCount(0)
+    await expect(page.locator('[data-ticker-price]')).toHaveCount(0)
+    await expect(page.locator('[data-ticker-paused]')).toBeVisible()
+    // Events keeps the events that happened until the last session, month first.
+    await page.goto('/stocks/QASUSP/events')
+    await expect(page.getByRole('heading', { name: 'Events on the price' })).toBeVisible()
+    await expect(page.locator('main')).not.toContainText(/\b20\d\d-\d\d-\d\d\b/)
+    // The ranking, which reads as current, carries its own date.
+    await page.goto('/stocks/QASUSP/rankings')
+    await expect(page.locator('[data-ticker-rankings]')).toContainText(/data as of [A-Z][a-z]{2} \d{1,2}, 20\d\d/)
+    await expect(page.locator('[data-ticker-price]')).toHaveCount(0)
   })
 }
 
@@ -118,7 +117,7 @@ const ended = (page: import('@playwright/test').Page) => page.locator('[data-end
 for (const width of [390, 1440]) {
   test(`a listing that is not tracked shows its history up to the last session at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
-    await page.goto('/stocks/QAENDED/financials')
+    await page.goto('/stocks/QAENDED')
     const panel = ended(page).locator('[data-prompt-panel]').first()
     await expect(panel.getByRole('heading', { level: 2, name: 'No longer updated' })).toBeVisible()
     await expect(panel.locator('[data-prompt-status]')).toHaveText('Not tracked')
@@ -137,10 +136,16 @@ for (const width of [390, 1440]) {
     await expect(page.locator('[data-ticker-ended]')).toHaveText('Not tracked', { useInnerText: true })
     const nav = page.getByRole('navigation', { name: 'Ticker research' })
     await expect(nav.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
-    const financials = nav.getByRole('button', { name: 'Financials' })
-    await expect(financials).toHaveAccessibleDescription('Not tracked')
-    await financials.click({ force: true })
-    await expect(page.locator('[data-paused-tip]')).toHaveText('Not tracked')
+    await expect(nav.locator('[aria-disabled], [data-disabled]')).toHaveCount(0)
+    // Financials and Events open, with the history they have; the state stays in the header.
+    await page.goto('/stocks/QAENDED/financials')
+    await expect(page.getByRole('heading', { name: 'Where each dollar of sales goes' })).toBeVisible()
+    await expect(ended(page)).toHaveCount(0)
+    await expect(page.locator('[data-ticker-ended]')).toHaveText('Not tracked', { useInnerText: true })
+    await expect(page.locator('[data-ticker-price]')).toHaveCount(0)
+    await page.goto('/stocks/QAENDED/events')
+    await expect(page.getByRole('heading', { name: 'Events on the price' })).toBeVisible()
+    await expect(page.locator('[data-ticker-ended]')).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   })
 }
@@ -167,6 +172,10 @@ test('a newly listed company offers only the ranges its history fills and says w
   for (const text of ['ajustado', 'Unavailable']) await expect(page.locator('main')).not.toContainText(text)
   // The whole history is in the daily year: ALL draws every session, and the technical board has its readings.
   await expect(page.locator('#signals [data-technical-board]')).toBeVisible()
+  // An indicator the bars cannot give does not vote: the caption says how many did, and the split
+  // bar and the counts name the rest as not calculated (N6).
+  await expect(page.locator('[data-technical-voters]')).toHaveText(/^\d+ of 27 indicators$/)
+  await expect(page.locator('[data-technical-summary]')).toContainText(/\d+ not calculated/)
   await expect(page.locator('[data-overview-grade]')).not.toContainText(/\bF\b/)
   await expect(page.locator('main')).toContainText('Adjusted for splits and dividends')
 })
@@ -185,4 +194,39 @@ test('a score that could not be read is not known, not unscored', async ({ page 
   // QAS's summary carries no scorecard (the read is unavailable to the page).
   await page.goto('/stocks/QAS')
   await expect(page.locator('[data-overview-grade] [data-missing-value][data-reason="Not known"]')).toBeVisible()
+})
+
+test('a short history reads its technicals from the few indicators it can calculate, or says it cannot', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/stocks/QANEW')
+  const timeframe = page.getByRole('radiogroup', { name: 'Technical timeframe' })
+  // Weekly bars: fewer than half of the 27 indicators can be calculated from this history.
+  await timeframe.getByRole('radio', { name: '1W', exact: true }).click()
+  await expect(page.locator('#signals [data-technical-board]')).toHaveCount(0)
+  await expect(page.locator('#signals').getByRole('heading', { name: 'Not enough price history' })).toBeVisible()
+  await expect(page.locator('[data-key-readings] [data-missing-value]').first()).toBeVisible()
+})
+
+test('a newly listed company expands its chart to the same ranges and the same daily bars', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/stocks/QANEW')
+  await page.getByRole('button', { name: 'Expand chart', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'QANEW', exact: true })
+  await expect(dialog).toBeVisible()
+  const group = dialog.getByRole('radiogroup', { name: 'Chart range' })
+  // Only the ranges the history fills, opening on the overview's range.
+  await expect(group.getByRole('radio')).toHaveText(['1M', '3M', 'ALL'])
+  await expect(group.getByRole('radio', { name: 'ALL', exact: true })).toHaveAttribute('aria-checked', 'true')
+  const chart = dialog.locator('[data-expanded-chart-canvas]')
+  await expect(chart).toHaveAttribute('data-price-resolution', 'daily')
+  expect(Number(await chart.getAttribute('data-visible-price-count'))).toBeGreaterThan(60)
+})
+
+test('a listing reinstated after a long suspension is not read as newly listed', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/stocks/QAREINST')
+  const range = page.getByRole('radiogroup', { name: 'Chart timeframe' })
+  // Its complete history starts years before the daily year: every range stays, and no start date.
+  await expect(range.getByRole('radio')).toHaveCount(9)
+  await expect(page.locator('[data-chart-facts]')).not.toContainText('Prices since')
 })

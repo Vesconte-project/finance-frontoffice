@@ -9,6 +9,8 @@ import RetryButton from '@/components/ui/RetryButton'
 import StatePrompt from '@/components/ui/StatePrompt'
 import TrackEventOnMount from '@/components/analytics/TrackEventOnMount'
 import StockOverviewClient from '@/components/stocks/StockOverviewClient'
+import SuspendedStockHistory from '@/components/stocks/SuspendedStockHistory'
+import { lifecycleView } from '@/lib/listing-lifecycle'
 import {
   backendErrorDetails,
   runWithBackendRequestLogContext,
@@ -311,6 +313,13 @@ export default async function TickerPage({
     )
   }
   const tickerSummary = summaryState.summary
+
+  // Suspended or not tracked: the Overview shows the history up to the last session and the
+  // dates, with nothing drawn as current. The other tabs keep their own content (FV-22).
+  const lifecycle = lifecycleView(tickerSummary)
+  if (lifecycle.state === 'suspended' || lifecycle.state === 'ended') {
+    return <SuspendedStockHistory ticker={ticker} summary={tickerSummary} lifecycle={lifecycle} />
+  }
 
   // The listing's currency, as the header shows it.
   const currency = tickerSummary.asset?.currency ?? tickerSummary.fundamentalsSummary?.currency ?? currencyForTicker(ticker)

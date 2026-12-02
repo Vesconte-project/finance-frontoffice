@@ -1,4 +1,4 @@
-import type { OhlcPoint } from '@/lib/finance'
+import type { OhlcPoint } from './ohlc-data'
 
 export type TechnicalTimeframe = '1D' | '1W' | '1M'
 export type TechnicalAction = 'Buy' | 'Sell' | 'Neutral'
@@ -16,6 +16,8 @@ export type TechnicalIndicatorRow = {
   /** Null when the indicator cannot be calculated from the bars there are. */
   value: string | null
   action: TechnicalAction
+  /** False when the indicator cannot be calculated from the bars there are: it does not vote. */
+  calculated: boolean
 }
 
 export type TechnicalGaugeData = {
@@ -23,10 +25,12 @@ export type TechnicalGaugeData = {
   verdict: string
   verdictAction: TechnicalAction
   position: number
+  /** Votes come only from indicators that could be calculated; `notCalculated` counts the rest. */
   counts: {
     buy: number
     neutral: number
     sell: number
+    notCalculated: number
   }
 }
 
@@ -426,16 +430,18 @@ function formatSignedLevel(level: number | null): string | null {
 function buildGauge(label: string, rows: TechnicalIndicatorRow[]): TechnicalGaugeData {
   const counts = rows.reduce(
     (acc, row) => {
-      if (row.action === 'Buy') acc.buy += 1
+      // An indicator the bars cannot give has no opinion: it is not a neutral vote.
+      if (!row.calculated) acc.notCalculated += 1
+      else if (row.action === 'Buy') acc.buy += 1
       else if (row.action === 'Sell') acc.sell += 1
       else acc.neutral += 1
       return acc
     },
-    { buy: 0, neutral: 0, sell: 0 }
+    { buy: 0, neutral: 0, sell: 0, notCalculated: 0 }
   )
 
-  const total = Math.max(1, counts.buy + counts.neutral + counts.sell)
-  const score = (counts.buy - counts.sell) / total
+  const voted = counts.buy + counts.neutral + counts.sell
+  const score = voted ? (counts.buy - counts.sell) / voted : 0
   const verdictAction = actionFromScore(score)
   return {
     label,
@@ -444,6 +450,12 @@ function buildGauge(label: string, rows: TechnicalIndicatorRow[]): TechnicalGaug
     position: clamp(((score + 1) / 2) * 100, 0, 100),
     counts,
   }
+}
+
+/** How many of a gauge's indicators voted, out of how many there are. */
+export function gaugeVotes(gauge: TechnicalGaugeData): { voted: number; all: number } {
+  const voted = gauge.counts.buy + gauge.counts.neutral + gauge.counts.sell
+  return { voted, all: voted + gauge.counts.notCalculated }
 }
 
 export function buildTechnicalSummary(data: OhlcPoint[], timeframe: TechnicalTimeframe): TechnicalSummary {
@@ -470,31 +482,37 @@ export function buildTechnicalSummary(data: OhlcPoint[], timeframe: TechnicalTim
       name: 'Relative Strength Index (14)',
       value: formatNumber(rsi14),
       action: actionFromRsi(rsi14),
+      calculated: rsi14 !== null,
     },
     {
       name: 'Stochastic %K (14, 3, 3)',
       value: formatNumber(stochastic14),
       action: actionFromStochastic(stochastic14),
+      calculated: stochastic14 !== null,
     },
     {
       name: 'Commodity Channel Index (20)',
       value: formatSignedLevel(cci20),
       action: actionFromCci(cci20),
+      calculated: cci20 !== null,
     },
     {
       name: 'Average Directional Index (14)',
       value: formatNumber(adx14),
       action: actionFromAdx(adx14, momentum10),
+      calculated: adx14 !== null && momentum10 !== null,
     },
     {
       name: 'Awesome Oscillator',
       value: formatSignedLevel(awesome),
       action: actionFromZeroLine(awesome),
+      calculated: awesome !== null,
     },
     {
       name: 'Momentum (10)',
       value: formatSignedLevel(momentum10),
       action: actionFromZeroLine(momentum10),
+      calculated: momentum10 !== null,
     },
     {
       name: 'MACD Level (12, 26)',
@@ -507,21 +525,25 @@ export function buildTechnicalSummary(data: OhlcPoint[], timeframe: TechnicalTim
             : macdValue.macd < macdValue.signal
               ? 'Sell'
               : 'Neutral',
+      calculated: macdValue.macd !== null && macdValue.signal !== null,
     },
     {
       name: 'Stochastic RSI Fast (3, 3, 14, 14)',
       value: formatNumber(stochRsi),
       action: actionFromStochastic(stochRsi),
+      calculated: stochRsi !== null,
     },
     {
       name: 'Williams Percent Range (14)',
       value: formatNumber(williams14),
       action: actionFromWilliams(williams14),
+      calculated: williams14 !== null,
     },
     {
       name: 'Bull Bear Power',
       value: formatSignedLevel(bullBear),
       action: actionFromZeroLine(bullBear),
+      calculated: bullBear !== null,
     },
   ]
 
@@ -549,6 +571,7 @@ export function buildTechnicalSummary(data: OhlcPoint[], timeframe: TechnicalTim
     name,
     value: formatPriceLevel(value),
     action: actionFromPriceLevel(currentPrice, value),
+    calculated: currentPrice !== null && value !== null,
   }))
 
   const oscillatorGauge = buildGauge('Oscillators', oscillatorRows)

@@ -382,7 +382,7 @@ const server = createServer((request, response) => {
     else if (tickerRoute[2] === 'history' && ticker === 'QAPAUSEFAIL') send(response, 503, { error: 'fixture_history_unavailable', path })
     else if (tickerRoute[2] === 'history' && ['QAPAUSENONE', 'QAREMOVED'].includes(ticker)) sendTickerRead(response, url, 'history', ticker, [])
     else if (tickerRoute[2] === 'technical-series') sendTickerRead(response, url, 'technical-series', ticker, tickerTechnicalSeriesFixture(ticker))
-    else if (['QA30', 'QANEW', 'QAHIST', 'QASLOW', 'QAFAIL', 'QARECOVER'].includes(ticker)) {
+    else if (['QA30', 'QANEW', 'QAHIST', 'QAREINST', 'QASLOW', 'QAFAIL', 'QARECOVER'].includes(ticker)) {
       const resource = tickerRoute[2]
       // The complete history (no daily window): QAFAIL's fails, QASLOW's arrives late (ENG-272).
       const complete = !(Number(periodDays) > 0 && Number(periodDays) <= 365)

@@ -167,6 +167,27 @@
     font-family: var(--font-body), sans-serif;
     font-size: 12px;
   }
+
+  /* A long ticker (QAREMOVED) must not push the state onto a second line on a small phone:
+     for these two states the badge, the glyph and the gaps tighten, so the band keeps one
+     height (120px at 320 to 390). */
+  .quoteLead:has(.paused) {
+    gap: 4px;
+  }
+
+  .quoteLead:has(.paused) .tickerBadge {
+    padding-inline: 4px;
+    letter-spacing: 0;
+  }
+
+  .paused {
+    gap: 3px;
+  }
+
+  .pausedGlyph {
+    width: 12px;
+    height: 12px;
+  }
 }
 
 .converted {

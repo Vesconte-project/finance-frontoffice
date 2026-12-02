@@ -13,8 +13,9 @@
   align-items: stretch;
 }
 
+/* Two columns only when there is a card for the second: a state alone fills the row. */
 @container paused-listing (width >= 60rem) {
-  .status {
+  .status[data-timeline] {
     grid-template-columns: minmax(0, 1fr) 20rem;
   }
 }
