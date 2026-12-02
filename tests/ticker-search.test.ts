@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   filterTickerIndexItems,
+  isAllCapitals,
+  readOwnLogoPath,
   normalizeTickerIndexPayload,
   tickerEntityDisplayName,
   tickerEntitySiblingListings,
@@ -306,4 +308,42 @@ test('a ticker plate splits only a known venue suffix and never guesses a venue'
   assert.deepEqual(tickerMark('BRK.B', 'NYQ'), { code: 'BRK.B', suffix: null, venue: 'NYSE' })
   assert.deepEqual(tickerMark('QAZ.XX', 'ZZZ'), { code: 'QAZ.XX', suffix: null, venue: null })
   assert.deepEqual(tickerMark('qasap.de'), { code: 'QASAP', suffix: '.DE', venue: 'Xetra' })
+})
+
+test('a name in capitals gives way to a mixed-case one, whichever field holds it (C1)', () => {
+  // The listing's own name is in capitals and the register's is not.
+  const shouted = { symbol: 'QAUP.KS', name: 'QA UPPERCASE HEAVY INDUSTRIES CO LTD', legalName: 'Qa Uppercase Heavy Industries Co., Ltd.' }
+  assert.equal(tickerEntityDisplayName(shouted), 'Qa Uppercase Heavy Industries Co., Ltd.')
+  // The entity's display name, when the backend sends it, comes first.
+  const named = { ...shouted, displayName: 'Qa Uppercase Heavy' }
+  assert.equal(tickerEntityDisplayName(named), 'Qa Uppercase Heavy')
+  // Every candidate in capitals: the first stands as written, never re-cased.
+  assert.equal(tickerEntityDisplayName({ symbol: 'QAUP.KS', name: 'QA UPPERCASE HEAVY INDUSTRIES CO LTD' }), 'QA UPPERCASE HEAVY INDUSTRIES CO LTD')
+  assert.equal(tickerEntityDisplayName({ symbol: 'SAP', name: 'SAP SE', legalName: 'SAP SE' }), 'SAP SE')
+  assert.equal(isAllCapitals('A/S'), true)
+  assert.equal(isAllCapitals('Novo Nordisk A/S'), false)
+  assert.equal(isAllCapitals('3M'), false)
+})
+
+test('the index keeps only logos served from our own origin', () => {
+  const index = normalizeTickerIndexPayload(
+    {
+      items: [
+        { symbol: 'QAA', name: 'Qa A', logo: '/logos/qa-a.svg' },
+        { symbol: 'QAB', name: 'Qa B', logo: 'https://img.logo.dev/ticker/QAB' },
+        { symbol: 'QAC', name: 'Qa C', logo: '//cdn.example.com/logos/qa-c.png' },
+        { symbol: 'QAD', name: 'Qa D', logo: '/logos/../secret.png' },
+        { symbol: 'QAE', name: 'Qa E', logo: '/logos/qa-e.png?u=1' },
+        { symbol: 'QAF', name: 'Qa F', display_name: 'Qa F Holdings' },
+      ],
+    },
+    null,
+  )
+  assert.ok(index)
+  const bySymbol = Object.fromEntries(index.items.map((item) => [item.symbol, item]))
+  assert.equal(bySymbol.QAA.logo, '/logos/qa-a.svg')
+  for (const symbol of ['QAB', 'QAC', 'QAD', 'QAE']) assert.equal('logo' in bySymbol[symbol], false, symbol)
+  assert.equal(readOwnLogoPath(42), null)
+  assert.equal(bySymbol.QAF.displayName, 'Qa F Holdings')
+  assert.equal(tickerIndexItemToSearchResult(bySymbol.QAA).logo, '/logos/qa-a.svg')
 })

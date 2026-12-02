@@ -2,7 +2,7 @@
 
 import { browserRead } from '@/lib/read-client'
 
-import { History, Loader2, Radar, Search } from 'lucide-react'
+import { History, Loader2, Search } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
@@ -209,10 +209,28 @@ function sourceChipClass(item: DisplayItem): string {
 }
 
 function sourceLabel(item: DisplayItem): string | null {
+  // No "Tracked" cue: every company the index lists is tracked, so the word told
+  // the reader nothing, and the index's `hasSignals` (which drew it) has been
+  // false for every row since 2026-10-17 (finance-backend d0f2ccf)
+  // (round 4 follow-up, founder 2026-12-02).
   if (item.readiness && item.readiness.label !== 'Tracked') return item.readiness.label
   if (item.convictionPct !== null) return `${item.convictionPct}%`
-  // Tracking is said once, quietly, in the venue line (renderSuggestion).
   return null
+}
+
+/* The company's logo, ours (stored and served from our origin), decorative:
+   the row's name is read once. A missing or broken file leaves the empty tile. */
+function TickerLogo({ src }: { src?: string }) {
+  const [failed, setFailed] = useState(false)
+  const shown = Boolean(src) && !failed
+  return (
+    <span className="ticker-search__logo" aria-hidden="true" data-empty={shown ? undefined : ''}>
+      {shown ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a 24 px same-origin mark; next/image adds nothing here
+        <img src={src} alt="" width={18} height={18} loading="lazy" decoding="async" draggable={false} onError={() => setFailed(true)} />
+      ) : null}
+    </span>
+  )
 }
 
 function rightSubLabel(item: DisplayItem): string | null {
@@ -561,6 +579,7 @@ export default function TickerSearchCombobox({
   }, [maxSuggestions, sections])
 
   const selectableItems = useMemo(() => visibleSections.flatMap((section) => section.items), [visibleSections])
+  const withLogos = selectableItems.some((item) => Boolean(item.logo))
   // The ticker column is as wide as the longest ticker on show (Plex Mono at
   // 12px is 7.2px a character, plus the plate's padding and border), so names
   // start right after it and still line up.
@@ -715,10 +734,7 @@ export default function TickerSearchCombobox({
     const displayName = tickerEntityDisplayName(item)
     const mark = tickerMark(item.symbol, item.exchange)
     const optionId = `${listboxId}-option-${item.displaySource}-${item.symbol}`
-    // One cue for a tracked company, at every width and in every section
-    // (recent rows too): the radar glyph and the word in the venue line.
     const recent = item.displaySource === 'recent'
-    const tracked = item.hasSignals || item.readiness?.label === 'Tracked'
     return (
       <li key={`${item.displaySource}-${item.symbol}`} role="presentation">
         <button
@@ -738,6 +754,7 @@ export default function TickerSearchCombobox({
           {/* The ticker as listed: its local code, the venue suffix dimmed. */}
           {/* Screen readers hear the symbol whole ("NOVO-B.CO"); the plate splits it for the eye. */}
           <span className="sr-only">{item.symbol}</span>
+          {withLogos ? <TickerLogo key={item.logo ?? 'none'} src={item.logo} /> : null}
           <span
             className="ticker-search__mark numeric-tabular"
             aria-hidden="true"
@@ -750,15 +767,9 @@ export default function TickerSearchCombobox({
             <span className="ticker-search__name block min-w-0 truncate" title={displayName}>
               {displayName}
             </span>
-            {mark.venue || recent || tracked || otherListings.length ? (
+            {mark.venue || recent || otherListings.length ? (
               <span className="ticker-search__meta">
                 {mark.venue ? <span className="ticker-search__venue">{mark.venue}</span> : null}
-                {tracked ? (
-                  <span className="ticker-search__signal">
-                    <Radar className="h-3.5 w-3.5" aria-hidden="true" />
-                    Tracked
-                  </span>
-                ) : null}
                 {otherListings.length ? (
                   <span className="ticker-search__also">Also {otherListings.join(', ')}</span>
                 ) : null}
@@ -881,6 +892,7 @@ export default function TickerSearchCombobox({
           <div
             ref={scrollRef}
             data-lenis-prevent
+            data-logos={withLogos ? '' : undefined}
             className="ticker-search__scroll max-h-[28rem] overflow-auto p-1.5"
             style={{
               ...(maxPanelHeight != null ? { maxHeight: `${maxPanelHeight}px` } : {}),

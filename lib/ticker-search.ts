@@ -8,7 +8,13 @@ export type TickerEntityFields = {
   entityId?: string
   lei?: string
   legalName?: string
+  /* The entity's name as written for readers (entity master `display_name`),
+     when the backend sends it; not sent yet (round 4 follow-up, 2026-12-02). */
+  displayName?: string
   siblingSymbols?: string[]
+  /* A logo stored and served by us: a path on our own origin, never a
+     third-party URL (round 4 follow-up, 2026-12-02). Not sent by the backend yet. */
+  logo?: string
 }
 
 export type TickerIndexItem = TickerEntityFields & {
@@ -86,20 +92,34 @@ function pickEntityFields(item: TickerEntityFields): TickerEntityFields {
     ...(item.entityId !== undefined ? { entityId: item.entityId } : {}),
     ...(item.lei !== undefined ? { lei: item.lei } : {}),
     ...(item.legalName !== undefined ? { legalName: item.legalName } : {}),
+    ...(item.displayName !== undefined ? { displayName: item.displayName } : {}),
+    ...(item.logo !== undefined ? { logo: item.logo } : {}),
     ...(item.siblingSymbols !== undefined ? { siblingSymbols: item.siblingSymbols } : {}),
   }
 }
 
+/** Written all in capitals: at least two letters and none in lower case. */
+export function isAllCapitals(value: string): boolean {
+  const letters = value.replace(/[^\p{L}]/gu, '')
+  return letters.length >= 2 && letters === letters.toUpperCase() && letters !== letters.toLowerCase()
+}
+
 /**
- * The name a reader sees: the listing's own name, the one the company page
- * shows. The entity's legal name comes from the register and is often written
- * in capitals ("NOVO NORDISK A/S"), so it is shown only when the listing has no
- * name of its own (the index falls back to the symbol). It still matches a query.
+ * The name a reader sees. Candidates, in order: the entity's display name (when
+ * the backend sends it), the listing's own name (the one the company page shows;
+ * not when it is only the symbol), the register's legal name. The first one not
+ * written all in capitals wins ("NOVO NORDISK A/S" loses to "Novo Nordisk A/S",
+ * whichever field holds which); when every candidate is in capitals, the first
+ * one stands as written. Names are never re-cased here: "SAP SE", "LVMH" and
+ * "AB" are correct in capitals, and no rule can tell them from a shouted name.
  */
 export function tickerEntityDisplayName(item: TickerEntityFields & { name: string; symbol?: string }): string {
   const name = item.name.trim()
-  const ownName = name && name.toUpperCase() !== item.symbol?.toUpperCase()
-  return ownName ? name : item.legalName ?? name
+  const ownName = name && name.toUpperCase() !== item.symbol?.toUpperCase() ? name : null
+  const candidates = [item.displayName?.trim(), ownName, item.legalName?.trim()].filter(
+    (value): value is string => Boolean(value),
+  )
+  return candidates.find((value) => !isAllCapitals(value)) ?? candidates[0] ?? name
 }
 
 export function tickerEntitySiblingListings(item: TickerEntityFields): string[] | null {
@@ -162,6 +182,17 @@ function normalizeSiblingSymbols(value: unknown): string[] {
   return [...seen]
 }
 
+/* Logos are fetched and cached on our side and served from our own origin:
+   the browser never loads a third-party logo CDN. Anything but a plain path
+   under /logos/ (an absolute URL, a protocol-relative one, a query) is dropped. */
+const OWN_LOGO_PATH = /^\/logos\/[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.(?:svg|webp|png)$/
+
+export function readOwnLogoPath(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const path = value.trim()
+  return OWN_LOGO_PATH.test(path) && !path.includes('..') ? path : null
+}
+
 export function normalizeTickerIndexItem(value: unknown): TickerIndexItem | null {
   if (!value || typeof value !== 'object') return null
   const row = value as Record<string, unknown>
@@ -184,6 +215,8 @@ export function normalizeTickerIndexItem(value: unknown): TickerIndexItem | null
   const entityId = readString(row, ['entityId', 'entity_id'])
   const lei = readString(row, ['lei'])
   const legalName = readString(row, ['legalName', 'legal_name'])
+  const displayName = readString(row, ['displayName', 'display_name'])
+  const logo = readOwnLogoPath(row.logo)
   const siblingSymbols = normalizeSiblingSymbols(row.siblingSymbols ?? row.sibling_symbols)
 
   return {
@@ -195,6 +228,8 @@ export function normalizeTickerIndexItem(value: unknown): TickerIndexItem | null
     ...(entityId !== null ? { entityId } : {}),
     ...(lei !== null ? { lei } : {}),
     ...(legalName !== null ? { legalName } : {}),
+    ...(displayName !== null ? { displayName } : {}),
+    ...(logo !== null ? { logo } : {}),
     ...(siblingSymbols.length > 0 ? { siblingSymbols } : {}),
   }
 }

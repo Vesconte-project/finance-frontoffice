@@ -1915,6 +1915,13 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
+/* After back to top, the page heading that took focus shows the focus ring
+   (HeaderContext focusPageTop), also when the press came from a pointer. */
+[data-returned-focus]:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
 .site-header__context-plate {
   display: inline-flex;
   flex-shrink: 0;
@@ -2025,42 +2032,6 @@ html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-men
    from the field lands on it, the field loses focus and the place unfolds. */
 html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):has([data-header-search] input:focus) .site-header__context[data-away] {
   visibility: visible;
-}
-
-/* REVIEW ONLY (round 4): the "omnibox" direction, ?header=omnibox. The place
-   is written inside the search field, like a browser's address bar; focusing
-   the field replaces it with the query. Deleted with header-variant.ts once the
-   founder chooses. */
-html[data-header-variant='omnibox'].chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):not(:has([data-header-search] input:focus)):has([data-header-context='company'][data-away]) {
-  max-width: 700px;
-}
-html[data-header-variant='omnibox'].chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):not(:has([data-header-search] input:focus)):has([data-header-context='destination'][data-away]) {
-  max-width: 600px;
-}
-html[data-header-variant='omnibox'] .site-header__compact {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: center;
-}
-html[data-header-variant='omnibox'] .site-header__compact > * {
-  grid-area: 1 / 1;
-}
-html[data-header-variant='omnibox'].chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):not(:has([data-header-search] input:focus)) .site-header__context[data-away] {
-  z-index: 1;
-  justify-self: start;
-  max-width: calc(100% - 4.5rem);
-  margin: 0 0 0 30px;
-  padding-inline: 4px;
-  background: none;
-  pointer-events: none;
-}
-html[data-header-variant='omnibox'].chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):not(:has([data-header-search] input:focus)) .site-header__compact-search {
-  flex: none;
-  max-width: none;
-  margin-left: 0;
-}
-html[data-header-variant='omnibox'].chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]):not(:has([data-header-search] input:focus)) .site-header__compact:has([data-header-context][data-away]) .site-header__search-hint-word {
-  visibility: hidden;
 }
 
 /* Where the reader is in the page: a 1px accent line along the bar's foot,
@@ -2464,6 +2435,9 @@ html[data-header-variant='omnibox'].chrome-scrolled .site-header[data-internal] 
     column-gap: 10px;
     min-height: 48px;
     padding-block: 6px;
+  }
+  .site-header__search-field [data-logos] .ticker-search__option {
+    grid-template-columns: 24px var(--ticker-mark-width, 5.25rem) minmax(0, 1fr);
   }
   :is(.site-header__search-field, .dock-search) .ticker-search__trail,
   :is(.site-header__search-field, .dock-search) .ticker-search__source {
@@ -4129,6 +4103,9 @@ html.chrome-scrolled .dock-search {
   --surface: #FFFFFF;
   --surface-soft: color-mix(in srgb, var(--surface) 55%, var(--bg));
   --surface-raised: var(--surface);
+  /* Company logo tile (search rows): a light ground in both themes, so a
+     transparent mark drawn for white paper stays readable on dark panels. */
+  --logo-tile: var(--surface);
   --line: #D3D8DF;
   --line-soft: color-mix(in srgb, var(--line) 65%, var(--bg));
   --line-strong: color-mix(in srgb, var(--line) 72%, var(--text-muted));
@@ -4150,7 +4127,8 @@ html.chrome-scrolled .dock-search {
     --bg: #0F1620;
     --surface: #172130;
     --surface-raised: color-mix(in srgb, var(--surface) 96%, var(--text));
-    --line: #2A3444;
+    --logo-tile: color-mix(in srgb, var(--text) 90%, var(--surface));
+  --line: #2A3444;
     --text: #ECE6DA;
     --text-muted: #A9B0BB;
     --text-body: color-mix(in srgb, var(--text-muted) 85%, var(--text));
@@ -4161,6 +4139,7 @@ html.chrome-scrolled .dock-search {
     --btn-primary-bg: #ECE6DA;
     --btn-primary-fg: #0F1620;
     --network-node: #8B97A8;
+    --logo-tile: color-mix(in srgb, var(--text) 90%, var(--surface));
     color-scheme: dark;
   }
 }
@@ -4411,22 +4390,11 @@ h1, h2, h3, .marketing-logo-type, .auth-page__brand { font-family: var(--font-di
 }
 .ticker-search__venue + .ticker-search__also::before,
 .ticker-search__venue + .ticker-search__source::before,
-.ticker-search__also + .ticker-search__source::before,
-.ticker-search__venue + .ticker-search__signal::before,
-.ticker-search__signal + .ticker-search__also::before,
-.ticker-search__signal + .ticker-search__source::before {
+.ticker-search__also + .ticker-search__source::before {
   content: '·';
   /* Decoration: screen readers do not hear the dot. */
   content: '·' / '';
   margin-inline: 6px;
-}
-/* One cue for a tracked company, at every width: the radar glyph and the word,
-   quiet, in the venue line (round 4; it was a chip louder than the name). */
-.ticker-search__signal {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 4px;
 }
 /* The chips left (readiness, conviction) sit below the name in the hierarchy. */
 .ticker-search__panel .ticker-search__status-chip {
@@ -4437,8 +4405,37 @@ h1, h2, h3, .marketing-logo-type, .auth-page__brand { font-family: var(--font-di
 .ticker-search__panel .ticker-search__option:hover .ticker-search__mark {
   border-color: var(--line-strong);
 }
+/* Company logos (round 4 follow-up, 2026-12-02): a 24 px tile before the
+   plate, only when at least one row on show has a logo, so the plates and the
+   names keep one column each. The logo is ours (stored and served from our
+   origin), decorative (the name is read once) and sits inset on a light tile
+   with a hairline, so transparent and white-on-colour marks both read in either
+   theme. A row without a logo keeps an empty tile: no initial letter. */
+[data-logos] .ticker-search__option {
+  grid-template-columns: 24px var(--ticker-mark-width, 5.75rem) minmax(0, 1fr) auto;
+}
+.ticker-search__logo {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  overflow: hidden;
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  background: var(--logo-tile);
+}
+.ticker-search__logo[data-empty] {
+  background: var(--surface-soft);
+}
+.ticker-search__logo img {
+  display: block;
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
 @media (forced-colors: active) {
-  .ticker-search__mark {
+  .ticker-search__mark,
+  .ticker-search__logo {
     border-color: CanvasText;
   }
 }

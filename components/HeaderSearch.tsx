@@ -5,7 +5,6 @@ import { usePathname } from 'next/navigation'
 import TickerSearchCombobox from '@/components/search/TickerSearchCombobox'
 import HeaderContext from '@/components/header-menu/HeaderContext'
 import { useSearchShortcut, useSearchShortcutLabel } from '@/components/header-menu/useSearchShortcut'
-import { useHeaderVariantSwitch } from '@/components/header-menu/header-variant'
 import { useSearchBackdrop } from '@/components/header-menu/useSearchBackdrop'
 import { ATLAS_ROUTE, announceAtlasPick } from '@/lib/atlas-ticker-pick'
 
@@ -49,7 +48,6 @@ export default function HeaderSearch({
     () => false,
   )
   useSearchShortcut(compactHeader)
-  useHeaderVariantSwitch()
   // The open panel takes the header's backdrop, as an open menu does.
   const [panelOpen, setPanelOpen] = useState(false)
   useSearchBackdrop(compactHeader && panelOpen)

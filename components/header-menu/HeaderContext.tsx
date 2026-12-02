@@ -12,7 +12,6 @@ import { allStockResearchItems, stockResearchKeyFromPath } from '@/components/st
 import { useIndexedTicker } from '@/components/search/TickerSearchCombobox'
 import { tickerEntityDisplayName } from '@/lib/ticker-search'
 import { tickerMark } from '@/lib/ticker-mark'
-import { useHeaderVariant } from '@/components/header-menu/header-variant'
 import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
 
 type Place =
@@ -104,7 +103,11 @@ function focusPageTop() {
   const target = pageHeading() ?? document.querySelector<HTMLElement>('main')
   if (!target) return
   if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1')
-  target.focus({ preventScroll: true })
+  // A press with the pointer does not make programmatic focus "visible", so the
+  // heading is marked until focus leaves it: the reader sees where they landed.
+  target.setAttribute('data-returned-focus', '')
+  target.addEventListener('blur', () => target.removeAttribute('data-returned-focus'), { once: true })
+  target.focus({ preventScroll: true, focusVisible: true } as FocusOptions)
 }
 
 /**
@@ -117,9 +120,6 @@ export default function HeaderContext() {
   const pathname = usePathname()
   const place = useMemo(() => placeFor(pathname), [pathname])
   const entry = useIndexedTicker(place?.kind === 'company' ? place.symbol : null)
-  // Review only: in the omnibox direction the place is written inside the
-  // search field, which takes the press, so it is a label, not a button.
-  const omnibox = useHeaderVariant() === 'omnibox'
   const { runtime, reducedMotion } = useScrollRuntime()
   const away = useHeadingAway(pathname)
   const backToTop = () => {
@@ -127,37 +127,37 @@ export default function HeaderContext() {
     focusPageTop()
   }
   if (!place) return null
-  const Element = omnibox ? 'span' : 'button'
-  const interactive = omnibox
-    ? { 'aria-hidden': true as const }
-    : { type: 'button' as const, onClick: backToTop, title: 'Back to top' }
 
   if (place.kind === 'destination') {
     return (
-      <Element
-        {...interactive}
+      <button
+        type="button"
+        onClick={backToTop}
+        title="Back to top"
         data-header-context="destination"
         data-away={away ? '' : undefined}
         className="site-header__context"
-        aria-label={omnibox ? undefined : `${place.label}, back to top`}
+        aria-label={`${place.label}, back to top`}
       >
         <span className="site-header__context-glyph">
           <HeaderMenuGlyph name={place.glyph} />
         </span>
         <span className="site-header__context-name">{place.label}</span>
-      </Element>
+      </button>
     )
   }
 
   const mark = tickerMark(place.symbol, entry?.exchange ?? null)
   const name = entry ? tickerEntityDisplayName(entry) : null
   return (
-    <Element
-      {...interactive}
+    <button
+      type="button"
+      onClick={backToTop}
+      title="Back to top"
       data-header-context="company"
       data-away={away ? '' : undefined}
       className="site-header__context"
-      aria-label={omnibox ? undefined : `${name ?? place.symbol}, ${place.tab}, back to top`}
+      aria-label={`${name ?? place.symbol}, ${place.tab}, back to top`}
     >
       <span className="site-header__context-plate numeric-tabular" aria-hidden="true">
         <span className="ticker-search__mark-code">{mark.code}</span>
@@ -165,6 +165,6 @@ export default function HeaderContext() {
       </span>
       {name ? <span className="site-header__context-name">{name}</span> : null}
       <span className="site-header__context-tab">{place.tab}</span>
-    </Element>
+    </button>
   )
 }

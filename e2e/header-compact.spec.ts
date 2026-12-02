@@ -1,3 +1,5 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 
 /* The compact (scrolled) header: where the reader is, a readable search with
@@ -17,10 +19,21 @@ const INDEX = {
   ],
 }
 
-async function withIndex(page: Page) {
+async function withIndex(page: Page, index: typeof INDEX = INDEX) {
   await page.route('**/api/tickers/index', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(INDEX) }),
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(index) }),
   )
+}
+
+/* Synthetic marks drawn for QA (e2e/fixtures/logos), served as if from our
+   own /logos/ path; any request to another origin for an image is recorded. */
+const LOGOS = path.join(process.cwd(), 'e2e', 'fixtures', 'logos')
+async function withLogos(page: Page) {
+  await page.route('**/logos/*.svg', (route) => {
+    const file = path.join(LOGOS, path.basename(new URL(route.request().url()).pathname))
+    if (!fs.existsSync(file)) return route.fulfill({ status: 404, body: '' })
+    return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: fs.readFileSync(file) })
+  })
 }
 
 /* Lenis eases a wheel turn over several frames: wait until the page has moved
@@ -116,6 +129,8 @@ test.describe('compact header', () => {
     await page.keyboard.press('Enter')
     await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 5000 }).toBeLessThan(5)
     await expect(page.locator('main h1')).toBeFocused()
+    // The heading that took focus shows the ring (C5).
+    await expect(page.locator('main h1')).toHaveCSS('outline-style', 'solid')
   })
 
   test('a company picked from the compact search opens at its top', async ({ page }) => {
@@ -211,7 +226,7 @@ test.describe('compact header', () => {
     expect(new Set(lefts).size).toBe(1)
   })
 
-  test('phone: a tracked company says so once, in its venue line, recent rows too', async ({ page }) => {
+  test('phone: a row says nothing about tracking, recent rows included', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.addInitScript(() => {
       try {
@@ -224,9 +239,61 @@ test.describe('compact header', () => {
     await page.locator('.site-header__search-trigger').click()
     const row = page.getByRole('option', { name: /QANV-B\.CO/ }).first()
     await expect(row).toBeVisible()
-    await expect(row.locator('.ticker-search__signal')).toBeVisible()
-    await expect(row.locator('.ticker-search__signal')).toHaveText('Tracked')
+    // The index marks this row hasSignals: no "Tracked" word, glyph or chip (founder, 2026-12-02).
+    await expect(row).not.toContainText('Tracked')
     await expect(row.locator('.ticker-search__status-chip')).toHaveCount(0)
+  })
+
+  test('logos: ours only, decorative, and an empty tile where a company has none', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const withMarks = {
+      ...INDEX,
+      items: INDEX.items.map((item) =>
+        item.symbol === 'QAM' ? { ...item, logo: '/logos/qa-micro.svg' }
+          : item.symbol === 'QANV-B.CO' ? { ...item, logo: '/logos/qa-nordic.svg' }
+            : item.symbol === 'QAK' ? { ...item, logo: 'https://img.example.com/qak.png' }
+              : item.symbol === 'QAMP' ? { ...item, logo: '/logos/missing.svg' }
+                : item,
+      ),
+    }
+    const foreign: string[] = []
+    page.on('request', (request) => {
+      const url = new URL(request.url())
+      if (request.resourceType() === 'image' && url.origin !== new URL(page.url() || 'http://localhost').origin) foreign.push(url.href)
+    })
+    await withIndex(page, withMarks)
+    await withLogos(page)
+    await page.goto('/picks/weekly', { waitUntil: 'networkidle' })
+    await scrollIntoCompact(page)
+    await page.locator('[data-header-search] input').click()
+    await page.keyboard.type('qa')
+    const nordic = page.getByRole('option', { name: /QANV-B\.CO/ })
+    await expect(nordic.locator('.ticker-search__logo img')).toHaveJSProperty('complete', true)
+    expect(await nordic.locator('.ticker-search__logo img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+    // Decorative: the option's name is the symbol and the name, read once.
+    await expect(nordic.locator('.ticker-search__logo')).toHaveAttribute('aria-hidden', 'true')
+    await expect(nordic.locator('.ticker-search__logo img')).toHaveAttribute('alt', '')
+    // A third-party URL from the index is never loaded; a missing file falls back.
+    await expect(page.getByRole('option', { name: /QAK/ }).locator('.ticker-search__logo[data-empty]')).toHaveCount(1)
+    await expect(page.getByRole('option', { name: /QAMP/ }).locator('.ticker-search__logo[data-empty]')).toHaveCount(1)
+    await expect(page.getByRole('option', { name: /QAZ\.XX/ }).locator('.ticker-search__logo[data-empty]')).toHaveCount(1)
+    expect(foreign).toEqual([])
+    // Plates and names still line up in one column each.
+    const lefts = await page.getByRole('option').locator('.ticker-search__name').evaluateAll((nodes) =>
+      nodes.map((node) => Math.round(node.getBoundingClientRect().left)),
+    )
+    expect(new Set(lefts).size).toBe(1)
+  })
+
+  test('no logo on show: rows keep the plate first, with no empty tiles', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await withIndex(page)
+    await page.goto('/picks/weekly', { waitUntil: 'networkidle' })
+    await scrollIntoCompact(page)
+    await page.locator('[data-header-search] input').click()
+    await page.keyboard.type('qa')
+    await expect(page.getByRole('option').first()).toBeVisible()
+    await expect(page.locator('.ticker-search__logo')).toHaveCount(0)
   })
 
   for (const width of [320, 360, 375, 390]) {
