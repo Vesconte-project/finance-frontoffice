@@ -8,6 +8,7 @@ export const MISSING_REASON = {
   notReported: 'Not reported',
   notCalculated: 'Not calculated',
   notKnown: 'Not known',
+  notTracked: 'Not tracked',
 } as const
 
 export type MissingReason = (typeof MISSING_REASON)[keyof typeof MISSING_REASON] | (string & {})

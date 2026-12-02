@@ -249,7 +249,7 @@ export function tickerSummaryFixture(ticker) {
       institutionsFraction: ticker === 'QAM' ? null : .9,
       insidersFraction: ticker === 'QAM' ? 0 : .2,
     } : null,
-    earningsModelInputs: ticker==='QA30'?{
+    earningsModelInputs: ticker==='QA30'||ticker==='QASUSP'?{
       version:'earnings_model_inputs.v1',symbol:ticker,source:'yahoo_finance',currency:'USD',eps:2,
       epsBasis:'provider_trailing_eps',observedAt:modelCaptureTime().toISOString(),
       price:fixture.price,priceDate:modelCaptureTime().toISOString().slice(0,10),priceBasis:'raw',
@@ -666,6 +666,9 @@ export function tickerMarketMetricsFixture(ticker, metric) {
   const plans = {
     QAS: { trailing_pe: { weeks: 156, base: 24, swing: 6 }, price_to_sales: { weeks: 10, base: 6.4, swing: 0.6 }, price_to_free_cash_flow: { weeks:1,base:30,swing:0 }, enterprise_value_to_ebitda: { weeks:1,base:20,swing:0 } },
     QAM: { trailing_pe: { weeks: 10, base: 31, swing: 4 } },
+    // Paused and not-tracked listings: multiples that stop at the last session (2026-09-23; ENDED_LAST_SESSION).
+    QASUSP: { trailing_pe: { weeks: 60, base: 22, swing: 3, end: Date.UTC(2026, 8, 23) } },
+    QAENDED: { trailing_pe: { weeks: 60, base: 14, swing: 2, end: Date.parse(`${ENDED_LAST_SESSION}T00:00:00Z`) } },
   }
   const plan = plans[ticker]?.[metric]
   const rows = []
@@ -675,7 +678,7 @@ export function tickerMarketMetricsFixture(ticker, metric) {
   }
   if (plan) {
     for (let week = 0; week < plan.weeks; week += 1) {
-      const date = new Date(LAST_DATE - week * 7 * DAY_MS).toISOString().slice(0, 10)
+      const date = new Date((plan.end ?? LAST_DATE) - week * 7 * DAY_MS).toISOString().slice(0, 10)
       const value = Number((plan.base + plan.swing * Math.sin(week / 9) + (week % 5) * 0.15).toFixed(2))
       rows.push({
         symbol: ticker, metric, value, currency: null, observationDate: date,

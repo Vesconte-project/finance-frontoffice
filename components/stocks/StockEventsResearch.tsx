@@ -10,7 +10,10 @@ import { eventDetails } from '@/lib/event-details'
 import { describeFiling } from '@/lib/filing-labels'
 import { formatCompactMoney } from '@/lib/currency'
 import BeingBuilt from '@/components/stocks/research/BeingBuilt'
-import ResearchChapter from '@/components/stocks/research/ResearchChapter'
+import ResearchChapter, { LastReported } from '@/components/stocks/research/ResearchChapter'
+import MissingValue from '@/components/ui/MissingValue'
+import { MISSING_REASON } from '@/lib/missing-value'
+import { lifecycleView, showsLastSession } from '@/lib/listing-lifecycle'
 import EventTimeline from '@/components/stocks/events/EventTimeline'
 import EarningsAgainstEstimate from '@/components/stocks/events/EarningsAgainstEstimate'
 import FilingsList, { type Filing } from '@/components/stocks/events/FilingsList'
@@ -131,6 +134,10 @@ export default function StockEventsResearch({
     }))
 
   const history = normalizeEarningsHistory(data.summary.earningsHistory).rows
+  const lifecycle = lifecycleView(data.summary)
+  // Where a paused or not-tracked listing's events stop: its latest reported results or past event.
+  const lastReported = [...history.map((row) => row.earningsDate.slice(0, 10)), ...past.map((event) => event.date)]
+    .filter((day) => day <= today).sort().at(-1) ?? null
   const details = eventDetails([...past, ...scheduled], {
     today,
     earnings: history,
@@ -173,6 +180,8 @@ export default function StockEventsResearch({
             </dl>
           ) : isFund && next ? <p className={styles.weekday}>{readableTitle(next.row.title)}</p> : null}
         </>
+      ) : lifecycle.state === 'ended' ? (
+        <p className={styles.weekday}><MissingValue reason={MISSING_REASON.notTracked} subject={`Next ${isFund ? 'fund event' : 'earnings'}`} variant="label" /></p>
       ) : (
         <BeingBuilt size="inline">The date of {data.ticker}’s next {isFund ? 'fund event' : 'results'} is being added.</BeingBuilt>
       )}
@@ -182,6 +191,7 @@ export default function StockEventsResearch({
   return (
     // No page header: the tab above already says Events.
     <ResearchViewShell title={isFund ? 'Fund Events' : 'Earnings & Events'} showHeader={false}>
+      {showsLastSession(lifecycle) ? <LastReported date={lastReported} /> : null}
       <div className={styles.page} data-events-research="">
         <ResearchChapter
           id="timeline"

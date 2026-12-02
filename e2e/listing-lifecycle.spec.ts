@@ -230,3 +230,37 @@ test('a listing reinstated after a long suspension is not read as newly listed',
   await expect(range.getByRole('radio')).toHaveCount(9)
   await expect(page.locator('[data-chart-facts]')).not.toContainText('Prices since')
 })
+
+// A paused or not-tracked listing shows the last session's figures, never "today" (FV-22):
+// Valuation says "last session", Financials and Events end on a month-first "Last reported" day,
+// and a not-tracked listing's Next earnings is a missing value, not a feature being built.
+for (const ticker of ['QASUSP', 'QAENDED']) {
+  test(`${ticker} Valuation, Financials and Events read as the last session, not as current`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(`/stocks/${ticker}/valuation`)
+    await expect(page.locator('[data-valuation]')).toBeVisible()
+    const valuation = (await page.locator('[data-valuation]').innerText()).toLowerCase()
+    expect(valuation).not.toMatch(/\btoday\b|today’s|today's/)
+    await expect(page.locator('[data-lead-stat]').first()).toContainText(/P\/E at the last session · [A-Z][a-z]{2} \d{1,2}, 20\d\d/)
+    await expect(page.locator('[data-valuation]')).toContainText(/at the last session/)
+    expect(await page.locator('main').innerText()).not.toMatch(/\b20\d\d-\d\d-\d\d\b/)
+    if (ticker === 'QASUSP') {
+      const block = page.locator('#price-assumes')
+      await block.getByRole('spinbutton', { name: 'Annual earnings per share growth', exact: true }).fill('10')
+      await block.getByRole('spinbutton', { name: 'Future P/E', exact: true }).fill('20')
+      await block.getByRole('spinbutton', { name: 'Return you require per year', exact: true }).fill('10')
+      await block.getByRole('spinbutton', { name: 'Years from now', exact: true }).fill('5')
+      await expect(block).toContainText('Scenario value at the last session · 5 years')
+      await expect(block).not.toContainText(/\btoday\b/i)
+    }
+    for (const tab of ['financials', 'events']) {
+      await page.goto(`/stocks/${ticker}/${tab}`)
+      await expect(page.locator('[data-last-reported]')).toHaveText(/^Last reported [A-Z][a-z]{2} \d{1,2}, 20\d\d$/)
+    }
+    if (ticker === 'QAENDED') {
+      const next = page.locator('#next-event')
+      await expect(next.locator('[data-missing-value]')).toContainText('Not tracked')
+      await expect(next.locator('[data-being-built]')).toHaveCount(0)
+    }
+  })
+}

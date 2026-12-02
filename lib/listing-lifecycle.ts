@@ -55,6 +55,11 @@ export type ListingMark =
   | { kind: 'paused'; since: string }
   | { kind: 'ended'; lastSession: string | null }
 
+/** Paused or not tracked: every figure on the page is from the last session, none is current (FV-22). */
+export function showsLastSession(view: LifecycleView): boolean {
+  return view.state === 'suspended' || view.state === 'ended'
+}
+
 export function listingMark(view: LifecycleView, lastSession: string | null): ListingMark | null {
   if (view.state === 'suspended') return { kind: 'paused', since: view.since }
   if (view.state === 'ended') return { kind: 'ended', lastSession }
