@@ -37,12 +37,17 @@ async function overflow(page: Page) {
   return page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
 }
 
-test('a thesis is one page: one tab row, a path, its blocks in order, and no check count anywhere', async ({ page }) => {
+test('a thesis is one page: no tab row, a path, one primary action, its blocks in order, and no check count anywhere', async ({ page }) => {
   await preview(page, 'thesis=full')
   await openThesis(page, /Quiet, low-volatility/)
-  // The Lab bar is the only tab row; the thesis has a path, not a second row of tabs.
+  // No tab row for one collection and none of its own; the thesis has a path (FV-29).
   await expect(page.getByRole('navigation', { name: 'Thesis sections' })).toHaveCount(0)
-  await expect(page.getByRole('navigation', { name: 'Model Lab' })).toHaveCount(1)
+  await expect(page.getByRole('navigation', { name: 'Model Lab' })).toHaveCount(0)
+  // Test again is the one primary action; New thesis lives on the Lab home.
+  await expect(page.getByRole('link', { name: 'New thesis' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Test again' })).toBeVisible()
+  // The detail switch heads the block it changes.
+  await expect(page.getByRole('region', { name: 'Latest run' }).getByRole('radiogroup', { name: 'Detail' })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Path' }).getByRole('link', { name: 'Theses' })).toHaveAttribute('href', '/lab')
   const headings = await page.getByRole('heading', { level: 2 }).allTextContents()
   const order = ['Latest run', 'Runs', 'Your notes'].map((h) => headings.findIndex((t) => t.startsWith(h)))
@@ -78,6 +83,8 @@ test('latest run: a set is never reduced to one variant; it opens on its run', a
   const block = page.getByRole('region', { name: 'Latest run' })
   await expect(block.locator('[data-evidence-set]')).toContainText('Set of 27 variants')
   await expect(block.getByRole('img', { name: /Growth of the thesis/ })).toHaveCount(0)
+  // A set reads no depth, so its block has no detail switch.
+  await expect(block.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
   await block.getByRole('link', { name: 'Open the set' }).click()
   await expect(page).toHaveURL(/\/lab\/runs\/[0-9a-f-]{36}$/)
   await expect(page.getByRole('heading', { name: /^Run( of .+)?$/, level: 1 })).toBeVisible()
@@ -144,6 +151,7 @@ test('a set run: no colour for magnitude, the best against its neighbours, numbe
   await expect(page.getByRole('heading', { name: /^Run( of .+)?$/, level: 1 })).toBeVisible()
   await expect(page.locator('[data-run-kind]')).toContainText('Set of 27 variants')
   await expect(page.locator('[data-run-kind]')).toContainText('Price return')
+  await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
   const cells = page.getByRole('table').getByRole('button')
   await expect(cells).toHaveCount(9)
   // The cells carry their value in text and a bar from zero; none is shaded by its size.
@@ -174,7 +182,10 @@ test('a single run opens at the same kind of address, with its path back to the 
   await expect(page.locator('[data-run-index]')).toContainText(/run \d+ of \d+ on this thesis/)
   const path = page.getByRole('navigation', { name: 'Path' })
   await expect(path.getByRole('link', { name: /Quiet, low-volatility/ })).toHaveAttribute('href', /^\/lab\/theses\//)
-  await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link', { name: 'Theses' })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('navigation', { name: 'Model Lab' })).toHaveCount(0)
+  // A single run's outcome reads the depth: the switch is in its header, without Full for a reader.
+  const detail = page.getByRole('region', { name: 'Outcome' }).getByRole('radiogroup', { name: 'Detail' })
+  await expect(detail.getByRole('radio')).toHaveText(['Guided', 'Advanced'])
 })
 
 async function startRun(page: Page) {

@@ -275,7 +275,7 @@ test.describe('the inbox', () => {
     await expect(unread).toHaveText(count ?? '')
   })
 
-  test('marking read updates the count and the rows; the Lab bar has no Alerts item', async ({ page }) => {
+  test('marking read updates the count and the rows; no Lab tab row here', async ({ page }) => {
     await page.goto('/alerts')
     const unread = page.getByRole('definition').first()
     const before = Number(await unread.textContent())
@@ -291,7 +291,7 @@ test.describe('the inbox', () => {
     await expect(page.getByRole('button', { name: 'Mark all read' })).toBeDisabled()
     await expect(page.getByRole('heading', { name: 'Alerts', level: 1 })).toBeFocused()
     await expect(page.getByRole('button', { name: 'Mark read' })).toHaveCount(0)
-    // Alerts is a site place: no Lab bar here, and the account menu is the way in.
+    // Alerts is a site place: no Lab tab row here, and the account menu is the way in.
     await expect(page.getByRole('navigation', { name: 'Model Lab' })).toHaveCount(0)
   })
 

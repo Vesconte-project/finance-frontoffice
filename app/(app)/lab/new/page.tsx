@@ -1,3 +1,4 @@
+import Allowance from '@/components/model-lab/Allowance'
 import Composer, { type ComposerInitial } from '@/components/model-lab/Composer'
 import Problem from '@/components/model-lab/Problem'
 import { labContext, load } from '@/lib/model-lab/context'
@@ -42,5 +43,5 @@ export default async function NewTestPage({ searchParams }: { searchParams: Prom
     initial = { ...initial, sentence, assets, thesisId, mode: query.edit === '1' ? 'edit' : 'again' }
   }
 
-  return <Composer initial={initial} depth={depth} isAdmin={viewer.role === 'admin'} />
+  return <Composer initial={initial} depth={depth} isAdmin={viewer.role === 'admin'} allowance={<Allowance viewer={viewer} />} />
 }

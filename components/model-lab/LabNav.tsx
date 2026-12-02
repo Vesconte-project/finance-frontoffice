@@ -2,27 +2,23 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { LAB_BASE, LAB_NAV, labHref } from '@/lib/model-lab/ia'
+import { offersChoice } from '@/lib/choice'
+import { labNavItems } from '@/lib/model-lab/ia'
 import { cn } from '@/lib/utils'
 
-type NavItem = { href: string; label: string; match: (path: string) => boolean }
-
 /**
- * The Lab's one tab row: its collections, nothing else (IA 2.2). Only collections
- * with a backend are listed (plan decision 8): Theses, and Review for admins. Alerts
- * is a site place and New thesis is an action, so neither is a tab. Objects (a
- * thesis, a run) have a path and a single page, never a second row of tabs.
+ * The Lab's tab row: its collections, nothing else (IA 2.2). It renders only when
+ * there is a choice (design-system.md, "Navigation"; FV-29): today that is admins,
+ * with Theses · Review. Everyone else sees no tab row; the page title says where
+ * they are. Alerts is a site place and New thesis an action, so neither is a tab,
+ * and the detail switch sits on the blocks it changes, never here.
  */
 export default function LabNav({ admin }: { admin: boolean }) {
   const path = usePathname() ?? ''
-  const review = labHref.review()
-  const items: NavItem[] = [
-    // Panels are not a collection in the bar yet (decision 8), so no tab is lit on them (critic F6).
-    { href: labHref.home(), label: LAB_NAV.theses, match: (p) => (p === LAB_BASE || p.startsWith(`${LAB_BASE}/`)) && !p.startsWith(review) && !p.startsWith(labHref.panels()) },
-    ...(admin ? [{ href: review, label: LAB_NAV.review, match: (p: string) => p.startsWith(review) }] : []),
-  ]
+  const items = labNavItems(admin)
+  if (!offersChoice(items)) return null
   return (
-    <nav aria-label="Model Lab" className="flex items-center gap-4 overflow-x-auto sm:gap-5 whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <nav aria-label="Model Lab" className="mb-6 flex items-center gap-4 overflow-x-auto whitespace-nowrap border-b border-[var(--line)] sm:gap-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {items.map((item) => {
         const active = item.match(path)
         return (
@@ -31,7 +27,7 @@ export default function LabNav({ admin }: { admin: boolean }) {
             href={item.href}
             aria-current={active ? 'page' : undefined}
             className={cn(
-              'inline-flex h-11 items-center border-b-2 text-label-sm transition-colors focus-visible:outline-2 focus-visible:outline-[var(--accent)]',
+              '-mb-px inline-flex h-11 items-center border-b-2 text-label-sm transition-colors focus-visible:outline-2 focus-visible:outline-[var(--accent)]',
               active ? 'border-[var(--color-accent)] font-semibold text-content-primary' : 'border-transparent text-content-secondary hover:text-content-primary'
             )}
           >

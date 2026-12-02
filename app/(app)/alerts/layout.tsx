@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic'
 
 /**
  * The site inbox's frame. Alerts are a site place reached from the account menu
- * (IA 2.5), so there is no Lab bar here: the site header is the only navigation.
+ * (IA 2.5), so there is no Lab tab row here: the site header is the only navigation.
  * The alerts are the Model Lab's, so the page reads the same viewer.
  */
 export default async function AlertsLayout({ children }: { children: React.ReactNode }) {

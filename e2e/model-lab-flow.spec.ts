@@ -28,17 +28,24 @@ async function preview(page: Page, state: string, depth?: string) {
   await page.context().addCookies(cookies)
 }
 
-test('the home lists theses and opens one with its latest run', async ({ page }) => {
+test('the home lists theses and opens one; the detail switch on its latest run adds figures', async ({ page }) => {
   await page.goto('/lab')
   await expect(page.getByRole('heading', { name: 'Your theses', level: 1 })).toBeVisible()
-  const depth = page.getByRole('radiogroup', { name: 'How much detail' })
-  await expect(depth.locator('[data-segmented-drop]')).toBeVisible()
-  await depth.getByRole('radio', { name: 'Guided' }).press('ArrowRight')
-  await expect(depth.getByRole('radio', { name: 'Advanced' })).toBeChecked()
   // A thesis from the list, not an alert that links to one.
   await page.getByRole('region', { name: 'Theses', exact: true }).locator('a[href^="/lab/theses/"]').first().click()
-  await expect(page.getByRole('heading', { name: 'Latest run' })).toBeVisible()
+  const latest = page.getByRole('region', { name: 'Latest run' })
+  await expect(latest).toBeVisible()
   await expect(page.getByText('Not a forecast', { exact: false }).first()).toBeVisible()
+  // The switch sits in the header of the block it changes (FV-29), and is remembered.
+  const detail = latest.getByRole('radiogroup', { name: 'Detail' })
+  await expect(detail.locator('[data-segmented-drop]')).toBeVisible()
+  await expect(detail.getByRole('radio')).toHaveText(['Guided', 'Advanced'])
+  await expect(latest.getByText('Sharpe', { exact: true })).toHaveCount(0)
+  await detail.getByRole('radio', { name: 'Guided' }).press('ArrowRight')
+  await expect(detail.getByRole('radio', { name: 'Advanced' })).toBeChecked()
+  await expect(latest.getByText('Sharpe', { exact: true })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('region', { name: 'Latest run' }).getByRole('radio', { name: 'Advanced' })).toBeChecked()
 })
 
 test('a first test goes from the composer to the run and on to its results and its thesis', async ({ page }) => {
@@ -190,6 +197,8 @@ test('panels list, build and open as one page with its blocks in order', async (
   await create.click()
   await expect(page).toHaveURL(/\/lab\/panels\/[0-9a-f-]{36}/, { timeout: 30_000 })
   await expect(page.getByRole('heading', { name: 'E2E panel', level: 1 })).toBeVisible()
+  // Depth changes nothing a customer sees on a panel, so there is no switch here.
+  await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
   // No tab row: the former tabs are blocks, and "Alerts" is not one of them.
   await expect(page.locator('[href*="?tab="]')).toHaveCount(0)
   const headings = await page.getByRole('heading', { level: 2 }).allTextContents()

@@ -16,7 +16,6 @@ const phase = process.env.CAPTURE_PHASE === 'before' ? 'before' : 'after'
 const out = join(process.env.CAPTURE_DIR || 'test-results/model-lab-ia-capture', phase)
 const before = phase === 'before'
 const LAB = before ? '/models' : '/lab'
-const ALERTS = before ? '/models/alerts' : '/alerts'
 const REVIEW = before ? '/models/admin' : '/lab/review'
 const THESIS = `${LAB}/theses/${fixtureId('thesis:quiet')}`
 const SET = `${before ? '/models/tests' : '/lab/runs'}/${fixtureId('results:set-1')}`

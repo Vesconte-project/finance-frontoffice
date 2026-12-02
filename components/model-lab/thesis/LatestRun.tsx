@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { ArrowRight, Layers } from 'lucide-react'
+import DepthSwitch from '../DepthSwitch'
 import EquityChart from '../EquityChart'
 import { Term } from '../Glossary'
 import { signed } from '../ui'
@@ -17,15 +18,16 @@ import { cn } from '@/lib/utils'
 /** A percent value as served (+12.4 means +12.4%), signed with the true minus. */
 const percent = (x: number) => `${signed(x)}%`
 
-type Props = Readonly<{ thesisId: string; evidence: ThesisEvidence; depth: Depth; latest: TestSummary | null }>
+type Props = Readonly<{ thesisId: string; evidence: ThesisEvidence; depth: Depth; admin: boolean; latest: TestSummary | null }>
 
 /**
  * The thesis's latest finished run, as the platform reads it (finance-backend PR
  * #129): the owner's latest completed test, named by its id so the run opens. A set
  * is never reduced to one variant here; its numbers stay on the run page. Checks are
- * not built, so none is drawn and none is counted.
+ * not built, so none is drawn and none is counted. The detail switch sits in this
+ * block's header, beside what it changes (FV-29); a set reads no depth, so it has none.
  */
-export default function LatestRun({ thesisId, evidence: e, depth, latest }: Props) {
+export default function LatestRun({ thesisId, evidence: e, depth, admin, latest }: Props) {
   const status = e.status === 'available' && !e.performance && e.unavailable.performance === 'test_is_a_set' ? 'test_is_a_set' : e.status
   const runHref = e.testId ? labHref.run(e.testId) : null
 
@@ -73,7 +75,14 @@ export default function LatestRun({ thesisId, evidence: e, depth, latest }: Prop
 
   const perf = e.performance
   return (
-    <Block aside={open}>
+    <Block
+      aside={
+        <>
+          {perf ? <DepthSwitch depth={depth} lab={admin} /> : null}
+          {open}
+        </>
+      }
+    >
       <div className="space-y-6">
         {perf ? <RunOutcome perf={perf} depth={depth} /> : <MissingValue variant="label" reason={reasonWord(e.unavailable.performance)} detail={reasonText(e.unavailable.performance)} subject="Results" />}
         {e.contributions.length ? <Contributions rows={e.contributions} /> : null}
@@ -86,9 +95,9 @@ export default function LatestRun({ thesisId, evidence: e, depth, latest }: Prop
 function Block({ aside, children }: { aside: React.ReactNode; children: React.ReactNode }) {
   return (
     <section aria-labelledby="latest-run-heading" className="overflow-hidden rounded-md border border-[var(--line)] bg-[var(--surface)]">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--line)] px-5 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--line)] px-5 py-3">
         <h2 id="latest-run-heading" className="text-card-title text-content-primary">Latest {RUN.one}</h2>
-        {aside}
+        {aside ? <div className="flex flex-wrap items-center gap-x-5 gap-y-2">{aside}</div> : null}
       </div>
       <div className="p-5">{children}</div>
     </section>

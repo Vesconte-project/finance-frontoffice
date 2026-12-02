@@ -1,3 +1,4 @@
+import DepthSwitch from '@/components/model-lab/DepthSwitch'
 import Problem from '@/components/model-lab/Problem'
 import LabPath from '@/components/model-lab/LabPath'
 import { ExpiredResults, ResultsNotShown } from '@/components/model-lab/ResultStates'
@@ -27,7 +28,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
   const { id } = await params
   const back = { href: labHref.home(), label: 'All theses' }
   if (!isUuid(id)) return <Problem error={new ModelLabError('not-found')} back={back} />
-  const { source, depth } = await labContext()
+  const { source, depth, viewer } = await labContext()
   const results = await load(() => source.getTestResults(id))
 
   if (!results.ok) {
@@ -69,7 +70,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
           {at >= 0 ? <span data-run-index="">· {`${RUN.one} ${runs.length - at} of ${runs.length} on this thesis`}</span> : null}
         </p>
       </header>
-      {r.status === 'expired' ? <ExpiredResults results={r} /> : single ? <SingleRun results={r} variant={single} depth={depth} /> : <SetResults results={r} />}
+      {r.status === 'expired' ? <ExpiredResults results={r} /> : single ? <SingleRun results={r} variant={single} depth={depth} admin={viewer.role === 'admin'} /> : <SetResults results={r} />}
       <PastDataNote />
     </div>
   )
@@ -106,14 +107,16 @@ function outcomeOf(r: TestResults, v: Variant): EvidencePerformance {
 
 /**
  * A single run: one variant, so no set view (no strip, no neighbours, no median). Its
- * outcome in the same blocks as the thesis's latest run, then what it cost.
+ * outcome in the same blocks as the thesis's latest run, with the detail switch in
+ * the outcome's header (FV-29), then what it cost. A set reads no depth: no switch.
  */
-function SingleRun({ results, variant, depth }: { results: TestResults; variant: Variant; depth: Depth }) {
+function SingleRun({ results, variant, depth, admin }: { results: TestResults; variant: Variant; depth: Depth; admin: boolean }) {
   return (
     <div className="space-y-5" data-single-run="">
       <section aria-labelledby="outcome-heading" className="overflow-hidden rounded-md border border-[var(--line)] bg-[var(--surface)]">
-        <div className="border-b border-[var(--line)] px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--line)] px-5 py-3">
           <h2 id="outcome-heading" className="text-card-title text-content-primary">Outcome</h2>
+          <DepthSwitch depth={depth} lab={admin} />
         </div>
         <div className="p-5">
           <RunOutcome perf={outcomeOf(results, variant)} depth={depth} omit={['worstFall', 'benchmarkReturn']} />

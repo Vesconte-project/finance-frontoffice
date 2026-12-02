@@ -2,6 +2,7 @@ import AlertsTab from '@/components/model-lab/panel/AlertsTab'
 import EvidenceTab from '@/components/model-lab/panel/EvidenceTab'
 import ModelsTab from '@/components/model-lab/panel/ModelsTab'
 import TodayTab from '@/components/model-lab/panel/TodayTab'
+import DepthSwitch from '@/components/model-lab/DepthSwitch'
 import LabPath from '@/components/model-lab/LabPath'
 import PipelineSteps from '@/components/model-lab/PipelineSteps'
 import Problem from '@/components/model-lab/Problem'
@@ -15,11 +16,14 @@ export const dynamic = 'force-dynamic'
 
 const BACK = { href: labHref.panels(), label: 'All panels' }
 
-/** One block of the panel page, in its fixed place, with its own heading. */
-function Block({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+/** One block of the panel page, in its fixed place, with its own heading and an optional control beside it. */
+function Block({ id, title, aside, children }: { id: string; title: string; aside?: React.ReactNode; children?: React.ReactNode }) {
   return (
     <section id={id} aria-labelledby={`${id}-heading`} className="scroll-mt-24 space-y-3">
-      <h2 id={`${id}-heading`} className="text-section-title text-content-primary">{title}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h2 id={`${id}-heading`} className="text-section-title text-content-primary">{title}</h2>
+        {aside}
+      </div>
       {children}
     </section>
   )
@@ -27,9 +31,10 @@ function Block({ id, title, children }: { id: string; title: string; children: R
 
 /**
  * A panel is one scrolling page (IA 2.6): flags today, members and rule, the replay's
- * evidence, then its schedule and triggers, and at Full depth how it was calculated.
+ * evidence, then its schedule and triggers, and for admins how it was calculated:
+ * the block's header holds the detail switch (FV-29) and its steps show at Full.
  * The blocks are the former tabs' contents as built (the panels unit owns them); the
- * page only puts them in order. Panels are not in the Lab bar until they have a
+ * page only puts them in order. Panels are not in the tab row until they have a
  * backend (plan decision 8).
  */
 export default async function PanelPage({ params }: { params: Promise<{ id: string }> }) {
@@ -39,7 +44,8 @@ export default async function PanelPage({ params }: { params: Promise<{ id: stri
   const panel = await load(() => source.getPanel(id))
   if (!panel.ok) return <Problem error={panel.error} back={BACK} />
 
-  const lineage = depth === 'lab' && viewer.role === 'admin'
+  const admin = viewer.role === 'admin'
+  const lineage = depth === 'lab' && admin
   const [today, evidence, alerts, view] = await Promise.all([
     load(() => source.panelToday(id)),
     load(() => source.panelEvidence(id)),
@@ -69,9 +75,9 @@ export default async function PanelPage({ params }: { params: Promise<{ id: stri
       <Block id="schedule" title="Schedule and triggers">
         {alerts.ok ? <AlertsTab panel={panel.data} replays={alerts.data.replays} /> : <Problem error={alerts.error} surface="inline" />}
       </Block>
-      {view ? (
-        <Block id="lineage" title="How it was calculated">
-          {view.ok ? <PipelineSteps view={view.data} /> : <Problem error={view.error} surface="inline" />}
+      {admin ? (
+        <Block id="lineage" title="How it was calculated" aside={<DepthSwitch depth={depth} lab />}>
+          {view && (view.ok ? <PipelineSteps view={view.data} /> : <Problem error={view.error} surface="inline" />)}
         </Block>
       ) : null}
     </div>

@@ -1,8 +1,8 @@
 /**
  * The Model Lab's information architecture in one place: where the Lab lives, where
  * alerts live, and the nouns the screens use. Every link, redirect, nav item and
- * page title reads these, so the two names the founder has not decided yet stay
- * one edit away (orchestrator decision, 2026-12-02, plan decisions 1 and 2):
+ * page title reads these. Both names were chosen on 2026-12-02 (orchestrator call on
+ * the founder's delegation, plan section 6) and stay one edit away:
  *
  * - `LAB_BASE`: the recommended `/lab`. `/models/*` redirects to it (next.config.ts).
  *   Reverting to `/models` means changing this constant and renaming the
@@ -80,3 +80,22 @@ export const LAB_REDIRECTS: readonly Readonly<{ source: string; destination: str
         { source: `${LEGACY_LAB_BASE}/:path*`, destination: `${LAB_BASE}/:path*`, permanent: false as const },
       ]),
 ]
+
+export type LabNavItem = Readonly<{ href: string; label: string; match: (path: string) => boolean }>
+
+/**
+ * The Lab's collections, the only items of its tab row (decision 8: only collections
+ * with a backend): Theses, and Review for admins. Panels are not a collection yet, so
+ * no item is lit on them. With fewer than two items the row does not render
+ * (`lib/choice.ts`): a reader who is not an admin sees no tab row at all.
+ */
+export function labNavItems(admin: boolean): readonly LabNavItem[] {
+  const review = labHref.review()
+  const panels = labHref.panels()
+  const theses: LabNavItem = {
+    href: labHref.home(),
+    label: LAB_NAV.theses,
+    match: (p) => (p === LAB_BASE || p.startsWith(`${LAB_BASE}/`)) && !p.startsWith(review) && !p.startsWith(panels),
+  }
+  return admin ? [theses, { href: review, label: LAB_NAV.review, match: (p) => p.startsWith(review) }] : [theses]
+}

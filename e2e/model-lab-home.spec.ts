@@ -23,15 +23,40 @@ test.beforeEach(async ({ page }) => {
 })
 
 test.describe('the Lab frame', () => {
-  test('one tab row: Theses only, with the allowance and New thesis as an action; no Alerts in it', async ({ page }) => {
+  test('no Lab bar: one collection draws no tab row; the title row holds the allowance and New thesis', async ({ page }) => {
     await page.goto('/lab')
-    const meter = page.locator('[data-allowance="meter"]:visible')
-    await expect(meter.getByRole('img', { name: /^Allowance: [\d.]+ of 100 coins left, renews [A-Z][a-z]{2} \d{1,2}/ })).toBeVisible()
-    const nav = page.getByRole('navigation', { name: 'Model Lab' })
-    await expect(nav.getByRole('link')).toHaveText(['Theses'])
-    await expect(nav.getByRole('link', { name: /Alerts/ })).toHaveCount(0)
-    await expect(page.getByRole('link', { name: 'New thesis' })).toHaveAttribute('href', '/lab/new')
+    // One collection is not a choice, so there is no tab row (FV-29), and no Alerts item.
+    await expect(page.getByRole('navigation', { name: 'Model Lab' })).toHaveCount(0)
+    const title = page.locator('[data-lab-home-title]')
+    await expect(title.getByRole('heading', { name: 'Your theses', level: 1 })).toBeVisible()
+    await expect(title.locator('[data-allowance="meter"]').getByRole('img', { name: /^Allowance: [\d.]+ of 100 coins left, renews [A-Z][a-z]{2} \d{1,2}/ })).toBeVisible()
+    await expect(title.getByRole('link', { name: 'New thesis' })).toHaveAttribute('href', '/lab/new')
+    await expect(page.getByRole('link', { name: 'New thesis' })).toHaveCount(1)
+    // The detail switch changes nothing on the home, so it is not here.
+    await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
   })
+
+  for (const width of [390, 320]) {
+    test(`at ${width} px the title row keeps New thesis and the allowance inside the screen`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 })
+      await page.goto('/lab')
+      const title = page.locator('[data-lab-home-title]')
+      const button = title.getByRole('link', { name: 'New thesis' })
+      const meter = title.locator('[data-allowance="meter"]')
+      await expect(button).toBeVisible()
+      await expect(meter).toBeVisible()
+      for (const box of [await button.boundingBox(), await meter.boundingBox()]) {
+        expect(box).not.toBeNull()
+        expect(box!.x).toBeGreaterThanOrEqual(0)
+        expect(box!.x + box!.width).toBeLessThanOrEqual(width)
+      }
+      // New thesis stays beside the title; the allowance takes its own line under them.
+      const h1 = await title.getByRole('heading', { level: 1 }).boundingBox()
+      expect(Math.abs((await button.boundingBox())!.y - h1!.y)).toBeLessThan(h1!.height)
+      expect((await meter.boundingBox())!.y).toBeGreaterThan(h1!.y + h1!.height - 1)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+    })
+  }
 
   test('the old addresses open their new place', async ({ page }) => {
     await page.goto('/models')
@@ -51,12 +76,14 @@ test.describe('the Lab frame', () => {
     await expect(free.getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/pricing')
   })
 
-  test('an admin reads a budget, Review in the one tab row, and the Full depth', async ({ page }) => {
+  test('an admin reads a budget and a tab row with a choice: Theses and Review', async ({ page }) => {
     await preview(page, 'role=admin', 'lab')
     await page.goto('/lab')
     await expect(page.locator('[data-allowance="meter"]:visible').getByRole('img', { name: /^Budget: / })).toBeVisible()
-    await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Theses', 'Review'])
-    await expect(page.getByRole('radio', { name: 'Full' })).toBeVisible()
+    const nav = page.getByRole('navigation', { name: 'Model Lab' })
+    await expect(nav.getByRole('link')).toHaveText(['Theses', 'Review'])
+    await expect(nav.getByRole('link', { name: 'Theses' })).toHaveAttribute('aria-current', 'page')
+    await expect(nav.getByRole('radiogroup')).toHaveCount(0)
   })
 })
 

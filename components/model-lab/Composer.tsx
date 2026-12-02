@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Card from '@/components/ui/Card'
+import DepthSwitch from '@/components/model-lab/DepthSwitch'
 import { buttonClass } from '@/components/ui/Button'
 import ParamEditor from '@/components/model-lab/ParamEditor'
 import SentenceBuilder from '@/components/model-lab/SentenceBuilder'
@@ -46,6 +47,8 @@ type ComposerProps = {
   initial: ComposerInitial
   depth: Depth
   isAdmin: boolean
+  /** What is left of the allowance, drawn by the page; it sits by Run, where it is spent (FV-29). */
+  allowance?: React.ReactNode
 }
 
 function amountText(amount: number, unit: Unit): string {
@@ -53,7 +56,7 @@ function amountText(amount: number, unit: Unit): string {
   return `${rounded} ${rounded === '1.0' || rounded === '1' ? unit.one : unit.many}`
 }
 
-export default function Composer({ initial, depth, isAdmin }: ComposerProps) {
+export default function Composer({ initial, depth, isAdmin, allowance }: ComposerProps) {
   const router = useRouter()
   const [sentence, setSentence] = useState<ThesisSentence>(initial.sentence)
   const [assets, setAssets] = useState<string[]>([...initial.assets])
@@ -157,7 +160,11 @@ export default function Composer({ initial, depth, isAdmin }: ComposerProps) {
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
       <div className="space-y-8">
-        <h1 className="text-page-title text-content-primary">{title}</h1>
+        {/* The detail switch heads the settings it changes (FV-29). */}
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <h1 className="text-page-title text-content-primary">{title}</h1>
+          <DepthSwitch depth={depth} lab={isAdmin} />
+        </div>
 
         <Section title="Your thesis">
           {reuse ? (
@@ -343,6 +350,7 @@ export default function Composer({ initial, depth, isAdmin }: ComposerProps) {
             </ul>
           ) : null}
 
+          {allowance ? <div className="mt-4" data-composer-allowance="">{allowance}</div> : null}
           <button type="button" onClick={submit} disabled={!canSubmit} className={cn(buttonClass({ size: 'md' }), 'mt-4 w-full disabled:cursor-not-allowed disabled:opacity-50')}>
             {submitState === 'sending' ? 'Starting…' : quote ? `Run test · ${amountText(quote.total, quote.unit)}` : 'Run test'}
           </button>

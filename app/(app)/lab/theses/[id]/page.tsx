@@ -30,7 +30,8 @@ const SHOWN_STOCKS = 10
 /**
  * A thesis is one scrolling page (IA 2.2): its latest run, its runs, its schedule
  * when the platform serves one, its notes, and at Full depth how it was calculated.
- * No tab row: the Lab bar above is the only one. A path replaces the back link.
+ * No tab row of its own and no New thesis: Test again is its one primary action
+ * (FV-29). A path replaces the back link.
  */
 export default async function ThesisPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -117,7 +118,7 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
         </div>
       </header>
 
-      {evidence.ok ? <LatestRun thesisId={id} evidence={evidence.data} depth={depth} latest={latest} /> : <Problem error={evidence.error} surface="inline" />}
+      {evidence.ok ? <LatestRun thesisId={id} evidence={evidence.data} depth={depth} admin={admin} latest={latest} /> : <Problem error={evidence.error} surface="inline" />}
       <RunsBlock thesisId={id} tests={tests} unit={viewer.quota.unit} />
       {evidence.ok && evidence.data.watch ? <ScheduleTriggers thesisId={id} initial={evidence.data.watch} /> : null}
       <section id="notes" aria-label="Notes" className="scroll-mt-24">

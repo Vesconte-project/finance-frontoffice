@@ -6,7 +6,7 @@ One Model Lab for a self-directed investor, replacing the three older labs. Dept
 
 ## Pages
 
-Routes and names come from `lib/model-lab/ia.ts` (base `/lab`, noun "run"; both reversible). Every `/models/*` address redirects (307). The Lab bar is the only tab row: Theses, and Review for admins; "New thesis" is a button. Objects are single pages with a path, never a second tab row (IA shell, 2026-12-02).
+Routes and names come from `lib/model-lab/ia.ts` (base `/lab`, noun "run"; both reversible). Every `/models/*` address redirects (307). There is no Lab bar (FV-29): the tab row shows only with a choice (admins: Theses · Review); New thesis and the allowance sit in the home's title row; the detail switch (Guided, Advanced, Full) sits in the header of each block it changes: Latest run, a single run's Outcome, the composer's title row, and for admins a panel's How it was calculated. Objects are single pages with a path, never a second tab row (IA shell, 2026-12-02).
 
 | Route | What |
 |---|---|
@@ -14,7 +14,7 @@ Routes and names come from `lib/model-lab/ia.ts` (base `/lab`, noun "run"; both 
 | `/lab/new` | Composer: the thesis as a sentence, stock picker (ticker index loaded once, filtered locally), rigor, settings by depth with a value line for every number, "compare several values", live quote and preflight, submit |
 | `/lab/theses/[id]` | One page: Latest run (evidence per finance-backend #129), Runs, Schedule and triggers (only when served), Notes and versions, How it was calculated (Full) |
 | `/lab/runs/[id]` | One run: progress while it runs (job id), results once it has them (test id): a set opens on its set view, a single run on its outcome and cost |
-| `/lab/panels`, `/new`, `/[id]` | Not in the Lab bar until served. A panel is one page: Flags today, Members and rule, Replay, Schedule and triggers, How it was calculated (Full) |
+| `/lab/panels`, `/new`, `/[id]` | Not in the tab row until served. A panel is one page: Flags today, Members and rule, Replay, Schedule and triggers, How it was calculated (Full) |
 | `/lab/review` | Admins: shared theses, then candidates. Approval is in the backoffice |
 | `/alerts` | The site inbox (account menu), `?source=thesis:{id}` or `?show=unread` to open filtered: the server's unread count and the last 30 days, a pulse per day, a timeline by day with tone in the contract's words (OK, Warning, Problem), source, rule and a one-line reason; one card per thesis or panel; filters, a removable source chip, mark as read |
 
