@@ -2,8 +2,8 @@
   "project": "finance-frontoffice",
   "source": "vercel firewall rules list --json and the Vercel MCP get_firewall_config (configVersion active)",
   "capturedAt": "2026-12-02",
-  "configVersion": 5,
-  "configUpdatedAt": "2026-11-07T01:03:41.384Z",
+  "configVersion": 6,
+  "configUpdatedAt": "2026-12-02T20:14:58.864Z",
   "plan": "hobby",
   "managedRules": {
     "bot_protection": {
@@ -160,6 +160,70 @@
           "actionDuration": null,
           "rateLimit": null,
           "redirect": null
+        }
+      }
+    },
+    {
+      "id": "rule_edge_volume_per_ip_eng_307_WaXB8S",
+      "name": "Edge volume per IP (ENG-307)",
+      "description": "Requests per IP over 10 min on pages and BFF. Log first; Challenge only after the 7-day review in docs/operations/edge-firewall.md. Assets, webhooks, analytics and run polling excluded.",
+      "active": true,
+      "conditionGroup": [
+        {
+          "conditions": [
+            {
+              "neg": true,
+              "op": "pre",
+              "type": "path",
+              "value": "/_next/"
+            },
+            {
+              "neg": true,
+              "op": "pre",
+              "type": "path",
+              "value": "/api/webhooks/"
+            },
+            {
+              "neg": true,
+              "op": "pre",
+              "type": "path",
+              "value": "/api/model-lab/runs/"
+            },
+            {
+              "neg": true,
+              "op": "pre",
+              "type": "path",
+              "value": "/.well-known/"
+            },
+            {
+              "neg": true,
+              "op": "inc",
+              "type": "path",
+              "value": [
+                "/api/analytics/event",
+                "/favicon.ico",
+                "/icon.svg",
+                "/apple-icon.png",
+                "/robots.txt",
+                "/sitemap.xml"
+              ]
+            }
+          ]
+        }
+      ],
+      "action": {
+        "mitigate": {
+          "action": "rate_limit",
+          "actionDuration": null,
+          "rateLimit": {
+            "action": "log",
+            "algo": "fixed_window",
+            "keys": [
+              "ip"
+            ],
+            "limit": 400,
+            "window": 600
+          }
         }
       }
     }

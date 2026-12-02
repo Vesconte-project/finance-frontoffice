@@ -46,7 +46,10 @@ test('the rule is one group of negated path conditions, so every exclusion is ex
 
 test('the limit runs after the search-crawler bypass, which matches name and network together', () => {
   const order = active.rules.map((rule) => rule.action.mitigate.action)
-  assert.deepEqual(order, ['deny', 'bypass'], 'rule 1 denies on-demand agents, rule 2 bypasses search crawlers; the limit is appended as rule 3')
+  assert.deepEqual(order, ['deny', 'bypass', 'rate_limit'], 'rule 1 denies on-demand agents, rule 2 bypasses search crawlers, rule 3 is the limit')
+  for (const key of Object.keys(limit) as (keyof Rule)[]) {
+    assert.deepEqual(active.rules[2][key], limit[key], `the published limit matches the reviewed rule file on ${key}`)
+  }
   for (const rule of [active.rules[1], bypass]) {
     assert.equal(rule.action.mitigate.action, 'bypass')
     for (const group of rule.conditionGroup) {
