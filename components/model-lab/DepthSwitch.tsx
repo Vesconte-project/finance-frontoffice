@@ -36,7 +36,8 @@ export default function DepthSwitch({ depth, lab, className }: { depth: Depth; l
   const options = lab ? ADMIN_DEPTHS : STANDARD_DEPTHS
   return (
     <div className={cn('flex items-center gap-2', className)} data-detail-switch="">
-      <span aria-hidden="true" className="text-caption text-content-muted">Detail</span>
+      {/* Three segments and the word do not fit a 320 px card: below 360 px the word goes; the group keeps its name. */}
+      <span aria-hidden="true" className={cn('text-caption text-content-muted', lab && 'max-[359px]:hidden')}>Detail</span>
       <SegmentedControl
         options={options}
         optionDetails={DEPTH_DETAILS}

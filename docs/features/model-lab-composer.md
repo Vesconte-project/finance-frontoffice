@@ -6,7 +6,7 @@ One Model Lab for a self-directed investor, replacing the three older labs. Dept
 
 ## Pages
 
-Routes and names come from `lib/model-lab/ia.ts` (base `/lab`, noun "run"; both reversible). Every `/models/*` address redirects (307). There is no Lab bar (FV-29): the tab row shows only with a choice (admins: Theses · Review); New thesis and the allowance sit in the home's title row; the detail switch (Guided, Advanced, Full) sits in the header of each block it changes: Latest run, a single run's Outcome, the composer's title row, and for admins a panel's How it was calculated. Objects are single pages with a path, never a second tab row (IA shell, 2026-12-02).
+Routes and names come from `lib/model-lab/ia.ts` (base `/lab`, noun "run"; both reversible). Every `/models/*` address redirects (307). There is no Lab bar (FV-29): the tab row shows only with a choice (admins: Theses · Review); New thesis and the allowance sit in the home's title row; the detail switch (Guided, Advanced, Full) sits in the header of each block it changes: Latest run, a single run's Outcome, the composer's title row, and for admins How it was calculated on a thesis and a panel. Objects are single pages with a path, never a second tab row (IA shell, 2026-12-02).
 
 | Route | What |
 |---|---|

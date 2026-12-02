@@ -1,11 +1,21 @@
 import type { Lineage } from '@/lib/model-lab/contract'
+import type { Depth } from '@/lib/model-lab/params'
+import DepthSwitch from '../DepthSwitch'
 import { Section } from '../ui'
 
-/** How the thesis was calculated, at Full depth (admins): a block at the foot of the page, no longer a tab. */
-export default function LineageBlock({ lineage }: { lineage: Lineage }) {
+/**
+ * How the thesis was calculated (admins): a block at the foot of the page, no longer a
+ * tab. Its header holds the detail switch that opens it (FV-29); below Full it is the
+ * header and one line, so the switch sits beside what it changes.
+ */
+export default function LineageBlock({ lineage, depth }: { lineage: Lineage | null; depth: Depth }) {
   return (
     <section aria-labelledby="lineage-heading" className="space-y-3">
-    <h2 id="lineage-heading" className="text-section-title text-content-primary">How it was calculated</h2>
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <h2 id="lineage-heading" className="text-section-title text-content-primary">How it was calculated</h2>
+      <DepthSwitch depth={depth} lab />
+    </div>
+    {depth !== 'lab' || !lineage ? <p className="text-caption text-content-muted" data-full-only="">Steps show at Full.</p> : (
     <div className="grid gap-6 lg:grid-cols-2">
       <Section title="Provenance">
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-body-sm">
@@ -35,6 +45,7 @@ export default function LineageBlock({ lineage }: { lineage: Lineage }) {
         <pre className="max-h-[32rem] overflow-auto rounded-md bg-[var(--surface-soft)] p-4 font-mono text-[12px] leading-relaxed text-content-primary">{JSON.stringify(lineage.manifest, null, 2)}</pre>
       </Section>
     </div>
+    )}
     </section>
   )
 }

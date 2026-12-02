@@ -188,6 +188,35 @@ test('a single run opens at the same kind of address, with its path back to the 
   await expect(detail.getByRole('radio')).toHaveText(['Guided', 'Advanced'])
 })
 
+test('an admin opens How it was calculated from the switch in its own header, and has Full on a single run', async ({ page }) => {
+  await preview(page, 'role=admin', 'advanced')
+  await openThesis(page, /Quiet, low-volatility/)
+  const lineage = page.getByRole('region', { name: 'How it was calculated' })
+  await expect(lineage.getByText('Steps show at Full.')).toBeVisible()
+  const detail = lineage.getByRole('radiogroup', { name: 'Detail' })
+  await expect(detail.getByRole('radio')).toHaveText(['Guided', 'Advanced', 'Full'])
+  await detail.getByRole('radio', { name: 'Full' }).click()
+  await expect(lineage.getByText('Steps show at Full.')).toHaveCount(0)
+  await expect(lineage.getByRole('heading', { name: 'Provenance' })).toBeVisible()
+  // The tab row has a choice for an admin.
+  await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Theses', 'Review'])
+  await page.getByRole('region', { name: 'Latest run' }).getByRole('link', { name: 'Open run' }).click()
+  await expect(page.getByRole('region', { name: 'Outcome' }).getByRole('radiogroup', { name: 'Detail' }).getByRole('radio', { name: 'Full' })).toBeChecked()
+})
+
+test('at 320 px an admin\'s detail switch stays inside its block', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await preview(page, 'role=admin', 'advanced')
+  await openThesis(page, /Quiet, low-volatility/)
+  for (const name of ['Latest run', 'How it was calculated']) {
+    const region = page.getByRole('region', { name })
+    const group = (await region.getByRole('radiogroup', { name: 'Detail' }).boundingBox())!
+    const box = (await region.boundingBox())!
+    expect(group.x + group.width).toBeLessThanOrEqual(box.x + box.width)
+  }
+  expect(await overflow(page)).toBeLessThanOrEqual(0)
+})
+
 async function startRun(page: Page) {
   test.setTimeout(120_000)
   await page.goto('/lab/new')
