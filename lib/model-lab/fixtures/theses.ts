@@ -227,9 +227,10 @@ export function evidenceOf(
         benchmarkReturn: net !== null && excess !== null ? round(net - excess, 1) : null,
         excessPoints: excess,
         hitRate: v?.hitRate ?? null,
-        grossReturn: net === null ? null : round(net + spec.turnover * 0.07, 1),
-        costPoints: round(spec.turnover * 0.07, 1),
-        costDragPoints: round(spec.turnover * 0.07, 1),
+        // The same stored variant the run page reads (the backend builds evidence from it too).
+        grossReturn: v?.grossReturn ?? null,
+        costPoints: v?.costPoints ?? null,
+        costDragPoints: v?.costDragPoints ?? null,
       },
       benchmarkSymbol: v?.benchmarkSymbol ?? 'SPY',
       benchmarkDaysMissing: v?.benchmarkDaysMissing ?? null,

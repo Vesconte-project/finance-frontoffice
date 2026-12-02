@@ -57,7 +57,8 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
 
   return (
     <div className="space-y-5">
-      <LabPath steps={[{ label: summary.statement }]} />
+      {/* The parent only: the h1 just below names the thesis (critic r2, N1). */}
+      <LabPath steps={[]} />
       <header className="grid gap-x-8 gap-y-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
         <div className="min-w-0 space-y-4">
           <h1 className="max-w-4xl font-[var(--font-display)] text-[1.5rem] font-medium leading-tight tracking-[-0.01em] text-content-primary sm:text-[1.875rem]">{summary.statement}</h1>

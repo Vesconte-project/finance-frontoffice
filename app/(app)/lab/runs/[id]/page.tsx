@@ -64,7 +64,8 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
           ) : (
             <span>{set ? 'Set of variants' : `Single ${RUN.one}`}</span>
           )}
-          {r.status !== 'expired' ? <span data-return-basis="">· {basisLabel(r.variants[0]?.returnBasis)}</span> : null}
+          {/* A single run's Outcome block carries its own basis badge; a set names it here. */}
+          {set && r.status !== 'expired' ? <span data-return-basis="">· {basisLabel(r.variants[0]?.returnBasis)}</span> : null}
           {at >= 0 ? <span data-run-index="">· {`${RUN.one} ${runs.length - at} of ${runs.length} on this thesis`}</span> : null}
         </p>
       </header>
