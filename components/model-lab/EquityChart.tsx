@@ -73,7 +73,7 @@ export default function EquityChart({ dates, items, label, height = 260 }: Props
   if (n === 0 || all.length === 0) return null
 
   const narrow = width < 480
-  const R = narrow ? 58 : 72
+  const R = narrow ? 72 : 84
   const lo = Math.min(1, ...all)
   const hi = Math.max(1, ...all)
   const pad = (hi - lo || 0.02) * 0.06
@@ -175,15 +175,20 @@ export default function EquityChart({ dates, items, label, height = 260 }: Props
                   strokeLinejoin="round"
                   strokeLinecap="round"
                 />
+                <circle cx={x(n - 1)} cy={y(end)} r="3.5" fill={item.color} stroke="var(--surface)" strokeWidth="2" />
+                {Math.abs(at - y(end)) > 2 ? (
+                  <line x1={x(n - 1) + 4} y1={y(end)} x2={width - R + 4} y2={at} stroke={item.color} strokeWidth="1" />
+                ) : null}
+                {/* The key sits with the value, so a value pushed away from its line still names it. */}
                 {item.tag ? (
                   <g>
-                    <circle cx={x(n - 1)} cy={y(end)} r="7" fill="var(--surface)" stroke={item.color} strokeWidth="1.5" />
-                    <text x={x(n - 1)} y={y(end) + 3.5} textAnchor="middle" className="fill-[var(--text)] font-mono text-[9px]">{item.tag}</text>
+                    <circle cx={width - R + 13} cy={at} r="6" fill="var(--surface)" stroke={item.color} strokeWidth="1.5" />
+                    <text x={width - R + 13} y={at + 3} textAnchor="middle" className="fill-[var(--text)] font-mono text-[9px]">{item.tag}</text>
                   </g>
                 ) : (
-                  <circle cx={x(n - 1)} cy={y(end)} r="3.5" fill={item.color} stroke="var(--surface)" strokeWidth="2" />
+                  <line x1={width - R + 6} x2={width - R + 19} y1={at} y2={at} stroke={item.color} strokeWidth="2" strokeDasharray={item.dash} />
                 )}
-                <text x={width - R + 12} y={at + 4} className="fill-[var(--text)] font-mono text-[11px]">{growthText(end)}</text>
+                <text x={width - R + 23} y={at + 4} className="fill-[var(--text)] font-mono text-[11px]">{growthText(end)}</text>
               </g>
             )
           })}

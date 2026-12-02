@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { ArrowRight, Check, Hourglass, Loader, Minus, X, type LucideIcon } from 'lucide-react'
 import type { TestStatus, TestSummary, Unit } from '@/lib/model-lab/contract'
 import MissingValue from '@/components/ui/MissingValue'
+import { MISSING_REASON } from '@/lib/missing-value'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { buttonClass } from '@/components/ui/Button'
 import { formatDay } from '@/lib/format-date'
@@ -93,7 +94,7 @@ export default function TestsTab({ thesisId, tests, unit }: { thesisId: string; 
               </span>
               <span className="col-start-2 flex items-center gap-2 md:col-start-auto">
                 {t.cost === null ? (
-                  <MissingValue reason="Not recorded" subject="Cost" variant="label" />
+                  <MissingValue reason={MISSING_REASON.notRecorded} subject="Cost" variant="label" />
                 ) : (
                   <>
                     <span aria-hidden="true" className="block h-1.5 max-w-[5rem] flex-1 rounded-[1px] bg-[var(--surface-soft)]">

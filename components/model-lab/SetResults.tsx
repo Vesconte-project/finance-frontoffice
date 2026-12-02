@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useMemo, useRef, useState } from 'react'
 import { buttonClass } from '@/components/ui/Button'
 import MissingValue from '@/components/ui/MissingValue'
+import { MISSING_REASON } from '@/lib/missing-value'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import { cn } from '@/lib/utils'
 import { formatDayRange } from '@/lib/format-date'
@@ -153,7 +154,7 @@ export default function SetResults({ results }: { results: TestResults }) {
                   <th scope="row" className="max-w-[7rem] p-2 text-left text-caption font-medium text-content-primary">{rowDim ? rowDim.labels[ri] : 'This test'}</th>
                   {colValues.map((cv, ci) => {
                     const v = cell(rv, cv)
-                    if (!v) return <td key={ci} className="p-1"><MissingValue reason="Not tested" variant="label" /></td>
+                    if (!v) return <td key={ci} className="p-1"><MissingValue reason={MISSING_REASON.notTested} variant="label" /></td>
                     const n = v[metric.key]
                     const pin = pinned.indexOf(v.id)
                     const isBest = best?.variant.id === v.id
@@ -181,7 +182,7 @@ export default function SetResults({ results }: { results: TestResults }) {
                           ) : (
                             <>
                               <span aria-hidden="true" className="inline-flex items-center gap-1 font-mono text-[13px] tabular-nums text-content-primary">
-                                {isBest ? <i className="block h-2 w-2 rounded-full border-[1.5px] border-[var(--text)]" /> : null}
+                                {isBest ? <i className="block h-3 w-3 rounded-full border-2 border-[var(--text)]" /> : null}
                                 {metric.text(n)}
                               </span>
                               <span aria-hidden="true" className="relative block h-1 w-full max-w-[4rem] bg-[var(--surface-soft)]">
@@ -200,7 +201,7 @@ export default function SetResults({ results }: { results: TestResults }) {
           </table>
         </div>
         <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-content-muted">
-          <span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="block h-2 w-2 rounded-full border-[1.5px] border-[var(--text)]" />Best</span>
+          <span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="block h-3 w-3 rounded-full border-2 border-[var(--text)]" />Best</span>
           <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-2.5 border-l border-[var(--line-strong)]" />{metric.signed ? 'Zero' : '50%'} in each cell</span>
           <span>Select up to {MAX_PINNED} cells to draw them</span>
           {pinned.length ? <button type="button" className="min-h-6 cursor-pointer text-[var(--color-accent)] underline underline-offset-2" onClick={() => { setPinned([]); gridRef.current?.querySelector<HTMLButtonElement>('button[data-variant]')?.focus() }}>Clear lines</button> : null}
@@ -213,7 +214,7 @@ export default function SetResults({ results }: { results: TestResults }) {
 
       <p className="flex flex-wrap items-center gap-x-5 gap-y-1 text-caption text-content-muted" data-result-facts="">
         <span>{results.holdOut.applied ? 'A period was held back' : <Term term="Held back">No period held back</Term>}</span>
-        <span>{results.grids.status === 'not_available' ? 'No precomputed settings' : 'Precomputed settings exist'}</span>
+        {results.grids.status === 'not_available' ? <span>Other settings need a new test</span> : null}
       </p>
 
       <div className="flex flex-wrap gap-2">
@@ -270,7 +271,7 @@ function VariantStrip({
   place('hi', hi, metric.text(hi))
   const shift = (x: number) => `translateX(${x < 12 ? -10 : x > 88 ? -90 : -50}%)`
   return (
-    <div className="flex items-stretch gap-3">
+    <div className="flex flex-wrap items-stretch gap-x-3 gap-y-2 md:flex-nowrap">
       <div role="img" aria-label={label} className="relative h-[5rem] min-w-0 flex-1">
         <span aria-hidden="true" className="absolute inset-x-0 top-[2.35rem] border-t border-[var(--line)]" />
         <span aria-hidden="true" className="absolute top-4 h-[2.75rem] border-l border-[var(--line-strong)]" style={{ left: `${at(metric.reference)}%` }} />
@@ -315,7 +316,7 @@ function VariantStrip({
           <span><span className="font-mono tabular-nums text-content-primary">{missing}</span> off scale</span>
         </div>
       ) : null}
-      <ul aria-hidden="true" className="hidden shrink-0 flex-col justify-center gap-1 text-caption text-content-muted md:flex">
+      <ul aria-hidden="true" className="flex basis-full flex-wrap gap-x-4 gap-y-1 text-caption text-content-muted md:basis-auto md:shrink-0 md:flex-col md:flex-nowrap md:justify-center">
         <li className="inline-flex items-center gap-1.5"><i className="block h-3 w-3 rounded-full border-2 border-[var(--text)]" />Best</li>
         <li className="inline-flex items-center gap-1.5"><i className="block h-2.5 w-2.5 rounded-full border-[1.5px] border-[var(--text)]" />Its neighbours</li>
         <li className="inline-flex items-center gap-1.5"><i className="block h-3 border-l-2 border-[var(--text-muted)]" />Median</li>

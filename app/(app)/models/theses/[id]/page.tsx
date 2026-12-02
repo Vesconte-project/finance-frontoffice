@@ -10,6 +10,7 @@ import Problem from '@/components/model-lab/Problem'
 import SelectCandidate from '@/components/model-lab/SelectCandidate'
 import { CountDots } from '@/components/model-lab/alerts/marks'
 import MissingValue from '@/components/ui/MissingValue'
+import { MISSING_REASON } from '@/lib/missing-value'
 import { buttonClass } from '@/components/ui/Button'
 import Tabs, { type TabItem } from '@/components/ui/Tabs'
 import { labContext, load } from '@/lib/model-lab/context'
@@ -81,7 +82,7 @@ export default async function ThesisPage({ params, searchParams }: { params: Pro
             <div className="space-y-1">
               <dt className="text-content-muted">Last test</dt>
               <dd className="font-mono text-[12px] text-content-primary">
-                {tested ? <time dateTime={summary.testedAt ?? undefined}>{tested}</time> : <MissingValue reason="Not tested" subject="Last test" />}
+                {tested ? <time dateTime={summary.testedAt ?? undefined}>{tested}</time> : <MissingValue reason={MISSING_REASON.notTested} subject="Last test" />}
               </dd>
             </div>
             <div className="space-y-1">
@@ -99,7 +100,7 @@ export default async function ThesisPage({ params, searchParams }: { params: Pro
                   {extra > 0 ? (
                     <li>
                       <details className="group">
-                        <summary className="cursor-pointer list-none rounded-sm border border-dashed border-[var(--line-strong)] px-1.5 py-0.5 font-mono text-[11px] text-content-secondary focus-visible:outline-2 focus-visible:outline-[var(--accent)] group-open:hidden">+{extra}</summary>
+                        <summary className="inline-flex min-h-6 cursor-pointer list-none items-center rounded-sm border border-dashed border-[var(--line-strong)] px-1.5 py-0.5 font-mono text-[11px] text-content-secondary focus-visible:outline-2 focus-visible:outline-[var(--accent)] group-open:hidden">+{extra}</summary>
                         <span className="flex flex-wrap gap-1">
                           {summary.assets.slice(SHOWN_STOCKS).map((a) => <span key={a} className="rounded-sm border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[11px] text-content-secondary">{a}</span>)}
                         </span>

@@ -9,6 +9,8 @@ import { cn } from '@/lib/utils'
 import { formatTime } from '@/lib/format-date'
 import type { Run, Unit } from '@/lib/model-lab/contract'
 import { labFetch } from '@/lib/model-lab/client'
+import RetryDialog from '@/components/model-lab/thesis/RetryDialog'
+import { CONTACT_EMAIL } from '@/components/marketing/site-config'
 import type { StateId } from '@/lib/state-copy'
 
 const POLL_MS = 2000
@@ -56,6 +58,8 @@ export default function RunProgress({ initial }: { initial: Run }) {
   const [readAt, setReadAt] = useState<string>(() => new Date().toISOString())
   const [stalled, setStalled] = useState(false)
   const [cancelling, setCancelling] = useState(false)
+  const [cancelFailed, setCancelFailed] = useState(false)
+  const cancelRef = useRef<HTMLButtonElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const id = initial.id
   const ended = TERMINAL.has(run.state)
@@ -87,6 +91,7 @@ export default function RunProgress({ initial }: { initial: Run }) {
   }, [id, ended])
 
   async function cancel() {
+    if (cancelling) return
     setCancelling(true)
     try {
       setRun(await labFetch<Run>(`runs/${id}/cancel`, { method: 'POST' }))
@@ -94,7 +99,8 @@ export default function RunProgress({ initial }: { initial: Run }) {
       // The result of the action is the page's new heading.
       requestAnimationFrame(() => headingRef.current?.focus())
     } catch {
-      setStalled(true)
+      // The test is still running and spending: say so right after the press.
+      setCancelFailed(true)
     } finally {
       setCancelling(false)
     }
@@ -142,7 +148,9 @@ export default function RunProgress({ initial }: { initial: Run }) {
           actions={(copy) => (
             <>
               <Link href={changeHref} className={buttonClass()}>{copy.primary}</Link>
-              {thesisHref && copy.secondary ? <Link href={thesisHref} className={buttonClass({ variant: 'secondary' })}>{copy.secondary}</Link> : null}
+              {outcome === 'lab.run.failed-kept' && copy.secondary ? (
+                <a href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(`Model Lab test ${id}`)}`} className={buttonClass({ variant: 'secondary' })}>{copy.secondary}</a>
+              ) : thesisHref && copy.secondary ? <Link href={thesisHref} className={buttonClass({ variant: 'secondary' })}>{copy.secondary}</Link> : null}
             </>
           )}
         />
@@ -200,11 +208,12 @@ export default function RunProgress({ initial }: { initial: Run }) {
 
       {!ended ? (
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={cancel} disabled={cancelling} className={cn(buttonClass({ variant: 'secondary' }), 'disabled:opacity-50')}>
+          <button ref={cancelRef} type="button" onClick={cancel} aria-disabled={cancelling || undefined} className={cn(buttonClass({ variant: 'secondary' }), 'aria-disabled:opacity-50')}>
             {cancelling ? 'Cancelling…' : 'Cancel test'}
           </button>
         </div>
       ) : null}
+      <RetryDialog open={cancelFailed} state="lab.run.cancel-failed" onRetry={cancel} onClose={() => setCancelFailed(false)} returnFocusRef={cancelRef} />
     </div>
   )
 }

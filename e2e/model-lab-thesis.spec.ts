@@ -158,6 +158,8 @@ test('a failed run without a refund says so inline and never shows the backend m
   await expect(page.locator('[data-stage-state="failed"]')).toContainText('Stopped here')
   await expect(page.getByText('no signals were produced', { exact: false })).toHaveCount(0)
   await expect(prompt.getByRole('link', { name: 'Change test' })).toBeVisible()
+  // No refund: the way on is support, not the thesis.
+  await expect(prompt.getByRole('link', { name: 'Contact support' })).toHaveAttribute('href', /^mailto:/)
 })
 
 test('a queued run waits, and cancelling it moves focus to the outcome', async ({ page }) => {
@@ -177,4 +179,12 @@ test('a run that stops answering keeps its last progress and says when it was re
   await startRun(page)
   await expect(page.getByRole('status').filter({ hasText: /Progress as of \d{2}:\d{2} UTC · reading again/ })).toBeVisible({ timeout: 20_000 })
   await expect(page.getByRole('progressbar', { name: 'Test progress' })).toBeVisible()
+  // A cancel that fails says so right after the press, and focus returns to the control.
+  const cancel = page.getByRole('button', { name: 'Cancel test' })
+  await cancel.click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('heading', { name: 'Test wasn’t cancelled' })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Try again' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(cancel).toBeFocused()
 })

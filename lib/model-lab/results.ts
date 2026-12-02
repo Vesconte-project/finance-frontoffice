@@ -102,7 +102,7 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   undefined_no_volatility: { word: MISSING_REASON.notCalculated, detail: 'Daily returns never moved, so the ratio has no value.' },
   no_activity: { word: MISSING_REASON.notCalculated, detail: 'The strategy never held a position.' },
   test_purged: { word: MISSING_REASON.notReported, detail: 'Removed after its retention period.' },
-  not_recorded: { word: MISSING_REASON.notReported, detail: 'Not recorded for this run.' },
+  not_recorded: { word: MISSING_REASON.notRecorded, detail: 'Not recorded for this run.' },
   not_built: { word: MISSING_REASON.notCalculated, detail: 'Not built yet.' },
 }
 

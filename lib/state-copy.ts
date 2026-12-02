@@ -736,7 +736,7 @@ export const STATE_COPY = {
     where: '/models/theses/[id] header (admins), right after Share fails',
   },
   'lab.results.expired': {
-    status: 'error',
+    status: 'empty',
     surface: 'inline',
     statusLabel: 'Expired',
     title: 'These results were removed',
@@ -771,7 +771,7 @@ export const STATE_COPY = {
     title: 'Test stopped early',
     description: 'No refund was made for this run.',
     primary: 'Change test',
-    secondary: 'Open thesis',
+    secondary: 'Contact support',
     where: '/models/runs/[id], a run that failed without a refund; the stage track marks where',
   },
   'lab.run.cancelled': {
@@ -782,6 +782,15 @@ export const STATE_COPY = {
     primary: 'Change test',
     secondary: 'Open thesis',
     where: '/models/runs/[id], a run the reader cancelled',
+  },
+  'lab.run.cancel-failed': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Error',
+    title: 'Test wasn’t cancelled',
+    description: 'It is still running.',
+    primary: 'Try again',
+    where: '/models/runs/[id], right after Cancel test fails',
   },
   // ---- Model Lab thesis and results unit: end ----
 } as const satisfies Record<string, StateCopy>

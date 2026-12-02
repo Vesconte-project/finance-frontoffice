@@ -6,7 +6,7 @@ import { CountDots } from '../alerts/marks'
 import { CheckMark, LimitMark, Section, checkLabel } from '../ui'
 import type { Contribution, EvidenceCheck, LimitState, ThesisEvidence, ThesisSummary } from '@/lib/model-lab/contract'
 import type { Depth } from '@/lib/model-lab/params'
-import { formatDayRange, formatFullDay } from '@/lib/format-date'
+import { formatDayRange } from '@/lib/format-date'
 import { buttonClass } from '@/components/ui/Button'
 import { cn } from '@/lib/utils'
 
@@ -23,7 +23,6 @@ export default function EvidenceTab({ summary, evidence, depth, lastTestId }: Pr
   const perf = e.performance
   const dates = perf.series.dates
   const range = dates.length ? formatDayRange(dates[0], dates[dates.length - 1]) : null
-  const asOf = formatFullDay(e.asOf)
   const moved = e.change.movedCheck
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
@@ -36,7 +35,6 @@ export default function EvidenceTab({ summary, evidence, depth, lastTestId }: Pr
               <span className="text-caption text-content-muted">{e.change.previousHolding === e.change.currentHolding ? 'Same as the last test' : `Was ${e.change.previousHolding} at the last test`}</span>
             </div>
             <dl className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-content-muted">
-              {asOf ? <div className="flex gap-1"><dt>Data to</dt><dd className="font-mono text-content-primary">{asOf}</dd></div> : null}
               {e.staleDays ? (
                 <div className="flex items-center gap-1">
                   <Clock aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -44,7 +42,7 @@ export default function EvidenceTab({ summary, evidence, depth, lastTestId }: Pr
                   <dd className="text-content-primary">Prices {e.staleDays} {e.staleDays === 1 ? 'day' : 'days'} old</dd>
                 </div>
               ) : null}
-              <div className="flex gap-1"><dt>Snapshot</dt><dd className="font-mono">{e.snapshot.id}</dd></div>
+              {depth === 'lab' ? <div className="flex gap-1"><dt>Snapshot</dt><dd className="font-mono">{e.snapshot.id}</dd></div> : null}
             </dl>
           </div>
           <ol className="grid gap-px bg-[var(--line)] sm:grid-cols-2 xl:grid-cols-5">
