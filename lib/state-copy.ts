@@ -732,6 +732,14 @@ export const STATE_COPY = {
     primary: 'Open shared models',
     where: '/models/admin, Candidates: no admin has selected a candidate',
   },
+  'lab.admin.select-failed': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Error',
+    title: 'Candidate not selected',
+    primary: 'Try again',
+    where: 'Select as candidate (/models/admin, thesis header): the select request failed right after the press',
+  },
   // ---------- end of lab.* (home unit) ----------
 } as const satisfies Record<string, StateCopy>
 

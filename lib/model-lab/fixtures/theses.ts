@@ -7,6 +7,7 @@ import type {
   WatchSettings,
 } from '../contract'
 import { describeThesis, type ThesisSentence, type WhoKey } from '../thesis-sentence'
+import { formatFullDay } from '../../format-date'
 import { BENCH, BENCH_STATS, DATES, N, SNAPSHOT, daysAgoIso, downsample, shaped, stats } from './world'
 import { fixtureId, gauss, hash, hex, rng, round } from './random'
 
@@ -197,17 +198,17 @@ export function evidenceOf(spec: ThesisSpec, admin: boolean, watch: WatchSetting
       case 'robust':
         return {
           line: s === 'ok' ? `Stayed ahead in ${spec.robust} of 20 slightly different setups.` : s === 'warn' ? `Stayed ahead in ${spec.robust} of 20 slightly different setups, so the result leans on the exact settings.` : `Only ${spec.robust} of 20 slightly different setups stayed ahead. The result looks fragile.`,
-          why: 'We nudge thresholds, dates and the asset list and re-run. A real effect does not disappear when you breathe on it.',
+          why: 'Thresholds, dates and the stock list are nudged and the test runs again. A real effect survives small changes.',
         }
       case 'recent':
         return {
           line: s === 'ok' ? 'The last three months look like the rest of the year.' : s === 'warn' ? 'The last three months were weaker than the full period.' : 'The last three months were clearly worse than the rest of the year.',
-          why: 'We compare the latest quarter with everything before it. A fading edge is the usual way a good idea stops working.',
+          why: 'The latest quarter is compared with everything before it. A fading edge is the usual way a good idea stops working.',
         }
       default:
         return {
           line: s === 'ok' ? `It finished ${b.baselineGap} points ahead of simply ${RULE[who]}.` : s === 'warn' ? `About level with simply ${RULE[who]} (${b.baselineGap >= 0 ? '+' : ''}${b.baselineGap} points).` : `Simply ${RULE[who]} did better, by ${Math.abs(b.baselineGap)} points.`,
-          why: 'A model has to earn its place. We also test the plain rule behind your idea, with no learning at all. If the plain rule does as well, you do not need the model.',
+          why: 'The plain rule behind the idea is tested too, with no learning. If it does as well, the model adds nothing.',
         }
     }
   }
@@ -241,7 +242,7 @@ export function evidenceOf(spec: ThesisSpec, admin: boolean, watch: WatchSetting
   const sdIc = 0.11 + rng(spec.seed + 6)() * 0.05
   return {
     thesisId: specId(spec.key),
-    asOf: isoDaysAgo(stale ?? 0),
+    asOf: stale ? isoDaysAgo(stale) : `${DATES[N - 1]}T21:00:00.000Z`,
     snapshot: SNAPSHOT,
     staleDays: stale,
     coverage: { used: spec.assets.length - left.length, total: spec.assets.length, left },
@@ -253,10 +254,10 @@ export function evidenceOf(spec: ThesisSpec, admin: boolean, watch: WatchSetting
     },
     contributions,
     limits: [
-      { key: 'period', state: 'known', title: 'Test period', text: `Prices from ${DATES[0]} to ${DATES[N - 1]}, data snapshot ${SNAPSHOT.id}.` },
+      { key: 'period', state: 'known', title: 'Test period', text: `Prices from ${formatFullDay(DATES[0])} to ${formatFullDay(DATES[N - 1])}, data snapshot ${SNAPSHOT.id}.` },
       { key: 'coverage', state: left.length ? 'partly' : 'known', title: 'Coverage', text: left.length ? `${spec.assets.length - left.length} of ${spec.assets.length} stocks had prices for the whole period. ${left.join(' and ')} had gaps and were left out.` : `${spec.assets.length} of ${spec.assets.length} stocks had prices for the whole period.` },
       { key: 'pit', state: priceOnly ? 'known' : 'partly', title: 'Known on the day (point in time)', text: priceOnly ? 'This test uses prices only, which are dated to the day they traded.' : 'Prices are dated to the day they traded. For company figures, the date each one became public is not verified for every company, so some may have been used earlier than anyone could have known them.' },
-      { key: 'survivors', state: 'unknown', title: 'Companies that disappeared', text: 'We cannot yet say whether companies that were delisted or acquired are in the universe. If they are missing, past results can look better than they were.' },
+      { key: 'survivors', state: 'unknown', title: 'Companies that disappeared', text: 'Delisted and acquired companies may be missing from the stock list. If so, past results look better than they were.' },
       { key: 'unseen', state: 'known', title: 'Tested on unseen data', text: '8 test periods. Each was tested only on data the model had not seen.' },
       { key: 'costs', state: 'known', title: 'Costs', text: '5 bps of costs and 2 bps of slippage on every position change, the same for every stock.' },
       { key: 'benchmark', state: 'partly', title: 'Benchmark', text: 'SPY, in US dollars. A stock listed in another currency is compared in its own returns.' },

@@ -1,15 +1,17 @@
 import { gauss, rng, series } from './random'
 
 /**
- * One synthetic year of "market" every fixture is drawn against. Trading days run
- * from 15 Oct 2025 for 252 sessions; the benchmark is a seeded random walk.
+ * One synthetic year of "market" every fixture is drawn against: 252 sessions over
+ * the 365 days that end yesterday (UTC), so the series ends on the day the
+ * evidence is dated (`asOf`); the benchmark is a seeded random walk.
  */
 
 export const N = 252
 export const BENCH: readonly number[] = series(29, 0.0004, 0.0085, N)
 
 const DAY = 86_400_000
-const START = Date.UTC(2025, 9, 15)
+const TODAY = new Date()
+const START = Date.UTC(TODAY.getUTCFullYear(), TODAY.getUTCMonth(), TODAY.getUTCDate()) - 366 * DAY
 export const DATES: readonly string[] = Array.from({ length: N }, (_, i) =>
   new Date(START + Math.round((i * 365) / 251) * DAY).toISOString().slice(0, 10)
 )
@@ -21,7 +23,7 @@ export function daysAgoIso(days: number, hour = 9): string {
   return new Date(d.getTime() - days * DAY).toISOString()
 }
 
-export const SNAPSHOT = { id: 'snap-2026-10-14', hash: 'c4e90b17a2f6' } as const
+export const SNAPSHOT = { id: `snap-${DATES[N - 1]}`, hash: 'c4e90b17a2f6' } as const
 
 export type Stats = Readonly<{ ret: number; dd: number; sharpe: number }>
 

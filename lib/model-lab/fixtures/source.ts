@@ -522,6 +522,8 @@ export class FixtureSource implements ModelLabSource {
 
   async selectCandidate(thesisId: string): Promise<Candidate> {
     this.requireAdmin()
+    // States → Run → fail also fails the select, to show its dialog (home unit).
+    if (this.state.run === 'fail') throw new ModelLabError('upstream')
     const earlier = this.world.candidates.find((c) => c.thesisId === thesisId)
     if (earlier) return earlier
     const own = this.world.specs.find((s) => specId(s.key) === thesisId)
