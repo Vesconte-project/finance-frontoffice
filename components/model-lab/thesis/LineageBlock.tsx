@@ -1,12 +1,15 @@
 import type { Lineage } from '@/lib/model-lab/contract'
 import type { Depth } from '@/lib/model-lab/params'
+import MissingValue from '@/components/ui/MissingValue'
+import { MISSING_REASON } from '@/lib/missing-value'
 import DepthSwitch from '../DepthSwitch'
 import { Section } from '../ui'
 
 /**
  * How the thesis was calculated (admins): a block at the foot of the page, no longer a
  * tab. Its header holds the detail switch that opens it (FV-29); below Full it is the
- * header and one line, so the switch sits beside what it changes.
+ * header and one line, so the switch sits beside what it changes. At Full with no
+ * lineage served, the missing-value mark takes its place and the switch stays.
  */
 export default function LineageBlock({ lineage, depth }: { lineage: Lineage | null; depth: Depth }) {
   return (
@@ -15,7 +18,7 @@ export default function LineageBlock({ lineage, depth }: { lineage: Lineage | nu
       <h2 id="lineage-heading" className="text-section-title text-content-primary">How it was calculated</h2>
       <DepthSwitch depth={depth} lab />
     </div>
-    {depth !== 'lab' || !lineage ? <p className="text-caption text-content-muted" data-full-only="">Steps show at Full.</p> : (
+    {depth !== 'lab' ? <p className="text-caption text-content-muted" data-full-only="">Details show at Full.</p> : !lineage ? <MissingValue variant="label" reason={MISSING_REASON.notKnown} subject="How it was calculated" /> : (
     <div className="grid gap-6 lg:grid-cols-2">
       <Section title="Provenance">
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-body-sm">

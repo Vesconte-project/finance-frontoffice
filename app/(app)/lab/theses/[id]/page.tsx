@@ -124,7 +124,7 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
       <section id="notes" aria-label="Notes" className="scroll-mt-24">
         <NotesBlock thesisId={id} notes={notes} versions={versions} />
       </section>
-      {admin && (depth !== 'lab' || lineage) ? <LineageBlock lineage={depth === 'lab' ? lineage : null} depth={depth} /> : null}
+      {admin ? <LineageBlock lineage={depth === 'lab' ? lineage : null} depth={depth} /> : null}
       <Glossary />
       <PastDataNote />
     </div>

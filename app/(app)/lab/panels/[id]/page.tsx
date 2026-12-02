@@ -77,7 +77,7 @@ export default async function PanelPage({ params }: { params: Promise<{ id: stri
       </Block>
       {admin ? (
         <Block id="lineage" title="How it was calculated" aside={<DepthSwitch depth={depth} lab />}>
-          {view ? (view.ok ? <PipelineSteps view={view.data} /> : <Problem error={view.error} surface="inline" />) : <p className="text-caption text-content-muted" data-full-only="">Steps show at Full.</p>}
+          {view ? (view.ok ? <PipelineSteps view={view.data} /> : <Problem error={view.error} surface="inline" />) : <p className="text-caption text-content-muted" data-full-only="">Details show at Full.</p>}
         </Block>
       ) : null}
     </div>

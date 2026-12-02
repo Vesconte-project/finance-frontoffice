@@ -192,11 +192,11 @@ test('an admin opens How it was calculated from the switch in its own header, an
   await preview(page, 'role=admin', 'advanced')
   await openThesis(page, /Quiet, low-volatility/)
   const lineage = page.getByRole('region', { name: 'How it was calculated' })
-  await expect(lineage.getByText('Steps show at Full.')).toBeVisible()
+  await expect(lineage.getByText('Details show at Full.')).toBeVisible()
   const detail = lineage.getByRole('radiogroup', { name: 'Detail' })
   await expect(detail.getByRole('radio')).toHaveText(['Guided', 'Advanced', 'Full'])
   await detail.getByRole('radio', { name: 'Full' }).click()
-  await expect(lineage.getByText('Steps show at Full.')).toHaveCount(0)
+  await expect(lineage.getByText('Details show at Full.')).toHaveCount(0)
   await expect(lineage.getByRole('heading', { name: 'Provenance' })).toBeVisible()
   // The tab row has a choice for an admin.
   await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Theses', 'Review'])
