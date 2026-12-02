@@ -1,0 +1,164 @@
+import type { ModelLabErrorCode, PreflightFinding, Quota, Quote, QuoteLine, Unit } from './contract'
+import { STATE_COPY, type StateId } from '../state-copy'
+
+/*
+ * What the composer's "Your test" block draws, worked out from the quote and the
+ * viewer exactly as the platform sends them. Nothing here computes an amount the
+ * page prints: counts and amounts are the quote's own, and the only arithmetic
+ * is the position of a mark on a bar (a share of a served total or limit).
+ */
+
+/**
+ * An amount as the quote sends it, rounded for reading: "12", "6.9", and two
+ * decimals under 0.1 so a small charge never reads as "0.0". Zero stays "0".
+ */
+export function amountFigure(amount: number): string {
+  if (amount === 0) return '0'
+  if (Math.abs(amount) < 0.1) return amount.toFixed(2)
+  return amount < 10 ? amount.toFixed(1) : String(Math.round(amount))
+}
+
+/** "1.0 coin", "6.9 coins", "12 coins": the unit as the API names it. */
+export function amountText(amount: number, unit: Unit): string {
+  const figure = amountFigure(amount)
+  return `${figure} ${figure === '1.0' || figure === '1' ? unit.one : unit.many}`
+}
+
+/** An allowance figure as the Lab frame writes it: one decimal at most ("74.9", "100"). */
+export function allowanceFigure(amount: number): string {
+  return String(Math.round(amount * 10) / 10)
+}
+
+/* ---------- what runs ---------- */
+
+export type StageRow = Readonly<{ key: 'trainings' | 'ruleSets' | 'simulations'; label: string; count: number }>
+
+/** At most this many dots per row; past it every row is a bar on one shared scale. */
+export const STAGE_DOTS_MAX = 24
+
+/** The three stages of a test as the quote counts them: models trained, rule sets built, simulations run. */
+export function stageRows(quote: Quote): StageRow[] {
+  return [
+    { key: 'trainings', label: 'Trainings', count: quote.trainings },
+    { key: 'ruleSets', label: 'Rule sets', count: quote.ruleSets },
+    { key: 'simulations', label: 'Simulations', count: quote.simulations },
+  ]
+}
+
+/** Dots while every row fits, otherwise bars that share the largest count as their scale. */
+export function stageEncoding(rows: readonly StageRow[]): 'dots' | 'bars' {
+  return rows.every((row) => row.count <= STAGE_DOTS_MAX) ? 'dots' : 'bars'
+}
+
+export function variantsText(variants: number): string {
+  return variants === 1 ? '1 variant' : `${variants} variants`
+}
+
+/* ---------- price ---------- */
+
+export type PriceRow = Readonly<{ line: QuoteLine; share: number }>
+
+/** Each quote line with its share of the quote's total, for a bar that starts at zero. */
+export function priceRows(quote: Quote): PriceRow[] {
+  const scale = Math.max(quote.total, ...quote.lines.map((line) => line.amount), 0)
+  return quote.lines.map((line) => ({ line, share: scale > 0 ? clamp01(line.amount / scale) : 0 }))
+}
+
+/** Whether the quote says reuse makes this test cheaper: both totals are served; nothing is subtracted on screen. */
+export function showsReuse(quote: Quote): boolean {
+  return quote.naiveTotal - quote.total >= 0.1
+}
+
+/* ---------- allowance ---------- */
+
+export type AllowanceMeter = Readonly<{
+  remaining: number
+  limit: number
+  /** Fractions of the limit, 0–1: where the remaining allowance ends, and where this test's cost sits inside it. */
+  left: number
+  costFrom: number
+  costTo: number
+  /** The cost is more than what is left: the part past the remaining allowance, as a fraction of the limit. */
+  over: number
+}>
+
+/**
+ * The allowance as a bar on its limit: what is left, solid; this test's cost as a
+ * hatched stretch at the end of it; any part of the cost past what is left as a
+ * dashed stretch beyond. Null when the platform cannot read the balance: the page
+ * says it is not known, never zero.
+ */
+export function allowanceMeter(quota: Quota, total: number | null): AllowanceMeter | null {
+  if (quota.remaining === null || quota.limit === null || quota.limit <= 0) return null
+  const remaining = Math.max(0, quota.remaining)
+  const limit = quota.limit
+  const left = clamp01(remaining / limit)
+  if (total === null || total <= 0) return { remaining, limit, left, costFrom: left, costTo: left, over: 0 }
+  const covered = Math.min(total, remaining)
+  return {
+    remaining,
+    limit,
+    left,
+    costFrom: clamp01((remaining - covered) / limit),
+    costTo: left,
+    over: clamp01((total - covered) / limit),
+  }
+}
+
+/* ---------- before you run ---------- */
+
+/** Blocking findings first, in the order the quote lists them. */
+export function sortedFindings(findings: readonly PreflightFinding[]): PreflightFinding[] {
+  return [...findings.filter((f) => f.severity === 'block'), ...findings.filter((f) => f.severity !== 'block')]
+}
+
+export function findingCounts(findings: readonly PreflightFinding[]): Readonly<{ block: number; warn: number }> {
+  let block = 0
+  for (const f of findings) if (f.severity === 'block') block += 1
+  return { block, warn: findings.length - block }
+}
+
+/* ---------- a refused Run ---------- */
+
+/** What a refusal carries: its code, and a closed reason when the platform names one (not on main yet). */
+export type Refusal = Readonly<{ code: ModelLabErrorCode; reason?: string | null }>
+
+/**
+ * The catalog entry for a Run the platform refused. A closed reason with its own
+ * entry (`lab.composer.refused.<reason>`) wins; otherwise the code decides. A
+ * code without an entry (a results-only code) reads as the answer that did not
+ * come back. The allowance entry names the renewal when the period end is known.
+ */
+export function refusalStateId(refusal: Refusal, periodEnd: string | null): StateId {
+  if (refusal.reason) {
+    const byReason = `lab.composer.refused.${refusal.reason}`
+    if (Object.hasOwn(STATE_COPY, byReason)) return byReason as StateId
+  }
+  if (refusal.code === 'quota') return periodEnd ? 'lab.composer.refused.quota.dated' : 'lab.composer.refused.quota'
+  const byCode = `lab.composer.refused.${refusal.code}`
+  return (Object.hasOwn(STATE_COPY, byCode) ? byCode : 'lab.composer.refused.upstream') as StateId
+}
+
+/** What the dialog's one action does. */
+export type RefusalAction = 'retry' | 'plans' | 'plan' | 'review' | 'theses' | 'sign-in'
+
+const ACTIONS: Readonly<Partial<Record<ModelLabErrorCode, RefusalAction>>> = {
+  quota: 'plans',
+  forbidden: 'plan',
+  invalid: 'review',
+  'not-found': 'theses',
+  unauthenticated: 'sign-in',
+}
+
+export function refusalAction(refusal: Refusal): RefusalAction {
+  return ACTIONS[refusal.code] ?? 'retry'
+}
+
+/** Codes where the same submission may be sent again with its key; the others need a new key. */
+export function keepsIdempotencyKey(code: ModelLabErrorCode): boolean {
+  return code !== 'conflict'
+}
+
+function clamp01(x: number): number {
+  return Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0
+}

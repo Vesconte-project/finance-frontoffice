@@ -1,7 +1,6 @@
 'use client'
 
 import { useId, useState } from 'react'
-import Card from '@/components/ui/Card'
 import ValueTrack from '@/components/model-lab/ValueTrack'
 import { cn } from '@/lib/utils'
 import {
@@ -134,7 +133,7 @@ export default function SentenceBuilder({ sentence, onChange }: SentenceBuilderP
 
   return (
     <div className="space-y-4">
-        <Card padding="lg">
+        <div>
           <p className="font-[var(--font-display)] text-[1.35rem] leading-[2.1] text-content-primary sm:text-[1.6rem]">
             I think{' '}
             <Token slot="who" open={open} panelId={panelId} onToggle={toggle}>
@@ -182,16 +181,16 @@ export default function SentenceBuilder({ sentence, onChange }: SentenceBuilderP
             </Token>
             .
           </p>
-          <p className="mt-3 text-body-sm text-content-muted">
+          <p className="mt-2 text-body-sm text-content-muted">
             {listOpen === null && trackOpen === null
-              ? 'Every underlined phrase is a choice. Select one to change it.'
+              ? 'Select an underlined phrase to change it.'
               : 'Pick a value, or select the phrase again to close.'}
           </p>
-        </Card>
+        </div>
 
         {listOpen !== null ? (
-          <Card id={panelId} role="group" aria-label={LIST_TITLES[listOpen]} padding="md">
-            <h2 className="text-card-title text-content-primary">{LIST_TITLES[listOpen]}</h2>
+          <div id={panelId} role="group" aria-label={LIST_TITLES[listOpen]} className="rounded-md border border-[var(--line)] bg-[var(--surface-soft)] p-4">
+            <h3 className="text-card-title text-content-primary">{LIST_TITLES[listOpen]}</h3>
             <ul className="mt-3 grid gap-2 sm:grid-cols-2">
               {LIST_OPTIONS[listOpen].map((option) => {
                 const selected = sentence[listOpen] === option.key
@@ -215,12 +214,12 @@ export default function SentenceBuilder({ sentence, onChange }: SentenceBuilderP
                 )
               })}
             </ul>
-          </Card>
+          </div>
         ) : null}
 
         {trackOpen !== null ? (
-          <Card id={panelId} role="group" aria-label={TRACKS[trackOpen].title} padding="md">
-            <h2 className="text-card-title text-content-primary">{TRACKS[trackOpen].title}</h2>
+          <div id={panelId} role="group" aria-label={TRACKS[trackOpen].title} className="rounded-md border border-[var(--line)] bg-[var(--surface-soft)] p-4">
+            <h3 className="text-card-title text-content-primary">{TRACKS[trackOpen].title}</h3>
             <div className="mt-2">
               <ValueTrack
                 label={TRACKS[trackOpen].title}
@@ -243,7 +242,7 @@ export default function SentenceBuilder({ sentence, onChange }: SentenceBuilderP
               />
               Compare several values
             </label>
-          </Card>
+          </div>
         ) : null}
     </div>
   )

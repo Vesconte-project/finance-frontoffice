@@ -10,12 +10,14 @@ const GROUPS: readonly { key: keyof FixtureState; label: string; options: readon
   { key: 'role', label: 'Who', options: [['investor', 'Investor'], ['admin', 'Admin']] },
   { key: 'plan', label: 'Plan', options: [['pro', 'Pro'], ['free', 'Free']] },
   { key: 'account', label: 'Account', options: [['full', 'With theses'], ['many', 'Many theses'], ['empty', 'Empty']] },
-  { key: 'credits', label: 'Credit', options: [['plenty', 'Plenty'], ['low', 'Almost out']] },
+  { key: 'credits', label: 'Credit', options: [['plenty', 'Plenty'], ['low', 'Almost out'], ['none', 'Used up']] },
   // thesis unit: the run outcomes and one thesis's detail.
   { key: 'run', label: 'Next run', options: [['ok', 'Works'], ['fail', 'Fails'], ['fail-kept', 'Fails, no refund'], ['queued', 'Waits'], ['stalls', 'Stops updating']] },
   { key: 'thesis', label: 'Thesis', options: [['full', 'As built'], ['new', 'New'], ['busy', 'Busy'], ['failing', 'Evidence fails']] },
   { key: 'data', label: 'Data', options: [['fresh', 'Fresh'], ['partial', 'Partial'], ['stale', 'Stale']] },
   { key: 'alerts', label: 'Alerts', options: [['some', 'Some'], ['many', 'Many'], ['none', 'None'], ['fail', 'Fails'], ['closed', 'Not served']] },
+  // composer unit
+  { key: 'composer', label: 'Composer', options: [['ok', 'Works'], ['long-list', 'Long list'], ['quote-fail', 'Price fails'], ['refuse-quota', 'Run: allowance'], ['refuse-forbidden', 'Run: no access'], ['refuse-unavailable', 'Run: not ready']] },
 ]
 
 /** Only rendered on fixture data: lets a reviewer put the whole Model Lab into any state. */

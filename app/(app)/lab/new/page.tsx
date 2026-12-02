@@ -1,8 +1,8 @@
-import Allowance from '@/components/model-lab/Allowance'
 import Composer, { type ComposerInitial } from '@/components/model-lab/Composer'
 import Problem from '@/components/model-lab/Problem'
 import { labContext, load } from '@/lib/model-lab/context'
 import { ModelLabError } from '@/lib/model-lab/contract'
+import { LONG_STOCK_LIST } from '@/lib/model-lab/fixtures/quote'
 import { ideaByKey } from '@/lib/model-lab/ideas'
 import { DEFAULT_SENTENCE } from '@/lib/model-lab/thesis-sentence'
 import { isUuid } from '@/lib/model-lab/validate'
@@ -16,11 +16,12 @@ const BACK = { href: labHref.home(), label: 'All theses' } as const
 
 export default async function NewTestPage({ searchParams }: { searchParams: Promise<Search> }) {
   const query = await searchParams
-  const { source, depth, viewer } = await labContext()
+  const { source, depth, viewer, fixtureState } = await labContext()
 
   let initial: ComposerInitial = {
     sentence: ideaByKey(query.idea)?.sentence ?? DEFAULT_SENTENCE,
-    assets: [],
+    // Fixture review only: a long list of stocks already chosen ("States" → Composer → Long list).
+    assets: fixtureState?.composer === 'long-list' ? LONG_STOCK_LIST : [],
     thesisId: null,
     reuse: null,
     mode: 'new',
@@ -43,5 +44,5 @@ export default async function NewTestPage({ searchParams }: { searchParams: Prom
     initial = { ...initial, sentence, assets, thesisId, mode: query.edit === '1' ? 'edit' : 'again' }
   }
 
-  return <Composer initial={initial} depth={depth} isAdmin={viewer.role === 'admin'} allowance={<Allowance viewer={viewer} />} />
+  return <Composer initial={initial} depth={depth} isAdmin={viewer.role === 'admin'} plan={viewer.plan} quota={viewer.quota} />
 }

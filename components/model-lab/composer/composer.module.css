@@ -1,0 +1,281 @@
+/*
+ * The composer's "Your test" block: what runs, the price by step, the allowance
+ * and the checks before a run. Ink marks only, from the semantic roles in
+ * app/globals.css: quantities by length and count, never by colour. The accent
+ * stays for focus and selection; gain and loss colours stay out (a blocking check
+ * is not a loss, a test that can run is not a buy).
+ */
+
+/* ---------- shared rows: label | marks | figure ---------- */
+
+.rows {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(6.5rem, 7.5rem) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 22px;
+}
+
+.rowLabel {
+  overflow-wrap: anywhere;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.rowFigure {
+  min-width: 2.5rem;
+  color: var(--text);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.rowNote {
+  grid-column: 1 / -1;
+  margin-top: -5px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+/* ---------- what runs: one ink dot per training, rule set or simulation ---------- */
+
+.dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  min-width: 0;
+}
+
+.dots > i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text);
+}
+
+/* Zero of a stage (a reused model trains nothing): a dashed empty ring, never a filled dot. */
+.dots > i[data-empty] {
+  border: 1px dashed var(--text-muted);
+  background: transparent;
+}
+
+/* ---------- bars: start at zero, ink on a hairline track ---------- */
+
+.track {
+  position: relative;
+  display: block;
+  height: 8px;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+}
+
+.track > i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: var(--text);
+}
+
+.track > i[data-tone='quiet'] {
+  background: var(--text-muted);
+}
+
+/* ---------- allowance: what is left, solid; this test, hatched; past what is left, dashed ---------- */
+
+.meter {
+  position: relative;
+  display: block;
+  height: 12px;
+  margin-top: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  background: var(--surface);
+}
+
+.meter > i {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+}
+
+.meter > i[data-part='left'] {
+  left: -1px;
+  background: var(--text);
+}
+
+.meter > i[data-part='cost'] {
+  background: repeating-linear-gradient(135deg, var(--text) 0 2px, var(--surface) 2px 4px);
+  box-shadow: inset 0 0 0 1px var(--text);
+}
+
+.meter > i[data-part='over'] {
+  border: 1.5px dashed var(--text);
+  background: var(--surface);
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.keyItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.keyItem > b {
+  color: var(--text);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+
+.swatch {
+  display: inline-block;
+  width: 14px;
+  height: 8px;
+  border: 1px solid var(--text);
+  border-radius: 1px;
+}
+
+.swatch[data-part='left'] {
+  background: var(--text);
+}
+
+.swatch[data-part='cost'] {
+  background: repeating-linear-gradient(135deg, var(--text) 0 2px, var(--surface) 2px 4px);
+}
+
+.swatch[data-part='over'] {
+  border-style: dashed;
+  background: var(--surface);
+}
+
+/* ---------- before you run ---------- */
+
+.findings {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.finding {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 4px 10px;
+  align-items: start;
+}
+
+.finding > :not(:first-child) {
+  grid-column: 2;
+}
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.status:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.statusItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---------- loading: the block's own shape, no words ---------- */
+
+.skeleton {
+  display: block;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--surface-soft);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton {
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* ---------- reuse: which parts of the engine are fixed ---------- */
+
+.layers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.layer {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-size: 13px;
+}
+
+.layer[data-fixed] {
+  border-style: dashed;
+  border-color: var(--line-strong);
+  background: var(--surface-soft);
+}
+
+.layer > span:last-child {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+@media (forced-colors: active) {
+  .dots > i,
+  .track > i,
+  .meter > i[data-part='left'],
+  .swatch[data-part='left'] {
+    background: CanvasText;
+  }
+
+  .meter > i[data-part='cost'],
+  .swatch[data-part='cost'] {
+    background: Canvas;
+    border: 2px solid CanvasText;
+  }
+}
