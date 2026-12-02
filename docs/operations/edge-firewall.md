@@ -10,20 +10,21 @@ Francisco publishes; agents prepare, verify and record.
 
 ## Current configuration
 
-`ops/vercel-firewall/active.json` holds version 5, captured on 2026-12-02 and
-unchanged since 2026-11-07:
+`ops/vercel-firewall/active.json` holds version 6, published on 2026-12-02 at
+20:14 UTC:
 
 - Bot Protection: Challenge.
 - AI Bots: AI Crawlers denied, AI Assistants allowed.
 - Rule 1: denies on-demand AI agents.
 - Rule 2: bypasses Applebot and meta-webindexer on their own networks.
+- Rule 3: the per-IP limit below, in **Log** mode. It changes no response.
 
 The custom rules come from `vercel firewall rules list --json`. The managed
 section comes from the Vercel API (`get_firewall_config`), because the CLI list
 summarises AI Bots as one action.
 
-The Hobby plan allows **3 custom rules**, of which **1 may be a rate limit**. Two
-are in use.
+The Hobby plan allows **3 custom rules**, of which **1 may be a rate limit**. All
+three are in use.
 
 ## Why an edge limit
 
@@ -99,7 +100,8 @@ Run every command from a scratch directory, with
 `VERCEL_ORG_ID=team_xmbARdR76ypZPIvdw2S30kv7` and
 `VERCEL_PROJECT_ID=prj_iomBtqcAVyvxbizw4ZiqoQcLqgXo`.
 
-1. **Apply in Log.** This is Francisco's step:
+1. **Apply in Log.** Done on 2026-12-02 at 20:14 UTC (version 6), by an agent on
+   Francisco's explicit approval in the session. The commands were:
 
    ```bash
    vercel firewall diff        # must show: No pending changes
@@ -108,12 +110,19 @@ Run every command from a scratch directory, with
    vercel firewall publish --yes
    ```
 
-   On 2026-12-02 both JSON files here were staged, accepted and discarded, to
-   check that Vercel accepts them. Nothing was published.
+   The diff before publishing showed exactly one added rule, and the published
+   rule equals `eng-307-rate-limit.json`. `eng-307-search-bypass.json` is still
+   unpublished.
 2. **Verify** within an hour:
    - `vercel firewall status` shows 3 rules.
    - `/` opens in a browser.
    - `GET /api/webhooks/stripe` answers 405.
+
+   Result on 2026-12-02: status shows 3 active rules. `curl` to `/` and to the
+   webhook got 429 with `x-vercel-mitigated: challenge` from
+   `managed_bot_protection`, the existing Bot Protection challenging a
+   non-browser client, not this rule. So check `/` in a browser and the 405 with a
+   browser user agent; Stripe delivery is visible in the Stripe dashboard.
 3. **Review after 7 days.** Hobby keeps 24 hours, so read it daily, including the
    day after a sitemap change:
    - `vercel firewall overview` and `vercel firewall traffic list`;
@@ -129,6 +138,9 @@ Run every command from a scratch directory, with
      meta-webindexer groups, plus Googlebot on AS15169 and bingbot on AS8075.
      Each one is matched by name and by its own network, as eng196-crawlers.md
      requires; rule 1 still denies Google-Agent first.
+     On 2026-12-02 Bot Protection challenged 5 `Googlebot` requests from Google
+     LLC AS36040 (136.22.x.x), all to `/robots.txt`. The replacement only covers
+     AS15169, so decide whether AS36040 belongs in it before publishing.
    - **A challenged `fetch()` is handled.**
      - Navigations recover: a failed RSC request falls back to a full page load,
        where the person sees the check.
