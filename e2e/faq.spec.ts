@@ -219,7 +219,9 @@ test('internal marketing headers use the larger search and homepage scroll pill'
 
     await page.evaluate(() => window.scrollTo(0, 240))
     await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('chrome-scrolled'))).toBe(true)
-    await expect.poll(() => page.locator('.site-header__row').evaluate((row) => row.getBoundingClientRect().width)).toBeLessThanOrEqual(430)
+    // The compact bar (direction A, FV-27) is 500px on a page it cannot name;
+    // destination and company pages widen it (e2e/header-compact.spec.ts).
+    await expect.poll(() => page.locator('.site-header__row').evaluate((row) => row.getBoundingClientRect().width)).toBeLessThanOrEqual(500)
     await expect.poll(() => page.locator('[data-header-search] input').evaluate((input) => input.getBoundingClientRect().height)).toBeLessThanOrEqual(32.1)
 
     const scrolled = await page.evaluate(() => {
@@ -233,7 +235,7 @@ test('internal marketing headers use the larger search and homepage scroll pill'
       }
     })
 
-    expect(scrolled.rowWidth).toBeLessThanOrEqual(430)
+    expect(scrolled.rowWidth).toBeLessThanOrEqual(500)
     expect(scrolled.searchWidth).toBeLessThan(initial.searchWidth)
     expect(scrolled.searchHeight).toBeCloseTo(32, 1)
   }
