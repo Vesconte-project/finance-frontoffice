@@ -29,7 +29,7 @@ export default async function PanelsPage() {
                 <Card padding="md" className="h-full hover:border-[var(--line-strong)]">
                   <div className="flex items-center gap-2">
                     <h2 className="text-card-title text-content-primary">{p.name}</h2>
-                    <Tag>{p.status === 'watching' ? 'Watching' : 'Paused'}</Tag>
+                    <Tag>{p.status === 'watching' ? 'Scheduled' : 'Paused'}</Tag>
                   </div>
                   <p className="text-body-sm mt-1 text-content-muted">
                     {p.members.length} models · {p.assets.length} stocks

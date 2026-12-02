@@ -28,21 +28,21 @@ async function preview(page: Page, state: string, depth?: string) {
   await page.context().addCookies(cookies)
 }
 
-test('the home lists theses and opens one with its evidence', async ({ page }) => {
-  await page.goto('/models')
+test('the home lists theses and opens one with its latest run', async ({ page }) => {
+  await page.goto('/lab')
   await expect(page.getByRole('heading', { name: 'Your theses', level: 1 })).toBeVisible()
   const depth = page.getByRole('radiogroup', { name: 'How much detail' })
   await expect(depth.locator('[data-segmented-drop]')).toBeVisible()
   await depth.getByRole('radio', { name: 'Guided' }).press('ArrowRight')
   await expect(depth.getByRole('radio', { name: 'Advanced' })).toBeChecked()
   // A thesis from the list, not an alert that links to one.
-  await page.getByRole('region', { name: 'Theses', exact: true }).locator('a[href^="/models/theses/"]').first().click()
-  await expect(page.getByRole('heading', { name: 'Each check' })).toBeVisible()
-  await expect(page.getByText('not a forecast', { exact: false }).first()).toBeVisible()
+  await page.getByRole('region', { name: 'Theses', exact: true }).locator('a[href^="/lab/theses/"]').first().click()
+  await expect(page.getByRole('heading', { name: 'Latest run' })).toBeVisible()
+  await expect(page.getByText('Not a forecast', { exact: false }).first()).toBeVisible()
 })
 
-test('a first test goes from the composer to the run and on to a thesis', async ({ page }) => {
-  await page.goto('/models/new')
+test('a first test goes from the composer to the run and on to its results and its thesis', async ({ page }) => {
+  await page.goto('/lab/new')
 
   const run = page.getByRole('button', { name: /^Run test/ })
   await expect(run).toBeDisabled()
@@ -57,28 +57,32 @@ test('a first test goes from the composer to the run and on to a thesis', async 
   await expect(run).toBeEnabled({ timeout: 10_000 })
   await run.click()
 
-  await expect(page).toHaveURL(/\/models\/runs\//)
-  await expect(page.getByRole('progressbar', { name: 'Test progress' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Your test is ready' })).toBeVisible({ timeout: 60_000 })
-  await page.getByRole('link', { name: 'See the evidence' }).click()
-  await expect(page.getByRole('heading', { name: 'Each check' })).toBeVisible()
+  await expect(page).toHaveURL(/\/lab\/runs\//)
+  await expect(page.getByRole('progressbar', { name: 'Run progress' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Run finished' })).toBeVisible({ timeout: 60_000 })
+  // A single run opens its results too, under the same kind of address.
+  await page.getByRole('link', { name: 'Open results' }).click()
+  await expect(page).toHaveURL(/\/lab\/runs\/[0-9a-f-]{36}$/)
+  await expect(page.locator('[data-run-kind]')).toContainText('Single run')
+  await page.getByRole('navigation', { name: 'Path' }).getByRole('link').nth(1).click()
+  await expect(page.getByRole('heading', { name: 'Latest run' })).toBeVisible()
 })
 
 test('a failed run says what happened and that the cost came back', async ({ page }) => {
   await preview(page, 'run=fail')
-  await page.goto('/models/new')
+  await page.goto('/lab/new')
   await page.getByRole('button', { name: 'my stocks', exact: true }).click()
   await page.getByRole('button', { name: /US stocks/ }).click()
   const run = page.getByRole('button', { name: /^Run test/ })
   await expect(run).toBeEnabled({ timeout: 10_000 })
   await run.click()
-  await expect(page.getByRole('heading', { name: 'Test stopped', exact: true })).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByRole('heading', { name: 'Run stopped', exact: true })).toBeVisible({ timeout: 60_000 })
   await expect(page.getByText('went back to your allowance', { exact: false })).toBeVisible()
 })
 
 test('a set of variants shows a grid and draws pinned cells', async ({ page }) => {
-  await page.goto('/models')
-  await page.getByRole('region', { name: 'Theses', exact: true }).locator('a[href^="/models/theses/"]').first().click()
+  await page.goto('/lab')
+  await page.getByRole('region', { name: 'Theses', exact: true }).locator('a[href^="/lab/theses/"]').first().click()
   await page.getByRole('link', { name: 'Test again' }).first().click()
   await page.getByRole('button', { name: 'two weeks' }).click()
   await page.getByLabel('Compare several values').check()
@@ -89,10 +93,10 @@ test('a set of variants shows a grid and draws pinned cells', async ({ page }) =
 
 async function openQuietTests(page: Page) {
   await preview(page, 'role=investor', 'advanced')
-  await page.goto('/models')
+  await page.goto('/lab')
   await page.getByRole('link', { name: /Quiet, low-volatility stocks/ }).first().click()
-  await page.getByRole('link', { name: 'Tests', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Tests on this thesis' })).toBeVisible()
+  // The runs are a block of the thesis page, not a tab.
+  await expect(page.getByRole('heading', { name: 'Runs', level: 2 })).toBeVisible()
 }
 
 test('results with gaps say what is not available and never draw what is missing', async ({ page }) => {
@@ -100,11 +104,11 @@ test('results with gaps say what is not available and never draw what is missing
   page.on('pageerror', (error) => errors.push(error.message))
   await openQuietTests(page)
   await page.getByRole('link', { name: 'Open set of 6 variants' }).click()
-  await expect(page.getByRole('heading', { name: 'Set of variants', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Run', level: 1 })).toBeVisible()
   await expect(page.getByRole('button', { name: /Cash: Not calculated\. Compared with cash/ }).first()).toBeVisible()
   await expect(page.getByText('Shared benchmark line', { exact: false })).toBeVisible()
   await expect(page.getByText('No period held back')).toBeVisible()
-  await expect(page.getByText('Other settings need a new test')).toBeVisible()
+  await expect(page.getByText('Other settings need a new run')).toBeVisible()
 
   // A cell without a number can still be selected; a variant without a series says so.
   await page.getByRole('button', { name: /1 year.*Cash: Not calculated/ }).click()
@@ -160,7 +164,7 @@ test('results that failed verification say so and offer no retry', async ({ page
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0)
 })
 
-test('an expired test has its own state and shows no numbers', async ({ page }) => {
+test('an expired run has its own state and shows no numbers', async ({ page }) => {
   await openQuietTests(page)
   const row = page.getByRole('listitem').filter({ hasText: 'Set of 3 variants' })
   await expect(row).toContainText('Expired')
@@ -172,11 +176,11 @@ test('an expired test has its own state and shows no numbers', async ({ page }) 
   await expect(page.getByRole('img', { name: /Pinned variants/ })).toHaveCount(0)
 })
 
-test('panels list, build and open', async ({ page }) => {
-  await page.goto('/models/panels')
+test('panels list, build and open as one page with its blocks in order', async ({ page }) => {
+  await page.goto('/lab/panels')
   await expect(page.getByRole('heading', { name: 'Panels', level: 1 })).toBeVisible()
   await page.getByRole('link', { name: 'New panel' }).click()
-  await expect(page).toHaveURL(/\/models\/panels\/new/, { timeout: 30_000 })
+  await expect(page).toHaveURL(/\/lab\/panels\/new/, { timeout: 30_000 })
   const create = page.getByRole('button', { name: 'Create panel' })
   await expect(create).toBeDisabled()
   await page.getByLabel('Panel name').fill('E2E panel')
@@ -185,30 +189,21 @@ test('panels list, build and open', async ({ page }) => {
   await models.nth(0).click()
   await expect(page.getByText('What these models cover')).toBeVisible()
   await create.click()
-  await expect(page).toHaveURL(/\/models\/panels\/[0-9a-f-]{36}/, { timeout: 30_000 })
+  await expect(page).toHaveURL(/\/lab\/panels\/[0-9a-f-]{36}/, { timeout: 30_000 })
   await expect(page.getByRole('heading', { name: 'E2E panel', level: 1 })).toBeVisible()
-  for (const tab of ['Models and rule', 'Evidence', 'Alerts']) {
-    // The panel's own tab; the Lab navigation also has an "Alerts" link once every alert is read.
-    await page.getByRole('link', { name: tab, exact: true }).and(page.locator('[href*="?tab="]')).click()
-    await expect(page).toHaveURL(new RegExp(`tab=${tab === 'Models and rule' ? 'models' : tab.toLowerCase()}`))
-  }
-})
-
-test('compare puts two theses side by side', async ({ page }) => {
-  await page.goto('/models/compare')
-  const boxes = page.getByRole('checkbox')
-  await boxes.nth(0).check()
-  await boxes.nth(1).check()
-  await page.getByRole('button', { name: 'Compare' }).click()
-  await expect(page.getByRole('heading', { name: 'Checks' })).toBeVisible()
+  // No tab row: the former tabs are blocks, and "Alerts" is not one of them.
+  await expect(page.locator('[href*="?tab="]')).toHaveCount(0)
+  const headings = await page.getByRole('heading', { level: 2 }).allTextContents()
+  const order = ['Flags today', 'Members and rule', 'Replay', 'Schedule and triggers'].map((h) => headings.indexOf(h))
+  expect(order.every((i, k) => i >= 0 && (k === 0 || i > order[k - 1]))).toBe(true)
 })
 
 test('admin tools are closed to customers, and admins share and select candidates', async ({ page }) => {
-  await page.goto('/models/admin')
+  await page.goto('/lab/review')
   await expect(page.getByRole('heading', { name: 'Not open to your account' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Admin' })).toHaveCount(0)
-  await page.goto('/models')
-  await page.getByRole('region', { name: 'Theses', exact: true }).locator('a[href^="/models/theses/"]').first().click()
+  await expect(page.getByRole('link', { name: 'Review' })).toHaveCount(0)
+  await page.goto('/lab')
+  await page.getByRole('region', { name: 'Theses', exact: true }).locator('a[href^="/lab/theses/"]').first().click()
   await expect(page.getByRole('link', { name: 'Edit thesis' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Share with admins' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Select as candidate' })).toHaveCount(0)
@@ -224,11 +219,10 @@ test('admin tools are closed to customers, and admins share and select candidate
   }
   await expect(page.getByText('Shared with admins')).toBeVisible()
 
-  await page.getByRole('link', { name: 'Admin' }).click()
-  await expect(page.getByRole('heading', { name: 'Admin', level: 1 })).toBeVisible()
+  await page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link', { name: 'Review' }).click()
+  await expect(page.getByRole('heading', { name: 'Review', level: 1 })).toBeVisible()
   await expect(page.getByText(/Shared by you/)).toBeVisible()
   await expect(page.getByText(/Shared by Model review/)).toBeVisible()
-  await page.getByRole('link', { name: 'Candidates' }).click()
   await expect(page.getByText('Approval happens in the backoffice.')).toBeVisible()
   await expect(page.getByText('Waiting for approval').first()).toBeVisible()
   for (const gone of ['Queue', 'Trends', 'Pipeline', 'Access requests', 'Data health'])
@@ -237,14 +231,14 @@ test('admin tools are closed to customers, and admins share and select candidate
 
 test('a free account sees the upgrade path, not an empty promise', async ({ page }) => {
   await preview(page, 'plan=free')
-  await page.goto('/models')
+  await page.goto('/lab')
   await expect(page.locator('[data-allowance="free"]').getByRole('link', { name: 'See plans' })).toBeVisible()
 })
 
 for (const width of [320, 390, 768, 1280]) {
   test(`pages do not overflow sideways at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
-    for (const path of ['/models', '/models/new', '/models/panels', '/models/alerts', '/models/compare']) {
+    for (const path of ['/lab', '/lab/new', '/lab/panels', '/alerts', '/lab/review']) {
       await page.goto(path)
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
       expect(overflow, path).toBeLessThanOrEqual(0)

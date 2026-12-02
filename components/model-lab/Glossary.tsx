@@ -3,7 +3,7 @@ export const GLOSSARY: readonly (readonly [string, string])[] = [
   ['Price return', 'Measured on closing prices alone. Dividends are not added back.'],
   ['Run', 'One test of a thesis: fixed settings, one start, one receipt. A set is a run with several variants.'],
   ['Variant', 'One combination of settings inside a run.'],
-  ['Worst fall', 'The biggest drop from a high point to the next low, over the test.'],
+  ['Worst fall', 'The biggest drop from a high point to the next low, over the run.'],
   ['Points ahead', 'How many percentage points more, or less, than the benchmark it finished.'],
   ['Sharpe', 'Return for each unit of ups and downs. Higher means a smoother ride for the same gain.'],
   ['Gaining days', 'The share of held position-days that added to the result. It does not measure model accuracy.'],

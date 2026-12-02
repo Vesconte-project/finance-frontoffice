@@ -149,7 +149,8 @@ export function sourcesOf(
   }
   for (const t of theses ?? []) {
     const key = sourceKey('thesis', t.id)
-    if (!map.has(key) && t.status === 'watching') map.set(key, { kind: 'thesis', id: t.id, name: t.statement, total: 0, unread: 0, lastSevenDays: 0, lastAt: null })
+    // Every tested thesis can raise alerts; the platform serves no schedule to say which are re-tested.
+    if (!map.has(key) && t.status !== 'draft') map.set(key, { kind: 'thesis', id: t.id, name: t.statement, total: 0, unread: 0, lastSevenDays: 0, lastAt: null })
   }
   for (const p of panels ?? []) {
     const key = sourceKey('panel', p.id)

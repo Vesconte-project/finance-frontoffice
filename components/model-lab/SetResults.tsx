@@ -152,7 +152,7 @@ export default function SetResults({ results }: { results: TestResults }) {
             <tbody>
               {rowValues.map((rv, ri) => (
                 <tr key={String(rv ?? 'single')}>
-                  <th scope="row" className="max-w-[7rem] p-2 text-left text-caption font-medium text-content-primary">{rowDim ? rowDim.labels[ri] : 'This test'}</th>
+                  <th scope="row" className="max-w-[7rem] p-2 text-left text-caption font-medium text-content-primary">{rowDim ? rowDim.labels[ri] : 'This run'}</th>
                   {colValues.map((cv, ci) => {
                     const v = cell(rv, cv)
                     if (!v) return <td key={ci} className="p-1"><MissingValue reason={MISSING_REASON.notTested} variant="label" /></td>
@@ -215,7 +215,7 @@ export default function SetResults({ results }: { results: TestResults }) {
 
       <p className="flex flex-wrap items-center gap-x-5 gap-y-1 text-caption text-content-muted" data-result-facts="">
         <span>{results.holdOut.applied ? 'A period was held back' : <Term term="Held back">No period held back</Term>}</span>
-        {results.grids.status === 'not_available' ? <span>Other settings need a new test</span> : null}
+        {results.grids.status === 'not_available' ? <span>Other settings need a new run</span> : null}
       </p>
 
       <div className="flex flex-wrap gap-2">
@@ -420,7 +420,7 @@ function Receipt({ receipt, reason }: { receipt: Quote | null; reason: string | 
     <Section title="Cost" aside={amount(receipt.total, receipt)}>
       <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <dl className="space-y-2">
-          {([['This test', receipt.total, 'var(--text)'], ['With nothing reused', receipt.naiveTotal, 'var(--line-strong)']] as const).map(([name, value, ink]) => (
+          {([['This run', receipt.total, 'var(--text)'], ['With nothing reused', receipt.naiveTotal, 'var(--line-strong)']] as const).map(([name, value, ink]) => (
             <div key={name} className="grid grid-cols-[9rem_minmax(0,1fr)_5.5rem] items-center gap-3">
               <dt className="text-caption text-content-muted">{name}</dt>
               <dd aria-hidden="true" className="block h-2 rounded-[1px] bg-[var(--surface-soft)]"><i className="block h-full rounded-[1px]" style={{ width: `${(value / top) * 100}%`, background: ink }} /></dd>
@@ -442,6 +442,6 @@ function Receipt({ receipt, reason }: { receipt: Quote | null; reason: string | 
 }
 
 function dimsLabel(results: TestResults, v: Variant): string {
-  if (results.dimensions.length === 0) return 'This test'
+  if (results.dimensions.length === 0) return 'This run'
   return results.dimensions.map((d) => `${d.label} ${d.labels[d.values.findIndex((x) => x === v.values[d.id])] ?? v.values[d.id]}`).join(', ')
 }

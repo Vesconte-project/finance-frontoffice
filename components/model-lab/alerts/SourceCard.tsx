@@ -7,8 +7,12 @@ import { NeededMark, SourceIcon } from './marks'
 import styles from './alerts.module.css'
 import { labHref } from '@/lib/model-lab/ia'
 
-export function settingsHref(source: Pick<AlertSource, 'kind' | 'id'>): string {
-  return source.kind === 'panel' ? labHref.panel(source.id) : labHref.thesis(source.id)
+/**
+ * Where a source's alert settings live: a panel's Schedule and triggers block. A
+ * thesis has none yet (the platform serves no schedule), so it gets no link.
+ */
+export function settingsHref(source: Pick<AlertSource, 'kind' | 'id'>): string | null {
+  return source.kind === 'panel' ? labHref.panel(source.id, 'schedule') : null
 }
 
 /**
@@ -94,7 +98,7 @@ export default function SourceCard({
           ) : null}
         </dl>
       ) : null}
-      <Link href={settingsHref(source)} className={styles.settings}>Alert settings</Link>
+      {settingsHref(source) ? <Link href={settingsHref(source) ?? ''} className={styles.settings}>Alert settings</Link> : null}
     </div>
   )
 }

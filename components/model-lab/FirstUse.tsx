@@ -1,9 +1,9 @@
 import Link from 'next/link'
 import { ArrowDown, ArrowRight } from 'lucide-react'
-import type { CheckState, ThesisSummary } from '@/lib/model-lab/contract'
+import type { ThesisSummary } from '@/lib/model-lab/contract'
 import { IDEAS } from '@/lib/model-lab/ideas'
 import { PathKey, RowHeads, ThesisRow } from './ThesisList'
-import { CheckMark, Tag } from './ui'
+import { Tag } from './ui'
 import { labHref } from '@/lib/model-lab/ia'
 
 const PARTS = [
@@ -20,15 +20,15 @@ const EXAMPLE_PATH = {
   benchmark: Array.from({ length: STEPS }, (_, i) => 1 + i * 0.0021 + Math.sin(i / 4.3 + 1) * 0.01),
 }
 
-/** The example row: the shape of what a test brings back, labelled as an example, with no stock named. */
+/** The example row: the shape of what a run brings back, labelled as an example, with no stock named. */
 const EXAMPLE: ThesisSummary = {
   id: 'example',
   statement: 'Recent winners among my 6 stocks outperform the market over two weeks',
   sentence: { who: 'momentum', universe: 'picks', does: 'outperform', benchmark: 'market', condition: 'any', horizons: [10], gains: [5], losses: [3] },
   assets: [],
   status: 'tested',
-  checksHolding: 3,
-  checksTotal: 5,
+  checksHolding: 0,
+  checksTotal: 0,
   testedAt: null,
   returnAfterCosts: 0.124,
   benchmarkReturn: 0.081,
@@ -36,26 +36,17 @@ const EXAMPLE: ThesisSummary = {
   sharedAt: null,
 }
 
-/** The five checks every test runs, with the example's states. */
-const CHECKS: readonly (readonly [CheckState, string])[] = [
-  ['holds', 'Still ahead after costs'],
-  ['partly', 'Works in different periods'],
-  ['holds', 'Survives small changes'],
-  ['fails', 'Still working recently'],
-  ['holds', 'Better than the obvious rule'],
-]
-
 /**
  * What a reader with no thesis sees: one example, drawn the way the list draws a
- * real thesis (the sentence, its checks, its path against the benchmark, its
- * return after costs), and four ideas to start from.
+ * real thesis (the sentence, its path against the benchmark, its return after
+ * costs), and four ideas to start from. The five-check card is gone (plan section 4).
  */
 export default function FirstUse() {
   return (
     <div className="space-y-6">
       <section aria-labelledby="example-heading" className="space-y-5 rounded-md border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="example-heading" className="text-section-title text-content-primary">A thesis and its test</h2>
+          <h2 id="example-heading" className="text-section-title text-content-primary">A thesis and its run</h2>
           <Tag>Example</Tag>
         </div>
         <div className="space-y-3">
@@ -87,14 +78,6 @@ export default function FirstUse() {
           <RowHeads />
           <ThesisRow thesis={EXAMPLE} example />
         </div>
-        <ul aria-label="The five checks" className="grid gap-x-5 gap-y-2 sm:grid-cols-2 lg:grid-cols-5">
-          {CHECKS.map(([state, title]) => (
-            <li key={title} className="flex items-center gap-2 text-body-sm text-content-primary">
-              <CheckMark state={state} size="sm" />
-              {title}
-            </li>
-          ))}
-        </ul>
       </section>
 
       <section aria-labelledby="ideas-heading" className="space-y-3">
