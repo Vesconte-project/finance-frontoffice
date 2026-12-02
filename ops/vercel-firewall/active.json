@@ -1,0 +1,168 @@
+{
+  "project": "finance-frontoffice",
+  "source": "vercel firewall rules list --json and the Vercel MCP get_firewall_config (configVersion active)",
+  "capturedAt": "2026-12-02",
+  "configVersion": 5,
+  "configUpdatedAt": "2026-11-07T01:03:41.384Z",
+  "plan": "hobby",
+  "managedRules": {
+    "bot_protection": {
+      "active": true,
+      "action": "challenge"
+    },
+    "ai_bots": {
+      "active": true,
+      "ruleGroups": {
+        "ai_crawlers": {
+          "active": true,
+          "action": "deny"
+        },
+        "ai_assistants": {
+          "active": false
+        }
+      }
+    },
+    "bot_id": {
+      "mode": "basic"
+    }
+  },
+  "rules": [
+    {
+      "id": "rule_ai_on_demand_agents_phase_2_z0QhFR",
+      "name": "AI on-demand agents (phase 2)",
+      "description": "User-triggered AI fetchers. Log first; Deny until the backend has a per-agent budget (ENG-225 phase 3).",
+      "active": true,
+      "conditionGroup": [
+        {
+          "conditions": [
+            {
+              "op": "sub",
+              "type": "user_agent",
+              "value": "ChatGPT-User"
+            }
+          ]
+        },
+        {
+          "conditions": [
+            {
+              "op": "sub",
+              "type": "user_agent",
+              "value": "Claude-User"
+            }
+          ]
+        },
+        {
+          "conditions": [
+            {
+              "op": "sub",
+              "type": "user_agent",
+              "value": "Perplexity-User"
+            }
+          ]
+        },
+        {
+          "conditions": [
+            {
+              "op": "sub",
+              "type": "user_agent",
+              "value": "MistralAI-User"
+            }
+          ]
+        },
+        {
+          "conditions": [
+            {
+              "op": "sub",
+              "type": "user_agent",
+              "value": "Amzn-User"
+            }
+          ]
+        },
+        {
+          "conditions": [
+            {
+              "op": "sub",
+              "type": "user_agent",
+              "value": "meta-externalfetcher"
+            }
+          ]
+        },
+        {
+          "conditions": [
+            {
+              "op": "sub",
+              "type": "user_agent",
+              "value": "Google-Agent"
+            }
+          ]
+        },
+        {
+          "conditions": [
+            {
+              "op": "sub",
+              "type": "user_agent",
+              "value": "Gemini-Deep-Research"
+            }
+          ]
+        }
+      ],
+      "action": {
+        "mitigate": {
+          "action": "deny",
+          "actionDuration": null,
+          "rateLimit": null,
+          "redirect": null
+        }
+      }
+    },
+    {
+      "id": "rule_search_crawlers_in_ai_category_phase_2_4RdO9h",
+      "name": "Search crawlers in AI category (phase 2)",
+      "description": "Applebot (AS714) and meta-webindexer (AS32934) are search, not training. Log first; then bypass the AI Crawlers deny (ENG-225).",
+      "active": true,
+      "conditionGroup": [
+        {
+          "conditions": [
+            {
+              "op": "sub",
+              "type": "user_agent",
+              "value": "Applebot"
+            },
+            {
+              "op": "inc",
+              "type": "geo_as_number",
+              "value": [
+                "714"
+              ]
+            }
+          ]
+        },
+        {
+          "conditions": [
+            {
+              "op": "sub",
+              "type": "user_agent",
+              "value": "meta-webindexer"
+            },
+            {
+              "op": "inc",
+              "type": "geo_as_number",
+              "value": [
+                "32934"
+              ]
+            }
+          ]
+        }
+      ],
+      "action": {
+        "mitigate": {
+          "action": "bypass",
+          "actionDuration": null,
+          "rateLimit": null,
+          "redirect": null
+        }
+      }
+    }
+  ],
+  "ipBlocks": []
+}

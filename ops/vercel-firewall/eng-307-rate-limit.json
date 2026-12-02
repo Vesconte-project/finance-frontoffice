@@ -1,0 +1,63 @@
+{
+  "name": "Edge volume per IP (ENG-307)",
+  "description": "Requests per IP over 10 min on pages and BFF. Log first; Challenge only after the 7-day review in docs/operations/edge-firewall.md. Assets, webhooks, analytics and run polling excluded.",
+  "active": true,
+  "conditionGroup": [
+    {
+      "conditions": [
+        {
+          "type": "path",
+          "op": "pre",
+          "value": "/_next/",
+          "neg": true
+        },
+        {
+          "type": "path",
+          "op": "pre",
+          "value": "/api/webhooks/",
+          "neg": true
+        },
+        {
+          "type": "path",
+          "op": "pre",
+          "value": "/api/model-lab/runs/",
+          "neg": true
+        },
+        {
+          "type": "path",
+          "op": "pre",
+          "value": "/.well-known/",
+          "neg": true
+        },
+        {
+          "type": "path",
+          "op": "inc",
+          "value": [
+            "/api/analytics/event",
+            "/favicon.ico",
+            "/icon.svg",
+            "/apple-icon.png",
+            "/robots.txt",
+            "/sitemap.xml"
+          ],
+          "neg": true
+        }
+      ]
+    }
+  ],
+  "action": {
+    "mitigate": {
+      "action": "rate_limit",
+      "rateLimit": {
+        "algo": "fixed_window",
+        "window": 600,
+        "limit": 400,
+        "keys": [
+          "ip"
+        ],
+        "action": "log"
+      },
+      "actionDuration": null
+    }
+  }
+}
