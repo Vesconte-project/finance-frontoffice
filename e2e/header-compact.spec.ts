@@ -16,6 +16,7 @@ const INDEX = {
     { symbol: 'QAMP', name: 'QAMP', legal_name: 'Qa Meta Platforms, Inc.', entity_id: 'qa-e2', exchange: 'NMS', hasSignals: false },
     { symbol: 'QAZ.XX', name: 'Qa Unknown Venue Ltd', exchange: 'ZZZ', hasSignals: false },
     { symbol: 'QAK', name: 'Qa Korea Electronics Co., Ltd.', exchange: 'NMS', hasSignals: false },
+    { symbol: 'QALG.L', name: 'Qa International Consolidated Airlines Group, S.A.', exchange: 'LSE', hasSignals: false },
   ],
 }
 
@@ -192,7 +193,7 @@ test.describe('compact header', () => {
     await expect(page.getByRole('listbox', { name: 'Ticker suggestions' })).toBeHidden()
   })
 
-  test('results show the ticker as listed, its venue and the listing name', async ({ page }) => {
+  test('results lead with the listing name, its ticker right after it, the venue below', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await withIndex(page)
     await page.goto('/stocks/QAM', { waitUntil: 'networkidle' })
@@ -219,11 +220,34 @@ test.describe('compact header', () => {
     await expect(unknown.locator('.ticker-search__mark-code')).toHaveText('QAZ.XX')
     await expect(unknown.locator('.ticker-search__venue')).toHaveCount(0)
 
-    // Names start after the widest plate, and line up.
-    const lefts = await page.getByRole('option').locator('.ticker-search__name').evaluateAll((nodes) =>
-      nodes.map((node) => Math.round(node.getBoundingClientRect().left)),
+    // Read as "Name, TICKER, Venue" (founder, 2026-12-02).
+    await expect(nordic).toHaveAccessibleName('Qa Nordic Pharma A/S, QANV-B.CO, Copenhagen')
+    await expect(unknown).toHaveAccessibleName('Qa Unknown Venue Ltd, QAZ.XX')
+
+    // Names come first and line up; each ticker sits right after its name, on its line.
+    const geometry = await page.getByRole('option').evaluateAll((rows) =>
+      rows.map((row) => {
+        const name = row.querySelector('.ticker-search__name')!.getBoundingClientRect()
+        const plate = row.querySelector('.ticker-search__mark')!
+        const box = plate.getBoundingClientRect()
+        return {
+          nameLeft: Math.round(name.left),
+          gap: box.left - name.right,
+          sameLine: Math.abs((box.top + box.bottom) / 2 - (name.top + name.bottom) / 2) < 3,
+          plateWhole: plate.scrollWidth <= plate.clientWidth,
+          height: Math.round(row.getBoundingClientRect().height),
+        }
+      }),
     )
-    expect(new Set(lefts).size).toBe(1)
+    expect(new Set(geometry.map((row) => row.nameLeft)).size).toBe(1)
+    for (const row of geometry) {
+      expect(row.gap).toBeGreaterThanOrEqual(4)
+      expect(row.gap).toBeLessThan(12)
+      expect(row.sameLine).toBe(true)
+      expect(row.plateWhole).toBe(true)
+    }
+    // A row without a venue keeps the height of the others.
+    expect(new Set(geometry.map((row) => row.height)).size).toBe(1)
   })
 
   test('phone: a row says nothing about tracking, recent rows included', async ({ page }) => {
@@ -278,14 +302,14 @@ test.describe('compact header', () => {
     await expect(page.getByRole('option', { name: /QAMP/ }).locator('.ticker-search__logo[data-empty]')).toHaveCount(1)
     await expect(page.getByRole('option', { name: /QAZ\.XX/ }).locator('.ticker-search__logo[data-empty]')).toHaveCount(1)
     expect(foreign).toEqual([])
-    // Plates and names still line up in one column each.
+    // Names still line up after the logo column, with or without a logo.
     const lefts = await page.getByRole('option').locator('.ticker-search__name').evaluateAll((nodes) =>
       nodes.map((node) => Math.round(node.getBoundingClientRect().left)),
     )
     expect(new Set(lefts).size).toBe(1)
   })
 
-  test('phone: the plate alone, no logo column, even when the index has logos', async ({ page }) => {
+  test('phone: no logo column, even when the index has logos; the name leads', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await withIndex(page, { ...INDEX, items: INDEX.items.map((item) => ({ ...item, logo: '/logos/qa-micro.svg' })) })
     await withLogos(page)
@@ -296,12 +320,16 @@ test.describe('compact header', () => {
     const row = page.getByRole('option', { name: /QANV-B\.CO/ })
     await expect(row).toBeVisible()
     await expect(row.locator('.ticker-search__logo')).toBeHidden()
-    const nameLeft = await row.locator('.ticker-search__name').evaluate((node) => node.getBoundingClientRect().left)
-    const plateRight = await row.locator('.ticker-search__mark').evaluate((node) => node.getBoundingClientRect().right)
-    expect(nameLeft - plateRight).toBeLessThan(16)
+    const { nameInset, plateGap } = await row.evaluate((node) => {
+      const name = node.querySelector('.ticker-search__name')!.getBoundingClientRect()
+      const plate = node.querySelector('.ticker-search__mark')!.getBoundingClientRect()
+      return { nameInset: name.left - node.getBoundingClientRect().left, plateGap: plate.left - name.right }
+    })
+    expect(nameInset).toBeLessThan(16)
+    expect(plateGap).toBeLessThan(12)
   })
 
-  test('no logo on show: rows keep the plate first, with no empty tiles', async ({ page }) => {
+  test('no logo on show: rows start with the name, with no empty tiles', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await withIndex(page)
     await page.goto('/picks/weekly', { waitUntil: 'networkidle' })
@@ -313,7 +341,7 @@ test.describe('compact header', () => {
   })
 
   for (const width of [320, 360, 375, 390]) {
-    test(`phone ${width}px: the bar fits and search rows keep the plate`, async ({ page }) => {
+    test(`phone ${width}px: the bar fits; a long name truncates, its ticker stays whole`, async ({ page }) => {
       await page.setViewportSize({ width, height: 640 })
       await withIndex(page)
       await page.goto('/picks/weekly', { waitUntil: 'networkidle' })
@@ -325,6 +353,21 @@ test.describe('compact header', () => {
       await expect(row.locator('.ticker-search__mark-code')).toHaveText('QANV-B')
       const fits = await row.evaluate((node) => node.getBoundingClientRect().right <= window.innerWidth)
       expect(fits).toBe(true)
+      const long = await page.getByRole('option', { name: /QALG\.L/ }).evaluate((node) => {
+        const name = node.querySelector<HTMLElement>('.ticker-search__name')!
+        const plate = node.querySelector<HTMLElement>('.ticker-search__mark')!
+        const box = plate.getBoundingClientRect()
+        const nameBox = name.getBoundingClientRect()
+        return {
+          truncated: name.scrollWidth > name.clientWidth,
+          plateWhole: plate.scrollWidth <= plate.clientWidth && box.right <= node.getBoundingClientRect().right,
+          sameLine: Math.abs((box.top + box.bottom) / 2 - (nameBox.top + nameBox.bottom) / 2) < 3,
+        }
+      })
+      expect(long).toEqual({ truncated: true, plateWhole: true, sameLine: true })
+      // The row without a venue is as tall as the others.
+      const heights = await page.getByRole('option').evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().height)))
+      expect(new Set(heights).size).toBe(1)
     })
   }
 

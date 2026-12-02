@@ -590,20 +590,7 @@ export default function TickerSearchCombobox({
     () => logos && Boolean(tickerIndex?.items.some((item) => item.logo)),
     [logos, tickerIndex],
   )
-  // The ticker column is as wide as the longest ticker on show (Plex Mono at
-  // 12px is 7.2px a character, plus the plate's padding and border), so names
-  // start right after it and still line up.
-  const longestSymbol = useMemo(
-    () => selectableItems.reduce((max, item) => Math.max(max, item.symbol.length), 0),
-    [selectableItems],
-  )
   const shouldShowDropdown = isOpen && (sections.length > 0 || normalizedSearch.length > 0)
-  // While the panel stays open the column only grows, so names do not shift
-  // left and right with each keystroke; it is measured afresh on each opening.
-  const [widestSymbol, setWidestSymbol] = useState(0)
-  if (!shouldShowDropdown && widestSymbol !== 0) setWidestSymbol(0)
-  else if (shouldShowDropdown && longestSymbol > widestSymbol) setWidestSymbol(longestSymbol)
-  const markColumnWidth = Math.max(40, Math.ceil(Math.max(widestSymbol, longestSymbol) * 7.2 + 14))
   const onOpenChangeRef = useRef(onOpenChange)
   useEffect(() => {
     onOpenChangeRef.current = onOpenChange
@@ -745,6 +732,19 @@ export default function TickerSearchCombobox({
     const mark = tickerMark(item.symbol, item.exchange)
     const optionId = `${listboxId}-option-${item.displaySource}-${item.symbol}`
     const recent = item.displaySource === 'recent'
+    // Read as "Name, TICKER, Venue": the symbol whole ("NOVO-B.CO"), though the
+    // chip splits it for the eye, then whatever else the row shows.
+    const accessibleName = [
+      displayName,
+      item.symbol,
+      mark.venue,
+      otherListings.length ? `Also ${otherListings.join(', ')}` : null,
+      recent ? 'Recent' : null,
+      labelText,
+      subLabelText,
+    ]
+      .filter(Boolean)
+      .join(', ')
     return (
       <li key={`${item.displaySource}-${item.symbol}`} role="presentation">
         <button
@@ -753,6 +753,7 @@ export default function TickerSearchCombobox({
           role="option"
           tabIndex={-1}
           aria-selected={index === highlightedIndex}
+          aria-label={accessibleName}
           data-highlighted={index === highlightedIndex ? 'true' : undefined}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => navigateToTicker(item.symbol)}
@@ -761,21 +762,22 @@ export default function TickerSearchCombobox({
             index === highlightedIndex ? 'bg-surface-hover' : 'hover:bg-surface-elevated'
           )}
         >
-          {/* The ticker as listed: its local code, the venue suffix dimmed. */}
-          {/* Screen readers hear the symbol whole ("NOVO-B.CO"); the plate splits it for the eye. */}
-          <span className="sr-only">{item.symbol}</span>
           {withLogos ? <TickerLogo key={item.logo ?? 'none'} src={item.logo} /> : null}
-          <span
-            className="ticker-search__mark numeric-tabular"
-            aria-hidden="true"
-            data-numeric-code={/^\d/.test(mark.code) ? '' : undefined}
-          >
-            <span className="ticker-search__mark-code">{mark.code}</span>
-            {mark.suffix ? <span className="ticker-search__mark-suffix">{mark.suffix}</span> : null}
-          </span>
           <span className="ticker-search__option-content min-w-0">
-            <span className="ticker-search__name block min-w-0 truncate" title={displayName}>
-              {displayName}
+            {/* The name leads (it is what readers know); the ticker as listed sits
+                right after it, its local code with the venue suffix dimmed, and
+                never truncates or wraps: a long name gives way first. */}
+            <span className="ticker-search__line">
+              <span className="ticker-search__name min-w-0 truncate" title={displayName}>
+                {displayName}
+              </span>
+              <span
+                className="ticker-search__mark numeric-tabular"
+                data-numeric-code={/^\d/.test(mark.code) ? '' : undefined}
+              >
+                <span className="ticker-search__mark-code">{mark.code}</span>
+                {mark.suffix ? <span className="ticker-search__mark-suffix">{mark.suffix}</span> : null}
+              </span>
             </span>
             {mark.venue || recent || otherListings.length ? (
               <span className="ticker-search__meta">
@@ -906,7 +908,6 @@ export default function TickerSearchCombobox({
             className="ticker-search__scroll max-h-[28rem] overflow-auto p-1.5"
             style={{
               ...(maxPanelHeight != null ? { maxHeight: `${maxPanelHeight}px` } : {}),
-              ['--ticker-mark-width' as string]: `${markColumnWidth}px`,
             }}
           >
             {visibleSections.map((section, sectionGroupIndex) => {

@@ -2430,14 +2430,15 @@ html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-men
     border-width: 0 0 1px;
     border-radius: 0;
   }
-  /* Phone rows carry the ticker, the name and its venue. The status chip and
+  /* Phone rows carry the name, its ticker and its venue. The status chip and
      the Recent label repeated tracking across a line too narrow to hold them.
      The homepage hero drops the same repeats but keeps its own row geometry,
      which its open/close choreography is measured against. */
   .site-header__search-field .ticker-search__option {
-    grid-template-columns: var(--ticker-mark-width, 5.25rem) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     column-gap: 10px;
-    min-height: 48px;
+    /* Two lines (18 + 2 + 16) and the padding: a row without a venue is as tall. */
+    min-height: 50px;
     padding-block: 6px;
   }
 
@@ -4326,35 +4327,42 @@ h1, h2, h3, .marketing-logo-type, .auth-page__brand { font-family: var(--font-di
   background: var(--surface-soft);
 }
 .ticker-search__panel .ticker-search__status-chip { color: var(--text-small); }
-/* Result rows (round 4, 2026-12-01): the ticker as listed (its local code, the
-   venue suffix dimmed) in a fixed column, so names line up; the listing's name;
-   its venue on a second line. No initial-letter avatar: "0" said nothing. */
+/* Result rows (round 4; founder 2026-12-02): the listing's name leads, with the
+   ticker as listed (its local code, the venue suffix dimmed) right after it on
+   the same line; the venue on a second line. A long name truncates, the ticker
+   never does. Names line up because nothing sits before them but the logo
+   column. No initial-letter avatar: "0" said nothing. */
 .ticker-search__option {
-  grid-template-columns: var(--ticker-mark-width, 5.75rem) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   column-gap: 12px;
   min-height: 52px;
   padding: 7px 12px;
 }
+.ticker-search__line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  /* The name's line height: the 20 px chip overhangs it by 1 px each way, so
+     rows keep their height, with or without a venue line. */
+  height: 18px;
+}
 .ticker-search__mark {
   display: inline-flex;
-  justify-self: start;
+  flex-shrink: 0;
   align-items: baseline;
-  max-width: 100%;
-  height: 24px;
-  padding: 0 6px;
-  overflow: hidden;
+  height: 20px;
+  margin-block: -1px;
+  padding: 0 5px;
   border: 1px solid var(--line-soft);
   border-radius: 4px;
   background: var(--surface-soft);
   font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 12px;
-  line-height: 22px;
+  line-height: 18px;
   white-space: nowrap;
 }
 .ticker-search__mark-code {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
   color: var(--text);
   font-weight: 500;
 }
@@ -4409,9 +4417,9 @@ h1, h2, h3, .marketing-logo-type, .auth-page__brand { font-family: var(--font-di
 }
 /* Company logos (round 4 follow-up, 2026-12-02; dark tile dimmed so the marks
    are not the brightest thing in the panel): a 24 px tile before the
-   plate in the header search when the index carries logos, and only in a list
-   at least 27rem wide. Narrower (phones), the plate alone identifies the row and the name
-   keeps the room. The logo is ours (stored and served from our origin) and
+   name in the header search when the index carries logos, and only in a list
+   at least 27rem wide. Narrower (phones), the name and its ticker identify the row and the
+   name keeps the room. The logo is ours (stored and served from our origin) and
    decorative (the name is read once); it sits inset on a light tile with a
    hairline, so transparent and white-on-colour marks both read in either theme.
    A row without a logo leaves the column empty: no box, no initial letter. */
@@ -4423,7 +4431,7 @@ h1, h2, h3, .marketing-logo-type, .auth-page__brand { font-family: var(--font-di
 }
 @container (min-width: 27rem) {
   .ticker-search__scroll[data-logos] .ticker-search__option {
-    grid-template-columns: 24px var(--ticker-mark-width, 5.75rem) minmax(0, 1fr) auto;
+    grid-template-columns: 24px minmax(0, 1fr) auto;
   }
   .ticker-search__logo {
     display: inline-grid;

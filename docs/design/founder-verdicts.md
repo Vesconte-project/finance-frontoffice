@@ -177,6 +177,14 @@ Numbered from FV-25: FV-22 to FV-24 are taken on the unpublished listing-states 
 - **Rule:** `design-system.md`, the compact-header paragraph (unchanged by this verdict, now accepted).
 - **Evidence:** finance-frontoffice branch `codex/round4-header-d-0ebc1f96`.
 
+**FV-28 · 2026-12-02 · adjusted · search result rows**
+- **Words:** "é suposto ter o logo do lado esquerdo e depois ter o nome em relevancia porque é o que as pessoas conhecem. ou seja diria para ficar igual mas o ticker vai literalmente à direita do nome com o nasdaq e isso onde está agora por baixo"
+- **Screen:** the round-4 follow-up contact sheet, header search open with logos (rows were `[logo] [ticker plate] Name`, venue below).
+- **Gist:** search rows lead with logo + name; ticker inline right of the name; venue below.
+- **Changed:** the ticker column between the logo and the name is gone. Line 1 is the name, then the plate right after it; line 2 the venue, under the name. A long name truncates, the plate never truncates or wraps; rows without a logo keep the empty logo column, so names line up; a row without a venue keeps the row height (phones raised from 48 to 50 px to match the two-line rows). The option's accessible name reads "Name, TICKER, Venue". Applies to every search that uses `TickerSearchCombobox` (header, phone sheet, homepage); logos still show in the internal header's search only (FV-25).
+- **Rule:** the name leads a search row; the ticker follows it inline; the venue goes below. `design-system.md`, the compact-header paragraph under "Components"; held by `e2e/header-compact.spec.ts`.
+- **Evidence:** finance-frontoffice branch `codex/round4-header-d-0ebc1f96`.
+
 ## Orchestrator calls
 
 Taken by the orchestrator under the founder's delegation, recorded so nobody mistakes them for his verdicts. Everything here shipped in PR #156, which he accepted as a whole (FV-17); none was confirmed individually. Change one by asking him, then record his answer as a verdict.
