@@ -103,7 +103,8 @@ export function buildResults(args: {
     benchmarkSeries: BENCH,
     dates: DATES,
     unavailable: {},
-    receipt: args.receipt,
+    // One receipt is shared by several fixture sets: its counts follow the set it is attached to.
+    receipt: args.receipt ? { ...args.receipt, variants: variants.length, simulations: variants.length } : null,
     ...NOT_BUILT,
   }
 }

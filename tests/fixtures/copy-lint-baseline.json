@@ -10,16 +10,11 @@
     "components/atlas/AtlasMapInfo.tsx": 1,
     "components/atlas/CompanyAtlasPlace.tsx": 1,
     "components/model-lab/FirstUse.tsx": 1,
-    "components/model-lab/ResultStates.tsx": 1,
-    "components/model-lab/SetResults.tsx": 2,
-    "components/model-lab/thesis/EvidenceTab.tsx": 2,
     "components/research/NativeComparison.tsx": 1,
     "components/stocks/financials/SalesFlowChapter.tsx": 1
   },
   "internal-language": {
-    "app/(app)/models/compare/page.tsx": 1,
-    "components/model-lab/ResultStates.tsx": 1,
-    "components/model-lab/SetResults.tsx": 3
+    "app/(app)/models/compare/page.tsx": 1
   },
   "page-title-over-4-words": {
     "app/(app)/dashboard/research/synthetic/page.tsx": 1,
@@ -63,10 +58,6 @@
     "components/marketing/HomeBoard.tsx": 1,
     "components/marketing/HomeMarketChanges.tsx": 2,
     "components/model-lab/FirstUse.tsx": 1,
-    "components/model-lab/Problem.tsx": 3,
-    "components/model-lab/ResultStates.tsx": 3,
-    "components/model-lab/RunProgress.tsx": 1,
-    "components/model-lab/SetResults.tsx": 5,
     "components/model-lab/StockPicker.tsx": 2,
     "components/research/NativeComparison.tsx": 2,
     "components/research/RunAuditEvidence.tsx": 1,
@@ -78,19 +69,7 @@
   },
   "state-without-prompt-panel": {
     "app/(app)/markets/network/page.tsx": 1,
-    "app/(app)/models/admin/page.tsx": 1,
-    "app/(app)/models/compare/page.tsx": 1,
-    "app/(app)/models/layout.tsx": 1,
-    "app/(app)/models/new/page.tsx": 1,
-    "app/(app)/models/page.tsx": 1,
-    "app/(app)/models/panels/[id]/page.tsx": 1,
-    "app/(app)/models/panels/new/page.tsx": 1,
-    "app/(app)/models/panels/page.tsx": 2,
-    "app/(app)/models/runs/[id]/page.tsx": 1,
-    "app/(app)/models/tests/[id]/page.tsx": 1,
-    "app/(app)/models/theses/[id]/page.tsx": 1,
-    "components/model-lab/Problem.tsx": 1,
-    "components/model-lab/ResultStates.tsx": 2,
+    "app/(app)/models/panels/page.tsx": 1,
     "components/ui/DataTable.tsx": 1,
     "components/ui/EmptyState.tsx": 1
   }

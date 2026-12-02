@@ -1,26 +1,26 @@
-import { Check, Info, Minus, X } from 'lucide-react'
+import { Check, Minus, X } from 'lucide-react'
 import type { CheckState, LimitState } from '@/lib/model-lab/contract'
 import { cn } from '@/lib/utils'
 import { formatFullDay } from '@/lib/format-date'
+import alertStyles from './alerts/alerts.module.css'
 
 const CHECK_LABEL: Readonly<Record<CheckState, string>> = { holds: 'Holds', partly: 'Partly', fails: 'Does not hold' }
 
-/** A check mark that never relies on colour alone: it has a shape and a word. */
-export function CheckMark({ state, className }: { state: CheckState; className?: string }) {
-  const Icon = state === 'holds' ? Check : state === 'partly' ? Minus : X
+/*
+ * Check marks are drawn in the alerts inbox's ink language (`alerts/marks.tsx`,
+ * `ToneMark`): a tick in a quiet ring, a dash in an ink ring, a cross in solid
+ * ink. No gain or loss colour: a check that holds is not a call to buy, and one
+ * that does not hold is not a loss. The word is always in the accessible name.
+ */
+const CHECK_TONE: Readonly<Record<CheckState, 'ok' | 'warn' | 'bad'>> = { holds: 'ok', partly: 'warn', fails: 'bad' }
+const CHECK_ICON: Readonly<Record<CheckState, typeof Check>> = { holds: Check, partly: Minus, fails: X }
+
+/** A check's state as a shape with its word: Holds, Partly, Does not hold. */
+export function CheckMark({ state, size = 'md', className }: { state: CheckState; size?: 'sm' | 'md'; className?: string }) {
+  const Icon = CHECK_ICON[state]
   return (
-    <span
-      role="img"
-      aria-label={CHECK_LABEL[state]}
-      className={cn(
-        'inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full',
-        state === 'holds' && 'bg-[color-mix(in_srgb,var(--up)_16%,transparent)] text-[var(--up-ink,var(--up))]',
-        state === 'partly' && 'bg-[var(--surface-soft)] text-content-secondary ring-1 ring-[var(--line-strong)]',
-        state === 'fails' && 'bg-[color-mix(in_srgb,var(--down)_16%,transparent)] text-[var(--down)]',
-        className
-      )}
-    >
-      <Icon aria-hidden="true" className="h-3 w-3" strokeWidth={2.5} />
+    <span role="img" aria-label={CHECK_LABEL[state]} data-tone={CHECK_TONE[state]} data-size={size} data-check={state} className={cn(alertStyles.tone, className)}>
+      <Icon aria-hidden="true" strokeWidth={2.5} />
     </span>
   )
 }
@@ -29,14 +29,11 @@ export function checkLabel(state: CheckState): string {
   return CHECK_LABEL[state]
 }
 
-export function LimitMark({ state }: { state: LimitState }) {
-  if (state === 'known') return <CheckMark state="holds" />
-  if (state === 'partly') return <CheckMark state="partly" />
-  return (
-    <span role="img" aria-label="Not established" className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--surface-soft)] text-content-muted ring-1 ring-[var(--line)]">
-      <Info aria-hidden="true" className="h-3 w-3" strokeWidth={2.5} />
-    </span>
-  )
+/** What a test can support: known as a tick, partly as a dash, not established as an empty dashed ring. */
+export function LimitMark({ state, size = 'md', className }: { state: LimitState; size?: 'sm' | 'md'; className?: string }) {
+  if (state === 'known') return <CheckMark state="holds" size={size} className={className} />
+  if (state === 'partly') return <CheckMark state="partly" size={size} className={className} />
+  return <span role="img" aria-label="Not established" data-tone="ok" data-size={size} data-limit="unknown" className={cn(alertStyles.tone, '!border-dashed', className)} />
 }
 
 /** A plain label. It never carries a verdict, only a fact such as a count. */
@@ -74,16 +71,30 @@ export function Section({ title, aside, children, className }: { title: string; 
   )
 }
 
-export function PageTitle({ title, children, actions }: { title: string; children?: React.ReactNode; actions?: React.ReactNode }) {
+/**
+ * A Model Lab page's title and its actions. There is no lede under the title (the
+ * copy budget in `docs/design/design-system.md`, "Copy").
+ */
+export function PageTitle({ title, actions }: {
+  title: string
+  /** @deprecated Not rendered: a page title carries no lede. Kept so older callers compile. */
+  children?: React.ReactNode
+  actions?: React.ReactNode
+}) {
   return (
-    <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-      <div className="max-w-3xl">
-        <h1 className="text-page-title text-content-primary">{title}</h1>
-        {children ? <p className="text-body mt-2">{children}</p> : null}
-      </div>
+    <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+      <h1 className="text-page-title text-content-primary">{title}</h1>
       {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
   )
+}
+
+/** The one line every Model Lab result page ends with. */
+export const PAST_DATA_NOTE = 'Past data only. Not a forecast, not advice.'
+
+/** The shared past-data footnote: one quiet line at the foot of a page. */
+export function PastDataNote({ className }: { className?: string }) {
+  return <p className={cn('text-caption text-content-muted', className)} data-past-data-note="">{PAST_DATA_NOTE}</p>
 }
 
 export const pct = (x: number, digits = 1) => `${x >= 0 ? '+' : ''}${(x * 100).toFixed(digits)}%`
