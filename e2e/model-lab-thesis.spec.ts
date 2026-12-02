@@ -205,7 +205,7 @@ test('an admin opens How it was calculated from the switch in its own header, an
 })
 
 test('an admin at Full on a thesis with no lineage reads the missing-value mark, and the switch stays', async ({ page }) => {
-  await preview(page, 'role=admin;thesis=new', 'lab')
+  await preview(page, encodeURIComponent('role=admin;thesis=new'), 'lab')
   await openThesis(page, /Recent strong performers/)
   const lineage = page.getByRole('region', { name: 'How it was calculated' })
   await expect(lineage.locator('[data-missing-value]')).toBeVisible()
