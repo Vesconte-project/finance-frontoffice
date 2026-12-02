@@ -19,7 +19,6 @@ type Props = Readonly<{
   height?: number
 }>
 
-const L = 46
 const T = 12
 const B = 26
 const MINUS = '−'
@@ -73,16 +72,18 @@ export default function EquityChart({ dates, items, label, height = 260 }: Props
   if (n === 0 || all.length === 0) return null
 
   const narrow = width < 480
-  const R = narrow ? 72 : 84
   const lo = Math.min(1, ...all)
   const hi = Math.max(1, ...all)
   const pad = (hi - lo || 0.02) * 0.06
   const min = lo - pad
   const max = hi + pad
+  const grid = gridValues(min, max)
+  // Margins fit the longest label at 11 px mono (about 7 px a character), so a sign is never cut.
+  const L = Math.max(46, Math.max(...grid.map((v) => growthText(v).length)) * 7 + 12)
+  const R = Math.max(narrow ? 72 : 84, Math.max(...items.map((i) => growthText(i.series[n - 1]).length)) * 7 + 30)
   // A single day has no width to spread over; it sits in the middle.
   const x = (i: number) => L + (n > 1 ? i / (n - 1) : 0.5) * (width - L - R)
   const y = (v: number) => T + (1 - (v - min) / (max - min)) * (height - T - B)
-  const grid = gridValues(min, max)
   const tickCount = narrow ? 3 : 6
   const ticks = [...new Set(Array.from({ length: tickCount }, (_, k) => Math.round((k / (tickCount - 1)) * (n - 1))))]
 
@@ -177,7 +178,7 @@ export default function EquityChart({ dates, items, label, height = 260 }: Props
                 />
                 <circle cx={x(n - 1)} cy={y(end)} r="3.5" fill={item.color} stroke="var(--surface)" strokeWidth="2" />
                 {Math.abs(at - y(end)) > 2 ? (
-                  <line x1={x(n - 1) + 4} y1={y(end)} x2={width - R + 4} y2={at} stroke={item.color} strokeWidth="1" />
+                  <line x1={x(n - 1) + 4} y1={y(end)} x2={width - R + 8} y2={at} stroke={item.color} strokeWidth="1" />
                 ) : null}
                 {/* The key sits with the value, so a value pushed away from its line still names it. */}
                 {item.tag ? (

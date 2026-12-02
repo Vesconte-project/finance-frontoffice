@@ -738,7 +738,7 @@ export const STATE_COPY = {
   'lab.results.expired': {
     status: 'empty',
     surface: 'inline',
-    statusLabel: 'Expired',
+    statusLabel: 'Empty',
     title: 'These results were removed',
     description: 'Test again to get new numbers on the same settings.',
     primary: 'Test again',
