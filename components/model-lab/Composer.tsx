@@ -98,6 +98,9 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
   const stockInputRef = useRef<HTMLInputElement>(null)
   const statusRef = useRef<HTMLParagraphElement>(null)
   const asideRef = useRef<HTMLElement>(null)
+  const summaryHeadingRef = useRef<HTMLHeadingElement>(null)
+  /** Where focus goes when the refusal dialog closes: Run, or what Run waits for while it is off. */
+  const returnRef = useRef<HTMLElement | null>(null)
   const [stickyTop, setStickyTop] = useState(STICKY_TOP)
   const statusId = useId()
   const dialogId = useId()
@@ -211,6 +214,8 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
       // the run again, so neither the meter nor the checks offer what was just refused.
       if (failure.code === 'quota' || failure.code === 'forbidden') {
         router.refresh()
+        // Run is off from now until the new price is in, not only once the request starts.
+        setQuoteState('loading')
         setQuoteAttempt((n) => n + 1)
       }
       setRefusal(failure)
@@ -218,8 +223,16 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
     }
   }
 
-  function onRefusalAction(action: RefusalAction) {
+  function closeRefusal() {
+    const run = runRef.current
+    // While the run is priced again Run is disabled and cannot take focus: the status
+    // line (or the block's heading) that says what it waits for takes it instead.
+    returnRef.current = run && !run.disabled ? run : statusRef.current ?? summaryHeadingRef.current
     setRefusal(null)
+  }
+
+  function onRefusalAction(action: RefusalAction) {
+    closeRefusal()
     if (action === 'retry') void submit()
     else if (action === 'review') requestAnimationFrame(() => statusRef.current?.focus())
   }
@@ -345,7 +358,7 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
       >
         <Card padding="md" className="space-y-5">
           <div>
-            <h2 className="text-card-title text-content-primary">{SUMMARY}</h2>
+            <h2 ref={summaryHeadingRef} tabIndex={-1} className="text-card-title text-content-primary">{SUMMARY}</h2>
             <p className="mt-2 font-[var(--font-display)] text-base leading-snug text-content-primary" aria-live="polite">
               {describeThesis(sentence)}.
             </p>
@@ -405,8 +418,8 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
         refusal={refusal}
         periodEnd={quota.periodEndsAt}
         id={dialogId}
-        returnFocusRef={runRef}
-        onClose={() => setRefusal(null)}
+        returnFocusRef={returnRef}
+        onClose={closeRefusal}
         onAction={onRefusalAction}
       />
     </div>
@@ -485,7 +498,7 @@ function RefusalDialog({
   refusal: ModelLabError | null
   periodEnd: string | null
   id: string
-  returnFocusRef: React.RefObject<HTMLButtonElement | null>
+  returnFocusRef: React.RefObject<HTMLElement | null>
   onClose: () => void
   onAction: (action: RefusalAction) => void
 }) {

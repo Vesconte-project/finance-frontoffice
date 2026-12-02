@@ -257,10 +257,23 @@ for (const [state, title, action] of [
     await expect(dialog.getByRole(action === 'Try again' ? 'button' : 'link', { name: action })).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
-    await expect(run).toBeFocused()
     await expect(page).toHaveURL(/\/lab\/new/)
-    // A refusal about the allowance or access prices the run again from fresh data.
-    if (state !== 'refuse-unavailable') await expect.poll(() => quotes.length, { timeout: 10_000 }).toBeGreaterThan(quotesBefore)
+    if (state === 'refuse-unavailable') {
+      await expect(run).toBeFocused()
+      return
+    }
+    // A refusal about the allowance or access prices the run again from fresh data. Run is
+    // off until the price is in, so focus lands on Run or on the status it waits for, never lost.
+    await expect.poll(() => page.evaluate(() => document.activeElement?.matches('[data-composer-status], button') ?? false)).toBe(true)
+    await expect.poll(() => quotes.length, { timeout: 10_000 }).toBeGreaterThan(quotesBefore)
+    await expect(run).toBeEnabled()
+    // Closed once the new price is in, the dialog hands focus back to Run itself.
+    await run.click()
+    await expect(dialog).toBeVisible()
+    await expect.poll(() => quotes.length, { timeout: 10_000 }).toBeGreaterThan(quotesBefore + 1)
+    await expect(run).toBeEnabled()
+    await page.keyboard.press('Escape')
+    await expect(run).toBeFocused()
   })
 }
 
