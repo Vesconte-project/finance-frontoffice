@@ -51,7 +51,7 @@ test('the home lists theses and opens one; the detail switch on its latest run a
 test('a first test goes from the composer to the run and on to its results and its thesis', async ({ page }) => {
   await page.goto('/lab/new')
 
-  const run = page.getByRole('button', { name: /^Run test/ })
+  const run = page.getByRole('button', { name: /^Start run/ })
   await expect(run).toBeDisabled()
   await expect(page.getByRole('heading', { name: 'No stocks chosen yet' })).toBeVisible()
 
@@ -79,7 +79,7 @@ test('a failed run says what happened and that the cost came back', async ({ pag
   await page.goto('/lab/new')
   await page.getByRole('button', { name: 'my stocks', exact: true }).click()
   await page.getByRole('button', { name: /US stocks/ }).click()
-  const run = page.getByRole('button', { name: /^Run test/ })
+  const run = page.getByRole('button', { name: /^Start run/ })
   await expect(run).toBeEnabled({ timeout: 10_000 })
   await run.click()
   await expect(page.getByRole('heading', { name: 'Run stopped', exact: true })).toBeVisible({ timeout: 60_000 })
@@ -94,7 +94,7 @@ test('a set of variants shows a grid and draws pinned cells', async ({ page }) =
   await page.getByLabel('Compare several values').check()
   await page.getByRole('button', { name: 'a week', exact: true }).click()
   await page.getByRole('button', { name: 'a month', exact: true }).click()
-  await expect(page.getByRole('complementary', { name: 'Your test' })).toContainText('3 variants')
+  await expect(page.getByRole('complementary', { name: 'Your run' })).toContainText('3 variants')
 })
 
 async function openQuietTests(page: Page) {

@@ -6,12 +6,12 @@ One Model Lab for a self-directed investor, replacing the three older labs. Dept
 
 ## Pages
 
-Routes and names come from `lib/model-lab/ia.ts` (base `/lab`, noun "run"; both reversible). Every `/models/*` address redirects (307). There is no Lab bar (FV-29): the tab row shows only with a choice (admins: Theses · Review); New thesis and the allowance sit in the home's title row; the detail switch (Guided, Advanced, Full) sits in the header of each block it changes: Latest run, a single run's Outcome, the composer's title row, and for admins How it was calculated on a thesis and a panel. Objects are single pages with a path, never a second tab row (IA shell, 2026-12-02).
+Routes and names come from `lib/model-lab/ia.ts` (base `/lab`, noun "run"; final since 2026-12-02). Every `/models/*` address redirects permanently (308), query string kept. There is no Lab bar (FV-29): the tab row shows only with a choice (admins: Theses · Review); New thesis and the allowance sit in the home's title row; the detail switch (Guided, Advanced, Full) sits in the header of each block it changes: Latest run, a single run's Outcome, the composer's title row, and for admins How it was calculated on a thesis and a panel. Objects are single pages with a path, never a second tab row (IA shell, 2026-12-02).
 
 | Route | What |
 |---|---|
 | `/lab` | Your theses; one link into `/alerts` for what is unread; first-use example |
-| `/lab/new` | Composer: the thesis as a sentence, stock picker (ticker index loaded once, filtered locally), rigor, settings by depth with a value line for every number, "compare several values", live quote and preflight, submit |
+| `/lab/new` | Composer: the thesis as a sentence, stock picker (ticker index loaded once, filtered locally), rigor, settings by depth (Detail switch in the title row) with a value line for every number, "compare several values"; beside it "Your run": what it makes, price by step, the checks, and the allowance right above Start run (FV-29); states on PromptPanel (`lab.composer.*`) |
 | `/lab/theses/[id]` | One page: Latest run (evidence per finance-backend #129), Runs, Schedule and triggers (only when served), Notes and versions, How it was calculated (Full) |
 | `/lab/runs/[id]` | One run: progress while it runs (job id), results once it has them (test id): a set opens on its set view, a single run on its outcome and cost |
 | `/lab/panels`, `/new`, `/[id]` | Not in the tab row until served. A panel is one page: Flags today, Members and rule, Replay, Schedule and triggers, How it was calculated (Full) |
@@ -28,7 +28,7 @@ Routes and names come from `lib/model-lab/ia.ts` (base `/lab`, noun "run"; both 
 
 - The platform shows numbers against thresholds, never a verdict or a forecast.
 - Settings change what is retrained (model), reused (rules) or only re-simulated (trading assumptions); the quote prices them differently.
-- A track never loses its last value; at most eight values; settings that do not apply to the chosen verb do not multiply the test count.
+- A track never loses its last value; at most eight values; settings that do not apply to the chosen verb do not multiply the run count.
 - Every action has a keyboard route; touch targets are at least 44px.
 - Fixture "States" control (cookie `model_lab_preview`) exists only in fixtures mode.
 

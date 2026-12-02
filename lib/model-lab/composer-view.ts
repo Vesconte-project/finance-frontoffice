@@ -2,7 +2,7 @@ import type { ModelLabErrorCode, PreflightFinding, Quota, Quote, QuoteLine, Unit
 import { STATE_COPY, type StateId } from '../state-copy'
 
 /*
- * What the composer's "Your test" block draws, worked out from the quote and the
+ * What the composer's "Your run" block draws, worked out from the quote and the
  * viewer exactly as the platform sends them. Nothing here computes an amount the
  * page prints: counts and amounts are the quote's own, and the only arithmetic
  * is the position of a mark on a bar (a share of a served total or limit).
@@ -36,7 +36,7 @@ export type StageRow = Readonly<{ key: 'trainings' | 'ruleSets' | 'simulations';
 /** At most this many dots per row; past it every row is a bar on one shared scale. */
 export const STAGE_DOTS_MAX = 24
 
-/** The three stages of a test as the quote counts them: models trained, rule sets built, simulations run. */
+/** The three stages of a run as the quote counts them: models trained, rule sets built, simulations run. */
 export function stageRows(quote: Quote): StageRow[] {
   return [
     { key: 'trainings', label: 'Trainings', count: quote.trainings },
@@ -64,7 +64,7 @@ export function priceRows(quote: Quote): PriceRow[] {
   return quote.lines.map((line) => ({ line, share: scale > 0 ? clamp01(line.amount / scale) : 0 }))
 }
 
-/** Whether the quote says reuse makes this test cheaper: both totals are served; nothing is subtracted on screen. */
+/** Whether the quote says reuse makes this run cheaper: both totals are served; nothing is subtracted on screen. */
 export function showsReuse(quote: Quote): boolean {
   return quote.naiveTotal - quote.total >= 0.1
 }
@@ -74,7 +74,7 @@ export function showsReuse(quote: Quote): boolean {
 export type AllowanceMeter = Readonly<{
   remaining: number
   limit: number
-  /** Fractions of the limit, 0–1: where the remaining allowance ends, and where this test's cost sits inside it. */
+  /** Fractions of the limit, 0–1: where the remaining allowance ends, and where this run's cost sits inside it. */
   left: number
   costFrom: number
   costTo: number
@@ -83,7 +83,7 @@ export type AllowanceMeter = Readonly<{
 }>
 
 /**
- * The allowance as a bar on its limit: what is left, solid; this test's cost as a
+ * The allowance as a bar on its limit: what is left, solid; this run's cost as a
  * hatched stretch at the end of it; any part of the cost past what is left as a
  * dashed stretch beyond. Null when the platform cannot read the balance: the page
  * says it is not known, never zero.

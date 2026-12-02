@@ -12,7 +12,7 @@ async function open(page: Page) {
 }
 
 function summary(page: Page) {
-  return page.getByRole('complementary', { name: 'Your test' })
+  return page.getByRole('complementary', { name: 'Your run' })
 }
 
 async function addStocks(page: Page, symbols: readonly string[]) {
@@ -133,7 +133,7 @@ for (const width of [320, 390, 768]) {
 }
 
 /*
- * "Your test": what the quote says will run and cost, the allowance, the checks
+ * "Your run": what the quote says will run and cost, the allowance, the checks
  * before a run, and every state on PromptPanel with the catalog's words
  * (lab.composer.*). Fixture states come from the "States" cookie.
  */
@@ -148,15 +148,15 @@ async function preview(page: Page, state: string, depth = 'guided') {
 }
 
 async function priced(page: Page) {
-  await expect(page.getByRole('button', { name: /^Run test ·/ })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('button', { name: /^Start run ·/ })).toBeVisible({ timeout: 30_000 })
 }
 
 test('with no stocks chosen, the list is an empty prompt and Run waits for stocks', async ({ page }) => {
   await open(page)
   await expect(page.getByRole('heading', { name: 'No stocks chosen yet' })).toBeVisible()
-  await expect(page.getByRole('button', { name: /^Run test/ })).toBeDisabled()
+  await expect(page.getByRole('button', { name: /^Start run/ })).toBeDisabled()
   await expect(summary(page).getByText('Stocks needed')).toBeVisible()
-  // On desktop the list's own prompt carries the action; on phones Your test repeats it.
+  // On desktop the list's own prompt carries the action; on phones Your run repeats it.
   await expect(summary(page).getByRole('button', { name: 'Add a stock' })).toBeHidden()
   await page.locator('[data-prompt-panel]').getByRole('button', { name: 'Add a stock' }).click()
   await expect(page.getByLabel('Add a stock')).toBeFocused()
@@ -168,10 +168,34 @@ test('with no stocks chosen, the list is an empty prompt and Run waits for stock
   await addStocks(page, ['FXA1', 'FXA2'])
   await expect(page.getByRole('heading', { name: 'No stocks chosen yet' })).toHaveCount(0)
   await priced(page)
-  await expect(summary(page).getByText('What runs')).toBeVisible()
+  await expect(summary(page).getByText('In this run')).toBeVisible()
   await expect(summary(page).getByText('Price by step')).toBeVisible()
-  await expect(summary(page).getByRole('img', { name: /of 100 coins left; this test costs/ })).toBeVisible()
+  await expect(summary(page).getByRole('img', { name: /of 100 coins left; this run costs/ })).toBeVisible()
   await expect(summary(page).getByText('Ready to run')).toBeVisible()
+})
+
+test('the Detail switch heads the settings, and the allowance sits right above Start run', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await preview(page, 'composer=ok')
+  await open(page)
+  const h1 = await page.getByRole('heading', { level: 1 }).boundingBox()
+  const detail = page.locator('[data-detail-switch]')
+  await expect(detail).toHaveCount(1)
+  expect(Math.abs((await detail.boundingBox())!.y + (await detail.boundingBox())!.height / 2 - (h1!.y + h1!.height / 2))).toBeLessThan(h1!.height)
+  await expect(page.getByText('Signal families')).toHaveCount(0)
+  await detail.getByRole('radio', { name: 'Advanced' }).click()
+  await expect(page.getByText('Signal families')).toBeVisible({ timeout: 30_000 })
+
+  await addStocks(page, ['FXA1', 'FXA2'])
+  await priced(page)
+  const spend = summary(page).locator('[data-composer-spend]')
+  const allowance = spend.locator('[data-composer-allowance]')
+  const run = spend.getByRole('button', { name: /^Start run ·/ })
+  await expect(allowance).toContainText('This run')
+  const meterBox = (await allowance.boundingBox())!
+  const runBox = (await run.boundingBox())!
+  expect(runBox.y).toBeGreaterThanOrEqual(meterBox.y + meterBox.height)
+  expect(runBox.y - (meterBox.y + meterBox.height)).toBeLessThan(40)
 })
 
 test('a fix on a blocking check runs again and focus lands on the new status', async ({ page }) => {
@@ -182,7 +206,7 @@ test('a fix on a blocking check runs again and focus lands on the new status', a
   const checks = summary(page).getByRole('list', { name: 'Before you run' })
   await expect(checks.getByText('Not enough credit')).toBeVisible()
   await expect(checks.getByRole('img', { name: 'Blocks the run' }).first()).toBeVisible()
-  await expect(page.getByRole('button', { name: /^Run test ·/ })).toBeDisabled()
+  await expect(page.getByRole('button', { name: /^Start run ·/ })).toBeDisabled()
   await checks.getByRole('button', { name: 'Switch to Quick' }).click()
   await expect(page.locator('[data-composer-status]')).toBeFocused()
   await expect(page.getByRole('radio', { name: 'Quick' })).toBeChecked()
@@ -194,9 +218,9 @@ test('on a Free account the composer works, no price is asked for and Run opens 
   await preview(page, 'plan=free')
   await open(page)
   await addStocks(page, ['FXA1', 'FXA2'])
-  await expect(summary(page).getByRole('heading', { name: 'Run your tests with Pro' })).toBeVisible()
+  await expect(summary(page).getByRole('heading', { name: 'Start runs with Pro' })).toBeVisible()
   await expect(summary(page).getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/pricing')
-  await expect(page.getByRole('button', { name: /^Run test/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Start run/ })).toHaveCount(0)
   await page.waitForTimeout(800)
   expect(quotes).toEqual([])
 })
@@ -206,22 +230,22 @@ test('a price that fails is an inline error with a retry, and Run stays off', as
   await open(page)
   await addStocks(page, ['FXA1', 'FXA2'])
   await expect(summary(page).getByRole('heading', { name: 'The price didn’t load' })).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByRole('button', { name: /^Run test/ })).toBeDisabled()
+  await expect(page.getByRole('button', { name: /^Start run/ })).toBeDisabled()
   await summary(page).getByRole('button', { name: 'Try again' }).click()
   await expect(summary(page).getByRole('heading', { name: 'The price didn’t load' })).toBeVisible({ timeout: 30_000 })
 })
 
 for (const [state, title, action] of [
-  ['refuse-quota', 'Test allowance used up', 'See plans'],
-  ['refuse-forbidden', 'Your account can’t run this test', 'Open your plan'],
-  ['refuse-unavailable', 'The test couldn’t start', 'Try again'],
+  ['refuse-quota', 'Run allowance used up', 'See plans'],
+  ['refuse-forbidden', 'Your account can’t start this run', 'Open your plan'],
+  ['refuse-unavailable', 'The run couldn’t start', 'Try again'],
 ] as const) {
   test(`a refused Run (${state}) is a dialog right after Run, and closing it returns to Run`, async ({ page }) => {
     await preview(page, `composer=${state}`)
     await open(page)
     await addStocks(page, ['FXA1', 'FXA2', 'FXA3', 'FXA4', 'FXA5'])
     await priced(page)
-    const run = page.getByRole('button', { name: /^Run test ·/ })
+    const run = page.getByRole('button', { name: /^Start run ·/ })
     await run.click()
     const dialog = page.getByRole('dialog', { name: title })
     await expect(dialog).toBeVisible()
@@ -230,7 +254,7 @@ for (const [state, title, action] of [
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
     await expect(run).toBeFocused()
-    await expect(page).toHaveURL(/\/models\/new/)
+    await expect(page).toHaveURL(/\/lab\/new/)
   })
 }
 
@@ -249,7 +273,7 @@ test('a long list of stocks shows its count, and Remove all returns to the empty
 })
 
 for (const width of [320, 360, 375]) {
-  test(`Your test and its states do not overflow at ${width}px`, async ({ page }) => {
+  test(`Your run and its states do not overflow at ${width}px`, async ({ page }) => {
     // Three page loads with typing in one test: the shared dev server can be slow.
     test.setTimeout(120_000)
     await page.setViewportSize({ width, height: 640 })

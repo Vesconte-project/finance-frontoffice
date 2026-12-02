@@ -71,7 +71,7 @@ export function quoteDraft(draft: Draft, remaining: number, data: 'ok' | 'stale'
   const testLen = Number((v.test ?? [63])[0])
   const folds = Math.floor((hist * 252 - train_) / testLen)
   if (data === 'partial' && draft.families.includes('Growth')) {
-    findings.push({ severity: 'block', title: 'Growth signals are out of date', detail: 'The latest Growth data is 4 days old; a test needs the last 3 days.', fix: { key: 'dropGrowth', label: 'Leave Growth out' } })
+    findings.push({ severity: 'block', title: 'Growth signals are out of date', detail: 'The latest Growth data is 4 days old; a run needs the last 3 days.', fix: { key: 'dropGrowth', label: 'Leave Growth out' } })
   }
   if (data === 'stale') findings.push({ severity: 'warn', title: 'Prices are 2 days old', detail: 'Results use prices up to Oct 12. Run again tomorrow for the latest.', fix: null })
   if (folds < 4) {
@@ -81,7 +81,7 @@ export function quoteDraft(draft: Draft, remaining: number, data: 'ok' | 'stale'
     findings.push({ severity: 'warn', title: `Only ${assets} stocks`, detail: 'With so few stocks, one name can drive the whole result. Five or more is steadier.', fix: null })
   }
   if (draft.sentence.universe === 'picks' && assets < 2) {
-    findings.push({ severity: 'block', title: 'Choose at least two stocks', detail: 'A test needs a few stocks to compare.', fix: null })
+    findings.push({ severity: 'block', title: 'Choose at least two stocks', detail: 'A run needs a few stocks to compare.', fix: null })
   }
   if ((draft.sentence.universe === 'eu' || draft.sentence.universe === 'apac') && (v.bench ?? []).includes('market') && ((v.label ?? []).includes('outperform') || (v.label ?? []).includes('fall-less'))) {
     findings.push({ severity: 'warn', title: 'US benchmark for non-US stocks', detail: 'Currency and market hours differ, so the comparison may mislead.', fix: null })

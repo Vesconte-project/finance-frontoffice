@@ -5,6 +5,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import { useRouter } from 'next/navigation'
 import Card from '@/components/ui/Card'
 import Dialog from '@/components/ui/Dialog'
+import DepthSwitch from '@/components/model-lab/DepthSwitch'
 import PromptPanel from '@/components/ui/PromptPanel'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import { buttonClass } from '@/components/ui/Button'
@@ -30,6 +31,7 @@ import {
   type Layer,
 } from '@/lib/model-lab/params'
 import { describeThesis, optionText, UNIVERSE_OPTIONS, type ThesisSentence } from '@/lib/model-lab/thesis-sentence'
+import { labHref, RUN } from '@/lib/model-lab/ia'
 
 /** Settings the sentence already decides; the sections below never repeat them. */
 const SENTENCE_IDS = new Set(['horizon', 'label', 'gain', 'loss', 'regime', 'bench'])
@@ -41,14 +43,17 @@ const RIGOR: Readonly<Record<Rigor, { label: string; title: string; line: string
   thorough: { label: 'Thorough', title: 'More periods and checks, the most expensive', line: 'More periods and more checks. It costs the most.' },
 }
 const QUOTE_DELAY_MS = 400
-/** Where the sticky "Your test" column sits below the header, in px (`lg:top-24`). */
+/** The run block's heading and its one primary action, in the Lab's noun (`lib/model-lab/ia.ts`). */
+const SUMMARY = `Your ${RUN.one}`
+const START = `Start ${RUN.one}`
+/** Where the sticky "Your run" column sits below the header, in px (`lg:top-24`). */
 const STICKY_TOP = 96
 
 export type ComposerInitial = Readonly<{
   sentence: ThesisSentence
   assets: readonly string[]
   thesisId: string | null
-  /** The earlier test whose trained model is reused; model settings are then fixed. */
+  /** The earlier run whose trained model is reused; model settings are then fixed. */
   reuse: Readonly<{ testId: string }> | null
   mode: 'new' | 'again' | 'edit'
 }>
@@ -57,7 +62,7 @@ type ComposerProps = {
   initial: ComposerInitial
   depth: Depth
   isAdmin: boolean
-  /** Quotes and runs are Pro routes: on Free the composer shows what a test is and where it opens. */
+  /** Quotes and runs are Pro routes: on Free the composer shows what a run is and where it opens. */
   plan: Plan
   quota: Quota
 }
@@ -66,8 +71,9 @@ type QuoteState = 'idle' | 'loading' | 'ready' | 'failed'
 
 /**
  * "Test a thesis": the idea as one sentence, the stocks and how careful, the
- * settings by depth, and beside it what the test will run, cost and need
- * before it can run. Every state is a PromptPanel with the catalog's words
+ * settings by depth (the Detail switch heads them, FV-29), and beside them the
+ * run: what it makes, what it costs, the allowance it comes out of (beside Run,
+ * where it is spent) and what must change before it can start. Every state is a PromptPanel with the catalog's words
  * (`lab.composer.*`): inline in the block it concerns, a dialog only right after
  * Run was refused.
  */
@@ -197,7 +203,7 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
     setRefusal(null)
     try {
       const run = await labFetch<Run>('runs', { method: 'POST', body: draft, idempotencyKey: keyRef.current.key })
-      router.push(`/models/runs/${run.id}`)
+      router.push(labHref.run(run.id))
     } catch (error) {
       const failure = error instanceof ModelLabError ? error : new ModelLabError('upstream')
       if (!keepsIdempotencyKey(failure.code)) keyRef.current = null
@@ -220,9 +226,13 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="min-w-0 space-y-6">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <h1 className="text-page-title text-content-primary">{title}</h1>
-          {reuse ? <Tag>Trained model reused</Tag> : null}
+        {/* The detail switch heads the settings it changes (FV-29). */}
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h1 className="text-page-title text-content-primary">{title}</h1>
+            {reuse ? <Tag>Trained model reused</Tag> : null}
+          </div>
+          <DepthSwitch depth={depth} lab={isAdmin} />
         </div>
 
         <Section title="Your thesis">
@@ -322,14 +332,14 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
 
       <aside
         ref={asideRef}
-        aria-label="Your test"
+        aria-label={SUMMARY}
         data-sticky-top={stickyTop}
         style={{ ['--composer-sticky-top' as never]: `${stickyTop}px` }}
         className="min-w-0 lg:sticky lg:top-[var(--composer-sticky-top)] lg:self-start"
       >
         <Card padding="md" className="space-y-5">
           <div>
-            <h2 className="text-card-title text-content-primary">Your test</h2>
+            <h2 className="text-card-title text-content-primary">{SUMMARY}</h2>
             <p className="mt-2 font-[var(--font-display)] text-base leading-snug text-content-primary" aria-live="polite">
               {describeThesis(sentence)}.
             </p>
@@ -341,7 +351,7 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
             <p className="flex items-center gap-2 border-t border-[var(--line)] pt-4 text-sm font-medium text-content-primary" id={statusId} data-composer-status="no-stocks">
               <FindingMark severity="block" size="sm" />
               Stocks needed
-              {/* Beside the list on desktop its own prompt has the action; on phones Your test sits far below it. */}
+              {/* Beside the list on desktop its own prompt has the action; on phones Your run sits far below it. */}
               <button type="button" onClick={focusStocks} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'ml-auto lg:hidden')}>Add a stock</button>
             </p>
           ) : quoteState === 'failed' ? (
@@ -356,7 +366,6 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
               ) : (
                 <QuoteSkeleton />
               )}
-              <AllowanceBar quota={quota} total={shownQuote ? shownQuote.total : null} />
               {shownQuote ? (
                 <div className="space-y-3 border-t border-[var(--line)] pt-4" aria-live="polite">
                   <FindingStatus findings={shownQuote.findings} statusRef={statusRef} id={statusId} />
@@ -367,16 +376,20 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
           )}
 
           {free ? null : (
-            <button
-              ref={runRef}
-              type="button"
-              onClick={submit}
-              disabled={!canSubmit}
-              aria-describedby={statusId}
-              className={cn(buttonClass({ size: 'md' }), 'w-full disabled:cursor-not-allowed disabled:opacity-50')}
-            >
-              {sending ? 'Starting…' : shownQuote ? `Run test · ${amountText(shownQuote.total, shownQuote.unit)}` : 'Run test'}
-            </button>
+            <div className="space-y-4 border-t border-[var(--line)] pt-4" data-composer-spend="">
+              {/* The balance sits where it is spent, right above Run (FV-29). */}
+              <AllowanceBar quota={quota} total={shownQuote ? shownQuote.total : null} />
+              <button
+                ref={runRef}
+                type="button"
+                onClick={submit}
+                disabled={!canSubmit}
+                aria-describedby={statusId}
+                className={cn(buttonClass({ size: 'md' }), 'w-full disabled:cursor-not-allowed disabled:opacity-50')}
+              >
+                {sending ? 'Starting…' : shownQuote ? `${START} · ${amountText(shownQuote.total, shownQuote.unit)}` : START}
+              </button>
+            </div>
           )}
           <p className="text-caption text-content-muted">Runs on past data. It does not say what will happen next.</p>
         </Card>
@@ -400,7 +413,7 @@ function ReuseCard({ sentence }: { sentence: ThesisSentence }) {
   return (
     <div className="space-y-4">
       <p className="font-[var(--font-display)] text-[1.35rem] leading-snug text-content-primary">{describeThesis(sentence)}.</p>
-      <ul className="grid gap-2 sm:grid-cols-4" aria-label="What this test can change">
+      <ul className="grid gap-2 sm:grid-cols-4" aria-label={`What this ${RUN.one} can change`}>
         {parts.map(([layer, fixed]) => (
           <li
             key={layer}
@@ -450,8 +463,8 @@ function QuoteFailed({ onRetry }: { onRetry: () => void }) {
 const ACTION_HREF: Readonly<Partial<Record<RefusalAction, string>>> = {
   plans: '/pricing',
   plan: '/account/plan',
-  theses: '/models',
-  'sign-in': '/sign-in?redirect_url=%2Fmodels%2Fnew',
+  theses: labHref.home(),
+  'sign-in': `/sign-in?redirect_url=${encodeURIComponent(labHref.newThesis())}`,
 }
 
 /** Right after Run: why the run was refused, that nothing was charged, and one way on. */

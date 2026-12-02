@@ -23,7 +23,7 @@ import alertStyles from '../alerts/alerts.module.css'
 import styles from './composer.module.css'
 
 /*
- * The pieces of "Your test", each answering one question from the quote the
+ * The pieces of "Your run", each answering one question from the quote the
  * platform sends: what runs, what it costs by step, how that sits in the
  * allowance, and what has to change before it can run.
  */
@@ -32,7 +32,7 @@ function Heading({ children, id }: { children: React.ReactNode; id?: string }) {
   return <h3 id={id} className="text-label-sm font-medium text-content-primary">{children}</h3>
 }
 
-/** How many trainings, rule sets and simulations the test makes: one ink dot each, or bars past 24. */
+/** How many trainings, rule sets and simulations the run makes: one ink dot each, or bars past 24. */
 export function WhatRuns({ quote, reuse }: { quote: Quote; reuse: boolean }) {
   const rows = stageRows(quote)
   const encoding = stageEncoding(rows)
@@ -40,7 +40,7 @@ export function WhatRuns({ quote, reuse }: { quote: Quote; reuse: boolean }) {
   return (
     <div className="space-y-2" data-composer-runs="">
       <div className="flex items-baseline justify-between gap-3">
-        <Heading>What runs</Heading>
+        <Heading>In this run</Heading>
         <span className="font-mono text-label-sm tabular-nums text-content-primary">
           {variantsText(quote.variants)}
         </span>
@@ -128,7 +128,7 @@ export function QuoteSkeleton() {
   )
 }
 
-/** The allowance on its limit, with this test's cost drawn where it would come out of it. */
+/** The allowance on its limit, with this run's cost drawn where it would come out of it. */
 export function AllowanceBar({ quota, total }: { quota: Quota; total: number | null }) {
   const meter = allowanceMeter(quota, total)
   const name = quota.kind === 'budget' ? 'Internal budget' : 'Allowance'
@@ -148,7 +148,7 @@ export function AllowanceBar({ quota, total }: { quota: Quota; total: number | n
           <span
             role="img"
             className={styles.meter}
-            aria-label={`${allowanceFigure(meter.remaining)} of ${allowanceFigure(meter.limit)} ${quota.unit.many} left${total !== null ? `; this test costs ${amountText(total, quota.unit)}` : ''}${meter.over > 0 ? ', more than is left' : ''}`}
+            aria-label={`${allowanceFigure(meter.remaining)} of ${allowanceFigure(meter.limit)} ${quota.unit.many} left${total !== null ? `; this run costs ${amountText(total, quota.unit)}` : ''}${meter.over > 0 ? ', more than is left' : ''}`}
           >
             <i data-part="left" style={{ width: `calc(${meter.left * 100}% + 1px)` }} />
             {meter.costTo > meter.costFrom ? (
@@ -161,7 +161,7 @@ export function AllowanceBar({ quota, total }: { quota: Quota; total: number | n
             {total !== null ? (
               <span className={styles.keyItem}>
                 <span className={styles.swatch} data-part={meter.over > 0 ? 'over' : 'cost'} />
-                This test <b>{amountFigure(total)}</b>
+                This run <b>{amountFigure(total)}</b>
               </span>
             ) : null}
             {total !== null && meter.over > 0 ? <span className={cn(styles.keyItem, 'text-content-primary')}>More than is left</span> : null}

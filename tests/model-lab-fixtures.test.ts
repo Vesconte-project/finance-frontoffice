@@ -94,6 +94,12 @@ test('a thesis with no finished run reads untested', async () => {
   assert.equal(evidence.performance, null)
 })
 
+test('a new thesis has nothing calculated: an admin reads no lineage', async () => {
+  const [first] = await make().listTheses()
+  assert.ok((await make({ role: 'admin' }).getThesis(first.id)).lineage)
+  assert.equal((await make({ role: 'admin', thesis: 'new' }).getThesis(first.id)).lineage, null)
+})
+
 test('lineage is for admins only; ordering is not built for anyone', async () => {
   const investor = make()
   const admin = make({ role: 'admin' })

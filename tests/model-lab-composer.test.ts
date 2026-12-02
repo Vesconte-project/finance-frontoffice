@@ -20,7 +20,7 @@ import {
 import { STATE_COPY, stateCopy, type StateCopy } from '../lib/state-copy'
 
 /*
- * The composer's "Your test" block (components/model-lab/Composer.tsx): what it
+ * The composer's "Your run" block (components/model-lab/Composer.tsx): what it
  * draws from the quote and the viewer, and which catalog entry a refused Run
  * shows. Nothing here may print an amount the platform did not send.
  */

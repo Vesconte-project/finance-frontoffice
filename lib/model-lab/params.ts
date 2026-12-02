@@ -122,7 +122,7 @@ export const PARAMS: readonly ParamDef[] = [
   choice('exec', 'backtest', 'When trades happen', 'Trading at the same close the signal used is optimistic.', 'advanced', true, [['signal_close', 'Same close'], ['next_close', 'Next close'], ['next_open', 'Next open']], ['next_close']),
   choice('bench', 'backtest', 'Benchmark', 'What the thesis has to beat.', 'guided', true, [['market', 'The market'], ['big-tech', 'Big tech'], ['total-market', 'The total market'], ['small-caps', 'Small caps'], ['peers', 'The rest of my list'], ['cash', 'Cash']], ['market']),
   choice('pmode', 'backtest', 'How stocks share the portfolio', 'Follow the signal sizes, or split equally.', 'lab', true, [['target', 'Follow signal sizes'], ['equal', 'Equal weight']], ['target']),
-  choice('cash', 'backtest', 'If cash runs short', 'When positions need more cash than there is.', 'lab', false, [['scale', 'Scale positions down'], ['reject', 'Fail the test'], ['margin', 'Allow margin']], ['scale']),
+  choice('cash', 'backtest', 'If cash runs short', 'When positions need more cash than there is.', 'lab', false, [['scale', 'Scale positions down'], ['reject', 'Fail the run'], ['margin', 'Allow margin']], ['scale']),
 ]
 
 export const PARAM_IDS: readonly string[] = PARAMS.map((p) => p.id)
