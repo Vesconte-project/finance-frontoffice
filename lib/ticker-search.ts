@@ -104,22 +104,31 @@ export function isAllCapitals(value: string): boolean {
   return letters.length >= 2 && letters === letters.toUpperCase() && letters !== letters.toLowerCase()
 }
 
+/* Two spellings of one name: equal once case, accents, spaces and punctuation go. */
+function sameName(a: string, b: string): boolean {
+  const key = (value: string) => value.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+  return key(a) === key(b)
+}
+
 /**
- * The name a reader sees. Candidates, in order: the entity's display name (when
- * the backend sends it), the listing's own name (the one the company page shows;
- * not when it is only the symbol), the register's legal name. The first one not
- * written all in capitals wins ("NOVO NORDISK A/S" loses to "Novo Nordisk A/S",
- * whichever field holds which); when every candidate is in capitals, the first
- * one stands as written. Names are never re-cased here: "SAP SE", "LVMH" and
- * "AB" are correct in capitals, and no rule can tell them from a shouted name.
+ * The name a reader sees. The entity's display name comes first when the backend
+ * sends it and it is not written all in capitals (it is curated for readers).
+ * Otherwise the listing's own name, the one the company page shows (the legal
+ * name only when the listing has none but its symbol). A name in capitals gives
+ * way only to the same name in better case ("NOVO NORDISK A/S" to "Novo Nordisk
+ * A/S"), never to a different name: "RWE AG" stays, not "RWE Aktiengesellschaft".
+ * Names are never re-cased here: "SAP SE" and "LVMH" are right in capitals.
  */
 export function tickerEntityDisplayName(item: TickerEntityFields & { name: string; symbol?: string }): string {
   const name = item.name.trim()
+  const displayName = item.displayName?.trim()
+  const legalName = item.legalName?.trim()
+  if (displayName && !isAllCapitals(displayName)) return displayName
   const ownName = name && name.toUpperCase() !== item.symbol?.toUpperCase() ? name : null
-  const candidates = [item.displayName?.trim(), ownName, item.legalName?.trim()].filter(
-    (value): value is string => Boolean(value),
-  )
-  return candidates.find((value) => !isAllCapitals(value)) ?? candidates[0] ?? name
+  const base = ownName ?? legalName ?? name
+  if (!isAllCapitals(base)) return base
+  const recased = [displayName, legalName].find((value) => value && !isAllCapitals(value) && sameName(value, base))
+  return recased ?? base
 }
 
 export function tickerEntitySiblingListings(item: TickerEntityFields): string[] | null {

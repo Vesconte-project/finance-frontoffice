@@ -1789,6 +1789,10 @@ html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-men
 html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]) [data-header-search] .ticker-search__panel {
   width: min(440px, calc(100vw - 3rem));
 }
+/* With logos on show the panel grows by the logo column, so names keep their room. */
+html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]) [data-header-search] .ticker-search__panel:has([data-logos]) {
+  width: min(476px, calc(100vw - 3rem));
+}
 html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-menu-open]) [data-header-search] .ticker-search__exchange {
   display: none;
 }
@@ -2436,9 +2440,7 @@ html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-men
     min-height: 48px;
     padding-block: 6px;
   }
-  .site-header__search-field [data-logos] .ticker-search__option {
-    grid-template-columns: 24px var(--ticker-mark-width, 5.25rem) minmax(0, 1fr);
-  }
+
   :is(.site-header__search-field, .dock-search) .ticker-search__trail,
   :is(.site-header__search-field, .dock-search) .ticker-search__source {
     display: none;
@@ -4127,8 +4129,7 @@ html.chrome-scrolled .dock-search {
     --bg: #0F1620;
     --surface: #172130;
     --surface-raised: color-mix(in srgb, var(--surface) 96%, var(--text));
-    --logo-tile: color-mix(in srgb, var(--text) 90%, var(--surface));
-  --line: #2A3444;
+    --line: #2A3444;
     --text: #ECE6DA;
     --text-muted: #A9B0BB;
     --text-body: color-mix(in srgb, var(--text-muted) 85%, var(--text));
@@ -4147,6 +4148,7 @@ html.chrome-scrolled .dock-search {
 :root[data-theme='dark'], :root.dark {
   --bg: #0F1620;
   --surface: #172130;
+  --logo-tile: color-mix(in srgb, var(--text) 90%, var(--surface));
   --surface-raised: color-mix(in srgb, var(--surface) 96%, var(--text));
   --line: #2A3444;
   --text: #ECE6DA;
@@ -4406,26 +4408,36 @@ h1, h2, h3, .marketing-logo-type, .auth-page__brand { font-family: var(--font-di
   border-color: var(--line-strong);
 }
 /* Company logos (round 4 follow-up, 2026-12-02): a 24 px tile before the
-   plate, only when at least one row on show has a logo, so the plates and the
-   names keep one column each. The logo is ours (stored and served from our
-   origin), decorative (the name is read once) and sits inset on a light tile
-   with a hairline, so transparent and white-on-colour marks both read in either
-   theme. A row without a logo keeps an empty tile: no initial letter. */
-[data-logos] .ticker-search__option {
-  grid-template-columns: 24px var(--ticker-mark-width, 5.75rem) minmax(0, 1fr) auto;
+   plate when at least one row on show has a logo, and only in a list at least
+   28rem wide. Narrower (phones), the plate alone identifies the row and the name
+   keeps the room. The logo is ours (stored and served from our origin) and
+   decorative (the name is read once); it sits inset on a light tile with a
+   hairline, so transparent and white-on-colour marks both read in either theme.
+   A row without a logo leaves the column empty: no box, no initial letter. */
+.ticker-search__scroll[data-logos] {
+  container-type: inline-size;
 }
 .ticker-search__logo {
-  display: inline-grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  overflow: hidden;
-  border: 1px solid var(--line-soft);
-  border-radius: 6px;
-  background: var(--logo-tile);
+  display: none;
 }
-.ticker-search__logo[data-empty] {
-  background: var(--surface-soft);
+@container (min-width: 28rem) {
+  .ticker-search__scroll[data-logos] .ticker-search__option {
+    grid-template-columns: 24px var(--ticker-mark-width, 5.75rem) minmax(0, 1fr) auto;
+  }
+  .ticker-search__logo {
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    overflow: hidden;
+    border: 1px solid var(--line-soft);
+    border-radius: 6px;
+    background: var(--logo-tile);
+  }
+  .ticker-search__logo[data-empty] {
+    border-color: transparent;
+    background: none;
+  }
 }
 .ticker-search__logo img {
   display: block;
@@ -4435,7 +4447,7 @@ h1, h2, h3, .marketing-logo-type, .auth-page__brand { font-family: var(--font-di
 }
 @media (forced-colors: active) {
   .ticker-search__mark,
-  .ticker-search__logo {
+  .ticker-search__logo:not([data-empty]) {
     border-color: CanvasText;
   }
 }

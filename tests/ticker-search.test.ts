@@ -310,7 +310,7 @@ test('a ticker plate splits only a known venue suffix and never guesses a venue'
   assert.deepEqual(tickerMark('qasap.de'), { code: 'QASAP', suffix: '.DE', venue: 'Xetra' })
 })
 
-test('a name in capitals gives way to a mixed-case one, whichever field holds it (C1)', () => {
+test('a name in capitals gives way only to the same name in better case (C1)', () => {
   // The listing's own name is in capitals and the register's is not.
   const shouted = { symbol: 'QAUP.KS', name: 'QA UPPERCASE HEAVY INDUSTRIES CO LTD', legalName: 'Qa Uppercase Heavy Industries Co., Ltd.' }
   assert.equal(tickerEntityDisplayName(shouted), 'Qa Uppercase Heavy Industries Co., Ltd.')
@@ -320,6 +320,8 @@ test('a name in capitals gives way to a mixed-case one, whichever field holds it
   // Every candidate in capitals: the first stands as written, never re-cased.
   assert.equal(tickerEntityDisplayName({ symbol: 'QAUP.KS', name: 'QA UPPERCASE HEAVY INDUSTRIES CO LTD' }), 'QA UPPERCASE HEAVY INDUSTRIES CO LTD')
   assert.equal(tickerEntityDisplayName({ symbol: 'SAP', name: 'SAP SE', legalName: 'SAP SE' }), 'SAP SE')
+  // A different name never replaces one in capitals: the two would disagree with the page heading.
+  assert.equal(tickerEntityDisplayName({ symbol: 'QARWE.DE', name: 'QARWE AG', legalName: 'Qarwe Aktiengesellschaft' }), 'QARWE AG')
   assert.equal(isAllCapitals('A/S'), true)
   assert.equal(isAllCapitals('Novo Nordisk A/S'), false)
   assert.equal(isAllCapitals('3M'), false)

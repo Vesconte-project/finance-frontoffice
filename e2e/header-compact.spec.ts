@@ -285,6 +285,22 @@ test.describe('compact header', () => {
     expect(new Set(lefts).size).toBe(1)
   })
 
+  test('phone: the plate alone, no logo column, even when the index has logos', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await withIndex(page, { ...INDEX, items: INDEX.items.map((item) => ({ ...item, logo: '/logos/qa-micro.svg' })) })
+    await withLogos(page)
+    await page.goto('/picks/weekly', { waitUntil: 'networkidle' })
+    await scrollIntoCompact(page)
+    await page.locator('.site-header__search-trigger').click()
+    await page.keyboard.type('qa')
+    const row = page.getByRole('option', { name: /QANV-B\.CO/ })
+    await expect(row).toBeVisible()
+    await expect(row.locator('.ticker-search__logo')).toBeHidden()
+    const nameLeft = await row.locator('.ticker-search__name').evaluate((node) => node.getBoundingClientRect().left)
+    const plateRight = await row.locator('.ticker-search__mark').evaluate((node) => node.getBoundingClientRect().right)
+    expect(nameLeft - plateRight).toBeLessThan(16)
+  })
+
   test('no logo on show: rows keep the plate first, with no empty tiles', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await withIndex(page)
