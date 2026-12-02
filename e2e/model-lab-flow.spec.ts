@@ -152,9 +152,10 @@ test('a result without proof of every benchmark day opens on returns and says wh
 test('results that failed verification say so and offer no retry', async ({ page }) => {
   await openQuietTests(page)
   await page.getByRole('link', { name: 'Set of variants of 5' }).click()
-  const alert = page.getByRole('alert').filter({ hasText: 'These results cannot be shown' })
-  await expect(alert).toContainText('Trying again will not change this.')
-  await expect(alert.getByRole('link', { name: 'All theses' })).toBeVisible()
+  const panel = page.locator('[data-prompt-panel][data-status="error"]')
+  await expect(panel.getByRole('heading', { name: 'These results failed verification', level: 1 })).toBeVisible()
+  await expect(panel).toContainText('Trying again won’t change them.')
+  await expect(panel.getByRole('link', { name: 'All theses' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0)
 })
 
@@ -202,7 +203,7 @@ test('compare puts two theses side by side', async ({ page }) => {
 
 test('admin tools are closed to customers, and admins share and select candidates', async ({ page }) => {
   await page.goto('/models/admin')
-  await expect(page.getByText('Not available on your account')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Not open to your account' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Admin' })).toHaveCount(0)
   await page.goto('/models')
   await page.getByRole('region', { name: 'Theses you follow' }).locator('a[href^="/models/theses/"]').first().click()
@@ -223,10 +224,10 @@ test('admin tools are closed to customers, and admins share and select candidate
 
   await page.getByRole('link', { name: 'Admin' }).click()
   await expect(page.getByRole('heading', { name: 'Admin', level: 1 })).toBeVisible()
-  await expect(page.getByText(/Shared by You/)).toBeVisible()
+  await expect(page.getByText(/Shared by you/)).toBeVisible()
   await expect(page.getByText(/Shared by Model review/)).toBeVisible()
   await page.getByRole('link', { name: 'Candidates' }).click()
-  await expect(page.getByText(/Approval, deployment and switching a model on or off happen in the backoffice/)).toBeVisible()
+  await expect(page.getByText('Approval happens in the backoffice.')).toBeVisible()
   await expect(page.getByText('Waiting for approval').first()).toBeVisible()
   for (const gone of ['Queue', 'Trends', 'Pipeline', 'Access requests', 'Data health'])
     await expect(page.getByRole('link', { name: gone, exact: true })).toHaveCount(0)
@@ -235,7 +236,7 @@ test('admin tools are closed to customers, and admins share and select candidate
 test('a free account sees the upgrade path, not an empty promise', async ({ page }) => {
   await preview(page, 'plan=free')
   await page.goto('/models')
-  await expect(page.getByRole('link', { name: 'Upgrade' })).toBeVisible()
+  await expect(page.locator('[data-allowance="free"]').getByRole('link', { name: 'See plans' })).toBeVisible()
 })
 
 for (const width of [320, 390, 768, 1280]) {
