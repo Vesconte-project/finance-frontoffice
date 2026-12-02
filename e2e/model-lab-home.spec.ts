@@ -25,7 +25,7 @@ test.beforeEach(async ({ page }) => {
 test.describe('the Lab frame', () => {
   test('one tab row: Theses only, with the allowance and New thesis as an action; no Alerts in it', async ({ page }) => {
     await page.goto('/lab')
-    const meter = page.locator('[data-allowance="meter"]')
+    const meter = page.locator('[data-allowance="meter"]:visible')
     await expect(meter.getByRole('img', { name: /^Allowance: [\d.]+ of 100 coins left, renews [A-Z][a-z]{2} \d{1,2}/ })).toBeVisible()
     const nav = page.getByRole('navigation', { name: 'Model Lab' })
     await expect(nav.getByRole('link')).toHaveText(['Theses'])
@@ -45,7 +45,7 @@ test.describe('the Lab frame', () => {
   test('a free account reads its plan, how long Pro results are kept, and where the plans are', async ({ page }) => {
     await preview(page, 'plan=free')
     await page.goto('/lab')
-    const free = page.locator('[data-allowance="free"]')
+    const free = page.locator('[data-allowance="free"]:visible')
     await expect(free).toContainText('Free plan')
     await expect(free).toContainText(/Pro results kept until [A-Z][a-z]{2} \d{1,2}, \d{4}/)
     await expect(free.getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/pricing')
@@ -54,7 +54,7 @@ test.describe('the Lab frame', () => {
   test('an admin reads a budget, Review in the one tab row, and the Full depth', async ({ page }) => {
     await preview(page, 'role=admin', 'lab')
     await page.goto('/lab')
-    await expect(page.locator('[data-allowance="meter"]').getByRole('img', { name: /^Budget: / })).toBeVisible()
+    await expect(page.locator('[data-allowance="meter"]:visible').getByRole('img', { name: /^Budget: / })).toBeVisible()
     await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Theses', 'Review'])
     await expect(page.getByRole('radio', { name: 'Full' })).toBeVisible()
   })
