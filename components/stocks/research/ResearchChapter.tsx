@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
+import { formatFullDay } from '@/lib/format-date'
 import styles from './ResearchChapter.module.css'
 
 /**
@@ -100,6 +101,12 @@ export function LeadStat({
  */
 export function ChapterNote({ children }: { children: ReactNode }) {
   return <p className={styles.note} data-chapter-note>{children}</p>
+}
+
+/** Where a paused or not-tracked listing's figures stop: "Last reported Sep 30, 2025" (FV-22). */
+export function LastReported({ date }: { date: string | null }) {
+  const day = formatFullDay(date)
+  return day ? <p className={styles.note} data-chapter-note data-last-reported>Last reported {day}</p> : null
 }
 
 /** A detail card for the chapter's side column. */

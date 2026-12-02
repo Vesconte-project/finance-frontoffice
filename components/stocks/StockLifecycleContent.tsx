@@ -1,5 +1,4 @@
 import { Suspense } from 'react'
-import SuspendedStockHistory from '@/components/stocks/SuspendedStockHistory'
 import RetryButton from '@/components/ui/RetryButton'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { getTickerPageSummary } from '@/lib/ticker-data'
@@ -23,7 +22,7 @@ function LifecycleFailed({ ticker }: { ticker: string }) {
 async function ResolvedLifecycleContent({ params, children }: StockTickerLayoutProps) {
   const { ticker } = await params
   const symbol = ticker.toUpperCase()
-  // No state, no current indicators: errors and unknown lifecycle values fail closed.
+  // No state, no lifecycle: errors and unknown lifecycle values fail closed.
   // A reached market limit is not an error: the page explains it (`company.limit.*`).
   let summary: Awaited<ReturnType<typeof getTickerPageSummary>> | null
   try {
@@ -35,7 +34,8 @@ async function ResolvedLifecycleContent({ params, children }: StockTickerLayoutP
   if (!summary) return <LifecycleFailed ticker={symbol} />
   const lifecycle = lifecycleView(summary)
   if (lifecycle.state === 'unavailable') return <LifecycleFailed ticker={symbol} />
-  if (lifecycle.state === 'suspended') return <SuspendedStockHistory ticker={symbol} summary={summary} lifecycle={lifecycle} />
+  // Suspended and not-tracked listings keep every tab: each shows the history it has, and the
+  // Overview page draws the lifecycle view (founder FV-22). Only an unreadable state fails closed.
   return children
 }
 

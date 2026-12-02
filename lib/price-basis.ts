@@ -1,5 +1,5 @@
 /** The chart contract is explicit: unknown/raw series never enter an adjusted chart. */
-export const ADJUSTED_PRICE_LABEL = 'ajustado a splits e dividendos'
+export const ADJUSTED_PRICE_LABEL = 'Adjusted for splits and dividends'
 export const ADJUSTED_CHART_VERSION = 'adjusted-fx-v4'
 export type AdjustedHistoryPoint = { date: string; close: number; price_basis: 'adjusted' }
 

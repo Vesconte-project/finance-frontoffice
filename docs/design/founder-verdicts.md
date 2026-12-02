@@ -149,6 +149,26 @@ Sources for the entries below: the redesign orchestration conversation (2026-11-
 - **Rule:** no surface offers self-serve account deletion until a deletion contract cancels the plan, closes the platform account and purges its data; until then, Delete account is a request to support. Held by `tests/account-deletion.test.ts` and `e2e/account-page.spec.ts` (signed in, opt-in). Lives in `design-system.md`, "Account deletion".
 - **Evidence:** finance-frontoffice PR for FV-21 (branch `codex/account-request-deletion-664b386c`). The backend gap is listed in that PR.
 
+### 2026-12-01 (round 4, listing states)
+
+**FV-22 · 2026-12-01 · direction · company tabs for a suspended or not-tracked listing**
+- **Words:** relayed by the orchestrator from the founder's decisions of 2026-12-01 (his own words are in the orchestration thread, not preserved here): do not lock Financials, Events and the other tabs for a listing that is not tracked (inactive, removed, rejected), and do the same for a suspended one.
+- **Gist:** those tabs stay open and show the history they have, each with its own "as of" or last-reported date in month-first format (FV-20), a missing value as the `MissingValue` mark (FV-19). Only figures presented as current (price, live signals, scores) must not read as current. The lifecycle band and the chart zone stay.
+- **Changed:** the layout no longer replaces the tabs with the history view; only the Overview draws it. The disabled-tab behaviour and its "reason" tip (`PausedResearchTab`, `CLOSED_TAB_REASON`) are deleted. Fixtures QASUSP and QAENDED report ten years of statements and events up to their last session. Supersedes the round-4 orchestrator choice of "history only, as built".
+- **Rule:** a lifecycle state never disables a tab. `e2e/listing-lifecycle.spec.ts` holds it (no `aria-disabled` in the tab bar; Financials and Events open on both states). Lives in `docs/operations/listing-lifecycle.md`.
+- **Evidence:** finance-frontoffice branch `codex/round4-listing-states-r4-bc8bcf32` (unpushed; the founder reviews it visually first).
+
+**FV-23 · 2026-12-01 · direction · labels on the hourglass status**
+- **Words:** relayed by the orchestrator: keep the "Paused" and "Not tracked" labels.
+- **Gist:** the PromptPanel hourglass status keeps "Paused" for a suspended listing and "Not tracked" for one that is not tracked; no fifth status, no rename to "History only".
+- **Rule:** `design-system.md`, "States" (status labels) and `lib/state-copy.ts` (`company.paused`, `company.ended`).
+
+**FV-24 · 2026-12-01 · direction · newly listed**
+- **Words:** relayed by the orchestrator: infer it from the price history, show "Prices since …", and put no mark in the header.
+- **Gist:** a listing is read as new from its own history (first session less than about a year before its last); its chart says "Prices since Aug 3, 2026"; nothing is added to the header until the contract serves a listing date. A listing resumed after a long suspension is not new.
+- **Changed:** `dailyYearIsWholeHistory` guards the reading; short-history technicals count only the indicators that can be calculated (N6); the expanded chart follows the same ranges (N7).
+- **Rule:** `docs/operations/listing-lifecycle.md`, "Newly listed"; held by `tests/listing-lifecycle.test.ts`, `tests/technical-votes.test.ts` and `e2e/listing-lifecycle.spec.ts`.
+
 ## Orchestrator calls
 
 Taken by the orchestrator under the founder's delegation, recorded so nobody mistakes them for his verdicts. Everything here shipped in PR #156, which he accepted as a whole (FV-17); none was confirmed individually. Change one by asking him, then record his answer as a verdict.

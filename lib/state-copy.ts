@@ -489,6 +489,40 @@ export const STATE_COPY = {
     primary: 'Clear filters',
     where: '/models/alerts: the timeline, when the filters leave nothing',
   },
+
+  // ── Listing lifecycle (round 4, listing-states unit; owner of this block only) ──
+  // A suspended listing: its current figures are paused for review and its price
+  // history stays readable. The hourglass (`empty`) says "nothing now, may return":
+  // never `error`, which reads as our fault, and never a promise of a date.
+  'company.paused': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Paused',
+    title: 'Current figures under review',
+    primary: 'Find a company',
+    where: 'Company Overview: a suspended listing, above the pause and its price history',
+  },
+  // A listing that is not tracked any more (registry `inactive`, `removed` or `rejected`):
+  // it is no longer refreshed, and the contract gives no date or reason, so the state
+  // names only that; the history card and the chart date it by its last price.
+  'company.ended': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Not tracked',
+    title: 'No longer updated',
+    primary: 'Find a company',
+    where: 'Company Overview: a listing that is not tracked, above its history card and price history',
+  },
+  // A newly listed company: its history is too short for the technical readings.
+  'company.technicals.short': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'Not enough price history',
+    primary: 'Open fundamentals',
+    where: 'Company overview, Technicals: a short price history, in place of the technical board',
+  },
+  // ── End of the listing lifecycle block ──
 } as const satisfies Record<string, StateCopy>
 
 export type StateId = keyof typeof STATE_COPY
