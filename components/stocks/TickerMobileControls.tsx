@@ -61,6 +61,7 @@ export default function TickerMobileControls({
         aria-haspopup="dialog"
         aria-expanded={searchOpen}
         onClick={() => setSearchOpen(true)}
+        data-ticker-search-opener=""
       >
         <Search size={20} strokeWidth={1.6} aria-hidden="true" />
       </button>

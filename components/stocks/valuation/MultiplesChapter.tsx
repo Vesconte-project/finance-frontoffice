@@ -17,9 +17,12 @@ import { formatFullDay } from '@/lib/format-date'
 export default function MultiplesChapter({
   series,
   ticker,
+  lastSession = false,
 }: {
   series: Record<MultipleKey, MultiplePoint[]>
   ticker: string
+  /** Paused or not tracked: the figures are the last session's, never today's (FV-22). */
+  lastSession?: boolean
 }) {
   const [selected, setSelected] = useState<MultipleKey>('pe')
   const chosen = VALUATION_MULTIPLES.find((multiple) => multiple.key === selected)!
@@ -32,11 +35,11 @@ export default function MultiplesChapter({
       label="Multiples over time"
       lead={latest ? (
         <>
-          <LeadStat value={formatMultiple(latest.value)} context={`${chosen.label} today · as of ${formatFullDay(latest.date) ?? latest.date}`} />
+          <LeadStat value={formatMultiple(latest.value)} context={lastSession ? `${chosen.label} at the last session · ${formatFullDay(latest.date) ?? latest.date}` : `${chosen.label} today · as of ${formatFullDay(latest.date) ?? latest.date}`} />
           <p className={styles.leadNote}><BeingBuiltBadge /> Its usual range and median are being added.</p>
         </>
       ) : (
-        <BeingBuilt size="inline">{chosen.label} today, its usual range and its median are being added.</BeingBuilt>
+        <BeingBuilt size="inline">{chosen.label} {lastSession ? 'at the last session' : 'today'}, its usual range and its median are being added.</BeingBuilt>
       )}
       aside={(
         <ChapterCard title="All four" meta="Available history">
@@ -77,7 +80,7 @@ export default function MultiplesChapter({
           <ReportedLine
             points={points}
             format={formatMultiple}
-            ariaLabel={`${chosen.full} for ${ticker}, ${points[0].date} to ${points.at(-1)!.date}, with the highest point and today’s value written on the line`}
+            ariaLabel={`${chosen.full} for ${ticker}, ${formatFullDay(points[0].date) ?? points[0].date} to ${formatFullDay(points.at(-1)!.date) ?? points.at(-1)!.date}, with the highest point and ${lastSession ? 'the last session’s' : 'today’s'} value written on the line`}
           />
           <p className={styles.chartNote}>
             <BeingBuiltBadge /> The usual band and median line are being added.

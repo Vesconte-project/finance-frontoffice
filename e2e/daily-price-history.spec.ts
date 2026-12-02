@@ -27,17 +27,23 @@ for (const ticker of ['QAHIST', 'QANEW']) {
       expect(dailyDates.every((date, i) => i === 0 || date > dailyDates[i - 1])).toBeTruthy()
       await expect(dialog.locator('canvas')).toBeVisible()
       await dialog.getByRole('radio', { name: 'ALL', exact: true }).click()
-      await expect(chart).toHaveAttribute('data-price-resolution', 'weekly')
+      // A newly listed company's daily year is its whole history: ALL is drawn from those daily bars (N7).
+      await expect(chart).toHaveAttribute('data-price-resolution', ticker === 'QANEW' ? 'daily' : 'weekly')
       const dates = (await chart.getAttribute('data-price-dates'))!.split(',')
       expect(new Set(dates).size).toBe(dates.length)
       expect(dates.every((date, i) => i === 0 || date > dates[i - 1])).toBeTruthy()
       const pages = []
-      let end: string | undefined
-      do {
-        const result = tickerPricePageFixture(ticker, 'ohlc', 0, end)
-        pages.unshift(...result.rows)
-        end = result.nextEnd ?? undefined
-      } while (end)
+      if (ticker === 'QANEW') {
+        // The daily year, oldest first: the whole history of a newly listed company.
+        pages.push(...[...tickerPricePageFixture(ticker, 'ohlc', 365).rows].reverse())
+      } else {
+        let end: string | undefined
+        do {
+          const result = tickerPricePageFixture(ticker, 'ohlc', 0, end)
+          pages.unshift(...result.rows)
+          end = result.nextEnd ?? undefined
+        } while (end)
+      }
       const shownRows = currency ? annotateFixture('ohlc', pages, { listingCurrency: 'USD', target: currency }).filter((row: { money?: { close?: { converted?: unknown } } }) => row.money?.close?.converted) : pages
       expect(dates).toEqual(shownRows.map((row: { date: string }) => row.date))
       if (ticker === 'QAHIST') expect(dates[0]).toMatch(currency ? /^2010-/ : /^2000-/)

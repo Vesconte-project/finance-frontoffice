@@ -12,6 +12,7 @@ export const MISSING_REASON = {
   notTested: 'Not tested',
   /** A measure the platform has no engine for yet (Model Lab checks). */
   notBuilt: 'Not built yet',
+  notTracked: 'Not tracked',
 } as const
 
 export type MissingReason = (typeof MISSING_REASON)[keyof typeof MISSING_REASON] | (string & {})

@@ -1,0 +1,126 @@
+/* A suspended listing on any company tab: the state, then its price history. */
+.root {
+  container: paused-listing / inline-size;
+  display: grid;
+  padding-top: 1.25rem;
+}
+
+/* The state and the pause: side by side when there is room, the pause under the
+   state on a phone, so both answers come before the chart. */
+.status {
+  display: grid;
+  gap: 1rem;
+  align-items: stretch;
+}
+
+/* Two columns only when there is a card for the second: a state alone fills the row. */
+@container paused-listing (width >= 60rem) {
+  .status[data-timeline] {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+  }
+}
+
+/* The history chapter follows the state closely: the chapter's own padding is for
+   chapters that follow one another. */
+.root [data-research-chapter='price-history'] > div {
+  padding-top: 2rem;
+}
+
+.chart {
+  height: clamp(240px, 40vh, 360px);
+}
+
+/* The pause: four days on a vertical line, in the order they fall. */
+.timeline {
+  margin: 0;
+  padding: 0.25rem 0 0;
+  list-style: none;
+  display: grid;
+  gap: 1rem;
+}
+
+.event {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.125rem 0.75rem;
+  padding-left: 1.5rem;
+  min-height: 1.25rem;
+}
+
+/* The line to the next day: solid between days that have passed, dashed towards one ahead. */
+.event:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 0.3125rem;
+  top: 1.125rem;
+  bottom: -0.875rem;
+  border-left: 1px solid var(--line-strong);
+}
+
+.event:has(+ .event[data-ahead='true'])::after {
+  border-left-style: dashed;
+}
+
+.mark {
+  position: absolute;
+  left: 0;
+  top: 0.3125rem;
+  width: 0.6875rem;
+  height: 0.6875rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--text);
+  background: var(--surface);
+}
+
+.event[data-event='last-session'] .mark {
+  background: var(--text);
+}
+
+.event[data-event='today'] .mark {
+  left: 0.125rem;
+  top: 0.4375rem;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 1px;
+  border-color: var(--text-muted);
+  background: var(--text-muted);
+  transform: rotate(45deg);
+}
+
+.event[data-ahead='true'] .mark {
+  border-style: dashed;
+  border-color: var(--line-strong);
+}
+
+.eventLabel {
+  color: var(--text-body);
+  font-size: 0.875rem;
+}
+
+.eventDay {
+  color: var(--text);
+  font-family: var(--font-mono), monospace;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.event[data-event='today'] .eventLabel,
+.event[data-event='today'] .eventDay {
+  color: var(--text-muted);
+}
+
+@media (forced-colors: active) {
+  .mark,
+  .event[data-event='today'] .mark {
+    border-color: CanvasText;
+    background: Canvas;
+  }
+
+  .event[data-event='last-session'] .mark {
+    background: CanvasText;
+  }
+}

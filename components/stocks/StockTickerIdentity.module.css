@@ -135,6 +135,61 @@
   letter-spacing: normal;
 }
 
+/* A suspended listing: the pause, in the price's place, quiet and dated. */
+.paused {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pausedGlyph {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+/* A phone's band keeps the word and the hourglass; the day is in the page's pause card
+   and in the tooltip. */
+@container (width < 30rem) {
+  .pausedSince {
+    display: none;
+  }
+
+  /* On a phone's band the state's word is set in the small sans of the band's labels,
+     so "Not tracked" stays on the ticker's line beside the star. */
+  .paused {
+    gap: 4px;
+    font-family: var(--font-body), sans-serif;
+    font-size: 12px;
+  }
+
+  /* A long ticker (QAREMOVED) must not push the state onto a second line on a small phone:
+     for these two states the badge, the glyph and the gaps tighten, so the band keeps one
+     height (120px at 320 to 390). */
+  .quoteLead:has(.paused) {
+    gap: 4px;
+  }
+
+  .quoteLead:has(.paused) .tickerBadge {
+    padding-inline: 4px;
+    letter-spacing: 0;
+  }
+
+  .paused {
+    gap: 3px;
+  }
+
+  .pausedGlyph {
+    width: 12px;
+    height: 12px;
+  }
+}
+
 .converted {
   font-family: var(--font-mono), monospace;
   color: var(--color-text-secondary);

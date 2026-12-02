@@ -9,8 +9,21 @@
 
 const FIXTURE_TICKERS = {
   QASUSP: { name: 'Qa Suspended Company', price: 42, change: 0, changePercent: 0, marketCapText: '$1B' },
+  // Suspended listings whose dates move with the clock, so the review stays ahead
+  // (pauseFixtureDates). FAIL's history does not load; NONE has no stored history.
+  QAPAUSE: { name: 'Qa Paused Pharma A/S', price: 642.1, change: 0, changePercent: 0, marketCapText: 'DKK 2.1T', exchange: 'CPH', currency: 'DKK' },
+  QAPAUSEFAIL: { name: 'Qa Paused History Failed Inc.', price: 42, change: 0, changePercent: 0, marketCapText: '$1B' },
+  QAPAUSENONE: { name: 'Qa Paused No History Inc.', price: 42, change: 0, changePercent: 0, marketCapText: '$1B' },
+  // Listings that are not tracked any more (registry inactive, removed): history only.
+  // ENDED's history stops on ENDED_LAST_SESSION; REMOVED has none stored.
+  QAENDED: { name: 'Qa Retired Holdings Inc.', price: 18.4, change: 0, changePercent: 0, marketCapText: '$310M' },
+  QAREMOVED: { name: 'Qa Removed Listing Corp.', price: 7.2, change: 0, changePercent: 0, marketCapText: '$90M' },
+  // Limited coverage: a long price history, two of five dimensions scored, no fundamentals.
+  QAPART: { name: 'Qa Partial Coverage Ltd.', price: 23.9, change: 0.31, changePercent: 1.31, marketCapText: '$2.4B' },
   QAHIST: {name:'Qa Full Price History Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
   QANEW: {name:'Qa Newly Listed Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
+  // Ten years of prices, a long gap, and trading again for the last ~100 days: it is not new.
+  QAREINST: {name:'Qa Reinstated Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
   QA30: {name:'Qa Thirty Five Years Inc.',price:40,change:0,changePercent:0,marketCapText:'$1B'},
   // ENG-272: the complete history streams after the page. QASLOW's arrives late, QAFAIL's never.
   QASLOW: {name:'Qa Slow History Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
@@ -48,6 +61,50 @@ function modelCaptureTime() {
   return day
 }
 
+const PAUSED_FIXTURES = ['QAPAUSE', 'QAPAUSEFAIL', 'QAPAUSENONE']
+
+/** True for the fixture listings that are suspended. */
+export function isSuspendedFixture(ticker) {
+  return ticker === 'QASUSP' || PAUSED_FIXTURES.includes(ticker)
+}
+
+/**
+ * Dates for the moving suspended fixtures: the last session two weekdays before
+ * the pause, the pause 20 days ago and the review 10 days ahead, all UTC.
+ */
+export function pauseFixtureDates() {
+  const day = (offset) => {
+    const date = new Date()
+    date.setUTCHours(12, 0, 0, 0)
+    date.setUTCDate(date.getUTCDate() + offset)
+    return date
+  }
+  const suspendedAt = day(-20)
+  const lastSession = new Date(suspendedAt)
+  let weekdays = 0
+  while (weekdays < 2) {
+    lastSession.setUTCDate(lastSession.getUTCDate() - 1)
+    if (![0, 6].includes(lastSession.getUTCDay())) weekdays += 1
+  }
+  return { lastSession, suspendedAt, reviewBy: day(10) }
+}
+
+/** QAENDED's last session (a Friday), long before the clock: it is not refreshed. */
+export const ENDED_LAST_SESSION = '2026-07-31'
+
+function suspensionFields(ticker) {
+  if (ticker === 'QAENDED') return { lifecycle_state: 'inactive', suspension_reason: null, suspended_at: null, review_by: null }
+  if (ticker === 'QAREMOVED') return { lifecycle_state: 'removed', suspension_reason: null, suspended_at: null, review_by: null }
+  if (ticker === 'QASUSP') {
+    return { lifecycle_state: 'suspended', suspension_reason: 'invalid_source_data', suspended_at: '2026-09-23T12:00:00Z', review_by: '2026-11-12T12:00:00Z' }
+  }
+  if (PAUSED_FIXTURES.includes(ticker)) {
+    const { suspendedAt, reviewBy } = pauseFixtureDates()
+    return { lifecycle_state: 'suspended', suspension_reason: 'provider_unavailable', suspended_at: suspendedAt.toISOString(), review_by: reviewBy.toISOString() }
+  }
+  return { lifecycle_state: 'active', suspension_reason: null, suspended_at: null, review_by: null }
+}
+
 /** The listing currency of a fixture ticker. */
 export function fixtureCurrency(ticker) {
   return FIXTURE_TICKERS[ticker]?.currency ?? 'USD'
@@ -67,7 +124,12 @@ function closes(ticker, periodDays) {
   const days = ticker === 'QANEW' ? Math.min(requestedDays, 120) : requestedDays
   const rows = []
   for (let offset = days; offset >= 0; offset -= 1) {
-    const time = (['QA30', 'QANEW', 'QAHIST'].includes(ticker) ? modelCaptureTime().getTime() : LAST_DATE) - offset * DAY_MS
+    const end = ['QA30', 'QANEW', 'QAHIST', 'QAREINST'].includes(ticker) ? modelCaptureTime().getTime()
+      : PAUSED_FIXTURES.includes(ticker) ? pauseFixtureDates().lastSession.getTime()
+        : ticker === 'QAENDED' ? Date.parse(`${ENDED_LAST_SESSION}T00:00:00Z`) : LAST_DATE
+    // A reinstated listing has no sessions through its long suspension.
+    if (ticker === 'QAREINST' && offset > 100 && offset < 1000) continue
+    const time = end - offset * DAY_MS
     const weekday = new Date(time).getUTCDay()
     if (weekday === 0 || weekday === 6) continue
     const wave = Math.sin(offset / 9) * 0.04 + Math.sin(offset / 37) * 0.07
@@ -138,6 +200,20 @@ export function tickerTechnicalSeriesFixture(ticker, { ready = false } = {}) {
   }
 }
 
+/**
+ * The coverage's price span. The short and the not-tracked fixtures report their own
+ * history's first and last day, so the page's dates agree with the chart; the others
+ * keep the long default. REMOVED has no stored prices.
+ */
+function coverageDates(ticker, asOfDate) {
+  if (ticker === 'QAREMOVED') return { priceRows: 0, firstPriceDate: null, lastPriceDate: null }
+  if (['QANEW', 'QAENDED'].includes(ticker)) {
+    const rows = closes(ticker, 0)
+    return { priceRows: rows.length, firstPriceDate: rows[0].date, lastPriceDate: rows.at(-1).date }
+  }
+  return { priceRows: 2500, firstPriceDate: '2016-09-30', lastPriceDate: asOfDate }
+}
+
 export function tickerSummaryFixture(ticker) {
   const fixture = FIXTURE_TICKERS[ticker]
   const asOf = (ticker==='QA30'?modelCaptureTime():new Date(LAST_DATE)).toISOString()
@@ -154,10 +230,7 @@ export function tickerSummaryFixture(ticker) {
   } : null
   return {
     ticker, analystConsensus,
-    lifecycle_state: ticker === 'QASUSP' ? 'suspended' : 'active',
-    suspension_reason: ticker === 'QASUSP' ? 'invalid_source_data' : null,
-    suspended_at: ticker === 'QASUSP' ? '2026-09-23T12:00:00Z' : null,
-    review_by: ticker === 'QASUSP' ? '2026-11-12T12:00:00Z' : null,
+    ...suspensionFields(ticker),
     lifecycle_revision: 'synthetic-lifecycle-revision',
     asset: { assetType: 'equity', currency: fixtureCurrency(ticker), exchange: fixture.exchange ?? 'NASDAQ', exchangeMic: null, region: fixture.currency === 'KRW' ? 'KR' : 'US' },
     quote: {
@@ -176,7 +249,7 @@ export function tickerSummaryFixture(ticker) {
       institutionsFraction: ticker === 'QAM' ? null : .9,
       insidersFraction: ticker === 'QAM' ? 0 : .2,
     } : null,
-    earningsModelInputs: ticker==='QA30'?{
+    earningsModelInputs: ticker==='QA30'||ticker==='QASUSP'?{
       version:'earnings_model_inputs.v1',symbol:ticker,source:'yahoo_finance',currency:'USD',eps:2,
       epsBasis:'provider_trailing_eps',observedAt:modelCaptureTime().toISOString(),
       price:fixture.price,priceDate:modelCaptureTime().toISOString().slice(0,10),priceBasis:'raw',
@@ -185,11 +258,9 @@ export function tickerSummaryFixture(ticker) {
     coverage: {
       ticker,
       hasMarketData: true,
-      hasPrices: true,
-      priceRows: 2500,
+      hasPrices: ticker !== 'QAREMOVED',
+      ...coverageDates(ticker, asOfDate),
       technicalRows: null,
-      firstPriceDate: '2016-09-30',
-      lastPriceDate: asOfDate,
       hasTechnicals: false,
       hasFundamentals: false,
       hasEarnings: true,
@@ -229,7 +300,34 @@ export function tickerSummaryFixture(ticker) {
       profile: [], portfolio: [], distributions: [], risk: [],
     } } : {}),
     componentMissingInputs: [],
+    ...(ticker === 'QAPART' ? { scorecard: partialScorecardFixture() } : {}),
+    // A newly listed company's score is not built yet (as in e2e/fixtures/personal.mjs).
+    ...(ticker === 'QANEW' ? { scorecard: pendingScorecardFixture() } : {}),
     ...listingsFixture(ticker),
+  }
+}
+
+const SCORE_LABELS = { value: 'Value', potential: 'Potential', health: 'Health', income: 'Income', momentum: 'Momentum' }
+
+function pendingScorecardFixture() {
+  return {
+    asOf: null, readiness: 'pending_build', buildStatus: 'pending_build', missingInputs: [], buildReadiness: 'unknown', buildMissingInputs: [],
+    hasPrices: true, hasTechnicals: false, hasScorecard: false,
+    overall: { score: null, grade: '', label: 'Pending' },
+    axes: Object.entries(SCORE_LABELS).map(([key, label]) => ({ key, label, score: null, available: false })),
+  }
+}
+
+/** Limited coverage: a materialized scorecard with two of its five dimensions observed. */
+function partialScorecardFixture() {
+  const scores = { value: 57, potential: null, health: null, income: null, momentum: 44 }
+  const labels = SCORE_LABELS
+  return {
+    asOf: '2026-11-27', readiness: 'scorecard_ready', buildStatus: 'scorecard_ready', materializationReadiness: 'scorecard_ready',
+    buildReadiness: 'partial', buildMissingInputs: ['fundamentals', 'latest_fundamentals'], missingInputs: [],
+    hasPrices: true, hasTechnicals: true, hasScorecard: true,
+    overall: { score: 51, grade: 'C+', label: 'Mixed' },
+    axes: Object.entries(scores).map(([key, score]) => ({ key, label: labels[key], score, available: score !== null })),
   }
 }
 
@@ -304,6 +402,28 @@ export function tickerEventsFixture(ticker) {
       source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null,
     })
   }
+  // A suspended and a not-tracked listing keep the events that happened until their last
+  // session, and none after it: nothing is scheduled for a listing that is not refreshed.
+  const closedAnchor = ticker === 'QASUSP' ? Date.parse('2026-09-22T00:00:00Z')
+    : ticker === 'QAENDED' ? Date.parse(`${ENDED_LAST_SESSION}T00:00:00Z`) : null
+  if (closedAnchor !== null) {
+    const day = (offset) => new Date(closedAnchor - offset * DAY_MS).toISOString().slice(0, 10)
+    for (let quarter = 0; quarter < 8; quarter += 1) {
+      const offset = 40 + quarter * 91
+      rows.push({
+        domain: 'earningsEvents', eventId: `${ticker}-earnings-${quarter}`, symbol: ticker, eventType: 'earnings',
+        title: `${ticker} quarterly results (fixture ${8 - quarter})`, classification: 'scheduled',
+        occursAt: day(offset), occursAtRole: 'event_date', knownAt: `${day(offset + 30)}T00:00:00Z`,
+        source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null,
+      })
+      rows.push({
+        domain: 'corporateActions', eventId: `${ticker}-dividend-${quarter}`, symbol: ticker, eventType: 'cash_dividend',
+        title: `${ticker} quarterly dividend (fixture)`, classification: 'declared',
+        occursAt: day(offset + 1), occursAtRole: 'ex_date', knownAt: `${day(offset + 20)}T00:00:00Z`,
+        source: 'fixture', primarySource: 'fixture', sourceMetadata: null, dataQualityFlags: null, confidence: null,
+      })
+    }
+  }
   return {
     available: true, reason: null, symbol: ticker, count: rows.length,
     snapshotMode: 'latest', isPointInTime: false, startDate: null, endDate: null, unavailableDomains: [], rows,
@@ -316,10 +436,9 @@ export function tickerEventsFixture(ticker) {
  * gross profit for 2023 (the flow must keep a thin line and say what is
  * missing); QAL reports none.
  */
-const STATEMENT_FIXTURES = {
-  QAS: Array.from({ length: 10 }, (_, index) => {
-    const year = 2016 + index
-    const revenue = 180e9 * 1.09 ** index
+const incomeYears = (firstYear, base) => Array.from({ length: 10 }, (_, index) => {
+    const year = firstYear + index
+    const revenue = base * 1.09 ** index
     return { year, revenue, gross_profit: revenue * 0.44, operating_income: revenue * 0.3, net_income: revenue * 0.24,
       cost_of_revenue: revenue * 0.56, operating_expenses: revenue * 0.14, income_tax_expense: revenue * 0.06,
       research_and_development: revenue * .06, selling_general_and_administrative: revenue * .08,
@@ -333,7 +452,13 @@ const STATEMENT_FIXTURES = {
       ...(index > 0 ? { revenue_growth_yoy:.09, gross_profit_growth_yoy:.09, operating_income_growth_yoy:.09,
         net_income_growth_yoy:.09, cost_of_revenue_growth_yoy:.09, operating_expenses_growth_yoy:.09, income_tax_expense_growth_yoy:.09 } : {}),
     }
-  }),
+  })
+
+const STATEMENT_FIXTURES = {
+  QAS: incomeYears(2016, 180e9),
+  // A suspended and a not-tracked listing report up to their last filing: ten years, then nothing.
+  QASUSP: incomeYears(2015, 4e9),
+  QAENDED: incomeYears(2015, 0.9e9),
   QAM: [
     { year: 2022, revenue: 42e9, gross_profit: 21e9, operating_income: null, net_income: 4.4e9,
       stock_based_compensation_expense: 200e6 },
@@ -541,6 +666,9 @@ export function tickerMarketMetricsFixture(ticker, metric) {
   const plans = {
     QAS: { trailing_pe: { weeks: 156, base: 24, swing: 6 }, price_to_sales: { weeks: 10, base: 6.4, swing: 0.6 }, price_to_free_cash_flow: { weeks:1,base:30,swing:0 }, enterprise_value_to_ebitda: { weeks:1,base:20,swing:0 } },
     QAM: { trailing_pe: { weeks: 10, base: 31, swing: 4 } },
+    // Paused and not-tracked listings: multiples that stop at the last session (2026-09-23; ENDED_LAST_SESSION).
+    QASUSP: { trailing_pe: { weeks: 60, base: 22, swing: 3, end: Date.UTC(2026, 8, 23) } },
+    QAENDED: { trailing_pe: { weeks: 60, base: 14, swing: 2, end: Date.parse(`${ENDED_LAST_SESSION}T00:00:00Z`) } },
   }
   const plan = plans[ticker]?.[metric]
   const rows = []
@@ -550,7 +678,7 @@ export function tickerMarketMetricsFixture(ticker, metric) {
   }
   if (plan) {
     for (let week = 0; week < plan.weeks; week += 1) {
-      const date = new Date(LAST_DATE - week * 7 * DAY_MS).toISOString().slice(0, 10)
+      const date = new Date((plan.end ?? LAST_DATE) - week * 7 * DAY_MS).toISOString().slice(0, 10)
       const value = Number((plan.base + plan.swing * Math.sin(week / 9) + (week % 5) * 0.15).toFixed(2))
       rows.push({
         symbol: ticker, metric, value, currency: null, observationDate: date,

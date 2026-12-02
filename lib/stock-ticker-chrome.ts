@@ -1,5 +1,5 @@
 import 'server-only'
-import { lifecycleView } from '@/lib/listing-lifecycle'
+import { calendarDay, lifecycleView, listingMark, type ListingMark } from '@/lib/listing-lifecycle'
 
 import { getViewerUserId } from '@/lib/auth'
 import { currencyForTicker } from '@/lib/currency'
@@ -19,6 +19,13 @@ export type StockTickerChromeData = {
   dailyMoveAmount: number | null
   dailyMovePercent: number | null
   identityColor: string
+  /**
+   * A suspended listing (the UTC day its figures were paused) or one not tracked any
+   * more (its last session, from the coverage): the header names it where the price
+   * would be, and the tabs other than Overview are disabled, since every tab shows
+   * the same history view.
+   */
+  listingMark: ListingMark | null
   /** The listings of the same company we track; null when the backend sends none. */
   listings: TrackedListings | null
   watchlist: {
@@ -50,7 +57,8 @@ export async function getStockTickerChromeData(tickerRaw: string): Promise<Stock
         latestFundamentals: summary.latestFundamentals,
       }).badge
     : 'Equity'
-  const current = lifecycleView(summary).state === 'available'
+  const lifecycle = lifecycleView(summary)
+  const current = lifecycle.state === 'available'
   return {
     ticker,
     displayName,
@@ -61,6 +69,7 @@ export async function getStockTickerChromeData(tickerRaw: string): Promise<Stock
     dailyMoveAmount: current ? quote?.change ?? null : null,
     dailyMovePercent: current ? quote?.changePercent ?? null : null,
     identityColor: tickerIdentityColor(ticker),
+    listingMark: listingMark(lifecycle, calendarDay(summary?.coverage?.lastPriceDate)),
     listings: parseTrackedListings(summary?.listings),
     watchlist: {
       signedIn: Boolean(viewerUserId),
