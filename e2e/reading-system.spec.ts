@@ -79,9 +79,13 @@ test('compact internal header opens enough room for search', async ({ page }, te
   await page.mouse.wheel(0, 700)
   await expect(page.locator('html')).toHaveClass(/chrome-scrolled/)
   const search = page.locator('[data-header-search]')
-  await expect.poll(() => search.evaluate((node) => node.getBoundingClientRect().width)).toBeLessThanOrEqual(48)
+  // At rest the compact field reads "Search" (round 4: no longer an icon box).
+  const field = search.locator('.site-header__compact-search')
+  await expect(search.locator('.site-header__search-hint-word')).toHaveText('Search')
+  await expect(search.locator('.site-header__search-hint-word')).toBeVisible()
+  await expect.poll(() => field.evaluate((node) => node.getBoundingClientRect().width)).toBeLessThanOrEqual(172)
   await search.locator('input').focus()
-  await expect.poll(() => search.evaluate((node) => node.getBoundingClientRect().width)).toBeGreaterThan(200)
+  await expect.poll(() => field.evaluate((node) => node.getBoundingClientRect().width)).toBeGreaterThan(200)
   const fit = await search.evaluate((node) => {
     const input = node.querySelector('input')!
     const panel = node.querySelector('.ticker-search__panel')!
