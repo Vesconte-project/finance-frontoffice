@@ -74,7 +74,7 @@ test('each refusal leads somewhere: plans, the plan, the list, sign-in or a retr
   assert.equal(refusalAction({ code: 'not-found' }), 'theses')
   assert.equal(refusalAction({ code: 'unauthenticated' }), 'sign-in')
   for (const code of ['upstream', 'unavailable', 'rate-limited', 'conflict'] as const) assert.equal(refusalAction({ code }), 'retry')
-  // A lost answer is sent again with the same key, so it cannot charge twice; a conflict needs a new one.
+  // A lost answer is sent again with the same key, so it cannot charge twice; every definite refusal needs a new one.
   assert.equal(keepsIdempotencyKey('upstream'), true)
   for (const code of ['conflict', 'quota', 'forbidden', 'invalid', 'not-found', 'unauthenticated', 'unavailable', 'rate-limited'] as const) {
     assert.equal(keepsIdempotencyKey(code), false, code)

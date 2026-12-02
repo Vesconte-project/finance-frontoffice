@@ -244,8 +244,12 @@ for (const [state, title, action] of [
     await preview(page, `composer=${state}`)
     await open(page)
     await addStocks(page, ['FXA1', 'FXA2', 'FXA3', 'FXA4', 'FXA5'])
+    const quotes: string[] = []
+    page.on('request', (request) => { if (request.url().includes('/api/model-lab/quotes')) quotes.push(request.url()) })
     await priced(page)
     const run = page.getByRole('button', { name: /^Start run ·/ })
+    await page.waitForTimeout(600)
+    const quotesBefore = quotes.length
     await run.click()
     const dialog = page.getByRole('dialog', { name: title })
     await expect(dialog).toBeVisible()
@@ -255,6 +259,8 @@ for (const [state, title, action] of [
     await expect(dialog).toBeHidden()
     await expect(run).toBeFocused()
     await expect(page).toHaveURL(/\/lab\/new/)
+    // A refusal about the allowance or access prices the run again from fresh data.
+    if (state !== 'refuse-unavailable') await expect.poll(() => quotes.length, { timeout: 10_000 }).toBeGreaterThan(quotesBefore)
   })
 }
 

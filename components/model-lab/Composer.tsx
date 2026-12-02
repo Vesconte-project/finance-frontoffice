@@ -207,9 +207,12 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
     } catch (error) {
       const failure = error instanceof ModelLabError ? error : new ModelLabError('upstream')
       if (!keepsIdempotencyKey(failure.code)) keyRef.current = null
-      // The allowance or the plan changed under the reader: read them again, so the
-      // meter beside Run no longer offers what was just refused.
-      if (failure.code === 'quota' || failure.code === 'forbidden') router.refresh()
+      // The allowance or the plan changed under the reader: read them again and price
+      // the run again, so neither the meter nor the checks offer what was just refused.
+      if (failure.code === 'quota' || failure.code === 'forbidden') {
+        router.refresh()
+        setQuoteAttempt((n) => n + 1)
+      }
       setRefusal(failure)
       setSending(false)
     }
