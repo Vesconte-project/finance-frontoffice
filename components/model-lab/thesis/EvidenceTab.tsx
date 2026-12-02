@@ -1,210 +1,275 @@
 import Link from 'next/link'
+import { Clock, Layers } from 'lucide-react'
 import EquityChart from '../EquityChart'
 import Glossary, { Term } from '../Glossary'
-import { CheckMark, LimitMark, Note, Section, Tag, formatDate, pct } from '../ui'
-import type { EvidenceCheck, ThesisEvidence, ThesisSummary } from '@/lib/model-lab/contract'
+import { CountDots } from '../alerts/marks'
+import { CheckMark, LimitMark, Section, checkLabel } from '../ui'
+import type { Contribution, EvidenceCheck, LimitState, ThesisEvidence, ThesisSummary } from '@/lib/model-lab/contract'
 import type { Depth } from '@/lib/model-lab/params'
-import { describeChange, describeChecks } from '@/lib/model-lab/read-back'
+import { formatDayRange, formatFullDay } from '@/lib/format-date'
 import { buttonClass } from '@/components/ui/Button'
+import { cn } from '@/lib/utils'
 
-function PeriodBars({ periods }: { periods: readonly number[] }) {
-  const max = Math.max(6, ...periods.map((p) => Math.abs(p)))
-  return (
-    <div className="mt-3 space-y-1">
-      {periods.map((p, i) => (
-        <div key={i} className="grid grid-cols-[4.5rem_minmax(0,1fr)_3rem] items-center gap-2 text-caption text-content-muted">
-          <span>Period {i + 1}</span>
-          <span className="relative block h-2 rounded-sm bg-[var(--line)]" aria-hidden="true">
-            <i className="absolute inset-y-0 block rounded-sm" style={{ [p >= 0 ? 'left' : 'right']: '50%', width: `${(Math.abs(p) / max) * 50}%`, background: p >= 0 ? 'var(--up)' : 'var(--down)' }} />
-          </span>
-          <span className="text-right tabular-nums">{p >= 0 ? '+' : ''}{p.toFixed(1)}</span>
-        </div>
-      ))}
-      <p className="pt-1 text-caption text-content-muted">Points ahead of (+) or behind (−) the benchmark.</p>
-    </div>
-  )
-}
-
-function CheckCard({ check }: { check: EvidenceCheck }) {
-  return (
-    <li className="rounded-md border border-[var(--line)] bg-[var(--surface)] p-4">
-      <div className="flex items-center gap-2">
-        <CheckMark state={check.state} />
-        <h3 className="text-body-sm font-medium text-content-primary">{check.title}</h3>
-      </div>
-      <p className="text-body-sm mt-2 text-content-primary">{check.line}</p>
-      <details className="mt-2">
-        <summary className="cursor-pointer text-caption text-content-muted focus-visible:outline-2 focus-visible:outline-[var(--accent)]">Why this matters</summary>
-        <p className="text-body-sm mt-2 text-content-muted">{check.why}</p>
-        {check.periods ? <PeriodBars periods={check.periods} /> : null}
-      </details>
-    </li>
-  )
-}
+const MINUS = '−'
+/** A share (0.142) as a signed percent: "+14.2%", "−8.1%". */
+const signedPct = (x: number, digits = 1) => `${x > 0 ? '+' : x < 0 ? MINUS : ''}${Math.abs(x * 100).toFixed(digits)}%`
+const signedPoints = (x: number) => `${x > 0 ? '+' : x < 0 ? MINUS : ''}${Math.abs(x).toFixed(1)}`
 
 type Props = Readonly<{ summary: ThesisSummary; evidence: ThesisEvidence; depth: Depth; lastTestId: string | null }>
 
 export default function EvidenceTab({ summary, evidence, depth, lastTestId }: Props) {
   const e = evidence
-  const holding = e.checks.filter((c) => c.state === 'holds').length
-  const change = describeChange(e.change, e.checks, formatDate(e.asOf))
+  const total = e.checks.length
   const perf = e.performance
+  const dates = perf.series.dates
+  const range = dates.length ? formatDayRange(dates[0], dates[dates.length - 1]) : null
+  const asOf = formatFullDay(e.asOf)
+  const moved = e.change.movedCheck
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
       <div className="min-w-0 space-y-6">
-        {e.staleDays ? <Note tone="warn"><b>Prices are {e.staleDays} days old.</b> This result uses data up to {formatDate(e.asOf)}.</Note> : null}
-        {e.coverage.left.length ? (
-          <Note tone="warn"><b>{e.coverage.left.length} of {e.coverage.total} stocks were left out.</b> {e.coverage.left.join(' and ')} had gaps in their price history. The result covers the rest.</Note>
-        ) : null}
-
-        <section className="rounded-md border border-[var(--line)] bg-[var(--surface)] p-5">
-          <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
-            <p className="font-[var(--font-display)] text-3xl text-content-primary">{holding} of {e.checks.length} checks hold</p>
-            <div className="space-y-1">
-              <p className="text-body-sm text-content-primary">{describeChecks(e.checks)}</p>
-              <p className="text-body-sm text-content-muted">{e.fading ? 'The last check has been slipping for three tests in a row.' : 'Nothing has changed since the last test.'}</p>
+        <section aria-labelledby="checks-heading" className="rounded-md border border-[var(--line)] bg-[var(--surface)]">
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-[var(--line)] px-5 py-4">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <h2 id="checks-heading" className="text-card-title text-content-primary">Checks</h2>
+              <CountDots before={{ count: e.change.previousHolding, of: total }} after={{ count: e.change.currentHolding, of: total }} noun="checks hold" />
+              <span className="text-caption text-content-muted">{e.change.previousHolding === e.change.currentHolding ? 'Same as the last test' : `Was ${e.change.previousHolding} at the last test`}</span>
             </div>
+            <dl className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-content-muted">
+              {asOf ? <div className="flex gap-1"><dt>Data to</dt><dd className="font-mono text-content-primary">{asOf}</dd></div> : null}
+              {e.staleDays ? (
+                <div className="flex items-center gap-1">
+                  <Clock aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  <dt className="sr-only">Prices</dt>
+                  <dd className="text-content-primary">Prices {e.staleDays} {e.staleDays === 1 ? 'day' : 'days'} old</dd>
+                </div>
+              ) : null}
+              <div className="flex gap-1"><dt>Snapshot</dt><dd className="font-mono">{e.snapshot.id}</dd></div>
+            </dl>
           </div>
+          <ol className="grid gap-px bg-[var(--line)] sm:grid-cols-2 xl:grid-cols-5">
+            {e.checks.map((c) => (
+              <li key={c.key} className="flex items-start gap-2.5 bg-[var(--surface)] px-4 py-3">
+                <CheckMark state={c.state} className="mt-0.5" />
+                <div className="min-w-0">
+                  <p className="text-body-sm font-medium leading-snug text-content-primary">{c.title}</p>
+                  <p className="text-caption text-content-muted">
+                    {checkLabel(c.state)}
+                    {moved === c.key ? <span className="ml-1.5 rounded-sm border border-[var(--line-strong)] px-1 text-content-primary">Moved</span> : null}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
+          {e.coverage.left.length || e.fading ? (
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[var(--line)] px-5 py-3 text-caption text-content-muted">
+              {e.coverage.left.length ? <Coverage used={e.coverage.used} total={e.coverage.total} left={e.coverage.left} /> : null}
+              {e.fading ? (
+                <span className="inline-flex items-center gap-1.5">
+                  Fewer checks across re-tests
+                  <Link href={`/models/theses/${summary.id}?tab=watching`} className="text-[var(--color-accent)] underline underline-offset-2">See re-tests</Link>
+                </span>
+              ) : null}
+            </div>
+          ) : null}
         </section>
 
-        <Section title="Since the last test" aside={<Link href={`/models/theses/${summary.id}?tab=watching`} className="text-[var(--color-accent)] underline underline-offset-2">See the history</Link>}>
-          <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
-            <div className="flex items-center gap-4" aria-label={`${e.change.previousHolding} of ${e.checks.length} before, ${e.change.currentHolding} now`}>
-              <Dots count={e.change.previousHolding} of={e.checks.length} label="Last time" />
-              <span aria-hidden="true">→</span>
-              <Dots count={e.change.currentHolding} of={e.checks.length} label="Now" />
-            </div>
-            <div className="min-w-[14rem] flex-1">
-              <p className="text-body-sm font-medium text-content-primary">{change.headline}</p>
-              <p className="text-body-sm text-content-muted">{change.detail}</p>
-            </div>
-          </div>
-        </Section>
-
-        <Section title="Against the benchmark, after costs" aside={`SPY · ${formatDate(perf.series.dates[0])} to ${formatDate(perf.series.dates[perf.series.dates.length - 1])}`}>
+        <Section title="Against the benchmark, after costs" aside={range ?? undefined}>
+          <dl className="mb-5 grid grid-cols-2 gap-x-6 gap-y-4 sm:flex sm:flex-wrap sm:gap-x-10">
+            <Stat label={<Term term="Return after costs">Return after costs</Term>} value={signedPct(perf.stats.returnAfterCosts)} lead />
+            <Stat label={<Term term="Benchmark">Benchmark</Term>} value={signedPct(perf.stats.benchmarkReturn)} />
+            <Stat label={<Term term="Worst fall">Worst fall</Term>} value={signedPct(perf.stats.worstFall)} />
+            {depth !== 'guided' ? <Stat label={<Term term="Sharpe">Sharpe</Term>} value={perf.stats.sharpe.toFixed(2)} /> : null}
+          </dl>
           <EquityChart
-            dates={perf.series.dates}
-            label="Cumulative return of the thesis, the simple rule and the benchmark over the test year"
+            dates={dates}
+            label="Growth of the thesis, the simple rule and the benchmark over the test period"
             items={[
               { name: 'This thesis', series: perf.series.thesis, color: 'var(--text)' },
               { name: 'Simple rule, no model', series: perf.series.baseline, color: 'var(--accent)', dash: '1.5 3.5' },
-              { name: 'Benchmark (SPY)', series: perf.series.benchmark, color: 'var(--text-muted)', dash: '5 3' },
+              { name: 'Benchmark', series: perf.series.benchmark, color: 'var(--text-muted)', dash: '5 3' },
             ]}
           />
-          <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-3">
-            <Stat label={<Term term="Return after costs">Return after costs</Term>} value={pct(perf.stats.returnAfterCosts)} />
-            <Stat label={<Term term="Worst fall">Worst fall</Term>} value={pct(perf.stats.worstFall)} />
-            {depth !== 'guided' ? <Stat label={<Term term="Sharpe">Sharpe</Term>} value={perf.stats.sharpe.toFixed(2)} /> : null}
-            <Stat label={<Term term="Benchmark">Benchmark</Term>} value={pct(perf.stats.benchmarkReturn)} />
-          </dl>
         </Section>
 
-        <section className="space-y-3" aria-labelledby="checks-heading">
-          <h2 id="checks-heading" className="text-section-title text-content-primary">Does it hold up?</h2>
-          <ul className="grid gap-3 md:grid-cols-2">{e.checks.map((c) => <CheckCard key={c.key} check={c} />)}</ul>
+        <section className="space-y-3" aria-labelledby="each-check">
+          <h2 id="each-check" className="text-section-title text-content-primary">Each check</h2>
+          <ul className="divide-y divide-[var(--line)] rounded-md border border-[var(--line)] bg-[var(--surface)]">
+            {e.checks.map((c) => <CheckRow key={c.key} check={c} />)}
+          </ul>
         </section>
 
-        <Section title="What this test can and cannot support" aside="Facts about the data, not a verdict">
-          <table className="w-full border-collapse text-left">
-            <caption className="sr-only">What the data behind this test can support</caption>
-            <tbody>
-              {e.limits.map((l) => (
-                <tr key={l.key} className="border-b border-[var(--line)] last:border-0 align-top">
-                  <td className="w-8 py-3 pr-2"><LimitMark state={l.state} /></td>
-                  <th scope="row" className="w-48 py-3 pr-4 text-body-sm font-medium text-content-primary">{l.title}</th>
-                  <td className="py-3 text-body-sm text-content-muted">{l.text}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <Section title="Which stocks drove it" aside={`${e.contributions.length} stocks`}>
+          <Contributions rows={e.contributions} signals={depth !== 'guided'} />
+        </Section>
+
+        <Section title="What this test can support" aside={<LimitLegend states={e.limits.map((l) => l.state)} />}>
+          <ul className="divide-y divide-[var(--line)]">
+            {e.limits.map((l) => (
+              <li key={l.key} className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 py-3 first:pt-0 last:pb-0 sm:grid-cols-[1.5rem_12rem_minmax(0,1fr)]">
+                <LimitMark state={l.state} />
+                <p className="text-body-sm font-medium text-content-primary">{l.title}</p>
+                <p className="col-start-2 text-body-sm text-content-muted sm:col-start-3">{l.text}</p>
+              </li>
+            ))}
+          </ul>
         </Section>
 
         {e.ordering && depth === 'lab' ? (
-          <Section title="Ordering measures" aside="From the model, before any trading rule">
-            <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
-              <Measure name={<Term term="Rank IC">Rank IC</Term>} value={e.ordering.rankIc.toFixed(3)} text="Average over days of how well the scores order the stocks against what happened next." />
-              <Measure name="Rank IC stability" value={e.ordering.rankIcStability.toFixed(2)} text="Rank IC divided by how much it moves from day to day." />
-              <Measure name="Top minus bottom tenth" value={`${e.ordering.topMinusBottomBps >= 0 ? '+' : ''}${e.ordering.topMinusBottomBps} bps`} text="Average gap between the stocks the model scored highest and lowest." />
-              <Measure name="Test periods with positive rank IC" value={`${e.ordering.positivePeriods} of ${e.ordering.periods}`} text="In how many separate test periods the average was above zero." />
-              <Measure name="Permutation p-value" value={e.ordering.permutationP.toFixed(3)} text="How often a shuffled version of the scores does as well. Smaller means shuffling rarely matches it." />
+          <Section title="Ordering measures" aside="Model scores, before any trading rule">
+            <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-3">
+              <Stat label={<Term term="Rank IC">Rank IC</Term>} value={e.ordering.rankIc.toFixed(3)} />
+              <Stat label={<Term term="Rank IC stability">Rank IC stability</Term>} value={e.ordering.rankIcStability.toFixed(2)} />
+              <Stat label={<Term term="Top minus bottom tenth">Top minus bottom</Term>} value={`${e.ordering.topMinusBottomBps > 0 ? '+' : e.ordering.topMinusBottomBps < 0 ? MINUS : ''}${Math.abs(e.ordering.topMinusBottomBps)} bps`} />
+              <Stat label={<Term term="Positive periods">Positive periods</Term>} value={`${e.ordering.positivePeriods} of ${e.ordering.periods}`} />
+              <Stat label={<Term term="Permutation p-value">Permutation p</Term>} value={e.ordering.permutationP.toFixed(3)} />
             </dl>
           </Section>
         ) : null}
-
-        <Section title="Which stocks drove it" aside="Share of the result">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[28rem] border-collapse text-left">
-              <thead>
-                <tr className="border-b border-[var(--line)] text-caption uppercase tracking-wide text-content-muted">
-                  <th scope="col" className="py-2 pr-3 font-medium">Stock</th>
-                  <th scope="col" className="py-2 pr-3 font-medium">Contribution</th>
-                  <th scope="col" className="py-2 pr-3 text-right font-medium"><Term term="Hit rate">Right more often than not</Term></th>
-                  {depth !== 'guided' ? <th scope="col" className="py-2 text-right font-medium">Signals</th> : null}
-                </tr>
-              </thead>
-              <tbody>
-                {e.contributions.map((c) => (
-                  <tr key={c.ticker} className="border-b border-[var(--line)] last:border-0">
-                    <td className="py-2 pr-3 font-mono text-body-sm text-content-primary">{c.ticker}</td>
-                    <td className="py-2 pr-3">
-                      <span className="flex items-center gap-2">
-                        <span className="block h-2 w-32 rounded-sm bg-[var(--line)]" aria-hidden="true"><i className="block h-full rounded-sm bg-[var(--text)]" style={{ width: `${(c.share / Math.max(...e.contributions.map((x) => x.share))) * 100}%` }} /></span>
-                        <span className="text-caption tabular-nums text-content-muted">{Math.round(c.share * 100)}%</span>
-                      </span>
-                    </td>
-                    <td className="py-2 pr-3 text-right text-body-sm tabular-nums">{Math.round(c.hitRate * 100)}%</td>
-                    {depth !== 'guided' ? <td className="py-2 text-right text-body-sm tabular-nums">{c.signals}</td> : null}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Section>
 
         <Glossary />
         <p className="text-caption text-content-muted">This shows what happened in past data. It is not a forecast and it is not investment advice.</p>
       </div>
 
-      <aside className="space-y-3 lg:sticky lg:top-24 lg:self-start" aria-label="What you can do next">
-        <Section title="What would change this">
-          <p className="text-body-sm mb-3 text-content-muted">Ideas that usually move the evidence. Changing only the rules reuses the model you already have.</p>
-          <div className="flex flex-col gap-2">
-            {lastTestId ? <Link href={`/models/new?thesis=${summary.id}&reuse=${lastTestId}`} className={buttonClass({ variant: 'secondary', size: 'sm' })}>Try other rules on the same model</Link> : null}
-            <Link href={`/models/new?thesis=${summary.id}`} className={buttonClass({ variant: 'secondary', size: 'sm' })}>Test again</Link>
-            <Link href={`/models/compare?ids=${summary.id}`} className={buttonClass({ variant: 'ghost', size: 'sm' })}>Compare with another thesis</Link>
+      <aside className="space-y-3 lg:sticky lg:top-24 lg:self-start" aria-label="What would change it">
+        <Section title="What would change it">
+          <div className="flex flex-col gap-3">
+            {lastTestId ? (
+              <div className="space-y-1">
+                <Link href={`/models/new?thesis=${summary.id}&reuse=${lastTestId}`} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'w-full')}>Try new rules</Link>
+                <p className="text-caption text-content-muted">Reuses the trained model</p>
+              </div>
+            ) : null}
+            <Link href={`/models/new?thesis=${summary.id}&edit=1`} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'w-full')}>Change the idea</Link>
+            <Link href={`/models/compare?ids=${summary.id}`} className={cn(buttonClass({ variant: 'ghost', size: 'sm' }), 'w-full')}>Compare theses</Link>
           </div>
         </Section>
-        <Tag>Snapshot {e.snapshot.id}</Tag>
       </aside>
     </div>
   )
 }
 
-function Stat({ label, value }: { label: React.ReactNode; value: string }) {
+function Stat({ label, value, lead = false }: { label: React.ReactNode; value: string; lead?: boolean }) {
   return (
-    <div>
-      <dt className="text-caption uppercase tracking-wide text-content-muted">{label}</dt>
-      <dd className="font-[var(--font-display)] text-2xl tabular-nums text-content-primary">{value}</dd>
+    <div className="min-w-0">
+      <dt className="text-caption text-content-muted">{label}</dt>
+      <dd className={cn('mt-1 font-mono tabular-nums text-content-primary', lead ? 'text-[1.75rem] leading-none' : 'text-[1.25rem] leading-tight')}>{value}</dd>
     </div>
   )
 }
 
-function Measure({ name, value, text }: { name: React.ReactNode; value: string; text: string }) {
+function Coverage({ used, total, left }: { used: number; total: number; left: readonly string[] }) {
   return (
-    <div>
-      <dt className="text-body-sm font-medium text-content-primary">{name} <span className="ml-2 tabular-nums">{value}</span></dt>
-      <dd className="text-body-sm text-content-muted">{text}</dd>
-    </div>
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <Layers aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.5} />
+      <span role="img" aria-label={`${used} of ${total} stocks used`} className="inline-flex gap-[3px]">
+        {Array.from({ length: total }, (_, i) => <i key={i} className={cn('block h-2 w-2 rounded-[1px]', i < used ? 'bg-[var(--text)]' : 'border border-dashed border-[var(--text-muted)]')} />)}
+      </span>
+      <span className="text-content-primary">{used} of {total} stocks used</span>
+      <span>Left out: <span className="font-mono">{left.join(', ')}</span></span>
+    </span>
   )
 }
 
-function Dots({ count, of, label }: { count: number; of: number; label: string }) {
+/** Points ahead (+) or behind (−) the benchmark in each separate test period, from a centre line. */
+function PeriodBars({ periods }: { periods: readonly number[] }) {
+  const max = Math.max(1, ...periods.map((p) => Math.abs(p)))
+  const ahead = periods.filter((p) => p > 0).length
   return (
-    <div className="space-y-1">
-      <div className="text-caption uppercase tracking-wide text-content-muted">{label}</div>
-      <div className="flex gap-1.5" aria-hidden="true">
-        {Array.from({ length: of }, (_, i) => <span key={i} className={`block h-3.5 w-3.5 rounded-full border-2 ${i < count ? 'border-[var(--text)] bg-[var(--text)]' : 'border-[var(--line-strong)]'}`} />)}
+    <figure className="mt-3 max-w-md">
+      <figcaption className="mb-1.5 text-caption text-content-muted">Points against the benchmark, {ahead} of {periods.length} periods ahead</figcaption>
+      <div role="img" className="flex h-14 items-stretch gap-1" aria-label={periods.map((p, i) => `Period ${i + 1}: ${signedPoints(p)}`).join(', ')}>
+        {periods.map((p, i) => (
+          <div key={i} className="relative flex-1" title={`Period ${i + 1}: ${signedPoints(p)}`}>
+            <span aria-hidden="true" className="absolute inset-x-0 top-1/2 border-t border-[var(--line-strong)]" />
+            <i
+              aria-hidden="true"
+              className="absolute inset-x-0.5 block rounded-[1px]"
+              style={{ [p >= 0 ? 'bottom' : 'top']: '50%', height: `${(Math.abs(p) / max) * 50}%`, background: p >= 0 ? 'var(--up)' : 'var(--down)' }}
+            />
+          </div>
+        ))}
       </div>
+      <div aria-hidden="true" className="mt-1 flex justify-between font-mono text-[11px] text-content-muted">
+        <span>1</span>
+        <span>{periods.length}</span>
+      </div>
+    </figure>
+  )
+}
+
+function CheckRow({ check }: { check: EvidenceCheck }) {
+  return (
+    <li className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-3 px-5 py-4">
+      <CheckMark state={check.state} className="mt-0.5" />
+      <div className="min-w-0">
+        <h3 className="text-body-sm font-medium text-content-primary">
+          {check.title}
+          <span className="sr-only">: {checkLabel(check.state)}</span>
+        </h3>
+        <p className="text-body-sm mt-1 text-[var(--text-body)]">{check.line}</p>
+        {check.periods ? <PeriodBars periods={check.periods} /> : null}
+        <details className="mt-2">
+          <summary className="inline-flex min-h-6 cursor-pointer items-center text-caption text-content-muted focus-visible:outline-2 focus-visible:outline-[var(--accent)]">Why it matters</summary>
+          <p className="text-body-sm mt-1 max-w-[65ch] text-content-muted">{check.why}</p>
+        </details>
+      </div>
+    </li>
+  )
+}
+
+const LIMIT_WORDS: Readonly<Record<LimitState, string>> = { known: 'Known', partly: 'Partly', unknown: 'Not established' }
+
+function LimitLegend({ states }: { states: readonly LimitState[] }) {
+  const order: readonly LimitState[] = ['known', 'partly', 'unknown']
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+      {order.filter((s) => states.includes(s)).map((s) => (
+        <span key={s} className="inline-flex items-center gap-1.5">
+          <span aria-hidden="true" className="inline-flex"><LimitMark state={s} size="sm" /></span>
+          <span className="font-mono tabular-nums text-content-primary">{states.filter((x) => x === s).length}</span> {LIMIT_WORDS[s]}
+        </span>
+      ))}
+    </span>
+  )
+}
+
+/** Each stock's share of the result as a bar, and its gaining days on a 0–100% track with 50% marked. */
+function Contributions({ rows, signals }: { rows: readonly Contribution[]; signals: boolean }) {
+  const top = Math.max(...rows.map((r) => r.share), 0.0001)
+  return (
+    <div>
+      <div aria-hidden="true" className={cn('mb-2 hidden gap-4 text-caption text-content-muted sm:grid', signals ? 'sm:grid-cols-[4.5rem_minmax(0,1.4fr)_minmax(0,1fr)_3.5rem]' : 'sm:grid-cols-[4.5rem_minmax(0,1.4fr)_minmax(0,1fr)]')}>
+        <span>Stock</span>
+        <span>Share of the result</span>
+        <span><Term term="Gaining days">Gaining days</Term></span>
+        {signals ? <span className="text-right">Signals</span> : null}
+      </div>
+      <ul className="divide-y divide-[var(--line-soft,var(--line))]">
+        {rows.map((c) => (
+          <li
+            key={c.ticker}
+            className={cn('grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 py-2', signals ? 'sm:grid-cols-[4.5rem_minmax(0,1.4fr)_minmax(0,1fr)_3.5rem]' : 'sm:grid-cols-[4.5rem_minmax(0,1.4fr)_minmax(0,1fr)]')}
+          >
+            <span className="font-mono text-body-sm text-content-primary">{c.ticker}</span>
+            <span className="flex items-center gap-2" aria-label={`Share of the result ${Math.round(c.share * 100)}%`}>
+              <span aria-hidden="true" className="block h-2 flex-1 rounded-[1px] bg-[var(--surface-soft)]">
+                <i className="block h-full rounded-[1px] bg-[var(--text)]" style={{ width: `${(c.share / top) * 100}%` }} />
+              </span>
+              <span className="w-9 text-right font-mono text-caption tabular-nums text-content-primary">{Math.round(c.share * 100)}%</span>
+            </span>
+            <span className="col-start-2 flex items-center gap-2 sm:col-start-auto" aria-label={`Gaining days ${Math.round(c.hitRate * 100)}%`}>
+              <span aria-hidden="true" className="relative block h-2 flex-1 border-b border-[var(--line-strong)]">
+                <span className="absolute -top-0.5 bottom-0 left-1/2 border-l border-dashed border-[var(--text-muted)]" />
+                <i className="absolute top-1/2 block h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--text)]" style={{ left: `${Math.max(0, Math.min(100, c.hitRate * 100))}%` }} />
+              </span>
+              <span className="w-9 text-right font-mono text-caption tabular-nums text-content-primary">{Math.round(c.hitRate * 100)}%</span>
+            </span>
+            {signals ? <span className="col-start-2 text-left font-mono text-caption tabular-nums text-content-muted sm:col-start-auto sm:text-right"><span className="sm:sr-only">Signals </span>{c.signals}</span> : null}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-caption text-content-muted"><span aria-hidden="true" className="mr-1 inline-block h-2.5 border-l border-dashed border-[var(--text-muted)] align-middle" />50% of held days</p>
     </div>
   )
 }

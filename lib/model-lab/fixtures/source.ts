@@ -38,28 +38,35 @@ import { DEFAULT_WATCH, THESIS_SPECS, evidenceOf, specId, summaryOf, testId, typ
 import { fixtureId, hash, rng } from './random'
 import { fixtureAlerts, type AlertsScenario } from './alerts'
 import { daysAgoIso } from './world'
+import { thesisDetailVariant, thesisEvidenceVariant, type ThesisDetailScenario } from './thesis-detail'
 
 export type FixtureState = Readonly<{
   role: Role
   plan: Plan
   account: 'full' | 'empty'
   credits: 'plenty' | 'low'
-  run: 'ok' | 'fail'
+  /** thesis unit: `fail-kept` fails without a refund, `queued` never starts, `stalls` stops answering after the page loads. */
+  run: 'ok' | 'fail' | 'fail-kept' | 'queued' | 'stalls'
   data: 'fresh' | 'partial' | 'stale'
   /** The alerts inbox: a few, a busy two months, none, a failed read, or not served (404, as in production today). */
   alerts: AlertsScenario | 'none' | 'fail' | 'closed'
+  // thesis unit: begin
+  /** One thesis's detail: as built, brand new (no tests, notes or history), busy (many of each, long names), or its evidence read failing. */
+  thesis: ThesisDetailScenario
+  // thesis unit: end
 }>
 
-export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some' }
+export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full' }
 
 const CHOICES = {
   role: ['investor', 'admin'],
   plan: ['pro', 'free'],
   account: ['full', 'empty'],
   credits: ['plenty', 'low'],
-  run: ['ok', 'fail'],
+  run: ['ok', 'fail', 'fail-kept', 'queued', 'stalls'],
   data: ['fresh', 'partial', 'stale'],
   alerts: ['some', 'many', 'none', 'fail', 'closed'],
+  thesis: ['full', 'new', 'busy', 'failing'],
 } as const
 
 export const FIXTURE_STATE_COOKIE = 'model_lab_preview'
@@ -102,6 +109,8 @@ type RunRecord = {
   testId: string | null
   isSet: boolean
   key: string
+  /** thesis unit: reads of this run so far, for the `stalls` preview. */
+  reads: number
 }
 
 type World = {
@@ -242,18 +251,18 @@ export class FixtureSource implements ModelLabSource {
       { id: fixtureId(`version:${id}:1`), label: 'v1', at: isoDaysAgo(21), summary: 'First version', current: false },
       { id: fixtureId(`version:${id}:2`), label: 'v2', at: isoDaysAgo(9), summary: `Horizon changed from 5 days to ${spec.sentence.horizons[0]} days. Two stocks added.`, current: true },
     ]
-    return {
+    return thesisDetailVariant(this.state.thesis, {
       summary,
       notes,
       versions,
       tests: this.world.tests.get(id) ?? [],
       lineage: this.isAdmin() ? lineageOf(spec) : null,
-    }
+    })
   }
 
   async getEvidence(id: string): Promise<ThesisEvidence> {
     const spec = this.spec(id)
-    return evidenceOf(spec, this.isAdmin(), this.world.watch.get(id) ?? DEFAULT_WATCH, this.state.data === 'stale' ? 2 : null, this.state.data === 'partial')
+    return thesisEvidenceVariant(this.state.thesis, evidenceOf(spec, this.isAdmin(), this.world.watch.get(id) ?? DEFAULT_WATCH, this.state.data === 'stale' ? 2 : null, this.state.data === 'partial'))
   }
 
   async getTestResults(id: string): Promise<TestResults> {
@@ -307,10 +316,10 @@ export class FixtureSource implements ModelLabSource {
     const id = fixtureId(`run:${this.world.counter++}`)
     const record: RunRecord = {
       id, draft, quote, startedAt: this.now(),
-      failAt: this.state.run === 'fail' ? FAIL_AT : null,
+      failAt: this.state.run === 'fail' || this.state.run === 'fail-kept' ? FAIL_AT : null,
       finalized: false, cancelled: false,
       thesisId: draft.thesisId, testId: null,
-      isSet: isSetOfTests(draft.values), key,
+      isSet: isSetOfTests(draft.values), key, reads: 0,
     }
     this.world.runs.set(id, record)
     this.world.idempotency.set(key, { body, runId: id })
@@ -355,20 +364,27 @@ export class FixtureSource implements ModelLabSource {
   async getRun(runId: string): Promise<Run> {
     const rec = this.world.runs.get(runId)
     if (!rec) throw new ModelLabError('not-found')
+    // thesis unit: begin. `stalls` answers the submit and the page, then every read fails.
+    rec.reads += 1
+    if (this.state.run === 'stalls' && rec.reads > 2) throw new ModelLabError('upstream')
+    // thesis unit: end
     const spec = rec.thesisId ? this.world.specs.find((s) => specId(s.key) === rec.thesisId) : undefined
     const statement = spec?.statement ?? describeThesis(rec.draft.sentence)
     const elapsed = (this.now() - rec.startedAt) / 1000
     const raw = Math.min(100, (elapsed / RUN_SECONDS) * 100)
-    let state: Run['state'] = rec.cancelled ? 'cancelled' : raw >= 100 ? 'completed' : 'running'
-    let progress = raw
+    // thesis unit: `queued` keeps the run waiting for a worker.
+    const queued = this.state.run === 'queued' && !rec.cancelled
+    let state: Run['state'] = rec.cancelled ? 'cancelled' : queued ? 'queued' : raw >= 100 ? 'completed' : 'running'
+    let progress = queued ? 0 : raw
     let failure: Run['failure'] = null
-    if (!rec.cancelled && rec.failAt !== null && raw >= rec.failAt) {
+    if (!rec.cancelled && !queued && rec.failAt !== null && raw >= rec.failAt) {
+      const refunded = this.state.run !== 'fail-kept'
       state = 'failed'
       progress = rec.failAt
-      failure = { stage: 'Turning predictions into positions', message: 'The model trained fine, but no signals were produced. The thresholds may be too strict for this period.', refunded: true }
+      failure = { stage: 'Turning predictions into positions', message: 'The model trained fine, but no signals were produced. The thresholds may be too strict for this period.', refunded }
       if (!rec.finalized) {
         rec.finalized = true
-        this.world.credits = round1(this.world.credits + rec.quote.total)
+        if (refunded) this.world.credits = round1(this.world.credits + rec.quote.total)
       }
     }
     if (state === 'completed') this.finalize(rec)
@@ -395,7 +411,7 @@ export class FixtureSource implements ModelLabSource {
     const rec = this.world.runs.get(runId)
     if (!rec) throw new ModelLabError('not-found')
     const before = await this.getRun(runId)
-    if (before.state !== 'running') return before
+    if (before.state !== 'running' && before.state !== 'queued') return before
     rec.cancelled = true
     rec.finalized = true
     this.world.credits = round1(this.world.credits + rec.quote.total)
