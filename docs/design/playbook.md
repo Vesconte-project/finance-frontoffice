@@ -167,7 +167,7 @@ What a unit hands to its critic, and what the critic re-captures where it can:
 
 ## Known inconsistencies (open)
 
-- **`EmptyState` survives** in `app/(app)/markets/network/page.tsx` and `app/(app)/models/panels/page.tsx`, outside the wave's scope. Do not copy it; migrate it when those pages are redesigned.
+- **`EmptyState` survives** in `app/(app)/markets/network/page.tsx` and `app/(app)/lab/panels/page.tsx`, outside the wave's scope. Do not copy it; migrate it when those pages are redesigned.
 - **Source Serif references** remain in two atlas stylesheets (`design-system.md`, "Type and logo").
 - **Founder decisions pending** after the wave: whether the homepage adopts the backdrop's canvas pause, and whether CI gets a signed-in test user with guaranteed cleanup. Account deletion was decided (FV-21): a request to support until a deletion contract exists.
 

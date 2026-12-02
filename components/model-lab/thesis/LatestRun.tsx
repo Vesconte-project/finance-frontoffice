@@ -1,0 +1,265 @@
+import Link from 'next/link'
+import { ArrowRight, Layers } from 'lucide-react'
+import EquityChart from '../EquityChart'
+import { Term } from '../Glossary'
+import { signed } from '../ui'
+import MissingValue from '@/components/ui/MissingValue'
+import StatePrompt from '@/components/ui/StatePrompt'
+import { buttonClass } from '@/components/ui/Button'
+import type { EvidenceContribution, EvidencePerformance, TestSummary, ThesisEvidence } from '@/lib/model-lab/contract'
+import type { Depth } from '@/lib/model-lab/params'
+import { RUN, labHref } from '@/lib/model-lab/ia'
+import { basisLabel, reasonText, reasonWord } from '@/lib/model-lab/results'
+import { formatDayRange, formatFullDay } from '@/lib/format-date'
+import { MISSING_REASON } from '@/lib/missing-value'
+import { cn } from '@/lib/utils'
+
+/** A percent value as served (+12.4 means +12.4%), signed with the true minus. */
+const percent = (x: number) => `${signed(x)}%`
+
+type Props = Readonly<{ thesisId: string; evidence: ThesisEvidence; depth: Depth; latest: TestSummary | null }>
+
+/**
+ * The thesis's latest finished run, as the platform reads it (finance-backend PR
+ * #129): the owner's latest completed test, named by its id so the run opens. A set
+ * is never reduced to one variant here; its numbers stay on the run page. Checks are
+ * not built, so none is drawn and none is counted.
+ */
+export default function LatestRun({ thesisId, evidence: e, depth, latest }: Props) {
+  const status = e.status === 'available' && !e.performance && e.unavailable.performance === 'test_is_a_set' ? 'test_is_a_set' : e.status
+  const runHref = e.testId ? labHref.run(e.testId) : null
+
+  if (status === 'untested') {
+    return <StatePrompt id="lab.thesis.untested" actions={(copy) => <Link href={labHref.newRun(thesisId)} className={buttonClass({ size: 'sm' })}>{copy.primary}</Link>} />
+  }
+  if (status === 'expired') {
+    return (
+      <StatePrompt
+        id="lab.thesis.evidence-expired"
+        actions={(copy) => (
+          <>
+            <Link href={labHref.newRun(thesisId)} className={buttonClass({ size: 'sm' })}>{copy.primary}</Link>
+            {runHref && copy.secondary ? <Link href={runHref} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.secondary}</Link> : null}
+          </>
+        )}
+      />
+    )
+  }
+
+  const open = runHref ? (
+    <Link href={runHref} className="inline-flex min-h-6 items-center gap-1 text-label-sm text-[var(--color-accent)] underline underline-offset-2" data-open-run="">
+      Open {RUN.one}
+      <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+    </Link>
+  ) : null
+
+  if (status === 'test_is_a_set') {
+    const variants = latest?.variants ?? null
+    return (
+      <Block aside={open}>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3" data-evidence-set="">
+          <span aria-hidden="true" className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[var(--line)] text-content-secondary">
+            <Layers className="h-5 w-5" strokeWidth={1.5} />
+          </span>
+          <div className="min-w-0 space-y-1">
+            <p className="text-body-sm font-medium text-content-primary">{variants ? `Set of ${variants} variants` : 'Set of variants'}</p>
+            <p className="text-caption text-content-muted">No variant is picked for a set.</p>
+          </div>
+          {runHref ? <Link href={runHref} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'sm:ml-auto')}>Open the set</Link> : null}
+        </div>
+      </Block>
+    )
+  }
+
+  const perf = e.performance
+  return (
+    <Block aside={open}>
+      <div className="space-y-6">
+        {perf ? <RunOutcome perf={perf} depth={depth} /> : <MissingValue variant="label" reason={reasonWord(e.unavailable.performance)} detail={reasonText(e.unavailable.performance)} subject="Results" />}
+        {e.contributions.length ? <Contributions rows={e.contributions} /> : null}
+        <Facts evidence={e} />
+      </div>
+    </Block>
+  )
+}
+
+function Block({ aside, children }: { aside: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section aria-labelledby="latest-run-heading" className="overflow-hidden rounded-md border border-[var(--line)] bg-[var(--surface)]">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--line)] px-5 py-3">
+        <h2 id="latest-run-heading" className="text-card-title text-content-primary">Latest {RUN.one}</h2>
+        {aside}
+      </div>
+      <div className="p-5">{children}</div>
+    </section>
+  )
+}
+
+function Stat({ label, value, reason, lead = false }: { label: React.ReactNode; value: string | null; reason?: string; lead?: boolean }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-caption text-content-muted">{label}</dt>
+      <dd className={cn('mt-1 font-mono tabular-nums text-content-primary', lead ? 'text-[1.75rem] leading-none' : 'text-[1.25rem] leading-tight')}>
+        {value ?? <MissingValue reason={reasonWord(reason)} detail={reasonText(reason)} subject={typeof label === 'string' ? label : undefined} />}
+      </dd>
+    </div>
+  )
+}
+
+/**
+ * A run's outcome: its figures as served, the growth line against the benchmark and
+ * how many benchmark days were priced. Shared by the thesis's latest run and the page
+ * of a single run, so both show the same figures. A figure the source does not serve
+ * is left out (`omit`); one it serves as null is the dashed mark with its reason.
+ */
+export function RunOutcome({ perf, depth, omit = [] }: { perf: EvidencePerformance; depth: Depth; omit?: readonly (keyof EvidencePerformance['stats'])[] }) {
+  const { stats, series, unavailable } = perf
+  const dates = series.dates ?? []
+  const range = dates.length ? formatDayRange(dates[0], dates[dates.length - 1]) : null
+  const benchmark = perf.benchmarkSymbol ?? 'Benchmark'
+  const fmt = (x: number | null | undefined) => (x === null || x === undefined ? null : percent(x))
+  const items = [
+    ...(series.thesis ? [{ name: 'This thesis, after costs', series: series.thesis, color: 'var(--text)' }] : []),
+    ...(series.benchmark ? [{ name: benchmark, series: series.benchmark, color: 'var(--text-muted)', dash: '5 3' }] : []),
+  ]
+  return (
+    <div className="space-y-5">
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-content-muted" data-return-basis="">
+        <span className="rounded-sm border border-[var(--line)] px-1.5 py-px text-content-secondary"><Term term="Price return">{basisLabel(perf.returnBasis)}</Term></span>
+        {range ? <span>{range}</span> : null}
+        <span>vs {benchmark}</span>
+      </p>
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:flex sm:flex-wrap sm:gap-x-10">
+        <Stat label={<Term term="Return after costs">Return after costs</Term>} value={fmt(stats.returnAfterCosts)} reason={unavailable.returnAfterCosts} lead />
+        {omit.includes('benchmarkReturn') ? null : <Stat label={<Term term="Benchmark">{benchmark}</Term>} value={fmt(stats.benchmarkReturn)} reason={unavailable.benchmarkReturn} />}
+        <Stat label={<Term term="Points ahead">Points ahead</Term>} value={stats.excessPoints === null ? null : signed(stats.excessPoints)} reason={unavailable.excessPoints} />
+        {omit.includes('worstFall') ? null : <Stat label={<Term term="Worst fall">Worst fall</Term>} value={fmt(stats.worstFall)} reason={unavailable.worstFall} />}
+        {omit.includes('hitRate') ? null : <Stat label={<Term term="Gaining days">Gaining days</Term>} value={stats.hitRate === null ? null : `${Math.round(stats.hitRate * 100)}%`} reason={unavailable.hitRate} />}
+        {depth !== 'guided' ? (
+          <>
+            <Stat label={<Term term="Sharpe">Sharpe</Term>} value={stats.sharpe === null ? null : stats.sharpe.toFixed(2)} reason={unavailable.sharpe} />
+            {stats.grossReturn !== undefined ? <Stat label="Before costs" value={fmt(stats.grossReturn)} reason={unavailable.grossReturn} /> : null}
+            {stats.costDragPoints !== undefined ? <Stat label="Cost drag" value={stats.costDragPoints === null ? null : `${signed(-Math.abs(stats.costDragPoints))} pts`} reason={unavailable.costDragPoints} /> : null}
+          </>
+        ) : null}
+      </dl>
+      {items.length && dates.length ? (
+        <EquityChart dates={dates} label={`Growth of the thesis after costs and of ${benchmark}${range ? `, ${range}` : ''}`} items={items} />
+      ) : (
+        <MissingValue variant="label" reason={reasonWord(unavailable.series)} detail={reasonText(unavailable.series)} subject="Daily path" />
+      )}
+      {perf.benchmarkDaysTotal !== null ? (
+        <p className="text-caption text-content-muted" data-benchmark-days="">
+          {benchmark} priced on <span className="font-mono tabular-nums text-content-primary">{perf.benchmarkDaysTotal - (perf.benchmarkDaysMissing ?? 0)} of {perf.benchmarkDaysTotal}</span> days
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+/**
+ * Each stock's signed part of the result: a bar left of the centre line for a
+ * loss-maker, right for a gain, its length |share| over the largest |share|. Held
+ * days stand where signals used to: the summary counts days, not entries.
+ */
+function Contributions({ rows }: { rows: readonly EvidenceContribution[] }) {
+  const top = Math.max(...rows.map((r) => Math.abs(r.share ?? 0)), 0.0001)
+  return (
+    <figure>
+      <figcaption className="mb-2 flex flex-wrap items-baseline justify-between gap-2 text-caption text-content-muted">
+        <span className="text-body-sm font-medium text-content-primary">Which stocks drove it</span>
+        <span>{rows.length} stocks</span>
+      </figcaption>
+      <div aria-hidden="true" className="mb-1 hidden grid-cols-[4.5rem_minmax(0,1fr)_4rem_minmax(0,0.8fr)_4.5rem] gap-x-4 text-caption text-content-muted sm:grid">
+        <span>Stock</span>
+        <span className="text-center">Share of the result</span>
+        <span className="text-right">Points</span>
+        <span><Term term="Gaining days">Gaining days</Term></span>
+        <span className="text-right">Held days</span>
+      </div>
+      <ul className="divide-y divide-[var(--line-soft,var(--line))]" data-contributions="">
+        {rows.map((c) => {
+          const share = c.share
+          const width = share === null ? 0 : (Math.abs(share) / top) * 50
+          return (
+            <li key={c.ticker} className="grid grid-cols-[4.5rem_minmax(0,1fr)_4rem] items-center gap-x-4 gap-y-1.5 py-2 sm:grid-cols-[4.5rem_minmax(0,1fr)_4rem_minmax(0,0.8fr)_4.5rem]">
+              <span className="font-mono text-body-sm text-content-primary">{c.ticker}</span>
+              {share === null ? (
+                <MissingValue variant="label" reason={MISSING_REASON.notCalculated} subject={`${c.ticker} share`} />
+              ) : (
+                <span className="relative block h-2" role="img" aria-label={`${c.ticker} share of the result ${signed(share * 100, 0)}%`} data-share={share}>
+                  <span aria-hidden="true" className="absolute inset-y-[-3px] left-1/2 border-l border-[var(--line-strong)]" />
+                  <i
+                    aria-hidden="true"
+                    className="absolute inset-y-0 block rounded-[1px]"
+                    style={{ [share >= 0 ? 'left' : 'right']: '50%', width: `${width}%`, background: share >= 0 ? 'var(--up)' : 'var(--down)' }}
+                  />
+                </span>
+              )}
+              <span className={cn('text-right font-mono text-caption tabular-nums', c.contributionPoints > 0 ? 'text-[var(--up-ink,var(--up))]' : c.contributionPoints < 0 ? 'text-[var(--down)]' : 'text-content-primary')}>
+                {signed(c.contributionPoints, 2)}
+              </span>
+              <span className="col-start-2 flex items-center gap-2 sm:col-start-auto">
+                {c.hitRate === null ? (
+                  <MissingValue reason={MISSING_REASON.notCalculated} subject={`${c.ticker} gaining days`} />
+                ) : (
+                  <>
+                    <span aria-hidden="true" className="relative block h-2 flex-1 border-b border-[var(--line-strong)]">
+                      <span className="absolute -top-0.5 bottom-0 left-1/2 border-l border-dashed border-[var(--text-muted)]" />
+                      <i className="absolute top-1/2 block h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--text)]" style={{ left: `${Math.max(0, Math.min(100, c.hitRate * 100))}%` }} />
+                    </span>
+                    <span className="w-9 text-right font-mono text-caption tabular-nums text-content-primary"><span className="sr-only">Gaining days </span>{Math.round(c.hitRate * 100)}%</span>
+                  </>
+                )}
+              </span>
+              <span className="col-start-3 text-right font-mono text-caption tabular-nums text-content-muted sm:col-start-auto"><span className="sr-only">Held days </span>{c.heldDays}</span>
+            </li>
+          )
+        })}
+      </ul>
+      <p className="mt-2 flex flex-wrap gap-x-4 text-caption text-content-muted">
+        <span><span aria-hidden="true" className="mr-1 inline-block h-2.5 border-l border-[var(--line-strong)] align-middle" />0, gain right, loss left</span>
+        <span><span aria-hidden="true" className="mr-1 inline-block h-2.5 border-l border-dashed border-[var(--text-muted)] align-middle" />50% of held days</span>
+      </p>
+    </figure>
+  )
+}
+
+function Facts({ evidence: e }: { evidence: ThesisEvidence }) {
+  const cutoff = e.snapshot?.cutoff ? formatFullDay(e.snapshot.cutoff) : null
+  return (
+    <dl className="flex flex-wrap gap-x-8 gap-y-3 border-t border-[var(--line)] pt-4 text-caption" data-evidence-facts="">
+      <div className="space-y-1">
+        <dt className="text-content-muted">Stocks used</dt>
+        <dd className="text-content-primary">
+          {e.coverage ? (
+            <>
+              <span className="font-mono tabular-nums">{e.coverage.used} of {e.coverage.total}</span>
+              {e.coverage.left.length ? <span className="text-content-muted"> · left out <span className="font-mono">{e.coverage.left.join(', ')}</span></span> : null}
+            </>
+          ) : <MissingValue variant="label" reason={reasonWord(e.unavailable.coverage)} subject="Stocks used" />}
+        </dd>
+      </div>
+      <div className="space-y-1">
+        <dt className="text-content-muted">Prices up to</dt>
+        <dd className="font-mono text-content-primary">{cutoff ?? <MissingValue variant="label" reason={reasonWord(e.unavailable.snapshot)} subject="Prices up to" />}</dd>
+      </div>
+      <div className="min-w-0 space-y-1">
+        <dt className="text-content-muted">Data snapshot</dt>
+        <dd className="max-w-[16rem] truncate font-mono text-content-primary" title={e.snapshot?.datasetSha256}>
+          {e.snapshot ? e.snapshot.datasetSha256.slice(0, 12) : <MissingValue variant="label" reason={reasonWord(e.unavailable.snapshot)} subject="Data snapshot" />}
+        </dd>
+      </div>
+      {e.staleDays ? (
+        <div className="space-y-1">
+          <dt className="text-content-muted">Prices</dt>
+          <dd className="text-content-primary">{e.staleDays} {e.staleDays === 1 ? 'day' : 'days'} old</dd>
+        </div>
+      ) : null}
+      <div className="space-y-1">
+        <dt className="text-content-muted">Checks</dt>
+        <dd><MissingValue variant="label" reason={reasonWord('not_built')} subject="Checks" /></dd>
+      </div>
+    </dl>
+  )
+}

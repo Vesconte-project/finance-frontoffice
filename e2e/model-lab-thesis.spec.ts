@@ -1,0 +1,229 @@
+import { expect, test, type Page } from '@playwright/test'
+
+/*
+ * The thesis, results and run screens of the Model Lab on their synthetic fixtures:
+ * the visuals that answer each question, the states, and the contract rules they
+ * keep (no benchmark named that the evidence does not carry, no colour for
+ * magnitude, no backend text for a failure).
+ */
+
+const BASE = process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100'
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/tickers/index', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ items: [{ symbol: 'AAPL', name: 'Apple Inc.', exchange: 'NASDAQ', hasSignals: true }, { symbol: 'MSFT', name: 'Microsoft Corp.', exchange: 'NASDAQ', hasSignals: true }] }),
+    })
+  )
+  await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
+})
+
+async function preview(page: Page, state: string, depth = 'advanced') {
+  await page.context().addCookies([
+    { name: 'model_lab_preview', value: state, url: BASE },
+    { name: 'model_lab_depth', value: depth, url: BASE },
+  ])
+}
+
+async function openThesis(page: Page, name: RegExp) {
+  await page.goto('/lab')
+  await page.getByRole('region', { name: 'Theses', exact: true }).getByRole('link', { name }).first().click()
+  await expect(page.getByRole('navigation', { name: 'Path' })).toBeVisible()
+}
+
+async function overflow(page: Page) {
+  return page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+}
+
+test('a thesis is one page: one tab row, a path, its blocks in order, and no check count anywhere', async ({ page }) => {
+  await preview(page, 'thesis=full')
+  await openThesis(page, /Quiet, low-volatility/)
+  // The Lab bar is the only tab row; the thesis has a path, not a second row of tabs.
+  await expect(page.getByRole('navigation', { name: 'Thesis sections' })).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: 'Model Lab' })).toHaveCount(1)
+  await expect(page.getByRole('navigation', { name: 'Path' }).getByRole('link', { name: 'Theses' })).toHaveAttribute('href', '/lab')
+  const headings = await page.getByRole('heading', { level: 2 }).allTextContents()
+  const order = ['Latest run', 'Runs', 'Your notes'].map((h) => headings.findIndex((t) => t.startsWith(h)))
+  expect(order.every((i, k) => i >= 0 && (k === 0 || i > order[k - 1]))).toBe(true)
+  // Checks are not built: one mark with its reason, never "0/5" or "1/5".
+  await expect(page.locator('[data-missing-value][data-reason="Not built yet"]').first()).toBeVisible()
+  expect(await page.locator('main').innerText()).not.toMatch(/\d+ ?(\/|of) ?5\b|checks hold/i)
+  // The schedule block stays out while the platform serves no schedule; "Watching" is gone.
+  await expect(page.getByRole('heading', { name: 'Schedule and triggers' })).toHaveCount(0)
+  await expect(page.getByText('Watching', { exact: true })).toHaveCount(0)
+})
+
+test('latest run: a single run shows its numbers as a price return, signed contributions and a link to its run', async ({ page }) => {
+  await preview(page, 'thesis=full')
+  await openThesis(page, /Quiet, low-volatility/)
+  const block = page.getByRole('region', { name: 'Latest run' })
+  await expect(block.locator('[data-return-basis]')).toContainText('Price return')
+  await expect(block.getByRole('img', { name: /Growth of the thesis after costs/ })).toBeVisible()
+  await expect(block.getByRole('list', { name: 'Lines' })).toContainText('SPY')
+  const shares = await block.locator('[data-share]').evaluateAll((els) => els.map((el) => Number(el.getAttribute('data-share'))))
+  expect(shares.some((x) => x < 0)).toBe(true)
+  expect(Math.abs(shares.reduce((sum, x) => sum + Math.abs(x), 0) - 1)).toBeLessThan(0.01)
+  await expect(block.getByText('Held days', { exact: true }).first()).toBeAttached()
+  await expect(block.getByRole('link', { name: 'Open run' })).toHaveAttribute('href', /^\/lab\/runs\/[0-9a-f-]{36}$/)
+  // The chart reads by keyboard: focus shows the last day, arrows move it.
+  await block.getByRole('group', { name: /Arrow keys read each day/ }).focus()
+  await expect(block.getByText(/^[A-Z][a-z]{2} \d{1,2}, \d{4}$/).first()).toBeVisible()
+})
+
+test('latest run: a set is never reduced to one variant; it opens on its run', async ({ page }) => {
+  await preview(page, 'thesis=full')
+  await openThesis(page, /Recent strong performers/)
+  const block = page.getByRole('region', { name: 'Latest run' })
+  await expect(block.locator('[data-evidence-set]')).toContainText('Set of 27 variants')
+  await expect(block.getByRole('img', { name: /Growth of the thesis/ })).toHaveCount(0)
+  await block.getByRole('link', { name: 'Open the set' }).click()
+  await expect(page).toHaveURL(/\/lab\/runs\/[0-9a-f-]{36}$/)
+  await expect(page.getByRole('heading', { name: /^Run( of .+)?$/, level: 1 })).toBeVisible()
+})
+
+test('latest run: stale and partial data are ink facts, not red notes', async ({ page }) => {
+  await preview(page, 'data=stale')
+  await openThesis(page, /Quiet, low-volatility/)
+  await expect(page.getByText(/\d+ days? old/)).toBeVisible()
+  await preview(page, 'data=partial')
+  await page.reload()
+  await expect(page.locator('[data-evidence-facts]')).toContainText(/\d+ of \d+/)
+  await expect(page.locator('[data-evidence-facts]')).toContainText('left out')
+  expect(await page.locator('[class*="border-l-[var(--down)]"]').count()).toBe(0)
+})
+
+test('a latest run that fails to load keeps the header and the other blocks', async ({ page }) => {
+  await preview(page, 'thesis=failing')
+  await openThesis(page, /Recent strong performers/)
+  const prompt = page.locator('[data-prompt-panel][data-surface="inline"][data-status="error"]')
+  await expect(prompt.getByRole('heading', { level: 3 })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Recent strong performers')
+  await expect(page.getByRole('region', { name: 'Runs' })).toBeVisible()
+})
+
+test('runs: every status as a mark, a cost that is not recorded as the dashed mark', async ({ page }) => {
+  await preview(page, 'thesis=busy')
+  await openThesis(page, /Recent strong performers/)
+  const list = page.getByRole('region', { name: 'Runs' })
+  await expect(list.getByRole('listitem')).toHaveCount(12)
+  for (const word of ['Completed', 'Running', 'Failed', 'Cancelled', 'Expired']) await expect(list.getByRole('img', { name: word }).first()).toBeAttached()
+  await expect(list.locator('[data-missing-value][data-reason="Not recorded"]')).toHaveCount(2)
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('rising free cash flow')
+  await page.setViewportSize({ width: 320, height: 640 })
+  expect(await overflow(page)).toBeLessThanOrEqual(0)
+})
+
+test('a new thesis: no finished run, no runs and no notes are inline states', async ({ page }) => {
+  await preview(page, 'thesis=new')
+  await openThesis(page, /Recent strong performers/)
+  await expect(page.getByRole('heading', { name: 'No finished run yet' })).toBeVisible()
+  await expect(page.locator('[data-prompt-panel][data-surface="inline"]').getByRole('heading', { name: 'No runs on this thesis' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Test thesis' }).first()).toHaveAttribute('href', /\/lab\/new\?thesis=/)
+  expect(await page.content()).not.toContain('NaN')
+  await expect(page.getByRole('heading', { name: 'No notes yet' })).toBeVisible()
+  await page.getByRole('button', { name: 'Write a note' }).click()
+  await expect(page.getByRole('textbox', { name: 'Your note' })).toBeFocused()
+})
+
+test('a note lands at the top of the list with focus on it', async ({ page }) => {
+  await preview(page, 'thesis=full')
+  await openThesis(page, /Cheap, profitable/)
+  await page.getByRole('textbox', { name: 'Your note' }).fill('Waiting for one more re-test before changing anything.')
+  await page.getByRole('button', { name: 'Save note' }).click()
+  await expect(page.getByRole('heading', { name: /Your notes/ })).toBeFocused()
+  await expect(page.getByRole('region', { name: /Your notes/ }).getByRole('listitem').first()).toContainText('Waiting for one more re-test')
+})
+
+test('a set run: no colour for magnitude, the best against its neighbours, numbered lines', async ({ page }) => {
+  await preview(page, 'role=investor')
+  await openThesis(page, /Recent strong performers/)
+  await page.getByRole('link', { name: 'Open set of 27 variants' }).click()
+  await expect(page).toHaveURL(/\/lab\/runs\//)
+  await expect(page.getByRole('heading', { name: /^Run( of .+)?$/, level: 1 })).toBeVisible()
+  await expect(page.locator('[data-run-kind]')).toContainText('Set of 27 variants')
+  await expect(page.locator('[data-run-kind]')).toContainText('Price return')
+  const cells = page.getByRole('table').getByRole('button')
+  await expect(cells).toHaveCount(9)
+  // The cells carry their value in text and a bar from zero; none is shaded by its size.
+  const shaded = await cells.evaluateAll((els) => els.filter((el) => (el as HTMLElement).style.background !== '').length)
+  expect(shaded).toBe(0)
+  await expect(page.locator('[data-variant-strip] [role="img"]')).toHaveAttribute('aria-label', /median .* best /)
+  await cells.nth(0).click()
+  await cells.nth(4).click()
+  await expect(cells.nth(0)).toHaveAttribute('aria-pressed', 'true')
+  const lines = page.getByRole('list', { name: 'Lines' })
+  await expect(lines.getByRole('listitem')).toHaveCount(3)
+  await expect(page.getByRole('heading', { name: 'Cost' })).toBeVisible()
+  expect(await page.content()).not.toMatch(/#b45309|#0f766e/i)
+  await page.setViewportSize({ width: 320, height: 640 })
+  expect(await overflow(page)).toBeLessThanOrEqual(0)
+})
+
+test('a single run opens at the same kind of address, with its path back to the thesis', async ({ page }) => {
+  await preview(page, 'role=investor')
+  await openThesis(page, /Quiet, low-volatility/)
+  await page.getByRole('region', { name: 'Latest run' }).getByRole('link', { name: 'Open run' }).click()
+  await expect(page).toHaveURL(/\/lab\/runs\/[0-9a-f-]{36}$/)
+  await expect(page.locator('[data-run-kind]')).toContainText('Single run')
+  // One variant is not a set: its outcome and cost, no strip, no neighbours, no median.
+  await expect(page.locator('[data-single-run]')).toBeVisible()
+  await expect(page.locator('[data-variant-strip]')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: /^Run of [A-Z][a-z]{2} \d{1,2}/, level: 1 })).toBeVisible()
+  await expect(page.locator('[data-run-index]')).toContainText(/run \d+ of \d+ on this thesis/)
+  const path = page.getByRole('navigation', { name: 'Path' })
+  await expect(path.getByRole('link', { name: /Quiet, low-volatility/ })).toHaveAttribute('href', /^\/lab\/theses\//)
+  await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link', { name: 'Theses' })).toHaveAttribute('aria-current', 'page')
+})
+
+async function startRun(page: Page) {
+  test.setTimeout(120_000)
+  await page.goto('/lab/new')
+  await page.getByRole('button', { name: 'my stocks', exact: true }).click()
+  await page.getByRole('button', { name: /US stocks/ }).click()
+  const run = page.getByRole('button', { name: /^Run test/ })
+  await expect(run).toBeEnabled({ timeout: 45_000 })
+  await run.click()
+  await expect(page).toHaveURL(/\/lab\/runs\//)
+}
+
+test('a failed run without a refund says so inline and never shows the backend message', async ({ page }) => {
+  await preview(page, 'run=fail-kept')
+  await startRun(page)
+  await expect(page.getByRole('heading', { name: 'Run stopped', exact: true })).toBeVisible({ timeout: 60_000 })
+  const prompt = page.locator('[data-prompt-panel][data-surface="inline"][data-status="error"]')
+  await expect(prompt).toContainText('No refund was made for this run.')
+  await expect(page.locator('[data-stage-state="failed"]')).toContainText('Stopped here')
+  await expect(page.getByText('no signals were produced', { exact: false })).toHaveCount(0)
+  await expect(prompt.getByRole('link', { name: 'Change run' })).toBeVisible()
+  // No refund: the way on is support, not the thesis.
+  await expect(prompt.getByRole('link', { name: 'Contact support' })).toHaveAttribute('href', /^mailto:/)
+})
+
+test('a queued run waits, and cancelling it moves focus to the outcome', async ({ page }) => {
+  await preview(page, 'run=queued')
+  await startRun(page)
+  await expect(page.getByRole('heading', { name: 'Waiting to start' })).toBeVisible()
+  await expect(page.locator('[data-stage-state="waiting"]')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Cancel run' }).click()
+  await expect(page.getByRole('heading', { name: 'Run cancelled', level: 1 })).toBeFocused()
+  await expect(page.getByRole('heading', { name: 'Cancelled before any results' })).toBeVisible()
+  await page.setViewportSize({ width: 320, height: 568 })
+  expect(await overflow(page)).toBeLessThanOrEqual(0)
+})
+
+test('a run that stops answering keeps its last progress and says when it was read', async ({ page }) => {
+  await preview(page, 'run=stalls')
+  await startRun(page)
+  await expect(page.getByRole('status').filter({ hasText: /Progress as of \d{2}:\d{2} UTC · reading again/ })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('progressbar', { name: 'Run progress' })).toBeVisible()
+  // A cancel that fails says so right after the press, and focus returns to the control.
+  const cancel = page.getByRole('button', { name: 'Cancel run' })
+  await cancel.click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('heading', { name: 'Run wasn’t cancelled' })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Try again' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(cancel).toBeFocused()
+})

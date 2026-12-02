@@ -3,11 +3,16 @@ import { dayOf, shortDay, type AlertSource, type PulseDay } from '@/lib/model-la
 import Sparkline from '../Sparkline'
 import { pct } from '../ui'
 import AlertsPulse from './AlertsPulse'
-import { CountDots, NeededMark, SourceIcon } from './marks'
+import { NeededMark, SourceIcon } from './marks'
 import styles from './alerts.module.css'
+import { labHref } from '@/lib/model-lab/ia'
 
-export function settingsHref(source: Pick<AlertSource, 'kind' | 'id'>): string {
-  return source.kind === 'panel' ? `/models/panels/${source.id}?tab=alerts` : `/models/theses/${source.id}?tab=watching`
+/**
+ * Where a source's alert settings live: a panel's Schedule and triggers block. A
+ * thesis has none yet (the platform serves no schedule), so it gets no link.
+ */
+export function settingsHref(source: Pick<AlertSource, 'kind' | 'id'>): string | null {
+  return source.kind === 'panel' ? labHref.panel(source.id, 'schedule') : null
 }
 
 /**
@@ -80,15 +85,9 @@ export default function SourceCard({
           ) : null}
           {thesis ? (
             <>
-              <div className={styles.fact}>
-                <dt>Checks hold</dt>
-                <dd>
-                  <CountDots before={null} after={{ count: thesis.checksHolding, of: thesis.checksTotal }} noun="checks hold" />
-                </dd>
-              </div>
               {thesis.sparkline && thesis.returnAfterCosts !== null && thesis.benchmarkReturn !== null ? (
                 <div className={styles.fact}>
-                  <dt>{testedDay ? `Test of ${shortDay(testedDay)}` : 'Last test'}, after costs</dt>
+                  <dt>{testedDay ? `Run of ${shortDay(testedDay)}` : 'Last run'}, after costs</dt>
                   <dd className="flex-col !items-end !gap-1">
                     <Sparkline thesis={thesis.sparkline.thesis} benchmark={thesis.sparkline.benchmark} />
                     <span>{pct(thesis.returnAfterCosts)} vs benchmark {pct(thesis.benchmarkReturn)}</span>
@@ -99,7 +98,7 @@ export default function SourceCard({
           ) : null}
         </dl>
       ) : null}
-      <Link href={settingsHref(source)} className={styles.settings}>Alert settings</Link>
+      {settingsHref(source) ? <Link href={settingsHref(source) ?? ''} className={styles.settings}>Alert settings</Link> : null}
     </div>
   )
 }

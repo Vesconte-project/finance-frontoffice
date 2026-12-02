@@ -1,3 +1,5 @@
+import { ALERTS_PATH, LAB_BASE, LAB_TITLE } from '../../lib/model-lab/ia'
+
 /** The static mark beside each destination (HeaderMenuGlyph). */
 export type HeaderMenuGlyphName =
   | 'long-term'
@@ -60,14 +62,15 @@ export const HEADER_LINKS: HeaderLinkData[] = [
   { key: 'correlation', label: 'Correlation', href: '/markets/network' },
 ]
 
-/* Alerts are Model Lab's: the only alerts the product produces. No counts: no
-   contract serves one, and fetching each list from the header to count it
-   would add requests to every signed-in page. */
+/* Alerts are a site place, `/alerts`, listed only there; the Model Lab produces them
+   and links into it filtered. No counts: no contract serves one, and fetching each
+   list from the header to count it would add requests to every signed-in page.
+   Both addresses come from lib/model-lab/ia.ts. */
 export const ACCOUNT_MENU_TILES: HeaderMenuTileData[] = [
   { label: 'Watchlist', href: '/dashboard/watchlist', description: 'Companies you follow', glyph: 'watchlist' },
   { label: 'Research', href: '/dashboard/research', description: 'Saved AI research', glyph: 'research' },
-  { label: 'Alerts', href: '/models/alerts', description: 'Thesis and panel changes', glyph: 'alerts' },
-  { label: 'Model Lab', href: '/models', description: 'Test ideas on history', glyph: 'lab' },
+  { label: 'Alerts', href: ALERTS_PATH, description: 'Thesis and panel changes', glyph: 'alerts' },
+  { label: LAB_TITLE, href: LAB_BASE, description: 'Test ideas on history', glyph: 'lab' },
 ]
 
 /** The account menu. `identity` is the viewer's email or username, when Clerk has one. */

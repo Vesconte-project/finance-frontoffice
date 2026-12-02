@@ -7,7 +7,7 @@ Status: **partly served by the backend.** `finance-backend` serves the viewer, t
 | Variable | Effect |
 |---|---|
 | `MODEL_LAB_FIXTURES=true` | Synthetic in-memory data. Never active when `VERCEL_ENV=production`. The browser QA server sets it. |
-| not set | Platform API under `/v1/model-lab`. While the platform API is off, or answers 404 to `GET /model-lab/viewer` because the routes are not served yet, `/models` shows "The Model Lab is not open yet". |
+| not set | Platform API under `/v1/model-lab`. While the platform API is off, or answers 404 to `GET /model-lab/viewer` because the routes are not served yet, `/lab` (formerly `/models`) shows "The Model Lab is not open yet". |
 
 ## Boundary
 
@@ -59,7 +59,7 @@ Status: **partly served by the backend.** `finance-backend` serves the viewer, t
 
 ## Errors
 
-`unauthenticated` (401), `forbidden` (403), `not-found` (404), `conflict` (409), `invalid` (400/422), `quota` (402), `rate-limited` (429 with `Retry-After`), `unavailable` (503), `failed-verification` (500, test results only), `upstream` (anything else). The frontoffice maps the status, never echoes backend text. On `/models/alerts`, a 404 for the inbox reads as "not open yet" (an `empty` state), because the backend does not serve the route; any other failure is an `error` with a retry. The page also reads the theses and panels to show each source's current checks, its agreement needed and its weekly limit; the inbox stands without them.
+`unauthenticated` (401), `forbidden` (403), `not-found` (404), `conflict` (409), `invalid` (400/422), `quota` (402), `rate-limited` (429 with `Retry-After`), `unavailable` (503), `failed-verification` (500, test results only), `upstream` (anything else). The frontoffice maps the status, never echoes backend text. On `/alerts` (moved from `/models/alerts` on 2026-12-02), a 404 for the inbox reads as "not open yet" (an `empty` state), because the backend does not serve the route; any other failure is an `error` with a retry. The page also reads the theses and panels to show each source's latest run, its agreement needed and its weekly limit; the inbox stands without them.
 
 ## Rules the backend must keep
 

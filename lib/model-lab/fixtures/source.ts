@@ -34,32 +34,40 @@ import { libraryModels, memberFor, memberKeyOfRun, initialPanels, panelAlerts, p
 import { CREDIT_UNIT, quoteDraft } from './quote'
 import { buildResults, expired, resultsId, seedFor, withGaps, withUnprovenBenchmark, withoutBenchmarkSeries } from './sets'
 import { initialCandidates, lineageOf, pipelineOf, readinessChecks, sharedByOthers } from './admin'
-import { DEFAULT_WATCH, THESIS_SPECS, evidenceOf, specId, summaryOf, testId, type ThesisSpec } from './theses'
+import { MANY_THESIS_SPECS, THESIS_SPECS, evidenceOf, specId, summaryOf, testId, type ThesisSpec } from './theses'
 import { fixtureId, hash, rng } from './random'
 import { fixtureAlerts, type AlertsScenario } from './alerts'
-import { daysAgoIso } from './world'
+import { BENCH, daysAgoIso, downsample } from './world'
+import { thesisDetailVariant, thesisEvidenceVariant, type ThesisDetailScenario } from './thesis-detail'
 
 export type FixtureState = Readonly<{
   role: Role
   plan: Plan
-  account: 'full' | 'empty'
+  /** `many`: twelve theses, with long names, drafts and missing values (home unit). */
+  account: 'full' | 'many' | 'empty'
   credits: 'plenty' | 'low'
-  run: 'ok' | 'fail'
+  /** thesis unit: `fail-kept` fails without a refund, `queued` never starts, `stalls` stops answering after the page loads. */
+  run: 'ok' | 'fail' | 'fail-kept' | 'queued' | 'stalls'
   data: 'fresh' | 'partial' | 'stale'
   /** The alerts inbox: a few, a busy two months, none, a failed read, or not served (404, as in production today). */
   alerts: AlertsScenario | 'none' | 'fail' | 'closed'
+  // thesis unit: begin
+  /** One thesis's detail: as built, brand new (no tests, notes or history), busy (many of each, long names), or its evidence read failing. */
+  thesis: ThesisDetailScenario
+  // thesis unit: end
 }>
 
-export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some' }
+export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full' }
 
 const CHOICES = {
   role: ['investor', 'admin'],
   plan: ['pro', 'free'],
-  account: ['full', 'empty'],
+  account: ['full', 'many', 'empty'],
   credits: ['plenty', 'low'],
-  run: ['ok', 'fail'],
+  run: ['ok', 'fail', 'fail-kept', 'queued', 'stalls'],
   data: ['fresh', 'partial', 'stale'],
   alerts: ['some', 'many', 'none', 'fail', 'closed'],
+  thesis: ['full', 'new', 'busy', 'failing'],
 } as const
 
 export const FIXTURE_STATE_COOKIE = 'model_lab_preview'
@@ -102,6 +110,8 @@ type RunRecord = {
   testId: string | null
   isSet: boolean
   key: string
+  /** thesis unit: reads of this run so far, for the `stalls` preview. */
+  reads: number
 }
 
 type World = {
@@ -142,21 +152,28 @@ function createWorld(): World {
   const old = expired(quietSet('set-expired', { ...defaultValues(), conf: [50, 55, 60] }, 610), true)
   const plain = withoutBenchmarkSeries(quietSet('set-no-benchmark', { ...defaultValues(), model: ['logit', 'forest'] }, 705))
   const unproven = withUnprovenBenchmark(quietSet('set-unproven', { ...defaultValues(), model: ['logit', 'forest'], conf: [50, 55] }, 815))
-  const results = new Map<string, TestResults>([[set1.id, set1], [gaps.id, gaps], [plain.id, plain], [unproven.id, unproven], [old.id, old]])
+  // Single runs have results too: one variant on the thesis's default settings.
+  // A single run's receipt prices one variant, so the run page and the thesis's Runs block agree.
+  const singleReceipt = (spec: ThesisSpec) =>
+    quoteDraft({ sentence: spec.sentence, assets: spec.assets, rigor: 'standard', values: defaultValues(), families: ['Momentum'], diagnostics: { scout: false, decay: false, robust: false, lookahead: false }, reuseTestId: null, thesisId: specId(spec.key), registerCandidate: false }, 1000, 'ok', '3 Nov')
+  const single = (key: string, spec: ThesisSpec, seed: number, base: number) =>
+    buildResults({ id: testId(key), thesisId: specId(spec.key), statement: spec.statement, values: defaultValues(), seed, base, receipt: singleReceipt(spec) })
+  const singles = [single('one-1', specs[0], 431, 1.4), single('one-2', quiet, 457, 2.1), single('one-3', specs.find((s) => s.key === 'cheap')!, 489, -1.6)]
+  const results = new Map<string, TestResults>([[set1.id, set1], [gaps.id, gaps], [plain.id, plain], [unproven.id, unproven], [old.id, old], ...singles.map((r) => [r.id, r] as const)])
   const tests = new Map<string, TestSummary[]>([
     [specId('winners'), [
       { id: set1.id, kind: 'set', at: isoDaysAgo(2), variants: set1.variants.length, cost: set1Receipt.total, status: 'completed' },
-      { id: testId('one-1'), kind: 'single', at: isoDaysAgo(21), variants: 1, cost: 2.4, status: 'completed' },
+      { id: testId('one-1'), kind: 'single', at: isoDaysAgo(21), variants: 1, cost: singles[0].receipt?.total ?? null, status: 'completed' },
     ]],
     [specId('quiet'), [
-      { id: testId('one-2'), kind: 'single', at: isoDaysAgo(1), variants: 1, cost: 2.4, status: 'completed' },
+      { id: testId('one-2'), kind: 'single', at: isoDaysAgo(1), variants: 1, cost: singles[1].receipt?.total ?? null, status: 'completed' },
       { id: gaps.id, kind: 'set', at: isoDaysAgo(6), variants: gaps.variants.length, cost: 4.8, status: 'completed' },
       { id: plain.id, kind: 'set', at: isoDaysAgo(8), variants: plain.variants.length, cost: 3.2, status: 'completed' },
       { id: unproven.id, kind: 'set', at: isoDaysAgo(11), variants: unproven.variants.length, cost: 3.6, status: 'completed' },
       { id: resultsId(UNVERIFIABLE), kind: 'set', at: isoDaysAgo(14), variants: 5, cost: 4.1, status: 'completed' },
       { id: old.id, kind: 'set', at: isoDaysAgo(120), variants: 3, cost: null, status: 'expired' },
     ]],
-    [specId('cheap'), [{ id: testId('one-3'), kind: 'single', at: isoDaysAgo(21), variants: 1, cost: 2.4, status: 'completed' }]],
+    [specId('cheap'), [{ id: testId('one-3'), kind: 'single', at: isoDaysAgo(21), variants: 1, cost: singles[2].receipt?.total ?? null, status: 'completed' }]],
   ])
   return {
     specs,
@@ -210,7 +227,8 @@ export class FixtureSource implements ModelLabSource {
   }
 
   private spec(id: string): ThesisSpec {
-    const spec = this.world.specs.find((s) => specId(s.key) === id)
+    // The extra theses of the `many` account resolve too, so every row of that list opens.
+    const spec = this.world.specs.find((s) => specId(s.key) === id) ?? MANY_THESIS_SPECS.find((s) => specId(s.key) === id)
     if (!spec) throw new ModelLabError('not-found')
     return spec
   }
@@ -223,7 +241,8 @@ export class FixtureSource implements ModelLabSource {
     return {
       role: this.state.role,
       plan: this.state.plan,
-      quota: { kind: this.isAdmin() ? 'budget' : 'credits', unit: CREDIT_UNIT, remaining: round1(this.remaining()), limit: 100, periodEndsAt: '2026-11-03T00:00:00.000Z' },
+      // The period ends 22 days from today, so the frame always reads a future renewal.
+      quota: { kind: this.isAdmin() ? 'budget' : 'credits', unit: CREDIT_UNIT, remaining: round1(this.remaining()), limit: 100, periodEndsAt: daysAgoIso(-22, 0) },
       unreadAlerts: await this.unreadAlerts(),
       premiumDeletedAt: this.state.plan === 'free' ? '2027-01-12T00:00:00.000Z' : null,
     }
@@ -231,7 +250,29 @@ export class FixtureSource implements ModelLabSource {
 
   async listTheses(): Promise<readonly ThesisSummary[]> {
     if (this.state.account === 'empty') return []
-    return this.world.specs.map((s) => summaryOf(s, this.sharedAt(specId(s.key))))
+    const specs = this.state.account === 'many' ? [...this.world.specs, ...MANY_THESIS_SPECS] : this.world.specs
+    return specs.map((s) => this.withLatestRun(summaryOf(s, this.sharedAt(specId(s.key)))))
+  }
+
+  /**
+   * The list's return, benchmark and path come from the same stored variant the
+   * thesis's latest run shows, so home, thesis and run agree (critic r2, N2). A thesis
+   * whose latest run is a set keeps them null: no variant is picked for a set.
+   */
+  private withLatestRun(summary: ThesisSummary): ThesisSummary {
+    const latest = (this.world.tests.get(summary.id) ?? []).find((t) => t.status === 'completed')
+    if (!latest) return summary
+    const v = this.world.results.get(latest.id)?.variants
+    if (!v || v.length !== 1) return { ...summary, returnAfterCosts: null, benchmarkReturn: null, sparkline: null, unavailable: { ...summary.unavailable, returnAfterCosts: 'test_is_a_set' } }
+    const [only] = v
+    const net = only.netReturn
+    const bench = net !== null && only.excessPoints !== null ? net - only.excessPoints : null
+    return {
+      ...summary,
+      returnAfterCosts: net === null ? null : net / 100,
+      benchmarkReturn: bench === null ? null : bench / 100,
+      sparkline: only.series ? { thesis: downsample(only.series), benchmark: downsample(BENCH) } : null,
+    }
   }
 
   async getThesis(id: string): Promise<ThesisDetail> {
@@ -242,18 +283,23 @@ export class FixtureSource implements ModelLabSource {
       { id: fixtureId(`version:${id}:1`), label: 'v1', at: isoDaysAgo(21), summary: 'First version', current: false },
       { id: fixtureId(`version:${id}:2`), label: 'v2', at: isoDaysAgo(9), summary: `Horizon changed from 5 days to ${spec.sentence.horizons[0]} days. Two stocks added.`, current: true },
     ]
-    return {
+    return thesisDetailVariant(this.state.thesis, {
       summary,
       notes,
       versions,
       tests: this.world.tests.get(id) ?? [],
       lineage: this.isAdmin() ? lineageOf(spec) : null,
-    }
+    })
   }
 
   async getEvidence(id: string): Promise<ThesisEvidence> {
     const spec = this.spec(id)
-    return evidenceOf(spec, this.isAdmin(), this.world.watch.get(id) ?? DEFAULT_WATCH, this.state.data === 'stale' ? 2 : null, this.state.data === 'partial')
+    if (this.state.thesis === 'failing') throw new ModelLabError('upstream')
+    // The latest settled test, as the platform reads it; a running one has no evidence yet.
+    const tests = (await this.getThesis(id)).tests
+    const latest = tests.find((t) => t.status === 'completed' || t.status === 'expired')
+    const evidence = evidenceOf(spec, latest, latest ? this.world.results.get(latest.id) : undefined, { stale: this.state.data === 'stale' ? 2 : null, partial: this.state.data === 'partial' })
+    return thesisEvidenceVariant(this.state.thesis, evidence)
   }
 
   async getTestResults(id: string): Promise<TestResults> {
@@ -307,10 +353,10 @@ export class FixtureSource implements ModelLabSource {
     const id = fixtureId(`run:${this.world.counter++}`)
     const record: RunRecord = {
       id, draft, quote, startedAt: this.now(),
-      failAt: this.state.run === 'fail' ? FAIL_AT : null,
+      failAt: this.state.run === 'fail' || this.state.run === 'fail-kept' ? FAIL_AT : null,
       finalized: false, cancelled: false,
       thesisId: draft.thesisId, testId: null,
-      isSet: isSetOfTests(draft.values), key,
+      isSet: isSetOfTests(draft.values), key, reads: 0,
     }
     this.world.runs.set(id, record)
     this.world.idempotency.set(key, { body, runId: id })
@@ -336,7 +382,7 @@ export class FixtureSource implements ModelLabSource {
       const spec: ThesisSpec = {
         key, sentence: draft.sentence, statement: `${statement.charAt(0).toUpperCase()}${statement.slice(1)}`,
         assets: draft.sentence.universe === 'picks' ? draft.assets : WATCHLIST_SAMPLE,
-        status: 'watching', seed, ex: rr() * 8 - 2.5, checks: q, robust: 6 + Math.floor(rr() * 12), turnover: 10 + Math.floor(rr() * 25), fading: false, testedDaysAgo: 0,
+        status: 'tested', seed, ex: rr() * 8 - 2.5, checks: q, robust: 6 + Math.floor(rr() * 12), turnover: 10 + Math.floor(rr() * 25), fading: false, testedDaysAgo: 0,
       }
       this.world.specs.unshift(spec)
       id = specId(key)
@@ -344,7 +390,8 @@ export class FixtureSource implements ModelLabSource {
     }
     const tid = rec.isSet ? resultsId(`run-${rec.id}`) : testId(`run-${rec.id}`)
     rec.testId = tid
-    if (rec.isSet) {
+    // Every run has results, single ones too (finance-backend serves them for every completed test).
+    {
       const spec = this.spec(id)
       this.world.results.set(tid, buildResults({ id: tid, thesisId: id, statement: spec.statement, values: draft.values, seed: seedFor(rec.id), base: 0.3 + rng(hash(rec.id))() * 1.2, receipt: rec.quote }))
     }
@@ -355,20 +402,27 @@ export class FixtureSource implements ModelLabSource {
   async getRun(runId: string): Promise<Run> {
     const rec = this.world.runs.get(runId)
     if (!rec) throw new ModelLabError('not-found')
+    // thesis unit: begin. `stalls` answers the submit and the page, then every read fails.
+    rec.reads += 1
+    if (this.state.run === 'stalls' && rec.reads > 2) throw new ModelLabError('upstream')
+    // thesis unit: end
     const spec = rec.thesisId ? this.world.specs.find((s) => specId(s.key) === rec.thesisId) : undefined
     const statement = spec?.statement ?? describeThesis(rec.draft.sentence)
     const elapsed = (this.now() - rec.startedAt) / 1000
     const raw = Math.min(100, (elapsed / RUN_SECONDS) * 100)
-    let state: Run['state'] = rec.cancelled ? 'cancelled' : raw >= 100 ? 'completed' : 'running'
-    let progress = raw
+    // thesis unit: `queued` keeps the run waiting for a worker.
+    const queued = this.state.run === 'queued' && !rec.cancelled
+    let state: Run['state'] = rec.cancelled ? 'cancelled' : queued ? 'queued' : raw >= 100 ? 'completed' : 'running'
+    let progress = queued ? 0 : raw
     let failure: Run['failure'] = null
-    if (!rec.cancelled && rec.failAt !== null && raw >= rec.failAt) {
+    if (!rec.cancelled && !queued && rec.failAt !== null && raw >= rec.failAt) {
+      const refunded = this.state.run !== 'fail-kept'
       state = 'failed'
       progress = rec.failAt
-      failure = { stage: 'Turning predictions into positions', message: 'The model trained fine, but no signals were produced. The thresholds may be too strict for this period.', refunded: true }
+      failure = { stage: 'Turning predictions into positions', message: 'The model trained fine, but no signals were produced. The thresholds may be too strict for this period.', refunded }
       if (!rec.finalized) {
         rec.finalized = true
-        this.world.credits = round1(this.world.credits + rec.quote.total)
+        if (refunded) this.world.credits = round1(this.world.credits + rec.quote.total)
       }
     }
     if (state === 'completed') this.finalize(rec)
@@ -395,7 +449,7 @@ export class FixtureSource implements ModelLabSource {
     const rec = this.world.runs.get(runId)
     if (!rec) throw new ModelLabError('not-found')
     const before = await this.getRun(runId)
-    if (before.state !== 'running') return before
+    if (before.state !== 'running' && before.state !== 'queued') return before
     rec.cancelled = true
     rec.finalized = true
     this.world.credits = round1(this.world.credits + rec.quote.total)
@@ -480,8 +534,8 @@ export class FixtureSource implements ModelLabSource {
     if (this.state.alerts === 'fail') throw new ModelLabError('upstream')
     if (this.state.alerts === 'closed') throw new ModelLabError('not-found')
     if (this.state.account === 'empty' || this.state.alerts === 'none') return []
-    const names: Readonly<Record<string, string>> = { winners: 'Winners keep winning', quiet: 'Quiet stocks fall less', cheap: 'Cheap and sound recovers' }
-    const theses = this.world.specs.map((spec) => ({ ...summaryOf(spec, null), name: names[spec.key] ?? spec.statement }))
+    // An alert names its thesis by its statement, the name the Lab uses (critic r2, N3).
+    const theses = (await this.listTheses()).filter((t) => this.world.specs.some((s) => specId(s.key) === t.id)).map((t) => ({ ...t, name: t.statement }))
     const aheadOf27 = this.world.results.get(resultsId('set-1'))?.variants.filter((v) => v.excessPoints !== null && v.excessPoints > 0).length ?? 0
     return fixtureAlerts(this.state.alerts, { panel: this.world.panels[0] ?? null, theses, aheadOf27 }, this.world.read)
   }
@@ -499,6 +553,8 @@ export class FixtureSource implements ModelLabSource {
 
   async adminShared(): Promise<readonly SharedModel[]> {
     this.requireAdmin()
+    // An empty fixture account: nothing shared by anyone, no candidates.
+    if (this.state.account === 'empty') return []
     const mine = this.world.specs.flatMap((spec): SharedModel[] => {
       const at = this.world.shared.get(specId(spec.key))
       if (!at) return []
@@ -510,11 +566,14 @@ export class FixtureSource implements ModelLabSource {
 
   async adminCandidates(): Promise<readonly Candidate[]> {
     this.requireAdmin()
+    if (this.state.account === 'empty') return []
     return this.world.candidates
   }
 
   async selectCandidate(thesisId: string): Promise<Candidate> {
     this.requireAdmin()
+    // States → Run → fail also fails the select, to show its dialog (home unit).
+    if (this.state.run === 'fail') throw new ModelLabError('upstream')
     const earlier = this.world.candidates.find((c) => c.thesisId === thesisId)
     if (earlier) return earlier
     const own = this.world.specs.find((s) => specId(s.key) === thesisId)

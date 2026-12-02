@@ -63,6 +63,8 @@ export type ThesisSummary = Readonly<{
   sparkline: Sparkline | null
   /** When an admin shared it with the other admins; always null for customers. */
   sharedAt: string | null
+  /** Field → reason code; `checks: not_built` until the check contract exists. */
+  unavailable?: Readonly<Record<string, string>>
 }>
 
 export type EvidenceCheck = Readonly<{
@@ -82,18 +84,6 @@ export type EquitySeries = Readonly<{
   benchmark: readonly number[]
 }>
 
-export type PerformanceStats = Readonly<{
-  returnAfterCosts: number
-  worstFall: number
-  sharpe: number
-  benchmarkReturn: number
-}>
-
-export type Contribution = Readonly<{ ticker: string; share: number; hitRate: number; signals: number }>
-
-export type LimitState = 'known' | 'partly' | 'unknown'
-export type LimitRow = Readonly<{ key: string; state: LimitState; title: string; text: string }>
-
 export type OrderingMeasures = Readonly<{
   rankIc: number
   rankIcStability: number
@@ -103,8 +93,6 @@ export type OrderingMeasures = Readonly<{
   permutationP: number
 }>
 
-export type HistoryPoint = Readonly<{ label: string; holding: number }>
-
 export type WatchSettings = Readonly<{
   retest: 'weekly' | 'monthly' | 'quarterly' | 'off'
   alertOnWeaker: boolean
@@ -113,30 +101,95 @@ export type WatchSettings = Readonly<{
   inApp: boolean
 }>
 
-export type EvidenceChange = Readonly<{
-  previousHolding: number
-  currentHolding: number
-  movedCheck: CheckKey | null
-  asOf: string
+/**
+ * How a return was measured (finance-backend PR #133, `return_basis`): `price_return`
+ * is the closing price alone, dividends not added back; `total_return` adds them.
+ * An older response without the field reads as price return, as the backend's own default.
+ */
+export type ReturnBasis = 'price_return' | 'total_return'
+
+/*
+ * A thesis's evidence, as `GET /v1/model-lab/theses/{id}/evidence` serves it
+ * (finance-backend PR #129, `ThesisEvidenceResponse`, camelCase after `case.ts`).
+ * Units: percent for returns and worst fall; points for excess and costs; 0 to 1 for
+ * hit rate and share. Every number may be null, with its reason in `unavailable`;
+ * a null is never drawn as 0.
+ */
+
+/** `test_is_a_set` is not served as a status (it is `unavailable.performance`), but reads the same. */
+export type EvidenceStatus = 'available' | 'untested' | 'expired' | 'test_is_a_set'
+
+export type EvidenceSnapshot = Readonly<{ datasetSha256: string; cutoff: string | null; compilationContextSha256: string | null }>
+export type EvidenceCoverage = Readonly<{ used: number; total: number; left: readonly string[] }>
+
+export type EvidenceSeries = Readonly<{
+  dates: readonly string[] | null
+  thesis: readonly number[] | null
+  /** Always null today (`not_built`): no baseline is run. */
+  baseline: readonly number[] | null
+  benchmark: readonly number[] | null
+}>
+
+export type EvidenceStats = Readonly<{
+  returnAfterCosts: number | null
+  worstFall: number | null
+  sharpe: number | null
+  benchmarkReturn: number | null
+  excessPoints: number | null
+  hitRate: number | null
+  grossReturn?: number | null
+  costPoints?: number | null
+  costDragPoints?: number | null
+}>
+
+export type EvidencePerformance = Readonly<{
+  series: EvidenceSeries
+  stats: EvidenceStats
+  benchmarkSymbol: string | null
+  benchmarkDaysMissing: number | null
+  benchmarkDaysTotal: number | null
+  unavailable: Readonly<Record<string, string>>
+  /** What every figure above is made of; absent (an older response) means price return. */
+  returnBasis?: ReturnBasis
+  /** False when the run's basis is not the one its label was built on. */
+  matchesLabelBasis?: boolean
+}>
+
+/** One stock's part of the result. `share` is signed: a loss-maker is negative, the magnitudes add to 1. */
+export type EvidenceContribution = Readonly<{
+  ticker: string
+  contributionPoints: number
+  share: number | null
+  hitRate: number | null
+  heldDays: number
+  /** Always null: the summary counts held days, not entries. */
+  signals: number | null
 }>
 
 export type ThesisEvidence = Readonly<{
   thesisId: string
-  asOf: string
-  snapshot: Readonly<{ id: string; hash: string }>
-  /** Days since the newest price in the snapshot, when it is older than expected. */
+  status: EvidenceStatus
+  /** The test the evidence reads; its results open at `/lab/runs/{testId}`. */
+  testId: string | null
+  variantId: string | null
+  asOf: string | null
+  snapshot: EvidenceSnapshot | null
   staleDays: number | null
-  coverage: Readonly<{ used: number; total: number; left: readonly string[] }>
-  checks: readonly EvidenceCheck[]
-  change: EvidenceChange
-  performance: Readonly<{ series: EquitySeries; stats: PerformanceStats }>
-  contributions: readonly Contribution[]
-  limits: readonly LimitRow[]
-  /** Present only for admins. */
+  coverage: EvidenceCoverage | null
+  /** Empty until the check contract exists (`unavailable.checks = not_built`). Never a count. */
+  checks: readonly unknown[]
+  change: null
+  performance: EvidencePerformance | null
+  contributions: readonly EvidenceContribution[]
+  limits: readonly unknown[]
+  /** Admins only, and not built yet. */
   ordering: OrderingMeasures | null
-  history: readonly HistoryPoint[]
-  watch: WatchSettings
-  fading: boolean
+  history: readonly unknown[]
+  /** Null while `PATCH /watch` is not served: the schedule block stays hidden. */
+  watch: WatchSettings | null
+  fading: boolean | null
+  /** Field → reason code, words in `lib/model-lab/results.ts`. */
+  unavailable: Readonly<Record<string, string>>
 }>
 
 export type Note = Readonly<{ id: string; at: string; text: string; checksHolding: number }>
@@ -269,6 +322,13 @@ export type Variant = Readonly<{
   /** Days the benchmark had no price, out of the days compared; null when the run does not prove it. */
   benchmarkDaysMissing: number | null
   benchmarkDaysTotal: number | null
+  /** Percent before costs, and the cost in points; served since finance-backend #133. */
+  grossReturn?: number | null
+  costPoints?: number | null
+  costDragPoints?: number | null
+  /** What `netReturn`, `series` and the benchmark are made of; absent means price return. */
+  returnBasis?: ReturnBasis
+  matchesLabelBasis?: boolean
   unavailable: Unavailable
 }>
 export type ResultDimension = Readonly<{ id: string; label: string; values: readonly ParamValue[]; labels: readonly string[] }>
@@ -454,17 +514,23 @@ export type ModelLabErrorCode =
   | 'failed-verification'
   | 'upstream'
 
+/**
+ * One line per error code, for the places that say it inline right after a
+ * reader's action (saving a note, a watch setting, a quote, a run, a candidate).
+ * The reader's words: no "we", no apology, no internal terms. Page and block
+ * states use the PromptPanel catalog instead (`lib/state-copy.ts`, `lab.error.*`).
+ */
 export const MODEL_LAB_ERROR_MESSAGES: Readonly<Record<ModelLabErrorCode, string>> = {
-  unauthenticated: 'Sign in to use the Model Lab.',
-  forbidden: 'Your account does not have access to this.',
-  'not-found': 'We could not find that.',
-  conflict: 'That changed while you were looking. Reload and try again.',
+  unauthenticated: 'Sign in to use Model Lab.',
+  forbidden: 'Your account can’t do this.',
+  'not-found': 'Not found in your Model Lab.',
+  conflict: 'This changed since you opened it. Reload and try again.',
   invalid: 'Check what you entered and try again.',
-  quota: 'You have reached your limit for this period.',
-  'rate-limited': 'Too many requests. Try again in a moment.',
-  unavailable: 'The Model Lab is not available right now.',
-  'failed-verification': 'The stored results of this test failed verification. Trying again will not change this.',
-  upstream: 'Something went wrong on our side. Try again.',
+  quota: 'Your test allowance is used up for this period.',
+  'rate-limited': 'Too many requests at once. Try again in a moment.',
+  unavailable: 'Model Lab didn’t respond. Try again in a moment.',
+  'failed-verification': 'These results failed verification. Trying again won’t change them.',
+  upstream: 'That didn’t go through. Try again.',
 }
 
 export class ModelLabError extends Error {

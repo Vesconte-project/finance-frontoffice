@@ -112,9 +112,10 @@ test('the Model Lab pages and BFF establish auth context without being protected
   const source = readProxySource()
   // platformSession() calls auth(); unmatched, it throws a non-platform error before
   // any /v1/model-lab request, and every page shows "Something went wrong on our side".
-  for (const route of ['/models(.*)', '/api/model-lab(.*)'])
+  // `/lab` since the IA shell, `/alerts` the site inbox; `/models` stays while it redirects.
+  for (const route of ['/lab(.*)', '/alerts(.*)', '/models(.*)', '/api/model-lab(.*)'])
     assert.ok(matcherRoutes(source).includes(route), `${route} must run clerkMiddleware`)
-  assert.ok(!protectedRoutes(source).some(route => route.startsWith('/models') || route.startsWith('/api/model-lab')),
+  assert.ok(!protectedRoutes(source).some(route => ['/lab', '/alerts', '/models', '/api/model-lab'].some(prefix => route.startsWith(prefix))),
     'signed-out readers get the Model Lab sign-in state, not a Clerk redirect')
 })
 

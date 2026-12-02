@@ -10,6 +10,7 @@ import { describeError, labFetch } from '@/lib/model-lab/client'
 import { CONDITION_LABELS, SKILL_THRESHOLD } from '@/lib/model-lab/conditions'
 import StockPicker from './StockPicker'
 import { Note, Section } from './ui'
+import { labHref } from '@/lib/model-lab/ia'
 
 const MIN_MODELS = 2
 const MAX_MODELS = 6
@@ -47,7 +48,7 @@ export default function PanelBuilder({ library, preselected, watchlist }: PanelB
     setState('saving')
     try {
       const panel = await labFetch<PanelSummary>('panels', { method: 'POST', body: { name: name.trim(), memberRunIds: chosen, rule, agreementNeeded: needNow, assets } })
-      router.push(`/models/panels/${panel.id}`)
+      router.push(labHref.panel(panel.id))
     } catch (e) {
       setError(describeError(e))
       setState('failed')

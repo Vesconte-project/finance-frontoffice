@@ -21,6 +21,7 @@ import {
   type Layer,
 } from '@/lib/model-lab/params'
 import { describeThesis, optionText, UNIVERSE_OPTIONS, type ThesisSentence } from '@/lib/model-lab/thesis-sentence'
+import { labHref } from '@/lib/model-lab/ia'
 
 /** Settings the sentence already decides; the sections below never repeat them. */
 const SENTENCE_IDS = new Set(['horizon', 'label', 'gain', 'loss', 'regime', 'bench'])
@@ -142,7 +143,7 @@ export default function Composer({ initial, depth, isAdmin }: ComposerProps) {
     setSubmitState('sending')
     try {
       const run = await labFetch<Run>('runs', { method: 'POST', body: draft, idempotencyKey: keyRef.current.key })
-      router.push(`/models/runs/${run.id}`)
+      router.push(labHref.run(run.id))
     } catch (error) {
       setSubmitError(describeError(error))
       setSubmitState('failed')

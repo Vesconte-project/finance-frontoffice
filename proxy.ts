@@ -60,6 +60,10 @@ export const config = {
     // BFF call. Unmatched, auth() throws before /v1/model-lab/* is ever sent and
     // the viewer sees the generic upstream error. Each page shows its own
     // signed-out state, so these entries establish context without protecting.
+    // `/lab` since the IA shell (lib/model-lab/ia.ts); `/models` only redirects there.
+    // `/alerts` is the site inbox, read through the same Model Lab session.
+    '/lab(.*)',
+    '/alerts(.*)',
     '/models(.*)',
     '/api/model-lab(.*)',
     // Telemetry stays public; only an authenticated session may forward to /v1.

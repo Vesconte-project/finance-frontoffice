@@ -1,33 +1,50 @@
 import Link from 'next/link'
+import { ArrowRight } from 'lucide-react'
 import type { AlertItem } from '@/lib/model-lab/contract'
-import { CountDots, ToneMark } from './alerts/marks'
-import { Section } from './ui'
+import { alertsHref, labHref } from '@/lib/model-lab/ia'
+import { ToneMark, toneLabel } from './alerts/marks'
 
+const TONES = ['ok', 'warn', 'bad'] as const
+
+/** The thesis or panel an alert is about. */
 export function alertHref(a: AlertItem): string {
-  return a.kind === 'panel' ? `/models/panels/${a.sourceId}` : `/models/theses/${a.sourceId}${a.title.startsWith('Checks that hold') ? '?tab=watching' : ''}`
+  return a.kind === 'panel' ? labHref.panel(a.sourceId) : labHref.thesis(a.sourceId)
 }
 
-export default function AlertsFeed({ alerts }: { alerts: readonly AlertItem[] }) {
-  const top = alerts.slice(0, 4)
-  if (!top.length) return null
+/**
+ * What changed since the reader last looked, as one link into the site inbox,
+ * filtered to what is unread. Alerts are listed in one place only, `/alerts` (IA
+ * 2.5): the Lab shows how many there are and in which tones, never a second list.
+ * Nothing unread draws nothing.
+ */
+export default function AlertsFeed({ alerts, unread }: { alerts: readonly AlertItem[]; unread: number }) {
+  const open = alerts.filter((a) => !a.read)
+  const count = Math.max(unread, open.length)
+  if (count === 0) return null
+  const tones = TONES.map((tone) => ({ tone, n: open.filter((a) => a.tone === tone).length })).filter((t) => t.n > 0)
   return (
-    <Section title="Since you last looked" aside={<Link href="/models/alerts" className="text-[var(--color-accent)] underline underline-offset-2">All alerts</Link>}>
-      <ul className="divide-y divide-[var(--line)]">
-        {top.map((a) => (
-          <li key={a.id} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
-            <ToneMark tone={a.tone} className="mt-0.5" />
-            <div className="min-w-0 flex-1 space-y-1">
-              <p className="text-body-sm font-medium text-content-primary">{a.title}</p>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-content-muted">
-                <span>{a.source}</span>
-                {a.after ? <CountDots before={a.before} after={a.after} noun={a.kind === 'panel' ? 'models agree' : 'checks hold'} /> : null}
-              </div>
-              <p className="text-body-sm text-content-muted">{a.why}</p>
-            </div>
-            <Link href={alertHref(a)} className="shrink-0 text-label-sm text-[var(--color-accent)] underline underline-offset-2">Open</Link>
-          </li>
-        ))}
-      </ul>
-    </Section>
+    <Link
+      href={alertsHref({ unread: true })}
+      data-alerts-link=""
+      className="group flex items-center justify-between gap-4 rounded-md border border-[var(--line)] bg-[var(--surface)] px-4 py-3 hover:border-[var(--line-strong)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+    >
+      <span className="min-w-0 space-y-1.5">
+        <span className="block text-card-title text-content-primary">
+          <span className="font-mono tabular-nums">{count}</span> unread {count === 1 ? 'alert' : 'alerts'}
+        </span>
+        {tones.length ? (
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-content-muted">
+            {tones.map(({ tone, n }, i) => (
+              <span key={tone} className="inline-flex items-center gap-1.5">
+                {i > 0 ? <span aria-hidden="true" className="pr-0.5">·</span> : null}
+                <ToneMark tone={tone} size="sm" />
+                <span className="font-mono tabular-nums text-content-primary">{n}</span> {toneLabel(tone)}
+              </span>
+            ))}
+          </span>
+        ) : null}
+      </span>
+      <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0 text-content-muted group-hover:text-content-primary" />
+    </Link>
   )
 }
