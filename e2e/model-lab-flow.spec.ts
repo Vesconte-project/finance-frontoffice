@@ -104,7 +104,7 @@ test('results with gaps say what is not available and never draw what is missing
   await expect(page.getByRole('button', { name: /Cash: Not calculated\. Compared with cash/ }).first()).toBeVisible()
   await expect(page.getByText('Shared benchmark line', { exact: false })).toBeVisible()
   await expect(page.getByText('No period held back')).toBeVisible()
-  await expect(page.getByText('No precomputed settings')).toBeVisible()
+  await expect(page.getByText('Other settings need a new test')).toBeVisible()
 
   // A cell without a number can still be selected; a variant without a series says so.
   await page.getByRole('button', { name: /1 year.*Cash: Not calculated/ }).click()
