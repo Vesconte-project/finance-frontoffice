@@ -1,0 +1,132 @@
+import Link from 'next/link'
+import { Bell } from 'lucide-react'
+import LabPath from '@/components/model-lab/LabPath'
+import LatestRun from '@/components/model-lab/thesis/LatestRun'
+import LineageBlock from '@/components/model-lab/thesis/LineageBlock'
+import NotesBlock from '@/components/model-lab/thesis/NotesBlock'
+import RunsBlock from '@/components/model-lab/thesis/RunsBlock'
+import ScheduleTriggers from '@/components/model-lab/thesis/ScheduleTriggers'
+import ShareWithAdmins from '@/components/model-lab/thesis/ShareWithAdmins'
+import Glossary from '@/components/model-lab/Glossary'
+import Problem from '@/components/model-lab/Problem'
+import SelectCandidate from '@/components/model-lab/SelectCandidate'
+import { PastDataNote } from '@/components/model-lab/ui'
+import MissingValue from '@/components/ui/MissingValue'
+import { MISSING_REASON } from '@/lib/missing-value'
+import { buttonClass } from '@/components/ui/Button'
+import { labContext, load } from '@/lib/model-lab/context'
+import { isUuid } from '@/lib/model-lab/validate'
+import { ModelLabError, type ThesisStatus } from '@/lib/model-lab/contract'
+import { RUN, alertsHref, labHref } from '@/lib/model-lab/ia'
+import { formatDay } from '@/lib/format-date'
+
+export const dynamic = 'force-dynamic'
+export const metadata = { title: 'Thesis' }
+
+// The platform serves draft and tested; a schedule is its own block, never a status word.
+const STATUS: Readonly<Record<ThesisStatus, string>> = { watching: 'Tested', tested: 'Tested', draft: 'Draft' }
+const SHOWN_STOCKS = 10
+
+/**
+ * A thesis is one scrolling page (IA 2.2): its latest run, its runs, its schedule
+ * when the platform serves one, its notes, and at Full depth how it was calculated.
+ * No tab row of its own and no New thesis: Test again is its one primary action
+ * (FV-29). A path replaces the back link.
+ */
+export default async function ThesisPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const back = { href: labHref.home(), label: 'All theses' }
+  if (!isUuid(id)) return <Problem error={new ModelLabError('not-found')} back={back} />
+  const { source, depth, viewer } = await labContext()
+  const detail = await load(() => source.getThesis(id))
+  if (!detail.ok) return <Problem error={detail.error} back={back} />
+
+  const { summary, tests, notes, versions, lineage } = detail.data
+  const admin = viewer.role === 'admin'
+  const [evidence, alerts, candidates] = await Promise.all([
+    load(() => source.getEvidence(id)),
+    load(() => source.listAlerts()),
+    admin ? load(() => source.adminCandidates()) : Promise.resolve(null),
+  ])
+  // A candidates list that is not served (404) hides the button: a select would 404 too.
+  const canSelect = candidates?.ok === true
+  const selected = candidates?.ok === true && candidates.data.some((c) => c.thesisId === id)
+  const alertCount = alerts.ok ? alerts.data.filter((a) => a.kind === 'thesis' && a.sourceId === id).length : 0
+  const latest = evidence.ok && evidence.data.testId ? tests.find((t) => t.id === evidence.data.testId) ?? null : null
+  const tested = formatDay(summary.testedAt)
+  const extra = summary.assets.length - SHOWN_STOCKS
+
+  return (
+    <div className="space-y-5">
+      {/* The parent only: the h1 just below names the thesis (critic r2, N1). */}
+      <LabPath steps={[]} />
+      <header className="grid gap-x-8 gap-y-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
+        <div className="min-w-0 space-y-4">
+          <h1 className="max-w-4xl font-[var(--font-display)] text-[1.5rem] font-medium leading-tight tracking-[-0.01em] text-content-primary sm:text-[1.875rem]">{summary.statement}</h1>
+          <dl className="flex flex-wrap items-start gap-x-8 gap-y-3 text-caption">
+            <div className="space-y-1">
+              <dt className="text-content-muted">Last {RUN.one}</dt>
+              <dd className="font-mono text-[12px] text-content-primary">
+                {tested ? <time dateTime={summary.testedAt ?? undefined}>{tested}</time> : <MissingValue reason={MISSING_REASON.notTested} subject={`Last ${RUN.one}`} />}
+              </dd>
+            </div>
+            <div className="space-y-1">
+              <dt className="text-content-muted">Status</dt>
+              <dd className="text-content-primary">{STATUS[summary.status]}</dd>
+            </div>
+            <div className="space-y-1">
+              <dt className="text-content-muted">{RUN.titleMany}</dt>
+              <dd className="font-mono text-[12px] tabular-nums text-content-primary">{tests.length}</dd>
+            </div>
+            <div className="min-w-0 basis-full space-y-1 sm:basis-auto">
+              <dt className="text-content-muted">{summary.assets.length} {summary.assets.length === 1 ? 'stock' : 'stocks'}</dt>
+              <dd>
+                <ul className="flex flex-wrap gap-1" aria-label="Stocks">
+                  {summary.assets.slice(0, SHOWN_STOCKS).map((a) => <li key={a} className="rounded-sm border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[11px] text-content-secondary">{a}</li>)}
+                  {extra > 0 ? (
+                    <li>
+                      <details className="group">
+                        <summary className="inline-flex min-h-6 cursor-pointer list-none items-center rounded-sm border border-dashed border-[var(--line-strong)] px-1.5 py-0.5 font-mono text-[11px] text-content-secondary focus-visible:outline-2 focus-visible:outline-[var(--accent)] group-open:hidden">+{extra}</summary>
+                        <span className="flex flex-wrap gap-1">
+                          {summary.assets.slice(SHOWN_STOCKS).map((a) => <span key={a} className="rounded-sm border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[11px] text-content-secondary">{a}</span>)}
+                        </span>
+                      </details>
+                    </li>
+                  ) : null}
+                </ul>
+              </dd>
+            </div>
+            {alertCount > 0 ? (
+              <div className="space-y-1">
+                <dt className="text-content-muted">Alerts</dt>
+                <dd>
+                  <Link href={alertsHref({ source: { kind: 'thesis', id } })} className="inline-flex min-h-6 items-center gap-1.5 text-[var(--color-accent)] underline underline-offset-2" data-thesis-alerts="">
+                    <Bell aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.5} />
+                    <span className="font-mono tabular-nums">{alertCount}</span> in Alerts
+                  </Link>
+                </dd>
+              </div>
+            ) : null}
+          </dl>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 lg:max-w-md lg:justify-end">
+          {admin ? <ShareWithAdmins thesisId={id} shared={summary.sharedAt !== null} /> : null}
+          {admin && canSelect ? <SelectCandidate thesisId={id} selected={selected} /> : null}
+          {latest && latest.status === 'completed' ? <Link href={labHref.newRun(id, { reuse: latest.id })} className={buttonClass({ variant: 'secondary', size: 'sm' })}>Try new rules</Link> : null}
+          <Link href={labHref.newRun(id, { edit: true })} className={buttonClass({ variant: 'secondary', size: 'sm' })}>Edit thesis</Link>
+          <Link href={labHref.newRun(id)} className={buttonClass({ size: 'sm' })}>Test again</Link>
+        </div>
+      </header>
+
+      {evidence.ok ? <LatestRun thesisId={id} evidence={evidence.data} depth={depth} admin={admin} latest={latest} /> : <Problem error={evidence.error} surface="inline" />}
+      <RunsBlock thesisId={id} tests={tests} unit={viewer.quota.unit} />
+      {evidence.ok && evidence.data.watch ? <ScheduleTriggers thesisId={id} initial={evidence.data.watch} /> : null}
+      <section id="notes" aria-label="Notes" className="scroll-mt-24">
+        <NotesBlock thesisId={id} notes={notes} versions={versions} />
+      </section>
+      {admin ? <LineageBlock lineage={depth === 'lab' ? lineage : null} depth={depth} /> : null}
+      <Glossary />
+      <PastDataNote />
+    </div>
+  )
+}

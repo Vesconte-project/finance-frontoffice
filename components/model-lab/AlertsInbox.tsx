@@ -30,6 +30,7 @@ import SourceCard from './alerts/SourceCard'
 import { CountDots, SourceIcon, ToneMark, toneLabel } from './alerts/marks'
 import styles from './alerts/alerts.module.css'
 import MissingValue from '@/components/ui/MissingValue'
+import { labHref } from '@/lib/model-lab/ia'
 
 const FILTERS: readonly InboxFilter[] = ['all', 'unread', 'thesis', 'panel']
 const FILTER_LABELS = { all: { label: 'All' }, unread: { label: 'Unread' }, thesis: { label: 'Theses' }, panel: { label: 'Panels' } } as const
@@ -46,6 +47,10 @@ type Props = {
   unreadTotal: number | null
   /** The inbox is not served yet (404): the timeline says so and the sources show as quiet. */
   notOpen?: boolean
+  /** The filter the address asked for (`?show=unread`). */
+  initialFilter?: InboxFilter
+  /** The source the address asked for (`?source=thesis:{id}`), as a `sourceKey`. */
+  initialSource?: string | null
 }
 
 function AlertRow({ alert, pending, onRead }: { alert: AlertItem; pending: boolean; onRead: (event: MouseEvent<HTMLButtonElement>) => void }) {
@@ -71,7 +76,7 @@ function AlertRow({ alert, pending, onRead }: { alert: AlertItem; pending: boole
               {alert.source}
             </span>
             {counts ? (
-              <CountDots before={counts.before} after={counts.after} noun={alert.kind === 'panel' ? 'models agree' : 'checks hold'} />
+              <CountDots before={counts.before} after={counts.after} noun="models agree" />
             ) : null}
             <span className={styles.rule}>{alert.rule}</span>
           </div>
@@ -113,10 +118,11 @@ function AlertRow({ alert, pending, onRead }: { alert: AlertItem; pending: boole
   )
 }
 
-export default function AlertsInbox({ alerts, todayDay, theses, panels, unreadTotal, notOpen = false }: Props) {
+export default function AlertsInbox({ alerts, todayDay, theses, panels, unreadTotal, notOpen = false, initialFilter = 'all', initialSource = null }: Props) {
   const router = useRouter()
-  const [filter, setFilter] = useState<InboxFilter>('all')
-  const [source, setSource] = useState<string | null>(null)
+  // The Lab links in filtered (`/alerts?source=thesis:{id}`, `?show=unread`): the inbox opens on that filter.
+  const [filter, setFilter] = useState<InboxFilter>(initialFilter)
+  const [source, setSource] = useState<string | null>(initialSource)
   const [read, setRead] = useState<ReadonlySet<string>>(() => new Set(alerts.filter((a) => a.read).map((a) => a.id)))
   const [pending, setPending] = useState<readonly string[] | 'all' | null>(null)
   const [failed, setFailed] = useState<readonly string[] | 'all' | null>(null)
@@ -243,7 +249,7 @@ export default function AlertsInbox({ alerts, todayDay, theses, panels, unreadTo
               statusLabel={empty.statusLabel}
               title={empty.title}
               description={empty.description}
-              actions={<Link href="/models" className={buttonClass({ variant: 'secondary', size: 'md' })}>{empty.primary}</Link>}
+              actions={<Link href={labHref.home()} className={buttonClass({ variant: 'secondary', size: 'md' })}>{empty.primary}</Link>}
             />
           ) : (
             <>

@@ -169,9 +169,20 @@ Sources for the entries below: the redesign orchestration conversation (2026-11-
 - **Changed:** `dailyYearIsWholeHistory` guards the reading; short-history technicals count only the indicators that can be calculated (N6); the expanded chart follows the same ranges (N7).
 - **Rule:** `docs/operations/listing-lifecycle.md`, "Newly listed"; held by `tests/listing-lifecycle.test.ts`, `tests/technical-votes.test.ts` and `e2e/listing-lifecycle.spec.ts`.
 
+### 2026-12-02
+
+**FV-29 · 2026-12-02 · direction · Model Lab top bar, every navigation control**
+- **Words:** "não gosto de continuar a ter ai a tab quando não tem significado, tipo nem dá para escolher... e depois nem gosto da posição onde está esses guided, advanced,... e para lançar novos. tipo fica mal quando fazemos scroll e tudo isso. investiga lá isso"
+- **Screen:** `/lab` at desktop width on the Model Lab IA shell branch (`88b26aa`). His screenshot showed one bar: on the left a single underlined tab, "Theses"; on the right Guided/Advanced, "Allowance [bar] 78/100 coins renews Dec 24" and "New thesis".
+- **Gist:** a tab that cannot be chosen means nothing; Guided/Advanced and New thesis are in the wrong place; the bar looks bad on scroll. Investigate.
+- **What was chosen:** the investigation put three options to him (A: controls live where they act; B: a sticky page header; C: the setting in the account menu). He answered "vai como achares melhor"; the orchestrator chose A, the recommended one (orchestrator call, 2026-12-02, below).
+- **Changed:** no Lab bar. The tab row renders only with a choice (admins: Theses · Review). New thesis and the allowance sit in the Lab home's title row at every width; on phones the allowance takes its own line. Guided/Advanced/Full is a compact "Detail" switch in the header of the block it changes: Latest run on a thesis, a single run's Outcome (a set has none), the composer's title row, and for admins "How it was calculated" on a thesis and a panel. Same cookie, no phone select. The thesis page drops New thesis, so Test again is its one primary action. The allowance also sits beside Run in the composer.
+- **Rule** (his objection, generalised by the orchestrator to every navigation control): a navigation control with fewer than two options does not render, on every page: tab rows, segmented controls, selects and switchers. With one option the page title says where the reader is. A control that changes content sits next to the content it changes, never in a section's navigation. Lives in `design-system.md`, "Navigation"; held by `tests/navigation-choice.test.ts` (a one-item tab row or segmented control renders nothing).
+- **Evidence:** the options investigation (station artifact `finance-frontoffice-lab-bar-options/options.html`, local) and the finance-frontoffice PR that ships the IA shell with option A.
+
 ## Orchestrator calls
 
-Taken by the orchestrator under the founder's delegation, recorded so nobody mistakes them for his verdicts. Everything here shipped in PR #156, which he accepted as a whole (FV-17); none was confirmed individually. Change one by asking him, then record his answer as a verdict.
+Taken by the orchestrator under the founder's delegation, recorded so nobody mistakes them for his verdicts. The 2026-11-30 and 2026-12-01 calls shipped in PR #156, which he accepted as a whole (FV-17); none was confirmed individually. Change one by asking him, then record his answer as a verdict.
 
 **2026-11-30**
 - **D1–D5, information architecture.** Community deleted. One "Today": the header's market menu; `/dashboard` redirects to the watchlist and its sub-navigation is gone. "Alerts" points to `/models/alerts`. `/dashboard/research` lists saved AI research. The account menu has four destinations (Watchlist, Research, Alerts, Model Lab), each with a short line.
@@ -189,6 +200,10 @@ Taken by the orchestrator under the founder's delegation, recorded so nobody mis
 - **Alerts.** Tone uses the contract's words (OK, Warning, Problem) in ink shapes with a legend line; the per-alert threshold is hidden until the backend stores the one in force; the "why" line is always visible, at most 14 words (it wraps to two lines on phones, accepted by the critic).
 - **Backdrop.** Dark dim retuned to the lighter values now in `design-system.md`; Today and account tiles compact, with a static glyph; the blur drops only after two slow openings; animated canvases pause while a menu is open, except the homepage's (reserved path).
 - **The `overlay` surface stays rankings-only** for now; the expanded chart's events notice drops the constellation band; the overlay is short enough to keep the ranking disclosure in the first viewport at 1440 × 900.
+
+**2026-12-02** (on "vai como achares melhor", after he approved the IA shell: "segue … parece bom")
+- **Model Lab top bar: option A** (FV-29). B (a sticky strip under the header) needs new motion code and a second floating layer; C hides what the setting does.
+- **Model Lab plan, section 6: all eight recommendations.** The Lab lives at `/lab` and one execution is a "run" (`lib/model-lab/ia.ts`; `/models/*` redirects with 307 while reversible); hold-out stays off until Phase 3; the trial ledger keeps its planned scope; counsel before any external display; retention as planned; one integration branch; the tab row lists only collections with a backend.
 
 **Still open for the founder:** whether the homepage adopts the backdrop's canvas pause; whether CI gets a signed-in test user with guaranteed cleanup. Self-serve account deletion was decided on 2026-12-01 (FV-21).
 

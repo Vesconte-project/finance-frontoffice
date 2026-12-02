@@ -28,7 +28,9 @@ const STATE_SIGNS = /\b(did(n['’]t| not) (load|arrive|finish)|could(n['’]t| 
 const STATE_COMPONENT = /(Empty|Unavailable|Unpublished|Locked|Problem|Upsell|Callout|Error(State|Fallback|Page|Panel))/
 const ALLOWED_STATE_COMPONENTS = new Set(['PromptPanel', 'BeingBuilt', 'BeingBuiltBadge'])
 // The legacy state components; importing one builds a state without PromptPanel.
-const STATE_IMPORTS = /\/(EmptyState|RouteErrorFallback|ResearchUnavailable|PremiumPreviewCallout|AtlasUpsell|PickLockedRows|Problem|LifecycleUnavailable)$/
+// The Model Lab's `Problem` left this list when it became a PromptPanel caller with
+// catalog words (2026-12-01); the test 'the Model Lab error prompt...' below holds it.
+const STATE_IMPORTS = /\/(EmptyState|RouteErrorFallback|ResearchUnavailable|PremiumPreviewCallout|AtlasUpsell|PickLockedRows|LifecycleUnavailable)$/
 
 const SENTENCE_WORDS = 20
 const PROSE_WORDS = 40
@@ -151,6 +153,22 @@ test('the lint covers every page and component, and the catalog stays clean', ()
   assert.equal(SCANNED.some((file) => file.startsWith('app/api/')), false)
   // The gallery and the component render only catalog words.
   assert.deepEqual(findings.filter((finding) => finding.file.includes('/qa/states/') || finding.file === 'components/ui/PromptPanel.tsx'), [])
+})
+
+test('the Model Lab error prompt draws a PromptPanel from the catalog, one entry per error code and surface', () => {
+  // Problem.tsx is imported by every Model Lab page; it may stay off the legacy list only while it does this.
+  const source = readRepoFile('components/model-lab/Problem.tsx')
+  assert.match(source, /from '@\/components\/ui\/PromptPanel'/)
+  assert.match(source, /stateCopy\(labErrorId\(error\.code, surface\)/)
+  assert.deepEqual(lintSite(['components/model-lab/Problem.tsx']), [])
+  const codes = ['unauthenticated', 'forbidden', 'not-found', 'conflict', 'invalid', 'quota', 'rate-limited', 'unavailable', 'failed-verification', 'upstream']
+  for (const code of codes) {
+    for (const [suffix, surface] of [['', 'page'], ['.inline', 'inline']] as const) {
+      const entry = (STATE_COPY as Record<string, StateCopy>)[`lab.error.${code}${suffix}`]
+      assert.ok(entry, `lab.error.${code}${suffix} is missing`)
+      assert.equal(entry.surface, surface, `lab.error.${code}${suffix}`)
+    }
+  }
 })
 
 /* The catalog: every state's words, held to the PromptPanel budgets exactly. */

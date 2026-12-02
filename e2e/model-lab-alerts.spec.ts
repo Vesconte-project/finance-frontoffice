@@ -73,7 +73,7 @@ test.describe('review capture', () => {
     test.skip(!capture, 'PLAYWRIGHT_CAPTURE=1 only')
     test.setTimeout(3 * 60_000)
     await scenario(page, 'some')
-    await page.goto('/models/alerts')
+    await page.goto('/alerts')
     await expect(
       page.getByRole('button', { name: 'Mark read' }).first(),
       'the fixture inbox starts with unread alerts; a test that marks them read ran first on this server'
@@ -93,7 +93,7 @@ test.describe('review capture', () => {
         for (const colorScheme of ['light', 'dark'] as const) {
           await page.setViewportSize(size)
           await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
-          await page.goto('/models/alerts')
+          await page.goto('/alerts')
           await page.waitForLoadState('networkidle')
           // The fixture-only "States" switcher is a review tool, not part of the page.
           await page.addStyleTag({ content: '.fixed.bottom-4.right-4 { display: none !important; }' })
@@ -110,10 +110,10 @@ test.describe('review capture', () => {
       for (const colorScheme of ['light', 'dark'] as const) {
         await page.setViewportSize(size)
         await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
-        await page.goto('/models/alerts')
+        await page.goto('/alerts')
         await page.waitForLoadState('networkidle')
         await page.addStyleTag({ content: '.fixed.bottom-4.right-4 { display: none !important; }' })
-        await page.getByRole('complementary', { name: 'Sources' }).getByRole('button', { name: /Winners keep winning/ }).click()
+        await page.getByRole('complementary', { name: 'Sources' }).getByRole('button', { name: /Recent strong performers/ }).click()
         await page.getByRole('button', { name: /^Remove filter/ }).waitFor()
         await page.screenshot({ path: `${captureDir}/filter-${viewport}-${colorScheme}.png` })
         await page.getByRole('button', { name: /^Remove filter/ }).click()
@@ -134,7 +134,7 @@ test.describe('the inbox', () => {
   test.describe.configure({ mode: 'serial' })
 
   test('says what fired, where, how strong and when', async ({ page }) => {
-    await page.goto('/models/alerts')
+    await page.goto('/alerts')
     await expect(page.getByRole('heading', { name: 'Alerts', level: 1 })).toBeVisible()
     await expect(page.getByRole('img', { name: /alerts shown from the last 30 days, \d+ unread/ })).toBeVisible()
     await expect(page.getByText('Last 30 days shown').first()).toBeVisible()
@@ -145,7 +145,7 @@ test.describe('the inbox', () => {
     // The alert carries no threshold of its own: no "needed" on its dots, the rule stays in words.
     await expect(first.getByRole('img', { name: /^\d of 4 models agree, was \d$/ })).toBeVisible()
     await expect(first.getByText(/^Agreement needed: 3 of 4/)).toBeVisible()
-    await expect(first.getByRole('link', { name: 'Open panel' })).toHaveAttribute('href', /^\/models\/panels\//)
+    await expect(first.getByRole('link', { name: 'Open panel' })).toHaveAttribute('href', /^\/lab\/panels\//)
     // No buy or sell words: the band's legend counts the rail's marks in the contract's own words.
     await expect(page.getByText(/Positive|Negative|Mixed/)).toHaveCount(0)
     await expect(page.locator('[data-tone-legend]')).toHaveText(/^\d+ OK·\d+ Warning·\d+ Problem$/)
@@ -157,12 +157,12 @@ test.describe('the inbox', () => {
     await expect(sources.getByText(/vs benchmark [+−-]/).first()).toBeVisible()
     await expect(sources.getByText('Last 30 days shown')).toHaveCount(0)
     const settings = sources.getByRole('link', { name: 'Alert settings' }).first()
-    await expect(settings).toHaveAttribute('href', /\?tab=(alerts|watching)$/)
+    await expect(settings).toHaveAttribute('href', /^\/lab\/panels\/[0-9a-f-]{36}#schedule$/)
     expect((await settings.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(24)
   })
 
   test('filters and a source narrow the timeline, and nothing left offers to clear them', async ({ page }) => {
-    await page.goto('/models/alerts')
+    await page.goto('/alerts')
     const show = page.getByRole('radiogroup', { name: 'Show' })
     await show.getByRole('radio', { name: 'All' }).focus()
     await page.keyboard.press('ArrowRight')
@@ -191,14 +191,14 @@ test.describe('the inbox', () => {
 
   test('on a phone the sources lead the list as chips, and a chosen one is removed from its chip', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto('/models/alerts')
+    await page.goto('/alerts')
     const chips = page.getByRole('list', { name: 'Sources' })
     await expect(chips).toBeInViewport()
     const listTop = (await page.getByRole('region', { name: 'Alerts by day' }).locator('[data-alert-id]').first().boundingBox())?.y ?? 0
     expect((await chips.boundingBox())?.y ?? Infinity).toBeLessThan(listTop)
-    await chips.getByRole('button', { name: /Winners keep winning/ }).click()
-    await expect(chips.getByRole('button', { name: /Winners keep winning/ })).toHaveAttribute('aria-pressed', 'true')
-    const chip = page.getByRole('button', { name: 'Remove filter: Winners keep winning' })
+    await chips.getByRole('button', { name: /Recent strong performers/ }).click()
+    await expect(chips.getByRole('button', { name: /Recent strong performers/ })).toHaveAttribute('aria-pressed', 'true')
+    const chip = page.getByRole('button', { name: /^Remove filter: Recent strong performers/ })
     await expect(chip).toBeInViewport()
     await expect(page.getByRole('link', { name: 'Open panel' })).toHaveCount(0)
     await chip.click()
@@ -210,7 +210,7 @@ test.describe('the inbox', () => {
   test('a busy inbox keeps 30 days in view and the rest one press away, without sideways scroll', async ({ page }) => {
     await scenario(page, 'many')
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto('/models/alerts')
+    await page.goto('/alerts')
     const before = await page.getByRole('article').count()
     const older = page.getByRole('button', { name: /^Show \d+ older$/ })
     await expect(older).toBeVisible()
@@ -222,10 +222,10 @@ test.describe('the inbox', () => {
 
   test('an empty, a failed and a new inbox each get their state', async ({ page }) => {
     await scenario(page, 'none')
-    await page.goto('/models/alerts')
+    await page.goto('/alerts')
     const empty = page.locator('[data-prompt-panel]')
     await expect(empty.getByRole('heading', { name: 'No alerts yet', level: 3 })).toBeVisible()
-    await expect(empty.getByRole('link', { name: 'Open theses' })).toHaveAttribute('href', '/models')
+    await expect(empty.getByRole('link', { name: 'Open theses' })).toHaveAttribute('href', '/lab')
     await expect(page.getByRole('button', { name: 'Mark all read' })).toHaveCount(0)
     // Nothing in 30 days: no band of zeros above the empty state.
     await expect(page.getByText('Last 30 days shown')).toHaveCount(0)
@@ -233,20 +233,20 @@ test.describe('the inbox', () => {
     await expect(page.getByRole('complementary', { name: 'Sources' }).getByRole('button', { name: /Core panel/ })).toBeVisible()
 
     await scenario(page, 'fail')
-    await page.goto('/models/alerts')
+    await page.goto('/alerts')
     await expect(page.getByRole('heading', { name: 'Alerts didn’t load', level: 1 })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Try again' })).toBeEnabled()
 
     // Not served yet (production today): the page keeps its frame, the timeline holds the
     // state, and the theses and panels being watched show beside it with no counts or filter.
     await scenario(page, 'closed')
-    await page.goto('/models/alerts')
+    await page.goto('/alerts')
     await expect(page.getByRole('heading', { name: 'Alerts', level: 1 })).toBeVisible()
     const closed = page.getByRole('region', { name: 'Alerts by day' }).locator('[data-prompt-panel]')
     await expect(closed).toHaveAttribute('data-surface', 'inline')
     await expect(closed.getByRole('heading', { name: 'Alerts aren’t open yet', level: 3 })).toBeVisible()
     await expect(closed.getByText('Being built')).toBeVisible()
-    await expect(closed.getByRole('link', { name: 'Open theses' })).toHaveAttribute('href', '/models')
+    await expect(closed.getByRole('link', { name: 'Open theses' })).toHaveAttribute('href', '/lab')
     const quiet = page.getByRole('complementary', { name: 'Sources' })
     await expect(quiet.locator('[data-quiet]').first()).toBeVisible()
     await expect(quiet.getByRole('button')).toHaveCount(0)
@@ -254,13 +254,13 @@ test.describe('the inbox', () => {
     await expect(page.getByRole('button', { name: 'Mark all read' })).toHaveCount(0)
 
     await scenario(page, 'some', ';account=empty')
-    await page.goto('/models/alerts')
+    await page.goto('/alerts')
     await expect(page.getByRole('heading', { name: 'No alerts yet', level: 1 })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Test a thesis' })).toHaveAttribute('href', '/models/new')
+    await expect(page.getByRole('link', { name: 'Test a thesis' })).toHaveAttribute('href', '/lab/new')
   })
 
   test('marking read that fails says so in a dialog and changes nothing', async ({ page }) => {
-    await page.goto('/models/alerts')
+    await page.goto('/alerts')
     const unread = page.getByRole('definition').first()
     const count = await unread.textContent()
     await page.route('**/api/model-lab/alerts/read', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }))
@@ -275,8 +275,8 @@ test.describe('the inbox', () => {
     await expect(unread).toHaveText(count ?? '')
   })
 
-  test('marking read updates the count, the rows and the Lab tab', async ({ page }) => {
-    await page.goto('/models/alerts')
+  test('marking read updates the count and the rows; no Lab tab row here', async ({ page }) => {
+    await page.goto('/alerts')
     const unread = page.getByRole('definition').first()
     const before = Number(await unread.textContent())
     expect(before).toBeGreaterThan(1)
@@ -286,12 +286,23 @@ test.describe('the inbox', () => {
     await expect(unread).toHaveText(String(before - 1))
     // The pressed button is gone: focus moves to the next row, not to the page.
     await expect(nextRow.locator(':focus')).toHaveCount(1)
-    await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link', { name: `Alerts (${before - 1})` })).toBeVisible()
     await page.getByRole('button', { name: 'Mark all read' }).click()
     await expect(unread).toHaveText('0')
     await expect(page.getByRole('button', { name: 'Mark all read' })).toBeDisabled()
     await expect(page.getByRole('heading', { name: 'Alerts', level: 1 })).toBeFocused()
     await expect(page.getByRole('button', { name: 'Mark read' })).toHaveCount(0)
-    await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link', { name: 'Alerts', exact: true })).toBeVisible()
+    // Alerts is a site place: no Lab tab row here, and the account menu is the way in.
+    await expect(page.getByRole('navigation', { name: 'Model Lab' })).toHaveCount(0)
+  })
+
+  test('the Lab links in filtered: one thesis, or what is unread', async ({ page }) => {
+    await page.goto('/lab')
+    const href = await page.getByRole('region', { name: 'Theses', exact: true }).locator('a[href^="/lab/theses/"]').first().getAttribute('href')
+    const id = href?.split('/').pop() ?? ''
+    await page.goto(`/alerts?source=thesis:${id}`)
+    await expect(page.getByRole('button', { name: /^Remove filter: / })).toBeVisible()
+    for (const row of await page.locator('[data-alert-id]').all()) await expect(row.getByText('Panel', { exact: true })).toHaveCount(0)
+    await page.goto('/alerts?show=unread')
+    await expect(page.getByRole('radio', { name: 'Unread' })).toBeChecked()
   })
 })

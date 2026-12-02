@@ -70,11 +70,11 @@ test('days are newest first, and so are the alerts in a day', () => {
   assert.equal(timeOf('2026-12-01T07:05:00.000Z'), '07:05')
 })
 
-test('sources count their alerts, keep quiet watched ones and join the current rule', () => {
+test('sources count their alerts, keep quiet tested theses and join the current rule', () => {
   const panel = { id: 'p1', name: 'Core panel', members: [{}, {}, {}, {}], agreementNeeded: 3, weeklyCap: 3, quietDays: 3, holdDays: 2, status: 'watching' } as unknown as PanelSummary
   const thesis = (id: string, status: ThesisSummary['status']) => ({ id, statement: `Thesis ${id}`, status, checksHolding: 2, checksTotal: 5 }) as unknown as ThesisSummary
-  const sources = sourcesOf(withinDays(alerts, TODAY), TODAY, [thesis('t1', 'watching'), thesis('t2', 'watching'), thesis('t3', 'tested')], [panel])
-  assert.deepEqual(sources.map((s) => s.key), ['panel:p1', 'thesis:t1', 'thesis:t2'], 'unread first, a quiet watched thesis kept, an unwatched one left out')
+  const sources = sourcesOf(withinDays(alerts, TODAY), TODAY, [thesis('t1', 'tested'), thesis('t2', 'tested'), thesis('t3', 'draft')], [panel])
+  assert.deepEqual(sources.map((s) => s.key), ['panel:p1', 'thesis:t1', 'thesis:t2'], 'unread first, a quiet tested thesis kept, a draft left out')
   const [p, t1, t2] = sources
   assert.equal(p.total, 3)
   assert.equal(p.unread, 1)

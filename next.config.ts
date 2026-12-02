@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { SIGNALS_PUBLISHED } from "./lib/signals-publication";
+import { LAB_REDIRECTS } from "./lib/model-lab/ia";
 
 const distDir = process.env.NEXT_DIST_DIR?.trim();
 
@@ -14,7 +15,13 @@ const nextConfig: NextConfig = {
   // While Signals are unpublished (lib/signals-publication.ts), a company's Signals
   // URLs, old and current, open its overview. Here rather than in the pages, so the
   // reader gets a real 307 before the ticker layout starts streaming.
+  // The Model Lab's old addresses (lib/model-lab/ia.ts) open their new place too.
   async redirects() {
+    return [...LAB_REDIRECTS, ...signalsRedirects()];
+  },
+};
+
+function signalsRedirects() {
     if (SIGNALS_PUBLISHED) return [];
     return [
       {
@@ -23,7 +30,6 @@ const nextConfig: NextConfig = {
         permanent: false,
       },
     ];
-  },
-};
+}
 
 export default nextConfig;

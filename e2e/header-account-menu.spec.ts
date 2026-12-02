@@ -136,8 +136,8 @@ test.describe('signed in', () => {
           for (const [label, href] of [
             ['Watchlist', '/dashboard/watchlist'],
             ['Research', '/dashboard/research'],
-            ['Alerts', '/models/alerts'],
-            ['Model Lab', '/models'],
+            ['Alerts', '/alerts'],
+            ['Model Lab', '/lab'],
           ]) {
             const tile = panel.getByRole('link', { name: label, exact: true })
             await expect(tile).toHaveAttribute('href', href)

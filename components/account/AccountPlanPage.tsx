@@ -7,6 +7,7 @@ import { stateCopy } from '@/lib/state-copy'
 import { AccountRetry, ManageBillingButton } from './AccountPlanActions'
 import styles from './Account.module.css'
 import { formatFullDay } from '@/lib/format-date'
+import { LAB_BASE } from '@/lib/model-lab/ia'
 
 /*
  * The Vesconte plan page, drawn inside the profile frame at /account/plan. The
@@ -158,13 +159,13 @@ function AllowanceRow({ allowance }: { allowance: AccountAllowance }) {
           ))}
         </div>
         <p className={styles.allowanceMeta}>
-          <span>Spent on Model Lab tests</span>
+          <span>Spent on Model Lab runs</span>
           {resets ? (
             <span>
               Period ends <time dateTime={allowance.periodEndsAt ?? undefined} className={styles.mono}>{resets}</time>
             </span>
           ) : null}
-          <Link href="/models" className={styles.inlineLink}>
+          <Link href={LAB_BASE} className={styles.inlineLink}>
             Open Model Lab
           </Link>
         </p>

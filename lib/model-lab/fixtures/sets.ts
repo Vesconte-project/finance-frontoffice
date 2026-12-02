@@ -81,7 +81,8 @@ export function buildResults(args: {
       id: variantName(i),
       values: v,
       excessPoints: round(ex, 1),
-      netReturn: round(BENCH_STATS.ret * 100 + ex, 1),
+      // Net minus excess is the benchmark's own return, to the decimal shown.
+      netReturn: round(round(BENCH_STATS.ret * 100, 1) + round(ex, 1), 1),
       sharpe: round(0.55 + ex * 0.16 + gauss(r) * 0.08, 2),
       hitRate: round(0.505 + ex * 0.004 + gauss(r) * 0.004, 3),
       series: shaped(args.seed + i * 7, ex, 1.2),
@@ -90,6 +91,11 @@ export function buildResults(args: {
       benchmarkSymbol: BENCHMARK_SYMBOL[String(v.bench)] ?? null,
       benchmarkDaysMissing: 0,
       benchmarkDaysTotal: DATES.length,
+      grossReturn: round(round(BENCH_STATS.ret * 100, 1) + round(ex, 1) + 1.2, 1),
+      costPoints: 1.2,
+      costDragPoints: 1.2,
+      returnBasis: 'price_return',
+      matchesLabelBasis: false,
       unavailable: {},
     }
   })
@@ -103,7 +109,8 @@ export function buildResults(args: {
     benchmarkSeries: BENCH,
     dates: DATES,
     unavailable: {},
-    receipt: args.receipt,
+    // One receipt is shared by several fixture sets: its counts follow the set it is attached to.
+    receipt: args.receipt ? { ...args.receipt, variants: variants.length, simulations: variants.length } : null,
     ...NOT_BUILT,
   }
 }

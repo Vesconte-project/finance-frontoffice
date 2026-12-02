@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { offersChoice } from '@/lib/choice'
 import { cn } from '@/lib/utils'
 import styles from './SegmentedControl.module.css'
 
@@ -360,6 +361,9 @@ export default function SegmentedControl<T extends string>({
     button?.focus()
     if (next !== activeIndex) button?.click()
   }
+
+  // One option is not a choice: the control does not render (design-system.md, "Navigation").
+  if (!offersChoice(options)) return null
 
   return (
     <div

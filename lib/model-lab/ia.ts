@@ -1,0 +1,101 @@
+/**
+ * The Model Lab's information architecture in one place: where the Lab lives, where
+ * alerts live, and the nouns the screens use. Every link, redirect, nav item and
+ * page title reads these. Both names were chosen on 2026-12-02 (orchestrator call on
+ * the founder's delegation, plan section 6) and stay one edit away:
+ *
+ * - `LAB_BASE`: the recommended `/lab`. `/models/*` redirects to it (next.config.ts).
+ *   Reverting to `/models` means changing this constant and renaming the
+ *   `app/(app)/lab` folder back; Next.js routes are folders, so the folder is the
+ *   one other place the base is written.
+ * - `RUN`: the recommended noun "run" for one execution of a thesis. "Test" stays a
+ *   verb on buttons only ("Test again", "Test thesis"). The composer's "Run test" button
+ *   and "Your test" summary keep the noun until the composer unit (F2.3) resumes.
+ *
+ * Alerts are a site place, not a Lab place: the inbox is `ALERTS_PATH`, reached from
+ * the account menu, and the Lab only links into it, filtered.
+ */
+
+export const LAB_BASE = '/lab'
+/** Where the Lab lived before the rename; every address under it redirects. */
+export const LEGACY_LAB_BASE = '/models'
+export const ALERTS_PATH = '/alerts'
+
+/** One execution of a thesis. Change these words here, and only here. */
+export const RUN = { one: 'run', many: 'runs', title: 'Run', titleMany: 'Runs' } as const
+
+export const runCount = (n: number): string => `${n} ${n === 1 ? RUN.one : RUN.many}`
+
+/** The labels of the Lab's one tab row (decision 8: only collections with a backend). */
+export const LAB_NAV = { theses: 'Theses', review: 'Review' } as const
+
+export const LAB_TITLE = 'Model Lab'
+
+const q = (params: Record<string, string | null | undefined>): string => {
+  const search = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) if (value) search.set(key, value)
+  const text = search.toString()
+  return text ? `?${text}` : ''
+}
+
+export const labHref = {
+  home: (): string => LAB_BASE,
+  /** The composer for a new thesis. The composer keeps its own address until its unit resumes. */
+  newThesis: (params: Readonly<{ idea?: string }> = {}): string => `${LAB_BASE}/new${q({ idea: params.idea })}`,
+  /** The composer for a new run of an existing thesis; `edit` makes a new version, `reuse` keeps a trained model. */
+  newRun: (thesisId: string, params: Readonly<{ edit?: boolean; reuse?: string }> = {}): string =>
+    `${LAB_BASE}/new${q({ thesis: thesisId, edit: params.edit ? '1' : null, reuse: params.reuse })}`,
+  thesis: (id: string, anchor?: 'runs' | 'notes' | 'schedule'): string => `${LAB_BASE}/theses/${id}${anchor ? `#${anchor}` : ''}`,
+  /** One run: its progress while it runs, its results once it has them. */
+  run: (id: string): string => `${LAB_BASE}/runs/${id}`,
+  panels: (): string => `${LAB_BASE}/panels`,
+  newPanel: (): string => `${LAB_BASE}/panels/new`,
+  panel: (id: string, anchor?: 'schedule'): string => `${LAB_BASE}/panels/${id}${anchor ? `#${anchor}` : ''}`,
+  review: (): string => `${LAB_BASE}/review`,
+} as const
+
+/** The site inbox, optionally filtered to one thesis or panel, or to what is unread. */
+export const alertsHref = (filter: Readonly<{ source?: Readonly<{ kind: 'thesis' | 'panel'; id: string }>; unread?: boolean }> = {}): string =>
+  `${ALERTS_PATH}${q({ source: filter.source ? `${filter.source.kind}:${filter.source.id}` : null, show: filter.unread ? 'unread' : null })}`
+
+/** True on every page of the Lab, whatever its base. */
+export const inLab = (path: string): boolean => path === LAB_BASE || path.startsWith(`${LAB_BASE}/`)
+
+/**
+ * Old Lab addresses and where they now open. Temporary (307) while the rename is
+ * undecided, so no browser caches an address the founder may still change. Order
+ * matters: the first match wins.
+ */
+export const LAB_REDIRECTS: readonly Readonly<{ source: string; destination: string; permanent: false }>[] = [
+  { source: `${LEGACY_LAB_BASE}/alerts`, destination: ALERTS_PATH, permanent: false },
+  { source: `${LEGACY_LAB_BASE}/tests/:id`, destination: `${LAB_BASE}/runs/:id`, permanent: false },
+  { source: `${LEGACY_LAB_BASE}/admin`, destination: `${LAB_BASE}/review`, permanent: false },
+  // Compare of theses is gone (plan section 4): runs are compared, theses are not.
+  { source: `${LEGACY_LAB_BASE}/compare`, destination: LAB_BASE, permanent: false },
+  // With the base reverted to the legacy one these two would loop, so they drop out.
+  ...((LAB_BASE as string) === LEGACY_LAB_BASE
+    ? []
+    : [
+        { source: LEGACY_LAB_BASE, destination: LAB_BASE, permanent: false as const },
+        { source: `${LEGACY_LAB_BASE}/:path*`, destination: `${LAB_BASE}/:path*`, permanent: false as const },
+      ]),
+]
+
+export type LabNavItem = Readonly<{ href: string; label: string; match: (path: string) => boolean }>
+
+/**
+ * The Lab's collections, the only items of its tab row (decision 8: only collections
+ * with a backend): Theses, and Review for admins. Panels are not a collection yet, so
+ * no item is lit on them. With fewer than two items the row does not render
+ * (`lib/choice.ts`): a reader who is not an admin sees no tab row at all.
+ */
+export function labNavItems(admin: boolean): readonly LabNavItem[] {
+  const review = labHref.review()
+  const panels = labHref.panels()
+  const theses: LabNavItem = {
+    href: labHref.home(),
+    label: LAB_NAV.theses,
+    match: (p) => (p === LAB_BASE || p.startsWith(`${LAB_BASE}/`)) && !p.startsWith(review) && !p.startsWith(panels),
+  }
+  return admin ? [theses, { href: review, label: LAB_NAV.review, match: (p) => p.startsWith(review) }] : [theses]
+}

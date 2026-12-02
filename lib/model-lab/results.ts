@@ -1,4 +1,5 @@
-import { ModelLabError, type TestResults, type Variant } from './contract'
+import { ModelLabError, type ReturnBasis, type TestResults, type Variant } from './contract'
+import { MISSING_REASON } from '../missing-value'
 
 /**
  * Test results: the check made where they enter the frontoffice, the words for
@@ -79,37 +80,52 @@ export function parseTestResults(value: unknown): TestResults {
   return value as unknown as TestResults
 }
 
-const REASONS: Readonly<Record<string, string>> = {
-  benchmark_is_cash: 'It compares with cash, and no benchmark is measured for cash.',
-  benchmark_completeness_unknown: 'This run did not record whether the benchmark had a price every day, so its line and the points against it are not shown.',
-  benchmark_days_missing: 'The benchmark had days without a price, so its line and the points against it are not shown.',
-  benchmark_series_invalid: 'The stored benchmark series could not be read or does not match the recorded total.',
-  benchmark_incomplete: 'The benchmark series is missing for at least one variant.',
-  daily_series_incomplete: 'The daily series is missing for at least one variant.',
-  variants_use_different_periods: 'The variants cover different periods, so each keeps its own dates.',
-  variants_use_different_benchmarks_or_periods: 'The variants use different benchmarks or periods, so each keeps its own.',
-  daily_series_not_exported: 'The daily series was not saved for this run.',
-  daily_series_invalid: 'The stored daily series could not be read.',
-  no_active_positions: 'No held position could be counted for this variant.',
-  symbol_summary_invalid: 'The stored per-stock summary could not be read.',
-  undefined_no_volatility: 'Every daily return was the same, so this ratio is not defined.',
-  no_activity: 'The strategy never held a position, so there is nothing to compare.',
-  test_purged: 'The test was removed after its retention period.',
-  not_recorded: 'This number was not recorded for this run.',
-  not_built: 'Not built yet.',
+/*
+ * Why a value is missing, in two parts (FV-19): a reason of one to three words for
+ * the dashed mark, and a short detail in the reader's words for its tip. The detail
+ * says what is missing, never how the platform stores it (ENG-302 asked for the two
+ * benchmark reasons; they are `benchmark_completeness_unknown` and `benchmark_series_invalid`).
+ */
+const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }>>> = {
+  benchmark_is_cash: { word: MISSING_REASON.notCalculated, detail: 'Compared with cash, which has no benchmark line.' },
+  benchmark_completeness_unknown: { word: MISSING_REASON.notKnown, detail: 'Benchmark prices are not confirmed for every day.' },
+  benchmark_days_missing: { word: MISSING_REASON.notCalculated, detail: 'The benchmark had days without a price.' },
+  benchmark_series_invalid: { word: MISSING_REASON.notKnown, detail: 'The benchmark line does not match its total.' },
+  benchmark_incomplete: { word: MISSING_REASON.notReported, detail: 'Some variants have no benchmark line.' },
+  daily_series_incomplete: { word: MISSING_REASON.notReported, detail: 'Some variants have no daily series.' },
+  variants_use_different_periods: { word: MISSING_REASON.notReported, detail: 'The variants cover different periods.' },
+  variants_use_different_benchmarks_or_periods: { word: MISSING_REASON.notReported, detail: 'The variants use different benchmarks or periods.' },
+  daily_series_not_exported: { word: MISSING_REASON.notReported, detail: 'The daily series was not kept for this run.' },
+  daily_series_invalid: { word: MISSING_REASON.notKnown, detail: 'The daily series cannot be read.' },
+  no_active_positions: { word: MISSING_REASON.notCalculated, detail: 'No held position to count.' },
+  symbol_summary_invalid: { word: MISSING_REASON.notKnown, detail: 'The per-stock summary cannot be read.' },
+  undefined_no_volatility: { word: MISSING_REASON.notCalculated, detail: 'Daily returns never moved, so the ratio has no value.' },
+  no_activity: { word: MISSING_REASON.notCalculated, detail: 'The strategy never held a position.' },
+  test_purged: { word: MISSING_REASON.notReported, detail: 'Removed after its retention period.' },
+  not_recorded: { word: MISSING_REASON.notRecorded, detail: 'Not recorded for this run.' },
+  not_built: { word: MISSING_REASON.notBuilt, detail: 'Not built yet.' },
+  test_is_a_set: { word: MISSING_REASON.notCalculated, detail: 'This run was a set of variants; none is picked here.' },
+  untested: { word: MISSING_REASON.notTested, detail: 'No run has finished yet.' },
 }
+
+const UNKNOWN = { word: MISSING_REASON.notKnown, detail: 'No reason given.' } as const
 
 type BenchmarkDays = Pick<Variant, 'benchmarkDaysMissing' | 'benchmarkDaysTotal'>
 
 /**
- * A reason code in words; `days` adds the variant's own count of missing benchmark
- * days. A code this page does not know is not shown as one.
+ * A reason code as a short detail; `days` adds the variant's own count of missing
+ * benchmark days. A code this page does not know is not shown as one.
  */
 export function reasonText(reason: string | undefined, days?: BenchmarkDays): string {
   if (reason === 'benchmark_days_missing' && days?.benchmarkDaysMissing && days.benchmarkDaysTotal) {
-    return `The benchmark had no price on ${days.benchmarkDaysMissing} of ${days.benchmarkDaysTotal} days, so its line and the points against it are not shown.`
+    return `The benchmark had no price on ${days.benchmarkDaysMissing} of ${days.benchmarkDaysTotal} days.`
   }
-  return (reason && REASONS[reason]) || 'The platform did not provide it.'
+  return ((reason && REASONS[reason]) || UNKNOWN).detail
+}
+
+/** The one to three words the dashed mark carries for a reason code (`lib/missing-value.ts`). */
+export function reasonWord(reason: string | undefined): string {
+  return ((reason && REASONS[reason]) || UNKNOWN).word
 }
 
 /** Why no line of this result has a benchmark, or null when at least one has it. */
@@ -156,4 +172,13 @@ export function chartGroups(results: TestResults, chosen: readonly Variant[], na
     }
   }
   return groups
+}
+
+/**
+ * How a return was measured, in the reader's words (finance-backend PR #133,
+ * `return_basis`). Absent, from an older response, reads as price return: the
+ * backend's own default.
+ */
+export function basisLabel(basis: ReturnBasis | null | undefined): string {
+  return basis === 'total_return' ? 'Total return' : 'Price return'
 }

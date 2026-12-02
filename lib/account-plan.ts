@@ -2,6 +2,7 @@ import 'server-only'
 import { isProAccess } from './billing'
 import { labContext } from './model-lab/context'
 import { platformAccess, type PlatformAccess } from './platform-server'
+import { LAB_BASE } from './model-lab/ia'
 
 /*
  * What a plan opens on the site, each row tied to the access feature that gates
@@ -14,7 +15,7 @@ import { platformAccess, type PlatformAccess } from './platform-server'
  */
 export const PLAN_FEATURES = [
   { key: 'research', label: 'AI research', href: '/dashboard/research', feature: 'research.ai' },
-  { key: 'lab', label: 'Model Lab tests', href: '/models', feature: 'research.ai' },
+  { key: 'lab', label: 'Model Lab runs', href: LAB_BASE, feature: 'research.ai' },
   { key: 'rankings', label: 'Picks in rank order', href: '/picks/long-term', feature: 'rankings.read' },
   { key: 'export', label: 'Spreadsheet export', href: null, feature: 'research.ai' },
 ] as const

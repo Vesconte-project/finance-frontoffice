@@ -7,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test'
  */
 
 async function open(page: Page) {
-  await page.goto('/models/new')
+  await page.goto('/lab/new')
   await expect(page.getByRole('heading', { name: 'Test a new thesis', level: 1 })).toBeVisible()
 }
 

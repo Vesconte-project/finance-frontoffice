@@ -1,28 +1,28 @@
 # Model Lab
 
-Status: built against a target contract the backend does not serve yet (`docs/api/model-lab.md`). It runs on synthetic fixtures for Preview and browser QA (`MODEL_LAB_FIXTURES=true`), and otherwise on the platform API; until the backend serves it, `/models` shows "The Model Lab is not open yet".
+Status: built against a target contract the backend does not serve yet (`docs/api/model-lab.md`). It runs on synthetic fixtures for Preview and browser QA (`MODEL_LAB_FIXTURES=true`), and otherwise on the platform API; until the backend serves it, `/lab` shows "The Model Lab is not open yet".
 
-One Model Lab for a self-directed investor, replacing the three older labs. Depth is Guided, Advanced or Lab in the same product; admins use the same product (role `admin`, permission `research.internal.run`) and also see the Lab depth and the Admin page. Platform control lives in the backoffice. Founder direction is in `docs/product/decision-register.md`.
+One Model Lab for a self-directed investor, replacing the three older labs. Depth is Guided, Advanced or Full in the same product; admins use the same product (role `admin`, permission `research.internal.run`) and also see the Full depth and the Review page. Platform control lives in the backoffice. Founder direction is in `docs/product/decision-register.md`.
 
 ## Pages
 
+Routes and names come from `lib/model-lab/ia.ts` (base `/lab`, noun "run"; both reversible). Every `/models/*` address redirects (307). There is no Lab bar (FV-29): the tab row shows only with a choice (admins: Theses · Review); New thesis and the allowance sit in the home's title row; the detail switch (Guided, Advanced, Full) sits in the header of each block it changes: Latest run, a single run's Outcome, the composer's title row, and for admins How it was calculated on a thesis and a panel. Objects are single pages with a path, never a second tab row (IA shell, 2026-12-02).
+
 | Route | What |
 |---|---|
-| `/models` | Your theses, "since you last looked" alerts, first-use explanation |
-| `/models/new` | Composer: the thesis as a sentence, stock picker (ticker index loaded once, filtered locally), rigor, settings by depth with a value line for every number, "compare several values", live quote and preflight, submit |
-| `/models/runs/[id]` | Progress, stages, cancel, failure with refund |
-| `/models/theses/[id]` | Evidence, Tests, Watching, Notes and versions, How it was calculated (Lab) |
-| `/models/tests/[id]` | Set of variants: grid by measure, slices, one-cell warning, pinned lines |
-| `/models/compare` | Two to four theses side by side |
-| `/models/panels`, `/new`, `/[id]` | Combine tested models: Today, Models and rule, Evidence, Alerts, How it was calculated (Lab) |
-| `/models/alerts` | Inbox: the server's unread count and the alerts shown from the last 30 days, with a pulse of alerts per day (hidden when there are none); a timeline by day where each alert shows its tone in the contract's words (OK, Warning, Problem), its source, its rule as the server writes it, a one-line reason and, when it has counts, dots for before and after; one card per thesis or panel with its 30-day rhythm, current checks or agreement needed, alerts in the last 7 days and weekly limit as plain counts; filters, a source filter shown as a removable chip, mark as read |
-| `/models/admin` | Models shared between admins, and candidates for production (admins only). Approval is in the backoffice |
+| `/lab` | Your theses; one link into `/alerts` for what is unread; first-use example |
+| `/lab/new` | Composer: the thesis as a sentence, stock picker (ticker index loaded once, filtered locally), rigor, settings by depth with a value line for every number, "compare several values", live quote and preflight, submit |
+| `/lab/theses/[id]` | One page: Latest run (evidence per finance-backend #129), Runs, Schedule and triggers (only when served), Notes and versions, How it was calculated (Full) |
+| `/lab/runs/[id]` | One run: progress while it runs (job id), results once it has them (test id): a set opens on its set view, a single run on its outcome and cost |
+| `/lab/panels`, `/new`, `/[id]` | Not in the tab row until served. A panel is one page: Flags today, Members and rule, Replay, Schedule and triggers, How it was calculated (Full) |
+| `/lab/review` | Admins: shared theses, then candidates. Approval is in the backoffice |
+| `/alerts` | The site inbox (account menu), `?source=thesis:{id}` or `?show=unread` to open filtered: the server's unread count and the last 30 days, a pulse per day, a timeline by day with tone in the contract's words (OK, Warning, Problem), source, rule and a one-line reason; one card per thesis or panel; filters, a removable source chip, mark as read |
 
 ## Where it lives
 
 - `lib/model-lab/`: `contract.ts` (types), `source.ts` (interface), `backend-source.ts` and `fixtures/` (two implementations), `bff.ts` + `validate.ts` (route logic), `params.ts` (settings by layer and depth), `thesis-sentence.ts`, `value-track.ts`, `mode.ts`.
-- `components/model-lab/`: composer (`Composer`, `SentenceBuilder`, `ParamEditor`, `ValueTrack`, `StockPicker`), run and results, thesis tabs, panel tabs, alerts, admin sharing and candidates.
-- `app/(app)/models/**` pages and `app/api/model-lab/[...parts]/route.ts`.
+- `components/model-lab/`: composer (`Composer`, `SentenceBuilder`, `ParamEditor`, `ValueTrack`, `StockPicker`), run and results, thesis blocks (`thesis/`), panel blocks, alerts, admin sharing and candidates.
+- `app/(app)/lab/**` and `app/(app)/alerts` pages and `app/api/model-lab/[...parts]/route.ts`.
 
 ## Behaviour to preserve
 
