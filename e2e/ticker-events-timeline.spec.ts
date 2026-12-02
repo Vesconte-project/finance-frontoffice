@@ -74,5 +74,7 @@ test('reduced motion keeps the events tab at rest', async ({ page }) => {
   await page.goto('/stocks/QAS/events')
   const actual = page.locator('[data-earnings-measure="eps"] [data-chart-variant="wide"] circle').last()
   await expect(actual).toBeAttached()
-  expect(await actual.evaluate((node) => getComputedStyle(node).animationName)).toBe('none')
+  // Read until the page settles: the route navigates its frame twice on load,
+  // and a node read during the second navigation reports an empty animation name.
+  await expect.poll(() => actual.evaluate((node) => getComputedStyle(node).animationName)).toBe('none')
 })
