@@ -20,7 +20,7 @@ const LINES: readonly Readonly<{ color: string; dash?: string }>[] = [
   { color: 'var(--text)' },
   { color: 'var(--accent)' },
   { color: 'var(--text)', dash: '6 3' },
-  { color: 'var(--accent)', dash: '1 3' },
+  { color: 'var(--accent)', dash: '2 3' },
 ]
 const BENCHMARK = { color: 'var(--line-strong)', dash: '4 3' } as const
 const CHECK_ORDER: readonly CheckKey[] = ['costs', 'periods', 'robust', 'recent', 'baseline']
@@ -108,18 +108,18 @@ function CheckRow({ cols, title, strong, findings, children }: { cols: string; t
       <span className={cn('block pb-2 text-body-sm text-content-primary lg:pb-0 lg:pt-0.5', strong ? 'font-medium' : 'font-normal')}>{title}</span>
       <div className="contents max-lg:grid max-lg:grid-cols-2 max-lg:gap-x-4 max-lg:gap-y-2 sm:max-lg:grid-cols-4">{children}</div>
       {findings ? (
-        <details className="group mt-2 lg:hidden">
+        <details className="group mt-2 lg:col-[2/-1]">
           <summary className="inline-flex min-h-6 cursor-pointer list-none items-center gap-1 text-caption text-content-secondary underline-offset-2 hover:underline [&::-webkit-details-marker]:hidden">
             <span aria-hidden="true" className="inline-block transition-transform group-open:rotate-90 motion-reduce:transition-none">›</span>
-            Show figures
+            Show findings
           </summary>
-          <ul className="mt-1.5 space-y-1.5">
-            {findings.map((f) => (f ? (
+          <ul className="mt-1.5 grid gap-x-4 gap-y-1.5 lg:grid-cols-[repeat(var(--n),minmax(0,1fr))]" style={{ ['--n' as string]: findings.length }}>
+            {findings.map((f, i) => (f ? (
               <li key={f.letter} className="flex gap-2 text-caption text-content-secondary">
                 <span className="w-4 shrink-0 font-mono font-medium text-content-primary">{f.letter}</span>
                 <span>{f.line}</span>
               </li>
-            ) : null))}
+            ) : <li key={`none-${i}`} aria-hidden="true" className="max-lg:hidden" />))}
           </ul>
         </details>
       ) : null}
@@ -127,15 +127,14 @@ function CheckRow({ cols, title, strong, findings, children }: { cols: string; t
   )
 }
 
-/** One thesis's cell in a check row: its letter (phones only), the marks, and from 64rem the finding. */
-function Cell({ index, line, children }: { index: number; line?: string; children: React.ReactNode }) {
+/** One thesis's cell in a check row: its letter (below 64rem, where no column heads show) and the marks. */
+function Cell({ index, children }: { index: number; children: React.ReactNode }) {
   return (
     <div className="flex min-w-0 items-start gap-2 lg:block">
       <span className="sr-only">{LETTERS[index]}:</span>
       <span aria-hidden="true" className="lg:hidden"><Letter index={index} /></span>
       <span className="min-w-0">
         {children}
-        {line ? <span className="mt-1 hidden text-caption text-content-secondary lg:block">{line}</span> : null}
       </span>
     </div>
   )
@@ -210,7 +209,7 @@ export default function CompareResults({ rows }: { rows: readonly CompareRow[] }
                   findings={found.some((c) => c?.line) ? found.map((c, i) => (c?.line ? { letter: LETTERS[i], index: i, line: c.line } : null)) : null}
                 >
                   {found.map((check, i) => (
-                    <Cell key={rows[i].summary.id} index={i} line={check?.line}>
+                    <Cell key={rows[i].summary.id} index={i}>
                       {check ? (
                         <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
                           <CheckMark state={check.state} />

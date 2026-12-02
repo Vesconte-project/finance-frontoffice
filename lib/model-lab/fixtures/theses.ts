@@ -27,6 +27,8 @@ export type ThesisSpec = Readonly<{
   testedDaysAgo: number
   /** List-level gaps for the `many` account: a field the summary does not carry (home unit). */
   missing?: Readonly<{ returns?: boolean; sparkline?: boolean; tested?: boolean }>
+  /** The summary's benchmark figure when the test ran on another period (home unit: two figures on one list). */
+  benchmarkFigure?: number
 }>
 
 const STATE: Readonly<Record<'ok' | 'warn' | 'bad', CheckState>> = { ok: 'holds', warn: 'partly', bad: 'fails' }
@@ -111,7 +113,7 @@ export const MANY_THESIS_SPECS: readonly ThesisSpec[] = [
   many('m-quality', 'High-quality companies with strong balance sheets outperform the market over a month', ['MSFT', 'JNJ', 'PG', 'KO', 'PEP', 'COST', 'V', 'MA', 'ADP', 'ITW', 'MMM', 'HD'], { ...S, who: 'quality', does: 'outperform', horizons: [20] }, { status: 'watching', seed: 71, ex: 2.1, checks: ['ok', 'ok', 'warn', 'ok', 'warn'], testedDaysAgo: 4 }),
   many('m-growth', 'Fast growers rise over two weeks', ['NVDA', 'AMD', 'AVGO', 'NOW'], { ...S, who: 'growth', does: 'rise', horizons: [10] }, { status: 'tested', seed: 82, ex: 6.4, checks: ['ok', 'ok', 'ok', 'ok', 'ok'], testedDaysAgo: 9 }),
   many('m-liquid', 'Heavily traded stocks fall less than the market when volatility is high, over a week, after costs and slippage on every position change', ['SPY', 'AAPL', 'TSLA', 'AMZN', 'META'], { ...S, who: 'liquid', does: 'fall-less', condition: 'volatile', horizons: [5] }, { status: 'watching', seed: 93, ex: -0.8, checks: ['warn', 'bad', 'warn', 'ok', 'bad'], testedDaysAgo: 33, fading: true }),
-  many('m-earnings', 'Companies just after earnings keep drifting the way the report pushed them', ['AAPL', 'MSFT', 'GOOGL'], { ...S, who: 'earnings', does: 'outperform', horizons: [10] }, { status: 'tested', seed: 104, ex: 0.6, checks: ['warn', 'warn', 'bad', 'warn', 'warn'], testedDaysAgo: 48 }),
+  many('m-earnings', 'Companies just after earnings keep drifting the way the report pushed them', ['AAPL', 'MSFT', 'GOOGL'], { ...S, who: 'earnings', does: 'outperform', horizons: [10] }, { benchmarkFigure: 0.061, status: 'tested', seed: 104, ex: 0.6, checks: ['warn', 'warn', 'bad', 'warn', 'warn'], testedDaysAgo: 48 }),
   many('m-calm', 'Quiet stocks rise in calm markets over a month', ['KO', 'PG', 'CL'], { ...S, who: 'lowvol', does: 'rise', condition: 'calm', horizons: [20] }, { status: 'draft', seed: 115, ex: 0, checks: ['bad', 'bad', 'bad', 'bad', 'bad'], testedDaysAgo: 0 }),
   many('m-pullback', 'Recent winners recover after a pullback within a week', ['NVDA', 'META'], { ...S, who: 'momentum', does: 'rise', condition: 'pullback', horizons: [5] }, { status: 'draft', seed: 126, ex: 0, checks: ['bad', 'bad', 'bad', 'bad', 'bad'], testedDaysAgo: 0 }),
   many('m-value-eu', 'Cheap, profitable companies outperform big tech over a month', ['SAP', 'ASML', 'NOVO'], { ...S, who: 'value', does: 'outperform', benchmark: 'big-tech', horizons: [20] }, { status: 'tested', seed: 137, ex: -4.2, checks: ['bad', 'warn', 'bad', 'bad', 'warn'], testedDaysAgo: 16, missing: { returns: true } }),
@@ -172,7 +174,7 @@ export function summaryOf(spec: ThesisSpec, sharedAt: string | null): ThesisSumm
     checksTotal: 5,
     testedAt: draft || gap.tested ? null : isoDaysAgo(spec.testedDaysAgo),
     returnAfterCosts: draft || gap.returns ? null : st.ret,
-    benchmarkReturn: draft || gap.returns ? null : BENCH_STATS.ret,
+    benchmarkReturn: draft || gap.returns ? null : spec.benchmarkFigure ?? BENCH_STATS.ret,
     sparkline: draft || gap.sparkline ? null : { thesis: downsample(b.strategy), benchmark: downsample(BENCH) },
     sharedAt,
   }

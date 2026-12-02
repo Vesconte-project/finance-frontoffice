@@ -161,15 +161,12 @@ export function PathKey({ className }: { className?: string }) {
 function ReturnsStrip({ theses, active }: { theses: readonly ThesisSummary[]; active: string | null }) {
   const done = theses.filter(tested)
   const drawn = done.filter((t) => t.returnAfterCosts !== null).sort((a, b) => (a.returnAfterCosts ?? 0) - (b.returnAfterCosts ?? 0))
-  const marks = [...new Set(drawn.map((t) => t.benchmarkReturn).filter((v): v is number => v !== null))]
+  const figures = [...new Set(drawn.map((t) => t.benchmarkReturn).filter((v): v is number => v !== null))]
   if (!drawn.length) return null
-  // Returns are only put on one axis when they share one benchmark figure: the summary
-  // names neither the period nor the benchmark, so different figures cannot be paired.
-  if (marks.length > 1) {
-    return (
-      <p className="text-caption text-content-muted">After costs <span aria-hidden="true">·</span> benchmarks differ</p>
-    )
-  }
+  // The benchmark tick is drawn only when every thesis shares one benchmark figure: the
+  // summary names neither the period nor the benchmark, so several figures cannot be
+  // paired with their dots. The dots still sit against 0%; each row keeps its own.
+  const marks = figures.length === 1 ? figures : []
   const values = [...drawn.map((t) => t.returnAfterCosts as number), ...marks, 0]
   const lo = Math.min(...values)
   const hi = Math.max(...values)
@@ -209,7 +206,7 @@ function ReturnsStrip({ theses, active }: { theses: readonly ThesisSummary[]; ac
       </div>
       <p aria-hidden="true" className="mt-1.5 flex items-center gap-4 text-caption text-content-muted">
         <span className="inline-flex items-center gap-1.5"><i className="block h-[9px] w-[9px] rounded-full bg-[var(--text)]" />Thesis</span>
-        {marks.length ? <span className="inline-flex items-center gap-1.5"><i className="block h-3 w-[2px] rounded-full bg-[var(--text-muted)]" />Benchmark</span> : null}
+        {marks.length ? <span className="inline-flex items-center gap-1.5"><i className="block h-3 w-[2px] rounded-full bg-[var(--text-muted)]" />Benchmark</span> : figures.length > 1 ? <span>Benchmark on each row</span> : null}
       </p>
     </div>
   )
@@ -339,7 +336,7 @@ export default function ThesisList({ theses, aside }: Props) {
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <div className="flex items-baseline gap-3">
               <h2 id="theses-heading" className="sr-only">Theses</h2>
-              <span className="text-caption tabular-nums text-content-muted" aria-live="polite">{shown.length} of {theses.length}</span>
+              <span className="text-caption tabular-nums text-content-muted" aria-live="polite">{shown.length} of {theses.length} theses</span>
             </div>
             <SegmentedControl options={SORTS} optionDetails={SORT_LABELS} value={sort} onChange={setSort} ariaLabel="Sort theses" />
           </div>
