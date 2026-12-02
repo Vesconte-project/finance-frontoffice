@@ -17,6 +17,8 @@ export function sharedByOthers(): SharedModel[] {
   return [
     { thesisId: fixtureId('shared:gbm-v7'), statement: 'Momentum and quality leaders beat the market over 10 days, after costs', sharedBy: 'Model review', mine: false, sharedAt: daysAgoIso(3), checksHolding: 4, checksTotal: 5, returnAfterCosts: 0.142, benchmarkReturn: 0.098 },
     { thesisId: fixtureId('shared:vol-regime-v3'), statement: 'Low-volatility stocks fall less than the market when it is falling', sharedBy: 'Research', mine: false, sharedAt: daysAgoIso(12), checksHolding: 3, checksTotal: 5, returnAfterCosts: 0.061, benchmarkReturn: 0.098 },
+    // Shared but not selected yet, so "Select as candidate" shows on the admin page (home unit).
+    { thesisId: fixtureId('shared:margin-rebound-v2'), statement: 'Cheap stocks with improving margins catch up with their sector within a quarter', sharedBy: 'Research', mine: false, sharedAt: daysAgoIso(20), checksHolding: 2, checksTotal: 5, returnAfterCosts: 0.034, benchmarkReturn: 0.098 },
   ]
 }
 

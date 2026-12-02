@@ -7,6 +7,7 @@ import type {
   WatchSettings,
 } from '../contract'
 import { describeThesis, type ThesisSentence, type WhoKey } from '../thesis-sentence'
+import { formatFullDay } from '../../format-date'
 import { BENCH, BENCH_STATS, DATES, N, SNAPSHOT, daysAgoIso, downsample, shaped, stats } from './world'
 import { fixtureId, gauss, hash, hex, rng, round } from './random'
 
@@ -24,6 +25,10 @@ export type ThesisSpec = Readonly<{
   turnover: number
   fading: boolean
   testedDaysAgo: number
+  /** List-level gaps for the `many` account: a field the summary does not carry (home unit). */
+  missing?: Readonly<{ returns?: boolean; sparkline?: boolean; tested?: boolean }>
+  /** The summary's benchmark figure when the test ran on another period (home unit: two figures on one list). */
+  benchmarkFigure?: number
 }>
 
 const STATE: Readonly<Record<'ok' | 'warn' | 'bad', CheckState>> = { ok: 'holds', warn: 'partly', bad: 'fails' }
@@ -87,6 +92,35 @@ export const THESIS_SPECS: readonly ThesisSpec[] = [
   },
 ]
 
+/* ---------- the `many` account: list-level data, home unit (2026-12-01) ---------- */
+
+const many = (
+  key: string,
+  statement: string,
+  assets: readonly string[],
+  sentence: ThesisSentence,
+  rest: Omit<ThesisSpec, 'key' | 'statement' | 'assets' | 'sentence' | 'robust' | 'turnover' | 'fading'> & Partial<Pick<ThesisSpec, 'fading'>>,
+): ThesisSpec => ({ key, statement, assets, sentence, robust: 9, turnover: 18, fading: false, ...rest })
+
+const S = { universe: 'picks', benchmark: 'market', condition: 'any', gains: [5], losses: [3] } as const
+
+/**
+ * Nine more theses for the `many` account, on top of the three above: twelve in all,
+ * with a long statement, a long stock list, two drafts never tested and two tested
+ * theses whose summary lacks its returns or its path. Synthetic; no market data.
+ */
+export const MANY_THESIS_SPECS: readonly ThesisSpec[] = [
+  many('m-quality', 'High-quality companies with strong balance sheets outperform the market over a month', ['MSFT', 'JNJ', 'PG', 'KO', 'PEP', 'COST', 'V', 'MA', 'ADP', 'ITW', 'MMM', 'HD'], { ...S, who: 'quality', does: 'outperform', horizons: [20] }, { status: 'watching', seed: 71, ex: 2.1, checks: ['ok', 'ok', 'warn', 'ok', 'warn'], testedDaysAgo: 4 }),
+  many('m-growth', 'Fast growers rise over two weeks', ['NVDA', 'AMD', 'AVGO', 'NOW'], { ...S, who: 'growth', does: 'rise', horizons: [10] }, { status: 'tested', seed: 82, ex: 6.4, checks: ['ok', 'ok', 'ok', 'ok', 'ok'], testedDaysAgo: 9 }),
+  many('m-liquid', 'Heavily traded stocks fall less than the market when volatility is high, over a week, after costs and slippage on every position change', ['SPY', 'AAPL', 'TSLA', 'AMZN', 'META'], { ...S, who: 'liquid', does: 'fall-less', condition: 'volatile', horizons: [5] }, { status: 'watching', seed: 93, ex: -0.8, checks: ['warn', 'bad', 'warn', 'ok', 'bad'], testedDaysAgo: 33, fading: true }),
+  many('m-earnings', 'Companies just after earnings keep drifting the way the report pushed them', ['AAPL', 'MSFT', 'GOOGL'], { ...S, who: 'earnings', does: 'outperform', horizons: [10] }, { benchmarkFigure: 0.061, status: 'tested', seed: 104, ex: 0.6, checks: ['warn', 'warn', 'bad', 'warn', 'warn'], testedDaysAgo: 48 }),
+  many('m-calm', 'Quiet stocks rise in calm markets over a month', ['KO', 'PG', 'CL'], { ...S, who: 'lowvol', does: 'rise', condition: 'calm', horizons: [20] }, { status: 'draft', seed: 115, ex: 0, checks: ['bad', 'bad', 'bad', 'bad', 'bad'], testedDaysAgo: 0 }),
+  many('m-pullback', 'Recent winners recover after a pullback within a week', ['NVDA', 'META'], { ...S, who: 'momentum', does: 'rise', condition: 'pullback', horizons: [5] }, { status: 'draft', seed: 126, ex: 0, checks: ['bad', 'bad', 'bad', 'bad', 'bad'], testedDaysAgo: 0 }),
+  many('m-value-eu', 'Cheap, profitable companies outperform big tech over a month', ['SAP', 'ASML', 'NOVO'], { ...S, who: 'value', does: 'outperform', benchmark: 'big-tech', horizons: [20] }, { status: 'tested', seed: 137, ex: -4.2, checks: ['bad', 'warn', 'bad', 'bad', 'warn'], testedDaysAgo: 16, missing: { returns: true } }),
+  many('m-falling', 'Quiet stocks fall less than the market when it is falling, over two weeks', ['KO', 'PG', 'JNJ', 'PEP', 'WMT'], { ...S, who: 'lowvol', does: 'fall-less', condition: 'falling', horizons: [10] }, { status: 'watching', seed: 148, ex: 3.0, checks: ['ok', 'ok', 'ok', 'warn', 'ok'], testedDaysAgo: 3, missing: { sparkline: true } }),
+  many('m-winners-big', 'Recent winners outperform the rest of my list over two weeks', ['AAPL', 'MSFT', 'NVDA', 'GOOGL', 'AMZN', 'META', 'TSLA', 'AVGO'], { ...S, who: 'momentum', does: 'outperform', benchmark: 'peers', horizons: [10] }, { status: 'tested', seed: 159, ex: 1.2, checks: ['ok', 'warn', 'warn', 'bad', 'ok'], testedDaysAgo: 62, missing: { tested: true } }),
+]
+
 export function specId(key: string): string {
   return fixtureId(`thesis:${key}`)
 }
@@ -127,18 +161,21 @@ function build(spec: ThesisSpec): Built {
 export function summaryOf(spec: ThesisSpec, sharedAt: string | null): ThesisSummary {
   const b = build(spec)
   const st = stats(b.strategy)
+  // A draft was never tested: no date, no returns, no path, no check holding.
+  const draft = spec.status === 'draft'
+  const gap = spec.missing ?? {}
   return {
     id: specId(spec.key),
     statement: spec.statement,
     sentence: spec.sentence,
     assets: spec.assets,
     status: spec.status,
-    checksHolding: b.holding,
+    checksHolding: draft ? 0 : b.holding,
     checksTotal: 5,
-    testedAt: isoDaysAgo(spec.testedDaysAgo),
-    returnAfterCosts: st.ret,
-    benchmarkReturn: BENCH_STATS.ret,
-    sparkline: { thesis: downsample(b.strategy), benchmark: downsample(BENCH) },
+    testedAt: draft || gap.tested ? null : isoDaysAgo(spec.testedDaysAgo),
+    returnAfterCosts: draft || gap.returns ? null : st.ret,
+    benchmarkReturn: draft || gap.returns ? null : spec.benchmarkFigure ?? BENCH_STATS.ret,
+    sparkline: draft || gap.sparkline ? null : { thesis: downsample(b.strategy), benchmark: downsample(BENCH) },
     sharedAt,
   }
 }
@@ -163,17 +200,17 @@ export function evidenceOf(spec: ThesisSpec, admin: boolean, watch: WatchSetting
       case 'robust':
         return {
           line: s === 'ok' ? `Stayed ahead in ${spec.robust} of 20 slightly different setups.` : s === 'warn' ? `Stayed ahead in ${spec.robust} of 20 slightly different setups, so the result leans on the exact settings.` : `Only ${spec.robust} of 20 slightly different setups stayed ahead. The result looks fragile.`,
-          why: 'We nudge thresholds, dates and the asset list and re-run. A real effect does not disappear when you breathe on it.',
+          why: 'Thresholds, dates and the stock list are nudged and the test runs again. A real effect survives small changes.',
         }
       case 'recent':
         return {
           line: s === 'ok' ? 'The last three months look like the rest of the year.' : s === 'warn' ? 'The last three months were weaker than the full period.' : 'The last three months were clearly worse than the rest of the year.',
-          why: 'We compare the latest quarter with everything before it. A fading edge is the usual way a good idea stops working.',
+          why: 'The latest quarter is compared with everything before it. A fading edge is the usual way a good idea stops working.',
         }
       default:
         return {
           line: s === 'ok' ? `It finished ${b.baselineGap} points ahead of simply ${RULE[who]}.` : s === 'warn' ? `About level with simply ${RULE[who]} (${b.baselineGap >= 0 ? '+' : ''}${b.baselineGap} points).` : `Simply ${RULE[who]} did better, by ${Math.abs(b.baselineGap)} points.`,
-          why: 'A model has to earn its place. We also test the plain rule behind your idea, with no learning at all. If the plain rule does as well, you do not need the model.',
+          why: 'The plain rule behind the idea is tested too, with no learning. If it does as well, the model adds nothing.',
         }
     }
   }
@@ -207,7 +244,7 @@ export function evidenceOf(spec: ThesisSpec, admin: boolean, watch: WatchSetting
   const sdIc = 0.11 + rng(spec.seed + 6)() * 0.05
   return {
     thesisId: specId(spec.key),
-    asOf: isoDaysAgo(stale ?? 0),
+    asOf: stale ? isoDaysAgo(stale) : `${DATES[N - 1]}T21:00:00.000Z`,
     snapshot: SNAPSHOT,
     staleDays: stale,
     coverage: { used: spec.assets.length - left.length, total: spec.assets.length, left },
@@ -219,10 +256,10 @@ export function evidenceOf(spec: ThesisSpec, admin: boolean, watch: WatchSetting
     },
     contributions,
     limits: [
-      { key: 'period', state: 'known', title: 'Test period', text: `Prices from ${DATES[0]} to ${DATES[N - 1]}, data snapshot ${SNAPSHOT.id}.` },
+      { key: 'period', state: 'known', title: 'Test period', text: `Prices from ${formatFullDay(DATES[0])} to ${formatFullDay(DATES[N - 1])}, data snapshot ${SNAPSHOT.id}.` },
       { key: 'coverage', state: left.length ? 'partly' : 'known', title: 'Coverage', text: left.length ? `${spec.assets.length - left.length} of ${spec.assets.length} stocks had prices for the whole period. ${left.join(' and ')} had gaps and were left out.` : `${spec.assets.length} of ${spec.assets.length} stocks had prices for the whole period.` },
       { key: 'pit', state: priceOnly ? 'known' : 'partly', title: 'Known on the day (point in time)', text: priceOnly ? 'This test uses prices only, which are dated to the day they traded.' : 'Prices are dated to the day they traded. For company figures, the date each one became public is not verified for every company, so some may have been used earlier than anyone could have known them.' },
-      { key: 'survivors', state: 'unknown', title: 'Companies that disappeared', text: 'We cannot yet say whether companies that were delisted or acquired are in the universe. If they are missing, past results can look better than they were.' },
+      { key: 'survivors', state: 'unknown', title: 'Companies that disappeared', text: 'Delisted and acquired companies may be missing from the stock list. If so, past results look better than they were.' },
       { key: 'unseen', state: 'known', title: 'Tested on unseen data', text: '8 test periods. Each was tested only on data the model had not seen.' },
       { key: 'costs', state: 'known', title: 'Costs', text: '5 bps of costs and 2 bps of slippage on every position change, the same for every stock.' },
       { key: 'benchmark', state: 'partly', title: 'Benchmark', text: 'SPY, in US dollars. A stock listed in another currency is compared in its own returns.' },

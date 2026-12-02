@@ -34,7 +34,7 @@ import { libraryModels, memberFor, memberKeyOfRun, initialPanels, panelAlerts, p
 import { CREDIT_UNIT, quoteDraft } from './quote'
 import { buildResults, expired, resultsId, seedFor, withGaps, withUnprovenBenchmark, withoutBenchmarkSeries } from './sets'
 import { initialCandidates, lineageOf, pipelineOf, readinessChecks, sharedByOthers } from './admin'
-import { DEFAULT_WATCH, THESIS_SPECS, evidenceOf, specId, summaryOf, testId, type ThesisSpec } from './theses'
+import { DEFAULT_WATCH, MANY_THESIS_SPECS, THESIS_SPECS, evidenceOf, specId, summaryOf, testId, type ThesisSpec } from './theses'
 import { fixtureId, hash, rng } from './random'
 import { fixtureAlerts, type AlertsScenario } from './alerts'
 import { daysAgoIso } from './world'
@@ -43,7 +43,8 @@ import { thesisDetailVariant, thesisEvidenceVariant, type ThesisDetailScenario }
 export type FixtureState = Readonly<{
   role: Role
   plan: Plan
-  account: 'full' | 'empty'
+  /** `many`: twelve theses, with long names, drafts and missing values (home unit). */
+  account: 'full' | 'many' | 'empty'
   credits: 'plenty' | 'low'
   /** thesis unit: `fail-kept` fails without a refund, `queued` never starts, `stalls` stops answering after the page loads. */
   run: 'ok' | 'fail' | 'fail-kept' | 'queued' | 'stalls'
@@ -61,7 +62,7 @@ export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pr
 const CHOICES = {
   role: ['investor', 'admin'],
   plan: ['pro', 'free'],
-  account: ['full', 'empty'],
+  account: ['full', 'many', 'empty'],
   credits: ['plenty', 'low'],
   run: ['ok', 'fail', 'fail-kept', 'queued', 'stalls'],
   data: ['fresh', 'partial', 'stale'],
@@ -219,7 +220,8 @@ export class FixtureSource implements ModelLabSource {
   }
 
   private spec(id: string): ThesisSpec {
-    const spec = this.world.specs.find((s) => specId(s.key) === id)
+    // The extra theses of the `many` account resolve too, so every row of that list opens.
+    const spec = this.world.specs.find((s) => specId(s.key) === id) ?? MANY_THESIS_SPECS.find((s) => specId(s.key) === id)
     if (!spec) throw new ModelLabError('not-found')
     return spec
   }
@@ -232,7 +234,8 @@ export class FixtureSource implements ModelLabSource {
     return {
       role: this.state.role,
       plan: this.state.plan,
-      quota: { kind: this.isAdmin() ? 'budget' : 'credits', unit: CREDIT_UNIT, remaining: round1(this.remaining()), limit: 100, periodEndsAt: '2026-11-03T00:00:00.000Z' },
+      // The period ends 22 days from today, so the frame always reads a future renewal.
+      quota: { kind: this.isAdmin() ? 'budget' : 'credits', unit: CREDIT_UNIT, remaining: round1(this.remaining()), limit: 100, periodEndsAt: daysAgoIso(-22, 0) },
       unreadAlerts: await this.unreadAlerts(),
       premiumDeletedAt: this.state.plan === 'free' ? '2027-01-12T00:00:00.000Z' : null,
     }
@@ -240,7 +243,8 @@ export class FixtureSource implements ModelLabSource {
 
   async listTheses(): Promise<readonly ThesisSummary[]> {
     if (this.state.account === 'empty') return []
-    return this.world.specs.map((s) => summaryOf(s, this.sharedAt(specId(s.key))))
+    const specs = this.state.account === 'many' ? [...this.world.specs, ...MANY_THESIS_SPECS] : this.world.specs
+    return specs.map((s) => summaryOf(s, this.sharedAt(specId(s.key))))
   }
 
   async getThesis(id: string): Promise<ThesisDetail> {
@@ -515,6 +519,8 @@ export class FixtureSource implements ModelLabSource {
 
   async adminShared(): Promise<readonly SharedModel[]> {
     this.requireAdmin()
+    // An empty fixture account: nothing shared by anyone, no candidates.
+    if (this.state.account === 'empty') return []
     const mine = this.world.specs.flatMap((spec): SharedModel[] => {
       const at = this.world.shared.get(specId(spec.key))
       if (!at) return []
@@ -526,11 +532,14 @@ export class FixtureSource implements ModelLabSource {
 
   async adminCandidates(): Promise<readonly Candidate[]> {
     this.requireAdmin()
+    if (this.state.account === 'empty') return []
     return this.world.candidates
   }
 
   async selectCandidate(thesisId: string): Promise<Candidate> {
     this.requireAdmin()
+    // States → Run → fail also fails the select, to show its dialog (home unit).
+    if (this.state.run === 'fail') throw new ModelLabError('upstream')
     const earlier = this.world.candidates.find((c) => c.thesisId === thesisId)
     if (earlier) return earlier
     const own = this.world.specs.find((s) => specId(s.key) === thesisId)

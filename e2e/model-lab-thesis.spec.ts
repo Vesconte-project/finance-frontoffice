@@ -29,7 +29,7 @@ async function preview(page: Page, state: string, depth = 'advanced') {
 
 async function openThesis(page: Page, name: RegExp, tab?: string) {
   await page.goto('/models')
-  await page.getByRole('region', { name: 'Theses you follow' }).getByRole('link', { name }).first().click()
+  await page.getByRole('region', { name: 'Theses', exact: true }).getByRole('link', { name }).first().click()
   await expect(page.getByRole('navigation', { name: 'Thesis sections' })).toBeVisible()
   if (tab) await page.getByRole('navigation', { name: 'Thesis sections' }).getByRole('link', { name: tab, exact: true }).click()
 }

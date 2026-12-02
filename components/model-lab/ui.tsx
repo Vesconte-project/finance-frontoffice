@@ -97,8 +97,18 @@ export function PastDataNote({ className }: { className?: string }) {
   return <p className={cn('text-caption text-content-muted', className)} data-past-data-note="">{PAST_DATA_NOTE}</p>
 }
 
-export const pct = (x: number, digits = 1) => `${x >= 0 ? '+' : ''}${(x * 100).toFixed(digits)}%`
-export const signed = (x: number, digits = 1) => `${x >= 0 ? '+' : ''}${x.toFixed(digits)}`
+const MINUS = '\u2212'
+
+/** A signed percentage from a fraction, `+12.3%` or `−4.2%`, with the true minus sign. */
+export const pct = (x: number, digits = 1) => {
+  const text = (Math.abs(x) * 100).toFixed(digits)
+  return `${x < 0 && Number(text) !== 0 ? MINUS : '+'}${text}%`
+}
+/** A signed number, `+1.5` or `−0.8`, with the true minus sign. */
+export const signed = (x: number, digits = 1) => {
+  const text = Math.abs(x).toFixed(digits)
+  return `${x < 0 && Number(text) !== 0 ? MINUS : '+'}${text}`
+}
 
 export function formatDate(iso: string): string {
   return formatFullDay(iso) ?? iso

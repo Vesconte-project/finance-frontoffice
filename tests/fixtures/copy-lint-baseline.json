@@ -3,19 +3,15 @@
     "components/stocks/valuation/PriceAssumesChapter.tsx": 2
   },
   "button-over-3-words": {
-    "app/(app)/models/page.tsx": 2,
     "components/atlas/AtlasBrowse.tsx": 1,
     "components/atlas/AtlasExplorer.tsx": 1,
     "components/atlas/AtlasHelp.tsx": 1,
     "components/atlas/AtlasMapInfo.tsx": 1,
     "components/atlas/CompanyAtlasPlace.tsx": 1,
-    "components/model-lab/FirstUse.tsx": 1,
     "components/research/NativeComparison.tsx": 1,
     "components/stocks/financials/SalesFlowChapter.tsx": 1
   },
-  "internal-language": {
-    "app/(app)/models/compare/page.tsx": 1
-  },
+  "internal-language": {},
   "page-title-over-4-words": {
     "app/(app)/dashboard/research/synthetic/page.tsx": 1,
     "app/(auth)/layout.tsx": 1,
@@ -28,7 +24,6 @@
     "components/marketing/HomeStoryPlots.tsx": 1
   },
   "sentence-over-20-words": {
-    "app/(app)/models/page.tsx": 2,
     "components/atlas/AtlasExplorer.tsx": 1,
     "components/calendar/CalendarLanding.tsx": 1,
     "components/marketing/AboutPage.tsx": 2,
@@ -43,7 +38,6 @@
   },
   "state-outside-catalog": {
     "app/(app)/markets/network/page.tsx": 2,
-    "app/(app)/models/layout.tsx": 1,
     "components/WatchlistButton.tsx": 2,
     "components/atlas/AtlasExplorer.tsx": 3,
     "components/atlas/AtlasLayers.tsx": 1,
@@ -57,7 +51,6 @@
     "components/charts/TemporalLineChart.tsx": 1,
     "components/marketing/HomeBoard.tsx": 1,
     "components/marketing/HomeMarketChanges.tsx": 2,
-    "components/model-lab/FirstUse.tsx": 1,
     "components/model-lab/StockPicker.tsx": 2,
     "components/research/NativeComparison.tsx": 2,
     "components/research/RunAuditEvidence.tsx": 1,
