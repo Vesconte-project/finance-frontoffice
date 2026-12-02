@@ -11,7 +11,8 @@ const ADMIN_DEPTHS = [...STANDARD_DEPTHS, 'lab'] as const
 const DEPTH_DETAILS: Record<Depth, { label: string; title: string }> = {
   guided: { label: 'Guided', title: 'The sentence and the essentials' },
   advanced: { label: 'Advanced', title: 'Every rule and trading assumption' },
-  lab: { label: 'Lab', title: 'The full engine, for admins' },
+  // "Full", not "Lab": the section is the Model Lab (IA 2.4). The cookie value stays `lab`.
+  lab: { label: 'Full', title: 'The full engine, for admins' },
 }
 
 export default function DepthSwitch({ depth, lab }: { depth: Depth; lab: boolean }) {

@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Check, Minus, X } from 'lucide-react'
+import { Check, Minus, X } from 'lucide-react'
 import { buttonClass } from '@/components/ui/Button'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { cn } from '@/lib/utils'
@@ -12,15 +12,17 @@ import { labFetch } from '@/lib/model-lab/client'
 import RetryDialog from '@/components/model-lab/thesis/RetryDialog'
 import { CONTACT_EMAIL } from '@/components/marketing/site-config'
 import type { StateId } from '@/lib/state-copy'
+import { RUN, labHref } from '@/lib/model-lab/ia'
+import LabPath from './LabPath'
 
 const POLL_MS = 2000
 const TERMINAL: ReadonlySet<Run['state']> = new Set(['completed', 'failed', 'cancelled'])
 const HEADINGS: Readonly<Record<Run['state'], string>> = {
   queued: 'Waiting to start',
-  running: 'Running your test',
-  completed: 'Your test is ready',
-  failed: 'Test stopped',
-  cancelled: 'Test cancelled',
+  running: `${RUN.title} in progress`,
+  completed: `${RUN.title} finished`,
+  failed: `${RUN.title} stopped`,
+  cancelled: `${RUN.title} cancelled`,
 }
 
 type StageState = 'done' | 'now' | 'waiting' | 'failed' | 'stopped' | 'skipped' | 'later'
@@ -106,8 +108,8 @@ export default function RunProgress({ initial }: { initial: Run }) {
     }
   }
 
-  const changeHref = run.thesisId ? `/models/new?thesis=${run.thesisId}` : '/models/new'
-  const thesisHref = run.thesisId ? `/models/theses/${run.thesisId}` : null
+  const changeHref = run.thesisId ? labHref.newRun(run.thesisId) : labHref.newThesis()
+  const thesisHref = run.thesisId ? labHref.thesis(run.thesisId) : null
   const outcome: StateId | null =
     run.state === 'failed' ? (run.failure?.refunded === false ? 'lab.run.failed-kept' : 'lab.run.failed') : run.state === 'cancelled' ? 'lab.run.cancelled' : null
   const stageOf = (index: number): StageState => {
@@ -126,17 +128,14 @@ export default function RunProgress({ initial }: { initial: Run }) {
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      <Link href="/models" className="inline-flex min-h-6 items-center gap-1.5 text-label-sm text-content-secondary hover:text-content-primary">
-        <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5" />
-        All theses
-      </Link>
+      <LabPath steps={[...(thesisHref ? [{ label: run.statement, href: thesisHref }] : []), { label: RUN.title }]} />
       <header className="space-y-2">
         <h1 ref={headingRef} tabIndex={-1} className="text-page-title text-content-primary focus:outline-none">{HEADINGS[run.state]}</h1>
         <p className="font-[var(--font-display)] text-lg leading-snug text-content-primary">{run.statement}</p>
         <dl className="flex flex-wrap gap-x-8 gap-y-2 pt-1 text-caption">
-          <div><dt className="text-content-muted">Test</dt><dd className="text-content-primary">{run.isSet ? (run.receipt ? `Set of ${run.receipt.variants} variants` : 'Set of variants') : 'Single test'}</dd></div>
+          <div><dt className="text-content-muted">{RUN.title}</dt><dd className="text-content-primary">{run.isSet ? (run.receipt ? `Set of ${run.receipt.variants} variants` : 'Set of variants') : `Single ${RUN.one}`}</dd></div>
           <div><dt className="text-content-muted">Cost</dt><dd className="font-mono text-content-primary">{amount(run.cost, run.unit)}</dd></div>
-          <div><dt className="text-content-muted">Model</dt><dd className="text-content-primary">{run.reused ? 'Reused from an earlier test' : 'Trained for this test'}</dd></div>
+          <div><dt className="text-content-muted">Model</dt><dd className="text-content-primary">{run.reused ? `Reused from an earlier ${RUN.one}` : `Trained for this ${RUN.one}`}</dd></div>
         </dl>
       </header>
 
@@ -149,7 +148,7 @@ export default function RunProgress({ initial }: { initial: Run }) {
             <>
               <Link href={changeHref} className={buttonClass()}>{copy.primary}</Link>
               {outcome === 'lab.run.failed-kept' && copy.secondary ? (
-                <a href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(`Model Lab test ${id}`)}`} className={buttonClass({ variant: 'secondary' })}>{copy.secondary}</a>
+                <a href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(`Model Lab run ${id}`)}`} className={buttonClass({ variant: 'secondary' })}>{copy.secondary}</a>
               ) : thesisHref && copy.secondary ? <Link href={thesisHref} className={buttonClass({ variant: 'secondary' })}>{copy.secondary}</Link> : null}
             </>
           )}
@@ -158,8 +157,9 @@ export default function RunProgress({ initial }: { initial: Run }) {
 
       {run.state === 'completed' ? (
         <div className="flex flex-wrap gap-2">
-          {run.isSet && run.resultTestId ? <Link href={`/models/tests/${run.resultTestId}`} className={buttonClass()}>Compare the variants</Link> : null}
-          {thesisHref ? <Link href={thesisHref} className={buttonClass({ variant: run.isSet && run.resultTestId ? 'secondary' : 'primary' })}>See the evidence</Link> : null}
+          {/* Single runs open their results too (finance-backend PR #129); a set opens on its set view. */}
+          {run.resultTestId ? <Link href={labHref.run(run.resultTestId)} className={buttonClass()} data-open-results="">{run.isSet ? 'Compare the variants' : 'Open results'}</Link> : null}
+          {thesisHref ? <Link href={thesisHref} className={buttonClass({ variant: run.resultTestId ? 'secondary' : 'primary' })}>Open thesis</Link> : null}
         </div>
       ) : null}
 
@@ -170,7 +170,7 @@ export default function RunProgress({ initial }: { initial: Run }) {
         </div>
         <div
           role="progressbar"
-          aria-label="Test progress"
+          aria-label={`${RUN.title} progress`}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={progress}
@@ -209,7 +209,7 @@ export default function RunProgress({ initial }: { initial: Run }) {
       {!ended ? (
         <div className="flex flex-wrap gap-2">
           <button ref={cancelRef} type="button" onClick={cancel} aria-disabled={cancelling || undefined} className={cn(buttonClass({ variant: 'secondary' }), 'aria-disabled:opacity-50')}>
-            {cancelling ? 'Cancelling…' : 'Cancel test'}
+            {cancelling ? 'Cancelling…' : `Cancel ${RUN.one}`}
           </button>
         </div>
       ) : null}

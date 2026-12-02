@@ -5,8 +5,9 @@ import MissingValue from '@/components/ui/MissingValue'
 import type { ModelLabError, TestResults } from '@/lib/model-lab/contract'
 import { reasonText, reasonWord } from '@/lib/model-lab/results'
 import Problem from './Problem'
+import { labHref } from '@/lib/model-lab/ia'
 
-const BACK = { href: '/models', label: 'All theses' } as const
+const BACK = { href: labHref.home(), label: 'All theses' } as const
 
 /** Retention removed the results: the settings that were tested stay beside the state. */
 export function ExpiredResults({ results }: { results: TestResults }) {
@@ -16,8 +17,8 @@ export function ExpiredResults({ results }: { results: TestResults }) {
         id="lab.results.expired"
         actions={(copy) => (
           <>
-            <Link href={`/models/new?thesis=${results.thesisId}`} className={buttonClass()}>{copy.primary}</Link>
-            <Link href={`/models/theses/${results.thesisId}`} className={buttonClass({ variant: 'secondary' })}>{copy.secondary}</Link>
+            <Link href={labHref.newRun(results.thesisId)} className={buttonClass()}>{copy.primary}</Link>
+            <Link href={labHref.thesis(results.thesisId)} className={buttonClass({ variant: 'secondary' })}>{copy.secondary}</Link>
           </>
         )}
       />

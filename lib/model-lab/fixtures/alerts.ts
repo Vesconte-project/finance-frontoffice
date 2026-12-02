@@ -8,7 +8,7 @@ import { daysAgoIso } from './world'
  *
  * They are drawn from the fixture world itself, so an alert never contradicts the
  * page it opens: a panel's alerts of today are the rows its Today tab marks as
- * changed, and a thesis's latest checks change ends on the count its summary shows.
+ * changed, and a thesis's alerts name what moved in its re-tests, never a check count.
  *
  * - `some`: about ten alerts over two weeks, the default.
  * - `many`: two months of a busy inbox. The panel fires up to its weekly limit, with
@@ -74,11 +74,12 @@ function checksMove(t: Sources['theses'][number], key: string, before: number, a
     sourceId: t.id,
     tone: weaker ? 'warn' : 'ok',
     at: daysAgoIso(days, hour),
-    title: `Checks that hold: ${before} to ${after} of ${t.checksTotal}`,
-    why: weaker ? 'The last three months were weaker than the full period.' : 'The costs check holds again with the newest prices.',
+    // A thesis alert names what moved, never a count of checks (checks are not built; IA 3.3).
+    title: weaker ? 'Behind the benchmark in the latest re-test' : 'Ahead of the benchmark again',
+    why: weaker ? 'The last three months were weaker than the full period.' : 'Ahead again with the newest prices, after costs.',
     rule: `${cadence} re-test · alert on ${weaker ? 'weaker' : 'better'} evidence`,
-    before: { count: before, of: t.checksTotal },
-    after: { count: after, of: t.checksTotal },
+    before: null,
+    after: null,
   }
 }
 

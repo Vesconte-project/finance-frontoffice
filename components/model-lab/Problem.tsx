@@ -4,6 +4,7 @@ import PromptPanel from '@/components/ui/PromptPanel'
 import RetryButton from '@/components/ui/RetryButton'
 import type { ModelLabError, ModelLabErrorCode } from '@/lib/model-lab/contract'
 import { stateCopy, type StateId } from '@/lib/state-copy'
+import { labHref } from '@/lib/model-lab/ia'
 
 /** Codes a second try can change; the others offer a way on instead. */
 const RETRY: ReadonlySet<ModelLabErrorCode> = new Set(['upstream', 'unavailable', 'rate-limited', 'conflict'])
@@ -58,7 +59,7 @@ export default function LabErrorPrompt({
     actions = (
       <>
         <Link href={WAY_ON.unauthenticated!} className={buttonClass({ size })}>{copy.primary}</Link>
-        <Link href="/sign-up?redirect_url=%2Fmodels" className={buttonClass({ variant: 'ghost', size })}>{copy.secondary}</Link>
+        <Link href={`/sign-up?redirect_url=${encodeURIComponent(labHref.home())}`} className={buttonClass({ variant: 'ghost', size })}>{copy.secondary}</Link>
       </>
     )
   } else if (back && error.code !== 'quota') {
@@ -66,7 +67,7 @@ export default function LabErrorPrompt({
   } else {
     actions = (
       <>
-        <Link href={WAY_ON[error.code] ?? '/models'} className={buttonClass({ size })}>{copy.primary}</Link>
+        <Link href={WAY_ON[error.code] ?? labHref.home()} className={buttonClass({ size })}>{copy.primary}</Link>
         {back ? <Link href={back.href} className={buttonClass({ variant: 'ghost', size })}>{back.label}</Link> : null}
       </>
     )

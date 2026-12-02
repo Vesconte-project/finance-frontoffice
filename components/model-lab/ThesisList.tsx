@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Eye, FlaskConical, PencilLine, type LucideIcon } from 'lucide-react'
+import { CalendarClock, FlaskConical, PencilLine, type LucideIcon } from 'lucide-react'
 import MissingValue from '@/components/ui/MissingValue'
 import PromptPanel from '@/components/ui/PromptPanel'
 import SegmentedControl from '@/components/ui/SegmentedControl'
@@ -13,21 +13,20 @@ import { MISSING_REASON } from '@/lib/missing-value'
 import { stateCopy } from '@/lib/state-copy'
 import { cn } from '@/lib/utils'
 import Sparkline from './Sparkline'
-import { CountDots } from './alerts/marks'
 import { pct } from './ui'
+import { labHref } from '@/lib/model-lab/ia'
 
-type Sort = 'newest' | 'checks' | 'return'
-const SORTS: readonly Sort[] = ['newest', 'checks', 'return']
-const SORT_LABELS = { newest: { label: 'Newest', title: 'Most recently tested first' }, checks: { label: 'Checks', title: 'Most checks holding first' }, return: { label: 'Return', title: 'Highest return after costs first' } } as const
+type Sort = 'newest' | 'return'
+const SORTS: readonly Sort[] = ['newest', 'return']
+const SORT_LABELS = { newest: { label: 'Newest', title: 'Most recently tested first' }, return: { label: 'Return', title: 'Highest return after costs first' } } as const
 
 export const STATUS: Readonly<Record<ThesisStatus, { label: string; plural: string; Icon: LucideIcon }>> = {
-  watching: { label: 'Watching', plural: 'Watching', Icon: Eye },
+  // The platform serves draft and tested only; a re-test schedule is its own field (IA 2.4).
+  watching: { label: 'Scheduled', plural: 'Scheduled', Icon: CalendarClock },
   tested: { label: 'Tested', plural: 'Tested', Icon: FlaskConical },
   draft: { label: 'Draft', plural: 'Drafts', Icon: PencilLine },
 }
 const STATUS_ORDER: readonly ThesisStatus[] = ['watching', 'tested', 'draft']
-/** Squares drawn per column before the rest is written as a count. */
-const STACK = 8
 const STOCKS_SHOWN = 6
 
 const tested = (t: ThesisSummary) => t.status !== 'draft'
@@ -36,7 +35,6 @@ const time = (iso: string | null) => (iso ? Date.parse(iso) || 0 : 0)
 function sortTheses(list: readonly ThesisSummary[], sort: Sort): ThesisSummary[] {
   const copy = [...list]
   if (sort === 'newest') return copy.sort((a, b) => time(b.testedAt) - time(a.testedAt))
-  if (sort === 'checks') return copy.sort((a, b) => Number(tested(b)) - Number(tested(a)) || b.checksHolding / (b.checksTotal || 1) - a.checksHolding / (a.checksTotal || 1))
   return copy.sort((a, b) => (b.returnAfterCosts ?? -Infinity) - (a.returnAfterCosts ?? -Infinity))
 }
 
@@ -45,7 +43,7 @@ function Return({ value }: { value: number }) {
   return <span className={cn('font-mono tabular-nums', value > 0 ? 'text-[var(--up-ink,var(--up))]' : value < 0 ? 'text-[var(--down)]' : 'text-content-primary')}>{pct(value)}</span>
 }
 
-/** One thesis: what it says and on which stocks, how its checks hold, its path and its return after costs. */
+/** One thesis: what it says and on which stocks, its path and its return after costs. Checks are not built: no count. */
 export function ThesisRow({ thesis: t, href, example = false, className }: { thesis: ThesisSummary; href?: string; example?: boolean; className?: string }) {
   const status = STATUS[t.status]
   const day = formatDay(t.testedAt)
@@ -79,10 +77,7 @@ export function ThesisRow({ thesis: t, href, example = false, className }: { the
         ) : null}
       </div>
       {tested(t) ? (
-        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 md:contents">
-          <div className="md:justify-self-start">
-            <CountDots before={null} after={{ count: t.checksHolding, of: t.checksTotal }} noun="checks hold" />
-          </div>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 md:contents">
           <div className="min-w-0 md:justify-self-center">
             {t.sparkline ? (
               <Sparkline thesis={t.sparkline.thesis} benchmark={t.sparkline.benchmark} width={128} height={34} label="Path after costs against the benchmark" className="max-w-full" />
@@ -106,14 +101,14 @@ export function ThesisRow({ thesis: t, href, example = false, className }: { the
           </div>
         </div>
       ) : (
-        <div className="md:col-span-3 md:justify-self-start">
-          <MissingValue variant="label" reason="Not tested" subject="Checks and returns" />
+        <div className="md:col-span-2 md:justify-self-start">
+          <MissingValue variant="label" reason={MISSING_REASON.notTested} subject="Returns" />
         </div>
       )}
     </>
   )
   const frame = cn(
-    'grid gap-x-5 gap-y-3 rounded-md border bg-[var(--surface)] px-4 py-3.5 md:grid-cols-[minmax(0,1fr)_6.5rem_8rem_6.5rem] md:items-center',
+    'grid gap-x-5 gap-y-3 rounded-md border bg-[var(--surface)] px-4 py-3.5 md:grid-cols-[minmax(0,1fr)_8rem_6.5rem] md:items-center',
     example ? 'border-dashed border-[var(--line-strong)]' : 'border-[var(--line)]',
     className
   )
@@ -128,9 +123,8 @@ export function ThesisRow({ thesis: t, href, example = false, className }: { the
 /** The column heads over the rows on wide screens, with the path's key. */
 export function RowHeads() {
   return (
-    <div aria-hidden="true" className="hidden gap-x-5 px-4 text-caption text-content-muted md:grid md:grid-cols-[minmax(0,1fr)_6.5rem_8rem_6.5rem]">
+    <div aria-hidden="true" className="hidden gap-x-5 px-4 text-caption text-content-muted md:grid md:grid-cols-[minmax(0,1fr)_8rem_6.5rem]">
       <span>Thesis</span>
-      <span>Checks hold</span>
       <span className="justify-self-center">Path vs benchmark</span>
       <span className="justify-self-end">After costs</span>
     </div>
@@ -213,60 +207,26 @@ function ReturnsStrip({ theses, active }: { theses: readonly ThesisSummary[]; ac
 }
 
 /**
- * Every thesis by how many of its checks hold: one square per tested thesis, in a
- * column per count. A column is also a filter. Drafts are not drawn: they hold no
- * check yet.
+ * Checks, once for the whole list: the platform has no check engine yet, so no row
+ * carries a count (FV-06: a measure no row has is one line, not a column of marks).
  */
-function ChecksStrip({ theses, active, onToggle }: { theses: readonly ThesisSummary[]; active: number | null; onToggle: (count: number) => void }) {
-  const done = theses.filter(tested)
-  const total = Math.max(5, ...done.map((t) => t.checksTotal))
-  const columns = Array.from({ length: total + 1 }, (_, count) => done.filter((t) => t.checksHolding === count).length)
-  // At least four squares high, so a short list still reads as a chart.
-  const tallest = Math.min(STACK, Math.max(4, ...columns))
+function ChecksNotBuilt() {
   return (
     <div className="min-w-0 shrink-0">
-      <p id="checks-strip" className="text-caption text-content-muted">Checks hold <span className="font-mono">0–{total}</span></p>
-      <div role="group" aria-labelledby="checks-strip" className="mt-2 flex items-end gap-1 sm:gap-1.5">
-        {columns.map((n, count) => {
-          const pressed = active === count
-          const shown = Math.min(n, STACK)
-          return (
-            <button
-              key={count}
-              type="button"
-              aria-pressed={pressed}
-              aria-label={`${count} of ${total} checks hold: ${n} ${n === 1 ? 'thesis' : 'theses'}`}
-              disabled={n === 0 && !pressed}
-              onClick={() => onToggle(count)}
-              className={cn(
-                'flex w-6 cursor-pointer flex-col items-center gap-1 rounded-[4px] border px-0.5 pt-1.5 pb-1 sm:w-8 focus-visible:outline-2 focus-visible:outline-[var(--accent)] disabled:cursor-default',
-                pressed ? 'border-[var(--accent)]' : 'border-transparent hover:border-[var(--line-strong)]',
-                active !== null && !pressed && 'opacity-45'
-              )}
-            >
-              <span aria-hidden="true" className="flex flex-col-reverse items-center gap-[3px]" style={{ height: `${tallest * 13}px` }}>
-                {Array.from({ length: shown }, (_, i) => <i key={i} className="block h-[10px] w-[10px] rounded-[1.5px] bg-[var(--text)] forced-colors:bg-[CanvasText]" />)}
-                {shown === 0 ? <i className="block h-px w-3 bg-[var(--line-strong)]" /> : null}
-              </span>
-              {n > STACK ? <span aria-hidden="true" className="font-mono text-[10px] leading-none text-content-muted">+{n - STACK}</span> : null}
-              <span aria-hidden="true" className="border-t border-[var(--line-strong)] pt-1 font-mono text-[11px] leading-none tabular-nums text-content-secondary">{count}</span>
-            </button>
-          )
-        })}
-      </div>
+      <p className="text-caption text-content-muted">Checks</p>
+      <p className="mt-2"><MissingValue variant="label" reason={MISSING_REASON.notBuilt} subject="Checks" /></p>
     </div>
   )
 }
 
 type Props = {
   theses: readonly ThesisSummary[]
-  /** What changed since the reader last looked: the alerts feed, or its failed state. */
+  /** A filtered link into the site inbox, or its failed state. Alerts are listed only at /alerts. */
   aside?: ReactNode
 }
 
 export default function ThesisList({ theses, aside }: Props) {
   const [q, setQ] = useState('')
-  const [checks, setChecks] = useState<number | null>(null)
   const [status, setStatus] = useState<ThesisStatus | null>(null)
   const [sort, setSort] = useState<Sort>('newest')
   // The row under the pointer or focus lights its dot on the after-costs strip.
@@ -279,16 +239,14 @@ export default function ThesisList({ theses, aside }: Props) {
     const needle = q.trim().toLowerCase()
     const kept = theses.filter((t) =>
       (status === null || t.status === status) &&
-      (checks === null || (tested(t) && t.checksHolding === checks)) &&
       (!needle || `${t.statement} ${t.assets.join(' ')}`.toLowerCase().includes(needle))
     )
     return sortTheses(kept, sort)
-  }, [theses, q, checks, status, sort])
-  const filtered = q.trim() !== '' || checks !== null || status !== null
+  }, [theses, q, status, sort])
+  const filtered = q.trim() !== '' || status !== null
 
   function clear() {
     setQ('')
-    setChecks(null)
     setStatus(null)
     searchRef.current?.focus()
   }
@@ -298,11 +256,11 @@ export default function ThesisList({ theses, aside }: Props) {
   return (
     <div className="space-y-6">
       <section aria-label="All your theses" className="flex flex-wrap items-end gap-x-4 gap-y-5 rounded-md border border-[var(--line)] bg-[var(--surface)] p-4 sm:gap-x-10 sm:p-5 lg:grid lg:grid-cols-[auto_minmax(0,1fr)_auto]">
-        <ChecksStrip theses={theses} active={checks} onToggle={(n) => setChecks((c) => (c === n ? null : n))} />
+        <ChecksNotBuilt />
         <div className="shrink-0 lg:order-3">
           <p id="status-group" className="text-caption text-content-muted">Status</p>
           <div role="group" aria-labelledby="status-group" className="mt-2 flex flex-col gap-1">
-            {STATUS_ORDER.map((s) => {
+            {STATUS_ORDER.filter((s) => s !== 'watching' || counts[s] > 0).map((s) => {
               const { plural, Icon } = STATUS[s]
               const pressed = status === s
               return (
@@ -371,7 +329,7 @@ export default function ThesisList({ theses, aside }: Props) {
               <ul id={listId} className="space-y-2">
                 {shown.map((t) => (
                   <li key={t.id} onMouseEnter={() => setHovered(t.id)} onMouseLeave={() => setHovered(null)} onFocus={() => setHovered(t.id)} onBlur={() => setHovered(null)}>
-                    <ThesisRow thesis={t} href={`/models/theses/${t.id}`} />
+                    <ThesisRow thesis={t} href={labHref.thesis(t.id)} />
                   </li>
                 ))}
               </ul>

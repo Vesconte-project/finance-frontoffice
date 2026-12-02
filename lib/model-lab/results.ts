@@ -1,4 +1,4 @@
-import { ModelLabError, type TestResults, type Variant } from './contract'
+import { ModelLabError, type ReturnBasis, type TestResults, type Variant } from './contract'
 import { MISSING_REASON } from '../missing-value'
 
 /**
@@ -103,7 +103,9 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   no_activity: { word: MISSING_REASON.notCalculated, detail: 'The strategy never held a position.' },
   test_purged: { word: MISSING_REASON.notReported, detail: 'Removed after its retention period.' },
   not_recorded: { word: MISSING_REASON.notRecorded, detail: 'Not recorded for this run.' },
-  not_built: { word: MISSING_REASON.notCalculated, detail: 'Not built yet.' },
+  not_built: { word: MISSING_REASON.notBuilt, detail: 'Not built yet.' },
+  test_is_a_set: { word: MISSING_REASON.notCalculated, detail: 'This run was a set of variants; none is picked here.' },
+  untested: { word: MISSING_REASON.notTested, detail: 'No run has finished yet.' },
 }
 
 const UNKNOWN = { word: MISSING_REASON.notKnown, detail: 'No reason given.' } as const
@@ -170,4 +172,13 @@ export function chartGroups(results: TestResults, chosen: readonly Variant[], na
     }
   }
   return groups
+}
+
+/**
+ * How a return was measured, in the reader's words. The platform records the basis
+ * per run but does not serve it yet; absent reads as price, because every run today
+ * reads the `close` column (finance-backend `run_facts.benchmark_type`).
+ */
+export function basisLabel(basis: ReturnBasis | null | undefined): string {
+  return basis === 'total_return' ? 'Total return' : 'Price return'
 }

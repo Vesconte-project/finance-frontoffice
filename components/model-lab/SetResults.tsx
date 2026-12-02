@@ -13,6 +13,7 @@ import { benchmarkName, chartGroups, noBenchmarkAtAll, reasonText, reasonWord, t
 import EquityChart, { type ChartItem } from './EquityChart'
 import { Term } from './Glossary'
 import { Section } from './ui'
+import { labHref } from '@/lib/model-lab/ia'
 
 const MINUS = '−'
 const sign = (n: number) => (n > 0 ? '+' : n < 0 ? MINUS : '')
@@ -218,7 +219,7 @@ export default function SetResults({ results }: { results: TestResults }) {
       </p>
 
       <div className="flex flex-wrap gap-2">
-        <Link href="/models/panels/new" className={buttonClass({ variant: 'secondary' })}>Build a panel</Link>
+        <Link href={labHref.newPanel()} className={buttonClass({ variant: 'secondary' })}>Build a panel</Link>
       </div>
       <p className="text-caption text-content-muted">This shows what happened in past data. It is not a forecast and it is not investment advice.</p>
     </div>

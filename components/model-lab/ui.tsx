@@ -1,5 +1,5 @@
 import { Check, Minus, X } from 'lucide-react'
-import type { CheckState, LimitState } from '@/lib/model-lab/contract'
+import type { CheckState } from '@/lib/model-lab/contract'
 import { cn } from '@/lib/utils'
 import { formatFullDay } from '@/lib/format-date'
 import alertStyles from './alerts/alerts.module.css'
@@ -27,13 +27,6 @@ export function CheckMark({ state, size = 'md', className }: { state: CheckState
 
 export function checkLabel(state: CheckState): string {
   return CHECK_LABEL[state]
-}
-
-/** What a test can support: known as a tick, partly as a dash, not established as an empty dashed ring. */
-export function LimitMark({ state, size = 'md', className }: { state: LimitState; size?: 'sm' | 'md'; className?: string }) {
-  if (state === 'known') return <CheckMark state="holds" size={size} className={className} />
-  if (state === 'partly') return <CheckMark state="partly" size={size} className={className} />
-  return <span role="img" aria-label="Not established" data-tone="ok" data-size={size} data-limit="unknown" className={cn(alertStyles.tone, '!border-dashed', className)} />
 }
 
 /** A plain label. It never carries a verdict, only a fact such as a count. */

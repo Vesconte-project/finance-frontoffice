@@ -1,13 +1,5 @@
-import type {
-  CheckKey,
-  CheckState,
-  EvidenceCheck,
-  ThesisEvidence,
-  ThesisSummary,
-  WatchSettings,
-} from '../contract'
-import { describeThesis, type ThesisSentence, type WhoKey } from '../thesis-sentence'
-import { formatFullDay } from '../../format-date'
+import type { TestResults, TestSummary, ThesisEvidence, ThesisSummary, WatchSettings } from '../contract'
+import { describeThesis, type ThesisSentence } from '../thesis-sentence'
 import { BENCH, BENCH_STATS, DATES, N, SNAPSHOT, daysAgoIso, downsample, shaped, stats } from './world'
 import { fixtureId, gauss, hash, hex, rng, round } from './random'
 
@@ -31,21 +23,6 @@ export type ThesisSpec = Readonly<{
   benchmarkFigure?: number
 }>
 
-const STATE: Readonly<Record<'ok' | 'warn' | 'bad', CheckState>> = { ok: 'holds', warn: 'partly', bad: 'fails' }
-
-const RULE: Readonly<Record<WhoKey, string>> = {
-  momentum: 'buying the 20% of stocks with the strongest recent returns',
-  lowvol: 'buying the 20% that swing the least',
-  value: 'buying the 20% that are cheapest and profitable',
-  quality: 'buying the 20% with the strongest balance sheets',
-  growth: 'buying the 20% that are growing fastest',
-  liquid: 'buying the 20% that trade the heaviest volume',
-  earnings: 'buying right after every report',
-}
-
-const pct = (x: number, digits = 1) => `${x >= 0 ? '+' : ''}${(x * 100).toFixed(digits)}%`
-
-const MONTHS = ['Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Now']
 
 export const THESIS_SPECS: readonly ThesisSpec[] = [
   {
@@ -53,7 +30,7 @@ export const THESIS_SPECS: readonly ThesisSpec[] = [
     sentence: { who: 'momentum', universe: 'picks', does: 'outperform', benchmark: 'market', condition: 'any', horizons: [10], gains: [5], losses: [3] },
     statement: 'Recent strong performers among my quality stocks keep outperforming over two weeks',
     assets: ['AAPL', 'MSFT', 'NVDA', 'COST', 'V', 'LLY'],
-    status: 'watching',
+    status: 'tested',
     seed: 21,
     ex: 3.4,
     checks: ['ok', 'warn', 'warn', 'warn', 'warn'],
@@ -67,7 +44,7 @@ export const THESIS_SPECS: readonly ThesisSpec[] = [
     sentence: { who: 'lowvol', universe: 'picks', does: 'fall-less', benchmark: 'market', condition: 'any', horizons: [20], gains: [5], losses: [3] },
     statement: 'Quiet, low-volatility stocks hold up better when the market falls, over a month',
     assets: ['KO', 'PG', 'JNJ', 'PEP'],
-    status: 'watching',
+    status: 'tested',
     seed: 33,
     ex: 5.1,
     checks: ['ok', 'ok', 'ok', 'warn', 'ok'],
@@ -110,14 +87,14 @@ const S = { universe: 'picks', benchmark: 'market', condition: 'any', gains: [5]
  * theses whose summary lacks its returns or its path. Synthetic; no market data.
  */
 export const MANY_THESIS_SPECS: readonly ThesisSpec[] = [
-  many('m-quality', 'High-quality companies with strong balance sheets outperform the market over a month', ['MSFT', 'JNJ', 'PG', 'KO', 'PEP', 'COST', 'V', 'MA', 'ADP', 'ITW', 'MMM', 'HD'], { ...S, who: 'quality', does: 'outperform', horizons: [20] }, { status: 'watching', seed: 71, ex: 2.1, checks: ['ok', 'ok', 'warn', 'ok', 'warn'], testedDaysAgo: 4 }),
+  many('m-quality', 'High-quality companies with strong balance sheets outperform the market over a month', ['MSFT', 'JNJ', 'PG', 'KO', 'PEP', 'COST', 'V', 'MA', 'ADP', 'ITW', 'MMM', 'HD'], { ...S, who: 'quality', does: 'outperform', horizons: [20] }, { status: 'tested', seed: 71, ex: 2.1, checks: ['ok', 'ok', 'warn', 'ok', 'warn'], testedDaysAgo: 4 }),
   many('m-growth', 'Fast growers rise over two weeks', ['NVDA', 'AMD', 'AVGO', 'NOW'], { ...S, who: 'growth', does: 'rise', horizons: [10] }, { status: 'tested', seed: 82, ex: 6.4, checks: ['ok', 'ok', 'ok', 'ok', 'ok'], testedDaysAgo: 9 }),
-  many('m-liquid', 'Heavily traded stocks fall less than the market when volatility is high, over a week, after costs and slippage on every position change', ['SPY', 'AAPL', 'TSLA', 'AMZN', 'META'], { ...S, who: 'liquid', does: 'fall-less', condition: 'volatile', horizons: [5] }, { status: 'watching', seed: 93, ex: -0.8, checks: ['warn', 'bad', 'warn', 'ok', 'bad'], testedDaysAgo: 33, fading: true }),
+  many('m-liquid', 'Heavily traded stocks fall less than the market when volatility is high, over a week, after costs and slippage on every position change', ['SPY', 'AAPL', 'TSLA', 'AMZN', 'META'], { ...S, who: 'liquid', does: 'fall-less', condition: 'volatile', horizons: [5] }, { status: 'tested', seed: 93, ex: -0.8, checks: ['warn', 'bad', 'warn', 'ok', 'bad'], testedDaysAgo: 33, fading: true }),
   many('m-earnings', 'Companies just after earnings keep drifting the way the report pushed them', ['AAPL', 'MSFT', 'GOOGL'], { ...S, who: 'earnings', does: 'outperform', horizons: [10] }, { benchmarkFigure: 0.061, status: 'tested', seed: 104, ex: 0.6, checks: ['warn', 'warn', 'bad', 'warn', 'warn'], testedDaysAgo: 48 }),
   many('m-calm', 'Quiet stocks rise in calm markets over a month', ['KO', 'PG', 'CL'], { ...S, who: 'lowvol', does: 'rise', condition: 'calm', horizons: [20] }, { status: 'draft', seed: 115, ex: 0, checks: ['bad', 'bad', 'bad', 'bad', 'bad'], testedDaysAgo: 0 }),
   many('m-pullback', 'Recent winners recover after a pullback within a week', ['NVDA', 'META'], { ...S, who: 'momentum', does: 'rise', condition: 'pullback', horizons: [5] }, { status: 'draft', seed: 126, ex: 0, checks: ['bad', 'bad', 'bad', 'bad', 'bad'], testedDaysAgo: 0 }),
   many('m-value-eu', 'Cheap, profitable companies outperform big tech over a month', ['SAP', 'ASML', 'NOVO'], { ...S, who: 'value', does: 'outperform', benchmark: 'big-tech', horizons: [20] }, { status: 'tested', seed: 137, ex: -4.2, checks: ['bad', 'warn', 'bad', 'bad', 'warn'], testedDaysAgo: 16, missing: { returns: true } }),
-  many('m-falling', 'Quiet stocks fall less than the market when it is falling, over two weeks', ['KO', 'PG', 'JNJ', 'PEP', 'WMT'], { ...S, who: 'lowvol', does: 'fall-less', condition: 'falling', horizons: [10] }, { status: 'watching', seed: 148, ex: 3.0, checks: ['ok', 'ok', 'ok', 'warn', 'ok'], testedDaysAgo: 3, missing: { sparkline: true } }),
+  many('m-falling', 'Quiet stocks fall less than the market when it is falling, over two weeks', ['KO', 'PG', 'JNJ', 'PEP', 'WMT'], { ...S, who: 'lowvol', does: 'fall-less', condition: 'falling', horizons: [10] }, { status: 'tested', seed: 148, ex: 3.0, checks: ['ok', 'ok', 'ok', 'warn', 'ok'], testedDaysAgo: 3, missing: { sparkline: true } }),
   many('m-winners-big', 'Recent winners outperform the rest of my list over two weeks', ['AAPL', 'MSFT', 'NVDA', 'GOOGL', 'AMZN', 'META', 'TSLA', 'AVGO'], { ...S, who: 'momentum', does: 'outperform', benchmark: 'peers', horizons: [10] }, { status: 'tested', seed: 159, ex: 1.2, checks: ['ok', 'warn', 'warn', 'bad', 'ok'], testedDaysAgo: 62, missing: { tested: true } }),
 ]
 
@@ -170,8 +147,10 @@ export function summaryOf(spec: ThesisSpec, sharedAt: string | null): ThesisSumm
     sentence: spec.sentence,
     assets: spec.assets,
     status: spec.status,
-    checksHolding: draft ? 0 : b.holding,
-    checksTotal: 5,
+    // The platform has no check engine yet: 0 and 0 with `unavailable.checks`, never a score.
+    checksHolding: 0,
+    checksTotal: 0,
+    unavailable: { checks: 'not_built' },
     testedAt: draft || gap.tested ? null : isoDaysAgo(spec.testedDaysAgo),
     returnAfterCosts: draft || gap.returns ? null : st.ret,
     benchmarkReturn: draft || gap.returns ? null : spec.benchmarkFigure ?? BENCH_STATS.ret,
@@ -182,101 +161,83 @@ export function summaryOf(spec: ThesisSpec, sharedAt: string | null): ThesisSumm
 
 export const DEFAULT_WATCH: WatchSettings = { retest: 'monthly', alertOnWeaker: true, alertOnBetter: false, email: true, inApp: true }
 
-export function evidenceOf(spec: ThesisSpec, admin: boolean, watch: WatchSettings, stale: number | null, partial: boolean): ThesisEvidence {
-  const b = build(spec)
-  const st = stats(b.strategy)
-  const who = spec.sentence.who
-  const wins = b.periods.filter((p) => p > 0).length
-  const lines = (key: CheckKey): { line: string; why: string } => {
-    const s = spec.checks[['costs', 'periods', 'robust', 'recent', 'baseline'].indexOf(key)]
-    switch (key) {
-      case 'costs':
-        return {
-          line: s === 'ok' ? `After 5 bps of costs and 2 bps of slippage it returned ${pct(st.ret)}, against ${pct(BENCH_STATS.ret)} for the benchmark.` : s === 'warn' ? `After costs it returned ${pct(st.ret)}, roughly level with the benchmark at ${pct(BENCH_STATS.ret)}.` : `Costs take it behind the benchmark: ${pct(st.ret)} against ${pct(BENCH_STATS.ret)}.`,
-          why: `Costs are charged on every position change. This idea trades about ${spec.turnover} times a year, so the cost drag is ${(spec.turnover * 0.07).toFixed(1)} points.`,
-        }
-      case 'periods':
-        return { line: `Ahead of the benchmark in ${wins} of 8 separate test periods.`, why: 'Each period was tested only on data the model had not seen yet. Bars show how far ahead or behind it finished.' }
-      case 'robust':
-        return {
-          line: s === 'ok' ? `Stayed ahead in ${spec.robust} of 20 slightly different setups.` : s === 'warn' ? `Stayed ahead in ${spec.robust} of 20 slightly different setups, so the result leans on the exact settings.` : `Only ${spec.robust} of 20 slightly different setups stayed ahead. The result looks fragile.`,
-          why: 'Thresholds, dates and the stock list are nudged and the test runs again. A real effect survives small changes.',
-        }
-      case 'recent':
-        return {
-          line: s === 'ok' ? 'The last three months look like the rest of the year.' : s === 'warn' ? 'The last three months were weaker than the full period.' : 'The last three months were clearly worse than the rest of the year.',
-          why: 'The latest quarter is compared with everything before it. A fading edge is the usual way a good idea stops working.',
-        }
-      default:
-        return {
-          line: s === 'ok' ? `It finished ${b.baselineGap} points ahead of simply ${RULE[who]}.` : s === 'warn' ? `About level with simply ${RULE[who]} (${b.baselineGap >= 0 ? '+' : ''}${b.baselineGap} points).` : `Simply ${RULE[who]} did better, by ${Math.abs(b.baselineGap)} points.`,
-          why: 'The plain rule behind the idea is tested too, with no learning. If it does as well, the model adds nothing.',
-        }
-    }
-  }
-  const TITLES: Readonly<Record<CheckKey, string>> = {
-    costs: 'Still ahead after costs',
-    periods: 'Works in different periods',
-    robust: 'Survives small changes',
-    recent: 'Still working recently',
-    baseline: 'Better than the obvious rule',
-  }
-  const keys: readonly CheckKey[] = ['costs', 'periods', 'robust', 'recent', 'baseline']
-  const checks: EvidenceCheck[] = keys.map((key, i) => ({
-    key,
-    title: TITLES[key],
-    state: STATE[spec.checks[i]],
-    ...lines(key),
-    ...(key === 'periods' ? { periods: b.periods } : {}),
-  }))
-
-  const r = rng(spec.seed + 99)
-  const rows = spec.assets.map((ticker) => ({ ticker, share: 0.3 + r(), hitRate: round(0.5 + (r() - 0.35) * 0.14, 3), signals: 20 + Math.floor(r() * 30) }))
-  const total = rows.reduce((a, x) => a + x.share, 0)
-  const contributions = rows.map((x) => ({ ...x, share: x.share / total })).sort((a, z) => z.share - a.share)
-
-  const prev = b.history[4]
-  const moved: CheckKey | null = b.holding === prev ? null : spec.fading ? 'recent' : keys[spec.checks.findIndex((c) => c !== 'ok')] ?? 'costs'
-
-  const priceOnly = who === 'momentum' || who === 'lowvol'
-  const left = partial ? spec.assets.slice(-2) : []
-  const ic = round(0.004 + rng(spec.seed + 5)() * 0.05 + spec.ex / 800, 3)
-  const sdIc = 0.11 + rng(spec.seed + 6)() * 0.05
-  return {
+/**
+ * A thesis's evidence the way the platform builds it (finance-backend PR #129): the
+ * owner's latest completed test, never a variant picked from a set. `latest` is that
+ * test's summary and `results` its stored results, when the fixture world has them.
+ */
+export function evidenceOf(
+  spec: ThesisSpec,
+  latest: TestSummary | undefined,
+  results: TestResults | undefined,
+  opts: Readonly<{ stale: number | null; partial: boolean }>,
+): ThesisEvidence {
+  const base = {
     thesisId: specId(spec.key),
-    asOf: stale ? isoDaysAgo(stale) : `${DATES[N - 1]}T21:00:00.000Z`,
-    snapshot: SNAPSHOT,
-    staleDays: stale,
-    coverage: { used: spec.assets.length - left.length, total: spec.assets.length, left },
-    checks,
-    change: { previousHolding: prev, currentHolding: b.holding, movedCheck: moved, asOf: isoDaysAgo(0) },
+    staleDays: null,
+    checks: [],
+    change: null,
+    limits: [],
+    ordering: null,
+    history: [],
+    watch: null,
+    fading: null,
+  } as const
+  const notBuilt = { checks: 'not_built', change: 'not_built', limits: 'not_built', history: 'not_built', watch: 'not_built', fading: 'not_built', ordering: 'not_built' }
+  if (!latest) {
+    return { ...base, status: 'untested', testId: null, variantId: null, asOf: null, snapshot: null, coverage: null, performance: null, contributions: [], unavailable: { ...notBuilt, performance: 'untested' } }
+  }
+  if (latest.status === 'expired' || results?.status === 'expired') {
+    return { ...base, status: 'expired', testId: latest.id, variantId: null, asOf: latest.at, snapshot: null, coverage: null, performance: null, contributions: [], unavailable: { ...notBuilt, performance: 'test_purged' } }
+  }
+  const snapshot = { datasetSha256: `${SNAPSHOT.hash}${hex(hash(spec.key)).slice(0, 52)}`, cutoff: DATES[N - 1], compilationContextSha256: hex(hash(`${spec.key}:context`)) }
+  const left = opts.partial ? spec.assets.slice(-2) : []
+  const coverage = { used: spec.assets.length - left.length, total: spec.assets.length, left }
+  const asOf = opts.stale ? isoDaysAgo(opts.stale) : `${DATES[N - 1]}T21:00:00.000Z`
+  if (latest.kind === 'set' || (results && results.variants.length > 1)) {
+    return { ...base, status: 'available', staleDays: opts.stale, testId: latest.id, variantId: null, asOf, snapshot, coverage, performance: null, contributions: [], unavailable: { ...notBuilt, performance: 'test_is_a_set' } }
+  }
+  const v = results?.variants[0]
+  const series = v?.series ?? null
+  const fall = series ? stats(series).dd * 100 : null
+  const r = rng(spec.seed + 99)
+  // Signed shares: a loss-maker stays negative and the magnitudes add up to 1.
+  const raw = spec.assets.map((ticker, i) => ({ ticker, points: round((r() - (i % 3 === 2 ? 0.75 : 0.25)) * 4, 2), hitRate: round(0.5 + (r() - 0.35) * 0.14, 3), heldDays: 80 + Math.floor(r() * 160) }))
+  const magnitude = raw.reduce((a, x) => a + Math.abs(x.points), 0) || 1
+  const contributions = raw
+    .map((x) => ({ ticker: x.ticker, contributionPoints: x.points, share: round(x.points / magnitude, 4), hitRate: x.hitRate, heldDays: x.heldDays, signals: null }))
+    .sort((a, z) => z.contributionPoints - a.contributionPoints)
+  const net = v?.netReturn ?? null
+  const excess = v?.excessPoints ?? null
+  return {
+    ...base,
+    status: 'available',
+    staleDays: opts.stale,
+    testId: latest.id,
+    variantId: v?.id ?? 'v001',
+    asOf,
+    snapshot,
+    coverage,
     performance: {
-      series: { dates: DATES, thesis: b.strategy, baseline: b.baseline, benchmark: BENCH },
-      stats: { returnAfterCosts: st.ret, worstFall: st.dd, sharpe: st.sharpe, benchmarkReturn: BENCH_STATS.ret },
+      series: { dates: series ? DATES : null, thesis: series, baseline: null, benchmark: series ? BENCH : null },
+      stats: {
+        returnAfterCosts: net,
+        worstFall: fall === null ? null : round(fall, 1),
+        sharpe: v?.sharpe ?? null,
+        benchmarkReturn: net !== null && excess !== null ? round(net - excess, 1) : null,
+        excessPoints: excess,
+        hitRate: v?.hitRate ?? null,
+        grossReturn: net === null ? null : round(net + spec.turnover * 0.07, 1),
+        costPoints: round(spec.turnover * 0.07, 1),
+        costDragPoints: round(spec.turnover * 0.07, 1),
+      },
+      benchmarkSymbol: v?.benchmarkSymbol ?? 'SPY',
+      benchmarkDaysMissing: v?.benchmarkDaysMissing ?? null,
+      benchmarkDaysTotal: v?.benchmarkDaysTotal ?? null,
+      unavailable: { baseline: 'not_built' },
     },
     contributions,
-    limits: [
-      { key: 'period', state: 'known', title: 'Test period', text: `Prices from ${formatFullDay(DATES[0])} to ${formatFullDay(DATES[N - 1])}, data snapshot ${SNAPSHOT.id}.` },
-      { key: 'coverage', state: left.length ? 'partly' : 'known', title: 'Coverage', text: left.length ? `${spec.assets.length - left.length} of ${spec.assets.length} stocks had prices for the whole period. ${left.join(' and ')} had gaps and were left out.` : `${spec.assets.length} of ${spec.assets.length} stocks had prices for the whole period.` },
-      { key: 'pit', state: priceOnly ? 'known' : 'partly', title: 'Known on the day (point in time)', text: priceOnly ? 'This test uses prices only, which are dated to the day they traded.' : 'Prices are dated to the day they traded. For company figures, the date each one became public is not verified for every company, so some may have been used earlier than anyone could have known them.' },
-      { key: 'survivors', state: 'unknown', title: 'Companies that disappeared', text: 'Delisted and acquired companies may be missing from the stock list. If so, past results look better than they were.' },
-      { key: 'unseen', state: 'known', title: 'Tested on unseen data', text: '8 test periods. Each was tested only on data the model had not seen.' },
-      { key: 'costs', state: 'known', title: 'Costs', text: '5 bps of costs and 2 bps of slippage on every position change, the same for every stock.' },
-      { key: 'benchmark', state: 'partly', title: 'Benchmark', text: 'SPY, in US dollars. A stock listed in another currency is compared in its own returns.' },
-    ],
-    ordering: admin
-      ? {
-          rankIc: ic,
-          rankIcStability: round(ic / sdIc, 2),
-          topMinusBottomBps: Math.round(spec.ex * 18 + rng(spec.seed + 7)() * 40),
-          positivePeriods: Math.max(0, Math.min(8, Math.round(4 + spec.ex * 0.7 + (rng(spec.seed + 8)() - 0.5) * 3))),
-          periods: 8,
-          permutationP: round(Math.max(0.002, Math.min(0.9, Math.exp(-(ic / sdIc) * 3.2) * (0.6 + rng(spec.seed + 9)() * 0.8))), 3),
-        }
-      : null,
-    history: b.history.map((holding, i) => ({ label: MONTHS[i], holding })),
-    watch,
-    fading: spec.fading,
+    unavailable: notBuilt,
   }
 }
 

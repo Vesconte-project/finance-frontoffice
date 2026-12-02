@@ -127,7 +127,7 @@ export const STATE_COPY = {
     title: 'Alerts weren’t marked read',
     description: 'They stay unread.',
     primary: 'Try again',
-    where: '/models/alerts: Mark read or Mark all read, when it fails',
+    where: '/alerts: Mark read or Mark all read, when it fails',
   },
 
   // Page: the whole route has nothing to show this reader.
@@ -199,7 +199,7 @@ export const STATE_COPY = {
     statusLabel: 'Error',
     title: 'Alerts didn’t load',
     primary: 'Try again',
-    where: '/models/alerts, when the inbox cannot be read',
+    where: '/alerts, when the inbox cannot be read',
   },
   'alerts.unpublished': {
     status: 'empty',
@@ -207,7 +207,7 @@ export const STATE_COPY = {
     statusLabel: 'Being built',
     title: 'Alerts aren’t open yet',
     primary: 'Open theses',
-    where: '/models/alerts: the timeline column, when the inbox is not served (404); watched theses and panels show beside it as quiet sources',
+    where: '/alerts: the timeline column, when the inbox is not served (404); watched theses and panels show beside it as quiet sources',
   },
   'alerts.new': {
     status: 'empty',
@@ -217,7 +217,7 @@ export const STATE_COPY = {
     title: 'No alerts yet',
     description: 'Watch a tested thesis to hear when its evidence moves.',
     primary: 'Test a thesis',
-    where: '/models/alerts, on an account with no theses and no panels',
+    where: '/alerts, on an account with no theses and no panels',
   },
 
   // Inline: one block failed or is gated; the rest of the page works.
@@ -306,7 +306,7 @@ export const STATE_COPY = {
     title: 'No panels yet',
     description: 'Combine tested theses into one panel.',
     primary: 'Build a panel',
-    where: '/models/panels with no panel',
+    where: '/lab/panels with no panel',
   },
   'company.failed': {
     status: 'error',
@@ -479,7 +479,7 @@ export const STATE_COPY = {
     title: 'No alerts yet',
     description: 'They arrive when a thesis or panel you watch changes.',
     primary: 'Open theses',
-    where: '/models/alerts: the timeline, when the inbox is empty',
+    where: '/alerts: the timeline, when the inbox is empty',
   },
   'alerts.filtered': {
     status: 'empty',
@@ -487,7 +487,7 @@ export const STATE_COPY = {
     statusLabel: 'Empty',
     title: 'No alerts match',
     primary: 'Clear filters',
-    where: '/models/alerts: the timeline, when the filters leave nothing',
+    where: '/alerts: the timeline, when the filters leave nothing',
   },
 
   // ---------- Model Lab · home unit (lab.*) ----------
@@ -503,7 +503,7 @@ export const STATE_COPY = {
     statusLabel: 'Being built',
     title: 'Model Lab isn’t open yet',
     primary: 'Open watchlist',
-    where: '/models/** (the Lab frame), when the Model Lab is not served: platform off, or the viewer answers 404',
+    where: '/lab/** (the Lab frame), when the Model Lab is not served: platform off, or the viewer answers 404',
   },
 
   // Every failed Model Lab read, by error code (components/model-lab/Problem.tsx).
@@ -518,7 +518,7 @@ export const STATE_COPY = {
     primary: 'Sign in',
     secondary: 'Create account',
     note: 'No card, no trial.',
-    where: '/models/**, signed out (401)',
+    where: '/lab/**, signed out (401)',
   },
   'lab.error.forbidden': {
     status: 'error',
@@ -527,7 +527,7 @@ export const STATE_COPY = {
     statusLabel: 'No access',
     title: 'Not open to your account',
     primary: 'Open theses',
-    where: '/models/**: a page the account may not open (403)',
+    where: '/lab/**: a page the account may not open (403)',
   },
   'lab.error.not-found': {
     status: 'error',
@@ -536,7 +536,7 @@ export const STATE_COPY = {
     statusLabel: 'Not found',
     title: 'Not in your Model Lab',
     primary: 'Open theses',
-    where: '/models/**: a thesis, test, run or panel that does not exist or is not the reader’s (404)',
+    where: '/lab/**: a thesis, test, run or panel that does not exist or is not the reader’s (404)',
   },
   'lab.error.conflict': {
     status: 'error',
@@ -545,7 +545,7 @@ export const STATE_COPY = {
     statusLabel: 'Error',
     title: 'This changed since you opened it',
     primary: 'Try again',
-    where: '/models/**: the page changed while it was read (409)',
+    where: '/lab/**: the page changed while it was read (409)',
   },
   'lab.error.invalid': {
     status: 'error',
@@ -554,7 +554,7 @@ export const STATE_COPY = {
     statusLabel: 'Error',
     title: 'This link isn’t valid',
     primary: 'Open theses',
-    where: '/models/**: the address asks for something that cannot be read (400, 422)',
+    where: '/lab/**: the address asks for something that cannot be read (400, 422)',
   },
   'lab.error.quota': {
     status: 'error',
@@ -563,7 +563,7 @@ export const STATE_COPY = {
     statusLabel: 'Limit reached',
     title: 'Test allowance used up',
     primary: 'See plans',
-    where: '/models/**: a page read refused for the allowance (402)',
+    where: '/lab/**: a page read refused for the allowance (402)',
   },
   'lab.error.rate-limited': {
     status: 'error',
@@ -573,7 +573,7 @@ export const STATE_COPY = {
     title: 'Too many requests at once',
     description: 'Try again {wait}.',
     primary: 'Try again',
-    where: '/models/**: too many reads in a short time (429, with its wait)',
+    where: '/lab/**: too many reads in a short time (429, with its wait)',
   },
   'lab.error.unavailable': {
     status: 'error',
@@ -583,7 +583,7 @@ export const STATE_COPY = {
     title: 'Model Lab didn’t respond',
     description: 'Try again {wait}.',
     primary: 'Try again',
-    where: '/models/**: a page read that answered 503 after the Lab opened',
+    where: '/lab/**: a page read that answered 503 after the Lab opened',
   },
   'lab.error.failed-verification': {
     status: 'error',
@@ -593,7 +593,7 @@ export const STATE_COPY = {
     title: 'These results failed verification',
     description: 'Trying again won’t change them.',
     primary: 'Open theses',
-    where: '/models/tests/[id]: stored results that failed verification (500 on this route only)',
+    where: '/lab/runs/[id]: stored results that failed verification (500 on this route only)',
   },
   'lab.error.upstream': {
     status: 'error',
@@ -602,7 +602,7 @@ export const STATE_COPY = {
     statusLabel: 'Error',
     title: 'This page didn’t load',
     primary: 'Try again',
-    where: '/models/**: any other failed read',
+    where: '/lab/**: any other failed read',
   },
   'lab.error.unauthenticated.inline': {
     status: 'invite',
@@ -612,7 +612,7 @@ export const STATE_COPY = {
     primary: 'Sign in',
     secondary: 'Create account',
     note: 'No card, no trial.',
-    where: '/models/**: one block, signed out (401)',
+    where: '/lab/**: one block, signed out (401)',
   },
   'lab.error.forbidden.inline': {
     status: 'error',
@@ -620,7 +620,7 @@ export const STATE_COPY = {
     statusLabel: 'No access',
     title: 'Not open to your account',
     primary: 'Open theses',
-    where: '/models/**: one block the account may not open (403)',
+    where: '/lab/**: one block the account may not open (403)',
   },
   'lab.error.not-found.inline': {
     status: 'error',
@@ -628,7 +628,7 @@ export const STATE_COPY = {
     statusLabel: 'Not found',
     title: 'Not in your Model Lab',
     primary: 'Open theses',
-    where: '/models/**: one block whose source does not exist or is not the reader’s (404)',
+    where: '/lab/**: one block whose source does not exist or is not the reader’s (404)',
   },
   'lab.error.conflict.inline': {
     status: 'error',
@@ -636,7 +636,7 @@ export const STATE_COPY = {
     statusLabel: 'Error',
     title: 'This changed since you opened it',
     primary: 'Try again',
-    where: '/models/**: one block that changed while it was read (409)',
+    where: '/lab/**: one block that changed while it was read (409)',
   },
   'lab.error.invalid.inline': {
     status: 'error',
@@ -644,7 +644,7 @@ export const STATE_COPY = {
     statusLabel: 'Error',
     title: 'This section can’t be shown',
     primary: 'Open theses',
-    where: '/models/**: one block asked for something that cannot be read (400, 422)',
+    where: '/lab/**: one block asked for something that cannot be read (400, 422)',
   },
   'lab.error.quota.inline': {
     status: 'error',
@@ -652,7 +652,7 @@ export const STATE_COPY = {
     statusLabel: 'Limit reached',
     title: 'Test allowance used up',
     primary: 'See plans',
-    where: '/models/**: one block refused for the allowance (402)',
+    where: '/lab/**: one block refused for the allowance (402)',
   },
   'lab.error.rate-limited.inline': {
     status: 'error',
@@ -661,7 +661,7 @@ export const STATE_COPY = {
     title: 'Too many requests at once',
     description: 'Try again {wait}.',
     primary: 'Try again',
-    where: '/models/**: one block, too many reads in a short time (429)',
+    where: '/lab/**: one block, too many reads in a short time (429)',
   },
   'lab.error.unavailable.inline': {
     status: 'error',
@@ -670,7 +670,7 @@ export const STATE_COPY = {
     title: 'This section didn’t respond',
     description: 'Try again {wait}.',
     primary: 'Try again',
-    where: '/models/**: one block whose read answered 503',
+    where: '/lab/**: one block whose read answered 503',
   },
   'lab.error.failed-verification.inline': {
     status: 'error',
@@ -679,7 +679,7 @@ export const STATE_COPY = {
     title: 'These results failed verification',
     description: 'Trying again won’t change them.',
     primary: 'Open theses',
-    where: '/models/**: one block of stored results that failed verification',
+    where: '/lab/**: one block of stored results that failed verification',
   },
   'lab.error.upstream.inline': {
     status: 'error',
@@ -687,16 +687,16 @@ export const STATE_COPY = {
     statusLabel: 'Error',
     title: 'This section didn’t load',
     primary: 'Try again',
-    where: '/models/**: one block, any other failed read',
+    where: '/lab/**: one block, any other failed read',
   },
-  // The home unit's screens: /models, /models/compare, /models/admin.
+  // The home unit's screens: /lab and /lab/review.
   'lab.home.filtered': {
     status: 'empty',
     surface: 'inline',
     statusLabel: 'Empty',
     title: 'No theses match',
     primary: 'Clear filters',
-    where: '/models: the list, when the search, checks or status filter leaves nothing',
+    where: '/lab: the list, when the search, checks or status filter leaves nothing',
   },
   'lab.home.alerts.failed': {
     status: 'error',
@@ -704,15 +704,7 @@ export const STATE_COPY = {
     statusLabel: 'Error',
     title: 'Alerts didn’t load',
     primary: 'Try again',
-    where: '/models: the "Since you last looked" column, when the inbox read fails (not when it is not served)',
-  },
-  'lab.compare.too-few': {
-    status: 'empty',
-    surface: 'inline',
-    statusLabel: 'Empty',
-    title: 'Two tested theses needed',
-    primary: 'Test a thesis',
-    where: '/models/compare: the picker, with fewer than two tested theses',
+    where: '/lab: the "Since you last looked" column, when the inbox read fails (not when it is not served)',
   },
   'lab.admin.shared.empty': {
     status: 'empty',
@@ -721,16 +713,24 @@ export const STATE_COPY = {
     title: 'Nothing shared yet',
     description: 'Share one of your theses from its page.',
     primary: 'Open theses',
-    where: '/models/admin, Shared models: no admin has shared a thesis',
+    where: '/lab/review, Shared theses: no admin has shared a thesis',
   },
   'lab.admin.candidates.empty': {
     status: 'empty',
     surface: 'inline',
     statusLabel: 'Empty',
     title: 'No candidates yet',
-    description: 'Select one from the shared models.',
-    primary: 'Open shared models',
-    where: '/models/admin, Candidates: no admin has selected a candidate',
+    description: 'Select one from the shared theses.',
+    primary: 'See shared theses',
+    where: '/lab/review, Candidates: no admin has selected a candidate',
+  },
+  'lab.review.candidates-not-open': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Being built',
+    title: 'Candidates aren’t open yet',
+    primary: 'See shared theses',
+    where: '/lab/review, Candidates: the list is not served yet (404)',
   },
   'lab.admin.select-failed': {
     status: 'error',
@@ -738,7 +738,7 @@ export const STATE_COPY = {
     statusLabel: 'Error',
     title: 'Candidate not selected',
     primary: 'Try again',
-    where: 'Select as candidate (/models/admin, thesis header): the select request failed right after the press',
+    where: 'Select as candidate (/lab/review, thesis header): the select request failed right after the press',
   },
   // ---------- end of lab.* (home unit) ----------
 
@@ -747,18 +747,36 @@ export const STATE_COPY = {
     status: 'empty',
     surface: 'inline',
     statusLabel: 'Empty',
-    title: 'No tests on this thesis',
+    title: 'No runs on this thesis',
     primary: 'Test thesis',
-    where: '/models/theses/[id]?tab=tests, a thesis with no test yet',
+    where: '/lab/theses/[id], Runs block: a thesis with no run yet',
+  },
+  'lab.thesis.untested': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No finished run yet',
+    description: 'A run that is still going shows here once it ends.',
+    primary: 'Test thesis',
+    where: '/lab/theses/[id], Latest run block: evidence status untested',
+  },
+  'lab.thesis.evidence-expired': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'These results were removed',
+    description: 'Test again to get new numbers on the same settings.',
+    primary: 'Test again',
+    secondary: 'Open run',
+    where: '/lab/theses/[id], Latest run block: evidence status expired',
   },
   'lab.thesis.notes-empty': {
     status: 'empty',
     surface: 'inline',
     statusLabel: 'Empty',
     title: 'No notes yet',
-    description: 'Each note keeps the checks that held that day.',
     primary: 'Write a note',
-    where: '/models/theses/[id]?tab=notes, before the first note',
+    where: '/lab/theses/[id], Notes block, before the first note',
   },
   'lab.thesis.note-failed': {
     status: 'error',
@@ -767,7 +785,7 @@ export const STATE_COPY = {
     title: 'Note didn’t save',
     description: 'Your text is still in the box.',
     primary: 'Try again',
-    where: '/models/theses/[id]?tab=notes, right after Save note fails',
+    where: '/lab/theses/[id], Notes block, right after Save note fails',
   },
   'lab.thesis.watch-failed': {
     status: 'error',
@@ -776,7 +794,7 @@ export const STATE_COPY = {
     title: 'Settings didn’t save',
     description: 'The previous settings stay on.',
     primary: 'Try again',
-    where: '/models/theses/[id]?tab=watching, right after a change fails to save',
+    where: '/lab/theses/[id], Schedule and triggers block, right after a change fails to save',
   },
   'lab.thesis.share-failed': {
     status: 'error',
@@ -784,7 +802,7 @@ export const STATE_COPY = {
     statusLabel: 'Error',
     title: 'Thesis wasn’t shared',
     primary: 'Try again',
-    where: '/models/theses/[id] header (admins), right after Share fails',
+    where: '/lab/theses/[id] header (admins), right after Share fails',
   },
   'lab.results.expired': {
     status: 'empty',
@@ -794,7 +812,7 @@ export const STATE_COPY = {
     description: 'Test again to get new numbers on the same settings.',
     primary: 'Test again',
     secondary: 'Open thesis',
-    where: '/models/tests/[id], a test whose results retention removed; its settings stay beside it',
+    where: '/lab/runs/[id], a test whose results retention removed; its settings stay beside it',
   },
   'lab.results.not-completed': {
     status: 'empty',
@@ -803,7 +821,7 @@ export const STATE_COPY = {
     title: 'No results for this test',
     description: 'It may still be running, or it stopped early.',
     primary: 'All theses',
-    where: '/models/tests/[id], when the run has not completed (409)',
+    where: '/lab/runs/[id], when the run has not completed (409)',
   },
   'lab.run.failed': {
     status: 'error',
@@ -813,7 +831,7 @@ export const STATE_COPY = {
     description: '{name} went back to your allowance.',
     primary: 'Change test',
     secondary: 'Open thesis',
-    where: '/models/runs/[id], a run that failed and was refunded; the stage track marks where',
+    where: '/lab/runs/[id], a run that failed and was refunded; the stage track marks where',
   },
   'lab.run.failed-kept': {
     status: 'error',
@@ -823,7 +841,7 @@ export const STATE_COPY = {
     description: 'No refund was made for this run.',
     primary: 'Change test',
     secondary: 'Contact support',
-    where: '/models/runs/[id], a run that failed without a refund; the stage track marks where',
+    where: '/lab/runs/[id], a run that failed without a refund; the stage track marks where',
   },
   'lab.run.cancelled': {
     status: 'empty',
@@ -832,7 +850,7 @@ export const STATE_COPY = {
     title: 'Cancelled before any results',
     primary: 'Change test',
     secondary: 'Open thesis',
-    where: '/models/runs/[id], a run the reader cancelled',
+    where: '/lab/runs/[id], a run the reader cancelled',
   },
   'lab.run.cancel-failed': {
     status: 'error',
@@ -841,7 +859,7 @@ export const STATE_COPY = {
     title: 'Test wasn’t cancelled',
     description: 'It is still running.',
     primary: 'Try again',
-    where: '/models/runs/[id], right after Cancel test fails',
+    where: '/lab/runs/[id], right after Cancel test fails',
   },
   // ---- Model Lab thesis and results unit: end ----
 } as const satisfies Record<string, StateCopy>

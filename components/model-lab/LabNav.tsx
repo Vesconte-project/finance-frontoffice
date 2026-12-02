@@ -2,18 +2,23 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { LAB_BASE, LAB_NAV, labHref } from '@/lib/model-lab/ia'
 import { cn } from '@/lib/utils'
 
-type NavItem = { href: string; label: string; count?: number; match: (path: string) => boolean }
+type NavItem = { href: string; label: string; match: (path: string) => boolean }
 
-export default function LabNav({ unread, admin }: { unread: number; admin: boolean }) {
+/**
+ * The Lab's one tab row: its collections, nothing else (IA 2.2). Only collections
+ * with a backend are listed (plan decision 8): Theses, and Review for admins. Alerts
+ * is a site place and New thesis is an action, so neither is a tab. Objects (a
+ * thesis, a run) have a path and a single page, never a second row of tabs.
+ */
+export default function LabNav({ admin }: { admin: boolean }) {
   const path = usePathname() ?? ''
+  const review = labHref.review()
   const items: NavItem[] = [
-    { href: '/models', label: 'Theses', match: (p) => p === '/models' || p.startsWith('/models/theses') || p.startsWith('/models/tests') || p.startsWith('/models/compare') },
-    { href: '/models/panels', label: 'Panels', match: (p) => p.startsWith('/models/panels') },
-    { href: '/models/alerts', label: 'Alerts', count: unread, match: (p) => p.startsWith('/models/alerts') },
-    { href: '/models/new', label: 'New test', match: (p) => p.startsWith('/models/new') || p.startsWith('/models/runs') },
-    ...(admin ? [{ href: '/models/admin', label: 'Admin', match: (p: string) => p.startsWith('/models/admin') }] : []),
+    { href: labHref.home(), label: LAB_NAV.theses, match: (p) => (p === LAB_BASE || p.startsWith(`${LAB_BASE}/`)) && !p.startsWith(review) },
+    ...(admin ? [{ href: review, label: LAB_NAV.review, match: (p: string) => p.startsWith(review) }] : []),
   ]
   return (
     <nav aria-label="Model Lab" className="flex items-center gap-4 overflow-x-auto sm:gap-5 whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -24,19 +29,12 @@ export default function LabNav({ unread, admin }: { unread: number; admin: boole
             key={item.href}
             href={item.href}
             aria-current={active ? 'page' : undefined}
-            // The unread count reads as "Alerts (3)"; on screen it is a small accent figure.
-            aria-label={item.count ? `${item.label} (${item.count})` : undefined}
             className={cn(
-              'inline-flex h-11 items-center gap-1.5 border-b-2 text-label-sm transition-colors focus-visible:outline-2 focus-visible:outline-[var(--accent)]',
+              'inline-flex h-11 items-center border-b-2 text-label-sm transition-colors focus-visible:outline-2 focus-visible:outline-[var(--accent)]',
               active ? 'border-[var(--color-accent)] font-semibold text-content-primary' : 'border-transparent text-content-secondary hover:text-content-primary'
             )}
           >
             {item.label}
-            {item.count ? (
-              <b aria-hidden="true" className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[4px] border border-[var(--accent)] px-1 font-mono text-[11px] font-medium leading-none tabular-nums text-content-primary">
-                {item.count}
-              </b>
-            ) : null}
           </Link>
         )
       })}

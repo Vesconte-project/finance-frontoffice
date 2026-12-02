@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import styles from './HomeIndex.module.css'
+import { LAB_BASE } from '@/lib/model-lab/ia'
 
 /**
  * The index of the product.
@@ -28,7 +29,7 @@ const ENTRIES: IndexEntry[] = [
   { label: 'What moves with what', destination: 'Correlations', href: '/markets/network' },
   { label: 'Follow a name', destination: 'Watchlist', href: '/dashboard/watchlist' },
   { label: 'Know when it changes', destination: 'Alerts', href: '/dashboard/alerts' },
-  { label: 'Test a thesis', destination: 'Model Lab', href: '/models' },
+  { label: 'Test a thesis', destination: 'Model Lab', href: LAB_BASE },
 ]
 
 export default function HomeIndex() {

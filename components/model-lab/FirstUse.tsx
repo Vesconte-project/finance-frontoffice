@@ -4,6 +4,7 @@ import type { CheckState, ThesisSummary } from '@/lib/model-lab/contract'
 import { IDEAS } from '@/lib/model-lab/ideas'
 import { PathKey, RowHeads, ThesisRow } from './ThesisList'
 import { CheckMark, Tag } from './ui'
+import { labHref } from '@/lib/model-lab/ia'
 
 const PARTS = [
   { n: 1, part: 'recent winners', label: 'Which kind of stock' },
@@ -102,7 +103,7 @@ export default function FirstUse() {
           {IDEAS.map((idea) => (
             <li key={idea.key}>
               <Link
-                href={`/models/new?idea=${idea.key}`}
+                href={labHref.newThesis({ idea: idea.key })}
                 className="group flex h-full flex-col gap-1 rounded-md border border-[var(--line)] bg-[var(--surface)] p-4 hover:border-[var(--line-strong)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
               >
                 <span className="flex items-center justify-between gap-2 text-card-title text-content-primary">

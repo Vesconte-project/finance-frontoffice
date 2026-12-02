@@ -34,7 +34,7 @@ import { libraryModels, memberFor, memberKeyOfRun, initialPanels, panelAlerts, p
 import { CREDIT_UNIT, quoteDraft } from './quote'
 import { buildResults, expired, resultsId, seedFor, withGaps, withUnprovenBenchmark, withoutBenchmarkSeries } from './sets'
 import { initialCandidates, lineageOf, pipelineOf, readinessChecks, sharedByOthers } from './admin'
-import { DEFAULT_WATCH, MANY_THESIS_SPECS, THESIS_SPECS, evidenceOf, specId, summaryOf, testId, type ThesisSpec } from './theses'
+import { MANY_THESIS_SPECS, THESIS_SPECS, evidenceOf, specId, summaryOf, testId, type ThesisSpec } from './theses'
 import { fixtureId, hash, rng } from './random'
 import { fixtureAlerts, type AlertsScenario } from './alerts'
 import { daysAgoIso } from './world'
@@ -152,7 +152,11 @@ function createWorld(): World {
   const old = expired(quietSet('set-expired', { ...defaultValues(), conf: [50, 55, 60] }, 610), true)
   const plain = withoutBenchmarkSeries(quietSet('set-no-benchmark', { ...defaultValues(), model: ['logit', 'forest'] }, 705))
   const unproven = withUnprovenBenchmark(quietSet('set-unproven', { ...defaultValues(), model: ['logit', 'forest'], conf: [50, 55] }, 815))
-  const results = new Map<string, TestResults>([[set1.id, set1], [gaps.id, gaps], [plain.id, plain], [unproven.id, unproven], [old.id, old]])
+  // Single runs have results too: one variant on the thesis's default settings.
+  const single = (key: string, spec: ThesisSpec, seed: number, base: number) =>
+    buildResults({ id: testId(key), thesisId: specId(spec.key), statement: spec.statement, values: defaultValues(), seed, base, receipt: set1Receipt })
+  const singles = [single('one-1', specs[0], 431, 1.4), single('one-2', quiet, 457, 2.1), single('one-3', specs.find((s) => s.key === 'cheap')!, 489, -1.6)]
+  const results = new Map<string, TestResults>([[set1.id, set1], [gaps.id, gaps], [plain.id, plain], [unproven.id, unproven], [old.id, old], ...singles.map((r) => [r.id, r] as const)])
   const tests = new Map<string, TestSummary[]>([
     [specId('winners'), [
       { id: set1.id, kind: 'set', at: isoDaysAgo(2), variants: set1.variants.length, cost: set1Receipt.total, status: 'completed' },
@@ -266,7 +270,12 @@ export class FixtureSource implements ModelLabSource {
 
   async getEvidence(id: string): Promise<ThesisEvidence> {
     const spec = this.spec(id)
-    return thesisEvidenceVariant(this.state.thesis, evidenceOf(spec, this.isAdmin(), this.world.watch.get(id) ?? DEFAULT_WATCH, this.state.data === 'stale' ? 2 : null, this.state.data === 'partial'))
+    if (this.state.thesis === 'failing') throw new ModelLabError('upstream')
+    // The latest settled test, as the platform reads it; a running one has no evidence yet.
+    const tests = (await this.getThesis(id)).tests
+    const latest = tests.find((t) => t.status === 'completed' || t.status === 'expired')
+    const evidence = evidenceOf(spec, latest, latest ? this.world.results.get(latest.id) : undefined, { stale: this.state.data === 'stale' ? 2 : null, partial: this.state.data === 'partial' })
+    return thesisEvidenceVariant(this.state.thesis, evidence)
   }
 
   async getTestResults(id: string): Promise<TestResults> {
@@ -349,7 +358,7 @@ export class FixtureSource implements ModelLabSource {
       const spec: ThesisSpec = {
         key, sentence: draft.sentence, statement: `${statement.charAt(0).toUpperCase()}${statement.slice(1)}`,
         assets: draft.sentence.universe === 'picks' ? draft.assets : WATCHLIST_SAMPLE,
-        status: 'watching', seed, ex: rr() * 8 - 2.5, checks: q, robust: 6 + Math.floor(rr() * 12), turnover: 10 + Math.floor(rr() * 25), fading: false, testedDaysAgo: 0,
+        status: 'tested', seed, ex: rr() * 8 - 2.5, checks: q, robust: 6 + Math.floor(rr() * 12), turnover: 10 + Math.floor(rr() * 25), fading: false, testedDaysAgo: 0,
       }
       this.world.specs.unshift(spec)
       id = specId(key)
