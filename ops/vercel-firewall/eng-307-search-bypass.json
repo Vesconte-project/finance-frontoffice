@@ -1,0 +1,79 @@
+{
+  "name": "Search crawlers in AI category (phase 2)",
+  "description": "Search crawlers on their own networks: Applebot AS714, meta-webindexer AS32934, Googlebot AS15169, bingbot AS8075. Bypass AI Crawlers deny and the ENG-307 per-IP limit (ENG-225, ENG-307).",
+  "active": true,
+  "conditionGroup": [
+    {
+      "conditions": [
+        {
+          "op": "sub",
+          "type": "user_agent",
+          "value": "Applebot"
+        },
+        {
+          "op": "inc",
+          "type": "geo_as_number",
+          "value": [
+            "714"
+          ]
+        }
+      ]
+    },
+    {
+      "conditions": [
+        {
+          "op": "sub",
+          "type": "user_agent",
+          "value": "meta-webindexer"
+        },
+        {
+          "op": "inc",
+          "type": "geo_as_number",
+          "value": [
+            "32934"
+          ]
+        }
+      ]
+    },
+    {
+      "conditions": [
+        {
+          "op": "sub",
+          "type": "user_agent",
+          "value": "Googlebot"
+        },
+        {
+          "op": "inc",
+          "type": "geo_as_number",
+          "value": [
+            "15169"
+          ]
+        }
+      ]
+    },
+    {
+      "conditions": [
+        {
+          "op": "sub",
+          "type": "user_agent",
+          "value": "bingbot"
+        },
+        {
+          "op": "inc",
+          "type": "geo_as_number",
+          "value": [
+            "8075"
+          ]
+        }
+      ]
+    }
+  ],
+  "action": {
+    "mitigate": {
+      "action": "bypass",
+      "actionDuration": null,
+      "rateLimit": null,
+      "redirect": null
+    }
+  }
+}
