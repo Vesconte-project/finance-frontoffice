@@ -21,6 +21,7 @@ import { RUN, alertsHref, labHref } from '@/lib/model-lab/ia'
 import { formatDay } from '@/lib/format-date'
 
 export const dynamic = 'force-dynamic'
+export const metadata = { title: 'Thesis' }
 
 // The platform serves draft and tested; a schedule is its own block, never a status word.
 const STATUS: Readonly<Record<ThesisStatus, string>> = { watching: 'Tested', tested: 'Tested', draft: 'Draft' }

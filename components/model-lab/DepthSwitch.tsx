@@ -25,14 +25,23 @@ export default function DepthSwitch({ depth, lab }: { depth: Depth; lab: boolean
     start(() => router.refresh())
   }
 
+  const options = lab ? ADMIN_DEPTHS : STANDARD_DEPTHS
   return (
-    <SegmentedControl
-      options={lab ? ADMIN_DEPTHS : STANDARD_DEPTHS}
-      optionDetails={DEPTH_DETAILS}
-      value={depth}
-      onChange={choose}
-      ariaLabel="How much detail"
-      className={pending ? 'opacity-70' : undefined}
-    />
+    <>
+      {/* Phones: a native select, so the Lab bar stays one row (critic F1, 2026-12-02). */}
+      <label className="sm:hidden">
+        <span className="sr-only">How much detail</span>
+        <select
+          value={depth}
+          onChange={(e) => choose(e.target.value as Depth)}
+          className="h-9 min-w-[7.5rem] rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 text-label-sm text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+        >
+          {options.map((d) => <option key={d} value={d}>{DEPTH_DETAILS[d].label}</option>)}
+        </select>
+      </label>
+      <div className="hidden sm:block">
+        <SegmentedControl options={options} optionDetails={DEPTH_DETAILS} value={depth} onChange={choose} ariaLabel="How much detail" className={pending ? 'opacity-70' : undefined} />
+      </div>
+    </>
   )
 }

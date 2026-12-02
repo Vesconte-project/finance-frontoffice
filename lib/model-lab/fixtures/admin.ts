@@ -44,7 +44,7 @@ export function lineageOf(spec: ThesisSpec): Lineage {
       { stage: 'Model run', owner: 'ml-lab', id: `ml_run_${44 + (hash(spec.key) % 5)}`, detail: '8 walk-forward folds, prediction panel written', reused: false },
       { stage: 'Signal panel', owner: 'strategy-lab', id: `strategy_run_${31 + (hash(spec.key) % 4)}`, detail: `Built for ${spec.assets.length} stocks`, reused: false },
       { stage: 'Backtest', owner: 'backtest', id: `backtest_run_${52 + (hash(spec.key) % 4)}`, detail: 'Equity curve and costs recorded', reused: false },
-      { stage: 'Checks', owner: 'ml-lab + backtest', id: 'robustness suite', detail: 'Five checks behind the evidence page', reused: false },
+      { stage: 'Checks', owner: 'ml-lab + backtest', id: 'robustness suite', detail: 'Not built yet: no check engine runs', reused: false },
     ],
     manifest: { thesis: spec.statement, universe: spec.sentence.universe, assets: spec.assets, horizon: spec.sentence.horizons, condition: spec.sentence.condition, rigor: 'standard' },
   }
@@ -61,7 +61,7 @@ export function pipelineOf(kind: PipelineKind, agreementNeeded: number, holdDays
         { index: 3, title: 'Prediction panel', owner: 'ml-lab', ids: 'predictions · date × stock × score', lines: ['One score per stock per day, written out of sample. Decay and calibration summaries stored beside it.'], reused: false, cost: null },
         { index: 4, title: 'Turn scores into positions', owner: 'strategy-lab', ids: 'strategy_run_31 · route: binary, threshold 0.55', lines: ['Reliability gate and cooldown applied. Changing only this stage reuses the trained model.'], reused: false, cost: 0.8 },
         { index: 5, title: 'Simulate with costs', owner: 'backtest', ids: 'backtest_run_52 · 5 bps + 2 bps slippage', lines: ['Equity curve, turnover, cost drag, benchmark-relative stats.', 'Reports: cost scenarios, time slices, per-stock contribution.'], reused: false, cost: 1.1 },
-        { index: 6, title: 'Checks that feed the evidence page', owner: 'ml-lab + backtest', ids: 'robustness suite · 5 checks', lines: ['Costs, periods, small changes, recent strength, obvious-rule baseline.'], reused: false, cost: null },
+        { index: 6, title: 'Checks', owner: 'ml-lab + backtest', ids: 'not built yet', lines: ['No check engine runs yet; no check is counted.'], reused: false, cost: null },
         { index: 7, title: 'Candidate and registry', owner: 'backend', ids: 'candidate · approved in the backoffice', lines: ['An admin selects it as a candidate. Approval and deployment happen in the backoffice.'], reused: false, cost: null },
       ],
     }

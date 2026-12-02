@@ -175,9 +175,9 @@ export function chartGroups(results: TestResults, chosen: readonly Variant[], na
 }
 
 /**
- * How a return was measured, in the reader's words. The platform records the basis
- * per run but does not serve it yet; absent reads as price, because every run today
- * reads the `close` column (finance-backend `run_facts.benchmark_type`).
+ * How a return was measured, in the reader's words (finance-backend PR #133,
+ * `return_basis`). Absent, from an older response, reads as price return: the
+ * backend's own default.
  */
 export function basisLabel(basis: ReturnBasis | null | undefined): string {
   return basis === 'total_return' ? 'Total return' : 'Price return'

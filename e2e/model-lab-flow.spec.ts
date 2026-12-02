@@ -103,7 +103,7 @@ test('results with gaps say what is not available and never draw what is missing
   page.on('pageerror', (error) => errors.push(error.message))
   await openQuietTests(page)
   await page.getByRole('link', { name: 'Open set of 6 variants' }).click()
-  await expect(page.getByRole('heading', { name: 'Run', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^Run( of .+)?$/, level: 1 })).toBeVisible()
   await expect(page.getByRole('button', { name: /Cash: Not calculated\. Compared with cash/ }).first()).toBeVisible()
   await expect(page.getByText('Shared benchmark line', { exact: false })).toBeVisible()
   await expect(page.getByText('No period held back')).toBeVisible()

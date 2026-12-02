@@ -11,7 +11,6 @@ const RETEST: readonly WatchSettings['retest'][] = ['weekly', 'monthly', 'quarte
 const RETEST_LABELS = { weekly: { label: 'Weekly' }, monthly: { label: 'Monthly' }, quarterly: { label: 'Quarterly' }, off: { label: 'Off' } } as const
 
 type Toggle = keyof Pick<WatchSettings, 'alertOnWeaker' | 'alertOnBetter' | 'email' | 'inApp'>
-const WHEN: readonly (readonly [Toggle, string])[] = [['alertOnWeaker', 'Fewer checks hold'], ['alertOnBetter', 'More checks hold']]
 const WHERE: readonly (readonly [Toggle, string])[] = [['email', 'Email'], ['inApp', 'In Alerts']]
 
 /**
@@ -58,10 +57,7 @@ export default function ScheduleTriggers({ thesisId, initial }: { thesisId: stri
             <p id="retest-label" className="text-body-sm font-medium text-content-primary">Re-test</p>
             <SegmentedControl options={RETEST} optionDetails={RETEST_LABELS} value={watch.retest} onChange={(next) => void save({ ...watch, retest: next })} ariaLabel="Re-test" analyticsId="model-lab-watch-retest" fill />
           </div>
-          <fieldset className="space-y-0.5">
-            <legend className="mb-1 text-body-sm font-medium text-content-primary">Alert me when</legend>
-            {WHEN.map(([key, label]) => box(key, label))}
-          </fieldset>
+          {/* Triggers name their check (IA 3.3); until the check contract exists there is none to pick. */}
           <fieldset className="space-y-0.5">
             <legend className="mb-1 text-body-sm font-medium text-content-primary">Send to</legend>
             {WHERE.map(([key, label]) => box(key, label))}

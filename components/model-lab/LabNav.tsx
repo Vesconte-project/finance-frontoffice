@@ -17,7 +17,8 @@ export default function LabNav({ admin }: { admin: boolean }) {
   const path = usePathname() ?? ''
   const review = labHref.review()
   const items: NavItem[] = [
-    { href: labHref.home(), label: LAB_NAV.theses, match: (p) => (p === LAB_BASE || p.startsWith(`${LAB_BASE}/`)) && !p.startsWith(review) },
+    // Panels are not a collection in the bar yet (decision 8), so no tab is lit on them (critic F6).
+    { href: labHref.home(), label: LAB_NAV.theses, match: (p) => (p === LAB_BASE || p.startsWith(`${LAB_BASE}/`)) && !p.startsWith(review) && !p.startsWith(labHref.panels()) },
     ...(admin ? [{ href: review, label: LAB_NAV.review, match: (p: string) => p.startsWith(review) }] : []),
   ]
   return (

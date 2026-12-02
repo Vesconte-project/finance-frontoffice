@@ -25,12 +25,16 @@ export default async function LabLayout({ children }: { children: React.ReactNod
   const { viewer, depth, fixtureState } = context
   return (
     <div className="container-md section-gap">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 border-b border-[var(--line)]">
+      {/* One row at every width (critic F1, 2026-12-02): on a phone the depth is a select
+          and the allowance and New thesis move into the home's header. */}
+      <div className="flex items-center justify-between gap-x-4 border-b border-[var(--line)] sm:flex-wrap sm:gap-x-6">
         <LabNav admin={viewer.role === 'admin'} />
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 py-2">
+        <div className="flex shrink-0 items-center gap-x-5 gap-y-2 py-1.5 sm:flex-wrap sm:py-2">
           <DepthSwitch depth={depth} lab={viewer.role === 'admin'} />
-          <Allowance viewer={viewer} />
-          <Link href={labHref.newThesis()} className={buttonClass({ size: 'sm' })}>New thesis</Link>
+          <div className="hidden items-center gap-x-5 sm:flex">
+            <Allowance viewer={viewer} />
+            <Link href={labHref.newThesis()} className={buttonClass({ size: 'sm' })}>New thesis</Link>
+          </div>
         </div>
       </div>
       <div className="mt-6 space-y-6">{children}</div>

@@ -234,6 +234,8 @@ export function evidenceOf(
       benchmarkSymbol: v?.benchmarkSymbol ?? 'SPY',
       benchmarkDaysMissing: v?.benchmarkDaysMissing ?? null,
       benchmarkDaysTotal: v?.benchmarkDaysTotal ?? null,
+      returnBasis: 'price_return',
+      matchesLabelBasis: false,
       unavailable: { baseline: 'not_built' },
     },
     contributions,

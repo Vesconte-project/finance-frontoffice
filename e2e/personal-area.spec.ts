@@ -386,7 +386,7 @@ test.describe('personal area, signed in', () => {
     await page.goto('/dashboard')
     await expect(page).toHaveURL(/\/dashboard\/watchlist$/)
     await page.goto('/dashboard/alerts')
-    await expect(page).toHaveURL(/\/models\/alerts/)
+    await expect(page).toHaveURL(/\/alerts$/)
     await page.goto(`/dashboard/ai-research/${RUN_ID}`)
     await expect(page).toHaveURL(new RegExp(`/dashboard/research/${RUN_ID}$`))
   })

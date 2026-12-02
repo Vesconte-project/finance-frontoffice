@@ -77,7 +77,7 @@ function checksMove(t: Sources['theses'][number], key: string, before: number, a
     // A thesis alert names what moved, never a count of checks (checks are not built; IA 3.3).
     title: weaker ? 'Behind the benchmark in the latest re-test' : 'Ahead of the benchmark again',
     why: weaker ? 'The last three months were weaker than the full period.' : 'Ahead again with the newest prices, after costs.',
-    rule: `${cadence} re-test · alert on ${weaker ? 'weaker' : 'better'} evidence`,
+    rule: `${cadence} re-test`,
     before: null,
     after: null,
   }

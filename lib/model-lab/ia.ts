@@ -9,7 +9,8 @@
  *   `app/(app)/lab` folder back; Next.js routes are folders, so the folder is the
  *   one other place the base is written.
  * - `RUN`: the recommended noun "run" for one execution of a thesis. "Test" stays a
- *   verb on buttons only ("Run test", "Test again").
+ *   verb on buttons only ("Test again", "Test thesis"). The composer's "Run test" button
+ *   and "Your test" summary keep the noun until the composer unit (F2.3) resumes.
  *
  * Alerts are a site place, not a Lab place: the inbox is `ALERTS_PATH`, reached from
  * the account menu, and the Lab only links into it, filtered.

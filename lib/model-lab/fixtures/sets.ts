@@ -90,6 +90,11 @@ export function buildResults(args: {
       benchmarkSymbol: BENCHMARK_SYMBOL[String(v.bench)] ?? null,
       benchmarkDaysMissing: 0,
       benchmarkDaysTotal: DATES.length,
+      grossReturn: round(BENCH_STATS.ret * 100 + ex + 1.2, 1),
+      costPoints: 1.2,
+      costDragPoints: 1.2,
+      returnBasis: 'price_return',
+      matchesLabelBasis: false,
       unavailable: {},
     }
   })

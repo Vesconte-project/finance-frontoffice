@@ -75,7 +75,7 @@ export default function LatestRun({ thesisId, evidence: e, depth, latest }: Prop
   return (
     <Block aside={open}>
       <div className="space-y-6">
-        {perf ? <Performance perf={perf} depth={depth} /> : <MissingValue variant="label" reason={reasonWord(e.unavailable.performance)} detail={reasonText(e.unavailable.performance)} subject="Results" />}
+        {perf ? <RunOutcome perf={perf} depth={depth} /> : <MissingValue variant="label" reason={reasonWord(e.unavailable.performance)} detail={reasonText(e.unavailable.performance)} subject="Results" />}
         {e.contributions.length ? <Contributions rows={e.contributions} /> : null}
         <Facts evidence={e} />
       </div>
@@ -106,7 +106,13 @@ function Stat({ label, value, reason, lead = false }: { label: React.ReactNode; 
   )
 }
 
-function Performance({ perf, depth }: { perf: EvidencePerformance; depth: Depth }) {
+/**
+ * A run's outcome: its figures as served, the growth line against the benchmark and
+ * how many benchmark days were priced. Shared by the thesis's latest run and the page
+ * of a single run, so both show the same figures. A figure the source does not serve
+ * is left out (`omit`); one it serves as null is the dashed mark with its reason.
+ */
+export function RunOutcome({ perf, depth, omit = [] }: { perf: EvidencePerformance; depth: Depth; omit?: readonly (keyof EvidencePerformance['stats'])[] }) {
   const { stats, series, unavailable } = perf
   const dates = series.dates ?? []
   const range = dates.length ? formatDayRange(dates[0], dates[dates.length - 1]) : null
@@ -125,9 +131,10 @@ function Performance({ perf, depth }: { perf: EvidencePerformance; depth: Depth 
       </p>
       <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:flex sm:flex-wrap sm:gap-x-10">
         <Stat label={<Term term="Return after costs">Return after costs</Term>} value={fmt(stats.returnAfterCosts)} reason={unavailable.returnAfterCosts} lead />
-        <Stat label={<Term term="Benchmark">{benchmark}</Term>} value={fmt(stats.benchmarkReturn)} reason={unavailable.benchmarkReturn} />
+        {omit.includes('benchmarkReturn') ? null : <Stat label={<Term term="Benchmark">{benchmark}</Term>} value={fmt(stats.benchmarkReturn)} reason={unavailable.benchmarkReturn} />}
         <Stat label={<Term term="Points ahead">Points ahead</Term>} value={stats.excessPoints === null ? null : signed(stats.excessPoints)} reason={unavailable.excessPoints} />
-        <Stat label={<Term term="Worst fall">Worst fall</Term>} value={fmt(stats.worstFall)} reason={unavailable.worstFall} />
+        {omit.includes('worstFall') ? null : <Stat label={<Term term="Worst fall">Worst fall</Term>} value={fmt(stats.worstFall)} reason={unavailable.worstFall} />}
+        {omit.includes('hitRate') ? null : <Stat label={<Term term="Gaining days">Gaining days</Term>} value={stats.hitRate === null ? null : `${Math.round(stats.hitRate * 100)}%`} reason={unavailable.hitRate} />}
         {depth !== 'guided' ? (
           <>
             <Stat label={<Term term="Sharpe">Sharpe</Term>} value={stats.sharpe === null ? null : stats.sharpe.toFixed(2)} reason={unavailable.sharpe} />

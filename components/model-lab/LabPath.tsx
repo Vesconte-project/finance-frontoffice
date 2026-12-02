@@ -17,7 +17,7 @@ export default function LabPath({ steps, root = { label: LAB_NAV.theses, href: l
         {all.map((step, i) => {
           const last = i === all.length - 1
           return (
-            <li key={`${i}:${step.label}`} className={last ? 'min-w-0 truncate text-content-secondary' : i === 0 ? 'shrink-0' : 'min-w-0 max-w-[16rem] truncate sm:max-w-[28rem]'} title={step.label}>
+            <li key={`${i}:${step.label}`} className={last ? 'shrink-0 text-content-secondary' : i === 0 ? 'shrink-0' : 'min-w-0 max-w-[16rem] truncate sm:max-w-[28rem]'} title={step.label}>
               <span className="inline-flex min-w-0 items-center gap-1">
                 {i > 0 ? <ChevronRight aria-hidden="true" className="h-3 w-3 shrink-0" /> : null}
                 {step.href && !last ? (

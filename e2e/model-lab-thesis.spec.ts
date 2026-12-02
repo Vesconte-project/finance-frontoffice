@@ -80,7 +80,7 @@ test('latest run: a set is never reduced to one variant; it opens on its run', a
   await expect(block.getByRole('img', { name: /Growth of the thesis/ })).toHaveCount(0)
   await block.getByRole('link', { name: 'Open the set' }).click()
   await expect(page).toHaveURL(/\/lab\/runs\/[0-9a-f-]{36}$/)
-  await expect(page.getByRole('heading', { name: 'Run', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^Run( of .+)?$/, level: 1 })).toBeVisible()
 })
 
 test('latest run: stale and partial data are ink facts, not red notes', async ({ page }) => {
@@ -141,7 +141,7 @@ test('a set run: no colour for magnitude, the best against its neighbours, numbe
   await openThesis(page, /Recent strong performers/)
   await page.getByRole('link', { name: 'Open set of 27 variants' }).click()
   await expect(page).toHaveURL(/\/lab\/runs\//)
-  await expect(page.getByRole('heading', { name: 'Run', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^Run( of .+)?$/, level: 1 })).toBeVisible()
   await expect(page.locator('[data-run-kind]')).toContainText('Set of 27 variants')
   await expect(page.locator('[data-run-kind]')).toContainText('Price return')
   const cells = page.getByRole('table').getByRole('button')
@@ -167,6 +167,11 @@ test('a single run opens at the same kind of address, with its path back to the 
   await page.getByRole('region', { name: 'Latest run' }).getByRole('link', { name: 'Open run' }).click()
   await expect(page).toHaveURL(/\/lab\/runs\/[0-9a-f-]{36}$/)
   await expect(page.locator('[data-run-kind]')).toContainText('Single run')
+  // One variant is not a set: its outcome and cost, no strip, no neighbours, no median.
+  await expect(page.locator('[data-single-run]')).toBeVisible()
+  await expect(page.locator('[data-variant-strip]')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: /^Run of [A-Z][a-z]{2} \d{1,2}/, level: 1 })).toBeVisible()
+  await expect(page.locator('[data-run-index]')).toContainText(/run \d+ of \d+ on this thesis/)
   const path = page.getByRole('navigation', { name: 'Path' })
   await expect(path.getByRole('link', { name: /Quiet, low-volatility/ })).toHaveAttribute('href', /^\/lab\/theses\//)
   await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link', { name: 'Theses' })).toHaveAttribute('aria-current', 'page')

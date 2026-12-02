@@ -102,11 +102,11 @@ export type WatchSettings = Readonly<{
 }>
 
 /**
- * How a return was measured. `price` is the closing price alone (no dividends),
- * `total_return` the adjusted close. The platform records it per run
- * (`run_facts.benchmark_type`) but does not serve it yet; absent reads as price.
+ * How a return was measured (finance-backend PR #133, `return_basis`): `price_return`
+ * is the closing price alone, dividends not added back; `total_return` adds them.
+ * An older response without the field reads as price return, as the backend's own default.
  */
-export type ReturnBasis = 'price' | 'total_return'
+export type ReturnBasis = 'price_return' | 'total_return'
 
 /*
  * A thesis's evidence, as `GET /v1/model-lab/theses/{id}/evidence` serves it
@@ -149,8 +149,10 @@ export type EvidencePerformance = Readonly<{
   benchmarkDaysMissing: number | null
   benchmarkDaysTotal: number | null
   unavailable: Readonly<Record<string, string>>
-  /** Not served yet; absent means price. */
-  returnBasis?: ReturnBasis | null
+  /** What every figure above is made of; absent (an older response) means price return. */
+  returnBasis?: ReturnBasis
+  /** False when the run's basis is not the one its label was built on. */
+  matchesLabelBasis?: boolean
 }>
 
 /** One stock's part of the result. `share` is signed: a loss-maker is negative, the magnitudes add to 1. */
@@ -320,6 +322,13 @@ export type Variant = Readonly<{
   /** Days the benchmark had no price, out of the days compared; null when the run does not prove it. */
   benchmarkDaysMissing: number | null
   benchmarkDaysTotal: number | null
+  /** Percent before costs, and the cost in points; served since finance-backend #133. */
+  grossReturn?: number | null
+  costPoints?: number | null
+  costDragPoints?: number | null
+  /** What `netReturn`, `series` and the benchmark are made of; absent means price return. */
+  returnBasis?: ReturnBasis
+  matchesLabelBasis?: boolean
   unavailable: Unavailable
 }>
 export type ResultDimension = Readonly<{ id: string; label: string; values: readonly ParamValue[]; labels: readonly string[] }>

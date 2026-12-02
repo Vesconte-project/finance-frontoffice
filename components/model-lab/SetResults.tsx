@@ -404,7 +404,7 @@ function amount(value: number, quote: Quote): string {
 }
 
 /** What the test cost: the total against the same work with nothing reused, both as served. */
-function Receipt({ receipt, reason }: { receipt: Quote | null; reason: string | undefined }) {
+export function Receipt({ receipt, reason }: { receipt: Quote | null; reason: string | undefined }) {
   if (!receipt) {
     return (
       <Section title="Cost">

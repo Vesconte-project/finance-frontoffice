@@ -1,4 +1,8 @@
+import Link from 'next/link'
 import AlertsFeed from '@/components/model-lab/AlertsFeed'
+import Allowance from '@/components/model-lab/Allowance'
+import { buttonClass } from '@/components/ui/Button'
+import { labHref } from '@/lib/model-lab/ia'
 import FirstUse from '@/components/model-lab/FirstUse'
 import Problem from '@/components/model-lab/Problem'
 import ThesisList from '@/components/model-lab/ThesisList'
@@ -17,10 +21,17 @@ export default async function ModelsHomePage() {
   if (!theses.ok) return <Problem error={theses.error} />
 
   // "New thesis" is the Lab bar's one action; theses are not compared with each other (plan section 4).
+  // On a phone the Lab bar keeps one row, so the allowance and New thesis sit here instead.
+  const phoneActions = (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:hidden">
+      <Allowance viewer={viewer} />
+      <Link href={labHref.newThesis()} className={buttonClass({ size: 'sm' })}>New thesis</Link>
+    </div>
+  )
   if (theses.data.length === 0) {
     return (
       <>
-        <PageTitle title="Your theses" />
+        <PageTitle title="Your theses" actions={phoneActions} />
         <FirstUse />
         <PastDataNote />
       </>
@@ -47,7 +58,7 @@ export default async function ModelsHomePage() {
 
   return (
     <>
-      <PageTitle title="Your theses" />
+      <PageTitle title="Your theses" actions={phoneActions} />
       <ThesisList theses={theses.data} aside={aside} />
       <PastDataNote />
     </>
