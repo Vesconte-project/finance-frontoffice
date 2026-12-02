@@ -579,7 +579,13 @@ export default function TickerSearchCombobox({
   }, [maxSuggestions, sections])
 
   const selectableItems = useMemo(() => visibleSections.flatMap((section) => section.items), [visibleSections])
-  const withLogos = selectableItems.some((item) => Boolean(item.logo))
+  // Logos belong to the header search only (the homepage and atlas searches keep
+  // the plate), and follow the index, not the rows on show, so the column and
+  // the panel's width do not come and go while the reader types.
+  const withLogos = useMemo(
+    () => variant === 'header' && Boolean(tickerIndex?.items.some((item) => item.logo)),
+    [tickerIndex, variant],
+  )
   // The ticker column is as wide as the longest ticker on show (Plex Mono at
   // 12px is 7.2px a character, plus the plate's padding and border), so names
   // start right after it and still line up.
