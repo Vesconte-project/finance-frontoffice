@@ -62,6 +62,7 @@ export default function HeaderSearch({
       onPickTicker={onAtlas ? announceAtlasPick : undefined}
       variant="header"
       onOpenChange={compactHeader ? setPanelOpen : undefined}
+      logos={compactHeader}
     />
   )
   if (!compactHeader) return search

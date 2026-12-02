@@ -151,13 +151,13 @@ Sources for the entries below: the redesign orchestration conversation (2026-11-
 
 ### 2026-12-02
 
-Numbered from FV-25: FV-22 to FV-24 are taken on the unpublished listing-states branch (`codex/round4-listing-states-r5-08462773`). The words below reached the header unit through the orchestrator; only the quoted sentence in FV-26 is verbatim, the rest is the orchestrator's summary of what he said.
+Numbered from FV-25: FV-22 to FV-24 are taken on the unpublished listing-states branch (`codex/round4-listing-states-r5-08462773`). The words below reached the header unit through the orchestrator's brief, in English except for the one Portuguese sentence quoted in FV-26; the orchestrator should replace the summaries with his original words.
 
 **FV-25 · 2026-12-02 · direction · company logos in search results**
 - **Words:** via the orchestrator: the search is better than before, with one fair mistake: nobody had told the builder that the circles in the search results were there on purpose, as placeholders for each company's brand logo next to its name. He thinks logos would look great but has not evaluated how to implement them; agents should evaluate how we could have logos, and put them in if they really look better.
 - **Screen:** the round-4 contact sheet (search open, 1440 and phones).
 - **Gist:** the old letter circles meant "a logo goes here". Find a way to have logos; show them only if they are really better.
-- **Changed:** an optional `logo` on index rows, accepted only as a `/logos/…` path on our own origin; a 24 px decorative tile before the plate in the header search, only in a list at least 27rem wide, from the index (not the rows on show); no box where a company has none; phones and the homepage and atlas searches keep the plate. Dormant until the backend sends logos. Two critics: a tie or a small win on desktop light with the fixes, the plate on phones and, in the second critic's view, in dark.
+- **Changed:** an optional `logo` on index rows, accepted only as a `/logos/…` path on our own origin; a 24 px decorative tile before the plate in the internal header's search only (`HeaderSearch` with `compactHeader`, at the top of the page and compact), only in a list at least 27rem wide, from the index (not the rows on show); no box where a company has none; phones, the homepage hero and pill, the phone sheet and the ticker controls keep the plate (held by `e2e/header-compact.spec.ts` and `e2e/homepage-search.spec.ts`). Dormant until the backend sends logos. Two critics: a tie or a small win on desktop light with the fixes, the plate on phones and, in the second critic's view, in dark.
 - **Rule:** logos are stored and served by us, never hotlinked from a logo CDN; decorative, the name is read once; no letter avatar and no empty box as fallback. `design-system.md`, the compact-header paragraph under "Components".
 - **Evidence:** finance-frontoffice branch `codex/round4-header-d-0ebc1f96`; open for him: whether real marks (about ten, local only) earn the column before paying for a source.
 
@@ -167,12 +167,15 @@ Numbered from FV-25: FV-22 to FV-24 are taken on the unpublished listing-states 
 - **Gist:** it neither looks good nor makes sense.
 - **Changed:** the cue is gone. It was drawn from the index's `hasSignals`, which the backend has sent as `false` for every row since 2026-10-17 (finance-backend `d0f2ccf`): production never showed it, only the review sheets' synthetic index did. And every company the search lists is tracked, so the word distinguished nothing.
 - **Rule:** a search row carries no status word that every row would deserve. `design-system.md`, same paragraph; held by `e2e/header-compact.spec.ts`.
+- **Evidence:** finance-frontoffice branch `codex/round4-header-d-0ebc1f96`.
 
 **FV-27 · 2026-12-02 · accepted · compact header direction A**
 - **Words:** via the orchestrator: direction A, the context bar, is taken; remove the review-only omnibox.
+- **Screen:** the round-4 contact sheet: direction A (context bar) against B (omnibox, `?header=omnibox`).
 - **Gist:** the compact bar names where the reader is beside a short readable search; the omnibox (place written inside the field) is dropped.
 - **Changed:** `?header=omnibox`, its sessionStorage key, its CSS and the `HeaderContext` branches deleted. Same branch.
 - **Rule:** `design-system.md`, the compact-header paragraph (unchanged by this verdict, now accepted).
+- **Evidence:** finance-frontoffice branch `codex/round4-header-d-0ebc1f96`.
 
 ## Orchestrator calls
 

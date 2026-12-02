@@ -12,12 +12,12 @@ const tickerItems = [
 const GEOMETRY_TOLERANCE_PX = 0.75
 const MIN_MEASURABLE_MOVEMENT_PX = GEOMETRY_TOLERANCE_PX * 4
 
-async function openHomepage(page: Page, viewport = { width: 1440, height: 900 }) {
+async function openHomepage(page: Page, viewport = { width: 1440, height: 900 }, items: object[] = tickerItems) {
   await page.route('**/api/tickers/index', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ items: tickerItems }),
+      body: JSON.stringify({ items }),
     })
   )
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
@@ -313,3 +313,12 @@ for (const viewport of [
     expectStableEndpoint(await readGeometry(page), closedBaseline)
   })
 }
+
+test('the homepage search keeps the plate even when the index carries logos (FV-25)', async ({ page }) => {
+  await page.route('**/logos/*.svg', (route) =>
+    route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8"/></svg>' }),
+  )
+  await openHomepage(page, { width: 1440, height: 900 }, tickerItems.map((item) => ({ ...item, logo: '/logos/qa-mark.svg' })))
+  await openResults(page)
+  await expect(page.locator('.ticker-search__logo')).toHaveCount(0)
+})
