@@ -63,9 +63,14 @@ export default function SiteChromeMotion() {
           headerHeight = header?.getBoundingClientRect().height ?? 0
           shouldMeasureHeader = false
         }
-        // The ticker navigation can arrive after Suspense resolves. Cache it
-        // once found instead of querying the whole document on every scroll.
-        collisionElement ??= document.querySelector<HTMLElement>('[data-chrome-collision]')
+        // The ticker navigation can arrive after Suspense resolves, and the
+        // page can replace it while it loads. Cache it once found instead of
+        // querying the whole document on every scroll, and find it again if the
+        // cached node left the page (a detached node never collides, so the bar
+        // stayed over the tabs).
+        if (!collisionElement?.isConnected) {
+          collisionElement = document.querySelector<HTMLElement>('[data-chrome-collision]')
+        }
         const collisionRect = collisionElement?.getBoundingClientRect()
         const hasCollision = Boolean(
           collisionRect && collisionRect.top < headerHeight && collisionRect.bottom > 0

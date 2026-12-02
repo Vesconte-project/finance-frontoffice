@@ -169,6 +169,42 @@ Sources for the entries below: the redesign orchestration conversation (2026-11-
 - **Changed:** `dailyYearIsWholeHistory` guards the reading; short-history technicals count only the indicators that can be calculated (N6); the expanded chart follows the same ranges (N7).
 - **Rule:** `docs/operations/listing-lifecycle.md`, "Newly listed"; held by `tests/listing-lifecycle.test.ts`, `tests/technical-votes.test.ts` and `e2e/listing-lifecycle.spec.ts`.
 
+### 2026-12-02
+
+The words below reached the header unit through the orchestrator's brief, in English except for the one Portuguese sentence quoted in FV-26; the orchestrator should replace the summaries with his original words.
+
+**FV-25 · 2026-12-02 · direction · company logos in search results**
+- **Words:** via the orchestrator: the search is better than before, with one fair mistake: nobody had told the builder that the circles in the search results were there on purpose, as placeholders for each company's brand logo next to its name. He thinks logos would look great but has not evaluated how to implement them; agents should evaluate how we could have logos, and put them in if they really look better.
+- **Screen:** the round-4 contact sheet (search open, 1440 and phones).
+- **Gist:** the old letter circles meant "a logo goes here". Find a way to have logos; show them only if they are really better.
+- **Changed:** an optional `logo` on index rows, accepted only as a `/logos/…` path on our own origin; a 24 px decorative tile before the plate in the internal header's search only (`HeaderSearch` with `compactHeader`, at the top of the page and compact), only in a list at least 27rem wide, from the index (not the rows on show); no box where a company has none; phones, the homepage hero and pill, the phone sheet and the ticker controls keep the plate (held by `e2e/header-compact.spec.ts` and `e2e/homepage-search.spec.ts`). Dormant until the backend sends logos. Two critics: a tie or a small win on desktop light with the fixes, the plate on phones and, in the second critic's view, in dark.
+- **Rule:** logos are stored and served by us, never hotlinked from a logo CDN; decorative, the name is read once; no letter avatar and no empty box as fallback. `design-system.md`, the compact-header paragraph under "Components".
+- **Evidence:** finance-frontoffice branch `codex/round4-header-d-0ebc1f96`; open for him: whether real marks (about ten, local only) earn the column before paying for a source.
+
+**FV-26 · 2026-12-02 · rejected · "Tracked" on search rows**
+- **Words:** "Nem fica bom ter isso nem faz sentido." (on "Tracked", shown on some search rows; he did not know why)
+- **Screen:** the round-4 contact sheet, search open.
+- **Gist:** it neither looks good nor makes sense.
+- **Changed:** the cue is gone. It was drawn from the index's `hasSignals`, which the backend has sent as `false` for every row since 2026-10-17 (finance-backend `d0f2ccf`): production never showed it, only the review sheets' synthetic index did. And every company the search lists is tracked, so the word distinguished nothing.
+- **Rule:** a search row carries no status word that every row would deserve. `design-system.md`, same paragraph; held by `e2e/header-compact.spec.ts`.
+- **Evidence:** finance-frontoffice branch `codex/round4-header-d-0ebc1f96`.
+
+**FV-27 · 2026-12-02 · accepted · compact header direction A**
+- **Words:** via the orchestrator: direction A, the context bar, is taken; remove the review-only omnibox.
+- **Screen:** the round-4 contact sheet: direction A (context bar) against B (omnibox, `?header=omnibox`).
+- **Gist:** the compact bar names where the reader is beside a short readable search; the omnibox (place written inside the field) is dropped.
+- **Changed:** `?header=omnibox`, its sessionStorage key, its CSS and the `HeaderContext` branches deleted. Same branch.
+- **Rule:** `design-system.md`, the compact-header paragraph (unchanged by this verdict, now accepted).
+- **Evidence:** finance-frontoffice branch `codex/round4-header-d-0ebc1f96`.
+
+**FV-28 · 2026-12-02 · adjusted · search result rows**
+- **Words:** "é suposto ter o logo do lado esquerdo e depois ter o nome em relevancia porque é o que as pessoas conhecem. ou seja diria para ficar igual mas o ticker vai literalmente à direita do nome com o nasdaq e isso onde está agora por baixo"
+- **Screen:** the round-4 follow-up contact sheet, header search open with logos (rows were `[logo] [ticker plate] Name`, venue below).
+- **Gist:** search rows lead with logo + name; ticker inline right of the name; venue below.
+- **Changed:** the ticker column between the logo and the name is gone. Line 1 is the name, then the plate right after it; line 2 the venue, under the name. A long name truncates, the plate never truncates or wraps; rows without a logo keep the empty logo column, so names line up; a row without a venue keeps the row height (phones raised from 48 to 50 px to match the two-line rows). The option's accessible name reads "Name, TICKER, Venue". Applies to every search that uses `TickerSearchCombobox` (header, phone sheet, homepage); logos still show in the internal header's search only (FV-25).
+- **Rule:** the name leads a search row; the ticker follows it inline; the venue goes below. `design-system.md`, the compact-header paragraph under "Components"; held by `e2e/header-compact.spec.ts`.
+- **Evidence:** finance-frontoffice branch `codex/round4-header-d-0ebc1f96`.
+
 ## Orchestrator calls
 
 Taken by the orchestrator under the founder's delegation, recorded so nobody mistakes them for his verdicts. Everything here shipped in PR #156, which he accepted as a whole (FV-17); none was confirmed individually. Change one by asking him, then record his answer as a verdict.

@@ -2,11 +2,14 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   filterTickerIndexItems,
+  isAllCapitals,
+  readOwnLogoPath,
   normalizeTickerIndexPayload,
   tickerEntityDisplayName,
   tickerEntitySiblingListings,
   tickerIndexItemToSearchResult,
 } from '../lib/ticker-search'
+import { tickerMark } from '../lib/ticker-mark'
 
 const payload = {
   items: [
@@ -142,6 +145,15 @@ test('search results carry entity fields through to display helpers', () => {
   assert.equal(sap.symbol, 'SAP')
   assert.equal(tickerEntityDisplayName(sap), 'SAP SE')
   assert.deepEqual(tickerEntitySiblingListings(sap), ['SAP', 'SAP.DE'])
+})
+
+test('the listing name is shown before a capitalised legal name', () => {
+  const listed = { symbol: 'NOVO-B.CO', name: 'Novo Nordisk A/S', legalName: 'NOVO NORDISK A/S' }
+  assert.equal(tickerEntityDisplayName(listed), 'Novo Nordisk A/S')
+  // The index names a listing by its symbol when it has no name: the legal name is better than that.
+  const unnamed = { symbol: 'NOVO-B.CO', name: 'NOVO-B.CO', legalName: 'Novo Nordisk A/S' }
+  assert.equal(tickerEntityDisplayName(unnamed), 'Novo Nordisk A/S')
+  assert.equal(tickerEntityDisplayName({ symbol: 'QAS', name: 'QAS' }), 'QAS')
 })
 
 test('sibling symbols match the collapsed row in search', () => {
@@ -285,4 +297,55 @@ test('malformed sibling entries are dropped during normalization', () => {
 
   assert.ok(index)
   assert.deepEqual(index.items[0].siblingSymbols, ['HUT', 'HUT.TO'])
+})
+
+test('a ticker plate splits only a known venue suffix and never guesses a venue', () => {
+  assert.deepEqual(tickerMark('NOVO-B.CO', 'CPH'), { code: 'NOVO-B', suffix: '.CO', venue: 'Copenhagen' })
+  // A numeric code keeps its digits; there is no initial-letter avatar to show a "0".
+  assert.deepEqual(tickerMark('000858.SZ', 'SHZ'), { code: '000858', suffix: '.SZ', venue: 'Shenzhen' })
+  assert.deepEqual(tickerMark('AAPL', 'NMS'), { code: 'AAPL', suffix: null, venue: 'Nasdaq' })
+  // A US class share's dot is part of the symbol, not a venue.
+  assert.deepEqual(tickerMark('BRK.B', 'NYQ'), { code: 'BRK.B', suffix: null, venue: 'NYSE' })
+  assert.deepEqual(tickerMark('QAZ.XX', 'ZZZ'), { code: 'QAZ.XX', suffix: null, venue: null })
+  assert.deepEqual(tickerMark('qasap.de'), { code: 'QASAP', suffix: '.DE', venue: 'Xetra' })
+})
+
+test('a name in capitals gives way only to the same name in better case (C1)', () => {
+  // The listing's own name is in capitals and the register's is not.
+  const shouted = { symbol: 'QAUP.KS', name: 'QA UPPERCASE HEAVY INDUSTRIES CO LTD', legalName: 'Qa Uppercase Heavy Industries Co., Ltd.' }
+  assert.equal(tickerEntityDisplayName(shouted), 'Qa Uppercase Heavy Industries Co., Ltd.')
+  // The entity's display name, when the backend sends it, comes first.
+  const named = { ...shouted, displayName: 'Qa Uppercase Heavy' }
+  assert.equal(tickerEntityDisplayName(named), 'Qa Uppercase Heavy')
+  // Every candidate in capitals: the first stands as written, never re-cased.
+  assert.equal(tickerEntityDisplayName({ symbol: 'QAUP.KS', name: 'QA UPPERCASE HEAVY INDUSTRIES CO LTD' }), 'QA UPPERCASE HEAVY INDUSTRIES CO LTD')
+  assert.equal(tickerEntityDisplayName({ symbol: 'SAP', name: 'SAP SE', legalName: 'SAP SE' }), 'SAP SE')
+  // A different name never replaces one in capitals: the two would disagree with the page heading.
+  assert.equal(tickerEntityDisplayName({ symbol: 'QARWE.DE', name: 'QARWE AG', legalName: 'Qarwe Aktiengesellschaft' }), 'QARWE AG')
+  assert.equal(isAllCapitals('A/S'), true)
+  assert.equal(isAllCapitals('Novo Nordisk A/S'), false)
+  assert.equal(isAllCapitals('3M'), false)
+})
+
+test('the index keeps only logos served from our own origin', () => {
+  const index = normalizeTickerIndexPayload(
+    {
+      items: [
+        { symbol: 'QAA', name: 'Qa A', logo: '/logos/qa-a.svg' },
+        { symbol: 'QAB', name: 'Qa B', logo: 'https://img.logo.dev/ticker/QAB' },
+        { symbol: 'QAC', name: 'Qa C', logo: '//cdn.example.com/logos/qa-c.png' },
+        { symbol: 'QAD', name: 'Qa D', logo: '/logos/../secret.png' },
+        { symbol: 'QAE', name: 'Qa E', logo: '/logos/qa-e.png?u=1' },
+        { symbol: 'QAF', name: 'Qa F', display_name: 'Qa F Holdings' },
+      ],
+    },
+    null,
+  )
+  assert.ok(index)
+  const bySymbol = Object.fromEntries(index.items.map((item) => [item.symbol, item]))
+  assert.equal(bySymbol.QAA.logo, '/logos/qa-a.svg')
+  for (const symbol of ['QAB', 'QAC', 'QAD', 'QAE']) assert.equal('logo' in bySymbol[symbol], false, symbol)
+  assert.equal(readOwnLogoPath(42), null)
+  assert.equal(bySymbol.QAF.displayName, 'Qa F Holdings')
+  assert.equal(tickerIndexItemToSearchResult(bySymbol.QAA).logo, '/logos/qa-a.svg')
 })

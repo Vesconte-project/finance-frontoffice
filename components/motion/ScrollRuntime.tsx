@@ -86,6 +86,17 @@ class ScrollRuntimeController {
     this.emitScroll(this.nativeFrame())
   }
 
+  /**
+   * Scrolls the page. Where Lenis drives it, through Lenis: a native
+   * window.scrollTo while a Lenis animation is in flight (a wheel turn still
+   * settling) is undone on its next frame.
+   */
+  scrollTo(top: number, { smooth }: { smooth: boolean }) {
+    const lenis = this.context?.lenis
+    if (lenis) lenis.scrollTo(top, { immediate: !smooth })
+    else window.scrollTo({ top, behavior: smooth ? 'smooth' : 'auto' })
+  }
+
   acquireLock() {
     const id = this.nextId++
     let released = false
