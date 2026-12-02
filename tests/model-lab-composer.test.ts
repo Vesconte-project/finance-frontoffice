@@ -76,7 +76,9 @@ test('each refusal leads somewhere: plans, the plan, the list, sign-in or a retr
   for (const code of ['upstream', 'unavailable', 'rate-limited', 'conflict'] as const) assert.equal(refusalAction({ code }), 'retry')
   // A lost answer is sent again with the same key, so it cannot charge twice; a conflict needs a new one.
   assert.equal(keepsIdempotencyKey('upstream'), true)
-  assert.equal(keepsIdempotencyKey('conflict'), false)
+  for (const code of ['conflict', 'quota', 'forbidden', 'invalid', 'not-found', 'unauthenticated', 'unavailable', 'rate-limited'] as const) {
+    assert.equal(keepsIdempotencyKey(code), false, code)
+  }
 })
 
 test('the composer states are inline in their block, words within the budgets the lint holds', () => {

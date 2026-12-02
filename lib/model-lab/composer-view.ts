@@ -154,9 +154,14 @@ export function refusalAction(refusal: Refusal): RefusalAction {
   return ACTIONS[refusal.code] ?? 'retry'
 }
 
-/** Codes where the same submission may be sent again with its key; the others need a new key. */
+/**
+ * Whether a failed Run sends the same submission key again. Only when the outcome is
+ * unknown (`upstream`: the answer was lost), so a retry cannot start the run twice.
+ * Every definite refusal gets a new key: a backend that stores the refusal under the
+ * key would otherwise replay it after a renewal, an upgrade or a fix.
+ */
 export function keepsIdempotencyKey(code: ModelLabErrorCode): boolean {
-  return code !== 'conflict'
+  return code === 'upstream'
 }
 
 function clamp01(x: number): number {
