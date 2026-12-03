@@ -105,10 +105,47 @@ function checkTestEnvelope(value: unknown): void {
   checkReasons(value.unavailable)
 }
 
+/* ---------- intervals and the chance line (finance-backend #148) ---------- */
+
+/** A served number, or null with its reason; an interval only around a point, lower first. */
+const estimate = (e: unknown) => {
+  if (!isRecord(e) || !numOrNull(e.point) || !textOrNull(e.pointUnavailable) || !textOrNull(e.intervalUnavailable)) return false
+  if ((e.point === null) !== isText(e.pointUnavailable)) return false
+  if (e.interval90 === null) return isText(e.intervalUnavailable)
+  return e.point !== null && e.intervalUnavailable === null && Array.isArray(e.interval90) && e.interval90.length === 2
+    && isNumber(e.interval90[0]) && isNumber(e.interval90[1]) && e.interval90[0] <= e.interval90[1]
+}
+
+/** A variant's intervals; `undefined` is an older backend and is left as it is. */
+function checkIntervals(value: unknown): void {
+  if (value === undefined || value === null) return
+  if (!isRecord(value) || value.version !== 1 || value.method !== 'stationary_block_bootstrap' || value.meanBlockLengthRule !== 'ceil_cube_root_trading_days') fail()
+  if (!isInt(value.seed) || !isCount(value.resamples) || !countOrNull(value.meanBlockLengthDays)) fail()
+  const n = value.effectiveN
+  if (!isRecord(n) || !countOrNull(n.tradingDays) || !countOrNull(n.labelHorizonDays) || !countOrNull(n.independentHorizonWindows)) fail()
+  checkReasons(n.unavailable)
+  if (!estimate(value.netReturn) || !estimate(value.excessPoints) || !estimate(value.sharpe)) fail()
+}
+
+const probability = (p: unknown) => p === null || (isNumber(p) && p >= 0 && p <= 1)
+const chanceScope = (s: unknown) => isRecord(s) && countOrNull(s.completedTrials) && isCount(s.trialSharpeObservations)
+  && numOrNull(s.trialSharpeVariance) && numOrNull(s.expectedBestSharpe) && textOrNull(s.reason)
+  && probability(s.deflatedSharpeProbability) && textOrNull(s.probabilityUnavailable)
+  // A missing line or probability says why.
+  && (s.expectedBestSharpe !== null || isText(s.reason))
+  && (s.deflatedSharpeProbability !== null || isText(s.probabilityUnavailable))
+
+function checkChanceLine(value: unknown): void {
+  if (value === undefined || value === null) return
+  if (!isRecord(value) || value.version !== 1 || value.assumption !== 'assuming independent trials' || !isNumber(value.nullSharpe)) fail()
+  if (!chanceScope(value.thesis) || !chanceScope(value.family)) fail()
+}
+
 function checkVariant(variant: unknown, sharedDates: unknown, sharedBenchmark: unknown): void {
   if (!isRecord(variant) || !isText(variant.id) || !isRecord(variant.values)) fail()
   checkVariantEnvelope(variant.envelope)
   checkGuards(variant.checks)
+  checkIntervals(variant.intervals)
   for (const key of ['excessPoints', 'netReturn', 'sharpe', 'hitRate']) orNull(variant[key], isNumber)
   orNull(variant.series, (v) => listOf(v, isNumber))
   orNull(variant.dates, (v) => listOf(v, isText))
@@ -137,6 +174,7 @@ export function parseTestResults(value: unknown): TestResults {
   if (typeof value.holdOut.applied !== 'boolean') fail()
   checkFeature(value.grids)
   checkTestEnvelope(value.envelope)
+  checkChanceLine(value.chanceLine)
   if (!Array.isArray(value.variants)) fail()
   if (value.status === 'completed' && value.variants.length === 0) fail()
   if (value.status === 'expired' && (value.variants.length !== 0 || value.dates !== null || value.benchmarkSeries !== null)) fail()
@@ -262,6 +300,22 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   benchmark_day_count_unverified: { word: MISSING_REASON.notKnown, detail: 'The benchmark’s day count does not match the run.' },
   period_boundaries_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'The period asked or used was not recorded.' },
   snapshot_hash_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'No content hash was recorded.' },
+  // Intervals and the chance line (finance-backend #148, app/model_lab_statistics.py).
+  too_few_trading_days: { word: MISSING_REASON.notCalculated, detail: 'Fewer than 30 days to resample.' },
+  trading_day_limit_exceeded: { word: MISSING_REASON.notCalculated, detail: 'More than 4,096 days to resample.' },
+  daily_returns_invalid: { word: MISSING_REASON.notKnown, detail: 'The daily returns cannot be read.' },
+  daily_returns_unavailable: { word: MISSING_REASON.notRecorded, detail: 'Daily returns were not kept.' },
+  benchmark_daily_returns_invalid: { word: MISSING_REASON.notKnown, detail: 'The benchmark’s daily returns cannot be read.' },
+  undefined_bootstrap_resamples: { word: MISSING_REASON.notCalculated, detail: 'Some resampled paths have no value.' },
+  nonfinite_estimate: { word: MISSING_REASON.notCalculated, detail: 'The value is too large to state.' },
+  trading_days_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'The day count was not recorded.' },
+  label_horizon_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'The horizon was not recorded.' },
+  days_or_horizon_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'Needs the day count and the horizon.' },
+  completed_trial_count_unknown: { word: MISSING_REASON.notKnown, detail: 'The number of trials is not known.' },
+  one_trial_null: { word: MISSING_REASON.notCalculated, detail: 'One trial: chance has nothing to pick from.' },
+  trial_sharpe_variance_unavailable: { word: MISSING_REASON.notCalculated, detail: 'Needs two earlier trials with a Sharpe.' },
+  no_kept_variant: { word: MISSING_REASON.notCalculated, detail: 'No variant of this set has been kept.' },
+  deflated_sharpe_variance_undefined: { word: MISSING_REASON.notCalculated, detail: 'The daily returns give no spread to test.' },
 }
 
 const UNKNOWN = { word: MISSING_REASON.notKnown, detail: 'No reason given.' } as const
