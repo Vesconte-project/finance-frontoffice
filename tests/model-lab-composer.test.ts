@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
 import test from 'node:test'
 import type { ModelLabErrorCode, Quota, Quote } from '../lib/model-lab/contract'
 import {
@@ -18,6 +20,7 @@ import {
   stageRows,
 } from '../lib/model-lab/composer-view'
 import { STATE_COPY, stateCopy, type StateCopy } from '../lib/state-copy'
+import { PREVIEW_QUOTA, PREVIEW_QUOTE, PREVIEW_UNIT } from '../lib/model-lab/run-preview'
 
 /*
  * The composer's "Your run" block (components/model-lab/Composer.tsx): what it
@@ -81,10 +84,11 @@ test('each refusal leads somewhere: plans, the plan, the list, sign-in or a retr
   }
 })
 
-test('the composer states are inline in their block, words within the budgets the lint holds', () => {
-  for (const id of ['lab.composer.no-stocks', 'lab.composer.stocks.failed', 'lab.composer.quote.failed', 'lab.composer.pro'] as const) {
+test('the composer states are inline in their block, the Pro gate an overlay on a made-up run block', () => {
+  for (const id of ['lab.composer.no-stocks', 'lab.composer.stocks.failed', 'lab.composer.quote.failed'] as const) {
     assert.equal(STATE_COPY[id].surface, 'inline', id)
   }
+  assert.equal(STATE_COPY['lab.composer.pro'].surface, 'overlay')
   assert.equal(STATE_COPY['lab.composer.pro'].status, 'locked')
   assert.equal(STATE_COPY['lab.composer.no-stocks'].status, 'empty')
 })
@@ -142,4 +146,41 @@ test('amounts read as sent: a small charge is never 0.0, the allowance keeps one
   assert.equal(amountText(9.3, UNIT), '9.3 coins')
   assert.equal(allowanceFigure(74.94), '74.9')
   assert.equal(allowanceFigure(100), '100')
+})
+
+const readRepoFile = (relativePath: string) => fs.readFileSync(path.join(process.cwd(), relativePath), 'utf8')
+
+test('the run block behind the Pro gate is made up: fixed constants, placeholder words, a unit no plan uses', () => {
+  assert.deepEqual(PREVIEW_UNIT, { one: 'lorem', many: 'lorems' })
+  assert.equal(PREVIEW_QUOTE.unit, PREVIEW_UNIT)
+  assert.equal(PREVIEW_QUOTA.unit, PREVIEW_UNIT)
+  for (const line of PREVIEW_QUOTE.lines) assert.match(line.label, /^(Lorem|Dolor|Amet|Sed)\b/)
+  for (const finding of PREVIEW_QUOTE.findings) {
+    assert.match(finding.title, /^Lorem\b/)
+    assert.equal(finding.fix, null)
+  }
+  // The same picture as the real block would draw: the lines add up to the total.
+  assert.equal(Math.round(PREVIEW_QUOTE.lines.reduce((sum, line) => sum + line.amount, 0) * 10) / 10, PREVIEW_QUOTE.total)
+  assert.equal(PREVIEW_QUOTA.periodEndsAt, null)
+})
+
+test('the run preview is built in the browser from constants alone, never from a request', () => {
+  const generator = readRepoFile('lib/model-lab/run-preview.ts')
+  const generatorImports = [...generator.matchAll(/^import .*$/gm)].map((match) => match[0])
+  assert.deepEqual(generatorImports, ["import type { Quota, Quote } from './contract'"], 'the constants import types only')
+  assert.doesNotMatch(generator, /fetch\(|XMLHttpRequest|process\.env/)
+
+  const component = readRepoFile('components/model-lab/composer/RunPreview.tsx')
+  assert.match(component, /^'use client'/)
+  const imports = [...component.matchAll(/^import .* from '([^']+)'/gm)].map((match) => match[1])
+  assert.deepEqual(imports.sort(), ['./TestQuote', '@/components/ui/Button', '@/lib/model-lab/composer-view', '@/lib/model-lab/run-preview', '@/lib/utils', 'react'])
+  assert.doesNotMatch(component, /fetch\(|labFetch|useEffect|\/api\//)
+  // Nothing in the server's HTML: the picture exists only once the browser has hydrated.
+  assert.match(component, /useSyncExternalStore\(subscribe, \(\) => true, \(\) => false\)/)
+  assert.match(component, /if \(!inBrowser\) return null/)
+
+  // The composer hands the overlay this picture and nothing read for the reader.
+  const composer = readRepoFile('components/model-lab/Composer.tsx')
+  const previews = [...composer.matchAll(/preview=\{(.*)\}/g)].map((match) => match[1])
+  assert.deepEqual(previews, ['<RunPreview />'])
 })

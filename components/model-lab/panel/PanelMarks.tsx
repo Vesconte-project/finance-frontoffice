@@ -90,8 +90,10 @@ export function SkillRow({ skill, className }: { skill: ModelSkill; className?: 
 /** The condition names over a column of skill rows. */
 export function SkillHead({ className }: { className?: string }) {
   return (
-    <span aria-hidden="true" className={cn(styles.skillHead, className)}>
-      {CONDITION_KEYS.map((key) => <span key={key}>{CONDITION_LABELS[key]}</span>)}
+    <span aria-hidden="true" className={cn(styles.skillHeadBox, className)}>
+      <span className={styles.skillHead}>
+        {CONDITION_KEYS.map((key) => <span key={key}>{CONDITION_LABELS[key]}</span>)}
+      </span>
     </span>
   )
 }

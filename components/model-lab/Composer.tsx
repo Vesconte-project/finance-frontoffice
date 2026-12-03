@@ -13,6 +13,7 @@ import ParamEditor from '@/components/model-lab/ParamEditor'
 import SentenceBuilder from '@/components/model-lab/SentenceBuilder'
 import StockPicker from '@/components/model-lab/StockPicker'
 import { AllowanceBar, FindingList, FindingMark, FindingStatus, PriceBars, QuoteSkeleton, WhatRuns } from '@/components/model-lab/composer/TestQuote'
+import RunPreview from '@/components/model-lab/composer/RunPreview'
 import { Section, Tag } from '@/components/model-lab/ui'
 import { waitText } from '@/components/model-lab/Problem'
 import { cn } from '@/lib/utils'
@@ -93,6 +94,9 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
   const [quoteAttempt, setQuoteAttempt] = useState(0)
   const [sending, setSending] = useState(false)
   const [refusal, setRefusal] = useState<ModelLabError | null>(null)
+  /** The server's requested wait (Retry-After) after a refused run: when it ends (ms since the epoch) and how long it was. */
+  const [wait, setWait] = useState<Wait | null>(null)
+  const waitLeft = useSecondsLeft(wait)
   const keyRef = useRef<{ draft: string; key: string } | null>(null)
   const runRef = useRef<HTMLButtonElement>(null)
   const stockInputRef = useRef<HTMLInputElement>(null)
@@ -200,7 +204,9 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
   }
 
   async function submit() {
-    if (!quote || quoteState !== 'ready' || quote.findings.some((f) => f.severity === 'block') || noStocks || free) return
+    if (!quote || quoteState !== 'ready' || quote.findings.some((f) => f.severity === 'block') || noStocks || free || sending) return
+    // Run waits out the server's Retry-After as the dialog's Try again does.
+    if (wait !== null && Date.now() < wait.at) return
     if (!keyRef.current || keyRef.current.draft !== draftJson) keyRef.current = { draft: draftJson, key: newIdempotencyKey() }
     setSending(true)
     setRefusal(null)
@@ -218,6 +224,8 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
         setQuoteState('loading')
         setQuoteAttempt((n) => n + 1)
       }
+      const seconds = refusalAction(failure) === 'retry' ? failure.retryAfter : null
+      setWait(seconds !== null && seconds > 0 ? { at: Date.now() + seconds * 1000, seconds } : null)
       setRefusal(failure)
       setSending(false)
     }
@@ -226,7 +234,9 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
   function closeRefusal() {
     const run = runRef.current
     // While the run is priced again Run is disabled and cannot take focus: the status
-    // line (or the block's heading) that says what it waits for takes it instead.
+    // line (or the block's heading) that says what it waits for takes it instead. While
+    // a retry is being sent Run stays focusable (aria-disabled, "Starting…"), so a retry
+    // from the dialog lands on it rather than on a status that still reads "Ready to run".
     returnRef.current = run && !run.disabled ? run : statusRef.current ?? summaryHeadingRef.current
     setRefusal(null)
   }
@@ -239,6 +249,8 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
 
   const blocked = quote?.findings.some((f) => f.severity === 'block') ?? false
   const canSubmit = quoteNeeded && quoteState === 'ready' && quote !== null && !blocked && !sending
+  // Ready, but inside the server's wait: Run stays focusable and counts down instead of sending.
+  const holding = canSubmit && waitLeft > 0
   const title = initial.mode === 'edit' ? 'Edit thesis' : initial.mode === 'again' ? 'Test again' : 'Test a new thesis'
   const shownQuote = quoteNeeded && quoteState !== 'failed' ? quote : null
 
@@ -402,11 +414,14 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
                 ref={runRef}
                 type="button"
                 onClick={submit}
-                disabled={!canSubmit}
-                aria-describedby={statusId}
-                className={cn(buttonClass({ size: 'md' }), 'w-full disabled:cursor-not-allowed disabled:opacity-50')}
+                disabled={!canSubmit && !sending}
+                aria-disabled={sending || holding ? true : undefined}
+                // While the run is sent, the checks' "Ready to run" no longer describes it.
+                aria-describedby={sending ? undefined : statusId}
+                className={cn(buttonClass({ size: 'md' }), 'w-full disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-progress aria-disabled:opacity-50')}
               >
                 {sending ? 'Starting…' : shownQuote ? `${START} · ${amountText(shownQuote.total, shownQuote.unit)}` : START}
+                {holding ? <span aria-hidden="true" className="font-mono tabular-nums">&nbsp;· {clockText(waitLeft)}</span> : null}
               </button>
             </div>
           )}
@@ -416,6 +431,7 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
 
       <RefusalDialog
         refusal={refusal}
+        waitLeft={waitLeft}
         periodEnd={quota.periodEndsAt}
         id={dialogId}
         returnFocusRef={returnRef}
@@ -451,6 +467,7 @@ function ReuseCard({ sentence }: { sentence: ThesisSentence }) {
   )
 }
 
+/** On Free: the run block a Pro reader sees, made up and blurred, under the prompt that opens it. */
 function ProGate() {
   const copy = stateCopy('lab.composer.pro')
   return (
@@ -460,6 +477,7 @@ function ProGate() {
       statusLabel={copy.statusLabel}
       title={copy.title}
       description={copy.description}
+      preview={<RunPreview />}
       actions={<Link href="/pricing" className={buttonClass({ size: 'sm' })}>{copy.primary}</Link>}
     />
   )
@@ -486,9 +504,39 @@ const ACTION_HREF: Readonly<Partial<Record<RefusalAction, string>>> = {
   'sign-in': `/sign-in?redirect_url=${encodeURIComponent(labHref.newThesis())}`,
 }
 
+type Wait = Readonly<{ at: number; seconds: number }>
+
+/** "0:28", "1:30": what is left of the server's wait, on Run and on the dialog's retry. */
+function clockText(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+}
+
+/** Seconds left of the server's wait, ticking until it is over; never more than the server asked for. */
+function useSecondsLeft(wait: Wait | null): number {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (wait === null) return
+    const tick = () => {
+      const at = Date.now()
+      setNow(at)
+      // Over: stop ticking (the timers are set before the first tick runs).
+      if (at >= wait.at) clearInterval(timer)
+    }
+    const first = setTimeout(tick, 0)
+    const timer = setInterval(tick, 250)
+    return () => {
+      clearTimeout(first)
+      clearInterval(timer)
+    }
+  }, [wait])
+  if (wait === null) return 0
+  return Math.max(0, Math.min(Math.ceil(wait.seconds), Math.ceil((wait.at - now) / 1000)))
+}
+
 /** Right after Run: why the run was refused, that nothing was charged, and one way on. */
 function RefusalDialog({
   refusal,
+  waitLeft,
   periodEnd,
   id,
   returnFocusRef,
@@ -496,6 +544,8 @@ function RefusalDialog({
   onAction,
 }: {
   refusal: ModelLabError | null
+  /** Seconds left of the server's wait (Retry-After); 0 when there is none. */
+  waitLeft: number
   periodEnd: string | null
   id: string
   returnFocusRef: React.RefObject<HTMLElement | null>
@@ -510,6 +560,10 @@ function RefusalDialog({
   })
   const action = refusalAction(shown)
   const href = ACTION_HREF[action]
+  // The server asked for a wait (Retry-After): Try again stays off, and says how long, until it is over.
+  // It stays focusable (aria-disabled), so the dialog still opens on it.
+  const left = action === 'retry' ? waitLeft : 0
+  const waiting = left > 0
   return (
     <Dialog
       open={refusal !== null}
@@ -532,8 +586,18 @@ function RefusalDialog({
           href ? (
             <Link ref={primaryRef as React.RefObject<HTMLAnchorElement>} href={href} className={buttonClass()}>{copy.primary}</Link>
           ) : (
-            <button ref={primaryRef as React.RefObject<HTMLButtonElement>} type="button" onClick={() => onAction(action)} className={buttonClass()}>
+            <button
+              ref={primaryRef as React.RefObject<HTMLButtonElement>}
+              type="button"
+              aria-disabled={waiting ? true : undefined}
+              data-wait={waiting ? left : undefined}
+              onClick={() => {
+                if (!waiting) onAction(action)
+              }}
+              className={cn(buttonClass(), 'aria-disabled:cursor-not-allowed aria-disabled:opacity-60')}
+            >
               {copy.primary}
+              {waiting ? <span aria-hidden="true" className="font-mono tabular-nums">&nbsp;· {clockText(left)}</span> : null}
             </button>
           )
         }

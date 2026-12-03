@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import PromptPanel from '@/components/ui/PromptPanel'
 import RankingPreview from '@/components/picks/RankingPreview'
+import RunPreview from '@/components/model-lab/composer/RunPreview'
 import { buttonClass } from '@/components/ui/Button'
 import {
   PROMPT_STATUSES,
@@ -66,8 +67,8 @@ function Panel({ copy, surface, ticker }: { copy: ResolvedStateCopy; surface: Pr
       ticker={ticker}
       note={copy.note}
       reference={copy.status === 'error' && surface === 'page' ? '4f1c9a07' : undefined}
-      // Every overlay on the site today locks a ranking; the gallery draws the same made-up rows.
-      preview={surface === 'overlay' ? <RankingPreview seed={SAMPLE.list} /> : undefined}
+      // An overlay locks a ranking or, on Free, the composer's run block; the gallery draws the same made-up picture.
+      preview={surface === 'overlay' ? copy.id === 'lab.composer.pro' ? <RunPreview /> : <RankingPreview seed={SAMPLE.list} /> : undefined}
       actions={<Actions copy={copy} size={surface === 'inline' || surface === 'overlay' ? 'sm' : 'md'} />}
     />
   )
