@@ -12,7 +12,7 @@ import type { DetailFinding, Quote, TestResults, ThesisEvidence, Variant, Varian
 import type { Depth } from '@/lib/model-lab/params'
 import { formatParam, paramById } from '@/lib/model-lab/params'
 import { RUN } from '@/lib/model-lab/ia'
-import { GUARD_WORDS, guardAnchor, guardsIn } from '@/lib/model-lab/guards'
+import { guardAnchor, guardsIn } from '@/lib/model-lab/guards'
 import { basisLabel, reasonText, reasonWord } from '@/lib/model-lab/results'
 import { formatDayRange, formatFullDay } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
@@ -247,17 +247,6 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
         <div className="space-y-2 border-t border-[var(--line)] pt-4" data-run-checks="">
           <CheckStrip guards={guards} reason={guardsWhy} />
           {guards ? <CheckKey /> : null}
-          {failing.length ? (
-            <p className="text-caption text-content-primary" data-guard-failing="">
-              {failing.map((g, k) => (
-                <span key={g.id}>
-                  {k ? ' · ' : null}
-                  <a href={`#${guardAnchor(g.id)}`} className="underline underline-offset-2">{GUARD_WORDS[g.id].question}</a>
-                </span>
-              ))}
-              {failing.length === 1 ? ' does not hold.' : ' do not hold.'}
-            </p>
-          ) : null}
         </div>
         {rowsIn('claim')}
         {d && d.findings.length ? (

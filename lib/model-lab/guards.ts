@@ -6,14 +6,17 @@ import type { GuardCheck, GuardId, GuardState } from './contract'
  * inside the guard family and are never added to another family's.
  */
 
-/** The plain question, and the run-page block whose evidence answers it: the row sits there. */
-export const GUARD_WORDS: Readonly<Record<GuardId, Readonly<{ question: string; block: string; one: string; many: string; of: string; source: string }>>> = {
-  inputs_known_before_use: { question: 'Inputs known before use', block: 'data', one: 'failure', many: 'failures', of: 'audits', source: 'Look-ahead audits' },
-  traded_after_signal: { question: 'Traded after the signal', block: 'trade', one: 'trade out of order', many: 'trades out of order', of: 'trades', source: 'Signal and trade times' },
-  costs_charged: { question: 'Costs charged', block: 'trade', one: 'day off', many: 'days off', of: 'days', source: 'Daily costs against the settings' },
-  benchmark_priced_every_day: { question: 'Benchmark priced every day', block: 'data', one: 'day unpriced', many: 'days unpriced', of: 'days', source: 'Benchmark prices' },
-  period_used_vs_asked: { question: 'Period used matches period asked', block: 'claim', one: 'end differs', many: 'ends differ', of: 'ends', source: 'Period asked and used' },
-  snapshot_by_content_hash: { question: 'Snapshot identified by content hash', block: 'receipt', one: 'hash', many: 'hashes', of: 'hashes', source: 'Dataset hash' },
+/**
+ * The plain question, the run-page block whose evidence answers it (the row sits there),
+ * and how its value reads: "0 of 252 days unpriced", or "1 hash" without a denominator.
+ */
+export const GUARD_WORDS: Readonly<Record<GuardId, Readonly<{ question: string; block: string; one: string; many: string; of: string | null; tail: string; source: string }>>> = {
+  inputs_known_before_use: { question: 'Inputs known before use', block: 'data', one: 'failed audit', many: 'failed audits', of: 'audits', tail: 'failed', source: 'Look-ahead audits' },
+  traded_after_signal: { question: 'Traded after the signal', block: 'trade', one: 'trade out of order', many: 'trades out of order', of: 'trades', tail: 'out of order', source: 'Signal and trade times' },
+  costs_charged: { question: 'Costs charged', block: 'trade', one: 'day off', many: 'days off', of: 'days', tail: 'off', source: 'Daily costs against the settings' },
+  benchmark_priced_every_day: { question: 'Benchmark priced every day', block: 'data', one: 'day unpriced', many: 'days unpriced', of: 'days', tail: 'unpriced', source: 'Benchmark prices' },
+  period_used_vs_asked: { question: 'Period used matches period asked', block: 'claim', one: 'end differs', many: 'ends differ', of: 'ends', tail: 'differ', source: 'Period asked and used' },
+  snapshot_by_content_hash: { question: 'Snapshot identified by content hash', block: 'receipt', one: 'hash', many: 'hashes', of: null, tail: '', source: 'Dataset hash' },
 }
 
 export const GUARD_STATE_WORD: Readonly<Record<GuardState, string>> = {
@@ -26,21 +29,17 @@ export const guardAnchor = (id: GuardId) => `check-${id}`
 
 const n = (x: number) => x.toLocaleString('en-US')
 
-/** "0 days unpriced" */
+/** "0 of 252 days unpriced", "1 hash"; null when not evaluated. */
 export function guardValue(g: GuardCheck): string | null {
   if (g.value === null) return null
   const w = GUARD_WORDS[g.id]
+  if (g.sampleSize !== null && w.of) return `${n(g.value)} of ${n(g.sampleSize)} ${w.of} ${w.tail}`
   return `${n(g.value)} ${g.value === 1 ? w.one : w.many}`
 }
 
 /** "needs 0", "needs 1 or more" */
 export function guardThreshold(g: GuardCheck): string {
   return g.comparison === 'gte' ? `needs ${n(g.threshold)} or more` : `needs ${n(g.threshold)}`
-}
-
-/** "of 251 days", or null when the platform has no denominator. */
-export function guardSample(g: GuardCheck): string | null {
-  return g.sampleSize === null ? null : `of ${n(g.sampleSize)} ${GUARD_WORDS[g.id].of}`
 }
 
 /** The guards of one block, in the platform's order. */

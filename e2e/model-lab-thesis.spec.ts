@@ -172,6 +172,11 @@ test('a set run: no colour for magnitude, the best against its neighbours, numbe
 test('a single run opens at the same kind of address, with its path back to the thesis', async ({ page }) => {
   await preview(page, 'role=investor')
   await openThesis(page, /Quiet, low-volatility/)
+  // The latest run's guards: one mark each, opening its row on the run page; claim and stress are not built.
+  const marks = page.getByRole('region', { name: 'Latest run' }).locator('[data-check-family="guard"] a')
+  await expect(marks).toHaveCount(6)
+  await expect(marks.first()).toHaveAttribute('href', /^\/lab\/runs\/[0-9a-f-]{36}#check-inputs_known_before_use$/)
+  await expect(page.getByRole('region', { name: 'Latest run' }).locator('[data-check-family="claim"] [data-missing-value]')).toHaveAttribute('data-reason', 'Not built yet')
   await page.getByRole('region', { name: 'Latest run' }).getByRole('link', { name: 'Open run' }).click()
   await expect(page).toHaveURL(/\/lab\/runs\/[0-9a-f-]{36}$/)
   await expect(page.locator('[data-run-kind]')).toContainText('Single run')
@@ -179,7 +184,19 @@ test('a single run opens at the same kind of address, with its path back to the 
   await expect(page.locator('[data-variant-strip]')).toHaveCount(0)
   expect(await page.locator('[data-run-block]').evaluateAll((els) => els.map((e) => e.getAttribute('data-run-block')))).toEqual(['claim', 'outcome', 'sure', 'when', 'why', 'trade', 'data', 'receipt'])
   await expect(page.getByRole('heading', { name: /^Run of [A-Z][a-z]{2} \d{1,2}/, level: 1 })).toBeVisible()
-  await expect(page.locator('[data-ledger]')).toContainText(/\d+ of \d+ on this thesis/)
+  await expect(page.locator('[data-ledger]')).toContainText(/Trial \d+ of \d+ on this thesis/)
+  // Six guards, each in the block holding its evidence; counts stay inside the family (IA §3.3).
+  await expect(page.locator('[data-check-row]')).toHaveCount(6)
+  await expect(page.locator('[data-run-block="trade"] [data-check-row="costs_charged"]')).toHaveCount(1)
+  await expect(page.locator('[data-run-block="claim"] [data-check-row="period_used_vs_asked"]')).toHaveCount(1)
+  await expect(page.locator('[data-check-row="traded_after_signal"]')).toHaveAttribute('data-check-state', 'not_evaluated')
+  await expect(page.locator('[data-check-row="traded_after_signal"]')).toContainText('Not evaluated')
+  await expect(page.locator('[data-run-checks] [data-guard-count]')).toHaveText(/^\d of 6( · \d (does|do) not hold)?( · \d not evaluated)?$/)
+  await expect(page.locator('[data-run-checks] [data-check-family="stress"] [data-missing-value]')).toHaveAttribute('data-reason', 'Not built yet')
+  // The period asked and used, marked where they differ; the receipt's values each copy.
+  await expect(page.locator('[data-period-asked]')).toBeVisible()
+  await expect(page.locator('[data-run-block="receipt"] [data-copy-value]')).toHaveCount(7)
+  await expect(page.locator('[data-run-block="receipt"]').getByRole('button', { name: 'Copy seed' })).toBeVisible()
   // The same five headline figures as the thesis's latest run, the chart on one time axis.
   await expect(page.locator('[data-headline] dt')).toHaveCount(8)
   await expect(page.locator('[data-headline] dt').nth(3)).toContainText('Worst fall')

@@ -1,6 +1,6 @@
 import MissingValue from '@/components/ui/MissingValue'
 import type { GuardCheck, GuardState } from '@/lib/model-lab/contract'
-import { GUARD_STATE_WORD, GUARD_WORDS, guardAnchor, guardCount, guardSample, guardThreshold, guardValue } from '@/lib/model-lab/guards'
+import { GUARD_STATE_WORD, GUARD_WORDS, guardAnchor, guardCount, guardThreshold, guardValue } from '@/lib/model-lab/guards'
 import { reasonText, reasonWord } from '@/lib/model-lab/results'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { cn } from '@/lib/utils'
@@ -48,7 +48,6 @@ function Track({ g }: { g: GuardCheck }) {
 export function CheckRow({ g, source }: { g: GuardCheck; source: boolean }) {
   const w = GUARD_WORDS[g.id]
   const value = guardValue(g)
-  const sample = guardSample(g)
   return (
     <li id={guardAnchor(g.id)} className="scroll-mt-24 border-t border-[var(--line)] py-2.5 first:border-t-0" data-check-row={g.id} data-check-state={g.state}>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 sm:grid-cols-[minmax(0,1fr)_5rem_minmax(11rem,auto)_7rem]">
@@ -61,10 +60,9 @@ export function CheckRow({ g, source }: { g: GuardCheck; source: boolean }) {
           {GUARD_STATE_WORD[g.state]}
         </span>
         <span className="hidden sm:block"><Track g={g} /></span>
-        <span className="col-span-2 font-mono text-caption tabular-nums text-content-muted sm:col-span-1 sm:col-start-3 sm:row-start-1">
-          {value ? <span className="text-content-primary">{value}</span> : <span>{reasonText(g.reason ?? undefined)}</span>}
-          {value && sample ? ` ${sample}` : null}
-          {` · ${guardThreshold(g)}`}
+        <span className="col-span-2 text-caption text-content-muted sm:col-span-1 sm:col-start-3 sm:row-start-1">
+          {value ? <span className="font-mono tabular-nums text-content-primary">{value}</span> : <span data-check-reason="">{reasonText(g.reason ?? undefined).replace(/\.$/, '')}</span>}
+          <span className="font-mono tabular-nums">{` · ${guardThreshold(g)}`}</span>
         </span>
       </div>
     </li>
