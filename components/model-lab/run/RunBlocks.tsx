@@ -74,7 +74,7 @@ function Part({ name, absent, children, note }: { name: React.ReactNode; absent?
         </span>
         {note && !absent ? <span className="text-caption font-normal text-content-muted">{note}</span> : null}
       </h3>
-      {absent ? <p className="text-caption text-content-muted">{reasonText(absent)}</p> : children}
+      {absent ? (reasonText(absent).startsWith(reasonWord(absent)) ? null : <p className="text-caption text-content-muted">{reasonText(absent)}</p>) : children}
     </div>
   )
 }

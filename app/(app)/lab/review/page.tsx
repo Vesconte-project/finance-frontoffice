@@ -74,7 +74,7 @@ export default async function ReviewPage() {
   // Not served (404): the platform has no list of shared theses yet. A neutral state, not an error.
   const sharedUnserved = !shared.ok && shared.error.code === 'not-found'
   if (sharedUnserved) {
-    sharedBody = <StatePrompt id="lab.admin.shared.unserved" actions={(copy) => <Link href={labHref.home()} className={buttonClass({ size: 'sm' })}>{copy.primary}</Link>} />
+    sharedBody = <StatePrompt id="lab.admin.shared.unpublished" actions={(copy) => <Link href={labHref.home()} className={buttonClass({ size: 'sm' })}>{copy.primary}</Link>} />
   } else if (!shared.ok) {
     sharedBody = <Problem error={shared.error} surface="inline" />
   } else if (shared.data.length === 0) {
@@ -125,7 +125,7 @@ export default async function ReviewPage() {
   let candidatesBody: React.ReactNode
   if (!candidates.ok && candidates.error.code === 'not-found') {
     // Not served (404): not built yet, and nothing to point at.
-    candidatesBody = <StatePrompt id="lab.admin.candidates.unserved" actions={(copy) => <Link href={labHref.home()} className={buttonClass({ size: 'sm' })}>{copy.primary}</Link>} />
+    candidatesBody = <StatePrompt id="lab.admin.candidates.unpublished" actions={(copy) => <Link href={labHref.home()} className={buttonClass({ size: 'sm' })}>{copy.primary}</Link>} />
   } else if (!candidates.ok) {
     candidatesBody = <Problem error={candidates.error} surface="inline" />
   } else if (candidates.data.length === 0 && sharedUnserved) {

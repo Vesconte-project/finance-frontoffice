@@ -766,7 +766,7 @@ export const STATE_COPY = {
     primary: 'See shared theses',
     where: '/lab/review, Candidates: no admin has selected a candidate',
   },
-  'lab.admin.shared.unserved': {
+  'lab.admin.shared.unpublished': {
     status: 'empty',
     surface: 'inline',
     statusLabel: 'Being built',
@@ -774,7 +774,7 @@ export const STATE_COPY = {
     primary: 'Open theses',
     where: '/lab/review, Shared theses: the platform does not serve the list (404)',
   },
-  'lab.admin.candidates.unserved': {
+  'lab.admin.candidates.unpublished': {
     status: 'empty',
     surface: 'inline',
     statusLabel: 'Being built',
