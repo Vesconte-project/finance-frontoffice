@@ -881,6 +881,15 @@ export const STATE_COPY = {
     primary: 'All theses',
     where: '/lab/runs/[id], when the run has not completed (409)',
   },
+  'lab.run.universe-today': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'Stocks from today’s list',
+    description: 'Companies that left the market before today are not in this run.',
+    primary: 'See stocks used',
+    where: '/lab/runs/[id], Data block: no delisting dates are served, so the universe is today’s list',
+  },
   'lab.run.failed': {
     status: 'error',
     surface: 'inline',

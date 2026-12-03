@@ -10,6 +10,10 @@ import type {
   DetailSeries,
   DetailSignalAction,
   DetailYear,
+  DetailRowFilter,
+  DetailTiming,
+  ExecutionMode,
+  LeakageAudit,
   PredictionFold,
   PredictionImportanceRange,
   PredictionReliability,
@@ -17,7 +21,8 @@ import type {
   Variant,
   VariantDetail,
 } from '../contract'
-import { rng, round } from './random'
+import { EXECUTION_MODES, type TimingRole } from '../contract'
+import { gauss, rng, round } from './random'
 
 /*
  * The fixture side of `GET …/tests/{id}/variants/{variant}`. It plays the backend:
@@ -29,6 +34,11 @@ import { rng, round } from './random'
  */
 
 const MAX_EPISODES = 10
+const FEATURES = ['momentum_20d', 'volatility_20d', 'return_5d', 'volume_ratio', 'rsi_14', 'distance_52w_high']
+const CONTEXT = ['spy_trend_200d']
+
+/** What the bundle holds: v1, v2 (the optional engine exports), or v2 with the leakage audit of a thorough run. */
+export type DetailFixture = 'v1' | 'v2' | 'audit'
 const OPTIONAL = ['folds', 'foldMetrics', 'importance', 'trainingRows', 'costGrid', 'signalActions'] as const
 
 function periodReturns(dates: readonly string[], equity: readonly number[], width: number) {
@@ -130,9 +140,9 @@ function v2Members(dates: readonly string[], seed: number, netTotal: number) {
       { foldIndex: f.foldIndex, split: 'test', entityId: null, metricName: 'accuracy', metricValue: round(test + 0.01, 3) },
     ]
   })
-  const features = ['momentum_20d', 'volatility_20d', 'return_5d', 'volume_ratio', 'rsi_14', 'distance_52w_high']
+  const features = FEATURES
   const importance: DetailImportance[] = folds.flatMap((f) =>
-    features.map((feature, j) => ({ foldIndex: f.foldIndex, feature, importance: round(Math.max(0.01, (0.3 - j * 0.04) * (0.7 + r() * 0.6)), 4), source: 'gain' }))
+    features.map((feature, j) => ({ foldIndex: f.foldIndex, feature, importance: round(Math.max(0.01, (0.3 - j * 0.04) * (0.7 + r() * 0.6)), 4), source: 'feature_importances_' }))
   )
   const raw = n * 3
   const trainingRows = {
@@ -164,6 +174,75 @@ function v2Members(dates: readonly string[], seed: number, netTotal: number) {
     { column: 'regime_action', value: 'suppress', rows: 48 },
   ]
   return { folds, foldMetrics, importance, trainingRows, costGrid, signalActions }
+}
+
+/*
+ * Phase 4 members, played as finance-backend serves them: `timing` from the accepted
+ * config (#149, `app/model_lab_timing.py`), `rows_by_filter` from bundle v2's training
+ * rows (#149), `leakage_audit` only for a thorough run with the placebo suite (#152).
+ */
+function timingOf(exec: ExecutionMode | null): DetailTiming {
+  const lag = 1
+  const traded = exec === 'next_open' || exec === 'next_close' ? lag + 1 : lag
+  const tradedAt = exec === 'next_open' ? ('open' as const) : ('close' as const)
+  const input = (name: string, role: TimingRole) => ({
+    name,
+    role,
+    measured: { session: 0, at: 'close' as const, source: 'row_session_convention' },
+    published: null,
+    used: { session: lag, at: 'decision' as const, source: 'ml_lab.timing.feature_lag_days' },
+    traded: exec ? { session: traded, at: tradedAt, source: 'backtest.timing.execution_mode' } : null,
+    unavailable: (exec ? { published: 'availability_not_exported' } : { published: 'availability_not_exported', traded: 'not_recorded' }) as Record<string, string>,
+  })
+  return {
+    version: 1,
+    featureLagSessions: lag,
+    executionMode: exec,
+    signalToReturnLagSessions: exec ? traded - lag : null,
+    labelHorizonSessions: 10,
+    decisionTimePolicy: 'observation_timestamp',
+    decisionTimezone: 'America/New_York',
+    strictAvailability: true,
+    failClosedMissingTimestamp: true,
+    inputs: [...FEATURES.map((f) => input(f, 'feature')), ...CONTEXT.map((f) => input(f, 'context'))],
+    sources: { featureLagSessions: 'ml_lab.timing.feature_lag_days', executionMode: 'backtest.timing.execution_mode' },
+    unavailable: exec ? {} : { executionMode: 'not_recorded', signalToReturnLagSessions: 'not_recorded' },
+  }
+}
+
+function rowsByFilterOf(rows: ReturnType<typeof v2Members>['trainingRows']): DetailRowFilter[] {
+  const step = (filter: DetailRowFilter['filter'], reason: DetailRowFilter['reason'], rowsIn: number, rowsOut: number) => ({ filter, reason, rowsIn, rowsOut, dropped: rowsIn - rowsOut, unavailable: null })
+  return [
+    step('feature_selection', 'entity_not_in_run', rows.rawRows, rows.rowsAfterFeatureSelection),
+    step('incomplete_rows', 'missing_feature_label_or_lag', rows.rowsAfterFeatureSelection, rows.rowsAfterDropna),
+    step('test_windows', 'not_in_a_completed_test_window', rows.rowsAfterDropna, rows.testRows),
+  ]
+}
+
+function auditOf(seed: number, testRows: number): LeakageAudit {
+  const r = rng(seed + 29)
+  const observed = 0.534
+  const nullOf = (sd: number) => {
+    const draws = Array.from({ length: 120 }, () => round(0.5 + gauss(r) * sd, 4))
+    const sorted = [...draws].sort((a, b) => a - b)
+    const q = (p: number) => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))]
+    const mean = draws.reduce((a, b) => a + b, 0) / draws.length
+    return { mean: round(mean, 4), std: round(sd, 4), quantiles: { q01: q(0.01), q05: q(0.05), q50: q(0.5), q95: q(0.95), q99: q(0.99) }, draws }
+  }
+  const base = { nRows: testRows, nFolds: 5, metric: 'roc_auc' as const, baseline: observed, chance: 0.5, caught: null, status: 'ok' as const, reason: null, unavailable: {} }
+  return {
+    version: 1,
+    counts: { tests: 6, evaluated: 5, notAvailable: 1 },
+    tests: [
+      { ...base, test: 'permutation', shiftDays: null, nDraws: 120, seed: 1701, observed, pValue: 0.008, skillRetained: null, null: nullOf(0.011) },
+      { ...base, test: 'shuffled_labels', shiftDays: null, nRows: null, nFolds: null, nDraws: null, seed: 1702, metric: null, observed: null, baseline: null, chance: null, pValue: null, skillRetained: null, null: null, status: 'not_available' as const, reason: 'over_compute_budget' },
+      { ...base, test: 'label_shift', shiftDays: 10, nDraws: 120, seed: 1703, observed, pValue: 0.021, skillRetained: null, null: nullOf(0.014) },
+      { ...base, test: 'input_delay', shiftDays: 1, nDraws: null, seed: null, observed: 0.528, pValue: null, skillRetained: 0.83, null: null },
+      { ...base, test: 'input_delay', shiftDays: 10, nDraws: null, seed: null, observed: 0.509, pValue: null, skillRetained: 0.26, null: null },
+      // As the engine writes it: the planted input's lag-0 rank correlation with the outcome, put through the look-ahead scan.
+      { ...base, test: 'planted_future_input', shiftDays: null, nFolds: null, nDraws: null, seed: 1706, metric: 'spearman' as const, observed: 0.912, baseline: null, chance: null, pValue: null, skillRetained: null, null: null, caught: true },
+    ],
+  }
 }
 
 /*
@@ -244,18 +323,23 @@ export function predictionOf(members: { folds: readonly DetailFold[]; foldMetric
   return { prediction: { version: 1, folds: foldTable(members.folds, members.foldMetrics), importanceRanges: ranges, importanceFolds: folds, reliability: reliabilityOf(seed, members.folds.length) }, unavailable }
 }
 
-export function variantDetailOf(results: TestResults, v: Variant, opts: { v2: boolean }): VariantDetail {
+export function variantDetailOf(results: TestResults, v: Variant, opts: { bundle: DetailFixture }): VariantDetail {
   const base = { id: results.id, thesisId: results.thesisId, variantId: v.id, status: 'completed' as const, values: v.values, returnBasis: v.returnBasis ?? 'price_return', matchesLabelBasis: v.matchesLabelBasis ?? null, benchmarkSymbol: v.benchmarkSymbol }
   const dates = v.dates ?? results.dates
   const net = v.series
   const unavailable: Record<string, string> = {}
+  const v2 = opts.bundle !== 'v1'
+  const exec = EXECUTION_MODES.find((mode) => mode === v.values.exec) ?? null
+  const timing = timingOf(exec)
   const noV2 = Object.fromEntries(OPTIONAL.map((k) => [k, null])) as Record<(typeof OPTIONAL)[number], null>
   if (!net || !dates) {
     const reason = v.unavailable.series ?? 'daily_series_not_exported'
     for (const k of ['netEquity', 'grossEquity', 'benchmarkEquity', 'drawdown', 'grossExposure', 'netExposure', 'turnover', 'cost']) unavailable[`series.${k}`] = reason
     for (const k of ['monthly', 'calendarYears', 'drawdownEpisodes', ...OPTIONAL]) unavailable[k] = reason
+    unavailable.rowsByFilter = reason
+    unavailable.leakageAudit = reason
     unavailable.prediction = reason
-    return { ...base, dates: null, series: null, monthly: null, calendarYears: null, drawdownEpisodes: null, drawdownEpisodeCount: null, findings: [], ...noV2, prediction: null, unavailable }
+    return { ...base, dates: null, series: null, monthly: null, calendarYears: null, drawdownEpisodes: null, drawdownEpisodeCount: null, findings: [], ...noV2, timing, rowsByFilter: null, leakageAudit: null, prediction: null, unavailable }
   }
   const seed = [...v.id].reduce((a, c) => a + c.charCodeAt(0), 0) + net.length
   const bench = v.benchmarkSeries ?? results.benchmarkSeries
@@ -296,13 +380,21 @@ export function variantDetailOf(results: TestResults, v: Variant, opts: { v2: bo
   const falls = episodes(dates, net)
   const findings: DetailFinding[] = v.benchmarkDaysMissing ? [{ code: 'benchmark_days_missing', count: v.benchmarkDaysMissing, of: v.benchmarkDaysTotal }] : []
   let members: ReturnType<typeof v2Members> | typeof noV2 = noV2
-  if (opts.v2) {
-    members = v2Members(dates, seed, v.netReturn ?? 0)
+  let rowsByFilter: DetailRowFilter[] | null = null
+  let leakageAudit: LeakageAudit | null = null
+  if (v2) {
+    const built = v2Members(dates, seed, v.netReturn ?? 0)
+    members = built
+    rowsByFilter = rowsByFilterOf(built.trainingRows)
+    if (opts.bundle === 'audit') leakageAudit = auditOf(seed, built.trainingRows.testRows)
+    else unavailable.leakageAudit = 'not_requested'
     findings.push({ code: 'rows_dropped_before_training', count: 93, of: dates.length * 3 }, { code: 'regime_suppressed_rows', count: 48, of: dates.length * 3 }, { code: 'regime_reduced_rows', count: 92, of: dates.length * 3 })
   } else {
     for (const k of OPTIONAL) unavailable[k] = 'not_exported'
+    unavailable.rowsByFilter = 'not_exported'
+    unavailable.leakageAudit = 'not_requested'
   }
-  const p = predictionOf(opts.v2 ? (members as ReturnType<typeof v2Members>) : null, seed)
+  const p = predictionOf(v2 ? (members as ReturnType<typeof v2Members>) : null, seed)
   Object.assign(unavailable, p.unavailable)
-  return { ...base, dates, series, monthly, calendarYears, drawdownEpisodes: falls.rows, drawdownEpisodeCount: falls.count, findings, ...members, prediction: p.prediction, unavailable }
+  return { ...base, dates, series, monthly, calendarYears, drawdownEpisodes: falls.rows, drawdownEpisodeCount: falls.count, findings, ...members, timing, rowsByFilter, leakageAudit, prediction: p.prediction, unavailable }
 }

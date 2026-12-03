@@ -35,7 +35,7 @@ import type { ModelLabSource, PanelPatch } from '../source'
 import { describeThesis } from '../thesis-sentence'
 import { memberFor, memberKeyOfRun, initialPanels, panelAlerts, panelEvidence, panelToday, scenarioLibrary, scenarioPanels, withFewAgreementDays, type PanelsScenario } from './panels'
 import { CREDIT_UNIT, quoteDraft } from './quote'
-import { variantDetailOf } from './detail'
+import { variantDetailOf, type DetailFixture } from './detail'
 import { buildResults, expired, resultsId, seedFor, withGaps, withUnprovenBenchmark, withoutBenchmarkSeries } from './sets'
 import { withEnvelope } from './envelope'
 import { comparisonOf, type FixtureSide } from './compare'
@@ -66,8 +66,8 @@ export type FixtureState = Readonly<{
   composer: 'ok' | 'long-list' | 'quote-fail' | 'refuse-quota' | 'refuse-forbidden' | 'refuse-unavailable'
   /** Panels unit: the panels screens (`fixtures/panels.ts`, "review scenarios"). */
   panels: PanelsScenario
-  /** Run page: what a variant's bundle holds; `v2` adds the optional engine exports (folds, drivers, cost grid…). */
-  detail: 'v1' | 'v2'
+  /** Run page: what a variant's bundle holds; `v2` adds the optional engine exports (folds, drivers, cost grid…), `audit` the leakage audit of a thorough run. */
+  detail: DetailFixture
   /** Run page, a set: `kept` keeps its middle variant (B2.6); `partial` also loses one variant, as B2.3 will publish a set with a failed member. */
   set: 'plain' | 'kept' | 'partial'
   /** Review: `closed` answers 404 for shared theses and candidates, as production does today. */
@@ -88,7 +88,7 @@ const CHOICES = {
   composer: ['ok', 'long-list', 'quote-fail', 'refuse-quota', 'refuse-forbidden', 'refuse-unavailable'],
   // Panels unit.
   panels: ['some', 'many', 'long', 'none', 'empty-library', 'fail', 'tabs-fail', 'few-days'],
-  detail: ['v1', 'v2'],
+  detail: ['v1', 'v2', 'audit'],
   set: ['plain', 'kept', 'partial'],
   review: ['some', 'closed'],
 } as const
@@ -346,7 +346,7 @@ export class FixtureSource implements ModelLabSource {
     }
     const variant = results.variants.find((v) => v.id === variantId)
     if (!variant) throw new ModelLabError('not-found')
-    return variantDetailOf(results, variant, { v2: this.state.detail === 'v2' })
+    return variantDetailOf(results, variant, { bundle: this.state.detail })
   }
 
   async compareRuns(a: CompareRef, b: CompareRef): Promise<RunComparison> {
