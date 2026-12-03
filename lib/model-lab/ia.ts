@@ -50,6 +50,9 @@ export const labHref = {
   thesis: (id: string, anchor?: 'runs' | 'notes' | 'schedule'): string => `${LAB_BASE}/theses/${id}${anchor ? `#${anchor}` : ''}`,
   /** One run: its progress while it runs, its results once it has them. */
   run: (id: string): string => `${LAB_BASE}/runs/${id}`,
+  /** Compare runs: `runs=<id>[:v003],<id>[:v001]`; with one side, the page asks for the other. */
+  compare: (...sides: readonly Readonly<{ testId: string; variantId?: string | null }>[]): string =>
+    `${LAB_BASE}/compare${q({ runs: sides.map((s) => (s.variantId ? `${s.testId}:${s.variantId}` : s.testId)).join(',') })}`,
   panels: (): string => `${LAB_BASE}/panels`,
   newPanel: (): string => `${LAB_BASE}/panels/new`,
   panel: (id: string, anchor?: 'schedule'): string => `${LAB_BASE}/panels/${id}${anchor ? `#${anchor}` : ''}`,

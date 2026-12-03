@@ -5,8 +5,9 @@ import RunTimeline, { type TimelineLine } from './RunTimeline'
 import { CheckKey, CheckRows, CheckStrip, StateMark } from './Checks'
 import CopyValue from './CopyValue'
 import { ChanceRow, Probability, RangeRows, SampleLine, Whisker } from './Sure'
-import { CostGrid, CostYears, Episodes, FoldPairs, MonthDots, RowSteps, SignalActions, YearBars } from './charts'
-import { AuditRows, InputRanges, RowFilters, TimingContract, TimingLines, TimingSummary } from './breakit'
+import { CostGrid, CostYears, Episodes, MonthDots, RowSteps, SignalActions, YearBars } from './charts'
+import { BaseRates, BinTable, Calibration, DriverTable, Drivers, FoldPairs, FoldTable, sourceName } from './Prediction'
+import { AuditRows, RowFilters, TimingContract, TimingLines, TimingSummary } from './breakit'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { buttonClass } from '@/components/ui/Button'
 import MissingValue from '@/components/ui/MissingValue'
@@ -141,6 +142,14 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
   const d = detail.ok && detail.data.status === 'completed' ? detail.data : null
   const why = (key: string): string | null => (detail.ok ? (d ? d.unavailable[key] ?? null : 'test_purged') : 'detail_unread')
   const ev = evidence?.performance ?? null
+  // The prediction block (finance-backend #153): a missing part keeps its place with its reason.
+  const pred = d?.prediction ?? null
+  const predWhy = (part: string): string => {
+    if (!d) return why(part) ?? 'detail_unread'
+    if (d.prediction === undefined) return 'prediction_not_served'
+    if (d.prediction === null) return why('prediction') ?? 'not_recorded'
+    return why(`prediction.${part}`) ?? 'not_recorded'
+  }
   const benchmark = v.benchmarkSymbol ?? 'Benchmark'
   const dates = d?.dates ?? v.dates ?? results.dates ?? []
   const range = dates.length ? formatDayRange(dates[0], dates[dates.length - 1]) : null
@@ -404,31 +413,19 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
             <Fact label="Seed"><span className="font-mono text-[13px]">{iv.seed}</span></Fact>
           </dl>
         ) : null}
-        {d?.folds ? (
+        {pred?.folds?.length ? (
           <Part name="In and out of sample, per fold">
-            <FoldPairs folds={d.folds} metrics={d.foldMetrics} />
+            <div className="space-y-3">
+              <FoldPairs folds={pred.folds} />
+              <BaseRates folds={pred.folds} />
+            </div>
           </Part>
         ) : (
-          <Part name="In and out of sample, per fold" absent={why('folds') ?? 'not_recorded'} />
+          <Part name="In and out of sample, per fold" absent={predWhy('folds')} />
         )}
-        {depth === 'lab' && d?.folds ? (
+        {depth === 'lab' && pred?.folds?.length ? (
           <Part name="Folds">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[32rem] text-left text-caption">
-                <thead className="text-content-muted"><tr><th className="py-1 font-normal">Fold</th><th className="font-normal">Trained</th><th className="font-normal">Tested</th><th className="text-right font-normal">Rows</th><th className="font-normal">Status</th></tr></thead>
-                <tbody className="font-mono tabular-nums text-content-primary">
-                  {d.folds.map((f) => (
-                    <tr key={f.foldIndex} className="border-t border-[var(--line-soft,var(--line))]">
-                      <td className="py-1">{f.foldIndex + 1}</td>
-                      <td>{formatDayRange(f.trainStart, f.trainEnd)}</td>
-                      <td>{formatDayRange(f.testStart, f.testEnd)}</td>
-                      <td className="pr-4 text-right">{f.trainRows ?? <MissingValue reason={MISSING_REASON.notRecorded} subject="Training rows" />} / {f.testRows ?? <MissingValue reason={MISSING_REASON.notRecorded} subject="Test rows" />}</td>
-                      <td>{f.status}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <FoldTable folds={pred.folds} />
           </Part>
         ) : null}
       </Block>
@@ -466,13 +463,31 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
       {/* 5 */}
       <Block id="why" n={5} title={BLOCKS[4][1]}>
         {contributions.length ? <Contributions rows={contributions} /> : <Part name="Which stocks drove it" absent={evidence ? evidence.unavailable.contributions ?? 'not_recorded' : 'latest_run_only'} />}
-        {d?.importance?.length ? (
-          <Part name="Inputs the model leaned on">
-            <InputRanges rows={d.importance} all={depth === 'lab'} />
+        {pred?.importanceRanges?.length ? (
+          <Part name="Inputs the model leaned on" note={`weight as ${sourceName(pred.importanceRanges[0].source)}`}>
+            <Drivers rows={pred.importanceRanges} folds={pred.importanceFolds} limit={depth === 'lab' ? undefined : 8} />
           </Part>
         ) : (
-          <Part name="Inputs the model leaned on" absent={why('importance') ?? 'not_recorded'} />
+          <Part name="Inputs the model leaned on" absent={predWhy('importanceRanges')} />
         )}
+        {pred?.importanceRanges?.length ? <Part name="Direction of each input" absent={predWhy('importanceSign')} /> : null}
+        {depth === 'lab' && pred?.importanceRanges?.length ? (
+          <Part name="Input weights">
+            <DriverTable rows={pred.importanceRanges} />
+          </Part>
+        ) : null}
+        {pred?.reliability ? (
+          <Part name="Predicted against what happened" note="out-of-sample predictions only">
+            <Calibration data={pred.reliability} />
+          </Part>
+        ) : (
+          <Part name="Predicted against what happened" absent={predWhy('reliability')} />
+        )}
+        {depth === 'lab' && pred?.reliability ? (
+          <Part name="Probability bins">
+            <BinTable data={pred.reliability} />
+          </Part>
+        ) : null}
         {/* The leakage audit (finance-backend #152): values and counts, no state until each test has a threshold (B2.5). */}
         {d?.leakageAudit ? (
           <Part name="Tests that tried to break it">
@@ -481,7 +496,7 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
         ) : (
           <Part name="Tests that tried to break it" absent={d && d.leakageAudit === undefined ? 'envelope_not_served' : why('leakageAudit') ?? 'not_recorded'} />
         )}
-        <NotBuilt names={['score by horizon', 'predicted against what happened', 'share of the best days']} />
+        <NotBuilt names={['score by horizon', 'share of the best days']} />
       </Block>
 
       {/* 6 */}

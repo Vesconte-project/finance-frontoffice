@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { camelizeKeys } from '../lib/model-lab/case'
+import { parseComparison, parseRunsParam } from '../lib/model-lab/compare'
+import { ModelLabError } from '../lib/model-lab/contract'
+import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/model-lab/fixtures/source'
+import { resultsId } from '../lib/model-lab/fixtures/sets'
+import { testId } from '../lib/model-lab/fixtures/theses'
+import { labHref } from '../lib/model-lab/ia'
+
+const A = '3f2b8c1e-6d4a-4b7e-9c10-2a5d7e8f9b01'
+const B = '7a1c2d3e-4f50-4617-8899-aabbccddeeff'
+
+const estimate = (point: number | null, interval: [number, number] | null, reason: string | null = null) =>
+  ({ point, interval_90: interval, point_unavailable: point === null ? reason : null, interval_unavailable: interval ? null : reason })
+
+/** The snake_case answer finance-backend #156 serves (`CompareResponse`). */
+function payload(patch: Record<string, unknown> = {}) {
+  const same = (fact: string, value: Record<string, unknown>) => ({ fact, state: 'same', a: value, b: value })
+  return {
+    version: 1,
+    a: { test_id: A, thesis_id: A, variant_id: 'v001', status: 'completed' },
+    b: { test_id: B, thesis_id: A, variant_id: 'v002', status: 'completed' },
+    comparable: true,
+    facts: [
+      same('period', { start: '2025-01-02', end: '2025-12-31' }),
+      same('snapshot', { dataset_sha256: 'c4e90b17a2f6' }),
+      same('benchmark', { symbol: 'SPY', type: 'total_return', return_basis: 'total_return' }),
+      same('costs', { costs_enabled: true, transaction_cost_bps: 5, slippage_bps: 2 }),
+    ],
+    facts_differ: [],
+    facts_unknown: [],
+    config_diff: [{ key: 'model', label: 'Method', a: 'Logistic regression', b: 'Random forest' }],
+    difference: {
+      version: 1, method: 'stationary_block_bootstrap', seed: 259, resamples: 512, mean_block_length_days: 2,
+      mean_block_length_rule: 'ceil_cube_root_trading_days', shared_days: 2, a_only_days: 0, b_only_days: 0,
+      dates: ['2025-01-02', '2025-01-03'], daily: [0.001, -0.0005],
+      total_points: estimate(0.05, null, 'too_few_trading_days'), annualized_mean_points: estimate(6.3, null, 'too_few_trading_days'),
+      calendar_years: [{ year: 2025, a_return: 0.2, b_return: 0.15, difference_points: 0.05, days: 2, first_date: '2025-01-02', last_date: '2025-01-03' }],
+    },
+    unavailable: {},
+    ...patch,
+  }
+}
+
+const parse = (value: unknown) => parseComparison(camelizeKeys(value))
+const refused = (value: unknown) => assert.throws(() => parse(value), (e: unknown) => e instanceof ModelLabError && e.code === 'upstream')
+
+test('a comparable answer keeps its facts, settings and A − B', () => {
+  const c = parse(payload())
+  assert.equal(c.comparable, true)
+  assert.deepEqual(c.facts?.map((f) => f.state), ['same', 'same', 'same', 'same'])
+  assert.equal(c.configDiff?.[0].label, 'Method')
+  assert.equal(c.difference?.totalPoints.point, 0.05)
+  assert.equal(c.difference?.totalPoints.intervalUnavailable, 'too_few_trading_days')
+  assert.equal(c.difference?.calendarYears[0].differencePoints, 0.05)
+})
+
+test('a run on another period is not comparable and carries no difference', () => {
+  const facts = payload().facts.map((f) => (f.fact === 'period' ? { ...f, state: 'differs', b: { start: '2024-01-02', end: '2025-12-31' } } : f))
+  const c = parse(payload({ comparable: false, facts, facts_differ: ['period'], difference: null, unavailable: { difference: 'not_comparable' } }))
+  assert.equal(c.difference, null)
+  assert.deepEqual(c.factsDiffer, ['period'])
+  // A difference served next to a fact that differs is refused: never shown re-based.
+  refused(payload({ comparable: false, facts, facts_differ: ['period'] }))
+  // "comparable" must agree with the four facts.
+  refused(payload({ facts }))
+})
+
+test('an expired side has no facts; unknown values and shapes are refused', () => {
+  const gone = 'results_expired'
+  const c = parse(payload({ comparable: false, facts: null, config_diff: null, difference: null, unavailable: { facts: gone, config_diff: gone, difference: gone } }))
+  assert.equal(c.facts, null)
+  refused(payload({ version: 2 }))
+  refused(payload({ facts: payload().facts.slice(1) }))
+  refused(payload({ facts: payload().facts.map((f) => (f.fact === 'benchmark' ? { ...f, a: { ...f.a, type: 'index' } } : f)) }))
+  refused(payload({ facts: payload().facts.map((f) => (f.fact === 'costs' ? { ...f, state: 'similar' } : f)) }))
+  refused({ ...payload(), difference: { ...payload().difference, daily: [0.001] } })
+  refused({ ...payload(), difference: { ...payload().difference, total_points: estimate(0.05, [0.2, 0.1]) } })
+  // New fields are ignored (README rule 3).
+  assert.equal(parse({ ...payload(), served_at: 'later' }).comparable, true)
+})
+
+test('the address names up to two runs and a variant; anything else is dropped', () => {
+  assert.deepEqual(parseRunsParam(`${A}:v003,${B}`), [{ testId: A, variantId: 'v003' }, { testId: B, variantId: null }])
+  assert.deepEqual(parseRunsParam(`${A},not-a-run`), [{ testId: A, variantId: null }])
+  assert.deepEqual(parseRunsParam(`${A}:3`), [])
+  assert.deepEqual(parseRunsParam(undefined), [])
+  const href = labHref.compare({ testId: A, variantId: 'v003' }, { testId: B })
+  assert.deepEqual(parseRunsParam(new URL(href, 'https://x.test').searchParams.get('runs') ?? undefined), [{ testId: A, variantId: 'v003' }, { testId: B, variantId: null }])
+})
+
+test('the fixtures play the route: one shape the parser accepts, comparable on one thesis, not across two', async () => {
+  resetFixtureWorld()
+  const source = new FixtureSource(DEFAULT_FIXTURE_STATE)
+  const across = await source.compareRuns({ testId: testId('one-1'), variantId: null }, { testId: testId('one-2'), variantId: null })
+  assert.equal(across.comparable, false)
+  assert.ok(across.factsDiffer.includes('snapshot'))
+  assert.equal(across.difference, null)
+  parseComparison(JSON.parse(JSON.stringify(across)))
+  const within = await source.compareRuns({ testId: testId('one-2'), variantId: null }, { testId: resultsId('set-unproven'), variantId: 'v002' })
+  assert.equal(within.comparable, true, JSON.stringify(within.facts))
+  assert.ok(within.difference && within.difference.sharedDays > 30)
+  assert.ok(within.difference.totalPoints.interval90)
+  parseComparison(JSON.parse(JSON.stringify(within)))
+  // A set needs its variant.
+  await assert.rejects(source.compareRuns({ testId: resultsId('set-unproven'), variantId: null }, { testId: testId('one-2'), variantId: null }), (e: unknown) => e instanceof ModelLabError && e.code === 'invalid')
+})

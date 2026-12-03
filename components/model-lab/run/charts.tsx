@@ -1,6 +1,6 @@
-import type { DetailCostScenario, DetailEpisode, DetailFold, DetailFoldMetric, DetailMonth, DetailSignalAction, DetailTrainingRows, DetailYear } from '@/lib/model-lab/contract'
+import type { DetailCostScenario, DetailEpisode, DetailMonth, DetailSignalAction, DetailTrainingRows, DetailYear } from '@/lib/model-lab/contract'
 import MissingValue from '@/components/ui/MissingValue'
-import { formatFullDay, formatMonth, formatDayRange } from '@/lib/format-date'
+import { formatFullDay, formatMonth } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { cn } from '@/lib/utils'
 import { signed } from '../ui'
@@ -188,72 +188,6 @@ export function CostYears({ years }: { years: readonly DetailYear[] }) {
         ))}
       </ul>
       <Legend items={[[OUTLINE_BAR, 'Before costs'], [INK_BAR, 'After costs'], [<span key="p" aria-hidden="true" className="font-mono">pts</span>, 'cost drag']]} />
-    </figure>
-  )
-}
-
-const METRIC_NAMES: Readonly<Record<string, string>> = { roc_auc: 'AUC', accuracy: 'Accuracy', balanced_accuracy: 'Balanced accuracy', log_loss: 'Log loss', brier_score: 'Brier score', correlation: 'Correlation', directional_accuracy: 'Direction right' }
-
-/** S4/K4: each fold's training and test windows on one date axis, and its score on each, joined. */
-export function FoldPairs({ folds, metrics }: { folds: readonly DetailFold[]; metrics: readonly DetailFoldMetric[] | null }) {
-  const names = [...new Set((metrics ?? []).filter((m) => m.split === 'test' && m.metricValue !== null).map((m) => m.metricName))]
-  const metric = names.includes('roc_auc') ? 'roc_auc' : names.find((n) => n !== 'base_rate') ?? null
-  const value = (fold: number, split: string) => metrics?.find((m) => m.foldIndex === fold && m.split === split && m.metricName === metric && m.entityId === null)?.metricValue ?? null
-  const starts = folds.map((f) => Date.parse(f.trainStart))
-  const ends = folds.map((f) => Date.parse(f.testEnd))
-  const t0 = Math.min(...starts)
-  const t1 = Math.max(...ends)
-  const at = (iso: string) => ((Date.parse(iso) - t0) / Math.max(1, t1 - t0)) * 100
-  const scored = metric ? folds.flatMap((f) => [value(f.foldIndex, 'train'), value(f.foldIndex, 'test')]).filter((v): v is number => v !== null) : []
-  const lo = metric === 'roc_auc' ? Math.min(0.4, ...scored) : Math.min(...scored)
-  const hi = metric === 'roc_auc' ? Math.max(0.7, ...scored) : Math.max(...scored)
-  const pos = (v: number) => ((v - lo) / Math.max(1e-9, hi - lo)) * 100
-  return (
-    <figure data-fold-pairs="">
-      <div aria-hidden="true" className="mb-1 hidden grid-cols-[3.5rem_minmax(0,1fr)_minmax(0,1fr)] gap-x-4 text-caption text-content-muted sm:grid">
-        <span>Fold</span>
-        <span>In sample, then out of sample</span>
-        <span>{metric ? `${METRIC_NAMES[metric] ?? metric}, in and out of sample` : 'Score'}</span>
-      </div>
-      <ul className="space-y-2">
-        {folds.map((f) => {
-          const train = metric ? value(f.foldIndex, 'train') : null
-          const test = metric ? value(f.foldIndex, 'test') : null
-          return (
-            <li key={f.foldIndex} className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-1 sm:grid-cols-[3.5rem_minmax(0,1fr)_minmax(0,1fr)]">
-              <span className="font-mono text-caption text-content-primary">{f.foldIndex + 1}</span>
-              <span className="relative block h-2.5" role="img" aria-label={`Fold ${f.foldIndex + 1}: in sample ${formatDayRange(f.trainStart, f.trainEnd)}, out of sample ${formatDayRange(f.testStart, f.testEnd)}`}>
-                <i aria-hidden="true" className="absolute inset-y-0.5 block rounded-[1px] border border-[var(--text-muted)]" style={{ left: `${at(f.trainStart)}%`, width: `${at(f.trainEnd) - at(f.trainStart)}%` }} />
-                <i aria-hidden="true" className="absolute inset-y-0 block rounded-[1px] bg-[var(--text)]" style={{ left: `${at(f.testStart)}%`, width: `${Math.max(0.8, at(f.testEnd) - at(f.testStart))}%` }} />
-              </span>
-              <span className="col-start-2 sm:col-start-auto">
-                {train === null || test === null ? (
-                  <MissingValue variant="label" reason={MISSING_REASON.notRecorded} subject={`Fold ${f.foldIndex + 1} score`} />
-                ) : (
-                  <span className="flex items-center gap-2">
-                    <span className="relative block h-3 flex-1 border-b border-[var(--line-strong)]" role="img" aria-label={`Fold ${f.foldIndex + 1}: ${train.toFixed(3)} in sample, ${test.toFixed(3)} out of sample`}>
-                      {metric === 'roc_auc' ? <i aria-hidden="true" className="absolute -top-0.5 bottom-0 border-l border-dashed border-[var(--text-muted)]" style={{ left: `${pos(0.5)}%` }} /> : null}
-                      <i aria-hidden="true" className="absolute top-1/2 block h-px bg-[var(--text-muted)]" style={{ left: `${Math.min(pos(train), pos(test))}%`, width: `${Math.abs(pos(train) - pos(test))}%` }} />
-                      <i aria-hidden="true" className="absolute top-1/2 block h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[1.5px] border-[var(--text-muted)] bg-[var(--surface)]" style={{ left: `${pos(train)}%` }} />
-                      <i aria-hidden="true" className="absolute top-1/2 block h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--text)]" style={{ left: `${pos(test)}%` }} />
-                    </span>
-                    <span className="w-24 text-right font-mono text-caption tabular-nums text-content-primary">{train.toFixed(2)} → {test.toFixed(2)}</span>
-                  </span>
-                )}
-              </span>
-            </li>
-          )
-        })}
-      </ul>
-      <Legend
-        items={[
-          [OUTLINE_BAR, 'In sample (learned from)'],
-          [INK_BAR, 'Out of sample'],
-          [<i key="h" aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-full border-[1.5px] border-[var(--text-muted)]" />, 'Score in sample'],
-          [<i key="s" aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-full bg-[var(--text)]" />, 'Score out of sample'],
-          ...(metric === 'roc_auc' ? [[<span key="c" aria-hidden="true" className="inline-block h-3 border-l border-dashed border-[var(--text-muted)]" />, '0.5, a coin toss'] as const] : []),
-        ]}
-      />
     </figure>
   )
 }

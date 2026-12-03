@@ -680,6 +680,39 @@ export type LeakageAudit = Readonly<{
   tests: readonly AuditTest[]
 }>
 
+/*
+ * The prediction block (finance-backend #153, `app/model_lab_prediction.py`, version 1):
+ * computed at read time from what the bundle stores, nothing re-estimated. A missing
+ * part is null with its reason under `unavailable["prediction.<part>"]`, never 0.
+ */
+/** One metric of one fold: in sample (`train`) against out of sample (`test`); `gap` = in − out, null if either side is missing. */
+export type PredictionMetricPair = Readonly<{ metricName: string; inSample: number | null; outOfSample: number | null; gap: number | null }>
+export type PredictionFold = Readonly<{
+  foldIndex: number
+  trainStart: string
+  trainEnd: string
+  testStart: string
+  testEnd: string
+  status: string
+  trainRows: number | null
+  testRows: number | null
+  baseRateInSample: number | null
+  baseRateOutOfSample: number | null
+  metrics: readonly PredictionMetricPair[]
+}>
+/** One input's importance over the folds that reported it (the engine keeps each fold's top 50). Magnitudes only: `signKeptFolds` is always null. */
+export type PredictionImportanceRange = Readonly<{ feature: string; source: string; foldsReported: number; median: number; min: number; max: number; signKeptFolds: number | null }>
+/** One of ten equal bins of the out-of-fold probability; the means are null in an empty bin. */
+export type ReliabilityBin = Readonly<{ lower: number; upper: number; count: number; meanPredicted: number | null; observedFrequency: number | null }>
+export type PredictionReliability = Readonly<{ bins: readonly ReliabilityBin[]; count: number; skippedRows: number; folds: number; baseRate: number }>
+export type DetailPrediction = Readonly<{
+  version: 1
+  folds: readonly PredictionFold[] | null
+  importanceRanges: readonly PredictionImportanceRange[] | null
+  importanceFolds: number | null
+  reliability: PredictionReliability | null
+}>
+
 export type VariantDetail = Readonly<{
   id: string
   thesisId: string
@@ -709,6 +742,8 @@ export type VariantDetail = Readonly<{
   rowsByFilter?: readonly DetailRowFilter[] | null
   /** Absent before finance-backend #152; null with `unavailable.leakageAudit` (`not_requested` until thorough runs ask for it). */
   leakageAudit?: LeakageAudit | null
+  /** Absent from a backend older than #153; null with `unavailable.prediction` when the bundle has no daily series. */
+  prediction?: DetailPrediction | null
   unavailable: Readonly<Record<string, string>>
 }>
 
@@ -859,6 +894,77 @@ export type PipelineKind = 'thesis' | 'reuse' | 'panel'
 export type PipelineView = Readonly<{ kind: PipelineKind; title: string; steps: readonly PipelineStep[]; note: string | null }>
 
 export type DepthAccess = Readonly<{ advanced: boolean; lab: boolean }>
+
+/* ---------- compare two runs (finance-backend #156, B2.9) ---------- */
+
+/** The four comparability facts, always in this order. */
+export type CompareFactName = 'period' | 'snapshot' | 'benchmark' | 'costs'
+export type CompareFactState = 'same' | 'differs' | 'unknown'
+export type PeriodFactValue = Readonly<{ start: string | null; end: string | null }>
+export type SnapshotFactValue = Readonly<{ datasetSha256: string | null }>
+export type BenchmarkFactValue = Readonly<{ symbol: string | null; type: 'price' | 'total_return' | 'cash' | null; returnBasis: ReturnBasis | null }>
+export type CostsFactValue = Readonly<{ costsEnabled: boolean | null; transactionCostBps: number | null; slippageBps: number | null }>
+
+/** One fact with both sides' recorded values; `unknown` when either side did not record it. */
+export type CompareFact =
+  | Readonly<{ fact: 'period'; state: CompareFactState; a: PeriodFactValue; b: PeriodFactValue }>
+  | Readonly<{ fact: 'snapshot'; state: CompareFactState; a: SnapshotFactValue; b: SnapshotFactValue }>
+  | Readonly<{ fact: 'benchmark'; state: CompareFactState; a: BenchmarkFactValue; b: BenchmarkFactValue }>
+  | Readonly<{ fact: 'costs'; state: CompareFactState; a: CostsFactValue; b: CostsFactValue }>
+
+/** A setting that differs, already worded by the backend (`"60%"`, `"5 bps"`); null on the side that lacks it. */
+export type ConfigDifference = Readonly<{ key: string; label: string; a: string | null; b: string | null }>
+
+/** One calendar year on the shared dates: each side's return in percent, A − B in points. */
+export type DifferenceYear = Readonly<{
+  year: number
+  aReturn: number | null
+  bReturn: number | null
+  differencePoints: number | null
+  days: number
+  firstDate: string
+  lastDate: string
+}>
+
+/** A minus B on the dates both runs share. `daily` is a fraction; totals are percentage points. */
+export type PairedDifference = Readonly<{
+  version: 1
+  method: 'stationary_block_bootstrap'
+  seed: number
+  resamples: number
+  meanBlockLengthDays: number | null
+  meanBlockLengthRule: 'ceil_cube_root_trading_days'
+  sharedDays: number
+  aOnlyDays: number
+  bOnlyDays: number
+  dates: readonly string[]
+  daily: readonly number[]
+  totalPoints: IntervalEstimate
+  annualizedMeanPoints: IntervalEstimate
+  calendarYears: readonly DifferenceYear[]
+}>
+
+export type CompareSide = Readonly<{ testId: string; thesisId: string; variantId: string | null; status: 'completed' | 'expired' }>
+
+/**
+ * `GET /v1/model-lab/compare` (camelized). Facts first; `difference` only when all
+ * four are `same`, otherwise null with its reason in `unavailable.difference`.
+ */
+export type RunComparison = Readonly<{
+  version: 1
+  a: CompareSide
+  b: CompareSide
+  comparable: boolean
+  facts: readonly CompareFact[] | null
+  factsDiffer: readonly CompareFactName[]
+  factsUnknown: readonly CompareFactName[]
+  configDiff: readonly ConfigDifference[] | null
+  difference: PairedDifference | null
+  unavailable: Readonly<Record<string, string>>
+}>
+
+/** One side asked for: a run and, for a set, the variant. */
+export type CompareRef = Readonly<{ testId: string; variantId: string | null }>
 
 /* ---------- errors ---------- */
 

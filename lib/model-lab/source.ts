@@ -1,5 +1,7 @@
 import type {
   AlertItem,
+  CompareRef,
+  RunComparison,
   Candidate,
   Draft,
   LibraryModel,
@@ -50,6 +52,8 @@ export interface ModelLabSource {
   getTestResults(testId: string): Promise<TestResults>
   /** One variant's stored bundle in full: daily series, months, years, falls and the optional engine exports. */
   getVariantDetail(testId: string, variantId: string): Promise<VariantDetail>
+  /** Two of this account's runs: four comparability facts, the settings that differ, and A − B only when comparable. */
+  compareRuns(a: CompareRef, b: CompareRef): Promise<RunComparison>
   addNote(thesisId: string, text: string): Promise<Note>
   updateWatch(thesisId: string, watch: WatchSettings): Promise<WatchSettings>
   /** Admins only, and only for their own thesis. */
