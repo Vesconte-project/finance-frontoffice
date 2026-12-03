@@ -225,6 +225,9 @@
   color: var(--text-muted);
   font-size: 11px;
   line-height: 1.25;
+  /* Five names in a narrow column: break long words rather than cut them off. */
+  overflow-wrap: anywhere;
+  hyphens: auto;
 }
 
 .scaleKey {
@@ -491,8 +494,52 @@
 
 .slope {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(48px, 10rem) minmax(0, 1fr);
+  /* Labels never shrink below their own words, so the lines give way first on a phone. */
+  grid-template-columns: minmax(min-content, 1fr) minmax(40px, 10rem) minmax(min-content, 1fr);
   column-gap: 10px;
+}
+
+/* On a phone the slope keeps the places and the model numbers; the returns move to the list under it. */
+@media (max-width: 39.99rem) {
+  .slopeLabel small {
+    display: none;
+  }
+}
+
+.slopeList {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  font-size: 12px;
+}
+
+.slopeList > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 12px;
+  color: var(--text);
+}
+
+.slopeList > li[data-lead] {
+  font-weight: 600;
+}
+
+.slopeList small {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 40rem) {
+  .slopeList {
+    display: none;
+  }
 }
 
 .slopeHead {

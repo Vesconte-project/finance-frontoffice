@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { NeededMark } from '@/components/model-lab/alerts/marks'
 import { ModelNumber, StatusMark } from '@/components/model-lab/panel/PanelMarks'
+import LabPath from '@/components/model-lab/LabPath'
 import Problem from '@/components/model-lab/Problem'
 import { PageTitle } from '@/components/model-lab/ui'
 import { buttonClass } from '@/components/ui/Button'
@@ -8,7 +9,7 @@ import PromptPanel from '@/components/ui/PromptPanel'
 import { RULE_NAME } from '@/lib/model-lab/conditions'
 import type { PanelSummary } from '@/lib/model-lab/contract'
 import { labContext, load } from '@/lib/model-lab/context'
-import { labHref } from '@/lib/model-lab/ia'
+import { LAB_TITLE, labHref } from '@/lib/model-lab/ia'
 import { stateCopy } from '@/lib/state-copy'
 
 export const dynamic = 'force-dynamic'
@@ -24,7 +25,7 @@ function PanelCard({ panel }: { panel: PanelSummary }) {
       className="group flex h-full flex-col gap-4 rounded-md border border-[var(--line)] bg-[var(--surface)] p-5 hover:border-[var(--line-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
     >
       <span className="flex items-start justify-between gap-4">
-        <h2 className="text-card-title text-content-primary group-hover:underline group-hover:underline-offset-2">{panel.name}</h2>
+        <h3 className="text-card-title text-content-primary group-hover:underline group-hover:underline-offset-2">{panel.name}</h3>
         <StatusMark status={panel.status} className="mt-0.5 shrink-0" />
       </span>
       <span className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-caption text-content-muted">
@@ -67,6 +68,7 @@ export default async function PanelsPage() {
   const scheduled = panels.data.filter((p) => p.status === 'watching').length
   return (
     <div className="space-y-6">
+      <LabPath root={{ label: LAB_TITLE, href: labHref.home() }} steps={[{ label: 'Panels' }]} />
       <PageTitle title="Panels" actions={<Link href={labHref.newPanel()} className={buttonClass()}>New panel</Link>} />
       {panels.data.length === 0 ? (
         <PromptPanel

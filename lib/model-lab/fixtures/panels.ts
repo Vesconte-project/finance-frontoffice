@@ -354,7 +354,7 @@ const MANY: readonly Readonly<{ name: string; keys: readonly string[]; rule: Pan
   { name: 'All six', keys: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'], rule: 'agree', needed: 4, status: 'watching', assets: ['AAPL', 'MSFT', 'NVDA', 'COST', 'V', 'LLY', 'JPM', 'UNH'] },
   { name: 'Tech watch', keys: ['m1', 'm4'], rule: 'agree', needed: 2, status: 'paused', assets: ['ORCL', 'CRM', 'INTU'] },
   { name: 'Defensive core', keys: ['m2', 'm6', 'm3'], rule: 'blend', needed: 2, status: 'watching', assets: ['PG', 'KO', 'PEP', 'MCD', 'WMT', 'COST'] },
-  { name: 'Small test', keys: ['m4', 'm5'], rule: 'agree', needed: 1, status: 'paused', assets: ['AMD'] },
+  { name: 'Small set', keys: ['m4', 'm5'], rule: 'agree', needed: 1, status: 'paused', assets: ['AMD'] },
 ]
 
 const LONG: readonly Readonly<{ name: string; keys: readonly string[]; rule: PanelSummary['rule']; needed: number; assets: readonly string[] }>[] = [

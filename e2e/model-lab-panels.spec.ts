@@ -182,6 +182,23 @@ test.describe('a panel', () => {
     await expect(page.locator('[data-missing-value][data-reason="Not enough days"]').first()).toBeVisible()
   })
 
+  test('at 320 px the days it was not chosen on keep every label inside the block', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await openCore(page)
+    const figure = block(page, 'Replay').locator('figure').first()
+    await figure.scrollIntoViewIfNeeded()
+    const outside = await figure.evaluate((fig) => {
+      const box = fig.getBoundingClientRect()
+      return [...fig.querySelectorAll('span, small, strong, p, li')]
+        .filter((el) => el.getClientRects().length > 0 && !el.closest('.sr-only'))
+        .map((el) => el.getBoundingClientRect())
+        .filter((r) => r.width > 0 && (r.left < box.left - 1 || r.right > box.right + 1)).length
+    })
+    expect(outside).toBe(0)
+    // The returns the slope drops on a phone are listed under it.
+    await expect(figure.getByText(/ → .* · worst /).first()).toBeVisible()
+  })
+
   test('a block that fails keeps the header and the other blocks, with the state in its place', async ({ page }) => {
     await scenario(page, 'panels=tabs-fail')
     await openCore(page)

@@ -1,4 +1,4 @@
-import { Eye, Pause } from 'lucide-react'
+import { CalendarClock, Pause } from 'lucide-react'
 import type { ModelSkill, PanelSummary } from '@/lib/model-lab/contract'
 import { CONDITION_LABELS, SKILL_SCALE, SKILL_THRESHOLD, skillPosition } from '@/lib/model-lab/conditions'
 import { cn } from '@/lib/utils'
@@ -24,7 +24,7 @@ export function ModelNumber({ n, solid = false, size = 'md', className }: { n: n
 
 /** Scheduled (re-tested on its schedule) or paused, as a shape and its word. */
 export function StatusMark({ status, className }: { status: PanelSummary['status']; className?: string }) {
-  const Icon = status === 'watching' ? Eye : Pause
+  const Icon = status === 'watching' ? CalendarClock : Pause
   return (
     // Joined by hand: tailwind-merge reads the size and the colour roles as one group and would drop the size.
     <span className={`inline-flex items-center gap-1.5 text-caption font-medium ${status === 'watching' ? 'text-content-primary' : 'text-content-muted'}${className ? ` ${className}` : ''}`}>

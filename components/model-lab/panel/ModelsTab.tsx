@@ -79,7 +79,7 @@ export default function ModelsTab({ panel }: { panel: PanelSummary }) {
             {state === 'saving' ? 'Saving…' : 'Save rule'}
           </button>
           <span role="status" className="text-body-sm text-content-muted">{state === 'saved' ? 'Saved. The evidence now uses this rule.' : ''}</span>
-          <span className="w-full text-caption text-content-muted">Saving re-runs the evidence on the same past data. Nothing is retrained.</span>
+          <span className="w-full text-caption text-content-muted">Saving replays the same past days. Nothing is retrained.</span>
         </div>
       </Section>
       <RetryDialog open={state === 'failed'} id="lab.panels.save.failed" onClose={() => setState('idle')} onRetry={() => void save()} returnFocusRef={saveRef} />

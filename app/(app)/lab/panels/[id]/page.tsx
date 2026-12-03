@@ -12,7 +12,7 @@ import { RULE_NAME } from '@/lib/model-lab/conditions'
 import { labContext, load } from '@/lib/model-lab/context'
 import { ModelLabError } from '@/lib/model-lab/contract'
 import { isUuid } from '@/lib/model-lab/validate'
-import { labHref } from '@/lib/model-lab/ia'
+import { LAB_TITLE, labHref } from '@/lib/model-lab/ia'
 
 export const dynamic = 'force-dynamic'
 
@@ -59,7 +59,7 @@ export default async function PanelPage({ params }: { params: Promise<{ id: stri
   const n = p.members.length
   return (
     <div className="space-y-6">
-      <LabPath root={{ label: 'Panels', href: labHref.panels() }} steps={[{ label: panel.data.name }]} />
+      <LabPath root={{ label: LAB_TITLE, href: labHref.home() }} steps={[{ label: 'Panels', href: labHref.panels() }, { label: panel.data.name }]} />
       <header className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
           <h1 className="text-page-title text-content-primary">{p.name}</h1>

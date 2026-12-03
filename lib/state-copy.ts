@@ -308,7 +308,7 @@ export const STATE_COPY = {
     surface: 'inline',
     statusLabel: 'Empty',
     title: 'No panels yet',
-    description: 'Combine tested theses into one panel.',
+    description: 'Combine tested models into one panel.',
     primary: 'Build a panel',
     where: '/lab/panels with no panel, when the account has tested models to combine',
   },

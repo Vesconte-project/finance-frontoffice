@@ -68,6 +68,19 @@ function Slope({ panel, heldOut }: { panel: PanelSummary; heldOut: PanelEvidence
         </svg>
         <div className={styles.slopeCol}>{right.map((r) => label(r, 'right'))}</div>
       </div>
+      {/* Phones only (the table below carries the same values for screen readers). */}
+      <ol className={styles.slopeList} aria-hidden="true">
+        {left.map((r) => {
+          const n = r.isPanel ? null : numberOf(panel, r.name)
+          return (
+            <li key={r.name} data-lead={r.isPanel ? '' : undefined}>
+              <span className="inline-flex min-w-0 items-center gap-1.5">{n ? <ModelNumber n={n} size="sm" /> : null}<span className="truncate">{r.name}</span></span>
+              <span className="font-mono text-[11px] tabular-nums text-content-muted">{r.chosenOnPlace} → {r.heldOutPlace}</span>
+              <small>{signedPercent(r.chosenOnReturn)} → {signedPercent(r.heldOutReturn)} · worst {signedPercent(r.heldOutWorstFall)}</small>
+            </li>
+          )
+        })}
+      </ol>
       <table className="sr-only">
         <caption>Place and return on the period the models were picked on, and on the days after</caption>
         <thead><tr><th scope="col">Entry</th><th scope="col">Place then</th><th scope="col">Return then</th><th scope="col">Place afterwards</th><th scope="col">Return afterwards</th><th scope="col">Worst fall afterwards</th></tr></thead>
@@ -86,12 +99,6 @@ export default function EvidenceTab({ panel, evidence }: { panel: PanelSummary; 
   const { series, rows, heldOut, agreement, conditions, fit, correlations } = evidence
   const n = panel.members.length
   const period = series.dates.length ? formatDayRange(series.dates[0], series.dates[series.dates.length - 1]) : null
-  const end = (s: readonly number[]) => (s.length ? s[s.length - 1] - 1 : null)
-  const ends = [
-    { name: 'Panel', value: end(series.panel) },
-    { name: 'Best single model', value: end(series.best) },
-    { name: 'Benchmark', value: end(series.benchmark) },
-  ]
   const maxReturn = Math.max(0.0001, ...rows.map((r) => Math.abs(r.returnAfterCosts)))
   const maxFall = Math.max(0.0001, ...rows.map((r) => Math.abs(r.worstFall)))
   const maxChanges = Math.max(1, ...rows.map((r) => r.positionChanges))
@@ -107,14 +114,6 @@ export default function EvidenceTab({ panel, evidence }: { panel: PanelSummary; 
   return (
     <div className="space-y-6">
       <Section level={3} title="The panel against its parts" aside={period ?? undefined}>
-        <dl className="mb-4 flex flex-wrap gap-x-8 gap-y-2">
-          {ends.map((e) => (
-            <div key={e.name}>
-              <dt className="text-caption text-content-muted">{e.name}</dt>
-              <dd className="font-mono text-lg tabular-nums text-content-primary">{e.value === null ? <MissingValue reason="Not known" subject={e.name} /> : signedPercent(e.value)}</dd>
-            </div>
-          ))}
-        </dl>
         <EquityChart
           dates={series.dates}
           label="Panel, best single model and benchmark"
@@ -216,7 +215,7 @@ export default function EvidenceTab({ panel, evidence }: { panel: PanelSummary; 
               {pairs.map(({ i, j, r }) => (
                 <li key={`${i}-${j}`} className="grid grid-cols-[minmax(0,1fr)_minmax(7rem,12rem)] items-center gap-3">
                   <span className="flex min-w-0 items-center gap-1.5 text-caption text-content-primary">
-                    <ModelNumber n={i + 1} size="sm" /><ModelNumber n={j + 1} size="sm" />
+                    <ModelNumber n={numberOf(panel, memberNames[i]) ?? i + 1} size="sm" /><ModelNumber n={numberOf(panel, memberNames[j]) ?? j + 1} size="sm" />
                     <span className="hidden min-w-0 sm:inline">{memberNames[i]} · {memberNames[j]}</span>
                     <span className="sr-only sm:hidden">{memberNames[i]} and {memberNames[j]}</span>
                   </span>
