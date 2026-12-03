@@ -6,6 +6,7 @@ import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/
 import { resultsId } from '../lib/model-lab/fixtures/sets'
 import { specId } from '../lib/model-lab/fixtures/theses'
 import { chartGroups, noBenchmarkAtAll, parseTestResults, reasonText } from '../lib/model-lab/results'
+import { guardThreshold, guardValue } from '../lib/model-lab/guards'
 
 /*
  * The shapes below follow finance-backend `GET /v1/model-lab/tests/{id}/results`
@@ -283,4 +284,13 @@ test('fixture runs carry the served envelope, and their guards read their own nu
   assert.equal(results.envelope?.ledger.trialIndexInThesis, thesis.tests.length - thesis.tests.indexOf(single))
   const evidence = await source.getEvidence(specId('quiet'))
   assert.equal(evidence.snapshot?.datasetSha256, only.envelope?.receipt?.datasetSha256)
+})
+
+test('the period guard v2 reads in sessions and an unknown per-guard version is ignored', () => {
+  const PERIOD = { id: 'period_used_vs_asked', family: 'guard', state: 'does_not_hold', value: 240, threshold: 252, comparison: 'eq', scale: 'sessions', sample_size: 252, evidence: 'short_common_history', reason: null, definition_version: 2 }
+  const results = parse(payload({ envelope: TEST_ENVELOPE, variants: [variant({ envelope: VARIANT_ENVELOPE, checks: { version: 1, guards: [GUARD, PERIOD] } })] }))
+  const period = results.variants[0].checks?.guards[1]
+  assert.ok(period)
+  assert.equal(guardValue(period), '240 of 252 sessions covered')
+  assert.equal(guardThreshold(period), 'needs all')
 })

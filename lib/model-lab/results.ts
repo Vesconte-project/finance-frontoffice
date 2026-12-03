@@ -46,7 +46,7 @@ function checkFeature(value: unknown): asserts value is Json {
 /* ---------- run envelope and guards (finance-backend #145) ---------- */
 
 const GUARD_IDS = new Set(['inputs_known_before_use', 'traded_after_signal', 'costs_charged', 'benchmark_priced_every_day', 'period_used_vs_asked', 'snapshot_by_content_hash'])
-const GUARD_SCALES = new Set(['audit_failures', 'trades', 'days', 'boundaries', 'hashes'])
+const GUARD_SCALES = new Set(['audit_failures', 'trades', 'days', 'boundaries', 'hashes', 'sessions'])
 const LAYERS = new Set(['data', 'prediction', 'signal', 'portfolio'])
 const isInt = (value: unknown): value is number => isNumber(value) && Number.isInteger(value)
 const dayOrNull = (value: unknown) => value === null || (isText(value) && /^\d{4}-\d{2}-\d{2}$/.test(value))

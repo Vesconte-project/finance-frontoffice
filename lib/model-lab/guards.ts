@@ -32,6 +32,8 @@ const n = (x: number) => x.toLocaleString('en-US')
 /** "0 of 252 days unpriced", "1 hash"; null when not evaluated. */
 export function guardValue(g: GuardCheck): string | null {
   if (g.value === null) return null
+  // Period guard v2: sessions of the period asked that the run covered.
+  if (g.scale === 'sessions' && g.sampleSize !== null) return `${n(g.value)} of ${n(g.sampleSize)} sessions covered`
   const w = GUARD_WORDS[g.id]
   if (g.sampleSize !== null && w.of) return `${n(g.value)} of ${n(g.sampleSize)} ${w.of} ${w.tail}`
   return `${n(g.value)} ${g.value === 1 ? w.one : w.many}`
@@ -39,6 +41,7 @@ export function guardValue(g: GuardCheck): string | null {
 
 /** "needs 0", "needs 1 or more" */
 export function guardThreshold(g: GuardCheck): string {
+  if (g.scale === 'sessions' && g.sampleSize !== null && g.threshold === g.sampleSize) return 'needs all'
   return g.comparison === 'gte' ? `needs ${n(g.threshold)} or more` : `needs ${n(g.threshold)}`
 }
 
