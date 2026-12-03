@@ -160,6 +160,26 @@ function checkVariant(variant: unknown, sharedDates: unknown, sharedBenchmark: u
   if (variant.series !== null || benchmark !== null) checkAxes(dates, variant.series, benchmark)
 }
 
+/**
+ * The variant kept from this set (B2.6), or null. A keep the page cannot read is
+ * treated as no keep rather than failing the results: it only adds a ring.
+ */
+export function keptVariantId(results: TestResults): string | null {
+  const kept: unknown = results.kept
+  if (!isRecord(kept) || !isText(kept.variantId)) return null
+  return results.variants.some((v) => v.id === kept.variantId) ? kept.variantId : null
+}
+
+/**
+ * The set's trial count in words: variants with results against the set size counted at
+ * admission (the ledger), and how many of those have no result.
+ */
+export function setTrials(results: TestResults): Readonly<{ done: number; of: number | null; failed: number }> {
+  const done = results.variants.length
+  const of = results.envelope?.ledger.setSize ?? null
+  return { done, of, failed: of === null ? 0 : Math.max(0, of - done) }
+}
+
 /** The platform's answer, already in camelCase. A shape that does not fit is `upstream`. */
 export function parseTestResults(value: unknown): TestResults {
   if (!isRecord(value)) fail()

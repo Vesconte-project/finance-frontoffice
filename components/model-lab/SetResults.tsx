@@ -42,66 +42,33 @@ const PIN_LINES: readonly { color: string; dash?: string }[] = [
 ]
 const BENCHMARK_DASHES = ['3 3', '1 3', '9 3']
 
-function median(values: number[]): number {
-  const sorted = [...values].sort((a, b) => a - b)
-  const mid = sorted.length >> 1
-  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
-}
-
 export default function SetResults({ results }: { results: TestResults }) {
   // A set with no points against the benchmark at all opens on its returns.
   const [metricKey, setMetricKey] = useState<ResultMetric>(() => (results.variants.some((v) => v.excessPoints !== null) ? 'excessPoints' : 'netReturn'))
   const [pinned, setPinned] = useState<string[]>([])
-  const [active, setActive] = useState<string | null>(null)
   const gridRef = useRef<HTMLTableElement>(null)
   const metric = METRICS.find((m) => m.key === metricKey) ?? METRICS[0]
   const [rowDim, colDim, ...sliceDims] = results.dimensions
   const [slice, setSlice] = useState<Record<string, ParamValue>>(() => Object.fromEntries(sliceDims.map((d) => [d.id, d.values[0]])))
 
   const visible = useMemo(() => results.variants.filter((v) => sliceDims.every((d) => v.values[d.id] === slice[d.id])), [results.variants, sliceDims, slice])
-  // Variants without this number stay out of the scale, the middle and the best.
-  const measured = visible.flatMap((v) => {
-    const value = v[metric.key]
-    return value === null ? [] : [{ variant: v, value }]
-  })
-  const numbers = measured.map((m) => m.value)
-  const missingCount = visible.length - measured.length
-  const best = measured.reduce<(typeof measured)[number] | null>((a, m) => (a === null || m.value > a.value ? m : a), null)
-  const typical = numbers.length ? median(numbers) : null
-  const spread = typical === null ? 0 : median(numbers.map((n) => Math.abs(n - typical)))
-  const spiky = best !== null && typical !== null && numbers.length >= 9 && best.value - typical > Math.max(2.5 * spread, metricKey === 'excessPoints' ? 1.5 : 0.01)
+  // Variants without this number stay out of the cell bars' reach.
+  const numbers = visible.flatMap((v) => (v[metric.key] === null ? [] : [v[metric.key] as number]))
 
   const rowValues = rowDim?.values ?? [undefined]
   const colValues = colDim?.values ?? [undefined]
   function cell(rowValue: ParamValue | undefined, colValue: ParamValue | undefined): Variant | undefined {
     return visible.find((v) => (rowDim ? v.values[rowDim.id] === rowValue : true) && (colDim ? v.values[colDim.id] === colValue : true))
   }
-  // The cells next to the best in the grid (same slice): do they agree with it?
-  const neighbours = new Set<string>()
-  if (best) {
-    const ri = rowDim ? rowDim.values.indexOf(best.variant.values[rowDim.id]) : 0
-    const ci = colDim ? colDim.values.indexOf(best.variant.values[colDim.id]) : 0
-    for (const [r, c] of [[ri - 1, ci], [ri + 1, ci], [ri, ci - 1], [ri, ci + 1]]) {
-      if (r < 0 || r >= rowValues.length || c < 0 || c >= colValues.length) continue
-      const v = cell(rowValues[r], colValues[c])
-      if (v && v[metric.key] !== null) neighbours.add(v.id)
-    }
-  }
-
   function togglePin(id: string) {
     setPinned((current) => (current.includes(id) ? current.filter((p) => p !== id) : current.length >= MAX_PINNED ? current : [...current, id]))
   }
 
-  const scaleLo = Math.min(metric.reference, ...numbers)
-  const scaleHi = Math.max(metric.reference, ...numbers)
-  const pad = (scaleHi - scaleLo || 1) * 0.04
-  const scale = { lo: scaleLo - pad, hi: scaleHi + pad }
-  const at = (n: number) => ((n - scale.lo) / (scale.hi - scale.lo)) * 100
   const reach = Math.max(...numbers.map((n) => Math.abs(n - metric.reference)), 1e-9)
 
   return (
     <div className="space-y-6">
-      <Section title="How the variants compare" aside={`${results.variants.length} ${results.variants.length === 1 ? 'variant' : 'variants'}`}>
+      <Section title="Draw variants over time" aside={`${results.variants.length} ${results.variants.length === 1 ? 'variant' : 'variants'}`}>
         <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
           <SegmentedControl options={METRIC_KEYS} optionDetails={METRIC_LABELS} value={metricKey} onChange={setMetricKey} ariaLabel="Measure" analyticsId="model-lab-results-measure" />
           {sliceDims.map((d) => (
@@ -118,29 +85,9 @@ export default function SetResults({ results }: { results: TestResults }) {
           ))}
         </div>
 
-        <figure className="mt-5" data-variant-strip="">
-          <figcaption className="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-caption text-content-muted">
-            <span className="text-body-sm font-medium text-content-primary"><Term term={metric.term}>{metric.title}</Term></span>
-            <span>{measured.length} of {visible.length} {visible.length === 1 ? 'variant' : 'variants'} on the scale</span>
-            {spiky ? <span className="rounded-sm border border-[var(--line-strong)] px-1 text-content-primary" data-lone-best="">Best stands apart from its neighbours</span> : null}
-          </figcaption>
-          {numbers.length ? (
-            <VariantStrip
-              points={measured.map((m) => ({ id: m.variant.id, value: m.value }))}
-              at={at}
-              metric={metric}
-              best={best?.variant.id ?? null}
-              typical={typical}
-              neighbours={neighbours}
-              pinned={pinned}
-              active={active}
-              missing={missingCount}
-              label={`${metric.title}: ${measured.length} variants from ${metric.text(Math.min(...numbers))} to ${metric.text(Math.max(...numbers))}, median ${typical === null ? '' : metric.text(typical)}${best ? `, best ${metric.text(best.value)} at ${dimsLabel(results, best.variant)}` : ''}`}
-            />
-          ) : null}
-        </figure>
 
-        <div className="mt-5 overflow-x-auto">
+        <p className="mt-5 text-body-sm font-medium text-content-primary" data-grid-measure=""><Term term={metric.term}>{metric.title}</Term></p>
+        <div className="mt-2 overflow-x-auto">
           <table ref={gridRef} className="border-collapse text-center">
             <caption className="sr-only">{metric.title} for each variant. Select a cell to draw it on the chart.</caption>
             <thead>
@@ -158,19 +105,14 @@ export default function SetResults({ results }: { results: TestResults }) {
                     if (!v) return <td key={ci} className="p-1"><MissingValue reason={MISSING_REASON.notTested} variant="label" /></td>
                     const n = v[metric.key]
                     const pin = pinned.indexOf(v.id)
-                    const isBest = best?.variant.id === v.id
                     const share = n === null ? 0 : (Math.abs(n - metric.reference) / reach) * 50
                     return (
                       <td key={ci} className="p-0.5">
                         <button
                           type="button"
                           aria-pressed={pin >= 0}
-                          aria-label={`${dimsLabel(results, v)}: ${n === null ? `${reasonWord(v.unavailable[metric.key])}. ${reasonText(v.unavailable[metric.key], v)}` : metric.text(n)}${isBest ? ', best' : ''}${pin >= 0 ? `, line ${pin + 1}` : ''}`}
+                          aria-label={`${dimsLabel(results, v)}: ${n === null ? `${reasonWord(v.unavailable[metric.key])}. ${reasonText(v.unavailable[metric.key], v)}` : metric.text(n)}${pin >= 0 ? `, line ${pin + 1}` : ''}`}
                           onClick={() => togglePin(v.id)}
-                          onPointerEnter={() => setActive(v.id)}
-                          onPointerLeave={() => setActive((a) => (a === v.id ? null : a))}
-                          onFocus={() => setActive(v.id)}
-                          onBlur={() => setActive((a) => (a === v.id ? null : a))}
                           data-variant={v.id}
                           className={cn(
                             'relative flex h-14 w-full min-w-[4rem] cursor-pointer sm:min-w-[5.25rem] flex-col items-center justify-center gap-1.5 rounded-sm border bg-[var(--surface)] px-2 focus-visible:outline-2 focus-visible:outline-[var(--accent)]',
@@ -183,7 +125,6 @@ export default function SetResults({ results }: { results: TestResults }) {
                           ) : (
                             <>
                               <span aria-hidden="true" className="inline-flex items-center gap-1 font-mono text-[13px] tabular-nums text-content-primary">
-                                {isBest ? <i className="block h-3 w-3 rounded-full border-2 border-[var(--text)]" /> : null}
                                 {metric.text(n)}
                               </span>
                               <span aria-hidden="true" className="relative block h-1 w-full max-w-[4rem] bg-[var(--surface-soft)]">
@@ -202,7 +143,6 @@ export default function SetResults({ results }: { results: TestResults }) {
           </table>
         </div>
         <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-content-muted">
-          <span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="block h-3 w-3 rounded-full border-2 border-[var(--text)]" />Best</span>
           <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-2.5 border-l border-[var(--line-strong)]" />{metric.signed ? 'Zero' : '50%'} in each cell</span>
           <span>Select up to {MAX_PINNED} cells to draw them</span>
           {pinned.length ? <button type="button" className="min-h-6 cursor-pointer text-[var(--color-accent)] underline underline-offset-2" onClick={() => { setPinned([]); gridRef.current?.querySelector<HTMLButtonElement>('button[data-variant]')?.focus() }}>Clear lines</button> : null}
@@ -230,101 +170,6 @@ function PinBadge({ n, className }: { n: number; className?: string }) {
   return <span aria-hidden="true" className={cn('inline-flex h-[18px] w-[18px] items-center justify-center rounded-full border-[1.5px] border-[var(--text)] bg-[var(--surface)] font-mono text-[10px] text-content-primary', className)}>{n}</span>
 }
 
-/**
- * Every variant on one scale of the chosen measure: where the set sits, its median,
- * its best, and whether the best's neighbours agree. Variants without the number stay
- * off the scale and are counted at its end with the missing-value mark.
- */
-function VariantStrip({
-  points, at, metric, best, typical, neighbours, pinned, active, missing, label,
-}: {
-  points: readonly { id: string; value: number }[]
-  at: (n: number) => number
-  metric: Metric
-  best: string | null
-  typical: number | null
-  neighbours: ReadonlySet<string>
-  pinned: readonly string[]
-  active: string | null
-  missing: number
-  label: string
-}) {
-  // Close values share a lane: up to three lanes so dots never hide each other.
-  const lanes = new Map<string, number>()
-  const lastIn: number[] = [-100, -100, -100]
-  for (const p of [...points].sort((a, b) => a.value - b.value)) {
-    const x = at(p.value)
-    let lane = lastIn.findIndex((l) => x - l >= 2.2)
-    if (lane < 0) lane = lastIn.indexOf(Math.min(...lastIn))
-    lastIn[lane] = x
-    lanes.set(p.id, lane)
-  }
-  const lo = Math.min(...points.map((p) => p.value))
-  const hi = Math.max(...points.map((p) => p.value))
-  // The median is labelled above the axis; zero (or 50%) and both ends below it, where there is room.
-  const ticks: { key: string; x: number; text: string }[] = []
-  const place = (key: string, value: number, text: string) => {
-    const x = Math.max(4, Math.min(96, at(value)))
-    if (ticks.every((t) => Math.abs(t.x - x) > 14)) ticks.push({ key, x, text })
-  }
-  place('reference', metric.reference, metric.signed ? '0' : '50%')
-  place('lo', lo, metric.text(lo))
-  place('hi', hi, metric.text(hi))
-  const shift = (x: number) => `translateX(${x < 12 ? -10 : x > 88 ? -90 : -50}%)`
-  return (
-    <div className="flex flex-wrap items-stretch gap-x-3 gap-y-2 md:flex-nowrap">
-      <div role="img" aria-label={label} className="relative h-[5rem] min-w-0 flex-1">
-        <span aria-hidden="true" className="absolute inset-x-0 top-[2.35rem] border-t border-[var(--line)]" />
-        <span aria-hidden="true" className="absolute top-4 h-[2.75rem] border-l border-[var(--line-strong)]" style={{ left: `${at(metric.reference)}%` }} />
-        {typical !== null ? (
-          <>
-            <span aria-hidden="true" className="absolute top-3 h-[2.4rem] -translate-x-1/2 border-l-2 border-[var(--text-muted)]" style={{ left: `${at(typical)}%` }} />
-            <span aria-hidden="true" className="absolute top-0 whitespace-nowrap font-mono text-[11px] leading-none text-content-primary" style={{ left: `${Math.max(4, Math.min(96, at(typical)))}%`, transform: shift(at(typical)) }}>median {metric.text(typical)}</span>
-          </>
-        ) : null}
-        {points.map((p) => {
-          const lane = lanes.get(p.id) ?? 0
-          const pin = pinned.indexOf(p.id)
-          const isBest = p.id === best
-          const near = neighbours.has(p.id)
-          const lit = active === p.id
-          return (
-            <span
-              key={p.id}
-              aria-hidden="true"
-              className={cn(
-                'absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full',
-                pin >= 0 ? 'h-[18px] w-[18px] border-[1.5px] border-[var(--text)] bg-[var(--surface)] font-mono text-[10px] text-content-primary' : isBest ? 'h-3.5 w-3.5 border-2 border-[var(--text)] bg-[var(--surface)]' : near ? 'h-2.5 w-2.5 border-[1.5px] border-[var(--text)] bg-[var(--surface)]' : 'h-2.5 w-2.5 bg-[var(--text-muted)]',
-                lit && 'outline outline-2 outline-offset-2 outline-[var(--accent)]'
-              )}
-              style={{ left: `${at(p.value)}%`, top: `${2.35 + (lane - 1) * 0.85}rem` }}
-            >
-              {pin >= 0 ? pin + 1 : null}
-            </span>
-          )
-        })}
-        <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-4 font-mono text-[11px] text-content-muted">
-          {ticks.map((t) => (
-            <span key={t.key} className="absolute whitespace-nowrap" style={{ left: `${t.x}%`, transform: shift(t.x) }}>
-              {t.text}
-            </span>
-          ))}
-        </div>
-      </div>
-      {missing > 0 ? (
-        <div className="flex shrink-0 flex-col items-center justify-center gap-1 border-l border-dashed border-[var(--line-strong)] pl-3 text-caption text-content-muted">
-          <span aria-hidden="true" className="block h-3 w-6 rounded-[3px] border border-dashed border-[var(--line-strong)] bg-[var(--surface-soft)]" />
-          <span><span className="font-mono tabular-nums text-content-primary">{missing}</span> off scale</span>
-        </div>
-      ) : null}
-      <ul aria-hidden="true" className="flex basis-full flex-wrap gap-x-4 gap-y-1 text-caption text-content-muted md:basis-auto md:shrink-0 md:flex-col md:flex-nowrap md:justify-center">
-        <li className="inline-flex items-center gap-1.5"><i className="block h-3 w-3 rounded-full border-2 border-[var(--text)]" />Best</li>
-        <li className="inline-flex items-center gap-1.5"><i className="block h-2.5 w-2.5 rounded-full border-[1.5px] border-[var(--text)]" />Its neighbours</li>
-        <li className="inline-flex items-center gap-1.5"><i className="block h-3 border-l-2 border-[var(--text-muted)]" />Median</li>
-      </ul>
-    </div>
-  )
-}
 
 function Drawn({ results, pinned }: { results: TestResults; pinned: readonly string[] }) {
   const absent = noBenchmarkAtAll(results)

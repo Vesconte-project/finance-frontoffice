@@ -68,11 +68,13 @@ export type FixtureState = Readonly<{
   panels: PanelsScenario
   /** Run page: what a variant's bundle holds; `v2` adds the optional engine exports (folds, drivers, cost grid…). */
   detail: 'v1' | 'v2'
+  /** Run page, a set: `kept` keeps its middle variant (B2.6); `partial` also loses one variant, as B2.3 will publish a set with a failed member. */
+  set: 'plain' | 'kept' | 'partial'
   /** Review: `closed` answers 404 for shared theses and candidates, as production does today. */
   review: 'some' | 'closed'
 }>
 
-export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', review: 'some' }
+export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', set: 'plain', review: 'some' }
 
 const CHOICES = {
   role: ['investor', 'admin'],
@@ -87,6 +89,7 @@ const CHOICES = {
   // Panels unit.
   panels: ['some', 'many', 'long', 'none', 'empty-library', 'fail', 'tabs-fail', 'few-days'],
   detail: ['v1', 'v2'],
+  set: ['plain', 'kept', 'partial'],
   review: ['some', 'closed'],
 } as const
 
@@ -332,7 +335,8 @@ export class FixtureSource implements ModelLabSource {
     if (!found) throw new ModelLabError('not-found')
     // The envelope and guards are read with the run, against the thesis's runs as they stand now.
     const spec = this.world.specs.find((sp) => specId(sp.key) === found.thesisId)
-    return withEnvelope(found, this.world.tests.get(found.thesisId) ?? [], spec ? spec.assets.length : null)
+    const served = withEnvelope(found, this.world.tests.get(found.thesisId) ?? [], spec ? spec.assets.length : null)
+    return this.state.set === 'plain' ? served : withKeep(served, this.state.set === 'partial')
   }
 
   async getVariantDetail(id: string, variantId: string): Promise<VariantDetail> {
@@ -675,3 +679,14 @@ export class FixtureSource implements ModelLabSource {
   }
 }
 
+/**
+ * A set with its middle variant kept (finance-backend #155, `kept` on the results), and
+ * with `partial` one other variant gone while the ledger still counts it, as a set with a
+ * failed member reads once B2.3 publishes completed variants.
+ */
+function withKeep(results: TestResults, partial: boolean): TestResults {
+  if (results.status !== 'completed' || results.variants.length < 3) return results
+  const keep = results.variants[Math.floor(results.variants.length / 2)]
+  const variants = partial ? results.variants.filter((_, i) => i !== 1) : results.variants
+  return { ...results, variants, kept: { variantId: keep.id, keptAt: '2026-12-03T21:00:00Z' } }
+}

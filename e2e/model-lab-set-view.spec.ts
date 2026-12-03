@@ -1,0 +1,124 @@
+import { expect, test, type Page } from '@playwright/test'
+
+/*
+ * A set opens on its set view (frame §4.1 O1–O3 and S2, §4.3; plan F2.1): every variant
+ * on one scale with its 90% range, the count in words, the chance line on the Sharpe
+ * strip, the kept variant ringed, failed variants as dashed dots, one small chart per
+ * varied setting, and `?variant=` opening one variant's eight blocks.
+ * CONTACT_SHEET_DIR=<dir> also saves the set view at Guided and Full, light and dark.
+ */
+
+const BASE = process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100'
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/tickers/index', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }) }))
+  await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
+})
+
+async function openSet(page: Page, state: string, depth: string) {
+  await page.context().addCookies([
+    { name: 'model_lab_preview', value: encodeURIComponent(state), url: BASE },
+    { name: 'model_lab_depth', value: depth, url: BASE },
+  ])
+  await page.goto('/lab')
+  await page.getByRole('region', { name: 'Theses', exact: true }).getByRole('link', { name: /Recent strong performers/ }).first().click()
+  await page.getByRole('link', { name: 'Open set of 27 variants' }).click()
+  await expect(page).toHaveURL(/\/lab\/runs\/[0-9a-f-]{36}$/)
+}
+
+const order = (page: Page) => page.locator('[data-strip-row]:not([data-failed])').evaluateAll((els) => els.map((e) => e.getAttribute('data-strip-row')))
+
+test('a set opens on every variant with its range, the count in words and the kept one ringed', async ({ page }) => {
+  await openSet(page, 'role=investor;set=kept', 'guided')
+  const view = page.locator('[data-set-view]')
+  await expect(view.locator('[data-trial-count]')).toHaveText('27 of 27 trials')
+  await expect(view.locator('[data-strip-row]')).toHaveCount(27)
+  await expect(view.locator('[data-dot-cell="netReturn"] [data-whisker]')).toHaveCount(27)
+  await expect(view.locator('[data-kept-ring]')).toHaveCount(1)
+  await expect(view.locator('[data-strip-row][data-kept]')).toContainText('Kept')
+  // Guided shows the return strip only; the Sharpe strip and its chance line come at Advanced.
+  await expect(view.locator('[data-strip-head="sharpe"]')).toHaveCount(0)
+  await expect(view.locator('[data-failed]')).toHaveCount(0)
+
+  // Setting order by default; sorting is an explicit action that shows the trial count.
+  const before = await order(page)
+  expect(before).toEqual([...before].sort())
+  await view.locator('[data-sort-toggle]').click()
+  await expect(view.locator('[data-sort-toggle]')).toHaveAttribute('aria-pressed', 'true')
+  await expect(view.locator('[data-sorted-note]')).toContainText('27 of 27 trials')
+  expect(await order(page)).not.toEqual(before)
+  await view.locator('[data-sort-toggle]').click()
+  expect(await order(page)).toEqual(before)
+
+  // One small chart per varied setting, the kept value marked with its neighbours' bracket.
+  const slices = view.locator('[data-slice]')
+  await expect(slices).toHaveCount(3)
+  await expect(slices.locator('[data-chosen]')).toHaveCount(3)
+  await expect(slices.locator('[data-bracket]')).toHaveCount(3)
+  expect(await slices.first().locator('[data-slice-line]').count()).toBeGreaterThan(1)
+  // No colour fills by size anywhere in the view.
+  expect(await page.content()).not.toMatch(/#b45309|#0f766e/i)
+  await page.setViewportSize({ width: 320, height: 640 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+})
+
+test('Advanced adds the Sharpe strip with the chance line; the return figures do not change', async ({ page }) => {
+  await openSet(page, 'role=investor;set=kept', 'guided')
+  const label = await page.locator('[data-strip-row] a').nth(4).getAttribute('aria-label')
+  await page.getByRole('radio', { name: 'Advanced' }).click()
+  const head = page.locator('[data-strip-head="sharpe"]')
+  await expect(head).toBeVisible()
+  await expect(head.locator('[data-chance-words]')).toContainText(/best of \d+ by chance ≈ [+−]\d\.\d\d \(assuming independent trials\)/)
+  await expect(page.locator('[data-dot-cell="sharpe"] [data-chance-mark]')).toHaveCount(27)
+  const after = await page.locator('[data-strip-row] a').nth(4).getAttribute('aria-label')
+  expect(after).toContain(label!.split('. ')[1])
+})
+
+test('a set with a failed variant keeps its place as a dashed dot', async ({ page }) => {
+  await openSet(page, 'role=investor;set=partial', 'advanced')
+  const view = page.locator('[data-set-view]')
+  await expect(view.locator('[data-trial-count]')).toHaveText('26 of 27 trials')
+  await expect(view.locator('[data-failed]')).toHaveCount(1)
+  await expect(view.locator('[data-failed-dot]')).toHaveCount(2)
+  await expect(view.locator('[data-strip-key]')).toContainText('No result')
+})
+
+test('nothing kept: no ring, no chosen mark, and the reason is said once', async ({ page }) => {
+  await openSet(page, 'role=investor', 'guided')
+  const view = page.locator('[data-set-view]')
+  await expect(view.locator('[data-kept-ring]')).toHaveCount(0)
+  await expect(view.locator('[data-chosen]')).toHaveCount(0)
+  await expect(view.locator('[data-no-kept]')).toHaveText('No variant of this set has been kept.')
+})
+
+test('?variant= opens one variant in the eight blocks, with a way back to the set', async ({ page }) => {
+  await openSet(page, 'role=investor;set=kept', 'guided')
+  await page.locator('[data-strip-row] a').nth(2).click()
+  await expect(page).toHaveURL(/\/lab\/runs\/[0-9a-f-]{36}\?variant=v003$/)
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('variant v003')
+  expect(await page.locator('[data-run-block]').evaluateAll((els) => els.map((e) => e.getAttribute('data-run-block')))).toEqual(['claim', 'outcome', 'sure', 'when', 'why', 'trade', 'data', 'receipt'])
+  await expect(page.locator('[data-set-view]')).toHaveCount(0)
+  await expect(page.locator('[data-variant-values]')).toBeVisible()
+  await page.locator('[data-back-to-set]').click()
+  await expect(page).toHaveURL(/\/lab\/runs\/[0-9a-f-]{36}$/)
+  await expect(page.locator('[data-set-view]')).toBeVisible()
+
+  // A variant the set does not have is not found, with the way back to the set.
+  const url = page.url()
+  await page.goto(`${url}?variant=v999`)
+  await expect(page.getByRole('link', { name: 'Back to the set' })).toBeVisible()
+})
+
+const SHEET = process.env.CONTACT_SHEET_DIR?.trim()
+for (const scheme of ['light', 'dark'] as const) {
+  for (const depth of ['guided', 'lab'] as const) {
+    test(`contact sheet: set view ${depth} ${scheme}`, async ({ page }) => {
+      test.skip(!SHEET, 'CONTACT_SHEET_DIR not set')
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+      await openSet(page, 'role=admin;set=partial', depth)
+      await page.addStyleTag({ content: 'header { visibility: hidden !important; }' })
+      await page.locator('[data-set-view]').screenshot({ path: `${SHEET}/set-view-${depth === 'lab' ? 'full' : depth}-${scheme}.png`, animations: 'disabled' })
+    })
+  }
+}

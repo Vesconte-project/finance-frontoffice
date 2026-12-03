@@ -126,14 +126,14 @@ test('results with gaps say what is not available and never draw what is missing
   await expect(page.getByRole('img', { name: 'Pinned variants against the benchmark' })).toHaveCount(2)
 
   for (const measure of ['Return', 'Sharpe', 'Gaining days']) {
-    await page.getByRole('radio', { name: measure, exact: true }).click()
+    await page.getByRole('radiogroup', { name: 'Measure', exact: true }).getByRole('radio', { name: measure, exact: true }).click()
   }
   await expect(page.getByLabel(/^Gaining days: .*does not measure model accuracy/).first()).toBeAttached()
   await expect(page.getByRole('button', { name: /per-stock summary cannot be read/ }).first()).toBeVisible()
-  await page.getByRole('radio', { name: 'Points ahead', exact: true }).click()
+  await page.getByRole('radiogroup', { name: 'Measure', exact: true }).getByRole('radio', { name: 'Points ahead', exact: true }).click()
   await expect(page.getByRole('button', { name: /no price on 3 of \d+ days/ }).first()).toBeVisible()
   await expect(page.getByRole('button', { name: /never held a position/ }).first()).toBeVisible()
-  await page.getByRole('radio', { name: 'Sharpe', exact: true }).click()
+  await page.getByRole('radiogroup', { name: 'Measure', exact: true }).getByRole('radio', { name: 'Sharpe', exact: true }).click()
   await expect(page.getByRole('button', { name: /Daily returns never moved/ }).first()).toBeVisible()
   await page.setViewportSize({ width: 320, height: 800 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
@@ -154,10 +154,10 @@ test('a result without any benchmark series draws the variants alone and says wh
 test('a result without proof of every benchmark day opens on returns and says why', async ({ page }) => {
   await openQuietTests(page)
   await page.getByRole('link', { name: 'Open set of 4 variants' }).click()
-  await expect(page.getByRole('radio', { name: 'Return', exact: true })).toBeChecked()
+  await expect(page.getByRole('radiogroup', { name: 'Measure', exact: true }).getByRole('radio', { name: 'Return', exact: true })).toBeChecked()
   await expect(page.getByText('Benchmark prices are not confirmed for every day.')).toBeVisible()
-  await page.getByRole('radio', { name: 'Points ahead', exact: true }).click()
-  await expect(page.getByText('0 of 4 variants on the scale')).toBeVisible()
+  await page.getByRole('radiogroup', { name: 'Measure', exact: true }).getByRole('radio', { name: 'Points ahead', exact: true }).click()
+  await expect(page.locator('[data-set-strip] [data-dot-cell="netReturn"]')).toHaveCount(4)
   await expect(page.getByRole('button', { name: /Not known\. Benchmark prices are not confirmed/ }).first()).toBeVisible()
 })
 

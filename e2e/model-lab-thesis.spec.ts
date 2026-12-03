@@ -143,7 +143,7 @@ test('a note lands at the top of the list with focus on it', async ({ page }) =>
   await expect(page.getByRole('region', { name: /Your notes/ }).getByRole('listitem').first()).toContainText('Waiting for one more re-test')
 })
 
-test('a set run: no colour for magnitude, the best against its neighbours, numbered lines', async ({ page }) => {
+test('a set run: no colour for magnitude, the set view first, numbered lines', async ({ page }) => {
   await preview(page, 'role=investor')
   await openThesis(page, /Recent strong performers/)
   await page.getByRole('link', { name: 'Open set of 27 variants' }).click()
@@ -151,13 +151,14 @@ test('a set run: no colour for magnitude, the best against its neighbours, numbe
   await expect(page.getByRole('heading', { name: /^Run( of .+)?$/, level: 1 })).toBeVisible()
   await expect(page.locator('[data-run-kind]')).toContainText('Set of 27 variants')
   await expect(page.locator('[data-run-kind]')).toContainText('Price return')
-  await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
+  // The set view reads depth (the Sharpe strip), so a set has the detail switch too.
+  await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(1)
   const cells = page.getByRole('table').getByRole('button')
   await expect(cells).toHaveCount(9)
   // The cells carry their value in text and a bar from zero; none is shaded by its size.
   const shaded = await cells.evaluateAll((els) => els.filter((el) => (el as HTMLElement).style.background !== '').length)
   expect(shaded).toBe(0)
-  await expect(page.locator('[data-variant-strip] [role="img"]')).toHaveAttribute('aria-label', /median .* best /)
+  await expect(page.locator('[data-set-strip] [data-strip-row]')).toHaveCount(27)
   await cells.nth(0).click()
   await cells.nth(4).click()
   await expect(cells.nth(0)).toHaveAttribute('aria-pressed', 'true')
@@ -180,8 +181,8 @@ test('a single run opens at the same kind of address, with its path back to the 
   await page.getByRole('region', { name: 'Latest run' }).getByRole('link', { name: 'Open run' }).click()
   await expect(page).toHaveURL(/\/lab\/runs\/[0-9a-f-]{36}$/)
   await expect(page.locator('[data-run-kind]')).toContainText('Single run')
-  // One variant is not a set: no strip, no neighbours, no median; its eight blocks in fixed order.
-  await expect(page.locator('[data-variant-strip]')).toHaveCount(0)
+  // One variant is not a set: no set view; its eight blocks in fixed order.
+  await expect(page.locator('[data-set-view]')).toHaveCount(0)
   expect(await page.locator('[data-run-block]').evaluateAll((els) => els.map((e) => e.getAttribute('data-run-block')))).toEqual(['claim', 'outcome', 'sure', 'when', 'why', 'trade', 'data', 'receipt'])
   await expect(page.getByRole('heading', { name: /^Run of [A-Z][a-z]{2} \d{1,2}/, level: 1 })).toBeVisible()
   await expect(page.locator('[data-ledger]')).toContainText(/Trial \d+ of \d+ on this thesis/)
