@@ -232,6 +232,8 @@ test('on a Free account the composer works, no price is asked for and Run opens 
 })
 
 test('a refusal with a wait keeps Try again off and counts down, and a retry keeps focus on Run', async ({ page }) => {
+  // Two refusals and their waits on the fake clock, plus the price: longer than the default.
+  test.setTimeout(90_000)
   await page.clock.install()
   await preview(page, 'composer=refuse-unavailable')
   await open(page)
