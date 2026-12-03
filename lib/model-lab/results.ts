@@ -1,4 +1,4 @@
-import { ModelLabError, type ReturnBasis, type TestResults, type Variant } from './contract'
+import { ModelLabError, type ReturnBasis, type TestResults, type Variant, type VariantDetail } from './contract'
 import { MISSING_REASON } from '../missing-value'
 
 /**
@@ -80,6 +80,65 @@ export function parseTestResults(value: unknown): TestResults {
   return value as unknown as TestResults
 }
 
+const SERIES_KEYS = ['netEquity', 'grossEquity', 'benchmarkEquity', 'drawdown', 'grossExposure', 'netExposure', 'turnover', 'cost'] as const
+const FINDINGS = new Set(['benchmark_days_missing', 'rows_dropped_before_training', 'regime_suppressed_rows', 'regime_reduced_rows'])
+const isDay = (value: unknown) => isText(value) && /^\d{4}-\d{2}-\d{2}/.test(value)
+const numOrNull = (value: unknown) => value === null || isNumber(value)
+const countOrNull = (value: unknown) => value === null || isCount(value)
+const textOrNull = (value: unknown) => value === null || isText(value)
+
+function period(row: unknown, key: 'month' | 'year'): boolean {
+  if (!isRecord(row) || !isNumber(row.netReturn) || !numOrNull(row.benchmarkReturn) || !numOrNull(row.excessPoints)) return false
+  if (!isCount(row.days) || !isDay(row.firstDate) || !isDay(row.lastDate)) return false
+  if (key === 'month') return isText(row.month)
+  return isNumber(row.year) && numOrNull(row.grossReturn) && numOrNull(row.costPoints) && numOrNull(row.costDragPoints)
+}
+
+const episode = (row: unknown) => isRecord(row) && isDay(row.peakDate) && isDay(row.troughDate) && (row.recoveryDate === null || isDay(row.recoveryDate))
+  && isNumber(row.depth) && isCount(row.daysDown) && countOrNull(row.daysToRecover)
+const finding = (row: unknown) => isRecord(row) && isText(row.code) && FINDINGS.has(row.code) && isCount(row.count) && countOrNull(row.of)
+const fold = (row: unknown) => isRecord(row) && isCount(row.foldIndex) && isDay(row.trainStart) && isDay(row.trainEnd) && isDay(row.testStart) && isDay(row.testEnd)
+  && isText(row.status) && countOrNull(row.trainRows) && countOrNull(row.testRows)
+const foldMetric = (row: unknown) => isRecord(row) && countOrNull(row.foldIndex) && textOrNull(row.split) && textOrNull(row.entityId) && isText(row.metricName) && numOrNull(row.metricValue)
+const importance = (row: unknown) => isRecord(row) && isCount(row.foldIndex) && isText(row.feature) && isNumber(row.importance) && isText(row.source)
+const scenario = (row: unknown) => isRecord(row) && isNumber(row.transactionCostBps) && isNumber(row.slippageBps)
+  && ['totalReturn', 'annualizedReturn', 'maxDrawdown', 'costDragPoints', 'sharpe', 'sortino', 'avgTurnover'].every((k) => numOrNull(row[k]))
+const action = (row: unknown) => isRecord(row) && isText(row.column) && textOrNull(row.value) && isCount(row.rows)
+const trainingRows = (row: unknown) => isRecord(row) && Object.values(row).every(countOrNull)
+
+/**
+ * One variant in full, as `GET …/tests/{id}/variants/{variant}` serves it (camelCase).
+ * A shape that does not fit is `upstream`; a daily column must have one value per date.
+ */
+export function parseVariantDetail(value: unknown): VariantDetail {
+  if (!isRecord(value) || !isText(value.id) || !isText(value.thesisId) || !isText(value.variantId)) fail()
+  if (value.status !== 'completed' && value.status !== 'expired') fail()
+  orNull(value.values, isRecord)
+  orNull(value.returnBasis, (v) => v === 'price_return' || v === 'total_return')
+  orNull(value.matchesLabelBasis, (v) => typeof v === 'boolean')
+  orNull(value.benchmarkSymbol, isText)
+  orNull(value.dates, (v) => listOf(v, isDay))
+  orNull(value.series, isRecord)
+  if (isRecord(value.series)) {
+    for (const key of SERIES_KEYS) orNull(value.series[key], (v) => listOf(v, isNumber))
+    const lines = SERIES_KEYS.map((key) => (value.series as Json)[key]).filter((line) => line !== null)
+    if (lines.length) checkAxes(value.dates, ...lines)
+  }
+  orNull(value.monthly, (v) => listOf(v, (row) => period(row, 'month')))
+  orNull(value.calendarYears, (v) => listOf(v, (row) => period(row, 'year')))
+  orNull(value.drawdownEpisodes, (v) => listOf(v, episode))
+  orNull(value.drawdownEpisodeCount, isCount)
+  if (!listOf(value.findings, finding)) fail()
+  orNull(value.folds, (v) => listOf(v, fold))
+  orNull(value.foldMetrics, (v) => listOf(v, foldMetric))
+  orNull(value.importance, (v) => listOf(v, importance))
+  orNull(value.trainingRows, trainingRows)
+  orNull(value.costGrid, (v) => listOf(v, scenario))
+  orNull(value.signalActions, (v) => listOf(v, action))
+  checkReasons(value.unavailable)
+  return value as unknown as VariantDetail
+}
+
 /*
  * Why a value is missing, in two parts (FV-19): a reason of one to three words for
  * the dashed mark, and a short detail in the reader's words for its tip. The detail
@@ -104,6 +163,15 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   test_purged: { word: MISSING_REASON.notReported, detail: 'Removed after its retention period.' },
   not_recorded: { word: MISSING_REASON.notRecorded, detail: 'Not recorded for this run.' },
   not_built: { word: MISSING_REASON.notBuilt, detail: 'Not built yet.' },
+  // The variant detail route (finance-backend app/model_lab_detail.py).
+  not_exported: { word: MISSING_REASON.notRecorded, detail: 'The engine did not export this for the run.' },
+  export_invalid: { word: MISSING_REASON.notKnown, detail: 'The engine’s export cannot be read.' },
+  equity_not_positive: { word: MISSING_REASON.notCalculated, detail: 'The value fell to zero, so periods have no base.' },
+  benchmark_series_unavailable: { word: MISSING_REASON.notReported, detail: 'No benchmark line for this run.' },
+  daily_gross_unavailable: { word: MISSING_REASON.notRecorded, detail: 'Returns before costs were not kept.' },
+  daily_costs_unavailable: { word: MISSING_REASON.notRecorded, detail: 'Daily costs were not kept.' },
+  // Read from the thesis's evidence, which covers its latest run only.
+  latest_run_only: { word: MISSING_REASON.notReported, detail: 'Served for the thesis’s latest run only.' },
   test_is_a_set: { word: MISSING_REASON.notCalculated, detail: 'This run was a set of variants; none is picked here.' },
   untested: { word: MISSING_REASON.notTested, detail: 'No run has finished yet.' },
 }

@@ -18,6 +18,7 @@ import type {
   ThesisDetail,
   ThesisEvidence,
   ThesisSummary,
+  VariantDetail,
   Viewer,
   WatchSettings,
 } from './contract'
@@ -47,6 +48,8 @@ export interface ModelLabSource {
   getThesis(id: string): Promise<ThesisDetail>
   getEvidence(id: string): Promise<ThesisEvidence>
   getTestResults(testId: string): Promise<TestResults>
+  /** One variant's stored bundle in full: daily series, months, years, falls and the optional engine exports. */
+  getVariantDetail(testId: string, variantId: string): Promise<VariantDetail>
   addNote(thesisId: string, text: string): Promise<Note>
   updateWatch(thesisId: string, watch: WatchSettings): Promise<WatchSettings>
   /** Admins only, and only for their own thesis. */
