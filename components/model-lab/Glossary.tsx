@@ -19,6 +19,8 @@ export const GLOSSARY: readonly (readonly [string, string])[] = [
   ['Top minus bottom tenth', 'The average gap between the stocks scored highest and lowest, in basis points.'],
   ['Positive periods', 'Separate test periods in which the average rank IC was above zero.'],
   ['Held back', 'No period was kept aside, so the best variant here is not tested on unseen days.'],
+  ['Not judged yet', 'Values only. Each test gets a pass mark once its threshold is fixed.'],
+  ['Session', 'One row of a stock’s own prices. Session 0 is the row an input describes.'],
   ['Permutation p-value', 'How often shuffled scores do as well. Smaller means shuffling rarely matches it.'],
 ]
 

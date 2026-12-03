@@ -509,6 +509,100 @@ export type DetailCostScenario = Readonly<{
 }>
 export type DetailSignalAction = Readonly<{ column: string; value: string | null; rows: number }>
 
+/*
+ * Phase 4 ("try to break it") members of the variant detail. All optional: an older
+ * backend omits them and the page reads as before. Values the frontoffice does not
+ * have words for are kept as text; a shape that does not fit makes that one field
+ * null with `detail_part_unreadable`, never the whole page (`results.ts`).
+ */
+
+/** A session counted on the entity's own rows from the measured row (0), and when in that session. */
+export type TimingStop = Readonly<{ session: number; at: string; source: string }>
+
+/** One input's measured → published → used → traded (finance-backend #149, `timing.inputs`). */
+export type TimingInput = Readonly<{
+  name: string
+  /** `feature` or `context`; an input that is both is served once as `feature`. */
+  role: string
+  /** A convention (the row's own close), not a stored fact. */
+  measured: TimingStop | null
+  /** Always null today: the worker does not export when an input was published. */
+  published: TimingStop | null
+  used: TimingStop | null
+  traded: TimingStop | null
+  unavailable: Readonly<Record<string, string>>
+}>
+
+/** The timing contract the variant ran under, as data (finance-backend #149). */
+export type DetailTiming = Readonly<{
+  version: number
+  featureLagSessions: number | null
+  /** `signal_close`, `next_close` or `next_open`. */
+  executionMode: string | null
+  signalToReturnLagSessions: number | null
+  labelHorizonSessions: number | null
+  decisionTimePolicy: string | null
+  decisionTimezone: string | null
+  strictAvailability: boolean | null
+  failClosedMissingTimestamp: boolean | null
+  inputs: readonly TimingInput[] | null
+  /** Each fact's config path. Not shown: it names the platform's storage. */
+  sources: Readonly<Record<string, string>>
+  unavailable: Readonly<Record<string, string>>
+}>
+
+/** Rows in and out of one filter before scoring (finance-backend #149, `rows_by_filter`). */
+export type DetailRowFilter = Readonly<{
+  /** `feature_selection`, `incomplete_rows` or `test_windows`. */
+  filter: string
+  rowsIn: number | null
+  rowsOut: number | null
+  dropped: number | null
+  reason: string
+  /** `not_recorded` or `counts_inconsistent` when the counts cannot be shown. */
+  unavailable: string | null
+}>
+
+/** The null distribution one audit test drew, with its seed on the row. */
+export type AuditNull = Readonly<{
+  mean: number
+  std: number | null
+  quantiles: Readonly<{ q01: number; q05: number; q50: number; q95: number; q99: number }> | null
+  draws: readonly number[] | null
+}>
+
+/** One test that tried to break the result (finance-backend #152). Data, not a check: no state yet (B2.5). */
+export type AuditTest = Readonly<{
+  /** `permutation`, `shuffled_labels`, `label_shift`, `input_delay` or `planted_future_input`. */
+  test: string
+  shiftDays: number | null
+  nRows: number | null
+  nFolds: number | null
+  nDraws: number | null
+  seed: number | null
+  /** `roc_auc` (chance 0.5) or `spearman` (chance 0). */
+  metric: string | null
+  observed: number | null
+  baseline: number | null
+  chance: number | null
+  pValue: number | null
+  /** (observed − chance) / (baseline − chance), on `input_delay` rows only. */
+  skillRetained: number | null
+  null: AuditNull | null
+  caught: boolean | null
+  /** `ok` or `not_available`; any other value is read as not available. */
+  status: string
+  /** Open text: known codes get words, others are shown as written. */
+  reason: string | null
+  unavailable: Readonly<Record<string, string>>
+}>
+
+export type LeakageAudit = Readonly<{
+  version: number
+  counts: Readonly<{ tests: number; evaluated: number; notAvailable: number }>
+  tests: readonly AuditTest[]
+}>
+
 export type VariantDetail = Readonly<{
   id: string
   thesisId: string
@@ -532,6 +626,12 @@ export type VariantDetail = Readonly<{
   trainingRows: DetailTrainingRows | null
   costGrid: readonly DetailCostScenario[] | null
   signalActions: readonly DetailSignalAction[] | null
+  /** Absent from a backend before finance-backend #149; null with its reason in `unavailable.timing`. */
+  timing?: DetailTiming | null
+  /** Absent before finance-backend #149; null with `unavailable.rowsByFilter`. */
+  rowsByFilter?: readonly DetailRowFilter[] | null
+  /** Absent before finance-backend #152; null with `unavailable.leakageAudit` (`not_requested` until thorough runs ask for it). */
+  leakageAudit?: LeakageAudit | null
   unavailable: Readonly<Record<string, string>>
 }>
 

@@ -4,7 +4,10 @@ import { Contributions } from '../thesis/LatestRun'
 import RunTimeline, { type TimelineLine } from './RunTimeline'
 import { CheckKey, CheckRows, CheckStrip, StateMark } from './Checks'
 import CopyValue from './CopyValue'
-import { CostGrid, CostYears, Drivers, Episodes, FoldPairs, MonthDots, RowSteps, SignalActions, YearBars } from './charts'
+import { CostGrid, CostYears, Episodes, FoldPairs, MonthDots, RowSteps, SignalActions, YearBars } from './charts'
+import { AuditRows, InputRanges, RowFilters, TimingContract, TimingLines, TimingSummary } from './breakit'
+import StatePrompt from '@/components/ui/StatePrompt'
+import { buttonClass } from '@/components/ui/Button'
 import MissingValue from '@/components/ui/MissingValue'
 import Problem from '../Problem'
 import type { Loaded } from '@/lib/model-lab/context'
@@ -422,14 +425,22 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
       {/* 5 */}
       <Block id="why" n={5} title={BLOCKS[4][1]}>
         {contributions.length ? <Contributions rows={contributions} /> : <Part name="Which stocks drove it" absent={evidence ? evidence.unavailable.contributions ?? 'not_recorded' : 'latest_run_only'} />}
-        {d?.importance ? (
+        {d?.importance?.length ? (
           <Part name="Inputs the model leaned on">
-            <Drivers rows={d.importance} />
+            <InputRanges rows={d.importance} all={depth === 'lab'} />
           </Part>
         ) : (
           <Part name="Inputs the model leaned on" absent={why('importance') ?? 'not_recorded'} />
         )}
-        <NotBuilt names={['predicted against what happened']} />
+        {/* The leakage audit (finance-backend #152): values and counts, no state until each test has a threshold (B2.5). */}
+        {d?.leakageAudit ? (
+          <Part name="Tests that tried to break it">
+            <AuditRows audit={d.leakageAudit} depth={depth} />
+          </Part>
+        ) : (
+          <Part name="Tests that tried to break it" absent={d && d.leakageAudit === undefined ? 'envelope_not_served' : why('leakageAudit') ?? 'not_recorded'} />
+        )}
+        <NotBuilt names={['score by horizon', 'predicted against what happened', 'share of the best days']} />
       </Block>
 
       {/* 6 */}
@@ -463,14 +474,40 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
             {v.benchmarkDaysTotal !== null ? <span className="font-mono text-[13px]">{v.benchmarkDaysTotal - (v.benchmarkDaysMissing ?? 0)} of {v.benchmarkDaysTotal}</span> : <MissingValue variant="label" reason={reasonWord(v.unavailable.benchmarkSeries ?? 'benchmark_completeness_unknown')} subject="Benchmark days priced" />}
           </Fact>
         </dl>
+        {/* Rows in and out of each filter before scoring (finance-backend #149). */}
+        {d?.rowsByFilter ? (
+          <Part name="Rows dropped before scoring">
+            <RowFilters rows={d.rowsByFilter} />
+          </Part>
+        ) : (
+          <Part name="Rows dropped before scoring" absent={d && d.rowsByFilter === undefined ? 'envelope_not_served' : why('rowsByFilter') ?? 'not_recorded'} />
+        )}
+        {/* Measured → published → used → traded per input (frame L1; finance-backend #149). */}
+        {d?.timing ? (
+          <Part name="When each input was known">
+            <div className="space-y-4">
+              <TimingSummary timing={d.timing} />
+              {deeper(depth) ? (
+                d.timing.inputs?.length ? <TimingLines timing={d.timing} /> : <MissingValue variant="label" reason={reasonWord(d.timing.unavailable.inputs ?? 'not_recorded')} detail={reasonText(d.timing.unavailable.inputs ?? 'not_recorded')} subject="Inputs" />
+              ) : null}
+              {depth === 'lab' ? <TimingContract timing={d.timing} /> : null}
+            </div>
+          </Part>
+        ) : (
+          <Part name="When each input was known" absent={d && d.timing === undefined ? 'envelope_not_served' : why('timing') ?? 'not_recorded'} />
+        )}
         {deeper(depth) ? (
           <div className="grid gap-x-8 gap-y-5 lg:grid-cols-2">
-            {d?.trainingRows ? <Part name="Rows at each step"><RowSteps rows={d.trainingRows} /></Part> : <Part name="Rows at each step" absent={why('trainingRows') ?? 'not_recorded'} />}
+            {depth === 'lab' ? (d?.trainingRows ? <Part name="Rows at each step"><RowSteps rows={d.trainingRows} /></Part> : <Part name="Rows at each step" absent={why('trainingRows') ?? 'not_recorded'} />) : null}
             {d?.signalActions ? <Part name="Signals by rule"><SignalActions rows={d.signalActions} /></Part> : <Part name="Signals by rule" absent={why('signalActions') ?? 'not_recorded'} />}
           </div>
         ) : null}
         {rowsIn('data')}
-        <NotBuilt names={['stocks with data each day', 'delisted or suspended names']} />
+        {/* No delisting dates are served (B4.5 is parked): the named limit, never a count of zero. */}
+        <div data-named-limit="survivorship">
+          <StatePrompt id="lab.run.universe-today" actions={(copy) => <a href="#claim" className={buttonClass({ variant: 'secondary' })}>{copy.primary}</a>} />
+        </div>
+        <NotBuilt names={['stocks with data each day']} />
       </Block>
 
       {/* 8 */}

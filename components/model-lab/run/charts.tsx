@@ -1,4 +1,4 @@
-import type { DetailCostScenario, DetailEpisode, DetailFold, DetailFoldMetric, DetailImportance, DetailMonth, DetailSignalAction, DetailTrainingRows, DetailYear } from '@/lib/model-lab/contract'
+import type { DetailCostScenario, DetailEpisode, DetailFold, DetailFoldMetric, DetailMonth, DetailSignalAction, DetailTrainingRows, DetailYear } from '@/lib/model-lab/contract'
 import MissingValue from '@/components/ui/MissingValue'
 import { formatFullDay, formatMonth, formatDayRange } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
@@ -254,30 +254,6 @@ export function FoldPairs({ folds, metrics }: { folds: readonly DetailFold[]; me
           ...(metric === 'roc_auc' ? [[<span key="c" aria-hidden="true" className="inline-block h-3 border-l border-dashed border-[var(--text-muted)]" />, '0.5, a coin toss'] as const] : []),
         ]}
       />
-    </figure>
-  )
-}
-
-/** A2: each input's weight in every fold, as dots on one row; a wide spread means it is not stable. */
-export function Drivers({ rows }: { rows: readonly DetailImportance[] }) {
-  const byFeature = new Map<string, number[]>()
-  for (const r of rows) byFeature.set(r.feature, [...(byFeature.get(r.feature) ?? []), r.importance])
-  const features = [...byFeature.entries()].sort((a, b) => Math.max(...b[1]) - Math.max(...a[1])).slice(0, 8)
-  const top = Math.max(0.0001, ...rows.map((r) => r.importance))
-  return (
-    <figure data-drivers="">
-      <ul className="space-y-2">
-        {features.map(([feature, values]) => (
-          <li key={feature} className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)] items-center gap-x-4">
-            <span className="truncate font-mono text-caption text-content-primary" title={feature}>{feature}</span>
-            <span className="relative block h-3 border-b border-[var(--line-strong)]" role="img" aria-label={`${feature}: ${values.map((v) => v.toFixed(3)).join(', ')} across ${values.length} folds`}>
-              <i aria-hidden="true" className="absolute top-1/2 block h-px bg-[var(--text-muted)]" style={{ left: `${(Math.min(...values) / top) * 100}%`, width: `${((Math.max(...values) - Math.min(...values)) / top) * 100}%` }} />
-              {values.map((v, k) => <i key={k} aria-hidden="true" className="absolute top-1/2 block h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--text)]" style={{ left: `${(v / top) * 100}%` }} />)}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <Legend items={[[<i key="d" aria-hidden="true" className="inline-block h-2 w-2 rounded-full bg-[var(--text)]" />, 'Weight in one fold'], [<span key="l" aria-hidden="true" className="inline-block h-px w-3 bg-[var(--text-muted)]" />, 'Spread across folds']]} />
     </figure>
   )
 }

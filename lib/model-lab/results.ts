@@ -1,4 +1,4 @@
-import { ModelLabError, type ReturnBasis, type TestResults, type Variant, type VariantDetail } from './contract'
+import { ModelLabError, type AuditTest, type DetailRowFilter, type DetailTiming, type LeakageAudit, type ReturnBasis, type TestResults, type TimingInput, type TimingStop, type Variant, type VariantDetail } from './contract'
 import { MISSING_REASON } from '../missing-value'
 
 /**
@@ -197,7 +197,119 @@ export function parseVariantDetail(value: unknown): VariantDetail {
   orNull(value.costGrid, (v) => listOf(v, scenario))
   orNull(value.signalActions, (v) => listOf(v, action))
   checkReasons(value.unavailable)
-  return value as unknown as VariantDetail
+  return withPhase4(value) as unknown as VariantDetail
+}
+
+/* ---------- Phase 4 members (finance-backend #149 timing and rows by filter, #152 leakage audit) ---------- */
+
+/*
+ * These three are read field by field and never break the page: a key that is absent
+ * is an older backend and stays absent; a member whose shape does not fit becomes null
+ * with `detail_part_unreadable` in `unavailable`, and the rest of the run still shows.
+ * Words-only fields (roles, filters, tests, reasons, execution modes) accept any text,
+ * so a value the backend adds later is shown as written instead of refused.
+ */
+
+class Unreadable extends Error {}
+function no(): never {
+  throw new Unreadable()
+}
+const boolOrNull = (value: unknown) => value === null || typeof value === 'boolean'
+const reasons = (value: unknown): Record<string, string> => {
+  if (value === undefined) return {}
+  if (!isRecord(value) || !Object.values(value).every(isText)) no()
+  return value as Record<string, string>
+}
+const need = (ok: boolean) => (ok ? undefined : no())
+
+function readStop(value: unknown): TimingStop | null {
+  if (value === null) return null
+  if (!isRecord(value) || !isInt(value.session) || !isText(value.at) || !isText(value.source)) no()
+  return value as unknown as TimingStop
+}
+
+function readTimingInput(value: unknown): TimingInput {
+  if (!isRecord(value) || !isText(value.name) || !isText(value.role)) no()
+  return {
+    name: value.name as string,
+    role: value.role as string,
+    measured: readStop(value.measured),
+    published: readStop(value.published),
+    used: readStop(value.used),
+    traded: readStop(value.traded),
+    unavailable: reasons(value.unavailable),
+  }
+}
+
+export function readTiming(value: unknown): DetailTiming {
+  if (!isRecord(value) || !isInt(value.version)) no()
+  const v = value as Json
+  for (const key of ['featureLagSessions', 'signalToReturnLagSessions', 'labelHorizonSessions']) need(intOrNull(v[key]))
+  for (const key of ['executionMode', 'decisionTimePolicy', 'decisionTimezone']) need(textOrNull(v[key]))
+  for (const key of ['strictAvailability', 'failClosedMissingTimestamp']) need(boolOrNull(v[key]))
+  if (v.inputs !== null && !Array.isArray(v.inputs)) no()
+  return {
+    ...(v as unknown as DetailTiming),
+    inputs: v.inputs === null ? null : (v.inputs as unknown[]).map(readTimingInput),
+    sources: reasons(v.sources),
+    unavailable: reasons(v.unavailable),
+  }
+}
+
+export function readRowsByFilter(value: unknown): DetailRowFilter[] {
+  if (!Array.isArray(value)) no()
+  return (value as unknown[]).map((row) => {
+    if (!isRecord(row) || !isText(row.filter) || !isText(row.reason) || !textOrNull(row.unavailable ?? null)) no()
+    const r = row as Json
+    for (const key of ['rowsIn', 'rowsOut', 'dropped']) need(countOrNull(r[key]))
+    return { filter: r.filter as string, rowsIn: r.rowsIn as number | null, rowsOut: r.rowsOut as number | null, dropped: r.dropped as number | null, reason: r.reason as string, unavailable: (r.unavailable ?? null) as string | null }
+  })
+}
+
+const QUANTILES = ['q01', 'q05', 'q50', 'q95', 'q99'] as const
+
+function readAuditTest(value: unknown): AuditTest {
+  if (!isRecord(value) || !isText(value.test) || !isText(value.status)) no()
+  const t = value as Json
+  for (const key of ['shiftDays', 'seed']) need(intOrNull(t[key]))
+  for (const key of ['nRows', 'nFolds', 'nDraws']) need(countOrNull(t[key]))
+  for (const key of ['observed', 'baseline', 'chance', 'pValue', 'skillRetained']) need(numOrNull(t[key]))
+  need(textOrNull(t.metric) && textOrNull(t.reason) && boolOrNull(t.caught))
+  const n = t.null
+  if (n !== null) {
+    if (!isRecord(n) || !isNumber(n.mean) || !numOrNull(n.std)) no()
+    const q = (n as Json).quantiles
+    if (q !== null && !(isRecord(q) && QUANTILES.every((k) => isNumber(q[k])))) no()
+    if ((n as Json).draws !== null && !listOf((n as Json).draws, isNumber)) no()
+  }
+  return { ...(t as unknown as AuditTest), unavailable: reasons(t.unavailable) }
+}
+
+export function readLeakageAudit(value: unknown): LeakageAudit {
+  if (!isRecord(value) || !isInt(value.version) || !isRecord(value.counts) || !Array.isArray(value.tests)) no()
+  const c = (value as Json).counts as Json
+  if (!isCount(c.tests) || !isCount(c.evaluated) || !isCount(c.notAvailable)) no()
+  return { version: value.version as number, counts: { tests: c.tests as number, evaluated: c.evaluated as number, notAvailable: c.notAvailable as number }, tests: ((value as Json).tests as unknown[]).map(readAuditTest) }
+}
+
+const PHASE4 = [['timing', readTiming], ['rowsByFilter', readRowsByFilter], ['leakageAudit', readLeakageAudit]] as const
+
+function withPhase4(value: Json): Json {
+  const out: Json = { ...value }
+  const unavailable: Record<string, string> = { ...(value.unavailable as Record<string, string>) }
+  for (const [key, read] of PHASE4) {
+    if (!(key in value) || value[key] === undefined) continue
+    if (value[key] === null) continue
+    try {
+      out[key] = read(value[key])
+    } catch (error) {
+      if (!(error instanceof Unreadable)) throw error
+      out[key] = null
+      unavailable[key] = 'detail_part_unreadable'
+    }
+  }
+  out.unavailable = unavailable
+  return out
 }
 
 /*
@@ -262,6 +374,11 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   benchmark_day_count_unverified: { word: MISSING_REASON.notKnown, detail: 'The benchmark’s day count does not match the run.' },
   period_boundaries_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'The period asked or used was not recorded.' },
   snapshot_hash_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'No content hash was recorded.' },
+  // Phase 4 members of the variant detail (finance-backend #149, #152).
+  detail_part_unreadable: { word: MISSING_REASON.notKnown, detail: 'This part of the run cannot be read.' },
+  availability_not_exported: { word: MISSING_REASON.notRecorded, detail: 'When each input was published was not kept.' },
+  counts_inconsistent: { word: MISSING_REASON.notKnown, detail: 'The row counts do not add up.' },
+  not_requested: { word: MISSING_REASON.notTested, detail: 'Asked for on thorough runs only.' },
 }
 
 const UNKNOWN = { word: MISSING_REASON.notKnown, detail: 'No reason given.' } as const
