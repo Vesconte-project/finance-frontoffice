@@ -387,9 +387,10 @@ export function readLeakageAudit(value: unknown): LeakageAudit {
 /* ---------- The signal test (kind K1, finance-backend B4.3 `SignalTestBlock`) ---------- */
 
 /*
- * Read part by part: a part that does not fit (a horizon, a bar, the closed `doesNotApply`)
- * becomes null with `detail_part_unreadable` under its own key in the block's `unavailable`,
- * and the other parts still show. A reason outside the closed set becomes
+ * Read part by part: a part that does not fit (`method`, `horizons`, `staircase` or the closed
+ * `doesNotApply`) becomes null with `detail_part_unreadable` under its own key in the block's
+ * `unavailable`, and the other parts still show. One bad horizon or bar nulls its whole part:
+ * all of `horizons`, or all of `staircase`. A reason outside the closed set becomes
  * `detail_part_unreadable` for that one value. Another contract version is the whole block.
  */
 const correlation = (x: unknown) => isNumber(x) && x >= -1 && x <= 1
@@ -612,6 +613,13 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   constant_signal: { word: MISSING_REASON.notCalculated, detail: 'The input never changed here.' },
   constant_return: { word: MISSING_REASON.notCalculated, detail: 'The later returns never changed.' },
   intervals_not_built: { word: MISSING_REASON.notBuilt, detail: 'Ranges are not built for signal tests yet.' },
+  // What a signal test never has (decision 5 of ENG-339): the durable row's reasons, which the
+  // results route may serve in place of its generic `not_exported` (finance-backend #161).
+  no_model_trained: { word: MISSING_REASON.notCalculated, detail: 'No model was trained in this run.' },
+  no_model_audit: { word: MISSING_REASON.notCalculated, detail: 'No model, so no look-ahead audit ran.' },
+  no_positions_simulated: { word: MISSING_REASON.notCalculated, detail: 'No positions were simulated in this run.' },
+  distinct_dates_not_exported: { word: MISSING_REASON.notRecorded, detail: 'Only separate windows were counted, not days.' },
+  bundle_unavailable: { word: MISSING_REASON.notKnown, detail: 'The stored results were not read when recorded.' },
 }
 
 const UNKNOWN = { word: MISSING_REASON.notKnown, detail: 'No reason given.' } as const

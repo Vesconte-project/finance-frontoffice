@@ -328,7 +328,8 @@ export type Variant = Readonly<{
   costDragPoints?: number | null
   /** What `netReturn`, `series` and the benchmark are made of; absent means price return. */
   returnBasis?: ReturnBasis
-  matchesLabelBasis?: boolean
+  /** Null on a signal test, which trains no label (`unavailable.matchesLabelBasis`). */
+  matchesLabelBasis?: boolean | null
   /** What the run was and the durable receipt (finance-backend #145). Absent from older backends; null with `unavailable.envelope`. */
   envelope?: VariantEnvelope | null
   /** The six v1 guards; null with `unavailable.checks`. */
@@ -785,8 +786,9 @@ export type SignalHorizon = Readonly<{
 export type SignalNotExercised = Readonly<{ layers: readonly (typeof SIGNAL_NOT_EXERCISED)[number][]; reason: (typeof SIGNAL_NOT_EXERCISED_REASONS)[number] }>
 /**
  * A part that does not fit is null with `detail_part_unreadable` under its own key
- * (`method`, `horizons`, `staircase`, `doesNotApply`); a reason outside the closed set
- * becomes `detail_part_unreadable` for that one value (`results.ts`).
+ * (`method`, `horizons`, `staircase`, `doesNotApply`): one bad horizon nulls all of
+ * `horizons`, one bad bar all of `staircase`. A reason outside the closed set becomes
+ * `detail_part_unreadable` for that one value (`results.ts`).
  */
 export type SignalTest = Readonly<{
   contract: typeof SIGNAL_CONTRACT

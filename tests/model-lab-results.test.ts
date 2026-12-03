@@ -6,7 +6,7 @@ import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/
 import { resultsId } from '../lib/model-lab/fixtures/sets'
 import { specId } from '../lib/model-lab/fixtures/theses'
 import { chartGroups, noBenchmarkAtAll, parseTestResults, parseVariantDetail, reasonText, reasonWord } from '../lib/model-lab/results'
-import { isSignalRun, notExercised, notExercisedWords, signalKeys, signalTickers, signalWhy, stairScale, icScale } from '../lib/model-lab/signal-view'
+import { isSignalRun, methodFacts, notExercised, notExercisedWords, priceBasisWords, signalKeys, signalTickers, signalWhy, stairScale, icScale } from '../lib/model-lab/signal-view'
 import { servedSignalBlock, signalTestId } from '../lib/model-lab/fixtures/signal'
 import { asWritten, auditRan, auditReasonWords, auditScales, decisionWords, lastSession, scaleKey, timingGroups, trackPlaces } from '../lib/model-lab/why-data'
 import { foldTable, importanceRanges } from '../lib/model-lab/fixtures/detail'
@@ -491,12 +491,20 @@ test('timing: inputs with the same four moments share a row, features first, and
 })
 
 test('the fixture bundles satisfy the same check, and the audit sits on one scale per score', async () => {
-  for (const detail of ['v1', 'v2', 'audit'] as const) {
+  for (const detail of ['v1', 'v2', 'audit', 'no-lag'] as const) {
     const source = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, detail })
     const results = await source.getTestResults(resultsId('set-1'))
     const d = parseVariantDetail(await source.getVariantDetail(results.id, results.variants[0].id))
     assert.ok(d.timing && d.timing.inputs?.length, detail)
-    assert.equal(d.rowsByFilter === null, detail === 'v1', detail)
+    assert.equal(d.rowsByFilter === null, detail === 'v1' || detail === 'no-lag', detail)
+    if (detail === 'no-lag') {
+      // No recorded lag: used and traded stay off the axis, each with its reason.
+      const [group] = timingGroups(d.timing!.inputs!)
+      assert.equal(group.stops.used, null)
+      assert.equal(group.missing.used, 'not_recorded')
+      assert.equal(d.timing!.featureLagSessions, null)
+      assert.equal(d.timing!.unavailable.featureLagSessions, 'not_recorded')
+    }
     assert.equal(d.leakageAudit === null, detail !== 'audit', detail)
     if (d.leakageAudit) {
       assert.equal(d.leakageAudit.counts.tests, d.leakageAudit.tests.length)
@@ -727,6 +735,52 @@ test('the signal test block is read as served, with every reason under its own k
   assert.deepEqual(signalTickers(sig.horizons!), ['AAA', 'DDD'])
   // A strategy detail carries no block and reads exactly as before.
   assert.equal('signalTest' in parseDetail(detailPayload()), false)
+})
+
+test('slice 4 method facts read in words at every depth: the price basis, the day it is as of, the lag', () => {
+  const served = { ...BACKEND_EXAMPLE, method: { ...BACKEND_EXAMPLE.method, price_basis: 'total_return_adjusted_close', price_adjusted_as_of: '2021-07-06', lag_days: 1 } }
+  const sig = parseDetail(detailPayload({ signal_test: served })).signalTest!
+  const facts = Object.fromEntries(methodFacts(sig.method!).map((f) => [f.key, [f.label, f.value]]))
+  assert.deepEqual(facts.priceBasis, ['Prices', 'Close adjusted for splits and dividends (total return)'])
+  assert.deepEqual(facts.priceAdjustedAsOf, ['Adjusted as of', 'Jul 6, 2021'])
+  assert.deepEqual(facts.lagDays, ['Input known', '1 trading day before'])
+  assert.equal(priceBasisWords(sig.method), 'close adjusted for splits and dividends, as of Jul 6, 2021')
+  // Only what is served: no date without one, nothing without a basis.
+  assert.equal(priceBasisWords({ priceBasis: 'total_return_adjusted_close' }), 'close adjusted for splits and dividends')
+  assert.equal(priceBasisWords({ priceAdjustedAsOf: '2021-07-06' }), null)
+  assert.equal(priceBasisWords(null), null)
+})
+
+test('every reason slice 4 serves, or keeps on the durable row, has words', () => {
+  const served = ['not_exported', 'not_built', 'not_recorded', 'durable_result_not_recorded', 'internal_plan_required', 'not_reported', 'entities_not_recorded', 'no_observations', 'results_expired', 'detail_part_unreadable', 'bundle_unavailable']
+  const durable = ['no_model_trained', 'no_model_audit', 'no_positions_simulated', 'distinct_dates_not_exported']
+  for (const reason of [...served, ...durable]) assert.notEqual(reasonText(reason), 'No reason given.', reason)
+  assert.equal(reasonWord('no_positions_simulated'), 'Not calculated')
+  assert.equal(reasonText('no_model_trained'), 'No model was trained in this run.')
+})
+
+test('the signal fixture is the shape slice 4 serves, and the strict parsers read it', async () => {
+  const source = new FixtureSource(DEFAULT_FIXTURE_STATE)
+  const results = parseTestResults(await source.getTestResults(signalTestId()))
+  const v = results.variants[0]
+  assert.equal(v.returnBasis, 'total_return')
+  assert.equal(v.envelope?.returnBasis, 'total_return')
+  assert.equal((v.unavailable as Record<string, string>).matchesLabelBasis, 'not_exported')
+  assert.equal(v.envelope?.receipt?.seed, null)
+  assert.equal(v.envelope?.unavailable['receipt.seed'], 'not_exported')
+  assert.equal(v.envelope?.effectivePeriod.tradingDays, null)
+  assert.equal(v.envelope?.unavailable['effectivePeriod.tradingDays'], 'not_exported')
+  assert.equal(v.envelope?.effectivePeriod.entities, 3)
+  assert.equal(results.receipt?.total, 0.1)
+  assert.match(results.statement, /^Signal test: /)
+  const d = parseVariantDetail(await source.getVariantDetail(results.id, v.id))
+  assert.equal(d.returnBasis, 'total_return')
+  for (const member of ['rowsByFilter', 'timing'] as const) {
+    assert.equal(d[member], null)
+    assert.equal(d.unavailable[member], 'not_exported')
+  }
+  assert.equal(d.unavailable.matchesLabelBasis, 'not_exported')
+  assert.deepEqual(Object.keys(d.signalTest!.method!).slice(-3), ['priceBasis', 'priceAdjustedAsOf', 'lagDays'])
 })
 
 test('every value finance-backend declares closed for the block is read, with words', () => {

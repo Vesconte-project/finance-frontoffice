@@ -1,15 +1,18 @@
 import { camelizeKeys } from '../case'
-import type { TestResults, VariantDetail } from '../contract'
+import type { Quote, TestResults, VariantDetail } from '../contract'
 import { readSignalTest } from '../results'
 import { digest } from './envelope'
+import { CREDIT_UNIT } from './quote'
 import { specId, testId } from './theses'
 
 /*
  * A signal test (kind K1, finance-backend B4.3) on the `cheap` thesis's stocks, plus one
- * with no rows. No route serves one yet (slice 4 waits on founder decisions), so this is
- * the only place the page variant is drawn from. The block is written in the snake_case
- * `app/model_lab_signal.signal_test_block` serves, and goes through the same edge and
- * parser as a served one. The 5- and 20-day rows are finance-backend
+ * with no rows, as the results and variant-detail routes of slice 4 serve it (finance-backend
+ * #161, `app/model_lab_signal_serve.py`): the generated statement, the fixed receipt, every
+ * strategy figure null with `not_exported`, and the block with the price basis and the lag
+ * added to its `method`. No thesis lists it yet, so the run is reached by its id. The block
+ * is written in the snake_case `app/model_lab_signal.signal_test_block` serves, and goes
+ * through the same edge and parser as a served one. The 5- and 20-day rows are finance-backend
  * `tests/fixtures/signal_test_v1.json` as that function serves it, rounded, with its
  * tickers renamed; the 60-day row adds an empty top step, a stock with too few rows and
  * nulls at the horizon level, each with the engine's reason.
@@ -81,7 +84,11 @@ export function servedSignalBlock(): Record<string, unknown> {
   }))
   return {
     contract: 'signal_test.v1',
-    method: { buckets: 10, bucketing: 'trailing_percentile_per_ticker', rank_ic: 'time_series_per_ticker', pooled_rank_ic: 'mean_over_tickers', forward_return: 'close_to_close', independent_windows: 'distinct_dates_over_horizon', sample: 'same_rows_as_staircase' },
+    // The engine's facts, then the three the route adds (`signal_block`): price basis, the day it is adjusted as of (the dataset cutoff), the lag.
+    method: {
+      buckets: 10, bucketing: 'trailing_percentile_per_ticker', rank_ic: 'time_series_per_ticker', pooled_rank_ic: 'mean_over_tickers', forward_return: 'close_to_close', independent_windows: 'distinct_dates_over_horizon', sample: 'same_rows_as_staircase',
+      price_basis: 'total_return_adjusted_close', price_adjusted_as_of: LAST, lag_days: LAG,
+    },
     horizons,
     staircase,
     does_not_apply: { layers: ['prediction', 'portfolio'], reason: 'no_model_trained_no_positions_simulated' },
@@ -89,41 +96,63 @@ export function servedSignalBlock(): Record<string, unknown> {
   }
 }
 
-const STATEMENT = 'Cheap, profitable companies recover after a dip within a week'
 const LAST = '2021-07-06'
-/** Strategy-only fields a signal test has no source for (slice 4 decides the served reasons). */
+const LAG = 1
+/** As `signal_statement` generates it from the draft (20-day return, lag 1, these horizons). */
+const STATEMENT = `Signal test: 20-day return, known a day before, against later returns of my stocks over ${HORIZONS.slice(0, -1).map((h) => h.days).join(', ')} and ${HORIZONS.at(-1)!.days} days`
+/** What a signal test has no source for: slice 4 serves `not_exported` (the durable row keeps the finer reasons). */
 const NO_SOURCE = 'not_exported'
+/** The strategy figures `signal_variant` nulls, camelized. */
+const VARIANT_FIGURES = ['excessPoints', 'netReturn', 'grossReturn', 'costPoints', 'costDragPoints', 'sharpe', 'hitRate', 'series', 'dates', 'benchmarkSeries', 'benchmarkSymbol', 'benchmarkDaysMissing', 'benchmarkDaysTotal']
+/** The strategy members `signal_detail` nulls, camelized (those this page reads). */
+const DETAIL_MEMBERS = ['monthly', 'calendarYears', 'drawdownEpisodes', 'folds', 'foldMetrics', 'importance', 'trainingRows', 'costGrid', 'signalActions', 'prediction', 'leakageAudit', 'rowsByFilter', 'timing']
+
+/** The fixed price of a signal test (decision 3): the policy's minimum, two lines. */
+function signalReceipt(): Quote {
+  const horizons = HORIZONS.length
+  return {
+    unit: CREDIT_UNIT,
+    lines: [{ label: 'Data', amount: 0, note: 'Today’s snapshot' }, { label: `Signal test · ${horizons} ${horizons === 1 ? 'horizon' : 'horizons'}`, amount: 0.1, note: null }],
+    total: 0.1, naiveTotal: 0.1, variants: 1, trainings: 0, ruleSets: 0, simulations: 0, findings: [],
+  }
+}
 
 /** The run's results: one variant, no daily series and no strategy figures, its envelope naming the kind and its two layers. */
 export function signalResults(): TestResults {
   const id = signalTestId()
   const thesisId = specId('cheap')
-  const strategy = Object.fromEntries(['excessPoints', 'netReturn', 'sharpe', 'hitRate', 'series', 'benchmarkSeries'].map((k) => [k, NO_SOURCE]))
+  // No label is trained, so the later returns have no label basis to match.
+  const strategy = Object.fromEntries([...VARIANT_FIGURES, 'matchesLabelBasis'].map((k) => [k, NO_SOURCE]))
   return {
     id, thesisId, statement: STATEMENT, status: 'completed', dimensions: [], dates: null, benchmarkSeries: null,
-    unavailable: { receipt: 'not_recorded', chanceLine: 'not_built' },
-    receipt: null,
+    unavailable: { dates: NO_SOURCE, benchmarkSeries: NO_SOURCE, chanceLine: 'not_built' },
+    receipt: signalReceipt(),
     holdOut: { status: 'not_available', reason: 'not_built', applied: false },
     grids: { status: 'not_available', reason: 'not_built' },
     envelope: { operator: 'single', ledger: { trialIndexInThesis: 2, setSize: 1, thesis: { completed: 2, failed: 0 }, family: { completed: 2, failed: 0 } }, unavailable: {} },
     chanceLine: null,
     variants: [{
       id: 'v001', values: {}, excessPoints: null, netReturn: null, sharpe: null, hitRate: null, series: null, dates: null, benchmarkSeries: null, benchmarkSymbol: null,
-      benchmarkDaysMissing: null, benchmarkDaysTotal: null, returnBasis: 'price_return',
+      benchmarkDaysMissing: null, benchmarkDaysTotal: null, returnBasis: 'total_return', matchesLabelBasis: null,
       envelope: {
         kind: 'signal_test',
         layers: ['data', 'signal'],
         panelShape: 'basket',
         assumptions: { benchmarkSymbol: null, benchmarkType: null, costsEnabled: null, transactionCostBps: null, slippageBps: null, executionMode: null, cashRate: null },
-        requestedPeriod: { start: '2020-01-02', end: LAST },
-        effectivePeriod: { start: START, end: LAST, tradingDays: 322, entities: 4 },
-        returnBasis: 'price_return',
+        // Two years of history before the cutoff, as `signal_envelope` asks; the period used from the horizons table: the stocks with rows.
+        requestedPeriod: { start: '2019-07-06', end: LAST },
+        effectivePeriod: { start: START, end: LAST, tradingDays: null, entities: 3 },
+        returnBasis: 'total_return',
         receipt: {
           configHash: digest(`config:${id}`, 64), definitionHash: digest(`definition:${id}`, 64), executionConfigHash: digest(`execution:${id}`, 64),
           datasetSha256: digest(`dataset:${id}`, 64), datasetCutoff: LAST, lifecycleRevision: digest(`lifecycle:${LAST}`, 64),
           engineShas: { 'finance-ml-lab': digest('engine:ml-lab', 40) }, backendCodeSha: digest('backend', 40), seed: null,
         },
-        unavailable: Object.fromEntries(['benchmarkSymbol', 'benchmarkType', 'costsEnabled', 'transactionCostBps', 'slippageBps', 'executionMode', 'cashRate'].map((k) => [`assumptions.${k}`, NO_SOURCE])),
+        unavailable: {
+          ...Object.fromEntries(['benchmarkSymbol', 'benchmarkType', 'costsEnabled', 'transactionCostBps', 'slippageBps', 'executionMode', 'cashRate'].map((k) => [`assumptions.${k}`, NO_SOURCE])),
+          'effectivePeriod.tradingDays': NO_SOURCE,
+          'receipt.seed': NO_SOURCE,
+        },
       },
       checks: null,
       intervals: null,
@@ -134,13 +163,13 @@ export function signalResults(): TestResults {
 
 /** The variant detail: no strategy member has a source; the signal block read through the edge, as served. */
 export function signalDetail(results: TestResults, variantId: string): VariantDetail {
-  const members = ['monthly', 'calendarYears', 'drawdownEpisodes', 'folds', 'foldMetrics', 'importance', 'trainingRows', 'costGrid', 'signalActions', 'prediction', 'leakageAudit']
-  const unavailable: Record<string, string> = Object.fromEntries(members.map((k) => [k, NO_SOURCE]))
+  const unavailable: Record<string, string> = Object.fromEntries(DETAIL_MEMBERS.map((k) => [k, NO_SOURCE]))
   for (const k of ['netEquity', 'grossEquity', 'benchmarkEquity', 'drawdown', 'grossExposure', 'netExposure', 'turnover', 'cost']) unavailable[`series.${k}`] = NO_SOURCE
+  Object.assign(unavailable, { intervals: 'not_built', chanceLine: 'not_built', matchesLabelBasis: NO_SOURCE })
   return {
-    id: results.id, thesisId: results.thesisId, variantId, status: 'completed', values: {}, returnBasis: 'price_return', matchesLabelBasis: null, benchmarkSymbol: null,
+    id: results.id, thesisId: results.thesisId, variantId, status: 'completed', values: {}, returnBasis: 'total_return', matchesLabelBasis: null, benchmarkSymbol: null,
     dates: null, series: null, monthly: null, calendarYears: null, drawdownEpisodes: null, drawdownEpisodeCount: null, findings: [], folds: null, foldMetrics: null,
-    importance: null, trainingRows: null, costGrid: null, signalActions: null, prediction: null, leakageAudit: null,
+    importance: null, trainingRows: null, costGrid: null, signalActions: null, prediction: null, leakageAudit: null, rowsByFilter: null, timing: null,
     signalTest: readSignalTest(camelizeKeys(servedSignalBlock())),
     unavailable,
   }
