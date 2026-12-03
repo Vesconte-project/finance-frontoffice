@@ -35,6 +35,7 @@ import { memberFor, memberKeyOfRun, initialPanels, panelAlerts, panelEvidence, p
 import { CREDIT_UNIT, quoteDraft } from './quote'
 import { variantDetailOf } from './detail'
 import { buildResults, expired, resultsId, seedFor, withGaps, withUnprovenBenchmark, withoutBenchmarkSeries } from './sets'
+import { withEnvelope } from './envelope'
 import { initialCandidates, lineageOf, pipelineOf, readinessChecks, sharedByOthers } from './admin'
 import { MANY_THESIS_SPECS, THESIS_SPECS, evidenceOf, specId, summaryOf, testId, type ThesisSpec } from './theses'
 import { fixtureId, hash, rng } from './random'
@@ -326,7 +327,9 @@ export class FixtureSource implements ModelLabSource {
     if (id === resultsId(UNVERIFIABLE)) throw new ModelLabError('failed-verification')
     const found = this.world.results.get(id)
     if (!found) throw new ModelLabError('not-found')
-    return found
+    // The envelope and guards are read with the run, against the thesis's runs as they stand now.
+    const spec = this.world.specs.find((sp) => specId(sp.key) === found.thesisId)
+    return withEnvelope(found, this.world.tests.get(found.thesisId) ?? [], spec ? spec.assets.length : null)
   }
 
   async getVariantDetail(id: string, variantId: string): Promise<VariantDetail> {

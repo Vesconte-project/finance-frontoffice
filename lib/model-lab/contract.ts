@@ -295,7 +295,7 @@ export type Run = Readonly<{
 
 export type VariantValues = Readonly<Record<string, ParamValue>>
 export type ResultMetric = 'netReturn' | 'excessPoints' | 'sharpe' | 'hitRate'
-export type ResultField = ResultMetric | 'series' | 'dates' | 'benchmarkSeries' | 'receipt'
+export type ResultField = ResultMetric | 'series' | 'dates' | 'benchmarkSeries' | 'receipt' | 'envelope' | 'checks'
 /** Why a field is null: a reason code from the platform. `lib/model-lab/results.ts` words it. */
 export type Unavailable = Readonly<Partial<Record<ResultField, string>>>
 
@@ -329,8 +329,86 @@ export type Variant = Readonly<{
   /** What `netReturn`, `series` and the benchmark are made of; absent means price return. */
   returnBasis?: ReturnBasis
   matchesLabelBasis?: boolean
+  /** What the run was and the durable receipt (finance-backend #145). Absent from older backends; null with `unavailable.envelope`. */
+  envelope?: VariantEnvelope | null
+  /** The six v1 guards; null with `unavailable.checks`. */
+  checks?: GuardChecks | null
   unavailable: Unavailable
 }>
+
+/*
+ * The run envelope and guard checks v1 on `GET /v1/model-lab/tests/{id}/results`
+ * (finance-backend #145, merge baa569a; `app/model_lab_envelope.py`). Internal plan
+ * only: elsewhere null, with `internal_plan_required`. A null field inside an envelope
+ * has its reason in that envelope's `unavailable`, by a relative path camelized at the
+ * edge (`receipt.seed`, `assumptions.cashRate`, `ledger.trialIndexInThesis`).
+ */
+export type RunLayer = 'data' | 'prediction' | 'signal' | 'portfolio'
+export type RunPeriod = Readonly<{ start: string | null; end: string | null }>
+export type EffectivePeriod = RunPeriod & Readonly<{ tradingDays: number | null; entities: number | null }>
+export type RunAssumptions = Readonly<{
+  benchmarkSymbol: string | null
+  benchmarkType: 'price' | 'total_return' | 'cash' | null
+  costsEnabled: boolean | null
+  transactionCostBps: number | null
+  slippageBps: number | null
+  executionMode: string | null
+  /** 0 means idle cash earns nothing (the engine has no rate series). */
+  cashRate: number | null
+}>
+export type DurableReceipt = Readonly<{
+  configHash: string | null
+  definitionHash: string | null
+  executionConfigHash: string | null
+  datasetSha256: string | null
+  /** ISO day. */
+  datasetCutoff: string | null
+  lifecycleRevision: string | null
+  /** By engine repository name (`finance-ml-lab`, `finance-strategy-lab`, `finance-backtest`). */
+  engineShas: Readonly<Record<string, string | null>> | null
+  backendCodeSha: string | null
+  seed: number | null
+}>
+export type VariantEnvelope = Readonly<{
+  kind: 'strategy_backtest'
+  layers: readonly RunLayer[]
+  panelShape: 'single_asset_timing' | 'basket' | null
+  assumptions: RunAssumptions
+  requestedPeriod: RunPeriod
+  effectivePeriod: EffectivePeriod
+  returnBasis: ReturnBasis
+  receipt: DurableReceipt | null
+  unavailable: Readonly<Record<string, string>>
+}>
+export type GuardId = 'inputs_known_before_use' | 'traded_after_signal' | 'costs_charged' | 'benchmark_priced_every_day' | 'period_used_vs_asked' | 'snapshot_by_content_hash'
+export type GuardState = 'holds' | 'does_not_hold' | 'not_evaluated'
+export type GuardScale = 'audit_failures' | 'trades' | 'days' | 'boundaries' | 'hashes'
+/** One guard on one variant: a point value against a fixed threshold. No interval and no sum across checks. */
+export type GuardCheck = Readonly<{
+  id: GuardId
+  family: 'guard'
+  state: GuardState
+  /** Null when not evaluated. */
+  value: number | null
+  threshold: number
+  comparison: 'eq' | 'gte'
+  scale: GuardScale
+  /** The denominator, when stored or measurable. */
+  sampleSize: number | null
+  evidence: string
+  /** Why it is `not_evaluated`; null otherwise. */
+  reason: string | null
+}>
+export type GuardChecks = Readonly<{ version: 1; guards: readonly GuardCheck[] }>
+export type TrialCounts = Readonly<{ completed: number; failed: number }>
+/** Counted at admission. `trialIndexInThesis` counts tests; `thesis` and `family` count variants. */
+export type TrialLedger = Readonly<{
+  trialIndexInThesis: number | null
+  setSize: number
+  thesis: TrialCounts | null
+  family: TrialCounts | null
+}>
+export type TestEnvelope = Readonly<{ operator: 'single' | 'sweep'; ledger: TrialLedger; unavailable: Readonly<Record<string, string>> }>
 export type ResultDimension = Readonly<{ id: string; label: string; values: readonly ParamValue[]; labels: readonly string[] }>
 /** A part of the results the platform may not have built; `reason` says why. */
 export type ResultFeature = Readonly<{ status: string; reason: string }>
@@ -350,6 +428,8 @@ export type TestResults = Readonly<{
   holdOut: ResultFeature & Readonly<{ applied: boolean }>
   /** Precomputed settings for adjusting a result without a new run. */
   grids: ResultFeature
+  /** The operator and the trial ledger (finance-backend #145). Absent from older backends; null with `unavailable.envelope`. */
+  envelope?: TestEnvelope | null
 }>
 
 /*

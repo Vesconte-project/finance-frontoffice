@@ -7,7 +7,8 @@ import { signed } from '../ui'
 import MissingValue from '@/components/ui/MissingValue'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { buttonClass } from '@/components/ui/Button'
-import type { EvidenceContribution, EvidencePerformance, TestSummary, ThesisEvidence } from '@/lib/model-lab/contract'
+import { CheckStrip } from '../run/Checks'
+import type { EvidenceContribution, EvidencePerformance, GuardCheck, TestSummary, ThesisEvidence } from '@/lib/model-lab/contract'
 import type { Depth } from '@/lib/model-lab/params'
 import { RUN, labHref } from '@/lib/model-lab/ia'
 import { basisLabel, reasonText, reasonWord } from '@/lib/model-lab/results'
@@ -18,16 +19,20 @@ import { cn } from '@/lib/utils'
 /** A percent value as served (+12.4 means +12.4%), signed with the true minus. */
 const percent = (x: number) => `${signed(x)}%`
 
-type Props = Readonly<{ thesisId: string; evidence: ThesisEvidence; depth: Depth; admin: boolean; latest: TestSummary | null }>
+/** The latest run's guards, read from its results: null with the reason when they are not served. */
+export type LatestGuards = Readonly<{ guards: readonly GuardCheck[] | null; reason?: string }>
+
+type Props = Readonly<{ thesisId: string; evidence: ThesisEvidence; depth: Depth; admin: boolean; latest: TestSummary | null; guards?: LatestGuards | null }>
 
 /**
  * The thesis's latest finished run, as the platform reads it (finance-backend PR
  * #129): the owner's latest completed test, named by its id so the run opens. A set
- * is never reduced to one variant here; its numbers stay on the run page. Checks are
- * not built, so none is drawn and none is counted. The detail switch sits in this
+ * is never reduced to one variant here; its numbers stay on the run page. Its guards
+ * show as a strip of marks that open their rows on the run page; claim and stress
+ * checks are not built, so none is drawn and none is counted. The detail switch sits in this
  * block's header, beside what it changes (FV-29); a set reads no depth, so it has none.
  */
-export default function LatestRun({ thesisId, evidence: e, depth, admin, latest }: Props) {
+export default function LatestRun({ thesisId, evidence: e, depth, admin, latest, guards = null }: Props) {
   const status = e.status === 'available' && !e.performance && e.unavailable.performance === 'test_is_a_set' ? 'test_is_a_set' : e.status
   const runHref = e.testId ? labHref.run(e.testId) : null
 
@@ -86,7 +91,7 @@ export default function LatestRun({ thesisId, evidence: e, depth, admin, latest 
       <div className="space-y-6">
         {perf ? <RunOutcome perf={perf} depth={depth} /> : <MissingValue variant="label" reason={reasonWord(e.unavailable.performance)} detail={reasonText(e.unavailable.performance)} subject="Results" />}
         {e.contributions.length ? <Contributions rows={e.contributions} /> : null}
-        <Facts evidence={e} />
+        <Facts evidence={e} guards={guards} runHref={runHref} />
       </div>
     </Block>
   )
@@ -234,7 +239,7 @@ export function Contributions({ rows }: { rows: readonly EvidenceContribution[] 
   )
 }
 
-function Facts({ evidence: e }: { evidence: ThesisEvidence }) {
+function Facts({ evidence: e, guards, runHref }: { evidence: ThesisEvidence; guards: LatestGuards | null; runHref: string | null }) {
   const cutoff = e.snapshot?.cutoff ? formatFullDay(e.snapshot.cutoff) : null
   return (
     <dl className="flex flex-wrap gap-x-8 gap-y-3 border-t border-[var(--line)] pt-4 text-caption" data-evidence-facts="">
@@ -267,7 +272,7 @@ function Facts({ evidence: e }: { evidence: ThesisEvidence }) {
       ) : null}
       <div className="space-y-1">
         <dt className="text-content-muted">Checks</dt>
-        <dd><MissingValue variant="label" reason={reasonWord('not_built')} subject="Checks" /></dd>
+        <dd><CheckStrip guards={guards?.guards ?? null} reason={guards?.reason ?? 'detail_unread'} href={runHref ?? ''} /></dd>
       </div>
     </dl>
   )

@@ -201,3 +201,86 @@ test('the fixtures cover the real cases and satisfy the same check as the platfo
   const listed = (await source.getThesis(specId('quiet'))).tests
   assert.ok(listed.some((t) => t.status === 'expired' && t.cost === null))
 })
+
+/*
+ * The run envelope and guards v1 (finance-backend #145, merge baa569a), in the
+ * snake_case `app/model_lab_envelope.py` sends. The guard row is the doc's own example.
+ */
+const SHA = 'a'.repeat(64)
+const GUARD = { id: 'benchmark_priced_every_day', family: 'guard', state: 'holds', value: 0, threshold: 0, comparison: 'eq', scale: 'days', sample_size: 251, evidence: 'benchmark_observations', reason: null }
+const NOT_EVALUATED = { id: 'traded_after_signal', family: 'guard', state: 'not_evaluated', value: null, threshold: 0, comparison: 'eq', scale: 'trades', sample_size: null, evidence: 'signal_to_execution_audit', reason: 'signal_execution_timestamps_not_exported' }
+const VARIANT_ENVELOPE = {
+  kind: 'strategy_backtest', layers: ['data', 'prediction', 'signal', 'portfolio'], panel_shape: 'basket',
+  assumptions: { benchmark_symbol: 'SPY', benchmark_type: 'price', costs_enabled: true, transaction_cost_bps: 5, slippage_bps: 2, execution_mode: 'next_close', cash_rate: 0 },
+  requested_period: { start: '2023-01-02', end: '2026-01-02' },
+  effective_period: { start: '2023-02-01', end: '2026-01-02', trading_days: 731, entities: 12 },
+  return_basis: 'price_return',
+  receipt: {
+    config_hash: SHA, definition_hash: SHA, execution_config_hash: null, dataset_sha256: SHA, dataset_cutoff: '2026-01-02',
+    lifecycle_revision: SHA, engine_shas: { 'finance-ml-lab': 'b'.repeat(40), 'finance-strategy-lab': null, 'finance-backtest': 'c'.repeat(40) },
+    backend_code_sha: 'd'.repeat(40), seed: 42,
+  },
+  unavailable: { 'receipt.execution_config_hash': 'not_recorded', 'receipt.engine_shas.finance-strategy-lab': 'not_reported' },
+}
+const TEST_ENVELOPE = { operator: 'single', ledger: { trial_index_in_thesis: 3, set_size: 1, thesis: { completed: 29, failed: 1 }, family: null }, unavailable: { 'ledger.family': 'family_ingredients_not_recorded' } }
+
+test('the run envelope, ledger, receipt and guards are read as served', () => {
+  const results = parse(payload({ envelope: TEST_ENVELOPE, variants: [variant({ envelope: VARIANT_ENVELOPE, checks: { version: 1, guards: [GUARD, NOT_EVALUATED] } })] }))
+  assert.equal(results.envelope?.ledger.trialIndexInThesis, 3)
+  assert.deepEqual(results.envelope?.ledger.thesis, { completed: 29, failed: 1 })
+  assert.equal(results.envelope?.unavailable['ledger.family'], 'family_ingredients_not_recorded')
+  const [only] = results.variants
+  assert.equal(only.envelope?.effectivePeriod.tradingDays, 731)
+  assert.equal(only.envelope?.assumptions.transactionCostBps, 5)
+  // Engine names keep their hyphens; the reason paths are camelized like every key.
+  assert.equal(only.envelope?.receipt?.engineShas?.['finance-ml-lab'], 'b'.repeat(40))
+  assert.equal(only.envelope?.unavailable['receipt.engineShas.finance-strategy-lab'], 'not_reported')
+  assert.equal(only.envelope?.unavailable['receipt.executionConfigHash'], 'not_recorded')
+  assert.equal(only.checks?.guards[0].sampleSize, 251)
+  assert.equal(only.checks?.guards[1].reason, 'signal_execution_timestamps_not_exported')
+})
+
+test('an older backend without the envelope, and another plan with null, both still read', () => {
+  const older = parse(payload())
+  assert.equal(older.envelope, undefined)
+  assert.equal(older.variants[0].checks, undefined)
+  const other = parse(payload({ envelope: null, unavailable: { envelope: 'internal_plan_required' }, variants: [variant({ envelope: null, checks: null, unavailable: { envelope: 'internal_plan_required', checks: 'internal_plan_required' } })] }))
+  assert.equal(other.variants[0].checks, null)
+  assert.equal(other.variants[0].unavailable.checks, 'internal_plan_required')
+})
+
+test('a guard or envelope that does not fit the contract is refused', () => {
+  const withGuards = (guards: unknown[]) => payload({ variants: [variant({ checks: { version: 1, guards } })] })
+  refused(withGuards([{ ...GUARD, id: 'made_up' }]))
+  refused(withGuards([{ ...GUARD, state: 'partly' }]))
+  // Not evaluated has a reason and no value; evaluated has a value and no reason.
+  refused(withGuards([{ ...NOT_EVALUATED, value: 0 }]))
+  refused(withGuards([{ ...GUARD, value: null }]))
+  refused(payload({ variants: [variant({ checks: { version: 2, guards: [] } })] }))
+  refused(payload({ variants: [variant({ envelope: { ...VARIANT_ENVELOPE, layers: ['data', 'magic'] } })] }))
+  refused(payload({ variants: [variant({ envelope: { ...VARIANT_ENVELOPE, effective_period: { start: 'soon', end: null, trading_days: 1, entities: 1 } } })] }))
+  refused(payload({ envelope: { ...TEST_ENVELOPE, ledger: { ...TEST_ENVELOPE.ledger, set_size: -1 } } }))
+})
+
+test('fixture runs carry the served envelope, and their guards read their own numbers', async () => {
+  const source = new FixtureSource(DEFAULT_FIXTURE_STATE)
+  const thesis = await source.getThesis(specId('quiet'))
+  const single = thesis.tests.find((t) => t.kind === 'single')!
+  const results = await source.getTestResults(single.id)
+  // A fixture answer goes through the same check as the platform's.
+  parseTestResults(results)
+  const [only] = results.variants
+  const byId = Object.fromEntries((only.checks?.guards ?? []).map((g) => [g.id, g]))
+  assert.equal(Object.keys(byId).length, 6)
+  assert.equal(byId.benchmark_priced_every_day.value, only.benchmarkDaysMissing)
+  assert.equal(byId.benchmark_priced_every_day.sampleSize, only.benchmarkDaysTotal)
+  assert.equal(byId.traded_after_signal.state, 'not_evaluated')
+  assert.equal(only.envelope?.effectivePeriod.tradingDays, results.dates?.length)
+  const asked = only.envelope!.requestedPeriod
+  const used = only.envelope!.effectivePeriod
+  assert.equal(byId.period_used_vs_asked.value, Number(asked.start !== used.start) + Number(asked.end !== used.end))
+  // The trial index counts the thesis's runs, oldest first.
+  assert.equal(results.envelope?.ledger.trialIndexInThesis, thesis.tests.length - thesis.tests.indexOf(single))
+  const evidence = await source.getEvidence(specId('quiet'))
+  assert.equal(evidence.snapshot?.datasetSha256, only.envelope?.receipt?.datasetSha256)
+})
