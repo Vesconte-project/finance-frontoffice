@@ -200,6 +200,17 @@ test('a single run opens at the same kind of address, with its path back to the 
   // The same five headline figures as the thesis's latest run, the chart on one time axis.
   await expect(page.locator('[data-headline] dt')).toHaveCount(8)
   await expect(page.locator('[data-headline] dt').nth(3)).toContainText('Worst fall')
+  // Headline figures carry their 90% range on a scale with zero, and n beside them (finance-backend #148).
+  await expect(page.locator('[data-headline] [data-whisker] [data-zero]').first()).toBeAttached()
+  await expect(page.locator('[data-headline] [data-whisker]').first()).toContainText(/^90% [+−]\d/)
+  await expect(page.locator('[data-effective-n]')).toHaveText(/^n = [\d,]+ days · ~\d+ independent \d+-day windows$/)
+  // How sure: each range, the chance line against this variant, and the probability on its 0 to 1 scale.
+  const sure = page.locator('[data-run-block="sure"]')
+  await expect(sure.locator('[data-range-row]')).toHaveCount(3)
+  await expect(sure.locator('[data-range-method]')).toContainText('of 512 resampled paths')
+  await expect(sure.locator('[data-chance-words]').first()).toContainText(/(best of [\d,]+ by chance|1 trial) ≈ [+−]?\d\.\d\d \(assuming independent trials\)/)
+  await expect(sure.locator('[data-deflated] [role="img"]')).toHaveAttribute('aria-label', /^\d\.\d\d on a scale from 0 to 1$/)
+  await expect(sure.locator('[data-not-built]')).toHaveCount(0)
   await expect(page.locator('[data-run-timeline] [data-underwater]')).toHaveCount(1)
   await expect(page.locator('[data-run-timeline] [data-exposure]')).toHaveCount(1)
   const path = page.getByRole('navigation', { name: 'Path' })

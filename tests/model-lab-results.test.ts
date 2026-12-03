@@ -294,3 +294,74 @@ test('the period guard v2 reads in sessions and an unknown per-guard version is 
   assert.equal(guardValue(period), '240 of 252 sessions covered')
   assert.equal(guardThreshold(period), 'needs all')
 })
+
+/*
+ * Intervals and the chance line v1 (finance-backend #148, merge 26c1ce6), in the
+ * snake_case `app/model_lab_statistics.py` sends. Numbers are synthetic.
+ */
+const INTERVALS = {
+  version: 1, method: 'stationary_block_bootstrap', seed: 259, resamples: 512, mean_block_length_days: 9,
+  mean_block_length_rule: 'ceil_cube_root_trading_days',
+  effective_n: { trading_days: 731, label_horizon_days: 10, independent_horizon_windows: 73, unavailable: {} },
+  net_return: { point: 10, interval_90: [-2.1, 21.4], point_unavailable: null, interval_unavailable: null },
+  excess_points: { point: null, interval_90: null, point_unavailable: 'benchmark_is_cash', interval_unavailable: 'benchmark_is_cash' },
+  sharpe: { point: 1.2, interval_90: [0.1, 2.3], point_unavailable: null, interval_unavailable: null },
+}
+const SCOPE = { completed_trials: 27, trial_sharpe_observations: 27, trial_sharpe_variance: 0.12, expected_best_sharpe: 0.68, reason: null, deflated_sharpe_probability: null, probability_unavailable: 'no_kept_variant' }
+const CHANCE = { version: 1, assumption: 'assuming independent trials', null_sharpe: 0, thesis: SCOPE, family: { ...SCOPE, completed_trials: 1, trial_sharpe_observations: 1, trial_sharpe_variance: null, expected_best_sharpe: 0, reason: 'one_trial_null' } }
+
+test('intervals, effective n and the chance line are read as served', () => {
+  const results = parse(payload({ chance_line: CHANCE, variants: [variant({ intervals: INTERVALS })] }))
+  const iv = results.variants[0].intervals
+  assert.deepEqual(iv?.netReturn.interval90, [-2.1, 21.4])
+  assert.equal(iv?.effectiveN.independentHorizonWindows, 73)
+  assert.equal(iv?.meanBlockLengthDays, 9)
+  // A missing number keeps its reason, never a zero.
+  assert.equal(iv?.excessPoints.point, null)
+  assert.equal(iv?.excessPoints.pointUnavailable, 'benchmark_is_cash')
+  assert.equal(results.chanceLine?.thesis.expectedBestSharpe, 0.68)
+  assert.equal(results.chanceLine?.thesis.probabilityUnavailable, 'no_kept_variant')
+  assert.equal(results.chanceLine?.family.reason, 'one_trial_null')
+  assert.equal(reasonText('no_kept_variant'), 'No variant of this set has been kept.')
+})
+
+test('an older backend without intervals, and another plan with null, both still read', () => {
+  const older = parse(payload())
+  assert.equal(older.chanceLine, undefined)
+  assert.equal(older.variants[0].intervals, undefined)
+  const other = parse(payload({ chance_line: null, unavailable: { chance_line: 'internal_plan_required' }, variants: [variant({ intervals: null, unavailable: { intervals: 'internal_plan_required' } })] }))
+  assert.equal(other.chanceLine, null)
+  assert.equal(other.variants[0].unavailable.intervals, 'internal_plan_required')
+})
+
+test('intervals or a chance line that do not fit the contract are refused', () => {
+  refused(payload({ variants: [variant({ intervals: { ...INTERVALS, version: 2 } })] }))
+  refused(payload({ variants: [variant({ intervals: { ...INTERVALS, mean_block_length_rule: 'square_root' } })] }))
+  refused(payload({ variants: [variant({ intervals: { ...INTERVALS, net_return: { ...INTERVALS.net_return, interval_90: [21.4, -2.1] } } })] }))
+  // A missing point says why.
+  refused(payload({ variants: [variant({ intervals: { ...INTERVALS, sharpe: { point: null, interval_90: null, point_unavailable: null, interval_unavailable: 'x' } } })] }))
+  refused(payload({ chance_line: { ...CHANCE, assumption: 'assuming correlated trials' } }))
+  refused(payload({ chance_line: { ...CHANCE, thesis: { ...SCOPE, deflated_sharpe_probability: 1.5, probability_unavailable: null } } }))
+  refused(payload({ chance_line: { ...CHANCE, thesis: { ...SCOPE, expected_best_sharpe: null, reason: null } } }))
+})
+
+test('fixture runs carry intervals around their headline figures and a chance line', async () => {
+  const source = new FixtureSource(DEFAULT_FIXTURE_STATE)
+  const thesis = await source.getThesis(specId('quiet'))
+  const single = await source.getTestResults(thesis.tests.find((t) => t.kind === 'single')!.id)
+  parseTestResults(single)
+  const [only] = single.variants
+  const iv = only.intervals!
+  assert.equal(iv.netReturn.point, only.netReturn)
+  assert.ok(iv.netReturn.interval90 && iv.netReturn.interval90[0] <= only.netReturn! && only.netReturn! <= iv.netReturn.interval90[1])
+  assert.equal(iv.resamples, 512)
+  assert.equal(iv.meanBlockLengthDays, Math.ceil(Math.cbrt(iv.effectiveN.tradingDays!)))
+  assert.equal(single.chanceLine?.thesis.completedTrials, single.envelope?.ledger.thesis?.completed)
+  // A single variant gets a probability on 0 to 1; a set has no kept variant yet.
+  const p = single.chanceLine?.thesis.deflatedSharpeProbability
+  assert.ok((p !== null && p !== undefined && p >= 0 && p <= 1) || single.chanceLine?.thesis.probabilityUnavailable)
+  const set = await source.getTestResults(thesis.tests.find((t) => t.kind !== 'single')!.id)
+  parseTestResults(set)
+  assert.equal(set.chanceLine?.thesis.deflatedSharpeProbability, null)
+  assert.equal(set.chanceLine?.thesis.probabilityUnavailable, 'no_kept_variant')
+})

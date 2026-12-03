@@ -4,6 +4,7 @@ import { Contributions } from '../thesis/LatestRun'
 import RunTimeline, { type TimelineLine } from './RunTimeline'
 import { CheckKey, CheckRows, CheckStrip, StateMark } from './Checks'
 import CopyValue from './CopyValue'
+import { ChanceRow, Probability, RangeRows, SampleLine, Whisker } from './Sure'
 import { CostGrid, CostYears, Drivers, Episodes, FoldPairs, MonthDots, RowSteps, SignalActions, YearBars } from './charts'
 import MissingValue from '@/components/ui/MissingValue'
 import Problem from '../Problem'
@@ -94,13 +95,14 @@ function NotBuilt({ names }: { names: readonly string[] }) {
   )
 }
 
-function Stat({ label, value, reason, lead = false }: { label: React.ReactNode; value: string | null; reason?: string; lead?: boolean }) {
+function Stat({ label, value, reason, lead = false, whisker }: { label: React.ReactNode; value: string | null; reason?: string; lead?: boolean; whisker?: React.ReactNode }) {
   return (
     <div className="min-w-0">
       <dt className="text-caption text-content-muted">{label}</dt>
       <dd className={cn('mt-1 font-mono tabular-nums text-content-primary', lead ? 'text-[1.75rem] leading-none' : 'text-[1.25rem] leading-tight')}>
         {value ?? <MissingValue reason={reasonWord(reason)} detail={reasonText(reason)} subject={typeof label === 'string' ? label : undefined} />}
       </dd>
+      {value !== null && whisker ? <dd>{whisker}</dd> : null}
     </div>
   )
 }
@@ -187,6 +189,11 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
   const sha = receipt?.datasetSha256 ?? evidence?.snapshot?.datasetSha256 ?? null
   const trial = results.envelope?.ledger ?? null
   const trialWhy = (key: string) => results.envelope ? results.envelope.unavailable[key] ?? 'not_recorded' : results.unavailable.envelope ?? 'envelope_not_served'
+  // Intervals, effective n and the chance line (finance-backend #148). Older backends send neither.
+  const iv = v.intervals ?? null
+  const ivWhy = v.unavailable.intervals ?? 'envelope_not_served'
+  const chance = results.chanceLine ?? null
+  const chanceWhy = results.unavailable.chanceLine ?? 'envelope_not_served'
 
   return (
     <div className="space-y-5">
@@ -296,19 +303,20 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
         ) : null}
       >
         <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:flex sm:flex-wrap sm:gap-x-10" data-headline="">
-          <Stat label={<Term term="Return after costs">Return after costs</Term>} value={pct(v.netReturn)} reason={v.unavailable.netReturn} lead />
+          <Stat label={<Term term="Return after costs">Return after costs</Term>} value={pct(v.netReturn)} reason={v.unavailable.netReturn} lead whisker={<Whisker estimate={iv?.netReturn} unit="pct" subject="Return after costs" />} />
           <Stat label={<Term term="Benchmark">{benchmark}</Term>} value={pct(benchmarkReturn)} reason={benchmarkWhy} />
-          <Stat label={<Term term="Points ahead">Points ahead</Term>} value={v.excessPoints === null ? null : signed(v.excessPoints)} reason={v.unavailable.excessPoints} />
+          <Stat label={<Term term="Points ahead">Points ahead</Term>} value={v.excessPoints === null ? null : signed(v.excessPoints)} reason={v.unavailable.excessPoints} whisker={<Whisker estimate={iv?.excessPoints} unit="pts" subject="Points ahead" />} />
           <Stat label={<Term term="Worst fall">Worst fall</Term>} value={pct(worstFall)} reason={worstFallWhy} />
           <Stat label={<Term term="Gaining days">Gaining days</Term>} value={v.hitRate === null ? null : `${Math.round(v.hitRate * 100)}%`} reason={v.unavailable.hitRate} />
           {deeper(depth) ? (
             <>
-              <Stat label={<Term term="Sharpe">Sharpe</Term>} value={v.sharpe === null ? null : v.sharpe.toFixed(2)} reason={v.unavailable.sharpe} />
+              <Stat label={<Term term="Sharpe">Sharpe</Term>} value={v.sharpe === null ? null : v.sharpe.toFixed(2)} reason={v.unavailable.sharpe} whisker={<Whisker estimate={iv?.sharpe} unit="ratio" subject="Sharpe" />} />
               <Stat label="Before costs" value={pct(v.grossReturn)} reason="not_recorded" />
               <Stat label="Cost drag" value={v.costDragPoints === null || v.costDragPoints === undefined ? null : `${signed(-Math.abs(v.costDragPoints))} pts`} reason="not_recorded" />
             </>
           ) : null}
         </dl>
+        <SampleLine intervals={iv} reason={ivWhy} />
         {detailFailed ? <Problem error={detailFailed} surface="inline" /> : null}
         {lines.length && dates.length ? (
           <RunTimeline
@@ -359,7 +367,40 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
             <MissingValue variant="label" reason={results.holdOut.applied ? MISSING_REASON.notKnown : reasonWord(results.holdOut.reason)} detail={results.holdOut.applied ? null : 'No dates were kept aside.'} subject="Hold-out" />
           </Fact>
         </dl>
-        <NotBuilt names={['range of the return', 'best of the variants by chance']} />
+        {iv ? (
+          <Part name="Range of the outcome" note="90% of resampled paths">
+            <RangeRows intervals={iv} rows={[['Return after costs', iv.netReturn, 'pct'], ['Points ahead', iv.excessPoints, 'pts'], ['Sharpe', iv.sharpe, 'ratio']]} />
+          </Part>
+        ) : (
+          <Part name="Range of the outcome" absent={ivWhy} />
+        )}
+        {chance ? (
+          <Part name="Best by chance">
+            <div className="space-y-4" data-chance-line="">
+              <ChanceRow scope={chance.thesis} name="On this thesis" sharpe={iv?.sharpe ?? null} line={chance} />
+              {depth === 'lab' ? <ChanceRow scope={chance.family} name="Same stocks and rule" sharpe={iv?.sharpe ?? null} line={chance} /> : null}
+            </div>
+          </Part>
+        ) : (
+          <Part name="Best by chance" absent={chanceWhy} />
+        )}
+        {chance ? (
+          <Part name={<Term term="Deflated Sharpe">Deflated Sharpe probability</Term>}>
+            <div data-deflated-row="">
+              <Probability scope={chance.thesis} />
+            </div>
+          </Part>
+        ) : null}
+        {depth === 'lab' && iv ? (
+          <dl className="flex flex-wrap gap-x-8 gap-y-3" data-bootstrap="">
+            <Fact label="Method"><span className="font-mono text-[13px]">stationary block bootstrap</span></Fact>
+            <Fact label="Resamples"><span className="font-mono text-[13px]">{iv.resamples}</span></Fact>
+            <Fact label="Mean block">
+              {iv.meanBlockLengthDays !== null ? <span className="font-mono text-[13px]">{iv.meanBlockLengthDays} days · ⌈n<sup>1/3</sup>⌉</span> : <MissingValue variant="label" reason={reasonWord(iv.netReturn.intervalUnavailable ?? undefined)} detail={reasonText(iv.netReturn.intervalUnavailable ?? undefined)} subject="Mean block" />}
+            </Fact>
+            <Fact label="Seed"><span className="font-mono text-[13px]">{iv.seed}</span></Fact>
+          </dl>
+        ) : null}
         {d?.folds ? (
           <Part name="In and out of sample, per fold">
             <FoldPairs folds={d.folds} metrics={d.foldMetrics} />
