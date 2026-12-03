@@ -382,7 +382,7 @@ export type VariantEnvelope = Readonly<{
 }>
 export type GuardId = 'inputs_known_before_use' | 'traded_after_signal' | 'costs_charged' | 'benchmark_priced_every_day' | 'period_used_vs_asked' | 'snapshot_by_content_hash'
 export type GuardState = 'holds' | 'does_not_hold' | 'not_evaluated'
-export type GuardScale = 'audit_failures' | 'trades' | 'days' | 'boundaries' | 'hashes'
+export type GuardScale = 'audit_failures' | 'trades' | 'days' | 'boundaries' | 'hashes' | 'sessions'
 /** One guard on one variant: a point value against a fixed threshold. No interval and no sum across checks. */
 export type GuardCheck = Readonly<{
   id: GuardId
