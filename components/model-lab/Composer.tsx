@@ -94,8 +94,9 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
   const [quoteAttempt, setQuoteAttempt] = useState(0)
   const [sending, setSending] = useState(false)
   const [refusal, setRefusal] = useState<ModelLabError | null>(null)
-  /** When the server's requested wait (Retry-After) for a refused run is over, in ms since the epoch. */
-  const [retryAt, setRetryAt] = useState<number | null>(null)
+  /** The server's requested wait (Retry-After) after a refused run: when it ends (ms since the epoch) and how long it was. */
+  const [wait, setWait] = useState<Wait | null>(null)
+  const waitLeft = useSecondsLeft(wait)
   const keyRef = useRef<{ draft: string; key: string } | null>(null)
   const runRef = useRef<HTMLButtonElement>(null)
   const stockInputRef = useRef<HTMLInputElement>(null)
@@ -204,6 +205,8 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
 
   async function submit() {
     if (!quote || quoteState !== 'ready' || quote.findings.some((f) => f.severity === 'block') || noStocks || free || sending) return
+    // Run waits out the server's Retry-After as the dialog's Try again does.
+    if (wait !== null && Date.now() < wait.at) return
     if (!keyRef.current || keyRef.current.draft !== draftJson) keyRef.current = { draft: draftJson, key: newIdempotencyKey() }
     setSending(true)
     setRefusal(null)
@@ -221,8 +224,8 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
         setQuoteState('loading')
         setQuoteAttempt((n) => n + 1)
       }
-      const wait = refusalAction(failure) === 'retry' ? failure.retryAfter : null
-      setRetryAt(wait !== null && wait > 0 ? Date.now() + wait * 1000 : null)
+      const seconds = refusalAction(failure) === 'retry' ? failure.retryAfter : null
+      setWait(seconds !== null && seconds > 0 ? { at: Date.now() + seconds * 1000, seconds } : null)
       setRefusal(failure)
       setSending(false)
     }
@@ -246,6 +249,8 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
 
   const blocked = quote?.findings.some((f) => f.severity === 'block') ?? false
   const canSubmit = quoteNeeded && quoteState === 'ready' && quote !== null && !blocked && !sending
+  // Ready, but inside the server's wait: Run stays focusable and counts down instead of sending.
+  const holding = canSubmit && waitLeft > 0
   const title = initial.mode === 'edit' ? 'Edit thesis' : initial.mode === 'again' ? 'Test again' : 'Test a new thesis'
   const shownQuote = quoteNeeded && quoteState !== 'failed' ? quote : null
 
@@ -410,11 +415,13 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
                 type="button"
                 onClick={submit}
                 disabled={!canSubmit && !sending}
-                aria-disabled={sending ? true : undefined}
-                aria-describedby={statusId}
+                aria-disabled={sending || holding ? true : undefined}
+                // While the run is sent, the checks' "Ready to run" no longer describes it.
+                aria-describedby={sending ? undefined : statusId}
                 className={cn(buttonClass({ size: 'md' }), 'w-full disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-progress aria-disabled:opacity-50')}
               >
                 {sending ? 'Starting…' : shownQuote ? `${START} · ${amountText(shownQuote.total, shownQuote.unit)}` : START}
+                {holding ? <span aria-hidden="true" className="font-mono tabular-nums">&nbsp;· {clockText(waitLeft)}</span> : null}
               </button>
             </div>
           )}
@@ -424,7 +431,7 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
 
       <RefusalDialog
         refusal={refusal}
-        retryAt={retryAt}
+        waitLeft={waitLeft}
         periodEnd={quota.periodEndsAt}
         id={dialogId}
         returnFocusRef={returnRef}
@@ -497,32 +504,39 @@ const ACTION_HREF: Readonly<Partial<Record<RefusalAction, string>>> = {
   'sign-in': `/sign-in?redirect_url=${encodeURIComponent(labHref.newThesis())}`,
 }
 
-/** Right after Run: why the run was refused, that nothing was charged, and one way on. */
-/** "0:28", "1:30": what is left of the server's wait, on the dialog's retry. */
+type Wait = Readonly<{ at: number; seconds: number }>
+
+/** "0:28", "1:30": what is left of the server's wait, on Run and on the dialog's retry. */
 function clockText(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 }
 
-/** Seconds left until `retryAt`, ticking while there is a wait; never more than the server asked for. */
-function useSecondsUntil(retryAt: number | null, cap: number | null): number {
+/** Seconds left of the server's wait, ticking until it is over; never more than the server asked for. */
+function useSecondsLeft(wait: Wait | null): number {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    if (retryAt === null) return
-    const tick = () => setNow(Date.now())
+    if (wait === null) return
+    const tick = () => {
+      const at = Date.now()
+      setNow(at)
+      // Over: stop ticking (the timers are set before the first tick runs).
+      if (at >= wait.at) clearInterval(timer)
+    }
     const first = setTimeout(tick, 0)
     const timer = setInterval(tick, 250)
     return () => {
       clearTimeout(first)
       clearInterval(timer)
     }
-  }, [retryAt])
-  if (retryAt === null || cap === null) return 0
-  return Math.max(0, Math.min(Math.ceil(cap), Math.ceil((retryAt - now) / 1000)))
+  }, [wait])
+  if (wait === null) return 0
+  return Math.max(0, Math.min(Math.ceil(wait.seconds), Math.ceil((wait.at - now) / 1000)))
 }
 
+/** Right after Run: why the run was refused, that nothing was charged, and one way on. */
 function RefusalDialog({
   refusal,
-  retryAt,
+  waitLeft,
   periodEnd,
   id,
   returnFocusRef,
@@ -530,7 +544,8 @@ function RefusalDialog({
   onAction,
 }: {
   refusal: ModelLabError | null
-  retryAt: number | null
+  /** Seconds left of the server's wait (Retry-After); 0 when there is none. */
+  waitLeft: number
   periodEnd: string | null
   id: string
   returnFocusRef: React.RefObject<HTMLElement | null>
@@ -547,7 +562,7 @@ function RefusalDialog({
   const href = ACTION_HREF[action]
   // The server asked for a wait (Retry-After): Try again stays off, and says how long, until it is over.
   // It stays focusable (aria-disabled), so the dialog still opens on it.
-  const left = useSecondsUntil(action === 'retry' ? retryAt : null, shown.retryAfter)
+  const left = action === 'retry' ? waitLeft : 0
   const waiting = left > 0
   return (
     <Dialog

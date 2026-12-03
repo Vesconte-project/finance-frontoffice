@@ -270,6 +270,22 @@ test('a refusal with a wait keeps Try again off and counts down, and a retry kee
   release()
   await expect(dialog).toBeVisible()
   await expect(retry).toBeFocused()
+  await page.unroute('**/api/model-lab/runs')
+
+  // Closed during the wait, the dialog hands focus to Run, which waits it out too.
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  const waitingRun = page.getByRole('button', { name: /^Start run ·/ })
+  await expect(waitingRun).toBeFocused()
+  await expect(waitingRun).toHaveAttribute('aria-disabled', 'true')
+  await expect(waitingRun).toContainText(/· 0:[0-3]\d$/)
+  const sent: string[] = []
+  page.on('request', (request) => { if (request.url().includes('/api/model-lab/runs') && request.method() === 'POST') sent.push(request.url()) })
+  await waitingRun.click({ force: true })
+  await expect(dialog).toBeHidden()
+  expect(sent).toEqual([])
+  await page.clock.runFor(31_000)
+  await expect(waitingRun).not.toHaveAttribute('aria-disabled', 'true')
 })
 
 test('a price that fails is an inline error with a retry, and Run stays off', async ({ page }) => {
