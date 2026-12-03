@@ -68,7 +68,7 @@ export default function RunsBlock({ thesisId, tests, unit }: { thesisId: string;
           ))}
         </p>
       </div>
-      <div aria-hidden="true" className="hidden grid-cols-[1.5rem_minmax(0,1fr)_5rem_minmax(0,9rem)_minmax(0,9rem)_6rem] gap-x-4 border-b border-[var(--line-soft,var(--line))] px-5 py-2 text-caption text-content-muted md:grid">
+      <div aria-hidden="true" className="hidden grid-cols-[1.5rem_minmax(0,1fr)_5rem_minmax(0,9rem)_minmax(0,9rem)_9rem] gap-x-4 border-b border-[var(--line-soft,var(--line))] px-5 py-2 text-caption text-content-muted md:grid">
         <span />
         <span>{RUN.title}</span>
         <span>Date</span>
@@ -83,7 +83,7 @@ export default function RunsBlock({ thesisId, tests, unit }: { thesisId: string;
           const open = t.status === 'completed' || t.status === 'expired'
           const name = t.kind === 'set' ? `Set of ${t.variants} variants` : KIND[t.kind]
           return (
-            <li key={t.id} className="grid grid-cols-[1.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 px-5 py-3 md:grid-cols-[1.5rem_minmax(0,1fr)_5rem_minmax(0,9rem)_minmax(0,9rem)_6rem]">
+            <li key={t.id} className="grid grid-cols-[1.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 px-5 py-3 md:grid-cols-[1.5rem_minmax(0,1fr)_5rem_minmax(0,9rem)_minmax(0,9rem)_9rem]">
               <StatusMark status={t.status} />
               <div className="min-w-0">
                 <p className="text-body-sm font-medium text-content-primary">{name}</p>
@@ -115,10 +115,18 @@ export default function RunsBlock({ thesisId, tests, unit }: { thesisId: string;
               </span>
               <span className="col-start-2 md:col-start-auto md:text-right">
                 {open ? (
-                  <Link href={labHref.run(t.id)} className="inline-flex min-h-6 items-center gap-1 text-label-sm text-[var(--color-accent)] underline underline-offset-2" aria-label={`Open ${name.toLowerCase()}`}>
-                    Open
-                    <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
-                  </Link>
+                  <span className="inline-flex flex-wrap items-center gap-x-3 md:justify-end">
+                    <Link href={labHref.run(t.id)} className="inline-flex min-h-6 items-center gap-1 text-label-sm text-[var(--color-accent)] underline underline-offset-2" aria-label={`Open ${name.toLowerCase()}`}>
+                      Open
+                      <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+                    </Link>
+                    {/* Compare picks the other run next; a set first asks for its variant. */}
+                    {t.status === 'completed' && tests.length > 1 ? (
+                      <Link href={labHref.compare({ testId: t.id })} className="inline-flex min-h-6 items-center text-label-sm text-content-secondary underline underline-offset-2" aria-label={`Compare ${name.toLowerCase()}`}>
+                        Compare
+                      </Link>
+                    ) : null}
+                  </span>
                 ) : null}
               </span>
             </li>

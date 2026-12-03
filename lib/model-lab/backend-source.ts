@@ -1,12 +1,15 @@
 import 'server-only'
 import { camelizeKeys, snakeizeKeys } from './case'
 import { parseTestResults, parseVariantDetail } from './results'
+import { parseComparison } from './compare'
 import {
   ModelLabError,
   errorFromResultsStatus,
   errorFromStatus,
   type AlertItem,
   type Candidate,
+  type CompareRef,
+  type RunComparison,
   type Draft,
   type LibraryModel,
   type Note,
@@ -90,6 +93,12 @@ export class BackendSource implements ModelLabSource {
   getTestResults = async (id: string): Promise<TestResults> => parseTestResults(await this.read(`/model-lab/tests/${id}/results`, toResultsError))
   getVariantDetail = async (id: string, variant: string): Promise<VariantDetail> =>
     parseVariantDetail(await this.read(`/model-lab/tests/${id}/variants/${encodeURIComponent(variant)}`, toResultsError))
+  compareRuns = async (a: CompareRef, b: CompareRef): Promise<RunComparison> => {
+    const query = new URLSearchParams({ a: a.testId, b: b.testId })
+    if (a.variantId) query.set('a_variant', a.variantId)
+    if (b.variantId) query.set('b_variant', b.variantId)
+    return parseComparison(await this.read(`/model-lab/compare?${query}`, toResultsError))
+  }
   addNote = (thesisId: string, text: string) => this.send<Note>('POST', `/model-lab/theses/${thesisId}/notes`, { text })
   updateWatch = (thesisId: string, watch: WatchSettings) => this.send<WatchSettings>('PATCH', `/model-lab/theses/${thesisId}/watch`, watch)
   shareThesis = (thesisId: string) => this.send<ThesisSummary>('POST', `/model-lab/theses/${thesisId}/share`, {})

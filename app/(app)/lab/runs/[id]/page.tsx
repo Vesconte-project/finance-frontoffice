@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import DepthSwitch from '@/components/model-lab/DepthSwitch'
 import Problem from '@/components/model-lab/Problem'
 import LabPath from '@/components/model-lab/LabPath'
@@ -75,8 +76,15 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
             {set && at >= 0 ? <span data-run-index="">· {`${RUN.one} ${runs.length - at} of ${runs.length} on this thesis`}</span> : null}
           </p>
         </div>
-        {/* Depth changes every block below, so it sits at the head of them (FV-29). */}
-        {single && detail ? <DepthSwitch depth={depth} lab={viewer.role === 'admin'} /> : null}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 lg:justify-end">
+          {r.status !== 'expired' ? (
+            <Link href={labHref.compare({ testId: r.id, variantId: single?.id })} className="inline-flex min-h-6 items-center text-label-sm text-[var(--color-accent)] underline underline-offset-2" data-compare-entry="">
+              Compare with…
+            </Link>
+          ) : null}
+          {/* Depth changes every block below, so it sits at the head of them (FV-29). */}
+          {single && detail ? <DepthSwitch depth={depth} lab={viewer.role === 'admin'} /> : null}
+        </div>
       </header>
       {r.status === 'expired' ? (
         <ExpiredResults results={r} />
