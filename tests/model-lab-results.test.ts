@@ -6,7 +6,7 @@ import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/
 import { resultsId } from '../lib/model-lab/fixtures/sets'
 import { specId } from '../lib/model-lab/fixtures/theses'
 import { chartGroups, noBenchmarkAtAll, parseTestResults, parseVariantDetail, reasonText } from '../lib/model-lab/results'
-import { auditRan, auditReasonWords, auditScales, auditTestWords, executionWords, filterReasonWords, filterWords, inputRanges, lastSession, timingGroups } from '../lib/model-lab/why-data'
+import { auditRan, auditReasonWords, auditScales, auditTestWords, executionWords, filterReasonWords, filterWords, inputRanges, lastSession, scaleKey, timingGroups } from '../lib/model-lab/why-data'
 import { guardThreshold, guardValue } from '../lib/model-lab/guards'
 
 /*
@@ -429,8 +429,13 @@ test('the fixture bundles satisfy the same check, and the audit sits on one scal
     assert.equal(d.leakageAudit === null, detail !== 'audit', detail)
     if (d.leakageAudit) {
       assert.equal(d.leakageAudit.counts.tests, d.leakageAudit.tests.length)
-      const scale = auditScales(d.leakageAudit.tests).get('roc_auc')!
-      for (const t of d.leakageAudit.tests) for (const v of [t.observed, t.baseline, t.chance]) if (v !== null) assert.ok(v > scale.lo && v < scale.hi)
+      const scales = auditScales(d.leakageAudit.tests)
+      assert.deepEqual([...scales.keys()].sort(), ['inputs:roc_auc', 'null:roc_auc'])
+      for (const t of d.leakageAudit.tests) {
+        if (!t.metric) continue
+        const scale = scales.get(scaleKey(t))!
+        for (const v of [t.observed, t.baseline, t.chance]) if (v !== null) assert.ok(v > scale.lo && v < scale.hi)
+      }
     } else {
       assert.equal(d.unavailable.leakageAudit, 'not_requested')
     }

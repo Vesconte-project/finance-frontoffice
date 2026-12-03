@@ -11,6 +11,9 @@ import {
   auditReasonWords,
   auditScales,
   auditTestWords,
+  auditGroup,
+  AUDIT_GROUP_WORDS,
+  scaleKey,
   decisionWords,
   executionWords,
   filterReasonWords,
@@ -23,7 +26,6 @@ import {
   type StopName,
 } from '@/lib/model-lab/why-data'
 import { MISSING_REASON } from '@/lib/missing-value'
-import { cn } from '@/lib/utils'
 
 /*
  * Blocks 5 (Why) and 7 (Data) of the run page, from the Phase 4 members of the variant
@@ -54,14 +56,14 @@ export function InputRanges({ rows, all }: { rows: readonly DetailImportance[]; 
       <p className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-content-muted">
         <span className="font-mono tabular-nums text-content-primary" data-input-count="">{shown.length < inputs.length ? `${shown.length} of ${inputs.length} inputs` : `${inputs.length} inputs`}</span>
         <span>· {folds} {folds === 1 ? 'fold' : 'folds'} · weight by {sources.map(sourceWords).join(', ')}</span>
-        {signed ? null : <MissingValue variant="label" reason={MISSING_REASON.notReported} detail="These weights carry no direction." subject="Sign of effect" />}
+        {signed ? null : <span className="inline-flex items-center gap-1.5">· sign <MissingValue variant="label" reason={MISSING_REASON.notReported} detail="These weights carry no direction." subject="Sign of effect" /></span>}
       </p>
       <ul className="space-y-2">
         {shown.map((input) => (
-          <li key={input.feature} className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)_auto] items-center gap-x-3 sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_8.5rem]" data-input={input.feature}>
+          <li key={input.feature} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_8.5rem]" data-input={input.feature}>
             <span className="truncate font-mono text-caption text-content-primary" title={input.feature}>{input.feature}</span>
             <span
-              className="relative block h-4 border-b border-[var(--line-strong)]"
+              className="relative col-span-2 row-start-2 block h-4 border-b border-[var(--line-strong)] sm:col-span-1 sm:row-start-auto"
               role="img"
               aria-label={`${input.feature}: ${input.values.map((v) => fixed(v)).join(', ')} across ${input.values.length} folds${input.sign ? `, sign ${input.sign === '±' ? 'flips' : input.sign === '+' ? 'positive' : 'negative'}` : ''}`}
             >
@@ -70,11 +72,11 @@ export function InputRanges({ rows, all }: { rows: readonly DetailImportance[]; 
               {input.values.map((v, k) => <i key={k} aria-hidden="true" className="absolute top-1/2 block h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[var(--text-muted)] bg-[var(--surface)]" style={{ left: at(v) }} />)}
               <i aria-hidden="true" className="absolute top-1/2 block h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--text)]" style={{ left: at(input.median) }} data-median="" />
             </span>
-            <span className="flex items-center justify-end gap-2 text-right font-mono text-caption tabular-nums text-content-muted">
+            <span className="col-start-2 row-start-1 flex items-center justify-end gap-2 text-right font-mono text-caption tabular-nums text-content-muted sm:col-start-auto sm:row-start-auto">
               <span>{fixed(input.min, 2)} to {fixed(input.max, 2)}</span>
               {input.sign ? <span className="w-4 text-center text-content-primary" data-sign={input.sign}>{input.sign}</span> : null}
             </span>
-            {input.lostSignIn > 0 ? <span className="col-start-2 text-caption text-content-muted">Sign changed in the last {input.lostSignIn === 1 ? 'fold' : `${input.lostSignIn} folds`}</span> : null}
+            {input.lostSignIn > 0 ? <span className="col-span-2 text-caption sm:col-span-1 sm:col-start-2 text-content-muted">Sign changed in the last {input.lostSignIn === 1 ? 'fold' : `${input.lostSignIn} folds`}</span> : null}
           </li>
         ))}
       </ul>
@@ -144,6 +146,27 @@ function AuditValues({ t }: { t: AuditTest }) {
   )
 }
 
+/** The group's scale under its strips: both ends and chance, as numbers. */
+function AuditAxis({ rows, scales }: { rows: readonly AuditTest[]; scales: Map<string, { lo: number; hi: number }> }) {
+  const first = rows.find((t) => t.metric && scales.has(scaleKey(t)))
+  if (!first) return null
+  const scale = scales.get(scaleKey(first))!
+  const at = (v: number) => `${((v - scale.lo) / (scale.hi - scale.lo)) * 100}%`
+  // Chance is named only where it does not collide with an end.
+  const clear = (v: number) => (v - scale.lo) / (scale.hi - scale.lo) > 0.12 && (scale.hi - v) / (scale.hi - scale.lo) > 0.12
+  const ticks = [scale.lo, ...(first.chance !== null && clear(first.chance) ? [first.chance] : []), scale.hi]
+  return (
+    <div aria-hidden="true" className="grid grid-cols-1 gap-x-4 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_10rem]" data-audit-axis="">
+      <span className="hidden sm:block" />
+      <span className="relative block h-4 font-mono text-[11px] text-content-muted">
+        {ticks.map((v, k) => (
+          <span key={k} className={k === 0 ? 'absolute left-0' : k === ticks.length - 1 ? 'absolute right-0' : 'absolute -translate-x-1/2'} style={k === 0 || k === ticks.length - 1 ? undefined : { left: at(v) }}>{v.toFixed(2)}</span>
+        ))}
+      </span>
+    </div>
+  )
+}
+
 /**
  * Each test that tried to break the result, on one scale per score: the null spread as
  * dots with its middle 90% boxed, chance as a dashed tick, the score as run as a bar and
@@ -152,6 +175,7 @@ function AuditValues({ t }: { t: AuditTest }) {
 export function AuditRows({ audit, depth }: { audit: LeakageAudit; depth: 'guided' | 'advanced' | 'lab' }) {
   const scales = auditScales(audit.tests)
   const metrics = [...new Set(audit.tests.map((t) => t.metric).filter((m): m is string => m !== null))]
+  const groups = (['null', 'inputs'] as const).map((g) => [g, audit.tests.filter((t) => auditGroup(t) === g)] as const).filter(([, rows]) => rows.length)
   return (
     <figure data-leakage-audit="">
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption" data-audit-counts="">
@@ -160,30 +184,34 @@ export function AuditRows({ audit, depth }: { audit: LeakageAudit; depth: 'guide
       </p>
       {depth === 'guided' ? null : (
         <>
-          <ul className="mt-3 divide-y divide-[var(--line-soft,var(--line))]">
-            {audit.tests.map((t, k) => {
-              const scale = t.metric ? scales.get(t.metric) : undefined
-              const ran = auditRan(t)
-              return (
-                <li key={`${t.test}:${t.shiftDays ?? ''}:${k}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-2 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_10rem]" data-audit-test={t.test}>
-                  <span className="min-w-0 text-body-sm text-content-primary">
-                    {auditTestWords(t)}
-                    {depth === 'lab' && ran ? <AuditFacts t={t} /> : null}
-                  </span>
-                  {ran && scale ? (
-                    <>
-                      <span className="col-span-2 row-start-2 sm:col-span-1 sm:row-start-auto"><AuditStrip t={t} scale={scale} /></span>
-                      <span className="col-start-2 row-start-1 sm:col-start-auto sm:row-start-auto"><AuditValues t={t} /></span>
-                    </>
-                  ) : (
-                    <span className="col-start-2 justify-self-end sm:col-span-2 sm:col-start-auto sm:justify-self-start">
-                      <MissingValue variant="label" reason={ran ? MISSING_REASON.notRecorded : auditReasonWords(t.reason)} subject={auditTestWords(t)} />
-                    </span>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
+          {groups.map(([group, rows]) => (
+            <div key={group} className="mt-4" data-audit-group={group}>
+              <p className="text-caption text-content-secondary">{AUDIT_GROUP_WORDS[group]}</p>
+              <ul className="mt-1 divide-y divide-[var(--line-soft,var(--line))]">
+                {rows.map((t, k) => {
+                  const scale = t.metric ? scales.get(scaleKey(t)) : undefined
+                  const ran = auditRan(t)
+                  return (
+                    <li key={`${t.test}:${t.shiftDays ?? ''}:${k}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-2 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_10rem]" data-audit-test={t.test}>
+                      <span className="min-w-0 text-body-sm text-content-primary">{auditTestWords(t)}</span>
+                      {ran && scale ? (
+                        <>
+                          <span className="col-span-2 row-start-2 sm:col-span-1 sm:row-start-auto"><AuditStrip t={t} scale={scale} /></span>
+                          <span className="col-start-2 row-start-1 sm:col-start-auto sm:row-start-auto"><AuditValues t={t} /></span>
+                          {depth === 'lab' ? <span className="col-span-2 sm:col-span-2 sm:col-start-2"><AuditFacts t={t} /></span> : null}
+                        </>
+                      ) : (
+                        <span className="col-start-2 justify-self-end sm:col-span-2 sm:col-start-auto sm:justify-self-start">
+                          <MissingValue variant="label" reason={ran ? MISSING_REASON.notRecorded : auditReasonWords(t.reason)} subject={auditTestWords(t)} />
+                        </span>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+              <AuditAxis rows={rows} scales={scales} />
+            </div>
+          ))}
           <Legend
             items={[
               [<i key="o" aria-hidden="true" className="inline-block h-3 w-3 rounded-full border-2 border-[var(--text)]" />, 'Score under the test'],
@@ -362,5 +390,5 @@ export function TimingSummary({ timing }: { timing: DetailTiming }) {
   if (timing.inputs) parts.push(`${timing.inputs.length} ${timing.inputs.length === 1 ? 'input' : 'inputs'}`)
   if (timing.featureLagSessions !== null) parts.push(`used ${sessions(timing.featureLagSessions)} after measured`)
   if (timing.executionMode !== null) parts.push(`traded at the ${executionWords(timing.executionMode).toLowerCase()}`)
-  return parts.length ? <p className={cn('text-caption text-content-muted')} data-timing-summary="">{parts.join(' · ')}</p> : null
+  return parts.length ? <p className="text-caption text-content-muted" data-timing-summary="">{parts.join(' · ')}</p> : null
 }

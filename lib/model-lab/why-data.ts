@@ -180,7 +180,19 @@ export const auditReasonWords = (reason: string | null) => (reason ? AUDIT_REASO
 const METRIC_WORDS: Readonly<Record<string, string>> = { roc_auc: 'AUC', spearman: 'Rank correlation' }
 export const metricWords = (metric: string) => METRIC_WORDS[metric] ?? asWritten(metric)
 
-/** The values a row puts on the shared track: draws, the outer quantiles, observed, baseline and chance. */
+/**
+ * Two questions, two scales. Tests that break the link (shuffle the scores or the
+ * outcomes, move the outcome) are read against their null spread; tests that move the
+ * inputs (late, or a future one planted) are read against the score as run.
+ */
+export type AuditGroup = 'null' | 'inputs'
+export const auditGroup = (t: AuditTest): AuditGroup => (t.test === 'input_delay' || t.test === 'planted_future_input' ? 'inputs' : 'null')
+export const AUDIT_GROUP_WORDS: Readonly<Record<AuditGroup, string>> = {
+  null: 'The link to the outcome broken on purpose',
+  inputs: 'The inputs moved in time',
+}
+
+/** The values a row puts on its track: draws and the outer quantiles, observed, baseline and chance. */
 function trackValues(t: AuditTest): number[] {
   const out: number[] = []
   for (const v of [t.observed, t.baseline, t.chance]) if (v !== null) out.push(v)
@@ -192,9 +204,11 @@ function trackValues(t: AuditTest): number[] {
   return out
 }
 
+export const scaleKey = (t: AuditTest) => `${auditGroup(t)}:${t.metric ?? ''}`
+
 /**
- * One scale per score: every row with the same metric shares it, so a strip can be
- * read against its neighbours. Padded a little so marks at the ends stay whole.
+ * One scale per group and score: the rows of a group share it, so a strip can be read
+ * against its neighbours. Padded a little so marks at the ends stay whole.
  */
 export function auditScales(tests: readonly AuditTest[]): Map<string, { lo: number; hi: number }> {
   const scales = new Map<string, { lo: number; hi: number }>()
@@ -202,11 +216,11 @@ export function auditScales(tests: readonly AuditTest[]): Map<string, { lo: numb
     if (!t.metric) continue
     const values = trackValues(t)
     if (!values.length) continue
-    const prev = scales.get(t.metric)
-    scales.set(t.metric, { lo: Math.min(prev?.lo ?? Infinity, ...values), hi: Math.max(prev?.hi ?? -Infinity, ...values) })
+    const prev = scales.get(scaleKey(t))
+    scales.set(scaleKey(t), { lo: Math.min(prev?.lo ?? Infinity, ...values), hi: Math.max(prev?.hi ?? -Infinity, ...values) })
   }
   for (const [k, s] of scales) {
-    const pad = Math.max(1e-6, (s.hi - s.lo) * 0.06)
+    const pad = Math.max(1e-6, (s.hi - s.lo) * 0.08)
     scales.set(k, { lo: s.lo - pad, hi: s.hi + pad })
   }
   return scales
