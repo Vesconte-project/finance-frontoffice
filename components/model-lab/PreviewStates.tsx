@@ -18,6 +18,8 @@ const GROUPS: readonly { key: keyof FixtureState; label: string; options: readon
   { key: 'alerts', label: 'Alerts', options: [['some', 'Some'], ['many', 'Many'], ['none', 'None'], ['fail', 'Fails'], ['closed', 'Not served']] },
   // composer unit
   { key: 'composer', label: 'Composer', options: [['ok', 'Works'], ['long-list', 'Long list'], ['quote-fail', 'Price fails'], ['refuse-quota', 'Run: allowance'], ['refuse-forbidden', 'Run: no access'], ['refuse-unavailable', 'Run: not ready']] },
+  // Panels unit.
+  { key: 'panels', label: 'Panels', options: [['some', 'Some'], ['many', 'Many'], ['long', 'Long names'], ['none', 'None'], ['empty-library', 'No models'], ['fail', 'Fails'], ['tabs-fail', 'Blocks fail'], ['few-days', 'Few days']] },
 ]
 
 /** Only rendered on fixture data: lets a reviewer put the whole Model Lab into any state. */

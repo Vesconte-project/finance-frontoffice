@@ -299,15 +299,57 @@ export const STATE_COPY = {
     primary: 'See plans',
     where: '/account/plan on a Free account: what Pro opens, with one point per plan row',
   },
+
+  // ---------- Model Lab · panels unit (panels.empty, lab.panels.*) ----------
+  // Owned by the Model Lab panels unit (2026-12-01): /lab/panels, /new and /[id].
+  // A tab whose read fails uses the home unit's lab.error.<code>.inline entries.
   'panels.empty': {
     status: 'empty',
     surface: 'inline',
     statusLabel: 'Empty',
     title: 'No panels yet',
-    description: 'Combine tested theses into one panel.',
+    description: 'Combine tested models into one panel.',
     primary: 'Build a panel',
-    where: '/lab/panels with no panel',
+    where: '/lab/panels with no panel, when the account has tested models to combine',
   },
+  'lab.panels.empty.no-models': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No panels yet',
+    description: 'Test a thesis first, then combine the tested models.',
+    primary: 'Test a thesis',
+    where: '/lab/panels with no panel and no tested model to build one from',
+  },
+  'lab.panels.library-empty': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No tested models yet',
+    description: 'Test a thesis to add its model here.',
+    primary: 'Test a thesis',
+    where: '/lab/panels/new: the models block, when the library is empty',
+  },
+  'lab.panels.create.failed': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Error',
+    title: 'Panel wasn’t created',
+    description: 'Your choices are kept on this page.',
+    primary: 'Try again',
+    where: '/lab/panels/new: right after Create panel fails',
+  },
+  'lab.panels.save.failed': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Error',
+    title: 'Changes weren’t saved',
+    description: 'Your changes are kept on this page.',
+    primary: 'Try again',
+    where: '/lab/panels/[id]: right after Save rule or Save alerts fails',
+  },
+  // ---------- end of the panels unit's block ----------
+
   'company.failed': {
     status: 'error',
     surface: 'inline',

@@ -6,11 +6,13 @@ import DepthSwitch from '@/components/model-lab/DepthSwitch'
 import LabPath from '@/components/model-lab/LabPath'
 import PipelineSteps from '@/components/model-lab/PipelineSteps'
 import Problem from '@/components/model-lab/Problem'
-import { Tag } from '@/components/model-lab/ui'
+import { NeededMark } from '@/components/model-lab/alerts/marks'
+import { ModelNumber, StatusMark } from '@/components/model-lab/panel/PanelMarks'
+import { RULE_NAME } from '@/lib/model-lab/conditions'
 import { labContext, load } from '@/lib/model-lab/context'
 import { ModelLabError } from '@/lib/model-lab/contract'
 import { isUuid } from '@/lib/model-lab/validate'
-import { labHref } from '@/lib/model-lab/ia'
+import { LAB_TITLE, labHref } from '@/lib/model-lab/ia'
 
 export const dynamic = 'force-dynamic'
 
@@ -53,16 +55,33 @@ export default async function PanelPage({ params }: { params: Promise<{ id: stri
     lineage ? load(() => source.adminPipeline('panel')) : Promise.resolve(null),
   ])
 
+  const p = panel.data
+  const n = p.members.length
   return (
     <div className="space-y-6">
-      <LabPath root={{ label: 'Panels', href: labHref.panels() }} steps={[{ label: panel.data.name }]} />
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center gap-2"><Tag>{panel.data.members.length} models</Tag><Tag>{panel.data.status === 'watching' ? 'Scheduled' : 'Paused'}</Tag></div>
-        <h1 className="text-page-title text-content-primary">{panel.data.name}</h1>
-        <ul className="flex flex-wrap gap-1.5" aria-label="Stocks">
-          {panel.data.assets.map((a) => <li key={a} className="rounded border border-[var(--line)] px-1.5 py-0.5 font-mono text-[11px] text-content-secondary">{a}</li>)}
-        </ul>
-      </div>
+      <LabPath root={{ label: LAB_TITLE, href: labHref.home() }} steps={[{ label: 'Panels', href: labHref.panels() }, { label: panel.data.name }]} />
+      <header className="space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+          <h1 className="text-page-title text-content-primary">{p.name}</h1>
+          <StatusMark status={p.status} />
+        </div>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-caption text-content-muted">
+          {p.rule === 'agree' ? (
+            <span className="inline-flex items-center gap-2">Agreement needed <NeededMark needed={p.agreementNeeded} of={n} /></span>
+          ) : (
+            <span>Rule <span className="text-content-primary">{RULE_NAME[p.rule]}</span></span>
+          )}
+          <span>Hold <span className="font-mono tabular-nums text-content-primary">{p.holdDays}</span> {p.holdDays === 1 ? 'day' : 'days'}</span>
+          <ul className="flex flex-wrap gap-1.5" aria-label={`${p.assets.length} stocks`}>
+            {p.assets.map((a) => <li key={a} className="rounded border border-[var(--line)] px-1.5 py-0.5 font-mono text-[11px] text-content-secondary">{a}</li>)}
+          </ul>
+        </div>
+        <ol className="flex flex-wrap gap-x-5 gap-y-1.5" aria-label={`${n} models`}>
+          {p.members.map((m, i) => (
+            <li key={m.id} className="inline-flex items-center gap-1.5 text-body-sm text-content-primary"><ModelNumber n={i + 1} size="sm" />{m.name}</li>
+          ))}
+        </ol>
+      </header>
       <Block id="flags" title="Flags today">
         {today.ok ? <TodayTab panel={panel.data} today={today.data} /> : <Problem error={today.error} surface="inline" />}
       </Block>
@@ -70,7 +89,7 @@ export default async function PanelPage({ params }: { params: Promise<{ id: stri
         <ModelsTab panel={panel.data} />
       </Block>
       <Block id="evidence" title="Replay">
-        {evidence.ok ? <EvidenceTab evidence={evidence.data} /> : <Problem error={evidence.error} surface="inline" />}
+        {evidence.ok ? <EvidenceTab panel={panel.data} evidence={evidence.data} /> : <Problem error={evidence.error} surface="inline" />}
       </Block>
       <Block id="schedule" title="Schedule and triggers">
         {alerts.ok ? <AlertsTab panel={panel.data} replays={alerts.data.replays} /> : <Problem error={alerts.error} surface="inline" />}
