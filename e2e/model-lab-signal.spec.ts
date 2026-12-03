@@ -18,6 +18,7 @@ const capture = process.env.PLAYWRIGHT_CAPTURE === '1'
 const placeholder = process.env.E2E_CLERK_PLACEHOLDER === '1'
 const HIDE_FIXED = 'body > * .fixed:not([data-run-block] *) { opacity: 0 !important; }'
 const out = process.env.CAPTURE_DIR || 'test-results/model-lab-f41-signal'
+const BASIS = '· close adjusted for splits and dividends, as of Jul 6, 2021'
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
@@ -61,6 +62,8 @@ test('guided: a staircase per horizon, rank IC by horizon, and the layers it did
   const claim = page.locator('[data-run-block="claim"]')
   await expect(claim.locator('[data-does-not-apply]')).toHaveText('No model was trained, no positions were simulated.')
   await expect(claim.locator('[data-signal-horizons]')).toHaveText('5 days · 20 days · 60 days')
+  // The price basis beside "Return measured", from the served method facts (decision 7).
+  await expect(claim.locator('dd', { has: page.locator('[data-price-basis]') })).toHaveText(`Total return ${BASIS}`)
   await expect(claim.getByText('Costs + slippage')).toHaveCount(0)
   for (const block of ['outcome', 'trade']) {
     await expect(page.locator(`[data-run-block="${block}"] [data-does-not-apply="portfolio"]`)).toHaveText('No positions were simulated.')
@@ -112,6 +115,7 @@ test('advanced: each stock as a ring on the rank IC track, and a table where eve
   await expect(table.locator('[data-ticker="PFE"] [data-missing-detail]')).toHaveText('Too few rows or separate windows.')
   await expect(table.locator('[data-ticker="T"] [data-missing-detail]').first()).toHaveText('No rows fell here.')
   await expect(why.locator('[data-step-tables], [data-signal-method]')).toHaveCount(0)
+  await expect(page.locator('[data-run-block="claim"] [data-price-basis]')).toHaveText(BASIS)
 })
 
 test('full (admin): every step with its rows, how it was measured, and no engine that did not run', async ({ page }) => {
@@ -121,6 +125,13 @@ test('full (admin): every step with its rows, how it was measured, and no engine
   await expect(why.locator('[data-step-tables] [data-step="10"]').last()).toContainText('Not calculated')
   await expect(why.locator('[data-signal-method]')).toContainText('Each stock’s own past values up to that day')
   await expect(why.locator('[data-signal-method]')).toContainText('Close to close')
+  // The three facts the route adds, in words: never a raw key.
+  const method = why.locator('[data-signal-method]')
+  await expect(method).toContainText('PricesClose adjusted for splits and dividends (total return)')
+  await expect(method).toContainText('Adjusted as ofJul 6, 2021')
+  await expect(method).toContainText('Input known1 trading day before')
+  await expect(method).not.toContainText(/priceBasis|priceAdjustedAsOf|lagDays|price basis|lag days/i)
+  await expect(page.locator('[data-run-block="claim"] [data-price-basis]')).toHaveText(BASIS)
   await expect(why.locator('[data-ic-horizon="5"] [data-ic-sample]')).toContainText('Mar 30, 2020')
   const data = page.locator('[data-run-block="data"]')
   await expect(data.locator('[data-part="Signals by rule"], [data-part="Rows at each step"]')).toHaveCount(0)
@@ -146,6 +157,18 @@ test('at 390 and 320 px the signal blocks stay inside the page, and a step’s m
       const box = (await page.locator(`[data-run-block="${block}"]`).boundingBox())!
       expect(box.x + box.width).toBeLessThanOrEqual(width)
     }
+    // The values under the bars never run together: no two on one line touch.
+    const touching = await page.locator('[data-bar-values]').evaluateAll((rows) =>
+      rows.flatMap((row) => {
+        const boxes = [...row.children].map((el) => {
+          const range = document.createRange()
+          range.selectNodeContents(el)
+          return range.getBoundingClientRect()
+        })
+        return boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => Math.abs(a.top - b.top) < 1 && a.right + 2 > b.left && b.right + 2 > a.left).map(() => i))
+      }).length,
+    )
+    expect(touching, `${width} px`).toBe(0)
   }
   const mark = page.locator('[data-staircase="60"] [data-bar-values] [data-missing-value] button')
   await expect(mark).toHaveAttribute('aria-label', 'Step 10, 60 days: Not calculated. No rows fell here.')
@@ -163,6 +186,7 @@ test('captures for the contact sheet (PLAYWRIGHT_CAPTURE=1)', async ({ browser }
   const words: Record<string, number> = {}
   const shots: readonly (readonly [string, string, 'light' | 'dark', number])[] = [
     ['guided', 'investor', 'dark', 390],
+    ['guided', 'investor', 'light', 320],
     ['advanced', 'investor', 'light', 1440],
     ['lab', 'admin', 'light', 1440],
   ]
@@ -189,6 +213,10 @@ test('captures for the contact sheet (PLAYWRIGHT_CAPTURE=1)', async ({ browser }
   await p.addStyleTag({ content: HIDE_FIXED })
   await p.locator('[data-leakage-audit]').screenshot({ path: join(out, 'nits-audit-axis-advanced-light-1440.png'), animations: 'disabled' })
   await p.locator('[data-timing-lines]').screenshot({ path: join(out, 'nits-timing-track-advanced-light-1440.png'), animations: 'disabled' })
+  // A bundle with no recorded lag: used and traded stay off the axis, each with its mark and reason.
+  await open(p, 'advanced', STRATEGY, 'role=investor;detail=no-lag')
+  await p.addStyleTag({ content: HIDE_FIXED })
+  await p.locator('[data-timing-lines]').screenshot({ path: join(out, 'nits-timing-no-lag-advanced-light-1440.png'), animations: 'disabled' })
   await context.close()
   writeFileSync(join(out, 'words.json'), JSON.stringify(words, null, 2))
 })

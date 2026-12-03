@@ -7,6 +7,7 @@ import type { Depth } from '@/lib/model-lab/params'
 import { reasonText, reasonWord } from '@/lib/model-lab/results'
 import { horizonWords, icScale, methodFacts, signalKeys, signalTickers, signalWhy, stairScale } from '@/lib/model-lab/signal-view'
 import { formatDayRange } from '@/lib/format-date'
+import { cn } from '@/lib/utils'
 
 /*
  * The signal test (kind K1, finance-backend B4.3 `SignalTestBlock`) in block 5: a staircase
@@ -50,7 +51,7 @@ function Staircase({ stair, horizon, scale, block }: { stair: SignalStair; horiz
   const label = stair.bars.map((b) => `step ${b.bucket} ${b.meanForwardReturn === null ? reasonWord(why(b.bucket)).toLowerCase() : `${signed(b.meanForwardReturn)}%`}`).join(', ')
   const horizonWhy = (name: 'top_minus_bottom' | 'monotonicity') => (horizon ? signalWhy(block, signalKeys.horizon(h, name)) : signalWhy(block, 'horizons'))
   return (
-    <figure className="min-w-0" data-staircase={h}>
+    <figure className="@container min-w-0" data-staircase={h}>
       <figcaption>
         <span className="block text-body-sm font-medium text-content-primary">{horizonWords(h)} later</span>
         <dl className="mt-1 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 text-caption text-content-muted">
@@ -88,10 +89,14 @@ function Staircase({ stair, horizon, scale, block }: { stair: SignalStair; horiz
           ))}
         </span>
       </div>
-      {/* The served values under their bars; an empty step keeps its place with the mark and its reason (FV-19). */}
-      <div className="mt-1 grid grid-cols-10 gap-[3px] text-center font-mono text-[10px] leading-4 tabular-nums" data-bar-values="">
+      {/*
+        * The served values under their bars; an empty step keeps its place with the mark and its reason (FV-19).
+        * Where a staircase is narrower than 28rem a value is wider than its bar, so even steps drop to a
+        * second row: each value centred under its own bar, with two bars' width to itself.
+        */}
+      <div className="mt-1 grid grid-cols-10 gap-x-[3px] text-center font-mono text-[10px] leading-4 tabular-nums" data-bar-values="">
         {stair.bars.map((b) => (
-          <span key={b.bucket} className="flex min-w-0 justify-center text-content-primary">
+          <span key={b.bucket} className={cn('flex min-w-0 justify-center whitespace-nowrap text-content-primary', b.bucket % 2 === 0 ? 'row-start-2 @min-[28rem]:row-start-1' : 'row-start-1')} style={{ gridColumn: b.bucket }} data-bar-value={b.bucket}>
             {b.meanForwardReturn !== null ? signed(b.meanForwardReturn) : <Missing reason={why(b.bucket)} subject={`Step ${b.bucket}, ${horizonWords(h)}`} label={false} />}
           </span>
         ))}

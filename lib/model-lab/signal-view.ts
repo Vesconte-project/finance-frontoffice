@@ -1,6 +1,7 @@
 import { camelKey } from './case'
 import type { RunLayer, SignalHorizon, SignalNotExercised, SignalStair, SignalTest, VariantEnvelope } from './contract'
 import { asWritten } from './why-data'
+import { formatFullDay } from '../format-date'
 
 /*
  * The signal test (kind K1) on the run page: where each served value's reason is
@@ -75,6 +76,9 @@ export function signalTickers(horizons: readonly SignalHorizon[]): string[] {
   return out
 }
 
+const PRICE_BASIS_WORDS = 'close adjusted for splits and dividends'
+const PRICE_BASIS_WORDS_FULL = 'Close adjusted for splits and dividends (total return)'
+
 export const horizonWords = (days: number) => `${days} ${days === 1 ? 'day' : 'days'}`
 
 /* How the engine measures (`method`), fixed by the contract version; another value is shown as written. */
@@ -85,12 +89,33 @@ const METHOD_WORDS: Readonly<Record<string, Readonly<{ label: string; values: Re
   pooledRankIc: { label: 'Across stocks', values: { mean_over_tickers: 'Mean of the stocks’ own' } },
   independentWindows: { label: 'Separate windows', values: { distinct_dates_over_horizon: 'Distinct days ÷ horizon' } },
   sample: { label: 'Sample', values: { same_rows_as_staircase: 'The staircase’s own rows' } },
+  // Added by the results route (finance-backend B4.3 slice 4, decisions 6 and 7 of ENG-339).
+  priceBasis: { label: 'Prices', values: { total_return_adjusted_close: PRICE_BASIS_WORDS_FULL } },
+  priceAdjustedAsOf: { label: 'Adjusted as of', values: {} },
+  lagDays: { label: 'Input known', values: {} },
 }
+
+const tradingDays = (x: number) => `${x} ${x === 1 ? 'trading day' : 'trading days'}`
 
 export function methodFacts(method: Readonly<Record<string, string | number>>): { key: string; label: string; value: string }[] {
   return Object.entries(method).map(([key, value]) => {
     const words = METHOD_WORDS[key]
     if (key === 'buckets') return { key, label: 'Steps per horizon', value: String(value) }
+    if (key === 'priceAdjustedAsOf' && typeof value === 'string') return { key, label: words.label, value: formatFullDay(value) ?? asWritten(value) }
+    if (key === 'lagDays' && typeof value === 'number') return { key, label: words.label, value: `${tradingDays(value)} before` }
     return { key, label: words?.label ?? asWritten(key), value: (typeof value === 'string' && words?.values[value]) || (typeof value === 'string' ? asWritten(value) : String(value)) }
   })
+}
+
+/**
+ * The price basis beside "Return measured", from the served facts only: what the close is
+ * adjusted for, and the day the adjustment is as of. Null when the block serves neither.
+ */
+export function priceBasisWords(method: Readonly<Record<string, string | number>> | null | undefined): string | null {
+  const basis = method?.priceBasis
+  const asOf = method?.priceAdjustedAsOf
+  const what = typeof basis === 'string' ? (basis === 'total_return_adjusted_close' ? PRICE_BASIS_WORDS : asWritten(basis)) : null
+  const day = typeof asOf === 'string' ? formatFullDay(asOf) : null
+  if (!what) return null
+  return day ? `${what}, as of ${day}` : what
 }

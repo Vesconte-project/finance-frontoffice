@@ -144,6 +144,17 @@ test('an older bundle keeps every part in place with its reason', async ({ page 
   await expect(data.locator('[data-named-limit]')).toHaveCount(1)
 })
 
+test('a moment with no session stays off the axis: used not recorded is its mark and reason, never a placed stop', async ({ page }) => {
+  await open(page, 'role=investor;detail=no-lag', 'advanced')
+  const data = page.locator('[data-run-block="data"]')
+  const group = data.locator('[data-timing-group="feature"]')
+  await expect(group.locator('[data-missing-stop="used"]')).toBeVisible()
+  await expect(group.locator('[data-missing-stop="used"] [data-missing-value]')).toHaveAttribute('data-reason', 'Not recorded')
+  await expect(data.locator('[data-stop="used"]')).toHaveCount(0)
+  await expect(group.locator('[data-stop]')).toHaveCount(1)
+  await expect(data.locator('[data-timing-summary]')).toContainText('used after measured')
+})
+
 test('at 390 and 320 px blocks 5 and 7 stay inside the page, and their marks take focus where they explain', async ({ page }) => {
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 })

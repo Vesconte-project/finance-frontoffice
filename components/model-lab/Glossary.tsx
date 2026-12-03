@@ -1,6 +1,7 @@
 export const GLOSSARY: readonly (readonly [string, string])[] = [
   ['Return after costs', 'What you would have made once trading costs and slippage are taken off.'],
   ['Price return', 'Measured on closing prices alone. Dividends are not added back.'],
+  ['Total return', 'Measured on closing prices adjusted for splits and dividends, so dividends count.'],
   ['Run', 'One test of a thesis: fixed settings, one start, one receipt. A set is a run with several variants.'],
   ['Variant', 'One combination of settings inside a run.'],
   ['Worst fall', 'The biggest drop from a high point to the next low, over the run.'],

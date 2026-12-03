@@ -20,7 +20,7 @@ import { formatParam, paramById } from '@/lib/model-lab/params'
 import { RUN } from '@/lib/model-lab/ia'
 import { guardAnchor, guardsIn } from '@/lib/model-lab/guards'
 import { basisLabel, reasonText, reasonWord } from '@/lib/model-lab/results'
-import { horizonWords, isSignalRun, layerWords, notExercised, notExercisedWords } from '@/lib/model-lab/signal-view'
+import { horizonWords, isSignalRun, layerWords, notExercised, notExercisedWords, priceBasisWords } from '@/lib/model-lab/signal-view'
 import { formatDayRange, formatFullDay } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { cn } from '@/lib/utils'
@@ -223,6 +223,8 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
     if (d.signalTest === null) return why('signalTest') ?? 'not_recorded'
     return d.signalTest.unavailable[part] ?? 'not_recorded'
   }
+  const basis = env?.returnBasis ?? v.returnBasis
+  const sigBasis = priceBasisWords(sig?.method)
   const sigHorizons = sig ? (sig.staircase ?? sig.horizons ?? []).map((h) => h.horizonDays) : []
 
   return (
@@ -257,7 +259,11 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
               </span>
             </Fact>
           )}
-          <Fact label={<Term term="Price return">Return measured</Term>}>{basisLabel(env?.returnBasis ?? v.returnBasis)}</Fact>
+          <Fact label={<Term term={basis === 'total_return' ? 'Total return' : 'Price return'}>Return measured</Term>}>
+            {basisLabel(basis)}
+            {/* A signal test's price basis, from its served facts only (decision 7 of ENG-339). */}
+            {signal && sigBasis ? <span className="text-content-muted" data-price-basis=""> · {sigBasis}</span> : null}
+          </Fact>
           {noPositions ? null : <Fact label="Costs + slippage">
             {a?.costsEnabled === false ? (
               <span className="font-mono text-[13px]">Off</span>
