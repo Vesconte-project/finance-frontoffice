@@ -248,8 +248,10 @@ test('a refusal with a wait keeps Try again off and counts down, and a retry kee
   await expect(retry).toContainText('0:30')
   await page.clock.runFor(10_000)
   await expect(retry).toContainText('0:20')
-  await retry.click()
+  // Pressed during the wait it does nothing (forced: Playwright would otherwise wait for it to turn on).
+  await retry.click({ force: true })
   await expect(dialog).toBeVisible()
+  await expect(retry).toContainText('0:20')
   await page.clock.runFor(21_000)
   await expect(retry).not.toHaveAttribute('aria-disabled', 'true')
   await expect(retry).toHaveText('Try again')

@@ -112,12 +112,12 @@ test.describe('the builder', () => {
     await page.setViewportSize({ width: 320, height: 568 })
     const runs = (await (await page.request.get('/api/model-lab/library')).json()).models.slice(0, 2).map((m: { runId: string }) => m.runId)
     await page.goto(`/lab/panels/new?models=${runs.join(',')}`)
-    const head = page.locator('[class*="skillHead"] > span').first()
+    const head = page.locator('[class*="skillHeadBox"] > span > span').first()
     await head.scrollIntoViewIfNeeded()
     // Every word of every name sits on one line: no name breaks inside a word ("Trend-ing", "volatil-ity").
     const split = await page.evaluate(() => {
       const broken: string[] = []
-      for (const name of document.querySelectorAll('[class*="skillHead"] > span')) {
+      for (const name of document.querySelectorAll('[class*="skillHeadBox"] > span > span')) {
         const text = name.firstChild
         if (!text || text.nodeType !== Node.TEXT_NODE) continue
         const value = text.textContent ?? ''
@@ -136,7 +136,7 @@ test.describe('the builder', () => {
     expect(split).toEqual([])
     // Staggered names never touch: on each line, a name ends before the next one starts.
     const overlaps = await page.evaluate(() => {
-      const boxes = [...document.querySelectorAll('[class*="skillHead"] > span')].map((el) => {
+      const boxes = [...document.querySelectorAll('[class*="skillHeadBox"] > span > span')].map((el) => {
         const range = document.createRange()
         range.selectNodeContents(el)
         return range.getBoundingClientRect()
