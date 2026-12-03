@@ -88,11 +88,11 @@ test('the Model Lab routes are a closed list and runs need an idempotency key', 
   const client = createPlatformClient({ baseUrl: 'https://api.example.com', getToken: async () => 'fixture',
     fetcher: async (url, options) => { seen.push(`${options?.method} ${url}`); return new Response('{}') } })
   for (const path of ['/model-lab/viewer', '/model-lab/theses', `/model-lab/theses/${id}`, `/model-lab/theses/${id}/evidence`,
-    `/model-lab/tests/${id}/results`, `/model-lab/runs/${id}`, '/model-lab/panels', `/model-lab/panels/${id}/today`,
+    `/model-lab/tests/${id}/results`, `/model-lab/tests/${id}/variants/v001`, `/model-lab/runs/${id}`, '/model-lab/panels', `/model-lab/panels/${id}/today`,
     `/model-lab/panels/${id}/evidence`, `/model-lab/panels/${id}/alerts`, '/model-lab/library', '/model-lab/alerts',
     '/model-lab/admin/shared', '/model-lab/admin/candidates', '/model-lab/admin/pipeline/panel'])
     await client(`${path}?account_id=${id}`)
-  assert.equal(seen.length, 15)
+  assert.equal(seen.length, 16)
   await client('/model-lab/quotes', { method: 'POST', body: {} })
   await client('/model-lab/runs', { method: 'POST', body: {}, idempotencyKey: 'run-fixture-1' })
   await client(`/model-lab/runs/${id}/cancel`, { method: 'POST', body: {} })
