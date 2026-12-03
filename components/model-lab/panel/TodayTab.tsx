@@ -80,9 +80,9 @@ export default function TodayTab({ panel, today }: { panel: PanelSummary; today:
             <caption className="sr-only">Each stock today: how many models agree against yesterday, the exposure, and which models flag it</caption>
             <thead>
               <tr className="border-b border-[var(--line)] text-caption text-content-muted">
-                <th scope="col" className="sticky left-0 z-[1] bg-[var(--surface)] py-2 pr-2 font-medium">Stock</th>
-                <th scope="col" className="py-2 pr-3 align-bottom font-medium">Agree</th>
-                <th scope="col" className="py-2 pr-2 align-bottom font-medium sm:pr-4">Exposure</th>
+                <th scope="col" className="sticky left-0 z-[1] bg-[var(--surface)] py-2 pr-1 font-medium sm:pr-2">Stock<span className="sm:hidden"> · exposure</span></th>
+                <th scope="col" className="py-2 pr-1 align-bottom font-medium sm:pr-3">Agree</th>
+                <th scope="col" className="hidden py-2 pr-4 align-bottom font-medium sm:table-cell">Exposure</th>
                 {panel.members.map((m, i) => (
                   <th key={m.id} scope="col" className="px-0 py-2 text-center align-bottom font-medium md:max-w-28 md:px-2 md:text-left">
                     <span className="sr-only">{m.name}</span>
@@ -103,11 +103,15 @@ export default function TodayTab({ panel, today }: { panel: PanelSummary; today:
                 </tr>
                 {g.rows.map((r) => (
                   <tr key={r.ticker} className="border-b border-[var(--line)] last:border-0" data-changed={r.changed ? '' : undefined}>
-                    <th scope="row" className="sticky left-0 z-[1] bg-[var(--surface)] py-2.5 pr-2 font-mono text-sm font-medium text-content-primary">{r.ticker}</th>
-                    <td className="py-2.5 pr-3">
+                    <th scope="row" className="sticky left-0 z-[1] bg-[var(--surface)] py-2.5 pr-1 font-mono sm:pr-2 text-sm font-medium text-content-primary">
+                      {r.ticker}
+                      {/* On a phone the exposure sits under the ticker, so four models fit without scrolling. */}
+                      <span className="block font-normal sm:hidden"><Meter value={r.exposure} thin phoneValueOnly label={`${r.ticker} exposure`} /></span>
+                    </th>
+                    <td className="py-2.5 pr-1 sm:pr-3">
                       <CountDots before={{ count: r.previousVotes, of: n }} after={{ count: r.votes, of: n }} noun="models agree" />
                     </td>
-                    <td className="py-2.5 pr-2 sm:w-40 sm:pr-4">
+                    <td className="hidden py-2.5 pr-4 sm:table-cell sm:w-40">
                       <Meter value={r.exposure} thin phoneValueOnly label={`${r.ticker} exposure`} />
                     </td>
                     {panel.members.map((m, i) => (

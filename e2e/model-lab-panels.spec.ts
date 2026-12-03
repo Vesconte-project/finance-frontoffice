@@ -195,8 +195,16 @@ test.describe('a panel', () => {
         .filter((r) => r.width > 0 && (r.left < box.left - 1 || r.right > box.right + 1)).length
     })
     expect(outside).toBe(0)
-    // The returns the slope drops on a phone are listed under it.
+    // The returns the slope drops on a phone are listed under it, once.
+    await expect(figure.locator(':scope > div[aria-hidden] small').first()).toBeHidden()
     await expect(figure.getByText(/ → .* · worst /).first()).toBeVisible()
+  })
+
+  test('at 320 px flags today fits four models without sideways scrolling', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await openCore(page)
+    const scroller = block(page, 'Flags today').getByRole('table').locator('xpath=..')
+    expect(await scroller.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
   })
 
   test('a block that fails keeps the header and the other blocks, with the state in its place', async ({ page }) => {

@@ -78,7 +78,7 @@ export default function ModelsTab({ panel }: { panel: PanelSummary }) {
           <button ref={saveRef} type="button" onClick={save} aria-disabled={state === 'saving' || undefined} className={cn(buttonClass({ size: 'sm' }), state === 'saving' && 'opacity-60')}>
             {state === 'saving' ? 'Saving…' : 'Save rule'}
           </button>
-          <span role="status" className="text-body-sm text-content-muted">{state === 'saved' ? 'Saved. The evidence now uses this rule.' : ''}</span>
+          <span role="status" className="text-body-sm text-content-muted">{state === 'saved' ? 'Saved. The replay now uses this rule.' : ''}</span>
           <span className="w-full text-caption text-content-muted">Saving replays the same past days. Nothing is retrained.</span>
         </div>
       </Section>

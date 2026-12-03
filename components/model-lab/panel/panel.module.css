@@ -499,13 +499,6 @@
   column-gap: 10px;
 }
 
-/* On a phone the slope keeps the places and the model numbers; the returns move to the list under it. */
-@media (max-width: 39.99rem) {
-  .slopeLabel small {
-    display: none;
-  }
-}
-
 .slopeList {
   display: grid;
   gap: 6px;
@@ -596,6 +589,13 @@
   font-size: 11px;
   font-weight: 400;
   font-variant-numeric: tabular-nums;
+}
+
+/* After the base .slopeLabel small rule, so it wins on a phone. On a phone the slope keeps the places and the model numbers; the returns move to the list under it. */
+@media (max-width: 39.99rem) {
+  .slopeLabel small {
+    display: none;
+  }
 }
 
 .place {
