@@ -20,6 +20,7 @@ const GROUPS: readonly { key: keyof FixtureState; label: string; options: readon
   { key: 'composer', label: 'Composer', options: [['ok', 'Works'], ['long-list', 'Long list'], ['quote-fail', 'Price fails'], ['refuse-quota', 'Run: allowance'], ['refuse-forbidden', 'Run: no access'], ['refuse-unavailable', 'Run: not ready']] },
   // Panels unit.
   { key: 'detail', label: 'Run bundle', options: [['v1', 'As today'], ['v2', 'With engine exports']] },
+  { key: 'set', label: 'Set', options: [['plain', 'Nothing kept'], ['kept', 'One kept'], ['partial', 'Kept, one failed']] },
   { key: 'review', label: 'Review', options: [['some', 'Served'], ['closed', 'Not served']] },
   { key: 'panels', label: 'Panels', options: [['some', 'Some'], ['many', 'Many'], ['long', 'Long names'], ['none', 'None'], ['empty-library', 'No models'], ['fail', 'Fails'], ['tabs-fail', 'Blocks fail'], ['few-days', 'Few days']] },
 ]

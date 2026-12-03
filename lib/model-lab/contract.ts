@@ -490,7 +490,14 @@ export type TestResults = Readonly<{
   envelope?: TestEnvelope | null
   /** The level the best of the completed trials reaches by chance (finance-backend #148). Absent from older backends; null with `unavailable.chanceLine`. */
   chanceLine?: ChanceLine | null
+  /**
+   * The latest keep recorded from this test (finance-backend #155, B2.6), or null when none
+   * of its variants was kept. Absent from older backends. Only `variantId` is read here.
+   */
+  kept?: KeptVariant | null
 }>
+
+export type KeptVariant = Readonly<{ variantId: string; keptAt?: string }>
 
 /*
  * One variant in full: `GET /v1/model-lab/tests/{test_id}/variants/{variant_id}`
