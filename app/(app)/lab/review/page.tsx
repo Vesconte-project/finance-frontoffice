@@ -7,6 +7,7 @@ import { PageTitle, pct } from '@/components/model-lab/ui'
 import { buttonClass } from '@/components/ui/Button'
 import MissingValue from '@/components/ui/MissingValue'
 import PromptPanel from '@/components/ui/PromptPanel'
+import StatePrompt from '@/components/ui/StatePrompt'
 import { labContext, load } from '@/lib/model-lab/context'
 import { ModelLabError, type Candidate, type SharedModel } from '@/lib/model-lab/contract'
 import { formatDay } from '@/lib/format-date'
@@ -70,7 +71,11 @@ export default async function ReviewPage() {
   const canSelect = candidates.ok
 
   let sharedBody: React.ReactNode
-  if (!shared.ok) {
+  // Not served (404): the platform has no list of shared theses yet. A neutral state, not an error.
+  const sharedUnserved = !shared.ok && shared.error.code === 'not-found'
+  if (sharedUnserved) {
+    sharedBody = <StatePrompt id="lab.admin.shared.unpublished" actions={(copy) => <Link href={labHref.home()} className={buttonClass({ size: 'sm' })}>{copy.primary}</Link>} />
+  } else if (!shared.ok) {
     sharedBody = <Problem error={shared.error} surface="inline" />
   } else if (shared.data.length === 0) {
     const copy = stateCopy('lab.admin.shared.empty')
@@ -118,10 +123,15 @@ export default async function ReviewPage() {
   }
 
   let candidatesBody: React.ReactNode
-  // Not served yet (404): there are none for this reader, which is the empty state.
-  if (!candidates.ok && candidates.error.code !== 'not-found') {
+  if (!candidates.ok && candidates.error.code === 'not-found') {
+    // Not served (404): not built yet, and nothing to point at.
+    candidatesBody = <StatePrompt id="lab.admin.candidates.unpublished" actions={(copy) => <Link href={labHref.home()} className={buttonClass({ size: 'sm' })}>{copy.primary}</Link>} />
+  } else if (!candidates.ok) {
     candidatesBody = <Problem error={candidates.error} surface="inline" />
-  } else if (!candidates.ok || candidates.data.length === 0) {
+  } else if (candidates.data.length === 0 && sharedUnserved) {
+    // Empty, and the shared list it would point to is not served: no way on from here.
+    candidatesBody = <StatePrompt id="lab.admin.candidates.empty.no-shared" actions={(copy) => <Link href={labHref.home()} className={buttonClass({ size: 'sm' })}>{copy.primary}</Link>} />
+  } else if (candidates.data.length === 0) {
     const copy = stateCopy('lab.admin.candidates.empty')
     candidatesBody = (
       <PromptPanel

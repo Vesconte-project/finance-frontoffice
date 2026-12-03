@@ -53,6 +53,8 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
   const selected = candidates?.ok === true && candidates.data.some((c) => c.thesisId === id)
   const alertCount = alerts.ok ? alerts.data.filter((a) => a.kind === 'thesis' && a.sourceId === id).length : 0
   const latest = evidence.ok && evidence.data.testId ? tests.find((t) => t.id === evidence.data.testId) ?? null : null
+  // LatestRun draws the detail switch when it shows a run's figures; the page keeps one switch.
+  const latestHasSwitch = evidence.ok && evidence.data.status === 'available' && evidence.data.performance !== null
   const tested = formatDay(summary.testedAt)
   const extra = summary.assets.length - SHOWN_STOCKS
 
@@ -124,7 +126,7 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
       <section id="notes" aria-label="Notes" className="scroll-mt-24">
         <NotesBlock thesisId={id} notes={notes} versions={versions} />
       </section>
-      {admin ? <LineageBlock lineage={depth === 'lab' ? lineage : null} depth={depth} /> : null}
+      {admin ? <LineageBlock lineage={depth === 'lab' ? lineage : null} depth={depth} ownSwitch={!latestHasSwitch} /> : null}
       <Glossary />
       <PastDataNote />
     </div>

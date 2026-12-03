@@ -51,6 +51,8 @@ export default function RunsBlock({ thesisId, tests, unit }: { thesisId: string;
   }
   const maxVariants = Math.max(...tests.map((t) => t.variants), 1)
   const maxCost = Math.max(...tests.map((t) => t.cost ?? 0), 0.0001)
+  // Bars compare runs; with one run there is nothing to compare, so the figures stand alone.
+  const bars = tests.length > 1
   const counts = ORDER.map((status) => ({ status, count: tests.filter((t) => t.status === status).length })).filter((c) => c.count > 0)
   return (
     <section id="runs" aria-labelledby="runs-heading" className="scroll-mt-24 rounded-md border border-[var(--line)] bg-[var(--surface)]">
@@ -89,9 +91,11 @@ export default function RunsBlock({ thesisId, tests, unit }: { thesisId: string;
               </div>
               <span className="hidden font-mono text-caption text-content-primary md:block">{day ? <time dateTime={t.at}>{day}</time> : <MissingValue reason="Not known" subject="Date" />}</span>
               <span className="col-start-2 flex items-center gap-2 md:col-start-auto" aria-label={`${t.variants} ${t.variants === 1 ? 'variant' : 'variants'}`}>
-                <span aria-hidden="true" className="block h-1.5 max-w-[5rem] flex-1 rounded-[1px] bg-[var(--surface-soft)]">
-                  <i className="block h-full rounded-[1px] bg-[var(--text-muted)]" style={{ width: `${(t.variants / maxVariants) * 100}%` }} />
-                </span>
+                {bars ? (
+                  <span aria-hidden="true" className="block h-1.5 max-w-[5rem] flex-1 rounded-[1px] bg-[var(--surface-soft)]">
+                    <i className="block h-full rounded-[1px] bg-[var(--text-muted)]" style={{ width: `${(t.variants / maxVariants) * 100}%` }} />
+                  </span>
+                ) : null}
                 <span aria-hidden="true" className="w-6 font-mono text-caption tabular-nums text-content-primary">{t.variants}</span>
                 <span aria-hidden="true" className="text-caption text-content-muted md:hidden">{t.variants === 1 ? 'variant' : 'variants'}</span>
               </span>
@@ -100,9 +104,11 @@ export default function RunsBlock({ thesisId, tests, unit }: { thesisId: string;
                   <MissingValue reason={MISSING_REASON.notRecorded} subject="Cost" variant="label" />
                 ) : (
                   <>
-                    <span aria-hidden="true" className="block h-1.5 max-w-[5rem] flex-1 rounded-[1px] bg-[var(--surface-soft)]">
-                      <i className="block h-full rounded-[1px] bg-[var(--text-muted)]" style={{ width: `${(t.cost / maxCost) * 100}%` }} />
-                    </span>
+                    {bars ? (
+                      <span aria-hidden="true" className="block h-1.5 max-w-[5rem] flex-1 rounded-[1px] bg-[var(--surface-soft)]">
+                        <i className="block h-full rounded-[1px] bg-[var(--text-muted)]" style={{ width: `${(t.cost / maxCost) * 100}%` }} />
+                      </span>
+                    ) : null}
                     <span className="font-mono text-caption tabular-nums text-content-primary"><span className="sr-only">Cost </span>{amount(t.cost, unit)}</span>
                   </>
                 )}

@@ -23,6 +23,7 @@ import {
   type ThesisDetail,
   type ThesisEvidence,
   type ThesisSummary,
+  type VariantDetail,
   type Version,
   type Viewer,
   type WatchSettings,
@@ -32,6 +33,7 @@ import type { ModelLabSource, PanelPatch } from '../source'
 import { describeThesis } from '../thesis-sentence'
 import { memberFor, memberKeyOfRun, initialPanels, panelAlerts, panelEvidence, panelToday, scenarioLibrary, scenarioPanels, withFewAgreementDays, type PanelsScenario } from './panels'
 import { CREDIT_UNIT, quoteDraft } from './quote'
+import { variantDetailOf } from './detail'
 import { buildResults, expired, resultsId, seedFor, withGaps, withUnprovenBenchmark, withoutBenchmarkSeries } from './sets'
 import { initialCandidates, lineageOf, pipelineOf, readinessChecks, sharedByOthers } from './admin'
 import { MANY_THESIS_SPECS, THESIS_SPECS, evidenceOf, specId, summaryOf, testId, type ThesisSpec } from './theses'
@@ -60,9 +62,13 @@ export type FixtureState = Readonly<{
   composer: 'ok' | 'long-list' | 'quote-fail' | 'refuse-quota' | 'refuse-forbidden' | 'refuse-unavailable'
   /** Panels unit: the panels screens (`fixtures/panels.ts`, "review scenarios"). */
   panels: PanelsScenario
+  /** Run page: what a variant's bundle holds; `v2` adds the optional engine exports (folds, drivers, cost grid…). */
+  detail: 'v1' | 'v2'
+  /** Review: `closed` answers 404 for shared theses and candidates, as production does today. */
+  review: 'some' | 'closed'
 }>
 
-export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some' }
+export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', review: 'some' }
 
 const CHOICES = {
   role: ['investor', 'admin'],
@@ -76,6 +82,8 @@ const CHOICES = {
   composer: ['ok', 'long-list', 'quote-fail', 'refuse-quota', 'refuse-forbidden', 'refuse-unavailable'],
   // Panels unit.
   panels: ['some', 'many', 'long', 'none', 'empty-library', 'fail', 'tabs-fail', 'few-days'],
+  detail: ['v1', 'v2'],
+  review: ['some', 'closed'],
 } as const
 
 export const FIXTURE_STATE_COOKIE = 'model_lab_preview'
@@ -319,6 +327,16 @@ export class FixtureSource implements ModelLabSource {
     const found = this.world.results.get(id)
     if (!found) throw new ModelLabError('not-found')
     return found
+  }
+
+  async getVariantDetail(id: string, variantId: string): Promise<VariantDetail> {
+    const results = await this.getTestResults(id)
+    if (results.status === 'expired') {
+      return { id, thesisId: results.thesisId, variantId, status: 'expired', values: null, returnBasis: null, matchesLabelBasis: null, benchmarkSymbol: null, dates: null, series: null, monthly: null, calendarYears: null, drawdownEpisodes: null, drawdownEpisodeCount: null, findings: [], folds: null, foldMetrics: null, importance: null, trainingRows: null, costGrid: null, signalActions: null, unavailable: {} }
+    }
+    const variant = results.variants.find((v) => v.id === variantId)
+    if (!variant) throw new ModelLabError('not-found')
+    return variantDetailOf(results, variant, { v2: this.state.detail === 'v2' })
   }
 
   async addNote(thesisId: string, text: string): Promise<Note> {
@@ -586,6 +604,7 @@ export class FixtureSource implements ModelLabSource {
 
   async adminShared(): Promise<readonly SharedModel[]> {
     this.requireAdmin()
+    if (this.state.review === 'closed') throw new ModelLabError('not-found')
     // An empty fixture account: nothing shared by anyone, no candidates.
     if (this.state.account === 'empty') return []
     const mine = this.world.specs.flatMap((spec): SharedModel[] => {
@@ -599,6 +618,7 @@ export class FixtureSource implements ModelLabSource {
 
   async adminCandidates(): Promise<readonly Candidate[]> {
     this.requireAdmin()
+    if (this.state.review === 'closed') throw new ModelLabError('not-found')
     if (this.state.account === 'empty') return []
     return this.world.candidates
   }

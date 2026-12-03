@@ -352,6 +352,109 @@ export type TestResults = Readonly<{
   grids: ResultFeature
 }>
 
+/*
+ * One variant in full: `GET /v1/model-lab/tests/{test_id}/variants/{variant_id}`
+ * (finance-backend `app/model_lab_detail.py`, ENG-259 B1.1 and B1.2). Every field is
+ * read from the variant's stored bundle; a block without a source is null with its
+ * reason in `unavailable` (keys camelized at the edge: `series.netEquity`,
+ * `calendarYears`, `drawdownEpisodes`, `periods.benchmarkReturn`, `folds`, …).
+ */
+
+/** The engine's own daily columns on `dates`. Equity lines start from 1 held before the first date; the rest are daily fractions. */
+export type DetailSeries = Readonly<{
+  netEquity: readonly number[] | null
+  grossEquity: readonly number[] | null
+  benchmarkEquity: readonly number[] | null
+  /** 0 or negative: equity over its running peak, minus 1. */
+  drawdown: readonly number[] | null
+  grossExposure: readonly number[] | null
+  netExposure: readonly number[] | null
+  turnover: readonly number[] | null
+  cost: readonly number[] | null
+}>
+
+/** A month or a year compounded from the stored equity. Returns in percent, costs in points. */
+type DetailPeriod = Readonly<{
+  netReturn: number
+  benchmarkReturn: number | null
+  excessPoints: number | null
+  days: number
+  firstDate: string
+  lastDate: string
+}>
+export type DetailMonth = DetailPeriod & Readonly<{ month: string }>
+export type DetailYear = DetailPeriod & Readonly<{ year: number; grossReturn: number | null; costPoints: number | null; costDragPoints: number | null }>
+
+/** From a peak of the net equity to the first day back at it. Depth in percent, lengths in trading days. */
+export type DetailEpisode = Readonly<{
+  peakDate: string
+  troughDate: string
+  recoveryDate: string | null
+  depth: number
+  daysDown: number
+  daysToRecover: number | null
+}>
+
+/** A fact that limits how far the numbers reach: a count out of a total. Never a verdict. */
+export type DetailFinding = Readonly<{
+  code: 'benchmark_days_missing' | 'rows_dropped_before_training' | 'regime_suppressed_rows' | 'regime_reduced_rows'
+  count: number
+  of: number | null
+}>
+
+/* The optional bundle v2 members, as the engines wrote them (null in every v1 bundle). */
+export type DetailFold = Readonly<{ foldIndex: number; trainStart: string; trainEnd: string; testStart: string; testEnd: string; status: string; trainRows: number | null; testRows: number | null }>
+export type DetailFoldMetric = Readonly<{ foldIndex: number | null; split: string | null; entityId: string | null; metricName: string; metricValue: number | null }>
+export type DetailImportance = Readonly<{ foldIndex: number; feature: string; importance: number; source: string }>
+export type DetailTrainingRows = Readonly<{
+  rawRows: number | null
+  rowsAfterFeatureSelection: number | null
+  rowsAfterLabelCreation: number | null
+  rowsAfterLagging: number | null
+  rowsAfterDropna: number | null
+  trainRows: number | null
+  testRows: number | null
+}>
+/** One cost and slippage scenario of the robustness report. Returns and drawdown in percent. */
+export type DetailCostScenario = Readonly<{
+  transactionCostBps: number
+  slippageBps: number
+  totalReturn: number | null
+  annualizedReturn: number | null
+  maxDrawdown: number | null
+  costDragPoints: number | null
+  sharpe: number | null
+  sortino: number | null
+  avgTurnover: number | null
+}>
+export type DetailSignalAction = Readonly<{ column: string; value: string | null; rows: number }>
+
+export type VariantDetail = Readonly<{
+  id: string
+  thesisId: string
+  variantId: string
+  status: 'completed' | 'expired'
+  values: VariantValues | null
+  returnBasis: ReturnBasis | null
+  matchesLabelBasis: boolean | null
+  benchmarkSymbol: string | null
+  dates: readonly string[] | null
+  series: DetailSeries | null
+  monthly: readonly DetailMonth[] | null
+  calendarYears: readonly DetailYear[] | null
+  /** The ten deepest, deepest first; `drawdownEpisodeCount` says how many there were. */
+  drawdownEpisodes: readonly DetailEpisode[] | null
+  drawdownEpisodeCount: number | null
+  findings: readonly DetailFinding[]
+  folds: readonly DetailFold[] | null
+  foldMetrics: readonly DetailFoldMetric[] | null
+  importance: readonly DetailImportance[] | null
+  trainingRows: DetailTrainingRows | null
+  costGrid: readonly DetailCostScenario[] | null
+  signalActions: readonly DetailSignalAction[] | null
+  unavailable: Readonly<Record<string, string>>
+}>
+
 /* ---------- panels ---------- */
 
 export type PanelRule = 'agree' | 'spec' | 'blend'

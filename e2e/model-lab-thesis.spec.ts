@@ -175,33 +175,41 @@ test('a single run opens at the same kind of address, with its path back to the 
   await page.getByRole('region', { name: 'Latest run' }).getByRole('link', { name: 'Open run' }).click()
   await expect(page).toHaveURL(/\/lab\/runs\/[0-9a-f-]{36}$/)
   await expect(page.locator('[data-run-kind]')).toContainText('Single run')
-  // One variant is not a set: its outcome and cost, no strip, no neighbours, no median.
-  await expect(page.locator('[data-single-run]')).toBeVisible()
+  // One variant is not a set: no strip, no neighbours, no median; its eight blocks in fixed order.
   await expect(page.locator('[data-variant-strip]')).toHaveCount(0)
+  expect(await page.locator('[data-run-block]').evaluateAll((els) => els.map((e) => e.getAttribute('data-run-block')))).toEqual(['claim', 'outcome', 'sure', 'when', 'why', 'trade', 'data', 'receipt'])
   await expect(page.getByRole('heading', { name: /^Run of [A-Z][a-z]{2} \d{1,2}/, level: 1 })).toBeVisible()
-  await expect(page.locator('[data-run-index]')).toContainText(/run \d+ of \d+ on this thesis/)
+  await expect(page.locator('[data-ledger]')).toContainText(/\d+ of \d+ on this thesis/)
+  // The same five headline figures as the thesis's latest run, the chart on one time axis.
+  await expect(page.locator('[data-headline] dt')).toHaveCount(8)
+  await expect(page.locator('[data-headline] dt').nth(3)).toContainText('Worst fall')
+  await expect(page.locator('[data-run-timeline] [data-underwater]')).toHaveCount(1)
+  await expect(page.locator('[data-run-timeline] [data-exposure]')).toHaveCount(1)
   const path = page.getByRole('navigation', { name: 'Path' })
   await expect(path.getByRole('link', { name: /Quiet, low-volatility/ })).toHaveAttribute('href', /^\/lab\/theses\//)
   await expect(page.getByRole('navigation', { name: 'Model Lab' })).toHaveCount(0)
-  // A single run's outcome reads the depth: the switch is in its header, without Full for a reader.
-  const detail = page.getByRole('region', { name: 'Outcome' }).getByRole('radiogroup', { name: 'Detail' })
+  // Depth changes every block, so the one switch heads the page, without Full for a reader.
+  const detail = page.getByRole('radiogroup', { name: 'Detail' })
+  await expect(detail).toHaveCount(1)
   await expect(detail.getByRole('radio')).toHaveText(['Guided', 'Advanced'])
 })
 
-test('an admin opens How it was calculated from the switch in its own header, and has Full on a single run', async ({ page }) => {
+test('an admin has one detail switch on a thesis; Full opens How it was calculated, and a single run at Full', async ({ page }) => {
   await preview(page, 'role=admin', 'advanced')
   await openThesis(page, /Quiet, low-volatility/)
-  const lineage = page.getByRole('region', { name: 'How it was calculated' })
-  await expect(lineage.getByText('Details show at Full.')).toBeVisible()
-  const detail = lineage.getByRole('radiogroup', { name: 'Detail' })
+  // One switch per page: the latest run's. How it was calculated shows at Full only.
+  await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(1)
+  await expect(page.getByRole('region', { name: 'How it was calculated' })).toHaveCount(0)
+  const detail = page.getByRole('region', { name: 'Latest run' }).getByRole('radiogroup', { name: 'Detail' })
   await expect(detail.getByRole('radio')).toHaveText(['Guided', 'Advanced', 'Full'])
   await detail.getByRole('radio', { name: 'Full' }).click()
-  await expect(lineage.getByText('Details show at Full.')).toHaveCount(0)
-  await expect(lineage.getByRole('heading', { name: 'Provenance' })).toBeVisible()
+  const lineage = page.getByRole('region', { name: 'How it was calculated' })
+  await expect(lineage).toBeVisible()
+  await expect(lineage.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
   // The tab row has a choice for an admin.
   await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Theses', 'Review'])
   await page.getByRole('region', { name: 'Latest run' }).getByRole('link', { name: 'Open run' }).click()
-  await expect(page.getByRole('region', { name: 'Outcome' }).getByRole('radiogroup', { name: 'Detail' }).getByRole('radio', { name: 'Full' })).toBeChecked()
+  await expect(page.getByRole('radiogroup', { name: 'Detail' }).getByRole('radio', { name: 'Full' })).toBeChecked()
 })
 
 test('an admin at Full on a thesis with no lineage reads the missing-value mark, and the switch stays', async ({ page }) => {
@@ -221,7 +229,7 @@ test('at 320 px an admin\'s detail switch stays inside its block', async ({ page
   await page.setViewportSize({ width: 320, height: 640 })
   await preview(page, 'role=admin', 'advanced')
   await openThesis(page, /Quiet, low-volatility/)
-  for (const name of ['Latest run', 'How it was calculated']) {
+  for (const name of ['Latest run']) {
     const region = page.getByRole('region', { name })
     const group = (await region.getByRole('radiogroup', { name: 'Detail' }).boundingBox())!
     const box = (await region.boundingBox())!
