@@ -568,6 +568,119 @@ export type DetailCostScenario = Readonly<{
 export type DetailSignalAction = Readonly<{ column: string; value: string | null; rows: number }>
 
 /*
+ * Phase 4 ("try to break it") members of the variant detail. All optional: an older
+ * backend omits them and the page reads as before. Every value set the backend declares
+ * closed (a `Literal`) is closed here too, with the same members; only the backend's open
+ * text (audit reasons, decision policy, time zone, config paths) stays a string. A value
+ * outside a closed set, or a shape that does not fit, makes that one member null with
+ * `detail_part_unreadable`, never the whole page (`results.ts`).
+ */
+
+/* The closed sets, as finance-backend declares them (`app/model_lab_timing.py`, `app/model_lab_detail.py`). */
+export const TIMING_AT = ['close', 'open', 'decision'] as const
+export const TIMING_ROLES = ['feature', 'context'] as const
+export const EXECUTION_MODES = ['signal_close', 'next_close', 'next_open'] as const
+export const ROW_FILTERS = ['feature_selection', 'incomplete_rows', 'test_windows'] as const
+export const ROW_FILTER_REASONS = ['entity_not_in_run', 'missing_feature_label_or_lag', 'not_in_a_completed_test_window'] as const
+export const ROW_FILTER_UNAVAILABLE = ['not_recorded', 'counts_inconsistent'] as const
+export const AUDIT_TESTS = ['permutation', 'shuffled_labels', 'label_shift', 'input_delay', 'planted_future_input'] as const
+export const AUDIT_METRICS = ['roc_auc', 'spearman'] as const
+export const AUDIT_STATUSES = ['ok', 'not_available'] as const
+
+export type TimingAt = (typeof TIMING_AT)[number]
+export type TimingRole = (typeof TIMING_ROLES)[number]
+export type ExecutionMode = (typeof EXECUTION_MODES)[number]
+export type RowFilterCode = (typeof ROW_FILTERS)[number]
+export type RowFilterReason = (typeof ROW_FILTER_REASONS)[number]
+export type RowFilterUnavailable = (typeof ROW_FILTER_UNAVAILABLE)[number]
+export type AuditTestCode = (typeof AUDIT_TESTS)[number]
+export type AuditMetric = (typeof AUDIT_METRICS)[number]
+export type AuditStatus = (typeof AUDIT_STATUSES)[number]
+
+/** A session counted on the entity's own rows from the measured row (0), and when in that session. */
+export type TimingStop = Readonly<{ session: number; at: TimingAt; source: string }>
+
+/** One input's measured → published → used → traded (finance-backend #149, `timing.inputs`). */
+export type TimingInput = Readonly<{
+  name: string
+  /** An input that is both is served once as `feature`. */
+  role: TimingRole
+  /** A convention (the row's own close), not a stored fact. */
+  measured: TimingStop | null
+  /** Always null today: the worker does not export when an input was published. */
+  published: TimingStop | null
+  used: TimingStop | null
+  traded: TimingStop | null
+  unavailable: Readonly<Record<string, string>>
+}>
+
+/** The timing contract the variant ran under, as data (finance-backend #149). */
+export type DetailTiming = Readonly<{
+  version: 1
+  featureLagSessions: number | null
+  executionMode: ExecutionMode | null
+  signalToReturnLagSessions: number | null
+  labelHorizonSessions: number | null
+  decisionTimePolicy: string | null
+  decisionTimezone: string | null
+  strictAvailability: boolean | null
+  failClosedMissingTimestamp: boolean | null
+  inputs: readonly TimingInput[] | null
+  /** Each fact's config path. Not shown: it names the platform's storage. */
+  sources: Readonly<Record<string, string>>
+  unavailable: Readonly<Record<string, string>>
+}>
+
+/** Rows in and out of one filter before scoring (finance-backend #149, `rows_by_filter`). */
+export type DetailRowFilter = Readonly<{
+  filter: RowFilterCode
+  rowsIn: number | null
+  rowsOut: number | null
+  dropped: number | null
+  reason: RowFilterReason
+  /** Set when the counts cannot be shown. */
+  unavailable: RowFilterUnavailable | null
+}>
+
+/** The null distribution one audit test drew, with its seed on the row. */
+export type AuditNull = Readonly<{
+  mean: number
+  std: number | null
+  quantiles: Readonly<{ q01: number; q05: number; q50: number; q95: number; q99: number }> | null
+  draws: readonly number[] | null
+}>
+
+/** One test that tried to break the result (finance-backend #152). Data, not a check: no state yet (B2.5). */
+export type AuditTest = Readonly<{
+  test: AuditTestCode
+  shiftDays: number | null
+  nRows: number | null
+  nFolds: number | null
+  nDraws: number | null
+  seed: number | null
+  /** `roc_auc` (chance 0.5) or `spearman` (chance 0). */
+  metric: AuditMetric | null
+  observed: number | null
+  baseline: number | null
+  chance: number | null
+  pValue: number | null
+  /** (observed − chance) / (baseline − chance), on `input_delay` rows only. */
+  skillRetained: number | null
+  null: AuditNull | null
+  caught: boolean | null
+  status: AuditStatus
+  /** Open text on the backend: known codes get words, others are shown as written. */
+  reason: string | null
+  unavailable: Readonly<Record<string, string>>
+}>
+
+export type LeakageAudit = Readonly<{
+  version: number
+  counts: Readonly<{ tests: number; evaluated: number; notAvailable: number }>
+  tests: readonly AuditTest[]
+}>
+
+/*
  * The prediction block (finance-backend #153, `app/model_lab_prediction.py`, version 1):
  * computed at read time from what the bundle stores, nothing re-estimated. A missing
  * part is null with its reason under `unavailable["prediction.<part>"]`, never 0.
@@ -623,6 +736,12 @@ export type VariantDetail = Readonly<{
   trainingRows: DetailTrainingRows | null
   costGrid: readonly DetailCostScenario[] | null
   signalActions: readonly DetailSignalAction[] | null
+  /** Absent from a backend before finance-backend #149; null with its reason in `unavailable.timing`. */
+  timing?: DetailTiming | null
+  /** Absent before finance-backend #149; null with `unavailable.rowsByFilter`. */
+  rowsByFilter?: readonly DetailRowFilter[] | null
+  /** Absent before finance-backend #152; null with `unavailable.leakageAudit` (`not_requested` until thorough runs ask for it). */
+  leakageAudit?: LeakageAudit | null
   /** Absent from a backend older than #153; null with `unavailable.prediction` when the bundle has no daily series. */
   prediction?: DetailPrediction | null
   unavailable: Readonly<Record<string, string>>

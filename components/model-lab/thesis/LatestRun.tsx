@@ -206,11 +206,11 @@ export function Contributions({ rows }: { rows: readonly EvidenceContribution[] 
                   <i
                     aria-hidden="true"
                     className="absolute inset-y-0 block rounded-[1px]"
-                    style={{ [share >= 0 ? 'left' : 'right']: '50%', width: `${width}%`, background: share >= 0 ? 'var(--up)' : 'var(--down)' }}
+                    style={{ [share >= 0 ? 'left' : 'right']: '50%', width: `${width}%`, background: share >= 0 ? 'var(--text)' : 'var(--down)' }}
                   />
                 </span>
               )}
-              <span className={cn('text-right font-mono text-caption tabular-nums', c.contributionPoints > 0 ? 'text-[var(--up-ink,var(--up))]' : c.contributionPoints < 0 ? 'text-[var(--down)]' : 'text-content-primary')}>
+              <span className={cn('text-right font-mono text-caption tabular-nums', c.contributionPoints < 0 ? 'text-[var(--down)]' : 'text-content-primary')}>
                 {signed(c.contributionPoints, 2)}
               </span>
               <span className="col-start-2 flex items-center gap-2 sm:col-start-auto">
