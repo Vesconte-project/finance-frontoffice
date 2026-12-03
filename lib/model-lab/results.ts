@@ -203,6 +203,28 @@ const importance = (row: unknown) => isRecord(row) && isCount(row.foldIndex) && 
 const scenario = (row: unknown) => isRecord(row) && isNumber(row.transactionCostBps) && isNumber(row.slippageBps)
   && ['totalReturn', 'annualizedReturn', 'maxDrawdown', 'costDragPoints', 'sharpe', 'sortino', 'avgTurnover'].every((k) => numOrNull(row[k]))
 const action = (row: unknown) => isRecord(row) && isText(row.column) && textOrNull(row.value) && isCount(row.rows)
+const unit = (x: unknown) => isNumber(x) && x >= 0 && x <= 1
+const unitOrNull = (x: unknown) => x === null || unit(x)
+const pair = (row: unknown) => isRecord(row) && isText(row.metricName) && numOrNull(row.inSample) && numOrNull(row.outOfSample) && numOrNull(row.gap)
+  // The gap exists exactly when both sides do.
+  && (row.gap === null) === (row.inSample === null || row.outOfSample === null)
+const predictionFold = (row: unknown) => fold(row) && isRecord(row) && unitOrNull(row.baseRateInSample) && unitOrNull(row.baseRateOutOfSample) && listOf(row.metrics, pair)
+const importanceRange = (row: unknown) => isRecord(row) && isText(row.feature) && isText(row.source) && isCount(row.foldsReported) && row.foldsReported > 0
+  && isNumber(row.median) && isNumber(row.min) && isNumber(row.max) && row.min <= row.median && row.median <= row.max && countOrNull(row.signKeptFolds)
+const bin = (row: unknown) => isRecord(row) && unit(row.lower) && unit(row.upper) && isCount(row.count) && unitOrNull(row.meanPredicted) && unitOrNull(row.observedFrequency)
+  // An empty bin has no means; a filled one has both.
+  && (row.count === 0) === (row.meanPredicted === null) && (row.meanPredicted === null) === (row.observedFrequency === null)
+const reliability = (r: unknown) => isRecord(r) && listOf(r.bins, bin) && isCount(r.count) && isCount(r.skippedRows) && isCount(r.folds) && unit(r.baseRate)
+
+/** The prediction block, version 1. Absent (an older backend) is allowed; another version is not. */
+function checkPrediction(value: unknown): void {
+  if (value === undefined || value === null) return
+  if (!isRecord(value) || value.version !== 1) fail()
+  orNull(value.folds, (v) => listOf(v, predictionFold))
+  orNull(value.importanceRanges, (v) => listOf(v, importanceRange))
+  orNull(value.importanceFolds, isCount)
+  orNull(value.reliability, reliability)
+}
 const trainingRows = (row: unknown) => isRecord(row) && Object.values(row).every(countOrNull)
 
 /**
@@ -234,6 +256,7 @@ export function parseVariantDetail(value: unknown): VariantDetail {
   orNull(value.trainingRows, trainingRows)
   orNull(value.costGrid, (v) => listOf(v, scenario))
   orNull(value.signalActions, (v) => listOf(v, action))
+  checkPrediction(value.prediction)
   checkReasons(value.unavailable)
   return value as unknown as VariantDetail
 }
@@ -315,6 +338,18 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   one_trial_null: { word: MISSING_REASON.notCalculated, detail: 'One trial: chance has nothing to pick from.' },
   trial_sharpe_variance_unavailable: { word: MISSING_REASON.notCalculated, detail: 'Needs two earlier trials with a Sharpe.' },
   no_kept_variant: { word: MISSING_REASON.notCalculated, detail: 'No variant of this set has been kept.' },
+  // The prediction block (finance-backend #153, app/model_lab_prediction.py).
+  prediction_not_served: { word: MISSING_REASON.notReported, detail: 'Not served for this run yet.' },
+  bundle_v1: { word: MISSING_REASON.notRecorded, detail: 'Runs before the fuller export keep no folds.' },
+  no_folds: { word: MISSING_REASON.notRecorded, detail: 'The engine recorded no folds.' },
+  no_importance: { word: MISSING_REASON.notRecorded, detail: 'The engine recorded no input weights.' },
+  importance_sources_differ: { word: MISSING_REASON.notCalculated, detail: 'Folds measured weight in different ways.' },
+  importance_unsigned: { word: MISSING_REASON.notRecorded, detail: 'Weights are sizes only; their direction was not kept.' },
+  oof_predictions_not_exported: { word: MISSING_REASON.notRecorded, detail: 'No out-of-sample predictions were kept.' },
+  probabilities_not_reported: { word: MISSING_REASON.notReported, detail: 'The model gave no probabilities.' },
+  not_binary: { word: MISSING_REASON.notCalculated, detail: 'The target is not up or down.' },
+  several_model_roles: { word: MISSING_REASON.notCalculated, detail: 'Predictions from more than one model.' },
+  predictions_too_large: { word: MISSING_REASON.notCalculated, detail: 'Too many predictions to read here.' },
   deflated_sharpe_variance_undefined: { word: MISSING_REASON.notCalculated, detail: 'The daily returns give no spread to test.' },
 }
 
