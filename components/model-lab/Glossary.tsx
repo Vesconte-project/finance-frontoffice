@@ -5,7 +5,7 @@ export const GLOSSARY: readonly (readonly [string, string])[] = [
   ['Variant', 'One combination of settings inside a run.'],
   ['Worst fall', 'The biggest drop from a high point to the next low, over the run.'],
   ['Points, added daily', 'Each day’s gain or loss from the stock after costs, added up without compounding. They do not sum to the return after costs.'],
-  ['Prices up to', 'The last price the run read. Its period ends earlier: each day needs its full horizon of later prices to be scored.'],
+  ['Prices up to', 'The last price the run read. The period tested can end earlier: a day is scored only once its horizon of later prices exists.'],
   ['Points ahead', 'How many percentage points more, or less, than the benchmark it finished.'],
   ['Sharpe', 'Return for each unit of ups and downs. Higher means a smoother ride for the same gain.'],
   ['Gaining days', 'The share of held position-days that added to the result. It does not measure model accuracy.'],

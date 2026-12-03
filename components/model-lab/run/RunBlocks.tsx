@@ -79,6 +79,16 @@ function Part({ name, absent, children, note }: { name: React.ReactNode; absent?
   )
 }
 
+/** Parts of the frame no engine builds yet: one quiet line per block, not a mark per part (one mark is for one run's value). */
+function NotBuilt({ names }: { names: readonly string[] }) {
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-content-muted" data-not-built="">
+      <MissingValue variant="label" reason={reasonWord('not_built')} subject={names.join(', ')} />
+      <span>{names.join(' · ')}</span>
+    </p>
+  )
+}
+
 function Stat({ label, value, reason, lead = false }: { label: React.ReactNode; value: string | null; reason?: string; lead?: boolean }) {
   return (
     <div className="min-w-0">
@@ -119,7 +129,7 @@ function setting(values: Variant['values'], id: string): string | null {
 
 export default function RunBlocks({ results, variant: v, detail, evidence, ledger, depth }: Props) {
   const d = detail.ok && detail.data.status === 'completed' ? detail.data : null
-  const why = (key: string): string | null => (detail.ok ? (d ? d.unavailable[key] ?? null : 'test_purged') : 'not_recorded')
+  const why = (key: string): string | null => (detail.ok ? (d ? d.unavailable[key] ?? null : 'test_purged') : 'detail_unread')
   const ev = evidence?.performance ?? null
   const benchmark = v.benchmarkSymbol ?? 'Benchmark'
   const dates = d?.dates ?? v.dates ?? results.dates ?? []
@@ -134,10 +144,10 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
 
   const series = d?.series ?? null
   const lines: TimelineLine[] = []
-  if (series?.netEquity ?? v.series) lines.push({ name: 'After costs', series: (series?.netEquity ?? v.series)!, color: 'var(--text)', width: 2.2 })
-  if (series?.grossEquity) lines.push({ name: 'Before costs', series: series.grossEquity, color: 'var(--text-muted)', dash: '1.5 2.5', width: 1.4 })
+  if (series?.netEquity ?? v.series) lines.push({ name: 'After costs', series: (series?.netEquity ?? v.series)!, color: 'var(--text)', width: 2.2, end: pct(v.netReturn) ?? undefined })
+  if (series?.grossEquity) lines.push({ name: 'Before costs', series: series.grossEquity, color: 'var(--text-muted)', dash: '1.5 2.5', width: 1.4, end: pct(v.grossReturn) ?? undefined })
   const benchLine = series?.benchmarkEquity ?? v.benchmarkSeries ?? results.benchmarkSeries
-  if (benchLine) lines.push({ name: benchmark, series: benchLine, color: 'var(--text-muted)', dash: '5 3', width: 1.6 })
+  if (benchLine) lines.push({ name: benchmark, series: benchLine, color: 'var(--text-muted)', dash: '5 3', width: 1.6, end: pct(benchmarkReturn) ?? undefined })
 
   const contributions = evidence?.contributions ?? []
   const cost = typeof v.values.cost === 'number' ? v.values.cost : null
@@ -155,9 +165,13 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
           <Fact label="Period used">{range ? <span className="font-mono text-[13px]">{range}</span> : <MissingValue variant="label" reason={reasonWord(v.unavailable.dates ?? 'not_recorded')} subject="Period used" />}</Fact>
           <Fact label="Compared with"><span className="font-mono text-[13px]">{v.benchmarkSymbol ?? <MissingValue variant="label" reason={reasonWord(v.unavailable.benchmarkSeries)} subject="Benchmark" />}</span></Fact>
           <Fact label={<Term term="Price return">Return measured</Term>}>{basisLabel(v.returnBasis)}</Fact>
-          <Fact label="Costs">{cost === null && slip === null ? <MissingValue variant="label" reason={MISSING_REASON.notRecorded} subject="Costs" /> : <span className="font-mono text-[13px]">{cost ?? 0} + {slip ?? 0} bps</span>}</Fact>
+          <Fact label="Costs + slippage">
+            <span className="inline-flex items-center gap-1 font-mono text-[13px]">
+              {cost ?? <MissingValue reason={MISSING_REASON.notRecorded} subject="Costs" />} + {slip ?? <MissingValue reason={MISSING_REASON.notRecorded} subject="Slippage" />} bps
+            </span>
+          </Fact>
           <Fact label="Trades at">{exec ?? <MissingValue variant="label" reason={MISSING_REASON.notRecorded} subject="Trades at" />}</Fact>
-          {horizon ? <Fact label="Horizon">{horizon}</Fact> : null}
+          <Fact label="Horizon">{horizon ?? <MissingValue variant="label" reason={MISSING_REASON.notRecorded} subject="Horizon" />}</Fact>
           <Fact label={<Term term="Prices up to">Prices up to</Term>}>{cutoff ? <span className="font-mono text-[13px]">{cutoff}</span> : <MissingValue variant="label" reason={reasonWord('latest_run_only')} detail={reasonText('latest_run_only')} subject="Prices up to" />}</Fact>
           <Fact label="Stocks used">
             {evidence?.coverage ? (
@@ -195,7 +209,7 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
       </Block>
 
       {/* 2 */}
-      <Block id="outcome" n={2} title={BLOCKS[1][1]} aside={range ? `${range} · vs ${benchmark}` : null}>
+      <Block id="outcome" n={2} title={BLOCKS[1][1]}>
         <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:flex sm:flex-wrap sm:gap-x-10" data-headline="">
           <Stat label={<Term term="Return after costs">Return after costs</Term>} value={pct(v.netReturn)} reason={v.unavailable.netReturn} lead />
           <Stat label={<Term term="Benchmark">{benchmark}</Term>} value={pct(benchmarkReturn)} reason={benchmarkWhy} />
@@ -224,10 +238,10 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
         )}
         <div className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
           {series?.grossEquity ? null : <Part name="Before costs line" absent={why('series.grossEquity') ?? 'not_recorded'} />}
-          {series?.drawdown ? null : <Part name="Fall below its last high" absent={why('series.drawdown') ?? 'not_recorded'} />}
+          {series?.drawdown ? null : <Part name="Below its last high" absent={why('series.drawdown') ?? 'not_recorded'} />}
           {series?.grossExposure ? null : <Part name="Share invested" absent={why('series.grossExposure') ?? 'not_recorded'} />}
-          <Part name={`${benchmark} at the same share invested`} absent="not_built" />
         </div>
+        <NotBuilt names={[`${benchmark} at the same share invested`]} />
       </Block>
 
       {/* 3 */}
@@ -238,19 +252,16 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
           </Fact>
           <Fact label="Variants tried in it"><span className="font-mono text-[13px]">{results.variants.length}</span></Fact>
           <Fact label="Hold-out">
-            <MissingValue variant="label" reason={results.holdOut.applied ? MISSING_REASON.notKnown : reasonWord(results.holdOut.reason)} detail="No dates were kept aside." subject="Hold-out" />
+            <MissingValue variant="label" reason={results.holdOut.applied ? MISSING_REASON.notKnown : reasonWord(results.holdOut.reason)} detail={results.holdOut.applied ? null : 'No dates were kept aside.'} subject="Hold-out" />
           </Fact>
         </dl>
-        <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
-          <Part name="Range of the return" absent="not_built" />
-          <Part name="Best of the variants by chance" absent="not_built" />
-        </div>
+        <NotBuilt names={['range of the return', 'best of the variants by chance']} />
         {d?.folds ? (
-          <Part name="Training against test, per fold">
+          <Part name="In and out of sample, per fold">
             <FoldPairs folds={d.folds} metrics={d.foldMetrics} />
           </Part>
         ) : (
-          <Part name="Training against test, per fold" absent={why('folds') ?? 'not_recorded'} />
+          <Part name="In and out of sample, per fold" absent={why('folds') ?? 'not_recorded'} />
         )}
         {depth === 'lab' && d?.folds ? (
           <Part name="Folds">
@@ -263,7 +274,7 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
                       <td className="py-1">{f.foldIndex + 1}</td>
                       <td>{formatDayRange(f.trainStart, f.trainEnd)}</td>
                       <td>{formatDayRange(f.testStart, f.testEnd)}</td>
-                      <td className="text-right">{f.trainRows ?? <MissingValue reason={MISSING_REASON.notRecorded} subject="Training rows" />} / {f.testRows ?? <MissingValue reason={MISSING_REASON.notRecorded} subject="Test rows" />}</td>
+                      <td className="pr-4 text-right">{f.trainRows ?? <MissingValue reason={MISSING_REASON.notRecorded} subject="Training rows" />} / {f.testRows ?? <MissingValue reason={MISSING_REASON.notRecorded} subject="Test rows" />}</td>
                       <td>{f.status}</td>
                     </tr>
                   ))}
@@ -301,7 +312,7 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
             <Part name="Deepest falls" absent={why('drawdownEpisodes') ?? 'not_recorded'} />
           )
         ) : null}
-        <Part name="Market conditions" absent="not_built" />
+        <NotBuilt names={['market conditions']} />
       </Block>
 
       {/* 5 */}
@@ -314,7 +325,7 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
         ) : (
           <Part name="Inputs the model leaned on" absent={why('importance') ?? 'not_recorded'} />
         )}
-        <Part name="Predicted against what happened" absent="not_built" />
+        <NotBuilt names={['predicted against what happened']} />
       </Block>
 
       {/* 6 */}
@@ -335,9 +346,9 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
             ) : (
               <Part name="Return at other costs" absent={why('costGrid') ?? 'not_recorded'} />
             )}
-            <Part name="One day late" absent="not_built" />
           </>
         ) : null}
+        <NotBuilt names={['one day late']} />
       </Block>
 
       {/* 7 */}
@@ -353,10 +364,7 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
             {d?.signalActions ? <Part name="Signals by rule"><SignalActions rows={d.signalActions} /></Part> : <Part name="Signals by rule" absent={why('signalActions') ?? 'not_recorded'} />}
           </div>
         ) : null}
-        <div className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
-          <Part name="Stocks with data each day" absent="not_built" />
-          <Part name="Delisted or suspended names" absent="not_built" />
-        </div>
+        <NotBuilt names={['stocks with data each day', 'delisted or suspended names']} />
       </Block>
 
       {/* 8 */}
@@ -367,10 +375,8 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
             {evidence?.snapshot ? <span className="font-mono text-[13px]" title={evidence.snapshot.datasetSha256}>{depth === 'lab' ? evidence.snapshot.datasetSha256 : evidence.snapshot.datasetSha256.slice(0, 12)}</span> : <MissingValue variant="label" reason={reasonWord('latest_run_only')} detail={reasonText('latest_run_only')} subject="Data snapshot" />}
           </Fact>
           <Fact label="Variant"><span className="font-mono text-[13px]">{v.id}</span></Fact>
-          <Fact label="Settings hash"><MissingValue variant="label" reason={reasonWord('not_built')} subject="Settings hash" /></Fact>
-          <Fact label="Engine versions"><MissingValue variant="label" reason={reasonWord('not_built')} subject="Engine versions" /></Fact>
-          <Fact label="Steps behind it"><MissingValue variant="label" reason={reasonWord('not_built')} subject="Steps behind it" /></Fact>
         </dl>
+        <NotBuilt names={['settings hash', 'engine versions', 'steps behind it']} />
       </Block>
     </div>
   )

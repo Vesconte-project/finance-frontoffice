@@ -4,7 +4,8 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { growthText } from '../EquityChart'
 import { formatFullDay, formatMonthYearTick } from '@/lib/format-date'
 
-export type TimelineLine = Readonly<{ name: string; series: readonly number[]; color: string; dash?: string; width?: number }>
+/** `end`: the served total for the line's end label, so the chart and the headline read one figure. */
+export type TimelineLine = Readonly<{ name: string; series: readonly number[]; color: string; dash?: string; width?: number; end?: string }>
 
 type Props = Readonly<{
   dates: readonly string[]
@@ -76,7 +77,7 @@ export default function RunTimeline({ dates, lines, drawdown, exposure, label }:
   const ddStep = niceStep(Math.abs(deepest) * 100) / 100
   const ddFloor = -Math.ceil(Math.abs(deepest) / ddStep) * ddStep
   const L = Math.max(52, Math.max(...grid.map((v) => growthText(v).length), pctText(ddFloor, 0).length) * 7 + 12)
-  const R = Math.max(narrow ? 64 : 80, Math.max(...lines.map((l) => growthText(l.series[n - 1]).length)) * 7 + 24)
+  const R = Math.max(narrow ? 64 : 80, Math.max(...lines.map((l) => (l.end ?? growthText(l.series[n - 1])).length)) * 7 + 24)
   const x = (i: number) => L + (n > 1 ? i / (n - 1) : 0.5) * (width - L - R)
   const y = (v: number) => T + (1 - (v - min) / (max - min)) * EQ
   const uwTop = T + EQ + GAP
@@ -127,7 +128,7 @@ export default function RunTimeline({ dates, lines, drawdown, exposure, label }:
         ))}
         {drawdown ? (
           <li className="inline-flex items-center gap-2">
-            <svg width="14" height="12" aria-hidden="true" className="shrink-0"><rect x="0" y="2" width="14" height="8" fill="var(--down)" fillOpacity="0.16" stroke="var(--down)" strokeWidth="1" /></svg>
+            <svg width="14" height="12" aria-hidden="true" className="shrink-0"><rect x="0" y="2" width="14" height="8" fill="var(--text-muted)" fillOpacity="0.12" stroke="var(--down)" strokeWidth="1" /></svg>
             Below its last high
           </li>
         ) : null}
@@ -168,7 +169,7 @@ export default function RunTimeline({ dates, lines, drawdown, exposure, label }:
                 <circle cx={x(n - 1)} cy={y(end)} r="3" fill={l.color} stroke="var(--surface)" strokeWidth="1.5" />
                 {Math.abs(at - y(end)) > 2 ? <line x1={x(n - 1) + 4} y1={y(end)} x2={width - R + 6} y2={at} stroke={l.color} strokeWidth="1" /> : null}
                 <line x1={width - R + 6} x2={width - R + 18} y1={at} y2={at} stroke={l.color} strokeWidth="2" strokeDasharray={l.dash} />
-                <text x={width - R + 22} y={at + 4} className="fill-[var(--text)] font-mono text-[11px]">{growthText(end)}</text>
+                <text x={width - R + 22} y={at + 4} className="fill-[var(--text)] font-mono text-[11px]">{l.end ?? growthText(end)}</text>
               </g>
             )
           })}
@@ -179,7 +180,7 @@ export default function RunTimeline({ dates, lines, drawdown, exposure, label }:
               <line x1={L} x2={width - R} y1={yUw(ddFloor)} y2={yUw(ddFloor)} stroke="var(--line-soft, var(--line))" />
               <text x={L - 6} y={uwTop + 4} textAnchor="end" className="fill-[var(--text-muted)] font-mono text-[11px]">0%</text>
               <text x={L - 6} y={yUw(ddFloor) + 4} textAnchor="end" className="fill-[var(--text-muted)] font-mono text-[11px]">{pctText(ddFloor, 0)}</text>
-              <path d={area(drawdown, yUw, uwTop)} fill="var(--down)" fillOpacity="0.16" stroke="none" />
+              <path d={area(drawdown, yUw, uwTop)} fill="var(--text-muted)" fillOpacity="0.12" stroke="none" />
               <path d={path(drawdown, yUw)} fill="none" stroke="var(--down)" strokeWidth="1" />
               {worst >= 0 ? (
                 <g>
@@ -222,7 +223,7 @@ export default function RunTimeline({ dates, lines, drawdown, exposure, label }:
               </div>
             ))}
             {drawdown ? (
-              <div className="flex justify-between gap-4 tabular-nums"><span>Below last high</span><span className="font-mono">{pctText(drawdown[hover])}</span></div>
+              <div className="flex justify-between gap-4 tabular-nums"><span>Below its last high</span><span className="font-mono">{pctText(drawdown[hover])}</span></div>
             ) : null}
             {exposure ? (
               <div className="flex justify-between gap-4 tabular-nums"><span>Invested</span><span className="font-mono">{pctText(exposure[hover], 0)}</span></div>
@@ -231,7 +232,7 @@ export default function RunTimeline({ dates, lines, drawdown, exposure, label }:
         ) : null}
       </div>
       <p id={descId} className="sr-only">
-        {lines.map((l) => `${l.name} ended at ${growthText(l.series[n - 1])}`).join('. ')}.
+        {lines.map((l) => `${l.name} ended at ${l.end ?? growthText(l.series[n - 1])}`).join('. ')}.
         {drawdown && worst >= 0 ? ` Deepest fall below its last high ${pctText(drawdown[worst])} on ${formatFullDay(dates[worst]) ?? ''}.` : ''}
       </p>
     </div>

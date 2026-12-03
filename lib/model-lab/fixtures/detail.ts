@@ -176,8 +176,10 @@ export function variantDetailOf(results: TestResults, v: Variant, opts: { v2: bo
   if (!bench) unavailable['series.benchmarkEquity'] = v.unavailable.benchmarkSeries ?? 'not_recorded'
   const exposure = exposureOf(seed, net.length)
   const turnover = exposure.map((x, i) => round(Math.abs(x - (i ? exposure[i - 1] : 0)), 4))
-  const bps = (Number(v.values.cost ?? 5) + Number(v.values.slip ?? 2)) / 10_000
-  const cost = turnover.map((t) => round(t * bps, 6))
+  // Daily costs sized so the before-costs line ends at the variant's served total, as in a real bundle.
+  const drag = ((v.grossReturn ?? v.netReturn ?? 0) - (v.netReturn ?? 0)) / 100
+  const traded = Math.max(1e-9, turnover.reduce((a, b) => a + b, 0))
+  const cost = turnover.map((t) => (t * drag) / traded)
   const netDaily = net.map((x, i) => x / (i ? net[i - 1] : 1) - 1)
   const grossDaily = netDaily.map((x, i) => x + cost[i])
   let level = 1
@@ -210,7 +212,7 @@ export function variantDetailOf(results: TestResults, v: Variant, opts: { v2: bo
   let members: ReturnType<typeof v2Members> | typeof noV2 = noV2
   if (opts.v2) {
     members = v2Members(dates, seed, v.netReturn ?? 0)
-    findings.push({ code: 'rows_dropped_before_training', count: 93, of: dates.length * 3 }, { code: 'regime_suppressed_rows', count: 48, of: dates.length * 3 })
+    findings.push({ code: 'rows_dropped_before_training', count: 93, of: dates.length * 3 }, { code: 'regime_suppressed_rows', count: 48, of: dates.length * 3 }, { code: 'regime_reduced_rows', count: 92, of: dates.length * 3 })
   } else {
     for (const k of OPTIONAL) unavailable[k] = 'not_exported'
   }

@@ -171,6 +171,8 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   daily_gross_unavailable: { word: MISSING_REASON.notRecorded, detail: 'Returns before costs were not kept.' },
   daily_costs_unavailable: { word: MISSING_REASON.notRecorded, detail: 'Daily costs were not kept.' },
   // Read from the thesis's evidence, which covers its latest run only.
+  // The variant detail read failed: nothing is known about what the run stored.
+  detail_unread: { word: MISSING_REASON.notKnown, detail: 'This part of the run did not load.' },
   latest_run_only: { word: MISSING_REASON.notReported, detail: 'Served for the thesis’s latest run only.' },
   test_is_a_set: { word: MISSING_REASON.notCalculated, detail: 'This run was a set of variants; none is picked here.' },
   untested: { word: MISSING_REASON.notTested, detail: 'No run has finished yet.' },

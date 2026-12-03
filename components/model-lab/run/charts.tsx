@@ -1,6 +1,6 @@
 import type { DetailCostScenario, DetailEpisode, DetailFold, DetailFoldMetric, DetailImportance, DetailMonth, DetailSignalAction, DetailTrainingRows, DetailYear } from '@/lib/model-lab/contract'
 import MissingValue from '@/components/ui/MissingValue'
-import { formatDay, formatMonth, formatDayRange } from '@/lib/format-date'
+import { formatFullDay, formatMonth, formatDayRange } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { cn } from '@/lib/utils'
 import { signed } from '../ui'
@@ -104,7 +104,7 @@ export function MonthDots({ months, benchmark }: { months: readonly DetailMonth[
             </div>
           ))}
           {Array.from({ length: count }, (_, k) => (
-            <span key={`t${k}`} className="pt-1 text-center font-mono text-[10px] text-content-muted">{k % 2 === 0 || count <= 8 ? `${signed((first + k) * width, width < 1 ? 1 : 0)}` : ''}</span>
+            <span key={`t${k}`} className="pt-1 text-center font-mono text-[10px] text-content-muted">{k % 2 === 0 || count <= 8 ? `${signed((first + k) * width, width < 1 ? 1 : 0)}%` : ''}</span>
           ))}
         </div>
       </div>
@@ -113,7 +113,7 @@ export function MonthDots({ months, benchmark }: { months: readonly DetailMonth[
         items={[
           [<i key="n" aria-hidden="true" className="inline-block h-2 w-2 rounded-full bg-[var(--text)]" />, 'A month after costs'],
           [<i key="b" aria-hidden="true" className="inline-block h-2 w-2 rounded-full border border-[var(--text-muted)]" />, `A month of ${benchmark}`],
-          [<span key="w" aria-hidden="true" className="font-mono">%</span>, `bins of ${width} pts`],
+          [<span key="w" aria-hidden="true" className="font-mono">%</span>, `bins of ${width}%`],
         ]}
       />
       <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-2 text-caption">
@@ -139,7 +139,7 @@ export function Episodes({ rows, count }: { rows: readonly DetailEpisode[]; coun
       <ul className="divide-y divide-[var(--line-soft,var(--line))]">
         {rows.map((r) => (
           <li key={r.peakDate} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 py-2 sm:grid-cols-[minmax(0,9rem)_minmax(0,1fr)_minmax(0,1.4fr)]">
-            <span className="font-mono text-caption text-content-primary">{formatDay(r.peakDate)}</span>
+            <span className="font-mono text-caption text-content-primary">{formatFullDay(r.peakDate)}</span>
             <span className="flex items-center gap-2 sm:order-none">
               <span aria-hidden="true" className="relative block h-2 flex-1 rounded-[1px] bg-[var(--surface-soft)]">
                 <i className="absolute inset-y-0 right-0 block rounded-[1px] bg-[var(--down)]" style={{ width: `${(Math.abs(r.depth) / deepest) * 100}%` }} />
@@ -187,7 +187,7 @@ export function CostYears({ years }: { years: readonly DetailYear[] }) {
           </li>
         ))}
       </ul>
-      <Legend items={[[OUTLINE_BAR, 'Before costs'], [INK_BAR, 'After costs'], [<span key="p" aria-hidden="true" className="font-mono">pts</span>, 'taken by costs']]} />
+      <Legend items={[[OUTLINE_BAR, 'Before costs'], [INK_BAR, 'After costs'], [<span key="p" aria-hidden="true" className="font-mono">pts</span>, 'cost drag']]} />
     </figure>
   )
 }
@@ -212,8 +212,8 @@ export function FoldPairs({ folds, metrics }: { folds: readonly DetailFold[]; me
     <figure data-fold-pairs="">
       <div aria-hidden="true" className="mb-1 hidden grid-cols-[3.5rem_minmax(0,1fr)_minmax(0,1fr)] gap-x-4 text-caption text-content-muted sm:grid">
         <span>Fold</span>
-        <span>Trained on, then tested on</span>
-        <span>{metric ? `${METRIC_NAMES[metric] ?? metric}, training and test` : 'Score'}</span>
+        <span>In sample, then out of sample</span>
+        <span>{metric ? `${METRIC_NAMES[metric] ?? metric}, in and out of sample` : 'Score'}</span>
       </div>
       <ul className="space-y-2">
         {folds.map((f) => {
@@ -222,7 +222,7 @@ export function FoldPairs({ folds, metrics }: { folds: readonly DetailFold[]; me
           return (
             <li key={f.foldIndex} className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-1 sm:grid-cols-[3.5rem_minmax(0,1fr)_minmax(0,1fr)]">
               <span className="font-mono text-caption text-content-primary">{f.foldIndex + 1}</span>
-              <span className="relative block h-2.5" role="img" aria-label={`Fold ${f.foldIndex + 1}: trained ${formatDayRange(f.trainStart, f.trainEnd)}, tested ${formatDayRange(f.testStart, f.testEnd)}`}>
+              <span className="relative block h-2.5" role="img" aria-label={`Fold ${f.foldIndex + 1}: in sample ${formatDayRange(f.trainStart, f.trainEnd)}, out of sample ${formatDayRange(f.testStart, f.testEnd)}`}>
                 <i aria-hidden="true" className="absolute inset-y-0.5 block rounded-[1px] border border-[var(--text-muted)]" style={{ left: `${at(f.trainStart)}%`, width: `${at(f.trainEnd) - at(f.trainStart)}%` }} />
                 <i aria-hidden="true" className="absolute inset-y-0 block rounded-[1px] bg-[var(--text)]" style={{ left: `${at(f.testStart)}%`, width: `${Math.max(0.8, at(f.testEnd) - at(f.testStart))}%` }} />
               </span>
@@ -231,7 +231,7 @@ export function FoldPairs({ folds, metrics }: { folds: readonly DetailFold[]; me
                   <MissingValue variant="label" reason={MISSING_REASON.notRecorded} subject={`Fold ${f.foldIndex + 1} score`} />
                 ) : (
                   <span className="flex items-center gap-2">
-                    <span className="relative block h-3 flex-1 border-b border-[var(--line-strong)]" role="img" aria-label={`Fold ${f.foldIndex + 1}: ${train.toFixed(3)} in training, ${test.toFixed(3)} in test`}>
+                    <span className="relative block h-3 flex-1 border-b border-[var(--line-strong)]" role="img" aria-label={`Fold ${f.foldIndex + 1}: ${train.toFixed(3)} in sample, ${test.toFixed(3)} out of sample`}>
                       {metric === 'roc_auc' ? <i aria-hidden="true" className="absolute -top-0.5 bottom-0 border-l border-dashed border-[var(--text-muted)]" style={{ left: `${pos(0.5)}%` }} /> : null}
                       <i aria-hidden="true" className="absolute top-1/2 block h-px bg-[var(--text-muted)]" style={{ left: `${Math.min(pos(train), pos(test))}%`, width: `${Math.abs(pos(train) - pos(test))}%` }} />
                       <i aria-hidden="true" className="absolute top-1/2 block h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[1.5px] border-[var(--text-muted)] bg-[var(--surface)]" style={{ left: `${pos(train)}%` }} />
@@ -247,10 +247,10 @@ export function FoldPairs({ folds, metrics }: { folds: readonly DetailFold[]; me
       </ul>
       <Legend
         items={[
-          [OUTLINE_BAR, 'Trained on'],
-          [INK_BAR, 'Tested on'],
-          [<i key="h" aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-full border-[1.5px] border-[var(--text-muted)]" />, 'Training score'],
-          [<i key="s" aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-full bg-[var(--text)]" />, 'Test score'],
+          [OUTLINE_BAR, 'In sample (learned from)'],
+          [INK_BAR, 'Out of sample'],
+          [<i key="h" aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-full border-[1.5px] border-[var(--text-muted)]" />, 'Score in sample'],
+          [<i key="s" aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-full bg-[var(--text)]" />, 'Score out of sample'],
           ...(metric === 'roc_auc' ? [[<span key="c" aria-hidden="true" className="inline-block h-3 border-l border-dashed border-[var(--text-muted)]" />, '0.5, a coin toss'] as const] : []),
         ]}
       />
@@ -264,7 +264,6 @@ export function Drivers({ rows }: { rows: readonly DetailImportance[] }) {
   for (const r of rows) byFeature.set(r.feature, [...(byFeature.get(r.feature) ?? []), r.importance])
   const features = [...byFeature.entries()].sort((a, b) => Math.max(...b[1]) - Math.max(...a[1])).slice(0, 8)
   const top = Math.max(0.0001, ...rows.map((r) => r.importance))
-  const source = rows[0]?.source
   return (
     <figure data-drivers="">
       <ul className="space-y-2">
@@ -278,7 +277,7 @@ export function Drivers({ rows }: { rows: readonly DetailImportance[] }) {
           </li>
         ))}
       </ul>
-      <Legend items={[[<i key="d" aria-hidden="true" className="inline-block h-2 w-2 rounded-full bg-[var(--text)]" />, `Weight in one fold${source ? ` (${source})` : ''}`], [<span key="l" aria-hidden="true" className="inline-block h-px w-3 bg-[var(--text-muted)]" />, 'Spread across folds']]} />
+      <Legend items={[[<i key="d" aria-hidden="true" className="inline-block h-2 w-2 rounded-full bg-[var(--text)]" />, 'Weight in one fold'], [<span key="l" aria-hidden="true" className="inline-block h-px w-3 bg-[var(--text-muted)]" />, 'Spread across folds']]} />
     </figure>
   )
 }
@@ -312,8 +311,8 @@ const ROW_STEPS: readonly (readonly [keyof DetailTrainingRows, string])[] = [
   ['rowsAfterLabelCreation', 'With an outcome'],
   ['rowsAfterLagging', 'After the lag'],
   ['rowsAfterDropna', 'Complete rows'],
-  ['trainRows', 'Training'],
-  ['testRows', 'Test'],
+  ['trainRows', 'In sample'],
+  ['testRows', 'Out of sample'],
 ]
 
 /** Q2: rows left after each step of preparing the training data. */
@@ -334,7 +333,10 @@ export function RowSteps({ rows }: { rows: DetailTrainingRows }) {
   )
 }
 
-/** Signal rows per value of each gate column, as the strategy wrote them. */
+const ACTION_COLUMNS: Readonly<Record<string, string>> = { regime_action: 'Market rule' }
+const ACTION_VALUES: Readonly<Record<string, string>> = { keep: 'Kept', reduce: 'Cut', suppress: 'Switched off' }
+
+/** Signal rows per value of each gate column, as the strategy wrote them; unknown names stay as written. */
 export function SignalActions({ rows }: { rows: readonly DetailSignalAction[] }) {
   const columns = [...new Set(rows.map((r) => r.column))]
   const top = Math.max(1, ...rows.map((r) => r.rows))
@@ -342,11 +344,11 @@ export function SignalActions({ rows }: { rows: readonly DetailSignalAction[] })
     <div className="space-y-3" data-signal-actions="">
       {columns.map((column) => (
         <div key={column}>
-          <p className="mb-1 font-mono text-caption text-content-secondary">{column}</p>
+          <p className="mb-1 text-caption text-content-secondary">{ACTION_COLUMNS[column] ?? column}</p>
           <ul className="space-y-1.5">
             {rows.filter((r) => r.column === column).map((r) => (
               <li key={`${column}:${r.value}`} className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)_5rem] items-center gap-x-3">
-                <span className="font-mono text-caption text-content-muted">{r.value ?? <MissingValue reason={MISSING_REASON.notRecorded} subject="Value" />}</span>
+                <span className="text-caption text-content-muted">{r.value === null ? <MissingValue reason={MISSING_REASON.notRecorded} subject="Value" /> : ACTION_VALUES[r.value] ?? r.value}</span>
                 <span aria-hidden="true" className="block h-2 rounded-[1px] bg-[var(--surface-soft)]"><i className="block h-full rounded-[1px] bg-[var(--text-muted)]" style={{ width: `${(r.rows / top) * 100}%` }} /></span>
                 <span className="text-right font-mono text-caption tabular-nums text-content-primary">{r.rows.toLocaleString('en-US')}</span>
               </li>
