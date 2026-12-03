@@ -335,7 +335,7 @@ export class FixtureSource implements ModelLabSource {
   async getVariantDetail(id: string, variantId: string): Promise<VariantDetail> {
     const results = await this.getTestResults(id)
     if (results.status === 'expired') {
-      return { id, thesisId: results.thesisId, variantId, status: 'expired', values: null, returnBasis: null, matchesLabelBasis: null, benchmarkSymbol: null, dates: null, series: null, monthly: null, calendarYears: null, drawdownEpisodes: null, drawdownEpisodeCount: null, findings: [], folds: null, foldMetrics: null, importance: null, trainingRows: null, costGrid: null, signalActions: null, unavailable: {} }
+      return { id, thesisId: results.thesisId, variantId, status: 'expired', values: null, returnBasis: null, matchesLabelBasis: null, benchmarkSymbol: null, dates: null, series: null, monthly: null, calendarYears: null, drawdownEpisodes: null, drawdownEpisodeCount: null, findings: [], folds: null, foldMetrics: null, importance: null, trainingRows: null, costGrid: null, signalActions: null, prediction: null, unavailable: {} }
     }
     const variant = results.variants.find((v) => v.id === variantId)
     if (!variant) throw new ModelLabError('not-found')

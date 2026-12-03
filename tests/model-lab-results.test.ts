@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import test, { beforeEach } from 'node:test'
-import { camelizeKeys } from '../lib/model-lab/case'
+import { camelizeKeys, snakeizeKeys } from '../lib/model-lab/case'
 import { ModelLabError, errorFromResultsStatus, errorFromStatus, statusFromError, type TestResults } from '../lib/model-lab/contract'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/model-lab/fixtures/source'
 import { resultsId } from '../lib/model-lab/fixtures/sets'
 import { specId } from '../lib/model-lab/fixtures/theses'
-import { chartGroups, noBenchmarkAtAll, parseTestResults, reasonText } from '../lib/model-lab/results'
+import { chartGroups, noBenchmarkAtAll, parseTestResults, parseVariantDetail, reasonText, reasonWord } from '../lib/model-lab/results'
+import { foldTable, importanceRanges } from '../lib/model-lab/fixtures/detail'
 import { guardThreshold, guardValue } from '../lib/model-lab/guards'
 
 /*
@@ -364,4 +365,92 @@ test('fixture runs carry intervals around their headline figures and a chance li
   parseTestResults(set)
   assert.equal(set.chanceLine?.thesis.deflatedSharpeProbability, null)
   assert.equal(set.chanceLine?.thesis.probabilityUnavailable, 'no_kept_variant')
+})
+
+/*
+ * The prediction block as finance-backend #153 serves it (tests/test_model_lab_detail.py,
+ * B27_FOLDS, B27_METRICS, B27_IMPORTANCE, B27_PREDICTIONS), in its snake_case.
+ */
+const FOLD = { status: 'completed', train_rows: 504, test_rows: 63 }
+const B27_PREDICTION = {
+  version: 1,
+  folds: [
+    { ...FOLD, fold_index: 0, train_start: '2023-01-03', train_end: '2025-01-02', test_start: '2025-01-02', test_end: '2025-03-31', base_rate_in_sample: 0.52, base_rate_out_of_sample: 0.54,
+      metrics: [{ metric_name: 'accuracy', in_sample: 0.7, out_of_sample: 0.55, gap: 0.7 - 0.55 }, { metric_name: 'rank_ic', in_sample: null, out_of_sample: 0.03, gap: null }] },
+    { ...FOLD, fold_index: 1, train_start: '2023-01-03', train_end: '2025-04-01', test_start: '2025-04-01', test_end: '2025-06-30', base_rate_in_sample: 0.51, base_rate_out_of_sample: 0.5,
+      metrics: [{ metric_name: 'accuracy', in_sample: 0.68, out_of_sample: null, gap: null }] },
+  ],
+  importance_ranges: [
+    { feature: 'vol_20d', source: 'feature_importances_', folds_reported: 2, median: 0.3, min: 0.2, max: 0.4, sign_kept_folds: null },
+    { feature: 'ret_20d', source: 'feature_importances_', folds_reported: 3, median: 0.3, min: 0.1, max: 0.5, sign_kept_folds: null },
+  ],
+  importance_folds: 3,
+  reliability: {
+    bins: Array.from({ length: 10 }, (_, i) => {
+      const filled: Record<number, [number, number, number]> = { 0: [2, 0.065, 0.5], 5: [1, 0.55, 0], 9: [2, 0.975, 1] }
+      const [count, mean, observed] = filled[i] ?? [0, null, null]
+      return { lower: i / 10, upper: (i + 1) / 10, count, mean_predicted: mean, observed_frequency: observed }
+    }),
+    count: 5, skipped_rows: 1, folds: 2, base_rate: 0.6,
+  },
+}
+
+async function detailWith(prediction: unknown, unavailable: Record<string, string>) {
+  const source = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, detail: 'v2' })
+  const results = await source.getTestResults(resultsId('set-1'))
+  const raw = snakeizeKeys(await source.getVariantDetail(results.id, results.variants[0].id)) as Record<string, unknown>
+  return camelizeKeys({ ...raw, prediction, unavailable })
+}
+
+test('the prediction block is read as served, with its reasons under prediction.<part>', async () => {
+  const body = await detailWith(B27_PREDICTION, { 'prediction.importance_sign': 'importance_unsigned' })
+  const d = parseVariantDetail(body)
+  assert.equal(d.prediction?.folds?.[0].metrics[0].metricName, 'accuracy')
+  assert.equal(d.prediction?.folds?.[0].baseRateOutOfSample, 0.54)
+  assert.equal(d.prediction?.importanceRanges?.[0].feature, 'vol_20d')
+  assert.equal(d.prediction?.reliability?.bins[1].meanPredicted, null)
+  assert.equal(d.unavailable['prediction.importanceSign'], 'importance_unsigned')
+  for (const reason of ['bundle_v1', 'importance_unsigned', 'oof_predictions_not_exported', 'predictions_too_large', 'no_folds', 'not_binary', 'several_model_roles', 'probabilities_not_reported', 'importance_sources_differ', 'no_importance'])
+    assert.notEqual(reasonText(reason), 'No reason given.', reason)
+  // An older backend has no field at all; a v1 bundle has no folds or weights, each with its reason.
+  const older = (await detailWith(undefined, {})) as Record<string, unknown>
+  delete older.prediction
+  assert.equal(parseVariantDetail(older).prediction, undefined)
+  const v1 = parseVariantDetail(await detailWith({ ...B27_PREDICTION, folds: null, importance_ranges: null, importance_folds: null }, { 'prediction.folds': 'bundle_v1', 'prediction.importance_ranges': 'bundle_v1' }))
+  assert.equal(v1.unavailable['prediction.importanceRanges'], 'bundle_v1')
+  assert.equal(reasonWord('bundle_v1'), 'Not recorded')
+})
+
+test('a prediction block that does not fit is refused instead of drawn', async () => {
+  const refusedDetail = async (prediction: unknown) => {
+    const body = await detailWith(prediction, {})
+    assert.throws(() => parseVariantDetail(body), (error: unknown) => error instanceof ModelLabError && error.code === 'upstream')
+  }
+  await refusedDetail({ ...B27_PREDICTION, version: 2 })
+  const folds = B27_PREDICTION.folds
+  await refusedDetail({ ...B27_PREDICTION, folds: [{ ...folds[0], metrics: [{ metric_name: 'accuracy', in_sample: 0.7, out_of_sample: null, gap: 0.1 }] }] })
+  await refusedDetail({ ...B27_PREDICTION, folds: [{ ...folds[0], base_rate_out_of_sample: 1.4 }] })
+  const bins = B27_PREDICTION.reliability.bins
+  await refusedDetail({ ...B27_PREDICTION, reliability: { ...B27_PREDICTION.reliability, bins: [{ ...bins[1], mean_predicted: 0.15 }, ...bins.slice(2)] } })
+  await refusedDetail({ ...B27_PREDICTION, importance_ranges: [{ ...B27_PREDICTION.importance_ranges[0], min: 0.35 }] })
+})
+
+test('the fixture derives the block with the backend rules: pooled rows, no base rate pair, median descending', () => {
+  const folds = [{ foldIndex: 1, trainStart: '2023-01-03', trainEnd: '2025-04-01', testStart: '2025-04-01', testEnd: '2025-06-30', status: 'completed', trainRows: 1, testRows: 1 },
+    { foldIndex: 0, trainStart: '2023-01-03', trainEnd: '2025-01-02', testStart: '2025-01-02', testEnd: '2025-03-31', status: 'completed', trainRows: 1, testRows: 1 }]
+  const m = (foldIndex: number | null, split: string, metricName: string, metricValue: number | null, entityId: string | null = null) => ({ foldIndex, split, entityId, metricName, metricValue })
+  const table = foldTable(folds, [m(0, 'train', 'accuracy', 0.7), m(0, 'train', 'base_rate', 0.52), m(0, 'train', 'row_count', 504), m(0, 'train', 'class_balance_class_1', 0.52),
+    m(0, 'test', 'accuracy', 0.55), m(0, 'test', 'base_rate', 0.54), m(0, 'test', 'rank_ic', 0.03), m(1, 'train', 'accuracy', 0.68), m(1, 'test', 'accuracy', null),
+    m(0, 'test', 'accuracy', 0.9, 'ACME'), m(null, 'test', 'accuracy', 0.6)])
+  assert.deepEqual(table.map((f) => f.foldIndex), [0, 1])
+  assert.deepEqual(table[0].metrics.map((p) => p.metricName), ['accuracy', 'rank_ic'])
+  assert.ok(Math.abs(table[0].metrics[0].gap! - 0.15) < 1e-9)
+  assert.equal(table[0].metrics[1].gap, null)
+  assert.equal(table[0].baseRateOutOfSample, 0.54)
+  assert.equal(table[1].metrics[0].gap, null)
+  const imp = (foldIndex: number, feature: string, importance: number) => ({ foldIndex, feature, importance, source: 'feature_importances_' })
+  const { ranges, folds: n } = importanceRanges([imp(0, 'ret_20d', 0.3), imp(1, 'ret_20d', 0.5), imp(2, 'ret_20d', 0.1), imp(0, 'vol_20d', 0.2), imp(2, 'vol_20d', 0.4)])
+  assert.equal(n, 3)
+  // (0.2 + 0.4) / 2 is a hair above 0.3 in floating point, so vol_20d leads, as in the backend's own test.
+  assert.deepEqual(ranges.map((r) => [r.feature, r.foldsReported, r.median, r.min, r.max]), [['vol_20d', 2, (0.2 + 0.4) / 2, 0.2, 0.4], ['ret_20d', 3, 0.3, 0.1, 0.5]])
 })
