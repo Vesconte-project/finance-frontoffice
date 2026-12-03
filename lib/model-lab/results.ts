@@ -1,4 +1,4 @@
-import { ModelLabError, type AuditTest, type DetailRowFilter, type DetailTiming, type LeakageAudit, type ReturnBasis, type TestResults, type TimingInput, type TimingStop, type Variant, type VariantDetail } from './contract'
+import { AUDIT_METRICS, AUDIT_STATUSES, AUDIT_TESTS, EXECUTION_MODES, ModelLabError, ROW_FILTERS, ROW_FILTER_REASONS, ROW_FILTER_UNAVAILABLE, TIMING_AT, TIMING_ROLES, type AuditTest, type DetailRowFilter, type DetailTiming, type LeakageAudit, type ReturnBasis, type TestResults, type TimingInput, type TimingStop, type Variant, type VariantDetail } from './contract'
 import { MISSING_REASON } from '../missing-value'
 
 /**
@@ -242,10 +242,11 @@ export function parseVariantDetail(value: unknown): VariantDetail {
 
 /*
  * These three are read field by field and never break the page: a key that is absent
- * is an older backend and stays absent; a member whose shape does not fit becomes null
- * with `detail_part_unreadable` in `unavailable`, and the rest of the run still shows.
- * Words-only fields (roles, filters, tests, reasons, execution modes) accept any text,
- * so a value the backend adds later is shown as written instead of refused.
+ * is an older backend and stays absent; a member whose shape does not fit, or that
+ * carries a value outside a set the backend declares closed, becomes null with
+ * `detail_part_unreadable` in `unavailable`, and the rest of the run still shows. The
+ * page never labels a value it does not know. Only the backend's open text (audit
+ * reasons, decision policy, time zone, config paths) accepts any string.
  */
 
 class Unreadable extends Error {}
@@ -259,18 +260,20 @@ const reasons = (value: unknown): Record<string, string> => {
   return value as Record<string, string>
 }
 const need = (ok: boolean) => (ok ? undefined : no())
+const oneOf = (set: readonly string[], value: unknown) => isText(value) && set.includes(value)
+const oneOfOrNull = (set: readonly string[], value: unknown) => value === null || oneOf(set, value)
 
 function readStop(value: unknown): TimingStop | null {
   if (value === null) return null
-  if (!isRecord(value) || !isInt(value.session) || !isText(value.at) || !isText(value.source)) no()
+  if (!isRecord(value) || !isInt(value.session) || !oneOf(TIMING_AT, value.at) || !isText(value.source)) no()
   return value as unknown as TimingStop
 }
 
 function readTimingInput(value: unknown): TimingInput {
-  if (!isRecord(value) || !isText(value.name) || !isText(value.role)) no()
+  if (!isRecord(value) || !isText(value.name) || !oneOf(TIMING_ROLES, value.role)) no()
   return {
     name: value.name as string,
-    role: value.role as string,
+    role: value.role as TimingInput['role'],
     measured: readStop(value.measured),
     published: readStop(value.published),
     used: readStop(value.used),
@@ -280,10 +283,11 @@ function readTimingInput(value: unknown): TimingInput {
 }
 
 export function readTiming(value: unknown): DetailTiming {
-  if (!isRecord(value) || !isInt(value.version)) no()
+  if (!isRecord(value) || value.version !== 1) no()
   const v = value as Json
   for (const key of ['featureLagSessions', 'signalToReturnLagSessions', 'labelHorizonSessions']) need(intOrNull(v[key]))
-  for (const key of ['executionMode', 'decisionTimePolicy', 'decisionTimezone']) need(textOrNull(v[key]))
+  need(oneOfOrNull(EXECUTION_MODES, v.executionMode))
+  for (const key of ['decisionTimePolicy', 'decisionTimezone']) need(textOrNull(v[key]))
   for (const key of ['strictAvailability', 'failClosedMissingTimestamp']) need(boolOrNull(v[key]))
   if (v.inputs !== null && !Array.isArray(v.inputs)) no()
   return {
@@ -297,22 +301,29 @@ export function readTiming(value: unknown): DetailTiming {
 export function readRowsByFilter(value: unknown): DetailRowFilter[] {
   if (!Array.isArray(value)) no()
   return (value as unknown[]).map((row) => {
-    if (!isRecord(row) || !isText(row.filter) || !isText(row.reason) || !textOrNull(row.unavailable ?? null)) no()
+    if (!isRecord(row) || !oneOf(ROW_FILTERS, row.filter) || !oneOf(ROW_FILTER_REASONS, row.reason) || !oneOfOrNull(ROW_FILTER_UNAVAILABLE, row.unavailable ?? null)) no()
     const r = row as Json
     for (const key of ['rowsIn', 'rowsOut', 'dropped']) need(countOrNull(r[key]))
-    return { filter: r.filter as string, rowsIn: r.rowsIn as number | null, rowsOut: r.rowsOut as number | null, dropped: r.dropped as number | null, reason: r.reason as string, unavailable: (r.unavailable ?? null) as string | null }
+    return {
+      filter: r.filter as DetailRowFilter['filter'],
+      rowsIn: r.rowsIn as number | null,
+      rowsOut: r.rowsOut as number | null,
+      dropped: r.dropped as number | null,
+      reason: r.reason as DetailRowFilter['reason'],
+      unavailable: (r.unavailable ?? null) as DetailRowFilter['unavailable'],
+    }
   })
 }
 
 const QUANTILES = ['q01', 'q05', 'q50', 'q95', 'q99'] as const
 
 function readAuditTest(value: unknown): AuditTest {
-  if (!isRecord(value) || !isText(value.test) || !isText(value.status)) no()
+  if (!isRecord(value) || !oneOf(AUDIT_TESTS, value.test) || !oneOf(AUDIT_STATUSES, value.status)) no()
   const t = value as Json
   for (const key of ['shiftDays', 'seed']) need(intOrNull(t[key]))
   for (const key of ['nRows', 'nFolds', 'nDraws']) need(countOrNull(t[key]))
   for (const key of ['observed', 'baseline', 'chance', 'pValue', 'skillRetained']) need(numOrNull(t[key]))
-  need(textOrNull(t.metric) && textOrNull(t.reason) && boolOrNull(t.caught))
+  need(oneOfOrNull(AUDIT_METRICS, t.metric) && textOrNull(t.reason) && boolOrNull(t.caught))
   const n = t.null
   if (n !== null) {
     if (!isRecord(n) || !isNumber(n.mean) || !numOrNull(n.std)) no()

@@ -48,9 +48,12 @@ test('guided: inputs across folds, the audit as counts not judged, rows by filte
   const why = page.locator('[data-run-block="why"]')
   await expect(why.locator('[data-input-ranges] [data-input]')).toHaveCount(6)
   await expect(why.locator('[data-input-ranges] [data-median]')).toHaveCount(6)
-  // Gain weights carry no sign: one dashed mark for the chart, never a sign per row.
+  // The model's importance scores are sizes: one dashed mark for the chart, never a sign per row.
+  await expect(why.locator('[data-input-ranges] [data-sign-missing] [data-missing-value]')).toHaveAttribute('data-reason', 'Not reported')
   await expect(why.locator('[data-input-ranges] [data-missing-value]')).toHaveCount(1)
   await expect(why.locator('[data-sign]')).toHaveCount(0)
+  await expect(why.locator('[data-input-ranges]')).toContainText('weight by the model’s own importance score')
+  await expect(why.locator('[data-input-zero]')).toHaveText('0')
   await expect(why.locator('[data-audit-counts]')).toContainText('6 tests · 5 ran · 1 did not run')
   await expect(why.locator('[data-not-judged]')).toContainText(/^Not judged yet/)
   // Data, not checks: no state mark and no rows at Guided.
@@ -74,7 +77,10 @@ test('advanced: each audit test on its score scale, and each input group on one 
   await expect(why.locator('[data-audit-test]')).toHaveCount(6)
   await expect(why.locator('[data-audit-strip]')).toHaveCount(5)
   await expect(why.locator('[data-audit-group]')).toHaveCount(2)
-  await expect(why.locator('[data-audit-test="shuffled_labels"] [data-missing-value]')).toHaveAttribute('data-reason', 'Over its budget')
+  await expect(why.locator('[data-audit-test="shuffled_labels"] [data-missing-value]')).toHaveAttribute('data-reason', 'Too costly to run')
+  // The planted input is scored by rank correlation: its own axis, never the AUC one.
+  await expect(why.locator('[data-audit-group="inputs"] [data-audit-axis]')).toHaveCount(2)
+  await expect(why.locator('[data-audit-group="inputs"] [data-audit-scale="spearman"] [data-audit-test="planted_future_input"]')).toHaveCount(1)
   await expect(why.locator('[data-audit-test="permutation"] [data-null-band]')).toHaveCount(1)
   await expect(why.locator('[data-skill-kept]').first()).toHaveText('keeps 83%')
   await expect(why.locator('[data-audit-facts]')).toHaveCount(0)
@@ -95,6 +101,9 @@ test('advanced: each audit test on its score scale, and each input group on one 
   await expect(data.locator('[data-timing-group] [data-stop="published"]')).toHaveCount(0)
   await expect(data.locator('[data-timing-group="feature"] [data-missing-value]')).toHaveAttribute('data-reason', 'Not recorded')
   await expect(data.locator('[data-timing-group="feature"] [data-stop]')).toHaveCount(3)
+  // Marks keep the served order on the axis: measured, then used, then traded.
+  const places = await data.locator('[data-timing-group="feature"] [data-stop]').evaluateAll((els) => els.map((el) => [el.getAttribute('data-stop'), (el as HTMLElement).getBoundingClientRect().x] as const))
+  expect([...places].sort((a, b) => a[1] - b[1]).map(([s]) => s)).toEqual(['measured', 'used', 'traded'])
   await expect(data.locator('[data-timing-contract]')).toHaveCount(0)
 })
 
@@ -102,6 +111,9 @@ test('full (admin): every input, the audit seeds and draws, the timing contract 
   await open(page, 'role=admin;detail=audit', 'lab')
   const why = page.locator('[data-run-block="why"]')
   await expect(why.locator('[data-audit-facts]').first()).toContainText('seed 1701')
+  // Each fact stays on one line.
+  const wrapped = await why.locator('[data-audit-fact]').evaluateAll((els) => els.filter((el) => { const s = getComputedStyle(el); return s.whiteSpace !== 'nowrap' || el.getBoundingClientRect().height > 1.5 * parseFloat(s.lineHeight) }).length)
+  expect(wrapped).toBe(0)
   await expect(why.locator('[data-input-count]')).toHaveText('6 inputs')
   const data = page.locator('[data-run-block="data"]')
   await expect(data.locator('[data-timing-contract] dt')).toHaveCount(8)

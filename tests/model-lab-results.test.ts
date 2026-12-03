@@ -6,7 +6,7 @@ import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/
 import { resultsId } from '../lib/model-lab/fixtures/sets'
 import { specId } from '../lib/model-lab/fixtures/theses'
 import { chartGroups, noBenchmarkAtAll, parseTestResults, parseVariantDetail, reasonText } from '../lib/model-lab/results'
-import { auditRan, auditReasonWords, auditScales, auditTestWords, executionWords, filterReasonWords, filterWords, inputRanges, lastSession, scaleKey, timingGroups } from '../lib/model-lab/why-data'
+import { SIGNED_SOURCES, asWritten, auditRan, auditReasonWords, auditScales, decisionWords, inputRanges, knownSource, lastSession, scaleKey, sourceWords, timingGroups, trackPlaces } from '../lib/model-lab/why-data'
 import { guardThreshold, guardValue } from '../lib/model-lab/guards'
 
 /*
@@ -328,12 +328,14 @@ const ROWS_BY_FILTER = [
 ]
 const AUDIT = {
   version: 1,
-  counts: { tests: 2, evaluated: 1, not_available: 1 },
+  counts: { tests: 3, evaluated: 2, not_available: 1 },
   tests: [
     { test: 'permutation', shift_days: null, n_rows: 1800, n_folds: 5, n_draws: 3, seed: 7, metric: 'roc_auc', observed: 0.53, baseline: 0.53, chance: 0.5, p_value: 0.01, skill_retained: null,
-      null: { mean: 0.5, std: 0.01, quantiles: { q01: 0.48, q05: 0.49, q50: 0.5, q95: 0.51, q99: 0.52 }, draws: [0.49, 0.5, 0.51] }, caught: null, status: 'ok', reason: null, unavailable: { skill_retained: 'not_recorded' } },
+      null: { mean: 0.5, std: 0.01, quantiles: { q01: 0.48, q05: 0.49, q50: 0.5, q95: 0.51, q99: 0.52 }, draws: [0.49, 0.5, 0.51] }, caught: null, status: 'ok', reason: null, unavailable: {} },
     { test: 'shuffled_labels', shift_days: null, n_rows: null, n_folds: null, n_draws: null, seed: null, metric: null, observed: null, baseline: null, chance: null, p_value: null, skill_retained: null,
       null: null, caught: null, status: 'not_available', reason: 'over_compute_budget', unavailable: {} },
+    { test: 'input_delay', shift_days: 1, n_rows: 1800, n_folds: 5, n_draws: null, seed: null, metric: 'roc_auc', observed: 0.51, baseline: 0.53, chance: 0.5, p_value: null, skill_retained: null,
+      null: null, caught: null, status: 'ok', reason: null, unavailable: { skill_retained: 'no_skill_to_retain' } },
   ],
 }
 const parseDetail = (body: unknown) => parseVariantDetail(camelizeKeys(body))
@@ -346,9 +348,9 @@ test('the variant detail reads timing, rows by filter and the leakage audit as s
   assert.equal(d.timing?.inputs?.[2].unavailable.traded, 'not_recorded')
   assert.equal(d.rowsByFilter?.[1].dropped, 93)
   assert.equal(d.rowsByFilter?.[2].unavailable, 'counts_inconsistent')
-  assert.deepEqual(d.leakageAudit?.counts, { tests: 2, evaluated: 1, notAvailable: 1 })
+  assert.deepEqual(d.leakageAudit?.counts, { tests: 3, evaluated: 2, notAvailable: 1 })
   assert.equal(d.leakageAudit?.tests[0].null?.quantiles?.q95, 0.51)
-  assert.equal(d.leakageAudit?.tests[0].unavailable.skillRetained, 'not_recorded')
+  assert.equal(d.leakageAudit?.tests[2].unavailable.skillRetained, 'no_skill_to_retain')
   assert.deepEqual(d.unavailable, {})
 })
 
@@ -379,35 +381,100 @@ test('a Phase 4 member that does not fit becomes null with its reason, and the r
   assert.throws(() => parseDetail(detailPayload({ importance: [{ fold_index: 0 }] })), (e: unknown) => e instanceof ModelLabError && e.code === 'upstream')
 })
 
-test('values the page has no words for yet are kept and shown as written', () => {
+/*
+ * Every set finance-backend declares closed (`Literal`) is closed here: one value outside
+ * it nulls that one member with `detail_part_unreadable`, never the page, never a label
+ * the page made up. The other Phase 4 members and the older members read as before.
+ */
+const CLOSED: readonly (readonly [string, 'timing' | 'rowsByFilter' | 'leakageAudit', Record<string, unknown>])[] = [
+  ['timing version', 'timing', { timing: { ...TIMING, version: 2 } }],
+  ['execution_mode', 'timing', { timing: { ...TIMING, execution_mode: 'next_vwap' } }],
+  ['role', 'timing', { timing: { ...TIMING, inputs: [{ ...TIMING.inputs[0], role: 'macro' }] } }],
+  ['at', 'timing', { timing: { ...TIMING, inputs: [{ ...TIMING.inputs[0], used: STOP(1, 'auction', 'ml_lab.timing.feature_lag_days') }] } }],
+  ['filter', 'rowsByFilter', { rows_by_filter: [{ ...ROWS_BY_FILTER[0], filter: 'liquidity_floor' }] }],
+  ['rows reason', 'rowsByFilter', { rows_by_filter: [{ ...ROWS_BY_FILTER[0], reason: 'below_volume_floor' }] }],
+  ['rows unavailable', 'rowsByFilter', { rows_by_filter: [{ ...ROWS_BY_FILTER[2], unavailable: 'not_exported' }] }],
+  ['test', 'leakageAudit', { leakage_audit: { ...AUDIT, tests: [{ ...AUDIT.tests[1], test: 'block_bootstrap' }] } }],
+  ['status', 'leakageAudit', { leakage_audit: { ...AUDIT, tests: [{ ...AUDIT.tests[1], status: 'queued' }] } }],
+  ['metric', 'leakageAudit', { leakage_audit: { ...AUDIT, tests: [{ ...AUDIT.tests[0], metric: 'r2' }] } }],
+]
+
+for (const [name, member, patch] of CLOSED) {
+  test(`an unknown ${name} nulls only its member, with its reason`, () => {
+    const full = { timing: TIMING, rows_by_filter: ROWS_BY_FILTER, leakage_audit: AUDIT, importance: [{ fold_index: 0, feature: 'rsi_14', importance: 0.2, source: 'feature_importances_' }] }
+    const d = parseDetail(detailPayload({ ...full, ...patch }))
+    assert.equal(d[member], null)
+    assert.deepEqual(d.unavailable, { [member]: 'detail_part_unreadable' })
+    assert.equal(reasonText(d.unavailable[member]), 'This part of the run cannot be read.')
+    for (const other of (['timing', 'rowsByFilter', 'leakageAudit'] as const).filter((m) => m !== member)) assert.ok(d[other], `${name}: ${other}`)
+    assert.equal(d.importance?.[0].importance, 0.2)
+  })
+}
+
+test("the backend's open text is kept: audit reasons, decision policy, time zone, config paths", () => {
   const d = parseDetail(detailPayload({
-    timing: { ...TIMING, execution_mode: 'next_vwap', inputs: [{ ...TIMING.inputs[0], role: 'macro', used: STOP(1, 'auction', 'x') }] },
-    rows_by_filter: [{ ...ROWS_BY_FILTER[0], filter: 'liquidity_floor', reason: 'below_volume_floor' }],
-    leakage_audit: { ...AUDIT, tests: [{ ...AUDIT.tests[1], test: 'block_bootstrap', status: 'queued', reason: 'brand_new_reason' }] },
+    timing: { ...TIMING, decision_time_policy: 'exchange_calendar_cutoff', decision_timezone: 'Europe/Lisbon', sources: { feature_lag_sessions: 'ml_lab.timing.some_new_path' }, inputs: [{ ...TIMING.inputs[0], measured: STOP(0, 'close', 'a_new_convention') }] },
+    leakage_audit: { ...AUDIT, tests: [{ ...AUDIT.tests[1], reason: 'brand_new_reason' }] },
   }))
-  assert.equal(executionWords(d.timing!.executionMode!), 'next vwap')
-  assert.equal(d.timing?.inputs?.[0].role, 'macro')
-  assert.equal(filterWords(d.rowsByFilter![0]), 'liquidity floor')
-  assert.equal(filterReasonWords(d.rowsByFilter![0]), 'below volume floor')
+  assert.equal(decisionWords(d.timing!.decisionTimePolicy!), 'exchange calendar cutoff')
+  assert.equal(d.timing?.decisionTimezone, 'Europe/Lisbon')
+  assert.equal(d.timing?.inputs?.[0].measured?.source, 'a_new_convention')
   const t = d.leakageAudit!.tests[0]
-  assert.equal(auditTestWords(t), 'block bootstrap')
   assert.equal(auditRan(t), false)
   assert.equal(auditReasonWords(t.reason), 'brand new reason')
+  assert.deepEqual(d.unavailable, {})
 })
 
-test('inputs across folds: median and range place the marks, a sign only when one is served', () => {
-  const rows = (feature: string, values: number[]) => values.map((importance, foldIndex) => ({ foldIndex, feature, importance, source: 'coefficient' }))
-  const signed = inputRanges([...rows('a', [0.2, 0.3, 0.25]), ...rows('b', [0.4, -0.1, -0.2]), ...rows('c', [-0.05, -0.02, -0.04])])
+test('every audit reason the engine writes today has plain words, never the code', () => {
+  const engine = ['not_walk_forward', 'no_prediction_rows', 'too_few_rows', 'metric_undefined', 'over_compute_budget', 'refit_limit', 'no_fold_fitted', 'label_not_shiftable', 'audit_not_available', 'engine_error', 'label_rebuilt_by_fitter']
+  for (const reason of engine) {
+    const words = auditReasonWords(reason)
+    assert.notEqual(words, asWritten(reason), reason)
+    assert.doesNotMatch(words, /refit|fold|fitter|engine|audit|metric|walk.forward|label/i, reason)
+  }
+  assert.equal(auditReasonWords('label_rebuilt_by_fitter'), 'Outcome is rebuilt in each window')
+})
+
+test('inputs across folds: the source decides the sign column, never a negative value turning up', () => {
+  const rows = (feature: string, values: number[], source = 'coef_') => values.map((importance, foldIndex) => ({ foldIndex, feature, importance, source }))
+  // Neither source the engine serves today has a direction: coef_ is served as |coef|.
+  assert.equal(SIGNED_SOURCES.size, 0)
+  const sizes = inputRanges([...rows('a', [0.2, 0.3, 0.25]), ...rows('b', [0.4, -0.1, -0.2])])
+  assert.equal(sizes.signed, false)
+  assert.deepEqual(sizes.inputs.map((i) => i.sign), [null, null])
+  assert.equal(sizes.inputs[0].lostSignIn, 0)
+  assert.equal(sourceWords('coef_'), 'coefficient size')
+  assert.equal(sourceWords('feature_importances_'), 'the model’s own importance score')
+  assert.equal(knownSource('feature_importances_'), true)
+  assert.equal(knownSource('gain'), false)
+  // A source with a direction, once one is served: the sign and its late flips follow it.
+  const directed = new Set(['coef_'])
+  const signed = inputRanges([...rows('a', [0.2, 0.3, 0.25]), ...rows('b', [0.4, -0.1, -0.2]), ...rows('c', [-0.05, -0.02, -0.04])], directed)
   assert.equal(signed.signed, true)
   assert.equal(signed.folds, 3)
   assert.deepEqual(signed.inputs.map((i) => [i.feature, i.median, i.sign]), [['a', 0.25, '+'], ['b', -0.1, '±'], ['c', -0.04, '−']])
-  assert.equal(signed.inputs[1].lostSignIn, 0)
-  const flipped = inputRanges(rows('d', [0.3, 0.2, 0.25, -0.1, -0.05]))
-  assert.equal(flipped.inputs[0].lostSignIn, 2)
-  const gain = inputRanges(rows('e', [0.1, 0.3]))
-  assert.equal(gain.signed, false)
-  assert.equal(gain.inputs[0].sign, null)
-  assert.equal(gain.inputs[0].median, 0.2)
+  assert.equal(inputRanges(rows('d', [0.3, 0.2, 0.25, -0.1, -0.05]), directed).inputs[0].lostSignIn, 2)
+  // Every row's source must have a direction: a mix carries no sign.
+  assert.equal(inputRanges([...rows('e', [0.1, 0.3]), ...rows('f', [0.2], 'feature_importances_')], directed).signed, false)
+  assert.equal(inputRanges(rows('g', [0.1, 0.3])).inputs[0].median, 0.2)
+})
+
+test('timing axis: a session keeps the served order, measured → used → traded, and no two marks share a place', () => {
+  const at = (session: number, a: 'close' | 'open' | 'decision') => ({ session, at: a, source: 'x' })
+  const order = (p: ReturnType<typeof trackPlaces>) => (['measured', 'used', 'traded'] as const).filter((s) => p[s] !== undefined).sort((a, b) => p[a]! - p[b]!)
+  // Lag 0, next close: measured and used in session 0, in that order; traded in session 1.
+  const lag0 = trackPlaces({ measured: at(0, 'close'), used: at(0, 'decision'), traded: at(1, 'close') })
+  assert.deepEqual(order(lag0), ['measured', 'used', 'traded'])
+  assert.ok(lag0.measured! > 0 && lag0.used! < 1 && lag0.traded! > 1 && lag0.traded! < 2)
+  // Lag 0, signal close: all three in session 0; measured and traded are both at the close and still apart.
+  const close = trackPlaces({ measured: at(0, 'close'), used: at(0, 'decision'), traded: at(0, 'close') })
+  assert.deepEqual(order(close), ['measured', 'used', 'traded'])
+  assert.equal(new Set(Object.values(close)).size, 3)
+  assert.ok(Object.values(close).every((x) => x > 0 && x < 1))
+  // Lag 1, next open: one mark per session, each in the middle of its own.
+  assert.deepEqual(trackPlaces({ measured: at(0, 'close'), used: at(1, 'decision'), traded: at(2, 'open') }), { measured: 0.5, used: 1.5, traded: 2.5 })
+  // A missing mark is not placed, and the others keep their order.
+  assert.deepEqual(order(trackPlaces({ measured: at(0, 'close'), used: at(0, 'decision'), traded: null })), ['measured', 'used'])
 })
 
 test('timing: inputs with the same four moments share a row, features first, and the axis reaches the last session', () => {
@@ -430,7 +497,8 @@ test('the fixture bundles satisfy the same check, and the audit sits on one scal
     if (d.leakageAudit) {
       assert.equal(d.leakageAudit.counts.tests, d.leakageAudit.tests.length)
       const scales = auditScales(d.leakageAudit.tests)
-      assert.deepEqual([...scales.keys()].sort(), ['inputs:roc_auc', 'null:roc_auc'])
+      assert.deepEqual([...scales.keys()].sort(), ['inputs:roc_auc', 'inputs:spearman', 'null:roc_auc'])
+      for (const t of d.leakageAudit.tests) if (t.test !== 'input_delay') assert.equal('skillRetained' in t.unavailable, false, t.test)
       for (const t of d.leakageAudit.tests) {
         if (!t.metric) continue
         const scale = scales.get(scaleKey(t))!

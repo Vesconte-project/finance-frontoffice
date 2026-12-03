@@ -11,11 +11,13 @@ import type {
   DetailYear,
   DetailRowFilter,
   DetailTiming,
+  ExecutionMode,
   LeakageAudit,
   TestResults,
   Variant,
   VariantDetail,
 } from '../contract'
+import { EXECUTION_MODES, type TimingRole } from '../contract'
 import { gauss, rng, round } from './random'
 
 /*
@@ -133,7 +135,7 @@ function v2Members(dates: readonly string[], seed: number, netTotal: number) {
   })
   const features = FEATURES
   const importance: DetailImportance[] = folds.flatMap((f) =>
-    features.map((feature, j) => ({ foldIndex: f.foldIndex, feature, importance: round(Math.max(0.01, (0.3 - j * 0.04) * (0.7 + r() * 0.6)), 4), source: 'gain' }))
+    features.map((feature, j) => ({ foldIndex: f.foldIndex, feature, importance: round(Math.max(0.01, (0.3 - j * 0.04) * (0.7 + r() * 0.6)), 4), source: 'feature_importances_' }))
   )
   const raw = n * 3
   const trainingRows = {
@@ -172,16 +174,16 @@ function v2Members(dates: readonly string[], seed: number, netTotal: number) {
  * config (#149, `app/model_lab_timing.py`), `rows_by_filter` from bundle v2's training
  * rows (#149), `leakage_audit` only for a thorough run with the placebo suite (#152).
  */
-function timingOf(exec: string | null): DetailTiming {
+function timingOf(exec: ExecutionMode | null): DetailTiming {
   const lag = 1
   const traded = exec === 'next_open' || exec === 'next_close' ? lag + 1 : lag
-  const tradedAt = exec === 'next_open' ? 'open' : 'close'
-  const input = (name: string, role: string) => ({
+  const tradedAt = exec === 'next_open' ? ('open' as const) : ('close' as const)
+  const input = (name: string, role: TimingRole) => ({
     name,
     role,
-    measured: { session: 0, at: 'close', source: 'row_session_convention' },
+    measured: { session: 0, at: 'close' as const, source: 'row_session_convention' },
     published: null,
-    used: { session: lag, at: 'decision', source: 'ml_lab.timing.feature_lag_days' },
+    used: { session: lag, at: 'decision' as const, source: 'ml_lab.timing.feature_lag_days' },
     traded: exec ? { session: traded, at: tradedAt, source: 'backtest.timing.execution_mode' } : null,
     unavailable: (exec ? { published: 'availability_not_exported' } : { published: 'availability_not_exported', traded: 'not_recorded' }) as Record<string, string>,
   })
@@ -202,7 +204,7 @@ function timingOf(exec: string | null): DetailTiming {
 }
 
 function rowsByFilterOf(rows: ReturnType<typeof v2Members>['trainingRows']): DetailRowFilter[] {
-  const step = (filter: string, reason: string, rowsIn: number, rowsOut: number) => ({ filter, reason, rowsIn, rowsOut, dropped: rowsIn - rowsOut, unavailable: null })
+  const step = (filter: DetailRowFilter['filter'], reason: DetailRowFilter['reason'], rowsIn: number, rowsOut: number) => ({ filter, reason, rowsIn, rowsOut, dropped: rowsIn - rowsOut, unavailable: null })
   return [
     step('feature_selection', 'entity_not_in_run', rows.rawRows, rows.rowsAfterFeatureSelection),
     step('incomplete_rows', 'missing_feature_label_or_lag', rows.rowsAfterFeatureSelection, rows.rowsAfterDropna),
@@ -220,17 +222,18 @@ function auditOf(seed: number, testRows: number): LeakageAudit {
     const mean = draws.reduce((a, b) => a + b, 0) / draws.length
     return { mean: round(mean, 4), std: round(sd, 4), quantiles: { q01: q(0.01), q05: q(0.05), q50: q(0.5), q95: q(0.95), q99: q(0.99) }, draws }
   }
-  const base = { nRows: testRows, nFolds: 5, metric: 'roc_auc', baseline: observed, chance: 0.5, caught: null, status: 'ok', reason: null, unavailable: {} }
+  const base = { nRows: testRows, nFolds: 5, metric: 'roc_auc' as const, baseline: observed, chance: 0.5, caught: null, status: 'ok' as const, reason: null, unavailable: {} }
   return {
     version: 1,
     counts: { tests: 6, evaluated: 5, notAvailable: 1 },
     tests: [
-      { ...base, test: 'permutation', shiftDays: null, nDraws: 120, seed: 1701, observed, pValue: 0.008, skillRetained: null, null: nullOf(0.011), unavailable: { skillRetained: 'not_recorded' } },
-      { ...base, test: 'shuffled_labels', shiftDays: null, nRows: null, nFolds: null, nDraws: null, seed: 1702, metric: null, observed: null, baseline: null, chance: null, pValue: null, skillRetained: null, null: null, status: 'not_available', reason: 'over_compute_budget' },
-      { ...base, test: 'label_shift', shiftDays: 10, nDraws: 120, seed: 1703, observed, pValue: 0.021, skillRetained: null, null: nullOf(0.014), unavailable: { skillRetained: 'not_recorded' } },
+      { ...base, test: 'permutation', shiftDays: null, nDraws: 120, seed: 1701, observed, pValue: 0.008, skillRetained: null, null: nullOf(0.011) },
+      { ...base, test: 'shuffled_labels', shiftDays: null, nRows: null, nFolds: null, nDraws: null, seed: 1702, metric: null, observed: null, baseline: null, chance: null, pValue: null, skillRetained: null, null: null, status: 'not_available' as const, reason: 'over_compute_budget' },
+      { ...base, test: 'label_shift', shiftDays: 10, nDraws: 120, seed: 1703, observed, pValue: 0.021, skillRetained: null, null: nullOf(0.014) },
       { ...base, test: 'input_delay', shiftDays: 1, nDraws: null, seed: null, observed: 0.528, pValue: null, skillRetained: 0.83, null: null },
       { ...base, test: 'input_delay', shiftDays: 10, nDraws: null, seed: null, observed: 0.509, pValue: null, skillRetained: 0.26, null: null },
-      { ...base, test: 'planted_future_input', shiftDays: null, nDraws: null, seed: 1706, observed: 0.912, pValue: null, skillRetained: null, null: null, caught: true, unavailable: { skillRetained: 'not_recorded' } },
+      // As the engine writes it: the planted input's lag-0 rank correlation with the outcome, put through the look-ahead scan.
+      { ...base, test: 'planted_future_input', shiftDays: null, nFolds: null, nDraws: null, seed: 1706, metric: 'spearman' as const, observed: 0.912, baseline: null, chance: null, pValue: null, skillRetained: null, null: null, caught: true },
     ],
   }
 }
@@ -241,7 +244,7 @@ export function variantDetailOf(results: TestResults, v: Variant, opts: { bundle
   const net = v.series
   const unavailable: Record<string, string> = {}
   const v2 = opts.bundle !== 'v1'
-  const exec = typeof v.values.exec === 'string' ? v.values.exec : null
+  const exec = EXECUTION_MODES.find((mode) => mode === v.values.exec) ?? null
   const timing = timingOf(exec)
   const noV2 = Object.fromEntries(OPTIONAL.map((k) => [k, null])) as Record<(typeof OPTIONAL)[number], null>
   if (!net || !dates) {
