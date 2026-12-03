@@ -173,7 +173,10 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
   const used = env?.effectivePeriod ?? null
   const usedRange = used?.start && used.end ? formatDayRange(used.start, used.end) : range
   const askedRange = asked?.start && asked.end ? formatDayRange(asked.start, asked.end) : null
-  const differs = !!(asked && used && asked.start && asked.end && used.start && used.end && (asked.start !== used.start || asked.end !== used.end))
+  // The badge follows the period guard, not raw dates: warm-up, weekends and the label horizon always move
+  // the dates. Only the sessions-based guard (definition v2, finance-backend #147) can say the run fell short.
+  const periodGuard = guards?.find((g) => g.id === 'period_used_vs_asked') ?? null
+  const differs = periodGuard?.scale === 'sessions' && periodGuard.state === 'does_not_hold'
   const costBps = a ? a.transactionCostBps : cost
   const slipBps = a ? a.slippageBps : slip
   const tradesAt = a?.executionMode ? (setting({ exec: a.executionMode }, 'exec') ?? a.executionMode) : exec
