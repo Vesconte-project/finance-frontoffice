@@ -436,28 +436,27 @@ test('every audit reason the engine writes today has plain words, never the code
   assert.equal(auditReasonWords('label_rebuilt_by_fitter'), 'Outcome is rebuilt in each window')
 })
 
-test('inputs across folds: the source decides the sign column, never a negative value turning up', () => {
-  const rows = (feature: string, values: number[], source = 'coef_') => values.map((importance, foldIndex) => ({ foldIndex, feature, importance, source }))
-  // Neither source the engine serves today has a direction: coef_ is served as |coef|.
-  assert.equal(SIGNED_SOURCES.size, 0)
-  const sizes = inputRanges([...rows('a', [0.2, 0.3, 0.25]), ...rows('b', [0.4, -0.1, -0.2])])
-  assert.equal(sizes.signed, false)
-  assert.deepEqual(sizes.inputs.map((i) => i.sign), [null, null])
-  assert.equal(sizes.inputs[0].lostSignIn, 0)
-  assert.equal(sourceWords('coef_'), 'coefficient size')
-  assert.equal(sourceWords('feature_importances_'), 'the model’s own importance score')
-  assert.equal(knownSource('feature_importances_'), true)
-  assert.equal(knownSource('gain'), false)
-  // A source with a direction, once one is served: the sign and its late flips follow it.
-  const directed = new Set(['coef_'])
-  const signed = inputRanges([...rows('a', [0.2, 0.3, 0.25]), ...rows('b', [0.4, -0.1, -0.2]), ...rows('c', [-0.05, -0.02, -0.04])], directed)
-  assert.equal(signed.signed, true)
-  assert.equal(signed.folds, 3)
-  assert.deepEqual(signed.inputs.map((i) => [i.feature, i.median, i.sign]), [['a', 0.25, '+'], ['b', -0.1, '±'], ['c', -0.04, '−']])
-  assert.equal(inputRanges(rows('d', [0.3, 0.2, 0.25, -0.1, -0.05]), directed).inputs[0].lostSignIn, 2)
-  // Every row's source must have a direction: a mix carries no sign.
-  assert.equal(inputRanges([...rows('e', [0.1, 0.3]), ...rows('f', [0.2], 'feature_importances_')], directed).signed, false)
-  assert.equal(inputRanges(rows('g', [0.1, 0.3])).inputs[0].median, 0.2)
+test('audit reasons keep one term per reason (FV-19): the specific words go in the detail', () => {
+  // A row that did not run is "Not tested"; the engine's reason is the detail, in words.
+  assert.equal(reasonWord('not_requested'), 'Not tested')
+  // No skill to keep is not calculated, through the same reason table as every other code.
+  assert.equal(reasonWord('no_skill_to_retain'), 'Not calculated')
+  assert.equal(reasonText('no_skill_to_retain'), 'The run had no edge over chance to keep.')
+})
+
+test('the audit scale places chance only where a row serves it', () => {
+  const row = (over: Record<string, unknown>) => ({
+    test: 'planted_future_input', shiftDays: null, nRows: 900, nFolds: null, nDraws: null, seed: 1, metric: 'spearman', observed: 0.9,
+    baseline: null, chance: null, pValue: null, skillRetained: null, null: null, caught: true, status: 'ok', reason: null, unavailable: {}, ...over,
+  }) as Parameters<typeof auditScales>[0][number]
+  // The planted input serves no chance: its rank-correlation track starts at its zero origin, not at a chance value.
+  const planted = auditScales([row({})]).get('inputs:spearman')!
+  assert.ok(planted.lo < 0 && planted.hi > 0.9)
+  // An AUC row's track reaches only what it serves: with chance served, chance is inside it.
+  const auc = auditScales([row({ test: 'input_delay', shiftDays: 1, metric: 'roc_auc', observed: 0.53, baseline: 0.54, chance: 0.5 })]).get('inputs:roc_auc')!
+  assert.ok(auc.lo < 0.5 && auc.hi > 0.54)
+  const noChance = auditScales([row({ test: 'input_delay', shiftDays: 1, metric: 'roc_auc', observed: 0.53, baseline: 0.54 })]).get('inputs:roc_auc')!
+  assert.ok(noChance.lo > 0.5)
 })
 
 test('timing axis: a session keeps the served order, measured → used → traded, and no two marks share a place', () => {

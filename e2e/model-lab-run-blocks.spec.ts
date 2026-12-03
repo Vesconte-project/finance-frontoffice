@@ -4,8 +4,8 @@ import { expect, test, type Page } from '@playwright/test'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
 
 /*
- * Run page blocks 5 (Why) and 7 (Data) on the synthetic fixtures (F4.1a): the inputs
- * across folds, the tests that tried to break it (data, "Not judged yet"), rows dropped
+ * Run page blocks 5 (Why) and 7 (Data) on the synthetic fixtures (F4.1a): the tests that
+ * tried to break it (data, "Not judged yet") beside the prediction parts, rows dropped
  * by each filter, when each input was known, and the named limit for delisted stocks.
  * `detail=audit` is a thorough run's bundle with the leakage audit; `v1` an older bundle.
  * PLAYWRIGHT_CAPTURE=1 also writes the contact-sheet captures to CAPTURE_DIR.
@@ -38,7 +38,7 @@ async function open(page: Page, state: string, depth: string) {
 
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
 
-test('guided: inputs across folds, the audit as counts not judged, rows by filter and the named limit', async ({ page }) => {
+test('guided: one input chart, the audit as counts not judged, rows by filter and the named limit', async ({ page }) => {
   const errors: string[] = []
   page.on('console', (m) => {
     if (m.type() !== 'error' || (placeholder && m.location().url.startsWith('https://placeholder.clerk.accounts.dev/'))) return
@@ -46,14 +46,15 @@ test('guided: inputs across folds, the audit as counts not judged, rows by filte
   })
   await open(page, 'role=investor;detail=audit', 'guided')
   const why = page.locator('[data-run-block="why"]')
-  await expect(why.locator('[data-input-ranges] [data-input]')).toHaveCount(6)
-  await expect(why.locator('[data-input-ranges] [data-median]')).toHaveCount(6)
-  // The model's importance scores are sizes: one dashed mark for the chart, never a sign per row.
-  await expect(why.locator('[data-input-ranges] [data-sign-missing] [data-missing-value]')).toHaveAttribute('data-reason', 'Not reported')
-  await expect(why.locator('[data-input-ranges] [data-missing-value]')).toHaveCount(1)
-  await expect(why.locator('[data-sign]')).toHaveCount(0)
-  await expect(why.locator('[data-input-ranges]')).toContainText('weight by the model’s own importance score')
-  await expect(why.locator('[data-input-zero]')).toHaveText('0')
+  // The inputs are drawn once, by the served prediction block (B2.7), with its direction part.
+  await expect(why.locator('[data-drivers]')).toHaveCount(1)
+  await expect(why.locator('[data-part="Inputs the model leaned on"]')).toHaveCount(1)
+  await expect(why.locator('[data-part="Direction of each input"]')).toHaveCount(1)
+  await expect(why.locator('[data-calibration]')).toHaveCount(1)
+  // Not built names what is not built, never the calibration chart drawn above it.
+  await expect(why.locator('[data-not-built]')).toHaveCount(1)
+  await expect(why.locator('[data-not-built]')).toContainText('score by horizon · share of the best days')
+  await expect(why.locator('[data-not-built]')).not.toContainText('predicted against what happened')
   await expect(why.locator('[data-audit-counts]')).toContainText('6 tests · 5 ran · 1 did not run')
   await expect(why.locator('[data-not-judged]')).toContainText(/^Not judged yet/)
   // Data, not checks: no state mark and no rows at Guided.
@@ -77,10 +78,17 @@ test('advanced: each audit test on its score scale, and each input group on one 
   await expect(why.locator('[data-audit-test]')).toHaveCount(6)
   await expect(why.locator('[data-audit-strip]')).toHaveCount(5)
   await expect(why.locator('[data-audit-group]')).toHaveCount(2)
-  await expect(why.locator('[data-audit-test="shuffled_labels"] [data-missing-value]')).toHaveAttribute('data-reason', 'Too costly to run')
+  // One term per reason (FV-19): "Not tested", with the engine's reason in words beside it.
+  await expect(why.locator('[data-audit-test="shuffled_labels"] [data-missing-value]')).toHaveAttribute('data-reason', 'Not tested')
+  await expect(why.locator('[data-audit-test="shuffled_labels"] [data-audit-missing]')).toContainText('Too costly to run')
   // The planted input is scored by rank correlation: its own axis, never the AUC one.
   await expect(why.locator('[data-audit-group="inputs"] [data-audit-axis]')).toHaveCount(2)
   await expect(why.locator('[data-audit-group="inputs"] [data-audit-scale="spearman"] [data-audit-test="planted_future_input"]')).toHaveCount(1)
+  await expect(why.locator('[data-audit-scale="spearman"] [data-audit-metric]')).toHaveText('Rank correlation')
+  // The planted input's row serves no chance: its axis prints its ends only, and the legend names served chance only.
+  await expect(why.locator('[data-audit-scale="spearman"] [data-audit-tick]')).toHaveCount(2)
+  await expect(why.locator('[data-leakage-audit]')).toContainText('Chance, AUC 0.50')
+  await expect(why.locator('[data-leakage-audit]')).not.toContainText('0 is chance')
   await expect(why.locator('[data-audit-test="permutation"] [data-null-band]')).toHaveCount(1)
   await expect(why.locator('[data-skill-kept]').first()).toHaveText('keeps 83%')
   await expect(why.locator('[data-audit-facts]')).toHaveCount(0)
@@ -111,10 +119,14 @@ test('full (admin): every input, the audit seeds and draws, the timing contract 
   await open(page, 'role=admin;detail=audit', 'lab')
   const why = page.locator('[data-run-block="why"]')
   await expect(why.locator('[data-audit-facts]').first()).toContainText('seed 1701')
-  // Each fact stays on one line.
+  // Each fact stays on one line, and a separator stays with the fact before it: no line starts with "·".
   const wrapped = await why.locator('[data-audit-fact]').evaluateAll((els) => els.filter((el) => { const s = getComputedStyle(el); return s.whiteSpace !== 'nowrap' || el.getBoundingClientRect().height > 1.5 * parseFloat(s.lineHeight) }).length)
   expect(wrapped).toBe(0)
-  await expect(why.locator('[data-input-count]')).toHaveText('6 inputs')
+  const leading = await why.locator('[data-audit-fact]').evaluateAll((els) => els.filter((el) => (el.textContent ?? '').trim().startsWith('·')).length)
+  expect(leading).toBe(0)
+  // Full lists every input once, in the served prediction block's chart and table.
+  await expect(why.locator('[data-drivers] [data-driver]')).toHaveCount(6)
+  await expect(why.locator('[data-drivers]')).toHaveCount(1)
   const data = page.locator('[data-run-block="data"]')
   await expect(data.locator('[data-timing-contract] dt')).toHaveCount(8)
   await expect(data.locator('[data-timing-contract]')).toContainText('America/New_York')

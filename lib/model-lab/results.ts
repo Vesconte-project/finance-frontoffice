@@ -451,6 +451,8 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   availability_not_exported: { word: MISSING_REASON.notRecorded, detail: 'When each input was published was not kept.' },
   counts_inconsistent: { word: MISSING_REASON.notKnown, detail: 'The row counts do not add up.' },
   not_requested: { word: MISSING_REASON.notTested, detail: 'Asked for on thorough runs only.' },
+  // An input-delay row whose run had no skill over chance to keep (finance-backend #152, `skill_retained`).
+  no_skill_to_retain: { word: MISSING_REASON.notCalculated, detail: 'The run had no edge over chance to keep.' },
   // Intervals and the chance line (finance-backend #148, app/model_lab_statistics.py).
   too_few_trading_days: { word: MISSING_REASON.notCalculated, detail: 'Fewer than 30 days to resample.' },
   trading_day_limit_exceeded: { word: MISSING_REASON.notCalculated, detail: 'More than 4,096 days to resample.' },

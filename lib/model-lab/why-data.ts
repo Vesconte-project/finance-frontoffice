@@ -1,4 +1,4 @@
-import type { AuditMetric, AuditTest, DetailImportance, DetailRowFilter, ExecutionMode, RowFilterCode, RowFilterReason, TimingAt, TimingInput, TimingRole, TimingStop } from './contract'
+import type { AuditMetric, AuditTest, DetailRowFilter, ExecutionMode, RowFilterCode, RowFilterReason, TimingAt, TimingInput, TimingRole, TimingStop } from './contract'
 
 /*
  * Run page blocks 5 (Why) and 7 (Data): how served rows are laid out, and their words.
@@ -10,65 +10,6 @@ import type { AuditMetric, AuditTest, DetailImportance, DetailRowFilter, Executi
 /** Open text as plain words when the page has none for it: `some_new_reason` → "some new reason". */
 export function asWritten(code: string): string {
   return code.replace(/[_.]+/g, ' ').trim()
-}
-
-/* ---------- A2: one dot-and-range per input across folds ---------- */
-
-export type InputRange = Readonly<{
-  feature: string
-  values: readonly number[]
-  median: number
-  min: number
-  max: number
-  /** `+` or `−` when every fold agrees, `±` when the sign flips; null when the source carries no sign. */
-  sign: '+' | '−' | '±' | null
-  /** Folds, from the last, whose sign differs from the median's; 0 when the weights carry no sign. */
-  lostSignIn: number
-}>
-
-function median(values: readonly number[]): number {
-  const s = [...values].sort((a, b) => a - b)
-  const mid = Math.floor(s.length / 2)
-  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2
-}
-
-/*
- * What each importance source measures (finance-ml-lab `extract_model_feature_importance`).
- * `coef_` is served as the coefficient's size (|coef|, averaged over classes), so neither
- * source carries a direction today. The sign column follows the source, never a negative
- * value turning up: a signed source would be added here once the engine serves one.
- */
-const SOURCE_WORDS: Readonly<Record<string, string>> = {
-  feature_importances_: 'the model’s own importance score',
-  coef_: 'coefficient size',
-}
-export const SIGNED_SOURCES: ReadonlySet<string> = new Set()
-export const sourceWords = (source: string) => SOURCE_WORDS[source] ?? asWritten(source)
-/** Whether the page knows what a source measures; an unknown one gets "Not known" for its sign. */
-export const knownSource = (source: string) => source in SOURCE_WORDS || SIGNED_SOURCES.has(source)
-
-/**
- * Every input's weights across folds, the steadiest-and-largest first (by median).
- * Weights carry a sign only when every row's source is one that has a direction.
- */
-export function inputRanges(rows: readonly DetailImportance[], signedSources: ReadonlySet<string> = SIGNED_SOURCES): { inputs: InputRange[]; folds: number; signed: boolean; sources: string[] } {
-  const signed = rows.length > 0 && rows.every((r) => signedSources.has(r.source))
-  const byFeature = new Map<string, { fold: number; value: number }[]>()
-  for (const r of rows) byFeature.set(r.feature, [...(byFeature.get(r.feature) ?? []), { fold: r.foldIndex, value: r.importance }])
-  const inputs = [...byFeature.entries()].map(([feature, cells]) => {
-    const ordered = [...cells].sort((a, b) => a.fold - b.fold)
-    const values = ordered.map((c) => c.value)
-    const m = median(values)
-    const pos = values.every((v) => v >= 0)
-    const neg = values.every((v) => v <= 0)
-    let lost = 0
-    if (signed && m !== 0) {
-      for (let k = values.length - 1; k >= 0 && Math.sign(values[k]) !== Math.sign(m); k--) lost++
-    }
-    return { feature, values, median: m, min: Math.min(...values), max: Math.max(...values), sign: signed ? (pos ? '+' : neg ? '−' : '±') : null, lostSignIn: lost } as InputRange
-  })
-  inputs.sort((a, b) => Math.abs(b.median) - Math.abs(a.median) || a.feature.localeCompare(b.feature))
-  return { inputs, folds: new Set(rows.map((r) => r.foldIndex)).size, signed, sources: [...new Set(rows.map((r) => r.source))] }
 }
 
 /* ---------- L1: measured → published → used → traded ---------- */
@@ -214,13 +155,13 @@ export const AUDIT_GROUP_WORDS: Readonly<Record<AuditGroup, string>> = {
   inputs: 'The inputs moved in time',
 }
 
-/** Where chance sits on each score, by definition: the scale always reaches it, even on a row that serves no chance. */
-const METRIC_CHANCE: Readonly<Record<AuditMetric, number>> = { roc_auc: 0.5, spearman: 0 }
-export const metricChance = (metric: AuditMetric) => METRIC_CHANCE[metric]
-
-/** The values a row puts on its track: draws and the outer quantiles, observed, baseline and chance. */
+/**
+ * The values a row puts on its track: draws and the outer quantiles, observed, baseline and
+ * chance, only as served. A rank correlation's track starts from zero, its axis origin: an end
+ * printed as a number, never named or drawn as chance (the planted input's row serves none).
+ */
 function trackValues(t: AuditTest): number[] {
-  const out: number[] = t.metric ? [METRIC_CHANCE[t.metric]] : []
+  const out: number[] = t.metric === 'spearman' ? [0] : []
   for (const v of [t.observed, t.baseline, t.chance]) if (v !== null) out.push(v)
   if (t.null) {
     out.push(t.null.mean)

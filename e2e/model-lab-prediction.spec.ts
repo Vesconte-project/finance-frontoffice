@@ -48,7 +48,9 @@ test('a v2 bundle: folds as paired dots on their windows, inputs as ranges, pred
   await expect(calibration.locator('[data-diagonal]')).toHaveCount(1)
   await expect(calibration.locator('circle[data-bin]')).toHaveCount(8)
   await expect(calibration.locator('circle[data-bin] title').first()).toHaveText(/^0\.\d\d–0\.\d\d: [\d,]+ predictions, predicted 0\.\d\d, happened 0\.\d\d$/)
-  await expect(why.locator('[data-not-built]')).toHaveCount(0)
+  // Calibration is built: block 5's one not-built line (F4.1a) no longer names it.
+  await expect(why.locator('[data-not-built]')).toHaveCount(1)
+  await expect(why.locator('[data-not-built]')).not.toContainText('predicted against what happened')
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
 })
 
