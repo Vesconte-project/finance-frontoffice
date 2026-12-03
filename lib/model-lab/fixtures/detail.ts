@@ -6,9 +6,13 @@ import type {
   DetailFoldMetric,
   DetailImportance,
   DetailMonth,
+  DetailPrediction,
   DetailSeries,
   DetailSignalAction,
   DetailYear,
+  PredictionFold,
+  PredictionImportanceRange,
+  PredictionReliability,
   TestResults,
   Variant,
   VariantDetail,
@@ -121,6 +125,9 @@ function v2Members(dates: readonly string[], seed: number, netTotal: number) {
       { foldIndex: f.foldIndex, split: 'train', entityId: null, metricName: 'roc_auc', metricValue: round(train, 3) },
       { foldIndex: f.foldIndex, split: 'test', entityId: null, metricName: 'roc_auc', metricValue: round(test, 3) },
       { foldIndex: f.foldIndex, split: 'test', entityId: null, metricName: 'base_rate', metricValue: round(0.52 + (r() - 0.5) * 0.04, 3) },
+      { foldIndex: f.foldIndex, split: 'train', entityId: null, metricName: 'base_rate', metricValue: round(0.53 + (r() - 0.5) * 0.02, 3) },
+      { foldIndex: f.foldIndex, split: 'train', entityId: null, metricName: 'accuracy', metricValue: round(train - 0.04, 3) },
+      { foldIndex: f.foldIndex, split: 'test', entityId: null, metricName: 'accuracy', metricValue: round(test + 0.01, 3) },
     ]
   })
   const features = ['momentum_20d', 'volatility_20d', 'return_5d', 'volume_ratio', 'rsi_14', 'distance_52w_high']
@@ -159,6 +166,84 @@ function v2Members(dates: readonly string[], seed: number, netTotal: number) {
   return { folds, foldMetrics, importance, trainingRows, costGrid, signalActions }
 }
 
+/*
+ * The prediction block as finance-backend `app/model_lab_prediction.py` derives it:
+ * `fold_table` pairs the pooled (`entityId` null) train and test rows per fold, leaving
+ * out `base_rate`, `row_count` and `class_balance_*`; `importance_ranges` takes the median,
+ * min and max per input over the folds that reported it, median descending; `reliability`
+ * bins out-of-fold probabilities into ten equal bins. Here the bins are drawn from a seed.
+ */
+const NOT_A_METRIC = new Set(['base_rate', 'row_count'])
+
+function median(values: readonly number[]): number {
+  const s = [...values].sort((a, b) => a - b)
+  const m = Math.floor(s.length / 2)
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
+}
+
+export function foldTable(folds: readonly DetailFold[], metrics: readonly DetailFoldMetric[]): PredictionFold[] {
+  const pooled = new Map<string, Map<string, number | null>>()
+  for (const m of metrics) {
+    if (m.foldIndex === null || m.entityId !== null || (m.split !== 'train' && m.split !== 'test')) continue
+    const key = `${m.foldIndex}:${m.split}`
+    if (!pooled.has(key)) pooled.set(key, new Map())
+    pooled.get(key)!.set(m.metricName, m.metricValue)
+  }
+  return [...folds].sort((a, b) => a.foldIndex - b.foldIndex).map((f) => {
+    const inside = pooled.get(`${f.foldIndex}:train`) ?? new Map<string, number | null>()
+    const outside = pooled.get(`${f.foldIndex}:test`) ?? new Map<string, number | null>()
+    const names = [...new Set([...inside.keys(), ...outside.keys()])].filter((n) => !NOT_A_METRIC.has(n) && !n.startsWith('class_balance_')).sort()
+    return {
+      ...f,
+      baseRateInSample: inside.get('base_rate') ?? null,
+      baseRateOutOfSample: outside.get('base_rate') ?? null,
+      metrics: names.map((metricName) => {
+        const a = inside.get(metricName) ?? null
+        const b = outside.get(metricName) ?? null
+        return { metricName, inSample: a, outOfSample: b, gap: a === null || b === null ? null : a - b }
+      }),
+    }
+  })
+}
+
+export function importanceRanges(rows: readonly DetailImportance[]): { ranges: PredictionImportanceRange[]; folds: number } {
+  const by = new Map<string, number[]>()
+  for (const r of rows) by.set(r.feature, [...(by.get(r.feature) ?? []), r.importance])
+  const ranges = [...by.entries()].map(([feature, values]) => ({
+    feature, source: rows[0].source, foldsReported: values.length, median: median(values), min: Math.min(...values), max: Math.max(...values), signKeptFolds: null,
+  }))
+  ranges.sort((a, b) => b.median - a.median || a.feature.localeCompare(b.feature))
+  return { ranges, folds: new Set(rows.map((r) => r.foldIndex)).size }
+}
+
+function reliabilityOf(seed: number, folds: number): PredictionReliability {
+  const r = rng(seed + 29)
+  const baseRate = 0.53
+  // Most predictions sit near the middle; the model is a little over-confident at the ends.
+  const bins = Array.from({ length: 10 }, (_, i) => {
+    const centre = (i + 0.5) / 10
+    const count = i === 0 || i === 9 ? 0 : Math.round(1400 * Math.exp(-((centre - 0.52) ** 2) / 0.02) * (0.85 + r() * 0.3))
+    if (!count) return { lower: i / 10, upper: (i + 1) / 10, count: 0, meanPredicted: null, observedFrequency: null }
+    const meanPredicted = round(i / 10 + 0.03 + r() * 0.04, 4)
+    const observedFrequency = round(Math.min(1, Math.max(0, baseRate + (meanPredicted - baseRate) * 0.6 + (r() - 0.5) * 0.04)), 4)
+    return { lower: i / 10, upper: (i + 1) / 10, count, meanPredicted, observedFrequency }
+  })
+  return { bins, count: bins.reduce((a, b) => a + b.count, 0), skippedRows: 12, folds, baseRate }
+}
+
+/** The block and its reasons (camelCase keys, as the frontoffice reads them after `camelizeKeys`). */
+export function predictionOf(members: { folds: readonly DetailFold[]; foldMetrics: readonly DetailFoldMetric[]; importance: readonly DetailImportance[] } | null, seed: number): { prediction: DetailPrediction; unavailable: Record<string, string> } {
+  const unavailable: Record<string, string> = {}
+  if (!members) {
+    unavailable['prediction.folds'] = 'bundle_v1'
+    unavailable['prediction.importanceRanges'] = 'bundle_v1'
+    return { prediction: { version: 1, folds: null, importanceRanges: null, importanceFolds: null, reliability: reliabilityOf(seed, 5) }, unavailable }
+  }
+  const { ranges, folds } = importanceRanges(members.importance)
+  unavailable['prediction.importanceSign'] = 'importance_unsigned'
+  return { prediction: { version: 1, folds: foldTable(members.folds, members.foldMetrics), importanceRanges: ranges, importanceFolds: folds, reliability: reliabilityOf(seed, members.folds.length) }, unavailable }
+}
+
 export function variantDetailOf(results: TestResults, v: Variant, opts: { v2: boolean }): VariantDetail {
   const base = { id: results.id, thesisId: results.thesisId, variantId: v.id, status: 'completed' as const, values: v.values, returnBasis: v.returnBasis ?? 'price_return', matchesLabelBasis: v.matchesLabelBasis ?? null, benchmarkSymbol: v.benchmarkSymbol }
   const dates = v.dates ?? results.dates
@@ -169,7 +254,8 @@ export function variantDetailOf(results: TestResults, v: Variant, opts: { v2: bo
     const reason = v.unavailable.series ?? 'daily_series_not_exported'
     for (const k of ['netEquity', 'grossEquity', 'benchmarkEquity', 'drawdown', 'grossExposure', 'netExposure', 'turnover', 'cost']) unavailable[`series.${k}`] = reason
     for (const k of ['monthly', 'calendarYears', 'drawdownEpisodes', ...OPTIONAL]) unavailable[k] = reason
-    return { ...base, dates: null, series: null, monthly: null, calendarYears: null, drawdownEpisodes: null, drawdownEpisodeCount: null, findings: [], ...noV2, unavailable }
+    unavailable.prediction = reason
+    return { ...base, dates: null, series: null, monthly: null, calendarYears: null, drawdownEpisodes: null, drawdownEpisodeCount: null, findings: [], ...noV2, prediction: null, unavailable }
   }
   const seed = [...v.id].reduce((a, c) => a + c.charCodeAt(0), 0) + net.length
   const bench = v.benchmarkSeries ?? results.benchmarkSeries
@@ -216,5 +302,7 @@ export function variantDetailOf(results: TestResults, v: Variant, opts: { v2: bo
   } else {
     for (const k of OPTIONAL) unavailable[k] = 'not_exported'
   }
-  return { ...base, dates, series, monthly, calendarYears, drawdownEpisodes: falls.rows, drawdownEpisodeCount: falls.count, findings, ...members, unavailable }
+  const p = predictionOf(opts.v2 ? (members as ReturnType<typeof v2Members>) : null, seed)
+  Object.assign(unavailable, p.unavailable)
+  return { ...base, dates, series, monthly, calendarYears, drawdownEpisodes: falls.rows, drawdownEpisodeCount: falls.count, findings, ...members, prediction: p.prediction, unavailable }
 }

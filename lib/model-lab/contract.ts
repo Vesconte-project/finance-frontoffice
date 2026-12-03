@@ -567,6 +567,39 @@ export type DetailCostScenario = Readonly<{
 }>
 export type DetailSignalAction = Readonly<{ column: string; value: string | null; rows: number }>
 
+/*
+ * The prediction block (finance-backend #153, `app/model_lab_prediction.py`, version 1):
+ * computed at read time from what the bundle stores, nothing re-estimated. A missing
+ * part is null with its reason under `unavailable["prediction.<part>"]`, never 0.
+ */
+/** One metric of one fold: in sample (`train`) against out of sample (`test`); `gap` = in − out, null if either side is missing. */
+export type PredictionMetricPair = Readonly<{ metricName: string; inSample: number | null; outOfSample: number | null; gap: number | null }>
+export type PredictionFold = Readonly<{
+  foldIndex: number
+  trainStart: string
+  trainEnd: string
+  testStart: string
+  testEnd: string
+  status: string
+  trainRows: number | null
+  testRows: number | null
+  baseRateInSample: number | null
+  baseRateOutOfSample: number | null
+  metrics: readonly PredictionMetricPair[]
+}>
+/** One input's importance over the folds that reported it (the engine keeps each fold's top 50). Magnitudes only: `signKeptFolds` is always null. */
+export type PredictionImportanceRange = Readonly<{ feature: string; source: string; foldsReported: number; median: number; min: number; max: number; signKeptFolds: number | null }>
+/** One of ten equal bins of the out-of-fold probability; the means are null in an empty bin. */
+export type ReliabilityBin = Readonly<{ lower: number; upper: number; count: number; meanPredicted: number | null; observedFrequency: number | null }>
+export type PredictionReliability = Readonly<{ bins: readonly ReliabilityBin[]; count: number; skippedRows: number; folds: number; baseRate: number }>
+export type DetailPrediction = Readonly<{
+  version: 1
+  folds: readonly PredictionFold[] | null
+  importanceRanges: readonly PredictionImportanceRange[] | null
+  importanceFolds: number | null
+  reliability: PredictionReliability | null
+}>
+
 export type VariantDetail = Readonly<{
   id: string
   thesisId: string
@@ -590,6 +623,8 @@ export type VariantDetail = Readonly<{
   trainingRows: DetailTrainingRows | null
   costGrid: readonly DetailCostScenario[] | null
   signalActions: readonly DetailSignalAction[] | null
+  /** Absent from a backend older than #153; null with `unavailable.prediction` when the bundle has no daily series. */
+  prediction?: DetailPrediction | null
   unavailable: Readonly<Record<string, string>>
 }>
 
