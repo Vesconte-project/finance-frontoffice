@@ -1,7 +1,8 @@
 import type { TestResults, TestSummary, ThesisEvidence, ThesisSummary, WatchSettings } from '../contract'
 import { describeThesis, type ThesisSentence } from '../thesis-sentence'
-import { BENCH, BENCH_STATS, DATES, N, SNAPSHOT, daysAgoIso, downsample, shaped, stats } from './world'
+import { BENCH, BENCH_STATS, DATES, N, daysAgoIso, downsample, shaped, stats } from './world'
 import { fixtureId, gauss, hash, hex, rng, round } from './random'
+import { datasetShaFor } from './envelope'
 
 export type ThesisSpec = Readonly<{
   key: string
@@ -190,7 +191,7 @@ export function evidenceOf(
   if (latest.status === 'expired' || results?.status === 'expired') {
     return { ...base, status: 'expired', testId: latest.id, variantId: null, asOf: latest.at, snapshot: null, coverage: null, performance: null, contributions: [], unavailable: { ...notBuilt, performance: 'test_purged' } }
   }
-  const snapshot = { datasetSha256: `${SNAPSHOT.hash}${hex(hash(spec.key)).slice(0, 52)}`, cutoff: DATES[N - 1], compilationContextSha256: hex(hash(`${spec.key}:context`)) }
+  const snapshot = { datasetSha256: datasetShaFor(specId(spec.key)), cutoff: DATES[N - 1], compilationContextSha256: hex(hash(`${spec.key}:context`)) }
   const left = opts.partial ? spec.assets.slice(-2) : []
   const coverage = { used: spec.assets.length - left.length, total: spec.assets.length, left }
   const asOf = opts.stale ? isoDaysAgo(opts.stale) : `${DATES[N - 1]}T21:00:00.000Z`

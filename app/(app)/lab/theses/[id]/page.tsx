@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { Bell } from 'lucide-react'
 import LabPath from '@/components/model-lab/LabPath'
-import LatestRun from '@/components/model-lab/thesis/LatestRun'
+import LatestRun, { type LatestGuards } from '@/components/model-lab/thesis/LatestRun'
 import LineageBlock from '@/components/model-lab/thesis/LineageBlock'
 import NotesBlock from '@/components/model-lab/thesis/NotesBlock'
 import RunsBlock from '@/components/model-lab/thesis/RunsBlock'
@@ -16,7 +16,8 @@ import { MISSING_REASON } from '@/lib/missing-value'
 import { buttonClass } from '@/components/ui/Button'
 import { labContext, load } from '@/lib/model-lab/context'
 import { isUuid } from '@/lib/model-lab/validate'
-import { ModelLabError, type ThesisStatus } from '@/lib/model-lab/contract'
+import { ModelLabError, type TestResults, type ThesisStatus } from '@/lib/model-lab/contract'
+import type { Loaded } from '@/lib/model-lab/context'
 import { RUN, alertsHref, labHref } from '@/lib/model-lab/ia'
 import { formatDay } from '@/lib/format-date'
 
@@ -53,6 +54,10 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
   const selected = candidates?.ok === true && candidates.data.some((c) => c.thesisId === id)
   const alertCount = alerts.ok ? alerts.data.filter((a) => a.kind === 'thesis' && a.sourceId === id).length : 0
   const latest = evidence.ok && evidence.data.testId ? tests.find((t) => t.id === evidence.data.testId) ?? null : null
+  // The latest single run's guards live on its results (finance-backend #145); the evidence does not carry them.
+  const latestTest = evidence.ok && evidence.data.status === 'available' && evidence.data.performance ? evidence.data.testId : null
+  const latestResults = latestTest ? await load(() => source.getTestResults(latestTest)) : null
+  const latestGuards = latestResults ? guardsOf(latestResults, evidence.ok ? evidence.data.variantId : null) : null
   // LatestRun draws the detail switch when it shows a run's figures; the page keeps one switch.
   const latestHasSwitch = evidence.ok && evidence.data.status === 'available' && evidence.data.performance !== null
   const tested = formatDay(summary.testedAt)
@@ -120,7 +125,7 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
         </div>
       </header>
 
-      {evidence.ok ? <LatestRun thesisId={id} evidence={evidence.data} depth={depth} admin={admin} latest={latest} /> : <Problem error={evidence.error} surface="inline" />}
+      {evidence.ok ? <LatestRun thesisId={id} evidence={evidence.data} depth={depth} admin={admin} latest={latest} guards={latestGuards} /> : <Problem error={evidence.error} surface="inline" />}
       <RunsBlock thesisId={id} tests={tests} unit={viewer.quota.unit} />
       {evidence.ok && evidence.data.watch ? <ScheduleTriggers thesisId={id} initial={evidence.data.watch} /> : null}
       <section id="notes" aria-label="Notes" className="scroll-mt-24">
@@ -131,4 +136,13 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
       <PastDataNote />
     </div>
   )
+}
+
+/** One variant's guards: the one the evidence names, or a single run's only variant. */
+function guardsOf(results: Loaded<TestResults>, variantId: string | null): LatestGuards {
+  if (!results.ok) return { guards: null, reason: 'detail_unread' }
+  const r = results.data
+  const v = variantId ? r.variants.find((x) => x.id === variantId) : r.variants.length === 1 ? r.variants[0] : undefined
+  if (!v) return { guards: null, reason: r.status === 'expired' ? 'test_purged' : 'not_recorded' }
+  return v.checks ? { guards: v.checks.guards } : { guards: null, reason: v.unavailable.checks ?? 'envelope_not_served' }
 }

@@ -2,6 +2,8 @@ import { Term } from '../Glossary'
 import { signed } from '../ui'
 import { Contributions } from '../thesis/LatestRun'
 import RunTimeline, { type TimelineLine } from './RunTimeline'
+import { CheckKey, CheckRows, CheckStrip, StateMark } from './Checks'
+import CopyValue from './CopyValue'
 import { CostGrid, CostYears, Drivers, Episodes, FoldPairs, MonthDots, RowSteps, SignalActions, YearBars } from './charts'
 import MissingValue from '@/components/ui/MissingValue'
 import Problem from '../Problem'
@@ -10,6 +12,7 @@ import type { DetailFinding, Quote, TestResults, ThesisEvidence, Variant, Varian
 import type { Depth } from '@/lib/model-lab/params'
 import { formatParam, paramById } from '@/lib/model-lab/params'
 import { RUN } from '@/lib/model-lab/ia'
+import { GUARD_WORDS, guardAnchor, guardsIn } from '@/lib/model-lab/guards'
 import { basisLabel, reasonText, reasonWord } from '@/lib/model-lab/results'
 import { formatDayRange, formatFullDay } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
@@ -46,6 +49,8 @@ type Props = Readonly<{
 
 const pct = (x: number | null | undefined) => (x === null || x === undefined ? null : `${signed(x)}%`)
 const deeper = (depth: Depth) => depth !== 'guided'
+/** The engines the durable receipt names, by repository. */
+const ENGINES = [['finance-ml-lab', 'Model'], ['finance-strategy-lab', 'Rules'], ['finance-backtest', 'Backtest']] as const
 
 function Block({ id, n, title, children, aside }: { id: string; n: number; title: string; children: React.ReactNode; aside?: React.ReactNode }) {
   return (
@@ -154,35 +159,107 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
   const slip = typeof v.values.slip === 'number' ? v.values.slip : null
   const exec = setting(v.values, 'exec')
   const horizon = setting(v.values, 'horizon')
-  const cutoff = evidence?.snapshot?.cutoff ? formatFullDay(evidence.snapshot.cutoff) : null
   const detailFailed = !detail.ok ? detail.error : null
+
+  // The envelope and guards (finance-backend #145). Older backends send neither; another plan gets null with a reason.
+  const env = v.envelope ?? null
+  const envWhy = (key: string): string => (env ? env.unavailable[key] ?? 'not_recorded' : v.unavailable.envelope ?? 'envelope_not_served')
+  const guards = v.checks?.guards ?? null
+  const guardsWhy = v.unavailable.checks ?? 'envelope_not_served'
+  const failing = guards?.filter((g) => g.state === 'does_not_hold') ?? []
+  const rowsIn = (block: string) => <CheckRows guards={guardsIn(guards, block)} source={deeper(depth)} />
+  const a = env?.assumptions ?? null
+  const asked = env?.requestedPeriod ?? null
+  const used = env?.effectivePeriod ?? null
+  const usedRange = used?.start && used.end ? formatDayRange(used.start, used.end) : range
+  const askedRange = asked?.start && asked.end ? formatDayRange(asked.start, asked.end) : null
+  const differs = !!(asked && used && asked.start && asked.end && used.start && used.end && (asked.start !== used.start || asked.end !== used.end))
+  const costBps = a ? a.transactionCostBps : cost
+  const slipBps = a ? a.slippageBps : slip
+  const tradesAt = a?.executionMode ? (setting({ exec: a.executionMode }, 'exec') ?? a.executionMode) : exec
+  const receipt = env?.receipt ?? null
+  const cutoffDay = receipt?.datasetCutoff ?? evidence?.snapshot?.cutoff ?? null
+  const cutoff = cutoffDay ? formatFullDay(cutoffDay) : null
+  const cutoffWhy = env ? envWhy('receipt.datasetCutoff') : 'latest_run_only'
+  const sha = receipt?.datasetSha256 ?? evidence?.snapshot?.datasetSha256 ?? null
+  const trial = results.envelope?.ledger ?? null
+  const trialWhy = (key: string) => results.envelope ? results.envelope.unavailable[key] ?? 'not_recorded' : results.unavailable.envelope ?? 'envelope_not_served'
 
   return (
     <div className="space-y-5">
       {/* 1 */}
       <Block id="claim" n={1} title={BLOCKS[0][1]}>
         <dl className="flex flex-wrap gap-x-8 gap-y-4" data-claim-strip="">
-          <Fact label="Period used">{range ? <span className="font-mono text-[13px]">{range}</span> : <MissingValue variant="label" reason={reasonWord(v.unavailable.dates ?? 'not_recorded')} subject="Period used" />}</Fact>
-          <Fact label="Compared with"><span className="font-mono text-[13px]">{v.benchmarkSymbol ?? <MissingValue variant="label" reason={reasonWord(v.unavailable.benchmarkSeries)} subject="Benchmark" />}</span></Fact>
-          <Fact label={<Term term="Price return">Return measured</Term>}>{basisLabel(v.returnBasis)}</Fact>
-          <Fact label="Costs + slippage">
-            <span className="inline-flex items-center gap-1 font-mono text-[13px]">
-              {cost ?? <MissingValue reason={MISSING_REASON.notRecorded} subject="Costs" />} + {slip ?? <MissingValue reason={MISSING_REASON.notRecorded} subject="Slippage" />} bps
+          {env ? (
+            <Fact label="Period asked">
+              {askedRange ? <span className="font-mono text-[13px]" data-period-asked="">{askedRange}</span> : <MissingValue variant="label" reason={reasonWord(envWhy('requestedPeriod.start'))} detail={reasonText(envWhy('requestedPeriod.start'))} subject="Period asked" />}
+            </Fact>
+          ) : null}
+          <Fact label="Period used">
+            {usedRange ? (
+              <span className="inline-flex flex-wrap items-center gap-x-2 font-mono text-[13px]" data-period-used="">
+                {usedRange}
+                {used?.tradingDays ? <span className="text-content-muted">{used.tradingDays.toLocaleString('en-US')} days</span> : null}
+                {differs ? (
+                  <a href={`#${guardAnchor('period_used_vs_asked')}`} className="inline-flex items-center gap-1 font-sans text-caption text-content-primary underline decoration-dotted underline-offset-2" data-period-differs="">
+                    <span aria-hidden="true" className="inline-block h-2 w-2 rotate-45 border-[1.5px] border-[var(--text)]" />
+                    Not as asked
+                  </a>
+                ) : null}
+              </span>
+            ) : <MissingValue variant="label" reason={reasonWord(v.unavailable.dates ?? 'not_recorded')} subject="Period used" />}
+          </Fact>
+          <Fact label="Compared with">
+            <span className="font-mono text-[13px]">
+              {a?.benchmarkType === 'cash' ? 'Cash' : (a?.benchmarkSymbol ?? v.benchmarkSymbol) ?? <MissingValue variant="label" reason={reasonWord(v.unavailable.benchmarkSeries)} subject="Benchmark" />}
+              {a?.benchmarkType && a.benchmarkType !== 'cash' ? <span className="font-sans text-content-muted"> · {a.benchmarkType === 'total_return' ? 'total return' : 'price'}</span> : null}
             </span>
           </Fact>
-          <Fact label="Trades at">{exec ?? <MissingValue variant="label" reason={MISSING_REASON.notRecorded} subject="Trades at" />}</Fact>
+          <Fact label={<Term term="Price return">Return measured</Term>}>{basisLabel(env?.returnBasis ?? v.returnBasis)}</Fact>
+          <Fact label="Costs + slippage">
+            {a?.costsEnabled === false ? (
+              <span className="font-mono text-[13px]">Off</span>
+            ) : (
+              <span className="inline-flex items-center gap-1 font-mono text-[13px]">
+                {costBps ?? <MissingValue reason={reasonWord(env ? envWhy('assumptions.transactionCostBps') : 'not_recorded')} subject="Costs" />} + {slipBps ?? <MissingValue reason={reasonWord(env ? envWhy('assumptions.slippageBps') : 'not_recorded')} subject="Slippage" />} bps
+              </span>
+            )}
+          </Fact>
+          <Fact label="Trades at">{tradesAt ?? <MissingValue variant="label" reason={reasonWord(env ? envWhy('assumptions.executionMode') : 'not_recorded')} subject="Trades at" />}</Fact>
+          {env ? (
+            <Fact label="Idle cash">
+              {a?.cashRate === 0 ? 'Earns nothing' : a?.cashRate != null ? <span className="font-mono text-[13px]">{a.cashRate}</span> : <MissingValue variant="label" reason={reasonWord(envWhy('assumptions.cashRate'))} detail={reasonText(envWhy('assumptions.cashRate'))} subject="Idle cash" />}
+            </Fact>
+          ) : null}
           <Fact label="Horizon">{horizon ?? <MissingValue variant="label" reason={MISSING_REASON.notRecorded} subject="Horizon" />}</Fact>
-          <Fact label={<Term term="Prices up to">Prices up to</Term>}>{cutoff ? <span className="font-mono text-[13px]">{cutoff}</span> : <MissingValue variant="label" reason={reasonWord('latest_run_only')} detail={reasonText('latest_run_only')} subject="Prices up to" />}</Fact>
+          <Fact label={<Term term="Prices up to">Prices up to</Term>}>{cutoff ? <span className="font-mono text-[13px]">{cutoff}</span> : <MissingValue variant="label" reason={reasonWord(cutoffWhy)} detail={reasonText(cutoffWhy)} subject="Prices up to" />}</Fact>
           <Fact label="Stocks used">
             {evidence?.coverage ? (
               <span className="font-mono text-[13px]">
                 {evidence.coverage.used} of {evidence.coverage.total}
                 {evidence.coverage.left.length ? <span className="text-content-muted"> · left out {evidence.coverage.left.join(', ')}</span> : null}
               </span>
-            ) : <MissingValue variant="label" reason={reasonWord('latest_run_only')} detail={reasonText('latest_run_only')} subject="Stocks used" />}
+            ) : used?.entities ? (
+              <span className="font-mono text-[13px]">{used.entities}</span>
+            ) : <MissingValue variant="label" reason={reasonWord(env ? envWhy('effectivePeriod.entities') : 'latest_run_only')} detail={reasonText(env ? envWhy('effectivePeriod.entities') : 'latest_run_only')} subject="Stocks used" />}
           </Fact>
-          <Fact label="Checks"><MissingValue variant="label" reason={reasonWord('not_built')} subject="Checks" /></Fact>
         </dl>
+        <div className="space-y-2 border-t border-[var(--line)] pt-4" data-run-checks="">
+          <CheckStrip guards={guards} reason={guardsWhy} />
+          {guards ? <CheckKey /> : null}
+          {failing.length ? (
+            <p className="text-caption text-content-primary" data-guard-failing="">
+              {failing.map((g, k) => (
+                <span key={g.id}>
+                  {k ? ' · ' : null}
+                  <a href={`#${guardAnchor(g.id)}`} className="underline underline-offset-2">{GUARD_WORDS[g.id].question}</a>
+                </span>
+              ))}
+              {failing.length === 1 ? ' does not hold.' : ' do not hold.'}
+            </p>
+          ) : null}
+        </div>
+        {rowsIn('claim')}
         {d && d.findings.length ? (
           <ul className="flex flex-wrap gap-x-6 gap-y-2 border-t border-[var(--line)] pt-4 text-caption" data-findings="">
             {d.findings.map((f) => (
@@ -193,6 +270,12 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
               </li>
             ))}
           </ul>
+        ) : null}
+        {deeper(depth) && env ? (
+          <dl className="flex flex-wrap gap-x-8 gap-y-4" data-run-envelope="">
+            <Fact label="Kind">Strategy backtest{env.panelShape ? <span className="text-content-muted"> · {env.panelShape === 'basket' ? 'basket' : 'one stock, timed'}</span> : null}</Fact>
+            <Fact label="Steps"><span className="font-mono text-[13px]">{env.layers.join(' · ')}</span></Fact>
+          </dl>
         ) : null}
         {deeper(depth) ? (
           <Part name="Every setting">
@@ -209,7 +292,17 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
       </Block>
 
       {/* 2 */}
-      <Block id="outcome" n={2} title={BLOCKS[1][1]}>
+      <Block
+        id="outcome"
+        n={2}
+        title={BLOCKS[1][1]}
+        aside={failing.length ? (
+          <a href={`#${guardAnchor(failing[0].id)}`} className="inline-flex min-h-6 items-center gap-1.5 text-content-primary underline underline-offset-2" data-outcome-guards="">
+            <StateMark state="does_not_hold" />
+            {failing.length === 1 ? '1 guard does not hold' : `${failing.length} guards do not hold`}
+          </a>
+        ) : null}
+      >
         <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:flex sm:flex-wrap sm:gap-x-10" data-headline="">
           <Stat label={<Term term="Return after costs">Return after costs</Term>} value={pct(v.netReturn)} reason={v.unavailable.netReturn} lead />
           <Stat label={<Term term="Benchmark">{benchmark}</Term>} value={pct(benchmarkReturn)} reason={benchmarkWhy} />
@@ -248,9 +341,28 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
       <Block id="sure" n={3} title={BLOCKS[2][1]}>
         <dl className="flex flex-wrap gap-x-10 gap-y-4" data-ledger="">
           <Fact label={`This ${RUN.one}`}>
-            {ledger ? <span className="font-mono text-[13px]">{ledger.at} of {ledger.of} on this thesis</span> : <MissingValue variant="label" reason={MISSING_REASON.notKnown} subject="Runs on this thesis" />}
+            {trial ? (
+              trial.trialIndexInThesis !== null ? (
+                // The index counts runs (tests) and never frees a number, so "of" shows only when the thesis lists that many.
+                <span className="font-mono text-[13px]" data-trial-index="">Trial {trial.trialIndexInThesis}{ledger && trial.trialIndexInThesis <= ledger.of ? ` of ${ledger.of}` : ''} on this thesis</span>
+              ) : <MissingValue variant="label" reason={reasonWord(trialWhy('ledger.trialIndexInThesis'))} detail={reasonText(trialWhy('ledger.trialIndexInThesis'))} subject="Trial on this thesis" />
+            ) : ledger ? <span className="font-mono text-[13px]">{ledger.at} of {ledger.of} on this thesis</span> : <MissingValue variant="label" reason={MISSING_REASON.notKnown} subject="Runs on this thesis" />}
           </Fact>
-          <Fact label="Variants tried in it"><span className="font-mono text-[13px]">{results.variants.length}</span></Fact>
+          <Fact label="Variants tried in it"><span className="font-mono text-[13px]">{trial?.setSize ?? results.variants.length}</span></Fact>
+          {trial ? (
+            <>
+              <Fact label="Variants on this thesis">
+                {trial.thesis ? (
+                  <span className="font-mono text-[13px]" data-trials-thesis="">{trial.thesis.completed} completed{trial.thesis.failed ? <span className="text-content-muted"> · {trial.thesis.failed} failed</span> : null}</span>
+                ) : <MissingValue variant="label" reason={reasonWord(trialWhy('ledger.thesis'))} detail={reasonText(trialWhy('ledger.thesis'))} subject="Variants on this thesis" />}
+              </Fact>
+              <Fact label="Same stocks and rule">
+                {trial.family ? (
+                  <span className="font-mono text-[13px]" data-trials-family="">{trial.family.completed} completed{trial.family.failed ? <span className="text-content-muted"> · {trial.family.failed} failed</span> : null}</span>
+                ) : <MissingValue variant="label" reason={reasonWord(trialWhy('ledger.family'))} detail={reasonText(trialWhy('ledger.family'))} subject="Same stocks and rule" />}
+              </Fact>
+            </>
+          ) : null}
           <Fact label="Hold-out">
             <MissingValue variant="label" reason={results.holdOut.applied ? MISSING_REASON.notKnown : reasonWord(results.holdOut.reason)} detail={results.holdOut.applied ? null : 'No dates were kept aside.'} subject="Hold-out" />
           </Fact>
@@ -348,6 +460,7 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
             )}
           </>
         ) : null}
+        {rowsIn('trade')}
         <NotBuilt names={['one day late']} />
       </Block>
 
@@ -364,19 +477,50 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
             {d?.signalActions ? <Part name="Signals by rule"><SignalActions rows={d.signalActions} /></Part> : <Part name="Signals by rule" absent={why('signalActions') ?? 'not_recorded'} />}
           </div>
         ) : null}
+        {rowsIn('data')}
         <NotBuilt names={['stocks with data each day', 'delisted or suspended names']} />
       </Block>
 
       {/* 8 */}
       <Block id="receipt" n={8} title={BLOCKS[7][1]}>
         <CostFacts receipt={results.receipt} reason={results.unavailable.receipt} />
-        <dl className="flex flex-wrap gap-x-8 gap-y-4 border-t border-[var(--line)] pt-4" data-provenance="">
+        <dl className="grid grid-cols-1 gap-x-8 gap-y-4 border-t border-[var(--line)] pt-4 sm:grid-cols-2 lg:grid-cols-3" data-provenance="">
           <Fact label="Data snapshot">
-            {evidence?.snapshot ? <span className="font-mono text-[13px]" title={evidence.snapshot.datasetSha256}>{depth === 'lab' ? evidence.snapshot.datasetSha256 : evidence.snapshot.datasetSha256.slice(0, 12)}</span> : <MissingValue variant="label" reason={reasonWord('latest_run_only')} detail={reasonText('latest_run_only')} subject="Data snapshot" />}
+            {sha ? <CopyValue value={sha} label="data snapshot hash" /> : <MissingValue variant="label" reason={reasonWord(env ? envWhy('receipt.datasetSha256') : 'latest_run_only')} detail={reasonText(env ? envWhy('receipt.datasetSha256') : 'latest_run_only')} subject="Data snapshot" />}
           </Fact>
+          <Fact label="Prices up to">
+            {cutoffDay ? <CopyValue value={cutoffDay} label="price cutoff" /> : <MissingValue variant="label" reason={reasonWord(cutoffWhy)} detail={reasonText(cutoffWhy)} subject="Prices up to" />}
+          </Fact>
+          <Fact label="Settings hash">
+            {receipt?.configHash ? <CopyValue value={receipt.configHash} label="settings hash" /> : <MissingValue variant="label" reason={reasonWord(envWhy(receipt ? 'receipt.configHash' : 'receipt'))} detail={reasonText(envWhy(receipt ? 'receipt.configHash' : 'receipt'))} subject="Settings hash" />}
+          </Fact>
+          <Fact label="Seed">
+            {receipt?.seed != null ? <CopyValue value={String(receipt.seed)} label="seed" /> : <MissingValue variant="label" reason={reasonWord(envWhy(receipt ? 'receipt.seed' : 'receipt'))} detail={reasonText(envWhy(receipt ? 'receipt.seed' : 'receipt'))} subject="Seed" />}
+          </Fact>
+          {ENGINES.map(([repo, name]) => {
+            const value = receipt?.engineShas?.[repo] ?? null
+            const why = envWhy(!receipt ? 'receipt' : receipt.engineShas ? `receipt.engineShas.${repo}` : 'receipt.engineShas')
+            return (
+              <Fact key={repo} label={`${name} engine`}>
+                {value ? <CopyValue value={value} label={`${name} engine commit`} /> : <MissingValue variant="label" reason={reasonWord(why)} detail={reasonText(why)} subject={`${name} engine`} />}
+              </Fact>
+            )
+          })}
           <Fact label="Variant"><span className="font-mono text-[13px]">{v.id}</span></Fact>
         </dl>
-        <NotBuilt names={['settings hash', 'engine versions', 'steps behind it']} />
+        {depth === 'lab' && receipt ? (
+          <Part name="Every hash">
+            <dl className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2" data-receipt-full="">
+              {([['Definition hash', receipt.definitionHash, 'definitionHash'], ['Execution settings hash', receipt.executionConfigHash, 'executionConfigHash'], ['Lab code commit', receipt.backendCodeSha, 'backendCodeSha'], ['Listings revision', receipt.lifecycleRevision, 'lifecycleRevision']] as const).map(([name, value, key]) => (
+                <Fact key={key} label={name}>
+                  {value ? <CopyValue value={value} label={name.toLowerCase()} /> : <MissingValue variant="label" reason={reasonWord(envWhy(`receipt.${key}`))} detail={reasonText(envWhy(`receipt.${key}`))} subject={name} />}
+                </Fact>
+              ))}
+            </dl>
+          </Part>
+        ) : null}
+        {rowsIn('receipt')}
+        <NotBuilt names={['steps behind it']} />
       </Block>
     </div>
   )

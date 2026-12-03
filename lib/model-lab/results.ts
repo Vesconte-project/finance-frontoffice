@@ -43,8 +43,72 @@ function checkFeature(value: unknown): asserts value is Json {
   if (!isRecord(value) || !isText(value.status) || !isText(value.reason)) fail()
 }
 
+/* ---------- run envelope and guards (finance-backend #145) ---------- */
+
+const GUARD_IDS = new Set(['inputs_known_before_use', 'traded_after_signal', 'costs_charged', 'benchmark_priced_every_day', 'period_used_vs_asked', 'snapshot_by_content_hash'])
+const GUARD_SCALES = new Set(['audit_failures', 'trades', 'days', 'boundaries', 'hashes'])
+const LAYERS = new Set(['data', 'prediction', 'signal', 'portfolio'])
+const isInt = (value: unknown): value is number => isNumber(value) && Number.isInteger(value)
+const dayOrNull = (value: unknown) => value === null || (isText(value) && /^\d{4}-\d{2}-\d{2}$/.test(value))
+const intOrNull = (value: unknown) => value === null || isInt(value)
+const textOrNull = (value: unknown) => value === null || isText(value)
+const numOrNull = (value: unknown) => value === null || isNumber(value)
+const countOrNull = (value: unknown) => value === null || isCount(value)
+const isDay = (value: unknown) => isText(value) && /^\d{4}-\d{2}-\d{2}/.test(value)
+
+const period = (value: unknown) => isRecord(value) && dayOrNull(value.start) && dayOrNull(value.end)
+const counts = (value: unknown) => value === null || (isRecord(value) && isCount(value.completed) && isCount(value.failed))
+
+function checkReceipt(value: unknown): void {
+  if (value === null) return
+  if (!isRecord(value)) fail()
+  for (const key of ['configHash', 'definitionHash', 'executionConfigHash', 'datasetSha256', 'lifecycleRevision', 'backendCodeSha']) if (!textOrNull(value[key])) fail()
+  if (!dayOrNull(value.datasetCutoff) || !intOrNull(value.seed)) fail()
+  if (value.engineShas !== null && !(isRecord(value.engineShas) && Object.values(value.engineShas).every(textOrNull))) fail()
+}
+
+/** A variant's envelope; `undefined` is an older backend and is left as it is. */
+function checkVariantEnvelope(value: unknown): void {
+  if (value === undefined || value === null) return
+  if (!isRecord(value) || value.kind !== 'strategy_backtest' || !listOf(value.layers, (l) => isText(l) && LAYERS.has(l))) fail()
+  if (value.panelShape !== null && value.panelShape !== 'single_asset_timing' && value.panelShape !== 'basket') fail()
+  const a = value.assumptions
+  if (!isRecord(a) || !textOrNull(a.benchmarkSymbol) || !textOrNull(a.executionMode)) fail()
+  if (a.benchmarkType !== null && a.benchmarkType !== 'price' && a.benchmarkType !== 'total_return' && a.benchmarkType !== 'cash') fail()
+  if (a.costsEnabled !== null && typeof a.costsEnabled !== 'boolean') fail()
+  if (!numOrNull(a.transactionCostBps) || !numOrNull(a.slippageBps) || !numOrNull(a.cashRate)) fail()
+  if (!period(value.requestedPeriod) || !period(value.effectivePeriod)) fail()
+  const e = value.effectivePeriod as Json
+  if (!countOrNull(e.tradingDays) || !countOrNull(e.entities)) fail()
+  if (value.returnBasis !== 'price_return' && value.returnBasis !== 'total_return') fail()
+  checkReceipt(value.receipt)
+  checkReasons(value.unavailable)
+}
+
+const guard = (g: unknown) => isRecord(g) && isText(g.id) && GUARD_IDS.has(g.id) && g.family === 'guard'
+  && (g.state === 'holds' || g.state === 'does_not_hold' || g.state === 'not_evaluated')
+  && intOrNull(g.value) && isInt(g.threshold) && (g.comparison === 'eq' || g.comparison === 'gte')
+  && isText(g.scale) && GUARD_SCALES.has(g.scale) && countOrNull(g.sampleSize) && isText(g.evidence)
+  // A guard the platform did not evaluate says why and carries no value; one it did has a value.
+  && (g.state === 'not_evaluated' ? isText(g.reason) && g.value === null : g.reason === null && g.value !== null)
+
+function checkGuards(value: unknown): void {
+  if (value === undefined || value === null) return
+  if (!isRecord(value) || value.version !== 1 || !listOf(value.guards, guard)) fail()
+}
+
+function checkTestEnvelope(value: unknown): void {
+  if (value === undefined || value === null) return
+  if (!isRecord(value) || (value.operator !== 'single' && value.operator !== 'sweep')) fail()
+  const l = value.ledger
+  if (!isRecord(l) || !intOrNull(l.trialIndexInThesis) || !isCount(l.setSize) || !counts(l.thesis) || !counts(l.family)) fail()
+  checkReasons(value.unavailable)
+}
+
 function checkVariant(variant: unknown, sharedDates: unknown, sharedBenchmark: unknown): void {
   if (!isRecord(variant) || !isText(variant.id) || !isRecord(variant.values)) fail()
+  checkVariantEnvelope(variant.envelope)
+  checkGuards(variant.checks)
   for (const key of ['excessPoints', 'netReturn', 'sharpe', 'hitRate']) orNull(variant[key], isNumber)
   orNull(variant.series, (v) => listOf(v, isNumber))
   orNull(variant.dates, (v) => listOf(v, isText))
@@ -72,6 +136,7 @@ export function parseTestResults(value: unknown): TestResults {
   checkFeature(value.holdOut)
   if (typeof value.holdOut.applied !== 'boolean') fail()
   checkFeature(value.grids)
+  checkTestEnvelope(value.envelope)
   if (!Array.isArray(value.variants)) fail()
   if (value.status === 'completed' && value.variants.length === 0) fail()
   if (value.status === 'expired' && (value.variants.length !== 0 || value.dates !== null || value.benchmarkSeries !== null)) fail()
@@ -82,12 +147,8 @@ export function parseTestResults(value: unknown): TestResults {
 
 const SERIES_KEYS = ['netEquity', 'grossEquity', 'benchmarkEquity', 'drawdown', 'grossExposure', 'netExposure', 'turnover', 'cost'] as const
 const FINDINGS = new Set(['benchmark_days_missing', 'rows_dropped_before_training', 'regime_suppressed_rows', 'regime_reduced_rows'])
-const isDay = (value: unknown) => isText(value) && /^\d{4}-\d{2}-\d{2}/.test(value)
-const numOrNull = (value: unknown) => value === null || isNumber(value)
-const countOrNull = (value: unknown) => value === null || isCount(value)
-const textOrNull = (value: unknown) => value === null || isText(value)
 
-function period(row: unknown, key: 'month' | 'year'): boolean {
+function periodRow(row: unknown, key: 'month' | 'year'): boolean {
   if (!isRecord(row) || !isNumber(row.netReturn) || !numOrNull(row.benchmarkReturn) || !numOrNull(row.excessPoints)) return false
   if (!isCount(row.days) || !isDay(row.firstDate) || !isDay(row.lastDate)) return false
   if (key === 'month') return isText(row.month)
@@ -124,8 +185,8 @@ export function parseVariantDetail(value: unknown): VariantDetail {
     const lines = SERIES_KEYS.map((key) => (value.series as Json)[key]).filter((line) => line !== null)
     if (lines.length) checkAxes(value.dates, ...lines)
   }
-  orNull(value.monthly, (v) => listOf(v, (row) => period(row, 'month')))
-  orNull(value.calendarYears, (v) => listOf(v, (row) => period(row, 'year')))
+  orNull(value.monthly, (v) => listOf(v, (row) => periodRow(row, 'month')))
+  orNull(value.calendarYears, (v) => listOf(v, (row) => periodRow(row, 'year')))
   orNull(value.drawdownEpisodes, (v) => listOf(v, episode))
   orNull(value.drawdownEpisodeCount, isCount)
   if (!listOf(value.findings, finding)) fail()
@@ -176,6 +237,31 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   latest_run_only: { word: MISSING_REASON.notReported, detail: 'Served for the thesis’s latest run only.' },
   test_is_a_set: { word: MISSING_REASON.notCalculated, detail: 'This run was a set of variants; none is picked here.' },
   untested: { word: MISSING_REASON.notTested, detail: 'No run has finished yet.' },
+  // The run envelope and its receipt (finance-backend #145, app/model_lab_envelope.py).
+  envelope_not_served: { word: MISSING_REASON.notReported, detail: 'Not served for this run yet.' },
+  internal_plan_required: { word: MISSING_REASON.notReported, detail: 'Served on the internal plan only.' },
+  results_expired: { word: MISSING_REASON.notReported, detail: 'Removed after its retention period.' },
+  durable_result_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'This run kept no durable record.' },
+  not_reported: { word: MISSING_REASON.notReported, detail: 'The engine did not report it.' },
+  not_completed: { word: MISSING_REASON.notRecorded, detail: 'The run did not complete this part.' },
+  bundle_unreadable: { word: MISSING_REASON.notKnown, detail: 'The stored results cannot be read.' },
+  bundle_read_deadline: { word: MISSING_REASON.notKnown, detail: 'The stored results took too long to read.' },
+  engine_default_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'The engine’s default was not written down.' },
+  entities_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'The stocks used were not recorded.' },
+  trial_index_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'Runs before trial counting have no number.' },
+  historical_outcome_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'An older run has no recorded outcome.' },
+  family_ingredients_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'This run predates family counting.' },
+  // Why a guard was not evaluated.
+  audit_counts_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'The look-ahead audits were not recorded.' },
+  audit_counts_incomplete: { word: MISSING_REASON.notRecorded, detail: 'Some look-ahead audits have no count.' },
+  audits_not_validated: { word: MISSING_REASON.notKnown, detail: 'The audits left rows unchecked.' },
+  signal_execution_timestamps_not_exported: { word: MISSING_REASON.notRecorded, detail: 'Needs signal and trade times, not kept yet.' },
+  cost_assumptions_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'The cost settings were not recorded.' },
+  daily_cost_reconciliation_not_exported: { word: MISSING_REASON.notRecorded, detail: 'Daily costs were not kept.' },
+  no_turnover: { word: MISSING_REASON.notCalculated, detail: 'Nothing was traded, so no cost was due.' },
+  benchmark_day_count_unverified: { word: MISSING_REASON.notKnown, detail: 'The benchmark’s day count does not match the run.' },
+  period_boundaries_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'The period asked or used was not recorded.' },
+  snapshot_hash_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'No content hash was recorded.' },
 }
 
 const UNKNOWN = { word: MISSING_REASON.notKnown, detail: 'No reason given.' } as const
