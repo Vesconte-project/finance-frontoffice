@@ -245,12 +245,25 @@
     white-space: nowrap;
   }
 
-  .skillHead > span:nth-child(even) {
-    grid-row: 2;
+  /* Each name keeps its own column; only the line changes. */
+  .skillHead > span:nth-child(1) {
+    grid-area: 1 / 1;
   }
 
-  .skillHead > span:nth-child(odd) {
-    grid-row: 1;
+  .skillHead > span:nth-child(2) {
+    grid-area: 2 / 2;
+  }
+
+  .skillHead > span:nth-child(3) {
+    grid-area: 1 / 3;
+  }
+
+  .skillHead > span:nth-child(4) {
+    grid-area: 2 / 4;
+  }
+
+  .skillHead > span:nth-child(5) {
+    grid-area: 1 / 5;
   }
 
   .skillHead > span:first-child {
@@ -594,7 +607,9 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-width: 0;
+  /* Never narrower than its place, the gap and its longest word: the slope's column then makes
+     room for "Panel" beside its place at 320 px instead of letting the two run together. */
+  min-width: min-content;
   color: var(--text);
   font-size: 13px;
   line-height: 1.25;
@@ -605,8 +620,7 @@
   text-align: right;
 }
 
-/* No min-width: 0 here. The place keeps its own width and the name its longest word, so the
-   column (min-content) makes room for both and "Panel" never runs into its place at 320 px. */
+/* The place keeps its own width and the name its longest word. */
 .slopeLabel > span:not(.place) {
   min-width: min-content;
 }
