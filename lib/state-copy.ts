@@ -932,8 +932,9 @@ export const STATE_COPY = {
   // ---------- Model Lab · composer unit (lab.composer.*) ----------
   // Owned by the composer unit (2026-12-01; on /lab and the noun "run" since 2026-12-02): /lab/new. The caller is
   // components/model-lab/Composer.tsx; lib/model-lab/composer-view.ts picks the id.
-  // A refused Run is a dialog, right after the reader pressed Run; everything
-  // else is inline, in the block it concerns. `lab.composer.refused.<code>` is
+  // A refused Run is a dialog, right after the reader pressed Run; the Pro gate on
+  // Free is an overlay on a made-up run block; everything else is inline, in the
+  // block it concerns. `lab.composer.refused.<code>` is
   // keyed by error code; a closed refusal reason the platform may send later
   // (ENG-259) slots in as `lab.composer.refused.<reason>` and wins over the code.
 
@@ -966,12 +967,12 @@ export const STATE_COPY = {
   },
   'lab.composer.pro': {
     status: 'locked',
-    surface: 'inline',
+    surface: 'overlay',
     statusLabel: 'Pro feature',
     title: 'Start runs with Pro',
     description: 'The price, the checks and the run open with Pro.',
     primary: 'See plans',
-    where: '/lab/new on a Free account: Your run, in place of the price, checks and Run',
+    where: '/lab/new on a Free account: Your run, over a made-up run block (components/model-lab/composer/RunPreview.tsx) in place of the price, checks and Run',
   },
 
   // Dialog: right after Run, when the run was refused.

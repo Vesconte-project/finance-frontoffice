@@ -221,8 +221,53 @@ test('on a Free account the composer works, no price is asked for and Run opens 
   await expect(summary(page).getByRole('heading', { name: 'Start runs with Pro' })).toBeVisible()
   await expect(summary(page).getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/pricing')
   await expect(page.getByRole('button', { name: /^Start run/ })).toHaveCount(0)
+  // The prompt sits over a made-up run block: hidden from assistive technology, inert, in a unit no plan uses.
+  const picture = summary(page).locator('[data-prompt-overlay] [data-locked-preview]')
+  await expect(picture).toHaveAttribute('aria-hidden', 'true')
+  await expect(picture).toHaveAttribute('inert', '')
+  await expect(picture.locator('[data-run-preview]')).toContainText('lorems')
+  await expect(summary(page).locator('[data-prompt-panel][data-surface="overlay"]')).toBeVisible()
   await page.waitForTimeout(800)
   expect(quotes).toEqual([])
+})
+
+test('a refusal with a wait keeps Try again off and counts down, and a retry keeps focus on Run', async ({ page }) => {
+  await page.clock.install()
+  await preview(page, 'composer=refuse-unavailable')
+  await open(page)
+  await addStocks(page, ['FXA1', 'FXA2', 'FXA3', 'FXA4', 'FXA5'])
+  await priced(page)
+  const run = page.getByRole('button', { name: /^Start run ·/ })
+  await run.click()
+  const dialog = page.getByRole('dialog', { name: 'The run couldn’t start' })
+  await expect(dialog).toBeVisible()
+  // The fixture refuses with Retry-After: 30.
+  const retry = dialog.getByRole('button', { name: 'Try again' })
+  await expect(retry).toBeFocused()
+  await expect(retry).toHaveAttribute('aria-disabled', 'true')
+  await expect(retry).toContainText('0:30')
+  await page.clock.runFor(10_000)
+  await expect(retry).toContainText('0:20')
+  await retry.click()
+  await expect(dialog).toBeVisible()
+  await page.clock.runFor(21_000)
+  await expect(retry).not.toHaveAttribute('aria-disabled', 'true')
+  await expect(retry).toHaveText('Try again')
+
+  // The retry is sent while focus stays on Run, which reads Starting… until the answer.
+  let release: () => void = () => {}
+  const held = new Promise<void>((resolve) => { release = resolve })
+  await page.route('**/api/model-lab/runs', async (route) => {
+    await held
+    await route.continue()
+  })
+  await retry.click()
+  const starting = page.getByRole('button', { name: 'Starting…' })
+  await expect(starting).toBeFocused()
+  await expect(starting).toHaveAttribute('aria-disabled', 'true')
+  release()
+  await expect(dialog).toBeVisible()
+  await expect(retry).toBeFocused()
 })
 
 test('a price that fails is an inline error with a retry, and Run stays off', async ({ page }) => {

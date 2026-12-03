@@ -218,6 +218,15 @@
   background: var(--surface);
 }
 
+/* The five condition names over the skill columns. Names wrap between words only, never inside
+   one ("Trending", "volatility"). Below 16rem a column is narrower than the longest word
+   (43 px at 11 px), so the names stagger over two lines, each whole and centred on its column,
+   free to reach over the neighbours' empty space; the first and last keep to the edges. */
+.skillHeadBox {
+  display: block;
+  container-type: inline-size;
+}
+
 .skillHead {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -225,9 +234,32 @@
   color: var(--text-muted);
   font-size: 11px;
   line-height: 1.25;
-  /* Five names in a narrow column: break long words rather than cut them off. */
-  overflow-wrap: anywhere;
-  hyphens: auto;
+  overflow-wrap: normal;
+  hyphens: manual;
+}
+
+@container (max-width: 16rem) {
+  .skillHead > span {
+    display: flex;
+    justify-content: center;
+    white-space: nowrap;
+  }
+
+  .skillHead > span:nth-child(even) {
+    grid-row: 2;
+  }
+
+  .skillHead > span:nth-child(odd) {
+    grid-row: 1;
+  }
+
+  .skillHead > span:first-child {
+    justify-content: flex-start;
+  }
+
+  .skillHead > span:last-child {
+    justify-content: flex-end;
+  }
 }
 
 .scaleKey {
@@ -573,8 +605,10 @@
   text-align: right;
 }
 
-.slopeLabel > span {
-  min-width: 0;
+/* No min-width: 0 here. The place keeps its own width and the name its longest word, so the
+   column (min-content) makes room for both and "Panel" never runs into its place at 320 px. */
+.slopeLabel > span:not(.place) {
+  min-width: min-content;
 }
 
 .slopeLabel[data-lead] {

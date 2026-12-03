@@ -106,7 +106,8 @@ export default function TodayTab({ panel, today }: { panel: PanelSummary; today:
                     <th scope="row" className="sticky left-0 z-[1] bg-[var(--surface)] py-2.5 pr-1 font-mono sm:pr-2 text-sm font-medium text-content-primary">
                       {r.ticker}
                       {/* On a phone the exposure sits under the ticker, so four models fit without scrolling. */}
-                      <span className="block font-normal sm:hidden"><Meter value={r.exposure} thin phoneValueOnly label={`${r.ticker} exposure`} /></span>
+                      {/* The row header already names the ticker, so the exposure is not named after it again. */}
+                      <span className="block font-normal sm:hidden"><Meter value={r.exposure} thin phoneValueOnly label="Exposure" /></span>
                     </th>
                     <td className="py-2.5 pr-1 sm:pr-3">
                       <CountDots before={{ count: r.previousVotes, of: n }} after={{ count: r.votes, of: n }} noun="models agree" />

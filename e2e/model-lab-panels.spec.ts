@@ -108,6 +108,45 @@ test.describe('the builder', () => {
     await expect(page.getByRole('button', { name: 'Agreement needed: one more' })).toHaveCount(0)
   })
 
+  test('at 320 px the condition names over the skill columns stay whole words', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    const runs = (await (await page.request.get('/api/model-lab/library')).json()).models.slice(0, 2).map((m: { runId: string }) => m.runId)
+    await page.goto(`/lab/panels/new?models=${runs.join(',')}`)
+    const head = page.locator('[class*="skillHead"] > span').first()
+    await head.scrollIntoViewIfNeeded()
+    // Every word of every name sits on one line: no name breaks inside a word ("Trend-ing", "volatil-ity").
+    const split = await page.evaluate(() => {
+      const broken: string[] = []
+      for (const name of document.querySelectorAll('[class*="skillHead"] > span')) {
+        const text = name.firstChild
+        if (!text || text.nodeType !== Node.TEXT_NODE) continue
+        const value = text.textContent ?? ''
+        let at = 0
+        for (const word of value.split(' ')) {
+          const range = document.createRange()
+          range.setStart(text, at)
+          range.setEnd(text, at + word.length)
+          const tops = new Set([...range.getClientRects()].map((r) => Math.round(r.top)))
+          if (tops.size > 1) broken.push(word)
+          at += word.length + 1
+        }
+      }
+      return broken
+    })
+    expect(split).toEqual([])
+    // Staggered names never touch: on each line, a name ends before the next one starts.
+    const overlaps = await page.evaluate(() => {
+      const boxes = [...document.querySelectorAll('[class*="skillHead"] > span')].map((el) => {
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        return range.getBoundingClientRect()
+      })
+      return boxes.filter((a, i) => boxes.some((b, j) => j > i && Math.abs(a.top - b.top) < 2 && a.right > b.left - 4 && b.right > a.left - 4)).length
+    })
+    expect(overlaps).toBe(0)
+    expect(await noSideScroll(page)).toBeLessThanOrEqual(0)
+  })
+
   test('a failed create says so in a dialog and keeps the choices', async ({ page }) => {
     const runs = (await (await page.request.get('/api/model-lab/library')).json()).models.slice(0, 2).map((m: { runId: string }) => m.runId)
     await page.goto(`/lab/panels/new?models=${runs.join(',')}`)
@@ -198,6 +237,32 @@ test.describe('a panel', () => {
     // The returns the slope drops on a phone are listed under it, once.
     await expect(figure.locator(':scope > div[aria-hidden] small').first()).toBeHidden()
     await expect(figure.getByText(/ → .* · worst /).first()).toBeVisible()
+  })
+
+  test('at 320 px each place in the slope keeps its distance from the name beside it', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await openCore(page)
+    const figure = block(page, 'Replay').locator('figure').first()
+    await figure.scrollIntoViewIfNeeded()
+    const gaps = await figure.evaluate((fig) =>
+      [...fig.querySelectorAll('[data-side]')].filter((label) => label.children.length === 2).map((label) => {
+        const [place, name] = [...label.children].map((el) => {
+          const range = document.createRange()
+          range.selectNodeContents(el)
+          return range.getBoundingClientRect()
+        })
+        return label.getAttribute('data-side') === 'left' ? place.left - name.right : name.left - place.right
+      })
+    )
+    expect(gaps.length).toBeGreaterThan(0)
+    for (const gap of gaps) expect(gap).toBeGreaterThanOrEqual(6)
+  })
+
+  test('on a phone a screen reader hears each row’s ticker once', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await openCore(page)
+    const header = block(page, 'Flags today').getByRole('table').getByRole('rowheader', { name: /^AAPL/ })
+    await expect(header).toHaveAccessibleName(/^AAPL Exposure: \d+%$/)
   })
 
   test('at 320 px flags today fits four models without sideways scrolling', async ({ page }) => {
