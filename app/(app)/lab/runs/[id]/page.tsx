@@ -3,12 +3,11 @@ import Problem from '@/components/model-lab/Problem'
 import LabPath from '@/components/model-lab/LabPath'
 import { ExpiredResults, ResultsNotShown } from '@/components/model-lab/ResultStates'
 import RunProgress from '@/components/model-lab/RunProgress'
-import SetResults, { Receipt } from '@/components/model-lab/SetResults'
-import { RunOutcome } from '@/components/model-lab/thesis/LatestRun'
+import SetResults from '@/components/model-lab/SetResults'
+import RunBlocks, { BLOCKS } from '@/components/model-lab/run/RunBlocks'
 import { PastDataNote } from '@/components/model-lab/ui'
 import { labContext, load } from '@/lib/model-lab/context'
-import { ModelLabError, type EvidencePerformance, type TestResults, type Variant } from '@/lib/model-lab/contract'
-import type { Depth } from '@/lib/model-lab/params'
+import { ModelLabError } from '@/lib/model-lab/contract'
 import { formatDay } from '@/lib/format-date'
 import { RUN, labHref } from '@/lib/model-lab/ia'
 import { basisLabel } from '@/lib/model-lab/results'
@@ -44,85 +43,63 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
   const r = results.data
   const set = r.dimensions.length > 0 || r.variants.length > 1
   // Which run of the thesis this is, and when it ran: the thesis lists its runs, newest first.
-  const thesis = await load(() => source.getThesis(r.thesisId))
+  const single = !set && r.status !== 'expired' ? r.variants[0] ?? null : null
+  const [thesis, detail, evidence] = await Promise.all([
+    load(() => source.getThesis(r.thesisId)),
+    single ? load(() => source.getVariantDetail(r.id, single.id)) : Promise.resolve(null),
+    single ? load(() => source.getEvidence(r.thesisId)) : Promise.resolve(null),
+  ])
   const runs = thesis.ok ? thesis.data.tests : []
   const at = runs.findIndex((t) => t.id === r.id)
   const day = at >= 0 ? formatDay(runs[at].at) : null
   const title = day ? `${RUN.title} of ${day}` : RUN.title
-  const single = !set && r.status !== 'expired' ? r.variants[0] ?? null : null
+  // The thesis's evidence reads its latest run only; it is used here only when it reads this one.
+  const own = evidence?.ok && evidence.data.testId === r.id && (evidence.data.variantId === null || evidence.data.variantId === single?.id) ? evidence.data : null
   return (
     <div className="space-y-5">
       <LabPath steps={[{ label: r.statement, href: labHref.thesis(r.thesisId) }, { label: title }]} />
-      <header className="max-w-4xl space-y-2">
-        <h1 className="text-page-title text-content-primary">{title}</h1>
-        <p className="font-[var(--font-display)] text-lg leading-snug text-content-primary">{r.statement}</p>
-        <p className="flex flex-wrap gap-x-2 text-caption text-content-muted" data-run-kind="">
-          {set && r.status !== 'expired' ? (
-            <>
-              <span>{`Set of ${r.variants.length} variants from`}</span>
-              <span className="text-content-primary">{r.dimensions.map((d) => `${d.label} (${d.values.length})`).join(' × ')}</span>
-            </>
-          ) : (
-            <span>{set ? 'Set of variants' : `Single ${RUN.one}`}</span>
-          )}
-          {/* A single run's Outcome block carries its own basis badge; a set names it here. */}
-          {set && r.status !== 'expired' ? <span data-return-basis="">· {basisLabel(r.variants[0]?.returnBasis)}</span> : null}
-          {at >= 0 ? <span data-run-index="">· {`${RUN.one} ${runs.length - at} of ${runs.length} on this thesis`}</span> : null}
-        </p>
+      <header className="grid gap-x-8 gap-y-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+        <div className="max-w-4xl space-y-2">
+          <h1 className="text-page-title text-content-primary">{title}</h1>
+          <p className="font-[var(--font-display)] text-lg leading-snug text-content-primary">{r.statement}</p>
+          <p className="flex flex-wrap gap-x-2 text-caption text-content-muted" data-run-kind="">
+            {set && r.status !== 'expired' ? (
+              <>
+                <span>{`Set of ${r.variants.length} variants from`}</span>
+                <span className="text-content-primary">{r.dimensions.map((d) => `${d.label} (${d.values.length})`).join(' × ')}</span>
+              </>
+            ) : (
+              <span>{set ? 'Set of variants' : `Single ${RUN.one}`}</span>
+            )}
+            {set && r.status !== 'expired' ? <span data-return-basis="">· {basisLabel(r.variants[0]?.returnBasis)}</span> : null}
+            {set && at >= 0 ? <span data-run-index="">· {`${RUN.one} ${runs.length - at} of ${runs.length} on this thesis`}</span> : null}
+          </p>
+        </div>
+        {/* Depth changes every block below, so it sits at the head of them (FV-29). */}
+        {single && detail ? <DepthSwitch depth={depth} lab={viewer.role === 'admin'} /> : null}
       </header>
-      {r.status === 'expired' ? <ExpiredResults results={r} /> : single ? <SingleRun results={r} variant={single} depth={depth} admin={viewer.role === 'admin'} /> : <SetResults results={r} />}
+      {r.status === 'expired' ? (
+        <ExpiredResults results={r} />
+      ) : single && detail ? (
+        <div className="xl:grid xl:grid-cols-[11rem_minmax(0,1fr)] xl:gap-8">
+          <nav aria-label="Blocks" className="hidden xl:block">
+            <ol className="sticky top-24 space-y-1.5 text-caption">
+              {BLOCKS.map(([id, name], k) => (
+                <li key={id}>
+                  <a href={`#${id}`} className="inline-flex min-h-6 items-center gap-2 text-content-muted hover:text-content-primary">
+                    <span className="font-mono">{k + 1}</span>
+                    {name}
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+          <RunBlocks results={r} variant={single} detail={detail} evidence={own} ledger={at >= 0 ? { at: runs.length - at, of: runs.length } : null} depth={depth} />
+        </div>
+      ) : (
+        <SetResults results={r} />
+      )}
       <PastDataNote />
-    </div>
-  )
-}
-
-/** A variant's figures in the shape the run outcome reads. Worst fall and the benchmark's own return are not in a run's results, so they are left out, not drawn missing. */
-function outcomeOf(r: TestResults, v: Variant): EvidencePerformance {
-  const reasons: Record<string, string> = {}
-  for (const [to, from] of [['returnAfterCosts', 'netReturn'], ['excessPoints', 'excessPoints'], ['sharpe', 'sharpe'], ['hitRate', 'hitRate'], ['series', 'series']] as const) {
-    const reason = v.unavailable[from] ?? r.unavailable[from]
-    if (reason) reasons[to] = reason
-  }
-  return {
-    series: { dates: v.dates ?? r.dates, thesis: v.series, baseline: null, benchmark: v.benchmarkSeries ?? r.benchmarkSeries },
-    stats: {
-      returnAfterCosts: v.netReturn,
-      worstFall: null,
-      sharpe: v.sharpe,
-      benchmarkReturn: null,
-      excessPoints: v.excessPoints,
-      hitRate: v.hitRate,
-      grossReturn: v.grossReturn,
-      costPoints: v.costPoints,
-      costDragPoints: v.costDragPoints,
-    },
-    benchmarkSymbol: v.benchmarkSymbol,
-    benchmarkDaysMissing: v.benchmarkDaysMissing,
-    benchmarkDaysTotal: v.benchmarkDaysTotal,
-    returnBasis: v.returnBasis,
-    matchesLabelBasis: v.matchesLabelBasis,
-    unavailable: reasons,
-  }
-}
-
-/**
- * A single run: one variant, so no set view (no strip, no neighbours, no median). Its
- * outcome in the same blocks as the thesis's latest run, with the detail switch in
- * the outcome's header (FV-29), then what it cost. A set reads no depth: no switch.
- */
-function SingleRun({ results, variant, depth, admin }: { results: TestResults; variant: Variant; depth: Depth; admin: boolean }) {
-  return (
-    <div className="space-y-5" data-single-run="">
-      <section aria-labelledby="outcome-heading" className="overflow-hidden rounded-md border border-[var(--line)] bg-[var(--surface)]">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--line)] px-5 py-3">
-          <h2 id="outcome-heading" className="text-card-title text-content-primary">Outcome</h2>
-          <DepthSwitch depth={depth} lab={admin} />
-        </div>
-        <div className="p-5">
-          <RunOutcome perf={outcomeOf(results, variant)} depth={depth} omit={['worstFall', 'benchmarkReturn']} />
-        </div>
-      </section>
-      <Receipt receipt={results.receipt} reason={results.unavailable.receipt} />
     </div>
   )
 }

@@ -7,16 +7,18 @@ import { Section } from '../ui'
 
 /**
  * How the thesis was calculated (admins): a block at the foot of the page, no longer a
- * tab. Its header holds the detail switch that opens it (FV-29); below Full it is the
- * header and one line, so the switch sits beside what it changes. At Full with no
- * lineage served, the missing-value mark takes its place and the switch stays.
+ * tab. The page has one detail switch: the latest run's when it has one, and then this
+ * block shows only at Full; otherwise the switch sits in this block's header (FV-29).
+ * At Full with no lineage served, the missing-value mark takes its place.
  */
-export default function LineageBlock({ lineage, depth }: { lineage: Lineage | null; depth: Depth }) {
+export default function LineageBlock({ lineage, depth, ownSwitch }: { lineage: Lineage | null; depth: Depth; /** False when the page already shows the detail switch: one switch per page. */ ownSwitch: boolean }) {
+  // With the switch elsewhere on the page, the block appears only at Full, where it has something to show.
+  if (!ownSwitch && depth !== 'lab') return null
   return (
     <section aria-labelledby="lineage-heading" className="space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <h2 id="lineage-heading" className="text-section-title text-content-primary">How it was calculated</h2>
-      <DepthSwitch depth={depth} lab />
+      {ownSwitch ? <DepthSwitch depth={depth} lab /> : null}
     </div>
     {depth !== 'lab' ? <p className="text-caption text-content-muted" data-full-only="">Details show at Full.</p> : !lineage ? <MissingValue variant="label" reason={MISSING_REASON.notKnown} subject="How it was calculated" /> : (
     <div className="grid gap-6 lg:grid-cols-2">

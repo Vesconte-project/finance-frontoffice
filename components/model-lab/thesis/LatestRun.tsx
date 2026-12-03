@@ -171,13 +171,13 @@ export function RunOutcome({ perf, depth, omit = [] }: { perf: EvidencePerforman
  * loss-maker, right for a gain, its length |share| over the largest |share|. Held
  * days stand where signals used to: the summary counts days, not entries.
  */
-function Contributions({ rows }: { rows: readonly EvidenceContribution[] }) {
+export function Contributions({ rows }: { rows: readonly EvidenceContribution[] }) {
   const top = Math.max(...rows.map((r) => Math.abs(r.share ?? 0)), 0.0001)
   return (
     <figure>
       <figcaption className="mb-2 flex flex-wrap items-baseline justify-between gap-2 text-caption text-content-muted">
         <span className="text-body-sm font-medium text-content-primary">Which stocks drove it</span>
-        <span>{rows.length} stocks</span>
+        <span>{rows.length} stocks · <Term term="Points, added daily">points added daily, not compounded</Term></span>
       </figcaption>
       <div aria-hidden="true" className="mb-1 hidden grid-cols-[4.5rem_minmax(0,1fr)_4rem_minmax(0,0.8fr)_4.5rem] gap-x-4 text-caption text-content-muted sm:grid">
         <span>Stock</span>
@@ -250,7 +250,7 @@ function Facts({ evidence: e }: { evidence: ThesisEvidence }) {
         </dd>
       </div>
       <div className="space-y-1">
-        <dt className="text-content-muted">Prices up to</dt>
+        <dt className="text-content-muted"><Term term="Prices up to">Prices up to</Term></dt>
         <dd className="font-mono text-content-primary">{cutoff ?? <MissingValue variant="label" reason={reasonWord(e.unavailable.snapshot)} subject="Prices up to" />}</dd>
       </div>
       <div className="min-w-0 space-y-1">

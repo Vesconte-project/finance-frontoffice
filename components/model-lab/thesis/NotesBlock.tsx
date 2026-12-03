@@ -16,6 +16,8 @@ export default function NotesBlock({ thesisId, notes, versions }: { thesisId: st
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
+  // One way to start a note: with none yet, the empty panel's button opens the form.
+  const [composing, setComposing] = useState(notes.length > 0)
   const fieldRef = useRef<HTMLTextAreaElement>(null)
   const saveRef = useRef<HTMLButtonElement>(null)
   const listRef = useRef<HTMLHeadingElement>(null)
@@ -41,7 +43,7 @@ export default function NotesBlock({ thesisId, notes, versions }: { thesisId: st
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="min-w-0 space-y-6">
-        <Section title="New note">
+        {composing ? <Section title="New note">
           <form onSubmit={save} className="space-y-3">
             <label htmlFor="note" className="sr-only">Your note</label>
             <textarea
@@ -59,20 +61,22 @@ export default function NotesBlock({ thesisId, notes, versions }: { thesisId: st
               <button ref={saveRef} type="submit" disabled={busy || !text.trim()} className={cn(buttonClass(), 'disabled:opacity-50')}>{busy ? 'Saving…' : 'Save note'}</button>
             </div>
           </form>
-        </Section>
-        <section aria-labelledby="notes-heading" className="space-y-3">
+        </Section> : null}
+        {list.length > 0 || !composing ? <section aria-labelledby="notes-heading" className="space-y-3">
           <h2 id="notes-heading" ref={listRef} tabIndex={-1} className="text-card-title text-content-primary focus:outline-none">
             Your notes <span className="ml-1 font-mono text-caption tabular-nums text-content-muted">{list.length}</span>
           </h2>
           {list.length === 0 ? (
-            <PromptPanel
-              surface="inline"
-              status={empty.status}
-              statusLabel={empty.statusLabel}
-              title={empty.title}
-              description={empty.description}
-              actions={<Button variant="secondary" onClick={() => fieldRef.current?.focus()}>{empty.primary}</Button>}
-            />
+            composing ? null : (
+              <PromptPanel
+                surface="inline"
+                status={empty.status}
+                statusLabel={empty.statusLabel}
+                title={empty.title}
+                description={empty.description}
+                actions={<Button variant="secondary" onClick={() => { setComposing(true); requestAnimationFrame(() => fieldRef.current?.focus()) }}>{empty.primary}</Button>}
+              />
+            )
           ) : (
             <ol className="relative space-y-5 border-l border-[var(--line)] pl-5">
               {list.map((n) => (
@@ -86,7 +90,7 @@ export default function NotesBlock({ thesisId, notes, versions }: { thesisId: st
               ))}
             </ol>
           )}
-        </section>
+        </section> : null}
       </div>
       <Section title="Versions" aside={`${versions.length}`}>
         <ol className="relative space-y-4 border-l border-[var(--line)] pl-5">

@@ -1,0 +1,411 @@
+import { Term } from '../Glossary'
+import { signed } from '../ui'
+import { Contributions } from '../thesis/LatestRun'
+import RunTimeline, { type TimelineLine } from './RunTimeline'
+import { CostGrid, CostYears, Drivers, Episodes, FoldPairs, MonthDots, RowSteps, SignalActions, YearBars } from './charts'
+import MissingValue from '@/components/ui/MissingValue'
+import Problem from '../Problem'
+import type { Loaded } from '@/lib/model-lab/context'
+import type { DetailFinding, Quote, TestResults, ThesisEvidence, Variant, VariantDetail } from '@/lib/model-lab/contract'
+import type { Depth } from '@/lib/model-lab/params'
+import { formatParam, paramById } from '@/lib/model-lab/params'
+import { RUN } from '@/lib/model-lab/ia'
+import { basisLabel, reasonText, reasonWord } from '@/lib/model-lab/results'
+import { formatDayRange, formatFullDay } from '@/lib/format-date'
+import { MISSING_REASON } from '@/lib/missing-value'
+import { cn } from '@/lib/utils'
+
+/*
+ * One variant's evidence in eight blocks, always in this order and always all
+ * eight (frame §4.3, IA 2.6): a block or chart without a served source keeps its
+ * place with the dashed mark and its reason, never hidden and never drawn at zero.
+ * Depth only adds: every figure Guided shows reads the same at Advanced and Full.
+ * Sources: the test results (`variant`), the variant detail route (`detail`), and
+ * the thesis's evidence only when it reads this very run and variant (`evidence`).
+ */
+
+export const BLOCKS = [
+  ['claim', 'Claim and assumptions'],
+  ['outcome', 'Outcome'],
+  ['sure', 'How sure'],
+  ['when', 'When'],
+  ['why', 'Why'],
+  ['trade', 'Tradability'],
+  ['data', 'Data'],
+  ['receipt', 'Receipt'],
+] as const
+
+type Props = Readonly<{
+  results: TestResults
+  variant: Variant
+  detail: Loaded<VariantDetail>
+  evidence: ThesisEvidence | null
+  ledger: Readonly<{ at: number; of: number }> | null
+  depth: Depth
+}>
+
+const pct = (x: number | null | undefined) => (x === null || x === undefined ? null : `${signed(x)}%`)
+const deeper = (depth: Depth) => depth !== 'guided'
+
+function Block({ id, n, title, children, aside }: { id: string; n: number; title: string; children: React.ReactNode; aside?: React.ReactNode }) {
+  return (
+    <section id={id} aria-labelledby={`${id}-heading`} className="scroll-mt-24 overflow-hidden rounded-md border border-[var(--line)] bg-[var(--surface)]" data-run-block={id}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-[var(--line)] px-5 py-3">
+        <h2 id={`${id}-heading`} className="text-card-title text-content-primary">
+          <span aria-hidden="true" className="mr-2 font-mono text-caption text-content-muted">{n}</span>
+          {title}
+        </h2>
+        {aside ? <div className="text-caption text-content-muted">{aside}</div> : null}
+      </div>
+      <div className="space-y-6 p-5">{children}</div>
+    </section>
+  )
+}
+
+/** A chart or table with its name; `absent` puts the dashed mark and its reason in the chart's place. */
+function Part({ name, absent, children, note }: { name: React.ReactNode; absent?: string | null; children?: React.ReactNode; note?: React.ReactNode }) {
+  const subject = typeof name === 'string' ? name : undefined
+  return (
+    <div className="min-w-0 space-y-2" data-part={subject} data-absent={absent ? reasonWord(absent) : undefined}>
+      <h3 className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-body-sm font-medium text-content-primary">
+        <span className="inline-flex flex-wrap items-center gap-2">
+          {name}
+          {absent ? <MissingValue variant="label" reason={reasonWord(absent)} detail={reasonText(absent)} subject={subject} /> : null}
+        </span>
+        {note && !absent ? <span className="text-caption font-normal text-content-muted">{note}</span> : null}
+      </h3>
+      {absent ? <p className="text-caption text-content-muted">{reasonText(absent)}</p> : children}
+    </div>
+  )
+}
+
+function Stat({ label, value, reason, lead = false }: { label: React.ReactNode; value: string | null; reason?: string; lead?: boolean }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-caption text-content-muted">{label}</dt>
+      <dd className={cn('mt-1 font-mono tabular-nums text-content-primary', lead ? 'text-[1.75rem] leading-none' : 'text-[1.25rem] leading-tight')}>
+        {value ?? <MissingValue reason={reasonWord(reason)} detail={reasonText(reason)} subject={typeof label === 'string' ? label : undefined} />}
+      </dd>
+    </div>
+  )
+}
+
+function Fact({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0 space-y-1">
+      <dt className="text-caption text-content-muted">{label}</dt>
+      <dd className="text-body-sm text-content-primary">{children}</dd>
+    </div>
+  )
+}
+
+const FINDING_WORDS: Readonly<Record<DetailFinding['code'], string>> = {
+  benchmark_days_missing: 'Benchmark days without a price',
+  rows_dropped_before_training: 'Rows dropped before training',
+  regime_suppressed_rows: 'Signals switched off by the market rule',
+  regime_reduced_rows: 'Signals cut by the market rule',
+}
+
+function setting(values: Variant['values'], id: string): string | null {
+  const v = values[id]
+  if (v === undefined || v === null) return null
+  try {
+    paramById(id)
+    return formatParam(id, v)
+  } catch {
+    return String(v)
+  }
+}
+
+export default function RunBlocks({ results, variant: v, detail, evidence, ledger, depth }: Props) {
+  const d = detail.ok && detail.data.status === 'completed' ? detail.data : null
+  const why = (key: string): string | null => (detail.ok ? (d ? d.unavailable[key] ?? null : 'test_purged') : 'not_recorded')
+  const ev = evidence?.performance ?? null
+  const benchmark = v.benchmarkSymbol ?? 'Benchmark'
+  const dates = d?.dates ?? v.dates ?? results.dates ?? []
+  const range = dates.length ? formatDayRange(dates[0], dates[dates.length - 1]) : null
+  const deepest = d?.drawdownEpisodes?.[0]?.depth ?? null
+
+  // Headline figures: the same five at every depth; Advanced and Full add three.
+  const worstFall = ev?.stats.worstFall ?? deepest
+  const worstFallWhy = worstFall === null ? (ev?.unavailable.worstFall ?? why('drawdownEpisodes') ?? 'not_recorded') : undefined
+  const benchmarkReturn = ev ? ev.stats.benchmarkReturn : null
+  const benchmarkWhy = ev ? ev.unavailable.benchmarkReturn : 'latest_run_only'
+
+  const series = d?.series ?? null
+  const lines: TimelineLine[] = []
+  if (series?.netEquity ?? v.series) lines.push({ name: 'After costs', series: (series?.netEquity ?? v.series)!, color: 'var(--text)', width: 2.2 })
+  if (series?.grossEquity) lines.push({ name: 'Before costs', series: series.grossEquity, color: 'var(--text-muted)', dash: '1.5 2.5', width: 1.4 })
+  const benchLine = series?.benchmarkEquity ?? v.benchmarkSeries ?? results.benchmarkSeries
+  if (benchLine) lines.push({ name: benchmark, series: benchLine, color: 'var(--text-muted)', dash: '5 3', width: 1.6 })
+
+  const contributions = evidence?.contributions ?? []
+  const cost = typeof v.values.cost === 'number' ? v.values.cost : null
+  const slip = typeof v.values.slip === 'number' ? v.values.slip : null
+  const exec = setting(v.values, 'exec')
+  const horizon = setting(v.values, 'horizon')
+  const cutoff = evidence?.snapshot?.cutoff ? formatFullDay(evidence.snapshot.cutoff) : null
+  const detailFailed = !detail.ok ? detail.error : null
+
+  return (
+    <div className="space-y-5">
+      {/* 1 */}
+      <Block id="claim" n={1} title={BLOCKS[0][1]}>
+        <dl className="flex flex-wrap gap-x-8 gap-y-4" data-claim-strip="">
+          <Fact label="Period used">{range ? <span className="font-mono text-[13px]">{range}</span> : <MissingValue variant="label" reason={reasonWord(v.unavailable.dates ?? 'not_recorded')} subject="Period used" />}</Fact>
+          <Fact label="Compared with"><span className="font-mono text-[13px]">{v.benchmarkSymbol ?? <MissingValue variant="label" reason={reasonWord(v.unavailable.benchmarkSeries)} subject="Benchmark" />}</span></Fact>
+          <Fact label={<Term term="Price return">Return measured</Term>}>{basisLabel(v.returnBasis)}</Fact>
+          <Fact label="Costs">{cost === null && slip === null ? <MissingValue variant="label" reason={MISSING_REASON.notRecorded} subject="Costs" /> : <span className="font-mono text-[13px]">{cost ?? 0} + {slip ?? 0} bps</span>}</Fact>
+          <Fact label="Trades at">{exec ?? <MissingValue variant="label" reason={MISSING_REASON.notRecorded} subject="Trades at" />}</Fact>
+          {horizon ? <Fact label="Horizon">{horizon}</Fact> : null}
+          <Fact label={<Term term="Prices up to">Prices up to</Term>}>{cutoff ? <span className="font-mono text-[13px]">{cutoff}</span> : <MissingValue variant="label" reason={reasonWord('latest_run_only')} detail={reasonText('latest_run_only')} subject="Prices up to" />}</Fact>
+          <Fact label="Stocks used">
+            {evidence?.coverage ? (
+              <span className="font-mono text-[13px]">
+                {evidence.coverage.used} of {evidence.coverage.total}
+                {evidence.coverage.left.length ? <span className="text-content-muted"> · left out {evidence.coverage.left.join(', ')}</span> : null}
+              </span>
+            ) : <MissingValue variant="label" reason={reasonWord('latest_run_only')} detail={reasonText('latest_run_only')} subject="Stocks used" />}
+          </Fact>
+          <Fact label="Checks"><MissingValue variant="label" reason={reasonWord('not_built')} subject="Checks" /></Fact>
+        </dl>
+        {d && d.findings.length ? (
+          <ul className="flex flex-wrap gap-x-6 gap-y-2 border-t border-[var(--line)] pt-4 text-caption" data-findings="">
+            {d.findings.map((f) => (
+              <li key={f.code} className="inline-flex items-center gap-2">
+                <span aria-hidden="true" className="inline-block h-2.5 w-2.5 rotate-45 border-[1.5px] border-[var(--text)]" />
+                <span className="text-content-muted">{FINDING_WORDS[f.code]}</span>
+                <span className="font-mono tabular-nums text-content-primary">{f.count.toLocaleString('en-US')}{f.of !== null ? ` of ${f.of.toLocaleString('en-US')}` : ''}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {deeper(depth) ? (
+          <Part name="Every setting">
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4" data-settings="">
+              {Object.keys(v.values).sort().map((id) => (
+                <div key={id} className="min-w-0">
+                  <dt className="truncate text-caption text-content-muted">{(() => { try { return paramById(id).label } catch { return id } })()}</dt>
+                  <dd className="truncate font-mono text-caption text-content-primary">{setting(v.values, id)}</dd>
+                </div>
+              ))}
+            </dl>
+          </Part>
+        ) : null}
+      </Block>
+
+      {/* 2 */}
+      <Block id="outcome" n={2} title={BLOCKS[1][1]} aside={range ? `${range} · vs ${benchmark}` : null}>
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:flex sm:flex-wrap sm:gap-x-10" data-headline="">
+          <Stat label={<Term term="Return after costs">Return after costs</Term>} value={pct(v.netReturn)} reason={v.unavailable.netReturn} lead />
+          <Stat label={<Term term="Benchmark">{benchmark}</Term>} value={pct(benchmarkReturn)} reason={benchmarkWhy} />
+          <Stat label={<Term term="Points ahead">Points ahead</Term>} value={v.excessPoints === null ? null : signed(v.excessPoints)} reason={v.unavailable.excessPoints} />
+          <Stat label={<Term term="Worst fall">Worst fall</Term>} value={pct(worstFall)} reason={worstFallWhy} />
+          <Stat label={<Term term="Gaining days">Gaining days</Term>} value={v.hitRate === null ? null : `${Math.round(v.hitRate * 100)}%`} reason={v.unavailable.hitRate} />
+          {deeper(depth) ? (
+            <>
+              <Stat label={<Term term="Sharpe">Sharpe</Term>} value={v.sharpe === null ? null : v.sharpe.toFixed(2)} reason={v.unavailable.sharpe} />
+              <Stat label="Before costs" value={pct(v.grossReturn)} reason="not_recorded" />
+              <Stat label="Cost drag" value={v.costDragPoints === null || v.costDragPoints === undefined ? null : `${signed(-Math.abs(v.costDragPoints))} pts`} reason="not_recorded" />
+            </>
+          ) : null}
+        </dl>
+        {detailFailed ? <Problem error={detailFailed} surface="inline" /> : null}
+        {lines.length && dates.length ? (
+          <RunTimeline
+            dates={dates}
+            lines={lines}
+            drawdown={series?.drawdown ?? null}
+            exposure={series?.grossExposure ?? null}
+            label={`Growth after costs, before costs and of ${benchmark}, the fall below each high and the share invested${range ? `, ${range}` : ''}`}
+          />
+        ) : (
+          <Part name="Daily path" absent={v.unavailable.series ?? why('series.netEquity') ?? 'not_recorded'} />
+        )}
+        <div className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
+          {series?.grossEquity ? null : <Part name="Before costs line" absent={why('series.grossEquity') ?? 'not_recorded'} />}
+          {series?.drawdown ? null : <Part name="Fall below its last high" absent={why('series.drawdown') ?? 'not_recorded'} />}
+          {series?.grossExposure ? null : <Part name="Share invested" absent={why('series.grossExposure') ?? 'not_recorded'} />}
+          <Part name={`${benchmark} at the same share invested`} absent="not_built" />
+        </div>
+      </Block>
+
+      {/* 3 */}
+      <Block id="sure" n={3} title={BLOCKS[2][1]}>
+        <dl className="flex flex-wrap gap-x-10 gap-y-4" data-ledger="">
+          <Fact label={`This ${RUN.one}`}>
+            {ledger ? <span className="font-mono text-[13px]">{ledger.at} of {ledger.of} on this thesis</span> : <MissingValue variant="label" reason={MISSING_REASON.notKnown} subject="Runs on this thesis" />}
+          </Fact>
+          <Fact label="Variants tried in it"><span className="font-mono text-[13px]">{results.variants.length}</span></Fact>
+          <Fact label="Hold-out">
+            <MissingValue variant="label" reason={results.holdOut.applied ? MISSING_REASON.notKnown : reasonWord(results.holdOut.reason)} detail="No dates were kept aside." subject="Hold-out" />
+          </Fact>
+        </dl>
+        <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+          <Part name="Range of the return" absent="not_built" />
+          <Part name="Best of the variants by chance" absent="not_built" />
+        </div>
+        {d?.folds ? (
+          <Part name="Training against test, per fold">
+            <FoldPairs folds={d.folds} metrics={d.foldMetrics} />
+          </Part>
+        ) : (
+          <Part name="Training against test, per fold" absent={why('folds') ?? 'not_recorded'} />
+        )}
+        {depth === 'lab' && d?.folds ? (
+          <Part name="Folds">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[32rem] text-left text-caption">
+                <thead className="text-content-muted"><tr><th className="py-1 font-normal">Fold</th><th className="font-normal">Trained</th><th className="font-normal">Tested</th><th className="text-right font-normal">Rows</th><th className="font-normal">Status</th></tr></thead>
+                <tbody className="font-mono tabular-nums text-content-primary">
+                  {d.folds.map((f) => (
+                    <tr key={f.foldIndex} className="border-t border-[var(--line-soft,var(--line))]">
+                      <td className="py-1">{f.foldIndex + 1}</td>
+                      <td>{formatDayRange(f.trainStart, f.trainEnd)}</td>
+                      <td>{formatDayRange(f.testStart, f.testEnd)}</td>
+                      <td className="text-right">{f.trainRows ?? <MissingValue reason={MISSING_REASON.notRecorded} subject="Training rows" />} / {f.testRows ?? <MissingValue reason={MISSING_REASON.notRecorded} subject="Test rows" />}</td>
+                      <td>{f.status}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Part>
+        ) : null}
+      </Block>
+
+      {/* 4 */}
+      <Block id="when" n={4} title={BLOCKS[3][1]}>
+        {d?.calendarYears ? (
+          <Part name="Each calendar year" note="after costs, against the benchmark's year">
+            <YearBars years={d.calendarYears} benchmark={benchmark} />
+          </Part>
+        ) : (
+          <Part name="Each calendar year" absent={why('calendarYears') ?? 'not_recorded'} />
+        )}
+        {deeper(depth) ? (
+          d?.monthly?.length ? (
+            <Part name="Every month">
+              <MonthDots months={d.monthly} benchmark={benchmark} />
+            </Part>
+          ) : (
+            <Part name="Every month" absent={why('monthly') ?? 'not_recorded'} />
+          )
+        ) : null}
+        {deeper(depth) ? (
+          d?.drawdownEpisodes ? (
+            <Part name="Deepest falls">
+              {d.drawdownEpisodes.length ? <Episodes rows={d.drawdownEpisodes} count={d.drawdownEpisodeCount} /> : <p className="text-caption text-content-muted">It never fell below a high.</p>}
+            </Part>
+          ) : (
+            <Part name="Deepest falls" absent={why('drawdownEpisodes') ?? 'not_recorded'} />
+          )
+        ) : null}
+        <Part name="Market conditions" absent="not_built" />
+      </Block>
+
+      {/* 5 */}
+      <Block id="why" n={5} title={BLOCKS[4][1]}>
+        {contributions.length ? <Contributions rows={contributions} /> : <Part name="Which stocks drove it" absent={evidence ? evidence.unavailable.contributions ?? 'not_recorded' : 'latest_run_only'} />}
+        {d?.importance ? (
+          <Part name="Inputs the model leaned on">
+            <Drivers rows={d.importance} />
+          </Part>
+        ) : (
+          <Part name="Inputs the model leaned on" absent={why('importance') ?? 'not_recorded'} />
+        )}
+        <Part name="Predicted against what happened" absent="not_built" />
+      </Block>
+
+      {/* 6 */}
+      <Block id="trade" n={6} title={BLOCKS[5][1]}>
+        {d?.calendarYears && d.calendarYears.some((y) => y.grossReturn !== null) ? (
+          <Part name="Before and after costs, each year">
+            <CostYears years={d.calendarYears} />
+          </Part>
+        ) : (
+          <Part name="Before and after costs, each year" absent={why('calendarYears.grossReturn') ?? why('calendarYears') ?? 'not_recorded'} />
+        )}
+        {deeper(depth) ? (
+          <>
+            {d?.costGrid ? (
+              <Part name="Return at other costs">
+                <CostGrid rows={d.costGrid} assumed={{ cost, slip }} />
+              </Part>
+            ) : (
+              <Part name="Return at other costs" absent={why('costGrid') ?? 'not_recorded'} />
+            )}
+            <Part name="One day late" absent="not_built" />
+          </>
+        ) : null}
+      </Block>
+
+      {/* 7 */}
+      <Block id="data" n={7} title={BLOCKS[6][1]}>
+        <dl className="flex flex-wrap gap-x-8 gap-y-4" data-data-facts="">
+          <Fact label="Benchmark days priced">
+            {v.benchmarkDaysTotal !== null ? <span className="font-mono text-[13px]">{v.benchmarkDaysTotal - (v.benchmarkDaysMissing ?? 0)} of {v.benchmarkDaysTotal}</span> : <MissingValue variant="label" reason={reasonWord(v.unavailable.benchmarkSeries ?? 'benchmark_completeness_unknown')} subject="Benchmark days priced" />}
+          </Fact>
+        </dl>
+        {deeper(depth) ? (
+          <div className="grid gap-x-8 gap-y-5 lg:grid-cols-2">
+            {d?.trainingRows ? <Part name="Rows at each step"><RowSteps rows={d.trainingRows} /></Part> : <Part name="Rows at each step" absent={why('trainingRows') ?? 'not_recorded'} />}
+            {d?.signalActions ? <Part name="Signals by rule"><SignalActions rows={d.signalActions} /></Part> : <Part name="Signals by rule" absent={why('signalActions') ?? 'not_recorded'} />}
+          </div>
+        ) : null}
+        <div className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
+          <Part name="Stocks with data each day" absent="not_built" />
+          <Part name="Delisted or suspended names" absent="not_built" />
+        </div>
+      </Block>
+
+      {/* 8 */}
+      <Block id="receipt" n={8} title={BLOCKS[7][1]}>
+        <CostFacts receipt={results.receipt} reason={results.unavailable.receipt} />
+        <dl className="flex flex-wrap gap-x-8 gap-y-4 border-t border-[var(--line)] pt-4" data-provenance="">
+          <Fact label="Data snapshot">
+            {evidence?.snapshot ? <span className="font-mono text-[13px]" title={evidence.snapshot.datasetSha256}>{depth === 'lab' ? evidence.snapshot.datasetSha256 : evidence.snapshot.datasetSha256.slice(0, 12)}</span> : <MissingValue variant="label" reason={reasonWord('latest_run_only')} detail={reasonText('latest_run_only')} subject="Data snapshot" />}
+          </Fact>
+          <Fact label="Variant"><span className="font-mono text-[13px]">{v.id}</span></Fact>
+          <Fact label="Settings hash"><MissingValue variant="label" reason={reasonWord('not_built')} subject="Settings hash" /></Fact>
+          <Fact label="Engine versions"><MissingValue variant="label" reason={reasonWord('not_built')} subject="Engine versions" /></Fact>
+          <Fact label="Steps behind it"><MissingValue variant="label" reason={reasonWord('not_built')} subject="Steps behind it" /></Fact>
+        </dl>
+      </Block>
+    </div>
+  )
+}
+
+/** What the run cost. Two equal amounts are one plain figure; bars only when reuse saved something. */
+function CostFacts({ receipt, reason }: { receipt: Quote | null; reason: string | undefined }) {
+  if (!receipt) return <Part name="Cost" absent={reason ?? 'not_recorded'} />
+  const unit = (x: number) => `${x.toFixed(1)} ${x.toFixed(1) === '1.0' ? receipt.unit.one : receipt.unit.many}`
+  const saved = receipt.naiveTotal > receipt.total
+  const top = Math.max(receipt.total, receipt.naiveTotal, 0.0001)
+  const counts: readonly [string, number][] = [['Variants', receipt.variants], ['Trainings', receipt.trainings], ['Rule sets', receipt.ruleSets], ['Simulations', receipt.simulations]]
+  return (
+    <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" data-cost="">
+      {saved ? (
+        <dl className="space-y-2">
+          {([['This run', receipt.total, 'var(--text)'], ['With nothing reused', receipt.naiveTotal, 'var(--line-strong)']] as const).map(([name, value, ink]) => (
+            <div key={name} className="grid grid-cols-[9rem_minmax(0,1fr)_5.5rem] items-center gap-3">
+              <dt className="text-caption text-content-muted">{name}</dt>
+              <dd aria-hidden="true" className="block h-2 rounded-[1px] bg-[var(--surface-soft)]"><i className="block h-full rounded-[1px]" style={{ width: `${(value / top) * 100}%`, background: ink }} /></dd>
+              <dd className="text-right font-mono text-caption tabular-nums text-content-primary">{unit(value)}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <dl><Fact label="Cost"><span className="font-mono text-[13px]">{unit(receipt.total)}</span></Fact></dl>
+      )}
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4">
+        {counts.map(([name, n]) => (
+          <div key={name}>
+            <dt className="text-caption text-content-muted">{name}</dt>
+            <dd className="font-mono text-body-sm tabular-nums text-content-primary">{n}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
+}
