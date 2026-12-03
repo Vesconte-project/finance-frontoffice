@@ -1,6 +1,7 @@
 import type { GuardCheck, TestEnvelope, TestResults, TestSummary, Variant, VariantEnvelope } from '../contract'
 import { DATES, N, SNAPSHOT } from './world'
 import { hash, hex } from './random'
+import { chanceLineOf, intervalsOf } from './intervals'
 
 /*
  * The run envelope and guards v1 as finance-backend #145 serves them
@@ -118,15 +119,19 @@ function ledgerOf(results: TestResults, tests: readonly TestSummary[]): TestEnve
   }
 }
 
-/** The results with the fields of finance-backend #145; an expired test gets null with `results_expired`. */
+/** The results with the fields of finance-backend #145 and #148; an expired test gets null with `results_expired`. */
 export function withEnvelope(results: TestResults, tests: readonly TestSummary[], entities: number | null): TestResults {
-  if (results.status === 'expired') return { ...results, envelope: null, unavailable: { ...results.unavailable, envelope: 'results_expired' } }
-  return {
+  if (results.status === 'expired') return { ...results, envelope: null, chanceLine: null, unavailable: { ...results.unavailable, envelope: 'results_expired', chanceLine: 'results_expired' } }
+  const envelope = ledgerOf(results, tests)
+  const withVariants: TestResults = {
     ...results,
-    envelope: ledgerOf(results, tests),
+    envelope,
     variants: results.variants.map((v) => {
-      const envelope = variantEnvelope(results, v, entities)
-      return { ...v, envelope, checks: { version: 1, guards: guards(envelope, v) } }
+      const own = variantEnvelope(results, v, entities)
+      const horizon = typeof v.values.horizon === 'number' ? v.values.horizon : null
+      return { ...v, envelope: own, checks: { version: 1, guards: guards(own, v) }, intervals: intervalsOf(results, v, horizon) }
     }),
   }
+  // Intervals and the chance line (finance-backend #148) are read with the envelope.
+  return { ...withVariants, chanceLine: chanceLineOf(withVariants, envelope) }
 }

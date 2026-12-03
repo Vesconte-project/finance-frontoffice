@@ -21,6 +21,7 @@ export const GLOSSARY: readonly (readonly [string, string])[] = [
   ['Held back', 'No period was kept aside, so the best variant here is not tested on unseen days.'],
   ['Not judged yet', 'Values only. Each test gets a pass mark once its threshold is fixed.'],
   ['Session', 'One row of a stock’s own prices. Session 0 is the row an input describes.'],
+  ['Deflated Sharpe', 'How likely the true Sharpe is above what the best of these trials reaches by chance. From 0 to 1.'],
   ['Permutation p-value', 'How often shuffled scores do as well. Smaller means shuffling rarely matches it.'],
 ]
 

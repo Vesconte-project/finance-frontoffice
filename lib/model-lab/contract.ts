@@ -295,7 +295,7 @@ export type Run = Readonly<{
 
 export type VariantValues = Readonly<Record<string, ParamValue>>
 export type ResultMetric = 'netReturn' | 'excessPoints' | 'sharpe' | 'hitRate'
-export type ResultField = ResultMetric | 'series' | 'dates' | 'benchmarkSeries' | 'receipt' | 'envelope' | 'checks'
+export type ResultField = ResultMetric | 'series' | 'dates' | 'benchmarkSeries' | 'receipt' | 'envelope' | 'checks' | 'intervals' | 'chanceLine'
 /** Why a field is null: a reason code from the platform. `lib/model-lab/results.ts` words it. */
 export type Unavailable = Readonly<Partial<Record<ResultField, string>>>
 
@@ -333,7 +333,63 @@ export type Variant = Readonly<{
   envelope?: VariantEnvelope | null
   /** The six v1 guards; null with `unavailable.checks`. */
   checks?: GuardChecks | null
+  /** Bootstrap intervals and effective n (finance-backend #148). Absent from older backends; null with `unavailable.intervals`. */
+  intervals?: PerformanceIntervals | null
   unavailable: Unavailable
+}>
+
+/*
+ * Intervals and the chance line v1 (finance-backend #148, merge 26c1ce6;
+ * `app/model_lab_statistics.py`, docs/model-lab-api.md). Internal plan only.
+ * A null number has its reason beside it, never a zero.
+ */
+export type IntervalEstimate = Readonly<{
+  point: number | null
+  /** The 5th and 95th percentiles of the resampled values: `interval_90` camelized. */
+  interval90: readonly [number, number] | null
+  pointUnavailable: string | null
+  intervalUnavailable: string | null
+}>
+export type EffectiveSample = Readonly<{
+  tradingDays: number | null
+  labelHorizonDays: number | null
+  /** Whole days divided by the horizon: windows that do not overlap. */
+  independentHorizonWindows: number | null
+  unavailable: Readonly<Record<string, string>>
+}>
+export type PerformanceIntervals = Readonly<{
+  version: 1
+  method: 'stationary_block_bootstrap'
+  seed: number
+  /** 0 when nothing was resampled (too few or too many days). */
+  resamples: number
+  meanBlockLengthDays: number | null
+  meanBlockLengthRule: 'ceil_cube_root_trading_days'
+  effectiveN: EffectiveSample
+  /** Percent, after costs. */
+  netReturn: IntervalEstimate
+  /** Percentage points against the benchmark. */
+  excessPoints: IntervalEstimate
+  /** Annualized, on the engine's scale. */
+  sharpe: IntervalEstimate
+}>
+export type ChanceScope = Readonly<{
+  completedTrials: number | null
+  trialSharpeObservations: number
+  trialSharpeVariance: number | null
+  /** The Sharpe the best of `completedTrials` reaches by chance; same scale as `sharpe`. */
+  expectedBestSharpe: number | null
+  reason: string | null
+  /** 0 to 1. */
+  deflatedSharpeProbability: number | null
+  probabilityUnavailable: string | null
+}>
+export type ChanceLine = Readonly<{
+  version: 1
+  assumption: 'assuming independent trials'
+  nullSharpe: number
+  thesis: ChanceScope
+  family: ChanceScope
 }>
 
 /*
@@ -430,6 +486,8 @@ export type TestResults = Readonly<{
   grids: ResultFeature
   /** The operator and the trial ledger (finance-backend #145). Absent from older backends; null with `unavailable.envelope`. */
   envelope?: TestEnvelope | null
+  /** The level the best of the completed trials reaches by chance (finance-backend #148). Absent from older backends; null with `unavailable.chanceLine`. */
+  chanceLine?: ChanceLine | null
 }>
 
 /*

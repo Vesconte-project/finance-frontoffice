@@ -88,7 +88,8 @@ test('a failed run says what happened and that the cost came back', async ({ pag
 
 test('a set of variants shows a grid and draws pinned cells', async ({ page }) => {
   await page.goto('/lab')
-  await page.getByRole('region', { name: 'Theses', exact: true }).locator('a[href^="/lab/theses/"]').first().click()
+  // By name: the list's order follows how long ago each thesis was run, which moves with the clock.
+  await page.getByRole('region', { name: 'Theses', exact: true }).getByRole('link', { name: /Recent strong performers among my quality stocks/ }).first().click()
   await page.getByRole('link', { name: 'Test again' }).first().click()
   await page.getByRole('button', { name: 'two weeks' }).click()
   await page.getByLabel('Compare several values').check()
