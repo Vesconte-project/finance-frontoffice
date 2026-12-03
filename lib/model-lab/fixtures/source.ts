@@ -19,6 +19,8 @@ import {
   type RunStage,
   type SharedModel,
   type TestResults,
+  type CompareRef,
+  type RunComparison,
   type TestSummary,
   type ThesisDetail,
   type ThesisEvidence,
@@ -36,6 +38,7 @@ import { CREDIT_UNIT, quoteDraft } from './quote'
 import { variantDetailOf } from './detail'
 import { buildResults, expired, resultsId, seedFor, withGaps, withUnprovenBenchmark, withoutBenchmarkSeries } from './sets'
 import { withEnvelope } from './envelope'
+import { comparisonOf, type FixtureSide } from './compare'
 import { initialCandidates, lineageOf, pipelineOf, readinessChecks, sharedByOthers } from './admin'
 import { MANY_THESIS_SPECS, THESIS_SPECS, evidenceOf, specId, summaryOf, testId, type ThesisSpec } from './theses'
 import { fixtureId, hash, rng } from './random'
@@ -340,6 +343,28 @@ export class FixtureSource implements ModelLabSource {
     const variant = results.variants.find((v) => v.id === variantId)
     if (!variant) throw new ModelLabError('not-found')
     return variantDetailOf(results, variant, { v2: this.state.detail === 'v2' })
+  }
+
+  async compareRuns(a: CompareRef, b: CompareRef): Promise<RunComparison> {
+    const read = async (ref: CompareRef): Promise<FixtureSide | TestResults> => {
+      const results = await this.getTestResults(ref.testId)
+      if (results.status === 'expired') return results
+      // A set needs its variant named (422); a single run's one variant is implied.
+      if (!ref.variantId && results.variants.length !== 1) throw new ModelLabError('invalid')
+      const variant = ref.variantId ? results.variants.find((v) => v.id === ref.variantId) : results.variants[0]
+      if (!variant) throw new ModelLabError('not-found')
+      return { results, variant, detail: await this.getVariantDetail(results.id, variant.id), assets: this.spec(results.thesisId).assets }
+    }
+    const sides = await Promise.all([read(a), read(b)])
+    if (sides.some((s) => !('variant' in s))) {
+      const view = (s: FixtureSide | TestResults, ref: CompareRef) => 'variant' in s
+        ? { testId: s.results.id, thesisId: s.results.thesisId, variantId: s.variant.id, status: 'completed' as const }
+        : { testId: s.id, thesisId: s.thesisId, variantId: ref.variantId, status: 'expired' as const }
+      const gone = 'results_expired'
+      return { version: 1, a: view(sides[0], a), b: view(sides[1], b), comparable: false, facts: null, factsDiffer: [], factsUnknown: [], configDiff: null, difference: null, unavailable: { facts: gone, configDiff: gone, difference: gone } }
+    }
+    // The difference is served on the internal plan only; the fixtures hold it back on Free.
+    return comparisonOf(sides[0] as FixtureSide, sides[1] as FixtureSide, this.state.plan !== 'free')
   }
 
   async addNote(thesisId: string, text: string): Promise<Note> {

@@ -776,6 +776,77 @@ export type PipelineView = Readonly<{ kind: PipelineKind; title: string; steps: 
 
 export type DepthAccess = Readonly<{ advanced: boolean; lab: boolean }>
 
+/* ---------- compare two runs (finance-backend #156, B2.9) ---------- */
+
+/** The four comparability facts, always in this order. */
+export type CompareFactName = 'period' | 'snapshot' | 'benchmark' | 'costs'
+export type CompareFactState = 'same' | 'differs' | 'unknown'
+export type PeriodFactValue = Readonly<{ start: string | null; end: string | null }>
+export type SnapshotFactValue = Readonly<{ datasetSha256: string | null }>
+export type BenchmarkFactValue = Readonly<{ symbol: string | null; type: 'price' | 'total_return' | 'cash' | null; returnBasis: ReturnBasis | null }>
+export type CostsFactValue = Readonly<{ costsEnabled: boolean | null; transactionCostBps: number | null; slippageBps: number | null }>
+
+/** One fact with both sides' recorded values; `unknown` when either side did not record it. */
+export type CompareFact =
+  | Readonly<{ fact: 'period'; state: CompareFactState; a: PeriodFactValue; b: PeriodFactValue }>
+  | Readonly<{ fact: 'snapshot'; state: CompareFactState; a: SnapshotFactValue; b: SnapshotFactValue }>
+  | Readonly<{ fact: 'benchmark'; state: CompareFactState; a: BenchmarkFactValue; b: BenchmarkFactValue }>
+  | Readonly<{ fact: 'costs'; state: CompareFactState; a: CostsFactValue; b: CostsFactValue }>
+
+/** A setting that differs, already worded by the backend (`"60%"`, `"5 bps"`); null on the side that lacks it. */
+export type ConfigDifference = Readonly<{ key: string; label: string; a: string | null; b: string | null }>
+
+/** One calendar year on the shared dates: each side's return in percent, A − B in points. */
+export type DifferenceYear = Readonly<{
+  year: number
+  aReturn: number | null
+  bReturn: number | null
+  differencePoints: number | null
+  days: number
+  firstDate: string
+  lastDate: string
+}>
+
+/** A minus B on the dates both runs share. `daily` is a fraction; totals are percentage points. */
+export type PairedDifference = Readonly<{
+  version: 1
+  method: 'stationary_block_bootstrap'
+  seed: number
+  resamples: number
+  meanBlockLengthDays: number | null
+  meanBlockLengthRule: 'ceil_cube_root_trading_days'
+  sharedDays: number
+  aOnlyDays: number
+  bOnlyDays: number
+  dates: readonly string[]
+  daily: readonly number[]
+  totalPoints: IntervalEstimate
+  annualizedMeanPoints: IntervalEstimate
+  calendarYears: readonly DifferenceYear[]
+}>
+
+export type CompareSide = Readonly<{ testId: string; thesisId: string; variantId: string | null; status: 'completed' | 'expired' }>
+
+/**
+ * `GET /v1/model-lab/compare` (camelized). Facts first; `difference` only when all
+ * four are `same`, otherwise null with its reason in `unavailable.difference`.
+ */
+export type RunComparison = Readonly<{
+  version: 1
+  a: CompareSide
+  b: CompareSide
+  comparable: boolean
+  facts: readonly CompareFact[] | null
+  factsDiffer: readonly CompareFactName[]
+  factsUnknown: readonly CompareFactName[]
+  configDiff: readonly ConfigDifference[] | null
+  difference: PairedDifference | null
+  unavailable: Readonly<Record<string, string>>
+}>
+
+/** One side asked for: a run and, for a set, the variant. */
+export type CompareRef = Readonly<{ testId: string; variantId: string | null }>
+
 /* ---------- errors ---------- */
 
 export type ModelLabErrorCode =

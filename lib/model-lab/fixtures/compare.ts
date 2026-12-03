@@ -1,0 +1,198 @@
+import type {
+  CompareFact,
+  CompareFactName,
+  ConfigDifference,
+  DifferenceYear,
+  IntervalEstimate,
+  PairedDifference,
+  RunComparison,
+  TestResults,
+  Variant,
+  VariantDetail,
+} from '../contract'
+import { PARAM_IDS, formatParam, paramById } from '../params'
+import { FACTS } from '../compare'
+import { hash, rng } from './random'
+
+/*
+ * The fixture side of `GET /v1/model-lab/compare` (finance-backend #156,
+ * `app/model_lab_compare.py`), camelized. It plays the backend: the facts are read
+ * from each variant's envelope, the config diff lists only differing settings in the
+ * composer's order, and the paired difference is A − B of the daily net returns on
+ * shared dates, with the same block bootstrap rule (seed 259, 512 resamples, mean
+ * block length the cube root of the days, 30 to 4,096 days).
+ */
+
+const SEED = 259
+const RESAMPLES = 512
+const MIN_DAYS = 30
+const MAX_DAYS = 4096
+
+export type FixtureSide = Readonly<{ results: TestResults; variant: Variant; detail: VariantDetail; assets: readonly string[] }>
+
+type Values = Readonly<Record<CompareFactName, Record<string, unknown>>>
+
+function factValues(v: Variant): Values {
+  const env = v.envelope
+  return {
+    period: { start: env?.effectivePeriod.start ?? null, end: env?.effectivePeriod.end ?? null },
+    snapshot: { datasetSha256: env?.receipt?.datasetSha256 ?? null },
+    benchmark: { symbol: env?.assumptions.benchmarkSymbol ?? null, type: env?.assumptions.benchmarkType ?? null, returnBasis: env?.returnBasis ?? null },
+    costs: { costsEnabled: env?.assumptions.costsEnabled ?? null, transactionCostBps: env?.assumptions.transactionCostBps ?? null, slippageBps: env?.assumptions.slippageBps ?? null },
+  }
+}
+
+function recorded(fact: CompareFactName, values: Record<string, unknown>): boolean {
+  // Cash has no symbol by definition.
+  if (fact === 'benchmark' && values.type === 'cash') return values.returnBasis !== null
+  return Object.values(values).every((x) => x !== null)
+}
+
+const same = (a: Record<string, unknown>, b: Record<string, unknown>) => Object.keys(a).every((k) => a[k] === b[k])
+
+function configDiff(a: FixtureSide, b: FixtureSide): ConfigDifference[] {
+  const left = a.variant.values
+  const right = b.variant.values
+  const keys = [...PARAM_IDS.filter((k) => k in left || k in right), ...[...new Set([...Object.keys(left), ...Object.keys(right)])].filter((k) => !PARAM_IDS.includes(k)).sort()]
+  const shown = (key: string, value: Variant['values'][string] | undefined) => {
+    if (value === undefined) return null
+    return PARAM_IDS.includes(key) ? formatParam(key, value) : String(value)
+  }
+  const rows: ConfigDifference[] = []
+  for (const key of keys) {
+    if (left[key] === right[key]) continue
+    const dimension = a.results.dimensions.find((d) => d.id === key) ?? b.results.dimensions.find((d) => d.id === key)
+    rows.push({ key, label: dimension?.label ?? (PARAM_IDS.includes(key) ? labelOf(key) : key), a: shown(key, left[key]), b: shown(key, right[key]) })
+  }
+  const assets = [[...a.assets].sort(), [...b.assets].sort()]
+  if (assets[0].join() !== assets[1].join()) rows.push({ key: 'assets', label: 'Assets', a: assets[0].join(', ') || null, b: assets[1].join(', ') || null })
+  return rows
+}
+
+/** The composer's own label for a parameter. */
+const labelOf = (key: string): string => paramById(key).label
+
+/** {date: daily net return} from the stored equity, as the bundle keeps it. */
+function netReturns(detail: VariantDetail): Map<string, number> | null {
+  const equity = detail.series?.netEquity
+  if (!equity || !detail.dates) return null
+  return new Map(detail.dates.map((day, i) => [day, equity[i] / (i ? equity[i - 1] : 1) - 1]))
+}
+
+const compound = (values: readonly number[]) => 100 * (values.reduce((acc, r) => acc * (1 + r), 1) - 1)
+
+function quantiles(samples: number[]): readonly [number, number] {
+  const sorted = [...samples].sort((x, y) => x - y)
+  const at = (q: number) => {
+    const rank = q * (sorted.length - 1)
+    const lo = Math.floor(rank)
+    const hi = Math.ceil(rank)
+    return sorted[lo] + (rank - lo) * (sorted[hi] - sorted[lo])
+  }
+  return [at(0.05), at(0.95)]
+}
+
+const estimate = (point: number, interval: readonly [number, number] | null, reason: string | null): IntervalEstimate =>
+  ({ point, interval90: interval, pointUnavailable: null, intervalUnavailable: interval ? null : reason })
+
+function paired(a: Map<string, number>, b: Map<string, number>): PairedDifference {
+  const dates = [...a.keys()].filter((d) => b.has(d)).sort()
+  const left = dates.map((d) => a.get(d)!)
+  const right = dates.map((d) => b.get(d)!)
+  const daily = left.map((x, i) => x - right[i])
+  const days = dates.length
+  const base = {
+    version: 1 as const, method: 'stationary_block_bootstrap' as const, seed: SEED, resamples: 0, meanBlockLengthDays: null as number | null,
+    meanBlockLengthRule: 'ceil_cube_root_trading_days' as const, sharedDays: days,
+    aOnlyDays: [...a.keys()].filter((d) => !b.has(d)).length, bOnlyDays: [...b.keys()].filter((d) => !a.has(d)).length, dates, daily,
+  }
+  if (!days) {
+    const none: IntervalEstimate = { point: null, interval90: null, pointUnavailable: 'no_shared_dates', intervalUnavailable: 'no_shared_dates' }
+    return { ...base, totalPoints: none, annualizedMeanPoints: none, calendarYears: [] }
+  }
+  const total = compound(left) - compound(right)
+  const mean = (daily.reduce((s, x) => s + x, 0) / days) * 252 * 100
+  const eligibility = days < MIN_DAYS ? 'too_few_trading_days' : days > MAX_DAYS ? 'trading_day_limit_exceeded' : null
+  let totals: readonly [number, number] | null = null
+  let means: readonly [number, number] | null = null
+  let block: number | null = null
+  if (!eligibility) {
+    // The same blocks drawn from both sides at once keep the pairing by date.
+    block = Math.ceil(Math.cbrt(days))
+    const r = rng(SEED + hash(dates[0]))
+    const t: number[] = []
+    const m: number[] = []
+    for (let k = 0; k < RESAMPLES; k++) {
+      const pa: number[] = []
+      const pb: number[] = []
+      let i = Math.floor(r() * days)
+      while (pa.length < days) {
+        pa.push(left[i % days])
+        pb.push(right[i % days])
+        i = r() < 1 / block ? Math.floor(r() * days) : i + 1
+      }
+      t.push(compound(pa) - compound(pb))
+      m.push((pa.reduce((s, x, j) => s + x - pb[j], 0) / days) * 252 * 100)
+    }
+    totals = quantiles(t)
+    means = quantiles(m)
+  }
+  const years = new Map<number, { a: number[]; b: number[]; first: string; last: string }>()
+  dates.forEach((d, i) => {
+    const y = Number(d.slice(0, 4))
+    const row = years.get(y) ?? { a: [], b: [], first: d, last: d }
+    row.a.push(left[i])
+    row.b.push(right[i])
+    row.last = d
+    years.set(y, row)
+  })
+  const calendarYears: DifferenceYear[] = [...years].map(([year, row]) => {
+    const aReturn = compound(row.a)
+    const bReturn = compound(row.b)
+    return { year, aReturn, bReturn, differencePoints: aReturn - bReturn, days: row.a.length, firstDate: row.first, lastDate: row.last }
+  })
+  return {
+    ...base,
+    resamples: eligibility ? 0 : RESAMPLES,
+    meanBlockLengthDays: block,
+    totalPoints: estimate(total, totals, eligibility),
+    annualizedMeanPoints: estimate(mean, means, eligibility),
+    calendarYears,
+  }
+}
+
+/** Both sides completed; `internal` is whether the account's plan may see the difference. */
+export function comparisonOf(a: FixtureSide, b: FixtureSide, internal: boolean): RunComparison {
+  const va = factValues(a.variant)
+  const vb = factValues(b.variant)
+  const facts = FACTS.map((fact) => ({
+    fact,
+    state: !(recorded(fact, va[fact]) && recorded(fact, vb[fact])) ? 'unknown' : same(va[fact], vb[fact]) ? 'same' : 'differs',
+    a: va[fact],
+    b: vb[fact],
+  })) as unknown as CompareFact[]
+  const factsDiffer = facts.filter((f) => f.state === 'differs').map((f) => f.fact)
+  const factsUnknown = facts.filter((f) => f.state === 'unknown').map((f) => f.fact)
+  const unavailable: Record<string, string> = {}
+  let difference: PairedDifference | null = null
+  const na = netReturns(a.detail)
+  const nb = netReturns(b.detail)
+  if (factsDiffer.length) unavailable.difference = 'not_comparable'
+  else if (factsUnknown.length) unavailable.difference = 'comparability_not_recorded'
+  else if (!na || !nb) unavailable.difference = 'daily_returns_unavailable'
+  else if (!internal) unavailable.difference = 'internal_plan_required'
+  else difference = paired(na, nb)
+  const sideOf = (s: FixtureSide) => ({ testId: s.results.id, thesisId: s.results.thesisId, variantId: s.variant.id, status: 'completed' as const })
+  return {
+    version: 1,
+    a: sideOf(a),
+    b: sideOf(b),
+    comparable: !factsDiffer.length && !factsUnknown.length,
+    facts,
+    factsDiffer,
+    factsUnknown,
+    configDiff: configDiff(a, b),
+    difference,
+    unavailable,
+  }
+}
