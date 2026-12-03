@@ -7,6 +7,7 @@ Every visual verdict the founder gave on frontoffice work: what he accepted, rej
 Required for every agent that receives one. Do it the same day.
 
 1. Add an entry at the end of [Verdicts](#verdicts), with the next number. Never rewrite an old entry; if a later verdict reverses it, say so in the new entry and add "Superseded by FV-NN" to the old one's **Rule** line.
+   - **Parallel branches do not pick FV numbers.** On 2026-12-02 two branches both took FV-22. Either take the next free number when the PR merges (write `FV-??` on the branch and renumber against `main` just before merging), or the orchestrator reserves a range per branch in the brief (for example "this unit uses FV-40 to FV-44"). Before merging, check that `main` has not used the number meanwhile.
 2. Quote the founder **verbatim, in the original language** (Portuguese), typos included, then give a one-line English gist. If he attached images, say what they showed.
 3. Fill every field: **Verdict** (accepted · rejected · adjusted · direction), **Screen**, **Words**, **Gist**, **Changed**, **Rule** (and where it now lives), **Evidence** (PR, commit; station artifact paths are local and not durable).
 4. Turn the rule into `design-system.md`, the copy lint or a test wherever code can check it, in the same PR when you can.
