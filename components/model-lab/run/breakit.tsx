@@ -29,9 +29,8 @@ import { MISSING_REASON } from '@/lib/missing-value'
 
 /*
  * Blocks 5 (Why) and 7 (Data) of the run page, from the Phase 4 members of the variant
- * detail (finance-backend #149 timing and rows by filter, #152 leakage audit) and the
- * per-fold importance of bundle v2. Ink shapes only: no green, no red, nothing that reads
- * as a pass or a fail. The leakage audit is data, not checks: it carries no state until
+ * detail (finance-backend #149 timing and rows by filter, #152 leakage audit). Ink shapes
+ * only: no green, no red, nothing that reads as a pass or a fail. The leakage audit is data, not checks: it carries no state until
  * each test has a fixed threshold, and says so.
  */
 
@@ -115,23 +114,30 @@ function servedChance(tests: readonly AuditTest[]): string | null {
   return served.size ? [...served].map(([m, c]) => `Chance, ${metricWords(m)} ${fixed(c, 2)}`).join(' · ') : null
 }
 
-/** The group's scale under its strips: both ends and chance, as numbers. */
+/**
+ * The group's scale under its strips: both ends and chance, as numbers. Each label sits
+ * at its own value (anchored left at the start, right at the end). Chance, where a row
+ * of this scale serves it, is always printed; an end it would collide with gives way.
+ */
 function AuditAxis({ rows, scales }: { rows: readonly AuditTest[]; scales: Map<string, { lo: number; hi: number }> }) {
   const first = rows.find((t) => t.metric && scales.has(scaleKey(t)))
   if (!first) return null
   const scale = scales.get(scaleKey(first))!
-  const at = (v: number) => `${((v - scale.lo) / (scale.hi - scale.lo)) * 100}%`
-  // Chance is named only where it does not collide with an end.
-  const clear = (v: number) => (v - scale.lo) / (scale.hi - scale.lo) > 0.12 && (scale.hi - v) / (scale.hi - scale.lo) > 0.12
+  const share = (v: number) => Math.max(0, Math.min(1, (v - scale.lo) / (scale.hi - scale.lo)))
   // Chance only where a row of this scale serves it (a planted input's row serves none).
   const chance = rows.find((t) => t.metric && scaleKey(t) === scaleKey(first) && t.chance !== null)?.chance ?? null
-  const ticks = [scale.lo, ...(chance !== null && clear(chance) ? [chance] : []), scale.hi]
+  // Too close to share the line, or the same number once printed.
+  const near = (a: number, b: number) => Math.abs(share(a) - share(b)) < 0.12 || a.toFixed(2) === b.toFixed(2)
+  const ends = [scale.lo, scale.hi].filter((end) => chance === null || !near(end, chance))
+  const ticks = [...ends, ...(chance !== null ? [chance] : [])].sort((a, b) => a - b)
   return (
     <div aria-hidden="true" className="grid grid-cols-1 gap-x-4 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_10rem]" data-audit-axis="">
       <span className="text-[11px] text-content-muted" data-audit-metric="">{metricWords(first.metric!)}</span>
       <span className="relative block h-4 font-mono text-[11px] text-content-muted">
-        {ticks.map((v, k) => (
-          <span key={k} className={k === 0 ? 'absolute left-0' : k === ticks.length - 1 ? 'absolute right-0' : 'absolute -translate-x-1/2'} style={k === 0 || k === ticks.length - 1 ? undefined : { left: at(v) }} data-audit-tick="">{v.toFixed(2)}</span>
+        {ticks.map((v) => (
+          <span key={v} className="absolute whitespace-nowrap" style={{ left: `${share(v) * 100}%`, transform: `translateX(-${share(v) * 100}%)` }} data-audit-tick="" data-chance-tick={v === chance ? '' : undefined}>
+            {v.toFixed(2)}
+          </span>
         ))}
       </span>
     </div>
@@ -320,6 +326,17 @@ export function TimingLines({ timing }: { timing: DetailTiming }) {
                   <MissingValue variant="label" reason={reasonWord(g.missing.published)} detail={reasonText(g.missing.published)} subject="Published" />
                 )}
               </span>
+              {/* A moment with no session stays off the axis: its dashed mark and reason sit under it, never at an invented session. */}
+              {ON_TRACK.some((s) => !g.stops[s]) ? (
+                <span className="col-span-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-content-muted sm:col-span-1 sm:col-start-2" data-track-missing="">
+                  {ON_TRACK.filter((s) => !g.stops[s]).map((s) => (
+                    <span key={s} className="inline-flex items-center gap-1.5" data-missing-stop={s}>
+                      {STOP_WORDS[s]}
+                      <MissingValue variant="label" reason={reasonWord(g.missing[s])} detail={reasonText(g.missing[s])} subject={STOP_WORDS[s]} />
+                    </span>
+                  ))}
+                </span>
+              ) : null}
             </li>
           )
         })}

@@ -22,6 +22,10 @@ export const GLOSSARY: readonly (readonly [string, string])[] = [
   ['Not judged yet', 'Values only. Each test gets a pass mark once its threshold is fixed.'],
   ['Session', 'One row of a stock’s own prices. Session 0 is the row an input describes.'],
   ['Deflated Sharpe', 'How likely the true Sharpe is above what the best of these trials reaches by chance. From 0 to 1.'],
+  ['Rank IC over time', 'How closely a stock’s input, day by day, lines up with its own later return. From −1 to 1; 0 means no relationship.'],
+  ['Separate windows', 'Later returns that overlap count once: the distinct days divided by the horizon.'],
+  ['Top minus bottom step', 'The average return after the highest tenth of the input, minus after the lowest tenth, in points.'],
+  ['Step order', 'How closely the ten steps rise in order, from −1 (falling every step) to 1 (rising every step).'],
   ['Permutation p-value', 'How often shuffled scores do as well. Smaller means shuffling rarely matches it.'],
 ]
 

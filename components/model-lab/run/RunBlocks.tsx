@@ -8,6 +8,7 @@ import { ChanceRow, Probability, RangeRows, SampleLine, Whisker } from './Sure'
 import { CostGrid, CostYears, Episodes, MonthDots, RowSteps, SignalActions, YearBars } from './charts'
 import { BaseRates, BinTable, Calibration, DriverTable, Drivers, FoldPairs, FoldTable, sourceName } from './Prediction'
 import { AuditRows, RowFilters, TimingContract, TimingLines, TimingSummary } from './breakit'
+import { IcByHorizon, IcByStock, NotExercised, SignalMethod, SignalRanges, Staircases, StepTables } from './Signal'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { buttonClass } from '@/components/ui/Button'
 import MissingValue from '@/components/ui/MissingValue'
@@ -19,6 +20,7 @@ import { formatParam, paramById } from '@/lib/model-lab/params'
 import { RUN } from '@/lib/model-lab/ia'
 import { guardAnchor, guardsIn } from '@/lib/model-lab/guards'
 import { basisLabel, reasonText, reasonWord } from '@/lib/model-lab/results'
+import { horizonWords, isSignalRun, layerWords, notExercised, notExercisedWords } from '@/lib/model-lab/signal-view'
 import { formatDayRange, formatFullDay } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { cn } from '@/lib/utils'
@@ -30,6 +32,9 @@ import { cn } from '@/lib/utils'
  * Depth only adds: every figure Guided shows reads the same at Advanced and Full.
  * Sources: the test results (`variant`), the variant detail route (`detail`), and
  * the thesis's evidence only when it reads this very run and variant (`evidence`).
+ * A signal test (kind K1) keeps the eight blocks: a layer it did not exercise (no
+ * model, no positions) is one plain line in place of its parts (plan §2, row 16),
+ * and its staircase and rank IC are block 5.
  */
 
 export const BLOCKS = [
@@ -206,6 +211,19 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
   const ivWhy = v.unavailable.intervals ?? 'envelope_not_served'
   const chance = results.chanceLine ?? null
   const chanceWhy = results.unavailable.chanceLine ?? 'envelope_not_served'
+  // The signal test (kind K1, finance-backend B4.3): served by no route yet, so read only when the detail carries it.
+  const signal = isSignalRun(env, d)
+  const sig = d?.signalTest ?? null
+  const skipped = signal ? notExercised(sig, env) : []
+  const noModel = skipped.includes('prediction')
+  const noPositions = skipped.includes('portfolio')
+  const sigWhy = (part: string): string => {
+    if (!d) return why(part) ?? 'detail_unread'
+    if (d.signalTest === undefined) return 'envelope_not_served'
+    if (d.signalTest === null) return why('signalTest') ?? 'not_recorded'
+    return d.signalTest.unavailable[part] ?? 'not_recorded'
+  }
+  const sigHorizons = sig ? (sig.staircase ?? sig.horizons ?? []).map((h) => h.horizonDays) : []
 
   return (
     <div className="space-y-5">
@@ -231,14 +249,16 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
               </span>
             ) : <MissingValue variant="label" reason={reasonWord(v.unavailable.dates ?? 'not_recorded')} subject="Period used" />}
           </Fact>
-          <Fact label="Compared with">
-            <span className="font-mono text-[13px]">
-              {a?.benchmarkType === 'cash' ? 'Cash' : (a?.benchmarkSymbol ?? v.benchmarkSymbol) ?? <MissingValue variant="label" reason={reasonWord(v.unavailable.benchmarkSeries)} subject="Benchmark" />}
-              {a?.benchmarkType && a.benchmarkType !== 'cash' ? <span className="font-sans text-content-muted"> · {a.benchmarkType === 'total_return' ? 'total return' : 'price'}</span> : null}
-            </span>
-          </Fact>
+          {signal ? null : (
+            <Fact label="Compared with">
+              <span className="font-mono text-[13px]">
+                {a?.benchmarkType === 'cash' ? 'Cash' : (a?.benchmarkSymbol ?? v.benchmarkSymbol) ?? <MissingValue variant="label" reason={reasonWord(v.unavailable.benchmarkSeries)} subject="Benchmark" />}
+                {a?.benchmarkType && a.benchmarkType !== 'cash' ? <span className="font-sans text-content-muted"> · {a.benchmarkType === 'total_return' ? 'total return' : 'price'}</span> : null}
+              </span>
+            </Fact>
+          )}
           <Fact label={<Term term="Price return">Return measured</Term>}>{basisLabel(env?.returnBasis ?? v.returnBasis)}</Fact>
-          <Fact label="Costs + slippage">
+          {noPositions ? null : <Fact label="Costs + slippage">
             {a?.costsEnabled === false ? (
               <span className="font-mono text-[13px]">Off</span>
             ) : (
@@ -246,14 +266,20 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
                 {costBps ?? <MissingValue reason={reasonWord(env ? envWhy('assumptions.transactionCostBps') : 'not_recorded')} subject="Costs" />} + {slipBps ?? <MissingValue reason={reasonWord(env ? envWhy('assumptions.slippageBps') : 'not_recorded')} subject="Slippage" />} bps
               </span>
             )}
-          </Fact>
-          <Fact label="Trades at">{tradesAt ?? <MissingValue variant="label" reason={reasonWord(env ? envWhy('assumptions.executionMode') : 'not_recorded')} subject="Trades at" />}</Fact>
-          {env ? (
+          </Fact>}
+          {noPositions ? null : <Fact label="Trades at">{tradesAt ?? <MissingValue variant="label" reason={reasonWord(env ? envWhy('assumptions.executionMode') : 'not_recorded')} subject="Trades at" />}</Fact>}
+          {env && !noPositions ? (
             <Fact label="Idle cash">
               {a?.cashRate === 0 ? 'Earns nothing' : a?.cashRate != null ? <span className="font-mono text-[13px]">{a.cashRate}</span> : <MissingValue variant="label" reason={reasonWord(envWhy('assumptions.cashRate'))} detail={reasonText(envWhy('assumptions.cashRate'))} subject="Idle cash" />}
             </Fact>
           ) : null}
-          <Fact label="Horizon">{horizon ?? <MissingValue variant="label" reason={MISSING_REASON.notRecorded} subject="Horizon" />}</Fact>
+          {signal ? (
+            <Fact label="Horizons">
+              {sigHorizons.length ? <span className="font-mono text-[13px]" data-signal-horizons="">{sigHorizons.map(horizonWords).join(' · ')}</span> : <MissingValue variant="label" reason={reasonWord(sigWhy('horizons'))} detail={reasonText(sigWhy('horizons'))} subject="Horizons" />}
+            </Fact>
+          ) : (
+            <Fact label="Horizon">{horizon ?? <MissingValue variant="label" reason={MISSING_REASON.notRecorded} subject="Horizon" />}</Fact>
+          )}
           <Fact label={<Term term="Prices up to">Prices up to</Term>}>{cutoff ? <span className="font-mono text-[13px]">{cutoff}</span> : <MissingValue variant="label" reason={reasonWord(cutoffWhy)} detail={reasonText(cutoffWhy)} subject="Prices up to" />}</Fact>
           <Fact label="Stocks used">
             {evidence?.coverage ? (
@@ -266,6 +292,7 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
             ) : <MissingValue variant="label" reason={reasonWord(env ? envWhy('effectivePeriod.entities') : 'latest_run_only')} detail={reasonText(env ? envWhy('effectivePeriod.entities') : 'latest_run_only')} subject="Stocks used" />}
           </Fact>
         </dl>
+        {skipped.length ? <NotExercised layer={skipped.join(' ')} words={notExercisedWords(sig, skipped)} /> : null}
         <div className="space-y-2 border-t border-[var(--line)] pt-4" data-run-checks="">
           <CheckStrip guards={guards} reason={guardsWhy} />
           {guards ? <CheckKey /> : null}
@@ -284,11 +311,11 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
         ) : null}
         {deeper(depth) && env ? (
           <dl className="flex flex-wrap gap-x-8 gap-y-4" data-run-envelope="">
-            <Fact label="Kind">Strategy backtest{env.panelShape ? <span className="text-content-muted"> · {env.panelShape === 'basket' ? 'basket' : 'one stock, timed'}</span> : null}</Fact>
+            <Fact label="Kind">{env.kind === 'signal_test' ? 'Signal test' : 'Strategy backtest'}{env.panelShape ? <span className="text-content-muted"> · {env.panelShape === 'basket' ? 'basket' : 'one stock, timed'}</span> : null}</Fact>
             <Fact label="Steps"><span className="font-mono text-[13px]">{env.layers.join(' · ')}</span></Fact>
           </dl>
         ) : null}
-        {deeper(depth) ? (
+        {deeper(depth) && Object.keys(v.values).length ? (
           <Part name="Every setting">
             <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4" data-settings="">
               {Object.keys(v.values).sort().map((id) => (
@@ -314,6 +341,7 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
           </a>
         ) : null}
       >
+        {noPositions ? <NotExercised layer="portfolio" words={layerWords('portfolio')} /> : <>
         <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:flex sm:flex-wrap sm:gap-x-10" data-headline="">
           <Stat label={<Term term="Return after costs">Return after costs</Term>} value={pct(v.netReturn)} reason={v.unavailable.netReturn} lead whisker={<Whisker estimate={iv?.netReturn} unit="pct" subject="Return after costs" />} />
           <Stat label={<Term term="Benchmark">{benchmark}</Term>} value={pct(benchmarkReturn)} reason={benchmarkWhy} />
@@ -347,6 +375,7 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
           {series?.grossExposure ? null : <Part name="Share invested" absent={why('series.grossExposure') ?? 'not_recorded'} />}
         </div>
         <NotBuilt names={[`${benchmark} at the same share invested`]} />
+        </>}
       </Block>
 
       {/* 3 */}
@@ -462,6 +491,37 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
 
       {/* 5 */}
       <Block id="why" n={5} title={BLOCKS[4][1]}>
+        {signal ? (
+          <>
+            {sig?.staircase?.length ? (
+              <Part name="Return after each tenth of the input" note="tenths of each stock’s own past values">
+                <Staircases block={sig} stairs={sig.staircase} />
+              </Part>
+            ) : (
+              <Part name="Return after each tenth of the input" absent={sigWhy('staircase')} />
+            )}
+            {sig?.horizons?.length ? (
+              <Part name="Rank IC by horizon" note={<Term term="Rank IC over time">over time, per stock</Term>}>
+                <IcByHorizon block={sig} horizons={sig.horizons} depth={depth} />
+              </Part>
+            ) : (
+              <Part name="Rank IC by horizon" absent={sigWhy('horizons')} />
+            )}
+            {deeper(depth) && sig?.horizons?.length ? (
+              <Part name="Rank IC by stock">
+                <IcByStock block={sig} horizons={sig.horizons} depth={depth} />
+              </Part>
+            ) : null}
+            {sig ? <SignalRanges block={sig} /> : null}
+            {depth === 'lab' && sig?.staircase?.length ? (
+              <Part name="Every step">
+                <StepTables block={sig} stairs={sig.staircase} />
+              </Part>
+            ) : null}
+            {depth === 'lab' ? (sig?.method ? <Part name="How it was measured"><SignalMethod method={sig.method} /></Part> : <Part name="How it was measured" absent={sigWhy('method')} />) : null}
+          </>
+        ) : null}
+        {noModel ? <NotExercised layer="prediction" words={layerWords('prediction')} /> : <>
         {contributions.length ? <Contributions rows={contributions} /> : <Part name="Which stocks drove it" absent={evidence ? evidence.unavailable.contributions ?? 'not_recorded' : 'latest_run_only'} />}
         {pred?.importanceRanges?.length ? (
           <Part name="Inputs the model leaned on" note={`weight as ${sourceName(pred.importanceRanges[0].source)}`}>
@@ -496,11 +556,13 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
         ) : (
           <Part name="Tests that tried to break it" absent={d && d.leakageAudit === undefined ? 'envelope_not_served' : why('leakageAudit') ?? 'not_recorded'} />
         )}
-        <NotBuilt names={['score by horizon', 'share of the best days']} />
+        </>}
+        {signal ? null : <NotBuilt names={['score by horizon', 'share of the best days']} />}
       </Block>
 
       {/* 6 */}
       <Block id="trade" n={6} title={BLOCKS[5][1]}>
+        {noPositions ? <NotExercised layer="portfolio" words={layerWords('portfolio')} /> : <>
         {d?.calendarYears && d.calendarYears.some((y) => y.grossReturn !== null) ? (
           <Part name="Before and after costs, each year">
             <CostYears years={d.calendarYears} />
@@ -521,15 +583,19 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
         ) : null}
         {rowsIn('trade')}
         <NotBuilt names={['one day late']} />
+        </>}
       </Block>
 
       {/* 7 */}
       <Block id="data" n={7} title={BLOCKS[6][1]}>
-        <dl className="flex flex-wrap gap-x-8 gap-y-4" data-data-facts="">
-          <Fact label="Benchmark days priced">
-            {v.benchmarkDaysTotal !== null ? <span className="font-mono text-[13px]">{v.benchmarkDaysTotal - (v.benchmarkDaysMissing ?? 0)} of {v.benchmarkDaysTotal}</span> : <MissingValue variant="label" reason={reasonWord(v.unavailable.benchmarkSeries ?? 'benchmark_completeness_unknown')} subject="Benchmark days priced" />}
-          </Fact>
-        </dl>
+        {/* A signal test has no benchmark. */}
+        {signal ? null : (
+          <dl className="flex flex-wrap gap-x-8 gap-y-4" data-data-facts="">
+            <Fact label="Benchmark days priced">
+              {v.benchmarkDaysTotal !== null ? <span className="font-mono text-[13px]">{v.benchmarkDaysTotal - (v.benchmarkDaysMissing ?? 0)} of {v.benchmarkDaysTotal}</span> : <MissingValue variant="label" reason={reasonWord(v.unavailable.benchmarkSeries ?? 'benchmark_completeness_unknown')} subject="Benchmark days priced" />}
+            </Fact>
+          </dl>
+        )}
         {/* Rows in and out of each filter before scoring (finance-backend #149). */}
         {d?.rowsByFilter ? (
           <Part name="Rows dropped before scoring">
@@ -552,10 +618,10 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
         ) : (
           <Part name="When each input was known" absent={d && d.timing === undefined ? 'envelope_not_served' : why('timing') ?? 'not_recorded'} />
         )}
-        {deeper(depth) ? (
+        {deeper(depth) && !(noModel && noPositions) ? (
           <div className="grid gap-x-8 gap-y-5 lg:grid-cols-2">
-            {depth === 'lab' ? (d?.trainingRows ? <Part name="Rows at each step"><RowSteps rows={d.trainingRows} /></Part> : <Part name="Rows at each step" absent={why('trainingRows') ?? 'not_recorded'} />) : null}
-            {d?.signalActions ? <Part name="Signals by rule"><SignalActions rows={d.signalActions} /></Part> : <Part name="Signals by rule" absent={why('signalActions') ?? 'not_recorded'} />}
+            {depth === 'lab' && !noModel ? (d?.trainingRows ? <Part name="Rows at each step"><RowSteps rows={d.trainingRows} /></Part> : <Part name="Rows at each step" absent={why('trainingRows') ?? 'not_recorded'} />) : null}
+            {noPositions ? null : d?.signalActions ? <Part name="Signals by rule"><SignalActions rows={d.signalActions} /></Part> : <Part name="Signals by rule" absent={why('signalActions') ?? 'not_recorded'} />}
           </div>
         ) : null}
         {rowsIn('data')}
@@ -582,7 +648,8 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
           <Fact label="Seed">
             {receipt?.seed != null ? <CopyValue value={String(receipt.seed)} label="seed" /> : <MissingValue variant="label" reason={reasonWord(envWhy(receipt ? 'receipt.seed' : 'receipt'))} detail={reasonText(envWhy(receipt ? 'receipt.seed' : 'receipt'))} subject="Seed" />}
           </Fact>
-          {ENGINES.map(([repo, name]) => {
+          {/* A run with no positions ran no rules or backtest engine. */}
+          {ENGINES.filter(([repo]) => !noPositions || repo === 'finance-ml-lab').map(([repo, name]) => {
             const value = receipt?.engineShas?.[repo] ?? null
             const why = envWhy(!receipt ? 'receipt' : receipt.engineShas ? `receipt.engineShas.${repo}` : 'receipt.engineShas')
             return (

@@ -6,6 +6,8 @@ import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/
 import { resultsId } from '../lib/model-lab/fixtures/sets'
 import { specId } from '../lib/model-lab/fixtures/theses'
 import { chartGroups, noBenchmarkAtAll, parseTestResults, parseVariantDetail, reasonText, reasonWord } from '../lib/model-lab/results'
+import { isSignalRun, notExercised, notExercisedWords, signalKeys, signalTickers, signalWhy, stairScale, icScale } from '../lib/model-lab/signal-view'
+import { servedSignalBlock, signalTestId } from '../lib/model-lab/fixtures/signal'
 import { asWritten, auditRan, auditReasonWords, auditScales, decisionWords, lastSession, scaleKey, timingGroups, trackPlaces } from '../lib/model-lab/why-data'
 import { foldTable, importanceRanges } from '../lib/model-lab/fixtures/detail'
 import { guardThreshold, guardValue } from '../lib/model-lab/guards'
@@ -449,9 +451,11 @@ test('the audit scale places chance only where a row serves it', () => {
     test: 'planted_future_input', shiftDays: null, nRows: 900, nFolds: null, nDraws: null, seed: 1, metric: 'spearman', observed: 0.9,
     baseline: null, chance: null, pValue: null, skillRetained: null, null: null, caught: true, status: 'ok', reason: null, unavailable: {}, ...over,
   }) as Parameters<typeof auditScales>[0][number]
-  // The planted input serves no chance: its rank-correlation track starts at its zero origin, not at a chance value.
+  // The planted input serves no chance: its rank-correlation track starts at exactly its zero origin, never a padded -0.07.
   const planted = auditScales([row({})]).get('inputs:spearman')!
-  assert.ok(planted.lo < 0 && planted.hi > 0.9)
+  assert.ok(planted.lo === 0 && planted.hi > 0.9)
+  // A served value below zero still gets its margin.
+  assert.ok(auditScales([row({ observed: -0.2 })]).get('inputs:spearman')!.lo < -0.2)
   // An AUC row's track reaches only what it serves: with chance served, chance is inside it.
   const auc = auditScales([row({ test: 'input_delay', shiftDays: 1, metric: 'roc_auc', observed: 0.53, baseline: 0.54, chance: 0.5 })]).get('inputs:roc_auc')!
   assert.ok(auc.lo < 0.5 && auc.hi > 0.54)
@@ -667,4 +671,169 @@ test('the fixture derives the block with the backend rules: pooled rows, no base
   assert.equal(n, 3)
   // (0.2 + 0.4) / 2 is a hair above 0.3 in floating point, so vol_20d leads, as in the backend's own test.
   assert.deepEqual(ranges.map((r) => [r.feature, r.foldsReported, r.median, r.min, r.max]), [['vol_20d', 2, (0.2 + 0.4) / 2, 0.2, 0.4], ['ret_20d', 3, 0.3, 0.1, 0.5]])
+})
+
+/*
+ * The signal test (kind K1, finance-backend B4.3 `SignalTestBlock`, contract signal_test.v1),
+ * in the snake_case `app/model_lab_signal.signal_test_block` serves. No route serves it yet:
+ * the parser reads it from the variant detail and the envelope's kind, additively.
+ */
+const BACKEND_EXAMPLE = {
+  contract: 'signal_test.v1',
+  method: { buckets: 10, bucketing: 'trailing_percentile_per_ticker', rank_ic: 'time_series_per_ticker', pooled_rank_ic: 'mean_over_tickers', forward_return: 'close_to_close', independent_windows: 'distinct_dates_over_horizon', sample: 'same_rows_as_staircase' },
+  horizons: [{
+    horizon_days: 5, rank_ic: 0.174, rank_ic_interval: null, observations: 996, independent_windows: 66, first_date: '2020-03-30', last_date: '2021-07-06', top_minus_bottom: 1.341, top_minus_bottom_interval: null, monotonicity: 0.964,
+    tickers: [
+      { ticker: 'AAA', rank_ic: 0.181, observations: 332, independent_windows: 66, first_date: '2020-03-30', last_date: '2021-07-06' },
+      { ticker: 'DDD', rank_ic: null, observations: 0, independent_windows: 0, first_date: null, last_date: null },
+    ],
+  }],
+  staircase: [{ horizon_days: 5, bars: Array.from({ length: 10 }, (_, k) => ({
+    bucket: k + 1, lower_percentile: k / 10, upper_percentile: (k + 1) / 10, observations: k === 9 ? 0 : 100, dates: k === 9 ? 0 : 88,
+    mean_forward_return: k === 9 ? null : -0.828 + k * 0.15, mean_forward_return_interval: null, median_forward_return: k === 9 ? null : -1.028 + k * 0.1, hit_rate: k === 9 ? null : 0.37,
+  })) }],
+  does_not_apply: { layers: ['prediction', 'portfolio'], reason: 'no_model_trained_no_positions_simulated' },
+  unavailable: {
+    'horizons.rank_ic_interval': 'intervals_not_built', 'horizons.top_minus_bottom_interval': 'intervals_not_built', 'staircase.mean_forward_return_interval': 'intervals_not_built',
+    'horizons[h=5].tickers[DDD].rank_ic': 'no_observations', 'staircase[h=5].bars[b=10].stats': 'no_observations',
+  },
+}
+type Block = typeof BACKEND_EXAMPLE
+const withBlock = (patch: (b: Block) => unknown) => parseDetail(detailPayload({ signal_test: patch(structuredClone(BACKEND_EXAMPLE)) }))
+
+test('a signal test envelope is read; a strategy envelope reads as before; another kind is still refused', () => {
+  const signal = { ...VARIANT_ENVELOPE, kind: 'signal_test', layers: ['data', 'signal'] }
+  const read = parse(payload({ envelope: TEST_ENVELOPE, variants: [variant({ envelope: signal, series: null, unavailable: { series: 'not_exported' } })], dimensions: [] }))
+  assert.equal(read.variants[0].envelope?.kind, 'signal_test')
+  assert.deepEqual(read.variants[0].envelope?.layers, ['data', 'signal'])
+  assert.equal(parse(payload({ variants: [variant({ envelope: VARIANT_ENVELOPE })] })).variants[0].envelope?.kind, 'strategy_backtest')
+  refused(payload({ variants: [variant({ envelope: { ...VARIANT_ENVELOPE, kind: 'factor_test' } })] }))
+})
+
+test('the signal test block is read as served, with every reason under its own key', () => {
+  const d = withBlock((b) => b)
+  const sig = d.signalTest!
+  assert.deepEqual(d.unavailable, {})
+  assert.equal(sig.contract, 'signal_test.v1')
+  assert.equal(sig.method?.pooledRankIc, 'mean_over_tickers')
+  assert.equal(sig.horizons?.[0].rankIc, 0.174)
+  assert.equal(sig.horizons?.[0].independentWindows, 66)
+  assert.equal(sig.horizons?.[0].tickers[1].rankIc, null)
+  assert.equal(sig.staircase?.[0].bars.length, 10)
+  assert.equal(sig.staircase?.[0].bars[9].meanForwardReturn, null)
+  assert.deepEqual(sig.doesNotApply, { layers: ['prediction', 'portfolio'], reason: 'no_model_trained_no_positions_simulated' })
+  assert.equal(signalWhy(sig, signalKeys.stats(5, 10)), 'no_observations')
+  assert.equal(reasonWord(signalWhy(sig, signalKeys.stats(5, 10))), 'Not calculated')
+  assert.deepEqual(signalTickers(sig.horizons!), ['AAA', 'DDD'])
+  // A strategy detail carries no block and reads exactly as before.
+  assert.equal('signalTest' in parseDetail(detailPayload()), false)
+})
+
+test('every value finance-backend declares closed for the block is read, with words', () => {
+  for (const layers of [['prediction'], ['portfolio'], ['prediction', 'portfolio'], []]) {
+    const d = withBlock((b) => ({ ...b, does_not_apply: { ...b.does_not_apply, layers } }))
+    assert.deepEqual(d.signalTest?.doesNotApply?.layers, layers)
+  }
+  assert.equal(notExercisedWords(withBlock((b) => b).signalTest, ['prediction', 'portfolio']), 'No model was trained, no positions were simulated.')
+  for (const reason of ['no_observations', 'insufficient_observations', 'constant_signal', 'constant_return', 'intervals_not_built']) {
+    const d = withBlock((b) => ({ ...b, unavailable: { ...b.unavailable, 'horizons[h=5].tickers[DDD].rank_ic': reason } }))
+    const why = signalWhy(d.signalTest!, signalKeys.ticker(5, 'DDD'))
+    assert.equal(why, reason)
+    assert.notEqual(reasonText(why), 'No reason given.', reason)
+  }
+  assert.equal(reasonWord('intervals_not_built'), 'Not built yet')
+})
+
+/* One value outside a closed set, or a part that does not fit, nulls only that part. */
+const SIGNAL_BROKEN: readonly (readonly [string, 'method' | 'horizons' | 'staircase' | 'doesNotApply', (b: Block) => unknown])[] = [
+  ['layer', 'doesNotApply', (b) => ({ ...b, does_not_apply: { ...b.does_not_apply, layers: ['execution'] } })],
+  ['does-not-apply reason', 'doesNotApply', (b) => ({ ...b, does_not_apply: { ...b.does_not_apply, reason: 'no_model_trained' } })],
+  ['bucket', 'staircase', (b) => { b.staircase[0].bars[3].bucket = 7; return b }],
+  ['bar count', 'staircase', (b) => { b.staircase[0].bars.pop(); return b }],
+  ['bar with half its statistics', 'staircase', (b) => { (b.staircase[0].bars[0] as Record<string, unknown>).hit_rate = null; return b }],
+  ['rank IC above 1', 'horizons', (b) => { b.horizons[0].rank_ic = 1.4; return b }],
+  ['interval shape', 'horizons', (b) => { (b.horizons[0] as Record<string, unknown>).rank_ic_interval = { lower: 0.1, upper: 0.2 }; return b }],
+  ['ticker count', 'horizons', (b) => { b.horizons[0].tickers[0].observations = -1; return b }],
+  ['method value', 'method', (b) => ({ ...b, method: { ...b.method, buckets: 10.5 } })],
+]
+
+for (const [name, part, patch] of SIGNAL_BROKEN) {
+  test(`signal test: an unknown ${name} nulls only ${part}, with its reason`, () => {
+    const d = withBlock(patch)
+    const sig = d.signalTest!
+    assert.equal(sig[part], null)
+    assert.equal(sig.unavailable[part], 'detail_part_unreadable')
+    assert.equal(reasonText(signalWhy(sig, part)), 'This part of the run cannot be read.')
+    for (const other of (['method', 'horizons', 'staircase', 'doesNotApply'] as const).filter((p) => p !== part)) assert.ok(sig[other], `${name}: ${other}`)
+    assert.deepEqual(d.unavailable, {})
+  })
+}
+
+test('signal test: another contract version or a broken reason map nulls the block only, never the page', () => {
+  for (const patch of [(b: Block) => ({ ...b, contract: 'signal_test.v2' }), (b: Block) => ({ ...b, unavailable: { 'horizons.rank_ic_interval': 3 } }), () => 'block']) {
+    const d = parseDetail(detailPayload({ signal_test: patch(structuredClone(BACKEND_EXAMPLE)), benchmark_symbol: 'QQQ' }))
+    assert.equal(d.signalTest, null)
+    assert.deepEqual(d.unavailable, { signalTest: 'detail_part_unreadable' })
+    assert.equal(d.benchmarkSymbol, 'QQQ')
+  }
+  // Null with its reason, as a route would serve a block it could not build.
+  assert.equal(parseDetail(detailPayload({ signal_test: null, unavailable: { signal_test: 'bundle_unreadable' } })).unavailable.signalTest, 'bundle_unreadable')
+})
+
+test('signal test: a reason outside the closed set is not printed; it reads as an unreadable part', () => {
+  const d = withBlock((b) => ({ ...b, unavailable: { ...b.unavailable, 'staircase[h=5].bars[b=10].stats': 'bucket_skipped' } }))
+  assert.equal(signalWhy(d.signalTest!, signalKeys.stats(5, 10)), 'detail_part_unreadable')
+  assert.equal(d.signalTest!.unavailable[signalKeys.ticker(5, 'DDD')], 'no_observations')
+  assert.ok(d.signalTest!.staircase && d.signalTest!.horizons)
+})
+
+test('signal test: null intervals say intervals_not_built; a served pair is read and kept on the scale', () => {
+  const sig = withBlock((b) => b).signalTest!
+  for (const key of [signalKeys.barInterval, signalKeys.icInterval, signalKeys.spreadInterval]) assert.equal(sig.unavailable[key], 'intervals_not_built', key)
+  assert.deepEqual([signalKeys.barInterval, signalKeys.icInterval, signalKeys.spreadInterval], ['staircase.meanForwardReturnInterval', 'horizons.rankIcInterval', 'horizons.topMinusBottomInterval'])
+  assert.equal(sig.horizons![0].rankIcInterval, null)
+  assert.equal(sig.staircase![0].bars[0].meanForwardReturnInterval, null)
+  const served = withBlock((b) => {
+    (b.horizons[0] as Record<string, unknown>).rank_ic_interval = [0.05, 0.41];
+    (b.staircase[0].bars[0] as Record<string, unknown>).mean_forward_return_interval = [-3.5, 0.4]
+    return b
+  }).signalTest!
+  assert.deepEqual(served.horizons![0].rankIcInterval, [0.05, 0.41])
+  assert.ok(stairScale(served.staircase!).lo <= -3.5)
+  assert.ok(icScale(served.horizons!, false) >= 0.41)
+  assert.equal(withBlock((b) => { (b.horizons[0] as Record<string, unknown>).rank_ic_interval = [0.4, 0.1]; return b }).signalTest!.horizons, null)
+})
+
+test('signal test: each null per-ticker rank IC has its own reason, under the key the edge camelizes', () => {
+  const sig = withBlock((b) => {
+    b.horizons[0].tickers.push({ ticker: 'brk_b', rank_ic: null, observations: 40, independent_windows: 1, first_date: '2020-03-30', last_date: '2020-05-27' })
+    return { ...b, unavailable: { ...b.unavailable, 'horizons[h=5].tickers[brk_b].rank_ic': 'insufficient_observations' } }
+  }).signalTest!
+  assert.equal(signalWhy(sig, signalKeys.ticker(5, 'DDD')), 'no_observations')
+  assert.equal(reasonText(signalWhy(sig, signalKeys.ticker(5, 'DDD'))), 'No rows fell here.')
+  // A ticker with an underscore is camelized inside the key exactly as the edge does it.
+  assert.equal(signalWhy(sig, signalKeys.ticker(5, 'brk_b')), 'insufficient_observations')
+  assert.equal(signalWhy(sig, signalKeys.ticker(5, 'AAA')), 'not_recorded')
+})
+
+test('the signal fixture is the backend shape: it passes the same edge and parser, and its run reads as K1', async () => {
+  const served = servedSignalBlock()
+  const direct = parseDetail(detailPayload({ signal_test: served })).signalTest!
+  assert.deepEqual(direct.unavailable, Object.fromEntries(Object.entries(camelizeKeys<Record<string, unknown>>({ x: served.unavailable }).x as Record<string, string>)))
+  for (const h of direct.horizons!) {
+    // One sample per horizon: the bars, the stocks and the pooled row count the same rows.
+    const bars = direct.staircase!.find((s) => s.horizonDays === h.horizonDays)!.bars
+    assert.equal(bars.reduce((a, b) => a + b.observations, 0), h.observations)
+    assert.equal(h.tickers.reduce((a, t) => a + t.observations, 0), h.observations)
+    for (const t of h.tickers) assert.equal(t.rankIc === null, signalWhy(direct, signalKeys.ticker(h.horizonDays, t.ticker)) !== 'not_recorded')
+  }
+  const source = new FixtureSource(DEFAULT_FIXTURE_STATE)
+  const results = parseTestResults(camelizeKeys(snakeizeKeys(await source.getTestResults(signalTestId()))))
+  const v = results.variants[0]
+  assert.equal(v.envelope?.kind, 'signal_test')
+  const detail = parseVariantDetail(await source.getVariantDetail(results.id, v.id))
+  assert.ok(detail.signalTest?.staircase?.length === 3)
+  assert.ok(isSignalRun(v.envelope, detail))
+  assert.deepEqual(notExercised(detail.signalTest, v.envelope), ['prediction', 'portfolio'])
+  assert.equal(isSignalRun((await source.getTestResults(resultsId('set-1'))).variants[0].envelope, null), false)
 })

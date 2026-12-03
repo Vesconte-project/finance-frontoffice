@@ -36,6 +36,7 @@ import { describeThesis } from '../thesis-sentence'
 import { memberFor, memberKeyOfRun, initialPanels, panelAlerts, panelEvidence, panelToday, scenarioLibrary, scenarioPanels, withFewAgreementDays, type PanelsScenario } from './panels'
 import { CREDIT_UNIT, quoteDraft } from './quote'
 import { variantDetailOf, type DetailFixture } from './detail'
+import { signalDetail, signalResults, signalTestId } from './signal'
 import { buildResults, expired, resultsId, seedFor, withGaps, withUnprovenBenchmark, withoutBenchmarkSeries } from './sets'
 import { withEnvelope } from './envelope'
 import { comparisonOf, type FixtureSide } from './compare'
@@ -181,7 +182,9 @@ function createWorld(): World {
   const single = (key: string, spec: ThesisSpec, seed: number, base: number) =>
     buildResults({ id: testId(key), thesisId: specId(spec.key), statement: spec.statement, values: defaultValues(), seed, base, receipt: singleReceipt(spec) })
   const singles = [single('one-1', specs[0], 431, 1.4), single('one-2', quiet, 457, 2.1), single('one-3', specs.find((s) => s.key === 'cheap')!, 489, -1.6)]
-  const results = new Map<string, TestResults>([[set1.id, set1], [gaps.id, gaps], [plain.id, plain], [unproven.id, unproven], [old.id, old], ...singles.map((r) => [r.id, r] as const)])
+  // A signal test (kind K1) is read by its id only: no thesis lists it until a route serves one (B4.3 slice 4).
+  const signal = signalResults()
+  const results = new Map<string, TestResults>([[set1.id, set1], [gaps.id, gaps], [plain.id, plain], [unproven.id, unproven], [old.id, old], ...singles.map((r) => [r.id, r] as const), [signal.id, signal]])
   const tests = new Map<string, TestSummary[]>([
     [specId('winners'), [
       { id: set1.id, kind: 'set', at: isoDaysAgo(2), variants: set1.variants.length, cost: set1Receipt.total, status: 'completed' },
@@ -330,6 +333,8 @@ export class FixtureSource implements ModelLabSource {
     if (id === resultsId(UNVERIFIABLE)) throw new ModelLabError('failed-verification')
     const found = this.world.results.get(id)
     if (!found) throw new ModelLabError('not-found')
+    // A signal test carries its own envelope: no guard or interval is built for the kind yet.
+    if (id === signalTestId()) return found
     // The envelope and guards are read with the run, against the thesis's runs as they stand now.
     const spec = this.world.specs.find((sp) => specId(sp.key) === found.thesisId)
     return withEnvelope(found, this.world.tests.get(found.thesisId) ?? [], spec ? spec.assets.length : null)
@@ -342,6 +347,7 @@ export class FixtureSource implements ModelLabSource {
     }
     const variant = results.variants.find((v) => v.id === variantId)
     if (!variant) throw new ModelLabError('not-found')
+    if (id === signalTestId()) return signalDetail(results, variant.id)
     return variantDetailOf(results, variant, { bundle: this.state.detail })
   }
 
