@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-/** Every symbol drawn on the map, with the glyph the guide and the browse panel share. */
+/** Every symbol drawn on the map, with the glyph the guide and the map's legend share. */
 export type AtlasSymbol = 'regions' | 'size' | 'empty' | 'wells' | 'lines' | 'bundles' | 'links' | 'count' | 'density' | 'theme' | 'path' | 'ring' | 'influence'
 
 const accent = 'var(--accent)'
@@ -22,7 +22,7 @@ const GLYPHS: Record<AtlasSymbol, ReactNode> = {
   influence: <><path d="M3 16 Q18 2 31 12" fill="none" stroke="var(--down)" strokeWidth="2" strokeDasharray="5 4" /><path d="M34 14 L27 14 L31 8Z" fill="var(--down)" /></>,
 }
 
-/** Short names and one-line meanings, for the browse panel's key of the layers on screen. */
+/** Short names and one-line meanings, for the map's legend of the layers on screen. */
 export const SYMBOL_TEXT: Record<AtlasSymbol, [string, string]> = {
   regions: ['Regions', 'similar price moves'],
   size: ['Size', 'company market value'],
