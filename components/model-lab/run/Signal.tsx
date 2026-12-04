@@ -146,43 +146,49 @@ export function IcByHorizon({ block, horizons, depth }: { block: SignalTest; hor
   const x = (v: number) => `${((v + top) / (2 * top)) * 100}%`
   return (
     <figure data-ic-horizons="">
-      <ul className="space-y-3">
-        {horizons.map((hz) => {
-          const reason = signalWhy(block, signalKeys.horizon(hz.horizonDays, 'rank_ic'))
-          const ringed = stocks ? hz.tickers.filter((t) => t.rankIc !== null) : []
-          return (
-            <li key={hz.horizonDays} className="grid grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 sm:grid-cols-[5rem_minmax(0,1fr)_9rem]" data-ic-horizon={hz.horizonDays}>
-              <span className="font-mono text-caption text-content-primary">{horizonWords(hz.horizonDays)}</span>
-              <span className="relative block h-6" role="img" aria-label={`${horizonWords(hz.horizonDays)}: ${hz.rankIc === null ? reasonWord(reason).toLowerCase() : `rank IC ${ic(hz.rankIc)}`}${ringed.length ? `; ${ringed.map((t) => `${t.ticker} ${ic(t.rankIc!)}`).join(', ')}` : ''}`}>
-                <span aria-hidden="true" className="absolute inset-x-0 top-1/2 border-t border-[var(--line)]" />
-                <span aria-hidden="true" className="absolute inset-y-0 left-1/2 border-l border-dashed border-[var(--line-strong)]" />
-                {ringed.map((t) => (
-                  <i key={t.ticker} aria-hidden="true" className="absolute top-1/2 block h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[var(--text-muted)] bg-[var(--surface)]" style={{ left: x(t.rankIc!) }} data-ticker-ic={t.ticker} />
-                ))}
-                {hz.rankIcInterval ? (
-                  <i aria-hidden="true" className="absolute top-1/2 block h-px bg-[var(--text)]" style={{ left: x(hz.rankIcInterval[0]), width: `calc(${x(hz.rankIcInterval[1])} - ${x(hz.rankIcInterval[0])})` }} data-ic-range="" />
-                ) : null}
-                {hz.rankIc !== null ? (
-                  <i aria-hidden="true" className="absolute top-1/2 block h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--text)]" style={{ left: x(hz.rankIc) }} data-ic-dot="" />
-                ) : null}
-              </span>
-              <span className="text-right font-mono text-caption tabular-nums text-content-primary">
-                {hz.rankIc !== null ? ic(hz.rankIc) : <Missing reason={reason} subject={`Rank IC, ${horizonWords(hz.horizonDays)}`} />}
-              </span>
-              <span className="col-span-3 text-[11px] text-content-muted sm:col-span-1 sm:col-start-2" data-ic-sample="">
-                {n(hz.observations)} rows · {n(hz.independentWindows)} separate {hz.independentWindows === 1 ? 'window' : 'windows'}
-                {depth === 'lab' && hz.firstDate && hz.lastDate ? ` · ${formatDayRange(hz.firstDate, hz.lastDate)}` : ''}
-              </span>
-            </li>
-          )
-        })}
-      </ul>
-      <div aria-hidden="true" className="mt-1 grid grid-cols-[4rem_minmax(0,1fr)_auto] gap-x-3 sm:grid-cols-[5rem_minmax(0,1fr)_9rem]">
-        <span className="relative col-start-2 block h-4 font-mono text-[11px] text-content-muted" data-ic-axis="">
-          <span className="absolute left-0">{signed(-top)}</span>
-          <span className="absolute left-1/2 -translate-x-1/2">0</span>
-          <span className="absolute right-0">{signed(top)}</span>
-        </span>
+      {/*
+        * One grid for every row and the axis: each row is a subgrid, so the plot column has the same
+        * width in every row even where the value column is sized by its content (below sm, 320–390 px).
+        */}
+      <div className="grid grid-cols-[4rem_minmax(0,1fr)_auto] gap-x-3 sm:grid-cols-[5rem_minmax(0,1fr)_9rem]" data-ic-grid="">
+        <ul className="col-span-3 grid grid-cols-subgrid gap-y-3">
+          {horizons.map((hz) => {
+            const reason = signalWhy(block, signalKeys.horizon(hz.horizonDays, 'rank_ic'))
+            const ringed = stocks ? hz.tickers.filter((t) => t.rankIc !== null) : []
+            return (
+              <li key={hz.horizonDays} className="col-span-3 grid grid-cols-subgrid items-center gap-y-0.5" data-ic-horizon={hz.horizonDays}>
+                <span className="font-mono text-caption text-content-primary">{horizonWords(hz.horizonDays)}</span>
+                <span className="relative block h-6" data-ic-plot="" role="img" aria-label={`${horizonWords(hz.horizonDays)}: ${hz.rankIc === null ? reasonWord(reason).toLowerCase() : `rank IC ${ic(hz.rankIc)}`}${ringed.length ? `; ${ringed.map((t) => `${t.ticker} ${ic(t.rankIc!)}`).join(', ')}` : ''}`}>
+                  <span aria-hidden="true" className="absolute inset-x-0 top-1/2 border-t border-[var(--line)]" />
+                  <span aria-hidden="true" className="absolute inset-y-0 left-1/2 border-l border-dashed border-[var(--line-strong)]" />
+                  {ringed.map((t) => (
+                    <i key={t.ticker} aria-hidden="true" className="absolute top-1/2 block h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[var(--text-muted)] bg-[var(--surface)]" style={{ left: x(t.rankIc!) }} data-ticker-ic={t.ticker} />
+                  ))}
+                  {hz.rankIcInterval ? (
+                    <i aria-hidden="true" className="absolute top-1/2 block h-px bg-[var(--text)]" style={{ left: x(hz.rankIcInterval[0]), width: `calc(${x(hz.rankIcInterval[1])} - ${x(hz.rankIcInterval[0])})` }} data-ic-range="" />
+                  ) : null}
+                  {hz.rankIc !== null ? (
+                    <i aria-hidden="true" className="absolute top-1/2 block h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--text)]" style={{ left: x(hz.rankIc) }} data-ic-dot="" />
+                  ) : null}
+                </span>
+                <span className="text-right font-mono text-caption tabular-nums text-content-primary">
+                  {hz.rankIc !== null ? ic(hz.rankIc) : <Missing reason={reason} subject={`Rank IC, ${horizonWords(hz.horizonDays)}`} />}
+                </span>
+                <span className="col-span-3 text-[11px] text-content-muted sm:col-span-1 sm:col-start-2" data-ic-sample="">
+                  {n(hz.observations)} rows · {n(hz.independentWindows)} separate {hz.independentWindows === 1 ? 'window' : 'windows'}
+                  {depth === 'lab' && hz.firstDate && hz.lastDate ? ` · ${formatDayRange(hz.firstDate, hz.lastDate)}` : ''}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+        <div aria-hidden="true" className="col-span-3 mt-1 grid grid-cols-subgrid">
+          <span className="relative col-start-2 block h-4 font-mono text-[11px] text-content-muted" data-ic-axis="">
+            <span className="absolute left-0">{signed(-top)}</span>
+            <span className="absolute left-1/2 -translate-x-1/2">0</span>
+            <span className="absolute right-0">{signed(top)}</span>
+          </span>
+        </div>
       </div>
       <Legend
         items={[
