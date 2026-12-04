@@ -34,8 +34,10 @@ Status: **partly served by the backend.** `finance-backend` serves the viewer, t
 | `GET/POST /model-lab/panels` · `GET/PATCH /model-lab/panels/{id}` | Panels; PATCH changes rule, hold, alerts and delivery | owner |
 | `GET /model-lab/panels/{id}/today` · `/evidence` · `/alerts` | Today's flags, evidence, alert replays | owner |
 | `GET /model-lab/alerts` · `POST /model-lab/alerts/read` | Inbox; mark ids or `all` | owner |
-| `GET /model-lab/admin/shared` | Models the admins shared with each other (`{ models: [...] }`, `mine` marks the viewer's own) | admin |
-| `GET /model-lab/admin/candidates` · `POST /model-lab/admin/candidates` `{ thesis_id }` | Candidates for production; select one. The thesis must be the admin's own or shared by another admin; selecting twice returns the same candidate | admin |
+| `GET /model-lab/models` · `GET /model-lab/models/{test_id}-vNNN` | The viewer's models (every kept variant) and one model's card: each line `{value, source, reason}`, no score (B5.1, B5.3; finance-backend #178, #183). Parsed strictly by `lib/model-lab/models.ts` | owner; an admin reads a card once shared or proposed |
+| `GET /model-lab/consents/propose` · `POST /model-lab/models/{id}/propose` `{account_id, consent_text_version, consent_text_sha256}` · `POST /model-lab/models/{id}/withdraw` `{account_id}` | The owner proposes a model to Vesconte with the consent text shown (201, 200 when already proposed, 409 with a closed `reason`), and withdraws it once, for good (409 `not_proposed`) (B5.2; finance-backend #187) | owner only (404 for anyone else) |
+| `GET /model-lab/admin/shared` | Theses the admins shared, each with the model that stands for it (`model_id`, returns in percent) | admin |
+| `GET /model-lab/admin/candidates` · `GET /model-lab/admin/candidates/{id}` | Models their owners proposed (read-only) with platform counts, and one candidate with its card and `vs_active` (null, `no_active_model`). `POST /admin/candidates` answers 410 `owner_must_propose` and is not in the client's route list | admin |
 | `GET /model-lab/admin/pipeline/{thesis,reuse,panel}` | How a run moves through the engine (Lab depth) | admin |
 
 `admin` is the role behind the permission `research.internal.run` today. The mapping is the backend's to confirm (ENG-259).
@@ -63,7 +65,7 @@ Status: **partly served by the backend.** `finance-backend` serves the viewer, t
 
 ## Rules the backend must keep
 
-- The frontoffice is where everyone builds models, admins included: create, edit their own, run and test, read results and history. Admins also share models with each other, see what was shared and select candidates for production. Nothing else is served under `/model-lab/admin`.
+- The frontoffice is where everyone builds models, admins included: create, edit their own, run and test, read results and history. Admins also share theses with each other and read, without deciding, the models their owners proposed for production. Nothing else is served under `/model-lab/admin`.
 - A model is private to its owner. Only an admin can share, only their own thesis, and only with the other admins. A customer's model is never shared, and `shared_at` is always null for a customer.
 - A shared model is read-only for everyone but its owner.
 - Selecting a candidate does not approve it. Approval, switching models on or off in production, versions and deployments, linking models to public pages, analytics, monitoring and audit logs are backoffice work (`finance-backoffice`). `review` on a candidate only reports the backoffice decision (`waiting`, `approved`, `declined`).

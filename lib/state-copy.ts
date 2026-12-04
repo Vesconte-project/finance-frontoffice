@@ -19,8 +19,9 @@
  * What kind of moment it is. Each status has its own glyph, colour and motion.
  * `warning` (2026-12-03): the block rendered, but a check on it does not hold, so
  * read its figures with that in mind. Ink, not red: nothing failed to load and
- * nothing is a loss. Inline, except one dialog: the question asked before an act
- * that can be done only once (`lab.run.holdout-confirm`, 2026-12-04).
+ * nothing is a loss. Inline, except the dialog asked before an act that can be done
+ * only once: opening the hold-out (`lab.run.holdout-confirm`, 2026-12-04), proposing a
+ * model with consent and withdrawing it (`lab.model.*-confirm`, F5.1).
  */
 export type PromptStatus = 'invite' | 'locked' | 'error' | 'empty' | 'warning'
 
@@ -862,9 +863,9 @@ export const STATE_COPY = {
     surface: 'inline',
     statusLabel: 'Empty',
     title: 'No candidates yet',
-    description: 'Select one from the shared theses.',
+    description: 'Owners propose their models from the model card.',
     primary: 'See shared theses',
-    where: '/lab/review, Candidates: no admin has selected a candidate',
+    where: '/lab/review, Candidates: no owner has a proposal standing',
   },
   'lab.admin.shared.unpublished': {
     status: 'empty',
@@ -888,16 +889,81 @@ export const STATE_COPY = {
     statusLabel: 'Empty',
     title: 'No candidates yet',
     primary: 'Open theses',
-    where: '/lab/review, Candidates: none selected, and the shared list is not served to select from',
+    where: '/lab/review, Candidates: none proposed, and the shared list is not served either',
   },
-  'lab.admin.select-failed': {
+  // ---- Phase 5, models and proposals (F5.1): begin ----
+  'lab.models.empty': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No models yet',
+    description: 'Keep a variant on a run and it becomes a model.',
+    primary: 'Open theses',
+    where: '/lab/models: the viewer has kept no variant',
+  },
+  'lab.model.propose-confirm': {
+    status: 'warning',
+    surface: 'dialog',
+    statusLabel: 'Consent',
+    title: 'Propose to Vesconte',
+    description: 'Read the text, then agree to send it.',
+    primary: 'Propose',
+    secondary: 'Not now',
+    where: '/lab/models/[id], right after Propose to Vesconte is pressed: the served consent text and its checkbox',
+  },
+  'lab.model.propose-refused': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Warning',
+    title: 'Not proposed',
+    description: '{name}',
+    primary: 'Open the run',
+    where: '/lab/models/[id], after a proposal is refused with a closed reason about the hold-out or the record',
+  },
+  'lab.model.consent-changed': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Warning',
+    title: 'The consent text changed',
+    description: 'Read the new text before you propose.',
+    primary: 'Read it again',
+    where: '/lab/models/[id], after a proposal is refused with consent_text_outdated',
+  },
+  'lab.model.consent-failed': {
     status: 'error',
     surface: 'dialog',
     statusLabel: 'Error',
-    title: 'Candidate not selected',
+    title: 'The consent text didn’t load',
     primary: 'Try again',
-    where: 'Select as candidate (/lab/review, thesis header): the select request failed right after the press',
+    where: '/lab/models/[id], right after Propose to Vesconte, when the consent text read fails',
   },
+  'lab.model.propose-failed': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Error',
+    title: 'The proposal didn’t go through',
+    primary: 'Try again',
+    where: '/lab/models/[id], right after Propose fails to reach the platform',
+  },
+  'lab.model.withdraw-confirm': {
+    status: 'warning',
+    surface: 'dialog',
+    statusLabel: 'Final',
+    title: 'Withdraw the proposal',
+    description: 'This model can’t be proposed again.',
+    primary: 'Withdraw',
+    secondary: 'Keep it',
+    where: '/lab/models/[id], right after Withdraw is pressed on a standing proposal',
+  },
+  'lab.model.withdraw-failed': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Error',
+    title: 'The withdrawal didn’t go through',
+    primary: 'Try again',
+    where: '/lab/models/[id], right after Withdraw fails to reach the platform',
+  },
+  // ---- Phase 5, models and proposals (F5.1): end ----
   // ---------- end of lab.* (home unit) ----------
 
   // ---- Model Lab thesis and results unit (lab.thesis.*, lab.results.*, lab.run.*): begin ----

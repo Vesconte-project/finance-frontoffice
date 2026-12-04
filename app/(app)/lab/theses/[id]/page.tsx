@@ -9,7 +9,6 @@ import ScheduleTriggers from '@/components/model-lab/thesis/ScheduleTriggers'
 import ShareWithAdmins from '@/components/model-lab/thesis/ShareWithAdmins'
 import Glossary from '@/components/model-lab/Glossary'
 import Problem from '@/components/model-lab/Problem'
-import SelectCandidate from '@/components/model-lab/SelectCandidate'
 import { PastDataNote } from '@/components/model-lab/ui'
 import MissingValue from '@/components/ui/MissingValue'
 import { MISSING_REASON } from '@/lib/missing-value'
@@ -46,14 +45,10 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
   // The thesis's standing (finance-backend #155): its latest keep. A record the page cannot read is no standing.
   const standing = detail.data.standing && typeof detail.data.standing.variantId === 'string' && typeof detail.data.standing.testId === 'string' ? detail.data.standing : null
   const admin = viewer.role === 'admin'
-  const [evidence, alerts, candidates] = await Promise.all([
+  const [evidence, alerts] = await Promise.all([
     load(() => source.getEvidence(id)),
     load(() => source.listAlerts()),
-    admin ? load(() => source.adminCandidates()) : Promise.resolve(null),
   ])
-  // A candidates list that is not served (404) hides the button: a select would 404 too.
-  const canSelect = candidates?.ok === true
-  const selected = candidates?.ok === true && candidates.data.some((c) => c.thesisId === id)
   const alertCount = alerts.ok ? alerts.data.filter((a) => a.kind === 'thesis' && a.sourceId === id).length : 0
   const latest = evidence.ok && evidence.data.testId ? tests.find((t) => t.id === evidence.data.testId) ?? null : null
   // The latest single run's guards live on its results (finance-backend #145); the evidence does not carry them.
@@ -133,7 +128,8 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
         </div>
         <div className="flex flex-wrap items-center gap-2 lg:max-w-md lg:justify-end">
           {admin && ADMIN_REVIEW_SERVED ? <ShareWithAdmins thesisId={id} shared={summary.sharedAt !== null} /> : null}
-          {admin && ADMIN_REVIEW_SERVED && canSelect ? <SelectCandidate thesisId={id} selected={selected} /> : null}
+          {/* The kept variant is a model (B5.1): its card is where the owner proposes it. */}
+          {standing ? <Link href={labHref.model(`${standing.testId}-${standing.variantId}`)} className={buttonClass({ variant: 'secondary', size: 'sm' })} data-thesis-model="">Model card</Link> : null}
           {latest && latest.status === 'completed' ? <Link href={labHref.newRun(id, { reuse: latest.id })} className={buttonClass({ variant: 'secondary', size: 'sm' })}>Try new rules</Link> : null}
           <Link href={labHref.newRun(id, { edit: true })} className={buttonClass({ variant: 'secondary', size: 'sm' })}>Edit thesis</Link>
           <Link href={labHref.newRun(id)} className={buttonClass({ size: 'sm' })}>Test again</Link>

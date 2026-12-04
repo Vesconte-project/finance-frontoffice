@@ -207,31 +207,77 @@ test('panels list, build and open as one page with its blocks in order', async (
   expect(order.every((i, k) => i >= 0 && (k === 0 || i > order[k - 1]))).toBe(true)
 })
 
-test('admin tools are closed to customers, and hidden from admins until the platform serves them', async ({ page }) => {
+test('admin tools are closed to customers; admins review read-only, with no way to put a model forward', async ({ page }) => {
   await page.goto('/lab/review')
   await expect(page.getByRole('heading', { name: 'Not open to your account' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Review' })).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link', { name: 'Review' })).toHaveCount(0)
   await page.goto('/lab')
   await page.getByRole('region', { name: 'Theses', exact: true }).locator('a[href^="/lab/theses/"]').first().click()
   await expect(page.getByRole('link', { name: 'Edit thesis' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Share with admins' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Select as candidate' })).toHaveCount(0)
 
   await preview(page, 'role=admin', 'lab')
   await page.reload()
-  // ADMIN_REVIEW_SERVED: /model-lab/admin/shared and /admin/candidates are not served yet.
-  await expect(page.getByRole('link', { name: 'Edit thesis' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Share with admins' })).toHaveCount(0)
+  // ADMIN_REVIEW_SERVED since F5.1: Share and the Review tab show; Select as candidate is gone (410 owner_must_propose).
+  await expect(page.getByRole('button', { name: 'Share with admins' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Select as candidate' })).toHaveCount(0)
-  await expect(page.getByRole('navigation', { name: 'Model Lab' })).toHaveCount(0)
+  const nav = page.getByRole('navigation', { name: 'Model Lab' })
+  await expect(nav.getByRole('link')).toHaveText(['Theses', 'Models', 'Review'])
 
   await page.goto('/lab/review')
   await expect(page.getByRole('heading', { name: 'Review', level: 1 })).toBeVisible()
-  await expect(page.getByText(/Shared by Model review/)).toBeVisible()
-  await expect(page.getByText('Approval happens in the backoffice.')).toBeVisible()
-  await expect(page.getByText('Waiting for approval').first()).toBeVisible()
+  await expect(page.getByText(/Shared by another admin/).first()).toBeVisible()
+  await expect(page.getByText(/Approval happens in the backoffice\./)).toBeVisible()
+  await expect(page.getByText('Waiting for review').first()).toBeVisible()
+  await expect(page.getByRole('button', { name: /candidate|put forward|approve/i })).toHaveCount(0)
   for (const gone of ['Queue', 'Trends', 'Pipeline', 'Access requests', 'Data health'])
     await expect(page.getByRole('link', { name: gone, exact: true })).toHaveCount(0)
+
+  // One candidate: required checks, ledger, hold-out access, lifecycle; no approve button.
+  await page.locator('[data-candidate-link]').first().click()
+  await expect(page.getByRole('heading', { name: 'Claims on the hold-out' })).toBeVisible()
+  await expect(page.locator('[data-candidate-claims] [data-claim]')).toHaveCount(3)
+  await expect(page.getByRole('heading', { name: 'Trial ledger' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Hold-out access' })).toBeVisible()
+  await expect(page.locator('[data-lifecycle] li')).toHaveCount(4)
+  await expect(page.locator('[data-missing-value][data-reason="No active model"]')).toHaveCount(1)
+  await expect(page.locator('[data-model-card]')).toBeVisible()
+  await expect(page.getByRole('button', { name: /approve|propose|withdraw/i })).toHaveCount(0)
+})
+
+test('models: the owner reads a card, proposes with the consent text shown, then withdraws for good', async ({ page }) => {
+  await page.goto('/lab/models')
+  await expect(page.getByRole('heading', { name: 'Models', level: 1 })).toBeVisible()
+  await expect(page.locator('[data-model-row]')).toHaveCount(3)
+  // The model kept on the set (v002) has its hold-out opened and a judged claim.
+  await page.locator('[data-model-row]').filter({ hasText: 'v002' }).getByRole('link').click()
+  await expect(page.locator('[data-model-card]')).toBeVisible()
+  // No score; every null line is a dashed mark with its reason.
+  await expect(page.getByText(/score/i)).toHaveCount(0)
+  await expect(page.locator('[data-model-card] [data-missing-value][data-reason="On the run page"]')).toHaveCount(3)
+  await expect(page.locator('[data-card-claims] [data-claim]')).toHaveCount(3)
+
+  await page.locator('[data-propose]').click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.locator('[data-consent-text="propose-v1"]')).toContainText('I ask Vesconte to review this model for production.')
+  const send = dialog.locator('[data-consent-propose]')
+  await expect(send).toBeDisabled()
+  await dialog.getByRole('checkbox', { name: 'I agree to this text' }).check()
+  await send.click()
+  await expect(page.locator('[data-proposal="proposed"]')).toContainText('Review waiting')
+
+  await page.locator('[data-withdraw]').click()
+  await expect(page.getByRole('dialog')).toContainText('can’t be proposed again')
+  await page.locator('[data-withdraw-confirm]').click()
+  await expect(page.locator('[data-proposal="withdrawn"]')).toContainText('Withdrawn')
+  await expect(page.locator('[data-propose]')).toHaveCount(0)
+})
+
+test('models: a model with a sealed hold-out says how to get there instead of offering Propose', async ({ page }) => {
+  await page.goto('/lab/models')
+  await page.locator('[data-model-row]').filter({ hasText: 'Earlier keep' }).getByRole('link').click()
+  await expect(page.locator('[data-proposal="not-ready"]')).toBeVisible()
+  await expect(page.locator('[data-propose]')).toHaveCount(0)
 })
 
 test('a free account sees the upgrade path, not an empty promise', async ({ page }) => {
@@ -243,7 +289,7 @@ test('a free account sees the upgrade path, not an empty promise', async ({ page
 for (const width of [320, 390, 768, 1280]) {
   test(`pages do not overflow sideways at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
-    for (const path of ['/lab', '/lab/new', '/lab/panels', '/alerts', '/lab/review']) {
+    for (const path of ['/lab', '/lab/new', '/lab/panels', '/alerts', '/lab/review', '/lab/models']) {
       await page.goto(path)
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
       expect(overflow, path).toBeLessThanOrEqual(0)

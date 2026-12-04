@@ -313,7 +313,7 @@ test('the alert scenarios: a few, a busy two months, none and a failed read', as
 test('the admin tools are closed to everyone else', async () => {
   const investor = make()
   const [first] = await investor.listTheses()
-  for (const call of [() => investor.adminShared(), () => investor.adminCandidates(), () => investor.selectCandidate(first.id), () => investor.adminPipeline('panel')])
+  for (const call of [() => investor.adminShared(), () => investor.adminCandidates(), () => investor.adminCandidate(first.id), () => investor.adminPipeline('panel')])
     assert.equal(await code(call()), 'forbidden')
 })
 
@@ -327,21 +327,6 @@ test('shared models list what admins shared, yours first', async () => {
   assert.equal(after[0].thesisId, first.id)
   assert.ok(after[0].mine)
   assert.equal(after.length, before.length + 1)
-})
-
-test('an admin selects their own or a shared model as a candidate, once', async () => {
-  const admin = make({ role: 'admin' })
-  const [first] = await admin.listTheses()
-  const [other] = await admin.adminShared()
-  const count = (await admin.adminCandidates()).length
-  const mine = await admin.selectCandidate(first.id)
-  assert.equal(mine.review, 'waiting')
-  assert.equal(mine.thesisId, first.id)
-  assert.equal((await admin.selectCandidate(first.id)).id, mine.id)
-  // Another admin's shared model that is already a candidate is not added twice.
-  assert.equal((await admin.selectCandidate(other.thesisId)).thesisId, other.thesisId)
-  assert.equal((await admin.adminCandidates()).length, count + 1)
-  assert.equal(await code(admin.selectCandidate('3f2b8c1e-6d4a-4b7e-9c10-2a5d7e8f9b01')), 'not-found')
 })
 
 test('admins see a budget, everyone else sees credits', async () => {

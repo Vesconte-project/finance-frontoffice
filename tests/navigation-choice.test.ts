@@ -16,25 +16,23 @@ test('a control with fewer than two options offers no choice (design-system.md, 
   assert.equal(offersChoice(['guided', 'advanced', 'lab']), true)
 })
 
-test('the Model Lab tab row has one item for a reader and two for an admin once Review is served, so only admins see it', () => {
+test('the Model Lab tab row lists Theses and Models for a reader, and Review too for an admin once served', () => {
   const reader = labNavItems(false)
-  assert.deepEqual(reader.map((i) => i.label), [LAB_NAV.theses])
-  assert.equal(offersChoice(reader), false)
+  assert.deepEqual(reader.map((i) => i.label), [LAB_NAV.theses, LAB_NAV.models])
+  assert.equal(offersChoice(reader), true)
 
-  // Until the platform serves the admin routes, an admin has no choice either.
-  if (!ADMIN_REVIEW_SERVED) {
-    assert.deepEqual(labNavItems(true).map((i) => i.label), [LAB_NAV.theses])
-    assert.equal(offersChoice(labNavItems(true)), false)
-    return
-  }
   const admin = labNavItems(true)
-  assert.deepEqual(admin.map((i) => i.label), [LAB_NAV.theses, LAB_NAV.review])
-  assert.equal(offersChoice(admin), true)
+  assert.deepEqual(admin.map((i) => i.label), ADMIN_REVIEW_SERVED ? [LAB_NAV.theses, LAB_NAV.models, LAB_NAV.review] : [LAB_NAV.theses, LAB_NAV.models])
   // Each path lights exactly the collection it belongs to; panels light none.
   const lit = (path: string) => admin.filter((i) => i.match(path)).map((i) => i.label)
   assert.deepEqual(lit(labHref.home()), [LAB_NAV.theses])
   assert.deepEqual(lit(`${labHref.home()}/theses/x`), [LAB_NAV.theses])
-  assert.deepEqual(lit(labHref.review()), [LAB_NAV.review])
+  assert.deepEqual(lit(labHref.models()), [LAB_NAV.models])
+  assert.deepEqual(lit(labHref.model('x-v001')), [LAB_NAV.models])
+  if (ADMIN_REVIEW_SERVED) {
+    assert.deepEqual(lit(labHref.review()), [LAB_NAV.review])
+    assert.deepEqual(lit(labHref.candidate('x')), [LAB_NAV.review])
+  }
   assert.deepEqual(lit(labHref.panels()), [])
 })
 

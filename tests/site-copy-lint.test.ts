@@ -224,11 +224,13 @@ test('the catalog has one entry for every status on every surface, and no route 
       else assert.ok(used, `${surface}/${status} has no entry`)
     }
   }
-  // A warning sits in a block that rendered: inline only, and it has entries. One dialog asks
-  // before an act done once (the hold-out, 2026-12-04); it is the only dialog warning.
+  // A warning sits in a block that rendered: inline only, and it has entries. A dialog asks
+  // only before an act done once: opening the hold-out (2026-12-04), and proposing a model to
+  // Vesconte with consent or withdrawing it, which is final (F5.1, 2026-12-04).
+  const ONCE = new Set(['lab.run.holdout-confirm', 'lab.model.propose-confirm', 'lab.model.withdraw-confirm'])
   const warnings = entries.filter(([, entry]) => entry.status === 'warning')
   assert.ok(warnings.length > 0, 'inline/warning has no entry')
-  for (const [id, entry] of warnings) assert.equal(entry.surface, id === 'lab.run.holdout-confirm' ? 'dialog' : 'inline', `${id}: a warning is inline only`)
+  for (const [id, entry] of warnings) assert.equal(entry.surface, ONCE.has(id) ? 'dialog' : 'inline', `${id}: a warning is inline only`)
   // An overlay pictures a block that exists but is gated: invite or locked, never an error or an empty block.
   const overlays = entries.filter(([, entry]) => entry.surface === 'overlay')
   assert.ok(overlays.some(([, entry]) => entry.status === 'locked'), 'overlay/locked has no entry')

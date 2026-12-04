@@ -3,7 +3,6 @@ import type {
   AlertItem,
   CompareRef,
   RunComparison,
-  Candidate,
   Draft,
   HoldOutOutcome,
   KeepOutcome,
@@ -18,7 +17,6 @@ import type {
   PipelineView,
   Quote,
   Run,
-  SharedModel,
   TestResults,
   ThesisDetail,
   ThesisEvidence,
@@ -27,6 +25,7 @@ import type {
   Viewer,
   WatchSettings,
 } from './contract'
+import type { CandidateList, CandidateReview, ConsentText, ModelCard, ModelSummary, ProposeBody, ProposeOutcome, SharedThesis, WithdrawOutcome } from './models'
 
 export type PanelPatch = Readonly<{
   name?: string
@@ -85,10 +84,20 @@ export interface ModelLabSource {
   listAlerts(): Promise<readonly AlertItem[]>
   markAlertsRead(ids: readonly string[] | 'all'): Promise<void>
 
-  /** Admins only. Approval, deployments, analytics and monitoring live in the backoffice. */
-  adminShared(): Promise<readonly SharedModel[]>
-  adminCandidates(): Promise<readonly Candidate[]>
-  /** The thesis must be the admin's own or shared by another admin. */
-  selectCandidate(thesisId: string): Promise<Candidate>
+  /** The viewer's models (B5.1): every variant they kept, newest keep first. */
+  listModels(): Promise<readonly ModelSummary[]>
+  /** One model's card: every line with its source, or null with a closed reason. The owner, or an admin once shared or proposed. */
+  getModel(modelId: string): Promise<ModelCard>
+  /** The consent text an owner accepts when proposing a model, with its version and SHA-256. */
+  proposeConsent(): Promise<ConsentText>
+  /** The owner proposes their model to Vesconte, once, sending back the consent shown. A refusal is an answer with its closed reason. */
+  proposeModel(modelId: string, consent: ProposeBody): Promise<ProposeOutcome>
+  /** The owner withdraws a proposal before any decision; final. */
+  withdrawModel(modelId: string): Promise<WithdrawOutcome>
+
+  /** Admins only, read-only. Approval, deployments, analytics and monitoring live in the backoffice. */
+  adminShared(): Promise<readonly SharedThesis[]>
+  adminCandidates(): Promise<CandidateList>
+  adminCandidate(candidateId: string): Promise<CandidateReview>
   adminPipeline(kind: PipelineKind): Promise<PipelineView>
 }

@@ -1,7 +1,8 @@
 import { ModelLabError, statusFromError } from './contract'
 import type { ModelLabSource } from './source'
-import { parseAlertsRead, parseCandidate, parseDraft, parseNote, parsePanelDraft, parsePanelPatch, parseWatch, isUuid } from './validate'
+import { parseAlertsRead, parseDraft, parseNote, parsePanelDraft, parsePanelPatch, parseWatch, isUuid } from './validate'
 import type { PipelineKind } from './contract'
+import { isModelId, parseProposeBody } from './models'
 
 export type BffMethod = 'GET' | 'POST' | 'PATCH'
 export type BffRequest = Readonly<{ method: BffMethod; parts: readonly string[]; body: unknown; idempotencyKey: string | null }>
@@ -11,6 +12,11 @@ const IDEMPOTENCY_KEY = /^[A-Za-z0-9_.:-]{8,128}$/
 
 function id(part: string | undefined): string {
   if (!part || !isUuid(part)) throw new ModelLabError('not-found')
+  return part
+}
+
+function modelId(part: string | undefined): string {
+  if (!part || !isModelId(part)) throw new ModelLabError('not-found')
   return part
 }
 
@@ -38,10 +44,14 @@ async function get(source: ModelLabSource, p: readonly string[]): Promise<unknow
     if (c === 'evidence') return source.panelEvidence(id(b))
     if (c === 'alerts') return source.panelAlerts(id(b))
   }
+  if (p.length === 1 && a === 'models') return { models: await source.listModels() }
+  if (a === 'models' && p.length === 2) return source.getModel(modelId(b))
+  if (a === 'consents' && b === 'propose' && p.length === 2) return source.proposeConsent()
   if (a === 'admin' && p.length === 2) {
     if (b === 'shared') return { models: await source.adminShared() }
-    if (b === 'candidates') return { candidates: await source.adminCandidates() }
+    if (b === 'candidates') return source.adminCandidates()
   }
+  if (a === 'admin' && b === 'candidates' && p.length === 3) return source.adminCandidate(id(c))
   if (a === 'admin' && b === 'pipeline' && p.length === 3) return source.adminPipeline(pipelineKind(c))
   throw new ModelLabError('not-found')
 }
@@ -69,7 +79,8 @@ async function post(source: ModelLabSource, p: readonly string[], body: unknown,
     if (!/^v[0-9]{3}$/.test(p[3] ?? '')) throw new ModelLabError('not-found')
     return source.openHoldOut(id(b), p[3]!)
   }
-  if (a === 'admin' && b === 'candidates' && p.length === 2) return source.selectCandidate(parseCandidate(body))
+  if (a === 'models' && p.length === 3 && c === 'propose') return source.proposeModel(modelId(b), parseProposeBody(body))
+  if (a === 'models' && p.length === 3 && c === 'withdraw') return source.withdrawModel(modelId(b))
   throw new ModelLabError('not-found')
 }
 

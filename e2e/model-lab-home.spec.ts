@@ -23,10 +23,10 @@ test.beforeEach(async ({ page }) => {
 })
 
 test.describe('the Lab frame', () => {
-  test('no Lab bar: one collection draws no tab row; the title row holds the allowance and New thesis', async ({ page }) => {
+  test('no Lab bar: the tab row lists only collections; the title row holds the allowance and New thesis', async ({ page }) => {
     await page.goto('/lab')
-    // One collection is not a choice, so there is no tab row (FV-29), and no Alerts item.
-    await expect(page.getByRole('navigation', { name: 'Model Lab' })).toHaveCount(0)
+    // Theses and Models (B5.1) are a choice; no Alerts item and no action in the row (FV-29).
+    await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Theses', 'Models'])
     const title = page.locator('[data-lab-home-title]')
     await expect(title.getByRole('heading', { name: 'Your theses', level: 1 })).toBeVisible()
     await expect(title.locator('[data-allowance="meter"]').getByRole('img', { name: /^Allowance: [\d.]+ of 100 coins left, renews [A-Z][a-z]{2} \d{1,2}/ })).toBeVisible()
@@ -84,12 +84,12 @@ test.describe('the Lab frame', () => {
     await expect(free.getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/pricing')
   })
 
-  test('an admin reads a budget and no tab row while Review is not served', async ({ page }) => {
+  test('an admin reads a budget and a tab row with Review', async ({ page }) => {
     await preview(page, 'role=admin', 'lab')
     await page.goto('/lab')
     await expect(page.locator('[data-allowance="meter"]:visible').getByRole('img', { name: /^Budget: / })).toBeVisible()
-    // ADMIN_REVIEW_SERVED: the platform does not serve /model-lab/admin/* yet, so Theses is the only collection.
-    await expect(page.getByRole('navigation', { name: 'Model Lab' })).toHaveCount(0)
+    // ADMIN_REVIEW_SERVED since F5.1: Theses, Models (B5.1) and Review are the collections.
+    await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Theses', 'Models', 'Review'])
   })
 })
 
@@ -188,7 +188,7 @@ test.describe('review', () => {
     expect(headings.indexOf('Shared theses')).toBeLessThan(headings.indexOf('Candidates'))
     await expect(page.getByText('Approval happens in the backoffice.')).toBeVisible()
     await expect(page.getByRole('list', { name: 'Readiness', exact: true })).toHaveCount(0)
-    await expect(page.getByText(/^(Waiting for approval|Approved|Declined)$/).first()).toBeVisible()
+    await expect(page.getByText(/^(Waiting for review|Approved|Declined)$/).first()).toBeVisible()
   })
 
   test('an empty account has an empty state in each block', async ({ page }) => {
