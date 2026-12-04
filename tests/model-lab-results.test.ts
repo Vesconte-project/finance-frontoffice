@@ -579,6 +579,18 @@ test('intervals, effective n and the chance line are read as served', () => {
   assert.equal(reasonText('no_kept_variant'), 'No variant of this set has been kept.')
 })
 
+/* Intervals v2 (ENG-346 coverage, 04/12): an expanded percentile, same shape plus three fields. */
+const INTERVALS_V2 = { ...INTERVALS, version: 2, interval_rule: 'expanded_percentile', independent_blocks: 12, interval_tail: 0.0303 }
+
+test('intervals v2 are read, with or without resamples', () => {
+  const iv = parse(payload({ variants: [variant({ intervals: INTERVALS_V2 })] })).variants[0].intervals
+  assert.equal(iv?.version, 2)
+  assert.equal(iv?.intervalTail, 0.0303)
+  assert.deepEqual(iv?.netReturn.interval90, [-2.1, 21.4])
+  const none = parse(payload({ variants: [variant({ intervals: { ...INTERVALS_V2, resamples: 0, mean_block_length_days: null, independent_blocks: null, interval_tail: null } })] }))
+  assert.equal(none.variants[0].intervals?.independentBlocks, null)
+})
+
 test('an older backend without intervals, and another plan with null, both still read', () => {
   const older = parse(payload())
   assert.equal(older.chanceLine, undefined)
@@ -589,7 +601,10 @@ test('an older backend without intervals, and another plan with null, both still
 })
 
 test('intervals or a chance line that do not fit the contract are refused', () => {
-  refused(payload({ variants: [variant({ intervals: { ...INTERVALS, version: 2 } })] }))
+  refused(payload({ variants: [variant({ intervals: { ...INTERVALS, version: 3 } })] }))
+  refused(payload({ variants: [variant({ intervals: { ...INTERVALS_V2, interval_rule: 'bca' } })] }))
+  refused(payload({ variants: [variant({ intervals: { ...INTERVALS_V2, interval_tail: 0.2 } })] }))
+  refused(payload({ variants: [variant({ intervals: { ...INTERVALS_V2, independent_blocks: 40 } })] }))
   refused(payload({ variants: [variant({ intervals: { ...INTERVALS, mean_block_length_rule: 'square_root' } })] }))
   refused(payload({ variants: [variant({ intervals: { ...INTERVALS, net_return: { ...INTERVALS.net_return, interval_90: [21.4, -2.1] } } })] }))
   // A missing point says why.

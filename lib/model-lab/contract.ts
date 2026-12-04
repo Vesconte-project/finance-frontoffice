@@ -418,13 +418,18 @@ export type EffectiveSample = Readonly<{
   unavailable: Readonly<Record<string, string>>
 }>
 export type PerformanceIntervals = Readonly<{
-  version: 1
+  /** 2 since ENG-346's coverage fix: the 90% range is an expanded percentile. */
+  version: 1 | 2
   method: 'stationary_block_bootstrap'
   seed: number
   /** 0 when nothing was resampled (too few or too many days). */
   resamples: number
   meanBlockLengthDays: number | null
   meanBlockLengthRule: 'ceil_cube_root_trading_days'
+  /** v2 only: the range is read at `intervalTail` (below 5%) for `independentBlocks` (2 to 12). */
+  intervalRule?: 'expanded_percentile'
+  independentBlocks?: number | null
+  intervalTail?: number | null
   effectiveN: EffectiveSample
   /** Percent, after costs. */
   netReturn: IntervalEstimate
