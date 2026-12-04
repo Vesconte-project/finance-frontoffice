@@ -17,6 +17,7 @@
  * production data (an island of one, a hole of one, a region of two). Values are
  * seeded, so the browser suite is deterministic.
  */
+import { manyRegionsZone } from './atlas-many-regions.mjs'
 import { densityBand, densityCells, kAnonymousRings, normal, publicContour, publicPlace, seeded, zoneContours } from './atlas-geometry.mjs'
 
 export const AS_OF = '2026-10-16'
@@ -299,7 +300,8 @@ const FIXTURE_BUNDLES = [
 
 export function atlasZoneFixture(zoneId, signedIn) {
   const zone = ZONES.find((item) => item.zoneId === zoneId)
-  if (!zone) return { status: 404, body: { detail: `Zone ${zoneId} is not on the atlas` } }
+  // the generated regions of the 40 region week (E2E_STUB_REGIONS) answer too: a strip segment opens its panel
+  if (!zone) return manyRegionsZone(zoneId, signedIn, { asOf: AS_OF, access: signedIn ? FREE : SIGNED_OUT }) ?? { status: 404, body: { detail: `Zone ${zoneId} is not on the atlas` } }
   const members = MEMBERS.filter((item) => item.zoneId === zoneId)
   const base = { asOf: AS_OF, zoneId, label: zone.label, labelSource: 'industry', memberCount: members.length }
   if (!signedIn) {

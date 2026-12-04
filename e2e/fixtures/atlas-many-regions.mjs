@@ -55,3 +55,16 @@ export function withManyRegions(body, count) {
     zones: [...body.zones, ...cached.map((zone) => (signedIn ? zone.signedIn : zone.signedOut))],
   }
 }
+
+/**
+ * The panel read for one of the generated regions (`/v1/atlas/zones/:id`), shaped like the base zones' own: the
+ * region's counts and facts, no named companies. Null for any other id, or before the overview has been served.
+ */
+export function manyRegionsZone(zoneId, signedIn, { asOf, access }) {
+  const zone = cached?.find((item) => item.signedIn.zoneId === zoneId)?.signedIn
+  if (!zone) return null
+  const base = { asOf, access, zoneId, label: zone.label, labelSource: 'industry', memberCount: zone.memberCount, leaders: [] }
+  if (!signedIn) return { status: 200, body: base }
+  const { totalMarketCap, cohesion, fidelity, labelSupport, dominantSector } = zone
+  return { status: 200, body: { ...base, totalMarketCap, cohesion, fidelity, labelSupport, dominantSector, members: [], sharedCount: 0, subIndustries: [], relevant: [], bundles: [] } }
+}
