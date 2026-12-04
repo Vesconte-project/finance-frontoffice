@@ -81,6 +81,21 @@ test('an expired side has no facts; unknown values and shapes are refused', () =
   assert.equal(parse({ ...payload(), served_at: 'later' }).comparable, true)
 })
 
+test('the paired difference v2 carries its expanded percentile; a v2 without it is refused', () => {
+  const v2 = { ...payload().difference, version: 2, interval_rule: 'expanded_percentile', independent_blocks: 12, interval_tail: 0.0303, label_horizon_days: 20 }
+  const c = parse(payload({ difference: v2 }))
+  assert.equal(c.difference?.version, 2)
+  assert.equal(c.difference?.intervalTail, 0.0303)
+  assert.equal(c.difference?.labelHorizonDays, 20)
+  // No resampling: no blocks and no tail; neither run recorded a horizon.
+  assert.equal(parse(payload({ difference: { ...v2, resamples: 0, independent_blocks: null, interval_tail: null, label_horizon_days: null } })).difference?.intervalTail, null)
+  refused(payload({ difference: { ...payload().difference, version: 2 } }))
+  refused(payload({ difference: { ...v2, interval_rule: 'percentile' } }))
+  refused(payload({ difference: { ...v2, interval_tail: 0.1 } }))
+  refused(payload({ difference: { ...v2, independent_blocks: 1 } }))
+  refused(payload({ difference: { ...v2, version: 3 } }))
+})
+
 test('the address names up to two runs and a variant; anything else is dropped', () => {
   assert.deepEqual(parseRunsParam(`${A}:v003,${B}`), [{ testId: A, variantId: 'v003' }, { testId: B, variantId: null }])
   assert.deepEqual(parseRunsParam(`${A},not-a-run`), [{ testId: A, variantId: null }])

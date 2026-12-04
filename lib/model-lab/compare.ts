@@ -63,9 +63,16 @@ const year = (row: unknown) => isRecord(row) && isInt(row.year) && numOrNull(row
 
 const names = (value: unknown) => Array.isArray(value) && value.every((f) => FACTS.includes(f as CompareFactName))
 
+/** v2 (finance-backend, ENG-346 coverage): B2.1's expanded percentile, a tail below 5% from 2 to 12 blocks. */
+const expandedPercentile = (d: Record<string, unknown>) => d.intervalRule === 'expanded_percentile'
+  && (d.independentBlocks === null || (isNumber(d.independentBlocks) && d.independentBlocks >= 2 && d.independentBlocks <= 12))
+  && (d.intervalTail === null || (isNumber(d.intervalTail) && d.intervalTail > 0 && d.intervalTail <= 0.05))
+  && (d.labelHorizonDays === null || isCount(d.labelHorizonDays))
+
 function checkDifference(d: unknown): void {
   if (d === null) return
-  if (!isRecord(d) || d.version !== 1 || d.method !== 'stationary_block_bootstrap' || d.meanBlockLengthRule !== 'ceil_cube_root_trading_days') fail()
+  if (!isRecord(d) || (d.version !== 1 && d.version !== 2) || d.method !== 'stationary_block_bootstrap' || d.meanBlockLengthRule !== 'ceil_cube_root_trading_days') fail()
+  if (d.version === 2 && !expandedPercentile(d)) fail()
   if (!isInt(d.seed) || !isCount(d.resamples) || !(d.meanBlockLengthDays === null || isCount(d.meanBlockLengthDays))) fail()
   if (!isCount(d.sharedDays) || !isCount(d.aOnlyDays) || !isCount(d.bOnlyDays)) fail()
   if (!Array.isArray(d.dates) || !d.dates.every(isDay) || !Array.isArray(d.daily) || !d.daily.every(isNumber)) fail()

@@ -1317,8 +1317,24 @@ test('stage counts, stage keys, counted trials and honest set results are read a
   assert.equal(reasonWord(none.unavailable.setResults), 'Not calculated')
 })
 
+test('set results v2 read the picked-forward line with its expanded percentile', () => {
+  const V2 = { ...SET_RESULTS.picked_forward, interval_rule: 'expanded_percentile', label_horizon_days: 20, independent_blocks: 8.4, interval_tail: 0.0262 }
+  const r = parse(payload({ set_results: { ...SET_RESULTS, version: 2, picked_forward: V2 } }))
+  assert.equal(r.setResults?.version, 2)
+  assert.equal(r.setResults?.pickedForward?.intervalTail, 0.0262)
+  assert.equal(r.setResults?.pickedForward?.independentBlocks, 8.4)
+  assert.deepEqual(r.setResults?.pickedForward?.netReturn.interval90, [-9.3, 17.2])
+  // A v2 line without its rule, or with a tail above 5%, is that part alone unreadable.
+  for (const bad of [SET_RESULTS.picked_forward, { ...V2, interval_tail: 0.06 }, { ...V2, independent_blocks: 13 }]) {
+    const p = parse(payload({ set_results: { ...SET_RESULTS, version: 2, picked_forward: bad } }))
+    assert.equal(p.setResults?.pickedForward, null)
+    assert.equal(p.setResults?.unavailable.pickedForward, 'detail_part_unreadable')
+    assert.equal(p.setResults?.jointBar?.barSharpe, 1.31)
+  }
+})
+
 test('a new block that does not fit becomes null with its reason; the results still read', () => {
-  const bad = parse(payload({ stage_counts: { ...STAGE_COUNTS, rule_sets: -1 }, set_results: { ...SET_RESULTS, version: 2 } }))
+  const bad = parse(payload({ stage_counts: { ...STAGE_COUNTS, rule_sets: -1 }, set_results: { ...SET_RESULTS, version: 3 } }))
   assert.equal(bad.stageCounts, null)
   assert.equal(bad.unavailable.stageCounts, 'detail_part_unreadable')
   assert.equal(bad.setResults, null)
