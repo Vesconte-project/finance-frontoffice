@@ -1,0 +1,231 @@
+/*
+ * The composer's "Checks" section: one row per family, the family's name and
+ * standing on the left, its content on the right. Ink only: a disc for a stress
+ * check a level runs, a hairline ring for one it does not. The chosen level's
+ * column carries the soft surface, never a colour that could read as advice.
+ */
+
+.families {
+  display: grid;
+  gap: 0;
+}
+
+.family {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  gap: 6px 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+
+.family:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.family:last-child {
+  padding-bottom: 0;
+}
+
+.familyHead {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.family[data-unavailable] .familyHead h3,
+.family[data-unavailable] .slot {
+  color: var(--text-muted);
+}
+
+.family[data-unavailable] > div:last-child {
+  border: 1px dashed var(--line-strong);
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+
+@media (max-width: 640px) {
+  .family {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .familyHead {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+}
+
+.guards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.criteria {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.criterion {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
+  align-items: baseline;
+}
+
+.criterion dt {
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.criterion dd {
+  margin: 0;
+}
+
+.criterion .note {
+  grid-column: 1 / -1;
+}
+
+.question {
+  display: block;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+.threshold {
+  color: var(--text);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.note {
+  display: block;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.slot {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+/* ---------- stress: checks by level ---------- */
+
+.matrix {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.matrix th,
+.matrix td {
+  padding: 7px 4px;
+  border-top: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.matrix thead th {
+  border-top: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: center;
+}
+
+.matrix thead th:first-child,
+.matrix th[scope='row'] {
+  text-align: left;
+}
+
+.matrix th[scope='row'] {
+  font-weight: 400;
+}
+
+.matrix thead th:not(:first-child),
+.matrix td {
+  width: 4.75rem;
+}
+
+.matrix [data-chosen] {
+  background: var(--surface-soft);
+}
+
+.matrix thead th[data-chosen] {
+  color: var(--text);
+  border-radius: 6px 6px 0 0;
+}
+
+.matrix th[scope='row'] .threshold {
+  display: block;
+  margin-top: 1px;
+  white-space: normal;
+}
+
+.matrix td {
+  text-align: center;
+}
+
+.mark {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+}
+
+.mark[data-runs] {
+  border-color: var(--text);
+  background: var(--text);
+}
+
+.matrix tfoot th,
+.matrix tfoot td {
+  border-top: 1px solid var(--line-strong);
+}
+
+.figure {
+  color: var(--text);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pending {
+  display: inline-block;
+  width: 2rem;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--surface-soft);
+  vertical-align: middle;
+}
+
+@media (max-width: 400px) {
+  .matrix thead th:not(:first-child),
+  .matrix td {
+    width: 3.6rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .mark[data-runs] {
+    background: CanvasText;
+    border-color: CanvasText;
+  }
+
+  .matrix [data-chosen] {
+    outline: 1px solid CanvasText;
+  }
+}

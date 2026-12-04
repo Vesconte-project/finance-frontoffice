@@ -120,6 +120,9 @@ export function parseDraft(body: unknown): Draft {
   const thesis = body.thesisId
   if (reuse !== null && !(typeof reuse === 'string' && UUID.test(reuse))) bad()
   if (thesis !== null && !(typeof thesis === 'string' && UUID.test(thesis))) bad()
+  // B3.1: optional; when present, whole months 12 to 36 (the backend's `Holdout`).
+  const holdout = body.holdout
+  if (holdout !== undefined && !(isObject(holdout) && Number.isInteger(holdout.months) && (holdout.months as number) >= 12 && (holdout.months as number) <= 36)) bad()
   return {
     sentence,
     assets: assetsOf(body.assets),
@@ -130,6 +133,7 @@ export function parseDraft(body: unknown): Draft {
     reuseTestId: reuse as string | null,
     thesisId: thesis as string | null,
     registerCandidate: bool(body.registerCandidate),
+    ...(holdout !== undefined ? { holdout: { months: (holdout as { months: number }).months } } : {}),
   }
 }
 

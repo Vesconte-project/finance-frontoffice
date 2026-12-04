@@ -252,9 +252,32 @@ export type Draft = Readonly<{
   /** The thesis this test belongs to; null starts a new thesis. */
   thesisId: string | null
   registerCandidate: boolean
+  /** B3.1: months kept apart at the end of the period (12–36). Left out of the draft when no hold-out is asked for. */
+  holdout?: Readonly<{ months: number }>
 }>
 
-/** `key` (finance-backend #160): a stable id, `data`, `training`, `rules`, `simulations` or `checks`; older quotes omit it. `label` is display text only. */
+/** The check ids of policy v1 (finance-backend B2.5, `app/model_lab_checks.py`). */
+export type ClaimCheckId = 'excess_after_costs' | 'sharpe_above_chance' | 'deflated_sharpe'
+export type StressCheckId = 'costs_x2' | 'one_day_late' | 'break_even_cost' | 'each_sub_period' | 'other_seeds_agree'
+export type PolicyCheckId = ClaimCheckId | StressCheckId
+
+/**
+ * The quote's `check_policy` (B2.5, #163): the criteria a run is judged by, fixed at
+ * quote time and kept at admission. `sha256` hashes the rest. Read by
+ * `parseCheckPolicy` (`lib/model-lab/check-policy.ts`), which keeps known ids only.
+ */
+export type CheckPolicy = Readonly<{
+  version: 1
+  rigor: Rigor
+  claimChecks: readonly ClaimCheckId[]
+  stressChecks: readonly StressCheckId[]
+  thresholds: Readonly<Partial<Record<PolicyCheckId, number>>>
+  seedMetric: string | null
+  seedMinimum: number | null
+  sha256: string
+}>
+
+/** `key` (finance-backend #160): a stable id, `data`, `training`, `rules`, `simulations`, `checks` or `holdout` (B3.1); older quotes omit it. `label` is display text only. */
 export type QuoteLine = Readonly<{ key?: string; label: string; amount: number; note: string | null }>
 export type PreflightSeverity = 'block' | 'warn'
 export type PreflightFinding = Readonly<{
@@ -273,6 +296,8 @@ export type Quote = Readonly<{
   ruleSets: number
   simulations: number
   findings: readonly PreflightFinding[]
+  /** B2.5: served raw and read with `parseCheckPolicy`; older quotes omit it. Never fails the quote. */
+  checkPolicy?: unknown
 }>
 
 export type RunState = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'
