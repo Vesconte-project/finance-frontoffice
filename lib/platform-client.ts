@@ -11,14 +11,15 @@ const messages: Record<number, string> = {
   503: 'This service is temporarily unavailable.',
 }
 export class PlatformError extends Error {
-  constructor(readonly status: number, readonly retryAfter: number | null = null) {
+  /** The JSON `detail` of a refusal, when the platform sent one (a keep's `{reason, guards}`); never shown as is. */
+  constructor(readonly status: number, readonly retryAfter: number | null = null, readonly detail: unknown = null) {
     super(messages[status] || 'The service could not complete this request.')
   }
 }
 
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 const reads = new RegExp(`^/(?:me|accounts/${uuid}/access|research/jobs(?:/${uuid}(?:/(?:results|events|artifacts))?)?|artifacts/${uuid}/(?:download|content)|rankings|watchlist|ai-research/runs(?:/${uuid})?|model-lab/(?:viewer|library|alerts|compare|theses(?:/${uuid}(?:/evidence)?)?|tests/${uuid}/(?:results|variants/v[0-9]{3})|runs/${uuid}|panels(?:/${uuid}(?:/(?:today|evidence|alerts))?)?|admin/(?:shared|candidates|pipeline/(?:thesis|reuse|panel))))$`)
-const writes = new RegExp(`^/(?:billing/(?:checkout|portal)|research/jobs(?:/${uuid}/cancel)?|watchlist|ai-research/(?:runs|feedback)|analytics/events|model-lab/(?:quotes|runs|panels|alerts/read|admin/candidates|runs/${uuid}/cancel|theses/${uuid}/(?:notes|share)))$`)
+const writes = new RegExp(`^/(?:billing/(?:checkout|portal)|research/jobs(?:/${uuid}/cancel)?|watchlist|ai-research/(?:runs|feedback)|analytics/events|model-lab/(?:quotes|runs|panels|alerts/read|admin/candidates|runs/${uuid}/cancel|tests/${uuid}/variants/v[0-9]{3}/(?:keep|holdout/open)|theses/${uuid}/(?:notes|share)))$`)
 const patches = new RegExp(`^/(?:ai-research/runs/${uuid}|model-lab/(?:panels/${uuid}|theses/${uuid}/watch))$`)
 
 export function createPlatformClient({ baseUrl, getToken, fetcher = fetch, originHeaders }: Options) {
@@ -65,7 +66,11 @@ export function createPlatformClient({ baseUrl, getToken, fetcher = fetch, origi
         const raw = response.headers.get('Retry-After')
         const milliseconds = retryAfterMs(raw)
         const retryAfter = milliseconds === null ? null : Math.ceil(milliseconds / 1000)
-        throw new PlatformError(response.status, retryAfter)
+        let detail: unknown = null
+        if (response.status === 403 || response.status === 409) {
+          try { detail = ((await response.json()) as { detail?: unknown })?.detail ?? null } catch { /* the status alone decides */ }
+        }
+        throw new PlatformError(response.status, retryAfter, detail)
       }
       return response
     }

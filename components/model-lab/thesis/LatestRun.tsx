@@ -173,7 +173,9 @@ export function RunOutcome({ perf, depth, omit = [] }: { perf: EvidencePerforman
 
 /**
  * Each stock's signed part of the result: a bar left of the centre line for a
- * loss-maker, right for a gain, its length |share| over the largest |share|. Held
+ * loss-maker, right for a gain, its length |share| over the largest |share|. Ink on
+ * both sides, like the run page's other charts: the side and the sign say the
+ * direction, so no colour stands for good or bad. Held
  * days stand where signals used to: the summary counts days, not entries.
  */
 export function Contributions({ rows }: { rows: readonly EvidenceContribution[] }) {
@@ -206,11 +208,11 @@ export function Contributions({ rows }: { rows: readonly EvidenceContribution[] 
                   <i
                     aria-hidden="true"
                     className="absolute inset-y-0 block rounded-[1px]"
-                    style={{ [share >= 0 ? 'left' : 'right']: '50%', width: `${width}%`, background: share >= 0 ? 'var(--text)' : 'var(--down)' }}
+                    style={{ [share >= 0 ? 'left' : 'right']: '50%', width: `${width}%`, background: 'var(--text)' }}
                   />
                 </span>
               )}
-              <span className={cn('text-right font-mono text-caption tabular-nums', c.contributionPoints < 0 ? 'text-[var(--down)]' : 'text-content-primary')}>
+              <span className="text-right font-mono text-caption tabular-nums text-content-primary">
                 {signed(c.contributionPoints, 2)}
               </span>
               <span className="col-start-2 flex items-center gap-2 sm:col-start-auto">

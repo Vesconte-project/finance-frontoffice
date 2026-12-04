@@ -52,8 +52,8 @@ test('a thesis is one page: no tab row, a path, one primary action, its blocks i
   const headings = await page.getByRole('heading', { level: 2 }).allTextContents()
   const order = ['Latest run', 'Runs', 'Your notes'].map((h) => headings.findIndex((t) => t.startsWith(h)))
   expect(order.every((i, k) => i >= 0 && (k === 0 || i > order[k - 1]))).toBe(true)
-  // Checks are not built: one mark with its reason, never "0/5" or "1/5".
-  await expect(page.locator('[data-missing-value][data-reason="Not built yet"]').first()).toBeVisible()
+  // Checks are marks by family, never "0/5" or "1/5"; claim and stress are read on the run, not counted here (F2.2).
+  await expect(page.locator('[data-check-strip] [data-check-family="claim"]')).toHaveCount(0)
   expect(await page.locator('main').innerText()).not.toMatch(/\d+ ?(\/|of) ?5\b|checks hold/i)
   // The schedule block stays out while the platform serves no schedule; "Watching" is gone.
   await expect(page.getByRole('heading', { name: 'Schedule and triggers' })).toHaveCount(0)
@@ -173,11 +173,11 @@ test('a set run: no colour for magnitude, the set view first, numbered lines', a
 test('a single run opens at the same kind of address, with its path back to the thesis', async ({ page }) => {
   await preview(page, 'role=investor')
   await openThesis(page, /Quiet, low-volatility/)
-  // The latest run's guards: one mark each, opening its row on the run page; claim and stress are not built.
+  // The latest run's guards: one mark each, opening its row on the run page; claim and stress are read on the run (F2.2).
   const marks = page.getByRole('region', { name: 'Latest run' }).locator('[data-check-family="guard"] a')
   await expect(marks).toHaveCount(6)
   await expect(marks.first()).toHaveAttribute('href', /^\/lab\/runs\/[0-9a-f-]{36}#check-inputs_known_before_use$/)
-  await expect(page.getByRole('region', { name: 'Latest run' }).locator('[data-check-family="claim"] [data-missing-value]')).toHaveAttribute('data-reason', 'Not built yet')
+  await expect(page.getByRole('region', { name: 'Latest run' }).locator('[data-check-family="claim"]')).toHaveCount(0)
   await page.getByRole('region', { name: 'Latest run' }).getByRole('link', { name: 'Open run' }).click()
   await expect(page).toHaveURL(/\/lab\/runs\/[0-9a-f-]{36}$/)
   await expect(page.locator('[data-run-kind]')).toContainText('Single run')
@@ -193,7 +193,9 @@ test('a single run opens at the same kind of address, with its path back to the 
   await expect(page.locator('[data-check-row="traded_after_signal"]')).toHaveAttribute('data-check-state', 'not_evaluated')
   await expect(page.locator('[data-check-row="traded_after_signal"]')).toContainText('Not evaluated')
   await expect(page.locator('[data-run-checks] [data-guard-count]')).toHaveText(/^\d of 6( · \d (does|do) not hold)?( · \d not evaluated)?$/)
-  await expect(page.locator('[data-run-checks] [data-check-family="stress"] [data-missing-value]')).toHaveAttribute('data-reason', 'Not built yet')
+  // Claim and stress counted inside their family (B2.5); an older bundle leaves every stress check not evaluated. Placebo is not built.
+  await expect(page.locator('[data-run-checks] [data-family-count="stress"]')).toHaveText('0 of 4 · 4 not evaluated')
+  await expect(page.locator('[data-run-checks] [data-check-family="placebo"] [data-missing-value]')).toHaveAttribute('data-reason', 'Not built yet')
   // The period asked and used, marked where they differ; the receipt's values each copy.
   await expect(page.locator('[data-period-asked]')).toBeVisible()
   await expect(page.locator('[data-run-block="receipt"] [data-copy-value]')).toHaveCount(7)
@@ -235,8 +237,8 @@ test('an admin has one detail switch on a thesis; Full opens How it was calculat
   const lineage = page.getByRole('region', { name: 'How it was calculated' })
   await expect(lineage).toBeVisible()
   await expect(lineage.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
-  // The tab row has a choice for an admin.
-  await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Theses', 'Review'])
+  // No tab row while Review is not served, not even for an admin.
+  await expect(page.getByRole('navigation', { name: 'Model Lab' })).toHaveCount(0)
   await page.getByRole('region', { name: 'Latest run' }).getByRole('link', { name: 'Open run' }).click()
   await expect(page.getByRole('radiogroup', { name: 'Detail' }).getByRole('radio', { name: 'Full' })).toBeChecked()
 })

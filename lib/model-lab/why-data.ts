@@ -1,4 +1,4 @@
-import type { AuditMetric, AuditTest, DetailRowFilter, ExecutionMode, RowFilterCode, RowFilterReason, TimingAt, TimingInput, TimingRole, TimingStop } from './contract'
+import type { AuditMetric, VariantEnvelope, AuditTest, DetailRowFilter, ExecutionMode, RowFilterCode, RowFilterReason, TimingAt, TimingInput, TimingRole, TimingStop } from './contract'
 
 /*
  * Run page blocks 5 (Why) and 7 (Data): how served rows are laid out, and their words.
@@ -10,6 +10,18 @@ import type { AuditMetric, AuditTest, DetailRowFilter, ExecutionMode, RowFilterC
 /** Open text as plain words when the page has none for it: `some_new_reason` → "some new reason". */
 export function asWritten(code: string): string {
   return code.replace(/[_.]+/g, ' ').trim()
+}
+
+/* ---------- Block 1: the period used ---------- */
+
+/**
+ * Why "Period used" has no day count (FV-19: the mark and its reason after the range, never a
+ * blank), or null when a count is served. The envelope's own reason, else why the envelope is missing.
+ */
+export function periodDaysWhy(envelope: VariantEnvelope | null | undefined, variantUnavailable: Readonly<Record<string, string>>): string | null {
+  if (envelope?.effectivePeriod.tradingDays) return null
+  if (envelope) return envelope.unavailable['effectivePeriod.tradingDays'] ?? 'not_recorded'
+  return variantUnavailable.envelope ?? 'envelope_not_served'
 }
 
 /* ---------- L1: measured → published → used → traded ---------- */
@@ -102,11 +114,6 @@ const FILTER_REASON_WORDS: Readonly<Record<RowFilterReason, string>> = {
 export const filterWords = (f: DetailRowFilter) => FILTER_WORDS[f.filter]
 export const filterReasonWords = (f: DetailRowFilter) => FILTER_REASON_WORDS[f.reason]
 
-/** The first count read and the last left, when both were served; never a sum of the drops. */
-export function rowsEnds(rows: readonly DetailRowFilter[]): { first: number | null; last: number | null } {
-  return { first: rows[0]?.rowsIn ?? null, last: rows[rows.length - 1]?.rowsOut ?? null }
-}
-
 /* ---------- The tests that tried to break it (leakage audit, data only) ---------- */
 
 export function auditTestWords(t: AuditTest): string {
@@ -175,7 +182,8 @@ export const scaleKey = (t: AuditTest) => `${auditGroup(t)}:${t.metric ?? ''}`
 
 /**
  * One scale per group and score: the rows of a group share it, so a strip can be read
- * against its neighbours. Padded a little so marks at the ends stay whole.
+ * against its neighbours. Padded a little so marks at the ends stay whole, except below a
+ * rank correlation's zero origin when nothing is below it: the axis starts at exactly 0.
  */
 export function auditScales(tests: readonly AuditTest[]): Map<string, { lo: number; hi: number }> {
   const scales = new Map<string, { lo: number; hi: number }>()
@@ -188,7 +196,8 @@ export function auditScales(tests: readonly AuditTest[]): Map<string, { lo: numb
   }
   for (const [k, s] of scales) {
     const pad = Math.max(1e-6, (s.hi - s.lo) * 0.08)
-    scales.set(k, { lo: s.lo - pad, hi: s.hi + pad })
+    const origin = k.endsWith(':spearman') && s.lo === 0
+    scales.set(k, { lo: origin ? 0 : s.lo - pad, hi: s.hi + pad })
   }
   return scales
 }

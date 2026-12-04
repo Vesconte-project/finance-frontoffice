@@ -1,4 +1,4 @@
-import { AUDIT_METRICS, AUDIT_STATUSES, AUDIT_TESTS, EXECUTION_MODES, ModelLabError, ROW_FILTERS, ROW_FILTER_REASONS, ROW_FILTER_UNAVAILABLE, TIMING_AT, TIMING_ROLES, type AuditTest, type DetailRowFilter, type DetailTiming, type LeakageAudit, type ReturnBasis, type TestResults, type TimingInput, type TimingStop, type Variant, type VariantDetail } from './contract'
+import { AUDIT_METRICS, AUDIT_STATUSES, AUDIT_TESTS, CHECK_SCALES, CLAIM_CHECKS, EXECUTION_MODES, STRESS_CHECKS, STRESS_REASONS, ModelLabError, ROW_FILTERS, ROW_FILTER_REASONS, ROW_FILTER_UNAVAILABLE, SIGNAL_BUCKETS, SIGNAL_CONTRACT, SIGNAL_NOT_EXERCISED, SIGNAL_NOT_EXERCISED_REASONS, SIGNAL_UNAVAILABLE, TIMING_AT, TIMING_ROLES, TIMING_PARTS, TIMING_RESOLUTIONS, TIMING_INSTANT_FIELDS, BAR_SESSIONS, BAR_CLOSES, TIME_UNITS, type TimingClock, type AuditTest, type CheckFamilies, type CheckFamily, type DetailRowFilter, type FamilyCheck, type HoldOut, type JointBar, type OverfitProbability, type PickedForward, type QuoteRefusal, type SetResults, type StageCounts, type StressBlock, type DetailTiming, type LeakageAudit, type ReturnBasis, type SignalBar, type SignalHorizon, type SignalInterval, type SignalNotExercised, type SignalStair, type SignalTest, type SignalTicker, type TestResults, type TimingInput, type TimingStop, type Variant, type VariantDetail } from './contract'
 import { MISSING_REASON } from '../missing-value'
 
 /**
@@ -70,7 +70,7 @@ function checkReceipt(value: unknown): void {
 /** A variant's envelope; `undefined` is an older backend and is left as it is. */
 function checkVariantEnvelope(value: unknown): void {
   if (value === undefined || value === null) return
-  if (!isRecord(value) || value.kind !== 'strategy_backtest' || !listOf(value.layers, (l) => isText(l) && LAYERS.has(l))) fail()
+  if (!isRecord(value) || (value.kind !== 'strategy_backtest' && value.kind !== 'signal_test') || !listOf(value.layers, (l) => isText(l) && LAYERS.has(l))) fail()
   if (value.panelShape !== null && value.panelShape !== 'single_asset_timing' && value.panelShape !== 'basket') fail()
   const a = value.assumptions
   if (!isRecord(a) || !textOrNull(a.benchmarkSymbol) || !textOrNull(a.executionMode)) fail()
@@ -177,7 +177,124 @@ export function keptVariantId(results: TestResults): string | null {
 export function setTrials(results: TestResults): Readonly<{ done: number; of: number | null; failed: number }> {
   const done = results.variants.length
   const of = results.envelope?.ledger.setSize ?? null
-  return { done, of, failed: of === null ? 0 : Math.max(0, of - done) }
+  // B2.3 names the failed variants; an older backend leaves only the ledger's difference.
+  const named = results.failedVariants?.length ?? 0
+  return { done, of, failed: Math.max(named, of === null ? 0 : of - done) }
+}
+
+const HOLDOUT_STATUSES = new Set(['not_available', 'sealed', 'opened'])
+
+/** An opening as the platform serves it (`HoldoutOpening`); false when any field is off. */
+export function isHoldOutOpening(o: unknown): boolean {
+  return isRecord(o) && isText(o.testId) && isText(o.variantId) && isCount(o.keepIndex) && isText(o.openedBy) && isText(o.openedAt) && !Number.isNaN(Date.parse(o.openedAt))
+    && isDay(o.from) && isDay(o.to) && isCount(o.configurationsSeen) && typeof o.seenBefore === 'boolean'
+}
+
+/**
+ * The hold-out (B3.1, finance-backend #162): strict on what it reads, additive on the rest.
+ * The fields after `applied` may be absent (older backends); present, each must fit. A known
+ * status must agree with them: `sealed` and `opened` keep dates apart, and `opened` names its
+ * opening. An unknown status keeps the old answer's shape and is shown as not readable.
+ */
+function checkHoldOut(value: unknown): void {
+  checkFeature(value)
+  if (typeof value.applied !== 'boolean') fail()
+  if (value.months !== undefined && value.months !== null && !isCount(value.months)) fail()
+  for (const key of ['from', 'to'] as const) if (value[key] !== undefined && value[key] !== null && !isDay(value[key])) fail()
+  if (value.seenBefore !== undefined && value.seenBefore !== null && typeof value.seenBefore !== 'boolean') fail()
+  if (value.opened !== undefined && value.opened !== null && !isHoldOutOpening(value.opened)) fail()
+  const r = value.results
+  if (r !== undefined && r !== null) {
+    if (!isRecord(r) || !isText(r.variantId) || !(r.tradingDays === null || isCount(r.tradingDays)) || !isRecord(r.metrics)) fail()
+    if (!Object.values(r.metrics).every((m) => m === null || isNumber(m))) fail()
+  }
+  if (!HOLDOUT_STATUSES.has(value.status as string)) return
+  if (value.status !== 'not_available' && (value.applied !== true || !isDay(value.from) || !isDay(value.to))) fail()
+  if (value.status === 'opened' && !isRecord(value.opened)) fail()
+}
+
+/** The `hold_out` of an opening's answer, read as on the results. */
+export function parseHoldOut(value: unknown): HoldOut {
+  checkHoldOut(value)
+  return value as unknown as HoldOut
+}
+
+/* ---------- stage counts and honest set results (finance-backend #164, #173; R5 G1, G2, D6) ---------- */
+
+const STAGE_COUNT_KEYS = ['variants', 'data', 'features', 'labels', 'trainings', 'predictions', 'ruleSets', 'simulations', 'evaluations', 'distinctVariants'] as const
+const variantGroups = (x: unknown) => listOf(x, (g) => listOf(g, isText))
+
+/** Distinct work by stage, or null when absent or not in the served shape. Never fails a page. */
+export function readStageCounts(value: unknown): StageCounts | null {
+  if (!isRecord(value) || value.version !== 1 || !STAGE_COUNT_KEYS.every((k) => isCount(value[k])) || !variantGroups(value.duplicates)) return null
+  return value as unknown as StageCounts
+}
+
+/** The quote's refusal (#166), or null; a reason or group the page cannot read is no refusal. */
+export function readQuoteRefusal(value: unknown): QuoteRefusal | null {
+  if (!isRecord(value) || !isText(value.reason) || !variantGroups(value.groups)) return null
+  return value as unknown as QuoteRefusal
+}
+
+const setEstimate = (e: unknown) => isRecord(e) && numOrNull(e.point)
+  && (e.interval90 === null || (Array.isArray(e.interval90) && e.interval90.length === 2 && isNumber(e.interval90[0]) && isNumber(e.interval90[1]) && e.interval90[0] <= e.interval90[1]))
+const pickedForward = (p: unknown) => isRecord(p) && isText(p.method) && isText(p.firstStep) && isText(p.switchingCosts) && isCount(p.switches)
+  && listOf(p.picks, (x) => isRecord(x) && isDay(x.fromDate) && isText(x.variantId)) && (p.series === null || listOf(p.series, isNumber))
+  && (p.stepDays === undefined || countOrNull(p.stepDays)) && setEstimate(p.netReturn) && setEstimate(p.sharpe)
+const overfit = (o: unknown) => isRecord(o) && unit(o.probability) && numOrNull(o.medianLogit)
+const jointBar = (j: unknown) => isRecord(j) && isNumber(j.barSharpe) && isText(j.bestVariantId) && isNumber(j.bestSharpe) && typeof j.clearsBar === 'boolean' && (j.pValue === undefined || unitOrNull(j.pValue))
+
+/** The set's honest results, or null when absent or not in the served shape. Each part is read alone. */
+export function readSetResults(value: unknown): SetResults | null {
+  if (!isRecord(value) || value.version !== 1 || !isText(value.baseVariantId) || !isCount(value.distinctResults)) return null
+  if (!textOrNull(value.keptVariantId) || typeof value.keptPickedAfterResults !== 'boolean') return null
+  const unavailable: Record<string, string> = isRecord(value.unavailable) ? Object.fromEntries(Object.entries(value.unavailable).filter(([, v]) => isText(v))) as Record<string, string> : {}
+  const part = <T,>(key: 'pickedForward' | 'overfitProbability' | 'jointBar', ok: (x: unknown) => boolean): T | null => {
+    const x = value[key]
+    if (x === null || x === undefined) return null
+    if (ok(x)) return x as T
+    unavailable[key] = 'detail_part_unreadable'
+    return null
+  }
+  return {
+    version: 1,
+    baseVariantId: value.baseVariantId,
+    distinctResults: value.distinctResults,
+    keptVariantId: (value.keptVariantId as string | null) ?? null,
+    keptPickedAfterResults: value.keptPickedAfterResults,
+    pickedForward: part<PickedForward>('pickedForward', pickedForward),
+    overfitProbability: part<OverfitProbability>('overfitProbability', overfit),
+    jointBar: part<JointBar>('jointBar', jointBar),
+    unavailable,
+  }
+}
+
+/** The ledger's counted trials (#173) when each is a count; otherwise they are left out and the old counts stand. */
+function ledgerScope(value: unknown): unknown {
+  if (!isRecord(value)) return value
+  const extra = ['distinctServedResults', 'unservedCompletedSlots', 'countedTrials'] as const
+  if (extra.every((k) => value[k] === undefined || countOrNull(value[k]))) return value
+  return Object.fromEntries(Object.entries(value).filter(([k]) => !(extra as readonly string[]).includes(k)))
+}
+
+/** The new parts, each read alone: a part that does not fit is null with `detail_part_unreadable`, never a failed page. */
+function withSetParts(value: Json): Json {
+  const unavailable = { ...(value.unavailable as Record<string, string>) }
+  const out: Json = { ...value }
+  if (value.stageCounts !== undefined) {
+    out.stageCounts = readStageCounts(value.stageCounts)
+    if (value.stageCounts !== null && out.stageCounts === null) unavailable.stageCounts = 'detail_part_unreadable'
+  }
+  if (value.setResults !== undefined) {
+    out.setResults = readSetResults(value.setResults)
+    if (value.setResults !== null && out.setResults === null) unavailable.setResults = 'detail_part_unreadable'
+  }
+  const env = value.envelope
+  if (isRecord(env) && isRecord(env.ledger)) {
+    out.envelope = { ...env, ledger: { ...env.ledger, thesis: ledgerScope(env.ledger.thesis), family: ledgerScope(env.ledger.family) } }
+  }
+  out.unavailable = unavailable
+  return out
 }
 
 /** The platform's answer, already in camelCase. A shape that does not fit is `upstream`. */
@@ -190,8 +307,7 @@ export function parseTestResults(value: unknown): TestResults {
   orNull(value.benchmarkSeries, (v) => listOf(v, isNumber))
   orNull(value.receipt, isRecord)
   checkReasons(value.unavailable)
-  checkFeature(value.holdOut)
-  if (typeof value.holdOut.applied !== 'boolean') fail()
+  checkHoldOut(value.holdOut)
   checkFeature(value.grids)
   checkTestEnvelope(value.envelope)
   checkChanceLine(value.chanceLine)
@@ -200,7 +316,9 @@ export function parseTestResults(value: unknown): TestResults {
   if (value.status === 'expired' && (value.variants.length !== 0 || value.dates !== null || value.benchmarkSeries !== null)) fail()
   if (value.benchmarkSeries !== null && value.dates !== null) checkAxes(value.dates, value.benchmarkSeries)
   for (const variant of value.variants) checkVariant(variant, value.dates, value.benchmarkSeries)
-  return value as unknown as TestResults
+  // B2.3 (finance-backend #158): absent from older backends; the codes are the backend's closed `/fail` set, shown as words or not at all.
+  if (value.failedVariants !== undefined && !listOf(value.failedVariants, (f) => isRecord(f) && isText(f.variantId) && isText(f.failureCode) && isText(f.failureStage))) fail()
+  return withSetParts(value) as unknown as TestResults
 }
 
 const SERIES_KEYS = ['netEquity', 'grossEquity', 'benchmarkEquity', 'drawdown', 'grossExposure', 'netExposure', 'turnover', 'cost'] as const
@@ -306,28 +424,57 @@ const need = (ok: boolean) => (ok ? undefined : no())
 const oneOf = (set: readonly string[], value: unknown) => isText(value) && set.includes(value)
 const oneOfOrNull = (set: readonly string[], value: unknown) => value === null || oneOf(set, value)
 
-function readStop(value: unknown): TimingStop | null {
+/* v2 (R6 C4): an instant always carries its offset, and only a `second`-resolution field may hold one, so a date is never read as a precise instant. */
+const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/
+const LOCAL_TIME = /^([01]\d|2[0-3]):[0-5]\d$/
+const FREQUENCY = /^[1-9]\d{0,3}(s|m|h|d|w)$/
+
+function readStop(value: unknown, version: number): TimingStop | null {
   if (value === null) return null
   if (!isRecord(value) || !isInt(value.session) || !oneOf(TIMING_AT, value.at) || !isText(value.source)) no()
+  if (version === 1) return value as unknown as TimingStop
+  need(oneOfOrNull(TIMING_PARTS, value.part) && oneOf(TIMING_RESOLUTIONS, value.resolution))
+  need(value.instant === null || (value.resolution === 'second' && isText(value.instant) && INSTANT.test(value.instant)))
   return value as unknown as TimingStop
 }
 
-function readTimingInput(value: unknown): TimingInput {
+function readClock(value: unknown): TimingClock {
+  if (!isRecord(value) || !oneOfOrNull(TIMING_PARTS, value.part) || !oneOf(TIMING_RESOLUTIONS, value.resolution) || !isText(value.source)) no()
+  need(value.localTime === null || (isText(value.localTime) && LOCAL_TIME.test(value.localTime)))
+  need(textOrNull(value.timezone) && (value.localTime === null) === (value.timezone === null))
+  return value as unknown as TimingClock
+}
+
+function readTimingInput(value: unknown, version: number): TimingInput {
   if (!isRecord(value) || !isText(value.name) || !oneOf(TIMING_ROLES, value.role)) no()
   return {
     name: value.name as string,
     role: value.role as TimingInput['role'],
-    measured: readStop(value.measured),
-    published: readStop(value.published),
-    used: readStop(value.used),
-    traded: readStop(value.traded),
+    measured: readStop(value.measured, version),
+    published: readStop(value.published, version),
+    used: readStop(value.used, version),
+    traded: readStop(value.traded, version),
     unavailable: reasons(value.unavailable),
   }
 }
 
+function readTimingV2(v: Json): Pick<DetailTiming, 'bar' | 'timeUnit' | 'instants'> {
+  const bar = v.bar
+  if (!isRecord(bar) || !isText(bar.frequency) || !FREQUENCY.test(bar.frequency) || !oneOf(BAR_SESSIONS, bar.session) || !oneOf(BAR_CLOSES, bar.close) || !isText(bar.source)) no()
+  need(oneOf(TIME_UNITS, v.timeUnit))
+  if (!isRecord(v.instants)) no()
+  const instants = v.instants as Json
+  return {
+    bar: bar as unknown as DetailTiming['bar'],
+    timeUnit: v.timeUnit as DetailTiming['timeUnit'],
+    instants: Object.fromEntries(TIMING_INSTANT_FIELDS.map((field) => [field, readClock(instants[field])])) as DetailTiming['instants'],
+  }
+}
+
 export function readTiming(value: unknown): DetailTiming {
-  if (!isRecord(value) || value.version !== 1) no()
+  if (!isRecord(value) || (value.version !== 1 && value.version !== 2)) no()
   const v = value as Json
+  const version = value.version as 1 | 2
   for (const key of ['featureLagSessions', 'signalToReturnLagSessions', 'labelHorizonSessions']) need(intOrNull(v[key]))
   need(oneOfOrNull(EXECUTION_MODES, v.executionMode))
   for (const key of ['decisionTimePolicy', 'decisionTimezone']) need(textOrNull(v[key]))
@@ -335,7 +482,8 @@ export function readTiming(value: unknown): DetailTiming {
   if (v.inputs !== null && !Array.isArray(v.inputs)) no()
   return {
     ...(v as unknown as DetailTiming),
-    inputs: v.inputs === null ? null : (v.inputs as unknown[]).map(readTimingInput),
+    ...(version === 2 ? readTimingV2(v) : {}),
+    inputs: v.inputs === null ? null : (v.inputs as unknown[]).map((input) => readTimingInput(input, version)),
     sources: reasons(v.sources),
     unavailable: reasons(v.unavailable),
   }
@@ -384,7 +532,181 @@ export function readLeakageAudit(value: unknown): LeakageAudit {
   return { version: value.version as number, counts: { tests: c.tests as number, evaluated: c.evaluated as number, notAvailable: c.notAvailable as number }, tests: ((value as Json).tests as unknown[]).map(readAuditTest) }
 }
 
-const PHASE4 = [['timing', readTiming], ['rowsByFilter', readRowsByFilter], ['leakageAudit', readLeakageAudit]] as const
+/* ---------- stress (finance-backend B2.4) and check families (B2.5, #163) ---------- */
+
+const SCENARIOS = ['base', 'costs_x2', 'delay_1d'] as const
+const stressReason = (value: unknown) => oneOfOrNull(STRESS_REASONS, value)
+
+export function readStress(value: unknown): StressBlock {
+  if (!isRecord(value) || value.version !== 1 || !Array.isArray(value.scenarios) || !Array.isArray(value.subPeriods) || !isRecord(value.breakEven)) no()
+  const v = value as Json
+  for (const row of v.scenarios as unknown[]) {
+    if (!isRecord(row) || !oneOf(SCENARIOS, row.scenario) || !isNumber(row.transactionCostBps) || !isNumber(row.slippageBps) || !stressReason(row.reason)) no()
+    const r = row as Json
+    need(intOrNull(r.delayDays) && countOrNull(r.days) && dayOrNull(r.firstDate) && dayOrNull(r.lastDate))
+    for (const key of ['netReturn', 'annualizedReturn', 'sharpe', 'maxDrawdown', 'costDragPoints', 'benchmarkReturn', 'excessPoints']) need(numOrNull(r[key]))
+  }
+  const b = v.breakEven as Json
+  need(numOrNull(b.costBps) && isNumber(b.assumedCostBps) && isNumber(b.gridMaxCostBps) && stressReason(b.reason))
+  for (const row of v.subPeriods as unknown[]) {
+    if (!isRecord(row) || !isInt(row.period) || !stressReason(row.reason)) no()
+    const r = row as Json
+    need(dayOrNull(r.firstDate) && dayOrNull(r.lastDate) && countOrNull(r.days))
+    for (const key of ['netReturn', 'benchmarkReturn', 'excessPoints']) need(numOrNull(r[key]))
+  }
+  return value as unknown as StressBlock
+}
+
+const STATES = ['holds', 'unclear', 'does_not_hold', 'not_evaluated'] as const
+
+function readFamilyCheck(value: unknown, family: string): FamilyCheck {
+  if (!isRecord(value) || value.family !== family || !oneOf(STATES, value.state) || !oneOf(CHECK_SCALES, value.scale)) no()
+  const c = value as Json
+  need(oneOf(family === 'claim' ? CLAIM_CHECKS : STRESS_CHECKS, c.id))
+  need(numOrNull(c.value) && isNumber(c.threshold) && isNumber(c.hurdle) && countOrNull(c.sampleSize) && countOrNull(c.trials) && isText(c.evidence) && textOrNull(c.reason))
+  need(oneOf(['threshold', 'best_of_n_by_chance'], c.hurdleSource) && oneOf(['gt', 'gte'], c.comparison) && oneOf(['interval', 'point', 'range'], c.basis))
+  need(c.why === null || c.why === 'hurdle_rose_with_trials' || c.why === 'picked_after_results')
+  const iv = c.interval90
+  need(iv === null || (Array.isArray(iv) && iv.length === 2 && isNumber(iv[0]) && isNumber(iv[1]) && iv[0] <= iv[1]))
+  // Not evaluated says why and has no state to draw on a track; a point judgement is never unclear.
+  if (c.state === 'not_evaluated' && !isText(c.reason)) no()
+  // A claim capped because its variant was picked after results (R5 D6) may be unclear on any basis.
+  if (c.basis === 'point' && c.state === 'unclear' && c.why !== 'picked_after_results') no()
+  return c as unknown as FamilyCheck
+}
+
+function readFamily(value: unknown, family: string): CheckFamily {
+  if (!isRecord(value) || value.family !== family || value.judgedOn !== 'test_periods' || typeof value.holdOutKept !== 'boolean' || !Array.isArray(value.checks)) no()
+  const f = value as Json
+  const n = f.counts
+  if (!isRecord(n) || !['holds', 'doesNotHold', 'unclear', 'notEvaluated', 'checks'].every((k) => isCount(n[k]))) no()
+  need(listOf(f.doesNotApply, (x) => isRecord(x) && isText(x.id) && isText(x.reason)) && listOf(f.notRequested, isText))
+  need(f.pickedAfterResults === undefined || f.pickedAfterResults === null || typeof f.pickedAfterResults === 'boolean')
+  return { ...(f as unknown as CheckFamily), checks: (f.checks as unknown[]).map((c) => readFamilyCheck(c, family)) }
+}
+
+export function readCheckFamilies(value: unknown): CheckFamilies {
+  if (!isRecord(value) || value.version !== 1 || !isRecord(value.policy)) no()
+  const v = value as Json
+  const p = v.policy as Json
+  need(oneOf(['quick', 'standard', 'thorough'], p.rigor) && oneOf(['admission', 'not_recorded_at_admission'], p.source) && isText(p.sha256))
+  return {
+    version: 1,
+    policy: { rigor: p.rigor as CheckFamilies['policy']['rigor'], source: p.source as CheckFamilies['policy']['source'], sha256: p.sha256 as string },
+    claim: readFamily(v.claim, 'claim'),
+    stress: readFamily(v.stress, 'stress'),
+    // Placebo is B4.1's slot: its checks get their own words when it is built; until then it reads as not built.
+    placebo: null,
+    unavailable: v.placebo === null ? reasons(v.unavailable) : { ...reasons(v.unavailable), placebo: 'detail_part_unreadable' },
+  }
+}
+/* ---------- The signal test (kind K1, finance-backend B4.3 `SignalTestBlock`) ---------- */
+
+/*
+ * Read part by part: a part that does not fit (`method`, `horizons`, `staircase` or the closed
+ * `doesNotApply`) becomes null with `detail_part_unreadable` under its own key in the block's
+ * `unavailable`, and the other parts still show. One bad horizon or bar nulls its whole part:
+ * all of `horizons`, or all of `staircase`. A reason outside the closed set becomes
+ * `detail_part_unreadable` for that one value. Another contract version is the whole block.
+ */
+const correlation = (x: unknown) => isNumber(x) && x >= -1 && x <= 1
+const correlationOrNull = (x: unknown) => x === null || correlation(x)
+const signalDay = (value: unknown) => value === null || (isText(value) && /^\d{4}-\d{2}-\d{2}$/.test(value))
+
+/** Null, or a served pair, lower first. Any other shape is not one this page knows how to draw. */
+function readInterval(value: unknown): SignalInterval | null {
+  if (value === null) return null
+  if (!Array.isArray(value) || value.length !== 2 || !isNumber(value[0]) || !isNumber(value[1]) || value[0] > value[1]) no()
+  return [value[0], value[1]]
+}
+
+function readTicker(value: unknown): SignalTicker {
+  if (!isRecord(value) || !isText(value.ticker) || !correlationOrNull(value.rankIc) || !isCount(value.observations) || !isCount(value.independentWindows)) no()
+  if (!signalDay(value.firstDate) || !signalDay(value.lastDate)) no()
+  const v = value as Json
+  return { ticker: v.ticker as string, rankIc: v.rankIc as number | null, observations: v.observations as number, independentWindows: v.independentWindows as number, firstDate: v.firstDate as string | null, lastDate: v.lastDate as string | null }
+}
+
+function readHorizon(value: unknown): SignalHorizon {
+  if (!isRecord(value) || !isCount(value.horizonDays) || !correlationOrNull(value.rankIc) || !isCount(value.observations) || !isCount(value.independentWindows)) no()
+  const v = value as Json
+  need(signalDay(v.firstDate) && signalDay(v.lastDate) && numOrNull(v.topMinusBottom) && correlationOrNull(v.monotonicity) && Array.isArray(v.tickers))
+  return {
+    horizonDays: v.horizonDays as number,
+    rankIc: v.rankIc as number | null,
+    rankIcInterval: readInterval(v.rankIcInterval),
+    observations: v.observations as number,
+    independentWindows: v.independentWindows as number,
+    firstDate: v.firstDate as string | null,
+    lastDate: v.lastDate as string | null,
+    topMinusBottom: v.topMinusBottom as number | null,
+    topMinusBottomInterval: readInterval(v.topMinusBottomInterval),
+    monotonicity: v.monotonicity as number | null,
+    tickers: (v.tickers as unknown[]).map(readTicker),
+  }
+}
+
+function readBar(value: unknown, bucket: number): SignalBar {
+  if (!isRecord(value) || value.bucket !== bucket || !unit(value.lowerPercentile) || !unit(value.upperPercentile) || !isCount(value.observations) || !isCount(value.dates)) no()
+  const v = value as Json
+  const stats = [v.meanForwardReturn, v.medianForwardReturn, v.hitRate]
+  need(numOrNull(v.meanForwardReturn) && numOrNull(v.medianForwardReturn) && unitOrNull(v.hitRate))
+  // A bar has its three statistics or none.
+  need(stats.every((x) => x === null) || stats.every((x) => x !== null))
+  return {
+    bucket,
+    lowerPercentile: v.lowerPercentile as number,
+    upperPercentile: v.upperPercentile as number,
+    observations: v.observations as number,
+    dates: v.dates as number,
+    meanForwardReturn: v.meanForwardReturn as number | null,
+    meanForwardReturnInterval: readInterval(v.meanForwardReturnInterval),
+    medianForwardReturn: v.medianForwardReturn as number | null,
+    hitRate: v.hitRate as number | null,
+  }
+}
+
+function readStair(value: unknown): SignalStair {
+  // Ten bars, buckets 1 to 10 in order: the staircase is drawn by position.
+  if (!isRecord(value) || !isCount(value.horizonDays) || !Array.isArray(value.bars) || value.bars.length !== SIGNAL_BUCKETS) no()
+  return { horizonDays: value.horizonDays as number, bars: (value.bars as unknown[]).map((bar, k) => readBar(bar, k + 1)) }
+}
+
+function readNotExercised(value: unknown): SignalNotExercised {
+  if (!isRecord(value) || !listOf(value.layers, (l) => oneOf(SIGNAL_NOT_EXERCISED, l)) || !oneOf(SIGNAL_NOT_EXERCISED_REASONS, value.reason)) no()
+  return { layers: value.layers as SignalNotExercised['layers'], reason: value.reason as SignalNotExercised['reason'] }
+}
+
+function readMethod(value: unknown): Readonly<Record<string, string | number>> {
+  if (!isRecord(value) || !Object.values(value).every((x) => isText(x) || isInt(x))) no()
+  return value as Record<string, string | number>
+}
+
+export function readSignalTest(value: unknown): SignalTest {
+  if (!isRecord(value) || value.contract !== SIGNAL_CONTRACT) no()
+  const v = value as Json
+  const unavailable: Record<string, string> = {}
+  for (const [key, reason] of Object.entries(reasons(v.unavailable))) unavailable[key] = oneOf(SIGNAL_UNAVAILABLE, reason) ? reason : 'detail_part_unreadable'
+  const part = <T>(key: string, read: (x: unknown) => T): T | null => {
+    try {
+      return read(v[key])
+    } catch (error) {
+      if (!(error instanceof Unreadable)) throw error
+      unavailable[key] = 'detail_part_unreadable'
+      return null
+    }
+  }
+  return {
+    contract: SIGNAL_CONTRACT,
+    method: part('method', readMethod),
+    horizons: part('horizons', (x) => (Array.isArray(x) ? x.map(readHorizon) : no())),
+    staircase: part('staircase', (x) => (Array.isArray(x) ? x.map(readStair) : no())),
+    doesNotApply: part('doesNotApply', readNotExercised),
+    unavailable,
+  }
+}
+
+const PHASE4 = [['timing', readTiming], ['rowsByFilter', readRowsByFilter], ['leakageAudit', readLeakageAudit], ['signalTest', readSignalTest], ['stress', readStress], ['checkFamilies', readCheckFamilies]] as const
 
 function withPhase4(value: Json): Json {
   const out: Json = { ...value }
@@ -475,6 +797,13 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   no_skill_to_retain: { word: MISSING_REASON.notCalculated, detail: 'The run had no edge over chance to keep.' },
   // Intervals and the chance line (finance-backend #148, app/model_lab_statistics.py).
   too_few_trading_days: { word: MISSING_REASON.notCalculated, detail: 'Fewer than 30 days to resample.' },
+  // Honest set results and stage counts (finance-backend #164, #173).
+  single_variant: { word: MISSING_REASON.notCalculated, detail: 'One variant: nothing was picked.' },
+  one_distinct_result: { word: MISSING_REASON.notCalculated, detail: 'Every variant gave the same result.' },
+  base_variant_failed: { word: MISSING_REASON.notCalculated, detail: 'The base variant has no result.' },
+  variant_dates_differ: { word: MISSING_REASON.notCalculated, detail: 'The variants do not share their days.' },
+  too_few_trading_days_for_blocks: { word: MISSING_REASON.notCalculated, detail: 'Needs at least 210 days.' },
+  stored_config_unreadable: { word: MISSING_REASON.notKnown, detail: 'The stored settings cannot be read.' },
   trading_day_limit_exceeded: { word: MISSING_REASON.notCalculated, detail: 'More than 4,096 days to resample.' },
   daily_returns_invalid: { word: MISSING_REASON.notKnown, detail: 'The daily returns cannot be read.' },
   daily_returns_unavailable: { word: MISSING_REASON.notRecorded, detail: 'Daily returns were not kept.' },
@@ -501,6 +830,40 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   several_model_roles: { word: MISSING_REASON.notCalculated, detail: 'Predictions from more than one model.' },
   predictions_too_large: { word: MISSING_REASON.notCalculated, detail: 'Too many predictions to read here.' },
   deflated_sharpe_variance_undefined: { word: MISSING_REASON.notCalculated, detail: 'The daily returns give no spread to test.' },
+  // Stress (finance-backend B2.4) and check families (B2.5, app/model_lab_checks.py).
+  no_rows: { word: MISSING_REASON.notCalculated, detail: 'No days to simulate.' },
+  simulation_failed: { word: MISSING_REASON.notCalculated, detail: 'The re-simulation failed.' },
+  no_benchmark: { word: MISSING_REASON.notCalculated, detail: 'No benchmark to be ahead of.' },
+  excess_negative_at_zero_cost: { word: MISSING_REASON.notCalculated, detail: 'Behind the benchmark even with no costs.' },
+  beyond_grid: { word: MISSING_REASON.notCalculated, detail: 'Still ahead at the highest cost tried.' },
+  too_few_days: { word: MISSING_REASON.notCalculated, detail: 'Too few days to split.' },
+  intervals_not_served: { word: MISSING_REASON.notReported, detail: 'Needs the 90% range, not served here.' },
+  chance_line_not_served: { word: MISSING_REASON.notReported, detail: 'Needs the chance line, not served here.' },
+  no_interval: { word: MISSING_REASON.notCalculated, detail: 'Judged on the value; no range.' },
+  too_few_seeds: { word: MISSING_REASON.notCalculated, detail: 'Needs at least 4 seeds.' },
+  no_assumed_cost: { word: MISSING_REASON.notRecorded, detail: 'The run assumed no cost to multiply.' },
+  model_seed_has_no_effect: { word: MISSING_REASON.notCalculated, detail: 'This model ignores its seed.' },
+  check_policy_invalid: { word: MISSING_REASON.notKnown, detail: 'The criteria stored with the run do not match.' },
+  check_policy_version_unknown: { word: MISSING_REASON.notKnown, detail: 'The criteria are a newer version.' },
+  // A keep refused (finance-backend #155): the closed reasons.
+  run_not_completed: { word: MISSING_REASON.notCalculated, detail: 'The run has not finished.' },
+  guard_does_not_hold: { word: MISSING_REASON.notCalculated, detail: 'A guard does not hold.' },
+  guard_not_evaluated: { word: MISSING_REASON.notKnown, detail: 'A guard was not evaluated.' },
+  guards_incomplete: { word: MISSING_REASON.notReported, detail: 'The guards were not served.' },
+  // The signal test (finance-backend B4.3, finance-ml-lab `signal_test.UNAVAILABLE_REASONS`).
+  no_observations: { word: MISSING_REASON.notCalculated, detail: 'No rows fell here.' },
+  insufficient_observations: { word: MISSING_REASON.notCalculated, detail: 'Too few rows or separate windows.' },
+  constant_signal: { word: MISSING_REASON.notCalculated, detail: 'The input never changed here.' },
+  constant_return: { word: MISSING_REASON.notCalculated, detail: 'The later returns never changed.' },
+  intervals_not_built: { word: MISSING_REASON.notBuilt, detail: 'Ranges are not built for signal tests yet.' },
+  // What a signal test never has (decision 5 of ENG-339): the durable row's reasons, which the
+  // results route may serve in place of its generic `not_exported` (finance-backend #161).
+  no_model_trained: { word: MISSING_REASON.notCalculated, detail: 'No model was trained in this run.' },
+  no_model_audit: { word: MISSING_REASON.notCalculated, detail: 'No model, so no look-ahead audit ran.' },
+  no_positions_simulated: { word: MISSING_REASON.notCalculated, detail: 'No positions were simulated in this run.' },
+  distinct_dates_not_exported: { word: MISSING_REASON.notRecorded, detail: 'Only separate windows were counted, not days.' },
+  bundle_unavailable: { word: MISSING_REASON.notKnown, detail: 'The stored results were not read when recorded.' },
+  bundle_not_published: { word: MISSING_REASON.notKnown, detail: 'The results were not published when recorded.' },
 }
 
 const UNKNOWN = { word: MISSING_REASON.notKnown, detail: 'No reason given.' } as const

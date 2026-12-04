@@ -8,8 +8,9 @@ import { MISSING_REASON } from '@/lib/missing-value'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import { cn } from '@/lib/utils'
 import { formatDayRange } from '@/lib/format-date'
-import type { ParamValue, Quote, ResultMetric, TestResults, Variant } from '@/lib/model-lab/contract'
-import { benchmarkName, chartGroups, noBenchmarkAtAll, reasonText, reasonWord, type ChartGroup } from '@/lib/model-lab/results'
+import type { ParamValue, Quote, ResultMetric, StageCounts, TestResults, Variant } from '@/lib/model-lab/contract'
+import { benchmarkName, chartGroups, noBenchmarkAtAll, readStageCounts, reasonText, reasonWord, type ChartGroup } from '@/lib/model-lab/results'
+import { stageCountsText } from '@/lib/model-lab/set-honesty'
 import EquityChart, { type ChartItem } from './EquityChart'
 import { Term } from './Glossary'
 import { Section } from './ui'
@@ -151,7 +152,7 @@ export default function SetResults({ results }: { results: TestResults }) {
 
       <Drawn results={results} pinned={pinned} />
 
-      <Receipt receipt={results.receipt} reason={results.unavailable.receipt} />
+      <Receipt receipt={results.receipt} reason={results.unavailable.receipt} stages={results.stageCounts ?? null} />
 
       <p className="flex flex-wrap items-center gap-x-5 gap-y-1 text-caption text-content-muted" data-result-facts="">
         <span>{results.holdOut.applied ? 'A period was held back' : <Term term="Held back">No period held back</Term>}</span>
@@ -248,8 +249,28 @@ function amount(value: number, quote: Quote): string {
   return `${text} ${text === '1.0' ? quote.unit.one : quote.unit.many}`
 }
 
-/** What the test cost: the total against the same work with nothing reused, both as served. */
-export function Receipt({ receipt, reason }: { receipt: Quote | null; reason: string | undefined }) {
+/**
+ * The quote's lines as bars on one scale, keyed by their stable `key` (finance-backend
+ * #160; the label is only text). Since #160 prices each variant, the total with nothing
+ * reused always equals the total, so that comparison is gone.
+ */
+export function CostLines({ receipt }: { receipt: Quote }) {
+  const top = Math.max(receipt.total, ...receipt.lines.map((l) => l.amount), 0.0001)
+  return (
+    <dl className="space-y-2" data-cost-lines="">
+      {receipt.lines.map((line) => (
+        <div key={line.key ?? line.label} className="grid grid-cols-[9rem_minmax(0,1fr)_5.5rem] items-center gap-3" data-quote-line={line.key}>
+          <dt className="text-caption text-content-muted">{line.label}</dt>
+          <dd aria-hidden="true" className="block h-2 rounded-[1px] bg-[var(--surface-soft)]"><i className="block h-full rounded-[1px] bg-[var(--text)]" style={{ width: `${(line.amount / top) * 100}%` }} /></dd>
+          <dd className="text-right font-mono text-caption tabular-nums text-content-primary">{line.amount === 0 ? 'Free' : amount(line.amount, receipt)}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+/** What the test cost: the served total, its lines and the work it counted. */
+export function Receipt({ receipt, reason, stages = null }: { receipt: Quote | null; reason: string | undefined; stages?: StageCounts | null }) {
   if (!receipt) {
     return (
       <Section title="Cost">
@@ -259,30 +280,35 @@ export function Receipt({ receipt, reason }: { receipt: Quote | null; reason: st
       </Section>
     )
   }
-  const top = Math.max(receipt.total, receipt.naiveTotal, 0.0001)
-  const counts: readonly [string, number][] = [['Variants', receipt.variants], ['Trainings', receipt.trainings], ['Rule sets', receipt.ruleSets], ['Simulations', receipt.simulations]]
+  const distinct = stages ?? readStageCounts(receipt.stageCounts)
   return (
     <Section title="Cost" aside={amount(receipt.total, receipt)}>
       <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <dl className="space-y-2">
-          {([['This run', receipt.total, 'var(--text)'], ['With nothing reused', receipt.naiveTotal, 'var(--line-strong)']] as const).map(([name, value, ink]) => (
-            <div key={name} className="grid grid-cols-[9rem_minmax(0,1fr)_5.5rem] items-center gap-3">
-              <dt className="text-caption text-content-muted">{name}</dt>
-              <dd aria-hidden="true" className="block h-2 rounded-[1px] bg-[var(--surface-soft)]"><i className="block h-full rounded-[1px]" style={{ width: `${(value / top) * 100}%`, background: ink }} /></dd>
-              <dd className="text-right font-mono text-caption tabular-nums text-content-primary">{amount(value, receipt)}</dd>
-            </div>
-          ))}
-        </dl>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4">
-          {counts.map(([name, n]) => (
-            <div key={name}>
-              <dt className="text-caption text-content-muted">{name}</dt>
-              <dd className="font-mono text-body-sm tabular-nums text-content-primary">{n}</dd>
-            </div>
-          ))}
-        </dl>
+        <CostLines receipt={receipt} />
+        <WorkCounts receipt={receipt} distinct={distinct} />
       </div>
     </Section>
+  )
+}
+
+/**
+ * The work a run made. With the stage counts (finance-backend #164) it reads as distinct work,
+ * "27 variants · 3 trainings · 9 rule sets"; an older receipt keeps its four counts.
+ */
+export function WorkCounts({ receipt, distinct }: { receipt: Quote; distinct: StageCounts | null }) {
+  if (distinct) {
+    return <p className="font-mono text-body-sm tabular-nums text-content-primary" data-stage-counts="">{stageCountsText(distinct)}</p>
+  }
+  const counts: readonly [string, number][] = [['Variants', receipt.variants], ['Trainings', receipt.trainings], ['Rule sets', receipt.ruleSets], ['Simulations', receipt.simulations]]
+  return (
+    <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4">
+      {counts.map(([name, n]) => (
+        <div key={name}>
+          <dt className="text-caption text-content-muted">{name}</dt>
+          <dd className="font-mono text-body-sm tabular-nums text-content-primary">{n}</dd>
+        </div>
+      ))}
+    </dl>
   )
 }
 

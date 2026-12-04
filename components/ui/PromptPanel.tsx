@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Hourglass, Lock, Star, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { CircleAlert, Hourglass, Lock, Star, TriangleAlert, type LucideIcon } from 'lucide-react'
 import type { PromptStatus, PromptSurface } from '@/lib/state-copy'
 import styles from './PromptPanel.module.css'
 
@@ -18,6 +18,9 @@ export type { PromptStatus, PromptSurface } from '@/lib/state-copy'
  *   shakes once, and a field whose edges are broken.
  * - `empty`: nothing is wrong, there is just nothing yet. Neutral grey, an
  *   hourglass, and nodes that are not yet connected.
+ * - `warning`: the block is there, but a check on it does not hold. Ink, a
+ *   circled mark that settles once, and a field whose one edge is cut. Not red:
+ *   nothing failed to load and nothing is a loss. Inline only.
  *
  * The surface follows the trigger (`docs/design/design-system.md`, "States"):
  * `dialog` inside `Dialog` right after an action, `page` when the route has
@@ -32,6 +35,7 @@ const GLYPHS: Record<PromptStatus, LucideIcon> = {
   locked: Lock,
   error: TriangleAlert,
   empty: Hourglass,
+  warning: CircleAlert,
 }
 
 const HEADINGS: Record<PromptSurface, 'h1' | 'h2' | 'h3'> = {
@@ -155,14 +159,15 @@ function edgeStart(field: Field, to: { x: number; y: number }) {
 }
 
 /** Where an edge stops when the field is drawn broken. */
-function edgeEnd(from: { x: number; y: number }, to: { x: number; y: number }, index: number, broken: boolean) {
-  if (!broken || index % 2 === 0) return to
+function edgeEnd(from: { x: number; y: number }, to: { x: number; y: number }, index: number, broken: boolean | 'one') {
+  if (!broken || (broken === 'one' ? index !== 1 : index % 2 === 0)) return to
   const reach = 0.5
   return { x: from.x + (to.x - from.x) * reach, y: from.y + (to.y - from.y) * reach }
 }
 
 function Constellation({ status, field }: { status: PromptStatus; field: Field }) {
-  const broken = status === 'error'
+  // An error breaks every other edge; a warning cuts one, the rest still hold.
+  const broken = status === 'error' ? true : status === 'warning' ? 'one' : false
   // Nothing connected yet: an empty prompt draws its nodes without edges.
   const connected = status !== 'empty'
   const { neighbours, outer, dust } = field

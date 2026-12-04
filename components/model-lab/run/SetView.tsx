@@ -12,6 +12,9 @@ import { cn } from '@/lib/utils'
 import { Term } from '../Glossary'
 import { Section } from '../ui'
 import { formatUnit, type Unit } from './Sure'
+import SetHeadline from './SetHeadline'
+import { PICKED_AFTER_RESULTS } from '@/lib/model-lab/checks'
+import { percentText, pickedAfterResults } from '@/lib/model-lab/set-honesty'
 
 /*
  * The set view (frame §4.1 O1–O3 and S2, §4.3; plan F2.1): every variant of a sweep on
@@ -61,6 +64,7 @@ export default function SetView({ results, depth }: { results: TestResults; dept
 
   return (
     <div className="space-y-5" data-set-view="">
+      <SetHeadline results={results} />
       <Section title="Every variant" aside={<span className="font-mono tabular-nums text-content-primary" data-trial-count="">{count}</span>}>
         <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-caption text-content-muted">
           <button
@@ -85,7 +89,7 @@ export default function SetView({ results, depth }: { results: TestResults; dept
             </span>
           ) : null}
         </div>
-        <Strips results={results} rows={rows} measures={measures} kept={kept} failed={trials.failed} />
+        <Strips results={results} rows={rows} measures={measures} kept={kept} failed={trials.failed} failedIds={(results.failedVariants ?? []).map((f) => f.variantId)} />
       </Section>
       <Slices results={results} depth={depth} kept={kept} />
     </div>
@@ -94,7 +98,7 @@ export default function SetView({ results, depth }: { results: TestResults; dept
 
 /* ---------- dot strips ---------- */
 
-function Strips({ results, rows, measures, kept, failed }: { results: TestResults; rows: readonly Variant[]; measures: readonly Measure[]; kept: string | null; failed: number }) {
+function Strips({ results, rows, measures, kept, failed, failedIds }: { results: TestResults; rows: readonly Variant[]; measures: readonly Measure[]; kept: string | null; failed: number; failedIds: readonly string[] }) {
   const dims = results.dimensions
   const chance = results.chanceLine ?? null
   const chanceWhy = results.unavailable.chanceLine ?? 'envelope_not_served'
@@ -105,9 +109,12 @@ function Strips({ results, rows, measures, kept, failed }: { results: TestResult
       return point === null ? [] : [point, ...(range ?? [])]
     })
     const line = m.key === 'sharpe' ? chance?.thesis.expectedBestSharpe ?? null : null
-    return domain(line === null ? values : [...values, line])
+    const jointBar = m.key === 'sharpe' ? results.setResults?.jointBar?.barSharpe ?? null : null
+    return domain([...values, ...(line === null ? [] : [line]), ...(jointBar === null ? [] : [jointBar])])
   })
   const noRanges = results.variants.every((v) => !v.intervals)
+  const bar = results.setResults?.jointBar ?? null
+  const overfit = results.setResults?.overfitProbability ?? null
   const cols = measures.length === 1 ? 'grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)] sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]' : 'grid-cols-[minmax(0,6rem)_minmax(0,1fr)_minmax(0,1fr)] sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_minmax(0,1fr)]'
 
   return (
@@ -124,26 +131,36 @@ function Strips({ results, rows, measures, kept, failed }: { results: TestResult
       <ol className="divide-y divide-[var(--line)] border-y border-[var(--line)]" aria-label="Variants">
         {rows.map((v) => {
           const isKept = v.id === kept
+          const after = pickedAfterResults(results.setResults, v.id)
+          const isBest = bar !== null && bar.bestVariantId === v.id
           return (
             <li key={v.id} className={cn('grid items-center gap-x-3 sm:gap-x-5', cols)} data-strip-row={v.id} data-kept={isKept ? '' : undefined}>
               <Link
                 href={labHref.variant(results.id, v.id)}
                 className="flex min-h-8 min-w-0 items-center gap-1.5 text-caption text-content-primary hover:underline focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
-                aria-label={`${v.id}: ${fullLabel(dims, v) || 'this run'}${isKept ? ', kept' : ''}. ${measures.map((m) => rowWords(v, m)).join('. ')}`}
+                aria-label={`${v.id}: ${fullLabel(dims, v) || 'this run'}${isKept ? ', kept' : ''}${after ? `, ${PICKED_AFTER_RESULTS.toLowerCase()}` : ''}. ${measures.map((m) => rowWords(v, m)).join('. ')}${isBest ? `. ${bestWords(results)}` : ''}`}
               >
                 <span aria-hidden="true" className="shrink-0 font-mono text-[11px] text-content-muted">{v.id}</span>
                 <span aria-hidden="true" className="truncate">{valuesLabel(dims, v)}</span>
                 {isKept ? <span aria-hidden="true" className="shrink-0 rounded-sm border border-[var(--text)] px-1 text-[11px] leading-4">Kept</span> : null}
+                {after ? <span aria-hidden="true" className="hidden shrink-0 text-[11px] leading-4 text-content-muted sm:inline" data-picked-after-row="">{PICKED_AFTER_RESULTS}</span> : null}
               </Link>
               {measures.map((m, i) => (
-                <DotCell key={m.key} v={v} m={m} scale={scales[i]} kept={isKept} chance={m.key === 'sharpe' ? chance?.thesis.expectedBestSharpe ?? null : null} />
+                <DotCell key={m.key} v={v} m={m} scale={scales[i]} kept={isKept} chance={m.key === 'sharpe' ? chance?.thesis.expectedBestSharpe ?? null : null} bar={isBest && m.key === 'sharpe' ? bar.barSharpe : null} />
               ))}
+              {isBest ? (
+                <span aria-hidden="true" className="col-span-full pb-1.5 text-[11px] text-content-muted" data-best-row="">
+                  Best · Sharpe <span className="font-mono tabular-nums text-content-primary">{formatUnit(bar.bestSharpe, 'ratio')}</span> · joint bar <span className="font-mono tabular-nums text-content-primary">{formatUnit(bar.barSharpe, 'ratio')}</span>
+                  {overfit ? <> · fails out of sample <span className="font-mono tabular-nums text-content-primary">{percentText(overfit.probability)}</span></> : null}
+                </span>
+              ) : null}
             </li>
           )
         })}
         {Array.from({ length: failed }, (_, k) => (
-          <li key={`failed-${k}`} className={cn('grid items-center gap-x-3 sm:gap-x-5', cols)} data-strip-row="" data-failed="">
-            <span className="flex min-h-8 items-center text-caption text-content-muted">No result</span>
+          <li key={`failed-${k}`} className={cn('grid items-center gap-x-3 sm:gap-x-5', cols)} data-strip-row={failedIds[k] ?? ''} data-failed="">
+            {/* B2.3 (finance-backend #158) names each failed variant; an older backend only counts them. */}
+            <span className="flex min-h-8 items-center gap-2 text-caption text-content-muted">{failedIds[k] ? <span className="font-mono">{failedIds[k]}</span> : null}No result</span>
             {measures.map((m, i) => (
               <span key={m.key} className="relative block h-8" aria-hidden="true">
                 <Rules scale={scales[i]} chance={m.key === 'sharpe' ? chance?.thesis.expectedBestSharpe ?? null : null} />
@@ -172,10 +189,21 @@ function Strips({ results, rows, measures, kept, failed }: { results: TestResult
         {measures.some((m) => m.key === 'sharpe') && chance?.thesis.expectedBestSharpe != null ? (
           <span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="block h-3 border-l-2 border-dashed border-[var(--text)]" />By chance</span>
         ) : null}
+        {bar && measures.some((m) => m.key === 'sharpe') ? (
+          <span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="block h-3 border-l-[3px] border-[var(--text)]" />Joint bar</span>
+        ) : null}
         {kept === null ? <span data-no-kept="">{reasonText('no_kept_variant')}</span> : null}
       </figcaption>
     </figure>
   )
+}
+
+/** The best variant's figures against the joint bar, in words. */
+function bestWords(results: TestResults): string {
+  const bar = results.setResults?.jointBar
+  if (!bar) return ''
+  const p = results.setResults?.overfitProbability
+  return `Best Sharpe ${formatUnit(bar.bestSharpe, 'ratio')}, joint bar ${formatUnit(bar.barSharpe, 'ratio')}${p ? `, fails out of sample ${percentText(p.probability)}` : ''}`
 }
 
 function rowWords(v: Variant, m: Measure): string {
@@ -211,7 +239,7 @@ function Rules({ scale, chance }: { scale: Scale; chance: number | null }) {
   )
 }
 
-function DotCell({ v, m, scale, kept, chance }: { v: Variant; m: Measure; scale: Scale; kept: boolean; chance: number | null }) {
+function DotCell({ v, m, scale, kept, chance, bar = null }: { v: Variant; m: Measure; scale: Scale; kept: boolean; chance: number | null; bar?: number | null }) {
   const point = v[m.key]
   const range = estimateOf(v, m)?.interval90 ?? null
   if (point === null) {
@@ -226,6 +254,7 @@ function DotCell({ v, m, scale, kept, chance }: { v: Variant; m: Measure; scale:
   return (
     <span className="relative block h-8" aria-hidden="true" data-dot-cell={m.key}>
       <Rules scale={scale} chance={chance} />
+      {bar !== null ? <span className="absolute inset-y-1 border-l-[3px] border-[var(--text)]" style={{ left: `${pos(scale, bar)}%` }} data-joint-bar-mark="" /> : null}
       {range ? (
         <i
           className="absolute top-1/2 block h-2 -translate-y-1/2 border-x-[1.5px] border-[var(--text-muted)]"

@@ -6,7 +6,9 @@ import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/
 import { resultsId } from '../lib/model-lab/fixtures/sets'
 import { specId } from '../lib/model-lab/fixtures/theses'
 import { chartGroups, noBenchmarkAtAll, parseTestResults, parseVariantDetail, reasonText, reasonWord } from '../lib/model-lab/results'
-import { asWritten, auditRan, auditReasonWords, auditScales, decisionWords, lastSession, scaleKey, timingGroups, trackPlaces } from '../lib/model-lab/why-data'
+import { isSignalProgress, isSignalRun, methodFacts, notExercised, notExercisedWords, priceBasisWords, signalDataFacts, signalKeys, signalTickers, signalWhy, stairScale, icScale } from '../lib/model-lab/signal-view'
+import { servedSignalBlock, signalTestId } from '../lib/model-lab/fixtures/signal'
+import { asWritten, auditRan, periodDaysWhy, auditReasonWords, auditScales, decisionWords, lastSession, scaleKey, timingGroups, trackPlaces } from '../lib/model-lab/why-data'
 import { foldTable, importanceRanges } from '../lib/model-lab/fixtures/detail'
 import { guardThreshold, guardValue } from '../lib/model-lab/guards'
 
@@ -341,6 +343,26 @@ const AUDIT = {
 }
 const parseDetail = (body: unknown) => parseVariantDetail(camelizeKeys(body))
 
+/* Timing contract v2 (R6 C1/C4, ENG-339): v1 plus the bar, the unit, and each stop's part and resolution. */
+const STOP2 = (session: number, at: string, part: string | null, source: string) => ({ session, at, part, instant: null, resolution: 'day', source })
+const CLOCK = (part: string | null, localTime: string | null, timezone: string | null, resolution: string, source: string) => ({ part, local_time: localTime, timezone, resolution, source })
+const TIMING_V2 = {
+  ...TIMING,
+  version: 2,
+  bar: { frequency: '1d', session: 'regular', close: 'official', source: 'dataset_default' },
+  time_unit: 'session',
+  instants: {
+    measured_at: CLOCK('close', null, null, 'day', 'row_session_convention'),
+    published_at: CLOCK(null, null, null, 'unknown', 'availability_not_exported'),
+    available_at: CLOCK(null, null, null, 'day', 'feature_store.available_at'),
+    decided_at: CLOCK('night', '00:00', 'America/New_York', 'day', 'ml_lab.timing.decision_time_policy'),
+    traded_at: CLOCK('open', null, null, 'day', 'backtest.timing.execution_mode'),
+  },
+  inputs: [
+    { name: 'momentum_20d', role: 'feature', measured: STOP2(0, 'close', 'close', 'row_session_convention'), published: null, used: STOP2(1, 'decision', 'night', 'ml_lab.timing.feature_lag_days'), traded: STOP2(2, 'open', 'open', 'backtest.timing.execution_mode'), unavailable: { published: 'availability_not_exported' } },
+  ],
+}
+
 test('the variant detail reads timing, rows by filter and the leakage audit as served', () => {
   const d = parseDetail(detailPayload({ timing: TIMING, rows_by_filter: ROWS_BY_FILTER, leakage_audit: AUDIT }))
   assert.equal(d.timing?.featureLagSessions, 1)
@@ -388,7 +410,14 @@ test('a Phase 4 member that does not fit becomes null with its reason, and the r
  * the page made up. The other Phase 4 members and the older members read as before.
  */
 const CLOSED: readonly (readonly [string, 'timing' | 'rowsByFilter' | 'leakageAudit', Record<string, unknown>])[] = [
-  ['timing version', 'timing', { timing: { ...TIMING, version: 2 } }],
+  ['timing version', 'timing', { timing: { ...TIMING, version: 3 } }],
+  ['v2 session part', 'timing', { timing: { ...TIMING_V2, instants: { ...TIMING_V2.instants, traded_at: { ...CLOCK('open', null, null, 'day', 'x'), part: 'auction' } } } }],
+  ['v2 resolution', 'timing', { timing: { ...TIMING_V2, instants: { ...TIMING_V2.instants, measured_at: CLOCK('close', null, null, 'minute', 'x') } } }],
+  ['v2 bar session', 'timing', { timing: { ...TIMING_V2, bar: { ...TIMING_V2.bar, session: 'overnight' } } }],
+  ['v2 time unit', 'timing', { timing: { ...TIMING_V2, time_unit: 'calendar_day' } }],
+  ['v2 instant on a date-only stop', 'timing', { timing: { ...TIMING_V2, inputs: [{ ...TIMING_V2.inputs[0], measured: { ...TIMING_V2.inputs[0].measured, instant: '2026-12-03T16:00:00-05:00' } }] } }],
+  ['v2 instant without an offset', 'timing', { timing: { ...TIMING_V2, inputs: [{ ...TIMING_V2.inputs[0], measured: { ...TIMING_V2.inputs[0].measured, resolution: 'second', instant: '2026-12-03T16:00:00' } }] } }],
+  ['v2 missing instants', 'timing', { timing: { ...TIMING_V2, instants: undefined } }],
   ['execution_mode', 'timing', { timing: { ...TIMING, execution_mode: 'next_vwap' } }],
   ['role', 'timing', { timing: { ...TIMING, inputs: [{ ...TIMING.inputs[0], role: 'macro' }] } }],
   ['at', 'timing', { timing: { ...TIMING, inputs: [{ ...TIMING.inputs[0], used: STOP(1, 'auction', 'ml_lab.timing.feature_lag_days') }] } }],
@@ -449,9 +478,11 @@ test('the audit scale places chance only where a row serves it', () => {
     test: 'planted_future_input', shiftDays: null, nRows: 900, nFolds: null, nDraws: null, seed: 1, metric: 'spearman', observed: 0.9,
     baseline: null, chance: null, pValue: null, skillRetained: null, null: null, caught: true, status: 'ok', reason: null, unavailable: {}, ...over,
   }) as Parameters<typeof auditScales>[0][number]
-  // The planted input serves no chance: its rank-correlation track starts at its zero origin, not at a chance value.
+  // The planted input serves no chance: its rank-correlation track starts at exactly its zero origin, never a padded -0.07.
   const planted = auditScales([row({})]).get('inputs:spearman')!
-  assert.ok(planted.lo < 0 && planted.hi > 0.9)
+  assert.ok(planted.lo === 0 && planted.hi > 0.9)
+  // A served value below zero still gets its margin.
+  assert.ok(auditScales([row({ observed: -0.2 })]).get('inputs:spearman')!.lo < -0.2)
   // An AUC row's track reaches only what it serves: with chance served, chance is inside it.
   const auc = auditScales([row({ test: 'input_delay', shiftDays: 1, metric: 'roc_auc', observed: 0.53, baseline: 0.54, chance: 0.5 })]).get('inputs:roc_auc')!
   assert.ok(auc.lo < 0.5 && auc.hi > 0.54)
@@ -487,12 +518,20 @@ test('timing: inputs with the same four moments share a row, features first, and
 })
 
 test('the fixture bundles satisfy the same check, and the audit sits on one scale per score', async () => {
-  for (const detail of ['v1', 'v2', 'audit'] as const) {
+  for (const detail of ['v1', 'v2', 'audit', 'no-lag'] as const) {
     const source = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, detail })
     const results = await source.getTestResults(resultsId('set-1'))
     const d = parseVariantDetail(await source.getVariantDetail(results.id, results.variants[0].id))
     assert.ok(d.timing && d.timing.inputs?.length, detail)
-    assert.equal(d.rowsByFilter === null, detail === 'v1', detail)
+    assert.equal(d.rowsByFilter === null, detail === 'v1' || detail === 'no-lag', detail)
+    if (detail === 'no-lag') {
+      // No recorded lag: used and traded stay off the axis, each with its reason.
+      const [group] = timingGroups(d.timing!.inputs!)
+      assert.equal(group.stops.used, null)
+      assert.equal(group.missing.used, 'not_recorded')
+      assert.equal(d.timing!.featureLagSessions, null)
+      assert.equal(d.timing!.unavailable.featureLagSessions, 'not_recorded')
+    }
     assert.equal(d.leakageAudit === null, detail !== 'audit', detail)
     if (d.leakageAudit) {
       assert.equal(d.leakageAudit.counts.tests, d.leakageAudit.tests.length)
@@ -667,4 +706,649 @@ test('the fixture derives the block with the backend rules: pooled rows, no base
   assert.equal(n, 3)
   // (0.2 + 0.4) / 2 is a hair above 0.3 in floating point, so vol_20d leads, as in the backend's own test.
   assert.deepEqual(ranges.map((r) => [r.feature, r.foldsReported, r.median, r.min, r.max]), [['vol_20d', 2, (0.2 + 0.4) / 2, 0.2, 0.4], ['ret_20d', 3, 0.3, 0.1, 0.5]])
+})
+
+/*
+ * Stress (finance-backend B2.4, app/model_lab_stress.py) and check families (B2.5, #163,
+ * app/model_lab_checks.py) on the variant detail, `failed_variants` (#158) on the results and
+ * a keep refusal (#155), in the snake_case the backend sends. Numbers are synthetic.
+ */
+const SCENARIO = (scenario: string, excess: number | null, k = 1) => ({
+  scenario, transaction_cost_bps: 5 * k, slippage_bps: 2 * k, delay_days: scenario === 'delay_1d' ? 1 : 0, days: 251, first_date: '2025-10-14', last_date: '2026-10-14',
+  net_return: 9.1, annualized_return: 9.0, sharpe: 0.9, max_drawdown: -12.4, cost_drag_points: 1.1 * k, benchmark_return: 6.4, excess_points: excess, reason: excess === null ? 'simulation_failed' : null,
+})
+const STRESS = {
+  version: 1,
+  scenarios: [SCENARIO('base', 2.7), SCENARIO('costs_x2', 1.4, 2), SCENARIO('delay_1d', -0.6)],
+  break_even: { cost_bps: 24.5, assumed_cost_bps: 7, grid_max_cost_bps: 50, reason: null },
+  sub_periods: [1, 2, 3].map((period) => ({ period, first_date: null, last_date: null, days: 84, net_return: 3, benchmark_return: 2, excess_points: period === 2 ? -0.4 : 1.2, reason: null })),
+}
+const CHECK = (id: string, family: string, patch: Record<string, unknown>) => ({
+  id, family, state: 'holds', value: 1, interval_90: null, threshold: 0, hurdle: 0, hurdle_source: 'threshold', comparison: 'gt', scale: 'points', basis: 'point',
+  sample_size: null, trials: null, evidence: 'x', reason: 'no_interval', why: null, ...patch,
+})
+const FAMILY = (family: string, checks: unknown[], patch: Record<string, unknown> = {}) => ({
+  family, judged_on: 'test_periods', hold_out_kept: false, checks, counts: { holds: 1, does_not_hold: 0, unclear: 1, not_evaluated: 0, checks: 2 }, does_not_apply: [], not_requested: [], ...patch,
+})
+const FAMILIES = {
+  version: 1,
+  policy: { version: 1, rigor: 'standard', claim_checks: ['excess_after_costs', 'sharpe_above_chance', 'deflated_sharpe'], stress_checks: ['costs_x2', 'one_day_late', 'break_even_cost', 'each_sub_period'],
+    thresholds: { excess_after_costs: 0, sharpe_above_chance: 0, deflated_sharpe: 0.95, costs_x2: 0, one_day_late: 0, break_even_cost: 3, each_sub_period: 3, other_seeds_agree: 0.5 },
+    seed_metric: 'mean_fold_roc_auc', seed_minimum: 4, sha256: 'a'.repeat(64), source: 'admission' },
+  claim: FAMILY('claim', [
+    CHECK('excess_after_costs', 'claim', { value: 2.7, interval_90: [-4.1, 9.5], basis: 'interval', state: 'unclear', reason: null, sample_size: 251 }),
+    // Exit criterion 2: the same Sharpe moves to unclear when the chance hurdle rises with the trials, and says why.
+    CHECK('sharpe_above_chance', 'claim', { value: 0.9, interval_90: [0.2, 1.6], basis: 'interval', scale: 'sharpe', state: 'unclear', hurdle: 0.82, hurdle_source: 'best_of_n_by_chance', trials: 57, reason: null, why: 'hurdle_rose_with_trials' }),
+  ]),
+  stress: FAMILY('stress', [
+    CHECK('costs_x2', 'stress', { value: 1.4 }),
+    CHECK('other_seeds_agree', 'stress', { state: 'not_evaluated', value: null, scale: 'roc_auc', reason: 'too_few_seeds' }),
+  ], { does_not_apply: [{ id: 'other_seeds_agree', reason: 'model_seed_has_no_effect' }], not_requested: ['each_sub_period'] }),
+  placebo: null,
+  unavailable: { placebo: 'not_built' },
+}
+
+test('stress and the claim and stress check families are read as served', () => {
+  const d = parseDetail(detailPayload({ stress: STRESS, check_families: FAMILIES }))
+  assert.deepEqual(d.stress?.scenarios.map((s) => [s.scenario, s.excessPoints]), [['base', 2.7], ['costs_x2', 1.4], ['delay_1d', -0.6]])
+  assert.equal(d.stress?.breakEven.costBps, 24.5)
+  assert.equal(d.stress?.breakEven.assumedCostBps, 7)
+  const f = d.checkFamilies!
+  assert.equal(f.policy.source, 'admission')
+  assert.deepEqual(f.claim.checks.map((c) => [c.id, c.state, c.why]), [['excess_after_costs', 'unclear', null], ['sharpe_above_chance', 'unclear', 'hurdle_rose_with_trials']])
+  assert.deepEqual(f.claim.checks[0].interval90, [-4.1, 9.5])
+  assert.deepEqual(f.claim.counts, { holds: 1, doesNotHold: 0, unclear: 1, notEvaluated: 0, checks: 2 })
+  assert.deepEqual(f.stress.doesNotApply, [{ id: 'other_seeds_agree', reason: 'model_seed_has_no_effect' }])
+  assert.equal(f.placebo, null)
+  assert.equal(f.unavailable.placebo, 'not_built')
+})
+
+test('an older backend without stress or checks, and null with a reason, both still read', () => {
+  const old = parseDetail(detailPayload())
+  assert.equal(old.stress, undefined)
+  assert.equal(old.checkFamilies, undefined)
+  const none = parseDetail(detailPayload({ stress: null, check_families: null, unavailable: { stress: 'not_exported', check_families: 'internal_plan_required' } }))
+  assert.equal(none.stress, null)
+  assert.equal(none.checkFamilies, null)
+  assert.equal(none.unavailable.checkFamilies, 'internal_plan_required')
+})
+
+test('a stress block or check family outside its closed sets becomes null with its reason; the run still reads', () => {
+  const bad = [
+    { stress: { ...STRESS, scenarios: [SCENARIO('costs_x3', 1)] } },
+    { stress: { ...STRESS, break_even: { ...STRESS.break_even, reason: 'new_reason' } } },
+    { check_families: { ...FAMILIES, claim: FAMILY('claim', [CHECK('excess_after_costs', 'claim', { state: 'partly' })]) } },
+    { check_families: { ...FAMILIES, claim: FAMILY('claim', [CHECK('new_claim', 'claim', {})]) } },
+    { check_families: { ...FAMILIES, stress: FAMILY('stress', [CHECK('costs_x2', 'stress', { scale: 'percent' })]) } },
+    // Not evaluated says why; a check judged on a point is never unclear.
+    { check_families: { ...FAMILIES, stress: FAMILY('stress', [CHECK('costs_x2', 'stress', { state: 'not_evaluated', value: null, reason: null })]) } },
+    { check_families: { ...FAMILIES, stress: FAMILY('stress', [CHECK('costs_x2', 'stress', { state: 'unclear', basis: 'point' })]) } },
+    { check_families: { ...FAMILIES, claim: { ...FAMILIES.claim, judged_on: 'hold_out' } } },
+  ]
+  for (const patch of bad) {
+    const d = parseDetail(detailPayload(patch))
+    const key = 'stress' in patch ? 'stress' : 'checkFamilies'
+    assert.equal(d[key], null, JSON.stringify(patch).slice(0, 80))
+    assert.equal(d.unavailable[key], 'detail_part_unreadable')
+  }
+  // A built placebo family is not drawn under words it does not have yet.
+  const placebo = parseDetail(detailPayload({ check_families: { ...FAMILIES, placebo: FAMILY('placebo', []), unavailable: {} } }))
+  assert.equal(placebo.checkFamilies?.placebo, null)
+  assert.equal(placebo.checkFamilies?.unavailable.placebo, 'detail_part_unreadable')
+})
+
+test('failed variants are read as served; a malformed entry is refused', () => {
+  const r = parseTestResults(camelizeKeys(payload({ failed_variants: [{ variant_id: 'v002', failure_code: 'backtest_failed', failure_stage: 'backtest' }] })))
+  assert.deepEqual(r.failedVariants, [{ variantId: 'v002', failureCode: 'backtest_failed', failureStage: 'backtest' }])
+  assert.equal(parseTestResults(camelizeKeys(payload())).failedVariants, undefined)
+  assert.throws(() => parseTestResults(camelizeKeys(payload({ failed_variants: [{ variant_id: 'v002' }] }))), ModelLabError)
+})
+
+test('every reason a check, a stress row or a refused keep carries has words', () => {
+  const codes = ['no_rows', 'simulation_failed', 'no_benchmark', 'excess_negative_at_zero_cost', 'beyond_grid', 'too_few_days', 'intervals_not_served', 'chance_line_not_served',
+    'no_interval', 'too_few_seeds', 'no_assumed_cost', 'model_seed_has_no_effect', 'no_model_trained', 'check_policy_invalid', 'check_policy_version_unknown', 'not_requested',
+    'run_not_completed', 'results_expired', 'internal_plan_required', 'guard_does_not_hold', 'guard_not_evaluated', 'guards_incomplete']
+  const unknown = reasonText(undefined)
+  for (const code of codes) assert.notEqual(reasonText(code), unknown, code)
+})
+
+test('fixture checks and stress satisfy the same check as the platform; trials raise the bar with a why', async () => {
+  resetFixtureWorld()
+  for (const checks of ['served', 'trials'] as const) {
+    const source = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, detail: 'v2', checks })
+    const results = await source.getTestResults(resultsId('set-1'))
+    const d = parseVariantDetail(snakeAndBack(await source.getVariantDetail(results.id, results.variants[0].id)))
+    assert.ok(d.stress && d.checkFamilies, checks)
+    const families = d.checkFamilies
+    for (const f of [families.claim, families.stress]) assert.equal(f.counts.checks, f.checks.length)
+    if (checks === 'trials') {
+      const sharpe = families.claim.checks.find((c) => c.id === 'sharpe_above_chance')!
+      assert.notEqual(sharpe.state, 'holds')
+      assert.equal(sharpe.why, 'hurdle_rose_with_trials')
+      assert.equal(sharpe.hurdleSource, 'best_of_n_by_chance')
+    }
+  }
+  // Bundle v1 has no stress members: every stress check is not evaluated, never a pass.
+  const v1 = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, detail: 'v1' })
+  const results = await v1.getTestResults(resultsId('set-1'))
+  const d = await v1.getVariantDetail(results.id, results.variants[0].id)
+  assert.equal(d.stress, null)
+  assert.ok(d.checkFamilies?.stress.checks.every((c) => c.state === 'not_evaluated'))
+})
+
+test('a fixture keep is judged on the guards, recorded once, and becomes the standing', async () => {
+  resetFixtureWorld()
+  const id = (await new FixtureSource().getThesis(specId('cheap'))).tests[0].id
+  const refused = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, detail: 'v1' }).keepVariant(id, 'v001')
+  assert.equal(refused.outcome, 'refused')
+  assert.ok(refused.outcome === 'refused' && refused.reason !== 'guard_does_not_hold' ? refused.guards.some((g) => g.id === 'traded_after_signal') : true)
+  const source = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, detail: 'v2' })
+  const guards = (await source.getTestResults(id)).variants[0].checks!.guards
+  const kept = await source.keepVariant(id, 'v001')
+  if (guards.every((g) => g.state === 'holds')) {
+    assert.equal(kept.outcome, 'kept')
+    assert.equal((await source.keepVariant(id, 'v001')).outcome === 'kept' && !(await source.keepVariant(id, 'v001') as { created: boolean }).created, true)
+    assert.equal((await source.getThesis(specId('cheap'))).standing?.variantId, 'v001')
+    assert.equal((await source.getTestResults(id)).kept?.variantId, 'v001')
+  } else {
+    assert.equal(kept.outcome, 'refused')
+  }
+})
+
+function snakeAndBack(value: unknown) {
+  return camelizeKeys(JSON.parse(JSON.stringify(snakeizeKeys(value))))
+}
+
+/*
+ * The signal test (kind K1, finance-backend B4.3 `SignalTestBlock`, contract signal_test.v1),
+ * in the snake_case `app/model_lab_signal.signal_test_block` serves. No route serves it yet:
+ * the parser reads it from the variant detail and the envelope's kind, additively.
+ */
+const BACKEND_EXAMPLE = {
+  contract: 'signal_test.v1',
+  method: { buckets: 10, bucketing: 'trailing_percentile_per_ticker', rank_ic: 'time_series_per_ticker', pooled_rank_ic: 'mean_over_tickers', forward_return: 'close_to_close', independent_windows: 'distinct_dates_over_horizon', sample: 'same_rows_as_staircase' },
+  horizons: [{
+    horizon_days: 5, rank_ic: 0.174, rank_ic_interval: null, observations: 996, independent_windows: 66, first_date: '2020-03-30', last_date: '2021-07-06', top_minus_bottom: 1.341, top_minus_bottom_interval: null, monotonicity: 0.964,
+    tickers: [
+      { ticker: 'AAA', rank_ic: 0.181, observations: 332, independent_windows: 66, first_date: '2020-03-30', last_date: '2021-07-06' },
+      { ticker: 'DDD', rank_ic: null, observations: 0, independent_windows: 0, first_date: null, last_date: null },
+    ],
+  }],
+  staircase: [{ horizon_days: 5, bars: Array.from({ length: 10 }, (_, k) => ({
+    bucket: k + 1, lower_percentile: k / 10, upper_percentile: (k + 1) / 10, observations: k === 9 ? 0 : 100, dates: k === 9 ? 0 : 88,
+    mean_forward_return: k === 9 ? null : -0.828 + k * 0.15, mean_forward_return_interval: null, median_forward_return: k === 9 ? null : -1.028 + k * 0.1, hit_rate: k === 9 ? null : 0.37,
+  })) }],
+  does_not_apply: { layers: ['prediction', 'portfolio'], reason: 'no_model_trained_no_positions_simulated' },
+  unavailable: {
+    'horizons.rank_ic_interval': 'intervals_not_built', 'horizons.top_minus_bottom_interval': 'intervals_not_built', 'staircase.mean_forward_return_interval': 'intervals_not_built',
+    'horizons[h=5].tickers[DDD].rank_ic': 'no_observations', 'staircase[h=5].bars[b=10].stats': 'no_observations',
+  },
+}
+type Block = typeof BACKEND_EXAMPLE
+const withBlock = (patch: (b: Block) => unknown) => parseDetail(detailPayload({ signal_test: patch(structuredClone(BACKEND_EXAMPLE)) }))
+
+test('a signal test envelope is read; a strategy envelope reads as before; another kind is still refused', () => {
+  const signal = { ...VARIANT_ENVELOPE, kind: 'signal_test', layers: ['data', 'signal'] }
+  const read = parse(payload({ envelope: TEST_ENVELOPE, variants: [variant({ envelope: signal, series: null, unavailable: { series: 'not_exported' } })], dimensions: [] }))
+  assert.equal(read.variants[0].envelope?.kind, 'signal_test')
+  assert.deepEqual(read.variants[0].envelope?.layers, ['data', 'signal'])
+  assert.equal(parse(payload({ variants: [variant({ envelope: VARIANT_ENVELOPE })] })).variants[0].envelope?.kind, 'strategy_backtest')
+  refused(payload({ variants: [variant({ envelope: { ...VARIANT_ENVELOPE, kind: 'factor_test' } })] }))
+})
+
+test('the signal test block is read as served, with every reason under its own key', () => {
+  const d = withBlock((b) => b)
+  const sig = d.signalTest!
+  assert.deepEqual(d.unavailable, {})
+  assert.equal(sig.contract, 'signal_test.v1')
+  assert.equal(sig.method?.pooledRankIc, 'mean_over_tickers')
+  assert.equal(sig.horizons?.[0].rankIc, 0.174)
+  assert.equal(sig.horizons?.[0].independentWindows, 66)
+  assert.equal(sig.horizons?.[0].tickers[1].rankIc, null)
+  assert.equal(sig.staircase?.[0].bars.length, 10)
+  assert.equal(sig.staircase?.[0].bars[9].meanForwardReturn, null)
+  assert.deepEqual(sig.doesNotApply, { layers: ['prediction', 'portfolio'], reason: 'no_model_trained_no_positions_simulated' })
+  assert.equal(signalWhy(sig, signalKeys.stats(5, 10)), 'no_observations')
+  assert.equal(reasonWord(signalWhy(sig, signalKeys.stats(5, 10))), 'Not calculated')
+  assert.deepEqual(signalTickers(sig.horizons!), ['AAA', 'DDD'])
+  // A strategy detail carries no block and reads exactly as before.
+  assert.equal('signalTest' in parseDetail(detailPayload()), false)
+})
+
+test('slice 4 method facts read in words at every depth: the price basis, the day it is as of, the lag', () => {
+  const served = { ...BACKEND_EXAMPLE, method: { ...BACKEND_EXAMPLE.method, price_basis: 'total_return_adjusted_close', price_adjusted_as_of: '2021-07-06', lag_days: 1 } }
+  const sig = parseDetail(detailPayload({ signal_test: served })).signalTest!
+  const facts = Object.fromEntries(methodFacts(sig.method!).map((f) => [f.key, [f.label, f.value]]))
+  assert.deepEqual(facts.priceBasis, ['Prices', 'Close adjusted for splits and dividends (total return)'])
+  assert.deepEqual(facts.priceAdjustedAsOf, ['Adjusted as of', 'Jul 6, 2021'])
+  assert.deepEqual(facts.lagDays, ['Input known', '1 trading day before'])
+  assert.equal(priceBasisWords(sig.method), 'close adjusted for splits and dividends, as of Jul 6, 2021')
+  // Only what is served: no date without one, nothing without a basis.
+  assert.equal(priceBasisWords({ priceBasis: 'total_return_adjusted_close' }), 'close adjusted for splits and dividends')
+  assert.equal(priceBasisWords({ priceAdjustedAsOf: '2021-07-06' }), null)
+  assert.equal(priceBasisWords(null), null)
+})
+
+test('every reason slice 4 serves, or keeps on the durable row, has words', () => {
+  const served = ['not_exported', 'not_built', 'not_recorded', 'durable_result_not_recorded', 'internal_plan_required', 'not_reported', 'entities_not_recorded', 'no_observations', 'results_expired', 'detail_part_unreadable', 'bundle_unavailable', 'bundle_unreadable', 'bundle_read_deadline', 'bundle_not_published', 'engine_default_not_recorded']
+  const durable = ['no_model_trained', 'no_model_audit', 'no_positions_simulated', 'distinct_dates_not_exported']
+  for (const reason of [...served, ...durable]) assert.notEqual(reasonText(reason), 'No reason given.', reason)
+  assert.equal(reasonWord('no_positions_simulated'), 'Not calculated')
+  assert.equal(reasonText('no_model_trained'), 'No model was trained in this run.')
+})
+
+test('the signal fixture is the shape slice 4 serves, and the strict parsers read it', async () => {
+  const source = new FixtureSource(DEFAULT_FIXTURE_STATE)
+  const results = parseTestResults(await source.getTestResults(signalTestId()))
+  const v = results.variants[0]
+  assert.equal(v.returnBasis, 'total_return')
+  assert.equal(v.envelope?.returnBasis, 'total_return')
+  // The finer reasons of decision 5, served in place of `not_exported` (finance-backend #161, fix round 1).
+  const vWhy = v.unavailable as Record<string, string>
+  assert.equal(vWhy.matchesLabelBasis, 'no_model_trained')
+  for (const figure of ['excessPoints', 'netReturn', 'grossReturn', 'sharpe', 'hitRate', 'series', 'benchmarkDaysTotal']) assert.equal(vWhy[figure], 'no_positions_simulated', figure)
+  assert.equal(results.unavailable.dates, 'no_positions_simulated')
+  assert.equal(v.envelope?.receipt?.seed, null)
+  assert.equal(v.envelope?.unavailable['receipt.seed'], 'no_model_trained')
+  assert.equal(v.envelope?.effectivePeriod.tradingDays, null)
+  assert.equal(v.envelope?.unavailable['effectivePeriod.tradingDays'], 'distinct_dates_not_exported')
+  for (const k of ['benchmarkSymbol', 'benchmarkType', 'costsEnabled', 'transactionCostBps', 'slippageBps', 'executionMode', 'cashRate']) assert.equal(v.envelope?.unavailable[`assumptions.${k}`], 'no_positions_simulated', k)
+  assert.equal(vWhy.checks, 'not_built')
+  assert.equal(vWhy.intervals, 'not_built')
+  assert.equal(results.unavailable.benchmarkSeries, 'no_positions_simulated')
+  assert.equal(results.unavailable.chanceLine, 'not_built')
+  assert.ok(!Object.values(v.envelope!.unavailable).includes('not_exported'))
+  assert.ok(!Object.values(vWhy).includes('not_exported'))
+  assert.equal(v.envelope?.effectivePeriod.entities, 3)
+  assert.equal(results.receipt?.total, 0.1)
+  assert.match(results.statement, /^Signal test: /)
+  const d = parseVariantDetail(await source.getVariantDetail(results.id, v.id))
+  assert.equal(d.returnBasis, 'total_return')
+  const expected: Record<string, string> = {
+    monthly: 'no_positions_simulated', calendarYears: 'no_positions_simulated', drawdownEpisodes: 'no_positions_simulated', costGrid: 'no_positions_simulated',
+    signalActions: 'no_positions_simulated', timing: 'no_positions_simulated', namedEpisodes: 'no_positions_simulated', stress: 'no_positions_simulated',
+    folds: 'no_model_trained', importance: 'no_model_trained', trainingRows: 'no_model_trained', prediction: 'no_model_trained',
+    rowsByFilter: 'no_model_trained', seedVariance: 'no_model_trained', matchesLabelBasis: 'no_model_trained',
+    leakageAudit: 'no_model_audit', 'series.netEquity': 'no_positions_simulated',
+  }
+  for (const [member, reason] of Object.entries(expected)) assert.equal(d.unavailable[member], reason, member)
+  for (const member of ['rowsByFilter', 'timing', 'leakageAudit', 'prediction'] as const) assert.equal(d[member], null)
+  // No strategy field is left on the generic reason, and every finer one has words.
+  assert.ok(!Object.values(d.unavailable).includes('not_exported'))
+  for (const reason of new Set([...Object.values(d.unavailable), ...Object.values(vWhy), ...Object.values(v.envelope!.unavailable)])) assert.notEqual(reasonText(reason), 'No reason given.', reason)
+  assert.deepEqual(Object.keys(d.signalTest!.method!).slice(-3), ['priceBasis', 'priceAdjustedAsOf', 'lagDays'])
+})
+
+test('every value finance-backend declares closed for the block is read, with words', () => {
+  for (const layers of [['prediction'], ['portfolio'], ['prediction', 'portfolio'], []]) {
+    const d = withBlock((b) => ({ ...b, does_not_apply: { ...b.does_not_apply, layers } }))
+    assert.deepEqual(d.signalTest?.doesNotApply?.layers, layers)
+  }
+  assert.equal(notExercisedWords(withBlock((b) => b).signalTest, ['prediction', 'portfolio']), 'No model was trained, no positions were simulated.')
+  for (const reason of ['no_observations', 'insufficient_observations', 'constant_signal', 'constant_return', 'intervals_not_built']) {
+    const d = withBlock((b) => ({ ...b, unavailable: { ...b.unavailable, 'horizons[h=5].tickers[DDD].rank_ic': reason } }))
+    const why = signalWhy(d.signalTest!, signalKeys.ticker(5, 'DDD'))
+    assert.equal(why, reason)
+    assert.notEqual(reasonText(why), 'No reason given.', reason)
+  }
+  assert.equal(reasonWord('intervals_not_built'), 'Not built yet')
+})
+
+/* One value outside a closed set, or a part that does not fit, nulls only that part. */
+const SIGNAL_BROKEN: readonly (readonly [string, 'method' | 'horizons' | 'staircase' | 'doesNotApply', (b: Block) => unknown])[] = [
+  ['layer', 'doesNotApply', (b) => ({ ...b, does_not_apply: { ...b.does_not_apply, layers: ['execution'] } })],
+  ['does-not-apply reason', 'doesNotApply', (b) => ({ ...b, does_not_apply: { ...b.does_not_apply, reason: 'no_model_trained' } })],
+  ['bucket', 'staircase', (b) => { b.staircase[0].bars[3].bucket = 7; return b }],
+  ['bar count', 'staircase', (b) => { b.staircase[0].bars.pop(); return b }],
+  ['bar with half its statistics', 'staircase', (b) => { (b.staircase[0].bars[0] as Record<string, unknown>).hit_rate = null; return b }],
+  ['rank IC above 1', 'horizons', (b) => { b.horizons[0].rank_ic = 1.4; return b }],
+  ['interval shape', 'horizons', (b) => { (b.horizons[0] as Record<string, unknown>).rank_ic_interval = { lower: 0.1, upper: 0.2 }; return b }],
+  ['ticker count', 'horizons', (b) => { b.horizons[0].tickers[0].observations = -1; return b }],
+  ['method value', 'method', (b) => ({ ...b, method: { ...b.method, buckets: 10.5 } })],
+]
+
+for (const [name, part, patch] of SIGNAL_BROKEN) {
+  test(`signal test: an unknown ${name} nulls only ${part}, with its reason`, () => {
+    const d = withBlock(patch)
+    const sig = d.signalTest!
+    assert.equal(sig[part], null)
+    assert.equal(sig.unavailable[part], 'detail_part_unreadable')
+    assert.equal(reasonText(signalWhy(sig, part)), 'This part of the run cannot be read.')
+    for (const other of (['method', 'horizons', 'staircase', 'doesNotApply'] as const).filter((p) => p !== part)) assert.ok(sig[other], `${name}: ${other}`)
+    assert.deepEqual(d.unavailable, {})
+  })
+}
+
+test('signal test: another contract version or a broken reason map nulls the block only, never the page', () => {
+  for (const patch of [(b: Block) => ({ ...b, contract: 'signal_test.v2' }), (b: Block) => ({ ...b, unavailable: { 'horizons.rank_ic_interval': 3 } }), () => 'block']) {
+    const d = parseDetail(detailPayload({ signal_test: patch(structuredClone(BACKEND_EXAMPLE)), benchmark_symbol: 'QQQ' }))
+    assert.equal(d.signalTest, null)
+    assert.deepEqual(d.unavailable, { signalTest: 'detail_part_unreadable' })
+    assert.equal(d.benchmarkSymbol, 'QQQ')
+  }
+  // Null with its reason, as a route would serve a block it could not build.
+  assert.equal(parseDetail(detailPayload({ signal_test: null, unavailable: { signal_test: 'bundle_unreadable' } })).unavailable.signalTest, 'bundle_unreadable')
+})
+
+test('signal test: a reason outside the closed set is not printed; it reads as an unreadable part', () => {
+  const d = withBlock((b) => ({ ...b, unavailable: { ...b.unavailable, 'staircase[h=5].bars[b=10].stats': 'bucket_skipped' } }))
+  assert.equal(signalWhy(d.signalTest!, signalKeys.stats(5, 10)), 'detail_part_unreadable')
+  assert.equal(d.signalTest!.unavailable[signalKeys.ticker(5, 'DDD')], 'no_observations')
+  assert.ok(d.signalTest!.staircase && d.signalTest!.horizons)
+})
+
+test('signal test: null intervals say intervals_not_built; a served pair is read and kept on the scale', () => {
+  const sig = withBlock((b) => b).signalTest!
+  for (const key of [signalKeys.barInterval, signalKeys.icInterval, signalKeys.spreadInterval]) assert.equal(sig.unavailable[key], 'intervals_not_built', key)
+  assert.deepEqual([signalKeys.barInterval, signalKeys.icInterval, signalKeys.spreadInterval], ['staircase.meanForwardReturnInterval', 'horizons.rankIcInterval', 'horizons.topMinusBottomInterval'])
+  assert.equal(sig.horizons![0].rankIcInterval, null)
+  assert.equal(sig.staircase![0].bars[0].meanForwardReturnInterval, null)
+  const served = withBlock((b) => {
+    (b.horizons[0] as Record<string, unknown>).rank_ic_interval = [0.05, 0.41];
+    (b.staircase[0].bars[0] as Record<string, unknown>).mean_forward_return_interval = [-3.5, 0.4]
+    return b
+  }).signalTest!
+  assert.deepEqual(served.horizons![0].rankIcInterval, [0.05, 0.41])
+  assert.ok(stairScale(served.staircase!).lo <= -3.5)
+  assert.ok(icScale(served.horizons!, false) >= 0.41)
+  assert.equal(withBlock((b) => { (b.horizons[0] as Record<string, unknown>).rank_ic_interval = [0.4, 0.1]; return b }).signalTest!.horizons, null)
+})
+
+test('signal test: each null per-ticker rank IC has its own reason, under the key the edge camelizes', () => {
+  const sig = withBlock((b) => {
+    b.horizons[0].tickers.push({ ticker: 'brk_b', rank_ic: null, observations: 40, independent_windows: 1, first_date: '2020-03-30', last_date: '2020-05-27' })
+    return { ...b, unavailable: { ...b.unavailable, 'horizons[h=5].tickers[brk_b].rank_ic': 'insufficient_observations' } }
+  }).signalTest!
+  assert.equal(signalWhy(sig, signalKeys.ticker(5, 'DDD')), 'no_observations')
+  assert.equal(reasonText(signalWhy(sig, signalKeys.ticker(5, 'DDD'))), 'No rows fell here.')
+  // A ticker with an underscore is camelized inside the key exactly as the edge does it.
+  assert.equal(signalWhy(sig, signalKeys.ticker(5, 'brk_b')), 'insufficient_observations')
+  assert.equal(signalWhy(sig, signalKeys.ticker(5, 'AAA')), 'not_recorded')
+})
+
+test('the signal fixture is the backend shape: it passes the same edge and parser, and its run reads as K1', async () => {
+  const served = servedSignalBlock()
+  const direct = parseDetail(detailPayload({ signal_test: served })).signalTest!
+  assert.deepEqual(direct.unavailable, Object.fromEntries(Object.entries(camelizeKeys<Record<string, unknown>>({ x: served.unavailable }).x as Record<string, string>)))
+  for (const h of direct.horizons!) {
+    // One sample per horizon: the bars, the stocks and the pooled row count the same rows.
+    const bars = direct.staircase!.find((s) => s.horizonDays === h.horizonDays)!.bars
+    assert.equal(bars.reduce((a, b) => a + b.observations, 0), h.observations)
+    assert.equal(h.tickers.reduce((a, t) => a + t.observations, 0), h.observations)
+    for (const t of h.tickers) assert.equal(t.rankIc === null, signalWhy(direct, signalKeys.ticker(h.horizonDays, t.ticker)) !== 'not_recorded')
+  }
+  const source = new FixtureSource(DEFAULT_FIXTURE_STATE)
+  const results = parseTestResults(camelizeKeys(snakeizeKeys(await source.getTestResults(signalTestId()))))
+  const v = results.variants[0]
+  assert.equal(v.envelope?.kind, 'signal_test')
+  const detail = parseVariantDetail(await source.getVariantDetail(results.id, v.id))
+  assert.ok(detail.signalTest?.staircase?.length === 3)
+  assert.ok(isSignalRun(v.envelope, detail))
+  assert.deepEqual(notExercised(detail.signalTest, v.envelope), ['prediction', 'portfolio'])
+  assert.equal(isSignalRun((await source.getTestResults(resultsId('set-1'))).variants[0].envelope, null), false)
+})
+
+/* Block 7 of a signal test: the lag, the past-only percentile and the separate windows, at every depth (decision 6, condition 1). */
+test('a signal test’s data facts are served values at every depth; depth only adds detail', async () => {
+  const source = new FixtureSource(DEFAULT_FIXTURE_STATE)
+  const results = parseTestResults(await source.getTestResults(signalTestId()))
+  const block = parseVariantDetail(await source.getVariantDetail(results.id, results.variants[0].id)).signalTest!
+  const why = () => 'not_recorded'
+  const at = (depth: 'guided' | 'advanced' | 'lab') => Object.fromEntries(signalDataFacts(block, why, depth).map((f) => [f.key, f]))
+  const guided = at('guided')
+  assert.deepEqual(Object.keys(guided), ['lag', 'percentile', 'windows'])
+  assert.equal(guided.lag.value, '1 trading day before')
+  assert.equal(guided.percentile.value, 'From past values only')
+  assert.equal(guided.windows.value, '5 days 66 · 20 days 15 · 60 days 4')
+  for (const f of Object.values(guided)) {
+    assert.equal(f.reason, null, f.key)
+    assert.equal(f.note, null, f.key)
+    assert.equal(f.horizons, null, f.key)
+  }
+  const advanced = at('advanced')
+  assert.equal(advanced.lag.value, guided.lag.value)
+  assert.equal(advanced.percentile.note, 'each stock’s own, up to that day, in 10 steps')
+  assert.equal(advanced.windows.note, 'Distinct days ÷ horizon')
+  assert.equal(advanced.windows.horizons, null)
+  const full = at('lab')
+  assert.deepEqual(full.windows.horizons, [{ horizonDays: 5, windows: 66, observations: 996 }, { horizonDays: 20, windows: 15, observations: 951 }, { horizonDays: 60, windows: 4, observations: 308 }])
+})
+
+test('a missing data fact carries its reason: the lag not served, the method or the horizons unreadable, no block', () => {
+  const noLag = withBlock((b) => b).signalTest!
+  assert.equal(noLag.method?.lagDays, undefined)
+  const [lag, percentile] = signalDataFacts(noLag, () => 'detail_part_unreadable', 'guided')
+  assert.equal(lag.value, null)
+  assert.equal(lag.reason, 'not_recorded')
+  assert.equal(percentile.value, 'From past values only')
+  // `method` is open text: another bucketing is shown as written, never as "past values only".
+  const other = withBlock((b) => ({ ...b, method: { ...b.method, bucketing: 'whole_sample' } })).signalTest!
+  assert.equal(signalDataFacts(other, () => 'not_recorded', 'advanced')[1].value, 'whole sample')
+  assert.equal(signalDataFacts(other, () => 'not_recorded', 'advanced')[1].note, null)
+  const broken = withBlock((b) => ({ ...b, method: { ...b.method, buckets: 10.5 }, horizons: [{ ...b.horizons[0], rank_ic: 2 }] })).signalTest!
+  assert.equal(broken.method, null)
+  assert.equal(broken.horizons, null)
+  const facts = signalDataFacts(broken, (part) => broken.unavailable[part] ?? 'not_recorded', 'lab')
+  for (const f of facts) {
+    assert.equal(f.value, null, f.key)
+    assert.equal(f.reason, 'detail_part_unreadable', f.key)
+    assert.equal(f.note, null, f.key)
+  }
+  for (const f of signalDataFacts(null, () => 'envelope_not_served', 'advanced')) assert.equal(f.reason, 'envelope_not_served', f.key)
+})
+
+/* FV-19 on "Period used", for every run kind: a day count, or the mark with its reason. */
+test('the period used names why it has no day count, on a strategy run and on a signal test', async () => {
+  const strategy = parse(payload({ variants: [variant({ envelope: VARIANT_ENVELOPE })] })).variants[0]
+  assert.equal(periodDaysWhy(strategy.envelope, strategy.unavailable), null)
+  const noCount = parse(payload({ variants: [variant({ envelope: { ...VARIANT_ENVELOPE, effective_period: { ...VARIANT_ENVELOPE.effective_period, trading_days: null }, unavailable: { 'effective_period.trading_days': 'trading_days_not_recorded' } } })] })).variants[0]
+  assert.equal(noCount.envelope?.effectivePeriod.tradingDays, null)
+  assert.equal(periodDaysWhy(noCount.envelope, noCount.unavailable), 'trading_days_not_recorded')
+  const unnamed = parse(payload({ variants: [variant({ envelope: { ...VARIANT_ENVELOPE, effective_period: { ...VARIANT_ENVELOPE.effective_period, trading_days: null } } })] })).variants[0]
+  assert.equal(periodDaysWhy(unnamed.envelope, unnamed.unavailable), 'not_recorded')
+  // An older backend serves no envelope: the range comes from the dates, and the count's reason is the envelope's.
+  const older = parse(payload({ variants: [variant({})] })).variants[0]
+  assert.equal(older.envelope ?? null, null)
+  assert.equal(periodDaysWhy(older.envelope, older.unavailable), older.unavailable.envelope ?? 'envelope_not_served')
+  const source = new FixtureSource(DEFAULT_FIXTURE_STATE)
+  const signal = parseTestResults(await source.getTestResults(signalTestId())).variants[0]
+  const why = periodDaysWhy(signal.envelope, signal.unavailable)
+  assert.equal(why, 'distinct_dates_not_exported')
+  assert.equal(reasonText(why!), 'Only separate windows were counted, not days.')
+})
+
+test('a run in progress reads as a signal test from its stages, never as a trained model', () => {
+  const stage = (index: number, name: string) => ({ index, name, owner: name, detail: '', skipped: false })
+  assert.equal(isSignalProgress({ stages: [stage(0, 'Data'), stage(1, 'Signal test'), stage(2, 'Results')] }), true)
+  assert.equal(isSignalProgress({ stages: ['Data', 'Model', 'Rules', 'Simulation', 'Results'].map((name, i) => stage(i, name)) }), false)
+  assert.equal(isSignalProgress({ stages: [] }), false)
+})
+
+/* ---------- hold-out (finance-backend #162, B3.1; plan F3.1) ---------- */
+
+const OPENING = {
+  test_id: 't', variant_id: 'v001', keep_index: 1, opened_by: 'u', opened_at: '2026-12-04T10:00:00+00:00',
+  from: '2025-10-01', to: '2026-09-30', configurations_seen: 4, seen_before: false,
+}
+const SEALED = { status: 'sealed', reason: 'not_opened', applied: true, months: 12, from: '2025-10-01', to: '2026-09-30', seen_before: false, opened: null, results: null }
+
+test('the hold-out reads strictly what it serves and stays additive for older answers', () => {
+  // An older backend: only status, reason and applied.
+  assert.equal(parse(payload()).holdOut.applied, false)
+  const sealed = parse(payload({ hold_out: SEALED })).holdOut
+  assert.equal(sealed.status, 'sealed')
+  assert.equal(sealed.from, '2025-10-01')
+  assert.equal(sealed.seenBefore, false)
+  const opened = parse(payload({ hold_out: { ...SEALED, status: 'opened', reason: 'opened_once', opened: OPENING, results: { variant_id: 'v001', trading_days: 251, metrics: { sharpe: 1.5, total_return: 0.04, excess_points: null } } } })).holdOut
+  assert.equal(opened.opened?.configurationsSeen, 4)
+  assert.equal(opened.results?.metrics.sharpe, 1.5)
+  assert.equal(opened.results?.metrics.totalReturn, 0.04)
+  // A run that asked for one but had too little history keeps nothing apart and says so.
+  assert.equal(parse(payload({ hold_out: { status: 'not_available', reason: 'not_enough_history', applied: false, months: 12, from: null, to: null, seen_before: null, opened: null, results: null } })).holdOut.reason, 'not_enough_history')
+  // A field present in the wrong shape, or a known status that disagrees with its fields, fails the page.
+  refused(payload({ hold_out: { ...SEALED, from: 'soon' } }))
+  refused(payload({ hold_out: { ...SEALED, seen_before: 'yes' } }))
+  refused(payload({ hold_out: { ...SEALED, applied: false } }))
+  refused(payload({ hold_out: { ...SEALED, status: 'opened', reason: 'opened_once' } }))
+  refused(payload({ hold_out: { ...SEALED, status: 'opened', reason: 'opened_once', opened: { ...OPENING, configurations_seen: -1 } } }))
+  refused(payload({ hold_out: { ...SEALED, results: { variant_id: 'v001', trading_days: 1, metrics: { sharpe: 'high' } } } }))
+})
+
+test('a claim is judged a second time on the sealed numbers, one point against the plain threshold', async () => {
+  const { secondJudgment, holdOutPhase, periodBar, holdOutShown } = await import('../lib/model-lab/holdout')
+  const check = { id: 'sharpe_above_chance', family: 'claim', state: 'unclear', value: 0.9, interval90: [0.1, 1.6], threshold: 0, hurdle: 1.1, hurdleSource: 'best_of_n_by_chance', comparison: 'gt', scale: 'sharpe', basis: 'interval', sampleSize: 500, trials: 9, evidence: 'intervals.sharpe', reason: null, why: 'hurdle_rose_with_trials' } as const
+  const results = { variantId: 'v001', tradingDays: 251, metrics: { sharpe: 0.5 } }
+  // Below the raised hurdle, above the plain threshold: the hold-out is one look, so no trial count raises it.
+  assert.deepEqual(secondJudgment(check, results), { value: 0.5, state: 'holds', text: '0.50', why: null })
+  assert.equal(secondJudgment(check, { ...results, metrics: { sharpe: -0.2 } }).state, 'does_not_hold')
+  assert.equal(secondJudgment(check, { ...results, metrics: {} }).state, 'not_evaluated')
+  assert.equal(secondJudgment({ ...check, id: 'deflated_sharpe', scale: 'probability', comparison: 'gte', threshold: 0.95 }, results).state, 'not_evaluated')
+  assert.equal(secondJudgment(check, null).state, 'not_evaluated')
+  const h = { status: 'sealed', reason: 'not_opened', applied: true, from: '2025-10-01', to: '2026-09-30' }
+  assert.equal(holdOutPhase(h), 'sealed')
+  assert.equal(holdOutPhase({ ...h, status: 'opened' }), 'unread')
+  assert.equal(holdOutPhase({ status: 'not_available', reason: 'not_built', applied: false }), 'none')
+  const bar = periodBar(h, '2019-10-01')!
+  assert.ok(bar.holdShare > 0.13 && bar.holdShare < 0.15 && Math.abs(bar.publicShare + bar.holdShare - 1) < 1e-9)
+  assert.equal(periodBar(h, '2026-01-01'), null)
+  assert.equal(holdOutShown('fixtures'), true)
+  assert.equal(holdOutShown('backend'), false)
+})
+
+test('a fixture hold-out opens once, on the kept variant only, and a later run of the family is refused', async () => {
+  resetFixtureWorld()
+  const kept = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, holdout: 'kept' })
+  const single = (await kept.getThesis(specId('winners'))).tests.find((t) => t.kind === 'single')!.id
+  const before = await kept.getTestResults(single)
+  assert.equal(before.holdOut.status, 'sealed')
+  assert.equal(before.kept?.variantId, 'v001')
+  const other = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, holdout: 'other' }).openHoldOut(single, 'v001')
+  assert.equal(other.outcome === 'refused' && other.reason, 'variant_not_kept')
+  const opened = await kept.openHoldOut(single, 'v001')
+  assert.ok(opened.outcome === 'opened' && opened.created && opened.holdOut.status === 'opened' && opened.holdOut.results?.metrics.sharpe !== undefined)
+  const again = await kept.openHoldOut(single, 'v001')
+  assert.ok(again.outcome === 'opened' && !again.created)
+  // The set of the same thesis shares its family: its kept variant is refused with the opening that stands.
+  const set = resultsId('set-1')
+  const setKept = (await kept.getTestResults(set)).kept!.variantId
+  assert.equal((await kept.getTestResults(set)).holdOut.seenBefore, true)
+  const refusedOpen = await kept.openHoldOut(set, setKept)
+  assert.ok(refusedOpen.outcome === 'refused' && refusedOpen.reason === 'holdout_already_opened' && refusedOpen.opened?.testId === single)
+  const none = await new FixtureSource().openHoldOut(single, 'v001')
+  assert.equal(none.outcome === 'refused' && none.reason, 'holdout_not_kept')
+})
+
+test('timing v2 is read: bar, unit, instants with their resolution, and parts on each stop', () => {
+  const d = parseDetail(detailPayload({ timing: TIMING_V2 }))
+  assert.equal(d.timing?.version, 2)
+  assert.deepEqual(d.timing?.bar, { frequency: '1d', session: 'regular', close: 'official', source: 'dataset_default' })
+  assert.equal(d.timing?.timeUnit, 'session')
+  assert.equal(d.timing?.instants?.decidedAt.localTime, '00:00')
+  assert.equal(d.timing?.instants?.decidedAt.resolution, 'day')
+  assert.equal(d.timing?.instants?.publishedAt.resolution, 'unknown')
+  assert.equal(d.timing?.inputs?.[0].measured?.part, 'close')
+  assert.equal(d.timing?.inputs?.[0].measured?.instant, null)
+  assert.deepEqual(d.unavailable, {})
+})
+
+test('timing v2 keeps a precise instant only at second resolution, with its offset', () => {
+  const measured = { ...TIMING_V2.inputs[0].measured, resolution: 'second', instant: '2026-12-03T21:00:00Z' }
+  const d = parseDetail(detailPayload({ timing: { ...TIMING_V2, bar: { ...TIMING_V2.bar, frequency: '5m' }, inputs: [{ ...TIMING_V2.inputs[0], measured }] } }))
+  assert.equal(d.timing?.inputs?.[0].measured?.instant, '2026-12-03T21:00:00Z')
+  assert.equal(d.timing?.bar?.frequency, '5m')
+})
+
+test('timing v1 still reads, without the v2 fields', () => {
+  const d = parseDetail(detailPayload({ timing: TIMING }))
+  assert.equal(d.timing?.version, 1)
+  assert.equal(d.timing && 'instants' in d.timing, false)
+  assert.equal(d.timing?.inputs?.[0].measured?.part, undefined)
+})
+
+/* ---------- R5 units 1, 3 and 4 (finance-backend #164, #166, #173) ---------- */
+
+const STAGE_COUNTS = { version: 1, variants: 27, data: 1, features: 1, labels: 1, trainings: 3, predictions: 3, rule_sets: 9, simulations: 27, evaluations: 27, distinct_variants: 27, duplicates: [] }
+const SET_RESULTS = {
+  version: 1, base_variant_id: 'v001', distinct_results: 25, kept_variant_id: 'v014', kept_picked_after_results: true,
+  picked_forward: {
+    method: 'expanding_window_best_net_return', first_step: 'base_variant', switching_costs: 'not_charged', step_days: 63,
+    picks: [{ from_date: '2026-04-01', variant_id: 'v014' }], switches: 1, series: [1, 1.02],
+    net_return: { point: 4.1, interval_90: [-9.3, 17.2] }, sharpe: { point: 0.41, interval_90: [-0.3, 1.1] },
+  },
+  overfit_probability: { probability: 0.38, median_logit: 0.31 },
+  joint_bar: { bar_sharpe: 1.31, best_variant_id: 'v014', best_sharpe: 1.18, clears_bar: false, p_value: 0.08 },
+  unavailable: {},
+}
+
+test('stage counts, stage keys, counted trials and honest set results are read as served', () => {
+  const r = parse(payload({
+    stage_counts: STAGE_COUNTS,
+    set_results: SET_RESULTS,
+    variants: [variant({ stage_keys: { data: 'a', training: 'b' } })],
+  }))
+  assert.equal(r.stageCounts?.trainings, 3)
+  assert.equal(r.stageCounts?.ruleSets, 9)
+  assert.equal(r.setResults?.pickedForward?.netReturn.point, 4.1)
+  assert.deepEqual(r.setResults?.pickedForward?.picks, [{ fromDate: '2026-04-01', variantId: 'v014' }])
+  assert.equal(r.setResults?.overfitProbability?.probability, 0.38)
+  assert.equal(r.setResults?.jointBar?.barSharpe, 1.31)
+  assert.equal(r.setResults?.keptPickedAfterResults, true)
+  // Absent (an older backend) stays absent; null keeps its reason.
+  const old = parse(payload())
+  assert.equal(old.stageCounts, undefined)
+  assert.equal(old.setResults, undefined)
+  const none = parse(payload({ set_results: null, unavailable: { set_results: 'single_variant' } }))
+  assert.equal(none.setResults, null)
+  assert.equal(reasonWord(none.unavailable.setResults), 'Not calculated')
+})
+
+test('a new block that does not fit becomes null with its reason; the results still read', () => {
+  const bad = parse(payload({ stage_counts: { ...STAGE_COUNTS, rule_sets: -1 }, set_results: { ...SET_RESULTS, version: 2 } }))
+  assert.equal(bad.stageCounts, null)
+  assert.equal(bad.unavailable.stageCounts, 'detail_part_unreadable')
+  assert.equal(bad.setResults, null)
+  assert.equal(bad.unavailable.setResults, 'detail_part_unreadable')
+  // One part off: that part alone is null with its reason.
+  const part = parse(payload({ set_results: { ...SET_RESULTS, joint_bar: { bar_sharpe: 'high' } } }))
+  assert.equal(part.setResults?.jointBar, null)
+  assert.equal(part.setResults?.unavailable.jointBar, 'detail_part_unreadable')
+  assert.equal(part.setResults?.overfitProbability?.probability, 0.38)
+})
+
+test('the claim cap of R5 D6 is accepted: picked_after_results, unclear on a point, the family flag', () => {
+  const capped = CHECK('excess_after_costs', 'claim', { state: 'unclear', basis: 'point', why: 'picked_after_results' })
+  const d = parseDetail(detailPayload({ stress: STRESS, check_families: { ...FAMILIES, claim: FAMILY('claim', [capped], { picked_after_results: true }), stress: FAMILY('stress', FAMILIES.stress.checks, { picked_after_results: null }) } }))
+  const claim = d.checkFamilies!.claim
+  assert.equal(claim.pickedAfterResults, true)
+  assert.deepEqual(claim.checks.map((c) => [c.state, c.basis, c.why]), [['unclear', 'point', 'picked_after_results']])
+  // Any other reason for an unclear point still does not fit.
+  const other = parseDetail(detailPayload({ check_families: { ...FAMILIES, claim: FAMILY('claim', [CHECK('excess_after_costs', 'claim', { state: 'unclear', basis: 'point', why: 'other' })]) } }))
+  assert.equal(other.checkFamilies, null)
+  const flag = parseDetail(detailPayload({ check_families: { ...FAMILIES, claim: { ...FAMILIES.claim, picked_after_results: 'yes' } } }))
+  assert.equal(flag.checkFamilies, null)
+})
+
+test('the ledger reads its counted trials, and drops them alone when they do not fit', () => {
+  const ledger = (thesis: Record<string, unknown>) => ({ operator: 'sweep', ledger: { trial_index_in_thesis: 2, set_size: 27, thesis, family: null }, unavailable: {} })
+  const r = parse(payload({ envelope: ledger({ completed: 30, failed: 1, distinct_served_results: 26, unserved_completed_slots: 2, counted_trials: 28 }) }))
+  assert.equal(r.envelope?.ledger.thesis?.distinctServedResults, 26)
+  const off = parse(payload({ envelope: ledger({ completed: 30, failed: 1, distinct_served_results: 'many' }) }))
+  assert.equal(off.envelope?.ledger.thesis?.completed, 30)
+  assert.equal(off.envelope?.ledger.thesis?.distinctServedResults, undefined)
+})
+
+test('fixtures: an honest set serves its set results, and its kept variant reads picked after results', async () => {
+  const source = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, set: 'honest' })
+  const id = resultsId('set-1')
+  const r = parseTestResults(await source.getTestResults(id))
+  assert.ok(r.setResults?.pickedForward?.series)
+  assert.equal(r.setResults?.keptPickedAfterResults, true)
+  assert.ok(r.stageCounts && r.stageCounts.trainings <= r.stageCounts.variants)
+  const kept = r.setResults!.keptVariantId!
+  const v = parseVariantDetail(await source.getVariantDetail(id, kept))
+  assert.equal(v.checkFamilies?.claim.pickedAfterResults, true)
+  assert.ok(v.checkFamilies!.claim.checks.every((c) => c.state !== 'holds'))
+  // The base variant is not capped.
+  const base = parseVariantDetail(await source.getVariantDetail(id, 'v001'))
+  assert.notEqual(base.checkFamilies?.claim.pickedAfterResults, true)
 })

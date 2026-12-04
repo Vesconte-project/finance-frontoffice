@@ -77,6 +77,9 @@ A control that changes content sits next to the content it changes, in that bloc
 | `locked` | A paid plan unlocks it | Accent, lock, quieter field, the lock settles |
 | `error` | Something failed | `--down`, warning glyph, broken edges, one shake |
 | `empty` | Nothing is wrong, there is nothing yet | Neutral grey, hourglass, unconnected nodes, the hourglass turns |
+| `warning` | The block rendered, but a check on it does not hold | Ink, circled mark, one edge cut, the mark settles; a 3 px ink edge on the left, no tint |
+
+`warning` was added on 2026-12-03 for a failed guard on the Model Lab run page (`docs/model-lab/ia-and-checks.md` §3.3; `lab.run.guard-fails` and `lab.run.guards-fail`). It is `inline` only and sits above the block's own evidence, which stays readable: nothing failed to load, so it is not an `error`, and nothing is a loss, so it is ink, never red (colour names a category or a direction, never a magnitude). Its action jumps to the guard's row. `tests/site-copy-lint.test.ts` holds it to the inline surface. One exception (2026-12-04, hold-out, plan F3.1): `lab.run.holdout-confirm` is a `warning` dialog, the question asked right after the reader presses Open hold-out, because the act can be done only once; its status label says so ("Once only"). The refusal that may follow is inline again (`lab.run.holdout-refused`).
 
 The surface follows the trigger, never the mood:
 

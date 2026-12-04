@@ -27,7 +27,7 @@ export default function ParamEditor({ param, values, several, onChange, onSevera
   }
 
   return (
-    <div className="space-y-2 border-t border-[var(--line)] py-4 first:border-t-0">
+    <div className="space-y-2 border-t border-[var(--line)] py-4 first:border-t-0" data-param={param.id} data-param-compared={multi && values.length > 1 ? '' : undefined}>
       <div>
         <h3 className="text-card-title text-content-primary">{param.label}</h3>
         <p className="text-body-sm text-content-muted">{param.hint}</p>

@@ -231,6 +231,8 @@ export type ThesisDetail = Readonly<{
   tests: readonly TestSummary[]
   /** Present only for admins. */
   lineage: Lineage | null
+  /** The thesis's latest keep (finance-backend #155), or null when nothing was kept. Absent from older backends. */
+  standing?: KeepRecord | null
 }>
 
 /* ---------- tests, quotes and runs ---------- */
@@ -252,16 +254,63 @@ export type Draft = Readonly<{
   /** The thesis this test belongs to; null starts a new thesis. */
   thesisId: string | null
   registerCandidate: boolean
+  /** B3.1: months kept apart at the end of the period (12–36). Left out of the draft when no hold-out is asked for. */
+  holdout?: Readonly<{ months: number }>
 }>
 
-export type QuoteLine = Readonly<{ label: string; amount: number; note: string | null }>
+/** The check ids of policy v1 (finance-backend B2.5, `app/model_lab_checks.py`). */
+export type ClaimCheckId = 'excess_after_costs' | 'sharpe_above_chance' | 'deflated_sharpe'
+export type StressCheckId = 'costs_x2' | 'one_day_late' | 'break_even_cost' | 'each_sub_period' | 'other_seeds_agree'
+export type PolicyCheckId = ClaimCheckId | StressCheckId
+
+/**
+ * The quote's `check_policy` (B2.5, #163): the criteria a run is judged by, fixed at
+ * quote time and kept at admission. `sha256` hashes the rest. Read by
+ * `parseCheckPolicy` (`lib/model-lab/check-policy.ts`), which keeps known ids only.
+ */
+export type CheckPolicy = Readonly<{
+  version: 1
+  rigor: Rigor
+  claimChecks: readonly ClaimCheckId[]
+  stressChecks: readonly StressCheckId[]
+  thresholds: Readonly<Partial<Record<PolicyCheckId, number>>>
+  seedMetric: string | null
+  seedMinimum: number | null
+  sha256: string
+}>
+
+/** `key` (finance-backend #160): a stable id, `data`, `training`, `rules`, `simulations`, `checks` or `holdout` (B3.1); older quotes omit it. `label` is display text only. */
+export type QuoteLine = Readonly<{ key?: string; label: string; amount: number; note: string | null }>
 export type PreflightSeverity = 'block' | 'warn'
 export type PreflightFinding = Readonly<{
   severity: PreflightSeverity
   title: string
   detail: string
   fix: Readonly<{ key: string; label: string }> | null
+  /** A stable id for a few findings (`duplicate_variants`, `decay_status_not_dated`); absent or null on the rest. */
+  code?: string | null
 }>
+
+/*
+ * Distinct work by stage (finance-backend #164, R5 unit 1): the number of distinct stage keys
+ * among the variants. `duplicates` groups the variants equal at every stage (exact copies).
+ */
+export type StageCounts = Readonly<{
+  version: 1
+  variants: number
+  data: number
+  features: number
+  labels: number
+  trainings: number
+  predictions: number
+  ruleSets: number
+  simulations: number
+  evaluations: number
+  distinctVariants: number
+  duplicates: readonly (readonly string[])[]
+}>
+/** A draft the platform refuses before it runs (finance-backend #166, R5 D5); `duplicate_variants` only for now. */
+export type QuoteRefusal = Readonly<{ reason: string; groups: readonly (readonly string[])[] }>
 export type Quote = Readonly<{
   unit: Unit
   lines: readonly QuoteLine[]
@@ -272,6 +321,13 @@ export type Quote = Readonly<{
   ruleSets: number
   simulations: number
   findings: readonly PreflightFinding[]
+  /** Distinct work by stage (#164); absent from older quotes, null with `stageCountsUnavailable`. */
+  stageCounts?: StageCounts | null
+  stageCountsUnavailable?: string | null
+  /** #166: null unless the draft is refused as a whole. */
+  refusal?: QuoteRefusal | null
+  /** B2.5: served raw and read with `parseCheckPolicy`; older quotes omit it. Never fails the quote. */
+  checkPolicy?: unknown
 }>
 
 export type RunState = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'
@@ -295,7 +351,7 @@ export type Run = Readonly<{
 
 export type VariantValues = Readonly<Record<string, ParamValue>>
 export type ResultMetric = 'netReturn' | 'excessPoints' | 'sharpe' | 'hitRate'
-export type ResultField = ResultMetric | 'series' | 'dates' | 'benchmarkSeries' | 'receipt' | 'envelope' | 'checks' | 'intervals' | 'chanceLine'
+export type ResultField = ResultMetric | 'series' | 'dates' | 'benchmarkSeries' | 'receipt' | 'envelope' | 'checks' | 'intervals' | 'chanceLine' | 'stageCounts' | 'setResults'
 /** Why a field is null: a reason code from the platform. `lib/model-lab/results.ts` words it. */
 export type Unavailable = Readonly<Partial<Record<ResultField, string>>>
 
@@ -326,9 +382,12 @@ export type Variant = Readonly<{
   grossReturn?: number | null
   costPoints?: number | null
   costDragPoints?: number | null
+  /** The eight stage keys (finance-backend #164); absent from older backends. Not shown. */
+  stageKeys?: Readonly<Record<string, string>> | null
   /** What `netReturn`, `series` and the benchmark are made of; absent means price return. */
   returnBasis?: ReturnBasis
-  matchesLabelBasis?: boolean
+  /** Null on a signal test, which trains no label (`unavailable.matchesLabelBasis`). */
+  matchesLabelBasis?: boolean | null
   /** What the run was and the durable receipt (finance-backend #145). Absent from older backends; null with `unavailable.envelope`. */
   envelope?: VariantEnvelope | null
   /** The six v1 guards; null with `unavailable.checks`. */
@@ -383,6 +442,9 @@ export type ChanceScope = Readonly<{
   /** 0 to 1. */
   deflatedSharpeProbability: number | null
   probabilityUnavailable: string | null
+  /** R5 G1 (finance-backend #173): `completedTrials` counts distinct served results; the old count of variants. */
+  trialCountBasis?: string | null
+  completedVariants?: number | null
 }>
 export type ChanceLine = Readonly<{
   version: 1
@@ -425,8 +487,10 @@ export type DurableReceipt = Readonly<{
   backendCodeSha: string | null
   seed: number | null
 }>
+/** `signal_test` is kind K1 (finance-backend B4.3): no model trained, no positions simulated; its block is `VariantDetail.signalTest`. */
+export type RunKind = 'strategy_backtest' | 'signal_test'
 export type VariantEnvelope = Readonly<{
-  kind: 'strategy_backtest'
+  kind: RunKind
   layers: readonly RunLayer[]
   panelShape: 'single_asset_timing' | 'basket' | null
   assumptions: RunAssumptions
@@ -456,7 +520,14 @@ export type GuardCheck = Readonly<{
   reason: string | null
 }>
 export type GuardChecks = Readonly<{ version: 1; guards: readonly GuardCheck[] }>
-export type TrialCounts = Readonly<{ completed: number; failed: number }>
+/** `completed` and `failed` count variant slots; the counted trials (R5 G1, #173) are absent from older backends. */
+export type TrialCounts = Readonly<{
+  completed: number
+  failed: number
+  distinctServedResults?: number | null
+  unservedCompletedSlots?: number | null
+  countedTrials?: number | null
+}>
 /** Counted at admission. `trialIndexInThesis` counts tests; `thesis` and `family` count variants. */
 export type TrialLedger = Readonly<{
   trialIndexInThesis: number | null
@@ -481,7 +552,7 @@ export type TestResults = Readonly<{
   unavailable: Unavailable
   receipt: Quote | null
   /** When `applied` is false nothing is held back: the series cover the whole out-of-sample period. */
-  holdOut: ResultFeature & Readonly<{ applied: boolean }>
+  holdOut: HoldOut
   /** Precomputed settings for adjusting a result without a new run. */
   grids: ResultFeature
   /** The operator and the trial ledger (finance-backend #145). Absent from older backends; null with `unavailable.envelope`. */
@@ -493,9 +564,195 @@ export type TestResults = Readonly<{
    * of its variants was kept. Absent from older backends. Only `variantId` is read here.
    */
   kept?: KeptVariant | null
+  /** Variants of a set that failed before a result (finance-backend #158). Absent from older backends; `[]` when none failed. */
+  failedVariants?: readonly FailedVariant[]
+  /** Distinct work by stage over every admitted variant (#164). Null with `unavailable.stageCounts`. */
+  stageCounts?: StageCounts | null
+  /** Honest set results (R5 G2, D6, #173). Internal plan; null with `unavailable.setResults`. */
+  setResults?: SetResults | null
 }>
 
-export type KeptVariant = Readonly<{ variantId: string; keptAt?: string }>
+/* ---------- honest set results (finance-backend #173, R5 G2 and D6) ---------- */
+
+export type SetEstimate = Readonly<{ point: number | null; interval90: readonly [number, number] | null }>
+/** What "pick the best so far" earned, using only the past: the base first, then the best to date every step. */
+export type PickedForward = Readonly<{
+  method: string
+  firstStep: string
+  switchingCosts: string
+  stepDays?: number | null
+  picks: readonly Readonly<{ fromDate: string; variantId: string }>[]
+  switches: number
+  /** Equity multipliers on the set's dates. */
+  series: readonly number[] | null
+  netReturn: SetEstimate
+  sharpe: SetEstimate
+}>
+/** CSCV: the share of splits where the best on one half ranks at or below the median on the other. */
+export type OverfitProbability = Readonly<{ probability: number; medianLogit: number | null }>
+/** White's reality check on the best Sharpe: the bar the best must clear when no variant has merit. */
+export type JointBar = Readonly<{ barSharpe: number; bestVariantId: string; bestSharpe: number; clearsBar: boolean; pValue: number | null }>
+export type SetResults = Readonly<{
+  version: 1
+  baseVariantId: string
+  distinctResults: number
+  keptVariantId: string | null
+  keptPickedAfterResults: boolean
+  pickedForward: PickedForward | null
+  overfitProbability: OverfitProbability | null
+  jointBar: JointBar | null
+  unavailable: Readonly<Record<string, string>>
+}>
+
+/* ---------- hold-out (finance-backend #162, B3.1) ---------- */
+
+/** One opening of a hold-out: by its owner, once per family (stocks, label, rules) and dates. */
+export type HoldOutOpening = Readonly<{
+  testId: string
+  variantId: string
+  keepIndex: number
+  openedBy: string
+  openedAt: string
+  from: string
+  to: string
+  configurationsSeen: number
+  seenBefore: boolean
+}>
+/** The sealed numbers, served once opened and only to the internal plan. */
+export type HoldOutResults = Readonly<{ variantId: string; tradingDays: number | null; metrics: Readonly<Record<string, number | null>> }>
+/**
+ * The results' `hold_out`. `status`: `not_available` (reason `not_built`, `not_requested`,
+ * `not_enough_history`), `sealed` (`not_opened`) or `opened` (`opened_once`). The fields after
+ * `applied` are absent from older backends.
+ */
+export type HoldOut = ResultFeature & Readonly<{
+  applied: boolean
+  months?: number | null
+  from?: string | null
+  to?: string | null
+  /** These dates were already shown for the same stocks and rule (another opening, or another run's period). */
+  seenBefore?: boolean | null
+  opened?: HoldOutOpening | null
+  results?: HoldOutResults | null
+}>
+export const HOLDOUT_REFUSALS = ['run_not_completed', 'results_expired', 'internal_plan_required', 'holdout_not_kept', 'variant_not_kept', 'holdout_already_opened', 'holdout_results_missing'] as const
+export type HoldOutRefusalReason = (typeof HOLDOUT_REFUSALS)[number]
+/** What "Open hold-out" came to: opened (or already opened from this variant), or refused with a closed reason. */
+export type HoldOutOutcome =
+  | Readonly<{ outcome: 'opened'; created: boolean; holdOut: HoldOut }>
+  | Readonly<{ outcome: 'refused'; reason: HoldOutRefusalReason; opened: HoldOutOpening | null }>
+
+export type KeptVariant = Readonly<{ variantId: string; keptAt?: string; testId?: string; thesisVersion?: number; ledger?: KeepLedger }>
+
+/* ---------- keep a variant (finance-backend #155, B2.6) ---------- */
+
+export type KeepLedger = Readonly<{ trialIndexInThesis: number | null; setSize: number; thesis: TrialCounts | null; family: TrialCounts | null }>
+/** The keep that stands for a thesis: `standing` on the thesis, `kept` on the results. */
+export type KeepRecord = Readonly<{
+  thesisId: string
+  keepIndex: number
+  testId: string
+  thesisVersion: number
+  variantId: string
+  keptBy: string
+  keptAt: string
+  ledger: KeepLedger
+  unavailable: Readonly<Record<string, string>>
+}>
+export const KEEP_REFUSALS = ['run_not_completed', 'results_expired', 'internal_plan_required', 'guard_does_not_hold', 'guard_not_evaluated', 'guards_incomplete'] as const
+export type KeepRefusalReason = (typeof KEEP_REFUSALS)[number]
+export type KeepBlockingGuard = Readonly<{ id: string; state: 'does_not_hold' | 'not_evaluated'; reason: string | null }>
+/** What a keep came to: recorded (or already standing), or refused with its closed reason and the guards that block. */
+export type KeepOutcome =
+  | Readonly<{ outcome: 'kept'; created: boolean; keep: KeepRecord }>
+  | Readonly<{ outcome: 'refused'; reason: KeepRefusalReason; guards: readonly KeepBlockingGuard[] }>
+
+/** A set's variant whose chain failed before it had a result (finance-backend #158, B2.3). */
+export type FailedVariant = Readonly<{ variantId: string; failureCode: string; failureStage: string }>
+
+/* ---------- stress (finance-backend B2.4) and check families (B2.5) ---------- */
+
+export const STRESS_REASONS = ['no_rows', 'simulation_failed', 'no_benchmark', 'excess_negative_at_zero_cost', 'beyond_grid', 'too_few_days'] as const
+export type StressReason = (typeof STRESS_REASONS)[number]
+export type StressScenario = Readonly<{
+  scenario: 'base' | 'costs_x2' | 'delay_1d'
+  transactionCostBps: number
+  slippageBps: number
+  delayDays: number | null
+  days: number | null
+  firstDate: string | null
+  lastDate: string | null
+  /** Percent. */
+  netReturn: number | null
+  annualizedReturn: number | null
+  sharpe: number | null
+  maxDrawdown: number | null
+  /** Points. */
+  costDragPoints: number | null
+  benchmarkReturn: number | null
+  excessPoints: number | null
+  reason: StressReason | null
+}>
+/** Combined cost (transaction + slippage, bps of turnover) where the excess reaches zero, from the cost grid. */
+export type StressBreakEven = Readonly<{ costBps: number | null; assumedCostBps: number; gridMaxCostBps: number; reason: StressReason | null }>
+export type StressSubPeriod = Readonly<{ period: number; firstDate: string | null; lastDate: string | null; days: number | null; netReturn: number | null; benchmarkReturn: number | null; excessPoints: number | null; reason: StressReason | null }>
+export type StressBlock = Readonly<{ version: 1; scenarios: readonly StressScenario[]; breakEven: StressBreakEven; subPeriods: readonly StressSubPeriod[] }>
+
+export const CLAIM_CHECKS = ['excess_after_costs', 'sharpe_above_chance', 'deflated_sharpe'] as const
+export const STRESS_CHECKS = ['costs_x2', 'one_day_late', 'break_even_cost', 'each_sub_period', 'other_seeds_agree'] as const
+export type FamilyCheckId = (typeof CLAIM_CHECKS)[number] | (typeof STRESS_CHECKS)[number]
+export type FamilyName = 'claim' | 'stress' | 'placebo'
+/** Holds, unclear (the interval straddles the hurdle), does not hold, or not evaluated with its reason (ia-and-checks §3.2). */
+export type FamilyCheckState = 'holds' | 'unclear' | 'does_not_hold' | 'not_evaluated'
+export const CHECK_SCALES = ['points', 'sharpe', 'probability', 'cost_multiple', 'periods', 'roc_auc'] as const
+export type CheckScale = (typeof CHECK_SCALES)[number]
+export type FamilyCheck = Readonly<{
+  id: FamilyCheckId
+  family: FamilyName
+  state: FamilyCheckState
+  value: number | null
+  interval90: readonly [number, number] | null
+  /** The plain threshold. */
+  threshold: number
+  /** What the state was judged against: the threshold, or the best of N trials by chance when higher. */
+  hurdle: number
+  hurdleSource: 'threshold' | 'best_of_n_by_chance'
+  comparison: 'gt' | 'gte'
+  scale: CheckScale
+  basis: 'interval' | 'point' | 'range'
+  sampleSize: number | null
+  trials: number | null
+  evidence: string
+  reason: string | null
+  /**
+   * `picked_after_results` (R5 D6): the variant was picked after the set's results, so a claim
+   * that would hold on public days is capped (served `unclear`, on any basis) until the hold-out.
+   */
+  why: 'hurdle_rose_with_trials' | 'picked_after_results' | null
+}>
+/** Counted inside one family only; never summed across families. */
+export type FamilyCounts = Readonly<{ holds: number; doesNotHold: number; unclear: number; notEvaluated: number; checks: number }>
+export type CheckFamily = Readonly<{
+  family: FamilyName
+  judgedOn: 'test_periods'
+  holdOutKept: boolean
+  checks: readonly FamilyCheck[]
+  counts: FamilyCounts
+  doesNotApply: readonly Readonly<{ id: string; reason: string }>[]
+  notRequested: readonly string[]
+  /** Claim family only (#173, D6): this variant was picked after the set's results; null on stress, absent from older backends. */
+  pickedAfterResults?: boolean | null
+}>
+export type CheckPolicySource = 'admission' | 'not_recorded_at_admission'
+export type CheckFamilies = Readonly<{
+  version: 1
+  policy: Readonly<{ rigor: Rigor; source: CheckPolicySource; sha256: string }>
+  claim: CheckFamily
+  stress: CheckFamily
+  /** Reserved for finance-backend B4.1; null with `unavailable.placebo` (`not_built`). */
+  placebo: CheckFamily | null
+  unavailable: Readonly<Record<string, string>>
+}>
 
 /*
  * One variant in full: `GET /v1/model-lab/tests/{test_id}/variants/{variant_id}`
@@ -586,6 +843,14 @@ export type DetailSignalAction = Readonly<{ column: string; value: string | null
 /* The closed sets, as finance-backend declares them (`app/model_lab_timing.py`, `app/model_lab_detail.py`). */
 export const TIMING_AT = ['close', 'open', 'decision'] as const
 export const TIMING_ROLES = ['feature', 'context'] as const
+/* Timing contract v2 (R6 C1/C4, ENG-339): the parts of a session, how precise a time is, and the bar a run reads. */
+export const TIMING_VERSIONS = [1, 2] as const
+export const TIMING_PARTS = ['pre', 'open', 'regular', 'close', 'post', 'night'] as const
+export const TIMING_RESOLUTIONS = ['day', 'second', 'unknown'] as const
+export const TIMING_INSTANT_FIELDS = ['measuredAt', 'publishedAt', 'availableAt', 'decidedAt', 'tradedAt'] as const
+export const BAR_SESSIONS = ['regular', 'extended', 'all'] as const
+export const BAR_CLOSES = ['official', 'last_trade'] as const
+export const TIME_UNITS = ['session', 'bar'] as const
 export const EXECUTION_MODES = ['signal_close', 'next_close', 'next_open'] as const
 export const ROW_FILTERS = ['feature_selection', 'incomplete_rows', 'test_windows'] as const
 export const ROW_FILTER_REASONS = ['entity_not_in_run', 'missing_feature_label_or_lag', 'not_in_a_completed_test_window'] as const
@@ -596,6 +861,10 @@ export const AUDIT_STATUSES = ['ok', 'not_available'] as const
 
 export type TimingAt = (typeof TIMING_AT)[number]
 export type TimingRole = (typeof TIMING_ROLES)[number]
+export type TimingPart = (typeof TIMING_PARTS)[number]
+/** `day`: the source holds a date only, so any clock time shown with it is a convention, never a measured instant. */
+export type TimingResolution = (typeof TIMING_RESOLUTIONS)[number]
+export type TimingInstantField = (typeof TIMING_INSTANT_FIELDS)[number]
 export type ExecutionMode = (typeof EXECUTION_MODES)[number]
 export type RowFilterCode = (typeof ROW_FILTERS)[number]
 export type RowFilterReason = (typeof ROW_FILTER_REASONS)[number]
@@ -605,7 +874,30 @@ export type AuditMetric = (typeof AUDIT_METRICS)[number]
 export type AuditStatus = (typeof AUDIT_STATUSES)[number]
 
 /** A session counted on the entity's own rows from the measured row (0), and when in that session. */
-export type TimingStop = Readonly<{ session: number; at: TimingAt; source: string }>
+export type TimingStop = Readonly<{
+  session: number
+  at: TimingAt
+  source: string
+  /** v2 only (absent in v1): the part of the session. */
+  part?: TimingPart | null
+  /** v2 only: an ISO-8601 instant with its offset, set only when `resolution` is `second`. */
+  instant?: string | null
+  /** v2 only. */
+  resolution?: TimingResolution
+}>
+
+/** v2: when, in the exchange's or the decision's clock, a stop happens, and how precisely the source knows it. */
+export type TimingClock = Readonly<{
+  part: TimingPart | null
+  /** Local wall-clock `HH:MM` in `timezone`; with resolution `day` it is a convention. */
+  localTime: string | null
+  timezone: string | null
+  resolution: TimingResolution
+  source: string
+}>
+
+/** v2: the bar the run reads (finance-backend dataset manifest `bars`). */
+export type TimingBar = Readonly<{ frequency: string; session: (typeof BAR_SESSIONS)[number]; close: (typeof BAR_CLOSES)[number]; source: string }>
 
 /** One input's measured → published → used → traded (finance-backend #149, `timing.inputs`). */
 export type TimingInput = Readonly<{
@@ -623,7 +915,13 @@ export type TimingInput = Readonly<{
 
 /** The timing contract the variant ran under, as data (finance-backend #149). */
 export type DetailTiming = Readonly<{
-  version: 1
+  version: (typeof TIMING_VERSIONS)[number]
+  /** v2 only. */
+  bar?: TimingBar
+  /** v2 only: what `*Sessions` count. */
+  timeUnit?: (typeof TIME_UNITS)[number]
+  /** v2 only: measured, published, available, decided and traded, each with its resolution. */
+  instants?: Readonly<Record<TimingInstantField, TimingClock>>
   featureLagSessions: number | null
   executionMode: ExecutionMode | null
   signalToReturnLagSessions: number | null
@@ -720,6 +1018,83 @@ export type DetailPrediction = Readonly<{
   reliability: PredictionReliability | null
 }>
 
+/*
+ * The signal test (kind K1 on the user's picks, finance-backend B4.3,
+ * `app/model_lab_signal.py` `SignalTestBlock`, contract `signal_test.v1`), camelized.
+ * No route serves it yet (slice 4); the run page reads it from the variant detail.
+ * Returns and spreads in percent; rank IC and monotonicity from -1 to 1. Every null
+ * value has its reason in `unavailable`, keyed by its path as served and camelized at
+ * the edge: `horizons[h=5].rankIc`, `horizons[h=5].tickers[DDD].rankIc`,
+ * `staircase[h=5].bars[b=10].stats`, and the three fixed interval keys.
+ */
+export const SIGNAL_CONTRACT = 'signal_test.v1'
+/** The layers a signal test does not exercise, and the one reason (`SignalNotExercised`). */
+export const SIGNAL_NOT_EXERCISED = ['prediction', 'portfolio'] as const
+export const SIGNAL_NOT_EXERCISED_REASONS = ['no_model_trained_no_positions_simulated'] as const
+/** Why a statistic is null (finance-ml-lab `signal_test.UNAVAILABLE_REASONS`), plus the fixed interval reason. Closed. */
+export const SIGNAL_UNAVAILABLE = ['no_observations', 'insufficient_observations', 'constant_signal', 'constant_return', 'intervals_not_built'] as const
+export const SIGNAL_BUCKETS = 10
+
+export type SignalUnavailable = (typeof SIGNAL_UNAVAILABLE)[number]
+/** Lower first. Null in every block served today (`intervals_not_built`); drawn only once served. */
+export type SignalInterval = readonly [number, number]
+export type SignalBar = Readonly<{
+  /** 1 (lowest tenth of the input) to 10 (highest). */
+  bucket: number
+  lowerPercentile: number
+  upperPercentile: number
+  observations: number
+  /** Distinct dates among the observations. */
+  dates: number
+  /** Percent. The three statistics are all served or all null (an empty bar). */
+  meanForwardReturn: number | null
+  meanForwardReturnInterval: SignalInterval | null
+  medianForwardReturn: number | null
+  /** 0 to 1. */
+  hitRate: number | null
+}>
+export type SignalStair = Readonly<{ horizonDays: number; bars: readonly SignalBar[] }>
+export type SignalTicker = Readonly<{
+  ticker: string
+  rankIc: number | null
+  observations: number
+  independentWindows: number
+  firstDate: string | null
+  lastDate: string | null
+}>
+export type SignalHorizon = Readonly<{
+  horizonDays: number
+  /** The mean of the tickers' own rank ICs. */
+  rankIc: number | null
+  rankIcInterval: SignalInterval | null
+  observations: number
+  independentWindows: number
+  firstDate: string | null
+  lastDate: string | null
+  /** Percentage points: the top bar's mean minus the bottom bar's. */
+  topMinusBottom: number | null
+  topMinusBottomInterval: SignalInterval | null
+  /** How closely the ten bars rise in order, -1 to 1. */
+  monotonicity: number | null
+  tickers: readonly SignalTicker[]
+}>
+export type SignalNotExercised = Readonly<{ layers: readonly (typeof SIGNAL_NOT_EXERCISED)[number][]; reason: (typeof SIGNAL_NOT_EXERCISED_REASONS)[number] }>
+/**
+ * A part that does not fit is null with `detail_part_unreadable` under its own key
+ * (`method`, `horizons`, `staircase`, `doesNotApply`): one bad horizon nulls all of
+ * `horizons`, one bad bar all of `staircase`. A reason outside the closed set becomes
+ * `detail_part_unreadable` for that one value (`results.ts`).
+ */
+export type SignalTest = Readonly<{
+  contract: typeof SIGNAL_CONTRACT
+  /** How the engine measures, fixed by the contract version (`buckets`, `bucketing`, `rankIc`, `pooledRankIc`, `forwardReturn`, `independentWindows`, `sample`). */
+  method: Readonly<Record<string, string | number>> | null
+  horizons: readonly SignalHorizon[] | null
+  staircase: readonly SignalStair[] | null
+  doesNotApply: SignalNotExercised | null
+  unavailable: Readonly<Record<string, string>>
+}>
+
 export type VariantDetail = Readonly<{
   id: string
   thesisId: string
@@ -751,6 +1126,12 @@ export type VariantDetail = Readonly<{
   leakageAudit?: LeakageAudit | null
   /** Absent from a backend older than #153; null with `unavailable.prediction` when the bundle has no daily series. */
   prediction?: DetailPrediction | null
+  /** Costs ×2, one day late, break-even and thirds (finance-backend B2.4). Absent from older backends; null with `unavailable.stress`. */
+  stress?: StressBlock | null
+  /** Claim and stress check families (finance-backend B2.5, #163). Absent from older backends; null with `unavailable.checkFamilies`. */
+  checkFamilies?: CheckFamilies | null
+  /** A signal test's block (kind K1); absent on a strategy run and from every backend today. Null with `unavailable.signalTest`. */
+  signalTest?: SignalTest | null
   unavailable: Readonly<Record<string, string>>
 }>
 

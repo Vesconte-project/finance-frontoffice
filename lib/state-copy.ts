@@ -15,8 +15,14 @@
  * The founder approved these words in the round-2 review of 2026-11-30.
  */
 
-/** What kind of moment it is. Each status has its own glyph, colour and motion. */
-export type PromptStatus = 'invite' | 'locked' | 'error' | 'empty'
+/**
+ * What kind of moment it is. Each status has its own glyph, colour and motion.
+ * `warning` (2026-12-03): the block rendered, but a check on it does not hold, so
+ * read its figures with that in mind. Ink, not red: nothing failed to load and
+ * nothing is a loss. Inline, except one dialog: the question asked before an act
+ * that can be done only once (`lab.run.holdout-confirm`, 2026-12-04).
+ */
+export type PromptStatus = 'invite' | 'locked' | 'error' | 'empty' | 'warning'
 
 /**
  * Where the state is drawn. The trigger decides, not the mood:
@@ -975,6 +981,70 @@ export const STATE_COPY = {
     primary: 'All theses',
     where: '/lab/runs/[id], when the run has not completed (409)',
   },
+  // A failed guard, in the block whose evidence answers it (ia-and-checks §3.3).
+  'lab.run.guard-fails': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Warning',
+    title: 'A guard does not hold',
+    description: '{name}.',
+    primary: 'See the guard',
+    where: '/lab/runs/[id], any block: one of its guards does not hold',
+  },
+  'lab.run.keep-refused': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Warning',
+    title: 'Not kept',
+    description: '{name}',
+    primary: 'See the guards',
+    where: '/lab/runs/[id] header, after Keep this variant is refused with a closed reason',
+  },
+  'lab.run.keep-failed': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Error',
+    title: 'The keep didn’t go through',
+    primary: 'Try again',
+    where: '/lab/runs/[id] header, right after Keep this variant fails to reach the platform',
+  },
+  // Hold-out (B3.1): asked once before an act that cannot be undone; refused inline with its closed reason.
+  'lab.run.holdout-confirm': {
+    status: 'warning',
+    surface: 'dialog',
+    statusLabel: 'Once only',
+    title: 'The hold-out opens once',
+    description: 'For these stocks, rule and dates; it cannot be closed again.',
+    primary: 'Open once',
+    secondary: 'Not now',
+    where: '/lab/runs/[id], How sure block, right after Open hold-out is pressed on the kept variant',
+  },
+  'lab.run.holdout-refused': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Warning',
+    title: 'Not opened',
+    description: '{name}',
+    primary: 'See the log',
+    where: '/lab/runs/[id], How sure block, after Open hold-out is refused with a closed reason',
+  },
+  'lab.run.holdout-failed': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Error',
+    title: 'The hold-out didn’t open',
+    primary: 'Try again',
+    where: '/lab/runs/[id], How sure block, right after Open hold-out fails to reach the platform',
+  },
+  'lab.run.guards-fail': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Warning',
+    title: '{count} guards do not hold',
+    description: '{list}.',
+    primary: 'See the guards',
+    where: '/lab/runs/[id], any block: two or more of its guards do not hold',
+  },
   'lab.run.universe-today': {
     status: 'empty',
     surface: 'inline',
@@ -1074,6 +1144,17 @@ export const STATE_COPY = {
     description: 'A run on your stocks needs at least two.',
     primary: 'Add a stock',
     where: '/lab/new, "my stocks" with none chosen: Your stocks, in place of the chosen list',
+  },
+  // R5 D5 (finance-backend #166): the quote refuses a draft whose variants copy each other exactly.
+  // Ink warning, inline in Your run, above the findings; {list} is the groups ("v001 = v002 = v003").
+  'lab.composer.duplicates': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Warning',
+    title: 'Some tests repeat each other',
+    description: '{count} copy another exactly: {list}.',
+    primary: 'Change values',
+    where: '/lab/new, Your run: the quote refuses exact copies (refusal duplicate_variants)',
   },
   'lab.composer.stocks.failed': {
     status: 'error',
@@ -1222,8 +1303,8 @@ export function stateCopy(id: StateId, params: StateParams = {}): ResolvedStateC
   }
 }
 
-/** The four statuses and three surfaces, in the order the gallery and the docs show them. */
-export const PROMPT_STATUSES: readonly PromptStatus[] = ['invite', 'locked', 'error', 'empty']
+/** The five statuses and four surfaces, in the order the gallery and the docs show them. */
+export const PROMPT_STATUSES: readonly PromptStatus[] = ['invite', 'locked', 'error', 'empty', 'warning']
 export const PROMPT_SURFACES: readonly PromptSurface[] = ['dialog', 'page', 'inline', 'overlay']
 
 /* ---------- Account: deletion request (founder FV-21, 2026-12-01) ----------

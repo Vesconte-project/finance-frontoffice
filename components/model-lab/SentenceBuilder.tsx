@@ -66,9 +66,11 @@ type TokenProps = {
   panelId: string
   onToggle: (slot: Slot) => void
   children: React.ReactNode
+  /** Several values compared on this blank (the composer's copies warning goes here). */
+  compared?: boolean
 }
 
-function Token({ slot, open, panelId, onToggle, children }: TokenProps) {
+function Token({ slot, open, panelId, onToggle, children, compared = false }: TokenProps) {
   const expanded = open === slot
   return (
     <button
@@ -76,6 +78,7 @@ function Token({ slot, open, panelId, onToggle, children }: TokenProps) {
       aria-expanded={expanded}
       aria-controls={expanded ? panelId : undefined}
       onClick={() => onToggle(slot)}
+      data-param-compared={compared ? '' : undefined}
       className={cn(
         'mx-0.5 inline cursor-pointer rounded-sm border-b-2 px-1 py-0.5 text-left text-[var(--accent)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]',
         expanded ? 'border-[var(--accent)] bg-[var(--surface-soft)]' : 'border-[color-mix(in_srgb,var(--accent)_45%,transparent)]'
@@ -149,11 +152,11 @@ export default function SentenceBuilder({ sentence, onChange }: SentenceBuilderP
                 <Token slot="does" open={open} panelId={panelId} onToggle={toggle}>
                   reach a gain of
                 </Token>{' '}
-                <Token slot="gains" open={open} panelId={panelId} onToggle={toggle}>
+                <Token slot="gains" open={open} panelId={panelId} onToggle={toggle} compared={sentence.gains.length > 1}>
                   {valuesText(sentence.gains, '+')}
                 </Token>{' '}
                 before a loss of{' '}
-                <Token slot="losses" open={open} panelId={panelId} onToggle={toggle}>
+                <Token slot="losses" open={open} panelId={panelId} onToggle={toggle} compared={sentence.losses.length > 1}>
                   {valuesText(sentence.losses, '−')}
                 </Token>
               </>
@@ -176,7 +179,7 @@ export default function SentenceBuilder({ sentence, onChange }: SentenceBuilderP
               {optionText(CONDITION_OPTIONS, sentence.condition)}
             </Token>{' '}
             over{' '}
-            <Token slot="horizons" open={open} panelId={panelId} onToggle={toggle}>
+            <Token slot="horizons" open={open} panelId={panelId} onToggle={toggle} compared={sentence.horizons.length > 1}>
               {horizonsText(sentence.horizons)}
             </Token>
             .

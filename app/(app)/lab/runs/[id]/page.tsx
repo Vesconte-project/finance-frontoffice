@@ -7,13 +7,15 @@ import RunProgress from '@/components/model-lab/RunProgress'
 import SetResults from '@/components/model-lab/SetResults'
 import SetView from '@/components/model-lab/run/SetView'
 import RunBlocks, { BLOCKS } from '@/components/model-lab/run/RunBlocks'
+import KeepVariant from '@/components/model-lab/run/KeepVariant'
 import { PastDataNote } from '@/components/model-lab/ui'
 import { labContext, load } from '@/lib/model-lab/context'
 import { ModelLabError } from '@/lib/model-lab/contract'
 import { formatDay } from '@/lib/format-date'
 import { RUN, labHref } from '@/lib/model-lab/ia'
-import { basisLabel } from '@/lib/model-lab/results'
+import { basisLabel, keptVariantId } from '@/lib/model-lab/results'
 import { isUuid } from '@/lib/model-lab/validate'
+import { holdOutShown } from '@/lib/model-lab/holdout'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: RUN.title }
@@ -32,7 +34,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
   const variantId = typeof asked === 'string' && asked ? asked : null
   const back = { href: labHref.home(), label: 'All theses' }
   if (!isUuid(id)) return <Problem error={new ModelLabError('not-found')} back={back} />
-  const { source, depth, viewer } = await labContext()
+  const { source, depth, viewer, mode } = await labContext()
   const results = await load(() => source.getTestResults(id))
 
   if (!results.ok) {
@@ -81,7 +83,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
                 <span className="text-content-primary">{r.dimensions.map((d) => `${d.label} (${d.values.length})`).join(' × ')}</span>
               </>
             ) : (
-              <span>{set ? 'Set of variants' : `Single ${RUN.one}`}</span>
+              <span>{set ? 'Set of variants' : single?.envelope?.kind === 'signal_test' ? 'Signal test · no model, no positions' : `Single ${RUN.one}`}</span>
             )}
             {set && r.status !== 'expired' ? <span data-return-basis="">· {basisLabel(r.variants[0]?.returnBasis)}</span> : null}
             {picked ? (
@@ -97,6 +99,14 @@ export default async function RunPage({ params, searchParams }: { params: Promis
             <Link href={labHref.run(r.id)} className="inline-flex min-h-6 items-center text-label-sm text-[var(--color-accent)] underline underline-offset-2" data-back-to-set="">
               {`Back to the set of ${r.variants.length}`}
             </Link>
+          ) : null}
+          {single ? (
+            <KeepVariant
+              testId={r.id}
+              variantId={single.id}
+              guardsHold={!!single.checks?.guards.length && single.checks.guards.every((g) => g.state === 'holds')}
+              kept={keptVariantId(r) === single.id}
+            />
           ) : null}
           {r.status !== 'expired' ? (
             <Link href={labHref.compare({ testId: r.id, variantId: single?.id })} className="inline-flex min-h-6 items-center text-label-sm text-[var(--color-accent)] underline underline-offset-2" data-compare-entry="">
@@ -123,7 +133,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
               ))}
             </ol>
           </nav>
-          <RunBlocks results={r} variant={single} detail={detail} evidence={own} ledger={at >= 0 ? { at: runs.length - at, of: runs.length } : null} depth={depth} />
+          <RunBlocks results={r} variant={single} detail={detail} evidence={own} ledger={at >= 0 ? { at: runs.length - at, of: runs.length } : null} depth={depth} holdOut={holdOutShown(mode) ? { kept: keptVariantId(r) === single.id } : null} />
         </div>
       ) : (
         <>

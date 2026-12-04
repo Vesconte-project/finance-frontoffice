@@ -1,8 +1,10 @@
 import 'server-only'
 import { camelizeKeys, snakeizeKeys } from './case'
-import { parseTestResults, parseVariantDetail } from './results'
+import { isHoldOutOpening, parseHoldOut, parseTestResults, parseVariantDetail } from './results'
 import { parseComparison } from './compare'
 import {
+  HOLDOUT_REFUSALS,
+  KEEP_REFUSALS,
   ModelLabError,
   errorFromResultsStatus,
   errorFromStatus,
@@ -11,6 +13,11 @@ import {
   type CompareRef,
   type RunComparison,
   type Draft,
+  type HoldOutOpening,
+  type HoldOutOutcome,
+  type HoldOutRefusalReason,
+  type KeepOutcome,
+  type KeepRecord,
   type LibraryModel,
   type Note,
   type PanelAlerts,
@@ -102,6 +109,31 @@ export class BackendSource implements ModelLabSource {
   addNote = (thesisId: string, text: string) => this.send<Note>('POST', `/model-lab/theses/${thesisId}/notes`, { text })
   updateWatch = (thesisId: string, watch: WatchSettings) => this.send<WatchSettings>('PATCH', `/model-lab/theses/${thesisId}/watch`, watch)
   shareThesis = (thesisId: string) => this.send<ThesisSummary>('POST', `/model-lab/theses/${thesisId}/share`, {})
+  async keepVariant(testId: string, variantId: string): Promise<KeepOutcome> {
+    try {
+      const response = await this.session.request(`/model-lab/tests/${testId}/variants/${encodeURIComponent(variantId)}/keep`, { method: 'POST', body: { account_id: this.session.account.id } })
+      const body = camelizeKeys<{ created?: unknown; keep?: unknown }>(await response.json())
+      if (typeof body.created !== 'boolean' || !isRecord(body.keep) || typeof body.keep.variantId !== 'string') throw new ModelLabError('upstream')
+      return { outcome: 'kept', created: body.created, keep: body.keep as unknown as KeepRecord }
+    } catch (error) {
+      const refusal = error instanceof PlatformError ? keepRefusal(error.detail) : null
+      if (refusal) return refusal
+      throw toModelLabError(error)
+    }
+  }
+
+  async openHoldOut(testId: string, variantId: string): Promise<HoldOutOutcome> {
+    try {
+      const response = await this.session.request(`/model-lab/tests/${testId}/variants/${encodeURIComponent(variantId)}/holdout/open`, { method: 'POST', body: { account_id: this.session.account.id } })
+      const body = camelizeKeys<{ created?: unknown; holdOut?: unknown }>(await response.json())
+      if (typeof body.created !== 'boolean') throw new ModelLabError('upstream')
+      return { outcome: 'opened', created: body.created, holdOut: parseHoldOut(body.holdOut) }
+    } catch (error) {
+      const refusal = error instanceof PlatformError ? holdOutRefusal(error.detail) : null
+      if (refusal) return refusal
+      throw toModelLabError(error)
+    }
+  }
 
   quote = (draft: Draft) => this.send<Quote>('POST', '/model-lab/quotes', draft)
   submitRun = (draft: Draft, key: string) => this.send<Run>('POST', '/model-lab/runs', draft, key)
@@ -124,6 +156,21 @@ export class BackendSource implements ModelLabSource {
   async adminCandidates() { return this.list<Candidate>(await this.read('/model-lab/admin/candidates'), 'candidates') }
   selectCandidate = (thesisId: string) => this.send<Candidate>('POST', '/model-lab/admin/candidates', { thesisId })
   adminPipeline = (kind: PipelineKind) => this.read<PipelineView>(`/model-lab/admin/pipeline/${kind}`)
+}
+
+/** A keep refused with one of its closed reasons (finance-backend `KeepRefusal`); anything else is not a refusal. */
+export function keepRefusal(detail: unknown): KeepOutcome | null {
+  const d = camelizeKeys<unknown>(detail)
+  if (!isRecord(d) || !(KEEP_REFUSALS as readonly unknown[]).includes(d.reason) || !Array.isArray(d.guards)) return null
+  const guards = d.guards.filter((g): g is Record<string, unknown> => isRecord(g) && typeof g.id === 'string' && (g.state === 'does_not_hold' || g.state === 'not_evaluated'))
+  return { outcome: 'refused', reason: d.reason as (typeof KEEP_REFUSALS)[number], guards: guards.map((g) => ({ id: g.id as string, state: g.state as 'does_not_hold' | 'not_evaluated', reason: typeof g.reason === 'string' ? g.reason : null })) }
+}
+
+/** A hold-out opening refused with one of its closed reasons (finance-backend `HoldoutRefusal`); anything else is not a refusal. */
+export function holdOutRefusal(detail: unknown): HoldOutOutcome | null {
+  const d = camelizeKeys<unknown>(detail)
+  if (!isRecord(d) || !(HOLDOUT_REFUSALS as readonly unknown[]).includes(d.reason)) return null
+  return { outcome: 'refused', reason: d.reason as HoldOutRefusalReason, opened: isHoldOutOpening(d.opened) ? (d.opened as unknown as HoldOutOpening) : null }
 }
 
 function toResultsError(error: unknown): ModelLabError {

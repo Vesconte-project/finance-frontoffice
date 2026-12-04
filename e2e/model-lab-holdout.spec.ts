@@ -1,0 +1,145 @@
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test, type Page } from '@playwright/test'
+import { fixtureId } from '../lib/model-lab/fixtures/random'
+
+/*
+ * F3.1 on the synthetic fixtures (`holdout=` scenario; finance-backend #162): the period bar
+ * with the reserved stretch hatched, "kept, not opened", the open-once dialog, the log and the
+ * mark of the opening, the claims judged a second time, a later run of the same family refused,
+ * and "seen before". PLAYWRIGHT_CAPTURE=1 also writes the contact sheet (1440 px, light and
+ * dark) to CAPTURE_DIR.
+ */
+
+const BASE = process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100'
+// Read only: never opened, so every scenario reads the same.
+const QUIET = `/lab/runs/${fixtureId('test:one-2')}`
+// Opened once by the test below; the set of the same thesis is the later run of the family.
+const WINNERS = `/lab/runs/${fixtureId('test:one-1')}`
+const WINNERS_SET_KEPT = `/lab/runs/${fixtureId('results:set-1')}?variant=v014`
+const capture = process.env.PLAYWRIGHT_CAPTURE === '1'
+const placeholder = process.env.E2E_CLERK_PLACEHOLDER === '1'
+const out = process.env.CAPTURE_DIR || 'test-results/model-lab-holdout'
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
+})
+
+async function cookies(page: Page, state: string, depth = 'guided') {
+  await page.context().addCookies([
+    { name: 'model_lab_preview', value: encodeURIComponent(state), url: BASE },
+    { name: 'model_lab_depth', value: depth, url: BASE },
+    ...(placeholder ? [{ name: '__clerk_db_jwt', value: 'dvb_placeholder', url: BASE }, { name: '__client_uat', value: '0', url: BASE }] : []),
+  ])
+}
+
+async function open(page: Page, path: string, state: string, depth = 'guided') {
+  await cookies(page, state, depth)
+  await page.goto(path)
+  await expect(page.locator('[data-run-block="sure"]')).toBeVisible()
+}
+
+const part = (page: Page) => page.locator('[data-run-block="sure"] [data-part="Hold-out"]')
+
+test('kept, not opened: the reserved stretch is hatched and the kept variant may open it', async ({ page }) => {
+  await open(page, QUIET, 'role=investor;holdout=kept')
+  const h = part(page)
+  await expect(h).toHaveAttribute('data-holdout', 'sealed')
+  await expect(h.locator('[data-holdout-status="sealed"]')).toHaveText('Kept, not opened')
+  await expect(h.locator('[data-holdout-reserved]')).toBeVisible()
+  await expect(h.locator('[data-holdout-public]')).toBeVisible()
+  await expect(h.locator('[data-holdout-opening-mark]')).toHaveCount(0)
+  await expect(h.locator('[data-holdout-log-empty]')).toHaveText('None yet.')
+  await expect(h.locator('[data-holdout-judged]')).toHaveCount(0)
+  await expect(page.locator('[data-judged-on]')).toHaveText('Claims judged on the test periods.')
+  await expect(h.locator('[data-open-holdout]')).toBeVisible()
+  // Asking is not opening: "Not now" leaves it sealed, and focus returns to the button.
+  await h.locator('[data-open-holdout]').click()
+  const dialog = page.locator('[data-holdout-confirm]')
+  await expect(dialog).toContainText('The hold-out opens once')
+  await expect(dialog.locator('[data-prompt-panel]')).toHaveAttribute('data-status', 'warning')
+  await dialog.getByRole('button', { name: 'Not now' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(h.locator('[data-open-holdout]')).toBeFocused()
+  await expect(h).toHaveAttribute('data-holdout', 'sealed')
+})
+
+test('only the kept variant is offered the opening', async ({ page }) => {
+  await open(page, QUIET, 'role=investor;holdout=other')
+  const h = part(page)
+  await expect(h).toHaveAttribute('data-holdout', 'sealed')
+  await expect(h.locator('[data-open-holdout]')).toHaveCount(0)
+  await expect(h.locator('[data-holdout-kept-only]')).toHaveText('Only the kept variant can open it.')
+})
+
+test('seen before: dates already shown for the same stocks and rule are marked', async ({ page }) => {
+  await open(page, QUIET, 'role=investor;holdout=seen')
+  await expect(part(page).locator('[data-holdout-seen-before]')).toContainText('Seen before')
+  await open(page, QUIET, 'role=investor;holdout=kept')
+  await expect(part(page).locator('[data-holdout-seen-before]')).toHaveCount(0)
+})
+
+test('it opens once: the mark and the log change, claims are judged twice, a later run of the family is refused', async ({ page, context }) => {
+  // The later run of the family is read before the opening, as a second tab would be.
+  const later = await context.newPage()
+  await later.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
+  await open(later, WINNERS_SET_KEPT, 'role=investor;holdout=kept')
+  await expect(part(later).locator('[data-open-holdout]')).toBeVisible()
+
+  await open(page, WINNERS, 'role=investor;holdout=kept')
+  const h = part(page)
+  await h.locator('[data-open-holdout]').click()
+  await page.locator('[data-holdout-confirm-open]').click()
+  await expect(h).toHaveAttribute('data-holdout', 'opened')
+  await expect(h.locator('[data-holdout-status="opened"]')).toHaveText(/^Opened on [A-Z][a-z]{2} \d{1,2}, \d{4} by you$/)
+  await expect(h.locator('[data-holdout-opening-mark]')).toHaveCount(1)
+  await expect(h.locator('[data-holdout-opening]')).toHaveCount(1)
+  await expect(h.locator('[data-open-holdout]')).toHaveCount(0)
+  // Each claim twice: its public state beside its state on the sealed numbers.
+  const claims = h.locator('[data-holdout-claim]')
+  await expect(claims).toHaveCount(3)
+  await expect(h.locator('[data-holdout-claim="sharpe_above_chance"] [data-holdout-value]')).toBeVisible()
+  await expect(h.locator('[data-holdout-claim="deflated_sharpe"]')).toHaveAttribute('data-holdout-state', 'not_evaluated')
+  await expect(h.locator('[data-holdout-sealed]')).toContainText('Sharpe')
+
+  // The second opening, from the later run of the same family, is refused inline with its reason.
+  await part(later).locator('[data-open-holdout]').click()
+  await later.locator('[data-holdout-confirm-open]').click()
+  const refused = part(later).locator('[data-holdout-refused="holdout_already_opened"]')
+  await expect(refused).toBeVisible()
+  await expect(refused.locator('[data-prompt-panel]')).toHaveAttribute('data-status', 'warning')
+  await expect(refused).toContainText('It was already opened for these stocks, rule and dates.')
+  // Read again, it shows the opening that stands, from the other run, and the dates as seen before.
+  await later.reload()
+  await expect(part(later)).toHaveAttribute('data-holdout', 'opened')
+  await expect(part(later).locator('[data-holdout-other-run]')).toBeVisible()
+  await expect(part(later).locator('[data-holdout-seen-before]')).toBeVisible()
+  await expect(part(later).locator('[data-holdout-judged]')).toHaveCount(0)
+  await later.close()
+
+  // The same figures at every depth.
+  const guided = await h.locator('[data-holdout-claim]').allInnerTexts()
+  await open(page, WINNERS, 'role=admin;holdout=kept', 'lab')
+  expect(await part(page).locator('[data-holdout-claim]').allInnerTexts()).toEqual(guided)
+})
+
+test('contact sheet: the hold-out, sealed and opened, light and dark', async ({ page }) => {
+  test.skip(!capture, 'PLAYWRIGHT_CAPTURE=1 writes the contact sheet')
+  mkdirSync(out, { recursive: true })
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme })
+    for (const [name, path, state] of [['sealed', QUIET, 'role=investor;detail=v2;holdout=kept'], ['seen', QUIET, 'role=investor;detail=v2;holdout=seen'], ['opened', WINNERS, 'role=investor;detail=v2;holdout=kept']] as const) {
+      await open(page, path, state)
+      await page.evaluate(() => document.fonts.ready)
+      await page.addStyleTag({ content: 'body > * .fixed:not([data-run-block] *), header.sticky, [data-site-header] { opacity: 0 !important; }' })
+      await page.locator('[data-run-block="sure"]').screenshot({ path: join(out, `sure-${name}-${scheme}.png`) })
+      if (name === 'sealed') {
+        await part(page).locator('[data-open-holdout]').click()
+        await page.locator('[data-holdout-confirm]').waitFor()
+        await page.locator('[data-holdout-confirm]').screenshot({ path: join(out, `dialog-${scheme}.png`) })
+        await page.keyboard.press('Escape')
+      }
+    }
+  }
+})

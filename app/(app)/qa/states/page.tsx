@@ -35,6 +35,7 @@ const BLOCK: Record<PromptStatus, string> = {
   locked: 'Ranking',
   error: 'Research',
   empty: 'Panels',
+  warning: 'Run',
 }
 
 /** The first entry of a surface and status; none for a pair no state uses (a whole route locked). */

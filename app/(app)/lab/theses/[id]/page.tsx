@@ -18,7 +18,7 @@ import { labContext, load } from '@/lib/model-lab/context'
 import { isUuid } from '@/lib/model-lab/validate'
 import { ModelLabError, type TestResults, type ThesisStatus } from '@/lib/model-lab/contract'
 import type { Loaded } from '@/lib/model-lab/context'
-import { RUN, alertsHref, labHref } from '@/lib/model-lab/ia'
+import { ADMIN_REVIEW_SERVED, RUN, alertsHref, labHref } from '@/lib/model-lab/ia'
 import { formatDay } from '@/lib/format-date'
 
 export const dynamic = 'force-dynamic'
@@ -43,6 +43,8 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
   if (!detail.ok) return <Problem error={detail.error} back={back} />
 
   const { summary, tests, notes, versions, lineage } = detail.data
+  // The thesis's standing (finance-backend #155): its latest keep. A record the page cannot read is no standing.
+  const standing = detail.data.standing && typeof detail.data.standing.variantId === 'string' && typeof detail.data.standing.testId === 'string' ? detail.data.standing : null
   const admin = viewer.role === 'admin'
   const [evidence, alerts, candidates] = await Promise.all([
     load(() => source.getEvidence(id)),
@@ -81,6 +83,19 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
               <dt className="text-content-muted">Status</dt>
               <dd className="text-content-primary">{STATUS[summary.status]}</dd>
             </div>
+            <div className="space-y-1" data-standing="">
+              <dt className="text-content-muted">Kept</dt>
+              <dd className="text-content-primary">
+                {standing ? (
+                  <Link href={`${labHref.run(standing.testId)}?variant=${encodeURIComponent(standing.variantId)}`} className="inline-flex min-h-6 items-center gap-1.5 underline underline-offset-2" data-standing-variant={standing.variantId}>
+                    <span aria-hidden="true" className="relative inline-block h-3 w-3 rounded-full border-2 border-[var(--text)]"><i className="absolute left-1/2 top-1/2 block h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--text)]" /></span>
+                    <span className="font-mono text-[12px]">{standing.variantId}</span>
+                    {standing.ledger?.trialIndexInThesis != null ? <span className="font-mono text-[12px] text-content-muted">· trial {standing.ledger.trialIndexInThesis}</span> : null}
+                    {formatDay(standing.keptAt) ? <span className="text-content-muted">· {formatDay(standing.keptAt)}</span> : null}
+                  </Link>
+                ) : <span className="text-content-muted" data-standing-none="">None yet</span>}
+              </dd>
+            </div>
             <div className="space-y-1">
               <dt className="text-content-muted">{RUN.titleMany}</dt>
               <dd className="font-mono text-[12px] tabular-nums text-content-primary">{tests.length}</dd>
@@ -117,8 +132,8 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
           </dl>
         </div>
         <div className="flex flex-wrap items-center gap-2 lg:max-w-md lg:justify-end">
-          {admin ? <ShareWithAdmins thesisId={id} shared={summary.sharedAt !== null} /> : null}
-          {admin && canSelect ? <SelectCandidate thesisId={id} selected={selected} /> : null}
+          {admin && ADMIN_REVIEW_SERVED ? <ShareWithAdmins thesisId={id} shared={summary.sharedAt !== null} /> : null}
+          {admin && ADMIN_REVIEW_SERVED && canSelect ? <SelectCandidate thesisId={id} selected={selected} /> : null}
           {latest && latest.status === 'completed' ? <Link href={labHref.newRun(id, { reuse: latest.id })} className={buttonClass({ variant: 'secondary', size: 'sm' })}>Try new rules</Link> : null}
           <Link href={labHref.newRun(id, { edit: true })} className={buttonClass({ variant: 'secondary', size: 'sm' })}>Edit thesis</Link>
           <Link href={labHref.newRun(id)} className={buttonClass({ size: 'sm' })}>Test again</Link>
