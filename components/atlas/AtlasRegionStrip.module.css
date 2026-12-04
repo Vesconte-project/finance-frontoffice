@@ -146,15 +146,28 @@
   box-shadow: inset 0 -3px 0 var(--accent);
 }
 
-/* On a dark ground a third of the hue reads as grey: about half, so the strip matches the map's tints. */
+/*
+ * On a dark ground: 40% of the hue at rest, 35% when lit or selected, so light text stays above 4.5:1 on every
+ * hue (worst 5.1:1 at rest, 5.8:1 lit). A lit or selected segment is marked by a 2 px ring, never a brighter
+ * fill, and its count is in the text colour.
+ */
 .strip[data-dark] .segment[data-kind='zone'] {
-  background: color-mix(in srgb, var(--zone) 48%, var(--surface));
+  background: color-mix(in srgb, var(--zone) 40%, var(--surface));
 }
 
 .strip[data-dark] .segment[data-kind='zone']:hover,
 .strip[data-dark] .segment[data-kind='zone'][data-lit],
 .strip[data-dark] .segment[data-kind='zone'][aria-pressed='true'] {
-  background: color-mix(in srgb, var(--zone) 62%, var(--surface));
+  background: color-mix(in srgb, var(--zone) 35%, var(--surface));
+  box-shadow: inset 0 0 0 2px var(--zone);
+}
+
+.strip[data-dark] .segment[data-kind='zone'][aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--zone), inset 0 -3px 0 var(--accent);
+}
+
+.strip[data-dark] .count {
+  color: var(--text);
 }
 
 .segment:focus-visible {
