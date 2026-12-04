@@ -668,3 +668,154 @@ test('the fixture derives the block with the backend rules: pooled rows, no base
   // (0.2 + 0.4) / 2 is a hair above 0.3 in floating point, so vol_20d leads, as in the backend's own test.
   assert.deepEqual(ranges.map((r) => [r.feature, r.foldsReported, r.median, r.min, r.max]), [['vol_20d', 2, (0.2 + 0.4) / 2, 0.2, 0.4], ['ret_20d', 3, 0.3, 0.1, 0.5]])
 })
+
+/*
+ * Stress (finance-backend B2.4, app/model_lab_stress.py) and check families (B2.5, #163,
+ * app/model_lab_checks.py) on the variant detail, `failed_variants` (#158) on the results and
+ * a keep refusal (#155), in the snake_case the backend sends. Numbers are synthetic.
+ */
+const SCENARIO = (scenario: string, excess: number | null, k = 1) => ({
+  scenario, transaction_cost_bps: 5 * k, slippage_bps: 2 * k, delay_days: scenario === 'delay_1d' ? 1 : 0, days: 251, first_date: '2025-10-14', last_date: '2026-10-14',
+  net_return: 9.1, annualized_return: 9.0, sharpe: 0.9, max_drawdown: -12.4, cost_drag_points: 1.1 * k, benchmark_return: 6.4, excess_points: excess, reason: excess === null ? 'simulation_failed' : null,
+})
+const STRESS = {
+  version: 1,
+  scenarios: [SCENARIO('base', 2.7), SCENARIO('costs_x2', 1.4, 2), SCENARIO('delay_1d', -0.6)],
+  break_even: { cost_bps: 24.5, assumed_cost_bps: 7, grid_max_cost_bps: 50, reason: null },
+  sub_periods: [1, 2, 3].map((period) => ({ period, first_date: null, last_date: null, days: 84, net_return: 3, benchmark_return: 2, excess_points: period === 2 ? -0.4 : 1.2, reason: null })),
+}
+const CHECK = (id: string, family: string, patch: Record<string, unknown>) => ({
+  id, family, state: 'holds', value: 1, interval_90: null, threshold: 0, hurdle: 0, hurdle_source: 'threshold', comparison: 'gt', scale: 'points', basis: 'point',
+  sample_size: null, trials: null, evidence: 'x', reason: 'no_interval', why: null, ...patch,
+})
+const FAMILY = (family: string, checks: unknown[], patch: Record<string, unknown> = {}) => ({
+  family, judged_on: 'test_periods', hold_out_kept: false, checks, counts: { holds: 1, does_not_hold: 0, unclear: 1, not_evaluated: 0, checks: 2 }, does_not_apply: [], not_requested: [], ...patch,
+})
+const FAMILIES = {
+  version: 1,
+  policy: { version: 1, rigor: 'standard', claim_checks: ['excess_after_costs', 'sharpe_above_chance', 'deflated_sharpe'], stress_checks: ['costs_x2', 'one_day_late', 'break_even_cost', 'each_sub_period'],
+    thresholds: { excess_after_costs: 0, sharpe_above_chance: 0, deflated_sharpe: 0.95, costs_x2: 0, one_day_late: 0, break_even_cost: 3, each_sub_period: 3, other_seeds_agree: 0.5 },
+    seed_metric: 'mean_fold_roc_auc', seed_minimum: 4, sha256: 'a'.repeat(64), source: 'admission' },
+  claim: FAMILY('claim', [
+    CHECK('excess_after_costs', 'claim', { value: 2.7, interval_90: [-4.1, 9.5], basis: 'interval', state: 'unclear', reason: null, sample_size: 251 }),
+    // Exit criterion 2: the same Sharpe moves to unclear when the chance hurdle rises with the trials, and says why.
+    CHECK('sharpe_above_chance', 'claim', { value: 0.9, interval_90: [0.2, 1.6], basis: 'interval', scale: 'sharpe', state: 'unclear', hurdle: 0.82, hurdle_source: 'best_of_n_by_chance', trials: 57, reason: null, why: 'hurdle_rose_with_trials' }),
+  ]),
+  stress: FAMILY('stress', [
+    CHECK('costs_x2', 'stress', { value: 1.4 }),
+    CHECK('other_seeds_agree', 'stress', { state: 'not_evaluated', value: null, scale: 'roc_auc', reason: 'too_few_seeds' }),
+  ], { does_not_apply: [{ id: 'other_seeds_agree', reason: 'model_seed_has_no_effect' }], not_requested: ['each_sub_period'] }),
+  placebo: null,
+  unavailable: { placebo: 'not_built' },
+}
+
+test('stress and the claim and stress check families are read as served', () => {
+  const d = parseDetail(detailPayload({ stress: STRESS, check_families: FAMILIES }))
+  assert.deepEqual(d.stress?.scenarios.map((s) => [s.scenario, s.excessPoints]), [['base', 2.7], ['costs_x2', 1.4], ['delay_1d', -0.6]])
+  assert.equal(d.stress?.breakEven.costBps, 24.5)
+  assert.equal(d.stress?.breakEven.assumedCostBps, 7)
+  const f = d.checkFamilies!
+  assert.equal(f.policy.source, 'admission')
+  assert.deepEqual(f.claim.checks.map((c) => [c.id, c.state, c.why]), [['excess_after_costs', 'unclear', null], ['sharpe_above_chance', 'unclear', 'hurdle_rose_with_trials']])
+  assert.deepEqual(f.claim.checks[0].interval90, [-4.1, 9.5])
+  assert.deepEqual(f.claim.counts, { holds: 1, doesNotHold: 0, unclear: 1, notEvaluated: 0, checks: 2 })
+  assert.deepEqual(f.stress.doesNotApply, [{ id: 'other_seeds_agree', reason: 'model_seed_has_no_effect' }])
+  assert.equal(f.placebo, null)
+  assert.equal(f.unavailable.placebo, 'not_built')
+})
+
+test('an older backend without stress or checks, and null with a reason, both still read', () => {
+  const old = parseDetail(detailPayload())
+  assert.equal(old.stress, undefined)
+  assert.equal(old.checkFamilies, undefined)
+  const none = parseDetail(detailPayload({ stress: null, check_families: null, unavailable: { stress: 'not_exported', check_families: 'internal_plan_required' } }))
+  assert.equal(none.stress, null)
+  assert.equal(none.checkFamilies, null)
+  assert.equal(none.unavailable.checkFamilies, 'internal_plan_required')
+})
+
+test('a stress block or check family outside its closed sets becomes null with its reason; the run still reads', () => {
+  const bad = [
+    { stress: { ...STRESS, scenarios: [SCENARIO('costs_x3', 1)] } },
+    { stress: { ...STRESS, break_even: { ...STRESS.break_even, reason: 'new_reason' } } },
+    { check_families: { ...FAMILIES, claim: FAMILY('claim', [CHECK('excess_after_costs', 'claim', { state: 'partly' })]) } },
+    { check_families: { ...FAMILIES, claim: FAMILY('claim', [CHECK('new_claim', 'claim', {})]) } },
+    { check_families: { ...FAMILIES, stress: FAMILY('stress', [CHECK('costs_x2', 'stress', { scale: 'percent' })]) } },
+    // Not evaluated says why; a check judged on a point is never unclear.
+    { check_families: { ...FAMILIES, stress: FAMILY('stress', [CHECK('costs_x2', 'stress', { state: 'not_evaluated', value: null, reason: null })]) } },
+    { check_families: { ...FAMILIES, stress: FAMILY('stress', [CHECK('costs_x2', 'stress', { state: 'unclear', basis: 'point' })]) } },
+    { check_families: { ...FAMILIES, claim: { ...FAMILIES.claim, judged_on: 'hold_out' } } },
+  ]
+  for (const patch of bad) {
+    const d = parseDetail(detailPayload(patch))
+    const key = 'stress' in patch ? 'stress' : 'checkFamilies'
+    assert.equal(d[key], null, JSON.stringify(patch).slice(0, 80))
+    assert.equal(d.unavailable[key], 'detail_part_unreadable')
+  }
+  // A built placebo family is not drawn under words it does not have yet.
+  const placebo = parseDetail(detailPayload({ check_families: { ...FAMILIES, placebo: FAMILY('placebo', []), unavailable: {} } }))
+  assert.equal(placebo.checkFamilies?.placebo, null)
+  assert.equal(placebo.checkFamilies?.unavailable.placebo, 'detail_part_unreadable')
+})
+
+test('failed variants are read as served; a malformed entry is refused', () => {
+  const r = parseTestResults(camelizeKeys(payload({ failed_variants: [{ variant_id: 'v002', failure_code: 'backtest_failed', failure_stage: 'backtest' }] })))
+  assert.deepEqual(r.failedVariants, [{ variantId: 'v002', failureCode: 'backtest_failed', failureStage: 'backtest' }])
+  assert.equal(parseTestResults(camelizeKeys(payload())).failedVariants, undefined)
+  assert.throws(() => parseTestResults(camelizeKeys(payload({ failed_variants: [{ variant_id: 'v002' }] }))), ModelLabError)
+})
+
+test('every reason a check, a stress row or a refused keep carries has words', () => {
+  const codes = ['no_rows', 'simulation_failed', 'no_benchmark', 'excess_negative_at_zero_cost', 'beyond_grid', 'too_few_days', 'intervals_not_served', 'chance_line_not_served',
+    'no_interval', 'too_few_seeds', 'no_assumed_cost', 'model_seed_has_no_effect', 'no_model_trained', 'check_policy_invalid', 'check_policy_version_unknown', 'not_requested',
+    'run_not_completed', 'results_expired', 'internal_plan_required', 'guard_does_not_hold', 'guard_not_evaluated', 'guards_incomplete']
+  const unknown = reasonText(undefined)
+  for (const code of codes) assert.notEqual(reasonText(code), unknown, code)
+})
+
+test('fixture checks and stress satisfy the same check as the platform; trials raise the bar with a why', async () => {
+  resetFixtureWorld()
+  for (const checks of ['served', 'trials'] as const) {
+    const source = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, detail: 'v2', checks })
+    const results = await source.getTestResults(resultsId('set-1'))
+    const d = parseVariantDetail(snakeAndBack(await source.getVariantDetail(results.id, results.variants[0].id)))
+    assert.ok(d.stress && d.checkFamilies, checks)
+    const families = d.checkFamilies
+    for (const f of [families.claim, families.stress]) assert.equal(f.counts.checks, f.checks.length)
+    if (checks === 'trials') {
+      const sharpe = families.claim.checks.find((c) => c.id === 'sharpe_above_chance')!
+      assert.notEqual(sharpe.state, 'holds')
+      assert.equal(sharpe.why, 'hurdle_rose_with_trials')
+      assert.equal(sharpe.hurdleSource, 'best_of_n_by_chance')
+    }
+  }
+  // Bundle v1 has no stress members: every stress check is not evaluated, never a pass.
+  const v1 = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, detail: 'v1' })
+  const results = await v1.getTestResults(resultsId('set-1'))
+  const d = await v1.getVariantDetail(results.id, results.variants[0].id)
+  assert.equal(d.stress, null)
+  assert.ok(d.checkFamilies?.stress.checks.every((c) => c.state === 'not_evaluated'))
+})
+
+test('a fixture keep is judged on the guards, recorded once, and becomes the standing', async () => {
+  resetFixtureWorld()
+  const id = (await new FixtureSource().getThesis(specId('cheap'))).tests[0].id
+  const refused = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, detail: 'v1' }).keepVariant(id, 'v001')
+  assert.equal(refused.outcome, 'refused')
+  assert.ok(refused.outcome === 'refused' && refused.reason !== 'guard_does_not_hold' ? refused.guards.some((g) => g.id === 'traded_after_signal') : true)
+  const source = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, detail: 'v2' })
+  const guards = (await source.getTestResults(id)).variants[0].checks!.guards
+  const kept = await source.keepVariant(id, 'v001')
+  if (guards.every((g) => g.state === 'holds')) {
+    assert.equal(kept.outcome, 'kept')
+    assert.equal((await source.keepVariant(id, 'v001')).outcome === 'kept' && !(await source.keepVariant(id, 'v001') as { created: boolean }).created, true)
+    assert.equal((await source.getThesis(specId('cheap'))).standing?.variantId, 'v001')
+    assert.equal((await source.getTestResults(id)).kept?.variantId, 'v001')
+  } else {
+    assert.equal(kept.outcome, 'refused')
+  }
+})
+
+function snakeAndBack(value: unknown) {
+  return camelizeKeys(JSON.parse(JSON.stringify(snakeizeKeys(value))))
+}

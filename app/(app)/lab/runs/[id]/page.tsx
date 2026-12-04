@@ -7,12 +7,13 @@ import RunProgress from '@/components/model-lab/RunProgress'
 import SetResults from '@/components/model-lab/SetResults'
 import SetView from '@/components/model-lab/run/SetView'
 import RunBlocks, { BLOCKS } from '@/components/model-lab/run/RunBlocks'
+import KeepVariant from '@/components/model-lab/run/KeepVariant'
 import { PastDataNote } from '@/components/model-lab/ui'
 import { labContext, load } from '@/lib/model-lab/context'
 import { ModelLabError } from '@/lib/model-lab/contract'
 import { formatDay } from '@/lib/format-date'
 import { RUN, labHref } from '@/lib/model-lab/ia'
-import { basisLabel } from '@/lib/model-lab/results'
+import { basisLabel, keptVariantId } from '@/lib/model-lab/results'
 import { isUuid } from '@/lib/model-lab/validate'
 
 export const dynamic = 'force-dynamic'
@@ -97,6 +98,14 @@ export default async function RunPage({ params, searchParams }: { params: Promis
             <Link href={labHref.run(r.id)} className="inline-flex min-h-6 items-center text-label-sm text-[var(--color-accent)] underline underline-offset-2" data-back-to-set="">
               {`Back to the set of ${r.variants.length}`}
             </Link>
+          ) : null}
+          {single ? (
+            <KeepVariant
+              testId={r.id}
+              variantId={single.id}
+              guardsHold={!!single.checks?.guards.length && single.checks.guards.every((g) => g.state === 'holds')}
+              kept={keptVariantId(r) === single.id}
+            />
           ) : null}
           {r.status !== 'expired' ? (
             <Link href={labHref.compare({ testId: r.id, variantId: single?.id })} className="inline-flex min-h-6 items-center text-label-sm text-[var(--color-accent)] underline underline-offset-2" data-compare-entry="">

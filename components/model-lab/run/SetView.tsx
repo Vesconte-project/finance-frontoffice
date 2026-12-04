@@ -85,7 +85,7 @@ export default function SetView({ results, depth }: { results: TestResults; dept
             </span>
           ) : null}
         </div>
-        <Strips results={results} rows={rows} measures={measures} kept={kept} failed={trials.failed} />
+        <Strips results={results} rows={rows} measures={measures} kept={kept} failed={trials.failed} failedIds={(results.failedVariants ?? []).map((f) => f.variantId)} />
       </Section>
       <Slices results={results} depth={depth} kept={kept} />
     </div>
@@ -94,7 +94,7 @@ export default function SetView({ results, depth }: { results: TestResults; dept
 
 /* ---------- dot strips ---------- */
 
-function Strips({ results, rows, measures, kept, failed }: { results: TestResults; rows: readonly Variant[]; measures: readonly Measure[]; kept: string | null; failed: number }) {
+function Strips({ results, rows, measures, kept, failed, failedIds }: { results: TestResults; rows: readonly Variant[]; measures: readonly Measure[]; kept: string | null; failed: number; failedIds: readonly string[] }) {
   const dims = results.dimensions
   const chance = results.chanceLine ?? null
   const chanceWhy = results.unavailable.chanceLine ?? 'envelope_not_served'
@@ -142,8 +142,9 @@ function Strips({ results, rows, measures, kept, failed }: { results: TestResult
           )
         })}
         {Array.from({ length: failed }, (_, k) => (
-          <li key={`failed-${k}`} className={cn('grid items-center gap-x-3 sm:gap-x-5', cols)} data-strip-row="" data-failed="">
-            <span className="flex min-h-8 items-center text-caption text-content-muted">No result</span>
+          <li key={`failed-${k}`} className={cn('grid items-center gap-x-3 sm:gap-x-5', cols)} data-strip-row={failedIds[k] ?? ''} data-failed="">
+            {/* B2.3 (finance-backend #158) names each failed variant; an older backend only counts them. */}
+            <span className="flex min-h-8 items-center gap-2 text-caption text-content-muted">{failedIds[k] ? <span className="font-mono">{failedIds[k]}</span> : null}No result</span>
             {measures.map((m, i) => (
               <span key={m.key} className="relative block h-8" aria-hidden="true">
                 <Rules scale={scales[i]} chance={m.key === 'sharpe' ? chance?.thesis.expectedBestSharpe ?? null : null} />

@@ -43,6 +43,8 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
   if (!detail.ok) return <Problem error={detail.error} back={back} />
 
   const { summary, tests, notes, versions, lineage } = detail.data
+  // The thesis's standing (finance-backend #155): its latest keep. A record the page cannot read is no standing.
+  const standing = detail.data.standing && typeof detail.data.standing.variantId === 'string' && typeof detail.data.standing.testId === 'string' ? detail.data.standing : null
   const admin = viewer.role === 'admin'
   const [evidence, alerts, candidates] = await Promise.all([
     load(() => source.getEvidence(id)),
@@ -80,6 +82,19 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
             <div className="space-y-1">
               <dt className="text-content-muted">Status</dt>
               <dd className="text-content-primary">{STATUS[summary.status]}</dd>
+            </div>
+            <div className="space-y-1" data-standing="">
+              <dt className="text-content-muted">Kept</dt>
+              <dd className="text-content-primary">
+                {standing ? (
+                  <Link href={`${labHref.run(standing.testId)}?variant=${encodeURIComponent(standing.variantId)}`} className="inline-flex min-h-6 items-center gap-1.5 underline underline-offset-2" data-standing-variant={standing.variantId}>
+                    <span aria-hidden="true" className="relative inline-block h-3 w-3 rounded-full border-2 border-[var(--text)]"><i className="absolute left-1/2 top-1/2 block h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--text)]" /></span>
+                    <span className="font-mono text-[12px]">{standing.variantId}</span>
+                    {standing.ledger?.trialIndexInThesis != null ? <span className="font-mono text-[12px] text-content-muted">· trial {standing.ledger.trialIndexInThesis}</span> : null}
+                    {formatDay(standing.keptAt) ? <span className="text-content-muted">· {formatDay(standing.keptAt)}</span> : null}
+                  </Link>
+                ) : <span className="text-content-muted" data-standing-none="">None yet</span>}
+              </dd>
             </div>
             <div className="space-y-1">
               <dt className="text-content-muted">{RUN.titleMany}</dt>

@@ -4,7 +4,9 @@ import { Contributions } from '../thesis/LatestRun'
 import RunTimeline, { type TimelineLine } from './RunTimeline'
 import { fallFromHigh } from '@/lib/model-lab/series'
 import { CostLines } from '../SetResults'
-import { CheckKey, CheckRows, CheckStrip, StateMark } from './Checks'
+import { CheckKey, CheckRows, CheckStrip, FamilyCheckRows, StateMark } from './Checks'
+import { BreakEven, StressSlope, Thirds } from './Stress'
+import { FAMILY_CHECK_WORDS, familyChecksIn } from '@/lib/model-lab/checks'
 import CopyValue from './CopyValue'
 import { ChanceRow, Probability, RangeRows, SampleLine, Whisker } from './Sure'
 import { CostGrid, CostYears, Episodes, MonthDots, RowSteps, SignalActions, YearBars } from './charts'
@@ -15,7 +17,7 @@ import { buttonClass } from '@/components/ui/Button'
 import MissingValue from '@/components/ui/MissingValue'
 import Problem from '../Problem'
 import type { Loaded } from '@/lib/model-lab/context'
-import type { DetailFinding, GuardCheck, Quote, TestResults, ThesisEvidence, Variant, VariantDetail } from '@/lib/model-lab/contract'
+import type { CheckFamily, DetailFinding, FamilyCheckId, GuardCheck, Quote, TestResults, ThesisEvidence, Variant, VariantDetail } from '@/lib/model-lab/contract'
 import type { Depth } from '@/lib/model-lab/params'
 import { formatParam, paramById } from '@/lib/model-lab/params'
 import { RUN } from '@/lib/model-lab/ia'
@@ -216,6 +218,11 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
   const ivWhy = v.unavailable.intervals ?? 'envelope_not_served'
   const chance = results.chanceLine ?? null
   const chanceWhy = results.unavailable.chanceLine ?? 'envelope_not_served'
+  // Claim and stress checks (finance-backend B2.5) and stress (B2.4), on the variant detail. Older backends send neither.
+  const families = d?.checkFamilies ?? null
+  const familiesWhy = d ? (d.checkFamilies === undefined ? 'envelope_not_served' : why('checkFamilies') ?? 'not_recorded') : (why('checkFamilies') ?? 'detail_unread')
+  const stress = d?.stress ?? null
+  const stressWhy = d ? (d.stress === undefined ? 'envelope_not_served' : why('stress') ?? 'not_recorded') : (why('stress') ?? 'detail_unread')
 
   return (
     <div className="space-y-5">
@@ -277,7 +284,7 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
           </Fact>
         </dl>
         <div className="space-y-2 border-t border-[var(--line)] pt-4" data-run-checks="">
-          <CheckStrip guards={guards} reason={guardsWhy} />
+          <CheckStrip guards={guards} reason={guardsWhy} families={families} familiesReason={familiesWhy} />
           {guards ? <CheckKey /> : null}
         </div>
         {rowsIn('claim')}
@@ -357,6 +364,7 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
           {series?.drawdown ? null : <Part name="Below its last high" absent={why('series.drawdown') ?? 'not_recorded'} />}
           {series?.grossExposure ? null : <Part name="Share invested" absent={why('series.grossExposure') ?? 'not_recorded'} />}
         </div>
+        <FamilyCheckRows checks={familyChecksIn(families, 'outcome')} />
         <NotBuilt names={[`${benchmark} at the same share invested`]} />
       </Block>
 
@@ -414,6 +422,8 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
             </div>
           </Part>
         ) : null}
+        <FamilyCheckRows checks={familyChecksIn(families, 'sure')} />
+        {families ? <JudgedOn family={families.claim} /> : null}
         {depth === 'lab' && iv ? (
           <dl className="flex flex-wrap gap-x-8 gap-y-3" data-bootstrap="">
             <Fact label="Method"><span className="font-mono text-[13px]">stationary block bootstrap</span></Fact>
@@ -530,8 +540,28 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
             )}
           </>
         ) : null}
+        {stress ? (
+          <Part name="Under stress" note="points ahead of the benchmark">
+            <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
+              <StressSlope stress={stress} />
+              <div className="space-y-5">
+                <div className="space-y-1.5">
+                  <h4 className="text-caption text-content-muted">Break-even cost per trade</h4>
+                  <BreakEven stress={stress} />
+                </div>
+                <div className="space-y-1.5">
+                  <h4 className="text-caption text-content-muted">Each third of the period</h4>
+                  <Thirds stress={stress} />
+                </div>
+              </div>
+            </div>
+          </Part>
+        ) : (
+          <Part name="Under stress" absent={stressWhy} />
+        )}
+        <FamilyCheckRows checks={familyChecksIn(families, 'trade')} />
+        {families ? <Unasked family={families.stress} /> : null}
         {rowsIn('trade')}
-        <NotBuilt names={['one day late']} />
       </Block>
 
       {/* 7 */}
@@ -637,6 +667,26 @@ function GuardWarning({ guards }: { guards: readonly GuardCheck[] }) {
         params={failing.length === 1 ? { name: names[0] } : { count: failing.length, list: names.join(', ') }}
         actions={(copy) => <a href={`#${guardAnchor(failing[0].id)}`} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</a>}
       />
+    </div>
+  )
+}
+
+/** Where claims were judged: the test periods; with no hold-out kept, it says so (§3.5 rule 8). */
+function JudgedOn({ family }: { family: CheckFamily }) {
+  if (!family.checks.length) return null
+  return <p className="text-caption text-content-muted" data-judged-on="">{family.holdOutKept ? 'Claims judged on the test periods.' : 'Claims judged on the test periods; no hold-out was kept.'}</p>
+}
+
+/** Stress checks this run did not ask for, and those that do not apply to it, each in one line. */
+function Unasked({ family }: { family: CheckFamily }) {
+  const name = (id: string) => FAMILY_CHECK_WORDS[id as FamilyCheckId]?.question ?? null
+  const asked = family.notRequested.map(name).filter((x): x is string => x !== null)
+  const off = family.doesNotApply.filter((x) => name(x.id) !== null)
+  if (!asked.length && !off.length) return null
+  return (
+    <div className="space-y-1 text-caption text-content-muted" data-stress-unasked="">
+      {asked.length ? <p data-not-requested="">Not asked for: {asked.join(' · ')}</p> : null}
+      {off.map((x) => <p key={x.id} data-does-not-apply={x.id}>Does not apply: {name(x.id)}. {reasonText(x.reason)}</p>)}
     </div>
   )
 }
