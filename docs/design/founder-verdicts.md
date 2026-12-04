@@ -262,3 +262,9 @@ For critics: compare a new screen with these before judging it. The captures are
 | Rejected | Watchlist round 2 | "está tao boring": sort and chart lost (FV-14) | `artifacts/finance-frontoffice-redesign-personal-r2-polish-233a3562/` |
 | Rejected | Locked ranking as a plain card | Not the official pattern; "cria mais variantes" (FV-14) | `artifacts/finance-frontoffice-redesign-states-r2-fix2-bbe2ac0b/` |
 | Adjusted | Fundamentals with background washes | Washes read as haze (FV-07) | Not preserved |
+
+**FV-31 · 2026-12-04 · direction · `/markets/network` signed out: same geometry, density instead of balls**
+- **Words:** "as zonas continuam com o circulo estranho não? tipo deveria ter as geometrias estranhas que existe nos outros, tipo só assim é que o atlas se torna interessante. ter umas bolas gigantes a cores não é interessante de ver. não só isso como não faz sentido ter uma diferença visual tao diferente de algo sem conta e com conta. tipo como user a primeir pergunta que faço é se estou a ver a mesma coisa e se posso confiar no que vejo"
+- **Screen:** the P5/P6 contact sheets (fixture regions drawn as near-octagons; signed-out companies placed by capitalisation rank inside a coarsened outline).
+- **Decision:** asked to choose, he picked "Densidade, sem bolas": signed out shows the real region geometry, identical to signed in (irregular shapes, islands), and inside it the real density of companies as unnamed patches, with no company balls. Everything shown signed out is true, only less detailed; nothing invented moves after sign-up. Names live in search, the region strip and panels.
+- **Rule:** signed out and signed in share one visual language and one geometry; a lower tier removes detail, never substitutes invented detail. Fixtures used for screenshots must have realistic (irregular) region geometry, so a contact sheet never shows shapes production would not.
