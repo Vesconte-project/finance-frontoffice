@@ -15,6 +15,9 @@ type Props = {
   byValue: boolean
   showFidelity: boolean
   showInfluence: boolean
+  /** The week's strongest links drawn on the map with their counts; open to every reader. */
+  strongLinks: boolean
+  onStrongLinks: (value: boolean) => void
   influence: Remote<AtlasInfluence>
   onLens: (lens: AtlasLens) => void
   onByValue: (value: boolean) => void
@@ -145,6 +148,9 @@ export default function AtlasLayers(props: Props) {
       </Row>
 
       <h3 className={styles.layerGroup}>Overlays</h3>
+      <div className={styles.layerRow}>
+        <Overlay symbol="bundles" title="Strongest links" hint="The 15 region pairs with the most strong ties, with their counts." checked={props.strongLinks} onChange={props.onStrongLinks} pro />
+      </div>
       <Row feature="accuracy" pro={pro} onLocked={onLocked}>
         <Overlay symbol="ring" title="Fidelity ring" hint="Green when a company sits among its ties, red when the map stretched them." checked={pro && props.showFidelity} onChange={props.onFidelity} pro={pro} />
       </Row>

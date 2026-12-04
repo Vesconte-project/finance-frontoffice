@@ -1,5 +1,5 @@
 /**
- * Pure logic for the atlas's Browse tabs, region and company panels and the
+ * Pure logic for the atlas's region strip, strongest links, region and company panels and the
  * region tooltip (pro-spec §9, prototype v27): only what the payload carries,
  * so a field the tier does not receive leaves its line out. Unit-tested.
  */
@@ -39,36 +39,40 @@ export function regionChanges(moves: readonly AtlasMove[]): Map<string, RegionCh
   return changes
 }
 
-export type RegionSort = 'size' | 'value' | 'tight' | 'change'
-export type RegionRow = { zone: AtlasZone; leaders: string[]; dots: number | null; change: RegionChange | null }
+export type RegionSegment = { zone: AtlasZone; weight: number; share: number }
+export type RegionStrip = { by: 'companies' | 'value'; total: number; segments: RegionSegment[] }
 
-/** Browse › Regions: the regions matching a filter (name or a lead ticker), in the chosen order. */
-export function browseRegions(
-  zones: readonly AtlasZone[],
-  leadersOf: (zone: AtlasZone) => string[],
-  options: { term?: string; sort?: RegionSort; dots?: ReadonlyMap<string, number>; changes?: ReadonlyMap<string, RegionChange> | null } = {},
-): RegionRow[] {
-  const term = (options.term ?? '').trim().toLowerCase()
-  const rows = zones
-    .filter((zone) => zone.memberCount > 0)
-    .map((zone) => ({
-      zone,
-      leaders: leadersOf(zone).slice(0, 4),
-      dots: options.dots?.get(zone.zoneId) ?? null,
-      change: options.changes ? options.changes.get(zone.zoneId) ?? { joined: 0, left: 0 } : null,
-    }))
-    .filter((row) => !term || row.zone.label.toLowerCase().replace(/_/g, ' ').includes(term) || row.leaders.some((symbol) => symbol.toLowerCase().includes(term)))
-  const key: Record<RegionSort, (row: RegionRow) => number> = {
-    size: (row) => row.zone.memberCount,
-    value: (row) => row.zone.totalMarketCap ?? -1,
-    tight: (row) => row.zone.cohesion ?? -2,
-    change: (row) => (row.change ? row.change.joined + row.change.left : -1),
-  }
-  const by = key[options.sort ?? 'size']
-  return rows.sort((a, b) => by(b) - by(a) || b.zone.memberCount - a.zone.memberCount || a.zone.label.localeCompare(b.zone.label))
+/**
+ * The region strip: one segment per region with companies, as wide as its share of the week.
+ * The map sizes regions by companies, or by market value when Pro draws them by value; the strip
+ * follows it, and falls back to companies when a region's value is not served, so no region is
+ * drawn as nothing. Largest first, then by name.
+ */
+export function regionStrip(zones: readonly AtlasZone[], order: 'size' | 'value' = 'size'): RegionStrip {
+  const live = zones.filter((zone) => zone.memberCount > 0)
+  const byValue = order === 'value' && live.length > 0 && live.every((zone) => zone.totalMarketCap !== null && zone.totalMarketCap > 0)
+  const weightOf = (zone: AtlasZone) => (byValue ? zone.totalMarketCap as number : zone.memberCount)
+  const total = live.reduce((sum, zone) => sum + weightOf(zone), 0)
+  const segments = live
+    .map((zone) => ({ zone, weight: weightOf(zone), share: total > 0 ? weightOf(zone) / total : 0 }))
+    .sort((a, b) => b.weight - a.weight || a.zone.label.localeCompare(b.zone.label))
+  return { by: byValue ? 'value' : 'companies', total, segments }
 }
 
-/** Browse › Links: the region pairs with the most strong ties between them. */
+/** Which of the largest segments get their name written inside, by the strip's width in px. */
+export function stripLabelLimit(width: number): number {
+  if (width < 480) return 0
+  if (width < 832) return 6
+  return Number.POSITIVE_INFINITY
+}
+
+/** One region's line above the strip and in its accessible name: "Fixture Alpha · 64". */
+export function regionReading(zone: AtlasZone, by: RegionStrip['by'], cap: string | null): string {
+  const name = zone.label.replace(/_/g, ' ')
+  return by === 'value' && cap ? `${name} · ${cap}` : `${name} · ${zone.memberCount}`
+}
+
+/** The strongest links: the region pairs with the most strong ties between them. */
 export function topLinks(bundles: readonly AtlasBundle[], limit = 15): AtlasBundle[] {
   return [...bundles]
     .filter((bundle) => bundle.tieCount > 0 && bundle.zoneA !== bundle.zoneB)

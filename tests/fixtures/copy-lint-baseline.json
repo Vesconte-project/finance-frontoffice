@@ -3,7 +3,6 @@
     "components/stocks/valuation/PriceAssumesChapter.tsx": 2
   },
   "button-over-3-words": {
-    "components/atlas/AtlasBrowse.tsx": 1,
     "components/atlas/AtlasExplorer.tsx": 1,
     "components/atlas/AtlasHelp.tsx": 1,
     "components/atlas/AtlasMapInfo.tsx": 1,
@@ -37,12 +36,10 @@
     "components/stocks/ownership/PriceStoryChapters.tsx": 4
   },
   "state-outside-catalog": {
-    "app/(app)/markets/network/page.tsx": 2,
     "components/WatchlistButton.tsx": 2,
     "components/atlas/AtlasExplorer.tsx": 3,
     "components/atlas/AtlasLayers.tsx": 1,
     "components/atlas/AtlasNotebook.tsx": 1,
-    "components/atlas/AtlasPanel.tsx": 1,
     "components/atlas/AtlasThemeMenu.tsx": 1,
     "components/atlas/AtlasWorkbench.tsx": 1,
     "components/calendar/CalendarLanding.tsx": 3,
@@ -60,7 +57,6 @@
     "components/stocks/StockRankingsResearch.tsx": 1
   },
   "state-without-prompt-panel": {
-    "app/(app)/markets/network/page.tsx": 1,
     "components/ui/DataTable.tsx": 1,
     "components/ui/EmptyState.tsx": 1
   }

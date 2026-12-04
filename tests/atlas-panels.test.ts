@@ -3,7 +3,6 @@ import test from 'node:test'
 import { parseCompanyPanel, parseOverview, parseZonePanel, type AtlasZone } from '../lib/atlas-model'
 import {
   betweenRegions,
-  browseRegions,
   cohesionDots,
   coverageOf,
   linkText,
@@ -11,6 +10,9 @@ import {
   nameSourceLine,
   namingNote,
   regionChanges,
+  regionReading,
+  regionStrip,
+  stripLabelLimit,
   topLinks,
 } from '../lib/atlas-panels'
 
@@ -63,15 +65,22 @@ test('cohesion dots rank regions from loose to tight, and signed out there are n
   assert.equal(cohesionDots([zone('a')]).size, 0)
 })
 
-test('Browse › Regions filters by name or lead ticker and sorts as asked', () => {
-  const zones = [zone('alpha', { memberCount: 10, totalMarketCap: 1e9, cohesion: 0.2 }), zone('beta', { memberCount: 5, totalMarketCap: 9e9, cohesion: 0.5 }), zone('gamma_x', { memberCount: 7 })]
-  const leaders = (item: AtlasZone) => (item.zoneId === 'beta' ? ['NVDA', 'AMD', 'TSM', 'ASML', 'MU'] : [])
-  assert.deepEqual(browseRegions(zones, leaders).map((row) => row.zone.zoneId), ['alpha', 'gamma_x', 'beta'])
-  assert.deepEqual(browseRegions(zones, leaders, { sort: 'value' }).map((row) => row.zone.zoneId), ['beta', 'alpha', 'gamma_x'])
-  assert.deepEqual(browseRegions(zones, leaders, { sort: 'tight' }).map((row) => row.zone.zoneId), ['beta', 'alpha', 'gamma_x'])
-  assert.deepEqual(browseRegions(zones, leaders, { term: 'amd' }).map((row) => row.zone.zoneId), ['beta'])
-  assert.deepEqual(browseRegions(zones, leaders, { term: 'gamma x' }).map((row) => row.zone.zoneId), ['gamma_x'])
-  assert.equal(browseRegions(zones, leaders)[2].leaders.length, 4)
+test('the region strip sizes regions as the map does, and the changes count moves in and out', () => {
+  const zones = [zone('alpha', { memberCount: 10, totalMarketCap: 1e9 }), zone('beta', { memberCount: 5, totalMarketCap: 9e9 }), zone('gamma_x', { memberCount: 7, totalMarketCap: 2e9 }), zone('empty', { memberCount: 0 })]
+  const strip = regionStrip(zones)
+  assert.equal(strip.by, 'companies')
+  assert.deepEqual(strip.segments.map((segment) => [segment.zone.zoneId, segment.weight]), [['alpha', 10], ['gamma_x', 7], ['beta', 5]])
+  assert.equal(strip.total, 22)
+  assert.equal(Math.round(strip.segments.reduce((sum, segment) => sum + segment.share, 0) * 1000), 1000)
+  const value = regionStrip(zones, 'value')
+  assert.equal(value.by, 'value')
+  assert.deepEqual(value.segments.map((segment) => segment.zone.zoneId), ['beta', 'gamma_x', 'alpha'])
+  // a region without a value: the strip keeps every region and sizes by companies
+  assert.equal(regionStrip([...zones, zone('delta', { memberCount: 3 })], 'value').by, 'companies')
+  assert.deepEqual(regionStrip([]).segments, [])
+  assert.equal(regionReading(zones[2], 'companies', null), 'gamma x · 7')
+  assert.equal(regionReading(zones[1], 'value', '$9B'), 'beta · $9B')
+  assert.deepEqual([stripLabelLimit(343), stripLabelLimit(736), stripLabelLimit(900)], [0, 6, Number.POSITIVE_INFINITY])
   const changes = regionChanges([
     { symbol: 'A', fromZoneId: 'beta', toZoneId: 'alpha', from: null, move: 3, shareGain: 0.5, tiesIn: [], tiesOut: [], flow: true },
     { symbol: 'B', fromZoneId: 'beta', toZoneId: 'alpha', from: null, move: 3, shareGain: 0.5, tiesIn: [], tiesOut: [], flow: true },
@@ -79,8 +88,6 @@ test('Browse › Regions filters by name or lead ticker and sorts as asked', () 
   ])
   assert.deepEqual(changes.get('alpha'), { joined: 2, left: 0 })
   assert.deepEqual(changes.get('beta'), { joined: 0, left: 2 })
-  const sorted = browseRegions(zones, leaders, { sort: 'change', changes })
-  assert.deepEqual(sorted.map((row) => [row.zone.zoneId, row.change]), [['alpha', { joined: 2, left: 0 }], ['beta', { joined: 0, left: 2 }], ['gamma_x', { joined: 0, left: 0 }]])
 })
 
 test('links, notes and metrics follow the prototype wording', () => {

@@ -73,6 +73,8 @@ export type Scene = {
   nodes: AtlasNode[]
   lines: AtlasLine[]
   bundles: AtlasBundle[]
+  /** Layers › Strongest links: the region pairs drawn with their counts while no region is in focus. */
+  strongLinks?: AtlasBundle[]
   signedIn: boolean
   /** The week's average correlation, the baseline a tie's strength is read against. */
   baseline: number
@@ -512,7 +514,9 @@ function drawBundles(
   const { palette, viewport } = scene
   const zonesById = new Map(scene.zones.map((zone) => [zone.zoneId, zone]))
   const picked = scene.selectedZone !== null
-  const involved = new Set(focusZone ? focusBundles(scene.bundles, focusZone, picked ? 5 : 3) : [])
+  // A region in focus shows its own bundles; otherwise the strongest-links layer, when on, shows the week's.
+  const linking = focusZone === null && (scene.strongLinks?.length ?? 0) > 0
+  const involved = new Set(focusZone ? focusBundles(scene.bundles, focusZone, picked ? 5 : 3) : linking ? scene.strongLinks : [])
   const pills: Pill[] = []
   const onScreen = ([x, y]: AtlasPoint) => x > 60 && x < viewport.width - 70 && y > 70 && y < viewport.height - 60
   const anchorOf = (zoneId: string): AtlasPoint | null => {
@@ -520,12 +524,19 @@ function drawBundles(
     return zone && zone.x !== null && zone.y !== null ? [zone.x, zone.y] : null
   }
   const otherOf = (bundle: AtlasBundle) => (bundle.zoneA === focusZone ? bundle.zoneB : bundle.zoneA)
+  // Without a focus, a link reads from one region to the other; its count sits half way.
+  const endsOf = (bundle: AtlasBundle): [string, string] => (linking ? [bundle.zoneA, bundle.zoneB] : [focusZone as string, otherOf(bundle)])
+  const linkPill = (bundle: AtlasBundle, at: AtlasPoint): Pill => ({
+    at,
+    text: bundle.meanCorrelation === null ? `${bundle.tieCount} ties` : `${bundle.tieCount} ties · ${bundle.meanCorrelation.toFixed(2)}`,
+    tries: [at],
+  })
 
   if (!scene.signedIn) {
     // Signed out: how many ties join a region in focus to its closest regions, never the ties themselves.
     for (const bundle of involved) {
-      const near = anchorOf(focusZone as string)
-      const other = otherOf(bundle)
+      const [nearId, other] = endsOf(bundle)
+      const near = anchorOf(nearId)
       const far = anchorOf(other)
       if (!near || !far) continue
       const [ax, ay] = project(near[0], near[1])
@@ -538,7 +549,8 @@ function drawBundles(
       context.lineWidth = 1.4
       context.stroke()
       context.setLineDash([])
-      pills.push({ at: [ax + (bx - ax) * 0.7, ay + (by - ay) * 0.7], text: `${zonesById.get(other)?.label ?? other} · ${bundle.tieCount} ties` })
+      if (linking) pills.push(linkPill(bundle, [ax + (bx - ax) * 0.5, ay + (by - ay) * 0.5]))
+      else pills.push({ at: [ax + (bx - ax) * 0.7, ay + (by - ay) * 0.7], text: `${zonesById.get(other)?.label ?? other} · ${bundle.tieCount} ties` })
     }
     return pills
   }
@@ -571,11 +583,16 @@ function drawBundles(
     }
     if (isInvolved) {
       // The count, where the bundle reaches the other region; with its name when that region is off screen.
-      const other = otherOf(bundle)
-      const near = anchorOf(focusZone as string)
+      // With the strongest-links layer, half way, with the average correlation.
+      const [nearId, other] = endsOf(bundle)
+      const near = anchorOf(nearId)
       const far = anchorOf(other)
       if (!near || !far) continue
       const at = (t: number) => project(near[0] + (far[0] - near[0]) * t, near[1] + (far[1] - near[1]) * t)
+      if (linking) {
+        pills.push(linkPill(bundle, at(0.5)))
+        continue
+      }
       let t = 0.82
       let point = at(t)
       while (!onScreen(point) && t > 0.2) {

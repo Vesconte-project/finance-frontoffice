@@ -1,11 +1,14 @@
 'use client'
 
 import Link from 'next/link'
+import PromptPanel from '@/components/ui/PromptPanel'
+import { buttonClass } from '@/components/ui/Button'
+import { stateCopy } from '@/lib/state-copy'
 import type { AtlasCompanyPanel, AtlasDenial, AtlasZone, AtlasZonePanel } from '@/lib/atlas-model'
-import { betweenRegions, coverageOf, linkText, movesWithOthers, namingNote, percent } from '@/lib/atlas-panels'
+import { betweenRegions, coverageOf, linkText, movesWithOthers, namingNote, percent, type RegionChange } from '@/lib/atlas-panels'
 import type { ProFeature, ThenAndNow } from '@/lib/atlas-pro'
 import { zoneColor } from './atlas-canvas'
-import { SIGN_UP_HREF, formatCap, strength } from './atlas-format'
+import { PLANS_HREF, SIGN_IN_HREF, SIGN_UP_HREF, formatCap, strength } from './atlas-format'
 import base from './AtlasExplorer.module.css'
 import styles from './AtlasPro.module.css'
 
@@ -35,6 +38,33 @@ type Props = {
   dark: boolean
   /** The largest reach on the map, for "Moves with others". */
   maxReach: number | null
+  /** A region's rank on how tightly it moves (1–5, signed in) and, for Pro, its six-month moves in and out. */
+  regionFacts?: (zoneId: string) => { dots: number | null; change: RegionChange | null }
+}
+
+/** How tightly a region's companies move together, against the other regions: 1–5 dots, beside the same in words. */
+function Dots({ value }: { value: number }) {
+  return (
+    <span className={styles.dots} aria-hidden="true">
+      {[1, 2, 3, 4, 5].map((dot) => <b key={dot} className={dot <= value ? styles.on : undefined} />)}
+    </span>
+  )
+}
+
+/** A state in the panel's place: the catalog's words, the caller's behaviour. */
+function PanelState({ id, onRetry }: { id: 'atlas.panel.failed' | 'atlas.panel.signed-out' | 'atlas.panel.pro'; onRetry: () => void }) {
+  const copy = stateCopy(id)
+  const actions = id === 'atlas.panel.failed'
+    ? <button type="button" className={buttonClass({ variant: 'primary', size: 'sm' })} onClick={onRetry}>{copy.primary}</button>
+    : id === 'atlas.panel.signed-out'
+      ? (
+        <>
+          <Link href={SIGN_UP_HREF} className={buttonClass({ variant: 'primary', size: 'sm' })}>{copy.primary}</Link>
+          <Link href={SIGN_IN_HREF} className={buttonClass({ variant: 'ghost', size: 'sm' })}>{copy.secondary}</Link>
+        </>
+      )
+      : <Link href={PLANS_HREF} className={buttonClass({ variant: 'primary', size: 'sm' })}>{copy.primary}</Link>
+  return <PromptPanel surface={copy.surface} status={copy.status} statusLabel={copy.statusLabel} title={copy.title} description={copy.description} actions={actions} />
 }
 
 /** A labelled bar: a share of something, coloured by region. */
@@ -115,32 +145,12 @@ function ThenNow({ then, onCompany }: { then: ThenAndNow; onCompany: (symbol: st
   )
 }
 
-export default function AtlasPanel({ panel, zonesById, onRetry, pro, then, farTies, onAction, onCompany, onZone, hues, dark, maxReach }: Props) {
+export default function AtlasPanel({ panel, zonesById, onRetry, pro, then, farTies, onAction, onCompany, onZone, hues, dark, maxReach, regionFacts }: Props) {
   const color = (zoneId: string) => zoneColor(hues.get(zoneId) ?? 200, dark)
   const labelOf = (zoneId: string, fallback?: string | null) => (zonesById.get(zoneId)?.label ?? fallback ?? zoneId).replace(/_/g, ' ')
   if (panel.status === 'idle' || panel.status === 'loading') return <p className={base.muted} role="status">Loading…</p>
-  if (panel.status === 'error') {
-    return (
-      <div>
-        <p className={base.muted}>These details could not load.</p>
-        <button type="button" className={base.pill} onClick={onRetry}>Retry</button>
-      </div>
-    )
-  }
-  if (panel.status === 'denied') {
-    return panel.reason === 'sign_in_required' ? (
-      <div>
-        <h2 className={base.panelTitle}>Sign in to see this</h2>
-        <p className={base.muted}>Without an account the atlas shows each region and its largest companies. A free account shows every company, where it really sits and what it moves with.</p>
-        <Link className={base.cta} href={SIGN_UP_HREF}>Create a free account</Link>
-      </div>
-    ) : (
-      <div>
-        <h2 className={base.panelTitle}>History available on Pro</h2>
-        <p className={base.muted}>Earlier weeks and how companies moved between them are part of Pro.</p>
-      </div>
-    )
-  }
+  if (panel.status === 'error') return <PanelState id="atlas.panel.failed" onRetry={onRetry} />
+  if (panel.status === 'denied') return <PanelState id={panel.reason === 'sign_in_required' ? 'atlas.panel.signed-out' : 'atlas.panel.pro'} onRetry={onRetry} />
   if (panel.status === 'zone') {
     const zone = panel.data
     const signedOut = zone.access.tier === 'signedOut'
@@ -161,6 +171,7 @@ export default function AtlasPanel({ panel, zonesById, onRetry, pro, then, farTi
     const links = zone.links.slice(0, 8)
     const maxTies = links[0]?.tieCount ?? 1
     const cap = formatCap(zone.totalMarketCap)
+    const facts = regionFacts?.(zone.zoneId) ?? { dots: null, change: null }
     return (
       <div>
         <p className={base.eyebrow}>Region</p>
@@ -172,7 +183,7 @@ export default function AtlasPanel({ panel, zonesById, onRetry, pro, then, farTi
         </div>
         <Actions kind="zone" pro={pro} onAction={onAction} />
         {naming ? <p className={styles.note}>{naming}</p> : null}
-        <p className={styles.note}>A region of the map where companies move together. The line holds {percent(coverage)} of its weight. It names an area; it does not own the companies in it.</p>
+        <p className={styles.note}>Its outline holds {percent(coverage)} of its weight.</p>
         {zone.subIndustries.length ? (
           <>
             <SectionLabel title="Sub-industries" note="companies" />
@@ -194,10 +205,20 @@ export default function AtlasPanel({ panel, zonesById, onRetry, pro, then, farTi
             </div>
           </>
         ) : null}
-        {cap || zone.dominantSector ? (
+        {cap || zone.dominantSector || facts.dots !== null || facts.change ? (
           <div className={styles.metrics}>
             {cap ? <div className={styles.metricBox}><span>Market value here</span><strong>{cap}</strong></div> : null}
             {zone.dominantSector ? <div className={styles.metricBox}><span>Primary sector</span><strong>{zone.dominantSector}</strong></div> : null}
+            {facts.dots !== null ? (
+              <div className={styles.metricBox} title="How tightly its companies move together, against the other regions">
+                <span>Moves together</span><strong><Dots value={facts.dots} />{facts.dots} of 5</strong>
+              </div>
+            ) : null}
+            {facts.change ? (
+              <div className={styles.metricBox} title="Companies that moved in or out in the last six months">
+                <span>Last 6 months</span><strong>+{facts.change.joined} in · −{facts.change.left} out</strong>
+              </div>
+            ) : null}
           </div>
         ) : null}
         {zone.relevant.length ? (

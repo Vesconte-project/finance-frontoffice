@@ -51,38 +51,38 @@ test('the list path opens a region and a company by keyboard, with the signed-ou
   const errors = watchConsole(page)
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/markets/network')
-  // Browse atlas is the legend, open from the start on a wide screen; the keyboard folds and unfolds it
-  const browse = page.getByRole('button', { name: 'Browse atlas' })
-  await expect(browse).toHaveAttribute('aria-expanded', 'true')
-  await browse.focus()
+  // The region strip is the list path: one tab stop, the arrow keys move between regions, Enter selects.
+  const strip = page.getByRole('toolbar', { name: 'Regions, sized by companies' })
+  await expect(strip).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('button', { name: 'Browse atlas' })).toHaveCount(0)
+  const first = strip.getByRole('button').first()
+  await expect(first).toHaveAccessibleName(/^Fixture Alpha, \d+ companies$/)
+  await first.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(strip.getByRole('button').nth(1)).toBeFocused()
+  await page.keyboard.press('Home')
+  await expect(first).toBeFocused()
   await page.keyboard.press('Enter')
-  await expect(browse).toHaveAttribute('aria-expanded', 'false')
-  await page.keyboard.press('Enter')
-  await expect(browse).toHaveAttribute('aria-expanded', 'true')
-  const list = page.getByRole('region', { name: 'Browse the market' })
-  await list.getByRole('button', { name: /Fixture Alpha/ }).click()
   const panel = page.getByRole('complementary', { name: 'Details' })
   // The first panel compiles its local route under `next dev`.
   await expect(panel.getByRole('heading', { name: 'Fixture Alpha' })).toBeVisible({ timeout: 30_000 })
+  await expect(first).toHaveAttribute('aria-pressed', 'true')
   await expect(panel.getByText('Largest companies')).toBeVisible()
   await expect(panel.getByRole('link', { name: /See every company in this region/ })).toBeVisible()
-  await list.getByRole('button', { name: 'FXA1' }).click()
+  // its largest companies link to their pages; the site search selects one on the map
+  await expect(panel.getByRole('link', { name: /FXA1/ }).first()).toBeVisible()
+  const search = page.getByRole('combobox', { name: 'Search tickers or companies' }).first()
+  await search.fill('fxa1')
+  await page.getByRole('option', { name: /FXA1/ }).first().click()
   await expect(panel.getByRole('heading', { name: /Fixture Alpha Holding 1/ })).toBeVisible({ timeout: 30_000 })
   await expect(panel.getByText('Largest companies in this region')).toBeVisible()
   // No ties signed out: the panel never lists what a company moves with.
   await expect(panel.getByText('Moves most with')).toHaveCount(0)
-  // Signed out the links show only how many ties, never their strength.
-  await list.getByRole('tab', { name: 'Links' }).click()
-  await expect(list.getByRole('button', { name: /Fixture Alpha and Fixture Beta: 9 ties$/ })).toBeVisible()
-  // Escape inside the list folds it, then on the map closes the details.
-  await list.getByRole('tab', { name: 'Links' }).focus()
-  await page.keyboard.press('Escape')
-  await expect(list).toHaveCount(0)
-  await expect(browse).toBeFocused()
+  // Escape on the map closes the details.
   await page.getByRole('application', { name: /Relationship atlas/ }).focus()
   await page.keyboard.press('Escape')
   await expect(panel).toHaveCount(0)
-  if (process.env.PLAYWRIGHT_CAPTURE) await page.screenshot({ path: 'test-results/market-atlas-browse-1440.png' })
+  if (process.env.PLAYWRIGHT_CAPTURE) await page.screenshot({ path: 'test-results/market-atlas-strip-1440.png' })
   expect(errors).toEqual([])
 })
 
@@ -116,8 +116,6 @@ test('the map controls read, filter and find, and keep to what a signed-out read
   await page.keyboard.press('Escape')
   await expect(layers).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Layers' })).toBeFocused()
-  await page.getByRole('button', { name: 'Browse atlas', exact: true }).click()
-  await expect(page.locator('#atlas-browse')).toBeHidden()
 
   // The site search works as on every page, but here a pick selects the company on the map instead of opening it.
   const search = page.getByRole('combobox', { name: 'Search tickers or companies' }).first()
@@ -126,9 +124,8 @@ test('the map controls read, filter and find, and keep to what a signed-out read
   const panel = page.getByRole('complementary', { name: 'Details' })
   await expect(panel.getByRole('heading', { name: /Fixture Beta Holding 1/ })).toBeVisible({ timeout: 30_000 })
   await expect(page).toHaveURL(/\/markets\/network$/)
-  // Regions are found in the legend.
-  await page.getByRole('button', { name: 'Browse atlas', exact: true }).click()
-  await page.getByRole('region', { name: 'Browse the market' }).getByRole('button', { name: /Fixture Gamma/ }).click()
+  // Regions are found on the strip.
+  await page.getByRole('toolbar', { name: /^Regions, sized by/ }).getByRole('button', { name: /^Fixture Gamma,/ }).press('Enter')
   await expect(panel.getByRole('heading', { name: 'Fixture Gamma' })).toBeVisible({ timeout: 30_000 })
 
   // Signed out there is no reach, so no "Most connected" list, and no correlation sentence.

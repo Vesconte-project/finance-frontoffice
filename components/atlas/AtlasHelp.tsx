@@ -93,7 +93,7 @@ export default function AtlasHelp({ open, onClose, returnFocusRef, signedIn, pro
             <div className={styles.column}>
               <Symbols title="When you turn on more" entries={EXTRA} pro={pro} />
               <ul className={styles.asides}>
-                <li><b>Browse atlas</b>, bottom left, lists the regions as large as the map draws them, and the most connected companies: the deepest wells.</li>
+                <li><b>The strip</b> along the bottom holds every region, as wide as the map draws it. Point at one to name it; select it for its details.</li>
                 <li><b>Average correlation</b>, above the map, is how much companies move together this week against the past year.</li>
               </ul>
             </div>

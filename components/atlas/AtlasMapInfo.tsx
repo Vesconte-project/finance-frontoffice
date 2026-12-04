@@ -1,10 +1,11 @@
 'use client'
 
-import type { AtlasLens, AtlasMarketCorrelation } from '@/lib/atlas-model'
+import type { AtlasLens, AtlasMarketCorrelation, AtlasNode } from '@/lib/atlas-model'
 import { cohesionChart, type ProFeature } from '@/lib/atlas-pro'
 import type { AtlasWeeks } from '@/lib/atlas-pro-model'
 import { formatDate } from './atlas-format'
 import type { Remote } from './use-atlas-json'
+import { MostConnected } from './AtlasWeek'
 import styles from './AtlasPro.module.css'
 
 /** The cohesion sparkline (pro-spec §5d), or why it is empty. */
@@ -30,7 +31,7 @@ function Cohesion({ weeks, lens }: { weeks: Remote<AtlasWeeks>; lens: AtlasLens 
  * "This map": the facts about the map on screen — its week and coverage, how much the market moves
  * together, how faithful the layout is, and (Pro) the market's cohesion over the year.
  */
-export default function AtlasMapInfo({ asOf, companies, regions, total, correlation, accuracy, signedIn, pro, weeks, lens, onLocked }: {
+export default function AtlasMapInfo({ asOf, companies, regions, total, correlation, accuracy, signedIn, pro, weeks, lens, hubs, onCompany, onLocked }: {
   asOf: string
   companies: number
   regions: number
@@ -41,6 +42,9 @@ export default function AtlasMapInfo({ asOf, companies, regions, total, correlat
   pro: boolean
   weeks: Remote<AtlasWeeks>
   lens: AtlasLens
+  /** The week's most connected companies (signed in); a press selects one on the map. */
+  hubs: AtlasNode[]
+  onCompany: (symbol: string) => void
   onLocked: (feature: ProFeature, anchor: HTMLElement) => void
 }) {
   return (
@@ -51,6 +55,7 @@ export default function AtlasMapInfo({ asOf, companies, regions, total, correlat
         <div><dt>Regions</dt><dd>{regions}</dd></div>
       </dl>
       <p className={styles.layerNote}>The latest weekly map{total ? ', drawn from total co-movement' : ''}.</p>
+      <MostConnected hubs={hubs} onCompany={onCompany} />
 
       <h3 className={styles.layerGroup}>Average correlation</h3>
       {correlation ? (
