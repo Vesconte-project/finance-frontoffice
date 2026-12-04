@@ -267,7 +267,8 @@ test('models: the owner reads a card, proposes with the consent text shown, then
   await expect(page.locator('[data-proposal="proposed"]')).toContainText('Review waiting')
 
   await page.locator('[data-withdraw]').click()
-  await expect(page.getByRole('dialog')).toContainText('can’t be proposed again')
+  // The propose dialog stays in the DOM (inert) while it closes: name the one that just opened.
+  await expect(page.getByRole('dialog', { name: /^Withdraw/ })).toContainText('can’t be proposed again')
   await page.locator('[data-withdraw-confirm]').click()
   await expect(page.locator('[data-proposal="withdrawn"]')).toContainText('Withdrawn')
   await expect(page.locator('[data-propose]')).toHaveCount(0)
