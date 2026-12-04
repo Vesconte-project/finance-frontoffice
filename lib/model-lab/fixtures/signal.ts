@@ -9,7 +9,7 @@ import { specId, testId } from './theses'
  * A signal test (kind K1, finance-backend B4.3) on the `cheap` thesis's stocks, plus one
  * with no rows, as the results and variant-detail routes of slice 4 serve it (finance-backend
  * #161, `app/model_lab_signal_serve.py`): the generated statement, the fixed receipt, every
- * strategy figure null with `not_exported`, and the block with the price basis and the lag
+ * strategy figure null with the finer reason of decision 5 (`NO_SOURCE`), and the block with the price basis and the lag
  * added to its `method`. No thesis lists it yet, so the run is reached by its id. The block
  * is written in the snake_case `app/model_lab_signal.signal_test_block` serves, and goes
  * through the same edge and parser as a served one. The 5- and 20-day rows are finance-backend
@@ -100,12 +100,29 @@ const LAST = '2021-07-06'
 const LAG = 1
 /** As `signal_statement` generates it from the draft (20-day return, lag 1, these horizons). */
 const STATEMENT = `Signal test: 20-day return, known a day before, against later returns of my stocks over ${HORIZONS.slice(0, -1).map((h) => h.days).join(', ')} and ${HORIZONS.at(-1)!.days} days`
-/** What a signal test has no source for: slice 4 serves `not_exported` (the durable row keeps the finer reasons). */
-const NO_SOURCE = 'not_exported'
-/** The strategy figures `signal_variant` nulls, camelized. */
+/*
+ * Why a signal test has no value for a strategy field: the finer reasons of decision 5, which
+ * slice 4 serves in place of `not_exported` (finance-backend #161 at `334d334`, its "Fix round 1"
+ * table): no positions for the portfolio figures, the daily series, the seven assumptions, months,
+ * years, falls, costs, rules, timing, episodes and stress; no model for the label basis, the seed, folds, weights, training rows, predictions,
+ * row filters and seed variance; no model audit for the leakage audit; and no day count, only
+ * separate windows, for the period used.
+ */
+const NO_POSITIONS = 'no_positions_simulated'
+const NO_MODEL = 'no_model_trained'
+const NO_AUDIT = 'no_model_audit'
+const NO_DAY_COUNT = 'distinct_dates_not_exported'
+export const NO_SOURCE: Readonly<Record<string, string>> = {
+  // The variant's strategy figures (`signal_variant`) and the results' daily series, camelized.
+  ...Object.fromEntries(['excessPoints', 'netReturn', 'grossReturn', 'costPoints', 'costDragPoints', 'sharpe', 'hitRate', 'series', 'dates', 'benchmarkSeries', 'benchmarkSymbol', 'benchmarkDaysMissing', 'benchmarkDaysTotal'].map((k) => [k, NO_POSITIONS])),
+  // The detail's members (`signal_detail`), camelized.
+  ...Object.fromEntries(['monthly', 'calendarYears', 'drawdownEpisodes', 'costGrid', 'signalActions', 'timing', 'namedEpisodes', 'stress'].map((k) => [k, NO_POSITIONS])),
+  ...Object.fromEntries(['matchesLabelBasis', 'folds', 'foldMetrics', 'importance', 'trainingRows', 'prediction', 'rowsByFilter', 'seedVariance'].map((k) => [k, NO_MODEL])),
+  leakageAudit: NO_AUDIT,
+}
 const VARIANT_FIGURES = ['excessPoints', 'netReturn', 'grossReturn', 'costPoints', 'costDragPoints', 'sharpe', 'hitRate', 'series', 'dates', 'benchmarkSeries', 'benchmarkSymbol', 'benchmarkDaysMissing', 'benchmarkDaysTotal']
-/** The strategy members `signal_detail` nulls, camelized (those this page reads). */
-const DETAIL_MEMBERS = ['monthly', 'calendarYears', 'drawdownEpisodes', 'folds', 'foldMetrics', 'importance', 'trainingRows', 'costGrid', 'signalActions', 'prediction', 'leakageAudit', 'rowsByFilter', 'timing']
+/** The strategy members `signal_detail` nulls, camelized. */
+const DETAIL_MEMBERS = ['monthly', 'calendarYears', 'drawdownEpisodes', 'folds', 'foldMetrics', 'importance', 'trainingRows', 'costGrid', 'signalActions', 'prediction', 'leakageAudit', 'rowsByFilter', 'timing', 'namedEpisodes', 'seedVariance', 'stress']
 
 /** The fixed price of a signal test (decision 3): the policy's minimum, two lines. */
 function signalReceipt(): Quote {
@@ -122,10 +139,10 @@ export function signalResults(): TestResults {
   const id = signalTestId()
   const thesisId = specId('cheap')
   // No label is trained, so the later returns have no label basis to match.
-  const strategy = Object.fromEntries([...VARIANT_FIGURES, 'matchesLabelBasis'].map((k) => [k, NO_SOURCE]))
+  const strategy = Object.fromEntries([...VARIANT_FIGURES, 'matchesLabelBasis'].map((k) => [k, NO_SOURCE[k]]))
   return {
     id, thesisId, statement: STATEMENT, status: 'completed', dimensions: [], dates: null, benchmarkSeries: null,
-    unavailable: { dates: NO_SOURCE, benchmarkSeries: NO_SOURCE, chanceLine: 'not_built' },
+    unavailable: { dates: NO_SOURCE.dates, benchmarkSeries: NO_SOURCE.benchmarkSeries, chanceLine: 'not_built' },
     receipt: signalReceipt(),
     holdOut: { status: 'not_available', reason: 'not_built', applied: false },
     grids: { status: 'not_available', reason: 'not_built' },
@@ -149,9 +166,9 @@ export function signalResults(): TestResults {
           engineShas: { 'finance-ml-lab': digest('engine:ml-lab', 40) }, backendCodeSha: digest('backend', 40), seed: null,
         },
         unavailable: {
-          ...Object.fromEntries(['benchmarkSymbol', 'benchmarkType', 'costsEnabled', 'transactionCostBps', 'slippageBps', 'executionMode', 'cashRate'].map((k) => [`assumptions.${k}`, NO_SOURCE])),
-          'effectivePeriod.tradingDays': NO_SOURCE,
-          'receipt.seed': NO_SOURCE,
+          ...Object.fromEntries(['benchmarkSymbol', 'benchmarkType', 'costsEnabled', 'transactionCostBps', 'slippageBps', 'executionMode', 'cashRate'].map((k) => [`assumptions.${k}`, NO_POSITIONS])),
+          'effectivePeriod.tradingDays': NO_DAY_COUNT,
+          'receipt.seed': NO_MODEL,
         },
       },
       checks: null,
@@ -163,9 +180,9 @@ export function signalResults(): TestResults {
 
 /** The variant detail: no strategy member has a source; the signal block read through the edge, as served. */
 export function signalDetail(results: TestResults, variantId: string): VariantDetail {
-  const unavailable: Record<string, string> = Object.fromEntries(DETAIL_MEMBERS.map((k) => [k, NO_SOURCE]))
-  for (const k of ['netEquity', 'grossEquity', 'benchmarkEquity', 'drawdown', 'grossExposure', 'netExposure', 'turnover', 'cost']) unavailable[`series.${k}`] = NO_SOURCE
-  Object.assign(unavailable, { intervals: 'not_built', chanceLine: 'not_built', matchesLabelBasis: NO_SOURCE })
+  const unavailable: Record<string, string> = Object.fromEntries(DETAIL_MEMBERS.map((k) => [k, NO_SOURCE[k]]))
+  for (const k of ['netEquity', 'grossEquity', 'benchmarkEquity', 'drawdown', 'grossExposure', 'netExposure', 'turnover', 'cost']) unavailable[`series.${k}`] = NO_POSITIONS
+  Object.assign(unavailable, { intervals: 'not_built', chanceLine: 'not_built', matchesLabelBasis: NO_MODEL })
   return {
     id: results.id, thesisId: results.thesisId, variantId, status: 'completed', values: {}, returnBasis: 'total_return', matchesLabelBasis: null, benchmarkSymbol: null,
     dates: null, series: null, monthly: null, calendarYears: null, drawdownEpisodes: null, drawdownEpisodeCount: null, findings: [], folds: null, foldMetrics: null,

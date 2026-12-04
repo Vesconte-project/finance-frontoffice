@@ -8,7 +8,7 @@ import { ChanceRow, Probability, RangeRows, SampleLine, Whisker } from './Sure'
 import { CostGrid, CostYears, Episodes, MonthDots, RowSteps, SignalActions, YearBars } from './charts'
 import { BaseRates, BinTable, Calibration, DriverTable, Drivers, FoldPairs, FoldTable, sourceName } from './Prediction'
 import { AuditRows, RowFilters, TimingContract, TimingLines, TimingSummary } from './breakit'
-import { IcByHorizon, IcByStock, NotExercised, SignalMethod, SignalRanges, Staircases, StepTables } from './Signal'
+import { IcByHorizon, IcByStock, NotExercised, SignalDataFacts, SignalMethod, SignalRanges, Staircases, StepTables } from './Signal'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { buttonClass } from '@/components/ui/Button'
 import MissingValue from '@/components/ui/MissingValue'
@@ -20,7 +20,8 @@ import { formatParam, paramById } from '@/lib/model-lab/params'
 import { RUN } from '@/lib/model-lab/ia'
 import { guardAnchor, guardsIn } from '@/lib/model-lab/guards'
 import { basisLabel, reasonText, reasonWord } from '@/lib/model-lab/results'
-import { horizonWords, isSignalRun, layerWords, notExercised, notExercisedWords, priceBasisWords } from '@/lib/model-lab/signal-view'
+import { horizonWords, isSignalRun, layerWords, notExercised, notExercisedWords, priceBasisWords, signalDataFacts } from '@/lib/model-lab/signal-view'
+import { periodDaysWhy } from '@/lib/model-lab/why-data'
 import { formatDayRange, formatFullDay } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { cn } from '@/lib/utils'
@@ -191,6 +192,7 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
   const asked = env?.requestedPeriod ?? null
   const used = env?.effectivePeriod ?? null
   const usedRange = used?.start && used.end ? formatDayRange(used.start, used.end) : range
+  const tradingDaysWhy = periodDaysWhy(env, v.unavailable) ?? 'not_recorded'
   const askedRange = asked?.start && asked.end ? formatDayRange(asked.start, asked.end) : null
   // The badge follows the period guard, not raw dates: warm-up, weekends and the label horizon always move
   // the dates. Only the sessions-based guard (definition v2, finance-backend #147) can say the run fell short.
@@ -241,7 +243,15 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
             {usedRange ? (
               <span className="inline-flex flex-wrap items-center gap-x-2 font-mono text-[13px]" data-period-used="">
                 {usedRange}
-                {used?.tradingDays ? <span className="text-content-muted">{used.tradingDays.toLocaleString('en-US')} days</span> : null}
+                {used?.tradingDays ? (
+                  <span className="text-content-muted">{used.tradingDays.toLocaleString('en-US')} days</span>
+                ) : (
+                  // FV-19: a missing day count is the mark with its reason, never a blank.
+                  <span className="inline-flex flex-wrap items-center gap-x-1.5 font-sans" data-period-days-missing="">
+                    <MissingValue variant="label" reason={reasonWord(tradingDaysWhy)} subject="Days in the period used" />
+                    {reasonText(tradingDaysWhy).startsWith(reasonWord(tradingDaysWhy)) ? null : <span className="text-caption text-content-muted">{reasonText(tradingDaysWhy)}</span>}
+                  </span>
+                )}
                 {differs ? (
                   <a href={`#${guardAnchor('period_used_vs_asked')}`} className="inline-flex items-center gap-1 font-sans text-caption text-content-primary underline decoration-dotted underline-offset-2" data-period-differs="">
                     <span aria-hidden="true" className="inline-block h-2 w-2 rotate-45 border-[1.5px] border-[var(--text)]" />
@@ -594,24 +604,24 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
 
       {/* 7 */}
       <Block id="data" n={7} title={BLOCKS[6][1]}>
-        {/* A signal test has no benchmark. */}
-        {signal ? null : (
+        {/* A signal test has no benchmark; its facts are the lag, the past-only percentile and the separate windows (decision 6). */}
+        {signal ? <SignalDataFacts facts={signalDataFacts(sig, sigWhy, depth)} /> : (
           <dl className="flex flex-wrap gap-x-8 gap-y-4" data-data-facts="">
             <Fact label="Benchmark days priced">
               {v.benchmarkDaysTotal !== null ? <span className="font-mono text-[13px]">{v.benchmarkDaysTotal - (v.benchmarkDaysMissing ?? 0)} of {v.benchmarkDaysTotal}</span> : <MissingValue variant="label" reason={reasonWord(v.unavailable.benchmarkSeries ?? 'benchmark_completeness_unknown')} subject="Benchmark days priced" />}
             </Fact>
           </dl>
         )}
-        {/* Rows in and out of each filter before scoring (finance-backend #149). */}
+        {/* Rows in and out of each filter before scoring (finance-backend #149). A signal test trains no model: no absent part. */}
         {d?.rowsByFilter ? (
           <Part name="Rows dropped before scoring">
             <RowFilters rows={d.rowsByFilter} />
           </Part>
-        ) : (
+        ) : signal ? null : (
           <Part name="Rows dropped before scoring" absent={d && d.rowsByFilter === undefined ? 'envelope_not_served' : why('rowsByFilter') ?? 'not_recorded'} />
         )}
-        {/* Measured → published → used → traded per input (frame L1; finance-backend #149). */}
-        {d?.timing ? (
+        {/* Measured → published → used → traded per input (frame L1; finance-backend #149). A strategy's track: not on a signal test. */}
+        {signal ? null : d?.timing ? (
           <Part name="When each input was known">
             <div className="space-y-4">
               <TimingSummary timing={d.timing} />

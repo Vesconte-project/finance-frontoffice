@@ -14,6 +14,7 @@ Start here before any Model Lab work, in any repo. The plan and research were wr
 | [`research/r1-label-mismatch.md`](research/r1-label-mismatch.md) | R1: the label is on total return and the backtest on price return |
 | [`research/r2-history-delisting.md`](research/r2-history-delisting.md) | R2: years of history per asset, and sources and licences for delisting data |
 | [`research/r3-counsel-questions.md`](research/r3-counsel-questions.md) | R3: questions for counsel on showing backtest results. Not legal advice |
+| [`research/r4-settings-and-reuse.md`](research/r4-settings-and-reuse.md) | R4: every setting and the earliest stage of the chain it changes, what one run can reuse from another (one training for many rule sets), what that does to the trial count, and the units to build |
 
 ## Status on 2026-12-03, 21:00 UTC
 

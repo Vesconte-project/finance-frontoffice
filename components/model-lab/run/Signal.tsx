@@ -5,7 +5,7 @@ import MissingValue from '@/components/ui/MissingValue'
 import type { SignalHorizon, SignalStair, SignalTest } from '@/lib/model-lab/contract'
 import type { Depth } from '@/lib/model-lab/params'
 import { reasonText, reasonWord } from '@/lib/model-lab/results'
-import { horizonWords, icScale, methodFacts, signalKeys, signalTickers, signalWhy, stairScale } from '@/lib/model-lab/signal-view'
+import { horizonWords, icScale, methodFacts, signalKeys, signalTickers, signalWhy, stairScale, type SignalDataFact } from '@/lib/model-lab/signal-view'
 import { formatDayRange } from '@/lib/format-date'
 import { cn } from '@/lib/utils'
 
@@ -286,6 +286,36 @@ export function SignalMethod({ method }: { method: Readonly<Record<string, strin
         <div key={f.key} className="min-w-0 space-y-1">
           <dt className="text-caption text-content-muted">{f.label}</dt>
           <dd className="text-body-sm text-content-primary">{f.value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+/**
+ * Block 7 of a signal test: the lag used, the percentile from past values only and the
+ * separate windows per horizon (decision 6, condition 1 of ENG-339). Served values only;
+ * a missing one is the dashed mark with its reason written beside it.
+ */
+export function SignalDataFacts({ facts }: { facts: readonly SignalDataFact[] }) {
+  return (
+    <dl className="flex flex-wrap gap-x-8 gap-y-4" data-signal-data-facts="">
+      {facts.map((f) => (
+        <div key={f.key} className="min-w-0 space-y-1" data-signal-data-fact={f.key}>
+          <dt className="text-caption text-content-muted">{f.key === 'windows' ? <Term term="Separate windows">{f.label}</Term> : f.label}</dt>
+          <dd className="text-body-sm text-content-primary">
+            {f.value !== null ? <span className={cn(f.key === 'windows' && 'font-mono text-[13px]')}>{f.value}</span> : <Missing reason={f.reason ?? 'not_recorded'} subject={f.label} />}
+            {f.note ? <span className="block text-caption text-content-muted" data-signal-data-note="">{f.note}</span> : null}
+            {f.horizons ? (
+              <span className="mt-1 block space-y-0.5 font-mono text-caption text-content-secondary" data-signal-data-rows="">
+                {f.horizons.map((h) => (
+                  <span key={h.horizonDays} className="block">
+                    {horizonWords(h.horizonDays)}: {n(h.windows)} {h.windows === 1 ? 'window' : 'windows'}{h.observations !== null ? ` from ${n(h.observations)} rows` : ''}
+                  </span>
+                ))}
+              </span>
+            ) : null}
+          </dd>
         </div>
       ))}
     </dl>

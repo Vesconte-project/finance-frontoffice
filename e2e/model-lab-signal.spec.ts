@@ -24,6 +24,18 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
 })
 
+/** Block 7 on a signal test: the three facts, served values, and none of the strategy's parts. */
+async function expectDataFacts(page: Page) {
+  const data = page.locator('[data-run-block="data"]')
+  await expect(data.locator('[data-signal-data-fact="lag"] dd')).toContainText('1 trading day before')
+  await expect(data.locator('[data-signal-data-fact="percentile"] dd')).toContainText('From past values only')
+  await expect(data.locator('[data-signal-data-fact="windows"] dd')).toContainText('5 days 66 · 20 days 15 · 60 days 4')
+  await expect(data.locator('[data-signal-data-facts] [data-missing-value]')).toHaveCount(0)
+  // No strategy timing track and no "absent" rows-dropped part: neither applies to a signal test.
+  await expect(data.locator('[data-part="When each input was known"], [data-part="Rows dropped before scoring"], [data-timing-lines], [data-timing-summary]')).toHaveCount(0)
+  await expect(data).not.toContainText('The engine did not export this')
+}
+
 async function open(page: Page, depth: string, path = SIGNAL, state = 'role=investor') {
   await page.context().addCookies([
     { name: 'model_lab_preview', value: encodeURIComponent(state), url: BASE },
@@ -93,8 +105,15 @@ test('guided: a staircase per horizon, rank IC by horizon, and the layers it did
   // Values, not checks: no state mark, and nothing painted in the gain or loss colour.
   await expect(why.locator('[data-check-mark], [data-check-row], [data-not-judged]')).toHaveCount(0)
   expect(await painted(why)).toBe(0)
+  // Period used: the range, then the day count's mark and its reason (FV-19), never a blank.
+  const period = claim.locator('[data-period-used]')
+  await expect(period.locator('[data-period-days-missing] [data-missing-value]')).toHaveAttribute('data-reason', 'Not recorded')
+  await expect(period).toContainText('Only separate windows were counted, not days.')
   const data = page.locator('[data-run-block="data"]')
   await expect(data.locator('[data-data-facts]')).toHaveCount(0)
+  // Block 7 shows the lag, the past-only percentile and the separate windows (decision 6), from Guided up.
+  await expectDataFacts(page)
+  await expect(data.locator('[data-signal-data-note], [data-signal-data-rows]')).toHaveCount(0)
   await expect(data.locator('[data-named-limit="survivorship"]')).toHaveCount(1)
   expect(errors).toEqual([])
 })
@@ -116,6 +135,11 @@ test('advanced: each stock as a ring on the rank IC track, and a table where eve
   await expect(table.locator('[data-ticker="T"] [data-missing-detail]').first()).toHaveText('No rows fell here.')
   await expect(why.locator('[data-step-tables], [data-signal-method]')).toHaveCount(0)
   await expect(page.locator('[data-run-block="claim"] [data-price-basis]')).toHaveText(BASIS)
+  await expectDataFacts(page)
+  const data = page.locator('[data-run-block="data"]')
+  await expect(data.locator('[data-signal-data-fact="percentile"] [data-signal-data-note]')).toHaveText('each stock’s own, up to that day, in 10 steps')
+  await expect(data.locator('[data-signal-data-fact="windows"] [data-signal-data-note]')).toHaveText('Distinct days ÷ horizon')
+  await expect(data.locator('[data-signal-data-rows]')).toHaveCount(0)
 })
 
 test('full (admin): every step with its rows, how it was measured, and no engine that did not run', async ({ page }) => {
@@ -135,6 +159,9 @@ test('full (admin): every step with its rows, how it was measured, and no engine
   await expect(why.locator('[data-ic-horizon="5"] [data-ic-sample]')).toContainText('Mar 30, 2020')
   const data = page.locator('[data-run-block="data"]')
   await expect(data.locator('[data-part="Signals by rule"], [data-part="Rows at each step"]')).toHaveCount(0)
+  await expectDataFacts(page)
+  await expect(data.locator('[data-signal-data-note]')).toHaveCount(2)
+  await expect(data.locator('[data-signal-data-rows] > span')).toHaveText(['5 days: 66 windows from 996 rows', '20 days: 15 windows from 951 rows', '60 days: 4 windows from 308 rows'])
   const receipt = page.locator('[data-run-block="receipt"]')
   await expect(receipt.getByText('Model engine')).toHaveCount(1)
   await expect(receipt.getByText('Rules engine')).toHaveCount(0)
@@ -146,6 +173,12 @@ test('a strategy run keeps every part: no signal parts and no "does not apply" l
   await expect(page.locator('[data-does-not-apply], [data-staircases], [data-ic-horizons]')).toHaveCount(0)
   await expect(page.locator('[data-run-block="outcome"] [data-headline]')).toHaveCount(1)
   await expect(page.locator('[data-run-block="why"] [data-not-built]')).toContainText('score by horizon')
+  // A served day count is printed after the range, with no mark.
+  const period = page.locator('[data-run-block="claim"] [data-period-used]')
+  await expect(period).toContainText(/\d days/)
+  await expect(period.locator('[data-period-days-missing]')).toHaveCount(0)
+  await expect(page.locator('[data-signal-data-facts]')).toHaveCount(0)
+  await expect(page.locator('[data-run-block="data"] [data-part="When each input was known"]')).toHaveCount(1)
 })
 
 test('at 390 and 320 px the signal blocks stay inside the page, and a step’s mark opens its reason by keyboard', async ({ page }) => {
@@ -187,6 +220,7 @@ test('captures for the contact sheet (PLAYWRIGHT_CAPTURE=1)', async ({ browser }
   const shots: readonly (readonly [string, string, 'light' | 'dark', number])[] = [
     ['guided', 'investor', 'dark', 390],
     ['guided', 'investor', 'light', 320],
+    ['guided', 'investor', 'dark', 320],
     ['advanced', 'investor', 'light', 1440],
     ['lab', 'admin', 'light', 1440],
   ]
@@ -198,7 +232,7 @@ test('captures for the contact sheet (PLAYWRIGHT_CAPTURE=1)', async ({ browser }
     await p.waitForLoadState('networkidle').catch(() => undefined)
     await p.addStyleTag({ content: HIDE_FIXED })
     const label = depth === 'lab' ? 'full' : depth
-    for (const block of ['claim', 'outcome', 'why', 'trade']) {
+    for (const block of ['claim', 'outcome', 'why', 'trade', 'data']) {
       const name = `signal-${block}-${label}-${scheme}-${width}`
       await p.locator(`[data-run-block="${block}"]`).screenshot({ path: join(out, `${name}.png`), animations: 'disabled' })
       words[name] = await p.locator(`[data-run-block="${block}"]`).evaluate((el) => (el as HTMLElement).innerText.split(/\s+/).filter(Boolean).length)

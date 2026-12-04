@@ -1,5 +1,5 @@
 import { camelKey } from './case'
-import type { RunLayer, SignalHorizon, SignalNotExercised, SignalStair, SignalTest, VariantEnvelope } from './contract'
+import type { Run, RunLayer, SignalHorizon, SignalNotExercised, SignalStair, SignalTest, VariantEnvelope } from './contract'
 import { asWritten } from './why-data'
 import { formatFullDay } from '../format-date'
 
@@ -28,6 +28,14 @@ export function signalWhy(block: SignalTest, key: string, part?: string): string
 /** Whether this run is a signal test: by its envelope, or because the detail carries the block (even null with its reason). */
 export function isSignalRun(envelope: VariantEnvelope | null | undefined, detail: { signalTest?: SignalTest | null } | null): boolean {
   return envelope?.kind === 'signal_test' || (detail !== null && detail.signalTest !== undefined)
+}
+
+/** The name finance-backend gives a signal test's own stage (`SIGNAL_STAGES`, #161): Data, Signal test, Results. */
+export const SIGNAL_STAGE = 'Signal test'
+
+/** Whether a run in progress is a signal test: the run carries no kind, but its stages name the signal step. */
+export function isSignalProgress(run: Pick<Run, 'stages'>): boolean {
+  return run.stages.some((stage) => stage.name === SIGNAL_STAGE)
 }
 
 /**
@@ -118,4 +126,57 @@ export function priceBasisWords(method: Readonly<Record<string, string | number>
   const day = typeof asOf === 'string' ? formatFullDay(asOf) : null
   if (!what) return null
   return day ? `${what}, as of ${day}` : what
+}
+
+/** One structural fact of the data block: a served value, or null with the reason it is missing. */
+export type SignalDataFact = Readonly<{
+  key: 'lag' | 'percentile' | 'windows'
+  label: string
+  value: string | null
+  reason: string | null
+  /** Detail added from Advanced up, built from served facts only. */
+  note: string | null
+  /** The separate windows, one row per served horizon; rows served from Full up. */
+  horizons: readonly Readonly<{ horizonDays: number; windows: number; observations: number | null }>[] | null
+}>
+
+/**
+ * The facts block 7 shows for a signal test at every depth (decision 6, condition 1 of
+ * ENG-339): the lag used, the percentile taken from past values only, and the separate
+ * windows per horizon. Depth only adds detail. A missing value carries its reason.
+ * `why` names the reason a part (`method`, `horizons`) is missing.
+ */
+export function signalDataFacts(block: SignalTest | null, why: (part: 'method' | 'horizons') => string, depth: 'guided' | 'advanced' | 'lab'): SignalDataFact[] {
+  const deeper = depth !== 'guided'
+  const method = block?.method ?? null
+  const methodWhy = (key: string) => (method ? block?.unavailable[camelKey(`method.${key}`)] ?? 'not_recorded' : why('method'))
+  const lag = method?.lagDays
+  const bucketing = method?.bucketing
+  const buckets = method?.buckets
+  const windowsRule = method?.independentWindows
+  const horizons = block?.horizons ?? null
+  return [
+    {
+      key: 'lag', label: 'Input known',
+      value: typeof lag === 'number' ? `${tradingDays(lag)} before` : null,
+      reason: typeof lag === 'number' ? null : methodWhy('lag_days'),
+      note: null, horizons: null,
+    },
+    {
+      key: 'percentile', label: 'Percentile',
+      value: bucketing === 'trailing_percentile_per_ticker' ? 'From past values only' : typeof bucketing === 'string' ? asWritten(bucketing) : null,
+      reason: typeof bucketing === 'string' ? null : methodWhy('bucketing'),
+      note: deeper && bucketing === 'trailing_percentile_per_ticker'
+        ? `each stock’s own, up to that day${typeof buckets === 'number' ? `, in ${buckets} steps` : ''}`
+        : null,
+      horizons: null,
+    },
+    {
+      key: 'windows', label: 'Separate windows',
+      value: horizons?.length ? horizons.map((h) => `${horizonWords(h.horizonDays)} ${h.independentWindows.toLocaleString('en-US')}`).join(' · ') : null,
+      reason: horizons?.length ? null : why('horizons'),
+      note: deeper && typeof windowsRule === 'string' ? (METHOD_WORDS.independentWindows.values[windowsRule] ?? asWritten(windowsRule)) : null,
+      horizons: depth === 'lab' && horizons?.length ? horizons.map((h) => ({ horizonDays: h.horizonDays, windows: h.independentWindows, observations: h.observations })) : null,
+    },
+  ]
 }
