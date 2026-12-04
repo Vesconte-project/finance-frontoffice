@@ -52,8 +52,8 @@ test('a thesis is one page: no tab row, a path, one primary action, its blocks i
   const headings = await page.getByRole('heading', { level: 2 }).allTextContents()
   const order = ['Latest run', 'Runs', 'Your notes'].map((h) => headings.findIndex((t) => t.startsWith(h)))
   expect(order.every((i, k) => i >= 0 && (k === 0 || i > order[k - 1]))).toBe(true)
-  // Checks are not built: one mark with its reason, never "0/5" or "1/5".
-  await expect(page.locator('[data-missing-value][data-reason="Not built yet"]').first()).toBeVisible()
+  // Checks are marks by family, never "0/5" or "1/5"; claim and stress are read on the run, not counted here (F2.2).
+  await expect(page.locator('[data-check-strip] [data-check-family="claim"]')).toHaveCount(0)
   expect(await page.locator('main').innerText()).not.toMatch(/\d+ ?(\/|of) ?5\b|checks hold/i)
   // The schedule block stays out while the platform serves no schedule; "Watching" is gone.
   await expect(page.getByRole('heading', { name: 'Schedule and triggers' })).toHaveCount(0)
