@@ -4,7 +4,8 @@
  * or a capital letter on purpose, so values and free-form maps survive a round trip.
  */
 
-function camel(key: string): string {
+/** One key as the edge converts it: a reason key built from served values (a ticker) is looked up the same way. */
+export function camelKey(key: string): string {
   return key.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase())
 }
 
@@ -23,7 +24,7 @@ function convert(value: unknown, fn: (key: string) => string): unknown {
 }
 
 export function camelizeKeys<T = unknown>(value: unknown): T {
-  return convert(value, camel) as T
+  return convert(value, camelKey) as T
 }
 
 export function snakeizeKeys(value: unknown): unknown {

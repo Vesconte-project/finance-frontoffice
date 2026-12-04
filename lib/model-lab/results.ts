@@ -1,4 +1,4 @@
-import { AUDIT_METRICS, AUDIT_STATUSES, AUDIT_TESTS, CHECK_SCALES, CLAIM_CHECKS, EXECUTION_MODES, STRESS_CHECKS, STRESS_REASONS, ModelLabError, ROW_FILTERS, ROW_FILTER_REASONS, ROW_FILTER_UNAVAILABLE, TIMING_AT, TIMING_ROLES, type AuditTest, type CheckFamilies, type CheckFamily, type DetailRowFilter, type FamilyCheck, type StressBlock, type DetailTiming, type LeakageAudit, type ReturnBasis, type TestResults, type TimingInput, type TimingStop, type Variant, type VariantDetail } from './contract'
+import { AUDIT_METRICS, AUDIT_STATUSES, AUDIT_TESTS, CHECK_SCALES, CLAIM_CHECKS, EXECUTION_MODES, STRESS_CHECKS, STRESS_REASONS, ModelLabError, ROW_FILTERS, ROW_FILTER_REASONS, ROW_FILTER_UNAVAILABLE, SIGNAL_BUCKETS, SIGNAL_CONTRACT, SIGNAL_NOT_EXERCISED, SIGNAL_NOT_EXERCISED_REASONS, SIGNAL_UNAVAILABLE, TIMING_AT, TIMING_ROLES, type AuditTest, type CheckFamilies, type CheckFamily, type DetailRowFilter, type FamilyCheck, type StressBlock, type DetailTiming, type LeakageAudit, type ReturnBasis, type SignalBar, type SignalHorizon, type SignalInterval, type SignalNotExercised, type SignalStair, type SignalTest, type SignalTicker, type TestResults, type TimingInput, type TimingStop, type Variant, type VariantDetail } from './contract'
 import { MISSING_REASON } from '../missing-value'
 
 /**
@@ -70,7 +70,7 @@ function checkReceipt(value: unknown): void {
 /** A variant's envelope; `undefined` is an older backend and is left as it is. */
 function checkVariantEnvelope(value: unknown): void {
   if (value === undefined || value === null) return
-  if (!isRecord(value) || value.kind !== 'strategy_backtest' || !listOf(value.layers, (l) => isText(l) && LAYERS.has(l))) fail()
+  if (!isRecord(value) || (value.kind !== 'strategy_backtest' && value.kind !== 'signal_test') || !listOf(value.layers, (l) => isText(l) && LAYERS.has(l))) fail()
   if (value.panelShape !== null && value.panelShape !== 'single_asset_timing' && value.panelShape !== 'basket') fail()
   const a = value.assumptions
   if (!isRecord(a) || !textOrNull(a.benchmarkSymbol) || !textOrNull(a.executionMode)) fail()
@@ -454,8 +454,113 @@ export function readCheckFamilies(value: unknown): CheckFamilies {
     unavailable: v.placebo === null ? reasons(v.unavailable) : { ...reasons(v.unavailable), placebo: 'detail_part_unreadable' },
   }
 }
+/* ---------- The signal test (kind K1, finance-backend B4.3 `SignalTestBlock`) ---------- */
 
-const PHASE4 = [['timing', readTiming], ['rowsByFilter', readRowsByFilter], ['leakageAudit', readLeakageAudit], ['stress', readStress], ['checkFamilies', readCheckFamilies]] as const
+/*
+ * Read part by part: a part that does not fit (`method`, `horizons`, `staircase` or the closed
+ * `doesNotApply`) becomes null with `detail_part_unreadable` under its own key in the block's
+ * `unavailable`, and the other parts still show. One bad horizon or bar nulls its whole part:
+ * all of `horizons`, or all of `staircase`. A reason outside the closed set becomes
+ * `detail_part_unreadable` for that one value. Another contract version is the whole block.
+ */
+const correlation = (x: unknown) => isNumber(x) && x >= -1 && x <= 1
+const correlationOrNull = (x: unknown) => x === null || correlation(x)
+const signalDay = (value: unknown) => value === null || (isText(value) && /^\d{4}-\d{2}-\d{2}$/.test(value))
+
+/** Null, or a served pair, lower first. Any other shape is not one this page knows how to draw. */
+function readInterval(value: unknown): SignalInterval | null {
+  if (value === null) return null
+  if (!Array.isArray(value) || value.length !== 2 || !isNumber(value[0]) || !isNumber(value[1]) || value[0] > value[1]) no()
+  return [value[0], value[1]]
+}
+
+function readTicker(value: unknown): SignalTicker {
+  if (!isRecord(value) || !isText(value.ticker) || !correlationOrNull(value.rankIc) || !isCount(value.observations) || !isCount(value.independentWindows)) no()
+  if (!signalDay(value.firstDate) || !signalDay(value.lastDate)) no()
+  const v = value as Json
+  return { ticker: v.ticker as string, rankIc: v.rankIc as number | null, observations: v.observations as number, independentWindows: v.independentWindows as number, firstDate: v.firstDate as string | null, lastDate: v.lastDate as string | null }
+}
+
+function readHorizon(value: unknown): SignalHorizon {
+  if (!isRecord(value) || !isCount(value.horizonDays) || !correlationOrNull(value.rankIc) || !isCount(value.observations) || !isCount(value.independentWindows)) no()
+  const v = value as Json
+  need(signalDay(v.firstDate) && signalDay(v.lastDate) && numOrNull(v.topMinusBottom) && correlationOrNull(v.monotonicity) && Array.isArray(v.tickers))
+  return {
+    horizonDays: v.horizonDays as number,
+    rankIc: v.rankIc as number | null,
+    rankIcInterval: readInterval(v.rankIcInterval),
+    observations: v.observations as number,
+    independentWindows: v.independentWindows as number,
+    firstDate: v.firstDate as string | null,
+    lastDate: v.lastDate as string | null,
+    topMinusBottom: v.topMinusBottom as number | null,
+    topMinusBottomInterval: readInterval(v.topMinusBottomInterval),
+    monotonicity: v.monotonicity as number | null,
+    tickers: (v.tickers as unknown[]).map(readTicker),
+  }
+}
+
+function readBar(value: unknown, bucket: number): SignalBar {
+  if (!isRecord(value) || value.bucket !== bucket || !unit(value.lowerPercentile) || !unit(value.upperPercentile) || !isCount(value.observations) || !isCount(value.dates)) no()
+  const v = value as Json
+  const stats = [v.meanForwardReturn, v.medianForwardReturn, v.hitRate]
+  need(numOrNull(v.meanForwardReturn) && numOrNull(v.medianForwardReturn) && unitOrNull(v.hitRate))
+  // A bar has its three statistics or none.
+  need(stats.every((x) => x === null) || stats.every((x) => x !== null))
+  return {
+    bucket,
+    lowerPercentile: v.lowerPercentile as number,
+    upperPercentile: v.upperPercentile as number,
+    observations: v.observations as number,
+    dates: v.dates as number,
+    meanForwardReturn: v.meanForwardReturn as number | null,
+    meanForwardReturnInterval: readInterval(v.meanForwardReturnInterval),
+    medianForwardReturn: v.medianForwardReturn as number | null,
+    hitRate: v.hitRate as number | null,
+  }
+}
+
+function readStair(value: unknown): SignalStair {
+  // Ten bars, buckets 1 to 10 in order: the staircase is drawn by position.
+  if (!isRecord(value) || !isCount(value.horizonDays) || !Array.isArray(value.bars) || value.bars.length !== SIGNAL_BUCKETS) no()
+  return { horizonDays: value.horizonDays as number, bars: (value.bars as unknown[]).map((bar, k) => readBar(bar, k + 1)) }
+}
+
+function readNotExercised(value: unknown): SignalNotExercised {
+  if (!isRecord(value) || !listOf(value.layers, (l) => oneOf(SIGNAL_NOT_EXERCISED, l)) || !oneOf(SIGNAL_NOT_EXERCISED_REASONS, value.reason)) no()
+  return { layers: value.layers as SignalNotExercised['layers'], reason: value.reason as SignalNotExercised['reason'] }
+}
+
+function readMethod(value: unknown): Readonly<Record<string, string | number>> {
+  if (!isRecord(value) || !Object.values(value).every((x) => isText(x) || isInt(x))) no()
+  return value as Record<string, string | number>
+}
+
+export function readSignalTest(value: unknown): SignalTest {
+  if (!isRecord(value) || value.contract !== SIGNAL_CONTRACT) no()
+  const v = value as Json
+  const unavailable: Record<string, string> = {}
+  for (const [key, reason] of Object.entries(reasons(v.unavailable))) unavailable[key] = oneOf(SIGNAL_UNAVAILABLE, reason) ? reason : 'detail_part_unreadable'
+  const part = <T>(key: string, read: (x: unknown) => T): T | null => {
+    try {
+      return read(v[key])
+    } catch (error) {
+      if (!(error instanceof Unreadable)) throw error
+      unavailable[key] = 'detail_part_unreadable'
+      return null
+    }
+  }
+  return {
+    contract: SIGNAL_CONTRACT,
+    method: part('method', readMethod),
+    horizons: part('horizons', (x) => (Array.isArray(x) ? x.map(readHorizon) : no())),
+    staircase: part('staircase', (x) => (Array.isArray(x) ? x.map(readStair) : no())),
+    doesNotApply: part('doesNotApply', readNotExercised),
+    unavailable,
+  }
+}
+
+const PHASE4 = [['timing', readTiming], ['rowsByFilter', readRowsByFilter], ['leakageAudit', readLeakageAudit], ['signalTest', readSignalTest], ['stress', readStress], ['checkFamilies', readCheckFamilies]] as const
 
 function withPhase4(value: Json): Json {
   const out: Json = { ...value }
@@ -585,7 +690,6 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   too_few_seeds: { word: MISSING_REASON.notCalculated, detail: 'Needs at least 4 seeds.' },
   no_assumed_cost: { word: MISSING_REASON.notRecorded, detail: 'The run assumed no cost to multiply.' },
   model_seed_has_no_effect: { word: MISSING_REASON.notCalculated, detail: 'This model ignores its seed.' },
-  no_model_trained: { word: MISSING_REASON.notCalculated, detail: 'No model was trained.' },
   check_policy_invalid: { word: MISSING_REASON.notKnown, detail: 'The criteria stored with the run do not match.' },
   check_policy_version_unknown: { word: MISSING_REASON.notKnown, detail: 'The criteria are a newer version.' },
   // A keep refused (finance-backend #155): the closed reasons.
@@ -593,6 +697,20 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   guard_does_not_hold: { word: MISSING_REASON.notCalculated, detail: 'A guard does not hold.' },
   guard_not_evaluated: { word: MISSING_REASON.notKnown, detail: 'A guard was not evaluated.' },
   guards_incomplete: { word: MISSING_REASON.notReported, detail: 'The guards were not served.' },
+  // The signal test (finance-backend B4.3, finance-ml-lab `signal_test.UNAVAILABLE_REASONS`).
+  no_observations: { word: MISSING_REASON.notCalculated, detail: 'No rows fell here.' },
+  insufficient_observations: { word: MISSING_REASON.notCalculated, detail: 'Too few rows or separate windows.' },
+  constant_signal: { word: MISSING_REASON.notCalculated, detail: 'The input never changed here.' },
+  constant_return: { word: MISSING_REASON.notCalculated, detail: 'The later returns never changed.' },
+  intervals_not_built: { word: MISSING_REASON.notBuilt, detail: 'Ranges are not built for signal tests yet.' },
+  // What a signal test never has (decision 5 of ENG-339): the durable row's reasons, which the
+  // results route may serve in place of its generic `not_exported` (finance-backend #161).
+  no_model_trained: { word: MISSING_REASON.notCalculated, detail: 'No model was trained in this run.' },
+  no_model_audit: { word: MISSING_REASON.notCalculated, detail: 'No model, so no look-ahead audit ran.' },
+  no_positions_simulated: { word: MISSING_REASON.notCalculated, detail: 'No positions were simulated in this run.' },
+  distinct_dates_not_exported: { word: MISSING_REASON.notRecorded, detail: 'Only separate windows were counted, not days.' },
+  bundle_unavailable: { word: MISSING_REASON.notKnown, detail: 'The stored results were not read when recorded.' },
+  bundle_not_published: { word: MISSING_REASON.notKnown, detail: 'The results were not published when recorded.' },
 }
 
 const UNKNOWN = { word: MISSING_REASON.notKnown, detail: 'No reason given.' } as const

@@ -12,7 +12,7 @@ import { chanceLineOf, intervalsOf } from './intervals'
  */
 
 /** `width` hex characters, stable for a name. */
-function digest(name: string, width: number): string {
+export function digest(name: string, width: number): string {
   let out = ''
   for (let i = 0; out.length < width; i++) out += hex(hash(`${name}:${i}`))
   return out.slice(0, width)
