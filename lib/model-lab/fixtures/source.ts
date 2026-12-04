@@ -531,13 +531,14 @@ export class FixtureSource implements ModelLabSource {
     const quote = quoteDraft(draft, this.remaining(), this.state.data === 'stale' ? 'stale' : this.state.data === 'partial' ? 'partial' : 'ok', renews)
     if (this.state.composer === 'duplicates' && quote.stageCounts) {
       // `alpha` does nothing for a forest: three variants differ only there (R5 D5).
-      const groups = [['v001', 'v002', 'v003']]
-      const copies = 2
+      const group = Array.from({ length: Math.min(3, Math.max(2, quote.variants)) }, (_, i) => `v${String(i + 1).padStart(3, '0')}`)
+      const groups = [group]
+      const copies = group.length - 1
       return {
         ...quote,
         stageCounts: { ...quote.stageCounts, distinctVariants: quote.stageCounts.variants - copies, duplicates: groups },
         refusal: { reason: 'duplicate_variants', groups },
-        findings: [{ severity: 'block', title: 'Some tests repeat each other', detail: `${copies} of the ${quote.variants} tests repeat another test exactly, because a compared value does not apply to them (v001 = v002 = v003). Remove the values that change nothing.`, fix: null, code: 'duplicate_variants' }, ...quote.findings],
+        findings: [{ severity: 'block', title: 'Some tests repeat each other', detail: `${copies} of the ${quote.variants} tests repeat another test exactly, because a compared value does not apply to them (${group.join(' = ')}). Remove the values that change nothing.`, fix: null, code: 'duplicate_variants' }, ...quote.findings],
       }
     }
     if (this.state.plan === 'free') {

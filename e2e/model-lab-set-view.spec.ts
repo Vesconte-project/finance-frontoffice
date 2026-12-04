@@ -109,6 +109,51 @@ test('?variant= opens one variant in the eight blocks, with a way back to the se
   await expect(page.getByRole('link', { name: 'Back to the set' })).toBeVisible()
 })
 
+test('an honest set leads with the base and the picked-forward line, each with its 90% range (R5 G3, D6)', async ({ page }) => {
+  await openSet(page, 'role=investor;set=honest', 'guided')
+  const head = page.locator('[data-set-headline]')
+  await expect(head.locator('[data-headline-row]')).toHaveCount(2)
+  await expect(head.locator('[data-headline-row="base"]')).toContainText('v001')
+  await expect(head.locator('[data-headline-value="picked"]')).toHaveText(/%.*\(.*% to .*%\)/)
+  await expect(head.locator('[data-headline-band]')).toHaveCount(2)
+  await expect(head.locator('[data-forward-line]')).toBeVisible()
+  await expect(head.locator('[data-picked-facts]')).toContainText('not charged')
+  // Distinct work from the stage counts, in words.
+  await expect(page.locator('[data-set-view] [data-stage-counts]')).toHaveText(/^27 variants · \d+ trainings? · \d+ rule sets?$/)
+  // The best is never the headline: its row carries the joint bar and the chance it fails, at every depth.
+  await expect(page.locator('[data-best-row]')).toHaveCount(1)
+  await expect(page.locator('[data-best-row]')).toContainText(/joint bar .* fails out of sample \d+%/)
+  await expect(page.locator('[data-overfit]')).toHaveText(/^\d+%$/)
+  // The kept variant is not the base: it reads picked after results.
+  await expect(page.locator('[data-strip-row][data-kept] [data-picked-after-row]')).toHaveText('Picked after results')
+  // No verdict words in the headline.
+  await expect(head).not.toContainText(/significant|overfit|passes|fails the/i)
+})
+
+test('a variant picked after results says its claims can hold only on the hold-out', async ({ page }) => {
+  await openSet(page, 'role=investor;set=honest', 'advanced')
+  await expect(page.locator('[data-joint-bar-mark]')).toHaveCount(1)
+  await page.locator('[data-strip-row][data-kept] a').click()
+  await expect(page).toHaveURL(/\?variant=v\d{3}$/)
+  await expect(page.locator('[data-picked-after-tag]').first()).toHaveText('Picked after results')
+  await expect(page.getByText('Picked after results: can hold only on the hold-out.').first()).toBeVisible()
+  await expect(page.locator('[data-family-check][data-check-family="claim"][data-check-state="holds"]')).toHaveCount(0)
+  // The receipt counts distinct work.
+  await expect(page.locator('#receipt [data-stage-counts]')).toHaveText(/^27 variants · \d+ trainings? · \d+ rule sets?$/)
+})
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`contact sheet: honest set ${scheme}`, async ({ page }) => {
+    const sheet = process.env.CONTACT_SHEET_DIR?.trim()
+    test.skip(!sheet, 'CONTACT_SHEET_DIR not set')
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    await openSet(page, 'role=investor;set=honest', 'advanced')
+    await page.addStyleTag({ content: 'header { visibility: hidden !important; }' })
+    await page.locator('[data-set-view]').screenshot({ path: `${sheet}/honest-set-${scheme}.png`, animations: 'disabled' })
+  })
+}
+
 const SHEET = process.env.CONTACT_SHEET_DIR?.trim()
 for (const scheme of ['light', 'dark'] as const) {
   for (const depth of ['guided', 'lab'] as const) {

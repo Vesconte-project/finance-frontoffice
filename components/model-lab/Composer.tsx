@@ -229,7 +229,7 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
 
   /** The copies' action: the first setting compared over several values, where a value that changes nothing is removed. */
   function focusCompared() {
-    const target = document.querySelector<HTMLElement>('[data-param-compared] button, [data-param-compared] input')
+    const target = document.querySelector<HTMLElement>('button[data-param-compared], [data-param-compared] button, [data-param-compared] input')
     if (!target) return
     target.scrollIntoView({ block: 'center', behavior: 'smooth' })
     target.focus({ preventScroll: true })
