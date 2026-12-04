@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
 import { MIN_CHOICES, offersChoice } from '../lib/choice'
-import { LAB_NAV, labHref, labNavItems } from '../lib/model-lab/ia'
+import { ADMIN_REVIEW_SERVED, LAB_NAV, labHref, labNavItems } from '../lib/model-lab/ia'
 
 // Compiled into .test-build/tests, so the sources are two levels up.
 const source = (path: string) => readFileSync(join(__dirname, '..', '..', path), 'utf8')
@@ -16,11 +16,17 @@ test('a control with fewer than two options offers no choice (design-system.md, 
   assert.equal(offersChoice(['guided', 'advanced', 'lab']), true)
 })
 
-test('the Model Lab tab row has one item for a reader and two for an admin, so only admins see it', () => {
+test('the Model Lab tab row has one item for a reader and two for an admin once Review is served, so only admins see it', () => {
   const reader = labNavItems(false)
   assert.deepEqual(reader.map((i) => i.label), [LAB_NAV.theses])
   assert.equal(offersChoice(reader), false)
 
+  // Until the platform serves the admin routes, an admin has no choice either.
+  if (!ADMIN_REVIEW_SERVED) {
+    assert.deepEqual(labNavItems(true).map((i) => i.label), [LAB_NAV.theses])
+    assert.equal(offersChoice(labNavItems(true)), false)
+    return
+  }
   const admin = labNavItems(true)
   assert.deepEqual(admin.map((i) => i.label), [LAB_NAV.theses, LAB_NAV.review])
   assert.equal(offersChoice(admin), true)

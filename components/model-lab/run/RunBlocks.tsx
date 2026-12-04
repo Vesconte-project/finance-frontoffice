@@ -2,6 +2,8 @@ import { Term } from '../Glossary'
 import { signed } from '../ui'
 import { Contributions } from '../thesis/LatestRun'
 import RunTimeline, { type TimelineLine } from './RunTimeline'
+import { fallFromHigh } from '@/lib/model-lab/series'
+import { CostLines } from '../SetResults'
 import { CheckKey, CheckRows, CheckStrip, StateMark } from './Checks'
 import CopyValue from './CopyValue'
 import { ChanceRow, Probability, RangeRows, SampleLine, Whisker } from './Sure'
@@ -13,11 +15,11 @@ import { buttonClass } from '@/components/ui/Button'
 import MissingValue from '@/components/ui/MissingValue'
 import Problem from '../Problem'
 import type { Loaded } from '@/lib/model-lab/context'
-import type { DetailFinding, Quote, TestResults, ThesisEvidence, Variant, VariantDetail } from '@/lib/model-lab/contract'
+import type { DetailFinding, GuardCheck, Quote, TestResults, ThesisEvidence, Variant, VariantDetail } from '@/lib/model-lab/contract'
 import type { Depth } from '@/lib/model-lab/params'
 import { formatParam, paramById } from '@/lib/model-lab/params'
 import { RUN } from '@/lib/model-lab/ia'
-import { guardAnchor, guardsIn } from '@/lib/model-lab/guards'
+import { GUARD_WORDS, guardAnchor, guardsIn } from '@/lib/model-lab/guards'
 import { basisLabel, reasonText, reasonWord } from '@/lib/model-lab/results'
 import { formatDayRange, formatFullDay } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
@@ -181,7 +183,15 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
   const guards = v.checks?.guards ?? null
   const guardsWhy = v.unavailable.checks ?? 'envelope_not_served'
   const failing = guards?.filter((g) => g.state === 'does_not_hold') ?? []
-  const rowsIn = (block: string) => <CheckRows guards={guardsIn(guards, block)} source={deeper(depth)} />
+  const rowsIn = (block: string) => {
+    const here = guardsIn(guards, block)
+    return (
+      <>
+        <GuardWarning guards={here} />
+        <CheckRows guards={here} source={deeper(depth)} />
+      </>
+    )
+  }
   const a = env?.assumptions ?? null
   const asked = env?.requestedPeriod ?? null
   const used = env?.effectivePeriod ?? null
@@ -335,6 +345,7 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
             dates={dates}
             lines={lines}
             drawdown={series?.drawdown ?? null}
+            benchmarkDrawdown={benchLine ? { name: benchmark, series: fallFromHigh(benchLine) } : null}
             exposure={series?.grossExposure ?? null}
             label={`Growth after costs, before costs and of ${benchmark}, the fall below each high and the share invested${range ? `, ${range}` : ''}`}
           />
@@ -611,28 +622,36 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
   )
 }
 
-/** What the run cost. Two equal amounts are one plain figure; bars only when reuse saved something. */
+/**
+ * A failed guard as an inline PromptPanel warning in the block whose evidence answers it,
+ * above its rows (ia-and-checks §3.3). Same words at every depth; the action jumps to the row.
+ */
+function GuardWarning({ guards }: { guards: readonly GuardCheck[] }) {
+  const failing = guards.filter((g) => g.state === 'does_not_hold')
+  if (!failing.length) return null
+  const names = failing.map((g) => GUARD_WORDS[g.id].question)
+  return (
+    <div data-guard-warning={failing.map((g) => g.id).join(' ')}>
+      <StatePrompt
+        id={failing.length === 1 ? 'lab.run.guard-fails' : 'lab.run.guards-fail'}
+        params={failing.length === 1 ? { name: names[0] } : { count: failing.length, list: names.join(', ') }}
+        actions={(copy) => <a href={`#${guardAnchor(failing[0].id)}`} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</a>}
+      />
+    </div>
+  )
+}
+
+/** What the run cost: the served total, its quote lines on one scale, and the work it counted. */
 function CostFacts({ receipt, reason }: { receipt: Quote | null; reason: string | undefined }) {
   if (!receipt) return <Part name="Cost" absent={reason ?? 'not_recorded'} />
   const unit = (x: number) => `${x.toFixed(1)} ${x.toFixed(1) === '1.0' ? receipt.unit.one : receipt.unit.many}`
-  const saved = receipt.naiveTotal > receipt.total
-  const top = Math.max(receipt.total, receipt.naiveTotal, 0.0001)
   const counts: readonly [string, number][] = [['Variants', receipt.variants], ['Trainings', receipt.trainings], ['Rule sets', receipt.ruleSets], ['Simulations', receipt.simulations]]
   return (
     <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" data-cost="">
-      {saved ? (
-        <dl className="space-y-2">
-          {([['This run', receipt.total, 'var(--text)'], ['With nothing reused', receipt.naiveTotal, 'var(--line-strong)']] as const).map(([name, value, ink]) => (
-            <div key={name} className="grid grid-cols-[9rem_minmax(0,1fr)_5.5rem] items-center gap-3">
-              <dt className="text-caption text-content-muted">{name}</dt>
-              <dd aria-hidden="true" className="block h-2 rounded-[1px] bg-[var(--surface-soft)]"><i className="block h-full rounded-[1px]" style={{ width: `${(value / top) * 100}%`, background: ink }} /></dd>
-              <dd className="text-right font-mono text-caption tabular-nums text-content-primary">{unit(value)}</dd>
-            </div>
-          ))}
-        </dl>
-      ) : (
+      <div className="space-y-3">
         <dl><Fact label="Cost"><span className="font-mono text-[13px]">{unit(receipt.total)}</span></Fact></dl>
-      )}
+        {receipt.lines.length ? <CostLines receipt={receipt} /> : null}
+      </div>
       <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4">
         {counts.map(([name, n]) => (
           <div key={name}>

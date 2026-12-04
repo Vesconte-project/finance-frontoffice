@@ -13,6 +13,8 @@ type Props = Readonly<{
   lines: readonly TimelineLine[]
   /** 0 or negative fractions, one per date; null when not served (its place keeps a dashed note outside). */
   drawdown: readonly number[] | null
+  /** The benchmark's fall below its own last high, drawn as an outline over `drawdown`; shape only, no figure. */
+  benchmarkDrawdown?: Readonly<{ name: string; series: readonly number[] }> | null
   /** 0 to 1 (or more with leverage), one per date. */
   exposure: readonly number[] | null
   label: string
@@ -31,6 +33,25 @@ const pctText = (fraction: number, digits = 1) => {
   return `${fraction < 0 && Number(text) !== 0 ? MINUS : ''}${text}%`
 }
 
+/**
+ * Growth ticks for a log axis: nice percentage steps while the range is narrow (a log
+ * axis is then nearly linear), doublings and halvings once the range spans more than 2.5×.
+ */
+export function logTicks(min: number, max: number): number[] {
+  if (max / min <= 2.5) {
+    const step = niceStep(Math.max((max - min) * 100, 0.5))
+    const out: number[] = []
+    for (let p = Math.ceil(((min - 1) * 100) / step) * step; p <= (max - 1) * 100 + 1e-9; p += step) out.push(1 + p / 100)
+    return out
+  }
+  const lo = Math.ceil(Math.log2(min))
+  const hi = Math.floor(Math.log2(max))
+  const every = Math.max(1, Math.ceil((hi - lo + 1) / 6))
+  const out: number[] = []
+  for (let k = lo; k <= hi; k++) if (k % every === 0) out.push(Math.pow(2, k))
+  return out.length ? out : [1]
+}
+
 function niceStep(span: number): number {
   const raw = span / 4
   const pow = Math.pow(10, Math.floor(Math.log10(raw)))
@@ -41,11 +62,16 @@ function niceStep(span: number): number {
 /**
  * A run's path on one time axis (frame §4.1, P1/P3/P4/D1/D2): growth after costs
  * against the benchmark with the before-costs line, the fall below the last high
- * as an area under it, and the share invested as a strip at the foot. Every panel
- * reads the same day under the crosshair, by pointer, touch or arrow keys. All
- * values are the engine's daily columns as served; nothing is recomputed.
+ * as an area under it (the benchmark's own fall as an outline), and the share
+ * invested as a strip at the foot. Every panel reads the same day under the
+ * crosshair, by pointer, touch or arrow keys.
+ *
+ * Growth sits on a log axis, so equal moves read as equal heights over a long run.
+ * Each line is rebased once, at the first day all of them share, so they start
+ * together; the ticks and the readout stay in percent from that day. The end
+ * labels keep the served totals, so the chart and the headline read one figure.
  */
-export default function RunTimeline({ dates, lines, drawdown, exposure, label }: Props) {
+export default function RunTimeline({ dates, lines: served, drawdown, benchmarkDrawdown = null, exposure, label }: Props) {
   const [hover, setHover] = useState<number | null>(null)
   const [width, setWidth] = useState(760)
   const ref = useRef<HTMLDivElement>(null)
@@ -60,26 +86,30 @@ export default function RunTimeline({ dates, lines, drawdown, exposure, label }:
     return () => observer.disconnect()
   }, [])
 
-  if (n === 0 || lines.length === 0) return null
+  if (n === 0 || served.length === 0) return null
 
+  const lines = served.map((l) => {
+    const base = l.series[0]
+    return base > 0 && base !== 1 ? { ...l, series: l.series.map((v) => v / base) } : l
+  })
   const narrow = width < 480
-  const all = lines.flatMap((l) => l.series)
-  const lo = Math.min(1, ...all)
-  const hi = Math.max(1, ...all)
+  const FLOOR = 0.01
+  const all = lines.flatMap((l) => l.series).map((v) => Math.max(FLOOR, v))
+  const lo = Math.log(Math.min(1, ...all))
+  const hi = Math.log(Math.max(1, ...all))
   const pad = (hi - lo || 0.02) * 0.06
   const min = lo - pad
   const max = hi + pad
-  const step = niceStep(Math.max((max - min) * 100, 0.5))
-  const grid: number[] = []
-  for (let p = Math.ceil(((min - 1) * 100) / step) * step; p <= (max - 1) * 100 + 1e-9; p += step) grid.push(1 + p / 100)
+  const grid = logTicks(Math.exp(min), Math.exp(max))
 
-  const deepest = drawdown ? Math.min(...drawdown, -0.0001) : -0.0001
+  const benchFall = benchmarkDrawdown && benchmarkDrawdown.series.length === n ? benchmarkDrawdown.series : null
+  const deepest = drawdown ? Math.min(...drawdown, ...(benchFall ?? []), -0.0001) : -0.0001
   const ddStep = niceStep(Math.abs(deepest) * 100) / 100
   const ddFloor = -Math.ceil(Math.abs(deepest) / ddStep) * ddStep
   const L = Math.max(52, Math.max(...grid.map((v) => growthText(v).length), pctText(ddFloor, 0).length) * 7 + 12)
   const R = Math.max(narrow ? 64 : 80, Math.max(...lines.map((l) => (l.end ?? growthText(l.series[n - 1])).length)) * 7 + 24)
   const x = (i: number) => L + (n > 1 ? i / (n - 1) : 0.5) * (width - L - R)
-  const y = (v: number) => T + (1 - (v - min) / (max - min)) * EQ
+  const y = (v: number) => T + (1 - (Math.log(Math.max(FLOOR, v)) - min) / (max - min)) * EQ
   const uwTop = T + EQ + GAP
   const yUw = (v: number) => uwTop + (v / ddFloor) * UW
   const exTop = uwTop + (drawdown ? UW + GAP : 0)
@@ -132,6 +162,12 @@ export default function RunTimeline({ dates, lines, drawdown, exposure, label }:
             Below its last high
           </li>
         ) : null}
+        {drawdown && benchFall ? (
+          <li className="inline-flex items-center gap-2">
+            <svg width="14" height="12" aria-hidden="true" className="shrink-0"><rect x="0.5" y="2.5" width="13" height="7" fill="none" stroke="var(--text-muted)" strokeWidth="1" strokeDasharray="3 2" /></svg>
+            {benchmarkDrawdown!.name} below its high
+          </li>
+        ) : null}
         {exposure ? (
           <li className="inline-flex items-center gap-2">
             <svg width="14" height="12" aria-hidden="true" className="shrink-0"><rect x="0" y="2" width="14" height="8" fill="var(--text-muted)" fillOpacity="0.28" stroke="var(--text-muted)" strokeWidth="1" /></svg>
@@ -153,7 +189,7 @@ export default function RunTimeline({ dates, lines, drawdown, exposure, label }:
         onBlur={() => setHover(null)}
         data-run-timeline=""
       >
-        <svg viewBox={`0 0 ${width} ${height}`} width={width} height={height} role="img" aria-label={label} aria-describedby={descId} className="block max-w-full">
+        <svg viewBox={`0 0 ${width} ${height}`} width={width} height={height} role="img" aria-label={label} data-axis="log" aria-describedby={descId} className="block max-w-full">
           {grid.map((v) => (
             <g key={v}>
               <line x1={L} x2={width - R} y1={y(v)} y2={y(v)} stroke={Math.abs(v - 1) < 1e-9 ? 'var(--line-strong)' : 'var(--line-soft, var(--line))'} />
@@ -182,6 +218,7 @@ export default function RunTimeline({ dates, lines, drawdown, exposure, label }:
               <text x={L - 6} y={yUw(ddFloor) + 4} textAnchor="end" className="fill-[var(--text-muted)] font-mono text-[11px]">{pctText(ddFloor, 0)}</text>
               <path d={area(drawdown, yUw, uwTop)} fill="var(--text-muted)" fillOpacity="0.12" stroke="none" />
               <path d={path(drawdown, yUw)} fill="none" stroke="var(--down)" strokeWidth="1" />
+              {benchFall ? <path d={path(benchFall, yUw)} fill="none" stroke="var(--text-muted)" strokeWidth="1.2" strokeDasharray="3 2" data-benchmark-underwater="" /> : null}
               {worst >= 0 ? (
                 <g>
                   <circle cx={x(worst)} cy={yUw(drawdown[worst])} r="3" fill="var(--down)" stroke="var(--surface)" strokeWidth="1.5" />

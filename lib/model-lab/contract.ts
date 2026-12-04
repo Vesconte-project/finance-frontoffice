@@ -254,7 +254,8 @@ export type Draft = Readonly<{
   registerCandidate: boolean
 }>
 
-export type QuoteLine = Readonly<{ label: string; amount: number; note: string | null }>
+/** `key` (finance-backend #160): a stable id, `data`, `training`, `rules`, `simulations` or `checks`; older quotes omit it. `label` is display text only. */
+export type QuoteLine = Readonly<{ key?: string; label: string; amount: number; note: string | null }>
 export type PreflightSeverity = 'block' | 'warn'
 export type PreflightFinding = Readonly<{
   severity: PreflightSeverity

@@ -84,14 +84,12 @@ test.describe('the Lab frame', () => {
     await expect(free.getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/pricing')
   })
 
-  test('an admin reads a budget and a tab row with a choice: Theses and Review', async ({ page }) => {
+  test('an admin reads a budget and no tab row while Review is not served', async ({ page }) => {
     await preview(page, 'role=admin', 'lab')
     await page.goto('/lab')
     await expect(page.locator('[data-allowance="meter"]:visible').getByRole('img', { name: /^Budget: / })).toBeVisible()
-    const nav = page.getByRole('navigation', { name: 'Model Lab' })
-    await expect(nav.getByRole('link')).toHaveText(['Theses', 'Review'])
-    await expect(nav.getByRole('link', { name: 'Theses' })).toHaveAttribute('aria-current', 'page')
-    await expect(nav.getByRole('radiogroup')).toHaveCount(0)
+    // ADMIN_REVIEW_SERVED: the platform does not serve /model-lab/admin/* yet, so Theses is the only collection.
+    await expect(page.getByRole('navigation', { name: 'Model Lab' })).toHaveCount(0)
   })
 })
 
@@ -191,7 +189,6 @@ test.describe('review', () => {
     await expect(page.getByText('Approval happens in the backoffice.')).toBeVisible()
     await expect(page.getByRole('list', { name: 'Readiness', exact: true })).toHaveCount(0)
     await expect(page.getByText(/^(Waiting for approval|Approved|Declined)$/).first()).toBeVisible()
-    await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link', { name: 'Review' })).toHaveAttribute('aria-current', 'page')
   })
 
   test('an empty account has an empty state in each block', async ({ page }) => {

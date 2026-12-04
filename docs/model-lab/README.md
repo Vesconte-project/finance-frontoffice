@@ -69,12 +69,9 @@ Read `plan.md` §3 Phase 2 for each item's definition and exit criteria.
 5. **B2.9 compare route** (backend): four comparability facts, a config diff, and the paired difference with its interval. It needs B2.1 merged.
 6. **B2.7 prediction block** (backend): fold table, importance ranges and reliability bins from bundle v2 members. Only runs made after #144 is installed have them.
 7. **F2.x frontoffice** (design work, separate units): intervals on headline figures, the outcome-range strip and the chance line, once B2.1 and B2.2 are merged. Also:
-   - contributions coloured in ink rather than green;
-   - a log axis for equity;
-   - a benchmark outline on the underwater area;
-   - `?variant=` wired for sets;
-   - hide "Share with admins" and Review until `/model-lab/admin/shared` and `/admin/candidates` are served;
-   - a PromptPanel warning state for a failed guard.
+   - `?variant=` wired for sets.
+
+   Done in `eng259/run-page-polish/r1` (2026-12-03): contributions in ink; equity on a log axis, rebased once at the first day; the benchmark's fall as an outline on the underwater area (drawn from the served benchmark line, shape only, until the backend serves its drawdown); "Share with admins", "Select as candidate" and the Review tab hidden behind `ADMIN_REVIEW_SERVED` in `lib/model-lab/ia.ts` until the platform serves `/model-lab/admin/shared` and `/admin/candidates`; a PromptPanel `warning` for a failed guard in its block; the receipt's quote lines by their stable `key` (backend #160), without "With nothing reused".
 
 ## Founder decisions
 
