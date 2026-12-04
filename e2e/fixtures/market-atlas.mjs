@@ -6,12 +6,15 @@
  * screenshot or a stray log line is instantly recognisable as test-only.
  *
  * The shapes follow the backend's /v1/atlas* routes (read by lib/atlas-model.ts)
- * in their two live forms: signed out (rule 7, ENG-232: true centres, one
- * coarsened outline per zone, companies of levels 0-1 placed inside it by size
- * rank only, the rest as banded fog cells, tie counts, four leaders) and free
- * (the real map of the newest week). Values are fixed rather than random so the browser suite is
- * deterministic run to run.
+ * in their two live forms: signed out (rule 7, ENG-232, FV-31: each zone's true
+ * centre, its real outline less the rings that set apart fewer than three
+ * companies, its density as banded squares, tie counts, named leaders, and no
+ * company position) and free (the real map of the newest week). Both carry the
+ * same geometry: outlines come from the companies' places the way the feature
+ * store draws them (`atlas-geometry.mjs`), so they are irregular, with islands,
+ * bays and a hole. Values are seeded, so the browser suite is deterministic.
  */
+import { densityBand, densityCells, normal, publicContour, publicPlace, seeded, zoneContours } from './atlas-geometry.mjs'
 
 export const AS_OF = '2026-10-16'
 const SIGNED_OUT = { tier: 'signedOut', maxLevel: 1, historyWeeks: 0, lines: false, bundleTies: false, truePositions: false, movement: false, pro: false }
@@ -45,11 +48,11 @@ const FIDELITY = [0.9, 0.8, 0.7, 0.9, 0.3, 0.6]
 export const ZONES = [
   { zoneId: 'fx-zone-alpha', label: 'Fixture Alpha', x: -3, y: 1 },
   { zoneId: 'fx-zone-beta', label: 'Fixture Beta', x: 3, y: 1.5 },
-  { zoneId: 'fx-zone-gamma', label: 'Fixture Gamma', x: 0, y: -2.5 },
+  { zoneId: 'fx-zone-gamma', label: 'Fixture Gamma', x: 1.6, y: -2.5 },
 ]
 
-/** Six members per zone on a fixed ring; the first is the largest, levels follow the feature-store cuts. */
-export const MEMBERS = ZONES.flatMap((zone, zoneIndex) => Array.from({ length: 6 }, (_, i) => {
+/** Six named members per zone on a fixed ring; the first is the largest, levels follow the feature-store cuts. */
+const NAMED = ZONES.flatMap((zone, zoneIndex) => Array.from({ length: 6 }, (_, i) => {
   const angle = (i / 6) * Math.PI * 2
   return {
     symbol: `FX${'ABC'[zoneIndex]}${i + 1}`,
@@ -64,68 +67,78 @@ export const MEMBERS = ZONES.flatMap((zone, zoneIndex) => Array.from({ length: 6
   }
 }))
 
-export function ring(zone) {
-  return Array.from({ length: 12 }, (_, i) => {
-    const angle = (i / 12) * Math.PI * 2
-    return [Number((zone.x + Math.cos(angle) * 1.4).toFixed(3)), Number((zone.y + Math.sin(angle) * 1.2).toFixed(3))]
-  })
-}
-
-// ------------------------------------------------------------ the signed-out projection
-// Ported from finance-backend app/atlas_weekly.py (zone_step, fog_cells, fog_band): a zone's lattice
-// step is 2.5 spreads rounded up to a power of two; hidden companies are counted per cell, a cell with
-// fewer than three joins its nearest, at most twelve cells, and only the band leaves.
-const PUBLIC_LATTICE = 2.5
-const FOG_MIN = 3
-const FOG_CELLS = 12
-const FOG_BANDS = [[3, 5], [6, 10], [11, 20], [21, null]]
-
-export function zoneStep(spread) {
-  return 2 ** Math.ceil(Math.log2(PUBLIC_LATTICE * (spread > 0 ? spread : 1)))
-}
-
-export function fogCells(points, step) {
-  const counts = new Map()
-  for (const [x, y] of points) {
-    const key = `${Math.floor(x / step)},${Math.floor(y / step)}`
-    counts.set(key, (counts.get(key) ?? 0) + 1)
-  }
-  const cell = (key) => key.split(',').map(Number)
-  const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
-  while (counts.size && (Math.min(...counts.values()) < FOG_MIN || counts.size > FOG_CELLS)) {
-    if (counts.size === 1) {
-      counts.clear()
-      break
-    }
-    const small = [...counts.keys()].sort((a, b) => counts.get(a) - counts.get(b) || order(a, b))[0]
-    const [sx, sy] = cell(small)
-    const target = [...counts.keys()].filter((key) => key !== small)
-      .sort((a, b) => Math.hypot(cell(a)[0] - sx, cell(a)[1] - sy) - Math.hypot(cell(b)[0] - sx, cell(b)[1] - sy) || counts.get(b) - counts.get(a) || order(a, b))[0]
-    counts.set(target, counts.get(target) + counts.get(small))
-    counts.delete(small)
-  }
-  return [...counts.entries()].sort(([a], [b]) => order(a, b)).map(([key, count]) => {
-    const [cx, cy] = cell(key)
-    const [countMin, countMax] = FOG_BANDS.find(([low, high]) => count >= low && (high === null || count <= high))
-    return { x: Number(((cx + 0.5) * step).toFixed(3)), y: Number(((cy + 0.5) * step).toFixed(3)), countMin, countMax }
-  })
-}
-
 /**
- * One zone as a signed-out reader gets it. The outline is the signed-in ring snapped to a lattice; the
- * backend snaps to half a cell, which would square off these small fixture zones, so this one is finer.
+ * Where each zone's other companies sit, as clusters (centre, spread, count) or an arc (a ring around the
+ * centre, which leaves a hole): Alpha has a bay and an island, Beta is a ring with a tail, Gamma two lobes
+ * with a bridge and an island. These are the smaller companies of levels 2 and 3.
  */
-export function signedOutZone(zone, { memberCount, leaders, hidden }) {
-  const members = MEMBERS.filter((member) => member.zoneId === zone.zoneId)
-  const spread = [...members.map((member) => Math.hypot(member.x - zone.x, member.y - zone.y))].sort((a, b) => a - b)[Math.floor(members.length / 2)] || 1
-  const step = zoneStep(spread)
-  const fine = 0.25
+const SHAPES = {
+  'fx-zone-alpha': [
+    { at: [-3, 1], sx: 0.85, sy: 0.6, n: 36 },
+    { at: [-1.9, 2.1], sx: 0.32, sy: 0.3, n: 12 },
+    { at: [-3.9, 0.1], sx: 0.3, sy: 0.25, n: 6 },
+    { at: [-5.1, -0.5], sx: 0.28, sy: 0.24, n: 10 },
+  ],
+  'fx-zone-beta': [
+    { arc: [3, 1.5], radius: 1.05, width: 0.13, n: 34 },
+    { at: [4.5, 0.1], sx: 0.3, sy: 0.22, n: 10 },
+  ],
+  'fx-zone-gamma': [
+    { at: [0.65, -2.6], sx: 0.38, sy: 0.3, n: 11 },
+    { at: [2.65, -2.25], sx: 0.36, sy: 0.32, n: 11 },
+    { at: [1.65, -2.45], sx: 0.22, sy: 0.12, n: 3 },
+    { at: [1.8, -4.2], sx: 0.22, sy: 0.18, n: 5 },
+  ],
+}
+
+const random = seeded(20261016)
+const OTHERS = ZONES.flatMap((zone, zoneIndex) => {
+  const places = SHAPES[zone.zoneId].flatMap((shape) => Array.from({ length: shape.n }, (_, i) => {
+    if (shape.arc) {
+      const angle = (i / shape.n) * Math.PI * 2 + normal(random) * 0.05
+      const radius = shape.radius + normal(random) * shape.width
+      return [shape.arc[0] + Math.cos(angle) * radius, shape.arc[1] + Math.sin(angle) * radius]
+    }
+    return [shape.at[0] + normal(random) * shape.sx, shape.at[1] + normal(random) * shape.sy]
+  }))
+  return places.map(([x, y], i) => ({
+    // a different prefix from the named FX… members, so a search for "fxa1" finds only FXA1
+    symbol: `FXX${'ABC'[zoneIndex]}${String(i + 7).padStart(2, '0')}`,
+    name: `Fixture ${zone.label.split(' ')[1]} Member ${i + 7}`,
+    zoneId: zone.zoneId,
+    x: Number(x.toFixed(4)),
+    y: Number(y.toFixed(4)),
+    level: i % 3 === 0 ? 2 : 3,
+    importance: Number((0.3 - (i / places.length) * 0.25).toFixed(4)),
+    marketCap: Math.round((1 + random() * 20) * 1e9),
+  }))
+})
+
+/** Every company on the fixture map: the named six per zone first, then the rest. */
+export const MEMBERS = [...NAMED, ...OTHERS]
+
+/** A named member's rank in its zone (0–5); every other company ranks with the smallest. */
+const slot = (member) => (/^FX[ABC]\d$/.test(member.symbol) ? Number(member.symbol.slice(-1)) - 1 : 5)
+const named = (member) => /^FX[ABC]\d$/.test(member.symbol)
+
+/** Each zone's outline, drawn from its companies' places as the feature store draws it; the same for every reader. */
+export const CONTOURS = zoneContours(MEMBERS)
+
+const membersOf = (zoneId) => MEMBERS.filter((member) => member.zoneId === zoneId)
+const memberCount = (zoneId) => membersOf(zoneId).length
+
+/** One zone as a signed-out reader gets it (backend `_signed_out_overview`): no company has a place. */
+export function signedOutZone(zone) {
+  const members = membersOf(zone.zoneId)
+  const place = publicPlace(members.map((member) => [member.x, member.y]))
+  const ranked = [...members].sort((a, b) => b.marketCap - a.marketCap || a.symbol.localeCompare(b.symbol))
+  const shown = Math.max(2, Math.round(ranked.length * 0.26))
   return {
-    zoneId: zone.zoneId, label: zone.label, labelSource: 'industry', memberCount, x: zone.x, y: zone.y,
-    contour: { type: 'rings', rings: [ring(zone).map(([x, y]) => [Math.round(x / fine) * fine, Math.round(y / fine) * fine])] },
-    leaders,
-    cell: step,
-    fog: fogCells(hidden, step),
+    zoneId: zone.zoneId, label: zone.label, labelSource: 'industry', memberCount: members.length,
+    x: Number(place.centre[0].toFixed(3)), y: Number(place.centre[1].toFixed(3)),
+    contour: publicContour(CONTOURS[zone.zoneId], place.points),
+    leaders: ranked.slice(0, Math.min(shown, 4)).map((member) => ({ symbol: member.symbol, name: member.name })),
+    density: densityCells(place.points, place.spread).map(({ x, y, side, count }) => ({ x, y, side, ...densityBand(count) })),
   }
 }
 
@@ -137,27 +150,14 @@ function inBox(member, bbox) {
 
 export function atlasOverviewFixture({ signedIn, level, bbox }) {
   if (!signedIn) {
-    // The signed-out projection: levels 0-1 only, placed by zone and rank, outlines, fog and tie counts.
+    // The signed-out projection: the same body for levels 0 and 1, and no `nodes` at all.
     return {
       asOf: AS_OF,
       companyCount: MEMBERS.length,
       zoneCount: ZONES.length,
       access: SIGNED_OUT,
-      level,
-      zones: ZONES.map((zone) => {
-        const members = MEMBERS.filter((member) => member.zoneId === zone.zoneId)
-        return signedOutZone(zone, {
-          memberCount: members.length,
-          leaders: members.filter((member) => member.level <= 1).slice(0, 4).map((member) => member.symbol),
-          hidden: members.filter((member) => member.level > 1).map((member) => [member.x, member.y]),
-        })
-      }),
-      nodes: MEMBERS.filter((member) => member.level <= Math.min(level, 1)).map((member, rank) => ({
-        symbol: member.symbol, name: member.name, zoneId: member.zoneId,
-        x: Number((member.x * 0.6 + ZONES.find((zone) => zone.zoneId === member.zoneId).x * 0.4).toFixed(3)),
-        y: Number((member.y * 0.6 + ZONES.find((zone) => zone.zoneId === member.zoneId).y * 0.4).toFixed(3)),
-        level: member.level, size: rank % 4,
-      })),
+      level: 1,
+      zones: ZONES.map(signedOutZone),
       bundles: [
         { zoneA: 'fx-zone-alpha', zoneB: 'fx-zone-beta', tieCount: 9 },
         { zoneA: 'fx-zone-alpha', zoneB: 'fx-zone-gamma', tieCount: 4 },
@@ -178,28 +178,32 @@ export function atlasOverviewFixture({ signedIn, level, bbox }) {
     level,
     bbox: bbox ?? null,
     zones: ZONES.map((zone) => ({
-      zoneId: zone.zoneId, label: zone.label, labelSource: 'industry', memberCount: 6,
-      leaders: MEMBERS.filter((member) => member.zoneId === zone.zoneId).slice(0, 4).map((member) => member.symbol),
-      contour: { type: 'rings', coverage: 0.8, rings: [ring(zone)] },
+      zoneId: zone.zoneId, label: zone.label, labelSource: 'industry', memberCount: memberCount(zone.zoneId),
+      leaders: membersOf(zone.zoneId).slice(0, 4).map((member) => member.symbol),
+      contour: CONTOURS[zone.zoneId],
       ...zoneFacts(zone),
     })),
     nodes: nodes.map((member) => ({
       symbol: member.symbol, name: member.name, zoneId: member.zoneId, x: member.x, y: member.y, level: member.level,
       // The last member of each zone moves on its own; the first is its deepest well.
-      loner: member.symbol.endsWith('6'), importance: member.importance, reach: Number((member.importance * 0.8).toFixed(4)),
-      marketCap: member.marketCap, well: Number(Math.max(0, 1 - (Number(member.symbol.slice(-1)) - 1) * 0.18).toFixed(3)),
-      fidelity: FIDELITY[Number(member.symbol.slice(-1)) - 1], themes: themesOf(member.symbol),
+      loner: named(member) && member.symbol.endsWith('6'), importance: member.importance, reach: Number((member.importance * 0.8).toFixed(4)),
+      marketCap: member.marketCap, well: Number(Math.max(0, 1 - slot(member) * 0.18).toFixed(3)),
+      fidelity: FIDELITY[slot(member)], themes: themesOf(member.symbol),
       // the second member of each zone bridges into the next zone, so it wears a ring
-      memberships: member.symbol.endsWith('2')
+      memberships: named(member) && member.symbol.endsWith('2')
         ? [{ zoneId: member.zoneId, share: 0.6 }, { zoneId: ZONES[(ZONES.findIndex((zone) => zone.zoneId === member.zoneId) + 1) % 3].zoneId, share: 0.4 }]
         : [{ zoneId: member.zoneId, share: 1 }],
     })),
     marketCorrelation: { value: 0.0712, comparedWithLastYear: null, weeksCompared: 1 },
     // the week's largest reach over every company, not only those on this answer
     reachMax: 0.9,
+    // a tree per zone: each company tied to the nearest one listed before it
     skeleton: ZONES.flatMap((zone) => {
       const members = MEMBERS.filter((member) => member.zoneId === zone.zoneId && shown.has(member.symbol))
-      return members.slice(1).map((member) => ({ source: members[0].symbol, target: member.symbol, zoneId: zone.zoneId, correlation: 0.5 }))
+      return members.slice(1).map((member, i) => {
+        const nearest = members.slice(0, i + 1).sort((a, b) => Math.hypot(a.x - member.x, a.y - member.y) - Math.hypot(b.x - member.x, b.y - member.y))[0]
+        return { source: nearest.symbol, target: member.symbol, zoneId: zone.zoneId, correlation: 0.5 }
+      })
     }),
     bundles: FIXTURE_BUNDLES,
   }
@@ -232,14 +236,14 @@ export function atlasCompanyFixture(symbol, signedIn) {
     status: 200,
     body: {
       asOf: AS_OF, access: FREE, symbol, name: member.name, sector: 'Fixture', industry: 'Fixture Industry', country: 'Testland',
-      zoneId: zone.zoneId, zoneLabel: zone.label, x: member.x, y: member.y, level: member.level, loner: symbol.endsWith('6'),
+      zoneId: zone.zoneId, zoneLabel: zone.label, x: member.x, y: member.y, level: member.level, loner: named(member) && symbol.endsWith('6'),
       memberships: [{ zoneId: zone.zoneId, label: zone.label, share: 0.85 }, { zoneId: next.zoneId, label: next.label, share: 0.15 }],
       neighbourCount: Math.min(15, others.length),
       neighbours: others.slice(0, 15).map((item, rank) => ({
         symbol: item.symbol, name: item.name, zoneId: item.zoneId, correlation: Number((0.62 - rank * 0.03).toFixed(4)), total: Number((0.7 - rank * 0.025).toFixed(4)),
       })),
       importance: member.importance, reach: Number((member.importance * 0.8).toFixed(4)), marketCap: member.marketCap,
-      industry: INDUSTRIES[Number(symbol.slice(-1)) - 1], volatility20d: VOLATILITY[Number(symbol.slice(-1)) - 1], fidelity: FIDELITY[Number(member.symbol.slice(-1)) - 1], lens: 'residual',
+      industry: INDUSTRIES[slot(member)], volatility20d: VOLATILITY[slot(member)], fidelity: FIDELITY[slot(member)], lens: 'residual',
       themes: FIXTURE_THEMES.filter((theme) => theme.members.includes(symbol)).map((theme) => ({ themeId: theme.themeId, label: theme.label })),
     },
   }
@@ -264,14 +268,15 @@ export function atlasZoneFixture(zoneId, signedIn) {
       ...base, access: FREE,
       leaders: members.slice(0, 4).map((item) => ({ symbol: item.symbol, name: item.name })),
       ...zoneFacts(zone),
-      members: members.map((item, rank) => ({ symbol: item.symbol, name: item.name, level: item.level, importance: item.importance, marketCap: item.marketCap, industry: INDUSTRIES[rank], share: 0.85 })),
+      members: members.map((item, rank) => ({ symbol: item.symbol, name: item.name, level: item.level, importance: item.importance, marketCap: item.marketCap, industry: INDUSTRIES[rank % INDUSTRIES.length], share: 0.85 })),
       sharedCount: 1,
       subIndustries: [...new Set(INDUSTRIES)].map((industry) => ({ industry, count: INDUSTRIES.filter((item) => item === industry).length })).sort((a, b) => b.count - a.count),
       // the zone's own members first, then the bridging member of the zone before it
       relevant: [
-        ...members.map((item) => ({ symbol: item.symbol, name: item.name, zoneId, share: item.symbol.endsWith('2') ? 0.6 : 1 })),
-        ...MEMBERS.filter((item) => item.symbol.endsWith('2') && ZONES[(ZONES.findIndex((other) => other.zoneId === item.zoneId) + 1) % 3].zoneId === zoneId)
+        ...members.filter(named).map((item) => ({ symbol: item.symbol, name: item.name, zoneId, share: item.symbol.endsWith('2') ? 0.6 : 1 })),
+        ...MEMBERS.filter((item) => named(item) && item.symbol.endsWith('2') && ZONES[(ZONES.findIndex((other) => other.zoneId === item.zoneId) + 1) % 3].zoneId === zoneId)
           .map((item) => ({ symbol: item.symbol, name: item.name, zoneId: item.zoneId, share: 0.4 })),
+        ...members.filter((item) => !named(item)).map((item) => ({ symbol: item.symbol, name: item.name, zoneId, share: 1 })),
       ].slice(0, 14),
       bundles: FIXTURE_BUNDLES.filter((bundle) => bundle.zoneA === zoneId || bundle.zoneB === zoneId),
     },
@@ -285,7 +290,8 @@ export function atlasZoneFixture(zoneId, signedIn) {
  */
 export function tickerIndexFixture() {
   return {
-    items: MEMBERS.map((member) => ({
+    // the named companies: the rest of the map is found by pointing, not searched for
+    items: MEMBERS.filter(named).map((member) => ({
       symbol: member.symbol,
       name: member.name,
       exchange: 'FIXTURE',

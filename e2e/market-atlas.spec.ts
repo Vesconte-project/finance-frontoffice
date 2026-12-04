@@ -24,6 +24,31 @@ function expectNothingLockedRead(reads: string[]) {
   }
 }
 
+/** A link drawn as a button must not paint its text in its own background colour (the P5 invisible-CTA bug). */
+async function expectReadableButton(link: ReturnType<Page['getByRole']>) {
+  const [color, background] = await link.evaluate((element) => {
+    const style = getComputedStyle(element)
+    return [style.color, style.backgroundColor]
+  })
+  expect(color, 'text and fill differ').not.toBe(background)
+}
+
+/** Points across the map until one is on a density patch; its band is then said in a status. */
+async function pointAtPatch(page: Page): Promise<string> {
+  const map = page.getByRole('application', { name: /Relationship atlas/ })
+  const box = await map.boundingBox()
+  if (!box) throw new Error('the map has no box')
+  const status = page.getByRole('status').filter({ hasText: /companies here$/ })
+  // from the middle outwards, so a phone finds a patch before the controls at its edges
+  for (const row of [6, 5, 7, 4, 8, 3, 9, 2, 10]) {
+    for (const column of [8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13]) {
+      await page.mouse.move(box.x + (box.width * column) / 16, box.y + (box.height * row) / 14)
+      if (await status.count()) return (await status.first().textContent()) ?? ''
+    }
+  }
+  throw new Error('no density patch under any point')
+}
+
 function watchConsole(page: Page): string[] {
   const errors: string[] = []
   page.on('console', (message) => {
@@ -62,6 +87,10 @@ for (const width of [375, 1440]) {
     })).toBeGreaterThan(20)
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     expect(overflow).toBeLessThanOrEqual(0)
+    // the same regions as signed in, with their density in place of any ball: no company has a place
+    await expect(map).toHaveAttribute('data-atlas-balls', '0')
+    const html = await page.content()
+    expect(html).not.toMatch(/\\?"nodes\\?":\[\{/)
     if (process.env.PLAYWRIGHT_CAPTURE) await page.screenshot({ path: `test-results/market-atlas-signed-out-${width}.png` })
     expect(errors).toEqual([])
   })
@@ -182,33 +211,64 @@ test('the local atlas routes keep the backend answers: one company signed out, r
   expect((await request.get('/api/atlas/companies/..%2Fadmin')).status()).toBe(400)
 })
 
-test('zooming past level 1 signed out shows the fog: banded counts, a quiet invite, and nothing deeper is read', async ({ page }) => {
+test('signed out the regions show their density: a patch says its band, zooming in invites an account, nothing deeper is read', async ({ page }) => {
   const errors = watchConsole(page)
   const reads = watchAtlasReads(page)
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/markets/network')
   const map = page.getByRole('application', { name: /Relationship atlas/ })
   await expect(map).toBeVisible({ timeout: 30_000 })
-  const invite = page.locator('[data-atlas-fog-invite]')
+  // at rest: patches, never balls, and no invite yet
+  await expect(map).toHaveAttribute('data-atlas-balls', '0')
+  const invite = page.locator('[data-atlas-density-invite]')
   await expect(invite).toHaveCount(0)
-  // centre the map on a region (its panel opens; close it), then zoom in from the middle
+  expect(await pointAtPatch(page)).toMatch(/^(3–5|6–10|11–20|21\+) companies here$/)
+  // the region panel says its patches in words, for the keyboard and screen readers
   await page.getByRole('toolbar', { name: /^Regions, sized by/ }).getByRole('button', { name: /^Fixture Alpha,/ }).press('Enter')
-  await expect(page.getByRole('complementary', { name: 'Details' }).getByRole('heading', { name: 'Fixture Alpha' })).toBeVisible({ timeout: 30_000 })
+  const panel = page.getByRole('complementary', { name: 'Details' })
+  await expect(panel.getByRole('heading', { name: 'Fixture Alpha' })).toBeVisible({ timeout: 30_000 })
+  await expect(panel.getByRole('list', { name: 'Patches by companies in each' }).getByRole('listitem').first()).toBeVisible()
+  await expectReadableButton(panel.getByRole('link', { name: 'Create account' }))
   await page.getByRole('button', { name: 'Close details' }).click()
+  // zoomed in over the patches, a quiet invite; a sign-up comes back to the region in view
   for (let step = 0; step < 4; step += 1) await page.getByRole('button', { name: 'Zoom in' }).click()
-  await expect(invite.getByRole('heading', { name: 'See every company' })).toBeVisible()
+  await expect(invite.getByRole('heading', { name: 'Name every company here' })).toBeVisible()
   await expect(invite.getByRole('link', { name: 'Create account' })).toHaveAttribute('href', /^\/sign-up\?redirect_url=%2Fmarkets%2Fnetwork%3Fz%3Dfx-zone-alpha$/)
-  // pointing into the fog gives its band, never a company
-  const box = await map.boundingBox()
-  if (!box) throw new Error('the map has no box')
-  await page.mouse.move(box.x + box.width / 2 + 6, box.y + box.height / 2 + 6)
-  await expect(page.getByRole('status').filter({ hasText: '3–5 companies here' })).toBeVisible()
-  // the invite can be put away for the visit
-  await invite.getByRole('button', { name: 'Hide' }).click()
+  await expectReadableButton(invite.getByRole('link', { name: 'Create account' }))
+  // the invite stays clear of the zoom corner
+  const inviteBox = await invite.boundingBox()
+  const zoomBox = await page.getByRole('group', { name: 'Zoom and reading' }).boundingBox()
+  expect(inviteBox && zoomBox && (inviteBox.y + inviteBox.height <= zoomBox.y || inviteBox.x + inviteBox.width <= zoomBox.x)).toBe(true)
+  // it can be put away for the visit, and focus stays on the map
+  await invite.getByRole('button', { name: 'Hide the account invite' }).click()
   await expect(invite).toHaveCount(0)
-  if (process.env.PLAYWRIGHT_CAPTURE) await page.screenshot({ path: 'test-results/market-atlas-fog-1440.png' })
+  await expect(map).toBeFocused()
+  if (process.env.PLAYWRIGHT_CAPTURE) await page.screenshot({ path: 'test-results/market-atlas-density-1440.png' })
+  await expect(map).toHaveAttribute('data-atlas-balls', '0')
   expectNothingLockedRead(reads)
   expect(errors).toEqual([])
+})
+
+test('at a phone\'s size the invite never covers the zoom corner', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('/markets/network')
+  const map = page.getByRole('application', { name: /Relationship atlas/ })
+  await expect(map).toBeVisible({ timeout: 30_000 })
+  // zoom in on a patch, the pointer kept still over it
+  await pointAtPatch(page)
+  for (let step = 0; step < 6; step += 1) {
+    await page.mouse.wheel(0, -250)
+    await page.waitForTimeout(60)
+  }
+  const invite = page.locator('[data-atlas-density-invite]')
+  await expect(invite).toBeVisible()
+  const inviteBox = await invite.boundingBox()
+  for (const name of ['Show the whole map', 'Names on the map']) {
+    const box = await page.getByRole('button', { name, exact: true }).boundingBox()
+    if (!inviteBox || !box) throw new Error('missing box')
+    const apart = inviteBox.y + inviteBox.height <= box.y || box.y + box.height <= inviteBox.y || inviteBox.x + inviteBox.width <= box.x || box.x + box.width <= inviteBox.x
+    expect(apart, name).toBe(true)
+  }
 })
 
 test('a searched company off the signed-out map answers with its region, its split and its locked ties', async ({ page }) => {
@@ -226,7 +286,10 @@ test('a searched company off the signed-out map answers with its region, its spl
   await expect(panel.getByText(/FXA3\s+is in\s+FIXTURE ALPHA/)).toBeVisible()
   await expect(panel.getByRole('img', { name: /FXA3 at the centre/ })).toBeVisible()
   await expect(panel.getByText('+10 locked')).toBeVisible()
+  await expect(panel.getByRole('heading', { name: 'See where FXA3 sits' })).toBeVisible()
   await expect(panel.getByRole('link', { name: 'Create account' })).toHaveAttribute('href', `/sign-up?redirect_url=${encodeURIComponent('/markets/network?c=FXA3')}`)
+  await expectReadableButton(panel.getByRole('link', { name: 'Create account' }))
+  await expect(page.getByRole('application', { name: /Relationship atlas/ })).toHaveAttribute('data-atlas-balls', '0')
   if (process.env.PLAYWRIGHT_CAPTURE) await page.screenshot({ path: 'test-results/market-atlas-search-1440.png' })
   // the company panel is the one read for it; nothing locked is asked for
   expect(reads.some((read) => read.startsWith('/api/atlas/companies/FXA3'))).toBe(true)
@@ -244,6 +307,7 @@ test('over the browsing limit, the panel invites an account and says when more o
   await expect(panel.getByText('More companies open in about 3 hours without an account.')).toBeVisible()
   await expect(panel.getByRole('link', { name: 'Create account' })).toHaveAttribute('href', `/sign-up?redirect_url=${encodeURIComponent('/markets/network?c=FXLIMIT')}`)
   await expect(panel.getByRole('button', { name: 'Try again' })).toHaveCount(0)
+  await expectReadableButton(panel.getByRole('link', { name: 'Create account' }))
   // the view leaves the address once read
   await expect(page).toHaveURL(/\/markets\/network$/)
   if (process.env.PLAYWRIGHT_CAPTURE) await page.screenshot({ path: 'test-results/market-atlas-limited-1440.png' })

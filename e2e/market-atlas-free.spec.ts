@@ -64,7 +64,7 @@ for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1024, 768],
     await page.getByRole('button', { name: 'This map', exact: true }).click()
     const info = page.getByRole('region', { name: 'This map' })
     await expect(info).toContainText('Week of')
-    await expect(info.getByText('18', { exact: true })).toBeVisible()
+    await expect(info.getByText('156', { exact: true })).toBeVisible()
     await expect(info).toContainText('Average correlation')
     if (compact) {
       // a bottom sheet over a dimmed map, the full width of a phone
@@ -326,7 +326,7 @@ test('the strip and the strongest links open regions, and the panels read every 
   await regions.first().press('Enter')
   const panel = page.getByRole('complementary', { name: 'Details' })
   await expect(panel.getByRole('heading', { name: 'Fixture Alpha' })).toBeVisible({ timeout: 30_000 })
-  await expect(panel.getByText('6 companies', { exact: true })).toBeVisible()
+  await expect(panel.getByText('70 companies', { exact: true })).toBeVisible()
   await expect(panel.getByText('1 shared with other regions')).toBeVisible()
   await expect(panel.getByText('map accuracy 81%')).toBeVisible()
   await expect(panel.getByText('Named after the industry "Fixture Alpha", which 67% of its companies share. The name is a guide; the region itself comes from prices.')).toBeVisible()
@@ -337,7 +337,7 @@ test('the strip and the strongest links open regions, and the panels read every 
   await expect(panel.getByText('Moves together')).toBeVisible()
   await expect(panel.getByText('5 of 5', { exact: true })).toBeVisible()
   await expect(panel.getByText('Last 6 months')).toHaveCount(0)
-  await expect(panel.getByText('$3.6T')).toBeVisible()
+  await expect(panel.getByText('$4.3T')).toBeVisible()
   await expect(panel.getByText(/−\d+ out/)).toHaveCount(0)
   await expect(panel.getByText('Market value here')).toBeVisible()
   await expect(panel.getByText('Fixture Technology')).toBeVisible()
@@ -427,6 +427,20 @@ test('back from sign-up with a company in the address, the atlas opens it where 
   await expect(panel.getByRole('heading', { name: 'Strongest relationships' })).toBeVisible()
   await expect(panel.getByText(/locked/)).toHaveCount(0)
   // the view leaves the address, so a reload does not reveal it again
+  await expect(page).toHaveURL(/\/markets\/network$/)
+  expect(errors).toEqual([])
+})
+
+test('back from sign-up with motion, the patches condense into the real balls once, then the map is at rest', async ({ page }) => {
+  const errors = watchConsole(page)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/markets/network?z=fx-zone-alpha')
+  const map = page.getByRole('application', { name: /Relationship atlas/ })
+  await expect(map).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('complementary', { name: 'Details' }).getByRole('heading', { name: 'Fixture Alpha' })).toBeVisible({ timeout: 30_000 })
+  // signed in the balls are the map's own
+  await expect.poll(async () => Number(await map.getAttribute('data-atlas-balls'))).toBeGreaterThan(0)
   await expect(page).toHaveURL(/\/markets\/network$/)
   expect(errors).toEqual([])
 })

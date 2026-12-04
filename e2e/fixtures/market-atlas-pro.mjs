@@ -8,7 +8,7 @@
  * also turned and scaled a little, as an independent weekly layout would be,
  * so the screen has to align it. Values are deterministic.
  */
-import { AS_OF, FIXTURE_THEMES, MEMBERS, ZONES, atlasCompanyFixture, atlasOverviewFixture, ring } from './market-atlas.mjs'
+import { AS_OF, CONTOURS, FIXTURE_THEMES, MEMBERS, ZONES, atlasCompanyFixture, atlasOverviewFixture } from './market-atlas.mjs'
 
 export const PRO = { tier: 'pro', maxLevel: 3, historyWeeks: 52, lines: true, bundleTies: true, truePositions: true, movement: true, pro: true }
 
@@ -39,8 +39,9 @@ function turn(k, [x, y]) {
   return [round(scale * (x * Math.cos(angle) - y * Math.sin(angle))), round(scale * (x * Math.sin(angle) + y * Math.cos(angle)))]
 }
 
-function scaledRing(zone, factor) {
-  return ring(zone).map(([x, y]) => [round(zone.x + (x - zone.x) * factor), round(zone.y + (y - zone.y) * factor)])
+/** A zone's outline scaled about its centre (the by-value outline swells around its largest companies). */
+function scaledRings(zone, factor) {
+  return (CONTOURS[zone.zoneId]?.rings ?? []).map((ring) => ring.map(([x, y]) => [round(zone.x + (x - zone.x) * factor), round(zone.y + (y - zone.y) * factor)]))
 }
 
 /** The Pro overview: today's map, an earlier week, or the total lens. Null for a week that does not exist. */
@@ -69,9 +70,9 @@ export function proOverviewFixture({ level, bbox, asOf, lens }) {
       const fixture = ZONES[index]
       return {
         ...zone,
-        contour: { type: 'rings', coverage: 0.8, rings: [ring(fixture).map(move)] },
+        contour: { type: 'rings', coverage: 0.8, rings: (CONTOURS[fixture.zoneId]?.rings ?? []).map((ring) => ring.map(move)) },
         // large companies count more: the outline swells around each zone's largest member
-        contourByValue: total ? null : { type: 'rings', coverage: 0.8, rings: [scaledRing(fixture, 1.3).map(move)] },
+        contourByValue: total ? null : { type: 'rings', coverage: 0.8, rings: scaledRings(fixture, 1.3).map((ring) => ring.map(move)) },
       }
     }),
     // ties are today's; an earlier week keeps only those whose two companies are on it
@@ -181,7 +182,7 @@ export function setFixture(members) {
   const symbols = (members ?? '').split(',').filter(Boolean)
   const found = symbols.filter((symbol) => MEMBERS.some((member) => member.symbol === symbol))
   if (found.length < 2) return { asOf: AS_OF, access: PRO, count: symbols.length, found: found.length, meanCorrelation: null, available: false, reason: 'too_few' }
-  return { asOf: AS_OF, access: PRO, count: symbols.length, found: found.length, meanCorrelation: round(0.18 + 0.01 * found.length), available: true, reason: null }
+  return { asOf: AS_OF, access: PRO, count: symbols.length, found: found.length, meanCorrelation: round(0.18 + 0.01 * Math.min(found.length, 40)), available: true, reason: null }
 }
 
 export function testFixture(body) {

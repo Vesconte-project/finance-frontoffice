@@ -141,7 +141,7 @@ test('the Pro layers switch the lens, size regions by value, ring accuracy and d
   const byValue = strip.getByRole('button')
   await expect(byValue.first()).toHaveAccessibleName(/^Fixture Alpha, \$[\d.]+[TBM] market value, \d+ companies$/)
   await expect(byValue.last()).toHaveAccessibleName(/^Fixture Gamma,/)
-  await expect(byValue.first()).toContainText('$3.6T')
+  await expect(byValue.first()).toContainText('$4.3T')
   await layers.getByLabel('Fidelity ring').check()
   await layers.getByLabel('Influence arrows').check()
   await expect(layers.getByText('↓ pushes down')).toBeVisible({ timeout: 30_000 })
