@@ -23,6 +23,10 @@ export const FAMILY_CHECK_WORDS: Readonly<Record<FamilyCheckId, Readonly<{ quest
   break_even_cost: { question: 'Break-even cost well above the one assumed', block: 'trade' },
   each_sub_period: { question: 'Ahead in each third of the period', block: 'trade' },
   other_seeds_agree: { question: 'Other seeds agree', block: 'trade' },
+  // B2.12 (ENG-346): prediction checks, judged on the out-of-fold predictions. Words wait for the UI pass.
+  skill_above_base_rate: { question: 'Skill above the base rate', block: 'sure' },
+  calibrated: { question: 'Calibrated', block: 'sure' },
+  skill_positive_per_fold: { question: 'Skill positive per fold', block: 'sure' },
 }
 
 /** R5 D6: a variant picked after the set's results; its claims hold only on the hold-out. */
@@ -42,6 +46,9 @@ export function onScale(x: number, scale: CheckScale): string {
     case 'cost_multiple': return `${x.toFixed(1)}×`
     case 'periods': return `${Math.round(x)} of 3`
     case 'roc_auc': return x.toFixed(3)
+    case 'skill_score': return `${signedFixed(x * 100, 1)}%`
+    case 'probability_gap': return `${(x * 100).toFixed(1)} pts`
+    case 'share_of_folds': return `${Math.round(x * 100)}%`
   }
 }
 
@@ -49,6 +56,7 @@ export function onScale(x: number, scale: CheckScale): string {
 export function hurdleText(c: FamilyCheck): string {
   const at = c.scale === 'periods' ? `${Math.round(c.hurdle)}` : onScale(c.hurdle, c.scale).replace(/^\+/, '')
   if (c.scale === 'periods') return `needs ${at} of 3`
+  if (c.comparison === 'lt') return `needs below ${at}`
   return c.comparison === 'gt' ? `needs above ${at}` : `needs ${at} or more`
 }
 

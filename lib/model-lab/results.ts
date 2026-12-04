@@ -564,7 +564,7 @@ function readFamilyCheck(value: unknown, family: string): FamilyCheck {
   const c = value as Json
   need(oneOf(family === 'claim' ? CLAIM_CHECKS : STRESS_CHECKS, c.id))
   need(numOrNull(c.value) && isNumber(c.threshold) && isNumber(c.hurdle) && countOrNull(c.sampleSize) && countOrNull(c.trials) && isText(c.evidence) && textOrNull(c.reason))
-  need(oneOf(['threshold', 'best_of_n_by_chance'], c.hurdleSource) && oneOf(['gt', 'gte'], c.comparison) && oneOf(['interval', 'point', 'range'], c.basis))
+  need(oneOf(['threshold', 'best_of_n_by_chance'], c.hurdleSource) && oneOf(['gt', 'gte', 'lt'], c.comparison) && oneOf(['interval', 'point', 'range'], c.basis))
   need(c.why === null || c.why === 'hurdle_rose_with_trials' || c.why === 'picked_after_results')
   const iv = c.interval90
   need(iv === null || (Array.isArray(iv) && iv.length === 2 && isNumber(iv[0]) && isNumber(iv[1]) && iv[0] <= iv[1]))

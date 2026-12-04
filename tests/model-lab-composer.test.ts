@@ -216,6 +216,16 @@ test('the served policy reads back with its ids, thresholds and hash', () => {
   assert.equal(policyStamp(policy), 'Criteria v1 · abababab')
 })
 
+test('policy v2 (B2.12) reads back; its prediction checks are dropped until the composer words them', () => {
+  const v2 = parseCheckPolicy(camelizeKeys({ ...served, version: 2, claim_checks: [...served.claim_checks, 'skill_above_base_rate', 'calibrated'],
+    stress_checks: [...served.stress_checks, 'skill_positive_per_fold'], thresholds: { ...served.thresholds, skill_above_base_rate: 0, calibrated: 0.05, skill_positive_per_fold: 0.75 } }))
+  assert.ok(v2)
+  assert.equal(v2.version, 2)
+  assert.deepEqual(v2.claimChecks, served.claim_checks)
+  assert.deepEqual(v2.stressChecks, RIGOR_STRESS_V1.standard)
+  assert.equal(policyStamp(v2), 'Criteria v2 · abababab')
+})
+
 test('thresholds print as numbers with their scale, never as a verdict', () => {
   const policy = parseCheckPolicy(camelizeKeys(served))
   assert.equal(thresholdText('excess_after_costs', policy), '> 0 points')
@@ -228,7 +238,7 @@ test('thresholds print as numbers with their scale, never as a verdict', () => {
 
 test('the policy parser is tolerant: a bad policy is null, unknown ids and fields are dropped', () => {
   assert.equal(parseCheckPolicy(undefined), null)
-  assert.equal(parseCheckPolicy(camelizeKeys({ ...served, version: 2 })), null)
+  assert.equal(parseCheckPolicy(camelizeKeys({ ...served, version: 3 })), null)
   assert.equal(parseCheckPolicy(camelizeKeys({ ...served, sha256: 'short' })), null)
   assert.equal(parseCheckPolicy(camelizeKeys({ ...served, rigor: 'extreme' })), null)
   const loose = parseCheckPolicy(camelizeKeys({ ...served, stress_checks: [...served.stress_checks, 'placebo_shift'], thresholds: { ...served.thresholds, placebo_shift: 1, deflated_sharpe: 'x' }, extra: true }))

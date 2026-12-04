@@ -82,7 +82,7 @@ const isRigor = (v: unknown): v is Rigor => v === 'quick' || v === 'standard' ||
  * Keys reach here camelized, so threshold keys go back to the policy's own ids.
  */
 export function parseCheckPolicy(raw: unknown): CheckPolicy | null {
-  if (!isRecord(raw) || raw.version !== 1 || !isRigor(raw.rigor)) return null
+  if (!isRecord(raw) || (raw.version !== 1 && raw.version !== 2) || !isRigor(raw.rigor)) return null
   if (typeof raw.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(raw.sha256)) return null
   if (!Array.isArray(raw.claimChecks) || !Array.isArray(raw.stressChecks) || !isRecord(raw.thresholds)) return null
   const thresholds: Partial<Record<PolicyCheckId, number>> = {}
@@ -91,7 +91,7 @@ export function parseCheckPolicy(raw: unknown): CheckPolicy | null {
     if (id in CHECK_WORDS && finite(value)) thresholds[id as PolicyCheckId] = value
   }
   return {
-    version: 1,
+    version: raw.version,
     rigor: raw.rigor,
     claimChecks: raw.claimChecks.filter((id): id is ClaimCheckId => (CLAIM_CHECKS as readonly unknown[]).includes(id)),
     stressChecks: raw.stressChecks.filter((id): id is StressCheckId => (STRESS_CHECKS as readonly unknown[]).includes(id)),

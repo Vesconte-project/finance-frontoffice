@@ -1315,6 +1315,19 @@ test('a new block that does not fit becomes null with its reason; the results st
   assert.equal(part.setResults?.overfitProbability?.probability, 0.38)
 })
 
+test('the prediction checks of policy v2 (B2.12) are accepted, a calibration gap below its limit included', () => {
+  const skill = CHECK('skill_above_base_rate', 'claim', { value: 0.05, interval_90: [0.011, 0.089], basis: 'interval', scale: 'skill_score', reason: null, hurdle: 0.02, hurdle_source: 'best_of_n_by_chance', trials: 4 })
+  const calibrated = CHECK('calibrated', 'claim', { value: 0.021, interval_90: [0.012, 0.043], basis: 'interval', scale: 'probability_gap', comparison: 'lt', threshold: 0.05, hurdle: 0.05, reason: null })
+  const perFold = CHECK('skill_positive_per_fold', 'stress', { value: 0.75, scale: 'share_of_folds', comparison: 'gte', threshold: 0.75, hurdle: 0.75, sample_size: 8 })
+  const d = parseDetail(detailPayload({ stress: STRESS, check_families: { ...FAMILIES, policy: { ...FAMILIES.policy, version: 2 }, claim: FAMILY('claim', [skill, calibrated]), stress: FAMILY('stress', [perFold]) } }))
+  const f = d.checkFamilies!
+  assert.deepEqual(f.claim.checks.map((c) => [c.id, c.scale, c.comparison]), [['skill_above_base_rate', 'skill_score', 'gt'], ['calibrated', 'probability_gap', 'lt']])
+  assert.equal(f.stress.checks[0].id, 'skill_positive_per_fold')
+  // A prediction check under the wrong family still does not fit.
+  const wrong = parseDetail(detailPayload({ check_families: { ...FAMILIES, stress: FAMILY('stress', [CHECK('calibrated', 'stress', {})]) } }))
+  assert.equal(wrong.checkFamilies, null)
+})
+
 test('the claim cap of R5 D6 is accepted: picked_after_results, unclear on a point, the family flag', () => {
   const capped = CHECK('excess_after_costs', 'claim', { state: 'unclear', basis: 'point', why: 'picked_after_results' })
   const d = parseDetail(detailPayload({ stress: STRESS, check_families: { ...FAMILIES, claim: FAMILY('claim', [capped], { picked_after_results: true }), stress: FAMILY('stress', FAMILIES.stress.checks, { picked_after_results: null }) } }))

@@ -269,7 +269,8 @@ export type PolicyCheckId = ClaimCheckId | StressCheckId
  * `parseCheckPolicy` (`lib/model-lab/check-policy.ts`), which keeps known ids only.
  */
 export type CheckPolicy = Readonly<{
-  version: 1
+  /** 2 adds the prediction checks (B2.12); ids this site does not know are dropped by the parser. */
+  version: 1 | 2
   rigor: Rigor
   claimChecks: readonly ClaimCheckId[]
   stressChecks: readonly StressCheckId[]
@@ -698,13 +699,14 @@ export type StressBreakEven = Readonly<{ costBps: number | null; assumedCostBps:
 export type StressSubPeriod = Readonly<{ period: number; firstDate: string | null; lastDate: string | null; days: number | null; netReturn: number | null; benchmarkReturn: number | null; excessPoints: number | null; reason: StressReason | null }>
 export type StressBlock = Readonly<{ version: 1; scenarios: readonly StressScenario[]; breakEven: StressBreakEven; subPeriods: readonly StressSubPeriod[] }>
 
-export const CLAIM_CHECKS = ['excess_after_costs', 'sharpe_above_chance', 'deflated_sharpe'] as const
-export const STRESS_CHECKS = ['costs_x2', 'one_day_late', 'break_even_cost', 'each_sub_period', 'other_seeds_agree'] as const
+/** Policy v2 (finance-backend B2.12, ENG-346) adds the prediction checks: two claims and one stress check. */
+export const CLAIM_CHECKS = ['excess_after_costs', 'sharpe_above_chance', 'deflated_sharpe', 'skill_above_base_rate', 'calibrated'] as const
+export const STRESS_CHECKS = ['costs_x2', 'one_day_late', 'break_even_cost', 'each_sub_period', 'other_seeds_agree', 'skill_positive_per_fold'] as const
 export type FamilyCheckId = (typeof CLAIM_CHECKS)[number] | (typeof STRESS_CHECKS)[number]
 export type FamilyName = 'claim' | 'stress' | 'placebo'
 /** Holds, unclear (the interval straddles the hurdle), does not hold, or not evaluated with its reason (ia-and-checks §3.2). */
 export type FamilyCheckState = 'holds' | 'unclear' | 'does_not_hold' | 'not_evaluated'
-export const CHECK_SCALES = ['points', 'sharpe', 'probability', 'cost_multiple', 'periods', 'roc_auc'] as const
+export const CHECK_SCALES = ['points', 'sharpe', 'probability', 'cost_multiple', 'periods', 'roc_auc', 'skill_score', 'probability_gap', 'share_of_folds'] as const
 export type CheckScale = (typeof CHECK_SCALES)[number]
 export type FamilyCheck = Readonly<{
   id: FamilyCheckId
@@ -717,7 +719,8 @@ export type FamilyCheck = Readonly<{
   /** What the state was judged against: the threshold, or the best of N trials by chance when higher. */
   hurdle: number
   hurdleSource: 'threshold' | 'best_of_n_by_chance'
-  comparison: 'gt' | 'gte'
+  /** `lt`: the value must stay below the hurdle (B2.12 "Calibrated", a calibration gap). */
+  comparison: 'gt' | 'gte' | 'lt'
   scale: CheckScale
   basis: 'interval' | 'point' | 'range'
   sampleSize: number | null

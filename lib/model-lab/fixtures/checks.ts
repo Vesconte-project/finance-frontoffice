@@ -51,11 +51,13 @@ export function stressOf(results: TestResults, v: Variant): StressBlock {
   }
 }
 
-function judge(value: number, interval: readonly [number, number] | null, hurdle: number, comparison: 'gt' | 'gte'): FamilyCheckState {
-  const passes = (x: number) => (comparison === 'gt' ? x > hurdle : x >= hurdle)
+function judge(value: number, interval: readonly [number, number] | null, hurdle: number, comparison: FamilyCheck['comparison']): FamilyCheckState {
+  const passes = (x: number) => (comparison === 'gt' ? x > hurdle : comparison === 'lt' ? x < hurdle : x >= hurdle)
   if (!interval) return passes(value) ? 'holds' : 'does_not_hold'
-  if (passes(interval[0])) return 'holds'
-  if (!passes(interval[1])) return 'does_not_hold'
+  // Below a limit (`lt`), the far end of the interval is the high one.
+  const [near, far] = comparison === 'lt' ? [interval[1], interval[0]] : [interval[0], interval[1]]
+  if (passes(near)) return 'holds'
+  if (!passes(far)) return 'does_not_hold'
   return 'unclear'
 }
 
