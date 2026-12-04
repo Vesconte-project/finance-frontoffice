@@ -7,14 +7,17 @@
  *
  * The shapes follow the backend's /v1/atlas* routes (read by lib/atlas-model.ts)
  * in their two live forms: signed out (rule 7, ENG-232, FV-31: each zone's true
- * centre, its real outline less the rings that set apart fewer than three
- * companies, its density as banded squares, tie counts, named leaders, and no
- * company position) and free (the real map of the newest week). Both carry the
- * same geometry: outlines come from the companies' places the way the feature
- * store draws them (`atlas-geometry.mjs`), so they are irregular, with islands,
- * bays and a hole. Values are seeded, so the browser suite is deterministic.
+ * centre (none under three companies), its real outline less the rings that set
+ * apart fewer than three companies, its density as banded squares, tie counts,
+ * named leaders, and no company position) and free (the real map of the newest
+ * week, with `publicRings`: which of its rings the signed-out map shows). Both
+ * carry the same geometry: outlines come from the companies' places the way the
+ * feature store draws them (`atlas-geometry.mjs`), so they are irregular, with
+ * islands, bays and a hole; signed in, they also hold what the k-rule removes on
+ * production data (an island of one, a hole of one, a region of two). Values are
+ * seeded, so the browser suite is deterministic.
  */
-import { densityBand, densityCells, normal, publicContour, publicPlace, seeded, zoneContours } from './atlas-geometry.mjs'
+import { densityBand, densityCells, kAnonymousRings, normal, publicContour, publicPlace, seeded, zoneContours } from './atlas-geometry.mjs'
 
 export const AS_OF = '2026-10-16'
 const SIGNED_OUT = { tier: 'signedOut', maxLevel: 1, historyWeeks: 0, lines: false, bundleTies: false, truePositions: false, movement: false, pro: false }
@@ -31,6 +34,7 @@ const ZONE_FACTS = {
   'fx-zone-alpha': { labelSupport: 0.67, dominantSector: 'Fixture Technology', cohesion: 0.42, fidelity: 0.81 },
   'fx-zone-beta': { labelSupport: 0.5, dominantSector: 'Fixture Industrials', cohesion: 0.31, fidelity: 0.74 },
   'fx-zone-gamma': { labelSupport: 0.83, dominantSector: 'Fixture Energy', cohesion: 0.18, fidelity: 0.66 },
+  'fx-zone-pair': { labelSupport: 0.5, dominantSector: 'Fixture Utilities', cohesion: 0.25, fidelity: 0.7 },
 }
 function zoneFacts(zone) {
   const caps = MEMBERS.filter((member) => member.zoneId === zone.zoneId).map((member) => member.marketCap)
@@ -45,14 +49,18 @@ const VOLATILITY = [0.21, 0.28, 0.33, 0.41, 0.52, null]
 /** Map accuracy per member rank: well placed leaders, one stretched company per zone. */
 const FIDELITY = [0.9, 0.8, 0.7, 0.9, 0.3, 0.6]
 
-export const ZONES = [
+/** The three main zones: six named members each, and their other companies in shapes. */
+const MAIN_ZONES = [
   { zoneId: 'fx-zone-alpha', label: 'Fixture Alpha', x: -3, y: 1 },
   { zoneId: 'fx-zone-beta', label: 'Fixture Beta', x: 3, y: 1.5 },
   { zoneId: 'fx-zone-gamma', label: 'Fixture Gamma', x: 1.6, y: -2.5 },
 ]
+/** A zone of two companies: an outline signed in, none signed out (fewer than three), so it moves nothing. */
+const PAIR = { zoneId: 'fx-zone-pair', label: 'Fixture Pair', x: 0.19, y: 0 }
+export const ZONES = [...MAIN_ZONES, PAIR]
 
 /** Six named members per zone on a fixed ring; the first is the largest, levels follow the feature-store cuts. */
-const NAMED = ZONES.flatMap((zone, zoneIndex) => Array.from({ length: 6 }, (_, i) => {
+const NAMED = MAIN_ZONES.flatMap((zone, zoneIndex) => Array.from({ length: 6 }, (_, i) => {
   const angle = (i / 6) * Math.PI * 2
   return {
     symbol: `FX${'ABC'[zoneIndex]}${i + 1}`,
@@ -92,7 +100,7 @@ const SHAPES = {
 }
 
 const random = seeded(20261016)
-const OTHERS = ZONES.flatMap((zone, zoneIndex) => {
+const OTHERS = MAIN_ZONES.flatMap((zone, zoneIndex) => {
   const places = SHAPES[zone.zoneId].flatMap((shape) => Array.from({ length: shape.n }, (_, i) => {
     if (shape.arc) {
       const angle = (i / shape.n) * Math.PI * 2 + normal(random) * 0.05
@@ -114,15 +122,41 @@ const OTHERS = ZONES.flatMap((zone, zoneIndex) => {
   }))
 })
 
+/**
+ * What the k-rule changes on production data (FV-31), placed apart from everything else: one Beta company alone
+ * on a small island, one Gamma company alone in a small hole, and the two Pair companies. Signed in the outline
+ * has a ring around each; signed out the island is dropped, the hole filled and Pair has no outline.
+ */
+const ISLAND = { at: [5.8, 0.3], radius: 0.22 }
+const HOLE = { at: [1.1, -2.15], radius: 0.2 }
+const PAIR_RING = { at: [0.19, 0], radius: 0.32 }
+const EXTRA = [
+  { symbol: 'FXXB90', name: 'Fixture Beta Member 90', zoneId: 'fx-zone-beta', x: ISLAND.at[0], y: ISLAND.at[1], level: 3, importance: 0.04, marketCap: 3e9 },
+  { symbol: 'FXXC90', name: 'Fixture Gamma Member 90', zoneId: 'fx-zone-gamma', x: HOLE.at[0], y: HOLE.at[1], level: 3, importance: 0.04, marketCap: 2e9 },
+  { symbol: 'FXXP07', name: 'Fixture Pair Member 7', zoneId: PAIR.zoneId, x: 0.08, y: -0.06, level: 1, importance: 0.2, marketCap: 300e9 },
+  { symbol: 'FXXP08', name: 'Fixture Pair Member 8', zoneId: PAIR.zoneId, x: 0.3, y: 0.07, level: 2, importance: 0.12, marketCap: 200e9 },
+]
+
 /** Every company on the fixture map: the named six per zone first, then the rest. */
-export const MEMBERS = [...NAMED, ...OTHERS]
+export const MEMBERS = [...NAMED, ...OTHERS, ...EXTRA]
 
 /** A named member's rank in its zone (0–5); every other company ranks with the smallest. */
 const slot = (member) => (/^FX[ABC]\d$/.test(member.symbol) ? Number(member.symbol.slice(-1)) - 1 : 5)
 const named = (member) => /^FX[ABC]\d$/.test(member.symbol)
 
-/** Each zone's outline, drawn from its companies' places as the feature store draws it; the same for every reader. */
-export const CONTOURS = zoneContours(MEMBERS)
+const circle = ({ at: [cx, cy], radius }, points = 20) => Array.from({ length: points }, (_, i) => {
+  const angle = (i / points) * Math.PI * 2
+  return [Number((cx + Math.cos(angle) * radius).toFixed(3)), Number((cy + Math.sin(angle) * radius).toFixed(3))]
+})
+
+/**
+ * Each zone's outline as a signed-in reader gets it, drawn from the main companies' places as the feature store
+ * draws it, plus the small rings around the extra companies (the island first, so public indices skip ring 0).
+ */
+export const CONTOURS = zoneContours([...NAMED, ...OTHERS])
+CONTOURS['fx-zone-beta'].rings.unshift(circle(ISLAND))
+CONTOURS['fx-zone-gamma'].rings.push(circle(HOLE))
+CONTOURS[PAIR.zoneId] = { type: 'rings', coverage: 0.8, rings: [circle(PAIR_RING)] }
 
 const membersOf = (zoneId) => MEMBERS.filter((member) => member.zoneId === zoneId)
 const memberCount = (zoneId) => membersOf(zoneId).length
@@ -133,13 +167,21 @@ export function signedOutZone(zone) {
   const place = publicPlace(members.map((member) => [member.x, member.y]))
   const ranked = [...members].sort((a, b) => b.marketCap - a.marketCap || a.symbol.localeCompare(b.symbol))
   const shown = Math.max(2, Math.round(ranked.length * 0.26))
+  // under three companies the centre would be a company's place or a pair's midpoint: not served
+  const centred = place.points.length >= 3
   return {
     zoneId: zone.zoneId, label: zone.label, labelSource: 'industry', memberCount: members.length,
-    x: Number(place.centre[0].toFixed(3)), y: Number(place.centre[1].toFixed(3)),
+    x: centred ? Number(place.centre[0].toFixed(3)) : null, y: centred ? Number(place.centre[1].toFixed(3)) : null,
     contour: publicContour(CONTOURS[zone.zoneId], place.points),
     leaders: ranked.slice(0, Math.min(shown, 4)).map((member) => ({ symbol: member.symbol, name: member.name })),
     density: densityCells(place.points, place.spread).map(({ x, y, side, count }) => ({ x, y, side, ...densityBand(count) })),
   }
+}
+
+/** Signed in: which rings of the zone's outline the signed-out map shows (backend `public_rings`); none under three. */
+function publicRings(zoneId) {
+  const points = membersOf(zoneId).map((member) => [member.x, member.y])
+  return points.length >= 3 && CONTOURS[zoneId] ? kAnonymousRings(CONTOURS[zoneId].rings, points) : []
 }
 
 function inBox(member, bbox) {
@@ -181,6 +223,7 @@ export function atlasOverviewFixture({ signedIn, level, bbox }) {
       zoneId: zone.zoneId, label: zone.label, labelSource: 'industry', memberCount: memberCount(zone.zoneId),
       leaders: membersOf(zone.zoneId).slice(0, 4).map((member) => member.symbol),
       contour: CONTOURS[zone.zoneId],
+      publicRings: publicRings(zone.zoneId),
       ...zoneFacts(zone),
     })),
     nodes: nodes.map((member) => ({

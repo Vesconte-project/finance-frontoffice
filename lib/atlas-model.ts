@@ -39,10 +39,19 @@ export type AtlasZone = {
   zoneId: string
   label: string
   memberCount: number
-  /** Where the name sits, the same in every tier: the middle of the outline's largest ring; null without an outline. */
+  /**
+   * Where the name sits, the same in every tier: the middle of the largest public ring (`publicRings`). A region
+   * with no public ring (signed in only) is named at its own largest ring; null without an outline.
+   */
   x: number | null
   y: number | null
   contour: AtlasContour | null
+  /**
+   * Which of `contour.rings` every tier receives, in order: the signed-out outline (backend `publicRings`, FV-31).
+   * The map is laid out from these alone; the other rings, signed in only, are drawn on top and move nothing.
+   * Signed out every ring is public, and so is every ring from a backend that does not send the field.
+   */
+  publicRings: number[]
   /** Pro only: the same outline with large companies counting more (region size by market value). */
   contourByValue: AtlasContour | null
   /** Its largest companies: signed in by symbol, signed out with their names (and never a place). */
@@ -272,19 +281,52 @@ function parsePoint(value: unknown): AtlasPoint | null {
  * A ring needs three readable points; anything else (a circle included) is no outline at all.
  */
 export function parseContour(value: unknown): AtlasContour | null {
+  return readContour(value).contour
+}
+
+/** The outline, and for each ring kept the index it was sent at (a bare ring is ring 0). */
+function readContour(value: unknown): { contour: AtlasContour | null; sentAt: number[] } {
   const ringOf = (ring: unknown) => {
     const points = list(ring).map(parsePoint)
     return points.length >= 3 && points.every((point) => point !== null) ? (points as AtlasPoint[]) : null
   }
+  const none = { contour: null, sentAt: [] }
   if (Array.isArray(value)) {
     const ring = ringOf(value)
-    return ring ? { type: 'rings', coverage: 0.8, rings: [ring] } : null
+    return ring ? { contour: { type: 'rings', coverage: 0.8, rings: [ring] }, sentAt: [0] } : none
   }
   const raw = record(value)
-  if (!raw || raw.type !== 'rings') return null
-  const rings = list(raw.rings).map(ringOf).filter((ring): ring is AtlasPoint[] => ring !== null)
+  if (!raw || raw.type !== 'rings') return none
+  const rings: AtlasPoint[][] = []
+  const sentAt: number[] = []
+  list(raw.rings).forEach((entry, index) => {
+    const ring = ringOf(entry)
+    if (ring) {
+      rings.push(ring)
+      sentAt.push(index)
+    }
+  })
   const coverage = unit(raw.coverage)
-  return rings.length ? { type: 'rings', coverage: coverage !== null && coverage > 0 ? coverage : 0.8, rings } : null
+  return rings.length ? { contour: { type: 'rings', coverage: coverage !== null && coverage > 0 ? coverage : 0.8, rings }, sentAt } : none
+}
+
+/**
+ * Which rings of the outline as read are public: those the backend lists by their sent index in `publicRings`.
+ * Signed out, or with no list at all (an older backend), every ring is.
+ */
+function readPublicRings(value: unknown, sentAt: readonly number[], signedOut: boolean): number[] {
+  const every = sentAt.map((_, index) => index)
+  if (signedOut || !Array.isArray(value)) return every
+  const listed = new Set(value.filter((entry): entry is number => Number.isInteger(entry)))
+  return every.filter((index) => listed.has(sentAt[index]))
+}
+
+/** A region's public outline: its rings every tier receives (`publicRings`); null when it has none. */
+export function publicContour(zone: Pick<AtlasZone, 'contour' | 'publicRings'>): AtlasContour | null {
+  const { contour, publicRings } = zone
+  if (!contour) return null
+  const rings = publicRings.map((index) => contour.rings[index]).filter((ring): ring is AtlasPoint[] => ring !== undefined)
+  return rings.length ? { ...contour, rings } : null
 }
 
 /** Signed area of a ring (shoelace); its absolute value ranks rings by size. */
@@ -313,11 +355,12 @@ function parseZone(value: unknown, signedOut = false): AtlasZone | null {
   const raw = record(value)
   const zoneId = text(raw?.zoneId)
   if (!raw || !zoneId) return null
-  const contour = parseContour(raw.contour)
-  // One anchor for every tier: the middle of the outline's largest ring, which signed-out and signed-in readers
-  // both receive. A centre the backend sends is not used, so a name never moves between tiers (FV-31);
-  // a region with no outline has no anchor in any tier.
-  const anchor = contourAnchor(contour)
+  const { contour, sentAt } = readContour(raw.contour)
+  const publicRings = readPublicRings(raw.publicRings, sentAt, signedOut)
+  // One anchor for every tier: the middle of the largest public ring, which signed-out and signed-in readers
+  // both receive. A centre the backend sends is not used, so a name never moves between tiers (FV-31). A region
+  // with no public ring is on the signed-in map only: it is named at its own largest ring, and moves nothing.
+  const anchor = contourAnchor(publicContour({ contour, publicRings })) ?? contourAnchor(contour)
   return {
     zoneId,
     label: text(raw.label) ?? 'Unlabelled',
@@ -325,6 +368,7 @@ function parseZone(value: unknown, signedOut = false): AtlasZone | null {
     x: anchor ? anchor[0] : null,
     y: anchor ? anchor[1] : null,
     contour,
+    publicRings,
     contourByValue: parseContour(raw.contourByValue),
     leaders: leaderRefs(raw.leaders),
     ...zoneFacts(raw),

@@ -13,6 +13,7 @@ import {
   parseMarketCorrelation,
   parseOverview,
   parseZonePanel,
+  publicContour,
   sizeSteps,
   type AtlasPoint,
 } from '../lib/atlas-model'
@@ -103,6 +104,36 @@ test('an outline is rings or one bare ring; a circle or a ring of fewer than thr
   assert.equal(short.contour, null)
   // a zone with too few placed companies has no centre and no outline: listed, never drawn
   assert.deepEqual([nothing.x, nothing.y, nothing.contour], [null, null, null])
+})
+
+test('public rings: signed in by their sent index, past an unreadable ring; every ring signed out or from an older backend', () => {
+  const big = square(0, 0, 4)
+  const island = square(10, 0, 0.5)
+  const hole = square(1, 1, 0.5)
+  const outline = { type: 'rings', coverage: 0.8, rings: [[[0, 0], [1, 1]], island, big, hole] }
+  const free = (zones: unknown[]) => parseOverview({ asOf: '2026-10-16', access: freeAccess, level: 1, nodes: [], zones })
+  const signedIn = free([
+    { zoneId: 'kept', label: 'Kept', memberCount: 30, contour: outline, publicRings: [2, 9, 'x', 1.5] },
+    { zoneId: 'older', label: 'Older', memberCount: 30, contour: outline },
+    { zoneId: 'only', label: 'Only', memberCount: 2, contour: { type: 'rings', coverage: 0.8, rings: [island] }, publicRings: [] },
+  ])
+  assert.ok(signedIn)
+  const [kept, older, only] = signedIn.zones
+  // the unreadable ring 0 is not read: sent ring 2 is ring 1 as read; unknown or malformed indices are ignored
+  assert.deepEqual(kept.contour?.rings, [island, big, hole])
+  assert.deepEqual(kept.publicRings, [1])
+  assert.deepEqual(publicContour(kept)?.rings, [big])
+  // the name sits on the largest public ring
+  assert.deepEqual([kept.x, kept.y], [0, 0])
+  // an older backend sends no list: every ring is public
+  assert.deepEqual(older.publicRings, [0, 1, 2])
+  // a region with no public ring is drawn signed in, named at its own largest ring, and has no public outline
+  assert.deepEqual(only.publicRings, [])
+  assert.equal(publicContour(only), null)
+  assert.deepEqual([only.x, only.y], [10, 0])
+  // signed out every ring is public, whatever list arrives
+  const out = parseOverview({ ...signedOut, access: signedOutAccess, zones: [{ zoneId: 'a', label: 'A', memberCount: 30, contour: outline, publicRings: [] }] })
+  assert.deepEqual(out?.zones[0].publicRings, [0, 1, 2])
 })
 
 test('the signed-in atlas carries rings, lines and ties, and sizes companies without a value by importance', () => {
@@ -356,7 +387,7 @@ test('the map fits in the space the controls leave free', () => {
 test('the ground sinks under the regions, from their outlines and counts alone, and stays flat without any', () => {
   const square = (cx: number, cy: number, r: number): AtlasPoint[] => [[cx - r, cy - r], [cx + r, cy - r], [cx + r, cy + r], [cx - r, cy + r]]
   const region = (zoneId: string, memberCount: number, rings: AtlasPoint[][] | null) =>
-    ({ zoneId, label: zoneId, memberCount, x: null, y: null, contour: rings ? { type: 'rings' as const, coverage: 0.8, rings } : null, contourByValue: null, leaders: [], labelSource: null, labelSupport: null, dominantSector: null, totalMarketCap: null, cohesion: null, fidelity: null, density: [] })
+    ({ zoneId, label: zoneId, memberCount, x: null, y: null, contour: rings ? { type: 'rings' as const, coverage: 0.8, rings } : null, publicRings: (rings ?? []).map((_, index) => index), contourByValue: null, leaders: [], labelSource: null, labelSupport: null, dominantSector: null, totalMarketCap: null, cohesion: null, fidelity: null, density: [] })
   const bounds = { x0: -10, y0: -10, x1: 10, y1: 10 }
   assert.equal(buildSheet(zoneWells([region('none', 5, null)]), bounds), null)
   assert.equal(groundAt(null, 0, 0), 0)
@@ -598,23 +629,40 @@ test('one map in every tier: signed out and free project the same outlines, hole
   // the fixture backend's own answers (e2e/fixtures/market-atlas.mjs), which the browser specs use too
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const fixtures = require('../../e2e/fixtures/market-atlas.mjs') as { atlasOverviewFixture: (options: { signedIn: boolean; level: number; bbox: null }) => unknown }
+  const raw = fixtures.atlasOverviewFixture({ signedIn: true, level: 1, bbox: null }) as { zones: Array<Record<string, unknown>> }
   const signedOutAtlas = parseOverview(fixtures.atlasOverviewFixture({ signedIn: false, level: 1, bbox: null }))
-  const freeAtlas = parseOverview(fixtures.atlasOverviewFixture({ signedIn: true, level: 1, bbox: null }))
-  assert.ok(signedOutAtlas && freeAtlas)
+  const freeAtlas = parseOverview(raw)
+  // the same answer from a reader that ignores `publicRings` (as before it was sent): every signed-in ring lays out
+  const ignoringAtlas = parseOverview({ ...raw, zones: raw.zones.map((zone) => ({ ...zone, publicRings: undefined })) })
+  assert.ok(signedOutAtlas && freeAtlas && ignoringAtlas)
   assert.equal(signedOutAtlas.nodes.length, 0)
   assert.ok(freeAtlas.nodes.length > 0)
-  const furthest = (a: ReturnType<typeof regionScreenGeometry>, b: ReturnType<typeof regionScreenGeometry>) => {
-    assert.deepEqual(a.map((zone) => zone.zoneId), b.map((zone) => zone.zoneId))
+  // the fixture holds what the k-rule changes on production data: signed in, Beta has an island of one, Gamma a
+  // hole of one and Pair (two companies) an outline, which the signed-out map drops, fills and leaves out
+  const zone = (atlas: typeof freeAtlas, zoneId: string) => atlas.zones.find((item) => item.zoneId === zoneId)
+  assert.deepEqual(['fx-zone-beta', 'fx-zone-gamma', 'fx-zone-pair'].map((id) => [zone(freeAtlas, id)?.contour?.rings.length, zone(freeAtlas, id)?.publicRings.length, zone(signedOutAtlas, id)?.contour?.rings.length ?? 0]), [[3, 2, 2], [3, 2, 2], [1, 0, 0]])
+  assert.deepEqual(zone(freeAtlas, 'fx-zone-beta')?.publicRings, [1, 2])
+  // The public rings and names of `b` (picked by `pick`'s indices) against those of the signed-out map `a`; a
+  // region with no public ring has no name signed out, and is named, drawn on top, signed in.
+  type Geometry = ReturnType<typeof regionScreenGeometry>
+  const furthest = (a: Geometry, b: Geometry, pick: Geometry = b) => {
+    assert.deepEqual(a.map((item) => item.zoneId), b.map((item) => item.zoneId))
     let worst = 0
-    a.forEach((zone, z) => {
-      const other = b[z]
-      assert.equal(zone.rings.length, other.rings.length, `${zone.zoneId} rings`)
-      zone.rings.forEach((ring, r) => {
-        assert.equal(ring.length, other.rings[r].length, `${zone.zoneId} ring ${r}`)
-        ring.forEach(([x, y], i) => { worst = Math.max(worst, Math.hypot(x - other.rings[r][i][0], y - other.rings[r][i][1])) })
+    a.forEach((item, z) => {
+      const other = pick[z].publicRings.map((index) => b[z].rings[index])
+      assert.deepEqual(item.publicRings, item.rings.map((_, index) => index), `${item.zoneId}: signed out every ring is public`)
+      assert.equal(item.rings.length, other.length, `${item.zoneId} public rings`)
+      item.rings.forEach((ring, r) => {
+        assert.equal(ring.length, other[r].length, `${item.zoneId} ring ${r}`)
+        ring.forEach(([x, y], i) => { worst = Math.max(worst, Math.hypot(x - other[r][i][0], y - other[r][i][1])) })
       })
-      assert.equal(zone.label === null, other.label === null)
-      if (zone.label && other.label) worst = Math.max(worst, Math.hypot(zone.label[0] - other.label[0], zone.label[1] - other.label[1]))
+      if (!other.length) {
+        assert.equal(item.label, null, `${item.zoneId}: no name signed out without an outline`)
+        assert.ok(b[z].label && b[z].rings.length, `${item.zoneId}: drawn and named signed in`)
+        return
+      }
+      assert.ok(item.label && b[z].label, `${item.zoneId} named in both`)
+      worst = Math.max(worst, Math.hypot(item.label[0] - b[z].label[0], item.label[1] - b[z].label[1]))
     })
     return worst
   }
@@ -622,8 +670,11 @@ test('one map in every tier: signed out and free project the same outlines, hole
     const insets = { top: 72, right: 16, bottom: 120, left: 16 }
     const out = regionScreenGeometry(signedOutAtlas, viewport, insets)
     const free = regionScreenGeometry(freeAtlas, viewport, insets)
-    assert.ok(out.every((zone) => zone.label !== null && zone.rings.length > 0))
+    assert.ok(out.every((item) => item.zoneId === 'fx-zone-pair' || (item.label !== null && item.rings.length > 0)))
     assert.ok(furthest(out, free) < 0.01, `identical at ${viewport.width}`)
+    // positive control: a reader that lays out every signed-in ring (ignoring `publicRings`) moves the map
+    const ignoring = regionScreenGeometry(ignoringAtlas, viewport, insets)
+    assert.ok(furthest(out, ignoring, free) > 1, `ignoring publicRings differs at ${viewport.width}`)
     // positive control: an outline a hair off in one tier is caught
     const nudged = { ...freeAtlas, zones: freeAtlas.zones.map((zone, index) => (index === 1 && zone.contour ? { ...zone, contour: { ...zone.contour, rings: zone.contour.rings.map((ring) => ring.map(([x, y]): AtlasPoint => [x + 0.05, y])) } } : zone)) }
     assert.ok(furthest(out, regionScreenGeometry(nudged, viewport, insets)) > 1, `a moved outline differs at ${viewport.width}`)

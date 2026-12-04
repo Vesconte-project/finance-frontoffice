@@ -1,19 +1,19 @@
 /**
- * A week with 40 regions, as a real week has: three fixture regions plus 37 smaller ones in a ring around
+ * A week with 40 regions, as a real week has: the fixture regions plus smaller ones in a ring around
  * them, sized on a long tail. Served when the fixture backend runs with `E2E_STUB_REGIONS=40`, so the region
  * strip is tested at real counts (`e2e/market-atlas-strip.spec.ts`). Fixture data only.
  */
-import { densityBand, densityCells, normal, publicContour, publicPlace, seeded, zoneContours } from './atlas-geometry.mjs'
+import { densityBand, densityCells, kAnonymousRings, normal, publicContour, publicPlace, seeded, zoneContours } from './atlas-geometry.mjs'
 
 const GREEK = ['Delta', 'Epsilon', 'Zeta', 'Eta', 'Theta', 'Iota', 'Kappa', 'Lambda', 'Mu', 'Nu', 'Xi', 'Omicron', 'Pi', 'Rho', 'Sigma', 'Tau', 'Upsilon', 'Phi', 'Chi', 'Psi', 'Omega']
 
 function build(count) {
   const random = seeded(40)
-  const extra = Array.from({ length: count - 3 }, (_, index) => {
+  const extra = Array.from({ length: count }, (_, index) => {
     const name = index < GREEK.length ? GREEK[index] : `${GREEK[index - GREEK.length]} Two`
     // a long tail: 48 companies down to 3
     const members = Math.max(3, Math.round(48 / (1 + index * 0.35)))
-    const angle = (index / (count - 3)) * Math.PI * 2
+    const angle = (index / count) * Math.PI * 2
     const radius = 8 + (index % 3) * 1.6
     return { zoneId: `fx-zone-${name.toLowerCase().replace(/ /g, '-')}`, label: `Fixture ${name}`, x: Math.cos(angle) * radius, y: Math.sin(angle) * radius * 0.7, members, index }
   })
@@ -29,7 +29,7 @@ function build(count) {
     return {
       signedIn: {
         zoneId: zone.zoneId, label: zone.label, labelSource: 'industry', memberCount: zone.members, leaders: [],
-        contour: contours[zone.zoneId], labelSupport: 0.5, dominantSector: null,
+        contour: contours[zone.zoneId], publicRings: kAnonymousRings(contours[zone.zoneId]?.rings ?? [], own), labelSupport: 0.5, dominantSector: null,
         totalMarketCap: Math.round(zone.members * (2 + (zone.index % 5)) * 1e9), cohesion: Number((0.12 + ((zone.index * 7) % 30) / 100).toFixed(2)), fidelity: 0.7,
       },
       signedOut: {
@@ -47,7 +47,7 @@ let cached = null
 /** The overview with its regions brought to `count`; any other body is returned as it is. */
 export function withManyRegions(body, count) {
   if (!body || !Array.isArray(body.zones) || count <= body.zones.length) return body
-  cached ??= build(count)
+  cached ??= build(count - body.zones.length)
   const signedIn = body.access?.tier !== 'signedOut'
   return {
     ...body,

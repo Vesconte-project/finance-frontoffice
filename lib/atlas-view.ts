@@ -3,6 +3,7 @@
  * hit testing, zone colours, the ground's wells, the bundles between regions,
  * search and the "Most connected" list. No DOM, so it is unit-tested directly.
  */
+import { publicContour } from './atlas-model'
 import type { AtlasBundle, AtlasContour, AtlasMarketCorrelation, AtlasNode, AtlasOverview, AtlasPoint, AtlasZone } from './atlas-model'
 
 export type Bounds = { x0: number; y0: number; x1: number; y1: number }
@@ -29,8 +30,9 @@ function contourPoints(contour: AtlasContour | null): AtlasPoint[] {
 /** Everything drawn: companies, zone outlines and labels. */
 export function atlasBounds(atlas: Pick<AtlasOverview, 'nodes' | 'zones'>): Bounds {
   let bounds: Bounds = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }
-  // the regions' outlines alone, which every reader receives, so the map fits the same in every tier
-  for (const zone of atlas.zones) for (const [x, y] of contourPoints(zone.contour)) bounds = extend(bounds, x, y)
+  // the regions' public outlines alone, which every reader receives, so the map fits the same in every tier;
+  // a ring or a region a signed-in reader alone gets is drawn on top and never moves the fit (FV-31)
+  for (const zone of atlas.zones) for (const [x, y] of contourPoints(publicContour(zone))) bounds = extend(bounds, x, y)
   // with no outline at all, the companies (signed in) and the regions' centres
   if (!Number.isFinite(bounds.x0)) {
     for (const node of atlas.nodes) bounds = extend(bounds, node.x, node.y)
@@ -216,11 +218,15 @@ export type Well = { x: number; y: number; mass: number; width: number }
 export const WELL_DEPTH = 0.055
 const SHEET_COLUMNS = 160
 
-/** One well per outer ring of each region's outline, heavier with more companies; a hole adds none. */
+/**
+ * One well per outer ring of each region's public outline, heavier with more companies; a hole adds none. The
+ * rings a signed-in reader alone gets, and a region with no public ring, add none, so the ground is the same
+ * in every tier (FV-31).
+ */
 export function zoneWells(zones: readonly AtlasZone[]): Well[] {
   const wells: Well[] = []
   for (const zone of zones) {
-    const rings = zone.contour?.rings ?? []
+    const rings = publicContour(zone)?.rings ?? []
     const outer = rings.filter((ring, index) => {
       if (ring.length < 3) return false
       const [cx, cy] = vertexCentre(ring)
@@ -401,11 +407,12 @@ export function correlationSentence(value: AtlasMarketCorrelation | null): strin
 
 /**
  * Where a map's regions land on screen at rest: each outline ring and each name, projected on the ground at
- * the fitted, tilted camera, exactly as the canvas draws them. Built from the outlines and counts every tier
- * receives, so a signed-out reader and a signed-in one get the same answer (FV-31); `tests/atlas.test.ts`
- * holds that against the fixture backend's tiers.
+ * the fitted, tilted camera, exactly as the canvas draws them, with which rings are public. Laid out from the
+ * public outlines and counts every tier receives, so a signed-out reader and a signed-in one get the same public
+ * rings and names (FV-31); the rings and regions a signed-in reader alone gets are projected on that same
+ * ground. `tests/atlas.test.ts` holds that against the fixture backend's tiers.
  */
-export function regionScreenGeometry(atlas: Pick<AtlasOverview, 'nodes' | 'zones'>, viewport: Viewport, insets: Insets = NO_INSETS): Array<{ zoneId: string; rings: AtlasPoint[][]; label: AtlasPoint | null }> {
+export function regionScreenGeometry(atlas: Pick<AtlasOverview, 'nodes' | 'zones'>, viewport: Viewport, insets: Insets = NO_INSETS): Array<{ zoneId: string; rings: AtlasPoint[][]; publicRings: number[]; label: AtlasPoint | null }> {
   const bounds = atlasBounds(atlas)
   const camera = fitCamera(bounds, viewport, RELIEF_PITCH, insets)
   const sheet = buildSheet(zoneWells(atlas.zones), bounds)
@@ -413,6 +420,7 @@ export function regionScreenGeometry(atlas: Pick<AtlasOverview, 'nodes' | 'zones
   return atlas.zones.map((zone) => ({
     zoneId: zone.zoneId,
     rings: (zone.contour?.rings ?? []).map((ring) => ring.map(([x, y]) => at(x, y))),
+    publicRings: [...zone.publicRings],
     label: zone.x !== null && zone.y !== null ? at(zone.x, zone.y) : null,
   }))
 }

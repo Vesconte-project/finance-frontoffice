@@ -64,7 +64,7 @@ for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1024, 768],
     await page.getByRole('button', { name: 'This map', exact: true }).click()
     const info = page.getByRole('region', { name: 'This map' })
     await expect(info).toContainText('Week of')
-    await expect(info.getByText('156', { exact: true })).toBeVisible()
+    await expect(info.getByText('160', { exact: true })).toBeVisible()
     await expect(info).toContainText('Average correlation')
     if (compact) {
       // a bottom sheet over a dimmed map, the full width of a phone
@@ -176,11 +176,12 @@ for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1024, 768],
     // The region strip: every region in one bar, no list and no scroll inside; names inside the segments that hold them
     const strip = regionStrip(page)
     const segments = strip.getByRole('button')
-    await expect(segments).toHaveCount(3)
+    await expect(segments).toHaveCount(4)
     await expect(segments.first()).toHaveAccessibleName(/^Fixture Alpha, \d+ companies$/)
     expect(await strip.evaluate((bar) => bar.scrollWidth <= bar.clientWidth && bar.scrollHeight <= bar.clientHeight)).toBe(true)
     if (width < 640) expect(stripBox!.height).toBeGreaterThanOrEqual(44)
-    const labelled = await strip.locator('[data-fit="full"], [data-fit="name"]').count()
+    // region names only: a region too small for 24 px (Fixture Pair, two companies) is merged into a "+N" that says its count
+    const labelled = await strip.locator('[data-kind="zone"]:is([data-fit="full"], [data-fit="name"])').count()
     if (width < 480) expect(labelled).toBe(0)
     else if (width < 832) expect(labelled).toBeLessThanOrEqual(6)
     else expect(labelled).toBeGreaterThan(0)
@@ -309,11 +310,11 @@ test('the strip and the strongest links open regions, and the panels read every 
   // one order, the one the map draws with: no sort or filter to choose
   await expect(page.getByRole('combobox', { name: /sort/i })).toHaveCount(0)
   const regions = strip.getByRole('button')
-  await expect(regions).toHaveCount(3)
+  await expect(regions).toHaveCount(4)
   await expect(regions.first()).toHaveAccessibleName(/^Fixture Alpha,/)
   // pointing at a segment names it above the strip; leaving rests it
   const reading = page.locator('[data-atlas-strip] p')
-  await expect(reading).toHaveText('3 regions · by companies')
+  await expect(reading).toHaveText('4 regions · by companies')
   await regions.nth(1).hover()
   await expect(reading).toHaveText(/^Fixture Beta · \d+$/i)
   await page.mouse.move(700, 300)
@@ -389,7 +390,7 @@ for (const width of [375, 1440]) {
 
     // moves together: gamma (0.18) drops to last, and the line says what the widths are
     await control.getByRole('radio', { name: 'Moves together' }).click()
-    await expect(reading).toHaveText('3 regions · by moves together')
+    await expect(reading).toHaveText('4 regions · by moves together')
     await expect(regionStrip(page)).toHaveAccessibleName('Regions, sized by moves together')
     await expect(regions.first()).toHaveAccessibleName(/^Fixture Alpha, moves together 0\.42, 70 companies$/)
     await expect(regions.last()).toHaveAccessibleName(/^Fixture Gamma,/)
@@ -399,7 +400,7 @@ for (const width of [375, 1440]) {
 
     // value: the line above shows each region's value
     await control.getByRole('radio', { name: 'Value' }).click()
-    await expect(reading).toHaveText('3 regions · by market value')
+    await expect(reading).toHaveText('4 regions · by market value')
     await regions.first().focus()
     await expect(reading).toHaveText(/^Fixture Alpha · \$[\d.]+[TB]$/i)
 
