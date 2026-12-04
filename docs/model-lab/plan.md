@@ -176,6 +176,19 @@ The composer (#167), the panels on fixtures (#168) and the polish round (#169) a
 | B4.5 | Delisting dates and terminal returns: scope the source (research first) | data-ops | S, then L | — |
 | F4.1 | Block 5 complete, block 7 complete, the signal-test page variant | frontoffice | L (two units) | B4.1–B4.3 |
 
+**Status on 2026-12-04** (merged is not installed; the install order is in [ENG-338](https://linear.app/financestocks/issue/ENG-338)):
+
+| Id | Status |
+|---|---|
+| B4.1 | **Done in code, not installed.** ml-lab #21 (`31924c5`) adds the placebo suite: permutation, shuffled labels, label shift, input delay and a planted future input. Its null shuffles synchronized date blocks of max(block, 3 × horizon). ml-lab #25 (`800eb6f`) gives the run's robustness MCPT the same null. With no signal, about 6–7% of frames pass at h ≥ 10, against 13–45% before. Orchestrator #46 (`e2d3557`) admits the suite on thorough drafts. finance-backend #152 (`fc3cbe3`) serves it as `leakage_audit`, behind `PLACEBO_SUITE_ENABLED` (off) |
+| B4.2 | **Done in code, not installed.** finance-backend #149 (`66c5bb3`) serves the timing per input and the rows per filter. ml-lab #24 (`4d4b810`) records the rows lost to the label and to the lag. Serving those new steps is a backend follow-up |
+| B4.3 | **Done in code, flag off.** The engine is ml-lab #20 (`0023583`) and #23 (`6b2f9a4`). Orchestrator #48 (`f355741`) holds the signal-test job and its pinned template. finance-backend #150 (`4de2834`), #157 (`62ffa1c`) and #161 (`5307e5b`) add the draft, the compiler, the price, the settlement and the served results. `SIGNAL_TEST_ENABLED` stays off. Before it is turned on: the signal template in the worker (Francisco, finance-infra #249), the founder's OK, and the follow-ups listed in ENG-339 |
+| B4.4 | **Done in code, not installed.** ml-lab #22 (`37c129b`) and orchestrator #47 (`c9cf010`) add the seed variance. finance-backend #151 (`b13e1af`) and #154 (`ab18b55`) serve the named episodes and the seed variance |
+| B4.5 | **Paused** by the founder |
+| F4.1 | **Done, in production.** finance-frontoffice #178 (`7506d90`) completes blocks 5 and 7. They show what the installed backend serves and mark the rest as absent. #182 (`9648d56`) adds the signal-test page, which no run reaches until `SIGNAL_TEST_ENABLED` is on. Before that flag is turned on, the IC chart's axis must line up at 320–390 px |
+
+Worker runtime: finance-infra main already binds ml-lab `670b2da`, which carries B4.1 #21, B4.2 #24, B4.3 #23 and B4.4 #22. The rest is orchestrator #50 (`e8229df`, pin ml-lab `800eb6f`, for #25), bound by finance-infra #268. Installing #268 is the server agent's step, with Francisco's merge.
+
 **Record now.** Known-at and used-at per input; null distributions with their seeds.
 **Exit criteria.** A deliberately leaky feature in dev turns a guard to "does not hold" and blocks Keep. A signal test on three tickers shows a staircase and reads "9 checks do not apply: no model was trained, no positions were simulated".
 
