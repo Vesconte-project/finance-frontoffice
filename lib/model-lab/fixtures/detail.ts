@@ -37,8 +37,11 @@ const MAX_EPISODES = 10
 const FEATURES = ['momentum_20d', 'volatility_20d', 'return_5d', 'volume_ratio', 'rsi_14', 'distance_52w_high']
 const CONTEXT = ['spy_trend_200d']
 
-/** What the bundle holds: v1, v2 (the optional engine exports), or v2 with the leakage audit of a thorough run. */
-export type DetailFixture = 'v1' | 'v2' | 'audit'
+/**
+ * What the bundle holds: v1, v2 (the optional engine exports), or v2 with the leakage audit of a thorough run.
+ * `no-lag` is v1 whose config recorded no feature lag, so no input has a used or traded session (finance-backend `app/model_lab_timing.py`).
+ */
+export type DetailFixture = 'v1' | 'v2' | 'audit' | 'no-lag'
 const OPTIONAL = ['folds', 'foldMetrics', 'importance', 'trainingRows', 'costGrid', 'signalActions'] as const
 
 function periodReturns(dates: readonly string[], equity: readonly number[], width: number) {
@@ -181,24 +184,31 @@ function v2Members(dates: readonly string[], seed: number, netTotal: number) {
  * config (#149, `app/model_lab_timing.py`), `rows_by_filter` from bundle v2's training
  * rows (#149), `leakage_audit` only for a thorough run with the placebo suite (#152).
  */
-function timingOf(exec: ExecutionMode | null): DetailTiming {
-  const lag = 1
-  const traded = exec === 'next_open' || exec === 'next_close' ? lag + 1 : lag
+function timingOf(exec: ExecutionMode | null, lagRecorded = true): DetailTiming {
+  const lag = lagRecorded ? 1 : null
+  const traded = lag === null ? null : exec === 'next_open' || exec === 'next_close' ? lag + 1 : lag
   const tradedAt = exec === 'next_open' ? ('open' as const) : ('close' as const)
+  // Without a recorded lag the backend places neither used nor traded: both null, `not_recorded`.
+  const missing: Record<string, string> = { published: 'availability_not_exported', ...(lag === null ? { used: 'not_recorded' } : {}), ...(lag === null || !exec ? { traded: 'not_recorded' } : {}) }
   const input = (name: string, role: TimingRole) => ({
     name,
     role,
     measured: { session: 0, at: 'close' as const, source: 'row_session_convention' },
     published: null,
-    used: { session: lag, at: 'decision' as const, source: 'ml_lab.timing.feature_lag_days' },
-    traded: exec ? { session: traded, at: tradedAt, source: 'backtest.timing.execution_mode' } : null,
-    unavailable: (exec ? { published: 'availability_not_exported' } : { published: 'availability_not_exported', traded: 'not_recorded' }) as Record<string, string>,
+    used: lag === null ? null : { session: lag, at: 'decision' as const, source: 'ml_lab.timing.feature_lag_days' },
+    traded: exec && traded !== null ? { session: traded, at: tradedAt, source: 'backtest.timing.execution_mode' } : null,
+    unavailable: { ...missing },
   })
+  const unrecorded: Record<string, string> = {
+    ...(lag === null ? { featureLagSessions: 'not_recorded' } : {}),
+    ...(exec ? {} : { executionMode: 'not_recorded' }),
+    ...(lag === null || !exec ? { signalToReturnLagSessions: 'not_recorded' } : {}),
+  }
   return {
     version: 1,
     featureLagSessions: lag,
     executionMode: exec,
-    signalToReturnLagSessions: exec ? traded - lag : null,
+    signalToReturnLagSessions: exec && traded !== null && lag !== null ? traded - lag : null,
     labelHorizonSessions: 10,
     decisionTimePolicy: 'observation_timestamp',
     decisionTimezone: 'America/New_York',
@@ -206,7 +216,7 @@ function timingOf(exec: ExecutionMode | null): DetailTiming {
     failClosedMissingTimestamp: true,
     inputs: [...FEATURES.map((f) => input(f, 'feature')), ...CONTEXT.map((f) => input(f, 'context'))],
     sources: { featureLagSessions: 'ml_lab.timing.feature_lag_days', executionMode: 'backtest.timing.execution_mode' },
-    unavailable: exec ? {} : { executionMode: 'not_recorded', signalToReturnLagSessions: 'not_recorded' },
+    unavailable: unrecorded,
   }
 }
 
@@ -328,9 +338,9 @@ export function variantDetailOf(results: TestResults, v: Variant, opts: { bundle
   const dates = v.dates ?? results.dates
   const net = v.series
   const unavailable: Record<string, string> = {}
-  const v2 = opts.bundle !== 'v1'
+  const v2 = opts.bundle === 'v2' || opts.bundle === 'audit'
   const exec = EXECUTION_MODES.find((mode) => mode === v.values.exec) ?? null
-  const timing = timingOf(exec)
+  const timing = timingOf(exec, opts.bundle !== 'no-lag')
   const noV2 = Object.fromEntries(OPTIONAL.map((k) => [k, null])) as Record<(typeof OPTIONAL)[number], null>
   if (!net || !dates) {
     const reason = v.unavailable.series ?? 'daily_series_not_exported'

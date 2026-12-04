@@ -81,7 +81,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
                 <span className="text-content-primary">{r.dimensions.map((d) => `${d.label} (${d.values.length})`).join(' × ')}</span>
               </>
             ) : (
-              <span>{set ? 'Set of variants' : `Single ${RUN.one}`}</span>
+              <span>{set ? 'Set of variants' : single?.envelope?.kind === 'signal_test' ? 'Signal test · no model, no positions' : `Single ${RUN.one}`}</span>
             )}
             {set && r.status !== 'expired' ? <span data-return-basis="">· {basisLabel(r.variants[0]?.returnBasis)}</span> : null}
             {picked ? (

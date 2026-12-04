@@ -354,7 +354,8 @@ export type Variant = Readonly<{
   costDragPoints?: number | null
   /** What `netReturn`, `series` and the benchmark are made of; absent means price return. */
   returnBasis?: ReturnBasis
-  matchesLabelBasis?: boolean
+  /** Null on a signal test, which trains no label (`unavailable.matchesLabelBasis`). */
+  matchesLabelBasis?: boolean | null
   /** What the run was and the durable receipt (finance-backend #145). Absent from older backends; null with `unavailable.envelope`. */
   envelope?: VariantEnvelope | null
   /** The six v1 guards; null with `unavailable.checks`. */
@@ -451,8 +452,10 @@ export type DurableReceipt = Readonly<{
   backendCodeSha: string | null
   seed: number | null
 }>
+/** `signal_test` is kind K1 (finance-backend B4.3): no model trained, no positions simulated; its block is `VariantDetail.signalTest`. */
+export type RunKind = 'strategy_backtest' | 'signal_test'
 export type VariantEnvelope = Readonly<{
-  kind: 'strategy_backtest'
+  kind: RunKind
   layers: readonly RunLayer[]
   panelShape: 'single_asset_timing' | 'basket' | null
   assumptions: RunAssumptions
@@ -746,6 +749,83 @@ export type DetailPrediction = Readonly<{
   reliability: PredictionReliability | null
 }>
 
+/*
+ * The signal test (kind K1 on the user's picks, finance-backend B4.3,
+ * `app/model_lab_signal.py` `SignalTestBlock`, contract `signal_test.v1`), camelized.
+ * No route serves it yet (slice 4); the run page reads it from the variant detail.
+ * Returns and spreads in percent; rank IC and monotonicity from -1 to 1. Every null
+ * value has its reason in `unavailable`, keyed by its path as served and camelized at
+ * the edge: `horizons[h=5].rankIc`, `horizons[h=5].tickers[DDD].rankIc`,
+ * `staircase[h=5].bars[b=10].stats`, and the three fixed interval keys.
+ */
+export const SIGNAL_CONTRACT = 'signal_test.v1'
+/** The layers a signal test does not exercise, and the one reason (`SignalNotExercised`). */
+export const SIGNAL_NOT_EXERCISED = ['prediction', 'portfolio'] as const
+export const SIGNAL_NOT_EXERCISED_REASONS = ['no_model_trained_no_positions_simulated'] as const
+/** Why a statistic is null (finance-ml-lab `signal_test.UNAVAILABLE_REASONS`), plus the fixed interval reason. Closed. */
+export const SIGNAL_UNAVAILABLE = ['no_observations', 'insufficient_observations', 'constant_signal', 'constant_return', 'intervals_not_built'] as const
+export const SIGNAL_BUCKETS = 10
+
+export type SignalUnavailable = (typeof SIGNAL_UNAVAILABLE)[number]
+/** Lower first. Null in every block served today (`intervals_not_built`); drawn only once served. */
+export type SignalInterval = readonly [number, number]
+export type SignalBar = Readonly<{
+  /** 1 (lowest tenth of the input) to 10 (highest). */
+  bucket: number
+  lowerPercentile: number
+  upperPercentile: number
+  observations: number
+  /** Distinct dates among the observations. */
+  dates: number
+  /** Percent. The three statistics are all served or all null (an empty bar). */
+  meanForwardReturn: number | null
+  meanForwardReturnInterval: SignalInterval | null
+  medianForwardReturn: number | null
+  /** 0 to 1. */
+  hitRate: number | null
+}>
+export type SignalStair = Readonly<{ horizonDays: number; bars: readonly SignalBar[] }>
+export type SignalTicker = Readonly<{
+  ticker: string
+  rankIc: number | null
+  observations: number
+  independentWindows: number
+  firstDate: string | null
+  lastDate: string | null
+}>
+export type SignalHorizon = Readonly<{
+  horizonDays: number
+  /** The mean of the tickers' own rank ICs. */
+  rankIc: number | null
+  rankIcInterval: SignalInterval | null
+  observations: number
+  independentWindows: number
+  firstDate: string | null
+  lastDate: string | null
+  /** Percentage points: the top bar's mean minus the bottom bar's. */
+  topMinusBottom: number | null
+  topMinusBottomInterval: SignalInterval | null
+  /** How closely the ten bars rise in order, -1 to 1. */
+  monotonicity: number | null
+  tickers: readonly SignalTicker[]
+}>
+export type SignalNotExercised = Readonly<{ layers: readonly (typeof SIGNAL_NOT_EXERCISED)[number][]; reason: (typeof SIGNAL_NOT_EXERCISED_REASONS)[number] }>
+/**
+ * A part that does not fit is null with `detail_part_unreadable` under its own key
+ * (`method`, `horizons`, `staircase`, `doesNotApply`): one bad horizon nulls all of
+ * `horizons`, one bad bar all of `staircase`. A reason outside the closed set becomes
+ * `detail_part_unreadable` for that one value (`results.ts`).
+ */
+export type SignalTest = Readonly<{
+  contract: typeof SIGNAL_CONTRACT
+  /** How the engine measures, fixed by the contract version (`buckets`, `bucketing`, `rankIc`, `pooledRankIc`, `forwardReturn`, `independentWindows`, `sample`). */
+  method: Readonly<Record<string, string | number>> | null
+  horizons: readonly SignalHorizon[] | null
+  staircase: readonly SignalStair[] | null
+  doesNotApply: SignalNotExercised | null
+  unavailable: Readonly<Record<string, string>>
+}>
+
 export type VariantDetail = Readonly<{
   id: string
   thesisId: string
@@ -777,6 +857,8 @@ export type VariantDetail = Readonly<{
   leakageAudit?: LeakageAudit | null
   /** Absent from a backend older than #153; null with `unavailable.prediction` when the bundle has no daily series. */
   prediction?: DetailPrediction | null
+  /** A signal test's block (kind K1); absent on a strategy run and from every backend today. Null with `unavailable.signalTest`. */
+  signalTest?: SignalTest | null
   unavailable: Readonly<Record<string, string>>
 }>
 
