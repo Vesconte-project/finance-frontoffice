@@ -104,7 +104,7 @@ Also merged, not in the table: the return basis served and guarded at admission 
 |---|---|
 | B1.1 | **Done for one variant.** finance-backend #138 (`65966f9`) |
 | B1.2 | **Backend side done.** #138 accepts bundle v2 members. Orchestrator #41 (bundle v2) still needs review, merge and one runtime binding; the backend asks for v2 at admission in a later PR (ENG-338 steps 5 and 7) |
-| B1.3, B1.4, B1.5 | **Not done** as far as this record goes; no merged PR was found for them on 03/12 |
+| B1.3, B1.4, B1.5 | **Done in code, not installed** (updated 04/12). finance-backend #145 (`baa569a`) and #146 (`fcefe7a`), backtest #23 (`36e2754`); worker binding finance-infra #265 |
 | F1.0 | **Done.** The two branches were merged into one integration branch, which became finance-frontoffice #166 |
 | F1.1 | **Done.** finance-frontoffice #166 (`3d8211e`): `/lab` routes, redirects, Alerts at `/alerts`, and no Lab bar at all (option A, FV-29) |
 | F1.2 | **Done.** #166: the thesis is one page |
@@ -141,6 +141,23 @@ The composer (#167), the panels on fixtures (#168) and the polish round (#169) a
 | F2.3 | Composer: "Checks" section replaces "Extra checks" and "How careful" (the paused composer unit resumes here) | frontoffice | M | B2.5 |
 | F2.4 | Compare runs page; thesis compare deleted | frontoffice | M | B2.9 |
 
+**Status on 2026-12-04** (merged is not installed; the install order is in [ENG-338](https://linear.app/financestocks/issue/ENG-338)):
+
+| Id | Status |
+|---|---|
+| B2.1, B2.2 | **Done in code, not installed.** finance-backend #148 (`26c1ce6`). The measured coverage of the 90% range is about 89%; measuring and correcting it is open |
+| B2.3, B2.4 | **Done in code, not installed.** Orchestrator #49 (`a0f75c0`), backtest #24 (`ed4e79e`), finance-backend #158 (`7c1ea6f`). Worker binding finance-infra #269 |
+| B2.5 | **Done in code, not installed.** finance-backend #163 (`3b3eaab`) |
+| B2.6 | **Done in code, not installed.** finance-backend #155 (`22052fc`), platform V15 |
+| B2.7 | **Done in code, not installed.** finance-backend #153 (`a242a9c`) |
+| B2.8 | **Done in code, flag off.** strategy-lab #28 (`9465716`), orchestrator #54 (`e5cf91c`), finance-backend #172 (`4934b33`) behind `JOB_CONTRACT_V2_ENABLED`. Turned on by finance-backend #174 after binding #274 is installed |
+| B2.9 | **Done in code, not installed.** finance-backend #156 (`683967e`) |
+| B2.10 | **Done in code, not installed.** finance-backend #160 (`1678d11`) |
+| F2.1 | **Done, in production.** finance-frontoffice #177, #179 and #181 |
+| F2.2 | **Done, in production.** finance-frontoffice #188 |
+| F2.3 | **Done, in production.** finance-frontoffice #186 |
+| F2.4 | **Done, in production.** finance-frontoffice #180 |
+
 **Record now.** Bootstrap seed and block length; thresholds in the config hash; every keep with the trial count at that moment; failed variants; stress settings.
 **Exit criteria.**
 1. A 27-variant set shows "27 of n trials", a chance line, and the kept variant ringed; killing one variant in dev leaves 26 results and one dashed dot.
@@ -158,6 +175,14 @@ The composer (#167), the panels on fixtures (#168) and the polish round (#169) a
 | B3.1 | Hold-out per the existing Linear design (30/11): dates fixed at admission and in the definition hash, sealed bundle, reveal route, reveal and explored-points tables, `seen_before` by family and dates, excluded from downloads | backend, orchestrator, ml-lab | L | decision 3; B0.3; B2.6 |
 | B3.2 | Longer default history where a hold-out is asked for, priced in the quote | backend | S | decision 3 |
 | F3.1 | Hold-out bar, the open action as a PromptPanel dialog, claim rows judged twice | frontoffice | M | B3.1 |
+
+**Status on 2026-12-04** (merged is not installed):
+
+| Id | Status |
+|---|---|
+| B3.1 | **Done in code, not installed.** finance-backend #162 (`d7b07b4`), platform V16; orchestrator #52 and #53 (`8e58fb6`), worker binding finance-infra #272. finance-backend #170 documents the sealed metrics. finance-backend #171 turns the hold-out on and is merged only after #272 is installed |
+| B3.2 | **Done in code, not installed.** In finance-backend #162 |
+| F3.1 | **Done, in production.** finance-frontoffice #190 |
 
 **Record now.** Hold-out dates at admission; every opening (who, when, which variant). Until Phase 3 ships, the durable record's effective end date is what lets `seen_before` be computed for today's runs.
 **Exit criteria.** A run with a hold-out shows "kept, not opened"; opening it once changes the mark and a second open is refused; a later run on the same family and dates shows "hold-out seen before".
