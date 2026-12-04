@@ -3,7 +3,7 @@ import { signed } from '../ui'
 import { Contributions } from '../thesis/LatestRun'
 import RunTimeline, { type TimelineLine } from './RunTimeline'
 import { fallFromHigh } from '@/lib/model-lab/series'
-import { CostLines } from '../SetResults'
+import { CostLines, WorkCounts } from '../SetResults'
 import { CheckKey, CheckRows, CheckStrip, FamilyCheckRows, StateMark } from './Checks'
 import { BreakEven, StressSlope, Thirds } from './Stress'
 import { FAMILY_CHECK_WORDS, familyChecksIn } from '@/lib/model-lab/checks'
@@ -19,14 +19,15 @@ import { buttonClass } from '@/components/ui/Button'
 import MissingValue from '@/components/ui/MissingValue'
 import Problem from '../Problem'
 import type { Loaded } from '@/lib/model-lab/context'
-import type { CheckFamily, DetailFinding, FamilyCheckId, GuardCheck, Quote, TestResults, ThesisEvidence, Variant, VariantDetail } from '@/lib/model-lab/contract'
+import type { CheckFamily, DetailFinding, FamilyCheckId, GuardCheck, Quote, StageCounts, TestResults, ThesisEvidence, Variant, VariantDetail } from '@/lib/model-lab/contract'
 import type { Depth } from '@/lib/model-lab/params'
 import { formatParam, paramById } from '@/lib/model-lab/params'
 import { RUN } from '@/lib/model-lab/ia'
 import { GUARD_WORDS, guardAnchor, guardsIn } from '@/lib/model-lab/guards'
-import { basisLabel, reasonText, reasonWord } from '@/lib/model-lab/results'
+import { basisLabel, readStageCounts, reasonText, reasonWord } from '@/lib/model-lab/results'
 import { horizonWords, isSignalRun, layerWords, notExercised, notExercisedWords, priceBasisWords, signalDataFacts } from '@/lib/model-lab/signal-view'
 import { periodDaysWhy } from '@/lib/model-lab/why-data'
+import { distinctText } from '@/lib/model-lab/set-honesty'
 import { formatDayRange, formatFullDay } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { cn } from '@/lib/utils'
@@ -411,7 +412,7 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
           {series?.drawdown ? null : <Part name="Below its last high" absent={why('series.drawdown') ?? 'not_recorded'} />}
           {series?.grossExposure ? null : <Part name="Share invested" absent={why('series.grossExposure') ?? 'not_recorded'} />}
         </div>
-        <FamilyCheckRows checks={familyChecksIn(families, 'outcome')} />
+        <FamilyCheckRows checks={familyChecksIn(families, 'outcome')} pickedAfter={!!families?.claim.pickedAfterResults} />
         <NotBuilt names={[`${benchmark} at the same share invested`]} />
         </>}
       </Block>
@@ -432,12 +433,12 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
             <>
               <Fact label="Variants on this thesis">
                 {trial.thesis ? (
-                  <span className="font-mono text-[13px]" data-trials-thesis="">{trial.thesis.completed} completed{trial.thesis.failed ? <span className="text-content-muted"> · {trial.thesis.failed} failed</span> : null}</span>
+                  <span className="font-mono text-[13px]" data-trials-thesis="">{distinctText(trial.thesis) ?? `${trial.thesis.completed} completed`}{trial.thesis.failed ? <span className="text-content-muted"> · {trial.thesis.failed} failed</span> : null}</span>
                 ) : <MissingValue variant="label" reason={reasonWord(trialWhy('ledger.thesis'))} detail={reasonText(trialWhy('ledger.thesis'))} subject="Variants on this thesis" />}
               </Fact>
               <Fact label="Same stocks and rule">
                 {trial.family ? (
-                  <span className="font-mono text-[13px]" data-trials-family="">{trial.family.completed} completed{trial.family.failed ? <span className="text-content-muted"> · {trial.family.failed} failed</span> : null}</span>
+                  <span className="font-mono text-[13px]" data-trials-family="">{distinctText(trial.family) ?? `${trial.family.completed} completed`}{trial.family.failed ? <span className="text-content-muted"> · {trial.family.failed} failed</span> : null}</span>
                 ) : <MissingValue variant="label" reason={reasonWord(trialWhy('ledger.family'))} detail={reasonText(trialWhy('ledger.family'))} subject="Same stocks and rule" />}
               </Fact>
             </>
@@ -475,7 +476,7 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
             </div>
           </Part>
         ) : null}
-        <FamilyCheckRows checks={familyChecksIn(families, 'sure')} />
+        <FamilyCheckRows checks={familyChecksIn(families, 'sure')} pickedAfter={!!families?.claim.pickedAfterResults} />
         {families ? <JudgedOn family={families.claim} kept={families.claim.holdOutKept || results.holdOut.applied} /> : null}
         {depth === 'lab' && iv ? (
           <dl className="flex flex-wrap gap-x-8 gap-y-3" data-bootstrap="">
@@ -645,7 +646,7 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
         ) : (
           <Part name="Under stress" absent={stressWhy} />
         )}
-        <FamilyCheckRows checks={familyChecksIn(families, 'trade')} />
+        <FamilyCheckRows checks={familyChecksIn(families, 'trade')} pickedAfter={!!families?.claim.pickedAfterResults} />
         {families ? <Unasked family={families.stress} /> : null}
         {rowsIn('trade')}
         </>}
@@ -699,7 +700,7 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
 
       {/* 8 */}
       <Block id="receipt" n={8} title={BLOCKS[7][1]}>
-        <CostFacts receipt={results.receipt} reason={results.unavailable.receipt} />
+        <CostFacts receipt={results.receipt} reason={results.unavailable.receipt} stages={results.stageCounts ?? null} />
         <dl className="grid grid-cols-1 gap-x-8 gap-y-4 border-t border-[var(--line)] pt-4 sm:grid-cols-2 lg:grid-cols-3" data-provenance="">
           <Fact label="Data snapshot">
             {sha ? <CopyValue value={sha} label="data snapshot hash" /> : <MissingValue variant="label" reason={reasonWord(env ? envWhy('receipt.datasetSha256') : 'latest_run_only')} detail={reasonText(env ? envWhy('receipt.datasetSha256') : 'latest_run_only')} subject="Data snapshot" />}
@@ -783,24 +784,17 @@ function Unasked({ family }: { family: CheckFamily }) {
 }
 
 /** What the run cost: the served total, its quote lines on one scale, and the work it counted. */
-function CostFacts({ receipt, reason }: { receipt: Quote | null; reason: string | undefined }) {
+function CostFacts({ receipt, reason, stages }: { receipt: Quote | null; reason: string | undefined; stages: StageCounts | null }) {
   if (!receipt) return <Part name="Cost" absent={reason ?? 'not_recorded'} />
+  const distinct = stages ?? readStageCounts(receipt.stageCounts)
   const unit = (x: number) => `${x.toFixed(1)} ${x.toFixed(1) === '1.0' ? receipt.unit.one : receipt.unit.many}`
-  const counts: readonly [string, number][] = [['Variants', receipt.variants], ['Trainings', receipt.trainings], ['Rule sets', receipt.ruleSets], ['Simulations', receipt.simulations]]
   return (
     <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" data-cost="">
       <div className="space-y-3">
         <dl><Fact label="Cost"><span className="font-mono text-[13px]">{unit(receipt.total)}</span></Fact></dl>
         {receipt.lines.length ? <CostLines receipt={receipt} /> : null}
       </div>
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4">
-        {counts.map(([name, n]) => (
-          <div key={name}>
-            <dt className="text-caption text-content-muted">{name}</dt>
-            <dd className="font-mono text-body-sm tabular-nums text-content-primary">{n}</dd>
-          </div>
-        ))}
-      </dl>
+      <WorkCounts receipt={receipt} distinct={distinct} />
     </div>
   )
 }

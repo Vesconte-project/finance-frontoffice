@@ -433,3 +433,32 @@ for (const width of [320, 360, 375]) {
     }
   })
 }
+
+test('exact copies: the quote refuses them, the warning names the groups and goes to the compared values (R5 D5)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await preview(page, 'role=investor;composer=duplicates')
+  await open(page)
+  await addStocks(page, ['FXA1', 'FXA2'])
+  await page.getByRole('button', { name: 'two weeks' }).click()
+  await page.getByLabel('Compare several values').check()
+  await page.getByRole('button', { name: 'a week', exact: true }).click()
+  await priced(page)
+  const panel = summary(page).locator('[data-composer-duplicates]')
+  await expect(panel).toHaveAttribute('data-composer-duplicates', 'v001 = v002')
+  await expect(panel.getByRole('heading', { name: 'Some tests repeat each other' })).toBeVisible()
+  await expect(panel).toContainText('1 of 2 copy another exactly: v001 = v002.')
+  // Said once: the copies finding leaves the list, and Run waits.
+  await expect(summary(page).getByRole('list', { name: 'Before you run' }).getByText('Some tests repeat each other')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Start run/ })).toBeDisabled()
+  await expect(summary(page).locator('[data-composer-variants]')).toHaveText(/variants · \d+ trainings? · \d+ rule sets?/)
+  await panel.getByRole('button', { name: 'Change values' }).click()
+  // The horizon is compared over two values: its blank in the sentence takes focus.
+  await expect(page.locator('button[data-param-compared]')).toBeFocused()
+  const sheet = process.env.CONTACT_SHEET_DIR?.trim()
+  if (sheet) {
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+      await summary(page).screenshot({ path: `${sheet}/composer-duplicates-${scheme}.png`, animations: 'disabled' })
+    }
+  }
+})

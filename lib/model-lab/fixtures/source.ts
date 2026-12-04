@@ -25,7 +25,10 @@ import {
   type Run,
   type RunStage,
   type SharedModel,
+  type SetResults,
   type TestResults,
+  type TrialCounts,
+  type Variant,
   type CompareRef,
   type RunComparison,
   type TestSummary,
@@ -72,13 +75,15 @@ export type FixtureState = Readonly<{
   thesis: ThesisDetailScenario
   // thesis unit: end
   /* composer unit (lab.composer.*): a long list of chosen stocks, a failing quote, or a Run the platform refuses. */
-  composer: 'ok' | 'long-list' | 'quote-fail' | 'refuse-quota' | 'refuse-forbidden' | 'refuse-unavailable'
+  /** `duplicates`: the quote refuses exact copies (finance-backend #166, R5 D5). */
+  composer: 'ok' | 'long-list' | 'quote-fail' | 'refuse-quota' | 'refuse-forbidden' | 'refuse-unavailable' | 'duplicates'
   /** Panels unit: the panels screens (`fixtures/panels.ts`, "review scenarios"). */
   panels: PanelsScenario
   /** Run page: what a variant's bundle holds; `v2` adds the optional engine exports (folds, drivers, cost grid…), `audit` the leakage audit of a thorough run, `no-lag` a v1 bundle whose feature lag was not recorded. */
   detail: DetailFixture
   /** Run page, a set: `kept` keeps its middle variant (B2.6); `partial` also loses one variant, as B2.3 will publish a set with a failed member. */
-  set: 'plain' | 'kept' | 'partial'
+  /** `honest`: `kept` plus the set's honest results, stage counts and counted trials (finance-backend #164, #173; R5 G1, G2, D6). */
+  set: 'plain' | 'kept' | 'partial' | 'honest'
   /** Review: `closed` answers 404 for shared theses and candidates, as production does today. */
   review: 'some' | 'closed'
   /** Run page: claim and stress checks served (B2.5), served on a thesis whose trials raised the bar, or absent (an older backend). */
@@ -104,11 +109,11 @@ const CHOICES = {
   data: ['fresh', 'partial', 'stale'],
   alerts: ['some', 'many', 'none', 'fail', 'closed'],
   thesis: ['full', 'new', 'busy', 'failing'],
-  composer: ['ok', 'long-list', 'quote-fail', 'refuse-quota', 'refuse-forbidden', 'refuse-unavailable'],
+  composer: ['ok', 'long-list', 'quote-fail', 'refuse-quota', 'refuse-forbidden', 'refuse-unavailable', 'duplicates'],
   // Panels unit.
   panels: ['some', 'many', 'long', 'none', 'empty-library', 'fail', 'tabs-fail', 'few-days'],
   detail: ['v1', 'v2', 'audit', 'no-lag'],
-  set: ['plain', 'kept', 'partial'],
+  set: ['plain', 'kept', 'partial', 'honest'],
   review: ['some', 'closed'],
   checks: ['served', 'trials', 'absent'],
   keep: ['ok', 'refuse'],
@@ -372,7 +377,8 @@ export class FixtureSource implements ModelLabSource {
     const served = withEnvelope(found, this.world.tests.get(found.thesisId) ?? [], spec ? spec.assets.length : null, { signalExecution: this.state.detail !== 'v1' })
     const kept = this.keptFrom(served)
     const out: TestResults = served.status === 'completed' ? { ...served, failedVariants: [], ...(kept ? { kept } : {}) } : served
-    return this.withHoldOut(this.state.set === 'plain' ? out : withKeep(out, this.state.set === 'partial'))
+    const set = this.state.set === 'plain' ? out : withKeep(out, this.state.set === 'partial')
+    return this.withHoldOut(this.state.set === 'honest' ? withHonestSet(set) : set)
   }
 
   /** The hold-out as finance-backend #162 serves it, for the `holdout` scenario. */
@@ -462,7 +468,15 @@ export class FixtureSource implements ModelLabSource {
     const stress = this.state.detail === 'v1' ? null : stressOf(results, variant)
     const unavailable: Record<string, string> = { ...detail.unavailable, ...(stress ? {} : { stress: 'not_exported' }) }
     if (this.state.plan === 'free') return { ...detail, stress, checkFamilies: null, unavailable: { ...unavailable, checkFamilies: 'internal_plan_required' } }
-    return { ...detail, stress, checkFamilies: checkFamiliesOf(results, variant, stress, this.state.checks), unavailable }
+    const families = checkFamiliesOf(results, variant, stress, this.state.checks)
+    // R5 D6 (finance-backend #173): the kept variant of an honest set was picked after its results;
+    // a claim that would hold on public days is capped as the backend will serve it.
+    const after = this.state.set === 'honest' && results.setResults?.keptPickedAfterResults === true && results.setResults.keptVariantId === variant.id
+    if (!after) return { ...detail, stress, checkFamilies: families, unavailable }
+    const checks = families.claim.checks.map((c) => (c.state === 'holds' ? { ...c, state: 'unclear' as const, why: 'picked_after_results' as const } : c))
+    const n = (st: string) => checks.filter((c) => c.state === st).length
+    const claim = { ...families.claim, checks, pickedAfterResults: true, counts: { holds: n('holds'), doesNotHold: n('does_not_hold'), unclear: n('unclear'), notEvaluated: n('not_evaluated'), checks: checks.length } }
+    return { ...detail, stress, checkFamilies: { ...families, claim, stress: { ...families.stress, pickedAfterResults: null } }, unavailable }
   }
 
   async compareRuns(a: CompareRef, b: CompareRef): Promise<RunComparison> {
@@ -515,6 +529,18 @@ export class FixtureSource implements ModelLabSource {
     // The finding names the same renewal day the allowance meter reads (viewer `periodEndsAt`).
     const renews = formatDay(periodEndsAt()) ?? 'the next period'
     const quote = quoteDraft(draft, this.remaining(), this.state.data === 'stale' ? 'stale' : this.state.data === 'partial' ? 'partial' : 'ok', renews)
+    if (this.state.composer === 'duplicates' && quote.stageCounts) {
+      // `alpha` does nothing for a forest: three variants differ only there (R5 D5).
+      const group = Array.from({ length: Math.min(3, Math.max(2, quote.variants)) }, (_, i) => `v${String(i + 1).padStart(3, '0')}`)
+      const groups = [group]
+      const copies = group.length - 1
+      return {
+        ...quote,
+        stageCounts: { ...quote.stageCounts, distinctVariants: quote.stageCounts.variants - copies, duplicates: groups },
+        refusal: { reason: 'duplicate_variants', groups },
+        findings: [{ severity: 'block', title: 'Some tests repeat each other', detail: `${copies} of the ${quote.variants} tests repeat another test exactly, because a compared value does not apply to them (${group.join(' = ')}). Remove the values that change nothing.`, fix: null, code: 'duplicate_variants' }, ...quote.findings],
+      }
+    }
     if (this.state.plan === 'free') {
       return { ...quote, findings: [{ severity: 'block', title: 'Runs need Pro', detail: 'Free accounts can read results but not start new runs.', fix: null }, ...quote.findings] }
     }
@@ -823,4 +849,77 @@ function withKeep(results: TestResults, partial: boolean): TestResults {
   const variants = partial ? results.variants.filter((_, i) => i !== 1) : results.variants
   const failedVariants = partial ? [{ variantId: results.variants[1].id, failureCode: 'backtest_failed', failureStage: 'backtest' }] : []
   return { ...results, variants, failedVariants, kept: results.kept ?? { variantId: keep.id, keptAt: '2026-12-03T21:00:00Z' } }
+}
+
+/**
+ * The honest set results (finance-backend #173): the base `v001`, the picked-forward line
+ * computed from the fixture's own equity lines (the best to date every 63 sessions), the
+ * joint bar a little above the best Sharpe, and a probability that the best fails. The kept
+ * variant is not the base, so it reads as picked after results (D6).
+ */
+function withHonestSet(results: TestResults): TestResults {
+  if (results.status !== 'completed' || results.variants.length < 3) return results
+  const variants = results.variants.filter((v) => v.series && v.series.length > 1)
+  const base = variants.find((v) => v.id === 'v001') ?? variants[0]
+  const n = base.series!.length
+  const daily = (v: Variant) => v.series!.map((x, i) => (i === 0 ? x - 1 : x / v.series![i - 1] - 1))
+  const returns = new Map(variants.map((v) => [v.id, daily(v)]))
+  const step = 63
+  const picks: { fromDate: string; variantId: string }[] = []
+  const line: number[] = []
+  let equity = 1
+  let current = base.id
+  const dates = base.dates ?? results.dates ?? []
+  for (let i = 0; i < n; i++) {
+    if (i > 0 && i % step === 0) {
+      let best = current
+      let bestLog = -Infinity
+      for (const v of variants) {
+        const r = returns.get(v.id)!
+        let log = 0
+        for (let k = 0; k < i; k++) log += Math.log(1 + r[k])
+        if (log > bestLog + 1e-12) { bestLog = log; best = v.id }
+      }
+      if (best !== current) { current = best; picks.push({ fromDate: String(dates[i] ?? '').slice(0, 10), variantId: best }) }
+    }
+    equity *= 1 + returns.get(current)![i]
+    line.push(Math.round(equity * 10000) / 10000)
+  }
+  const net = Math.round((equity - 1) * 1000) / 10
+  const sharpes = results.variants.map((v) => v.sharpe).filter((x): x is number => x !== null)
+  const best = results.variants.reduce((a, v) => ((v.sharpe ?? -Infinity) > (a.sharpe ?? -Infinity) ? v : a))
+  const bestSharpe = Math.max(...sharpes)
+  const kept = results.kept?.variantId ?? null
+  const r2 = (x: number) => Math.round(x * 100) / 100
+  const setResults: SetResults = {
+    version: 1,
+    baseVariantId: base.id,
+    distinctResults: results.variants.length,
+    keptVariantId: kept,
+    keptPickedAfterResults: kept !== null && kept !== base.id,
+    pickedForward: {
+      method: 'expanding_window_best_net_return',
+      firstStep: 'base_variant',
+      switchingCosts: 'not_charged',
+      stepDays: step,
+      picks,
+      switches: picks.length,
+      series: line,
+      netReturn: { point: net, interval90: [Math.round((net - 14.2) * 10) / 10, Math.round((net + 12.8) * 10) / 10] },
+      sharpe: { point: r2(bestSharpe * 0.55), interval90: [r2(bestSharpe * 0.55 - 0.62), r2(bestSharpe * 0.55 + 0.58)] },
+    },
+    overfitProbability: { probability: 0.38, medianLogit: 0.31 },
+    jointBar: { barSharpe: r2(bestSharpe + 0.12), bestVariantId: best.id, bestSharpe: r2(bestSharpe), clearsBar: false, pValue: 0.08 },
+    unavailable: {},
+  }
+  // 27 variants from 3 models, 3 confidence levels and 3 costs: 3 trainings, 9 rule sets.
+  const dims = results.dimensions
+  const combos = (ids: readonly string[]) => dims.filter((d) => ids.includes(d.id)).reduce((a, d) => a * d.values.length, 1)
+  const trainings = combos(['model', 'horizon', 'train', 'history', 'label', 'bench'])
+  const ruleSets = trainings * combos(['conf', 'smooth', 'minhold', 'exitgap'])
+  const stageCounts = { version: 1 as const, variants: results.variants.length, data: 1, features: 1, labels: 1, trainings, predictions: trainings, ruleSets, simulations: results.variants.length, evaluations: results.variants.length, distinctVariants: results.variants.length, duplicates: [] }
+  const ledger = results.envelope?.ledger
+  const counted = (c: TrialCounts | null | undefined) => (c ? { ...c, distinctServedResults: Math.max(0, c.completed - 2), unservedCompletedSlots: 0, countedTrials: Math.max(0, c.completed - 2) } : c ?? null)
+  const envelope = results.envelope && ledger ? { ...results.envelope, ledger: { ...ledger, thesis: counted(ledger.thesis), family: counted(ledger.family) } } : results.envelope
+  return { ...results, setResults, stageCounts, envelope }
 }

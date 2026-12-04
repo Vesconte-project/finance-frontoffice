@@ -287,7 +287,30 @@ export type PreflightFinding = Readonly<{
   title: string
   detail: string
   fix: Readonly<{ key: string; label: string }> | null
+  /** A stable id for a few findings (`duplicate_variants`, `decay_status_not_dated`); absent or null on the rest. */
+  code?: string | null
 }>
+
+/*
+ * Distinct work by stage (finance-backend #164, R5 unit 1): the number of distinct stage keys
+ * among the variants. `duplicates` groups the variants equal at every stage (exact copies).
+ */
+export type StageCounts = Readonly<{
+  version: 1
+  variants: number
+  data: number
+  features: number
+  labels: number
+  trainings: number
+  predictions: number
+  ruleSets: number
+  simulations: number
+  evaluations: number
+  distinctVariants: number
+  duplicates: readonly (readonly string[])[]
+}>
+/** A draft the platform refuses before it runs (finance-backend #166, R5 D5); `duplicate_variants` only for now. */
+export type QuoteRefusal = Readonly<{ reason: string; groups: readonly (readonly string[])[] }>
 export type Quote = Readonly<{
   unit: Unit
   lines: readonly QuoteLine[]
@@ -298,6 +321,11 @@ export type Quote = Readonly<{
   ruleSets: number
   simulations: number
   findings: readonly PreflightFinding[]
+  /** Distinct work by stage (#164); absent from older quotes, null with `stageCountsUnavailable`. */
+  stageCounts?: StageCounts | null
+  stageCountsUnavailable?: string | null
+  /** #166: null unless the draft is refused as a whole. */
+  refusal?: QuoteRefusal | null
   /** B2.5: served raw and read with `parseCheckPolicy`; older quotes omit it. Never fails the quote. */
   checkPolicy?: unknown
 }>
@@ -323,7 +351,7 @@ export type Run = Readonly<{
 
 export type VariantValues = Readonly<Record<string, ParamValue>>
 export type ResultMetric = 'netReturn' | 'excessPoints' | 'sharpe' | 'hitRate'
-export type ResultField = ResultMetric | 'series' | 'dates' | 'benchmarkSeries' | 'receipt' | 'envelope' | 'checks' | 'intervals' | 'chanceLine'
+export type ResultField = ResultMetric | 'series' | 'dates' | 'benchmarkSeries' | 'receipt' | 'envelope' | 'checks' | 'intervals' | 'chanceLine' | 'stageCounts' | 'setResults'
 /** Why a field is null: a reason code from the platform. `lib/model-lab/results.ts` words it. */
 export type Unavailable = Readonly<Partial<Record<ResultField, string>>>
 
@@ -354,6 +382,8 @@ export type Variant = Readonly<{
   grossReturn?: number | null
   costPoints?: number | null
   costDragPoints?: number | null
+  /** The eight stage keys (finance-backend #164); absent from older backends. Not shown. */
+  stageKeys?: Readonly<Record<string, string>> | null
   /** What `netReturn`, `series` and the benchmark are made of; absent means price return. */
   returnBasis?: ReturnBasis
   /** Null on a signal test, which trains no label (`unavailable.matchesLabelBasis`). */
@@ -412,6 +442,9 @@ export type ChanceScope = Readonly<{
   /** 0 to 1. */
   deflatedSharpeProbability: number | null
   probabilityUnavailable: string | null
+  /** R5 G1 (finance-backend #173): `completedTrials` counts distinct served results; the old count of variants. */
+  trialCountBasis?: string | null
+  completedVariants?: number | null
 }>
 export type ChanceLine = Readonly<{
   version: 1
@@ -487,7 +520,14 @@ export type GuardCheck = Readonly<{
   reason: string | null
 }>
 export type GuardChecks = Readonly<{ version: 1; guards: readonly GuardCheck[] }>
-export type TrialCounts = Readonly<{ completed: number; failed: number }>
+/** `completed` and `failed` count variant slots; the counted trials (R5 G1, #173) are absent from older backends. */
+export type TrialCounts = Readonly<{
+  completed: number
+  failed: number
+  distinctServedResults?: number | null
+  unservedCompletedSlots?: number | null
+  countedTrials?: number | null
+}>
 /** Counted at admission. `trialIndexInThesis` counts tests; `thesis` and `family` count variants. */
 export type TrialLedger = Readonly<{
   trialIndexInThesis: number | null
@@ -526,6 +566,42 @@ export type TestResults = Readonly<{
   kept?: KeptVariant | null
   /** Variants of a set that failed before a result (finance-backend #158). Absent from older backends; `[]` when none failed. */
   failedVariants?: readonly FailedVariant[]
+  /** Distinct work by stage over every admitted variant (#164). Null with `unavailable.stageCounts`. */
+  stageCounts?: StageCounts | null
+  /** Honest set results (R5 G2, D6, #173). Internal plan; null with `unavailable.setResults`. */
+  setResults?: SetResults | null
+}>
+
+/* ---------- honest set results (finance-backend #173, R5 G2 and D6) ---------- */
+
+export type SetEstimate = Readonly<{ point: number | null; interval90: readonly [number, number] | null }>
+/** What "pick the best so far" earned, using only the past: the base first, then the best to date every step. */
+export type PickedForward = Readonly<{
+  method: string
+  firstStep: string
+  switchingCosts: string
+  stepDays?: number | null
+  picks: readonly Readonly<{ fromDate: string; variantId: string }>[]
+  switches: number
+  /** Equity multipliers on the set's dates. */
+  series: readonly number[] | null
+  netReturn: SetEstimate
+  sharpe: SetEstimate
+}>
+/** CSCV: the share of splits where the best on one half ranks at or below the median on the other. */
+export type OverfitProbability = Readonly<{ probability: number; medianLogit: number | null }>
+/** White's reality check on the best Sharpe: the bar the best must clear when no variant has merit. */
+export type JointBar = Readonly<{ barSharpe: number; bestVariantId: string; bestSharpe: number; clearsBar: boolean; pValue: number | null }>
+export type SetResults = Readonly<{
+  version: 1
+  baseVariantId: string
+  distinctResults: number
+  keptVariantId: string | null
+  keptPickedAfterResults: boolean
+  pickedForward: PickedForward | null
+  overfitProbability: OverfitProbability | null
+  jointBar: JointBar | null
+  unavailable: Readonly<Record<string, string>>
 }>
 
 /* ---------- hold-out (finance-backend #162, B3.1) ---------- */
@@ -648,7 +724,11 @@ export type FamilyCheck = Readonly<{
   trials: number | null
   evidence: string
   reason: string | null
-  why: 'hurdle_rose_with_trials' | null
+  /**
+   * `picked_after_results` (R5 D6): the variant was picked after the set's results, so a claim
+   * that would hold on public days is capped (served `unclear`, on any basis) until the hold-out.
+   */
+  why: 'hurdle_rose_with_trials' | 'picked_after_results' | null
 }>
 /** Counted inside one family only; never summed across families. */
 export type FamilyCounts = Readonly<{ holds: number; doesNotHold: number; unclear: number; notEvaluated: number; checks: number }>
@@ -660,6 +740,8 @@ export type CheckFamily = Readonly<{
   counts: FamilyCounts
   doesNotApply: readonly Readonly<{ id: string; reason: string }>[]
   notRequested: readonly string[]
+  /** Claim family only (#173, D6): this variant was picked after the set's results; null on stress, absent from older backends. */
+  pickedAfterResults?: boolean | null
 }>
 export type CheckPolicySource = 'admission' | 'not_recorded_at_admission'
 export type CheckFamilies = Readonly<{

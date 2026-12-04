@@ -1,7 +1,7 @@
 import MissingValue from '@/components/ui/MissingValue'
 import type { CheckFamilies, CheckFamily, FamilyCheckState, FamilyCheck, GuardCheck } from '@/lib/model-lab/contract'
 import { GUARD_STATE_WORD, GUARD_WORDS, guardAnchor, guardCount, guardThreshold, guardValue } from '@/lib/model-lab/guards'
-import { CHECK_STATE_WORD, FAMILY_CHECK_WORDS, checkAnchor, familyCount, hurdleText, valueText, whyLine } from '@/lib/model-lab/checks'
+import { CHECK_STATE_WORD, FAMILY_CHECK_WORDS, PICKED_AFTER_RESULTS, PICKED_AFTER_RESULTS_LINE, checkAnchor, familyCount, hurdleText, valueText, whyLine } from '@/lib/model-lab/checks'
 import { reasonText, reasonWord } from '@/lib/model-lab/results'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { cn } from '@/lib/utils'
@@ -135,16 +135,25 @@ export function FamilyCheckRow({ c }: { c: FamilyCheck }) {
 }
 
 /** Claim and stress checks under the chart that proves them. Placed by family; judged on the test periods. */
-export function FamilyCheckRows({ checks }: { checks: readonly FamilyCheck[] }) {
+/**
+ * `pickedAfter` (R5 D6, finance-backend #173): the variant was picked after the set's results,
+ * so its claim rows say once that they can hold only on the hold-out; a row the platform has
+ * already capped says it in its own why line instead.
+ */
+export function FamilyCheckRows({ checks, pickedAfter = false }: { checks: readonly FamilyCheck[]; pickedAfter?: boolean }) {
   if (!checks.length) return null
   const families = [...new Set(checks.map((c) => c.family))]
   return (
     <div className="space-y-3" data-family-checks="">
       {families.map((f) => {
         const here = checks.filter((c) => c.family === f)
+        const capped = f === 'claim' && pickedAfter && !here.some((c) => c.why === 'picked_after_results')
         return (
           <div key={f} className="space-y-1">
-            <h3 className="text-caption text-content-muted">{f === 'claim' ? (here.length === 1 ? 'Claim check' : 'Claim checks') : here.length === 1 ? 'Stress check' : 'Stress checks'}</h3>
+            <h3 className="flex flex-wrap items-baseline gap-x-2 text-caption text-content-muted">
+              {f === 'claim' ? (here.length === 1 ? 'Claim check' : 'Claim checks') : here.length === 1 ? 'Stress check' : 'Stress checks'}
+              {capped ? <span className="text-content-primary" data-picked-after="">{PICKED_AFTER_RESULTS_LINE}</span> : null}
+            </h3>
             <ul>{here.map((c) => <FamilyCheckRow key={c.id} c={c} />)}</ul>
           </div>
         )
@@ -176,6 +185,7 @@ function FamilyMarks({ name, family, reason, href }: { name: string; family: Che
         </span>
       ) : null}
       <span className="font-mono tabular-nums text-content-primary" data-family-count={key}>{family.checks.length ? familyCount(family.counts) : 'none asked for'}</span>
+      {family.pickedAfterResults ? <span className="rounded-sm border border-[var(--text)] px-1 text-[11px] leading-4 text-content-primary" data-picked-after-tag="">{PICKED_AFTER_RESULTS}</span> : null}
     </span>
   )
 }

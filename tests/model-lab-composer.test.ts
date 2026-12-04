@@ -9,8 +9,10 @@ import {
   allowanceMeter,
   amountFigure,
   amountText,
+  duplicateRefusal,
   findingCounts,
   keepsIdempotencyKey,
+  listedFindings,
   priceRows,
   refusalAction,
   refusalStateId,
@@ -21,6 +23,7 @@ import {
 } from '../lib/model-lab/composer-view'
 import { STATE_COPY, stateCopy, type StateCopy } from '../lib/state-copy'
 import { PREVIEW_QUOTA, PREVIEW_QUOTE, PREVIEW_UNIT } from '../lib/model-lab/run-preview'
+import { stageCountsText } from '../lib/model-lab/set-honesty'
 
 /*
  * The composer's "Your run" block (components/model-lab/Composer.tsx): what it
@@ -249,4 +252,20 @@ test('the fixture quote carries a policy the parser accepts, and its checks line
   }
   assert.equal(checksLine(quote({ lines: [{ key: 'checks', label: 'Checks', amount: 0.12, note: null }] }))?.amount, 0.12)
   assert.equal(checksLine(quote()), null)
+})
+
+test('the stage counts drive what runs, and the copies refusal is drawn by its own panel (R5 D5)', () => {
+  const stageCounts = { version: 1 as const, variants: 27, data: 1, features: 1, labels: 1, trainings: 3, predictions: 3, ruleSets: 9, simulations: 27, evaluations: 27, distinctVariants: 25, duplicates: [['v001', 'v002', 'v003']] }
+  const distinct = quote({ trainings: 27, ruleSets: 27, simulations: 27, stageCounts })
+  assert.deepEqual(stageRows(distinct).map((r) => r.count), [3, 9, 27])
+  assert.equal(stageCountsText(stageCounts), '27 variants · 3 trainings · 9 rule sets')
+  const finding = { severity: 'block' as const, title: 'Some tests repeat each other', detail: 'x', fix: null, code: 'duplicate_variants' }
+  const refused = quote({ stageCounts, refusal: { reason: 'duplicate_variants', groups: [['v001', 'v002', 'v003']] }, findings: [finding] })
+  assert.deepEqual(duplicateRefusal(refused), { copies: 2, variants: 27, list: 'v001 = v002 = v003', groups: [['v001', 'v002', 'v003']] })
+  assert.equal(listedFindings(refused).length, 0)
+  // Without the refusal the finding stays in the list; an unknown shape is no refusal.
+  assert.equal(listedFindings(quote({ findings: [finding] })).length, 1)
+  assert.equal(duplicateRefusal(quote({ refusal: { reason: 'duplicate_variants', groups: 'v001' } as never })), null)
+  const copy = stateCopy('lab.composer.duplicates', { count: '2 of 27', list: 'v001 = v002 = v003' })
+  assert.equal(copy.description, '2 of 27 copy another exactly: v001 = v002 = v003.')
 })

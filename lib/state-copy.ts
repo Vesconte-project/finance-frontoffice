@@ -1051,6 +1051,17 @@ export const STATE_COPY = {
     primary: 'Add a stock',
     where: '/lab/new, "my stocks" with none chosen: Your stocks, in place of the chosen list',
   },
+  // R5 D5 (finance-backend #166): the quote refuses a draft whose variants copy each other exactly.
+  // Ink warning, inline in Your run, above the findings; {list} is the groups ("v001 = v002 = v003").
+  'lab.composer.duplicates': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Warning',
+    title: 'Some tests repeat each other',
+    description: '{count} copy another exactly: {list}.',
+    primary: 'Change values',
+    where: '/lab/new, Your run: the quote refuses exact copies (refusal duplicate_variants)',
+  },
   'lab.composer.stocks.failed': {
     status: 'error',
     surface: 'inline',

@@ -25,6 +25,10 @@ export const FAMILY_CHECK_WORDS: Readonly<Record<FamilyCheckId, Readonly<{ quest
   other_seeds_agree: { question: 'Other seeds agree', block: 'trade' },
 }
 
+/** R5 D6: a variant picked after the set's results; its claims hold only on the hold-out. */
+export const PICKED_AFTER_RESULTS = 'Picked after results'
+export const PICKED_AFTER_RESULTS_LINE = 'Picked after results: can hold only on the hold-out.'
+
 export const checkAnchor = (id: string) => `check-${id}`
 
 const signedFixed = (x: number, digits: number) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toFixed(digits)}`
@@ -59,6 +63,7 @@ export function valueText(c: FamilyCheck): string | null {
 
 /** One short line of why: the hurdle that rose with trials, a point without a range, or what is missing. */
 export function whyLine(c: FamilyCheck, reason: (code: string) => string): string | null {
+  if (c.why === 'picked_after_results') return PICKED_AFTER_RESULTS_LINE
   if (c.why === 'hurdle_rose_with_trials') {
     return `The bar rose from ${onScale(c.threshold, c.scale)} to ${onScale(c.hurdle, c.scale)}${c.trials !== null ? ` with ${c.trials} trials` : ' with the trials'}.`
   }

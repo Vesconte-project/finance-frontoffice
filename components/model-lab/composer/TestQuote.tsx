@@ -8,6 +8,7 @@ import {
   allowanceMeter,
   amountFigure,
   amountText,
+  duplicateRefusal,
   findingCounts,
   priceRows,
   showsReuse,
@@ -17,6 +18,9 @@ import {
   variantsText,
 } from '@/lib/model-lab/composer-view'
 import { formatDay } from '@/lib/format-date'
+import { readStageCounts } from '@/lib/model-lab/results'
+import { stageCountsText } from '@/lib/model-lab/set-honesty'
+import StatePrompt from '@/components/ui/StatePrompt'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { cn } from '@/lib/utils'
 import alertStyles from '../alerts/alerts.module.css'
@@ -35,14 +39,15 @@ function Heading({ children, id }: { children: React.ReactNode; id?: string }) {
 /** How many trainings, rule sets and simulations the run makes: one ink dot each, or bars past 24. */
 export function WhatRuns({ quote, reuse }: { quote: Quote; reuse: boolean }) {
   const rows = stageRows(quote)
+  const distinct = readStageCounts(quote.stageCounts)
   const encoding = stageEncoding(rows)
   const scale = Math.max(1, ...rows.map((row) => row.count))
   return (
     <div className="space-y-2" data-composer-runs="">
       <div className="flex items-baseline justify-between gap-3">
         <Heading>In this run</Heading>
-        <span className="font-mono text-label-sm tabular-nums text-content-primary">
-          {variantsText(quote.variants)}
+        <span className="font-mono text-label-sm tabular-nums text-content-primary" data-composer-variants="">
+          {distinct ? stageCountsText(distinct) : variantsText(quote.variants)}
         </span>
       </div>
       <dl className={styles.rows}>
@@ -230,5 +235,25 @@ export function FindingList({ findings, onFix }: { findings: readonly PreflightF
         </li>
       ))}
     </ul>
+  )
+}
+
+/**
+ * The quote refuses a draft whose variants copy each other exactly (finance-backend #166,
+ * R5 D5): an inline ink warning naming the groups, whose action goes to the compared values.
+ */
+export function DuplicatesPanel({ quote, onChange }: { quote: Quote; onChange: () => void }) {
+  const refusal = duplicateRefusal(quote)
+  if (!refusal) return null
+  return (
+    <div data-composer-duplicates={refusal.list}>
+      <StatePrompt
+        id="lab.composer.duplicates"
+        params={{ count: `${refusal.copies} of ${refusal.variants}`, list: refusal.list }}
+        actions={(copy) => (
+          <button type="button" onClick={onChange} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</button>
+        )}
+      />
+    </div>
   )
 }
