@@ -70,7 +70,9 @@ test('errors carry a code and a fixed message, never the detail', async () => {
 test('admin routes answer 403 to everyone else', async () => {
   assert.equal((await call({ method: 'GET', parts: ['admin', 'shared'] })).status, 403)
   assert.equal((await call({ method: 'GET', parts: ['admin', 'candidates'] })).status, 403)
-  assert.equal((await call({ method: 'POST', parts: ['admin', 'candidates'], body: { thesisId: '3f2b8c1e-6d4a-4b7e-9c10-2a5d7e8f9b01' } })).status, 403)
+  assert.equal((await call({ method: 'GET', parts: ['admin', 'candidates', '3f2b8c1e-6d4a-4b7e-9c10-2a5d7e8f9b01'] })).status, 403)
+  // Admins no longer put a model forward: the route is gone from the frontoffice.
+  assert.equal((await call({ method: 'POST', parts: ['admin', 'candidates'], body: { thesisId: '3f2b8c1e-6d4a-4b7e-9c10-2a5d7e8f9b01' } })).status, 404)
 })
 
 test('platform control is not served by the frontoffice', async () => {

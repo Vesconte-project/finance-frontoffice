@@ -1,34 +1,8 @@
-import type { Candidate, CheckState, Lineage, PipelineKind, PipelineView, SharedModel } from '../contract'
+import type { Lineage, PipelineKind, PipelineView } from '../contract'
 import { memberFor } from './panels'
-import { SNAPSHOT, daysAgoIso } from './world'
-import { fixtureId, hash, hex } from './random'
+import { SNAPSHOT } from './world'
+import { hash, hex } from './random'
 import type { ThesisSpec } from './theses'
-
-const CHECK = (label: string, state: CheckState) => ({ label, state })
-const READINESS = ['Runs end to end', 'Audit passed', 'Ahead after costs', 'Out-of-sample window of 6 months or more', 'Stable across periods'] as const
-
-/** The readiness list for a model with `holding` of its checks holding. */
-export function readinessChecks(holding: number): Candidate['checks'] {
-  return READINESS.map((l, i) => CHECK(l, i < holding ? 'holds' : i === holding ? 'partly' : 'fails'))
-}
-
-/** Models the other admins shared. Their theses are not in this account, so they are read-only here. */
-export function sharedByOthers(): SharedModel[] {
-  return [
-    { thesisId: fixtureId('shared:gbm-v7'), statement: 'Momentum and quality leaders beat the market over 10 days, after costs', sharedBy: 'Model review', mine: false, sharedAt: daysAgoIso(3), checksHolding: 4, checksTotal: 5, returnAfterCosts: 0.142, benchmarkReturn: 0.098 },
-    { thesisId: fixtureId('shared:vol-regime-v3'), statement: 'Low-volatility stocks fall less than the market when it is falling', sharedBy: 'Research', mine: false, sharedAt: daysAgoIso(12), checksHolding: 3, checksTotal: 5, returnAfterCosts: 0.061, benchmarkReturn: 0.098 },
-    // Shared but not selected yet, so "Select as candidate" shows on the admin page (home unit).
-    { thesisId: fixtureId('shared:margin-rebound-v2'), statement: 'Cheap stocks with improving margins catch up with their sector within a quarter', sharedBy: 'Research', mine: false, sharedAt: daysAgoIso(20), checksHolding: 2, checksTotal: 5, returnAfterCosts: 0.034, benchmarkReturn: 0.098 },
-  ]
-}
-
-export function initialCandidates(): Candidate[] {
-  const [gbm, vol] = sharedByOthers()
-  return [
-    { id: fixtureId('candidate:gbm-v7'), thesisId: gbm.thesisId, name: gbm.statement, selectedBy: gbm.sharedBy, selectedAt: daysAgoIso(2), review: 'approved', checks: readinessChecks(4) },
-    { id: fixtureId('candidate:vol-regime-v3'), thesisId: vol.thesisId, name: vol.statement, selectedBy: vol.sharedBy, selectedAt: daysAgoIso(9), review: 'waiting', checks: readinessChecks(3) },
-  ]
-}
 
 export function lineageOf(spec: ThesisSpec): Lineage {
   const h = hex(hash(spec.statement))
@@ -62,7 +36,7 @@ export function pipelineOf(kind: PipelineKind, agreementNeeded: number, holdDays
         { index: 4, title: 'Turn scores into positions', owner: 'strategy-lab', ids: 'strategy_run_31 · route: binary, threshold 0.55', lines: ['Reliability gate and cooldown applied. Changing only this stage reuses the trained model.'], reused: false, cost: 0.8 },
         { index: 5, title: 'Simulate with costs', owner: 'backtest', ids: 'backtest_run_52 · 5 bps + 2 bps slippage', lines: ['Equity curve, turnover, cost drag, benchmark-relative stats.', 'Reports: cost scenarios, time slices, per-stock contribution.'], reused: false, cost: 1.1 },
         { index: 6, title: 'Checks', owner: 'ml-lab + backtest', ids: 'not built yet', lines: ['No check engine runs yet; no check is counted.'], reused: false, cost: null },
-        { index: 7, title: 'Candidate and registry', owner: 'backend', ids: 'candidate · approved in the backoffice', lines: ['An admin selects it as a candidate. Approval and deployment happen in the backoffice.'], reused: false, cost: null },
+        { index: 7, title: 'Candidate and registry', owner: 'backend', ids: 'candidate · reviewed in the backoffice', lines: ['Its owner proposes it to Vesconte. Approval and deployment happen in the backoffice.'], reused: false, cost: null },
       ],
     }
   }

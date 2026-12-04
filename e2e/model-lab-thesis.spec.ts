@@ -40,9 +40,9 @@ async function overflow(page: Page) {
 test('a thesis is one page: no tab row, a path, one primary action, its blocks in order, and no check count anywhere', async ({ page }) => {
   await preview(page, 'thesis=full')
   await openThesis(page, /Quiet, low-volatility/)
-  // No tab row for one collection and none of its own; the thesis has a path (FV-29).
+  // No tab row of its own; the Lab's row lists only its collections (Theses, Models); the thesis has a path (FV-29).
   await expect(page.getByRole('navigation', { name: 'Thesis sections' })).toHaveCount(0)
-  await expect(page.getByRole('navigation', { name: 'Model Lab' })).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Theses', 'Models'])
   // Test again is the one primary action; New thesis lives on the Lab home.
   await expect(page.getByRole('link', { name: 'New thesis' })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Test again' })).toBeVisible()
@@ -218,7 +218,7 @@ test('a single run opens at the same kind of address, with its path back to the 
   await expect(page.locator('[data-run-timeline] [data-exposure]')).toHaveCount(1)
   const path = page.getByRole('navigation', { name: 'Path' })
   await expect(path.getByRole('link', { name: /Quiet, low-volatility/ })).toHaveAttribute('href', /^\/lab\/theses\//)
-  await expect(page.getByRole('navigation', { name: 'Model Lab' })).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Theses', 'Models'])
   // Depth changes every block, so the one switch heads the page, without Full for a reader.
   const detail = page.getByRole('radiogroup', { name: 'Detail' })
   await expect(detail).toHaveCount(1)
@@ -237,8 +237,8 @@ test('an admin has one detail switch on a thesis; Full opens How it was calculat
   const lineage = page.getByRole('region', { name: 'How it was calculated' })
   await expect(lineage).toBeVisible()
   await expect(lineage.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
-  // No tab row while Review is not served, not even for an admin.
-  await expect(page.getByRole('navigation', { name: 'Model Lab' })).toHaveCount(0)
+  // The Lab's tab row: its collections, with Review for an admin (F5.1).
+  await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Theses', 'Models', 'Review'])
   await page.getByRole('region', { name: 'Latest run' }).getByRole('link', { name: 'Open run' }).click()
   await expect(page.getByRole('radiogroup', { name: 'Detail' }).getByRole('radio', { name: 'Full' })).toBeChecked()
 })

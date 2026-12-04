@@ -1,4 +1,4 @@
-import { AUDIT_METRICS, AUDIT_STATUSES, AUDIT_TESTS, CHECK_SCALES, CLAIM_CHECKS, EXECUTION_MODES, STRESS_CHECKS, STRESS_REASONS, ModelLabError, ROW_FILTERS, ROW_FILTER_REASONS, ROW_FILTER_UNAVAILABLE, SIGNAL_BUCKETS, SIGNAL_CONTRACT, SIGNAL_NOT_EXERCISED, SIGNAL_NOT_EXERCISED_REASONS, SIGNAL_UNAVAILABLE, TIMING_AT, TIMING_ROLES, TIMING_PARTS, TIMING_RESOLUTIONS, TIMING_INSTANT_FIELDS, BAR_SESSIONS, BAR_CLOSES, TIME_UNITS, type TimingClock, type AuditTest, type CheckFamilies, type CheckFamily, type DetailRowFilter, type FamilyCheck, type HoldOut, type JointBar, type OverfitProbability, type PickedForward, type QuoteRefusal, type SetResults, type StageCounts, type StressBlock, type DetailTiming, type LeakageAudit, type ReturnBasis, type SignalBar, type SignalHorizon, type SignalInterval, type SignalNotExercised, type SignalStair, type SignalTest, type SignalTicker, type TestResults, type TimingInput, type TimingStop, type Variant, type VariantDetail } from './contract'
+import { AUDIT_METRICS, AUDIT_STATUSES, AUDIT_TESTS, CHECK_SCALES, CLAIM_CHECKS, EXECUTION_MODES, STRESS_CHECKS, STRESS_REASONS, ModelLabError, ROW_FILTERS, ROW_FILTER_REASONS, ROW_FILTER_UNAVAILABLE, SIGNAL_BUCKETS, SIGNAL_CONTRACT, SIGNAL_NOT_EXERCISED, SIGNAL_NOT_EXERCISED_REASONS, SIGNAL_UNAVAILABLE, TIMING_AT, TIMING_ROLES, TIMING_PARTS, TIMING_RESOLUTIONS, TIMING_INSTANT_FIELDS, BAR_SESSIONS, BAR_CLOSES, TIME_UNITS, type TimingClock, type AuditTest, type CheckFamilies, type CheckFamily, type DetailRowFilter, type FamilyCheck, type GuardChecks, type HoldOut, type JointBar, type OverfitProbability, type PickedForward, type QuoteRefusal, type SetResults, type StageCounts, type StressBlock, type DetailTiming, type LeakageAudit, type ReturnBasis, type SignalBar, type SignalHorizon, type SignalInterval, type SignalNotExercised, type SignalStair, type SignalTest, type SignalTicker, type TestResults, type TimingInput, type TimingStop, type Variant, type VariantDetail } from './contract'
 import { MISSING_REASON } from '../missing-value'
 
 /**
@@ -92,9 +92,14 @@ const guard = (g: unknown) => isRecord(g) && isText(g.id) && GUARD_IDS.has(g.id)
   // A guard the platform did not evaluate says why and carries no value; one it did has a value.
   && (g.state === 'not_evaluated' ? isText(g.reason) && g.value === null : g.reason === null && g.value !== null)
 
+/** Guard checks v1, as a run and a model card (the guards at the first keep) serve them. */
+export function isGuardChecks(value: unknown): value is GuardChecks {
+  return isRecord(value) && value.version === 1 && listOf(value.guards, guard)
+}
+
 function checkGuards(value: unknown): void {
   if (value === undefined || value === null) return
-  if (!isRecord(value) || value.version !== 1 || !listOf(value.guards, guard)) fail()
+  if (!isGuardChecks(value)) fail()
 }
 
 function checkTestEnvelope(value: unknown): void {
@@ -247,12 +252,16 @@ const setEstimate = (e: unknown) => isRecord(e) && numOrNull(e.point)
 const pickedForward = (p: unknown) => isRecord(p) && isText(p.method) && isText(p.firstStep) && isText(p.switchingCosts) && isCount(p.switches)
   && listOf(p.picks, (x) => isRecord(x) && isDay(x.fromDate) && isText(x.variantId)) && (p.series === null || listOf(p.series, isNumber))
   && (p.stepDays === undefined || countOrNull(p.stepDays)) && setEstimate(p.netReturn) && setEstimate(p.sharpe)
+/** Set results v2 (ENG-346 coverage): the picked-forward line states its expanded percentile. */
+const pickedForwardV2 = (p: unknown) => pickedForward(p) && isRecord(p) && p.intervalRule === 'expanded_percentile'
+  && countOrNull(p.labelHorizonDays) && isNumber(p.independentBlocks) && p.independentBlocks >= 2 && p.independentBlocks <= 12
+  && isNumber(p.intervalTail) && p.intervalTail > 0 && p.intervalTail <= 0.05
 const overfit = (o: unknown) => isRecord(o) && unit(o.probability) && numOrNull(o.medianLogit)
 const jointBar = (j: unknown) => isRecord(j) && isNumber(j.barSharpe) && isText(j.bestVariantId) && isNumber(j.bestSharpe) && typeof j.clearsBar === 'boolean' && (j.pValue === undefined || unitOrNull(j.pValue))
 
 /** The set's honest results, or null when absent or not in the served shape. Each part is read alone. */
 export function readSetResults(value: unknown): SetResults | null {
-  if (!isRecord(value) || value.version !== 1 || !isText(value.baseVariantId) || !isCount(value.distinctResults)) return null
+  if (!isRecord(value) || (value.version !== 1 && value.version !== 2) || !isText(value.baseVariantId) || !isCount(value.distinctResults)) return null
   if (!textOrNull(value.keptVariantId) || typeof value.keptPickedAfterResults !== 'boolean') return null
   const unavailable: Record<string, string> = isRecord(value.unavailable) ? Object.fromEntries(Object.entries(value.unavailable).filter(([, v]) => isText(v))) as Record<string, string> : {}
   const part = <T,>(key: 'pickedForward' | 'overfitProbability' | 'jointBar', ok: (x: unknown) => boolean): T | null => {
@@ -263,12 +272,12 @@ export function readSetResults(value: unknown): SetResults | null {
     return null
   }
   return {
-    version: 1,
+    version: value.version,
     baseVariantId: value.baseVariantId,
     distinctResults: value.distinctResults,
     keptVariantId: (value.keptVariantId as string | null) ?? null,
     keptPickedAfterResults: value.keptPickedAfterResults,
-    pickedForward: part<PickedForward>('pickedForward', pickedForward),
+    pickedForward: part<PickedForward>('pickedForward', value.version === 2 ? pickedForwardV2 : pickedForward),
     overfitProbability: part<OverfitProbability>('overfitProbability', overfit),
     jointBar: part<JointBar>('jointBar', jointBar),
     unavailable,

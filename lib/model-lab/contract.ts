@@ -594,6 +594,12 @@ export type PickedForward = Readonly<{
   switches: number
   /** Equity multipliers on the set's dates. */
   series: readonly number[] | null
+  /** Set results v2 only: B2.1's expanded percentile at `intervalTail` (below 5%) for
+   * `independentBlocks` (2 to 12), with the longest label horizon among the variants. */
+  intervalRule?: 'expanded_percentile'
+  labelHorizonDays?: number | null
+  independentBlocks?: number
+  intervalTail?: number
   netReturn: SetEstimate
   sharpe: SetEstimate
 }>
@@ -602,7 +608,8 @@ export type OverfitProbability = Readonly<{ probability: number; medianLogit: nu
 /** White's reality check on the best Sharpe: the bar the best must clear when no variant has merit. */
 export type JointBar = Readonly<{ barSharpe: number; bestVariantId: string; bestSharpe: number; clearsBar: boolean; pValue: number | null }>
 export type SetResults = Readonly<{
-  version: 1
+  /** 2 since ENG-346's coverage fix: the picked-forward ranges are expanded percentiles. */
+  version: 1 | 2
   baseVariantId: string
   distinctResults: number
   keptVariantId: string | null
@@ -1262,32 +1269,7 @@ export type AlertItem = Readonly<{
 
 /* ---------- admins ---------- */
 
-/** A model an admin shared with the other admins. Read-only for everyone but its owner. */
-export type SharedModel = Readonly<{
-  thesisId: string
-  statement: string
-  sharedBy: string
-  mine: boolean
-  sharedAt: string
-  checksHolding: number
-  checksTotal: number
-  returnAfterCosts: number | null
-  benchmarkReturn: number | null
-}>
-export type CandidateCheck = Readonly<{ label: string; state: CheckState }>
-/**
- * A model an admin selected as a candidate for production. Approval happens in
- * the backoffice; `review` only reports where it stands.
- */
-export type Candidate = Readonly<{
-  id: string
-  thesisId: string
-  name: string
-  selectedBy: string
-  selectedAt: string
-  review: 'waiting' | 'approved' | 'declined'
-  checks: readonly CandidateCheck[]
-}>
+// Shared theses and candidates (Phase 5, F5.1) live in `./models.ts`, with their parsers.
 export type PipelineStep = Readonly<{ index: number; title: string; owner: string; ids: string; lines: readonly string[]; reused: boolean; cost: number | null; members?: readonly { name: string; id: string; how: string; note: string }[] }>
 export type PipelineKind = 'thesis' | 'reuse' | 'panel'
 export type PipelineView = Readonly<{ kind: PipelineKind; title: string; steps: readonly PipelineStep[]; note: string | null }>
@@ -1327,12 +1309,19 @@ export type DifferenceYear = Readonly<{
 
 /** A minus B on the dates both runs share. `daily` is a fraction; totals are percentage points. */
 export type PairedDifference = Readonly<{
-  version: 1
+  /** 2 since ENG-346's coverage fix: the 90% range is B2.1's expanded percentile. */
+  version: 1 | 2
   method: 'stationary_block_bootstrap'
   seed: number
   resamples: number
   meanBlockLengthDays: number | null
   meanBlockLengthRule: 'ceil_cube_root_trading_days'
+  /** v2 only: the range is read at `intervalTail` (below 5%) for `independentBlocks` (2 to 12),
+   * with the longer label horizon of the two runs. */
+  intervalRule?: 'expanded_percentile'
+  independentBlocks?: number | null
+  intervalTail?: number | null
+  labelHorizonDays?: number | null
   sharedDays: number
   aOnlyDays: number
   bOnlyDays: number

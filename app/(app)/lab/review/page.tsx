@@ -1,15 +1,14 @@
 import Link from 'next/link'
-import { Check, Hourglass, X, type LucideIcon } from 'lucide-react'
 import Problem from '@/components/model-lab/Problem'
-import SelectCandidate from '@/components/model-lab/SelectCandidate'
-import alertStyles from '@/components/model-lab/alerts/alerts.module.css'
+import { ClaimTally, ReviewState } from '@/components/model-lab/models/review'
 import { PageTitle, pct } from '@/components/model-lab/ui'
 import { buttonClass } from '@/components/ui/Button'
 import MissingValue from '@/components/ui/MissingValue'
 import PromptPanel from '@/components/ui/PromptPanel'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { labContext, load } from '@/lib/model-lab/context'
-import { ModelLabError, type Candidate, type SharedModel } from '@/lib/model-lab/contract'
+import { ModelLabError } from '@/lib/model-lab/contract'
+import type { Candidate, SharedThesis } from '@/lib/model-lab/models'
 import { formatDay } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { stateCopy } from '@/lib/state-copy'
@@ -19,36 +18,15 @@ import { LAB_NAV, labHref } from '@/lib/model-lab/ia'
 export const metadata = { title: 'Review' }
 export const dynamic = 'force-dynamic'
 
-/**
- * Where a candidate stands in the backoffice, in its own three words, drawn in the
- * inbox's ink shapes: waiting in a quiet ring, approved in an ink ring, declined in
- * solid ink. No gain or loss colour: neither is a call to buy or sell.
- */
-const REVIEW: Readonly<Record<Candidate['review'], { label: string; tone: 'ok' | 'warn' | 'bad'; Icon: LucideIcon }>> = {
-  waiting: { label: 'Waiting for approval', tone: 'ok', Icon: Hourglass },
-  approved: { label: 'Approved', tone: 'warn', Icon: Check },
-  declined: { label: 'Declined', tone: 'bad', Icon: X },
-}
-
-function ReviewState({ review }: { review: Candidate['review'] }) {
-  const { label, tone, Icon } = REVIEW[review]
-  return (
-    <span className="inline-flex items-center gap-2 text-label-sm text-content-primary">
-      <span aria-hidden="true" data-tone={tone} data-size="sm" className={alertStyles.tone}><Icon strokeWidth={2.5} /></span>
-      {label}
-    </span>
-  )
-}
-
-function Returns({ model }: { model: Pick<SharedModel, 'returnAfterCosts' | 'benchmarkReturn'> }) {
+function Returns({ model }: { model: Pick<SharedThesis, 'returnAfterCosts' | 'benchmarkReturn'> }) {
   if (model.returnAfterCosts === null) return <MissingValue variant="label" reason={MISSING_REASON.notCalculated} subject="Return after costs" />
   const r = model.returnAfterCosts
   return (
     <span className="text-right">
       <span className="sr-only">After costs </span>
-      <span className={cn('block font-mono text-[15px] leading-tight tabular-nums', r > 0 ? 'text-[var(--up-ink,var(--up))]' : r < 0 ? 'text-[var(--down)]' : 'text-content-primary')}>{pct(r)}</span>
+      <span className={cn('block font-mono text-[15px] leading-tight tabular-nums', r > 0 ? 'text-[var(--up-ink,var(--up))]' : r < 0 ? 'text-[var(--down)]' : 'text-content-primary')}>{pct(r / 100)}</span>
       <span className="block text-caption text-content-muted">
-        vs {model.benchmarkReturn !== null ? <span className="font-mono tabular-nums">{pct(model.benchmarkReturn)}</span> : <MissingValue variant="label" reason={MISSING_REASON.notCalculated} subject="Benchmark" />}
+        vs {model.benchmarkReturn !== null ? <span className="font-mono tabular-nums">{pct(model.benchmarkReturn / 100)}</span> : <MissingValue variant="label" reason={MISSING_REASON.notCalculated} subject="Benchmark" />}
       </span>
     </span>
   )
@@ -57,18 +35,18 @@ function Returns({ model }: { model: Pick<SharedModel, 'returnAfterCosts' | 'ben
 const ROW = 'grid gap-x-5 gap-y-3 rounded-md border border-[var(--line)] bg-[var(--surface)] px-4 py-3.5 md:items-center'
 
 /**
- * Review, for admins: one page, no tabs (IA 2.2). Shared theses first, then the
- * candidates put forward from them; approval happens in the backoffice. Checks are not
- * built, so no row carries a count or a readiness mark.
+ * Review, for admins: one page, no tabs (IA 2.2), read-only (F5.1). Shared theses first,
+ * each with the model that stands for it, then the models their owners proposed to
+ * Vesconte with consent (B5.2). Admins cannot put a model forward: the platform answers
+ * 410 `owner_must_propose`. Approval happens in the backoffice; `review` is only reported.
  */
 export default async function ReviewPage() {
   const { source, viewer } = await labContext()
   if (viewer.role !== 'admin') return <Problem error={new ModelLabError('forbidden')} />
 
-  const [shared, candidates] = await Promise.all([load(() => source.adminShared()), load(() => source.adminCandidates())])
-  const selected = new Set(candidates.ok ? candidates.data.map((c) => c.thesisId) : [])
-  // A candidates list that is not served (404) hides Select: a select would 404 too.
-  const canSelect = candidates.ok
+  const [shared, list] = await Promise.all([load(() => source.adminShared()), load(() => source.adminCandidates())])
+  const candidates = list.ok ? ({ ok: true, data: list.data.candidates } as const) : list
+  const proposed = new Set(candidates.ok ? candidates.data.map((c: Candidate) => c.modelId) : [])
 
   let sharedBody: React.ReactNode
   // Not served (404): the platform has no list of shared theses yet. A neutral state, not an error.
@@ -95,14 +73,14 @@ export default async function ReviewPage() {
         <div aria-hidden="true" className="hidden gap-x-5 px-4 text-caption text-content-muted md:grid md:grid-cols-[minmax(0,1fr)_6.5rem_10rem]">
           <span>Thesis</span>
           <span className="justify-self-end">After costs</span>
-          <span />
+          <span className="justify-self-end">Model</span>
         </div>
         <ul className="space-y-2">
           {shared.data.map((m) => (
             <li key={m.thesisId} className={cn(ROW, 'md:grid-cols-[minmax(0,1fr)_6.5rem_10rem]')}>
               <div className="min-w-0 space-y-1">
                 <p className="text-caption text-content-muted">
-                  Shared by {m.mine ? 'you' : m.sharedBy}
+                  Shared by {m.mine ? 'you' : 'another admin'}
                   {formatDay(m.sharedAt) ? <> · <time dateTime={m.sharedAt} className="font-mono tabular-nums">{formatDay(m.sharedAt)}</time></> : null}
                 </p>
                 {m.mine ? (
@@ -112,8 +90,15 @@ export default async function ReviewPage() {
                 )}
               </div>
               <div className="md:justify-self-end"><Returns model={m} /></div>
-              <div className="md:justify-self-end">
-                {canSelect ? <SelectCandidate thesisId={m.thesisId} selected={selected.has(m.thesisId)} /> : null}
+              <div className="flex flex-wrap items-center gap-2 md:justify-self-end">
+                {m.modelId ? (
+                  <>
+                    <Link href={labHref.model(m.modelId)} className="font-mono text-[12px] text-content-primary underline underline-offset-2">{m.modelId.slice(-4)}</Link>
+                    {proposed.has(m.modelId) ? <span className="text-caption text-content-muted">Proposed</span> : null}
+                  </>
+                ) : (
+                  <MissingValue variant="label" reason="Nothing kept" subject="Model" />
+                )}
               </div>
             </li>
           ))}
@@ -150,14 +135,12 @@ export default async function ReviewPage() {
           <li key={c.id} className={cn(ROW, 'md:grid-cols-[minmax(0,1fr)_auto_11rem]')}>
             <div className="min-w-0 space-y-1">
               <p className="text-caption text-content-muted">
-                Selected by {c.selectedBy === 'You' ? 'you' : c.selectedBy}
-                {formatDay(c.selectedAt) ? <> · <time dateTime={c.selectedAt} className="font-mono tabular-nums">{formatDay(c.selectedAt)}</time></> : null}
+                Proposed by its owner
+                {formatDay(c.putForwardAt) ? <> · <time dateTime={c.putForwardAt} className="font-mono tabular-nums">{formatDay(c.putForwardAt)}</time></> : null}
               </p>
-              <p className="line-clamp-2 text-[15px] leading-snug text-content-primary">{c.name}</p>
+              <Link href={labHref.candidate(c.id)} className="line-clamp-2 text-[15px] leading-snug text-content-primary underline-offset-2 hover:underline" data-candidate-link="">{c.name}</Link>
             </div>
-            <span className="inline-flex items-center gap-2 text-caption text-content-muted">
-              Checks <MissingValue variant="label" reason={MISSING_REASON.notBuilt} subject="Checks" />
-            </span>
+            <ClaimTally candidate={c} />
             <div className="md:justify-self-end"><ReviewState review={c.review} /></div>
           </li>
         ))}
@@ -181,7 +164,10 @@ export default async function ReviewPage() {
             <h2 id="candidates-heading" className="text-section-title text-content-primary">Candidates</h2>
             {candidates.ok ? <span className="text-caption tabular-nums text-content-muted">{candidates.data.length}</span> : null}
           </div>
-          <p className="text-caption text-content-muted">Approval happens in the backoffice.</p>
+          <p className="text-caption text-content-muted">
+            {list.ok ? <><span className="font-mono tabular-nums">{list.data.platform.candidates}</span> proposed of <span className="font-mono tabular-nums">{list.data.platform.modelsKept}</span> models kept · </> : null}
+            Approval happens in the backoffice.
+          </p>
         </div>
         {candidatesBody}
       </section>

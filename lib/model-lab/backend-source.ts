@@ -9,7 +9,6 @@ import {
   errorFromResultsStatus,
   errorFromStatus,
   type AlertItem,
-  type Candidate,
   type CompareRef,
   type RunComparison,
   type Draft,
@@ -27,7 +26,6 @@ import {
   type PanelToday,
   type PipelineKind,
   type PipelineView,
-  type SharedModel,
   type Quote,
   type Run,
   type TestResults,
@@ -39,6 +37,20 @@ import {
   type WatchSettings,
 } from './contract'
 import { PlatformError } from '../platform-client'
+import {
+  parseCandidateReview,
+  parseCandidates,
+  parseConsent,
+  parseModelCard,
+  parseModels,
+  parseProposal,
+  parseShared,
+  proposeRefusal,
+  withdrawRefusal,
+  type ProposeBody,
+  type ProposeOutcome,
+  type WithdrawOutcome,
+} from './models'
 import { parseSettings, type SettingsCatalogue } from './settings'
 import { platformSession } from '../platform-server'
 import type { ModelLabSource, PanelPatch } from './source'
@@ -166,9 +178,36 @@ export class BackendSource implements ModelLabSource {
   async listAlerts() { return this.list<AlertItem>(await this.read('/model-lab/alerts'), 'alerts') }
   async markAlertsRead(ids: readonly string[] | 'all') { await this.send('POST', '/model-lab/alerts/read', { ids }) }
 
-  async adminShared() { return this.list<SharedModel>(await this.read('/model-lab/admin/shared'), 'models') }
-  async adminCandidates() { return this.list<Candidate>(await this.read('/model-lab/admin/candidates'), 'candidates') }
-  selectCandidate = (thesisId: string) => this.send<Candidate>('POST', '/model-lab/admin/candidates', { thesisId })
+  listModels = async () => parseModels(await this.read('/model-lab/models'))
+  getModel = async (modelId: string) => parseModelCard(await this.read(`/model-lab/models/${modelId}`))
+  proposeConsent = async () => parseConsent(await this.read('/model-lab/consents/propose'))
+  async proposeModel(modelId: string, consent: ProposeBody): Promise<ProposeOutcome> {
+    try {
+      const response = await this.session.request(`/model-lab/models/${modelId}/propose`, {
+        method: 'POST',
+        body: { account_id: this.session.account.id, consent_text_version: consent.consentTextVersion, consent_text_sha256: consent.consentTextSha256 },
+      })
+      return { outcome: 'proposed', ...parseProposal(camelizeKeys(await response.json())) }
+    } catch (error) {
+      const reason = error instanceof PlatformError && error.status === 409 ? proposeRefusal(error.detail) : null
+      if (reason) return { outcome: 'refused', reason }
+      throw toModelLabError(error)
+    }
+  }
+  async withdrawModel(modelId: string): Promise<WithdrawOutcome> {
+    try {
+      const response = await this.session.request(`/model-lab/models/${modelId}/withdraw`, { method: 'POST', body: { account_id: this.session.account.id } })
+      return { outcome: 'withdrawn', ...parseProposal(camelizeKeys(await response.json())) }
+    } catch (error) {
+      const reason = error instanceof PlatformError && error.status === 409 ? withdrawRefusal(error.detail) : null
+      if (reason) return { outcome: 'refused', reason }
+      throw toModelLabError(error)
+    }
+  }
+
+  adminShared = async () => parseShared(await this.read('/model-lab/admin/shared'))
+  adminCandidates = async () => parseCandidates(await this.read('/model-lab/admin/candidates'))
+  adminCandidate = async (id: string) => parseCandidateReview(await this.read(`/model-lab/admin/candidates/${id}`))
   adminPipeline = (kind: PipelineKind) => this.read<PipelineView>(`/model-lab/admin/pipeline/${kind}`)
 }
 
