@@ -343,6 +343,26 @@ const AUDIT = {
 }
 const parseDetail = (body: unknown) => parseVariantDetail(camelizeKeys(body))
 
+/* Timing contract v2 (R6 C1/C4, ENG-339): v1 plus the bar, the unit, and each stop's part and resolution. */
+const STOP2 = (session: number, at: string, part: string | null, source: string) => ({ session, at, part, instant: null, resolution: 'day', source })
+const CLOCK = (part: string | null, localTime: string | null, timezone: string | null, resolution: string, source: string) => ({ part, local_time: localTime, timezone, resolution, source })
+const TIMING_V2 = {
+  ...TIMING,
+  version: 2,
+  bar: { frequency: '1d', session: 'regular', close: 'official', source: 'dataset_default' },
+  time_unit: 'session',
+  instants: {
+    measured_at: CLOCK('close', null, null, 'day', 'row_session_convention'),
+    published_at: CLOCK(null, null, null, 'unknown', 'availability_not_exported'),
+    available_at: CLOCK(null, null, null, 'day', 'feature_store.available_at'),
+    decided_at: CLOCK('night', '00:00', 'America/New_York', 'day', 'ml_lab.timing.decision_time_policy'),
+    traded_at: CLOCK('open', null, null, 'day', 'backtest.timing.execution_mode'),
+  },
+  inputs: [
+    { name: 'momentum_20d', role: 'feature', measured: STOP2(0, 'close', 'close', 'row_session_convention'), published: null, used: STOP2(1, 'decision', 'night', 'ml_lab.timing.feature_lag_days'), traded: STOP2(2, 'open', 'open', 'backtest.timing.execution_mode'), unavailable: { published: 'availability_not_exported' } },
+  ],
+}
+
 test('the variant detail reads timing, rows by filter and the leakage audit as served', () => {
   const d = parseDetail(detailPayload({ timing: TIMING, rows_by_filter: ROWS_BY_FILTER, leakage_audit: AUDIT }))
   assert.equal(d.timing?.featureLagSessions, 1)
@@ -390,7 +410,14 @@ test('a Phase 4 member that does not fit becomes null with its reason, and the r
  * the page made up. The other Phase 4 members and the older members read as before.
  */
 const CLOSED: readonly (readonly [string, 'timing' | 'rowsByFilter' | 'leakageAudit', Record<string, unknown>])[] = [
-  ['timing version', 'timing', { timing: { ...TIMING, version: 2 } }],
+  ['timing version', 'timing', { timing: { ...TIMING, version: 3 } }],
+  ['v2 session part', 'timing', { timing: { ...TIMING_V2, instants: { ...TIMING_V2.instants, traded_at: { ...CLOCK('open', null, null, 'day', 'x'), part: 'auction' } } } }],
+  ['v2 resolution', 'timing', { timing: { ...TIMING_V2, instants: { ...TIMING_V2.instants, measured_at: CLOCK('close', null, null, 'minute', 'x') } } }],
+  ['v2 bar session', 'timing', { timing: { ...TIMING_V2, bar: { ...TIMING_V2.bar, session: 'overnight' } } }],
+  ['v2 time unit', 'timing', { timing: { ...TIMING_V2, time_unit: 'calendar_day' } }],
+  ['v2 instant on a date-only stop', 'timing', { timing: { ...TIMING_V2, inputs: [{ ...TIMING_V2.inputs[0], measured: { ...TIMING_V2.inputs[0].measured, instant: '2026-12-03T16:00:00-05:00' } }] } }],
+  ['v2 instant without an offset', 'timing', { timing: { ...TIMING_V2, inputs: [{ ...TIMING_V2.inputs[0], measured: { ...TIMING_V2.inputs[0].measured, resolution: 'second', instant: '2026-12-03T16:00:00' } }] } }],
+  ['v2 missing instants', 'timing', { timing: { ...TIMING_V2, instants: undefined } }],
   ['execution_mode', 'timing', { timing: { ...TIMING, execution_mode: 'next_vwap' } }],
   ['role', 'timing', { timing: { ...TIMING, inputs: [{ ...TIMING.inputs[0], role: 'macro' }] } }],
   ['at', 'timing', { timing: { ...TIMING, inputs: [{ ...TIMING.inputs[0], used: STOP(1, 'auction', 'ml_lab.timing.feature_lag_days') }] } }],
@@ -1135,4 +1162,31 @@ test('a run in progress reads as a signal test from its stages, never as a train
   assert.equal(isSignalProgress({ stages: [stage(0, 'Data'), stage(1, 'Signal test'), stage(2, 'Results')] }), true)
   assert.equal(isSignalProgress({ stages: ['Data', 'Model', 'Rules', 'Simulation', 'Results'].map((name, i) => stage(i, name)) }), false)
   assert.equal(isSignalProgress({ stages: [] }), false)
+})
+
+test('timing v2 is read: bar, unit, instants with their resolution, and parts on each stop', () => {
+  const d = parseDetail(detailPayload({ timing: TIMING_V2 }))
+  assert.equal(d.timing?.version, 2)
+  assert.deepEqual(d.timing?.bar, { frequency: '1d', session: 'regular', close: 'official', source: 'dataset_default' })
+  assert.equal(d.timing?.timeUnit, 'session')
+  assert.equal(d.timing?.instants?.decidedAt.localTime, '00:00')
+  assert.equal(d.timing?.instants?.decidedAt.resolution, 'day')
+  assert.equal(d.timing?.instants?.publishedAt.resolution, 'unknown')
+  assert.equal(d.timing?.inputs?.[0].measured?.part, 'close')
+  assert.equal(d.timing?.inputs?.[0].measured?.instant, null)
+  assert.deepEqual(d.unavailable, {})
+})
+
+test('timing v2 keeps a precise instant only at second resolution, with its offset', () => {
+  const measured = { ...TIMING_V2.inputs[0].measured, resolution: 'second', instant: '2026-12-03T21:00:00Z' }
+  const d = parseDetail(detailPayload({ timing: { ...TIMING_V2, bar: { ...TIMING_V2.bar, frequency: '5m' }, inputs: [{ ...TIMING_V2.inputs[0], measured }] } }))
+  assert.equal(d.timing?.inputs?.[0].measured?.instant, '2026-12-03T21:00:00Z')
+  assert.equal(d.timing?.bar?.frequency, '5m')
+})
+
+test('timing v1 still reads, without the v2 fields', () => {
+  const d = parseDetail(detailPayload({ timing: TIMING }))
+  assert.equal(d.timing?.version, 1)
+  assert.equal(d.timing && 'instants' in d.timing, false)
+  assert.equal(d.timing?.inputs?.[0].measured?.part, undefined)
 })

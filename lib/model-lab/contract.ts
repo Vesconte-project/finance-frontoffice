@@ -723,6 +723,14 @@ export type DetailSignalAction = Readonly<{ column: string; value: string | null
 /* The closed sets, as finance-backend declares them (`app/model_lab_timing.py`, `app/model_lab_detail.py`). */
 export const TIMING_AT = ['close', 'open', 'decision'] as const
 export const TIMING_ROLES = ['feature', 'context'] as const
+/* Timing contract v2 (R6 C1/C4, ENG-339): the parts of a session, how precise a time is, and the bar a run reads. */
+export const TIMING_VERSIONS = [1, 2] as const
+export const TIMING_PARTS = ['pre', 'open', 'regular', 'close', 'post', 'night'] as const
+export const TIMING_RESOLUTIONS = ['day', 'second', 'unknown'] as const
+export const TIMING_INSTANT_FIELDS = ['measuredAt', 'publishedAt', 'availableAt', 'decidedAt', 'tradedAt'] as const
+export const BAR_SESSIONS = ['regular', 'extended', 'all'] as const
+export const BAR_CLOSES = ['official', 'last_trade'] as const
+export const TIME_UNITS = ['session', 'bar'] as const
 export const EXECUTION_MODES = ['signal_close', 'next_close', 'next_open'] as const
 export const ROW_FILTERS = ['feature_selection', 'incomplete_rows', 'test_windows'] as const
 export const ROW_FILTER_REASONS = ['entity_not_in_run', 'missing_feature_label_or_lag', 'not_in_a_completed_test_window'] as const
@@ -733,6 +741,10 @@ export const AUDIT_STATUSES = ['ok', 'not_available'] as const
 
 export type TimingAt = (typeof TIMING_AT)[number]
 export type TimingRole = (typeof TIMING_ROLES)[number]
+export type TimingPart = (typeof TIMING_PARTS)[number]
+/** `day`: the source holds a date only, so any clock time shown with it is a convention, never a measured instant. */
+export type TimingResolution = (typeof TIMING_RESOLUTIONS)[number]
+export type TimingInstantField = (typeof TIMING_INSTANT_FIELDS)[number]
 export type ExecutionMode = (typeof EXECUTION_MODES)[number]
 export type RowFilterCode = (typeof ROW_FILTERS)[number]
 export type RowFilterReason = (typeof ROW_FILTER_REASONS)[number]
@@ -742,7 +754,30 @@ export type AuditMetric = (typeof AUDIT_METRICS)[number]
 export type AuditStatus = (typeof AUDIT_STATUSES)[number]
 
 /** A session counted on the entity's own rows from the measured row (0), and when in that session. */
-export type TimingStop = Readonly<{ session: number; at: TimingAt; source: string }>
+export type TimingStop = Readonly<{
+  session: number
+  at: TimingAt
+  source: string
+  /** v2 only (absent in v1): the part of the session. */
+  part?: TimingPart | null
+  /** v2 only: an ISO-8601 instant with its offset, set only when `resolution` is `second`. */
+  instant?: string | null
+  /** v2 only. */
+  resolution?: TimingResolution
+}>
+
+/** v2: when, in the exchange's or the decision's clock, a stop happens, and how precisely the source knows it. */
+export type TimingClock = Readonly<{
+  part: TimingPart | null
+  /** Local wall-clock `HH:MM` in `timezone`; with resolution `day` it is a convention. */
+  localTime: string | null
+  timezone: string | null
+  resolution: TimingResolution
+  source: string
+}>
+
+/** v2: the bar the run reads (finance-backend dataset manifest `bars`). */
+export type TimingBar = Readonly<{ frequency: string; session: (typeof BAR_SESSIONS)[number]; close: (typeof BAR_CLOSES)[number]; source: string }>
 
 /** One input's measured → published → used → traded (finance-backend #149, `timing.inputs`). */
 export type TimingInput = Readonly<{
@@ -760,7 +795,13 @@ export type TimingInput = Readonly<{
 
 /** The timing contract the variant ran under, as data (finance-backend #149). */
 export type DetailTiming = Readonly<{
-  version: 1
+  version: (typeof TIMING_VERSIONS)[number]
+  /** v2 only. */
+  bar?: TimingBar
+  /** v2 only: what `*Sessions` count. */
+  timeUnit?: (typeof TIME_UNITS)[number]
+  /** v2 only: measured, published, available, decided and traded, each with its resolution. */
+  instants?: Readonly<Record<TimingInstantField, TimingClock>>
   featureLagSessions: number | null
   executionMode: ExecutionMode | null
   signalToReturnLagSessions: number | null
