@@ -119,7 +119,13 @@ const estimate = (e: unknown) => {
 /** A variant's intervals; `undefined` is an older backend and is left as it is. */
 function checkIntervals(value: unknown): void {
   if (value === undefined || value === null) return
-  if (!isRecord(value) || value.version !== 1 || value.method !== 'stationary_block_bootstrap' || value.meanBlockLengthRule !== 'ceil_cube_root_trading_days') fail()
+  if (!isRecord(value) || (value.version !== 1 && value.version !== 2) || value.method !== 'stationary_block_bootstrap' || value.meanBlockLengthRule !== 'ceil_cube_root_trading_days') fail()
+  // v2 (finance-backend, ENG-346 coverage): the range is read at a tail below 5%, from 2 to 12 blocks.
+  if (value.version === 2) {
+    if (value.intervalRule !== 'expanded_percentile') fail()
+    if (!(value.independentBlocks === null || (isNumber(value.independentBlocks) && value.independentBlocks >= 2 && value.independentBlocks <= 12))) fail()
+    if (!(value.intervalTail === null || (isNumber(value.intervalTail) && value.intervalTail > 0 && value.intervalTail <= 0.05))) fail()
+  }
   if (!isInt(value.seed) || !isCount(value.resamples) || !countOrNull(value.meanBlockLengthDays)) fail()
   const n = value.effectiveN
   if (!isRecord(n) || !countOrNull(n.tradingDays) || !countOrNull(n.labelHorizonDays) || !countOrNull(n.independentHorizonWindows)) fail()
