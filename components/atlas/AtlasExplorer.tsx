@@ -151,6 +151,7 @@ function readPalette(element: Element): Palette {
     up: token('--up', '#0F7B55'),
     down: token('--down', '#C2362B'),
     dark: luminance < 110,
+    mono: token('--font-mono', 'ui-monospace, monospace'),
   }
 }
 
@@ -559,9 +560,16 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
         animating = true
       }
     }
+    // DOM tips over the canvas: names and tags give way to them, never draw under them
+    const origin = canvas.getBoundingClientRect()
+    const avoid = [...(frameRef.current?.querySelectorAll<HTMLElement>('[data-atlas-avoid]') ?? [])].map((element) => {
+      const box = element.getBoundingClientRect()
+      return { x0: box.left - origin.left - 4, y0: box.top - origin.top - 4, x1: box.right - origin.left + 4, y1: box.bottom - origin.top + 4 }
+    })
     drawAtlas(context, {
       viewport,
       camera,
+      avoid,
       zoom: camera.k / fit.k,
       extent: mapExtent(bounds, fit),
       palette,
@@ -1638,7 +1646,7 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
             )
           })() : null}
           {densityTip && !hover ? (
-            <span className={`${styles.tip} ${styles.patchTip}`} role="status" style={{ left: densityTip.x, top: densityTip.y }}>{densityTip.text}</span>
+            <span className={`${styles.tip} ${styles.patchTip}`} data-atlas-avoid="" role="status" style={{ left: densityTip.x, top: densityTip.y }}>{densityTip.text}</span>
           ) : null}
           {invite ? (
             <div className={styles.densityInvite} data-atlas-density-invite="">

@@ -32,7 +32,7 @@ import {
   type Viewport,
 } from '@/lib/atlas-view'
 
-export type Palette = { bg: string; surface: string; text: string; muted: string; accent: string; up: string; down: string; dark: boolean }
+export type Palette = { bg: string; surface: string; text: string; muted: string; accent: string; up: string; down: string; dark: boolean; /** The mono token's font family, for the counts in the tie tags. */ mono?: string }
 
 /** A company's path over the time bar, in map units, oldest first. */
 export type PathLine = { points: AtlasPoint[]; selected: boolean }
@@ -70,6 +70,8 @@ export const NO_OVERLAY: Overlay = {
 export type Scene = {
   viewport: Viewport
   camera: Camera
+  /** DOM tips over the canvas, in canvas pixels: names and tags are placed around them. */
+  avoid?: readonly Rect[]
   /** Zoom against the whole-map fit. */
   zoom: number
   /** The map's shorter side at the whole-map fit, in CSS pixels; ball sizes scale with it. */
@@ -106,7 +108,7 @@ export type Scene = {
   reveal?: { t: number } | null
 }
 
-type Rect = { x0: number; y0: number; x1: number; y1: number }
+export type Rect = { x0: number; y0: number; x1: number; y1: number }
 
 const SANS = '"IBM Plex Sans", system-ui, sans-serif'
 /** One dash for everything real but not shown in detail here (see the file's head). */
@@ -934,7 +936,7 @@ function drawLabels(
   balls: ReadonlyMap<string, { x: number; y: number; r: number; alpha: number }>,
 ): Rect[] {
   const { palette, viewport, zoom } = scene
-  const placed: Rect[] = []
+  const placed: Rect[] = [...(scene.avoid ?? [])]
   const halo = (text: string, x: number, y: number, fill: string, alpha: number) => {
     context.lineJoin = 'round'
     context.lineWidth = 3.5
@@ -997,18 +999,26 @@ function drawLabels(
 }
 
 function drawPills(context: CanvasRenderingContext2D, scene: Scene, pills: Pill[], placed: Rect[]) {
-  // Counts sit around the names, never on them; one with no room is left out. A solid tag with a
-  // small radius, as the site draws its other values, never a translucent pill.
-  const { palette } = scene
-  context.font = `500 11px ${SANS}`
-  context.textAlign = 'center'
+  // Counts sit around the names, never on them, and inside the view; one with no room is left out.
+  // A solid tag with a small radius, as the site draws its other values, never a translucent pill.
+  // Its numbers are set in the mono token, as the site sets every other figure.
+  const { palette, viewport } = scene
+  const sans = `500 11px ${SANS}`
+  const mono = `500 11px ${palette.mono ?? 'ui-monospace, monospace'}`
+  context.textAlign = 'left'
   context.textBaseline = 'middle'
   for (const { at, text, color, strong, tries } of pills) {
-    const width = context.measureText(text).width + 12
+    const runs = text.split(/([-+]?\d[\d.,%]*)/).filter(Boolean).map((part) => ({ part, font: /^[-+]?\d/.test(part) ? mono : sans }))
+    const widths = runs.map(({ part, font }) => {
+      context.font = font
+      return context.measureText(part).width
+    })
+    const width = widths.reduce((sum, run) => sum + run, 0) + 12
     // a pill on a curve tries points along it first, then steps off it
     const spots: AtlasPoint[] = [...(tries ?? [at]), ...[-24, 24, -48, 48].map((dy): AtlasPoint => [at[0], at[1] + dy])]
     for (const [x, y] of spots) {
       const rect = { x0: x - width / 2, x1: x + width / 2, y0: y - 10, y1: y + 10 }
+      if (rect.x0 < 4 || rect.x1 > viewport.width - 4 || rect.y0 < 4 || rect.y1 > viewport.height - 4) continue
       if (placed.some((other) => overlaps(other, rect))) continue
       placed.push(rect)
       context.beginPath()
@@ -1019,8 +1029,14 @@ function drawPills(context: CanvasRenderingContext2D, scene: Scene, pills: Pill[
       context.lineWidth = 1
       context.stroke()
       context.fillStyle = rgba(color ?? palette.accent, 1)
-      context.fillText(text, x, y)
+      let left = rect.x0 + 6
+      runs.forEach(({ part, font }, index) => {
+        context.font = font
+        context.fillText(part, left, y)
+        left += widths[index]
+      })
       break
     }
   }
+  context.textAlign = 'center'
 }
