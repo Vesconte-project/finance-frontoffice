@@ -150,6 +150,10 @@
   text-align: left;
 }
 
+.matrix th[scope='row'] {
+  font-weight: 400;
+}
+
 .matrix thead th:not(:first-child),
 .matrix td {
   width: 4.75rem;

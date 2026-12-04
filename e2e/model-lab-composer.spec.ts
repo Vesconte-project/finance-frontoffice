@@ -212,6 +212,68 @@ test('a fix on a blocking check runs again and focus lands on the new status', a
   await expect(page.getByRole('radio', { name: 'Quick' })).toBeChecked()
 })
 
+test('one Checks section: guards always on, the claim with its thresholds, stress by level with its price', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await preview(page, 'role=investor', 'advanced')
+  await open(page)
+  await expect(page.getByRole('heading', { name: 'How careful' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Extra checks' })).toHaveCount(0)
+  await addStocks(page, ['FXA1', 'FXA2', 'FXA3', 'FXA4', 'FXA5'])
+  await priced(page)
+
+  const checks = page.locator('section', { has: page.getByRole('heading', { name: 'Checks', level: 2 }) })
+  const families = checks.locator('[data-check-family]')
+  await expect(families).toHaveCount(5)
+  expect(await families.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-check-family')))).toEqual(['guards', 'claim', 'stress', 'placebo', 'holdout'])
+  await expect(checks.getByRole('list', { name: 'Guards' }).getByRole('listitem')).toHaveCount(6)
+  await expect(checks.locator('[data-check-family="guards"]')).toContainText('Always on')
+
+  // The claim's criteria are the quote's check_policy, as numbers with their scale.
+  await expect(checks.locator('dl[aria-label="Claim checks"] > div')).toHaveCount(3)
+  await expect(checks.locator('[data-check="excess_after_costs"]')).toContainText('> 0 points')
+  await expect(checks.locator('[data-check="deflated_sharpe"]')).toContainText('≥ 0.95 probability')
+  await expect(checks.getByText('Criteria v1 · 2b2b2b2b')).toBeVisible()
+
+  // Stress: Standard runs four, Thorough adds other seeds; each level shows its served price.
+  const matrix = checks.locator('[data-stress-matrix]')
+  await expect(page.getByRole('radio', { name: 'Standard' })).toBeChecked()
+  await expect(matrix.locator('td[data-chosen] [data-runs]')).toHaveCount(4)
+  await expect(checks.locator('[data-check-family="stress"]')).toContainText('4 of 5')
+  const price = matrix.locator('[data-price-row="Checks"] td')
+  await expect(price).toHaveCount(3)
+  await expect(price.first()).toHaveText('Free')
+  await expect(price.nth(1)).toHaveText(/^\d/)
+  await expect(matrix.locator('[data-price-row="Run total"] td').nth(2)).toHaveText(/^\d/)
+  await page.getByRole('radio', { name: 'Thorough' }).click()
+  await expect(matrix.locator('td[data-chosen] [data-runs]')).toHaveCount(5)
+  await expect(checks.getByText('Criteria v1 · 3c3c3c3c')).toBeVisible()
+  const total = await matrix.locator('[data-price-row="Run total"] td').nth(2).textContent()
+  await expect(page.getByRole('button', { name: /^Start run ·/ })).toContainText(total!.trim())
+
+  // Placebo and the hold-out are marked slots; nothing reads as a verdict before a run.
+  await expect(checks.locator('[data-check-family="placebo"]')).toContainText('Not available yet')
+  await expect(checks.locator('[data-check-family="holdout"]')).toContainText('Not available yet')
+  await expect(checks.locator('[data-holdout-slot]')).toContainText('6 years of history')
+  await expect(checks).not.toContainText(/Holds|Unclear|Does not hold|Pass|Fail/)
+})
+
+test('on Free the Checks section shows the criteria and no price rows', async ({ page }) => {
+  await preview(page, 'plan=free')
+  await open(page)
+  const checks = page.locator('section', { has: page.getByRole('heading', { name: 'Checks', level: 2 }) })
+  await expect(checks.locator('[data-stress-matrix]')).toBeVisible()
+  await expect(checks.locator('[data-price-row]')).toHaveCount(0)
+  await expect(checks.getByText('Fixed when priced')).toBeVisible()
+})
+
+test('an admin at Full keeps Register as a candidate, and the old check toggles are gone', async ({ page }) => {
+  await preview(page, 'role=admin', 'lab')
+  await open(page)
+  await expect(page.getByLabel('Register the result as a candidate')).toBeVisible()
+  await expect(page.getByText('Look-ahead check')).toHaveCount(0)
+  await expect(page.getByText('Robustness checks')).toHaveCount(0)
+})
+
 test('on a Free account the composer works, no price is asked for and Run opens with Pro', async ({ page }) => {
   const quotes: string[] = []
   page.on('request', (request) => { if (request.url().includes('/api/model-lab/quotes')) quotes.push(request.url()) })
