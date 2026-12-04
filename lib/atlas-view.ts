@@ -78,6 +78,25 @@ export function toWorld(camera: Camera, viewport: Viewport, px: number, py: numb
   return [camera.cx + (px - viewport.width / 2) / camera.k, camera.cy - (py - viewport.height / 2) / (camera.k * Math.cos(camera.pitch))]
 }
 
+/**
+ * The map point whose ground (at `groundAt(sheet, …)`) shows under a pixel. `toWorld` gives the point at
+ * z = 0; on a tilted, sunken sheet the visible point lies `z · tan(pitch)` further along y. That offset
+ * depends on the point itself, so it is found by a few fixed-point steps (the sheet is smooth, so they
+ * settle within a few dozen).
+ */
+export function toGround(camera: Camera, viewport: Viewport, sheet: Sheet | null, px: number, py: number): AtlasPoint {
+  const [x, flatY] = toWorld(camera, viewport, px, py)
+  const slope = Math.tan(camera.pitch)
+  if (!sheet || slope === 0) return [x, flatY]
+  let y = flatY
+  for (let step = 0; step < 40; step += 1) {
+    const next = flatY - groundAt(sheet, x, y) * slope
+    if (Math.abs(next - y) < 1e-9) return [x, next]
+    y = next
+  }
+  return [x, y]
+}
+
 /** Move the camera by a drag of (dx, dy) pixels, so the ground follows the pointer. */
 export function panBy(camera: Camera, dx: number, dy: number): Camera {
   return { ...camera, cx: camera.cx - dx / camera.k, cy: camera.cy + dy / (camera.k * Math.cos(camera.pitch)) }

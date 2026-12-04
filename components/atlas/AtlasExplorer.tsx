@@ -38,6 +38,7 @@ import {
   padBounds,
   panBy,
   toScreen,
+  toGround,
   toWorld,
   visibleBounds,
   zoneAt,
@@ -920,7 +921,8 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
     const hit = camera ? densityAt(zones, wx, wy) : null
     const zone = hit ? zonesById.get(hit.zoneId) : undefined
     if (!camera || !hit || !zone) return null
-    const [x, y] = toScreen(camera, viewportRef.current, ...densityLabelAt(zone, hit.square))
+    const [lx, ly] = densityLabelAt(zone, hit.square)
+    const [x, y] = toScreen(camera, viewportRef.current, lx, ly, groundAt(sheet, lx, ly))
     return { zoneId: hit.zoneId, index: hit.index, text: densityText(hit.square), x, y }
   }
 
@@ -977,7 +979,7 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
     if (!previous) {
       const node = pickNode(point.x, point.y)
       setHover((current) => (node ? { node, x: point.x, y: point.y } : current === null ? current : null))
-      const [wx, wy] = toWorld(camera, viewportRef.current, point.x, point.y)
+      const [wx, wy] = toGround(camera, viewportRef.current, sheet, point.x, point.y)
       // signed out, on a density patch: how many companies are there, as a band, said at the patch
       const patch = !signedIn && !node ? densityTipAt(wx, wy) : null
       setDensityTip((current) => (patch && current?.zoneId === patch.zoneId && current.index === patch.index ? current : patch))
@@ -1018,7 +1020,7 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
       else {
         const camera = cameraRef.current
         if (!camera) return
-        const [wx, wy] = toWorld(camera, viewportRef.current, point.x, point.y)
+        const [wx, wy] = toGround(camera, viewportRef.current, sheet, point.x, point.y)
         const zone = zoneAt(zones, wx, wy)
         if (zone) void addZoneMembers(zone.zoneId)
       }
@@ -1037,7 +1039,7 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
       setSelection({ kind: 'company', symbol: node.symbol })
       return
     }
-    const [wx, wy] = toWorld(camera, viewportRef.current, point.x, point.y)
+    const [wx, wy] = toGround(camera, viewportRef.current, sheet, point.x, point.y)
     // a finger has no hover: a tap on a patch says its band as it opens the region
     if (event.pointerType === 'touch' && !signedIn) setDensityTip(densityTipAt(wx, wy))
     const zone = zoneAt(zones, wx, wy)

@@ -39,6 +39,7 @@ import {
   panBy,
   ringShares,
   toScreen,
+  toGround,
   toWorld,
   zoneAt,
   zoneHues,
@@ -401,6 +402,20 @@ test('the ground sinks under the regions, from their outlines and counts alone, 
   assert.ok(deep < shallow && shallow < 0, 'a region with more companies sinks deeper')
   assert.ok(Math.abs(deep + sheet.depth) < sheet.depth * 0.05, 'the deepest point reaches the full depth')
   assert.equal(groundAt(sheet, 0, 9.5), 0, 'far from every region the ground is flat')
+
+  // the pointer finds the point of the sunken ground it is over, where outlines and density patches are drawn
+  const viewport = { width: 800, height: 500 }
+  const camera = fitCamera(bounds, viewport, RELIEF_PITCH)
+  for (const [x, y] of [[-5, 0], [-4.2, 1.1], [5, -0.5], [0, 9.5]] as AtlasPoint[]) {
+    const [px, py] = toScreen(camera, viewport, x, y, groundAt(sheet, x, y))
+    const [gx, gy] = toGround(camera, viewport, sheet, px, py)
+    assert.ok(Math.abs(gx - x) < 1e-6 && Math.abs(gy - y) < 1e-6, `toGround finds (${x}, ${y})`)
+  }
+  // control: the flat inverse misses a point inside a well by the sink's offset
+  const [px, py] = toScreen(camera, viewport, -5, 0, groundAt(sheet, -5, 0))
+  const [, flatY] = toWorld(camera, viewport, px, py)
+  assert.ok(Math.abs(flatY - 0) > 0.05, 'toWorld alone lands off a sunken point')
+  assert.deepEqual(toGround(camera, viewport, null, px, py), toWorld(camera, viewport, px, py))
 })
 
 test('a bundle runs each real tie between companies on the map, and only those', () => {

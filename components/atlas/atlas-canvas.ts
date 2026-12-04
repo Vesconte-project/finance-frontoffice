@@ -167,7 +167,7 @@ export function drawAtlas(context: CanvasRenderingContext2D, scene: Scene, ratio
   const overlay = scene.overlay ?? NO_OVERLAY
   drawGrid(context, scene, project, ground)
   const paths = drawTerritories(context, scene, project, ground, ratio)
-  drawDensity(context, scene, project, paths)
+  drawDensity(context, scene, project, ground, paths)
   drawHalo(context, scene, paths)
 
   const shown = new Map(scene.nodes.map((node) => [node.symbol, node]))
@@ -561,7 +561,7 @@ let levelsFor: { zones: readonly AtlasZone[]; levels: Map<string, number[]> } | 
  * its area; splats add up, so the squares read as one continuous heat with no edge or corner. Only the
  * band is known, never a place.
  */
-function drawDensity(context: CanvasRenderingContext2D, scene: Scene, project: Project, paths: ReadonlyMap<string, Path2D>) {
+function drawDensity(context: CanvasRenderingContext2D, scene: Scene, project: Project, ground: (x: number, y: number) => number, paths: ReadonlyMap<string, Path2D>) {
   const density = scene.density
   if (!density) return
   if (levelsFor?.zones !== scene.zones) levelsFor = { zones: scene.zones, levels: densityLevels(scene.zones) }
@@ -580,9 +580,11 @@ function drawDensity(context: CanvasRenderingContext2D, scene: Scene, project: P
     const order = zone.density.map((square, index) => ({ square, index })).sort((a, b) => b.square.side - a.square.side)
     for (const { square, index } of order) {
       const half = square.side / 2
-      const [cx, cy] = project(square.x, square.y)
-      const [ax] = project(square.x - half, square.y)
-      const [, by] = project(square.x, square.y - half)
+      // on the same sunken ground as the outline it is clipped to, so a patch sits where its companies are
+      const z = ground(square.x, square.y)
+      const [cx, cy] = project(square.x, square.y, z)
+      const [ax] = project(square.x - half, square.y, z)
+      const [, by] = project(square.x, square.y - half, z)
       const rx = Math.abs(cx - ax)
       const ry = Math.max(1, Math.abs(cy - by))
       const reach = rx * 1.55
