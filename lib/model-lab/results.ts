@@ -1,4 +1,4 @@
-import { AUDIT_METRICS, AUDIT_STATUSES, AUDIT_TESTS, CHECK_SCALES, CLAIM_CHECKS, EXECUTION_MODES, STRESS_CHECKS, STRESS_REASONS, ModelLabError, ROW_FILTERS, ROW_FILTER_REASONS, ROW_FILTER_UNAVAILABLE, SIGNAL_BUCKETS, SIGNAL_CONTRACT, SIGNAL_NOT_EXERCISED, SIGNAL_NOT_EXERCISED_REASONS, SIGNAL_UNAVAILABLE, TIMING_AT, TIMING_ROLES, type AuditTest, type CheckFamilies, type CheckFamily, type DetailRowFilter, type FamilyCheck, type StressBlock, type DetailTiming, type LeakageAudit, type ReturnBasis, type SignalBar, type SignalHorizon, type SignalInterval, type SignalNotExercised, type SignalStair, type SignalTest, type SignalTicker, type TestResults, type TimingInput, type TimingStop, type Variant, type VariantDetail } from './contract'
+import { AUDIT_METRICS, AUDIT_STATUSES, AUDIT_TESTS, CHECK_SCALES, CLAIM_CHECKS, EXECUTION_MODES, STRESS_CHECKS, STRESS_REASONS, ModelLabError, ROW_FILTERS, ROW_FILTER_REASONS, ROW_FILTER_UNAVAILABLE, SIGNAL_BUCKETS, SIGNAL_CONTRACT, SIGNAL_NOT_EXERCISED, SIGNAL_NOT_EXERCISED_REASONS, SIGNAL_UNAVAILABLE, TIMING_AT, TIMING_ROLES, type AuditTest, type CheckFamilies, type CheckFamily, type DetailRowFilter, type FamilyCheck, type HoldOut, type StressBlock, type DetailTiming, type LeakageAudit, type ReturnBasis, type SignalBar, type SignalHorizon, type SignalInterval, type SignalNotExercised, type SignalStair, type SignalTest, type SignalTicker, type TestResults, type TimingInput, type TimingStop, type Variant, type VariantDetail } from './contract'
 import { MISSING_REASON } from '../missing-value'
 
 /**
@@ -182,6 +182,43 @@ export function setTrials(results: TestResults): Readonly<{ done: number; of: nu
   return { done, of, failed: Math.max(named, of === null ? 0 : of - done) }
 }
 
+const HOLDOUT_STATUSES = new Set(['not_available', 'sealed', 'opened'])
+
+/** An opening as the platform serves it (`HoldoutOpening`); false when any field is off. */
+export function isHoldOutOpening(o: unknown): boolean {
+  return isRecord(o) && isText(o.testId) && isText(o.variantId) && isCount(o.keepIndex) && isText(o.openedBy) && isText(o.openedAt) && !Number.isNaN(Date.parse(o.openedAt))
+    && isDay(o.from) && isDay(o.to) && isCount(o.configurationsSeen) && typeof o.seenBefore === 'boolean'
+}
+
+/**
+ * The hold-out (B3.1, finance-backend #162): strict on what it reads, additive on the rest.
+ * The fields after `applied` may be absent (older backends); present, each must fit. A known
+ * status must agree with them: `sealed` and `opened` keep dates apart, and `opened` names its
+ * opening. An unknown status keeps the old answer's shape and is shown as not readable.
+ */
+function checkHoldOut(value: unknown): void {
+  checkFeature(value)
+  if (typeof value.applied !== 'boolean') fail()
+  if (value.months !== undefined && value.months !== null && !isCount(value.months)) fail()
+  for (const key of ['from', 'to'] as const) if (value[key] !== undefined && value[key] !== null && !isDay(value[key])) fail()
+  if (value.seenBefore !== undefined && value.seenBefore !== null && typeof value.seenBefore !== 'boolean') fail()
+  if (value.opened !== undefined && value.opened !== null && !isHoldOutOpening(value.opened)) fail()
+  const r = value.results
+  if (r !== undefined && r !== null) {
+    if (!isRecord(r) || !isText(r.variantId) || !(r.tradingDays === null || isCount(r.tradingDays)) || !isRecord(r.metrics)) fail()
+    if (!Object.values(r.metrics).every((m) => m === null || isNumber(m))) fail()
+  }
+  if (!HOLDOUT_STATUSES.has(value.status as string)) return
+  if (value.status !== 'not_available' && (value.applied !== true || !isDay(value.from) || !isDay(value.to))) fail()
+  if (value.status === 'opened' && !isRecord(value.opened)) fail()
+}
+
+/** The `hold_out` of an opening's answer, read as on the results. */
+export function parseHoldOut(value: unknown): HoldOut {
+  checkHoldOut(value)
+  return value as unknown as HoldOut
+}
+
 /** The platform's answer, already in camelCase. A shape that does not fit is `upstream`. */
 export function parseTestResults(value: unknown): TestResults {
   if (!isRecord(value)) fail()
@@ -192,8 +229,7 @@ export function parseTestResults(value: unknown): TestResults {
   orNull(value.benchmarkSeries, (v) => listOf(v, isNumber))
   orNull(value.receipt, isRecord)
   checkReasons(value.unavailable)
-  checkFeature(value.holdOut)
-  if (typeof value.holdOut.applied !== 'boolean') fail()
+  checkHoldOut(value.holdOut)
   checkFeature(value.grids)
   checkTestEnvelope(value.envelope)
   checkChanceLine(value.chanceLine)

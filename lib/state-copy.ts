@@ -19,7 +19,8 @@
  * What kind of moment it is. Each status has its own glyph, colour and motion.
  * `warning` (2026-12-03): the block rendered, but a check on it does not hold, so
  * read its figures with that in mind. Ink, not red: nothing failed to load and
- * nothing is a loss. Inline only.
+ * nothing is a loss. Inline, except one dialog: the question asked before an act
+ * that can be done only once (`lab.run.holdout-confirm`, 2026-12-04).
  */
 export type PromptStatus = 'invite' | 'locked' | 'error' | 'empty' | 'warning'
 
@@ -912,6 +913,34 @@ export const STATE_COPY = {
     title: 'The keep didn’t go through',
     primary: 'Try again',
     where: '/lab/runs/[id] header, right after Keep this variant fails to reach the platform',
+  },
+  // Hold-out (B3.1): asked once before an act that cannot be undone; refused inline with its closed reason.
+  'lab.run.holdout-confirm': {
+    status: 'warning',
+    surface: 'dialog',
+    statusLabel: 'Once only',
+    title: 'The hold-out opens once',
+    description: 'For these stocks, rule and dates; it cannot be closed again.',
+    primary: 'Open once',
+    secondary: 'Not now',
+    where: '/lab/runs/[id], How sure block, right after Open hold-out is pressed on the kept variant',
+  },
+  'lab.run.holdout-refused': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Warning',
+    title: 'Not opened',
+    description: '{name}',
+    primary: 'See the log',
+    where: '/lab/runs/[id], How sure block, after Open hold-out is refused with a closed reason',
+  },
+  'lab.run.holdout-failed': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Error',
+    title: 'The hold-out didn’t open',
+    primary: 'Try again',
+    where: '/lab/runs/[id], How sure block, right after Open hold-out fails to reach the platform',
   },
   'lab.run.guards-fail': {
     status: 'warning',

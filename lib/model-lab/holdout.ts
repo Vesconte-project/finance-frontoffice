@@ -1,0 +1,104 @@
+import { HOLDOUT_OFFERED } from './check-policy'
+import { onScale } from './checks'
+import type { FamilyCheck, FamilyCheckState, HoldOut, HoldOutOpening, HoldOutRefusalReason, HoldOutResults } from './contract'
+import type { ModelLabMode } from './mode'
+
+/*
+ * The hold-out on the run page (plan F3.1; finance-backend #162, B3.1; ia-and-checks §3.5;
+ * frame §4.1 row O2): the period bar with the reserved stretch hatched, a mark for each
+ * opening, "Open hold-out" on the kept variant only, and the claims judged a second time
+ * on the sealed numbers. Shown only where the platform offers it: `HOLDOUT_OFFERED` turns
+ * on with the backend's `HOLDOUT_ENABLED`; the fixtures show it so it can be reviewed now.
+ */
+
+/** One flag for every hold-out surface on the run page. */
+export function holdOutShown(mode: ModelLabMode): boolean {
+  return HOLDOUT_OFFERED || mode === 'fixtures'
+}
+
+export type HoldOutPhase = 'sealed' | 'opened' | 'none' | 'unread'
+
+/** What the run's hold-out is now: kept and sealed, opened, none kept, or a status this page cannot read. */
+export function holdOutPhase(h: HoldOut): HoldOutPhase {
+  if (h.status === 'sealed' && h.applied && h.from && h.to) return 'sealed'
+  if (h.status === 'opened' && h.applied && h.from && h.to && h.opened) return 'opened'
+  if (h.status === 'not_available') return 'none'
+  return 'unread'
+}
+
+/** Why no hold-out shows, in the dashed mark's words. */
+export const HOLDOUT_NONE: Readonly<Record<string, { word: string; detail: string }>> = {
+  not_built: { word: 'Not built yet', detail: 'No dates were kept aside.' },
+  not_requested: { word: 'Not asked for', detail: 'No dates were kept aside.' },
+  not_enough_history: { word: 'Too short', detail: 'The history was too short to keep dates aside.' },
+}
+export const holdOutNone = (reason: string) => HOLDOUT_NONE[reason] ?? { word: 'Not known', detail: 'No dates were kept aside.' }
+
+/** Each closed refusal (finance-backend `HoldoutRefusal`) in one short sentence. */
+export const HOLDOUT_REFUSED: Readonly<Record<HoldOutRefusalReason, string>> = {
+  run_not_completed: 'The run has not finished.',
+  results_expired: 'Its results were removed after the retention period.',
+  internal_plan_required: 'Opening needs the internal plan.',
+  holdout_not_kept: 'This run kept no dates aside.',
+  variant_not_kept: 'Only the kept variant can open it.',
+  holdout_already_opened: 'It was already opened for these stocks, rule and dates.',
+  holdout_results_missing: 'The sealed numbers did not arrive.',
+}
+
+/** Only the claims this page can judge on the sealed numbers: the metric each reads, on its scale. */
+const SEALED_METRIC: Readonly<Partial<Record<FamilyCheck['id'], readonly string[]>>> = {
+  // Keys reach here camelized; the snake form is read too, in case a metric map is served as is.
+  excess_after_costs: ['excessPoints', 'excess_points'],
+  sharpe_above_chance: ['sharpe'],
+}
+
+export type SecondJudgment = Readonly<{ value: number | null; state: FamilyCheckState; text: string | null; why: string | null }>
+
+/**
+ * A claim judged a second time on the sealed numbers: one point, no range, against the plain
+ * threshold. The hold-out is one look at one variant, so no trial count raises the bar there.
+ * A claim the sealed numbers do not carry is not evaluated, with why; it never reads as a pass.
+ */
+export function secondJudgment(check: FamilyCheck, results: HoldOutResults | null | undefined): SecondJudgment {
+  if (!results) return { value: null, state: 'not_evaluated', text: null, why: 'Sealed numbers not served.' }
+  const keys = SEALED_METRIC[check.id]
+  if (!keys) return { value: null, state: 'not_evaluated', text: null, why: 'Not judged on the hold-out.' }
+  const found = keys.map((k) => results.metrics[k]).find((x) => x !== undefined)
+  if (found === undefined || found === null) return { value: null, state: 'not_evaluated', text: null, why: 'Not in the sealed numbers.' }
+  const passes = check.comparison === 'gt' ? found > check.threshold : found >= check.threshold
+  return { value: found, state: passes ? 'holds' : 'does_not_hold', text: onScale(found, check.scale), why: null }
+}
+
+/** The sealed metrics shown as served, in a fixed order first, then the rest by name. */
+export function sealedMetricRows(results: HoldOutResults): readonly Readonly<{ key: string; name: string; value: number | null }>[] {
+  const names: Readonly<Record<string, string>> = { totalReturn: 'Return after costs', sharpe: 'Sharpe', excessPoints: 'Points ahead', maxDrawdown: 'Worst fall' }
+  const order = Object.keys(names)
+  const keys = Object.keys(results.metrics).sort((a, b) => {
+    const ia = order.indexOf(a), ib = order.indexOf(b)
+    return (ia < 0 ? order.length : ia) - (ib < 0 ? order.length : ib) || a.localeCompare(b)
+  })
+  return keys.map((key) => ({ key, name: names[key] ?? key.replace(/([A-Z])/g, ' $1').replace(/_/g, ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase()), value: results.metrics[key] ?? null }))
+}
+
+/** The openings to log, oldest first. The platform serves the one that stands for these dates. */
+export function openings(h: HoldOut): readonly HoldOutOpening[] {
+  return h.opened ? [h.opened] : []
+}
+
+const DAY = 86_400_000
+const time = (day: string) => Date.parse(`${day.slice(0, 10)}T00:00:00Z`)
+
+export type PeriodBar = Readonly<{ start: string; end: string; from: string; to: string; publicShare: number; holdShare: number; months: number | null }>
+
+/**
+ * The period bar: the public run from its first day, then the reserved stretch to the last.
+ * Shares are of calendar days. Null when the dates are missing or out of order.
+ */
+export function periodBar(h: HoldOut, publicStart: string | null): PeriodBar | null {
+  if (!h.from || !h.to || !publicStart) return null
+  const s = time(publicStart), f = time(h.from), t = time(h.to)
+  if (!(s < f && f <= t)) return null
+  const total = (t - s) / DAY + 1
+  const hold = (t - f) / DAY + 1
+  return { start: publicStart.slice(0, 10), end: h.to, from: h.from, to: h.to, publicShare: (total - hold) / total, holdShare: hold / total, months: h.months ?? null }
+}

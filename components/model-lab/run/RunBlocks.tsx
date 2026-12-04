@@ -8,6 +8,7 @@ import { CheckKey, CheckRows, CheckStrip, FamilyCheckRows, StateMark } from './C
 import { BreakEven, StressSlope, Thirds } from './Stress'
 import { FAMILY_CHECK_WORDS, familyChecksIn } from '@/lib/model-lab/checks'
 import CopyValue from './CopyValue'
+import HoldOut from './HoldOut'
 import { ChanceRow, Probability, RangeRows, SampleLine, Whisker } from './Sure'
 import { CostGrid, CostYears, Episodes, MonthDots, RowSteps, SignalActions, YearBars } from './charts'
 import { BaseRates, BinTable, Calibration, DriverTable, Drivers, FoldPairs, FoldTable, sourceName } from './Prediction'
@@ -60,6 +61,8 @@ type Props = Readonly<{
   evidence: ThesisEvidence | null
   ledger: Readonly<{ at: number; of: number }> | null
   depth: Depth
+  /** The hold-out surfaces (B3.1), on where the platform offers them (`holdOutShown`). */
+  holdOut?: Readonly<{ kept: boolean }> | null
 }>
 
 const pct = (x: number | null | undefined) => (x === null || x === undefined ? null : `${signed(x)}%`)
@@ -148,7 +151,7 @@ function setting(values: Variant['values'], id: string): string | null {
   }
 }
 
-export default function RunBlocks({ results, variant: v, detail, evidence, ledger, depth }: Props) {
+export default function RunBlocks({ results, variant: v, detail, evidence, ledger, depth, holdOut = null }: Props) {
   const d = detail.ok && detail.data.status === 'completed' ? detail.data : null
   const why = (key: string): string | null => (detail.ok ? (d ? d.unavailable[key] ?? null : 'test_purged') : 'detail_unread')
   const ev = evidence?.performance ?? null
@@ -439,10 +442,15 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
               </Fact>
             </>
           ) : null}
-          <Fact label="Hold-out">
-            <MissingValue variant="label" reason={results.holdOut.applied ? MISSING_REASON.notKnown : reasonWord(results.holdOut.reason)} detail={results.holdOut.applied ? null : 'No dates were kept aside.'} subject="Hold-out" />
-          </Fact>
+          {holdOut ? null : (
+            <Fact label="Hold-out">
+              <MissingValue variant="label" reason={results.holdOut.applied ? MISSING_REASON.notKnown : reasonWord(results.holdOut.reason)} detail={results.holdOut.applied ? null : 'No dates were kept aside.'} subject="Hold-out" />
+            </Fact>
+          )}
         </dl>
+        {holdOut ? (
+          <HoldOut h={results.holdOut} runId={results.id} variantId={v.id} kept={holdOut.kept} publicStart={used?.start ?? dates[0] ?? null} claim={families?.claim ?? null} />
+        ) : null}
         {iv ? (
           <Part name="Range of the outcome" note="90% of resampled paths">
             <RangeRows intervals={iv} rows={[['Return after costs', iv.netReturn, 'pct'], ['Points ahead', iv.excessPoints, 'pts'], ['Sharpe', iv.sharpe, 'ratio']]} />
