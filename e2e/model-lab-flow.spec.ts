@@ -207,7 +207,7 @@ test('panels list, build and open as one page with its blocks in order', async (
   expect(order.every((i, k) => i >= 0 && (k === 0 || i > order[k - 1]))).toBe(true)
 })
 
-test('admin tools are closed to customers, and admins share and select candidates', async ({ page }) => {
+test('admin tools are closed to customers, and hidden from admins until the platform serves them', async ({ page }) => {
   await page.goto('/lab/review')
   await expect(page.getByRole('heading', { name: 'Not open to your account' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Review' })).toHaveCount(0)
@@ -219,18 +219,14 @@ test('admin tools are closed to customers, and admins share and select candidate
 
   await preview(page, 'role=admin', 'lab')
   await page.reload()
-  // The fixture world is shared by the whole run, so a retry may find it shared already.
-  const share = page.getByRole('button', { name: 'Share with admins' })
-  await expect(share.or(page.getByText('Shared with admins'))).toBeVisible()
-  if (await share.isVisible()) {
-    await share.click()
-    await page.getByRole('button', { name: 'Share', exact: true }).click()
-  }
-  await expect(page.getByText('Shared with admins')).toBeVisible()
+  // ADMIN_REVIEW_SERVED: /model-lab/admin/shared and /admin/candidates are not served yet.
+  await expect(page.getByRole('link', { name: 'Edit thesis' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Share with admins' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Select as candidate' })).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: 'Model Lab' })).toHaveCount(0)
 
-  await page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link', { name: 'Review' }).click()
+  await page.goto('/lab/review')
   await expect(page.getByRole('heading', { name: 'Review', level: 1 })).toBeVisible()
-  await expect(page.getByText(/Shared by you/).first()).toBeVisible()
   await expect(page.getByText(/Shared by Model review/)).toBeVisible()
   await expect(page.getByText('Approval happens in the backoffice.')).toBeVisible()
   await expect(page.getByText('Waiting for approval').first()).toBeVisible()

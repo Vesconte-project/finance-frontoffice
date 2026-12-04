@@ -15,8 +15,13 @@
  * The founder approved these words in the round-2 review of 2026-11-30.
  */
 
-/** What kind of moment it is. Each status has its own glyph, colour and motion. */
-export type PromptStatus = 'invite' | 'locked' | 'error' | 'empty'
+/**
+ * What kind of moment it is. Each status has its own glyph, colour and motion.
+ * `warning` (2026-12-03): the block rendered, but a check on it does not hold, so
+ * read its figures with that in mind. Ink, not red: nothing failed to load and
+ * nothing is a loss. Inline only.
+ */
+export type PromptStatus = 'invite' | 'locked' | 'error' | 'empty' | 'warning'
 
 /**
  * Where the state is drawn. The trigger decides, not the mood:
@@ -881,6 +886,25 @@ export const STATE_COPY = {
     primary: 'All theses',
     where: '/lab/runs/[id], when the run has not completed (409)',
   },
+  // A failed guard, in the block whose evidence answers it (ia-and-checks §3.3).
+  'lab.run.guard-fails': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Warning',
+    title: 'A guard does not hold',
+    description: '{name}.',
+    primary: 'See the guard',
+    where: '/lab/runs/[id], any block: one of its guards does not hold',
+  },
+  'lab.run.guards-fail': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Warning',
+    title: '{count} guards do not hold',
+    description: '{list}.',
+    primary: 'See the guards',
+    where: '/lab/runs/[id], any block: two or more of its guards do not hold',
+  },
   'lab.run.universe-today': {
     status: 'empty',
     surface: 'inline',
@@ -1128,8 +1152,8 @@ export function stateCopy(id: StateId, params: StateParams = {}): ResolvedStateC
   }
 }
 
-/** The four statuses and three surfaces, in the order the gallery and the docs show them. */
-export const PROMPT_STATUSES: readonly PromptStatus[] = ['invite', 'locked', 'error', 'empty']
+/** The five statuses and four surfaces, in the order the gallery and the docs show them. */
+export const PROMPT_STATUSES: readonly PromptStatus[] = ['invite', 'locked', 'error', 'empty', 'warning']
 export const PROMPT_SURFACES: readonly PromptSurface[] = ['dialog', 'page', 'inline', 'overlay']
 
 /* ---------- Account: deletion request (founder FV-21, 2026-12-01) ----------

@@ -18,7 +18,7 @@ import { labContext, load } from '@/lib/model-lab/context'
 import { isUuid } from '@/lib/model-lab/validate'
 import { ModelLabError, type TestResults, type ThesisStatus } from '@/lib/model-lab/contract'
 import type { Loaded } from '@/lib/model-lab/context'
-import { RUN, alertsHref, labHref } from '@/lib/model-lab/ia'
+import { ADMIN_REVIEW_SERVED, RUN, alertsHref, labHref } from '@/lib/model-lab/ia'
 import { formatDay } from '@/lib/format-date'
 
 export const dynamic = 'force-dynamic'
@@ -117,8 +117,8 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
           </dl>
         </div>
         <div className="flex flex-wrap items-center gap-2 lg:max-w-md lg:justify-end">
-          {admin ? <ShareWithAdmins thesisId={id} shared={summary.sharedAt !== null} /> : null}
-          {admin && canSelect ? <SelectCandidate thesisId={id} selected={selected} /> : null}
+          {admin && ADMIN_REVIEW_SERVED ? <ShareWithAdmins thesisId={id} shared={summary.sharedAt !== null} /> : null}
+          {admin && ADMIN_REVIEW_SERVED && canSelect ? <SelectCandidate thesisId={id} selected={selected} /> : null}
           {latest && latest.status === 'completed' ? <Link href={labHref.newRun(id, { reuse: latest.id })} className={buttonClass({ variant: 'secondary', size: 'sm' })}>Try new rules</Link> : null}
           <Link href={labHref.newRun(id, { edit: true })} className={buttonClass({ variant: 'secondary', size: 'sm' })}>Edit thesis</Link>
           <Link href={labHref.newRun(id)} className={buttonClass({ size: 'sm' })}>Test again</Link>

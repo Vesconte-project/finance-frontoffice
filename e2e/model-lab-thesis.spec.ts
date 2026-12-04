@@ -235,8 +235,8 @@ test('an admin has one detail switch on a thesis; Full opens How it was calculat
   const lineage = page.getByRole('region', { name: 'How it was calculated' })
   await expect(lineage).toBeVisible()
   await expect(lineage.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
-  // The tab row has a choice for an admin.
-  await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Theses', 'Review'])
+  // No tab row while Review is not served, not even for an admin.
+  await expect(page.getByRole('navigation', { name: 'Model Lab' })).toHaveCount(0)
   await page.getByRole('region', { name: 'Latest run' }).getByRole('link', { name: 'Open run' }).click()
   await expect(page.getByRole('radiogroup', { name: 'Detail' }).getByRole('radio', { name: 'Full' })).toBeChecked()
 })

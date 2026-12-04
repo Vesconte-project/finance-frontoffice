@@ -16,7 +16,8 @@
  *   invite — ocre, star, connected field, one ring leaves the glyph;
  *   locked — ocre, lock, quieter field, the lock settles;
  *   error  — negative token, warning glyph, broken red edges, one shake;
- *   empty  — neutral grey, hourglass, unconnected nodes, the hourglass turns.
+ *   empty  — neutral grey, hourglass, unconnected nodes, the hourglass turns;
+ *   warning — ink, circled mark, one edge cut, the mark settles; inline only.
  * Reduced motion shows each finished picture without movement.
  */
 
@@ -35,6 +36,13 @@
   --status-ink: var(--down);
   --edge-tone: var(--down);
   --node-accent: var(--down);
+}
+
+.prompt[data-status='warning'] {
+  --tone: var(--text);
+  --status-ink: var(--text);
+  --edge-tone: var(--text);
+  --node-accent: var(--text);
 }
 
 .prompt[data-status='empty'] {
@@ -166,6 +174,10 @@
   animation:
     node-in var(--reveal) var(--ease) 60ms both,
     shake 380ms ease-in-out 360ms both;
+}
+
+.prompt[data-status='warning'] .glyph {
+  animation: settle 360ms var(--ease) 300ms both;
 }
 
 .prompt[data-status='empty'] .glyph {
@@ -358,6 +370,12 @@
 .prompt[data-surface='inline'][data-status='error'] {
   border-color: color-mix(in srgb, var(--down) 40%, var(--line));
   background: color-mix(in srgb, var(--down) 4%, var(--surface));
+}
+
+/* A warning is read inside a working block: a stronger ink edge on its left, no tint. */
+.prompt[data-surface='inline'][data-status='warning'] {
+  border-color: var(--line-strong);
+  border-left: 3px solid var(--text);
 }
 
 .prompt[data-surface='inline'] .body {

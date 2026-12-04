@@ -85,7 +85,7 @@ export function PriceBars({ quote }: { quote: Quote }) {
       </div>
       <dl className={styles.rows}>
         {rows.map(({ line, share }) => (
-          <div key={line.label} className={styles.row}>
+          <div key={line.key ?? line.label} className={styles.row} data-quote-line={line.key}>
             <dt className={styles.rowLabel}>{line.label}</dt>
             <dd className="m-0 min-w-0" aria-hidden="true">
               <span className={styles.track}>{share > 0 ? <i style={{ width: `${share * 100}%` }} /> : null}</span>

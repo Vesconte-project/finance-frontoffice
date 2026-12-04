@@ -88,11 +88,20 @@ export const LAB_REDIRECTS: readonly Readonly<{ source: string; destination: str
       ]),
 ]
 
+/**
+ * Whether the platform serves the admin review routes (`/model-lab/admin/shared` and
+ * `/model-lab/admin/candidates`). finance-backend main does not on 2026-12-03
+ * (`docs/model-lab-api.md` lists neither), so the Review tab, "Share with admins" and
+ * "Select as candidate" stay hidden; `/lab/review` itself still answers a direct visit.
+ * Turn it on in the same change that adds the routes to `lib/platform-client.ts`.
+ */
+export const ADMIN_REVIEW_SERVED: boolean = false
+
 export type LabNavItem = Readonly<{ href: string; label: string; match: (path: string) => boolean }>
 
 /**
  * The Lab's collections, the only items of its tab row (decision 8: only collections
- * with a backend): Theses, and Review for admins. Panels are not a collection yet, so
+ * with a backend): Theses, and Review for admins once it is served (`ADMIN_REVIEW_SERVED`). Panels are not a collection yet, so
  * no item is lit on them. With fewer than two items the row does not render
  * (`lib/choice.ts`): a reader who is not an admin sees no tab row at all.
  */
@@ -104,5 +113,5 @@ export function labNavItems(admin: boolean): readonly LabNavItem[] {
     label: LAB_NAV.theses,
     match: (p) => (p === LAB_BASE || p.startsWith(`${LAB_BASE}/`)) && !p.startsWith(review) && !p.startsWith(panels),
   }
-  return admin ? [theses, { href: review, label: LAB_NAV.review, match: (p) => p.startsWith(review) }] : [theses]
+  return admin && ADMIN_REVIEW_SERVED ? [theses, { href: review, label: LAB_NAV.review, match: (p) => p.startsWith(review) }] : [theses]
 }

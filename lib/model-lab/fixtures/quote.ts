@@ -58,11 +58,11 @@ export function quoteDraft(draft: Draft, remaining: number, data: 'ok' | 'stale'
   const naive = Math.max(total, sims * ((baseSum / models.length) * rf * sf + 0.07 + chk))
 
   const lines: QuoteLine[] = [
-    { label: 'Data', amount: 0, note: 'Today’s snapshot' },
-    { label: trainings === 1 ? 'Training · 1 model' : `Training · ${trainings} models`, amount: train, note: reuse ? 'Reused, not charged' : null },
-    { label: `Rules · ${builds} ${builds === 1 ? 'set' : 'sets'}`, amount: rules, note: null },
-    { label: `Simulations · ${sims}`, amount: trade, note: null },
-    { label: 'Checks', amount: checks, note: draft.rigor === 'quick' ? 'Quick runs skip the extra checks' : null },
+    { key: 'data', label: 'Data', amount: 0, note: 'Today’s snapshot' },
+    { key: 'training', label: trainings === 1 ? 'Training · 1 model' : `Training · ${trainings} models`, amount: train, note: reuse ? 'Reused, not charged' : null },
+    { key: 'rules', label: `Rules · ${builds} ${builds === 1 ? 'set' : 'sets'}`, amount: rules, note: null },
+    { key: 'simulations', label: `Simulations · ${sims}`, amount: trade, note: null },
+    { key: 'checks', label: 'Checks', amount: checks, note: draft.rigor === 'quick' ? 'Quick runs skip the extra checks' : null },
   ]
 
   const findings: PreflightFinding[] = []
