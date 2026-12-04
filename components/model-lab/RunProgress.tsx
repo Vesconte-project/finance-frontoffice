@@ -13,6 +13,7 @@ import RetryDialog from '@/components/model-lab/thesis/RetryDialog'
 import { CONTACT_EMAIL } from '@/components/marketing/site-config'
 import type { StateId } from '@/lib/state-copy'
 import { RUN, labHref } from '@/lib/model-lab/ia'
+import { isSignalProgress } from '@/lib/model-lab/signal-view'
 import LabPath from './LabPath'
 
 const POLL_MS = 2000
@@ -125,6 +126,7 @@ export default function RunProgress({ initial }: { initial: Run }) {
     return run.state === 'failed' || run.state === 'cancelled' ? 'stopped' : 'later'
   }
   const progress = Math.max(0, Math.min(100, Math.round(run.progress)))
+  const signal = isSignalProgress(run)
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
@@ -133,9 +135,10 @@ export default function RunProgress({ initial }: { initial: Run }) {
         <h1 ref={headingRef} tabIndex={-1} className="text-page-title text-content-primary focus:outline-none">{HEADINGS[run.state]}</h1>
         <p className="font-[var(--font-display)] text-lg leading-snug text-content-primary">{run.statement}</p>
         <dl className="flex flex-wrap gap-x-8 gap-y-2 pt-1 text-caption">
-          <div><dt className="text-content-muted">{RUN.title}</dt><dd className="text-content-primary">{run.isSet ? (run.receipt ? `Set of ${run.receipt.variants} variants` : 'Set of variants') : `Single ${RUN.one}`}</dd></div>
+          <div><dt className="text-content-muted">{RUN.title}</dt><dd className="text-content-primary" data-progress-kind="">{run.isSet ? (run.receipt ? `Set of ${run.receipt.variants} variants` : 'Set of variants') : signal ? 'Signal test' : `Single ${RUN.one}`}</dd></div>
           <div><dt className="text-content-muted">Cost</dt><dd className="font-mono text-content-primary">{amount(run.cost, run.unit)}</dd></div>
-          <div><dt className="text-content-muted">Model</dt><dd className="text-content-primary">{run.reused ? `Reused from an earlier ${RUN.one}` : `Trained for this ${RUN.one}`}</dd></div>
+          {/* A signal test trains no model (decision 5 of ENG-339): it never claims one. */}
+          <div><dt className="text-content-muted">Model</dt><dd className="text-content-primary" data-progress-model="">{signal ? 'None: a signal test trains no model' : run.reused ? `Reused from an earlier ${RUN.one}` : `Trained for this ${RUN.one}`}</dd></div>
         </dl>
       </header>
 
