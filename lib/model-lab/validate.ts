@@ -212,11 +212,6 @@ export function parseAlertsRead(body: unknown): readonly string[] | 'all' {
   return body.ids as string[]
 }
 
-export function parseCandidate(body: unknown): string {
-  if (!isObject(body) || typeof body.thesisId !== 'string' || !isUuid(body.thesisId)) bad()
-  return body.thesisId
-}
-
 export function isUuid(value: string): boolean {
   return UUID.test(value)
 }

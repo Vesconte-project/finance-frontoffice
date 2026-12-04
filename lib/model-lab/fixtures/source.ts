@@ -1,7 +1,6 @@
 import {
   ModelLabError,
   type AlertItem,
-  type Candidate,
   type Draft,
   type GuardCheck,
   type HoldOut,
@@ -24,7 +23,6 @@ import {
   type Role,
   type Run,
   type RunStage,
-  type SharedModel,
   type SetResults,
   type TestResults,
   type TrialCounts,
@@ -53,7 +51,9 @@ import { buildResults, expired, resultsId, seedFor, withGaps, withUnprovenBenchm
 import { withEnvelope } from './envelope'
 import { checkFamiliesOf, stressOf, type ChecksFixture } from './checks'
 import { comparisonOf, type FixtureSide } from './compare'
-import { initialCandidates, lineageOf, pipelineOf, readinessChecks, sharedByOthers } from './admin'
+import { lineageOf, pipelineOf } from './admin'
+import { CONSENT, candidateOf, cardOf, fixtureSpec, othersCandidates, othersShared, ownModels } from './models'
+import type { CandidateList, CandidateReview, ConsentText, ModelCard, ModelSummary, ProposeBody, ProposeOutcome, SharedThesis, WithdrawOutcome } from '../models'
 import { MANY_THESIS_SPECS, THESIS_SPECS, evidenceOf, specId, summaryOf, testId, type ThesisSpec } from './theses'
 import { fixtureId, hash, rng } from './random'
 import { fixtureAlerts, type AlertsScenario } from './alerts'
@@ -181,7 +181,8 @@ type World = {
   idempotency: Map<string, { body: string; runId: string }>
   panels: PanelSummary[]
   read: Set<string>
-  candidates: Candidate[]
+  /** The viewer's proposals by model id: when proposed, and when withdrawn (append-only). */
+  proposals: Map<string, { at: string; withdrawnAt: string | null }>
   /** Thesis id to its keeps, oldest first; the last is its standing (B2.6). */
   keeps: Map<string, KeepRecord[]>
   /** Thesis id (the family here) to the one opening of its hold-out (B3.1). */
@@ -249,7 +250,7 @@ function createWorld(): World {
     idempotency: new Map(),
     panels: initialPanels(),
     read: new Set(),
-    candidates: initialCandidates(),
+    proposals: new Map(),
     keeps: new Map(),
     holdOuts: new Map(),
     credits: 78,
@@ -789,42 +790,100 @@ export class FixtureSource implements ModelLabSource {
     for (const a of all) if (ids === 'all' || ids.includes(a.id)) this.world.read.add(a.id)
   }
 
-  async adminShared(): Promise<readonly SharedModel[]> {
+  async listModels(): Promise<readonly ModelSummary[]> {
+    if (this.state.account === 'empty') return []
+    return ownModels()
+  }
+
+  private proposalOf(modelId: string) {
+    const spec = fixtureSpec(modelId)
+    const p = this.world.proposals.get(modelId)
+    return spec && p ? candidateOf(spec, p.at, p.withdrawnAt) : null
+  }
+
+  async getModel(modelId: string): Promise<ModelCard> {
+    const spec = fixtureSpec(modelId)
+    // As the backend: the owner reads their card; an admin reads another's once shared or proposed.
+    if (!spec || (spec.owner !== 'viewer' && !this.isAdmin()) || (spec.owner === 'viewer' && this.state.account === 'empty')) throw new ModelLabError('not-found')
+    const card = cardOf(modelId, spec.owner === 'viewer' ? this.proposalOf(modelId) : othersCandidates().find((c) => c.modelId === modelId) ?? null)
+    if (!card) throw new ModelLabError('not-found')
+    return card
+  }
+
+  async proposeConsent(): Promise<ConsentText> {
+    return CONSENT
+  }
+
+  private ownSpec(modelId: string) {
+    const spec = fixtureSpec(modelId)
+    if (!spec || spec.owner !== 'viewer' || this.state.account === 'empty') throw new ModelLabError('not-found')
+    return spec
+  }
+
+  async proposeModel(modelId: string, consent: ProposeBody): Promise<ProposeOutcome> {
+    const spec = this.ownSpec(modelId)
+    // States → Run → fail also fails a proposal, to show its dialog.
+    if (this.state.run === 'fail') throw new ModelLabError('upstream')
+    const earlier = this.world.proposals.get(modelId)
+    if (earlier?.withdrawnAt) return { outcome: 'refused', reason: 'proposal_withdrawn' }
+    if (earlier) return { outcome: 'proposed', created: false, candidate: this.proposalOf(modelId)! }
+    if (consent.consentTextVersion !== CONSENT.version || consent.consentTextSha256 !== CONSENT.sha256) return { outcome: 'refused', reason: 'consent_text_outdated' }
+    if (spec.holdOut === 'none') return { outcome: 'refused', reason: 'holdout_not_kept' }
+    if (spec.holdOut === 'sealed') return { outcome: 'refused', reason: 'holdout_not_opened' }
+    this.world.proposals.set(modelId, { at: new Date(this.now()).toISOString(), withdrawnAt: null })
+    return { outcome: 'proposed', created: true, candidate: this.proposalOf(modelId)! }
+  }
+
+  async withdrawModel(modelId: string): Promise<WithdrawOutcome> {
+    this.ownSpec(modelId)
+    if (this.state.run === 'fail') throw new ModelLabError('upstream')
+    const p = this.world.proposals.get(modelId)
+    if (!p) return { outcome: 'refused', reason: 'not_proposed' }
+    const created = p.withdrawnAt === null
+    if (created) p.withdrawnAt = new Date(this.now()).toISOString()
+    return { outcome: 'withdrawn', created, candidate: this.proposalOf(modelId)! }
+  }
+
+  async adminShared(): Promise<readonly SharedThesis[]> {
     this.requireAdmin()
     if (this.state.review === 'closed') throw new ModelLabError('not-found')
     // An empty fixture account: nothing shared by anyone, no candidates.
     if (this.state.account === 'empty') return []
-    const mine = this.world.specs.flatMap((spec): SharedModel[] => {
+    const own = ownModels()
+    const mine = this.world.specs.flatMap((spec): SharedThesis[] => {
       const at = this.world.shared.get(specId(spec.key))
       if (!at) return []
       const s = summaryOf(spec, at)
-      return [{ thesisId: s.id, statement: s.statement, sharedBy: 'You', mine: true, sharedAt: at, checksHolding: s.checksHolding, checksTotal: s.checksTotal, returnAfterCosts: s.returnAfterCosts, benchmarkReturn: s.benchmarkReturn }]
+      const model = own.find((m) => m.thesisId === s.id && m.standing)?.id ?? null
+      const pct = (x: number | null) => (x === null ? null : x * 100)
+      return [{
+        thesisId: s.id, statement: s.statement, sharedBy: 'user_fixture_viewer', mine: true, sharedAt: at, modelId: model,
+        returnAfterCosts: model ? pct(s.returnAfterCosts) : null, benchmarkReturn: model ? pct(s.benchmarkReturn) : null,
+        unavailable: model ? {} : { modelId: 'nothing_kept', returnAfterCosts: 'nothing_kept', benchmarkReturn: 'nothing_kept' },
+      }]
     })
-    return [...mine, ...sharedByOthers()]
+    return [...mine, ...othersShared()]
   }
 
-  async adminCandidates(): Promise<readonly Candidate[]> {
+  private standingCandidates() {
+    const own = [...this.world.proposals.keys()].map((id) => this.proposalOf(id)!).filter((c) => c.status === 'proposed')
+    return [...own.sort((a, b) => b.putForwardAt.localeCompare(a.putForwardAt)), ...othersCandidates()]
+  }
+
+  async adminCandidates(): Promise<CandidateList> {
     this.requireAdmin()
     if (this.state.review === 'closed') throw new ModelLabError('not-found')
-    if (this.state.account === 'empty') return []
-    return this.world.candidates
+    if (this.state.account === 'empty') return { candidates: [], platform: { modelsKept: 0, candidates: 0 } }
+    const candidates = this.standingCandidates()
+    return { candidates, platform: { modelsKept: 7, candidates: candidates.length } }
   }
 
-  async selectCandidate(thesisId: string): Promise<Candidate> {
-    this.requireAdmin()
-    // States → Run → fail also fails the select, to show its dialog (home unit).
-    if (this.state.run === 'fail') throw new ModelLabError('upstream')
-    const earlier = this.world.candidates.find((c) => c.thesisId === thesisId)
-    if (earlier) return earlier
-    const own = this.world.specs.find((s) => specId(s.key) === thesisId)
-    const model = own ? summaryOf(own, this.sharedAt(thesisId)) : sharedByOthers().find((m) => m.thesisId === thesisId)
-    if (!model) throw new ModelLabError('not-found')
-    const candidate: Candidate = {
-      id: fixtureId(`candidate:${thesisId}`), thesisId, name: model.statement, selectedBy: 'You',
-      selectedAt: new Date(this.now()).toISOString(), review: 'waiting', checks: readinessChecks(model.checksHolding),
-    }
-    this.world.candidates = [candidate, ...this.world.candidates]
-    return candidate
+  async adminCandidate(candidateId: string): Promise<CandidateReview> {
+    const { candidates, platform } = await this.adminCandidates()
+    const candidate = candidates.find((c) => c.id === candidateId)
+    const model = candidate ? cardOf(candidate.modelId, candidate) : null
+    if (!candidate || !model) throw new ModelLabError('not-found')
+    return { candidate, model, vsActive: { value: null, source: 'registry.deployment_heads', reason: 'no_active_model' }, platform }
   }
 
   async adminPipeline(kind: PipelineKind): Promise<PipelineView> {

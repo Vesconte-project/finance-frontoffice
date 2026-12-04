@@ -1269,32 +1269,7 @@ export type AlertItem = Readonly<{
 
 /* ---------- admins ---------- */
 
-/** A model an admin shared with the other admins. Read-only for everyone but its owner. */
-export type SharedModel = Readonly<{
-  thesisId: string
-  statement: string
-  sharedBy: string
-  mine: boolean
-  sharedAt: string
-  checksHolding: number
-  checksTotal: number
-  returnAfterCosts: number | null
-  benchmarkReturn: number | null
-}>
-export type CandidateCheck = Readonly<{ label: string; state: CheckState }>
-/**
- * A model an admin selected as a candidate for production. Approval happens in
- * the backoffice; `review` only reports where it stands.
- */
-export type Candidate = Readonly<{
-  id: string
-  thesisId: string
-  name: string
-  selectedBy: string
-  selectedAt: string
-  review: 'waiting' | 'approved' | 'declined'
-  checks: readonly CandidateCheck[]
-}>
+// Shared theses and candidates (Phase 5, F5.1) live in `./models.ts`, with their parsers.
 export type PipelineStep = Readonly<{ index: number; title: string; owner: string; ids: string; lines: readonly string[]; reused: boolean; cost: number | null; members?: readonly { name: string; id: string; how: string; note: string }[] }>
 export type PipelineKind = 'thesis' | 'reuse' | 'panel'
 export type PipelineView = Readonly<{ kind: PipelineKind; title: string; steps: readonly PipelineStep[]; note: string | null }>
