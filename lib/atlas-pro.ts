@@ -105,12 +105,8 @@ export function procrustes(source: readonly AtlasPoint[], target: readonly Atlas
   return { m, from: ps, to: qs }
 }
 
-function transformContour(contour: AtlasContour | null, transform: Similarity, scale: number): AtlasContour | null {
+function transformContour(contour: AtlasContour | null, transform: Similarity): AtlasContour | null {
   if (!contour) return null
-  if (contour.type === 'circle') {
-    const [x, y] = applySimilarity(transform, [contour.x, contour.y])
-    return { type: 'circle', x, y, radius: contour.radius * scale }
-  }
   return { ...contour, rings: contour.rings.map((ring) => ring.map((point) => applySimilarity(transform, point))) }
 }
 
@@ -133,7 +129,6 @@ export function alignWeek(asOf: string, nodes: readonly AtlasNode[], zones: read
   }
   const transform = procrustes(source, target)
   if (!transform) return null
-  const scale = Math.hypot(transform.m[0], transform.m[2])
   const aligned = nodes.map((node) => {
     const [x, y] = applySimilarity(transform, [node.x, node.y])
     return { ...node, x, y }
@@ -147,8 +142,8 @@ export function alignWeek(asOf: string, nodes: readonly AtlasNode[], zones: read
         ...zone,
         x: anchor ? anchor[0] : null,
         y: anchor ? anchor[1] : null,
-        contour: transformContour(zone.contour, transform, scale),
-        contourByValue: transformContour(zone.contourByValue, transform, scale),
+        contour: transformContour(zone.contour, transform),
+        contourByValue: transformContour(zone.contourByValue, transform),
       }
     }),
     positions: new Map(aligned.map((node) => [node.symbol, [node.x, node.y] as AtlasPoint])),

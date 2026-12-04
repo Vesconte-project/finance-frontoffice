@@ -1,13 +1,13 @@
 /**
- * The atlas for a reader without an account (FV-30): the real map with its depth
- * withheld. Past level 1 the map shows fog, banded counts of the companies it does
- * not name; a searched company answers with its region; sign-up carries the view
- * back. Pure and unit-tested in `tests/atlas.test.ts`.
+ * The atlas for a reader without an account (FV-30, FV-31): the signed-in map, less
+ * detailed. The same regions, drawn the same way; inside them the real density of
+ * their companies as unnamed patches, never a ball; a searched company answers with
+ * its region; sign-up carries the view back. Pure and unit-tested in `tests/atlas.test.ts`.
  *
- * Nothing here asks for what is locked: the fog and the region panel come from the
- * overview already on the page, never from a deeper level, an area or `/zones`.
+ * Nothing here asks for what is locked: the density and the region panel come from
+ * the overview already on the page, never from a deeper level, an area or `/zones`.
  */
-import { fogBand, atlasSymbol, atlasZoneId, type AtlasFog, type AtlasMembership, type AtlasOverview, type AtlasPoint, type AtlasZone, type AtlasZonePanel } from './atlas-model'
+import { densityBand, atlasSymbol, atlasZoneId, type AtlasDensity, type AtlasMembership, type AtlasOverview, type AtlasPoint, type AtlasZone, type AtlasZonePanel } from './atlas-model'
 import { LEVEL_ZOOM, insideContour } from './atlas-view'
 import { ATLAS_ROUTE } from './atlas-ticker-pick'
 
@@ -47,49 +47,89 @@ export function withoutAtlasView(search: string): string {
   return query ? `?${query}` : ''
 }
 
-// ------------------------------------------------------------ fog
+// ------------------------------------------------------------ density
 
-/** Where the fog starts to show (just before level 1's companies) and where it is whole (level 2). */
-const FOG_FROM = LEVEL_ZOOM[1] - 0.3
-const FOG_FULL = LEVEL_ZOOM[2]
+/**
+ * Where the invite to an account may show: zoomed in as far as a signed-in reader starts to see
+ * level 2's companies, and only while a density patch is in view (`squaresInView`).
+ */
+export const DENSITY_INVITE_ZOOM = LEVEL_ZOOM[2]
 
-/** How much of the fog shows at a zoom, 0–1: none over the whole map, all of it from level 2's zoom. */
-export function fogReveal(zoom: number): number {
-  const t = Math.max(0, Math.min(1, (zoom - FOG_FROM) / (FOG_FULL - FOG_FROM)))
-  return t * t * (3 - 2 * t)
-}
-
-/** A cell's text where the reader points at it: "6–10 companies here". */
-export function fogText(fog: Pick<AtlasFog, 'countMin' | 'countMax'>): string {
-  return `${fogBand(fog)} companies here`
-}
-
-/** The band a cell is shaded by, 0 (3–5) to 3 (21 and more). */
-export function fogShade(fog: Pick<AtlasFog, 'countMin'>): number {
-  return fog.countMin >= 21 ? 3 : fog.countMin >= 11 ? 2 : fog.countMin >= 6 ? 1 : 0
-}
-
-export type FogHit = { zoneId: string; index: number; fog: AtlasFog }
-
-/** The fog cell under a map point: inside its square and inside its region's outline, the smallest region first. */
-export function fogAt(zones: readonly AtlasZone[], x: number, y: number): FogHit | null {
-  const order = [...zones].sort((a, b) => a.memberCount - b.memberCount)
-  for (const zone of order) {
-    if (zone.cell === null || !zone.fog.length) continue
-    const half = zone.cell / 2
-    const index = zone.fog.findIndex((fog) => Math.abs(x - fog.x) <= half && Math.abs(y - fog.y) <= half)
-    if (index !== -1 && insideContour(zone.contour, x, y)) return { zoneId: zone.zoneId, index, fog: zone.fog[index] }
+/** How many density squares meet a map area: the invite says nothing over empty ground. */
+export function squaresInView(zones: readonly AtlasZone[], area: { x0: number; y0: number; x1: number; y1: number }): number {
+  let count = 0
+  for (const zone of zones) {
+    for (const square of zone.density) {
+      const half = square.side / 2
+      if (square.x + half >= area.x0 && square.x - half <= area.x1 && square.y + half >= area.y0 && square.y - half <= area.y1) count += 1
+    }
   }
-  return null
+  return count
 }
 
-/** Where a cell's band is written: its centre when that is in the region, else nearer the region's middle. */
-export function fogLabelAt(zone: AtlasZone, fog: AtlasFog): AtlasPoint {
-  const half = (zone.cell ?? 0) / 2
-  if (zone.x === null || zone.y === null || insideContour(zone.contour, fog.x, fog.y)) return [fog.x, fog.y]
-  const clamped: AtlasPoint = [Math.max(fog.x - half, Math.min(fog.x + half, zone.x)), Math.max(fog.y - half, Math.min(fog.y + half, zone.y))]
-  const between: AtlasPoint = [(clamped[0] + fog.x) / 2, (clamped[1] + fog.y) / 2]
-  return insideContour(zone.contour, between[0], between[1]) ? between : clamped
+/** A density square's text where the reader points at it: "6–10 companies here". */
+export function densityText(square: Pick<AtlasDensity, 'countMin' | 'countMax'>): string {
+  return `${densityBand(square)} companies here`
+}
+
+/** The band a square is counted in, 0 (3–5) to 3 (21 and more). */
+export function densityShade(square: Pick<AtlasDensity, 'countMin'>): number {
+  return square.countMin >= 21 ? 3 : square.countMin >= 11 ? 2 : square.countMin >= 6 ? 1 : 0
+}
+
+/** The count a band stands for when it is drawn: about its middle; 21+ as 28. */
+const BAND_WEIGHT = [4, 8, 15, 28]
+
+/**
+ * How dense each square is against every other square on the map, 0–1: its band's count over its area,
+ * on a log scale. Only the band is known, so two squares of one band and one size always read the same.
+ */
+export function densityLevels(zones: readonly AtlasZone[]): Map<string, number[]> {
+  const value = (square: AtlasDensity) => Math.log(BAND_WEIGHT[densityShade(square)] / (square.side * square.side))
+  const all = zones.flatMap((zone) => zone.density.map(value))
+  const low = Math.min(...all)
+  const high = Math.max(...all)
+  return new Map(zones.map((zone) => [zone.zoneId, zone.density.map((square) => (high - low > 1e-9 ? (value(square) - low) / (high - low) : 0.6))]))
+}
+
+export type DensityHit = { zoneId: string; index: number; square: AtlasDensity }
+
+/** The density square under a map point: the smallest square holding it, inside its region's outline. */
+export function densityAt(zones: readonly AtlasZone[], x: number, y: number): DensityHit | null {
+  let best: DensityHit | null = null
+  for (const zone of zones) {
+    zone.density.forEach((square, index) => {
+      const half = square.side / 2
+      if (Math.abs(x - square.x) > half || Math.abs(y - square.y) > half) return
+      if (best && best.square.side <= square.side) return
+      if (insideContour(zone.contour, x, y)) best = { zoneId: zone.zoneId, index, square }
+    })
+  }
+  return best
+}
+
+/** Where a square's band is said: its centre when that is in the region, else the nearest point towards the region's middle. */
+export function densityLabelAt(zone: AtlasZone, square: AtlasDensity): AtlasPoint {
+  if (zone.x === null || zone.y === null || insideContour(zone.contour, square.x, square.y)) return [square.x, square.y]
+  const half = square.side / 2
+  const clamped: AtlasPoint = [Math.max(square.x - half, Math.min(square.x + half, zone.x)), Math.max(square.y - half, Math.min(square.y + half, zone.y))]
+  for (const t of [0.25, 0.5, 0.75]) {
+    const between: AtlasPoint = [square.x + (clamped[0] - square.x) * t, square.y + (clamped[1] - square.y) * t]
+    if (insideContour(zone.contour, between[0], between[1])) return between
+  }
+  return clamped
+}
+
+/** A region's density in words for its panel: how many patches of each band, densest band first. */
+export function densityBands(zone: Pick<AtlasZone, 'density'>): Array<{ band: string; patches: number; shade: number }> {
+  const counts = new Map<number, { band: string; patches: number; shade: number }>()
+  for (const square of zone.density) {
+    const shade = densityShade(square)
+    const entry = counts.get(shade) ?? { band: densityBand(square), patches: 0, shade }
+    entry.patches += 1
+    counts.set(shade, entry)
+  }
+  return [...counts.values()].sort((a, b) => b.shade - a.shade)
 }
 
 // ------------------------------------------------------------ panels from the overview
@@ -98,7 +138,6 @@ export function fogLabelAt(zone: AtlasZone, fog: AtlasFog): AtlasPoint {
 export function signedOutZonePanel(atlas: AtlasOverview, zoneId: string): AtlasZonePanel | null {
   const zone = atlas.zones.find((item) => item.zoneId === zoneId)
   if (!zone) return null
-  const names = new Map(atlas.nodes.map((node) => [node.symbol, node.name]))
   const links = atlas.bundles
     .filter((bundle) => (bundle.zoneA === zoneId || bundle.zoneB === zoneId) && bundle.zoneA !== bundle.zoneB)
     .map((bundle) => ({ zoneId: bundle.zoneA === zoneId ? bundle.zoneB : bundle.zoneA, tieCount: bundle.tieCount, meanCorrelation: null }))
@@ -109,7 +148,7 @@ export function signedOutZonePanel(atlas: AtlasOverview, zoneId: string): AtlasZ
     zoneId,
     label: zone.label,
     memberCount: zone.memberCount,
-    leaders: zone.leaders.map((symbol) => ({ symbol, name: names.get(symbol) ?? null })),
+    leaders: zone.leaders.map((leader) => ({ ...leader })),
     members: [],
     labelSource: zone.labelSource,
     labelSupport: null,
@@ -126,24 +165,57 @@ export function signedOutZonePanel(atlas: AtlasOverview, zoneId: string): AtlasZ
 
 // ------------------------------------------------------------ ghost strands
 
-/** A dashed strand from a company towards another region, as wide as the share of its ties that land there. */
+/** A dashed strand from a region's edge towards another region, as wide as the share of a company's ties that land there. */
 export type GhostStrand = { from: AtlasPoint; to: AtlasPoint; zoneId: string; share: number }
 
 /**
- * Signed out, a selected company's ties drawn only as their split between regions: one strand to the
- * middle of each other region it has ties in, weighted by that share. From its ball when the map shows
- * it, else from its region's middle: a signed-out reader never gets its place.
+ * Where a line from a region's middle towards `toward` leaves the region: its edge on that side. The middle
+ * itself when the line never leaves it (or never starts inside it, as in a crescent).
  */
-export function ghostStrands(origin: AtlasPoint | null, ownZone: string, memberships: readonly AtlasMembership[], zones: ReadonlyMap<string, AtlasZone>): GhostStrand[] {
+export function regionEdge(zone: AtlasZone, toward: AtlasPoint): AtlasPoint | null {
+  if (zone.x === null || zone.y === null) return null
+  const from: AtlasPoint = [zone.x, zone.y]
+  const at = (t: number): AtlasPoint => [from[0] + (toward[0] - from[0]) * t, from[1] + (toward[1] - from[1]) * t]
+  const inside = (t: number) => insideContour(zone.contour, ...at(t))
+  const steps = 64
+  let entered = inside(0)
+  for (let step = 1; step <= steps; step += 1) {
+    const t = step / steps
+    const now = inside(t)
+    if (!entered) {
+      entered = now
+      continue
+    }
+    if (now) continue
+    // the line leaves between the last two samples: halve the gap a few times
+    let lo = (step - 1) / steps
+    let hi = t
+    for (let k = 0; k < 12; k += 1) {
+      const mid = (lo + hi) / 2
+      if (inside(mid)) lo = mid
+      else hi = mid
+    }
+    return at(lo)
+  }
+  return from
+}
+
+/**
+ * Signed out, a selected company's ties drawn only as their split between regions: from its region's edge to
+ * the middle of each other region it has ties in, weighted by that share. Never from a place inside its
+ * region: a signed-out reader never gets one.
+ */
+export function ghostStrands(ownZone: string, memberships: readonly AtlasMembership[], zones: ReadonlyMap<string, AtlasZone>): GhostStrand[] {
   const own = zones.get(ownZone)
-  const from = origin ?? (own && own.x !== null && own.y !== null ? ([own.x, own.y] as AtlasPoint) : null)
-  if (!from) return []
+  if (!own || own.x === null || own.y === null) return []
   const strands: GhostStrand[] = []
   for (const membership of memberships) {
     const zone = zones.get(membership.zoneId)
     if (membership.zoneId === ownZone || !zone || zone.x === null || zone.y === null) continue
     if (!(membership.share > 0) || membership.share > 1) continue
-    strands.push({ from, to: [zone.x, zone.y], zoneId: membership.zoneId, share: membership.share })
+    const to: AtlasPoint = [zone.x, zone.y]
+    const from = regionEdge(own, to)
+    if (from) strands.push({ from, to, zoneId: membership.zoneId, share: membership.share })
   }
   return strands.sort((a, b) => b.share - a.share)
 }

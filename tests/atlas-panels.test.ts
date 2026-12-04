@@ -19,7 +19,7 @@ import {
 const access = { tier: 'free', maxLevel: 3, historyWeeks: 0, lines: true, bundleTies: true, truePositions: true, movement: false }
 
 function zone(zoneId: string, extra: Partial<AtlasZone> = {}): AtlasZone {
-  return { zoneId, label: zoneId, memberCount: 10, x: 0, y: 0, contour: null, contourByValue: null, leaders: [], labelSource: null, labelSupport: null, dominantSector: null, totalMarketCap: null, cohesion: null, fidelity: null, cell: null, fog: [], ...extra }
+  return { zoneId, label: zoneId, memberCount: 10, x: 0, y: 0, contour: null, contourByValue: null, leaders: [], labelSource: null, labelSupport: null, dominantSector: null, totalMarketCap: null, cohesion: null, fidelity: null, density: [], ...extra }
 }
 
 test('zones, bundles and panels read the region facts, and drop what is malformed', () => {
@@ -100,7 +100,7 @@ test('links, notes and metrics follow the prototype wording', () => {
   assert.equal(namingNote(null, 'X', 0.5), null)
   assert.equal(nameSourceLine('theme', 0.5), 'Named after the theme most of them share (50%)')
   assert.equal(coverageOf({ type: 'rings', coverage: 0.75, rings: [] }), 0.75)
-  assert.equal(coverageOf({ type: 'circle', x: 0, y: 0, radius: 1 }), 0.8)
+  assert.equal(coverageOf({ type: 'rings', coverage: 0, rings: [] }), 0.8)
   assert.equal(betweenRegions([{ zoneId: 'a', label: null, share: 0.8 }, { zoneId: 'b', label: null, share: 0.2 }]), true)
   assert.equal(betweenRegions([{ zoneId: 'a', label: null, share: 0.9 }, { zoneId: 'b', label: null, share: 0.1 }]), false)
   assert.equal(movesWithOthers(0.36, 0.72), '50%')

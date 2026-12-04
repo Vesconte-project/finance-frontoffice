@@ -8,7 +8,7 @@ import { stateCopy } from '@/lib/state-copy'
 import type { AtlasCompanyPanel, AtlasDenial, AtlasZone, AtlasZonePanel } from '@/lib/atlas-model'
 import { betweenRegions, coverageOf, linkText, movesWithOthers, namingNote, percent, type RegionChange } from '@/lib/atlas-panels'
 import type { ProFeature, ThenAndNow } from '@/lib/atlas-pro'
-import { atlasAuthHref, type AtlasView } from '@/lib/atlas-signed-out'
+import { atlasAuthHref, densityBands, type AtlasView } from '@/lib/atlas-signed-out'
 import { marketLimitWait } from '@/lib/market-limit'
 import { zoneColor } from './atlas-canvas'
 import { PLANS_HREF, formatCap, strength } from './atlas-format'
@@ -187,6 +187,8 @@ export default function AtlasPanel({ panel, signedIn, view, zonesById, onRetry, 
       const links = zone.links.slice(0, 6)
       const maxTies = links[0]?.tieCount ?? 1
       const named = [...zone.leaders]
+      // the patches on the map, said in words: how many of each band (the keyboard and screen-reader path)
+      const bands = densityBands(zonesById.get(zone.zoneId) ?? { density: [] })
       return (
         <div>
           <p className={base.eyebrow}>Region</p>
@@ -194,6 +196,21 @@ export default function AtlasPanel({ panel, signedIn, view, zonesById, onRetry, 
           <div className={styles.chips}>
             <span>{zone.memberCount} companies</span>
           </div>
+          {bands.length ? (
+            <>
+              <SectionLabel title="Where its companies are" note="patches on the map" />
+              <ul className={base.densityBands} aria-label="Patches by companies in each">
+                {bands.map((band) => (
+                  <li key={band.band}>
+                    <span className={base.densitySwatch} aria-hidden="true"
+                      style={{ background: `radial-gradient(closest-side, color-mix(in srgb, ${color(zone.zoneId)} ${30 + band.shade * 22}%, transparent), transparent)` }} />
+                    <span><b>{band.band}</b> companies</span>
+                    <small>{band.patches === 1 ? '1 patch' : `${band.patches} patches`}</small>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
           {named.length ? (
             <>
               <SectionLabel title="Largest companies" />

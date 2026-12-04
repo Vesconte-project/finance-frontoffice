@@ -98,7 +98,7 @@ export function nameSourceLine(source: AtlasLabelSource | null, support: number 
 
 /** How much of a region's weight its outline holds (80% unless the contour says). */
 export function coverageOf(contour: AtlasContour | null): number {
-  return contour?.type === 'rings' && contour.coverage > 0 && contour.coverage <= 1 ? contour.coverage : 0.8
+  return contour && contour.coverage > 0 && contour.coverage <= 1 ? contour.coverage : 0.8
 }
 
 /** A company between regions: more than one region, and at least 15% of its ties outside the main one. */

@@ -40,7 +40,8 @@ a.lockNote:hover {
   color: var(--text);
 }
 
-.panel a {
+/* Text links only: a link drawn as a button (an invite's Create account, See plans) keeps its button colours. */
+.panel a:not(:global(.state-interactive)) {
   color: var(--accent);
 }
 
@@ -758,6 +759,38 @@ button.loading {
   gap: 0.75rem;
 }
 
+/* Signed out: a region's density patches by band, the map's patches said in words. */
+.densityBands {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.82rem;
+}
+
+.densityBands li {
+  display: grid;
+  grid-template-columns: 1.5rem 1fr auto;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.densityBands b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.densityBands small {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.densitySwatch {
+  width: 1.5rem;
+  height: 1rem;
+}
+
 .refs a {
   overflow: hidden;
   color: var(--text);
@@ -817,28 +850,42 @@ button.loading {
   margin-top: 1rem;
 }
 
+/* A density patch's band, said at the patch's centre rather than above the pointer. */
+.patchTip {
+  transform: translate(-50%, -50%);
+  font-variant-numeric: tabular-nums;
+}
+
 /*
- * Signed out, zoomed into the fog: a small, quiet invite at the top of the map, under the
- * controls, that the reader can put away for the visit.
+ * Signed out, zoomed in with density patches in view: a small, quiet invite at the top of the map,
+ * under the controls and clear of the zoom corner, that the reader can put away for the visit.
  */
-.fogInvite {
+.densityInvite {
   position: absolute;
   z-index: 22;
   top: calc(var(--atlas-controls-bottom, 8rem) + 0.25rem);
   left: 50%;
   width: min(20rem, calc(100% - 2rem));
   transform: translateX(-50%);
-  animation: atlas-fog-invite var(--motion-slow, 280ms) var(--motion-ease-soft, ease-out) both;
+  animation: atlas-density-invite var(--motion-slow, 280ms) var(--motion-ease-soft, ease-out) both;
 }
 
-.fogHide {
+/* On a phone the invite is its title and actions only, so it never reaches the zoom corner. */
+@media (max-width: 40rem) {
+  .densityInvite [data-prompt-visual],
+  .densityInvite [data-prompt-description] {
+    display: none;
+  }
+}
+
+.inviteHide {
   position: absolute;
   top: 0.4rem;
   right: 0.4rem;
   z-index: 1;
   display: grid;
-  width: 1.75rem;
-  height: 1.75rem;
+  width: 2rem;
+  height: 2rem;
   place-items: center;
   border: 0;
   border-radius: 6px;
@@ -847,22 +894,22 @@ button.loading {
   cursor: pointer;
 }
 
-.fogHide:hover {
+.inviteHide:hover {
   color: var(--text);
 }
 
-.fogHide:focus-visible {
+.inviteHide:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-@keyframes atlas-fog-invite {
+@keyframes atlas-density-invite {
   from { opacity: 0; transform: translate(-50%, -6px); }
   to { opacity: 1; transform: translateX(-50%); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fogInvite {
+  .densityInvite {
     animation: none;
   }
 }

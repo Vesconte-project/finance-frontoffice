@@ -9,7 +9,7 @@ import styles from './AtlasHelp.module.css'
 
 type Entry = { symbol: AtlasSymbol; title: string; text: string; pro?: boolean }
 
-/** What the base map draws. Signed out, only regions, size and counts are drawn. */
+/** What the base map draws. Signed out, only regions, their density and counts are drawn (FV-31). */
 const BASE: Entry[] = [
   { symbol: 'regions', title: 'Regions', text: 'Companies whose prices tend to move together. The outline holds 80% of the region.' },
   { symbol: 'size', title: 'Circle size', text: 'Bigger circles are bigger companies by market value.' },
@@ -18,9 +18,9 @@ const BASE: Entry[] = [
   { symbol: 'lines', title: 'Lines', text: 'Strong price links between companies in one region.' },
   { symbol: 'bundles', title: 'Bundles', text: 'Links between two regions, drawn as one stroke.' },
   { symbol: 'count', title: 'Count', text: 'How many strong links join two regions.' },
-  { symbol: 'fog', title: 'Fog', text: 'Zoom in: the darker, the more companies a free account names here.' },
+  { symbol: 'density', title: 'Density', text: 'Where a region’s companies are; point at a patch for how many.' },
 ]
-const SIGNED_OUT: ReadonlySet<AtlasSymbol> = new Set(['regions', 'size', 'count', 'fog'])
+const SIGNED_OUT: ReadonlySet<AtlasSymbol> = new Set(['regions', 'density', 'count'])
 
 /** What Layers, the ETF theme and the time bar add. */
 const EXTRA: Entry[] = [
@@ -88,7 +88,7 @@ export default function AtlasHelp({ open, onClose, returnFocusRef, signedIn, pro
             <p className={styles.context}>{lens === 'total' ? 'You are viewing total price moves, including the movement of the whole market.' : 'The default view removes the price move shared by the whole market, so the rest is easier to see.'}</p>
           </div>
 
-          <div className={styles.column}><Symbols title="On the map" entries={signedIn ? BASE : BASE.filter((entry) => SIGNED_OUT.has(entry.symbol))} pro={pro} /></div>
+          <div className={styles.column}><Symbols title="On the map" entries={BASE.filter((entry) => (signedIn ? entry.symbol !== 'density' : SIGNED_OUT.has(entry.symbol)))} pro={pro} /></div>
 
           {signedIn ? (
             <div className={styles.column}>

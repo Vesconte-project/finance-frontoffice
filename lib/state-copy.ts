@@ -279,14 +279,14 @@ export const STATE_COPY = {
     note: 'No card, no trial.',
     where: 'Atlas details panel: a company signed out, under its five strongest ties and the locked rest',
   },
-  'atlas.fog.signed-out': {
+  'atlas.density.signed-out': {
     status: 'invite',
     surface: 'inline',
     statusLabel: 'Free account',
-    title: 'See every company',
+    title: 'Name every company here',
     primary: 'Create account',
     secondary: 'Sign in',
-    where: 'Atlas map, signed out: zoomed past the named companies into the fog, until hidden or zoomed out',
+    where: 'Atlas map, signed out: zoomed in with density patches in view, until hidden or zoomed out',
   },
   'atlas.limit.signed-out': {
     status: 'invite',

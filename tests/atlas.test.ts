@@ -8,14 +8,14 @@ import {
   capBulk,
   capStep,
   contourAnchor,
-  fogBand,
+  densityBand,
   parseCompanyPanel,
   parseMarketCorrelation,
   parseOverview,
   parseZonePanel,
   sizeSteps,
 } from '../lib/atlas-model'
-import { atlasAuthHref, atlasViewPath, fogAt, fogReveal, fogShade, fogText, ghostStrands, readAtlasView, signedOutZonePanel, withoutAtlasView } from '../lib/atlas-signed-out'
+import { DENSITY_INVITE_ZOOM, atlasAuthHref, atlasViewPath, densityAt, densityBands, densityLabelAt, densityLevels, densityShade, densityText, ghostStrands, readAtlasView, regionEdge, signedOutZonePanel, squaresInView, withoutAtlasView } from '../lib/atlas-signed-out'
 import {
   LEVEL_ZOOM,
   RELIEF_PITCH,
@@ -44,16 +44,18 @@ import {
 const signedOutAccess = { tier: 'signedOut', maxLevel: 1, historyWeeks: 0, lines: false, bundleTies: false, truePositions: false, movement: false }
 const freeAccess = { tier: 'free', maxLevel: 3, historyWeeks: 0, lines: true, bundleTies: true, truePositions: true, movement: false }
 
-// The signed-out shape the backend sends (rule 7): circle contours, schematic positions, size steps, tie counts.
+const square = (x: number, y: number, half: number) => [[x - half, y - half], [x + half, y - half], [x + half, y + half], [x - half, y + half]]
+
+// A small map with companies on it, read by the camera, hit-testing and search tests.
 const signedOut = {
   asOf: '2026-10-16',
   companyCount: 650,
   zoneCount: 2,
-  access: signedOutAccess,
+  access: freeAccess,
   level: 1,
   zones: [
-    { zoneId: 'residual-a', label: 'Semiconductors', labelSource: 'industry', memberCount: 40, x: 1, y: 2, contour: { type: 'circle', x: 1, y: 2, radius: 1.5 } },
-    { zoneId: 'residual-b', label: 'Oil & Gas', labelSource: 'industry', memberCount: 30, x: -4, y: -1, contour: { type: 'circle', x: -4, y: -1, radius: 1 } },
+    { zoneId: 'residual-a', label: 'Semiconductors', labelSource: 'industry', memberCount: 40, x: 1, y: 2, contour: { type: 'rings', rings: [square(1, 2, 1.5)] } },
+    { zoneId: 'residual-b', label: 'Oil & Gas', labelSource: 'industry', memberCount: 30, x: -4, y: -1, contour: { type: 'rings', rings: [square(-4, -1, 1)] } },
   ],
   nodes: [
     { symbol: 'AMD', name: 'Advanced Micro Devices', zoneId: 'residual-a', x: 1.2, y: 2.1, level: 0, size: 0 },
@@ -66,15 +68,38 @@ const signedOut = {
   ],
 }
 
-test('the signed-out atlas reads as sent and drops entries that point nowhere', () => {
-  const atlas = parseOverview(signedOut)
+test('the signed-out atlas reads as sent, draws no company and drops entries that point nowhere', () => {
+  const atlas = parseOverview({ ...signedOut, access: signedOutAccess })
   assert.ok(atlas)
   assert.equal(atlas.access.tier, 'signedOut')
   assert.equal(atlas.access.lines, false)
-  assert.deepEqual(atlas.nodes.map((node) => [node.symbol, node.level, node.size]), [['AMD', 0, 0], ['COP', 1, 2]])
+  // no company has a place signed out: nodes that arrive anyway are not drawn
+  assert.deepEqual(atlas.nodes, [])
   assert.deepEqual(atlas.bundles, [{ zoneA: 'residual-a', zoneB: 'residual-b', tieCount: 12, structural: false, ties: [], meanCorrelation: null }])
   assert.deepEqual(atlas.lines, [])
-  assert.deepEqual(atlas.zones[0].contour, { type: 'circle', x: 1, y: 2, radius: 1.5 })
+  assert.deepEqual(atlas.zones[0].contour, { type: 'rings', coverage: 0.8, rings: [square(1, 2, 1.5)] })
+})
+
+test('an outline is rings or one bare ring; a circle or a ring of fewer than three readable points is none', () => {
+  const atlas = parseOverview({
+    ...signedOut,
+    access: signedOutAccess,
+    zones: [
+      { zoneId: 'bare', label: 'Bare', memberCount: 9, contour: [[0, 0], [2, 0], [1, 2]] },
+      { zoneId: 'circle', label: 'Circle', memberCount: 9, x: 5, y: 5, contour: { type: 'circle', x: 5, y: 5, radius: 1 } },
+      { zoneId: 'short', label: 'Short', memberCount: 9, x: 6, y: 6, contour: [[0, 0], [1, 1]] },
+      { zoneId: 'nothing', label: 'Few', memberCount: 2, x: null, y: null, contour: null },
+    ],
+  })
+  assert.ok(atlas)
+  const [bare, circle, short, nothing] = atlas.zones
+  assert.deepEqual(bare.contour, { type: 'rings', coverage: 0.8, rings: [[[0, 0], [2, 0], [1, 2]]] })
+  // no centre given: the middle of its largest ring
+  assert.deepEqual([bare.x, bare.y], [1, 2 / 3])
+  assert.equal(circle.contour, null)
+  assert.equal(short.contour, null)
+  // a zone with too few placed companies has no centre and no outline: listed, never drawn
+  assert.deepEqual([nothing.x, nothing.y, nothing.contour], [null, null, null])
 })
 
 test('the signed-in atlas carries rings, lines and ties, and sizes companies without a value by importance', () => {
@@ -417,65 +442,88 @@ test('a related company carries its last daily move from the panel itself (ENG-2
 
 // ------------------------------------------------------------ signed out after FV-30 (ENG-232)
 
-// The signed-out overview as the backend now sends it: a coarsened outline, a cell side, banded fog and leaders.
+// The signed-out overview as the backend sends it (FV-31): the real outline, banded density squares, named leaders.
 const signedOutMap = {
   ...signedOut,
+  access: signedOutAccess,
+  nodes: undefined,
   zones: [
     {
       zoneId: 'residual-a', label: 'Semiconductors', labelSource: 'industry', memberCount: 40, x: 1, y: 2,
-      contour: { type: 'rings', rings: [[[0, 0], [4, 0], [4, 4], [0, 4]], [[9, 9], [9]]] },
-      cell: 2,
-      leaders: ['AMD', 'NVDA', 'AVGO', 'MU', 'TSM'],
-      fog: [
-        { x: 1, y: 1, countMin: 3, countMax: 5 },
-        { x: 3, y: 1, countMin: 21, countMax: null },
-        { x: 3, y: 3, countMin: 6 },
-        { x: 'far', y: 3, countMin: 6, countMax: 10 },
-        { x: 1, y: 3, countMin: 11, countMax: 4 },
-        { x: 1, y: 3, countMin: 2.5, countMax: 4 },
+      // an island with a hole, and a ring too short to draw
+      contour: { type: 'rings', coverage: 0.8, rings: [[[0, 0], [4, 0], [4, 4], [0, 4]], square(3, 3, 0.4), [[9, 9], [9]]] },
+      leaders: [{ symbol: 'AMD', name: 'Advanced Micro Devices' }, { symbol: 'NVDA', name: null }, 'AVGO', { symbol: 'MU' }, { symbol: 'TSM', name: 'TSMC' }, { name: 'no symbol' }],
+      density: [
+        { x: 2, y: 2, side: 4, countMin: 6, countMax: 10 },
+        { x: 0.5, y: 0.5, side: 1, countMin: 21, countMax: null },
+        { x: 3.5, y: 0.5, side: 1, countMin: 3, countMax: 5 },
+        { x: 3, y: 3, side: 1, countMin: 6 },
+        { x: 'far', y: 3, side: 1, countMin: 6, countMax: 10 },
+        { x: 1, y: 3, side: 1, countMin: 11, countMax: 4 },
+        { x: 1, y: 3, side: 1, countMin: 2, countMax: 4 },
+        { x: 1, y: 3, side: 0, countMin: 3, countMax: 5 },
       ],
     },
-    { zoneId: 'residual-b', label: 'Oil & Gas', labelSource: 'industry', memberCount: 30, x: -4, y: -1, contour: { type: 'circle', x: -4, y: -1, radius: 1 }, fog: [{ x: -4, y: -1, countMin: 3, countMax: 5 }] },
+    { zoneId: 'residual-b', label: 'Oil & Gas', labelSource: 'industry', memberCount: 30, x: -4, y: -1, contour: { type: 'rings', rings: [square(-4, -1, 1)] }, leaders: [], density: [{ x: -4, y: -1, side: 2, countMin: 11, countMax: 20 }] },
   ],
 }
 
-test('a signed-out zone reads its outline, cell, fog bands and four leaders, and drops what is malformed', () => {
+test('a signed-out zone reads its real outline, its density squares and four named leaders, and drops what is malformed', () => {
   const atlas = parseOverview(signedOutMap)
   assert.ok(atlas)
   const [a, b] = atlas.zones
-  assert.equal(a.contour?.type, 'rings')
-  assert.equal(a.contour?.type === 'rings' ? a.contour.rings.length : 0, 1)
+  assert.equal(a.contour?.rings.length, 2)
   assert.deepEqual([a.x, a.y], [1, 2])
-  assert.equal(a.cell, 2)
-  assert.deepEqual(a.leaders, ['AMD', 'NVDA', 'AVGO', 'MU'])
-  // a missing top, a malformed place or an upside-down band is dropped; the open top band stays
-  assert.deepEqual(a.fog, [{ x: 1, y: 1, countMin: 3, countMax: 5 }, { x: 3, y: 1, countMin: 21, countMax: null }])
-  // fog without a cell side cannot be drawn
-  assert.equal(b.cell, null)
-  assert.deepEqual(b.fog, [])
-  // signed in, no fog arrives at all
-  const free = parseOverview({ ...signedOutMap, access: freeAccess, zones: [{ zoneId: 'z', label: 'Z', memberCount: 3 }] })
-  assert.deepEqual([free?.zones[0].cell, free?.zones[0].fog], [null, []])
+  assert.deepEqual(a.leaders, [{ symbol: 'AMD', name: 'Advanced Micro Devices' }, { symbol: 'NVDA', name: null }, { symbol: 'AVGO', name: null }, { symbol: 'MU', name: null }])
+  // a missing top, a malformed place, an upside-down band, fewer than three or no side is dropped; the open top band stays
+  assert.deepEqual(a.density, [
+    { x: 2, y: 2, side: 4, countMin: 6, countMax: 10 },
+    { x: 0.5, y: 0.5, side: 1, countMin: 21, countMax: null },
+    { x: 3.5, y: 0.5, side: 1, countMin: 3, countMax: 5 },
+  ])
+  assert.equal(b.density.length, 1)
+  // signed in, leaders are plain symbols and no density arrives
+  const free = parseOverview({ ...signedOutMap, access: freeAccess, zones: [{ zoneId: 'z', label: 'Z', memberCount: 3, leaders: ['NVDA', 'AMD', 'NVDA', 7] }] })
+  assert.deepEqual(free?.zones[0].leaders, [{ symbol: 'NVDA', name: null }, { symbol: 'AMD', name: null }])
+  assert.deepEqual(free?.zones[0].density, [])
 })
 
-test('a fog cell reads as its band, shows only past level 1 and is found inside its region', () => {
-  assert.equal(fogBand({ countMin: 6, countMax: 10 }), '6–10')
-  assert.equal(fogText({ countMin: 21, countMax: null }), '21+ companies here')
-  assert.equal(fogText({ countMin: 3, countMax: 5 }), '3–5 companies here')
-  assert.deepEqual([3, 6, 11, 21].map((countMin) => fogShade({ countMin })), [0, 1, 2, 3])
-  assert.equal(fogReveal(1), 0)
-  assert.equal(fogReveal(LEVEL_ZOOM[1] - 0.3), 0)
-  assert.ok(fogReveal(LEVEL_ZOOM[1]) > 0 && fogReveal(LEVEL_ZOOM[1]) < 1)
-  assert.equal(fogReveal(LEVEL_ZOOM[2]), 1)
+test('a density square reads as its band, is found inside its region (the smallest first) and is weighed against the map', () => {
+  assert.equal(densityBand({ countMin: 6, countMax: 10 }), '6–10')
+  assert.equal(densityText({ countMin: 21, countMax: null }), '21+ companies here')
+  assert.equal(densityText({ countMin: 3, countMax: 5 }), '3–5 companies here')
+  assert.deepEqual([3, 6, 11, 21].map((countMin) => densityShade({ countMin })), [0, 1, 2, 3])
   const atlas = parseOverview(signedOutMap)
   assert.ok(atlas)
-  assert.deepEqual(fogAt(atlas.zones, 3.5, 0.5)?.fog, { x: 3, y: 1, countMin: 21, countMax: null })
-  assert.equal(fogAt(atlas.zones, 3, 3), null)
-  // inside a cell's square but outside its region: nothing
-  assert.equal(fogAt(atlas.zones, 0.5, -0.5), null)
+  // a small square inside a larger one wins
+  assert.deepEqual(densityAt(atlas.zones, 0.4, 0.4)?.square, { x: 0.5, y: 0.5, side: 1, countMin: 21, countMax: null })
+  assert.deepEqual(densityAt(atlas.zones, 2, 2)?.square.side, 4)
+  // inside a square but in the region's hole: nothing
+  assert.equal(densityAt(atlas.zones, 3, 3), null)
+  assert.equal(densityAt(atlas.zones, 9, 9), null)
+  // weighed by band over area: the small 21+ square is the densest on the map, the large 6–10 square the sparsest
+  const levels = densityLevels(atlas.zones).get('residual-a') ?? []
+  assert.equal(levels[1], 1)
+  assert.equal(levels[0], 0)
+  // its band is said inside the region, even when the square's middle is in a hole
+  const zone = atlas.zones[0]
+  assert.deepEqual(densityLabelAt(zone, zone.density[1]), [0.5, 0.5])
+  const inHole = { x: 3, y: 3, side: 1, countMin: 3, countMax: 5 }
+  const at = densityLabelAt(zone, inHole)
+  assert.ok(Math.abs(at[0] - 3) > 0.39 || Math.abs(at[1] - 3) > 0.39)
+  // the panel says the patches in words, densest band first
+  assert.deepEqual(densityBands(zone), [{ band: '21+', patches: 1, shade: 3 }, { band: '6–10', patches: 1, shade: 1 }, { band: '3–5', patches: 1, shade: 0 }])
 })
 
-test('signed out, a region panel is built from the map on the page: name, size, leaders and tie counts', () => {
+test('the invite waits for level 2\'s zoom and for patches in view', () => {
+  const atlas = parseOverview(signedOutMap)
+  assert.ok(atlas)
+  assert.equal(DENSITY_INVITE_ZOOM, LEVEL_ZOOM[2])
+  assert.equal(squaresInView(atlas.zones, { x0: 20, y0: 20, x1: 30, y1: 30 }), 0)
+  assert.equal(squaresInView(atlas.zones, { x0: 0, y0: 0, x1: 1, y1: 1 }), 2)
+})
+
+test('signed out, a region panel is built from the map on the page: name, size, named leaders and tie counts', () => {
   const atlas = parseOverview(signedOutMap)
   assert.ok(atlas)
   const panel = signedOutZonePanel(atlas, 'residual-a')
@@ -490,7 +538,7 @@ test('signed out, a region panel is built from the map on the page: name, size, 
   assert.equal(signedOutZonePanel(atlas, 'missing'), null)
 })
 
-test('ghost strands go from a company to the other regions its ties land in, weighted by share, never to its own', () => {
+test('ghost strands run edge to edge, from the company\'s region to each other region its ties land in, weighted by share', () => {
   const atlas = parseOverview(signedOutMap)
   assert.ok(atlas)
   const zones = new Map(atlas.zones.map((zone) => [zone.zoneId, zone]))
@@ -500,11 +548,19 @@ test('ghost strands go from a company to the other regions its ties land in, wei
     { zoneId: 'gone', label: null, share: 0.1 },
     { zoneId: 'residual-b', label: null, share: 0 },
   ]
-  // not on the map: from its region's middle
-  assert.deepEqual(ghostStrands(null, 'residual-a', memberships, zones), [{ from: [1, 2], to: [-4, -1], zoneId: 'residual-b', share: 0.3 }])
-  // on the map: from its ball
-  assert.deepEqual(ghostStrands([1.2, 2.1], 'residual-a', memberships, zones)[0].from, [1.2, 2.1])
-  assert.deepEqual(ghostStrands(null, 'gone', memberships, zones), [])
+  const strands = ghostStrands('residual-a', memberships, zones)
+  assert.equal(strands.length, 1)
+  assert.equal(strands[0].zoneId, 'residual-b')
+  assert.equal(strands[0].share, 0.3)
+  // it starts where the line from (1, 2) towards (-4, -1) leaves the square [0, 4]: at x = 0
+  assert.ok(Math.abs(strands[0].from[0]) < 0.01)
+  assert.ok(Math.abs(strands[0].from[1] - 1.4) < 0.01)
+  assert.deepEqual(strands[0].to, [-4, -1])
+  assert.deepEqual(ghostStrands('gone', memberships, zones), [])
+  // a region with no centre (too few companies to draw) has no strands and no edge
+  const centreless = { ...atlas.zones[0], x: null, y: null, contour: null }
+  assert.equal(regionEdge(centreless, [0, 0]), null)
+  assert.deepEqual(ghostStrands('residual-a', memberships, new Map([['residual-a', centreless], ['residual-b', atlas.zones[1]]])), [])
 })
 
 test('sign-up and sign-in from the atlas carry the view back, and the view is read back defensively', () => {
@@ -524,6 +580,8 @@ test('sign-up and sign-in from the atlas carry the view back, and the view is re
 test('a signed-in company panel carries its place and level; a signed-out one never does', () => {
   const inside = parseCompanyPanel({ asOf: '2026-10-16', access: freeAccess, symbol: 'AMD', zoneId: 'z1', x: 1.25, y: -2, level: 2 })
   assert.deepEqual([inside?.x, inside?.y, inside?.level], [1.25, -2, 2])
-  const outside = parseCompanyPanel({ asOf: '2026-10-16', access: signedOutAccess, symbol: 'AMD', zoneId: 'z1' })
-  assert.deepEqual([outside?.x, outside?.y, outside?.level], [null, null, null])
+  // signed out the keys are absent, even when a place arrives
+  const outside = parseCompanyPanel({ asOf: '2026-10-16', access: signedOutAccess, symbol: 'AMD', zoneId: 'z1', x: 1, y: 2, level: 0 })
+  assert.ok(outside)
+  assert.deepEqual(['x', 'y', 'level'].filter((key) => key in outside), [])
 })

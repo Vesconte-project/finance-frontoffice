@@ -69,7 +69,7 @@ test('access reads Pro from the flag or the tier, and nobody else is Pro', () =>
 test('the overview reads the new signed-in and Pro fields, and stays residual unless it says total', () => {
   const atlas = parseOverview({
     asOf: '2026-10-16', access: proAccess, level: 1, lens: 'total',
-    zones: [{ zoneId: 'a', label: 'A', memberCount: 2, contour: { type: 'circle', x: 0, y: 0, radius: 1 }, contourByValue: { type: 'circle', x: 0, y: 0, radius: 1.4 } }],
+    zones: [{ zoneId: 'a', label: 'A', memberCount: 2, contour: { type: 'rings', rings: [[[0, 0], [1, 0], [1, 1]]] }, contourByValue: { type: 'rings', coverage: 0.8, rings: [[[0, 0], [1.4, 0], [1.4, 1.4]]] } }],
     nodes: [
       { symbol: 'AAA', zoneId: 'a', x: 0, y: 0, level: 0, fidelity: 0.7, themes: ['ai', 'ai', 'bad id!', 4], marketCap: 5e9 },
       { symbol: 'BBB', zoneId: 'a', x: 1, y: 0, level: 0, fidelity: 1.4 },
@@ -77,7 +77,7 @@ test('the overview reads the new signed-in and Pro fields, and stays residual un
   })
   assert.ok(atlas)
   assert.equal(atlas.lens, 'total')
-  assert.deepEqual(atlas.zones[0].contourByValue, { type: 'circle', x: 0, y: 0, radius: 1.4 })
+  assert.deepEqual(atlas.zones[0].contourByValue, { type: 'rings', coverage: 0.8, rings: [[[0, 0], [1.4, 0], [1.4, 1.4]]] })
   assert.equal(atlas.nodes[0].fidelity, 0.7)
   assert.deepEqual(atlas.nodes[0].themes, ['ai'])
   assert.equal(atlas.nodes[0].marketCap, 5e9)
@@ -241,15 +241,17 @@ test('an earlier week aligns onto today, outlines and all, and play moves betwee
   const today = [node('A', 0, 0), node('B', 2, 0), node('C', 0, 2), node('D', 2, 2)]
   const before = today.map((item) => ({ ...item, x: -item.y, y: item.x }))
   before[3] = { ...before[3], x: before[3].x - 1 }
-  const zone = { zoneId: 'z', label: 'Z', memberCount: 4, x: 0, y: 1, contour: { type: 'circle' as const, x: 0, y: 1, radius: 1 }, contourByValue: null, leaders: [], labelSource: null, labelSupport: null, dominantSector: null, totalMarketCap: null, cohesion: null, fidelity: null, cell: null, fog: [] }
+  const zone = { zoneId: 'z', label: 'Z', memberCount: 4, x: 0, y: 1, contour: { type: 'rings' as const, coverage: 0.8, rings: [[[0, 0], [2, 0], [2, 2], [0, 2]] as AtlasPoint[]] }, contourByValue: null, leaders: [], labelSource: null, labelSupport: null, dominantSector: null, totalMarketCap: null, cohesion: null, fidelity: null, density: [] }
   const frame0 = todayFrame('2026-10-16', today, [])
   const frame1 = alignWeek('2026-10-09', before, [zone], frame0.positions)
   assert.ok(frame1)
   const a = frame1.positions.get('A')
   assert.ok(a)
   close(a[0], 0, 0.3)
-  // the circle turned with the map and kept its radius (the turn has no scale)
-  assert.equal(frame1.zones[0].contour?.type, 'circle')
+  // the outline turned with the map: still four corners, one side still 2 long (the turn has no scale)
+  const ring = frame1.zones[0].contour?.rings[0] ?? []
+  assert.equal(ring.length, 4)
+  close(Math.hypot(ring[1][0] - ring[0][0], ring[1][1] - ring[0][1]), 2, 0.3)
   const frames: Array<WeekFrame | undefined> = [frame0, frame1]
   const halfway = frameAt(frames, 0.5)
   assert.ok(halfway)

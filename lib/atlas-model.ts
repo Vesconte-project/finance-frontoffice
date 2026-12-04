@@ -3,10 +3,11 @@
  * defensively: a malformed entry is dropped, never invented, and a payload that
  * is not an atlas at all reads as `null`.
  *
- * What a reader receives depends on their tier (backend rule 7):
- * - signed out: zones at their true centre with a coarsened outline (a circle when
- *   none is stored), the companies of levels 0–1 placed inside it by size rank only,
- *   the rest as banded fog cells, and only tie counts between zones;
+ * What a reader receives depends on their tier (backend rule 7, FV-31):
+ * - signed out: the signed-in map, less detailed: each zone's true centre, its real
+ *   outline (rings that set apart fewer than three companies dropped), its leaders by
+ *   market value, and its real density as banded unnamed squares; no company has a
+ *   position, and only tie counts join zones;
  * - free (signed in): the real map of the newest week;
  * - Pro: the same with history, movement, the total lens and the tools (`access.pro`;
  *   `atlas.pro` is not registered yet, so nobody is Pro in production).
@@ -31,9 +32,8 @@ export type AtlasAccess = {
 export type AtlasLens = 'residual' | 'total'
 
 export type AtlasPoint = [number, number]
-export type AtlasContour =
-  | { type: 'circle'; x: number; y: number; radius: number }
-  | { type: 'rings'; coverage: number; rings: AtlasPoint[][] }
+/** A zone's outline: closed rings drawn even-odd (a ring inside another is a hole, inside that an island). */
+export type AtlasContour = { type: 'rings'; coverage: number; rings: AtlasPoint[][] }
 
 export type AtlasZone = {
   zoneId: string
@@ -45,7 +45,8 @@ export type AtlasZone = {
   contour: AtlasContour | null
   /** Pro only: the same outline with large companies counting more (region size by market value). */
   contourByValue: AtlasContour | null
-  leaders: string[]
+  /** Its largest companies: signed in by symbol, signed out with their names (and never a place). */
+  leaders: AtlasCompanyRef[]
   /** What the name comes from: a theme, a sector or an industry. */
   labelSource: AtlasLabelSource | null
   /** Signed in only: the share of its companies that carry the name, 0–1. */
@@ -57,14 +58,15 @@ export type AtlasZone = {
   cohesion: number | null
   /** Signed in only: mean map accuracy of its companies, 0–1. */
   fidelity: number | null
-  /** Signed out only: the side of the zone's fog squares, in map units. */
-  cell: number | null
-  /** Signed out only: where the companies not on the map sit, as banded squares of side `cell`. */
-  fog: AtlasFog[]
+  /** Signed out only: where its companies are, as banded unnamed squares (none signed in: the balls say it). */
+  density: AtlasDensity[]
 }
 
-/** A square of the zone's lattice holding companies a signed-out reader is not shown, counted by band. */
-export type AtlasFog = { x: number; y: number; countMin: number; countMax: number | null }
+/**
+ * Signed out: a square of a power-of-two quadtree holding at least three of a zone's companies, counted
+ * by band. Squares are nested or disjoint; a square counts its area less the smaller squares listed inside it.
+ */
+export type AtlasDensity = { x: number; y: number; side: number; countMin: number; countMax: number | null }
 
 export type AtlasLabelSource = 'theme' | 'sector' | 'industry'
 const LABEL_SOURCES: readonly AtlasLabelSource[] = ['theme', 'sector', 'industry']
@@ -166,10 +168,10 @@ export type AtlasCompanyPanel = {
   reach: number | null
   /** Signed in only: annualised 20-session volatility, as a fraction. */
   volatility20d: number | null
-  /** Signed in only: its true place and level; a signed-out panel never carries a position. */
-  x: number | null
-  y: number | null
-  level: number | null
+  /** Signed in only: its true place and level; a signed-out panel never carries a position (the keys are absent). */
+  x?: number | null
+  y?: number | null
+  level?: number | null
 }
 
 export type AtlasZoneMember = AtlasCompanyRef & { share: number | null; marketCap: number | null; industry: string | null }
@@ -265,22 +267,24 @@ function parsePoint(value: unknown): AtlasPoint | null {
   return x === null || y === null ? null : [x, y]
 }
 
+/**
+ * A zone's outline: `{type: 'rings', coverage, rings}` as the feature store writes it, or one bare ring.
+ * A ring needs three readable points; anything else (a circle included) is no outline at all.
+ */
 export function parseContour(value: unknown): AtlasContour | null {
+  const ringOf = (ring: unknown) => {
+    const points = list(ring).map(parsePoint)
+    return points.length >= 3 && points.every((point) => point !== null) ? (points as AtlasPoint[]) : null
+  }
+  if (Array.isArray(value)) {
+    const ring = ringOf(value)
+    return ring ? { type: 'rings', coverage: 0.8, rings: [ring] } : null
+  }
   const raw = record(value)
-  if (!raw) return null
-  if (raw.type === 'circle') {
-    const x = finite(raw.x)
-    const y = finite(raw.y)
-    const radius = finite(raw.radius)
-    return x === null || y === null || radius === null || radius <= 0 ? null : { type: 'circle', x, y, radius }
-  }
-  if (raw.type === 'rings') {
-    const rings = list(raw.rings)
-      .map((ring) => list(ring).map(parsePoint).filter((point): point is AtlasPoint => point !== null))
-      .filter((ring) => ring.length >= 3)
-    return rings.length ? { type: 'rings', coverage: finite(raw.coverage) ?? 0.8, rings } : null
-  }
-  return null
+  if (!raw || raw.type !== 'rings') return null
+  const rings = list(raw.rings).map(ringOf).filter((ring): ring is AtlasPoint[] => ring !== null)
+  const coverage = unit(raw.coverage)
+  return rings.length ? { type: 'rings', coverage: coverage !== null && coverage > 0 ? coverage : 0.8, rings } : null
 }
 
 /** Signed area of a ring (shoelace); its absolute value ranks rings by size. */
@@ -297,7 +301,6 @@ export function ringArea(ring: AtlasPoint[]): number {
 /** Where a zone's label goes: its given centre, or the centroid of its largest ring. */
 export function contourAnchor(contour: AtlasContour | null): AtlasPoint | null {
   if (!contour) return null
-  if (contour.type === 'circle') return [contour.x, contour.y]
   const ring = [...contour.rings].sort((a, b) => Math.abs(ringArea(b)) - Math.abs(ringArea(a)))[0]
   const sum = ring.reduce<AtlasPoint>((acc, [x, y]) => [acc[0] + x, acc[1] + y], [0, 0])
   return [sum[0] / ring.length, sum[1] / ring.length]
@@ -319,34 +322,45 @@ function parseZone(value: unknown): AtlasZone | null {
     y: anchor ? anchor[1] : null,
     contour,
     contourByValue: parseContour(raw.contourByValue),
-    leaders: list(raw.leaders).map(text).filter((symbol): symbol is string => symbol !== null).slice(0, 4),
+    leaders: leaderRefs(raw.leaders),
     ...zoneFacts(raw),
-    ...parseFog(raw),
+    density: parseDensity(raw.density),
   }
 }
 
-/** A zone's fog: its cell side and the cells that hold at least three hidden companies; anything malformed is dropped. */
-function parseFog(raw: Raw): { cell: number | null; fog: AtlasFog[] } {
-  const cell = positive(raw.cell)
-  if (cell === null) return { cell: null, fog: [] }
-  const fog: AtlasFog[] = []
-  for (const entry of list(raw.fog).map(record)) {
+/** A zone's leaders: symbols signed in, `{symbol, name}` signed out; four at most, each once. */
+function leaderRefs(value: unknown): AtlasCompanyRef[] {
+  const leaders: AtlasCompanyRef[] = []
+  for (const entry of list(value)) {
+    const ref = typeof entry === 'string' ? (text(entry) ? { symbol: text(entry) as string, name: null } : null) : parseRef(entry)
+    if (ref && !leaders.some((leader) => leader.symbol === ref.symbol)) leaders.push(ref)
+  }
+  return leaders.slice(0, 4)
+}
+
+const DENSITY_MIN = 3
+
+/** A zone's density squares; a square that is malformed, or counts fewer than three, is dropped. */
+export function parseDensity(value: unknown): AtlasDensity[] {
+  const squares: AtlasDensity[] = []
+  for (const entry of list(value).map(record)) {
     const x = finite(entry?.x)
     const y = finite(entry?.y)
+    const side = positive(entry?.side)
     const countMin = finite(entry?.countMin)
     // `countMax` is null for the open top band ("21+"); anything else must be a whole number.
     const open = entry?.countMax === null
     const countMax = open ? null : finite(entry?.countMax)
-    if (x === null || y === null || countMin === null || !Number.isInteger(countMin) || countMin < 1) continue
+    if (x === null || y === null || side === null || countMin === null || !Number.isInteger(countMin) || countMin < DENSITY_MIN) continue
     if (!open && (countMax === null || !Number.isInteger(countMax) || countMax < countMin)) continue
-    fog.push({ x, y, countMin, countMax })
+    squares.push({ x, y, side, countMin, countMax })
   }
-  return { cell, fog }
+  return squares
 }
 
-/** A fog cell's band as the reader reads it: "6–10", or "21+" when it has no top. */
-export function fogBand(fog: Pick<AtlasFog, 'countMin' | 'countMax'>): string {
-  return fog.countMax === null ? `${fog.countMin}+` : `${fog.countMin}–${fog.countMax}`
+/** A density square's band as the reader reads it: "6–10", or "21+" when it has no top. */
+export function densityBand(square: Pick<AtlasDensity, 'countMin' | 'countMax'>): string {
+  return square.countMax === null ? `${square.countMin}+` : `${square.countMin}–${square.countMax}`
 }
 
 function zoneFacts(raw: Raw) {
@@ -491,7 +505,8 @@ export function parseOverview(value: unknown): AtlasOverview | null {
   if (!raw || !access || !asOf) return null
   const zones = list(raw.zones).map(parseZone).filter((zone): zone is AtlasZone => zone !== null)
   const zoneIds = new Set(zones.map((zone) => zone.zoneId))
-  const nodes = parseNodes(list(raw.nodes)).filter((node) => zoneIds.has(node.zoneId))
+  // Signed out no company has a place (FV-31): whatever arrives as nodes is not drawn.
+  const nodes = access.tier === 'signedOut' ? [] : parseNodes(list(raw.nodes)).filter((node) => zoneIds.has(node.zoneId))
   const symbols = new Set(nodes.map((node) => node.symbol))
   return {
     asOf,
@@ -585,9 +600,12 @@ export function parseCompanyPanel(value: unknown): AtlasCompanyPanel | null {
     loner: raw.loner === true,
     reach: finite(raw.reach),
     volatility20d: positive(raw.volatility20d),
-    x: finite(raw.x),
-    y: finite(raw.y),
-    level: finite(raw.level) === null ? null : Math.min(ATLAS_MAX_LEVEL, whole(raw.level)),
+    // Signed out a panel never carries a place, not even as null: the keys are left out (ENG-232).
+    ...(access.tier === 'signedOut' ? {} : {
+      x: finite(raw.x),
+      y: finite(raw.y),
+      level: finite(raw.level) === null ? null : Math.min(ATLAS_MAX_LEVEL, whole(raw.level)),
+    }),
   }
 }
 

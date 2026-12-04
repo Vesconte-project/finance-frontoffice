@@ -33,10 +33,15 @@ export default function AtlasTieOrbit({ symbol, zoneId, ties, hidden, zoneOrder,
   const origin = { transformOrigin: `${centre.x}px ${centre.y}px` } as CSSProperties
   const hue = (id: string | null) => ({ '--h': id ? hues.get(id) ?? 210 : 210 }) as CSSProperties
   const locked = geometry.sectors.find((sector) => sector.zoneId === null)
+  // Only as tall as what is drawn: the outer ring, the balls and the labels around it, with a margin.
+  const outer = Math.max(core, ...geometry.rings.map((ring) => ring.radius), ...geometry.sectors.map((sector) => Math.hypot(sector.label.x - centre.x, sector.label.y - centre.y)))
+  const ys = [centre.y - outer, centre.y + outer, ...geometry.nodes.flatMap((node) => [node.y - node.radius - 12, node.y + node.radius + 12])]
+  const top = Math.max(0, Math.floor(Math.min(...ys) - 18))
+  const bottom = Math.min(BOX.height, Math.ceil(Math.max(...ys) + 18))
   return (
     <svg
       className={styles.panelOrbit}
-      viewBox={`0 0 ${BOX.width} ${BOX.height}`}
+      viewBox={`0 ${top} ${BOX.width} ${bottom - top}`}
       role="img"
       aria-label={`${symbol} at the centre, its ${ties.length} strongest ties around it by region, the closer the stronger.${hidden ? ` ${hidden} more are locked.` : ''}`}
       data-atlas-tie-orbit=""

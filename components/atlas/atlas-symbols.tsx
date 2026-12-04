@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 /** Every symbol drawn on the map, with the glyph the guide and the browse panel share. */
-export type AtlasSymbol = 'regions' | 'size' | 'empty' | 'wells' | 'lines' | 'bundles' | 'count' | 'fog' | 'theme' | 'path' | 'ring' | 'influence'
+export type AtlasSymbol = 'regions' | 'size' | 'empty' | 'wells' | 'lines' | 'bundles' | 'count' | 'density' | 'theme' | 'path' | 'ring' | 'influence'
 
 const accent = 'var(--accent)'
 const muted = 'var(--text-muted)'
@@ -14,7 +14,7 @@ const GLYPHS: Record<AtlasSymbol, ReactNode> = {
   lines: <><circle cx="5" cy="17" r="2.4" fill={muted} /><circle cx="17" cy="8" r="2.4" fill={muted} /><circle cx="31" cy="15" r="2.4" fill={muted} /><path d="M5 17 L17 8 L31 15" fill="none" stroke={muted} strokeWidth="1.1" /></>,
   bundles: <path d="M3 4 C14 6 22 12 33 8 M3 11 C14 11 22 12 33 12 M3 19 C14 16 22 12 33 17" fill="none" stroke={accent} strokeWidth="1.1" strokeOpacity="0.8" />,
   count: <><rect x="2" y="5" width="32" height="14" rx="7" fill="var(--surface)" stroke={muted} strokeOpacity="0.4" /><text x="18" y="15.5" fontSize="8.5" textAnchor="middle" fill={accent}>38 ties</text></>,
-  fog: <><rect x="3" y="4" width="14" height="16" rx="3.5" fill={muted} fillOpacity="0.18" /><rect x="19" y="4" width="14" height="16" rx="3.5" fill={muted} fillOpacity="0.4" /></>,
+  density: <><defs><radialGradient id="atlas-density-glyph"><stop offset="0" stopColor={accent} stopOpacity="0.55" /><stop offset="0.5" stopColor={accent} stopOpacity="0.25" /><stop offset="1" stopColor={accent} stopOpacity="0" /></radialGradient></defs><ellipse cx="13" cy="12" rx="11" ry="9" fill="url(#atlas-density-glyph)" /><ellipse cx="25" cy="13" rx="8" ry="7" fill="url(#atlas-density-glyph)" /></>,
   theme: <><circle cx="12" cy="12" r="4" fill={accent} /><circle cx="12" cy="12" r="7" fill="none" stroke={accent} strokeWidth="1.6" /><circle cx="27" cy="12" r="3.5" fill={muted} fillOpacity="0.3" /></>,
   path: <><path d="M5 17 L13 10 L22 13 L29 7" fill="none" stroke={accent} strokeWidth="1.4" strokeLinejoin="round" /><circle cx="30" cy="7" r="3.4" fill="none" stroke={accent} strokeWidth="1.4" /><circle cx="5" cy="17" r="2.6" fill={accent} /></>,
   ring: <><circle cx="11" cy="12" r="4" fill={muted} /><circle cx="11" cy="12" r="6.5" fill="none" stroke="var(--up)" strokeWidth="2" /><circle cx="26" cy="12" r="4" fill={muted} /><circle cx="26" cy="12" r="6.5" fill="none" stroke="var(--down)" strokeWidth="2" /></>,
@@ -30,7 +30,7 @@ export const SYMBOL_TEXT: Record<AtlasSymbol, [string, string]> = {
   lines: ['Lines', 'links within regions'],
   bundles: ['Bundles', 'links across regions'],
   count: ['Count', 'number of links'],
-  fog: ['Fog', 'companies not named yet'],
+  density: ['Density', 'where its companies are'],
   theme: ['ETF theme', 'highlighted companies'],
   path: ['Path', 'changed region since, ringed today'],
   ring: ['Ring', 'green near links, red far'],

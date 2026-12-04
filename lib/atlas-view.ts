@@ -23,11 +23,7 @@ function extend(bounds: Bounds, x: number, y: number): Bounds {
 }
 
 function contourPoints(contour: AtlasContour | null): AtlasPoint[] {
-  if (!contour) return []
-  if (contour.type === 'circle') {
-    return [[contour.x - contour.radius, contour.y - contour.radius], [contour.x + contour.radius, contour.y + contour.radius]]
-  }
-  return contour.rings.flat()
+  return contour ? contour.rings.flat() : []
 }
 
 /** Everything drawn: companies, zone outlines and labels. */
@@ -180,7 +176,6 @@ function insideRing(ring: AtlasPoint[], x: number, y: number): boolean {
 /** Is a map point inside a zone's outline? Rings use the even-odd rule, so holes are outside. */
 export function insideContour(contour: AtlasContour | null, x: number, y: number): boolean {
   if (!contour) return false
-  if (contour.type === 'circle') return Math.hypot(x - contour.x, y - contour.y) <= contour.radius
   return contour.rings.reduce((hit, ring) => (insideRing(ring, x, y) ? !hit : hit), false)
 }
 
