@@ -16,7 +16,7 @@ import {
   sizeSteps,
   type AtlasPoint,
 } from '../lib/atlas-model'
-import { DENSITY_INVITE_ZOOM, atlasAuthHref, atlasViewPath, densityAt, densityBands, densityLabelAt, densityLevels, densityShade, densityText, ghostStrands, readAtlasView, regionEdge, signedOutZonePanel, squaresInView, withoutAtlasView } from '../lib/atlas-signed-out'
+import { DENSITY_INVITE_ZOOM, assertSignedOutReads, atlasAuthHref, atlasViewPath, densityAt, densityBands, densityLabelAt, densityLevels, densityShade, densityText, ghostStrands, readAtlasView, regionEdge, signedOutZonePanel, squaresInView, withoutAtlasView } from '../lib/atlas-signed-out'
 import {
   LEVEL_ZOOM,
   RELIEF_PITCH,
@@ -631,4 +631,30 @@ test('one map in every tier: signed out and free project the same outlines, hole
     const moved = { ...freeAtlas, zones: freeAtlas.zones.map((zone, index) => (index === 0 && zone.x !== null ? { ...zone, x: zone.x + 0.3 } : zone)) }
     assert.ok(furthest(out, regionScreenGeometry(moved, viewport, insets)) > 1, `a moved name differs at ${viewport.width}`)
   }
+})
+
+test('a signed-out browser may read the base overview and one company panel, and nothing else', () => {
+  assert.doesNotThrow(() => assertSignedOutReads([]))
+  assert.doesNotThrow(() => assertSignedOutReads(['/api/atlas?level=0', '/api/atlas?level=1', '/api/atlas/companies/FXA3', '/api/atlas/companies/BRK.B']))
+  // positive control: every locked read is caught
+  for (const read of [
+    '/api/atlas?level=2',
+    '/api/atlas?level=1&bbox=-1,-1,1,1',
+    '/api/atlas?bbox=-1,-1,1,1',
+    '/api/atlas',
+    '/api/atlas?level=1&asOf=2026-10-09',
+    '/api/atlas?level=1&lens=total',
+    '/api/atlas/zones/x',
+    '/api/atlas/weeks',
+    '/api/atlas/movement?from=2026-04-17&to=2026-10-16',
+    '/api/atlas/themes',
+    '/api/atlas/themes/fx-ai',
+    '/api/atlas/influence',
+    '/api/atlas/compare?a=FXA1&b=FXB1',
+    '/api/atlas/set?members=FXA1,FXA2',
+    '/api/atlas/test?a=FXA1&b=FXB1',
+    '/api/atlas/companies/FXA3?lens=total',
+    '/api/atlas/companies/FXA3?asOf=2026-10-09',
+    '/api/atlas/companies/not a ticker!',
+  ]) assert.throws(() => assertSignedOutReads(['/api/atlas?level=1', read]), /signed out read/, read)
 })

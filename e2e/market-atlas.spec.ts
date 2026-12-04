@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { assertSignedOutReads } from '../lib/atlas-signed-out'
 
 // Synthetic fixture atlas (e2e/fixtures/market-atlas.mjs) served signed out, as browser QA has no session.
 // The free and Pro specs run against the same stub started with E2E_STUB_SIGNED_IN=1 or E2E_STUB_TIER=pro.
@@ -14,15 +15,18 @@ function watchAtlasReads(page: Page): string[] {
   return reads
 }
 
-/** Nothing locked is asked for signed out: no level past 1, no area, no region read (its panel is the map's). */
-function expectNothingLockedRead(reads: string[]) {
-  for (const read of reads) {
-    const url = new URL(read, 'http://localhost')
-    expect(Number(url.searchParams.get('level') ?? 0), read).toBeLessThanOrEqual(1)
-    expect(url.searchParams.has('bbox'), read).toBe(false)
-    expect(url.pathname.startsWith('/api/atlas/zones/'), read).toBe(false)
-  }
-}
+/**
+ * Every signed-out page here is watched: after each test its atlas reads must be ones a signed-out browser may
+ * make (`assertSignedOutReads`: the base overview and anonymous company panels only). A test that expects a
+ * read also asserts it happened, so the check never passes on an empty list by accident.
+ */
+let pageReads: string[] = []
+test.beforeEach(async ({ page }) => {
+  pageReads = watchAtlasReads(page)
+})
+test.afterEach(() => {
+  assertSignedOutReads(pageReads)
+})
 
 /** A link drawn as a button must not paint its text in its own background colour (the P5 invisible-CTA bug). */
 async function expectReadableButton(link: ReturnType<Page['getByRole']>) {
@@ -247,7 +251,8 @@ test('signed out the regions show their density: a patch says its band, zooming 
   await expect(map).toBeFocused()
   if (process.env.PLAYWRIGHT_CAPTURE) await page.screenshot({ path: 'test-results/market-atlas-density-1440.png' })
   await expect(map).toHaveAttribute('data-atlas-balls', '0')
-  expectNothingLockedRead(reads)
+  // zooming and pointing at patches reads nothing at all: the density came with the page
+  expect(reads).toEqual([])
   expect(errors).toEqual([])
 })
 
@@ -295,7 +300,7 @@ test('a searched company off the signed-out map answers with its region, its spl
   if (process.env.PLAYWRIGHT_CAPTURE) await page.screenshot({ path: 'test-results/market-atlas-search-1440.png' })
   // the company panel is the one read for it; nothing locked is asked for
   expect(reads.some((read) => read.startsWith('/api/atlas/companies/FXA3'))).toBe(true)
-  expectNothingLockedRead(reads)
+  assertSignedOutReads(reads)
   expect(errors).toEqual([])
 })
 
@@ -315,4 +320,34 @@ test('over the browsing limit, the panel invites an account and says when more o
   if (process.env.PLAYWRIGHT_CAPTURE) await page.screenshot({ path: 'test-results/market-atlas-limited-1440.png' })
   // the browser's 429 for the panel is the limit itself, not an error of the page
   expect(errors.filter((error) => !/429/.test(error))).toEqual([])
+})
+
+test('a link to a company signed out (?c=) opens its anonymous panel in its region, reading only that panel', async ({ page }) => {
+  const errors = watchConsole(page)
+  const reads = watchAtlasReads(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/markets/network?c=FXA3')
+  const panel = page.getByRole('complementary', { name: 'Details' })
+  await expect(panel.getByRole('heading', { name: /Fixture Alpha Holding 3/ })).toBeVisible({ timeout: 30_000 })
+  await expect(panel.getByText(/FXA3\s+is in\s+FIXTURE ALPHA/)).toBeVisible()
+  await expect(panel.getByRole('heading', { name: 'See where FXA3 sits' })).toBeVisible()
+  await expect(page.getByRole('application', { name: /Relationship atlas/ })).toHaveAttribute('data-atlas-balls', '0')
+  // the one read it needs happened, and it is an allowed one
+  expect(reads.filter((read) => read.startsWith('/api/atlas/companies/FXA3'))).not.toHaveLength(0)
+  assertSignedOutReads(reads)
+  expect(errors).toEqual([])
+})
+
+test('a link to a region signed out (?z=) opens its panel from the page, with no read at all', async ({ page }) => {
+  const errors = watchConsole(page)
+  const reads = watchAtlasReads(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/markets/network?z=fx-zone-beta')
+  const panel = page.getByRole('complementary', { name: 'Details' })
+  await expect(panel.getByRole('heading', { name: 'Fixture Beta' })).toBeVisible({ timeout: 30_000 })
+  await expect(panel.getByText('Where its companies are')).toBeVisible()
+  await expect(page.getByRole('application', { name: /Relationship atlas/ })).toHaveAttribute('data-atlas-balls', '0')
+  // its panel is built from the overview on the page: no /zones read, nothing else
+  expect(reads).toEqual([])
+  expect(errors).toEqual([])
 })

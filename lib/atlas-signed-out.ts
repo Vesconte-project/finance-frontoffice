@@ -219,3 +219,27 @@ export function ghostStrands(ownZone: string, memberships: readonly AtlasMembers
   }
   return strands.sort((a, b) => b.share - a.share)
 }
+
+// ------------------------------------------------------------ what a signed-out browser may read
+
+/**
+ * Throws on the first atlas read a signed-out browser must never make. Allowed: the overview at level 0
+ * or 1 with no other parameter (`/api/atlas?level=1`), and one company's anonymous panel
+ * (`/api/atlas/companies/NVDA`) with no parameter at all. Anything else — a deeper level, an area, a past
+ * week, the total lens, a region read, weeks, movement, themes, influence, compare, set, test — is locked.
+ * Used by the browser specs on every signed-out page; its own positive control is in `tests/atlas.test.ts`.
+ */
+export function assertSignedOutReads(reads: readonly string[]): void {
+  for (const read of reads) {
+    const url = new URL(read, 'http://localhost')
+    const keys = [...url.searchParams.keys()]
+    if (url.pathname === '/api/atlas') {
+      const level = url.searchParams.get('level')
+      if (keys.length === 1 && keys[0] === 'level' && (level === '0' || level === '1')) continue
+      throw new Error(`signed out read a locked overview: ${read}`)
+    }
+    const company = url.pathname.match(/^\/api\/atlas\/companies\/([^/]+)$/)
+    if (company && atlasSymbol(decodeURIComponent(company[1])) && keys.length === 0) continue
+    throw new Error(`signed out read something locked: ${read}`)
+  }
+}
