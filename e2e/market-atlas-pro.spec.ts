@@ -48,12 +48,16 @@ for (const width of [375, 1440]) {
     await expect(range).toBeEnabled({ timeout: 30_000 })
     const capsule = await page.getByRole('group', { name: 'Earlier weeks', exact: true }).boundingBox()
     expect(capsule!.height).toBeLessThanOrEqual(48)
+    const strip = await page.getByRole('toolbar', { name: /^Regions, sized by/ }).boundingBox()
     if (width === 1440) {
-      expect(capsule!.x + capsule!.width / 2).toBeCloseTo(width / 2, 0)
-      expect(capsule!.width).toBeGreaterThanOrEqual(575)
+      // the week's line shares the band with the region strip, to its right
+      expect(capsule!.x).toBeGreaterThan(strip!.x + strip!.width)
+      expect(capsule!.width).toBeGreaterThanOrEqual(400)
+    } else {
+      expect(capsule!.y + capsule!.height).toBeLessThanOrEqual(strip!.y + 1)
     }
     const ruler = await range.boundingBox()
-    expect(ruler!.width).toBeGreaterThan(width === 1440 ? 380 : 150)
+    expect(ruler!.width).toBeGreaterThan(width === 1440 ? 250 : 150)
     if (width < 896) await page.getByRole('button', { name: 'Tools', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Select companies', exact: true })).toBeVisible()
     await expect(page.locator('[data-locked]')).toHaveCount(0)
@@ -132,10 +136,19 @@ test('the Pro layers switch the lens, size regions by value, ring accuracy and d
 
   await layers.getByRole('radio', { name: 'Market value' }).click()
   await expect(layers.getByRole('radio', { name: 'Market value' })).toHaveAttribute('aria-checked', 'true')
-  // the legend follows the map: sized by value, listed by value
-  const byValue = page.getByRole('region', { name: 'Browse the market' }).getByRole('button', { name: /market value$/ })
-  await expect(byValue.first()).toContainText('Fixture Alpha')
-  await expect(byValue.last()).toContainText('Fixture Gamma')
+  // the strip follows the map: sized by value, ordered by value, the value inside the segments
+  const strip = page.getByRole('toolbar', { name: 'Regions, sized by market value' })
+  const byValue = strip.getByRole('button')
+  await expect(byValue.first()).toHaveAccessibleName(/^Fixture Alpha, \$[\d.]+[TBM] market value, \d+ companies$/)
+  await expect(byValue.last()).toHaveAccessibleName(/^Fixture Gamma,/)
+  await expect(byValue.first()).toContainText('$4.3T')
+  // Size by on the strip: Pro sizes it by the six-month moves in and out of each region too
+  await page.getByRole('radiogroup', { name: 'Size regions by' }).getByRole('radio', { name: 'Changed', exact: true }).click()
+  await expect(page.getByRole('toolbar', { name: 'Regions, sized by changes' })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('toolbar', { name: 'Regions, sized by changes' }).getByRole('button').first()).toHaveAccessibleName(/joined and \d+ left in six months/)
+  await page.getByRole('radiogroup', { name: 'Size regions by' }).getByRole('radio', { name: 'Value' }).click()
+  // pressing on the map's band closed the Layers sheet
+  if (!(await layers.isVisible())) await page.getByRole('button', { name: 'Layers' }).click()
   await layers.getByLabel('Fidelity ring').check()
   await layers.getByLabel('Influence arrows').check()
   await expect(layers.getByText('↓ pushes down')).toBeVisible({ timeout: 30_000 })
@@ -163,12 +176,15 @@ test('the Pro layers switch the lens, size regions by value, ring accuracy and d
   // Layers is a popover beside the dock: a press elsewhere puts it away
   await page.mouse.click(900, 500)
   await expect(layers).toHaveCount(0)
-  // Browse › Regions: six-month changes for Pro
-  await expect(page.getByRole('button', { name: 'Browse atlas' })).toHaveAttribute('aria-expanded', 'true')
-  const sheet = page.getByRole('region', { name: 'Browse the market' })
-  await expect(sheet.getByText('+2 / −0')).toBeVisible({ timeout: 30_000 })
-  await expect(sheet.getByText('+0 / −2')).toBeVisible()
-  // Browse › Market: the cohesion chart
+  // a region's details: its cohesion and, for Pro, its six-month changes
+  await byValue.first().press('Enter')
+  const panel = page.getByRole('complementary', { name: 'Details' })
+  await expect(panel.getByRole('heading', { name: 'Fixture Alpha' })).toBeVisible({ timeout: 30_000 })
+  await expect(panel.getByText('Moves together')).toBeVisible()
+  await expect(panel.getByText('Last 6 months')).toBeVisible({ timeout: 30_000 })
+  await expect(panel.getByText(/^\+\d+ in · −\d+ out$/)).toBeVisible()
+  await page.getByRole('button', { name: 'Close details' }).click()
+  // This map: the cohesion chart
   await page.getByRole('button', { name: 'This map', exact: true }).click()
   await expect(page.getByRole('img', { name: /Average correlation over the last year, from 0\.\d\d to 0\.\d\d; today 0\.09/ })).toBeVisible({ timeout: 30_000 })
   expect(errors).toEqual([])
@@ -186,6 +202,23 @@ test('a theme highlights its companies and its card says whether prices confirm 
   await page.keyboard.press('Escape')
   await expect(page.getByRole('region', { name: 'ETF themes' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /ETF theme/ })).toBeFocused()
+  expect(errors).toEqual([])
+})
+
+test('Groups open from the tool rail as their own sheet, with a way to start when there are none', async ({ page }) => {
+  const errors = watchConsole(page)
+  await openAtlas(page, 1440)
+  const button = page.getByRole('button', { name: 'Groups', exact: true })
+  await button.click()
+  const groups = page.getByRole('region', { name: 'Groups' })
+  await expect(groups.getByRole('heading', { name: 'No groups yet' })).toBeVisible()
+  await expect(page.getByText('Groups are a Pro tool.')).toHaveCount(0)
+  await groups.getByRole('button', { name: 'Select companies' }).click()
+  await expect(groups).toHaveCount(0)
+  await button.click()
+  await expect(groups).toBeVisible()
+  await button.click()
+  await expect(groups).toHaveCount(0)
   expect(errors).toEqual([])
 })
 
@@ -232,7 +265,10 @@ test('the tool rail compares, tests a link, selects, saves a group and keeps a n
   await tray.getByRole('textbox', { name: 'Group name' }).fill('Fixture picks')
   await tray.getByRole('button', { name: 'Save', exact: true }).click()
   await page.getByRole('button', { name: 'Groups', exact: true }).click()
-  await expect(page.getByText('Fixture picks')).toBeVisible()
+  const groups = page.getByRole('region', { name: 'Groups' })
+  await expect(groups.getByText('Fixture picks')).toBeVisible()
+  await groups.getByRole('button', { name: 'Close groups' }).click()
+  await expect(groups).toHaveCount(0)
 
   await tray.getByRole('button', { name: 'Note' }).click()
   const notebook = page.getByRole('region', { name: 'Notebook' })

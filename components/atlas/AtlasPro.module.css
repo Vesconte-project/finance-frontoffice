@@ -61,8 +61,8 @@
   align-items: center;
   min-height: 2rem;
   padding: 0 0.7rem;
-  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
-  border-radius: 999px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
   background: transparent;
   color: var(--text);
   font: inherit;
@@ -121,7 +121,6 @@
 .timeline input:focus-visible,
 .dock select:focus-visible,
 .dockClose:focus-visible,
-.tabs button:focus-visible,
 .peer:focus-visible,
 .lockedNote:focus-visible,
 .rows textarea:focus-visible {
@@ -266,7 +265,7 @@
   width: 2.2rem;
   height: 1.25rem;
   margin: 0;
-  border-radius: 999px;
+  border-radius: 4px;
   background: var(--line);
   cursor: pointer;
   transition: background-color 160ms ease;
@@ -278,7 +277,7 @@
   left: 2px;
   width: calc(1.25rem - 4px);
   height: calc(1.25rem - 4px);
-  border-radius: 50%;
+  border-radius: 2px;
   background: var(--text);
   content: '';
   transition: transform 160ms ease;
@@ -528,38 +527,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Browse tabs */
-/* Browse's tabs read as the legend's heading: small capitals, the current one bright. */
-.tabs {
-  display: flex;
-  gap: 0.9rem;
-  margin: 0 2rem 0.5rem 0;
-}
-
-.tabs button {
-  min-height: 2rem;
-  padding: 0;
-  border: 0;
-  border-bottom: 1px solid transparent;
-  background: transparent;
-  color: var(--text-muted);
-  font: inherit;
-  font-size: 0.66rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-
-.tabs button:hover {
-  color: var(--text);
-}
-
-.tabs button[aria-selected='true'] {
-  border-bottom-color: var(--accent);
-  color: var(--text);
-}
-
 .metric {
   margin: 0.2rem 0 0.6rem;
   font-size: 0.82rem;
@@ -743,7 +710,8 @@
 .workbench {
   position: absolute;
   z-index: 18;
-  bottom: 8rem;
+  /* above the week's band, whatever its height */
+  bottom: calc(var(--atlas-band-height, 6rem) + 2rem);
   left: 50%;
   width: min(34rem, calc(100% - 8rem));
   transform: translateX(-50%);
@@ -798,7 +766,7 @@
   box-sizing: border-box;
   padding: 0 0.7rem;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 6px;
   background: var(--bg);
   color: var(--text);
   font: inherit;
@@ -921,14 +889,14 @@
  * Time is one slim capsule along the bottom edge, between the legend (left) and the
  * zoom (right): play, the year as a track with a tick per month, and the week shown.
  */
+/* The time bar, in the week's band (AtlasExplorer.module.css .band): centred when it rides above the strip. */
 .timeline {
-  position: absolute;
-  z-index: 12;
-  bottom: 1rem;
-  left: 50%;
-  width: min(36rem, calc(100% - 2 * var(--atlas-time-reserve, 19rem)));
+  position: relative;
+  grid-area: time;
+  justify-self: center;
+  width: min(36rem, 100%);
+  min-width: 0;
   box-sizing: border-box;
-  transform: translateX(-50%);
 }
 
 .timeControls {
@@ -938,10 +906,9 @@
   height: 2.5rem;
   box-sizing: border-box;
   padding: 0 0.85rem 0 0.3rem;
-  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
-  border-radius: 999px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
   background: var(--surface);
-  box-shadow: 0 8px 24px rgba(11, 18, 32, 0.16);
 }
 
 .play {
@@ -1067,8 +1034,9 @@
   overflow: hidden;
   padding: 0.15rem 0.6rem;
   transform: translateX(-50%);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
   color: var(--text-muted);
   font-size: 0.7rem;
   line-height: 1.4;
@@ -1097,8 +1065,8 @@
   align-items: center;
   gap: 0.3rem;
   padding: 0.1rem 0.55rem;
-  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
-  border-radius: 999px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
   background: var(--surface);
   font-size: 0.68rem;
 }
@@ -1108,21 +1076,18 @@
   color: var(--text);
 }
 
-/* The legend starts folded here, so the capsule only needs to clear its button and the zoom. */
-@media (max-width: 64rem) {
+/* On a wide map the time bar fills its place in the band's row, beside the strip. */
+@media (min-width: 60rem) {
   .timeline {
-    --atlas-time-reserve: 12.75rem;
+    justify-self: stretch;
+    width: auto;
   }
 }
 
 @media (max-width: 40rem) {
-  /* a phone: above the legend button, beside the zoom column */
-  .timeline {
-    right: calc(0.6rem + 2.75rem + 0.5rem);
-    bottom: calc(0.6rem + 2.75rem + 0.5rem);
-    left: 0.6rem;
-    width: auto;
-    transform: none;
+  /* above the band and the zoom corner that stands over it */
+  .workbench {
+    bottom: calc(var(--atlas-band-height, 6rem) + 7.5rem);
   }
 
   .timeControls {
@@ -1167,13 +1132,7 @@
 
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .tabs button {
-    transition: none;
-  }
-}
-
-/* Panels and Browse (pro-spec §9): chips, notes, share bars, metrics, the relevant grid */
+/* Panels (pro-spec §9): chips, notes, share bars, metrics, the relevant grid */
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -1183,8 +1142,8 @@
 
 .chips span {
   padding: 0.18rem 0.55rem;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--line) 50%, transparent);
+  border-radius: 4px;
+  background: var(--surface-soft);
   color: var(--text);
   font-size: 0.74rem;
 }
@@ -1265,7 +1224,8 @@ button.share:hover .shareHead span {
   border-radius: 6px;
 }
 
-.metricBox span {
+/* the label only: the dots inside the value stay one row */
+.metricBox > span {
   display: block;
   color: var(--text-muted);
   font-size: 0.7rem;
@@ -1325,10 +1285,14 @@ button.share:hover .shareHead span {
 
 .dots {
   display: inline-flex;
+  align-items: center;
   gap: 2px;
+  margin-right: 0.3rem;
+  vertical-align: middle;
 }
 
 .dots b {
+  display: block;
   width: 5px;
   height: 5px;
   border-radius: 50%;
@@ -1339,25 +1303,13 @@ button.share:hover .shareHead span {
   background: var(--text);
 }
 
-.browseKey {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.3rem;
-  margin: 0.5rem 0 0;
-  color: var(--text-muted);
-  font-size: 0.66rem;
-}
-
 /* Most connected: one line of tickers over the regions, the companies behind the deepest wells. */
 .hubs {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0.15rem 0.55rem;
-  margin: 0 0 0.5rem;
-  padding: 0 0.4rem 0.5rem;
-  border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+  gap: 0 0.55rem;
+  margin: 0;
 }
 
 .hubs h3 {
@@ -1385,9 +1337,16 @@ button.share:hover .shareHead span {
   border: 0;
   background: transparent;
   color: var(--text);
-  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 0.68rem;
   cursor: pointer;
+}
+
+/* On a phone the line keeps its four first companies, so the band stays one line taller at most. */
+@media (max-width: 40rem) {
+  .hubs li:nth-child(n + 5) {
+    display: none;
+  }
 }
 
 .hubs button:hover {
@@ -1399,101 +1358,20 @@ button.share:hover .shareHead span {
   outline-offset: 2px;
 }
 
-.regionList,
-.linkList,
-.regionLeaders {
+.linkList {
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.regionList {
-  display: grid;
-  gap: 0.15rem;
-}
-
-.regionList > li {
-  padding: 0.3rem 0.4rem 0.35rem;
-  border-radius: 6px;
-}
-
-.regionList > li:hover,
-.regionList > li:has(.regionRow[aria-pressed='true']) {
-  background: color-mix(in srgb, var(--text) 6%, transparent);
-}
-
-.regionRow {
-  display: grid;
-  grid-template-columns: 0.6rem minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.55rem;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
 }
 
 .linkRow:hover {
   background: color-mix(in srgb, var(--text) 6%, transparent);
 }
 
-.regionRow i,
 .linkName i {
   width: 0.6rem;
   height: 0.6rem;
   border-radius: 2px;
-}
-
-.regionName {
-  overflow: hidden;
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-overflow: ellipsis;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.regionCount {
-  color: var(--text-muted);
-  font-size: 0.72rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.regionMeta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.1rem 0.6rem;
-  margin-top: 0.1rem;
-  padding-left: 1.15rem;
-  color: var(--text-muted);
-  font-size: 0.68rem;
-}
-
-.regionLeaders {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 0.45rem;
-}
-
-.regionLeaders button {
-  min-height: 1.5rem;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text-muted);
-  font-family: 'IBM Plex Mono', ui-monospace, monospace;
-  font-size: 0.66rem;
-  cursor: pointer;
-}
-
-.regionLeaders button:hover {
-  color: var(--accent);
 }
 
 .linkList {
@@ -1541,17 +1419,6 @@ button.share:hover .shareHead span {
   grid-column: 1 / -1;
 }
 
-.visuallyHidden {
-  position: absolute;
-  overflow: hidden;
-  width: 1px;
-  height: 1px;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-
-.regionRow:focus-visible,
-.regionLeaders button:focus-visible,
 .linkRow:focus-visible,
 button.share:focus-visible,
 .grid button:focus-visible {

@@ -3,11 +3,20 @@
  * a ground that sinks into wells, regions as tinted areas with white borders
  * between them and a coastline around them, the strongest lines inside each
  * region, bundles of real ties between regions, shaded balls and printed-map
- * names. Everything drawn comes from the backend's answer; nothing is placed
- * where the data does not put it.
+ * names. Signed out the same regions are drawn the same way, with the real
+ * density of their companies as soft patches in place of the balls (FV-31).
+ * Everything drawn comes from the backend's answer; nothing is placed where
+ * the data does not put it.
+ *
+ * Dashes mean one thing on the signed-out map and on everything a free reader
+ * shares with it: ties that are real but not drawn in full here (a company's
+ * split as strands, the tie counts between regions). The empty-ball outline and
+ * the Pro layers (influence, selection, lasso, an earlier place) keep their own
+ * dashes for now; see docs/features/market-atlas-weekly.md, "Dashes".
  */
 import type { AtlasBundle, AtlasLine, AtlasNode, AtlasPoint, AtlasZone } from '@/lib/atlas-model'
 import { along, arrowHead, flowArrow, influenceArrow, type CurvedArrow } from '@/lib/atlas-pro'
+import { densityLevels, regionEdge, type GhostStrand } from '@/lib/atlas-signed-out'
 import {
   LEVEL_ZOOM,
   ballRadius,
@@ -23,7 +32,7 @@ import {
   type Viewport,
 } from '@/lib/atlas-view'
 
-export type Palette = { bg: string; surface: string; text: string; muted: string; accent: string; up: string; down: string; dark: boolean }
+export type Palette = { bg: string; surface: string; text: string; muted: string; accent: string; up: string; down: string; dark: boolean; /** The mono token's font family, for the counts in the tie tags. */ mono?: string }
 
 /** A company's path over the time bar, in map units, oldest first. */
 export type PathLine = { points: AtlasPoint[]; selected: boolean }
@@ -61,6 +70,8 @@ export const NO_OVERLAY: Overlay = {
 export type Scene = {
   viewport: Viewport
   camera: Camera
+  /** DOM tips over the canvas, in canvas pixels: names and tags are placed around them. */
+  avoid?: readonly Rect[]
   /** Zoom against the whole-map fit. */
   zoom: number
   /** The map's shorter side at the whole-map fit, in CSS pixels; ball sizes scale with it. */
@@ -73,6 +84,8 @@ export type Scene = {
   nodes: AtlasNode[]
   lines: AtlasLine[]
   bundles: AtlasBundle[]
+  /** Layers › Strongest links: the region pairs drawn with their counts while no region is in focus. */
+  strongLinks?: AtlasBundle[]
   signedIn: boolean
   /** The week's average correlation, the baseline a tie's strength is read against. */
   baseline: number
@@ -85,12 +98,21 @@ export type Scene = {
   related: ReadonlySet<string>
   relatedEdges: ReadonlySet<string>
   overlay?: Overlay
+  /** Signed out: the real density of each region's companies as soft patches, in place of the balls. */
+  density?: { hover: { zoneId: string; index: number } | null } | null
+  /** Signed out: a searched company's region, lit whole (never a square or a place); `pulse` 0–1. Its pill takes the region's name. */
+  halo?: { zoneId: string; text: string; pulse: number } | null
+  /** Signed out: the selected company's ties only as their split between regions, edge to edge. */
+  ghostStrands?: readonly GhostStrand[]
+  /** Signed in, back from sign-up: the reveal, `t` 0–1. The patches condense into the real balls, then the ties draw out. */
+  reveal?: { t: number } | null
 }
 
-type Rect = { x0: number; y0: number; x1: number; y1: number }
+export type Rect = { x0: number; y0: number; x1: number; y1: number }
 
 const SANS = '"IBM Plex Sans", system-ui, sans-serif'
-const CIRCLE_STEPS = 72
+/** One dash for everything real but not shown in detail here (see the file's head). */
+const WITHHELD_DASH = [4, 5]
 
 export const edgeKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`)
 
@@ -128,15 +150,9 @@ export function zoneColor(hue: number, dark: boolean): string {
   return dark ? hslToRgb(hue, 38, 62) : hslToRgb(hue, 46, 48)
 }
 
-/** A zone's outline as rings of map points; a signed-out circle becomes a polygon so both draw the same way. */
+/** A zone's outline as rings of map points, the same for every reader. */
 function zoneRings(zone: AtlasZone): AtlasPoint[][] {
-  const contour = zone.contour
-  if (!contour) return []
-  if (contour.type === 'rings') return contour.rings
-  return [Array.from({ length: CIRCLE_STEPS }, (_, i): AtlasPoint => {
-    const angle = (i / CIRCLE_STEPS) * Math.PI * 2
-    return [contour.x + Math.cos(angle) * contour.radius, contour.y + Math.sin(angle) * contour.radius]
-  })]
+  return zone.contour?.rings ?? []
 }
 
 let layer: HTMLCanvasElement | null = null
@@ -150,7 +166,9 @@ export function drawAtlas(context: CanvasRenderingContext2D, scene: Scene, ratio
 
   const overlay = scene.overlay ?? NO_OVERLAY
   drawGrid(context, scene, project, ground)
-  drawTerritories(context, scene, project, ground, ratio)
+  const paths = drawTerritories(context, scene, project, ground, ratio)
+  drawDensity(context, scene, project, ground, paths)
+  drawHalo(context, scene, paths)
 
   const shown = new Map(scene.nodes.map((node) => [node.symbol, node]))
   if (overlay.past) {
@@ -182,8 +200,16 @@ export function drawAtlas(context: CanvasRenderingContext2D, scene: Scene, ratio
         width = 1.6
       } else alpha *= 0.2
     } else if (scene.selectedZone !== null && line.zoneId !== scene.selectedZone) alpha *= 0.25
-    const [ax, ay] = project(a.x, a.y, ground(a.x, a.y))
-    const [bx, by] = project(b.x, b.y, ground(b.x, b.y))
+    let [ax, ay] = project(a.x, a.y, ground(a.x, a.y))
+    let [bx, by] = project(b.x, b.y, ground(b.x, b.y))
+    if (isRelated && focusing) {
+      // a tie of the company in focus grows out of it while the reveal draws it
+      const progress = tieProgress(scene)
+      const centre = scene.selectedSymbol ?? scene.hoverSymbol
+      if (line.target === centre) [ax, ay, bx, by] = [bx, by, ax, ay]
+      bx = ax + (bx - ax) * progress
+      by = ay + (by - ay) * progress
+    }
     context.beginPath()
     context.moveTo(ax, ay)
     context.lineTo(bx, by)
@@ -192,17 +218,29 @@ export function drawAtlas(context: CanvasRenderingContext2D, scene: Scene, ratio
     context.stroke()
   }
 
-  const pills = scene.selectedSymbol === null ? drawBundles(context, scene, project, ground, shown, focusZone) : []
+  // a searched company's answer takes its region's name: "NVDA is in SEMICONDUCTORS"
+  const pills = haloPill(scene, project, ground)
+  if (scene.selectedSymbol === null) pills.push(...drawBundles(context, scene, project, ground, shown, focusZone))
+  pills.push(...drawGhostStrands(context, scene, project))
   if (focusing) drawRelatedTies(context, scene, project, ground, shown)
   drawFarTies(context, scene, overlay, project, ground, shown)
   if (scene.selectedSymbol === null) {
     pills.push(...drawFlows(context, scene, overlay, project, ground))
     pills.push(...drawInfluence(context, scene, overlay, project, ground))
   }
+  drawCondense(context, scene, project, ground, paths)
   const placed = drawBalls(context, scene, project, ground)
   drawGhost(context, scene, overlay, project, ground)
   drawPills(context, scene, pills, placed)
   drawLasso(context, scene, overlay)
+}
+
+/** The searched region's answer, where its name would be, so the two never collide. */
+function haloPill(scene: Scene, project: Project, ground: Ground): Pill[] {
+  const zone = scene.halo ? scene.zones.find((item) => item.zoneId === scene.halo?.zoneId) : undefined
+  if (!scene.halo || !zone || zone.x === null || zone.y === null) return []
+  const at = project(zone.x, zone.y, ground(zone.x, zone.y))
+  return [{ at, text: scene.halo.text, strong: true, tries: [at] }]
 }
 
 type Project = (x: number, y: number, z?: number) => AtlasPoint
@@ -429,7 +467,7 @@ function drawTerritories(
   project: (x: number, y: number, z?: number) => AtlasPoint,
   ground: (x: number, y: number) => number,
   ratio: number,
-) {
+): Map<string, Path2D> {
   const { viewport, palette } = scene
   layer ??= document.createElement('canvas')
   const width = Math.round(viewport.width * ratio)
@@ -439,14 +477,14 @@ function drawTerritories(
     layer.height = height
   }
   const paint = layer.getContext('2d')
-  if (!paint) return
+  if (!paint) return new Map()
   paint.setTransform(ratio, 0, 0, ratio, 0, 0)
   paint.clearRect(0, 0, viewport.width, viewport.height)
   paint.lineJoin = 'round'
   paint.lineCap = 'round'
-  const focus = scene.selectedZone ?? scene.hoverZone
-  // A selected region stands out more than one under the pointer.
-  const lift = scene.selectedZone !== null ? 1.8 : 1.4
+  const focus = scene.selectedZone ?? scene.hoverZone ?? scene.halo?.zoneId ?? null
+  // A selected or searched region stands out more than one under the pointer.
+  const lift = scene.selectedZone !== null || (scene.halo && focus === scene.halo.zoneId) ? 1.8 : 1.4
   const emphasis = (zoneId: string) => (focus === null ? 1 : zoneId === focus ? lift : 0.32)
   const paths = new Map<string, Path2D>()
   for (const zone of scene.zones) {
@@ -477,13 +515,7 @@ function drawTerritories(
   paint.globalCompositeOperation = 'destination-over'
   paint.strokeStyle = rgba(palette.muted, 0.45)
   paint.lineWidth = 1.1
-  for (const zone of scene.zones) {
-    const path = paths.get(zone.zoneId)
-    if (!path) continue
-    paint.setLineDash(zone.contour?.type === 'circle' ? [3, 4] : [])
-    paint.stroke(path)
-  }
-  paint.setLineDash([])
+  for (const path of paths.values()) paint.stroke(path)
   paint.globalCompositeOperation = 'source-over'
   // 4. the region in focus, outlined
   const focused = focus !== null ? paths.get(focus) : undefined
@@ -494,9 +526,166 @@ function drawTerritories(
   }
   context.save()
   context.setTransform(1, 0, 0, 1, 0, 0)
-  context.globalAlpha = scene.selectedSymbol !== null ? 0.55 : 1
+  // a searched company off the map keeps its region bright: the region is the answer
+  context.globalAlpha = scene.selectedSymbol !== null && !scene.halo ? 0.55 : 1
   context.drawImage(layer, 0, 0)
   context.restore()
+  return paths
+}
+
+/** Signed out: a searched company's whole region, outlined in the accent with a soft pulse. */
+function drawHalo(context: CanvasRenderingContext2D, scene: Scene, paths: ReadonlyMap<string, Path2D>) {
+  const halo = scene.halo
+  const path = halo ? paths.get(halo.zoneId) : undefined
+  if (!halo || !path) return
+  const { accent } = scene.palette
+  context.save()
+  context.lineJoin = 'round'
+  context.fillStyle = rgba(accent, 0.05 + 0.07 * halo.pulse)
+  context.fill(path, 'evenodd')
+  context.strokeStyle = rgba(accent, 0.14 + 0.16 * halo.pulse)
+  context.lineWidth = 6 + 10 * halo.pulse
+  context.stroke(path)
+  context.strokeStyle = rgba(accent, 0.9)
+  context.lineWidth = 1.8
+  context.stroke(path)
+  context.restore()
+}
+
+/** The levels of the last zones drawn: computed once per overview, not per frame. */
+let levelsFor: { zones: readonly AtlasZone[]; levels: Map<string, number[]> } | null = null
+
+/**
+ * Signed out: the real density of each region's companies, as soft patches clipped to the region. Each
+ * square of the backend's quadtree is a gaussian splat in the region's own hue, as strong as its band over
+ * its area; splats add up, so the squares read as one continuous heat with no edge or corner. Only the
+ * band is known, never a place.
+ */
+function drawDensity(context: CanvasRenderingContext2D, scene: Scene, project: Project, ground: (x: number, y: number) => number, paths: ReadonlyMap<string, Path2D>) {
+  const density = scene.density
+  if (!density) return
+  if (levelsFor?.zones !== scene.zones) levelsFor = { zones: scene.zones, levels: densityLevels(scene.zones) }
+  const levels = levelsFor.levels
+  const { palette, viewport } = scene
+  const ink = palette.dark ? '#f1f4f9' : '#1b2338'
+  const focus = scene.selectedZone ?? scene.hoverZone ?? scene.halo?.zoneId ?? null
+  for (const zone of scene.zones) {
+    const path = paths.get(zone.zoneId)
+    if (!path || !zone.density.length) continue
+    const tint = mix(zoneColor(scene.hues.get(zone.zoneId) ?? 200, palette.dark), ink, palette.dark ? 0.22 : 0.42)
+    const step = focus === null || focus === zone.zoneId ? 1 : 0.45
+    context.save()
+    context.clip(path, 'evenodd')
+    // largest first, so the densest small patches sit on top
+    const order = zone.density.map((square, index) => ({ square, index })).sort((a, b) => b.square.side - a.square.side)
+    for (const { square, index } of order) {
+      const half = square.side / 2
+      // on the same sunken ground as the outline it is clipped to, so a patch sits where its companies are
+      const z = ground(square.x, square.y)
+      const [cx, cy] = project(square.x, square.y, z)
+      const [ax] = project(square.x - half, square.y, z)
+      const [, by] = project(square.x, square.y - half, z)
+      const rx = Math.abs(cx - ax)
+      const ry = Math.max(1, Math.abs(cy - by))
+      const reach = rx * 1.55
+      if (cx + reach < 0 || cy + reach < 0 || cx - reach > viewport.width || cy - reach > viewport.height) continue
+      const level = levels.get(zone.zoneId)?.[index] ?? 0.5
+      const hovered = density.hover?.zoneId === zone.zoneId && density.hover.index === index
+      const peak = ((palette.dark ? 0.2 : 0.15) + level * (palette.dark ? 0.4 : 0.36)) * step * (hovered ? 1.55 : 1)
+      context.save()
+      context.translate(cx, cy)
+      context.scale(1, ry / rx)
+      const splat = context.createRadialGradient(0, 0, 0, 0, 0, reach)
+      splat.addColorStop(0, rgba(tint, peak))
+      splat.addColorStop(0.35, rgba(tint, peak * 0.72))
+      splat.addColorStop(0.7, rgba(tint, peak * 0.24))
+      splat.addColorStop(1, rgba(tint, 0))
+      context.fillStyle = splat
+      context.fillRect(-reach, -reach, reach * 2, reach * 2)
+      context.restore()
+    }
+    context.restore()
+  }
+}
+
+/** Signed out: dashed strands from the selected company's region edge to the regions its ties land in, as wide as each share. */
+function drawGhostStrands(context: CanvasRenderingContext2D, scene: Scene, project: Project): Pill[] {
+  const pills: Pill[] = []
+  const strands = scene.ghostStrands ?? []
+  if (!strands.length) return pills
+  const zonesById = new Map(scene.zones.map((zone) => [zone.zoneId, zone]))
+  const { accent } = scene.palette
+  context.save()
+  context.lineCap = 'round'
+  context.setLineDash(WITHHELD_DASH)
+  for (const strand of strands) {
+    const [ax, ay] = project(strand.from[0], strand.from[1])
+    const [bx, by] = project(strand.to[0], strand.to[1])
+    const gradient = context.createLinearGradient(ax, ay, bx, by)
+    gradient.addColorStop(0, rgba(accent, 0.85))
+    gradient.addColorStop(1, rgba(accent, 0.3))
+    context.beginPath()
+    context.moveTo(ax, ay)
+    context.quadraticCurveTo((ax + bx) / 2 - (by - ay) * 0.12, (ay + by) / 2 + (bx - ax) * 0.12, bx, by)
+    context.strokeStyle = gradient
+    context.lineWidth = 1 + 6 * strand.share
+    context.stroke()
+    const at: AtlasPoint = [ax + (bx - ax) * 0.62 - (by - ay) * 0.06, ay + (by - ay) * 0.62 + (bx - ax) * 0.06]
+    const label = zonesById.get(strand.zoneId)?.label.replace(/_/g, ' ') ?? strand.zoneId
+    pills.push({ at, text: `${label} · ${Math.round(strand.share * 100)}%`, tries: [at] })
+  }
+  context.restore()
+  return pills
+}
+
+/** How far the reveal has condensed the patches into balls, 0 (all patches) to 1 (all balls); 1 with no reveal. */
+function condensed(scene: Scene): number {
+  const t = scene.reveal?.t
+  if (t === undefined || t >= 1) return 1
+  const x = Math.max(0, Math.min(1, t / 0.55))
+  return 1 - (1 - x) ** 3
+}
+
+/**
+ * Back from sign-up: the density the reader saw signed out, now drawn from the real companies on screen,
+ * condenses into their balls (each soft patch shrinks onto its ball as the ball grows), then the selected
+ * company's ties draw out (`tieProgress`). Reduced motion never starts it.
+ */
+function drawCondense(context: CanvasRenderingContext2D, scene: Scene, project: Project, ground: Ground, paths: ReadonlyMap<string, Path2D>) {
+  const done = condensed(scene)
+  if (done >= 1) return
+  const { palette, viewport, camera } = scene
+  const ink = palette.dark ? '#f1f4f9' : '#1b2338'
+  const sin = Math.sin(camera.pitch)
+  const byZone = new Map<string, AtlasNode[]>()
+  for (const node of scene.nodes) byZone.set(node.zoneId, [...(byZone.get(node.zoneId) ?? []), node])
+  for (const [zoneId, nodes] of byZone) {
+    const path = paths.get(zoneId)
+    const tint = mix(zoneColor(scene.hues.get(zoneId) ?? 200, palette.dark), ink, palette.dark ? 0.22 : 0.42)
+    context.save()
+    if (path) context.clip(path, 'evenodd')
+    for (const node of nodes) {
+      const r = ballRadius(node.bulk, scene.zoom, scene.extent)
+      const [gx, gy] = project(node.x, node.y, ground(node.x, node.y))
+      const [x, y] = [gx, gy - r * sin * done]
+      const reach = r + Math.max(26, r * 4) * (1 - done)
+      if (x + reach < 0 || y + reach < 0 || x - reach > viewport.width || y - reach > viewport.height) continue
+      const peak = (palette.dark ? 0.34 : 0.28) * (1 - done)
+      const splat = context.createRadialGradient(x, y, 0, x, y, reach)
+      splat.addColorStop(0, rgba(tint, peak))
+      splat.addColorStop(0.4, rgba(tint, peak * 0.6))
+      splat.addColorStop(1, rgba(tint, 0))
+      context.fillStyle = splat
+      context.fillRect(x - reach, y - reach, reach * 2, reach * 2)
+    }
+    context.restore()
+  }
+}
+
+/** How far the ties of the company in focus are drawn out: all of them, unless the reveal is still drawing them. */
+function tieProgress(scene: Scene): number {
+  const t = scene.reveal?.t
+  return t === undefined || t >= 1 ? 1 : Math.max(0, Math.min(1, (t - 0.55) / 0.45))
 }
 
 type Pill = { at: AtlasPoint; text: string; color?: string; strong?: boolean; tries?: AtlasPoint[] }
@@ -512,7 +701,9 @@ function drawBundles(
   const { palette, viewport } = scene
   const zonesById = new Map(scene.zones.map((zone) => [zone.zoneId, zone]))
   const picked = scene.selectedZone !== null
-  const involved = new Set(focusZone ? focusBundles(scene.bundles, focusZone, picked ? 5 : 3) : [])
+  // A region in focus shows its own bundles; otherwise the strongest-links layer, when on, shows the week's.
+  const linking = focusZone === null && (scene.strongLinks?.length ?? 0) > 0
+  const involved = new Set(focusZone ? focusBundles(scene.bundles, focusZone, picked ? 5 : 3) : linking ? scene.strongLinks : [])
   const pills: Pill[] = []
   const onScreen = ([x, y]: AtlasPoint) => x > 60 && x < viewport.width - 70 && y > 70 && y < viewport.height - 60
   const anchorOf = (zoneId: string): AtlasPoint | null => {
@@ -520,17 +711,29 @@ function drawBundles(
     return zone && zone.x !== null && zone.y !== null ? [zone.x, zone.y] : null
   }
   const otherOf = (bundle: AtlasBundle) => (bundle.zoneA === focusZone ? bundle.zoneB : bundle.zoneA)
+  // Without a focus, a link reads from one region to the other; its count sits half way.
+  const endsOf = (bundle: AtlasBundle): [string, string] => (linking ? [bundle.zoneA, bundle.zoneB] : [focusZone as string, otherOf(bundle)])
+  const linkPill = (bundle: AtlasBundle, at: AtlasPoint): Pill => ({
+    at,
+    text: bundle.meanCorrelation === null ? `${bundle.tieCount} ties` : `${bundle.tieCount} ties · ${bundle.meanCorrelation.toFixed(2)}`,
+    tries: [at],
+  })
 
   if (!scene.signedIn) {
     // Signed out: how many ties join a region in focus to its closest regions, never the ties themselves.
     for (const bundle of involved) {
-      const near = anchorOf(focusZone as string)
-      const other = otherOf(bundle)
+      const [nearId, other] = endsOf(bundle)
+      const near = anchorOf(nearId)
       const far = anchorOf(other)
-      if (!near || !far) continue
-      const [ax, ay] = project(near[0], near[1])
-      const [bx, by] = project(far[0], far[1])
-      context.setLineDash([4, 5])
+      const nearZone = zonesById.get(nearId)
+      const farZone = zonesById.get(other)
+      if (!near || !far || !nearZone || !farZone) continue
+      // edge to edge, so the line never runs through a region's name
+      const from = regionEdge(nearZone, far) ?? near
+      const to = regionEdge(farZone, near) ?? far
+      const [ax, ay] = project(from[0], from[1])
+      const [bx, by] = project(to[0], to[1])
+      context.setLineDash(WITHHELD_DASH)
       context.beginPath()
       context.moveTo(ax, ay)
       context.lineTo(bx, by)
@@ -538,7 +741,8 @@ function drawBundles(
       context.lineWidth = 1.4
       context.stroke()
       context.setLineDash([])
-      pills.push({ at: [ax + (bx - ax) * 0.7, ay + (by - ay) * 0.7], text: `${zonesById.get(other)?.label ?? other} · ${bundle.tieCount} ties` })
+      if (linking) pills.push(linkPill(bundle, [ax + (bx - ax) * 0.5, ay + (by - ay) * 0.5]))
+      else pills.push({ at: [ax + (bx - ax) * 0.7, ay + (by - ay) * 0.7], text: `${zonesById.get(other)?.label ?? other} · ${bundle.tieCount} ties` })
     }
     return pills
   }
@@ -571,11 +775,16 @@ function drawBundles(
     }
     if (isInvolved) {
       // The count, where the bundle reaches the other region; with its name when that region is off screen.
-      const other = otherOf(bundle)
-      const near = anchorOf(focusZone as string)
+      // With the strongest-links layer, half way, with the average correlation.
+      const [nearId, other] = endsOf(bundle)
+      const near = anchorOf(nearId)
       const far = anchorOf(other)
       if (!near || !far) continue
       const at = (t: number) => project(near[0] + (far[0] - near[0]) * t, near[1] + (far[1] - near[1]) * t)
+      if (linking) {
+        pills.push(linkPill(bundle, at(0.5)))
+        continue
+      }
       let t = 0.82
       let point = at(t)
       while (!onScreen(point) && t > 0.2) {
@@ -606,9 +815,10 @@ function drawRelatedTies(
     const other = shown.get(symbol)
     if (!other) continue
     const [ox, oy] = project(other.x, other.y, ground(other.x, other.y))
+    const progress = tieProgress(scene)
     context.beginPath()
     context.moveTo(cx, cy)
-    context.lineTo(ox, oy)
+    context.lineTo(cx + (ox - cx) * progress, cy + (oy - cy) * progress)
     context.strokeStyle = rgba(scene.palette.accent, 0.7)
     context.lineWidth = 1.3
     context.stroke()
@@ -627,10 +837,13 @@ function drawBalls(
   const node = mix(palette.muted, palette.bg, palette.dark ? 0.1 : 0.12)
   const sin = Math.sin(camera.pitch)
   const placedBalls = new Map<string, { x: number; y: number; r: number; alpha: number }>()
+  // back from sign-up the balls grow out of the patches
+  const grown = condensed(scene)
+  if (grown <= 0.02) return drawLabels(context, scene, project, ground, placedBalls)
   // back to front: in a tilted view, farther rows (larger y) first
   const order = [...scene.nodes].sort((a, b) => (sin > 0 ? b.y - a.y : 0) || b.bulk - a.bulk)
   for (const item of order) {
-    const r = ballRadius(item.bulk, zoom, scene.extent)
+    const r = ballRadius(item.bulk, zoom, scene.extent) * (0.25 + 0.75 * grown)
     const z = ground(item.x, item.y)
     const [gx, gy] = project(item.x, item.y, z)
     // the ball rests in the ground, its centre one radius up
@@ -641,7 +854,7 @@ function drawBalls(
       : scene.selectedZone !== null && item.zoneId !== scene.selectedZone
     const inTheme = overlay.theme?.has(item.symbol) ?? false
     // a theme is a highlight on top of the map: the rest steps back
-    const alpha = (dimmed ? 0.22 : 1) * (overlay.theme && !inTheme && item.symbol !== scene.selectedSymbol ? 0.2 : 1)
+    const alpha = (dimmed ? 0.22 : 1) * (overlay.theme && !inTheme && item.symbol !== scene.selectedSymbol ? 0.2 : 1) * grown
     const marked = inTheme || overlay.movers.has(item.symbol)
     placedBalls.set(item.symbol, { x, y, r, alpha })
     if (sin > 0) {
@@ -725,7 +938,7 @@ function drawLabels(
   balls: ReadonlyMap<string, { x: number; y: number; r: number; alpha: number }>,
 ): Rect[] {
   const { palette, viewport, zoom } = scene
-  const placed: Rect[] = []
+  const placed: Rect[] = [...(scene.avoid ?? [])]
   const halo = (text: string, x: number, y: number, fill: string, alpha: number) => {
     context.lineJoin = 'round'
     context.lineWidth = 3.5
@@ -741,7 +954,8 @@ function drawLabels(
   if (scene.showNames && zoom < LEVEL_ZOOM[3] + 2) {
     const zones = [...scene.zones].sort((a, b) => Number(b.zoneId === scene.selectedZone) - Number(a.zoneId === scene.selectedZone) || b.memberCount - a.memberCount)
     for (const zone of zones) {
-      if (zone.x === null || zone.y === null) continue
+      // the searched region's name is said by its answer pill, in the same place
+      if (zone.x === null || zone.y === null || zone.zoneId === scene.halo?.zoneId) continue
       const [x, y] = project(zone.x, zone.y, ground(zone.x, zone.y))
       const size = zone.memberCount >= 40 ? 13 : 11
       context.font = `600 ${size}px ${SANS}`
@@ -787,29 +1001,44 @@ function drawLabels(
 }
 
 function drawPills(context: CanvasRenderingContext2D, scene: Scene, pills: Pill[], placed: Rect[]) {
-  // Counts sit around the names, never on them; one with no room is left out.
-  const { palette } = scene
-  context.font = `500 11px ${SANS}`
-  context.textAlign = 'center'
+  // Counts sit around the names, never on them, and inside the view; one with no room is left out.
+  // A solid tag with a small radius, as the site draws its other values, never a translucent pill.
+  // Its numbers are set in the mono token, as the site sets every other figure.
+  const { palette, viewport } = scene
+  const sans = `500 11px ${SANS}`
+  const mono = `500 11px ${palette.mono ?? 'ui-monospace, monospace'}`
+  context.textAlign = 'left'
   context.textBaseline = 'middle'
   for (const { at, text, color, strong, tries } of pills) {
-    const width = context.measureText(text).width + 12
+    const runs = text.split(/([-+]?\d[\d.,%]*)/).filter(Boolean).map((part) => ({ part, font: /^[-+]?\d/.test(part) ? mono : sans }))
+    const widths = runs.map(({ part, font }) => {
+      context.font = font
+      return context.measureText(part).width
+    })
+    const width = widths.reduce((sum, run) => sum + run, 0) + 12
     // a pill on a curve tries points along it first, then steps off it
     const spots: AtlasPoint[] = [...(tries ?? [at]), ...[-24, 24, -48, 48].map((dy): AtlasPoint => [at[0], at[1] + dy])]
     for (const [x, y] of spots) {
       const rect = { x0: x - width / 2, x1: x + width / 2, y0: y - 10, y1: y + 10 }
+      if (rect.x0 < 4 || rect.x1 > viewport.width - 4 || rect.y0 < 4 || rect.y1 > viewport.height - 4) continue
       if (placed.some((other) => overlaps(other, rect))) continue
       placed.push(rect)
       context.beginPath()
-      context.roundRect(rect.x0, rect.y0, width, 20, 10)
-      context.fillStyle = rgba(palette.surface, strong ? 0.96 : 0.86)
+      context.roundRect(rect.x0, rect.y0, width, 20, 3)
+      context.fillStyle = rgba(palette.surface, 1)
       context.fill()
       context.strokeStyle = strong ? rgba(color ?? palette.accent, 0.65) : rgba(palette.muted, 0.22)
       context.lineWidth = 1
       context.stroke()
       context.fillStyle = rgba(color ?? palette.accent, 1)
-      context.fillText(text, x, y)
+      let left = rect.x0 + 6
+      runs.forEach(({ part, font }, index) => {
+        context.font = font
+        context.fillText(part, left, y)
+        left += widths[index]
+      })
       break
     }
   }
+  context.textAlign = 'center'
 }

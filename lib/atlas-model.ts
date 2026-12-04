@@ -3,9 +3,11 @@
  * defensively: a malformed entry is dropped, never invented, and a payload that
  * is not an atlas at all reads as `null`.
  *
- * What a reader receives depends on their tier (backend rule 7):
- * - signed out: zones in their true place with a circle, companies at levels 0–1
- *   placed schematically, and only tie counts between zones;
+ * What a reader receives depends on their tier (backend rule 7, FV-31):
+ * - signed out: the signed-in map, less detailed: each zone's true centre, its real
+ *   outline (rings that set apart fewer than three companies dropped), its leaders by
+ *   market value, and its real density as banded unnamed squares; no company has a
+ *   position, and only tie counts join zones;
  * - free (signed in): the real map of the newest week;
  * - Pro: the same with history, movement, the total lens and the tools (`access.pro`;
  *   `atlas.pro` is not registered yet, so nobody is Pro in production).
@@ -30,21 +32,30 @@ export type AtlasAccess = {
 export type AtlasLens = 'residual' | 'total'
 
 export type AtlasPoint = [number, number]
-export type AtlasContour =
-  | { type: 'circle'; x: number; y: number; radius: number }
-  | { type: 'rings'; coverage: number; rings: AtlasPoint[][] }
+/** A zone's outline: closed rings drawn even-odd (a ring inside another is a hole, inside that an island). */
+export type AtlasContour = { type: 'rings'; coverage: number; rings: AtlasPoint[][] }
 
 export type AtlasZone = {
   zoneId: string
   label: string
   memberCount: number
-  /** Where the label sits: the given centre, or the middle of the largest ring. */
+  /**
+   * Where the name sits, the same in every tier: the middle of the largest public ring (`publicRings`). A region
+   * with no public ring (signed in only) is named at its own largest ring; null without an outline.
+   */
   x: number | null
   y: number | null
   contour: AtlasContour | null
+  /**
+   * Which of `contour.rings` every tier receives, in order: the signed-out outline (backend `publicRings`, FV-31).
+   * The map is laid out from these alone; the other rings, signed in only, are drawn on top and move nothing.
+   * Signed out every ring is public, and so is every ring from a backend that does not send the field.
+   */
+  publicRings: number[]
   /** Pro only: the same outline with large companies counting more (region size by market value). */
   contourByValue: AtlasContour | null
-  leaders: string[]
+  /** Its largest companies: signed in by symbol, signed out with their names (and never a place). */
+  leaders: AtlasCompanyRef[]
   /** What the name comes from: a theme, a sector or an industry. */
   labelSource: AtlasLabelSource | null
   /** Signed in only: the share of its companies that carry the name, 0–1. */
@@ -56,7 +67,15 @@ export type AtlasZone = {
   cohesion: number | null
   /** Signed in only: mean map accuracy of its companies, 0–1. */
   fidelity: number | null
+  /** Signed out only: where its companies are, as banded unnamed squares (none signed in: the balls say it). */
+  density: AtlasDensity[]
 }
+
+/**
+ * Signed out: a square of a power-of-two quadtree holding at least three of a zone's companies, counted
+ * by band. Squares are nested or disjoint; a square counts its area less the smaller squares listed inside it.
+ */
+export type AtlasDensity = { x: number; y: number; side: number; countMin: number; countMax: number | null }
 
 export type AtlasLabelSource = 'theme' | 'sector' | 'industry'
 const LABEL_SOURCES: readonly AtlasLabelSource[] = ['theme', 'sector', 'industry']
@@ -158,6 +177,10 @@ export type AtlasCompanyPanel = {
   reach: number | null
   /** Signed in only: annualised 20-session volatility, as a fraction. */
   volatility20d: number | null
+  /** Signed in only: its true place and level; a signed-out panel never carries a position (the keys are absent). */
+  x?: number | null
+  y?: number | null
+  level?: number | null
 }
 
 export type AtlasZoneMember = AtlasCompanyRef & { share: number | null; marketCap: number | null; industry: string | null }
@@ -253,22 +276,57 @@ function parsePoint(value: unknown): AtlasPoint | null {
   return x === null || y === null ? null : [x, y]
 }
 
+/**
+ * A zone's outline: `{type: 'rings', coverage, rings}` as the feature store writes it, or one bare ring.
+ * A ring needs three readable points; anything else (a circle included) is no outline at all.
+ */
 export function parseContour(value: unknown): AtlasContour | null {
+  return readContour(value).contour
+}
+
+/** The outline, and for each ring kept the index it was sent at (a bare ring is ring 0). */
+function readContour(value: unknown): { contour: AtlasContour | null; sentAt: number[] } {
+  const ringOf = (ring: unknown) => {
+    const points = list(ring).map(parsePoint)
+    return points.length >= 3 && points.every((point) => point !== null) ? (points as AtlasPoint[]) : null
+  }
+  const none = { contour: null, sentAt: [] }
+  if (Array.isArray(value)) {
+    const ring = ringOf(value)
+    return ring ? { contour: { type: 'rings', coverage: 0.8, rings: [ring] }, sentAt: [0] } : none
+  }
   const raw = record(value)
-  if (!raw) return null
-  if (raw.type === 'circle') {
-    const x = finite(raw.x)
-    const y = finite(raw.y)
-    const radius = finite(raw.radius)
-    return x === null || y === null || radius === null || radius <= 0 ? null : { type: 'circle', x, y, radius }
-  }
-  if (raw.type === 'rings') {
-    const rings = list(raw.rings)
-      .map((ring) => list(ring).map(parsePoint).filter((point): point is AtlasPoint => point !== null))
-      .filter((ring) => ring.length >= 3)
-    return rings.length ? { type: 'rings', coverage: finite(raw.coverage) ?? 0.8, rings } : null
-  }
-  return null
+  if (!raw || raw.type !== 'rings') return none
+  const rings: AtlasPoint[][] = []
+  const sentAt: number[] = []
+  list(raw.rings).forEach((entry, index) => {
+    const ring = ringOf(entry)
+    if (ring) {
+      rings.push(ring)
+      sentAt.push(index)
+    }
+  })
+  const coverage = unit(raw.coverage)
+  return rings.length ? { contour: { type: 'rings', coverage: coverage !== null && coverage > 0 ? coverage : 0.8, rings }, sentAt } : none
+}
+
+/**
+ * Which rings of the outline as read are public: those the backend lists by their sent index in `publicRings`.
+ * Signed out, or with no list at all (an older backend), every ring is.
+ */
+function readPublicRings(value: unknown, sentAt: readonly number[], signedOut: boolean): number[] {
+  const every = sentAt.map((_, index) => index)
+  if (signedOut || !Array.isArray(value)) return every
+  const listed = new Set(value.filter((entry): entry is number => Number.isInteger(entry)))
+  return every.filter((index) => listed.has(sentAt[index]))
+}
+
+/** A region's public outline: its rings every tier receives (`publicRings`); null when it has none. */
+export function publicContour(zone: Pick<AtlasZone, 'contour' | 'publicRings'>): AtlasContour | null {
+  const { contour, publicRings } = zone
+  if (!contour) return null
+  const rings = publicRings.map((index) => contour.rings[index]).filter((ring): ring is AtlasPoint[] => ring !== undefined)
+  return rings.length ? { ...contour, rings } : null
 }
 
 /** Signed area of a ring (shoelace); its absolute value ranks rings by size. */
@@ -282,23 +340,27 @@ export function ringArea(ring: AtlasPoint[]): number {
   return area / 2
 }
 
-/** Where a zone's label goes: its given centre, or the centroid of its largest ring. */
+/** Where a zone's name goes: the middle of its largest ring. */
 export function contourAnchor(contour: AtlasContour | null): AtlasPoint | null {
   if (!contour) return null
-  if (contour.type === 'circle') return [contour.x, contour.y]
   const ring = [...contour.rings].sort((a, b) => Math.abs(ringArea(b)) - Math.abs(ringArea(a)))[0]
   const sum = ring.reduce<AtlasPoint>((acc, [x, y]) => [acc[0] + x, acc[1] + y], [0, 0])
   return [sum[0] / ring.length, sum[1] / ring.length]
 }
 
-function parseZone(value: unknown): AtlasZone | null {
+/** What a signed-in reader alone receives about a region: signed out it is never kept, whatever arrives. */
+const SIGNED_IN_ZONE_FACTS = { contourByValue: null, labelSupport: null, dominantSector: null, totalMarketCap: null, cohesion: null, fidelity: null } as const
+
+function parseZone(value: unknown, signedOut = false): AtlasZone | null {
   const raw = record(value)
   const zoneId = text(raw?.zoneId)
   if (!raw || !zoneId) return null
-  const contour = parseContour(raw.contour)
-  const x = finite(raw.x)
-  const y = finite(raw.y)
-  const anchor = x !== null && y !== null ? ([x, y] as AtlasPoint) : contourAnchor(contour)
+  const { contour, sentAt } = readContour(raw.contour)
+  const publicRings = readPublicRings(raw.publicRings, sentAt, signedOut)
+  // One anchor for every tier: the middle of the largest public ring, which signed-out and signed-in readers
+  // both receive. A centre the backend sends is not used, so a name never moves between tiers (FV-31). A region
+  // with no public ring is on the signed-in map only: it is named at its own largest ring, and moves nothing.
+  const anchor = contourAnchor(publicContour({ contour, publicRings })) ?? contourAnchor(contour)
   return {
     zoneId,
     label: text(raw.label) ?? 'Unlabelled',
@@ -306,10 +368,49 @@ function parseZone(value: unknown): AtlasZone | null {
     x: anchor ? anchor[0] : null,
     y: anchor ? anchor[1] : null,
     contour,
+    publicRings,
     contourByValue: parseContour(raw.contourByValue),
-    leaders: list(raw.leaders).map(text).filter((symbol): symbol is string => symbol !== null),
+    leaders: leaderRefs(raw.leaders),
     ...zoneFacts(raw),
+    density: parseDensity(raw.density),
+    // defence in depth: a signed-out answer that carried signed-in facts is read as if it had not
+    ...(signedOut ? SIGNED_IN_ZONE_FACTS : {}),
   }
+}
+
+/** A zone's leaders: symbols signed in, `{symbol, name}` signed out; four at most, each once. */
+function leaderRefs(value: unknown): AtlasCompanyRef[] {
+  const leaders: AtlasCompanyRef[] = []
+  for (const entry of list(value)) {
+    const ref = typeof entry === 'string' ? (text(entry) ? { symbol: text(entry) as string, name: null } : null) : parseRef(entry)
+    if (ref && !leaders.some((leader) => leader.symbol === ref.symbol)) leaders.push(ref)
+  }
+  return leaders.slice(0, 4)
+}
+
+const DENSITY_MIN = 3
+
+/** A zone's density squares; a square that is malformed, or counts fewer than three, is dropped. */
+export function parseDensity(value: unknown): AtlasDensity[] {
+  const squares: AtlasDensity[] = []
+  for (const entry of list(value).map(record)) {
+    const x = finite(entry?.x)
+    const y = finite(entry?.y)
+    const side = positive(entry?.side)
+    const countMin = finite(entry?.countMin)
+    // `countMax` is null for the open top band ("21+"); anything else must be a whole number.
+    const open = entry?.countMax === null
+    const countMax = open ? null : finite(entry?.countMax)
+    if (x === null || y === null || side === null || countMin === null || !Number.isInteger(countMin) || countMin < DENSITY_MIN) continue
+    if (!open && (countMax === null || !Number.isInteger(countMax) || countMax < countMin)) continue
+    squares.push({ x, y, side, countMin, countMax })
+  }
+  return squares
+}
+
+/** A density square's band as the reader reads it: "6–10", or "21+" when it has no top. */
+export function densityBand(square: Pick<AtlasDensity, 'countMin' | 'countMax'>): string {
+  return square.countMax === null ? `${square.countMin}+` : `${square.countMin}–${square.countMax}`
 }
 
 function zoneFacts(raw: Raw) {
@@ -452,9 +553,11 @@ export function parseOverview(value: unknown): AtlasOverview | null {
   const access = parseAccess(raw?.access)
   const asOf = text(raw?.asOf)
   if (!raw || !access || !asOf) return null
-  const zones = list(raw.zones).map(parseZone).filter((zone): zone is AtlasZone => zone !== null)
+  const signedOut = access.tier === 'signedOut'
+  const zones = list(raw.zones).map((zone) => parseZone(zone, signedOut)).filter((zone): zone is AtlasZone => zone !== null)
   const zoneIds = new Set(zones.map((zone) => zone.zoneId))
-  const nodes = parseNodes(list(raw.nodes)).filter((node) => zoneIds.has(node.zoneId))
+  // Signed out no company has a place (FV-31): whatever arrives as nodes is not drawn.
+  const nodes = access.tier === 'signedOut' ? [] : parseNodes(list(raw.nodes)).filter((node) => zoneIds.has(node.zoneId))
   const symbols = new Set(nodes.map((node) => node.symbol))
   return {
     asOf,
@@ -482,14 +585,15 @@ export function parseOverview(value: unknown): AtlasOverview | null {
           zoneB,
           tieCount: whole(bundle.tieCount),
           structural: bundle.structural === true,
-          ties: list(bundle.ties).map(parseTie).filter((tie): tie is AtlasTie => tie !== null),
-          meanCorrelation: correlation(bundle.meanCorrelation),
+          // signed out a bundle is its count alone
+          ties: signedOut ? [] : list(bundle.ties).map(parseTie).filter((tie): tie is AtlasTie => tie !== null),
+          meanCorrelation: signedOut ? null : correlation(bundle.meanCorrelation),
         }
       })
       .filter((bundle): bundle is AtlasBundle => bundle !== null && bundle.tieCount > 0),
-    marketCorrelation: parseMarketCorrelation(raw.marketCorrelation),
+    marketCorrelation: signedOut ? null : parseMarketCorrelation(raw.marketCorrelation),
     lens: parseLens(raw.lens),
-    reachMax: positive(raw.reachMax),
+    reachMax: signedOut ? null : positive(raw.reachMax),
   }
 }
 
@@ -510,13 +614,15 @@ export function parseCompanyPanel(value: unknown): AtlasCompanyPanel | null {
   const zoneId = text(raw?.zoneId)
   const asOf = text(raw?.asOf)
   if (!raw || !access || !symbol || !zoneId || !asOf) return null
+  const signedOut = access.tier === 'signedOut'
   const neighbours = list(raw.neighbours)
     .map((entry) => {
       const ref = parseRef(entry)
       const item = record(entry)
       const value = finite(item?.correlation)
       const trend: AtlasTrend | null = item?.trend === 'stronger' || item?.trend === 'weaker' ? item.trend : null
-      return ref && value !== null ? { ...ref, zoneId: text(item?.zoneId), correlation: value, total: correlation(item?.total), trend, changePercent: finite(item?.changePercent) } : null
+      // signed out a tie is as served (its daily move too, ENG-272), less the total and the trend
+      return ref && value !== null ? { ...ref, zoneId: text(item?.zoneId), correlation: value, total: signedOut ? null : correlation(item?.total), trend: signedOut ? null : trend, changePercent: finite(item?.changePercent) } : null
     })
     .filter((item): item is AtlasNeighbour => item !== null)
   const count = finite(raw.neighbourCount)
@@ -541,13 +647,20 @@ export function parseCompanyPanel(value: unknown): AtlasCompanyPanel | null {
       .filter((item): item is AtlasMembership => item !== null),
     neighbours,
     neighbourCount: count !== null && Number.isInteger(count) && count >= neighbours.length ? count : neighbours.length,
-    marketCap: finite(raw.marketCap),
-    themes: parseThemeRefs(raw.themes),
-    fidelity: share01(raw.fidelity),
+    // what only a signed-in reader receives is never kept signed out, whatever arrives
+    marketCap: signedOut ? null : finite(raw.marketCap),
+    themes: signedOut ? [] : parseThemeRefs(raw.themes),
+    fidelity: signedOut ? null : share01(raw.fidelity),
     lens: parseLens(raw.lens),
     loner: raw.loner === true,
-    reach: finite(raw.reach),
-    volatility20d: positive(raw.volatility20d),
+    reach: signedOut ? null : finite(raw.reach),
+    volatility20d: signedOut ? null : positive(raw.volatility20d),
+    // Signed out a panel never carries a place, not even as null: the keys are left out (ENG-232).
+    ...(access.tier === 'signedOut' ? {} : {
+      x: finite(raw.x),
+      y: finite(raw.y),
+      level: finite(raw.level) === null ? null : Math.min(ATLAS_MAX_LEVEL, whole(raw.level)),
+    }),
   }
 }
 

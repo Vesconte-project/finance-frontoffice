@@ -1,6 +1,7 @@
 'use client'
 
 import { browserRead } from '@/lib/read-client'
+import { retryAfterMs } from '@/lib/retry-policy'
 
 import { useEffect, useState } from 'react'
 import { atlasDenial, type AtlasDenial } from '@/lib/atlas-model'
@@ -12,9 +13,17 @@ export type Remote<T> =
   | { status: 'ok'; data: T }
   | { status: 'denied'; reason: AtlasDenial }
   | { status: 'invalid' }
+  /** The reader's budget is spent: minutes until more opens, when the answer said. */
+  | { status: 'limited'; minutes: number | null }
   | { status: 'error' }
 
-/** Reads a local atlas route; never throws, a refusal keeps its reason. */
+/** Minutes until a spent budget frees up, from a 429's Retry-After; null when it did not say. */
+export function limitMinutes(response: Response): number | null {
+  const delay = retryAfterMs(response.headers.get('Retry-After'))
+  return delay === null ? null : Math.max(1, Math.ceil(delay / 60000))
+}
+
+/** Reads a local atlas route; never throws, a refusal keeps its reason and a spent budget its wait. */
 export async function fetchAtlasJson<T>(path: string, parse: (value: unknown) => T | null, init?: RequestInit): Promise<Remote<T>> {
   try {
     const response = await browserRead(path, init)
@@ -24,6 +33,7 @@ export async function fetchAtlasJson<T>(path: string, parse: (value: unknown) =>
       return reason ? { status: 'denied', reason } : { status: 'error' }
     }
     if (response.status === 422) return { status: 'invalid' }
+    if (response.status === 429) return { status: 'limited', minutes: limitMinutes(response) }
     const data = response.ok ? parse(body) : null
     return data ? { status: 'ok', data } : { status: 'error' }
   } catch {

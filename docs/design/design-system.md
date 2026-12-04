@@ -28,7 +28,7 @@ The base palette above remains the only set of literal colours. `globals.css` de
 
 `app/layout.tsx` loads the vendored official IBM Plex Sans and IBM Plex Mono files through `next/font/local`, each at 400 and 500. `--font-display` resolves to Plex Sans: page and section headings, FAQ questions, the company name at the top of a company page, and the wordmark use it with slightly tight tracking (`-0.01em`). Interface copy and controls use Plex Sans. Tickers, prices, scores, and dates use Plex Mono. Numbers use tabular figures.
 
-No serif face is loaded. `--font-display` is Plex Sans everywhere, including the PromptPanel title and the Fundamentals card figures; a `serif` fallback in a stylesheet is never reached. Two stylesheets still name `'Source Serif 4'` directly (`components/atlas/AtlasExplorer.module.css` `.panelTitle`, `components/atlas/AtlasHelp.module.css` `.help h2`); because the face is not loaded, those headings render in the Georgia fallback. That is a known divergence to remove, not a second heading face.
+No serif face is loaded. `--font-display` is Plex Sans everywhere, including the PromptPanel title and the Fundamentals card figures; a `serif` fallback in a stylesheet is never reached. The atlas headings use `--font-display` like every other page.
 
 The only logo is “VESCONTE” in Plex Sans 500 uppercase, about 15 px, with `0.2em` letter spacing and `--text`. There is no separate symbol. Do not add the old initials or footer slash mark.
 
@@ -97,6 +97,8 @@ Choosing between `inline` and `overlay`: an error or an empty block is always `i
 One exception to the band: in the expanded chart, the events notice drops it at every width and stays one row, so the chart keeps its room (`components/stocks/ExpandedChart.module.css`).
 
 A route that still works around its state keeps its frame: a ranking that is locked, failed or empty shows its header, tabs and method, with the state in the list's place, `overlay` when locked and `inline` when failed or empty (orchestrator decision, 2026-11-30; overlay, founder decision, 2026-12-01). No route is locked whole, so no state uses `page` with `locked`.
+
+The market atlas (P6) follows the same rules: the unpublished week and a failed load are `page` states (`atlas.unpublished`, `atlas.failed`); inside the details panel, a failed panel, the signed-out invite and Pro's earlier weeks are `inline` (`atlas.panel.*`); an empty Groups sheet is `inline` `empty` (`atlas.groups.empty`).
 
 Anatomy, in order: the constellation (header or band) with the status glyph, status label, title, at most one sentence, actions, then the note or the error reference in small print. The title never repeats the status label, and the sentence never repeats either. A dialog closes with its ✕, so it never adds a second Close button. Numbered points are for `invite` and `locked` dialogs only. Reduced motion shows each finished picture without movement.
 

@@ -1,0 +1,243 @@
+/*
+ * The region strip: the week's regions as one solid bar along the map's foot, each segment in the
+ * colour the map tints its region. Names sit inside the segments that hold them; the region pointed
+ * at, focused or scrubbed is named on the line above.
+ */
+.strip {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+/* The line over the bar: what is pointed at (or, at rest, what the widths mean), then Size by. */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem 0.75rem;
+  min-width: 0;
+}
+
+.readingLine {
+  position: relative;
+  flex: 1 1 12rem;
+  height: 1.1rem;
+  min-width: 0;
+  margin: 0;
+}
+
+/* Size by: the shared segmented control, compact enough to share the line on a wide map. */
+.measure {
+  --segmented-option-height: 24px;
+  --segmented-option-padding: 8px;
+  --segmented-option-font-size: 11px;
+  flex: none;
+  max-width: 100%;
+}
+
+/* On a phone the control takes its own line, as wide as the strip, above the line that names a region. */
+@media (max-width: 40rem) {
+  .head {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .readingLine {
+    flex: none;
+  }
+
+  .measure {
+    --segmented-option-padding: 4px;
+  }
+}
+
+.reading {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.1rem;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* At rest the line names the strip and what its widths mean. */
+.reading[data-resting] {
+  color: var(--text-muted);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.bar {
+  display: flex;
+  gap: 1px;
+  height: 2.5rem;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.segment {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 24px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: color-mix(in srgb, var(--zone) 32%, var(--surface));
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  transition: background-color var(--motion-fast, 150ms) ease;
+}
+
+/* "+N": the smaller regions merged, a neutral tile topped by their colours; "‹" the way back from them. */
+.segment[data-kind='more'],
+.segment[data-kind='back'] {
+  background: color-mix(in srgb, var(--text-muted) 14%, var(--surface));
+}
+
+.segment[data-kind='more'] {
+  border-top: 3px solid transparent;
+  border-image: linear-gradient(90deg, var(--zones)) 1;
+}
+
+.segment[data-kind='back'] {
+  flex: 0 0 2rem;
+}
+
+.segment[data-kind='more']:hover,
+.segment[data-kind='more'][data-lit],
+.segment[data-kind='back']:hover,
+.segment[data-kind='back'][data-lit] {
+  background: color-mix(in srgb, var(--text-muted) 28%, var(--surface));
+}
+
+/* the selected region is among the merged ones */
+.segment[data-holds-selected] {
+  box-shadow: inset 0 -3px 0 var(--accent);
+}
+
+.segment:hover,
+.segment[data-lit] {
+  background: color-mix(in srgb, var(--zone) 62%, var(--surface));
+}
+
+/* The selected region: the accent marks where the reader is, as everywhere on the site. */
+.segment[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--zone) 62%, var(--surface));
+  box-shadow: inset 0 -3px 0 var(--accent);
+}
+
+/*
+ * On a dark ground: 40% of the hue at rest, 35% when lit or selected, so light text stays above 4.5:1 on every
+ * hue (worst 5.1:1 at rest, 5.8:1 lit). A lit or selected segment is marked by a 2 px ring, never a brighter
+ * fill, and its count is in the text colour.
+ */
+.strip[data-dark] .segment[data-kind='zone'] {
+  background: color-mix(in srgb, var(--zone) 40%, var(--surface));
+}
+
+.strip[data-dark] .segment[data-kind='zone']:hover,
+.strip[data-dark] .segment[data-kind='zone'][data-lit],
+.strip[data-dark] .segment[data-kind='zone'][aria-pressed='true'] {
+  background: color-mix(in srgb, var(--zone) 35%, var(--surface));
+  box-shadow: inset 0 0 0 2px var(--zone);
+}
+
+.strip[data-dark] .segment[data-kind='zone'][aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--zone), inset 0 -3px 0 var(--accent);
+}
+
+.strip[data-dark] .count {
+  color: var(--text);
+}
+
+.segment:focus-visible {
+  z-index: 1;
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.name,
+.count {
+  flex: none;
+  visibility: hidden;
+  white-space: nowrap;
+}
+
+.name {
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.count {
+  color: var(--text-body, var(--text));
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.segment[data-fit='full'] .name,
+.segment[data-fit='full'] .count,
+.segment[data-fit='name'] .name {
+  visibility: visible;
+}
+
+/* only what is shown takes room, so a label is centred in its segment */
+.segment[data-fit='name'] .count,
+.segment[data-fit='none'] .name,
+.segment[data-fit='none'] .count {
+  position: absolute;
+}
+
+/* A finger scrubs: the bar is at least 44 px tall wherever the pointer is coarse. */
+@media (pointer: coarse) {
+  .bar {
+    height: 2.75rem;
+  }
+}
+
+@media (max-width: 40rem) {
+  .bar {
+    height: 2.75rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .segment {
+    border-right: 1px solid CanvasText;
+    background: Canvas;
+  }
+
+  .segment[aria-pressed='true'],
+  .segment[data-lit] {
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .segment {
+    transition: none;
+  }
+}

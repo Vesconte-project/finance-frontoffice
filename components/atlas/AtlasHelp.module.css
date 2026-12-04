@@ -21,7 +21,8 @@
 
 .help h2 {
   margin: 0 2rem 0.35rem 0;
-  font-family: 'Source Serif 4', Georgia, serif;
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
   font-size: clamp(1.5rem, 2.6vw, 1.9rem);
   font-weight: 500;
   line-height: 1.15;
@@ -228,7 +229,7 @@
   align-items: center;
   gap: 0.45rem;
   padding: 0.35rem 0.7rem;
-  border-radius: 999px;
+  border-radius: 6px;
   background: color-mix(in srgb, var(--bg) 70%, var(--surface));
   color: var(--text-muted);
   font-size: 0.74rem;

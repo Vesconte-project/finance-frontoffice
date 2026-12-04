@@ -13,7 +13,13 @@ import { PLANS_HREF, SIGN_IN_HREF } from './atlas-format'
  * after the tool. "See plans" takes focus; Escape, the ✕ or the backdrop close
  * it and the explorer gives focus back to the control that opened it.
  */
-export default function AtlasProDialog({ feature, signedIn, onClose }: { feature: ProFeature | null; signedIn: boolean; onClose: () => void }) {
+export default function AtlasProDialog({ feature, signedIn, signInHref = SIGN_IN_HREF, onClose }: {
+  feature: ProFeature | null
+  signedIn: boolean
+  /** Signed out: sign in, then back to the same view of the atlas. */
+  signInHref?: string
+  onClose: () => void
+}) {
   const titleId = useId()
   const plans = useRef<HTMLAnchorElement>(null)
   // Keeps the last tool's name while the dialog animates out.
@@ -32,7 +38,7 @@ export default function AtlasProDialog({ feature, signedIn, onClose }: { feature
               {copy.primary}
             </Link>
             {signedIn ? null : (
-              <Link href={SIGN_IN_HREF} className={buttonClass({ variant: 'ghost' })}>
+              <Link href={signInHref} className={buttonClass({ variant: 'ghost' })}>
                 {copy.secondary}
               </Link>
             )}

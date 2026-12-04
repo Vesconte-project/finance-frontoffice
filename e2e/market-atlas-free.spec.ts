@@ -29,11 +29,9 @@ async function findOnAtlas(page: Page, symbol: string) {
   await search.press('Enter')
 }
 
-/** The browse panel starts open on a wide screen; open it only if a test has folded it. */
-async function openBrowse(page: Page) {
-  const browse = page.getByRole('button', { name: 'Browse atlas', exact: true })
-  if ((await browse.getAttribute('aria-expanded')) === 'false') await browse.click()
-  await expect(browse).toHaveAttribute('aria-expanded', 'true')
+/** The region strip along the map's foot: one segment per region, the list path to every region. */
+function regionStrip(page: Page) {
+  return page.getByRole('toolbar', { name: /^Regions, sized by/ })
 }
 
 async function openAtlas(page: Page, width: number, height = 900) {
@@ -66,7 +64,7 @@ for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1024, 768],
     await page.getByRole('button', { name: 'This map', exact: true }).click()
     const info = page.getByRole('region', { name: 'This map' })
     await expect(info).toContainText('Week of')
-    await expect(info.getByText('18', { exact: true })).toBeVisible()
+    await expect(info.getByText('160', { exact: true })).toBeVisible()
     await expect(info).toContainText('Average correlation')
     if (compact) {
       // a bottom sheet over a dimmed map, the full width of a phone
@@ -76,36 +74,40 @@ for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1024, 768],
     }
     await info.getByRole('button', { name: 'Close This map' }).click()
     await expect(info).toHaveCount(0)
-    // the time bar is one slim capsule: centred between the legend and the zoom, beside the zoom on a phone
+    // the band along the foot: the week's line and the region strip, side by side from 960 px, stacked below
     const timeBox = await time.boundingBox()
+    const stripBox = await regionStrip(page).boundingBox()
     expect(timeBox!.height).toBeLessThanOrEqual(48)
-    if (width >= 640) expect(timeBox!.x + timeBox!.width / 2).toBeCloseTo(width / 2, 0)
-    expect(timeBox!.width).toBeGreaterThanOrEqual(width >= 640 ? Math.min(576, width - 2 * (width > 1024 ? 304 : 204)) - 1 : width - 120)
-    expect(timeBox!.width).toBeLessThanOrEqual(577)
-    // nothing on the bottom edge overlaps: the folded legend, the capsule and the zoom
-    const browseToggle = page.getByRole('button', { name: 'Browse atlas', exact: true })
-    if ((await browseToggle.getAttribute('aria-expanded')) === 'true') await browseToggle.click()
+    if (width >= 960) {
+      // the strip takes about 60% of the band, the week's line the rest, on one row
+      expect(stripBox!.width / (timeBox!.width + stripBox!.width)).toBeGreaterThan(0.55)
+      expect(stripBox!.width / (timeBox!.width + stripBox!.width)).toBeLessThan(0.68)
+      expect(timeBox!.x).toBeGreaterThan(stripBox!.x + stripBox!.width)
+    } else {
+      // the full width of the band, the week's line above it
+      expect(stripBox!.width).toBeGreaterThanOrEqual(width - 2 * 16 - 1)
+      expect(timeBox!.y + timeBox!.height).toBeLessThanOrEqual(stripBox!.y + 1)
+      if (width >= 640) expect(timeBox!.x + timeBox!.width / 2).toBeCloseTo(width / 2, 0)
+    }
+    expect(stripBox!.y + stripBox!.height).toBeGreaterThanOrEqual(height - 17)
+    // nothing on the bottom edge overlaps: the band and the zoom
     const zoomButtons = await page.getByRole('group', { name: 'Zoom and reading' }).getByRole('button').evaluateAll((buttons) => buttons.map((button) => {
       const rect = button.getBoundingClientRect()
       return { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
     }))
-    const legendToggle = await browseToggle.boundingBox()
     const apart = (a: { x: number; y: number; width: number; height: number }, b: typeof a) => a.x + a.width <= b.x + 1 || b.x + b.width <= a.x + 1 || a.y + a.height <= b.y + 1 || b.y + b.height <= a.y + 1
     // info, help, names and fit everywhere; plus and minus only where there is no pinch to zoom
     expect(zoomButtons.length).toBe(compact ? 4 : 6)
     for (const button of zoomButtons) {
       expect(apart(timeBox!, button)).toBe(true)
-      expect(apart(legendToggle!, button)).toBe(true)
+      expect(apart(stripBox!, button)).toBe(true)
     }
-    expect(apart(timeBox!, legendToggle!)).toBe(true)
-    await browseToggle.click()
+    expect(apart(timeBox!, stripBox!)).toBe(true)
     if (compact) {
       // on a small screen the tools are a named list in a sheet, behind one button
-      await browseToggle.click()
       await page.getByRole('button', { name: 'Tools', exact: true }).click()
       await expect(page.getByRole('region', { name: 'Tools' }).getByRole('button', { name: 'Select companies: Pro' })).toBeVisible()
       await page.getByRole('button', { name: 'Close Tools' }).click()
-      await browseToggle.click()
     } else {
       await expect(page.getByRole('navigation', { name: 'Tools' })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Select companies: Pro' })).toBeVisible()
@@ -154,38 +156,37 @@ for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1024, 768],
       expect(zoomOut!.y).toBeGreaterThan(zoomIn!.y)
     }
     expect(view!.x + view!.width).toBeGreaterThanOrEqual(width - 17)
-    expect(view!.y + view!.height).toBeGreaterThanOrEqual(height - 17)
-    // This map, How to read and Aa in one corner row
+    // in the corner from 960 px, beside the band; above the stacked band below
+    if (width >= 960) expect(view!.y + view!.height).toBeGreaterThanOrEqual(height - 17)
+    else expect(view!.y + view!.height).toBeLessThanOrEqual(timeBox!.y + 1)
+    // This map, How to read and Aa in one corner row; on a phone a square, Aa above, clear of the full-width band
     const infoButton = await page.getByRole('button', { name: 'This map', exact: true }).boundingBox()
     const helpButton = await page.getByRole('button', { name: 'How to read', exact: true }).boundingBox()
     const names = await page.getByRole('button', { name: 'Names on the map', exact: true }).boundingBox()
-    expect(helpButton!.y).toBeCloseTo(names!.y)
-    expect(infoButton!.y).toBeCloseTo(names!.y)
+    expect(helpButton!.y).toBeCloseTo(infoButton!.y)
     expect(helpButton!.x).toBeGreaterThan(infoButton!.x)
-    expect(names!.x).toBeGreaterThan(helpButton!.x)
+    if (width < 640) {
+      expect(names!.y + names!.height).toBeLessThanOrEqual(infoButton!.y + 1)
+    } else {
+      expect(infoButton!.y).toBeCloseTo(names!.y)
+      expect(names!.x).toBeGreaterThan(helpButton!.x)
+    }
     await expect(page.getByRole('button', { name: 'Key', exact: true })).toHaveCount(0)
     if (process.env.PLAYWRIGHT_CAPTURE) await page.screenshot({ path: `test-results/market-atlas-free-layout-${width}.png` })
-    // Browse atlas is the legend: the regions in their colours, anchored bottom left
-    const browse = page.getByRole('button', { name: 'Browse atlas', exact: true })
-    if ((await browse.getAttribute('aria-expanded')) === 'false') await browse.click()
-    const legendBox = await page.locator('#atlas-key').boundingBox()
-    // bottom left on a wide screen, a bottom sheet on a phone, inset and centred on a tablet
-    expect(legendBox!.x).toBeLessThanOrEqual(width >= 640 && compact ? (width - 640) / 2 + 1 : 16)
-    expect(legendBox!.y + legendBox!.height).toBeGreaterThanOrEqual(height - 17)
-    const list = page.getByRole('region', { name: 'Browse the market' })
-    await expect(list.getByRole('button', { name: /Fixture Alpha/ })).toBeVisible()
-    expect(await page.locator('#atlas-browse').evaluate((body) => body.scrollWidth <= body.clientWidth)).toBe(true)
+    // The region strip: every region in one bar, no list and no scroll inside; names inside the segments that hold them
+    const strip = regionStrip(page)
+    const segments = strip.getByRole('button')
+    await expect(segments).toHaveCount(4)
+    await expect(segments.first()).toHaveAccessibleName(/^Fixture Alpha, \d+ companies$/)
+    expect(await strip.evaluate((bar) => bar.scrollWidth <= bar.clientWidth && bar.scrollHeight <= bar.clientHeight)).toBe(true)
+    if (width < 640) expect(stripBox!.height).toBeGreaterThanOrEqual(44)
+    // region names only: a region too small for 24 px (Fixture Pair, two companies) is merged into a "+N" that says its count
+    const labelled = await strip.locator('[data-kind="zone"]:is([data-fit="full"], [data-fit="name"])').count()
+    if (width < 480) expect(labelled).toBe(0)
+    else if (width < 832) expect(labelled).toBeLessThanOrEqual(6)
+    else expect(labelled).toBeGreaterThan(0)
+    await expect(page.getByRole('button', { name: 'Browse atlas' })).toHaveCount(0)
     await expect(page.getByText('Select a company or region to explore its links.', { exact: true })).toHaveCount(0)
-    await browse.click()
-    await expect(page.locator('#atlas-browse')).toBeHidden()
-    const closed = await browse.boundingBox()
-    expect(closed!.x).toBeLessThanOrEqual(17)
-    expect(closed!.y + closed!.height).toBeGreaterThanOrEqual(height - 17)
-    if (process.env.PLAYWRIGHT_CAPTURE && [320, 1440].includes(width)) await page.screenshot({ path: `test-results/market-atlas-legend-closed-${width}.png` })
-    await browse.click()
-    await expect(page.locator('#atlas-browse')).toBeVisible()
-    const body = await page.locator('#atlas-browse').boundingBox()
-    expect(body!.y).toBeGreaterThanOrEqual(legendBox!.y)
     if (width === 1440) {
       const today = page.locator('.site-header').getByRole('button', { name: 'Today', exact: true })
       await today.click()
@@ -197,11 +198,13 @@ for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1024, 768],
 }
 
 for (const width of [320, 1440]) {
-  test(`the most connected companies head the legend and open their details at ${width}px`, async ({ page }) => {
+  test(`the most connected companies rest in the week's band and open their details at ${width}px`, async ({ page }) => {
     await openAtlas(page, width)
-    await openBrowse(page)
-    const hubs = page.getByRole('region', { name: 'Browse the market' }).getByRole('list', { name: 'Most connected companies' })
+    // in view without opening anything, over the region strip
+    const hubs = page.locator('[data-atlas-band]').getByRole('list', { name: 'Most connected companies' })
+    await expect(hubs).toBeVisible()
     await expect(hubs.getByRole('button')).not.toHaveCount(0)
+    expect(await hubs.getByRole('button').count()).toBeLessThanOrEqual(6)
     const box = await hubs.boundingBox()
     expect(box!.x).toBeGreaterThanOrEqual(0)
     expect(box!.x + box!.width).toBeLessThanOrEqual(width)
@@ -256,9 +259,11 @@ test('every locked feature opens its upsell, which closes and gives focus back',
   await page.getByRole('button', { name: /Average correlation across the market/ }).click()
   await expect(page.getByRole('dialog', { name: 'Market cohesion with Pro' })).toBeVisible()
   await page.keyboard.press('Escape')
-  await openBrowse(page)
-  await page.getByRole('tab', { name: 'Groups' }).click()
-  await expect(page.getByRole('button', { name: 'Groups are a Pro tool.' })).toBeVisible()
+  // Groups open from the tool rail: for a free reader, its upsell
+  await page.getByRole('button', { name: /^Groups/ }).click()
+  await expect(page.getByRole('dialog', { name: 'Groups with Pro' })).toBeVisible()
+  await expect(page.getByText('Groups are a Pro tool.')).toHaveCount(0)
+  await page.keyboard.press('Escape')
   if (process.env.PLAYWRIGHT_CAPTURE) await page.screenshot({ path: 'test-results/market-atlas-free-locked-1440.png' })
   expect(errors).toEqual([])
 })
@@ -298,35 +303,49 @@ test('a free reader picks a theme and reads a company’s accuracy and themes, w
   expect(errors).toEqual([])
 })
 
-test('Browse lists regions and links, and the panels read every region and company fact', async ({ page }) => {
+test('the strip and the strongest links open regions, and the panels read every region and company fact', async ({ page }) => {
   const errors = watchConsole(page)
   await openAtlas(page, 1440)
-  await openBrowse(page)
-  const sheet = page.getByRole('region', { name: 'Browse the market' })
-  // dots, market value and four lead tickers per region; no six-month changes without Pro
-  await expect(sheet.getByRole('img', { name: 'Moves together: 5 of 5' })).toBeVisible()
-  await expect(sheet.getByText('$3.6T')).toBeVisible()
-  await expect(sheet.getByText(/−out/)).toHaveCount(0)
+  const strip = regionStrip(page)
   // one order, the one the map draws with: no sort or filter to choose
-  await expect(sheet.getByRole('combobox')).toHaveCount(0)
-  await expect(sheet.getByRole('searchbox')).toHaveCount(0)
-  const regions = sheet.getByRole('button', { name: / companies$/ })
-  await expect(regions).toHaveCount(3)
-  await expect(regions.first()).toContainText('Fixture Alpha')
+  await expect(page.getByRole('combobox', { name: /sort/i })).toHaveCount(0)
+  const regions = strip.getByRole('button')
+  await expect(regions).toHaveCount(4)
+  await expect(regions.first()).toHaveAccessibleName(/^Fixture Alpha,/)
+  // pointing at a segment names it above the strip; leaving rests it
+  const reading = page.locator('[data-atlas-strip] p')
+  await expect(reading).toHaveText('4 regions · by companies')
+  await regions.nth(1).hover()
+  await expect(reading).toHaveText(/^Fixture Beta · \d+$/i)
+  await page.mouse.move(700, 300)
 
-  await sheet.getByRole('tab', { name: 'Links' }).click()
-  await expect(sheet.getByText('The strongest links between regions: how many strong ties join them and how strong they are on average. Select one to see its bundle.')).toBeVisible()
-  await sheet.getByRole('button', { name: /Fixture Alpha and Fixture Beta: 9 ties · 0\.31/ }).click()
+  // Layers › Strongest links draws the top links on the map, with their counts, and keys them in the band
+  await page.getByRole('button', { name: 'Layers', exact: true }).click()
+  await page.getByRole('region', { name: 'Layers' }).getByRole('switch', { name: 'Strongest links' }).click()
+  // the same pairs as a ranked list naming both regions, for a pair whose other end is off screen
+  const ranked = page.getByRole('region', { name: 'Layers' }).getByRole('list', { name: 'Strongest links' })
+  await expect(ranked.getByRole('button').first()).toHaveAccessibleName(/^Fixture Alpha and Fixture Beta: \d+ ties/)
+  await page.keyboard.press('Escape')
+  // one name for the layer: the key says what the switch says
+  await expect(page.getByRole('list', { name: 'Layers on the map' })).toContainText('Strongest links')
+  await expect(page.getByRole('list', { name: 'Layers on the map' })).not.toContainText('Bundles')
 
+  await regions.first().press('Enter')
   const panel = page.getByRole('complementary', { name: 'Details' })
   await expect(panel.getByRole('heading', { name: 'Fixture Alpha' })).toBeVisible({ timeout: 30_000 })
-  await expect(panel.getByText('6 companies', { exact: true })).toBeVisible()
+  await expect(panel.getByText('70 companies', { exact: true })).toBeVisible()
   await expect(panel.getByText('1 shared with other regions')).toBeVisible()
   await expect(panel.getByText('map accuracy 81%')).toBeVisible()
   await expect(panel.getByText('Named after the industry "Fixture Alpha", which 67% of its companies share. The name is a guide; the region itself comes from prices.')).toBeVisible()
-  await expect(panel.getByText(/The line holds 80% of its weight/)).toBeVisible()
+  await expect(panel.getByText(/Its outline holds 80% of its weight/)).toBeVisible()
   await expect(panel.getByText('Fixture Software')).toBeVisible()
   await expect(panel.getByRole('button', { name: /Fixture Beta 9 · 0\.31/ })).toBeVisible()
+  // the region's cohesion; no six-month changes without Pro
+  await expect(panel.getByText('Moves together')).toBeVisible()
+  await expect(panel.getByText('5 of 5', { exact: true })).toBeVisible()
+  await expect(panel.getByText('Last 6 months')).toHaveCount(0)
+  await expect(panel.getByText('$4.3T')).toBeVisible()
+  await expect(panel.getByText(/−\d+ out/)).toHaveCount(0)
   await expect(panel.getByText('Market value here')).toBeVisible()
   await expect(panel.getByText('Fixture Technology')).toBeVisible()
   await expect(panel.getByRole('button', { name: /FXC2 .*40% here/ })).toBeVisible()
@@ -354,6 +373,44 @@ async function pageSearch(page: Page, symbol: string) {
   await search.fill(symbol)
   await expect(page.getByRole('option', { name: new RegExp(symbol, 'i') }).first()).toBeVisible({ timeout: 30_000 })
   await search.press('Enter')
+}
+
+for (const width of [375, 1440]) {
+  test(`Size by compares regions on the strip, and changes are Pro, at ${width}px`, async ({ page }) => {
+    const errors = watchConsole(page)
+    await openAtlas(page, width)
+    const control = page.getByRole('radiogroup', { name: 'Size regions by' })
+    await expect(control.getByRole('radio')).toHaveText(['Companies', 'Value', 'Moves together', 'Changed · Pro'])
+    await expect(control.getByRole('radio', { name: 'Companies' })).toHaveAttribute('aria-checked', 'true')
+    const box = await control.boundingBox()
+    expect(box!.x).toBeGreaterThanOrEqual(0)
+    expect(box!.x + box!.width).toBeLessThanOrEqual(width)
+    const reading = page.locator('[data-atlas-strip] p')
+    const regions = regionStrip(page).getByRole('button')
+
+    // moves together: gamma (0.18) drops to last, and the line says what the widths are
+    await control.getByRole('radio', { name: 'Moves together' }).click()
+    await expect(reading).toHaveText('4 regions · by moves together')
+    await expect(regionStrip(page)).toHaveAccessibleName('Regions, sized by moves together')
+    await expect(regions.first()).toHaveAccessibleName(/^Fixture Alpha, moves together 0\.42, 70 companies$/)
+    await expect(regions.last()).toHaveAccessibleName(/^Fixture Gamma,/)
+    await regions.first().focus()
+    await expect(reading).toHaveText(/^Fixture Alpha · 0\.42$/i)
+    await page.keyboard.press('Tab')
+
+    // value: the line above shows each region's value
+    await control.getByRole('radio', { name: 'Value' }).click()
+    await expect(reading).toHaveText('4 regions · by market value')
+    await regions.first().focus()
+    await expect(reading).toHaveText(/^Fixture Alpha · \$[\d.]+[TB]$/i)
+
+    // changes are Pro: the gate opens and the strip keeps its measure
+    await control.getByRole('radio', { name: 'Changed · Pro' }).click()
+    await expect(page.getByRole('dialog', { name: 'Changes by region with Pro' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(regionStrip(page)).toHaveAccessibleName('Regions, sized by market value')
+    expect(errors).toEqual([])
+  })
 }
 
 test('the local routes keep the backend refusals for Pro answers', async ({ request }) => {
@@ -399,3 +456,36 @@ for (const width of [320, 1440]) {
     await expect(trigger).toBeFocused()
   })
 }
+
+test('back from sign-up with a company in the address, the atlas opens it where it really sits, once', async ({ page }) => {
+  const errors = watchConsole(page)
+  // reduced motion: the reveal is skipped and the result shown
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const area = page.waitForRequest((request) => /\/api\/atlas\?level=2&bbox=/.test(request.url()), { timeout: 60_000 })
+  // FXA3 is a level-2 company: the map flies to its true place and loads the companies there
+  await page.goto('/markets/network?c=FXA3')
+  const panel = page.getByRole('complementary', { name: 'Details' })
+  await expect(panel.getByRole('heading', { name: /Fixture Alpha Holding 3/ })).toBeVisible({ timeout: 30_000 })
+  await area
+  // signed in, its whole panel: every tie, nothing locked
+  await expect(panel.getByRole('heading', { name: 'Strongest relationships' })).toBeVisible()
+  await expect(panel.getByText(/locked/)).toHaveCount(0)
+  // the view leaves the address, so a reload does not reveal it again
+  await expect(page).toHaveURL(/\/markets\/network$/)
+  expect(errors).toEqual([])
+})
+
+test('back from sign-up with motion, the patches condense into the real balls once, then the map is at rest', async ({ page }) => {
+  const errors = watchConsole(page)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/markets/network?z=fx-zone-alpha')
+  const map = page.getByRole('application', { name: /Relationship atlas/ })
+  await expect(map).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('complementary', { name: 'Details' }).getByRole('heading', { name: 'Fixture Alpha' })).toBeVisible({ timeout: 30_000 })
+  // signed in the balls are the map's own
+  await expect.poll(async () => Number(await map.getAttribute('data-atlas-balls'))).toBeGreaterThan(0)
+  await expect(page).toHaveURL(/\/markets\/network$/)
+  expect(errors).toEqual([])
+})

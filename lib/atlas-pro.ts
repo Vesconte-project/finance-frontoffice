@@ -13,7 +13,7 @@ import type { AtlasInfluenceArrow, AtlasMove, AtlasTest, AtlasThemeVerdict } fro
 
 export type ProFeature =
   | 'select' | 'compare' | 'test' | 'notebook' | 'groups' | 'timeline' | 'movement1y'
-  | 'lens' | 'regionsize' | 'accuracy' | 'influence' | 'cohesion'
+  | 'lens' | 'regionsize' | 'regionchange' | 'accuracy' | 'influence' | 'cohesion'
 
 /** The upsell's title and text per locked feature (prototype v27 §8; the timeline line follows ENG-232). */
 export const PRO_COPY: Record<ProFeature, [string, string]> = {
@@ -26,6 +26,7 @@ export const PRO_COPY: Record<ProFeature, [string, string]> = {
   movement1y: ['Movement over a year', 'Which companies moved between regions over the last twelve months.'],
   lens: ['Total co-movement', "The map of what moves together including the whole market's daily move: what falls together on a bad day."],
   regionsize: ['Region size', 'Size regions by market value instead of by number of companies.'],
+  regionchange: ['Changes by region', 'Size the region strip by how many companies moved in or out of each region over six months.'],
   accuracy: ['Map accuracy', 'A ring on each company showing how well the flat map places it.'],
   influence: ['Influence arrows', 'Arrows between groups when one moves the other on its report days, repeatedly.'],
   cohesion: ['Market cohesion', 'Average correlation across the market, week by week, over the last year.'],
@@ -105,12 +106,8 @@ export function procrustes(source: readonly AtlasPoint[], target: readonly Atlas
   return { m, from: ps, to: qs }
 }
 
-function transformContour(contour: AtlasContour | null, transform: Similarity, scale: number): AtlasContour | null {
+function transformContour(contour: AtlasContour | null, transform: Similarity): AtlasContour | null {
   if (!contour) return null
-  if (contour.type === 'circle') {
-    const [x, y] = applySimilarity(transform, [contour.x, contour.y])
-    return { type: 'circle', x, y, radius: contour.radius * scale }
-  }
   return { ...contour, rings: contour.rings.map((ring) => ring.map((point) => applySimilarity(transform, point))) }
 }
 
@@ -133,7 +130,6 @@ export function alignWeek(asOf: string, nodes: readonly AtlasNode[], zones: read
   }
   const transform = procrustes(source, target)
   if (!transform) return null
-  const scale = Math.hypot(transform.m[0], transform.m[2])
   const aligned = nodes.map((node) => {
     const [x, y] = applySimilarity(transform, [node.x, node.y])
     return { ...node, x, y }
@@ -147,8 +143,8 @@ export function alignWeek(asOf: string, nodes: readonly AtlasNode[], zones: read
         ...zone,
         x: anchor ? anchor[0] : null,
         y: anchor ? anchor[1] : null,
-        contour: transformContour(zone.contour, transform, scale),
-        contourByValue: transformContour(zone.contourByValue, transform, scale),
+        contour: transformContour(zone.contour, transform),
+        contourByValue: transformContour(zone.contourByValue, transform),
       }
     }),
     positions: new Map(aligned.map((node) => [node.symbol, [node.x, node.y] as AtlasPoint])),

@@ -27,6 +27,7 @@ import {
   atlasBounds,
   ballRadius,
   buildSheet,
+  zoneWells,
   covers,
   fitCamera,
   groundAt,
@@ -37,6 +38,7 @@ import {
   padBounds,
   panBy,
   toScreen,
+  toGround,
   toWorld,
   visibleBounds,
   zoneAt,
@@ -92,13 +94,15 @@ import {
   type AtlasMovement,
   type AtlasTheme,
 } from '@/lib/atlas-pro-model'
-import { cohesionDots, nameSourceLine, regionChanges } from '@/lib/atlas-panels'
+import { STRIP_MEASURE_LABEL, cohesionDots, nameSourceLine, regionChanges, regionStrip, stripMeasures, topLinks, type StripMeasure } from '@/lib/atlas-panels'
+import { DENSITY_INVITE_ZOOM, atlasAuthHref, densityAt, densityLabelAt, densityText, ghostStrands, readAtlasView, signedOutZonePanel, squaresInView, withoutAtlasView, type AtlasView } from '@/lib/atlas-signed-out'
+import StatePrompt from '@/components/ui/StatePrompt'
+import { buttonClass } from '@/components/ui/Button'
 import { drawAtlas, edgeKey, parseColor, type InfluenceLine, type Overlay, type Palette, type PathLine } from './atlas-canvas'
-import { SIGN_UP_HREF, formatDate } from './atlas-format'
-import AtlasBrowse, { type BrowseTab } from './AtlasBrowse'
+import { formatDate } from './atlas-format'
 import { InfluenceCard, ThemeCard } from './AtlasCards'
+import AtlasGroups from './AtlasGroups'
 import AtlasLayers from './AtlasLayers'
-import AtlasMapKey from './AtlasMapKey'
 import AtlasNotebook from './AtlasNotebook'
 import AtlasPanel, { type PanelAction, type PanelState } from './AtlasPanel'
 import AtlasMapInfo from './AtlasMapInfo'
@@ -106,8 +110,12 @@ import AtlasThemeMenu from './AtlasThemeMenu'
 import AtlasTimeBar from './AtlasTimeBar'
 import AtlasToolRail, { toolIcon, type AtlasTool } from './AtlasToolRail'
 import AtlasProDialog from './AtlasProDialog'
+import SegmentedControl from '@/components/ui/SegmentedControl'
+import AtlasRegionStrip from './AtlasRegionStrip'
+import { MostConnected, StrongestLinks } from './AtlasWeek'
+import { SYMBOL_TEXT, SymbolGlyph, type AtlasSymbol } from './atlas-symbols'
 import { AtlasDock, AtlasTray, type DockKind, type DockSource, type TestState } from './AtlasWorkbench'
-import { fetchAtlasJson, useAtlasJson, type Remote } from './use-atlas-json'
+import { fetchAtlasJson, limitMinutes, useAtlasJson, type Remote } from './use-atlas-json'
 import styles from './AtlasExplorer.module.css'
 import pro$ from './AtlasPro.module.css'
 
@@ -115,12 +123,19 @@ type Selection = { kind: 'company'; symbol: string } | { kind: 'zone'; zoneId: s
 
 type Detail = { level: number; lens: AtlasLens; area: Bounds; nodes: AtlasNode[]; lines: AtlasLine[] }
 
-type Sheet = 'help' | 'tools' | 'layers' | 'themes' | 'info' | 'notebook' | null
+type Sheet = 'help' | 'tools' | 'layers' | 'themes' | 'info' | 'notebook' | 'groups' | null
 
 type Dock = { kind: DockKind; a: string; b: string }
 
 /** How many earlier weeks load at once while the time bar fills. */
 const WEEK_REQUESTS = 4
+
+/** Signed out, a searched region pulses this long, then stays lit. */
+const HALO_PULSE_MS = 4200
+/** Back from sign-up, the reveal: the patches condense into the real balls, then the ties draw out. */
+const REVEAL_MS = 2000
+/** A company's reveal waits for its ball to load at most this long, then plays with what is on screen. */
+const REVEAL_WAIT_MS = 3000
 
 function readPalette(element: Element): Palette {
   const style = getComputedStyle(element)
@@ -137,6 +152,7 @@ function readPalette(element: Element): Palette {
     up: token('--up', '#0F7B55'),
     down: token('--down', '#C2362B'),
     dark: luminance < 110,
+    mono: token('--font-mono', 'ui-monospace, monospace'),
   }
 }
 
@@ -159,6 +175,7 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
   const paletteRef = useRef<Palette | null>(null)
   const sheetButtons = useRef(new Map<Exclude<Sheet, null>, HTMLButtonElement | null>())
   const upsellAnchor = useRef<HTMLElement | null>(null)
+  const measureRef = useRef<HTMLSpanElement>(null)
   const [zoom, setZoom] = useState(1)
   const [detail, setDetail] = useState<Detail | null>(null)
   const [loadingArea, setLoadingArea] = useState(false)
@@ -169,14 +186,21 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
   const [hover, setHover] = useState<{ node: AtlasNode; x: number; y: number } | null>(null)
   const [hoverZone, setHoverZone] = useState<string | null>(null)
   const [zoneTip, setZoneTip] = useState<{ zoneId: string; x: number; y: number } | null>(null)
+  // signed out: the density patch under the pointer (its band, said at the patch's centre), the searched company's region, and the invite
+  const [densityTip, setDensityTip] = useState<{ zoneId: string; index: number; text: string; x: number; y: number } | null>(null)
+  const [inviteHidden, setInviteHidden] = useState(false)
+  const [halo, setHalo] = useState<{ zoneId: string; symbol: string; start: number } | null>(null)
+  // back from sign-up with a view: the company or region to reveal, once; `start` is null until its ball is on screen
+  const revealRef = useRef<{ symbol: string | null; start: number | null; asked: number } | null>(null)
   const [openSheet, setOpenSheet] = useState<Sheet>(null)
-  const [browseTab, setBrowseTab] = useState<BrowseTab>('regions')
   const [showNames, setShowNames] = useState(true)
-  const [keyOpen, setKeyOpen] = useState(true)
+  const [showStrongLinks, setShowStrongLinks] = useState(false)
   const [upsell, setUpsell] = useState<ProFeature | null>(null)
   // Pro layers
   const [lens, setLens] = useState<AtlasLens>('residual')
   const [byValue, setByValue] = useState(false)
+  // what the region strip's widths measure (Size by); the map's Region size layer sets it too
+  const [stripBy, setStripBy] = useState<StripMeasure>('companies')
   const [showFidelity, setShowFidelity] = useState(false)
   const [showInfluence, setShowInfluence] = useState(false)
   // history
@@ -217,14 +241,18 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
   const residual = atlas.lens === 'residual'
 
   const hues = useMemo(() => zoneHues(initial.zones), [initial.zones])
+  const measures = useMemo(() => stripMeasures(atlas.zones, { signedIn }), [atlas.zones, signedIn])
   const zonesById = useMemo(() => new Map(atlas.zones.map((zone) => [zone.zoneId, zone])), [atlas.zones])
   const labelOf = useCallback((zoneId: string, fallback: string | null = null) => zonesById.get(zoneId)?.label ?? fallback ?? zoneId, [zonesById])
   const bounds = useMemo(() => atlasBounds(atlas), [atlas])
-  // The ground's wells come from the first answer and stay put while deeper levels load.
-  const sheet = useMemo(() => buildSheet(atlas.nodes, bounds), [atlas.nodes, bounds])
-  const pitch = sheet ? RELIEF_PITCH : 0
+  // The ground sinks under the regions, from their outlines and counts: the same in every tier, so every
+  // reader sees one map, its outlines, names and strands in the same places (FV-31).
+  const sheet = useMemo(() => buildSheet(zoneWells(atlas.zones), bounds), [atlas.zones, bounds])
+  const pitch = RELIEF_PITCH
   const maxLevel = signedIn ? access.maxLevel : Math.min(access.maxLevel, initial.level)
   const level = levelForZoom(zoom, maxLevel)
+  // Signed out, zooming loads nothing: the regions' density is already on the map, at every zoom.
+  const hasDensity = useMemo(() => !signedIn && atlas.zones.some((zone) => zone.density.length > 0), [atlas.zones, signedIn])
 
   // ------------------------------------------------------------ weeks
   const [weeksRemote] = useAtlasJson(pro ? '/api/atlas/weeks' : null, parseWeeks)
@@ -274,17 +302,16 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
   }, [historyOn, historyWanted, span, weeks])
 
   // Movement between an earlier week and today. The time bar asks for the week it shows, one read at a
-  // time, so a drag or a play never queues a year of reads; Browse › Regions and the details panel
-  // read six months.
+  // time, so a drag or a play never queues a year of reads; the details panel reads six months.
   const weekIndex = Math.round(shownWeek)
   const movementSpans = useMemo(() => {
     if (!pro || !residual || !weeks.length) return []
     const wanted = new Set<number>()
     const reading = Object.values(movements).some((answer) => answer.status === 'loading')
     if (weekIndex > 0 && weekIndex < weeks.length && (!reading || movements[weekIndex])) wanted.add(weekIndex)
-    if ((keyOpen || selection?.kind === 'company') && 26 < weeks.length) wanted.add(26)
+    if ((selection || stripBy === 'changed') && 26 < weeks.length) wanted.add(26)
     return [...wanted]
-  }, [keyOpen, movements, pro, residual, selection, weekIndex, weeks.length])
+  }, [movements, pro, residual, selection, stripBy, weekIndex, weeks.length])
 
   // Each span is read once per visit; a failed read stays failed until the page is reloaded.
   const movementRequests = useRef(new Set<number>())
@@ -484,8 +511,17 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [influenceRemote, loadedNodes, moverSymbols, multi, nodes, panel, panelMove, panelSpan, past, pro, residual, selectedSymbol, selectedZone, showFidelity, showInfluence, shownWeek, span, themeMembers, zonesById])
 
+  // Signed out: the selected company's ties as their split between regions, from its region's edge.
+  const strands = useMemo(() => {
+    if (signedIn || !selectedSymbol || panel.status !== 'company' || panel.data.symbol !== selectedSymbol) return []
+    return ghostStrands(panel.data.zoneId, panel.data.memberships, zonesById)
+  }, [panel, selectedSymbol, signedIn, zonesById])
+  const shownHalo = halo && selectedSymbol === halo.symbol ? halo : null
+
   const landmarks = useMemo(() => mostConnected(atlas.nodes), [atlas.nodes])
   const maxReach = landmarks[0]?.reach ?? 1
+  // Layers › Strongest links: the week's 15 region pairs with the most strong ties.
+  const strongLinks = useMemo(() => (showStrongLinks ? topLinks(atlas.bundles) : []), [atlas.bundles, showStrongLinks])
 
   // ------------------------------------------------------------ drawing
   const draw = useCallback(() => {
@@ -499,9 +535,42 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
     paletteRef.current = palette
     const context = canvas.getContext('2d')
     if (!context) return
+    // the searched region's pulse and the reveal run on the frame clock, then settle
+    const now = performance.now()
+    let animating = false
+    let haloScene: { zoneId: string; text: string; pulse: number } | null = null
+    if (shownHalo) {
+      const elapsed = now - shownHalo.start
+      const still = reducedMotion() || elapsed >= HALO_PULSE_MS
+      if (!still) animating = true
+      haloScene = {
+        zoneId: shownHalo.zoneId,
+        text: `${shownHalo.symbol} is in ${labelOf(shownHalo.zoneId).replace(/_/g, ' ').toUpperCase()}`,
+        pulse: still ? 0.55 : 0.5 - 0.5 * Math.cos((elapsed / 1400) * Math.PI * 2),
+      }
+    }
+    let reveal: { t: number } | null = null
+    const pending = revealRef.current
+    if (pending) {
+      // until its ball is on screen the map holds the patches the reader saw signed out
+      if (pending.start === null && now - pending.asked >= REVEAL_WAIT_MS) pending.start = now
+      const t = pending.start === null ? 0 : (now - pending.start) / REVEAL_MS
+      if (t >= 1) revealRef.current = null
+      else {
+        reveal = { t }
+        animating = true
+      }
+    }
+    // DOM tips over the canvas: names and tags give way to them, never draw under them
+    const origin = canvas.getBoundingClientRect()
+    const avoid = [...(frameRef.current?.querySelectorAll<HTMLElement>('[data-atlas-avoid]') ?? [])].map((element) => {
+      const box = element.getBoundingClientRect()
+      return { x0: box.left - origin.left - 4, y0: box.top - origin.top - 4, x1: box.right - origin.left + 4, y1: box.bottom - origin.top + 4 }
+    })
     drawAtlas(context, {
       viewport,
       camera,
+      avoid,
       zoom: camera.k / fit.k,
       extent: mapExtent(bounds, fit),
       palette,
@@ -512,6 +581,7 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
       nodes,
       lines,
       bundles: past ? [] : atlas.bundles,
+      strongLinks: past ? [] : strongLinks,
       signedIn,
       baseline: atlas.marketCorrelation?.value ?? 0,
       showNames,
@@ -522,8 +592,13 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
       related,
       relatedEdges,
       overlay: { ...overlay, lasso: lassoRef.current },
+      density: signedIn ? null : { hover: densityTip ? { zoneId: densityTip.zoneId, index: densityTip.index } : null },
+      halo: haloScene,
+      ghostStrands: strands,
+      reveal,
     }, window.devicePixelRatio || 1)
-  }, [atlas.bundles, atlas.marketCorrelation, bounds, hover, hoverZone, hues, lines, nodes, overlay, past, related, relatedEdges, selectedSymbol, selectedZone, sheet, showNames, signedIn, zones])
+    if (animating && frameRequest.current === null) frameRequest.current = requestAnimationFrame(() => drawRef.current())
+  }, [atlas.bundles, atlas.marketCorrelation, bounds, densityTip, hover, hoverZone, hues, labelOf, lines, nodes, overlay, past, related, relatedEdges, selectedSymbol, selectedZone, sheet, shownHalo, showNames, signedIn, strands, strongLinks, zones])
 
   // The latest drawing; listeners hold this ref, so they are not re-registered on every hover.
   const drawRef = useRef(draw)
@@ -542,15 +617,10 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
     const frame = frameRef.current
     const canvas = canvasRef.current
     if (!frame || !canvas) return
-    const invite = frame.closest('[data-atlas-root]')?.querySelector<HTMLElement>('[data-atlas-invite]')
     const resize = () => {
-      frame.style.setProperty('--atlas-invite-height', `${invite?.getBoundingClientRect().height ?? 0}px`)
-      // the browse panel's header: open, the panel lies over the time bar like a sheet
-      frame.style.setProperty('--atlas-legend-height', `${frame.querySelector('[data-atlas-legend] > button')?.getBoundingClientRect().height ?? 32}px`)
+      // the week's band along the foot: what floats over the map (actions, workbench) stands clear of it
+      frame.style.setProperty('--atlas-band-height', `${frame.querySelector('[data-atlas-band]')?.getBoundingClientRect().height ?? 44}px`)
       const rect = frame.getBoundingClientRect()
-      // Below the side-by-side layout the browse panel would cover the map and the time bar,
-      // so it starts folded there. Once the reader opens it, subsequent resizes preserve that choice.
-      if (!fittedAtlas.current && rect.width <= 1024) setKeyOpen(false)
       const ratio = window.devicePixelRatio || 1
       viewportRef.current = { width: rect.width, height: rect.height }
       canvas.width = Math.round(rect.width * ratio)
@@ -560,7 +630,14 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
       const edge = (selector: string) => [...frame.querySelectorAll<HTMLElement>(selector)].map((element) => element.getBoundingClientRect())
       const top = Math.max(72, ...edge('[data-atlas-controls]').map((box) => box.bottom - rect.top)) + 10
       frame.style.setProperty('--atlas-controls-bottom', `${top}px`)
-      const bottom = Math.max(44, ...edge('[data-atlas-bottom]').map((box) => rect.bottom - box.top + 8))
+      // The fit's floor is the strip's bar and the time bar, never the lines a tier adds over the strip (its key,
+      // Most connected, Size by), so every tier fits the map the same and its regions land in the same place (FV-31).
+      const bar = edge('[data-atlas-strip-bar]')[0]
+      const time = edge('[data-atlas-bottom]')[0]
+      const READING_LINE = 26
+      const bottom = bar
+        ? Math.max(44, rect.bottom - bar.top + READING_LINE + (time && time.bottom <= bar.top + 1 ? time.height + 8 : 0) + 8)
+        : Math.max(44, ...edge('[data-atlas-bottom]').map((box) => rect.bottom - box.top + 8))
       // On short phones the floating controls may overlay the map; keep the map readable.
       const fitBottom = rect.width < 640 ? Math.min(bottom, Math.max(44, rect.height - top - 180)) : bottom
       const right = 16
@@ -577,8 +654,7 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
     resize()
     const observer = new ResizeObserver(resize)
     observer.observe(frame)
-    if (invite) observer.observe(invite)
-    frame.querySelectorAll<HTMLElement>('[data-atlas-controls], [data-atlas-bottom], [data-atlas-legend]').forEach((element) => observer.observe(element))
+    frame.querySelectorAll<HTMLElement>('[data-atlas-controls], [data-atlas-bottom], [data-atlas-band]').forEach((element) => observer.observe(element))
     const scheme = window.matchMedia('(prefers-color-scheme: dark)')
     const theme = () => {
       paletteRef.current = null
@@ -642,6 +718,12 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
       setPanel({ status: 'idle' })
       return
     }
+    if (!signedIn && selection.kind === 'zone') {
+      // Signed out, a region's panel is all in the map already on the page: no call.
+      const data = signedOutZonePanel(atlas, selection.zoneId)
+      setPanel(data ? { status: 'zone', data } : { status: 'error' })
+      return
+    }
     const controller = new AbortController()
     setPanel({ status: 'loading' })
     const lensQuery = lens === 'total' && pro ? '?lens=total' : ''
@@ -656,6 +738,10 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
           setPanel(reason ? { status: 'denied', reason } : { status: 'error' })
           return
         }
+        if (response.status === 429) {
+          setPanel({ status: 'limited', minutes: limitMinutes(response) })
+          return
+        }
         if (selection.kind === 'company') {
           const data = response.ok ? parseCompanyPanel(body) : null
           setPanel(data ? { status: 'company', data } : { status: 'error' })
@@ -668,7 +754,7 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
         if (!controller.signal.aborted) setPanel({ status: 'error' })
       })
     return () => controller.abort()
-  }, [selection, lens, pro, panelAttempt])
+  }, [atlas, selection, lens, pro, panelAttempt, signedIn])
 
   const focusOn = useCallback((x: number, y: number, minimumZoom: number) => {
     const camera = cameraRef.current
@@ -681,16 +767,51 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
     setCamera({ ...camera, cx: x, cy: y - lift, k })
   }, [setCamera, sideRail])
 
-  // A company opened from search before its area loaded: once its panel names its region, go there, once.
+  /** The zoom that shows a whole region with room around it: never further out than now, at most level 2's. */
+  const regionZoom = useCallback((zone: AtlasZone) => {
+    const fit = fitRef.current
+    const points = zone.contour?.rings.flat() ?? []
+    if (!fit || !points.length) return 1
+    const xs = points.map(([x]) => x)
+    const ys = points.map(([, y]) => y)
+    const width = Math.max(1e-6, Math.max(...xs) - Math.min(...xs))
+    const height = Math.max(1e-6, Math.max(...ys) - Math.min(...ys)) * Math.cos(fit.pitch)
+    const { width: vw, height: vh } = viewportRef.current
+    const k = 0.55 * Math.min(vw / width, (sideRail ? vh : vh * 0.6) / height)
+    return Math.max(1, Math.min(LEVEL_ZOOM[2], k / fit.k))
+  }, [sideRail])
+
+  // A company opened from search before its area loaded: once its panel answers, go there, once. Signed in
+  // the panel gives its place and level; signed out only its region, which is lit whole, never a point in it.
   const travelledTo = useRef<string | null>(null)
   useEffect(() => {
     if (panel.status === 'idle') travelledTo.current = null
     if (panel.status !== 'company' || travelledTo.current === panel.data.symbol) return
-    travelledTo.current = panel.data.symbol
-    if (loadedNodes.some((node) => node.symbol === panel.data.symbol)) return
-    const zone = zonesById.get(panel.data.zoneId)
-    if (zone && zone.x !== null && zone.y !== null) focusOn(zone.x, zone.y, 1)
-  }, [focusOn, loadedNodes, panel, zonesById])
+    const data = panel.data
+    travelledTo.current = data.symbol
+    const loaded = loadedNodes.find((node) => node.symbol === data.symbol)
+    const place: AtlasPoint | null = loaded ? [loaded.x, loaded.y] : typeof data.x === 'number' && typeof data.y === 'number' ? [data.x, data.y] : null
+    if (loaded) return
+    if (signedIn && place) {
+      focusOn(place[0], place[1], LEVEL_ZOOM[Math.min(ATLAS_MAX_LEVEL, data.level ?? ATLAS_MAX_LEVEL)] + 0.2)
+      return
+    }
+    if (signedIn) return
+    // Signed out: fly to the whole region and light it. A region with no centre (too few companies to
+    // draw) is not on the map: the panel answers alone.
+    const zone = zonesById.get(data.zoneId)
+    if (!zone || zone.x === null || zone.y === null) return
+    focusOn(zone.x, zone.y, regionZoom(zone))
+    setHalo({ zoneId: data.zoneId, symbol: data.symbol, start: performance.now() })
+  }, [focusOn, loadedNodes, panel, regionZoom, signedIn, zonesById])
+
+  // Back from sign-up on a company: the reveal starts once its ball is on screen (its level's area loaded).
+  useEffect(() => {
+    const pending = revealRef.current
+    if (!pending || pending.start !== null || !pending.symbol || !loadedBySymbol.has(pending.symbol)) return
+    pending.start = performance.now()
+    schedule()
+  }, [loadedBySymbol, schedule])
 
   // ------------------------------------------------------------ play
   const playRef = useRef<number | null>(null)
@@ -794,6 +915,17 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
   }, [atlas.lens, ballZ, nodes, toggleMulti])
 
   // ------------------------------------------------------------ pointer
+  /** The density patch at a map point, with its band placed at the patch's centre on screen (inside its region). */
+  const densityTipAt = (wx: number, wy: number) => {
+    const camera = cameraRef.current
+    const hit = camera ? densityAt(zones, wx, wy) : null
+    const zone = hit ? zonesById.get(hit.zoneId) : undefined
+    if (!camera || !hit || !zone) return null
+    const [lx, ly] = densityLabelAt(zone, hit.square)
+    const [x, y] = toScreen(camera, viewportRef.current, lx, ly, groundAt(sheet, lx, ly))
+    return { zoneId: hit.zoneId, index: hit.index, text: densityText(hit.square), x, y }
+  }
+
   const pickNode = (x: number, y: number) => {
     const camera = cameraRef.current
     const fit = fitRef.current
@@ -810,7 +942,8 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
 
   const onPointerDown = (event: PointerEvent<HTMLCanvasElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId)
-    setOpenSheet((current) => (current === 'notebook' ? current : null))
+    setOpenSheet((current) => (current === 'notebook' || current === 'groups' ? current : null))
+    setDensityTip(null)
     const point = pointFrom(event)
     pointersRef.current.set(event.pointerId, point)
     if (pointersRef.current.size === 1 && tool === 'select' && pro) {
@@ -846,10 +979,13 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
     if (!previous) {
       const node = pickNode(point.x, point.y)
       setHover((current) => (node ? { node, x: point.x, y: point.y } : current === null ? current : null))
-      const [wx, wy] = toWorld(camera, viewportRef.current, point.x, point.y)
+      const [wx, wy] = toGround(camera, viewportRef.current, sheet, point.x, point.y)
+      // signed out, on a density patch: how many companies are there, as a band, said at the patch
+      const patch = !signedIn && !node ? densityTipAt(wx, wy) : null
+      setDensityTip((current) => (patch && current?.zoneId === patch.zoneId && current.index === patch.index ? current : patch))
       const zoneId = node ? null : zoneAt(zones, wx, wy)?.zoneId ?? null
       setHoverZone((current) => (current === zoneId ? current : zoneId))
-      setZoneTip(zoneId ? { zoneId, x: point.x, y: point.y } : null)
+      setZoneTip(zoneId && !patch ? { zoneId, x: point.x, y: point.y } : null)
       return
     }
     pointersRef.current.set(event.pointerId, point)
@@ -884,7 +1020,7 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
       else {
         const camera = cameraRef.current
         if (!camera) return
-        const [wx, wy] = toWorld(camera, viewportRef.current, point.x, point.y)
+        const [wx, wy] = toGround(camera, viewportRef.current, sheet, point.x, point.y)
         const zone = zoneAt(zones, wx, wy)
         if (zone) void addZoneMembers(zone.zoneId)
       }
@@ -903,7 +1039,9 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
       setSelection({ kind: 'company', symbol: node.symbol })
       return
     }
-    const [wx, wy] = toWorld(camera, viewportRef.current, point.x, point.y)
+    const [wx, wy] = toGround(camera, viewportRef.current, sheet, point.x, point.y)
+    // a finger has no hover: a tap on a patch says its band as it opens the region
+    if (event.pointerType === 'touch' && !signedIn) setDensityTip(densityTipAt(wx, wy))
     const zone = zoneAt(zones, wx, wy)
     setSelection(zone ? { kind: 'zone', zoneId: zone.zoneId } : null)
   }
@@ -973,10 +1111,6 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
       if (upsell) closeUpsell()
       else if (openSheet) closeSheet()
       else if (dock) closeDock()
-      else if (keyOpen && event.target instanceof Element && event.target.closest('#atlas-key')) {
-        setKeyOpen(false)
-        frameRef.current?.querySelector<HTMLButtonElement>('[aria-controls="atlas-browse"]')?.focus()
-      }
       else if (selection) setSelection(null)
       else if (tool === 'select') setTool('explore')
       return
@@ -1012,6 +1146,35 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
     setSelection({ kind: 'zone', zoneId: zone.zoneId })
     if (zone.x !== null && zone.y !== null) focusOn(zone.x, zone.y, 1)
   }
+
+  // Back from sign-up (or a shared link) with `?c=` or `?z=`: open the same company or region, once. Signed
+  // in, the reveal plays: the patches the reader saw condense into the real balls, then its ties draw out. Reduced
+  // motion shows the result. The view leaves the address, so a reload does not play it again.
+  const viewRead = useRef(false)
+  const openView = useRef<(view: { company: string | null; zone: string | null }) => void>(() => undefined)
+  openView.current = (view) => {
+    const animate = signedIn && !reducedMotion()
+    if (view.company) {
+      revealRef.current = animate ? { symbol: view.company, start: null, asked: performance.now() } : null
+      selectSymbol(view.company)
+      schedule()
+      return
+    }
+    const zone = view.zone ? zonesById.get(view.zone) : undefined
+    if (!zone) return
+    revealRef.current = animate ? { symbol: null, start: performance.now(), asked: performance.now() } : null
+    selectZone(zone)
+    schedule()
+  }
+  useEffect(() => {
+    if (viewRead.current) return
+    viewRead.current = true
+    const { search, pathname, hash } = window.location
+    const view = readAtlasView(search)
+    if (!view.company && !view.zone) return
+    window.history.replaceState(window.history.state, '', `${pathname}${withoutAtlasView(search)}${hash}`)
+    openView.current(view)
+  }, [])
 
   // The site search picks a company here instead of opening its page (lib/atlas-ticker-pick).
   const pickRef = useRef(selectSymbol)
@@ -1061,7 +1224,7 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
     const a = sources.find((source) => source.key === aKey) ?? sources[0]
     const own = loadedBySymbol.get(a.key)?.zoneId
     const b = sources.find((source) => source.key.startsWith('zone:') && source.key !== a.key && source.key !== `zone:${own}`) ?? sources[1] ?? a
-    setOpenSheet((current) => (current === 'notebook' ? null : current))
+    setOpenSheet((current) => (current === 'notebook' || current === 'groups' ? null : current))
     setDock({ kind, a: a.key, b: b.key })
   }
 
@@ -1159,8 +1322,8 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
       sheetButtons.current.set('notebook', anchor as HTMLButtonElement)
       toggleSheet('notebook')
     } else if (name === 'groups') {
-      setBrowseTab('groups')
-      setKeyOpen((open) => !(open && browseTab === 'groups'))
+      sheetButtons.current.set('groups', anchor as HTMLButtonElement)
+      toggleSheet('groups')
     }
   }
 
@@ -1176,11 +1339,6 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
     } else openDock(action, selectedSymbol ?? (selectedZone ? `zone:${selectedZone}` : undefined))
   }
 
-  // Lead tickers per region: the backend's leaders, else (signed out) its largest companies on the map.
-  const leadersOf = useCallback((zone: AtlasZone) => {
-    if (zone.leaders.length) return zone.leaders
-    return atlas.nodes.filter((node) => node.zoneId === zone.zoneId && node.level === 0).map((node) => node.symbol)
-  }, [atlas.nodes])
   const dots = useMemo(() => cohesionDots(atlas.zones), [atlas.zones])
   const changes = useMemo(() => {
     const answer = pro && residual ? movements[26] : undefined
@@ -1220,7 +1378,7 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
     tool === 'select' ? 'select' : 'explore',
     ...(dock ? [dock.kind] : []),
     ...(openSheet === 'notebook' ? ['notebook' as const] : []),
-    ...(keyOpen && browseTab === 'groups' ? ['groups' as const] : []),
+    ...(openSheet === 'groups' ? ['groups' as const] : []),
   ])
 
   // The map's dock: the tools, then the view (layers, ETF theme). What they open sits beside it,
@@ -1294,9 +1452,18 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
             byValue={byValue}
             showFidelity={showFidelity}
             showInfluence={showInfluence}
+            strongLinks={showStrongLinks}
+            onStrongLinks={setShowStrongLinks}
+            linksList={(
+              <StrongestLinks bundles={atlas.bundles} zones={atlas.zones} hues={hues} dark={paletteRef.current?.dark ?? false} limit={15} onZone={selectZone}
+                onHoverZone={(zoneId) => setHoverZone((current) => (current === zoneId ? current : zoneId))} />
+            )}
             influence={influenceRemote}
             onLens={changeLens}
-            onByValue={setByValue}
+            onByValue={(value) => {
+              setByValue(value)
+              setStripBy(value ? 'value' : 'companies')
+            }}
             onFidelity={setShowFidelity}
             onInfluence={setShowInfluence}
             onLocked={gate}
@@ -1311,7 +1478,7 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
       {openSheet === 'themes' && signedIn ? (
         <section id="atlas-themes" className={`${styles.sheet} ${styles.themesSheet}`} aria-labelledby="atlas-themes-title" data-lenis-prevent="">
           {sheetHead('atlas-themes-title', 'ETF themes')}
-          <p className={pro$.layerNote}>Companies thematic ETFs hold together. Pick one to light up its companies; the map stays the same.</p>
+          <p className={pro$.layerNote}>Pick a theme to light up its companies.</p>
           <AtlasThemeMenu
             themes={themesRemote}
             theme={themeShown}
@@ -1337,18 +1504,90 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
           }}
         />
       ) : null}
+
+      {openSheet === 'groups' && pro ? (
+        <AtlasGroups
+          groups={groups}
+          stored={stored}
+          onSelect={(group) => setMulti(new Set(group.members))}
+          onDelete={(group) => saveGroups(groups.filter((item) => item.id !== group.id))}
+          onStartSelecting={() => {
+            setOpenSheet(null)
+            setTool('select')
+            railButton('select')?.focus()
+          }}
+          onClose={() => {
+            setOpenSheet(null)
+            railButton('groups')?.focus()
+          }}
+        />
+      ) : null}
     </div>
   )
 
+  // The key of the layers drawn over the map, beside the strip that names its regions.
+  const keyed: AtlasSymbol[] = []
+  if (theme !== null) keyed.push('theme')
+  if (shownWeek > 0) keyed.push('path')
+  if (pro && showFidelity) keyed.push('ring')
+  if (pro && showInfluence && residual) keyed.push('influence')
+  if (strongLinks.length && shownWeek === 0) keyed.push('links')
+  if (hasDensity) keyed.push('density')
+  const legend = keyed.length ? (
+    <ul id="atlas-legend" className={styles.legend} aria-label="Layers on the map">
+      {keyed.map((symbol) => (
+        <li key={symbol}><SymbolGlyph symbol={symbol} width={24} height={16} /><span><b>{SYMBOL_TEXT[symbol][0]}</b> · {SYMBOL_TEXT[symbol][1]}</span></li>
+      ))}
+    </ul>
+  ) : null
+  const strip = regionStrip(atlas.zones, stripBy === 'changed' && !pro ? 'companies' : stripBy, changes)
+  const dark = paletteRef.current?.dark ?? false
+  // Size by: every measure the week carries for this reader; Pro's changes are locked for the others.
+  const sizeBy = measures.length > 1 ? (
+    <span ref={measureRef} style={{ display: 'contents' }}>
+      <SegmentedControl
+        options={measures}
+        optionDetails={Object.fromEntries(measures.map((measure) => [measure, {
+          label: measure === 'changed' && !pro ? `${STRIP_MEASURE_LABEL[measure]} · Pro` : STRIP_MEASURE_LABEL[measure],
+          title: measure === 'cohesion' ? 'How tightly each region’s companies move together' : measure === 'changed' ? 'Companies that moved in or out over six months' : undefined,
+        }]))}
+        value={stripBy}
+        onChange={(measure) => {
+          if (measure === 'changed' && !pro) {
+            gate('regionchange', measureRef.current?.querySelector<HTMLElement>('[data-analytics-value="changed"]') ?? null)
+            return
+          }
+          setStripBy(measure)
+        }}
+        ariaLabel="Size regions by"
+        analyticsId="atlas_strip_size"
+      />
+    </span>
+  ) : null
+  const stripBand = (
+    <AtlasRegionStrip
+      strip={strip}
+      hues={hues}
+      dark={dark}
+      selectedZone={selectedZone}
+      mapZone={hoverZone}
+      onHover={(zoneId) => setHoverZone((current) => (current === zoneId ? current : zoneId))}
+      onSelect={selectZone}
+      legend={<>{legend}<MostConnected hubs={landmarks} onCompany={selectSymbol} /></>}
+      control={sizeBy}
+      changes={changes}
+    />
+  )
+  // What a sign-up from here reopens: the company or region in focus, else the patch or region in view.
+  const camera = cameraRef.current
+  const viewZone = densityTip?.zoneId ?? (camera ? zoneAt(zones, camera.cx, camera.cy)?.zoneId : undefined) ?? null
+  const authView: AtlasView = selectedSymbol ? { company: selectedSymbol } : { zone: selectedZone ?? viewZone }
+  // Signed out, zoomed in where a free account would show more companies, with density patches in view.
+  const patchesInView = hasDensity && camera && viewportRef.current.width ? squaresInView(zones, visibleBounds(camera, viewportRef.current)) : 0
+  const invite = hasDensity && zoom >= DENSITY_INVITE_ZOOM - 0.25 && patchesInView > 0 && !inviteHidden
+
   return (
     <div className={styles.shell} data-atlas-root="">
-      {!signedIn ? (
-        <p className={styles.invite} data-atlas-invite="">
-          You are seeing a sketch: the regions are in their real place, the largest companies are arranged inside them by size, and only the number of ties between regions is shown.{' '}
-          <Link href={SIGN_UP_HREF}>Create a free account</Link> to see where every company really sits and what it moves with.
-        </p>
-      ) : null}
-
       <div className={styles.stage}>
         <div
           ref={frameRef}
@@ -1356,8 +1595,9 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
           tabIndex={0}
           data-lenis-prevent=""
           role="application"
+          data-atlas-balls={nodes.length}
           aria-roledescription="map"
-          aria-label={`Relationship atlas, week of ${formatDate(initial.asOf)}: ${atlas.zoneCount} regions. Arrow keys move, plus and minus zoom, 0 shows the whole map, Escape closes a panel. Use Browse atlas, at the bottom left, for a list, or the site search to find a company.`}
+          aria-label={`Relationship atlas, week of ${formatDate(initial.asOf)}: ${atlas.zoneCount} regions. Arrow keys move, plus and minus zoom, 0 shows the whole map, Escape closes a panel. The region strip at the foot of the map lists every region; the site search finds a company.`}
           onKeyDown={onKeyDown}
         >
           <canvas
@@ -1371,10 +1611,11 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
               dragRef.current = null
               lassoRef.current = null
             }}
-            onPointerLeave={() => {
+            onPointerLeave={(event) => {
               setHover(null)
               setHoverZone(null)
               setZoneTip(null)
+              if (event.pointerType !== 'touch') setDensityTip(null)
             }}
             aria-hidden="true"
           />
@@ -1406,6 +1647,34 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
               </span>
             )
           })() : null}
+          {densityTip && !hover ? (
+            <span className={`${styles.tip} ${styles.patchTip}`} data-atlas-avoid="" role="status" style={{ left: densityTip.x, top: densityTip.y }}>{densityTip.text}</span>
+          ) : null}
+          {invite ? (
+            <div className={styles.densityInvite} data-atlas-density-invite="">
+              <StatePrompt
+                id="atlas.density.signed-out"
+                actions={(copy) => (
+                  <>
+                    <Link href={atlasAuthHref('sign-up', authView)} className={buttonClass({ variant: 'primary', size: 'sm' })}>{copy.primary}</Link>
+                    <Link href={atlasAuthHref('sign-in', authView)} className={buttonClass({ variant: 'ghost', size: 'sm' })}>{copy.secondary}</Link>
+                  </>
+                )}
+              />
+              <button
+                type="button"
+                className={styles.inviteHide}
+                onClick={() => {
+                  setInviteHidden(true)
+                  // the invite goes; focus stays on the map it sat over
+                  frameRef.current?.focus()
+                }}
+                aria-label="Hide the account invite"
+              >
+                <X size={14} aria-hidden="true" />
+              </button>
+            </div>
+          ) : null}
           {loadingArea ? <span className={styles.loading} role="status">Loading companies in this area</span> : null}
           {areaError ? (
             <button type="button" className={styles.loading} onClick={() => { setAreaError(false); setDetail(null) }}>
@@ -1413,41 +1682,6 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
             </button>
           ) : null}
 
-          <AtlasMapKey
-              summary={`${atlas.zoneCount} regions`}
-              extras={{
-                paths: shownWeek > 0,
-                fidelity: pro && showFidelity,
-                influence: pro && showInfluence && residual,
-                theme: theme !== null,
-              }}
-              open={keyOpen}
-              onOpen={setKeyOpen}
-          >
-            <AtlasBrowse
-              order={pro && byValue ? 'value' : 'size'}
-              hubs={landmarks}
-              tab={browseTab}
-              onTab={setBrowseTab}
-              zones={atlas.zones}
-              bundles={atlas.bundles}
-              leadersOf={leadersOf}
-              dots={dots}
-              changes={changes}
-              hues={hues}
-              dark={paletteRef.current?.dark ?? false}
-              selectedZone={selectedZone}
-              onZone={selectZone}
-              onCompany={selectSymbol}
-              onHoverZone={(zoneId) => setHoverZone((current) => (current === zoneId ? current : zoneId))}
-              signedIn={signedIn}
-              pro={pro}
-              groups={groups}
-              onGroup={(group) => setMulti(new Set(group.members))}
-              onDeleteGroup={(group) => saveGroups(groups.filter((item) => item.id !== group.id))}
-              onLocked={gate}
-            />
-          </AtlasMapKey>
 
           {pro && (dock || multi.size) ? (
             <div className={pro$.workbench}>
@@ -1515,7 +1749,6 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
                 <CircleHelp size={17} aria-hidden="true" />
               </button>
               <button type="button" className={styles.text} aria-pressed={showNames} onClick={() => setShowNames((value) => !value)} aria-label="Names on the map" title="Names on the map">Aa</button>
-              <span className={styles.level} aria-label={`Detail level ${level}`} title="Detail level">L{level}</span>
             </div>
             {openSheet === 'info' ? (
               <section id="atlas-info" className={styles.sheet} aria-labelledby="atlas-info-title" data-lenis-prevent="">
@@ -1538,28 +1771,34 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
 
           </div>
 
-          <AtlasTimeBar
-            pro={pro}
-            historyAvailable={residual || !pro}
-            span={span}
-            week={shownWeek}
-            label={weekLabel(weeks, shownWeek)}
-            playing={playing}
-            note={note}
-            loading={loadingWeeks}
-            onWeek={onWeek}
-            onPlay={togglePlay}
-            onLocked={gate}
-          />
+          {/* The week's band along the foot of the map: its regions as one strip, then its time bar. */}
+          <div className={styles.band} data-atlas-band="">
+            <div className={styles.bandStrip}>{stripBand}</div>
+            <AtlasTimeBar
+              pro={pro}
+              historyAvailable={residual || !pro}
+              span={span}
+              week={shownWeek}
+              label={weekLabel(weeks, shownWeek)}
+              playing={playing}
+              note={note}
+              loading={loadingWeeks}
+              onWeek={onWeek}
+              onPlay={togglePlay}
+              onLocked={gate}
+            />
+          </div>
         </div>
 
-        <AtlasProDialog feature={upsell} signedIn={signedIn} onClose={closeUpsell} />
+        <AtlasProDialog feature={upsell} signedIn={signedIn} signInHref={atlasAuthHref('sign-in', authView)} onClose={closeUpsell} />
 
         {selection ? (
           <aside className={styles.panel} aria-live="polite" aria-label="Details" data-lenis-prevent="">
             <button type="button" className={styles.close} onClick={() => setSelection(null)} aria-label="Close details"><X size={16} aria-hidden="true" /></button>
             <AtlasPanel
               panel={panel}
+              signedIn={signedIn}
+              view={authView}
               zonesById={zonesById}
               onRetry={() => setPanelAttempt((count) => count + 1)}
               pro={pro}
@@ -1574,6 +1813,7 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
               hues={hues}
               dark={paletteRef.current?.dark ?? false}
               maxReach={atlas.reachMax ?? maxReach}
+              regionFacts={(zoneId) => ({ dots: dots.get(zoneId) ?? null, change: changes?.get(zoneId) ?? (changes ? { joined: 0, left: 0 } : null) })}
             />
           </aside>
         ) : null}

@@ -33,6 +33,7 @@ import {
   themesFixture,
   weeksFixture,
 } from '../e2e/fixtures/market-atlas-pro.mjs'
+import { withManyRegions } from '../e2e/fixtures/atlas-many-regions.mjs'
 import { calendarFixture } from '../e2e/fixtures/calendar.mjs'
 import { canaryRankingFixture } from '../e2e/fixtures/picks-canary.mjs'
 import { annotateFixture, currenciesFixture, isListedCurrency, unsupportedCurrencyFixture } from '../e2e/fixtures/display-currency.mjs'
@@ -433,12 +434,15 @@ function handleAtlas(request, response, url, path, { tier, signedIn, refuse, pro
     const bbox = url.searchParams.get('bbox')
     if (!signedIn && (level > 1 || bbox || asOf || lens === 'total')) return refuse('sign_in_required')
     const box = bbox ? bbox.split(',').map(Number) : null
+    // E2E_STUB_REGIONS=40: a week with 40 regions, for the region strip at real counts
+    const regions = Number.parseInt(process.env.E2E_STUB_REGIONS ?? '0', 10)
+    const many = (body) => (regions > 0 && !asOf ? withManyRegions(body, regions) : body)
     if (tier === 'pro') {
       const body = proOverviewFixture({ level, bbox: box, asOf, lens })
-      return body ? send(response, 200, body) : send(response, 404, { detail: `No weekly atlas for ${asOf}` })
+      return body ? send(response, 200, many(body)) : send(response, 404, { detail: `No weekly atlas for ${asOf}` })
     }
     if (asOf || lens === 'total') return refuse('pro_required')
-    return send(response, 200, atlasOverviewFixture({ signedIn, level, bbox: box }))
+    return send(response, 200, many(atlasOverviewFixture({ signedIn, level, bbox: box })))
   }
   if (path === '/v1/atlas/weeks') return proOnly() && send(response, 200, weeksFixture())
   if (path === '/v1/atlas/movement') {
@@ -471,6 +475,13 @@ function handleAtlas(request, response, url, path, { tier, signedIn, refuse, pro
   const atlasCompany = path.match(/^\/v1\/atlas\/companies\/([^/]+)$/)
   if (atlasCompany) {
     const symbol = decodeURIComponent(atlasCompany[1]).toUpperCase()
+    // FXLIMIT: a company read over the reader's budget, a 429 that frees up in three hours.
+    if (symbol === 'FXLIMIT') {
+      const body = JSON.stringify({ detail: 'market_limit_reached' })
+      response.writeHead(429, { 'content-type': 'application/json', 'cache-control': 'no-store', 'retry-after': '10800', 'content-length': Buffer.byteLength(body) })
+      response.end(body)
+      return
+    }
     if (tier !== 'pro' && lens === 'total') return refuse(signedIn ? 'pro_required' : 'sign_in_required')
     const { status, body } = tier === 'pro' ? proCompanyFixture(symbol, lens) : atlasCompanyFixture(symbol, signedIn)
     return send(response, status, body)

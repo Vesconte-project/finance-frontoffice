@@ -8,33 +8,10 @@
   background: var(--bg);
 }
 
-.pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 2.5rem;
-  padding: 0 0.75rem;
-  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: 0.82rem;
-  cursor: pointer;
-}
-
-.pill[aria-expanded='true'] {
-  border-color: var(--accent);
-}
-
-.pill:focus-visible,
 .frame:focus-visible,
 .zoom button:focus-visible,
 .close:focus-visible,
-.sheet button:focus-visible,
-.keyToggle:focus-visible,
-.lockNote:focus-visible,
-.toggle input:focus-visible {
+.sheet button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -48,34 +25,8 @@
   text-transform: uppercase;
 }
 
-.lockNote {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  color: var(--text-muted);
-  font-size: 0.82rem;
-  text-decoration: none;
-}
-
-a.lockNote:hover {
-  color: var(--text);
-}
-
-.invite {
-  position: absolute;
-  z-index: 21;
-  top: 72px;
-  right: 1rem;
-  left: 1rem;
-  max-width: 62rem;
-  margin: 0.5rem 1rem 0;
-  color: var(--text-muted);
-  font-size: 0.9rem;
-  line-height: 1.5;
-}
-
-.invite a,
-.panel a {
+/* Text links only: a link drawn as a button (an invite's Create account, See plans) keeps its button colours. */
+.panel a:not(:global(.state-interactive)) {
   color: var(--accent);
 }
 
@@ -132,10 +83,6 @@ a.lockNote:hover {
   pointer-events: none;
 }
 
-.shell:has(.invite) .chrome {
-  top: calc(96px + var(--atlas-invite-height, 0px));
-}
-
 .chrome > * {
   pointer-events: auto;
 }
@@ -146,11 +93,11 @@ a.lockNote:hover {
   overflow: auto;
   box-sizing: border-box;
   padding: 1rem 1.1rem 1.1rem;
-  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
-  border-radius: 10px;
+  /* a design-system panel: solid surface, 1 px line, 6 px radius, no shadow */
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs, 6px);
   background: var(--surface);
   color: var(--text);
-  box-shadow: 0 10px 30px rgba(11, 18, 32, 0.12);
 }
 
 /* the ETF themes list scrolls inside its panel, under a fixed heading and search */
@@ -170,100 +117,37 @@ a.lockNote:hover {
   margin: 0.4rem 0 0.5rem;
 }
 
-.toggle {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  min-height: 2.2rem;
-  font-size: 0.86rem;
-}
-
-.toggle input {
-  width: 1rem;
-  height: 1rem;
-  accent-color: var(--accent);
-}
-
-.browse {
-  display: grid;
-  gap: 0.75rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.zoneButton,
-.companies button {
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
-  text-align: left;
-}
-
-.zoneButton {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  min-height: 2.25rem;
-  padding: 0;
-  font-size: 0.88rem;
-  font-weight: 600;
-}
-
-.zoneButton i {
-  flex: none;
-  width: 0.7rem;
-  height: 0.7rem;
-  border-radius: 40% 60% 50% 45%;
-  opacity: 0.6;
-}
-
-.zoneButton span {
-  color: var(--text-muted);
-  font-size: 0.78rem;
-  font-weight: 400;
-}
-
-.companies {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.2rem 0.6rem;
-  margin: 0;
-  padding: 0 0 0 1.15rem;
-  list-style: none;
-}
-
-.companies button {
-  min-height: 2rem;
-  padding: 0;
-  color: var(--text-muted);
-  font-family: 'IBM Plex Mono', ui-monospace, monospace;
-  font-size: 0.8rem;
-}
-
-.companies button:hover {
-  color: var(--accent);
-}
-
-/* Independent controls sit directly over the map, without a shared panel. */
+/*
+ * Independent controls sit directly over the map, without a shared panel: the zoom corner. Beside
+ * the band on a wide map; above it, at the right edge, where the band takes the map's whole width.
+ */
 .mapActions {
   position: absolute;
   z-index: 15;
   right: 1rem;
-  bottom: 1rem;
+  bottom: calc(1rem + var(--atlas-band-height, 7rem) + 0.5rem);
   display: flex;
 }
 
+@media (min-width: 60rem) {
+  .mapActions {
+    bottom: 1rem;
+  }
+}
+
+@media (min-width: 64rem) and (max-width: 82.75rem) {
+  .stage:has(.panel) .mapActions {
+    bottom: calc(1rem + var(--atlas-band-height, 7rem) + 0.5rem);
+  }
+}
 
 .tip {
   position: absolute;
   z-index: 30;
   padding: 0.3rem 0.6rem;
-  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
   color: var(--text);
   font-size: 0.74rem;
   white-space: nowrap;
@@ -283,8 +167,8 @@ a.lockNote:hover {
   left: 50%;
   padding: 0.3rem 0.7rem;
   transform: translateX(-50%);
-  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
-  border-radius: 999px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
   background: var(--surface);
   color: var(--text-muted);
   font: inherit;
@@ -300,10 +184,10 @@ button.loading {
 
 .zoom {
   display: grid;
-  grid-template-columns: repeat(4, auto);
+  grid-template-columns: repeat(3, auto);
   grid-template-areas:
-    '. . . stack'
-    'info help names level';
+    '. . stack'
+    'info help names';
   align-items: end;
   gap: 0.375rem;
 }
@@ -317,8 +201,7 @@ button.loading {
   background: var(--surface);
 }
 
-.zoom button,
-.level {
+.zoom button {
   display: grid;
   width: 2.5rem;
   height: 2.5rem;
@@ -376,17 +259,6 @@ button.loading {
   font-weight: 600;
 }
 
-.level {
-  grid-area: level;
-  border-style: dashed;
-  border-color: color-mix(in srgb, var(--line) 80%, transparent);
-  background: transparent;
-  color: var(--text-muted);
-  font-family: 'IBM Plex Mono', ui-monospace, monospace;
-  font-size: 0.68rem;
-  cursor: default;
-}
-
 .zoom button.text[aria-pressed='true'] {
   background: color-mix(in srgb, var(--accent) 10%, var(--surface));
   color: var(--accent);
@@ -397,109 +269,96 @@ button.loading {
 }
 
 /*
- * Browse atlas is the map's legend: the regions in their colours, written straight onto the map
- * bottom left. No box; a soft fade from the corner keeps the text readable over the grid.
+ * The week's band along the foot of the map: its regions as one strip, then the time bar. On a wide
+ * map they share one row beside the zoom corner, the strip about three fifths of it; narrower, the
+ * time bar rides above a strip as wide as the map, and the zoom corner stands above the band.
  */
-.key {
+.band {
   position: absolute;
-  z-index: 24;
-  left: 0;
-  bottom: 0;
-  display: flex;
-  flex-direction: column;
-  width: min(18rem, 100%);
-  max-height: calc(100% - var(--atlas-controls-bottom, 12rem) - 0.5rem);
-  box-sizing: border-box;
-  padding: 2.5rem 1rem 1rem;
-  background: radial-gradient(130% 100% at 0% 100%, var(--bg) 62%, color-mix(in srgb, var(--bg) 0%, transparent) 100%);
-  color: var(--text);
+  z-index: 14;
+  right: 0.6rem;
+  bottom: 0.6rem;
+  left: 0.6rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'time'
+    'strip';
+  align-items: end;
+  gap: 0.5rem;
   pointer-events: none;
 }
 
-.key > * {
+.band > * {
   pointer-events: auto;
 }
 
-.key[data-open='false'] {
-  width: auto;
-  padding-top: 1rem;
-  background: none;
-}
-
-.keyToggle {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 2.5rem;
-  padding: 0 0.75rem;
-  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: 0.8rem;
-  text-align: left;
-  cursor: pointer;
-}
-
-/* Open, the fold is a bare chevron on the tab line. */
-.key[data-open='true'] .keyToggle {
-  position: absolute;
-  top: 2.5rem;
-  right: 0.5rem;
-  min-height: 2rem;
-  padding: 0 0.4rem;
-  border-color: transparent;
-  background: transparent;
-  color: var(--text-muted);
-}
-
-.keyToggle:hover {
-  color: var(--accent);
-}
-
-.keyTitle {
-  font-weight: 600;
-}
-
-.keySummary {
-  color: var(--text-muted);
-  font-size: 0.72rem;
-}
-
-.keyBody {
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-color: color-mix(in srgb, var(--text-muted) 35%, transparent) transparent;
-  scrollbar-width: thin;
-}
-
-.keyBody[hidden] {
-  display: none;
-}
-
-.keyExtras {
+.bandStrip {
+  grid-area: strip;
   display: grid;
-  gap: 0.2rem;
-  margin: 0.6rem 0 0;
-  padding: 0.6rem 0 0;
-  border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+/* The key of the layers drawn over the map, one line each, above the strip it sits with. */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.9rem;
+  margin: 0;
+  padding: 0;
   color: var(--text-muted);
   font-size: 0.72rem;
   list-style: none;
 }
 
-.keyExtras li {
+.legend li {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.4rem;
 }
 
-.keyExtras b {
+.legend b {
   color: var(--text);
   font-weight: 500;
+}
+
+/* Stacked by the details column: the time bar rides centred above the strip again. */
+@media (min-width: 64rem) and (max-width: 82.75rem) {
+  .stage:has(.panel) .band > [data-atlas-bottom] {
+    justify-self: center;
+    width: min(36rem, 100%);
+  }
+}
+
+@media (min-width: 40rem) {
+  .band {
+    right: 1rem;
+    bottom: 1rem;
+    left: 1rem;
+  }
+}
+
+/* A wide map: one row, the strip, the time bar, and room for the zoom corner at the right. */
+@media (min-width: 60rem) {
+  .band {
+    right: calc(1rem + 8.25rem + 0.75rem);
+    grid-template-columns: minmax(0, 16fr) minmax(15rem, 9fr);
+    grid-template-areas: 'strip time';
+    gap: 0.75rem;
+  }
+}
+
+/* The details column narrows the map: back to the stacked band until the map is wide again. */
+@media (min-width: 64rem) and (max-width: 82.75rem) {
+  .stage:has(.panel) .band {
+    right: 1rem;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'time'
+      'strip';
+    gap: 0.5rem;
+  }
 }
 
 /*
@@ -523,10 +382,6 @@ button.loading {
   flex-direction: row;
   align-items: flex-start;
   pointer-events: none;
-}
-
-.shell:has(.invite) .dock[data-side='true'] {
-  top: calc(96px + var(--atlas-invite-height, 0px) + 1rem);
 }
 
 .dock[data-side='true'] > * {
@@ -733,14 +588,16 @@ button.loading {
   }
 }
 
+/* Beside the map the details start under the site header, never behind its links. */
 .panel {
   position: relative;
   min-height: 0;
-  max-height: 100%;
+  max-height: calc(100% - 72px - 0.75rem);
+  margin-top: calc(72px + 0.75rem);
   overflow-y: auto;
-  padding: calc(72px + 1.1rem) 1.2rem 1.3rem;
-  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
-  border-radius: 10px;
+  padding: 1.1rem 1.2rem 1.3rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs, 6px);
   background: var(--surface);
   color: var(--text);
   font-size: 0.88rem;
@@ -749,7 +606,7 @@ button.loading {
 
 .close {
   position: absolute;
-  top: calc(72px + 0.6rem);
+  top: 0.6rem;
   right: 0.6rem;
   display: grid;
   width: 2.25rem;
@@ -764,8 +621,9 @@ button.loading {
 
 .panelTitle {
   margin: 0.2rem 2.4rem 0.35rem 0;
-  font-family: 'Source Serif 4', Georgia, serif;
+  font-family: var(--font-display);
   font-size: 1.35rem;
+  letter-spacing: -0.01em;
   font-weight: 600;
   line-height: 1.2;
 }
@@ -799,6 +657,38 @@ button.loading {
   gap: 0.75rem;
 }
 
+/* Signed out: a region's density patches by band, the map's patches said in words. */
+.densityBands {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.82rem;
+}
+
+.densityBands li {
+  display: grid;
+  grid-template-columns: 1.5rem 1fr auto;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.densityBands b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.densityBands small {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.densitySwatch {
+  width: 1.5rem;
+  height: 1rem;
+}
+
 .refs a {
   overflow: hidden;
   color: var(--text);
@@ -823,22 +713,112 @@ button.loading {
   font-variant-numeric: tabular-nums;
 }
 
-.cta,
-.more {
-  display: inline-flex;
-  margin-top: 1rem;
+/* Signed out: "NVDA is in SEMICONDUCTORS", the region in its own colour, a way to open it. */
+.regionLine {
+  margin: 0.6rem 0 0.2rem;
+  font-size: 0.92rem;
+}
+
+.mono {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
   font-weight: 600;
 }
 
-.more {
-  margin-left: 0.9rem;
+.regionName {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  cursor: pointer;
 }
 
-.cta + .more {
-  display: flex;
-  margin-top: 0.6rem;
-  margin-left: 0;
+.regionName:hover {
+  text-decoration: underline;
 }
+
+.regionName:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* A catalog state inside the details panel, after what the panel could show. */
+.panelPrompt {
+  margin-top: 1rem;
+}
+
+/* A density patch's band, said at the patch's centre rather than above the pointer. */
+.patchTip {
+  transform: translate(-50%, -50%);
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Signed out, zoomed in with density patches in view: a small, quiet invite at the top of the map,
+ * under the controls and clear of the zoom corner, that the reader can put away for the visit.
+ */
+.densityInvite {
+  position: absolute;
+  z-index: 22;
+  top: calc(var(--atlas-controls-bottom, 8rem) + 0.25rem);
+  left: 50%;
+  width: min(20rem, calc(100% - 2rem));
+  transform: translateX(-50%);
+  animation: atlas-density-invite var(--motion-slow, 280ms) var(--motion-ease-soft, ease-out) both;
+}
+
+/* On a phone the invite is its title and actions only, so it never reaches the zoom corner. */
+@media (max-width: 40rem) {
+  .densityInvite [data-prompt-visual],
+  .densityInvite [data-prompt-description] {
+    display: none;
+  }
+}
+
+.inviteHide {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  z-index: 1;
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.inviteHide:hover {
+  color: var(--text);
+}
+
+.inviteHide:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@keyframes atlas-density-invite {
+  from { opacity: 0; transform: translate(-50%, -6px); }
+  to { opacity: 1; transform: translateX(-50%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .densityInvite {
+    animation: none;
+  }
+}
+
+.more {
+  display: inline-flex;
+  margin-top: 1rem;
+  margin-left: 0.9rem;
+  font-weight: 600;
+}
+
 
 /*
  * Small screens: the map keeps the whole screen. One row of controls on top (tools, layers, themes),
@@ -859,14 +839,9 @@ button.loading {
     display: none;
   }
 
-  .keyWide {
-    display: none;
-  }
-
   .sheet,
   .mapActions .sheet,
-  .panel,
-  .key[data-open='true'] {
+  .panel {
     position: fixed;
     right: 0;
     bottom: 0;
@@ -883,8 +858,7 @@ button.loading {
 
   /* a grip says the panel is a sheet over the map */
   .sheet::before,
-  .panel::before,
-  .key[data-open='true']::before {
+  .panel::before {
     position: absolute;
     top: 0.5rem;
     left: 50%;
@@ -920,28 +894,13 @@ button.loading {
     top: 0.9rem;
   }
 
-  .key[data-open='true'] {
-    z-index: 55;
-    max-height: 62svh;
-    padding: 1.4rem 0.9rem calc(0.9rem + env(safe-area-inset-bottom, 0px));
-  }
-
-  .key[data-open='true'] .keyToggle {
-    top: 1.3rem;
-  }
-
-  /* one sheet at a time: the details take the legend's place, and give it back on close */
-  .stage:has(.panel) .key[data-open='true'] {
-    display: none;
-  }
 }
 
 /* a tablet: the sheets are inset, centred, rather than edge to edge */
 @media (min-width: 40rem) and (max-width: 56rem) {
   .sheet,
   .mapActions .sheet,
-  .panel,
-  .key[data-open='true'] {
+  .panel {
     width: min(40rem, 100%);
     margin-inline: auto;
   }
@@ -949,8 +908,7 @@ button.loading {
 
 @media (prefers-reduced-motion: reduce) {
   .sheet,
-  .panel,
-  .key {
+  .panel {
     animation: none !important;
   }
 }
@@ -962,20 +920,15 @@ button.loading {
 
   .mapActions {
     right: 0.6rem;
-    bottom: 0.6rem;
+    bottom: calc(0.6rem + var(--atlas-band-height, 7rem) + 0.5rem);
   }
 
-  .zoom .level,
-  .keySummary {
-    display: none;
-  }
-
-  /* a phone: no detail level, so the fit button stands over Aa; touch-sized squares */
+  /* a phone: the zoom corner is a square of touch-sized buttons at the right edge, above the band */
   .zoom {
-    grid-template-columns: repeat(3, auto);
+    grid-template-columns: repeat(2, auto);
     grid-template-areas:
-      '. . stack'
-      'info help names';
+      'names stack'
+      'info help';
     gap: 0.3rem;
   }
 
@@ -984,27 +937,4 @@ button.loading {
     height: 2.75rem;
   }
 
-  .keyToggle {
-    min-height: 2.75rem;
-  }
-
-  .key[data-open='false'] {
-    width: auto;
-    padding: 0.6rem;
-    background: none;
-  }
-}
-
-@media (min-width: 56rem) {
-  /* clear of the dock above it */
-  .key {
-    max-height: calc(100% - 72px - 27rem);
-  }
-}
-
-/* Below 64rem the folded legend is only its name, so the time capsule beside it keeps its room. */
-@media (max-width: 64rem) {
-  .keySummary {
-    display: none;
-  }
 }
