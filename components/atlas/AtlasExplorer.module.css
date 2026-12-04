@@ -108,11 +108,11 @@ a.lockNote:hover {
   overflow: auto;
   box-sizing: border-box;
   padding: 1rem 1.1rem 1.1rem;
-  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
-  border-radius: 10px;
+  /* a design-system panel: solid surface, 1 px line, 6 px radius, no shadow */
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs, 6px);
   background: var(--surface);
   color: var(--text);
-  box-shadow: 0 10px 30px rgba(11, 18, 32, 0.12);
 }
 
 /* the ETF themes list scrolls inside its panel, under a fixed heading and search */
@@ -698,8 +698,8 @@ button.loading {
   max-height: 100%;
   overflow-y: auto;
   padding: calc(72px + 1.1rem) 1.2rem 1.3rem;
-  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
-  border-radius: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs, 6px);
   background: var(--surface);
   color: var(--text);
   font-size: 0.88rem;

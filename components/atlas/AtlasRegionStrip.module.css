@@ -104,7 +104,7 @@
 
 .count {
   color: var(--text-body, var(--text));
-  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 0.68rem;
   font-variant-numeric: tabular-nums;
 }

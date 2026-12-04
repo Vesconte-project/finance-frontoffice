@@ -997,7 +997,8 @@ function drawLabels(
 }
 
 function drawPills(context: CanvasRenderingContext2D, scene: Scene, pills: Pill[], placed: Rect[]) {
-  // Counts sit around the names, never on them; one with no room is left out.
+  // Counts sit around the names, never on them; one with no room is left out. A solid tag with a
+  // small radius, as the site draws its other values, never a translucent pill.
   const { palette } = scene
   context.font = `500 11px ${SANS}`
   context.textAlign = 'center'
@@ -1011,8 +1012,8 @@ function drawPills(context: CanvasRenderingContext2D, scene: Scene, pills: Pill[
       if (placed.some((other) => overlaps(other, rect))) continue
       placed.push(rect)
       context.beginPath()
-      context.roundRect(rect.x0, rect.y0, width, 20, 10)
-      context.fillStyle = rgba(palette.surface, strong ? 0.96 : 0.86)
+      context.roundRect(rect.x0, rect.y0, width, 20, 3)
+      context.fillStyle = rgba(palette.surface, 1)
       context.fill()
       context.strokeStyle = strong ? rgba(color ?? palette.accent, 0.65) : rgba(palette.muted, 0.22)
       context.lineWidth = 1
