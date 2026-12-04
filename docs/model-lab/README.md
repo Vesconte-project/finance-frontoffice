@@ -62,7 +62,16 @@ Start here before any Model Lab work, in any repo. The plan and research were wr
 
 ## Work in progress: do not duplicate
 
-None on 04/12, 14:30 UTC.
+Each line is a unit reserved on the founder's laptop station (04/12, from 14:45 UTC). A cloud agent must pick something else.
+
+| Unit | Scope | Repo |
+|---|---|---|
+| `eng346/b211-b212-luck-or-signal/r1` | B2.11 no-signal band per fold, pooled AUC/Brier; B2.12 prediction checks | finance-backend (frontoffice parser only if needed) |
+| `eng346/b46-b47-purge-calibration/r1` | B4.6 purge in sessions; B4.7 calibration on unseen predictions; pin and binding | finance-ml-lab, orchestrator, finance-infra |
+| `eng259/p5-b51-b52/r1` | B5.1 model and card read; B5.2 candidates, admin routes; platform V20 | finance-backend, finance-infra |
+| `eng259/r5-u7a-benchmarks/r1` | R5 unit 7a, four benchmark series in the bundle; flag off until installed | orchestrator, finance-infra, finance-backend |
+
+The UI pass (ENG-347) starts after these, from the founder's list.
 
 ## Next, in suggested order
 
