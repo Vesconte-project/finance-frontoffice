@@ -13,6 +13,8 @@ import SentenceBuilder from '@/components/model-lab/SentenceBuilder'
 import StockPicker from '@/components/model-lab/StockPicker'
 import { AllowanceBar, DuplicatesPanel, FindingList, FindingMark, FindingStatus, PriceBars, QuoteSkeleton, WhatRuns } from '@/components/model-lab/composer/TestQuote'
 import RunPreview from '@/components/model-lab/composer/RunPreview'
+import ModelSettings from '@/components/model-lab/composer/ModelSettings'
+import { hyperBlock, initialHyper, type HyperState, type SettingsCatalogue } from '@/lib/model-lab/settings'
 import ChecksSection, { type LevelQuotes } from '@/components/model-lab/composer/ChecksSection'
 import { HOLDOUT_OFFERED, RIGORS, parseCheckPolicy } from '@/lib/model-lab/check-policy'
 import { Section, Tag } from '@/components/model-lab/ui'
@@ -69,6 +71,8 @@ type ComposerProps = {
   /** Quotes and runs are Pro routes: on Free the composer shows what a run is and where it opens. */
   plan: Plan
   quota: Quota
+  /** B4.8: the platform's model settings catalogue; null (not served or unreadable) leaves the section and the draft's `hyper` out. */
+  settings?: SettingsCatalogue | null
 }
 
 type QuoteState = 'idle' | 'loading' | 'ready' | 'failed'
@@ -81,7 +85,7 @@ type QuoteState = 'idle' | 'loading' | 'ready' | 'failed'
  * (`lab.composer.*`): inline in the block it concerns, a dialog only right after
  * Run was refused.
  */
-export default function Composer({ initial, depth, isAdmin, plan, quota }: ComposerProps) {
+export default function Composer({ initial, depth, isAdmin, plan, quota, settings = null }: ComposerProps) {
   const router = useRouter()
   const [sentence, setSentence] = useState<ThesisSentence>(initial.sentence)
   const [assets, setAssets] = useState<string[]>([...initial.assets])
@@ -91,6 +95,9 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
   const [families, setFamilies] = useState<string[]>([...DEFAULT_FAMILIES])
   const [holdout, setHoldout] = useState<number | null>(null)
   const [register, setRegister] = useState(false)
+  // B4.8: only while the platform takes settings (`enabled`); off, the section is left out and nothing is sent.
+  const offered = settings !== null && settings.enabled && initial.reuse === null
+  const [hyper, setHyper] = useState<HyperState | null>(() => (offered ? initialHyper(settings) : null))
 
   const [quote, setQuote] = useState<Quote | null>(null)
   const [quoteState, setQuoteState] = useState<QuoteState>('idle')
@@ -140,8 +147,9 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
       thesisId: initial.mode === 'new' ? null : initial.thesisId,
       registerCandidate: isAdmin && depth === 'lab' && register,
       ...(HOLDOUT_OFFERED && holdout !== null ? { holdout: { months: holdout } } : {}),
+      ...(offered ? withHyper(hyperBlock(settings, hyper, values.model ?? [])) : {}),
     }),
-    [sentence, assets, rigor, values, families, reuse, initial.mode, initial.thesisId, isAdmin, depth, register, holdout]
+    [sentence, assets, rigor, values, families, reuse, initial.mode, initial.thesisId, isAdmin, depth, register, holdout, offered, settings, hyper]
   )
   const draftJson = JSON.stringify(draft)
   const levelsKey = `${quoteAttempt}:${JSON.stringify({ ...draft, rigor: null })}`
@@ -368,6 +376,9 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
                       onSeveral={(on) => setSeveralFor(p.id, on)}
                     />
                   ))}
+                  {layer === 'model' && offered && settings && hyper ? (
+                    <ModelSettings catalogue={settings} state={hyper} models={draft.values.model ?? []} onChange={setHyper} />
+                  ) : null}
                 </Section>
               )
             })
@@ -473,6 +484,10 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
       />
     </div>
   )
+}
+
+function withHyper(block: ReturnType<typeof hyperBlock>): Pick<Draft, 'hyper'> {
+  return block ? { hyper: block } : {}
 }
 
 /** A reused trained model: the thesis as it was, and which parts can still change. */

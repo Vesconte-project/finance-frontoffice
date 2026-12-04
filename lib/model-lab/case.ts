@@ -30,3 +30,12 @@ export function camelizeKeys<T = unknown>(value: unknown): T {
 export function snakeizeKeys(value: unknown): unknown {
   return convert(value, snake)
 }
+
+/**
+ * A request body for the platform: snake_case keys, except a draft's `hyper` block (B4.8),
+ * whose keys are the settings catalogue's own (`svm.C`, `gbm.max_depth`) and go as they are.
+ */
+export function platformBody(value: Record<string, unknown>): Record<string, unknown> {
+  const { hyper, ...rest } = value
+  return { ...(snakeizeKeys(rest) as Record<string, unknown>), ...(hyper !== undefined ? { hyper } : {}) }
+}
