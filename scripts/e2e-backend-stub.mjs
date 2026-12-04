@@ -471,6 +471,13 @@ function handleAtlas(request, response, url, path, { tier, signedIn, refuse, pro
   const atlasCompany = path.match(/^\/v1\/atlas\/companies\/([^/]+)$/)
   if (atlasCompany) {
     const symbol = decodeURIComponent(atlasCompany[1]).toUpperCase()
+    // FXLIMIT: a company read over the reader's budget, a 429 that frees up in three hours.
+    if (symbol === 'FXLIMIT') {
+      const body = JSON.stringify({ detail: 'market_limit_reached' })
+      response.writeHead(429, { 'content-type': 'application/json', 'cache-control': 'no-store', 'retry-after': '10800', 'content-length': Buffer.byteLength(body) })
+      response.end(body)
+      return
+    }
     if (tier !== 'pro' && lens === 'total') return refuse(signedIn ? 'pro_required' : 'sign_in_required')
     const { status, body } = tier === 'pro' ? proCompanyFixture(symbol, lens) : atlasCompanyFixture(symbol, signedIn)
     return send(response, status, body)

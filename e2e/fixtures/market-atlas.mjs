@@ -6,9 +6,10 @@
  * screenshot or a stray log line is instantly recognisable as test-only.
  *
  * The shapes follow the backend's /v1/atlas* routes (read by lib/atlas-model.ts)
- * in their two live forms: signed out (rule 7: circles, schematic positions,
- * size steps, tie counts, at most four leaders) and free (the real map of the
- * newest week). Values are fixed rather than random so the browser suite is
+ * in their two live forms: signed out (rule 7, ENG-232: true centres, one
+ * coarsened outline per zone, companies of levels 0-1 placed inside it by size
+ * rank only, the rest as banded fog cells, tie counts, four leaders) and free
+ * (the real map of the newest week). Values are fixed rather than random so the browser suite is
  * deterministic run to run.
  */
 
@@ -70,6 +71,64 @@ export function ring(zone) {
   })
 }
 
+// ------------------------------------------------------------ the signed-out projection
+// Ported from finance-backend app/atlas_weekly.py (zone_step, fog_cells, fog_band): a zone's lattice
+// step is 2.5 spreads rounded up to a power of two; hidden companies are counted per cell, a cell with
+// fewer than three joins its nearest, at most twelve cells, and only the band leaves.
+const PUBLIC_LATTICE = 2.5
+const FOG_MIN = 3
+const FOG_CELLS = 12
+const FOG_BANDS = [[3, 5], [6, 10], [11, 20], [21, null]]
+
+export function zoneStep(spread) {
+  return 2 ** Math.ceil(Math.log2(PUBLIC_LATTICE * (spread > 0 ? spread : 1)))
+}
+
+export function fogCells(points, step) {
+  const counts = new Map()
+  for (const [x, y] of points) {
+    const key = `${Math.floor(x / step)},${Math.floor(y / step)}`
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  const cell = (key) => key.split(',').map(Number)
+  const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
+  while (counts.size && (Math.min(...counts.values()) < FOG_MIN || counts.size > FOG_CELLS)) {
+    if (counts.size === 1) {
+      counts.clear()
+      break
+    }
+    const small = [...counts.keys()].sort((a, b) => counts.get(a) - counts.get(b) || order(a, b))[0]
+    const [sx, sy] = cell(small)
+    const target = [...counts.keys()].filter((key) => key !== small)
+      .sort((a, b) => Math.hypot(cell(a)[0] - sx, cell(a)[1] - sy) - Math.hypot(cell(b)[0] - sx, cell(b)[1] - sy) || counts.get(b) - counts.get(a) || order(a, b))[0]
+    counts.set(target, counts.get(target) + counts.get(small))
+    counts.delete(small)
+  }
+  return [...counts.entries()].sort(([a], [b]) => order(a, b)).map(([key, count]) => {
+    const [cx, cy] = cell(key)
+    const [countMin, countMax] = FOG_BANDS.find(([low, high]) => count >= low && (high === null || count <= high))
+    return { x: Number(((cx + 0.5) * step).toFixed(3)), y: Number(((cy + 0.5) * step).toFixed(3)), countMin, countMax }
+  })
+}
+
+/**
+ * One zone as a signed-out reader gets it. The outline is the signed-in ring snapped to a lattice; the
+ * backend snaps to half a cell, which would square off these small fixture zones, so this one is finer.
+ */
+export function signedOutZone(zone, { memberCount, leaders, hidden }) {
+  const members = MEMBERS.filter((member) => member.zoneId === zone.zoneId)
+  const spread = [...members.map((member) => Math.hypot(member.x - zone.x, member.y - zone.y))].sort((a, b) => a - b)[Math.floor(members.length / 2)] || 1
+  const step = zoneStep(spread)
+  const fine = 0.25
+  return {
+    zoneId: zone.zoneId, label: zone.label, labelSource: 'industry', memberCount, x: zone.x, y: zone.y,
+    contour: { type: 'rings', rings: [ring(zone).map(([x, y]) => [Math.round(x / fine) * fine, Math.round(y / fine) * fine])] },
+    leaders,
+    cell: step,
+    fog: fogCells(hidden, step),
+  }
+}
+
 function inBox(member, bbox) {
   if (!bbox) return true
   const [x0, y0, x1, y1] = bbox
@@ -78,17 +137,21 @@ function inBox(member, bbox) {
 
 export function atlasOverviewFixture({ signedIn, level, bbox }) {
   if (!signedIn) {
-    // The signed-out projection: levels 0-1 only, placed by zone and rank, circles and tie counts.
+    // The signed-out projection: levels 0-1 only, placed by zone and rank, outlines, fog and tie counts.
     return {
       asOf: AS_OF,
       companyCount: MEMBERS.length,
       zoneCount: ZONES.length,
       access: SIGNED_OUT,
       level,
-      zones: ZONES.map((zone) => ({
-        zoneId: zone.zoneId, label: zone.label, labelSource: 'industry', memberCount: 6, x: zone.x, y: zone.y,
-        contour: { type: 'circle', x: zone.x, y: zone.y, radius: 1.3 },
-      })),
+      zones: ZONES.map((zone) => {
+        const members = MEMBERS.filter((member) => member.zoneId === zone.zoneId)
+        return signedOutZone(zone, {
+          memberCount: members.length,
+          leaders: members.filter((member) => member.level <= 1).slice(0, 4).map((member) => member.symbol),
+          hidden: members.filter((member) => member.level > 1).map((member) => [member.x, member.y]),
+        })
+      }),
       nodes: MEMBERS.filter((member) => member.level <= Math.min(level, 1)).map((member, rank) => ({
         symbol: member.symbol, name: member.name, zoneId: member.zoneId,
         x: Number((member.x * 0.6 + ZONES.find((zone) => zone.zoneId === member.zoneId).x * 0.4).toFixed(3)),

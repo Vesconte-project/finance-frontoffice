@@ -411,3 +411,22 @@ for (const width of [320, 1440]) {
     await expect(trigger).toBeFocused()
   })
 }
+
+test('back from sign-up with a company in the address, the atlas opens it where it really sits, once', async ({ page }) => {
+  const errors = watchConsole(page)
+  // reduced motion: the reveal is skipped and the result shown
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const area = page.waitForRequest((request) => /\/api\/atlas\?level=2&bbox=/.test(request.url()), { timeout: 60_000 })
+  // FXA3 is a level-2 company: the map flies to its true place and loads the companies there
+  await page.goto('/markets/network?c=FXA3')
+  const panel = page.getByRole('complementary', { name: 'Details' })
+  await expect(panel.getByRole('heading', { name: /Fixture Alpha Holding 3/ })).toBeVisible({ timeout: 30_000 })
+  await area
+  // signed in, its whole panel: every tie, nothing locked
+  await expect(panel.getByRole('heading', { name: 'Strongest relationships' })).toBeVisible()
+  await expect(panel.getByText(/locked/)).toHaveCount(0)
+  // the view leaves the address, so a reload does not reveal it again
+  await expect(page).toHaveURL(/\/markets\/network$/)
+  expect(errors).toEqual([])
+})

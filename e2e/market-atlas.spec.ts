@@ -4,6 +4,26 @@ import { expect, test, type Page } from '@playwright/test'
 // The free and Pro specs run against the same stub started with E2E_STUB_SIGNED_IN=1 or E2E_STUB_TIER=pro.
 test.skip(Boolean(process.env.E2E_STUB_SIGNED_IN || process.env.E2E_STUB_TIER), 'the fixture backend answers as a signed-in reader')
 
+/** Every atlas read the browser makes, to hold the signed-out map to what it may ask for. */
+function watchAtlasReads(page: Page): string[] {
+  const reads: string[] = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (url.pathname.startsWith('/api/atlas')) reads.push(`${url.pathname}${url.search}`)
+  })
+  return reads
+}
+
+/** Nothing locked is asked for signed out: no level past 1, no area, no region read (its panel is the map's). */
+function expectNothingLockedRead(reads: string[]) {
+  for (const read of reads) {
+    const url = new URL(read, 'http://localhost')
+    expect(Number(url.searchParams.get('level') ?? 0), read).toBeLessThanOrEqual(1)
+    expect(url.searchParams.has('bbox'), read).toBe(false)
+    expect(url.pathname.startsWith('/api/atlas/zones/'), read).toBe(false)
+  }
+}
+
 function watchConsole(page: Page): string[] {
   const errors: string[] = []
   page.on('console', (message) => {
@@ -14,15 +34,15 @@ function watchConsole(page: Page): string[] {
 }
 
 for (const width of [375, 1440]) {
-  test(`the signed-out atlas draws the sketch and invites an account at ${width}px`, async ({ page }) => {
+  test(`the signed-out atlas draws the real map, with no explanation, at ${width}px`, async ({ page }) => {
     const errors = watchConsole(page)
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/markets/network')
     const map = page.getByRole('application', { name: /Relationship atlas/ })
     // The first visit compiles the route under `next dev`.
     await expect(map).toBeVisible({ timeout: 30_000 })
-    await expect(page.getByText('You are seeing a sketch')).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Create a free account' }).first()).toHaveAttribute('href', /^\/sign-up\?redirect_url=/)
+    // No paragraph explains the map: it is the real one, its depth withheld.
+    await expect(page.getByText(/sketch/i)).toHaveCount(0)
     // The time bar, and the movement it tracks, are Pro: locked, and a press says what unlocks them.
     await page.getByRole('button', { name: 'Earlier weeks: Pro' }).click()
     const upsell = page.getByRole('dialog', { name: 'A year of history with Pro' })
@@ -68,16 +88,20 @@ test('the list path opens a region and a company by keyboard, with the signed-ou
   await expect(panel.getByRole('heading', { name: 'Fixture Alpha' })).toBeVisible({ timeout: 30_000 })
   await expect(first).toHaveAttribute('aria-pressed', 'true')
   await expect(panel.getByText('Largest companies')).toBeVisible()
-  await expect(panel.getByRole('link', { name: /See every company in this region/ })).toBeVisible()
+  // the invite is the catalog's PromptPanel, and a sign-up comes back to this region
+  await expect(panel.getByRole('heading', { name: 'See every company here' })).toBeVisible()
+  await expect(panel.getByRole('link', { name: 'Create account' })).toHaveAttribute('href', `/sign-up?redirect_url=${encodeURIComponent('/markets/network?z=fx-zone-alpha')}`)
   // its largest companies link to their pages; the site search selects one on the map
   await expect(panel.getByRole('link', { name: /FXA1/ }).first()).toBeVisible()
   const search = page.getByRole('combobox', { name: 'Search tickers or companies' }).first()
   await search.fill('fxa1')
   await page.getByRole('option', { name: /FXA1/ }).first().click()
   await expect(panel.getByRole('heading', { name: /Fixture Alpha Holding 1/ })).toBeVisible({ timeout: 30_000 })
-  await expect(panel.getByText('Largest companies in this region')).toBeVisible()
-  // No ties signed out: the panel never lists what a company moves with.
-  await expect(panel.getByText('Moves most with')).toHaveCount(0)
+  // Signed out a company gives its region, how its ties split and its five strongest ties; the rest are locked.
+  await expect(panel.getByText(/FXA1\s+is in\s+FIXTURE ALPHA/)).toBeVisible()
+  await expect(panel.getByText('Where its ties land')).toBeVisible()
+  await expect(panel.getByText('+10 locked')).toBeVisible()
+  await expect(panel.getByRole('heading', { name: 'See where FXA1 sits' })).toBeVisible()
   // Escape on the map closes the details.
   await page.getByRole('application', { name: /Relationship atlas/ }).focus()
   await page.keyboard.press('Escape')
@@ -145,11 +169,84 @@ test('the local atlas routes keep the backend answers: one company signed out, r
   expect(small.status()).toBe(200)
   const panel = await small.json()
   expect(panel.neighbours.length).toBeLessThanOrEqual(5)
-  expect(panel.x).toBeUndefined()
+  expect([panel.x ?? null, panel.y ?? null, panel.level ?? null]).toEqual([null, null, null])
   const unknown = await request.get('/api/atlas/companies/ZZZZ')
   expect(unknown.status()).toBe(404)
   expect((await request.get('/api/atlas?level=3')).status()).toBe(403)
   expect((await request.get('/api/atlas?level=1&bbox=0,0,1,1')).status()).toBe(403)
   expect((await request.get('/api/atlas?level=x')).status()).toBe(400)
+  // a spent budget keeps its wait through the local route
+  const limited = await request.get('/api/atlas/companies/FXLIMIT')
+  expect(limited.status()).toBe(429)
+  expect(limited.headers()['retry-after']).toBe('10800')
   expect((await request.get('/api/atlas/companies/..%2Fadmin')).status()).toBe(400)
+})
+
+test('zooming past level 1 signed out shows the fog: banded counts, a quiet invite, and nothing deeper is read', async ({ page }) => {
+  const errors = watchConsole(page)
+  const reads = watchAtlasReads(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/markets/network')
+  const map = page.getByRole('application', { name: /Relationship atlas/ })
+  await expect(map).toBeVisible({ timeout: 30_000 })
+  const invite = page.locator('[data-atlas-fog-invite]')
+  await expect(invite).toHaveCount(0)
+  // centre the map on a region (its panel opens; close it), then zoom in from the middle
+  await page.getByRole('toolbar', { name: /^Regions, sized by/ }).getByRole('button', { name: /^Fixture Alpha,/ }).press('Enter')
+  await expect(page.getByRole('complementary', { name: 'Details' }).getByRole('heading', { name: 'Fixture Alpha' })).toBeVisible({ timeout: 30_000 })
+  await page.getByRole('button', { name: 'Close details' }).click()
+  for (let step = 0; step < 4; step += 1) await page.getByRole('button', { name: 'Zoom in' }).click()
+  await expect(invite.getByRole('heading', { name: 'See every company' })).toBeVisible()
+  await expect(invite.getByRole('link', { name: 'Create account' })).toHaveAttribute('href', /^\/sign-up\?redirect_url=%2Fmarkets%2Fnetwork%3Fz%3Dfx-zone-alpha$/)
+  // pointing into the fog gives its band, never a company
+  const box = await map.boundingBox()
+  if (!box) throw new Error('the map has no box')
+  await page.mouse.move(box.x + box.width / 2 + 6, box.y + box.height / 2 + 6)
+  await expect(page.getByRole('status').filter({ hasText: '3–5 companies here' })).toBeVisible()
+  // the invite can be put away for the visit
+  await invite.getByRole('button', { name: 'Hide' }).click()
+  await expect(invite).toHaveCount(0)
+  if (process.env.PLAYWRIGHT_CAPTURE) await page.screenshot({ path: 'test-results/market-atlas-fog-1440.png' })
+  expectNothingLockedRead(reads)
+  expect(errors).toEqual([])
+})
+
+test('a searched company off the signed-out map answers with its region, its split and its locked ties', async ({ page }) => {
+  const errors = watchConsole(page)
+  const reads = watchAtlasReads(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/markets/network')
+  await expect(page.getByRole('application', { name: /Relationship atlas/ })).toBeVisible({ timeout: 30_000 })
+  // FXA3 is a level-2 company: not on the signed-out map
+  const search = page.getByRole('combobox', { name: 'Search tickers or companies' }).first()
+  await search.fill('fxa3')
+  await page.getByRole('option', { name: /FXA3/ }).first().click()
+  const panel = page.getByRole('complementary', { name: 'Details' })
+  await expect(panel.getByRole('heading', { name: /Fixture Alpha Holding 3/ })).toBeVisible({ timeout: 30_000 })
+  await expect(panel.getByText(/FXA3\s+is in\s+FIXTURE ALPHA/)).toBeVisible()
+  await expect(panel.getByRole('img', { name: /FXA3 at the centre/ })).toBeVisible()
+  await expect(panel.getByText('+10 locked')).toBeVisible()
+  await expect(panel.getByRole('link', { name: 'Create account' })).toHaveAttribute('href', `/sign-up?redirect_url=${encodeURIComponent('/markets/network?c=FXA3')}`)
+  if (process.env.PLAYWRIGHT_CAPTURE) await page.screenshot({ path: 'test-results/market-atlas-search-1440.png' })
+  // the company panel is the one read for it; nothing locked is asked for
+  expect(reads.some((read) => read.startsWith('/api/atlas/companies/FXA3'))).toBe(true)
+  expectNothingLockedRead(reads)
+  expect(errors).toEqual([])
+})
+
+test('over the browsing limit, the panel invites an account and says when more opens', async ({ page }) => {
+  const errors = watchConsole(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  // a view carried back from a link opens the company; FXLIMIT answers 429 with three hours to wait
+  await page.goto('/markets/network?c=FXLIMIT')
+  const panel = page.getByRole('complementary', { name: 'Details' })
+  await expect(panel.getByRole('heading', { name: 'Keep exploring with an account' })).toBeVisible({ timeout: 30_000 })
+  await expect(panel.getByText('More companies open in about 3 hours without an account.')).toBeVisible()
+  await expect(panel.getByRole('link', { name: 'Create account' })).toHaveAttribute('href', `/sign-up?redirect_url=${encodeURIComponent('/markets/network?c=FXLIMIT')}`)
+  await expect(panel.getByRole('button', { name: 'Try again' })).toHaveCount(0)
+  // the view leaves the address once read
+  await expect(page).toHaveURL(/\/markets\/network$/)
+  if (process.env.PLAYWRIGHT_CAPTURE) await page.screenshot({ path: 'test-results/market-atlas-limited-1440.png' })
+  // the browser's 429 for the panel is the limit itself, not an error of the page
+  expect(errors.filter((error) => !/429/.test(error))).toEqual([])
 })
