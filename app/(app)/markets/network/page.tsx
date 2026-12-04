@@ -1,7 +1,8 @@
 import type { Metadata } from 'next'
 import AtlasExplorer from '@/components/atlas/AtlasExplorer'
-import EmptyState from '@/components/ui/EmptyState'
+import WeeklyRankingWayOut from '@/components/picks/WeeklyRankingWayOut'
 import RetryButton from '@/components/ui/RetryButton'
+import StatePrompt from '@/components/ui/StatePrompt'
 import { getAtlasOverview } from '@/lib/atlas'
 
 export const metadata: Metadata = {
@@ -18,22 +19,20 @@ const FIRST_LEVEL = 1
 export default async function MarketAtlasPage() {
   const result = await getAtlasOverview(FIRST_LEVEL)
 
-  if (result.status === 'ok') return <AtlasExplorer initial={result.data} />
+  if (result.status === 'ok') {
+    return (
+      <>
+        {/* The map is the page; its name is for assistive technology and the compact header. */}
+        <h1 className="sr-only">Market atlas</h1>
+        <AtlasExplorer initial={result.data} />
+      </>
+    )
+  }
 
-  return (
-    <div className="container-lg py-16">
-      {result.status === 'not_found' ? (
-        <EmptyState
-          title="The first weekly atlas is being built"
-          description="The map appears here once its first week has been computed."
-        />
-      ) : (
-        <EmptyState
-          title="The market atlas is temporarily unavailable"
-          description="The latest weekly map could not be loaded."
-          action={<RetryButton>Retry</RetryButton>}
-        />
-      )}
-    </div>
+  // Before the first week the route has nothing to show; any other refusal is a failed read.
+  return result.status === 'not_found' ? (
+    <StatePrompt id="atlas.unpublished" actions={(copy) => <WeeklyRankingWayOut copy={copy} analyticsId="atlas_way_out" />} />
+  ) : (
+    <StatePrompt id="atlas.failed" actions={(copy) => <RetryButton variant="primary">{copy.primary}</RetryButton>} />
   )
 }
