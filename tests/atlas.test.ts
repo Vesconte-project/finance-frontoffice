@@ -658,3 +658,42 @@ test('a signed-out browser may read the base overview and one company panel, and
     '/api/atlas/companies/not a ticker!',
   ]) assert.throws(() => assertSignedOutReads(['/api/atlas?level=1', read]), /signed out read/, read)
 })
+
+test('signed out, the parser drops whatever only a signed-in reader receives, even when the answer carries it', () => {
+  const leaky = {
+    asOf: '2026-10-16', access: signedOutAccess, level: 1,
+    zones: [{
+      zoneId: 'a', label: 'A', memberCount: 9, contour: { type: 'rings', coverage: 0.8, rings: [[[0, 0], [2, 0], [2, 2], [0, 2]]] },
+      contourByValue: { type: 'rings', coverage: 0.8, rings: [[[0, 0], [3, 0], [3, 3], [0, 3]]] },
+      labelSupport: 0.6, dominantSector: 'Tech', totalMarketCap: 5e11, cohesion: 0.4, fidelity: 0.8,
+    }, { zoneId: 'b', label: 'B', memberCount: 4, contour: { type: 'rings', coverage: 0.8, rings: [[[5, 0], [6, 0], [6, 1], [5, 1]]] } }],
+    bundles: [{ zoneA: 'a', zoneB: 'b', tieCount: 3, meanCorrelation: 0.31, ties: [{ source: 'X', target: 'Y', correlation: 0.4 }] }],
+    marketCorrelation: { value: 0.07, comparedWithLastYear: 'usual', weeksCompared: 52 },
+    reachMax: 0.9,
+  }
+  const overview = parseOverview(leaky)
+  assert.ok(overview)
+  const [zone] = overview.zones
+  assert.deepEqual([zone.contourByValue, zone.labelSupport, zone.dominantSector, zone.totalMarketCap, zone.cohesion, zone.fidelity], [null, null, null, null, null, null])
+  assert.deepEqual(overview.bundles.map((bundle) => [bundle.tieCount, bundle.ties.length, bundle.meanCorrelation]), [[3, 0, null]])
+  assert.equal(overview.marketCorrelation, null)
+  assert.equal(overview.reachMax, null)
+  // positive control: the same answer for a free reader keeps them
+  const free = parseOverview({ ...leaky, access: freeAccess })
+  assert.equal(free?.zones[0].cohesion, 0.4)
+  assert.equal(free?.bundles[0].meanCorrelation, 0.31)
+  assert.equal(free?.reachMax, 0.9)
+
+  const panel = {
+    asOf: '2026-10-16', symbol: 'FXA3', zoneId: 'a', marketCap: 1.2e11, fidelity: 0.7, reach: 0.4, volatility20d: 0.3,
+    themes: [{ themeId: 'fx-ai', label: 'AI' }],
+    neighbours: [{ symbol: 'FXA1', zoneId: 'a', correlation: 0.62, total: 0.7, trend: 'stronger', changePercent: 4 }],
+  }
+  const out = parseCompanyPanel({ ...panel, access: signedOutAccess })
+  assert.ok(out)
+  assert.deepEqual([out.marketCap, out.fidelity, out.reach, out.volatility20d, out.themes], [null, null, null, null, []])
+  // the strongest ties stay as the backend sends them, without what is signed-in only
+  assert.deepEqual(out.neighbours, [{ symbol: 'FXA1', name: null, zoneId: 'a', correlation: 0.62, total: null, trend: null, changePercent: 4 }])
+  const kept = parseCompanyPanel({ ...panel, access: freeAccess })
+  assert.deepEqual([kept?.marketCap, kept?.neighbours[0].total, kept?.neighbours[0].trend, kept?.themes.length], [1.2e11, 0.7, 'stronger', 1])
+})

@@ -306,7 +306,10 @@ export function contourAnchor(contour: AtlasContour | null): AtlasPoint | null {
   return [sum[0] / ring.length, sum[1] / ring.length]
 }
 
-function parseZone(value: unknown): AtlasZone | null {
+/** What a signed-in reader alone receives about a region: signed out it is never kept, whatever arrives. */
+const SIGNED_IN_ZONE_FACTS = { contourByValue: null, labelSupport: null, dominantSector: null, totalMarketCap: null, cohesion: null, fidelity: null } as const
+
+function parseZone(value: unknown, signedOut = false): AtlasZone | null {
   const raw = record(value)
   const zoneId = text(raw?.zoneId)
   if (!raw || !zoneId) return null
@@ -326,6 +329,8 @@ function parseZone(value: unknown): AtlasZone | null {
     leaders: leaderRefs(raw.leaders),
     ...zoneFacts(raw),
     density: parseDensity(raw.density),
+    // defence in depth: a signed-out answer that carried signed-in facts is read as if it had not
+    ...(signedOut ? SIGNED_IN_ZONE_FACTS : {}),
   }
 }
 
@@ -504,7 +509,8 @@ export function parseOverview(value: unknown): AtlasOverview | null {
   const access = parseAccess(raw?.access)
   const asOf = text(raw?.asOf)
   if (!raw || !access || !asOf) return null
-  const zones = list(raw.zones).map(parseZone).filter((zone): zone is AtlasZone => zone !== null)
+  const signedOut = access.tier === 'signedOut'
+  const zones = list(raw.zones).map((zone) => parseZone(zone, signedOut)).filter((zone): zone is AtlasZone => zone !== null)
   const zoneIds = new Set(zones.map((zone) => zone.zoneId))
   // Signed out no company has a place (FV-31): whatever arrives as nodes is not drawn.
   const nodes = access.tier === 'signedOut' ? [] : parseNodes(list(raw.nodes)).filter((node) => zoneIds.has(node.zoneId))
@@ -535,14 +541,15 @@ export function parseOverview(value: unknown): AtlasOverview | null {
           zoneB,
           tieCount: whole(bundle.tieCount),
           structural: bundle.structural === true,
-          ties: list(bundle.ties).map(parseTie).filter((tie): tie is AtlasTie => tie !== null),
-          meanCorrelation: correlation(bundle.meanCorrelation),
+          // signed out a bundle is its count alone
+          ties: signedOut ? [] : list(bundle.ties).map(parseTie).filter((tie): tie is AtlasTie => tie !== null),
+          meanCorrelation: signedOut ? null : correlation(bundle.meanCorrelation),
         }
       })
       .filter((bundle): bundle is AtlasBundle => bundle !== null && bundle.tieCount > 0),
-    marketCorrelation: parseMarketCorrelation(raw.marketCorrelation),
+    marketCorrelation: signedOut ? null : parseMarketCorrelation(raw.marketCorrelation),
     lens: parseLens(raw.lens),
-    reachMax: positive(raw.reachMax),
+    reachMax: signedOut ? null : positive(raw.reachMax),
   }
 }
 
@@ -563,13 +570,15 @@ export function parseCompanyPanel(value: unknown): AtlasCompanyPanel | null {
   const zoneId = text(raw?.zoneId)
   const asOf = text(raw?.asOf)
   if (!raw || !access || !symbol || !zoneId || !asOf) return null
+  const signedOut = access.tier === 'signedOut'
   const neighbours = list(raw.neighbours)
     .map((entry) => {
       const ref = parseRef(entry)
       const item = record(entry)
       const value = finite(item?.correlation)
       const trend: AtlasTrend | null = item?.trend === 'stronger' || item?.trend === 'weaker' ? item.trend : null
-      return ref && value !== null ? { ...ref, zoneId: text(item?.zoneId), correlation: value, total: correlation(item?.total), trend, changePercent: finite(item?.changePercent) } : null
+      // signed out a tie is as served (its daily move too, ENG-272), less the total and the trend
+      return ref && value !== null ? { ...ref, zoneId: text(item?.zoneId), correlation: value, total: signedOut ? null : correlation(item?.total), trend: signedOut ? null : trend, changePercent: finite(item?.changePercent) } : null
     })
     .filter((item): item is AtlasNeighbour => item !== null)
   const count = finite(raw.neighbourCount)
@@ -594,13 +603,14 @@ export function parseCompanyPanel(value: unknown): AtlasCompanyPanel | null {
       .filter((item): item is AtlasMembership => item !== null),
     neighbours,
     neighbourCount: count !== null && Number.isInteger(count) && count >= neighbours.length ? count : neighbours.length,
-    marketCap: finite(raw.marketCap),
-    themes: parseThemeRefs(raw.themes),
-    fidelity: share01(raw.fidelity),
+    // what only a signed-in reader receives is never kept signed out, whatever arrives
+    marketCap: signedOut ? null : finite(raw.marketCap),
+    themes: signedOut ? [] : parseThemeRefs(raw.themes),
+    fidelity: signedOut ? null : share01(raw.fidelity),
     lens: parseLens(raw.lens),
     loner: raw.loner === true,
-    reach: finite(raw.reach),
-    volatility20d: positive(raw.volatility20d),
+    reach: signedOut ? null : finite(raw.reach),
+    volatility20d: signedOut ? null : positive(raw.volatility20d),
     // Signed out a panel never carries a place, not even as null: the keys are left out (ENG-232).
     ...(access.tier === 'signedOut' ? {} : {
       x: finite(raw.x),
