@@ -235,6 +235,7 @@ export default function AtlasRegionStrip({ strip, hues, dark, selectedZone, mapZ
       <div
         ref={barRef}
         className={styles.bar}
+        data-atlas-strip-bar=""
         role="toolbar"
         aria-label={`Regions, sized by ${STRIP_MEASURE_NAME[strip.by]}`}
         onPointerDown={onPointerDown}

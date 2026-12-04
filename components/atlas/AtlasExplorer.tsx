@@ -27,6 +27,7 @@ import {
   atlasBounds,
   ballRadius,
   buildSheet,
+  zoneWells,
   covers,
   fitCamera,
   groundAt,
@@ -242,10 +243,10 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
   const zonesById = useMemo(() => new Map(atlas.zones.map((zone) => [zone.zoneId, zone])), [atlas.zones])
   const labelOf = useCallback((zoneId: string, fallback: string | null = null) => zonesById.get(zoneId)?.label ?? fallback ?? zoneId, [zonesById])
   const bounds = useMemo(() => atlasBounds(atlas), [atlas])
-  // The ground's wells come from the first answer and stay put while deeper levels load.
-  const sheet = useMemo(() => buildSheet(atlas.nodes, bounds), [atlas.nodes, bounds])
-  // Signed out the map has no wells but keeps the same tilt, so both readers see one map (FV-31).
-  const pitch = sheet || !signedIn ? RELIEF_PITCH : 0
+  // The ground sinks under the regions, from their outlines and counts: the same in every tier, so every
+  // reader sees one map, its outlines, names and strands in the same places (FV-31).
+  const sheet = useMemo(() => buildSheet(zoneWells(atlas.zones), bounds), [atlas.zones, bounds])
+  const pitch = RELIEF_PITCH
   const maxLevel = signedIn ? access.maxLevel : Math.min(access.maxLevel, initial.level)
   const level = levelForZoom(zoom, maxLevel)
   // Signed out, zooming loads nothing: the regions' density is already on the map, at every zoom.
@@ -620,7 +621,14 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
       const edge = (selector: string) => [...frame.querySelectorAll<HTMLElement>(selector)].map((element) => element.getBoundingClientRect())
       const top = Math.max(72, ...edge('[data-atlas-controls]').map((box) => box.bottom - rect.top)) + 10
       frame.style.setProperty('--atlas-controls-bottom', `${top}px`)
-      const bottom = Math.max(44, ...edge('[data-atlas-bottom]').map((box) => rect.bottom - box.top + 8))
+      // The fit's floor is the strip's bar and the time bar, never the lines a tier adds over the strip (its key,
+      // Most connected, Size by), so every tier fits the map the same and its regions land in the same place (FV-31).
+      const bar = edge('[data-atlas-strip-bar]')[0]
+      const time = edge('[data-atlas-bottom]')[0]
+      const READING_LINE = 26
+      const bottom = bar
+        ? Math.max(44, rect.bottom - bar.top + READING_LINE + (time && time.bottom <= bar.top + 1 ? time.height + 8 : 0) + 8)
+        : Math.max(44, ...edge('[data-atlas-bottom]').map((box) => rect.bottom - box.top + 8))
       // On short phones the floating controls may overlay the map; keep the map readable.
       const fitBottom = rect.width < 640 ? Math.min(bottom, Math.max(44, rect.height - top - 180)) : bottom
       const right = 16

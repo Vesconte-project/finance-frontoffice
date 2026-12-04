@@ -39,7 +39,7 @@ export type AtlasZone = {
   zoneId: string
   label: string
   memberCount: number
-  /** Where the label sits: the given centre, or the middle of the largest ring. */
+  /** Where the name sits, the same in every tier: the middle of the outline's largest ring; null without an outline. */
   x: number | null
   y: number | null
   contour: AtlasContour | null
@@ -298,7 +298,7 @@ export function ringArea(ring: AtlasPoint[]): number {
   return area / 2
 }
 
-/** Where a zone's label goes: its given centre, or the centroid of its largest ring. */
+/** Where a zone's name goes: the middle of its largest ring. */
 export function contourAnchor(contour: AtlasContour | null): AtlasPoint | null {
   if (!contour) return null
   const ring = [...contour.rings].sort((a, b) => Math.abs(ringArea(b)) - Math.abs(ringArea(a)))[0]
@@ -311,9 +311,10 @@ function parseZone(value: unknown): AtlasZone | null {
   const zoneId = text(raw?.zoneId)
   if (!raw || !zoneId) return null
   const contour = parseContour(raw.contour)
-  const x = finite(raw.x)
-  const y = finite(raw.y)
-  const anchor = x !== null && y !== null ? ([x, y] as AtlasPoint) : contourAnchor(contour)
+  // One anchor for every tier: the middle of the outline's largest ring, which signed-out and signed-in readers
+  // both receive. A centre the backend sends is not used, so a name never moves between tiers (FV-31);
+  // a region with no outline has no anchor in any tier.
+  const anchor = contourAnchor(contour)
   return {
     zoneId,
     label: text(raw.label) ?? 'Unlabelled',

@@ -14,6 +14,7 @@ import {
   parseOverview,
   parseZonePanel,
   sizeSteps,
+  type AtlasPoint,
 } from '../lib/atlas-model'
 import { DENSITY_INVITE_ZOOM, atlasAuthHref, atlasViewPath, densityAt, densityBands, densityLabelAt, densityLevels, densityShade, densityText, ghostStrands, readAtlasView, regionEdge, signedOutZonePanel, squaresInView, withoutAtlasView } from '../lib/atlas-signed-out'
 import {
@@ -22,6 +23,8 @@ import {
   atlasBounds,
   ballRadius,
   buildSheet,
+  regionScreenGeometry,
+  zoneWells,
   bundleStrands,
   correlationSentence,
   findOnMap,
@@ -350,19 +353,23 @@ test('the map fits in the space the controls leave free', () => {
   assert.ok(Math.abs((top + bottom) / 2 - (150 + (600 - 222) / 2)) < 1e-6)
 })
 
-test('the ground sinks under the deepest wells, and stays flat without any', () => {
-  const node = (symbol: string, x: number, y: number, well: number | null) =>
-    ({ symbol, name: null, zoneId: 'z', x, y, level: 0, size: 0, bulk: 0.06, reach: null, well, loner: false, memberships: [], fidelity: null, themes: [], marketCap: null })
+test('the ground sinks under the regions, from their outlines and counts alone, and stays flat without any', () => {
+  const square = (cx: number, cy: number, r: number): AtlasPoint[] => [[cx - r, cy - r], [cx + r, cy - r], [cx + r, cy + r], [cx - r, cy + r]]
+  const region = (zoneId: string, memberCount: number, rings: AtlasPoint[][] | null) =>
+    ({ zoneId, label: zoneId, memberCount, x: null, y: null, contour: rings ? { type: 'rings' as const, coverage: 0.8, rings } : null, contourByValue: null, leaders: [], labelSource: null, labelSupport: null, dominantSector: null, totalMarketCap: null, cohesion: null, fidelity: null, density: [] })
   const bounds = { x0: -10, y0: -10, x1: 10, y1: 10 }
-  assert.equal(buildSheet([node('A', 0, 0, null)], bounds), null)
+  assert.equal(buildSheet(zoneWells([region('none', 5, null)]), bounds), null)
   assert.equal(groundAt(null, 0, 0), 0)
-  const sheet = buildSheet([node('DEEP', -5, 0, 1), node('SHALLOW', 5, 0, 0.4)], bounds)
+  // a hole adds no well of its own
+  const ringed = zoneWells([region('ring', 9, [square(5, 0, 2), square(5, 0, 0.8)])])
+  assert.equal(ringed.length, 1)
+  const sheet = buildSheet(zoneWells([region('big', 100, [square(-5, 0, 2)]), region('small', 9, [square(5, 0, 2)])]), bounds)
   assert.ok(sheet)
   const deep = groundAt(sheet, -5, 0)
   const shallow = groundAt(sheet, 5, 0)
-  assert.ok(deep < shallow && shallow < 0, 'a well sinks with the square of its depth')
+  assert.ok(deep < shallow && shallow < 0, 'a region with more companies sinks deeper')
   assert.ok(Math.abs(deep + sheet.depth) < sheet.depth * 0.05, 'the deepest point reaches the full depth')
-  assert.equal(groundAt(sheet, 0, 9.5), 0, 'far from every well the ground is flat')
+  assert.equal(groundAt(sheet, 0, 9.5), 0, 'far from every region the ground is flat')
 })
 
 test('a bundle runs each real tie between companies on the map, and only those', () => {
@@ -473,7 +480,8 @@ test('a signed-out zone reads its real outline, its density squares and four nam
   assert.ok(atlas)
   const [a, b] = atlas.zones
   assert.equal(a.contour?.rings.length, 2)
-  assert.deepEqual([a.x, a.y], [1, 2])
+  // the name sits at the middle of the largest ring, as signed in: the centre the backend sends (1, 2) is not used
+  assert.deepEqual([a.x, a.y], [2, 2])
   assert.deepEqual(a.leaders, [{ symbol: 'AMD', name: 'Advanced Micro Devices' }, { symbol: 'NVDA', name: null }, { symbol: 'AVGO', name: null }, { symbol: 'MU', name: null }])
   // a missing top, a malformed place, an upside-down band, fewer than three or no side is dropped; the open top band stays
   assert.deepEqual(a.density, [
@@ -552,9 +560,9 @@ test('ghost strands run edge to edge, from the company\'s region to each other r
   assert.equal(strands.length, 1)
   assert.equal(strands[0].zoneId, 'residual-b')
   assert.equal(strands[0].share, 0.3)
-  // it starts where the line from (1, 2) towards (-4, -1) leaves the square [0, 4]: at x = 0
+  // it starts where the line from the middle (2, 2) towards (-4, -1) leaves the square [0, 4]: at x = 0
   assert.ok(Math.abs(strands[0].from[0]) < 0.01)
-  assert.ok(Math.abs(strands[0].from[1] - 1.4) < 0.01)
+  assert.ok(Math.abs(strands[0].from[1] - 1) < 0.01)
   assert.deepEqual(strands[0].to, [-4, -1])
   assert.deepEqual(ghostStrands('gone', memberships, zones), [])
   // a region with no centre (too few companies to draw) has no strands and no edge
@@ -584,4 +592,43 @@ test('a signed-in company panel carries its place and level; a signed-out one ne
   const outside = parseCompanyPanel({ asOf: '2026-10-16', access: signedOutAccess, symbol: 'AMD', zoneId: 'z1', x: 1, y: 2, level: 0 })
   assert.ok(outside)
   assert.deepEqual(['x', 'y', 'level'].filter((key) => key in outside), [])
+})
+
+test('one map in every tier: signed out and free project the same outlines, holes and names, from the fixture backend (FV-31)', () => {
+  // the fixture backend's own answers (e2e/fixtures/market-atlas.mjs), which the browser specs use too
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const fixtures = require('../../e2e/fixtures/market-atlas.mjs') as { atlasOverviewFixture: (options: { signedIn: boolean; level: number; bbox: null }) => unknown }
+  const signedOutAtlas = parseOverview(fixtures.atlasOverviewFixture({ signedIn: false, level: 1, bbox: null }))
+  const freeAtlas = parseOverview(fixtures.atlasOverviewFixture({ signedIn: true, level: 1, bbox: null }))
+  assert.ok(signedOutAtlas && freeAtlas)
+  assert.equal(signedOutAtlas.nodes.length, 0)
+  assert.ok(freeAtlas.nodes.length > 0)
+  const furthest = (a: ReturnType<typeof regionScreenGeometry>, b: ReturnType<typeof regionScreenGeometry>) => {
+    assert.deepEqual(a.map((zone) => zone.zoneId), b.map((zone) => zone.zoneId))
+    let worst = 0
+    a.forEach((zone, z) => {
+      const other = b[z]
+      assert.equal(zone.rings.length, other.rings.length, `${zone.zoneId} rings`)
+      zone.rings.forEach((ring, r) => {
+        assert.equal(ring.length, other.rings[r].length, `${zone.zoneId} ring ${r}`)
+        ring.forEach(([x, y], i) => { worst = Math.max(worst, Math.hypot(x - other.rings[r][i][0], y - other.rings[r][i][1])) })
+      })
+      assert.equal(zone.label === null, other.label === null)
+      if (zone.label && other.label) worst = Math.max(worst, Math.hypot(zone.label[0] - other.label[0], zone.label[1] - other.label[1]))
+    })
+    return worst
+  }
+  for (const viewport of [{ width: 375, height: 812 }, { width: 1440, height: 900 }]) {
+    const insets = { top: 72, right: 16, bottom: 120, left: 16 }
+    const out = regionScreenGeometry(signedOutAtlas, viewport, insets)
+    const free = regionScreenGeometry(freeAtlas, viewport, insets)
+    assert.ok(out.every((zone) => zone.label !== null && zone.rings.length > 0))
+    assert.ok(furthest(out, free) < 0.01, `identical at ${viewport.width}`)
+    // positive control: an outline a hair off in one tier is caught
+    const nudged = { ...freeAtlas, zones: freeAtlas.zones.map((zone, index) => (index === 1 && zone.contour ? { ...zone, contour: { ...zone.contour, rings: zone.contour.rings.map((ring) => ring.map(([x, y]): AtlasPoint => [x + 0.05, y])) } } : zone)) }
+    assert.ok(furthest(out, regionScreenGeometry(nudged, viewport, insets)) > 1, `a moved outline differs at ${viewport.width}`)
+    // positive control: a name placed from another centre is caught
+    const moved = { ...freeAtlas, zones: freeAtlas.zones.map((zone, index) => (index === 0 && zone.x !== null ? { ...zone, x: zone.x + 0.3 } : zone)) }
+    assert.ok(furthest(out, regionScreenGeometry(moved, viewport, insets)) > 1, `a moved name differs at ${viewport.width}`)
+  }
 })

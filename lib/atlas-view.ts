@@ -29,13 +29,16 @@ function contourPoints(contour: AtlasContour | null): AtlasPoint[] {
 /** Everything drawn: companies, zone outlines and labels. */
 export function atlasBounds(atlas: Pick<AtlasOverview, 'nodes' | 'zones'>): Bounds {
   let bounds: Bounds = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }
-  for (const node of atlas.nodes) bounds = extend(bounds, node.x, node.y)
-  for (const zone of atlas.zones) {
-    for (const [x, y] of contourPoints(zone.contour)) bounds = extend(bounds, x, y)
-    if (zone.x !== null && zone.y !== null) bounds = extend(bounds, zone.x, zone.y)
+  // the regions' outlines alone, which every reader receives, so the map fits the same in every tier
+  for (const zone of atlas.zones) for (const [x, y] of contourPoints(zone.contour)) bounds = extend(bounds, x, y)
+  // with no outline at all, the companies (signed in) and the regions' centres
+  if (!Number.isFinite(bounds.x0)) {
+    for (const node of atlas.nodes) bounds = extend(bounds, node.x, node.y)
+    for (const zone of atlas.zones) if (zone.x !== null && zone.y !== null) bounds = extend(bounds, zone.x, zone.y)
   }
   if (!Number.isFinite(bounds.x0)) return { x0: -1, y0: -1, x1: 1, y1: 1 }
-  const pad = Math.max(bounds.x1 - bounds.x0, bounds.y1 - bounds.y0, 1) * 0.04
+  // a little room past the outlines, for the companies the outline (80% of the weight) leaves outside
+  const pad = Math.max(bounds.x1 - bounds.x0, bounds.y1 - bounds.y0, 1) * 0.06
   return { x0: bounds.x0 - pad, y0: bounds.y0 - pad, x1: bounds.x1 + pad, y1: bounds.y1 + pad }
 }
 
@@ -198,28 +201,72 @@ export function zoneHues(zones: readonly AtlasZone[]): Map<string, number> {
 // ------------------------------------------------------------------ ground
 
 /**
- * The ground as a sheet that sinks under companies many others move with
- * (their well), like mass in space-time. Sampled on a grid in map units and
- * scaled to [-1, 0]; `null` when no company carries a well (signed out).
+ * The ground as a sheet that sinks under each region, like mass in space-time: one well per outline ring,
+ * as deep as the region's companies and as wide as the ring. Built only from what every reader receives
+ * (the regions' outlines and counts), so the ground, and every outline, name and strand drawn on it, is
+ * the same signed out, free and Pro (FV-31). Sampled on a grid in map units and scaled to [-1, 0];
+ * `null` when no region has an outline.
  */
 export type Sheet = { x0: number; y0: number; cell: number; columns: number; rows: number; depth: number; values: Float32Array }
 
-/** Well width and depth as shares of the map's span, and how many of the deepest wells shape the ground. */
-export const WELL_WIDTH = 0.045
+/** A well in the ground: where, how heavy (relative), how wide in map units. */
+export type Well = { x: number; y: number; mass: number; width: number }
+
+/** Well depth as a share of the map's span. */
 export const WELL_DEPTH = 0.055
-export const HEAVIEST_WELLS = 70
 const SHEET_COLUMNS = 160
 
-export function buildSheet(nodes: readonly AtlasNode[], bounds: Bounds): Sheet | null {
-  const heavy = nodes
-    .filter((node) => node.well !== null && node.well > 0)
-    .map((node) => ({ x: node.x, y: node.y, mass: (node.well as number) ** 2 }))
-    .sort((a, b) => b.mass - a.mass)
-    .slice(0, HEAVIEST_WELLS)
+/** One well per outer ring of each region's outline, heavier with more companies; a hole adds none. */
+export function zoneWells(zones: readonly AtlasZone[]): Well[] {
+  const wells: Well[] = []
+  for (const zone of zones) {
+    const rings = zone.contour?.rings ?? []
+    const outer = rings.filter((ring, index) => {
+      if (ring.length < 3) return false
+      const [cx, cy] = vertexCentre(ring)
+      // a ring whose middle lies in another ring of the region is a hole or an island in a hole: no well of its own
+      return !rings.some((other, k) => k !== index && other.length >= 3 && Math.abs(polygonArea(other)) > Math.abs(polygonArea(ring)) && pointInRing(cx, cy, other))
+    })
+    const total = outer.reduce((sum, ring) => sum + Math.abs(polygonArea(ring)), 0)
+    if (!(total > 0) || zone.memberCount <= 0) continue
+    for (const ring of outer) {
+      const area = Math.abs(polygonArea(ring))
+      const [x, y] = vertexCentre(ring)
+      wells.push({ x, y, mass: Math.sqrt(zone.memberCount) * (area / total), width: Math.max(1e-6, Math.sqrt(area / Math.PI) * 0.75) })
+    }
+  }
+  return wells
+}
+
+function vertexCentre(ring: readonly AtlasPoint[]): AtlasPoint {
+  const sum = ring.reduce<AtlasPoint>((acc, [x, y]) => [acc[0] + x, acc[1] + y], [0, 0])
+  return [sum[0] / ring.length, sum[1] / ring.length]
+}
+
+function polygonArea(ring: readonly AtlasPoint[]): number {
+  let area = 0
+  for (let i = 0; i < ring.length; i += 1) {
+    const [ax, ay] = ring[i]
+    const [bx, by] = ring[(i + 1) % ring.length]
+    area += ax * by - bx * ay
+  }
+  return area / 2
+}
+
+function pointInRing(x: number, y: number, ring: readonly AtlasPoint[]): boolean {
+  let inside = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
+    const [xi, yi] = ring[i]
+    const [xj, yj] = ring[j]
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
+  }
+  return inside
+}
+
+export function buildSheet(wells: readonly Well[], bounds: Bounds): Sheet | null {
+  const heavy = wells.filter((well) => well.mass > 0 && well.width > 0)
   if (!heavy.length) return null
   const span = Math.max(bounds.x1 - bounds.x0, bounds.y1 - bounds.y0, 1e-6)
-  const width = WELL_WIDTH * span
-  const reach2 = (3.6 * width) ** 2
   const columns = SHEET_COLUMNS
   const cell = (bounds.x1 - bounds.x0) / columns
   const rows = Math.max(2, Math.ceil((bounds.y1 - bounds.y0) / cell))
@@ -232,7 +279,7 @@ export function buildSheet(nodes: readonly AtlasNode[], bounds: Bounds): Sheet |
       let z = 0
       for (const well of heavy) {
         const d2 = (x - well.x) ** 2 + (y - well.y) ** 2
-        if (d2 < reach2) z -= well.mass * Math.exp(-d2 / (2 * width * width))
+        if (d2 < (3.6 * well.width) ** 2) z -= well.mass * Math.exp(-d2 / (2 * well.width * well.width))
       }
       values[row * columns + column] = z
       lowest = Math.min(lowest, z)
@@ -348,4 +395,24 @@ export function correlationSentence(value: AtlasMarketCorrelation | null): strin
   if (!value.comparedWithLastYear) return number
   const word = value.comparedWithLastYear === 'usual' ? 'about usual' : value.comparedWithLastYear
   return `${number} · ${word} for this market over the last year`
+}
+
+// ------------------------------------------------------------------ one map for every tier
+
+/**
+ * Where a map's regions land on screen at rest: each outline ring and each name, projected on the ground at
+ * the fitted, tilted camera, exactly as the canvas draws them. Built from the outlines and counts every tier
+ * receives, so a signed-out reader and a signed-in one get the same answer (FV-31); `tests/atlas.test.ts`
+ * holds that against the fixture backend's tiers.
+ */
+export function regionScreenGeometry(atlas: Pick<AtlasOverview, 'nodes' | 'zones'>, viewport: Viewport, insets: Insets = NO_INSETS): Array<{ zoneId: string; rings: AtlasPoint[][]; label: AtlasPoint | null }> {
+  const bounds = atlasBounds(atlas)
+  const camera = fitCamera(bounds, viewport, RELIEF_PITCH, insets)
+  const sheet = buildSheet(zoneWells(atlas.zones), bounds)
+  const at = (x: number, y: number) => toScreen(camera, viewport, x, y, groundAt(sheet, x, y))
+  return atlas.zones.map((zone) => ({
+    zoneId: zone.zoneId,
+    rings: (zone.contour?.rings ?? []).map((ring) => ring.map(([x, y]) => at(x, y))),
+    label: zone.x !== null && zone.y !== null ? at(zone.x, zone.y) : null,
+  }))
 }
