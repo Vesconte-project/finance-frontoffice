@@ -594,6 +594,12 @@ export type PickedForward = Readonly<{
   switches: number
   /** Equity multipliers on the set's dates. */
   series: readonly number[] | null
+  /** Set results v2 only: B2.1's expanded percentile at `intervalTail` (below 5%) for
+   * `independentBlocks` (2 to 12), with the longest label horizon among the variants. */
+  intervalRule?: 'expanded_percentile'
+  labelHorizonDays?: number | null
+  independentBlocks?: number
+  intervalTail?: number
   netReturn: SetEstimate
   sharpe: SetEstimate
 }>
@@ -602,7 +608,8 @@ export type OverfitProbability = Readonly<{ probability: number; medianLogit: nu
 /** White's reality check on the best Sharpe: the bar the best must clear when no variant has merit. */
 export type JointBar = Readonly<{ barSharpe: number; bestVariantId: string; bestSharpe: number; clearsBar: boolean; pValue: number | null }>
 export type SetResults = Readonly<{
-  version: 1
+  /** 2 since ENG-346's coverage fix: the picked-forward ranges are expanded percentiles. */
+  version: 1 | 2
   baseVariantId: string
   distinctResults: number
   keptVariantId: string | null
@@ -1327,12 +1334,19 @@ export type DifferenceYear = Readonly<{
 
 /** A minus B on the dates both runs share. `daily` is a fraction; totals are percentage points. */
 export type PairedDifference = Readonly<{
-  version: 1
+  /** 2 since ENG-346's coverage fix: the 90% range is B2.1's expanded percentile. */
+  version: 1 | 2
   method: 'stationary_block_bootstrap'
   seed: number
   resamples: number
   meanBlockLengthDays: number | null
   meanBlockLengthRule: 'ceil_cube_root_trading_days'
+  /** v2 only: the range is read at `intervalTail` (below 5%) for `independentBlocks` (2 to 12),
+   * with the longer label horizon of the two runs. */
+  intervalRule?: 'expanded_percentile'
+  independentBlocks?: number | null
+  intervalTail?: number | null
+  labelHorizonDays?: number | null
   sharedDays: number
   aOnlyDays: number
   bOnlyDays: number
