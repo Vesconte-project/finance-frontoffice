@@ -1,4 +1,4 @@
-import type { AuditMetric, AuditTest, DetailRowFilter, ExecutionMode, RowFilterCode, RowFilterReason, TimingAt, TimingInput, TimingRole, TimingStop } from './contract'
+import type { AuditMetric, VariantEnvelope, AuditTest, DetailRowFilter, ExecutionMode, RowFilterCode, RowFilterReason, TimingAt, TimingInput, TimingRole, TimingStop } from './contract'
 
 /*
  * Run page blocks 5 (Why) and 7 (Data): how served rows are laid out, and their words.
@@ -10,6 +10,18 @@ import type { AuditMetric, AuditTest, DetailRowFilter, ExecutionMode, RowFilterC
 /** Open text as plain words when the page has none for it: `some_new_reason` → "some new reason". */
 export function asWritten(code: string): string {
   return code.replace(/[_.]+/g, ' ').trim()
+}
+
+/* ---------- Block 1: the period used ---------- */
+
+/**
+ * Why "Period used" has no day count (FV-19: the mark and its reason after the range, never a
+ * blank), or null when a count is served. The envelope's own reason, else why the envelope is missing.
+ */
+export function periodDaysWhy(envelope: VariantEnvelope | null | undefined, variantUnavailable: Readonly<Record<string, string>>): string | null {
+  if (envelope?.effectivePeriod.tradingDays) return null
+  if (envelope) return envelope.unavailable['effectivePeriod.tradingDays'] ?? 'not_recorded'
+  return variantUnavailable.envelope ?? 'envelope_not_served'
 }
 
 /* ---------- L1: measured → published → used → traded ---------- */

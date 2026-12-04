@@ -620,6 +620,7 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   no_positions_simulated: { word: MISSING_REASON.notCalculated, detail: 'No positions were simulated in this run.' },
   distinct_dates_not_exported: { word: MISSING_REASON.notRecorded, detail: 'Only separate windows were counted, not days.' },
   bundle_unavailable: { word: MISSING_REASON.notKnown, detail: 'The stored results were not read when recorded.' },
+  bundle_not_published: { word: MISSING_REASON.notKnown, detail: 'The results were not published when recorded.' },
 }
 
 const UNKNOWN = { word: MISSING_REASON.notKnown, detail: 'No reason given.' } as const
