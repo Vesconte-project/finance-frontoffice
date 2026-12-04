@@ -65,6 +65,10 @@ async function post(source: ModelLabSource, p: readonly string[], body: unknown,
     if (!/^v[0-9]{3}$/.test(p[3] ?? '')) throw new ModelLabError('not-found')
     return source.keepVariant(id(b), p[3]!)
   }
+  if (a === 'tests' && p.length === 6 && c === 'variants' && p[4] === 'holdout' && p[5] === 'open') {
+    if (!/^v[0-9]{3}$/.test(p[3] ?? '')) throw new ModelLabError('not-found')
+    return source.openHoldOut(id(b), p[3]!)
+  }
   if (a === 'admin' && b === 'candidates' && p.length === 2) return source.selectCandidate(parseCandidate(body))
   throw new ModelLabError('not-found')
 }

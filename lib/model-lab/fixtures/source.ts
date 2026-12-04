@@ -4,6 +4,10 @@ import {
   type Candidate,
   type Draft,
   type GuardCheck,
+  type HoldOut,
+  type HoldOutOpening,
+  type HoldOutOutcome,
+  type HoldOutResults,
   type KeepOutcome,
   type KeepRecord,
   type LibraryModel,
@@ -81,9 +85,15 @@ export type FixtureState = Readonly<{
   checks: ChecksFixture
   /** Keep (B2.6): `ok` judges the guards as the backend does; `refuse` refuses as when a guard changed after the page was read. */
   keep: 'ok' | 'refuse'
+  /**
+   * Hold-out (B3.1) on a completed run: `none` as before it was built; `kept` keeps a year apart
+   * and keeps the run's variant (a set's middle one), so it can open once per thesis (the family
+   * here); `seen` also reads those dates as shown before; `other` keeps the dates but no variant.
+   */
+  holdout: 'none' | 'kept' | 'seen' | 'other'
 }>
 
-export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', set: 'plain', review: 'some', checks: 'served', keep: 'ok' }
+export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', set: 'plain', review: 'some', checks: 'served', keep: 'ok', holdout: 'none' }
 
 const CHOICES = {
   role: ['investor', 'admin'],
@@ -102,6 +112,7 @@ const CHOICES = {
   review: ['some', 'closed'],
   checks: ['served', 'trials', 'absent'],
   keep: ['ok', 'refuse'],
+  holdout: ['none', 'kept', 'seen', 'other'],
 } as const
 
 export const FIXTURE_STATE_COOKIE = 'model_lab_preview'
@@ -163,6 +174,8 @@ type World = {
   candidates: Candidate[]
   /** Thesis id to its keeps, oldest first; the last is its standing (B2.6). */
   keeps: Map<string, KeepRecord[]>
+  /** Thesis id (the family here) to the one opening of its hold-out (B3.1). */
+  holdOuts: Map<string, HoldOutOpening>
   credits: number
   counter: number
 }
@@ -228,6 +241,7 @@ function createWorld(): World {
     read: new Set(),
     candidates: initialCandidates(),
     keeps: new Map(),
+    holdOuts: new Map(),
     credits: 78,
     counter: 0,
   }
@@ -358,7 +372,47 @@ export class FixtureSource implements ModelLabSource {
     const served = withEnvelope(found, this.world.tests.get(found.thesisId) ?? [], spec ? spec.assets.length : null, { signalExecution: this.state.detail !== 'v1' })
     const kept = this.keptFrom(served)
     const out: TestResults = served.status === 'completed' ? { ...served, failedVariants: [], ...(kept ? { kept } : {}) } : served
-    return this.state.set === 'plain' ? out : withKeep(out, this.state.set === 'partial')
+    return this.withHoldOut(this.state.set === 'plain' ? out : withKeep(out, this.state.set === 'partial'))
+  }
+
+  /** The hold-out as finance-backend #162 serves it, for the `holdout` scenario. */
+  private withHoldOut(results: TestResults): TestResults {
+    if (this.state.holdout === 'none' || results.status !== 'completed') return results
+    const dates = results.dates ?? results.variants[0]?.dates ?? []
+    if (dates.length < 10) return results
+    // The fixture's runs cover about a year and end today: their last fifth stands for the
+    // stretch kept apart (the backend keeps the larger of the months asked and a fifth).
+    const to = dates[dates.length - 1].slice(0, 10)
+    const from = dates[Math.floor(dates.length * 0.8)].slice(0, 10)
+    const keptId = results.variants[results.variants.length > 1 ? Math.floor(results.variants.length / 2) : 0].id
+    const kept = this.state.holdout === 'other' ? null : { variantId: keptId, keptAt: '2026-12-03T21:00:00Z' }
+    const opening = this.world.holdOuts.get(results.thesisId) ?? null
+    const seenBefore = this.state.holdout === 'seen' || (opening !== null && opening.testId !== results.id)
+    const base = { applied: true, months: null, from, to, seenBefore }
+    const holdOut: HoldOut = opening
+      ? { status: 'opened', reason: 'opened_once', ...base, opened: opening, results: opening.testId === results.id ? sealedNumbers(results, opening.variantId) : null }
+      : { status: 'sealed', reason: 'not_opened', ...base, opened: null, results: null }
+    return { ...results, kept, holdOut }
+  }
+
+  async openHoldOut(testId: string, variantId: string): Promise<HoldOutOutcome> {
+    const results = await this.getTestResults(testId)
+    if (results.status === 'expired') return { outcome: 'refused', reason: 'results_expired', opened: null }
+    if (!results.variants.some((v) => v.id === variantId)) throw new ModelLabError('not-found')
+    if (this.state.plan === 'free') return { outcome: 'refused', reason: 'internal_plan_required', opened: null }
+    const h = results.holdOut
+    if (!h.applied || !h.from || !h.to) return { outcome: 'refused', reason: 'holdout_not_kept', opened: null }
+    const standing = this.world.holdOuts.get(results.thesisId)
+    if (standing && (standing.testId !== testId || standing.variantId !== variantId)) return { outcome: 'refused', reason: 'holdout_already_opened', opened: standing }
+    if (!standing && results.kept?.variantId !== variantId) return { outcome: 'refused', reason: 'variant_not_kept', opened: null }
+    if (!standing) {
+      const configurationsSeen = results.envelope?.ledger.family?.completed ?? results.variants.length
+      this.world.holdOuts.set(results.thesisId, {
+        testId, variantId, keepIndex: 1, openedBy: fixtureId('user:viewer'), openedAt: new Date(this.now()).toISOString(),
+        from: h.from, to: h.to, configurationsSeen, seenBefore: h.seenBefore === true,
+      })
+    }
+    return { outcome: 'opened', created: !standing, holdOut: (await this.getTestResults(testId)).holdOut }
   }
 
   /** The latest keep recorded from this test, as `kept` on its results. */
@@ -746,6 +800,23 @@ export class FixtureSource implements ModelLabSource {
  * with `partial` one other variant gone while the ledger still counts it, as a set with a
  * failed member reads once B2.3 publishes completed variants.
  */
+
+/** The sealed pass's numbers: a year the variant never saw, weaker than its public figures. */
+function sealedNumbers(results: TestResults, variantId: string): HoldOutResults | null {
+  const v = results.variants.find((x) => x.id === variantId)
+  if (!v) return null
+  const r2 = (x: number) => Math.round(x * 100) / 100
+  return {
+    variantId,
+    tradingDays: 251,
+    metrics: {
+      totalReturn: v.netReturn === null ? null : r2((v.netReturn / 100) * 0.45),
+      sharpe: v.sharpe === null ? null : r2(v.sharpe * 0.55),
+      excessPoints: v.excessPoints === null ? null : Math.round(v.excessPoints * 0.4 * 10) / 10,
+    },
+  }
+}
+
 function withKeep(results: TestResults, partial: boolean): TestResults {
   if (results.status !== 'completed' || results.variants.length < 3) return results
   const keep = results.variants[Math.floor(results.variants.length / 2)]

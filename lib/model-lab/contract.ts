@@ -512,7 +512,7 @@ export type TestResults = Readonly<{
   unavailable: Unavailable
   receipt: Quote | null
   /** When `applied` is false nothing is held back: the series cover the whole out-of-sample period. */
-  holdOut: ResultFeature & Readonly<{ applied: boolean }>
+  holdOut: HoldOut
   /** Precomputed settings for adjusting a result without a new run. */
   grids: ResultFeature
   /** The operator and the trial ledger (finance-backend #145). Absent from older backends; null with `unavailable.envelope`. */
@@ -527,6 +527,44 @@ export type TestResults = Readonly<{
   /** Variants of a set that failed before a result (finance-backend #158). Absent from older backends; `[]` when none failed. */
   failedVariants?: readonly FailedVariant[]
 }>
+
+/* ---------- hold-out (finance-backend #162, B3.1) ---------- */
+
+/** One opening of a hold-out: by its owner, once per family (stocks, label, rules) and dates. */
+export type HoldOutOpening = Readonly<{
+  testId: string
+  variantId: string
+  keepIndex: number
+  openedBy: string
+  openedAt: string
+  from: string
+  to: string
+  configurationsSeen: number
+  seenBefore: boolean
+}>
+/** The sealed numbers, served once opened and only to the internal plan. */
+export type HoldOutResults = Readonly<{ variantId: string; tradingDays: number | null; metrics: Readonly<Record<string, number | null>> }>
+/**
+ * The results' `hold_out`. `status`: `not_available` (reason `not_built`, `not_requested`,
+ * `not_enough_history`), `sealed` (`not_opened`) or `opened` (`opened_once`). The fields after
+ * `applied` are absent from older backends.
+ */
+export type HoldOut = ResultFeature & Readonly<{
+  applied: boolean
+  months?: number | null
+  from?: string | null
+  to?: string | null
+  /** These dates were already shown for the same stocks and rule (another opening, or another run's period). */
+  seenBefore?: boolean | null
+  opened?: HoldOutOpening | null
+  results?: HoldOutResults | null
+}>
+export const HOLDOUT_REFUSALS = ['run_not_completed', 'results_expired', 'internal_plan_required', 'holdout_not_kept', 'variant_not_kept', 'holdout_already_opened', 'holdout_results_missing'] as const
+export type HoldOutRefusalReason = (typeof HOLDOUT_REFUSALS)[number]
+/** What "Open hold-out" came to: opened (or already opened from this variant), or refused with a closed reason. */
+export type HoldOutOutcome =
+  | Readonly<{ outcome: 'opened'; created: boolean; holdOut: HoldOut }>
+  | Readonly<{ outcome: 'refused'; reason: HoldOutRefusalReason; opened: HoldOutOpening | null }>
 
 export type KeptVariant = Readonly<{ variantId: string; keptAt?: string; testId?: string; thesisVersion?: number; ledger?: KeepLedger }>
 

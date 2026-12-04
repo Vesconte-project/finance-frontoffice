@@ -1164,6 +1164,80 @@ test('a run in progress reads as a signal test from its stages, never as a train
   assert.equal(isSignalProgress({ stages: [] }), false)
 })
 
+/* ---------- hold-out (finance-backend #162, B3.1; plan F3.1) ---------- */
+
+const OPENING = {
+  test_id: 't', variant_id: 'v001', keep_index: 1, opened_by: 'u', opened_at: '2026-12-04T10:00:00+00:00',
+  from: '2025-10-01', to: '2026-09-30', configurations_seen: 4, seen_before: false,
+}
+const SEALED = { status: 'sealed', reason: 'not_opened', applied: true, months: 12, from: '2025-10-01', to: '2026-09-30', seen_before: false, opened: null, results: null }
+
+test('the hold-out reads strictly what it serves and stays additive for older answers', () => {
+  // An older backend: only status, reason and applied.
+  assert.equal(parse(payload()).holdOut.applied, false)
+  const sealed = parse(payload({ hold_out: SEALED })).holdOut
+  assert.equal(sealed.status, 'sealed')
+  assert.equal(sealed.from, '2025-10-01')
+  assert.equal(sealed.seenBefore, false)
+  const opened = parse(payload({ hold_out: { ...SEALED, status: 'opened', reason: 'opened_once', opened: OPENING, results: { variant_id: 'v001', trading_days: 251, metrics: { sharpe: 1.5, total_return: 0.04, excess_points: null } } } })).holdOut
+  assert.equal(opened.opened?.configurationsSeen, 4)
+  assert.equal(opened.results?.metrics.sharpe, 1.5)
+  assert.equal(opened.results?.metrics.totalReturn, 0.04)
+  // A run that asked for one but had too little history keeps nothing apart and says so.
+  assert.equal(parse(payload({ hold_out: { status: 'not_available', reason: 'not_enough_history', applied: false, months: 12, from: null, to: null, seen_before: null, opened: null, results: null } })).holdOut.reason, 'not_enough_history')
+  // A field present in the wrong shape, or a known status that disagrees with its fields, fails the page.
+  refused(payload({ hold_out: { ...SEALED, from: 'soon' } }))
+  refused(payload({ hold_out: { ...SEALED, seen_before: 'yes' } }))
+  refused(payload({ hold_out: { ...SEALED, applied: false } }))
+  refused(payload({ hold_out: { ...SEALED, status: 'opened', reason: 'opened_once' } }))
+  refused(payload({ hold_out: { ...SEALED, status: 'opened', reason: 'opened_once', opened: { ...OPENING, configurations_seen: -1 } } }))
+  refused(payload({ hold_out: { ...SEALED, results: { variant_id: 'v001', trading_days: 1, metrics: { sharpe: 'high' } } } }))
+})
+
+test('a claim is judged a second time on the sealed numbers, one point against the plain threshold', async () => {
+  const { secondJudgment, holdOutPhase, periodBar, holdOutShown } = await import('../lib/model-lab/holdout')
+  const check = { id: 'sharpe_above_chance', family: 'claim', state: 'unclear', value: 0.9, interval90: [0.1, 1.6], threshold: 0, hurdle: 1.1, hurdleSource: 'best_of_n_by_chance', comparison: 'gt', scale: 'sharpe', basis: 'interval', sampleSize: 500, trials: 9, evidence: 'intervals.sharpe', reason: null, why: 'hurdle_rose_with_trials' } as const
+  const results = { variantId: 'v001', tradingDays: 251, metrics: { sharpe: 0.5 } }
+  // Below the raised hurdle, above the plain threshold: the hold-out is one look, so no trial count raises it.
+  assert.deepEqual(secondJudgment(check, results), { value: 0.5, state: 'holds', text: '0.50', why: null })
+  assert.equal(secondJudgment(check, { ...results, metrics: { sharpe: -0.2 } }).state, 'does_not_hold')
+  assert.equal(secondJudgment(check, { ...results, metrics: {} }).state, 'not_evaluated')
+  assert.equal(secondJudgment({ ...check, id: 'deflated_sharpe', scale: 'probability', comparison: 'gte', threshold: 0.95 }, results).state, 'not_evaluated')
+  assert.equal(secondJudgment(check, null).state, 'not_evaluated')
+  const h = { status: 'sealed', reason: 'not_opened', applied: true, from: '2025-10-01', to: '2026-09-30' }
+  assert.equal(holdOutPhase(h), 'sealed')
+  assert.equal(holdOutPhase({ ...h, status: 'opened' }), 'unread')
+  assert.equal(holdOutPhase({ status: 'not_available', reason: 'not_built', applied: false }), 'none')
+  const bar = periodBar(h, '2019-10-01')!
+  assert.ok(bar.holdShare > 0.13 && bar.holdShare < 0.15 && Math.abs(bar.publicShare + bar.holdShare - 1) < 1e-9)
+  assert.equal(periodBar(h, '2026-01-01'), null)
+  assert.equal(holdOutShown('fixtures'), true)
+  assert.equal(holdOutShown('backend'), false)
+})
+
+test('a fixture hold-out opens once, on the kept variant only, and a later run of the family is refused', async () => {
+  resetFixtureWorld()
+  const kept = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, holdout: 'kept' })
+  const single = (await kept.getThesis(specId('winners'))).tests.find((t) => t.kind === 'single')!.id
+  const before = await kept.getTestResults(single)
+  assert.equal(before.holdOut.status, 'sealed')
+  assert.equal(before.kept?.variantId, 'v001')
+  const other = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, holdout: 'other' }).openHoldOut(single, 'v001')
+  assert.equal(other.outcome === 'refused' && other.reason, 'variant_not_kept')
+  const opened = await kept.openHoldOut(single, 'v001')
+  assert.ok(opened.outcome === 'opened' && opened.created && opened.holdOut.status === 'opened' && opened.holdOut.results?.metrics.sharpe !== undefined)
+  const again = await kept.openHoldOut(single, 'v001')
+  assert.ok(again.outcome === 'opened' && !again.created)
+  // The set of the same thesis shares its family: its kept variant is refused with the opening that stands.
+  const set = resultsId('set-1')
+  const setKept = (await kept.getTestResults(set)).kept!.variantId
+  assert.equal((await kept.getTestResults(set)).holdOut.seenBefore, true)
+  const refusedOpen = await kept.openHoldOut(set, setKept)
+  assert.ok(refusedOpen.outcome === 'refused' && refusedOpen.reason === 'holdout_already_opened' && refusedOpen.opened?.testId === single)
+  const none = await new FixtureSource().openHoldOut(single, 'v001')
+  assert.equal(none.outcome === 'refused' && none.reason, 'holdout_not_kept')
+})
+
 test('timing v2 is read: bar, unit, instants with their resolution, and parts on each stop', () => {
   const d = parseDetail(detailPayload({ timing: TIMING_V2 }))
   assert.equal(d.timing?.version, 2)

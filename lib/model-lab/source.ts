@@ -4,6 +4,7 @@ import type {
   RunComparison,
   Candidate,
   Draft,
+  HoldOutOutcome,
   KeepOutcome,
   LibraryModel,
   Note,
@@ -61,6 +62,8 @@ export interface ModelLabSource {
   shareThesis(thesisId: string): Promise<ThesisSummary>
   /** Keep one variant as the thesis's standing (B2.6). A refusal is an answer with its closed reason, not an error. */
   keepVariant(testId: string, variantId: string): Promise<KeepOutcome>
+  /** Open the kept variant's hold-out, once (B3.1). A refusal is an answer with its closed reason, not an error. */
+  openHoldOut(testId: string, variantId: string): Promise<HoldOutOutcome>
 
   quote(draft: Draft): Promise<Quote>
   submitRun(draft: Draft, idempotencyKey: string): Promise<Run>

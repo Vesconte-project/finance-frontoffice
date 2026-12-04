@@ -15,6 +15,7 @@ import { formatDay } from '@/lib/format-date'
 import { RUN, labHref } from '@/lib/model-lab/ia'
 import { basisLabel, keptVariantId } from '@/lib/model-lab/results'
 import { isUuid } from '@/lib/model-lab/validate'
+import { holdOutShown } from '@/lib/model-lab/holdout'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: RUN.title }
@@ -33,7 +34,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
   const variantId = typeof asked === 'string' && asked ? asked : null
   const back = { href: labHref.home(), label: 'All theses' }
   if (!isUuid(id)) return <Problem error={new ModelLabError('not-found')} back={back} />
-  const { source, depth, viewer } = await labContext()
+  const { source, depth, viewer, mode } = await labContext()
   const results = await load(() => source.getTestResults(id))
 
   if (!results.ok) {
@@ -132,7 +133,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
               ))}
             </ol>
           </nav>
-          <RunBlocks results={r} variant={single} detail={detail} evidence={own} ledger={at >= 0 ? { at: runs.length - at, of: runs.length } : null} depth={depth} />
+          <RunBlocks results={r} variant={single} detail={detail} evidence={own} ledger={at >= 0 ? { at: runs.length - at, of: runs.length } : null} depth={depth} holdOut={holdOutShown(mode) ? { kept: keptVariantId(r) === single.id } : null} />
         </div>
       ) : (
         <>
