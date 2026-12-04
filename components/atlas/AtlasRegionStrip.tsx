@@ -160,7 +160,7 @@ export default function AtlasRegionStrip({ strip, hues, dark, selectedZone, mapZ
   const reading = shown !== null && segments[shown] ? regionReading(segments[shown].zone, strip.by, capOf(segments[shown].zone)) : null
 
   return (
-    <div className={styles.strip} data-place={place} data-atlas-strip="">
+    <div className={styles.strip} data-place={place} data-dark={dark ? '' : undefined} data-atlas-strip="">
       {legend}
       <p className={styles.readingLine} aria-hidden="true">
         <span ref={readingRef} className={styles.reading} data-resting={reading ? undefined : ''}>{reading ?? rest}</span>
