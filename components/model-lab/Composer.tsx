@@ -7,13 +7,14 @@ import Card from '@/components/ui/Card'
 import Dialog from '@/components/ui/Dialog'
 import DepthSwitch from '@/components/model-lab/DepthSwitch'
 import PromptPanel from '@/components/ui/PromptPanel'
-import SegmentedControl from '@/components/ui/SegmentedControl'
 import { buttonClass } from '@/components/ui/Button'
 import ParamEditor from '@/components/model-lab/ParamEditor'
 import SentenceBuilder from '@/components/model-lab/SentenceBuilder'
 import StockPicker from '@/components/model-lab/StockPicker'
 import { AllowanceBar, FindingList, FindingMark, FindingStatus, PriceBars, QuoteSkeleton, WhatRuns } from '@/components/model-lab/composer/TestQuote'
 import RunPreview from '@/components/model-lab/composer/RunPreview'
+import ChecksSection, { type LevelQuotes } from '@/components/model-lab/composer/ChecksSection'
+import { HOLDOUT_OFFERED, RIGORS, parseCheckPolicy } from '@/lib/model-lab/check-policy'
 import { Section, Tag } from '@/components/model-lab/ui'
 import { waitText } from '@/components/model-lab/Problem'
 import { cn } from '@/lib/utils'
@@ -37,13 +38,15 @@ import { labHref, RUN } from '@/lib/model-lab/ia'
 /** Settings the sentence already decides; the sections below never repeat them. */
 const SENTENCE_IDS = new Set(['horizon', 'label', 'gain', 'loss', 'regime', 'bench'])
 const LAYER_ORDER: readonly Layer[] = ['data', 'model', 'signal', 'backtest']
-const RIGORS = ['quick', 'standard', 'thorough'] as const satisfies readonly Rigor[]
-const RIGOR: Readonly<Record<Rigor, { label: string; title: string; line: string }>> = {
-  quick: { label: 'Quick', title: 'Fewer checks, the cheapest', line: 'Fewer periods and checks. The cheapest, and the roughest answer.' },
-  standard: { label: 'Standard', title: 'The usual checks', line: 'The usual periods and checks.' },
-  thorough: { label: 'Thorough', title: 'More periods and checks, the most expensive', line: 'More periods and more checks. It costs the most.' },
-}
+/**
+ * What the old "Extra checks" toggles sent, now fixed (ia-and-checks.md §3.4): the
+ * look-ahead check is a guard, always on; robustness is stress, set by the level;
+ * fading is a trigger; scouting is a run kind. The draft keeps its shape.
+ */
+const DIAGNOSTICS = { scout: false, decay: true, robust: true, lookahead: true } as const
 const QUOTE_DELAY_MS = 400
+/** Quotes kept for this page, by draft: switching the level shows a price already in hand. */
+const QUOTE_CACHE_MAX = 60
 /** The run block's heading and its one primary action, in the Lab's noun (`lib/model-lab/ia.ts`). */
 const SUMMARY = `Your ${RUN.one}`
 const START = `Start ${RUN.one}`
@@ -86,12 +89,15 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
   const [values, setValues] = useState<Record<string, ParamValue[]>>(() => defaultValues())
   const [several, setSeveral] = useState<ReadonlySet<string>>(new Set())
   const [families, setFamilies] = useState<string[]>([...DEFAULT_FAMILIES])
-  const [diagnostics, setDiagnostics] = useState({ scout: false, decay: true, robust: true, lookahead: true })
+  const [holdout, setHoldout] = useState<number | null>(null)
   const [register, setRegister] = useState(false)
 
   const [quote, setQuote] = useState<Quote | null>(null)
   const [quoteState, setQuoteState] = useState<QuoteState>('idle')
   const [quoteAttempt, setQuoteAttempt] = useState(0)
+  /** The three levels' quotes for one draft (`key`: the draft without its level, and the attempt). */
+  const [levels, setLevels] = useState<{ key: string; quotes: LevelQuotes } | null>(null)
+  const cacheRef = useRef(new Map<string, Promise<Quote>>())
   const [sending, setSending] = useState(false)
   const [refusal, setRefusal] = useState<ModelLabError | null>(null)
   /** The server's requested wait (Retry-After) after a refused run: when it ends (ms since the epoch) and how long it was. */
@@ -129,35 +135,60 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
         bench: [sentence.benchmark],
       },
       families,
-      diagnostics,
+      diagnostics: DIAGNOSTICS,
       reuseTestId: reuse?.testId ?? null,
       thesisId: initial.mode === 'new' ? null : initial.thesisId,
       registerCandidate: isAdmin && depth === 'lab' && register,
+      ...(HOLDOUT_OFFERED && holdout !== null ? { holdout: { months: holdout } } : {}),
     }),
-    [sentence, assets, rigor, values, families, diagnostics, reuse, initial.mode, initial.thesisId, isAdmin, depth, register]
+    [sentence, assets, rigor, values, families, reuse, initial.mode, initial.thesisId, isAdmin, depth, register, holdout]
   )
   const draftJson = JSON.stringify(draft)
+  const levelsKey = `${quoteAttempt}:${JSON.stringify({ ...draft, rigor: null })}`
 
   useEffect(() => {
     if (!quoteNeeded) return
-    const controller = new AbortController()
+    let live = true
+    const cache = cacheRef.current
+    // One quote per draft and attempt, shared by the price and the level columns; a failure is not kept.
+    const priced = (body: Draft): Promise<Quote> => {
+      const key = `${quoteAttempt}:${JSON.stringify(body)}`
+      const hit = cache.get(key)
+      if (hit) return hit
+      if (cache.size >= QUOTE_CACHE_MAX) cache.clear()
+      const request = labFetch<Quote>('quotes', { method: 'POST', body })
+      cache.set(key, request)
+      request.catch(() => cache.delete(key))
+      return request
+    }
     const timer = setTimeout(() => {
+      const current = JSON.parse(draftJson) as Draft
       setQuoteState('loading')
-      labFetch<Quote>('quotes', { method: 'POST', body: JSON.parse(draftJson) as Draft, signal: controller.signal })
-        .then((next) => {
+      priced(current).then(
+        (next) => {
+          if (!live) return
           setQuote(next)
           setQuoteState('ready')
-        })
-        .catch((error: unknown) => {
-          if (error instanceof DOMException && error.name === 'AbortError') return
-          setQuoteState('failed')
-        })
+        },
+        () => {
+          if (live) setQuoteState('failed')
+        }
+      )
+      // Each level for the same draft, for the Checks section's price rows.
+      void Promise.allSettled(RIGORS.map((level) => priced({ ...current, rigor: level }))).then((results) => {
+        if (!live) return
+        const quotes = Object.fromEntries(RIGORS.map((level, i) => {
+          const result = results[i]
+          return [level, result.status === 'fulfilled' ? result.value : 'failed']
+        })) as Record<Rigor, Quote | 'failed'>
+        setLevels({ key: levelsKey, quotes })
+      })
     }, QUOTE_DELAY_MS)
     return () => {
+      live = false
       clearTimeout(timer)
-      controller.abort()
     }
-  }, [draftJson, quoteNeeded, quoteAttempt])
+  }, [draftJson, levelsKey, quoteNeeded, quoteAttempt])
 
   // The column sticks beside the settings. Taller than the screen, it scrolls until its foot
   // (the checks and Run) is in view and sticks there, so Run never leaves the screen.
@@ -253,6 +284,14 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
   const holding = canSubmit && waitLeft > 0
   const title = initial.mode === 'edit' ? 'Edit thesis' : initial.mode === 'again' ? 'Test again' : 'Test a new thesis'
   const shownQuote = quoteNeeded && quoteState !== 'failed' ? quote : null
+  // The criteria shown are the quote's own, and only once it prices the level on screen.
+  const policy = shownQuote ? parseCheckPolicy(shownQuote.checkPolicy) : null
+  const shownPolicy = policy && policy.rigor === rigor ? policy : null
+  const shownLevels: LevelQuotes | null = !quoteNeeded
+    ? null
+    : levels && levels.key === levelsKey
+      ? levels.quotes
+      : { quick: null, standard: null, thorough: null }
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -278,12 +317,6 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
           <p className="text-body-sm text-content-muted">Testing on {optionText(UNIVERSE_OPTIONS, sentence.universe)}.</p>
         )}
 
-        <Section title="How careful">
-          <div className="space-y-3">
-            <SegmentedControl options={RIGORS} optionDetails={RIGOR} value={rigor} onChange={setRigor} ariaLabel="How careful" fill />
-            <p className="text-body-sm text-content-muted" aria-live="polite">{RIGOR[rigor].line}</p>
-          </div>
-        </Section>
 
         {depth !== 'guided'
           ? LAYER_ORDER.filter((layer) => !(reuse && (layer === 'data' || layer === 'model'))).map((layer) => {
@@ -332,31 +365,22 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
             })
           : null}
 
-        {depth === 'lab' ? (
-          <Section title="Extra checks">
-            <ul className="space-y-1">
-              {([['scout', 'Scout the signals first'], ['decay', 'Report if the model is fading'], ['robust', 'Robustness checks'], ['lookahead', 'Look-ahead check']] as const).map(([key, label]) => (
-                <li key={key}>
-                  <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-content-primary">
-                    <input
-                      type="checkbox"
-                      checked={diagnostics[key]}
-                      onChange={(event) => setDiagnostics((current) => ({ ...current, [key]: event.target.checked }))}
-                      className="h-4 w-4 cursor-pointer accent-[var(--accent)]"
-                    />
-                    {label}
-                  </label>
-                </li>
-              ))}
-              {isAdmin ? (
-                <li>
-                  <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-content-primary">
-                    <input type="checkbox" checked={register} onChange={(event) => setRegister(event.target.checked)} className="h-4 w-4 cursor-pointer accent-[var(--accent)]" />
-                    Register the result as a candidate
-                  </label>
-                </li>
-              ) : null}
-            </ul>
+        <ChecksSection
+          rigor={rigor}
+          onRigor={setRigor}
+          policy={shownPolicy}
+          levels={shownLevels}
+          holdout={holdout}
+          onHoldout={setHoldout}
+          quote={shownQuote}
+        />
+
+        {depth === 'lab' && isAdmin ? (
+          <Section title="Review">
+            <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-content-primary">
+              <input type="checkbox" checked={register} onChange={(event) => setRegister(event.target.checked)} className="h-4 w-4 cursor-pointer accent-[var(--accent)]" />
+              Register the result as a candidate
+            </label>
           </Section>
         ) : null}
       </div>

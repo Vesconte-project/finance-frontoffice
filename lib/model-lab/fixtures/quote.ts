@@ -1,5 +1,6 @@
 import type { Draft, PreflightFinding, Quote, QuoteLine, Unit } from '../contract'
 import { PARAMS, isSetOfTests, type Layer } from '../params'
+import { CLAIM_CHECKS, RIGOR_STRESS_V1 } from '../check-policy'
 
 export const CREDIT_UNIT: Unit = { one: 'coin', many: 'coins' }
 
@@ -16,6 +17,24 @@ export const LONG_STOCK_LIST: readonly string[] = [
 const MODEL_BASE: Readonly<Record<string, number>> = { logit: 1, ridge: 1, knn: 1.5, svm: 2, forest: 2.5, gbm: 3 }
 const RIGOR_FACTOR = { quick: 0.5, standard: 1, thorough: 2 } as const
 const CHECK_COST = { quick: 0, standard: 0.03, thorough: 0.08 } as const
+const HOLDOUT_FACTOR = 1
+
+/**
+ * The quote's `check_policy` as the platform serves it after the edge camelizes its
+ * keys (B2.5 v1 thresholds). The hash is a fixed stand-in per level, not a real digest.
+ */
+export function fixturePolicy(rigor: Draft['rigor']): Record<string, unknown> {
+  return {
+    version: 1,
+    rigor,
+    claimChecks: [...CLAIM_CHECKS],
+    stressChecks: [...RIGOR_STRESS_V1[rigor]],
+    thresholds: { excessAfterCosts: 0, sharpeAboveChance: 0, deflatedSharpe: 0.95, costsX2: 0, oneDayLate: 0, breakEvenCost: 3, eachSubPeriod: 3, otherSeedsAgree: 0.5 },
+    seedMetric: 'mean_fold_roc_auc',
+    seedMinimum: 4,
+    sha256: { quick: '1a'.repeat(32), standard: '2b'.repeat(32), thorough: '3c'.repeat(32) }[rigor],
+  }
+}
 
 const ASSETS_BY_UNIVERSE: Readonly<Record<string, number>> = { watchlist: 14, covered: 686, us: 300, eu: 150, apac: 120 }
 
@@ -54,7 +73,8 @@ export function quoteDraft(draft: Draft, remaining: number, data: 'ok' | 'stale'
   const rules = builds * 0.05
   const trade = sims * 0.02
   const checks = sims * chk
-  const total = Math.max(0.1, train + rules + trade + checks)
+  const sealed = draft.holdout ? HOLDOUT_FACTOR * (train + rules + trade) : 0
+  const total = Math.max(0.1, train + rules + trade + checks + sealed)
   const naive = Math.max(total, sims * ((baseSum / models.length) * rf * sf + 0.07 + chk))
 
   const lines: QuoteLine[] = [
@@ -64,6 +84,7 @@ export function quoteDraft(draft: Draft, remaining: number, data: 'ok' | 'stale'
     { key: 'simulations', label: `Simulations · ${sims}`, amount: trade, note: null },
     { key: 'checks', label: 'Checks', amount: checks, note: draft.rigor === 'quick' ? 'Quick runs skip the extra checks' : null },
   ]
+  if (draft.holdout) lines.push({ key: 'holdout', label: 'Hold-out · sealed pass', amount: sealed, note: 'Kept apart until opened once' })
 
   const findings: PreflightFinding[] = []
   const hist = Number((v.history ?? [3])[0])
@@ -93,5 +114,5 @@ export function quoteDraft(draft: Draft, remaining: number, data: 'ok' | 'stale'
   if (total > remaining) {
     findings.push({ severity: 'block', title: 'Not enough credit', detail: `This needs ${total.toFixed(1)} and ${remaining.toFixed(1)} is left. Your allowance renews on ${resetsOn}.`, fix: { key: 'quick', label: 'Switch to Quick' } })
   }
-  return { unit: CREDIT_UNIT, lines, total, naiveTotal: naive, variants: sims, trainings, ruleSets: builds, simulations: sims, findings }
+  return { unit: CREDIT_UNIT, lines, total, naiveTotal: naive, variants: sims, trainings, ruleSets: builds, simulations: sims, findings, checkPolicy: fixturePolicy(draft.rigor) }
 }

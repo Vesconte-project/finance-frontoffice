@@ -184,3 +184,69 @@ test('the run preview is built in the browser from constants alone, never from a
   const previews = [...composer.matchAll(/preview=\{(.*)\}/g)].map((match) => match[1])
   assert.deepEqual(previews, ['<RunPreview />'])
 })
+
+/* ---------- Checks section (F2.3): the quote's check_policy (finance-backend B2.5) ---------- */
+
+import { camelizeKeys } from '../lib/model-lab/case'
+import { RIGOR_STRESS_V1, checksLine, parseCheckPolicy, policyStamp, stressFor, thresholdText } from '../lib/model-lab/check-policy'
+import { fixturePolicy } from '../lib/model-lab/fixtures/quote'
+
+/** As `POST /v1/model-lab/quotes` serves it (app/model_lab_checks.py, v1), before the edge camelizes keys. */
+const served = {
+  version: 1,
+  rigor: 'standard',
+  claim_checks: ['excess_after_costs', 'sharpe_above_chance', 'deflated_sharpe'],
+  stress_checks: ['costs_x2', 'one_day_late', 'break_even_cost', 'each_sub_period'],
+  thresholds: { excess_after_costs: 0.0, sharpe_above_chance: 0.0, deflated_sharpe: 0.95, costs_x2: 0.0, one_day_late: 0.0, break_even_cost: 3.0, each_sub_period: 3, other_seeds_agree: 0.5 },
+  seed_metric: 'mean_fold_roc_auc',
+  seed_minimum: 4,
+  sha256: 'ab'.repeat(32),
+}
+
+test('the served policy reads back with its ids, thresholds and hash', () => {
+  const policy = parseCheckPolicy(camelizeKeys(served))
+  assert.ok(policy)
+  assert.equal(policy.rigor, 'standard')
+  assert.deepEqual(policy.stressChecks, RIGOR_STRESS_V1.standard)
+  assert.equal(policy.thresholds.deflated_sharpe, 0.95)
+  assert.equal(policy.thresholds.break_even_cost, 3)
+  assert.equal(policyStamp(policy), 'Criteria v1 · abababab')
+})
+
+test('thresholds print as numbers with their scale, never as a verdict', () => {
+  const policy = parseCheckPolicy(camelizeKeys(served))
+  assert.equal(thresholdText('excess_after_costs', policy), '> 0 points')
+  assert.equal(thresholdText('deflated_sharpe', policy), '≥ 0.95 probability')
+  assert.equal(thresholdText('break_even_cost', policy), '≥ 3 × the assumed cost')
+  assert.equal(thresholdText('each_sub_period', policy), '3 of 3 thirds')
+  assert.equal(thresholdText('other_seeds_agree', policy), '> 0.5 ROC AUC, every seed')
+  assert.equal(thresholdText('costs_x2', null), null)
+})
+
+test('the policy parser is tolerant: a bad policy is null, unknown ids and fields are dropped', () => {
+  assert.equal(parseCheckPolicy(undefined), null)
+  assert.equal(parseCheckPolicy(camelizeKeys({ ...served, version: 2 })), null)
+  assert.equal(parseCheckPolicy(camelizeKeys({ ...served, sha256: 'short' })), null)
+  assert.equal(parseCheckPolicy(camelizeKeys({ ...served, rigor: 'extreme' })), null)
+  const loose = parseCheckPolicy(camelizeKeys({ ...served, stress_checks: [...served.stress_checks, 'placebo_shift'], thresholds: { ...served.thresholds, placebo_shift: 1, deflated_sharpe: 'x' }, extra: true }))
+  assert.ok(loose)
+  assert.deepEqual(loose.stressChecks, RIGOR_STRESS_V1.standard)
+  assert.equal(loose.thresholds.deflated_sharpe, undefined)
+})
+
+test('the chosen level reads its stress list from the policy; the others from the v1 mirror', () => {
+  const policy = parseCheckPolicy(camelizeKeys({ ...served, stress_checks: ['costs_x2'] }))
+  assert.deepEqual(stressFor('standard', policy), ['costs_x2'])
+  assert.deepEqual(stressFor('quick', policy), [])
+  assert.equal(stressFor('thorough', policy).length, 5)
+})
+
+test('the fixture quote carries a policy the parser accepts, and its checks line by key', () => {
+  for (const rigor of ['quick', 'standard', 'thorough'] as const) {
+    const policy = parseCheckPolicy(fixturePolicy(rigor))
+    assert.ok(policy)
+    assert.deepEqual(policy.stressChecks, RIGOR_STRESS_V1[rigor])
+  }
+  assert.equal(checksLine(quote({ lines: [{ key: 'checks', label: 'Checks', amount: 0.12, note: null }] }))?.amount, 0.12)
+  assert.equal(checksLine(quote()), null)
+})
