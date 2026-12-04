@@ -30,7 +30,7 @@ Start here before any Model Lab work, in any repo. The plan and research were wr
 - #177, hold-out and dated decay on;
 - #174, job contract v2: regimes, bar facts, no final fit.
 
-**Still to do:** the founder's canaries (list in ENG-338), deferred on 04/12.
+**Canaries:** moved on 04/12 by the founder to [ENG-348](https://linear.app/financestocks/issue/ENG-348), the Vesconte MCP. They run when an agent can launch runs through it with a service account. They no longer block flag-on merges or installs. The technical steps stay in finance-infra `docs/ENG259_SHARDS_CUTOVER.md`.
 
 | Phase | Code | In production |
 |---|---|---|
@@ -47,7 +47,7 @@ Start here before any Model Lab work, in any repo. The plan and research were wr
 - R5 (reuse without overfitting): all units are merged except unit 6, pricing, and unit 7a, benchmarks. Shared training (unit 2) is installed with its flag off.
 - R6 (timing): its contracts are merged.
 
-**Turning things on.** Each is its own PR after an installed canary:
+**Turning things on.** Each is its own PR, merged once its worker binding is installed (canaries: ENG-348):
 - shared training;
 - the placebo suite;
 - the signal test, which also needs the template decision on finance-infra #249.
