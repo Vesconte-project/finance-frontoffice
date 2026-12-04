@@ -1,4 +1,4 @@
-import { AUDIT_METRICS, AUDIT_STATUSES, AUDIT_TESTS, CHECK_SCALES, CLAIM_CHECKS, EXECUTION_MODES, STRESS_CHECKS, STRESS_REASONS, ModelLabError, ROW_FILTERS, ROW_FILTER_REASONS, ROW_FILTER_UNAVAILABLE, SIGNAL_BUCKETS, SIGNAL_CONTRACT, SIGNAL_NOT_EXERCISED, SIGNAL_NOT_EXERCISED_REASONS, SIGNAL_UNAVAILABLE, TIMING_AT, TIMING_ROLES, type AuditTest, type CheckFamilies, type CheckFamily, type DetailRowFilter, type FamilyCheck, type HoldOut, type StressBlock, type DetailTiming, type LeakageAudit, type ReturnBasis, type SignalBar, type SignalHorizon, type SignalInterval, type SignalNotExercised, type SignalStair, type SignalTest, type SignalTicker, type TestResults, type TimingInput, type TimingStop, type Variant, type VariantDetail } from './contract'
+import { AUDIT_METRICS, AUDIT_STATUSES, AUDIT_TESTS, CHECK_SCALES, CLAIM_CHECKS, EXECUTION_MODES, STRESS_CHECKS, STRESS_REASONS, ModelLabError, ROW_FILTERS, ROW_FILTER_REASONS, ROW_FILTER_UNAVAILABLE, SIGNAL_BUCKETS, SIGNAL_CONTRACT, SIGNAL_NOT_EXERCISED, SIGNAL_NOT_EXERCISED_REASONS, SIGNAL_UNAVAILABLE, TIMING_AT, TIMING_ROLES, TIMING_PARTS, TIMING_RESOLUTIONS, TIMING_INSTANT_FIELDS, BAR_SESSIONS, BAR_CLOSES, TIME_UNITS, type TimingClock, type AuditTest, type CheckFamilies, type CheckFamily, type DetailRowFilter, type FamilyCheck, type HoldOut, type StressBlock, type DetailTiming, type LeakageAudit, type ReturnBasis, type SignalBar, type SignalHorizon, type SignalInterval, type SignalNotExercised, type SignalStair, type SignalTest, type SignalTicker, type TestResults, type TimingInput, type TimingStop, type Variant, type VariantDetail } from './contract'
 import { MISSING_REASON } from '../missing-value'
 
 /**
@@ -346,28 +346,57 @@ const need = (ok: boolean) => (ok ? undefined : no())
 const oneOf = (set: readonly string[], value: unknown) => isText(value) && set.includes(value)
 const oneOfOrNull = (set: readonly string[], value: unknown) => value === null || oneOf(set, value)
 
-function readStop(value: unknown): TimingStop | null {
+/* v2 (R6 C4): an instant always carries its offset, and only a `second`-resolution field may hold one, so a date is never read as a precise instant. */
+const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/
+const LOCAL_TIME = /^([01]\d|2[0-3]):[0-5]\d$/
+const FREQUENCY = /^[1-9]\d{0,3}(s|m|h|d|w)$/
+
+function readStop(value: unknown, version: number): TimingStop | null {
   if (value === null) return null
   if (!isRecord(value) || !isInt(value.session) || !oneOf(TIMING_AT, value.at) || !isText(value.source)) no()
+  if (version === 1) return value as unknown as TimingStop
+  need(oneOfOrNull(TIMING_PARTS, value.part) && oneOf(TIMING_RESOLUTIONS, value.resolution))
+  need(value.instant === null || (value.resolution === 'second' && isText(value.instant) && INSTANT.test(value.instant)))
   return value as unknown as TimingStop
 }
 
-function readTimingInput(value: unknown): TimingInput {
+function readClock(value: unknown): TimingClock {
+  if (!isRecord(value) || !oneOfOrNull(TIMING_PARTS, value.part) || !oneOf(TIMING_RESOLUTIONS, value.resolution) || !isText(value.source)) no()
+  need(value.localTime === null || (isText(value.localTime) && LOCAL_TIME.test(value.localTime)))
+  need(textOrNull(value.timezone) && (value.localTime === null) === (value.timezone === null))
+  return value as unknown as TimingClock
+}
+
+function readTimingInput(value: unknown, version: number): TimingInput {
   if (!isRecord(value) || !isText(value.name) || !oneOf(TIMING_ROLES, value.role)) no()
   return {
     name: value.name as string,
     role: value.role as TimingInput['role'],
-    measured: readStop(value.measured),
-    published: readStop(value.published),
-    used: readStop(value.used),
-    traded: readStop(value.traded),
+    measured: readStop(value.measured, version),
+    published: readStop(value.published, version),
+    used: readStop(value.used, version),
+    traded: readStop(value.traded, version),
     unavailable: reasons(value.unavailable),
   }
 }
 
+function readTimingV2(v: Json): Pick<DetailTiming, 'bar' | 'timeUnit' | 'instants'> {
+  const bar = v.bar
+  if (!isRecord(bar) || !isText(bar.frequency) || !FREQUENCY.test(bar.frequency) || !oneOf(BAR_SESSIONS, bar.session) || !oneOf(BAR_CLOSES, bar.close) || !isText(bar.source)) no()
+  need(oneOf(TIME_UNITS, v.timeUnit))
+  if (!isRecord(v.instants)) no()
+  const instants = v.instants as Json
+  return {
+    bar: bar as unknown as DetailTiming['bar'],
+    timeUnit: v.timeUnit as DetailTiming['timeUnit'],
+    instants: Object.fromEntries(TIMING_INSTANT_FIELDS.map((field) => [field, readClock(instants[field])])) as DetailTiming['instants'],
+  }
+}
+
 export function readTiming(value: unknown): DetailTiming {
-  if (!isRecord(value) || value.version !== 1) no()
+  if (!isRecord(value) || (value.version !== 1 && value.version !== 2)) no()
   const v = value as Json
+  const version = value.version as 1 | 2
   for (const key of ['featureLagSessions', 'signalToReturnLagSessions', 'labelHorizonSessions']) need(intOrNull(v[key]))
   need(oneOfOrNull(EXECUTION_MODES, v.executionMode))
   for (const key of ['decisionTimePolicy', 'decisionTimezone']) need(textOrNull(v[key]))
@@ -375,7 +404,8 @@ export function readTiming(value: unknown): DetailTiming {
   if (v.inputs !== null && !Array.isArray(v.inputs)) no()
   return {
     ...(v as unknown as DetailTiming),
-    inputs: v.inputs === null ? null : (v.inputs as unknown[]).map(readTimingInput),
+    ...(version === 2 ? readTimingV2(v) : {}),
+    inputs: v.inputs === null ? null : (v.inputs as unknown[]).map((input) => readTimingInput(input, version)),
     sources: reasons(v.sources),
     unavailable: reasons(v.unavailable),
   }
