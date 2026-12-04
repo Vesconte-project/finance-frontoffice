@@ -283,7 +283,7 @@ export const STATE_COPY = {
     status: 'invite',
     surface: 'inline',
     statusLabel: 'Free account',
-    title: 'Name every company here',
+    title: 'See every company here',
     primary: 'Create account',
     secondary: 'Sign in',
     where: 'Atlas map, signed out: zoomed in with density patches in view, until hidden or zoomed out',

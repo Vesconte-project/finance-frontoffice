@@ -234,7 +234,7 @@ test('signed out the regions show their density: a patch says its band, zooming 
   await page.getByRole('button', { name: 'Close details' }).click()
   // zoomed in over the patches, a quiet invite; a sign-up comes back to the region in view
   for (let step = 0; step < 4; step += 1) await page.getByRole('button', { name: 'Zoom in' }).click()
-  await expect(invite.getByRole('heading', { name: 'Name every company here' })).toBeVisible()
+  await expect(invite.getByRole('heading', { name: 'See every company here' })).toBeVisible()
   await expect(invite.getByRole('link', { name: 'Create account' })).toHaveAttribute('href', /^\/sign-up\?redirect_url=%2Fmarkets%2Fnetwork%3Fz%3Dfx-zone-alpha$/)
   await expectReadableButton(invite.getByRole('link', { name: 'Create account' }))
   // the invite stays clear of the zoom corner

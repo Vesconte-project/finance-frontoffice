@@ -151,7 +151,7 @@ export default function AtlasLayers(props: Props) {
 
       <h3 className={styles.layerGroup}>Overlays</h3>
       <div className={styles.layerRow}>
-        <Overlay symbol="links" title="Strongest links" hint="The 15 region pairs with the most strong ties, with their counts." checked={props.strongLinks} onChange={props.onStrongLinks} pro />
+        <Overlay symbol="links" title="Strongest links" hint="Region pairs with the most strong ties, with their counts." checked={props.strongLinks} onChange={props.onStrongLinks} pro />
         {props.strongLinks ? props.linksList : null}
       </div>
       <Row feature="accuracy" pro={pro} onLocked={onLocked}>
