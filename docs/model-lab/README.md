@@ -18,59 +18,61 @@ Start here before any Model Lab work, in any repo. The plan and research were wr
 | [`research/r5-reuse-without-overfitting.md`](research/r5-reuse-without-overfitting.md) | R5: every path by which reuse or cheap sweeps can cause overfitting, the guard for each, the decisions taken on 04/12 (pricing, benchmarks, limits, final training) and the ordered units. **Read before any unit that shares, caches or recomputes results** |
 | [`research/r6-events-sessions-timing.md`](research/r6-events-sessions-timing.md) | R6: events, sessions and timing. What event data and timestamps exist, returns split at the open and around events, "is it still worth it after the move", the leak paths of event timing with one guard each (G0 extended to instants), the contract changes that make frequency and session explicit, the staged path to extended hours and intraday, and the ordered units. **Read before any unit that uses an event, an open price or a time of day** |
 
-## Status on 2026-12-04, 12:00 UTC
+## Status on 2026-12-04, 14:30 UTC
 
-**Installed in production** (ENG-338, as recorded by the server agent on 03/12):
-- platform V14 and the durable record;
-- backend `a5d2f60`, on total return;
-- worker binding `15f4c3d` (#264) with template `ba30912a`;
-- the backfill.
+**Installed in production on 04/12** (ENG-338):
+- platform V15 → V19;
+- the admin operator rebound;
+- backend `982079f`;
+- the worker binding #277: orchestrator `ebea4a3`, ml-lab `800eb6f`, backtest `3a8c189`, strategy-lab `aebc199`.
 
-Nothing was installed on 04/12. Everything below is merged on `main` and waits for the install order in [ENG-338](https://linear.app/financestocks/issue/ENG-338). The frontoffice deploys from `main` on Vercel, so its screens are live and show only what the installed backend serves.
+**Merged after that, out with the next backend release (no migration):**
+- #177, hold-out and dated decay on;
+- #174, job contract v2: regimes, bar facts, no final fit.
 
-| Phase | Code | Installed |
+**Still to do:** the founder's canaries (list in ENG-338), deferred on 04/12.
+
+| Phase | Code | In production |
 |---|---|---|
 | 0 Visible and durable | Done | Yes |
-| 1 A run you can read | Done: B1.3 and B1.5 (backend #145), B1.4 (backtest #23, backend #146), period guard in sessions (#147) | No: backend release and worker binding #265 |
-| 2 How sure | Done, B2.1–B2.10 and F2.1–F2.4 (table in `plan.md`). B2.8 regimes is behind `JOB_CONTRACT_V2_ENABLED` (backend #174, open) | No: V15, backend release, worker bindings |
-| 3 Hold-out | Done: B3.1 and B3.2 (backend #162, V16; orchestrator #52/#53), F3.1 (frontoffice #190). Turned on by backend #171 (open) | No: V16, binding #272, then merge #171 |
-| 4 Try to break it | Done except B4.5 (paused). Flags `PLACEBO_SUITE_ENABLED` and `SIGNAL_TEST_ENABLED` stay off | No: worker binding #268 (merged) |
+| 1 A run you can read | Done | Yes |
+| 2 How sure | Done B2.1–B2.10, F2.1–F2.4. **New:** B2.11, B2.12, F2.5 (luck or signal, ENG-346) | Yes. Regimes and hold-out come with the next backend release |
+| 3 Hold-out | Done | With the next backend release |
+| 4 Try to break it | Done except B4.5 (paused). **New:** B4.6–B4.8 (training fixes, ENG-346). Placebo suite and signal test are off | Yes, flags off |
+| UI pass | Not started: waits for the founder's list (ENG-347) | — |
 | 5 Models, cards, review | Not started | — |
 | 6 Over time | Not started | — |
 
-**Cross-phase work (research R5 and R6):**
-- R5, reuse without overfitting:
-  - stage keys (#164), counted looks and honest set numbers (#173, V18), picked-forward headline (frontoffice #191);
-  - exact copies refused (#166), claims picked after results capped at unclear (#175, D6), no final fit when a job asks (ml-lab #26, orchestrator #55);
-  - shared training per training key: orchestrator #56 merged with the flag off, binding finance-infra #277 open.
-- R6, timing:
-  - timing contract v2 (backend #167, frontoffice #189);
-  - exchange sessions as instants (data-ops #144);
-  - the variant's time grain (#168, V17).
+**Cross-phase work:**
+- R5 (reuse without overfitting): all units are merged except unit 6, pricing, and unit 7a, benchmarks. Shared training (unit 2) is installed with its flag off.
+- R6 (timing): its contracts are merged.
 
-**Backend `main` needs platform V19.** Atlas Pro (backend #176, infra #276) moved the backend's schema range to 19..19. A backend release from `main` therefore needs V15 → V19 applied first.
+**Turning things on.** Each is its own PR after an installed canary:
+- shared training;
+- the placebo suite;
+- the signal test, which also needs the template decision on finance-infra #249.
 
 **Still open:**
-- R5 unit 6, pricing each distinct training once: after unit 2 is installed and the guards are on screen;
-- R5 unit 7a, the four benchmark series in the bundle: next contract round;
-- the B2.1 bootstrap's measured coverage (about 89% for a 90% range): measure, then correct;
-- turning on shared training, the placebo suite and the signal test: each is its own PR after an installed canary. The signal test also needs the template decision on finance-infra #249.
+- R5 unit 6, pricing each distinct training once;
+- R5 unit 7a, the four benchmark series;
+- the B2.1 bootstrap coverage, about 89% for a 90% range.
+- **Data, deferred by the founder to the end:**
+  - prices stop at 11/11 because `feature-build-daily` fails every night (ENG-261);
+  - the host monitor is down since 04/12 11:27.
 
 ## Work in progress: do not duplicate
 
-Each line is a unit reserved on the founder's laptop station. A cloud agent must pick something else.
+None on 04/12, 14:30 UTC.
 
-| Unit | Scope | Repo |
-|---|---|---|
-| `eng259/r5-u2-worker-tree/r1` | R5 unit 2, one training per training key (flag off): binding finance-infra #277 | finance-research-orchestrator, finance-infra |
+## Next, in suggested order
 
-## Free units, in suggested order
+1. **B2.11, then B2.12** (backend, ENG-346): luck or signal on the fold block.
+2. **B4.6 and B4.7** (ml-lab, ENG-346): need the B0.4 proof and a binding.
+3. **UI pass** (ENG-347): starts from the founder's list.
+4. **Phase 5:** B5.1 and B5.2 in the backend can run in parallel with the UI pass; F5.1 comes after it.
+5. **R5 unit 7a** (benchmarks) and the bootstrap coverage.
 
-1. **B2.1 coverage:** measure the bootstrap's coverage on null series and correct the block length or method if it stays under 90%. Backend only (`app/model_lab_statistics.py`); every interval on the site moves, so ship it with a before/after table.
-2. **R5 unit 7a:** the four benchmark series in the bundle (R5 D2). It changes the job contract: run the B0.4 proof (rule 2) and add a binding.
-3. **Phase 5** (B5.1, B5.2, F5.1): model object and card from the kept variant, then candidates. Read `plan.md` Phase 5 first; B5.3 needs the registry ADR (ENG-199).
-
-R5 unit 6 (pricing each distinct training once) waits until unit 2 is installed and turned on.
+B4.8 waits for the founder's decision. R5 unit 6 waits for shared training to be turned on.
 
 ## Founder decisions
 

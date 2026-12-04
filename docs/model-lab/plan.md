@@ -140,6 +140,9 @@ The composer (#167), the panels on fixtures (#168) and the polish round (#169) a
 | F2.2 | Claim and stress check rows under their charts; block 6 complete | frontoffice | M | B2.4, B2.5 |
 | F2.3 | Composer: "Checks" section replaces "Extra checks" and "How careful" (the paused composer unit resumes here) | frontoffice | M | B2.5 |
 | F2.4 | Compare runs page; thesis compare deleted | frontoffice | M | B2.9 |
+| B2.11 | Luck or signal per fold: the no-signal band for each fold's AUC, and pooled AUC and Brier with intervals, from the out-of-fold predictions ([ENG-346](https://linear.app/financestocks/issue/ENG-346), added 04/12) | backend | M | B2.7 |
+| B2.12 | Prediction checks: "Skill above the base rate", "Calibrated", "Skill positive per fold" (ENG-346) | backend | M | B2.11 |
+| F2.5 | Fold block: a saturated in-sample reads as a sentence, not a gap; the noise band; the base rate beside accuracy. Built inside the UI pass ([ENG-347](https://linear.app/financestocks/issue/ENG-347)) | frontoffice | S | B2.11 |
 
 **Status on 2026-12-04** (merged is not installed; the install order is in [ENG-338](https://linear.app/financestocks/issue/ENG-338)):
 
@@ -200,6 +203,9 @@ The composer (#167), the panels on fixtures (#168) and the polish round (#169) a
 | B4.4 | Seed variance; fixed, versioned list of named episodes | ml-lab, backend | M | B2.8 |
 | B4.5 | Delisting dates and terminal returns: scope the source (research first) | data-ops | S, then L | — |
 | F4.1 | Block 5 complete, block 7 complete, the signal-test page variant | frontoffice | L (two units) | B4.1–B4.3 |
+| B4.6 | Purge counted in sessions, and the embargo the composer asks for (ENG-346, added 04/12). Changes results; needs a binding | ml-lab, infra | S | — |
+| B4.7 | Calibration fitted on predictions the model did not see (ENG-346) | ml-lab, infra | M | — |
+| B4.8 | Prudent fixed defaults for `gbm` and `forest` on few rows, with no tuner. **Founder decision:** it changes every result of these models and the compiled job (ENG-346) | backend, orchestrator, infra | M | founder |
 
 **Status on 2026-12-04** (merged is not installed; the install order is in [ENG-338](https://linear.app/financestocks/issue/ENG-338)):
 
@@ -216,6 +222,14 @@ Worker runtime: finance-infra main already binds ml-lab `670b2da`, which carries
 
 **Record now.** Known-at and used-at per input; null distributions with their seeds.
 **Exit criteria.** A deliberately leaky feature in dev turns a guard to "does not hold" and blocks Keep. A signal test on three tickers shows a staircase and reads "9 checks do not apply: no model was trained, no positions were simulated".
+
+### UI pass — before Phase 5 ([ENG-347](https://linear.app/financestocks/issue/ENG-347), added 04/12)
+
+**Why.** Phases 1–4 built each screen block by block from served data. The founder (04/12): "em termos de ui ainda temos que mudar imenso. não está bom assim como está."
+**How.**
+- First the founder's list of what is wrong, screen by screen: `/lab`, thesis, run, set, compare, composer. Nothing starts without it.
+- Then units per screen, following the playbook, the founder verdicts and the `vesconte-ui-*` skills, with a visual review before each PR. F2.5 is built here.
+**Exit.** The founder reviews each screen live and accepts it.
 
 ### Phase 5 — Models, cards and review
 
