@@ -8,13 +8,16 @@ import {
   capBulk,
   capStep,
   contourAnchor,
+  fogBand,
   parseCompanyPanel,
   parseMarketCorrelation,
   parseOverview,
   parseZonePanel,
   sizeSteps,
 } from '../lib/atlas-model'
+import { atlasAuthHref, atlasViewPath, fogAt, fogReveal, fogShade, fogText, ghostStrands, readAtlasView, signedOutZonePanel, withoutAtlasView } from '../lib/atlas-signed-out'
 import {
+  LEVEL_ZOOM,
   RELIEF_PITCH,
   atlasBounds,
   ballRadius,
@@ -410,4 +413,117 @@ test('a related company carries its last daily move from the panel itself (ENG-2
   })
   assert.ok(panel)
   assert.deepEqual(panel.neighbours.map((n) => [n.symbol, n.changePercent]), [['LLY', 1.25], ['MRK', null], ['AMGN', null]])
+})
+
+// ------------------------------------------------------------ signed out after FV-30 (ENG-232)
+
+// The signed-out overview as the backend now sends it: a coarsened outline, a cell side, banded fog and leaders.
+const signedOutMap = {
+  ...signedOut,
+  zones: [
+    {
+      zoneId: 'residual-a', label: 'Semiconductors', labelSource: 'industry', memberCount: 40, x: 1, y: 2,
+      contour: { type: 'rings', rings: [[[0, 0], [4, 0], [4, 4], [0, 4]], [[9, 9], [9]]] },
+      cell: 2,
+      leaders: ['AMD', 'NVDA', 'AVGO', 'MU', 'TSM'],
+      fog: [
+        { x: 1, y: 1, countMin: 3, countMax: 5 },
+        { x: 3, y: 1, countMin: 21, countMax: null },
+        { x: 3, y: 3, countMin: 6 },
+        { x: 'far', y: 3, countMin: 6, countMax: 10 },
+        { x: 1, y: 3, countMin: 11, countMax: 4 },
+        { x: 1, y: 3, countMin: 2.5, countMax: 4 },
+      ],
+    },
+    { zoneId: 'residual-b', label: 'Oil & Gas', labelSource: 'industry', memberCount: 30, x: -4, y: -1, contour: { type: 'circle', x: -4, y: -1, radius: 1 }, fog: [{ x: -4, y: -1, countMin: 3, countMax: 5 }] },
+  ],
+}
+
+test('a signed-out zone reads its outline, cell, fog bands and four leaders, and drops what is malformed', () => {
+  const atlas = parseOverview(signedOutMap)
+  assert.ok(atlas)
+  const [a, b] = atlas.zones
+  assert.equal(a.contour?.type, 'rings')
+  assert.equal(a.contour?.type === 'rings' ? a.contour.rings.length : 0, 1)
+  assert.deepEqual([a.x, a.y], [1, 2])
+  assert.equal(a.cell, 2)
+  assert.deepEqual(a.leaders, ['AMD', 'NVDA', 'AVGO', 'MU'])
+  // a missing top, a malformed place or an upside-down band is dropped; the open top band stays
+  assert.deepEqual(a.fog, [{ x: 1, y: 1, countMin: 3, countMax: 5 }, { x: 3, y: 1, countMin: 21, countMax: null }])
+  // fog without a cell side cannot be drawn
+  assert.equal(b.cell, null)
+  assert.deepEqual(b.fog, [])
+  // signed in, no fog arrives at all
+  const free = parseOverview({ ...signedOutMap, access: freeAccess, zones: [{ zoneId: 'z', label: 'Z', memberCount: 3 }] })
+  assert.deepEqual([free?.zones[0].cell, free?.zones[0].fog], [null, []])
+})
+
+test('a fog cell reads as its band, shows only past level 1 and is found inside its region', () => {
+  assert.equal(fogBand({ countMin: 6, countMax: 10 }), '6–10')
+  assert.equal(fogText({ countMin: 21, countMax: null }), '21+ companies here')
+  assert.equal(fogText({ countMin: 3, countMax: 5 }), '3–5 companies here')
+  assert.deepEqual([3, 6, 11, 21].map((countMin) => fogShade({ countMin })), [0, 1, 2, 3])
+  assert.equal(fogReveal(1), 0)
+  assert.equal(fogReveal(LEVEL_ZOOM[1] - 0.3), 0)
+  assert.ok(fogReveal(LEVEL_ZOOM[1]) > 0 && fogReveal(LEVEL_ZOOM[1]) < 1)
+  assert.equal(fogReveal(LEVEL_ZOOM[2]), 1)
+  const atlas = parseOverview(signedOutMap)
+  assert.ok(atlas)
+  assert.deepEqual(fogAt(atlas.zones, 3.5, 0.5)?.fog, { x: 3, y: 1, countMin: 21, countMax: null })
+  assert.equal(fogAt(atlas.zones, 3, 3), null)
+  // inside a cell's square but outside its region: nothing
+  assert.equal(fogAt(atlas.zones, 0.5, -0.5), null)
+})
+
+test('signed out, a region panel is built from the map on the page: name, size, leaders and tie counts', () => {
+  const atlas = parseOverview(signedOutMap)
+  assert.ok(atlas)
+  const panel = signedOutZonePanel(atlas, 'residual-a')
+  assert.ok(panel)
+  assert.equal(panel.label, 'Semiconductors')
+  assert.equal(panel.memberCount, 40)
+  assert.deepEqual(panel.leaders, [
+    { symbol: 'AMD', name: 'Advanced Micro Devices' }, { symbol: 'NVDA', name: null }, { symbol: 'AVGO', name: null }, { symbol: 'MU', name: null },
+  ])
+  assert.deepEqual(panel.links, [{ zoneId: 'residual-b', tieCount: 12, meanCorrelation: null }])
+  assert.deepEqual(panel.members, [])
+  assert.equal(signedOutZonePanel(atlas, 'missing'), null)
+})
+
+test('ghost strands go from a company to the other regions its ties land in, weighted by share, never to its own', () => {
+  const atlas = parseOverview(signedOutMap)
+  assert.ok(atlas)
+  const zones = new Map(atlas.zones.map((zone) => [zone.zoneId, zone]))
+  const memberships = [
+    { zoneId: 'residual-a', label: null, share: 0.7 },
+    { zoneId: 'residual-b', label: null, share: 0.3 },
+    { zoneId: 'gone', label: null, share: 0.1 },
+    { zoneId: 'residual-b', label: null, share: 0 },
+  ]
+  // not on the map: from its region's middle
+  assert.deepEqual(ghostStrands(null, 'residual-a', memberships, zones), [{ from: [1, 2], to: [-4, -1], zoneId: 'residual-b', share: 0.3 }])
+  // on the map: from its ball
+  assert.deepEqual(ghostStrands([1.2, 2.1], 'residual-a', memberships, zones)[0].from, [1.2, 2.1])
+  assert.deepEqual(ghostStrands(null, 'gone', memberships, zones), [])
+})
+
+test('sign-up and sign-in from the atlas carry the view back, and the view is read back defensively', () => {
+  assert.equal(atlasViewPath(), '/markets/network')
+  assert.equal(atlasViewPath({ company: 'nvda', zone: 'residual-a' }), '/markets/network?c=NVDA')
+  assert.equal(atlasViewPath({ zone: 'residual-a' }), '/markets/network?z=residual-a')
+  assert.equal(atlasAuthHref('sign-up', { company: 'NVDA' }), '/sign-up?redirect_url=%2Fmarkets%2Fnetwork%3Fc%3DNVDA')
+  assert.equal(atlasAuthHref('sign-in'), '/sign-in?redirect_url=%2Fmarkets%2Fnetwork')
+  assert.equal(atlasAuthHref('sign-up', { zone: '../admin' }), '/sign-up?redirect_url=%2Fmarkets%2Fnetwork')
+  assert.deepEqual(readAtlasView('?c=nvda&week=panel'), { company: 'NVDA', zone: null })
+  assert.deepEqual(readAtlasView('?z=residual-a'), { company: null, zone: 'residual-a' })
+  assert.deepEqual(readAtlasView('?c=%3Cscript%3E&z=..%2F'), { company: null, zone: null })
+  assert.equal(withoutAtlasView('?c=NVDA&week=panel'), '?week=panel')
+  assert.equal(withoutAtlasView('?z=a'), '')
+})
+
+test('a signed-in company panel carries its place and level; a signed-out one never does', () => {
+  const inside = parseCompanyPanel({ asOf: '2026-10-16', access: freeAccess, symbol: 'AMD', zoneId: 'z1', x: 1.25, y: -2, level: 2 })
+  assert.deepEqual([inside?.x, inside?.y, inside?.level], [1.25, -2, 2])
+  const outside = parseCompanyPanel({ asOf: '2026-10-16', access: signedOutAccess, symbol: 'AMD', zoneId: 'z1' })
+  assert.deepEqual([outside?.x, outside?.y, outside?.level], [null, null, null])
 })

@@ -37,12 +37,15 @@ export type AtlasResult<T> =
   | { status: 'not_found' }
   /** The backend could not answer this question as asked (422), e.g. two sets that are the same. */
   | { status: 'invalid' }
+  /** The reader's budget is spent (429): not a fault; it frees up after `retryAfter`, when the backend says. */
+  | { status: 'limited'; retryAfter: string | null }
   | { status: 'unavailable' }
 
 /**
  * One backend read. The reader's session, when there is one, is forwarded by
  * `fetchBackendResponse`; without one the backend serves the signed-out
- * projection. A refusal keeps its reason so the screen can say what unlocks it.
+ * projection. A refusal keeps its reason so the screen can say what unlocks it,
+ * and a spent budget (429) keeps its wait, so the screen can say when more opens.
  */
 async function readAtlas<T>(path: string, context: string, parse: (value: unknown) => T | null, init?: RequestInit): Promise<AtlasResult<T>> {
   let response: Response
@@ -63,6 +66,7 @@ async function readAtlas<T>(path: string, context: string, parse: (value: unknow
   }
   if (response.status === 404) return { status: 'not_found' }
   if (response.status === 422) return { status: 'invalid' }
+  if (response.status === 429) return { status: 'limited', retryAfter: response.headers.get('Retry-After') }
   if (!response.ok) return { status: 'unavailable' }
   const data = parse(body)
   return data ? { status: 'ok', data } : { status: 'unavailable' }
@@ -134,6 +138,9 @@ export function atlasRouteResponse<T>(result: AtlasResult<T>): Response {
       return Response.json({ detail: 'not_found' }, { status: 404, headers })
     case 'invalid':
       return Response.json({ detail: 'invalid' }, { status: 422, headers })
+    case 'limited':
+      // the wait goes on, so the browser can say when more opens up
+      return Response.json({ detail: 'limited' }, { status: 429, headers: result.retryAfter ? { ...headers, 'Retry-After': result.retryAfter } : headers })
     default:
       return Response.json({ detail: 'unavailable' }, { status: 503, headers })
   }

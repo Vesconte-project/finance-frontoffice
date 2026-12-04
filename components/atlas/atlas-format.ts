@@ -1,8 +1,10 @@
 import { formatFullDay } from '../../lib/format-date'
+import { atlasAuthHref } from '../../lib/atlas-signed-out'
 /** Small formatting and link helpers shared by the atlas's client components. */
 
-export const SIGN_UP_HREF = '/sign-up?redirect_url=/markets/network'
-export const SIGN_IN_HREF = '/sign-in?redirect_url=/markets/network'
+/** Sign up or in from the atlas with no view to reopen; links that have one use `atlasAuthHref`. */
+export const SIGN_UP_HREF = atlasAuthHref('sign-up')
+export const SIGN_IN_HREF = atlasAuthHref('sign-in')
 /** The plans page the rest of the site links to for paid features. */
 export const PLANS_HREF = '/pricing'
 

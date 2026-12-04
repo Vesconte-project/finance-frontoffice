@@ -19,7 +19,7 @@ import {
 const access = { tier: 'free', maxLevel: 3, historyWeeks: 0, lines: true, bundleTies: true, truePositions: true, movement: false }
 
 function zone(zoneId: string, extra: Partial<AtlasZone> = {}): AtlasZone {
-  return { zoneId, label: zoneId, memberCount: 10, x: 0, y: 0, contour: null, contourByValue: null, leaders: [], labelSource: null, labelSupport: null, dominantSector: null, totalMarketCap: null, cohesion: null, fidelity: null, ...extra }
+  return { zoneId, label: zoneId, memberCount: 10, x: 0, y: 0, contour: null, contourByValue: null, leaders: [], labelSource: null, labelSupport: null, dominantSector: null, totalMarketCap: null, cohesion: null, fidelity: null, cell: null, fog: [], ...extra }
 }
 
 test('zones, bundles and panels read the region facts, and drop what is malformed', () => {

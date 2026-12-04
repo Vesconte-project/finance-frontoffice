@@ -4,8 +4,9 @@
  * is not an atlas at all reads as `null`.
  *
  * What a reader receives depends on their tier (backend rule 7):
- * - signed out: zones in their true place with a circle, companies at levels 0–1
- *   placed schematically, and only tie counts between zones;
+ * - signed out: zones at their true centre with a coarsened outline (a circle when
+ *   none is stored), the companies of levels 0–1 placed inside it by size rank only,
+ *   the rest as banded fog cells, and only tie counts between zones;
  * - free (signed in): the real map of the newest week;
  * - Pro: the same with history, movement, the total lens and the tools (`access.pro`;
  *   `atlas.pro` is not registered yet, so nobody is Pro in production).
@@ -56,7 +57,14 @@ export type AtlasZone = {
   cohesion: number | null
   /** Signed in only: mean map accuracy of its companies, 0–1. */
   fidelity: number | null
+  /** Signed out only: the side of the zone's fog squares, in map units. */
+  cell: number | null
+  /** Signed out only: where the companies not on the map sit, as banded squares of side `cell`. */
+  fog: AtlasFog[]
 }
+
+/** A square of the zone's lattice holding companies a signed-out reader is not shown, counted by band. */
+export type AtlasFog = { x: number; y: number; countMin: number; countMax: number | null }
 
 export type AtlasLabelSource = 'theme' | 'sector' | 'industry'
 const LABEL_SOURCES: readonly AtlasLabelSource[] = ['theme', 'sector', 'industry']
@@ -158,6 +166,10 @@ export type AtlasCompanyPanel = {
   reach: number | null
   /** Signed in only: annualised 20-session volatility, as a fraction. */
   volatility20d: number | null
+  /** Signed in only: its true place and level; a signed-out panel never carries a position. */
+  x: number | null
+  y: number | null
+  level: number | null
 }
 
 export type AtlasZoneMember = AtlasCompanyRef & { share: number | null; marketCap: number | null; industry: string | null }
@@ -307,9 +319,34 @@ function parseZone(value: unknown): AtlasZone | null {
     y: anchor ? anchor[1] : null,
     contour,
     contourByValue: parseContour(raw.contourByValue),
-    leaders: list(raw.leaders).map(text).filter((symbol): symbol is string => symbol !== null),
+    leaders: list(raw.leaders).map(text).filter((symbol): symbol is string => symbol !== null).slice(0, 4),
     ...zoneFacts(raw),
+    ...parseFog(raw),
   }
+}
+
+/** A zone's fog: its cell side and the cells that hold at least three hidden companies; anything malformed is dropped. */
+function parseFog(raw: Raw): { cell: number | null; fog: AtlasFog[] } {
+  const cell = positive(raw.cell)
+  if (cell === null) return { cell: null, fog: [] }
+  const fog: AtlasFog[] = []
+  for (const entry of list(raw.fog).map(record)) {
+    const x = finite(entry?.x)
+    const y = finite(entry?.y)
+    const countMin = finite(entry?.countMin)
+    // `countMax` is null for the open top band ("21+"); anything else must be a whole number.
+    const open = entry?.countMax === null
+    const countMax = open ? null : finite(entry?.countMax)
+    if (x === null || y === null || countMin === null || !Number.isInteger(countMin) || countMin < 1) continue
+    if (!open && (countMax === null || !Number.isInteger(countMax) || countMax < countMin)) continue
+    fog.push({ x, y, countMin, countMax })
+  }
+  return { cell, fog }
+}
+
+/** A fog cell's band as the reader reads it: "6–10", or "21+" when it has no top. */
+export function fogBand(fog: Pick<AtlasFog, 'countMin' | 'countMax'>): string {
+  return fog.countMax === null ? `${fog.countMin}+` : `${fog.countMin}–${fog.countMax}`
 }
 
 function zoneFacts(raw: Raw) {
@@ -548,6 +585,9 @@ export function parseCompanyPanel(value: unknown): AtlasCompanyPanel | null {
     loner: raw.loner === true,
     reach: finite(raw.reach),
     volatility20d: positive(raw.volatility20d),
+    x: finite(raw.x),
+    y: finite(raw.y),
+    level: finite(raw.level) === null ? null : Math.min(ATLAS_MAX_LEVEL, whole(raw.level)),
   }
 }
 
