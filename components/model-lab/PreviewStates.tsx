@@ -18,6 +18,8 @@ const GROUPS: readonly { key: keyof FixtureState; label: string; options: readon
   { key: 'alerts', label: 'Alerts', options: [['some', 'Some'], ['many', 'Many'], ['none', 'None'], ['fail', 'Fails'], ['closed', 'Not served']] },
   // composer unit
   { key: 'composer', label: 'Composer', options: [['ok', 'Works'], ['long-list', 'Long list'], ['quote-fail', 'Price fails'], ['refuse-quota', 'Run: allowance'], ['refuse-forbidden', 'Run: no access'], ['refuse-unavailable', 'Run: not ready']] },
+  // B4.8: the model settings route served and on, served with its flag off, or not served (an older backend).
+  { key: 'settings', label: 'Model settings', options: [['on', 'On'], ['off', 'Flag off'], ['absent', 'Not served']] },
   // Panels unit.
   { key: 'detail', label: 'Run bundle', options: [['v1', 'As today'], ['v2', 'With engine exports']] },
   { key: 'set', label: 'Set', options: [['plain', 'Nothing kept'], ['kept', 'One kept'], ['partial', 'Kept, one failed']] },

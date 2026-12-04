@@ -1,3 +1,4 @@
+import type { SettingsCatalogue } from './settings'
 import type {
   AlertItem,
   CompareRef,
@@ -47,6 +48,8 @@ export type PanelPatch = Readonly<{
  */
 export interface ModelLabSource {
   viewer(): Promise<Viewer>
+  /** B4.8: the model settings catalogue, or null when the platform does not serve one this site can read. Never throws. */
+  settings(): Promise<SettingsCatalogue | null>
 
   listTheses(): Promise<readonly ThesisSummary[]>
   getThesis(id: string): Promise<ThesisDetail>

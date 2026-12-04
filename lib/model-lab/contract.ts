@@ -1,3 +1,4 @@
+import type { HyperBlock } from './settings'
 import type { ThesisSentence } from './thesis-sentence'
 
 /**
@@ -256,6 +257,8 @@ export type Draft = Readonly<{
   registerCandidate: boolean
   /** B3.1: months kept apart at the end of the period (12–36). Left out of the draft when no hold-out is asked for. */
   holdout?: Readonly<{ months: number }>
+  /** B4.8: a preset and the model settings changed from it (`lib/model-lab/settings.ts`). Left out unless the platform's settings route says `enabled`. */
+  hyper?: HyperBlock
 }>
 
 /** The check ids of policy v1 (finance-backend B2.5, `app/model_lab_checks.py`). */

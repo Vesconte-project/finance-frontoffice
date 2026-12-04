@@ -1,6 +1,7 @@
 import { ModelLabError, type Draft, type PanelDraft, type Rigor, type WatchSettings } from './contract'
 import { FAMILIES, PARAMS, defaultValues, type ParamValues } from './params'
 import type { PanelPatch } from './source'
+import { isHyperBlock, type HyperBlock } from './settings'
 import {
   BENCHMARK_OPTIONS,
   CONDITION_OPTIONS,
@@ -123,6 +124,9 @@ export function parseDraft(body: unknown): Draft {
   // B3.1: optional; when present, whole months 12 to 36 (the backend's `Holdout`).
   const holdout = body.holdout
   if (holdout !== undefined && !(isObject(holdout) && Number.isInteger(holdout.months) && (holdout.months as number) >= 12 && (holdout.months as number) <= 36)) bad()
+  // B4.8: optional; its shape only, the platform checks it against its catalogue.
+  const hyper = body.hyper
+  if (hyper !== undefined && !isHyperBlock(hyper)) bad()
   return {
     sentence,
     assets: assetsOf(body.assets),
@@ -134,6 +138,7 @@ export function parseDraft(body: unknown): Draft {
     thesisId: thesis as string | null,
     registerCandidate: bool(body.registerCandidate),
     ...(holdout !== undefined ? { holdout: { months: (holdout as { months: number }).months } } : {}),
+    ...(hyper !== undefined ? { hyper: hyper as HyperBlock } : {}),
   }
 }
 

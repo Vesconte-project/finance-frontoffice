@@ -44,5 +44,8 @@ export default async function NewTestPage({ searchParams }: { searchParams: Prom
     initial = { ...initial, sentence, assets, thesisId, mode: query.edit === '1' ? 'edit' : 'again' }
   }
 
-  return <Composer initial={initial} depth={depth} isAdmin={viewer.role === 'admin'} plan={viewer.plan} quota={viewer.quota} />
+  // B4.8: read on the server; a missing or unreadable catalogue leaves the model settings out.
+  const settings = initial.reuse ? null : await source.settings().catch(() => null)
+
+  return <Composer initial={initial} depth={depth} isAdmin={viewer.role === 'admin'} plan={viewer.plan} quota={viewer.quota} settings={settings} />
 }

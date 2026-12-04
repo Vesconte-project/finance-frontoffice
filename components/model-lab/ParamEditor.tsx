@@ -14,10 +14,12 @@ type ParamEditorProps = {
   several: boolean
   onChange: (values: ParamValue[]) => void
   onSeveral: (on: boolean) => void
+  /** A value as the reader reads it; defaults to the composer's own settings (`formatParam`). B4.8's catalogue settings bring their own. */
+  format?: (value: ParamValue) => string
 }
 
 /** One setting: a value line for numbers, a short list for choices, and an optional "compare several". */
-export default function ParamEditor({ param, values, several, onChange, onSeveral }: ParamEditorProps) {
+export default function ParamEditor({ param, values, several, onChange, onSeveral, format }: ParamEditorProps) {
   const switchId = useId()
   const multi = several || values.length > 1
 
@@ -39,8 +41,8 @@ export default function ParamEditor({ param, values, several, onChange, onSevera
           spec={trackSpecOf(param)}
           values={values.map(Number)}
           onChange={onChange}
-          format={(v) => formatParam(param.id, v)}
-          tickLabel={(v) => `${v}${SHORT_UNIT[param.unit]}`}
+          format={(v) => (format ? format(v) : formatParam(param.id, v))}
+          tickLabel={(v) => (format ? format(v) : `${v}${SHORT_UNIT[param.unit]}`)}
           multi={multi}
           unit={param.unit || 'value'}
         />

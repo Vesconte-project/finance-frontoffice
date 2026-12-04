@@ -45,6 +45,8 @@ import type { ModelLabSource, PanelPatch } from '../source'
 import { describeThesis } from '../thesis-sentence'
 import { memberFor, memberKeyOfRun, initialPanels, panelAlerts, panelEvidence, panelToday, scenarioLibrary, scenarioPanels, withFewAgreementDays, type PanelsScenario } from './panels'
 import { CREDIT_UNIT, quoteDraft } from './quote'
+import { parseSettings, type SettingsCatalogue } from '../settings'
+import { SETTINGS_V1 } from './settings-v1'
 import { variantDetailOf, type DetailFixture } from './detail'
 import { signalDetail, signalResults, signalTestId } from './signal'
 import { buildResults, expired, resultsId, seedFor, withGaps, withUnprovenBenchmark, withoutBenchmarkSeries } from './sets'
@@ -77,6 +79,8 @@ export type FixtureState = Readonly<{
   /* composer unit (lab.composer.*): a long list of chosen stocks, a failing quote, or a Run the platform refuses. */
   /** `duplicates`: the quote refuses exact copies (finance-backend #166, R5 D5). */
   composer: 'ok' | 'long-list' | 'quote-fail' | 'refuse-quota' | 'refuse-forbidden' | 'refuse-unavailable' | 'duplicates'
+  /** B4.8: the settings catalogue served and on, served with `enabled: false` (production until backend #185), or not served (404). */
+  settings: 'on' | 'off' | 'absent'
   /** Panels unit: the panels screens (`fixtures/panels.ts`, "review scenarios"). */
   panels: PanelsScenario
   /** Run page: what a variant's bundle holds; `v2` adds the optional engine exports (folds, drivers, cost grid…), `audit` the leakage audit of a thorough run, `no-lag` a v1 bundle whose feature lag was not recorded. */
@@ -98,7 +102,7 @@ export type FixtureState = Readonly<{
   holdout: 'none' | 'kept' | 'seen' | 'other'
 }>
 
-export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', set: 'plain', review: 'some', checks: 'served', keep: 'ok', holdout: 'none' }
+export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', set: 'plain', review: 'some', checks: 'served', keep: 'ok', holdout: 'none', settings: 'on' }
 
 const CHOICES = {
   role: ['investor', 'admin'],
@@ -110,6 +114,7 @@ const CHOICES = {
   alerts: ['some', 'many', 'none', 'fail', 'closed'],
   thesis: ['full', 'new', 'busy', 'failing'],
   composer: ['ok', 'long-list', 'quote-fail', 'refuse-quota', 'refuse-forbidden', 'refuse-unavailable', 'duplicates'],
+  settings: ['on', 'off', 'absent'],
   // Panels unit.
   panels: ['some', 'many', 'long', 'none', 'empty-library', 'fail', 'tabs-fail', 'few-days'],
   detail: ['v1', 'v2', 'audit', 'no-lag'],
@@ -523,7 +528,15 @@ export class FixtureSource implements ModelLabSource {
     return summaryOf(spec, this.sharedAt(thesisId))
   }
 
+  async settings(): Promise<SettingsCatalogue | null> {
+    if (this.state.settings === 'absent') return null
+    // The platform's v1 catalogue, as the route serves it (finance-backend `configs/model-lab-settings/v1.json`).
+    return parseSettings({ enabled: this.state.settings === 'on', version: SETTINGS_V1.version, sha256: '4d'.repeat(32), catalogue: SETTINGS_V1 })
+  }
+
   async quote(draft: Draft): Promise<Quote> {
+    // B4.8: as the platform does while its flag is off.
+    if (draft.hyper && this.state.settings !== 'on') throw new ModelLabError('invalid')
     // composer unit: the quote failing; the renewal day month first (FV-20).
     if (this.state.composer === 'quote-fail') throw new ModelLabError('unavailable')
     // The finding names the same renewal day the allowance meter reads (viewer `periodEndsAt`).

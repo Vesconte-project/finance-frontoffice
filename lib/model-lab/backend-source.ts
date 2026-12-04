@@ -1,5 +1,5 @@
 import 'server-only'
-import { camelizeKeys, snakeizeKeys } from './case'
+import { camelizeKeys, platformBody } from './case'
 import { isHoldOutOpening, parseHoldOut, parseTestResults, parseVariantDetail } from './results'
 import { parseComparison } from './compare'
 import {
@@ -39,6 +39,7 @@ import {
   type WatchSettings,
 } from './contract'
 import { PlatformError } from '../platform-client'
+import { parseSettings, type SettingsCatalogue } from './settings'
 import { platformSession } from '../platform-server'
 import type { ModelLabSource, PanelPatch } from './source'
 
@@ -80,7 +81,8 @@ export class BackendSource implements ModelLabSource {
 
   private async send<T>(method: 'POST' | 'PATCH', path: string, body: unknown, idempotencyKey?: string): Promise<T> {
     try {
-      const payload = snakeizeKeys({ accountId: this.session.account.id, ...(isRecord(body) ? body : { value: body }) })
+      // B4.8: a draft's `hyper` block keeps the catalogue's keys (`platformBody`).
+      const payload = platformBody({ accountId: this.session.account.id, ...(isRecord(body) ? body : { value: body }) })
       const response = await this.session.request(path, { method, body: payload, idempotencyKey })
       return camelizeKeys<T>(await response.json())
     } catch (error) {
@@ -94,6 +96,18 @@ export class BackendSource implements ModelLabSource {
   }
 
   viewer = () => this.read<Viewer>('/model-lab/viewer')
+  /**
+   * Read raw: its ids are library names (`n_neighbors`, `C`) that `camelizeKeys` would change.
+   * Any failure (an older backend answers 404) leaves the composer without the section.
+   */
+  async settings(): Promise<SettingsCatalogue | null> {
+    try {
+      const response = await this.session.request(this.scoped('/model-lab/settings'))
+      return parseSettings(await response.json())
+    } catch {
+      return null
+    }
+  }
   async listTheses() { return this.list<ThesisSummary>(await this.read('/model-lab/theses'), 'theses') }
   getThesis = (id: string) => this.read<ThesisDetail>(`/model-lab/theses/${id}`)
   getEvidence = (id: string) => this.read<ThesisEvidence>(`/model-lab/theses/${id}/evidence`)

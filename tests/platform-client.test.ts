@@ -90,13 +90,13 @@ test('the Model Lab routes are a closed list and runs need an idempotency key', 
   for (const path of ['/model-lab/viewer', '/model-lab/theses', `/model-lab/theses/${id}`, `/model-lab/theses/${id}/evidence`,
     `/model-lab/tests/${id}/results`, `/model-lab/tests/${id}/variants/v001`, `/model-lab/runs/${id}`, '/model-lab/panels', `/model-lab/panels/${id}/today`,
     `/model-lab/panels/${id}/evidence`, `/model-lab/panels/${id}/alerts`, '/model-lab/library', '/model-lab/alerts',
-    '/model-lab/admin/shared', '/model-lab/admin/candidates', '/model-lab/admin/pipeline/panel'])
+    '/model-lab/admin/shared', '/model-lab/admin/candidates', '/model-lab/admin/pipeline/panel', '/model-lab/settings'])
     await client(`${path}?account_id=${id}`)
-  assert.equal(seen.length, 16)
+  assert.equal(seen.length, 17)
   // Compare two runs (finance-backend #156): its sides travel in the query string.
   await client(`/model-lab/compare?account_id=${id}&a=${id}&b=${id}&a_variant=v001&b_variant=v002`)
-  assert.equal(seen.length, 17)
-  assert.match(seen[16], /^GET https:\/\/api\.example\.com\/v1\/model-lab\/compare\?account_id=.*&a_variant=v001&b_variant=v002$/)
+  assert.equal(seen.length, 18)
+  assert.match(seen[17], /^GET https:\/\/api\.example\.com\/v1\/model-lab\/compare\?account_id=.*&a_variant=v001&b_variant=v002$/)
   await client('/model-lab/quotes', { method: 'POST', body: {} })
   await client('/model-lab/runs', { method: 'POST', body: {}, idempotencyKey: 'run-fixture-1' })
   await client(`/model-lab/runs/${id}/cancel`, { method: 'POST', body: {} })
@@ -113,10 +113,11 @@ test('Model Lab paths outside the closed list never fetch', async () => {
   const client = createPlatformClient({ baseUrl: 'https://api.example.com', getToken: async () => 'fixture',
     fetcher: async () => { throw Error('must not fetch') } })
   for (const path of ['/model-lab', '/model-lab/theses/not-a-uuid', `/model-lab/theses/${id}/other`, '/model-lab/admin/users', '/model-lab/admin/queue', '/model-lab/admin/trends',
-    '/model-lab/admin/pipeline/secret', `/model-lab/runs/${id}/results`, `/model-lab/compare/${id}`, '/model-lab/theses/../me', '/model-lab/panels/%2e%2e'])
+    '/model-lab/admin/pipeline/secret', `/model-lab/runs/${id}/results`, `/model-lab/compare/${id}`, '/model-lab/settings/1', '/model-lab/theses/../me', '/model-lab/panels/%2e%2e'])
     await assert.rejects(client(path), PlatformError)
   await assert.rejects(client(`/model-lab/theses/${id}`, { method: 'DELETE' }), PlatformError)
   await assert.rejects(client(`/model-lab/theses/${id}`, { method: 'PATCH', body: {} }), PlatformError)
+  await assert.rejects(client('/model-lab/settings', { method: 'POST', body: {} }), PlatformError)
 })
 
 test('keeping a variant is one closed write, and a refusal carries its detail', async () => {

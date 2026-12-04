@@ -236,7 +236,7 @@ test('one Checks section: guards always on, the claim with its thresholds, stres
 
   // Stress: Standard runs four, Thorough adds other seeds; each level shows its served price.
   const matrix = checks.locator('[data-stress-matrix]')
-  await expect(page.getByRole('radio', { name: 'Standard' })).toBeChecked()
+  await expect(page.getByRole('radiogroup', { name: 'Stress checks' }).getByRole('radio', { name: 'Standard' })).toBeChecked()
   await expect(matrix.locator('td[data-chosen] [data-runs]')).toHaveCount(4)
   await expect(checks.locator('[data-check-family="stress"]')).toContainText('4 of 5')
   const price = matrix.locator('[data-price-row="Checks"] td')
@@ -244,7 +244,7 @@ test('one Checks section: guards always on, the claim with its thresholds, stres
   await expect(price.first()).toHaveText('Free')
   await expect(price.nth(1)).toHaveText(/^\d/)
   await expect(matrix.locator('[data-price-row="Run total"] td').nth(2)).toHaveText(/^\d/)
-  await page.getByRole('radio', { name: 'Thorough' }).click()
+  await page.getByRole('radiogroup', { name: 'Stress checks' }).getByRole('radio', { name: 'Thorough' }).click()
   await expect(matrix.locator('td[data-chosen] [data-runs]')).toHaveCount(5)
   await expect(checks.getByText('Criteria v1 · 3c3c3c3c')).toBeVisible()
   const total = await matrix.locator('[data-price-row="Run total"] td').nth(2).textContent()

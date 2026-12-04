@@ -1,6 +1,7 @@
 import type { Draft, PreflightFinding, Quote, QuoteLine, Unit } from '../contract'
 import { PARAMS, isSetOfTests, type Layer } from '../params'
 import { CLAIM_CHECKS, RIGOR_STRESS_V1 } from '../check-policy'
+import { hyperCombinations } from '../settings'
 
 export const CREDIT_UNIT: Unit = { one: 'coin', many: 'coins' }
 
@@ -60,7 +61,8 @@ export function quoteDraft(draft: Draft, remaining: number, data: 'ok' | 'stale'
   const rf = RIGOR_FACTOR[draft.rigor]
   const sf = assets <= 10 ? 1 : assets <= 50 ? 1.5 : 2
   const chk = CHECK_COST[draft.rigor]
-  const modelCombos = layerCount(v, 'model', 'model')
+  // B4.8: each compared model setting is a training of its own.
+  const modelCombos = layerCount(v, 'model', 'model') * hyperCombinations(draft.hyper)
   const signalCombos = layerCount(v, 'signal')
   const tradeCombos = layerCount(v, 'backtest')
   const models = (v.model ?? ['gbm']).map(String)
