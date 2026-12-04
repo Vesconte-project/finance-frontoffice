@@ -1224,7 +1224,8 @@ button.share:hover .shareHead span {
   border-radius: 6px;
 }
 
-.metricBox span {
+/* the label only: the dots inside the value stay one row */
+.metricBox > span {
   display: block;
   color: var(--text-muted);
   font-size: 0.7rem;
