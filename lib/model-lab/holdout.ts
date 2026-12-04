@@ -65,7 +65,7 @@ export function secondJudgment(check: FamilyCheck, results: HoldOutResults | nul
   if (!keys) return { value: null, state: 'not_evaluated', text: null, why: 'Not judged on the hold-out.' }
   const found = keys.map((k) => results.metrics[k]).find((x) => x !== undefined)
   if (found === undefined || found === null) return { value: null, state: 'not_evaluated', text: null, why: 'Not in the sealed numbers.' }
-  const passes = check.comparison === 'gt' ? found > check.threshold : found >= check.threshold
+  const passes = check.comparison === 'gt' ? found > check.threshold : check.comparison === 'lt' ? found < check.threshold : found >= check.threshold
   return { value: found, state: passes ? 'holds' : 'does_not_hold', text: onScale(found, check.scale), why: null }
 }
 
