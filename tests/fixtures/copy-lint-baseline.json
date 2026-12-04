@@ -23,7 +23,6 @@
     "components/marketing/HomeStoryPlots.tsx": 1
   },
   "sentence-over-20-words": {
-    "components/atlas/AtlasExplorer.tsx": 1,
     "components/calendar/CalendarLanding.tsx": 1,
     "components/marketing/AboutPage.tsx": 2,
     "components/marketing/HomeStoryPlots.tsx": 1,

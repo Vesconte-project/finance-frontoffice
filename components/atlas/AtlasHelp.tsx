@@ -18,8 +18,9 @@ const BASE: Entry[] = [
   { symbol: 'lines', title: 'Lines', text: 'Strong price links between companies in one region.' },
   { symbol: 'bundles', title: 'Bundles', text: 'Links between two regions, drawn as one stroke.' },
   { symbol: 'count', title: 'Count', text: 'How many strong links join two regions.' },
+  { symbol: 'fog', title: 'Fog', text: 'Zoom in: the darker, the more companies a free account names here.' },
 ]
-const SIGNED_OUT: ReadonlySet<AtlasSymbol> = new Set(['regions', 'size', 'count'])
+const SIGNED_OUT: ReadonlySet<AtlasSymbol> = new Set(['regions', 'size', 'count', 'fog'])
 
 /** What Layers, the ETF theme and the time bar add. */
 const EXTRA: Entry[] = [
@@ -106,7 +107,6 @@ export default function AtlasHelp({ open, onClose, returnFocusRef, signedIn, pro
             <li><Hand size={15} aria-hidden="true" /><span><b>Drag</b> to move around</span></li>
             <li><ZoomIn size={15} aria-hidden="true" /><span><b>Scroll or pinch</b> to zoom</span></li>
           </ul>
-          {!signedIn ? <p className={styles.note}>Before sign-in, you see a sketch with the largest companies. A free account shows their real positions and links.</p> : null}
           <button type="button" className={styles.done} onClick={onClose}>Got it, explore the map</button>
         </footer>
       </section>

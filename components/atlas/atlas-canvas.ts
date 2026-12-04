@@ -6,8 +6,9 @@
  * names. Everything drawn comes from the backend's answer; nothing is placed
  * where the data does not put it.
  */
-import type { AtlasBundle, AtlasLine, AtlasNode, AtlasPoint, AtlasZone } from '@/lib/atlas-model'
+import { fogBand, type AtlasBundle, type AtlasLine, type AtlasNode, type AtlasPoint, type AtlasZone } from '@/lib/atlas-model'
 import { along, arrowHead, flowArrow, influenceArrow, type CurvedArrow } from '@/lib/atlas-pro'
+import { fogLabelAt, fogShade, type GhostStrand } from '@/lib/atlas-signed-out'
 import {
   LEVEL_ZOOM,
   ballRadius,
@@ -87,6 +88,14 @@ export type Scene = {
   related: ReadonlySet<string>
   relatedEdges: ReadonlySet<string>
   overlay?: Overlay
+  /** Signed out: the fog of the companies the map does not name; `reveal` 0 (none) to 1 (whole). */
+  fog?: { reveal: number; hover: { zoneId: string; index: number } | null } | null
+  /** Signed out: a searched company's region, lit whole (never a cell or a place); `pulse` 0–1. */
+  halo?: { zoneId: string; text: string; pulse: number } | null
+  /** Signed out: the selected company's ties only as their split between regions. */
+  ghostStrands?: readonly GhostStrand[]
+  /** Signed in, back from sign-up: the reveal, `t` 0–1; the fog over `zoneId` dissolves and a halo closes on `at`. */
+  reveal?: { t: number; zoneId: string | null; at: AtlasPoint | null } | null
 }
 
 type Rect = { x0: number; y0: number; x1: number; y1: number }
@@ -152,7 +161,9 @@ export function drawAtlas(context: CanvasRenderingContext2D, scene: Scene, ratio
 
   const overlay = scene.overlay ?? NO_OVERLAY
   drawGrid(context, scene, project, ground)
-  drawTerritories(context, scene, project, ground, ratio)
+  const paths = drawTerritories(context, scene, project, ground, ratio)
+  const fogLabels = drawFog(context, scene, project, paths)
+  drawHalo(context, scene, paths)
 
   const shown = new Map(scene.nodes.map((node) => [node.symbol, node]))
   if (overlay.past) {
@@ -184,8 +195,16 @@ export function drawAtlas(context: CanvasRenderingContext2D, scene: Scene, ratio
         width = 1.6
       } else alpha *= 0.2
     } else if (scene.selectedZone !== null && line.zoneId !== scene.selectedZone) alpha *= 0.25
-    const [ax, ay] = project(a.x, a.y, ground(a.x, a.y))
-    const [bx, by] = project(b.x, b.y, ground(b.x, b.y))
+    let [ax, ay] = project(a.x, a.y, ground(a.x, a.y))
+    let [bx, by] = project(b.x, b.y, ground(b.x, b.y))
+    if (isRelated && focusing) {
+      // a tie of the company in focus grows out of it while the reveal draws it
+      const progress = tieProgress(scene)
+      const centre = scene.selectedSymbol ?? scene.hoverSymbol
+      if (line.target === centre) [ax, ay, bx, by] = [bx, by, ax, ay]
+      bx = ax + (bx - ax) * progress
+      by = ay + (by - ay) * progress
+    }
     context.beginPath()
     context.moveTo(ax, ay)
     context.lineTo(bx, by)
@@ -195,6 +214,7 @@ export function drawAtlas(context: CanvasRenderingContext2D, scene: Scene, ratio
   }
 
   const pills = scene.selectedSymbol === null ? drawBundles(context, scene, project, ground, shown, focusZone) : []
+  pills.push(...drawGhostStrands(context, scene, project))
   if (focusing) drawRelatedTies(context, scene, project, ground, shown)
   drawFarTies(context, scene, overlay, project, ground, shown)
   if (scene.selectedSymbol === null) {
@@ -202,8 +222,16 @@ export function drawAtlas(context: CanvasRenderingContext2D, scene: Scene, ratio
     pills.push(...drawInfluence(context, scene, overlay, project, ground))
   }
   const placed = drawBalls(context, scene, project, ground)
+  drawReveal(context, scene, project, ground, paths)
   drawGhost(context, scene, overlay, project, ground)
+  // a searched company's answer, over its region's name: "NVDA is in SEMICONDUCTORS"
+  const haloZone = scene.halo ? scene.zones.find((zone) => zone.zoneId === scene.halo?.zoneId) : undefined
+  if (scene.halo && haloZone && haloZone.x !== null && haloZone.y !== null) {
+    const [hx, hy] = project(haloZone.x, haloZone.y, ground(haloZone.x, haloZone.y))
+    pills.unshift({ at: [hx, hy - 24], text: scene.halo.text, strong: true, tries: [[hx, hy - 24], [hx, hy + 24], [hx, hy - 48]] })
+  }
   drawPills(context, scene, pills, placed)
+  drawFogLabels(context, scene, fogLabels, placed)
   drawLasso(context, scene, overlay)
 }
 
@@ -431,7 +459,7 @@ function drawTerritories(
   project: (x: number, y: number, z?: number) => AtlasPoint,
   ground: (x: number, y: number) => number,
   ratio: number,
-) {
+): Map<string, Path2D> {
   const { viewport, palette } = scene
   layer ??= document.createElement('canvas')
   const width = Math.round(viewport.width * ratio)
@@ -441,14 +469,14 @@ function drawTerritories(
     layer.height = height
   }
   const paint = layer.getContext('2d')
-  if (!paint) return
+  if (!paint) return new Map()
   paint.setTransform(ratio, 0, 0, ratio, 0, 0)
   paint.clearRect(0, 0, viewport.width, viewport.height)
   paint.lineJoin = 'round'
   paint.lineCap = 'round'
-  const focus = scene.selectedZone ?? scene.hoverZone
-  // A selected region stands out more than one under the pointer.
-  const lift = scene.selectedZone !== null ? 1.8 : 1.4
+  const focus = scene.selectedZone ?? scene.hoverZone ?? scene.halo?.zoneId ?? null
+  // A selected or searched region stands out more than one under the pointer.
+  const lift = scene.selectedZone !== null || (scene.halo && focus === scene.halo.zoneId) ? 1.8 : 1.4
   const emphasis = (zoneId: string) => (focus === null ? 1 : zoneId === focus ? lift : 0.32)
   const paths = new Map<string, Path2D>()
   for (const zone of scene.zones) {
@@ -479,13 +507,7 @@ function drawTerritories(
   paint.globalCompositeOperation = 'destination-over'
   paint.strokeStyle = rgba(palette.muted, 0.45)
   paint.lineWidth = 1.1
-  for (const zone of scene.zones) {
-    const path = paths.get(zone.zoneId)
-    if (!path) continue
-    paint.setLineDash(zone.contour?.type === 'circle' ? [3, 4] : [])
-    paint.stroke(path)
-  }
-  paint.setLineDash([])
+  for (const path of paths.values()) paint.stroke(path)
   paint.globalCompositeOperation = 'source-over'
   // 4. the region in focus, outlined
   const focused = focus !== null ? paths.get(focus) : undefined
@@ -496,9 +518,180 @@ function drawTerritories(
   }
   context.save()
   context.setTransform(1, 0, 0, 1, 0, 0)
-  context.globalAlpha = scene.selectedSymbol !== null ? 0.55 : 1
+  // a searched company off the map keeps its region bright: the region is the answer
+  context.globalAlpha = scene.selectedSymbol !== null && !scene.halo ? 0.55 : 1
   context.drawImage(layer, 0, 0)
   context.restore()
+  return paths
+}
+
+/** Signed out: a searched company's whole region, outlined in the accent with a soft pulse. */
+function drawHalo(context: CanvasRenderingContext2D, scene: Scene, paths: ReadonlyMap<string, Path2D>) {
+  const halo = scene.halo
+  const path = halo ? paths.get(halo.zoneId) : undefined
+  if (!halo || !path) return
+  const { accent } = scene.palette
+  context.save()
+  context.lineJoin = 'round'
+  context.fillStyle = rgba(accent, 0.05 + 0.07 * halo.pulse)
+  context.fill(path, 'evenodd')
+  context.strokeStyle = rgba(accent, 0.14 + 0.16 * halo.pulse)
+  context.lineWidth = 6 + 10 * halo.pulse
+  context.stroke(path)
+  context.strokeStyle = rgba(accent, 0.9)
+  context.lineWidth = 1.8
+  context.stroke(path)
+  context.restore()
+}
+
+/**
+ * Signed out, past level 1: where the companies the map does not name sit, as soft squares of the
+ * zone's lattice inside its outline, darker for more companies. Only the band is known, never a place.
+ */
+function drawFog(context: CanvasRenderingContext2D, scene: Scene, project: Project, paths: ReadonlyMap<string, Path2D>): FogLabel[] {
+  const fog = scene.fog
+  const labels: FogLabel[] = []
+  if (!fog || fog.reveal <= 0.01) return labels
+  const { palette } = scene
+  const ink = palette.dark ? '#dfe6f2' : '#26314a'
+  for (const zone of scene.zones) {
+    const path = paths.get(zone.zoneId)
+    if (!path || zone.cell === null || !zone.fog.length) continue
+    const half = zone.cell / 2
+    const tint = mix(zoneColor(scene.hues.get(zone.zoneId) ?? 200, palette.dark), ink, palette.dark ? 0.35 : 0.55)
+    context.save()
+    context.clip(path, 'evenodd')
+    zone.fog.forEach((cell, index) => {
+      const corners = [[cell.x - half, cell.y - half], [cell.x + half, cell.y - half], [cell.x + half, cell.y + half], [cell.x - half, cell.y + half]].map(([x, y]) => project(x, y))
+      const xs = corners.map(([x]) => x)
+      const ys = corners.map(([, y]) => y)
+      const box = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }
+      if (box.x1 < 0 || box.y1 < 0 || box.x0 > scene.viewport.width || box.y0 > scene.viewport.height) return
+      const hovered = fog.hover?.zoneId === zone.zoneId && fog.hover.index === index
+      const base = (palette.dark ? 0.16 : 0.12) + fogShade(cell) * (palette.dark ? 0.07 : 0.06)
+      const side = Math.min(box.x1 - box.x0, box.y1 - box.y0)
+      // soft: three insets, each a little denser, so the square has no hard edge
+      for (const inset of [0.03, 0.12, 0.22]) {
+        const pad = side * inset
+        context.beginPath()
+        context.roundRect(box.x0 + pad, box.y0 + pad, box.x1 - box.x0 - pad * 2, box.y1 - box.y0 - pad * 2, side * 0.18)
+        context.fillStyle = rgba(tint, (base / 2.2) * fog.reveal * (hovered ? 1.6 : 1))
+        context.fill()
+      }
+      if (hovered) {
+        context.beginPath()
+        context.roundRect(box.x0 + side * 0.03, box.y0 + side * 0.03, box.x1 - box.x0 - side * 0.06, box.y1 - box.y0 - side * 0.06, side * 0.18)
+        context.setLineDash([4, 4])
+        context.strokeStyle = rgba(tint, 0.7 * fog.reveal)
+        context.lineWidth = 1.2
+        context.stroke()
+        context.setLineDash([])
+      }
+      if (fog.reveal > 0.55 && side > 52) {
+        const [lx, ly] = fogLabelAt(zone, cell)
+        labels.push({ at: project(lx, ly), text: fogBand(cell), color: tint, alpha: Math.min(1, (fog.reveal - 0.55) / 0.3) })
+      }
+    })
+    context.restore()
+  }
+  return labels
+}
+
+type FogLabel = { at: AtlasPoint; text: string; color: string; alpha: number }
+
+/** The band written in each fog square large enough to hold it, where no name sits. */
+function drawFogLabels(context: CanvasRenderingContext2D, scene: Scene, labels: FogLabel[], placed: Rect[]) {
+  context.font = `500 11px ${SANS}`
+  context.textAlign = 'center'
+  context.textBaseline = 'middle'
+  for (const label of labels) {
+    const width = context.measureText(label.text).width + 8
+    const rect = { x0: label.at[0] - width / 2, x1: label.at[0] + width / 2, y0: label.at[1] - 8, y1: label.at[1] + 8 }
+    if (placed.some((other) => overlaps(other, rect))) continue
+    placed.push(rect)
+    context.lineWidth = 3
+    context.strokeStyle = rgba(scene.palette.bg, 0.8 * label.alpha)
+    context.strokeText(label.text, label.at[0], label.at[1])
+    context.fillStyle = rgba(label.color, 0.95 * label.alpha)
+    context.fillText(label.text, label.at[0], label.at[1])
+  }
+}
+
+/** Signed out: dashed strands from the selected company to the regions its ties land in, fading into the fog. */
+function drawGhostStrands(context: CanvasRenderingContext2D, scene: Scene, project: Project): Pill[] {
+  const pills: Pill[] = []
+  const strands = scene.ghostStrands ?? []
+  if (!strands.length) return pills
+  const zonesById = new Map(scene.zones.map((zone) => [zone.zoneId, zone]))
+  const { accent } = scene.palette
+  context.save()
+  context.lineCap = 'round'
+  context.setLineDash([5, 6])
+  for (const strand of strands) {
+    const [ax, ay] = project(strand.from[0], strand.from[1])
+    const [bx, by] = project(strand.to[0], strand.to[1])
+    const gradient = context.createLinearGradient(ax, ay, bx, by)
+    gradient.addColorStop(0, rgba(accent, 0.85))
+    gradient.addColorStop(0.7, rgba(accent, 0.35))
+    gradient.addColorStop(1, rgba(accent, 0))
+    context.beginPath()
+    context.moveTo(ax, ay)
+    context.quadraticCurveTo((ax + bx) / 2 - (by - ay) * 0.12, (ay + by) / 2 + (bx - ax) * 0.12, bx, by)
+    context.strokeStyle = gradient
+    context.lineWidth = 1 + 6 * strand.share
+    context.stroke()
+    const at: AtlasPoint = [ax + (bx - ax) * 0.62 - (by - ay) * 0.06, ay + (by - ay) * 0.62 + (bx - ax) * 0.06]
+    const label = zonesById.get(strand.zoneId)?.label.replace(/_/g, ' ') ?? strand.zoneId
+    pills.push({ at, text: `${label} · ${Math.round(strand.share * 100)}%`, tries: [at] })
+  }
+  context.restore()
+  return pills
+}
+
+/**
+ * Back from sign-up: the fog over the region dissolves, a halo the size of the region closes on the
+ * company's real ball, then its ties draw out (`tieProgress`). Reduced motion never starts it.
+ */
+function drawReveal(context: CanvasRenderingContext2D, scene: Scene, project: Project, ground: Ground, paths: ReadonlyMap<string, Path2D>) {
+  const reveal = scene.reveal
+  if (!reveal || reveal.t >= 1) return
+  const ease = (from: number, to: number) => {
+    const x = Math.max(0, Math.min(1, (reveal.t - from) / (to - from)))
+    return 1 - (1 - x) ** 3
+  }
+  const { palette } = scene
+  const path = reveal.zoneId ? paths.get(reveal.zoneId) : undefined
+  const veil = 1 - ease(0, 0.5)
+  if (path && veil > 0) {
+    context.save()
+    context.fillStyle = rgba(palette.bg, 0.88 * veil)
+    context.fill(path, 'evenodd')
+    context.fillStyle = rgba(palette.muted, 0.16 * veil)
+    context.fill(path, 'evenodd')
+    context.restore()
+  }
+  if (!reveal.at) return
+  const [x, y] = project(reveal.at[0], reveal.at[1], ground(reveal.at[0], reveal.at[1]))
+  const zone = reveal.zoneId ? scene.zones.find((item) => item.zoneId === reveal.zoneId) : undefined
+  const ring = zone?.contour?.type === 'rings' ? zone.contour.rings[0] : null
+  const span = ring ? Math.max(...ring.map(([px, py]) => {
+    const [sx, sy] = project(px, py)
+    return Math.hypot(sx - x, sy - y)
+  })) : Math.min(scene.viewport.width, scene.viewport.height) / 3
+  const closing = ease(0.2, 0.75)
+  const radius = Math.max(8, span * (1 - closing) + 10 * closing)
+  const fade = reveal.t < 0.8 ? 1 : 1 - (reveal.t - 0.8) / 0.2
+  context.beginPath()
+  context.arc(x, y, radius, 0, Math.PI * 2)
+  context.strokeStyle = rgba(palette.accent, 0.85 * fade)
+  context.lineWidth = 2 + 4 * (1 - closing)
+  context.stroke()
+}
+
+/** How far the ties of the company in focus are drawn out: all of them, unless the reveal is still drawing them. */
+function tieProgress(scene: Scene): number {
+  const t = scene.reveal?.t
+  return t === undefined || t >= 1 ? 1 : Math.max(0, Math.min(1, (t - 0.6) / 0.4))
 }
 
 type Pill = { at: AtlasPoint; text: string; color?: string; strong?: boolean; tries?: AtlasPoint[] }
@@ -623,9 +816,10 @@ function drawRelatedTies(
     const other = shown.get(symbol)
     if (!other) continue
     const [ox, oy] = project(other.x, other.y, ground(other.x, other.y))
+    const progress = tieProgress(scene)
     context.beginPath()
     context.moveTo(cx, cy)
-    context.lineTo(ox, oy)
+    context.lineTo(cx + (ox - cx) * progress, cy + (oy - cy) * progress)
     context.strokeStyle = rgba(scene.palette.accent, 0.7)
     context.lineWidth = 1.3
     context.stroke()

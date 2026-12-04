@@ -159,6 +159,29 @@
   stroke-width: 2;
 }
 
+/* The atlas details panel's orbit (AtlasTieOrbit): the same drawing, its labels inside the SVG. */
+.panelOrbit {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0.25rem 0 0.5rem;
+  overflow: visible;
+}
+
+.panelTicker {
+  fill: var(--text);
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.panelLocked {
+  fill: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ---------------------------------------------------------------- labels */
 
 .ringLabel {
