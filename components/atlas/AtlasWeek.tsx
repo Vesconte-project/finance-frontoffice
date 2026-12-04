@@ -1,6 +1,5 @@
 'use client'
 
-import type { ReactNode } from 'react'
 import type { AtlasBundle, AtlasNode, AtlasZone } from '@/lib/atlas-model'
 import { linkText, topLinks } from '@/lib/atlas-panels'
 import { zoneColor } from './atlas-canvas'
@@ -61,25 +60,5 @@ export function StrongestLinks({ bundles, zones, hues, dark, limit, onZone, onHo
         )
       })}
     </ul>
-  )
-}
-
-/**
- * Review alternative B: the details panel at rest shows the week. Its regions as the strip, its five
- * strongest links and its most connected companies; selecting any of them opens its details.
- */
-export default function AtlasWeek({ strip, links, hubs }: { strip: ReactNode; links: ReactNode; hubs: ReactNode }) {
-  return (
-    <div>
-      <h2 className={base.panelTitle}>This week</h2>
-      {strip}
-      {links ? (
-        <>
-          <h3 className={base.panelHeading}>Strongest links</h3>
-          {links}
-        </>
-      ) : null}
-      {hubs}
-    </div>
   )
 }

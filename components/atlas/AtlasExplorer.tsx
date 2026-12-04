@@ -109,7 +109,7 @@ import AtlasTimeBar from './AtlasTimeBar'
 import AtlasToolRail, { toolIcon, type AtlasTool } from './AtlasToolRail'
 import AtlasProDialog from './AtlasProDialog'
 import AtlasRegionStrip from './AtlasRegionStrip'
-import AtlasWeek, { MostConnected, StrongestLinks } from './AtlasWeek'
+import { StrongestLinks } from './AtlasWeek'
 import { SYMBOL_TEXT, SymbolGlyph, type AtlasSymbol } from './atlas-symbols'
 import { AtlasDock, AtlasTray, type DockKind, type DockSource, type TestState } from './AtlasWorkbench'
 import { fetchAtlasJson, limitMinutes, useAtlasJson, type Remote } from './use-atlas-json'
@@ -151,13 +151,6 @@ function readPalette(element: Element): Palette {
     dark: luminance < 110,
   }
 }
-
-/**
- * Review only, for the founder's choice between two places for the week's regions (P6): A puts the
- * region strip along the map's foot; B (`?week=panel`) shows the week in the details panel at rest
- * on a wide screen. Remove with the alternative not chosen.
- */
-const weekInPanel = () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('week') === 'panel'
 
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -227,23 +220,12 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
   const [stored, setStored] = useState(true)
   // On a wide screen the tools stand down the left edge, which a details panel opening on the right never moves.
   const [sideRail, setSideRail] = useState(false)
-  // Review alternative B: on a screen wide enough for the details column, the week rests in it.
-  const [weekPanel, setWeekPanel] = useState(false)
   useEffect(() => {
     const side = window.matchMedia('(min-width: 56rem)')
-    const column = window.matchMedia('(min-width: 64rem)')
-    const panelWanted = weekInPanel()
-    const update = () => {
-      setSideRail(side.matches)
-      setWeekPanel(panelWanted && column.matches)
-    }
+    const update = () => setSideRail(side.matches)
     update()
     side.addEventListener('change', update)
-    column.addEventListener('change', update)
-    return () => {
-      side.removeEventListener('change', update)
-      column.removeEventListener('change', update)
-    }
+    return () => side.removeEventListener('change', update)
   }, [])
 
   // ------------------------------------------------------------ what the map is built on
@@ -1534,7 +1516,7 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
   ) : null
   const strip = regionStrip(atlas.zones, pro && byValue ? 'value' : 'size')
   const dark = paletteRef.current?.dark ?? false
-  const regionStripFor = (place: 'band' | 'panel') => (
+  const stripBand = (
     <AtlasRegionStrip
       strip={strip}
       hues={hues}
@@ -1543,11 +1525,9 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
       mapZone={hoverZone}
       onHover={(zoneId) => setHoverZone((current) => (current === zoneId ? current : zoneId))}
       onSelect={selectZone}
-      legend={place === 'band' ? legend : null}
-      place={place}
+      legend={legend}
     />
   )
-  const hubs = <MostConnected hubs={landmarks} onCompany={selectSymbol} />
   // What a sign-up from here reopens: the company or region in focus, else the patch or region in view.
   const camera = cameraRef.current
   const viewZone = densityTip?.zoneId ?? (camera ? zoneAt(zones, camera.cx, camera.cy)?.zoneId : undefined) ?? null
@@ -1744,8 +1724,8 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
           </div>
 
           {/* The week's band along the foot of the map: its regions as one strip, then its time bar. */}
-          <div className={styles.band} data-atlas-band="" data-strip={weekPanel ? 'panel' : 'band'}>
-            {weekPanel ? (legend ? <div className={styles.bandStrip}>{legend}</div> : null) : <div className={styles.bandStrip}>{regionStripFor('band')}</div>}
+          <div className={styles.band} data-atlas-band="">
+            <div className={styles.bandStrip}>{stripBand}</div>
             <AtlasTimeBar
               pro={pro}
               historyAvailable={residual || !pro}
@@ -1764,18 +1744,6 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
 
         <AtlasProDialog feature={upsell} signedIn={signedIn} signInHref={atlasAuthHref('sign-in', authView)} onClose={closeUpsell} />
 
-        {!selection && weekPanel ? (
-          <aside className={styles.panel} aria-label="This week" data-lenis-prevent="">
-            <AtlasWeek
-              strip={regionStripFor('panel')}
-              links={topLinks(atlas.bundles, 5).length ? (
-                <StrongestLinks bundles={atlas.bundles} zones={atlas.zones} hues={hues} dark={dark} limit={5} onZone={selectZone}
-                  onHoverZone={(zoneId) => setHoverZone((current) => (current === zoneId ? current : zoneId))} />
-              ) : null}
-              hubs={hubs}
-            />
-          </aside>
-        ) : null}
         {selection ? (
           <aside className={styles.panel} aria-live="polite" aria-label="Details" data-lenis-prevent="">
             <button type="button" className={styles.close} onClick={() => setSelection(null)} aria-label="Close details"><X size={16} aria-hidden="true" /></button>

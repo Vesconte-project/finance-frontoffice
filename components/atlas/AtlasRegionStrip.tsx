@@ -18,8 +18,6 @@ type Props = {
   onSelect: (zone: AtlasZone) => void
   /** The key of the layers drawn over the map, when any is on. */
   legend?: ReactNode
-  /** Where the strip sits: along the map's foot, or in the details panel at rest. */
-  place?: 'band' | 'panel'
 }
 
 /** How a segment names itself inside: name and count, the name alone, or nothing when neither fits. */
@@ -34,7 +32,7 @@ const DRAG = 4
  * above the strip; releasing, a click or Enter selects it, and the details panel opens on it.
  * It is the list path to every region: one tab stop, the arrow keys move between regions.
  */
-export default function AtlasRegionStrip({ strip, hues, dark, selectedZone, mapZone, onHover, onSelect, legend, place = 'band' }: Props) {
+export default function AtlasRegionStrip({ strip, hues, dark, selectedZone, mapZone, onHover, onSelect, legend }: Props) {
   const barRef = useRef<HTMLDivElement>(null)
   const buttons = useRef<Array<HTMLButtonElement | null>>([])
   const readingRef = useRef<HTMLSpanElement>(null)
@@ -61,7 +59,7 @@ export default function AtlasRegionStrip({ strip, hues, dark, selectedZone, mapZ
     const bar = barRef.current
     if (!bar) return
     const measure = () => {
-      const limit = place === 'panel' ? 0 : stripLabelLimit(bar.clientWidth)
+      const limit = stripLabelLimit(bar.clientWidth)
       setFits(buttons.current.slice(0, segments.length).map((button, index): Fit => {
         if (!button || index >= limit) return 'none'
         const room = button.clientWidth - 12
@@ -74,7 +72,7 @@ export default function AtlasRegionStrip({ strip, hues, dark, selectedZone, mapZ
     const observer = new ResizeObserver(measure)
     observer.observe(bar)
     return () => observer.disconnect()
-  }, [place, segments])
+  }, [segments])
 
   // The reading above the strip stands over the segment it names, kept inside the strip's width.
   useLayoutEffect(() => {
@@ -160,7 +158,7 @@ export default function AtlasRegionStrip({ strip, hues, dark, selectedZone, mapZ
   const reading = shown !== null && segments[shown] ? regionReading(segments[shown].zone, strip.by, capOf(segments[shown].zone)) : null
 
   return (
-    <div className={styles.strip} data-place={place} data-dark={dark ? '' : undefined} data-atlas-strip="">
+    <div className={styles.strip} data-dark={dark ? '' : undefined} data-atlas-strip="">
       {legend}
       <p className={styles.readingLine} aria-hidden="true">
         <span ref={readingRef} className={styles.reading} data-resting={reading ? undefined : ''}>{reading ?? rest}</span>

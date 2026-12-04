@@ -127,11 +127,6 @@
   position: absolute;
 }
 
-/* In the details panel at rest the strip is the week's legend, with room for a finger. */
-.strip[data-place='panel'] .bar {
-  height: 2.75rem;
-}
-
 /* A finger scrubs: the bar is at least 44 px tall wherever the pointer is coarse. */
 @media (pointer: coarse) {
   .bar {

@@ -570,10 +570,10 @@ test('sign-up and sign-in from the atlas carry the view back, and the view is re
   assert.equal(atlasAuthHref('sign-up', { company: 'NVDA' }), '/sign-up?redirect_url=%2Fmarkets%2Fnetwork%3Fc%3DNVDA')
   assert.equal(atlasAuthHref('sign-in'), '/sign-in?redirect_url=%2Fmarkets%2Fnetwork')
   assert.equal(atlasAuthHref('sign-up', { zone: '../admin' }), '/sign-up?redirect_url=%2Fmarkets%2Fnetwork')
-  assert.deepEqual(readAtlasView('?c=nvda&week=panel'), { company: 'NVDA', zone: null })
+  assert.deepEqual(readAtlasView('?c=nvda&ref=mail'), { company: 'NVDA', zone: null })
   assert.deepEqual(readAtlasView('?z=residual-a'), { company: null, zone: 'residual-a' })
   assert.deepEqual(readAtlasView('?c=%3Cscript%3E&z=..%2F'), { company: null, zone: null })
-  assert.equal(withoutAtlasView('?c=NVDA&week=panel'), '?week=panel')
+  assert.equal(withoutAtlasView('?c=NVDA&ref=mail'), '?ref=mail')
   assert.equal(withoutAtlasView('?z=a'), '')
 })
 

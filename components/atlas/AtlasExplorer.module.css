@@ -228,7 +228,7 @@ a.lockNote:hover {
 }
 
 @media (min-width: 64rem) and (max-width: 82.75rem) {
-  .stage:has(.panel):has(.band:not([data-strip='panel'])) .mapActions {
+  .stage:has(.panel) .mapActions {
     bottom: calc(1rem + var(--atlas-band-height, 7rem) + 0.5rem);
   }
 }
@@ -417,17 +417,10 @@ button.loading {
 
 /* Stacked by the details column: the time bar rides centred above the strip again. */
 @media (min-width: 64rem) and (max-width: 82.75rem) {
-  .stage:has(.panel) .band:not([data-strip='panel']) > [data-atlas-bottom] {
+  .stage:has(.panel) .band > [data-atlas-bottom] {
     justify-self: center;
     width: min(36rem, 100%);
   }
-}
-
-/* Review alternative B keeps the strip in the details panel: the band is the time bar alone. */
-.band[data-strip='panel'] {
-  grid-template-areas:
-    'strip'
-    'time';
 }
 
 @media (min-width: 40rem) {
@@ -446,16 +439,11 @@ button.loading {
     grid-template-areas: 'strip time';
     gap: 0.75rem;
   }
-
-  .band[data-strip='panel'] {
-    grid-template-columns: minmax(0, 1fr) minmax(15rem, 36rem) minmax(0, 1fr);
-    grid-template-areas: 'strip time .';
-  }
 }
 
 /* The details column narrows the map: back to the stacked band until the map is wide again. */
 @media (min-width: 64rem) and (max-width: 82.75rem) {
-  .stage:has(.panel) .band:not([data-strip='panel']) {
+  .stage:has(.panel) .band {
     right: 1rem;
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
