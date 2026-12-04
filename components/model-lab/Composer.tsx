@@ -11,7 +11,7 @@ import { buttonClass } from '@/components/ui/Button'
 import ParamEditor from '@/components/model-lab/ParamEditor'
 import SentenceBuilder from '@/components/model-lab/SentenceBuilder'
 import StockPicker from '@/components/model-lab/StockPicker'
-import { AllowanceBar, FindingList, FindingMark, FindingStatus, PriceBars, QuoteSkeleton, WhatRuns } from '@/components/model-lab/composer/TestQuote'
+import { AllowanceBar, DuplicatesPanel, FindingList, FindingMark, FindingStatus, PriceBars, QuoteSkeleton, WhatRuns } from '@/components/model-lab/composer/TestQuote'
 import RunPreview from '@/components/model-lab/composer/RunPreview'
 import ChecksSection, { type LevelQuotes } from '@/components/model-lab/composer/ChecksSection'
 import { HOLDOUT_OFFERED, RIGORS, parseCheckPolicy } from '@/lib/model-lab/check-policy'
@@ -20,7 +20,7 @@ import { waitText } from '@/components/model-lab/Problem'
 import { cn } from '@/lib/utils'
 import { ModelLabError, type Draft, type ParamValue, type Plan, type Quota, type Quote, type Rigor, type Run } from '@/lib/model-lab/contract'
 import { labFetch, newIdempotencyKey } from '@/lib/model-lab/client'
-import { amountText, keepsIdempotencyKey, refusalAction, refusalStateId, type RefusalAction } from '@/lib/model-lab/composer-view'
+import { amountText, keepsIdempotencyKey, listedFindings, refusalAction, refusalStateId, type RefusalAction } from '@/lib/model-lab/composer-view'
 import { formatDay } from '@/lib/format-date'
 import { stateCopy } from '@/lib/state-copy'
 import {
@@ -227,6 +227,14 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
     requestAnimationFrame(() => statusRef.current?.focus())
   }
 
+  /** The copies' action: the first setting compared over several values, where a value that changes nothing is removed. */
+  function focusCompared() {
+    const target = document.querySelector<HTMLElement>('[data-param-compared] button, [data-param-compared] input')
+    if (!target) return
+    target.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    target.focus({ preventScroll: true })
+  }
+
   function focusStocks() {
     const input = stockInputRef.current
     if (!input) return
@@ -424,7 +432,8 @@ export default function Composer({ initial, depth, isAdmin, plan, quota }: Compo
               {shownQuote ? (
                 <div className="space-y-3 border-t border-[var(--line)] pt-4" aria-live="polite">
                   <FindingStatus findings={shownQuote.findings} statusRef={statusRef} id={statusId} />
-                  <FindingList findings={shownQuote.findings} onFix={applyFix} />
+                  <DuplicatesPanel quote={shownQuote} onChange={focusCompared} />
+                  <FindingList findings={listedFindings(shownQuote)} onFix={applyFix} />
                 </div>
               ) : null}
             </div>

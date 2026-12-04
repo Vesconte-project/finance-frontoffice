@@ -1264,3 +1264,91 @@ test('timing v1 still reads, without the v2 fields', () => {
   assert.equal(d.timing && 'instants' in d.timing, false)
   assert.equal(d.timing?.inputs?.[0].measured?.part, undefined)
 })
+
+/* ---------- R5 units 1, 3 and 4 (finance-backend #164, #166, #173) ---------- */
+
+const STAGE_COUNTS = { version: 1, variants: 27, data: 1, features: 1, labels: 1, trainings: 3, predictions: 3, rule_sets: 9, simulations: 27, evaluations: 27, distinct_variants: 27, duplicates: [] }
+const SET_RESULTS = {
+  version: 1, base_variant_id: 'v001', distinct_results: 25, kept_variant_id: 'v014', kept_picked_after_results: true,
+  picked_forward: {
+    method: 'expanding_window_best_net_return', first_step: 'base_variant', switching_costs: 'not_charged', step_days: 63,
+    picks: [{ from_date: '2026-04-01', variant_id: 'v014' }], switches: 1, series: [1, 1.02],
+    net_return: { point: 4.1, interval_90: [-9.3, 17.2] }, sharpe: { point: 0.41, interval_90: [-0.3, 1.1] },
+  },
+  overfit_probability: { probability: 0.38, median_logit: 0.31 },
+  joint_bar: { bar_sharpe: 1.31, best_variant_id: 'v014', best_sharpe: 1.18, clears_bar: false, p_value: 0.08 },
+  unavailable: {},
+}
+
+test('stage counts, stage keys, counted trials and honest set results are read as served', () => {
+  const r = parse(payload({
+    stage_counts: STAGE_COUNTS,
+    set_results: SET_RESULTS,
+    variants: [variant({ stage_keys: { data: 'a', training: 'b' } })],
+  }))
+  assert.equal(r.stageCounts?.trainings, 3)
+  assert.equal(r.stageCounts?.ruleSets, 9)
+  assert.equal(r.setResults?.pickedForward?.netReturn.point, 4.1)
+  assert.deepEqual(r.setResults?.pickedForward?.picks, [{ fromDate: '2026-04-01', variantId: 'v014' }])
+  assert.equal(r.setResults?.overfitProbability?.probability, 0.38)
+  assert.equal(r.setResults?.jointBar?.barSharpe, 1.31)
+  assert.equal(r.setResults?.keptPickedAfterResults, true)
+  // Absent (an older backend) stays absent; null keeps its reason.
+  const old = parse(payload())
+  assert.equal(old.stageCounts, undefined)
+  assert.equal(old.setResults, undefined)
+  const none = parse(payload({ set_results: null, unavailable: { set_results: 'single_variant' } }))
+  assert.equal(none.setResults, null)
+  assert.equal(reasonWord(none.unavailable.setResults), 'Not calculated')
+})
+
+test('a new block that does not fit becomes null with its reason; the results still read', () => {
+  const bad = parse(payload({ stage_counts: { ...STAGE_COUNTS, rule_sets: -1 }, set_results: { ...SET_RESULTS, version: 2 } }))
+  assert.equal(bad.stageCounts, null)
+  assert.equal(bad.unavailable.stageCounts, 'detail_part_unreadable')
+  assert.equal(bad.setResults, null)
+  assert.equal(bad.unavailable.setResults, 'detail_part_unreadable')
+  // One part off: that part alone is null with its reason.
+  const part = parse(payload({ set_results: { ...SET_RESULTS, joint_bar: { bar_sharpe: 'high' } } }))
+  assert.equal(part.setResults?.jointBar, null)
+  assert.equal(part.setResults?.unavailable.jointBar, 'detail_part_unreadable')
+  assert.equal(part.setResults?.overfitProbability?.probability, 0.38)
+})
+
+test('the claim cap of R5 D6 is accepted: picked_after_results, unclear on a point, the family flag', () => {
+  const capped = CHECK('excess_after_costs', 'claim', { state: 'unclear', basis: 'point', why: 'picked_after_results' })
+  const d = parseDetail(detailPayload({ stress: STRESS, check_families: { ...FAMILIES, claim: FAMILY('claim', [capped], { picked_after_results: true }), stress: FAMILY('stress', FAMILIES.stress.checks, { picked_after_results: null }) } }))
+  const claim = d.checkFamilies!.claim
+  assert.equal(claim.pickedAfterResults, true)
+  assert.deepEqual(claim.checks.map((c) => [c.state, c.basis, c.why]), [['unclear', 'point', 'picked_after_results']])
+  // Any other reason for an unclear point still does not fit.
+  const other = parseDetail(detailPayload({ check_families: { ...FAMILIES, claim: FAMILY('claim', [CHECK('excess_after_costs', 'claim', { state: 'unclear', basis: 'point', why: 'other' })]) } }))
+  assert.equal(other.checkFamilies, null)
+  const flag = parseDetail(detailPayload({ check_families: { ...FAMILIES, claim: { ...FAMILIES.claim, picked_after_results: 'yes' } } }))
+  assert.equal(flag.checkFamilies, null)
+})
+
+test('the ledger reads its counted trials, and drops them alone when they do not fit', () => {
+  const ledger = (thesis: Record<string, unknown>) => ({ operator: 'sweep', ledger: { trial_index_in_thesis: 2, set_size: 27, thesis, family: null }, unavailable: {} })
+  const r = parse(payload({ envelope: ledger({ completed: 30, failed: 1, distinct_served_results: 26, unserved_completed_slots: 2, counted_trials: 28 }) }))
+  assert.equal(r.envelope?.ledger.thesis?.distinctServedResults, 26)
+  const off = parse(payload({ envelope: ledger({ completed: 30, failed: 1, distinct_served_results: 'many' }) }))
+  assert.equal(off.envelope?.ledger.thesis?.completed, 30)
+  assert.equal(off.envelope?.ledger.thesis?.distinctServedResults, undefined)
+})
+
+test('fixtures: an honest set serves its set results, and its kept variant reads picked after results', async () => {
+  const source = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, set: 'honest' })
+  const id = resultsId('set-1')
+  const r = parseTestResults(await source.getTestResults(id))
+  assert.ok(r.setResults?.pickedForward?.series)
+  assert.equal(r.setResults?.keptPickedAfterResults, true)
+  assert.ok(r.stageCounts && r.stageCounts.trainings <= r.stageCounts.variants)
+  const kept = r.setResults!.keptVariantId!
+  const v = parseVariantDetail(await source.getVariantDetail(id, kept))
+  assert.equal(v.checkFamilies?.claim.pickedAfterResults, true)
+  assert.ok(v.checkFamilies!.claim.checks.every((c) => c.state !== 'holds'))
+  // The base variant is not capped.
+  const base = parseVariantDetail(await source.getVariantDetail(id, 'v001'))
+  assert.notEqual(base.checkFamilies?.claim.pickedAfterResults, true)
+})

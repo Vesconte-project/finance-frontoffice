@@ -8,8 +8,9 @@ import { MISSING_REASON } from '@/lib/missing-value'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import { cn } from '@/lib/utils'
 import { formatDayRange } from '@/lib/format-date'
-import type { ParamValue, Quote, ResultMetric, TestResults, Variant } from '@/lib/model-lab/contract'
-import { benchmarkName, chartGroups, noBenchmarkAtAll, reasonText, reasonWord, type ChartGroup } from '@/lib/model-lab/results'
+import type { ParamValue, Quote, ResultMetric, StageCounts, TestResults, Variant } from '@/lib/model-lab/contract'
+import { benchmarkName, chartGroups, noBenchmarkAtAll, readStageCounts, reasonText, reasonWord, type ChartGroup } from '@/lib/model-lab/results'
+import { stageCountsText } from '@/lib/model-lab/set-honesty'
 import EquityChart, { type ChartItem } from './EquityChart'
 import { Term } from './Glossary'
 import { Section } from './ui'
@@ -151,7 +152,7 @@ export default function SetResults({ results }: { results: TestResults }) {
 
       <Drawn results={results} pinned={pinned} />
 
-      <Receipt receipt={results.receipt} reason={results.unavailable.receipt} />
+      <Receipt receipt={results.receipt} reason={results.unavailable.receipt} stages={results.stageCounts ?? null} />
 
       <p className="flex flex-wrap items-center gap-x-5 gap-y-1 text-caption text-content-muted" data-result-facts="">
         <span>{results.holdOut.applied ? 'A period was held back' : <Term term="Held back">No period held back</Term>}</span>
@@ -269,7 +270,7 @@ export function CostLines({ receipt }: { receipt: Quote }) {
 }
 
 /** What the test cost: the served total, its lines and the work it counted. */
-export function Receipt({ receipt, reason }: { receipt: Quote | null; reason: string | undefined }) {
+export function Receipt({ receipt, reason, stages = null }: { receipt: Quote | null; reason: string | undefined; stages?: StageCounts | null }) {
   if (!receipt) {
     return (
       <Section title="Cost">
@@ -279,21 +280,35 @@ export function Receipt({ receipt, reason }: { receipt: Quote | null; reason: st
       </Section>
     )
   }
-  const counts: readonly [string, number][] = [['Variants', receipt.variants], ['Trainings', receipt.trainings], ['Rule sets', receipt.ruleSets], ['Simulations', receipt.simulations]]
+  const distinct = stages ?? readStageCounts(receipt.stageCounts)
   return (
     <Section title="Cost" aside={amount(receipt.total, receipt)}>
       <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <CostLines receipt={receipt} />
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4">
-          {counts.map(([name, n]) => (
-            <div key={name}>
-              <dt className="text-caption text-content-muted">{name}</dt>
-              <dd className="font-mono text-body-sm tabular-nums text-content-primary">{n}</dd>
-            </div>
-          ))}
-        </dl>
+        <WorkCounts receipt={receipt} distinct={distinct} />
       </div>
     </Section>
+  )
+}
+
+/**
+ * The work a run made. With the stage counts (finance-backend #164) it reads as distinct work,
+ * "27 variants · 3 trainings · 9 rule sets"; an older receipt keeps its four counts.
+ */
+export function WorkCounts({ receipt, distinct }: { receipt: Quote; distinct: StageCounts | null }) {
+  if (distinct) {
+    return <p className="font-mono text-body-sm tabular-nums text-content-primary" data-stage-counts="">{stageCountsText(distinct)}</p>
+  }
+  const counts: readonly [string, number][] = [['Variants', receipt.variants], ['Trainings', receipt.trainings], ['Rule sets', receipt.ruleSets], ['Simulations', receipt.simulations]]
+  return (
+    <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4">
+      {counts.map(([name, n]) => (
+        <div key={name}>
+          <dt className="text-caption text-content-muted">{name}</dt>
+          <dd className="font-mono text-body-sm tabular-nums text-content-primary">{n}</dd>
+        </div>
+      ))}
+    </dl>
   )
 }
 

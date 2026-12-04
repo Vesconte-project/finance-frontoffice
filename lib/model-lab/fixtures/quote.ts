@@ -114,5 +114,7 @@ export function quoteDraft(draft: Draft, remaining: number, data: 'ok' | 'stale'
   if (total > remaining) {
     findings.push({ severity: 'block', title: 'Not enough credit', detail: `This needs ${total.toFixed(1)} and ${remaining.toFixed(1)} is left. Your allowance renews on ${resetsOn}.`, fix: { key: 'quick', label: 'Switch to Quick' } })
   }
-  return { unit: CREDIT_UNIT, lines, total, naiveTotal: naive, variants: sims, trainings, ruleSets: builds, simulations: sims, findings, checkPolicy: fixturePolicy(draft.rigor) }
+  // Distinct work by stage (finance-backend #164): the fixture's counts are already distinct.
+  const stageCounts = { version: 1 as const, variants: sims, data: 1, features: 1, labels: 1, trainings, predictions: trainings, ruleSets: builds, simulations: sims, evaluations: sims, distinctVariants: sims, duplicates: [] }
+  return { unit: CREDIT_UNIT, lines, total, naiveTotal: naive, variants: sims, trainings, ruleSets: builds, simulations: sims, findings, checkPolicy: fixturePolicy(draft.rigor), stageCounts, stageCountsUnavailable: null, refusal: null }
 }

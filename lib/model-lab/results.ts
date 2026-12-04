@@ -1,4 +1,4 @@
-import { AUDIT_METRICS, AUDIT_STATUSES, AUDIT_TESTS, CHECK_SCALES, CLAIM_CHECKS, EXECUTION_MODES, STRESS_CHECKS, STRESS_REASONS, ModelLabError, ROW_FILTERS, ROW_FILTER_REASONS, ROW_FILTER_UNAVAILABLE, SIGNAL_BUCKETS, SIGNAL_CONTRACT, SIGNAL_NOT_EXERCISED, SIGNAL_NOT_EXERCISED_REASONS, SIGNAL_UNAVAILABLE, TIMING_AT, TIMING_ROLES, TIMING_PARTS, TIMING_RESOLUTIONS, TIMING_INSTANT_FIELDS, BAR_SESSIONS, BAR_CLOSES, TIME_UNITS, type TimingClock, type AuditTest, type CheckFamilies, type CheckFamily, type DetailRowFilter, type FamilyCheck, type HoldOut, type StressBlock, type DetailTiming, type LeakageAudit, type ReturnBasis, type SignalBar, type SignalHorizon, type SignalInterval, type SignalNotExercised, type SignalStair, type SignalTest, type SignalTicker, type TestResults, type TimingInput, type TimingStop, type Variant, type VariantDetail } from './contract'
+import { AUDIT_METRICS, AUDIT_STATUSES, AUDIT_TESTS, CHECK_SCALES, CLAIM_CHECKS, EXECUTION_MODES, STRESS_CHECKS, STRESS_REASONS, ModelLabError, ROW_FILTERS, ROW_FILTER_REASONS, ROW_FILTER_UNAVAILABLE, SIGNAL_BUCKETS, SIGNAL_CONTRACT, SIGNAL_NOT_EXERCISED, SIGNAL_NOT_EXERCISED_REASONS, SIGNAL_UNAVAILABLE, TIMING_AT, TIMING_ROLES, TIMING_PARTS, TIMING_RESOLUTIONS, TIMING_INSTANT_FIELDS, BAR_SESSIONS, BAR_CLOSES, TIME_UNITS, type TimingClock, type AuditTest, type CheckFamilies, type CheckFamily, type DetailRowFilter, type FamilyCheck, type HoldOut, type JointBar, type OverfitProbability, type PickedForward, type QuoteRefusal, type SetResults, type StageCounts, type StressBlock, type DetailTiming, type LeakageAudit, type ReturnBasis, type SignalBar, type SignalHorizon, type SignalInterval, type SignalNotExercised, type SignalStair, type SignalTest, type SignalTicker, type TestResults, type TimingInput, type TimingStop, type Variant, type VariantDetail } from './contract'
 import { MISSING_REASON } from '../missing-value'
 
 /**
@@ -219,6 +219,84 @@ export function parseHoldOut(value: unknown): HoldOut {
   return value as unknown as HoldOut
 }
 
+/* ---------- stage counts and honest set results (finance-backend #164, #173; R5 G1, G2, D6) ---------- */
+
+const STAGE_COUNT_KEYS = ['variants', 'data', 'features', 'labels', 'trainings', 'predictions', 'ruleSets', 'simulations', 'evaluations', 'distinctVariants'] as const
+const variantGroups = (x: unknown) => listOf(x, (g) => listOf(g, isText))
+
+/** Distinct work by stage, or null when absent or not in the served shape. Never fails a page. */
+export function readStageCounts(value: unknown): StageCounts | null {
+  if (!isRecord(value) || value.version !== 1 || !STAGE_COUNT_KEYS.every((k) => isCount(value[k])) || !variantGroups(value.duplicates)) return null
+  return value as unknown as StageCounts
+}
+
+/** The quote's refusal (#166), or null; a reason or group the page cannot read is no refusal. */
+export function readQuoteRefusal(value: unknown): QuoteRefusal | null {
+  if (!isRecord(value) || !isText(value.reason) || !variantGroups(value.groups)) return null
+  return value as unknown as QuoteRefusal
+}
+
+const setEstimate = (e: unknown) => isRecord(e) && numOrNull(e.point)
+  && (e.interval90 === null || (Array.isArray(e.interval90) && e.interval90.length === 2 && isNumber(e.interval90[0]) && isNumber(e.interval90[1]) && e.interval90[0] <= e.interval90[1]))
+const pickedForward = (p: unknown) => isRecord(p) && isText(p.method) && isText(p.firstStep) && isText(p.switchingCosts) && isCount(p.switches)
+  && listOf(p.picks, (x) => isRecord(x) && isDay(x.fromDate) && isText(x.variantId)) && (p.series === null || listOf(p.series, isNumber))
+  && (p.stepDays === undefined || countOrNull(p.stepDays)) && setEstimate(p.netReturn) && setEstimate(p.sharpe)
+const overfit = (o: unknown) => isRecord(o) && unit(o.probability) && numOrNull(o.medianLogit)
+const jointBar = (j: unknown) => isRecord(j) && isNumber(j.barSharpe) && isText(j.bestVariantId) && isNumber(j.bestSharpe) && typeof j.clearsBar === 'boolean' && (j.pValue === undefined || unitOrNull(j.pValue))
+
+/** The set's honest results, or null when absent or not in the served shape. Each part is read alone. */
+export function readSetResults(value: unknown): SetResults | null {
+  if (!isRecord(value) || value.version !== 1 || !isText(value.baseVariantId) || !isCount(value.distinctResults)) return null
+  if (!textOrNull(value.keptVariantId) || typeof value.keptPickedAfterResults !== 'boolean') return null
+  const unavailable: Record<string, string> = isRecord(value.unavailable) ? Object.fromEntries(Object.entries(value.unavailable).filter(([, v]) => isText(v))) as Record<string, string> : {}
+  const part = <T,>(key: 'pickedForward' | 'overfitProbability' | 'jointBar', ok: (x: unknown) => boolean): T | null => {
+    const x = value[key]
+    if (x === null || x === undefined) return null
+    if (ok(x)) return x as T
+    unavailable[key] = 'detail_part_unreadable'
+    return null
+  }
+  return {
+    version: 1,
+    baseVariantId: value.baseVariantId,
+    distinctResults: value.distinctResults,
+    keptVariantId: (value.keptVariantId as string | null) ?? null,
+    keptPickedAfterResults: value.keptPickedAfterResults,
+    pickedForward: part<PickedForward>('pickedForward', pickedForward),
+    overfitProbability: part<OverfitProbability>('overfitProbability', overfit),
+    jointBar: part<JointBar>('jointBar', jointBar),
+    unavailable,
+  }
+}
+
+/** The ledger's counted trials (#173) when each is a count; otherwise they are left out and the old counts stand. */
+function ledgerScope(value: unknown): unknown {
+  if (!isRecord(value)) return value
+  const extra = ['distinctServedResults', 'unservedCompletedSlots', 'countedTrials'] as const
+  if (extra.every((k) => value[k] === undefined || countOrNull(value[k]))) return value
+  return Object.fromEntries(Object.entries(value).filter(([k]) => !(extra as readonly string[]).includes(k)))
+}
+
+/** The new parts, each read alone: a part that does not fit is null with `detail_part_unreadable`, never a failed page. */
+function withSetParts(value: Json): Json {
+  const unavailable = { ...(value.unavailable as Record<string, string>) }
+  const out: Json = { ...value }
+  if (value.stageCounts !== undefined) {
+    out.stageCounts = readStageCounts(value.stageCounts)
+    if (value.stageCounts !== null && out.stageCounts === null) unavailable.stageCounts = 'detail_part_unreadable'
+  }
+  if (value.setResults !== undefined) {
+    out.setResults = readSetResults(value.setResults)
+    if (value.setResults !== null && out.setResults === null) unavailable.setResults = 'detail_part_unreadable'
+  }
+  const env = value.envelope
+  if (isRecord(env) && isRecord(env.ledger)) {
+    out.envelope = { ...env, ledger: { ...env.ledger, thesis: ledgerScope(env.ledger.thesis), family: ledgerScope(env.ledger.family) } }
+  }
+  out.unavailable = unavailable
+  return out
+}
+
 /** The platform's answer, already in camelCase. A shape that does not fit is `upstream`. */
 export function parseTestResults(value: unknown): TestResults {
   if (!isRecord(value)) fail()
@@ -240,7 +318,7 @@ export function parseTestResults(value: unknown): TestResults {
   for (const variant of value.variants) checkVariant(variant, value.dates, value.benchmarkSeries)
   // B2.3 (finance-backend #158): absent from older backends; the codes are the backend's closed `/fail` set, shown as words or not at all.
   if (value.failedVariants !== undefined && !listOf(value.failedVariants, (f) => isRecord(f) && isText(f.variantId) && isText(f.failureCode) && isText(f.failureStage))) fail()
-  return value as unknown as TestResults
+  return withSetParts(value) as unknown as TestResults
 }
 
 const SERIES_KEYS = ['netEquity', 'grossEquity', 'benchmarkEquity', 'drawdown', 'grossExposure', 'netExposure', 'turnover', 'cost'] as const
@@ -487,12 +565,13 @@ function readFamilyCheck(value: unknown, family: string): FamilyCheck {
   need(oneOf(family === 'claim' ? CLAIM_CHECKS : STRESS_CHECKS, c.id))
   need(numOrNull(c.value) && isNumber(c.threshold) && isNumber(c.hurdle) && countOrNull(c.sampleSize) && countOrNull(c.trials) && isText(c.evidence) && textOrNull(c.reason))
   need(oneOf(['threshold', 'best_of_n_by_chance'], c.hurdleSource) && oneOf(['gt', 'gte'], c.comparison) && oneOf(['interval', 'point', 'range'], c.basis))
-  need(c.why === null || c.why === 'hurdle_rose_with_trials')
+  need(c.why === null || c.why === 'hurdle_rose_with_trials' || c.why === 'picked_after_results')
   const iv = c.interval90
   need(iv === null || (Array.isArray(iv) && iv.length === 2 && isNumber(iv[0]) && isNumber(iv[1]) && iv[0] <= iv[1]))
   // Not evaluated says why and has no state to draw on a track; a point judgement is never unclear.
   if (c.state === 'not_evaluated' && !isText(c.reason)) no()
-  if (c.basis === 'point' && c.state === 'unclear') no()
+  // A claim capped because its variant was picked after results (R5 D6) may be unclear on any basis.
+  if (c.basis === 'point' && c.state === 'unclear' && c.why !== 'picked_after_results') no()
   return c as unknown as FamilyCheck
 }
 
@@ -502,6 +581,7 @@ function readFamily(value: unknown, family: string): CheckFamily {
   const n = f.counts
   if (!isRecord(n) || !['holds', 'doesNotHold', 'unclear', 'notEvaluated', 'checks'].every((k) => isCount(n[k]))) no()
   need(listOf(f.doesNotApply, (x) => isRecord(x) && isText(x.id) && isText(x.reason)) && listOf(f.notRequested, isText))
+  need(f.pickedAfterResults === undefined || f.pickedAfterResults === null || typeof f.pickedAfterResults === 'boolean')
   return { ...(f as unknown as CheckFamily), checks: (f.checks as unknown[]).map((c) => readFamilyCheck(c, family)) }
 }
 
@@ -717,6 +797,13 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   no_skill_to_retain: { word: MISSING_REASON.notCalculated, detail: 'The run had no edge over chance to keep.' },
   // Intervals and the chance line (finance-backend #148, app/model_lab_statistics.py).
   too_few_trading_days: { word: MISSING_REASON.notCalculated, detail: 'Fewer than 30 days to resample.' },
+  // Honest set results and stage counts (finance-backend #164, #173).
+  single_variant: { word: MISSING_REASON.notCalculated, detail: 'One variant: nothing was picked.' },
+  one_distinct_result: { word: MISSING_REASON.notCalculated, detail: 'Every variant gave the same result.' },
+  base_variant_failed: { word: MISSING_REASON.notCalculated, detail: 'The base variant has no result.' },
+  variant_dates_differ: { word: MISSING_REASON.notCalculated, detail: 'The variants do not share their days.' },
+  too_few_trading_days_for_blocks: { word: MISSING_REASON.notCalculated, detail: 'Needs at least 210 days.' },
+  stored_config_unreadable: { word: MISSING_REASON.notKnown, detail: 'The stored settings cannot be read.' },
   trading_day_limit_exceeded: { word: MISSING_REASON.notCalculated, detail: 'More than 4,096 days to resample.' },
   daily_returns_invalid: { word: MISSING_REASON.notKnown, detail: 'The daily returns cannot be read.' },
   daily_returns_unavailable: { word: MISSING_REASON.notRecorded, detail: 'Daily returns were not kept.' },

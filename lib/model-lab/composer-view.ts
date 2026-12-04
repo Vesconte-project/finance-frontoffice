@@ -1,5 +1,7 @@
 import type { ModelLabErrorCode, PreflightFinding, Quota, Quote, QuoteLine, Unit } from './contract'
 import { STATE_COPY, type StateId } from '../state-copy'
+import { readQuoteRefusal, readStageCounts } from './results'
+import { copiesIn, groupsText } from './set-honesty'
 
 /*
  * What the composer's "Your run" block draws, worked out from the quote and the
@@ -36,8 +38,20 @@ export type StageRow = Readonly<{ key: 'trainings' | 'ruleSets' | 'simulations';
 /** At most this many dots per row; past it every row is a bar on one shared scale. */
 export const STAGE_DOTS_MAX = 24
 
-/** The three stages of a run as the quote counts them: models trained, rule sets built, simulations run. */
+/**
+ * The three stages of a run as the quote counts them: models trained, rule sets built,
+ * simulations run. With the stage counts (finance-backend #164) they are the distinct work,
+ * so 27 variants may be 3 trainings and 9 rule sets.
+ */
 export function stageRows(quote: Quote): StageRow[] {
+  const distinct = readStageCounts(quote.stageCounts)
+  if (distinct) {
+    return [
+      { key: 'trainings', label: 'Trainings', count: distinct.trainings },
+      { key: 'ruleSets', label: 'Rule sets', count: distinct.ruleSets },
+      { key: 'simulations', label: 'Simulations', count: distinct.simulations },
+    ]
+  }
   return [
     { key: 'trainings', label: 'Trainings', count: quote.trainings },
     { key: 'ruleSets', label: 'Rule sets', count: quote.ruleSets },
@@ -106,6 +120,18 @@ export function allowanceMeter(quota: Quota, total: number | null): AllowanceMet
 }
 
 /* ---------- before you run ---------- */
+
+/** The quote's exact-copies refusal (#166, R5 D5) as the composer shows it, or null. */
+export function duplicateRefusal(quote: Quote): Readonly<{ copies: number; variants: number; list: string; groups: readonly (readonly string[])[] }> | null {
+  const refusal = readQuoteRefusal(quote.refusal)
+  if (!refusal || refusal.reason !== 'duplicate_variants' || !refusal.groups.length) return null
+  return { copies: copiesIn(refusal.groups), variants: readStageCounts(quote.stageCounts)?.variants ?? quote.variants, list: groupsText(refusal.groups), groups: refusal.groups }
+}
+
+/** The findings the list draws: the copies finding is shown by its own panel when the refusal is served. */
+export function listedFindings(quote: Quote): readonly PreflightFinding[] {
+  return duplicateRefusal(quote) ? quote.findings.filter((f) => f.code !== 'duplicate_variants') : quote.findings
+}
 
 /** Blocking findings first, in the order the quote lists them. */
 export function sortedFindings(findings: readonly PreflightFinding[]): PreflightFinding[] {
