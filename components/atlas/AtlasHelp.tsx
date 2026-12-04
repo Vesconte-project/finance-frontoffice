@@ -24,6 +24,7 @@ const SIGNED_OUT: ReadonlySet<AtlasSymbol> = new Set(['regions', 'density', 'cou
 
 /** What Layers, the ETF theme and the time bar add. */
 const EXTRA: Entry[] = [
+  { symbol: 'links', title: 'Strongest links', text: 'The region pairs with the most strong ties, with their count; listed by pair in Layers.' },
   { symbol: 'theme', title: 'ETF themes', text: 'Companies held by thematic ETFs. A theme can cross regions.' },
   { symbol: 'path', title: 'Movement', text: 'Drag the time bar back: companies that changed region since that week are marked, with the way they went.', pro: true },
   { symbol: 'ring', title: 'Fidelity ring', text: 'Green when a company sits near its strongest links, red when far.', pro: true },

@@ -1449,6 +1449,10 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
             showInfluence={showInfluence}
             strongLinks={showStrongLinks}
             onStrongLinks={setShowStrongLinks}
+            linksList={(
+              <StrongestLinks bundles={atlas.bundles} zones={atlas.zones} hues={hues} dark={paletteRef.current?.dark ?? false} limit={15} onZone={selectZone}
+                onHoverZone={(zoneId) => setHoverZone((current) => (current === zoneId ? current : zoneId))} />
+            )}
             influence={influenceRemote}
             onLens={changeLens}
             onByValue={setByValue}
@@ -1519,7 +1523,7 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
   if (shownWeek > 0) keyed.push('path')
   if (pro && showFidelity) keyed.push('ring')
   if (pro && showInfluence && residual) keyed.push('influence')
-  if (strongLinks.length && shownWeek === 0) keyed.push('bundles')
+  if (strongLinks.length && shownWeek === 0) keyed.push('links')
   if (hasDensity) keyed.push('density')
   const legend = keyed.length ? (
     <ul id="atlas-legend" className={styles.legend} aria-label="Layers on the map">

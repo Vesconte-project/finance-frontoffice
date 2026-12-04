@@ -320,8 +320,13 @@ test('the strip and the strongest links open regions, and the panels read every 
   // Layers › Strongest links draws the top links on the map, with their counts, and keys them in the band
   await page.getByRole('button', { name: 'Layers', exact: true }).click()
   await page.getByRole('region', { name: 'Layers' }).getByRole('switch', { name: 'Strongest links' }).click()
+  // the same pairs as a ranked list naming both regions, for a pair whose other end is off screen
+  const ranked = page.getByRole('region', { name: 'Layers' }).getByRole('list', { name: 'Strongest links' })
+  await expect(ranked.getByRole('button').first()).toHaveAccessibleName(/^Fixture Alpha and Fixture Beta: \d+ ties/)
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('list', { name: 'Layers on the map' })).toContainText('Bundles')
+  // one name for the layer: the key says what the switch says
+  await expect(page.getByRole('list', { name: 'Layers on the map' })).toContainText('Strongest links')
+  await expect(page.getByRole('list', { name: 'Layers on the map' })).not.toContainText('Bundles')
 
   await regions.first().press('Enter')
   const panel = page.getByRole('complementary', { name: 'Details' })
