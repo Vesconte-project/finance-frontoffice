@@ -1308,10 +1308,8 @@ button.share:hover .shareHead span {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0.15rem 0.55rem;
-  margin: 0 0 0.5rem;
-  padding: 0 0.4rem 0.5rem;
-  border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+  gap: 0 0.55rem;
+  margin: 0;
 }
 
 .hubs h3 {
@@ -1339,9 +1337,16 @@ button.share:hover .shareHead span {
   border: 0;
   background: transparent;
   color: var(--text);
-  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 0.68rem;
   cursor: pointer;
+}
+
+/* On a phone the line keeps its four first companies, so the band stays one line taller at most. */
+@media (max-width: 40rem) {
+  .hubs li:nth-child(n + 5) {
+    display: none;
+  }
 }
 
 .hubs button:hover {

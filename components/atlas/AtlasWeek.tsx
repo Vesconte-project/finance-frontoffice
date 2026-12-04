@@ -6,11 +6,14 @@ import { zoneColor } from './atlas-canvas'
 import base from './AtlasExplorer.module.css'
 import styles from './AtlasPro.module.css'
 
-/** The six companies most others move with, beyond the market: the deepest wells. Nothing signed out. */
+/**
+ * The six companies most others move with, beyond the market: the deepest wells. Nothing signed out.
+ * It rests in the week's band over the region strip, one line, where a reader finds it without opening anything.
+ */
 export function MostConnected({ hubs, onCompany }: { hubs: AtlasNode[]; onCompany: (symbol: string) => void }) {
   if (!hubs.length) return null
   return (
-    <div className={styles.hubs}>
+    <div className={styles.hubs} data-atlas-hubs="">
       <h3 className={base.panelHeading} title="The companies the most others move with, beyond the market: the deepest wells on the map">Most connected</h3>
       <ul aria-label="Most connected companies">
         {hubs.map((node) => (

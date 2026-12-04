@@ -197,10 +197,11 @@ for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1024, 768],
 }
 
 for (const width of [320, 1440]) {
-  test(`the most connected companies sit in This map and open their details at ${width}px`, async ({ page }) => {
+  test(`the most connected companies rest in the week's band and open their details at ${width}px`, async ({ page }) => {
     await openAtlas(page, width)
-    await page.getByRole('button', { name: 'This map', exact: true }).click()
-    const hubs = page.getByRole('region', { name: 'This map' }).getByRole('list', { name: 'Most connected companies' })
+    // in view without opening anything, over the region strip
+    const hubs = page.locator('[data-atlas-band]').getByRole('list', { name: 'Most connected companies' })
+    await expect(hubs).toBeVisible()
     await expect(hubs.getByRole('button')).not.toHaveCount(0)
     expect(await hubs.getByRole('button').count()).toBeLessThanOrEqual(6)
     const box = await hubs.boundingBox()

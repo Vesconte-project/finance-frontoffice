@@ -109,7 +109,7 @@ import AtlasTimeBar from './AtlasTimeBar'
 import AtlasToolRail, { toolIcon, type AtlasTool } from './AtlasToolRail'
 import AtlasProDialog from './AtlasProDialog'
 import AtlasRegionStrip from './AtlasRegionStrip'
-import { StrongestLinks } from './AtlasWeek'
+import { MostConnected, StrongestLinks } from './AtlasWeek'
 import { SYMBOL_TEXT, SymbolGlyph, type AtlasSymbol } from './atlas-symbols'
 import { AtlasDock, AtlasTray, type DockKind, type DockSource, type TestState } from './AtlasWorkbench'
 import { fetchAtlasJson, limitMinutes, useAtlasJson, type Remote } from './use-atlas-json'
@@ -1525,7 +1525,7 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
       mapZone={hoverZone}
       onHover={(zoneId) => setHoverZone((current) => (current === zoneId ? current : zoneId))}
       onSelect={selectZone}
-      legend={legend}
+      legend={<>{legend}<MostConnected hubs={landmarks} onCompany={selectSymbol} /></>}
     />
   )
   // What a sign-up from here reopens: the company or region in focus, else the patch or region in view.
@@ -1714,8 +1714,6 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
                   pro={pro}
                   weeks={weeksRemote}
                   lens={lens}
-                  hubs={landmarks}
-                  onCompany={selectSymbol}
                   onLocked={gate}
                 />
               </section>
