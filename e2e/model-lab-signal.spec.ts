@@ -212,6 +212,34 @@ test('at 390 and 320 px the signal blocks stay inside the page, and a step’s m
   await expect(page.locator('[data-staircase="60"] [data-missing-tip]')).toContainText('No rows fell here.')
 })
 
+test('at 320, 360 and 390 px every rank IC row and the axis share one plot width, at every depth', async ({ page }) => {
+  test.setTimeout(180_000)
+  for (const [depth, role] of [['guided', 'investor'], ['advanced', 'investor'], ['lab', 'admin']] as const) {
+    for (const width of [320, 360, 390]) {
+      await page.setViewportSize({ width, height: 844 })
+      await open(page, depth, SIGNAL, `role=${role}`)
+      const figure = page.locator('[data-run-block="why"] [data-ic-horizons]')
+      const tracks = await figure.locator('[data-ic-horizon] > [role="img"], [data-ic-axis]').evaluateAll((els) =>
+        els.map((el) => { const r = el.getBoundingClientRect(); return [r.left, r.right] }),
+      )
+      expect(tracks.length, `${depth} ${width} px`).toBe(4)
+      for (const [left, right] of tracks) {
+        expect(Math.abs(left - tracks[0][0]), `${depth} ${width} px: left edge`).toBeLessThan(0.5)
+        expect(Math.abs(right - tracks[0][1]), `${depth} ${width} px: right edge`).toBeLessThan(0.5)
+      }
+      // The zero of the axis sits under every row's dashed zero line.
+      const zeros = await figure.evaluate((el) => {
+        const axis = el.querySelector('[data-ic-axis] > span:nth-child(2)')!.getBoundingClientRect()
+        const plot = el.querySelector('[data-ic-horizon] > [role="img"]')!.getBoundingClientRect()
+        return [axis.left + axis.width / 2, plot.left + plot.width / 2]
+      })
+      expect(Math.abs(zeros[0] - zeros[1]), `${depth} ${width} px: zero`).toBeLessThan(1)
+      const box = (await figure.boundingBox())!
+      expect(box.x + box.width, `${depth} ${width} px`).toBeLessThanOrEqual(width)
+    }
+  }
+})
+
 test('captures for the contact sheet (PLAYWRIGHT_CAPTURE=1)', async ({ browser }) => {
   test.skip(!capture, 'captures are opt-in')
   test.setTimeout(300_000)
@@ -221,6 +249,8 @@ test('captures for the contact sheet (PLAYWRIGHT_CAPTURE=1)', async ({ browser }
     ['guided', 'investor', 'dark', 390],
     ['guided', 'investor', 'light', 320],
     ['guided', 'investor', 'dark', 320],
+    ['advanced', 'investor', 'light', 360],
+    ['lab', 'admin', 'light', 390],
     ['advanced', 'investor', 'light', 1440],
     ['lab', 'admin', 'light', 1440],
   ]
@@ -237,6 +267,8 @@ test('captures for the contact sheet (PLAYWRIGHT_CAPTURE=1)', async ({ browser }
       await p.locator(`[data-run-block="${block}"]`).screenshot({ path: join(out, `${name}.png`), animations: 'disabled' })
       words[name] = await p.locator(`[data-run-block="${block}"]`).evaluate((el) => (el as HTMLElement).innerText.split(/\s+/).filter(Boolean).length)
     }
+    // The rank IC rows and their axis on their own: the plot column lines up at 320–390 px.
+    await p.locator('[data-run-block="why"] [data-ic-horizons]').screenshot({ path: join(out, `signal-ic-${label}-${scheme}-${width}.png`), animations: 'disabled' })
     await p.screenshot({ path: join(out, `signal-page-${label}-${scheme}-${width}.png`), fullPage: true, animations: 'disabled' })
     await context.close()
   }
