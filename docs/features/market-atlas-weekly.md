@@ -11,23 +11,34 @@ The backend decides; the screen only draws what arrives and says what unlocks th
 
 | | Signed out | Free (signed in) | Pro |
 |---|---|---|---|
-| Regions | real centre, circle outline | real outline (line holding 80% of the region's weight) | same; Layers › Region size can weigh it by market value (`contourByValue`) |
-| Companies | levels 0–1, placed by region and size rank | every level, loaded by area as the reader zooms | same |
+| Regions | real centre and outline (one coarsened ring), tinted with a coastline | real outline (line holding 80% of the region's weight) | same; Layers › Region size can weigh it by market value (`contourByValue`) |
+| Companies | levels 0–1, placed by region and size rank; past level 1, fog: soft squares of the region's `cell` banded by how many companies are not named (3–5, 6–10, 11–20, 21+), nothing deeper requested | every level, loaded by area as the reader zooms | same |
 | Ties | only how many between regions | the strongest-ties tree in each region and the bundles between regions | same; the selected company's strong ties the map placed far away as dashed red lines |
-| Panels | region name, count and four largest companies; a company: its region, how its ties split between regions and its five strongest ties at two decimals, with how many more there are | every member; a company's regions, strongest ties (beyond market · total), "Map accuracy here", its themes | same, plus tie trends (↑ stronger / ↓ weaker) and "Then and now" |
+| Panels | a region, from the overview (no `/zones` call): name, count, four largest companies, tie counts to other regions; a company (also one not on the map): "{ticker} is in {region}", how its ties split between regions, its five strongest ties at two decimals in an orbit, the rest as one hatched locked sector with only their count, and "See where {ticker} sits" | every member; a company's regions, strongest ties (beyond market · total), "Map accuracy here", its themes | same, plus tie trends (↑ stronger / ↓ weaker) and "Then and now" |
 | Themes | — | menu, highlight, theme card | same |
 | Weeks, time bar, movement (6 mo / 1 yr), paths | locked (upsell) | locked (upsell) | yes |
 | Total co-movement lens, fidelity ring, influence, cohesion chart | locked (upsell) | locked, no data | yes |
 | Tool rail (select, compare, test a link, notebook, groups) | locked (upsell) | locked (upsell) | yes |
+| Browsing limit (429) | `atlas.limit.signed-out`: "Keep exploring with an account", with the wait | — | `atlas.limit.plan`: the wait and "See plans" (free and Pro alike) |
 
 Locked UI follows prototype v27 §8: Pro tags on Layers sections, 55% opacity locked layers, an accent dot on gated buttons, and, when a locked control is pressed, the catalog's `atlas.pro-only` PromptPanel in the shared `Dialog` ("{feature} with Pro", "See plans" → `/pricing`; signed out also "Sign in"; `components/atlas/AtlasProDialog.tsx`). The founder's state rule of 2026-11-30 (every invite, locked, error and empty state is a PromptPanel, and a dialog follows a reader's action) supersedes v27's non-modal upsell card; Escape, the ✕ or the backdrop close it and focus returns to the control. Product decision ENG-232 wins over v27: free sees the newest week only (no six-month timeline or movement). Pro is `access.pro` from the backend; `atlas.pro` is not registered, so nobody is Pro in production yet.
+
+### Signed out (FV-30)
+
+Signed out is the real map with its depth withheld, never a sketch or a wall, and what is locked is never requested nor sent to the browser. There is no explanatory paragraph: every invite is a catalog PromptPanel (`lib/state-copy.ts`).
+
+- **Fog:** from just before level 1's zoom to level 2's (`fogReveal` in `lib/atlas-signed-out.ts`) the backend's `fog` cells (`{x, y, countMin, countMax}` on the region's `cell` lattice, finance-backend's signed-out overview) fade in as soft rounded squares clipped to the region, darker for a larger band. Pointing (or tapping) at one says "{band} companies here"; zoomed into fog, a small `atlas.fog.signed-out` invite ("See every company") sits under the controls and can be hidden. No level above 1 and no area (`bbox`) is ever read signed out.
+- **Search always answers:** a ticker not on the map opens its anonymous company panel (`/api/atlas/companies/{symbol}`, no position), flies the camera to its region and lights the whole region with a pulsing halo and the pill "{ticker} is in {REGION}", never a cell or a place.
+- **Ghost strands:** for the selected company, one dashed strand to the middle of each other region its ties land in, as wide as that share and fading out (`ghostStrands`), from its ball if the map shows it, else from its region's middle.
+- **Sign-up carries the view:** every atlas Create account / Sign in link is `/sign-up?redirect_url=/markets/network?c={ticker}` (or `?z={region}`; `atlasAuthHref`). Back signed in, the atlas opens the same company or region, removes the view from the address, and plays one reveal (2 s): the fog over the region dissolves, a halo collapses onto the real ball and its ties draw out. With reduced motion it shows the result at once.
+- **Browsing limit:** a 429 from the company panel keeps its `Retry-After` through the local route (`{detail: 'limited'}`) and shows `atlas.limit.signed-out` (create a free account; "More companies open in about 3 hours without an account.") or, signed in, `atlas.limit.plan` with the wait.
 
 ## On the map
 
 After the approved prototype (version 18), from the backend's answer only:
 
 - **Ground and wells:** signed in, the ground sinks under the 70 companies with the deepest wells (`well`², from the backend) and the view tilts 38° so the wells show. Signed out there are no wells, so the map is drawn straight down.
-- **Regions:** tinted areas, with borders in the paper's colour where two overlap and a coastline around the rest. Signed out the circle keeps a dashed line.
+- **Regions:** tinted areas, with borders in the paper's colour where two overlap and a coastline around the rest, signed out too (from its coarsened ring). Past level 1 signed out, fog fills them (see Signed out).
 - **Balls:** shaded and resting in their well with a shadow, sized as the prototype sizes them: continuous in log market value (up to $4T), against the map's size on screen and the square root of the zoom, never under 1.4 px. Signed out, the backend's four steps stand for ≥ $200B, $50B, $10B and smaller. A company that moves on its own is hollow; one whose strongest ties are at least 15% outside its region wears a ring split by region (`memberships`, finance-backend #59) once the ball is larger than 3 px.
 - **Bundles:** signed in, every real tie between two regions whose two companies are on the map is a strand, gathered through the middle (Holten 2006). A tie with a company not loaded yet is left out. Pointing at a region shows its three strongest bundles with their tie counts (five when selected). Signed out, a region in focus shows only the counts, as dashed lines between region centres.
 - **Focus:** a company under the pointer or selected lights up its lines, its bundle ties and, once its panel loads, the ten companies it moves most with.
@@ -62,8 +73,9 @@ The map keeps the screen: one row of controls (Tools, Layers, ETF theme), the zo
 - `lib/atlas-pro-model.ts`: defensive readers for weeks, movement, themes, influence, compare and the link test (each reads its own output again unchanged, since local routes pass parsed answers on).
 - `lib/atlas-pro.ts`: pure Pro logic: upsell copy, Procrustes alignment and week frames, play timing, arrows, "Then and now", charts, the test table, the lasso, and the guarded storage of groups and notebook; unit-tested in `tests/atlas-pro.test.ts`.
 - `components/atlas/Atlas*.tsx`: the explorer split into the time bar, tool rail, workbench (tray and dock), notebook, groups sheet (`AtlasGroups.tsx`), layers, region strip (`AtlasRegionStrip.tsx`), the week's links and most connected (`AtlasWeek.tsx`), theme menu, cards, panel and upsell.
+- `lib/atlas-signed-out.ts`: the signed-out view carried through sign-up, the fog (reveal, band text, hit test), the region panel from the overview and the ghost strands; pure and unit-tested in `tests/atlas.test.ts`.
 - `lib/atlas-view.ts`: the tilted camera, zoom-to-level rule, hit testing, zone colours, the ground's wells, bundle strands, search and "Most connected"; pure and unit-tested in `tests/atlas.test.ts`.
-- `components/atlas/atlas-canvas.ts`: one Canvas 2D frame: ground, regions, lines, bundles, balls, names and counts.
+- `components/atlas/atlas-canvas.ts`: one Canvas 2D frame: ground, regions, fog, the search halo, ghost strands, lines, bundles, balls, names and counts, and the sign-up reveal.
 - `lib/atlas.ts`: server reads with the reader's session; refusals keep their reason.
 - `app/api/atlas/*`: local routes the browser calls for areas and panels.
 - `components/atlas/AtlasExplorer.tsx`: Canvas 2D map, pan/zoom by pointer, wheel, pinch and keyboard, the panel, and the band that holds the region strip, the keyboard and screen-reader path to every region.
@@ -77,7 +89,7 @@ draws a ranked company's strongest ties.
 
 `e2e/market-atlas.spec.ts` covers the signed-out map at 375 and 1440 px (painted
 canvas, no horizontal overflow, no console errors), the keyboard list path and
-panels, and the local routes' refusals. The fixture backend answers as a free
+panels, fog on zoom (with no level above 1 or area read), a searched company off the map (region line, orbit, locked count, view-carrying link), the limited invite (`FXLIMIT` answers 429 with `Retry-After: 10800`), and the local routes' refusals. `market-atlas-free.spec.ts` also opens `?c=FXA3` signed in, as after sign-up. The fixture backend answers as a free
 reader with `E2E_STUB_SIGNED_IN=1` (`e2e/market-atlas-free.spec.ts`: locked UI, the Pro dialog,
 themes, accuracy) and as a Pro reader with `E2E_STUB_TIER=pro`
 (`e2e/market-atlas-pro.spec.ts`, synthetic history in `e2e/fixtures/market-atlas-pro.mjs`:
