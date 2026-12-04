@@ -378,15 +378,17 @@ export class FixtureSource implements ModelLabSource {
   /** The hold-out as finance-backend #162 serves it, for the `holdout` scenario. */
   private withHoldOut(results: TestResults): TestResults {
     if (this.state.holdout === 'none' || results.status !== 'completed') return results
-    const last = (results.dates ?? results.variants[0]?.dates ?? []).at(-1)
-    if (!last) return results
-    const from = addDays(last, 1)
-    const to = addDays(from, 364)
+    const dates = results.dates ?? results.variants[0]?.dates ?? []
+    if (dates.length < 10) return results
+    // The fixture's runs cover about a year and end today: their last fifth stands for the
+    // stretch kept apart (the backend keeps the larger of the months asked and a fifth).
+    const to = dates[dates.length - 1].slice(0, 10)
+    const from = dates[Math.floor(dates.length * 0.8)].slice(0, 10)
     const keptId = results.variants[results.variants.length > 1 ? Math.floor(results.variants.length / 2) : 0].id
     const kept = this.state.holdout === 'other' ? null : { variantId: keptId, keptAt: '2026-12-03T21:00:00Z' }
     const opening = this.world.holdOuts.get(results.thesisId) ?? null
     const seenBefore = this.state.holdout === 'seen' || (opening !== null && opening.testId !== results.id)
-    const base = { applied: true, months: 12, from, to, seenBefore }
+    const base = { applied: true, months: null, from, to, seenBefore }
     const holdOut: HoldOut = opening
       ? { status: 'opened', reason: 'opened_once', ...base, opened: opening, results: opening.testId === results.id ? sealedNumbers(results, opening.variantId) : null }
       : { status: 'sealed', reason: 'not_opened', ...base, opened: null, results: null }
@@ -798,7 +800,6 @@ export class FixtureSource implements ModelLabSource {
  * with `partial` one other variant gone while the ledger still counts it, as a set with a
  * failed member reads once B2.3 publishes completed variants.
  */
-const addDays = (day: string, n: number) => new Date(Date.parse(`${day.slice(0, 10)}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
 
 /** The sealed pass's numbers: a year the variant never saw, weaker than its public figures. */
 function sealedNumbers(results: TestResults, variantId: string): HoldOutResults | null {

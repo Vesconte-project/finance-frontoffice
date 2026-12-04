@@ -476,7 +476,7 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
           </Part>
         ) : null}
         <FamilyCheckRows checks={familyChecksIn(families, 'sure')} />
-        {families ? <JudgedOn family={families.claim} /> : null}
+        {families ? <JudgedOn family={families.claim} kept={families.claim.holdOutKept || results.holdOut.applied} /> : null}
         {depth === 'lab' && iv ? (
           <dl className="flex flex-wrap gap-x-8 gap-y-3" data-bootstrap="">
             <Fact label="Method"><span className="font-mono text-[13px]">stationary block bootstrap</span></Fact>
@@ -763,9 +763,9 @@ function GuardWarning({ guards }: { guards: readonly GuardCheck[] }) {
 }
 
 /** Where claims were judged: the test periods; with no hold-out kept, it says so (§3.5 rule 8). */
-function JudgedOn({ family }: { family: CheckFamily }) {
+function JudgedOn({ family, kept }: { family: CheckFamily; kept: boolean }) {
   if (!family.checks.length) return null
-  return <p className="text-caption text-content-muted" data-judged-on="">{family.holdOutKept ? 'Claims judged on the test periods.' : 'Claims judged on the test periods; no hold-out was kept.'}</p>
+  return <p className="text-caption text-content-muted" data-judged-on="">{kept ? 'Claims judged on the test periods.' : 'Claims judged on the test periods; no hold-out was kept.'}</p>
 }
 
 /** Stress checks this run did not ask for, and those that do not apply to it, each in one line. */

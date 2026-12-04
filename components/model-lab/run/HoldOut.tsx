@@ -191,7 +191,7 @@ export default function HoldOut({ h, runId, variantId, kept, publicStart, claim 
             <div key={m.key} className="space-y-0.5">
               <dt className="text-caption text-content-muted">{m.name}</dt>
               <dd className="font-mono text-[13px] tabular-nums text-content-primary">
-                {m.value === null ? <MissingValue variant="label" reason="Not recorded" subject={m.name} /> : m.key === 'totalReturn' || m.key === 'maxDrawdown' ? `${m.value > 0 ? '+' : m.value < 0 ? '−' : ''}${Math.abs(m.value * 100).toFixed(1)}%` : m.value.toFixed(2)}
+                {m.value === null ? <MissingValue variant="label" reason="Not recorded" subject={m.name} /> : m.key === 'totalReturn' || m.key === 'maxDrawdown' ? `${m.value > 0 ? '+' : m.value < 0 ? '−' : ''}${Math.abs(m.value * 100).toFixed(1)}%` : m.key === 'excessPoints' ? onScale(m.value, 'points') : m.value.toFixed(2)}
               </dd>
             </div>
           ))}
