@@ -680,12 +680,14 @@ button.loading {
   }
 }
 
+/* Beside the map the details start under the site header, never behind its links. */
 .panel {
   position: relative;
   min-height: 0;
-  max-height: 100%;
+  max-height: calc(100% - 72px - 0.75rem);
+  margin-top: calc(72px + 0.75rem);
   overflow-y: auto;
-  padding: calc(72px + 1.1rem) 1.2rem 1.3rem;
+  padding: 1.1rem 1.2rem 1.3rem;
   border: 1px solid var(--line);
   border-radius: var(--radius-xs, 6px);
   background: var(--surface);
@@ -696,7 +698,7 @@ button.loading {
 
 .close {
   position: absolute;
-  top: calc(72px + 0.6rem);
+  top: 0.6rem;
   right: 0.6rem;
   display: grid;
   width: 2.25rem;

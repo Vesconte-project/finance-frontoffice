@@ -860,6 +860,13 @@
   pointer-events: auto;
 }
 
+/* Over the map the header's links (Today, Correlation) stand on their own plate, so they read over a region's fill. */
+.app-shell:has([data-atlas-root]) .site-header__cluster > nav[data-analytics-surface='site_header'] {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
 /* ── Immersive atlas route (/markets/network) ──────────────────────────────
    Full-screen dashboard: lock page scroll and let the map fill the whole
    viewport. The app top bar is replaced (in the route) by the compact marketing
