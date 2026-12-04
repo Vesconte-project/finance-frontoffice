@@ -3,6 +3,9 @@ import {
   type AlertItem,
   type Candidate,
   type Draft,
+  type GuardCheck,
+  type KeepOutcome,
+  type KeepRecord,
   type LibraryModel,
   type Note,
   type PanelAlerts,
@@ -39,6 +42,7 @@ import { variantDetailOf, type DetailFixture } from './detail'
 import { signalDetail, signalResults, signalTestId } from './signal'
 import { buildResults, expired, resultsId, seedFor, withGaps, withUnprovenBenchmark, withoutBenchmarkSeries } from './sets'
 import { withEnvelope } from './envelope'
+import { checkFamiliesOf, stressOf, type ChecksFixture } from './checks'
 import { comparisonOf, type FixtureSide } from './compare'
 import { initialCandidates, lineageOf, pipelineOf, readinessChecks, sharedByOthers } from './admin'
 import { MANY_THESIS_SPECS, THESIS_SPECS, evidenceOf, specId, summaryOf, testId, type ThesisSpec } from './theses'
@@ -73,9 +77,13 @@ export type FixtureState = Readonly<{
   set: 'plain' | 'kept' | 'partial'
   /** Review: `closed` answers 404 for shared theses and candidates, as production does today. */
   review: 'some' | 'closed'
+  /** Run page: claim and stress checks served (B2.5), served on a thesis whose trials raised the bar, or absent (an older backend). */
+  checks: ChecksFixture
+  /** Keep (B2.6): `ok` judges the guards as the backend does; `refuse` refuses as when a guard changed after the page was read. */
+  keep: 'ok' | 'refuse'
 }>
 
-export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', set: 'plain', review: 'some' }
+export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', set: 'plain', review: 'some', checks: 'served', keep: 'ok' }
 
 const CHOICES = {
   role: ['investor', 'admin'],
@@ -92,6 +100,8 @@ const CHOICES = {
   detail: ['v1', 'v2', 'audit', 'no-lag'],
   set: ['plain', 'kept', 'partial'],
   review: ['some', 'closed'],
+  checks: ['served', 'trials', 'absent'],
+  keep: ['ok', 'refuse'],
 } as const
 
 export const FIXTURE_STATE_COOKIE = 'model_lab_preview'
@@ -151,6 +161,8 @@ type World = {
   panels: PanelSummary[]
   read: Set<string>
   candidates: Candidate[]
+  /** Thesis id to its keeps, oldest first; the last is its standing (B2.6). */
+  keeps: Map<string, KeepRecord[]>
   credits: number
   counter: number
 }
@@ -215,6 +227,7 @@ function createWorld(): World {
     panels: initialPanels(),
     read: new Set(),
     candidates: initialCandidates(),
+    keeps: new Map(),
     credits: 78,
     counter: 0,
   }
@@ -318,6 +331,7 @@ export class FixtureSource implements ModelLabSource {
       versions,
       tests: this.world.tests.get(id) ?? [],
       lineage: this.isAdmin() ? lineageOf(spec) : null,
+      standing: (this.world.keeps.get(id) ?? []).at(-1) ?? null,
     })
   }
 
@@ -340,8 +354,44 @@ export class FixtureSource implements ModelLabSource {
     if (id === signalTestId()) return found
     // The envelope and guards are read with the run, against the thesis's runs as they stand now.
     const spec = this.world.specs.find((sp) => specId(sp.key) === found.thesisId)
-    const served = withEnvelope(found, this.world.tests.get(found.thesisId) ?? [], spec ? spec.assets.length : null)
-    return this.state.set === 'plain' ? served : withKeep(served, this.state.set === 'partial')
+    // A bundle v2 exports when each signal was traded (finance-backend #159): the guard is evaluated.
+    const served = withEnvelope(found, this.world.tests.get(found.thesisId) ?? [], spec ? spec.assets.length : null, { signalExecution: this.state.detail !== 'v1' })
+    const kept = this.keptFrom(served)
+    const out: TestResults = served.status === 'completed' ? { ...served, failedVariants: [], ...(kept ? { kept } : {}) } : served
+    return this.state.set === 'plain' ? out : withKeep(out, this.state.set === 'partial')
+  }
+
+  /** The latest keep recorded from this test, as `kept` on its results. */
+  private keptFrom(results: TestResults): KeepRecord | null {
+    const keeps = (this.world.keeps.get(results.thesisId) ?? []).filter((k) => k.testId === results.id)
+    return keeps[keeps.length - 1] ?? null
+  }
+
+  async keepVariant(testId: string, variantId: string): Promise<KeepOutcome> {
+    const results = await this.getTestResults(testId)
+    if (results.status === 'expired') return { outcome: 'refused', reason: 'results_expired', guards: [] }
+    const variant = results.variants.find((v) => v.id === variantId)
+    if (!variant) throw new ModelLabError('not-found')
+    if (this.state.plan === 'free') return { outcome: 'refused', reason: 'internal_plan_required', guards: [] }
+    // `refuse`: a guard judged again at keep time no longer holds, as the backend reads it after the page.
+    const guards: readonly GuardCheck[] = this.state.keep === 'refuse'
+      ? (variant.checks?.guards ?? []).map((g) => (g.id === 'costs_charged' ? { ...g, state: 'does_not_hold', reason: null } : g))
+      : variant.checks?.guards ?? []
+    if (!guards.length) return { outcome: 'refused', reason: 'guards_incomplete', guards: [] }
+    const blocking = guards.filter((g) => g.state !== 'holds').map((g) => ({ id: g.id, state: g.state as 'does_not_hold' | 'not_evaluated', reason: g.reason }))
+    if (blocking.length) return { outcome: 'refused', reason: blocking.some((g) => g.state === 'does_not_hold') ? 'guard_does_not_hold' : 'guard_not_evaluated', guards: blocking }
+    const keeps = this.world.keeps.get(results.thesisId) ?? []
+    const standing = keeps[keeps.length - 1]
+    if (standing && standing.testId === testId && standing.variantId === variantId) return { outcome: 'kept', created: false, keep: standing }
+    const ledger = results.envelope?.ledger ?? null
+    const keep: KeepRecord = {
+      thesisId: results.thesisId, keepIndex: keeps.length + 1, testId, thesisVersion: 2, variantId,
+      keptBy: fixtureId('user:viewer'), keptAt: new Date(this.now()).toISOString(),
+      ledger: { trialIndexInThesis: ledger?.trialIndexInThesis ?? null, setSize: ledger?.setSize ?? results.variants.length, thesis: ledger?.thesis ?? null, family: ledger?.family ?? null },
+      unavailable: {},
+    }
+    this.world.keeps.set(results.thesisId, [...keeps, keep])
+    return { outcome: 'kept', created: true, keep }
   }
 
   async getVariantDetail(id: string, variantId: string): Promise<VariantDetail> {
@@ -352,7 +402,13 @@ export class FixtureSource implements ModelLabSource {
     const variant = results.variants.find((v) => v.id === variantId)
     if (!variant) throw new ModelLabError('not-found')
     if (id === signalTestId()) return signalDetail(results, variant.id)
-    return variantDetailOf(results, variant, { bundle: this.state.detail })
+    const detail = variantDetailOf(results, variant, { bundle: this.state.detail })
+    if (this.state.checks === 'absent') return detail
+    // Stress members come with bundle v2 (B2.4); the checks are judged on the internal plan only (B2.5).
+    const stress = this.state.detail === 'v1' ? null : stressOf(results, variant)
+    const unavailable: Record<string, string> = { ...detail.unavailable, ...(stress ? {} : { stress: 'not_exported' }) }
+    if (this.state.plan === 'free') return { ...detail, stress, checkFamilies: null, unavailable: { ...unavailable, checkFamilies: 'internal_plan_required' } }
+    return { ...detail, stress, checkFamilies: checkFamiliesOf(results, variant, stress, this.state.checks), unavailable }
   }
 
   async compareRuns(a: CompareRef, b: CompareRef): Promise<RunComparison> {
@@ -694,5 +750,6 @@ function withKeep(results: TestResults, partial: boolean): TestResults {
   if (results.status !== 'completed' || results.variants.length < 3) return results
   const keep = results.variants[Math.floor(results.variants.length / 2)]
   const variants = partial ? results.variants.filter((_, i) => i !== 1) : results.variants
-  return { ...results, variants, kept: { variantId: keep.id, keptAt: '2026-12-03T21:00:00Z' } }
+  const failedVariants = partial ? [{ variantId: results.variants[1].id, failureCode: 'backtest_failed', failureStage: 'backtest' }] : []
+  return { ...results, variants, failedVariants, kept: results.kept ?? { variantId: keep.id, keptAt: '2026-12-03T21:00:00Z' } }
 }

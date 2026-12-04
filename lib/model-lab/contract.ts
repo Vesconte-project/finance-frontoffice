@@ -231,6 +231,8 @@ export type ThesisDetail = Readonly<{
   tests: readonly TestSummary[]
   /** Present only for admins. */
   lineage: Lineage | null
+  /** The thesis's latest keep (finance-backend #155), or null when nothing was kept. Absent from older backends. */
+  standing?: KeepRecord | null
 }>
 
 /* ---------- tests, quotes and runs ---------- */
@@ -522,9 +524,115 @@ export type TestResults = Readonly<{
    * of its variants was kept. Absent from older backends. Only `variantId` is read here.
    */
   kept?: KeptVariant | null
+  /** Variants of a set that failed before a result (finance-backend #158). Absent from older backends; `[]` when none failed. */
+  failedVariants?: readonly FailedVariant[]
 }>
 
-export type KeptVariant = Readonly<{ variantId: string; keptAt?: string }>
+export type KeptVariant = Readonly<{ variantId: string; keptAt?: string; testId?: string; thesisVersion?: number; ledger?: KeepLedger }>
+
+/* ---------- keep a variant (finance-backend #155, B2.6) ---------- */
+
+export type KeepLedger = Readonly<{ trialIndexInThesis: number | null; setSize: number; thesis: TrialCounts | null; family: TrialCounts | null }>
+/** The keep that stands for a thesis: `standing` on the thesis, `kept` on the results. */
+export type KeepRecord = Readonly<{
+  thesisId: string
+  keepIndex: number
+  testId: string
+  thesisVersion: number
+  variantId: string
+  keptBy: string
+  keptAt: string
+  ledger: KeepLedger
+  unavailable: Readonly<Record<string, string>>
+}>
+export const KEEP_REFUSALS = ['run_not_completed', 'results_expired', 'internal_plan_required', 'guard_does_not_hold', 'guard_not_evaluated', 'guards_incomplete'] as const
+export type KeepRefusalReason = (typeof KEEP_REFUSALS)[number]
+export type KeepBlockingGuard = Readonly<{ id: string; state: 'does_not_hold' | 'not_evaluated'; reason: string | null }>
+/** What a keep came to: recorded (or already standing), or refused with its closed reason and the guards that block. */
+export type KeepOutcome =
+  | Readonly<{ outcome: 'kept'; created: boolean; keep: KeepRecord }>
+  | Readonly<{ outcome: 'refused'; reason: KeepRefusalReason; guards: readonly KeepBlockingGuard[] }>
+
+/** A set's variant whose chain failed before it had a result (finance-backend #158, B2.3). */
+export type FailedVariant = Readonly<{ variantId: string; failureCode: string; failureStage: string }>
+
+/* ---------- stress (finance-backend B2.4) and check families (B2.5) ---------- */
+
+export const STRESS_REASONS = ['no_rows', 'simulation_failed', 'no_benchmark', 'excess_negative_at_zero_cost', 'beyond_grid', 'too_few_days'] as const
+export type StressReason = (typeof STRESS_REASONS)[number]
+export type StressScenario = Readonly<{
+  scenario: 'base' | 'costs_x2' | 'delay_1d'
+  transactionCostBps: number
+  slippageBps: number
+  delayDays: number | null
+  days: number | null
+  firstDate: string | null
+  lastDate: string | null
+  /** Percent. */
+  netReturn: number | null
+  annualizedReturn: number | null
+  sharpe: number | null
+  maxDrawdown: number | null
+  /** Points. */
+  costDragPoints: number | null
+  benchmarkReturn: number | null
+  excessPoints: number | null
+  reason: StressReason | null
+}>
+/** Combined cost (transaction + slippage, bps of turnover) where the excess reaches zero, from the cost grid. */
+export type StressBreakEven = Readonly<{ costBps: number | null; assumedCostBps: number; gridMaxCostBps: number; reason: StressReason | null }>
+export type StressSubPeriod = Readonly<{ period: number; firstDate: string | null; lastDate: string | null; days: number | null; netReturn: number | null; benchmarkReturn: number | null; excessPoints: number | null; reason: StressReason | null }>
+export type StressBlock = Readonly<{ version: 1; scenarios: readonly StressScenario[]; breakEven: StressBreakEven; subPeriods: readonly StressSubPeriod[] }>
+
+export const CLAIM_CHECKS = ['excess_after_costs', 'sharpe_above_chance', 'deflated_sharpe'] as const
+export const STRESS_CHECKS = ['costs_x2', 'one_day_late', 'break_even_cost', 'each_sub_period', 'other_seeds_agree'] as const
+export type FamilyCheckId = (typeof CLAIM_CHECKS)[number] | (typeof STRESS_CHECKS)[number]
+export type FamilyName = 'claim' | 'stress' | 'placebo'
+/** Holds, unclear (the interval straddles the hurdle), does not hold, or not evaluated with its reason (ia-and-checks §3.2). */
+export type FamilyCheckState = 'holds' | 'unclear' | 'does_not_hold' | 'not_evaluated'
+export const CHECK_SCALES = ['points', 'sharpe', 'probability', 'cost_multiple', 'periods', 'roc_auc'] as const
+export type CheckScale = (typeof CHECK_SCALES)[number]
+export type FamilyCheck = Readonly<{
+  id: FamilyCheckId
+  family: FamilyName
+  state: FamilyCheckState
+  value: number | null
+  interval90: readonly [number, number] | null
+  /** The plain threshold. */
+  threshold: number
+  /** What the state was judged against: the threshold, or the best of N trials by chance when higher. */
+  hurdle: number
+  hurdleSource: 'threshold' | 'best_of_n_by_chance'
+  comparison: 'gt' | 'gte'
+  scale: CheckScale
+  basis: 'interval' | 'point' | 'range'
+  sampleSize: number | null
+  trials: number | null
+  evidence: string
+  reason: string | null
+  why: 'hurdle_rose_with_trials' | null
+}>
+/** Counted inside one family only; never summed across families. */
+export type FamilyCounts = Readonly<{ holds: number; doesNotHold: number; unclear: number; notEvaluated: number; checks: number }>
+export type CheckFamily = Readonly<{
+  family: FamilyName
+  judgedOn: 'test_periods'
+  holdOutKept: boolean
+  checks: readonly FamilyCheck[]
+  counts: FamilyCounts
+  doesNotApply: readonly Readonly<{ id: string; reason: string }>[]
+  notRequested: readonly string[]
+}>
+export type CheckPolicySource = 'admission' | 'not_recorded_at_admission'
+export type CheckFamilies = Readonly<{
+  version: 1
+  policy: Readonly<{ rigor: Rigor; source: CheckPolicySource; sha256: string }>
+  claim: CheckFamily
+  stress: CheckFamily
+  /** Reserved for finance-backend B4.1; null with `unavailable.placebo` (`not_built`). */
+  placebo: CheckFamily | null
+  unavailable: Readonly<Record<string, string>>
+}>
 
 /*
  * One variant in full: `GET /v1/model-lab/tests/{test_id}/variants/{variant_id}`
@@ -857,6 +965,10 @@ export type VariantDetail = Readonly<{
   leakageAudit?: LeakageAudit | null
   /** Absent from a backend older than #153; null with `unavailable.prediction` when the bundle has no daily series. */
   prediction?: DetailPrediction | null
+  /** Costs ×2, one day late, break-even and thirds (finance-backend B2.4). Absent from older backends; null with `unavailable.stress`. */
+  stress?: StressBlock | null
+  /** Claim and stress check families (finance-backend B2.5, #163). Absent from older backends; null with `unavailable.checkFamilies`. */
+  checkFamilies?: CheckFamilies | null
   /** A signal test's block (kind K1); absent on a strategy run and from every backend today. Null with `unavailable.signalTest`. */
   signalTest?: SignalTest | null
   unavailable: Readonly<Record<string, string>>

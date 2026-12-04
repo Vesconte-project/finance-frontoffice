@@ -118,3 +118,23 @@ test('Model Lab paths outside the closed list never fetch', async () => {
   await assert.rejects(client(`/model-lab/theses/${id}`, { method: 'DELETE' }), PlatformError)
   await assert.rejects(client(`/model-lab/theses/${id}`, { method: 'PATCH', body: {} }), PlatformError)
 })
+
+test('keeping a variant is one closed write, and a refusal carries its detail', async () => {
+  const id = '3f2b8c1e-6d4a-4b7e-9c10-2a5d7e8f9b01'
+  const seen: string[] = []
+  const client = createPlatformClient({ baseUrl: 'https://api.example.com', getToken: async () => 'fixture',
+    fetcher: async (url, options) => {
+      seen.push(`${options?.method} ${url}`)
+      return String(url).includes('/v002/')
+        ? new Response(JSON.stringify({ detail: { reason: 'guard_not_evaluated', guards: [{ id: 'traded_after_signal', state: 'not_evaluated', reason: 'signal_execution_timestamps_not_exported' }] } }), { status: 409 })
+        : new Response('{}', { status: 201 })
+    } })
+  await client(`/model-lab/tests/${id}/variants/v001/keep`, { method: 'POST', body: { account_id: id } })
+  assert.deepEqual(seen, [`POST https://api.example.com/v1/model-lab/tests/${id}/variants/v001/keep`])
+  await assert.rejects(client(`/model-lab/tests/${id}/variants/v002/keep`, { method: 'POST', body: {} }), (error: unknown) =>
+    error instanceof PlatformError && error.status === 409 && (error.detail as { reason?: string }).reason === 'guard_not_evaluated')
+  // Reads of keep, other variant names and other verbs stay closed.
+  for (const [path, method] of [[`/model-lab/tests/${id}/variants/v001/keep`, 'GET'], [`/model-lab/tests/${id}/variants/best/keep`, 'POST'], [`/model-lab/tests/${id}/variants/v001/keep`, 'PATCH']] as const)
+    await assert.rejects(client(path, { method, ...(method === 'GET' ? {} : { body: {} }) }), (error: unknown) => error instanceof PlatformError && error.status === 404)
+  assert.equal(seen.length, 2)
+})

@@ -61,6 +61,10 @@ async function post(source: ModelLabSource, p: readonly string[], body: unknown,
   }
   if (a === 'theses' && p.length === 3 && c === 'notes') return source.addNote(id(b), parseNote(body))
   if (a === 'theses' && p.length === 3 && c === 'share') return source.shareThesis(id(b))
+  if (a === 'tests' && p.length === 5 && c === 'variants' && p[4] === 'keep') {
+    if (!/^v[0-9]{3}$/.test(p[3] ?? '')) throw new ModelLabError('not-found')
+    return source.keepVariant(id(b), p[3]!)
+  }
   if (a === 'admin' && b === 'candidates' && p.length === 2) return source.selectCandidate(parseCandidate(body))
   throw new ModelLabError('not-found')
 }

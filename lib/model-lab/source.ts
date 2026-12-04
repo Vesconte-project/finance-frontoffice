@@ -4,6 +4,7 @@ import type {
   RunComparison,
   Candidate,
   Draft,
+  KeepOutcome,
   LibraryModel,
   Note,
   PanelAlerts,
@@ -58,6 +59,8 @@ export interface ModelLabSource {
   updateWatch(thesisId: string, watch: WatchSettings): Promise<WatchSettings>
   /** Admins only, and only for their own thesis. */
   shareThesis(thesisId: string): Promise<ThesisSummary>
+  /** Keep one variant as the thesis's standing (B2.6). A refusal is an answer with its closed reason, not an error. */
+  keepVariant(testId: string, variantId: string): Promise<KeepOutcome>
 
   quote(draft: Draft): Promise<Quote>
   submitRun(draft: Draft, idempotencyKey: string): Promise<Run>

@@ -896,6 +896,23 @@ export const STATE_COPY = {
     primary: 'See the guard',
     where: '/lab/runs/[id], any block: one of its guards does not hold',
   },
+  'lab.run.keep-refused': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Warning',
+    title: 'Not kept',
+    description: '{name}',
+    primary: 'See the guards',
+    where: '/lab/runs/[id] header, after Keep this variant is refused with a closed reason',
+  },
+  'lab.run.keep-failed': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Error',
+    title: 'The keep didn’t go through',
+    primary: 'Try again',
+    where: '/lab/runs/[id] header, right after Keep this variant fails to reach the platform',
+  },
   'lab.run.guards-fail': {
     status: 'warning',
     surface: 'inline',

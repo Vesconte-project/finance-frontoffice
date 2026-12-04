@@ -1,6 +1,7 @@
 import MissingValue from '@/components/ui/MissingValue'
-import type { GuardCheck, GuardState } from '@/lib/model-lab/contract'
+import type { CheckFamilies, CheckFamily, FamilyCheckState, FamilyCheck, GuardCheck } from '@/lib/model-lab/contract'
 import { GUARD_STATE_WORD, GUARD_WORDS, guardAnchor, guardCount, guardThreshold, guardValue } from '@/lib/model-lab/guards'
+import { CHECK_STATE_WORD, FAMILY_CHECK_WORDS, checkAnchor, familyCount, hurdleText, valueText, whyLine } from '@/lib/model-lab/checks'
 import { reasonText, reasonWord } from '@/lib/model-lab/results'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { cn } from '@/lib/utils'
@@ -12,7 +13,8 @@ import { cn } from '@/lib/utils'
  * disc holds, a ring does not hold, a dashed ring was not evaluated (with its reason).
  */
 
-export function StateMark({ state, className }: { state: GuardState; className?: string }) {
+/** Solid disc holds, half disc unclear, ring does not hold, dashed ring not evaluated (§3.2). */
+export function StateMark({ state, className }: { state: FamilyCheckState; className?: string }) {
   return (
     <span
       aria-hidden="true"
@@ -20,6 +22,7 @@ export function StateMark({ state, className }: { state: GuardState; className?:
       className={cn(
         'inline-block h-2.5 w-2.5 shrink-0 rounded-full border-[1.5px] border-[var(--text)]',
         state === 'holds' && 'bg-[var(--text)]',
+        state === 'unclear' && 'bg-[linear-gradient(90deg,var(--text)_50%,transparent_50%)]',
         state === 'not_evaluated' && 'border-dashed border-[var(--text-muted)]',
         className
       )}
@@ -81,10 +84,107 @@ export function CheckRows({ guards, source }: { guards: readonly GuardCheck[]; s
 }
 
 /**
+ * A claim or stress check's track: the 90% range as a whisker, the plain threshold as a
+ * thin tick and, when the trials raised it, the hurdle as a heavier tick. The scale is
+ * the check's own and spans every number drawn; nothing is drawn for a missing value.
+ */
+function FamilyTrack({ c }: { c: FamilyCheck }) {
+  const xs = [c.value, c.threshold, c.hurdle, ...(c.interval90 ?? [])].filter((x): x is number => x !== null)
+  const lo = Math.min(...xs)
+  const hi = Math.max(...xs)
+  const pad = (hi - lo || Math.abs(hi) || 1) * 0.15
+  const at = (x: number) => `${((x - (lo - pad)) / (hi - lo + 2 * pad)) * 100}%`
+  const raised = c.hurdleSource === 'best_of_n_by_chance' && c.hurdle !== c.threshold
+  return (
+    <span aria-hidden="true" className="relative block h-3 w-28 shrink-0" data-check-track="">
+      <span className={cn('absolute inset-x-0 top-1/2 border-t', c.value === null ? 'border-dashed border-[var(--line-strong)]' : 'border-[var(--line-strong)]')} />
+      <span className="absolute inset-y-0.5 border-l border-[var(--text-muted)]" style={{ left: at(c.threshold) }} data-check-threshold="" />
+      {raised ? <span className="absolute -inset-y-0.5 border-l-2 border-[var(--text)]" style={{ left: at(c.hurdle) }} data-check-hurdle="" /> : null}
+      {c.value !== null && c.interval90 ? (
+        <span className="absolute top-1/2 h-0 border-t-[1.5px] border-[var(--text)]" style={{ left: at(c.interval90[0]), width: `calc(${at(c.interval90[1])} - ${at(c.interval90[0])})` }} data-check-whisker="" />
+      ) : null}
+      {c.value !== null ? (
+        <span className="absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--surface)]" style={{ left: at(c.value) }} data-check-dot="">
+          <StateMark state={c.state} className="h-2 w-2" />
+        </span>
+      ) : null}
+    </span>
+  )
+}
+
+export function FamilyCheckRow({ c }: { c: FamilyCheck }) {
+  const value = valueText(c)
+  const why = whyLine(c, (code) => reasonText(code).replace(/\.$/, ''))
+  return (
+    <li id={checkAnchor(c.id)} className="scroll-mt-24 border-t border-[var(--line)] py-2.5 first:border-t-0" data-family-check={c.id} data-check-family={c.family} data-check-state={c.state}>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 sm:grid-cols-[minmax(0,1fr)_7rem_minmax(12rem,auto)_7rem]">
+        <span className="min-w-0 text-body-sm text-content-primary">{FAMILY_CHECK_WORDS[c.id].question}</span>
+        <span className="col-start-2 row-start-1 inline-flex items-center gap-1.5 justify-self-end text-caption text-content-primary sm:col-start-4 sm:justify-self-start">
+          <StateMark state={c.state} />
+          {CHECK_STATE_WORD[c.state]}
+        </span>
+        <span className="hidden sm:block">{c.value !== null ? <FamilyTrack c={c} /> : null}</span>
+        <span className="col-span-2 text-caption text-content-muted sm:col-span-1 sm:col-start-3 sm:row-start-1">
+          {value ? <span className="font-mono tabular-nums text-content-primary" data-check-value="">{value}</span> : <MissingValue variant="label" reason={reasonWord(c.reason ?? undefined)} detail={reasonText(c.reason ?? undefined)} subject={FAMILY_CHECK_WORDS[c.id].question} />}
+          <span className="font-mono tabular-nums">{` · ${hurdleText(c)}`}</span>
+        </span>
+      </div>
+      {why ? <p className="mt-1 text-caption text-content-muted" data-check-why={c.why ?? c.reason ?? ''}>{why}</p> : null}
+    </li>
+  )
+}
+
+/** Claim and stress checks under the chart that proves them. Placed by family; judged on the test periods. */
+export function FamilyCheckRows({ checks }: { checks: readonly FamilyCheck[] }) {
+  if (!checks.length) return null
+  const families = [...new Set(checks.map((c) => c.family))]
+  return (
+    <div className="space-y-3" data-family-checks="">
+      {families.map((f) => {
+        const here = checks.filter((c) => c.family === f)
+        return (
+          <div key={f} className="space-y-1">
+            <h3 className="text-caption text-content-muted">{f === 'claim' ? (here.length === 1 ? 'Claim check' : 'Claim checks') : here.length === 1 ? 'Stress check' : 'Stress checks'}</h3>
+            <ul>{here.map((c) => <FamilyCheckRow key={c.id} c={c} />)}</ul>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function FamilyMarks({ name, family, reason, href }: { name: string; family: CheckFamily | null; reason: string | undefined; href: string }) {
+  const key = name.toLowerCase()
+  if (!family) {
+    return (
+      <span className="inline-flex items-center gap-2" data-check-family={key}>
+        <span className="text-content-muted">{name}</span>
+        <MissingValue variant="label" reason={reasonWord(reason)} detail={reasonText(reason)} subject={`${name} checks`} />
+      </span>
+    )
+  }
+  return (
+    <span className="inline-flex items-center gap-2" data-check-family={key}>
+      <span className="text-content-muted">{name}</span>
+      {family.checks.length ? (
+        <span className="inline-flex items-center gap-1">
+          {family.checks.map((c) => (
+            <a key={c.id} href={`${href}#${checkAnchor(c.id)}`} aria-label={`${FAMILY_CHECK_WORDS[c.id].question}: ${CHECK_STATE_WORD[c.state]}`} className="inline-flex h-6 w-4 items-center justify-center">
+              <StateMark state={c.state} />
+            </a>
+          ))}
+        </span>
+      ) : null}
+      <span className="font-mono tabular-nums text-content-primary" data-family-count={key}>{family.checks.length ? familyCount(family.counts) : 'none asked for'}</span>
+    </span>
+  )
+}
+
+/**
  * The summary: one mark per check, grouped by family, counts never across families.
  * `href` prefixes each mark's jump (another page's run); `reason` explains guards not served.
  */
-export function CheckStrip({ guards, reason, href = '' }: { guards: readonly GuardCheck[] | null; reason?: string; href?: string }) {
+export function CheckStrip({ guards, reason, href = '', families, familiesReason }: { guards: readonly GuardCheck[] | null; reason?: string; href?: string; families?: CheckFamilies | null; familiesReason?: string }) {
   return (
     <span className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-caption" data-check-strip="">
       <span className="inline-flex items-center gap-2" data-check-family="guard">
@@ -104,14 +204,17 @@ export function CheckStrip({ guards, reason, href = '' }: { guards: readonly Gua
           <MissingValue variant="label" reason={reasonWord(reason)} detail={reasonText(reason)} subject="Guards" />
         )}
       </span>
-      <span className="inline-flex items-center gap-2" data-check-family="claim">
-        <span className="text-content-muted">Claim</span>
-        <MissingValue variant="label" reason={MISSING_REASON.notBuilt} subject="Claim checks" />
-      </span>
-      <span className="inline-flex items-center gap-2" data-check-family="stress">
-        <span className="text-content-muted">Stress</span>
-        <MissingValue variant="label" reason={MISSING_REASON.notBuilt} subject="Stress checks" />
-      </span>
+      {/* `families` undefined: this page does not read the variant's checks (the thesis page); they are on its run. */}
+      {families !== undefined ? (
+        <>
+          <FamilyMarks name="Claim" family={families?.claim ?? null} reason={familiesReason} href={href} />
+          <FamilyMarks name="Stress" family={families?.stress ?? null} reason={familiesReason} href={href} />
+          <span className="inline-flex items-center gap-2" data-check-family="placebo">
+            <span className="text-content-muted">Placebo</span>
+            <MissingValue variant="label" reason={MISSING_REASON.notBuilt} subject="Placebo checks" />
+          </span>
+        </>
+      ) : null}
     </span>
   )
 }
@@ -120,11 +223,12 @@ export function CheckStrip({ guards, reason, href = '' }: { guards: readonly Gua
 export function CheckKey() {
   return (
     <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-content-muted" data-check-key="">
-      {(['holds', 'does_not_hold', 'not_evaluated'] as const).map((s) => (
-        <span key={s} className="inline-flex items-center gap-1.5"><StateMark state={s} />{GUARD_STATE_WORD[s]}</span>
+      {(['holds', 'unclear', 'does_not_hold', 'not_evaluated'] as const).map((s) => (
+        <span key={s} className="inline-flex items-center gap-1.5"><StateMark state={s} />{CHECK_STATE_WORD[s]}</span>
       ))}
       <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-2.5 border-l-[1.5px] border-[var(--text-muted)]" />Threshold</span>
-      <span>Point values, no interval</span>
+      <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-3 border-l-2 border-[var(--text)]" />Bar raised by trials</span>
+      <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block w-4 border-t-[1.5px] border-[var(--text)]" />90% range</span>
     </p>
   )
 }

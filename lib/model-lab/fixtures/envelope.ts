@@ -80,7 +80,7 @@ function variantEnvelope(results: TestResults, v: Variant, entities: number | nu
   }
 }
 
-function guards(env: VariantEnvelope, v: Variant): GuardCheck[] {
+function guards(env: VariantEnvelope, v: Variant, signalExecution: boolean): GuardCheck[] {
   const days = env.effectivePeriod.tradingDays
   const { requestedPeriod: asked, effectivePeriod: used } = env
   const bench = env.assumptions.benchmarkType === 'cash'
@@ -93,10 +93,13 @@ function guards(env: VariantEnvelope, v: Variant): GuardCheck[] {
     : { reason: 'period_boundaries_not_recorded' }
   return [
     guard('inputs_known_before_use', 'audit_failures', 'audit_counts', { value: 0, sampleSize: 2 }),
-    guard('traded_after_signal', 'trades', 'signal_to_execution_audit', { reason: 'signal_execution_timestamps_not_exported' }),
+    guard('traded_after_signal', 'trades', 'signal_to_execution_audit', signalExecution && days ? { value: 0, sampleSize: Math.round(days / 3) } : { reason: 'signal_execution_timestamps_not_exported' }),
     guard('costs_charged', 'days', 'backtest_daily', days ? { value: 0, sampleSize: days } : { reason: 'daily_cost_reconciliation_not_exported' }),
     guard('benchmark_priced_every_day', 'days', 'benchmark_observations', bench),
-    guard('period_used_vs_asked', 'boundaries', 'requested_and_effective_periods', period),
+    // A newer backend (the v2 bundles here) judges the period in sessions covered (finance-backend #147, definition 2).
+    signalExecution && days
+      ? guard('period_used_vs_asked', 'sessions', 'requested_and_effective_sessions', { value: days, sampleSize: days, threshold: days })
+      : guard('period_used_vs_asked', 'boundaries', 'requested_and_effective_periods', period),
     guard('snapshot_by_content_hash', 'hashes', 'dataset_sha256', { value: 1, sampleSize: 1, threshold: 1, comparison: 'gte' }),
   ]
 }
@@ -120,7 +123,7 @@ function ledgerOf(results: TestResults, tests: readonly TestSummary[]): TestEnve
 }
 
 /** The results with the fields of finance-backend #145 and #148; an expired test gets null with `results_expired`. */
-export function withEnvelope(results: TestResults, tests: readonly TestSummary[], entities: number | null): TestResults {
+export function withEnvelope(results: TestResults, tests: readonly TestSummary[], entities: number | null, opts: { signalExecution?: boolean } = {}): TestResults {
   if (results.status === 'expired') return { ...results, envelope: null, chanceLine: null, unavailable: { ...results.unavailable, envelope: 'results_expired', chanceLine: 'results_expired' } }
   const envelope = ledgerOf(results, tests)
   const withVariants: TestResults = {
@@ -129,7 +132,7 @@ export function withEnvelope(results: TestResults, tests: readonly TestSummary[]
     variants: results.variants.map((v) => {
       const own = variantEnvelope(results, v, entities)
       const horizon = typeof v.values.horizon === 'number' ? v.values.horizon : null
-      return { ...v, envelope: own, checks: { version: 1, guards: guards(own, v) }, intervals: intervalsOf(results, v, horizon) }
+      return { ...v, envelope: own, checks: { version: 1, guards: guards(own, v, opts.signalExecution ?? false) }, intervals: intervalsOf(results, v, horizon) }
     }),
   }
   // Intervals and the chance line (finance-backend #148) are read with the envelope.

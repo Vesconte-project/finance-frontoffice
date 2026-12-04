@@ -1,4 +1,4 @@
-import { AUDIT_METRICS, AUDIT_STATUSES, AUDIT_TESTS, EXECUTION_MODES, ModelLabError, ROW_FILTERS, ROW_FILTER_REASONS, ROW_FILTER_UNAVAILABLE, SIGNAL_BUCKETS, SIGNAL_CONTRACT, SIGNAL_NOT_EXERCISED, SIGNAL_NOT_EXERCISED_REASONS, SIGNAL_UNAVAILABLE, TIMING_AT, TIMING_ROLES, type AuditTest, type DetailRowFilter, type DetailTiming, type LeakageAudit, type ReturnBasis, type SignalBar, type SignalHorizon, type SignalInterval, type SignalNotExercised, type SignalStair, type SignalTest, type SignalTicker, type TestResults, type TimingInput, type TimingStop, type Variant, type VariantDetail } from './contract'
+import { AUDIT_METRICS, AUDIT_STATUSES, AUDIT_TESTS, CHECK_SCALES, CLAIM_CHECKS, EXECUTION_MODES, STRESS_CHECKS, STRESS_REASONS, ModelLabError, ROW_FILTERS, ROW_FILTER_REASONS, ROW_FILTER_UNAVAILABLE, SIGNAL_BUCKETS, SIGNAL_CONTRACT, SIGNAL_NOT_EXERCISED, SIGNAL_NOT_EXERCISED_REASONS, SIGNAL_UNAVAILABLE, TIMING_AT, TIMING_ROLES, type AuditTest, type CheckFamilies, type CheckFamily, type DetailRowFilter, type FamilyCheck, type StressBlock, type DetailTiming, type LeakageAudit, type ReturnBasis, type SignalBar, type SignalHorizon, type SignalInterval, type SignalNotExercised, type SignalStair, type SignalTest, type SignalTicker, type TestResults, type TimingInput, type TimingStop, type Variant, type VariantDetail } from './contract'
 import { MISSING_REASON } from '../missing-value'
 
 /**
@@ -177,7 +177,9 @@ export function keptVariantId(results: TestResults): string | null {
 export function setTrials(results: TestResults): Readonly<{ done: number; of: number | null; failed: number }> {
   const done = results.variants.length
   const of = results.envelope?.ledger.setSize ?? null
-  return { done, of, failed: of === null ? 0 : Math.max(0, of - done) }
+  // B2.3 names the failed variants; an older backend leaves only the ledger's difference.
+  const named = results.failedVariants?.length ?? 0
+  return { done, of, failed: Math.max(named, of === null ? 0 : of - done) }
 }
 
 /** The platform's answer, already in camelCase. A shape that does not fit is `upstream`. */
@@ -200,6 +202,8 @@ export function parseTestResults(value: unknown): TestResults {
   if (value.status === 'expired' && (value.variants.length !== 0 || value.dates !== null || value.benchmarkSeries !== null)) fail()
   if (value.benchmarkSeries !== null && value.dates !== null) checkAxes(value.dates, value.benchmarkSeries)
   for (const variant of value.variants) checkVariant(variant, value.dates, value.benchmarkSeries)
+  // B2.3 (finance-backend #158): absent from older backends; the codes are the backend's closed `/fail` set, shown as words or not at all.
+  if (value.failedVariants !== undefined && !listOf(value.failedVariants, (f) => isRecord(f) && isText(f.variantId) && isText(f.failureCode) && isText(f.failureStage))) fail()
   return value as unknown as TestResults
 }
 
@@ -384,6 +388,72 @@ export function readLeakageAudit(value: unknown): LeakageAudit {
   return { version: value.version as number, counts: { tests: c.tests as number, evaluated: c.evaluated as number, notAvailable: c.notAvailable as number }, tests: ((value as Json).tests as unknown[]).map(readAuditTest) }
 }
 
+/* ---------- stress (finance-backend B2.4) and check families (B2.5, #163) ---------- */
+
+const SCENARIOS = ['base', 'costs_x2', 'delay_1d'] as const
+const stressReason = (value: unknown) => oneOfOrNull(STRESS_REASONS, value)
+
+export function readStress(value: unknown): StressBlock {
+  if (!isRecord(value) || value.version !== 1 || !Array.isArray(value.scenarios) || !Array.isArray(value.subPeriods) || !isRecord(value.breakEven)) no()
+  const v = value as Json
+  for (const row of v.scenarios as unknown[]) {
+    if (!isRecord(row) || !oneOf(SCENARIOS, row.scenario) || !isNumber(row.transactionCostBps) || !isNumber(row.slippageBps) || !stressReason(row.reason)) no()
+    const r = row as Json
+    need(intOrNull(r.delayDays) && countOrNull(r.days) && dayOrNull(r.firstDate) && dayOrNull(r.lastDate))
+    for (const key of ['netReturn', 'annualizedReturn', 'sharpe', 'maxDrawdown', 'costDragPoints', 'benchmarkReturn', 'excessPoints']) need(numOrNull(r[key]))
+  }
+  const b = v.breakEven as Json
+  need(numOrNull(b.costBps) && isNumber(b.assumedCostBps) && isNumber(b.gridMaxCostBps) && stressReason(b.reason))
+  for (const row of v.subPeriods as unknown[]) {
+    if (!isRecord(row) || !isInt(row.period) || !stressReason(row.reason)) no()
+    const r = row as Json
+    need(dayOrNull(r.firstDate) && dayOrNull(r.lastDate) && countOrNull(r.days))
+    for (const key of ['netReturn', 'benchmarkReturn', 'excessPoints']) need(numOrNull(r[key]))
+  }
+  return value as unknown as StressBlock
+}
+
+const STATES = ['holds', 'unclear', 'does_not_hold', 'not_evaluated'] as const
+
+function readFamilyCheck(value: unknown, family: string): FamilyCheck {
+  if (!isRecord(value) || value.family !== family || !oneOf(STATES, value.state) || !oneOf(CHECK_SCALES, value.scale)) no()
+  const c = value as Json
+  need(oneOf(family === 'claim' ? CLAIM_CHECKS : STRESS_CHECKS, c.id))
+  need(numOrNull(c.value) && isNumber(c.threshold) && isNumber(c.hurdle) && countOrNull(c.sampleSize) && countOrNull(c.trials) && isText(c.evidence) && textOrNull(c.reason))
+  need(oneOf(['threshold', 'best_of_n_by_chance'], c.hurdleSource) && oneOf(['gt', 'gte'], c.comparison) && oneOf(['interval', 'point', 'range'], c.basis))
+  need(c.why === null || c.why === 'hurdle_rose_with_trials')
+  const iv = c.interval90
+  need(iv === null || (Array.isArray(iv) && iv.length === 2 && isNumber(iv[0]) && isNumber(iv[1]) && iv[0] <= iv[1]))
+  // Not evaluated says why and has no state to draw on a track; a point judgement is never unclear.
+  if (c.state === 'not_evaluated' && !isText(c.reason)) no()
+  if (c.basis === 'point' && c.state === 'unclear') no()
+  return c as unknown as FamilyCheck
+}
+
+function readFamily(value: unknown, family: string): CheckFamily {
+  if (!isRecord(value) || value.family !== family || value.judgedOn !== 'test_periods' || typeof value.holdOutKept !== 'boolean' || !Array.isArray(value.checks)) no()
+  const f = value as Json
+  const n = f.counts
+  if (!isRecord(n) || !['holds', 'doesNotHold', 'unclear', 'notEvaluated', 'checks'].every((k) => isCount(n[k]))) no()
+  need(listOf(f.doesNotApply, (x) => isRecord(x) && isText(x.id) && isText(x.reason)) && listOf(f.notRequested, isText))
+  return { ...(f as unknown as CheckFamily), checks: (f.checks as unknown[]).map((c) => readFamilyCheck(c, family)) }
+}
+
+export function readCheckFamilies(value: unknown): CheckFamilies {
+  if (!isRecord(value) || value.version !== 1 || !isRecord(value.policy)) no()
+  const v = value as Json
+  const p = v.policy as Json
+  need(oneOf(['quick', 'standard', 'thorough'], p.rigor) && oneOf(['admission', 'not_recorded_at_admission'], p.source) && isText(p.sha256))
+  return {
+    version: 1,
+    policy: { rigor: p.rigor as CheckFamilies['policy']['rigor'], source: p.source as CheckFamilies['policy']['source'], sha256: p.sha256 as string },
+    claim: readFamily(v.claim, 'claim'),
+    stress: readFamily(v.stress, 'stress'),
+    // Placebo is B4.1's slot: its checks get their own words when it is built; until then it reads as not built.
+    placebo: null,
+    unavailable: v.placebo === null ? reasons(v.unavailable) : { ...reasons(v.unavailable), placebo: 'detail_part_unreadable' },
+  }
+}
 /* ---------- The signal test (kind K1, finance-backend B4.3 `SignalTestBlock`) ---------- */
 
 /*
@@ -490,7 +560,7 @@ export function readSignalTest(value: unknown): SignalTest {
   }
 }
 
-const PHASE4 = [['timing', readTiming], ['rowsByFilter', readRowsByFilter], ['leakageAudit', readLeakageAudit], ['signalTest', readSignalTest]] as const
+const PHASE4 = [['timing', readTiming], ['rowsByFilter', readRowsByFilter], ['leakageAudit', readLeakageAudit], ['signalTest', readSignalTest], ['stress', readStress], ['checkFamilies', readCheckFamilies]] as const
 
 function withPhase4(value: Json): Json {
   const out: Json = { ...value }
@@ -607,6 +677,26 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   several_model_roles: { word: MISSING_REASON.notCalculated, detail: 'Predictions from more than one model.' },
   predictions_too_large: { word: MISSING_REASON.notCalculated, detail: 'Too many predictions to read here.' },
   deflated_sharpe_variance_undefined: { word: MISSING_REASON.notCalculated, detail: 'The daily returns give no spread to test.' },
+  // Stress (finance-backend B2.4) and check families (B2.5, app/model_lab_checks.py).
+  no_rows: { word: MISSING_REASON.notCalculated, detail: 'No days to simulate.' },
+  simulation_failed: { word: MISSING_REASON.notCalculated, detail: 'The re-simulation failed.' },
+  no_benchmark: { word: MISSING_REASON.notCalculated, detail: 'No benchmark to be ahead of.' },
+  excess_negative_at_zero_cost: { word: MISSING_REASON.notCalculated, detail: 'Behind the benchmark even with no costs.' },
+  beyond_grid: { word: MISSING_REASON.notCalculated, detail: 'Still ahead at the highest cost tried.' },
+  too_few_days: { word: MISSING_REASON.notCalculated, detail: 'Too few days to split.' },
+  intervals_not_served: { word: MISSING_REASON.notReported, detail: 'Needs the 90% range, not served here.' },
+  chance_line_not_served: { word: MISSING_REASON.notReported, detail: 'Needs the chance line, not served here.' },
+  no_interval: { word: MISSING_REASON.notCalculated, detail: 'Judged on the value; no range.' },
+  too_few_seeds: { word: MISSING_REASON.notCalculated, detail: 'Needs at least 4 seeds.' },
+  no_assumed_cost: { word: MISSING_REASON.notRecorded, detail: 'The run assumed no cost to multiply.' },
+  model_seed_has_no_effect: { word: MISSING_REASON.notCalculated, detail: 'This model ignores its seed.' },
+  check_policy_invalid: { word: MISSING_REASON.notKnown, detail: 'The criteria stored with the run do not match.' },
+  check_policy_version_unknown: { word: MISSING_REASON.notKnown, detail: 'The criteria are a newer version.' },
+  // A keep refused (finance-backend #155): the closed reasons.
+  run_not_completed: { word: MISSING_REASON.notCalculated, detail: 'The run has not finished.' },
+  guard_does_not_hold: { word: MISSING_REASON.notCalculated, detail: 'A guard does not hold.' },
+  guard_not_evaluated: { word: MISSING_REASON.notKnown, detail: 'A guard was not evaluated.' },
+  guards_incomplete: { word: MISSING_REASON.notReported, detail: 'The guards were not served.' },
   // The signal test (finance-backend B4.3, finance-ml-lab `signal_test.UNAVAILABLE_REASONS`).
   no_observations: { word: MISSING_REASON.notCalculated, detail: 'No rows fell here.' },
   insufficient_observations: { word: MISSING_REASON.notCalculated, detail: 'Too few rows or separate windows.' },
