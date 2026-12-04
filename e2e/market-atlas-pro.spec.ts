@@ -142,6 +142,13 @@ test('the Pro layers switch the lens, size regions by value, ring accuracy and d
   await expect(byValue.first()).toHaveAccessibleName(/^Fixture Alpha, \$[\d.]+[TBM] market value, \d+ companies$/)
   await expect(byValue.last()).toHaveAccessibleName(/^Fixture Gamma,/)
   await expect(byValue.first()).toContainText('$4.3T')
+  // Size by on the strip: Pro sizes it by the six-month moves in and out of each region too
+  await page.getByRole('radiogroup', { name: 'Size regions by' }).getByRole('radio', { name: 'Changed', exact: true }).click()
+  await expect(page.getByRole('toolbar', { name: 'Regions, sized by changes' })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('toolbar', { name: 'Regions, sized by changes' }).getByRole('button').first()).toHaveAccessibleName(/joined and \d+ left in six months/)
+  await page.getByRole('radiogroup', { name: 'Size regions by' }).getByRole('radio', { name: 'Value' }).click()
+  // pressing on the map's band closed the Layers sheet
+  if (!(await layers.isVisible())) await page.getByRole('button', { name: 'Layers' }).click()
   await layers.getByLabel('Fidelity ring').check()
   await layers.getByLabel('Influence arrows').check()
   await expect(layers.getByText('↓ pushes down')).toBeVisible({ timeout: 30_000 })

@@ -9,10 +9,47 @@
   min-width: 0;
 }
 
+/* The line over the bar: what is pointed at (or, at rest, what the widths mean), then Size by. */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem 0.75rem;
+  min-width: 0;
+}
+
 .readingLine {
   position: relative;
+  flex: 1 1 12rem;
   height: 1.1rem;
+  min-width: 0;
   margin: 0;
+}
+
+/* Size by: the shared segmented control, compact enough to share the line on a wide map. */
+.measure {
+  --segmented-option-height: 24px;
+  --segmented-option-padding: 8px;
+  --segmented-option-font-size: 11px;
+  flex: none;
+  max-width: 100%;
+}
+
+/* On a phone the control takes its own line, as wide as the strip, above the line that names a region. */
+@media (max-width: 40rem) {
+  .head {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .readingLine {
+    flex: none;
+  }
+
+  .measure {
+    --segmented-option-padding: 4px;
+  }
 }
 
 .reading {
@@ -60,7 +97,7 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-width: 3px;
+  min-width: 24px;
   padding: 0;
   overflow: hidden;
   border: 0;
@@ -69,6 +106,33 @@
   cursor: pointer;
   font: inherit;
   transition: background-color var(--motion-fast, 150ms) ease;
+}
+
+/* "+N": the smaller regions merged, a neutral tile topped by their colours; "‹" the way back from them. */
+.segment[data-kind='more'],
+.segment[data-kind='back'] {
+  background: color-mix(in srgb, var(--text-muted) 14%, var(--surface));
+}
+
+.segment[data-kind='more'] {
+  border-top: 3px solid transparent;
+  border-image: linear-gradient(90deg, var(--zones)) 1;
+}
+
+.segment[data-kind='back'] {
+  flex: 0 0 2rem;
+}
+
+.segment[data-kind='more']:hover,
+.segment[data-kind='more'][data-lit],
+.segment[data-kind='back']:hover,
+.segment[data-kind='back'][data-lit] {
+  background: color-mix(in srgb, var(--text-muted) 28%, var(--surface));
+}
+
+/* the selected region is among the merged ones */
+.segment[data-holds-selected] {
+  box-shadow: inset 0 -3px 0 var(--accent);
 }
 
 .segment:hover,
@@ -83,8 +147,14 @@
 }
 
 /* On a dark ground a third of the hue reads as grey: about half, so the strip matches the map's tints. */
-.strip[data-dark] .segment {
+.strip[data-dark] .segment[data-kind='zone'] {
   background: color-mix(in srgb, var(--zone) 48%, var(--surface));
+}
+
+.strip[data-dark] .segment[data-kind='zone']:hover,
+.strip[data-dark] .segment[data-kind='zone'][data-lit],
+.strip[data-dark] .segment[data-kind='zone'][aria-pressed='true'] {
+  background: color-mix(in srgb, var(--zone) 62%, var(--surface));
 }
 
 .segment:focus-visible {

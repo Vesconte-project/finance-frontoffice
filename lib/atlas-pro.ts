@@ -13,7 +13,7 @@ import type { AtlasInfluenceArrow, AtlasMove, AtlasTest, AtlasThemeVerdict } fro
 
 export type ProFeature =
   | 'select' | 'compare' | 'test' | 'notebook' | 'groups' | 'timeline' | 'movement1y'
-  | 'lens' | 'regionsize' | 'accuracy' | 'influence' | 'cohesion'
+  | 'lens' | 'regionsize' | 'regionchange' | 'accuracy' | 'influence' | 'cohesion'
 
 /** The upsell's title and text per locked feature (prototype v27 §8; the timeline line follows ENG-232). */
 export const PRO_COPY: Record<ProFeature, [string, string]> = {
@@ -26,6 +26,7 @@ export const PRO_COPY: Record<ProFeature, [string, string]> = {
   movement1y: ['Movement over a year', 'Which companies moved between regions over the last twelve months.'],
   lens: ['Total co-movement', "The map of what moves together including the whole market's daily move: what falls together on a bad day."],
   regionsize: ['Region size', 'Size regions by market value instead of by number of companies.'],
+  regionchange: ['Changes by region', 'Size the region strip by how many companies moved in or out of each region over six months.'],
   accuracy: ['Map accuracy', 'A ring on each company showing how well the flat map places it.'],
   influence: ['Influence arrows', 'Arrows between groups when one moves the other on its report days, repeatedly.'],
   cohesion: ['Market cohesion', 'Average correlation across the market, week by week, over the last year.'],

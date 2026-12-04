@@ -183,6 +183,8 @@ test('the map controls read, filter and find, and keep to what a signed-out read
 
   // Signed out there is no reach, so no "Most connected" list, and no correlation sentence.
   await expect(page.getByRole('list', { name: 'Most connected companies' })).toHaveCount(0)
+  // Only counts are served signed out: one way to size the strip, so no Size by control (FV-29).
+  await expect(page.getByRole('radiogroup', { name: 'Size regions by' })).toHaveCount(0)
   await page.getByRole('button', { name: 'This map', exact: true }).click()
   const info = page.getByRole('region', { name: 'This map' })
   await expect(info.getByText(/Week of/)).toBeVisible()

@@ -92,7 +92,7 @@ import {
   type AtlasMovement,
   type AtlasTheme,
 } from '@/lib/atlas-pro-model'
-import { cohesionDots, nameSourceLine, regionChanges, regionStrip, topLinks } from '@/lib/atlas-panels'
+import { STRIP_MEASURE_LABEL, cohesionDots, nameSourceLine, regionChanges, regionStrip, stripMeasures, topLinks, type StripMeasure } from '@/lib/atlas-panels'
 import { DENSITY_INVITE_ZOOM, atlasAuthHref, densityAt, densityLabelAt, densityText, ghostStrands, readAtlasView, signedOutZonePanel, squaresInView, withoutAtlasView, type AtlasView } from '@/lib/atlas-signed-out'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { buttonClass } from '@/components/ui/Button'
@@ -108,6 +108,7 @@ import AtlasThemeMenu from './AtlasThemeMenu'
 import AtlasTimeBar from './AtlasTimeBar'
 import AtlasToolRail, { toolIcon, type AtlasTool } from './AtlasToolRail'
 import AtlasProDialog from './AtlasProDialog'
+import SegmentedControl from '@/components/ui/SegmentedControl'
 import AtlasRegionStrip from './AtlasRegionStrip'
 import { MostConnected, StrongestLinks } from './AtlasWeek'
 import { SYMBOL_TEXT, SymbolGlyph, type AtlasSymbol } from './atlas-symbols'
@@ -171,6 +172,7 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
   const paletteRef = useRef<Palette | null>(null)
   const sheetButtons = useRef(new Map<Exclude<Sheet, null>, HTMLButtonElement | null>())
   const upsellAnchor = useRef<HTMLElement | null>(null)
+  const measureRef = useRef<HTMLSpanElement>(null)
   const [zoom, setZoom] = useState(1)
   const [detail, setDetail] = useState<Detail | null>(null)
   const [loadingArea, setLoadingArea] = useState(false)
@@ -194,6 +196,8 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
   // Pro layers
   const [lens, setLens] = useState<AtlasLens>('residual')
   const [byValue, setByValue] = useState(false)
+  // what the region strip's widths measure (Size by); the map's Region size layer sets it too
+  const [stripBy, setStripBy] = useState<StripMeasure>('companies')
   const [showFidelity, setShowFidelity] = useState(false)
   const [showInfluence, setShowInfluence] = useState(false)
   // history
@@ -234,6 +238,7 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
   const residual = atlas.lens === 'residual'
 
   const hues = useMemo(() => zoneHues(initial.zones), [initial.zones])
+  const measures = useMemo(() => stripMeasures(atlas.zones, { signedIn }), [atlas.zones, signedIn])
   const zonesById = useMemo(() => new Map(atlas.zones.map((zone) => [zone.zoneId, zone])), [atlas.zones])
   const labelOf = useCallback((zoneId: string, fallback: string | null = null) => zonesById.get(zoneId)?.label ?? fallback ?? zoneId, [zonesById])
   const bounds = useMemo(() => atlasBounds(atlas), [atlas])
@@ -301,9 +306,9 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
     const wanted = new Set<number>()
     const reading = Object.values(movements).some((answer) => answer.status === 'loading')
     if (weekIndex > 0 && weekIndex < weeks.length && (!reading || movements[weekIndex])) wanted.add(weekIndex)
-    if (selection && 26 < weeks.length) wanted.add(26)
+    if ((selection || stripBy === 'changed') && 26 < weeks.length) wanted.add(26)
     return [...wanted]
-  }, [movements, pro, residual, selection, weekIndex, weeks.length])
+  }, [movements, pro, residual, selection, stripBy, weekIndex, weeks.length])
 
   // Each span is read once per visit; a failed read stays failed until the page is reloaded.
   const movementRequests = useRef(new Set<number>())
@@ -1437,7 +1442,10 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
             )}
             influence={influenceRemote}
             onLens={changeLens}
-            onByValue={setByValue}
+            onByValue={(value) => {
+              setByValue(value)
+              setStripBy(value ? 'value' : 'companies')
+            }}
             onFidelity={setShowFidelity}
             onInfluence={setShowInfluence}
             onLocked={gate}
@@ -1514,8 +1522,30 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
       ))}
     </ul>
   ) : null
-  const strip = regionStrip(atlas.zones, pro && byValue ? 'value' : 'size')
+  const strip = regionStrip(atlas.zones, stripBy === 'changed' && !pro ? 'companies' : stripBy, changes)
   const dark = paletteRef.current?.dark ?? false
+  // Size by: every measure the week carries for this reader; Pro's changes are locked for the others.
+  const sizeBy = measures.length > 1 ? (
+    <span ref={measureRef} style={{ display: 'contents' }}>
+      <SegmentedControl
+        options={measures}
+        optionDetails={Object.fromEntries(measures.map((measure) => [measure, {
+          label: measure === 'changed' && !pro ? `${STRIP_MEASURE_LABEL[measure]} · Pro` : STRIP_MEASURE_LABEL[measure],
+          title: measure === 'cohesion' ? 'How tightly each region’s companies move together' : measure === 'changed' ? 'Companies that moved in or out over six months' : undefined,
+        }]))}
+        value={stripBy}
+        onChange={(measure) => {
+          if (measure === 'changed' && !pro) {
+            gate('regionchange', measureRef.current?.querySelector<HTMLElement>('[data-analytics-value="changed"]') ?? null)
+            return
+          }
+          setStripBy(measure)
+        }}
+        ariaLabel="Size regions by"
+        analyticsId="atlas_strip_size"
+      />
+    </span>
+  ) : null
   const stripBand = (
     <AtlasRegionStrip
       strip={strip}
@@ -1526,6 +1556,8 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
       onHover={(zoneId) => setHoverZone((current) => (current === zoneId ? current : zoneId))}
       onSelect={selectZone}
       legend={<>{legend}<MostConnected hubs={landmarks} onCompany={selectSymbol} /></>}
+      control={sizeBy}
+      changes={changes}
     />
   )
   // What a sign-up from here reopens: the company or region in focus, else the patch or region in view.

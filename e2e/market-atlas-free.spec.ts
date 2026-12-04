@@ -374,6 +374,44 @@ async function pageSearch(page: Page, symbol: string) {
   await search.press('Enter')
 }
 
+for (const width of [375, 1440]) {
+  test(`Size by compares regions on the strip, and changes are Pro, at ${width}px`, async ({ page }) => {
+    const errors = watchConsole(page)
+    await openAtlas(page, width)
+    const control = page.getByRole('radiogroup', { name: 'Size regions by' })
+    await expect(control.getByRole('radio')).toHaveText(['Companies', 'Value', 'Moves together', 'Changed · Pro'])
+    await expect(control.getByRole('radio', { name: 'Companies' })).toHaveAttribute('aria-checked', 'true')
+    const box = await control.boundingBox()
+    expect(box!.x).toBeGreaterThanOrEqual(0)
+    expect(box!.x + box!.width).toBeLessThanOrEqual(width)
+    const reading = page.locator('[data-atlas-strip] p')
+    const regions = regionStrip(page).getByRole('button')
+
+    // moves together: gamma (0.18) drops to last, and the line says what the widths are
+    await control.getByRole('radio', { name: 'Moves together' }).click()
+    await expect(reading).toHaveText('3 regions · by moves together')
+    await expect(regionStrip(page)).toHaveAccessibleName('Regions, sized by moves together')
+    await expect(regions.first()).toHaveAccessibleName(/^Fixture Alpha, moves together 0\.42, 70 companies$/)
+    await expect(regions.last()).toHaveAccessibleName(/^Fixture Gamma,/)
+    await regions.first().focus()
+    await expect(reading).toHaveText(/^Fixture Alpha · 0\.42$/i)
+    await page.keyboard.press('Tab')
+
+    // value: the line above shows each region's value
+    await control.getByRole('radio', { name: 'Value' }).click()
+    await expect(reading).toHaveText('3 regions · by market value')
+    await regions.first().focus()
+    await expect(reading).toHaveText(/^Fixture Alpha · \$[\d.]+[TB]$/i)
+
+    // changes are Pro: the gate opens and the strip keeps its measure
+    await control.getByRole('radio', { name: 'Changed · Pro' }).click()
+    await expect(page.getByRole('dialog', { name: 'Changes by region with Pro' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(regionStrip(page)).toHaveAccessibleName('Regions, sized by market value')
+    expect(errors).toEqual([])
+  })
+}
+
 test('the local routes keep the backend refusals for Pro answers', async ({ request }) => {
   for (const path of ['/api/atlas/set?members=FXA1,FXA2', '/api/atlas/weeks', '/api/atlas/influence', '/api/atlas/movement?from=2026-04-17', '/api/atlas/compare?a=zone:fx-zone-alpha&b=FXB1', '/api/atlas?level=1&lens=total', '/api/atlas?level=1&asOf=2026-04-17']) {
     const response = await request.get(path)

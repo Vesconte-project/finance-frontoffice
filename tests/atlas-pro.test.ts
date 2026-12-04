@@ -386,6 +386,6 @@ test('the reader’s groups and notebook survive blocked storage and drop malfor
 })
 
 test('every locked feature has its upsell copy, and the timeline follows ENG-232', () => {
-  assert.equal(Object.keys(PRO_COPY).length, 12)
+  assert.equal(Object.keys(PRO_COPY).length, 13)
   assert.deepEqual(PRO_COPY.timeline, ['A year of history', 'Earlier weeks, and how companies moved between regions, are part of Pro.'])
 })
