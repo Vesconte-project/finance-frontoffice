@@ -16,6 +16,7 @@ Start here before any Model Lab work, in any repo. The plan and research were wr
 | [`research/r3-counsel-questions.md`](research/r3-counsel-questions.md) | R3: questions for counsel on showing backtest results. Not legal advice |
 | [`research/r4-settings-and-reuse.md`](research/r4-settings-and-reuse.md) | R4: every setting and the earliest stage of the chain it changes, what one run can reuse from another (one training for many rule sets), what that does to the trial count, and the units to build |
 | [`research/r5-reuse-without-overfitting.md`](research/r5-reuse-without-overfitting.md) | R5: every path by which reuse or cheap sweeps can cause overfitting, the guard for each, the decisions taken on 04/12 (pricing, benchmarks, limits, final training) and the ordered units. **Read before any unit that shares, caches or recomputes results** |
+| [`research/r6-events-sessions-timing.md`](research/r6-events-sessions-timing.md) | R6: events, sessions and timing. What event data and timestamps exist, returns split at the open and around events, "is it still worth it after the move", the leak paths of event timing with one guard each (G0 extended to instants), the contract changes that make frequency and session explicit, the staged path to extended hours and intraday, and the ordered units. **Read before any unit that uses an event, an open price or a time of day** |
 
 ## Status on 2026-12-03, 21:00 UTC
 
