@@ -227,6 +227,8 @@ test.describe('ratings vs models', () => {
   test('the model options can be told apart', async ({ page }) => {
     await page.goto('/lab/models/ratings')
     const options = page.getByRole('radiogroup', { name: 'Model' }).getByRole('radio')
+    // The page streams in behind its loading state: wait until at least two options are drawn before reading them.
+    await expect(options.nth(1)).toBeVisible()
     const names = await options.allTextContents()
     expect(names.length).toBeGreaterThan(1)
     expect(new Set(names).size).toBe(names.length)
