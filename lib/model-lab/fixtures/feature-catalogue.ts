@@ -1,11 +1,13 @@
-/**
- * composer unit, BE-40: the full feature catalogue as finance-backend serves it with
- * `FEATURE_CATALOGUE_ENABLED` on (copied from the backend's flag-on capabilities export,
- * `features.catalogue` and `features.catalogue_sources`, raw snake_case). Production serves
- * `catalogue: null` until the founder flips the flag; the fixture state `composer=catalogue`
- * merges this in so the composer's Features step can be seen and tested in both cases.
+/*
+ * finance-backend BE-40 (ENG-353): the capabilities `features.catalogue` and
+ * `features.catalogue_sources` exactly as `build()` serves them with `FEATURE_CATALOGUE_ENABLED`
+ * on (151 active definitions, each with its `source` and `in_runs`). Copied byte for byte from the
+ * backend unit's real output; the frontoffice fixture swaps it into the v1 payload when the preview
+ * state says `catalogue=on`, so the same parser reads it. Off (the default, as in production
+ * today) the payload keeps `catalogue: null` and no `catalogue_sources`.
  */
-export const BE40_CATALOGUE: readonly Readonly<Record<string, unknown>>[] = [
+
+export const BE40_CATALOGUE = [
  {
   "asof_timing": "close_t",
   "availability": {
@@ -2271,9 +2273,9 @@ export const BE40_CATALOGUE: readonly Readonly<Record<string, unknown>>[] = [
   "source": "technical",
   "table": "feature_store.technical_features_daily"
  }
-]
+] as const
 
-export const BE40_CATALOGUE_SOURCES: readonly Readonly<Record<string, unknown>>[] = [
+export const BE40_CATALOGUE_SOURCES = [
  {
   "definitions": 85,
   "id": "macro",
@@ -2309,4 +2311,4 @@ export const BE40_CATALOGUE_SOURCES: readonly Readonly<Record<string, unknown>>[
   "id": "contextual",
   "in_runs": 0
  }
-]
+] as const
