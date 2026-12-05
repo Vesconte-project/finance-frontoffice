@@ -112,7 +112,8 @@ test('the Lab home does not repeat New thesis in the nav line: it is the title a
 })
 
 test('the new places exist as pages that say honestly they are not built yet', () => {
-  for (const [file, id] of [['app/(app)/lab/runs/page.tsx', 'lab.runs.unpublished'], ['app/(app)/lab/features/page.tsx', 'lab.features.unpublished']]) {
+  // Runs is built (FO-5): its page says "not open" only while the platform answers 404 (tests/model-lab-home-runs.test.ts).
+  for (const [file, id] of [['app/(app)/lab/features/page.tsx', 'lab.features.unpublished']]) {
     const source = readRepoFile(file)
     assert.match(source, new RegExp(`StatePrompt id="${id.replace(/\./g, '\\.')}"`), file)
     assert.match(source, /<PageFrame /, file)

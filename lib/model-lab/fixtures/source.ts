@@ -1,5 +1,6 @@
 import {
   ModelLabError,
+  type ModelLabErrorCode,
   type AlertItem,
   type Draft,
   type GuardCheck,
@@ -113,9 +114,13 @@ export type FixtureState = Readonly<{
   scale: 'normal' | 'heavy'
   /** FO-1: universe kinds as served today, with no resolver (`today`), or as once BE-5 resolves watchlist, sector, ETFs and country (`wired`). */
   universes: UniversesFixture
+  /** FO-5: the run index as served (`served`), not installed (404, before finance-backend#199), failing, timing out, or refusing the session. */
+  runIndex: RunIndexFixture
 }>
 
-export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', set: 'plain', review: 'some', checks: 'served', keep: 'ok', holdout: 'none', settings: 'on', capabilities: 'v1', scale: 'normal', universes: 'today' }
+export type RunIndexFixture = 'served' | 'absent' | 'fail' | 'timeout' | 'unauthorized'
+
+export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', set: 'plain', review: 'some', checks: 'served', keep: 'ok', holdout: 'none', settings: 'on', capabilities: 'v1', scale: 'normal', universes: 'today', runIndex: 'served' }
 
 const CHOICES = {
   role: ['investor', 'admin'],
@@ -139,6 +144,8 @@ const CHOICES = {
   capabilities: ['v1', 'rich', 'absent'],
   scale: ['normal', 'heavy'],
   universes: ['today', 'wired'],
+  // FO-5.
+  runIndex: ['served', 'absent', 'fail', 'timeout', 'unauthorized'],
 } as const
 
 export const FIXTURE_STATE_COOKIE = 'model_lab_preview'
@@ -284,6 +291,18 @@ export function resetFixtureWorld(): void {
   globalRef.__modelLabFixtureWorld = createWorld()
 }
 
+/** FO-5: the error each run index preview state answers with; timeouts reach pages as `unavailable`. */
+const RUN_INDEX_FAILURE: Readonly<Record<RunIndexFixture, ModelLabErrorCode | null>> = {
+  served: null,
+  absent: 'not-found',
+  fail: 'upstream',
+  timeout: 'unavailable',
+  unauthorized: 'unauthenticated',
+}
+
+/** FO-5: a thesis as the platform serves it since BE-2, with the job its sentence derives. */
+const withJob = (summary: ThesisSummary, spec: ThesisSpec): ThesisSummary => ({ ...summary, job: JOB_OF_DOES[spec.sentence.does] ?? null })
+
 /** finance-backend `DOES_JOB`: the job a stored sentence's `does` derives; `fall-less` has none. */
 const JOB_OF_DOES: Readonly<Record<string, string>> = { outperform: 'beat', rise: 'rise', barrier: 'barrier' }
 
@@ -342,6 +361,9 @@ export class FixtureSource implements ModelLabSource {
   }
 
   async listRuns(query: RunsQuery): Promise<RunIndexPage> {
+    // FO-5: the states a page reading the index must survive.
+    const failure = RUN_INDEX_FAILURE[this.state.runIndex]
+    if (failure) throw new ModelLabError(failure)
     const rows = this.state.scale === 'heavy' ? heavyRunRows(this.now()) : this.accountRunRows()
     return parseRunIndex(runIndexPage(rows, query))
   }
@@ -407,7 +429,7 @@ export class FixtureSource implements ModelLabSource {
   async listTheses(): Promise<readonly ThesisSummary[]> {
     if (this.state.account === 'empty') return []
     const specs = this.state.account === 'many' ? [...this.world.specs, ...MANY_THESIS_SPECS] : this.world.specs
-    return specs.map((s) => this.withLatestRun(summaryOf(s, this.sharedAt(specId(s.key)))))
+    return specs.map((s) => this.withLatestRun(withJob(summaryOf(s, this.sharedAt(specId(s.key))), s)))
   }
 
   /**
@@ -433,7 +455,7 @@ export class FixtureSource implements ModelLabSource {
 
   async getThesis(id: string): Promise<ThesisDetail> {
     const spec = this.spec(id)
-    const summary = summaryOf(spec, this.sharedAt(id))
+    const summary = withJob(summaryOf(spec, this.sharedAt(id)), spec)
     const notes = this.world.notes.get(id) ?? [{ id: fixtureId(`note:${id}:seed`), at: isoDaysAgo(21), text: 'Started this after reading the Q2 reports. I will add more stocks only if the recent-months check holds.', checksHolding: summary.checksHolding }]
     const versions: Version[] = [
       { id: fixtureId(`version:${id}:1`), label: 'v1', at: isoDaysAgo(21), summary: 'First version', current: false },
