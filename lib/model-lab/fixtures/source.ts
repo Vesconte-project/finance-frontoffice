@@ -55,9 +55,9 @@ import { withEnvelope } from './envelope'
 import { checkFamiliesOf, stressOf, type ChecksFixture } from './checks'
 import { comparisonOf, type FixtureSide } from './compare'
 import { lineageOf, pipelineOf } from './admin'
-import { CONSENT, candidateOf, cardOf, fixtureSpec, othersCandidates, othersShared, ownModels } from './models'
+import { CONSENT, candidateOf, cardOf, fixtureSpec, othersCandidates, othersShared, ownModels, ownModelFacts, type Lineup } from './models'
 import type { CandidateList, CandidateReview, ConsentText, ModelCard, ModelSummary, ProposeBody, ProposeOutcome, SharedThesis, WithdrawOutcome } from '../models'
-import { BOARD_THESIS_SPECS, MANY_THESIS_SPECS, THESIS_SPECS, evidenceOf, specId, summaryOf, testId, type ThesisSpec } from './theses'
+import { BOARD_THESIS_SPECS, MANY_THESIS_SPECS, MODELS_BOARD_SPECS, THESIS_SPECS, evidenceOf, specId, summaryOf, testId, type ThesisSpec } from './theses'
 import { fixtureId, hash, rng } from './random'
 import { fixtureAlerts, type AlertsScenario } from './alerts'
 import { BENCH, daysAgoIso, downsample } from './world'
@@ -72,7 +72,13 @@ import type { UniverseResolution } from '../universes'
 import { NEEDS_DATA_REASON, fixtureCapabilities, type CapabilitiesFixture, type UniversesFixture } from './capabilities'
 import { HEAVY_THESES, heavyRunRows, heavyThesisId, runIndexPage, type RawRunItem } from './run-index'
 import { resolveFixtureUniverse } from './coverage'
-import { gateDetail, gateResults } from './plan-gate'
+import { allows, gateDetail, gateResults } from './plan-gate'
+import { JOIN_NOT_SERVED, parsePanelJoin, type PanelJoin } from '../panel-join'
+import { COMPARISON_NOT_SERVED, RATINGS_NOT_SERVED, type RatingKey, type RatingsComparison, type RatingsRead, type RatingsWindow } from '../ratings'
+import { JOIN_OFF_WIRE, whoCanJoinWire } from './panel-join'
+import { fixtureComparison, fixtureRatings } from './ratings'
+import { fixtureDaily, fixturePreview } from './daily'
+import { DAILY_NOT_SERVED, PREVIEW_NOT_SERVED, type ModelDaily, type PanelPreview } from '../daily'
 import { parseFeatureUse, type FeatureUse } from '../feature-use'
 import type { FeatureStatistics, LensAsk } from '../feature-stats'
 import { madeUpFeatureStatistics } from './feature-stats'
@@ -138,11 +144,23 @@ export type FixtureState = Readonly<{
   /** The Feature Lab's statistics: made up (fixtures only, FV-37) or none (as production). */
   featureStats: 'made-up' | 'none'
   // Feature Lab unit: end
+  /** Models unit, BE-42: who can join a panel served (`on`), the flag off (`off`, production today), the route absent (404), or failing. */
+  join: 'on' | 'off' | 'absent' | 'fail'
+  /** Models unit: models served, or refused as main refuses them below the internal plan (403 `internal_plan_required`). */
+  models: 'served' | 'locked'
+  /** Models unit: the viewer's three models (`standard`), or also the Models board's beat and gain-before-loss models, each on its own run (`board`). */
+  lineup: Lineup
+  /**
+   * Models unit: the parts no route serves (daily calls, live slots, test-call shares, ratings
+   * beside models) drawn from made-up facts (`drawn`), or as production reads them (`off`: the
+   * `BackendSource` constants, every part "Being built").
+   */
+  daily: 'drawn' | 'off'
 }>
 
 export type RunIndexFixture = 'served' | 'absent' | 'fail' | 'timeout' | 'unauthorized'
 
-export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', set: 'plain', review: 'some', checks: 'served', keep: 'ok', holdout: 'none', settings: 'on', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served', catalogue: 'off', featureUse: 'served', featureStats: 'made-up' }
+export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', set: 'plain', review: 'some', checks: 'served', keep: 'ok', holdout: 'none', settings: 'on', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served', join: 'on', models: 'served', lineup: 'standard', daily: 'drawn', catalogue: 'off', featureUse: 'served', featureStats: 'made-up' }
 
 const CHOICES = {
   role: ['investor', 'admin'],
@@ -172,6 +190,11 @@ const CHOICES = {
   catalogue: ['off', 'on'],
   featureUse: ['served', 'partial', 'off', 'absent', 'fail'],
   featureStats: ['made-up', 'none'],
+  // Models unit.
+  join: ['on', 'off', 'absent', 'fail'],
+  models: ['served', 'locked'],
+  lineup: ['standard', 'board', 'many'],
+  daily: ['drawn', 'off'],
 } as const
 
 export const FIXTURE_STATE_COOKIE = 'model_lab_preview'
@@ -287,9 +310,11 @@ function createWorld(): World {
     single('b-growth-1', boardSpec('b-growth'), 641, 2.4),
     single('b-growth-2', boardSpec('b-growth'), 653, 1.1, { ...defaultValues(), model: ['gbm'] }),
   ]
+  // The Models board's two jobs (`lineup=board`, models unit): each kept from its own single run.
+  const modelsBoardSingles = MODELS_BOARD_SPECS.map((spec, i) => single(`${spec.key}-1`, spec, 511 + i * 17, 2.2 - i * 0.6))
   // A signal test (kind K1) is read by its id only: no thesis lists it until a route serves one (B4.3 slice 4).
   const signal = signalResults()
-  const results = new Map<string, TestResults>([[set1.id, set1], [gaps.id, gaps], [plain.id, plain], [unproven.id, unproven], [old.id, old], ...[...singles, ...boardSingles].map((r) => [r.id, r] as const), [signal.id, signal]])
+  const results = new Map<string, TestResults>([[set1.id, set1], [gaps.id, gaps], [plain.id, plain], [unproven.id, unproven], [old.id, old], ...[...singles, ...boardSingles, ...modelsBoardSingles].map((r) => [r.id, r] as const), [signal.id, signal]])
   const tests = new Map<string, TestSummary[]>([
     [specId('winners'), [
       { id: set1.id, kind: 'set', at: isoDaysAgo(2), variants: set1.variants.length, cost: set1Receipt.total, status: 'completed' },
@@ -315,6 +340,7 @@ function createWorld(): World {
       { id: testId('b-growth-1'), kind: 'single', at: isoDaysAgo(5), variants: 1, cost: boardSingles[3].receipt?.total ?? null, status: 'completed' },
       { id: testId('b-growth-2'), kind: 'single', at: isoDaysAgo(17), variants: 1, cost: boardSingles[4].receipt?.total ?? null, status: 'completed' },
     ]],
+    ...MODELS_BOARD_SPECS.map((spec, i): [string, TestSummary[]] => [specId(spec.key), [{ id: modelsBoardSingles[i].id, kind: 'single', at: isoDaysAgo(spec.testedDaysAgo), variants: 1, cost: modelsBoardSingles[i].receipt?.total ?? null, status: 'completed' }]]),
   ])
   return {
     specs,
@@ -467,7 +493,7 @@ export class FixtureSource implements ModelLabSource {
 
   private spec(id: string): ThesisSpec {
     // The extra theses of the `many` and `board` accounts resolve too, so every row of those lists opens.
-    const spec = this.world.specs.find((s) => specId(s.key) === id) ?? [...MANY_THESIS_SPECS, ...BOARD_THESIS_SPECS].find((s) => specId(s.key) === id)
+    const spec = this.world.specs.find((s) => specId(s.key) === id) ?? [...MANY_THESIS_SPECS, ...BOARD_THESIS_SPECS, ...MODELS_BOARD_SPECS].find((s) => specId(s.key) === id)
     if (!spec) throw new ModelLabError('not-found')
     return spec
   }
@@ -596,7 +622,9 @@ export class FixtureSource implements ModelLabSource {
     if (this.state.account === 'empty') return []
     // The scale account lists the theses its run index holds, so Runs reads their names, families and stocks.
     if (this.state.scale === 'heavy') return parseTheses({ theses: this.heavyTheses().map(onTheWire) })
-    const lines = this.accountSpecs().map((s) => this.withLatestRun(withLineDefaults(withJob(summaryOf(s, this.sharedAt(specId(s.key))), s))))
+    // The Models board's two own-run models (`lineup=board`, models unit) list their theses too.
+    const specs = this.state.lineup !== 'standard' ? [...this.accountSpecs(), ...MODELS_BOARD_SPECS] : this.accountSpecs()
+    const lines = specs.map((s) => this.withLatestRun(withLineDefaults(withJob(summaryOf(s, this.sharedAt(specId(s.key))), s))))
     // As the platform sends them (snake_case, percent), through the reader the backend source uses.
     return parseTheses({ theses: lines.map(onTheWire) })
   }
@@ -1170,9 +1198,66 @@ export class FixtureSource implements ModelLabSource {
     for (const a of all) if (ids === 'all' || ids.includes(a.id)) this.world.read.add(a.id)
   }
 
-  async listModels(): Promise<readonly ModelSummary[]> {
+  /** Models unit: main serves models on the internal plan only (`model_lab_plan_gate.py` `models`); `models=locked` answers as it does below it. */
+  private modelsGate(): void {
+    if (this.state.models === 'locked') throw new ModelLabError('forbidden')
+  }
+
+  /** The viewer's models with the facts BE-42 reads: the horizon from each kept run's own values, as the thesis line reads it. */
+  private ownFacts() {
     if (this.state.account === 'empty') return []
-    return ownModels()
+    return ownModelFacts(this.state.lineup, (test, variant) => {
+      const horizon = this.world.results.get(test)?.variants.find((v) => v.id === variant)?.values.horizon
+      return typeof horizon === 'number' ? horizon : null
+    })
+  }
+
+  async panelJoin(modelId: string | null = null): Promise<PanelJoin> {
+    this.modelsGate()
+    if (this.state.join === 'fail') throw new ModelLabError('upstream')
+    if (this.state.join === 'absent') {
+      if (modelId) throw new ModelLabError('not-found')
+      return JOIN_NOT_SERVED
+    }
+    if (this.state.join === 'off') return parsePanelJoin(JOIN_OFF_WIRE)
+    // As the route: a member 1 that is not the viewer's model is 404.
+    const own = this.ownFacts()
+    if (modelId && !own.some((m) => m.summary.id === modelId)) throw new ModelLabError('not-found')
+    return parsePanelJoin(whoCanJoinWire(own, modelId))
+  }
+
+  async ratings(): Promise<RatingsRead> {
+    return this.state.daily === 'off' ? RATINGS_NOT_SERVED : fixtureRatings()
+  }
+
+  async ratingsComparison(modelId: string, rating: RatingKey, window: RatingsWindow): Promise<RatingsComparison> {
+    this.modelsGate()
+    const facts = this.ownFacts().find((m) => m.summary.id === modelId)
+    if (!facts) throw new ModelLabError('not-found')
+    if (this.state.daily === 'off') return COMPARISON_NOT_SERVED
+    const comparison = fixtureComparison(modelId, facts.assets, rating, window)
+    // As main's plan gate: the luck parts stay on the internal plan (`MINIMUM_PLAN['luck']`).
+    return allows(this.state.plan, 'luck') ? comparison : { ...comparison, luck: null }
+  }
+
+  async modelDaily(): Promise<ModelDaily> {
+    this.modelsGate()
+    if (this.state.daily === 'off') return DAILY_NOT_SERVED
+    return fixtureDaily(this.ownFacts(), this.state.plan)
+  }
+
+  async panelPreview(modelId: string): Promise<PanelPreview> {
+    this.modelsGate()
+    const facts = this.ownFacts().find((m) => m.summary.id === modelId)
+    if (!facts) throw new ModelLabError('not-found')
+    if (this.state.daily === 'off') return PREVIEW_NOT_SERVED
+    return fixturePreview(modelId, facts.assets)
+  }
+
+  async listModels(): Promise<readonly ModelSummary[]> {
+    this.modelsGate()
+    if (this.state.account === 'empty') return []
+    return ownModels(this.state.lineup)
   }
 
   private proposalOf(modelId: string) {
@@ -1182,6 +1267,7 @@ export class FixtureSource implements ModelLabSource {
   }
 
   async getModel(modelId: string): Promise<ModelCard> {
+    this.modelsGate()
     const spec = fixtureSpec(modelId)
     // As the backend: the owner reads their card; an admin reads another's once shared or proposed.
     if (!spec || (spec.owner !== 'viewer' && !this.isAdmin()) || (spec.owner === 'viewer' && this.state.account === 'empty')) throw new ModelLabError('not-found')

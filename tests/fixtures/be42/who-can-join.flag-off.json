@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "availability": {
+    "state": "not_yet",
+    "reason": "Which kept models can join a panel together is not served yet."
+  },
+  "rule": [
+    "job",
+    "stocks",
+    "horizon"
+  ],
+  "models": null,
+  "groups": null,
+  "anchor": null,
+  "complete": null,
+  "counts": null
+}

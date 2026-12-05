@@ -7,7 +7,7 @@ import { parseRunsQuery, parseUniverseResolveBody } from './read-models'
 import { isFeatureId } from './feature-lab'
 
 export type BffMethod = 'GET' | 'POST' | 'PATCH'
-/** `query` is read only by the run index; every other route ignores it. */
+/** `query` is read only by the run index and who-can-join (`model_id`); every other route ignores it. */
 export type BffRequest = Readonly<{ method: BffMethod; parts: readonly string[]; body: unknown; idempotencyKey: string | null; query?: URLSearchParams | null }>
 /** Every source serves the read models (N-decisions §10.3, FO-1): capabilities, run index, universe resolve. */
 export type BffSource = ModelLabSource
@@ -46,6 +46,11 @@ async function get(source: BffSource, p: readonly string[], query: URLSearchPara
   if (a === 'theses' && p.length === 3 && c === 'evidence') return source.getEvidence(id(b))
   if (a === 'tests' && p.length === 3 && c === 'results') return source.getTestResults(id(b))
   if (a === 'runs' && p.length === 2) return source.getRun(id(b))
+  // BE-42: before the panel id branch, as on the backend (a panel id is a uuid; this is a word).
+  if (a === 'panels' && b === 'who-can-join' && p.length === 2) {
+    const member = query?.get('model_id')
+    return source.panelJoin(member ? modelId(member) : null)
+  }
   if (a === 'panels' && p.length === 2) return source.getPanel(id(b))
   if (a === 'panels' && p.length === 3) {
     if (c === 'today') return source.panelToday(id(b))
