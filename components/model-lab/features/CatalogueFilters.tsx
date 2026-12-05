@@ -23,16 +23,17 @@ function Select({ select, onChange }: { select: FilterSelect; onChange: (key: st
   const reason = `${id}-reason`
   const shown = select.options.find((o) => o.value === select.value)?.label ?? 'All'
   return (
-    <span className={cn('relative inline-flex h-9 min-w-0 items-center gap-2 rounded-md border border-[var(--line)] bg-[var(--surface)] pl-3 pr-8 text-sm xl:min-w-[6.5rem] xl:shrink', select.disabled ? 'opacity-60' : null)} title={select.disabled ?? shown}>
+    <span className={cn('relative inline-flex h-9 min-w-0 items-center gap-2 rounded-md border border-[var(--line)] bg-[var(--surface)] pl-3 pr-8 text-sm sm:shrink-0', select.disabled ? 'opacity-60' : null)} title={select.disabled ?? shown}>
       <label htmlFor={id} className="shrink-0 text-content-muted">{select.label}</label>
       {/*
-        The select is as wide as the value it shows, up to 9rem: an unseen copy of the value sizes
-        the box, and the select lies over it (and over the chevron's room). On one line (xl) the
-        selects give way before the search and the sort, so any four values fit the row; a value
-        cut short keeps its whole text in the name and the tip.
+        The select is as wide as the value it shows, in full (the longest, "Outside the families",
+        is about 9rem): an unseen copy of the value sizes the box, and the select lies over it (and
+        over the chevron's room). The selects never give way: the search does first, then the row
+        wraps (Sort to a second line). Only a phone's half-width cell may cut a value short; it
+        keeps its whole text in the name and the tip.
       */}
-      <span className="relative block min-w-0 flex-1 sm:flex-none xl:flex-initial">
-        <span aria-hidden="true" className="invisible block max-w-[9rem] truncate whitespace-pre">{shown}</span>
+      <span className="relative block min-w-0 flex-1 sm:flex-none">
+        <span aria-hidden="true" className="invisible block truncate whitespace-pre" data-filter-value="">{shown}</span>
         <select
           id={id}
           value={select.value ?? ''}
@@ -73,8 +74,9 @@ export default function CatalogueFilters({ selects, sorts, sort, scope, q }: { s
   }, [])
 
   return (
-    <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap xl:flex-nowrap" role="search" aria-label="Filter features">
-      <span className="relative col-span-2 inline-flex w-full sm:w-64 lg:w-52 xl:shrink-0">
+    <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap" role="search" aria-label="Filter features">
+      {/* The search gives way first: it starts at 10rem and grows to 13rem where the row has room. */}
+      <span className="relative col-span-2 inline-flex w-full sm:w-64 lg:w-auto lg:max-w-[13rem] lg:flex-[1_1_10rem]">
         <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-content-muted" />
         <input
           type="search"

@@ -95,23 +95,41 @@ test('at 1440 the filter row is one line, as on the board, in both states', asyn
   await expect(page.getByRole('combobox', { name: 'Verdict' })).toHaveAccessibleDescription('Verdicts are being built.')
 })
 
-test('at 1440 the filter row fits its frame whatever the four selects hold, the longest values included', async ({ page }) => {
+test('at 1440 the filter row shows every chosen value in full and fits its frame, the longest values included', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await preview(page, SERVED)
-  const longest = { source: 'cross_sectional', family: 'Outside the families', timing: 'macro_asof_t', verdict: 'not_admissible' }
-  await page.goto(`/lab/features?${new URLSearchParams(longest)}`)
-  await streamed(page)
-  const frame = page.locator('[data-board-element="catalogue.filters"]')
-  const row = frame.getByRole('search', { name: 'Filter features' })
-  await expect(row).toBeVisible()
-  // Each value chosen, and named in full even where its box cuts it short.
-  await expect(page.getByRole('combobox', { name: 'Family: Outside the families' })).toBeVisible()
-  const fit = await row.evaluate((el) => ({ over: el.scrollWidth - el.clientWidth, height: el.getBoundingClientRect().height }))
-  expect(fit.over).toBeLessThanOrEqual(0)
-  expect(fit.height).toBeLessThanOrEqual(44)
-  const right = (await frame.boundingBox())!
-  const sort = (await page.getByRole('radiogroup', { name: 'Sort by' }).boundingBox())!
-  expect(sort.x + sort.width).toBeLessThanOrEqual(right.x + right.width + 0.5)
+  // The longest word of each select; and the reviewer's set (Ranks for the source).
+  const sets = [
+    { source: 'return_metric', family: 'Outside the families', timing: 'macro_asof_t', verdict: 'not_admissible' },
+    { source: 'cross_sectional', family: 'Outside the families', timing: 'macro_asof_t', verdict: 'not_admissible' },
+  ]
+  const words = { source: { return_metric: 'Return measures', cross_sectional: 'Ranks' }, timing: { macro_asof_t: 'Market close' }, verdict: { not_admissible: 'Not admissible' } } as const
+  for (const chosen of sets) {
+    await page.goto(`/lab/features?${new URLSearchParams(chosen)}`)
+    await streamed(page)
+    const frame = page.locator('[data-board-element="catalogue.filters"]')
+    const row = frame.getByRole('search', { name: 'Filter features' })
+    await expect(row).toBeVisible()
+    const expected = { Source: words.source[chosen.source as keyof typeof words.source], Family: chosen.family, Timing: words.timing.macro_asof_t, Verdict: words.verdict.not_admissible }
+    for (const [label, value] of Object.entries(expected)) {
+      const select = page.getByRole('combobox', { name: `${label}: ${value}` })
+      await expect(select).toBeVisible()
+      // The visible text is the whole value: the box that sizes it is not cut short, and the select spans it.
+      const seen = await select.evaluate((el) => {
+        const copy = el.parentElement!.querySelector('[data-filter-value]') as HTMLElement
+        const option = (el as HTMLSelectElement).selectedOptions[0]?.textContent ?? ''
+        return { text: copy.textContent, option, cut: copy.scrollWidth > copy.clientWidth + 0.5 }
+      })
+      expect(seen, `${label}`).toEqual({ text: value, option: value, cut: false })
+    }
+    // No overflow: the row fits its frame (it may wrap, Sort to a second line), Sort ends inside it.
+    expect(await row.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+    const right = (await frame.boundingBox())!
+    const sort = (await page.getByRole('radiogroup', { name: 'Sort by' }).boundingBox())!
+    expect(sort.x + sort.width).toBeLessThanOrEqual(right.x + right.width + 0.5)
+    for (const box of await row.locator(':scope > *').evaluateAll((all) => all.map((n) => n.getBoundingClientRect().right))) expect(box).toBeLessThanOrEqual(right.x + right.width + 0.5)
+  }
 })
 
 test('at 820 the table scrolls sideways in a named region the keyboard reaches and scrolls', async ({ page }) => {
