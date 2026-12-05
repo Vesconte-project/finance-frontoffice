@@ -615,7 +615,8 @@ test('intervals or a chance line that do not fit the contract are refused', () =
 })
 
 test('fixture runs carry intervals around their headline figures and a chance line', async () => {
-  const source = new FixtureSource(DEFAULT_FIXTURE_STATE)
+  // The chance line is the luck block: served on the internal plan only (ENG-352).
+  const source = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, plan: 'internal' })
   const thesis = await source.getThesis(specId('quiet'))
   const single = await source.getTestResults(thesis.tests.find((t) => t.kind === 'single')!.id)
   parseTestResults(single)
@@ -830,7 +831,8 @@ test('every reason a check, a stress row or a refused keep carries has words', (
 test('fixture checks and stress satisfy the same check as the platform; trials raise the bar with a why', async () => {
   resetFixtureWorld()
   for (const checks of ['served', 'trials'] as const) {
-    const source = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, detail: 'v2', checks })
+    // The luck rows (sharpe above chance) are judged on the internal plan only (ENG-352).
+    const source = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, plan: 'internal', detail: 'v2', checks })
     const results = await source.getTestResults(resultsId('set-1'))
     const d = parseVariantDetail(snakeAndBack(await source.getVariantDetail(results.id, results.variants[0].id)))
     assert.ok(d.stress && d.checkFamilies, checks)
@@ -1383,7 +1385,8 @@ test('the ledger reads its counted trials, and drops them alone when they do not
 })
 
 test('fixtures: an honest set serves its set results, and its kept variant reads picked after results', async () => {
-  const source = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, set: 'honest' })
+  // Picking as you go is a luck part of the set results: internal plan only (ENG-352).
+  const source = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, plan: 'internal', set: 'honest' })
   const id = resultsId('set-1')
   const r = parseTestResults(await source.getTestResults(id))
   assert.ok(r.setResults?.pickedForward?.series)

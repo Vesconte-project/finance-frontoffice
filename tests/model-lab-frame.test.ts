@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { availability, AVAILABILITY_TAGS } from '../lib/model-lab/availability'
-import { AVAIL_SHAPE, BLOCK_STATE_WORD, BLOCK_STATES, FAMILY_HUES, familyColor, familyHue } from '../lib/model-lab/frame'
-import { LAB_BASE, LAB_NAV, PLACE_BUILT, labHref, labNavFor, labNavItems } from '../lib/model-lab/ia'
-import { offersChoice } from '../lib/choice'
+import { AVAIL_SHAPE, BLOCK_STATE_WORD, BLOCK_STATES, FAMILY_HUES, LOCKED_STRUCTURE, familyColor, familyHue, planName } from '../lib/model-lab/frame'
+import { ADMIN_REVIEW_SERVED, LAB_BASE, LAB_NAV, LAB_TITLE, PLACE_BUILT, labEntries, labHref, type LabPlace } from '../lib/model-lab/ia'
 import { readRepoFile } from './copy-scan'
 
 /* ---------- availability: one mapping (N-decisions §9) ---------- */
@@ -69,52 +68,46 @@ test('a block has four states, and locked never renders its content or an upgrad
   const source = readRepoFile('components/model-lab/frame/BlockFrame.tsx')
   assert.match(source, /state === 'ok' \? \(\s*children/)
   assert.doesNotMatch(source, /Upgrade|See plans/)
+  // A locked block keeps its board shape (FV-37): the luck block's rows, never values; the plan in the reader's words.
+  assert.deepEqual(LOCKED_STRUCTURE['honesty.chance_line'], { rows: ['Sharpe above chance', 'Deflated Sharpe', 'Fluke chance', 'Other seeds', 'Placebo'] })
+  assert.equal(planName('internal'), 'Internal plan')
+  assert.equal(planName('pro'), 'Pro plan')
+  assert.equal(planName('gold'), null)
+  assert.equal(planName(null), null)
 })
 
-/* ---------- information architecture (round-3 HomeMap) ---------- */
+/* ---------- information architecture (round-3 HomeMap: no Lab-wide tab row, FV-32) ---------- */
 
-test('the Lab nav lists only built places, and Review for an admin; every Lab page lights at most one', () => {
+test('every built Lab place has a way in, without a Lab-wide row; Review only for an admin', () => {
   // Runs (FO-5) and the Feature Lab (FO-8) are built.
   assert.equal(PLACE_BUILT.runs, true)
   assert.equal(PLACE_BUILT.features, true)
-  const reader = labNavItems(false)
-  assert.deepEqual(reader.map((i) => i.label), [LAB_NAV.home, LAB_NAV.runs, LAB_NAV.newThesis, LAB_NAV.features, LAB_NAV.models])
-  assert.deepEqual(reader.map((i) => i.href), [LAB_BASE, '/lab/runs', '/lab/new', '/lab/features', '/lab/models'])
-  assert.ok(offersChoice(reader))
-  const admin = labNavItems(true)
-  assert.deepEqual(admin.map((i) => i.label), [...reader.map((i) => i.label), LAB_NAV.review])
-  // Every listed place is built.
-  for (const item of admin) assert.equal(PLACE_BUILT[item.place], true, item.label)
-
-  const lit = (path: string) => admin.filter((i) => i.match(path)).map((i) => i.label)
-  const cases: [string, string][] = [
-    [labHref.home(), LAB_NAV.home],
-    [labHref.newThesis(), LAB_NAV.newThesis],
-    [labHref.features(), LAB_NAV.features],
-    [labHref.feature('ret_20d'), LAB_NAV.features],
-    [labHref.featureSets(), LAB_NAV.features],
-    [labHref.models(), LAB_NAV.models],
-    [labHref.model('x-v001'), LAB_NAV.models],
-    [labHref.panels(), LAB_NAV.models],
-    [labHref.panel('p1'), LAB_NAV.models],
-    [labHref.review(), LAB_NAV.review],
-    [labHref.candidate('c1'), LAB_NAV.review],
-    [labHref.runs(), LAB_NAV.runs],
-    [labHref.run('t1'), LAB_NAV.runs],
-    [labHref.thesis('x'), LAB_NAV.runs],
-  ]
-  for (const [path, label] of cases) assert.deepEqual(lit(path), [label], path)
-  // Look-alike paths light nothing in the nav.
-  for (const path of ['/lab/runsx', '/lab/featuresx']) assert.deepEqual(lit(path), [], path)
-  // Every place name fits the title budget (four words).
-  for (const item of admin) assert.ok(item.label.split(/\s+/).length <= 4, item.label)
+  const reader = labEntries(false)
+  assert.deepEqual(reader.map((e) => [e.place, e.href, e.from]), [
+    ['home', LAB_BASE, ['header']],
+    ['runs', '/lab/runs', ['lab-home']],
+    ['newThesis', '/lab/new', ['lab-home']],
+    ['models', '/lab/models', ['lab-home']],
+    // HomeMap lists the Feature Lab among the home's destinations; the composer's Features step links it too.
+    ['features', '/lab/features', ['lab-home', 'composer']],
+  ])
+  const admin = labEntries(true)
+  assert.deepEqual(admin.map((e) => e.place), ADMIN_REVIEW_SERVED ? [...reader.map((e) => e.place), 'review'] : reader.map((e) => e.place))
+  // Every built place has exactly one way in for an admin; none is listed twice.
+  const built = (Object.keys(PLACE_BUILT) as LabPlace[]).filter((p) => PLACE_BUILT[p] && (p !== 'review' || ADMIN_REVIEW_SERVED))
+  assert.deepEqual([...admin.map((e) => e.place)].sort(), [...built].sort())
+  // Place names fit the title budget (four words), as page titles and breadcrumb steps.
+  for (const label of Object.values(LAB_NAV)) assert.ok(label.split(/\s+/).length <= 4, label)
+  assert.equal(LAB_TITLE, 'Model Lab')
+  assert.equal(labHref.review(), '/lab/review')
 })
 
-test('the Lab home does not repeat New thesis in the nav line: it is the title action there', () => {
-  assert.deepEqual(labNavFor(false, LAB_BASE).map((i) => i.label), [LAB_NAV.home, LAB_NAV.runs, LAB_NAV.features, LAB_NAV.models])
-  assert.deepEqual(labNavFor(false, labHref.models()).map((i) => i.label), [LAB_NAV.home, LAB_NAV.runs, LAB_NAV.newThesis, LAB_NAV.features, LAB_NAV.models])
-  // With every optional place gone fewer than two remain, and the row would not render.
-  assert.ok(offersChoice(labNavFor(false, LAB_BASE)))
+test('the Lab layout draws no row of places: each page opens with its eyebrow or breadcrumb', () => {
+  const layout = readRepoFile('app/(app)/lab/layout.tsx')
+  assert.doesNotMatch(layout, /LabNav|<nav\b|<Tabs\b|LabTabs/)
+  // The breadcrumb's root is "Model Lab", the way back to the Lab home; PageFrame without a path draws the eyebrow.
+  assert.match(readRepoFile('components/model-lab/LabPath.tsx'), /root = \{ label: LAB_TITLE, href: labHref\.home\(\) \}/)
+  assert.match(readRepoFile('components/model-lab/frame/PageFrame.tsx'), /path \? <LabPath root=\{path\.root\} steps=\{path\.steps\} \/> : <LabEyebrow href=\{labHref\.home\(\)\} \/>/)
 })
 
 test('the new places exist as pages that say honestly they are not built yet', () => {

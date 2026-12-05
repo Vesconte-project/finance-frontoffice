@@ -123,7 +123,7 @@ test('results with gaps say what is not available and never draw what is missing
   page.on('pageerror', (error) => errors.push(error.message))
   await openQuietTests(page)
   await openSetVariants(page, 'Open set of 6 variants')
-  await expect(page.getByRole('heading', { name: /^Run( of .+)?$/, level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^([A-Z][a-z]{2} \d{1,2} run|Run)$/, level: 1 })).toBeVisible()
   await expect(page.getByRole('button', { name: /Cash: Not calculated\. Compared with cash/ }).first()).toBeVisible()
   await expect(page.getByText('Shared benchmark line', { exact: false })).toBeVisible()
   await expect(page.getByText('No period held back')).toBeVisible()
@@ -222,19 +222,21 @@ test('panels list, build and open as one page with its blocks in order', async (
 test('admin tools are closed to customers; admins review read-only, with no way to put a model forward', async ({ page }) => {
   await page.goto('/lab/review')
   await expect(page.getByRole('heading', { name: 'Not open to your account' })).toBeVisible()
-  await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link', { name: 'Review' })).toHaveCount(0)
   await page.goto('/lab')
+  // No way in for a customer: the home's Review link is an admin's only.
+  await expect(page.locator('[data-review-link]')).toHaveCount(0)
   await page.getByRole('region', { name: 'Theses', exact: true }).locator('a[href^="/lab/theses/"]').first().click()
   await expect(page.getByRole('link', { name: 'Edit thesis' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Share with admins' })).toHaveCount(0)
 
   await preview(page, 'role=admin', 'lab')
   await page.reload()
-  // ADMIN_REVIEW_SERVED since F5.1: Share and the Review tab show; Select as candidate is gone (410 owner_must_propose).
+  // ADMIN_REVIEW_SERVED since F5.1: Share shows; Select as candidate is gone (410 owner_must_propose).
   await expect(page.getByRole('button', { name: 'Share with admins' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Select as candidate' })).toHaveCount(0)
-  const nav = page.getByRole('navigation', { name: 'Model Lab' })
-  await expect(nav.getByRole('link')).toHaveText(['Lab home', 'Runs', 'New thesis', 'Feature Lab', 'Models', 'Review'])
+  // Review is reached from the Lab home (no row of places, FV-32).
+  await page.goto('/lab')
+  await expect(page.locator('[data-review-link]')).toHaveAttribute('href', '/lab/review')
 
   await page.goto('/lab/review')
   await expect(page.getByRole('heading', { name: 'Review', level: 1 })).toBeVisible()

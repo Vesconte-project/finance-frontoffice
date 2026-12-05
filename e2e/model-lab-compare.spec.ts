@@ -25,7 +25,7 @@ async function runOf(page: Page, thesis: RegExp) {
   await page.goto('/lab')
   await page.getByRole('region', { name: 'Theses', exact: true }).getByRole('link', { name: thesis }).first().click()
   await page.getByRole('link', { name: /^Open single run/ }).first().click()
-  await expect(page.getByRole('heading', { level: 1, name: /^Run of/ })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: /^[A-Z][a-z]{2} \d{1,2} run$/ })).toBeVisible()
 }
 
 const WINNERS = /Recent strong performers/

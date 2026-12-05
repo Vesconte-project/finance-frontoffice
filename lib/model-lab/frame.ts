@@ -94,3 +94,34 @@ export const BLOCK_STATE_WORD: Readonly<Record<Exclude<BlockState, 'ok'>, string
 
 /** The tallest a Lab page may be, in CSS pixels: desktop at 1440 wide, phone at 390 wide. */
 export const PAGE_MAX_HEIGHT = { desktop: 1800, phone: 1700 } as const
+
+/* ---------- a locked block at full size (FV-37, round-3 RunReport-Checks) ---------- */
+
+/**
+ * The shape a locked block keeps, without its values: the labels of its rows, the height of
+ * its chart, or the height of a plain slot. Labels are the block's own fixed words (the board's
+ * row names), never data; a block whose rows change with the job keeps a plain slot instead.
+ */
+export type LockedStructure = Readonly<{ rows: readonly string[] }> | Readonly<{ chartHeight: number }> | Readonly<{ slotHeight: number }>
+
+/**
+ * Each locked block's shape on the boards. The luck block's rows are fixed (finance-backend
+ * `LUCK_CHECKS` plus the fluke chance and the placebo family); the checks' rows follow the job
+ * and its rigor, so "Does it hold up?" keeps its board height (eight rows) as one slot.
+ */
+export const LOCKED_STRUCTURE: Readonly<Record<string, LockedStructure>> = {
+  'honesty.chance_line': { rows: ['Sharpe above chance', 'Deflated Sharpe', 'Fluke chance', 'Other seeds', 'Placebo'] },
+  'honesty.intervals': { chartHeight: 160 },
+  'honesty.check_families': { slotHeight: 288 },
+}
+
+/** Without a known shape, a locked block keeps one plain slot of this height (px). */
+export const LOCKED_SLOT_HEIGHT = 160
+
+const PLAN_NAME: Readonly<Record<string, string>> = { free: 'Free', pro: 'Pro', premium: 'Premium', internal: 'Internal' }
+
+/** The plan a locked block needs, in the reader's words ("Pro plan"), from the catalogue's served `plan`; null when unknown. */
+export function planName(plan: string | null | undefined): string | null {
+  const name = plan ? PLAN_NAME[plan.trim().toLowerCase()] : undefined
+  return name ? `${name} plan` : null
+}

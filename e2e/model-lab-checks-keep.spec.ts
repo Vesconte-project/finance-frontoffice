@@ -43,14 +43,15 @@ async function open(page: Page, path: string, state: string, depth = 'guided') {
 const block = (page: Page, id: string) => page.locator(`[data-result-block="${id}"]`)
 
 test('claim and stress rows sit under their charts, counted per family and never in total', async ({ page }) => {
-  await open(page, SINGLE, 'role=investor;detail=v2')
+  // The luck rows (Sharpe above chance, deflated Sharpe, other seeds) are on the internal plan only (ENG-352).
+  await open(page, SINGLE, 'role=investor;plan=internal;detail=v2')
   const strip = page.locator('[data-check-strip]')
   await expect(strip.locator('[data-check-family="claim"] [data-family-count]')).toHaveText(/^\d+ of 3/)
   await expect(strip.locator('[data-check-family="stress"] [data-family-count]')).toHaveText(/^\d+ of 4/)
   await expect(strip.locator('[data-check-family="placebo"]')).toContainText('Not built')
   // Exit criterion 3: no figure adds families together (6 guards + 3 claims + 4 stress = 13).
   await expect(strip).not.toContainText(/ of 13\b/)
-  await open(page, `${SINGLE}?tab=checks`, 'role=investor;detail=v2')
+  await open(page, `${SINGLE}?tab=checks`, 'role=investor;plan=internal;detail=v2')
   const families = block(page, 'honesty.check_families')
   for (const id of ['excess_after_costs', 'sharpe_above_chance', 'deflated_sharpe', 'costs_x2', 'one_day_late', 'break_even_cost', 'each_sub_period']) await expect(families.locator(`[data-family-check="${id}"]`)).toBeVisible()
   await expect(families.locator('[data-not-requested]')).toContainText('Other seeds agree')
@@ -76,7 +77,7 @@ test('an older bundle keeps every stress check not evaluated, with its reason, n
 })
 
 test('the same Sharpe reads unclear once the trials raise the bar, and the row says why', async ({ page }) => {
-  await open(page, `${SINGLE}?tab=checks`, 'role=investor;detail=v2;checks=trials')
+  await open(page, `${SINGLE}?tab=checks`, 'role=investor;plan=internal;detail=v2;checks=trials')
   const row = page.locator('[data-family-check="sharpe_above_chance"]')
   await expect(row).not.toHaveAttribute('data-check-state', 'holds')
   await expect(row.locator('[data-check-why="hurdle_rose_with_trials"]')).toHaveText(/^The bar rose from 0\.00 to -?\d\.\d\d with 57 trials\.$/)

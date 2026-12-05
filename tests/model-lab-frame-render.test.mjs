@@ -101,3 +101,92 @@ test('FamilyMark puts the hue on the mark only and keeps the name in ink', () =>
   assert.match(unknown, /data-family="ink"/)
   assert.doesNotMatch(unknown, /--fam-/)
 })
+
+/* ---------- Being built, a locked block at full size, the breadcrumb (FOUNDATION) ---------- */
+
+const cssModule = new Proxy({}, { get: (_, key) => (typeof key === 'string' && key !== '__esModule' ? key : undefined) })
+const beingBuilt = load('components/ui/BeingBuilt.tsx', { ...react, '@/lib/utils': { cn }, './BeingBuilt.module.css': cssModule })
+const BeingBuilt = beingBuilt.default
+const MissingValue = ({ reason }) => React.createElement('span', { 'data-missing-value': '' }, reason)
+const BlockFrameModule = load('components/model-lab/frame/BlockFrame.tsx', {
+  ...react, '@/lib/model-lab/frame': frame, '@/components/ui/MissingValue': MissingValue, '@/lib/utils': { cn }, './AvailTag': AvailTag,
+})
+const BlockFrame = BlockFrameModule.default
+const ia = { LAB_TITLE: 'Model Lab', labHref: { home: () => '/lab' } }
+const LabPathModule = load('components/model-lab/LabPath.tsx', { ...react, 'next/link': Link, 'lucide-react': { ChevronRight: () => React.createElement('svg') }, '@/lib/model-lab/ia': ia })
+
+test('BeingBuilt keeps the element at its final size and names the board element it stands in for', () => {
+  const chart = render(BeingBuilt, { size: 'chart', height: 220, label: 'Points ahead', element: 'run.equity', children: 'Each day’s lead over SPY, as one line.' })
+  assert.match(chart, /data-being-built="run\.equity"/)
+  assert.match(chart, /data-board-element="run\.equity"/)
+  assert.match(chart, /data-size="chart"/)
+  assert.match(chart, /style="--being-built-height:220px"/)
+  assert.match(chart, /<h3 class="label">Points ahead<\/h3>/)
+  assert.match(chart, />Being built</)
+  // The ticker pages' use renders as before: no element, no fixed height.
+  const ticker = render(BeingBuilt, { size: 'inline', children: 'Net cash is being added.' })
+  assert.match(ticker, /data-being-built="true"/)
+  assert.doesNotMatch(ticker, /data-board-element|data-fixed-height|style=/)
+  const rail = render(BeingBuilt, { size: 'rail', label: 'Worth comparing', headingLevel: 'h2', children: 'Two runs of one job.' })
+  assert.match(rail, /data-size="rail"/)
+  assert.match(rail, /<h2/)
+})
+
+test('BeingBuiltCell and BeingBuiltHead hold a table column or a per-row chart at its size', () => {
+  const cell = render(beingBuilt.BeingBuiltCell, { subject: 'Runs', width: 208, height: 28, element: 'home.run-strip' })
+  assert.match(cell, /style="width:208px;height:28px"/)
+  assert.match(cell, /data-board-element="home\.run-strip"/)
+  assert.match(cell, /<span class="sr-only">Runs: <\/span><span class="badge" data-being-built-badge="true">Being built<\/span>/)
+  const head = render(beingBuilt.BeingBuiltHead, { children: 'Luck range' })
+  assert.match(head, /<span>Luck range<\/span><span class="badge"/)
+})
+
+test('a locked block is drawn at full size: label, rows without values, one Locked · plan tag, its reason', () => {
+  const secret = 'SECRET-0.88'
+  const html = render(BlockFrame, {
+    title: 'Could it be luck?', state: 'locked', reason: 'Shown on the internal research plan only.', plan: 'internal',
+    structure: { rows: ['Sharpe above chance', 'Deflated Sharpe', 'Fluke chance', 'Other seeds', 'Placebo'] },
+    aside: React.createElement('a', { href: '/x' }, 'Open'),
+    children: React.createElement('span', null, secret),
+  })
+  assert.ok(!html.includes(secret), 'the content of a locked block never renders')
+  assert.doesNotMatch(html, /href="\/x"/, 'no action on a locked block')
+  assert.match(html, /data-block-state="locked"/)
+  // One tag only, as on the board; the plan is named by the reason, never by a second label.
+  assert.equal(html.match(/Locked · plan/g)?.length, 1)
+  assert.match(html, /data-locked-plan="internal"/)
+  assert.doesNotMatch(html, /Internal plan/)
+  assert.equal(html.match(/data-locked-row=""/g)?.length, 5)
+  assert.equal(html.match(/data-locked-slot=""/g)?.length, 5)
+  for (const row of ['Sharpe above chance', 'Placebo']) assert.ok(html.includes(row), row)
+  assert.equal(html.match(/Shown on the internal research plan only\./g)?.length, 1)
+  // No digits anywhere in the locked body: its slots are shapes, never figures.
+  const body = html.slice(html.indexOf('data-locked-body'))
+  assert.doesNotMatch(body.replace(/<[^>]+>/g, ''), /\d/)
+  // Without a known shape: one plain slot at the block's height, never unnamed rows; a chart keeps its height.
+  const plain = render(BlockFrame, { title: 'X', state: 'locked', reason: 'Shown on the Pro plan and above.', plan: 'pro' })
+  assert.equal(plain.match(/data-locked-row=""/g), null)
+  assert.match(plain, /style="height:160px" data-locked-slot-block=""/)
+  assert.match(plain, /Shown on the Pro plan and above\./)
+  assert.match(render(BlockFrame, { title: 'Checks', state: 'locked', structure: { slotHeight: 288 } }), /style="height:288px" data-locked-slot-block=""/)
+  // Without a reason, the plan's name stands in its place.
+  assert.match(render(BlockFrame, { title: 'X', state: 'locked', plan: 'pro' }), /Values shown on the Pro plan\./)
+  assert.match(render(BlockFrame, { title: 'Range', state: 'locked', structure: { chartHeight: 160 } }), /style="height:160px" data-locked-chart=""/)
+})
+
+test('LabPath roots every Lab breadcrumb at "Model Lab"; the eyebrow is plain text', () => {
+  const path = render(LabPathModule.default, { steps: [{ label: 'Recent winners', href: '/lab/theses/t1' }, { label: 'Dec 4 run' }] })
+  assert.match(path, /<nav aria-label="Path"/)
+  assert.match(path, /<a href="\/lab"[^>]*>Model Lab<\/a>/)
+  assert.match(path, /<a href="\/lab\/theses\/t1"[^>]*>Recent winners<\/a>/)
+  assert.match(path, /<span aria-current="page" class="block min-w-0 truncate">Dec 4 run<\/span>/)
+  // Steps are parted by "/", as on every board; no chevron.
+  assert.equal(path.match(/<span aria-hidden="true" class="shrink-0">\/<\/span>/g)?.length, 2)
+  assert.doesNotMatch(path, /<svg/)
+  // A long step ends in an ellipsis: the text itself is a block that truncates, not an inline-flex wrapper.
+  assert.match(path, /<a href="\/lab\/theses\/t1" class="block min-h-6 min-w-0 truncate/)
+  const eyebrow = render(LabPathModule.LabEyebrow, {})
+  assert.equal(eyebrow, '<p class="text-caption text-content-secondary" data-lab-eyebrow="">Model Lab</p>')
+  // Off the home (Models), the eyebrow is the way back to the Lab home.
+  assert.match(render(LabPathModule.LabEyebrow, { href: '/lab' }), /<p class="text-caption text-content-secondary" data-lab-eyebrow=""><a href="\/lab"[^>]*>Model Lab<\/a><\/p>/)
+})

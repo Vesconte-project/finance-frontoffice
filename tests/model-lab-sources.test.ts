@@ -5,6 +5,7 @@ import { CAPABILITY_STATES, UNKNOWN_KIND_REASON, UNKNOWN_STATE_REASON, capabilit
 import { ModelLabError } from '../lib/model-lab/contract'
 import { CAPABILITIES_RICH } from '../lib/model-lab/fixtures/capabilities-rich'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
+import { LOCKED_PLAN_REASONS } from '../lib/model-lab/fixtures/capabilities'
 import { coverage, COVERAGE_NON_US, COVERAGE_SYMBOLS } from '../lib/model-lab/fixtures/coverage'
 import { HEAVY_THESES, decodeRunCursor, encodeRunCursor } from '../lib/model-lab/fixtures/run-index'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld, parseFixtureState, type FixtureState } from '../lib/model-lab/fixtures/source'
@@ -51,7 +52,9 @@ test('both backend exports parse: the served payload and the layout example', ()
   assert.ok(rich.exampleNote)
   assert.ok((rich.features.catalogue?.length ?? 0) >= 55)
   assert.equal(rich.jobs.find((j) => j.id === 'rank')?.availability.state, 'available')
-  assert.equal(rich.resultBlocks.find((b) => b.id === 'honesty.checks')?.availability.state, 'locked_plan')
+  // ENG-352 (finance-backend de9d824): the example's Pro viewer sees the checks; only the luck block stays locked.
+  assert.equal(rich.resultBlocks.find((b) => b.id === 'honesty.checks')?.availability.state, 'available')
+  assert.equal(rich.resultBlocks.find((b) => b.id === 'honesty.chance_line')?.availability.state, 'locked_plan')
   assert.deepEqual(rich.sections.find((s) => s.id === 'target')?.settings.find((s) => s.id === 'classes')?.options?.map((o) => o.id), [2, 3])
 })
 
@@ -65,7 +68,7 @@ test('every served state reads through the one tag function, with its reason', (
     assert.equal(tag.upgrade, false)
     if (a.state !== 'available') assert.ok(tag.reason, 'a tag never appears alone')
   }
-  const locked = served.resultBlocks.find((b) => b.id === 'honesty.checks')!.availability
+  const locked = served.resultBlocks.find((b) => b.id === 'honesty.chance_line')!.availability
   assert.equal(capabilityTag(locked, { plan: 'pro' }).tag, 'Locked · plan')
   assert.equal(capabilityTag(served.jobs.find((j) => j.id === 'rating')!.availability, { plan: 'pro' }).tag, 'Needs data')
   assert.equal(capabilityTag(served.universes.find((u) => u.kind === 'platform')!.availability, { plan: 'pro' }).tag, 'Needs a decision')
@@ -150,7 +153,16 @@ test('a served when holds as the quote decides, pseudo-settings included', () =>
 test('the fixture serves the payload per viewer, like the platform', async () => {
   const pro = await new FixtureSource(DEFAULT_FIXTURE_STATE).capabilities()
   assert.equal(pro.viewer.plan, 'pro')
-  assert.equal(pro.resultBlocks.find((b) => b.id === 'honesty.checks')?.availability.state, 'locked_plan')
+  // ENG-352 (finance-backend de9d824, `MINIMUM_PLAN`): Pro sees the checks; the luck block stays internal.
+  assert.equal(pro.resultBlocks.find((b) => b.id === 'honesty.checks')?.availability.state, 'available')
+  assert.deepEqual(pro.resultBlocks.find((b) => b.id === 'honesty.chance_line')?.availability, { state: 'locked_plan', reason: LOCKED_PLAN_REASONS.internal, served: 'locked_plan' })
+  const free = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, plan: 'free' }).capabilities()
+  for (const id of ['honesty.checks', 'honesty.envelope', 'honesty.intervals', 'honesty.check_families', 'honesty.set_results']) {
+    assert.deepEqual(free.resultBlocks.find((b) => b.id === id)?.availability, { state: 'locked_plan', reason: 'Shown on the Pro plan and above.', served: 'locked_plan' }, id)
+  }
+  assert.deepEqual(free.resultBlocks.find((b) => b.id === 'honesty.chance_line')?.availability, { state: 'locked_plan', reason: 'Shown on the internal research plan only.', served: 'locked_plan' })
+  const internal = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, plan: 'internal' }).capabilities()
+  assert.ok(internal.resultBlocks.filter((b) => b.id.startsWith('honesty.')).every((b) => b.availability.state !== 'locked_plan'))
   assert.equal(pro.resultBlocks.find((b) => b.id === 'outcome.headline')?.availability.state, 'available')
   // BE-5 (finance-backend 159301e): the rule kinds are served available; whole platform still needs a decision.
   assert.deepEqual(pro.universes.filter((u) => u.availability.state === 'available').map((u) => u.kind), ['one', 'list', 'watchlist', 'sector', 'etf', 'country'])

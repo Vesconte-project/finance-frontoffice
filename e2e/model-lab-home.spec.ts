@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { fixtureId } from '../lib/model-lab/fixtures/random'
 
 /*
  * The Model Lab home unit on its synthetic fixtures: the Lab frame, /lab and
@@ -23,10 +24,22 @@ test.beforeEach(async ({ page }) => {
 })
 
 test.describe('the Lab frame', () => {
-  test('no Lab bar: one quiet line of places; the title row holds the allowance and New thesis', async ({ page }) => {
+  test('no Lab bar and no row of places: the eyebrow, then the title row with the allowance and New thesis', async ({ page }) => {
     await page.goto('/lab')
-    // The built places of the round-3 HomeMap (Runs, Feature Lab); New thesis is the title action here; no Alerts item (a site place) (FV-29).
-    await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Lab home', 'Runs', 'Feature Lab', 'Models'])
+    // Round-3 HomeMap "1.3" (FV-32): no Lab-wide tab row; "Model Lab" is the eyebrow above the title (FV-29: no bar).
+    await expect(page.getByRole('navigation', { name: 'Model Lab' })).toHaveCount(0)
+    await expect(page.locator('main nav').filter({ hasText: 'Lab home' })).toHaveCount(0)
+    await expect(page.locator('[data-lab-eyebrow]')).toHaveText('Model Lab')
+    // Every Lab place is reached from where the boards link it: the home links to Runs, New thesis, the Feature Lab (HomeMap) and Models.
+    for (const href of ['/lab/runs', '/lab/new', '/lab/features', '/lab/models']) await expect(page.locator(`main a[href^="${href}"]`).first()).toBeVisible()
+    await page.locator('[data-feature-lab-link]').click()
+    await expect(page).toHaveURL(/\/lab\/features$/)
+    await expect(page.getByRole('heading', { name: 'Feature Lab', level: 1 })).toBeVisible()
+    // Models, whose board opens with the eyebrow, leads back to the home through it.
+    await page.goto('/lab/models')
+    await page.locator('[data-lab-eyebrow]').getByRole('link', { name: 'Model Lab' }).click()
+    await expect(page).toHaveURL(/\/lab$/)
+    await expect(page.locator('[data-review-link]')).toHaveCount(0)
     const title = page.locator('[data-lab-home-title]')
     await expect(title.getByRole('heading', { name: 'Your theses', level: 1 })).toBeVisible()
     await expect(title.locator('[data-allowance="meter"]').getByRole('img', { name: /^Allowance: [\d.]+ of 100 coins left, renews [A-Z][a-z]{2} \d{1,2}/ })).toBeVisible()
@@ -85,12 +98,16 @@ test.describe('the Lab frame', () => {
     await expect(free.getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/pricing')
   })
 
-  test('an admin reads a budget and a tab row with Review', async ({ page }) => {
+  test('an admin reads a budget and finds Review on the Lab home', async ({ page }) => {
     await preview(page, 'role=admin', 'lab')
     await page.goto('/lab')
     await expect(page.locator('[data-allowance="meter"]:visible').getByRole('img', { name: /^Budget: / })).toBeVisible()
-    // ADMIN_REVIEW_SERVED since F5.1: Review joins the places for an admin.
-    await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Lab home', 'Runs', 'Feature Lab', 'Models', 'Review'])
+    // ADMIN_REVIEW_SERVED since F5.1: with no row of places (FV-32), Review is a link in the home's title row.
+    const review = page.locator('[data-lab-home-title]').getByRole('link', { name: 'Review' })
+    await expect(review).toHaveAttribute('href', '/lab/review')
+    await review.click()
+    await expect(page.getByRole('heading', { name: 'Review', level: 1 })).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Path' }).getByRole('link', { name: 'Model Lab' })).toHaveAttribute('href', '/lab')
   })
 })
 
@@ -196,9 +213,32 @@ test.describe('the home', () => {
     expect(theses).toBeLessThan(recent)
     expect(recent).toBeLessThan(kept)
     expect(await overflow(page)).toBeLessThanOrEqual(0)
-    const main = await page.locator('[data-past-data-note]').boundingBox()
-    expect(main!.y).toBeLessThanOrEqual(1700)
+    // The budget is for four theses, whatever earlier specs added to the shared fixture world (the
+    // flow spec adds one): rows past the fourth are taken off, a missing fourth is added at the
+    // tallest row's height. A new job group's heading stays counted, so this only ever errs strict.
+    const rows = await page.locator('[data-thesis-row]').evaluateAll((all) => all.filter((r) => r.checkVisibility()).map((r) => r.getBoundingClientRect().height))
+    expect(rows.length).toBeGreaterThanOrEqual(3)
+    const extra = rows.length >= 4 ? rows.slice(4).reduce((sum, h) => sum + h, 0) : -(4 - rows.length) * Math.max(...rows)
+    const note = await page.locator('[data-past-data-note]').boundingBox()
+    expect(note!.y - extra, `${rows.length} theses`).toBeLessThanOrEqual(1700)
   })
+})
+
+test('every Lab page opens 16–56 px below the site header, at 1440 and 390 px (round-3 boards: about 32–48 px)', async ({ page }) => {
+  const pages = ['/lab', '/lab/models', '/lab/runs', '/lab/new', '/lab/features', `/lab/runs/${fixtureId('test:one-2')}`]
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    for (const path of pages) {
+      await page.goto(path)
+      const first = page.locator('main').locator('[data-lab-eyebrow], nav[aria-label="Path"]').first()
+      await expect(first).toBeVisible()
+      const header = await page.getByRole('banner').first().boundingBox()
+      const top = (await first.boundingBox())!.y
+      const gap = top - (header!.y + header!.height)
+      expect(gap, `${path} at ${width}`).toBeGreaterThanOrEqual(16)
+      expect(gap, `${path} at ${width}`).toBeLessThanOrEqual(56)
+    }
+  }
 })
 
 test.describe('review', () => {
