@@ -931,6 +931,15 @@ export const STATE_COPY = {
     primary: 'Clear filters',
     where: '/lab: the list, when the search, checks or status filter leaves nothing',
   },
+  'lab.home.compare.none': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No two runs yet',
+    description: 'Run a thesis twice to compare its runs.',
+    primary: 'Open runs',
+    where: '/lab: Worth comparing, when no thesis has two finished single runs in the reads',
+  },
   'lab.home.alerts.failed': {
     status: 'error',
     surface: 'inline',

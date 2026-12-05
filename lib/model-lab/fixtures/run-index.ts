@@ -65,6 +65,8 @@ const DAY = 86_400_000
 /** The round-3 price table (`shared.PRICES`): a fixed part plus each variant's model. */
 const MODELS = [['logit', 0.4], ['gbm', 0.48], ['forest', 1.13]] as const
 const SET_SIZES = [4, 6, 8, 12] as const
+/** The label horizons the round-3 Runs board shows (5, 10, 20 and 60 trading days). */
+const HORIZONS = [10, 10, 20, 20, 5, 60] as const
 
 /** Noon UTC of `now`'s day: the rows stay put through the day. */
 const anchor = (now: number) => Math.floor(now / DAY) * DAY + 12 * 3_600_000
@@ -83,7 +85,7 @@ function heavyRows(now: number): RawRunItem[] {
       const ageDays = (start - at) / DAY
       const status = ageDays > 90 ? 'expired' : i > 0 && roll < 0.05 ? 'failed' : i > 0 && roll < 0.08 ? 'cancelled' : 'completed'
       const variants = r() < 0.6 ? 1 : SET_SIZES[Math.floor(r() * SET_SIZES.length)]
-      const [, price] = MODELS[Math.floor(r() * MODELS.length)]
+      const [model, price] = MODELS[Math.floor(r() * MODELS.length)]
       // The kept runs are the newest completed ones.
       const kept = keptLeft > 0 && status === 'completed'
       if (kept) keptLeft--
@@ -92,9 +94,12 @@ function heavyRows(now: number): RawRunItem[] {
       const fall = round(-(8 + 18 * r()), 1)
       const settled = status === 'completed' || status === 'expired'
       const reason = variants !== 1 ? 'test_is_a_set' : settled ? null : 'not_completed'
+      // BE-38: points ahead = return − benchmark from the same record; the index never has their range.
       const numbers = reason
-        ? { return_after_costs: null, benchmark_return: null, worst_fall: null, unavailable: { return_after_costs: reason, benchmark_return: reason, worst_fall: reason } }
-        : { return_after_costs: ret, benchmark_return: bench, worst_fall: fall, unavailable: {} }
+        ? { return_after_costs: null, benchmark_return: null, worst_fall: null, excess_points: null, excess_points_interval_90: null, unavailable: { return_after_costs: reason, benchmark_return: reason, worst_fall: reason, excess_points: reason, excess_points_interval_90: reason } }
+        : { return_after_costs: ret, benchmark_return: bench, worst_fall: fall, excess_points: round(ret - bench, 1), excess_points_interval_90: null, unavailable: { excess_points_interval_90: 'not_in_durable_record' } }
+      // Its own seed, so adding the horizon leaves every earlier draw (and so every row) as it was.
+      const horizon = HORIZONS[hash(`heavy-horizon:${thesis.title}:${i}`) % HORIZONS.length]
       const name = `heavy:${thesis.title}:${i}`
       out.push({
         test_id: fixtureId(name),
@@ -112,6 +117,8 @@ function heavyRows(now: number): RawRunItem[] {
         kept,
         cost: round(0.6 + variants * price, 2),
         numbers,
+        models: [model],
+        horizons: [horizon],
         unavailable: status === 'expired' ? { finished_at: 'job_purged' } : {},
       })
       at -= (1 + Math.floor(r() * 4)) * DAY + Math.floor(r() * 6) * 3_600_000

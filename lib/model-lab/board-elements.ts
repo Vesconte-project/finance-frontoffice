@@ -38,8 +38,8 @@ export type BoardElement = Readonly<{
   board: string
   /** `content`: fixed words and marks that need no data, so never a "Being built" placeholder. */
   drawn?: 'content'
-  /** Drawn once in each row of this kind (`thesis`: once in each thesis row); absent: at least once on the page. */
-  each?: 'thesis'
+  /** Drawn once in each row of this kind (`thesis`: each thesis row; `run`: each run row of a runs table); absent: at least once on the page. */
+  each?: 'thesis' | 'run'
   /**
    * Every width, explicitly: its size there, or why that width's board leaves it out. No
    * element can vanish at a width by omission; the tablet width has no board, so an element
@@ -48,10 +48,11 @@ export type BoardElement = Readonly<{
   at: Readonly<Record<BoardViewport, BoardSize | BoardAbsence>>
 }>
 
-export const BOARD_PAGES = ['home'] as const
+export const BOARD_PAGES = ['home', 'runs'] as const
 export type BoardPage = (typeof BOARD_PAGES)[number]
 
 const NOT_ON_HOME_PHONE = 'HomePhone: one column of theses, recent runs and kept models, without it'
+const NOT_ON_RUNS_PHONE = 'Runs: no phone board; a phone keeps date, run, value, kept and Open (FV-35 length)'
 
 export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>> = {
   home: [
@@ -74,8 +75,65 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
       at: { desktop: { width: 320, height: 330 }, tablet: { height: 330 }, phone: { absent: NOT_ON_HOME_PHONE } },
     },
     {
+      // The group's axis over the strip column: the measure's name and its ticks (Home 220 × 36; HomePhone the column's width).
+      id: 'home.strip-axis', name: 'Strip axis', board: '1.1 · Lab home',
+      at: { desktop: { width: 208, height: 34 }, tablet: { width: 208, height: 34 }, phone: { width: 150, height: 34 } },
+    },
+    {
+      // The coins block and New thesis atop the rail (Home); full width under the counts on a phone (HomePhone).
+      id: 'home.coins', name: 'Coins and New thesis', board: '1.1 · Lab home',
+      at: { desktop: { width: 320, height: 56 }, tablet: { width: 320, height: 56 }, phone: { width: 340, height: 56 } },
+    },
+    {
+      // Heights follow the account's models and runs; the board's width is the rail's.
+      id: 'home.kept-models', name: 'Kept models', board: '1.1 · Lab home',
+      at: { desktop: { width: 320 }, tablet: { width: 320 }, phone: { width: 340 } },
+    },
+    {
+      id: 'home.recent-runs', name: 'Recent runs by job', board: '1.1 · Lab home',
+      at: { desktop: { width: 320 }, tablet: { width: 320 }, phone: { width: 340 } },
+    },
+    {
       id: 'home.start-by-job', name: 'Start by job', board: '1.1 · Lab home',
       at: { desktop: { width: 1100, height: 150 }, tablet: { width: 700, height: 150 }, phone: { absent: NOT_ON_HOME_PHONE } },
+    },
+  ],
+  runs: [
+    {
+      id: 'runs.stats', name: 'Runs, theses and kept counts', board: '2 · Runs',
+      at: { desktop: { width: 240, height: 20 }, tablet: { width: 240, height: 20 }, phone: { width: 240, height: 20 } },
+    },
+    {
+      id: 'runs.price-stamp', name: 'Price stamp', board: '2 · Runs',
+      at: { desktop: { width: 176, height: 24 }, tablet: { width: 176, height: 24 }, phone: { width: 176, height: 24 } },
+    },
+    {
+      id: 'runs.jobs-not-open', name: 'Jobs not open', board: '2 · Runs',
+      at: { desktop: { width: 110, height: 30 }, tablet: { width: 110, height: 30 }, phone: { absent: NOT_ON_RUNS_PHONE } },
+    },
+    {
+      id: 'runs.group-by', name: 'Group by', board: '2 · Runs',
+      at: { desktop: { width: 180, height: 36 }, tablet: { width: 180, height: 36 }, phone: { width: 180, height: 36 } },
+    },
+    {
+      id: 'runs.axis', name: 'Strip axis', board: '2 · Runs',
+      at: { desktop: { width: 130, height: 20 }, tablet: { width: 130, height: 20 }, phone: { absent: NOT_ON_RUNS_PHONE } },
+    },
+    {
+      id: 'runs.measure', name: 'Points ahead column', board: '2 · Runs',
+      at: { desktop: { width: 150, height: 16 }, tablet: { width: 150, height: 16 }, phone: { width: 80, height: 16 } },
+    },
+    {
+      id: 'runs.strip', name: 'Run strip', board: '2 · Runs', each: 'run',
+      at: { desktop: { width: 130, height: 20 }, tablet: { width: 130, height: 20 }, phone: { absent: NOT_ON_RUNS_PHONE } },
+    },
+    {
+      id: 'runs.model', name: 'Model', board: '2 · Runs', each: 'run',
+      at: { desktop: { width: 36, height: 16 }, tablet: { width: 36, height: 16 }, phone: { absent: NOT_ON_RUNS_PHONE } },
+    },
+    {
+      id: 'runs.horizon', name: 'Horizon', board: '2 · Runs', each: 'run',
+      at: { desktop: { width: 90, height: 16 }, tablet: { width: 90, height: 16 }, phone: { absent: NOT_ON_RUNS_PHONE } },
     },
   ],
 }
@@ -107,6 +165,8 @@ export type FoundElement = Readonly<{
   height: number
   /** The row it sits in (`data-thesis-row`), or null outside any row. */
   row: string | null
+  /** The run row it sits in (`data-run-row`), or null; absent where no runs table is checked. */
+  runRow?: string | null
 }>
 
 export type BoardAudit = Readonly<{
@@ -165,8 +225,9 @@ export function auditBoardElements(
     if (element.each) {
       const ids = rows[element.each]
       if (ids === undefined) throw new Error(`${element.id} is drawn once per ${element.each}; pass rows.${element.each}`)
-      const off = ids.filter((row) => nodes.filter((n) => n.row === row).length !== 1)
-      const stray = nodes.filter((n) => n.row === null || !ids.includes(n.row)).length
+      const rowOf = (n: FoundElement) => (element.each === 'run' ? n.runRow ?? null : n.row)
+      const off = ids.filter((row) => nodes.filter((n) => rowOf(n) === row).length !== 1)
+      const stray = nodes.filter((n) => rowOf(n) === null || !ids.includes(rowOf(n) as string)).length
       if (off.length || stray) {
         missing.push(element.id)
         notes.push(`${element.id}: not once in ${off.length} of ${ids.length} rows${stray ? `, ${stray} outside a row` : ''}`)

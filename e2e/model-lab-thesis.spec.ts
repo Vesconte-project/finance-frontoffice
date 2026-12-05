@@ -33,7 +33,11 @@ async function preview(page: Page, state: string, depth = 'advanced') {
 
 async function openThesis(page: Page, name: RegExp) {
   await page.goto('/lab')
-  await page.getByRole('region', { name: 'Theses', exact: true }).getByRole('link', { name }).first().click()
+  const link = page.getByRole('region', { name: 'Theses', exact: true }).getByRole('link', { name }).first()
+  // On a phone each job is a fold (HomePhone), only the first open, and later jobs and theses fold
+  // behind "N more": open them all, as a reader would to reach the thesis.
+  await page.locator('[data-home-theses] details').evaluateAll((all) => all.forEach((d) => ((d as HTMLDetailsElement).open = true)))
+  await link.click()
   await expect(page.getByRole('navigation', { name: 'Path' })).toBeVisible()
 }
 
@@ -70,12 +74,13 @@ test('a thesis is the group page of its job: its job and mark, its runs from the
   await expect(page.locator('[data-thesis-job="beat"]')).toContainText('Beat a benchmark')
   const runs = page.locator('[data-thesis-runs="index"]')
   await expect(runs.getByRole('heading', { name: 'Runs', level: 2 })).toBeVisible()
-  await expect(runs.locator('[data-run-row]')).toHaveCount(2)
+  // The set, and three single runs (two of them for the home's Worth comparing).
+  await expect(runs.locator('[data-run-row]')).toHaveCount(4)
   await expect(runs.getByRole('link', { name: /^Open set of 27 variants/ })).toHaveAttribute('href', /^\/lab\/runs\/[0-9a-f-]{36}$/)
   // A set has one result per variant: its numbers are the dashed mark with that reason.
   await expect(runs.locator('[data-missing-value][data-reason="Per variant"]').first()).toBeAttached()
   // Two runs of the one job, compared through today's compare page.
-  for (const box of await runs.getByRole('checkbox').all()) await box.check()
+  for (const box of (await runs.getByRole('checkbox').all()).slice(0, 2)) await box.check()
   await expect(page.locator('[data-compare-link]')).toHaveAttribute('href', /^\/lab\/compare\?runs=[0-9a-f-]{36}%2C[0-9a-f-]{36}$/)
   // A thesis whose sentence derives no job lists its runs from the thesis, as before.
   await openThesis(page, /Quiet, low-volatility/)
