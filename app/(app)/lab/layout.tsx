@@ -6,11 +6,11 @@ import { labContext } from '@/lib/model-lab/context'
 export const dynamic = 'force-dynamic'
 
 /**
- * The Lab frame: the container, the tab row when there is a choice of collections
- * (admins: Theses · Review), and the preview states. There is no Lab bar (FV-29):
- * New thesis and the allowance sit in the home's title row, and the detail switch
- * in the header of each block it changes. A viewer that cannot be read shows
- * `LabFrameFailure`.
+ * The Lab frame: the container, the Lab's places in one quiet line (Lab home · Runs ·
+ * New thesis · Feature Lab · Models; Review for admins; `LabNav`), and the preview states.
+ * There is no Lab bar (FV-29): the allowance sits in the home's title row, and a control
+ * sits in the header of the block it changes. Each page draws itself in `PageFrame`
+ * (components/model-lab/frame). A viewer that cannot be read shows `LabFrameFailure`.
  */
 export default async function LabLayout({ children }: { children: React.ReactNode }) {
   let context
