@@ -1,11 +1,10 @@
 import Link from 'next/link'
 import BeingBuilt, { BeingBuiltCell } from '@/components/ui/BeingBuilt'
 import MissingValue from '@/components/ui/MissingValue'
-import { NOT_SERVED, type RunIndexItem } from '@/lib/model-lab/run-index'
+import type { RunIndexItem } from '@/lib/model-lab/run-index'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { labHref } from '@/lib/model-lab/ia'
-import { pointsText, signTone } from '@/lib/model-lab/results-view'
-import { reasonText, reasonWord } from '@/lib/model-lab/results'
+import { pointsCell, pointsText, signTone } from '@/lib/model-lab/results-view'
 import { formatDay } from '@/lib/format-date'
 import { cn } from '@/lib/utils'
 import { KeptRing, toneClass } from './marks'
@@ -45,7 +44,7 @@ export default function RunRail({ items, currentId, jobName, thesisId, basePath 
         {shown.map((item) => {
           const current = item.testId === currentId
           const day = formatDay(item.at) ?? item.at.slice(0, 10)
-          const points = item.numbers.excessPoints
+          const points = pointsCell(item)
           return (
             <li key={item.testId}>
               <Link
@@ -60,12 +59,12 @@ export default function RunRail({ items, currentId, jobName, thesisId, basePath 
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="flex items-baseline justify-between gap-1.5">
                     <span className={cn('text-body-sm text-content-primary', current && 'font-medium')}>{day}</span>
-                    {points === null && item.numbers.unavailable.excessPoints === NOT_SERVED ? (
+                    {points.kind === 'being-built' ? (
                       <BeingBuiltCell subject="Points ahead" width={84} height={18} className="shrink-0" />
-                    ) : points === null ? (
-                      <MissingValue variant="mark" reason={reasonWord(item.numbers.unavailable.excessPoints)} detail={reasonText(item.numbers.unavailable.excessPoints)} subject="Points ahead" />
+                    ) : points.kind === 'missing' ? (
+                      <MissingValue variant="mark" reason={points.word} detail={points.detail} subject="Points ahead" />
                     ) : (
-                      <span className={cn('font-mono text-[12px] tabular-nums', toneClass(signTone(points)))} data-rail-points="">{pointsText(points)}</span>
+                      <span className={cn('font-mono text-[12px] tabular-nums', toneClass(signTone(points.value)))} data-rail-points="">{pointsText(points.value)}</span>
                     )}
                   </span>
                   <span className="flex items-center justify-between gap-1.5 text-caption text-content-secondary">

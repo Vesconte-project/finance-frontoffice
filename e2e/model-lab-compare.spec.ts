@@ -72,6 +72,11 @@ test('two runs of one job: What changed first, then the facts, then A − B with
   // The picker stays in the rail: this thesis's runs of this job, each with its "as B" link (the board's Change).
   await expect(page.locator('[data-run-picker]')).toContainText('Same thesis, same job · Beat a benchmark')
   await expect(page.locator('[data-run-picker]').getByRole('link', { name: /as B$/ }).first()).toBeAttached()
+  // A set row has no single points figure: it says why in the reason's own words, as the run rail does (never "Not recorded").
+  const setRow = page.locator('[data-run-picker] [data-picker-run]', { hasText: /Set of \d+/ }).first()
+  await expect(setRow.locator('[data-picker-points]')).toHaveAttribute('data-picker-points', 'missing')
+  await expect(setRow.locator('[data-picker-points]')).toContainText('Not calculated')
+  await expect(page.locator('[data-run-picker]')).not.toContainText('Not recorded')
   // Overview: what changed first, then B ahead of A beside the gap each year, then the shared chart.
   const top = async (selector: string) => (await page.locator(selector).first().boundingBox())!.y
   const order = [await top('[data-what-changed]'), await top('[data-b-ahead]'), await top('[data-overlay]')]

@@ -11,8 +11,9 @@ import { servedSignalBlock, signalTestId } from '../lib/model-lab/fixtures/signa
 import { asWritten, auditRan, periodDaysWhy, auditReasonWords, auditScales, decisionWords, lastSession, scaleKey, timingGroups, trackPlaces } from '../lib/model-lab/why-data'
 import { foldTable, importanceRanges } from '../lib/model-lab/fixtures/detail'
 import { guardThreshold, guardValue } from '../lib/model-lab/guards'
-import { bAhead, costBar, fallText, headlineBars, holdUpLines, luckLines, percentText, pointsBySetting, pointsText, settingGrid, stressBars, symmetricScale, tally, worstFall } from '../lib/model-lab/results-view'
+import { bAhead, costBar, fallText, pointsCell, headlineBars, holdUpLines, luckLines, percentText, pointsBySetting, pointsText, settingGrid, stressBars, symmetricScale, tally, worstFall } from '../lib/model-lab/results-view'
 import { NOT_SERVED, parseRunIndex } from '../lib/model-lab/run-index'
+import { readRepoFile } from './copy-scan'
 import { parseComparison } from '../lib/model-lab/compare'
 
 /*
@@ -1494,6 +1495,26 @@ test('the run rail reads points ahead from the run index (BE-38), never from per
   assert.deepEqual([older.numbers.excessPoints, older.numbers.unavailable.excessPoints], [null, NOT_SERVED])
   const withheld = page([item({ numbers: { return_after_costs: null, benchmark_return: null, worst_fall: null, excess_points: null, unavailable: { return_after_costs: 'test_is_a_set', benchmark_return: 'test_is_a_set', worst_fall: 'test_is_a_set', excess_points: 'test_is_a_set' } } })]).items[0]
   assert.deepEqual([withheld.numbers.excessPoints, withheld.numbers.unavailable.excessPoints], [null, 'test_is_a_set'])
+})
+
+test('the rail and the compare picker draw a run index row\'s points ahead by its reason, never "Not recorded" for every null', () => {
+  const row = (numbers: Record<string, unknown>) => parseRunIndex({ job: 'beat', next_cursor: null, counts: { total: 1, by_job: { beat: 1 }, job_not_recorded: 0 }, items: [{
+    test_id: 't1', run_id: 'j1', thesis_id: 'th1', thesis_title: 'A thesis', statement: 'A sentence', job: 'beat',
+    universe: { kind: 'list', count: 8 }, at: '2026-12-03T10:00:00+00:00', finished_at: null, status: 'completed', failure_code: null,
+    variants: 27, kept: true, cost: 6.36, unavailable: {}, numbers,
+  }] }).items[0]
+  assert.deepEqual(pointsCell(row({ return_after_costs: 35.7, benchmark_return: 24, worst_fall: -18.8, excess_points: 11.7, unavailable: {} })), { kind: 'value', value: 11.7 })
+  // A set has no single figure: its served reason, in its own words.
+  const set = pointsCell(row({ return_after_costs: null, benchmark_return: null, worst_fall: null, excess_points: null, unavailable: { return_after_costs: 'test_is_a_set', benchmark_return: 'test_is_a_set', worst_fall: 'test_is_a_set', excess_points: 'test_is_a_set' } }))
+  assert.deepEqual(set, { kind: 'missing', word: 'Not calculated', detail: 'This run was a set of variants; none is picked here.' })
+  // A backend before BE-38 sends no field: "Being built", not a reason it never gave.
+  assert.deepEqual(pointsCell(row({ return_after_costs: 35.7, benchmark_return: 24, worst_fall: -18.8, unavailable: {} })), { kind: 'being-built' })
+  // Both surfaces draw from this one rule; neither hard-codes a reason word.
+  for (const file of ['components/model-lab/results/CompareBlocks.tsx', 'components/model-lab/results/RunRail.tsx']) {
+    const src = readRepoFile(file)
+    assert.match(src, /pointsCell\(item\)/, file)
+    assert.doesNotMatch(src, /Not recorded/, file)
+  }
 })
 
 test('Compare reads the served A − B and draws B ahead of A with its sign and range turned', () => {

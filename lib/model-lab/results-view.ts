@@ -1,6 +1,7 @@
 import type { CheckFamilies, FamilyCheck, FamilyCheckId, ParamValue, ResultDimension, StressBlock, TestResults, Variant, VariantDetail } from './contract'
 import { formatParam, paramById } from './params'
-import { reasonWord } from './results'
+import { reasonText, reasonWord } from './results'
+import { NOT_SERVED, type RunIndexItem } from './run-index'
 
 /*
  * What the round-3 result boards read (RunReport, RunReport-Checks, RunSet, Compare), as plain
@@ -301,4 +302,18 @@ export function pointsBySetting(results: Pick<TestResults, 'dimensions' | 'varia
  */
 export function bAhead(point: number | null, interval: readonly [number, number] | null): Readonly<{ point: number | null; interval: readonly [number, number] | null }> {
   return { point: point === null ? null : -point || 0, interval: interval ? [-interval[1] || 0, -interval[0] || 0] : null }
+}
+
+/**
+ * A run-index row's points ahead as a cell draws it: the number; "Being built" when the backend
+ * does not serve the field yet (`not_served`); otherwise the served reason in its own words
+ * (a set of variants has no single figure). One rule for the run rail and the compare picker.
+ */
+export type PointsCell = Readonly<{ kind: 'value'; value: number } | { kind: 'being-built' } | { kind: 'missing'; word: string; detail: string }>
+export function pointsCell(item: Pick<RunIndexItem, 'numbers'>): PointsCell {
+  const p = item.numbers.excessPoints
+  if (p !== null) return { kind: 'value', value: p }
+  const reason = item.numbers.unavailable.excessPoints
+  if (reason === NOT_SERVED) return { kind: 'being-built' }
+  return { kind: 'missing', word: reasonWord(reason), detail: reasonText(reason) }
 }

@@ -7,7 +7,7 @@ import type { DifferenceYear, PairedDifference, Variant, VariantDetail } from '@
 import type { RunIndexItem } from '@/lib/model-lab/run-index'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { formatDay } from '@/lib/format-date'
-import { bAhead, pointsText, signTone, symmetricScale } from '@/lib/model-lab/results-view'
+import { bAhead, pointsCell, pointsText, signTone, symmetricScale } from '@/lib/model-lab/results-view'
 import { cn } from '@/lib/utils'
 import { GlyphMark, toneClass } from './marks'
 
@@ -172,7 +172,7 @@ export function PickTwo({ items, jobName, aId, bId, hrefA, hrefB, children }: {
       ) : (
         <ul className="mt-3 divide-y divide-[var(--line)]" aria-label="Runs">
           {items.map((item) => {
-            const p = item.numbers.excessPoints
+            const p = pointsCell(item)
             const isA = item.testId === aId
             const isB = item.testId === bId
             return (
@@ -181,8 +181,8 @@ export function PickTwo({ items, jobName, aId, bId, hrefA, hrefB, children }: {
                 <Link href={hrefB(item.testId)} aria-label={`Use ${formatDay(item.at) ?? 'this run'} as B`} aria-current={isB ? 'true' : undefined} className="inline-flex h-6 w-6 items-center justify-center"><SideBadge tag="B" active={isB} /></Link>
                 <span className="min-w-0 flex-1 truncate text-content-primary">{formatDay(item.at) ?? item.at.slice(0, 10)}</span>
                 <span className="text-caption text-content-secondary">{item.variants > 1 ? `Set of ${item.variants}` : 'Single'}</span>
-                <span className={cn('shrink-0 text-right font-mono text-[12px] tabular-nums', toneClass(signTone(p ?? null)))}>
-                  {p === undefined ? <BeingBuiltCell subject="Points ahead" width={56} height={18} /> : p === null ? <MissingValue reason="Not recorded" subject="Points ahead" /> : pointsText(p).replace(' pts', '')}
+                <span className={cn('shrink-0 text-right font-mono text-[12px] tabular-nums', toneClass(signTone(p.kind === 'value' ? p.value : null)))} data-picker-points={p.kind}>
+                  {p.kind === 'being-built' ? <BeingBuiltCell subject="Points ahead" width={56} height={18} /> : p.kind === 'missing' ? <MissingValue variant="mark" reason={p.word} detail={p.detail} subject="Points ahead" /> : pointsText(p.value).replace(' pts', '')}
                 </span>
               </li>
             )
