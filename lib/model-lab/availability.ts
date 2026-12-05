@@ -48,6 +48,9 @@ const BY_STATE: Readonly<Record<string, AvailabilityTag>> = {
   needs_decision: 'Needs a decision',
   locked_plan: 'Locked · plan',
   internal_plan_required: 'Locked · plan',
+  // finance-backend `model_lab_plan_gate.reason()` once `PLAN_REASONS_ENABLED` is on.
+  pro_plan_required: 'Locked · plan',
+  premium_plan_required: 'Locked · plan',
   locked: 'Locked · plan',
 }
 

@@ -273,7 +273,7 @@ export function probeBlock(id: string, data: BlockData): Probe | null {
 /** Reasons that mean the block does not apply to this run: never a failure, never a pass (N-decisions §8). */
 export const NOT_APPLICABLE_REASONS: ReadonlySet<string> = new Set(['benchmark_is_cash', 'benchmark_is_hypothesis', 'no_market_context', 'model_has_no_seed', 'test_is_a_set', 'holdout_not_offered'])
 /** Reasons that mean the plan does not see the block (decision 5): drawn "Locked · plan", never its content. */
-export const LOCKED_REASONS: ReadonlySet<string> = new Set(['internal_plan_required', 'locked_plan'])
+export const LOCKED_REASONS: ReadonlySet<string> = new Set(['internal_plan_required', 'pro_plan_required', 'premium_plan_required', 'locked_plan'])
 
 export type ResolvedBlock = ReportBlock &
   Readonly<{

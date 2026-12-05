@@ -856,10 +856,15 @@ test('fixture checks and stress satisfy the same check as the platform; trials r
 test('a fixture keep is judged on the guards, recorded once, and becomes the standing', async () => {
   resetFixtureWorld()
   const id = (await new FixtureSource().getThesis(specId('cheap'))).tests[0].id
-  const refused = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, detail: 'v1' }).keepVariant(id, 'v001')
+  // Keeping stays on the internal plan (finance-backend `MINIMUM_PLAN.keep`): Free and Pro are refused with main's word.
+  for (const plan of ['free', 'pro'] as const) {
+    const gated = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, plan, detail: 'v2' }).keepVariant(id, 'v001')
+    assert.deepEqual(gated, { outcome: 'refused', reason: 'internal_plan_required', guards: [] })
+  }
+  const refused = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, plan: 'internal', detail: 'v1' }).keepVariant(id, 'v001')
   assert.equal(refused.outcome, 'refused')
   assert.ok(refused.outcome === 'refused' && refused.reason !== 'guard_does_not_hold' ? refused.guards.some((g) => g.id === 'traded_after_signal') : true)
-  const source = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, detail: 'v2' })
+  const source = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, plan: 'internal', detail: 'v2' })
   const guards = (await source.getTestResults(id)).variants[0].checks!.guards
   const kept = await source.keepVariant(id, 'v001')
   if (guards.every((g) => g.state === 'holds')) {
@@ -1235,15 +1240,22 @@ test('a claim is judged a second time on the sealed numbers, one point against t
 
 test('a fixture hold-out opens once, on the kept variant only, and a later run of the family is refused', async () => {
   resetFixtureWorld()
-  const kept = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, holdout: 'kept' })
+  const kept = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, plan: 'internal', holdout: 'kept' })
   const single = (await kept.getThesis(specId('winners'))).tests.find((t) => t.kind === 'single')!.id
   const before = await kept.getTestResults(single)
   assert.equal(before.holdOut.status, 'sealed')
   assert.equal(before.kept?.variantId, 'v001')
-  const other = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, holdout: 'other' }).openHoldOut(single, 'v001')
+  // Opening stays on the internal plan (`MINIMUM_PLAN.hold_out_open`): Pro is refused with main's word.
+  const pro = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, plan: 'pro', holdout: 'kept' })
+  assert.deepEqual(await pro.openHoldOut(single, 'v001'), { outcome: 'refused', reason: 'internal_plan_required', opened: null })
+  const other = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, plan: 'internal', holdout: 'other' }).openHoldOut(single, 'v001')
   assert.equal(other.outcome === 'refused' && other.reason, 'variant_not_kept')
   const opened = await kept.openHoldOut(single, 'v001')
   assert.ok(opened.outcome === 'opened' && opened.created && opened.holdOut.status === 'opened' && opened.holdOut.results?.metrics.sharpe !== undefined)
+  // The sealed numbers are the internal plan's (`MINIMUM_PLAN.hold_out_results`): Pro reads the opening without them.
+  const proView = (await pro.getTestResults(single)).holdOut
+  assert.equal(proView.status, 'opened')
+  assert.equal(proView.results, null)
   const again = await kept.openHoldOut(single, 'v001')
   assert.ok(again.outcome === 'opened' && !again.created)
   // The set of the same thesis shares its family: its kept variant is refused with the opening that stands.
@@ -1252,7 +1264,7 @@ test('a fixture hold-out opens once, on the kept variant only, and a later run o
   assert.equal((await kept.getTestResults(set)).holdOut.seenBefore, true)
   const refusedOpen = await kept.openHoldOut(set, setKept)
   assert.ok(refusedOpen.outcome === 'refused' && refusedOpen.reason === 'holdout_already_opened' && refusedOpen.opened?.testId === single)
-  const none = await new FixtureSource().openHoldOut(single, 'v001')
+  const none = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, plan: 'internal' }).openHoldOut(single, 'v001')
   assert.equal(none.outcome === 'refused' && none.reason, 'holdout_not_kept')
 })
 
