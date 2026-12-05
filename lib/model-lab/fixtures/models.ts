@@ -2,7 +2,7 @@ import type { GuardChecks } from '../contract'
 import type { Candidate, CardLine, LineReason, ModelCard, ModelHoldOut, ModelSummary, SharedThesis } from '../models'
 import { fixtureId, hash, hex } from './random'
 import { resultsId } from './sets'
-import { specId, testId, THESIS_SPECS } from './theses'
+import { BOARD_THESIS_SPECS, specId, testId, THESIS_SPECS } from './theses'
 import { daysAgoIso } from './world'
 
 /**
@@ -45,6 +45,12 @@ const OWN: readonly Spec[] = [
   { key: 'cheap-one', test: testId('one-3'), variant: 'v001', thesis: specId(cheap.key), statement: cheap.statement, assets: cheap.assets, owner: 'viewer', standing: true, keptDaysAgo: 19, holdOut: 'none', durable: false, net: -0.016, job: 'rise' },
 ]
 
+/** The Models board's two jobs (`lineup=board`): each model is its thesis's own single run. */
+const BOARD_OWN: readonly Spec[] = BOARD_THESIS_SPECS.map((t, i) => ({
+  key: t.key, test: testId(`${t.key}-1`), variant: 'v001', thesis: specId(t.key), statement: t.statement, assets: t.assets,
+  owner: 'viewer', standing: true, keptDaysAgo: 1 + i * 2, holdOut: 'none', durable: false, net: 0.1, job: t.sentence.does === 'barrier' ? 'barrier' : 'beat',
+}))
+
 /** Other admins' models, proposed by their owners and shared with the admins. */
 const OTHERS: readonly Spec[] = [
   { key: 'gbm-v7', test: fixtureId('test:shared:gbm-v7'), variant: 'v003', thesis: fixtureId('shared:gbm-v7'), statement: 'Momentum and quality leaders beat the market over 10 days, after costs', assets: ['AAPL', 'MSFT', 'NVDA', 'AVGO'], owner: 'other', standing: true, keptDaysAgo: 5, holdOut: 'opened', durable: true, net: 0.142, job: 'beat' },
@@ -52,11 +58,14 @@ const OTHERS: readonly Spec[] = [
 ]
 const SHARED_ONLY = { thesis: fixtureId('shared:margin-rebound-v2'), statement: 'Cheap stocks with improving margins catch up with their sector within a quarter' }
 
+/** The Models board's lineup: its two jobs' own-run models beside one kept beat model whose result is not served. */
+const lineup = (board: boolean): readonly Spec[] => (board ? [OWN[0], ...BOARD_OWN] : OWN)
+
 const modelIdOf = (s: Spec) => `${s.test}-${s.variant}`
-export const fixtureModelId = (key: string): string => modelIdOf([...OWN, ...OTHERS].find((s) => s.key === key)!)
+export const fixtureModelId = (key: string): string => modelIdOf([...OWN, ...BOARD_OWN, ...OTHERS].find((s) => s.key === key)!)
 
 function specOf(modelId: string): Spec | null {
-  return [...OWN, ...OTHERS].find((s) => modelIdOf(s) === modelId) ?? null
+  return [...OWN, ...BOARD_OWN, ...OTHERS].find((s) => modelIdOf(s) === modelId) ?? null
 }
 
 function summaryOf(s: Spec): ModelSummary {
@@ -67,8 +76,9 @@ function summaryOf(s: Spec): ModelSummary {
   }
 }
 
-export function ownModels(): readonly ModelSummary[] {
-  return OWN.map(summaryOf).sort((a, b) => b.kept.keptAt.localeCompare(a.kept.keptAt))
+/** The viewer's own models; with `board`, the Models board's lineup instead (`lineup=board`). */
+export function ownModels(board = false): readonly ModelSummary[] {
+  return lineup(board).map(summaryOf).sort((a, b) => b.kept.keptAt.localeCompare(a.kept.keptAt))
 }
 
 const line = <T,>(value: T | null, source: string, reason: LineReason = 'not_recorded'): CardLine<T> =>
@@ -184,11 +194,16 @@ export function othersShared(): SharedThesis[] {
 /**
  * The viewer's own models with the facts BE-42 reads from each kept run's draft (stocks and
  * horizon), for the who-can-join fixture (`fixtures/panel-join.ts`). The horizon is the
- * thesis sentence's first one, as each fixture run tests one horizon.
+ * kept run's own (the same choice the thesis line reads), else the sentence's first one.
  */
-export function ownModelFacts(): readonly Readonly<{ summary: ModelSummary; assets: readonly string[]; horizonDays: number | null }>[] {
-  return OWN.map((s) => {
-    const thesis = THESIS_SPECS.find((t) => specId(t.key) === s.thesis)
-    return { summary: summaryOf(s), assets: s.assets, horizonDays: thesis?.sentence.horizons[0] ?? null }
+export function ownModelFacts(
+  board = false,
+  /** The kept run's own horizon, as BE-42 reads it from the run's draft; the sentence's first one when not given. */
+  horizonOf?: (testId: string, variantId: string) => number | null,
+): readonly Readonly<{ summary: ModelSummary; assets: readonly string[]; horizonDays: number | null }>[] {
+  return lineup(board).map((s) => {
+    const thesis = [...THESIS_SPECS, ...BOARD_THESIS_SPECS].find((t) => specId(t.key) === s.thesis)
+    const horizonDays = horizonOf ? horizonOf(s.test, s.variant) : thesis?.sentence.horizons[0] ?? null
+    return { summary: summaryOf(s), assets: s.assets, horizonDays }
   }).sort((a, b) => b.summary.kept.keptAt.localeCompare(a.summary.kept.keptAt))
 }

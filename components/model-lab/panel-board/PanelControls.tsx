@@ -21,6 +21,8 @@ export function PanelViewSwitch({ value }: { value: 'build' | 'today' }) {
         const query = new URLSearchParams(params.toString())
         if (next === 'today') query.set('view', 'today')
         else query.delete('view')
+        // Each view has its own parts on a phone.
+        query.delete('part')
         router.replace(`${pathname}?${query.toString()}`, { scroll: false })
       }}
       ariaLabel="Panel view"
@@ -51,9 +53,11 @@ export function RuleCard() {
   const [rule, setRule] = useState<RuleKey>('agree')
   const [below, setBelow] = useState<'out' | 'half'>('out')
   return (
-    <section aria-labelledby="panel-rule" className="rounded-md border border-[var(--line)] bg-[var(--surface)] px-6 py-5" data-board-element="panel-build.rule">
+    <section aria-labelledby="panel-rule" className="min-w-0 rounded-md border border-[var(--line)] bg-[var(--surface)] px-4 py-5 md:px-6" data-board-element="panel-build.rule">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="panel-rule" className="text-[20px] font-medium text-content-primary">Rule</h2>
+        {/* On a phone the four rules below are the choice: the switch would not fit the column. */}
+        <div className="max-md:hidden">
         <SegmentedControl
           options={RULES.map((r) => r.key)}
           optionDetails={Object.fromEntries(RULES.map((r) => [r.key, { label: r.label }]))}
@@ -62,12 +66,13 @@ export function RuleCard() {
           ariaLabel="Rule"
           analyticsId="model-lab-panel-rule"
         />
+        </div>
       </div>
       <ul className="mt-4 border-t border-[var(--line)]">
         {RULES.map((r) => (
-          <li key={r.key} className={cn('grid grid-cols-[9.5rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-[var(--line)] py-2.5', rule === r.key ? 'text-content-primary' : null)} data-rule={r.key} aria-current={rule === r.key ? 'true' : undefined}>
+          <li key={r.key} className={cn('grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-b border-[var(--line)] py-2.5 md:grid-cols-[9.5rem_minmax(0,1fr)_auto]', rule === r.key ? 'text-content-primary' : null)} data-rule={r.key} aria-current={rule === r.key ? 'true' : undefined}>
             <span className={cn('text-[14px] font-medium', rule === r.key ? 'text-content-primary' : 'text-content-secondary')}>{r.label}</span>
-            <span className="text-caption text-content-muted">{r.what}</span>
+            <span className="text-caption text-content-muted max-md:order-3 max-md:col-span-2">{r.what}</span>
             {r.decision ? <AvailTag tag="Needs a decision" reason="Whether a learned rule is offered is still being decided." /> : <BeingBuiltBadge />}
           </li>
         ))}
@@ -89,9 +94,9 @@ export function RuleCard() {
       <h3 className="mt-5 text-[17px] font-medium text-content-primary">Timing</h3>
       <ul className="mt-3 border-t border-[var(--line)]">
         {TIMING.map((t) => (
-          <li key={t.label} className="grid grid-cols-[9.5rem_minmax(0,12.5rem)_1fr] items-center gap-3 border-b border-[var(--line)] py-2.5" data-timing={t.label}>
+          <li key={t.label} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b border-[var(--line)] py-2.5 md:grid-cols-[9.5rem_minmax(0,12.5rem)_1fr]" data-timing={t.label}>
             <span className="text-[14px] text-content-secondary">{t.label}</span>
-            <span className="inline-flex h-8 items-center justify-between rounded-md border border-[var(--line)] px-3 font-mono text-[13px] text-content-muted" aria-disabled="true">
+            <span className="inline-flex h-8 items-center justify-between gap-2 rounded-md border max-md:order-3 max-md:col-span-2 border-[var(--line)] px-3 font-mono text-[13px] text-content-muted" aria-disabled="true">
               <span aria-hidden="true">−</span>
               {t.value}
               <span aria-hidden="true">+</span>

@@ -4,6 +4,7 @@ import type { ModelSummary } from './models'
 import type { JoinGroup, JoinModel, PanelJoin } from './panel-join'
 import { MODEL_OPTIONS } from './params'
 import { BENCHMARK_OPTIONS } from './thesis-sentence'
+import { percent } from './runs-view'
 
 /*
  * One kept model's row on the Models page (round-3 Models board), from three served reads
@@ -87,3 +88,6 @@ export function searchRows(rows: readonly ModelRowView[], query: string | null |
   if (!q) return rows
   return rows.filter((r) => r.model.statement.toLowerCase().includes(q) || (r.assets ?? []).some((a) => a.toLowerCase().includes(q)))
 }
+
+/** "+11.7 pts": points ahead of the benchmark, as served (points, never rescaled). */
+export const pointsText = (points: number): string => `${percent(points).replace('%', '')} pts`

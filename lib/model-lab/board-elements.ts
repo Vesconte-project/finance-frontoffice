@@ -58,6 +58,15 @@ const everywhere = (size: BoardSize): Readonly<Record<BoardViewport, BoardSize>>
 /** A full-width block: its board width at 1440, its height at every width (it fills the column below). */
 const block = (width: number, height: number, small: number = height): Readonly<Record<BoardViewport, BoardSize>> => ({ desktop: { width, height }, tablet: { height }, phone: { height: small } })
 
+/*
+ * Models unit: no phone board, and a phone page stays within 1700 px (FV-35), so a long page
+ * shows one part at a time below the md width (`?part=`). The elements of the other parts are
+ * checked part by part in e2e/model-lab-models-board.spec.ts.
+ */
+const MODELS_PHONE_SLOTS = 'ModelsPhone: live slots and how a model runs are their own part (`?part=plan`)'
+const RATINGS_PHONE_AFTER = 'RatingsPhone: afterwards and luck are their own part (`?part=afterwards`)'
+const RATINGS_PHONE_TIME = 'RatingsPhone: agreement and learned weights are their own part (`?part=time`)'
+
 export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>> = {
   home: [
     {
@@ -86,39 +95,41 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
   // Models unit (round-3 Models board). No phone board: each element keeps its height and fills the column.
   models: [
     { id: 'models.data-stamp', name: 'Data to', board: 'Models', at: everywhere({ width: 176, height: 24 }) },
-    { id: 'models.live-slots', name: 'Live slots', board: 'Models', at: block(576, 156) },
-    { id: 'models.how-runs', name: 'How a model runs', board: 'Models', drawn: 'content', at: block(576, 140, 200) },
+    { id: 'models.live-slots', name: 'Live slots', board: 'Models', at: { ...block(576, 156), phone: { absent: MODELS_PHONE_SLOTS } } },
+    { id: 'models.how-runs', name: 'How a model runs', board: 'Models', drawn: 'content', at: { ...block(576, 140), phone: { absent: MODELS_PHONE_SLOTS } } },
     { id: 'models.search', name: 'Search models or stocks', board: 'Models', drawn: 'content', at: { desktop: { width: 280, height: 36 }, tablet: { width: 280, height: 36 }, phone: { height: 36 } } },
     { id: 'models.result', name: 'Points ahead, after costs', board: 'Models', at: everywhere({ width: 300, height: 40 }) },
     // No 820 board: the four-column row narrows there, so only the cell's height is held.
     { id: 'models.today', name: 'Today', board: 'Models', at: { desktop: { width: 150, height: 40 }, tablet: { height: 40 }, phone: { width: 150, height: 40 } } },
     { id: 'models.panel-row', name: 'Panel row', board: 'Models', drawn: 'content', at: { desktop: { width: 1100, height: 50 }, tablet: { height: 50 }, phone: { height: 50 } } },
-    { id: 'models.ratings', name: 'Our ratings', board: 'Models', drawn: 'content', at: block(1100, 230) },
+    { id: 'models.ratings', name: 'Our ratings', board: 'Models', drawn: 'content', at: { ...block(1100, 230), phone: { absent: 'ModelsPhone: our ratings are their own part (`?part=ratings`)' } } },
+    // Gain-before-loss rows only (the board's second job; the fixtures' `lineup=board`).
+    { id: 'models.outcomes', name: 'Wins and losses', board: 'Models', at: { desktop: { width: 300, height: 56 }, tablet: { height: 56 }, phone: { height: 56 } } },
   ],
   // Models unit (round-3 PanelBuild board).
   'panel-build': [
     { id: 'panel-build.status', name: 'Draft · never run', board: 'PanelBuild', at: everywhere({ width: 176, height: 24 }) },
     { id: 'panel-build.who-can-join', name: 'Who can join', board: 'PanelBuild', at: block(1200, 380) },
-    { id: 'panel-build.members', name: 'Members', board: 'PanelBuild', drawn: 'content', at: block(400, 400) },
-    { id: 'panel-build.rule', name: 'Rule', board: 'PanelBuild', drawn: 'content', at: block(700, 560) },
+    { id: 'panel-build.members', name: 'Members', board: 'PanelBuild', drawn: 'content', at: { ...block(400, 400), phone: { absent: 'PanelPhone: members are their own part (`?part=members`)' } } },
+    { id: 'panel-build.rule', name: 'Rule', board: 'PanelBuild', drawn: 'content', at: { ...block(700, 560), phone: { absent: 'PanelPhone: the rule is its own part (`?part=rule`)' } } },
   ],
   // Models unit (round-3 PanelToday board).
   'panel-today': [
     { id: 'panel-today.preview-stamp', name: 'Preview date', board: 'PanelToday', at: everywhere({ width: 176, height: 24 }) },
     { id: 'panel-today.today-preview', name: 'Today, as a preview', board: 'PanelToday', at: block(872, 440) },
     { id: 'panel-today.how-read', name: 'How it’s read', board: 'PanelToday', drawn: 'content', at: block(270, 250) },
-    { id: 'panel-today.past-days', name: 'Member 1 on past days', board: 'PanelToday', at: block(560, 290) },
-    { id: 'panel-today.before-live', name: 'Before it runs live', board: 'PanelToday', drawn: 'content', at: block(560, 300) },
+    { id: 'panel-today.past-days', name: 'Member 1 on past days', board: 'PanelToday', at: { ...block(560, 290), phone: { absent: 'PanelPhone: past days are their own part (`?part=past`)' } } },
+    { id: 'panel-today.before-live', name: 'Before it runs live', board: 'PanelToday', drawn: 'content', at: { ...block(560, 300), phone: { absent: 'PanelPhone: before it runs live is its own part (`?part=live`)' } } },
   ],
   // Models unit (round-3 RatingsVsModels board).
   ratings: [
     { id: 'ratings.data-stamp', name: 'Data to', board: 'RatingsVsModels', at: everywhere({ width: 176, height: 24 }) },
     { id: 'ratings.today-ranked', name: 'Today, ranked', board: 'RatingsVsModels', at: block(780, 320) },
     { id: 'ratings.how-reads', name: 'How each one reads', board: 'RatingsVsModels', drawn: 'content', at: block(300, 340) },
-    { id: 'ratings.afterwards', name: 'Who was right afterwards', board: 'RatingsVsModels', at: block(700, 280) },
-    { id: 'ratings.luck', name: 'More than luck?', board: 'RatingsVsModels', at: block(400, 220) },
-    { id: 'ratings.agreement', name: 'Agreement over time', board: 'RatingsVsModels', at: block(780, 220) },
-    { id: 'ratings.learned', name: 'Learn the weights', board: 'RatingsVsModels', at: block(300, 230) },
+    { id: 'ratings.afterwards', name: 'Who was right afterwards', board: 'RatingsVsModels', at: { ...block(700, 280), phone: { absent: RATINGS_PHONE_AFTER } } },
+    { id: 'ratings.luck', name: 'More than luck?', board: 'RatingsVsModels', at: { ...block(400, 220), phone: { absent: RATINGS_PHONE_AFTER } } },
+    { id: 'ratings.agreement', name: 'Agreement over time', board: 'RatingsVsModels', at: { ...block(780, 220), phone: { absent: RATINGS_PHONE_TIME } } },
+    { id: 'ratings.learned', name: 'Learn the weights', board: 'RatingsVsModels', at: { ...block(300, 230), phone: { absent: RATINGS_PHONE_TIME } } },
   ],
 }
 

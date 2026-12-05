@@ -16,44 +16,53 @@ const points = (value: number) => `${percent(value).replace('%', '')} pts`
 
 /** Today, ranked: the rating's order on the left, the model's on the right; bold where they are 3 or more places apart. */
 export function TodayRanked({ stocks, rating, model }: { stocks: NonNullable<RatingsComparison['ranked']>; rating: string; model: string }) {
+  // Drawn for its width: the board's layout from md up, a narrow one on a phone, never a sideways scroll.
+  return (
+    <>
+      <figure className="min-w-0 max-md:hidden" {...boardElement('ratings.today-ranked')}>
+        <RankedSlope stocks={stocks} rating={rating} model={model} W={760} lx={190} rx={470} gapAt={720} name={36} />
+      </figure>
+      <figure className="min-w-0 md:hidden" {...boardElement('ratings.today-ranked')}>
+        <RankedSlope stocks={stocks} rating={rating} model={model} W={340} lx={104} rx={224} gapAt={null} name={16} />
+      </figure>
+    </>
+  )
+}
+
+function RankedSlope({ stocks, rating, model, W, lx, rx, gapAt, name }: { stocks: NonNullable<RatingsComparison['ranked']>; rating: string; model: string; W: number; lx: number; rx: number; gapAt: number | null; name: number }) {
   const left = ranks(stocks, (s) => s.score)
   const right = ranks(stocks, (s) => s.chance)
   const gaps = rankGaps(stocks)
-  const W = 760
   const ROW = 40
   const TOP = 56
   const H = TOP + stocks.length * ROW
-  const lx = 190
-  const rx = 470
   const y = (rank: number) => TOP + (rank - 1) * ROW + 10
   return (
-    <figure className="min-w-0 overflow-x-auto" {...boardElement('ratings.today-ranked')}>
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" style={{ minWidth: W }} role="img" aria-label={`${rating} ranking beside ${model}, today`}>
-        <text x={lx} y={14} textAnchor="end" className="fill-[var(--text)] text-[12px] font-medium">{rating}</text>
-        <text x={lx} y={30} textAnchor="end" className="fill-[var(--text-muted)] text-[12px]">score 0–100</text>
-        <text x={rx} y={14} className="fill-[var(--text)] text-[12px] font-medium">{truncate(model, 36)}</text>
-        <text x={rx} y={30} className="fill-[var(--text-muted)] text-[12px]">chance of beating the benchmark</text>
-        <text x={W - 40} y={30} textAnchor="end" className="fill-[var(--text-muted)] text-[12px]">Gap</text>
-        {stocks.map((s) => {
-          const a = left.get(s.symbol)!
-          const b = right.get(s.symbol)!
-          const gap = gaps.get(s.symbol) ?? 0
-          const bold = gap >= 3
-          return (
-            <g key={s.symbol}>
-              <title>{`${s.symbol}: ${rating} ${s.score}, ${a} of ${stocks.length}; model ${s.chance.toFixed(2)}, ${b} of ${stocks.length}`}</title>
-              <line x1={lx + 14} y1={y(a)} x2={rx - 14} y2={y(b)} stroke={bold ? 'var(--text)' : 'var(--text-small)'} strokeWidth={bold ? 2 : 1} />
-              <circle cx={lx + 14} cy={y(a)} r={4} fill="var(--text)" />
-              <circle cx={rx - 14} cy={y(b)} r={4} fill="var(--surface)" stroke="var(--text)" strokeWidth={1.5} />
-              <text x={30} y={y(a) + 4} className="fill-[var(--text-muted)] font-mono text-[12px]">{a}</text>
-              <text x={lx} y={y(a) + 4} textAnchor="end" className={cn('font-mono text-[13px]', bold ? 'fill-[var(--text)] font-medium' : 'fill-[var(--text-secondary)]')}>{`${s.symbol} ${s.score}`}</text>
-              <text x={rx} y={y(b) + 4} className={cn('font-mono text-[13px]', bold ? 'fill-[var(--text)] font-medium' : 'fill-[var(--text-secondary)]')}>{`${s.chance.toFixed(2)} ${s.symbol}`}</text>
-              {bold ? <text x={W - 40} y={y(b) + 4} textAnchor="end" className="fill-[var(--text)] font-mono text-[12px]">{`${gap} places`}</text> : null}
-            </g>
-          )
-        })}
-      </svg>
-    </figure>
+    <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`${rating} ranking beside ${model}, today`}>
+      <text x={lx} y={14} textAnchor="end" className="fill-[var(--text)] text-[12px] font-medium">{rating}</text>
+      <text x={lx} y={30} textAnchor="end" className="fill-[var(--text-muted)] text-[12px]">score 0–100</text>
+      <text x={rx} y={14} className="fill-[var(--text)] text-[12px] font-medium">{truncate(model, name)}</text>
+      <text x={rx} y={30} className="fill-[var(--text-muted)] text-[12px]">{gapAt === null ? 'chance' : 'chance of beating the benchmark'}</text>
+      {gapAt !== null ? <text x={gapAt} y={30} textAnchor="end" className="fill-[var(--text-muted)] text-[12px]">Gap</text> : null}
+      {stocks.map((s) => {
+        const a = left.get(s.symbol)!
+        const b = right.get(s.symbol)!
+        const gap = gaps.get(s.symbol) ?? 0
+        const bold = gap >= 3
+        return (
+          <g key={s.symbol}>
+            <title>{`${s.symbol}: ${rating} ${s.score}, ${a} of ${stocks.length}; model ${s.chance.toFixed(2)}, ${b} of ${stocks.length}${bold ? `; ${gap} places apart` : ''}`}</title>
+            <line x1={lx + 14} y1={y(a)} x2={rx - 14} y2={y(b)} stroke={bold ? 'var(--text)' : 'var(--text-small)'} strokeWidth={bold ? 2 : 1} />
+            <circle cx={lx + 14} cy={y(a)} r={4} fill="var(--text)" />
+            <circle cx={rx - 14} cy={y(b)} r={4} fill="var(--surface)" stroke="var(--text)" strokeWidth={1.5} />
+            <text x={gapAt === null ? 2 : 30} y={y(a) + 4} className="fill-[var(--text-muted)] font-mono text-[12px]">{a}</text>
+            <text x={lx} y={y(a) + 4} textAnchor="end" className={cn('font-mono text-[13px]', bold ? 'fill-[var(--text)] font-medium' : 'fill-[var(--text-secondary)]')}>{`${s.symbol} ${s.score}`}</text>
+            <text x={rx} y={y(b) + 4} className={cn('font-mono text-[13px]', bold ? 'fill-[var(--text)] font-medium' : 'fill-[var(--text-secondary)]')}>{`${s.chance.toFixed(2)} ${s.symbol}`}</text>
+            {bold && gapAt !== null ? <text x={gapAt} y={y(b) + 4} textAnchor="end" className="fill-[var(--text)] font-mono text-[12px]">{`${gap} places`}</text> : null}
+          </g>
+        )
+      })}
+    </svg>
   )
 }
 
@@ -98,7 +107,7 @@ export function Afterwards({ data, rating }: { data: NonNullable<RatingsComparis
   const max = Math.max(...[data.both, data.onlyRating, data.onlyModel, data.neither].map((q) => Math.abs(q.points)), 0.1)
   const cell = (title: string, q: Quadrant, emphasis: boolean) => (
     <div className={cn('flex min-h-[104px] flex-col justify-between rounded-md border px-4 py-3', emphasis ? 'border-[var(--line-strong)]' : 'border-[var(--line)]')} data-quadrant={title}>
-      <div className="flex items-baseline justify-between gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
         <span className="text-[14px] text-content-primary">{title}</span>
         <span className="font-mono text-[12px] text-content-muted">{q.cases} cases</span>
       </div>
@@ -161,8 +170,16 @@ export function Luck({ data, rating, model }: { data: NonNullable<RatingsCompari
 
 /** Rank agreement each month, −1 to +1, the chance band dashed, the average in the accent. */
 export function Agreement({ data }: { data: NonNullable<RatingsComparison['agreement']> }) {
-  const W = 780
-  const H = 210
+  // Drawn for its width: the series compresses on a phone, never a sideways scroll.
+  return (
+    <>
+      <figure className="min-w-0 max-md:hidden" {...boardElement('ratings.agreement')}><AgreementLine data={data} W={780} H={210} /></figure>
+      <figure className="min-w-0 md:hidden" {...boardElement('ratings.agreement')}><AgreementLine data={data} W={340} H={220} /></figure>
+    </>
+  )
+}
+
+function AgreementLine({ data, W, H }: { data: NonNullable<RatingsComparison['agreement']>; W: number; H: number }) {
   const L = 40
   const R = 10
   const T = 16
@@ -174,8 +191,7 @@ export function Agreement({ data }: { data: NonNullable<RatingsComparison['agree
   const path = (from: number, to: number) => data.months.slice(from, to + 1).map((m, k) => `${k ? 'L' : 'M'}${x(from + k).toFixed(1)} ${y(m.value).toFixed(1)}`).join(' ')
   const years = data.months.map((m, i) => ({ m, i })).filter(({ m }) => m.month.endsWith('-01-01'))
   return (
-    <figure className="min-w-0 overflow-x-auto" {...boardElement('ratings.agreement')}>
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" style={{ minWidth: W }} role="img" aria-label={`Monthly rank agreement, average ${data.average.toFixed(2)}`}>
+    <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`Monthly rank agreement, average ${data.average.toFixed(2)}`}>
         {[1, 0.5, 0, -0.5, -1].map((v) => (
           <g key={v}>
             <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="var(--line)" strokeWidth={v === 0 ? 1 : 0.5} />
@@ -201,7 +217,6 @@ export function Agreement({ data }: { data: NonNullable<RatingsComparison['agree
         ))}
         {years.map(({ m, i }) => <text key={m.month} x={x(i)} y={H - 6} className="fill-[var(--text-muted)] font-mono text-[12px]">{formatYearTick(m.month)}</text>)}
       </svg>
-    </figure>
   )
 }
 

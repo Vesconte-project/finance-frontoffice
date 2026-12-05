@@ -61,6 +61,7 @@ import { parseUniverseResolution, type UniverseResolution } from './universes'
 import { platformSession } from '../platform-server'
 import { JOIN_NOT_SERVED, parsePanelJoin, type PanelJoin } from './panel-join'
 import { COMPARISON_NOT_SERVED, RATINGS_NOT_SERVED, type RatingsComparison, type RatingsRead } from './ratings'
+import { DAILY_NOT_SERVED, PREVIEW_NOT_SERVED, type ModelDaily, type PanelPreview } from './daily'
 import type { ModelLabSource, PanelPatch } from './source'
 
 type Session = Awaited<ReturnType<typeof platformSession>>
@@ -259,6 +260,9 @@ export class BackendSource implements ModelLabSource {
   /** No route serves ratings beside models: nothing is requested and nothing is invented (`ratings.ts`). */
   ratings = async (): Promise<RatingsRead> => RATINGS_NOT_SERVED
   ratingsComparison = async (): Promise<RatingsComparison> => COMPARISON_NOT_SERVED
+  /** No route serves daily calls, live slots or test calls (`daily_inference_not_available`, `test_calls_not_served`): nothing is requested. */
+  modelDaily = async (): Promise<ModelDaily> => DAILY_NOT_SERVED
+  panelPreview = async (): Promise<PanelPreview> => PREVIEW_NOT_SERVED
 
   async listAlerts() { return this.list<AlertItem>(await this.read('/model-lab/alerts'), 'alerts') }
   async markAlertsRead(ids: readonly string[] | 'all') { await this.send('POST', '/model-lab/alerts/read', { ids }) }

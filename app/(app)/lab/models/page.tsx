@@ -13,8 +13,17 @@ import { labContext, load } from '@/lib/model-lab/context'
 import { screenHues } from '@/lib/model-lab/frame'
 import { LAB_NAV, labHref } from '@/lib/model-lab/ia'
 import { ALL_JOBS, applyJobFilter, groupModelsByJob, jobFilter, type JobFacts } from '@/lib/model-lab/model-groups'
+import { cn } from '@/lib/utils'
 import { joinModels, modelRow, panelGroup, searchRows } from '@/lib/model-lab/models-view'
 import { RATINGS_NOT_SERVED } from '@/lib/model-lab/ratings'
+import { DAILY_NOT_SERVED } from '@/lib/model-lab/daily'
+import { onPhone, phonePart } from '@/lib/model-lab/phone'
+import PhoneParts from '@/components/model-lab/phone/PhoneParts'
+import { formatFullDay } from '@/lib/format-date'
+
+/** The page's parts on a phone, one at a time (FV-35). */
+const PARTS = ['models', 'plan', 'ratings'] as const
+const PART_NAME = { models: 'Models', plan: 'Slots', ratings: 'Our ratings' } as const
 
 export const metadata = { title: 'Models' }
 export const dynamic = 'force-dynamic'
@@ -26,19 +35,26 @@ export const dynamic = 'force-dynamic'
  * (BE-42) and the ratings. Main serves models on the internal plan only
  * (`model_lab_plan_gate.py` `models`): a 403 draws the locked page.
  */
-export default async function ModelsPage({ searchParams }: { searchParams: Promise<{ job?: string | string[]; q?: string | string[] }> }) {
+export default async function ModelsPage({ searchParams }: { searchParams: Promise<{ job?: string | string[]; q?: string | string[]; part?: string | string[] }> }) {
   const { source, viewer } = await labContext()
   const params = await searchParams
   const requested = params.job
   const query = typeof params.q === 'string' ? params.q : ''
-  const [models, caps, theses, join, ratings] = await Promise.all([
+  const part = phonePart(PARTS, params.part)
+  const [models, caps, theses, join, ratings, dailyRead] = await Promise.all([
     load(() => source.listModels()),
     load(() => source.capabilities()),
     load(() => source.listTheses()),
     load(() => source.panelJoin()),
     load(() => source.ratings()),
+    load(() => source.modelDaily()),
   ])
-  const stamp = <BeingBuiltCell subject="Data to" width={176} height={24} element="models.data-stamp" />
+  const daily = dailyRead.ok ? dailyRead.data : DAILY_NOT_SERVED
+  const stamp = daily.dataTo ? (
+    <span className="inline-flex h-6 items-center font-mono text-[13px] text-content-secondary" data-board-element="models.data-stamp">● Data to {formatFullDay(daily.dataTo)}</span>
+  ) : (
+    <BeingBuiltCell subject="Data to" width={176} height={24} element="models.data-stamp" />
+  )
 
   if (!models.ok && models.error.code === 'forbidden') {
     return (
@@ -69,10 +85,12 @@ export default async function ModelsPage({ searchParams }: { searchParams: Promi
     // At most three family hues on the screen (FV-35): the first three model families in render order.
     const held = screenHues(shown.flatMap((s) => s.rows.map((r) => r.family)))
     const firstBeat = shown.find((s) => s.group.job === 'beat')?.rows.find((r) => r.model.standing)?.model.id ?? null
+    const statements = new Map(models.data.map((m) => [m.id, m.statement]))
     body = (
-      <div className="space-y-9">
-        <ModelsOverview />
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+      <div className="space-y-6 md:space-y-9">
+        <PhoneParts parts={PARTS} labels={PART_NAME} value={part} ariaLabel="Part of the page" />
+        <ModelsOverview slots={daily.slots} statements={statements} className={onPhone(part === 'plan')} />
+        <div className={cn('flex flex-wrap items-center gap-x-5 gap-y-3', onPhone(part === 'models'))}>
           <ModelsSearch value={query} />
           {choices ? <JobFilter choices={choices} value={value} /> : null}
           <span className="text-caption text-content-muted sm:ml-auto">Each job has its own measure</span>
@@ -84,7 +102,7 @@ export default async function ModelsPage({ searchParams }: { searchParams: Promi
           const panel = panelGroup(joined, g.job)
           const member = panel?.modelIds[0] ?? rows.find((r) => r.model.standing)?.model.id ?? rows[0]?.model.id ?? null
           return (
-            <section key={g.key} aria-labelledby={`job-${g.key}`} className="space-y-3" data-job-group={g.key}>
+            <section key={g.key} aria-labelledby={`job-${g.key}`} className={cn('space-y-3', onPhone(part === 'models'))} data-job-group={g.key}>
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <h2 id={`job-${g.key}`} className="flex flex-wrap items-baseline gap-x-4 text-[20px] font-medium text-content-primary">
                   {g.name}
@@ -96,9 +114,9 @@ export default async function ModelsPage({ searchParams }: { searchParams: Promi
                 </span>
               </div>
               {g.job === null ? <p className="text-caption text-content-muted">These models have no recorded job, so no measure is shown.</p> : null}
-              <GroupHead measure={beat ? 'Points ahead, after costs' : 'Return after costs'} />
+              <GroupHead measure={beat ? `Points ahead of ${rows[0]?.result?.benchmark ?? 'the benchmark'}, after costs` : 'Return after costs'} today={daily.today !== null} />
               {rows.length ? (
-                <ul>{rows.map((r) => <ModelRow key={r.model.id} row={r} held={held} beat={beat} />)}</ul>
+                <ul>{rows.map((r) => <ModelRow key={r.model.id} row={r} held={held} beat={beat} calls={daily.today?.[r.model.id] ?? null} outcomes={daily.outcomes?.[r.model.id] ?? null} />)}</ul>
               ) : (
                 <p className="py-4 text-caption text-content-muted">No model here matches the search.</p>
               )}
@@ -106,8 +124,8 @@ export default async function ModelsPage({ searchParams }: { searchParams: Promi
             </section>
           )
         })}
-        <p className="text-caption text-content-muted">Benchmark dashed. Results after costs, each from the model’s own run.</p>
-        <OurRatings read={ratings.ok ? ratings.data : RATINGS_NOT_SERVED} tag={ratingTag} compareHref={labHref.ratingsVsModels(firstBeat ? { model: firstBeat } : {})} />
+        <p className={cn('text-caption text-content-muted', onPhone(part === 'models'))}>Benchmark dashed. Results after costs, each from the model’s own run.</p>
+        <OurRatings className={onPhone(part === 'ratings')} read={ratings.ok ? ratings.data : RATINGS_NOT_SERVED} tag={ratingTag} compareHref={labHref.ratingsVsModels(firstBeat ? { model: firstBeat } : {})} />
       </div>
     )
   }

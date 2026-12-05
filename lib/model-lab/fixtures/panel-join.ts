@@ -1,6 +1,6 @@
 import { JOIN_RULE, type JoinFact } from '../panel-join'
 import { hash, hex } from './random'
-import { ownModelFacts } from './models'
+import type { ModelSummary } from '../models'
 
 /*
  * `GET /v1/model-lab/panels/who-can-join` as finance-backend serves it (BE-42,
@@ -23,9 +23,10 @@ export const JOIN_OFF_WIRE = {
   models: null, groups: null, anchor: null, complete: null, counts: null,
 } as const
 
-/** The served body, with `anchor` when `modelId` is one of the viewer's models (else null: the route would 404 first). */
-export function whoCanJoinWire(modelId: string | null): unknown {
-  const own = ownModelFacts()
+type OwnFacts = readonly Readonly<{ summary: ModelSummary; assets: readonly string[]; horizonDays: number | null }>[]
+
+/** The served body over the viewer's models (`ownModelFacts`), with `anchor` when `modelId` is one of them (else null: the route would 404 first). */
+export function whoCanJoinWire(own: OwnFacts, modelId: string | null): unknown {
   const facts = new Map(own.map((m) => [m.summary.id, { job: m.summary.job ?? null, assets: m.assets.length ? sorted(m.assets) : null, horizon: m.horizonDays } satisfies Facts]))
   const keyOf = (f: Facts) => JSON.stringify([f.job, f.assets, f.horizon])
   const groups = new Map<string, { facts: Facts; ids: string[] }>()

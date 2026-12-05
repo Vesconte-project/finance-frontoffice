@@ -6,9 +6,10 @@ import { BackendSource } from '../lib/model-lab/backend-source'
 import { handleModelLabRequest } from '../lib/model-lab/bff'
 import { ModelLabError, type ThesisSummary } from '../lib/model-lab/contract'
 import type { ModelSummary } from '../lib/model-lab/models'
-import { modelRow } from '../lib/model-lab/models-view'
+import { modelRow, pointsText } from '../lib/model-lab/models-view'
 import { JOIN_NOT_SERVED, parsePanelJoin, refusalWords, type PanelJoin } from '../lib/model-lab/panel-join'
 import { COMPARISON_NOT_SERVED, RATINGS_NOT_SERVED } from '../lib/model-lab/ratings'
+import { DAILY_NOT_SERVED, PREVIEW_NOT_SERVED } from '../lib/model-lab/daily'
 import { percent } from '../lib/model-lab/runs-view'
 import type { ModelLabSource } from '../lib/model-lab/source'
 import { createPlatformClient } from '../lib/platform-client'
@@ -136,10 +137,13 @@ test('BackendSource: the flag off reads not_yet; an older backend (404) reads th
   await assert.rejects(backend(() => json({ version: 1 })).src.panelJoin(), upstream)
 })
 
-test('BackendSource: ratings beside models are not served, so nothing is requested and nothing invented', async () => {
+test('BackendSource: ratings beside models and daily calls are not served, so nothing is requested and nothing invented', async () => {
   const { src, urls } = backend(() => json({}))
   assert.deepEqual(await src.ratings(), RATINGS_NOT_SERVED)
   assert.deepEqual(await (src as ModelLabSource).ratingsComparison('m', 'longTerm', '10d'), COMPARISON_NOT_SERVED)
+  // Daily calls, live slots, outcomes and member 1's preview: no route serves them either.
+  assert.deepEqual(await src.modelDaily(), DAILY_NOT_SERVED)
+  assert.deepEqual(await (src as ModelLabSource).panelPreview('m'), PREVIEW_NOT_SERVED)
   assert.equal(urls.length, 0)
 })
 
@@ -169,4 +173,44 @@ test('a model shows its thesis line only when that run is its own, in percent as
   assert.equal(other.result, null)
   assert.equal(other.kind, null)
   assert.equal(other.assets, null)
+})
+
+/* ---------- the headline "points ahead", from the backend's thesis line (BE-38) ---------- */
+
+const THESIS = 'f4d8f08f-2d1a-461f-82c1-a60642b1a5ed'
+const OWN_TEST = '0f3c1a2b-0000-4000-8000-000000000001'
+/** A `/theses` line as finance-backend serves it (`summary_performance`, BE-38): percent and points, unscaled. */
+const be38Line = (over: Record<string, unknown> = {}) => ({
+  id: THESIS, statement: 'Recent winners beat SPY',
+  sentence: { who: 'momentum', universe: 'picks', does: 'outperform', benchmark: 'market', condition: 'any', horizons: [10], gains: [5], losses: [3] },
+  job: 'beat', assets: ['AAPL', 'MSFT'], status: 'tested', checks_holding: 0, checks_total: 0, tested_at: '2026-12-01T10:00:00+00:00',
+  return_after_costs: 35.7, benchmark_return: 24.0, excess_points: 11.7, models: ['gbm'], horizons: [10],
+  sparkline: { thesis: [1, 1.2, 1.357], benchmark: [1, 1.1, 1.24] },
+  test_id: OWN_TEST, unavailable: { checks: 'not_built' }, shared_at: null, ...over,
+})
+const ownModel = { id: `${OWN_TEST}-v001`, thesisId: THESIS, testId: OWN_TEST, variantId: 'v001', statement: 'Recent winners beat SPY', mine: true, standing: true, job: 'beat', kept: { keepIndex: 1, keptBy: 'u', keptAt: '2026-12-01T10:00:00Z' } } as unknown as ModelSummary
+
+test('the backend thesis line, through the real reader, prints the model’s own "+11.7 pts" and "+35.7% vs SPY +24.0%"', async () => {
+  const { src, urls } = backend(() => json({ theses: [be38Line()] }))
+  const [line] = await src.listTheses()
+  assert.match(urls[0], /^\/v1\/model-lab\/theses\?/)
+  const row = modelRow(ownModel, line, undefined)
+  assert.ok(row.result)
+  assert.equal(row.result.excessPoints, 11.7)
+  assert.equal(pointsText(row.result.excessPoints!), '+11.7 pts')
+  assert.equal(`${percent(row.result.returnAfterCosts)} vs ${row.result.benchmark} ${percent(row.result.benchmarkReturn!)}`, '+35.7% vs SPY +24.0%')
+  assert.equal(row.kind, 'Gradient boosting')
+  assert.equal(row.horizonDays, 10)
+})
+
+test('an older backend without the BE-38 fields: points not served (null), never 0', async () => {
+  const old = be38Line()
+  delete (old as Record<string, unknown>).excess_points
+  delete (old as Record<string, unknown>).models
+  delete (old as Record<string, unknown>).horizons
+  const [line] = await backend(() => json({ theses: [old] })).src.listTheses()
+  const row = modelRow(ownModel, line, undefined)
+  assert.equal(row.result?.excessPoints ?? null, null)
+  assert.equal(row.kind, null)
+  assert.equal(row.horizonDays, null)
 })
