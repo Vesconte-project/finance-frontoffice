@@ -45,7 +45,7 @@ Start here before any Model Lab work, in any repo. The plan and research were wr
 
 **Cross-phase work:**
 - R5: all units merged. Unit 7a (benchmarks) is on (#182). Unit 2 (shared training) is on in orchestrator #61 and waits for binding #287. Unit 6 (pricing each distinct training once) is merged behind `SHARED_TRAINING_PRICED` (#190); backend #195 turns it on after #287 is installed.
-- R6 (timing): contracts merged; units E1–E15 not started.
+- R6 (timing): E2 done (backend #167/#169, frontoffice #189); C2 done in the first job-contract round (backend #172); E8 half done (C11 in V17, backend #168; C12 still open); C7 data half merged (data-ops #144, not yet published or read). E1 not yet requested from the server; E5 (G0-T harness) can start now. Checked against the PRs on 2026-12-05.
 - Production (ENG-201): P0–P2 done, P1 installed, P2 flag off. P3a (model export and size/memory measurement) in progress.
 
 **Signal test (B4.3), still off.** Done: warm-up preflight (#194), IC axis at 320–390 px (#203), template binding (#288). Left: install #288, the `close ≠ adj_close` count at 0, the founder's OK. The old note about finance-infra #249 was wrong: #249 is the market template.
