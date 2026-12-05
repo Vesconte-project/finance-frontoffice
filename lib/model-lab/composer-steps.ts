@@ -65,9 +65,9 @@ export const STEP_LABEL: Readonly<Record<ComposerStep, string>> = {
 export const STEP_TITLE: Readonly<Record<ComposerStep, string>> = {
   job: 'The job',
   stocks: 'Which stocks',
-  target: 'The target',
+  target: 'What is a hit',
   features: 'Features',
-  model: 'The model',
+  model: 'Model and testing',
   rules: 'Trading rules',
   review: 'Review and run',
 }
@@ -118,8 +118,12 @@ export function bindingOf(setting: CapabilitySetting): Binding {
   return { kind: 'other' }
 }
 
-/** Settings each step draws with its own control rather than the generic editor. */
-const OWN_CONTROL = new Set(['label', 'universe', 'families', 'hyper', 'rigor', 'holdout', 'diagnostics', 'reuse_test_id', 'register_candidate'])
+/**
+ * Settings each step draws with its own control rather than the generic editor. `who` (the
+ * sentence's stock style) is served without labels and drawn on no board: it keeps its value
+ * and is never shown as a raw id.
+ */
+const OWN_CONTROL = new Set(['label', 'universe', 'families', 'hyper', 'rigor', 'holdout', 'diagnostics', 'reuse_test_id', 'register_candidate', 'who'])
 
 /** The settings a step draws with the generic editor, in served order. */
 export function editorSettings(section: CapabilitySection | null): readonly CapabilitySetting[] {
@@ -162,7 +166,7 @@ export function splitSettings<T extends CapabilitySetting>(settings: readonly T[
  * Nothing is dropped: every item still renders, and md and up show them all.
  */
 export const PHONE_OPEN_SETTINGS = 1
-export const PHONE_OPEN_TILES = 4
+export const PHONE_OPEN_TILES = 3
 /** The Stocks step also holds the stock search and its history setting, so fewer universe tiles open. */
 export const PHONE_OPEN_UNIVERSES = 2
 
@@ -464,28 +468,35 @@ export function daysText(values: readonly ParamValue[]): string {
   return `${n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` : n[0]} days`
 }
 
-/** What the rail shows under a step: the job, the stocks, the horizon, the families, the model, the rules, the level. */
+/** What the rail shows under a step, in the boards' words (Composer1..7): "My list · 8 stocks", "10, 20 days", "Boosting · sealed year", "Standard · 2.92". */
 export function railValues(args: Readonly<{
   job: CapabilityJob | null
   kind: UniverseKind
   assets: readonly string[]
   sentence: ThesisSentence
   families: readonly string[]
+  /** The features the chosen families bring (served columns); null when none are known. */
+  features?: number | null
   models: readonly string[]
   values: ParamValues
   rigor: string
+  /** Months kept sealed at the end, or null with none ("sealed year"). */
+  holdout?: number | null
+  /** The quote's total for this level, as written; null before it is priced. */
+  total?: string | null
 }>): Readonly<Record<ComposerStep, string | null>> {
-  const { job, kind, assets, sentence, families, models, values, rigor } = args
+  const { job, kind, assets, sentence, families, features = null, models, values, rigor, holdout = null, total = null } = args
   const conf = (values.conf ?? []).map(String).join(', ')
   const exit = (values.exitgap ?? []).map(String).join(', ')
+  const level = rigor.charAt(0).toUpperCase() + rigor.slice(1)
   return {
     job: job?.name ?? null,
-    stocks: assets.length === 0 ? null : `${UNIVERSE_WORDS[kind]} · ${assets.length} ${assets.length === 1 ? 'stock' : 'stocks'}`,
-    target: daysText(sentence.horizons),
-    features: families.length === 0 ? null : `${families.length} ${families.length === 1 ? 'family' : 'families'}`,
-    model: models.length === 0 ? null : models.join(', '),
+    stocks: assets.length === 0 ? UNIVERSE_WORDS[kind] : `${UNIVERSE_WORDS[kind]} · ${assets.length} ${assets.length === 1 ? 'stock' : 'stocks'}`,
+    target: `${sentence.horizons.map(String).join(', ')} days`,
+    features: families.length === 0 ? null : features !== null ? `${features} features` : `${families.length} ${families.length === 1 ? 'family' : 'families'}`,
+    model: models.length === 0 ? null : [models.join(', '), holdout !== null ? (holdout === 12 ? 'sealed year' : `sealed ${holdout} mo`) : null].filter(Boolean).join(' · '),
     rules: conf && exit ? `In ${conf}% · out ${exit}%` : null,
-    review: rigor.charAt(0).toUpperCase() + rigor.slice(1),
+    review: total ? `${level} · ${total}` : level,
   }
 }
 

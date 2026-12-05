@@ -220,6 +220,23 @@ export function settingTrackSpec(catalogue: SettingsCatalogue, model: string, se
   return { min: setting.min, max: setting.max, step: setting.step, scale: setting.scale, presets: [...ticks].sort((a, b) => a - b) }
 }
 
+/**
+ * The values typed into a number setting's box, as the composer may send them: each kept to the setting's range,
+ * snapped to its step (integers stay whole), without repeats, and at most `maxValues` of them. Null when nothing usable was typed.
+ */
+export function typedSettingValues(text: string, setting: Pick<Setting, 'kind'>, track: Pick<TrackSpec, 'min' | 'max' | 'step'>, maxValues: number): number[] | null {
+  const step = track.step > 0 ? track.step : setting.kind === 'integer' ? 1 : 0
+  const snap = (n: number) => {
+    const stepped = step > 0 ? Math.round(n / step) * step : n
+    const whole = setting.kind === 'integer' ? Math.round(stepped) : stepped
+    return Number(Math.min(track.max, Math.max(track.min, whole)).toFixed(6))
+  }
+  const parsed = text.split(',').map((t) => t.trim()).filter((t) => t !== '').map(Number)
+    .filter((n) => Number.isFinite(n) && n >= track.min && n <= track.max).map(snap)
+  const unique = [...new Set(parsed)].slice(0, Math.max(1, Math.min(maxValues, TRACK_MAX_VALUES)))
+  return unique.length === 0 ? null : unique
+}
+
 const BLOCK_KEY = /^[A-Za-z0-9_]{1,64}\.[A-Za-z0-9_]{1,64}$/
 
 /** The BFF's check of a draft's `hyper` block: shape only; the platform checks it against the catalogue. */

@@ -7,18 +7,24 @@ import Card from '@/components/ui/Card'
 import Dialog from '@/components/ui/Dialog'
 import PromptPanel from '@/components/ui/PromptPanel'
 import { buttonClass } from '@/components/ui/Button'
-import SentenceBuilder, { type SentenceOptionTag } from '@/components/model-lab/SentenceBuilder'
+import SentenceBuilder, { benchmarkWord, orText, type SentenceOptionTag } from '@/components/model-lab/SentenceBuilder'
 import StepRail from '@/components/model-lab/frame/StepRail'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
 import { AllowanceBar, DuplicatesPanel, FindingList, FindingMark, FindingStatus, PriceBars, QuoteSkeleton, WhatRuns } from '@/components/model-lab/composer/TestQuote'
 import RunPreview from '@/components/model-lab/composer/RunPreview'
 import ModelSettings from '@/components/model-lab/composer/ModelSettings'
 import ChecksSection, { type LevelQuotes } from '@/components/model-lab/composer/ChecksSection'
+import { BeatsByRow, CatalogueBars, ClassesRow, ConfidenceChart, HitMeans, IdeaChips, BenchCardBody, JobDecides, ModelCardBody, PastHitRate, PricesOnFile, ReportShows, RoundTrip, RunContext, SelectedFeatures, StartFromSet, StoredWithRun, TestingChart, type ConfidenceExample } from '@/components/model-lab/composer/BoardParts'
+import { BENCH_SUB, LUCK_BLOCK, LUCK_ROWS, MODEL_SHORT, POSITION_SETTINGS, RULE_SETTINGS, hitRule, selectedFeatures } from '@/lib/model-lab/composer-board'
+import { screenHues } from '@/lib/model-lab/frame'
 import {
   ChosenUniverse,
   FamiliesPicker,
+  PhoneFold,
   InlineFindings,
   JobStep,
+  PositionsGroup,
+  TestingFields,
   RuleUniverse,
   RunSizeMeter,
   SettingsList,
@@ -28,19 +34,19 @@ import {
   type UniverseState,
 } from '@/components/model-lab/composer/Steps'
 import { hyperBlock, initialHyper, type HyperState, type SettingsCatalogue } from '@/lib/model-lab/settings'
-import { HOLDOUT_OFFERED, RIGORS, parseCheckPolicy } from '@/lib/model-lab/check-policy'
+import { HOLDOUT_MONTHS, HOLDOUT_OFFERED, RIGORS, parseCheckPolicy } from '@/lib/model-lab/check-policy'
 import { Tag } from '@/components/model-lab/ui'
 import { waitText } from '@/components/model-lab/Problem'
 import { cn } from '@/lib/utils'
 import { ModelLabError, type Draft, type ParamValue, type Plan, type Quota, type Quote, type Rigor, type Run } from '@/lib/model-lab/contract'
 import { labFetch, newIdempotencyKey } from '@/lib/model-lab/client'
-import { amountText, keepsIdempotencyKey, listedFindings, refusalAction, refusalStateId, variantsText, type RefusalAction } from '@/lib/model-lab/composer-view'
+import { amountFigure, amountText, keepsIdempotencyKey, listedFindings, refusalAction, refusalStateId, variantsText, type RefusalAction } from '@/lib/model-lab/composer-view'
 import { readStageCounts } from '@/lib/model-lab/results'
 import { stageCountsText } from '@/lib/model-lab/set-honesty'
 import { formatDay } from '@/lib/format-date'
 import { stateCopy } from '@/lib/state-copy'
 import { countCombinations } from '@/lib/model-lab/params'
-import { capabilityTag, type Capabilities, type CapabilityJob } from '@/lib/model-lab/capabilities'
+import { capabilityTag, type Capabilities, type CapabilityJob, type CapabilitySetting } from '@/lib/model-lab/capabilities'
 import {
   COMPOSER_STEPS,
   STEP_LABEL,
@@ -48,6 +54,8 @@ import {
   constraintChoices,
   doesOfJob,
   editorSettings,
+  familySelectable,
+  UNIVERSE_WORDS,
   initialFamilies,
   initialValues,
   inlineFindings,
@@ -82,8 +90,9 @@ const QUOTE_DELAY_MS = 400
 /** Quotes kept for this page, by draft: switching the level shows a price already in hand. */
 const QUOTE_CACHE_MAX = 60
 /** The run block's heading and its one primary action, in the Lab's noun (`lib/model-lab/ia.ts`). */
-const SUMMARY = `Your ${RUN.one}`
-const START = `Start ${RUN.one}`
+/** Composer board side card: "This run", its total, and "Run test" (Composer1..7). */
+const SUMMARY = `This ${RUN.one}`
+const START = 'Run test'
 /** The sentence slots a served setting stands behind (setting ids as served). */
 const SLOT_SETTING = { who: 'who', does: 'label', benchmark: 'bench', condition: 'regime' } as const
 
@@ -94,6 +103,10 @@ export type ComposerInitial = Readonly<{
   /** The earlier run whose trained model is reused; model settings are then fixed. */
   reuse: Readonly<{ testId: string }> | null
   mode: 'new' | 'again' | 'edit'
+  /** BE-41 "Test again": the run's whole draft as the platform served it, through `parseDraft`. Every setting starts from it. */
+  settings?: Draft | null
+  /** The run those settings come from. */
+  againOf?: string | null
 }>
 
 type ComposerProps = {
@@ -105,6 +118,8 @@ type ComposerProps = {
   quota: Quota
   /** B4.8: the platform's model settings catalogue; null (not served or unreadable) leaves the section and the draft's `hyper` out. */
   settings?: SettingsCatalogue | null
+  /** Composer6's explainer series: fixtures only (FV-37); null in production, where the chart is Being built. */
+  example?: ConfidenceExample | null
 }
 
 type QuoteState = 'idle' | 'loading' | 'ready' | 'failed'
@@ -118,7 +133,7 @@ type QuoteState = 'idle' | 'loading' | 'ready' | 'failed'
  * and Start run) stays beside the steps. The draft sent is today's, unchanged: no key is
  * added (`validate.ts` `parseDraft` rebuilds it key by key).
  */
-export default function Composer({ initial, capabilities, plan, quota, settings = null }: ComposerProps) {
+export default function Composer({ initial, capabilities, plan, quota, settings = null, example = null }: ComposerProps) {
   const router = useRouter()
   const search = useSearchParams()
   const step = parseStep(search.get('step'))
@@ -129,14 +144,23 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   const [kind, setKind] = useState<UniverseKind>(() => (initial.assets.length > 0 ? kindOfAssets(initial.assets) : 'list'))
   const [ruleRef, setRuleRef] = useState('')
   const [universeState, setUniverseState] = useState<UniverseState>({ phase: 'idle' })
-  const [rigor, setRigor] = useState<Rigor>('standard')
-  const [values, setValues] = useState<Record<string, ParamValue[]>>(() => initialValues(capabilities))
-  const [several, setSeveral] = useState<ReadonlySet<string>>(new Set())
-  const [families, setFamilies] = useState<string[]>(() => initialFamilies(capabilities))
-  const [holdout, setHoldout] = useState<number | null>(null)
+  const again = initial.settings ?? null
+  const [rigor, setRigor] = useState<Rigor>(again?.rigor ?? 'standard')
+  const [values, setValues] = useState<Record<string, ParamValue[]>>(() => (again ? copyValues(again.values) : initialValues(capabilities)))
+  const [several, setSeveral] = useState<ReadonlySet<string>>(() => new Set(again ? Object.keys(again.values).filter((id) => (again.values[id]?.length ?? 0) > 1) : []))
+  const [families, setFamilies] = useState<string[]>(() => (again ? [...again.families] : initialFamilies(capabilities)))
+  const [holdout, setHoldout] = useState<number | null>(again?.holdout?.months ?? null)
+  const diagnostics = again?.diagnostics ?? DIAGNOSTICS
   // B4.8: only while the platform takes settings (`enabled`); off, the section is left out and nothing is sent.
   const offered = settings !== null && settings.enabled && initial.reuse === null
-  const [hyper, setHyper] = useState<HyperState | null>(() => (offered ? initialHyper(settings) : null))
+  const [hyper, setHyper] = useState<HyperState | null>(() => (offered ? (again?.hyper ? { preset: again.hyper.preset, values: again.hyper.values } : again ? { preset: '', values: {} } : initialHyper(settings)) : null))
+  // BE-41 "Test again" reuses every setting: the run's own `hyper` (or none) goes back as served,
+  // under the run's own catalogue version, until the reader changes a model setting here.
+  const [hyperChanged, setHyperChanged] = useState(false)
+  const hyperAsRun = again !== null && !hyperChanged
+  // A run's model settings that cannot be sent now (the platform does not take them, or the
+  // catalogue is unreadable): the run is not offered, rather than sent without them (B2).
+  const hyperHeld = again?.hyper !== undefined && again?.hyper !== null && !offered
 
   const [quote, setQuote] = useState<Quote | null>(null)
   const [quoteState, setQuoteState] = useState<QuoteState>('idle')
@@ -173,7 +197,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   const reuse = initial.reuse
   const free = plan === 'free'
   const noStocks = assets.length === 0
-  const quoteNeeded = !free && !noStocks
+  const quoteNeeded = !free && !noStocks && !hyperHeld
 
   const draft: Draft = useMemo(
     () => ({
@@ -190,15 +214,15 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
         bench: [sentence.benchmark],
       },
       families,
-      diagnostics: DIAGNOSTICS,
+      diagnostics,
       reuseTestId: reuse?.testId ?? null,
       thesisId: initial.mode === 'new' ? null : initial.thesisId,
       // The installed worker requires the key; the backend refuses `true` (K increment 0), so it is never asked.
       registerCandidate: false,
-      ...(HOLDOUT_OFFERED && holdout !== null ? { holdout: { months: holdout } } : {}),
-      ...(offered ? withHyper(hyperBlock(settings, hyper, values.model ?? [])) : {}),
+      ...((HOLDOUT_OFFERED || again?.holdout) && holdout !== null ? { holdout: { months: holdout } } : {}),
+      ...(hyperAsRun ? withHyper(asRunHyper(again, values.model ?? [])) : offered ? withHyper(hyperBlock(settings, hyper, values.model ?? [])) : {}),
     }),
-    [sentence, assets, rigor, values, families, reuse, initial.mode, initial.thesisId, holdout, offered, settings, hyper]
+    [sentence, assets, rigor, values, families, diagnostics, again, reuse, initial.mode, initial.thesisId, holdout, offered, settings, hyper, hyperAsRun]
   )
   const draftJson = JSON.stringify(draft)
   const levelsKey = `${quoteAttempt}:${JSON.stringify({ ...draft, rigor: null })}`
@@ -277,7 +301,6 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   const job = jobOfDoes(capabilities.jobs, sentence.does)
   const universe = universeOf(capabilities, kind)
   const size = runSize(assets.length, draft.values.history ?? [], capabilities.limits.symbolYears)
-  const rail = railValues({ job, kind, assets, sentence, families, models: (draft.values.model ?? []).map((m) => labelOf(settingById.get('model')?.options, String(m))), values: draft.values, rigor })
 
   const optionTag: SentenceOptionTag = (slot, key) => {
     const setting = settingById.get(SLOT_SETTING[slot])
@@ -441,6 +464,20 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
       ? levels.quotes
       : { quick: null, standard: null, thorough: null }
 
+  const chosenFeatures = selectedFeatures(capabilities.features.baseColumns, capabilities.features.families, families, capabilities.features.catalogue)
+  const rail = railValues({
+    job,
+    kind,
+    assets,
+    sentence,
+    families,
+    features: chosenFeatures.length,
+    models: (draft.values.model ?? []).map((m) => MODEL_SHORT[String(m)] ?? labelOf(settingById.get('model')?.options, String(m))),
+    values: draft.values,
+    rigor,
+    holdout,
+    total: shownQuote ? amountFigure(shownQuote.total) : null,
+  })
   const ctx: SettingsContext = {
     viewer,
     sentence,
@@ -451,16 +488,60 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
     onSentence: setSentenceField,
     onValues: setParam,
     onSeveral: setSeveralFor,
+    labelOf: (id, value) => settingById.get(id)?.options?.find((o) => String(o.id) === String(value))?.label ?? null,
+    optionBody: (id, key) => {
+      if (id !== 'model' && id !== 'bench') return null
+      const option = settingById.get(id)?.options?.find((o) => String(o.id) === key)
+      if (!option) return null
+      return id === 'model' ? <ModelCardBody option={option} viewer={viewer} /> : <BenchCardBody option={option} sub={BENCH_SUB[key] ?? null} viewer={viewer} />
+    },
   }
   // Phone only: what Details folds away (lg and up always shows it).
   const runFolded = runOpen ? undefined : 'max-lg:hidden'
+  // Composer7 "Locked · plan": the luck block served `locked_plan` to this viewer.
+  const luckBlock = capabilities.resultBlocks.find((b) => b.id === LUCK_BLOCK)
+  const luckTag = luckBlock ? capabilityTag(luckBlock.availability, viewer) : null
+  const luckLocked = luckBlock && luckTag?.tag === 'Locked · plan' ? { rows: new Set(LUCK_ROWS), plan: luckBlock.plan, reason: luckTag.reason } : null
   const at = stepIndex(step)
   const section = sectionOf(capabilities, step)
   const sectionTag = section && section.availability.state !== 'available' ? capabilityTag(section.availability, viewer) : null
   const steps = COMPOSER_STEPS.map((key) => ({ key, label: sectionOf(capabilities, key)?.label ?? STEP_LABEL[key], value: rail[key] }))
   const prev = at > 0 ? COMPOSER_STEPS[at - 1] : null
   const next = at < COMPOSER_STEPS.length - 1 ? COMPOSER_STEPS[at + 1] : null
+  // Composer7 draws costs, slippage and the trading moment on Review; they stay served under Rules.
+  const costSettings = editorSettings(sectionOf(capabilities, 'rules')).filter((s) => COST_SETTINGS.has(s.id))
+  const targetSettings = {
+    main: editorSettings(sectionOf(capabilities, 'target')).filter((s) => s.id !== 'bench'),
+    bench: editorSettings(sectionOf(capabilities, 'target')).filter((s) => s.id === 'bench'),
+  }
+  const ruleSettings = splitRules(editorSettings(sectionOf(capabilities, 'rules')))
+  // Composer5 draws the feature delay among the testing fields; Features keeps the rest.
+  const featureSettings = editorSettings(sectionOf(capabilities, 'features')).filter((s) => !TESTING_SETTINGS.includes(s.id))
+  const modelSettings = splitModel(editorSettings(sectionOf(capabilities, 'model')), editorSettings(sectionOf(capabilities, 'features')))
+  const inRun = new Set([...capabilities.features.baseColumns, ...capabilities.features.families.filter((f) => families.includes(f.id)).flatMap((f) => f.columns)])
+  // The same three hues the family chips hold (FV-35), so a row's ring matches its chip.
+  const featureHues = screenHues(capabilities.features.families.filter((f) => familySelectable(f.id, f.availability)).map((f) => f.id))
   const universeText = universePhrase(kind, assets, kind === 'sector' || kind === 'country' ? ruleRef.trim() || null : null)
+
+  /** Run test: in This run on every step, and in the step's own actions on Review (Composer7); one at a time. */
+  function runButton(variant: 'primary' | 'secondary') {
+    return (
+      <button
+        ref={runRef}
+        type="button"
+        onClick={submit}
+        disabled={!canSubmit && !sending}
+        aria-disabled={sending || holding ? true : undefined}
+        // While the run is sent, the checks' "Ready to run" no longer describes it.
+        aria-describedby={sending ? undefined : statusId}
+        className={cn(buttonClass({ variant, size: 'md' }), 'disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-progress aria-disabled:opacity-50')}
+        data-composer-run=""
+      >
+        {sending ? 'Starting…' : START}
+        {holding ? <span aria-hidden="true" className="font-mono tabular-nums">&nbsp;· {clockText(waitLeft)}</span> : null}
+      </button>
+    )
+  }
 
   return (
     <div className="space-y-6">
@@ -471,7 +552,19 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
             <Tag>Trained model reused</Tag>
           </div>
         ) : (
-          <SentenceBuilder sentence={sentence} onChange={setSentence} universe={{ text: universeText, onOpen: () => go('stocks') }} optionTag={optionTag} />
+          <SentenceBuilder
+            sentence={sentence}
+            onChange={setSentence}
+            universe={{ text: universeText, onOpen: () => go('stocks') }}
+            optionTag={optionTag}
+            phrases={{
+              model: { text: orText((draft.values.model ?? []).map((m) => MODEL_WORD[String(m)] ?? String(m))), onOpen: () => go('model') },
+              features: { text: familiesText(families), onOpen: () => go('features') },
+              buyAt: { text: `${orText((draft.values.conf ?? []).map((v) => `${v}%`))} sure`, onOpen: () => go('rules') },
+              costs: { text: `${orText((draft.values.cost ?? []).map(String))} + ${orText((draft.values.slip ?? []).map(String))} bps`, onOpen: () => go('review') },
+              compared: { model: (draft.values.model ?? []).length > 1, buyAt: (draft.values.conf ?? []).length > 1, costs: (draft.values.cost ?? []).length + (draft.values.slip ?? []).length > 2 },
+            }}
+          />
         )}
       </section>
 
@@ -491,15 +584,28 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
               <p className="font-mono text-caption text-content-muted">Step {at + 1} of {COMPOSER_STEPS.length}</p>
               <h2 id={`${bodyId}-title`} ref={stepHeadingRef} tabIndex={-1} className="mt-1 text-section-title text-content-primary focus:outline-none">{STEP_TITLE[step]}</h2>
             </div>
-            {sectionTag ? <AvailTag tag={sectionTag.tag} reason={sectionTag.reason} /> : null}
+            <div className="flex flex-wrap items-center gap-3">
+              {sectionTag ? <AvailTag tag={sectionTag.tag} reason={sectionTag.reason} /> : null}
+              {/* Composer4: "Open Feature Lab" beside the step's title. */}
+              {step === 'features' && !reuse ? <Link href={labHref.features()} className={buttonClass({ variant: 'secondary', size: 'md' })}>Open Feature Lab</Link> : null}
+            </div>
           </div>
 
           <div className="mt-4 space-y-4 sm:mt-6 sm:space-y-6">
             {step === 'job' ? (
-              <JobStep jobs={capabilities.jobs} chosen={job} onPick={pickJob} viewer={viewer} />
+              <>
+                <JobStep jobs={capabilities.jobs} chosen={job} onPick={pickJob} viewer={viewer} />
+                <PhoneFold count={2}>
+                  <JobDecides jobs={capabilities.jobs} chosen={job} blocks={capabilities.resultBlocks} />
+                  <IdeaChips jobs={capabilities.jobs} />
+                </PhoneFold>
+              </>
             ) : step === 'stocks' ? (
               <>
                 <UniversePicker universes={capabilities.universes} kind={kind} onKind={pickKind} viewer={viewer} />
+                {/* Composer2: the list on the left; history and the run size on the right. */}
+                <div className="grid gap-6 md:grid-cols-2">
+                  <div className="min-w-0 md:col-start-1 md:row-start-1">
                 {universe && isChosenKind(kind) ? (
                   <ChosenUniverse universe={universe} assets={assets} onChange={setAssets} inputRef={stockInputRef} onAddRequest={focusStocks} />
                 ) : universe ? (
@@ -513,12 +619,26 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                     viewer={viewer}
                   />
                 ) : null}
-                <div className="grid gap-6 border-t border-[var(--line)] pt-4 md:grid-cols-2">
-                  <SettingsList settings={editorSettings(section)} ctx={ctx} phoneOpen={0} />
-                  {/* On a phone the run size reads in Your run (Details), not twice (FV-35 length). */}
-                  <div className="max-md:hidden">
-                    <RunSizeMeter size={size} />
                   </div>
+                  {/* FV-35 length: one phone fold for history, prices on file and what is stored; on wider screens its blocks sit in the grid. */}
+                  <PhoneFold count={editorSettings(section).length + 2} className="md:contents" keepOpen={editorSettings(section).some((s) => (draft.values[s.id]?.length ?? 0) > 1)}>
+                    <div className="min-w-0 space-y-4 md:col-start-2 md:row-start-1">
+                      <SettingsList settings={editorSettings(section)} ctx={ctx} phoneOpen={Number.POSITIVE_INFINITY} split="open" />
+                      {/* On a phone the run size reads in Your run (Details), not twice (FV-35 length). */}
+                      <div className="max-md:hidden">
+                        <RunSizeMeter size={size} />
+                      </div>
+                    </div>
+                    {/* Composer2: prices on file and what is stored with the run, side by side. */}
+                    <div className="grid gap-6 md:col-span-2 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+                      <PricesOnFile />
+                      <StoredWithRun
+                        rule={kind === 'sector' || kind === 'country' ? `${UNIVERSE_WORDS[kind]} · ${ruleRef.trim() || 'none chosen'}` : UNIVERSE_WORDS[kind]}
+                        tickers={assets}
+                        resolved={universeState.phase === 'answered' && universeState.resolution.outcome === 'resolved' ? universeState.resolution.asOf : null}
+                      />
+                    </div>
+                  </PhoneFold>
                 </div>
               </>
             ) : step === 'features' ? (
@@ -526,9 +646,35 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                 <AsTrained />
               ) : (
                 <>
+                  <PhoneFold count={1}>
+                    <StartFromSet />
+                  </PhoneFold>
                   <FamiliesPicker capabilities={capabilities} families={families} onChange={setFamilies} viewer={viewer} />
                   <InlineFindings findings={findings.filter((f) => f.setting === 'families')} viewer={viewer} />
-                  <SettingsList settings={editorSettings(section)} ctx={ctx} phoneOpen={0} />
+                  <PhoneFold count={2}>
+                    <CatalogueBars catalogue={capabilities.features.catalogue} inRun={inRun} families={capabilities.features.families} viewer={viewer} />
+                    <SelectedFeatures rows={chosenFeatures} held={featureHues} />
+                  </PhoneFold>
+                  {/* Composer4: the step's other settings sit behind "Every setting", with what cannot be picked yet. */}
+                  {featureSettings.length === 0 ? (
+                    <p className="flex items-center justify-end gap-2 text-caption text-content-muted" data-features-every="">
+                      Single measures
+                      <AvailTag tag={capabilityTag(capabilities.features.chooseColumns, viewer).tag} reason={capabilities.features.chooseColumns.reason} />
+                    </p>
+                  ) : (
+                  <details className="rounded-md border border-[var(--line)]" data-features-every="">
+                    <summary className="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-2 px-4 text-sm font-medium text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)]">
+                      <span>Every setting <span className="font-mono text-caption text-content-muted">{featureSettings.length}</span></span>
+                      <span className="flex items-center gap-2 text-caption font-normal text-content-muted">
+                        Single measures
+                        <AvailTag tag={capabilityTag(capabilities.features.chooseColumns, viewer).tag} reason={capabilities.features.chooseColumns.reason} />
+                      </span>
+                    </summary>
+                    <div className="px-4 pb-2">
+                      <SettingsList settings={featureSettings} ctx={ctx} phoneOpen={0} />
+                    </div>
+                  </details>
+                  )}
                 </>
               )
             ) : step === 'model' ? (
@@ -536,15 +682,58 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                 <AsTrained />
               ) : (
                 <>
-                  <SettingsList settings={editorSettings(section)} ctx={ctx} />
+                  {hyperHeld ? <HeldSettings againOf={initial.againOf ?? null} /> : null}
+                  {/* Composer5: the model cards, the model's own settings open, how it is tested, the six testing fields, then every other setting. */}
+                  <SettingsList settings={modelSettings.cards} ctx={ctx} wide={WIDE_SETTINGS} elements={MODEL_ELEMENTS} split="open" />
+                  <PhoneFold count={(offered && settings && hyper ? 1 : 0) + 2}>
                   {offered && settings && hyper ? (
-                    <ModelSettings catalogue={settings} state={hyper} models={draft.values.model ?? []} onChange={setHyper} />
+                    <ModelSettings
+                      catalogue={settings}
+                      state={hyper}
+                      models={draft.values.model ?? []}
+                      onChange={(next) => {
+                        setHyper(next)
+                        setHyperChanged(true)
+                      }}
+                      asRun={hyperAsRun ? (again?.hyper ? 'own' : 'none') : null}
+                    />
                   ) : null}
+                  <TestingChart
+                    historyYears={Number(draft.values.history?.[0] ?? capabilities.limits.historyYears.min)}
+                    train={Number(draft.values.train?.[0] ?? 0)}
+                    test={Number(draft.values.test?.[0] ?? 0)}
+                    embargo={Number(draft.values.embargo?.[0] ?? 0)}
+                    holdoutMonths={holdout}
+                  />
+                  <TestingFields
+                    settings={modelSettings.testing}
+                    ctx={ctx}
+                    holdout={holdout}
+                    onHoldout={HOLDOUT_OFFERED || again?.holdout ? setHoldout : null}
+                    holdoutMonths={HOLDOUT_MONTHS}
+                  />
+                  </PhoneFold>
+                  <SettingsList settings={modelSettings.rest} ctx={ctx} split="every" />
                 </>
               )
             ) : step === 'review' ? (
               <>
+              <div className="grid gap-6 xl:grid-cols-2 xl:gap-8">
+              <div className="min-w-0 space-y-6">
+                {hyperHeld ? <HeldSettings againOf={initial.againOf ?? null} /> : null}
                 <YourChoices steps={steps} onEdit={(key) => go(key)} />
+                {/* Costs and the trading moment sit under the choices, so the two columns end together (FV-35).
+                    On a phone the report and the costs open from one "Show N more". */}
+                <PhoneFold count={(job ? 1 : 0) + (costSettings.length > 0 ? 1 : 0)} keepOpen={costSettings.some((c) => (draft.values[c.id]?.length ?? 0) > 1)}>
+                  <ReportShows job={job} blocks={capabilities.resultBlocks} />
+                  {costSettings.length > 0 ? (
+                    <div className="space-y-3" data-review-costs="">
+                      <h3 className="text-card-title text-content-primary">Costs</h3>
+                      <RoundTrip cost={Number(draft.values.cost?.[0] ?? 0)} slip={Number(draft.values.slip?.[0] ?? 0)} />
+                      <SettingsList settings={costSettings} ctx={ctx} split="open" />
+                    </div>
+                  ) : null}
+                </PhoneFold>
                 {shownQuote ? (
                   <button
                     type="button"
@@ -559,11 +748,15 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                   </button>
                 ) : null}
                 {shownQuote ? (
-                  <div id={priceId} className={cn('grid gap-6 md:grid-cols-2', !priceOpen && 'max-md:hidden')} data-review-quote="">
+                  <div id={priceId} className={cn('grid gap-6 md:grid-cols-2 xl:grid-cols-1', !priceOpen && 'max-md:hidden')} data-review-quote="">
                     <WhatRuns quote={shownQuote} reuse={reuse !== null} />
                     <PriceBars quote={shownQuote} />
                   </div>
                 ) : null}
+                <RunContext variants={shownQuote ? shownQuote.variants : null} newThesis={initial.thesisId === null} />
+              </div>
+              {/* Composer7: the checks in the right column, at the board's width. */}
+              <div className="min-w-0 space-y-6">
                 {/* Phone: the checks open from one line that names the chosen stress level (FV-35 length). */}
                 <button
                   type="button"
@@ -582,12 +775,59 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                   onRigor={setRigor}
                   policy={shownPolicy}
                   levels={shownLevels}
-                  holdout={holdout}
-                  onHoldout={setHoldout}
-                  quote={shownQuote}
+                  levelTag={(level) => {
+                    const option = settingById.get('rigor')?.options?.find((o) => String(o.id) === level)
+                    return option ? capabilityTag(option.availability, viewer) : null
+                  }}
+                  locked={luckLocked}
                 />
                 </div>
                 <InlineFindings findings={findings.filter((f) => f.setting === 'rigor' || f.setting === 'holdout')} viewer={viewer} />
+              </div>
+              </div>
+              </>
+            ) : step === 'target' ? (
+              <>
+                {/* Composer3: classes and the margin on the left; the horizon and what a hit means on the right; then the base rate and the benchmark. */}
+                <div className="grid gap-x-8 gap-y-4 md:grid-cols-2">
+                  <div className="min-w-0 space-y-4 md:col-start-2 md:row-start-1">
+                    <SettingsList settings={targetSettings.main} ctx={ctx} split="open" wide={new Set(targetSettings.main.map((t) => t.id))} />
+                  </div>
+                  {/* "Hit means" runs the width of the step, under both columns. */}
+                  {job ? (
+                    <div className="min-w-0 md:col-span-2 md:row-start-2">
+                      <HitMeans text={hitRule(sentence.does, benchmarkWord(sentence.benchmark), sentence.gains[0] ?? null, sentence.losses[0] ?? null) ?? job.question} onChangeJob={() => go('job')} />
+                    </div>
+                  ) : null}
+                  {/* FV-35 length: one phone fold for the classes, the margin and the past hit rate; on wider screens its blocks sit in the grid. */}
+                  <PhoneFold count={3} className="md:contents">
+                    <div className="min-w-0 space-y-4 md:col-start-1 md:row-start-1">
+                      <ClassesRow />
+                      <BeatsByRow />
+                    </div>
+                    <div className="min-w-0 md:col-span-2 md:row-start-3 md:pt-2">
+                      <PastHitRate />
+                    </div>
+                  </PhoneFold>
+                </div>
+                <SettingsList settings={targetSettings.bench} ctx={ctx} split="open" wide={BENCH_WIDE} />
+              </>
+            ) : step === 'rules' ? (
+              <>
+                {/* Composer6: the chart first, then the rules on confidence, the positions, and every other setting. */}
+                <PhoneFold count={1}>
+                  <ConfidenceChart
+                    example={example}
+                    buyAt={(draft.values.conf ?? []).map(Number)}
+                    sellBelow={Number(draft.values.exitgap?.[0] ?? 50)}
+                    smooth={Number(draft.values.smooth?.[0] ?? 1)}
+                  />
+                </PhoneFold>
+                <SettingsList settings={ruleSettings.rules} ctx={ctx} split="open" />
+                <PhoneFold count={1}>
+                  <PositionsGroup settings={ruleSettings.positions} ctx={ctx} />
+                </PhoneFold>
+                <SettingsList settings={ruleSettings.rest} ctx={ctx} split="every" />
               </>
             ) : (
               <SettingsList settings={editorSettings(section)} ctx={ctx} />
@@ -606,6 +846,9 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                 ) : null}
                 <button type="button" onClick={() => go(next)} className={cn(buttonClass({ size: 'md' }), 'max-sm:px-3')}>Next: {sectionOf(capabilities, next)?.label ?? STEP_LABEL[next]}</button>
               </span>
+            ) : !free ? (
+              // Composer7: on Review, Run test is the step's own last action; This run then keeps Save draft only.
+              runButton('primary')
             ) : null}
           </nav>
         </section>
@@ -627,8 +870,28 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
               </button>
             </div>
 
+            {!free && shownQuote ? (
+              <p className={cn('flex items-baseline gap-2 text-content-primary', quoteState === 'loading' && 'opacity-60')} data-composer-total="">
+                <span className="font-mono text-[1.75rem] leading-none tabular-nums">{amountFigure(shownQuote.total)}</span>
+                <span className="text-sm text-content-muted">{shownQuote.total === 1 ? shownQuote.unit.one : shownQuote.unit.many}</span>
+              </p>
+            ) : null}
             {free ? (
-              <ProGate />
+              <>
+                {/* Phone (FV-35 length): one line and its link; the gate itself opens with Details. */}
+                <p className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium text-content-primary lg:hidden" data-composer-status="pro">
+                  {stateCopy('lab.composer.pro').title}
+                  <Link href="/pricing" className={buttonClass({ variant: 'secondary', size: 'sm' })}>{stateCopy('lab.composer.pro').primary}</Link>
+                </p>
+                <div className={runFolded}>
+                  <ProGate />
+                </div>
+              </>
+            ) : hyperHeld ? (
+              <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-content-primary" id={statusId} data-composer-status="settings-held">
+                <FindingMark severity="block" size="sm" />
+                {HELD_TITLE}
+              </p>
             ) : noStocks ? (
               <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-content-primary" id={statusId} data-composer-status="no-stocks">
                 <FindingMark severity="block" size="sm" />
@@ -644,9 +907,9 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                     <FindingStatus findings={shownQuote.findings} statusRef={statusRef} id={statusId} />
                     <p className={cn('font-mono text-caption tabular-nums text-content-primary', runFolded)} data-composer-variants="">{quoteCountText(shownQuote)}</p>
                     <DuplicatesPanel quote={shownQuote} onChange={focusCompared} />
-                    {/* A blocking finding stays in view with its fix; notes alone fold into Details on a phone. */}
+                    {/* A blocking finding stays in view with its fix; its detail and the notes fold into Details on a phone (FV-35). */}
                     <div className={shownQuote.findings.some((f) => f.severity === 'block') ? undefined : runFolded}>
-                      <FindingList findings={listedFindings(shownQuote)} onFix={applyFix} />
+                      <FindingList findings={listedFindings(shownQuote)} onFix={applyFix} fold={runFolded} />
                     </div>
                   </div>
                 ) : (
@@ -655,8 +918,17 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
               </div>
             )}
 
-            <div id={runDetailsId} className={cn('border-t border-[var(--line)] pt-4', runFolded)} data-composer-run-details="">
-              <RunSizeMeter size={size} />
+            <div id={runDetailsId} className={cn('space-y-4 border-t border-[var(--line)] pt-4', runFolded)} data-composer-run-details="">
+              {/* Desktop draws the meter in the Stocks step; the side card keeps the three counts (Composer2). */}
+              <div className="lg:hidden"><RunSizeMeter size={size} /></div>
+              <dl className="divide-y divide-[var(--line)] border-y border-[var(--line)] text-sm" data-composer-counts="">
+                {([['Stocks', assets.length], ['Stock-years', size.used], ['Variants', shownQuote ? shownQuote.variants : variants]] as const).map(([label, value]) => (
+                  <div key={label} className="flex items-baseline justify-between py-2">
+                    <dt className="text-content-muted">{label}</dt>
+                    <dd className="m-0 font-mono tabular-nums text-content-primary">{value}</dd>
+                  </div>
+                ))}
+              </dl>
             </div>
 
             {free ? null : (
@@ -665,22 +937,16 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                 <div className={runFolded}>
                   <AllowanceBar quota={quota} total={shownQuote ? shownQuote.total : null} />
                 </div>
-                <button
-                  ref={runRef}
-                  type="button"
-                  onClick={submit}
-                  disabled={!canSubmit && !sending}
-                  aria-disabled={sending || holding ? true : undefined}
-                  // While the run is sent, the checks' "Ready to run" no longer describes it.
-                  aria-describedby={sending ? undefined : statusId}
-                  className={cn(buttonClass({ size: 'md' }), 'w-full disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-progress aria-disabled:opacity-50')}
-                >
-                  {sending ? 'Starting…' : shownQuote ? `${START} · ${amountText(shownQuote.total, shownQuote.unit)}` : START}
-                  {holding ? <span aria-hidden="true" className="font-mono tabular-nums">&nbsp;· {clockText(waitLeft)}</span> : null}
+                <div className={cn('flex items-center gap-3', step === 'review' ? 'justify-end' : 'justify-between')}>
+                {step === 'review' ? null : runButton('secondary')}
+                {/* No drafts route is served: the control stays in place, off, with its reason (builder §4). */}
+                <button type="button" aria-disabled="true" title="Saving drafts is being built" className="min-h-11 cursor-not-allowed font-mono text-caption text-content-muted" data-composer-save-draft="">
+                  Save draft
                 </button>
+                </div>
               </div>
             )}
-            <p className="text-caption text-content-muted">Runs on past data. It does not say what will happen next.</p>
+            <p className="text-caption text-content-muted">Past prices. Not a forecast.</p>
           </Card>
         </aside>
 
@@ -699,6 +965,61 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   )
 }
 
+/** Settings served under Rules that Composer7 draws on Review, next to the price. */
+const COST_SETTINGS: ReadonlySet<string> = new Set(['cost', 'slip', 'exec'])
+
+/** Composer3: the benchmark cards run the full width of the step. */
+const BENCH_WIDE: ReadonlySet<string> = new Set(['bench'])
+
+/** Composer5: the model's choice spans the step as cards. */
+const WIDE_SETTINGS: ReadonlySet<string> = new Set(['model'])
+/** Composer5's testing fields, in the board's order (served ids). */
+const TESTING_SETTINGS: readonly string[] = ['train', 'test', 'embargo', 'lag']
+
+/** Composer5: the model choice (cards), the testing fields (with Features' delay), and every other model setting. */
+function splitModel(model: readonly CapabilitySetting[], features: readonly CapabilitySetting[]) {
+  const all = [...model, ...features]
+  return {
+    cards: model.filter((s) => s.id === 'model'),
+    testing: TESTING_SETTINGS.flatMap((id) => all.filter((s) => s.id === id)),
+    rest: model.filter((s) => s.id !== 'model' && !TESTING_SETTINGS.includes(s.id)),
+  }
+}
+const MODEL_ELEMENTS = { model: 'composer-model.model-cards' } as const
+
+/**
+ * Composer6's groups from the served Rules section: the rules on confidence and the positions,
+ * in board order, then every other served setting (a setting the board does not name included).
+ */
+function splitRules(settings: readonly CapabilitySetting[]) {
+  const pick = (ids: readonly string[]) => ids.flatMap((id) => settings.filter((s) => s.id === id))
+  const rules = pick(RULE_SETTINGS)
+  const positions = pick(POSITION_SETTINGS)
+  const named = new Set<string>([...RULE_SETTINGS, ...POSITION_SETTINGS, ...COST_SETTINGS])
+  return { rules, positions, rest: settings.filter((s) => !named.has(s.id)) }
+}
+
+/** The model as the sentence says it (Composer1): "A gradient-boosting model reads…". */
+const MODEL_WORD: Readonly<Record<string, string>> = {
+  logit: 'logistic-regression',
+  ridge: 'ridge',
+  knn: 'nearest-neighbours',
+  svm: 'support-vector',
+  forest: 'random-forest',
+  gbm: 'gradient-boosting',
+}
+
+/** "momentum, volatility and liquidity"; with no family the run reads its base columns only. */
+function familiesText(families: readonly string[]): string {
+  const words = families.map((f) => f.toLowerCase())
+  if (words.length === 0) return 'price-only'
+  return words.length === 1 ? words[0] : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`
+}
+
+function copyValues(values: Draft['values']): Record<string, ParamValue[]> {
+  return Object.fromEntries(Object.entries(values).map(([id, list]) => [id, [...list]]))
+}
+
 function labelOf(options: readonly { id: string | number; label: string | null }[] | null | undefined, id: string): string {
   return options?.find((o) => String(o.id) === id)?.label ?? id
 }
@@ -715,7 +1036,7 @@ function YourChoices({ steps, onEdit }: { steps: readonly { key: ComposerStep; l
       <h3 className="text-label-sm font-medium text-content-primary">Your choices</h3>
       <ol className="mt-2 divide-y divide-[var(--line)] border-y border-[var(--line)]" aria-label="Your choices">
         {steps.filter((s) => s.key !== 'review').map((s, i) => (
-          <li key={s.key} className="grid grid-cols-[1.5rem_6rem_minmax(0,1fr)_auto] items-center gap-3 py-2 text-sm">
+          <li key={s.key} className="grid grid-cols-[1.5rem_6rem_minmax(0,1fr)_auto] items-center gap-3 py-1.5 text-sm">
             <span className="font-mono text-caption text-content-muted">{i + 1}</span>
             <span className="text-content-primary">{s.label}</span>
             <span className="min-w-0 truncate text-content-muted">{s.value ?? 'Not chosen'}</span>
@@ -725,6 +1046,19 @@ function YourChoices({ steps, onEdit }: { steps: readonly { key: ComposerStep; l
       </ol>
     </div>
   )
+}
+
+/**
+ * The run's own `hyper`, as served (BE-41): its catalogue version, preset and values, kept for
+ * the models the draft still runs (the platform refuses settings of a model it does not run).
+ * Null when the run had none: a draft without `hyper` is the library-default job.
+ */
+function asRunHyper(again: Draft | null, models: readonly ParamValue[]): ReturnType<typeof hyperBlock> {
+  const block = again?.hyper
+  if (!block) return null
+  const runs = new Set(models.map(String))
+  const values = Object.fromEntries(Object.entries(block.values).filter(([key]) => runs.has(key.split('.')[0])))
+  return { catalogue: block.catalogue, preset: block.preset, values }
 }
 
 function withHyper(block: ReturnType<typeof hyperBlock>): Pick<Draft, 'hyper'> {
@@ -744,6 +1078,28 @@ function ProGate() {
       preview={<RunPreview />}
       actions={<Link href="/pricing" className={buttonClass({ size: 'sm' })}>{copy.primary}</Link>}
     />
+  )
+}
+
+const HELD_TITLE = "This run's model settings can't be sent now"
+
+/**
+ * BE-41 + B4.8: Test again reuses every setting. A run that carried its own model settings
+ * (`hyper`) while the platform does not take them now (or their catalogue cannot be read) is
+ * not offered: running it would train a different model. Said on Model, Review and This run.
+ */
+function HeldSettings({ againOf }: { againOf: string | null }) {
+  return (
+    <div role="note" className="space-y-1 rounded-md border border-[var(--line)] bg-[var(--surface-soft)] px-4 py-3" data-again-held="">
+      <p className="flex items-center gap-2 text-sm font-medium text-content-primary">
+        <FindingMark severity="block" size="sm" />
+        {HELD_TITLE}
+      </p>
+      <p className="text-body-sm text-content-muted">
+        Test again reuses every setting. The model settings this run used aren&rsquo;t taken right now, so running it would train a different model. It can run once they are.
+      </p>
+      {againOf ? <Link href={labHref.run(againOf)} className="inline-block text-sm text-content-primary underline underline-offset-4">Open the run</Link> : null}
+    </div>
   )
 }
 

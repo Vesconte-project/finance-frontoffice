@@ -3,10 +3,13 @@ import Composer, { type ComposerInitial } from '@/components/model-lab/Composer'
 import Problem from '@/components/model-lab/Problem'
 import PageFrame from '@/components/model-lab/frame/PageFrame'
 import StatePrompt from '@/components/ui/StatePrompt'
+import { PricesTo } from '@/components/model-lab/composer/BoardParts'
 import { buttonClass } from '@/components/ui/Button'
 import { labContext, load } from '@/lib/model-lab/context'
 import { ModelLabError } from '@/lib/model-lab/contract'
 import { LONG_STOCK_LIST } from '@/lib/model-lab/fixtures/quote'
+import { FIXTURE_CONFIDENCE } from '@/lib/model-lab/fixtures/confidence-example'
+import { modelLabMode } from '@/lib/model-lab/mode'
 import { ideaByKey } from '@/lib/model-lab/ideas'
 import { DEFAULT_SENTENCE } from '@/lib/model-lab/thesis-sentence'
 import { isUuid } from '@/lib/model-lab/validate'
@@ -14,7 +17,7 @@ import { labHref } from '@/lib/model-lab/ia'
 
 export const dynamic = 'force-dynamic'
 
-type Search = { idea?: string; thesis?: string; reuse?: string; edit?: string; step?: string }
+type Search = { idea?: string; thesis?: string; reuse?: string; edit?: string; step?: string; again?: string }
 
 const BACK = { href: labHref.home(), label: 'All theses' } as const
 
@@ -31,7 +34,8 @@ export default async function NewTestPage({ searchParams }: { searchParams: Prom
   const { source, viewer, fixtureState } = await labContext()
 
   let initial: ComposerInitial = {
-    sentence: ideaByKey(query.idea)?.sentence ?? DEFAULT_SENTENCE,
+    // The board's default job is Beat a benchmark (Composer1); `outperform` is served available.
+    sentence: ideaByKey(query.idea)?.sentence ?? { ...DEFAULT_SENTENCE, does: 'outperform' },
     // Fixture review only: a long list of stocks already chosen ("States" → Composer → Long list).
     assets: fixtureState?.composer === 'long-list' ? LONG_STOCK_LIST : [],
     thesisId: null,
@@ -40,6 +44,32 @@ export default async function NewTestPage({ searchParams }: { searchParams: Prom
   }
 
   let thesisId = query.thesis
+  // BE-41 "Test again": every setting of that run, read back from the platform, never guessed.
+  if (query.again !== undefined) {
+    if (!isUuid(query.again)) return <Problem error={new ModelLabError('not-found')} back={BACK} />
+    const read = await load(() => source.runSettings(query.again!))
+    if (!read.ok) return <Problem error={read.error} back={BACK} />
+    if (read.data.outcome === 'refused') {
+      const results = await load(() => source.getTestResults(query.again!))
+      const thesisHref = results.ok ? labHref.thesis(results.data.thesisId) : null
+      return (
+        <PageFrame title={TITLE.again} path={{ steps: [{ label: TITLE.again }] }}>
+          <StatePrompt
+            id="lab.composer.again.refused"
+            actions={(copy) => (
+              <>
+                {thesisHref ? <Link href={thesisHref} className={buttonClass()}>{copy.primary}</Link> : null}
+                <Link href={labHref.newThesis()} className={buttonClass({ variant: thesisHref ? 'secondary' : 'primary' })}>{copy.secondary}</Link>
+              </>
+            )}
+          />
+        </PageFrame>
+      )
+    }
+    const { draft } = read.data
+    initial = { ...initial, sentence: draft.sentence, assets: draft.assets, thesisId: read.data.thesisId, mode: 'again', settings: draft, againOf: read.data.testId }
+    thesisId = undefined
+  }
   if (query.reuse !== undefined) {
     if (!isUuid(query.reuse)) return <Problem error={new ModelLabError('not-found')} back={BACK} />
     const results = await load(() => source.getTestResults(query.reuse!))
@@ -73,8 +103,13 @@ export default async function NewTestPage({ searchParams }: { searchParams: Prom
   const settings = initial.reuse ? null : await source.settings().catch(() => null)
 
   return (
-    <PageFrame title={TITLE[initial.mode]} path={{ steps: [{ label: TITLE[initial.mode] }] }}>
-      <Composer initial={initial} capabilities={capabilities.data} plan={viewer.plan} quota={viewer.quota} settings={settings} />
+    <PageFrame
+      title={TITLE[initial.mode]}
+      path={{ steps: [{ label: TITLE[initial.mode] }] }}
+      // Composer boards: "Prices to Nov 11, 2026". No price date is served, so the pill stands in place.
+      actions={<PricesTo />}
+    >
+      <Composer initial={initial} capabilities={capabilities.data} plan={viewer.plan} quota={viewer.quota} settings={settings} example={modelLabMode() === 'fixtures' ? FIXTURE_CONFIDENCE : null} />
     </PageFrame>
   )
 }

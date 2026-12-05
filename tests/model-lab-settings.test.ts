@@ -15,6 +15,7 @@ import {
   parseSettings,
   settingApplies,
   settingTrackSpec,
+  typedSettingValues,
   valuesInForce,
   type HyperState,
   type SettingsCatalogue,
@@ -179,4 +180,31 @@ test('every compared setting value counts in the fixture quote; the flag off ref
   assert.equal((await off.settings())?.enabled, false)
   await assert.rejects(off.quote(draft({ hyper: { catalogue: 1, preset: 'prudent', values: {} } }) as unknown as Draft))
   assert.equal(await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, settings: 'absent' }).settings(), null)
+})
+
+test('a typed setting value keeps its kind, step, range and the catalogue value limit', () => {
+  const integer = { kind: 'integer' as const }
+  const track = { min: 2, max: 12, step: 1 }
+  // An integer setting never sends a fraction: 3.5 becomes a whole step.
+  assert.deepEqual(typedSettingValues('3.5', integer, track, 1), [4])
+  assert.deepEqual(typedSettingValues('3.4', integer, track, 1), [3])
+  // A stepped number snaps to its step.
+  assert.deepEqual(typedSettingValues('0.07', { kind: 'number' }, { min: 0.01, max: 0.3, step: 0.05 }, 1), [0.05])
+  // Out of range and junk are dropped; nothing usable is null.
+  assert.deepEqual(typedSettingValues('1, 13, x, 6', integer, track, 4), [6])
+  assert.equal(typedSettingValues('x, 99', integer, track, 4), null)
+  assert.equal(typedSettingValues('', integer, track, 4), null)
+  // Several values stop at the catalogue's limit (and never pass the BFF's eight), without repeats.
+  assert.deepEqual(typedSettingValues('2, 3, 3, 4, 5, 6', integer, track, 3), [2, 3, 4])
+  assert.equal(typedSettingValues('2,3,4,5,6,7,8,9,10,11', integer, track, 20)?.length, 8)
+  // One value when only one is allowed.
+  assert.deepEqual(typedSettingValues('5, 6', integer, track, 1), [5])
+})
+
+test('the model-settings box commits only a real edit, never a read-only or untouched one', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'model-lab', 'composer', 'ModelSettings.tsx'), 'utf8')
+  const commit = source.slice(source.indexOf('function commit('), source.indexOf('function commit(') + 600)
+  assert.match(commit, /const edited = draft !== null/)
+  assert.match(commit, /if \(readOnly \|\| !edited\) return/)
+  assert.match(commit, /typedSettingValues\(/)
 })

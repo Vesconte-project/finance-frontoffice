@@ -66,7 +66,8 @@ import { thesisDetailVariant, thesisEvidenceVariant, type ThesisDetailScenario }
 import { parseCapabilities, type Capabilities } from '../capabilities'
 import { parseRunIndex, type RunIndexPage } from '../run-index'
 import { parseTheses, parseThesisSummary } from '../theses'
-import { camelizeKeys, snakeizeKeys } from '../case'
+import { camelizeKeys, platformBody, snakeizeKeys } from '../case'
+import { parseRunSettings, runSettingsRefusal, type RunSettingsOutcome } from '../run-settings'
 import type { RunsQuery, UniverseRule } from '../read-models'
 import type { UniverseResolution } from '../universes'
 import { NEEDS_DATA_REASON, fixtureCapabilities, type CapabilitiesFixture, type UniversesFixture } from './capabilities'
@@ -105,8 +106,8 @@ export type FixtureState = Readonly<{
   thesis: ThesisDetailScenario
   // thesis unit: end
   /* composer unit (lab.composer.*): a long list of chosen stocks, a failing quote, or a Run the platform refuses. */
-  /** `duplicates`: the quote refuses exact copies (finance-backend #166, R5 D5). */
-  composer: 'ok' | 'long-list' | 'quote-fail' | 'refuse-quota' | 'refuse-forbidden' | 'refuse-unavailable' | 'duplicates'
+  /** `duplicates`: the quote refuses exact copies (finance-backend #166, R5 D5). `again-refused`: "Test again" answers 409 `draft_not_resubmittable` (BE-41). `again-hyper`: the run Test again reads carries its own model settings (`hyper`). */
+  composer: 'ok' | 'long-list' | 'quote-fail' | 'refuse-quota' | 'refuse-forbidden' | 'refuse-unavailable' | 'duplicates' | 'again-refused' | 'again-hyper'
   /** B4.8: the settings catalogue served and on, served with `enabled: false` (production until backend #185), or not served (404). */
   settings: 'on' | 'off' | 'absent'
   /** Panels unit: the panels screens (`fixtures/panels.ts`, "review scenarios"). */
@@ -171,7 +172,7 @@ const CHOICES = {
   data: ['fresh', 'partial', 'stale'],
   alerts: ['some', 'many', 'none', 'fail', 'closed'],
   thesis: ['full', 'new', 'busy', 'failing'],
-  composer: ['ok', 'long-list', 'quote-fail', 'refuse-quota', 'refuse-forbidden', 'refuse-unavailable', 'duplicates'],
+  composer: ['ok', 'long-list', 'quote-fail', 'refuse-quota', 'refuse-forbidden', 'refuse-unavailable', 'duplicates', 'again-refused', 'again-hyper'],
   settings: ['on', 'off', 'absent'],
   // Panels unit.
   panels: ['some', 'many', 'long', 'none', 'empty-library', 'fail', 'tabs-fail', 'few-days'],
@@ -753,6 +754,28 @@ export class FixtureSource implements ModelLabSource {
     const latest = tests.find((t) => t.status === 'completed' || t.status === 'expired')
     const evidence = evidenceOf(spec, latest, latest ? this.world.results.get(latest.id) : undefined, { stale: this.state.data === 'stale' ? 2 : null, partial: this.state.data === 'partial' })
     return thesisEvidenceVariant(this.state.thesis, evidence)
+  }
+
+  /**
+   * composer unit, BE-41: a run's settings, built in the backend's snake_case shape and read
+   * through the real reader (`parseRunSettings`), as `GET /tests/{id}/draft` serves them.
+   */
+  async runSettings(id: string): Promise<RunSettingsOutcome> {
+    const results = await this.ungatedResults(id)
+    if (this.state.composer === 'again-refused' || id === signalTestId()) return runSettingsRefusal(409, { reason: 'draft_not_resubmittable' })!
+    const record = [...this.world.runs.values()].find((r) => r.testId === id)
+    let draft: Draft
+    if (record) {
+      draft = record.draft
+    } else {
+      const { sentence, assets } = (await this.getThesis(results.thesisId)).summary
+      const values = { ...defaultValues(), horizon: [...sentence.horizons], label: [sentence.does], gain: [...sentence.gains], loss: [...sentence.losses], regime: [sentence.condition], bench: [sentence.benchmark] }
+      draft = { sentence, assets, rigor: 'standard', values, families: ['Momentum', 'Volatility', 'Liquidity'], diagnostics: { scout: false, decay: true, robust: true, lookahead: true }, reuseTestId: null, thesisId: null, registerCandidate: false }
+    }
+    // A run that carried its own model settings (B4.8): Test again must send them back unchanged.
+    if (this.state.composer === 'again-hyper') draft = { ...draft, hyper: { catalogue: SETTINGS_V1.version, preset: 'prudent', values: { 'gbm.max_depth': [4] } } }
+    const job = draft.sentence.does === 'outperform' ? 'beat' : draft.sentence.does === 'rise' ? 'rise' : draft.sentence.does === 'barrier' ? 'barrier' : null
+    return parseRunSettings({ test_id: id, thesis_id: results.thesisId, job, draft: platformBody({ ...draft, thesisId: results.thesisId, reuseTestId: null }) })
   }
 
   /** A run's results as main serves them to this plan (ENG-352): the gated parts null, with their reason. */
