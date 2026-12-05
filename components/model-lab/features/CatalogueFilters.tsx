@@ -19,14 +19,14 @@ export type FilterSelect = Readonly<{ key: string; label: string; options: reado
 function Select({ select, onChange }: { select: FilterSelect; onChange: (key: string, value: string) => void }) {
   const id = `filter-${select.key}`
   return (
-    <span className={cn('relative inline-flex h-9 min-w-0 items-center gap-2 rounded-md border border-[var(--line)] bg-[var(--surface)] pl-3 pr-8 text-sm', select.disabled ? 'opacity-60' : null)} title={select.disabled ?? undefined}>
+    <span className={cn('relative inline-flex h-9 min-w-0 items-center gap-2 rounded-md lg:w-[9rem] lg:shrink-0 border border-[var(--line)] bg-[var(--surface)] pl-3 pr-8 text-sm', select.disabled ? 'opacity-60' : null)} title={select.disabled ?? undefined}>
       <label htmlFor={id} className="text-content-muted">{select.label}</label>
       <select
         id={id}
         value={select.value ?? ''}
         disabled={select.disabled !== null}
         onChange={(e) => onChange(select.key, e.target.value)}
-        className="min-w-0 flex-1 appearance-none truncate bg-transparent text-content-primary sm:flex-none focus-visible:outline-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed"
+        className="min-w-0 flex-1 appearance-none truncate bg-transparent text-content-primary sm:flex-none lg:flex-1 focus-visible:outline-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed"
       >
         <option value="">All</option>
         {select.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -57,8 +57,8 @@ export default function CatalogueFilters({ selects, sorts, sort, scope, q }: { s
   }, [])
 
   return (
-    <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap" role="search" aria-label="Filter features">
-      <span className="relative col-span-2 inline-flex w-full sm:w-64 lg:w-72">
+    <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap lg:flex-nowrap" role="search" aria-label="Filter features">
+      <span className="relative col-span-2 inline-flex w-full sm:w-64 lg:w-52 lg:shrink-0">
         <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-content-muted" />
         <input
           type="search"
@@ -77,7 +77,7 @@ export default function CatalogueFilters({ selects, sorts, sort, scope, q }: { s
       <SegmentedControl options={['all', 'runs'] as const} optionDetails={{ all: { label: 'All' }, runs: { label: 'In runs' } }} value={scope} onChange={(v) => go('scope', v === 'all' ? '' : v)} ariaLabel="Which features" analyticsId="feature-lab-scope" />
       {selects.map((s) => <Select key={s.key} select={s} onChange={go} />)}
       {sorts.length > 1 ? (
-        <span className="col-span-2 flex items-center gap-2 lg:ml-auto">
+        <span className="col-span-2 flex shrink-0 items-center gap-2 lg:ml-auto">
           <span className="text-xs text-content-muted">Sort</span>
           <SegmentedControl options={sorts.map((s) => s.value)} optionDetails={Object.fromEntries(sorts.map((s) => [s.value, { label: s.label }]))} value={sort} onChange={(v) => go('sort', v)} ariaLabel="Sort by" analyticsId="feature-lab-sort" />
         </span>

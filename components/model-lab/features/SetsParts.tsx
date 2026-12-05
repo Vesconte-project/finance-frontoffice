@@ -13,6 +13,7 @@ import { PhoneLine } from '@/components/model-lab/PhoneFold'
 import { AlikeBar, Dumbbell } from './FeatureCharts'
 import { FamilyGlyph, GroupMark, OWN_SETS_REASON, ServedTag, hueOf, type Viewer } from './FeatureLabParts'
 import SetTick from './SetTick'
+import SetsSearch from './SetsSearch'
 
 /*
  * The round-3 FeaturesSets board's body: the sets table, set A with its versions, and A
@@ -23,6 +24,14 @@ import SetTick from './SetTick'
 
 /** Where the sets come from: the families the platform defines. */
 const ORIGIN = 'Vesconte'
+
+/** A set's version label ("v3"), from its versions when they are served; "Being built" in place otherwise. */
+function VersionLabel({ set, stat }: { set: FeatureGroup; stat: SetStat | null }) {
+  const last = stat?.versions.at(-1) ?? null
+  return last
+    ? <span className="font-mono text-xs font-normal text-content-muted">v{last.version}</span>
+    : <BeingBuiltCell subject={`${set.id} version`} width={84} height={20} />
+}
 
 function Marker({ side }: { side: 'A' | 'B' }) {
   return (
@@ -41,14 +50,19 @@ function MemberDots({ set, held }: { set: FeatureGroup; held: ReadonlySet<Family
 }
 
 const TH = 'px-2 pb-2 text-left text-xs font-normal text-content-muted'
-const TD = 'px-2 py-3 align-middle text-sm'
+const TD = 'whitespace-nowrap px-2 py-3 align-middle text-sm'
 
-export function SetsTable({ sets, stats, a, b, held, viewer }: { sets: readonly FeatureGroup[]; stats: FeatureStatistics | null; a: string; b: string; held: ReadonlySet<FamilyHue>; viewer: Viewer }) {
+export function SetsTable({ sets, all, q, stats, a, b, held, viewer }: { sets: readonly FeatureGroup[]; all: number; q: string; stats: FeatureStatistics | null; a: string; b: string; held: ReadonlySet<FamilyHue>; viewer: Viewer }) {
   const families = sets.map((s) => s.id)
   return (
     <section aria-label="Sets" className="space-y-3 rounded-md border border-[var(--line)] bg-[var(--surface)] px-3 py-4 sm:px-5" {...boardElement('featuresets.table')}>
       <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-content-secondary">
-        <span className="font-mono tabular-nums text-content-muted">{sets.length} sets</span>
+        <span className="flex flex-wrap items-center gap-3">
+          <SetsSearch q={q} />
+          {/* Whose sets: every set is Vesconte's until sets carry an owner. */}
+          <BeingBuiltCell subject="All, mine and shared sets" width={185} height={40} element="featuresets.whose" />
+          <span className="font-mono tabular-nums text-content-muted">{sets.length === all ? `${all} sets` : `${sets.length} of ${all} sets`}</span>
+        </span>
         <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
           {families.map((f) => <span key={f} className="inline-flex items-center gap-1.5"><FamilyGlyph family={f} held={held} />{f}</span>)}
           <span className="text-content-muted">Tick two to compare</span>
@@ -77,7 +91,7 @@ export function SetsTable({ sets, stats, a, b, held, viewer }: { sets: readonly 
                 <tr key={s.id} className={cn('border-b border-[var(--line-soft)]', side ? 'bg-[var(--surface-soft)]' : null)} data-feature-set={s.id}>
                   <td className={TD}><SetTick id={s.id} name={s.id} a={a} b={b} /></td>
                   <td className={TD}>
-                    <span className="inline-flex items-center gap-2 font-medium text-content-primary">{s.id}{side ? <Marker side={side} /> : null}</span>
+                    <span className="inline-flex items-center gap-2 font-medium text-content-primary">{s.id}<VersionLabel set={s} stat={st} />{side ? <Marker side={side} /> : null}</span>
                   </td>
                   <td className={TD}><MemberDots set={s} held={held} /></td>
                   <td className={cn(TD, 'font-mono tabular-nums')}>{s.features.length}</td>
@@ -89,6 +103,7 @@ export function SetsTable({ sets, stats, a, b, held, viewer }: { sets: readonly 
                 </tr>
               )
             })}
+            {sets.length === 0 ? <tr><td colSpan={9} className={cn(TD, 'text-content-secondary')}>No sets match “{q}”.</td></tr> : null}
           </tbody>
         </table>
       </div>
@@ -137,9 +152,11 @@ export function SetPanel({ set, stat, held }: { set: FeatureGroup; stat: SetStat
       {stat ? (
         <p className="font-mono text-xs text-content-secondary">Catalogue {stat.catalogueVersion} · {stat.lookAlikeGroups} look-alike groups at 0.70</p>
       ) : <BeingBuiltCell subject="Catalogue version and look-alike groups" height={24} />}
-      {stat ? <Versions stat={stat} /> : (
-        <BeingBuilt size="block" height={154} label="Versions" headingLevel="h3">Each version of this set, with what it added, removed and ran.</BeingBuilt>
-      )}
+      <PhoneLine label="Versions" summary={stat ? `${stat.versions.length} versions` : 'Being built'} data="versions">
+        {stat ? <Versions stat={stat} /> : (
+          <BeingBuilt size="block" height={154} label="Versions" headingLevel="h3">Each version of this set, with what it added, removed and ran.</BeingBuilt>
+        )}
+      </PhoneLine>
       <div className="mt-auto flex flex-wrap gap-2">
         <button type="button" disabled title={OWN_SETS_REASON} className={cn(buttonClass({ variant: 'secondary' }), 'opacity-60')}>Edit</button>
         <button type="button" disabled title={OWN_SETS_REASON} className={cn(buttonClass({ variant: 'secondary' }), 'opacity-60')}>Duplicate</button>
@@ -185,8 +202,8 @@ export function ComparePanel({ a, b, stats, held, swapHref }: { a: FeatureGroup;
         <div className="space-y-1.5">
           <h2 className="text-2xl font-medium text-content-primary">Compare sets</h2>
           <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-            <span className="inline-flex items-center gap-1.5 text-content-primary"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-[var(--text)]" />A {a.id}</span>
-            <span className="inline-flex items-center gap-1.5 text-[var(--color-accent)]"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full border-2 border-[var(--color-accent)]" />B {b.id}</span>
+            <span className="inline-flex items-center gap-1.5 text-content-primary"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-[var(--text)]" />A {a.id} <VersionLabel set={a} stat={sa} /></span>
+            <span className="inline-flex items-center gap-1.5 text-[var(--color-accent)]"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full border-2 border-[var(--color-accent)]" />B {b.id} <VersionLabel set={b} stat={sb} /></span>
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

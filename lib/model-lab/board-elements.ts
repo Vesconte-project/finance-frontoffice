@@ -91,7 +91,7 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
     { id: 'catalogue.lens', name: 'Lens', board: 'FeaturesCatalogue', at: { ...FULL(93), phone: { absent: lensOnAPhone('FeaturesCatalogue') } } },
     { id: 'catalogue.sources', name: 'Source tiles', board: 'FeaturesCatalogue', at: FULL(169) },
     { id: 'catalogue.key', name: 'Dot key', board: 'FeaturesCatalogue', drawn: 'content', at: FULL(24) },
-    { id: 'catalogue.filters', name: 'Filter row', board: 'FeaturesCatalogue', drawn: 'content', at: FULL(36) },
+    { id: 'catalogue.filters', name: 'Filter row', board: 'FeaturesCatalogue', drawn: 'content', at: FULL(40) },
     { id: 'catalogue.table', name: 'Catalogue table', board: 'FeaturesCatalogue', at: { desktop: { width: 1312, height: 894 }, tablet: { height: 894 }, phone: { height: 700 } } },
     { id: 'catalogue.footer', name: 'Keys, verdict rule and data health', board: 'FeaturesCatalogue', at: { desktop: { width: 1270, height: 60 }, tablet: { height: 60 }, phone: { height: 60 } } },
   ],
@@ -106,7 +106,9 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
   featuresets: [
     // Its height follows the served sets (three today, five on the board): only its width is the board's.
     { id: 'featuresets.table', name: 'Sets table', board: 'FeaturesSets', at: { desktop: { width: 1312 }, tablet: { height: 250 }, phone: { height: 300 } } },
-    { id: 'featuresets.set', name: 'Set A', board: 'FeaturesSets', at: { desktop: { width: 420, height: 458 }, tablet: { height: 360 }, phone: { height: 440 } } },
+    { id: 'featuresets.search', name: 'Search sets', board: 'FeaturesSets', drawn: 'content', at: { desktop: { width: 240, height: 36 }, tablet: { width: 240, height: 36 }, phone: { height: 36 } } },
+    { id: 'featuresets.whose', name: 'All, Mine, Shared', board: 'FeaturesSets', at: { desktop: { width: 185, height: 40 }, tablet: { width: 185, height: 40 }, phone: { width: 185, height: 40 } } },
+    { id: 'featuresets.set', name: 'Set A', board: 'FeaturesSets', at: { desktop: { width: 420, height: 458 }, tablet: { height: 360 }, phone: { height: 340 } } },
     { id: 'featuresets.compare', name: 'Compare sets', board: 'FeaturesSets', at: { desktop: { width: 876, height: 458 }, tablet: { height: 458 }, phone: { height: 458 } } },
   ],
 }

@@ -36,6 +36,10 @@ export default async function FeatureSetsPage({ searchParams }: { searchParams: 
   const view = catalogueView(caps.data)
   const sets = vesconteSets(view)
   const held = groupHues(sets)
+  const q = typeof params.q === 'string' ? params.q.trim().slice(0, 64) : ''
+  const needle = q.toLowerCase()
+  // Search sets: by name or by a member's column name.
+  const shown = needle ? sets.filter((s) => s.id.toLowerCase().includes(needle) || s.features.some((f) => f.id.toLowerCase().includes(needle))) : sets
   const [a, b] = pickedSets(sets, typeof params.a === 'string' ? params.a : null, typeof params.b === 'string' ? params.b : null)
 
   return (
@@ -44,7 +48,7 @@ export default async function FeatureSetsPage({ searchParams }: { searchParams: 
         <StatePrompt id="lab.features.sets.unpublished" actions={(c) => <Link href={labHref.features()} className={buttonClass({ size: 'sm' })}>{c.primary}</Link>} />
       ) : (
         <div className="space-y-4">
-          <SetsTable sets={sets} stats={stats} a={a.id} b={b?.id ?? ''} held={held} viewer={viewer} />
+          <SetsTable sets={shown} all={sets.length} q={q} stats={stats} a={a.id} b={b?.id ?? ''} held={held} viewer={viewer} />
           <div className="grid gap-4 lg:grid-cols-[minmax(0,420fr)_minmax(0,876fr)]">
             <SetPanel set={a} stat={stats?.sets[a.id] ?? null} held={held} />
             {b ? (

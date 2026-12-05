@@ -55,6 +55,23 @@ test('served: the 151 features of the catalogue, its sources, the lens and made-
   await expect(page.locator('[data-catalogue-range]')).toHaveText('13–24 of 151')
 })
 
+test('at 1440 the filter row is one line, as on the board, in both states', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  for (const state of [PRODUCTION, SERVED]) {
+    await preview(page, state)
+    await page.goto('/lab/features')
+    await streamed(page)
+    const filters = page.locator('[data-board-element="catalogue.filters"]')
+    await expect(filters).toBeVisible()
+    const row = await filters.boundingBox()
+    expect(row!.height, state).toBeLessThanOrEqual(44)
+    // Every control stays: search, scope, four selects, and (served) the sort.
+    await expect(page.getByRole('searchbox', { name: 'Search features' })).toBeVisible()
+    for (const name of ['Source', 'Family', 'Timing', 'Verdict']) await expect(page.getByRole('combobox', { name })).toBeVisible()
+  }
+  await expect(page.getByRole('radiogroup', { name: 'Sort by' })).toBeVisible()
+})
+
 test('the filters narrow the table and keep the address; nothing matching shows the way back', async ({ page }) => {
   await preview(page, SERVED)
   await page.goto('/lab/features')
@@ -104,6 +121,13 @@ test('sets: the families a run takes today; ticking another set compares it', as
   await expect(page.locator('[data-feature-set]')).toHaveCount(3)
   await expect(page.getByRole('region', { name: 'Compare sets' })).toContainText('Momentum')
   // Each tick is an address: the box shows ticked once the page has moved to it.
+  // Whose sets and each set's version stay in place, Being built while no owner or version is served.
+  await expect(page.locator('[data-board-element="featuresets.whose"]')).toHaveAttribute('data-being-built', 'featuresets.whose')
+  await expect(page.locator('[data-feature-set="Momentum"] [data-being-built]').first()).toBeVisible()
+  await page.getByRole('searchbox', { name: 'Search sets' }).fill('rolling_vol')
+  await expect(page).toHaveURL(/q=rolling_vol/)
+  await expect(page.locator('[data-feature-set]')).toHaveCount(1)
+  await page.goto('/lab/features/sets')
   await page.getByRole('checkbox', { name: 'Compare Liquidity' }).click()
   await expect(page).toHaveURL(/b=Liquidity/)
   await expect(page.getByRole('checkbox', { name: 'Compare Liquidity' })).toBeChecked()
