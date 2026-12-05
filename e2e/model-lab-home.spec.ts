@@ -116,6 +116,36 @@ test.describe('the home', () => {
     await expect(page.locator('[data-past-data-note]')).toHaveText('Past data only. Not a forecast, not advice.')
   })
 
+  test('a thesis row prints the same after-costs figure as Recent runs and the Runs table for the same run (served in percent)', async ({ page }) => {
+    const figure = /[+−]\d+\.\d%/
+    const read = (s: string | null) => s?.match(figure)?.[0] ?? null
+    await page.goto('/lab')
+    // Each thesis row's run and its figure; a set has none (per variant).
+    const rows = new Map<string, string | null>()
+    for (const row of await page.locator('[data-thesis-run]').all()) rows.set((await row.getAttribute('data-thesis-run'))!, read(await row.locator('[data-latest-run]').innerText()))
+    const jobs = await page.locator('[data-job-group]').evaluateAll((groups) => groups.map((g) => g.getAttribute('data-job-group')).filter((j) => j && j !== 'none'))
+    let compared = 0
+    const recent = page.getByRole('region', { name: 'Recent runs' })
+    for (const link of await recent.locator('[data-recent-run]').all()) {
+      const run = (await link.getAttribute('data-recent-run'))!
+      if (!rows.has(run)) continue
+      expect(rows.get(run), `Recent runs, run ${run}`).toBe(read(await link.innerText()))
+      if (rows.get(run) !== null) compared++
+    }
+    for (const job of jobs) {
+      await page.goto(`/lab/runs?job=${job}`)
+      for (const row of await page.locator('[data-run-row]').all()) {
+        const run = (await row.getAttribute('data-run-row'))!
+        if (!rows.has(run)) continue
+        // The return after costs is the first number column of the row.
+        expect(rows.get(run), `Runs table, run ${run}`).toBe(read(await row.locator('td.text-right.font-mono').first().innerText()))
+        if (rows.get(run) !== null) compared++
+      }
+    }
+    // Not an empty proof: the default fixtures have a single completed run on both lists.
+    expect(compared).toBeGreaterThan(0)
+  })
+
   test('the kept models are counted and split by job; the recent runs are one job, with links to the others', async ({ page }) => {
     await page.goto('/lab')
     const kept = page.getByRole('region', { name: 'Kept models' })

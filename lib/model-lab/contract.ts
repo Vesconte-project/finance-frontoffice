@@ -61,9 +61,19 @@ export type ThesisSummary = Readonly<{
   checksHolding: number
   checksTotal: number
   testedAt: string | null
+  /**
+   * PERCENT, as finance-backend serves it (51.125 is +51.1%), never a fraction: the same unit
+   * as the run index `numbers` and the evidence `stats`. Read by `parseThesisSummary`
+   * (`theses.ts`); format with `percent` (`runs-view.ts`), never `pct` (which takes a fraction).
+   * Null with its reason in `unavailable`.
+   */
   returnAfterCosts: number | null
+  /** PERCENT, as `returnAfterCosts`: the benchmark's total over the same run. */
   benchmarkReturn: number | null
+  /** Equity lines rebased to 1 (base 1), not returns. */
   sparkline: Sparkline | null
+  /** The run these numbers come from (also served for a set); null with no completed run, absent in hand-made rows. */
+  testId?: string | null
   /** When an admin shared it with the other admins; always null for customers. */
   sharedAt: string | null
   /** The thesis's job (N-decisions §1); absent from older backends, null when unread. */

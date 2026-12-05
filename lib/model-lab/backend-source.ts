@@ -2,7 +2,8 @@ import 'server-only'
 import { camelizeKeys, platformBody } from './case'
 import { isHoldOutOpening, parseHoldOut, parseTestResults, parseVariantDetail } from './results'
 import { parseComparison } from './compare'
-import { withDetailJobs, withThesisJob } from './jobs'
+import { withDetailJobs } from './jobs'
+import { parseThesisSummary, parseTheses } from './theses'
 import {
   HOLDOUT_REFUSALS,
   KEEP_REFUSALS,
@@ -157,8 +158,27 @@ export class BackendSource implements ModelLabSource {
       throw toModelLabError(error)
     }
   }
-  async listTheses() { return this.list<ThesisSummary>(await this.read('/model-lab/theses'), 'theses').map(withThesisJob) }
-  getThesis = async (id: string) => withDetailJobs(await this.read<ThesisDetail>(`/model-lab/theses/${id}`))
+  /** Read raw and strict (`theses.ts`): returns stay in percent, as served. */
+  async listTheses(): Promise<readonly ThesisSummary[]> {
+    try {
+      const response = await this.session.request(this.scoped('/model-lab/theses'))
+      return parseTheses(await response.json())
+    } catch (error) {
+      throw toModelLabError(error)
+    }
+  }
+  /** The page's `summary` goes through the same strict reader as the list's lines. */
+  async getThesis(id: string): Promise<ThesisDetail> {
+    try {
+      const response = await this.session.request(this.scoped(`/model-lab/theses/${id}`))
+      const body: unknown = await response.json()
+      if (!isRecord(body)) throw new ModelLabError('upstream')
+      const detail = withDetailJobs(camelizeKeys<ThesisDetail>(body))
+      return { ...detail, summary: parseThesisSummary(body.summary) }
+    } catch (error) {
+      throw toModelLabError(error)
+    }
+  }
   getEvidence = (id: string) => this.read<ThesisEvidence>(`/model-lab/theses/${id}/evidence`)
   getTestResults = async (id: string): Promise<TestResults> => parseTestResults(await this.read(`/model-lab/tests/${id}/results`, toResultsError))
   getVariantDetail = async (id: string, variant: string): Promise<VariantDetail> =>
@@ -171,7 +191,14 @@ export class BackendSource implements ModelLabSource {
   }
   addNote = (thesisId: string, text: string) => this.send<Note>('POST', `/model-lab/theses/${thesisId}/notes`, { text })
   updateWatch = (thesisId: string, watch: WatchSettings) => this.send<WatchSettings>('PATCH', `/model-lab/theses/${thesisId}/watch`, watch)
-  shareThesis = (thesisId: string) => this.send<ThesisSummary>('POST', `/model-lab/theses/${thesisId}/share`, {})
+  async shareThesis(thesisId: string): Promise<ThesisSummary> {
+    try {
+      const response = await this.session.request(`/model-lab/theses/${thesisId}/share`, { method: 'POST', body: { account_id: this.session.account.id } })
+      return parseThesisSummary(await response.json())
+    } catch (error) {
+      throw toModelLabError(error)
+    }
+  }
   async keepVariant(testId: string, variantId: string): Promise<KeepOutcome> {
     try {
       const response = await this.session.request(`/model-lab/tests/${testId}/variants/${encodeURIComponent(variantId)}/keep`, { method: 'POST', body: { account_id: this.session.account.id } })

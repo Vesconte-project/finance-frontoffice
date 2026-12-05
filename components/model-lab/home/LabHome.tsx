@@ -4,7 +4,6 @@ import LabErrorPrompt from '@/components/model-lab/Problem'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
 import FamilyMark from '@/components/model-lab/frame/FamilyMark'
 import type { FamilyHue } from '@/lib/model-lab/frame'
-import { pct } from '@/components/model-lab/ui'
 import MissingValue from '@/components/ui/MissingValue'
 import { formatDay } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
@@ -30,9 +29,9 @@ function JobTag({ info, viewer }: { info: JobInfo; viewer: Viewer }) {
   return <AvailTag tag={tag.tag} reason={tag.reason} />
 }
 
-/** A signed fraction in gain or loss ink. */
+/** A served percent (the thesis line's unit, `theses.ts`) in gain or loss ink, printed as Recent runs prints it. */
 function Signed({ value }: { value: number }) {
-  return <span className={cn('font-mono tabular-nums', value > 0 ? 'text-[var(--up-ink,var(--up))]' : value < 0 ? 'text-[var(--down)]' : 'text-content-primary')}>{pct(value)}</span>
+  return <span className={cn('font-mono tabular-nums', value > 0 ? 'text-[var(--up-ink,var(--up))]' : value < 0 ? 'text-[var(--down)]' : 'text-content-primary')}>{percent(value)}</span>
 }
 
 /** One thesis in its job group: its mark and sentence, its stocks, its latest run and how many of its models are kept. */
@@ -42,7 +41,7 @@ function ThesisRow({ line, held }: { line: ThesisLine; held: ReadonlySet<FamilyH
   const day = formatDay(t.testedAt)
   return (
     <li>
-      <Link href={labHref.thesis(t.id)} className={cn(ROW, 'rounded-md px-2 py-3 hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]')} data-thesis-row={t.id}>
+      <Link href={labHref.thesis(t.id)} className={cn(ROW, 'rounded-md px-2 py-3 hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]')} data-thesis-row={t.id} data-thesis-run={t.testId ?? undefined}>
         <span className="col-span-2 min-w-0 space-y-1.5 sm:col-span-1">
           <FamilyMark family={thesisFamily(t)} held={held} className="items-start [&>span:first-child]:mt-1">
             <span className="line-clamp-2 whitespace-normal text-[15px] leading-snug" title={t.statement}>{t.statement}</span>
@@ -58,7 +57,7 @@ function ThesisRow({ line, held }: { line: ThesisLine; held: ReadonlySet<FamilyH
                 <span className="block text-[15px] leading-tight" data-return="">
                   <span className="sr-only">After costs </span>
                   <Signed value={t.returnAfterCosts} />
-                  {t.benchmarkReturn !== null ? <span className="ml-1.5 font-mono text-[12px] text-content-muted">vs {pct(t.benchmarkReturn)}</span> : null}
+                  {t.benchmarkReturn !== null ? <span className="ml-1.5 font-mono text-[12px] text-content-muted">vs {percent(t.benchmarkReturn)}</span> : null}
                 </span>
               ) : (
                 <MissingValue variant="label" reason={t.unavailable?.returnAfterCosts === 'test_is_a_set' ? 'Per variant' : MISSING_REASON.notCalculated} subject="Return after costs" />
@@ -210,7 +209,7 @@ export function RecentRuns({ read, catalogue }: { read: RecentRunsRead; catalogu
           const why = missingReason(r.numbers.unavailable.returnAfterCosts)
           return (
             <li key={r.testId}>
-              <Link href={labHref.run(r.testId)} className="grid min-h-10 grid-cols-[3.5rem_minmax(0,1fr)_auto_1rem] items-center gap-x-3 rounded-md px-1 hover:bg-[var(--surface-soft)]">
+              <Link href={labHref.run(r.testId)} data-recent-run={r.testId} className="grid min-h-10 grid-cols-[3.5rem_minmax(0,1fr)_auto_1rem] items-center gap-x-3 rounded-md px-1 hover:bg-[var(--surface-soft)]">
                 <span className="font-mono text-[12px] text-content-muted">{formatDay(r.at) ?? ''}</span>
                 <span className="truncate text-body-sm text-content-primary" title={r.thesisTitle}>{r.thesisTitle}</span>
                 <span className="text-right font-mono text-[13px] tabular-nums">

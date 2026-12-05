@@ -1,11 +1,11 @@
 import Link from 'next/link'
 import { dayOf, shortDay, type AlertSource, type PulseDay } from '@/lib/model-lab/alerts-view'
 import Sparkline from '../Sparkline'
-import { pct } from '../ui'
 import AlertsPulse from './AlertsPulse'
 import { NeededMark, SourceIcon } from './marks'
 import styles from './alerts.module.css'
 import { labHref } from '@/lib/model-lab/ia'
+import { percent } from '@/lib/model-lab/runs-view'
 
 /**
  * Where a source's alert settings live: a panel's Schedule and triggers block. A
@@ -90,7 +90,7 @@ export default function SourceCard({
                   <dt>{testedDay ? `Run of ${shortDay(testedDay)}` : 'Last run'}, after costs</dt>
                   <dd className="flex-col !items-end !gap-1">
                     <Sparkline thesis={thesis.sparkline.thesis} benchmark={thesis.sparkline.benchmark} />
-                    <span>{pct(thesis.returnAfterCosts)} vs benchmark {pct(thesis.benchmarkReturn)}</span>
+                    <span>{percent(thesis.returnAfterCosts)} vs benchmark {percent(thesis.benchmarkReturn)}</span>
                   </dd>
                 </div>
               ) : null}

@@ -30,8 +30,9 @@ const EXAMPLE: ThesisSummary = {
   checksHolding: 0,
   checksTotal: 0,
   testedAt: null,
-  returnAfterCosts: 0.124,
-  benchmarkReturn: 0.081,
+  // Percent, the thesis line's unit (`theses.ts`).
+  returnAfterCosts: 12.4,
+  benchmarkReturn: 8.1,
   sparkline: EXAMPLE_PATH,
   sharedAt: null,
 }
