@@ -136,7 +136,7 @@ const CHOICES = {
   checks: ['served', 'trials', 'absent'],
   keep: ['ok', 'refuse'],
   holdout: ['none', 'kept', 'seen', 'other'],
-  capabilities: ['v1', 'rich', 'absent'],
+  capabilities: ['v1', 'rich', 'absent', 'fail'],
   scale: ['normal', 'heavy'],
   universes: ['today', 'wired'],
 } as const
@@ -338,6 +338,7 @@ export class FixtureSource implements ModelLabSource {
 
   async capabilities(): Promise<Capabilities> {
     if (this.state.capabilities === 'absent') throw new ModelLabError('not-found')
+    if (this.state.capabilities === 'fail') throw new ModelLabError('upstream')
     return parseCapabilities(fixtureCapabilities(this.state.capabilities, this.state.plan, this.state.universes))
   }
 
@@ -349,7 +350,7 @@ export class FixtureSource implements ModelLabSource {
   async resolveUniverse(rule: UniverseRule, tickers: readonly string[] | null = null): Promise<UniverseResolution> {
     // Today the platform has no resolver: the same honest answer as `BackendSource` on a 404.
     if (this.state.universes === 'today') return { outcome: 'not_open', rule }
-    const served = this.state.capabilities === 'absent' ? null : (await this.capabilities()).universes.find((u) => u.kind === rule.kind)
+    const served = this.state.capabilities === 'absent' || this.state.capabilities === 'fail' ? null : (await this.capabilities()).universes.find((u) => u.kind === rule.kind)
     if (served && served.availability.state !== 'available' && rule.kind !== 'platform') return { outcome: 'unavailable', rule, availability: served.availability }
     return resolveFixtureUniverse(rule, tickers, {
       watchlist: WATCHLIST_SAMPLE,

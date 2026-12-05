@@ -13,7 +13,8 @@ export const LOCKED_PLAN_REASON = 'Shown on the internal research plan only.'
 /** The kinds BE-5 wires, in its order: watchlist, then sector and ETF-only, then country (N-decisions §2). */
 export const WIRED_KINDS = ['watchlist', 'sector', 'etf', 'country'] as const
 
-export type CapabilitiesFixture = 'v1' | 'rich' | 'absent'
+/** `fail` (FO-8): the read fails as an upstream error would, for the Feature Lab's error state. */
+export type CapabilitiesFixture = 'v1' | 'rich' | 'absent' | 'fail'
 /** `today`: as served now, no resolver; `wired`: as once BE-5 resolves the rule kinds. */
 export type UniversesFixture = 'today' | 'wired'
 
@@ -24,7 +25,7 @@ const isRecord = (value: unknown): value is Json => !!value && typeof value === 
  * The raw payload a viewer on `plan` receives. A block reserved to a plan reads `locked_plan` for
  * every other plan, as the platform's `_block_view` does; `wired` makes the rule kinds available.
  */
-export function fixtureCapabilities(which: Exclude<CapabilitiesFixture, 'absent'>, plan: Plan, universes: UniversesFixture): Json {
+export function fixtureCapabilities(which: Exclude<CapabilitiesFixture, 'absent' | 'fail'>, plan: Plan, universes: UniversesFixture): Json {
   const body = structuredClone(which === 'rich' ? CAPABILITIES_RICH : CAPABILITIES_V1) as Json
   body.viewer = { plan }
   for (const block of Array.isArray(body.result_blocks) ? body.result_blocks : []) {

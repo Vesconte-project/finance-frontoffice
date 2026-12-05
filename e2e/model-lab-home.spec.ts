@@ -25,8 +25,8 @@ test.beforeEach(async ({ page }) => {
 test.describe('the Lab frame', () => {
   test('no Lab bar: one quiet line of places; the title row holds the allowance and New thesis', async ({ page }) => {
     await page.goto('/lab')
-    // The built places of the round-3 HomeMap (Runs and Feature Lab join when built); New thesis is the title action here; no Alerts item (a site place) (FV-29).
-    await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Lab home', 'Models'])
+    // The built places of the round-3 HomeMap (Runs joins when built); New thesis is the title action here; no Alerts item (a site place) (FV-29).
+    await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Lab home', 'Feature Lab', 'Models'])
     const title = page.locator('[data-lab-home-title]')
     await expect(title.getByRole('heading', { name: 'Your theses', level: 1 })).toBeVisible()
     await expect(title.locator('[data-allowance="meter"]').getByRole('img', { name: /^Allowance: [\d.]+ of 100 coins left, renews [A-Z][a-z]{2} \d{1,2}/ })).toBeVisible()
@@ -90,7 +90,7 @@ test.describe('the Lab frame', () => {
     await page.goto('/lab')
     await expect(page.locator('[data-allowance="meter"]:visible').getByRole('img', { name: /^Budget: / })).toBeVisible()
     // ADMIN_REVIEW_SERVED since F5.1: Review joins the places for an admin.
-    await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Lab home', 'Models', 'Review'])
+    await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Lab home', 'Feature Lab', 'Models', 'Review'])
   })
 })
 
