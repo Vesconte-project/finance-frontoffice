@@ -261,9 +261,14 @@ export function SettingsList({ settings, ctx, phoneOpen = PHONE_OPEN_SETTINGS }:
   const { open: basic, more: expert } = splitSettings(shown)
   const [more, setMore] = useState(false)
   const listId = useId()
+  const everyId = useId()
   if (shown.length === 0) return null
   // A row compared over several values stays open, so "Change values" can always reach it.
   const folded = phoneFolded(basic.length, phoneOpen, basic.flatMap((s, i) => (valuesFor(s, ctx).length > 1 ? [i] : [])))
+  // On a phone one "Show N more" also opens the way to "Every setting", rather than two stacked
+  // rows (FV-35 length); N counts every setting it reaches. Kept in view when one of them is compared.
+  const foldEvery = folded.size > 0 && expert.length > 0 && !expert.some((s) => valuesFor(s, ctx).length > 1)
+  const reached = folded.size + (foldEvery ? expert.length : 0)
   return (
     <div className="space-y-4">
       {basic.length > 0 ? (
@@ -275,9 +280,9 @@ export function SettingsList({ settings, ctx, phoneOpen = PHONE_OPEN_SETTINGS }:
           ))}
         </div>
       ) : null}
-      <PhoneMore folded={folded.size} open={more} onToggle={() => setMore((m) => !m)} controls={listId} />
+      <PhoneMore folded={reached} open={more} onToggle={() => setMore((m) => !m)} controls={foldEvery ? `${listId} ${everyId}` : listId} />
       {expert.length > 0 ? (
-        <details className="rounded-md border border-[var(--line)]" data-every-setting="">
+        <details id={everyId} className={cn('rounded-md border border-[var(--line)]', foldEvery && !more && 'max-md:hidden')} data-every-setting="">
           <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-4 text-sm font-medium text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)]">
             Every setting <span className="font-mono text-caption text-content-muted">{expert.length}</span>
           </summary>

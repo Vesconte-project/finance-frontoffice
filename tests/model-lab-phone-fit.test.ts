@@ -47,8 +47,13 @@ test('the composer folds on a phone only, and keeps every control rendered', () 
   assert.match(steps, /data-phone-more=""[\s\S]*?md:hidden/)
   assert.match(steps, /aria-expanded=\{open\}/)
   assert.match(steps, /\{open \? 'Show fewer' : `Show \$\{folded\} more`\}/)
-  // "Every setting" stays a closed disclosure.
-  assert.match(steps, /<details className="rounded-md border border-\[var\(--line\)\]" data-every-setting="">/)
+  // "Every setting" stays a closed disclosure; on a phone it sits behind the same "Show N more"
+  // (one line, not two) unless one of its settings is compared.
+  assert.match(steps, /<details id=\{everyId\} className=\{cn\('rounded-md border border-\[var\(--line\)\]', foldEvery && !more && 'max-md:hidden'\)\} data-every-setting="">/)
+  assert.match(steps, /const foldEvery = folded\.size > 0 && expert\.length > 0 && !expert\.some\(\(s\) => valuesFor\(s, ctx\)\.length > 1\)/)
+  assert.match(steps, /controls=\{foldEvery \? `\$\{listId\} \$\{everyId\}` : listId\}/)
+  // The stocks step's run size reads in Your run on a phone, not twice.
+  assert.match(composer, /<div className="max-md:hidden">\s*<RunSizeMeter size=\{size\} \/>/)
   // Your run: a Details toggle, hidden at lg, folds run size, allowance and variants on a phone only.
   assert.match(composer, /const runFolded = runOpen \? undefined : 'max-lg:hidden'/)
   assert.match(composer, /data-composer-run-toggle=""/)
@@ -63,6 +68,13 @@ test('the composer folds on a phone only, and keeps every control rendered', () 
   assert.match(composer, /data-review-quote-toggle=""/)
   // Stocks and Features draw their own block first, so their settings fold from the start.
   assert.equal(composer.match(/phoneOpen=\{0\}/g)?.length, 2)
+})
+
+test('heavy Runs on a phone: one-line group heads, and the job heading leaves only to the switcher', () => {
+  const page = read('app/(app)/lab/runs/page.tsx')
+  const table = read('components/model-lab/runs/RunsTable.tsx')
+  assert.match(page, /choices\.length > 1 && !tag && 'max-sm:sr-only'\)\} data-runs-heading=""/)
+  assert.match(table, /className="flex flex-nowrap items-center gap-x-3 gap-y-1 sm:flex-wrap"/)
 })
 
 /* ---------- the stale universe answer ---------- */

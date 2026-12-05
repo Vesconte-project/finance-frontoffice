@@ -515,7 +515,10 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                 ) : null}
                 <div className="grid gap-6 border-t border-[var(--line)] pt-4 md:grid-cols-2">
                   <SettingsList settings={editorSettings(section)} ctx={ctx} phoneOpen={0} />
-                  <RunSizeMeter size={size} />
+                  {/* On a phone the run size reads in Your run (Details), not twice (FV-35 length). */}
+                  <div className="max-md:hidden">
+                    <RunSizeMeter size={size} />
+                  </div>
                 </div>
               </>
             ) : step === 'features' ? (
