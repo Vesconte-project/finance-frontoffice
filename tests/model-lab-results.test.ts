@@ -1227,7 +1227,8 @@ test('a claim is judged a second time on the sealed numbers, one point against t
   assert.ok(bar.holdShare > 0.13 && bar.holdShare < 0.15 && Math.abs(bar.publicShare + bar.holdShare - 1) < 1e-9)
   assert.equal(periodBar(h, '2026-01-01'), null)
   assert.equal(holdOutShown('fixtures'), true)
-  assert.equal(holdOutShown('backend'), false)
+  // On in the backend (HOLDOUT_ENABLED, K increment 0): the run page shows it on the platform too.
+  assert.equal(holdOutShown('backend'), true)
 })
 
 test('a fixture hold-out opens once, on the kept variant only, and a later run of the family is refused', async () => {

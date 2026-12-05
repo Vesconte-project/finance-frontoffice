@@ -250,10 +250,11 @@ test('one Checks section: guards always on, the claim with its thresholds, stres
   const total = await matrix.locator('[data-price-row="Run total"] td').nth(2).textContent()
   await expect(page.getByRole('button', { name: /^Start run ·/ })).toContainText(total!.trim())
 
-  // Placebo and the hold-out are marked slots; nothing reads as a verdict before a run.
-  await expect(checks.locator('[data-check-family="placebo"]')).toContainText('Not available yet')
-  await expect(checks.locator('[data-check-family="holdout"]')).toContainText('Not available yet')
-  await expect(checks.locator('[data-holdout-slot]')).toContainText('6 years of history')
+  // Placebo and the hold-out are offered (K increment 0); nothing reads as a verdict before a run.
+  await expect(checks.locator('[data-check-family="placebo"]')).toContainText('On')
+  await expect(checks.locator('[data-check-family="placebo"]')).not.toHaveAttribute('data-unavailable', '')
+  await expect(checks.locator('[data-check-family="holdout"]').getByLabel('Keep a hold-out')).toBeVisible()
+  await expect(checks.locator('[data-holdout-slot]')).toHaveCount(0)
   await expect(checks).not.toContainText(/Holds|Unclear|Does not hold|Pass|Fail/)
 })
 
@@ -266,10 +267,11 @@ test('on Free the Checks section shows the criteria and no price rows', async ({
   await expect(checks.getByText('Fixed when priced')).toBeVisible()
 })
 
-test('an admin at Full keeps Register as a candidate, and the old check toggles are gone', async ({ page }) => {
+test('an admin at Full has no Register as a candidate, and the old check toggles are gone', async ({ page }) => {
   await preview(page, 'role=admin', 'lab')
   await open(page)
-  await expect(page.getByLabel('Register the result as a candidate')).toBeVisible()
+  // K increment 0: the backend always refused it; the draft still sends `register_candidate: false`.
+  await expect(page.getByLabel('Register the result as a candidate')).toHaveCount(0)
   await expect(page.getByText('Look-ahead check')).toHaveCount(0)
   await expect(page.getByText('Robustness checks')).toHaveCount(0)
 })

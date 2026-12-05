@@ -3,9 +3,13 @@ import type { ModelLabSource } from './source'
 import { parseAlertsRead, parseDraft, parseNote, parsePanelDraft, parsePanelPatch, parseWatch, isUuid } from './validate'
 import type { PipelineKind } from './contract'
 import { isModelId, parseProposeBody } from './models'
+import { parseRunsQuery, parseUniverseResolve, type LabReadModels } from './read-models'
 
 export type BffMethod = 'GET' | 'POST' | 'PATCH'
-export type BffRequest = Readonly<{ method: BffMethod; parts: readonly string[]; body: unknown; idempotencyKey: string | null }>
+/** `query` is read only by the run index; every other route ignores it. */
+export type BffRequest = Readonly<{ method: BffMethod; parts: readonly string[]; body: unknown; idempotencyKey: string | null; query?: URLSearchParams | null }>
+/** A source, with the read models it may already serve (N-decisions §10.3: capabilities, run index, universe resolve). */
+export type BffSource = ModelLabSource & LabReadModels
 export type BffResponse = Readonly<{ status: number; body: unknown; retryAfter: number | null }>
 
 const IDEMPOTENCY_KEY = /^[A-Za-z0-9_.:-]{8,128}$/
@@ -25,10 +29,22 @@ function pipelineKind(part: string | undefined): PipelineKind {
   throw new ModelLabError('not-found')
 }
 
-async function get(source: ModelLabSource, p: readonly string[]): Promise<unknown> {
+/** A read model the source does not serve yet is a route this site does not have. */
+function served<T>(method: T | undefined): T {
+  if (!method) throw new ModelLabError('not-found')
+  return method
+}
+
+async function get(source: BffSource, p: readonly string[], query: URLSearchParams | null): Promise<unknown> {
   const [a, b, c] = p
   if (p.length === 1) {
     if (a === 'viewer') return source.viewer()
+    if (a === 'capabilities') return served(source.capabilities).call(source)
+    // The run index needs a job; the query is checked before the source is asked.
+    if (a === 'runs') {
+      const runs = served(source.listRuns)
+      return runs.call(source, parseRunsQuery(query))
+    }
     if (a === 'theses') return { theses: await source.listTheses() }
     if (a === 'panels') return { panels: await source.listPanels() }
     if (a === 'library') return { models: await source.libraryModels() }
@@ -56,8 +72,12 @@ async function get(source: ModelLabSource, p: readonly string[]): Promise<unknow
   throw new ModelLabError('not-found')
 }
 
-async function post(source: ModelLabSource, p: readonly string[], body: unknown, key: string | null): Promise<unknown> {
+async function post(source: BffSource, p: readonly string[], body: unknown, key: string | null): Promise<unknown> {
   const [a, b, c] = p
+  if (a === 'universes' && b === 'resolve' && p.length === 2) {
+    const resolve = served(source.resolveUniverse)
+    return resolve.call(source, parseUniverseResolve(body))
+  }
   if (p.length === 1 && a === 'quotes') return source.quote(parseDraft(body))
   if (p.length === 1 && a === 'runs') {
     if (!key || !IDEMPOTENCY_KEY.test(key)) throw new ModelLabError('invalid')
@@ -92,11 +112,11 @@ async function patch(source: ModelLabSource, p: readonly string[], body: unknown
 }
 
 /** One entry point for every Model Lab request, whatever source is behind it. */
-export async function handleModelLabRequest(source: ModelLabSource, request: BffRequest): Promise<BffResponse> {
+export async function handleModelLabRequest(source: BffSource, request: BffRequest): Promise<BffResponse> {
   try {
     const body =
       request.method === 'GET'
-        ? await get(source, request.parts)
+        ? await get(source, request.parts, request.query ?? null)
         : request.method === 'POST'
           ? await post(source, request.parts, request.body, request.idempotencyKey)
           : await patch(source, request.parts, request.body)

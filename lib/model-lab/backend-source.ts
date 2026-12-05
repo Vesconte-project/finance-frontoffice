@@ -2,6 +2,7 @@ import 'server-only'
 import { camelizeKeys, platformBody } from './case'
 import { isHoldOutOpening, parseHoldOut, parseTestResults, parseVariantDetail } from './results'
 import { parseComparison } from './compare'
+import { withDetailJobs, withThesisJob } from './jobs'
 import {
   HOLDOUT_REFUSALS,
   KEEP_REFUSALS,
@@ -120,8 +121,8 @@ export class BackendSource implements ModelLabSource {
       return null
     }
   }
-  async listTheses() { return this.list<ThesisSummary>(await this.read('/model-lab/theses'), 'theses') }
-  getThesis = (id: string) => this.read<ThesisDetail>(`/model-lab/theses/${id}`)
+  async listTheses() { return this.list<ThesisSummary>(await this.read('/model-lab/theses'), 'theses').map(withThesisJob) }
+  getThesis = async (id: string) => withDetailJobs(await this.read<ThesisDetail>(`/model-lab/theses/${id}`))
   getEvidence = (id: string) => this.read<ThesisEvidence>(`/model-lab/theses/${id}/evidence`)
   getTestResults = async (id: string): Promise<TestResults> => parseTestResults(await this.read(`/model-lab/tests/${id}/results`, toResultsError))
   getVariantDetail = async (id: string, variant: string): Promise<VariantDetail> =>

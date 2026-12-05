@@ -34,7 +34,9 @@
     ".next-local/types/**/*.ts",
     ".next-local/dev/types/**/*.ts",
     ".next-platform/types/**/*.ts",
-    ".next-platform/dev/types/**/*.ts"
+    ".next-platform/dev/types/**/*.ts",
+    ".next-lab/types/**/*.ts",
+    ".next-lab/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",

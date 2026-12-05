@@ -73,6 +73,16 @@ Counsel and the data licences (R2, R3) are parked by the founder (03/12): they d
 - **Retry wait:** add a screen-reader announcement when it ends (from #169, finding F5).
 - **Verdict numbers:** apply the rule in [`../design/founder-verdicts.md`](../design/founder-verdicts.md), "How to add a verdict". Parallel branches do not pick FV numbers.
 
+## Run it locally
+
+`npm run dev:lab`, then open <http://localhost:3000/lab>. No backend and no Docker: the Lab reads synthetic data from `FixtureSource` (`MODEL_LAB_FIXTURES=true`), and the repository's fixture backend (`scripts/e2e-backend-stub.mjs`) serves the ticker index for the stock picker. The fixture panel on Lab pages (`components/model-lab/PreviewStates.tsx`) switches role, plan and fixture states.
+
+- It needs Clerk **Development** keys (`NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_…`, `CLERK_SECRET_KEY=sk_test_…`) in the private `.env.local` or the shell, as browser QA does: the site's Clerk middleware and provider refuse to render without them, even though the Lab on fixtures never calls Clerk. Production keys are refused; keyless provisioning stays off.
+- Ports are fixed: the app on `localhost:3000`, the fixture backend on `127.0.0.1:3102`. If one is in use, the command stops; free the port, never pick another. Browser QA owns 3100 and 3101.
+- Build output goes to `.next-lab/`. Ctrl+C stops both processes.
+- It is for looking at the Lab, not QA: browser checks run with `npm run qa:browser`.
+- The real backend instead: `npm run dev:platform` (Docker and Clerk and Stripe test keys; see `finance-infra/platform-local/README.md`).
+
 ## Rules every agent must know
 
 1. **Merge is not install.** Read the latest `finance-prod/<component>/…` check on the merged commit. Neutral means observed, not installed.

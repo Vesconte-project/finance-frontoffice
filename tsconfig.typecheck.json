@@ -9,6 +9,7 @@
     ".next-playwright",
     ".next-local",
     ".next-platform",
+    ".next-lab",
     ".next/dev"
   ]
 }

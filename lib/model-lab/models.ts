@@ -1,5 +1,6 @@
 import { CLAIM_CHECKS, ModelLabError, type GuardChecks } from './contract'
 import { isGuardChecks } from './results'
+import { readJob, type Job } from './jobs'
 
 /**
  * Models, their cards, the owner's proposal to Vesconte and the admins' review (plan
@@ -53,15 +54,17 @@ export type ModelSummary = Readonly<{
   mine: boolean
   kept: ModelKept
   standing: boolean
+  /** The model's job (N-decisions §1); null when an older backend does not serve it. */
+  job?: Job | null
 }>
 
 function summary(value: unknown): ModelSummary {
   if (!isRecord(value)) fail()
-  const { id, thesisId, testId, variantId, statement, mine, kept, standing } = value
+  const { id, thesisId, testId, variantId, statement, mine, kept, standing, job } = value
   if (!isModelRef(id) || !isUuid(thesisId) || !isUuid(testId) || !isVariant(variantId) || id !== `${testId}-${variantId}`) fail()
   if (!isText(statement) || typeof mine !== 'boolean' || typeof standing !== 'boolean') fail()
   if (!isRecord(kept) || !isCount(kept.keepIndex) || !isText(kept.keptBy) || !isMoment(kept.keptAt)) fail()
-  return { id, thesisId, testId, variantId, statement, mine, standing, kept: { keepIndex: kept.keepIndex, keptBy: kept.keptBy, keptAt: kept.keptAt } }
+  return { id, thesisId, testId, variantId, statement, mine, standing, kept: { keepIndex: kept.keepIndex, keptBy: kept.keptBy, keptAt: kept.keptAt }, job: readJob(job) }
 }
 
 export function parseModels(value: unknown): readonly ModelSummary[] {
@@ -332,7 +335,7 @@ export function parseModelCard(value: unknown): ModelCard {
   const expected = ['predicts', 'settings', 'intendedUse', 'period', 'snapshot', 'outOfSample', 'intervals', 'weakPeriods', 'drivers', 'trials', 'guards', 'holdOut', 'provenance', 'lineage', 'candidate', 'report', 'registry', 'triggers', 'panels']
   if (Object.keys(l).length !== expected.length || !expected.every((key) => key in l)) fail()
   return {
-    ...summary({ id: value.id, thesisId: value.thesisId, testId: value.testId, variantId: value.variantId, statement: value.statement, mine: value.mine, kept: value.kept, standing: value.standing }),
+    ...summary({ id: value.id, thesisId: value.thesisId, testId: value.testId, variantId: value.variantId, statement: value.statement, mine: value.mine, kept: value.kept, standing: value.standing, job: value.job }),
     lines: {
       predicts: cardLine(l.predicts, predicts),
       settings: cardLine(l.settings, facts),

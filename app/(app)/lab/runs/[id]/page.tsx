@@ -16,6 +16,7 @@ import { RUN, labHref } from '@/lib/model-lab/ia'
 import { basisLabel, keptVariantId } from '@/lib/model-lab/results'
 import { isUuid } from '@/lib/model-lab/validate'
 import { holdOutShown } from '@/lib/model-lab/holdout'
+import { guardsHold } from '@/lib/model-lab/guards'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: RUN.title }
@@ -104,7 +105,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
             <KeepVariant
               testId={r.id}
               variantId={single.id}
-              guardsHold={!!single.checks?.guards.length && single.checks.guards.every((g) => g.state === 'holds')}
+              guardsHold={guardsHold(single.checks?.guards)}
               kept={keptVariantId(r) === single.id}
             />
           ) : null}
