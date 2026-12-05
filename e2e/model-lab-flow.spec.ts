@@ -128,7 +128,7 @@ async function openSetVariants(page: Page, link: string) {
 }
 
 /** The grid cells whose points are not served: each keeps its place with the served reason. */
-const gaps = (page: Page) => page.locator('[data-setting-grid] [data-grid-cell]:not([data-grid-cell="empty"]) [data-missing-value]')
+const gaps = (page: Page) => page.locator('[data-setting-grid] [data-grid-cell]:not([data-grid-cell="empty"]) [data-grid-points] [data-missing-value]')
 
 test('results with gaps say what is not available and never draw what is missing', async ({ page }) => {
   const errors: string[] = []

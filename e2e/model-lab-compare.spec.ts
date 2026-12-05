@@ -196,3 +196,27 @@ for (const plan of ['free', 'pro', 'internal'] as const) {
     }
   })
 }
+
+test('a side card with no points ahead says the variant\'s served reason, as the variants grid does', async ({ page }) => {
+  // Quiet's set of 6 serves no points ahead for some variants (a cash benchmark): the grid says "Not calculated".
+  await page.goto('/lab')
+  await page.getByRole('region', { name: 'Theses', exact: true }).getByRole('link', { name: QUIET }).first().click()
+  await page.getByRole('link', { name: 'Open set of 6 variants' }).click()
+  await expect(page.locator('[data-run-report="overview"]')).toBeVisible()
+  const testId = new URL(page.url()).pathname.split('/').pop()
+  await page.locator('[data-variants-link]').click()
+  const gaps = page.locator('[data-setting-grid] [data-grid-cell]:not([data-grid-cell="empty"])', { has: page.locator('[data-grid-points] [data-missing-value]') })
+  await expect(gaps.first()).toBeVisible()
+  const ids = await gaps.evaluateAll((cells) => cells.map((c) => c.getAttribute('data-grid-cell')))
+  expect(ids.length).toBeGreaterThanOrEqual(2)
+  const word = await gaps.first().locator('[data-grid-points] [data-missing-value]').getAttribute('data-reason')
+  expect(word).toBe('Not calculated')
+
+  await page.goto(`/lab/compare?runs=${testId}:${ids[0]},${testId}:${ids[1]}`)
+  await streamed(page)
+  for (const side of ['A', 'B']) {
+    const card = page.locator(`[data-compare-card="${side}"]`)
+    await expect(card.locator('[data-missing-value]')).toHaveAttribute('data-reason', word!)
+    await expect(card).not.toContainText('Not recorded')
+  }
+})

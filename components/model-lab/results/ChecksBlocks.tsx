@@ -27,7 +27,7 @@ export function CheckList({ lines, label }: { lines: readonly CheckLine[]; label
           {l.value !== null ? (
             <span className="shrink-0 font-mono text-[13px] tabular-nums text-content-secondary">{l.value}</span>
           ) : (
-            <span className="shrink-0 font-mono text-[13px] text-content-muted">{l.missing ? <MissingValue variant="label" reason={l.missing} subject={l.name} /> : null}</span>
+            <span className="shrink-0 font-mono text-[13px] text-content-muted">{l.missing ? <MissingValue variant="label" reason={l.missing} detail={l.missingDetail ?? undefined} subject={l.name} /> : null}</span>
           )}
         </li>
       ))}
@@ -64,7 +64,7 @@ export function StressView({ bars, benchmark }: { bars: readonly StressBar[] | n
             <span className="text-content-primary">{b.name}</span>
             {b.points === null ? <span /> : <SignedBar value={b.points} scale={scale} />}
             <span className={cn('text-right font-mono text-[13px] tabular-nums', b.points === null ? 'text-content-muted' : toneClass(signTone(b.points)))}>
-              {b.points === null ? <MissingValue variant="label" reason="Not run" subject={b.name} /> : pointsText(b.points)}
+              {b.points === null ? <MissingValue variant="label" reason={b.missing?.word ?? 'Not run'} detail={b.missing?.detail} subject={b.name} /> : pointsText(b.points)}
             </span>
           </li>
         ))}

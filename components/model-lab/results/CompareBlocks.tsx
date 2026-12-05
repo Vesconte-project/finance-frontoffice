@@ -7,6 +7,8 @@ import type { DifferenceYear, PairedDifference, Variant, VariantDetail } from '@
 import type { RunIndexItem } from '@/lib/model-lab/run-index'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { formatDay } from '@/lib/format-date'
+import { MISSING_REASON } from '@/lib/missing-value'
+import { reasonText, reasonWord } from '@/lib/model-lab/results'
 import { bAhead, pointsCell, pointsText, signTone, symmetricScale } from '@/lib/model-lab/results-view'
 import { cn } from '@/lib/utils'
 import { GlyphMark, toneClass } from './marks'
@@ -35,6 +37,8 @@ export function SideBadge({ tag, active = true }: { tag: 'A' | 'B'; active?: boo
 /** One side: its run's name, model and served points ahead. */
 export function SideCard({ tag, name, model, job = null, variant, benchmark, href }: { tag: 'A' | 'B'; name: string; model: string | null; job?: string | null; variant: Variant | null; benchmark: string; href: string }) {
   const p = variant?.excessPoints ?? null
+  // The variant's served reason in its own words; "Not recorded" only when no variant was read at all.
+  const missing = variant ? { word: reasonWord(variant.unavailable.excessPoints), detail: reasonText(variant.unavailable.excessPoints, variant) } : { word: MISSING_REASON.notRecorded, detail: undefined }
   return (
     <section aria-label={`Run ${tag}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-md border border-[var(--line)] bg-[var(--surface)] px-5 py-4" data-compare-card={tag} {...boardElement(`compare.side-${tag.toLowerCase()}`)}>
       <SideBadge tag={tag} />
@@ -46,7 +50,7 @@ export function SideCard({ tag, name, model, job = null, variant, benchmark, hre
         </span>
       </span>
       <span className="shrink-0 text-right">
-        <span className={cn('block font-mono text-xl tabular-nums', toneClass(signTone(p)))}>{p === null ? <MissingValue variant="label" reason="Not recorded" subject={`${tag} points ahead`} /> : pointsText(p)}</span>
+        <span className={cn('block font-mono text-xl tabular-nums', toneClass(signTone(p)))}>{p === null ? <MissingValue variant="label" reason={missing.word} detail={missing.detail} subject={`${tag} points ahead`} /> : pointsText(p)}</span>
         <span className="block text-caption text-content-secondary">{`ahead of ${benchmark}`}</span>
       </span>
     </section>
@@ -122,7 +126,7 @@ export function GapEachYear({ years }: { years: readonly DifferenceYear[] }) {
               <span aria-hidden="true" className="absolute inset-y-[-4px] left-1/2 border-l border-[var(--line-strong)]" />
               {r.gap === null ? null : <span aria-hidden="true" className="absolute top-0 h-2.5 rounded-[1px]" style={{ width: `${Math.min(1, Math.abs(r.gap) / scale) * 50}%`, left: r.gap >= 0 ? '50%' : `${50 - Math.min(1, Math.abs(r.gap) / scale) * 50}%`, background: r.gap >= 0 ? 'var(--up)' : 'var(--down)' }} />}
             </span>
-            <span className={cn('text-right font-mono text-[13px] tabular-nums', toneClass(signTone(r.gap)))}>{r.gap === null ? <MissingValue variant="label" reason="Not recorded" subject={`${r.year} gap`} /> : pointsText(r.gap)}</span>
+            <span className={cn('text-right font-mono text-[13px] tabular-nums', toneClass(signTone(r.gap)))}>{r.gap === null ? <MissingValue variant="label" reason="Not in this run’s record" subject={`${r.year} gap`} /> : pointsText(r.gap)}</span>
           </li>
         ))}
       </ul>
@@ -152,8 +156,10 @@ export function CompareReturn({ a, b, benchmark }: { a: VariantDetail | null; b:
 }
 
 /** "Pick two runs": this thesis's runs of the job, from one read of the run index; A and B links on each. */
-export function PickTwo({ items, jobName, aId, bId, hrefA, hrefB, children }: {
+export function PickTwo({ items, itemsMissing = 'Not shown', jobName, aId, bId, hrefA, hrefB, children }: {
   items: readonly RunIndexItem[] | null
+  /** Why `items` is null, in the reader's word: "Not loaded" when the run index read failed; "Not shown" with no job to list by. */
+  itemsMissing?: string
   jobName: string | null
   aId: string
   bId: string | null
@@ -166,7 +172,7 @@ export function PickTwo({ items, jobName, aId, bId, hrefA, hrefB, children }: {
       <h2 className="text-card-title text-content-primary">Pick two runs</h2>
       <p className="mt-1 text-caption text-content-secondary">{`Same thesis, same job${jobName ? ` · ${jobName}` : ''}`}</p>
       {items === null ? (
-        <p className="mt-4 text-body-sm text-content-secondary"><MissingValue variant="label" reason="Not shown" subject="Runs" /></p>
+        <p className="mt-4 text-body-sm text-content-secondary"><MissingValue variant="label" reason={itemsMissing} subject="Runs" /></p>
       ) : items.length === 0 ? (
         <p className="mt-4 text-body-sm text-content-secondary">No other finished runs of this job.</p>
       ) : (

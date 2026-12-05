@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { beforeEach } from 'node:test'
 import { camelizeKeys, snakeizeKeys } from '../lib/model-lab/case'
-import { ModelLabError, errorFromResultsStatus, errorFromStatus, statusFromError, type TestResults } from '../lib/model-lab/contract'
+import { ModelLabError, errorFromResultsStatus, errorFromStatus, statusFromError, type CheckFamilies, type StressBlock, type TestResults } from '../lib/model-lab/contract'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/model-lab/fixtures/source'
 import { resultsId } from '../lib/model-lab/fixtures/sets'
 import { specId } from '../lib/model-lab/fixtures/theses'
@@ -11,7 +11,7 @@ import { servedSignalBlock, signalTestId } from '../lib/model-lab/fixtures/signa
 import { asWritten, auditRan, periodDaysWhy, auditReasonWords, auditScales, decisionWords, lastSession, scaleKey, timingGroups, trackPlaces } from '../lib/model-lab/why-data'
 import { foldTable, importanceRanges } from '../lib/model-lab/fixtures/detail'
 import { guardThreshold, guardValue } from '../lib/model-lab/guards'
-import { bAhead, costBar, fallText, pointsCell, headlineBars, holdUpLines, luckLines, percentText, pointsBySetting, pointsText, settingGrid, stressBars, symmetricScale, tally, worstFall } from '../lib/model-lab/results-view'
+import { bAhead, costBar, fallText, pointsCell, why, headlineBars, holdUpLines, luckLines, percentText, pointsBySetting, pointsText, settingGrid, stressBars, symmetricScale, tally, worstFall } from '../lib/model-lab/results-view'
 import { NOT_SERVED, parseRunIndex } from '../lib/model-lab/run-index'
 import { readRepoFile } from './copy-scan'
 import { parseComparison } from '../lib/model-lab/compare'
@@ -1455,8 +1455,9 @@ test('the Checks tab rows, stress bars and luck rows read the served families', 
   const set = parse(payload({ set_results: SET_RESULTS }))
   const luck = luckLines(d.checkFamilies, set, d.stress)
   // overfit_probability is a share (0.38): written as 38%, with no verdict drawn for it.
+  // other_seeds_agree is not evaluated with a served reason (too_few_seeds): its words, not "Not run".
   assert.deepEqual(luck.map((l) => [l.id, l.glyph, l.value ?? l.missing]), [
-    ['sharpe_above_chance', 'unclear', '0.90 vs 0.82'], ['deflated_sharpe', 'not_run', 'Not run'], ['fluke', 'measured', '38%'], ['other_seeds_agree', 'not_run', 'Not run'], ['placebo', 'not_run', 'Not run'],
+    ['sharpe_above_chance', 'unclear', '0.90 vs 0.82'], ['deflated_sharpe', 'not_run', 'Not run'], ['fluke', 'measured', '38%'], ['other_seeds_agree', 'not_run', 'Not calculated'], ['placebo', 'not_run', 'Not run'],
   ])
   // Picked forward's net_return is a percent, as _compound serves it.
   assert.equal(percentText(set.setResults!.pickedForward!.netReturn.point!), '+4.1%')
@@ -1517,6 +1518,40 @@ test('the rail and the compare picker draw a run index row\'s points ahead by it
     assert.match(part, /pointsCell\(item\)/, file)
     assert.doesNotMatch(part, /Not recorded/, file)
   }
+})
+
+test('a served null keeps its served reason everywhere on the result pages; a generic word only where none is served', () => {
+  assert.deepEqual(why('test_is_a_set', 'Not run'), { word: 'Not calculated', detail: 'This run was a set of variants; none is picked here.' })
+  assert.deepEqual(why(null, 'Not run'), { word: 'Not run' })
+  // Stress rows: a served row with no points says its reason; a row the block does not hold is "Not run".
+  const stress = {
+    version: 1,
+    scenarios: [{ scenario: 'base', transactionCostBps: 5, slippageBps: 0, delayDays: null, days: 10, firstDate: null, lastDate: null, netReturn: null, annualizedReturn: null, sharpe: null, maxDrawdown: null, costDragPoints: null, benchmarkReturn: null, excessPoints: null, reason: 'no_benchmark' }],
+    breakEven: { costBps: null, assumedCostBps: 5, gridMaxCostBps: 50, reason: null },
+    subPeriods: [{ period: 1, firstDate: null, lastDate: null, days: null, netReturn: null, benchmarkReturn: null, excessPoints: 1.2, reason: null }],
+  } as unknown as StressBlock
+  const bars = stressBars(stress)!
+  assert.deepEqual(bars.find((b) => b.key === 'base')!.missing, why('no_benchmark', 'unused'))
+  assert.notEqual(bars.find((b) => b.key === 'base')!.missing!.word, 'Not run')
+  assert.deepEqual(bars.find((b) => b.key === 'costs_x2')!.missing, { word: 'Not run' })
+  assert.equal(bars.find((b) => b.key === 'third-1')!.missing, null)
+  // A check not evaluated with a served reason says the reason, not "Not run".
+  const check = (reason: string | null) => ({ id: 'excess_after_costs', family: 'claim', state: 'not_evaluated', reason, value: null, hurdle: null, interval90: null })
+  const families = (reason: string | null) => ({ claim: { checks: [check(reason)] }, stress: { checks: [] } }) as unknown as CheckFamilies
+  const [withReason] = holdUpLines(families('too_few_seeds'))
+  assert.deepEqual([withReason.missing, withReason.missingDetail], ['Not calculated', 'Needs at least 4 seeds.'])
+  assert.equal(holdUpLines(families(null))[0].missing, 'Not run')
+  // The fluke chance: the set's served reason for overfit_probability, not "Not run".
+  const fluke = luckLines(null, { setResults: { version: 1, baseVariantId: 'v001', distinctResults: 2, keptVariantId: null, keptPickedAfterResults: false, pickedForward: null, overfitProbability: null, jointBar: null, unavailable: { overfitProbability: 'too_few_trading_days' } } }).find((l) => l.id === 'fluke')!
+  assert.equal(fluke.missing, why('too_few_trading_days', 'unused').word)
+  // No result component hard-codes a reason word where a served reason exists, nor draws a dash for a missing value.
+  for (const file of ['components/model-lab/results/CompareBlocks.tsx', 'components/model-lab/results/ChecksBlocks.tsx', 'components/model-lab/results/OverviewBlocks.tsx', 'components/model-lab/results/SetBlocks.tsx']) {
+    const src = readRepoFile(file)
+    assert.doesNotMatch(src, /reason="(Not recorded|Not run|Not evaluated|Not known|Not shown)"/, file)
+    assert.doesNotMatch(src, /'Sharpe —'/, file)
+  }
+  // The yearly gap: no per-year reason is served, so a neutral, true phrase (never "Not recorded").
+  assert.match(readRepoFile('components/model-lab/results/CompareBlocks.tsx'), /reason="Not in this run’s record" subject=\{`\$\{r\.year\} gap`\}/)
 })
 
 test('Compare reads the served A − B and draws B ahead of A with its sign and range turned', () => {

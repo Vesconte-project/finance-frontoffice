@@ -1,3 +1,4 @@
+import { MISSING_REASON } from '@/lib/missing-value'
 import Link from 'next/link'
 import { ArrowLeftRight, ArrowRight } from 'lucide-react'
 import LabPath from '@/components/model-lab/LabPath'
@@ -123,7 +124,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
       <div className="space-y-5">
         {path}
         {head}
-        <PickTwo items={index.ok ? index.data.items.filter((i) => i.status === 'completed' && (i.testId !== a.testId || i.variants > 1)) : null} jobName={jobLabel(job)} aId={a.testId} bId={null} hrefA={(id) => labHref.compare({ testId: id })} hrefB={(id) => labHref.compare(a, { testId: id })} />
+        <PickTwo items={index.ok ? index.data.items.filter((i) => i.status === 'completed' && (i.testId !== a.testId || i.variants > 1)) : null} itemsMissing={MISSING_REASON.notLoaded} jobName={jobLabel(job)} aId={a.testId} bId={null} hrefA={(id) => labHref.compare({ testId: id })} hrefB={(id) => labHref.compare(a, { testId: id })} />
       </div>
     )
   }
@@ -241,7 +242,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
     <BeingBuilt size="block" height={420} label="Features side by side" headingLevel="h2">The features each run learned from, and which differ.</BeingBuilt>
   ) : overview
   const picker = (
-    <PickTwo items={index?.ok ? index.data.items.filter((i) => i.status === 'completed') : null} jobName={job ? jobLabel(job) : null} aId={a.testId} bId={b.testId} hrefA={(id) => labHref.compare({ testId: id }, b)} hrefB={(id) => labHref.compare(a, { testId: id })} />
+    <PickTwo items={index?.ok ? index.data.items.filter((i) => i.status === 'completed') : null} itemsMissing={index ? MISSING_REASON.notLoaded : 'Not shown'} jobName={job ? jobLabel(job) : null} aId={a.testId} bId={b.testId} hrefA={(id) => labHref.compare({ testId: id }, b)} hrefB={(id) => labHref.compare(a, { testId: id })} />
   )
   return (
     <div data-comparable={!withheld && c.comparable ? 'yes' : 'no'} data-job-state={guard.state}>

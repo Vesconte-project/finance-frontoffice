@@ -8,7 +8,7 @@ import { boardElement } from '@/lib/model-lab/board-elements'
 import { familyColor } from '@/lib/model-lab/frame'
 import { formatDay } from '@/lib/format-date'
 import { reasonText, reasonWord } from '@/lib/model-lab/results'
-import { fallText, percentText, pointsBySetting, pointsText, signTone, symmetricScale, type SettingGrid } from '@/lib/model-lab/results-view'
+import { fallText, percentText, pointsBySetting, pointsText, signTone, symmetricScale, why, type SettingGrid } from '@/lib/model-lab/results-view'
 import { cn } from '@/lib/utils'
 import { GlyphMark, KeptRing, toneClass } from './marks'
 
@@ -123,11 +123,11 @@ export function SettingGridView({ grid, results, keptId, benchmark, family, href
                           <span className="font-mono">{v.id}</span>
                           {kept ? <span className="inline-flex items-center gap-1"><KeptRing size={8} />{compact ? <span className="sr-only">Kept</span> : 'Kept'}</span> : null}
                         </span>
-                        <span className={cn('mt-1 block font-mono tabular-nums', compact ? 'text-[13px]' : 'text-base', toneClass(signTone(v.excessPoints)))}>
+                        <span className={cn('mt-1 block font-mono tabular-nums', compact ? 'text-[13px]' : 'text-base', toneClass(signTone(v.excessPoints)))} data-grid-points="">
                           {v.excessPoints === null ? <MissingValue reason={reasonWord(v.unavailable.excessPoints)} detail={reasonText(v.unavailable.excessPoints, v)} subject={`${v.id} points ahead`} /> : compact ? pointsText(v.excessPoints).replace(' pts', '') : pointsText(v.excessPoints)}
                         </span>
                         <span aria-hidden="true" className="mt-1.5 block h-[3px] rounded-[1px]" style={{ width: `${share * 100}%`, background: v.excessPoints !== null && v.excessPoints < 0 ? 'var(--down)' : familyColor(family) }} />
-                        {compact ? null : <span className="mt-2 block font-mono text-[12px] text-content-secondary">{v.sharpe === null ? 'Sharpe —' : `Sharpe ${v.sharpe.toFixed(2)}`}</span>}
+                        {compact ? null : <span className="mt-2 block font-mono text-[12px] text-content-secondary" data-grid-sharpe="">{v.sharpe === null ? <>Sharpe <MissingValue reason={reasonWord(v.unavailable.sharpe)} detail={reasonText(v.unavailable.sharpe, v)} subject={`${v.id} Sharpe`} /></> : `Sharpe ${v.sharpe.toFixed(2)}`}</span>}
                       </Link>
                     </td>
                   )
@@ -181,25 +181,29 @@ export function SettingDots({ results, family }: { results: TestResults; family:
 }
 
 /** "Could the pick be luck?": fluke chance, the joint bar and picking as you go; internal plan only. */
-export function PickLuck({ set, locked, reason }: { set: SetResults | null; locked: boolean; reason: string | null }) {
+export function PickLuck({ set, locked, reason, setReason = null }: { set: SetResults | null; locked: boolean; reason: string | null; setReason?: string | null }) {
   const fluke = set?.overfitProbability ?? null
   const bar = set?.jointBar ?? null
   const forward = set?.pickedForward?.netReturn.point ?? null
+  // Each part's served reason in its own words (the set's, or the whole set results' when absent); "Not run" only with none.
+  const missing = (key: 'overfitProbability' | 'jointBar' | 'pickedForward') => why(set ? set.unavailable[key] : setReason, 'Not run')
+  // Picking as you go ran but served no point: no reason is served for that, so it is not known.
+  const forwardMissing = set?.pickedForward ? { word: MISSING_REASON.notKnown, detail: undefined } : missing('pickedForward')
   return (
     <div {...boardElement('variants.pick-luck')} data-result-block="honesty.set_results">
       <BlockFrame title="Could the pick be luck?" state={locked ? 'locked' : 'ok'} reason={reason} plan="internal" structure={{ columns: ['Fluke chance', 'Luck line, best Sharpe', 'Picking as you go'] }} level={2}>
         <dl className="grid gap-4 sm:grid-cols-3">
           <div>
             <dt className="text-caption text-content-secondary">Fluke chance</dt>
-            <dd className="mt-1 font-mono text-xl tabular-nums text-content-primary">{fluke ? `${Math.round(fluke.probability * 100)}%` : <MissingValue variant="label" reason="Not run" subject="Fluke chance" />}</dd>
+            <dd className="mt-1 font-mono text-xl tabular-nums text-content-primary">{fluke ? `${Math.round(fluke.probability * 100)}%` : <MissingValue variant="label" reason={missing('overfitProbability').word} detail={missing('overfitProbability').detail} subject="Fluke chance" />}</dd>
           </div>
           <div>
             <dt className="text-caption text-content-secondary">Luck line, best Sharpe</dt>
-            <dd className="mt-1 font-mono text-xl tabular-nums text-content-primary">{bar ? `${bar.bestSharpe.toFixed(2)} vs ${bar.barSharpe.toFixed(2)}` : <MissingValue variant="label" reason="Not run" subject="Luck line" />}</dd>
+            <dd className="mt-1 font-mono text-xl tabular-nums text-content-primary">{bar ? `${bar.bestSharpe.toFixed(2)} vs ${bar.barSharpe.toFixed(2)}` : <MissingValue variant="label" reason={missing('jointBar').word} detail={missing('jointBar').detail} subject="Luck line" />}</dd>
           </div>
           <div>
             <dt className="text-caption text-content-secondary">Picking as you go</dt>
-            <dd className={cn('mt-1 font-mono text-xl tabular-nums', toneClass(signTone(forward)))}>{forward === null ? <MissingValue variant="label" reason="Not run" subject="Picking as you go" /> : percentText(forward)}</dd>
+            <dd className={cn('mt-1 font-mono text-xl tabular-nums', toneClass(signTone(forward)))}>{forward === null ? <MissingValue variant="label" reason={forwardMissing.word} detail={forwardMissing.detail} subject="Picking as you go" /> : percentText(forward)}</dd>
           </div>
         </dl>
       </BlockFrame>

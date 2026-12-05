@@ -163,11 +163,25 @@ export type CheckLine = Readonly<{
   value: string | null
   /** Why there is no value, in the reader's word ("Not run", "Not reported"); null when there is one. */
   missing: string | null
+  /** The served reason's detail for the tip, when the backend gave one. */
+  missingDetail?: string | null
 }>
+
+/**
+ * Why a value is missing, in the reader's words: the served reason's word and detail when the
+ * backend gave one, else `fallback`, which must be true without a reason (FV-19). Never a generic
+ * word in place of a served reason.
+ */
+export type Why = Readonly<{ word: string; detail?: string }>
+export function why(reason: string | null | undefined, fallback: string): Why {
+  return reason ? { word: reasonWord(reason), detail: reasonText(reason) } : { word: fallback }
+}
 
 function line(c: FamilyCheck, stress: StressBlock | null | undefined): CheckLine {
   const value = checkValueText(c, stress)
-  return { id: c.id, family: c.family, state: c.state, name: BOARD_CHECK_NAME[c.id], glyph: glyphOf(c.state), value, missing: value === null ? (c.state === 'not_evaluated' ? 'Not run' : reasonWord(c.reason ?? undefined)) : null }
+  // A served reason is said in its own words; "Not run" only for a check not evaluated with none.
+  const w = value === null ? why(c.reason, c.state === 'not_evaluated' ? 'Not run' : reasonWord(undefined)) : null
+  return { id: c.id, family: c.family, state: c.state, name: BOARD_CHECK_NAME[c.id], glyph: glyphOf(c.state), value, missing: w?.word ?? null, missingDetail: w?.detail ?? null }
 }
 
 /**
@@ -204,7 +218,9 @@ export function luckLines(families: CheckFamilies | null | undefined, results: P
   const flukeLine: CheckLine = fluke
     // CSCV's share of splits where the best ranked at or below the median. No verdict is served for it, so none is drawn.
     ? { id: 'fluke', name: 'Fluke chance', glyph: 'measured', value: `${Math.round(fluke.probability * 100)}%`, missing: null }
-    : notRun('fluke', 'Fluke chance')
+    : results.setResults?.unavailable.overfitProbability
+      ? { ...notRun('fluke', 'Fluke chance'), missing: reasonWord(results.setResults.unavailable.overfitProbability), missingDetail: reasonText(results.setResults.unavailable.overfitProbability) }
+      : notRun('fluke', 'Fluke chance')
   const placebo = families?.placebo ?? null
   const placeboLine: CheckLine = placebo && placebo.checks.length
     ? { id: 'placebo', name: 'Placebo', glyph: placebo.counts.holds === placebo.counts.checks ? 'holds' : placebo.counts.doesNotHold ? 'does_not_hold' : 'unclear', value: `${placebo.counts.holds} of ${placebo.counts.checks}`, missing: null }
@@ -214,7 +230,8 @@ export function luckLines(families: CheckFamilies | null | undefined, results: P
 
 /* ---------- under stress ---------- */
 
-export type StressBar = Readonly<{ key: string; name: string; points: number | null }>
+/** `missing`: the served reason for a row with no points, or "Not run" for a row the block does not hold. */
+export type StressBar = Readonly<{ key: string; name: string; points: number | null; missing: Why | null }>
 
 /**
  * "Under stress", in points ahead of the benchmark: as run, costs ×2, one day late, then each
@@ -222,16 +239,13 @@ export type StressBar = Readonly<{ key: string; name: string; points: number | n
  */
 export function stressBars(stress: StressBlock | null | undefined): readonly StressBar[] | null {
   if (!stress) return null
-  const s = (key: 'base' | 'costs_x2' | 'delay_1d') => stress.scenarios.find((x) => x.scenario === key)?.excessPoints ?? null
-  const third = (n: number) => stress.subPeriods.find((p) => p.period === n)?.excessPoints ?? null
-  return [
-    { key: 'base', name: 'As run', points: s('base') },
-    { key: 'costs_x2', name: 'Costs ×2', points: s('costs_x2') },
-    { key: 'delay_1d', name: 'One day late', points: s('delay_1d') },
-    { key: 'third-1', name: 'First third', points: third(1) },
-    { key: 'third-2', name: 'Second third', points: third(2) },
-    { key: 'third-3', name: 'Last third', points: third(3) },
-  ]
+  const bar = (key: string, name: string, row: Readonly<{ excessPoints: number | null; reason: string | null }> | undefined): StressBar => ({
+    key, name, points: row?.excessPoints ?? null,
+    missing: row?.excessPoints != null ? null : row ? why(row.reason, reasonWord(undefined)) : { word: 'Not run' },
+  })
+  const s = (key: 'base' | 'costs_x2' | 'delay_1d', name: string) => bar(key, name, stress.scenarios.find((x) => x.scenario === key))
+  const third = (n: number, name: string) => bar(`third-${n}`, name, stress.subPeriods.find((p) => p.period === n))
+  return [s('base', 'As run'), s('costs_x2', 'Costs ×2'), s('delay_1d', 'One day late'), third(1, 'First third'), third(2, 'Second third'), third(3, 'Last third')]
 }
 
 /** A symmetric scale around zero that holds every value: the largest size rounded up to an even step. */

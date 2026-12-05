@@ -205,7 +205,7 @@ export default function RunReport(props: Props) {
       <Fold summary={reportTabs(layout).slice(1).map((t) => t.label).join(' · ')} from="md">
         <div className="grid gap-4 md:grid-cols-3" data-report-cards="">
           {layout.tabs.map(card)}
-          {layout.checks ? <div data-result-block="checks-summary" className="min-w-0"><ChecksCard pickedAfter={!!families?.claim.pickedAfterResults} lines={families ? holdUp : null} locked={familiesBlock?.state === 'locked'} luck={luck} luckLocked={luckLocked} href={href('checks')} /></div> : null}
+          {layout.checks ? <div data-result-block="checks-summary" className="min-w-0"><ChecksCard pickedAfter={!!families?.claim.pickedAfterResults} reason={d ? d.unavailable.checkFamilies ?? null : 'detail_unread'} lines={families ? holdUp : null} locked={familiesBlock?.state === 'locked'} luck={luck} luckLocked={luckLocked} href={href('checks')} /></div> : null}
         </div>
       </Fold>
     </div>
@@ -340,7 +340,7 @@ export default function RunReport(props: Props) {
             <EveryVariant />
             <SettingDots results={r} family={family} />
           </div>
-          <PickLuck set={r.setResults ?? null} locked={!internal} reason={internal ? null : reasonText('internal_plan_required')} />
+          <PickLuck set={r.setResults ?? null} setReason={r.unavailable.setResults ?? null} locked={!internal} reason={internal ? null : reasonText('internal_plan_required')} />
         </div>
       </Fold>
     </div>
