@@ -3,7 +3,8 @@ import test, { beforeEach } from 'node:test'
 import { parseCapabilities } from '../lib/model-lab/capabilities'
 import { ModelLabError, type ThesisSummary } from '../lib/model-lab/contract'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
-import { DEFAULT_FIXTURE_STATE, FixtureSource, parseFixtureState, resetFixtureWorld, type FixtureState } from '../lib/model-lab/fixtures/source'
+import { DEFAULT_FIXTURE_STATE, FixtureSource, fixtureWorldName, parseFixtureState, resetFixtureWorld, worldNamed, type FixtureState } from '../lib/model-lab/fixtures/source'
+import { benchmarkSymbol, formatMeasure, jobsToRead, latestPair, measureFor, modelShort, position, thesisRuns, tickLabel, totalRuns, worthComparing } from '../lib/model-lab/run-strip'
 import { RECENT_RUNS, jobInfo, modelsByJob, recentRunsJob, stocksLabel, thesesByJob, thesisFamily } from '../lib/model-lab/lab-home'
 import type { ModelSummary } from '../lib/model-lab/models'
 import type { RunIndexItem, RunIndexPage } from '../lib/model-lab/run-index'
@@ -100,7 +101,7 @@ test('it opens on the largest job; the switcher lists jobs with runs, a select p
 
 const item = (over: Partial<RunIndexItem>): RunIndexItem => ({
   testId: 't', runId: 'r', thesisId: 'a', thesisTitle: 'A', statement: 'A', job: 'beat', universe: { kind: 'list', count: 8 }, at: '2026-12-03T10:00:00Z', finishedAt: null,
-  status: 'completed', failureCode: null, variants: 1, kept: false, cost: 1, numbers: { returnAfterCosts: 1, benchmarkReturn: 1, worstFall: -1, unavailable: {} }, unavailable: {}, ...over,
+  status: 'completed', failureCode: null, variants: 1, kept: false, cost: 1, numbers: { returnAfterCosts: 1, benchmarkReturn: 1, worstFall: -1, excessPoints: 0, excessPointsInterval90: null, unavailable: { excessPointsInterval90: 'not_in_durable_record' } }, models: ['logit'], horizons: [10], unavailable: {}, ...over,
 })
 
 test('runs group by thesis in served order; rows read the served words and reasons', () => {
@@ -279,4 +280,82 @@ test('the thesis page uses the run index only when its counts account for every 
   assert.deepEqual(thesisRunsSource(page({ beat: 2 }), 12), { kind: 'thesis' })
   assert.deepEqual(thesisRunsSource(page({ beat: 0 }, 0, []), 0), { kind: 'thesis' })
   assert.deepEqual(thesisRunsSource(null, 4), { kind: 'thesis' })
+})
+
+/* ---------- the run strip (round-3 Home, HomePhone and Runs) ---------- */
+
+const points = (over: Partial<RunIndexItem>, value: number | null, reason?: string): RunIndexItem =>
+  item({ ...over, numbers: { returnAfterCosts: 1, benchmarkReturn: 1, worstFall: -1, excessPoints: value, excessPointsInterval90: null, unavailable: value === null ? { excessPoints: reason ?? 'test_is_a_set', excessPointsInterval90: reason ?? 'test_is_a_set' } : { excessPointsInterval90: 'not_in_durable_record' } } })
+const page = (items: readonly RunIndexItem[], nextCursor: string | null = null): RunIndexPage => ({ job: 'beat', items, nextCursor, counts: { total: items.length, byJob: { beat: items.length, rise: 3 }, jobNotRecorded: 2 } })
+
+test('a job’s measure: points ahead of its one benchmark for Beat, return after costs otherwise, widened to fit every served value', () => {
+  const beat = measureFor('beat', ['SPY'], [3.2, -1])
+  assert.deepEqual([beat.kind, beat.title, beat.min, beat.max], ['points', 'Points ahead of SPY, after costs', -15, 15])
+  assert.deepEqual(beat.ticks, [-15, -10, -5, 0, 5, 10, 15])
+  // Two benchmarks in one group: no symbol is named.
+  assert.equal(measureFor('beat', ['SPY', 'QQQ'], []).title, 'Points ahead of benchmark, after costs')
+  assert.equal(measureFor('beat', ['SPY'], [22.4]).max, 25)
+  const rise = measureFor('rise', [], [51.1, -14])
+  assert.deepEqual([rise.kind, rise.title, rise.min, rise.max], ['return', 'Return after costs', -20, 60])
+  assert.equal(position(0, beat), 0.5)
+  assert.equal(position(99, beat), 1)
+  // Units as served: points without %, percent with it, a true minus.
+  assert.deepEqual([formatMeasure(11.758, 'points'), formatMeasure(-4.25, 'return'), formatMeasure(-0.01, 'points')], ['+11.8', '−4.3%', '+0.0'])
+  assert.deepEqual([tickLabel(-15, 'points'), tickLabel(0, 'points'), tickLabel(10, 'return')], ['−15', '0', '+10%'])
+  // finance-backend BENCHMARK_SYMBOLS; a list, cash or an unknown choice names none.
+  assert.deepEqual([benchmarkSymbol({ benchmark: 'market' }), benchmarkSymbol({ benchmark: 'big-tech' }), benchmarkSymbol({ benchmark: 'cash' }), benchmarkSymbol(null)], ['SPY', 'QQQ', null, null])
+  assert.equal(modelShort('gbm'), 'Boosting')
+})
+
+test('a thesis’s strip: runs with a value, oldest first, the newest filled; a set is no mark, never 0; the count only from a whole read', () => {
+  const runs = [points({ testId: 'r3', thesisId: 'a', kept: true }, 4), points({ testId: 'r2', thesisId: 'a' }, null), points({ testId: 'x', thesisId: 'b' }, 1), points({ testId: 'r1', thesisId: 'a' }, -2)]
+  const whole = thesisRuns(page(runs), 'a', { kind: 'points' })!
+  assert.deepEqual(whole.marks.map((m) => [m.testId, m.value, m.latest, m.kept]), [['r1', -2, false, false], ['r3', 4, true, true]])
+  assert.equal(whole.count, 3)
+  // One page of more: the count is not known, never the page's.
+  assert.equal(thesisRuns(page(runs, 'next'), 'a', { kind: 'points' })!.count, null)
+  assert.equal(thesisRuns(null, 'a', { kind: 'points' }), null)
+  // Every run of every job under the same filters, from any one read.
+  assert.equal(totalRuns(page(runs)), 4 + 3 + 2)
+})
+
+test('worth comparing picks the newest two finished single runs of one thesis from reads already made; A the older', () => {
+  const runs = [points({ testId: 'b2', thesisId: 'b', variants: 4 }, null), points({ testId: 'a2', thesisId: 'a' }, 3), points({ testId: 'b1', thesisId: 'b' }, 2), points({ testId: 'a1', thesisId: 'a' }, 1)]
+  const pair = worthComparing([page(runs)])!
+  assert.deepEqual([pair.a.testId, pair.b.testId], ['a1', 'a2'])
+  assert.equal(worthComparing([page([points({ testId: 'a1' }, 1)])]), null)
+  assert.equal(pair.job, 'beat')
+  // A job read in return: the pair needs a return on both sides, never points (review: "never a non-points job in points").
+  const rise = (testId: string, ret: number | null): RunIndexItem => item({ testId, thesisId: 'r', job: 'rise', numbers: { returnAfterCosts: ret, benchmarkReturn: null, worstFall: null, excessPoints: null, excessPointsInterval90: null, unavailable: { excessPoints: 'not_served', ...(ret === null ? { returnAfterCosts: 'not_completed' } : {}) } } })
+  const risePair = worthComparing([{ ...page([rise('r2', 4.1), rise('r1', -2.3)]), job: 'rise' }])!
+  assert.deepEqual([risePair.a.testId, risePair.b.testId, risePair.job], ['r1', 'r2', 'rise'])
+  assert.equal(worthComparing([{ ...page([rise('r2', null), rise('r1', -2.3)]), job: 'rise' }]), null)
+  assert.deepEqual(Object.values(latestPair(runs.filter((r) => r.thesisId === 'a'))!).map((r) => r.testId), ['a1', 'a2'])
+  // The jobs read: tested ones, in group order, at most four; drafts only and no job are not read.
+  const t = (status: 'draft' | 'tested') => ({ thesis: { status } as ThesisSummary })
+  assert.deepEqual(jobsToRead([{ job: 'beat', theses: [t('tested')] }, { job: 'rank', theses: [t('draft')] }, { job: null, theses: [t('tested')] }, { job: 'rise', theses: [t('tested')] }]), ['beat', 'rise'])
+})
+
+test('each e2e spec names its own fixture world in the preview cookie, fresh the first time', () => {
+  assert.equal(fixtureWorldName('account=many;world=home'), 'home')
+  assert.equal(fixtureWorldName('account=many'), null)
+  assert.equal(fixtureWorldName('world=../x'), null)
+  assert.equal(fixtureWorldName(undefined), null)
+  assert.notEqual(worldNamed('home'), worldNamed(null))
+  assert.equal(worldNamed('home'), worldNamed('home'))
+  assert.notEqual(worldNamed('home'), worldNamed('runs'))
+})
+
+test('the home\'s job groups and "N more jobs" never hide rows behind a closed <details> on a wide screen (review round 2, N2)', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const home = await readFile('components/model-lab/home/LabHome.tsx', 'utf8')
+  const fold = await readFile('components/model-lab/home/JobFold.tsx', 'utf8')
+  // No closed-by-default <details> whose contents only `::details-content` could show from 640 px.
+  for (const source of [home, fold]) assert.doesNotMatch(source, /details-content/)
+  assert.doesNotMatch(home, /<details open=/)
+  // The phone fold hides its contents below 640 px only, and draws its toggle there only.
+  assert.match(fold, /!open && 'max-sm:hidden'/)
+  assert.match(fold, /className="flex items-center gap-x-3 sm:hidden"/)
+  assert.match(home, /<JobFold\n\s+kind="job"/)
+  assert.match(home, /<JobFold\n\s+kind="more"/)
 })

@@ -1,11 +1,11 @@
 import Link from 'next/link'
 import { Suspense } from 'react'
-import { Search } from 'lucide-react'
+import { ChevronDown, Search } from 'lucide-react'
 import LabErrorPrompt from '@/components/model-lab/Problem'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
 import PageFrame from '@/components/model-lab/frame/PageFrame'
 import { ComparePickProvider, PickTray } from '@/components/model-lab/runs/ComparePick'
-import { JobSwitch, KeptSwitch } from '@/components/model-lab/runs/RunsControls'
+import { JobSwitch, KeptSwitch, LinkSwitch } from '@/components/model-lab/runs/RunsControls'
 import RunsTable, { type ThesisFacts } from '@/components/model-lab/runs/RunsTable'
 import { PastDataNote } from '@/components/model-lab/ui'
 import { buttonClass } from '@/components/ui/Button'
@@ -19,12 +19,12 @@ import { jobInfo, stocksLabel, thesisFamily } from '@/lib/model-lab/lab-home'
 import { RUN_FILTER_KINDS, UNIVERSE_KINDS, type RunFilterKind } from '@/lib/model-lab/read-models'
 import { RUNS_PATH, RUNS_PER_PAGE, groupByThesis, jobChoices, largestJob, nextView, pageNumber, parseRunsView, previousView, rowsLine, runsHref, runsQueryOf, withFilters, type RunsView } from '@/lib/model-lab/runs-view'
 import { cn } from '@/lib/utils'
+import { BeingBuiltCell } from '@/components/ui/BeingBuilt'
+import { boardElement } from '@/lib/model-lab/board-elements'
+import { benchmarkSymbol, latestPair, pageMeasure, totalRuns } from '@/lib/model-lab/run-strip'
 
 export const metadata = { title: 'Runs' }
 export const dynamic = 'force-dynamic'
-
-/** The column the served headline sits in: the same for every job today (BE-4 `numbers`). */
-const MEASURE = 'After costs'
 
 const KIND_WORD: Readonly<Record<RunFilterKind, string>> = {
   one: 'One stock',
@@ -78,6 +78,8 @@ function RunsSkeleton() {
 async function RunsBody({ view }: { view: RunsView }) {
   const { source, viewer } = await labContext()
   const [caps, theses] = await Promise.all([load(() => source.capabilities()), load(() => source.listTheses())])
+  // Kept runs across every job, from one read's served counts (round-3 Runs: "486 runs · 31 theses · 9 kept").
+  const keptRead = load(() => source.listRuns({ job: view.job ?? catalogue0(caps) ?? 'beat', kept: true, limit: 1 }))
   const catalogue = caps.ok ? caps.data.jobs : null
   // Without a job, read one page to learn the served counts, then open on the largest job.
   // A cursor belongs to its job, so it is dropped when no job is named.
@@ -110,25 +112,35 @@ async function RunsBody({ view }: { view: RunsView }) {
     return <LabErrorPrompt error={page.error} surface="inline" />
   }
 
+  const keptPage = await keptRead
   const shown: RunsView = { ...asked, job }
   const { items, counts, nextCursor } = page.data
   const info = jobInfo(job, catalogue)
   const filtered = shown.q !== null || shown.kept !== null || shown.universeKind !== null || shown.thesisId !== null
   const anyRuns = Object.values(counts.byJob).some((n) => n > 0)
   const thesisById = new Map(theses.ok ? theses.data.map((t) => [t.id, t] as const) : [])
+  // A thesis's counts are known only when this page holds every run of the job (one page, no next).
+  const whole = !shown.cursor && nextCursor === null
   const facts = new Map<string, ThesisFacts>(
     groupByThesis(items).map((g) => {
       const t = thesisById.get(g.thesisId)
+      const pair = latestPair(g.runs)
       return [
         g.thesisId,
         {
           family: thesisFamily(t),
           stocks: t ? stocksLabel(t.assets) : null,
           onlyHref: shown.thesisId ? null : runsHref(withFilters(shown, { thesisId: g.thesisId })),
+          total: whole ? { runs: g.runs.length, kept: g.runs.filter((r) => r.kept).length } : null,
+          compareHref: pair ? labHref.compare({ testId: pair.a.testId }, { testId: pair.b.testId }) : null,
         },
       ]
     })
   )
+  const measure = pageMeasure(job, items, [...new Set(items.map((i) => benchmarkSymbol(thesisById.get(i.thesisId)?.sentence)))])
+  const jobTheses = theses.ok ? theses.data.filter((t) => t.job === job).length : null
+  const jobKept = keptPage.ok ? keptPage.data.counts.byJob[job] ?? 0 : null
+  const notOpen = catalogue ? catalogue.filter((j) => !j.example && j.availability.state !== 'available') : []
   const { choices, control } = jobChoices(counts.byJob, job)
   const jobOptions = choices.map((c) => ({
     value: c.job,
@@ -152,11 +164,39 @@ async function RunsBody({ view }: { view: RunsView }) {
     )
   }
 
+  const statsLine = (
+    <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+      <p className="flex flex-wrap items-baseline gap-x-2 font-mono text-[14px] text-content-secondary" data-runs-stats="" {...boardElement('runs.stats')}>
+        {filtered ? null : <span>{totalRuns(page.data)} runs</span>}
+        {theses.ok ? <><span aria-hidden="true">{filtered ? '' : '·'}</span><span>{theses.data.length} {theses.data.length === 1 ? 'thesis' : 'theses'}</span></> : null}
+        {keptPage.ok && !filtered ? <><span aria-hidden="true">·</span><span>{totalRuns(keptPage.data)} kept</span></> : null}
+      </p>
+      <BeingBuiltCell subject="Prices to" width={176} height={24} element="runs.price-stamp" />
+    </div>
+  )
+  const groupOptions = [
+    { value: 'thesis', label: 'Thesis', href: runsHref({ ...shown, flat: false }) },
+    { value: 'none', label: 'None', href: runsHref({ ...shown, flat: true }) },
+  ]
+  const pages = Math.max(1, Math.ceil(counts.total / RUNS_PER_PAGE))
   return (
     <div className="space-y-3 sm:space-y-5" data-runs-job={job}>
+      {statsLine}
       <Filters view={shown} caps={caps.ok ? caps.data : null} thesisTitle={thesisTitle} />
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span className="hidden text-caption text-content-muted sm:inline" aria-hidden="true">Job</span>
         {choices.length > 1 ? <JobSwitch options={jobOptions} value={job} control={control} /> : null}
+        {notOpen.length > 0 ? (
+          <span
+            className="hidden h-8 items-center rounded-[var(--radius-pill)] border border-dashed border-[var(--line-strong)] px-3 text-label-sm text-content-secondary sm:inline-flex"
+            title={notOpen.map((j) => j.name).join(', ')}
+            data-jobs-not-open={notOpen.length}
+            {...boardElement('runs.jobs-not-open')}
+          >
+            {notOpen.length} {notOpen.length === 1 ? 'job' : 'jobs'} not open
+            <span className="sr-only">: {notOpen.map((j) => j.name).join(', ')}</span>
+          </span>
+        ) : null}
         {counts.jobNotRecorded > 0 ? (
           <span className="text-caption text-content-muted" data-job-not-recorded="">
             {counts.jobNotRecorded} without a recorded job
@@ -165,16 +205,26 @@ async function RunsBody({ view }: { view: RunsView }) {
       </div>
 
       <section aria-labelledby="runs-job-heading" className="space-y-2 sm:space-y-3">
-        {/* Phone (FV-35 length): the chosen job and its count already read in the switcher above, so
-            the heading row stays for assistive technology only. Shown whenever there is no switcher or a tag. */}
-        <div className={cn('flex flex-wrap items-baseline gap-x-4 gap-y-1', choices.length > 1 && !tag && 'max-sm:sr-only')} data-runs-heading="">
-          <h2 id="runs-job-heading" className="text-section-title text-content-primary">
-            {info.name}
-          </h2>
-          <span className="font-mono text-[13px] text-content-muted" data-runs-total="">
-            {counts.total} {counts.total === 1 ? 'run' : 'runs'}
-          </span>
-          {tag ? <AvailTag tag={tag.tag} reason={tag.reason} /> : null}
+        <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 sm:justify-between">
+          {/* Phone (FV-35 length): the chosen job and its count already read in the switcher above, so
+              the heading row stays for assistive technology only. Shown whenever there is no switcher or a tag. */}
+          <div className={cn('flex flex-wrap items-baseline gap-x-4 gap-y-1', choices.length > 1 && !tag && 'max-sm:sr-only')} data-runs-heading="">
+            <h2 id="runs-job-heading" className="text-section-title text-content-primary">
+              {info.name}
+            </h2>
+            <span className="font-mono text-[13px] text-content-secondary" data-runs-total="">
+              {counts.total} {counts.total === 1 ? 'run' : 'runs'}
+              {jobTheses !== null && !filtered ? ` · ${jobTheses} ${jobTheses === 1 ? 'thesis' : 'theses'}` : ''}
+              {jobKept !== null && !filtered ? ` · ${jobKept} kept` : ''}
+            </span>
+            {tag ? <AvailTag tag={tag.tag} reason={tag.reason} /> : null}
+          </div>
+          {items.length > 0 ? (
+            <span className="inline-flex items-center gap-2" {...boardElement('runs.group-by')}>
+              <span className="text-caption text-content-muted" aria-hidden="true">Group by</span>
+              <LinkSwitch options={groupOptions} value={shown.flat ? 'none' : 'thesis'} label="Group by" analyticsId="model_lab_runs_group" />
+            </span>
+          ) : null}
         </div>
         {items.length === 0 ? (
           filtered ? (
@@ -198,7 +248,7 @@ async function RunsBody({ view }: { view: RunsView }) {
           )
         ) : (
           <ComparePickProvider>
-            <RunsTable groups={groupByThesis(items)} facts={facts} caption={`${info.name}: runs grouped by thesis, newest first`} measure={MEASURE} />
+            <RunsTable groups={groupByThesis(items)} facts={facts} caption={`${info.name}: runs ${shown.flat ? 'newest first' : 'grouped by thesis, newest first'}`} measure={measure} grouped={!shown.flat} />
             <PickTray jobName={info.name} />
           </ComparePickProvider>
         )}
@@ -209,7 +259,7 @@ async function RunsBody({ view }: { view: RunsView }) {
               <span className="hidden sm:inline"> · {RUNS_PER_PAGE} per page</span>
             </span>
             <span className="ml-auto flex items-center gap-3">
-              <span className="hidden font-mono text-[12px] text-content-muted sm:inline">Page {pageNumber(shown)}</span>
+              <span className="hidden font-mono text-[12px] text-content-muted sm:inline" data-page-of={pages}>Page {pageNumber(shown)} of {pages}</span>
               {previous ? (
                 <Link href={runsHref(previous)} className={buttonClass({ variant: 'secondary', size: 'sm' })} rel="prev">
                   Previous
@@ -237,6 +287,9 @@ async function RunsBody({ view }: { view: RunsView }) {
   )
 }
 
+/** The catalogue's first job, the probe a read needs before the largest job is known. */
+const catalogue0 = (caps: Awaited<ReturnType<typeof load<Capabilities>>>): string | null => (caps.ok ? caps.data.jobs[0]?.id ?? null : null)
+
 /** Search, Kept and Stocks. Each is part of the address; changing one goes back to page 1. */
 function Filters({ view, caps, thesisTitle }: { view: RunsView; caps: Capabilities | null; thesisTitle: string | null }) {
   const keptOptions = [
@@ -261,8 +314,8 @@ function Filters({ view, caps, thesisTitle }: { view: RunsView; caps: Capabiliti
   const others = served.filter((k) => !(RUN_FILTER_KINDS as readonly string[]).includes(k) && OTHER_KIND_WORD[k])
   return (
     <div className="space-y-2 sm:space-y-3" data-runs-filters="">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <form action={RUNS_PATH} method="get" role="search" className="flex min-w-0 flex-1 basis-72 items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:gap-y-3">
+        <form action={RUNS_PATH} method="get" role="search" className="flex min-w-0 flex-1 basis-full items-center gap-2 sm:basis-72">
           {view.job ? <input type="hidden" name="job" value={view.job} /> : null}
           {view.kept !== null ? <input type="hidden" name="kept" value={String(view.kept)} /> : null}
           {view.universeKind ? <input type="hidden" name="universe_kind" value={view.universeKind} /> : null}
@@ -279,53 +332,59 @@ function Filters({ view, caps, thesisTitle }: { view: RunsView; caps: Capabiliti
               className="h-10 w-full rounded-md border border-[var(--line)] bg-[var(--surface)] pl-9 pr-3 text-body-sm text-content-primary placeholder:text-content-muted focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
             />
           </label>
-          <button type="submit" className={buttonClass({ variant: 'secondary', size: 'sm' })}>
-            Search
-          </button>
+          {/* Enter searches (round-3 Runs draws no button); the button stays for assistive technology. */}
+          <button type="submit" className="sr-only">Search</button>
         </form>
-      </div>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        {/* Round-3 Runs: the search, Stocks and Kept share one line from 640 px. */}
+        <StocksMenu view={view} others={others} />
         <span className="inline-flex items-center gap-2">
           <span className="hidden text-caption text-content-muted sm:inline" aria-hidden="true">
             Kept
           </span>
           <KeptSwitch options={keptOptions} value={view.kept === null ? 'all' : view.kept ? 'kept' : 'not'} />
         </span>
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Stocks">
-          <span className="hidden text-caption text-content-muted sm:inline" aria-hidden="true">
-            Stocks
-          </span>
-          {RUN_FILTER_KINDS.map((kind) => {
-            const on = view.universeKind === kind
-            return (
-              <FilterChip
-                key={kind}
-                label={KIND_WORD[kind]}
-                active={on}
-                href={runsHref(withFilters(view, { universeKind: on ? null : kind }))}
-                title={on ? 'Show every kind of stock list' : undefined}
-                analyticsId="model_lab_runs_stocks"
-              />
-            )
-          })}
-          {others.length > 0 ? (
-            <span
-              className="inline-flex h-8 items-center gap-2 rounded-[var(--radius-pill)] border border-dashed border-[var(--line)] px-3 text-label-sm text-content-muted"
-              data-universe-other={others.join(' ')}
-              aria-disabled="true"
-            >
-              <span className="hidden sm:inline">{others.map((k) => OTHER_KIND_WORD[k]).join(' · ')}</span>
-              <span className="sm:hidden">Other rules</span>
-              <AvailTag tag="Not yet" reason={OTHER_KIND_REASON} />
-            </span>
-          ) : null}
+      </div>
+      <div className="flex flex-wrap items-center gap-2 empty:hidden">
           {view.thesisId ? (
             <FilterChip label={`This thesis: ${truncate(thesisTitle ?? '', 32)}`} active href={runsHref(withFilters(view, { thesisId: null }))} title="Show every thesis" analyticsId="model_lab_runs_thesis" />
           ) : null}
           {view.q ? <FilterChip label={`“${truncate(view.q, 24)}”`} active href={runsHref(withFilters(view, { q: null }))} title="Clear the search" analyticsId="model_lab_runs_search" /> : null}
-        </div>
       </div>
     </div>
+  )
+}
+
+/**
+ * Stocks: a menu (round-3 Runs "Stocks Any ⌄"): Any, then the kinds the index filters on, then the
+ * kinds runs don't store yet, named and tagged but not offered. Links, so it works without script.
+ */
+function StocksMenu({ view, others }: { view: RunsView; others: readonly string[] }) {
+  const current = view.universeKind ? KIND_WORD[view.universeKind] : 'Any'
+  const item = 'flex min-h-9 items-center justify-between gap-3 rounded-md px-3 text-body-sm'
+  return (
+    <details className="group/stocks relative" data-stocks-menu="">
+      <summary className="inline-flex h-10 cursor-pointer list-none items-center gap-2 rounded-md border border-[var(--line)] bg-[var(--surface)] px-3 text-body-sm [&::-webkit-details-marker]:hidden">
+        <span className="text-content-muted">Stocks</span>
+        <span className="text-content-primary">{current}</span>
+        <ChevronDown aria-hidden="true" className="h-4 w-4 text-content-muted transition-transform group-open/stocks:rotate-180 motion-reduce:transition-none" />
+      </summary>
+      <ul className="absolute left-0 top-11 z-20 w-64 space-y-0.5 rounded-md border border-[var(--line)] bg-[var(--surface)] p-1 shadow-none" role="list">
+        <li>
+          <Link href={runsHref(withFilters(view, { universeKind: null }))} aria-current={view.universeKind === null ? 'true' : undefined} className={cn(item, 'text-content-primary hover:bg-[var(--surface-soft)]')}>Any</Link>
+        </li>
+        {RUN_FILTER_KINDS.map((kind) => (
+          <li key={kind}>
+            <Link href={runsHref(withFilters(view, { universeKind: kind }))} aria-current={view.universeKind === kind ? 'true' : undefined} className={cn(item, 'text-content-primary hover:bg-[var(--surface-soft)]')}>{KIND_WORD[kind]}</Link>
+          </li>
+        ))}
+        {others.map((k) => (
+          <li key={k} className={cn(item, 'text-content-muted')} data-universe-other={k}>
+            {OTHER_KIND_WORD[k]}
+            <AvailTag tag="Not yet" reason={OTHER_KIND_REASON} />
+          </li>
+        ))}
+      </ul>
+    </details>
   )
 }
 

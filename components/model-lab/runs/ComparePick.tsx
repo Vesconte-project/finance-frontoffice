@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
 import { buttonClass } from '@/components/ui/Button'
 import { labHref } from '@/lib/model-lab/ia'
+import { boardElement } from '@/lib/model-lab/board-elements'
 import { cn } from '@/lib/utils'
 
 /*
@@ -72,7 +73,7 @@ export function PickTray({ jobName }: { jobName: string }) {
   // Quiet until a run is picked: the boxes say what they do in their names.
   if (!a) return <div role="status" aria-live="polite" className="sr-only">Pick two runs to compare</div>
   return (
-    <div role="status" aria-live="polite" className="mt-3 flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-[var(--accent)] bg-[var(--surface)] px-4 py-2.5" data-compare-tray="">
+    <div role="status" aria-live="polite" className="mt-3 flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-[var(--accent)] bg-[var(--surface)] px-4 py-2.5" data-compare-tray="" {...boardElement('runs.pick-tray')}>
       <span className="text-caption text-content-muted">{pick.picked.length} picked</span>
       {pick.picked.map((p, i) => (
         <span key={p.id} className="inline-flex items-center gap-1.5 text-body-sm text-content-primary">

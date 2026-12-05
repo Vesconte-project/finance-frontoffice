@@ -52,21 +52,36 @@ const formatDate = load('lib/format-date.ts', {})
 const missingValue = load('lib/missing-value.ts', {})
 const labHome = load('lib/model-lab/lab-home.ts', { './compare': { jobName: (job) => job }, './jobs': jobs })
 const alertsView = load('lib/model-lab/alerts-view.ts', { '../format-date': formatDate })
+const frame = load('lib/model-lab/frame.ts', {})
+const runStrip = load('lib/model-lab/run-strip.ts', {})
+const boardElements = { boardElement: (id) => ({ 'data-board-element': id }) }
 
 const common = {
   ...react, 'next/link': Link, 'lucide-react': lucide, '@/lib/utils': { cn }, '@/components/ui/MissingValue': Missing,
   '@/lib/format-date': formatDate, '@/lib/missing-value': missingValue, '@/lib/model-lab/ia': ia, '@/lib/model-lab/runs-view': runsView,
 }
+// The real run strip and its numbers (the strip draws no text; its value cell does).
+const Strip = load('components/model-lab/home/RunStrip.tsx', { ...common, '@/lib/model-lab/board-elements': boardElements, '@/lib/model-lab/run-strip': runStrip })
+// The real phone fold (a client component; on the server it renders its default state).
+const Fold = load('components/model-lab/home/JobFold.tsx', { ...common })
 const Home = load('components/model-lab/home/LabHome.tsx', {
   ...common,
+  '@/components/model-lab/home/JobFold': Fold,
   '@/components/model-lab/Problem': Leaf,
   '@/components/model-lab/frame/AvailTag': Leaf,
   '@/components/model-lab/frame/FamilyMark': Leaf,
+  '@/components/ui/PromptPanel': Leaf,
+  '@/components/ui/Button': { buttonClass: () => '' },
+  '@/components/model-lab/home/RunStrip': Strip,
   '@/lib/model-lab/capabilities': { capabilityTag: () => ({ tag: 'Open', reason: '' }) },
+  '@/lib/model-lab/frame': frame,
   '@/lib/model-lab/lab-home': labHome,
+  '@/lib/model-lab/run-index': runIndex,
+  '@/lib/model-lab/run-strip': runStrip,
+  '@/lib/state-copy': { stateCopy: () => ({}) },
   // FOUNDATION: unserved elements draw Being built (no number inside), and board-element ids are data attributes.
-  '@/components/ui/BeingBuilt': { default: Leaf, BeingBuiltCell: Leaf },
-  '@/lib/model-lab/board-elements': { boardElement: (id) => ({ 'data-board-element': id }) },
+  '@/components/ui/BeingBuilt': { default: Leaf, BeingBuiltCell: Leaf, BeingBuiltBadge: Leaf },
+  '@/lib/model-lab/board-elements': boardElements,
 })
 const List = load('components/model-lab/ThesisList.tsx', {
   ...common,
@@ -96,17 +111,24 @@ const line = (over = {}) => ({
   id: THESIS, statement: 'Recent winners outperform the market over two weeks', sentence: SENTENCE, job: 'beat',
   assets: ['AAPL', 'MSFT'], status: 'tested', checks_holding: 0, checks_total: 0, tested_at: '2026-12-01T10:00:00+00:00',
   return_after_costs: 51.125, benchmark_return: 39.367, sparkline: { thesis: [1, 1.2, 1.51125], benchmark: [1, 1.1, 1.39367] },
+  // BE-38 (finance-backend 419741c `ThesisLine`): points ahead after costs, the 90% range (Pro and up;
+  // Free gets null with `internal_plan_required`), and the model and horizon of the accepted variant.
+  excess_points: 11.758, excess_points_interval_90: [-2.4, 25.1], models: ['logit'], horizons: [10],
   test_id: TEST, unavailable: { checks: 'not_built' }, shared_at: null, ...over,
 })
-/** `RunIndexResponse`: `numbers` in percent, from the durable record (`durable_numbers`). */
-const runPage = (numbers) => ({
-  job: 'beat', next_cursor: null, counts: { total: 1, by_job: { beat: 1 }, job_not_recorded: 0 },
+/** `RunIndexResponse`: `numbers` in percent and points, from the durable record (`durable_numbers`); the range is never in it. */
+const runPage = (numbers, job = 'beat') => ({
+  job, next_cursor: null, counts: { total: 1, by_job: { [job]: 1 }, job_not_recorded: 0 },
   items: [{
-    test_id: TEST, run_id: 'job-1', thesis_id: THESIS, thesis_title: 'Recent winners', statement: 'Recent winners', job: 'beat',
+    test_id: TEST, run_id: 'job-1', thesis_id: THESIS, thesis_title: 'Recent winners', statement: 'Recent winners', job,
     universe: { kind: 'list', count: 2 }, at: '2026-12-01T10:00:00+00:00', finished_at: '2026-12-01T10:05:00+00:00', status: 'completed',
-    failure_code: null, variants: 1, kept: false, cost: 1, numbers, unavailable: {},
+    failure_code: null, variants: 1, kept: false, cost: 1, models: ['logit'], horizons: [10],
+    numbers: { excess_points_interval_90: null, ...numbers, unavailable: { excess_points_interval_90: 'not_in_durable_record', ...numbers.unavailable } }, unavailable: {},
   }],
 })
+const ok = (data) => ({ ok: true, data })
+/** The home's props for one job group and its read of the run index. */
+const groupProps = (group, page) => ({ group, viewer: {}, held: new Set(), read: page ? ok(page) : null, open: true })
 
 const parsedLine = (over) => theses.parseTheses({ theses: [line(over)] })[0]
 
@@ -117,18 +139,43 @@ test('the reader keeps the thesis line in percent, as served: 51.125 is 51.125, 
   assert.equal(t.testId, TEST)
   assert.equal(t.job, 'beat')
   assert.equal(JSON.stringify(t.unavailable), JSON.stringify({ checks: 'not_built' }))
+  assert.equal(t.excessPoints, 11.758)
   assert.equal(runsView.percent(t.returnAfterCosts), '+51.1%')
 })
 
-test('the Lab home thesis row prints the served percent: "+51.1% vs +39.4%", never "+5112.5%"', () => {
+test('the reader keeps BE-38 points as served; a line from before BE-38 marks them not served, never 0', () => {
+  const t = parsedLine()
+  assert.equal(t.excessPoints, 11.758)
+  assert.deepEqual([...t.excessPointsInterval90], [-2.4, 25.1])
+  assert.deepEqual([[...t.models], [...t.horizons]], [['logit'], [10]])
+  const free = parsedLine({ excess_points_interval_90: null, unavailable: { checks: 'not_built', excess_points_interval_90: 'internal_plan_required' } })
+  assert.equal(free.excessPointsInterval90, null)
+  assert.equal(free.unavailable.excessPointsInterval90, 'internal_plan_required')
+  const older = { ...line() }
+  for (const key of ['excess_points', 'excess_points_interval_90', 'models', 'horizons']) delete older[key]
+  const [before] = theses.parseTheses({ theses: [older] })
+  assert.equal(before.excessPoints, null)
+  assert.equal(before.unavailable.excessPoints, 'not_served')
+})
+
+test('the Lab home thesis row prints its job’s measure as served: points for Beat (+11.8), percent for Go up (+51.1%), never "+5112.5%"', () => {
+  const page = runIndex.parseRunIndex(runPage({ return_after_costs: 51.125, benchmark_return: 39.367, worst_fall: -12.5, excess_points: 11.758 }))
   const [group] = labHome.thesesByJob([parsedLine()], [], null)
-  const html = render(Home.JobGroupBlock, { group, viewer: {}, held: new Set() })
-  const row = text(html.match(/data-latest-run="">([\s\S]*?)<time/)[1])
-  assert.equal(row, 'After costs +51.1% vs +39.4%')
-  assert.doesNotMatch(html, /5112|3936/)
-  // A loss keeps the true minus sign.
-  const [loss] = labHome.thesesByJob([parsedLine({ return_after_costs: -4.25, benchmark_return: 0.04 })], [], null)
-  assert.match(text(render(Home.JobGroupBlock, { group: loss, viewer: {}, held: new Set() })), /After costs −4\.3% vs \+0\.0%/)
+  const html = render(Home.JobGroupBlock, groupProps(group, page))
+  const latest = (h) => text(h.match(/data-latest-run="">([\s\S]*?)<time/)[1])
+  assert.equal(latest(html), 'Latest, Points ahead of SPY, after costs: +11.8')
+  assert.match(text(html), /Points ahead of SPY, after costs/)
+  assert.match(text(html), /vs SPY/)
+  assert.doesNotMatch(html, /5112|3936|1175/)
+  // Its strip has the run as one mark.
+  assert.match(html, /data-strip-marks="1"/)
+  // Go up reads the return after costs, in percent; a loss keeps the true minus sign.
+  const rise = (over) => parsedLine({ job: 'rise', sentence: { ...SENTENCE, does: 'rise' }, ...over })
+  const risePage = runIndex.parseRunIndex(runPage({ return_after_costs: 51.125, benchmark_return: 39.367, worst_fall: -12.5, excess_points: 11.758 }, 'rise'))
+  const [up] = labHome.thesesByJob([rise()], [], null)
+  assert.equal(latest(render(Home.JobGroupBlock, groupProps(up, risePage))), 'Latest, Return after costs: +51.1%')
+  const [loss] = labHome.thesesByJob([rise({ return_after_costs: -4.25, benchmark_return: 0.04 })], [], null)
+  assert.match(text(render(Home.JobGroupBlock, groupProps(loss, risePage))), /Return after costs: −4\.3%/)
 })
 
 test('the thesis list row and the alerts source card print the served percent too', () => {
@@ -141,20 +188,25 @@ test('the thesis list row and the alerts source card print the served percent to
   assert.doesNotMatch(card, /5112|3936/)
 })
 
-test('guard: the thesis row and Recent runs print the same figure for the same run', () => {
-  // The same settled total, as the two routes serve it: the line from the results, the index from the durable record.
-  for (const value of [51.125, -0.74, 0, 7.05, 312.5]) {
-    const t = parsedLine({ return_after_costs: value })
-    const page = runIndex.parseRunIndex(runPage({ return_after_costs: value, benchmark_return: 39.367, worst_fall: -12.5, unavailable: {} }))
-    const [group] = labHome.thesesByJob([t], [], null)
-    const home = render(Home.JobGroupBlock, { group, viewer: {}, held: new Set() })
-    const recent = render(Home.RecentRuns, { read: { ok: true, data: page }, catalogue: null })
-    const runOfRow = home.match(/data-thesis-run="([^"]+)"/)[1]
-    const recentRow = recent.match(new RegExp(`data-recent-run="${runOfRow}"[\\s\\S]*?</a>`))
-    assert.ok(recentRow, `Recent runs lists the run ${runOfRow}`)
-    const rowFigure = text(home.match(/<span class="sr-only">After costs <\/span>([\s\S]*?)<\/span>/)[1])
-    const recentFigure = text(recentRow[0]).match(/[+−]\d+\.\d%/)[0]
-    assert.equal(rowFigure, recentFigure, `${value}`)
+test('guard: the thesis row and Recent runs print the same figure for the same run, in each job’s measure', () => {
+  // The same settled totals, as the two routes serve them: the line from the results, the index from the durable record.
+  for (const [job, does] of [['beat', 'outperform'], ['rise', 'rise']]) {
+    for (const value of [51.125, -0.74, 0, 7.05, 312.5]) {
+      const points = Math.round((value - 39.367) * 1000) / 1000
+      const t = parsedLine({ job, sentence: { ...SENTENCE, does }, return_after_costs: value, excess_points: points })
+      const page = runIndex.parseRunIndex(runPage({ return_after_costs: value, benchmark_return: 39.367, worst_fall: -12.5, excess_points: points }, job))
+      const [group] = labHome.thesesByJob([t], [], null)
+      const home = render(Home.JobGroupBlock, groupProps(group, page))
+      const measures = new Map([[job, Home.groupMeasure(group, ok(page))]])
+      const recent = render(Home.RecentRuns, { reads: [{ job, read: ok(page) }], catalogue: null, measures, families: new Map(), held: new Set(), total: 1 })
+      const runOfRow = home.match(/data-thesis-run="([^"]+)"/)[1]
+      const recentRow = recent.match(new RegExp(`data-recent-run="${runOfRow}"[\\s\\S]*?</a>`))
+      assert.ok(recentRow, `Recent runs lists the run ${runOfRow}`)
+      const figure = /[+−]\d+\.\d%?/
+      const rowFigure = text(home.match(/data-return="">([\s\S]*?)<\/span><\/span>/)[1]).match(figure)[0]
+      const recentFigure = text(recentRow[0]).match(figure)[0]
+      assert.equal(rowFigure, recentFigure, `${job} ${value}`)
+    }
   }
 })
 
