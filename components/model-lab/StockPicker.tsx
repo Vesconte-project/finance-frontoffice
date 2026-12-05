@@ -20,13 +20,15 @@ type StockPickerProps = {
   onAddRequest?: () => void
   /** The most stocks this universe takes (one stock: 1); defaults to `MAX_STOCKS`. */
   max?: number
+  /** Phone (FV-35 length): chosen chips open before "Show N more"; defaults to `PHONE_OPEN_CHIPS`. */
+  phoneOpenChips?: number
 }
 
 /**
  * Choose the stocks a thesis is about. Suggestions come from the ticker index,
  * loaded once and filtered here; nothing is looked up per keystroke.
  */
-export default function StockPicker({ value, onChange, inputRef, onAddRequest, max = MAX_STOCKS }: StockPickerProps) {
+export default function StockPicker({ value, onChange, inputRef, onAddRequest, max = MAX_STOCKS, phoneOpenChips = PHONE_OPEN_CHIPS }: StockPickerProps) {
   const [index, setIndex] = useState<CachedTickerIndex | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [query, setQuery] = useState('')
@@ -93,7 +95,7 @@ export default function StockPicker({ value, onChange, inputRef, onAddRequest, m
     const copy = stateCopy('lab.composer.stocks.failed')
     return (
       <div className="space-y-3">
-        {value.length > 0 ? <Chosen value={value} onChange={onChange} countId={countId} /> : null}
+        {value.length > 0 ? <Chosen value={value} onChange={onChange} countId={countId} phoneOpen={phoneOpenChips} /> : null}
         <PromptPanel
           surface={copy.surface}
           status={copy.status}
@@ -181,7 +183,7 @@ export default function StockPicker({ value, onChange, inputRef, onAddRequest, m
         ))}
       </ul>
       {value.length > 0 ? (
-        <Chosen value={value} onChange={onChange} countId={countId} />
+        <Chosen value={value} onChange={onChange} countId={countId} phoneOpen={phoneOpenChips} />
       ) : (
         <NoStocks onAdd={onAddRequest} one={max === 1} />
       )}
@@ -207,10 +209,10 @@ function NoStocks({ onAdd, one }: { onAdd?: () => void; one: boolean }) {
 /** Phone (FV-35 length): about two rows of chips stay open; the rest sit behind "Show N more". */
 const PHONE_OPEN_CHIPS = 6
 
-function Chosen({ value, onChange, countId }: { value: readonly string[]; onChange: (next: string[]) => void; countId: string }) {
+function Chosen({ value, onChange, countId, phoneOpen }: { value: readonly string[]; onChange: (next: string[]) => void; countId: string; phoneOpen: number }) {
   const [more, setMore] = useState(false)
   const listId = useId()
-  const folded = Math.max(0, value.length - PHONE_OPEN_CHIPS)
+  const folded = Math.max(0, value.length - phoneOpen)
   function remove(symbol: string, at: number) {
     onChange(value.filter((v) => v !== symbol))
     // Keep focus in the list: the chip that takes this one's place, or the one before it.
@@ -225,7 +227,7 @@ function Chosen({ value, onChange, countId }: { value: readonly string[]; onChan
     <div className="space-y-2">
       <ul id={listId} className="flex flex-wrap gap-2" aria-label="Chosen stocks" aria-describedby={countId}>
         {value.map((symbol, at) => (
-          <li key={symbol} data-chosen-stock="" className={cn('inline-flex h-9 items-center rounded-md border border-[var(--line-strong)] bg-[var(--surface)] pl-3 font-mono text-sm text-content-primary', at >= PHONE_OPEN_CHIPS && !more && 'max-md:hidden')}>
+          <li key={symbol} data-chosen-stock="" className={cn('inline-flex h-9 items-center rounded-md border border-[var(--line-strong)] bg-[var(--surface)] pl-3 font-mono text-sm text-content-primary', at >= phoneOpen && !more && 'max-md:hidden')}>
             {symbol}
             <button
               type="button"

@@ -15,7 +15,7 @@ import RunPreview from '@/components/model-lab/composer/RunPreview'
 import ModelSettings from '@/components/model-lab/composer/ModelSettings'
 import ChecksSection, { type LevelQuotes } from '@/components/model-lab/composer/ChecksSection'
 import { BeatsByRow, CatalogueBars, ClassesRow, ConfidenceChart, HitMeans, IdeaChips, BenchCardBody, JobDecides, ModelCardBody, PastHitRate, PricesOnFile, ReportShows, RoundTrip, RunContext, SelectedFeatures, StartFromSet, StoredWithRun, TestingChart, type ConfidenceExample } from '@/components/model-lab/composer/BoardParts'
-import { BENCH_SUB, MODEL_SHORT, POSITION_SETTINGS, RULE_SETTINGS, hitRule, selectedFeatures } from '@/lib/model-lab/composer-board'
+import { BENCH_SUB, LUCK_BLOCK, LUCK_ROWS, MODEL_SHORT, POSITION_SETTINGS, RULE_SETTINGS, hitRule, selectedFeatures } from '@/lib/model-lab/composer-board'
 import { screenHues } from '@/lib/model-lab/frame'
 import {
   ChosenUniverse,
@@ -498,6 +498,10 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   }
   // Phone only: what Details folds away (lg and up always shows it).
   const runFolded = runOpen ? undefined : 'max-lg:hidden'
+  // Composer7 "Locked · plan": the luck block served `locked_plan` to this viewer.
+  const luckBlock = capabilities.resultBlocks.find((b) => b.id === LUCK_BLOCK)
+  const luckTag = luckBlock ? capabilityTag(luckBlock.availability, viewer) : null
+  const luckLocked = luckBlock && luckTag?.tag === 'Locked · plan' ? { rows: new Set(LUCK_ROWS), plan: luckBlock.plan, reason: luckTag.reason } : null
   const at = stepIndex(step)
   const section = sectionOf(capabilities, step)
   const sectionTag = section && section.availability.state !== 'available' ? capabilityTag(section.availability, viewer) : null
@@ -601,7 +605,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                 <UniversePicker universes={capabilities.universes} kind={kind} onKind={pickKind} viewer={viewer} />
                 {/* Composer2: the list on the left; history and the run size on the right. */}
                 <div className="grid gap-6 md:grid-cols-2">
-                  <div className="min-w-0">
+                  <div className="min-w-0 md:col-start-1 md:row-start-1">
                 {universe && isChosenKind(kind) ? (
                   <ChosenUniverse universe={universe} assets={assets} onChange={setAssets} inputRef={stockInputRef} onAddRequest={focusStocks} />
                 ) : universe ? (
@@ -616,25 +620,26 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                   />
                 ) : null}
                   </div>
-                  <div className="min-w-0 space-y-4">
-                    <SettingsList settings={editorSettings(section)} ctx={ctx} phoneOpen={0} split="open" />
-                    {/* On a phone the run size reads in Your run (Details), not twice (FV-35 length). */}
-                    <div className="max-md:hidden">
-                      <RunSizeMeter size={size} />
+                  {/* FV-35 length: one phone fold for history, prices on file and what is stored; on wider screens its blocks sit in the grid. */}
+                  <PhoneFold count={editorSettings(section).length + 2} className="md:contents" keepOpen={editorSettings(section).some((s) => (draft.values[s.id]?.length ?? 0) > 1)}>
+                    <div className="min-w-0 space-y-4 md:col-start-2 md:row-start-1">
+                      <SettingsList settings={editorSettings(section)} ctx={ctx} phoneOpen={Number.POSITIVE_INFINITY} split="open" />
+                      {/* On a phone the run size reads in Your run (Details), not twice (FV-35 length). */}
+                      <div className="max-md:hidden">
+                        <RunSizeMeter size={size} />
+                      </div>
                     </div>
-                  </div>
+                    {/* Composer2: prices on file and what is stored with the run, side by side. */}
+                    <div className="grid gap-6 md:col-span-2 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+                      <PricesOnFile />
+                      <StoredWithRun
+                        rule={kind === 'sector' || kind === 'country' ? `${UNIVERSE_WORDS[kind]} · ${ruleRef.trim() || 'none chosen'}` : UNIVERSE_WORDS[kind]}
+                        tickers={assets}
+                        resolved={universeState.phase === 'answered' && universeState.resolution.outcome === 'resolved' ? universeState.resolution.asOf : null}
+                      />
+                    </div>
+                  </PhoneFold>
                 </div>
-                <PhoneFold count={2}>
-                  {/* Composer2: prices on file and what is stored with the run, side by side. */}
-                  <div className="grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-                    <PricesOnFile />
-                    <StoredWithRun
-                      rule={kind === 'sector' || kind === 'country' ? `${UNIVERSE_WORDS[kind]} · ${ruleRef.trim() || 'none chosen'}` : UNIVERSE_WORDS[kind]}
-                      tickers={assets}
-                      resolved={universeState.phase === 'answered' && universeState.resolution.outcome === 'resolved' ? universeState.resolution.asOf : null}
-                    />
-                  </div>
-                </PhoneFold>
               </>
             ) : step === 'features' ? (
               reuse ? (
@@ -717,17 +722,18 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
               <div className="min-w-0 space-y-6">
                 {hyperHeld ? <HeldSettings againOf={initial.againOf ?? null} /> : null}
                 <YourChoices steps={steps} onEdit={(key) => go(key)} />
-                <ReportShows job={job} blocks={capabilities.resultBlocks} />
-                {/* Costs and the trading moment sit under the choices, so the two columns end together (FV-35). */}
-                {costSettings.length > 0 ? (
-                  <PhoneFold count={1}>
+                {/* Costs and the trading moment sit under the choices, so the two columns end together (FV-35).
+                    On a phone the report and the costs open from one "Show N more". */}
+                <PhoneFold count={(job ? 1 : 0) + (costSettings.length > 0 ? 1 : 0)} keepOpen={costSettings.some((c) => (draft.values[c.id]?.length ?? 0) > 1)}>
+                  <ReportShows job={job} blocks={capabilities.resultBlocks} />
+                  {costSettings.length > 0 ? (
                     <div className="space-y-3" data-review-costs="">
                       <h3 className="text-card-title text-content-primary">Costs</h3>
                       <RoundTrip cost={Number(draft.values.cost?.[0] ?? 0)} slip={Number(draft.values.slip?.[0] ?? 0)} />
                       <SettingsList settings={costSettings} ctx={ctx} split="open" />
                     </div>
-                  </PhoneFold>
-                ) : null}
+                  ) : null}
+                </PhoneFold>
                 {shownQuote ? (
                   <button
                     type="button"
@@ -773,6 +779,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                     const option = settingById.get('rigor')?.options?.find((o) => String(o.id) === level)
                     return option ? capabilityTag(option.availability, viewer) : null
                   }}
+                  locked={luckLocked}
                 />
                 </div>
                 <InlineFindings findings={findings.filter((f) => f.setting === 'rigor' || f.setting === 'holdout')} viewer={viewer} />
@@ -900,9 +907,9 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                     <FindingStatus findings={shownQuote.findings} statusRef={statusRef} id={statusId} />
                     <p className={cn('font-mono text-caption tabular-nums text-content-primary', runFolded)} data-composer-variants="">{quoteCountText(shownQuote)}</p>
                     <DuplicatesPanel quote={shownQuote} onChange={focusCompared} />
-                    {/* A blocking finding stays in view with its fix; notes alone fold into Details on a phone. */}
+                    {/* A blocking finding stays in view with its fix; its detail and the notes fold into Details on a phone (FV-35). */}
                     <div className={shownQuote.findings.some((f) => f.severity === 'block') ? undefined : runFolded}>
-                      <FindingList findings={listedFindings(shownQuote)} onFix={applyFix} />
+                      <FindingList findings={listedFindings(shownQuote)} onFix={applyFix} fold={runFolded} />
                     </div>
                   </div>
                 ) : (

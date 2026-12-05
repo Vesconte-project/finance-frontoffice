@@ -71,8 +71,10 @@ test('the composer folds on a phone only, and keeps every control rendered', () 
   assert.match(composer, /data-review-checks-toggle=""/)
   assert.match(composer, /className=\{checksOpen \? undefined : 'max-md:hidden'\} data-review-checks=""/)
   assert.match(composer, /data-review-quote-toggle=""/)
-  // Stocks and Features draw their own block first, so their settings fold from the start.
-  assert.equal(composer.match(/phoneOpen=\{0\}/g)?.length, 2)
+  // Stocks and Features draw their own block first, so their settings fold from the start:
+  // Features through its list, Stocks inside the one fold with prices on file and what is stored.
+  assert.equal(composer.match(/phoneOpen=\{0\}/g)?.length, 1)
+  assert.match(composer, /<PhoneFold count=\{editorSettings\(section\)\.length \+ 2\} className="md:contents"[\s\S]*?>\s*<div className="min-w-0 space-y-4 md:col-start-2 md:row-start-1">\s*<SettingsList settings=\{editorSettings\(section\)\}/)
 })
 
 test('heavy Runs on a phone: one-line group heads, and the job heading leaves only to the switcher', () => {

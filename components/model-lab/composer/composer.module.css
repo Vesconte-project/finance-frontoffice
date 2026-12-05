@@ -191,6 +191,13 @@
   grid-column: 2;
 }
 
+/* Below lg (the side card stacks under the step), a note folds into Details while something blocks the run. */
+@media (width < 64rem) {
+  .finding[data-phone-folded] {
+    display: none;
+  }
+}
+
 .status {
   display: flex;
   flex-wrap: wrap;

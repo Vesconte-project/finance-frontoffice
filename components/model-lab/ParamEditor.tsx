@@ -97,17 +97,38 @@ export default function ParamEditor({ param, values, several, onChange, onSevera
 
       {param.kind === 'num' && picks && picks.length > 0 ? (
         <div className="flex flex-wrap items-start gap-3" data-value-picks="">
-          <SegmentedControl
-            options={picks.map(String)}
-            value={!multi && values.length === 1 ? String(values[0]) : ''}
-            onChange={(next) => {
-              const v = Number(next)
-              if (!multi) onChange([v])
-              else if (!values.map(Number).includes(v)) onChange([...values, v])
-              else if (values.length > 1) onChange(values.filter((x) => Number(x) !== v))
-            }}
-            ariaLabel={`${shortLabel ?? param.label}: quick values`}
-          />
+          {multi ? (
+            /* "Try several" picks more than one value, which a radio group cannot say: each value is a toggle. */
+            <div role="group" aria-label={`${shortLabel ?? param.label}: quick values`} className="inline-flex min-h-11 flex-wrap items-center gap-1 rounded-full border border-[var(--line)] p-1" data-value-picks-several="">
+              {picks.map((v) => {
+                const on = values.map(Number).includes(v)
+                return (
+                  <button
+                    key={v}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => {
+                      if (!on) onChange([...values, v])
+                      else if (values.length > 1) onChange(values.filter((x) => Number(x) !== v))
+                    }}
+                    className={cn(
+                      'min-h-9 min-w-9 cursor-pointer rounded-full px-3 text-sm tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]',
+                      on ? 'bg-[var(--text)] text-[var(--bg)]' : 'text-content-muted hover:text-content-primary'
+                    )}
+                  >
+                    {v}
+                  </button>
+                )
+              })}
+            </div>
+          ) : (
+            <SegmentedControl
+              options={picks.map(String)}
+              value={values.length === 1 ? String(values[0]) : ''}
+              onChange={(next) => onChange([Number(next)])}
+              ariaLabel={`${shortLabel ?? param.label}: quick values`}
+            />
+          )}
           <ValueTrack
             label={param.label}
             spec={trackSpecOf(param)}

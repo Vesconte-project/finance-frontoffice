@@ -191,6 +191,11 @@
   background: var(--text);
 }
 
+/* Runs, but its results show on another plan (served `locked_plan`): a ring with a bar through it. */
+.mark[data-runs][data-locked] {
+  background: linear-gradient(135deg, transparent 42%, var(--text) 42%, var(--text) 58%, transparent 58%);
+}
+
 .matrix tfoot th,
 .matrix tfoot td {
   border-top: 1px solid var(--line-strong);

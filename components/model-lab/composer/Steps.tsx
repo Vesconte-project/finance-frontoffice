@@ -139,12 +139,14 @@ function ChoiceTile({
  * step keeps one screen plus one fold (FV-35). They stay in place, one tap away; md and up
  * draw them open.
  */
-export function PhoneFold({ count, children, className }: { count: number; children: React.ReactNode; className?: string }) {
-  const [open, setOpen] = useState(false)
+export function PhoneFold({ count, children, className, keepOpen = false }: { count: number; children: React.ReactNode; className?: string; keepOpen?: boolean }) {
+  const [opened, setOpen] = useState(false)
+  // A fold holding a setting compared over several values stays open, so "Change values" can reach it.
+  const open = opened || keepOpen
   const id = useId()
   return (
     <>
-      <PhoneMore folded={count} open={open} onToggle={() => setOpen((o) => !o)} controls={id} board />
+      {keepOpen ? null : <PhoneMore folded={count} open={open} onToggle={() => setOpen((o) => !o)} controls={id} board />}
       <div id={id} className={cn('space-y-4 sm:space-y-6', !open && 'max-md:hidden', className)} data-phone-fold="">
         {children}
       </div>
@@ -158,6 +160,7 @@ export function JobStep({ jobs, chosen, onPick, viewer }: { jobs: readonly Capab
   const { cards, open } = splitJobs(jobs)
   const [more, setMore] = useState(false)
   const listId = useId()
+  const openId = useId()
   const folded = phoneFolded(cards.length, PHONE_OPEN_TILES, [cards.findIndex((j) => j.id === chosen?.id)])
   return (
     <div className="space-y-6">
@@ -182,10 +185,11 @@ export function JobStep({ jobs, chosen, onPick, viewer }: { jobs: readonly Capab
             )
           })}
         </ul>
-        <PhoneMore folded={folded.size} open={more} onToggle={() => setMore((m) => !m)} controls={listId} />
+        {/* One "Show N more" on a phone opens the other jobs and the open questions (FV-35 length). */}
+        <PhoneMore folded={folded.size + (folded.size > 0 ? open.length : 0)} open={more} onToggle={() => setMore((m) => !m)} controls={folded.size > 0 && open.length > 0 ? `${listId} ${openId}` : listId} />
       </div>
       {open.length > 0 ? (
-        <div>
+        <div id={openId} className={cn(folded.size > 0 && !more && 'max-md:hidden')}>
           <h3 className="text-label-sm font-medium text-content-primary">Open questions</h3>
           <ul className="mt-2 divide-y divide-[var(--line)] border-y border-[var(--line)]">
             {open.map((job) => {
@@ -371,8 +375,8 @@ export function SettingsList({ settings, ctx, phoneOpen = PHONE_OPEN_SETTINGS, s
   )
 }
 
-/** FV-35 length: on a phone the first setting that is off stays open; the rest sit behind "Show N more". */
-const PHONE_OPEN_OFF = 1
+/** FV-35 length: on a phone the settings that are off sit behind "Show N more", under their heading. */
+const PHONE_OPEN_OFF = 0
 
 /**
  * Composer0 "Off for this setup": settings the current choices leave unused, drawn dashed with
@@ -708,8 +712,11 @@ function RuleAnswer({ state, onResolve, onUseList, viewer }: { state: UniverseSt
 }
 
 export function ChosenUniverse({ universe, assets, onChange, inputRef, onAddRequest }: { universe: CapabilityUniverse; assets: readonly string[]; onChange: (next: string[]) => void; inputRef: React.Ref<HTMLInputElement>; onAddRequest: () => void }) {
-  return <StockPicker value={assets} onChange={onChange} inputRef={inputRef} onAddRequest={onAddRequest} max={universe.maxAssets} />
+  return <StockPicker value={assets} onChange={onChange} inputRef={inputRef} onAddRequest={onAddRequest} max={universe.maxAssets} phoneOpenChips={PHONE_OPEN_CHIPS} />
 }
+
+/** The composer's Stocks step (FV-35 length): one row of chosen chips stays open on a phone. */
+const PHONE_OPEN_CHIPS = 3
 
 /* ---------- the run-size meter ---------- */
 

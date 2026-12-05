@@ -292,3 +292,12 @@ export const CHECK_BOARD_WORDS: Readonly<Record<string, string>> = {
 /** Composer7's matrix rows, in the board's order; a row the quote's policy does not price is Being built. */
 export const BOARD_CLAIM_ROWS = ['excess_after_costs', 'sharpe_above_chance', 'deflated_sharpe', 'skill_above_base_rate', 'calibrated'] as const
 export const BOARD_STRESS_ROWS = ['costs_x2', 'one_day_late', 'break_even_cost', 'each_sub_period', 'skill_positive_per_fold', 'other_seeds_agree'] as const
+
+/**
+ * The matrix rows whose results are the luck block (`honesty.chance_line`): the same rows the run
+ * report keeps for it (`LOCKED_STRUCTURE`: Sharpe above chance, Deflated Sharpe, Other seeds,
+ * Placebo). When that block is served `locked_plan` to the viewer, these rows run but their
+ * results show on its plan only (Composer7 "Locked · plan").
+ */
+export const LUCK_BLOCK = 'honesty.chance_line'
+export const LUCK_ROWS: readonly string[] = ['sharpe_above_chance', 'deflated_sharpe', 'other_seeds_agree', 'placebo']

@@ -215,23 +215,29 @@ export function FindingStatus({
   )
 }
 
-/** Each finding with its mark, title, detail and, when the quote offers one, the fix. */
-export function FindingList({ findings, onFix }: { findings: readonly PreflightFinding[]; onFix: (key: string) => void }) {
+/**
+ * Each finding with its mark, title, detail and, when the quote offers one, the fix. `fold` is
+ * the class that folds a part on a phone until Details opens (FV-35 length): each detail, and,
+ * while something blocks the run, the notes worth a look. A blocking title and its fix stay.
+ */
+export function FindingList({ findings, onFix, fold }: { findings: readonly PreflightFinding[]; onFix: (key: string) => void; fold?: string }) {
   if (findings.length === 0) return null
+  const blocked = findings.some((f) => f.severity === 'block')
   return (
     <ul className={styles.findings} aria-label="Before you run">
       {sortedFindings(findings).map((f) => (
-        <li key={`${f.severity}:${f.title}`} className={styles.finding} data-severity={f.severity}>
+        <li key={`${f.severity}:${f.title}`} className={styles.finding} data-severity={f.severity} data-phone-folded={fold && blocked && f.severity !== 'block' ? '' : undefined}>
           <FindingMark severity={f.severity} />
-          <p className="text-sm font-medium leading-snug text-content-primary">{f.title}</p>
-          <p className="text-caption text-content-muted">{f.detail}</p>
-          {f.fix ? (
-            <div>
-              <button type="button" onClick={() => onFix(f.fix!.key)} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'mt-1')}>
+          {/* The title and its fix share a line where they fit (FV-35 length). */}
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <p className="text-sm font-medium leading-snug text-content-primary">{f.title}</p>
+            {f.fix ? (
+              <button type="button" onClick={() => onFix(f.fix!.key)} className={buttonClass({ variant: 'secondary', size: 'sm' })}>
                 {f.fix.label}
               </button>
-            </div>
-          ) : null}
+            ) : null}
+          </div>
+          <p className={cn('text-caption text-content-muted', fold)} data-finding-detail="">{f.detail}</p>
         </li>
       ))}
     </ul>

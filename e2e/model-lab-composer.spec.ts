@@ -584,6 +584,11 @@ const LENGTH_STATES = [
   { name: 'catalogue served', cookie: 'role=investor;catalogue=on', priced: false },
   { name: 'rich capabilities', cookie: 'role=investor;capabilities=rich;composer=long-list', priced: true },
   { name: '30 stocks priced', cookie: 'role=investor;composer=long-list', priced: true },
+  // Quote findings (R2-B1): a blocking one with its fix, a note, and both together.
+  { name: '30 stocks, low credits', cookie: 'role=investor;composer=long-list;credits=low', priced: true },
+  { name: '30 stocks, no credits', cookie: 'role=investor;composer=long-list;credits=none', priced: true },
+  { name: '30 stocks, a note (stale prices)', cookie: 'role=investor;composer=long-list;data=stale', priced: true },
+  { name: '30 stocks, low credits and a note', cookie: 'role=investor;composer=long-list;credits=low;data=stale', priced: true },
 ] as const
 
 for (const state of LENGTH_STATES) {
@@ -812,4 +817,47 @@ test('Test again: a run the platform will not repeat (409) says so, with the way
   await expect(page.getByRole('link', { name: 'Open the thesis' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'New thesis' }).last()).toBeVisible()
   await expect(page.locator('[data-composer-step]')).toHaveCount(0)
+})
+
+for (const plan of ['pro', 'free'] as const) {
+  test(`Review on ${plan}: the luck rows run, and the Locked · plan line says their results show on the internal plan only`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await preview(page, `role=investor;plan=${plan}`)
+    await open(page, 'review')
+    const checks = checksSection(page)
+    const line = checks.locator('[data-check-locked]')
+    await expect(line).toBeVisible()
+    await expect(line).toContainText('Locked · plan')
+    await expect(line).toContainText('Statistics results show on the internal plan only.')
+    await expect(checks.locator('[data-check="sharpe_above_chance"]')).toHaveAttribute('data-check-locked-row', '')
+    await expect(checks.locator('[data-check="sharpe_above_chance"] [data-locked]').first()).toHaveAttribute('aria-label', 'Runs; results locked to plan')
+    await expect(checks.locator('[data-check="excess_after_costs"]')).not.toHaveAttribute('data-check-locked-row', '')
+  })
+}
+
+test('Review on the internal plan: no Locked · plan line and no locked rows', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await preview(page, 'role=investor;plan=internal')
+  await open(page, 'review')
+  const checks = checksSection(page)
+  await expect(checks.locator('[data-check="sharpe_above_chance"]')).toBeVisible()
+  await expect(checks.locator('[data-check-locked]')).toHaveCount(0)
+  await expect(checks.locator('[data-check-locked-row]')).toHaveCount(0)
+})
+
+test('the horizon picks one value on a segmented control, and several as toggles under Try several', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, 'target')
+  const row = page.locator('[data-setting-row="horizon"]')
+  const single = row.getByRole('radiogroup', { name: /quick values/ })
+  await expect(single.getByRole('radio', { name: '10' })).toHaveAttribute('aria-checked', 'true')
+  await row.getByRole('button', { name: /Try several/ }).click()
+  await expect(row.getByRole('radiogroup')).toHaveCount(0)
+  const several = row.getByRole('group', { name: /quick values/ })
+  await expect(several.getByRole('button', { name: '10' })).toHaveAttribute('aria-pressed', 'true')
+  await several.getByRole('button', { name: '21' }).click()
+  await expect(several.getByRole('button', { name: '21' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(several.getByRole('button', { name: '10' })).toHaveAttribute('aria-pressed', 'true')
+  await several.getByRole('button', { name: '10' }).click()
+  await expect(several.getByRole('button', { name: '10' })).toHaveAttribute('aria-pressed', 'false')
 })

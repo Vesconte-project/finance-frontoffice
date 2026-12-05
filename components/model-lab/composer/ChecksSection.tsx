@@ -6,6 +6,7 @@ import type { CheckPolicy, PolicyCheckId, Quote, Rigor } from '@/lib/model-lab/c
 import { CLAIM_CHECKS, PLACEBO_OFFERED, RIGORS, RIGOR_WORDS, STRESS_CHECKS, stressFor, thresholdText } from '@/lib/model-lab/check-policy'
 import { BOARD_CLAIM_ROWS, BOARD_STRESS_ROWS, CHECK_BOARD_WORDS } from '@/lib/model-lab/composer-board'
 import { amountFigure } from '@/lib/model-lab/composer-view'
+import { planName } from '@/lib/model-lab/frame'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { cn } from '@/lib/utils'
 import styles from './checks.module.css'
@@ -22,7 +23,11 @@ type Props = {
   levels: LevelQuotes | null
   /** The served availability of each level (the `rigor` setting's options). */
   levelTag: (rigor: Rigor) => Availability | null
+  /** The rows whose results the viewer's plan does not show (served `locked_plan`), with the plan that shows them; null when none. */
+  locked?: LockedRows | null
 }
+
+export type LockedRows = Readonly<{ rows: ReadonlySet<string>; plan: string | null; reason: string | null }>
 
 const LEVEL_SUB: Readonly<Record<Rigor, (stress: number) => string>> = {
   quick: () => 'Claims only',
@@ -36,7 +41,7 @@ const LEVEL_SUB: Readonly<Record<Rigor, (stress: number) => string>> = {
  * are the quote's `check_policy`; they stay in each row's description. A board check the
  * quote's policy does not price is Being built in its row. Nothing has run yet: no verdicts.
  */
-export default function ChecksSection({ rigor, onRigor, policy, levels, levelTag }: Props) {
+export default function ChecksSection({ rigor, onRigor, policy, levels, levelTag, locked = null }: Props) {
   const claims = policy?.claimChecks ?? CLAIM_CHECKS
   const priced = (id: string): id is PolicyCheckId => (claims as readonly string[]).includes(id) || (STRESS_CHECKS as readonly string[]).includes(id)
   return (
@@ -101,19 +106,27 @@ export default function ChecksSection({ rigor, onRigor, policy, levels, levelTag
         <tbody>
           <GroupRow label="Claims" />
           {BOARD_CLAIM_ROWS.map((id) =>
-            priced(id) ? <CheckRow key={id} id={id} rigor={rigor} policy={policy} runs={() => true} /> : <PendingRow key={id} id={id} />
+            priced(id) ? <CheckRow key={id} id={id} rigor={rigor} policy={policy} runs={() => true} locked={locked?.rows.has(id) ?? false} /> : <PendingRow key={id} id={id} />
           )}
           <GroupRow label="Stress tests" />
           {BOARD_STRESS_ROWS.map((id) =>
-            priced(id) ? <CheckRow key={id} id={id} rigor={rigor} policy={policy} runs={(level) => stressFor(level, policy).includes(id as never)} /> : <PendingRow key={id} id={id} />
+            priced(id) ? <CheckRow key={id} id={id} rigor={rigor} policy={policy} runs={(level) => stressFor(level, policy).includes(id as never)} locked={locked?.rows.has(id) ?? false} /> : <PendingRow key={id} id={id} />
           )}
-          {PLACEBO_OFFERED ? <CheckRow id="placebo" rigor={rigor} policy={policy} runs={(level) => level === 'thorough'} /> : <PendingRow id="placebo" />}
+          {PLACEBO_OFFERED ? <CheckRow id="placebo" rigor={rigor} policy={policy} runs={(level) => level === 'thorough'} locked={locked?.rows.has('placebo') ?? false} /> : <PendingRow id="placebo" />}
         </tbody>
       </table>
       <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-content-muted" data-check-legend="">
         <span className="flex items-center gap-1.5"><span aria-hidden="true" className={styles.mark} data-runs="" />Runs</span>
         <span className="flex items-center gap-1.5"><span aria-hidden="true" className={styles.mark} />Not run</span>
         <span>Shuffled answers: one variant only</span>
+        {/* Composer7: served `locked_plan` rows still run; their results show on that plan only. */}
+        {locked ? (
+          <span className="flex flex-wrap items-center gap-1.5" data-check-locked="">
+            <span aria-hidden="true" className={styles.mark} data-runs="" data-locked="" />
+            <AvailTag tag="Locked · plan" reason={locked.reason} />
+            <span>{`Statistics results show on ${lockedPlan(locked.plan)} only.`}</span>
+          </span>
+        ) : null}
       </p>
     </section>
   )
@@ -127,10 +140,10 @@ function GroupRow({ label }: { label: string }) {
   )
 }
 
-function CheckRow({ id, rigor, policy, runs }: { id: string; rigor: Rigor; policy: CheckPolicy | null; runs: (level: Rigor) => boolean }) {
+function CheckRow({ id, rigor, policy, runs, locked = false }: { id: string; rigor: Rigor; policy: CheckPolicy | null; runs: (level: Rigor) => boolean; locked?: boolean }) {
   const threshold = id === 'placebo' ? null : thresholdText(id as PolicyCheckId, policy) ?? thresholdText(id as PolicyCheckId, null)
   return (
-    <tr data-check={id}>
+    <tr data-check={id} data-check-locked-row={locked ? '' : undefined}>
       <th scope="row" title={threshold ?? undefined}>
         <span className={styles.question}>{CHECK_BOARD_WORDS[id]}</span>
         {threshold ? <span className="sr-only" data-threshold="">{`, passes at ${threshold}`}</span> : null}
@@ -139,7 +152,7 @@ function CheckRow({ id, rigor, policy, runs }: { id: string; rigor: Rigor; polic
         const on = runs(level)
         return (
           <td key={level} data-chosen={level === rigor ? '' : undefined}>
-            <span role="img" aria-label={on ? 'Runs' : 'Not run'} className={styles.mark} data-runs={on ? '' : undefined} />
+            <span role="img" aria-label={on ? (locked ? 'Runs; results locked to plan' : 'Runs') : 'Not run'} className={styles.mark} data-runs={on ? '' : undefined} data-locked={on && locked ? '' : undefined} />
           </td>
         )
       })}
@@ -155,4 +168,10 @@ function PendingRow({ id }: { id: string }) {
       <td colSpan={3}><BeingBuiltCell subject={CHECK_BOARD_WORDS[id]} height={20} /></td>
     </tr>
   )
+}
+
+/** "the internal plan" from the served block plan; "a higher plan" when it is not known. */
+function lockedPlan(plan: string | null): string {
+  const name = planName(plan)
+  return name ? `the ${name.toLowerCase()}` : 'a higher plan'
 }
