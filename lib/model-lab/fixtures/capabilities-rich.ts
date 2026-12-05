@@ -1,5 +1,5 @@
 /**
- * finance-backend `docs/model-lab-capabilities.rich-example.json` at commit f604791 (branch wt/be-a, PR #198),
+ * finance-backend `docs/model-lab-capabilities.rich-example.json` at commit 483d953 (branch wt/be-c),
  * copied as served: the layout example (`"example": true`), never served; for layout tests only.
  * The backend file is the source of truth; this copy is never sent. Re-copy it whenever the export changes:
  *   git -C <finance-backend> show <commit>:docs/model-lab-capabilities.rich-example.json, pasted after `= ` below.
@@ -57,11 +57,17 @@ export const CAPABILITIES_RICH: unknown = {
       "values": null,
       "when": [
         {
+          "exitgap_below_conf": [
+            true
+          ],
           "label": [
             "barrier"
           ]
         },
         {
+          "exitgap_below_conf": [
+            true
+          ],
           "model": [
             "ridge"
           ]

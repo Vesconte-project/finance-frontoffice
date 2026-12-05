@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { beforeEach } from 'node:test'
 import { handleModelLabRequest, type BffRequest } from '../lib/model-lab/bff'
-import { CAPABILITY_STATES, UNKNOWN_KIND_REASON, UNKNOWN_STATE_REASON, capabilityTag, parseCapabilities } from '../lib/model-lab/capabilities'
+import { CAPABILITY_STATES, UNKNOWN_KIND_REASON, UNKNOWN_STATE_REASON, capabilityTag, exitgapBelowConf, parseCapabilities, whenHolds } from '../lib/model-lab/capabilities'
 import { ModelLabError } from '../lib/model-lab/contract'
 import { CAPABILITIES_RICH } from '../lib/model-lab/fixtures/capabilities-rich'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
@@ -14,7 +14,7 @@ import { MEMBERS_TODAY, parseUniverseResolution, type UniverseResolution } from 
 
 /*
  * FO-1 (N-decisions §10.3): the sources serve capabilities, the run index and universe resolve.
- * The capabilities fixtures are finance-backend's own exports (f604791); the run index and
+ * The capabilities fixtures are finance-backend's own exports (483d953); the run index and
  * resolver shapes follow BE-4 `RunIndexResponse` and the "Universes (BE-5)" shape in the
  * backend's capabilities document. Numbers and symbols are synthetic.
  */
@@ -125,6 +125,25 @@ test('unknown future entries degrade, never fail the page', () => {
   assert.equal(read.resultBlocks.find((b) => b.id === 'outcome.new')?.surface, null)
 })
 
+test('a served when holds as the quote decides, pseudo-settings included', () => {
+  const served = parseCapabilities(CAPABILITIES_V1)
+  const exitgap = served.constraints.find((c) => c.setting === 'exitgap')!
+  assert.deepEqual(exitgap.when, [{ exitgap_below_conf: [true], label: ['barrier'] }, { exitgap_below_conf: [true], model: ['ridge'] }])
+  assert.equal(exitgapBelowConf([5], [55]), true)
+  assert.equal(exitgapBelowConf([60, 70], [50, 55]), false)
+  assert.equal(exitgapBelowConf([60, 50], [55]), true, 'some exitgap below some conf')
+  assert.equal(exitgapBelowConf([], [55]), false)
+  const choose = (values: Record<string, (string | number)[]>, variants = 1) => ({ values, variants })
+  assert.equal(whenHolds(exitgap.when, choose({ label: ['barrier'], model: ['logit'], exitgap: [5], conf: [55] })), true)
+  assert.equal(whenHolds(exitgap.when, choose({ label: ['barrier'], model: ['logit'], exitgap: [60], conf: [55] })), false, 'exitgap at or above conf: no note')
+  assert.equal(whenHolds(exitgap.when, choose({ label: ['outperform'], model: ['ridge'], exitgap: [5], conf: [55] })), true)
+  assert.equal(whenHolds(exitgap.when, choose({ label: ['outperform'], model: ['logit'], exitgap: [5], conf: [55] })), false)
+  const rigor = served.constraints.find((c) => c.setting === 'rigor')!
+  assert.equal(whenHolds(rigor.when, choose({}, 2)), true)
+  assert.equal(whenHolds(rigor.when, choose({}, 1)), false)
+  assert.equal(whenHolds([{ some_new_pseudo: [true] }], choose({})), false, 'an unknown key does not hold')
+})
+
 /* ---------- capabilities: the fixture source ---------- */
 
 test('the fixture serves the payload per viewer, like the platform', async () => {
@@ -173,6 +192,10 @@ test('the run index reads the BE-4 shape, raw, into camelCase', () => {
   delete (older.counts as Json).job_not_recorded
   const read = parseRunIndex(older)
   assert.deepEqual([read.counts.jobNotRecorded, read.items[0].status, read.items[0].universe?.kind], [0, 'unknown', null])
+  // A run with no assets has a count and no kind (finance-backend 483d953 `universe_of`); no count at all is null.
+  const empty = parseRunIndex(runPage({ items: [runItem({ universe: { kind: null, count: 0 }, unavailable: { universe: 'no_assets' } })] })).items[0]
+  assert.deepEqual([empty.universe, empty.unavailable], [{ kind: null, count: 0 }, { universe: 'no_assets' }])
+  assert.equal(parseRunIndex(runPage({ items: [runItem({ universe: null, unavailable: { universe: 'not_recorded' } })] })).items[0].universe, null)
 })
 
 test('a malformed run index is upstream', () => {
@@ -195,6 +218,9 @@ test('the run index query takes thesis_id and limit, and nothing else new', () =
   const query = parseRunsQuery(new URLSearchParams(`job=beat&thesis_id=${thesis}&limit=50`))
   assert.deepEqual(query, { job: 'beat', thesisId: thesis, limit: 50 })
   assert.equal(runsQueryString(query), `job=beat&thesis_id=${thesis}&limit=50`)
+  // finance-backend 483d953 refuses every rule kind until runs store their rule (BE-6).
+  assert.deepEqual(parseRunsQuery(new URLSearchParams('job=beat&universe_kind=one')), { job: 'beat', universeKind: 'one' })
+  for (const kind of ['watchlist', 'sector', 'country', 'etf', 'platform']) invalid(() => parseRunsQuery(new URLSearchParams(`job=beat&universe_kind=${kind}`)))
   for (const q of ['job=beat&thesis_id=abc', 'job=beat&limit=0', 'job=beat&limit=101', 'job=beat&limit=1.5', 'job=beat&sort=at']) invalid(() => parseRunsQuery(new URLSearchParams(q)))
 })
 
@@ -255,7 +281,8 @@ test('the heavy account filters by search, universe kind and thesis; counts foll
   assert.equal(banks.counts.byJob.barrier, 18, 'other jobs are counted under the same search')
   const one = await everyPage(heavy(), { job: 'beat', universeKind: 'one' })
   assert.ok(one.length > 0 && one.every((r) => r.universe?.kind === 'one'))
-  assert.equal((await heavy().listRuns({ job: 'beat', universeKind: 'sector' })).counts.total, 0)
+  const lists = await heavy().listRuns({ job: 'beat', universeKind: 'list' })
+  assert.equal(lists.counts.total + (await heavy().listRuns({ job: 'beat', universeKind: 'one' })).counts.total, 212)
   const thesisId = one[0].thesisId
   const ofThesis = await everyPage(heavy(), { job: 'beat', thesisId })
   assert.ok(ofThesis.every((r) => r.thesisId === thesisId))

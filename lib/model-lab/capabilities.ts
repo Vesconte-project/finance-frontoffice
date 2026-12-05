@@ -438,3 +438,37 @@ export function parseCapabilities(body: unknown): Capabilities {
 export function capabilityTag(entry: CapabilityAvailability, viewer: Readonly<{ plan: Plan }>): Availability {
   return availability({ state: entry.state, reason: entry.reason }, viewer) ?? { tag: 'Not yet', reason: entry.reason, selectable: false, upgrade: false }
 }
+
+/* ---------- constraints: when a served `when` holds for the composer's choices ---------- */
+
+/** The composer's choices: each setting's chosen values (setting ids as served), and the draft's variant count. */
+export type ConstraintChoices = Readonly<{ values: Readonly<Record<string, readonly Scalar[]>>; variants?: number }>
+
+/**
+ * `exitgap_below_conf: [true]`: some chosen `exitgap` value is below some chosen `conf` value,
+ * the test the quote makes (finance-backend 483d953). Non-numbers are ignored.
+ */
+export function exitgapBelowConf(exitgap: readonly Scalar[], conf: readonly Scalar[]): boolean {
+  const gaps = exitgap.filter((v): v is number => typeof v === 'number')
+  const confs = conf.filter((v): v is number => typeof v === 'number')
+  return gaps.length > 0 && confs.length > 0 && Math.min(...gaps) < Math.max(...confs)
+}
+
+/** One key of one alternative: a pseudo-setting, or a setting with a chosen value among `allowed`. */
+function keyHolds(key: string, allowed: readonly Scalar[], choices: ConstraintChoices): boolean {
+  if (key === 'variants_above') {
+    const n = allowed.find((v): v is number => typeof v === 'number')
+    return n !== undefined && choices.variants !== undefined && choices.variants > n
+  }
+  if (key === 'exitgap_below_conf') {
+    const holds = exitgapBelowConf(choices.values.exitgap ?? [], choices.values.conf ?? [])
+    return allowed.includes(holds)
+  }
+  // A setting not chosen (or a pseudo-setting this site does not know) does not hold.
+  return (choices.values[key] ?? []).some((v) => allowed.includes(v))
+}
+
+/** A `when` list holds when any alternative holds, and an alternative holds when every key of it does. */
+export function whenHolds(when: Conditions, choices: ConstraintChoices): boolean {
+  return when.some((alt) => Object.entries(alt).every(([key, allowed]) => keyHolds(key, allowed, choices)))
+}

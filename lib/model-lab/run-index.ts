@@ -36,7 +36,11 @@ export type RunIndexItem = Readonly<{
   /** The sentence this run ran on. */
   statement: string
   job: Job | null
-  /** `one` or `list` for every stored run today; kind null when the platform names one this site does not know. */
+  /**
+   * `one` (exactly one asset) or `list` (more than one) for every stored run today. Kind null:
+   * a run with no assets (`count` 0, `unavailable.universe = "no_assets"`), or a kind this site
+   * does not know. Null as a whole when the asset count is not recorded.
+   */
   universe: Readonly<{ kind: UniverseKind | null; count: number }> | null
   at: string
   finishedAt: string | null
@@ -104,7 +108,7 @@ function numbers(value: unknown): RunNumbers {
 function item(raw: unknown): RunIndexItem {
   if (!isRecord(raw)) fail()
   const universe = raw.universe
-  if (universe !== null && !(isRecord(universe) && isText(universe.kind) && isCount(universe.count))) fail()
+  if (universe !== null && !(isRecord(universe) && (universe.kind === null || isText(universe.kind)) && isCount(universe.count))) fail()
   if (raw.job !== null && readJob(raw.job) === null) fail()
   if (!isInstant(raw.at) || (raw.finished_at !== null && !isInstant(raw.finished_at))) fail()
   if (raw.cost !== null && !(isNumber(raw.cost) && raw.cost >= 0)) fail()

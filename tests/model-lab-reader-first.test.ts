@@ -260,15 +260,15 @@ test('capabilities, the run index and universe resolve reach the source with a c
   })
   const caps = await call(source, { method: 'GET', parts: ['capabilities'] })
   assert.deepEqual([caps.status, caps.body], [200, { version: 1, jobs: [] }])
-  const runs = await call(source, { method: 'GET', parts: ['runs'], query: new URLSearchParams('job=beat&universe_kind=sector&kept=true&q=%20tech%20&cursor=abc.123') })
+  const runs = await call(source, { method: 'GET', parts: ['runs'], query: new URLSearchParams('job=beat&universe_kind=list&kept=true&q=%20tech%20&cursor=abc.123') })
   assert.equal(runs.status, 200)
-  assert.deepEqual(seen.runs, { job: 'beat', universeKind: 'sector', kept: true, q: 'tech', cursor: 'abc.123' })
+  assert.deepEqual(seen.runs, { job: 'beat', universeKind: 'list', kept: true, q: 'tech', cursor: 'abc.123' })
   const resolved = await call(source, { method: 'POST', parts: ['universes', 'resolve'], body: { rule: { kind: 'sector', ref: 'Technology', cap: { by: 'market_cap', n: 100 } } } })
   assert.equal(resolved.status, 200)
   assert.deepEqual(seen.rule, { kind: 'sector', ref: 'Technology', cap: { by: 'market_cap', n: 100 } })
   // A bad request never reaches the source.
   seen.runs = undefined
-  for (const q of ['', 'universe_kind=sector', 'job=beat&job=rise', 'job=beat&sort=return', 'job=beat&kept=yes', 'job=beat&universe_kind=galaxy', 'job=beat&cursor=%3Cscript%3E', `job=beat&q=${'x'.repeat(101)}`, 'job=Beat']) {
+  for (const q of ['', 'universe_kind=sector', 'job=beat&job=rise', 'job=beat&sort=return', 'job=beat&kept=yes', 'job=beat&universe_kind=galaxy', 'job=beat&universe_kind=sector', 'job=beat&cursor=%3Cscript%3E', `job=beat&q=${'x'.repeat(101)}`, 'job=Beat']) {
     assert.equal((await call(source, { method: 'GET', parts: ['runs'], query: new URLSearchParams(q) })).status, 422, q)
   }
   assert.equal(seen.runs, undefined)

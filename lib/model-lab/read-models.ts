@@ -17,6 +17,12 @@ export const UNIVERSE_KINDS = ['one', 'list', 'watchlist', 'sector', 'country', 
 export type UniverseKind = (typeof UNIVERSE_KINDS)[number]
 /** Kinds the user picks ticker by ticker: the request carries the tickers, never a rule `ref`. */
 export const CHOSEN_KINDS: readonly UniverseKind[] = ['one', 'list']
+/**
+ * The universe kinds the run index can filter on today: no stored run records its rule yet
+ * (V22, BE-6), so finance-backend (483d953) answers 422 to any other kind. Widen with BE-6.
+ */
+export const RUN_FILTER_KINDS = ['one', 'list'] as const
+export type RunFilterKind = (typeof RUN_FILTER_KINDS)[number]
 /** Kinds named by a `ref` (a sector, a country). */
 export const REF_KINDS: readonly UniverseKind[] = ['sector', 'country']
 
@@ -25,7 +31,7 @@ export const RUNS_PAGE = 25
 export const RUNS_MAX_PAGE = 100
 
 /** The run index is always opened on one job (N-decisions §1), filtered, searched and paged by an opaque cursor. */
-export type RunsQuery = Readonly<{ job: Job; universeKind?: UniverseKind; kept?: boolean; q?: string; thesisId?: string; cursor?: string; limit?: number }>
+export type RunsQuery = Readonly<{ job: Job; universeKind?: RunFilterKind; kept?: boolean; q?: string; thesisId?: string; cursor?: string; limit?: number }>
 
 /** How a list was chosen; the server resolves it to at most 100 tickers. */
 export type UniverseRule = Readonly<{ kind: UniverseKind; ref: string | null; cap: Readonly<{ by: 'market_cap'; n: number }> | null }>
@@ -67,7 +73,7 @@ export function parseRunsQuery(params: URLSearchParams | null | undefined): Runs
   if (!job) return invalid()
   const out: { -readonly [K in keyof RunsQuery]: RunsQuery[K] } = { job }
   const kind = params.get('universe_kind')
-  if (kind !== null) out.universeKind = isKind(kind) ? kind : invalid()
+  if (kind !== null) out.universeKind = (RUN_FILTER_KINDS as readonly string[]).includes(kind) ? (kind as RunFilterKind) : invalid()
   const kept = params.get('kept')
   if (kept !== null) out.kept = kept === 'true' ? true : kept === 'false' ? false : invalid()
   const q = params.get('q')

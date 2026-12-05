@@ -384,7 +384,8 @@ export class FixtureSource implements ModelLabSource {
           thesis_title: spec.statement,
           statement: spec.statement,
           job: JOB_OF_DOES[spec.sentence.does] ?? null,
-          universe: { kind: spec.assets.length === 1 ? 'one' : 'list', count: spec.assets.length },
+          // finance-backend `universe_of`: one asset is `one`, more is `list`, none has no kind.
+          universe: { kind: spec.assets.length === 0 ? null : spec.assets.length === 1 ? 'one' : 'list', count: spec.assets.length },
           at: test.at,
           finished_at: test.status === 'running' || test.status === 'expired' ? null : test.at,
           status: test.status,
@@ -393,7 +394,10 @@ export class FixtureSource implements ModelLabSource {
           kept: keptTests.has(test.id),
           cost: test.cost,
           numbers: { return_after_costs: net, benchmark_return: bench, worst_fall: null, unavailable },
-          unavailable: test.status === 'running' ? { finished_at: 'not_finished' } : test.status === 'expired' ? { finished_at: 'job_purged' } : {},
+          unavailable: {
+            ...(test.status === 'running' ? { finished_at: 'not_finished' } : test.status === 'expired' ? { finished_at: 'job_purged' } : {}),
+            ...(spec.assets.length === 0 ? { universe: 'no_assets' } : {}),
+          },
         })
       }
     }
