@@ -25,14 +25,14 @@ test.beforeEach(async ({ page }) => {
 test.describe('the Lab frame', () => {
   test('no Lab bar: one quiet line of places; the title row holds the allowance and New thesis', async ({ page }) => {
     await page.goto('/lab')
-    // The five places of the round-3 HomeMap; no Alerts item (a site place) (FV-29).
-    await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Lab home', 'Runs', 'New thesis', 'Feature Lab', 'Models'])
+    // The built places of the round-3 HomeMap (Runs and Feature Lab join when built); New thesis is the title action here; no Alerts item (a site place) (FV-29).
+    await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Lab home', 'Models'])
     const title = page.locator('[data-lab-home-title]')
     await expect(title.getByRole('heading', { name: 'Your theses', level: 1 })).toBeVisible()
     await expect(title.locator('[data-allowance="meter"]').getByRole('img', { name: /^Allowance: [\d.]+ of 100 coins left, renews [A-Z][a-z]{2} \d{1,2}/ })).toBeVisible()
     await expect(title.getByRole('link', { name: 'New thesis' })).toHaveAttribute('href', '/lab/new')
-    // Once as the title row's action, once as a place.
-    await expect(page.getByRole('link', { name: 'New thesis' })).toHaveCount(2)
+    // The title row's action is the one entry; the places line does not repeat it.
+    await expect(page.getByRole('link', { name: 'New thesis' })).toHaveCount(1)
     // The detail switch changes nothing on the home, so it is not here.
     await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
   })
@@ -90,7 +90,7 @@ test.describe('the Lab frame', () => {
     await page.goto('/lab')
     await expect(page.locator('[data-allowance="meter"]:visible').getByRole('img', { name: /^Budget: / })).toBeVisible()
     // ADMIN_REVIEW_SERVED since F5.1: Review joins the places for an admin.
-    await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Lab home', 'Runs', 'New thesis', 'Feature Lab', 'Models', 'Review'])
+    await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Lab home', 'Models', 'Review'])
   })
 })
 

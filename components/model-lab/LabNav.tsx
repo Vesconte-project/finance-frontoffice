@@ -3,19 +3,20 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { offersChoice } from '@/lib/choice'
-import { labNavItems } from '@/lib/model-lab/ia'
+import { labNavFor } from '@/lib/model-lab/ia'
 import { cn } from '@/lib/utils'
 
 /**
- * The Lab's places in one quiet line above every Lab page (round-3 HomeMap): Lab home ·
- * Runs · New thesis · Feature Lab · Models, with Review for admins. It sits where the
+ * The Lab's built places in one quiet line above every Lab page (round-3 HomeMap): Lab home ·
+ * New thesis · Models, with Review for admins (Runs and Feature Lab join when built; New
+ * thesis is the title action on the home, so the line omits it there). It sits where the
  * boards put the "Model Lab" path, in caption type; it is not a tab row, so the page's own
  * tab row (a run's Overview and Checks) stays the only one on screen. The current place is
  * in ink with `aria-current`. It renders only when there is a choice (FV-29).
  */
 export default function LabNav({ admin }: { admin: boolean }) {
   const path = usePathname() ?? ''
-  const items = labNavItems(admin)
+  const items = labNavFor(admin, path)
   if (!offersChoice(items)) return null
   return (
     <nav aria-label="Model Lab" className="mb-4 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">

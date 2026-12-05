@@ -16,9 +16,9 @@ test('a control with fewer than two options offers no choice (design-system.md, 
   assert.equal(offersChoice(['guided', 'advanced', 'lab']), true)
 })
 
-test('the Model Lab places row lists its five places for a reader, and Review too for an admin once served', () => {
+test('the Model Lab places row lists its built places for a reader, and Review too for an admin once served', () => {
   const reader = labNavItems(false)
-  assert.deepEqual(reader.map((i) => i.label), [LAB_NAV.home, LAB_NAV.runs, LAB_NAV.newThesis, LAB_NAV.features, LAB_NAV.models])
+  assert.deepEqual(reader.map((i) => i.label), [LAB_NAV.home, LAB_NAV.newThesis, LAB_NAV.models])
   const admin = labNavItems(true)
   assert.deepEqual(admin.map((i) => i.label), ADMIN_REVIEW_SERVED ? [...reader.map((i) => i.label), LAB_NAV.review] : reader.map((i) => i.label))
   // Each page lights one place; the full table is in tests/model-lab-frame.test.ts.
