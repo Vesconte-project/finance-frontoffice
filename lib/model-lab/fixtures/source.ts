@@ -1,3 +1,5 @@
+import { runContextOf } from './run-context'
+import { withRunContext } from '../run-context'
 import {
   ModelLabError,
   type ModelLabErrorCode,
@@ -306,6 +308,12 @@ const withJob = (summary: ThesisSummary, spec: ThesisSpec): ThesisSummary => ({ 
 /** finance-backend `DOES_JOB`: the job a stored sentence's `does` derives; `fall-less` has none. */
 const JOB_OF_DOES: Readonly<Record<string, string>> = { outperform: 'beat', rise: 'rise', barrier: 'barrier' }
 
+/** FO-4: the run's job on the results and each variant, as finance-backend serves it (BE-2). */
+function withRunJob(results: TestResults, job: string | null): TestResults {
+  if (results.status !== 'completed') return { ...results, job }
+  return { ...results, job, variants: results.variants.map((v) => ({ ...v, job })) }
+}
+
 function round1(x: number): number {
   return Math.round(x * 10) / 10
 }
@@ -501,7 +509,7 @@ export class FixtureSource implements ModelLabSource {
     const kept = this.keptFrom(served)
     const out: TestResults = served.status === 'completed' ? { ...served, failedVariants: [], ...(kept ? { kept } : {}) } : served
     const set = this.state.set === 'plain' ? out : withKeep(out, this.state.set === 'partial')
-    return this.withHoldOut(this.state.set === 'honest' ? withHonestSet(set) : set)
+    return withRunJob(this.withHoldOut(this.state.set === 'honest' ? withHonestSet(set) : set), spec ? JOB_OF_DOES[spec.sentence.does] ?? null : null)
   }
 
   /** The hold-out as finance-backend #162 serves it, for the `holdout` scenario. */
@@ -585,7 +593,7 @@ export class FixtureSource implements ModelLabSource {
     const variant = results.variants.find((v) => v.id === variantId)
     if (!variant) throw new ModelLabError('not-found')
     if (id === signalTestId()) return signalDetail(results, variant.id)
-    const detail = variantDetailOf(results, variant, { bundle: this.state.detail })
+    const detail = this.withContext(variantDetailOf(results, variant, { bundle: this.state.detail }), results.job ?? null, variant.netReturn)
     if (this.state.checks === 'absent') return detail
     // Stress members come with bundle v2 (B2.4); the checks are judged on the internal plan only (B2.5).
     const stress = this.state.detail === 'v1' ? null : stressOf(results, variant)
@@ -600,6 +608,12 @@ export class FixtureSource implements ModelLabSource {
     const n = (st: string) => checks.filter((c) => c.state === st).length
     const claim = { ...families.claim, checks, pickedAfterResults: true, counts: { holds: n('holds'), doesNotHold: n('does_not_hold'), unclear: n('unclear'), notEvaluated: n('not_evaluated'), checks: checks.length } }
     return { ...detail, stress, checkFamilies: { ...families, claim, stress: { ...families.stress, pickedAfterResults: null } }, unavailable }
+  }
+
+  /** FO-4: the run context blocks, served raw and read by the page's own parser (`run-context.ts`). */
+  private withContext(detail: VariantDetail, job: string | null, netReturn: number | null): VariantDetail {
+    const context = runContextOf(detail, { bundle: this.state.detail, job, netReturn })
+    return withRunContext({ ...detail, ...context.blocks, unavailable: { ...detail.unavailable, ...context.unavailable } }) as VariantDetail
   }
 
   async compareRuns(a: CompareRef, b: CompareRef): Promise<RunComparison> {

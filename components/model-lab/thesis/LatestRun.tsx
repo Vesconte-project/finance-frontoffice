@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { reportHref } from '@/lib/model-lab/run-report'
 import { ArrowRight, Layers } from 'lucide-react'
 import DepthSwitch from '../DepthSwitch'
 import EquityChart from '../EquityChart'
@@ -91,7 +92,7 @@ export default function LatestRun({ thesisId, evidence: e, depth, admin, latest,
       <div className="space-y-6">
         {perf ? <RunOutcome perf={perf} depth={depth} /> : <MissingValue variant="label" reason={reasonWord(e.unavailable.performance)} detail={reasonText(e.unavailable.performance)} subject="Results" />}
         {e.contributions.length ? <Contributions rows={e.contributions} /> : null}
-        <Facts evidence={e} guards={guards} runHref={runHref} />
+        <Facts evidence={e} guards={guards} />
       </div>
     </Block>
   )
@@ -241,7 +242,7 @@ export function Contributions({ rows }: { rows: readonly EvidenceContribution[] 
   )
 }
 
-function Facts({ evidence: e, guards, runHref }: { evidence: ThesisEvidence; guards: LatestGuards | null; runHref: string | null }) {
+function Facts({ evidence: e, guards }: { evidence: ThesisEvidence; guards: LatestGuards | null }) {
   const cutoff = e.snapshot?.cutoff ? formatFullDay(e.snapshot.cutoff) : null
   return (
     <dl className="flex flex-wrap gap-x-8 gap-y-3 border-t border-[var(--line)] pt-4 text-caption" data-evidence-facts="">
@@ -274,7 +275,7 @@ function Facts({ evidence: e, guards, runHref }: { evidence: ThesisEvidence; gua
       ) : null}
       <div className="space-y-1">
         <dt className="text-content-muted">Checks</dt>
-        <dd><CheckStrip guards={guards?.guards ?? null} reason={guards?.reason ?? 'detail_unread'} href={runHref ?? ''} /></dd>
+        <dd><CheckStrip guards={guards?.guards ?? null} reason={guards?.reason ?? 'detail_unread'} href={e.testId ? reportHref(e.testId, { tab: 'checks' }) : ''} /></dd>
       </div>
     </dl>
   )
