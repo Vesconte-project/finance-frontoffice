@@ -22,6 +22,24 @@ async function preview(page: Page, state: string, depth?: string) {
 
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
 
+/** The theses stream in behind "Loading your theses": wait for the first row before measuring or counting anything. */
+async function settled(page: Page) {
+  await expect(page.locator('[data-thesis-row]').first()).toBeVisible()
+  await expect(page.locator('[data-past-data-note]')).toBeVisible()
+}
+
+/** Every row drawn on a phone: each fold and each "Show N more" opened by its toggle, as a reader would. */
+async function openFolds(page: Page) {
+  const shut = page.locator('[data-fold-toggle][aria-expanded="false"]:visible')
+  while ((await shut.count()) > 0) await shut.first().click()
+}
+
+/** The bottom of the past-data note, the page's last block: FV-35's budget is on where the content ends. */
+const noteBottom = async (page: Page) => {
+  const note = (await page.locator('[data-past-data-note]').boundingBox())!
+  return note.y + note.height
+}
+
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
   await preview(page, '')
@@ -226,7 +244,7 @@ test.describe('the home', () => {
     const list = page.getByRole('region', { name: 'Theses', exact: true })
     const beat = list.locator('[data-job-group="beat"]')
     await expect(beat.locator('a[href^="/lab/theses/"]:visible')).toHaveCount(3)
-    await beat.getByText(/^Show \d+ more$/).click()
+    await beat.locator('[data-fold-toggle="rows"]:visible').click()
     expect(await beat.locator('a[href^="/lab/theses/"]:visible').count()).toBeGreaterThan(3)
     // Round-3 Home: a draft's strip says "Not run" and its latest cell "Draft"; never a number.
     // Four drafts, the two `fall-less` theses among them: no job, so never run (finance-backend `job_of`).
@@ -271,6 +289,7 @@ test.describe('the home', () => {
   test('at 390 px: one column, theses then recent runs then kept models, inside one screen plus a fold', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/lab')
+    await settled(page)
     const y = async (name: string, exact = false) => (await page.getByRole('region', { name, exact }).boundingBox())!.y
     const theses = await y('Theses', true)
     const recent = await y('Recent runs')
@@ -279,21 +298,23 @@ test.describe('the home', () => {
     expect(recent).toBeLessThan(kept)
     expect(await overflow(page)).toBeLessThanOrEqual(0)
     // HomePhone: each job is a fold, only the first open, so the page keeps its length whatever the count.
-    const folds = await page.locator('[data-job-fold]').evaluateAll((all) => all.map((d) => (d as HTMLDetailsElement).open))
+    const folds = await page.locator('[data-fold="job"]').evaluateAll((all) => all.map((d) => d.getAttribute('data-open') === 'true'))
     expect(folds[0]).toBe(true)
     expect(folds.slice(1).every((open) => !open)).toBe(true)
-    const note = await page.locator('[data-past-data-note]').boundingBox()
-    expect(note!.y).toBeLessThanOrEqual(1700)
+    expect(await noteBottom(page)).toBeLessThanOrEqual(1700)
   })
 
-  test('at 390 px many theses and jobs still keep one screen plus a fold', async ({ page }) => {
-    await preview(page, 'account=many')
-    await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto('/lab')
-    expect(await overflow(page)).toBeLessThanOrEqual(0)
-    const note = await page.locator('[data-past-data-note]').boundingBox()
-    expect(note!.y).toBeLessThanOrEqual(1700)
-  })
+  // FV-35: the phone page ends within 1700 px, measured at the note's bottom, whatever the account.
+  for (const [state, width] of [['account=many', 390], ['account=board', 390], ['account=many', 320], ['account=board', 320]] as const) {
+    test(`at ${width} px ${state} still ends within one screen plus a fold (1700 px)`, async ({ page }) => {
+      await preview(page, state)
+      await page.setViewportSize({ width, height: 844 })
+      await page.goto('/lab')
+      await settled(page)
+      expect(await overflow(page)).toBeLessThanOrEqual(0)
+      expect(await noteBottom(page)).toBeLessThanOrEqual(1700)
+    })
+  }
 
   // Codex review of PR #214: at 320 px the row's strip, latest run and kept cells must share the width, never overlap.
   for (const state of ['account=many', '']) {
@@ -301,8 +322,9 @@ test.describe('the home', () => {
       if (state) await preview(page, state)
       await page.setViewportSize({ width: 320, height: 800 })
       await page.goto('/lab')
+      await settled(page)
       // Every row drawn: each job's fold and each "Show N more" opened (drafts come last in a group).
-      await page.locator('[data-home-theses] details').evaluateAll((all) => all.forEach((d) => ((d as HTMLDetailsElement).open = true)))
+      await openFolds(page)
       expect(await overflow(page)).toBeLessThanOrEqual(0)
       const rows = await page.locator('[data-thesis-row]').evaluateAll((all) =>
         all
@@ -340,7 +362,8 @@ test.describe('the run strips and their axis', () => {
       await preview(page, 'account=board')
       await page.setViewportSize({ width, height: 900 })
       await page.goto('/lab')
-      await page.locator('[data-home-theses] details').evaluateAll((all) => all.forEach((d) => ((d as HTMLDetailsElement).open = true)))
+      await settled(page)
+      await openFolds(page)
       const groups = await page.locator('[data-job-group]').evaluateAll((all) =>
         all.map((g) => {
           const axis = g.querySelector('[data-board-element="home.strip-axis"]')!
@@ -376,17 +399,20 @@ test.describe('the run strips and their axis', () => {
     await preview(page, 'account=many')
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/lab')
-    const note = (await page.locator('[data-past-data-note]').boundingBox())!
-    expect(note.y + note.height).toBeLessThanOrEqual(1800)
+    await settled(page)
+    expect(await noteBottom(page)).toBeLessThanOrEqual(1800)
     await expect(page.locator('[data-job-group="beat"] [data-thesis-row]:visible')).toHaveCount(3)
     await expect(page.locator('[data-job-group="rise"] [data-thesis-row]:visible')).toHaveCount(2)
-    await expect(page.locator('[data-job-group="rise"]').getByText(/^Show \d+ more$/)).toBeVisible()
+    await expect(page.locator('[data-job-group="rise"] [data-fold-toggle="rows"]:visible')).toHaveText('Show 2 more')
   })
 
   test('no control sits inside a row link, and the desktop job heads are headings, not toggles', async ({ page }) => {
     await preview(page, 'account=board')
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/lab')
+    await settled(page)
+    await expect(page.locator('[data-kept-model]').first()).toBeVisible()
+    await expect(page.locator('[data-recent-run]').first()).toBeVisible()
     // A missing value inside a link says its reason in words: never a tip button nested in <a>.
     expect(await page.locator('[data-thesis-row] button, [data-kept-model] button, [data-recent-run] button').count()).toBe(0)
     await expect(page.locator('[data-kept-model]').first()).toBeVisible()
@@ -394,12 +420,20 @@ test.describe('the run strips and their axis', () => {
     expect(await page.locator('[data-job-toggle]').evaluateAll((all) => all.filter((s) => s.checkVisibility()).length)).toBe(0)
     await expect(page.getByRole('heading', { name: 'Beat a benchmark', level: 2 })).toBeVisible()
     await expect(page.locator('[data-job-group="rise"] [data-thesis-row]').first()).toBeVisible()
+    // Review round 2, N2: no group's first rows sit in a <details> (a closed one needs `::details-content`
+    // to show its contents, which older browsers lack), and "N more jobs" is plain markup too.
+    const wrapped = await page.locator('[data-job-group]').evaluateAll((groups) => groups.map((g) => (g.querySelector('[data-thesis-row]')?.closest('details') ? g.getAttribute('data-job-group') : null)).filter(Boolean))
+    expect(wrapped).toEqual([])
+    expect(await page.locator('[data-home-theses] details').count()).toBe(0)
+    // No fold toggle is drawn at this width but "Show N more"; every row it hides is one press away.
+    expect(await page.locator('[data-fold-toggle="job"]:visible, [data-fold-toggle="more"]:visible').count()).toBe(0)
   })
 
   test('Worth comparing draws its pair in the job measure, says "same job", and Compare opens A − B as the card', async ({ page }) => {
     await preview(page, 'account=board')
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/lab')
+    await settled(page)
     const card = page.getByRole('region', { name: 'Worth comparing' })
     await expect(card.locator('[data-pair-job="same"]')).toHaveText('· same job')
     await expect(card.getByText('Gap A − B, 90% range')).toBeVisible()

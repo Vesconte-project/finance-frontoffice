@@ -152,7 +152,7 @@ async function HomeBody() {
         the rail on the right, then the theses beside the rail from 1280 px. Narrower the rail stacks
         under the theses; on a phone (HomePhone) the coins and a full-width New thesis follow the counts.
       */}
-      <div className="grid gap-x-12 gap-y-5 sm:gap-y-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid gap-x-12 gap-y-4 sm:gap-y-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0 space-y-2 xl:col-start-1 xl:row-start-1">
           <LabEyebrow />
           <h1 className="text-page-title text-content-primary" data-lab-home-title="">Your theses</h1>
@@ -161,7 +161,7 @@ async function HomeBody() {
             <span className="max-sm:hidden"><PriceStamp /></span>
           </div>
         </div>
-        <div className="min-w-0 space-y-3 xl:col-start-2 xl:row-start-1 xl:self-end" data-home-coins="">
+        <div className="min-w-0 space-y-2 sm:space-y-3 xl:col-start-2 xl:row-start-1 xl:self-end" data-home-coins="">
           <div className="flex flex-wrap items-end gap-x-5 gap-y-3 sm:flex-nowrap sm:justify-between" {...boardElement('home.coins')}>
             <Allowance viewer={viewer} />
             <Link href={labHref.newThesis()} className={cn(buttonClass({ size: 'sm' }), 'max-sm:w-full max-sm:min-h-11 shrink-0')}>New thesis</Link>
@@ -177,7 +177,7 @@ async function HomeBody() {
           {first.map(block)}
           {rest.length > 0 ? <MoreJobs count={rest.length}>{rest.map((g, i) => block(g, i + PHONE_JOBS))}</MoreJobs> : null}
         </section>
-        <div className="flex min-w-0 flex-col gap-5 sm:gap-6 xl:col-start-2 xl:row-start-2 xl:border-t xl:border-[var(--line)] xl:pt-5">
+        <div className="flex min-w-0 flex-col gap-4 sm:gap-6 xl:col-start-2 xl:row-start-2 xl:border-t xl:border-[var(--line)] xl:pt-5">
           {aside ? <div className="order-first">{aside}</div> : null}
           <div className="order-2 xl:order-1">
             {kept !== null ? (

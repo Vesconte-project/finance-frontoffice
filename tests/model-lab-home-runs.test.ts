@@ -345,3 +345,17 @@ test('each e2e spec names its own fixture world in the preview cookie, fresh the
   assert.equal(worldNamed('home'), worldNamed('home'))
   assert.notEqual(worldNamed('home'), worldNamed('runs'))
 })
+
+test('the home\'s job groups and "N more jobs" never hide rows behind a closed <details> on a wide screen (review round 2, N2)', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const home = await readFile('components/model-lab/home/LabHome.tsx', 'utf8')
+  const fold = await readFile('components/model-lab/home/JobFold.tsx', 'utf8')
+  // No closed-by-default <details> whose contents only `::details-content` could show from 640 px.
+  for (const source of [home, fold]) assert.doesNotMatch(source, /details-content/)
+  assert.doesNotMatch(home, /<details open=/)
+  // The phone fold hides its contents below 640 px only, and draws its toggle there only.
+  assert.match(fold, /!open && 'max-sm:hidden'/)
+  assert.match(fold, /className="flex items-center gap-x-3 sm:hidden"/)
+  assert.match(home, /<JobFold\n\s+kind="job"/)
+  assert.match(home, /<JobFold\n\s+kind="more"/)
+})

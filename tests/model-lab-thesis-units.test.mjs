@@ -62,8 +62,11 @@ const common = {
 }
 // The real run strip and its numbers (the strip draws no text; its value cell does).
 const Strip = load('components/model-lab/home/RunStrip.tsx', { ...common, '@/lib/model-lab/board-elements': boardElements, '@/lib/model-lab/run-strip': runStrip })
+// The real phone fold (a client component; on the server it renders its default state).
+const Fold = load('components/model-lab/home/JobFold.tsx', { ...common })
 const Home = load('components/model-lab/home/LabHome.tsx', {
   ...common,
+  '@/components/model-lab/home/JobFold': Fold,
   '@/components/model-lab/Problem': Leaf,
   '@/components/model-lab/frame/AvailTag': Leaf,
   '@/components/model-lab/frame/FamilyMark': Leaf,

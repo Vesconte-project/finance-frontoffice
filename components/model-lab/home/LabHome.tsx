@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Check, ChevronDown } from 'lucide-react'
+import { Check } from 'lucide-react'
 import LabErrorPrompt from '@/components/model-lab/Problem'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
 import FamilyMark from '@/components/model-lab/frame/FamilyMark'
@@ -7,6 +7,7 @@ import BeingBuilt, { BeingBuiltBadge, BeingBuiltCell } from '@/components/ui/Bei
 import MissingValue from '@/components/ui/MissingValue'
 import PromptPanel from '@/components/ui/PromptPanel'
 import { buttonClass } from '@/components/ui/Button'
+import JobFold, { GroupRows } from '@/components/model-lab/home/JobFold'
 import { MeasureValue, RunStrip, StripAxis } from '@/components/model-lab/home/RunStrip'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { formatDay } from '@/lib/format-date'
@@ -54,6 +55,9 @@ export function groupMeasure(group: JobGroup, read: JobRunsRead): Measure {
  * width the axis and every strip of the group share one column track: a dot sits under its tick.
  * The strip takes what is left: 166 px at 390, its minimum 96 px at 320, with three ticks.
  */
+/** HomePhone: a job's first two theses, the rest one tap away, so the page ends within 1700 px at 320 (review round 2, N1). */
+const PHONE_ROWS = 2
+
 const ROW = 'grid grid-cols-[minmax(0,1fr)_5rem_4.5rem] items-center gap-x-3 gap-y-1.5 sm:gap-y-2 sm:grid-cols-[minmax(0,1fr)_13rem_6rem_6.5rem] sm:gap-x-5'
 
 function JobTag({ info, viewer }: { info: JobInfo; viewer: Viewer }) {
@@ -113,8 +117,7 @@ function ThesisRow({ line, held, read, measure, viewer, info }: { line: ThesisLi
   const runs = read?.ok && t.status !== 'draft' ? thesisRuns(read.data, t.id, measure) : null
   const latest = lineValue(t, measure)
   return (
-    <li>
-      <Link href={labHref.thesis(t.id)} className={cn(ROW, 'rounded-md px-2 py-2 hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] sm:py-3.5')} data-thesis-row={t.id} data-thesis-run={t.testId ?? undefined}>
+    <Link href={labHref.thesis(t.id)} className={cn(ROW, 'rounded-md px-2 py-1.5 hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] sm:py-3.5')} data-thesis-row={t.id} data-thesis-run={t.testId ?? undefined}>
         <span className="col-span-3 min-w-0 space-y-0.5 sm:col-span-1 sm:space-y-1.5">
           <FamilyMark family={thesisFamily(t)} held={held} className="items-start [&>span:first-child]:mt-1">
             <span className="whitespace-normal text-[15px] font-medium leading-snug" title={t.statement} data-thesis-statement="">{t.statement}</span>
@@ -169,18 +172,15 @@ function ThesisRow({ line, held, read, measure, viewer, info }: { line: ThesisLi
           )}
         </span>
       </Link>
-    </li>
   )
 }
 
 /**
  * One job's theses (round-3 Home: its name, question, tag and counts, its measure's axis, up to
- * `rows` theses, the rest behind "Show N more"). On a phone each job is a disclosure (HomePhone), only the first one open, so the
+ * `rows` theses, two on a phone (FV-35 length), the rest behind "Show N more"). On a phone each job is a disclosure (HomePhone), only the first one open, so the
  * page keeps one screen plus a fold whatever the count; from 640 px every group shows its rows.
  */
 export function JobGroupBlock({ group, viewer, held, read, open, rows = THESES_SHOWN }: { group: JobGroup; viewer: Viewer; held: ReadonlySet<FamilyHue>; read: JobRunsRead; open: boolean; rows?: number }) {
-  const shown = group.theses.slice(0, rows)
-  const more = group.theses.slice(rows)
   const id = `job-${group.job ?? 'none'}`
   const measure = groupMeasure(group, read)
   const kept = group.kept === null ? null : `${group.kept} kept`
@@ -188,17 +188,19 @@ export function JobGroupBlock({ group, viewer, held, read, open, rows = THESES_S
   return (
     <section aria-labelledby={id} className="border-t border-[var(--line)]" data-job-group={group.job ?? 'none'}>
       {/* From 640 px the contents always show (the disclosure is a phone fold only). */}
-      <details open={open} className="group/job sm:[&::details-content]:[content-visibility:visible] sm:[&::details-content]:block" data-job-fold="">
-        {/* Phone: the toggle. From 640 px it is not drawn, so no tab stop announces "collapsed" over rows that show. */}
-        <summary className="flex min-h-12 cursor-pointer list-none flex-wrap items-baseline gap-x-3 gap-y-1 pb-2 pt-4 sm:hidden [&::-webkit-details-marker]:hidden" data-job-toggle="">
-          <h2 className="text-card-title text-content-primary">{group.name}</h2>
-          <JobTag info={group} viewer={viewer} />
-          <span className="ml-auto flex items-baseline gap-2 font-mono text-[12px] text-content-secondary">
-            <span>{group.theses.length}{kept ? ` · ${kept}` : ''}</span>
-            <ChevronDown aria-hidden="true" className="h-4 w-4 self-center text-content-muted transition-transform group-open/job:rotate-180 motion-reduce:transition-none" />
-          </span>
-        </summary>
-        {/* From 640 px: a plain heading. */}
+      {/* Phone: a fold, only the first open (HomePhone). From 640 px: plain markup, every group shown. */}
+      <JobFold
+        kind="job"
+        defaultOpen={open}
+        toggleClassName="min-h-11 pb-1.5 pt-3"
+        after={<JobTag info={group} viewer={viewer} />}
+        head={
+          <>
+            <span className="text-card-title text-content-primary">{group.name}</span>
+            <span className="ml-auto font-mono text-[12px] text-content-secondary">{group.theses.length}{kept ? ` · ${kept}` : ''}</span>
+          </>
+        }
+      >
         <div className="hidden min-h-12 flex-wrap items-baseline gap-x-3 gap-y-1 pb-2 pt-4 sm:flex" data-job-head="">
           <h2 id={id} className="text-card-title text-content-primary">{group.name}</h2>
           {group.question ? <span className="text-caption text-content-muted">{group.question}</span> : null}
@@ -213,14 +215,8 @@ export function JobGroupBlock({ group, viewer, held, read, open, rows = THESES_S
           <span className="max-sm:invisible">Latest</span>
           <span className="max-sm:invisible">Kept</span>
         </div>
-        <ul className="divide-y divide-[var(--line-soft,var(--line))] border-t border-[var(--line-soft,var(--line))]">{shown.map(row)}</ul>
-        {more.length > 0 ? (
-          <details className="group">
-            <summary className="inline-flex min-h-8 cursor-pointer list-none items-center px-2 text-label-sm text-content-secondary underline underline-offset-2 group-open:hidden">Show {more.length} more</summary>
-            <ul className="divide-y divide-[var(--line-soft,var(--line))]">{more.map(row)}</ul>
-          </details>
-        ) : null}
-      </details>
+        <GroupRows rows={group.theses.map(row)} shown={rows} phoneShown={Math.min(rows, PHONE_ROWS)} />
+      </JobFold>
     </section>
   )
 }
@@ -228,12 +224,16 @@ export function JobGroupBlock({ group, viewer, held, read, open, rows = THESES_S
 /** On a phone, the job groups past the first `shown` fold behind one line, so the page length is capped whatever the count. */
 export function MoreJobs({ count, children }: { count: number; children: React.ReactNode }) {
   return (
-    <details className="group/more sm:[&::details-content]:[content-visibility:visible] sm:[&::details-content]:block" data-more-jobs={count}>
-      <summary className="flex min-h-11 cursor-pointer list-none items-center border-t border-[var(--line)] text-label-sm text-content-secondary underline underline-offset-2 group-open/more:hidden sm:hidden [&::-webkit-details-marker]:hidden">
-        {count} more {count === 1 ? 'job' : 'jobs'}
-      </summary>
-      <div className="space-y-0">{children}</div>
-    </details>
+    <div data-more-jobs={count}>
+      <JobFold
+        kind="more"
+        defaultOpen={false}
+        toggleClassName="min-h-11 items-center border-t border-[var(--line)] text-label-sm text-content-secondary underline underline-offset-2"
+        head={<span>{count} more {count === 1 ? 'job' : 'jobs'}</span>}
+      >
+        {children}
+      </JobFold>
+    </div>
   )
 }
 

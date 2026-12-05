@@ -36,7 +36,9 @@ async function openThesis(page: Page, name: RegExp) {
   const link = page.getByRole('region', { name: 'Theses', exact: true }).getByRole('link', { name }).first()
   // On a phone each job is a fold (HomePhone), only the first open, and later jobs and theses fold
   // behind "N more": open them all, as a reader would to reach the thesis.
-  await page.locator('[data-home-theses] details').evaluateAll((all) => all.forEach((d) => ((d as HTMLDetailsElement).open = true)))
+  await expect(page.locator('[data-thesis-row]').first()).toBeVisible()
+  const shut = page.locator('[data-fold-toggle][aria-expanded="false"]:visible')
+  while ((await shut.count()) > 0) await shut.first().click()
   await link.click()
   await expect(page.getByRole('navigation', { name: 'Path' })).toBeVisible()
 }
