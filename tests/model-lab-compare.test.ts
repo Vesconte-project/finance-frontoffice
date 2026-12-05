@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { camelizeKeys } from '../lib/model-lab/case'
-import { parseComparison, parseRunsParam } from '../lib/model-lab/compare'
+import { jobGuard, parseComparison, parseRunsParam, readRunsParam } from '../lib/model-lab/compare'
 import { ModelLabError } from '../lib/model-lab/contract'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/model-lab/fixtures/source'
 import { resultsId } from '../lib/model-lab/fixtures/sets'
@@ -120,4 +120,65 @@ test('the fixtures play the route: one shape the parser accepts, comparable on o
   parseComparison(JSON.parse(JSON.stringify(within)))
   // A set needs its variant.
   await assert.rejects(source.compareRuns({ testId: resultsId('set-unproven'), variantId: null }, { testId: testId('one-2'), variantId: null }), (e: unknown) => e instanceof ModelLabError && e.code === 'invalid')
+})
+
+test('the address is read strictly: two good parts, or the page says how to pick', () => {
+  assert.equal(readRunsParam(`${A},${B}`).valid, true)
+  assert.equal(readRunsParam(`${A}:v001,${B}:v002`).valid, true)
+  // One side is a valid start (a run's "Compare with…"); the page then offers runs of its job.
+  assert.deepEqual(readRunsParam(A), { refs: [{ testId: A, variantId: null }], valid: true })
+  for (const bad of [undefined, '', 'nope', `${A},not-a-run`, `${A}:3`, `${A},${B},${A}`, [] as string[]]) assert.equal(readRunsParam(bad).valid, false, String(bad))
+})
+
+const withJobs = (a: string | null, b: string | null, state: 'same' | 'differs' | 'unknown') =>
+  parse(payload({ job_fact: { state, a: { job: a }, b: { job: b } } }))
+
+test('the job guard passes only two recorded, equal jobs', () => {
+  const same = jobGuard(withJobs('beat', 'beat', 'same'))
+  assert.equal(same.state, 'same')
+  assert.equal(same.line, null)
+  // The fact row, when the backend serves it as the fifth row, reads the same.
+  const row = (state: string, a: string | null, b: string | null) => ({ fact: 'job', state, a: { job: a }, b: { job: b } })
+  const fifth = parse(payload({ facts: [...payload().facts, row('same', 'rise', 'rise')] }))
+  assert.equal(jobGuard(fifth).state, 'same')
+})
+
+test('different jobs lead with one honest line and name both; no job is guessed', () => {
+  const differs = jobGuard(withJobs('beat', 'rise', 'differs'))
+  assert.equal(differs.state, 'differs')
+  assert.equal(differs.line?.lead, 'These runs do different jobs.')
+  assert.match(differs.line?.reason ?? '', /A does beat, B does rise\. Their results are not compared\./)
+  // A backend that says "same" about two different words is not believed.
+  assert.equal(jobGuard(withJobs('beat', 'rise', 'same')).state, 'differs')
+  // A job not recorded, or a backend that does not serve the guard yet, is unknown, never the same.
+  assert.equal(jobGuard(withJobs('beat', null, 'unknown')).state, 'unknown')
+  assert.equal(jobGuard(withJobs(null, null, 'same')).state, 'unknown')
+  assert.equal(jobGuard(parse(payload())).state, 'unknown')
+  assert.match(jobGuard(parse(payload())).line?.reason ?? '', /not recorded/)
+  for (const g of [differs, jobGuard(parse(payload()))]) for (const sentence of [g.line!.lead, g.line!.reason].flatMap((t) => t.split(/(?<=\.)\s+/))) assert.ok(sentence.split(/\s+/).length <= 20, sentence)
+})
+
+test('the fixtures serve the guard: the same job passes, another job or none withholds', async () => {
+  resetFixtureWorld()
+  const source = new FixtureSource(DEFAULT_FIXTURE_STATE)
+  const one = (key: string) => ({ testId: testId(key), variantId: null })
+  // winners (beat) with winners (a set's variant): the same job.
+  const same = await source.compareRuns(one('one-1'), { testId: resultsId('set-1'), variantId: 'v001' })
+  assert.equal(same.comparable, true, JSON.stringify(same.facts))
+  assert.ok(same.difference)
+  assert.deepEqual([same.jobFact?.a.job, same.jobFact?.b.job, jobGuard(parseComparison(JSON.parse(JSON.stringify(same)))).state], ['beat', 'beat', 'same'])
+  // The e2e path: the run against variant v002, comparable, with settings that changed.
+  const v2 = await source.compareRuns(one('one-1'), { testId: resultsId('set-1'), variantId: 'v002' })
+  assert.equal(v2.comparable, true, JSON.stringify(v2.facts))
+  assert.ok((v2.configDiff?.length ?? 0) > 0 && v2.difference)
+  // winners (beat) with cheap (rise): two jobs.
+  const differs = await source.compareRuns(one('one-1'), one('one-3'))
+  assert.equal(jobGuard(parseComparison(JSON.parse(JSON.stringify(differs)))).state, 'differs')
+  // quiet (fall-less) has no job: unknown.
+  const unknown = await source.compareRuns(one('one-1'), one('one-2'))
+  assert.equal(jobGuard(parseComparison(JSON.parse(JSON.stringify(unknown)))).state, 'unknown')
+  // The thesis page serves each thesis's job to the run picker.
+  const detail = await source.getThesis((await source.getTestResults(testId('one-1'))).thesisId)
+  assert.equal(detail.summary.job, 'beat')
+  assert.ok(detail.tests.every((t) => t.job === 'beat'))
 })

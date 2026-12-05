@@ -433,7 +433,8 @@ export class FixtureSource implements ModelLabSource {
 
   async getThesis(id: string): Promise<ThesisDetail> {
     const spec = this.spec(id)
-    const summary = summaryOf(spec, this.sharedAt(id))
+    const job = JOB_OF_DOES[spec.sentence.does] ?? null
+    const summary = { ...summaryOf(spec, this.sharedAt(id)), job }
     const notes = this.world.notes.get(id) ?? [{ id: fixtureId(`note:${id}:seed`), at: isoDaysAgo(21), text: 'Started this after reading the Q2 reports. I will add more stocks only if the recent-months check holds.', checksHolding: summary.checksHolding }]
     const versions: Version[] = [
       { id: fixtureId(`version:${id}:1`), label: 'v1', at: isoDaysAgo(21), summary: 'First version', current: false },
@@ -443,7 +444,7 @@ export class FixtureSource implements ModelLabSource {
       summary,
       notes,
       versions,
-      tests: this.world.tests.get(id) ?? [],
+      tests: (this.world.tests.get(id) ?? []).map((t) => ({ ...t, job })),
       lineage: this.isAdmin() ? lineageOf(spec) : null,
       standing: (this.world.keeps.get(id) ?? []).at(-1) ?? null,
     })
@@ -593,7 +594,12 @@ export class FixtureSource implements ModelLabSource {
       return { version: 1, a: view(sides[0], a), b: view(sides[1], b), comparable: false, facts: null, factsDiffer: [], factsUnknown: [], configDiff: null, difference: null, unavailable: { facts: gone, configDiff: gone, difference: gone } }
     }
     // The difference is served on the internal plan only; the fixtures hold it back on Free.
-    return comparisonOf(sides[0] as FixtureSide, sides[1] as FixtureSide, this.state.plan !== 'free')
+    const comparison = comparisonOf(sides[0] as FixtureSide, sides[1] as FixtureSide, this.state.plan !== 'free')
+    // The job guard, as the separate `job_fact` the backend serves while its fact-row flag is off (FO-6).
+    const jobOf = (thesisId: string) => JOB_OF_DOES[this.spec(thesisId).sentence.does] ?? null
+    const ja = jobOf(comparison.a.thesisId)
+    const jb = jobOf(comparison.b.thesisId)
+    return { ...comparison, jobFact: { fact: 'job', state: ja === null || jb === null ? 'unknown' : ja === jb ? 'same' : 'differs', a: { job: ja }, b: { job: jb } } }
   }
 
   async addNote(thesisId: string, text: string): Promise<Note> {

@@ -671,6 +671,28 @@ export const STATE_COPY = {
     where: '/lab/features, until the Feature Lab is built (FO-8)',
   },
 
+  // Compare (FO-6): the page needs two runs of one job and never lists every run to pick from.
+  'lab.compare.pick': {
+    status: 'empty',
+    surface: 'page',
+    section: 'Compare',
+    statusLabel: 'Empty',
+    title: 'Pick two runs',
+    description: 'Compare two runs of the same job, from a run or its thesis.',
+    primary: 'Open Lab home',
+    where: '/lab/compare with no runs parameter, or one that does not read',
+  },
+  'lab.compare.no-job': {
+    status: 'empty',
+    surface: 'page',
+    section: 'Compare',
+    statusLabel: 'Empty',
+    title: 'No job recorded',
+    description: 'A run with no recorded job cannot be paired.',
+    primary: 'Open run',
+    where: '/lab/compare with one run whose job is not recorded',
+  },
+
   // Every failed Model Lab read, by error code (components/model-lab/Problem.tsx).
   // Page: the route has nothing to show. Inline (.inline): one block failed.
   'lab.error.unauthenticated': {
