@@ -247,12 +247,12 @@ export function Calibration({ data }: { data: PredictionReliability }) {
           <g key={t} aria-hidden="true">
             <line x1={x(t)} x2={x(t)} y1={y(0)} y2={y(1)} stroke="var(--line)" strokeWidth={1} />
             <line x1={x(0)} x2={x(1)} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeWidth={1} />
-            <text x={x(t)} y={H - m.b + 13} textAnchor="middle" fontSize={10} fill="var(--text-muted)">{t}</text>
-            <text x={m.l - 6} y={y(t) + 3} textAnchor="end" fontSize={10} fill="var(--text-muted)">{t}</text>
+            <text x={x(t)} y={H - m.b + 13} textAnchor="middle" fontSize={12} fill="var(--text-muted)">{t}</text>
+            <text x={m.l - 6} y={y(t) + 3} textAnchor="end" fontSize={12} fill="var(--text-muted)">{t}</text>
           </g>
         ))}
-        <text x={x(0.5)} y={H - 2} textAnchor="middle" fontSize={10} fill="var(--text-muted)" aria-hidden="true">Predicted</text>
-        <text x={9} y={y(0.5)} textAnchor="middle" fontSize={10} fill="var(--text-muted)" transform={`rotate(-90 9 ${y(0.5)})`} aria-hidden="true">Happened</text>
+        <text x={x(0.5)} y={H - 2} textAnchor="middle" fontSize={12} fill="var(--text-muted)" aria-hidden="true">Predicted</text>
+        <text x={9} y={y(0.5)} textAnchor="middle" fontSize={12} fill="var(--text-muted)" transform={`rotate(-90 9 ${y(0.5)})`} aria-hidden="true">Happened</text>
         <line data-diagonal="" x1={x(0)} y1={y(0)} x2={x(1)} y2={y(1)} stroke="var(--text-muted)" strokeDasharray="3 3" strokeWidth={1} aria-hidden="true" />
         <line data-base-rate="" x1={x(0)} x2={x(1)} y1={y(data.baseRate)} y2={y(data.baseRate)} stroke="var(--text-muted)" strokeWidth={1.5} strokeDasharray="1 3" aria-hidden="true" />
         {filled.map((b) => (

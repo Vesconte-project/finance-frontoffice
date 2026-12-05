@@ -168,7 +168,7 @@ export default function SetResults({ results }: { results: TestResults }) {
 }
 
 function PinBadge({ n, className }: { n: number; className?: string }) {
-  return <span aria-hidden="true" className={cn('inline-flex h-[18px] w-[18px] items-center justify-center rounded-full border-[1.5px] border-[var(--text)] bg-[var(--surface)] font-mono text-[10px] text-content-primary', className)}>{n}</span>
+  return <span aria-hidden="true" className={cn('inline-flex h-[18px] w-[18px] items-center justify-center rounded-full border-[1.5px] border-[var(--text)] bg-[var(--surface)] font-mono text-xs text-content-primary', className)}>{n}</span>
 }
 
 

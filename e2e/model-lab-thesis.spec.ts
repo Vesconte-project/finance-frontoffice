@@ -353,3 +353,73 @@ test('a run that stops answering keeps its last progress and says when it was re
   await page.keyboard.press('Escape')
   await expect(cancel).toBeFocused()
 })
+
+/** The page's own content, from the top of the document to the end of the frame (the footer aside). */
+const contentBottom = (page: Page) => page.evaluate(() => Math.round(document.querySelector('main > div > div')!.getBoundingClientRect().bottom + window.scrollY))
+
+test('a thesis fits one screen plus one fold on a phone, at both detail levels (FV-35)', async ({ page }) => {
+  for (const depth of ['guided', 'advanced']) {
+    await preview(page, 'thesis=full', depth)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await openThesis(page, /Cheap, profitable/)
+    await expect(page.getByRole('region', { name: 'Latest run' })).toBeVisible()
+    expect(await contentBottom(page)).toBeLessThan(1700)
+    expect(await overflow(page)).toBeLessThanOrEqual(0)
+  }
+})
+
+test('on a phone the drivers, data and versions open from one line each; at 1440 nothing is folded', async ({ page }) => {
+  await preview(page, 'thesis=full', 'guided')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openThesis(page, /Cheap, profitable/)
+  const block = page.getByRole('region', { name: 'Latest run' })
+  const stocks = block.getByRole('button', { name: /^Stocks and data/ })
+  await expect(stocks).toHaveAttribute('aria-expanded', 'false')
+  await expect(block.locator('[data-contributions]')).toBeHidden()
+  // The checks never fold.
+  await expect(block.locator('[data-check-strip]')).toBeVisible()
+  await stocks.click()
+  await expect(stocks).toHaveAttribute('aria-expanded', 'true')
+  await expect(stocks).toBeFocused()
+  await expect(block.locator('[data-contributions]')).toBeVisible()
+  await expect(block.locator('[data-evidence-facts]')).toContainText('Data snapshot')
+  const versions = page.getByRole('button', { name: /^Versions/ })
+  await expect(versions).toContainText('current')
+  await versions.click()
+  await expect(page.getByRole('heading', { name: 'Versions' })).toBeVisible()
+  // The note form waits behind "New note" once notes exist; opening it focuses the field.
+  await expect(page.getByRole('textbox', { name: 'Your note' })).toBeHidden()
+  await page.getByRole('button', { name: 'New note' }).click()
+  await expect(page.getByRole('textbox', { name: 'Your note' })).toBeFocused()
+
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(stocks).toBeHidden()
+  await expect(page.getByRole('button', { name: /^Versions/ })).toBeHidden()
+  await page.reload()
+  await expect(page.getByRole('region', { name: 'Latest run' }).locator('[data-contributions]')).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Your note' })).toBeVisible()
+})
+
+test('a busy thesis on a phone opens its first runs and newest note behind "Show N more"', async ({ page }) => {
+  await preview(page, 'thesis=busy')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openThesis(page, /Recent strong performers/)
+  const list = page.getByRole('region', { name: 'Runs' })
+  const more = list.getByRole('button', { name: /^Show \d+ more$/ })
+  await expect(more).toHaveText('Show 10 more')
+  await expect(list.locator('ol > li:visible')).toHaveCount(2)
+  await more.click()
+  await expect(list.locator('ol > li:visible')).toHaveCount(12)
+  await expect(list.getByRole('button', { name: 'Show fewer' })).toBeFocused()
+})
+
+test('Lab text on a thesis is at least 12 px', async ({ page }) => {
+  await preview(page, 'thesis=full')
+  await openThesis(page, /Cheap, profitable/)
+  const small = await page.evaluate(() =>
+    [...document.querySelectorAll('main *')]
+      .filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()) && e.getClientRects().length && parseFloat(getComputedStyle(e).fontSize) < 12)
+      .map((e) => e.textContent!.trim().slice(0, 30))
+  )
+  expect(small).toEqual([])
+})

@@ -55,7 +55,7 @@ export default function FirstUse() {
             {PARTS.map((e, i) => (
               <span key={e.n}>
                 <span className="border-b-2 border-[var(--accent)] pb-px">{e.part}</span>
-                <sup className="ml-0.5 font-mono text-[11px] text-[var(--accent)]">{e.n}</sup>
+                <sup className="ml-0.5 font-mono text-xs text-[var(--accent)]">{e.n}</sup>
                 {i === 0 ? ' among ' : i === 1 ? ' will ' : i === 2 ? ' over ' : '.'}
               </span>
             ))}

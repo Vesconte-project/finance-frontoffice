@@ -49,9 +49,9 @@ function PanelCard({ panel }: { panel: PanelSummary }) {
       </ol>
       <ul className="mt-auto flex flex-wrap gap-1.5" aria-label={`${panel.assets.length} stocks`}>
         {panel.assets.slice(0, STOCKS_SHOWN).map((a) => (
-          <li key={a} className="rounded border border-[var(--line)] px-1.5 py-0.5 font-mono text-[11px] text-content-secondary">{a}</li>
+          <li key={a} className="rounded border border-[var(--line)] px-1.5 py-0.5 font-mono text-xs text-content-secondary">{a}</li>
         ))}
-        {more > 0 ? <li className="px-1 py-0.5 font-mono text-[11px] text-content-muted">+{more}</li> : null}
+        {more > 0 ? <li className="px-1 py-0.5 font-mono text-xs text-content-muted">+{more}</li> : null}
       </ul>
     </Link>
   )

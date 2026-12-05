@@ -22,6 +22,8 @@ import { formatDay } from '@/lib/format-date'
 import FamilyMark from '@/components/model-lab/frame/FamilyMark'
 import { ComparePickProvider, PickTray } from '@/components/model-lab/runs/ComparePick'
 import RunsTable from '@/components/model-lab/runs/RunsTable'
+import { PhoneMoreList } from '@/components/model-lab/PhoneFold'
+import { PHONE_OPEN_RUNS, phoneFoldCount } from '@/lib/model-lab/phone-fold'
 import { jobInfo, stocksLabel, thesisFamily } from '@/lib/model-lab/lab-home'
 import { RUNS_PER_PAGE, groupByThesis, runsHref, thesisRunsSource } from '@/lib/model-lab/runs-view'
 
@@ -75,7 +77,7 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
   const extra = summary.assets.length - SHOWN_STOCKS
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 md:space-y-5">
       {/* The parent only: the h1 just below names the thesis (critic r2, N1). */}
       <LabPath steps={[]} />
       <header className="grid gap-x-8 gap-y-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
@@ -115,17 +117,17 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
               <dt className="text-content-muted">{RUN.titleMany}</dt>
               <dd className="font-mono text-[12px] tabular-nums text-content-primary">{tests.length}</dd>
             </div>
-            <div className="min-w-0 basis-full space-y-1 sm:basis-auto">
+            <div className="min-w-0 space-y-1">
               <dt className="text-content-muted">{summary.assets.length} {summary.assets.length === 1 ? 'stock' : 'stocks'}</dt>
               <dd>
                 <ul className="flex flex-wrap gap-1" aria-label="Stocks">
-                  {summary.assets.slice(0, SHOWN_STOCKS).map((a) => <li key={a} className="rounded-sm border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[11px] text-content-secondary">{a}</li>)}
+                  {summary.assets.slice(0, SHOWN_STOCKS).map((a) => <li key={a} className="rounded-sm border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-xs text-content-secondary">{a}</li>)}
                   {extra > 0 ? (
                     <li>
                       <details className="group">
-                        <summary className="inline-flex min-h-6 cursor-pointer list-none items-center rounded-sm border border-dashed border-[var(--line-strong)] px-1.5 py-0.5 font-mono text-[11px] text-content-secondary focus-visible:outline-2 focus-visible:outline-[var(--accent)] group-open:hidden">+{extra}</summary>
+                        <summary className="inline-flex min-h-6 cursor-pointer list-none items-center rounded-sm border border-dashed border-[var(--line-strong)] px-1.5 py-0.5 font-mono text-xs text-content-secondary focus-visible:outline-2 focus-visible:outline-[var(--accent)] group-open:hidden">+{extra}</summary>
                         <span className="flex flex-wrap gap-1">
-                          {summary.assets.slice(SHOWN_STOCKS).map((a) => <span key={a} className="rounded-sm border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[11px] text-content-secondary">{a}</span>)}
+                          {summary.assets.slice(SHOWN_STOCKS).map((a) => <span key={a} className="rounded-sm border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-xs text-content-secondary">{a}</span>)}
                         </span>
                       </details>
                     </li>
@@ -165,12 +167,17 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
             ) : null}
           </div>
           <ComparePickProvider>
-            <RunsTable
-              groups={groupByThesis(runIndex.data.items)}
-              facts={new Map([[id, { family: thesisFamily(summary), stocks: stocksLabel(summary.assets), onlyHref: null }]])}
-              caption={`${info.name}: this thesis’s runs, newest first`}
-              measure="After costs"
-            />
+            {/* Phone: the newest runs open, the rest behind "Show N more" (FV-35 length). */}
+            <PhoneMoreList folded={phoneFoldCount(runIndex.data.items.length, PHONE_OPEN_RUNS)} buttonClassName="mt-2">
+              <RunsTable
+                groups={groupByThesis(runIndex.data.items)}
+                facts={new Map([[id, { family: thesisFamily(summary), stocks: stocksLabel(summary.assets), onlyHref: null }]])}
+                caption={`${info.name}: this thesis’s runs, newest first`}
+                measure="After costs"
+                phoneOpen={PHONE_OPEN_RUNS}
+                phoneHeads={false}
+              />
+            </PhoneMoreList>
             <PickTray jobName={info.name} />
           </ComparePickProvider>
           {runsFrom.others.length > 0 ? (

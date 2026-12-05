@@ -53,7 +53,7 @@ export function PickBox({ id, label }: { id: string; label: string }) {
       <span
         aria-hidden="true"
         className={cn(
-          'inline-flex h-[18px] w-[18px] items-center justify-center rounded-[3px] border font-mono text-[11px] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--accent)]',
+          'inline-flex h-[18px] w-[18px] items-center justify-center rounded-[3px] border font-mono text-xs peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--accent)]',
           on ? (at === 0 ? 'border-[var(--text)] bg-[var(--text)] text-[var(--bg)]' : 'border-[var(--accent)] bg-[var(--accent)] text-[var(--bg)]') : 'border-[var(--line-strong)]',
           full && 'opacity-40'
         )}
@@ -76,7 +76,7 @@ export function PickTray({ jobName }: { jobName: string }) {
       <span className="text-caption text-content-muted">{pick.picked.length} picked</span>
       {pick.picked.map((p, i) => (
         <span key={p.id} className="inline-flex items-center gap-1.5 text-body-sm text-content-primary">
-          <span aria-hidden="true" className={cn('inline-flex h-[18px] w-[18px] items-center justify-center rounded-[3px] font-mono text-[11px] text-[var(--bg)]', i === 0 ? 'bg-[var(--text)]' : 'bg-[var(--accent)]')}>{SIDE[i]}</span>
+          <span aria-hidden="true" className={cn('inline-flex h-[18px] w-[18px] items-center justify-center rounded-[3px] font-mono text-xs text-[var(--bg)]', i === 0 ? 'bg-[var(--text)]' : 'bg-[var(--accent)]')}>{SIDE[i]}</span>
           {p.label}
         </span>
       ))}

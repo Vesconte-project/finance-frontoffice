@@ -32,19 +32,19 @@ export function StressSlope({ stress }: { stress: StressBlock }) {
     <figure className="space-y-2" data-stress-slope="">
       <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full max-w-[28rem]" role="img" aria-label={label}>
         <line x1={x(0) - 12} x2={x(2) + 12} y1={y(0)} y2={y(0)} stroke="var(--line-strong)" strokeDasharray="2 3" />
-        <text x={x(2) + 16} y={y(0) + 3} className="fill-[var(--text-muted)] font-mono text-[10px]">0</text>
+        <text x={x(2) + 16} y={y(0) + 3} className="fill-[var(--text-muted)] font-mono text-xs">0</text>
         {base !== null ? values.slice(1).map((v, i) => (v === null ? null : (
           <line key={i} x1={x(0)} y1={y(base)} x2={x(i + 1)} y2={y(v)} stroke="var(--text)" strokeWidth={1.4} />
         ))) : null}
         {values.map((v, i) => (
           <g key={ORDER[i]} data-stress-point={ORDER[i]}>
-            <text x={x(i)} y={H - 6} textAnchor="middle" className="fill-[var(--text-muted)] text-[10px]">{NAMES[ORDER[i]]}</text>
+            <text x={x(i)} y={H - 6} textAnchor="middle" className="fill-[var(--text-muted)] text-xs">{NAMES[ORDER[i]]}</text>
             {v === null ? (
               <circle cx={x(i)} cy={y(0)} r={4} fill="var(--surface)" stroke="var(--text-muted)" strokeDasharray="2 2" />
             ) : (
               <>
                 <circle cx={x(i)} cy={y(v)} r={i === 0 ? 4.5 : 3.5} fill={i === 0 ? 'var(--surface)' : 'var(--text)'} stroke="var(--text)" strokeWidth={i === 0 ? 2 : 1} />
-                <text x={i === 0 ? x(i) - 9 : x(i) + 9} y={y(v) + 3} textAnchor={i === 0 ? 'end' : 'start'} className="fill-[var(--text)] font-mono text-[10px]">{pts(v)}</text>
+                <text x={i === 0 ? x(i) - 9 : x(i) + 9} y={y(v) + 3} textAnchor={i === 0 ? 'end' : 'start'} className="fill-[var(--text)] font-mono text-xs">{pts(v)}</text>
               </>
             )}
           </g>
@@ -72,14 +72,14 @@ export function BreakEven({ stress }: { stress: StressBlock }) {
         <span className="absolute inset-x-0 top-4 border-t border-[var(--line-strong)]" />
         {b.costBps !== null ? <span className="absolute top-4 h-0 border-t-2 border-[var(--text)]" style={{ left: 0, width: at(b.costBps) }} /> : null}
         <span className="absolute top-2 h-4 border-l border-[var(--text-muted)]" style={{ left: at(b.assumedCostBps) }} data-assumed-cost="" />
-        <span className="absolute top-[1.625rem] -translate-x-1/2 whitespace-nowrap font-mono text-[10px] text-content-muted" style={{ left: at(b.assumedCostBps) }}>{b.assumedCostBps} assumed</span>
+        <span className="absolute top-[1.625rem] -translate-x-1/2 whitespace-nowrap font-mono text-xs text-content-muted" style={{ left: at(b.assumedCostBps) }}>{b.assumedCostBps} assumed</span>
         {b.costBps !== null ? (
           <>
             <span className="absolute top-4 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 border-[1.5px] border-[var(--text)] bg-[var(--surface)]" style={{ left: at(b.costBps) }} data-break-even-mark="" />
-            <span className="absolute -top-1 -translate-x-1/2 whitespace-nowrap font-mono text-[10px] text-content-primary" style={{ left: at(b.costBps) }}>{b.costBps.toFixed(0)} bps</span>
+            <span className="absolute -top-1 -translate-x-1/2 whitespace-nowrap font-mono text-xs text-content-primary" style={{ left: at(b.costBps) }}>{b.costBps.toFixed(0)} bps</span>
           </>
         ) : null}
-        <span className="absolute right-0 top-[1.625rem] font-mono text-[10px] text-content-muted">{end} bps</span>
+        <span className="absolute right-0 top-[1.625rem] font-mono text-xs text-content-muted">{end} bps</span>
       </div>
       {b.costBps === null ? (
         <p className="inline-flex items-center gap-1.5 text-caption text-content-muted">Break-even <MissingValue variant="label" reason={reasonWord(b.reason ?? undefined)} detail={reasonText(b.reason ?? undefined)} subject="Break-even cost" /></p>

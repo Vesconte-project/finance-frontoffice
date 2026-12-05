@@ -158,7 +158,7 @@ export default function PanelBuilder({ library, preselected, watchlist }: PanelB
                         {on ? <ModelNumber n={at + 1} solid /> : <span aria-hidden="true" className={styles.num}><Plus className="h-3 w-3" strokeWidth={2} /></span>}
                         <span className="min-w-0">
                           <span className="block text-sm font-medium text-content-primary">{m.name}</span>
-                          <span className="block font-mono text-[11px] text-content-muted">{m.how}</span>
+                          <span className="block font-mono text-xs text-content-muted">{m.how}</span>
                         </span>
                       </span>
                       <SkillRow skill={m.skill} />

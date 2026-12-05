@@ -104,7 +104,7 @@ export function MonthDots({ months, benchmark }: { months: readonly DetailMonth[
             </div>
           ))}
           {Array.from({ length: count }, (_, k) => (
-            <span key={`t${k}`} className="pt-1 text-center font-mono text-[10px] text-content-muted">{k % 2 === 0 || count <= 8 ? `${signed((first + k) * width, width < 1 ? 1 : 0)}%` : ''}</span>
+            <span key={`t${k}`} className="pt-1 text-center font-mono text-xs text-content-muted">{k % 2 === 0 || count <= 8 ? `${signed((first + k) * width, width < 1 ? 1 : 0)}%` : ''}</span>
           ))}
         </div>
       </div>

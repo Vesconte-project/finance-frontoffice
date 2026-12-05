@@ -79,7 +79,7 @@ function AuditFacts({ t }: { t: AuditTest }) {
   if (t.null) facts.push(`null ${fixed(t.null.mean)}${t.null.std !== null ? ` ± ${fixed(t.null.std)}` : ''}`)
   if (t.null?.quantiles) facts.push(`1% to 99%: ${fixed(t.null.quantiles.q01)} to ${fixed(t.null.quantiles.q99)}`)
   return facts.length ? (
-    <span className="block font-mono text-[11px] leading-snug text-content-muted" data-audit-facts="">
+    <span className="block font-mono text-xs leading-snug text-content-muted" data-audit-facts="">
       {facts.map((fact, k) => (
         <Fragment key={fact}>
           {k ? ' ' : ''}
@@ -132,8 +132,8 @@ function AuditAxis({ rows, scales }: { rows: readonly AuditTest[]; scales: Map<s
   const ticks = [...ends, ...(chance !== null ? [chance] : [])].sort((a, b) => a - b)
   return (
     <div aria-hidden="true" className="grid grid-cols-1 gap-x-4 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_10rem]" data-audit-axis="">
-      <span className="text-[11px] text-content-muted" data-audit-metric="">{metricWords(first.metric!)}</span>
-      <span className="relative block h-4 font-mono text-[11px] text-content-muted">
+      <span className="text-xs text-content-muted" data-audit-metric="">{metricWords(first.metric!)}</span>
+      <span className="relative block h-4 font-mono text-xs text-content-muted">
         {ticks.map((v) => (
           <span key={v} className="absolute whitespace-nowrap" style={{ left: `${share(v) * 100}%`, transform: `translateX(-${share(v) * 100}%)` }} data-audit-tick="" data-chance-tick={v === chance ? '' : undefined}>
             {v.toFixed(2)}
@@ -294,7 +294,7 @@ export function TimingLines({ timing }: { timing: DetailTiming }) {
         <span className="hidden sm:block">Inputs</span>
         <span className="relative block h-4">
           {Array.from({ length: span }, (_, k) => (
-            <span key={k} className="absolute top-0 -translate-x-1/2 font-mono text-[11px]" style={{ left: `${((k + 0.5) / span) * 100}%` }}>{k === 0 ? 'Session 0' : `+${k}`}</span>
+            <span key={k} className="absolute top-0 -translate-x-1/2 font-mono text-xs" style={{ left: `${((k + 0.5) / span) * 100}%` }}>{k === 0 ? 'Session 0' : `+${k}`}</span>
           ))}
         </span>
         <span>Published</span>

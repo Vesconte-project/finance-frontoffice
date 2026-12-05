@@ -47,7 +47,7 @@ function ThesisRow({ line, held }: { line: ThesisLine; held: ReadonlySet<FamilyH
           <FamilyMark family={thesisFamily(t)} held={held} className="items-start [&>span:first-child]:mt-1">
             <span className="line-clamp-2 whitespace-normal text-[15px] leading-snug" title={t.statement}>{t.statement}</span>
           </FamilyMark>
-          {stocks ? <span className="ml-5 inline-block rounded-[3px] border border-[var(--line)] px-1.5 py-px font-mono text-[11px] text-content-secondary">{stocks}</span> : null}
+          {stocks ? <span className="ml-5 inline-block rounded-[3px] border border-[var(--line)] px-1.5 py-px font-mono text-xs text-content-secondary">{stocks}</span> : null}
         </span>
         <span className="ml-5 flex flex-wrap items-baseline gap-x-2 sm:ml-0 sm:block" data-latest-run="">
           {t.status === 'draft' ? (

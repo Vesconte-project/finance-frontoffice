@@ -29,7 +29,7 @@ export function ExpiredResults({ results }: { results: TestResults }) {
             {results.dimensions.map((d) => (
               <div key={d.id}>
                 <dt className="text-caption text-content-muted">{d.label}</dt>
-                <dd className="flex flex-wrap gap-1 pt-0.5">{d.labels.map((l) => <span key={l} className="rounded-sm border border-[var(--line)] px-1.5 py-0.5 font-mono text-[11px] text-content-secondary">{l}</span>)}</dd>
+                <dd className="flex flex-wrap gap-1 pt-0.5">{d.labels.map((l) => <span key={l} className="rounded-sm border border-[var(--line)] px-1.5 py-0.5 font-mono text-xs text-content-secondary">{l}</span>)}</dd>
               </div>
             ))}
           </dl>

@@ -16,6 +16,7 @@ import { basisLabel, reasonText, reasonWord } from '@/lib/model-lab/results'
 import { formatDayRange, formatFullDay } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { cn } from '@/lib/utils'
+import { PhoneFolded, PhoneGroup } from '../PhoneFold'
 
 /** A percent value as served (+12.4 means +12.4%), signed with the true minus. */
 const percent = (x: number) => `${signed(x)}%`
@@ -89,10 +90,23 @@ export default function LatestRun({ thesisId, evidence: e, depth, admin, latest,
         </>
       }
     >
-      <div className="space-y-6">
-        {perf ? <RunOutcome perf={perf} depth={depth} /> : <MissingValue variant="label" reason={reasonWord(e.unavailable.performance)} detail={reasonText(e.unavailable.performance)} subject="Results" />}
-        {e.contributions.length ? <Contributions rows={e.contributions} /> : null}
-        <Facts evidence={e} guards={guards} />
+      <div className="space-y-5 md:space-y-6">
+        {perf ? <RunOutcome perf={perf} depth={depth} days={false} /> : <MissingValue variant="label" reason={reasonWord(e.unavailable.performance)} detail={reasonText(e.unavailable.performance)} subject="Results" />}
+        {/* Phone: which stocks drove it and the data facts open from one line (FV-35 length); the checks stay in view. md and up show all. */}
+        <PhoneGroup label="Stocks and data" summary={dataSummary(e)} data="stocks-data">
+          {/* md:-mt-1 keeps the desktop's 20 px under the chart, as when the line sat inside the outcome. */}
+          {perf && perf.benchmarkDaysTotal !== null ? (
+            <PhoneFolded first className="md:-mt-1">
+              <BenchmarkDays perf={perf} />
+            </PhoneFolded>
+          ) : null}
+          {e.contributions.length ? (
+            <PhoneFolded first={!perf || perf.benchmarkDaysTotal === null}>
+              <Contributions rows={e.contributions} />
+            </PhoneFolded>
+          ) : null}
+          <Facts evidence={e} guards={guards} folded={e.contributions.length === 0 && (!perf || perf.benchmarkDaysTotal === null)} />
+        </PhoneGroup>
       </div>
     </Block>
   )
@@ -101,11 +115,11 @@ export default function LatestRun({ thesisId, evidence: e, depth, admin, latest,
 function Block({ aside, children }: { aside: React.ReactNode; children: React.ReactNode }) {
   return (
     <section aria-labelledby="latest-run-heading" className="overflow-hidden rounded-md border border-[var(--line)] bg-[var(--surface)]">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--line)] px-5 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--line)] px-4 py-3 md:px-5">
         <h2 id="latest-run-heading" className="text-card-title text-content-primary">Latest {RUN.one}</h2>
         {aside ? <div className="flex flex-wrap items-center gap-x-5 gap-y-2">{aside}</div> : null}
       </div>
-      <div className="p-5">{children}</div>
+      <div className="p-4 md:p-5">{children}</div>
     </section>
   )
 }
@@ -114,7 +128,7 @@ function Stat({ label, value, reason, lead = false }: { label: React.ReactNode; 
   return (
     <div className="min-w-0">
       <dt className="text-caption text-content-muted">{label}</dt>
-      <dd className={cn('mt-1 font-mono tabular-nums text-content-primary', lead ? 'text-[1.75rem] leading-none' : 'text-[1.25rem] leading-tight')}>
+      <dd className={cn('mt-1 whitespace-nowrap font-mono tabular-nums text-content-primary', lead ? 'text-[1.75rem] leading-none' : 'text-[1.25rem] leading-tight')}>
         {value ?? <MissingValue reason={reasonWord(reason)} detail={reasonText(reason)} subject={typeof label === 'string' ? label : undefined} />}
       </dd>
     </div>
@@ -127,7 +141,7 @@ function Stat({ label, value, reason, lead = false }: { label: React.ReactNode; 
  * of a single run, so both show the same figures. A figure the source does not serve
  * is left out (`omit`); one it serves as null is the dashed mark with its reason.
  */
-export function RunOutcome({ perf, depth, omit = [] }: { perf: EvidencePerformance; depth: Depth; omit?: readonly (keyof EvidencePerformance['stats'])[] }) {
+export function RunOutcome({ perf, depth, omit = [], days = true }: { perf: EvidencePerformance; depth: Depth; omit?: readonly (keyof EvidencePerformance['stats'])[]; /** false: the caller draws `BenchmarkDays` itself (the thesis folds it on a phone). */ days?: boolean }) {
   const { stats, series, unavailable } = perf
   const dates = series.dates ?? []
   const range = dates.length ? formatDayRange(dates[0], dates[dates.length - 1]) : null
@@ -144,7 +158,7 @@ export function RunOutcome({ perf, depth, omit = [] }: { perf: EvidencePerforman
         {range ? <span>{range}</span> : null}
         <span>vs {benchmark}</span>
       </p>
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:flex sm:flex-wrap sm:gap-x-10">
+      <dl className="grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)] gap-x-3 gap-y-4 sm:flex sm:flex-wrap sm:gap-x-10">
         <Stat label={<Term term="Return after costs">Return after costs</Term>} value={fmt(stats.returnAfterCosts)} reason={unavailable.returnAfterCosts} lead />
         {omit.includes('benchmarkReturn') ? null : <Stat label={<Term term="Benchmark">{benchmark}</Term>} value={fmt(stats.benchmarkReturn)} reason={unavailable.benchmarkReturn} />}
         <Stat label={<Term term="Points ahead">Points ahead</Term>} value={stats.excessPoints === null ? null : signed(stats.excessPoints)} reason={unavailable.excessPoints} />
@@ -163,12 +177,18 @@ export function RunOutcome({ perf, depth, omit = [] }: { perf: EvidencePerforman
       ) : (
         <MissingValue variant="label" reason={reasonWord(unavailable.series)} detail={reasonText(unavailable.series)} subject="Daily path" />
       )}
-      {perf.benchmarkDaysTotal !== null ? (
-        <p className="text-caption text-content-muted" data-benchmark-days="">
-          {benchmark} priced on <span className="font-mono tabular-nums text-content-primary">{perf.benchmarkDaysTotal - (perf.benchmarkDaysMissing ?? 0)} of {perf.benchmarkDaysTotal}</span> days
-        </p>
-      ) : null}
+      {days ? <BenchmarkDays perf={perf} /> : null}
     </div>
+  )
+}
+
+/** How many benchmark days were priced, or nothing when the run does not say. */
+export function BenchmarkDays({ perf }: { perf: EvidencePerformance }) {
+  if (perf.benchmarkDaysTotal === null) return null
+  return (
+    <p className="text-caption text-content-muted" data-benchmark-days="">
+      {perf.benchmarkSymbol ?? 'Benchmark'} priced on <span className="font-mono tabular-nums text-content-primary">{perf.benchmarkDaysTotal - (perf.benchmarkDaysMissing ?? 0)} of {perf.benchmarkDaysTotal}</span> days
+    </p>
   )
 }
 
@@ -242,11 +262,20 @@ export function Contributions({ rows }: { rows: readonly EvidenceContribution[] 
   )
 }
 
-function Facts({ evidence: e, guards }: { evidence: ThesisEvidence; guards: LatestGuards | null }) {
+/** The one-line summary of the folded stocks and data: how many stocks drove it, and the prices' date. */
+function dataSummary(e: ThesisEvidence): string {
+  const stocks = e.contributions.length ? `${e.contributions.length} ${e.contributions.length === 1 ? 'stock' : 'stocks'}` : null
+  return [stocks, e.snapshot?.cutoff ? formatFullDay(e.snapshot.cutoff) : null].filter(Boolean).join(' · ')
+}
+
+function Facts({ evidence: e, guards, folded }: { evidence: ThesisEvidence; guards: LatestGuards | null; /** The first folded part carries the line's id (no contributions above). */ folded: boolean }) {
   const cutoff = e.snapshot?.cutoff ? formatFullDay(e.snapshot.cutoff) : null
+  // Stocks left out stay in view on a phone, like stale prices: a fact about this result, not a detail.
+  const partial = (e.coverage?.left.length ?? 0) > 0
+  const Used = partial ? 'div' : PhoneFolded
   return (
     <dl className="flex flex-wrap gap-x-8 gap-y-3 border-t border-[var(--line)] pt-4 text-caption" data-evidence-facts="">
-      <div className="space-y-1">
+      <Used className="space-y-1" {...(partial ? {} : { first: folded })}>
         <dt className="text-content-muted">Stocks used</dt>
         <dd className="text-content-primary">
           {e.coverage ? (
@@ -256,26 +285,26 @@ function Facts({ evidence: e, guards }: { evidence: ThesisEvidence; guards: Late
             </>
           ) : <MissingValue variant="label" reason={reasonWord(e.unavailable.coverage)} subject="Stocks used" />}
         </dd>
-      </div>
-      <div className="space-y-1">
+      </Used>
+      <PhoneFolded className="space-y-1" first={folded && partial}>
         <dt className="text-content-muted"><Term term="Prices up to">Prices up to</Term></dt>
         <dd className="font-mono text-content-primary">{cutoff ?? <MissingValue variant="label" reason={reasonWord(e.unavailable.snapshot)} subject="Prices up to" />}</dd>
-      </div>
-      <div className="min-w-0 space-y-1">
+      </PhoneFolded>
+      <PhoneFolded className="min-w-0 space-y-1">
         <dt className="text-content-muted">Data snapshot</dt>
         <dd className="max-w-[16rem] truncate font-mono text-content-primary" title={e.snapshot?.datasetSha256}>
           {e.snapshot ? e.snapshot.datasetSha256.slice(0, 12) : <MissingValue variant="label" reason={reasonWord(e.unavailable.snapshot)} subject="Data snapshot" />}
         </dd>
-      </div>
+      </PhoneFolded>
       {e.staleDays ? (
         <div className="space-y-1">
           <dt className="text-content-muted">Prices</dt>
           <dd className="text-content-primary">{e.staleDays} {e.staleDays === 1 ? 'day' : 'days'} old</dd>
         </div>
       ) : null}
-      <div className="space-y-1">
-        <dt className="text-content-muted">Checks</dt>
-        <dd><CheckStrip guards={guards?.guards ?? null} reason={guards?.reason ?? 'detail_unread'} href={e.testId ? reportHref(e.testId, { tab: 'checks' }) : ''} /></dd>
+      <div className="flex basis-full items-start gap-3 sm:block sm:basis-auto sm:space-y-1">
+        <dt className="shrink-0 py-1 text-content-muted sm:py-0">Checks</dt>
+        <dd className="min-w-0 flex-1"><CheckStrip guards={guards?.guards ?? null} reason={guards?.reason ?? 'detail_unread'} href={e.testId ? reportHref(e.testId, { tab: 'checks' }) : ''} /></dd>
       </div>
     </dl>
   )

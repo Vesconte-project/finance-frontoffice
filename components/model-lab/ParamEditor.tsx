@@ -51,6 +51,7 @@ export default function ParamEditor({ param, values, several, onChange, onSevera
           tickLabel={(v) => (format ? format(v) : `${v}${SHORT_UNIT[param.unit]}`)}
           multi={multi}
           unit={param.unit || 'value'}
+          help="described"
         />
       ) : (
         <ul className="grid grid-cols-2 gap-2" aria-label={param.label}>

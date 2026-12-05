@@ -19,7 +19,7 @@ export default function PipelineSteps({ view }: { view: PipelineView }) {
             <div className="min-w-0 rounded-md border border-[var(--line)] bg-[var(--surface)] px-4 py-3">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <h4 className="text-card-title text-content-primary"><span className="sr-only">Stage {i + 1}: </span>{s.title}</h4>
-                <p className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-content-muted">
+                <p className="flex flex-wrap items-center gap-2 font-mono text-xs text-content-muted">
                   <span>{s.owner}</span>
                   {s.reused ? <Tag className="h-5 font-sans">Reused</Tag> : null}
                   {s.cost !== null ? <span className="text-content-primary">Cost {s.cost.toFixed(1)}</span> : null}
@@ -35,7 +35,7 @@ export default function PipelineSteps({ view }: { view: PipelineView }) {
                   ))}
                 </ul>
               ) : null}
-              <p className="mt-2 break-all font-mono text-[11px] text-content-muted">{s.ids}</p>
+              <p className="mt-2 break-all font-mono text-xs text-content-muted">{s.ids}</p>
             </div>
           </li>
         ))}

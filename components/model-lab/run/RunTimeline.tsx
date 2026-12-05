@@ -193,7 +193,7 @@ export default function RunTimeline({ dates, lines: served, drawdown, benchmarkD
           {grid.map((v) => (
             <g key={v}>
               <line x1={L} x2={width - R} y1={y(v)} y2={y(v)} stroke={Math.abs(v - 1) < 1e-9 ? 'var(--line-strong)' : 'var(--line-soft, var(--line))'} />
-              <text x={L - 6} y={y(v) + 4} textAnchor="end" className="fill-[var(--text-muted)] font-mono text-[11px]">{growthText(v)}</text>
+              <text x={L - 6} y={y(v) + 4} textAnchor="end" className="fill-[var(--text-muted)] font-mono text-xs">{growthText(v)}</text>
             </g>
           ))}
           {lines.map((l, index) => {
@@ -205,7 +205,7 @@ export default function RunTimeline({ dates, lines: served, drawdown, benchmarkD
                 <circle cx={x(n - 1)} cy={y(end)} r="3" fill={l.color} stroke="var(--surface)" strokeWidth="1.5" />
                 {Math.abs(at - y(end)) > 2 ? <line x1={x(n - 1) + 4} y1={y(end)} x2={width - R + 6} y2={at} stroke={l.color} strokeWidth="1" /> : null}
                 <line x1={width - R + 6} x2={width - R + 18} y1={at} y2={at} stroke={l.color} strokeWidth="2" strokeDasharray={l.dash} />
-                <text x={width - R + 22} y={at + 4} className="fill-[var(--text)] font-mono text-[11px]">{l.end ?? growthText(end)}</text>
+                <text x={width - R + 22} y={at + 4} className="fill-[var(--text)] font-mono text-xs">{l.end ?? growthText(end)}</text>
               </g>
             )
           })}
@@ -214,15 +214,15 @@ export default function RunTimeline({ dates, lines: served, drawdown, benchmarkD
             <g data-underwater="">
               <line x1={L} x2={width - R} y1={uwTop} y2={uwTop} stroke="var(--line-strong)" />
               <line x1={L} x2={width - R} y1={yUw(ddFloor)} y2={yUw(ddFloor)} stroke="var(--line-soft, var(--line))" />
-              <text x={L - 6} y={uwTop + 4} textAnchor="end" className="fill-[var(--text-muted)] font-mono text-[11px]">0%</text>
-              <text x={L - 6} y={yUw(ddFloor) + 4} textAnchor="end" className="fill-[var(--text-muted)] font-mono text-[11px]">{pctText(ddFloor, 0)}</text>
+              <text x={L - 6} y={uwTop + 4} textAnchor="end" className="fill-[var(--text-muted)] font-mono text-xs">0%</text>
+              <text x={L - 6} y={yUw(ddFloor) + 4} textAnchor="end" className="fill-[var(--text-muted)] font-mono text-xs">{pctText(ddFloor, 0)}</text>
               <path d={area(drawdown, yUw, uwTop)} fill="var(--text-muted)" fillOpacity="0.12" stroke="none" />
               <path d={path(drawdown, yUw)} fill="none" stroke="var(--down)" strokeWidth="1" />
               {benchFall ? <path d={path(benchFall, yUw)} fill="none" stroke="var(--text-muted)" strokeWidth="1.2" strokeDasharray="3 2" data-benchmark-underwater="" /> : null}
               {worst >= 0 ? (
                 <g>
                   <circle cx={x(worst)} cy={yUw(drawdown[worst])} r="3" fill="var(--down)" stroke="var(--surface)" strokeWidth="1.5" />
-                  <text x={width - R + 6} y={yUw(drawdown[worst]) + 4} className="fill-[var(--text)] font-mono text-[11px]">{pctText(drawdown[worst])}</text>
+                  <text x={width - R + 6} y={yUw(drawdown[worst]) + 4} className="fill-[var(--text)] font-mono text-xs">{pctText(drawdown[worst])}</text>
                 </g>
               ) : null}
             </g>
@@ -232,15 +232,15 @@ export default function RunTimeline({ dates, lines: served, drawdown, benchmarkD
             <g data-exposure="">
               <line x1={L} x2={width - R} y1={exTop + EX} y2={exTop + EX} stroke="var(--line-strong)" />
               <line x1={L} x2={width - R} y1={yEx(1)} y2={yEx(1)} stroke="var(--line-soft, var(--line))" strokeDasharray="2 3" />
-              <text x={L - 6} y={yEx(1) + 4} textAnchor="end" className="fill-[var(--text-muted)] font-mono text-[11px]">100%</text>
-              <text x={L - 6} y={exTop + EX + 3} textAnchor="end" className="fill-[var(--text-muted)] font-mono text-[11px]">0%</text>
+              <text x={L - 6} y={yEx(1) + 4} textAnchor="end" className="fill-[var(--text-muted)] font-mono text-xs">100%</text>
+              <text x={L - 6} y={exTop + EX + 3} textAnchor="end" className="fill-[var(--text-muted)] font-mono text-xs">0%</text>
               <path d={area(exposure, yEx, exTop + EX)} fill="var(--text-muted)" fillOpacity="0.28" stroke="none" />
               <path d={exposure.map((v, i) => `${i ? 'H' + x(i).toFixed(1) + ' V' : 'M' + x(0).toFixed(1) + ' '}${yEx(v).toFixed(1)}`).join(' ')} fill="none" stroke="var(--text-muted)" strokeWidth="1" />
             </g>
           ) : null}
 
           {ticks.map((i) => (
-            <text key={i} x={x(i)} y={height - 6} textAnchor={i === 0 && n > 1 ? 'start' : i === n - 1 && n > 1 ? 'end' : 'middle'} className="fill-[var(--text-muted)] text-[11px]">
+            <text key={i} x={x(i)} y={height - 6} textAnchor={i === 0 && n > 1 ? 'start' : i === n - 1 && n > 1 ? 'end' : 'middle'} className="fill-[var(--text-muted)] text-xs">
               {formatMonthYearTick(dates[i]) ?? ''}
             </text>
           ))}

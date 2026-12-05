@@ -73,7 +73,7 @@ export default async function PanelPage({ params }: { params: Promise<{ id: stri
           )}
           <span>Hold <span className="font-mono tabular-nums text-content-primary">{p.holdDays}</span> {p.holdDays === 1 ? 'day' : 'days'}</span>
           <ul className="flex flex-wrap gap-1.5" aria-label={`${p.assets.length} stocks`}>
-            {p.assets.map((a) => <li key={a} className="rounded border border-[var(--line)] px-1.5 py-0.5 font-mono text-[11px] text-content-secondary">{a}</li>)}
+            {p.assets.map((a) => <li key={a} className="rounded border border-[var(--line)] px-1.5 py-0.5 font-mono text-xs text-content-secondary">{a}</li>)}
           </ul>
         </div>
         <ol className="flex flex-wrap gap-x-5 gap-y-1.5" aria-label={`${n} models`}>

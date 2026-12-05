@@ -31,7 +31,7 @@ function Missing({ reason, subject, label = true }: { reason: string; subject: s
   return (
     <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-left">
       <MissingValue variant="label" reason={reasonWord(reason)} subject={subject} />
-      {detail.startsWith(reasonWord(reason)) ? null : <span className="font-sans text-[11px] leading-tight text-content-muted" data-missing-detail="">{detail}</span>}
+      {detail.startsWith(reasonWord(reason)) ? null : <span className="font-sans text-xs leading-tight text-content-muted" data-missing-detail="">{detail}</span>}
     </span>
   )
 }
@@ -94,17 +94,17 @@ function Staircase({ stair, horizon, scale, block }: { stair: SignalStair; horiz
         * Where a staircase is narrower than 28rem a value is wider than its bar, so even steps drop to a
         * second row: each value centred under its own bar, with two bars' width to itself.
         */}
-      <div className="mt-1 grid grid-cols-10 gap-x-[3px] text-center font-mono text-[10px] leading-4 tabular-nums" data-bar-values="">
+      <div className="mt-1 grid grid-cols-10 gap-x-[3px] text-center font-mono text-xs leading-4 tabular-nums" data-bar-values="">
         {stair.bars.map((b) => (
           <span key={b.bucket} className={cn('flex min-w-0 justify-center whitespace-nowrap text-content-primary', b.bucket % 2 === 0 ? 'row-start-2 @min-[28rem]:row-start-1' : 'row-start-1')} style={{ gridColumn: b.bucket }} data-bar-value={b.bucket}>
             {b.meanForwardReturn !== null ? signed(b.meanForwardReturn) : <Missing reason={why(b.bucket)} subject={`Step ${b.bucket}, ${horizonWords(h)}`} label={false} />}
           </span>
         ))}
       </div>
-      <div aria-hidden="true" className="grid grid-cols-10 gap-[3px] text-center font-mono text-[10px] text-content-muted">
+      <div aria-hidden="true" className="grid grid-cols-10 gap-[3px] text-center font-mono text-xs text-content-muted">
         {stair.bars.map((b) => <span key={b.bucket}>{b.bucket}</span>)}
       </div>
-      <p aria-hidden="true" className="mt-0.5 flex justify-between text-[11px] text-content-muted">
+      <p aria-hidden="true" className="mt-0.5 flex justify-between text-xs text-content-muted">
         <span>Lowest tenth</span>
         <span>Highest tenth</span>
       </p>
@@ -174,7 +174,7 @@ export function IcByHorizon({ block, horizons, depth }: { block: SignalTest; hor
                 <span className="text-right font-mono text-caption tabular-nums text-content-primary">
                   {hz.rankIc !== null ? ic(hz.rankIc) : <Missing reason={reason} subject={`Rank IC, ${horizonWords(hz.horizonDays)}`} />}
                 </span>
-                <span className="col-span-3 text-[11px] text-content-muted sm:col-span-1 sm:col-start-2" data-ic-sample="">
+                <span className="col-span-3 text-xs text-content-muted sm:col-span-1 sm:col-start-2" data-ic-sample="">
                   {n(hz.observations)} rows · {n(hz.independentWindows)} separate {hz.independentWindows === 1 ? 'window' : 'windows'}
                   {depth === 'lab' && hz.firstDate && hz.lastDate ? ` · ${formatDayRange(hz.firstDate, hz.lastDate)}` : ''}
                 </span>
@@ -183,7 +183,7 @@ export function IcByHorizon({ block, horizons, depth }: { block: SignalTest; hor
           })}
         </ul>
         <div aria-hidden="true" className="col-span-3 mt-1 grid grid-cols-subgrid">
-          <span className="relative col-start-2 block h-4 font-mono text-[11px] text-content-muted" data-ic-axis="">
+          <span className="relative col-start-2 block h-4 font-mono text-xs text-content-muted" data-ic-axis="">
             <span className="absolute left-0">{signed(-top)}</span>
             <span className="absolute left-1/2 -translate-x-1/2">0</span>
             <span className="absolute right-0">{signed(top)}</span>
@@ -225,7 +225,7 @@ export function IcByStock({ block, horizons, depth }: { block: SignalTest; horiz
                   <td key={h.horizonDays} className="py-1.5 pr-3 text-right align-top font-mono tabular-nums text-content-primary">
                     {t?.rankIc != null ? ic(t.rankIc) : <Missing reason={t ? signalWhy(block, signalKeys.ticker(h.horizonDays, ticker)) : 'not_recorded'} subject={`${ticker}, ${horizonWords(h.horizonDays)}`} />}
                     {depth === 'lab' && t ? (
-                      <span className="block text-[11px] text-content-muted">
+                      <span className="block text-xs text-content-muted">
                         {n(t.observations)} rows · {n(t.independentWindows)} win.
                       </span>
                     ) : null}
@@ -247,7 +247,7 @@ export function StepTables({ block, stairs }: { block: SignalTest; stairs: reado
     <div className="grid gap-x-8 gap-y-5 lg:grid-cols-2 2xl:grid-cols-3" data-step-tables="">
       {stairs.map((s) => (
         <div key={s.horizonDays} className="min-w-0 overflow-x-auto">
-          <table className="w-full min-w-[18rem] font-mono text-[11px] tabular-nums">
+          <table className="w-full min-w-[18rem] font-mono text-xs tabular-nums">
             <caption className="pb-1 text-left font-sans text-caption text-content-muted">{horizonWords(s.horizonDays)} later</caption>
             <thead>
               <tr className="text-right font-sans text-content-muted">

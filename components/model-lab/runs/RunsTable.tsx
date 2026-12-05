@@ -10,6 +10,7 @@ import { labHref } from '@/lib/model-lab/ia'
 import type { RunIndexItem } from '@/lib/model-lab/run-index'
 import { STATUS_WORD, comparable, missingReason, opens, percent, runName, universeWords, type ThesisRuns } from '@/lib/model-lab/runs-view'
 import { cn } from '@/lib/utils'
+import { phoneFoldAttr } from '@/lib/model-lab/phone-fold'
 import { PickBox } from './ComparePick'
 
 /** What the table knows about a thesis besides its runs: its family's mark, its stocks, and where "This thesis" leads. */
@@ -28,12 +29,12 @@ function Num({ item, field, subject, signedInk = false }: { item: RunIndexItem; 
   return <span className={signedInk ? (value > 0 ? 'text-[var(--up-ink,var(--up))]' : value < 0 ? 'text-[var(--down)]' : undefined) : 'text-content-primary'}>{percent(value)}</span>
 }
 
-function RunRow({ item, pick }: { item: RunIndexItem; pick: boolean }) {
+function RunRow({ item, pick, folded = false }: { item: RunIndexItem; pick: boolean; folded?: boolean }) {
   const day = formatDay(item.at)
   const name = runName(item)
   const label = `${name}${day ? `, ${day}` : ''}`
   return (
-    <tr className="border-t border-[var(--line-soft,var(--line))] hover:bg-[var(--surface-soft)]" data-run-row={item.testId}>
+    <tr className="border-t border-[var(--line-soft,var(--line))] hover:bg-[var(--surface-soft)]" data-run-row={item.testId} {...phoneFoldAttr(folded)}>
       {pick ? <td className="w-9 py-0.5 pl-3">{comparable(item) ? <PickBox id={item.testId} label={label} /> : null}</td> : null}
       <td className="whitespace-nowrap px-3 py-0.5 sm:py-1 font-mono text-[13px] text-content-primary">
         {day ? <time dateTime={item.at}>{day}</time> : <MissingValue reason={MISSING_REASON.notKnown} subject="Date" />}
@@ -71,6 +72,8 @@ export default function RunsTable({
   caption,
   measure,
   pick = true,
+  phoneOpen,
+  phoneHeads = true,
 }: {
   groups: readonly ThesisRuns[]
   facts: ReadonlyMap<string, ThesisFacts>
@@ -79,10 +82,16 @@ export default function RunsTable({
   measure: string
   /** Boxes to pick two runs to compare. */
   pick?: boolean
+  /** On a phone, the rows past this many are marked to fold (inside a `PhoneMoreList`); none by default. */
+  phoneOpen?: number
+  /** Hide the group heads on a phone, where the page itself is the one group (a thesis's own runs). */
+  phoneHeads?: boolean
 }) {
   const columns = (pick ? 1 : 0) + 9
   // At most three family hues on the screen (FV-35): the first three groups' families, top down.
   const held = screenHues(groups.map((group) => facts.get(group.thesisId)?.family))
+  // Rows counted top down across the groups, for the phone fold.
+  const before = groups.map((_, g) => groups.slice(0, g).reduce((n, x) => n + x.runs.length, 0))
   return (
     <TableShell>
       <TableBase className="min-w-[22rem]">
@@ -101,19 +110,19 @@ export default function RunsTable({
             <th scope="col" className="px-3 py-2"><span className="sr-only">Open</span></th>
           </tr>
         </thead>
-        {groups.map((group) => {
+        {groups.map((group, g) => {
           const fact = facts.get(group.thesisId)
           const kept = group.runs.filter((r) => r.kept).length
           return (
             <tbody key={group.thesisId} data-thesis-group={group.thesisId}>
-              <tr className="border-t border-[var(--line-strong)]">
+              <tr className={cn('border-t border-[var(--line-strong)]', !phoneHeads && 'max-md:hidden')}>
                 <th scope="rowgroup" colSpan={columns} className="px-3 pb-0.5 pt-1 text-left font-normal sm:pt-1.5">
                   {/* One line on a phone (FV-35 length): the title truncates, counts and the link keep their width. */}
                   <span className="flex flex-nowrap items-center gap-x-3 gap-y-1 sm:flex-wrap">
                     <Link href={labHref.thesis(group.thesisId)} title={group.title} className="min-w-0 max-w-full overflow-hidden text-body-sm font-medium text-content-primary underline-offset-2 hover:underline">
                       <FamilyMark family={fact?.family ?? 'Other'} held={held} className="max-w-full">{group.title}</FamilyMark>
                     </Link>
-                    {fact?.stocks ? <span className="hidden rounded-[3px] sm:inline border border-[var(--line)] px-1.5 py-px font-mono text-[11px] text-content-secondary">{fact.stocks}</span> : null}
+                    {fact?.stocks ? <span className="hidden rounded-[3px] sm:inline border border-[var(--line)] px-1.5 py-px font-mono text-xs text-content-secondary">{fact.stocks}</span> : null}
                     <span className="shrink-0 whitespace-nowrap font-mono text-[12px] text-content-muted">
                       {group.runs.length} here · {kept} kept
                     </span>
@@ -127,7 +136,7 @@ export default function RunsTable({
                   </span>
                 </th>
               </tr>
-              {group.runs.map((item) => <RunRow key={item.testId} item={item} pick={pick} />)}
+              {group.runs.map((item, i) => <RunRow key={item.testId} item={item} pick={pick} folded={phoneOpen !== undefined && before[g] + i >= phoneOpen} />)}
             </tbody>
           )
         })}

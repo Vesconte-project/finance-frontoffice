@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { streamed } from './fixtures/streaming'
 
 /*
  * The Feature Lab v1 (FO-8, N-decisions §6) on the fixture server: Catalogue, Dossier and Sets,
@@ -89,3 +90,16 @@ for (const width of [390, 320]) {
     expect(await overflow(page)).toBeLessThanOrEqual(0)
   })
 }
+
+test('a feature dossier fits one screen plus one fold on a phone (FV-35)', async ({ page }) => {
+  for (const state of ['capabilities=v1', 'capabilities=rich']) {
+    await preview(page, state)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/lab/features/adv_20')
+    await streamed(page)
+    await expect(page.locator('[data-dossier-facts]')).toBeVisible()
+    const bottom = await page.evaluate(() => Math.round(document.querySelector('main > div > div')!.getBoundingClientRect().bottom + window.scrollY))
+    expect(bottom).toBeLessThan(1700)
+    expect(await overflow(page)).toBeLessThanOrEqual(0)
+  }
+})

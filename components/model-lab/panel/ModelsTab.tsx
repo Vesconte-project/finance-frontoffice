@@ -54,7 +54,7 @@ export default function ModelsTab({ panel }: { panel: PanelSummary }) {
                   <ModelNumber n={i + 1} />
                   <span className="min-w-0">
                     <span className="block text-sm font-medium text-content-primary">{m.name}</span>
-                    <span className="block font-mono text-[11px] text-content-muted">{m.how}</span>
+                    <span className="block font-mono text-xs text-content-muted">{m.how}</span>
                   </span>
                 </span>
                 <SkillRow skill={m.skill} />

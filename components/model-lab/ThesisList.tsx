@@ -71,8 +71,8 @@ export function ThesisRow({ thesis: t, href, example = false, className }: { the
         <p className="line-clamp-2 text-[15px] leading-snug text-content-primary" title={t.statement}>{t.statement}</p>
         {t.assets.length ? (
           <p className="flex flex-wrap gap-1" aria-label={`Stocks: ${t.assets.join(', ')}`}>
-            {shown.map((a) => <span key={a} aria-hidden="true" className="rounded-[3px] border border-[var(--line)] px-1.5 py-px font-mono text-[11px] text-content-secondary">{a}</span>)}
-            {more > 0 ? <span aria-hidden="true" className="px-1 py-px font-mono text-[11px] text-content-muted">+{more}</span> : null}
+            {shown.map((a) => <span key={a} aria-hidden="true" className="rounded-[3px] border border-[var(--line)] px-1.5 py-px font-mono text-xs text-content-secondary">{a}</span>)}
+            {more > 0 ? <span aria-hidden="true" className="px-1 py-px font-mono text-xs text-content-muted">+{more}</span> : null}
           </p>
         ) : null}
       </div>
@@ -194,9 +194,9 @@ function ReturnsStrip({ theses, active }: { theses: readonly ThesisSummary[]; ac
         {placed.map((p, i) => (
           <i key={drawn[i].id} data-thesis-dot={drawn[i].id} className={cn('absolute block h-[9px] w-[9px] -translate-x-1/2 rounded-full ring-2 forced-colors:bg-[CanvasText]', active === drawn[i].id ? 'z-10 scale-150 bg-[var(--accent)] ring-[var(--surface)]' : 'bg-[var(--text)] ring-[var(--surface)]')} style={{ left: `${p.x}%`, bottom: `${23 + p.row * 11}px` }} />
         ))}
-        <span aria-hidden="true" className="absolute bottom-0 -translate-x-1/2 font-mono text-[11px] text-content-muted" style={{ left: `${at(0)}%` }}>0%</span>
-        {lo < 0 && at(0) > 18 ? <span aria-hidden="true" className="absolute bottom-0 left-0 font-mono text-[11px] text-content-muted">{pct(lo)}</span> : null}
-        {hi > 0 && at(0) < 82 ? <span aria-hidden="true" className="absolute right-0 bottom-0 font-mono text-[11px] text-content-muted">{pct(hi)}</span> : null}
+        <span aria-hidden="true" className="absolute bottom-0 -translate-x-1/2 font-mono text-xs text-content-muted" style={{ left: `${at(0)}%` }}>0%</span>
+        {lo < 0 && at(0) > 18 ? <span aria-hidden="true" className="absolute bottom-0 left-0 font-mono text-xs text-content-muted">{pct(lo)}</span> : null}
+        {hi > 0 && at(0) < 82 ? <span aria-hidden="true" className="absolute right-0 bottom-0 font-mono text-xs text-content-muted">{pct(hi)}</span> : null}
       </div>
       <p aria-hidden="true" className="mt-1.5 flex items-center gap-4 text-caption text-content-muted">
         <span className="inline-flex items-center gap-1.5"><i className="block h-[9px] w-[9px] rounded-full bg-[var(--text)]" />Thesis</span>
