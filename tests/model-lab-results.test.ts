@@ -11,7 +11,7 @@ import { servedSignalBlock, signalTestId } from '../lib/model-lab/fixtures/signa
 import { asWritten, auditRan, periodDaysWhy, auditReasonWords, auditScales, decisionWords, lastSession, scaleKey, timingGroups, trackPlaces } from '../lib/model-lab/why-data'
 import { foldTable, importanceRanges } from '../lib/model-lab/fixtures/detail'
 import { guardThreshold, guardValue } from '../lib/model-lab/guards'
-import { bAhead, costBar, fallText, pointsCell, why, headlineBars, holdUpLines, luckLines, percentText, pointsBySetting, pointsText, settingGrid, stressBars, symmetricScale, tally, worstFall } from '../lib/model-lab/results-view'
+import { bAhead, costBar, fallText, pointsCell, why, headlineBars, holdUpLines, luckLines, percentText, rangeHoldsZero, pointsBySetting, pointsText, settingGrid, stressBars, symmetricScale, tally, worstFall } from '../lib/model-lab/results-view'
 import { NOT_SERVED, parseRunIndex } from '../lib/model-lab/run-index'
 import { readRepoFile } from './copy-scan'
 import { parseComparison } from '../lib/model-lab/compare'
@@ -1462,6 +1462,25 @@ test('the Checks tab rows, stress bars and luck rows read the served families', 
   // Picked forward's net_return is a percent, as _compound serves it.
   assert.equal(percentText(set.setResults!.pickedForward!.netReturn.point!), '+4.1%')
   assert.equal(stressBars(null), null)
+})
+
+test('a served row the luck rule claims is drawn under "Could it be luck?", never dropped from both blocks', () => {
+  // skill_above_base_rate with a hurdle raised by trials is a luck row: it leaves "Does it hold up?" and must show here.
+  const skill = CHECK('skill_above_base_rate', 'claim', { value: 0.05, interval_90: [0.011, 0.089], basis: 'interval', scale: 'skill_score', reason: null, hurdle: 0.02, hurdle_source: 'best_of_n_by_chance', trials: 4 })
+  const d = parseDetail(detailPayload({ stress: STRESS, check_families: { ...FAMILIES, policy: { ...FAMILIES.policy, version: 2 }, claim: FAMILY('claim', [skill]) } }))
+  assert.ok(!holdUpLines(d.checkFamilies, d.stress).some((l) => l.id === 'skill_above_base_rate'))
+  const luck = luckLines(d.checkFamilies, parse(payload({ set_results: SET_RESULTS })), d.stress)
+  assert.deepEqual(luck.map((l) => l.id), ['sharpe_above_chance', 'deflated_sharpe', 'fluke', 'other_seeds_agree', 'skill_above_base_rate', 'placebo'])
+  assert.equal(luck.find((l) => l.id === 'skill_above_base_rate')!.glyph, 'holds')
+})
+
+test('a 90% range with an end at zero is never clear of zero', () => {
+  assert.equal(rangeHoldsZero([0, 0]), true)
+  assert.equal(rangeHoldsZero([0, 2.1]), true)
+  assert.equal(rangeHoldsZero([-1.4, 0]), true)
+  assert.equal(rangeHoldsZero([-1.4, 2.1]), true)
+  assert.equal(rangeHoldsZero([0.3, 2.1]), false)
+  assert.equal(rangeHoldsZero([-2.1, -0.3]), false)
 })
 
 test('the set grid and setting dots place each served variant, and a failed one only where it fits', () => {

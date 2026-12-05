@@ -9,7 +9,7 @@ import { boardElement } from '@/lib/model-lab/board-elements'
 import { formatDay } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { reasonText, reasonWord } from '@/lib/model-lab/results'
-import { bAhead, pointsCell, pointsText, signTone, symmetricScale } from '@/lib/model-lab/results-view'
+import { bAhead, pointsCell, pointsText, rangeHoldsZero, signTone, symmetricScale } from '@/lib/model-lab/results-view'
 import { cn } from '@/lib/utils'
 import { GlyphMark, toneClass } from './marks'
 
@@ -65,7 +65,7 @@ export function BAheadHero({ difference, state, reason }: { difference: PairedDi
   const point = turned?.point ?? null
   const scale = symmetricScale([point, ...(range ?? [])], 5)
   const at = (x: number) => `${50 + (x / scale) * 50}%`
-  const crosses = range ? range[0] < 0 && range[1] > 0 : null
+  const crosses = range ? rangeHoldsZero(range) : null
   return (
     <div className="h-full" {...boardElement('compare.b-ahead')} data-b-ahead="">
       <BlockFrame title="B ahead of A" state={state} reason={reason} plan="pro" structure={{ chartHeight: 150 }} level={2} className="h-full">

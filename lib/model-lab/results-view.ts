@@ -225,7 +225,19 @@ export function luckLines(families: CheckFamilies | null | undefined, results: P
   const placeboLine: CheckLine = placebo && placebo.checks.length
     ? { id: 'placebo', name: 'Placebo', glyph: placebo.counts.holds === placebo.counts.checks ? 'holds' : placebo.counts.doesNotHold ? 'does_not_hold' : 'unclear', value: `${placebo.counts.holds} of ${placebo.counts.checks}`, missing: null }
     : notRun('placebo', 'Placebo')
-  return [row('sharpe_above_chance'), row('deflated_sharpe'), flukeLine, row('other_seeds_agree'), placeboLine]
+  // Any other served row the luck rule claims (a prediction check whose hurdle rose with trials, say) is drawn here too:
+  // "Does it hold up?" leaves it out, so it must not vanish from both.
+  const named: readonly FamilyCheckId[] = ['sharpe_above_chance', 'deflated_sharpe', 'other_seeds_agree']
+  const extra = [...(families?.claim.checks ?? []), ...(families?.stress.checks ?? [])].filter((c) => isLuckRow(c) && !named.includes(c.id)).map((c) => line(c, stress))
+  return [row('sharpe_above_chance'), row('deflated_sharpe'), flukeLine, row('other_seeds_agree'), ...extra, placeboLine]
+}
+
+/**
+ * Whether a served 90% range leaves room for no difference: an end at zero counts, so [0, 0] (two identical
+ * series) or [0, 2.1] is never "clear of zero".
+ */
+export function rangeHoldsZero(range: readonly [number, number]): boolean {
+  return range[0] <= 0 && range[1] >= 0
 }
 
 /* ---------- under stress ---------- */
