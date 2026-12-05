@@ -13,8 +13,6 @@ import {
   UNIVERSE_OPTIONS,
   WHO_OPTIONS,
   doesNeedsBenchmark,
-  horizonText,
-  horizonsText,
   optionText,
   percentText,
   type Option,
@@ -53,7 +51,7 @@ type TrackConfig = Readonly<{
 }>
 
 const TRACKS: Readonly<Record<TrackSlot, TrackConfig>> = {
-  horizons: { spec: HORIZON_TRACK, title: 'Over how long', unit: 'days', format: horizonText, tick: (v) => `${v}d` },
+  horizons: { spec: HORIZON_TRACK, title: 'Trading days ahead', unit: 'days', format: (v) => tradingDaysText([v]), tick: (v) => `${v}d` },
   gains: { spec: GAIN_TRACK, title: 'Target gain', unit: '%', format: (v) => percentText(v, '+'), tick: (v) => percentText(v, '+') },
   losses: { spec: LOSS_TRACK, title: 'Stop-loss', unit: '%', format: (v) => percentText(v, '−'), tick: (v) => percentText(v, '−') },
 }
@@ -81,19 +79,33 @@ function Token({ slot, open, panelId, onToggle, children, compared = false }: To
       aria-controls={expanded ? panelId : undefined}
       onClick={() => onToggle(slot)}
       data-param-compared={compared ? '' : undefined}
-      className={cn(
-        'mx-0.5 inline cursor-pointer rounded-sm border-b-2 px-1 py-0.5 text-left text-[var(--accent)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]',
-        expanded ? 'border-[var(--accent)] bg-[var(--surface-soft)]' : 'border-[color-mix(in_srgb,var(--accent)_45%,transparent)]'
-      )}
+      data-sentence-slot={slot}
+      className={phraseClass(expanded || compared)}
     >
       {children}
     </button>
   )
 }
 
-function valuesText(values: readonly number[], sign: '+' | '−'): string {
-  return values.map((v) => percentText(v, sign)).join(', ')
+/** The board's phrase (Composer0 d): ink text on an underline; the accent underline marks the phrase open or compared. */
+function phraseClass(strong: boolean): string {
+  return cn(
+    'inline cursor-pointer rounded-sm border-b-2 px-0.5 text-left text-content-primary hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]',
+    strong ? 'border-[var(--accent)]' : 'border-[color-mix(in_srgb,var(--accent)_45%,transparent)]'
+  )
 }
+
+/** A phrase another step owns (the model, the features, buy at, costs): it opens that step. */
+function StepPhrase({ phrase, compared = false, slot }: { phrase: SentencePhrase; compared?: boolean; slot: string }) {
+  return (
+    <button type="button" onClick={phrase.onOpen} className={phraseClass(compared)} data-sentence-slot={slot} data-phrase-compared={compared ? '' : undefined}>
+      {phrase.text}
+    </button>
+  )
+}
+
+/** A phrase of the sentence read from a step, and what opening it does (that step). */
+export type SentencePhrase = Readonly<{ text: string; onOpen: () => void }>
 
 /** A list blank's option as the capabilities serve it: hidden when not served, or its tag (not selectable unless available). */
 export type SentenceOptionTag = (slot: 'who' | 'does' | 'benchmark' | 'condition', key: string) => Availability | 'hidden' | null
@@ -105,10 +117,12 @@ type SentenceBuilderProps = {
   universe?: Readonly<{ text: string; onOpen: () => void }>
   /** The served availability of each option of a list blank. */
   optionTag?: SentenceOptionTag
+  /** The second sentence's phrases, each owned by a step (Composer0: the phrase rewrites as you choose). */
+  phrases?: Readonly<{ model: SentencePhrase; features: SentencePhrase; buyAt: SentencePhrase; costs: SentencePhrase; compared?: Readonly<{ model?: boolean; buyAt?: boolean; costs?: boolean }> }>
 }
 
 /** The thesis as one sentence: every underlined phrase opens a short list or a value line. */
-export default function SentenceBuilder({ sentence, onChange, universe, optionTag }: SentenceBuilderProps) {
+export default function SentenceBuilder({ sentence, onChange, universe, optionTag, phrases }: SentenceBuilderProps) {
   const setSentence = (update: (current: ThesisSentence) => ThesisSentence) => onChange(update(sentence))
   const [open, setOpen] = useState<Slot | null>(null)
   const [several, setSeveral] = useState<Readonly<Record<TrackSlot, boolean>>>({
@@ -145,66 +159,59 @@ export default function SentenceBuilder({ sentence, onChange, universe, optionTa
 
   return (
     <div className="space-y-4">
-        <div>
-          <p className="sentence font-[var(--font-display)] text-[1.25rem] leading-[1.9] text-content-primary sm:text-[1.6rem] sm:leading-[2.1]">
-            I think{' '}
-            <Token slot="who" open={open} panelId={panelId} onToggle={toggle}>
-              {optionText(WHO_OPTIONS, sentence.who)}
-            </Token>{' '}
-            among{' '}
-            {universe ? (
-              <Token slot="universe" open={null} panelId={panelId} onToggle={() => { setOpen(null); universe.onOpen() }}>
-                {universe.text}
-              </Token>
-            ) : (
-              <Token slot="universe" open={open} panelId={panelId} onToggle={toggle}>
-                {optionText(UNIVERSE_OPTIONS, sentence.universe)}
-              </Token>
-            )}{' '}
-            will{' '}
-            {barrier ? (
-              <>
-                <Token slot="does" open={open} panelId={panelId} onToggle={toggle}>
-                  reach a gain of
-                </Token>{' '}
-                <Token slot="gains" open={open} panelId={panelId} onToggle={toggle} compared={sentence.gains.length > 1}>
-                  {valuesText(sentence.gains, '+')}
-                </Token>{' '}
-                before a loss of{' '}
-                <Token slot="losses" open={open} panelId={panelId} onToggle={toggle} compared={sentence.losses.length > 1}>
-                  {valuesText(sentence.losses, '−')}
-                </Token>
-              </>
-            ) : (
-              <>
-                <Token slot="does" open={open} panelId={panelId} onToggle={toggle}>
-                  {optionText(DOES_OPTIONS, sentence.does)}
-                </Token>
-                {needsBenchmark ? (
-                  <>
-                    {' '}
-                    <Token slot="benchmark" open={open} panelId={panelId} onToggle={toggle}>
-                      {optionText(BENCHMARK_OPTIONS, sentence.benchmark)}
-                    </Token>
-                  </>
-                ) : null}
-              </>
-            )}{' '}
-            <Token slot="condition" open={open} panelId={panelId} onToggle={toggle}>
-              {optionText(CONDITION_OPTIONS, sentence.condition)}
-            </Token>{' '}
-            over{' '}
-            <Token slot="horizons" open={open} panelId={panelId} onToggle={toggle} compared={sentence.horizons.length > 1}>
-              {horizonsText(sentence.horizons)}
+        <p className="sentence font-[var(--font-display)] text-[1.15rem] leading-[1.75] text-content-primary sm:text-[1.6rem] sm:leading-[1.65]">
+          Will{' '}
+          {universe ? (
+            <Token slot="universe" open={null} panelId={panelId} onToggle={() => { setOpen(null); universe.onOpen() }}>
+              {universe.text}
             </Token>
-            .
-          </p>
-          <p className="mt-2 text-body-sm text-content-muted">
-            {listOpen === null && trackOpen === null
-              ? 'Select an underlined phrase to change it.'
-              : 'Pick a value, or select the phrase again to close.'}
-          </p>
-        </div>
+          ) : (
+            <Token slot="universe" open={open} panelId={panelId} onToggle={toggle}>
+              {optionText(UNIVERSE_OPTIONS, sentence.universe)}
+            </Token>
+          )}{' '}
+          {barrier ? (
+            <>
+              <Token slot="does" open={open} panelId={panelId} onToggle={toggle}>
+                gain
+              </Token>{' '}
+              <Token slot="gains" open={open} panelId={panelId} onToggle={toggle} compared={sentence.gains.length > 1}>
+                {orText(sentence.gains.map((v) => `${v}%`))}
+              </Token>{' '}
+              before losing{' '}
+              <Token slot="losses" open={open} panelId={panelId} onToggle={toggle} compared={sentence.losses.length > 1}>
+                {orText(sentence.losses.map((v) => `${v}%`))}
+              </Token>
+            </>
+          ) : (
+            <>
+              <Token slot="does" open={open} panelId={panelId} onToggle={toggle}>
+                {DOES_VERB[sentence.does] ?? optionText(DOES_OPTIONS, sentence.does)}
+              </Token>
+              {needsBenchmark ? (
+                <>
+                  {' '}
+                  <Token slot="benchmark" open={open} panelId={panelId} onToggle={toggle}>
+                    {benchmarkWord(sentence.benchmark)}
+                  </Token>
+                </>
+              ) : null}
+            </>
+          )}{' '}
+          over{' '}
+          <Token slot="horizons" open={open} panelId={panelId} onToggle={toggle} compared={sentence.horizons.length > 1}>
+            {tradingDaysText(sentence.horizons)}
+          </Token>
+          ?
+          {phrases ? (
+            <>
+              {' '}A <StepPhrase slot="model" phrase={phrases.model} compared={phrases.compared?.model} /> model reads{' '}
+              <StepPhrase slot="features" phrase={phrases.features} /> features, buys at{' '}
+              <StepPhrase slot="conf" phrase={phrases.buyAt} compared={phrases.compared?.buyAt} /> and pays{' '}
+              <StepPhrase slot="costs" phrase={phrases.costs} compared={phrases.compared?.costs} />.
+            </>
+          ) : null}
+        </p>
 
         {listOpen !== null ? (
           <div id={panelId} role="group" aria-label={LIST_TITLES[listOpen]} className="rounded-md border border-[var(--line)] bg-[var(--surface-soft)] p-4">
@@ -271,4 +278,26 @@ export default function SentenceBuilder({ sentence, onChange, universe, optionTa
         ) : null}
     </div>
   )
+}
+
+/** The verb of the question (Composer1): "Will my 8 stocks beat SPY…?" */
+const DOES_VERB: Readonly<Partial<Record<string, string>>> = { outperform: 'beat', rise: 'go up', 'fall-less': 'fall less than' }
+
+/** The benchmark as its ticker where it has one (`BENCHMARK_OPTIONS` hints name them). */
+export function benchmarkWord(key: string): string {
+  const hint = BENCHMARK_OPTIONS.find((o) => o.key === key)?.hint ?? ''
+  const ticker = /\(([A-Z]{2,5})\)/.exec(hint)?.[1]
+  if (ticker) return ticker
+  return key === 'peers' ? 'my other stocks' : key === 'cash' ? 'cash' : optionText(BENCHMARK_OPTIONS, key as never)
+}
+
+/** "10 or 20". */
+export function orText(parts: readonly string[]): string {
+  if (parts.length <= 1) return parts[0] ?? ''
+  return `${parts.slice(0, -1).join(', ')} or ${parts[parts.length - 1]}`
+}
+
+/** "10 trading days", "10 or 20 trading days". */
+export function tradingDaysText(days: readonly number[]): string {
+  return `${orText(days.map(String))} trading ${days.length === 1 && days[0] === 1 ? 'day' : 'days'}`
 }

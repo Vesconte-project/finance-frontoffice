@@ -292,7 +292,7 @@ async function startRun(page: Page) {
     await search.fill(symbol)
     await page.getByRole('list', { name: 'Suggestions' }).getByRole('button').first().click()
   }
-  const run = page.getByRole('button', { name: /^Start run/ })
+  const run = page.getByRole('button', { name: 'Run test', exact: true })
   await expect(run).toBeEnabled({ timeout: 45_000 })
   await run.click()
   await expect(page).toHaveURL(/\/lab\/runs\//)

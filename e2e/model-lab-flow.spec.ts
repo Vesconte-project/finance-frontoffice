@@ -52,7 +52,7 @@ test('a first test goes from the composer to the run and on to its results and i
   // The composer is a stepper (FO-3): the stocks are chosen on their own step.
   await page.goto('/lab/new?step=stocks')
 
-  const run = page.getByRole('button', { name: /^Start run/ })
+  const run = page.getByRole('button', { name: 'Run test', exact: true })
   await expect(run).toBeDisabled()
   await expect(page.getByRole('heading', { name: 'No stocks chosen yet' })).toBeVisible()
 
@@ -83,7 +83,7 @@ test('a failed run says what happened and that the cost came back', async ({ pag
     await search.fill(symbol)
     await page.getByRole('list', { name: 'Suggestions' }).getByRole('button').first().click()
   }
-  const run = page.getByRole('button', { name: /^Start run/ })
+  const run = page.getByRole('button', { name: 'Run test', exact: true })
   await expect(run).toBeEnabled({ timeout: 10_000 })
   await run.click()
   await expect(page.getByRole('heading', { name: 'Run stopped', exact: true })).toBeVisible({ timeout: 60_000 })
@@ -95,11 +95,11 @@ test('a set of variants shows a grid and draws pinned cells', async ({ page }) =
   // By name: the list's order follows how long ago each thesis was run, which moves with the clock.
   await page.getByRole('region', { name: 'Theses', exact: true }).getByRole('link', { name: /Recent strong performers among my quality stocks/ }).first().click()
   await page.getByRole('link', { name: 'Test again' }).first().click()
-  await page.getByRole('button', { name: 'two weeks' }).click()
+  await page.getByRole('button', { name: '10 trading days' }).click()
   await page.getByLabel('Compare several values').check()
-  await page.getByRole('button', { name: 'a week', exact: true }).click()
-  await page.getByRole('button', { name: 'a month', exact: true }).click()
-  await expect(page.getByRole('complementary', { name: 'Your run' })).toContainText('3 variants')
+  await page.getByRole('button', { name: '5 trading days', exact: true }).click()
+  await page.getByRole('button', { name: '20 trading days', exact: true }).click()
+  await expect(page.getByRole('complementary', { name: 'This run' })).toContainText('3 variants')
 })
 
 // The served reasons, as the set view said them: cash has no points ahead; unconfirmed benchmark days are not known.

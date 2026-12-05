@@ -1,26 +1,12 @@
 import MissingValue from '@/components/ui/MissingValue'
-import SegmentedControl from '@/components/ui/SegmentedControl'
-import { Section, Tag } from '@/components/model-lab/ui'
-import type { CheckPolicy, Quote, Rigor } from '@/lib/model-lab/contract'
-import {
-  CHECK_WORDS,
-  CLAIM_CHECKS,
-  GUARD_IDS,
-  HOLDOUT_HISTORY_YEARS,
-  HOLDOUT_MONTHS,
-  HOLDOUT_OFFERED,
-  PLACEBO_OFFERED,
-  RIGORS,
-  RIGOR_WORDS,
-  STRESS_CHECKS,
-  checksLine,
-  guardQuestion,
-  holdoutLine,
-  policyStamp,
-  stressFor,
-  thresholdText,
-} from '@/lib/model-lab/check-policy'
+import { BeingBuiltCell } from '@/components/ui/BeingBuilt'
+import AvailTag from '@/components/model-lab/frame/AvailTag'
+import type { Availability } from '@/lib/model-lab/availability'
+import type { CheckPolicy, PolicyCheckId, Quote, Rigor } from '@/lib/model-lab/contract'
+import { CLAIM_CHECKS, PLACEBO_OFFERED, RIGORS, RIGOR_WORDS, STRESS_CHECKS, stressFor, thresholdText } from '@/lib/model-lab/check-policy'
+import { BOARD_CLAIM_ROWS, BOARD_STRESS_ROWS, CHECK_BOARD_WORDS } from '@/lib/model-lab/composer-board'
 import { amountFigure } from '@/lib/model-lab/composer-view'
+import { planName } from '@/lib/model-lab/frame'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { cn } from '@/lib/utils'
 import styles from './checks.module.css'
@@ -33,144 +19,140 @@ type Props = {
   onRigor: (rigor: Rigor) => void
   /** The current level's criteria, from its quote; null until priced or when the quote has none. */
   policy: CheckPolicy | null
-  /** Null when no price is asked for (Free, no stocks yet): the price rows are left out. */
+  /** Null when no price is asked for (Free, no stocks yet): the cards show no price. */
   levels: LevelQuotes | null
-  holdout: number | null
-  onHoldout: (months: number | null) => void
-  quote: Quote | null
+  /** The served availability of each level (the `rigor` setting's options). */
+  levelTag: (rigor: Rigor) => Availability | null
+  /** The rows whose results the viewer's plan does not show (served `locked_plan`), with the plan that shows them; null when none. */
+  locked?: LockedRows | null
+}
+
+export type LockedRows = Readonly<{ rows: ReadonlySet<string>; plan: string | null; reason: string | null }>
+
+const LEVEL_SUB: Readonly<Record<Rigor, (stress: number) => string>> = {
+  quick: () => 'Claims only',
+  standard: (n) => `Adds ${n} stress tests`,
+  thorough: () => 'Adds shuffled answers',
 }
 
 /**
- * "Checks" (plan F2.3; ia-and-checks.md §3): one row per family. Guards are always
- * on; the claim is always judged; stress is the one choice, by level, with what each
- * level adds and its served price. Thresholds are the quote's `check_policy`, as
- * numbers with their scale. No states here: nothing has run yet.
+ * Composer7 "Check depth" and its matrix: three level cards (what each adds, its served price
+ * and tag), then which checks each level runs, claims first, in the board's words. Thresholds
+ * are the quote's `check_policy`; they stay in each row's description. A board check the
+ * quote's policy does not price is Being built in its row. Nothing has run yet: no verdicts.
  */
-export default function ChecksSection({ rigor, onRigor, policy, levels, holdout, onHoldout, quote }: Props) {
+export default function ChecksSection({ rigor, onRigor, policy, levels, levelTag, locked = null }: Props) {
+  const claims = policy?.claimChecks ?? CLAIM_CHECKS
+  const priced = (id: string): id is PolicyCheckId => (claims as readonly string[]).includes(id) || (STRESS_CHECKS as readonly string[]).includes(id)
   return (
-    <Section title="Checks" aside={policy ? <span className="font-mono tabular-nums" data-check-policy={policy.sha256}>{policyStamp(policy)}</span> : 'Fixed when priced'}>
-      <div className={styles.families}>
-        <Family name="Guards" status="Always on" id="guards">
-          <ul className={styles.guards} aria-label="Guards">
-            {GUARD_IDS.map((id) => (
-              <li key={id}><Tag>{guardQuestion(id)}</Tag></li>
+    <section aria-labelledby="check-depth" className="space-y-3" data-checks="" data-check-policy={policy?.sha256}>
+      <h3 id="check-depth" className="text-card-title text-content-primary">Check depth</h3>
+      <div role="radiogroup" aria-label="Check depth" className="grid grid-cols-3 gap-2" data-check-levels="">
+        {RIGORS.map((level) => {
+          const chosen = level === rigor
+          const tag = levelTag(level)
+          const off = tag !== null && !tag.selectable
+          const quote = levels?.[level]
+          return (
+            <button
+              key={level}
+              type="button"
+              role="radio"
+              aria-checked={chosen}
+              disabled={off && !chosen}
+              onClick={() => onRigor(level)}
+              data-level={level}
+              className={cn(
+                'flex min-h-11 flex-col items-start gap-1 rounded-md border px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] sm:px-4 sm:py-3',
+                chosen ? 'border-[var(--accent)] bg-[var(--surface-soft)]' : 'border-[var(--line)] bg-[var(--surface)] hover:border-[var(--line-strong)]',
+                off && 'cursor-not-allowed border-dashed'
+              )}
+            >
+              <span className="flex items-center gap-2 text-sm font-medium text-content-primary">
+                <span aria-hidden="true" className={cn('inline-block h-3.5 w-3.5 shrink-0 rounded-full border', chosen ? 'border-[var(--accent)] bg-[radial-gradient(var(--accent)_45%,transparent_50%)]' : 'border-[var(--line-strong)]')} />
+                {RIGOR_WORDS[level].label}
+              </span>
+              <span className="text-caption text-content-muted">{LEVEL_SUB[level](stressFor(level, policy).length)}</span>
+              {levels ? (
+                <span className="font-mono text-sm tabular-nums text-content-primary" data-level-price="">
+                  {quote === null || quote === undefined ? (
+                    <span className={styles.pending} aria-label="Pricing" role="img" />
+                  ) : quote === 'failed' ? (
+                    <MissingValue reason={MISSING_REASON.notKnown} subject={`${RIGOR_WORDS[level].label} price`} />
+                  ) : (
+                    <>
+                      {quote.total === 0 ? 'Free' : amountFigure(quote.total)}
+                      {quote.total === 0 ? null : <span className="ml-1 font-sans text-caption text-content-muted">{quote.unit.many}</span>}
+                    </>
+                  )}
+                </span>
+              ) : null}
+              {tag ? <span className="mt-auto pt-1"><AvailTag tag={tag.tag} reason={tag.reason} /></span> : null}
+            </button>
+          )
+        })}
+      </div>
+
+      <table className={styles.matrix} data-stress-matrix="">
+        <caption className="sr-only">Which checks each level runs</caption>
+        <thead>
+          <tr>
+            <th scope="col">Check</th>
+            {RIGORS.map((level) => (
+              <th key={level} scope="col" data-chosen={level === rigor ? '' : undefined}>{RIGOR_WORDS[level].label}</th>
             ))}
-          </ul>
-        </Family>
-
-        <Family name="Claim" status="Always judged" id="claim">
-          <dl className={styles.criteria} aria-label="Claim checks">
-            {(policy?.claimChecks ?? CLAIM_CHECKS).map((id) => (
-              <div key={id} className={styles.criterion} data-check={id}>
-                <dt>{CHECK_WORDS[id].question}</dt>
-                <dd className={styles.threshold}>{thresholdText(id, policy) ?? <MissingValue reason={MISSING_REASON.notKnown} subject="Threshold" />}</dd>
-                {CHECK_WORDS[id].note ? <dd className={styles.note}>{CHECK_WORDS[id].note}</dd> : null}
-              </div>
-            ))}
-          </dl>
-        </Family>
-
-        <Family name="Stress" status={`${stressFor(rigor, policy).length} of ${STRESS_CHECKS.length}`} id="stress">
-          <div className="space-y-3">
-            <SegmentedControl options={RIGORS} optionDetails={RIGOR_WORDS} value={rigor} onChange={onRigor} ariaLabel="Stress checks" fill />
-            <StressMatrix rigor={rigor} policy={policy} levels={levels} />
-          </div>
-        </Family>
-
-        <Family name="Placebo" status={PLACEBO_OFFERED ? (rigor === 'thorough' ? 'On' : 'Thorough only') : 'Not available yet'} id="placebo" unavailable={!PLACEBO_OFFERED}>
-          <p className={styles.slot}>Shuffled labels, label shift, input delay</p>
-        </Family>
-
-        <Family name="Hold-out" status={HOLDOUT_OFFERED ? (holdout ? `${holdout} months` : 'Off') : 'Not available yet'} id="holdout" unavailable={!HOLDOUT_OFFERED}>
-          {HOLDOUT_OFFERED ? (
-            <HoldoutChoice months={holdout} onChange={onHoldout} quote={quote} />
-          ) : (
-            <p className={styles.slot} data-holdout-slot="">
-              {HOLDOUT_MONTHS[0]} to {HOLDOUT_MONTHS[HOLDOUT_MONTHS.length - 1]} months kept apart, opened once · {HOLDOUT_HISTORY_YEARS} years of history
-            </p>
+          </tr>
+        </thead>
+        <tbody>
+          <GroupRow label="Claims" />
+          {BOARD_CLAIM_ROWS.map((id) =>
+            priced(id) ? <CheckRow key={id} id={id} rigor={rigor} policy={policy} runs={() => true} locked={locked?.rows.has(id) ?? false} /> : <PendingRow key={id} id={id} />
           )}
-        </Family>
-      </div>
-    </Section>
-  )
-}
-
-function Family({ name, status, id, unavailable = false, children }: { name: string; status: string; id: string; unavailable?: boolean; children: React.ReactNode }) {
-  return (
-    <section className={styles.family} data-check-family={id} data-unavailable={unavailable ? '' : undefined} aria-labelledby={`checks-${id}`}>
-      <div className={styles.familyHead}>
-        <h3 id={`checks-${id}`} className="text-label-sm font-medium text-content-primary">{name}</h3>
-        <span className="text-caption text-content-muted">{status}</span>
-      </div>
-      <div className="min-w-0">{children}</div>
+          <GroupRow label="Stress tests" />
+          {BOARD_STRESS_ROWS.map((id) =>
+            priced(id) ? <CheckRow key={id} id={id} rigor={rigor} policy={policy} runs={(level) => stressFor(level, policy).includes(id as never)} locked={locked?.rows.has(id) ?? false} /> : <PendingRow key={id} id={id} />
+          )}
+          {PLACEBO_OFFERED ? <CheckRow id="placebo" rigor={rigor} policy={policy} runs={(level) => level === 'thorough'} locked={locked?.rows.has('placebo') ?? false} /> : <PendingRow id="placebo" />}
+        </tbody>
+      </table>
+      <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-content-muted" data-check-legend="">
+        <span className="flex items-center gap-1.5"><span aria-hidden="true" className={styles.mark} data-runs="" />Runs</span>
+        <span className="flex items-center gap-1.5"><span aria-hidden="true" className={styles.mark} />Not run</span>
+        <span>Shuffled answers: one variant only</span>
+        {/* Composer7: served `locked_plan` rows still run; their results show on that plan only. */}
+        {locked ? (
+          <span className="flex flex-wrap items-center gap-1.5" data-check-locked="">
+            <span aria-hidden="true" className={styles.mark} data-runs="" data-locked="" />
+            <AvailTag tag="Locked · plan" reason={locked.reason} />
+            <span>{`Statistics results show on ${lockedPlan(locked.plan)} only.`}</span>
+          </span>
+        ) : null}
+      </p>
     </section>
   )
 }
 
-/** Which stress checks each level runs (ink disc) and the served price of each level. */
-function StressMatrix({ rigor, policy, levels }: { rigor: Rigor; policy: CheckPolicy | null; levels: LevelQuotes | null }) {
+function GroupRow({ label }: { label: string }) {
   return (
-    <table className={styles.matrix} data-stress-matrix="">
-      <caption className="sr-only">Stress checks by level</caption>
-      <thead>
-        <tr>
-          <th scope="col"><span className="sr-only">Check</span></th>
-          {RIGORS.map((level) => (
-            <th key={level} scope="col" data-chosen={level === rigor ? '' : undefined}>{RIGOR_WORDS[level].label}</th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {STRESS_CHECKS.map((id) => (
-          <tr key={id} data-check={id}>
-            <th scope="row">
-              <span className={styles.question}>{CHECK_WORDS[id].question}</span>
-              <span className={styles.threshold}>{thresholdText(id, policy) ?? thresholdText(id, null)}</span>
-              {CHECK_WORDS[id].note ? <span className={styles.note}>{CHECK_WORDS[id].note}</span> : null}
-            </th>
-            {RIGORS.map((level) => {
-              const runs = stressFor(level, policy).includes(id)
-              return (
-                <td key={level} data-chosen={level === rigor ? '' : undefined}>
-                  <span role="img" aria-label={runs ? 'Runs' : 'Not run'} className={styles.mark} data-runs={runs ? '' : undefined} />
-                </td>
-              )
-            })}
-          </tr>
-        ))}
-      </tbody>
-      {levels ? (
-        <tfoot>
-          <PriceRow label="Checks" rigor={rigor} levels={levels} pick={(q) => checksLine(q)?.amount ?? null} />
-          <PriceRow label="Run total" rigor={rigor} levels={levels} pick={(q) => q.total} />
-        </tfoot>
-      ) : null}
-    </table>
+    <tr data-check-group={label}>
+      <th scope="colgroup" colSpan={4} className="!pt-3 font-mono text-caption uppercase tracking-wide text-content-muted">{label}</th>
+    </tr>
   )
 }
 
-function PriceRow({ label, rigor, levels, pick }: { label: string; rigor: Rigor; levels: LevelQuotes; pick: (quote: Quote) => number | null }) {
-  const unit = RIGORS.map((level) => levels[level]).find((q): q is Quote => q !== null && q !== 'failed')?.unit
+function CheckRow({ id, rigor, policy, runs, locked = false }: { id: string; rigor: Rigor; policy: CheckPolicy | null; runs: (level: Rigor) => boolean; locked?: boolean }) {
+  const threshold = id === 'placebo' ? null : thresholdText(id as PolicyCheckId, policy) ?? thresholdText(id as PolicyCheckId, null)
   return (
-    <tr data-price-row={label}>
-      <th scope="row">
-        <span className={styles.question}>{label}</span>
-        {unit ? <span className={styles.note}>{unit.many}</span> : null}
+    <tr data-check={id} data-check-locked-row={locked ? '' : undefined}>
+      <th scope="row" title={threshold ?? undefined}>
+        <span className={styles.question}>{CHECK_BOARD_WORDS[id]}</span>
+        {threshold ? <span className="sr-only" data-threshold="">{`, passes at ${threshold}`}</span> : null}
       </th>
       {RIGORS.map((level) => {
-        const q = levels[level]
-        const amount = q && q !== 'failed' ? pick(q) : null
+        const on = runs(level)
         return (
-          <td key={level} data-chosen={level === rigor ? '' : undefined} className={styles.figure}>
-            {q === null ? (
-              <span className={styles.pending} aria-label="Pricing" role="img" />
-            ) : amount === null ? (
-              <MissingValue reason={MISSING_REASON.notKnown} subject={`${label}, ${RIGOR_WORDS[level].label}`} />
-            ) : amount === 0 ? (
-              'Free'
-            ) : (
-              amountFigure(amount)
-            )}
+          <td key={level} data-chosen={level === rigor ? '' : undefined}>
+            <span role="img" aria-label={on ? (locked ? 'Runs; results locked to plan' : 'Runs') : 'Not run'} className={styles.mark} data-runs={on ? '' : undefined} data-locked={on && locked ? '' : undefined} />
           </td>
         )
       })}
@@ -178,33 +160,18 @@ function PriceRow({ label, rigor, levels, pick }: { label: string; rigor: Rigor;
   )
 }
 
-/** Opt-in hold-out (B3.1): months kept apart and the quote's sealed-pass line. Shown only once the platform takes it. */
-function HoldoutChoice({ months, onChange, quote }: { months: number | null; onChange: (months: number | null) => void; quote: Quote | null }) {
-  const line = holdoutLine(quote)
+/** A board check the quote's policy does not price yet: its row stays, Being built across the levels. */
+function PendingRow({ id }: { id: string }) {
   return (
-    <div className="space-y-2">
-      <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-content-primary">
-        <input
-          type="checkbox"
-          checked={months !== null}
-          onChange={(event) => onChange(event.target.checked ? HOLDOUT_MONTHS[0] : null)}
-          className="h-4 w-4 cursor-pointer accent-[var(--accent)]"
-        />
-        Keep a hold-out
-      </label>
-      {months !== null ? (
-        <>
-          <SegmentedControl
-            options={HOLDOUT_MONTHS.map(String) as unknown as readonly ('12' | '24' | '36')[]}
-            value={String(months) as '12' | '24' | '36'}
-            onChange={(value) => onChange(Number(value))}
-            ariaLabel="Months kept apart"
-          />
-          <p className={cn(styles.slot, 'font-mono tabular-nums')}>
-            {HOLDOUT_HISTORY_YEARS} years of history{line ? ` · sealed pass ${line.amount === 0 ? 'free' : amountFigure(line.amount)}` : ''}
-          </p>
-        </>
-      ) : null}
-    </div>
+    <tr data-check={id} data-check-pending="">
+      <th scope="row"><span className={cn(styles.question, 'text-content-muted')}>{CHECK_BOARD_WORDS[id]}</span></th>
+      <td colSpan={3}><BeingBuiltCell subject={CHECK_BOARD_WORDS[id]} height={20} /></td>
+    </tr>
   )
+}
+
+/** "the internal plan" from the served block plan; "a higher plan" when it is not known. */
+function lockedPlan(plan: string | null): string {
+  const name = planName(plan)
+  return name ? `the ${name.toLowerCase()}` : 'a higher plan'
 }

@@ -154,7 +154,8 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
           {/* The kept variant is a model (B5.1): its card is where the owner proposes it. */}
           {standing ? <Link href={labHref.model(`${standing.testId}-${standing.variantId}`)} className={buttonClass({ variant: 'secondary', size: 'sm' })} data-thesis-model="">Model card</Link> : null}
           <Link href={labHref.newRun(id, { edit: true })} className={buttonClass({ variant: 'secondary', size: 'sm' })}>Edit thesis</Link>
-          <Link href={labHref.newRun(id)} className={buttonClass({ size: 'sm' })}>Test again</Link>
+          {/* BE-41: Test again reuses every setting of the latest run and trains again (FV-37). */}
+          <Link href={latest ? labHref.testAgain(latest.id) : labHref.newRun(id)} className={buttonClass({ size: 'sm' })}>Test again</Link>
         </div>
       </header>
 

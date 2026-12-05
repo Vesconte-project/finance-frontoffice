@@ -69,7 +69,7 @@ export type BoardElement = Readonly<{
   at: Readonly<Record<BoardViewport, BoardSize | BoardAbsence>>
 }>
 
-export const BOARD_PAGES = ['home', 'run', 'checks', 'variants', 'compare', 'runs', 'models', 'panel-build', 'panel-today', 'ratings', 'catalogue', 'dossier', 'featuresets'] as const
+export const BOARD_PAGES = ['home', 'run', 'checks', 'variants', 'compare', 'runs', 'models', 'panel-build', 'panel-today', 'ratings', 'catalogue', 'dossier', 'featuresets', 'composer-job', 'composer-stocks', 'composer-target', 'composer-features', 'composer-model', 'composer-rules', 'composer-review'] as const
 export type BoardPage = (typeof BOARD_PAGES)[number]
 
 /** Feature Lab boards are drawn at 1440 only: the narrower widths keep each element, full width, at the size it takes there. */
@@ -77,6 +77,11 @@ const FULL = (height: number) => ({ desktop: { width: 1312, height }, tablet: { 
 
 /** FV-35 (one screen plus one fold): on a phone the lens opens from one line, the composer's fold (components/model-lab/PhoneFold.tsx). */
 const lensOnAPhone = (board: string) => `${board}: no phone board; on a phone the lens opens from one line`
+
+/** Composer boards: "Prices to Nov 11, 2026" beside the title. No price date is served. */
+function PRICES_TO(page: BoardPage, board: string): BoardElement {
+  return { id: `${page}.prices-to`, name: 'Prices to', board, at: { desktop: { width: 180, height: 32 }, tablet: { width: 180, height: 32 }, phone: { width: 180, height: 32 } } }
+}
 
 const NOT_ON_HOME_PHONE = 'HomePhone: one column of theses, recent runs and kept models, without it'
 const NOT_ON_RUNS_PHONE = 'Runs: no phone board; a phone keeps date, run, value, kept and Open (FV-35 length)'
@@ -186,6 +191,117 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
     {
       id: 'home.start-by-job', name: 'Start by job', board: '1.1 · Lab home',
       at: { desktop: { width: 1100, height: 150 }, tablet: { width: 700, height: 150 }, phone: { absent: NOT_ON_HOME_PHONE } },
+    },
+  ],
+  // Composer boards (round 3, Composer1..7): one page per step, at its `?step=` address. The step
+  // body is 910 px wide at 1440, 714 at 820 and 324 at 390 (the frame's container and rail).
+  'composer-job': [
+    PRICES_TO('composer-job', 'Composer1 · Job'),
+    {
+      id: 'composer-job.job-decides', name: 'What the job decides', board: 'Composer1 · Job',
+      at: { desktop: { width: 910, height: 300 }, tablet: { width: 714, height: 300 }, phone: { width: 324, height: 300 } },
+    },
+    {
+      id: 'composer-job.ideas', name: 'From a thesis', board: 'Composer1 · Job',
+      at: { desktop: { width: 910, height: 36 }, tablet: { width: 714, height: 36 }, phone: { width: 324, height: 36 } },
+    },
+  ],
+  'composer-stocks': [
+    PRICES_TO('composer-stocks', 'Composer2 · Stocks'),
+    {
+      // Composer2 draws it beside "Stored with the run" at desktop width.
+      id: 'composer-stocks.prices-on-file', name: 'Prices on file', board: 'Composer2 · Stocks',
+      at: { desktop: { width: 474, height: 190 }, tablet: { width: 714, height: 190 }, phone: { width: 324, height: 190 } },
+    },
+    {
+      id: 'composer-stocks.stored-with-run', name: 'Stored with the run', board: 'Composer2 · Stocks',
+      at: { desktop: { width: 412, height: 110 }, tablet: { width: 714, height: 110 }, phone: { width: 324, height: 110 } },
+    },
+  ],
+  'composer-target': [
+    PRICES_TO('composer-target', 'Composer3 · Target'),
+    {
+      id: 'composer-target.hit-means', name: 'Hit means', board: 'Composer3 · Target',
+      at: { desktop: { width: 910, height: 60 }, tablet: { width: 714, height: 60 }, phone: { width: 324, height: 60 } },
+    },
+    {
+      id: 'composer-target.classes', name: 'Classes', board: 'Composer3 · Target',
+      at: { desktop: { width: 443, height: 76 }, tablet: { width: 345, height: 97 }, phone: { width: 324, height: 97 } },
+    },
+    {
+      id: 'composer-target.beats-by', name: 'Beats by at least', board: 'Composer3 · Target',
+      at: { desktop: { width: 443, height: 76 }, tablet: { width: 345, height: 97 }, phone: { width: 324, height: 97 } },
+    },
+    {
+      id: 'composer-target.past-hit-rate', name: 'Past hit rate', board: 'Composer3 · Target',
+      at: { desktop: { width: 910, height: 270 }, tablet: { width: 714, height: 270 }, phone: { width: 324, height: 270 } },
+    },
+  ],
+  'composer-features': [
+    PRICES_TO('composer-features', 'Composer4 · Features'),
+    {
+      id: 'composer-features.feature-sets', name: 'Start from a set', board: 'Composer4 · Features',
+      at: { desktop: { width: 910, height: 190 }, tablet: { width: 714, height: 190 }, phone: { width: 324, height: 190 } },
+    },
+    {
+      // Being built at 210 px while the catalogue is not served; one bar per source once it is.
+      id: 'composer-features.catalogue', name: 'Catalogue', board: 'Composer4 · Features',
+      at: { desktop: { width: 910, height: 210 }, tablet: { width: 714, height: 210 }, phone: { width: 324, height: 210 } },
+    },
+    {
+      id: 'composer-features.selected-features', name: 'Selected features', board: 'Composer4 · Features',
+      at: { desktop: { width: 910, height: 400 }, tablet: { width: 714, height: 400 }, phone: { width: 324, height: 400 } },
+    },
+  ],
+  'composer-model': [
+    PRICES_TO('composer-model', 'Composer5 · Model'),
+    {
+      // Served names, notes and tags; what each model does, its flexibility and its price stay Being built in each card.
+      id: 'composer-model.model-cards', name: 'Model cards', board: 'Composer5 · Model',
+      at: { desktop: { width: 910, height: 280 }, tablet: { width: 714 }, phone: { width: 324 } },
+    },
+    {
+      // B4.8, served: the preset and every hyperparameter of the chosen model, open (round 3).
+      id: 'composer-model.settings', name: 'Model settings', board: 'Composer5 · Model',
+      at: { desktop: { width: 910 }, tablet: { width: 714 }, phone: { width: 324 } },
+    },
+    {
+      id: 'composer-model.how-tested', name: 'How it is tested', board: 'Composer5 · Model',
+      at: { desktop: { width: 910, height: 90 }, tablet: { width: 714, height: 90 }, phone: { width: 324, height: 90 } },
+    },
+    {
+      // Learns from, Tests on, Embargo, Features delayed by (served); Window Being built; Sealed final year (round 3).
+      id: 'composer-model.testing-fields', name: 'Testing fields', board: 'Composer5 · Model',
+      at: { desktop: { width: 910 }, tablet: { width: 714 }, phone: { width: 324 } },
+    },
+  ],
+  'composer-rules': [
+    PRICES_TO('composer-rules', 'Composer6 · Rules'),
+    {
+      // The chart scales with its width; production draws Being built at the desktop height.
+      id: 'composer-rules.rules-chart', name: 'Rules on confidence', board: 'Composer6 · Rules',
+      at: { desktop: { width: 910, height: 300 }, tablet: { width: 714 }, phone: { width: 324 } },
+    },
+    {
+      // Direction and Portfolio are not served: their places stay Being built inside the group.
+      id: 'composer-rules.positions', name: 'Positions', board: 'Composer6 · Rules',
+      at: { desktop: { width: 910, height: 300 }, tablet: { width: 714 }, phone: { width: 324 } },
+    },
+  ],
+  'composer-review': [
+    PRICES_TO('composer-review', 'Composer7 · Review'),
+    {
+      id: 'composer-review.report-shows', name: 'Report shows', board: 'Composer7 · Review',
+      at: { desktop: { width: 439, height: 60 }, tablet: { width: 714, height: 60 }, phone: { width: 324, height: 60 } },
+    },
+    {
+      id: 'composer-review.round-trip', name: 'Round trip', board: 'Composer7 · Review',
+      at: { desktop: { width: 439, height: 50 }, tablet: { width: 714, height: 50 }, phone: { width: 324, height: 50 } },
+    },
+    {
+      // "This run makes N" is the quote's; the tries so far and where the run lands stay Being built in the lines.
+      id: 'composer-review.run-context', name: 'Run context', board: 'Composer7 · Review',
+      at: { desktop: { width: 439, height: 50 }, tablet: { width: 714, height: 50 }, phone: { width: 324, height: 50 } },
     },
   ],
   runs: [
