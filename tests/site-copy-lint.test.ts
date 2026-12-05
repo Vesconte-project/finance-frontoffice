@@ -26,7 +26,9 @@ const APOLOGY = /\b(sorry|oops|uh-oh|unfortunately|please)\b/i
 const STATE_SIGNS = /\b(did(n['’]t| not) (load|arrive|finish)|could(n['’]t| not) (load|be loaded|update|reach|read|finish)|(temporarily |currently )?unavailable|not available|failed to load|went wrong|unexpected error|no (results|data|matches) (yet|found)|nothing (yet|here|saved)|not (published|ready|open) yet)\b/i
 // A component that draws a state of its own instead of PromptPanel.
 const STATE_COMPONENT = /(Empty|Unavailable|Unpublished|Locked|Problem|Upsell|Callout|Error(State|Fallback|Page|Panel))/
-const ALLOWED_STATE_COMPONENTS = new Set(['PromptPanel', 'BeingBuilt', 'BeingBuiltBadge'])
+// `LockedBody` is a block's own shape without its values, not a state panel: the founder asked for a
+// locked block drawn at full size, as the boards draw it (FV-37); it shows no state words of its own.
+const ALLOWED_STATE_COMPONENTS = new Set(['PromptPanel', 'BeingBuilt', 'BeingBuiltBadge', 'BeingBuiltCell', 'BeingBuiltHead', 'LockedBody'])
 // The legacy state components; importing one builds a state without PromptPanel.
 // The Model Lab's `Problem` left this list when it became a PromptPanel caller with
 // catalog words (2026-12-01); the test 'the Model Lab error prompt...' below holds it.

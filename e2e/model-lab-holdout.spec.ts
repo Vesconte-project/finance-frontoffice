@@ -86,10 +86,11 @@ test('it opens once: the mark and the log change, claims are judged twice, a lat
   // The later run of the family is read before the opening, as a second tab would be.
   const later = await context.newPage()
   await later.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
-  await open(later, WINNERS_SET_KEPT, 'role=investor;holdout=kept')
+  // Its claims include the luck rows (Sharpe above chance, deflated Sharpe): internal plan only (ENG-352).
+  await open(later, WINNERS_SET_KEPT, 'role=investor;plan=internal;holdout=kept')
   await expect(part(later).locator('[data-open-holdout]')).toBeVisible()
 
-  await open(page, WINNERS, 'role=investor;holdout=kept')
+  await open(page, WINNERS, 'role=investor;plan=internal;holdout=kept')
   const h = part(page)
   await h.locator('[data-open-holdout]').click()
   await page.locator('[data-holdout-confirm-open]').click()
@@ -122,7 +123,7 @@ test('it opens once: the mark and the log change, claims are judged twice, a lat
 
   // The same figures at every depth.
   const guided = await h.locator('[data-holdout-claim]').allInnerTexts()
-  await open(page, WINNERS, 'role=admin;holdout=kept', 'lab')
+  await open(page, WINNERS, 'role=admin;plan=internal;holdout=kept', 'lab')
   expect(await part(page).locator('[data-holdout-claim]').allInnerTexts()).toEqual(guided)
 })
 

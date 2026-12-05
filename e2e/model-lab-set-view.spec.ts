@@ -71,7 +71,8 @@ test('a set opens on every variant with its range, the count in words and the ke
 })
 
 test('Advanced adds the Sharpe strip with the chance line; the return figures do not change', async ({ page }) => {
-  await openSet(page, 'role=investor;set=kept', 'guided')
+  // The chance line is the luck block: internal plan only (ENG-352).
+  await openSet(page, 'role=investor;plan=internal;set=kept', 'guided')
   const label = await page.locator('[data-strip-row] a').nth(4).getAttribute('aria-label')
   await page.getByRole('radio', { name: 'Advanced' }).click()
   const head = page.locator('[data-strip-head="sharpe"]')
@@ -139,7 +140,8 @@ test('?variant= opens one variant in the report, with a way back to the set', as
 })
 
 test('an honest set leads with the base and the picked-forward line, each with its 90% range (R5 G3, D6)', async ({ page }) => {
-  await openSet(page, 'role=investor;set=honest', 'guided')
+  // Picking as you go, the fluke chance and the joint bar are the set's luck parts: internal plan only (ENG-352).
+  await openSet(page, 'role=investor;plan=internal;set=honest', 'guided')
   const head = page.locator('[data-set-headline]')
   await expect(head.locator('[data-headline-row]')).toHaveCount(2)
   await expect(head.locator('[data-headline-row="base"]')).toContainText('v001')
@@ -160,7 +162,7 @@ test('an honest set leads with the base and the picked-forward line, each with i
 })
 
 test('a variant picked after results says its claims can hold only on the hold-out', async ({ page }) => {
-  await openSet(page, 'role=investor;set=honest', 'advanced')
+  await openSet(page, 'role=investor;plan=internal;set=honest', 'advanced')
   await expect(page.locator('[data-joint-bar-mark]')).toHaveCount(1)
   const keptLink = page.locator('[data-strip-row][data-kept] a')
   await expect(keptLink).toHaveAttribute('href', /\?variant=v\d{3}$/)

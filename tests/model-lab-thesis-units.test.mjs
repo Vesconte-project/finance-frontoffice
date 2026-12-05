@@ -64,6 +64,9 @@ const Home = load('components/model-lab/home/LabHome.tsx', {
   '@/components/model-lab/frame/FamilyMark': Leaf,
   '@/lib/model-lab/capabilities': { capabilityTag: () => ({ tag: 'Open', reason: '' }) },
   '@/lib/model-lab/lab-home': labHome,
+  // FOUNDATION: unserved elements draw Being built (no number inside), and board-element ids are data attributes.
+  '@/components/ui/BeingBuilt': { default: Leaf, BeingBuiltCell: Leaf },
+  '@/lib/model-lab/board-elements': { boardElement: (id) => ({ 'data-board-element': id }) },
 })
 const List = load('components/model-lab/ThesisList.tsx', {
   ...common,

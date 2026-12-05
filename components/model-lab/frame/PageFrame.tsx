@@ -1,12 +1,14 @@
 import type { AvailabilityTag } from '@/lib/model-lab/availability'
 import { PAGE_MAX_HEIGHT } from '@/lib/model-lab/frame'
 import { cn } from '@/lib/utils'
-import LabPath, { type PathStep } from '../LabPath'
+import { labHref } from '@/lib/model-lab/ia'
+import LabPath, { LabEyebrow, type PathStep } from '../LabPath'
 import { PageTitle } from '../ui'
 import AvailTag from './AvailTag'
 
 /**
- * One Lab page in the round-1 page system (FV-35): where it sits, its title (four words at
+ * One Lab page in the round-1 page system (FV-35): where it sits (a `LabPath` breadcrumb, or
+ * the "Model Lab" eyebrow when `path` is absent; there is no Lab-wide tab row, FV-32), its title (four words at
  * most, no lede), the thesis sentence when there is one, an optional tab row, then ONE
  * body, beside a step rail when the page is a sequence. A page is one screen plus at most
  * one fold (`PAGE_MAX_HEIGHT`: 1800 px at 1440 wide, 1700 px at 390); longer content moves
@@ -24,7 +26,7 @@ export default function PageFrame({
   className,
 }: {
   title: string
-  /** Where the page sits below its Lab place; the last step is this page. */
+  /** Where the page sits below "Model Lab"; the last step is this page. Absent: the "Model Lab" eyebrow. */
   path?: Readonly<{ root?: PathStep; steps: readonly PathStep[] }>
   /** The title row's actions: the page's one primary action, a balance. */
   actions?: React.ReactNode
@@ -42,7 +44,7 @@ export default function PageFrame({
   return (
     <div className={cn('min-w-0 space-y-6', className)} data-page-frame="" data-max-height={PAGE_MAX_HEIGHT.desktop}>
       <header className="min-w-0 space-y-3">
-        {path ? <LabPath root={path.root} steps={path.steps} /> : null}
+        {path ? <LabPath root={path.root} steps={path.steps} /> : <LabEyebrow href={labHref.home()} />}
         <PageTitle
           title={title}
           actions={tag || actions ? (

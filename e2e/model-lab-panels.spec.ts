@@ -39,8 +39,9 @@ test.describe('the list', () => {
   test('names each panel’s rule, models, stocks and whether it is scheduled', async ({ page }) => {
     await page.goto('/lab/panels')
     await expect(page.getByRole('heading', { name: 'Panels', level: 1 })).toBeVisible()
-    // No backend serves panels yet: the Lab's tab row has no Panels item (plan decision 8).
-    await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link', { name: 'Panels' })).toHaveCount(0)
+    // No backend serves panels yet: nothing outside this page lists Panels (plan decision 8), and there is no Lab-wide row (FV-32).
+    await expect(page.getByRole('navigation', { name: 'Model Lab' })).toHaveCount(0)
+    await expect(page.getByRole('navigation', { name: 'Path' }).getByRole('link', { name: 'Model Lab' })).toHaveAttribute('href', '/lab')
     const card = page.locator('a[href^="/lab/panels/"]').filter({ hasText: 'Core panel' })
     await expect(card.getByRole('img', { name: '3 of 4 models needed' })).toBeVisible()
     await expect(card.getByRole('list', { name: '4 models' }).getByRole('listitem')).toHaveCount(4)

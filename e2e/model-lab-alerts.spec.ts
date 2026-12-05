@@ -291,7 +291,7 @@ test.describe('the inbox', () => {
     await expect(page.getByRole('button', { name: 'Mark all read' })).toBeDisabled()
     await expect(page.getByRole('heading', { name: 'Alerts', level: 1 })).toBeFocused()
     await expect(page.getByRole('button', { name: 'Mark read' })).toHaveCount(0)
-    // Alerts is a site place: no Lab tab row here, and the account menu is the way in.
+    // Alerts is a site place: no Lab row here (there is none anywhere, FV-32), and the account menu is the way in.
     await expect(page.getByRole('navigation', { name: 'Model Lab' })).toHaveCount(0)
   })
 

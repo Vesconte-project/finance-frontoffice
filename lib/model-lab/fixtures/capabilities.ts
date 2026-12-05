@@ -8,8 +8,21 @@ import { CAPABILITIES_V1 } from './capabilities-v1'
  * state the way the platform builds the payload per viewer, and then read by the same parser.
  */
 
-/** finance-backend `LOCKED_PLAN_REASON` (`app/model_lab_capabilities.py`). */
-export const LOCKED_PLAN_REASON = 'Shown on the internal research plan only.'
+/** finance-backend `PLAN_ORDER` (`app/model_lab_plan_gate.py`): a block is served to its plan and every plan above. */
+export const PLAN_ORDER: readonly Plan[] = ['free', 'pro', 'premium', 'internal']
+/** finance-backend `at_least`: whether `plan` is `minimum` or a plan above it; an unknown plan is neither. */
+export function atLeast(plan: Plan | null, minimum: Plan): boolean {
+  const at = plan ? PLAN_ORDER.indexOf(plan) : -1
+  return at >= 0 && at >= PLAN_ORDER.indexOf(minimum)
+}
+/** finance-backend `LOCKED_PLAN_REASONS` (`app/model_lab_capabilities.py`), per block plan. */
+export const LOCKED_PLAN_REASONS: Readonly<Record<Exclude<Plan, 'free'>, string>> = {
+  pro: 'Shown on the Pro plan and above.',
+  premium: 'Shown on the Premium plan and above.',
+  internal: 'Shown on the internal research plan only.',
+}
+/** The reason of a block kept to the internal plan. */
+export const LOCKED_PLAN_REASON = LOCKED_PLAN_REASONS.internal
 /** `fail` (FO-8): the read fails as an upstream error would, for the Feature Lab's error state. */
 export type CapabilitiesFixture = 'v1' | 'rich' | 'absent' | 'fail'
 /**
@@ -30,8 +43,8 @@ type Json = Record<string, unknown>
 const isRecord = (value: unknown): value is Json => !!value && typeof value === 'object' && !Array.isArray(value)
 
 /**
- * The raw payload a viewer on `plan` receives. A block reserved to a plan reads `locked_plan` for
- * every other plan, as the platform's `_block_view` does. The universe kinds are as served in every
+ * The raw payload a viewer on `plan` receives. A block served from a plan up reads `locked_plan`,
+ * with that plan's reason, for every plan below it, as the platform's `_block_view` does. The universe kinds are as served in every
  * resolver state: the tag alone does not say the data is there (only the resolve answer does).
  */
 export function fixtureCapabilities(which: Exclude<CapabilitiesFixture, 'absent' | 'fail'>, plan: Plan): Json {
@@ -40,8 +53,11 @@ export function fixtureCapabilities(which: Exclude<CapabilitiesFixture, 'absent'
   for (const block of Array.isArray(body.result_blocks) ? body.result_blocks : []) {
     if (!isRecord(block) || typeof block.plan !== 'string' || !isRecord(block.availability)) continue
     const state = block.availability.state
-    if (block.plan !== plan && state === 'available') block.availability = { state: 'locked_plan', reason: LOCKED_PLAN_REASON }
-    if (block.plan === plan && state === 'locked_plan') block.availability = { state: 'available', reason: null }
+    const minimum = block.plan as Plan
+    const seen = atLeast(plan, minimum)
+    const reason = minimum === 'free' ? null : LOCKED_PLAN_REASONS[minimum] ?? null
+    if (!seen && state === 'available') block.availability = { state: 'locked_plan', reason }
+    if (seen && state === 'locked_plan') block.availability = { state: 'available', reason: null }
   }
   return body
 }

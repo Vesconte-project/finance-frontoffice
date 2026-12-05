@@ -30,7 +30,8 @@ export const runCount = (n: number): string => `${n} ${n === 1 ? RUN.one : RUN.m
 
 /**
  * The Lab's place names (round-3 HomeMap: Lab home · Runs · New thesis · Feature Lab ·
- * Models; Review for admins). `theses` names the thesis list in paths and on the home.
+ * Models; Review for admins), as page titles and breadcrumb steps; there is no row listing them
+ * (FV-32). `theses` names the thesis list on the home.
  */
 export const LAB_NAV = {
   home: 'Lab home',
@@ -117,15 +118,15 @@ export const LAB_REDIRECTS: readonly Readonly<{ source: string; destination: str
  * Whether the platform serves the admin review routes (`/model-lab/admin/shared`,
  * `/model-lab/admin/candidates` and `/admin/candidates/{id}`). On since F5.1: finance-backend
  * #178 (B5.1, B5.2) and #187 (the owner proposes, with consent) serve them, and
- * `lib/platform-client.ts` lists them. Turning it off hides the Review tab and "Share with admins".
+ * `lib/platform-client.ts` lists them. Turning it off hides the Review link and "Share with admins".
  */
 export const ADMIN_REVIEW_SERVED: boolean = true
 
 export type LabPlace = 'home' | 'runs' | 'newThesis' | 'features' | 'models' | 'review'
 
 /**
- * Which Lab places have a built surface. The nav lists built places only (FV-29: every
- * choice leads somewhere, no dead ends); the unit that builds each surface flips its flag
+ * Which Lab places have a built surface. Only built places get a way in (`labEntries`; every
+ * link leads somewhere, no dead ends); the unit that builds each surface flips its flag
  * here. Runs (FO-5) is built: one job's runs from the run index, and while the platform
  * answers 404 for that index the page says "Not yet" with its state. The Feature
  * Lab (FO-8) is built: Catalogue, Dossier and Sets, read-only, from the capabilities payload. Review is further gated by `ADMIN_REVIEW_SERVED` and the admin role.
@@ -139,39 +140,31 @@ export const PLACE_BUILT: Readonly<Record<LabPlace, boolean>> = {
   review: true,
 }
 
-export type LabNavItem = Readonly<{ place: LabPlace; href: string; label: string; match: (path: string) => boolean }>
+/** Where a reader finds the way into each Lab place. */
+export type LabEntryFrom = 'header' | 'lab-home' | 'composer'
 
-const under = (base: string) => (p: string): boolean => p === base || p.startsWith(`${base}/`)
+/** `from`: every place that links to it, the first being the one the boards draw first. */
+export type LabEntry = Readonly<{ place: LabPlace; href: string; from: readonly LabEntryFrom[]; adminOnly?: true }>
 
 /**
- * The Lab's places, its one navigation (round-3 HomeMap): Lab home · Runs · New thesis ·
- * Feature Lab · Models, and Review for admins once it is served (`ADMIN_REVIEW_SERVED`).
- * Only built places are listed (`PLACE_BUILT`). Each Lab page lights exactly one: a thesis,
- * a run and a compare sit under Runs (runs are grouped by thesis and compared in pairs);
- * panels sit under Models. With fewer than two items the row does not render
- * (`lib/choice.ts`, FV-29).
+ * The way into every Lab place, now that no Lab-wide row lists them (FV-32, round-3 HomeMap):
+ * the site header's account menu opens the Lab home ("Model Lab"); the home links to Runs (each
+ * job group and "Runs · n"), New thesis and the Feature Lab (its title row from 640 px; HomeMap lists the
+ * Feature Lab among the home's destinations) and Models (under Kept models, whether or not the
+ * models read), and for admins to Review (the header does not know the Lab role, so the home
+ * carries it); the composer's Features step also opens the Feature Lab. Every page leads back
+ * to the home through its "Model Lab" eyebrow or breadcrumb. A page below a place leads back through its
+ * breadcrumb (`LabPath`). `e2e/model-lab-home.spec.ts` follows each link; only built places
+ * (`PLACE_BUILT`) are listed.
  */
-export function labNavItems(admin: boolean): readonly LabNavItem[] {
-  const all: LabNavItem[] = [
-    { place: 'home', href: labHref.home(), label: LAB_NAV.home, match: (p) => p === LAB_BASE },
-    {
-      place: 'runs',
-      href: labHref.runs(),
-      label: LAB_NAV.runs,
-      match: (p) => under(labHref.runs())(p) || under(`${LAB_BASE}/theses`)(p) || under(`${LAB_BASE}/compare`)(p),
-    },
-    { place: 'newThesis', href: labHref.newThesis(), label: LAB_NAV.newThesis, match: under(`${LAB_BASE}/new`) },
-    { place: 'features', href: labHref.features(), label: LAB_NAV.features, match: under(labHref.features()) },
-    { place: 'models', href: labHref.models(), label: LAB_NAV.models, match: (p) => under(labHref.models())(p) || under(labHref.panels())(p) },
+export function labEntries(admin: boolean): readonly LabEntry[] {
+  const all: LabEntry[] = [
+    { place: 'home', href: labHref.home(), from: ['header'] },
+    { place: 'runs', href: labHref.runs(), from: ['lab-home'] },
+    { place: 'newThesis', href: labHref.newThesis(), from: ['lab-home'] },
+    { place: 'models', href: labHref.models(), from: ['lab-home'] },
+    { place: 'features', href: labHref.features(), from: ['lab-home', 'composer'] },
   ]
-  if (admin && ADMIN_REVIEW_SERVED) all.push({ place: 'review', href: labHref.review(), label: LAB_NAV.review, match: under(labHref.review()) })
-  return all.filter((item) => PLACE_BUILT[item.place])
-}
-
-/**
- * The places the nav line shows on this page. On the Lab home New thesis is the title
- * row's action (round-3 Home board), so the line does not repeat it there.
- */
-export function labNavFor(admin: boolean, path: string): readonly LabNavItem[] {
-  return labNavItems(admin).filter((item) => !(item.place === 'newThesis' && path === LAB_BASE))
+  if (admin && ADMIN_REVIEW_SERVED) all.push({ place: 'review', href: labHref.review(), from: ['lab-home'], adminOnly: true })
+  return all.filter((entry) => PLACE_BUILT[entry.place])
 }

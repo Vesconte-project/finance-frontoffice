@@ -47,7 +47,7 @@ export default async function ModelPage({ params }: { params: Promise<{ id: stri
   return (
     <PageFrame
       title={jobTitle}
-      path={{ root: { label: LAB_NAV.models, href: labHref.models() }, steps: [] }}
+      path={{ steps: [{ label: LAB_NAV.models, href: labHref.models() }] }}
       sentence={c.statement}
     >
       <div className="space-y-5">

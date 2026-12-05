@@ -24,7 +24,8 @@ test.beforeEach(async ({ page }) => {
 
 async function preview(page: Page, state: string, depth = 'advanced') {
   await page.context().addCookies([
-    { name: 'model_lab_preview', value: state, url: BASE },
+    // A cookie value cannot hold ';': a state with several axes is encoded, as the States switcher writes it.
+    { name: 'model_lab_preview', value: state.includes(';') ? encodeURIComponent(state) : state, url: BASE },
     { name: 'model_lab_depth', value: depth, url: BASE },
     ...(placeholder ? [{ name: '__clerk_db_jwt', value: 'dvb_placeholder', url: BASE }, { name: '__client_uat', value: '0', url: BASE }] : []),
   ])
@@ -43,16 +44,15 @@ async function overflow(page: Page) {
 test('a thesis is one page: no tab row, a path, one primary action, its blocks in order, and no check count anywhere', async ({ page }) => {
   await preview(page, 'thesis=full')
   await openThesis(page, /Quiet, low-volatility/)
-  // No tab row of its own; the Lab's places row lists its built places; the thesis has a path (FV-29).
+  // No tab row of its own and no Lab-wide row of places (FV-29, FV-32); the thesis has a path.
   await expect(page.getByRole('navigation', { name: 'Thesis sections' })).toHaveCount(0)
-  await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Lab home', 'Runs', 'New thesis', 'Feature Lab', 'Models'])
-  // Test again is the one primary action; New thesis is a place in the Lab's line, not an action here.
-  await expect(page.getByRole('link', { name: 'New thesis' })).toHaveCount(1)
-  await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link', { name: 'New thesis' })).toHaveCount(1)
+  await expect(page.getByRole('navigation', { name: 'Model Lab' })).toHaveCount(0)
+  // Test again is the one primary action; New thesis is not an action here.
+  await expect(page.getByRole('link', { name: 'New thesis' })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Test again' })).toBeVisible()
   // The detail switch heads the block it changes.
   await expect(page.getByRole('region', { name: 'Latest run' }).getByRole('radiogroup', { name: 'Detail' })).toBeVisible()
-  await expect(page.getByRole('navigation', { name: 'Path' }).getByRole('link', { name: 'Theses' })).toHaveAttribute('href', '/lab')
+  await expect(page.getByRole('navigation', { name: 'Path' }).getByRole('link', { name: 'Model Lab' })).toHaveAttribute('href', '/lab')
   const headings = await page.getByRole('heading', { level: 2 }).allTextContents()
   const order = ['Latest run', 'Runs', 'Your notes'].map((h) => headings.findIndex((t) => t.startsWith(h)))
   expect(order.every((i, k) => i >= 0 && (k === 0 || i > order[k - 1]))).toBe(true)
@@ -111,7 +111,7 @@ test('latest run: a set is never reduced to one variant; it opens on its run', a
   await expect(block.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
   await block.getByRole('link', { name: 'Open the set' }).click()
   await expect(page).toHaveURL(/\/lab\/runs\/[0-9a-f-]{36}$/)
-  await expect(page.getByRole('heading', { name: /^Run( of .+)?$/, level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^([A-Z][a-z]{2} \d{1,2} run|Run)$/, level: 1 })).toBeVisible()
 })
 
 test('latest run: stale and partial data are ink facts, not red notes', async ({ page }) => {
@@ -172,7 +172,7 @@ test('a set run: no colour for magnitude, the set view first, numbered lines', a
   await openThesis(page, /Recent strong performers/)
   await page.getByRole('link', { name: 'Open set of 27 variants' }).click()
   await expect(page).toHaveURL(/\/lab\/runs\//)
-  await expect(page.getByRole('heading', { name: /^Run( of .+)?$/, level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^([A-Z][a-z]{2} \d{1,2} run|Run)$/, level: 1 })).toBeVisible()
   await expect(page.locator('[data-run-kind]')).toContainText('Set of 27 variants')
   await expect(page.locator('[data-run-kind]')).toContainText('Price return')
   // The set view is the set's Variants tab (FO-4).
@@ -198,7 +198,8 @@ test('a set run: no colour for magnitude, the set view first, numbered lines', a
 })
 
 test('a single run opens at the same kind of address, with its path back to the thesis', async ({ page }) => {
-  await preview(page, 'role=investor')
+  // The run's luck block (the chance line) is on the internal plan only (ENG-352).
+  await preview(page, 'role=investor;plan=internal')
   await openThesis(page, /Quiet, low-volatility/)
   // The latest run's guards: one mark each, opening its row on the run page; claim and stress are read on the run (F2.2).
   const marks = page.getByRole('region', { name: 'Latest run' }).locator('[data-check-family="guard"] a')
@@ -212,7 +213,7 @@ test('a single run opens at the same kind of address, with its path back to the 
   await expect(page.locator('[data-set-view]')).toHaveCount(0)
   await expect(page.locator('[data-run-report="overview"]')).toBeVisible()
   await expect(page.getByRole('link', { name: /^Variants/ })).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: /^Run of [A-Z][a-z]{2} \d{1,2}/, level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^[A-Z][a-z]{2} \d{1,2} run$/, level: 1 })).toBeVisible()
   // Claim and stress counted inside their family (B2.5); an older bundle leaves every stress check not evaluated. Placebo is not built.
   await expect(page.locator('[data-run-checks] [data-guard-count]')).toHaveText(/^\d of 6( · \d (does|do) not hold)?( · \d not evaluated)?$/)
   await expect(page.locator('[data-run-checks] [data-family-count="stress"]')).toHaveText('0 of 4 · 4 not evaluated')
@@ -249,7 +250,9 @@ test('a single run opens at the same kind of address, with its path back to the 
   await expect(luck.locator('[data-deflated] [role="img"]')).toHaveAttribute('aria-label', /^\d\.\d\d on a scale from 0 to 1$/)
   const path = page.getByRole('navigation', { name: 'Path' })
   await expect(path.getByRole('link', { name: /Quiet, low-volatility/ })).toHaveAttribute('href', /^\/lab\/theses\//)
-  await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Lab home', 'Runs', 'New thesis', 'Feature Lab', 'Models'])
+  // The breadcrumb starts at "Model Lab" (round-3 RunReport); no Lab-wide row of places (FV-32).
+  await expect(path.getByRole('link', { name: 'Model Lab' })).toHaveAttribute('href', '/lab')
+  await expect(page.getByRole('navigation', { name: 'Model Lab' })).toHaveCount(0)
   // Depth changes every block, so the one switch heads the page, without Full for a reader.
   const detail = page.getByRole('radiogroup', { name: 'Detail' })
   await expect(detail).toHaveCount(1)
@@ -268,8 +271,8 @@ test('an admin has one detail switch on a thesis; Full opens How it was calculat
   const lineage = page.getByRole('region', { name: 'How it was calculated' })
   await expect(lineage).toBeVisible()
   await expect(lineage.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
-  // The Lab's places, with Review for an admin (F5.1).
-  await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Lab home', 'Runs', 'New thesis', 'Feature Lab', 'Models', 'Review'])
+  // No row of places for an admin either (FV-32): Review is on the Lab home.
+  await expect(page.getByRole('navigation', { name: 'Model Lab' })).toHaveCount(0)
   await page.getByRole('region', { name: 'Latest run' }).getByRole('link', { name: 'Open run' }).click()
   await expect(page.getByRole('radiogroup', { name: 'Detail' }).getByRole('radio', { name: 'Full' })).toBeChecked()
 })

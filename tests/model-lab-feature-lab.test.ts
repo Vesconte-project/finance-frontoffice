@@ -6,7 +6,7 @@ import { CAPABILITIES_RICH } from '../lib/model-lab/fixtures/capabilities-rich'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/model-lab/fixtures/source'
 import { ALWAYS_IN, LATER_PARTS, OUTSIDE_FAMILIES, catalogueView, findFeature, isFeatureId, lagText, timingWord, vesconteSets } from '../lib/model-lab/feature-lab'
-import { LAB_NAV, PLACE_BUILT, labHref, labNavItems } from '../lib/model-lab/ia'
+import { LAB_NAV, PLACE_BUILT, labEntries, labHref } from '../lib/model-lab/ia'
 import { STATE_COPY } from '../lib/state-copy'
 import { readRepoFile } from './copy-scan'
 
@@ -97,7 +97,9 @@ test('the fixture serves the Feature Lab’s states: as served, not served (404)
 
 test('Feature Lab is a built place: the nav lists it', () => {
   assert.equal(PLACE_BUILT.features, true)
-  assert.ok(labNavItems(false).some((i) => i.label === LAB_NAV.features && i.href === '/lab/features'))
+  // Reached from the Lab home (HomeMap) and the composer's Features step, now that no Lab-wide row lists it (FV-32).
+  assert.ok(labEntries(false).some((e) => e.place === 'features' && e.href === '/lab/features' && e.from.includes('lab-home') && e.from.includes('composer')))
+  assert.equal(LAB_NAV.features, 'Feature Lab')
 })
 
 test('later parts are tagged, never working UI; statistics are never drawn as numbers', () => {

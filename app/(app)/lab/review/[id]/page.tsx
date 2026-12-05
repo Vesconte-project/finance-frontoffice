@@ -73,7 +73,7 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
 
   return (
     <div className="space-y-5">
-      <LabPath root={{ label: LAB_NAV.review, href: labHref.review() }} steps={[]} />
+      <LabPath steps={[{ label: LAB_NAV.review, href: labHref.review() }]} />
       <header className="space-y-3">
         <h1 className="max-w-4xl font-[var(--font-display)] text-[1.5rem] font-medium leading-tight tracking-[-0.01em] text-content-primary sm:text-[1.875rem]">{c.name}</h1>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-caption text-content-muted">

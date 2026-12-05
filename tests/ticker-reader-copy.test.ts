@@ -11,6 +11,7 @@ const TICKER_SURFACES = [
   'components/atlas/RelationshipOrbit.tsx',
   'components/calendar/EventCalendar.tsx',
   'components/charts/TemporalLineChart.tsx',
+  'components/ui/BeingBuilt.tsx',
 ]
 
 // Internal language the ticker page must never show (Spec: "Página de ticker —
@@ -32,7 +33,7 @@ test('the scan covers every ticker tab and the shared research primitives', () =
     'components/stocks/StockOwnershipResearch.tsx',
     'components/stocks/StockBusinessResearch.tsx',
     'components/stocks/StockMethodologyResearch.tsx',
-    'components/stocks/research/BeingBuilt.tsx',
+    'components/ui/BeingBuilt.tsx',
     'components/stocks/research/ResearchChapter.tsx',
     'components/stocks/research/ChartFrame.tsx',
     'app/(app)/stocks/[ticker]/page.tsx',
@@ -71,7 +72,9 @@ test('no ticker tab shows a dash in place of a value (Spec PRD-78, Being built r
 })
 
 test('a block waiting for data shows the badge and a sentence, never a value', () => {
-  const beingBuilt = readRepoFile('components/stocks/research/BeingBuilt.tsx')
+  // The block lives in components/ui (shared with the Model Lab); the ticker pages keep their import path.
+  assert.match(readRepoFile('components/stocks/research/BeingBuilt.tsx'), /export \{ default, BeingBuiltBadge[^}]*\} from '@\/components\/ui\/BeingBuilt'/)
+  const beingBuilt = readRepoFile('components/ui/BeingBuilt.tsx')
   assert.match(beingBuilt, />Being built</)
   assert.match(beingBuilt, /data-being-built\b/)
   assert.doesNotMatch(beingBuilt, /value\s*[?:]/, 'BeingBuilt takes no value to show')
@@ -92,7 +95,7 @@ test('a block waiting for data shows the badge and a sentence, never a value', (
 test('research primitives respond to their own width and use only the semantic palette', () => {
   const chapter = readRepoFile('components/stocks/research/ResearchChapter.module.css')
   const chart = readRepoFile('components/stocks/research/ChartFrame.module.css')
-  const being = readRepoFile('components/stocks/research/BeingBuilt.module.css')
+  const being = readRepoFile('components/ui/BeingBuilt.module.css')
   assert.match(chapter, /container:\s*research-chapter\s*\/\s*inline-size/)
   assert.match(chapter, /@container research-chapter \(width >= 56rem\)/)
   assert.match(chapter, /position:\s*sticky/)

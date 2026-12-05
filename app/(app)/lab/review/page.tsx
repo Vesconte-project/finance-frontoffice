@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import LabPath from '@/components/model-lab/LabPath'
 import Problem from '@/components/model-lab/Problem'
 import { ClaimTally, ReviewState } from '@/components/model-lab/models/review'
 import { PageTitle, pct } from '@/components/model-lab/ui'
@@ -150,6 +151,7 @@ export default async function ReviewPage() {
 
   return (
     <>
+      <LabPath steps={[{ label: LAB_NAV.review }]} />
       <PageTitle title={LAB_NAV.review} />
       <section id="shared" aria-labelledby="shared-heading" className="scroll-mt-24 space-y-3">
         <div className="flex items-baseline gap-3">
