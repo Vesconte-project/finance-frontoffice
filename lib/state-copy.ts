@@ -1388,6 +1388,43 @@ export const STATE_COPY = {
     primary: 'Try again',
     where: '/lab/new: Run sent, answer lost or unknown (the same key is sent again)',
   },
+  // FO-3 (the stepper, 2026-12-05): states of the composer drawn from the capabilities.
+  'lab.composer.no-stock': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No stock chosen yet',
+    primary: 'Add a stock',
+    where: '/lab/new, Stocks step, "One stock" with none chosen',
+  },
+  'lab.composer.unavailable': {
+    status: 'error',
+    surface: 'page',
+    section: 'Model Lab',
+    statusLabel: 'Unavailable',
+    title: 'New theses can’t start here',
+    description: 'The list of choices isn’t open yet.',
+    primary: 'Open Lab home',
+    where: '/lab/new when the capabilities route answers 404 (an older platform): never a form without its choices',
+  },
+  'lab.composer.universe.not-open': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Unavailable',
+    title: 'This list can’t be built yet',
+    description: 'Pick stocks one by one in My list.',
+    primary: 'Use My list',
+    where: '/lab/new, Stocks step: a rule kind picked while the resolver is not open (404)',
+  },
+  'lab.composer.universe.failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'The list didn’t load',
+    description: 'Your other choices are kept.',
+    primary: 'Try again',
+    where: '/lab/new, Stocks step: resolving a rule kind failed',
+  },
   // ---------- end of lab.composer.* (composer unit) ----------
 } as const satisfies Record<string, StateCopy>
 

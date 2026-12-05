@@ -292,9 +292,12 @@ test('at 320 px an admin\'s detail switch stays inside its block', async ({ page
 
 async function startRun(page: Page) {
   test.setTimeout(120_000)
-  await page.goto('/lab/new')
-  await page.getByRole('button', { name: 'my stocks', exact: true }).click()
-  await page.getByRole('button', { name: /US stocks/ }).click()
+  await page.goto('/lab/new?step=stocks')
+  const search = page.getByLabel('Add a stock')
+  for (const symbol of ['AAPL', 'MSFT']) {
+    await search.fill(symbol)
+    await page.getByRole('list', { name: 'Suggestions' }).getByRole('button').first().click()
+  }
   const run = page.getByRole('button', { name: /^Start run/ })
   await expect(run).toBeEnabled({ timeout: 45_000 })
   await run.click()

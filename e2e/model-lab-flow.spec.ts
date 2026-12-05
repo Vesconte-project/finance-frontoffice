@@ -49,7 +49,8 @@ test('the home lists theses and opens one; the detail switch on its latest run a
 })
 
 test('a first test goes from the composer to the run and on to its results and its thesis', async ({ page }) => {
-  await page.goto('/lab/new')
+  // The composer is a stepper (FO-3): the stocks are chosen on their own step.
+  await page.goto('/lab/new?step=stocks')
 
   const run = page.getByRole('button', { name: /^Start run/ })
   await expect(run).toBeDisabled()
@@ -76,9 +77,12 @@ test('a first test goes from the composer to the run and on to its results and i
 
 test('a failed run says what happened and that the cost came back', async ({ page }) => {
   await preview(page, 'run=fail')
-  await page.goto('/lab/new')
-  await page.getByRole('button', { name: 'my stocks', exact: true }).click()
-  await page.getByRole('button', { name: /US stocks/ }).click()
+  await page.goto('/lab/new?step=stocks')
+  const search = page.getByLabel('Add a stock')
+  for (const symbol of ['AAPL', 'MSFT']) {
+    await search.fill(symbol)
+    await page.getByRole('list', { name: 'Suggestions' }).getByRole('button').first().click()
+  }
   const run = page.getByRole('button', { name: /^Start run/ })
   await expect(run).toBeEnabled({ timeout: 10_000 })
   await run.click()

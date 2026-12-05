@@ -266,7 +266,10 @@ test('the fixture source serves the new routes (FO-1); an older platform answers
   assert.equal((await call(plain, { method: 'GET', parts: ['capabilities'] })).status, 200)
   assert.equal((await call(plain, { method: 'GET', parts: ['runs'], query: new URLSearchParams('job=beat') })).status, 200)
   const resolve = await call(plain, { method: 'POST', parts: ['universes', 'resolve'], body: { rule: { kind: 'watchlist' } } })
-  assert.deepEqual([resolve.status, (resolve.body as { outcome: string }).outcome], [200, 'not_open'])
+  // BE-5 (finance-backend 159301e) resolves the watchlist; a platform without the resolver is not open.
+  assert.deepEqual([resolve.status, (resolve.body as { outcome: string }).outcome], [200, 'resolved'])
+  const noResolver = await call(new FixtureSource({ ...DEFAULT_FIXTURE_STATE, universes: 'not-open' }), { method: 'POST', parts: ['universes', 'resolve'], body: { rule: { kind: 'watchlist' } } })
+  assert.deepEqual([noResolver.status, (noResolver.body as { outcome: string }).outcome], [200, 'not_open'])
   const older = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, capabilities: 'absent' })
   assert.equal((await call(older, { method: 'GET', parts: ['capabilities'] })).status, 404)
   // The existing routes still answer.
