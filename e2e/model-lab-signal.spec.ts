@@ -181,13 +181,14 @@ test('a strategy run opens the run report: no signal parts and no "does not appl
   await open(page, 'advanced', SIGNAL, 'role=investor;detail=audit')
   await report('')
   await expect(page.locator('[data-run-block]')).toHaveCount(0)
+  await expect(page.locator('[data-result-block="outcome.headline"] [data-job-measure]')).toHaveCount(1)
+  // Details keeps every headline figure; a served day count is printed after the range, with no mark.
+  await report('?tab=details')
   await expect(page.locator('[data-result-block="outcome.headline"] [data-headline]')).toHaveCount(1)
-  // A served day count is printed after the range, with no mark.
-  await report('?tab=checks')
   const period = page.locator('[data-result-block="honesty.envelope"] [data-period-used]')
   await expect(period).toContainText(/\d days/)
   await expect(period.locator('[data-period-days-missing]')).toHaveCount(0)
-  await report('?block=data.timing')
+  await report('?tab=details&block=data.timing')
   await expect(page.locator('[data-result-block="data.timing"] [data-part="When each input was known"]')).toHaveCount(1)
 })
 

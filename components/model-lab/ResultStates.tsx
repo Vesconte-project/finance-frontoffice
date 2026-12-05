@@ -17,7 +17,7 @@ export function ExpiredResults({ results }: { results: TestResults }) {
         id="lab.results.expired"
         actions={(copy) => (
           <>
-            <Link href={labHref.newRun(results.thesisId)} className={buttonClass()}>{copy.primary}</Link>
+            <Link href={labHref.testAgain(results.id)} className={buttonClass()} data-test-again="">{copy.primary}</Link>
             <Link href={labHref.thesis(results.thesisId)} className={buttonClass({ variant: 'secondary' })}>{copy.secondary}</Link>
           </>
         )}

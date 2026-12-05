@@ -6,7 +6,7 @@ import { streamed } from './fixtures/streaming'
 
 /*
  * The run report's prediction and data blocks on the synthetic fixtures (F4.1a, FO-4): the
- * inputs and the calibration opened in full (`?block=`), the tests that tried to break it
+ * inputs and the calibration opened in full (`?tab=details&block=`), the tests that tried to break it
  * (data, "Not judged yet") on the Checks tab, rows dropped by each filter, when each input
  * was known, and the named limit for delisted stocks under "What was tested".
  * `detail=audit` is a thorough run's bundle with the leakage audit; `v1` an older bundle.
@@ -50,11 +50,11 @@ test('guided: one input chart, the audit as counts not judged, rows by filter an
     if (m.type() !== 'error' || (placeholder && m.location().url.startsWith('https://placeholder.clerk.accounts.dev/'))) return
     errors.push(`${m.text()} ${m.location().url}`)
   })
-  await open(page, 'role=investor;detail=audit', 'guided')
+  await open(page, 'role=investor;detail=audit', 'guided', '?tab=details')
   // The overview says when the data was known in one line, and opens each block by address.
   await expect(block(page, 'data.timing').locator('[data-timing-summary]')).toContainText('7 inputs · used 1 session after measured')
   await block(page, 'why.importance').getByRole('link', { name: 'Open What drove it' }).click()
-  await expect(page).toHaveURL(/\?block=why\.importance$/)
+  await expect(page).toHaveURL(/\?tab=details&block=why\.importance$/)
   const why = block(page, 'why.importance')
   // The inputs are drawn once, by the served prediction block (B2.7), with its direction part.
   await expect(why.locator('[data-drivers]')).toHaveCount(1)
@@ -63,10 +63,10 @@ test('guided: one input chart, the audit as counts not judged, rows by filter an
   await page.locator('[data-back-to-overview]').click()
   await expect(page.locator('[data-report-cards]')).toBeVisible()
 
-  await open(page, 'role=investor;detail=audit', 'guided', '?block=prediction.calibration')
+  await open(page, 'role=investor;detail=audit', 'guided', '?tab=details&block=prediction.calibration')
   await expect(block(page, 'prediction.calibration').locator('[data-calibration]')).toHaveCount(1)
 
-  await open(page, 'role=investor;detail=audit', 'guided', '?tab=checks')
+  await open(page, 'role=investor;detail=audit', 'guided', '?tab=details')
   const audit = block(page, 'honesty.leakage_audit')
   await expect(audit.locator('[data-audit-counts]')).toContainText('6 tests · 5 ran · 1 did not run')
   await expect(audit.locator('[data-not-judged]')).toHaveText(/^Not judged yet/)
@@ -75,9 +75,9 @@ test('guided: one input chart, the audit as counts not judged, rows by filter an
   await expect(audit.locator('[data-audit-test]')).toHaveCount(0)
   const limit = block(page, 'honesty.envelope').locator('[data-named-limit="survivorship"]')
   await expect(limit.getByRole('heading', { name: 'Stocks from today’s list' })).toBeVisible()
-  await expect(limit.getByRole('link', { name: 'See stocks used' })).toHaveAttribute('href', /\?tab=checks#what-was-tested$/)
+  await expect(limit.getByRole('link', { name: 'See stocks used' })).toHaveAttribute('href', /\?tab=details#what-was-tested$/)
 
-  await open(page, 'role=investor;detail=audit', 'guided', '?block=data.folds')
+  await open(page, 'role=investor;detail=audit', 'guided', '?tab=details&block=data.folds')
   const data = block(page, 'data.folds')
   await expect(data.locator('[data-row-filter]')).toHaveCount(3)
   await expect(data.locator('[data-row-filter="incomplete_rows"]')).toContainText('dropped')
@@ -86,7 +86,7 @@ test('guided: one input chart, the audit as counts not judged, rows by filter an
 })
 
 test('advanced: each audit test on its score scale, and each input group on one session axis', async ({ page }) => {
-  await open(page, 'role=investor;detail=audit', 'advanced', '?tab=checks')
+  await open(page, 'role=investor;detail=audit', 'advanced', '?tab=details')
   const why = block(page, 'honesty.leakage_audit')
   await expect(why.locator('[data-audit-test]')).toHaveCount(6)
   await expect(why.locator('[data-audit-strip]')).toHaveCount(5)
@@ -115,7 +115,7 @@ test('advanced: each audit test on its score scale, and each input group on one 
     return [...root.querySelectorAll('*')].filter((el) => { const s = getComputedStyle(el); return s.backgroundColor === up || s.color === up }).length
   })
   expect(painted).toBe(0)
-  await open(page, 'role=investor;detail=audit', 'advanced', '?block=data.timing')
+  await open(page, 'role=investor;detail=audit', 'advanced', '?tab=details&block=data.timing')
   const data = block(page, 'data.timing')
   await expect(data.locator('[data-timing-group]')).toHaveCount(2)
   await expect(data.locator('[data-timing-group="context"]')).toContainText('market context')
@@ -130,7 +130,7 @@ test('advanced: each audit test on its score scale, and each input group on one 
 })
 
 test('full (admin): every input, the audit seeds and draws, the timing contract and the rows at each step', async ({ page }) => {
-  await open(page, 'role=admin;detail=audit', 'lab', '?tab=checks')
+  await open(page, 'role=admin;detail=audit', 'lab', '?tab=details')
   const why = block(page, 'honesty.leakage_audit')
   await expect(why.locator('[data-audit-facts]').first()).toContainText('seed 1701')
   // Each fact stays on one line, and a separator stays with the fact before it: no line starts with "·".
@@ -139,19 +139,19 @@ test('full (admin): every input, the audit seeds and draws, the timing contract 
   const leading = await why.locator('[data-audit-fact]').evaluateAll((els) => els.filter((el) => (el.textContent ?? '').trim().startsWith('·')).length)
   expect(leading).toBe(0)
   // Full lists every input once, in the served prediction block's chart and table.
-  await open(page, 'role=admin;detail=audit', 'lab', '?block=why.importance')
+  await open(page, 'role=admin;detail=audit', 'lab', '?tab=details&block=why.importance')
   await expect(block(page, 'why.importance').locator('[data-drivers] [data-driver]')).toHaveCount(6)
   await expect(block(page, 'why.importance').locator('[data-drivers]')).toHaveCount(1)
-  await open(page, 'role=admin;detail=audit', 'lab', '?block=data.timing')
+  await open(page, 'role=admin;detail=audit', 'lab', '?tab=details&block=data.timing')
   const data = block(page, 'data.timing')
   await expect(data.locator('[data-timing-contract] dt')).toHaveCount(8)
   await expect(data.locator('[data-timing-contract]')).toContainText('America/New_York')
-  await open(page, 'role=admin;detail=audit', 'lab', '?block=data.folds')
+  await open(page, 'role=admin;detail=audit', 'lab', '?tab=details&block=data.folds')
   await expect(block(page, 'data.folds').locator('[data-row-steps]')).toHaveCount(1)
 })
 
 test('an older bundle keeps its blocks in place, each not evaluated with its reason', async ({ page }) => {
-  await open(page, 'role=investor;detail=v1', 'advanced')
+  await open(page, 'role=investor;detail=v1', 'advanced', '?tab=details')
   // What the older bundle does not export reads "Not evaluated" with its reason, never a blank.
   for (const id of ['data.folds', 'context.regimes']) {
     await expect(block(page, id)).toContainText('Not evaluated')
@@ -160,15 +160,15 @@ test('an older bundle keeps its blocks in place, each not evaluated with its rea
   // What drove it stays open on the stocks that drove the run, served apart from the model's importance.
   await expect(block(page, 'why.importance')).not.toContainText('Not evaluated')
   await expect(block(page, 'why.importance').locator('[data-top-contribution]')).toHaveCount(1)
-  await open(page, 'role=investor;detail=v1', 'advanced', '?tab=checks')
+  await open(page, 'role=investor;detail=v1', 'advanced', '?tab=details')
   await expect(block(page, 'honesty.leakage_audit')).toContainText('Not evaluated')
   await expect(block(page, 'honesty.envelope').locator('[data-named-limit]')).toHaveCount(1)
-  await open(page, 'role=investor;detail=v1', 'advanced', '?block=data.timing')
+  await open(page, 'role=investor;detail=v1', 'advanced', '?tab=details&block=data.timing')
   await expect(block(page, 'data.timing').locator('[data-timing-lines]')).toHaveCount(1)
 })
 
 test('a moment with no session stays off the axis: used not recorded is its mark and reason, never a placed stop', async ({ page }) => {
-  await open(page, 'role=investor;detail=no-lag', 'advanced', '?block=data.timing')
+  await open(page, 'role=investor;detail=no-lag', 'advanced', '?tab=details&block=data.timing')
   const data = block(page, 'data.timing')
   const group = data.locator('[data-timing-group="feature"]')
   await expect(group.locator('[data-missing-stop="used"]')).toBeVisible()
@@ -181,7 +181,7 @@ test('a moment with no session stays off the axis: used not recorded is its mark
 test('at 390 and 320 px the opened blocks stay inside the page, and their marks take focus where they explain', async ({ page }) => {
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 })
-    for (const [query, id] of [['?block=why.importance', 'why.importance'], ['?block=data.timing', 'data.timing'], ['?tab=checks', 'honesty.leakage_audit']] as const) {
+    for (const [query, id] of [['?tab=details&block=why.importance', 'why.importance'], ['?tab=details&block=data.timing', 'data.timing'], ['?tab=details', 'honesty.leakage_audit']] as const) {
       await open(page, 'role=admin;detail=audit', 'lab', query)
       expect(await overflow(page)).toBeLessThanOrEqual(0)
       const box = (await block(page, id).boundingBox())!
@@ -207,7 +207,7 @@ test('captures for the contact sheet (PLAYWRIGHT_CAPTURE=1)', async ({ page, bro
         const p = await context.newPage()
         await p.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
         for (const id of CAPTURED) {
-          await open(p, `role=${role};detail=audit`, depth, `?block=${id}`)
+          await open(p, `role=${role};detail=audit`, depth, `?tab=details&block=${id}`)
           await p.waitForLoadState('networkidle').catch(() => undefined)
           await p.addStyleTag({ content: HIDE_FIXED })
           const name = `block-${id}-${label}-${scheme}-${width}`
@@ -225,7 +225,7 @@ test('captures for the contact sheet (PLAYWRIGHT_CAPTURE=1)', async ({ page, bro
   await p.addStyleTag({ content: HIDE_FIXED })
   await p.locator('[data-report-cards]').screenshot({ path: join(out, 'report-cards-older-bundle-light-1440.png'), animations: 'disabled' })
   for (const id of CAPTURED) {
-    await open(p, 'role=investor;detail=audit', 'advanced', `?block=${id}`)
+    await open(p, 'role=investor;detail=audit', 'advanced', `?tab=details&block=${id}`)
     await p.addStyleTag({ content: HIDE_FIXED })
     await block(p, id).screenshot({ path: join(out, `block-${id}-advanced-light-1440.png`), animations: 'disabled' })
   }

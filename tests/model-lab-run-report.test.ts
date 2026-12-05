@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
 import test from 'node:test'
 import { parseCapabilities } from '../lib/model-lab/capabilities'
 import type { TestResults, Variant, VariantDetail } from '../lib/model-lab/contract'
@@ -6,6 +8,7 @@ import { fixtureCapabilities } from '../lib/model-lab/fixtures/capabilities'
 import { LOCKED_STRUCTURE } from '../lib/model-lab/frame'
 import type { Plan } from '../lib/model-lab/contract'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
+import { labHref } from '../lib/model-lab/ia'
 import { DEFAULT_FIXTURE_STATE, FixtureSource } from '../lib/model-lab/fixtures/source'
 import { parseVariantDetail } from '../lib/model-lab/results'
 import { readBenchmarks, readNamedEpisodes, readRegimes, readSeedVariance, withRunContext } from '../lib/model-lab/run-context'
@@ -262,4 +265,15 @@ test('a block with other served parts stays open when one part is missing (Codex
   assert.equal(probeBlock('honesty.envelope', { ...base, variant: noEnvelope })?.present, true)
   const bare = { ...variant, envelope: undefined, values: {} }
   assert.equal(probeBlock('honesty.envelope', { ...base, variant: bare, results: { ...results, receipt: null } })?.present, false)
+})
+
+test('Test again opens the composer on this run, every setting reused (BE-41), from the report and the expired state', () => {
+  const id = fixtureId('test:one-1')
+  assert.equal(labHref.testAgain(id), `/lab/new?again=${id}`)
+  assert.equal(labHref.testAgain('a b/c'), '/lab/new?again=a%20b%2Fc')
+  for (const [file, call] of [['components/model-lab/run/report/RunReport.tsx', 'labHref.testAgain(r.id)'], ['components/model-lab/ResultStates.tsx', 'labHref.testAgain(results.id)']] as const) {
+    const source = fs.readFileSync(path.join(process.cwd(), file), 'utf8')
+    assert.ok(source.includes(call), `${file} links Test again through ${call}`)
+    assert.ok(!/labHref\.newRun\([^)]*\)[^\n]*(Test again|data-test-again|copy\.primary)/.test(source), `${file} keeps no Test again on the thesis composer link`)
+  }
 })

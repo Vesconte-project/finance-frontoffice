@@ -6,6 +6,7 @@ import MissingValue from '@/components/ui/MissingValue'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { familyColor } from '@/lib/model-lab/frame'
 import { fallText, percentText, pointsText, signTone, type CheckLine, type CostBar, type HeadlineBars } from '@/lib/model-lab/results-view'
+import { PICKED_AFTER_RESULTS } from '@/lib/model-lab/checks'
 import { cn } from '@/lib/utils'
 import { GlyphMark, ZeroBar, toneClass } from './marks'
 
@@ -113,7 +114,7 @@ export function CostsCard({ bar, missing, href }: { bar: CostBar | null; missing
  * Checks: how many of the "Does it hold up?" rows hold, one glyph each, then the luck part:
  * its glyphs on the internal plan, "Locked · plan" below it (FV-37).
  */
-export function ChecksCard({ lines, locked, luck, luckLocked, href }: { lines: readonly CheckLine[] | null; locked: boolean; luck: readonly CheckLine[] | null; luckLocked: boolean; href: string | null }) {
+export function ChecksCard({ lines, locked, luck, luckLocked, href, pickedAfter = false }: { lines: readonly CheckLine[] | null; locked: boolean; luck: readonly CheckLine[] | null; luckLocked: boolean; href: string | null; pickedAfter?: boolean }) {
   const holds = lines?.filter((l) => l.glyph === 'holds').length ?? 0
   return (
     <Card title="Checks" href={href} element="run.card-checks">
@@ -123,6 +124,7 @@ export function ChecksCard({ lines, locked, luck, luckLocked, href }: { lines: r
         <>
           <p className="font-mono text-2xl tabular-nums text-content-primary" data-checks-tally="">{`${holds} of ${lines.length}`}</p>
           <p className="mt-2.5 flex flex-wrap gap-1" aria-label="Each check">{lines.map((l) => <GlyphMark key={l.id} glyph={l.glyph} />)}</p>
+          {pickedAfter ? <p className="mt-2"><span className="rounded-sm border border-[var(--text)] px-1 text-caption text-content-primary" data-picked-after-tag="">{PICKED_AFTER_RESULTS}</span></p> : null}
         </>
       ) : (
         <p className="text-caption text-content-muted"><MissingValue variant="label" reason="Not evaluated" subject="Checks" /></p>

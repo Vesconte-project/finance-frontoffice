@@ -33,7 +33,7 @@ async function openRun(page: Page, state: string, depth: string) {
 /** One block of the run report opened in full by its address (FO-4). */
 async function openBlock(page: Page, id: string) {
   const run = page.url().split('?')[0]
-  await page.goto(`${run}?block=${id}`)
+  await page.goto(`${run}?tab=details&block=${id}`)
   await streamed(page)
   const block = page.locator(`[data-result-block="${id}"]`)
   await expect(block).toBeVisible()
@@ -80,6 +80,9 @@ test('Full adds the tables with the same figures', async ({ page }) => {
 
 test('a v1 bundle names the fold block not evaluated with its reason; What drove it stays on the stocks; the bins still draw', async ({ page }) => {
   await openRun(page, 'role=investor', 'advanced')
+  // Overview keeps the board's four blocks; the others stand as cards on Details.
+  await page.getByRole('navigation', { name: 'Run report' }).getByRole('link', { name: 'Details' }).click()
+  await expect(page).toHaveURL(/[?&]tab=details$/)
   const folds = page.locator('[data-result-block="data.folds"]')
   await expect(folds).toContainText('Not evaluated')
   await expect(folds).toContainText('keep no folds')

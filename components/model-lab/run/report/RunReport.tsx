@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import DepthSwitch from '@/components/model-lab/DepthSwitch'
+import SetResults from '@/components/model-lab/SetResults'
 import StatePrompt from '@/components/ui/StatePrompt'
 import MissingValue from '@/components/ui/MissingValue'
 import { buttonClass } from '@/components/ui/Button'
@@ -10,6 +11,7 @@ import PageFrame from '../../frame/PageFrame'
 import { Tag, signed } from '../../ui'
 import { Term } from '../../Glossary'
 import KeepVariant from '../KeepVariant'
+import SetView from '../SetView'
 import { CheckRows, FamilyCheckRows } from '../Checks'
 import { TimingSummary } from '../breakit'
 import { GenericTableView, GuardWarning, runParts } from '../RunBlocks'
@@ -31,7 +33,8 @@ import type { Depth } from '@/lib/model-lab/params'
 import { labHref } from '@/lib/model-lab/ia'
 import { LOCKED_STRUCTURE } from '@/lib/model-lab/frame'
 import { guardCount, guardsHold } from '@/lib/model-lab/guards'
-import { keptVariantId, reasonText, reasonWord } from '@/lib/model-lab/results'
+import { basisLabel, keptVariantId, reasonText, reasonWord } from '@/lib/model-lab/results'
+import { PICKED_AFTER_RESULTS_LINE } from '@/lib/model-lab/checks'
 import { jobEntry, jobMeasure, reportBlocks, reportHref, reportTabs, TAB_LABEL, type ReportTab, type ResolvedBlock } from '@/lib/model-lab/run-report'
 import { formatDayRange, formatMonth } from '@/lib/format-date'
 import { cn } from '@/lib/utils'
@@ -81,7 +84,7 @@ export default function RunReport(props: Props) {
   const keptId = keptVariantId(r)
   const variantParam = chosen === 'asked' ? v.id : null
   const href = (t: ReportTab, b: string | null = null) => reportHref(r.id, { tab: t, variant: variantParam, block: b })
-  const common = { results: r, variant: v, detail, evidence, ledger: props.ledger, holdOut: props.holdOut ? { kept: keptId === v.id } : null, namedLimitHref: `${href('details')}#what-was-tested`, checksHref: href('checks') }
+  const common = { results: r, variant: v, detail, evidence, ledger: props.ledger, holdOut: props.holdOut ? { kept: keptId === v.id } : null, namedLimitHref: `${href('details')}#what-was-tested`, checksHref: href('details') }
   // The lead reads at the chosen depth; a block opened in full shows its deeper parts too.
   const { parts: P, noPositions } = runParts({ ...common, depth })
   const { parts: D } = runParts({ ...common, depth: depth === 'guided' ? 'advanced' : depth })
@@ -208,7 +211,7 @@ export default function RunReport(props: Props) {
   const familiesBlock = groups.checks.find((b) => b.id === 'honesty.check_families') ?? null
   const chanceBlock = groups.checks.find((b) => b.id === 'honesty.chance_line') ?? null
   const holdOutBlock = groups.checks.find((b) => b.id === 'honesty.hold_out') ?? null
-  const luckLocked = !internal
+  const luckLocked = !internal || chanceBlock?.state === 'locked'
   const luck = internal ? luckLines(families, r, stress) : null
   const value = v[measure.key]
   const headline = value === null ? null : measure.unit === 'pts' ? `${signed(value)} pts` : measure.unit === 'pct' ? `${signed(value)}%` : `${Math.round(value * 100)}%`
@@ -231,9 +234,9 @@ export default function RunReport(props: Props) {
               <h2 className="text-card-title text-content-primary">{measure.title}</h2>
               {entry ? <span className="text-caption text-content-secondary">{entry.question}</span> : null}
             </div>
-            <div className="mt-3 grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:items-center">
+            <div className="mt-3 grid gap-6 md:grid-cols-[minmax(0,16.5rem)_minmax(0,1fr)] md:items-center">
               <div className="space-y-2">
-                <p className={cn('font-mono text-[3.25rem] leading-none tabular-nums', measure.unit !== 'share' && value !== null && value < 0 ? 'text-[var(--down)]' : measure.unit !== 'share' && value !== null && value > 0 ? 'text-[var(--up)]' : 'text-content-primary')} data-job-measure={measure.key}>
+                <p className={cn('font-mono text-[3rem] leading-none tabular-nums', measure.unit !== 'share' && value !== null && value < 0 ? 'text-[var(--down)]' : measure.unit !== 'share' && value !== null && value > 0 ? 'text-[var(--up)]' : 'text-content-primary')} data-job-measure={measure.key}>
                   {headline ?? <MissingValue variant="label" reason={reasonWord(v.unavailable[measure.key])} detail={reasonText(v.unavailable[measure.key])} subject={measure.label} />}
                 </p>
                 <p className="text-caption text-content-secondary"><Term term={measure.key === 'excessPoints' ? 'Points ahead' : measure.key === 'hitRate' ? 'Gaining days' : 'Return after costs'}>After costs</Term>{period ? <span className="font-mono"> · {period}</span> : null}</p>
@@ -248,7 +251,7 @@ export default function RunReport(props: Props) {
       <div className="grid gap-4 md:grid-cols-3" data-report-cards="">
         <div data-result-block="outcome.drawdowns" className="min-w-0"><WorstFallCard fall={fall} missing={fallMissing} benchmark={benchName} family={family} href={href('falls')} /></div>
         <div data-result-block="tradability.costs" className="min-w-0"><CostsCard bar={cost} missing={costMissing} href={href('costs')} /></div>
-        <div data-result-block="checks-summary" className="min-w-0"><ChecksCard lines={families ? holdUp : null} locked={familiesBlock?.state === 'locked'} luck={luck} luckLocked={luckLocked} href={href('checks')} /></div>
+        <div data-result-block="checks-summary" className="min-w-0"><ChecksCard pickedAfter={!!families?.claim.pickedAfterResults} lines={families ? holdUp : null} locked={familiesBlock?.state === 'locked'} luck={luck} luckLocked={luckLocked} href={href('checks')} /></div>
       </div>
     </div>
   )
@@ -272,9 +275,18 @@ export default function RunReport(props: Props) {
         <GlyphKey />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        {familiesBlock ? frame(familiesBlock, families ? <div><CheckList lines={holdUp} label="Does it hold up?" /><BaseRateLine benchmark={benchName} /></div> : null) : null}
+        {familiesBlock ? frame(familiesBlock, families ? (
+          <div>
+            <CheckList lines={holdUp} label="Does it hold up?" />
+            <BaseRateLine benchmark={benchName} />
+            <div className="mt-3 space-y-1">
+              {families.claim.pickedAfterResults ? <p className="text-caption text-content-primary" data-picked-after-line="">{PICKED_AFTER_RESULTS_LINE}</p> : null}
+              {P.judgedOn}
+            </div>
+          </div>
+        ) : null) : null}
         <div className="min-w-0"><StressView bars={stressBars(stress)} benchmark={benchName} /></div>
-        {chanceBlock ? frame({ ...chanceBlock, ...(luckLocked ? { state: 'locked' as const, reason: reasonText('internal_plan_required') } : {}) }, luck ? <CheckList lines={luck} label="Could it be luck?" /> : null) : null}
+        {chanceBlock ? frame(chanceBlock, luck ? <CheckList lines={luck} label="Could it be luck?" /> : null) : null}
         {holdOutBlock ? frame(holdOutBlock, <div className="space-y-4">{P.ledger}{P.holdOut}</div>) : null}
       </div>
     </div>
@@ -283,7 +295,7 @@ export default function RunReport(props: Props) {
   const checkBody = (b: ResolvedBlock): React.ReactNode => {
     switch (b.id) {
       case 'honesty.checks':
-        return guards ? <div className="space-y-3"><GuardWarning guards={guards} checksHref={href('checks')} /><CheckRows guards={guards} source={depth !== 'guided'} /></div> : null
+        return guards ? <div className="space-y-3"><GuardWarning guards={guards} checksHref={href('details')} /><CheckRows guards={guards} source={depth !== 'guided'} /></div> : null
       case 'honesty.check_families':
         return families ? (
           <div className="space-y-4">
@@ -310,7 +322,6 @@ export default function RunReport(props: Props) {
     }
   }
 
-  const shownOnChecks = new Set(['honesty.check_families', 'honesty.chance_line', 'honesty.hold_out'])
   const onOwnTab = new Set(['outcome.drawdowns', 'outcome.periods', 'tradability.costs', 'tradability.stress'])
   const details = opened ? (
     <div className="space-y-4">
@@ -319,13 +330,20 @@ export default function RunReport(props: Props) {
     </div>
   ) : (
     <div className="space-y-4" data-report-details="">
+      {/* A set's every variant with its range, and its honest results: kept from the earlier report, so nothing is lost. */}
+      {isSet ? <div className="space-y-4" data-set-record=""><SetView results={r} depth={depth} /><SetResults results={r} /></div> : null}
+      {/* Every headline figure with its 90% range and n, then the return in full: before and after costs, on its log axis, with the sample it rests on. */}
+      {noPositions ? null : frame({ ...groups.lead.find((x) => x.id === 'outcome.headline')!, title: 'Headline figures' }, P.headline, { level: 2 })}
+      {noPositions ? null : frame(groups.lead.find((x) => x.id === 'outcome.equity')!, <div className="space-y-4">{P.timeline}{P.sample}</div>, { level: 2 })}
       <div className="grid gap-4 sm:grid-cols-2" data-report-cards="">
         {groups.overview.filter((b) => !onOwnTab.has(b.id)).map((b) => frame(b, reading(b) ?? (b.served ? <GenericTableView block={b.served} /> : <MissingValue variant="label" reason={reasonWord('not_drawn')} detail={reasonText('not_drawn')} subject={b.title} />), {
           aside: b.state === 'ok' && full(b) !== null ? <Link href={href('details', b.id)} aria-label={`Open ${b.title}`} className="inline-flex min-h-6 items-center text-label-sm text-content-primary underline underline-offset-2">Open</Link> : null,
         }))}
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        {[...groups.checks].filter((b) => !shownOnChecks.has(b.id)).sort((x, y) => checkPlace(x.id) - checkPlace(y.id)).map((b) => frame(b, checkBody(b), { className: WIDE_CHECKS.has(b.id) ? 'lg:col-span-2' : undefined, id: b.id === 'honesty.envelope' ? 'what-was-tested' : undefined }))}
+        {/* The full record of every check block: the Checks tab is the board's summary of the same served rows. */}
+        <div className="lg:col-span-2" data-result-block="checks-summary">{P.checkStrip}</div>
+        {[...groups.checks].sort((x, y) => checkPlace(x.id) - checkPlace(y.id)).map((b) => frame(b, checkBody(b), { className: WIDE_CHECKS.has(b.id) ? 'lg:col-span-2' : undefined, id: b.id === 'honesty.envelope' ? 'what-was-tested' : undefined }))}
       </div>
     </div>
   )
@@ -349,6 +367,7 @@ export default function RunReport(props: Props) {
     <span className="inline-flex items-center gap-2 text-caption text-content-secondary" data-report-variant={v.id} data-variant-chosen={chosen}>
       {keptId === v.id ? <KeptRing /> : null}
       {`Variant ${short(v.id).slice(1)} of ${n}${keptId === v.id ? ' kept' : chosen === 'base' ? ', none kept' : ''}`}
+      {chosen === 'asked' ? <span className="text-content-primary" data-variant-values="">{`· ${r.dimensions.map((dim) => `${dim.label} ${dim.labels[dim.values.findIndex((x) => x === v.values[dim.id])] ?? v.values[dim.id]}`).join(', ')}`}</span> : null}
       {chosen === 'asked' ? (
         <Link href={reportHref(r.id, { tab: 'variants' })} className="inline-flex min-h-6 items-center text-label-sm text-[var(--color-accent)] underline underline-offset-2" data-back-to-set="">Back to set</Link>
       ) : null}
@@ -359,7 +378,7 @@ export default function RunReport(props: Props) {
   const actions = (
     <div className="flex min-w-0 max-w-[calc(100vw-2rem)] flex-wrap items-center gap-x-4 gap-y-2" data-report-actions="">
       {variantLine}
-      {viewer.role === 'admin' ? <DepthSwitch depth={depth} lab /> : null}
+      <DepthSwitch depth={depth} lab={viewer.role === 'admin'} />
     </div>
   )
 
@@ -377,7 +396,7 @@ export default function RunReport(props: Props) {
     { key: 'job', label: 'Job', value: entry?.name ?? missingFact('Job') },
     { key: 'stocks', label: 'Stocks', value: universe ?? missingFact('Stocks'), below: assets.length ? <TickerChips tickers={assets} /> : undefined },
     ...sharedRows,
-    { key: 'variants', label: 'Variants', value: isSet ? `${n}${keptHere ? ` · ${short(keptId!)} kept` : ''}` : '1' },
+    { key: 'variants', label: 'Variants', value: isSet ? `${n}${keptHere ? ` · ${short(keptId!)} kept` : ''}` : '1', below: isSet ? <p className="text-right text-caption text-content-secondary" data-run-kind="">{`Set of ${r.variants.length} variants · ${basisLabel(r.variants[0]?.returnBasis)}`}</p> : undefined },
     { key: 'days', label: 'Test days', value: <span className="whitespace-nowrap font-mono">{dates.length ? `${formatMonth(dates[0])} – ${formatMonth(dates[dates.length - 1])}` : missingFact('Test days')}</span> },
     costRow,
   ]
@@ -392,10 +411,10 @@ export default function RunReport(props: Props) {
       {setPage ? (
         <Link href={reportHref(r.id, { variant: v.id })} className={buttonClass({ variant: 'primary', size: 'md' })} data-open-variant="">{`Open ${short(v.id)}`}</Link>
       ) : (
-        <Link href={labHref.newRun(r.thesisId)} className={buttonClass({ variant: 'primary', size: 'md' })} data-test-again="">Test again</Link>
+        <Link href={labHref.testAgain(r.id)} className={buttonClass({ variant: 'primary', size: 'md' })} data-test-again="">Test again</Link>
       )}
       <Link href={labHref.compare({ testId: r.id, variantId: v.id })} className={buttonClass({ variant: 'secondary', size: 'md' })} data-compare-entry="">Compare</Link>
-      {internal ? <KeepVariant testId={r.id} variantId={v.id} guardsHold={guardsHold(guards)} kept={keptId === v.id} checksHref={href('checks')} /> : null}
+      {internal ? <KeepVariant testId={r.id} variantId={v.id} guardsHold={guardsHold(guards)} kept={keptId === v.id} checksHref={href('details')} /> : null}
     </>
   )
 
@@ -412,7 +431,7 @@ export default function RunReport(props: Props) {
     <div className="space-y-4" data-report-variants="">
       <KeptCard results={r} variant={v} kept={keptId === v.id} keptAt={r.kept?.keptAt ?? null} fall={worstFall(d)} pickedAfter={r.setResults ? r.setResults.keptPickedAfterResults : null} />
       <SettingGridView grid={settingGrid(r)} results={r} keptId={keptId} benchmark={benchName} family={family} href={(id) => reportHref(r.id, { variant: id })} />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
         <EveryVariant />
         <SettingDots results={r} family={family} />
       </div>
@@ -422,7 +441,7 @@ export default function RunReport(props: Props) {
     <div className="space-y-4">
       {tabRow}
       {own?.staleDays ? (
-        <StatePrompt id="lab.run.stale" params={{ count: `${own.staleDays} ${own.staleDays === 1 ? 'day' : 'days'}` }} actions={(copy) => <Link href={labHref.newRun(r.thesisId)} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</Link>} />
+        <StatePrompt id="lab.run.stale" params={{ count: `${own.staleDays} ${own.staleDays === 1 ? 'day' : 'days'}` }} actions={(copy) => <Link href={labHref.testAgain(r.id)} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</Link>} />
       ) : null}
       {tab === 'checks' ? checks : tab === 'falls' ? falls : tab === 'costs' ? costs : tab === 'details' ? details : overview}
     </div>
@@ -436,7 +455,7 @@ export default function RunReport(props: Props) {
   return (
     <div data-run-report={tab}>
       <PageFrame title={pageTitle} path={{ steps }} actions={variantsPage ? undefined : actions} sentence={sentence}>
-        <div className="grid min-w-0 gap-6 xl:grid-cols-[12.5rem_minmax(0,1fr)_17.5rem] xl:items-start">
+        <div className="grid min-w-0 gap-5 xl:grid-cols-[12rem_minmax(0,1fr)_17.5rem] xl:items-start">
           <div className="order-3 min-w-0 xl:order-1">{rail}</div>
           <div className="order-1 min-w-0 xl:order-2">{body}</div>
           <RunPanel className="order-2 xl:order-3" title={variantsPage ? 'This set' : 'This run'} rows={variantsPage ? setRows : runRows} actions={panelActions(variantsPage)} element={variantsPage ? 'variants.panel' : 'run.panel'} />

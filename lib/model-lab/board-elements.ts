@@ -74,7 +74,8 @@ const RESULT_ELEMENTS: Readonly<Record<Exclude<BoardPage, 'home'>, readonly Boar
     el('run.panel', 'This run', 'RunReport', { width: 280, height: 592 }),
   ],
   checks: [
-    el('checks.stress', 'Under stress', 'RunReport-Checks', { width: 384, height: 425 }),
+    // Stacked at 820 px, it is as tall as its rows, no longer stretched to its neighbour's height.
+    el('checks.stress', 'Under stress', 'RunReport-Checks', { width: 384, height: 425 }, { width: 384 }),
     el('checks.base-rate', 'Base rate', 'RunReport-Checks', { width: 320, height: 50 }),
   ],
   variants: [

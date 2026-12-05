@@ -110,12 +110,15 @@ async function openQuietTests(page: Page) {
   await expect(page.getByRole('heading', { name: 'Runs', level: 2 })).toBeVisible()
 }
 
-/** A set opens on its Overview, led by one variant (FO-4); its set view and results are under the Variants tab. */
+/**
+ * A set opens on its Overview, led by one variant (FO-4). The round-3 Variants page is the
+ * setting grid; the full set view and its results stand on the Details tab.
+ */
 async function openSetVariants(page: Page, link: string) {
   await page.getByRole('link', { name: link }).click()
   await expect(page.locator('[data-run-report="overview"]')).toBeVisible()
-  await page.getByRole('navigation', { name: 'Run report' }).getByRole('link', { name: /^Variants/ }).click()
-  await expect(page.locator('[data-run-report="variants"]')).toBeVisible()
+  await page.getByRole('navigation', { name: 'Run report' }).getByRole('link', { name: 'Details' }).click()
+  await expect(page.locator('[data-report-details] [data-set-strip]')).toBeVisible()
 }
 
 test('results with gaps say what is not available and never draw what is missing', async ({ page }) => {
@@ -156,7 +159,8 @@ test('a result without any benchmark series draws the variants alone and says wh
   await openQuietTests(page)
   await openSetVariants(page, 'Open set of 2 variants')
   await expect(page.getByRole('heading', { name: 'Drawn over time' })).toBeVisible()
-  await expect(page.getByText('The benchmark line does not match its total.')).toBeVisible()
+  // Details shows the set view beside the full return, so the same reason stands in more than one block.
+  await expect(page.locator('[data-report-details]').getByText('The benchmark line does not match its total.').first()).toBeVisible()
   await expect(page.getByRole('img', { name: /Pinned variants/ })).toHaveCount(0)
   await page.getByRole('table').getByRole('button').first().click()
   await expect(page.getByRole('img', { name: 'Pinned variants', exact: true })).toBeVisible()
@@ -167,7 +171,8 @@ test('a result without proof of every benchmark day opens on returns and says wh
   await openQuietTests(page)
   await openSetVariants(page, 'Open set of 4 variants')
   await expect(page.getByRole('radiogroup', { name: 'Measure', exact: true }).getByRole('radio', { name: 'Return', exact: true })).toBeChecked()
-  await expect(page.getByText('Benchmark prices are not confirmed for every day.')).toBeVisible()
+  // Details shows the set view beside the full return, so the same reason stands in more than one block.
+  await expect(page.locator('[data-report-details]').getByText('Benchmark prices are not confirmed for every day.').first()).toBeVisible()
   await page.getByRole('radiogroup', { name: 'Measure', exact: true }).getByRole('radio', { name: 'Points ahead', exact: true }).click()
   await expect(page.locator('[data-set-strip] [data-dot-cell="netReturn"]')).toHaveCount(4)
   await expect(page.getByRole('button', { name: /Not known\. Benchmark prices are not confirmed/ }).first()).toBeVisible()

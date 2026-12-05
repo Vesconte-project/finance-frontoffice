@@ -44,20 +44,20 @@ const block = (page: Page, id: string) => page.locator(`[data-result-block="${id
 
 test('claim and stress rows sit under their charts, counted per family and never in total', async ({ page }) => {
   // The luck rows (Sharpe above chance, deflated Sharpe, other seeds) are on the internal plan only (ENG-352).
-  await open(page, SINGLE, 'role=investor;plan=internal;detail=v2')
+  await open(page, `${SINGLE}?tab=details`, 'role=investor;plan=internal;detail=v2')
   const strip = page.locator('[data-check-strip]')
   await expect(strip.locator('[data-check-family="claim"] [data-family-count]')).toHaveText(/^\d+ of 3/)
   await expect(strip.locator('[data-check-family="stress"] [data-family-count]')).toHaveText(/^\d+ of 4/)
   await expect(strip.locator('[data-check-family="placebo"]')).toContainText('Not built')
   // Exit criterion 3: no figure adds families together (6 guards + 3 claims + 4 stress = 13).
   await expect(strip).not.toContainText(/ of 13\b/)
-  await open(page, `${SINGLE}?tab=checks`, 'role=investor;plan=internal;detail=v2')
+  // Each family row in full (hurdle, why, not requested) is in Details; Checks draws the board's summary.
   const families = block(page, 'honesty.check_families')
   for (const id of ['excess_after_costs', 'sharpe_above_chance', 'deflated_sharpe', 'costs_x2', 'one_day_late', 'break_even_cost', 'each_sub_period']) await expect(families.locator(`[data-family-check="${id}"]`)).toBeVisible()
   await expect(families.locator('[data-not-requested]')).toContainText('Other seeds agree')
   await expect(page.locator('[data-judged-on]')).toHaveText('Claims judged on the test periods; no hold-out was kept.')
   // The stress chart sits above its rows: the slope, the break-even axis and the thirds.
-  await open(page, `${SINGLE}?block=tradability.stress`, 'role=investor;detail=v2')
+  await open(page, `${SINGLE}?tab=costs`, 'role=investor;detail=v2')
   const trade = block(page, 'tradability.stress')
   for (const id of ['costs_x2', 'one_day_late', 'break_even_cost', 'each_sub_period']) await expect(trade.locator(`[data-family-check="${id}"]`)).toBeVisible()
   await expect(trade.locator('[data-stress-slope] [data-stress-point]')).toHaveCount(3)
@@ -66,8 +66,8 @@ test('claim and stress rows sit under their charts, counted per family and never
 })
 
 test('an older bundle keeps every stress check not evaluated, with its reason, never a pass', async ({ page }) => {
-  await open(page, SINGLE, 'role=investor;detail=v1')
-  // The overview names the block not evaluated, with its reason, and offers nothing to open.
+  await open(page, `${SINGLE}?tab=costs`, 'role=investor;detail=v1')
+  // Its tab names the block not evaluated, with its reason, and offers nothing to open.
   await expect(block(page, 'tradability.stress')).toContainText('Not evaluated')
   await expect(block(page, 'tradability.stress').getByRole('link', { name: /^Open / })).toHaveCount(0)
   await open(page, `${SINGLE}?tab=checks`, 'role=investor;detail=v1')
@@ -77,7 +77,7 @@ test('an older bundle keeps every stress check not evaluated, with its reason, n
 })
 
 test('the same Sharpe reads unclear once the trials raise the bar, and the row says why', async ({ page }) => {
-  await open(page, `${SINGLE}?tab=checks`, 'role=investor;plan=internal;detail=v2;checks=trials')
+  await open(page, `${SINGLE}?tab=details`, 'role=investor;plan=internal;detail=v2;checks=trials')
   const row = page.locator('[data-family-check="sharpe_above_chance"]')
   await expect(row).not.toHaveAttribute('data-check-state', 'holds')
   await expect(row.locator('[data-check-why="hurdle_rose_with_trials"]')).toHaveText(/^The bar rose from 0\.00 to -?\d\.\d\d with 57 trials\.$/)
@@ -85,12 +85,15 @@ test('the same Sharpe reads unclear once the trials raise the bar, and the row s
 })
 
 test('keep is offered only when every guard holds; kept, it becomes the thesis standing', async ({ page }) => {
+  // Keep is internal-only, as on backend main (MINIMUM_PLAN keep = internal): Pro is not offered it at all.
+  await open(page, SINGLE, 'role=investor;plan=pro;detail=v2')
+  await expect(page.locator('[data-keep-variant]')).toHaveCount(0)
   // Bundle v1 has no signal and trade times: a guard is not evaluated, so Keep is not offered.
-  await open(page, SINGLE, 'role=investor;detail=v1')
+  await open(page, SINGLE, 'role=investor;plan=internal;detail=v1')
   await expect(page.locator('[data-keep-variant]')).toBeDisabled()
   await expect(page.locator('[data-keep-needs]')).toHaveText('Needs every guard to hold')
 
-  await open(page, KEEP_RUN, 'role=investor;detail=v2')
+  await open(page, KEEP_RUN, 'role=investor;plan=internal;detail=v2')
   // The fixture world lives as long as the server: a rerun finds the keep already standing.
   if (!(await page.locator('[data-kept-mark]').count())) {
     const keep = page.locator('[data-keep-variant]')
@@ -103,7 +106,7 @@ test('keep is offered only when every guard holds; kept, it becomes the thesis s
 })
 
 test('a refused keep shows its reason and the guards that block, as a warning, not an error', async ({ page }) => {
-  await open(page, SINGLE, 'role=investor;detail=v2;keep=refuse')
+  await open(page, SINGLE, 'role=investor;plan=internal;detail=v2;keep=refuse')
   await page.locator('[data-keep-variant]').click()
   const refused = page.locator('[data-keep-refused="guard_does_not_hold"]')
   await expect(refused).toBeVisible()
@@ -116,6 +119,10 @@ test('a refused keep shows its reason and the guards that block, as a warning, n
 test('a partial set names its failed variant as a dashed row', async ({ page }) => {
   await cookies(page, 'role=investor;set=partial', 'guided')
   await page.goto(`${SET}?tab=variants`)
+  await streamed(page)
+  // On the variants page the variant that did not finish keeps its cell, with its reason.
+  await expect(page.locator('[data-grid-cell="empty"] [data-missing-value]')).toHaveCount(1)
+  await page.goto(`${SET}?tab=details`)
   await streamed(page)
   const failed = page.locator('[data-strip-row][data-failed]')
   await expect(failed).toHaveCount(1)

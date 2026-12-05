@@ -35,12 +35,12 @@ async function open(page: Page, state: string, depth: string, query = '') {
 }
 
 test('equity on a log axis, the benchmark fall as an outline, and no red in contributions', async ({ page }) => {
-  await open(page, 'role=investor;detail=audit', 'guided')
+  await open(page, 'role=investor;detail=audit', 'guided', '?tab=details')
   const timeline = page.locator('[data-run-timeline] svg[data-axis="log"]')
   await expect(timeline).toBeVisible()
   await expect(timeline.locator('[data-underwater] [data-benchmark-underwater]')).toHaveCount(1)
   await expect(page.locator('[data-run-timeline]').locator('..').getByText(/below its high$/)).toBeVisible()
-  await open(page, 'role=investor;detail=audit', 'guided', '?block=why.importance')
+  await open(page, 'role=investor;detail=audit', 'guided', '?tab=details&block=why.importance')
   // Ink on both sides of the centre line: the side and the sign carry the direction.
   const bars = page.locator('[data-contributions] [data-share] i')
   // The check below must run on real bars.
@@ -52,16 +52,16 @@ test('equity on a log axis, the benchmark fall as an outline, and no red in cont
 test('a failed guard is one inline warning beside the guards, and only there', async ({ page }) => {
   let failedSomewhere = 0
   for (const state of ['role=investor;detail=audit', 'role=investor;detail=v1']) {
-    await open(page, state, 'guided', '?tab=checks')
+    await open(page, state, 'guided', '?tab=details')
     const section = page.locator('[data-result-block="honesty.checks"]')
     const failing = await section.locator('[data-check-row][data-check-state="does_not_hold"]').count()
     const warning = section.locator('[data-prompt-panel][data-status="warning"][data-surface="inline"]')
     await expect(warning, state).toHaveCount(failing ? 1 : 0)
-    await expect(page.locator('[data-report-checks] [data-prompt-panel][data-status="warning"]')).toHaveCount(failing ? 1 : 0)
+    await expect(page.locator('[data-report-details] [data-prompt-panel][data-status="warning"]')).toHaveCount(failing ? 1 : 0)
     failedSomewhere += failing
     if (failing) {
       await expect(warning.locator('[data-prompt-status]')).toHaveText('Warning')
-      await expect(warning.getByRole('link', { name: /^See the guards?$/ })).toHaveAttribute('href', /\?tab=checks(&[^#]*)?#check-/)
+      await expect(warning.getByRole('link', { name: /^See the guards?$/ })).toHaveAttribute('href', /\?tab=details(&[^#]*)?#check-/)
     }
   }
   // At least one state had a failing guard, so the warning and its link were really checked.
@@ -69,7 +69,7 @@ test('a failed guard is one inline warning beside the guards, and only there', a
 })
 
 test('the receipt shows one cost and its lines by key, never a total with nothing reused', async ({ page }) => {
-  await open(page, 'role=investor;detail=audit', 'guided', '?tab=checks')
+  await open(page, 'role=investor;detail=audit', 'guided', '?tab=details')
   const receipt = page.locator('[data-result-block="honesty.envelope"]')
   await expect(receipt.locator('[data-cost]')).toBeVisible()
   await expect(receipt.getByText('With nothing reused')).toHaveCount(0)

@@ -1,6 +1,7 @@
 import BeingBuilt, { BeingBuiltCell } from '@/components/ui/BeingBuilt'
 import MissingValue from '@/components/ui/MissingValue'
 import { boardElement } from '@/lib/model-lab/board-elements'
+import { checkAnchor } from '@/lib/model-lab/checks'
 import { pointsText, signTone, symmetricScale, type CheckLine, type StressBar } from '@/lib/model-lab/results-view'
 import { cn } from '@/lib/utils'
 import { GlyphMark, SignedBar, toneClass } from './marks'
@@ -16,7 +17,7 @@ export function CheckList({ lines, label }: { lines: readonly CheckLine[]; label
   return (
     <ul aria-label={label} className="divide-y divide-[var(--line)]" data-check-list="">
       {lines.map((l) => (
-        <li key={l.id} className="flex min-h-9 items-center gap-3 py-1.5 text-body-sm" data-check-line={l.id} data-check-glyph={l.glyph}>
+        <li key={l.id} id={l.state ? checkAnchor(l.id) : undefined} className="flex min-h-9 scroll-mt-24 items-center gap-3 py-1.5 text-body-sm" data-check-line={l.id} data-check-glyph={l.glyph} data-family-check={l.state ? l.id : undefined} data-check-family={l.family ?? undefined} data-check-state={l.state ?? undefined}>
           <GlyphMark glyph={l.glyph} />
           <span className="min-w-0 flex-1 text-content-primary">{l.name}</span>
           {l.value !== null ? (
@@ -50,7 +51,7 @@ export function StressView({ bars, benchmark }: { bars: readonly StressBar[] | n
   }
   const scale = symmetricScale(bars.map((b) => b.points))
   return (
-    <section aria-label="Under stress" className="h-full rounded-md border border-[var(--line)] bg-[var(--surface)] px-5 py-5" data-stress-view="" {...boardElement('checks.stress')}>
+    <section aria-label="Under stress" className="h-full rounded-md md:min-h-[425px] border border-[var(--line)] bg-[var(--surface)] px-5 py-5" data-stress-view="" {...boardElement('checks.stress')}>
       <h3 className="text-card-title text-content-primary">Under stress</h3>
       <p className="mt-1 text-caption text-content-secondary" data-stress-scale="">{`Points ahead of ${benchmark} · scale −${scale} to +${scale}`}</p>
       <ul className="mt-4 divide-y divide-[var(--line)]">

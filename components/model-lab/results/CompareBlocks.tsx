@@ -101,7 +101,7 @@ export function GapEachYear({ years }: { years: readonly DifferenceYear[] }) {
   const ahead = judged.filter((r) => (r.gap ?? 0) > 0).length
   const scale = symmetricScale(rows.map((r) => r.gap), 2)
   return (
-    <section aria-label="Gap each year" className="h-full rounded-md border border-[var(--line)] bg-[var(--surface)] px-5 py-5" data-gap-years="" {...boardElement('compare.gap-years')}>
+    <section aria-label="Gap each year" className="h-full min-h-[259px] rounded-md border border-[var(--line)] bg-[var(--surface)] px-5 py-5" data-gap-years="" {...boardElement('compare.gap-years')}>
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-card-title text-content-primary">Gap each year</h2>
         <span className="text-caption text-content-secondary" data-gap-count="">{`B ahead in ${ahead} of ${judged.length}`}</span>

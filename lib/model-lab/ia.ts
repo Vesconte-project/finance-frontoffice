@@ -59,6 +59,8 @@ export const labHref = {
   /** The composer for a new run of an existing thesis; `edit` makes a new version, `reuse` keeps a trained model. */
   newRun: (thesisId: string, params: Readonly<{ edit?: boolean; reuse?: string }> = {}): string =>
     `${LAB_BASE}/new${q({ thesis: thesisId, edit: params.edit ? '1' : null, reuse: params.reuse })}`,
+  /** Test a run again with every one of its settings (BE-41): the composer reads `again`. */
+  testAgain: (testId: string): string => `/lab/new?again=${encodeURIComponent(testId)}`,
   /** Every run, one job at a time (FO-5 fills it). */
   runs: (): string => `${LAB_BASE}/runs`,
   /** The Feature Lab: the catalogue, a feature's dossier, sets (FO-8). */

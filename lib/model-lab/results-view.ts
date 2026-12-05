@@ -152,6 +152,10 @@ export function checkValueText(c: FamilyCheck, stress?: StressBlock | null): str
 
 export type CheckLine = Readonly<{
   id: FamilyCheckId | 'fluke' | 'placebo'
+  /** The served family of a check row; null for the fluke chance and placebo lines. */
+  family?: string | null
+  /** The served state of a check row, as finance-backend words it; null for a line with no served check. */
+  state?: FamilyCheck['state'] | null
   name: string
   glyph: Glyph
   /** The served value in the board's words, or null. */
@@ -162,7 +166,7 @@ export type CheckLine = Readonly<{
 
 function line(c: FamilyCheck, stress: StressBlock | null | undefined): CheckLine {
   const value = checkValueText(c, stress)
-  return { id: c.id, name: BOARD_CHECK_NAME[c.id], glyph: glyphOf(c.state), value, missing: value === null ? (c.state === 'not_evaluated' ? 'Not run' : reasonWord(c.reason ?? undefined)) : null }
+  return { id: c.id, family: c.family, state: c.state, name: BOARD_CHECK_NAME[c.id], glyph: glyphOf(c.state), value, missing: value === null ? (c.state === 'not_evaluated' ? 'Not run' : reasonWord(c.reason ?? undefined)) : null }
 }
 
 /**
