@@ -116,6 +116,17 @@ export const BOARD_THESIS_SPECS: readonly ThesisSpec[] = [
   many('b-falling', 'Quiet stocks fall less than the market when it is falling, over two weeks', ['KO', 'PG', 'JNJ', 'PEP', 'WMT'], { ...S, who: 'lowvol', does: 'fall-less', condition: 'falling', horizons: [10] }, { status: 'draft', seed: 215, ex: 0, checks: ['bad', 'bad', 'bad', 'bad', 'bad'], testedDaysAgo: 0 }),
 ]
 
+/**
+ * The Models board's two jobs, for the `lineup=board` fixture state (models unit): a
+ * beat-a-benchmark thesis and a gain-before-loss thesis, each kept from its own single run, so
+ * the board's "points ahead" and "return after costs" results draw from the model's own run.
+ * Not in the default world's lists: other pages keep their fixtures. Synthetic; no market data.
+ */
+export const MODELS_BOARD_SPECS: readonly ThesisSpec[] = [
+  many('board-beat', 'Recent winners beat SPY', ['AAPL', 'MSFT', 'NVDA', 'JPM', 'XOM', 'KO', 'COST', 'LLY'], { ...S, who: 'momentum', does: 'outperform', horizons: [10] }, { status: 'tested', seed: 171, ex: 11.7, checks: ['ok', 'ok', 'warn', 'ok', 'ok'], testedDaysAgo: 1 }),
+  many('board-barrier', 'Volume spikes precede moves', ['NVDA'], { ...S, who: 'liquid', does: 'barrier', gains: [4], losses: [4], horizons: [10] }, { status: 'tested', seed: 183, ex: 4.2, checks: ['ok', 'warn', 'ok', 'ok', 'warn'], testedDaysAgo: 4 }),
+]
+
 export function specId(key: string): string {
   return fixtureId(`thesis:${key}`)
 }
