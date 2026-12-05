@@ -25,6 +25,7 @@ import type {
   Viewer,
   WatchSettings,
 } from './contract'
+import type { LabReadModels } from './read-models'
 import type { CandidateList, CandidateReview, ConsentText, ModelCard, ModelSummary, ProposeBody, ProposeOutcome, SharedThesis, WithdrawOutcome } from './models'
 
 export type PanelPatch = Readonly<{
@@ -44,8 +45,11 @@ export type PanelPatch = Readonly<{
  * Everything the Model Lab pages and routes need. The platform API implements it
  * for real; the fixture source implements it with synthetic data for design review
  * and browser QA. Both throw `ModelLabError` for anything the reader should see.
+ *
+ * The redesign's read models (N-decisions §10.3, FO-1) come from `LabReadModels`:
+ * `capabilities()`, `listRuns(query)` and `resolveUniverse(rule, tickers)`.
  */
-export interface ModelLabSource {
+export interface ModelLabSource extends LabReadModels {
   viewer(): Promise<Viewer>
   /** B4.8: the model settings catalogue, or null when the platform does not serve one this site can read. Never throws. */
   settings(): Promise<SettingsCatalogue | null>

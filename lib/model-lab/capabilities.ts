@@ -1,0 +1,440 @@
+import { availability, type Availability } from './availability'
+import { ModelLabError, type Plan } from './contract'
+import { readJob, type Job } from './jobs'
+import { UNIVERSE_KINDS, type UniverseKind } from './read-models'
+
+/*
+ * The Model Lab capabilities payload, version 1 (finance-backend
+ * `GET /v1/model-lab/capabilities`, `docs/model-lab-capabilities.md`): the jobs, universe
+ * kinds, composer steps with every setting and option, feature families, result blocks and
+ * limits, each with its availability. The frontoffice draws lists, ranges, defaults and tags
+ * from it instead of writing them in its own code.
+ *
+ * Read raw, never through `camelizeKeys`: `applies_when` and `when` are keyed by setting ids
+ * (`variants_above`), and option ids and defaults go back into a draft as they came. The
+ * output is rebuilt key by key in camelCase.
+ *
+ * Same rule as the results parser (README rule 3): strict on the values it reads, new fields
+ * ignored, a broken shape is `upstream`. Version 1 only grows by new entries, so an entry
+ * this site cannot use degrades instead of failing the page:
+ * - an availability `state` it does not know reads as `not_yet` (Not yet, not selectable), the
+ *   most conservative tag: `availability()` itself does not show an unknown word, and an entry
+ *   the platform lists must not vanish nor become selectable;
+ * - a `retired` entry is left out (decision 9: not shown);
+ * - a universe kind outside `UNIVERSE_KINDS` is left out: this site has no words for it and
+ *   cannot resolve it;
+ * - a setting of an unknown `kind` is kept as `other` and is not selectable;
+ * - a constraint with an unknown `effect`, and a result block's unknown `surface`, are dropped
+ *   (the quote's preflight stays the authority on a draft) or read as not served.
+ */
+
+export const CAPABILITIES_SCHEMA = 'vesconte.model-lab.capabilities'
+export const CAPABILITIES_VERSION = 1
+
+export const CAPABILITY_STATES = ['available', 'not_yet', 'needs_data', 'needs_decision', 'locked_plan'] as const
+export type CapabilityState = (typeof CAPABILITY_STATES)[number]
+
+/** The reason shown with a state word this site does not know yet. */
+export const UNKNOWN_STATE_REASON = 'Not available here yet.'
+/** The reason shown with a setting whose kind this site cannot draw. */
+export const UNKNOWN_KIND_REASON = 'This setting cannot be shown here yet.'
+
+export type CapabilityAvailability = Readonly<{
+  state: CapabilityState
+  /** Null exactly when available; every other state carries one line (a tag never appears alone). */
+  reason: string | null
+  /** The word the platform sent, kept when it was not one of `CAPABILITY_STATES`. */
+  served: string
+}>
+
+export type Scalar = string | number | boolean
+/** Alternatives (any one is enough); each maps a setting id, as served, to the values that meet it. */
+export type Conditions = readonly Readonly<Record<string, readonly Scalar[]>>[]
+
+export type CapabilityJob = Readonly<{
+  id: Job
+  name: string
+  question: string
+  taskType: string | null
+  availability: CapabilityAvailability
+  derivedFrom: Readonly<{ field: string; value: string }> | null
+  /** Result block ids, in report order. */
+  resultBlocks: readonly string[]
+  /** Only in the rich layout example: not a capability. */
+  example: boolean
+}>
+
+export type CapabilityUniverse = Readonly<{
+  kind: UniverseKind
+  availability: CapabilityAvailability
+  /** The named limit of a rule universe ("Today's members only"); null for a chosen list. */
+  limit: Readonly<{ id: string; text: string }> | null
+  maxAssets: number
+  membership: 'chosen' | 'current'
+  draftUniverse: string
+}>
+
+export const SETTING_KINDS = ['number', 'choice', 'list', 'flags', 'boolean', 'reference', 'universe', 'settings_catalogue'] as const
+export type SettingKind = (typeof SETTING_KINDS)[number]
+
+export type CapabilityOption = Readonly<{ id: string | number; label: string | null; availability: CapabilityAvailability; note: string | null }>
+
+export type CapabilitySetting = Readonly<{
+  id: string
+  draft: string | null
+  mirrors: string | null
+  label: string | null
+  unit: string | null
+  /** `other`: a kind this site cannot draw yet; it is shown as not selectable. */
+  kind: SettingKind | 'other'
+  servedKind: string
+  min: number | null
+  max: number | null
+  options: readonly CapabilityOption[] | null
+  default: Scalar | readonly Scalar[] | null
+  sweep: boolean
+  maxValues: number
+  appliesWhen: Conditions | null
+  ref: string | null
+  availability: CapabilityAvailability
+  note: string | null
+  example: boolean
+}>
+
+export type CapabilitySection = Readonly<{ id: string; label: string; availability: CapabilityAvailability; settings: readonly CapabilitySetting[] }>
+
+export type CapabilityConstraint = Readonly<{
+  setting: string
+  /** Null: the setting itself. */
+  values: readonly Scalar[] | null
+  when: Conditions
+  effect: 'block' | 'adjust'
+  reasonCode: string
+  /** Null for `invalid` and `adjusted` lines, which are not availability. */
+  availability: CapabilityAvailability | null
+  message: string
+}>
+
+export type FeatureFamily = Readonly<{ id: string; table: string | null; columns: readonly string[]; availability: CapabilityAvailability }>
+export type FeatureEntry = Readonly<{
+  id: string
+  group: string
+  table: string | null
+  asofTiming: string | null
+  minimumLagDays: number | null
+  lookbackDays: number | null
+  description: string | null
+  availability: CapabilityAvailability
+}>
+export type CapabilityFeatures = Readonly<{
+  baseColumns: readonly string[]
+  families: readonly FeatureFamily[]
+  runnableColumns: readonly string[]
+  chooseColumns: CapabilityAvailability
+  /** Null in version 1; the feature-store catalogue later (decision 6). */
+  catalogue: readonly FeatureEntry[] | null
+}>
+
+export type CapabilityBlock = Readonly<{
+  id: string
+  /** Where the block's fields are served; null when not served yet. */
+  surface: 'results' | 'variant' | null
+  fields: readonly string[]
+  plan: string | null
+  availability: CapabilityAvailability
+  example: boolean
+}>
+
+export type CapabilityLimits = Readonly<{
+  maxAssets: number
+  minAssets: number
+  maxVariants: number
+  maxValues: number
+  maxModelSettingValues: number
+  historyYears: Readonly<{ min: number; max: number }>
+  minPriceRows: number
+  run: Readonly<{ shards: number; rows: number; compressedBytes: number }>
+  /** The run-size meter's ceiling before a quote, in stock-years; an estimate (the quote is exact). */
+  symbolYears: Readonly<{ limit: number; estimate: boolean; exact: string | null }>
+}>
+
+export type Capabilities = Readonly<{
+  version: 1
+  /** The rich layout example: never served, never a capability. */
+  example: boolean
+  exampleNote: string | null
+  viewer: Readonly<{ plan: string | null }>
+  jobs: readonly CapabilityJob[]
+  universes: readonly CapabilityUniverse[]
+  sections: readonly CapabilitySection[]
+  constraints: readonly CapabilityConstraint[]
+  features: CapabilityFeatures
+  resultBlocks: readonly CapabilityBlock[]
+  limits: CapabilityLimits
+  settingsCatalogue: Readonly<{ version: number; sha256: string; enabled: boolean; route: string }>
+}>
+
+type Json = Record<string, unknown>
+
+function fail(): never {
+  throw new ModelLabError('upstream')
+}
+
+const isRecord = (value: unknown): value is Json => !!value && typeof value === 'object' && !Array.isArray(value)
+const isText = (value: unknown): value is string => typeof value === 'string' && value.length > 0
+const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
+const isCount = (value: unknown): value is number => isNumber(value) && Number.isInteger(value) && value >= 0
+const isScalar = (value: unknown): value is Scalar => isText(value) || isNumber(value) || typeof value === 'boolean'
+const text = (value: unknown): string => (isText(value) ? value : fail())
+const textOrNull = (value: unknown): string | null => (value === null || value === undefined ? null : text(value))
+const numOrNull = (value: unknown): number | null => (value === null || value === undefined ? null : isNumber(value) ? value : fail())
+const countOrNull = (value: unknown): number | null => (value === null || value === undefined ? null : isCount(value) ? value : fail())
+const count = (value: unknown): number => (isCount(value) ? value : fail())
+const bool = (value: unknown): boolean => (typeof value === 'boolean' ? value : fail())
+const texts = (value: unknown): string[] => (Array.isArray(value) ? value.map(text) : fail())
+const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : fail())
+const example = (raw: Json): boolean => raw.example === true
+
+const RETIRED = 'retired'
+const KNOWN_STATES = new Set<string>(CAPABILITY_STATES)
+
+/** An availability as served; `retired` when the entry is not shown. */
+function readAvailability(value: unknown): CapabilityAvailability | typeof RETIRED {
+  if (!isRecord(value) || !isText(value.state)) fail()
+  const reason = textOrNull(value.reason)
+  const served = value.state
+  if (served === RETIRED) return RETIRED
+  if (!KNOWN_STATES.has(served)) return { state: 'not_yet', reason: reason ?? UNKNOWN_STATE_REASON, served }
+  // A tag never appears alone: every state but `available` carries its line.
+  if (served !== 'available' && reason === null) fail()
+  return { state: served as CapabilityState, reason: served === 'available' ? null : reason, served }
+}
+
+/** For a part that is always listed (a step, a payload part): retired is not an answer there. */
+function requiredAvailability(value: unknown): CapabilityAvailability {
+  const read = readAvailability(value)
+  return read === RETIRED ? fail() : read
+}
+
+/** Entries of a list, without the retired ones and those `read` leaves out (null). */
+function entries<T>(value: unknown, read: (raw: Json) => T | null | typeof RETIRED): T[] {
+  const out: T[] = []
+  for (const raw of list(value)) {
+    if (!isRecord(raw)) fail()
+    const item = read(raw)
+    if (item !== null && item !== RETIRED) out.push(item)
+  }
+  return out
+}
+
+function unique<T>(items: readonly T[], key: (item: T) => string): void {
+  if (new Set(items.map(key)).size !== items.length) fail()
+}
+
+function conditions(value: unknown): Conditions {
+  return list(value).map((alt) => {
+    if (!isRecord(alt) || Object.keys(alt).length === 0) fail()
+    return Object.fromEntries(Object.entries(alt).map(([setting, values]) => {
+      if (!Array.isArray(values) || values.length === 0 || !values.every(isScalar)) fail()
+      return [setting, values as Scalar[]]
+    }))
+  })
+}
+
+function readDefault(value: unknown): Scalar | readonly Scalar[] | null {
+  if (value === null || value === undefined) return null
+  if (isScalar(value)) return value
+  if (Array.isArray(value) && value.every(isScalar)) return value as Scalar[]
+  return fail()
+}
+
+function readJobEntry(raw: Json): CapabilityJob | typeof RETIRED {
+  const id = readJob(raw.id) ?? fail()
+  const state = readAvailability(raw.availability)
+  if (state === RETIRED) return RETIRED
+  const from = raw.derived_from
+  if (from !== null && from !== undefined && !(isRecord(from) && isText(from.field) && isText(from.value))) fail()
+  return {
+    id,
+    name: text(raw.name),
+    question: text(raw.question),
+    taskType: textOrNull(raw.task_type),
+    availability: state,
+    derivedFrom: isRecord(from) ? { field: from.field as string, value: from.value as string } : null,
+    resultBlocks: texts(raw.result_blocks),
+    example: example(raw),
+  }
+}
+
+function readUniverse(raw: Json): CapabilityUniverse | null | typeof RETIRED {
+  if (!isText(raw.kind)) fail()
+  const state = readAvailability(raw.availability)
+  if (state === RETIRED) return RETIRED
+  if (!(UNIVERSE_KINDS as readonly string[]).includes(raw.kind)) return null
+  const limit = raw.limit === null || raw.limit === undefined ? null : isRecord(raw.limit) ? { id: text(raw.limit.id), text: text(raw.limit.text) } : fail()
+  // A membership this site does not know reads as today's members: the limit stays named.
+  const membership = raw.membership === 'chosen' ? 'chosen' : 'current'
+  // Decision 2: a rule universe always names its limit.
+  if (membership === 'current' && limit === null) fail()
+  const maxAssets = count(raw.max_assets)
+  if (maxAssets < 1) fail()
+  return { kind: raw.kind as UniverseKind, availability: state, limit, maxAssets, membership, draftUniverse: text(raw.draft_universe) }
+}
+
+function readOption(raw: Json): CapabilityOption | typeof RETIRED {
+  if (!isText(raw.id) && !isNumber(raw.id)) fail()
+  const state = readAvailability(raw.availability)
+  if (state === RETIRED) return RETIRED
+  return { id: raw.id, label: textOrNull(raw.label), availability: state, note: textOrNull(raw.note) }
+}
+
+function readSetting(raw: Json): CapabilitySetting | typeof RETIRED {
+  const servedKind = text(raw.kind)
+  let state = readAvailability(raw.availability)
+  if (state === RETIRED) return RETIRED
+  const known = (SETTING_KINDS as readonly string[]).includes(servedKind)
+  if (!known && state.state === 'available') state = { state: 'not_yet', reason: UNKNOWN_KIND_REASON, served: state.served }
+  const options = raw.options === null || raw.options === undefined ? null : entries(raw.options, readOption)
+  if (options) unique(options, (o) => `${typeof o.id}:${o.id}`)
+  const min = numOrNull(raw.min)
+  const max = numOrNull(raw.max)
+  if (min !== null && max !== null && min > max) fail()
+  const maxValues = raw.max_values === undefined ? 1 : count(raw.max_values)
+  if (maxValues < 1) fail()
+  return {
+    id: text(raw.id),
+    draft: textOrNull(raw.draft),
+    mirrors: textOrNull(raw.mirrors),
+    label: textOrNull(raw.label),
+    // The backend serves an empty unit for a plain number: read as none.
+    unit: raw.unit === '' ? null : textOrNull(raw.unit),
+    kind: known ? (servedKind as SettingKind) : 'other',
+    servedKind,
+    min,
+    max,
+    options,
+    default: readDefault(raw.default),
+    sweep: raw.sweep === undefined ? false : bool(raw.sweep),
+    maxValues,
+    appliesWhen: raw.applies_when === null || raw.applies_when === undefined ? null : conditions(raw.applies_when),
+    ref: textOrNull(raw.ref),
+    availability: state,
+    note: textOrNull(raw.note),
+    example: example(raw),
+  }
+}
+
+function readSection(raw: Json): CapabilitySection | typeof RETIRED {
+  const state = readAvailability(raw.availability)
+  if (state === RETIRED) return RETIRED
+  const settings = entries(raw.settings, readSetting)
+  unique(settings, (s) => s.id)
+  return { id: text(raw.id), label: text(raw.label), availability: state, settings }
+}
+
+function readConstraint(raw: Json): CapabilityConstraint | null {
+  if (raw.effect !== 'block' && raw.effect !== 'adjust') {
+    if (!isText(raw.effect)) fail()
+    return null
+  }
+  const state = raw.availability === null || raw.availability === undefined ? null : readAvailability(raw.availability)
+  if (state === RETIRED) return null
+  const values = raw.values === null || raw.values === undefined ? null : Array.isArray(raw.values) && raw.values.every(isScalar) ? (raw.values as Scalar[]) : fail()
+  return { setting: text(raw.setting), values, when: conditions(raw.when), effect: raw.effect, reasonCode: text(raw.reason_code), availability: state, message: text(raw.message) }
+}
+
+function readFamily(raw: Json): FeatureFamily | typeof RETIRED {
+  const state = readAvailability(raw.availability)
+  if (state === RETIRED) return RETIRED
+  return { id: text(raw.id), table: textOrNull(raw.table), columns: texts(raw.columns), availability: state }
+}
+
+function readFeatureEntry(raw: Json): FeatureEntry | typeof RETIRED {
+  const state = readAvailability(raw.availability)
+  if (state === RETIRED) return RETIRED
+  return {
+    id: text(raw.id),
+    group: text(raw.group),
+    table: textOrNull(raw.table),
+    asofTiming: textOrNull(raw.asof_timing),
+    minimumLagDays: countOrNull(raw.minimum_lag_days),
+    lookbackDays: countOrNull(raw.lookback_days),
+    description: textOrNull(raw.description),
+    availability: state,
+  }
+}
+
+function readFeatures(raw: unknown): CapabilityFeatures {
+  if (!isRecord(raw)) fail()
+  const families = entries(raw.families, readFamily)
+  unique(families, (f) => f.id)
+  const catalogue = raw.catalogue === null || raw.catalogue === undefined ? null : entries(raw.catalogue, readFeatureEntry)
+  if (catalogue) unique(catalogue, (f) => f.id)
+  return { baseColumns: texts(raw.base_columns), families, runnableColumns: texts(raw.runnable_columns), chooseColumns: requiredAvailability(raw.choose_columns), catalogue }
+}
+
+function readBlock(raw: Json): CapabilityBlock | typeof RETIRED {
+  const state = readAvailability(raw.availability)
+  if (state === RETIRED) return RETIRED
+  if (raw.surface !== null && raw.surface !== undefined && !isText(raw.surface)) fail()
+  const surface = raw.surface === 'results' || raw.surface === 'variant' ? raw.surface : null
+  return { id: text(raw.id), surface, fields: texts(raw.fields), plan: textOrNull(raw.plan), availability: state, example: example(raw) }
+}
+
+function readLimits(raw: unknown): CapabilityLimits {
+  if (!isRecord(raw) || !isRecord(raw.history_years) || !isRecord(raw.run) || !isRecord(raw.symbol_years)) fail()
+  const history = { min: count(raw.history_years.min), max: count(raw.history_years.max) }
+  if (history.min > history.max) fail()
+  const minAssets = count(raw.min_assets)
+  const maxAssets = count(raw.max_assets)
+  if (minAssets < 1 || minAssets > maxAssets) fail()
+  return {
+    maxAssets,
+    minAssets,
+    maxVariants: count(raw.max_variants),
+    maxValues: count(raw.max_values),
+    maxModelSettingValues: count(raw.max_model_setting_values),
+    historyYears: history,
+    minPriceRows: count(raw.min_price_rows),
+    run: { shards: count(raw.run.shards), rows: count(raw.run.rows), compressedBytes: count(raw.run.compressed_bytes) },
+    symbolYears: { limit: count(raw.symbol_years.limit), estimate: bool(raw.symbol_years.estimate), exact: textOrNull(raw.symbol_years.exact) },
+  }
+}
+
+/** The route's body, raw (snake_case) as the platform sends it. A shape that does not fit is `upstream`. */
+export function parseCapabilities(body: unknown): Capabilities {
+  if (!isRecord(body) || body.schema !== CAPABILITIES_SCHEMA || body.version !== CAPABILITIES_VERSION) fail()
+  if (!isRecord(body.viewer) || !isRecord(body.settings_catalogue)) fail()
+  const jobs = entries(body.jobs, readJobEntry)
+  unique(jobs, (j) => j.id)
+  const universes = entries(body.universes, readUniverse)
+  unique(universes, (u) => u.kind)
+  const sections = entries(body.sections, readSection)
+  unique(sections, (s) => s.id)
+  const resultBlocks = entries(body.result_blocks, readBlock)
+  unique(resultBlocks, (b) => b.id)
+  const catalogue = body.settings_catalogue
+  return {
+    version: CAPABILITIES_VERSION,
+    example: body.example === true,
+    exampleNote: body.example === true ? textOrNull(body.example_note) : null,
+    viewer: { plan: textOrNull(body.viewer.plan) },
+    jobs,
+    universes,
+    sections,
+    constraints: entries(body.constraints, readConstraint),
+    features: readFeatures(body.features),
+    resultBlocks,
+    limits: readLimits(body.limits),
+    settingsCatalogue: { version: count(catalogue.version), sha256: text(catalogue.sha256), enabled: bool(catalogue.enabled), route: text(catalogue.route) },
+  }
+}
+
+/**
+ * The tag for one served availability, through the one tag function (`availability.ts`). The
+ * platform has already applied the viewer's plan (`locked_plan`), so no plan list is passed.
+ * Never null here: the reader only keeps state words the tag function knows.
+ */
+export function capabilityTag(entry: CapabilityAvailability, viewer: Readonly<{ plan: Plan }>): Availability {
+  return availability({ state: entry.state, reason: entry.reason }, viewer) ?? { tag: 'Not yet', reason: entry.reason, selectable: false, upgrade: false }
+}

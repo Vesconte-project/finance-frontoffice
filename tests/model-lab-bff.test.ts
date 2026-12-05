@@ -44,12 +44,14 @@ test('list routes wrap their rows and detail routes return the object', async ()
 })
 
 test('unknown routes and malformed ids are not found, never a crash', async () => {
-  for (const parts of [['nope'], ['theses', 'not-a-uuid'], ['admin', 'users'], ['admin', 'pipeline', 'secret'], ['runs'], ['tests', '3f2b8c1e-6d4a-4b7e-9c10-2a5d7e8f9b01']]) {
+  for (const parts of [['nope'], ['theses', 'not-a-uuid'], ['admin', 'users'], ['admin', 'pipeline', 'secret'], ['tests', '3f2b8c1e-6d4a-4b7e-9c10-2a5d7e8f9b01']]) {
     const res = await call({ method: 'GET', parts })
     assert.equal(res.status, 404, parts.join('/'))
   }
   assert.equal((await call({ method: 'POST', parts: ['theses'] })).status, 404)
   assert.equal((await call({ method: 'PATCH', parts: ['theses'] })).status, 404)
+  // FO-1: `GET runs` is the run index; without its required job it is refused, not missing.
+  assert.equal((await call({ method: 'GET', parts: ['runs'] })).status, 422)
 })
 
 test('a run needs a valid idempotency key and answers 202', async () => {

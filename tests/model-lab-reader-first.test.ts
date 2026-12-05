@@ -239,11 +239,14 @@ function sourceWith(extra: Partial<BffSource>): BffSource {
 const call = (source: BffSource, request: Partial<BffRequest> & Pick<BffRequest, 'method' | 'parts'>) =>
   handleModelLabRequest(source, { body: undefined, idempotencyKey: null, ...request })
 
-test('until a source serves them, the new routes are not found', async () => {
+test('the fixture source serves the new routes (FO-1); an older platform answers 404 for capabilities', async () => {
   const plain = new FixtureSource(DEFAULT_FIXTURE_STATE)
-  assert.equal((await call(plain, { method: 'GET', parts: ['capabilities'] })).status, 404)
-  assert.equal((await call(plain, { method: 'GET', parts: ['runs'], query: new URLSearchParams('job=beat') })).status, 404)
-  assert.equal((await call(plain, { method: 'POST', parts: ['universes', 'resolve'], body: { rule: { kind: 'watchlist' } } })).status, 404)
+  assert.equal((await call(plain, { method: 'GET', parts: ['capabilities'] })).status, 200)
+  assert.equal((await call(plain, { method: 'GET', parts: ['runs'], query: new URLSearchParams('job=beat') })).status, 200)
+  const resolve = await call(plain, { method: 'POST', parts: ['universes', 'resolve'], body: { rule: { kind: 'watchlist' } } })
+  assert.deepEqual([resolve.status, (resolve.body as { outcome: string }).outcome], [200, 'not_open'])
+  const older = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, capabilities: 'absent' })
+  assert.equal((await call(older, { method: 'GET', parts: ['capabilities'] })).status, 404)
   // The existing routes still answer.
   assert.equal((await call(plain, { method: 'GET', parts: ['viewer'] })).status, 200)
 })
@@ -251,9 +254,9 @@ test('until a source serves them, the new routes are not found', async () => {
 test('capabilities, the run index and universe resolve reach the source with a checked request', async () => {
   const seen: { runs?: RunsQuery; rule?: UniverseRule } = {}
   const source = sourceWith({
-    capabilities: ok({ version: 1, jobs: [] }),
-    listRuns: async (query) => { seen.runs = query; return { runs: [], next_cursor: null } },
-    resolveUniverse: async (rule) => { seen.rule = rule; return { tickers: ['AAPL'] } },
+    capabilities: ok({ version: 1, jobs: [] } as never),
+    listRuns: async (query) => { seen.runs = query; return { runs: [], next_cursor: null } as never },
+    resolveUniverse: async (rule) => { seen.rule = rule; return { tickers: ['AAPL'] } as never },
   })
   const caps = await call(source, { method: 'GET', parts: ['capabilities'] })
   assert.deepEqual([caps.status, caps.body], [200, { version: 1, jobs: [] }])
