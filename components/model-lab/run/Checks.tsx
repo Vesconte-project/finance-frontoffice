@@ -1,6 +1,6 @@
 import MissingValue from '@/components/ui/MissingValue'
-import type { CheckFamilies, CheckFamily, FamilyCheckState, FamilyCheck, GuardCheck } from '@/lib/model-lab/contract'
-import { GUARD_STATE_WORD, GUARD_WORDS, guardAnchor, guardCount, guardThreshold, guardValue } from '@/lib/model-lab/guards'
+import type { CheckFamilies, CheckFamily, FamilyCheckState, FamilyCheck, GuardCheck, GuardState } from '@/lib/model-lab/contract'
+import { GUARD_STATE_WORD, GUARD_WORDS, guardAnchor, guardCount, guardThreshold, guardValue, notApplicableLine } from '@/lib/model-lab/guards'
 import { CHECK_STATE_WORD, FAMILY_CHECK_WORDS, PICKED_AFTER_RESULTS, PICKED_AFTER_RESULTS_LINE, checkAnchor, familyCount, hurdleText, valueText, whyLine } from '@/lib/model-lab/checks'
 import { reasonText, reasonWord } from '@/lib/model-lab/results'
 import { MISSING_REASON } from '@/lib/missing-value'
@@ -13,8 +13,8 @@ import { cn } from '@/lib/utils'
  * disc holds, a ring does not hold, a dashed ring was not evaluated (with its reason).
  */
 
-/** Solid disc holds, half disc unclear, ring does not hold, dashed ring not evaluated (§3.2). */
-export function StateMark({ state, className }: { state: FamilyCheckState; className?: string }) {
+/** Solid disc holds, half disc unclear, ring does not hold, dashed ring not evaluated (§3.2); a faint ring does not apply. */
+export function StateMark({ state, className }: { state: FamilyCheckState | GuardState; className?: string }) {
   return (
     <span
       aria-hidden="true"
@@ -24,6 +24,7 @@ export function StateMark({ state, className }: { state: FamilyCheckState; class
         state === 'holds' && 'bg-[var(--text)]',
         state === 'unclear' && 'bg-[linear-gradient(90deg,var(--text)_50%,transparent_50%)]',
         state === 'not_evaluated' && 'border-dashed border-[var(--text-muted)]',
+        state === 'not_applicable' && 'border-[var(--line-strong)]',
         className
       )}
     />
@@ -64,8 +65,8 @@ export function CheckRow({ g, source }: { g: GuardCheck; source: boolean }) {
         </span>
         <span className="hidden sm:block"><Track g={g} /></span>
         <span className="col-span-2 text-caption text-content-muted sm:col-span-1 sm:col-start-3 sm:row-start-1">
-          {value ? <span className="font-mono tabular-nums text-content-primary">{value}</span> : <span data-check-reason="">{reasonText(g.reason ?? undefined).replace(/\.$/, '')}</span>}
-          <span className="font-mono tabular-nums">{` · ${guardThreshold(g)}`}</span>
+          {value ? <span className="font-mono tabular-nums text-content-primary">{value}</span> : <span data-check-reason="">{g.state === 'not_applicable' ? notApplicableLine(g) : reasonText(g.reason ?? undefined).replace(/\.$/, '')}</span>}
+          {g.state === 'not_applicable' ? null : <span className="font-mono tabular-nums">{` · ${guardThreshold(g)}`}</span>}
         </span>
       </div>
     </li>

@@ -51,6 +51,7 @@ async function route(request: NextRequest, context: { params: Promise<{ parts: s
       parts,
       body,
       idempotencyKey: request.headers.get('idempotency-key'),
+      query: request.nextUrl.searchParams,
     })
     return NextResponse.json(result.body, {
       status: result.status,

@@ -1,5 +1,7 @@
 import { AUDIT_METRICS, AUDIT_STATUSES, AUDIT_TESTS, CHECK_SCALES, CLAIM_CHECKS, EXECUTION_MODES, STRESS_CHECKS, STRESS_REASONS, ModelLabError, ROW_FILTERS, ROW_FILTER_REASONS, ROW_FILTER_UNAVAILABLE, SIGNAL_BUCKETS, SIGNAL_CONTRACT, SIGNAL_NOT_EXERCISED, SIGNAL_NOT_EXERCISED_REASONS, SIGNAL_UNAVAILABLE, TIMING_AT, TIMING_ROLES, TIMING_PARTS, TIMING_RESOLUTIONS, TIMING_INSTANT_FIELDS, BAR_SESSIONS, BAR_CLOSES, TIME_UNITS, type TimingClock, type AuditTest, type CheckFamilies, type CheckFamily, type DetailRowFilter, type FamilyCheck, type GuardChecks, type HoldOut, type JointBar, type OverfitProbability, type PickedForward, type QuoteRefusal, type SetResults, type StageCounts, type StressBlock, type DetailTiming, type LeakageAudit, type ReturnBasis, type SignalBar, type SignalHorizon, type SignalInterval, type SignalNotExercised, type SignalStair, type SignalTest, type SignalTicker, type TestResults, type TimingInput, type TimingStop, type Variant, type VariantDetail } from './contract'
 import { MISSING_REASON } from '../missing-value'
+import { readJob } from './jobs'
+import { readResultBlocks } from './result-blocks'
 
 /**
  * Test results: the check made where they enter the frontoffice, the words for
@@ -86,11 +88,12 @@ function checkVariantEnvelope(value: unknown): void {
 }
 
 const guard = (g: unknown) => isRecord(g) && isText(g.id) && GUARD_IDS.has(g.id) && g.family === 'guard'
-  && (g.state === 'holds' || g.state === 'does_not_hold' || g.state === 'not_evaluated')
+  && (g.state === 'holds' || g.state === 'does_not_hold' || g.state === 'not_evaluated' || g.state === 'not_applicable')
   && intOrNull(g.value) && isInt(g.threshold) && (g.comparison === 'eq' || g.comparison === 'gte')
   && isText(g.scale) && GUARD_SCALES.has(g.scale) && countOrNull(g.sampleSize) && isText(g.evidence)
-  // A guard the platform did not evaluate says why and carries no value; one it did has a value.
-  && (g.state === 'not_evaluated' ? isText(g.reason) && g.value === null : g.reason === null && g.value !== null)
+  // A guard the platform did not evaluate, or that does not apply (N-decisions §8), says why and
+  // carries no value; one it judged has a value and no reason.
+  && (g.state === 'not_evaluated' || g.state === 'not_applicable' ? isText(g.reason) && g.value === null : g.reason === null && g.value !== null)
 
 /** Guard checks v1, as a run and a model card (the guards at the first keep) serve them. */
 export function isGuardChecks(value: unknown): value is GuardChecks {
@@ -333,7 +336,13 @@ export function parseTestResults(value: unknown): TestResults {
   for (const variant of value.variants) checkVariant(variant, value.dates, value.benchmarkSeries)
   // B2.3 (finance-backend #158): absent from older backends; the codes are the backend's closed `/fail` set, shown as words or not at all.
   if (value.failedVariants !== undefined && !listOf(value.failedVariants, (f) => isRecord(f) && isText(f.variantId) && isText(f.failureCode) && isText(f.failureStage))) fail()
-  return withSetParts(value) as unknown as TestResults
+  return withJobs(withSetParts(value)) as unknown as TestResults
+}
+
+/** The additive `job` (N-decisions §1) on the run and each variant: null when absent or not a job word, never a failed page. */
+function withJobs(value: Json): Json {
+  const variants = (value.variants as Json[]).map((v) => ({ ...v, job: readJob(v.job) }))
+  return { ...value, job: readJob(value.job), variants }
 }
 
 const SERIES_KEYS = ['netEquity', 'grossEquity', 'benchmarkEquity', 'drawdown', 'grossExposure', 'netExposure', 'turnover', 'cost'] as const
@@ -411,7 +420,16 @@ export function parseVariantDetail(value: unknown): VariantDetail {
   orNull(value.signalActions, (v) => listOf(v, action))
   checkPrediction(value.prediction)
   checkReasons(value.unavailable)
-  return withPhase4(value) as unknown as VariantDetail
+  return withBlocks(withPhase4({ ...value, job: readJob(value.job) })) as unknown as VariantDetail
+}
+
+/** The report's block list, read alone: absent stays absent; a list that is not one, or a block that does not fit, is `detail_part_unreadable`. */
+function withBlocks(value: Json): Json {
+  const read = readResultBlocks(value.blocks)
+  if (read === undefined) return value
+  const out: Json = { ...value, blocks: read?.blocks ?? [] }
+  if (!read || read.dropped) out.unavailable = { ...(value.unavailable as Record<string, string>), blocks: 'detail_part_unreadable' }
+  return out
 }
 
 /* ---------- Phase 4 members (finance-backend #149 timing and rows by filter, #152 leakage audit) ---------- */

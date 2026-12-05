@@ -77,7 +77,7 @@ export default function ChecksSection({ rigor, onRigor, policy, levels, holdout,
           </div>
         </Family>
 
-        <Family name="Placebo" status="Not available yet" id="placebo" unavailable={!PLACEBO_OFFERED}>
+        <Family name="Placebo" status={PLACEBO_OFFERED ? (rigor === 'thorough' ? 'On' : 'Thorough only') : 'Not available yet'} id="placebo" unavailable={!PLACEBO_OFFERED}>
           <p className={styles.slot}>Shuffled labels, label shift, input delay</p>
         </Family>
 

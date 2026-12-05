@@ -3,7 +3,7 @@ import { Equal, EqualNot, Minus } from 'lucide-react'
 import EquityChart, { type ChartItem } from '@/components/model-lab/EquityChart'
 import MissingValue from '@/components/ui/MissingValue'
 import type { CompareFact, CompareFactState, ConfigDifference, DifferenceYear, IntervalEstimate, PairedDifference, RunComparison, VariantDetail } from '@/lib/model-lab/contract'
-import { FACT_LABEL, STATE_LABEL, differenceReasonText, differenceReasonWord } from '@/lib/model-lab/compare'
+import { FACT_LABEL, STATE_LABEL, differenceReasonText, differenceReasonWord, factRows, factsClaim, jobName } from '@/lib/model-lab/compare'
 import { basisLabel, benchmarkName, reasonText, reasonWord } from '@/lib/model-lab/results'
 import { formatDayRange, formatFullDay, formatMonthYearTick } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
@@ -65,6 +65,10 @@ function factText(row: CompareFact, side: 'a' | 'b'): string | null {
     if (!v.symbol || !v.returnBasis) return null
     return `${v.symbol} · ${basisLabel(v.returnBasis)}`
   }
+  if (row.fact === 'job') {
+    const job = row[side].job
+    return job ? jobName(job) : null
+  }
   const v = row[side]
   if (v.costsEnabled === false) return 'Off'
   if (v.costsEnabled === null || v.transactionCostBps === null || v.slippageBps === null) return null
@@ -95,10 +99,11 @@ export function Facts({ comparison }: { comparison: RunComparison }) {
       </Section>
     )
   }
+  const rows = factRows(comparison) ?? comparison.facts
   return (
-    <Section title="Comparable?" aside={comparison.comparable ? 'All four the same' : null}>
-      <ul className="grid gap-x-6 gap-y-5 sm:grid-cols-2 xl:grid-cols-4" aria-label="Comparability facts" data-facts="">
-        {comparison.facts.map((row) => (
+    <Section title="Comparable?" aside={factsClaim(comparison)}>
+      <ul className={cn('grid gap-x-6 gap-y-5 sm:grid-cols-2', rows.length === 5 ? 'lg:grid-cols-3 2xl:grid-cols-5' : 'xl:grid-cols-4')} aria-label="Comparability facts" data-facts="">
+        {rows.map((row) => (
           <li key={row.fact} className="min-w-0 space-y-2" data-fact={row.fact} data-state={row.state}>
             <p className="flex items-center gap-2">
               <StateMark state={row.state} />

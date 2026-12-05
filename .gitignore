@@ -51,4 +51,5 @@ next-env.d.ts
 
 /.next-local/
 /.next-platform/
+/.next-lab/
 /.platform-qa/

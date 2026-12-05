@@ -30,7 +30,8 @@ const MAX_DAYS = 4096
 
 export type FixtureSide = Readonly<{ results: TestResults; variant: Variant; detail: VariantDetail; assets: readonly string[] }>
 
-type Values = Readonly<Record<CompareFactName, Record<string, unknown>>>
+/** The four facts the fixtures serve; the job fact is not served by them yet. */
+type Values = Readonly<Record<Exclude<CompareFactName, 'job'>, Record<string, unknown>>>
 
 function factValues(v: Variant): Values {
   const env = v.envelope
@@ -165,7 +166,7 @@ function paired(a: Map<string, number>, b: Map<string, number>): PairedDifferenc
 export function comparisonOf(a: FixtureSide, b: FixtureSide, internal: boolean): RunComparison {
   const va = factValues(a.variant)
   const vb = factValues(b.variant)
-  const facts = FACTS.map((fact) => ({
+  const facts = (FACTS as readonly (keyof Values)[]).map((fact) => ({
     fact,
     state: !(recorded(fact, va[fact]) && recorded(fact, vb[fact])) ? 'unknown' : same(va[fact], vb[fact]) ? 'same' : 'differs',
     a: va[fact],
