@@ -3,7 +3,7 @@ import test, { beforeEach } from 'node:test'
 import { availability, AVAILABILITY_TAGS } from '../lib/model-lab/availability'
 import { handleModelLabRequest, type BffRequest, type BffSource } from '../lib/model-lab/bff'
 import { camelizeKeys } from '../lib/model-lab/case'
-import { FACTS, differenceReasonText, differenceReasonWord, parseComparison } from '../lib/model-lab/compare'
+import { FACTS, differenceReasonText, differenceReasonWord, factRows, factsClaim, jobName, parseComparison } from '../lib/model-lab/compare'
 import { ModelLabError, type GuardCheck, type ThesisDetail, type ThesisSummary } from '../lib/model-lab/contract'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/model-lab/fixtures/source'
 import { guardCount, guardsHold, notApplicableLine } from '../lib/model-lab/guards'
@@ -193,6 +193,28 @@ test('flag off: four facts comparable, the job in job_fact, and the difference w
   assert.equal(unknown.jobFact?.a.job, null)
   assert.equal(differenceReasonText(unknown.unavailable.difference), 'One run has no recorded job, so results are not compared.')
   upstream(() => parseCompare(comparison({ job_fact: { fact: 'job', state: 'maybe', a: { job: 'beat' }, b: { job: 'beat' } } })))
+})
+
+test('the facts header never claims a match while the job differs or is unknown', () => {
+  const differs = { fact: 'job', state: 'differs', a: { job: 'rise' }, b: { job: 'beat' } }
+  // Flag off: four facts same and comparable, the job apart. It is drawn as a fifth line, once.
+  const off = parseCompare(comparison({ difference: null, unavailable: { difference: 'jobs_differ' }, job_fact: differs }))
+  assert.equal(off.comparable, true)
+  assert.equal(factRows(off)?.length, 5)
+  assert.equal(factRows(off)?.filter((r) => r.fact === 'job').length, 1)
+  assert.equal(factsClaim(off), null)
+  const unknown = parseCompare(comparison({ difference: null, unavailable: { difference: 'job_not_recorded' }, job_fact: { fact: 'job', state: 'unknown', a: { job: null }, b: { job: 'beat' } } }))
+  assert.equal(factsClaim(unknown), null)
+  // Flag on: the job is a fifth row of facts and is not added again.
+  const on = parseCompare(comparison({ facts: [...FOUR, differs], comparable: false, facts_differ: ['job'] }))
+  assert.equal(factRows(on)?.length, 5)
+  assert.equal(factsClaim(on), null)
+  // Every claim is true: five same, four same, or the job apart and same.
+  assert.equal(factsClaim(parseCompare(comparison({ facts: [...FOUR, same('job', { job: 'beat' })] }))), 'All five the same')
+  assert.equal(factsClaim(parseCompare(comparison({ job_fact: { fact: 'job', state: 'same', a: { job: 'beat' }, b: { job: 'beat' } } }))), 'All five the same')
+  assert.equal(factsClaim(parseCompare(comparison())), 'All four the same')
+  assert.equal(jobName('beat'), 'Beat')
+  assert.equal(jobName('fair_value'), 'Fair value')
 })
 
 test('compare reads the job as a separate job_comparison field', () => {

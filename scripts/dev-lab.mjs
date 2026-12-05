@@ -30,19 +30,37 @@ const stubUrl = `http://127.0.0.1:${STUB_PORT}`
 
 const children = new Set()
 let stopping = false
+let killTimer = null
 function stop(code = 0) {
+  process.exitCode ||= code
   if (stopping) return
   stopping = true
-  for (const child of children) if (child.exitCode === null) child.kill('SIGTERM')
-  process.exitCode = code
+  for (const child of children) if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM')
+  // A child that ignores SIGTERM is killed after 5 s, so nothing outlives this script.
+  killTimer = setTimeout(() => {
+    for (const child of children) if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+  }, 5_000)
 }
-for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => stop(0))
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => stop(0))
+process.on('uncaughtException', (error) => {
+  console.error('[dev:lab]', error)
+  stop(1)
+})
+process.on('unhandledRejection', (error) => {
+  console.error('[dev:lab]', error)
+  stop(1)
+})
+// Last resort: a synchronous exit still sends SIGKILL to what is left.
+process.on('exit', () => {
+  for (const child of children) if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+})
 
 function start(name, args, env) {
   const child = spawn(process.execPath, args, { cwd: root, env: { ...process.env, ...env }, stdio: 'inherit' })
   children.add(child)
   child.on('exit', (code, signal) => {
     children.delete(child)
+    if (stopping && children.size === 0 && killTimer) clearTimeout(killTimer)
     if (!stopping) {
       console.error(`[dev:lab] ${name} stopped (${signal ?? `exit ${code}`}); stopping the rest.`)
       stop(code || 1)
@@ -72,7 +90,7 @@ if (!(await waitForStub(stub))) {
     // Model Lab from FixtureSource (lib/model-lab/mode.ts); never on Vercel Production.
     MODEL_LAB_FIXTURES: 'true',
     VERCEL_ENV: 'development',
-    // No Clerk keys needed: the fixture viewer never calls Clerk.
+    // Keyless Clerk provisioning stays off: the Development keys checked above are used.
     NEXT_PUBLIC_CLERK_KEYLESS_DISABLED: 'true',
     // Everything else on the site reads the fixture backend, never a real one.
     BACKEND_BASE_URL: stubUrl,

@@ -144,6 +144,35 @@ export function parseRunsParam(raw: string | string[] | undefined): CompareRef[]
 
 export const refText = (ref: CompareRef): string => (ref.variantId ? `${ref.testId}:${ref.variantId}` : ref.testId)
 
+/* ---------- the facts shown ---------- */
+
+/** A job word in the reader's words: "beat" reads "Beat", "fair_value" reads "Fair value". */
+export function jobName(job: string): string {
+  const words = job.replace(/_/g, ' ')
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+/**
+ * The fact rows to draw: the served rows, and the job once. It is a row of `facts` when
+ * the flag is on, else the separate `jobFact`; never both.
+ */
+export function factRows(comparison: RunComparison): readonly CompareFact[] | null {
+  const rows = comparison.facts
+  if (!rows) return null
+  const job = comparison.jobFact
+  return job && !rows.some((r) => r.fact === JOB_FACT) ? [...rows, job] : rows
+}
+
+/**
+ * The header's claim. Only when every drawn fact is the same; a job that differs or is
+ * not recorded withdraws it, even while `comparable` holds on the four facts.
+ */
+export function factsClaim(comparison: RunComparison): string | null {
+  const rows = factRows(comparison)
+  if (!rows || !comparison.comparable || !rows.every((r) => r.state === 'same')) return null
+  return rows.length === 5 ? 'All five the same' : 'All four the same'
+}
+
 /* ---------- words ---------- */
 
 export const FACT_LABEL: Readonly<Record<CompareFactName, string>> = { period: 'Period', snapshot: 'Data snapshot', benchmark: 'Benchmark', costs: 'Costs', job: 'Job' }
