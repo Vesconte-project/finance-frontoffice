@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
+import { streamed } from './fixtures/streaming'
 
 /*
  * The run report (FO-4; boards RunReport, RunReport-Checks, RunSet, ResultBlocks) on the
@@ -30,6 +31,7 @@ async function open(page: Page, path: string, state = 'role=investor', depth = '
     ...(placeholder ? [{ name: '__clerk_db_jwt', value: 'dvb_placeholder', url: BASE }, { name: '__client_uat', value: '0', url: BASE }] : []),
   ])
   await page.goto(path)
+  await streamed(page)
   await expect(page.locator('[data-run-report]')).toBeVisible()
 }
 

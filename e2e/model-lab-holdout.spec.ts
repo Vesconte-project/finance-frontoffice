@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
+import { streamed } from './fixtures/streaming'
 
 /*
  * F3.1 on the synthetic fixtures (`holdout=` scenario; finance-backend #162): the period bar
@@ -37,6 +38,7 @@ async function open(page: Page, path: string, state: string, depth = 'guided') {
   await cookies(page, state, depth)
   // The hold-out sits on the run report's Checks tab (FO-4).
   await page.goto(`${path}${path.includes('?') ? '&' : '?'}tab=checks`)
+  await streamed(page)
   await expect(page.locator('[data-result-block="honesty.hold_out"]')).toBeVisible()
 }
 

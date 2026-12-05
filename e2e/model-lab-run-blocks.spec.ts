@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
+import { streamed } from './fixtures/streaming'
 
 /*
  * The run report's prediction and data blocks on the synthetic fixtures (F4.1a, FO-4): the
@@ -34,6 +35,7 @@ async function open(page: Page, state: string, depth: string, query = '') {
     ...(placeholder ? [{ name: '__clerk_db_jwt', value: 'dvb_placeholder', url: BASE }, { name: '__client_uat', value: '0', url: BASE }] : []),
   ])
   await page.goto(`${SINGLE}${query}`)
+  await streamed(page)
   await expect(page.locator('[data-run-report]')).toBeVisible()
 }
 
@@ -151,10 +153,13 @@ test('full (admin): every input, the audit seeds and draws, the timing contract 
 test('an older bundle keeps its blocks in place, each not evaluated with its reason', async ({ page }) => {
   await open(page, 'role=investor;detail=v1', 'advanced')
   // What the older bundle does not export reads "Not evaluated" with its reason, never a blank.
-  for (const id of ['why.importance', 'data.folds', 'context.regimes']) {
+  for (const id of ['data.folds', 'context.regimes']) {
     await expect(block(page, id)).toContainText('Not evaluated')
     await expect(block(page, id).getByRole('link', { name: /^Open / })).toHaveCount(0)
   }
+  // What drove it stays open on the stocks that drove the run, served apart from the model's importance.
+  await expect(block(page, 'why.importance')).not.toContainText('Not evaluated')
+  await expect(block(page, 'why.importance').locator('[data-top-contribution]')).toHaveCount(1)
   await open(page, 'role=investor;detail=v1', 'advanced', '?tab=checks')
   await expect(block(page, 'honesty.leakage_audit')).toContainText('Not evaluated')
   await expect(block(page, 'honesty.envelope').locator('[data-named-limit]')).toHaveCount(1)

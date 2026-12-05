@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
+import { streamed } from './fixtures/streaming'
 
 /*
  * Run page polish (README free unit 7): equity on a log axis with the benchmark's
@@ -29,6 +30,7 @@ async function open(page: Page, state: string, depth: string, query = '') {
     ...(placeholder ? [{ name: '__clerk_db_jwt', value: 'dvb_placeholder', url: BASE }, { name: '__client_uat', value: '0', url: BASE }] : []),
   ])
   await page.goto(`${SINGLE}${query}`)
+  await streamed(page)
   await expect(page.locator('[data-run-report]')).toBeVisible()
 }
 

@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
+import { streamed } from './fixtures/streaming'
 
 /*
  * F2.2 on the synthetic fixtures, in the run report (FO-4): claim and stress rows on the
@@ -35,6 +36,7 @@ async function cookies(page: Page, state: string, depth: string) {
 async function open(page: Page, path: string, state: string, depth = 'guided') {
   await cookies(page, state, depth)
   await page.goto(path)
+  await streamed(page)
   await expect(page.locator('[data-run-report]')).toBeVisible()
 }
 
@@ -113,6 +115,7 @@ test('a refused keep shows its reason and the guards that block, as a warning, n
 test('a partial set names its failed variant as a dashed row', async ({ page }) => {
   await cookies(page, 'role=investor;set=partial', 'guided')
   await page.goto(`${SET}?tab=variants`)
+  await streamed(page)
   const failed = page.locator('[data-strip-row][data-failed]')
   await expect(failed).toHaveCount(1)
   await expect(failed).toHaveAttribute('data-strip-row', 'v002')
