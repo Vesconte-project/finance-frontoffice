@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
 import PageFrame from '@/components/model-lab/frame/PageFrame'
-import { CapabilitiesFailure, FeatureLabTabs, GroupMark, ServedTag } from '@/components/model-lab/features/FeatureLabParts'
+import { CapabilitiesFailure, FeatureLabTabs, GroupMark, ServedTag, groupHues } from '@/components/model-lab/features/FeatureLabParts'
 import { buttonClass } from '@/components/ui/Button'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { labContext, load } from '@/lib/model-lab/context'
@@ -31,6 +31,7 @@ export default async function FeatureSetsPage() {
   }
   const view = catalogueView(caps.data)
   const sets = vesconteSets(view)
+  const held = groupHues(sets)
   const own = view.chooseColumns.state === 'available' ? { tag: 'Not yet' as const, reason: OWN_SETS_REASON } : null
 
   return (
@@ -48,7 +49,7 @@ export default async function FeatureSetsPage() {
               {sets.map((s) => (
                 <li key={s.id} className="flex min-w-0 flex-col gap-3 rounded-md border border-[var(--line)] bg-[var(--surface)] p-4" data-feature-set={s.id}>
                   <div className="flex items-center justify-between gap-2 text-sm font-medium">
-                    <GroupMark group={s} />
+                    <GroupMark group={s} held={held} />
                     <span className="font-mono text-xs tabular-nums text-content-muted">{s.features.length}</span>
                   </div>
                   <ul className="flex flex-wrap gap-1.5" aria-label={`${s.id} features`}>

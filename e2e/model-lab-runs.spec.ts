@@ -128,3 +128,13 @@ test('at 390 and 320 px nothing scrolls sideways and nothing logs an error', asy
   }
   expect(errors).toEqual([])
 })
+
+test('the heavy page fits one screen plus one fold on a phone (FV-35)', async ({ page }) => {
+  await preview(page, 'scale=heavy')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/lab/runs')
+  await expect(page.locator('[data-run-row]').first()).toBeVisible()
+  // The page's own content, from the top of the document to the end of the frame (the footer aside).
+  const bottom = await page.evaluate(() => Math.round(document.querySelector('main > div > div')!.getBoundingClientRect().bottom + window.scrollY))
+  expect(bottom).toBeLessThan(1700)
+})

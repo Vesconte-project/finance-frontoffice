@@ -146,7 +146,7 @@ export default function SentenceBuilder({ sentence, onChange, universe, optionTa
   return (
     <div className="space-y-4">
         <div>
-          <p className="sentence font-[var(--font-display)] text-[1.35rem] leading-[2.1] text-content-primary sm:text-[1.6rem]">
+          <p className="sentence font-[var(--font-display)] text-[1.25rem] leading-[1.9] text-content-primary sm:text-[1.6rem] sm:leading-[2.1]">
             I think{' '}
             <Token slot="who" open={open} panelId={panelId} onToggle={toggle}>
               {optionText(WHO_OPTIONS, sentence.who)}

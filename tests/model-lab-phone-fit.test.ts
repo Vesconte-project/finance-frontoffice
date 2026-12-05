@@ -1,0 +1,175 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import test from 'node:test'
+import { parseCapabilities, type Capabilities, type CapabilityJob } from '../lib/model-lab/capabilities'
+import {
+  JOB_NO_VERB_REASON,
+  PHONE_OPEN_SETTINGS,
+  PHONE_OPEN_TILES,
+  PHONE_OPEN_UNIVERSES,
+  jobAvailability,
+  jobSelectable,
+  phoneFolded,
+  requestGate,
+  stepOfCompared,
+} from '../lib/model-lab/composer-steps'
+import { MAX_HUES_PER_SCREEN, heldHue, screenHues } from '../lib/model-lab/frame'
+import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
+import { cn } from '../lib/utils'
+
+/*
+ * FIX-P: the Lab on a phone (FV-35, one screen plus at most one fold), the stale universe
+ * answer, "Change values" across steps, a job that cannot be picked, the three-hue cap and
+ * the class merge that dropped the type tokens.
+ */
+
+const caps = (): Capabilities => parseCapabilities(structuredClone(CAPABILITIES_V1))
+const read = (relativePath: string) => fs.readFileSync(path.join(process.cwd(), relativePath), 'utf8')
+
+/* ---------- phone length ---------- */
+
+test('a phone folds past the cap, keeps the chosen item open, and folds nothing under the cap', () => {
+  assert.deepEqual([...phoneFolded(7, 2)], [2, 3, 4, 5, 6])
+  assert.deepEqual([...phoneFolded(7, 2, [5])], [2, 3, 4, 6])
+  assert.equal(phoneFolded(2, 2).size, 0)
+  assert.equal(phoneFolded(3, 4).size, 0)
+  // A chosen index of -1 (nothing chosen) keeps nothing extra.
+  assert.deepEqual([...phoneFolded(5, 4, [-1])], [4])
+  assert.ok(PHONE_OPEN_SETTINGS >= 1 && PHONE_OPEN_TILES >= 2 && PHONE_OPEN_UNIVERSES >= 2)
+})
+
+test('the composer folds on a phone only, and keeps every control rendered', () => {
+  const steps = read('components/model-lab/composer/Steps.tsx')
+  const composer = read('components/model-lab/Composer.tsx')
+  // The fold is a phone-only class: md and up (and lg for Your run) draw everything.
+  assert.match(steps, /'max-md:hidden'/)
+  assert.match(steps, /data-phone-more=""[\s\S]*?md:hidden/)
+  assert.match(steps, /aria-expanded=\{open\}/)
+  assert.match(steps, /\{open \? 'Show fewer' : `Show \$\{folded\} more`\}/)
+  // "Every setting" stays a closed disclosure.
+  assert.match(steps, /<details className="rounded-md border border-\[var\(--line\)\]" data-every-setting="">/)
+  // Your run: a Details toggle, hidden at lg, folds run size, allowance and variants on a phone only.
+  assert.match(composer, /const runFolded = runOpen \? undefined : 'max-lg:hidden'/)
+  assert.match(composer, /data-composer-run-toggle=""/)
+  assert.match(composer, /data-composer-run-details=""/)
+  // Start run is never folded: the spend block keeps the button outside any folded wrapper.
+  assert.match(composer, /<div className="space-y-4 border-t border-\[var\(--line\)\] pt-4" data-composer-spend="">/)
+  // A blocking finding stays in view.
+  assert.match(composer, /shownQuote\.findings\.some\(\(f\) => f\.severity === 'block'\) \? undefined : runFolded/)
+  // Review on a phone: the checks and the price open from one line each.
+  assert.match(composer, /data-review-checks-toggle=""/)
+  assert.match(composer, /className=\{checksOpen \? undefined : 'max-md:hidden'\} data-review-checks=""/)
+  assert.match(composer, /data-review-quote-toggle=""/)
+  // Stocks and Features draw their own block first, so their settings fold from the start.
+  assert.equal(composer.match(/phoneOpen=\{0\}/g)?.length, 2)
+})
+
+/* ---------- the stale universe answer ---------- */
+
+test('only the latest universe request may land; switching kind drops a late answer', () => {
+  const gate = requestGate()
+  const sector = gate.open()
+  assert.equal(gate.current(sector), true)
+  // The reader switches to "One stock" before the sector list arrives.
+  gate.cancel()
+  assert.equal(gate.current(sector), false)
+  const etfs = gate.open()
+  const again = gate.open()
+  assert.equal(gate.current(etfs), false)
+  assert.equal(gate.current(again), true)
+})
+
+test('the composer checks the gate before applying a resolver answer, and pickKind cancels', () => {
+  const composer = read('components/model-lab/Composer.tsx')
+  const resolve = composer.slice(composer.indexOf('async function resolve('), composer.indexOf('function pickKind('))
+  assert.match(resolve, /const ticket = resolveGate\.current\.open\(\)/)
+  const answered = resolve.indexOf("setUniverseState({ phase: 'answered'")
+  const guard = resolve.indexOf('if (!resolveGate.current.current(ticket)) return')
+  assert.ok(guard > 0 && guard < answered, 'the guard comes before the answer is applied')
+  assert.equal(resolve.match(/if \(!resolveGate\.current\.current\(ticket\)\) return/g)?.length, 2, 'the failure path is guarded too')
+  const pick = composer.slice(composer.indexOf('function pickKind('), composer.indexOf('function applyFix('))
+  assert.match(pick, /resolveGate\.current\.cancel\(\)/)
+})
+
+/* ---------- "Change values" reaches a setting on another step ---------- */
+
+test('a compared setting maps to the step that draws it', () => {
+  const c = caps()
+  assert.equal(stepOfCompared(c, {}), null)
+  assert.equal(stepOfCompared(c, { model: ['ridge'] }), null)
+  assert.equal(stepOfCompared(c, { model: ['ridge', 'gbm'] }), 'model')
+  assert.equal(stepOfCompared(c, { history: [3, 5] }), 'stocks')
+  // A sentence field compared over several values (the horizon) belongs to the Target step.
+  const target = c.sections.find((s) => s.id === 'target')!.settings.find((s) => s.mirrors === 'sentence.horizons' || s.draft === 'sentence.horizons')
+  if (target) assert.equal(stepOfCompared(c, {}, { horizons: [5, 10] }), 'target')
+})
+
+test('Change values opens the owning step when its control is not drawn', () => {
+  const composer = read('components/model-lab/Composer.tsx')
+  const fn = composer.slice(composer.indexOf('function focusCompared('), composer.indexOf('function focusStocks('))
+  assert.match(fn, /stepOfCompared\(capabilities, draft\.values, sentence\)/)
+  assert.match(fn, /if \(owner\) go\(owner, focus\)/)
+  assert.match(fn, /block\.open = true/)
+})
+
+/* ---------- a job that cannot be picked ---------- */
+
+test('a job served available without a verb reads "Not yet" with a reason, never "Available"', () => {
+  const c = caps()
+  const base = c.jobs.find((j) => jobSelectable(j))!
+  const noVerb: CapabilityJob = { ...base, id: 'fair_value_x', derivedFrom: null }
+  assert.equal(jobSelectable(noVerb), false)
+  const tag = jobAvailability(noVerb)
+  assert.equal(tag.state, 'not_yet')
+  assert.equal(tag.reason, JOB_NO_VERB_REASON)
+  assert.ok(JOB_NO_VERB_REASON.split(/\s+/).length <= 14)
+  // A pickable job and a job served not available keep their own tags.
+  assert.deepEqual(jobAvailability(base), base.availability)
+  const notYet = c.jobs.find((j) => j.availability.state !== 'available')
+  if (notYet) assert.deepEqual(jobAvailability(notYet), notYet.availability)
+})
+
+/* ---------- at most three family hues a screen ---------- */
+
+test('the first three distinct hues in render order keep their colour; later families draw in ink', () => {
+  const held = screenHues(['Momentum', 'Other', 'Momentum', 'Volatility', 'Liquidity', 'Quality', 'Value'])
+  assert.equal(MAX_HUES_PER_SCREEN, 3)
+  assert.deepEqual([...held], ['momentum', 'calm', 'volume'])
+  assert.equal(heldHue('Momentum', held), 'momentum')
+  assert.equal(heldHue('Quality', held), null)
+  assert.equal(heldHue('Other', held), null)
+  // Without a cap a mark keeps its own hue (single-mark screens).
+  assert.equal(heldHue('Quality'), 'quality')
+  // Families with no hue never use up a place.
+  assert.deepEqual([...screenHues([null, 'Macro', undefined, 'Growth'])], ['growth'])
+})
+
+test('every Lab screen with family hues passes its held set to the marks', () => {
+  const sites: readonly [string, RegExp][] = [
+    ['app/(app)/lab/page.tsx', /const held = screenHues\(/],
+    ['components/model-lab/home/LabHome.tsx', /<FamilyMark family=\{thesisFamily\(t\)\} held=\{held\}/],
+    ['components/model-lab/home/LabHome.tsx', /<FamilyMark family=\{families\.get\(m\.thesisId\) \?\? 'Other'\} held=\{held\}/],
+    ['components/model-lab/runs/RunsTable.tsx', /const held = screenHues\(/],
+    ['app/(app)/lab/models/page.tsx', /<FamilyMark family=\{group\.name\} held=\{held\}>/],
+    ['components/model-lab/composer/Steps.tsx', /<FamilyMark family=\{family\.id\} held=\{held\} \/>/],
+    ['app/(app)/lab/features/page.tsx', /const held = groupHues\(view\.groups\)/],
+    ['app/(app)/lab/features/sets/page.tsx', /const held = groupHues\(sets\)/],
+  ]
+  for (const [file, pattern] of sites) assert.match(read(file), pattern, file)
+})
+
+/* ---------- the class merge ---------- */
+
+test('cn keeps a type token beside a text colour, and a later size still wins', () => {
+  assert.equal(cn('text-caption text-content-muted', undefined), 'text-caption text-content-muted')
+  assert.equal(cn('text-label-sm', 'text-content-primary'), 'text-label-sm text-content-primary')
+  assert.equal(cn('text-content-primary', 'text-caption'), 'text-content-primary text-caption')
+  assert.equal(cn('text-sm', 'text-caption'), 'text-caption')
+  assert.equal(cn('text-caption', 'text-body-sm'), 'text-body-sm')
+  assert.equal(cn('text-content-muted', 'text-content-primary'), 'text-content-primary')
+})
+
+test('availability tags are at least 12px (FV-35)', () => {
+  assert.match(read('components/model-lab/frame/AvailTag.tsx'), /font-mono text-\[12px\]/)
+})
