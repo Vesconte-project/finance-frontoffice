@@ -8,23 +8,45 @@ import { fixtureId } from '../lib/model-lab/fixtures/random'
  * fixture source does not read a session.
  */
 
-/** Sets the fixture state cookie the way the States switcher writes it, for this test's origin. */
+/**
+ * Sets the fixture state cookie the way the States switcher writes it, for this test's origin, in
+ * this spec's own fixture world (`world=home`): other specs' writes never change its counts.
+ */
 async function preview(page: Page, state: string, depth?: string) {
   // Cookies do not carry a port: this reaches the app on whichever local port the run uses.
   const url = new URL(process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100').origin
-  const cookies = [{ name: 'model_lab_preview', value: encodeURIComponent(state), url }]
+  const cookies = [{ name: 'model_lab_preview', value: encodeURIComponent(`${state ? `${state};` : ''}world=home`), url }]
   if (depth) cookies.push({ name: 'model_lab_depth', value: depth, url })
   await page.context().addCookies(cookies)
 }
 
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
 
+/** The theses stream in behind "Loading your theses": wait for the first row before measuring or counting anything. */
+async function settled(page: Page) {
+  await expect(page.locator('[data-thesis-row]').first()).toBeVisible()
+  await expect(page.locator('[data-past-data-note]')).toBeVisible()
+}
+
+/** Every row drawn on a phone: each fold and each "Show N more" opened by its toggle, as a reader would. */
+async function openFolds(page: Page) {
+  const shut = page.locator('[data-fold-toggle][aria-expanded="false"]:visible')
+  while ((await shut.count()) > 0) await shut.first().click()
+}
+
+/** The bottom of the past-data note, the page's last block: FV-35's budget is on where the content ends. */
+const noteBottom = async (page: Page) => {
+  const note = (await page.locator('[data-past-data-note]').boundingBox())!
+  return note.y + note.height
+}
+
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
+  await preview(page, '')
 })
 
 test.describe('the Lab frame', () => {
-  test('no Lab bar and no row of places: the eyebrow, then the title row with the allowance and New thesis', async ({ page }) => {
+  test('no Lab bar and no row of places: the eyebrow and the title, then the coins and New thesis atop the rail', async ({ page }) => {
     await page.goto('/lab')
     // Round-3 HomeMap "1.3" (FV-32): no Lab-wide tab row; "Model Lab" is the eyebrow above the title (FV-29: no bar).
     await expect(page.getByRole('navigation', { name: 'Model Lab' })).toHaveCount(0)
@@ -40,23 +62,26 @@ test.describe('the Lab frame', () => {
     await page.locator('[data-lab-eyebrow]').getByRole('link', { name: 'Model Lab' }).click()
     await expect(page).toHaveURL(/\/lab$/)
     await expect(page.locator('[data-review-link]')).toHaveCount(0)
-    const title = page.locator('[data-lab-home-title]')
-    await expect(title.getByRole('heading', { name: 'Your theses', level: 1 })).toBeVisible()
-    await expect(title.locator('[data-allowance="meter"]').getByRole('img', { name: /^Allowance: [\d.]+ of 100 coins left, renews [A-Z][a-z]{2} \d{1,2}/ })).toBeVisible()
-    await expect(title.getByRole('link', { name: 'New thesis' })).toHaveAttribute('href', '/lab/new')
-    // The title row's action is the one entry; the places line does not repeat it.
+    await expect(page.locator('[data-lab-home-title]')).toHaveText('Your theses')
+    await expect(page.getByRole('heading', { name: 'Your theses', level: 1 })).toBeVisible()
+    // Round-3 Home: the coins block ("Coins", "Renews …", "N of M left") and New thesis head the rail.
+    const coins = page.locator('[data-home-coins]')
+    await expect(coins.locator('[data-allowance="meter"]').getByRole('img', { name: /^Coins: [\d.]+ of 100 coins left, renews [A-Z][a-z]{2} \d{1,2}/ })).toBeVisible()
+    await expect(coins.locator('[data-allowance="meter"]')).toContainText(/[\d.]+ of 100 left/)
+    await expect(coins.getByRole('link', { name: 'New thesis' })).toHaveAttribute('href', '/lab/new')
+    // The coins block's action is the one entry; the places line does not repeat it.
     await expect(page.getByRole('link', { name: 'New thesis' })).toHaveCount(1)
     // The detail switch changes nothing on the home, so it is not here.
     await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
   })
 
   for (const width of [390, 320]) {
-    test(`at ${width} px the title row keeps New thesis and the allowance inside the screen`, async ({ page }) => {
+    test(`at ${width} px the coins and New thesis stay inside the screen, under the title`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 })
       await page.goto('/lab')
-      const title = page.locator('[data-lab-home-title]')
-      const button = title.getByRole('link', { name: 'New thesis' })
-      const meter = title.locator('[data-allowance="meter"]')
+      const coins = page.locator('[data-home-coins]')
+      const button = coins.getByRole('link', { name: 'New thesis' })
+      const meter = coins.locator('[data-allowance="meter"]')
       await expect(button).toBeVisible()
       await expect(meter).toBeVisible()
       for (const box of [await button.boundingBox(), await meter.boundingBox()]) {
@@ -64,10 +89,13 @@ test.describe('the Lab frame', () => {
         expect(box!.x).toBeGreaterThanOrEqual(0)
         expect(box!.x + box!.width).toBeLessThanOrEqual(width)
       }
-      // New thesis stays beside the title; the allowance takes its own line under them.
-      const h1 = await title.getByRole('heading', { level: 1 }).boundingBox()
-      expect(Math.abs((await button.boundingBox())!.y - h1!.y)).toBeLessThan(h1!.height)
-      expect((await meter.boundingBox())!.y).toBeGreaterThan(h1!.y + h1!.height - 1)
+      // HomePhone: the title, then the coins, then New thesis across the screen.
+      const h1 = await page.getByRole('heading', { level: 1 }).boundingBox()
+      const m = (await meter.boundingBox())!
+      const b = (await button.boundingBox())!
+      expect(m.y).toBeGreaterThan(h1!.y + h1!.height - 1)
+      expect(b.y).toBeGreaterThanOrEqual(m.y + m.height - 1)
+      expect(b.width).toBeGreaterThan(width - 2 * 24 - 1)
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
     })
   }
@@ -102,8 +130,8 @@ test.describe('the Lab frame', () => {
     await preview(page, 'role=admin', 'lab')
     await page.goto('/lab')
     await expect(page.locator('[data-allowance="meter"]:visible').getByRole('img', { name: /^Budget: / })).toBeVisible()
-    // ADMIN_REVIEW_SERVED since F5.1: with no row of places (FV-32), Review is a link in the home's title row.
-    const review = page.locator('[data-lab-home-title]').getByRole('link', { name: 'Review' })
+    // ADMIN_REVIEW_SERVED since F5.1: with no row of places (FV-32), Review is a link under the coins.
+    const review = page.locator('[data-home-coins]').getByRole('link', { name: 'Review' })
     await expect(review).toHaveAttribute('href', '/lab/review')
     await review.click()
     await expect(page.getByRole('heading', { name: 'Review', level: 1 })).toBeVisible()
@@ -112,29 +140,40 @@ test.describe('the Lab frame', () => {
 })
 
 test.describe('the home', () => {
-  test('groups theses by job, each with its mark, its latest run and its kept count', async ({ page }) => {
+  test('groups theses by job, each with its mark, its run strip, its latest run and its kept count', async ({ page }) => {
     await page.goto('/lab')
     await expect(page.getByRole('heading', { name: 'Your theses', level: 1 })).toBeVisible()
-    await expect(page.locator('[data-home-stats]')).toHaveText(/^\d+ theses? · \d+ kept$/)
+    // Round-3 Home: "N theses  N runs  ✓N kept".
+    const stats = page.locator('[data-home-stats]')
+    await expect(stats).toContainText(/\d+ theses?/)
+    await expect(stats.locator('[data-home-runs]')).toHaveText(/^\d+ runs?$/)
+    await expect(stats).toContainText(/\d+ kept/)
     const list = page.getByRole('region', { name: 'Theses', exact: true })
     // One group per job, in the catalogue's order; a thesis whose sentence derives no job comes last.
     await expect(list.locator('[data-job-group]').first()).toHaveAttribute('data-job-group', 'beat')
     await expect(list.getByRole('heading', { name: 'Beat a benchmark', level: 2 })).toBeVisible()
     await expect(list.locator('[data-job-group]').last()).toHaveAttribute('data-job-group', 'none')
+    // The beat job's axis is points ahead of the benchmark, after costs (BE-38 `excess_points`).
     const beat = list.locator('[data-job-group="beat"]')
-    await expect(beat.getByRole('link', { name: 'Runs of Beat a benchmark' })).toHaveAttribute('href', '/lab/runs?job=beat')
+    await expect(beat.locator('[data-board-element="home.strip-axis"]')).toContainText('Points ahead of SPY, after costs')
+    const winners = beat.locator('[data-thesis-row]').first()
+    await expect(winners.locator('[data-thesis-benchmark]')).toHaveText('vs SPY')
+    await expect(winners.locator('[data-thesis-runs]')).toHaveText(/^\d+ runs?$/)
+    await expect(winners.locator('[data-board-element="home.run-strip"]')).toHaveAttribute('data-strip-marks', /^[1-9]\d*$/)
+    // The 90% range is not in the run index (`not_in_durable_record`): the key says Being built, the strip draws none.
+    await expect(page.locator('[data-legend-range]')).toContainText('Being built')
     const row = list.locator('a[href^="/lab/theses/"]').filter({ hasText: 'Cheap, profitable' }).first()
     await expect(row.locator('[data-family]')).toHaveAttribute('data-family', 'value')
     await expect(row.locator('[data-latest-run] time')).toHaveText(/^[A-Z][a-z]{2} \d{1,2}$/)
-    await expect(row.locator('[data-latest-run]')).toContainText(/[+−]\d+\.\d%\s*vs [+−]\d+\.\d%/)
+    await expect(row.locator('[data-latest-run] [data-return]')).toHaveText(/[+−]\d+\.\d%/)
     await expect(row.locator('[data-kept]')).toHaveText('Kept')
     // No check counts, no lede; one shared footnote at the foot.
     expect(await list.innerText()).not.toMatch(/checks hold|\d+ ?\/ ?5\b/)
     await expect(page.locator('[data-past-data-note]')).toHaveText('Past data only. Not a forecast, not advice.')
   })
 
-  test('a thesis row prints the same after-costs figure as Recent runs and the Runs table for the same run (served in percent)', async ({ page }) => {
-    const figure = /[+−]\d+\.\d%/
+  test('a thesis row prints the same figure as Recent runs and the Runs table for the same run, in its job’s measure', async ({ page }) => {
+    const figure = /[+−]\d+\.\d%?/
     const read = (s: string | null) => s?.match(figure)?.[0] ?? null
     await page.goto('/lab')
     // Each thesis row's run and its figure; a set has none (per variant).
@@ -154,8 +193,7 @@ test.describe('the home', () => {
       for (const row of await page.locator('[data-run-row]').all()) {
         const run = (await row.getAttribute('data-run-row'))!
         if (!rows.has(run)) continue
-        // The return after costs is the first number column of the row.
-        expect(rows.get(run), `Runs table, run ${run}`).toBe(read(await row.locator('td.text-right.font-mono').first().innerText()))
+        expect(rows.get(run), `Runs table, run ${run}`).toBe(read(await row.locator('[data-run-value]').innerText()))
         if (rows.get(run) !== null) compared++
       }
     }
@@ -163,18 +201,28 @@ test.describe('the home', () => {
     expect(compared).toBeGreaterThan(0)
   })
 
-  test('the kept models are counted and split by job; the recent runs are one job, with links to the others', async ({ page }) => {
+  test('the kept models are counted and split by job; the recent runs are grouped by job, with a link to Runs', async ({ page }) => {
     await page.goto('/lab')
     const kept = page.getByRole('region', { name: 'Kept models' })
     await expect(kept.locator('[data-kept-count]')).toHaveText('3')
     await expect(kept.getByRole('heading', { level: 3 })).toHaveText(['Beat a benchmark', 'Go up'])
     await expect(kept.getByRole('link', { name: 'Models', exact: true })).toHaveAttribute('href', '/lab/models')
     const recent = page.getByRole('region', { name: 'Recent runs' })
-    await expect(recent.getByRole('heading', { level: 3 })).toHaveCount(1)
+    // Round-3 Home: one heading per job read, each with its own measure.
+    await expect(recent.getByRole('heading', { level: 3 })).toHaveText(['Beat a benchmark', 'Go up'])
     await expect(recent.locator('[data-runs-link]')).toHaveAttribute('href', /^\/lab\/runs\?job=[a-z_]+$/)
     await expect(recent.locator('[data-runs-link]')).toHaveText(/^Runs · \d+$/)
     // Never a list of every run.
     await expect(page.getByRole('link', { name: /^All runs/ })).toHaveCount(0)
+  })
+
+  test('worth comparing: two runs of one thesis, their gap with its 90% range, and a way into Compare', async ({ page }) => {
+    await page.goto('/lab')
+    const pair = page.getByRole('region', { name: 'Worth comparing' })
+    await expect(pair.locator('[data-pair-side]')).toHaveCount(2)
+    await expect(pair.locator('[data-pair-gap]')).toBeVisible()
+    await expect(pair.locator('[data-pair-compare]')).toHaveAttribute('href', /^\/lab\/compare\?/)
+    await expect(pair).toContainText(/Could be luck|Range clear of 0/)
   })
 
   test('before the run index is installed, recent runs say so with their tag; a failed read says so in its place', async ({ page }) => {
@@ -190,15 +238,20 @@ test.describe('the home', () => {
     await expect(page.getByRole('region', { name: 'Recent runs' }).locator('[data-prompt-panel][data-status="error"]')).toBeVisible()
   })
 
-  test('many theses: a job group shows three and opens the rest; drafts are not tested', async ({ page }) => {
+  test('many theses: a job group shows three and opens the rest; drafts are not run', async ({ page }) => {
     await preview(page, 'account=many')
     await page.goto('/lab')
     const list = page.getByRole('region', { name: 'Theses', exact: true })
     const beat = list.locator('[data-job-group="beat"]')
     await expect(beat.locator('a[href^="/lab/theses/"]:visible')).toHaveCount(3)
-    await beat.getByText(/^Show \d+ more$/).click()
+    await beat.locator('[data-fold-toggle="rows"]:visible').click()
     expect(await beat.locator('a[href^="/lab/theses/"]:visible').count()).toBeGreaterThan(3)
-    await expect(list.locator('[data-missing-value][data-reason="Not tested"]')).toHaveCount(2)
+    // Round-3 Home: a draft's strip says "Not run" and its latest cell "Draft"; never a number.
+    // Four drafts, the two `fall-less` theses among them: no job, so never run (finance-backend `job_of`).
+    await expect(list.locator('[data-thesis-row]').filter({ has: page.getByText('Not run', { exact: true }) })).toHaveCount(4)
+    await expect(list.locator('[data-latest-run]').getByText('Draft', { exact: true })).toHaveCount(4)
+    // A thesis whose job is not recorded has no run results.
+    await expect(list.locator('[data-job-group="none"] [data-strip-marks]')).toHaveCount(0)
   })
 
   test('unread alerts are one link into the site inbox, never a second list; a failed inbox says so in its place', async ({ page }) => {
@@ -236,6 +289,7 @@ test.describe('the home', () => {
   test('at 390 px: one column, theses then recent runs then kept models, inside one screen plus a fold', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/lab')
+    await settled(page)
     const y = async (name: string, exact = false) => (await page.getByRole('region', { name, exact }).boundingBox())!.y
     const theses = await y('Theses', true)
     const recent = await y('Recent runs')
@@ -243,14 +297,151 @@ test.describe('the home', () => {
     expect(theses).toBeLessThan(recent)
     expect(recent).toBeLessThan(kept)
     expect(await overflow(page)).toBeLessThanOrEqual(0)
-    // The budget is for four theses, whatever earlier specs added to the shared fixture world (the
-    // flow spec adds one): rows past the fourth are taken off, a missing fourth is added at the
-    // tallest row's height. A new job group's heading stays counted, so this only ever errs strict.
-    const rows = await page.locator('[data-thesis-row]').evaluateAll((all) => all.filter((r) => r.checkVisibility()).map((r) => r.getBoundingClientRect().height))
-    expect(rows.length).toBeGreaterThanOrEqual(3)
-    const extra = rows.length >= 4 ? rows.slice(4).reduce((sum, h) => sum + h, 0) : -(4 - rows.length) * Math.max(...rows)
-    const note = await page.locator('[data-past-data-note]').boundingBox()
-    expect(note!.y - extra, `${rows.length} theses`).toBeLessThanOrEqual(1700)
+    // HomePhone: each job is a fold, only the first open, so the page keeps its length whatever the count.
+    const folds = await page.locator('[data-fold="job"]').evaluateAll((all) => all.map((d) => d.getAttribute('data-open') === 'true'))
+    expect(folds[0]).toBe(true)
+    expect(folds.slice(1).every((open) => !open)).toBe(true)
+    expect(await noteBottom(page)).toBeLessThanOrEqual(1700)
+  })
+
+  // FV-35: the phone page ends within 1700 px, measured at the note's bottom, whatever the account.
+  for (const [state, width] of [['account=many', 390], ['account=board', 390], ['account=many', 320], ['account=board', 320]] as const) {
+    test(`at ${width} px ${state} still ends within one screen plus a fold (1700 px)`, async ({ page }) => {
+      await preview(page, state)
+      await page.setViewportSize({ width, height: 844 })
+      await page.goto('/lab')
+      await settled(page)
+      expect(await overflow(page)).toBeLessThanOrEqual(0)
+      expect(await noteBottom(page)).toBeLessThanOrEqual(1700)
+    })
+  }
+
+  // Codex review of PR #214: at 320 px the row's strip, latest run and kept cells must share the width, never overlap.
+  for (const state of ['account=many', '']) {
+    test(`at 320 px a thesis row never scrolls sideways and its latest run and kept cells never overlap (${state || 'default'})`, async ({ page }) => {
+      if (state) await preview(page, state)
+      await page.setViewportSize({ width: 320, height: 800 })
+      await page.goto('/lab')
+      await settled(page)
+      // Every row drawn: each job's fold and each "Show N more" opened (drafts come last in a group).
+      await openFolds(page)
+      expect(await overflow(page)).toBeLessThanOrEqual(0)
+      const rows = await page.locator('[data-thesis-row]').evaluateAll((all) =>
+        all
+          .filter((r) => r.checkVisibility())
+          .map((r) => {
+            const box = (sel: string) => r.querySelector(sel)!.getBoundingClientRect()
+            const latest = box('[data-latest-run]')
+            const kept = box('[data-kept]')
+            const row = r.getBoundingClientRect()
+            return {
+              id: r.getAttribute('data-thesis-row'),
+              draft: /Draft/.test((r.querySelector('[data-latest-run]') as HTMLElement).innerText),
+              set: /Per variant/.test((r as HTMLElement).innerText),
+              overlap: latest.right > kept.left + 0.5 && latest.bottom > kept.top + 0.5 && kept.bottom > latest.top + 0.5,
+              inside: latest.left >= row.left - 0.5 && kept.right <= row.right + 0.5,
+            }
+          }),
+      )
+      expect(rows.length).toBeGreaterThan(0)
+      // The rows the review named are here: a draft in the many-theses account, a set in the default one.
+      expect(rows.some((r) => (state ? r.draft : r.set)), JSON.stringify(rows)).toBe(true)
+      for (const r of rows) {
+        expect(r.overlap, `row ${r.id}`).toBe(false)
+        expect(r.inside, `row ${r.id}`).toBe(true)
+      }
+    })
+  }
+})
+
+test.describe('the run strips and their axis', () => {
+  // Review B1 (wave 1): on a phone the axis and every strip of a group share one column track, so a
+  // dot sits under its tick. Measured on the real boxes: the strip's 0 under the axis's 0, both ends level.
+  for (const width of [390, 320]) {
+    test(`at ${width} px each strip's 0 sits under its group's axis 0, within 1 px`, async ({ page }) => {
+      await preview(page, 'account=board')
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/lab')
+      await settled(page)
+      await openFolds(page)
+      const groups = await page.locator('[data-job-group]').evaluateAll((all) =>
+        all.map((g) => {
+          const axis = g.querySelector('[data-board-element="home.strip-axis"]')!
+          const zero = (el: Element) => {
+            const b = el.querySelector('[data-zero]')!.getBoundingClientRect()
+            return b.left + b.width / 2
+          }
+          const box = axis.getBoundingClientRect()
+          return {
+            job: g.getAttribute('data-job-group'),
+            axis: { left: box.left, right: box.right, zero: zero(axis) },
+            strips: [...g.querySelectorAll('[data-strip-marks]')].filter((s) => s.checkVisibility()).map((s) => {
+              const b = s.getBoundingClientRect()
+              return { left: b.left, right: b.right, width: b.width, zero: zero(s) }
+            }),
+          }
+        }),
+      )
+      const strips = groups.flatMap((g) => g.strips.map((s) => ({ ...s, job: g.job, axis: g.axis })))
+      // The board account draws strips in more than one group.
+      expect(new Set(strips.map((s) => s.job)).size, JSON.stringify(groups)).toBeGreaterThan(1)
+      for (const s of strips) {
+        expect(Math.abs(s.zero - s.axis.zero), `${s.job} zero`).toBeLessThanOrEqual(1)
+        expect(Math.abs(s.left - s.axis.left), `${s.job} left`).toBeLessThanOrEqual(1)
+        expect(Math.abs(s.right - s.axis.right), `${s.job} right`).toBeLessThanOrEqual(1)
+        // The strip's stated minimum: 96 px at 320, wider above.
+        expect(s.width).toBeGreaterThanOrEqual(width === 320 ? 95 : 160)
+      }
+    })
+  }
+
+  test('at 1440 px a heavy account keeps the home within 1800 px, the rest of each later job one tap away', async ({ page }) => {
+    await preview(page, 'account=many')
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/lab')
+    await settled(page)
+    expect(await noteBottom(page)).toBeLessThanOrEqual(1800)
+    await expect(page.locator('[data-job-group="beat"] [data-thesis-row]:visible')).toHaveCount(3)
+    await expect(page.locator('[data-job-group="rise"] [data-thesis-row]:visible')).toHaveCount(2)
+    await expect(page.locator('[data-job-group="rise"] [data-fold-toggle="rows"]:visible')).toHaveText('Show 2 more')
+  })
+
+  test('no control sits inside a row link, and the desktop job heads are headings, not toggles', async ({ page }) => {
+    await preview(page, 'account=board')
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/lab')
+    await settled(page)
+    await expect(page.locator('[data-kept-model]').first()).toBeVisible()
+    await expect(page.locator('[data-recent-run]').first()).toBeVisible()
+    // A missing value inside a link says its reason in words: never a tip button nested in <a>.
+    expect(await page.locator('[data-thesis-row] button, [data-kept-model] button, [data-recent-run] button').count()).toBe(0)
+    await expect(page.locator('[data-kept-model]').first()).toBeVisible()
+    // From 640 px no job toggle is drawn: no tab stop announces "collapsed" over rows that show.
+    expect(await page.locator('[data-job-toggle]').evaluateAll((all) => all.filter((s) => s.checkVisibility()).length)).toBe(0)
+    await expect(page.getByRole('heading', { name: 'Beat a benchmark', level: 2 })).toBeVisible()
+    await expect(page.locator('[data-job-group="rise"] [data-thesis-row]').first()).toBeVisible()
+    // Review round 2, N2: no group's first rows sit in a <details> (a closed one needs `::details-content`
+    // to show its contents, which older browsers lack), and "N more jobs" is plain markup too.
+    const wrapped = await page.locator('[data-job-group]').evaluateAll((groups) => groups.map((g) => (g.querySelector('[data-thesis-row]')?.closest('details') ? g.getAttribute('data-job-group') : null)).filter(Boolean))
+    expect(wrapped).toEqual([])
+    expect(await page.locator('[data-home-theses] details').count()).toBe(0)
+    // No fold toggle is drawn at this width but "Show N more"; every row it hides is one press away.
+    expect(await page.locator('[data-fold-toggle="job"]:visible, [data-fold-toggle="more"]:visible').count()).toBe(0)
+  })
+
+  test('Worth comparing draws its pair in the job measure, says "same job", and Compare opens A − B as the card', async ({ page }) => {
+    await preview(page, 'account=board')
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/lab')
+    await settled(page)
+    const card = page.getByRole('region', { name: 'Worth comparing' })
+    await expect(card.locator('[data-pair-job="same"]')).toHaveText('· same job')
+    await expect(card.getByText('Gap A − B, 90% range')).toBeVisible()
+    const [a, b] = ((await card.getAttribute('data-worth-comparing')) ?? '').split(' ')
+    const href = (await card.locator('[data-pair-compare]').getAttribute('href')) ?? ''
+    const runs = decodeURIComponent(new URL(href, 'http://x').searchParams.get('runs') ?? '')
+    expect(runs.indexOf(a)).toBeGreaterThanOrEqual(0)
+    expect(runs.indexOf(a)).toBeLessThan(runs.indexOf(b))
   })
 })
 

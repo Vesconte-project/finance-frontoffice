@@ -1,0 +1,96 @@
+import { formatDay } from '@/lib/format-date'
+import { boardElement } from '@/lib/model-lab/board-elements'
+import { formatMeasure, position, tickLabel, type Measure, type StripMark } from '@/lib/model-lab/run-strip'
+import { cn } from '@/lib/utils'
+
+/*
+ * The run strip and its axis (round-3 Home, HomePhone and Runs). Lines are drawn in SVG; the
+ * marks are positioned by percent so a dot stays round at every width. Ink for the axis, the
+ * family's hue (or quiet ink) for the marks, so no mark reads as a verdict (FV-35).
+ */
+
+/** The check over a kept run (the board's tick). */
+function KeptTick({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 12 12" aria-hidden="true" className={cn('h-2.5 w-2.5', className)}>
+      <path d="M2 6.5 L5 9.2 L10 3" fill="none" stroke="var(--text)" strokeWidth="1.6" />
+    </svg>
+  )
+}
+
+/**
+ * One thesis's runs on its group's scale: the 0 line, an earlier run as a ring, the latest as a
+ * filled dot, and a check over each kept run. A run without a value in the measure (a set, an
+ * unfinished run) has no mark: it is never drawn at 0.
+ */
+export function RunStrip({
+  marks,
+  measure,
+  color,
+  name,
+  element = 'home.run-strip',
+  className,
+}: {
+  marks: readonly StripMark[]
+  measure: Measure
+  /** The thesis family's colour, or quiet ink. */
+  color: string
+  /** Starts the accessible name ("Recent winners…, points ahead of SPY…: Nov 26 −3.1, …"). */
+  name: string
+  element?: string
+  className?: string
+}) {
+  const zero = position(0, measure) * 100
+  const label = `${name}, ${measure.title.toLowerCase()}: ${marks.length ? marks.map((m) => `${formatDay(m.at) ?? ''} ${formatMeasure(m.value, measure.kind)}${m.kept ? ' kept' : ''}`).join(', ') : 'no run with one number'}`
+  return (
+    <span role="img" aria-label={label} className={cn('relative block h-7 w-full', className)} data-strip-marks={marks.length} {...boardElement(element)}>
+      <svg aria-hidden="true" className="absolute inset-0 h-full w-full overflow-visible" preserveAspectRatio="none" viewBox="0 0 100 28">
+        <line x1="0" y1="16" x2="100" y2="16" stroke="var(--line)" vectorEffect="non-scaling-stroke" />
+        <line x1={zero} y1="7" x2={zero} y2="25" stroke="var(--line-strong)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <span aria-hidden="true" className="absolute inset-y-0 w-0" style={{ left: `${zero}%` }} data-zero="" />
+      {marks.map((m) => {
+        const x = position(m.value, measure) * 100
+        return (
+          <span key={m.testId} aria-hidden="true" className="absolute top-4" style={{ left: `${x}%` }} data-mark={m.latest ? 'latest' : 'earlier'}>
+            {m.kept ? <KeptTick className="absolute -top-[15px] left-0 -translate-x-1/2" /> : null}
+            <span
+              className={cn('absolute left-0 top-0 block -translate-x-1/2 -translate-y-1/2 rounded-full', m.latest ? 'h-3 w-3' : 'h-2 w-2 border-2 bg-[var(--surface)]')}
+              style={m.latest ? { background: color } : { borderColor: color }}
+            />
+          </span>
+        )
+      })}
+    </span>
+  )
+}
+
+/** The group's axis over the strip column: the measure's name, then its ticks with 0 in ink. */
+export function StripAxis({ measure, element = 'home.strip-axis', className }: { measure: Measure; element?: string; className?: string }) {
+  return (
+    <span className={cn('block w-full', className)} {...boardElement(element)}>
+      {/* Never cut. Wide: it wraps over the strip. Phone: one line, running on over the empty Latest and Kept heads of its row. */}
+      <span className="block text-caption leading-tight text-content-secondary max-sm:whitespace-nowrap">{measure.title}</span>
+      <span role="img" aria-label={`${measure.title}, scale ${tickLabel(measure.min, measure.kind)} to ${tickLabel(measure.max, measure.kind)}`} className="relative mt-0.5 block h-5 w-full">
+        {measure.ticks.map((t) => {
+          const x = position(t, measure) * 100
+          // Phones keep the ends and 0, as HomePhone does.
+          const end = t === measure.min || t === measure.max || t === 0
+          return (
+            <span key={t} aria-hidden="true" className={cn('absolute top-0 flex -translate-x-1/2 flex-col items-center', !end && 'max-sm:hidden')} style={{ left: `${x}%` }}>
+              <span className={cn('font-mono text-[12px] leading-none', t === 0 ? 'text-content-primary' : 'text-content-muted')}>{tickLabel(t, measure.kind)}</span>
+              <span className="mt-0.5 block h-1.5 w-px bg-[var(--line-strong)]" data-zero={t === 0 ? '' : undefined} />
+            </span>
+          )
+        })}
+      </span>
+    </span>
+  )
+}
+
+/** The measure's number, in gain or loss ink, with its sign: "+11.7" (points) or "+25.1%". */
+export function MeasureValue({ value, kind, className }: { value: number; kind: Measure['kind']; className?: string }) {
+  return <span className={cn('font-mono tabular-nums', value > 0 ? 'text-[var(--up-ink,var(--up))]' : value < 0 ? 'text-[var(--down)]' : 'text-content-primary', className)}>{formatMeasure(value, kind)}</span>
+}
+
+export { KeptTick }

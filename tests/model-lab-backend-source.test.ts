@@ -22,7 +22,10 @@ const line = (over: Record<string, unknown> = {}) => ({
   sentence: { who: 'momentum', universe: 'picks', does: 'outperform', benchmark: 'market', condition: 'any', horizons: [10], gains: [5], losses: [3] },
   job: 'beat', assets: ['AAPL', 'MSFT'], status: 'tested', checks_holding: 0, checks_total: 0, tested_at: '2026-12-01T10:00:00+00:00',
   return_after_costs: 51.125, benchmark_return: 39.367, sparkline: { thesis: [1, 1.2, 1.51125], benchmark: [1, 1.1, 1.39367] },
-  test_id: TEST, unavailable: { checks: 'not_built' }, shared_at: null, ...over,
+  // BE-38 (finance-backend 419741c, docs/model-lab-api.md "Linha de uma tese"): points ahead after
+  // costs, the 90% range (Pro and up; Free gets null with the plan's reason), the model and horizon.
+  excess_points: 11.758, excess_points_interval_90: null, models: ['logit'], horizons: [10],
+  test_id: TEST, unavailable: { checks: 'not_built', excess_points_interval_90: 'internal_plan_required' }, shared_at: null, ...over,
 })
 
 type Call = { url: string; method: string; body: unknown }
@@ -54,7 +57,12 @@ test('GET /theses: the line keeps the served percent, 51.125 is 51.125 and print
   assert.equal(percent(t.returnAfterCosts!), '+51.1%')
   assert.equal(t.testId, TEST)
   assert.equal(t.checksHolding, 0)
-  assert.deepEqual(t.unavailable, { checks: 'not_built' })
+  assert.deepEqual(t.unavailable, { checks: 'not_built', excessPointsInterval90: 'internal_plan_required' })
+  // BE-38 points ahead after costs are points, never scaled; the Free range stays null with its reason.
+  assert.equal(t.excessPoints, 11.758)
+  assert.equal(t.excessPointsInterval90, null)
+  assert.deepEqual(t.models, ['logit'])
+  assert.deepEqual(t.horizons, [10])
   assert.equal(calls[0].url, `/v1/model-lab/theses?account_id=${ACCOUNT}`)
 })
 

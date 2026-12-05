@@ -170,7 +170,9 @@ test('every Lab screen with family hues passes its held set to the marks', () =>
     ['components/model-lab/home/LabHome.tsx', /<FamilyMark family=\{thesisFamily\(t\)\} held=\{held\}/],
     ['components/model-lab/home/LabHome.tsx', /<FamilyMark family=\{families\.get\(m\.thesisId\) \?\? 'Other'\} held=\{held\}/],
     ['components/model-lab/runs/RunsTable.tsx', /const held = screenHues\(/],
-    ['app/(app)/lab/models/page.tsx', /<FamilyMark family=\{group\.name\} held=\{held\}>/],
+    // Models (round 3): each model's family mark, as on the board, no longer the job heading (review "passes blindly").
+    ['app/(app)/lab/models/page.tsx', /const held = screenHues\(shown\.flatMap\(\(s\) => s\.rows\.map\(\(r\) => r\.family\)\)\)/],
+    ['components/model-lab/models/ModelsParts.tsx', /<FamilyMark family=\{row\.family\} held=\{held\}>/],
     ['components/model-lab/composer/Steps.tsx', /<FamilyMark family=\{family\.id\} held=\{held\} \/>/],
     ['app/(app)/lab/features/page.tsx', /const held = groupHues\(view\.groups\)/],
     ['app/(app)/lab/features/sets/page.tsx', /const held = groupHues\(sets\)/],
@@ -266,10 +268,12 @@ test('the versions line names how many and the current one', () => {
   assert.match(src, /return current \? `\$\{versions\.length\} · \$\{current\.label\} current` : `\$\{versions\.length\}`/)
 })
 
-test('the dossier facts sit two across on a phone, four at lg', () => {
-  const page = read('app/(app)/lab/features/[id]/page.tsx')
-  assert.match(page, /<dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:gap-x-8 lg:grid-cols-4">/)
-  assert.match(page, /<div className="col-span-2 min-w-0 space-y-1 lg:col-span-4">/)
+test('the dossier facts sit two across on a phone, five at lg (round-3 FeaturesDossier)', () => {
+  const src = read('components/model-lab/features/DossierParts.tsx')
+  assert.match(src, /className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-\[var\(--line\)\] bg-\[var\(--line\)\] lg:grid-cols-5"/)
+  // The fifth fact takes the whole last row on a phone.
+  assert.match(src, /wide && 'col-span-2 lg:col-span-1'/)
+  assert.match(src, /label="Kept models using it"\n\s+wide\n/)
 })
 
 test('Lab text is at least 12px: no 9, 10 or 11 px class, micro token or small SVG font', () => {

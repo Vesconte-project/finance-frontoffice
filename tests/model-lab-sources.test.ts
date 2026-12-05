@@ -186,7 +186,10 @@ const runItem = (patch: Json = {}): Json => ({
   test_id: 't1', run_id: 'j1', thesis_id: 'th1', thesis_title: 'A thesis', statement: 'A sentence', job: 'beat',
   universe: { kind: 'list', count: 8 }, at: '2026-12-04T10:00:00+00:00', finished_at: '2026-12-04T10:06:00+00:00',
   status: 'completed', failure_code: null, variants: 1, kept: false, cost: 1.4,
-  numbers: { return_after_costs: 3.2, benchmark_return: 1.1, worst_fall: -12.5, unavailable: {} }, unavailable: {}, ...patch,
+  // BE-38 (finance-backend 419741c `RunNumbers`): points ahead after costs; the 90% range is never in the index.
+  models: ['logit'], horizons: [10],
+  numbers: { return_after_costs: 3.2, benchmark_return: 1.1, worst_fall: -12.5, excess_points: 2.1, excess_points_interval_90: null, unavailable: { excess_points_interval_90: 'not_in_durable_record' } },
+  unavailable: {}, ...patch,
 })
 const runPage = (patch: Json = {}): Json => ({
   job: 'beat', items: [runItem()], next_cursor: null,
@@ -199,7 +202,19 @@ test('the run index reads the BE-4 shape, raw, into camelCase', () => {
   assert.deepEqual(page.counts, { total: 1, byJob: { beat: 1, rise: 0, barrier: 0, meta_label: 0 }, jobNotRecorded: 0 })
   const [item] = page.items
   assert.deepEqual([item.testId, item.runId, item.thesisTitle, item.universe, item.kept, item.cost], ['t1', 'j1', 'A thesis', { kind: 'list', count: 8 }, false, 1.4])
-  assert.deepEqual(item.numbers, { returnAfterCosts: 3.2, benchmarkReturn: 1.1, worstFall: -12.5, unavailable: {} })
+  assert.deepEqual(item.numbers, { returnAfterCosts: 3.2, benchmarkReturn: 1.1, worstFall: -12.5, excessPoints: 2.1, excessPointsInterval90: null, unavailable: { excessPointsInterval90: 'not_in_durable_record' } })
+  assert.deepEqual([item.models, item.horizons], [['logit'], [10]])
+  // A backend before BE-38 sends none of them: each is null and marked not served, never 0.
+  const before = runItem()
+  delete before.models
+  delete before.horizons
+  before.numbers = { return_after_costs: 3.2, benchmark_return: 1.1, worst_fall: -12.5, unavailable: {} }
+  const old = parseRunIndex(runPage({ items: [before] })).items[0]
+  assert.deepEqual([old.numbers.excessPoints, old.numbers.excessPointsInterval90, old.models, old.horizons], [null, null, null, null])
+  assert.deepEqual(old.numbers.unavailable, { excessPoints: 'not_served', excessPointsInterval90: 'not_served' })
+  assert.deepEqual(old.unavailable, { models: 'not_served', horizons: 'not_served' })
+  // A null without its reason is malformed.
+  assert.throws(() => parseRunIndex(runPage({ items: [runItem({ numbers: { return_after_costs: 3.2, benchmark_return: 1.1, worst_fall: -12.5, excess_points: null, excess_points_interval_90: null, unavailable: {} } })] })))
   // A set has no headline: each number is null with its reason.
   const set = parseRunIndex(runPage({ items: [runItem({ variants: 4, numbers: { return_after_costs: null, benchmark_return: null, worst_fall: null, unavailable: { return_after_costs: 'test_is_a_set', benchmark_return: 'test_is_a_set', worst_fall: 'test_is_a_set' } } })] }))
   assert.equal(set.items[0].numbers.unavailable.returnAfterCosts, 'test_is_a_set')

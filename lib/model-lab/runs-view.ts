@@ -44,6 +44,8 @@ export type RunsView = Readonly<{
   cursor: string | null
   /** The cursors of the pages before this one, oldest first; page 1 has none. */
   trail: readonly string[]
+  /** "Group by: None" (round-3 Runs): one list instead of thesis groups. Absent or false: grouped by thesis. */
+  flat?: boolean
 }>
 
 export const EMPTY_VIEW: RunsView = { job: null, q: null, kept: null, universeKind: null, thesisId: null, cursor: null, trail: [] }
@@ -77,6 +79,7 @@ export function parseRunsView(params: Params): RunsView {
     cursor: cursorOk ? cursor : null,
     // Earlier pages mean nothing on page 1.
     trail: cursorOk ? trail.slice(-MAX_TRAIL) : [],
+    ...(one(params, 'group') === 'none' ? { flat: true } : {}),
   }
 }
 
@@ -88,6 +91,7 @@ export function runsHref(view: Partial<RunsView>): string {
   if (view.kept !== undefined && view.kept !== null) params.set('kept', String(view.kept))
   if (view.universeKind) params.set('universe_kind', view.universeKind)
   if (view.thesisId) params.set('thesis', view.thesisId)
+  if (view.flat) params.set('group', 'none')
   if (view.cursor) {
     params.set('cursor', view.cursor)
     if (view.trail?.length) params.set('trail', view.trail.slice(-MAX_TRAIL).join(TRAIL_SEPARATOR))
