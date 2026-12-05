@@ -165,7 +165,9 @@ test('every Lab screen with family hues passes its held set to the marks', () =>
     ['components/model-lab/home/LabHome.tsx', /<FamilyMark family=\{thesisFamily\(t\)\} held=\{held\}/],
     ['components/model-lab/home/LabHome.tsx', /<FamilyMark family=\{families\.get\(m\.thesisId\) \?\? 'Other'\} held=\{held\}/],
     ['components/model-lab/runs/RunsTable.tsx', /const held = screenHues\(/],
-    ['app/(app)/lab/models/page.tsx', /<FamilyMark family=\{group\.name\} held=\{held\}>/],
+    // Models (round 3): each model's family mark, as on the board, no longer the job heading (review "passes blindly").
+    ['app/(app)/lab/models/page.tsx', /const held = screenHues\(shown\.flatMap\(\(s\) => s\.rows\.map\(\(r\) => r\.family\)\)\)/],
+    ['components/model-lab/models/ModelsParts.tsx', /<FamilyMark family=\{row\.family\} held=\{held\}>/],
     ['components/model-lab/composer/Steps.tsx', /<FamilyMark family=\{family\.id\} held=\{held\} \/>/],
     ['app/(app)/lab/features/page.tsx', /const held = groupHues\(view\.groups\)/],
     ['app/(app)/lab/features/sets/page.tsx', /const held = groupHues\(sets\)/],

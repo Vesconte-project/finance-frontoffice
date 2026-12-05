@@ -55,7 +55,7 @@ import { withEnvelope } from './envelope'
 import { checkFamiliesOf, stressOf, type ChecksFixture } from './checks'
 import { comparisonOf, type FixtureSide } from './compare'
 import { lineageOf, pipelineOf } from './admin'
-import { CONSENT, candidateOf, cardOf, fixtureSpec, othersCandidates, othersShared, ownModels } from './models'
+import { CONSENT, candidateOf, cardOf, fixtureSpec, othersCandidates, othersShared, ownModels, ownModelFacts } from './models'
 import type { CandidateList, CandidateReview, ConsentText, ModelCard, ModelSummary, ProposeBody, ProposeOutcome, SharedThesis, WithdrawOutcome } from '../models'
 import { MANY_THESIS_SPECS, THESIS_SPECS, evidenceOf, specId, summaryOf, testId, type ThesisSpec } from './theses'
 import { fixtureId, hash, rng } from './random'
@@ -73,6 +73,10 @@ import { NEEDS_DATA_REASON, fixtureCapabilities, type CapabilitiesFixture, type 
 import { heavyRunRows, runIndexPage, type RawRunItem } from './run-index'
 import { resolveFixtureUniverse } from './coverage'
 import { gateDetail, gateResults } from './plan-gate'
+import { JOIN_NOT_SERVED, parsePanelJoin, type PanelJoin } from '../panel-join'
+import type { RatingKey, RatingsComparison, RatingsRead, RatingsWindow } from '../ratings'
+import { JOIN_OFF_WIRE, whoCanJoinWire } from './panel-join'
+import { fixtureComparison, fixtureRatings } from './ratings'
 
 export type FixtureState = Readonly<{
   role: Role
@@ -121,11 +125,15 @@ export type FixtureState = Readonly<{
   universes: UniversesFixture
   /** FO-5: the run index as served (`served`), not installed (404, before finance-backend#199), failing, timing out, or refusing the session. */
   runIndex: RunIndexFixture
+  /** Models unit, BE-42: who can join a panel served (`on`), the flag off (`off`, production today), the route absent (404), or failing. */
+  join: 'on' | 'off' | 'absent' | 'fail'
+  /** Models unit: models served, or refused as main refuses them below the internal plan (403 `internal_plan_required`). */
+  models: 'served' | 'locked'
 }>
 
 export type RunIndexFixture = 'served' | 'absent' | 'fail' | 'timeout' | 'unauthorized'
 
-export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', set: 'plain', review: 'some', checks: 'served', keep: 'ok', holdout: 'none', settings: 'on', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served' }
+export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', set: 'plain', review: 'some', checks: 'served', keep: 'ok', holdout: 'none', settings: 'on', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served', join: 'on', models: 'served' }
 
 const CHOICES = {
   role: ['investor', 'admin'],
@@ -151,6 +159,9 @@ const CHOICES = {
   universes: ['served', 'needs-data', 'not-open'],
   // FO-5.
   runIndex: ['served', 'absent', 'fail', 'timeout', 'unauthorized'],
+  // Models unit.
+  join: ['on', 'off', 'absent', 'fail'],
+  models: ['served', 'locked'],
 } as const
 
 export const FIXTURE_STATE_COOKIE = 'model_lab_preview'
@@ -471,6 +482,9 @@ export class FixtureSource implements ModelLabSource {
     const unavailable = { ...summary.unavailable }
     for (const key of ['returnAfterCosts', 'benchmarkReturn', 'sparkline']) delete unavailable[key]
     if (net === null) unavailable.returnAfterCosts = 'not_recorded'
+    if (only.excessPoints === null) unavailable.excessPoints = 'not_recorded'
+    if (typeof only.values.model !== 'string') unavailable.models = 'not_recorded'
+    if (typeof only.values.horizon !== 'number') unavailable.horizons = 'not_recorded'
     if (bench === null) unavailable.benchmarkReturn = 'not_recorded'
     if (!only.series) unavailable.sparkline = 'not_recorded'
     return {
@@ -478,6 +492,10 @@ export class FixtureSource implements ModelLabSource {
       testId: latest.id,
       returnAfterCosts: net,
       benchmarkReturn: bench,
+      // BE-38: points, as the results serve them; the run's model word and horizon (models unit).
+      excessPoints: only.excessPoints,
+      models: typeof only.values.model === 'string' ? [only.values.model] : null,
+      horizons: typeof only.values.horizon === 'number' ? [only.values.horizon] : null,
       sparkline: only.series ? { thesis: downsample(only.series), benchmark: downsample(BENCH) } : null,
       unavailable,
     }
@@ -955,7 +973,39 @@ export class FixtureSource implements ModelLabSource {
     for (const a of all) if (ids === 'all' || ids.includes(a.id)) this.world.read.add(a.id)
   }
 
+  /** Models unit: main serves models on the internal plan only (`model_lab_plan_gate.py` `models`); `models=locked` answers as it does below it. */
+  private modelsGate(): void {
+    if (this.state.models === 'locked') throw new ModelLabError('forbidden')
+  }
+
+  async panelJoin(modelId: string | null = null): Promise<PanelJoin> {
+    this.modelsGate()
+    if (this.state.join === 'fail') throw new ModelLabError('upstream')
+    if (this.state.join === 'absent') {
+      if (modelId) throw new ModelLabError('not-found')
+      return JOIN_NOT_SERVED
+    }
+    if (this.state.join === 'off') return parsePanelJoin(JOIN_OFF_WIRE)
+    // As the route: a member 1 that is not the viewer's model is 404.
+    const own = this.state.account === 'empty' ? [] : ownModels()
+    if (modelId && !own.some((m) => m.id === modelId)) throw new ModelLabError('not-found')
+    const wire = whoCanJoinWire(modelId) as Record<string, unknown>
+    return parsePanelJoin(this.state.account === 'empty' ? { ...wire, models: [], groups: [], anchor: null } : wire)
+  }
+
+  async ratings(): Promise<RatingsRead> {
+    return fixtureRatings()
+  }
+
+  async ratingsComparison(modelId: string, rating: RatingKey, window: RatingsWindow): Promise<RatingsComparison> {
+    this.modelsGate()
+    const facts = ownModelFacts().find((m) => m.summary.id === modelId)
+    if (!facts || this.state.account === 'empty') throw new ModelLabError('not-found')
+    return fixtureComparison(modelId, facts.assets, rating, window)
+  }
+
   async listModels(): Promise<readonly ModelSummary[]> {
+    this.modelsGate()
     if (this.state.account === 'empty') return []
     return ownModels()
   }
@@ -967,6 +1017,7 @@ export class FixtureSource implements ModelLabSource {
   }
 
   async getModel(modelId: string): Promise<ModelCard> {
+    this.modelsGate()
     const spec = fixtureSpec(modelId)
     // As the backend: the owner reads their card; an admin reads another's once shared or proposed.
     if (!spec || (spec.owner !== 'viewer' && !this.isAdmin()) || (spec.owner === 'viewer' && this.state.account === 'empty')) throw new ModelLabError('not-found')

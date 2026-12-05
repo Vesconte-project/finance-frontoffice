@@ -180,3 +180,15 @@ export function othersShared(): SharedThesis[] {
   ]
 }
 
+
+/**
+ * The viewer's own models with the facts BE-42 reads from each kept run's draft (stocks and
+ * horizon), for the who-can-join fixture (`fixtures/panel-join.ts`). The horizon is the
+ * thesis sentence's first one, as each fixture run tests one horizon.
+ */
+export function ownModelFacts(): readonly Readonly<{ summary: ModelSummary; assets: readonly string[]; horizonDays: number | null }>[] {
+  return OWN.map((s) => {
+    const thesis = THESIS_SPECS.find((t) => specId(t.key) === s.thesis)
+    return { summary: summaryOf(s), assets: s.assets, horizonDays: thesis?.sentence.horizons[0] ?? null }
+  }).sort((a, b) => b.summary.kept.keptAt.localeCompare(a.summary.kept.keptAt))
+}

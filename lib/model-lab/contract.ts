@@ -74,6 +74,15 @@ export type ThesisSummary = Readonly<{
   sparkline: Sparkline | null
   /** The run these numbers come from (also served for a set); null with no completed run, absent in hand-made rows. */
   testId?: string | null
+  /**
+   * BE-38: POINTS (percentage points), the run's return after costs minus its benchmark's, as
+   * the results serve `excess_points`. Absent from an older backend; null with its reason.
+   */
+  excessPoints?: number | null
+  /** BE-38: the run's model words (`gbm`, `logreg`…), from the variant's choice; absent or null with its reason. */
+  models?: readonly string[] | null
+  /** BE-38: the run's label horizons, in trading days; absent or null with its reason. */
+  horizons?: readonly number[] | null
   /** When an admin shared it with the other admins; always null for customers. */
   sharedAt: string | null
   /** The thesis's job (N-decisions §1); absent from older backends, null when unread. */

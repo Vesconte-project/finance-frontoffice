@@ -71,7 +71,22 @@ export function parseThesisSummary(raw: unknown): ThesisSummary {
   if (returnAfterCosts === null && !unavailable.returnAfterCosts) fail()
   if (benchmarkReturn === null && !unavailable.benchmarkReturn) fail()
   if (line === null && !unavailable.sparkline) fail()
+  // BE-38, additive: absent on an older backend (the key is left out), null with its reason when served.
+  const be38: { excessPoints?: number | null; models?: string[] | null; horizons?: number[] | null } = {}
+  if (raw.excess_points !== undefined) {
+    be38.excessPoints = numberOrNull(raw.excess_points)
+    if (be38.excessPoints === null && !unavailable.excessPoints) fail()
+  }
+  if (raw.models !== undefined) {
+    if (!(raw.models === null || (Array.isArray(raw.models) && raw.models.every(isText)))) fail()
+    be38.models = raw.models as string[] | null
+  }
+  if (raw.horizons !== undefined) {
+    if (!(raw.horizons === null || (Array.isArray(raw.horizons) && raw.horizons.every(isCount)))) fail()
+    be38.horizons = raw.horizons as number[] | null
+  }
   return {
+    ...be38,
     id: raw.id,
     statement: raw.statement,
     sentence: camelizeKeys<ThesisSentence>(raw.sentence),

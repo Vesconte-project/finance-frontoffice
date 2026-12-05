@@ -26,6 +26,8 @@ import type {
   WatchSettings,
 } from './contract'
 import type { LabReadModels } from './read-models'
+import type { PanelJoin } from './panel-join'
+import type { RatingKey, RatingsComparison, RatingsRead, RatingsWindow } from './ratings'
 import type { CandidateList, CandidateReview, ConsentText, ModelCard, ModelSummary, ProposeBody, ProposeOutcome, SharedThesis, WithdrawOutcome } from './models'
 
 export type PanelPatch = Readonly<{
@@ -84,6 +86,16 @@ export interface ModelLabSource extends LabReadModels {
   panelEvidence(id: string): Promise<PanelEvidence>
   panelAlerts(id: string): Promise<PanelAlerts>
   libraryModels(): Promise<readonly LibraryModel[]>
+  /**
+   * BE-42: which of the viewer's kept models can join a panel together, and with `modelId`
+   * (member 1) which facts each one shares with it. Not served yet (flag off, or an older
+   * backend's 404) reads as `{ state: 'not_yet' }`, never an empty list.
+   */
+  panelJoin(modelId?: string | null): Promise<PanelJoin>
+  /** Our ratings and their weights (Models "Our ratings"). Not served: every part null. */
+  ratings(): Promise<RatingsRead>
+  /** One rating beside one model (RatingsVsModels). Not served: every part null. */
+  ratingsComparison(modelId: string, rating: RatingKey, window: RatingsWindow): Promise<RatingsComparison>
 
   listAlerts(): Promise<readonly AlertItem[]>
   markAlertsRead(ids: readonly string[] | 'all'): Promise<void>
