@@ -226,7 +226,7 @@ test('admin tools are closed to customers; admins review read-only, with no way 
   await expect(page.getByRole('button', { name: 'Share with admins' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Select as candidate' })).toHaveCount(0)
   const nav = page.getByRole('navigation', { name: 'Model Lab' })
-  await expect(nav.getByRole('link')).toHaveText(['Lab home', 'New thesis', 'Models', 'Review'])
+  await expect(nav.getByRole('link')).toHaveText(['Lab home', 'Runs', 'New thesis', 'Models', 'Review'])
 
   await page.goto('/lab/review')
   await expect(page.getByRole('heading', { name: 'Review', level: 1 })).toBeVisible()

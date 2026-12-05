@@ -127,7 +127,7 @@ export type LabPlace = 'home' | 'runs' | 'newThesis' | 'features' | 'models' | '
  */
 export const PLACE_BUILT: Readonly<Record<LabPlace, boolean>> = {
   home: true,
-  runs: false,
+  runs: true,
   newThesis: true,
   features: false,
   models: true,

@@ -74,12 +74,12 @@ test('a block has four states, and locked never renders its content or an upgrad
 /* ---------- information architecture (round-3 HomeMap) ---------- */
 
 test('the Lab nav lists only built places, and Review for an admin; every Lab page lights at most one', () => {
-  // Runs and Feature Lab are not built yet: their routes answer by URL, the nav omits them (FV-29).
-  assert.equal(PLACE_BUILT.runs, false)
+  // Runs is built; Feature Lab is not yet: its route answers by URL, the nav omits it (FV-29).
+  assert.equal(PLACE_BUILT.runs, true)
   assert.equal(PLACE_BUILT.features, false)
   const reader = labNavItems(false)
-  assert.deepEqual(reader.map((i) => i.label), [LAB_NAV.home, LAB_NAV.newThesis, LAB_NAV.models])
-  assert.deepEqual(reader.map((i) => i.href), [LAB_BASE, '/lab/new', '/lab/models'])
+  assert.deepEqual(reader.map((i) => i.label), [LAB_NAV.home, LAB_NAV.runs, LAB_NAV.newThesis, LAB_NAV.models])
+  assert.deepEqual(reader.map((i) => i.href), [LAB_BASE, '/lab/runs', '/lab/new', '/lab/models'])
   assert.ok(offersChoice(reader))
   const admin = labNavItems(true)
   assert.deepEqual(admin.map((i) => i.label), [...reader.map((i) => i.label), LAB_NAV.review])
@@ -96,17 +96,20 @@ test('the Lab nav lists only built places, and Review for an admin; every Lab pa
     [labHref.panel('p1'), LAB_NAV.models],
     [labHref.review(), LAB_NAV.review],
     [labHref.candidate('c1'), LAB_NAV.review],
+    [labHref.runs(), LAB_NAV.runs],
+    [labHref.run('t1'), LAB_NAV.runs],
+    [labHref.thesis('x'), LAB_NAV.runs],
   ]
   for (const [path, label] of cases) assert.deepEqual(lit(path), [label], path)
-  // Unbuilt places light nothing in the nav.
-  for (const path of [labHref.runs(), labHref.run('t1'), labHref.thesis('x'), labHref.features(), '/lab/runsx']) assert.deepEqual(lit(path), [], path)
+  // Unbuilt places, and look-alike paths, light nothing in the nav.
+  for (const path of [labHref.features(), '/lab/runsx']) assert.deepEqual(lit(path), [], path)
   // Every place name fits the title budget (four words).
   for (const item of admin) assert.ok(item.label.split(/\s+/).length <= 4, item.label)
 })
 
 test('the Lab home does not repeat New thesis in the nav line: it is the title action there', () => {
-  assert.deepEqual(labNavFor(false, LAB_BASE).map((i) => i.label), [LAB_NAV.home, LAB_NAV.models])
-  assert.deepEqual(labNavFor(false, labHref.models()).map((i) => i.label), [LAB_NAV.home, LAB_NAV.newThesis, LAB_NAV.models])
+  assert.deepEqual(labNavFor(false, LAB_BASE).map((i) => i.label), [LAB_NAV.home, LAB_NAV.runs, LAB_NAV.models])
+  assert.deepEqual(labNavFor(false, labHref.models()).map((i) => i.label), [LAB_NAV.home, LAB_NAV.runs, LAB_NAV.newThesis, LAB_NAV.models])
   // With every optional place gone fewer than two remain, and the row would not render.
   assert.ok(offersChoice(labNavFor(false, LAB_BASE)))
 })
