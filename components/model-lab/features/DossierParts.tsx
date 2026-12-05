@@ -9,8 +9,8 @@ import { buttonClass } from '@/components/ui/Button'
 import MissingValue from '@/components/ui/MissingValue'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { boardElement } from '@/lib/model-lab/board-elements'
-import { lagText, timingWord, type FeatureRow } from '@/lib/model-lab/feature-lab'
-import { modelName, ordinal, reasonWord, usedBy, type FeatureUseRead } from '@/lib/model-lab/feature-use'
+import { lagText, modelsText, timingWord, type FeatureRow } from '@/lib/model-lab/feature-lab'
+import { modelCount, modelName, ordinal, reasonWord, usedBy, type FeatureUseRead, type UsingModel } from '@/lib/model-lab/feature-use'
 import { VERDICT_WORDS, horizonWords, type FeatureStat, type FeatureStatistics } from '@/lib/model-lab/feature-stats'
 import { formatDay } from '@/lib/format-date'
 import type { FamilyHue } from '@/lib/model-lab/frame'
@@ -39,24 +39,24 @@ function Fact({ label, value, sub, element, wide = false }: { label: string; val
   )
 }
 
-export function FactStrip({ feature, stat, rank, scored, use }: { feature: FeatureRow; stat: FeatureStat | null; rank: number | null; scored: number; use: FeatureUseRead }) {
+export function FactStrip({ feature, stat, stats, rank, use }: { feature: FeatureRow; stat: FeatureStat | null; stats: FeatureStatistics | null; rank: number | null; use: FeatureUseRead }) {
   const id = feature.id
   const when = timingWord(feature.entry?.asofTiming ?? null)
   const lag = feature.entry?.minimumLagDays
   const timing = when ? `${when}${lag !== null && lag !== undefined ? ` · lag ${lag} day${lag === 1 ? '' : 's'}` : ''}` : null
   const lines = use.kind === 'served' ? usedBy(use.use, id) : []
-  const unread = use.kind === 'served' && (use.use.counts?.unread ?? 0) > 0
+  const unread = use.kind === 'served' ? use.use.counts?.unread ?? 0 : 0
   return (
     <section aria-label="Headline facts" className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-[var(--line)] bg-[var(--line)] lg:grid-cols-5" {...boardElement('dossier.facts')}>
       <Fact
         label="Link to target (IC)"
         value={stat ? signed(stat.link) : <BeingBuiltCell subject="Link to target" height={26} />}
-        sub={stat && rank ? `${ordinal(rank)} of ${scored} scored · t ${stat.t}` : null}
+        sub={stat && stats && rank ? `${ordinal(rank)} of ${stats.scored} scored · t ${stat.t}` : null}
       />
       <Fact
         label="Verdict"
         value={stat ? VERDICT_WORDS[stat.verdict] : <BeingBuiltCell subject="Verdict" height={26} />}
-        sub={stat ? (stat.verdict === 'candidate' ? 'Passes all 3 return bars' : 'Misses a return bar') : null}
+        sub={stat ? (stat.verdict === 'candidate' ? 'Passes every return bar' : 'Misses a return bar') : null}
       />
       <Fact
         label="Admissible"
@@ -66,18 +66,19 @@ export function FactStrip({ feature, stat, rank, scored, use }: { feature: Featu
       <Fact
         label="Look-alikes"
         value={stat ? (stat.lookAlike.kind === 'leads' ? `Leads ${stat.lookAlike.size}` : `With ${stat.lookAlike.leader}`) : <BeingBuiltCell subject="Look-alikes" height={26} />}
-        sub={stat ? `Group ${String(stat.lookAlike.group).padStart(2, '0')} of 33 · cut 0.70` : null}
+        sub={stat && stats ? `Group ${String(stat.lookAlike.group).padStart(2, '0')} of ${stats.lookAlike.groups} · cut ${stats.lookAlike.cut.toFixed(2)}` : null}
       />
       <Fact
         label="Kept models using it"
         wide
         value={
-          use.kind === 'served' ? `${unread && lines.length > 0 ? '≥' : ''}${lines.length}`
+          // A lower bound stays one, zero included: "≥0" when some kept models were not read.
+          use.kind === 'served' ? modelsText(modelCount(use.use, id))
             : use.kind === 'locked' ? <AvailTag tag="Locked · plan" reason={use.reason} />
               : use.kind === 'failed' ? <MissingValue reason={MISSING_REASON.notLoaded} subject="Kept models using it" variant="label" />
                 : <BeingBuiltCell subject="Kept models using it" height={26} />
         }
-        sub={lines.length > 0 ? `Ranks ${lines.map((l) => ordinal(l.user.rank)).join(', ')}` : null}
+        sub={[lines.length > 0 ? `Ranks ${lines.map((l) => ordinal(l.user.rank)).join(', ')}` : null, unread > 0 ? `${unread} not read` : null].filter(Boolean).join(' · ') || null}
       />
     </section>
   )
@@ -134,9 +135,9 @@ export function SignalBlock({ feature, tab, stat, stats, held, href }: { feature
                 <figure className="min-w-0 space-y-2">
                   <figcaption className="flex flex-wrap items-baseline justify-between gap-2">
                     <span className="text-sm font-medium text-content-primary">Link over time</span>
-                    <span className="font-mono text-xs text-content-muted">63-day windows · positive in {stat.signHeld.held} of {stat.signHeld.of}</span>
+                    <span className="font-mono text-xs text-content-muted">{stats.windowDays}-day windows · positive in {stat.signHeld.held} of {stat.signHeld.of}</span>
                   </figcaption>
-                  <LinkOverTime windows={stat.overTime} halves={stat.halves} color={color} feature={feature.id} />
+                  <LinkOverTime windows={stat.overTime} windowDays={stats.windowDays} halves={stat.halves} color={color} feature={feature.id} />
                 </figure>
                 </PhoneLine>
               </div>
@@ -170,6 +171,19 @@ export function SignalBlock({ feature, tab, stat, stats, held, href }: { feature
 }
 
 /* ---------- Used by ---------- */
+
+/** "kept 21 Nov 2026", or "kept, date not recorded" when the date is missing: never a dangling "kept". */
+function keptOn(keptAt: string | null | undefined): string {
+  const day = formatDay(keptAt ?? null)
+  return day ? `kept ${day}` : 'kept, date not recorded'
+}
+
+/** Each reason the unread models give, with how many give it, in first-seen order. */
+function unreadReasons(models: readonly UsingModel[]): readonly { reason: string | undefined; count: number }[] {
+  const out = new Map<string | undefined, number>()
+  for (const m of models) if (m.importance === null) out.set(m.unavailable.importance, (out.get(m.unavailable.importance) ?? 0) + 1)
+  return [...out].map(([reason, count]) => ({ reason, count }))
+}
 
 export function UsedByBlock({ feature, use }: { feature: string; use: FeatureUseRead }) {
   if (use.kind === 'not-served') {
@@ -213,7 +227,7 @@ export function UsedByBlock({ feature, use }: { feature: string; use: FeatureUse
                 <span className="min-w-0">
                   <Link href={labHref.model(model.id)} className="block truncate text-sm text-content-primary after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-[var(--accent)]">{model.statement}</Link>
                   <span className="block truncate font-mono text-xs text-content-secondary">
-                    {[modelName(model.model) ?? reasonWord(model.unavailable.model), `kept ${formatDay(model.kept.keptAt) ?? ''}`, `rank ${user.rank} of ${user.of}`].join(' · ')}
+                    {[modelName(model.model) ?? reasonWord(model.unavailable.model), keptOn(model.kept.keptAt), `rank ${user.rank} of ${user.of}`].join(' · ')}
                   </span>
                 </span>
               </span>
@@ -234,7 +248,14 @@ export function UsedByBlock({ feature, use }: { feature: string; use: FeatureUse
           {unread > 0 ? (
             <li className="flex items-center justify-between gap-3 py-2.5 text-sm text-content-secondary">
               <span>{unread} kept {unread === 1 ? 'model' : 'models'} not read</span>
-              <MissingValue reason={reasonWord(use.use.models?.find((m) => m.importance === null)?.unavailable.importance)} subject="Models not read" variant="label" />
+              <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1" data-unread-reasons="">
+                {unreadReasons(use.use.models ?? []).map(({ reason, count }) => (
+                  <span key={reason ?? 'unknown'} className="inline-flex items-center gap-1.5">
+                    <MissingValue reason={reasonWord(reason)} subject="Models not read" variant="label" />
+                    {count > 1 ? <span className="font-mono text-xs tabular-nums text-content-muted">× {count}</span> : null}
+                  </span>
+                ))}
+              </span>
             </li>
           ) : null}
           <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 py-2.5 sm:grid-cols-[minmax(0,1fr)_9rem_6.5rem_1rem]">

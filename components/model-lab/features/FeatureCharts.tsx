@@ -74,8 +74,8 @@ export function Staircase({ steps, base, color, feature, benchmark, horizon }: {
   )
 }
 
-/** The link in each 63-day window over the years, with zero and each half's mean (dashed, named). */
-export function LinkOverTime({ windows, halves, color, feature }: { windows: readonly Readonly<{ end: string; link: number }>[]; halves: readonly [number, number]; color: string; feature: string }) {
+/** The link in each window over the years, with zero and each half's mean (dashed, named). */
+export function LinkOverTime({ windows, windowDays, halves, color, feature }: { windows: readonly Readonly<{ end: string; link: number }>[]; windowDays: number; halves: readonly [number, number]; color: string; feature: string }) {
   const W = 644
   const H = 290
   const L = 44
@@ -90,7 +90,7 @@ export function LinkOverTime({ windows, halves, color, feature }: { windows: rea
   const mid = Math.floor(n / 2)
   const years = windows.map((w, i) => ({ i, year: w.end.slice(0, 4) })).filter((w, k, all) => k === 0 || w.year !== all[k - 1].year).filter((w) => Number(w.year) % 2 === 0)
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={`${feature}: link per 63-day window, first half ${signed(halves[0])}, second half ${signed(halves[1])}`}>
+    <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={`${feature}: link per ${windowDays}-day window, first half ${signed(halves[0])}, second half ${signed(halves[1])}`}>
       {[-0.2, -0.1, 0, 0.1, 0.2, 0.3].map((v) => (
         <g key={v}>
           <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke={v === 0 ? QUIET : GRID} strokeWidth={1} />

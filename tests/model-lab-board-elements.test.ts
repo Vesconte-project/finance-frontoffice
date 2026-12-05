@@ -148,6 +148,22 @@ function beingBuiltSentences(file: string): Array<{ text: string; line: number }
   return out
 }
 
+test('a block drawn only while unserved is served as its parts: absent then, it is not missing; drawn, it is checked like any other', () => {
+  const stats = BOARD_ELEMENTS.catalogue.find((e) => e.id === 'catalogue.statistics')
+  assert.ok(stats?.servedAs, 'catalogue.statistics names the parts it is served as')
+  const others = requiredAt('catalogue', 'desktop').filter((e) => e.id !== 'catalogue.statistics').map((e) => node(e.id, { width: e.size.width ?? 100, height: e.size.height ?? 24 }))
+  const served = auditBoardElements('catalogue', others)
+  assert.deepEqual(served.missing, [])
+  assert.equal(served.states['catalogue.statistics'], 'served-as-parts')
+  // Drawn as Being built, it holds its board size both ways.
+  const built = auditBoardElements('catalogue', [...others, node('catalogue.statistics', { beingBuilt: true, width: 704, height: 790 })])
+  assert.equal(built.states['catalogue.statistics'], 'being-built')
+  assert.deepEqual(built.wrongSize, [])
+  assert.deepEqual(auditBoardElements('catalogue', [...others, node('catalogue.statistics', { beingBuilt: true, width: 648, height: 120 })]).wrongSize, ['catalogue.statistics'])
+  // Any other element still goes missing when it is not drawn.
+  assert.deepEqual(auditBoardElements('catalogue', others.filter((f) => f.id !== 'catalogue.table')).missing, ['catalogue.table'])
+})
+
 test('every Lab "Being built" tells the reader what will appear, in one sentence of 20 words or fewer', () => {
   const files = [...walk('components/model-lab', /\.tsx$/), ...walk('app/(app)/lab', /\.tsx$/)]
   const found = files.flatMap((file) => beingBuiltSentences(file).map((s) => ({ ...s, file })))

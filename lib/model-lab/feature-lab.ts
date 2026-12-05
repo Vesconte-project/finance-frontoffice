@@ -186,6 +186,14 @@ export const PAGE_SIZE = 12
 /** Rows a page opens on a phone; the rest of the twelve sit behind "Show N more" (FV-35). */
 export const PHONE_OPEN_FEATURES = 6
 
+/**
+ * How many kept models use a feature, as the page writes it. Some models not read make the
+ * count a lower bound, zero included: "≥0", never a plain "0" that would say nothing uses it.
+ */
+export function modelsText(used: Readonly<{ count: number; atLeast: boolean }>): string {
+  return `${used.atLeast ? '≥' : ''}${used.count}`
+}
+
 const one = (v: string | string[] | undefined): string | null => (typeof v === 'string' && v.length > 0 && v.length <= 64 ? v : null)
 
 /** The table's query from the address; anything unknown falls back to its default. */

@@ -37,7 +37,7 @@ export type FeatureStat = Readonly<{
   baseRate: number
   /** Stock-days in each tenth. */
   perTenth: number
-  /** The link per 63-day window, oldest first, with each window's end as an ISO date. */
+  /** The link per window (`FeatureStatistics.windowDays` long), oldest first, with each window's end as an ISO date. */
   overTime: readonly Readonly<{ end: string; link: number }>[]
   /** The two halves' mean link. */
   halves: readonly [number, number]
@@ -73,6 +73,10 @@ export type FeatureStatistics = Readonly<{
   features: Readonly<Record<string, FeatureStat>>
   /** How many features were scored. */
   scored: number
+  /** The length in trading days of each window the link over time and the sign test use. */
+  windowDays: number
+  /** The look-alike grouping: how many groups, and the |ρ| cut that joins two features. */
+  lookAlike: Readonly<{ groups: number; cut: number }>
   sets: Readonly<Record<string, SetStat>>
   health: Readonly<{ labelledDays: number; notStationary: number; lookAheadFlags: number }>
   /** The verdict rule's bars. */

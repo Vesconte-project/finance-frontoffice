@@ -14,29 +14,40 @@ import { cn } from '@/lib/utils'
  */
 
 export type FilterOption = Readonly<{ value: string; label: string }>
+/** A sort the board offers; `disabled` says why it cannot sort yet, and the option stays in place. */
+export type SortOption = Readonly<{ value: string; label: string; disabled: string | null }>
 export type FilterSelect = Readonly<{ key: string; label: string; options: readonly FilterOption[]; value: string | null; disabled: string | null }>
 
 function Select({ select, onChange }: { select: FilterSelect; onChange: (key: string, value: string) => void }) {
   const id = `filter-${select.key}`
+  const reason = `${id}-reason`
+  const shown = select.options.find((o) => o.value === select.value)?.label ?? 'All'
   return (
-    <span className={cn('relative inline-flex h-9 min-w-0 items-center gap-2 rounded-md lg:w-[9rem] lg:shrink-0 border border-[var(--line)] bg-[var(--surface)] pl-3 pr-8 text-sm', select.disabled ? 'opacity-60' : null)} title={select.disabled ?? undefined}>
-      <label htmlFor={id} className="text-content-muted">{select.label}</label>
-      <select
-        id={id}
-        value={select.value ?? ''}
-        disabled={select.disabled !== null}
-        onChange={(e) => onChange(select.key, e.target.value)}
-        className="min-w-0 flex-1 appearance-none truncate bg-transparent text-content-primary sm:flex-none lg:flex-1 focus-visible:outline-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed"
-      >
-        <option value="">All</option>
-        {select.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-      </select>
+    <span className={cn('relative inline-flex h-9 min-w-0 items-center gap-2 rounded-md border border-[var(--line)] bg-[var(--surface)] pl-3 pr-8 text-sm lg:shrink-0', select.disabled ? 'opacity-60' : null)} title={select.disabled ?? shown}>
+      <label htmlFor={id} className="shrink-0 text-content-muted">{select.label}</label>
+      {/* The select is as wide as the value it shows, up to 11rem: an unseen copy of the value sizes the box, and the select lies over it (and over the chevron's room). */}
+      <span className="relative block min-w-0 flex-1 sm:flex-none">
+        <span aria-hidden="true" className="invisible block max-w-[11rem] truncate whitespace-pre">{shown}</span>
+        <select
+          id={id}
+          value={select.value ?? ''}
+          disabled={select.disabled !== null}
+          aria-label={`${select.label}: ${shown}`}
+          aria-describedby={select.disabled ? reason : undefined}
+          onChange={(e) => onChange(select.key, e.target.value)}
+          className="absolute inset-y-0 left-0 -right-8 min-w-0 appearance-none truncate bg-transparent pr-8 text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed"
+        >
+          <option value="">All</option>
+          {select.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+      </span>
+      {select.disabled ? <span id={reason} className="sr-only">{select.disabled}</span> : null}
       <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-2.5 h-4 w-4 text-content-muted" />
     </span>
   )
 }
 
-export default function CatalogueFilters({ selects, sorts, sort, scope, q }: { selects: readonly FilterSelect[]; sorts: readonly FilterOption[]; sort: string; scope: 'all' | 'runs'; q: string }) {
+export default function CatalogueFilters({ selects, sorts, sort, scope, q }: { selects: readonly FilterSelect[]; sorts: readonly SortOption[]; sort: string; scope: 'all' | 'runs'; q: string }) {
   const router = useRouter()
   const path = usePathname()
   const params = useSearchParams()
@@ -76,12 +87,18 @@ export default function CatalogueFilters({ selects, sorts, sort, scope, q }: { s
       </span>
       <SegmentedControl options={['all', 'runs'] as const} optionDetails={{ all: { label: 'All' }, runs: { label: 'In runs' } }} value={scope} onChange={(v) => go('scope', v === 'all' ? '' : v)} ariaLabel="Which features" analyticsId="feature-lab-scope" />
       {selects.map((s) => <Select key={s.key} select={s} onChange={go} />)}
-      {sorts.length > 1 ? (
-        <span className="col-span-2 flex shrink-0 items-center gap-2 lg:ml-auto">
-          <span className="text-xs text-content-muted">Sort</span>
-          <SegmentedControl options={sorts.map((s) => s.value)} optionDetails={Object.fromEntries(sorts.map((s) => [s.value, { label: s.label }]))} value={sort} onChange={(v) => go('sort', v)} ariaLabel="Sort by" analyticsId="feature-lab-sort" />
-        </span>
-      ) : null}
+      {/* The board's three sorts always show; one with nothing served to sort on is disabled, its reason in the tip. */}
+      <span className="col-span-2 flex shrink-0 items-center gap-2 lg:ml-auto">
+        <span className="text-xs text-content-muted">Sort</span>
+        <SegmentedControl
+          options={sorts.map((s) => s.value)}
+          optionDetails={Object.fromEntries(sorts.map((s) => [s.value, { label: s.label, title: s.disabled ?? undefined, disabled: s.disabled !== null }]))}
+          value={sort}
+          onChange={(v) => go('sort', v)}
+          ariaLabel="Sort by"
+          analyticsId="feature-lab-sort"
+        />
+      </span>
     </div>
   )
 }

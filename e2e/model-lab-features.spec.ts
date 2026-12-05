@@ -65,12 +65,63 @@ test('at 1440 the filter row is one line, as on the board, in both states', asyn
     await expect(filters).toBeVisible()
     const row = await filters.boundingBox()
     expect(row!.height, state).toBeLessThanOrEqual(44)
-    // Every control stays: search, scope, four selects, and (served) the sort.
+    // Every control stays: search, scope, four selects (each named with its value), and the board's three sorts.
     await expect(page.getByRole('searchbox', { name: 'Search features' })).toBeVisible()
-    for (const name of ['Source', 'Family', 'Timing', 'Verdict']) await expect(page.getByRole('combobox', { name })).toBeVisible()
+    for (const name of ['Source', 'Family', 'Timing', 'Verdict']) await expect(page.getByRole('combobox', { name: `${name}: All` })).toBeVisible()
+    const sort = page.getByRole('radiogroup', { name: 'Sort by' })
+    await expect(sort, state).toBeVisible()
+    for (const name of ['Link', 'Name', 'Used by']) await expect(sort.getByRole('radio', { name })).toBeVisible()
+    // A value is never cut short while the row has room: each select's text fits its box.
+    for (const name of ['Source', 'Family', 'Timing', 'Verdict']) {
+      const fits = await page.getByRole('combobox', { name }).evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
+      expect(fits, `${state}: ${name}`).toBe(true)
+    }
   }
-  await expect(page.getByRole('radiogroup', { name: 'Sort by' })).toBeVisible()
+  // Production sorts by name only: Link and Used by stay in place, disabled, each saying why.
+  await preview(page, PRODUCTION)
+  await page.goto('/lab/features')
+  await streamed(page)
+  const sort = page.getByRole('radiogroup', { name: 'Sort by' })
+  await expect(sort.getByRole('radio', { name: 'Name' })).toHaveAttribute('aria-checked', 'true')
+  await expect(sort.getByRole('radio', { name: 'Link' })).toHaveAttribute('aria-disabled', 'true')
+  await expect(sort.getByRole('radio', { name: 'Link' })).toHaveAttribute('title', 'Link to target is being built.')
+  await expect(sort.getByRole('radio', { name: 'Used by' })).toHaveAttribute('aria-disabled', 'true')
+  await expect(sort.getByRole('radio', { name: 'Used by' })).toHaveAttribute('title', /.+/)
+  // Pressed anyway (Playwright waits for an enabled control, so force it): the address does not move.
+  await sort.getByRole('radio', { name: 'Link' }).click({ force: true })
+  await sort.getByRole('radio', { name: 'Link' }).press('ArrowLeft')
+  await expect(page).not.toHaveURL(/sort=/)
+  // A disabled filter's reason is its description, not only a tip.
+  await expect(page.getByRole('combobox', { name: 'Verdict' })).toHaveAccessibleDescription('Verdicts are being built.')
 })
+
+for (const width of [1440, 820]) {
+  test(`production at ${width}: the table's header cells do not overlap (the locked Models tag sits above the table)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await preview(page, PRODUCTION)
+    await page.goto('/lab/features')
+    await streamed(page)
+    const heads = page.locator('[data-catalogue-table] thead th')
+    await expect(heads.first()).toBeVisible()
+    const boxes = (await heads.evaluateAll((all) => all.map((th) => {
+      const r = th.getBoundingClientRect()
+      // The cell's content, not only its box: a tag wider than its column spills past the cell.
+      const inner = [...th.querySelectorAll('*')].map((n) => n.getBoundingClientRect()).filter((b) => b.width > 0)
+      const right = Math.max(r.right, ...inner.map((b) => b.right))
+      return { text: (th.textContent ?? '').trim(), left: r.left, right, width: r.width, shown: r.width > 0 && r.height > 0 }
+    }))).filter((b) => b.shown)
+    expect(boxes.length).toBeGreaterThan(2)
+    for (let i = 1; i < boxes.length; i += 1) expect(boxes[i].left, `${boxes[i - 1].text} runs into ${boxes[i].text}`).toBeGreaterThanOrEqual(boxes[i - 1].right - 0.5)
+    // At the board's width the table fits its frame: nothing scrolls sideways or is cut at the edge.
+    if (width === 1440) expect(await page.locator('[data-catalogue-table]').evaluate((t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth)).toBeLessThanOrEqual(0)
+    // Locked below the internal plan: said once, above the table, with its reason.
+    await expect(page.locator('[data-catalogue-table] caption')).toContainText('Locked · plan')
+    // The unserved statistics fill the rows they stand beside, as on the board.
+    const block = await page.locator('[data-board-element="catalogue.statistics"]').boundingBox()
+    const rows = await page.locator('[data-feature-row]').evaluateAll((all) => all.reduce((h, r) => h + r.getBoundingClientRect().height, 0))
+    expect(block!.height).toBeGreaterThan(rows - 20)
+  })
+}
 
 test('the filters narrow the table and keep the address; nothing matching shows the way back', async ({ page }) => {
   await preview(page, SERVED)
@@ -108,6 +159,14 @@ test('Used by: locked below the internal plan, Being built when off, a lower bou
   await preview(page, 'plan=internal;featureUse=partial')
   await page.goto('/lab/features/ret_20d')
   await expect(page.locator('[data-board-element="dossier.facts"]')).toContainText('≥')
+  await expect(page.locator('[data-unread-reasons]')).toBeVisible()
+  // No kept model read uses it, and one was not read: "≥0", never a plain "0" (review B3).
+  await preview(page, 'plan=internal;featureUse=partial;catalogue=on')
+  await page.goto('/lab/features/atr_14')
+  await expect(page.locator('[data-board-element="dossier.facts"]')).toContainText('≥0')
+  await page.goto('/lab/features?q=atr_14')
+  await expect(page.locator('[data-feature-row="atr_14"] [data-models-count]')).toHaveText('≥0')
+  for (const cell of await page.locator('[data-models-count]').all()) await expect(cell).toHaveText(/^≥\d+$/)
 })
 
 test('an unknown feature is not found', async ({ page }) => {

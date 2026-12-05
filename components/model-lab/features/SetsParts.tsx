@@ -140,8 +140,11 @@ function Versions({ stat }: { stat: SetStat }) {
   )
 }
 
+/** Why Run both is off: a run takes one set. */
+const RUN_BOTH_REASON = 'A run takes one set, so two sets cannot run together.'
+
 /** Set A: its members, its catalogue and look-alike groups, its versions, and what can be done with it. */
-export function SetPanel({ set, stat, held }: { set: FeatureGroup; stat: SetStat | null; held: ReadonlySet<FamilyHue> }) {
+export function SetPanel({ set, stat, cut, held }: { set: FeatureGroup; stat: SetStat | null; cut: number | null; held: ReadonlySet<FamilyHue> }) {
   return (
     <section aria-label={`Set ${set.id}`} className="flex min-w-0 flex-col gap-4 rounded-md border border-[var(--line)] bg-[var(--surface)] p-5" {...boardElement('featuresets.set')}>
       <span className="flex items-center gap-2 text-xs"><Marker side="A" /><GroupMark group={set} held={held} /></span>
@@ -149,8 +152,8 @@ export function SetPanel({ set, stat, held }: { set: FeatureGroup; stat: SetStat
       <ul className="flex flex-wrap gap-1.5" aria-label={`${set.id} features`}>
         {set.features.map((f) => <li key={f.id}><Chip id={f.id} family={set.id} held={held} /></li>)}
       </ul>
-      {stat ? (
-        <p className="font-mono text-xs text-content-secondary">Catalogue {stat.catalogueVersion} · {stat.lookAlikeGroups} look-alike groups at 0.70</p>
+      {stat && cut !== null ? (
+        <p className="font-mono text-xs text-content-secondary">Catalogue {stat.catalogueVersion} · {stat.lookAlikeGroups} look-alike groups at {cut.toFixed(2)}</p>
       ) : <BeingBuiltCell subject="Catalogue version and look-alike groups" height={24} />}
       <PhoneLine label="Versions" summary={stat ? `${stat.versions.length} versions` : 'Being built'} data="versions">
         {stat ? <Versions stat={stat} /> : (
@@ -208,7 +211,7 @@ export function ComparePanel({ a, b, stats, held, swapHref }: { a: FeatureGroup;
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link href={swapHref} className={buttonClass({ variant: 'secondary' })}>Swap</Link>
-          <button type="button" disabled title="Running two sets together comes in a later release." className={cn(buttonClass(), 'opacity-60')}>Run both</button>
+          <button type="button" disabled title={RUN_BOTH_REASON} className={cn(buttonClass(), 'opacity-60')}>Run both</button>
         </div>
       </div>
       <p className="text-sm text-content-primary" data-set-difference="">{difference(a, b, c)}</p>
@@ -246,7 +249,7 @@ export function ComparePanel({ a, b, stats, held, swapHref }: { a: FeatureGroup;
             </p>
           ))}
           <p className="text-xs text-content-muted">Run both: same job, stocks and dates.</p>
-          <p className="flex items-center gap-2 text-xs text-content-secondary">Results side by side <AvailTag tag="Not yet" reason="Running two sets together comes in a later release." /></p>
+          <p className="flex items-center gap-2 text-xs text-content-secondary">Results side by side <AvailTag tag="Not yet" reason={RUN_BOTH_REASON} /></p>
         </div>
       </div>
       </PhoneLine>

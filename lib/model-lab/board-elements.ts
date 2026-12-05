@@ -41,6 +41,13 @@ export type BoardElement = Readonly<{
   /** Drawn once in each row of this kind (`thesis`: once in each thesis row); absent: at least once on the page. */
   each?: 'thesis'
   /**
+   * Set when the board draws one "Being built" block only while the data is missing, and the
+   * served page draws it as other parts (columns, one per row) that hold no single box. Then a
+   * page without the block is not missing it: its state is `served-as-parts`, and the page's
+   * spec checks those parts. The words say which parts.
+   */
+  servedAs?: string
+  /**
    * Every width, explicitly: its size there, or why that width's board leaves it out. No
    * element can vanish at a width by omission; the tablet width has no board, so an element
    * is drawn there unless a reason says otherwise.
@@ -92,6 +99,14 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
     { id: 'catalogue.sources', name: 'Source tiles', board: 'FeaturesCatalogue', at: FULL(169) },
     { id: 'catalogue.key', name: 'Dot key', board: 'FeaturesCatalogue', drawn: 'content', at: FULL(24) },
     { id: 'catalogue.filters', name: 'Filter row', board: 'FeaturesCatalogue', drawn: 'content', at: FULL(40) },
+    {
+      id: 'catalogue.statistics',
+      name: 'Statistics columns, unserved',
+      board: 'FeaturesCatalogue',
+      servedAs: 'the Link to target, Holds up, Look-alikes, Verdict and Timing columns, one cell per row',
+      // Board: the five columns (150 + 118 + 150 + 130 + 170 px, four 10 px gaps) beside the 12 rows of 60 px.
+      at: { desktop: { width: 758, height: 720 }, tablet: { height: 720 }, phone: { absent: 'FeaturesCatalogue: on a phone the table keeps Feature and Status; each dossier holds the statistics' } },
+    },
     { id: 'catalogue.table', name: 'Catalogue table', board: 'FeaturesCatalogue', at: { desktop: { width: 1312, height: 894 }, tablet: { height: 894 }, phone: { height: 700 } } },
     { id: 'catalogue.footer', name: 'Keys, verdict rule and data health', board: 'FeaturesCatalogue', at: { desktop: { width: 1270, height: 60 }, tablet: { height: 60 }, phone: { height: 60 } } },
   ],
@@ -156,7 +171,7 @@ export type BoardAudit = Readonly<{
   /** How many registered elements were checked; never zero. */
   checked: number
   /** Per element: how it was drawn. */
-  states: Readonly<Record<string, 'content' | 'being-built' | 'mixed' | 'missing'>>
+  states: Readonly<Record<string, 'content' | 'being-built' | 'mixed' | 'missing' | 'served-as-parts'>>
   /** One line per failure, for the test's message. */
   notes: readonly string[]
 }>
@@ -204,7 +219,7 @@ export function auditBoardElements(
         missing.push(element.id)
         notes.push(`${element.id}: not once in ${off.length} of ${ids.length} rows${stray ? `, ${stray} outside a row` : ''}`)
       }
-    } else if (nodes.length === 0) {
+    } else if (nodes.length === 0 && !element.servedAs) {
       missing.push(element.id)
       notes.push(`${element.id}: not drawn`)
     }
@@ -224,7 +239,7 @@ export function auditBoardElements(
       placeholder.push(element.id)
       notes.push(`${element.id}: drawn as Being built, but it needs no data`)
     }
-    states[element.id] = nodes.length === 0 ? 'missing' : built === 0 ? 'content' : built === nodes.length ? 'being-built' : 'mixed'
+    states[element.id] = nodes.length === 0 ? (element.servedAs ? 'served-as-parts' : 'missing') : built === 0 ? 'content' : built === nodes.length ? 'being-built' : 'mixed'
   }
   const unknown = [...new Set(found.map((f) => f.id).filter((id) => id.startsWith(`${page}.`) && !known.has(id)))]
   return { missing, blank: [...new Set(blank)], wrongSize: [...new Set(wrongSize)], unknown, placeholder, checked: registry.length, states, notes }

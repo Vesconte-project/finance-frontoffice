@@ -10,7 +10,7 @@ import { BE40_CATALOGUE } from '../lib/model-lab/fixtures/feature-catalogue'
 import { withBe40Catalogue } from '../lib/model-lab/fixtures/feature-use'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/model-lab/fixtures/source'
 import {
-  ALWAYS_IN, OUTSIDE_FAMILIES, PAGE_SIZE, catalogueRows, catalogueTable, catalogueView, compareSets, findFeature, isFeatureId, lagText,
+  ALWAYS_IN, OUTSIDE_FAMILIES, PAGE_SIZE, catalogueRows, catalogueTable, catalogueView, compareSets, findFeature, isFeatureId, lagText, modelsText,
   pagerPages, parseCatalogueQuery, pickedSets, sourceTiles, sourceWord, timingCell, timingWord, vesconteSets,
 } from '../lib/model-lab/feature-lab'
 import { USE_LOCKED_REASON, modelCount, ordinal, parseFeatureUse, readFeatureUse, usedBy } from '../lib/model-lab/feature-use'
@@ -194,6 +194,30 @@ test('Used by with a model not read: listed with its reason, the count is a lowe
   const u = use(raw)
   assert.deepEqual(modelCount(u, 'ret_20d'), { count: 1, atLeast: true })
   assert.deepEqual(u.models![1].unavailable, { importance: 'results_expired' })
+})
+
+test('a feature no read model uses, while some models were not read, is "≥0", never a plain 0 (review B3)', async () => {
+  // The BE-40 all_features body, with v001 not read (results_expired): its rows go, the counts say so.
+  const raw = structuredClone(USED_BY_ALL) as unknown as Json & { models: Json[]; counts: Json; features: Json[] }
+  const v001 = raw.models.findIndex((m) => m.variant_id === 'v001')
+  raw.models[v001] = { ...raw.models[v001], importance: null, unavailable: { importance: 'results_expired' } }
+  raw.counts = { models: 2, read: 1, unread: 1 }
+  raw.features = raw.features.map((f) => ({ ...f, used_by: (f.used_by as Json[]).filter((x) => x.model_id !== raw.models[v001].id) }))
+  // Through the platform client and BackendSource, as the pages read it.
+  const read = await readFeatureUse(() => backend({ 'GET /v1/model-lab/features/used-by': [200, raw] }).src.featureUse(null))
+  assert.equal(read.kind, 'served')
+  if (read.kind !== 'served') return
+  const zero = read.use.features!.find((f) => f.usedBy.length === 0)!.feature
+  assert.deepEqual(modelCount(read.use, zero), { count: 0, atLeast: true })
+  assert.equal(modelsText(modelCount(read.use, zero)), '≥0')
+  assert.equal(modelsText(modelCount(read.use, 'ret_20d')), '≥1')
+  // A feature the payload does not list at all is still a lower bound.
+  assert.equal(modelsText(modelCount(read.use, 'not_listed')), '≥0')
+  // All read: the count is exact.
+  assert.equal(modelsText(modelCount(use(USED_BY_ALL), 'rsi_14')), '1')
+  assert.equal(modelsText({ count: 0, atLeast: false }), '0')
+  // Both places that show the count write it through modelsText.
+  for (const file of ['components/model-lab/features/CatalogueParts.tsx', 'components/model-lab/features/DossierParts.tsx']) assert.match(readRepoFile(file), /modelsText\(/, file)
 })
 
 test('Used by rejects a broken body: a user that is not a listed model, a share above 100, counts that do not add up', () => {

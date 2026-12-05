@@ -50,7 +50,7 @@ export default async function FeatureSetsPage({ searchParams }: { searchParams: 
         <div className="space-y-4">
           <SetsTable sets={shown} all={sets.length} q={q} stats={stats} a={a.id} b={b?.id ?? ''} held={held} viewer={viewer} />
           <div className="grid gap-4 lg:grid-cols-[minmax(0,420fr)_minmax(0,876fr)]">
-            <SetPanel set={a} stat={stats?.sets[a.id] ?? null} held={held} />
+            <SetPanel set={a} stat={stats?.sets[a.id] ?? null} cut={stats?.lookAlike.cut ?? null} held={held} />
             {b ? (
               <ComparePanel a={a} b={b} stats={stats} held={held} swapHref={`${labHref.featureSets()}?a=${encodeURIComponent(b.id)}&b=${encodeURIComponent(a.id)}`} />
             ) : null}

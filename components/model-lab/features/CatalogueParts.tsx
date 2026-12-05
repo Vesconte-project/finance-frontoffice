@@ -4,7 +4,7 @@ import AvailTag from '@/components/model-lab/frame/AvailTag'
 import BeingBuilt, { BeingBuiltBadge, BeingBuiltCell } from '@/components/ui/BeingBuilt'
 import MissingValue from '@/components/ui/MissingValue'
 import { boardElement } from '@/lib/model-lab/board-elements'
-import { pagerPages, rowFamily, timingCell, type CatalogueQuery, type FeatureRow, type SourceTile, PHONE_OPEN_FEATURES } from '@/lib/model-lab/feature-lab'
+import { modelsText, pagerPages, rowFamily, timingCell, type CatalogueQuery, type FeatureRow, type SourceTile, PHONE_OPEN_FEATURES } from '@/lib/model-lab/feature-lab'
 import { modelCount, type FeatureUseRead } from '@/lib/model-lab/feature-use'
 import { VERDICT_WORDS, type FeatureStat, type FeatureStatistics, type Verdict } from '@/lib/model-lab/feature-stats'
 import type { FamilyHue } from '@/lib/model-lab/frame'
@@ -152,7 +152,10 @@ function LookAlike({ stat }: { stat: FeatureStat }) {
 function ModelsCell({ read, id }: { read: FeatureUseRead; id: string }) {
   if (read.kind === 'served') {
     const { count, atLeast } = modelCount(read.use, id)
-    return <span className="font-mono text-sm tabular-nums text-content-primary" title={atLeast ? 'At least: some models were not read' : undefined}>{atLeast && count > 0 ? `≥${count}` : count}</span>
+    const unread = read.use.counts?.unread ?? 0
+    // A lower bound stays one, zero included: "≥0" when models were not read, never a plain 0.
+    const tip = atLeast ? `At least ${count}: ${unread} kept ${unread === 1 ? 'model was' : 'models were'} not read` : undefined
+    return <span className="font-mono text-sm tabular-nums text-content-primary" title={tip} aria-label={tip ? `${id}: ${tip}` : undefined} data-models-count={count} data-at-least={atLeast || undefined}>{modelsText({ count, atLeast })}</span>
   }
   if (read.kind === 'failed') return <MissingValue reason={MISSING_REASON.notLoaded} subject={`${id} models`} />
   if (read.kind === 'locked') return <span aria-label={`${id} models: locked`} className="inline-block h-4 w-8 rounded-sm bg-[var(--surface-soft)]" />
@@ -160,7 +163,7 @@ function ModelsCell({ read, id }: { read: FeatureUseRead; id: string }) {
 }
 
 const TH = 'px-2 pb-2 pt-1 text-left text-xs font-normal text-content-muted'
-const TD = 'px-2 py-2.5 align-middle'
+const TD = 'px-2 py-2 align-middle'
 
 export type TableColumns = Readonly<{ stats: FeatureStatistics | null; timing: boolean; use: FeatureUseRead }>
 
@@ -174,24 +177,33 @@ export function CatalogueTable({ rows, cols, held, viewer }: { rows: readonly Fe
   // The unserved run of columns, Link to target through Timing: one block, spanning them.
   const span = (stats ? 0 : 4) + (timing ? 0 : 1)
   const spanStart = stats ? 4 : 0
-  const builtClass = 'h-full min-h-[20rem]'
+  // The block fills its cell, which the rows size: absolute inside a relative cell, so it is
+  // as tall as the rows it stands beside (round-3 board: 12 rows, 720 px).
+  const builtClass = 'absolute inset-x-2 inset-y-1.5'
   const built = !stats && !timing
-    ? <BeingBuilt size="block" label="Statistics" className={builtClass}>How strongly each feature leads returns, if it holds up, its look-alikes, verdict and timing.</BeingBuilt>
+    ? <BeingBuilt size="block" label="Statistics" element="catalogue.statistics" className={builtClass}>How strongly each feature leads returns, if it holds up, its look-alikes, verdict and timing.</BeingBuilt>
     : !stats
-      ? <BeingBuilt size="block" label="Statistics" className={builtClass}>How strongly each feature leads returns, if it holds up, its look-alikes and verdict.</BeingBuilt>
+      ? <BeingBuilt size="block" label="Statistics" element="catalogue.statistics" className={builtClass}>How strongly each feature leads returns, if it holds up, its look-alikes and verdict.</BeingBuilt>
       : <BeingBuilt size="block" label="Timing" className={builtClass}>When each feature is known, and how many days it waits.</BeingBuilt>
   const heads = ['Link to target (IC)', 'Holds up', 'Look-alikes', 'Verdict', 'Timing']
   return (
     <table className="w-full table-fixed border-collapse" data-catalogue-table="">
+      {use.kind === 'locked' ? (
+        // The Models column is locked below the internal plan: said once, above the table, where
+        // the tag has room, not squeezed into the narrow column's heading (it collided with Status).
+        <caption className="hidden caption-top pb-2 text-right md:table-caption">
+          <span className="inline-flex items-center gap-2 whitespace-nowrap text-xs text-content-muted">Models <AvailTag tag="Locked · plan" reason={use.reason} className="whitespace-nowrap" /></span>
+        </caption>
+      ) : null}
       <colgroup>
-        <col className="md:w-[16rem] lg:w-[18rem]" />
+        <col className="md:w-[15rem]" />
         <col className="hidden w-[9.5rem] md:table-column" />
-        <col className="hidden w-[6rem] md:table-column" />
-        <col className="hidden w-[8rem] md:table-column" />
+        <col className="hidden w-[7.5rem] md:table-column" />
+        <col className="hidden w-[9.5rem] md:table-column" />
         <col className="hidden w-[8rem] md:table-column" />
         <col className="hidden w-[10rem] md:table-column" />
-        <col className="hidden w-[6rem] md:table-column" />
-        <col className="w-[6.5rem] sm:w-[7.5rem]" />
+        <col className="hidden w-[4.5rem] md:table-column" />
+        <col className="w-[6.5rem] sm:w-[8.5rem]" />
         <col className="w-6" />
       </colgroup>
       <thead>
@@ -200,8 +212,8 @@ export function CatalogueTable({ rows, cols, held, viewer }: { rows: readonly Fe
           {heads.map((h) => (
             <th key={h} scope="col" className={cn(TH, 'hidden md:table-cell')}>{h}</th>
           ))}
-          <th scope="col" className={cn(TH, 'hidden md:table-cell')}>
-            <span className="inline-flex items-center gap-2">Models{use.kind === 'locked' ? <AvailTag tag="Locked · plan" reason={use.reason} /> : null}</span>
+          <th scope="col" className={cn(TH, 'hidden text-right md:table-cell')}>
+            Models
           </th>
           <th scope="col" className={TH}>Status</th>
           <th scope="col" className={TH}><span className="sr-only">Open</span></th>
@@ -223,7 +235,7 @@ export function CatalogueTable({ rows, cols, held, viewer }: { rows: readonly Fe
           ]
           const shown = span > 0
             ? [...cells.slice(0, spanStart), index === 0 ? (
-                <td key="built" rowSpan={rows.length} colSpan={span} className={cn(TD, 'hidden align-top md:table-cell')}>
+                <td key="built" rowSpan={rows.length} colSpan={span} className={cn(TD, 'relative hidden align-top md:table-cell')}>
                   {built}
                 </td>
               ) : null, ...cells.slice(spanStart + span)]

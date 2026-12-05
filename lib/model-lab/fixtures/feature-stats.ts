@@ -79,6 +79,8 @@ export function madeUpFeatureStatistics(features: readonly string[], sets: Reado
     lens,
     features: Object.fromEntries(features.map((id) => [id, stat(id, lens, leaders)])),
     scored: features.length,
+    windowDays: 63,
+    lookAlike: { groups: 33, cut: 0.7 },
     sets: Object.fromEntries(Object.entries(sets).map(([id, members]) => [id, setStat(id, members)])),
     health: { labelledDays: 21384, notStationary: 9, lookAheadFlags: 0 },
     rule: { link: 0.025, p: 0.05, sign: 55 },

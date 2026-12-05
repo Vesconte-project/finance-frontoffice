@@ -25,6 +25,7 @@ import {
 import { modelCount, readFeatureUse } from '@/lib/model-lab/feature-use'
 import { VERDICTS, VERDICT_WORDS } from '@/lib/model-lab/feature-stats'
 import { LAB_NAV, labHref } from '@/lib/model-lab/ia'
+import { MISSING_REASON } from '@/lib/missing-value'
 
 export const metadata = { title: 'Feature Lab' }
 export const dynamic = 'force-dynamic'
@@ -62,12 +63,13 @@ export default async function FeaturesPage({ searchParams }: { searchParams: Pro
   const tiles = sourceTiles(caps.data, view)
   const served = view.definitionsServed
 
-  const sorts: { value: CatalogueSort; label: string }[] = [
-    ...(stats ? [{ value: 'link' as const, label: 'Link' }] : []),
-    { value: 'name', label: 'Name' },
-    ...(use.kind === 'served' ? [{ value: 'used' as const, label: 'Used by' }] : []),
+  // The board's three sorts, always in place; one with nothing served to sort on says why.
+  const sorts: { value: CatalogueSort; label: string; disabled: string | null }[] = [
+    { value: 'link', label: 'Link', disabled: stats ? null : 'Link to target is being built.' },
+    { value: 'name', label: 'Name', disabled: null },
+    { value: 'used', label: 'Used by', disabled: use.kind === 'served' ? null : use.kind === 'locked' ? use.reason : use.kind === 'failed' ? MISSING_REASON.notLoaded : 'Used by is being built.' },
   ]
-  const query = parseCatalogueQuery(params, sorts.map((s) => s.value))
+  const query = parseCatalogueQuery(params, sorts.filter((s) => s.disabled === null).map((s) => s.value))
   const count = use.kind === 'served' ? (id: string) => modelCount(use.use, id).count : null
   const table = catalogueTable(rows, query, stats, count)
 

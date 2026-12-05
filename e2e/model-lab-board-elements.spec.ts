@@ -110,6 +110,11 @@ for (const [name, state] of Object.entries(FEATURE_STATES)) {
       const catalogue = await expectFeatureBoard(page, 'catalogue', viewport)
       if (viewport !== 'phone') expect(catalogue.states['catalogue.lens']).toBe(name === 'production' ? 'being-built' : 'content')
       expect(catalogue.states['catalogue.sources']).toBe(name === 'production' ? 'being-built' : 'content')
+      // Unserved, the statistics are one block at the board's size; served, they are the five columns.
+      if (viewport !== 'phone') {
+        expect(catalogue.states['catalogue.statistics']).toBe(name === 'production' ? 'being-built' : 'served-as-parts')
+        if (name !== 'production') await expect(page.getByRole('columnheader', { name: 'Link to target (IC)' })).toBeVisible()
+      }
 
       await page.goto('/lab/features/ret_20d')
       await expect(page.getByRole('heading', { name: 'ret_20d', level: 1 })).toBeVisible()

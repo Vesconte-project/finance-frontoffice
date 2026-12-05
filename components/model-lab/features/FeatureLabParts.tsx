@@ -28,7 +28,7 @@ import LensControls from './LensControls'
 export type Viewer = Readonly<{ plan: Plan }>
 
 /** Why "New set", "Edit" and "Duplicate" wait: no route saves a set of the reader's own. */
-export const OWN_SETS_REASON = 'Only Vesconte sets can be used for now.'
+export const OWN_SETS_REASON = 'Sets are made by Vesconte; you cannot make or change one.'
 
 /** A served availability as its tag; the reason rides along (a tag never appears alone). */
 export function ServedTag({ availability, viewer, className }: { availability: CapabilityAvailability; viewer: Viewer; className?: string }) {

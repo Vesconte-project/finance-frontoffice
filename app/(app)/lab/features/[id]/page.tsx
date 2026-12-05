@@ -97,13 +97,14 @@ export default async function FeaturePage({ params, searchParams }: { params: Pr
             {feature.entry?.description ? (
               <p className="text-sm text-content-secondary">{feature.entry.description}</p>
             ) : (
-              <BeingBuiltCell subject={`${id} definition`} width={300} height={22} />
+              // A visible subject beside each cell, so the reader sees what will be there (review N2).
+              <span className="inline-flex items-center gap-2 text-xs text-content-muted"><span aria-hidden="true">Definition</span><BeingBuiltCell subject={`${id} definition`} width={300} height={22} /></span>
             )}
-            <BeingBuiltCell subject={`${id} formula`} width={225} height={22} />
+            <span className="inline-flex items-center gap-2 text-xs text-content-muted"><span aria-hidden="true">Formula</span><BeingBuiltCell subject={`${id} formula`} width={225} height={22} /></span>
           </div>
         </div>
         <LensBand lens={stats?.lens ?? null} element="dossier.lens" />
-        <FactStrip feature={feature} stat={stat} rank={rank} scored={stats?.scored ?? 0} use={use} />
+        <FactStrip feature={feature} stat={stat} stats={stats} rank={rank} use={use} />
         <SignalBlock feature={feature} tab={tab} stat={stat} stats={stats} held={held} href={tabHref} />
         <div className="grid gap-4 lg:grid-cols-[minmax(0,738fr)_minmax(0,558fr)]">
           <UsedByBlock feature={id} use={use} />
