@@ -123,7 +123,7 @@ for (const viewport of Object.keys(BOARD_VIEWPORTS) as BoardViewport[]) {
 
 test('New thesis Features at 1440 px draws the full catalogue when it is served (BE-40)', async ({ page }) => {
   const origin = new URL(test.info().project.use.baseURL ?? 'http://localhost:3100').origin
-  await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent('composer=catalogue'), url: origin }])
+  await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent('catalogue=on'), url: origin }])
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/lab/new?step=features')
   await expect(page.locator('[data-composer-step="features"]')).toBeVisible()

@@ -118,8 +118,12 @@ export function bindingOf(setting: CapabilitySetting): Binding {
   return { kind: 'other' }
 }
 
-/** Settings each step draws with its own control rather than the generic editor. */
-const OWN_CONTROL = new Set(['label', 'universe', 'families', 'hyper', 'rigor', 'holdout', 'diagnostics', 'reuse_test_id', 'register_candidate'])
+/**
+ * Settings each step draws with its own control rather than the generic editor. `who` (the
+ * sentence's stock style) is served without labels and drawn on no board: it keeps its value
+ * and is never shown as a raw id.
+ */
+const OWN_CONTROL = new Set(['label', 'universe', 'families', 'hyper', 'rigor', 'holdout', 'diagnostics', 'reuse_test_id', 'register_candidate', 'who'])
 
 /** The settings a step draws with the generic editor, in served order. */
 export function editorSettings(section: CapabilitySection | null): readonly CapabilitySetting[] {
@@ -162,7 +166,7 @@ export function splitSettings<T extends CapabilitySetting>(settings: readonly T[
  * Nothing is dropped: every item still renders, and md and up show them all.
  */
 export const PHONE_OPEN_SETTINGS = 1
-export const PHONE_OPEN_TILES = 4
+export const PHONE_OPEN_TILES = 3
 /** The Stocks step also holds the stock search and its history setting, so fewer universe tiles open. */
 export const PHONE_OPEN_UNIVERSES = 2
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { parseCapabilities, type Capabilities } from '../lib/model-lab/capabilities'
-import { BOARD_WORDS, OFF_REASON_FALLBACK, POSITION_SETTINGS, RULE_SETTINGS, catalogueRows, offReason, reportChips, selectedFeatures, walkSchedule, TRADING_DAYS_PER_YEAR } from '../lib/model-lab/composer-board'
+import { BENCH_SUB, BOARD_WORDS, CHECK_BOARD_WORDS, BOARD_CLAIM_ROWS, BOARD_STRESS_ROWS, hitRule, OFF_REASON_FALLBACK, POSITION_SETTINGS, RULE_SETTINGS, catalogueRows, offReason, reportChips, selectedFeatures, walkSchedule, TRADING_DAYS_PER_YEAR } from '../lib/model-lab/composer-board'
 import { railValues, settingApplies } from '../lib/model-lab/composer-steps'
 import { DEFAULT_SENTENCE } from '../lib/model-lab/thesis-sentence'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
@@ -148,4 +148,21 @@ test('the rail says each step in the boards\' words', () => {
   assert.ok(bare.stocks && !bare.stocks.includes('·'))
   assert.equal(bare.review, 'Quick')
   assert.equal(bare.features, null)
+})
+
+test('Hit means reads the rule the platform compiles the job to, and nothing for a job without one', () => {
+  // finance-backend model_lab_compiler: binary_forward_return above 0, measured against the benchmark for outperform.
+  assert.equal(hitRule('outperform', 'SPY', null, null), 'Return minus SPY\u2019s is above 0%')
+  assert.equal(hitRule('rise', null, null, null), 'Return over the hold is above 0%')
+  assert.equal(hitRule('barrier', null, 8, 4), 'Gains 8% before it loses 4%')
+  assert.equal(hitRule('barrier', null, null, 4), null)
+  assert.equal(hitRule('fall-less', 'SPY', null, null), null)
+})
+
+test('the benchmark cards and the check matrix use board words for every row they draw', () => {
+  for (const key of Object.keys(BOARD_WORDS.bench.options ?? {})) assert.ok(BENCH_SUB[key], `${key} has a card line`)
+  for (const id of [...BOARD_CLAIM_ROWS, ...BOARD_STRESS_ROWS, 'placebo']) {
+    assert.ok(CHECK_BOARD_WORDS[id], `${id} has board words`)
+    assert.doesNotMatch(CHECK_BOARD_WORDS[id], /Deflated|hash|Criteria/)
+  }
 })

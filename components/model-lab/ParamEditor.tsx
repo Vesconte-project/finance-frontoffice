@@ -42,13 +42,18 @@ type ParamEditorProps = {
   optionClass?: (key: string) => string | undefined
   optionsId?: string
   afterOptions?: React.ReactNode
+  /** Numbers only: the board's quick values as a segmented control beside the box (Composer3 "5 · 10 · 21 · 63"). */
+  picks?: readonly number[]
+  /** Cards only: items drawn after the options inside the same grid (Composer3 "Any ticker", Being built), and the grid's columns. */
+  extraOptions?: React.ReactNode
+  optionsClass?: string
 }
 
 /** A short single choice is a segmented control (AGENTS.md invariant, Composer0 "Type decides the control"). */
 export const SEGMENTED_MAX = 4
 
 /** One setting: a value line for numbers, a short list for choices, and an optional "compare several". */
-export default function ParamEditor({ param, values, several, onChange, onSeveral, format, optionTag, children, shortLabel, shortHint, tag, density = 'full', optionLabel, optionBody, optionClass, optionsId, afterOptions }: ParamEditorProps) {
+export default function ParamEditor({ param, values, several, onChange, onSeveral, format, optionTag, children, shortLabel, shortHint, tag, density = 'full', optionLabel, optionBody, optionClass, optionsId, afterOptions, picks, extraOptions, optionsClass }: ParamEditorProps) {
   const multi = several || values.length > 1
 
   function setSeveral(on: boolean) {
@@ -90,7 +95,33 @@ export default function ParamEditor({ param, values, several, onChange, onSevera
         <p className="text-body-sm text-content-muted">{shortHint ?? param.hint}</p>
       </div>
 
-      {param.kind === 'num' ? (
+      {param.kind === 'num' && picks && picks.length > 0 ? (
+        <div className="flex flex-wrap items-start gap-3" data-value-picks="">
+          <SegmentedControl
+            options={picks.map(String)}
+            value={!multi && values.length === 1 ? String(values[0]) : ''}
+            onChange={(next) => {
+              const v = Number(next)
+              if (!multi) onChange([v])
+              else if (!values.map(Number).includes(v)) onChange([...values, v])
+              else if (values.length > 1) onChange(values.filter((x) => Number(x) !== v))
+            }}
+            ariaLabel={`${shortLabel ?? param.label}: quick values`}
+          />
+          <ValueTrack
+            label={param.label}
+            spec={trackSpecOf(param)}
+            values={values.map(Number)}
+            onChange={onChange}
+            format={(v) => (format ? format(v) : formatParam(param.id, v))}
+            tickLabel={(v) => (format ? format(v) : `${v}${SHORT_UNIT[param.unit]}`)}
+            multi={multi}
+            unit={param.unit || 'value'}
+            help="described"
+            density="box"
+          />
+        </div>
+      ) : param.kind === 'num' ? (
         <ValueTrack
           label={param.label}
           spec={trackSpecOf(param)}
@@ -106,7 +137,7 @@ export default function ParamEditor({ param, values, several, onChange, onSevera
       ) : !multi && segmentedOptions(param, optionTag) ? (
         <SegmentedChoice param={param} value={String(values[0] ?? '')} onChange={(key) => onChange([key])} optionTag={optionTag} optionLabel={optionLabel} />
       ) : (
-        <ul id={optionsId} className={cn('grid gap-2', optionBody ? 'grid-cols-2 xl:grid-cols-3' : 'grid-cols-2')} aria-label={param.label}>
+        <ul id={optionsId} className={cn('grid gap-2', optionBody ? (optionsClass ?? 'grid-cols-2 xl:grid-cols-3') : 'grid-cols-2')} aria-label={param.label}>
           {param.options.map(([key, text]) => {
             const selected = values.includes(key)
             const tag = optionTag?.(key) ?? null
@@ -146,6 +177,7 @@ export default function ParamEditor({ param, values, several, onChange, onSevera
               </li>
             )
           })}
+          {optionBody ? extraOptions : null}
         </ul>
       )}
       {afterOptions}

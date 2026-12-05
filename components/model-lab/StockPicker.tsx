@@ -204,7 +204,13 @@ function NoStocks({ onAdd, one }: { onAdd?: () => void; one: boolean }) {
   )
 }
 
+/** Phone (FV-35 length): about two rows of chips stay open; the rest sit behind "Show N more". */
+const PHONE_OPEN_CHIPS = 6
+
 function Chosen({ value, onChange, countId }: { value: readonly string[]; onChange: (next: string[]) => void; countId: string }) {
+  const [more, setMore] = useState(false)
+  const listId = useId()
+  const folded = Math.max(0, value.length - PHONE_OPEN_CHIPS)
   function remove(symbol: string, at: number) {
     onChange(value.filter((v) => v !== symbol))
     // Keep focus in the list: the chip that takes this one's place, or the one before it.
@@ -217,9 +223,9 @@ function Chosen({ value, onChange, countId }: { value: readonly string[]; onChan
   }
   return (
     <div className="space-y-2">
-      <ul className="flex flex-wrap gap-2" aria-label="Chosen stocks" aria-describedby={countId}>
+      <ul id={listId} className="flex flex-wrap gap-2" aria-label="Chosen stocks" aria-describedby={countId}>
         {value.map((symbol, at) => (
-          <li key={symbol} data-chosen-stock="" className="inline-flex h-9 items-center rounded-md border border-[var(--line-strong)] bg-[var(--surface)] pl-3 font-mono text-sm text-content-primary">
+          <li key={symbol} data-chosen-stock="" className={cn('inline-flex h-9 items-center rounded-md border border-[var(--line-strong)] bg-[var(--surface)] pl-3 font-mono text-sm text-content-primary', at >= PHONE_OPEN_CHIPS && !more && 'max-md:hidden')}>
             {symbol}
             <button
               type="button"
@@ -232,6 +238,18 @@ function Chosen({ value, onChange, countId }: { value: readonly string[]; onChan
           </li>
         ))}
       </ul>
+      {folded > 0 ? (
+        <button
+          type="button"
+          aria-expanded={more}
+          aria-controls={listId}
+          onClick={() => setMore((m) => !m)}
+          data-phone-more=""
+          className="flex min-h-11 w-full cursor-pointer items-center justify-center rounded-md border border-[var(--line)] text-sm text-content-primary hover:border-[var(--line-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] md:hidden"
+        >
+          {more ? 'Show fewer' : `Show ${folded} more`}
+        </button>
+      ) : null}
       {value.length > 1 ? (
         <button
           type="button"

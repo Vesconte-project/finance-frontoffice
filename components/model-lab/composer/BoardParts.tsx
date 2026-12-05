@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useId, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import BeingBuilt, { BeingBuiltCell, BeingBuiltHead } from '@/components/ui/BeingBuilt'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
@@ -110,7 +111,12 @@ export function JobGlyph({ job }: { job: string }) {
  * benchmark role are not served by job: those columns stand in place as Being built.
  */
 export function JobDecides({ jobs, chosen, blocks }: { jobs: readonly CapabilityJob[]; chosen: CapabilityJob | null; blocks: readonly CapabilityBlock[] }) {
+  const [more, setMore] = useState(false)
+  const bodyId = useId()
   const rows = jobs.filter((j) => j.availability.state !== 'needs_decision' && !j.example)
+  // FV-35 length: the jobs that run today (and the chosen one) stay open; the rest fold.
+  const open = (job: CapabilityJob) => more || job.availability.state === 'available' || job.id === chosen?.id
+  const folded = rows.filter((j) => !open(j)).length
   return (
     <div className="space-y-2" {...boardElement('composer-job.job-decides')}>
       <SubHead aside="Measure · benchmark · report">What the job decides</SubHead>
@@ -125,12 +131,12 @@ export function JobDecides({ jobs, chosen, blocks }: { jobs: readonly Capability
               <th scope="col" className="py-2 font-normal">Result blocks</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody id={bodyId}>
             {rows.map((job) => {
               const { chips } = reportChips(job, blocks)
               const on = chosen?.id === job.id
               return (
-                <tr key={job.id} className="border-b border-[var(--line)] align-top" data-job-row={job.id} aria-current={on ? 'true' : undefined}>
+                <tr key={job.id} hidden={!open(job)} className="border-b border-[var(--line)] align-top" data-job-row={job.id} aria-current={on ? 'true' : undefined}>
                   <th scope="row" className={cn('whitespace-nowrap py-1.5 pr-3 font-normal', on ? 'font-medium text-content-primary' : 'text-content-secondary')}>
                     {on ? <span aria-hidden="true" className="mr-1 text-[var(--accent)]">▸</span> : null}
                     {job.name}
@@ -151,6 +157,9 @@ export function JobDecides({ jobs, chosen, blocks }: { jobs: readonly Capability
           </tbody>
         </table>
       </div>
+      {folded > 0 || more ? (
+        <FoldSwitch open={more} onToggle={() => setMore((m) => !m)} controls={bodyId} more={`Show ${folded} more jobs`} fewer="Show fewer jobs" data="data-job-more" />
+      ) : null}
     </div>
   )
 }
@@ -275,6 +284,7 @@ export function BeatsByRow() {
 
 /** Composer3 "Hit means": the job's own definition, read from the served setting label, with the way back to the job. */
 export function HitMeans({ text, onChangeJob }: { text: string; onChangeJob: () => void }) {
+  // `text`: the hit rule as the platform compiles the job (`hitRule`), else the job's question.
   return (
     <div className="space-y-1" {...boardElement('composer-target.hit-means')}>
       <SubHead>Hit means</SubHead>
@@ -311,7 +321,28 @@ export function StartFromSet() {
  * Composer4 "Catalogue": one row per served source, one tick per feature, "In this run"
  * ticks solid. Drawn only when the full catalogue is served (BE-40); otherwise Being built.
  */
+/** FV-35 length: the largest sources stay open; the rest sit behind "Show N more", at every width. */
+const OPEN_SOURCES = 4
+
+/** FV-35 length: the "Show N more" switch for a list folded at every width. Nothing is dropped. */
+function FoldSwitch({ open, onToggle, controls, more, fewer, data }: { open: boolean; onToggle: () => void; controls: string; more: string; fewer: string; data: string }) {
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-controls={controls}
+      onClick={onToggle}
+      className="min-h-11 cursor-pointer font-mono text-caption text-content-primary underline decoration-[var(--line-strong)] underline-offset-4 focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+      {...{ [data]: '' }}
+    >
+      {open ? fewer : more}
+    </button>
+  )
+}
+
 export function CatalogueBars({ catalogue, inRun, families, viewer }: { catalogue: readonly FeatureEntry[] | null; inRun: ReadonlySet<string>; families: readonly { id: string; availability: CapabilityBlock['availability'] }[]; viewer: Viewer }) {
+  const [more, setMore] = useState(false)
+  const listId = useId()
   if (!catalogue || catalogue.length === 0) {
     return (
       <BeingBuilt size="chart" height={210} label="Catalogue" element="composer-features.catalogue">
@@ -325,9 +356,9 @@ export function CatalogueBars({ catalogue, inRun, families, viewer }: { catalogu
   return (
     <div className="space-y-2" {...boardElement('composer-features.catalogue')} data-catalogue="served">
       <SubHead aside={`${catalogue.length} features · one tick each`}>Catalogue</SubHead>
-      <ul className="divide-y divide-[var(--line)] border-y border-[var(--line)]" aria-label="Catalogue">
-        {rows.map((row) => (
-          <li key={row.source} className="grid grid-cols-[minmax(7rem,11rem)_minmax(0,1fr)_2.5rem_minmax(6rem,auto)] items-center gap-3 py-2 text-sm" data-catalogue-source={row.source}>
+      <ul id={listId} className="divide-y divide-[var(--line)] border-y border-[var(--line)]" aria-label="Catalogue">
+        {rows.map((row, index) => (
+          <li key={row.source} hidden={index >= OPEN_SOURCES && !more} className="grid grid-cols-[minmax(7rem,11rem)_minmax(0,1fr)_2.5rem_minmax(6rem,auto)] items-center gap-3 py-2 text-sm" data-catalogue-source={row.source}>
             <span className="text-content-primary">{row.label}</span>
             <span
               role="img"
@@ -356,6 +387,9 @@ export function CatalogueBars({ catalogue, inRun, families, viewer }: { catalogu
           )
         })}
       </ul>
+      {rows.length > OPEN_SOURCES ? (
+        <FoldSwitch open={more} onToggle={() => setMore((m) => !m)} controls={listId} more={`Show ${rows.length - OPEN_SOURCES} more sources`} fewer="Show fewer sources" data="data-catalogue-more" />
+      ) : null}
       <p className="flex flex-wrap items-center gap-4 text-caption text-content-muted" aria-hidden="true">
         <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-0.5 bg-[var(--text)]" />In this run</span>
         <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-0.5 bg-[var(--line-strong)]" />Not used</span>
@@ -369,7 +403,16 @@ export function CatalogueBars({ catalogue, inRun, families, viewer }: { catalogu
  * each measures comes from the catalogue when served; today's value and its link to the move
  * ahead are not served, so those columns stand as Being built.
  */
+/**
+ * FV-35 length: the first selected features stay open; the rest sit behind "Show N more", at
+ * every width. Rows with a served description run taller, so fewer stay open.
+ */
+const OPEN_FEATURES = { described: 7, plain: 9 } as const
+
 export function SelectedFeatures({ rows, held }: { rows: readonly SelectedFeature[]; held: ReadonlySet<FamilyHue> }) {
+  const [more, setMore] = useState(false)
+  const bodyId = useId()
+  const openRows = rows.some((r) => r.measures !== null) ? OPEN_FEATURES.described : OPEN_FEATURES.plain
   return (
     <div className="space-y-2" {...boardElement('composer-features.selected-features')}>
       <SubHead aside={`${rows.length} · from the Feature Lab`}>Selected features</SubHead>
@@ -384,9 +427,9 @@ export function SelectedFeatures({ rows, held }: { rows: readonly SelectedFeatur
               <th scope="col" className="py-2 font-normal"><BeingBuiltHead>Link to the move ahead</BeingBuiltHead></th>
             </tr>
           </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.id} className="border-b border-[var(--line)]" data-selected-feature={r.id}>
+          <tbody id={bodyId}>
+            {rows.map((r, index) => (
+              <tr key={r.id} hidden={index >= openRows && !more} className="border-b border-[var(--line)]" data-selected-feature={r.id}>
                 <td className="py-1 pr-3">
                   {r.family ? <FamilyMark family={r.family} held={held} className="text-caption" /> : (
                     <span className="inline-flex items-center gap-2 text-caption text-content-primary">
@@ -395,7 +438,7 @@ export function SelectedFeatures({ rows, held }: { rows: readonly SelectedFeatur
                   )}
                 </td>
                 <td className="py-1 pr-3 font-mono text-content-primary">{r.id}</td>
-                <td className="max-w-[22rem] py-1 pr-3 text-content-secondary">{r.measures ? <span className="line-clamp-1" title={r.measures}>{r.measures}</span> : <BeingBuiltCell subject={`${r.id} measures`} width={160} height={18} />}</td>
+                <td className="max-w-[22rem] py-1 pr-3 text-content-secondary">{r.measures ? <span>{r.measures}</span> : <BeingBuiltCell subject={`${r.id} measures`} width={160} height={18} />}</td>
                 <td className="py-1 pr-3"><BeingBuiltCell subject={`${r.id} latest value`} width={72} height={18} /></td>
                 <td className="py-1"><BeingBuiltCell subject={`${r.id} link to the move ahead`} width={150} height={18} /></td>
               </tr>
@@ -403,6 +446,9 @@ export function SelectedFeatures({ rows, held }: { rows: readonly SelectedFeatur
           </tbody>
         </table>
       </div>
+      {rows.length > openRows ? (
+        <FoldSwitch open={more} onToggle={() => setMore((m) => !m)} controls={bodyId} more={`Show ${rows.length - openRows} more features`} fewer="Show fewer features" data="data-features-more" />
+      ) : null}
     </div>
   )
 }
@@ -520,10 +566,10 @@ export function ConfidenceChart({ example, buyAt, sellBelow, smooth }: { example
         <span className="inline-flex items-center gap-1.5"><i className="inline-block h-0.5 w-4 bg-[var(--text)]" />Smoothed over {smooth} days</span>
       </p>
       <div className="grid grid-cols-[2.5rem_minmax(0,1fr)_7.5rem]" role="img" aria-label={`Example: buy at ${buyAt.join(' or ')}%, sell below ${sellBelow}%, smoothed over ${smooth} days, ${daily.length} trading days`}>
-        <div aria-hidden="true" className="relative h-[200px] font-mono text-caption text-content-muted max-sm:h-[150px]">
+        <div aria-hidden="true" className="relative h-[176px] font-mono text-caption text-content-muted max-sm:h-[150px]">
           {[40, 50, 60, 70].map((v) => <span key={v} className="absolute left-0 -translate-y-1/2" style={{ top: `${y(v)}%` }}>{v}%</span>)}
         </div>
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="block h-[200px] w-full max-sm:h-[150px]" aria-hidden="true">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="block h-[176px] w-full max-sm:h-[150px]" aria-hidden="true">
           <path d={path(daily)} fill="none" stroke="var(--text-small)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
           <path d={path(line)} fill="none" stroke="var(--text)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
           {buyAt.map((b, i) => (
@@ -531,7 +577,7 @@ export function ConfidenceChart({ example, buyAt, sellBelow, smooth }: { example
           ))}
           <line x1="0" x2="100" y1={y(sellBelow)} y2={y(sellBelow)} stroke="var(--accent)" strokeWidth="1.5" strokeDasharray="2 3" vectorEffect="non-scaling-stroke" />
         </svg>
-        <div aria-hidden="true" className="relative h-[200px] max-sm:h-[150px]">
+        <div aria-hidden="true" className="relative h-[176px] max-sm:h-[150px]">
           {buyAt.map((b, i) => <span key={b} className={label} style={{ top: `${y(b) - 5}%` }}>{i === 0 ? `Buy at ${b}%` : `or at ${b}%`}</span>)}
           <span className={label} style={{ top: `${y(sellBelow) + 5}%` }}>Sell below {sellBelow}%</span>
         </div>
@@ -590,12 +636,9 @@ export function ModelCardBody({ option, viewer }: { option: CapabilityOption; vi
   return (
     <span className="flex flex-col gap-1.5 text-left" data-model-card={String(option.id)}>
       <BeingBuiltCell subject="What it does" height={22} className="w-full" />
-      <span className="flex flex-wrap items-center justify-between gap-2 font-mono text-caption text-content-muted">
-        <span className="inline-flex items-center gap-2">
-          Flexible
-          <BeingBuiltCell subject="Flexibility" width={96} height={22} />
-        </span>
-        <BeingBuiltCell subject="Price a variant" width={96} height={22} />
+      <span className="inline-flex max-w-full min-w-0 items-center gap-2 font-mono text-caption text-content-muted">
+        Flexible
+        <BeingBuiltCell subject="Flexibility" height={22} className="w-24 max-w-full" />
       </span>
       {option.note ? (
         <span className="flex items-start gap-1.5 text-caption text-content-primary" data-model-note="">
@@ -603,7 +646,34 @@ export function ModelCardBody({ option, viewer }: { option: CapabilityOption; vi
           {option.note}
         </span>
       ) : null}
+      {/* FV-35 length: the price cell shares its line with the tag; narrow cards (phone) wrap them. */}
+      <span className="flex min-w-0 flex-wrap items-center justify-between gap-1.5">
+        <AvailTag tag={tag.tag} reason={tag.reason} />
+        <BeingBuiltCell subject="Price a variant" width={96} height={22} className="max-w-full" />
+      </span>
+    </span>
+  )
+}
+
+/** Composer3 "Judge against": a benchmark card's line under its ticker, and the served tag. */
+export function BenchCardBody({ option, sub, viewer }: { option: CapabilityOption; sub: string | null; viewer: Viewer }) {
+  const tag = capabilityTag(option.availability, viewer)
+  return (
+    <span className="flex flex-col gap-1.5 text-left" data-bench-card={String(option.id)}>
+      {sub ? <span className="text-caption text-content-muted">{sub}</span> : null}
+      {option.note ? <span className="text-caption text-content-primary">{option.note}</span> : null}
       <span><AvailTag tag={tag.tag} reason={tag.reason} /></span>
+    </span>
+  )
+}
+
+/** Composer3 "Any ticker": not served (which symbols to allow is open), so the card is Being built in place. */
+export function AnyTickerCard() {
+  return (
+    <span className="flex h-full flex-col gap-1.5 rounded-md border border-dashed border-[var(--line)] px-3 py-2 sm:px-4 sm:py-3" data-bench-card="any-ticker">
+      <span className="text-sm font-medium text-content-muted">Any ticker</span>
+      <span className="text-caption text-content-muted">Pick any symbol</span>
+      <BeingBuiltCell subject="Any ticker" height={22} className="w-24 max-w-full" />
     </span>
   )
 }
@@ -615,14 +685,22 @@ export function ModelCardBody({ option, viewer }: { option: CapabilityOption; vi
  * the thesis's tries so far and the list the run lands in are not served, so each keeps its
  * place in the line as Being built.
  */
-export function RunContext({ variants }: { variants: number | null }) {
+export function RunContext({ variants, newThesis }: { variants: number | null; newThesis: boolean }) {
+  const makes = variants !== null ? <span>this run makes <span className="font-mono tabular-nums">{variants}</span>.</span> : <span>this run is priced once stocks are chosen.</span>
   return (
     <ul className="space-y-2 text-caption text-content-primary" aria-label="Run context" {...boardElement('composer-review.run-context')}>
       <li className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
         <Info />
-        This thesis has tried
-        <BeingBuiltCell subject="Variants tried before" width={96} height={22} />
-        ;{variants !== null ? <> this run makes <span className="font-mono tabular-nums">{variants}</span>.</> : <> this run is priced once stocks are chosen.</>}
+        {/* A new thesis has tried nothing yet: that count is known, not unserved. */}
+        {newThesis ? (
+          <span>This thesis is new; {makes}</span>
+        ) : (
+          <>
+            <span>This thesis has tried</span>
+            <span className="inline-flex items-center"><BeingBuiltCell subject="Variants tried before" width={96} height={22} />;</span>
+            {makes}
+          </>
+        )}
       </li>
       <li className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
         <Info />

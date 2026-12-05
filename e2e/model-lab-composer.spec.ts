@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { FixtureSource, parseFixtureState } from '../lib/model-lab/fixtures/source'
 
 /*
  * The thesis composer as a stepper (FO-3): the thesis sentence on top, a rail of seven
@@ -16,9 +17,9 @@ function summary(page: Page) {
   return page.getByRole('complementary', { name: 'This run' })
 }
 
-/** The Checks section itself, inside the Review step's own section. */
+/** The Checks section itself ("Check depth" and its matrix), inside the Review step. */
 function checksSection(page: Page) {
-  return page.locator('[data-composer-step="review"] section', { has: page.getByRole('heading', { name: 'Checks', level: 2 }) })
+  return page.locator('[data-composer-step="review"] [data-checks]')
 }
 
 function rail(page: Page) {
@@ -213,8 +214,9 @@ async function preview(page: Page, state: string) {
   await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(state), url: BASE }])
 }
 
+/** Priced: the total stands over Run test in This run (Run test alone shows before the quote). */
 async function priced(page: Page) {
-  await expect(page.getByRole('button', { name: 'Run test', exact: true })).toBeVisible({ timeout: 30_000 })
+  await expect(summary(page).locator('[data-composer-total]')).toBeVisible({ timeout: 30_000 })
 }
 
 test('without the capabilities payload there is no form, only an honest prompt', async ({ page }) => {
@@ -316,7 +318,7 @@ test('a fix on a blocking check runs again and focus lands on the new status', a
   await expect(page.getByRole('radio', { name: 'Quick' })).toBeChecked()
 })
 
-test('one Checks section: guards always on, the claim with its thresholds, stress by level with its price', async ({ page }) => {
+test('Check depth: three level cards with their served price, and the checks each level runs in the board\'s words', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await preview(page, 'role=investor')
   await open(page, 'stocks')
@@ -327,40 +329,32 @@ test('one Checks section: guards always on, the claim with its thresholds, stres
   await expect(page.getByRole('heading', { name: 'Extra checks' })).toHaveCount(0)
 
   const checks = checksSection(page)
-  const families = checks.locator('[data-check-family]')
-  await expect(families).toHaveCount(5)
-  expect(await families.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-check-family')))).toEqual(['guards', 'claim', 'stress', 'placebo', 'holdout'])
-  await expect(checks.getByRole('list', { name: 'Guards' }).getByRole('listitem')).toHaveCount(6)
-  await expect(checks.locator('[data-check-family="guards"]')).toContainText('Always on')
+  const levels = checks.getByRole('radiogroup', { name: 'Check depth' })
+  await expect(levels.getByRole('radio')).toHaveText([/Quick.*Claims only/, /Standard.*Adds 4 stress tests/, /Thorough.*Adds shuffled answers/])
+  await expect(levels.getByRole('radio', { name: /Standard/ })).toHaveAttribute('aria-checked', 'true')
+  await expect(levels.locator('[data-level-price]')).toHaveCount(3)
+  await expect(levels.locator('[data-level="standard"] [data-level-price]')).toHaveText(/^\d/, { timeout: 30_000 })
 
-  // The claim's criteria are the quote's check_policy, as numbers with their scale.
-  await expect(checks.locator('dl[aria-label="Claim checks"] > div')).toHaveCount(3)
-  await expect(checks.locator('[data-check="excess_after_costs"]')).toContainText('> 0 points')
-  await expect(checks.locator('[data-check="deflated_sharpe"]')).toContainText('≥ 0.95 probability')
-  await expect(checks.getByText('Criteria v1 · 2b2b2b2b')).toBeVisible()
-
-  // Stress: Standard runs four, Thorough adds other seeds; each level shows its served price.
+  // The claim's criteria are the quote's check_policy: each row keeps its threshold in its description.
   const matrix = checks.locator('[data-stress-matrix]')
-  await expect(page.getByRole('radiogroup', { name: 'Stress checks' }).getByRole('radio', { name: 'Standard' })).toBeChecked()
-  await expect(matrix.locator('td[data-chosen] [data-runs]')).toHaveCount(4)
-  await expect(checks.locator('[data-check-family="stress"]')).toContainText('4 of 5')
-  const price = matrix.locator('[data-price-row="Checks"] td')
-  await expect(price).toHaveCount(3)
-  await expect(price.first()).toHaveText('Free')
-  await expect(price.nth(1)).toHaveText(/^\d/)
-  await expect(matrix.locator('[data-price-row="Run total"] td').nth(2)).toHaveText(/^\d/)
-  await page.getByRole('radiogroup', { name: 'Stress checks' }).getByRole('radio', { name: 'Thorough' }).click()
-  await expect(matrix.locator('td[data-chosen] [data-runs]')).toHaveCount(5)
-  await expect(checks.getByText('Criteria v1 · 3c3c3c3c')).toBeVisible()
-  const total = await matrix.locator('[data-price-row="Run total"] td').nth(2).textContent()
-  // The total sits over Run test in This run (Composer0), not inside the button.
-  await expect(summary(page).locator('[data-composer-total]')).toContainText(total!.trim())
+  await expect(matrix.locator('[data-check="excess_after_costs"] [data-threshold]')).toHaveText(/> 0 points/)
+  await expect(matrix.locator('[data-check="deflated_sharpe"] [data-threshold]')).toHaveText(/≥ 0.95 probability/)
+  await expect(matrix.locator('[data-check="deflated_sharpe"]')).toContainText('Sharpe after counting tries')
+  await expect(checks).toHaveAttribute('data-check-policy', /^2b2b2b2b/)
+  // Board words only: no statistics' names, hashes or criteria stamps before a run.
+  await expect(checks).not.toContainText(/Deflated Sharpe|content hash|Criteria v/)
+  // A board check the quote's policy does not price stays in its row, Being built.
+  await expect(matrix.locator('[data-check="calibrated"][data-check-pending] [data-being-built]')).toHaveCount(1)
 
-  // Placebo and the hold-out are offered (K increment 0); nothing reads as a verdict before a run.
-  await expect(checks.locator('[data-check-family="placebo"]')).toContainText('On')
-  await expect(checks.locator('[data-check-family="placebo"]')).not.toHaveAttribute('data-unavailable', '')
-  await expect(checks.locator('[data-check-family="holdout"]').getByLabel('Keep a hold-out')).toBeVisible()
-  await expect(checks.locator('[data-holdout-slot]')).toHaveCount(0)
+  // Standard runs four stress tests and the claims; Thorough adds other seeds and shuffled answers.
+  await expect(matrix.locator('tr[data-check] td[data-chosen] [data-runs]')).toHaveCount(3 + 4)
+  await levels.getByRole('radio', { name: /Thorough/ }).click()
+  await expect(levels.getByRole('radio', { name: /Thorough/ })).toHaveAttribute('aria-checked', 'true')
+  await expect(matrix.locator('tr[data-check] td[data-chosen] [data-runs]')).toHaveCount(3 + 5 + 1)
+  await expect(checks).toHaveAttribute('data-check-policy', /^3c3c3c3c/)
+  const thorough = await levels.locator('[data-level="thorough"] [data-level-price]').textContent()
+  // The chosen level's price is the run's total in This run (Composer0).
+  await expect(summary(page).locator('[data-composer-total]')).toContainText(thorough!.replace(/[^\d.]/g, ''))
   await expect(checks).not.toContainText(/Holds|Unclear|Does not hold|Pass|Fail/)
 })
 
@@ -370,7 +364,7 @@ test('on Free the Checks section shows the criteria and no price rows', async ({
   const checks = checksSection(page)
   await expect(checks.locator('[data-stress-matrix]')).toBeVisible()
   await expect(checks.locator('[data-price-row]')).toHaveCount(0)
-  await expect(checks.getByText('Fixed when priced')).toBeVisible()
+  await expect(checks.locator('[data-level-price]')).toHaveCount(0)
 })
 
 test('an admin has no Register as a candidate, and the old check toggles are gone', async ({ page }) => {
@@ -579,23 +573,32 @@ test('exact copies: the quote refuses them, the warning names the groups and goe
 const frameBottom = (page: Page) =>
   page.evaluate(() => Math.round(document.querySelector('main > div > div')!.getBoundingClientRect().bottom + window.scrollY))
 
-for (const step of ['job', 'stocks', 'target', 'features', 'model', 'rules', 'review']) {
-  test(`step ${step} fits one screen plus one fold on a phone`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 })
-    await open(page, step)
-    await expect(page.locator('[data-composer-step]')).toHaveAttribute('data-composer-step', step)
-    expect(await frameBottom(page)).toBeLessThan(1700)
-  })
-}
+/*
+ * FV-35 in the states that make a step long (round-3 review B3): Pro and Free, the full feature
+ * catalogue (BE-40 on), the rich capabilities, and a long list of stocks with its price. The
+ * frame's real bottom edge, at 1440 (≤ 1800) and on a phone (≤ 1700).
+ */
+const LENGTH_STATES = [
+  { name: 'Pro', cookie: 'role=investor;plan=pro', priced: false },
+  { name: 'Free', cookie: 'role=investor;plan=free', priced: false },
+  { name: 'catalogue served', cookie: 'role=investor;catalogue=on', priced: false },
+  { name: 'rich capabilities', cookie: 'role=investor;capabilities=rich;composer=long-list', priced: true },
+  { name: '30 stocks priced', cookie: 'role=investor;composer=long-list', priced: true },
+] as const
 
-/* FV-35 at desktop: each step's frame ends by 1800 px at 1440 (round-3 boards Composer1..7). */
-for (const step of ['job', 'stocks', 'target', 'features', 'model', 'rules', 'review']) {
-  test(`step ${step} ends by 1800 px at 1440`, async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await open(page, step)
-    await expect(page.locator('[data-composer-step]')).toHaveAttribute('data-composer-step', step)
-    expect(await frameBottom(page)).toBeLessThanOrEqual(1800)
-  })
+for (const state of LENGTH_STATES) {
+  for (const { width, limit } of [{ width: 1440, limit: 1800 }, { width: 390, limit: 1700 }]) {
+    test(`every step ends by ${limit} px at ${width}: ${state.name}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 })
+      await preview(page, state.cookie)
+      for (const step of ['job', 'stocks', 'target', 'features', 'model', 'rules', 'review']) {
+        await open(page, step)
+        await expect(page.locator('[data-composer-step]')).toHaveAttribute('data-composer-step', step)
+        if (state.priced) await priced(page)
+        expect(await frameBottom(page), `${step}`).toBeLessThanOrEqual(limit)
+      }
+    })
+  }
 }
 
 test('a setting the choices leave unused stays in place as Off for this setup, with the choice that turns it on', async ({ page }) => {
@@ -666,7 +669,9 @@ test('Review: Run test is the step\'s own action, and This run keeps Save draft'
   await expect(summary(page).locator('[data-composer-save-draft]')).toBeVisible()
   const context = page.locator('[data-board-element="composer-review.run-context"]')
   await expect(context).toContainText(/this run makes \d+/, { timeout: 30_000 })
-  await expect(context.locator('[data-being-built]')).toHaveCount(2)
+  // A new thesis has tried nothing yet; where the run lands is not served.
+  await expect(context).toContainText('This thesis is new; this run makes')
+  await expect(context.locator('[data-being-built]')).toHaveCount(1)
   await rail(page).getByRole('button', { name: /Rules/ }).click()
   await expect(summary(page).getByRole('button', { name: 'Run test', exact: true })).toBeVisible()
 })
@@ -697,6 +702,8 @@ test('on a phone the folded settings and Your run open in place; at desktop noth
   // Desktop: the counts stay in This run; the run-size meter is drawn in the Stocks step (Composer2).
   await expect(summary(page).locator('[data-composer-counts]')).toBeVisible()
   await expect(page.locator('[data-setting-row]').nth(1)).toBeVisible()
+  await rail(page).getByRole('button', { name: /Stocks/ }).click()
+  await expect(page.locator('[data-composer-step="stocks"] [data-run-size]')).toBeVisible()
 })
 
 test('Change values opens the step of a compared model setting from Review and focuses it', async ({ page }) => {
@@ -715,4 +722,94 @@ test('Change values opens the step of a compared model setting from Review and f
   await panel.getByRole('button', { name: 'Change values' }).click()
   await expect(page).toHaveURL(/step=model/)
   await expect(page.locator('[data-param-compared] button').first()).toBeFocused()
+})
+
+/*
+ * BE-41 "Test again" reuses every setting of the run (FV-37). The page reads the run's draft on
+ * the server; the quote the composer asks for must be that draft, key for key: nothing added,
+ * nothing changed. The served draft is read here through the same fixture source and reader.
+ */
+async function againId(page: Page): Promise<string> {
+  await page.goto('/lab')
+  await page.getByRole('region', { name: 'Theses', exact: true }).getByRole('link', { name: /Recent strong performers among my quality stocks/ }).first().click()
+  const href = await page.getByRole('link', { name: 'Test again' }).first().getAttribute('href')
+  const id = new URL(href!, BASE).searchParams.get('again')
+  expect(id).toMatch(/^[0-9a-f-]{36}$/)
+  return id!
+}
+
+async function servedDraft(state: string, id: string): Promise<Record<string, unknown>> {
+  const read = await new FixtureSource(parseFixtureState(state)).runSettings(id)
+  if (read.outcome !== 'ready') throw new Error(`run ${id} is not ready to test again`)
+  return JSON.parse(JSON.stringify(read.draft)) as Record<string, unknown>
+}
+
+function quoteBodies(page: Page): Record<string, unknown>[] {
+  const bodies: Record<string, unknown>[] = []
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().includes('/api/model-lab/quotes')) bodies.push(request.postDataJSON() as Record<string, unknown>)
+  })
+  return bodies
+}
+
+for (const [name, state, hyper] of [
+  ['a run without model settings sends none', 'role=investor', false],
+  ['a run with its own model settings sends them unchanged', 'role=investor;composer=again-hyper', true],
+] as const) {
+  test(`Test again: ${name}, and every other key as served`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await preview(page, state)
+    const id = await againId(page)
+    const bodies = quoteBodies(page)
+    await page.goto(`/lab/new?again=${id}&step=model`)
+    await expect(page.getByRole('heading', { name: 'Test again', level: 1 })).toBeVisible()
+    await priced(page)
+    const served = await servedDraft(state, id)
+    expect(bodies.length).toBeGreaterThan(0)
+    // The level quotes differ only in their level; every key and value is otherwise the run's.
+    for (const body of bodies) expect({ ...body, rigor: served.rigor }).toEqual(served)
+    expect(bodies.some((b) => b.rigor === served.rigor)).toBe(true)
+    if (hyper) {
+      expect(served.hyper).toEqual({ catalogue: 1, preset: 'prudent', values: { 'gbm.max_depth': [4] } })
+      await expect(page.locator('[data-model-as-run="own"]')).toContainText('As this run')
+    } else {
+      expect('hyper' in served).toBe(false)
+      await expect(page.locator('[data-model-as-run="none"]')).toContainText('no preset')
+    }
+    await expect(page.locator('[data-again-held]')).toHaveCount(0)
+  })
+}
+
+for (const settings of ['off', 'absent'] as const) {
+  test(`Test again: a run's model settings that cannot be sent (catalogue ${settings}) hold the run, and say so`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const state = `role=investor;composer=again-hyper;settings=${settings}`
+    await preview(page, state)
+    const id = await againId(page)
+    const bodies = quoteBodies(page)
+    await page.goto(`/lab/new?again=${id}&step=model`)
+    await expect(page.getByRole('heading', { name: 'Test again', level: 1 })).toBeVisible()
+    const held = page.locator('[data-composer-step="model"] [data-again-held]')
+    await expect(held).toContainText("This run's model settings can't be sent now")
+    await expect(held.getByRole('link', { name: 'Open the run' })).toHaveAttribute('href', `/lab/runs/${id}`)
+    await expect(summary(page).locator('[data-composer-status="settings-held"]')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Run test', exact: true })).toBeDisabled()
+    await rail(page).getByRole('button', { name: /Review/ }).click()
+    await expect(page.locator('[data-composer-step="review"] [data-again-held]')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Run test', exact: true })).toBeDisabled()
+    // Nothing is priced or sent without them.
+    await page.waitForTimeout(1500)
+    expect(bodies).toHaveLength(0)
+  })
+}
+
+test('Test again: a run the platform will not repeat (409) says so, with the way back', async ({ page }) => {
+  await preview(page, 'role=investor')
+  const id = await againId(page)
+  await preview(page, 'role=investor;composer=again-refused')
+  await page.goto(`/lab/new?again=${id}`)
+  await expect(page.getByText('This run can’t be repeated')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Open the thesis' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'New thesis' }).last()).toBeVisible()
+  await expect(page.locator('[data-composer-step]')).toHaveCount(0)
 })

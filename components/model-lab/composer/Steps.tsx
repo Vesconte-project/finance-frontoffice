@@ -9,7 +9,7 @@ import AvailTag from '@/components/model-lab/frame/AvailTag'
 import FamilyMark from '@/components/model-lab/frame/FamilyMark'
 import { screenHues } from '@/lib/model-lab/frame'
 import { FindingMark } from '@/components/model-lab/composer/TestQuote'
-import { JobGlyph } from '@/components/model-lab/composer/BoardParts'
+import { AnyTickerCard, JobGlyph } from '@/components/model-lab/composer/BoardParts'
 import { capabilityTag, type Capabilities, type CapabilityAvailability, type CapabilityJob, type CapabilitySetting, type CapabilityUniverse } from '@/lib/model-lab/capabilities'
 import type { Availability } from '@/lib/model-lab/availability'
 import type { ParamValue, Plan } from '@/lib/model-lab/contract'
@@ -38,7 +38,8 @@ import {
 } from '@/lib/model-lab/composer-steps'
 import type { ConstraintChoices, Scalar } from '@/lib/model-lab/capabilities'
 import { BeingBuiltCell } from '@/components/ui/BeingBuilt'
-import { BOARD_WORDS, OFF_REASON_FALLBACK, TRACK_SETTINGS, offReason } from '@/lib/model-lab/composer-board'
+import SegmentedControl from '@/components/ui/SegmentedControl'
+import { BOARD_WORDS, OFF_REASON_FALLBACK, SETTING_PICKS, TRACK_SETTINGS, offReason } from '@/lib/model-lab/composer-board'
 import type { UniverseKind } from '@/lib/model-lab/read-models'
 import { MEMBERS_TODAY, droppedReasonText, type UniverseResolution } from '@/lib/model-lab/universes'
 import type { ThesisSentence } from '@/lib/model-lab/thesis-sentence'
@@ -126,8 +127,8 @@ function ChoiceTile({
         <span className="mt-auto flex flex-wrap items-center gap-2 pt-2">
           <AvailTag tag={tag.tag} reason={off ? null : tag.reason} />
         </span>
-        {/* Two lines on the tile (Composer1); the whole reason stays in the text and its title. */}
-        {off && tag.reason ? <span className="line-clamp-2 text-caption text-content-muted" title={tag.reason}>{tag.reason}</span> : null}
+        {/* The served reason, whole (writer: never cut mid-sentence). */}
+        {off && tag.reason ? <span className="text-caption text-content-muted">{tag.reason}</span> : null}
       </button>
     </li>
   )
@@ -138,13 +139,13 @@ function ChoiceTile({
  * step keeps one screen plus one fold (FV-35). They stay in place, one tap away; md and up
  * draw them open.
  */
-export function PhoneFold({ count, children }: { count: number; children: React.ReactNode }) {
+export function PhoneFold({ count, children, className }: { count: number; children: React.ReactNode; className?: string }) {
   const [open, setOpen] = useState(false)
   const id = useId()
   return (
     <>
       <PhoneMore folded={count} open={open} onToggle={() => setOpen((o) => !o)} controls={id} board />
-      <div id={id} className={cn('space-y-4 sm:space-y-6', !open && 'max-md:hidden')} data-phone-fold="">
+      <div id={id} className={cn('space-y-4 sm:space-y-6', !open && 'max-md:hidden', className)} data-phone-fold="">
         {children}
       </div>
     </>
@@ -266,7 +267,9 @@ export function SettingRow({ setting, ctx }: { setting: CapabilitySetting; ctx: 
   const binding = bindingOf(setting)
   const words = BOARD_WORDS[setting.id]
   const cards = Boolean(ctx.optionBody && setting.options?.some((o) => ctx.optionBody!(setting.id, String(o.id)) !== null))
-  return <SettingEditor setting={setting} param={param} binding={binding} words={words} cards={cards} findings={findings} ctx={ctx} />
+  // A track spans the served range with its ends marked (Composer2 History "1–10 years"), not only the composer's presets.
+  const drawn = param.kind === 'num' && TRACK_SETTINGS.has(setting.id) ? { ...param, presets: [...new Set([param.min, ...param.presets, param.max])].sort((x, y) => x - y) } : param
+  return <SettingEditor setting={setting} param={drawn} binding={binding} words={words} cards={cards} findings={findings} ctx={ctx} />
 }
 
 /** Composer5: on a phone only the chosen cards stay open; the others sit behind "Show N more" (FV-35). */
@@ -278,6 +281,7 @@ function SettingEditor({ setting, param, binding, words, cards, findings, ctx }:
   const keys = (setting.options ?? []).map((o) => String(o.id))
   const chosen = valuesFor(setting, ctx).map(String)
   const folded = cards ? phoneFolded(keys.length, PHONE_OPEN_CARDS, keys.flatMap((k, i) => (chosen.includes(k) ? [i] : []))) : new Set<number>()
+  const bench = cards && setting.id === 'bench'
   return (
     <ParamEditor
       param={param}
@@ -288,7 +292,11 @@ function SettingEditor({ setting, param, binding, words, cards, findings, ctx }:
       optionBody={cards ? (key) => ctx.optionBody!(setting.id, key) : undefined}
       optionClass={cards ? (key) => foldClass(folded, keys.indexOf(key), more) : undefined}
       optionsId={cards ? listId : undefined}
-      afterOptions={cards ? <PhoneMore folded={folded.size} open={more} onToggle={() => setMore((m) => !m)} controls={listId} /> : undefined}
+      afterOptions={cards ? <PhoneMore folded={folded.size + (bench ? 1 : 0)} open={more} onToggle={() => setMore((m) => !m)} controls={listId} /> : undefined}
+      // Composer3 "Judge against": four tickers a row, and "Any ticker" (not served) Being built in the grid.
+      extraOptions={bench ? <li className={more ? undefined : 'max-md:hidden'}><AnyTickerCard /></li> : undefined}
+      optionsClass={bench ? 'grid-cols-2 xl:grid-cols-4' : undefined}
+      picks={SETTING_PICKS[setting.id]}
       values={valuesFor(setting, ctx)}
       several={ctx.several.has(param.id)}
       onChange={(next) => {
@@ -338,43 +346,54 @@ export function SettingsList({ settings, ctx, phoneOpen = PHONE_OPEN_SETTINGS, s
           ))}
         </div>
       ) : null}
-      {off.length > 0 ? (
-        <div id={offId} className={cn(foldOff && !more && 'max-md:hidden')}>
-          <OffForSetup settings={off} ctx={ctx} />
+      {/* FV-35 length: on wide screens "Off for this setup" and "Every setting" share one line. */}
+      {off.length > 0 || expert.length > 0 || reached > 0 ? (
+        <div className={cn('space-y-4', off.length > 0 && expert.length > 0 && 'lg:flex lg:items-start lg:gap-4 lg:space-y-0 lg:[&>details]:min-w-0 lg:[&>details]:flex-1')}>
+          {off.length > 0 ? (
+            <div id={offId} className={cn('lg:max-w-[55%] lg:shrink-0', foldOff && !more && 'max-md:hidden')}>
+              <OffForSetup settings={off} ctx={ctx} />
+            </div>
+          ) : null}
+          <PhoneMore folded={reached} open={more} onToggle={() => setMore((m) => !m)} controls={controls} />
+          {expert.length > 0 ? (
+            <details id={everyId} className={cn('rounded-md border border-[var(--line)]', foldEvery && !more && 'max-md:hidden')} data-every-setting="">
+              <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-4 text-sm font-medium text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)]">
+                Every setting <span className="font-mono text-caption text-content-muted">{expert.length}</span>
+              </summary>
+              <div className="grid gap-x-8 px-4 pb-2 md:grid-cols-2">
+                {expert.map((s) => <SettingRow key={s.id} setting={s} ctx={ctx} />)}
+              </div>
+            </details>
+          ) : null}
         </div>
-      ) : null}
-      <PhoneMore folded={reached} open={more} onToggle={() => setMore((m) => !m)} controls={controls} />
-      {expert.length > 0 ? (
-        <details id={everyId} className={cn('rounded-md border border-[var(--line)]', foldEvery && !more && 'max-md:hidden')} data-every-setting="">
-          <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-4 text-sm font-medium text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)]">
-            Every setting <span className="font-mono text-caption text-content-muted">{expert.length}</span>
-          </summary>
-          <div className="grid gap-x-8 px-4 pb-2 md:grid-cols-2">
-            {expert.map((s) => <SettingRow key={s.id} setting={s} ctx={ctx} />)}
-          </div>
-        </details>
       ) : null}
     </div>
   )
 }
+
+/** FV-35 length: on a phone the first setting that is off stays open; the rest sit behind "Show N more". */
+const PHONE_OPEN_OFF = 1
 
 /**
  * Composer0 "Off for this setup": settings the current choices leave unused, drawn dashed with
  * the choice that turns them on (from the served `applies_when`) and their own tag. They cannot
  * be picked now and are not in the sentence.
  */
+
 function OffForSetup({ settings, ctx }: { settings: readonly CapabilitySetting[]; ctx: SettingsContext }) {
+  const [more, setMore] = useState(false)
+  const listId = useId()
   return (
-    <div className="space-y-2" data-off-for-setup="">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2" data-off-for-setup="">
       <p className="font-mono text-caption text-content-muted">Off for this setup</p>
-      <ul className="flex flex-wrap gap-2">
-        {settings.map((s) => {
+      <ul id={listId} className="flex flex-wrap gap-2">
+        {settings.map((s, index) => {
           const reason = (s.appliesWhen && ctx.labelOf ? offReason(s.appliesWhen, ctx.labelOf) : null) ?? OFF_REASON_FALLBACK
           const tag = tagOf(s.availability, ctx.viewer)
           return (
             <li
               key={s.id}
-              className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-dashed border-[var(--line-strong)] px-3 py-1.5 text-sm"
+              className={cn('flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-dashed border-[var(--line-strong)] px-3 py-1.5 text-sm', index >= PHONE_OPEN_OFF && !more && 'max-md:hidden')}
               data-param={s.id}
               data-off-setting=""
             >
@@ -386,11 +405,13 @@ function OffForSetup({ settings, ctx }: { settings: readonly CapabilitySetting[]
                 <span aria-hidden="true" className="inline-block h-3 w-3 rounded-full border border-[var(--text-small)] bg-[linear-gradient(135deg,transparent_45%,var(--text-small)_45%,var(--text-small)_55%,transparent_55%)]" />
                 {reason}
               </span>
-              <AvailTag tag={tag.tag} reason={tag.reason} />
+              {/* Its own tag only when it says more than "Available", which would read against "Off". */}
+              {s.availability.state === 'available' ? null : <AvailTag tag={tag.tag} reason={tag.reason} />}
             </li>
           )
         })}
       </ul>
+      <PhoneMore folded={Math.max(0, settings.length - PHONE_OPEN_OFF)} open={more} onToggle={() => setMore((m) => !m)} controls={listId} />
     </div>
   )
 }
@@ -427,8 +448,46 @@ export function PositionsGroup({ settings, ctx }: { settings: readonly Capabilit
   )
 }
 
+/**
+ * Composer5's six testing fields, open: the served learning window, test length, embargo and
+ * feature delay, the window kind (not served: Being built in place) and the sealed final year
+ * (the hold-out the platform takes, as months).
+ */
+export function TestingFields({ settings, ctx, holdout, onHoldout, holdoutMonths }: { settings: readonly CapabilitySetting[]; ctx: SettingsContext; holdout: number | null; onHoldout: ((months: number | null) => void) | null; holdoutMonths: readonly number[] }) {
+  return (
+    <div className="grid gap-x-8 md:grid-cols-2 xl:grid-cols-3 [&>*]:border-t [&>*]:border-[var(--line)]" data-board-element="composer-model.testing-fields" data-testing-fields="">
+      {settings.map((s) => (
+        <div key={s.id} className="min-w-0" data-setting-row={s.id}>
+          <SettingRow setting={s} ctx={ctx} />
+        </div>
+      ))}
+      <div className="min-w-0" data-setting-row="window">
+        <PendingSetting label="Window" hint="Rolling forgets old years." subject="Window" />
+      </div>
+      <div className="min-w-0 space-y-2 py-3" data-setting-row="holdout">
+        <div>
+          <h3 className="text-card-title text-content-primary">Sealed final year</h3>
+          <p className="text-body-sm text-content-muted">Unseen until opened once.</p>
+        </div>
+        {onHoldout ? (
+          <SegmentedControl
+            options={['off', ...holdoutMonths.map(String)]}
+            optionDetails={Object.fromEntries([['off', { label: 'Off' }], ...holdoutMonths.map((m) => [String(m), { label: `${m} mo` }])])}
+            value={holdout === null ? 'off' : String(holdout)}
+            onChange={(next) => onHoldout(next === 'off' ? null : Number(next))}
+            ariaLabel="Sealed final year"
+            analyticsId="model-lab-sealed-year"
+          />
+        ) : (
+          <BeingBuiltCell subject="Sealed final year" height={36} className="w-full max-w-[16rem]" />
+        )}
+      </div>
+    </div>
+  )
+}
+
 /** A board setting the platform does not take yet: its label and hint, and its control's place as Being built. */
-function PendingSetting({ label, hint, subject }: { label: string; hint: string; subject: string }) {
+export function PendingSetting({ label, hint, subject }: { label: string; hint: string; subject: string }) {
   return (
     <div className="space-y-2 py-3">
       <div>

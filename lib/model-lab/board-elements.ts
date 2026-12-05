@@ -151,8 +151,18 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
       at: { desktop: { width: 910, height: 280 }, tablet: { width: 714 }, phone: { width: 324 } },
     },
     {
+      // B4.8, served: the preset and every hyperparameter of the chosen model, open (round 3).
+      id: 'composer-model.settings', name: 'Model settings', board: 'Composer5 · Model',
+      at: { desktop: { width: 910 }, tablet: { width: 714 }, phone: { width: 324 } },
+    },
+    {
       id: 'composer-model.how-tested', name: 'How it is tested', board: 'Composer5 · Model',
       at: { desktop: { width: 910, height: 90 }, tablet: { width: 714, height: 90 }, phone: { width: 324, height: 90 } },
+    },
+    {
+      // Learns from, Tests on, Embargo, Features delayed by (served); Window Being built; Sealed final year (round 3).
+      id: 'composer-model.testing-fields', name: 'Testing fields', board: 'Composer5 · Model',
+      at: { desktop: { width: 910 }, tablet: { width: 714 }, phone: { width: 324 } },
     },
   ],
   'composer-rules': [

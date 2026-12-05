@@ -177,6 +177,9 @@ export type BoardWords = Readonly<{ label: string; hint: string; options?: Reado
 export const BOARD_WORDS: Readonly<Record<string, BoardWords>> = {
   // Composer2 · Stocks
   history: { label: 'History', hint: 'Years of prices it learns and tests on.' },
+  horizon: { label: 'Trading days ahead', hint: 'How far ahead each answer looks.' },
+  bench: { label: 'Judge against', hint: 'One per run.', options: { market: 'SPY', 'big-tech': 'QQQ', 'total-market': 'VTI', 'small-caps': 'IWM', peers: 'My other stocks', cash: 'None' } },
+  lag: { label: 'Features delayed by', hint: 'Reads features this old.' },
   // Composer5 · Model
   train: { label: 'Learns from', hint: 'Trading days each step learns on.' },
   test: { label: 'Tests on', hint: 'Unseen days per step.' },
@@ -241,3 +244,51 @@ export function offReason(when: Conditions, labelOf: (setting: string, value: Sc
 
 /** When `offReason` cannot name the choices: the plain reason, never an id. */
 export const OFF_REASON_FALLBACK = 'Not used with these choices.'
+
+/** Composer3 "Judge against": each benchmark card's line under its ticker (board words). */
+export const BENCH_SUB: Readonly<Record<string, string>> = {
+  market: 'US market',
+  'big-tech': 'Big tech',
+  'total-market': 'Total market',
+  'small-caps': 'Small caps',
+  peers: 'An average of peers',
+  cash: 'Results stand alone',
+}
+
+/**
+ * Composer3 "Hit means": the rule a job is compiled to (finance-backend `model_lab_compiler`:
+ * `binary_forward_return` above 0; `outperform` measures it as the stock's return minus the
+ * benchmark's; `barrier` reaches the gain before the loss). Null for a job without a known rule.
+ */
+export function hitRule(does: string, benchmark: string | null, gain: number | null, loss: number | null): string | null {
+  if (does === 'outperform') return benchmark ? `Return minus ${benchmark}’s is above 0%` : null
+  if (does === 'rise') return 'Return over the hold is above 0%'
+  if (does === 'barrier' && gain !== null && loss !== null) return `Gains ${gain}% before it loses ${loss}%`
+  return null
+}
+
+/** Composer3: a number setting's quick values beside its box (board words: a week, two weeks, a month, a quarter). */
+export const SETTING_PICKS: Readonly<Record<string, readonly number[]>> = { horizon: [5, 10, 21, 63] }
+
+/**
+ * Composer7's check words (board). The run pages keep their own (`check-policy.ts` CHECK_WORDS);
+ * the composer reads them as questions before a run, without statistics' names or hashes.
+ */
+export const CHECK_BOARD_WORDS: Readonly<Record<string, string>> = {
+  excess_after_costs: 'Beats the benchmark after costs',
+  sharpe_above_chance: 'Sharpe above the luck line',
+  deflated_sharpe: 'Sharpe after counting tries',
+  skill_above_base_rate: 'Better than the base rate',
+  calibrated: 'Confidence means what it says',
+  costs_x2: 'Costs doubled',
+  one_day_late: 'Trades one day late',
+  break_even_cost: 'Break-even cost',
+  each_sub_period: 'Each third of the period',
+  skill_positive_per_fold: 'Positive in each test step',
+  other_seeds_agree: 'Other seeds agree',
+  placebo: 'Shuffled answers find nothing',
+}
+
+/** Composer7's matrix rows, in the board's order; a row the quote's policy does not price is Being built. */
+export const BOARD_CLAIM_ROWS = ['excess_after_costs', 'sharpe_above_chance', 'deflated_sharpe', 'skill_above_base_rate', 'calibrated'] as const
+export const BOARD_STRESS_ROWS = ['costs_x2', 'one_day_late', 'break_even_cost', 'each_sub_period', 'skill_positive_per_fold', 'other_seeds_agree'] as const
