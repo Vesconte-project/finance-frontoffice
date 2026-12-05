@@ -59,6 +59,7 @@ import { parseRunIndex, type RunIndexPage } from './run-index'
 import { runsQueryString, type RunsQuery, type UniverseRule } from './read-models'
 import { parseUniverseResolution, type UniverseResolution } from './universes'
 import { platformSession } from '../platform-server'
+import { parseRunSettings, runSettingsRefusal, type RunSettingsOutcome } from './run-settings'
 import type { ModelLabSource, PanelPatch } from './source'
 
 type Session = Awaited<ReturnType<typeof platformSession>>
@@ -221,6 +222,18 @@ export class BackendSource implements ModelLabSource {
     } catch (error) {
       const refusal = error instanceof PlatformError ? holdOutRefusal(error.detail) : null
       if (refusal) return refusal
+      throw toModelLabError(error)
+    }
+  }
+
+  /** BE-41: read raw, so the draft's `hyper` keys keep the catalogue's spelling (`run-settings.ts`). */
+  async runSettings(testId: string): Promise<RunSettingsOutcome> {
+    try {
+      const response = await this.session.request(this.scoped(`/model-lab/tests/${testId}/draft`))
+      return parseRunSettings(await response.json())
+    } catch (error) {
+      const refused = error instanceof PlatformError ? runSettingsRefusal(error.status, error.detail) : null
+      if (refused) return refused
       throw toModelLabError(error)
     }
   }

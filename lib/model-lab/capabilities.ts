@@ -125,6 +125,10 @@ export type FeatureEntry = Readonly<{
   lookbackDays: number | null
   description: string | null
   availability: CapabilityAvailability
+  /** BE-40 (additive, composer unit): the catalogue source (`technical`, `macro`…), null when not served. */
+  source: string | null
+  /** BE-40 (additive): whether any run has used it, null when not served. */
+  inRuns: boolean | null
 }>
 export type CapabilityFeatures = Readonly<{
   baseColumns: readonly string[]
@@ -361,6 +365,8 @@ function readFeatureEntry(raw: Json): FeatureEntry | typeof RETIRED {
     lookbackDays: countOrNull(raw.lookback_days),
     description: textOrNull(raw.description),
     availability: state,
+    source: typeof raw.source === 'string' && raw.source.length > 0 ? raw.source : null,
+    inRuns: typeof raw.in_runs === 'boolean' ? raw.in_runs : null,
   }
 }
 

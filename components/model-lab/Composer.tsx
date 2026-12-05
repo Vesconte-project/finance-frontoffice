@@ -94,6 +94,10 @@ export type ComposerInitial = Readonly<{
   /** The earlier run whose trained model is reused; model settings are then fixed. */
   reuse: Readonly<{ testId: string }> | null
   mode: 'new' | 'again' | 'edit'
+  /** BE-41 "Test again": the run's whole draft as the platform served it, through `parseDraft`. Every setting starts from it. */
+  settings?: Draft | null
+  /** The run those settings come from. */
+  againOf?: string | null
 }>
 
 type ComposerProps = {
@@ -129,14 +133,16 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   const [kind, setKind] = useState<UniverseKind>(() => (initial.assets.length > 0 ? kindOfAssets(initial.assets) : 'list'))
   const [ruleRef, setRuleRef] = useState('')
   const [universeState, setUniverseState] = useState<UniverseState>({ phase: 'idle' })
-  const [rigor, setRigor] = useState<Rigor>('standard')
-  const [values, setValues] = useState<Record<string, ParamValue[]>>(() => initialValues(capabilities))
-  const [several, setSeveral] = useState<ReadonlySet<string>>(new Set())
-  const [families, setFamilies] = useState<string[]>(() => initialFamilies(capabilities))
-  const [holdout, setHoldout] = useState<number | null>(null)
+  const again = initial.settings ?? null
+  const [rigor, setRigor] = useState<Rigor>(again?.rigor ?? 'standard')
+  const [values, setValues] = useState<Record<string, ParamValue[]>>(() => (again ? copyValues(again.values) : initialValues(capabilities)))
+  const [several, setSeveral] = useState<ReadonlySet<string>>(() => new Set(again ? Object.keys(again.values).filter((id) => (again.values[id]?.length ?? 0) > 1) : []))
+  const [families, setFamilies] = useState<string[]>(() => (again ? [...again.families] : initialFamilies(capabilities)))
+  const [holdout, setHoldout] = useState<number | null>(again?.holdout?.months ?? null)
+  const diagnostics = again?.diagnostics ?? DIAGNOSTICS
   // B4.8: only while the platform takes settings (`enabled`); off, the section is left out and nothing is sent.
   const offered = settings !== null && settings.enabled && initial.reuse === null
-  const [hyper, setHyper] = useState<HyperState | null>(() => (offered ? initialHyper(settings) : null))
+  const [hyper, setHyper] = useState<HyperState | null>(() => (offered ? (again?.hyper ? { preset: again.hyper.preset, values: again.hyper.values } : initialHyper(settings)) : null))
 
   const [quote, setQuote] = useState<Quote | null>(null)
   const [quoteState, setQuoteState] = useState<QuoteState>('idle')
@@ -190,15 +196,15 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
         bench: [sentence.benchmark],
       },
       families,
-      diagnostics: DIAGNOSTICS,
+      diagnostics,
       reuseTestId: reuse?.testId ?? null,
       thesisId: initial.mode === 'new' ? null : initial.thesisId,
       // The installed worker requires the key; the backend refuses `true` (K increment 0), so it is never asked.
       registerCandidate: false,
-      ...(HOLDOUT_OFFERED && holdout !== null ? { holdout: { months: holdout } } : {}),
+      ...((HOLDOUT_OFFERED || again?.holdout) && holdout !== null ? { holdout: { months: holdout } } : {}),
       ...(offered ? withHyper(hyperBlock(settings, hyper, values.model ?? [])) : {}),
     }),
-    [sentence, assets, rigor, values, families, reuse, initial.mode, initial.thesisId, holdout, offered, settings, hyper]
+    [sentence, assets, rigor, values, families, diagnostics, again, reuse, initial.mode, initial.thesisId, holdout, offered, settings, hyper]
   )
   const draftJson = JSON.stringify(draft)
   const levelsKey = `${quoteAttempt}:${JSON.stringify({ ...draft, rigor: null })}`
@@ -697,6 +703,10 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
       />
     </div>
   )
+}
+
+function copyValues(values: Draft['values']): Record<string, ParamValue[]> {
+  return Object.fromEntries(Object.entries(values).map(([id, list]) => [id, [...list]]))
 }
 
 function labelOf(options: readonly { id: string | number; label: string | null }[] | null | undefined, id: string): string {

@@ -1459,6 +1459,17 @@ export const STATE_COPY = {
     primary: 'Open Lab home',
     where: '/lab/new when the capabilities route answers 404 (an older platform): never a form without its choices',
   },
+  'lab.composer.again.refused': {
+    status: 'warning',
+    surface: 'page',
+    section: 'Model Lab',
+    statusLabel: 'Can’t reuse',
+    title: 'This run can’t be repeated',
+    description: 'Its settings no longer fit today’s choices.',
+    primary: 'Open the thesis',
+    secondary: 'New thesis',
+    where: '/lab/new?again=<test> when GET /tests/{id}/draft answers 409 draft_not_resubmittable (BE-41): never a guessed draft',
+  },
   'lab.composer.universe.not-open': {
     status: 'warning',
     surface: 'inline',

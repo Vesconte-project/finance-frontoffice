@@ -14,7 +14,7 @@ import { labHref } from '@/lib/model-lab/ia'
 
 export const dynamic = 'force-dynamic'
 
-type Search = { idea?: string; thesis?: string; reuse?: string; edit?: string; step?: string }
+type Search = { idea?: string; thesis?: string; reuse?: string; edit?: string; step?: string; again?: string }
 
 const BACK = { href: labHref.home(), label: 'All theses' } as const
 
@@ -31,7 +31,8 @@ export default async function NewTestPage({ searchParams }: { searchParams: Prom
   const { source, viewer, fixtureState } = await labContext()
 
   let initial: ComposerInitial = {
-    sentence: ideaByKey(query.idea)?.sentence ?? DEFAULT_SENTENCE,
+    // The board's default job is Beat a benchmark (Composer1); `outperform` is served available.
+    sentence: ideaByKey(query.idea)?.sentence ?? { ...DEFAULT_SENTENCE, does: 'outperform' },
     // Fixture review only: a long list of stocks already chosen ("States" → Composer → Long list).
     assets: fixtureState?.composer === 'long-list' ? LONG_STOCK_LIST : [],
     thesisId: null,
@@ -40,6 +41,32 @@ export default async function NewTestPage({ searchParams }: { searchParams: Prom
   }
 
   let thesisId = query.thesis
+  // BE-41 "Test again": every setting of that run, read back from the platform, never guessed.
+  if (query.again !== undefined) {
+    if (!isUuid(query.again)) return <Problem error={new ModelLabError('not-found')} back={BACK} />
+    const read = await load(() => source.runSettings(query.again!))
+    if (!read.ok) return <Problem error={read.error} back={BACK} />
+    if (read.data.outcome === 'refused') {
+      const results = await load(() => source.getTestResults(query.again!))
+      const thesisHref = results.ok ? labHref.thesis(results.data.thesisId) : null
+      return (
+        <PageFrame title={TITLE.again} path={{ steps: [{ label: TITLE.again }] }}>
+          <StatePrompt
+            id="lab.composer.again.refused"
+            actions={(copy) => (
+              <>
+                {thesisHref ? <Link href={thesisHref} className={buttonClass()}>{copy.primary}</Link> : null}
+                <Link href={labHref.newThesis()} className={buttonClass({ variant: thesisHref ? 'secondary' : 'primary' })}>{copy.secondary}</Link>
+              </>
+            )}
+          />
+        </PageFrame>
+      )
+    }
+    const { draft } = read.data
+    initial = { ...initial, sentence: draft.sentence, assets: draft.assets, thesisId: read.data.thesisId, mode: 'again', settings: draft, againOf: read.data.testId }
+    thesisId = undefined
+  }
   if (query.reuse !== undefined) {
     if (!isUuid(query.reuse)) return <Problem error={new ModelLabError('not-found')} back={BACK} />
     const results = await load(() => source.getTestResults(query.reuse!))

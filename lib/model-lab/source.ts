@@ -1,4 +1,5 @@
 import type { SettingsCatalogue } from './settings'
+import type { RunSettingsOutcome } from './run-settings'
 import type {
   AlertItem,
   CompareRef,
@@ -58,6 +59,8 @@ export interface ModelLabSource extends LabReadModels {
   getThesis(id: string): Promise<ThesisDetail>
   getEvidence(id: string): Promise<ThesisEvidence>
   getTestResults(testId: string): Promise<TestResults>
+  /** BE-41 "Test again": a run's settings in the submit's keys; `not-found` when the run is not this viewer's, `refused` when it cannot be sent back unchanged. */
+  runSettings(testId: string): Promise<RunSettingsOutcome>
   /** One variant's stored bundle in full: daily series, months, years, falls and the optional engine exports. */
   getVariantDetail(testId: string, variantId: string): Promise<VariantDetail>
   /** Two of this account's runs: four comparability facts, the settings that differ, and A − B only when comparable. */

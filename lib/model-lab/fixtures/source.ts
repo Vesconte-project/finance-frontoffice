@@ -66,12 +66,14 @@ import { thesisDetailVariant, thesisEvidenceVariant, type ThesisDetailScenario }
 import { parseCapabilities, type Capabilities } from '../capabilities'
 import { parseRunIndex, type RunIndexPage } from '../run-index'
 import { parseTheses, parseThesisSummary } from '../theses'
-import { snakeizeKeys } from '../case'
+import { platformBody, snakeizeKeys } from '../case'
+import { parseRunSettings, runSettingsRefusal, type RunSettingsOutcome } from '../run-settings'
 import type { RunsQuery, UniverseRule } from '../read-models'
 import type { UniverseResolution } from '../universes'
 import { NEEDS_DATA_REASON, fixtureCapabilities, type CapabilitiesFixture, type UniversesFixture } from './capabilities'
 import { heavyRunRows, runIndexPage, type RawRunItem } from './run-index'
 import { resolveFixtureUniverse } from './coverage'
+import { BE40_CATALOGUE, BE40_CATALOGUE_SOURCES } from './feature-catalogue'
 import { gateDetail, gateResults } from './plan-gate'
 
 export type FixtureState = Readonly<{
@@ -90,8 +92,8 @@ export type FixtureState = Readonly<{
   thesis: ThesisDetailScenario
   // thesis unit: end
   /* composer unit (lab.composer.*): a long list of chosen stocks, a failing quote, or a Run the platform refuses. */
-  /** `duplicates`: the quote refuses exact copies (finance-backend #166, R5 D5). */
-  composer: 'ok' | 'long-list' | 'quote-fail' | 'refuse-quota' | 'refuse-forbidden' | 'refuse-unavailable' | 'duplicates'
+  /** `duplicates`: the quote refuses exact copies (finance-backend #166, R5 D5). `again-refused`: "Test again" answers 409 `draft_not_resubmittable` (BE-41). `catalogue`: the capabilities carry the full feature catalogue (BE-40, flag on). */
+  composer: 'ok' | 'long-list' | 'quote-fail' | 'refuse-quota' | 'refuse-forbidden' | 'refuse-unavailable' | 'duplicates' | 'again-refused' | 'catalogue'
   /** B4.8: the settings catalogue served and on, served with `enabled: false` (production until backend #185), or not served (404). */
   settings: 'on' | 'off' | 'absent'
   /** Panels unit: the panels screens (`fixtures/panels.ts`, "review scenarios"). */
@@ -136,7 +138,7 @@ const CHOICES = {
   data: ['fresh', 'partial', 'stale'],
   alerts: ['some', 'many', 'none', 'fail', 'closed'],
   thesis: ['full', 'new', 'busy', 'failing'],
-  composer: ['ok', 'long-list', 'quote-fail', 'refuse-quota', 'refuse-forbidden', 'refuse-unavailable', 'duplicates'],
+  composer: ['ok', 'long-list', 'quote-fail', 'refuse-quota', 'refuse-forbidden', 'refuse-unavailable', 'duplicates', 'again-refused', 'catalogue'],
   settings: ['on', 'off', 'absent'],
   // Panels unit.
   panels: ['some', 'many', 'long', 'none', 'empty-library', 'fail', 'tabs-fail', 'few-days'],
@@ -372,7 +374,11 @@ export class FixtureSource implements ModelLabSource {
   async capabilities(): Promise<Capabilities> {
     if (this.state.capabilities === 'absent') throw new ModelLabError('not-found')
     if (this.state.capabilities === 'fail') throw new ModelLabError('upstream')
-    return parseCapabilities(fixtureCapabilities(this.state.capabilities, this.state.plan))
+    const body = fixtureCapabilities(this.state.capabilities, this.state.plan)
+    // composer unit: BE-40 with its flag on, the full catalogue in the served shape.
+    const features = body.features as Record<string, unknown> | undefined
+    if (this.state.composer === 'catalogue' && features) body.features = { ...features, catalogue: structuredClone(BE40_CATALOGUE), catalogue_sources: structuredClone(BE40_CATALOGUE_SOURCES) }
+    return parseCapabilities(body)
   }
 
   async listRuns(query: RunsQuery): Promise<RunIndexPage> {
@@ -513,6 +519,26 @@ export class FixtureSource implements ModelLabSource {
   }
 
   /** A run's results as main serves them to this plan (ENG-352): the gated parts null, with their reason. */
+  /**
+   * composer unit, BE-41: a run's settings, built in the backend's snake_case shape and read
+   * through the real reader (`parseRunSettings`), as `GET /tests/{id}/draft` serves them.
+   */
+  async runSettings(id: string): Promise<RunSettingsOutcome> {
+    const results = await this.ungatedResults(id)
+    if (this.state.composer === 'again-refused' || id === signalTestId()) return runSettingsRefusal(409, { reason: 'draft_not_resubmittable' })!
+    const record = [...this.world.runs.values()].find((r) => r.testId === id)
+    let draft: Draft
+    if (record) {
+      draft = record.draft
+    } else {
+      const { sentence, assets } = (await this.getThesis(results.thesisId)).summary
+      const values = { ...defaultValues(), horizon: [...sentence.horizons], label: [sentence.does], gain: [...sentence.gains], loss: [...sentence.losses], regime: [sentence.condition], bench: [sentence.benchmark] }
+      draft = { sentence, assets, rigor: 'standard', values, families: ['Momentum', 'Volatility', 'Liquidity'], diagnostics: { scout: false, decay: true, robust: true, lookahead: true }, reuseTestId: null, thesisId: null, registerCandidate: false }
+    }
+    const job = draft.sentence.does === 'outperform' ? 'beat' : draft.sentence.does === 'rise' ? 'rise' : draft.sentence.does === 'barrier' ? 'barrier' : null
+    return parseRunSettings({ test_id: id, thesis_id: results.thesisId, job, draft: platformBody({ ...draft, thesisId: results.thesisId, reuseTestId: null }) })
+  }
+
   async getTestResults(id: string): Promise<TestResults> {
     const results = await this.ungatedResults(id)
     return id === signalTestId() ? results : gateResults(results, this.state.plan)
