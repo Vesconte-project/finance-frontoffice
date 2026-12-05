@@ -1,0 +1,130 @@
+import { expect, test, type Page } from '@playwright/test'
+
+/*
+ * FO-5: the Runs index on its synthetic fixtures (MODEL_LAB_FIXTURES=true). One job at a
+ * time, grouped by thesis, searched, filtered and paged 25 at a time; the heavy account
+ * (486 runs) checks the scale. Nothing lists every run; two runs of one job compare.
+ */
+
+async function preview(page: Page, state: string) {
+  const url = new URL(process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100').origin
+  await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(state), url }])
+}
+
+const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
+})
+
+test('opens on the job with the most runs; the switcher lists the jobs that have runs, with their counts', async ({ page }) => {
+  await page.goto('/lab/runs')
+  await expect(page.getByRole('heading', { name: 'Runs', level: 1 })).toBeVisible()
+  await expect(page.locator('[data-runs-job]')).toHaveAttribute('data-runs-job', 'beat')
+  await expect(page.getByRole('heading', { name: 'Beat a benchmark', level: 2 })).toBeVisible()
+  const jobs = page.getByRole('radiogroup', { name: 'Job' })
+  await expect(jobs.getByRole('radio')).toHaveText([/^Beat a benchmark · \d+$/, /^Go up · \d+$/])
+  await jobs.getByRole('radio', { name: /^Go up/ }).click()
+  await expect(page).toHaveURL(/\/lab\/runs\?job=rise$/)
+  await expect(page.getByRole('heading', { name: 'Go up', level: 2 })).toBeVisible()
+  // No "all jobs" view and no list of every run.
+  await expect(page.getByText(/All jobs|All runs/)).toHaveCount(0)
+})
+
+test('the heavy account: 25 rows a page grouped by thesis, Next and Previous by address', async ({ page }) => {
+  await preview(page, 'scale=heavy')
+  await page.goto('/lab/runs')
+  await expect(page.locator('[data-runs-total]')).toHaveText('212 runs')
+  await expect(page.locator('[data-run-row]')).toHaveCount(25)
+  expect(await page.locator('[data-thesis-group]').count()).toBeGreaterThan(1)
+  await expect(page.getByText(/^Rows 1–25 of 212/)).toBeVisible()
+  await page.getByRole('link', { name: 'Next' }).click()
+  await expect(page).toHaveURL(/cursor=/)
+  await expect(page.getByText(/^Rows 26–50 of 212/)).toBeVisible()
+  await page.getByRole('link', { name: 'Next' }).click()
+  await expect(page).toHaveURL(/trail=/)
+  await expect(page.getByText(/^Rows 51–75 of 212/)).toBeVisible()
+  await page.getByRole('link', { name: 'Previous' }).click()
+  await expect(page.getByText(/^Rows 26–50 of 212/)).toBeVisible()
+  // A null number is the dashed mark with its served reason, never a zero.
+  await expect(page.locator('[data-run-row] [data-missing-value]').first()).toBeAttached()
+  // At 1440 the page is one screen plus a fold.
+  const note = await page.locator('[data-past-data-note]').boundingBox()
+  expect(note!.y).toBeLessThanOrEqual(1800)
+})
+
+test('search, kept and stocks are in the address; other stock rules are tagged, not offered', async ({ page }) => {
+  await preview(page, 'scale=heavy')
+  await page.goto('/lab/runs?job=beat')
+  await page.getByRole('radiogroup', { name: 'Kept' }).getByRole('radio', { name: 'Kept', exact: true }).click()
+  await expect(page).toHaveURL(/kept=true/)
+  await expect(page.locator('[data-run-row]').first()).toBeVisible()
+  const stocks = page.getByRole('group', { name: 'Stocks' })
+  await expect(stocks.getByRole('link', { name: 'One stock' })).toHaveAttribute('href', /universe_kind=one/)
+  await expect(stocks.locator('[data-universe-other]')).toContainText('Not yet')
+  await expect(stocks.getByRole('link', { name: /Watchlist|Sector|Country/ })).toHaveCount(0)
+  await page.getByLabel('Search runs').fill('Apple')
+  await page.getByRole('button', { name: 'Search' }).click()
+  await expect(page).toHaveURL(/q=Apple/)
+  await expect(page).toHaveURL(/kept=true/)
+  await page.getByLabel('Search runs').fill('nothing like this')
+  await page.getByRole('button', { name: 'Search' }).click()
+  const empty = page.locator('[data-prompt-panel][data-status="empty"]')
+  await expect(empty.getByRole('heading', { name: 'No runs match' })).toBeVisible()
+  await empty.getByRole('link', { name: 'Clear filters' }).click()
+  await expect(page).toHaveURL(/\/lab\/runs\?job=beat$/)
+})
+
+test('two runs of the one job compare; a third cannot be picked', async ({ page }) => {
+  await preview(page, 'scale=heavy')
+  await page.goto('/lab/runs')
+  const boxes = page.locator('[data-run-row]').getByRole('checkbox')
+  await boxes.nth(0).check()
+  await expect(page.locator('[data-compare-tray]')).toContainText('Pick one more')
+  await boxes.nth(1).check()
+  await expect(page.locator('[data-compare-link]')).toHaveAttribute('href', /^\/lab\/compare\?runs=[^&]+%2C[^&]+$/)
+  await expect(boxes.nth(2)).toBeDisabled()
+  await page.getByRole('button', { name: 'Clear' }).click()
+  await expect(page.locator('[data-compare-tray]')).toHaveCount(0)
+})
+
+test('a group opens its thesis and its own runs', async ({ page }) => {
+  await page.goto('/lab/runs')
+  const group = page.locator('[data-thesis-group]').first()
+  await expect(group.getByRole('link', { name: /This thesis/ })).toHaveAttribute('href', /\/lab\/runs\?job=beat&thesis=[0-9a-f-]{36}$/)
+  await group.getByRole('link', { name: /This thesis/ }).click()
+  await expect(page.getByRole('link', { name: /^This thesis: / })).toBeVisible()
+})
+
+test('states: not installed, failed, timed out, signed out, no runs at all', async ({ page }) => {
+  await preview(page, 'runIndex=absent')
+  await page.goto('/lab/runs')
+  await expect(page.getByRole('heading', { name: 'The runs list isn’t open' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Open Lab home' })).toHaveAttribute('href', '/lab')
+  for (const state of ['runIndex=fail', 'runIndex=timeout']) {
+    await preview(page, state)
+    await page.reload()
+    await expect(page.locator('[data-prompt-panel][data-status="error"]')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
+  }
+  await preview(page, 'runIndex=unauthorized')
+  await page.reload()
+  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible()
+  await preview(page, 'runIndex=served;account=empty')
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'No runs yet' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'New thesis' }).last()).toHaveAttribute('href', '/lab/new')
+})
+
+test('at 390 and 320 px nothing scrolls sideways and nothing logs an error', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await preview(page, 'scale=heavy')
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto('/lab/runs')
+    await expect(page.locator('[data-run-row]').first()).toBeVisible()
+    expect(await overflow(page)).toBeLessThanOrEqual(0)
+  }
+  expect(errors).toEqual([])
+})

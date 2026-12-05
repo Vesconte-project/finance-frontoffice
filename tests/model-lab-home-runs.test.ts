@@ -1,0 +1,238 @@
+import assert from 'node:assert/strict'
+import test, { beforeEach } from 'node:test'
+import { parseCapabilities } from '../lib/model-lab/capabilities'
+import { ModelLabError, type ThesisSummary } from '../lib/model-lab/contract'
+import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
+import { DEFAULT_FIXTURE_STATE, FixtureSource, parseFixtureState, resetFixtureWorld, type FixtureState } from '../lib/model-lab/fixtures/source'
+import { RECENT_RUNS, jobInfo, modelsByJob, recentRunsJob, stocksLabel, thesesByJob, thesisFamily } from '../lib/model-lab/lab-home'
+import type { ModelSummary } from '../lib/model-lab/models'
+import type { RunIndexItem } from '../lib/model-lab/run-index'
+import {
+  EMPTY_VIEW,
+  MAX_JOB_SEGMENTS,
+  RUNS_PER_PAGE,
+  groupByThesis,
+  jobChoices,
+  largestJob,
+  missingReason,
+  nextView,
+  pageNumber,
+  parseRunsView,
+  percent,
+  previousView,
+  rowsLine,
+  runName,
+  runsHref,
+  runsQueryOf,
+  universeWords,
+  withFilters,
+} from '../lib/model-lab/runs-view'
+import { stateCopy } from '../lib/state-copy'
+import { readRepoFile } from './copy-scan'
+
+/*
+ * FO-5: the Lab home (theses by job, kept models, one job's recent runs) and the Runs index
+ * (one job at a time, its address, its paging, its row words) on the FO-1 sources.
+ */
+
+beforeEach(() => resetFixtureWorld())
+
+const source = (state: Partial<FixtureState> = {}) => new FixtureSource({ ...DEFAULT_FIXTURE_STATE, ...state })
+const catalogue = parseCapabilities(structuredClone(CAPABILITIES_V1)).jobs
+const read = readRepoFile
+
+/* ---------- the Runs address ---------- */
+
+test('the Runs address keeps every filter and drops what does not fit, never failing', () => {
+  const view = parseRunsView(new URLSearchParams('job=beat&q=%20winners%20&kept=true&universe_kind=list&thesis=f4d8f08f-2d1a-461f-82c1-a60642b1a5ed&cursor=abc_1&trail=x1~x2'))
+  assert.deepEqual(view, { job: 'beat', q: 'winners', kept: true, universeKind: 'list', thesisId: 'f4d8f08f-2d1a-461f-82c1-a60642b1a5ed', cursor: 'abc_1', trail: ['x1', 'x2'] })
+  assert.equal(runsHref(view), '/lab/runs?job=beat&q=winners&kept=true&universe_kind=list&thesis=f4d8f08f-2d1a-461f-82c1-a60642b1a5ed&cursor=abc_1&trail=x1%7Ex2')
+  // A sector, an unknown kept word, a bad uuid or cursor: the filter is off, the page still opens.
+  assert.deepEqual(parseRunsView({ job: 'Beat!', kept: 'yes', universe_kind: 'sector', thesis: 'nope', cursor: 'a b', trail: 'x' }), EMPTY_VIEW)
+  // Repeated values are not guessed between.
+  assert.equal(parseRunsView({ job: ['beat', 'rise'] }).job, null)
+  // A trail means nothing on page 1.
+  assert.deepEqual(parseRunsView({ job: 'beat', trail: 'x1' }).trail, [])
+  assert.equal(runsHref(EMPTY_VIEW), '/lab/runs')
+})
+
+test('paging: next joins the trail, previous walks it back, a filter change goes to page 1', () => {
+  const first = parseRunsView({ job: 'beat', kept: 'false' })
+  assert.equal(pageNumber(first), 1)
+  assert.equal(previousView(first), null)
+  const second = nextView(first, 'c2')
+  assert.equal(pageNumber(second), 2)
+  assert.deepEqual(second.trail, [])
+  const third = nextView(second, 'c3')
+  assert.equal(pageNumber(third), 3)
+  assert.deepEqual(third.trail, ['c2'])
+  assert.deepEqual(previousView(third), second)
+  assert.deepEqual(previousView(second), first)
+  // The address round-trips.
+  assert.deepEqual(parseRunsView(new URL(runsHref(third), 'http://x').searchParams), third)
+  assert.deepEqual(withFilters(third, { q: 'apple' }), { ...first, q: 'apple' })
+  assert.equal(rowsLine(third, 25, 212), 'Rows 51–75 of 212')
+  assert.equal(rowsLine(first, 0, 0), '0 of 0')
+})
+
+test('the query sent to the index carries the job, the filters, the cursor and 25 a page', () => {
+  const view = parseRunsView({ job: 'rise', q: 'x', kept: 'true', universe_kind: 'one', cursor: 'c' })
+  assert.deepEqual(runsQueryOf(view, 'beat'), { job: 'beat', universeKind: 'one', kept: true, q: 'x', cursor: 'c', limit: RUNS_PER_PAGE })
+  assert.deepEqual(runsQueryOf(EMPTY_VIEW, 'beat'), { job: 'beat', limit: 25 })
+})
+
+test('it opens on the largest job; the switcher lists jobs with runs, a select past five', () => {
+  assert.equal(largestJob({ beat: 212, rise: 96, barrier: 141, size: 37 }), 'beat')
+  assert.equal(largestJob({ rise: 3, beat: 3 }), 'beat') // a tie follows the catalogue
+  assert.equal(largestJob({ beat: 0, rise: 0 }), null)
+  const four = jobChoices({ beat: 212, rise: 96, barrier: 141, size: 37, crash: 0 }, 'beat')
+  assert.deepEqual(four.choices.map((c) => c.job), ['beat', 'barrier', 'rise', 'size'])
+  assert.equal(four.control, 'segments')
+  // The job asked for stays, even with no run.
+  assert.deepEqual(jobChoices({ beat: 2 }, 'rank').choices, [{ job: 'beat', count: 2 }, { job: 'rank', count: 0 }])
+  const six = jobChoices({ beat: 1, rise: 1, barrier: 1, size: 1, crash: 1, risk: 1 }, 'beat')
+  assert.equal(six.choices.length, MAX_JOB_SEGMENTS + 1)
+  assert.equal(six.control, 'select')
+})
+
+/* ---------- rows ---------- */
+
+const item = (over: Partial<RunIndexItem>): RunIndexItem => ({
+  testId: 't', runId: 'r', thesisId: 'a', thesisTitle: 'A', statement: 'A', job: 'beat', universe: { kind: 'list', count: 8 }, at: '2026-12-03T10:00:00Z', finishedAt: null,
+  status: 'completed', failureCode: null, variants: 1, kept: false, cost: 1, numbers: { returnAfterCosts: 1, benchmarkReturn: 1, worstFall: -1, unavailable: {} }, unavailable: {}, ...over,
+})
+
+test('runs group by thesis in served order; rows read the served words and reasons', () => {
+  const groups = groupByThesis([item({ testId: '1', thesisId: 'a' }), item({ testId: '2', thesisId: 'b', thesisTitle: 'B' }), item({ testId: '3', thesisId: 'a' })])
+  assert.deepEqual(groups.map((g) => [g.thesisId, g.runs.map((r) => r.testId)]), [['a', ['1', '3']], ['b', ['2']]])
+  assert.equal(runName({ variants: 1 }), 'Single run')
+  assert.equal(runName({ variants: 6 }), 'Set of 6 variants')
+  assert.equal(universeWords({ kind: 'one', count: 1 }), 'One stock')
+  assert.equal(universeWords({ kind: 'list', count: 40 }), 'List · 40 stocks')
+  assert.equal(universeWords({ kind: null, count: 0 }), null)
+  assert.equal(universeWords(null), null)
+  assert.equal(percent(-0.74), '−0.7%')
+  assert.equal(percent(6.3), '+6.3%')
+  assert.equal(percent(-0.01), '+0.0%')
+  assert.equal(missingReason('test_is_a_set').word, 'Per variant')
+  assert.equal(missingReason('testIsASet').word, 'Per variant')
+  assert.equal(missingReason('durableRecordMissing').word, 'Not recorded')
+  assert.deepEqual(missingReason('something_new'), { word: 'Not calculated', detail: null })
+  for (const code of ['notCompleted', 'notRecorded', 'noPositionsSimulated', 'jobPurged']) assert.ok(missingReason(code).word.split(' ').length <= 3)
+})
+
+/* ---------- the home ---------- */
+
+const thesis = (id: string, job: string | null, over: Partial<ThesisSummary> = {}): ThesisSummary => ({
+  id, statement: id, sentence: { who: 'momentum', universe: 'picks', does: 'outperform', benchmark: 'market', condition: 'any', horizons: [10], gains: [5], losses: [3] },
+  assets: ['AAPL', 'MSFT'], status: 'tested', checksHolding: 0, checksTotal: 0, testedAt: '2026-12-01T00:00:00Z', returnAfterCosts: 0.1, benchmarkReturn: 0.05, sparkline: null, sharedAt: null, job, ...over,
+})
+const model = (id: string, thesisId: string, keptAt: string, job?: string | null): ModelSummary => ({ id, thesisId, testId: id, variantId: 'v001', statement: id, mine: true, standing: true, kept: { keepIndex: 1, keptBy: 'me', keptAt }, ...(job === undefined ? {} : { job }) })
+
+test('theses group by job in the catalogue order; no recorded job last; drafts last in a group; kept counted per thesis', () => {
+  const theses = [
+    thesis('draft', 'beat', { status: 'draft', testedAt: null }),
+    thesis('old', 'beat', { testedAt: '2026-11-01T00:00:00Z' }),
+    thesis('none', null),
+    thesis('new', 'beat', { testedAt: '2026-12-04T00:00:00Z' }),
+    thesis('up', 'rise'),
+    thesis('future', 'tomorrow_job'),
+  ]
+  const groups = thesesByJob(theses, [model('m1', 'old', '2026-11-02T00:00:00Z'), model('m2', 'old', '2026-11-03T00:00:00Z'), model('m3', 'up', '2026-11-04T00:00:00Z')], catalogue)
+  assert.deepEqual(groups.map((g) => g.job), ['beat', 'rise', 'tomorrow_job', null])
+  assert.deepEqual(groups[0].theses.map((l) => l.thesis.id), ['new', 'old', 'draft'])
+  assert.deepEqual(groups[0].theses.map((l) => l.kept), [0, 2, 0])
+  assert.equal(groups[0].kept, 2)
+  assert.equal(groups[0].name, 'Beat a benchmark')
+  assert.equal(groups[2].name, 'Tomorrow job') // a job the catalogue does not name yet
+  assert.equal(groups[3].name, 'Job not recorded')
+  // Without the catalogue, the job word still names its group.
+  assert.equal(thesesByJob([thesis('x', 'rise')], [], null)[0].name, 'Rise')
+})
+
+test('kept models group by job, inheriting the thesis job when the model has none', () => {
+  const theses = [thesis('a', 'beat'), thesis('b', 'rise')]
+  const groups = modelsByJob([model('m1', 'a', '2026-11-01T00:00:00Z'), model('m2', 'b', '2026-11-02T00:00:00Z'), model('m3', 'a', '2026-11-05T00:00:00Z'), model('m4', 'zz', '2026-11-05T00:00:00Z', 'barrier')], theses, catalogue)
+  assert.deepEqual(groups.map((g) => [g.job, g.models.map((m) => m.id)]), [['beat', ['m3', 'm1']], ['rise', ['m2']], ['barrier', ['m4']]])
+})
+
+test('the recent runs read one job, the latest run thesis job; families and stocks for the marks', () => {
+  assert.equal(recentRunsJob([thesis('a', 'beat', { testedAt: '2026-11-01T00:00:00Z' }), thesis('b', 'rise', { testedAt: '2026-12-01T00:00:00Z' }), thesis('c', null, { testedAt: '2026-12-05T00:00:00Z' })]), 'rise')
+  assert.equal(recentRunsJob([thesis('c', null)]), null)
+  assert.equal(thesisFamily(thesis('a', 'beat')), 'Momentum')
+  assert.equal(thesisFamily({ sentence: { ...thesis('a', null).sentence, who: 'lowvol' } }), 'Volatility')
+  assert.equal(thesisFamily({ sentence: { ...thesis('a', null).sentence, who: 'earnings' } }), 'Other')
+  assert.equal(stocksLabel(['NVDA']), 'One stock · NVDA')
+  assert.equal(stocksLabel(['A', 'B', 'C']), 'My list · 3 stocks')
+  assert.equal(stocksLabel([]), null)
+  assert.equal(jobInfo('beat', catalogue).question, catalogue.find((j) => j.id === 'beat')?.question)
+})
+
+/* ---------- the fixture sources the pages read ---------- */
+
+test('fixture theses carry the job their sentence derives, as the platform serves it since BE-2', async () => {
+  const theses = await source().listTheses()
+  const jobs = new Map(theses.map((t) => [t.statement.slice(0, 20), t.job]))
+  assert.ok([...jobs.values()].includes('beat'))
+  assert.ok([...jobs.values()].includes(null)) // fall-less has no job
+  const one = theses.find((t) => t.job === 'beat')!
+  assert.equal((await source().getThesis(one.id)).summary.job, 'beat')
+})
+
+test('the run index preview states fail as a platform would: 404 before install, upstream, timeout, signed out', async () => {
+  for (const [runIndex, code] of [['absent', 'not-found'], ['fail', 'upstream'], ['timeout', 'unavailable'], ['unauthorized', 'unauthenticated']] as const) {
+    await assert.rejects(source({ runIndex }).listRuns({ job: 'beat' }), (e: unknown) => e instanceof ModelLabError && e.code === code)
+  }
+  assert.equal(parseFixtureState('runIndex=absent').runIndex, 'absent')
+  assert.equal(parseFixtureState('runIndex=bogus').runIndex, 'served')
+  // Served: the home's one read of recent runs.
+  const page = await source().listRuns({ job: 'beat', limit: RECENT_RUNS })
+  assert.ok(page.items.length <= RECENT_RUNS && page.items.every((i) => i.job === 'beat'))
+})
+
+test('the heavy account opens on its largest job and pages 25 at a time to the end', async () => {
+  const heavy = source({ scale: 'heavy' })
+  const probe = await heavy.listRuns(runsQueryOf(EMPTY_VIEW, 'beat'))
+  const job = largestJob(probe.counts.byJob)
+  assert.equal(job, 'beat')
+  assert.equal(probe.counts.byJob.beat, 212)
+  let view = parseRunsView({ job: job! })
+  let seen = 0
+  let pages = 0
+  for (;;) {
+    const page = await heavy.listRuns(runsQueryOf(view, job!))
+    pages += 1
+    seen += page.items.length
+    assert.ok(page.items.length <= RUNS_PER_PAGE)
+    if (!page.nextCursor) break
+    view = nextView(view, page.nextCursor)
+    assert.equal(pageNumber(view), pages + 1)
+  }
+  assert.equal(seen, 212)
+  assert.equal(pages, Math.ceil(212 / RUNS_PER_PAGE))
+  // Previous from the last page is the page before it.
+  assert.equal(pageNumber(previousView(view)!), pages - 1)
+})
+
+/* ---------- the pages keep the rules ---------- */
+
+test('the Runs page never offers every run, compares only two runs of one job, and draws only the served kinds as filters', () => {
+  const page = read('app/(app)/lab/runs/page.tsx')
+  const pick = read('components/model-lab/runs/ComparePick.tsx')
+  assert.doesNotMatch(page + pick, /All jobs|All runs|Compare all/i)
+  assert.match(pick, /now\.length >= 2 \? now/) // never a third pick
+  assert.match(pick, /labHref\.compare\(\{ testId: a\.id \}, \{ testId: b\.id \}\)/)
+  assert.match(page, /RUN_FILTER_KINDS\.map/)
+  assert.match(page, /lab\.runs\.unpublished/) // the index not installed is a PromptPanel, not a crash
+  const home = read('app/(app)/lab/page.tsx')
+  // The home reads the run index once, for one job: never once per job or per thesis.
+  assert.equal(home.match(/listRuns\(/g)?.length, 1)
+})
+
+test('the runs states have their words', () => {
+  for (const id of ['lab.runs.unpublished', 'lab.runs.none', 'lab.runs.job-empty', 'lab.runs.filtered'] as const) {
+    const copy = stateCopy(id)
+    assert.ok(copy.title.split(' ').length <= 6, id)
+    assert.ok(copy.primary.split(' ').length <= 3, id)
+  }
+})

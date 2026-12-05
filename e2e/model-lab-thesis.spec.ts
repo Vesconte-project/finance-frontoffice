@@ -61,6 +61,26 @@ test('a thesis is one page: no tab row, a path, one primary action, its blocks i
   await expect(page.getByText('Watching', { exact: true })).toHaveCount(0)
 })
 
+test('a thesis is the group page of its job: its job and mark, its runs from the run index with their numbers', async ({ page }) => {
+  await preview(page, 'thesis=full')
+  await openThesis(page, /Recent strong performers/)
+  await expect(page.locator('[data-thesis-job="beat"]')).toContainText('Beat a benchmark')
+  const runs = page.locator('[data-thesis-runs="index"]')
+  await expect(runs.getByRole('heading', { name: 'Runs', level: 2 })).toBeVisible()
+  await expect(runs.locator('[data-run-row]')).toHaveCount(2)
+  await expect(runs.getByRole('link', { name: /^Open set of 27 variants/ })).toHaveAttribute('href', /^\/lab\/runs\/[0-9a-f-]{36}$/)
+  // A set has one result per variant: its numbers are the dashed mark with that reason.
+  await expect(runs.locator('[data-missing-value][data-reason="Per variant"]').first()).toBeAttached()
+  // Two runs of the one job, compared through today's compare page.
+  for (const box of await runs.getByRole('checkbox').all()) await box.check()
+  await expect(page.locator('[data-compare-link]')).toHaveAttribute('href', /^\/lab\/compare\?runs=[0-9a-f-]{36}%2C[0-9a-f-]{36}$/)
+  // A thesis whose sentence derives no job lists its runs from the thesis, as before.
+  await openThesis(page, /Quiet, low-volatility/)
+  await expect(page.locator('[data-thesis-job="none"]')).toContainText('Job not recorded')
+  await expect(page.locator('[data-thesis-runs="index"]')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Runs', level: 2 })).toBeVisible()
+})
+
 test('latest run: a single run shows its numbers as a price return, signed contributions and a link to its run', async ({ page }) => {
   await preview(page, 'thesis=full')
   await openThesis(page, /Quiet, low-volatility/)

@@ -28,6 +28,8 @@ const GROUPS: readonly { key: keyof FixtureState; label: string; options: readon
   { key: 'capabilities', label: 'Capabilities', options: [['v1', 'As served'], ['rich', 'Layout example'], ['absent', 'Not served']] },
   { key: 'scale', label: 'Runs index', options: [['normal', 'This account'], ['heavy', '486 runs']] },
   { key: 'universes', label: 'Stock rules', options: [['today', 'As today'], ['wired', 'Resolver on']] },
+  // FO-5: the run index's states (404 until finance-backend#199 is installed).
+  { key: 'runIndex', label: 'Runs list', options: [['served', 'Served'], ['absent', 'Not installed'], ['fail', 'Fails'], ['timeout', 'Times out'], ['unauthorized', 'Signed out']] },
   { key: 'panels', label: 'Panels', options: [['some', 'Some'], ['many', 'Many'], ['long', 'Long names'], ['none', 'None'], ['empty-library', 'No models'], ['fail', 'Fails'], ['tabs-fail', 'Blocks fail'], ['few-days', 'Few days']] },
 ]
 

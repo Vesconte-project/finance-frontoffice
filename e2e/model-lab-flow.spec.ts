@@ -31,8 +31,8 @@ async function preview(page: Page, state: string, depth?: string) {
 test('the home lists theses and opens one; the detail switch on its latest run adds figures', async ({ page }) => {
   await page.goto('/lab')
   await expect(page.getByRole('heading', { name: 'Your theses', level: 1 })).toBeVisible()
-  // A thesis from the list, not an alert that links to one.
-  await page.getByRole('region', { name: 'Theses', exact: true }).locator('a[href^="/lab/theses/"]').first().click()
+  // A thesis from the list, not an alert that links to one; by name, since the list is grouped by job.
+  await page.getByRole('region', { name: 'Theses', exact: true }).getByRole('link', { name: /Quiet, low-volatility/ }).first().click()
   const latest = page.getByRole('region', { name: 'Latest run' })
   await expect(latest).toBeVisible()
   await expect(page.getByText('Not a forecast', { exact: false }).first()).toBeVisible()

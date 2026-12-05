@@ -19,6 +19,11 @@ import { ModelLabError, type TestResults, type ThesisStatus } from '@/lib/model-
 import type { Loaded } from '@/lib/model-lab/context'
 import { ADMIN_REVIEW_SERVED, RUN, alertsHref, labHref } from '@/lib/model-lab/ia'
 import { formatDay } from '@/lib/format-date'
+import FamilyMark from '@/components/model-lab/frame/FamilyMark'
+import { ComparePickProvider, PickTray } from '@/components/model-lab/runs/ComparePick'
+import RunsTable from '@/components/model-lab/runs/RunsTable'
+import { jobInfo, stocksLabel, thesisFamily } from '@/lib/model-lab/lab-home'
+import { RUNS_PER_PAGE, groupByThesis, runsHref } from '@/lib/model-lab/runs-view'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Thesis' }
@@ -45,10 +50,16 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
   // The thesis's standing (finance-backend #155): its latest keep. A record the page cannot read is no standing.
   const standing = detail.data.standing && typeof detail.data.standing.variantId === 'string' && typeof detail.data.standing.testId === 'string' ? detail.data.standing : null
   const admin = viewer.role === 'admin'
-  const [evidence, alerts] = await Promise.all([
+  const job = summary.job ?? null
+  const [evidence, alerts, caps, runIndex] = await Promise.all([
     load(() => source.getEvidence(id)),
     load(() => source.listAlerts()),
+    load(() => source.capabilities()),
+    // The thesis's runs from the run index (one job, filtered on the thesis), with their numbers.
+    // A thesis with no recorded job, or a platform without the index, lists them from the thesis.
+    job && tests.length > 0 ? load(() => source.listRuns({ job, thesisId: id, limit: RUNS_PER_PAGE })) : Promise.resolve(null),
   ])
+  const info = jobInfo(job, caps.ok ? caps.data.jobs : null)
   const alertCount = alerts.ok ? alerts.data.filter((a) => a.kind === 'thesis' && a.sourceId === id).length : 0
   const latest = evidence.ok && evidence.data.testId ? tests.find((t) => t.id === evidence.data.testId) ?? null : null
   // The latest single run's guards live on its results (finance-backend #145); the evidence does not carry them.
@@ -72,6 +83,12 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
               <dt className="text-content-muted">Last {RUN.one}</dt>
               <dd className="font-mono text-[12px] text-content-primary">
                 {tested ? <time dateTime={summary.testedAt ?? undefined}>{tested}</time> : <MissingValue reason={MISSING_REASON.notTested} subject={`Last ${RUN.one}`} />}
+              </dd>
+            </div>
+            <div className="space-y-1" data-thesis-job={job ?? 'none'}>
+              <dt className="text-content-muted">Job</dt>
+              <dd className="text-content-primary">
+                <FamilyMark family={thesisFamily(summary)}>{info.name}</FamilyMark>
               </dd>
             </div>
             <div className="space-y-1">
@@ -136,7 +153,27 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
       </header>
 
       {evidence.ok ? <LatestRun thesisId={id} evidence={evidence.data} depth={depth} admin={admin} latest={latest} guards={latestGuards} /> : <Problem error={evidence.error} surface="inline" />}
-      <RunsBlock thesisId={id} tests={tests} unit={viewer.quota.unit} />
+      {job && runIndex?.ok && runIndex.data.items.length > 0 ? (
+        <section id="runs" aria-labelledby="runs-heading" className="scroll-mt-24 space-y-3" data-thesis-runs="index">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+            <h2 id="runs-heading" className="text-card-title text-content-primary">{RUN.titleMany}</h2>
+            {runIndex.data.nextCursor ? (
+              <Link href={runsHref({ job, thesisId: id })} className="text-label-sm text-content-secondary underline underline-offset-2">This thesis’s runs</Link>
+            ) : null}
+          </div>
+          <ComparePickProvider>
+            <RunsTable
+              groups={groupByThesis(runIndex.data.items)}
+              facts={new Map([[id, { family: thesisFamily(summary), stocks: stocksLabel(summary.assets), onlyHref: null }]])}
+              caption={`${info.name}: this thesis’s runs, newest first`}
+              measure="After costs"
+            />
+            <PickTray jobName={info.name} />
+          </ComparePickProvider>
+        </section>
+      ) : (
+        <RunsBlock thesisId={id} tests={tests} unit={viewer.quota.unit} />
+      )}
       {evidence.ok && evidence.data.watch ? <ScheduleTriggers thesisId={id} initial={evidence.data.watch} /> : null}
       <section id="notes" aria-label="Notes" className="scroll-mt-24">
         <NotesBlock thesisId={id} notes={notes} versions={versions} />
