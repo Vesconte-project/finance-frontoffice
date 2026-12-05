@@ -1,5 +1,6 @@
 import Link from 'next/link'
-import LabPath from '@/components/model-lab/LabPath'
+import AvailTag from '@/components/model-lab/frame/AvailTag'
+import PageFrame from '@/components/model-lab/frame/PageFrame'
 import ModelCardView from '@/components/model-lab/models/ModelCardView'
 import ProposeModel, { type ProposeState } from '@/components/model-lab/models/ProposeModel'
 import Problem from '@/components/model-lab/Problem'
@@ -7,7 +8,9 @@ import { PastDataNote, Tag } from '@/components/model-lab/ui'
 import { formatFullDay } from '@/lib/format-date'
 import { labContext, load } from '@/lib/model-lab/context'
 import { ModelLabError } from '@/lib/model-lab/contract'
+import { jobName } from '@/lib/model-lab/compare'
 import { LAB_NAV, labHref } from '@/lib/model-lab/ia'
+import { MEASURE_NOT_SERVED } from '@/lib/model-lab/model-groups'
 import { isModelId, proposalState, type ModelCard } from '@/lib/model-lab/models'
 
 export const metadata = { title: 'Model' }
@@ -35,24 +38,38 @@ export default async function ModelPage({ params }: { params: Promise<{ id: stri
   const card = await load(() => source.getModel(id))
   if (!card.ok) return <Problem error={card.error} back={back} />
   const c = card.data
+  // The job's own name from the capabilities; without them the word read plainly.
+  const caps = c.job ? await load(() => source.capabilities()) : null
+  const jobTitle = c.job ? (caps?.ok ? caps.data.jobs.find((j) => j.id === c.job)?.name : null) ?? jobName(c.job) : 'Job not recorded'
   const propose = proposeState(c)
   const runHref = labHref.variant(c.testId, c.variantId)
 
   return (
-    <div className="space-y-5">
-      <LabPath root={{ label: LAB_NAV.models, href: labHref.models() }} steps={[]} />
-      <header className="space-y-3">
-        <h1 className="max-w-4xl font-[var(--font-display)] text-[1.5rem] font-medium leading-tight tracking-[-0.01em] text-content-primary sm:text-[1.875rem]">{c.statement}</h1>
+    <PageFrame
+      title={jobTitle}
+      path={{ root: { label: LAB_NAV.models, href: labHref.models() }, steps: [] }}
+      sentence={c.statement}
+    >
+      <div className="space-y-5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-caption text-content-muted">
+          {/* The job's measure is not served (review C3): a tag, never the design data's words. */}
+          {c.job ? (
+            <span className="inline-flex items-center gap-2" data-job-measure="">
+              Measure
+              <AvailTag tag="Not yet" reason={MEASURE_NOT_SERVED} />
+            </span>
+          ) : (
+            <span>No measure shown</span>
+          )}
           <span className="font-mono tabular-nums text-content-primary">{c.variantId}</span>
           {c.standing ? <Tag>Stands for the thesis</Tag> : <span>Earlier keep</span>}
           <span>Kept <time dateTime={c.kept.keptAt} className="font-mono tabular-nums">{formatFullDay(c.kept.keptAt) ?? c.kept.keptAt}</time></span>
           {c.mine ? <Link href={labHref.thesis(c.thesisId)} className="underline underline-offset-2">Thesis</Link> : null}
         </div>
         {propose ? <ProposeModel modelId={c.id} state={propose} runHref={runHref} /> : null}
-      </header>
-      <ModelCardView card={c} />
-      <PastDataNote />
-    </div>
+        <ModelCardView card={c} />
+        <PastDataNote />
+      </div>
+    </PageFrame>
   )
 }

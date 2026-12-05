@@ -1,5 +1,6 @@
 import {
   ModelLabError,
+  type ModelLabErrorCode,
   type AlertItem,
   type Draft,
   type GuardCheck,
@@ -64,7 +65,7 @@ import { parseCapabilities, type Capabilities } from '../capabilities'
 import { parseRunIndex, type RunIndexPage } from '../run-index'
 import type { RunsQuery, UniverseRule } from '../read-models'
 import type { UniverseResolution } from '../universes'
-import { fixtureCapabilities, type CapabilitiesFixture, type UniversesFixture } from './capabilities'
+import { NEEDS_DATA_REASON, fixtureCapabilities, type CapabilitiesFixture, type UniversesFixture } from './capabilities'
 import { heavyRunRows, runIndexPage, type RawRunItem } from './run-index'
 import { resolveFixtureUniverse } from './coverage'
 
@@ -113,9 +114,13 @@ export type FixtureState = Readonly<{
   scale: 'normal' | 'heavy'
   /** FO-1: universe kinds as served today, with no resolver (`today`), or as once BE-5 resolves watchlist, sector, ETFs and country (`wired`). */
   universes: UniversesFixture
+  /** FO-5: the run index as served (`served`), not installed (404, before finance-backend#199), failing, timing out, or refusing the session. */
+  runIndex: RunIndexFixture
 }>
 
-export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', set: 'plain', review: 'some', checks: 'served', keep: 'ok', holdout: 'none', settings: 'on', capabilities: 'v1', scale: 'normal', universes: 'today' }
+export type RunIndexFixture = 'served' | 'absent' | 'fail' | 'timeout' | 'unauthorized'
+
+export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', set: 'plain', review: 'some', checks: 'served', keep: 'ok', holdout: 'none', settings: 'on', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served' }
 
 const CHOICES = {
   role: ['investor', 'admin'],
@@ -136,9 +141,11 @@ const CHOICES = {
   checks: ['served', 'trials', 'absent'],
   keep: ['ok', 'refuse'],
   holdout: ['none', 'kept', 'seen', 'other'],
-  capabilities: ['v1', 'rich', 'absent'],
+  capabilities: ['v1', 'rich', 'absent', 'fail'],
   scale: ['normal', 'heavy'],
-  universes: ['today', 'wired'],
+  universes: ['served', 'needs-data', 'not-open'],
+  // FO-5.
+  runIndex: ['served', 'absent', 'fail', 'timeout', 'unauthorized'],
 } as const
 
 export const FIXTURE_STATE_COOKIE = 'model_lab_preview'
@@ -284,6 +291,18 @@ export function resetFixtureWorld(): void {
   globalRef.__modelLabFixtureWorld = createWorld()
 }
 
+/** FO-5: the error each run index preview state answers with; timeouts reach pages as `unavailable`. */
+const RUN_INDEX_FAILURE: Readonly<Record<RunIndexFixture, ModelLabErrorCode | null>> = {
+  served: null,
+  absent: 'not-found',
+  fail: 'upstream',
+  timeout: 'unavailable',
+  unauthorized: 'unauthenticated',
+}
+
+/** FO-5: a thesis as the platform serves it since BE-2, with the job its sentence derives. */
+const withJob = (summary: ThesisSummary, spec: ThesisSpec): ThesisSummary => ({ ...summary, job: JOB_OF_DOES[spec.sentence.does] ?? null })
+
 /** finance-backend `DOES_JOB`: the job a stored sentence's `does` derives; `fall-less` has none. */
 const JOB_OF_DOES: Readonly<Record<string, string>> = { outperform: 'beat', rise: 'rise', barrier: 'barrier' }
 
@@ -338,19 +357,27 @@ export class FixtureSource implements ModelLabSource {
 
   async capabilities(): Promise<Capabilities> {
     if (this.state.capabilities === 'absent') throw new ModelLabError('not-found')
-    return parseCapabilities(fixtureCapabilities(this.state.capabilities, this.state.plan, this.state.universes))
+    if (this.state.capabilities === 'fail') throw new ModelLabError('upstream')
+    return parseCapabilities(fixtureCapabilities(this.state.capabilities, this.state.plan))
   }
 
   async listRuns(query: RunsQuery): Promise<RunIndexPage> {
+    // FO-5: the states a page reading the index must survive.
+    const failure = RUN_INDEX_FAILURE[this.state.runIndex]
+    if (failure) throw new ModelLabError(failure)
     const rows = this.state.scale === 'heavy' ? heavyRunRows(this.now()) : this.accountRunRows()
     return parseRunIndex(runIndexPage(rows, query))
   }
 
   async resolveUniverse(rule: UniverseRule, tickers: readonly string[] | null = null): Promise<UniverseResolution> {
-    // Today the platform has no resolver: the same honest answer as `BackendSource` on a 404.
-    if (this.state.universes === 'today') return { outcome: 'not_open', rule }
-    const served = this.state.capabilities === 'absent' ? null : (await this.capabilities()).universes.find((u) => u.kind === rule.kind)
-    if (served && served.availability.state !== 'available' && rule.kind !== 'platform') return { outcome: 'unavailable', rule, availability: served.availability }
+    // An older platform has no resolver: the same honest answer as `BackendSource` on a 404.
+    if (this.state.universes === 'not-open') return { outcome: 'not_open', rule }
+    const served = this.state.capabilities === 'absent' || this.state.capabilities === 'fail' ? null : (await this.capabilities()).universes.find((u) => u.kind === rule.kind)
+    // A kind that is not available answers without a list (whole platform: "Needs a decision"), as BE-5 does.
+    if (served && served.availability.state !== 'available') return { outcome: 'unavailable', rule, availability: served.availability }
+    // BE-5 159301e: missing or empty backing data answers `needs_data` with its reason, whatever the tag says.
+    const missing = this.state.universes === 'needs-data' ? NEEDS_DATA_REASON[rule.kind] : undefined
+    if (missing) return { outcome: 'unavailable', rule, availability: { state: 'needs_data', reason: missing, served: 'needs_data' } }
     return resolveFixtureUniverse(rule, tickers, {
       watchlist: WATCHLIST_SAMPLE,
       asOf: new Date(this.now()).toISOString().slice(0, 10),
@@ -407,7 +434,7 @@ export class FixtureSource implements ModelLabSource {
   async listTheses(): Promise<readonly ThesisSummary[]> {
     if (this.state.account === 'empty') return []
     const specs = this.state.account === 'many' ? [...this.world.specs, ...MANY_THESIS_SPECS] : this.world.specs
-    return specs.map((s) => this.withLatestRun(summaryOf(s, this.sharedAt(specId(s.key)))))
+    return specs.map((s) => this.withLatestRun(withJob(summaryOf(s, this.sharedAt(specId(s.key))), s)))
   }
 
   /**
@@ -433,7 +460,7 @@ export class FixtureSource implements ModelLabSource {
 
   async getThesis(id: string): Promise<ThesisDetail> {
     const spec = this.spec(id)
-    const summary = summaryOf(spec, this.sharedAt(id))
+    const summary = withJob(summaryOf(spec, this.sharedAt(id)), spec)
     const notes = this.world.notes.get(id) ?? [{ id: fixtureId(`note:${id}:seed`), at: isoDaysAgo(21), text: 'Started this after reading the Q2 reports. I will add more stocks only if the recent-months check holds.', checksHolding: summary.checksHolding }]
     const versions: Version[] = [
       { id: fixtureId(`version:${id}:1`), label: 'v1', at: isoDaysAgo(21), summary: 'First version', current: false },

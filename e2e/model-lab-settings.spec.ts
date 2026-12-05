@@ -12,16 +12,17 @@ const SHOTS = process.env.MODEL_LAB_SHOTS?.trim()
 async function open(page: Page, settings: 'on' | 'off' | 'absent') {
   await page.context().addCookies([
     { name: 'model_lab_preview', value: encodeURIComponent(`settings=${settings}`), url: BASE },
-    { name: 'model_lab_depth', value: 'advanced', url: BASE },
   ])
-  await page.goto('/lab/new')
-  await expect(page.getByRole('heading', { name: 'Test a new thesis', level: 1 })).toBeVisible()
+  await page.goto('/lab/new?step=stocks')
+  await expect(page.getByRole('heading', { name: 'New thesis', level: 1 })).toBeVisible()
   const search = page.getByLabel('Add a stock')
   for (const symbol of ['FXA1', 'FXA2']) {
     await search.fill(symbol)
     await page.getByRole('list', { name: 'Suggestions' }).getByRole('button').first().click()
   }
   await expect(page.getByRole('button', { name: /^Start run ·/ })).toBeVisible({ timeout: 30_000 })
+  // The model settings sit on the Model step (FO-3).
+  await page.getByRole('navigation', { name: 'New thesis steps' }).getByRole('button', { name: /Model/ }).click()
 }
 
 const summary = (page: Page) => page.getByRole('complementary', { name: 'Your run' })

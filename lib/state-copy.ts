@@ -655,10 +655,36 @@ export const STATE_COPY = {
     surface: 'page',
     section: 'Model Lab',
     statusLabel: 'Not yet',
-    title: 'Every run, by job',
+    title: 'Runs list isn’t open',
     description: 'Each thesis lists its own runs.',
     primary: 'Open Lab home',
-    where: '/lab/runs, until the runs index is built (FO-5)',
+    where: '/lab/runs, while the platform answers 404 for the run index (before finance-backend#199 is installed)',
+  },
+  // FO-5: the Runs index, one job at a time.
+  'lab.runs.none': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No runs yet',
+    description: 'A run tests one thesis on past prices.',
+    primary: 'New thesis',
+    where: '/lab/runs: no job has a run on this account',
+  },
+  'lab.runs.job-empty': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'Job has no runs',
+    primary: 'Open Lab home',
+    where: '/lab/runs?job=…: the job asked for has no run, while others have some',
+  },
+  'lab.runs.filtered': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No runs match',
+    primary: 'Clear filters',
+    where: '/lab/runs: the search, kept or stocks filter leaves nothing on this job',
   },
   'lab.features.unpublished': {
     status: 'empty',
@@ -670,6 +696,26 @@ export const STATE_COPY = {
     primary: 'New thesis',
     where: '/lab/features, until the Feature Lab is built (FO-8)',
   },
+  // ---- Feature Lab v1 (FO-8): begin ----
+  'lab.features.family.empty': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'Family has no features',
+    primary: 'Show all families',
+    where: '/lab/features?family=<id>: a family the catalogue lists with no features yet (Quality, Value, Growth today)',
+  },
+  'lab.features.sets.unpublished': {
+    status: 'empty',
+    surface: 'inline',
+    section: 'Feature Lab',
+    statusLabel: 'Not yet',
+    title: 'No sets to show',
+    description: 'A run takes whole families; none is open yet.',
+    primary: 'Open catalogue',
+    where: '/lab/features/sets: no family with features is available, so there is no set to show',
+  },
+  // ---- Feature Lab v1 (FO-8): end ----
 
   // Every failed Model Lab read, by error code (components/model-lab/Problem.tsx).
   // Page: the route has nothing to show. Inline (.inline): one block failed.
@@ -920,7 +966,7 @@ export const STATE_COPY = {
     statusLabel: 'Empty',
     title: 'No models yet',
     description: 'Keep a variant on a run and it becomes a model.',
-    primary: 'Open theses',
+    primary: 'New thesis',
     where: '/lab/models: the viewer has kept no variant',
   },
   'lab.model.propose-confirm': {
@@ -1361,6 +1407,43 @@ export const STATE_COPY = {
     description: 'Trying again won’t charge twice.',
     primary: 'Try again',
     where: '/lab/new: Run sent, answer lost or unknown (the same key is sent again)',
+  },
+  // FO-3 (the stepper, 2026-12-05): states of the composer drawn from the capabilities.
+  'lab.composer.no-stock': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No stock chosen yet',
+    primary: 'Add a stock',
+    where: '/lab/new, Stocks step, "One stock" with none chosen',
+  },
+  'lab.composer.unavailable': {
+    status: 'error',
+    surface: 'page',
+    section: 'Model Lab',
+    statusLabel: 'Unavailable',
+    title: 'New theses can’t start',
+    description: 'The list of choices isn’t open yet.',
+    primary: 'Open Lab home',
+    where: '/lab/new when the capabilities route answers 404 (an older platform): never a form without its choices',
+  },
+  'lab.composer.universe.not-open': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Unavailable',
+    title: 'Can’t build this list',
+    description: 'Pick stocks one by one in My list.',
+    primary: 'Use My list',
+    where: '/lab/new, Stocks step: a rule kind picked while the resolver is not open (404)',
+  },
+  'lab.composer.universe.failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'The list didn’t load',
+    description: 'Your other choices are kept.',
+    primary: 'Try again',
+    where: '/lab/new, Stocks step: resolving a rule kind failed',
   },
   // ---------- end of lab.composer.* (composer unit) ----------
 } as const satisfies Record<string, StateCopy>

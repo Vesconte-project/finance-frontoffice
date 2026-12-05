@@ -10,21 +10,31 @@ import { CAPABILITIES_V1 } from './capabilities-v1'
 
 /** finance-backend `LOCKED_PLAN_REASON` (`app/model_lab_capabilities.py`). */
 export const LOCKED_PLAN_REASON = 'Shown on the internal research plan only.'
-/** The kinds BE-5 wires, in its order: watchlist, then sector and ETF-only, then country (N-decisions §2). */
-export const WIRED_KINDS = ['watchlist', 'sector', 'etf', 'country'] as const
+/** `fail` (FO-8): the read fails as an upstream error would, for the Feature Lab's error state. */
+export type CapabilitiesFixture = 'v1' | 'rich' | 'absent' | 'fail'
+/**
+ * The universe resolver (BE-5, finance-backend 159301e): `served`, it answers from the research
+ * data; `needs-data`, the backing data is missing or empty, so a rule kind the payload tags as
+ * available answers `needs_data` with its reason; `not-open`, an older platform without it (404).
+ */
+export type UniversesFixture = 'served' | 'needs-data' | 'not-open'
 
-export type CapabilitiesFixture = 'v1' | 'rich' | 'absent'
-/** `today`: as served now, no resolver; `wired`: as once BE-5 resolves the rule kinds. */
-export type UniversesFixture = 'today' | 'wired'
+/** finance-backend `SOURCE_REASONS` (read, but nothing recorded for the research data), per rule kind. */
+export const NEEDS_DATA_REASON: Readonly<Record<string, string>> = {
+  sector: 'No stock in the research data has a sector recorded yet.',
+  country: 'No stock in the research data has a country recorded yet.',
+  etf: 'No fund in the research data is recorded as one yet.',
+}
 
 type Json = Record<string, unknown>
 const isRecord = (value: unknown): value is Json => !!value && typeof value === 'object' && !Array.isArray(value)
 
 /**
  * The raw payload a viewer on `plan` receives. A block reserved to a plan reads `locked_plan` for
- * every other plan, as the platform's `_block_view` does; `wired` makes the rule kinds available.
+ * every other plan, as the platform's `_block_view` does. The universe kinds are as served in every
+ * resolver state: the tag alone does not say the data is there (only the resolve answer does).
  */
-export function fixtureCapabilities(which: Exclude<CapabilitiesFixture, 'absent'>, plan: Plan, universes: UniversesFixture): Json {
+export function fixtureCapabilities(which: Exclude<CapabilitiesFixture, 'absent' | 'fail'>, plan: Plan): Json {
   const body = structuredClone(which === 'rich' ? CAPABILITIES_RICH : CAPABILITIES_V1) as Json
   body.viewer = { plan }
   for (const block of Array.isArray(body.result_blocks) ? body.result_blocks : []) {
@@ -32,11 +42,6 @@ export function fixtureCapabilities(which: Exclude<CapabilitiesFixture, 'absent'
     const state = block.availability.state
     if (block.plan !== plan && state === 'available') block.availability = { state: 'locked_plan', reason: LOCKED_PLAN_REASON }
     if (block.plan === plan && state === 'locked_plan') block.availability = { state: 'available', reason: null }
-  }
-  if (universes === 'wired') {
-    for (const universe of Array.isArray(body.universes) ? body.universes : []) {
-      if (isRecord(universe) && (WIRED_KINDS as readonly unknown[]).includes(universe.kind)) universe.availability = { state: 'available', reason: null }
-    }
   }
   return body
 }

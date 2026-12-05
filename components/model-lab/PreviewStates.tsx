@@ -25,9 +25,11 @@ const GROUPS: readonly { key: keyof FixtureState; label: string; options: readon
   { key: 'set', label: 'Set', options: [['plain', 'Nothing kept'], ['kept', 'One kept'], ['partial', 'Kept, one failed']] },
   { key: 'review', label: 'Review', options: [['some', 'Served'], ['closed', 'Not served']] },
   // FO-1: the capabilities payload, the run index's scale and the universe resolver.
-  { key: 'capabilities', label: 'Capabilities', options: [['v1', 'As served'], ['rich', 'Layout example'], ['absent', 'Not served']] },
+  { key: 'capabilities', label: 'Capabilities', options: [['v1', 'As served'], ['rich', 'Layout example'], ['absent', 'Not served'], ['fail', 'Fails']] },
   { key: 'scale', label: 'Runs index', options: [['normal', 'This account'], ['heavy', '486 runs']] },
-  { key: 'universes', label: 'Stock rules', options: [['today', 'As today'], ['wired', 'Resolver on']] },
+  { key: 'universes', label: 'Stock rules', options: [['served', 'As served'], ['needs-data', 'Data missing'], ['not-open', 'No resolver']] },
+  // FO-5: the run index's states (404 until finance-backend#199 is installed).
+  { key: 'runIndex', label: 'Runs list', options: [['served', 'Served'], ['absent', 'Not installed'], ['fail', 'Fails'], ['timeout', 'Times out'], ['unauthorized', 'Signed out']] },
   { key: 'panels', label: 'Panels', options: [['some', 'Some'], ['many', 'Many'], ['long', 'Long names'], ['none', 'None'], ['empty-library', 'No models'], ['fail', 'Fails'], ['tabs-fail', 'Blocks fail'], ['few-days', 'Few days']] },
 ]
 

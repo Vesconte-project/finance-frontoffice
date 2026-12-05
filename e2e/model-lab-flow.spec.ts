@@ -31,8 +31,8 @@ async function preview(page: Page, state: string, depth?: string) {
 test('the home lists theses and opens one; the detail switch on its latest run adds figures', async ({ page }) => {
   await page.goto('/lab')
   await expect(page.getByRole('heading', { name: 'Your theses', level: 1 })).toBeVisible()
-  // A thesis from the list, not an alert that links to one.
-  await page.getByRole('region', { name: 'Theses', exact: true }).locator('a[href^="/lab/theses/"]').first().click()
+  // A thesis from the list, not an alert that links to one; by name, since the list is grouped by job.
+  await page.getByRole('region', { name: 'Theses', exact: true }).getByRole('link', { name: /Quiet, low-volatility/ }).first().click()
   const latest = page.getByRole('region', { name: 'Latest run' })
   await expect(latest).toBeVisible()
   await expect(page.getByText('Not a forecast', { exact: false }).first()).toBeVisible()
@@ -49,7 +49,8 @@ test('the home lists theses and opens one; the detail switch on its latest run a
 })
 
 test('a first test goes from the composer to the run and on to its results and its thesis', async ({ page }) => {
-  await page.goto('/lab/new')
+  // The composer is a stepper (FO-3): the stocks are chosen on their own step.
+  await page.goto('/lab/new?step=stocks')
 
   const run = page.getByRole('button', { name: /^Start run/ })
   await expect(run).toBeDisabled()
@@ -76,9 +77,12 @@ test('a first test goes from the composer to the run and on to its results and i
 
 test('a failed run says what happened and that the cost came back', async ({ page }) => {
   await preview(page, 'run=fail')
-  await page.goto('/lab/new')
-  await page.getByRole('button', { name: 'my stocks', exact: true }).click()
-  await page.getByRole('button', { name: /US stocks/ }).click()
+  await page.goto('/lab/new?step=stocks')
+  const search = page.getByLabel('Add a stock')
+  for (const symbol of ['AAPL', 'MSFT']) {
+    await search.fill(symbol)
+    await page.getByRole('list', { name: 'Suggestions' }).getByRole('button').first().click()
+  }
   const run = page.getByRole('button', { name: /^Start run/ })
   await expect(run).toBeEnabled({ timeout: 10_000 })
   await run.click()
@@ -222,7 +226,7 @@ test('admin tools are closed to customers; admins review read-only, with no way 
   await expect(page.getByRole('button', { name: 'Share with admins' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Select as candidate' })).toHaveCount(0)
   const nav = page.getByRole('navigation', { name: 'Model Lab' })
-  await expect(nav.getByRole('link')).toHaveText(['Lab home', 'New thesis', 'Models', 'Review'])
+  await expect(nav.getByRole('link')).toHaveText(['Lab home', 'Runs', 'New thesis', 'Feature Lab', 'Models', 'Review'])
 
   await page.goto('/lab/review')
   await expect(page.getByRole('heading', { name: 'Review', level: 1 })).toBeVisible()

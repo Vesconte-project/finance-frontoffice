@@ -60,8 +60,12 @@ export const labHref = {
     `${LAB_BASE}/new${q({ thesis: thesisId, edit: params.edit ? '1' : null, reuse: params.reuse })}`,
   /** Every run, one job at a time (FO-5 fills it). */
   runs: (): string => `${LAB_BASE}/runs`,
-  /** The Feature Lab: the catalogue, a feature's dossier, sets (FO-8 fills it). */
+  /** The Feature Lab: the catalogue, a feature's dossier, sets (FO-8). */
   features: (): string => `${LAB_BASE}/features`,
+  /** One feature's dossier, by its served column name (FO-8). */
+  feature: (id: string): string => `${LAB_BASE}/features/${encodeURIComponent(id)}`,
+  /** The sets the composer offers today (FO-8). */
+  featureSets: (): string => `${LAB_BASE}/features/sets`,
   thesis: (id: string, anchor?: 'runs' | 'notes' | 'schedule'): string => `${LAB_BASE}/theses/${id}${anchor ? `#${anchor}` : ''}`,
   /** One run: its progress while it runs, its results once it has them. */
   run: (id: string): string => `${LAB_BASE}/runs/${id}`,
@@ -121,15 +125,16 @@ export type LabPlace = 'home' | 'runs' | 'newThesis' | 'features' | 'models' | '
 
 /**
  * Which Lab places have a built surface. The nav lists built places only (FV-29: every
- * choice leads somewhere, no dead ends). `/lab/runs` and `/lab/features` stay reachable by
- * URL and say "Not yet"; the unit that builds each surface flips its flag here (FO-5 runs,
- * FO-8 features). Review is further gated by `ADMIN_REVIEW_SERVED` and the admin role.
+ * choice leads somewhere, no dead ends); the unit that builds each surface flips its flag
+ * here. Runs (FO-5) is built: one job's runs from the run index, and while the platform
+ * answers 404 for that index the page says "Not yet" with its state. The Feature
+ * Lab (FO-8) is built: Catalogue, Dossier and Sets, read-only, from the capabilities payload. Review is further gated by `ADMIN_REVIEW_SERVED` and the admin role.
  */
 export const PLACE_BUILT: Readonly<Record<LabPlace, boolean>> = {
   home: true,
-  runs: false,
+  runs: true,
   newThesis: true,
-  features: false,
+  features: true,
   models: true,
   review: true,
 }

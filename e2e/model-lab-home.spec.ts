@@ -25,8 +25,8 @@ test.beforeEach(async ({ page }) => {
 test.describe('the Lab frame', () => {
   test('no Lab bar: one quiet line of places; the title row holds the allowance and New thesis', async ({ page }) => {
     await page.goto('/lab')
-    // The built places of the round-3 HomeMap (Runs and Feature Lab join when built); New thesis is the title action here; no Alerts item (a site place) (FV-29).
-    await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Lab home', 'Models'])
+    // The built places of the round-3 HomeMap (Runs, Feature Lab); New thesis is the title action here; no Alerts item (a site place) (FV-29).
+    await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Lab home', 'Runs', 'Feature Lab', 'Models'])
     const title = page.locator('[data-lab-home-title]')
     await expect(title.getByRole('heading', { name: 'Your theses', level: 1 })).toBeVisible()
     await expect(title.locator('[data-allowance="meter"]').getByRole('img', { name: /^Allowance: [\d.]+ of 100 coins left, renews [A-Z][a-z]{2} \d{1,2}/ })).toBeVisible()
@@ -90,56 +90,68 @@ test.describe('the Lab frame', () => {
     await page.goto('/lab')
     await expect(page.locator('[data-allowance="meter"]:visible').getByRole('img', { name: /^Budget: / })).toBeVisible()
     // ADMIN_REVIEW_SERVED since F5.1: Review joins the places for an admin.
-    await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Lab home', 'Models', 'Review'])
+    await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Lab home', 'Runs', 'Feature Lab', 'Models', 'Review'])
   })
 })
 
 test.describe('the home', () => {
-  test('answers each thesis with marks: path, return after costs, freshness; checks once as not built', async ({ page }) => {
+  test('groups theses by job, each with its mark, its latest run and its kept count', async ({ page }) => {
     await page.goto('/lab')
     await expect(page.getByRole('heading', { name: 'Your theses', level: 1 })).toBeVisible()
+    await expect(page.locator('[data-home-stats]')).toHaveText(/^\d+ theses? · \d+ kept$/)
     const list = page.getByRole('region', { name: 'Theses', exact: true })
-    const first = list.locator('a[href^="/lab/theses/"]').first()
-    await expect(first.getByRole('img', { name: /checks hold/ })).toHaveCount(0)
-    await expect(page.getByRole('region', { name: 'All your theses' }).locator('[data-missing-value][data-reason="Not built yet"]')).toHaveCount(1)
-    await expect(first.getByRole('img', { name: 'Path after costs against the benchmark' })).toBeVisible()
-    await expect(first).toContainText(/[+−]\d+\.\d%\s*vs [+−]\d+\.\d%/)
-    await expect(first.locator('time')).toHaveText(/^[A-Z][a-z]{2} \d{1,2}$/)
-    // No lede under the title; one shared footnote at the foot.
+    // One group per job, in the catalogue's order; a thesis whose sentence derives no job comes last.
+    await expect(list.locator('[data-job-group]').first()).toHaveAttribute('data-job-group', 'beat')
+    await expect(list.getByRole('heading', { name: 'Beat a benchmark', level: 2 })).toBeVisible()
+    await expect(list.locator('[data-job-group]').last()).toHaveAttribute('data-job-group', 'none')
+    const beat = list.locator('[data-job-group="beat"]')
+    await expect(beat.getByRole('link', { name: 'Runs of Beat a benchmark' })).toHaveAttribute('href', '/lab/runs?job=beat')
+    const row = list.locator('a[href^="/lab/theses/"]').filter({ hasText: 'Cheap, profitable' }).first()
+    await expect(row.locator('[data-family]')).toHaveAttribute('data-family', 'value')
+    await expect(row.locator('[data-latest-run] time')).toHaveText(/^[A-Z][a-z]{2} \d{1,2}$/)
+    await expect(row.locator('[data-latest-run]')).toContainText(/[+−]\d+\.\d%\s*vs [+−]\d+\.\d%/)
+    await expect(row.locator('[data-kept]')).toHaveText('Kept')
+    // No check counts, no lede; one shared footnote at the foot.
+    expect(await list.innerText()).not.toMatch(/checks hold|\d+ ?\/ ?5\b/)
     await expect(page.locator('[data-past-data-note]')).toHaveText('Past data only. Not a forecast, not advice.')
   })
 
-  test('filtered to nothing offers Clear filters with focus back on the search', async ({ page }) => {
-    await preview(page, 'account=many')
+  test('the kept models are counted and split by job; the recent runs are one job, with links to the others', async ({ page }) => {
     await page.goto('/lab')
-    const rows = page.getByRole('region', { name: 'Theses', exact: true }).locator('a[href^="/lab/theses/"]')
-    // The fixture world is shared by the run: a composer test may have added a thesis.
-    const all = await rows.count()
-    expect(all).toBeGreaterThanOrEqual(12)
-    await page.getByLabel('Search theses').fill('nothing like this')
-    const empty = page.locator('[data-prompt-panel][data-status="empty"]')
-    await expect(empty.getByRole('heading', { name: 'No theses match', level: 3 })).toBeVisible()
-    await empty.getByRole('button', { name: 'Clear filters' }).click()
-    await expect(page.getByLabel('Search theses')).toBeFocused()
-    await expect(rows).toHaveCount(all)
+    const kept = page.getByRole('region', { name: 'Kept models' })
+    await expect(kept.locator('[data-kept-count]')).toHaveText('3')
+    await expect(kept.getByRole('heading', { level: 3 })).toHaveText(['Beat a benchmark', 'Go up'])
+    await expect(kept.getByRole('link', { name: 'Models', exact: true })).toHaveAttribute('href', '/lab/models')
+    const recent = page.getByRole('region', { name: 'Recent runs' })
+    await expect(recent.getByRole('heading', { level: 3 })).toHaveCount(1)
+    await expect(recent.locator('[data-runs-link]')).toHaveAttribute('href', /^\/lab\/runs\?job=[a-z_]+$/)
+    await expect(recent.locator('[data-runs-link]')).toHaveText(/^Runs · \d+$/)
+    // Never a list of every run.
+    await expect(page.getByRole('link', { name: /^All runs/ })).toHaveCount(0)
   })
 
-  test('many theses: drafts are not tested, a missing value is the dashed mark with its reason', async ({ page }) => {
+  test('before the run index is installed, recent runs say so with their tag; a failed read says so in its place', async ({ page }) => {
+    await preview(page, 'runIndex=absent')
+    await page.goto('/lab')
+    const recent = page.getByRole('region', { name: 'Recent runs' })
+    // The tag's word and its reason share one element (the reason is for screen readers).
+    await expect(recent).toHaveAttribute('data-recent-runs', 'not-open')
+    await expect(recent.getByText(/^Not yet\b/).first()).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Theses', exact: true })).toBeVisible()
+    await preview(page, 'runIndex=fail')
+    await page.reload()
+    await expect(page.getByRole('region', { name: 'Recent runs' }).locator('[data-prompt-panel][data-status="error"]')).toBeVisible()
+  })
+
+  test('many theses: a job group shows three and opens the rest; drafts are not tested', async ({ page }) => {
     await preview(page, 'account=many')
     await page.goto('/lab')
     const list = page.getByRole('region', { name: 'Theses', exact: true })
+    const beat = list.locator('[data-job-group="beat"]')
+    await expect(beat.locator('a[href^="/lab/theses/"]:visible')).toHaveCount(3)
+    await beat.getByText(/^Show \d+ more$/).click()
+    expect(await beat.locator('a[href^="/lab/theses/"]:visible').count()).toBeGreaterThan(3)
     await expect(list.locator('[data-missing-value][data-reason="Not tested"]')).toHaveCount(2)
-    // Two summaries lack returns or a path, and a thesis whose latest run is a set has no figures to show.
-    await expect(list.locator('[data-missing-value][data-reason="Not calculated"]')).toHaveCount(4)
-    await expect(list.locator('[data-missing-value][data-reason="Not known"]')).toHaveCount(1)
-    await page.getByRole('radio', { name: 'Return' }).click()
-    const returns = await list.locator('a[href^="/lab/theses/"] [data-return]').allTextContents()
-    const values = returns.map((r) => Number(r.replace('−', '-').replace(/[^\d.+-]/g, '')))
-    expect(values.length).toBeGreaterThan(5)
-    expect([...values].sort((a, b) => b - a)).toEqual(values)
-    const status = page.getByRole('group', { name: 'Status' })
-    await status.getByRole('button', { name: /Drafts/ }).click()
-    await expect(list.locator('a[href^="/lab/theses/"]')).toHaveCount(2)
   })
 
   test('unread alerts are one link into the site inbox, never a second list; a failed inbox says so in its place', async ({ page }) => {
@@ -161,14 +173,31 @@ test.describe('the home', () => {
     await expect(page.getByRole('heading', { name: 'Alerts didn’t load' })).toHaveCount(0)
   })
 
-  test('first use draws the example as a row and offers the ideas', async ({ page }) => {
+  test('first use draws the example as a row, offers the ideas and the jobs a run can do', async ({ page }) => {
     await preview(page, 'account=empty')
     await page.goto('/lab')
     const example = page.getByRole('region', { name: 'A thesis and its run' })
     await expect(example.getByText('Example', { exact: true })).toBeVisible()
-    await expect(example.getByRole('list', { name: 'The five checks' })).toHaveCount(0)
     await expect(page.getByRole('region', { name: 'Start from an idea' }).getByRole('link')).toHaveCount(4)
+    const jobs = page.getByRole('region', { name: 'Start by job' })
+    await expect(jobs.locator('[data-job="beat"]')).toContainText('Available')
+    // A job the platform serves as not built yet carries its tag (its reason is for screen readers).
+    await expect(jobs.locator('[data-job="size"]').getByText(/^Not yet\b/).first()).toBeVisible()
     await expect(page.getByRole('link', { name: 'Compare' })).toHaveCount(0)
+  })
+
+  test('at 390 px: one column, theses then recent runs then kept models, inside one screen plus a fold', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/lab')
+    const y = async (name: string, exact = false) => (await page.getByRole('region', { name, exact }).boundingBox())!.y
+    const theses = await y('Theses', true)
+    const recent = await y('Recent runs')
+    const kept = await y('Kept models')
+    expect(theses).toBeLessThan(recent)
+    expect(recent).toBeLessThan(kept)
+    expect(await overflow(page)).toBeLessThanOrEqual(0)
+    const main = await page.locator('[data-past-data-note]').boundingBox()
+    expect(main!.y).toBeLessThanOrEqual(1700)
   })
 })
 

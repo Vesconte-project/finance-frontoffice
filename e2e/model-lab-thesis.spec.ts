@@ -42,7 +42,7 @@ test('a thesis is one page: no tab row, a path, one primary action, its blocks i
   await openThesis(page, /Quiet, low-volatility/)
   // No tab row of its own; the Lab's places row lists its built places; the thesis has a path (FV-29).
   await expect(page.getByRole('navigation', { name: 'Thesis sections' })).toHaveCount(0)
-  await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Lab home', 'New thesis', 'Models'])
+  await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Lab home', 'Runs', 'New thesis', 'Feature Lab', 'Models'])
   // Test again is the one primary action; New thesis is a place in the Lab's line, not an action here.
   await expect(page.getByRole('link', { name: 'New thesis' })).toHaveCount(1)
   await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link', { name: 'New thesis' })).toHaveCount(1)
@@ -59,6 +59,26 @@ test('a thesis is one page: no tab row, a path, one primary action, its blocks i
   // The schedule block stays out while the platform serves no schedule; "Watching" is gone.
   await expect(page.getByRole('heading', { name: 'Schedule and triggers' })).toHaveCount(0)
   await expect(page.getByText('Watching', { exact: true })).toHaveCount(0)
+})
+
+test('a thesis is the group page of its job: its job and mark, its runs from the run index with their numbers', async ({ page }) => {
+  await preview(page, 'thesis=full')
+  await openThesis(page, /Recent strong performers/)
+  await expect(page.locator('[data-thesis-job="beat"]')).toContainText('Beat a benchmark')
+  const runs = page.locator('[data-thesis-runs="index"]')
+  await expect(runs.getByRole('heading', { name: 'Runs', level: 2 })).toBeVisible()
+  await expect(runs.locator('[data-run-row]')).toHaveCount(2)
+  await expect(runs.getByRole('link', { name: /^Open set of 27 variants/ })).toHaveAttribute('href', /^\/lab\/runs\/[0-9a-f-]{36}$/)
+  // A set has one result per variant: its numbers are the dashed mark with that reason.
+  await expect(runs.locator('[data-missing-value][data-reason="Per variant"]').first()).toBeAttached()
+  // Two runs of the one job, compared through today's compare page.
+  for (const box of await runs.getByRole('checkbox').all()) await box.check()
+  await expect(page.locator('[data-compare-link]')).toHaveAttribute('href', /^\/lab\/compare\?runs=[0-9a-f-]{36}%2C[0-9a-f-]{36}$/)
+  // A thesis whose sentence derives no job lists its runs from the thesis, as before.
+  await openThesis(page, /Quiet, low-volatility/)
+  await expect(page.locator('[data-thesis-job="none"]')).toContainText('Job not recorded')
+  await expect(page.locator('[data-thesis-runs="index"]')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Runs', level: 2 })).toBeVisible()
 })
 
 test('latest run: a single run shows its numbers as a price return, signed contributions and a link to its run', async ({ page }) => {
@@ -219,7 +239,7 @@ test('a single run opens at the same kind of address, with its path back to the 
   await expect(page.locator('[data-run-timeline] [data-exposure]')).toHaveCount(1)
   const path = page.getByRole('navigation', { name: 'Path' })
   await expect(path.getByRole('link', { name: /Quiet, low-volatility/ })).toHaveAttribute('href', /^\/lab\/theses\//)
-  await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Lab home', 'New thesis', 'Models'])
+  await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Lab home', 'Runs', 'New thesis', 'Feature Lab', 'Models'])
   // Depth changes every block, so the one switch heads the page, without Full for a reader.
   const detail = page.getByRole('radiogroup', { name: 'Detail' })
   await expect(detail).toHaveCount(1)
@@ -239,7 +259,7 @@ test('an admin has one detail switch on a thesis; Full opens How it was calculat
   await expect(lineage).toBeVisible()
   await expect(lineage.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
   // The Lab's places, with Review for an admin (F5.1).
-  await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Lab home', 'New thesis', 'Models', 'Review'])
+  await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Lab home', 'Runs', 'New thesis', 'Feature Lab', 'Models', 'Review'])
   await page.getByRole('region', { name: 'Latest run' }).getByRole('link', { name: 'Open run' }).click()
   await expect(page.getByRole('radiogroup', { name: 'Detail' }).getByRole('radio', { name: 'Full' })).toBeChecked()
 })
@@ -272,9 +292,12 @@ test('at 320 px an admin\'s detail switch stays inside its block', async ({ page
 
 async function startRun(page: Page) {
   test.setTimeout(120_000)
-  await page.goto('/lab/new')
-  await page.getByRole('button', { name: 'my stocks', exact: true }).click()
-  await page.getByRole('button', { name: /US stocks/ }).click()
+  await page.goto('/lab/new?step=stocks')
+  const search = page.getByLabel('Add a stock')
+  for (const symbol of ['AAPL', 'MSFT']) {
+    await search.fill(symbol)
+    await page.getByRole('list', { name: 'Suggestions' }).getByRole('button').first().click()
+  }
   const run = page.getByRole('button', { name: /^Start run/ })
   await expect(run).toBeEnabled({ timeout: 45_000 })
   await run.click()
