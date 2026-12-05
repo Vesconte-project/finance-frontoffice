@@ -35,11 +35,12 @@ async function cookies(page: Page, state: string, depth = 'guided') {
 
 async function open(page: Page, path: string, state: string, depth = 'guided') {
   await cookies(page, state, depth)
-  await page.goto(path)
-  await expect(page.locator('[data-run-block="sure"]')).toBeVisible()
+  // The hold-out sits on the run report's Checks tab (FO-4).
+  await page.goto(`${path}${path.includes('?') ? '&' : '?'}tab=checks`)
+  await expect(page.locator('[data-result-block="honesty.hold_out"]')).toBeVisible()
 }
 
-const part = (page: Page) => page.locator('[data-run-block="sure"] [data-part="Hold-out"]')
+const part = (page: Page) => page.locator('[data-result-block="honesty.hold_out"] [data-part="Hold-out"]')
 
 test('kept, not opened: the reserved stretch is hatched and the kept variant may open it', async ({ page }) => {
   await open(page, QUIET, 'role=investor;holdout=kept')
@@ -132,8 +133,8 @@ test('contact sheet: the hold-out, sealed and opened, light and dark', async ({ 
     for (const [name, path, state] of [['sealed', QUIET, 'role=investor;detail=v2;holdout=kept'], ['seen', QUIET, 'role=investor;detail=v2;holdout=seen'], ['opened', WINNERS, 'role=investor;detail=v2;holdout=kept']] as const) {
       await open(page, path, state)
       await page.evaluate(() => document.fonts.ready)
-      await page.addStyleTag({ content: 'body > * .fixed:not([data-run-block] *), header.sticky, [data-site-header] { opacity: 0 !important; }' })
-      await page.locator('[data-run-block="sure"]').screenshot({ path: join(out, `sure-${name}-${scheme}.png`) })
+      await page.addStyleTag({ content: 'body > * .fixed:not([data-result-block] *), header.sticky, [data-site-header] { opacity: 0 !important; }' })
+      await page.locator('[data-result-block="honesty.hold_out"]').screenshot({ path: join(out, `holdout-${name}-${scheme}.png`) })
       if (name === 'sealed') {
         await part(page).locator('[data-open-holdout]').click()
         await page.locator('[data-holdout-confirm]').waitFor()

@@ -2,6 +2,7 @@ import { AUDIT_METRICS, AUDIT_STATUSES, AUDIT_TESTS, CHECK_SCALES, CLAIM_CHECKS,
 import { MISSING_REASON } from '../missing-value'
 import { readJob } from './jobs'
 import { readResultBlocks } from './result-blocks'
+import { withRunContext } from './run-context'
 
 /**
  * Test results: the check made where they enter the frontoffice, the words for
@@ -420,7 +421,7 @@ export function parseVariantDetail(value: unknown): VariantDetail {
   orNull(value.signalActions, (v) => listOf(v, action))
   checkPrediction(value.prediction)
   checkReasons(value.unavailable)
-  return withBlocks(withPhase4({ ...value, job: readJob(value.job) })) as unknown as VariantDetail
+  return withBlocks(withRunContext(withPhase4({ ...value, job: readJob(value.job) }))) as unknown as VariantDetail
 }
 
 /** The report's block list, read alone: absent stays absent; a list that is not one, or a block that does not fit, is `detail_part_unreadable`. */
@@ -790,6 +791,12 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   benchmark_series_unavailable: { word: MISSING_REASON.notReported, detail: 'No benchmark line for this run.' },
   daily_gross_unavailable: { word: MISSING_REASON.notRecorded, detail: 'Returns before costs were not kept.' },
   daily_costs_unavailable: { word: MISSING_REASON.notRecorded, detail: 'Daily costs were not kept.' },
+  // FO-4: why a run context block is absent (finance-backend regimes, seed variance, benchmarks).
+  no_market_context: { word: MISSING_REASON.notCalculated, detail: 'This run had no market condition to label.' },
+  model_has_no_seed: { word: MISSING_REASON.notCalculated, detail: 'This model has no seed to change.' },
+  seed_variance_off: { word: MISSING_REASON.notTested, detail: 'Other seeds were not asked for.' },
+  benchmark_is_hypothesis: { word: MISSING_REASON.notCalculated, detail: 'The benchmark is part of the question here.' },
+  not_in_run: { word: MISSING_REASON.notRecorded, detail: 'Other benchmarks were not priced for this run.' },
   // Read from the thesis's evidence, which covers its latest run only.
   // The variant detail read failed: nothing is known about what the run stored.
   detail_unread: { word: MISSING_REASON.notKnown, detail: 'This part of the run did not load.' },

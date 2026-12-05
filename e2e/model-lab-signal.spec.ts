@@ -168,17 +168,23 @@ test('full (admin): every step with its rows, how it was measured, and no engine
   await expect(receipt.getByText('Backtest engine')).toHaveCount(0)
 })
 
-test('a strategy run keeps every part: no signal parts and no "does not apply" line', async ({ page }) => {
-  await open(page, 'advanced', STRATEGY, 'role=investor;detail=audit')
-  await expect(page.locator('[data-does-not-apply], [data-staircases], [data-ic-horizons]')).toHaveCount(0)
-  await expect(page.locator('[data-run-block="outcome"] [data-headline]')).toHaveCount(1)
-  await expect(page.locator('[data-run-block="why"] [data-not-built]')).toContainText('score by horizon')
+test('a strategy run opens the run report: no signal parts and no "does not apply" line', async ({ page }) => {
+  const report = async (query: string) => {
+    await page.goto(`${STRATEGY}${query}`)
+    await expect(page.locator('[data-run-report]')).toBeVisible()
+    await expect(page.locator('[data-does-not-apply], [data-staircases], [data-ic-horizons], [data-signal-data-facts]')).toHaveCount(0)
+  }
+  await open(page, 'advanced', SIGNAL, 'role=investor;detail=audit')
+  await report('')
+  await expect(page.locator('[data-run-block]')).toHaveCount(0)
+  await expect(page.locator('[data-result-block="outcome.headline"] [data-headline]')).toHaveCount(1)
   // A served day count is printed after the range, with no mark.
-  const period = page.locator('[data-run-block="claim"] [data-period-used]')
+  await report('?tab=checks')
+  const period = page.locator('[data-result-block="honesty.envelope"] [data-period-used]')
   await expect(period).toContainText(/\d days/)
   await expect(period.locator('[data-period-days-missing]')).toHaveCount(0)
-  await expect(page.locator('[data-signal-data-facts]')).toHaveCount(0)
-  await expect(page.locator('[data-run-block="data"] [data-part="When each input was known"]')).toHaveCount(1)
+  await report('?block=data.timing')
+  await expect(page.locator('[data-result-block="data.timing"] [data-part="When each input was known"]')).toHaveCount(1)
 })
 
 test('at 390 and 320 px the signal blocks stay inside the page, and a step’s mark opens its reason by keyboard', async ({ page }) => {

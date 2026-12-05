@@ -67,6 +67,8 @@ type Props = Readonly<{
   depth: Depth
   /** The hold-out surfaces (B3.1), on where the platform offers them (`holdOutShown`). */
   holdOut?: Readonly<{ kept: boolean }> | null
+  /** Where the survivorship limit's "See stocks used" leads: the claim block here, the Checks tab in the report. */
+  namedLimitHref?: string
 }>
 
 const pct = (x: number | null | undefined) => (x === null || x === undefined ? null : `${signed(x)}%`)
@@ -90,7 +92,7 @@ function Block({ id, n, title, children, aside }: { id: string; n: number; title
 }
 
 /** A chart or table with its name; `absent` puts the dashed mark and its reason in the chart's place. */
-function Part({ name, absent, children, note }: { name: React.ReactNode; absent?: string | null; children?: React.ReactNode; note?: React.ReactNode }) {
+export function Part({ name, absent, children, note }: { name: React.ReactNode; absent?: string | null; children?: React.ReactNode; note?: React.ReactNode }) {
   const subject = typeof name === 'string' ? name : undefined
   return (
     <div className="min-w-0 space-y-2" data-part={subject} data-absent={absent ? reasonWord(absent) : undefined}>
@@ -107,7 +109,7 @@ function Part({ name, absent, children, note }: { name: React.ReactNode; absent?
 }
 
 /** Parts of the frame no engine builds yet: one quiet line per block, not a mark per part (one mark is for one run's value). */
-function NotBuilt({ names }: { names: readonly string[] }) {
+export function NotBuilt({ names }: { names: readonly string[] }) {
   return (
     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-content-muted" data-not-built="">
       <MissingValue variant="label" reason={reasonWord('not_built')} subject={names.join(', ')} />
@@ -116,7 +118,7 @@ function NotBuilt({ names }: { names: readonly string[] }) {
   )
 }
 
-function Stat({ label, value, reason, lead = false, whisker }: { label: React.ReactNode; value: string | null; reason?: string; lead?: boolean; whisker?: React.ReactNode }) {
+export function Stat({ label, value, reason, lead = false, whisker }: { label: React.ReactNode; value: string | null; reason?: string; lead?: boolean; whisker?: React.ReactNode }) {
   return (
     <div className="min-w-0">
       <dt className="text-caption text-content-muted">{label}</dt>
@@ -128,7 +130,7 @@ function Stat({ label, value, reason, lead = false, whisker }: { label: React.Re
   )
 }
 
-function Fact({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
+export function Fact({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="min-w-0 space-y-1">
       <dt className="text-caption text-content-muted">{label}</dt>
@@ -155,7 +157,7 @@ function setting(values: Variant['values'], id: string): string | null {
   }
 }
 
-export default function RunBlocks({ results, variant: v, detail, evidence, ledger, depth, holdOut = null }: Props) {
+export function runParts({ results, variant: v, detail, evidence, ledger, depth, holdOut = null, namedLimitHref = '#claim' }: Props) {
   const d = detail.ok && detail.data.status === 'completed' ? detail.data : null
   const why = (key: string): string | null => (detail.ok ? (d ? d.unavailable[key] ?? null : 'test_purged') : 'detail_unread')
   const ev = evidence?.performance ?? null
@@ -253,358 +255,534 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
   const sigBasis = priceBasisWords(sig?.method)
   const sigHorizons = sig ? (sig.staircase ?? sig.horizons ?? []).map((h) => h.horizonDays) : []
 
+  const parts = {
+    claimFacts: (
+      <dl className="flex flex-wrap gap-x-8 gap-y-4" data-claim-strip="">
+        {env ? (
+          <Fact label="Period asked">
+            {askedRange ? <span className="font-mono text-[13px]" data-period-asked="">{askedRange}</span> : <MissingValue variant="label" reason={reasonWord(envWhy('requestedPeriod.start'))} detail={reasonText(envWhy('requestedPeriod.start'))} subject="Period asked" />}
+          </Fact>
+        ) : null}
+        <Fact label="Period used">
+          {usedRange ? (
+            <span className="inline-flex flex-wrap items-center gap-x-2 font-mono text-[13px]" data-period-used="">
+              {usedRange}
+              {used?.tradingDays ? (
+                <span className="text-content-muted">{used.tradingDays.toLocaleString('en-US')} days</span>
+              ) : (
+                // FV-19: a missing day count is the mark with its reason, never a blank.
+                <span className="inline-flex flex-wrap items-center gap-x-1.5 font-sans" data-period-days-missing="">
+                  <MissingValue variant="label" reason={reasonWord(tradingDaysWhy)} subject="Days in the period used" />
+                  {reasonText(tradingDaysWhy).startsWith(reasonWord(tradingDaysWhy)) ? null : <span className="text-caption text-content-muted">{reasonText(tradingDaysWhy)}</span>}
+                </span>
+              )}
+              {differs ? (
+                <a href={`#${guardAnchor('period_used_vs_asked')}`} className="inline-flex items-center gap-1 font-sans text-caption text-content-primary underline decoration-dotted underline-offset-2" data-period-differs="">
+                  <span aria-hidden="true" className="inline-block h-2 w-2 rotate-45 border-[1.5px] border-[var(--text)]" />
+                  Not as asked
+                </a>
+              ) : null}
+            </span>
+          ) : <MissingValue variant="label" reason={reasonWord(v.unavailable.dates ?? 'not_recorded')} subject="Period used" />}
+        </Fact>
+        {signal ? null : (
+          <Fact label="Compared with">
+            <span className="font-mono text-[13px]">
+              {a?.benchmarkType === 'cash' ? 'Cash' : (a?.benchmarkSymbol ?? v.benchmarkSymbol) ?? <MissingValue variant="label" reason={reasonWord(v.unavailable.benchmarkSeries)} subject="Benchmark" />}
+              {a?.benchmarkType && a.benchmarkType !== 'cash' ? <span className="font-sans text-content-muted"> · {a.benchmarkType === 'total_return' ? 'total return' : 'price'}</span> : null}
+            </span>
+          </Fact>
+        )}
+        <Fact label={<Term term={basis === 'total_return' ? 'Total return' : 'Price return'}>Return measured</Term>}>
+          {basisLabel(basis)}
+          {/* A signal test's price basis, from its served facts only (decision 7 of ENG-339). */}
+          {signal && sigBasis ? <span className="text-content-muted" data-price-basis=""> · {sigBasis}</span> : null}
+        </Fact>
+        {noPositions ? null : <Fact label="Costs + slippage">
+          {a?.costsEnabled === false ? (
+            <span className="font-mono text-[13px]">Off</span>
+          ) : (
+            <span className="inline-flex items-center gap-1 font-mono text-[13px]">
+              {costBps ?? <MissingValue reason={reasonWord(env ? envWhy('assumptions.transactionCostBps') : 'not_recorded')} subject="Costs" />} + {slipBps ?? <MissingValue reason={reasonWord(env ? envWhy('assumptions.slippageBps') : 'not_recorded')} subject="Slippage" />} bps
+            </span>
+          )}
+        </Fact>}
+        {noPositions ? null : <Fact label="Trades at">{tradesAt ?? <MissingValue variant="label" reason={reasonWord(env ? envWhy('assumptions.executionMode') : 'not_recorded')} subject="Trades at" />}</Fact>}
+        {env && !noPositions ? (
+          <Fact label="Idle cash">
+            {a?.cashRate === 0 ? 'Earns nothing' : a?.cashRate != null ? <span className="font-mono text-[13px]">{a.cashRate}</span> : <MissingValue variant="label" reason={reasonWord(envWhy('assumptions.cashRate'))} detail={reasonText(envWhy('assumptions.cashRate'))} subject="Idle cash" />}
+          </Fact>
+        ) : null}
+        {signal ? (
+          <Fact label="Horizons">
+            {sigHorizons.length ? <span className="font-mono text-[13px]" data-signal-horizons="">{sigHorizons.map(horizonWords).join(' · ')}</span> : <MissingValue variant="label" reason={reasonWord(sigWhy('horizons'))} detail={reasonText(sigWhy('horizons'))} subject="Horizons" />}
+          </Fact>
+        ) : (
+          <Fact label="Horizon">{horizon ?? <MissingValue variant="label" reason={MISSING_REASON.notRecorded} subject="Horizon" />}</Fact>
+        )}
+        <Fact label={<Term term="Prices up to">Prices up to</Term>}>{cutoff ? <span className="font-mono text-[13px]">{cutoff}</span> : <MissingValue variant="label" reason={reasonWord(cutoffWhy)} detail={reasonText(cutoffWhy)} subject="Prices up to" />}</Fact>
+        <Fact label="Stocks used">
+          {evidence?.coverage ? (
+            <span className="font-mono text-[13px]">
+              {evidence.coverage.used} of {evidence.coverage.total}
+              {evidence.coverage.left.length ? <span className="text-content-muted"> · left out {evidence.coverage.left.join(', ')}</span> : null}
+            </span>
+          ) : used?.entities ? (
+            <span className="font-mono text-[13px]">{used.entities}</span>
+          ) : <MissingValue variant="label" reason={reasonWord(env ? envWhy('effectivePeriod.entities') : 'latest_run_only')} detail={reasonText(env ? envWhy('effectivePeriod.entities') : 'latest_run_only')} subject="Stocks used" />}
+        </Fact>
+      </dl>
+    ),
+    notExercised: skipped.length ? <NotExercised layer={skipped.join(' ')} words={notExercisedWords(sig, skipped)} /> : null,
+    checkStrip: (
+      <div className="space-y-2 border-t border-[var(--line)] pt-4" data-run-checks="">
+        <CheckStrip guards={guards} reason={guardsWhy} families={families} familiesReason={familiesWhy} />
+        {guards ? <CheckKey /> : null}
+      </div>
+    ),
+    claimGuards: rowsIn('claim'),
+    findings: d && d.findings.length ? (
+      <ul className="flex flex-wrap gap-x-6 gap-y-2 border-t border-[var(--line)] pt-4 text-caption" data-findings="">
+        {d.findings.map((f) => (
+          <li key={f.code} className="inline-flex items-center gap-2">
+            <span aria-hidden="true" className="inline-block h-2.5 w-2.5 rotate-45 border-[1.5px] border-[var(--text)]" />
+            <span className="text-content-muted">{FINDING_WORDS[f.code]}</span>
+            <span className="font-mono tabular-nums text-content-primary">{f.count.toLocaleString('en-US')}{f.of !== null ? ` of ${f.of.toLocaleString('en-US')}` : ''}</span>
+          </li>
+        ))}
+      </ul>
+    ) : null,
+    envelopeFacts: deeper(depth) && env ? (
+      <dl className="flex flex-wrap gap-x-8 gap-y-4" data-run-envelope="">
+        <Fact label="Kind">{env.kind === 'signal_test' ? 'Signal test' : 'Strategy backtest'}{env.panelShape ? <span className="text-content-muted"> · {env.panelShape === 'basket' ? 'basket' : 'one stock, timed'}</span> : null}</Fact>
+        <Fact label="Steps"><span className="font-mono text-[13px]">{env.layers.join(' · ')}</span></Fact>
+      </dl>
+    ) : null,
+    settings: deeper(depth) && Object.keys(v.values).length ? (
+      <Part name="Every setting">
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4" data-settings="">
+          {Object.keys(v.values).sort().map((id) => (
+            <div key={id} className="min-w-0">
+              <dt className="truncate text-caption text-content-muted">{(() => { try { return paramById(id).label } catch { return id } })()}</dt>
+              <dd className="truncate font-mono text-caption text-content-primary">{setting(v.values, id)}</dd>
+            </div>
+          ))}
+        </dl>
+      </Part>
+    ) : null,
+    outcomeAside: failing.length ? (
+      <a href={`#${guardAnchor(failing[0].id)}`} className="inline-flex min-h-6 items-center gap-1.5 text-content-primary underline underline-offset-2" data-outcome-guards="">
+        <StateMark state="does_not_hold" />
+        {failing.length === 1 ? '1 guard does not hold' : `${failing.length} guards do not hold`}
+      </a>
+    ) : null,
+    headline: (
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:flex sm:flex-wrap sm:gap-x-10" data-headline="">
+        <Stat label={<Term term="Return after costs">Return after costs</Term>} value={pct(v.netReturn)} reason={v.unavailable.netReturn} lead whisker={<Whisker estimate={iv?.netReturn} unit="pct" subject="Return after costs" />} />
+        <Stat label={<Term term="Benchmark">{benchmark}</Term>} value={pct(benchmarkReturn)} reason={benchmarkWhy} />
+        <Stat label={<Term term="Points ahead">Points ahead</Term>} value={v.excessPoints === null ? null : signed(v.excessPoints)} reason={v.unavailable.excessPoints} whisker={<Whisker estimate={iv?.excessPoints} unit="pts" subject="Points ahead" />} />
+        <Stat label={<Term term="Worst fall">Worst fall</Term>} value={pct(worstFall)} reason={worstFallWhy} />
+        <Stat label={<Term term="Gaining days">Gaining days</Term>} value={v.hitRate === null ? null : `${Math.round(v.hitRate * 100)}%`} reason={v.unavailable.hitRate} />
+        {deeper(depth) ? (
+          <>
+            <Stat label={<Term term="Sharpe">Sharpe</Term>} value={v.sharpe === null ? null : v.sharpe.toFixed(2)} reason={v.unavailable.sharpe} whisker={<Whisker estimate={iv?.sharpe} unit="ratio" subject="Sharpe" />} />
+            <Stat label="Before costs" value={pct(v.grossReturn)} reason="not_recorded" />
+            <Stat label="Cost drag" value={v.costDragPoints === null || v.costDragPoints === undefined ? null : `${signed(-Math.abs(v.costDragPoints))} pts`} reason="not_recorded" />
+          </>
+        ) : null}
+      </dl>
+    ),
+    sample: <SampleLine intervals={iv} reason={ivWhy} />,
+    detailProblem: detailFailed ? <Problem error={detailFailed} surface="inline" /> : null,
+    timeline: lines.length && dates.length ? (
+      <RunTimeline
+        dates={dates}
+        lines={lines}
+        drawdown={series?.drawdown ?? null}
+        benchmarkDrawdown={benchLine ? { name: benchmark, series: fallFromHigh(benchLine) } : null}
+        exposure={series?.grossExposure ?? null}
+        label={`Growth after costs, before costs and of ${benchmark}, the fall below each high and the share invested${range ? `, ${range}` : ''}`}
+      />
+    ) : (
+      <Part name="Daily path" absent={v.unavailable.series ?? why('series.netEquity') ?? 'not_recorded'} />
+    ),
+    seriesAbsent: (
+      <div className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
+        {series?.grossEquity ? null : <Part name="Before costs line" absent={why('series.grossEquity') ?? 'not_recorded'} />}
+        {series?.drawdown ? null : <Part name="Below its last high" absent={why('series.drawdown') ?? 'not_recorded'} />}
+        {series?.grossExposure ? null : <Part name="Share invested" absent={why('series.grossExposure') ?? 'not_recorded'} />}
+      </div>
+    ),
+    outcomeChecks: <FamilyCheckRows checks={familyChecksIn(families, 'outcome')} pickedAfter={!!families?.claim.pickedAfterResults} />,
+    outcomeNotBuilt: <NotBuilt names={[`${benchmark} at the same share invested`]} />,
+    ledger: (
+      <dl className="flex flex-wrap gap-x-10 gap-y-4" data-ledger="">
+        <Fact label={`This ${RUN.one}`}>
+          {trial ? (
+            trial.trialIndexInThesis !== null ? (
+              // The index counts runs (tests) and never frees a number, so "of" shows only when the thesis lists that many.
+              <span className="font-mono text-[13px]" data-trial-index="">Trial {trial.trialIndexInThesis}{ledger && trial.trialIndexInThesis <= ledger.of ? ` of ${ledger.of}` : ''} on this thesis</span>
+            ) : <MissingValue variant="label" reason={reasonWord(trialWhy('ledger.trialIndexInThesis'))} detail={reasonText(trialWhy('ledger.trialIndexInThesis'))} subject="Trial on this thesis" />
+          ) : ledger ? <span className="font-mono text-[13px]">{ledger.at} of {ledger.of} on this thesis</span> : <MissingValue variant="label" reason={MISSING_REASON.notKnown} subject="Runs on this thesis" />}
+        </Fact>
+        <Fact label="Variants tried in it"><span className="font-mono text-[13px]">{trial?.setSize ?? results.variants.length}</span></Fact>
+        {trial ? (
+          <>
+            <Fact label="Variants on this thesis">
+              {trial.thesis ? (
+                <span className="font-mono text-[13px]" data-trials-thesis="">{distinctText(trial.thesis) ?? `${trial.thesis.completed} completed`}{trial.thesis.failed ? <span className="text-content-muted"> · {trial.thesis.failed} failed</span> : null}</span>
+              ) : <MissingValue variant="label" reason={reasonWord(trialWhy('ledger.thesis'))} detail={reasonText(trialWhy('ledger.thesis'))} subject="Variants on this thesis" />}
+            </Fact>
+            <Fact label="Same stocks and rule">
+              {trial.family ? (
+                <span className="font-mono text-[13px]" data-trials-family="">{distinctText(trial.family) ?? `${trial.family.completed} completed`}{trial.family.failed ? <span className="text-content-muted"> · {trial.family.failed} failed</span> : null}</span>
+              ) : <MissingValue variant="label" reason={reasonWord(trialWhy('ledger.family'))} detail={reasonText(trialWhy('ledger.family'))} subject="Same stocks and rule" />}
+            </Fact>
+          </>
+        ) : null}
+        {holdOut ? null : (
+          <Fact label="Hold-out">
+            <MissingValue variant="label" reason={results.holdOut.applied ? MISSING_REASON.notKnown : reasonWord(results.holdOut.reason)} detail={results.holdOut.applied ? null : 'No dates were kept aside.'} subject="Hold-out" />
+          </Fact>
+        )}
+      </dl>
+    ),
+    holdOut: holdOut ? (
+      <HoldOut h={results.holdOut} runId={results.id} variantId={v.id} kept={holdOut.kept} publicStart={used?.start ?? dates[0] ?? null} claim={families?.claim ?? null} />
+    ) : null,
+    ranges: iv ? (
+      <Part name="Range of the outcome" note="90% of resampled paths">
+        <RangeRows intervals={iv} rows={[['Return after costs', iv.netReturn, 'pct'], ['Points ahead', iv.excessPoints, 'pts'], ['Sharpe', iv.sharpe, 'ratio']]} />
+      </Part>
+    ) : (
+      <Part name="Range of the outcome" absent={ivWhy} />
+    ),
+    chance: chance ? (
+      <Part name="Best by chance">
+        <div className="space-y-4" data-chance-line="">
+          <ChanceRow scope={chance.thesis} name="On this thesis" sharpe={iv?.sharpe ?? null} line={chance} />
+          {depth === 'lab' ? <ChanceRow scope={chance.family} name="Same stocks and rule" sharpe={iv?.sharpe ?? null} line={chance} /> : null}
+        </div>
+      </Part>
+    ) : (
+      <Part name="Best by chance" absent={chanceWhy} />
+    ),
+    deflated: chance ? (
+      <Part name={<Term term="Deflated Sharpe">Deflated Sharpe probability</Term>}>
+        <div data-deflated-row="">
+          <Probability scope={chance.thesis} />
+        </div>
+      </Part>
+    ) : null,
+    sureChecks: <FamilyCheckRows checks={familyChecksIn(families, 'sure')} pickedAfter={!!families?.claim.pickedAfterResults} />,
+    judgedOn: families ? <JudgedOn family={families.claim} kept={families.claim.holdOutKept || results.holdOut.applied} /> : null,
+    bootstrap: depth === 'lab' && iv ? (
+      <dl className="flex flex-wrap gap-x-8 gap-y-3" data-bootstrap="">
+        <Fact label="Method"><span className="font-mono text-[13px]">stationary block bootstrap</span></Fact>
+        <Fact label="Resamples"><span className="font-mono text-[13px]">{iv.resamples}</span></Fact>
+        <Fact label="Mean block">
+          {iv.meanBlockLengthDays !== null ? <span className="font-mono text-[13px]">{iv.meanBlockLengthDays} days · ⌈n<sup>1/3</sup>⌉</span> : <MissingValue variant="label" reason={reasonWord(iv.netReturn.intervalUnavailable ?? undefined)} detail={reasonText(iv.netReturn.intervalUnavailable ?? undefined)} subject="Mean block" />}
+        </Fact>
+        <Fact label="Seed"><span className="font-mono text-[13px]">{iv.seed}</span></Fact>
+      </dl>
+    ) : null,
+    folds: pred?.folds?.length ? (
+      <Part name="In and out of sample, per fold">
+        <div className="space-y-3">
+          <FoldPairs folds={pred.folds} />
+          <BaseRates folds={pred.folds} />
+        </div>
+      </Part>
+    ) : (
+      <Part name="In and out of sample, per fold" absent={predWhy('folds')} />
+    ),
+    foldTable: depth === 'lab' && pred?.folds?.length ? (
+      <Part name="Folds">
+        <FoldTable folds={pred.folds} />
+      </Part>
+    ) : null,
+    years: d?.calendarYears ? (
+      <Part name="Each calendar year" note="after costs, against the benchmark's year">
+        <YearBars years={d.calendarYears} benchmark={benchmark} />
+      </Part>
+    ) : (
+      <Part name="Each calendar year" absent={why('calendarYears') ?? 'not_recorded'} />
+    ),
+    months: deeper(depth) ? (
+      d?.monthly?.length ? (
+        <Part name="Every month">
+          <MonthDots months={d.monthly} benchmark={benchmark} />
+        </Part>
+      ) : (
+        <Part name="Every month" absent={why('monthly') ?? 'not_recorded'} />
+      )
+    ) : null,
+    falls: deeper(depth) ? (
+      d?.drawdownEpisodes ? (
+        <Part name="Deepest falls">
+          {d.drawdownEpisodes.length ? <Episodes rows={d.drawdownEpisodes} count={d.drawdownEpisodeCount} /> : <p className="text-caption text-content-muted">It never fell below a high.</p>}
+        </Part>
+      ) : (
+        <Part name="Deepest falls" absent={why('drawdownEpisodes') ?? 'not_recorded'} />
+      )
+    ) : null,
+    signalWhy: signal ? (
+      <>
+        {sig?.staircase?.length ? (
+          <Part name="Return after each tenth of the input" note="tenths of each stock’s own past values">
+            <Staircases block={sig} stairs={sig.staircase} />
+          </Part>
+        ) : (
+          <Part name="Return after each tenth of the input" absent={sigWhy('staircase')} />
+        )}
+        {sig?.horizons?.length ? (
+          <Part name="Rank IC by horizon" note={<Term term="Rank IC over time">over time, per stock</Term>}>
+            <IcByHorizon block={sig} horizons={sig.horizons} depth={depth} />
+          </Part>
+        ) : (
+          <Part name="Rank IC by horizon" absent={sigWhy('horizons')} />
+        )}
+        {deeper(depth) && sig?.horizons?.length ? (
+          <Part name="Rank IC by stock">
+            <IcByStock block={sig} horizons={sig.horizons} depth={depth} />
+          </Part>
+        ) : null}
+        {sig ? <SignalRanges block={sig} /> : null}
+        {depth === 'lab' && sig?.staircase?.length ? (
+          <Part name="Every step">
+            <StepTables block={sig} stairs={sig.staircase} />
+          </Part>
+        ) : null}
+        {depth === 'lab' ? (sig?.method ? <Part name="How it was measured"><SignalMethod method={sig.method} /></Part> : <Part name="How it was measured" absent={sigWhy('method')} />) : null}
+      </>
+    ) : null,
+    contributions: contributions.length ? <Contributions rows={contributions} /> : <Part name="Which stocks drove it" absent={evidence ? evidence.unavailable.contributions ?? 'not_recorded' : 'latest_run_only'} />,
+    drivers: pred?.importanceRanges?.length ? (
+      <Part name="Inputs the model leaned on" note={`weight as ${sourceName(pred.importanceRanges[0].source)}`}>
+        <Drivers rows={pred.importanceRanges} folds={pred.importanceFolds} limit={depth === 'lab' ? undefined : 8} />
+      </Part>
+    ) : (
+      <Part name="Inputs the model leaned on" absent={predWhy('importanceRanges')} />
+    ),
+    direction: pred?.importanceRanges?.length ? <Part name="Direction of each input" absent={predWhy('importanceSign')} /> : null,
+    driverTable: depth === 'lab' && pred?.importanceRanges?.length ? (
+      <Part name="Input weights">
+        <DriverTable rows={pred.importanceRanges} />
+      </Part>
+    ) : null,
+    calibration: pred?.reliability ? (
+      <Part name="Predicted against what happened" note="out-of-sample predictions only">
+        <Calibration data={pred.reliability} />
+      </Part>
+    ) : (
+      <Part name="Predicted against what happened" absent={predWhy('reliability')} />
+    ),
+    binTable: depth === 'lab' && pred?.reliability ? (
+      <Part name="Probability bins">
+        <BinTable data={pred.reliability} />
+      </Part>
+    ) : null,
+    // The leakage audit (finance-backend #152): values and counts, no state until each test has a threshold (B2.5).
+    audit: d?.leakageAudit ? (
+      <Part name="Tests that tried to break it">
+        <AuditRows audit={d.leakageAudit} depth={depth} />
+      </Part>
+    ) : (
+      <Part name="Tests that tried to break it" absent={d && d.leakageAudit === undefined ? 'envelope_not_served' : why('leakageAudit') ?? 'not_recorded'} />
+    ),
+    costYears: d?.calendarYears && d.calendarYears.some((y) => y.grossReturn !== null) ? (
+      <Part name="Before and after costs, each year">
+        <CostYears years={d.calendarYears} />
+      </Part>
+    ) : (
+      <Part name="Before and after costs, each year" absent={why('calendarYears.grossReturn') ?? why('calendarYears') ?? 'not_recorded'} />
+    ),
+    costGrid: deeper(depth) ? (
+      d?.costGrid ? (
+        <Part name="Return at other costs">
+          <CostGrid rows={d.costGrid} assumed={{ cost, slip }} />
+        </Part>
+      ) : (
+        <Part name="Return at other costs" absent={why('costGrid') ?? 'not_recorded'} />
+      )
+    ) : null,
+    stress: stress ? (
+      <Part name="Under stress" note="points ahead of the benchmark">
+        <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
+          <StressSlope stress={stress} />
+          <div className="space-y-5">
+            <div className="space-y-1.5">
+              <h4 className="text-caption text-content-muted">Break-even cost per trade</h4>
+              <BreakEven stress={stress} />
+            </div>
+            <div className="space-y-1.5">
+              <h4 className="text-caption text-content-muted">Each third of the period</h4>
+              <Thirds stress={stress} />
+            </div>
+          </div>
+        </div>
+      </Part>
+    ) : (
+      <Part name="Under stress" absent={stressWhy} />
+    ),
+    tradeChecks: <FamilyCheckRows checks={familyChecksIn(families, 'trade')} pickedAfter={!!families?.claim.pickedAfterResults} />,
+    unasked: families ? <Unasked family={families.stress} /> : null,
+    tradeGuards: rowsIn('trade'),
+    // A signal test has no benchmark; its facts are the lag, the past-only percentile and the separate windows (decision 6).
+    dataFacts: signal ? <SignalDataFacts facts={signalDataFacts(sig, sigWhy, depth)} /> : (
+      <dl className="flex flex-wrap gap-x-8 gap-y-4" data-data-facts="">
+        <Fact label="Benchmark days priced">
+          {v.benchmarkDaysTotal !== null ? <span className="font-mono text-[13px]">{v.benchmarkDaysTotal - (v.benchmarkDaysMissing ?? 0)} of {v.benchmarkDaysTotal}</span> : <MissingValue variant="label" reason={reasonWord(v.unavailable.benchmarkSeries ?? 'benchmark_completeness_unknown')} subject="Benchmark days priced" />}
+        </Fact>
+      </dl>
+    ),
+    // Rows in and out of each filter before scoring (finance-backend #149). A signal test trains no model: no absent part.
+    rowFilters: d?.rowsByFilter ? (
+      <Part name="Rows dropped before scoring">
+        <RowFilters rows={d.rowsByFilter} />
+      </Part>
+    ) : signal ? null : (
+      <Part name="Rows dropped before scoring" absent={d && d.rowsByFilter === undefined ? 'envelope_not_served' : why('rowsByFilter') ?? 'not_recorded'} />
+    ),
+    // Measured → published → used → traded per input (frame L1; finance-backend #149). A strategy's track: not on a signal test.
+    timing: signal ? null : d?.timing ? (
+      <Part name="When each input was known">
+        <div className="space-y-4">
+          <TimingSummary timing={d.timing} />
+          {deeper(depth) ? (
+            d.timing.inputs?.length ? <TimingLines timing={d.timing} /> : <MissingValue variant="label" reason={reasonWord(d.timing.unavailable.inputs ?? 'not_recorded')} detail={reasonText(d.timing.unavailable.inputs ?? 'not_recorded')} subject="Inputs" />
+          ) : null}
+          {depth === 'lab' ? <TimingContract timing={d.timing} /> : null}
+        </div>
+      </Part>
+    ) : (
+      <Part name="When each input was known" absent={d && d.timing === undefined ? 'envelope_not_served' : why('timing') ?? 'not_recorded'} />
+    ),
+    rowSteps: deeper(depth) && !(noModel && noPositions) ? (
+      <div className="grid gap-x-8 gap-y-5 lg:grid-cols-2">
+        {depth === 'lab' && !noModel ? (d?.trainingRows ? <Part name="Rows at each step"><RowSteps rows={d.trainingRows} /></Part> : <Part name="Rows at each step" absent={why('trainingRows') ?? 'not_recorded'} />) : null}
+        {noPositions ? null : d?.signalActions ? <Part name="Signals by rule"><SignalActions rows={d.signalActions} /></Part> : <Part name="Signals by rule" absent={why('signalActions') ?? 'not_recorded'} />}
+      </div>
+    ) : null,
+    dataGuards: rowsIn('data'),
+    // No delisting dates are served (B4.5 is parked): the named limit, never a count of zero.
+    namedLimit: (
+      <div data-named-limit="survivorship">
+        <StatePrompt id="lab.run.universe-today" actions={(copy) => <a href={namedLimitHref} className={buttonClass({ variant: 'secondary' })}>{copy.primary}</a>} />
+      </div>
+    ),
+    cost: <CostFacts receipt={results.receipt} reason={results.unavailable.receipt} stages={results.stageCounts ?? null} />,
+    provenance: (
+      <dl className="grid grid-cols-1 gap-x-8 gap-y-4 border-t border-[var(--line)] pt-4 sm:grid-cols-2 lg:grid-cols-3" data-provenance="">
+        <Fact label="Data snapshot">
+          {sha ? <CopyValue value={sha} label="data snapshot hash" /> : <MissingValue variant="label" reason={reasonWord(env ? envWhy('receipt.datasetSha256') : 'latest_run_only')} detail={reasonText(env ? envWhy('receipt.datasetSha256') : 'latest_run_only')} subject="Data snapshot" />}
+        </Fact>
+        <Fact label="Prices up to">
+          {cutoffDay ? <CopyValue value={cutoffDay} label="price cutoff" /> : <MissingValue variant="label" reason={reasonWord(cutoffWhy)} detail={reasonText(cutoffWhy)} subject="Prices up to" />}
+        </Fact>
+        <Fact label="Settings hash">
+          {receipt?.configHash ? <CopyValue value={receipt.configHash} label="settings hash" /> : <MissingValue variant="label" reason={reasonWord(envWhy(receipt ? 'receipt.configHash' : 'receipt'))} detail={reasonText(envWhy(receipt ? 'receipt.configHash' : 'receipt'))} subject="Settings hash" />}
+        </Fact>
+        <Fact label="Seed">
+          {receipt?.seed != null ? <CopyValue value={String(receipt.seed)} label="seed" /> : <MissingValue variant="label" reason={reasonWord(envWhy(receipt ? 'receipt.seed' : 'receipt'))} detail={reasonText(envWhy(receipt ? 'receipt.seed' : 'receipt'))} subject="Seed" />}
+        </Fact>
+        {/* A run with no positions ran no rules or backtest engine. */}
+        {ENGINES.filter(([repo]) => !noPositions || repo === 'finance-ml-lab').map(([repo, name]) => {
+          const value = receipt?.engineShas?.[repo] ?? null
+          const why = envWhy(!receipt ? 'receipt' : receipt.engineShas ? `receipt.engineShas.${repo}` : 'receipt.engineShas')
+          return (
+            <Fact key={repo} label={`${name} engine`}>
+              {value ? <CopyValue value={value} label={`${name} engine commit`} /> : <MissingValue variant="label" reason={reasonWord(why)} detail={reasonText(why)} subject={`${name} engine`} />}
+            </Fact>
+          )
+        })}
+        <Fact label="Variant"><span className="font-mono text-[13px]">{v.id}</span></Fact>
+      </dl>
+    ),
+    everyHash: depth === 'lab' && receipt ? (
+      <Part name="Every hash">
+        <dl className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2" data-receipt-full="">
+          {([['Definition hash', receipt.definitionHash, 'definitionHash'], ['Execution settings hash', receipt.executionConfigHash, 'executionConfigHash'], ['Lab code commit', receipt.backendCodeSha, 'backendCodeSha'], ['Listings revision', receipt.lifecycleRevision, 'lifecycleRevision']] as const).map(([name, value, key]) => (
+            <Fact key={key} label={name}>
+              {value ? <CopyValue value={value} label={name.toLowerCase()} /> : <MissingValue variant="label" reason={reasonWord(envWhy(`receipt.${key}`))} detail={reasonText(envWhy(`receipt.${key}`))} subject={name} />}
+            </Fact>
+          ))}
+        </dl>
+      </Part>
+    ) : null,
+    receiptGuards: rowsIn('receipt'),
+  }
+  return { parts, signal, noModel, noPositions, skipped, sig }
+}
+
+export type RunParts = ReturnType<typeof runParts>['parts']
+
+/**
+ * The eight blocks, in order (frame §4.3): the signal-test view of the run page, which keeps
+ * this layout (FO-4 restructures the strategy report into tabs from the same parts).
+ */
+export default function RunBlocks(props: Props) {
+  const { parts: P, signal, noModel, noPositions } = runParts(props)
+  const d = props.detail.ok && props.detail.data.status === 'completed' ? props.detail.data : null
   return (
     <div className="space-y-5">
       {/* 1 */}
       <Block id="claim" n={1} title={BLOCKS[0][1]}>
-        <dl className="flex flex-wrap gap-x-8 gap-y-4" data-claim-strip="">
-          {env ? (
-            <Fact label="Period asked">
-              {askedRange ? <span className="font-mono text-[13px]" data-period-asked="">{askedRange}</span> : <MissingValue variant="label" reason={reasonWord(envWhy('requestedPeriod.start'))} detail={reasonText(envWhy('requestedPeriod.start'))} subject="Period asked" />}
-            </Fact>
-          ) : null}
-          <Fact label="Period used">
-            {usedRange ? (
-              <span className="inline-flex flex-wrap items-center gap-x-2 font-mono text-[13px]" data-period-used="">
-                {usedRange}
-                {used?.tradingDays ? (
-                  <span className="text-content-muted">{used.tradingDays.toLocaleString('en-US')} days</span>
-                ) : (
-                  // FV-19: a missing day count is the mark with its reason, never a blank.
-                  <span className="inline-flex flex-wrap items-center gap-x-1.5 font-sans" data-period-days-missing="">
-                    <MissingValue variant="label" reason={reasonWord(tradingDaysWhy)} subject="Days in the period used" />
-                    {reasonText(tradingDaysWhy).startsWith(reasonWord(tradingDaysWhy)) ? null : <span className="text-caption text-content-muted">{reasonText(tradingDaysWhy)}</span>}
-                  </span>
-                )}
-                {differs ? (
-                  <a href={`#${guardAnchor('period_used_vs_asked')}`} className="inline-flex items-center gap-1 font-sans text-caption text-content-primary underline decoration-dotted underline-offset-2" data-period-differs="">
-                    <span aria-hidden="true" className="inline-block h-2 w-2 rotate-45 border-[1.5px] border-[var(--text)]" />
-                    Not as asked
-                  </a>
-                ) : null}
-              </span>
-            ) : <MissingValue variant="label" reason={reasonWord(v.unavailable.dates ?? 'not_recorded')} subject="Period used" />}
-          </Fact>
-          {signal ? null : (
-            <Fact label="Compared with">
-              <span className="font-mono text-[13px]">
-                {a?.benchmarkType === 'cash' ? 'Cash' : (a?.benchmarkSymbol ?? v.benchmarkSymbol) ?? <MissingValue variant="label" reason={reasonWord(v.unavailable.benchmarkSeries)} subject="Benchmark" />}
-                {a?.benchmarkType && a.benchmarkType !== 'cash' ? <span className="font-sans text-content-muted"> · {a.benchmarkType === 'total_return' ? 'total return' : 'price'}</span> : null}
-              </span>
-            </Fact>
-          )}
-          <Fact label={<Term term={basis === 'total_return' ? 'Total return' : 'Price return'}>Return measured</Term>}>
-            {basisLabel(basis)}
-            {/* A signal test's price basis, from its served facts only (decision 7 of ENG-339). */}
-            {signal && sigBasis ? <span className="text-content-muted" data-price-basis=""> · {sigBasis}</span> : null}
-          </Fact>
-          {noPositions ? null : <Fact label="Costs + slippage">
-            {a?.costsEnabled === false ? (
-              <span className="font-mono text-[13px]">Off</span>
-            ) : (
-              <span className="inline-flex items-center gap-1 font-mono text-[13px]">
-                {costBps ?? <MissingValue reason={reasonWord(env ? envWhy('assumptions.transactionCostBps') : 'not_recorded')} subject="Costs" />} + {slipBps ?? <MissingValue reason={reasonWord(env ? envWhy('assumptions.slippageBps') : 'not_recorded')} subject="Slippage" />} bps
-              </span>
-            )}
-          </Fact>}
-          {noPositions ? null : <Fact label="Trades at">{tradesAt ?? <MissingValue variant="label" reason={reasonWord(env ? envWhy('assumptions.executionMode') : 'not_recorded')} subject="Trades at" />}</Fact>}
-          {env && !noPositions ? (
-            <Fact label="Idle cash">
-              {a?.cashRate === 0 ? 'Earns nothing' : a?.cashRate != null ? <span className="font-mono text-[13px]">{a.cashRate}</span> : <MissingValue variant="label" reason={reasonWord(envWhy('assumptions.cashRate'))} detail={reasonText(envWhy('assumptions.cashRate'))} subject="Idle cash" />}
-            </Fact>
-          ) : null}
-          {signal ? (
-            <Fact label="Horizons">
-              {sigHorizons.length ? <span className="font-mono text-[13px]" data-signal-horizons="">{sigHorizons.map(horizonWords).join(' · ')}</span> : <MissingValue variant="label" reason={reasonWord(sigWhy('horizons'))} detail={reasonText(sigWhy('horizons'))} subject="Horizons" />}
-            </Fact>
-          ) : (
-            <Fact label="Horizon">{horizon ?? <MissingValue variant="label" reason={MISSING_REASON.notRecorded} subject="Horizon" />}</Fact>
-          )}
-          <Fact label={<Term term="Prices up to">Prices up to</Term>}>{cutoff ? <span className="font-mono text-[13px]">{cutoff}</span> : <MissingValue variant="label" reason={reasonWord(cutoffWhy)} detail={reasonText(cutoffWhy)} subject="Prices up to" />}</Fact>
-          <Fact label="Stocks used">
-            {evidence?.coverage ? (
-              <span className="font-mono text-[13px]">
-                {evidence.coverage.used} of {evidence.coverage.total}
-                {evidence.coverage.left.length ? <span className="text-content-muted"> · left out {evidence.coverage.left.join(', ')}</span> : null}
-              </span>
-            ) : used?.entities ? (
-              <span className="font-mono text-[13px]">{used.entities}</span>
-            ) : <MissingValue variant="label" reason={reasonWord(env ? envWhy('effectivePeriod.entities') : 'latest_run_only')} detail={reasonText(env ? envWhy('effectivePeriod.entities') : 'latest_run_only')} subject="Stocks used" />}
-          </Fact>
-        </dl>
-        {skipped.length ? <NotExercised layer={skipped.join(' ')} words={notExercisedWords(sig, skipped)} /> : null}
-        <div className="space-y-2 border-t border-[var(--line)] pt-4" data-run-checks="">
-          <CheckStrip guards={guards} reason={guardsWhy} families={families} familiesReason={familiesWhy} />
-          {guards ? <CheckKey /> : null}
-        </div>
-        {rowsIn('claim')}
-        {d && d.findings.length ? (
-          <ul className="flex flex-wrap gap-x-6 gap-y-2 border-t border-[var(--line)] pt-4 text-caption" data-findings="">
-            {d.findings.map((f) => (
-              <li key={f.code} className="inline-flex items-center gap-2">
-                <span aria-hidden="true" className="inline-block h-2.5 w-2.5 rotate-45 border-[1.5px] border-[var(--text)]" />
-                <span className="text-content-muted">{FINDING_WORDS[f.code]}</span>
-                <span className="font-mono tabular-nums text-content-primary">{f.count.toLocaleString('en-US')}{f.of !== null ? ` of ${f.of.toLocaleString('en-US')}` : ''}</span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {deeper(depth) && env ? (
-          <dl className="flex flex-wrap gap-x-8 gap-y-4" data-run-envelope="">
-            <Fact label="Kind">{env.kind === 'signal_test' ? 'Signal test' : 'Strategy backtest'}{env.panelShape ? <span className="text-content-muted"> · {env.panelShape === 'basket' ? 'basket' : 'one stock, timed'}</span> : null}</Fact>
-            <Fact label="Steps"><span className="font-mono text-[13px]">{env.layers.join(' · ')}</span></Fact>
-          </dl>
-        ) : null}
-        {deeper(depth) && Object.keys(v.values).length ? (
-          <Part name="Every setting">
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4" data-settings="">
-              {Object.keys(v.values).sort().map((id) => (
-                <div key={id} className="min-w-0">
-                  <dt className="truncate text-caption text-content-muted">{(() => { try { return paramById(id).label } catch { return id } })()}</dt>
-                  <dd className="truncate font-mono text-caption text-content-primary">{setting(v.values, id)}</dd>
-                </div>
-              ))}
-            </dl>
-          </Part>
-        ) : null}
+        {P.claimFacts}
+        {P.notExercised}
+        {P.checkStrip}
+        {P.claimGuards}
+        {P.findings}
+        {P.envelopeFacts}
+        {P.settings}
       </Block>
 
       {/* 2 */}
-      <Block
-        id="outcome"
-        n={2}
-        title={BLOCKS[1][1]}
-        aside={failing.length ? (
-          <a href={`#${guardAnchor(failing[0].id)}`} className="inline-flex min-h-6 items-center gap-1.5 text-content-primary underline underline-offset-2" data-outcome-guards="">
-            <StateMark state="does_not_hold" />
-            {failing.length === 1 ? '1 guard does not hold' : `${failing.length} guards do not hold`}
-          </a>
-        ) : null}
-      >
+      <Block id="outcome" n={2} title={BLOCKS[1][1]} aside={P.outcomeAside}>
         {noPositions ? <NotExercised layer="portfolio" words={layerWords('portfolio')} /> : <>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:flex sm:flex-wrap sm:gap-x-10" data-headline="">
-          <Stat label={<Term term="Return after costs">Return after costs</Term>} value={pct(v.netReturn)} reason={v.unavailable.netReturn} lead whisker={<Whisker estimate={iv?.netReturn} unit="pct" subject="Return after costs" />} />
-          <Stat label={<Term term="Benchmark">{benchmark}</Term>} value={pct(benchmarkReturn)} reason={benchmarkWhy} />
-          <Stat label={<Term term="Points ahead">Points ahead</Term>} value={v.excessPoints === null ? null : signed(v.excessPoints)} reason={v.unavailable.excessPoints} whisker={<Whisker estimate={iv?.excessPoints} unit="pts" subject="Points ahead" />} />
-          <Stat label={<Term term="Worst fall">Worst fall</Term>} value={pct(worstFall)} reason={worstFallWhy} />
-          <Stat label={<Term term="Gaining days">Gaining days</Term>} value={v.hitRate === null ? null : `${Math.round(v.hitRate * 100)}%`} reason={v.unavailable.hitRate} />
-          {deeper(depth) ? (
-            <>
-              <Stat label={<Term term="Sharpe">Sharpe</Term>} value={v.sharpe === null ? null : v.sharpe.toFixed(2)} reason={v.unavailable.sharpe} whisker={<Whisker estimate={iv?.sharpe} unit="ratio" subject="Sharpe" />} />
-              <Stat label="Before costs" value={pct(v.grossReturn)} reason="not_recorded" />
-              <Stat label="Cost drag" value={v.costDragPoints === null || v.costDragPoints === undefined ? null : `${signed(-Math.abs(v.costDragPoints))} pts`} reason="not_recorded" />
-            </>
-          ) : null}
-        </dl>
-        <SampleLine intervals={iv} reason={ivWhy} />
-        {detailFailed ? <Problem error={detailFailed} surface="inline" /> : null}
-        {lines.length && dates.length ? (
-          <RunTimeline
-            dates={dates}
-            lines={lines}
-            drawdown={series?.drawdown ?? null}
-            benchmarkDrawdown={benchLine ? { name: benchmark, series: fallFromHigh(benchLine) } : null}
-            exposure={series?.grossExposure ?? null}
-            label={`Growth after costs, before costs and of ${benchmark}, the fall below each high and the share invested${range ? `, ${range}` : ''}`}
-          />
-        ) : (
-          <Part name="Daily path" absent={v.unavailable.series ?? why('series.netEquity') ?? 'not_recorded'} />
-        )}
-        <div className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
-          {series?.grossEquity ? null : <Part name="Before costs line" absent={why('series.grossEquity') ?? 'not_recorded'} />}
-          {series?.drawdown ? null : <Part name="Below its last high" absent={why('series.drawdown') ?? 'not_recorded'} />}
-          {series?.grossExposure ? null : <Part name="Share invested" absent={why('series.grossExposure') ?? 'not_recorded'} />}
-        </div>
-        <FamilyCheckRows checks={familyChecksIn(families, 'outcome')} pickedAfter={!!families?.claim.pickedAfterResults} />
-        <NotBuilt names={[`${benchmark} at the same share invested`]} />
+        {P.headline}
+        {P.sample}
+        {P.detailProblem}
+        {P.timeline}
+        {P.seriesAbsent}
+        {P.outcomeChecks}
+        {P.outcomeNotBuilt}
         </>}
       </Block>
 
       {/* 3 */}
       <Block id="sure" n={3} title={BLOCKS[2][1]}>
-        <dl className="flex flex-wrap gap-x-10 gap-y-4" data-ledger="">
-          <Fact label={`This ${RUN.one}`}>
-            {trial ? (
-              trial.trialIndexInThesis !== null ? (
-                // The index counts runs (tests) and never frees a number, so "of" shows only when the thesis lists that many.
-                <span className="font-mono text-[13px]" data-trial-index="">Trial {trial.trialIndexInThesis}{ledger && trial.trialIndexInThesis <= ledger.of ? ` of ${ledger.of}` : ''} on this thesis</span>
-              ) : <MissingValue variant="label" reason={reasonWord(trialWhy('ledger.trialIndexInThesis'))} detail={reasonText(trialWhy('ledger.trialIndexInThesis'))} subject="Trial on this thesis" />
-            ) : ledger ? <span className="font-mono text-[13px]">{ledger.at} of {ledger.of} on this thesis</span> : <MissingValue variant="label" reason={MISSING_REASON.notKnown} subject="Runs on this thesis" />}
-          </Fact>
-          <Fact label="Variants tried in it"><span className="font-mono text-[13px]">{trial?.setSize ?? results.variants.length}</span></Fact>
-          {trial ? (
-            <>
-              <Fact label="Variants on this thesis">
-                {trial.thesis ? (
-                  <span className="font-mono text-[13px]" data-trials-thesis="">{distinctText(trial.thesis) ?? `${trial.thesis.completed} completed`}{trial.thesis.failed ? <span className="text-content-muted"> · {trial.thesis.failed} failed</span> : null}</span>
-                ) : <MissingValue variant="label" reason={reasonWord(trialWhy('ledger.thesis'))} detail={reasonText(trialWhy('ledger.thesis'))} subject="Variants on this thesis" />}
-              </Fact>
-              <Fact label="Same stocks and rule">
-                {trial.family ? (
-                  <span className="font-mono text-[13px]" data-trials-family="">{distinctText(trial.family) ?? `${trial.family.completed} completed`}{trial.family.failed ? <span className="text-content-muted"> · {trial.family.failed} failed</span> : null}</span>
-                ) : <MissingValue variant="label" reason={reasonWord(trialWhy('ledger.family'))} detail={reasonText(trialWhy('ledger.family'))} subject="Same stocks and rule" />}
-              </Fact>
-            </>
-          ) : null}
-          {holdOut ? null : (
-            <Fact label="Hold-out">
-              <MissingValue variant="label" reason={results.holdOut.applied ? MISSING_REASON.notKnown : reasonWord(results.holdOut.reason)} detail={results.holdOut.applied ? null : 'No dates were kept aside.'} subject="Hold-out" />
-            </Fact>
-          )}
-        </dl>
-        {holdOut ? (
-          <HoldOut h={results.holdOut} runId={results.id} variantId={v.id} kept={holdOut.kept} publicStart={used?.start ?? dates[0] ?? null} claim={families?.claim ?? null} />
-        ) : null}
-        {iv ? (
-          <Part name="Range of the outcome" note="90% of resampled paths">
-            <RangeRows intervals={iv} rows={[['Return after costs', iv.netReturn, 'pct'], ['Points ahead', iv.excessPoints, 'pts'], ['Sharpe', iv.sharpe, 'ratio']]} />
-          </Part>
-        ) : (
-          <Part name="Range of the outcome" absent={ivWhy} />
-        )}
-        {chance ? (
-          <Part name="Best by chance">
-            <div className="space-y-4" data-chance-line="">
-              <ChanceRow scope={chance.thesis} name="On this thesis" sharpe={iv?.sharpe ?? null} line={chance} />
-              {depth === 'lab' ? <ChanceRow scope={chance.family} name="Same stocks and rule" sharpe={iv?.sharpe ?? null} line={chance} /> : null}
-            </div>
-          </Part>
-        ) : (
-          <Part name="Best by chance" absent={chanceWhy} />
-        )}
-        {chance ? (
-          <Part name={<Term term="Deflated Sharpe">Deflated Sharpe probability</Term>}>
-            <div data-deflated-row="">
-              <Probability scope={chance.thesis} />
-            </div>
-          </Part>
-        ) : null}
-        <FamilyCheckRows checks={familyChecksIn(families, 'sure')} pickedAfter={!!families?.claim.pickedAfterResults} />
-        {families ? <JudgedOn family={families.claim} kept={families.claim.holdOutKept || results.holdOut.applied} /> : null}
-        {depth === 'lab' && iv ? (
-          <dl className="flex flex-wrap gap-x-8 gap-y-3" data-bootstrap="">
-            <Fact label="Method"><span className="font-mono text-[13px]">stationary block bootstrap</span></Fact>
-            <Fact label="Resamples"><span className="font-mono text-[13px]">{iv.resamples}</span></Fact>
-            <Fact label="Mean block">
-              {iv.meanBlockLengthDays !== null ? <span className="font-mono text-[13px]">{iv.meanBlockLengthDays} days · ⌈n<sup>1/3</sup>⌉</span> : <MissingValue variant="label" reason={reasonWord(iv.netReturn.intervalUnavailable ?? undefined)} detail={reasonText(iv.netReturn.intervalUnavailable ?? undefined)} subject="Mean block" />}
-            </Fact>
-            <Fact label="Seed"><span className="font-mono text-[13px]">{iv.seed}</span></Fact>
-          </dl>
-        ) : null}
-        {pred?.folds?.length ? (
-          <Part name="In and out of sample, per fold">
-            <div className="space-y-3">
-              <FoldPairs folds={pred.folds} />
-              <BaseRates folds={pred.folds} />
-            </div>
-          </Part>
-        ) : (
-          <Part name="In and out of sample, per fold" absent={predWhy('folds')} />
-        )}
-        {depth === 'lab' && pred?.folds?.length ? (
-          <Part name="Folds">
-            <FoldTable folds={pred.folds} />
-          </Part>
-        ) : null}
+        {P.ledger}
+        {P.holdOut}
+        {P.ranges}
+        {P.chance}
+        {P.deflated}
+        {P.sureChecks}
+        {P.judgedOn}
+        {P.bootstrap}
+        {P.folds}
+        {P.foldTable}
       </Block>
 
       {/* 4 */}
       <Block id="when" n={4} title={BLOCKS[3][1]}>
-        {d?.calendarYears ? (
-          <Part name="Each calendar year" note="after costs, against the benchmark's year">
-            <YearBars years={d.calendarYears} benchmark={benchmark} />
-          </Part>
-        ) : (
-          <Part name="Each calendar year" absent={why('calendarYears') ?? 'not_recorded'} />
-        )}
-        {deeper(depth) ? (
-          d?.monthly?.length ? (
-            <Part name="Every month">
-              <MonthDots months={d.monthly} benchmark={benchmark} />
-            </Part>
-          ) : (
-            <Part name="Every month" absent={why('monthly') ?? 'not_recorded'} />
-          )
-        ) : null}
-        {deeper(depth) ? (
-          d?.drawdownEpisodes ? (
-            <Part name="Deepest falls">
-              {d.drawdownEpisodes.length ? <Episodes rows={d.drawdownEpisodes} count={d.drawdownEpisodeCount} /> : <p className="text-caption text-content-muted">It never fell below a high.</p>}
-            </Part>
-          ) : (
-            <Part name="Deepest falls" absent={why('drawdownEpisodes') ?? 'not_recorded'} />
-          )
-        ) : null}
+        {P.years}
+        {P.months}
+        {P.falls}
         <NotBuilt names={['market conditions']} />
       </Block>
 
       {/* 5 */}
       <Block id="why" n={5} title={BLOCKS[4][1]}>
-        {signal ? (
-          <>
-            {sig?.staircase?.length ? (
-              <Part name="Return after each tenth of the input" note="tenths of each stock’s own past values">
-                <Staircases block={sig} stairs={sig.staircase} />
-              </Part>
-            ) : (
-              <Part name="Return after each tenth of the input" absent={sigWhy('staircase')} />
-            )}
-            {sig?.horizons?.length ? (
-              <Part name="Rank IC by horizon" note={<Term term="Rank IC over time">over time, per stock</Term>}>
-                <IcByHorizon block={sig} horizons={sig.horizons} depth={depth} />
-              </Part>
-            ) : (
-              <Part name="Rank IC by horizon" absent={sigWhy('horizons')} />
-            )}
-            {deeper(depth) && sig?.horizons?.length ? (
-              <Part name="Rank IC by stock">
-                <IcByStock block={sig} horizons={sig.horizons} depth={depth} />
-              </Part>
-            ) : null}
-            {sig ? <SignalRanges block={sig} /> : null}
-            {depth === 'lab' && sig?.staircase?.length ? (
-              <Part name="Every step">
-                <StepTables block={sig} stairs={sig.staircase} />
-              </Part>
-            ) : null}
-            {depth === 'lab' ? (sig?.method ? <Part name="How it was measured"><SignalMethod method={sig.method} /></Part> : <Part name="How it was measured" absent={sigWhy('method')} />) : null}
-          </>
-        ) : null}
+        {P.signalWhy}
         {noModel ? <NotExercised layer="prediction" words={layerWords('prediction')} /> : <>
-        {contributions.length ? <Contributions rows={contributions} /> : <Part name="Which stocks drove it" absent={evidence ? evidence.unavailable.contributions ?? 'not_recorded' : 'latest_run_only'} />}
-        {pred?.importanceRanges?.length ? (
-          <Part name="Inputs the model leaned on" note={`weight as ${sourceName(pred.importanceRanges[0].source)}`}>
-            <Drivers rows={pred.importanceRanges} folds={pred.importanceFolds} limit={depth === 'lab' ? undefined : 8} />
-          </Part>
-        ) : (
-          <Part name="Inputs the model leaned on" absent={predWhy('importanceRanges')} />
-        )}
-        {pred?.importanceRanges?.length ? <Part name="Direction of each input" absent={predWhy('importanceSign')} /> : null}
-        {depth === 'lab' && pred?.importanceRanges?.length ? (
-          <Part name="Input weights">
-            <DriverTable rows={pred.importanceRanges} />
-          </Part>
-        ) : null}
-        {pred?.reliability ? (
-          <Part name="Predicted against what happened" note="out-of-sample predictions only">
-            <Calibration data={pred.reliability} />
-          </Part>
-        ) : (
-          <Part name="Predicted against what happened" absent={predWhy('reliability')} />
-        )}
-        {depth === 'lab' && pred?.reliability ? (
-          <Part name="Probability bins">
-            <BinTable data={pred.reliability} />
-          </Part>
-        ) : null}
-        {/* The leakage audit (finance-backend #152): values and counts, no state until each test has a threshold (B2.5). */}
-        {d?.leakageAudit ? (
-          <Part name="Tests that tried to break it">
-            <AuditRows audit={d.leakageAudit} depth={depth} />
-          </Part>
-        ) : (
-          <Part name="Tests that tried to break it" absent={d && d.leakageAudit === undefined ? 'envelope_not_served' : why('leakageAudit') ?? 'not_recorded'} />
-        )}
+        {P.contributions}
+        {P.drivers}
+        {P.direction}
+        {P.driverTable}
+        {P.calibration}
+        {P.binTable}
+        {P.audit}
         </>}
         {signal ? null : <NotBuilt names={['score by horizon', 'share of the best days']} />}
       </Block>
@@ -612,135 +790,32 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
       {/* 6 */}
       <Block id="trade" n={6} title={BLOCKS[5][1]}>
         {noPositions ? <NotExercised layer="portfolio" words={layerWords('portfolio')} /> : <>
-        {d?.calendarYears && d.calendarYears.some((y) => y.grossReturn !== null) ? (
-          <Part name="Before and after costs, each year">
-            <CostYears years={d.calendarYears} />
-          </Part>
-        ) : (
-          <Part name="Before and after costs, each year" absent={why('calendarYears.grossReturn') ?? why('calendarYears') ?? 'not_recorded'} />
-        )}
-        {deeper(depth) ? (
-          <>
-            {d?.costGrid ? (
-              <Part name="Return at other costs">
-                <CostGrid rows={d.costGrid} assumed={{ cost, slip }} />
-              </Part>
-            ) : (
-              <Part name="Return at other costs" absent={why('costGrid') ?? 'not_recorded'} />
-            )}
-          </>
-        ) : null}
-        {stress ? (
-          <Part name="Under stress" note="points ahead of the benchmark">
-            <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
-              <StressSlope stress={stress} />
-              <div className="space-y-5">
-                <div className="space-y-1.5">
-                  <h4 className="text-caption text-content-muted">Break-even cost per trade</h4>
-                  <BreakEven stress={stress} />
-                </div>
-                <div className="space-y-1.5">
-                  <h4 className="text-caption text-content-muted">Each third of the period</h4>
-                  <Thirds stress={stress} />
-                </div>
-              </div>
-            </div>
-          </Part>
-        ) : (
-          <Part name="Under stress" absent={stressWhy} />
-        )}
-        <FamilyCheckRows checks={familyChecksIn(families, 'trade')} pickedAfter={!!families?.claim.pickedAfterResults} />
-        {families ? <Unasked family={families.stress} /> : null}
-        {rowsIn('trade')}
+        {P.costYears}
+        {P.costGrid}
+        {P.stress}
+        {P.tradeChecks}
+        {P.unasked}
+        {P.tradeGuards}
         </>}
       </Block>
 
       {/* 7 */}
       <Block id="data" n={7} title={BLOCKS[6][1]}>
-        {/* A signal test has no benchmark; its facts are the lag, the past-only percentile and the separate windows (decision 6). */}
-        {signal ? <SignalDataFacts facts={signalDataFacts(sig, sigWhy, depth)} /> : (
-          <dl className="flex flex-wrap gap-x-8 gap-y-4" data-data-facts="">
-            <Fact label="Benchmark days priced">
-              {v.benchmarkDaysTotal !== null ? <span className="font-mono text-[13px]">{v.benchmarkDaysTotal - (v.benchmarkDaysMissing ?? 0)} of {v.benchmarkDaysTotal}</span> : <MissingValue variant="label" reason={reasonWord(v.unavailable.benchmarkSeries ?? 'benchmark_completeness_unknown')} subject="Benchmark days priced" />}
-            </Fact>
-          </dl>
-        )}
-        {/* Rows in and out of each filter before scoring (finance-backend #149). A signal test trains no model: no absent part. */}
-        {d?.rowsByFilter ? (
-          <Part name="Rows dropped before scoring">
-            <RowFilters rows={d.rowsByFilter} />
-          </Part>
-        ) : signal ? null : (
-          <Part name="Rows dropped before scoring" absent={d && d.rowsByFilter === undefined ? 'envelope_not_served' : why('rowsByFilter') ?? 'not_recorded'} />
-        )}
-        {/* Measured → published → used → traded per input (frame L1; finance-backend #149). A strategy's track: not on a signal test. */}
-        {signal ? null : d?.timing ? (
-          <Part name="When each input was known">
-            <div className="space-y-4">
-              <TimingSummary timing={d.timing} />
-              {deeper(depth) ? (
-                d.timing.inputs?.length ? <TimingLines timing={d.timing} /> : <MissingValue variant="label" reason={reasonWord(d.timing.unavailable.inputs ?? 'not_recorded')} detail={reasonText(d.timing.unavailable.inputs ?? 'not_recorded')} subject="Inputs" />
-              ) : null}
-              {depth === 'lab' ? <TimingContract timing={d.timing} /> : null}
-            </div>
-          </Part>
-        ) : (
-          <Part name="When each input was known" absent={d && d.timing === undefined ? 'envelope_not_served' : why('timing') ?? 'not_recorded'} />
-        )}
-        {deeper(depth) && !(noModel && noPositions) ? (
-          <div className="grid gap-x-8 gap-y-5 lg:grid-cols-2">
-            {depth === 'lab' && !noModel ? (d?.trainingRows ? <Part name="Rows at each step"><RowSteps rows={d.trainingRows} /></Part> : <Part name="Rows at each step" absent={why('trainingRows') ?? 'not_recorded'} />) : null}
-            {noPositions ? null : d?.signalActions ? <Part name="Signals by rule"><SignalActions rows={d.signalActions} /></Part> : <Part name="Signals by rule" absent={why('signalActions') ?? 'not_recorded'} />}
-          </div>
-        ) : null}
-        {rowsIn('data')}
-        {/* No delisting dates are served (B4.5 is parked): the named limit, never a count of zero. */}
-        <div data-named-limit="survivorship">
-          <StatePrompt id="lab.run.universe-today" actions={(copy) => <a href="#claim" className={buttonClass({ variant: 'secondary' })}>{copy.primary}</a>} />
-        </div>
+        {P.dataFacts}
+        {P.rowFilters}
+        {P.timing}
+        {P.rowSteps}
+        {P.dataGuards}
+        {P.namedLimit}
         <NotBuilt names={['stocks with data each day']} />
       </Block>
 
       {/* 8 */}
       <Block id="receipt" n={8} title={BLOCKS[7][1]}>
-        <CostFacts receipt={results.receipt} reason={results.unavailable.receipt} stages={results.stageCounts ?? null} />
-        <dl className="grid grid-cols-1 gap-x-8 gap-y-4 border-t border-[var(--line)] pt-4 sm:grid-cols-2 lg:grid-cols-3" data-provenance="">
-          <Fact label="Data snapshot">
-            {sha ? <CopyValue value={sha} label="data snapshot hash" /> : <MissingValue variant="label" reason={reasonWord(env ? envWhy('receipt.datasetSha256') : 'latest_run_only')} detail={reasonText(env ? envWhy('receipt.datasetSha256') : 'latest_run_only')} subject="Data snapshot" />}
-          </Fact>
-          <Fact label="Prices up to">
-            {cutoffDay ? <CopyValue value={cutoffDay} label="price cutoff" /> : <MissingValue variant="label" reason={reasonWord(cutoffWhy)} detail={reasonText(cutoffWhy)} subject="Prices up to" />}
-          </Fact>
-          <Fact label="Settings hash">
-            {receipt?.configHash ? <CopyValue value={receipt.configHash} label="settings hash" /> : <MissingValue variant="label" reason={reasonWord(envWhy(receipt ? 'receipt.configHash' : 'receipt'))} detail={reasonText(envWhy(receipt ? 'receipt.configHash' : 'receipt'))} subject="Settings hash" />}
-          </Fact>
-          <Fact label="Seed">
-            {receipt?.seed != null ? <CopyValue value={String(receipt.seed)} label="seed" /> : <MissingValue variant="label" reason={reasonWord(envWhy(receipt ? 'receipt.seed' : 'receipt'))} detail={reasonText(envWhy(receipt ? 'receipt.seed' : 'receipt'))} subject="Seed" />}
-          </Fact>
-          {/* A run with no positions ran no rules or backtest engine. */}
-          {ENGINES.filter(([repo]) => !noPositions || repo === 'finance-ml-lab').map(([repo, name]) => {
-            const value = receipt?.engineShas?.[repo] ?? null
-            const why = envWhy(!receipt ? 'receipt' : receipt.engineShas ? `receipt.engineShas.${repo}` : 'receipt.engineShas')
-            return (
-              <Fact key={repo} label={`${name} engine`}>
-                {value ? <CopyValue value={value} label={`${name} engine commit`} /> : <MissingValue variant="label" reason={reasonWord(why)} detail={reasonText(why)} subject={`${name} engine`} />}
-              </Fact>
-            )
-          })}
-          <Fact label="Variant"><span className="font-mono text-[13px]">{v.id}</span></Fact>
-        </dl>
-        {depth === 'lab' && receipt ? (
-          <Part name="Every hash">
-            <dl className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2" data-receipt-full="">
-              {([['Definition hash', receipt.definitionHash, 'definitionHash'], ['Execution settings hash', receipt.executionConfigHash, 'executionConfigHash'], ['Lab code commit', receipt.backendCodeSha, 'backendCodeSha'], ['Listings revision', receipt.lifecycleRevision, 'lifecycleRevision']] as const).map(([name, value, key]) => (
-                <Fact key={key} label={name}>
-                  {value ? <CopyValue value={value} label={name.toLowerCase()} /> : <MissingValue variant="label" reason={reasonWord(envWhy(`receipt.${key}`))} detail={reasonText(envWhy(`receipt.${key}`))} subject={name} />}
-                </Fact>
-              ))}
-            </dl>
-          </Part>
-        ) : null}
-        {rowsIn('receipt')}
+        {P.cost}
+        {P.provenance}
+        {P.everyHash}
+        {P.receiptGuards}
         <NotBuilt names={['steps behind it']} />
       </Block>
       {(d?.blocks ?? []).filter((b) => !isKnownBlock(b)).map((b, i) => <GenericBlock key={b.id} block={b} n={BLOCKS.length + 1 + i} />)}
@@ -757,7 +832,7 @@ function CellValue({ value, subject }: { value: Cell; subject: string }) {
 }
 
 /** A served block with an id this page does not know: its values as a generic table, never a failed page. */
-function GenericBlock({ block, n }: { block: ResultBlock; n: number }) {
+export function GenericBlock({ block, n }: { block: ResultBlock; n: number }) {
   const id = `block-${block.id.replaceAll('.', '-')}`
   const title = keyLabel(block.id)
   if (block.state !== 'ok') {
@@ -769,9 +844,18 @@ function GenericBlock({ block, n }: { block: ResultBlock; n: number }) {
       </Block>
     )
   }
-  const table = genericTable(block.data)
   return (
     <Block id={id} n={n} title={title}>
+      <GenericTableView block={block} />
+    </Block>
+  )
+}
+
+/** A served block's values as tables, for an id this site has no drawing for. */
+export function GenericTableView({ block }: { block: ResultBlock }) {
+  const title = keyLabel(block.id)
+  const table = genericTable(block.data)
+  return (
       <div className="space-y-6" data-generic-block={block.id} data-block-state="ok">
         {table.metrics.length ? (
           <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-3">
@@ -798,7 +882,6 @@ function GenericBlock({ block, n }: { block: ResultBlock; n: number }) {
         ))}
         {!table.metrics.length && !table.tables.length ? <MissingValue variant="label" reason={MISSING_REASON.notReported} subject={title} /> : null}
       </div>
-    </Block>
   )
 }
 
@@ -806,7 +889,7 @@ function GenericBlock({ block, n }: { block: ResultBlock; n: number }) {
  * A failed guard as an inline PromptPanel warning in the block whose evidence answers it,
  * above its rows (ia-and-checks §3.3). Same words at every depth; the action jumps to the row.
  */
-function GuardWarning({ guards }: { guards: readonly GuardCheck[] }) {
+export function GuardWarning({ guards }: { guards: readonly GuardCheck[] }) {
   const failing = guards.filter((g) => g.state === 'does_not_hold')
   if (!failing.length) return null
   const names = failing.map((g) => GUARD_WORDS[g.id].question)

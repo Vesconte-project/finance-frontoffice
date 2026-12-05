@@ -1,14 +1,17 @@
 import { expect, test, type Page } from '@playwright/test'
 
 /*
- * A set opens on its set view (frame §4.1 O1–O3 and S2, §4.3; plan F2.1): every variant
- * on one scale with its 90% range, the count in words, the chance line on the Sharpe
- * strip, the kept variant ringed, failed variants as dashed dots, one small chart per
- * varied setting, and `?variant=` opening one variant's eight blocks.
+ * A set's Variants tab is its set view (frame §4.1 O1–O3 and S2, §4.3; plan F2.1; FO-4):
+ * every variant on one scale with its 90% range, the count in words, the chance line on the
+ * Sharpe strip, the kept variant ringed, failed variants as dashed dots, one small chart per
+ * varied setting, and `?variant=` opening one variant's report. The set opens on its
+ * Overview, led by the kept variant, else the base one, never the best.
  * CONTACT_SHEET_DIR=<dir> also saves the set view at Guided and Full, light and dark.
  */
 
 const BASE = process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100'
+// Without Clerk Development keys (a cloud agent), E2E_CLERK_PLACEHOLDER=1 stops Clerk's development handshake. Inert in CI.
+const placeholder = process.env.E2E_CLERK_PLACEHOLDER === '1'
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/tickers/index', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }) }))
@@ -19,11 +22,15 @@ async function openSet(page: Page, state: string, depth: string) {
   await page.context().addCookies([
     { name: 'model_lab_preview', value: encodeURIComponent(state), url: BASE },
     { name: 'model_lab_depth', value: depth, url: BASE },
+    ...(placeholder ? [{ name: '__clerk_db_jwt', value: 'dvb_placeholder', url: BASE }, { name: '__client_uat', value: '0', url: BASE }] : []),
   ])
   await page.goto('/lab')
   await page.getByRole('region', { name: 'Theses', exact: true }).getByRole('link', { name: /Recent strong performers/ }).first().click()
   await page.getByRole('link', { name: 'Open set of 27 variants' }).click()
   await expect(page).toHaveURL(/\/lab\/runs\/[0-9a-f-]{36}$/)
+  await expect(page.locator('[data-run-report="overview"]')).toBeVisible()
+  await page.getByRole('link', { name: /^Variants/ }).click()
+  await expect(page).toHaveURL(/\/lab\/runs\/[0-9a-f-]{36}\?tab=variants$/)
 }
 
 const order = (page: Page) => page.locator('[data-strip-row]:not([data-failed])').evaluateAll((els) => els.map((e) => e.getAttribute('data-strip-row')))
@@ -91,21 +98,39 @@ test('nothing kept: no ring, no chosen mark, and the reason is said once', async
   await expect(view.locator('[data-no-kept]')).toHaveText('No variant of this set has been kept.')
 })
 
-test('?variant= opens one variant in the eight blocks, with a way back to the set', async ({ page }) => {
+test('the set opens on its Overview, led by the kept variant, never the best', async ({ page }) => {
+  await openSet(page, 'role=investor;set=kept', 'guided')
+  const run = page.url().split('?')[0]
+  await page.goto(run)
+  await expect(page.locator('[data-run-report="overview"]')).toBeVisible()
+  await expect(page.getByRole('link', { name: /^Variants/ })).toBeVisible()
+  await expect(page.locator('[data-variant-chosen="kept"]')).toBeVisible()
+  const kept = await page.locator('[data-report-variant]').getAttribute('data-report-variant')
+  await page.goto(`${run}?tab=variants`)
+  await expect(page.locator(`[data-strip-row="${kept}"][data-kept]`)).toHaveCount(1)
+  await expect(page.locator('[data-set-view]')).toBeVisible()
+})
+
+test('?variant= opens one variant in the report, with a way back to the set', async ({ page }) => {
   await openSet(page, 'role=investor;set=kept', 'guided')
   await page.locator('[data-strip-row] a').nth(2).click()
   await expect(page).toHaveURL(/\/lab\/runs\/[0-9a-f-]{36}\?variant=v003$/)
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('variant v003')
-  expect(await page.locator('[data-run-block]').evaluateAll((els) => els.map((e) => e.getAttribute('data-run-block')))).toEqual(['claim', 'outcome', 'sure', 'when', 'why', 'trade', 'data', 'receipt'])
+  await expect(page.locator('[data-report-variant="v003"]')).toBeVisible()
+  await expect(page.locator('[data-run-report="overview"]')).toBeVisible()
   await expect(page.locator('[data-set-view]')).toHaveCount(0)
   await expect(page.locator('[data-variant-values]')).toBeVisible()
+  // The tabs keep the variant in their address.
+  await page.getByRole('link', { name: 'Checks', exact: true }).click()
+  await expect(page.locator('[data-run-report="checks"]')).toBeVisible()
+  await expect(page).toHaveURL(/[?&]variant=v003/)
+  await expect(page.locator('[data-report-variant="v003"]')).toBeVisible()
   await page.locator('[data-back-to-set]').click()
-  await expect(page).toHaveURL(/\/lab\/runs\/[0-9a-f-]{36}$/)
+  await expect(page).toHaveURL(/\/lab\/runs\/[0-9a-f-]{36}\?tab=variants$/)
   await expect(page.locator('[data-set-view]')).toBeVisible()
 
   // A variant the set does not have is not found, with the way back to the set.
-  const url = page.url()
-  await page.goto(`${url}?variant=v999`)
+  const run = page.url().split('?')[0]
+  await page.goto(`${run}?variant=v999`)
   await expect(page.getByRole('link', { name: 'Back to the set' })).toBeVisible()
 })
 
@@ -133,13 +158,17 @@ test('an honest set leads with the base and the picked-forward line, each with i
 test('a variant picked after results says its claims can hold only on the hold-out', async ({ page }) => {
   await openSet(page, 'role=investor;set=honest', 'advanced')
   await expect(page.locator('[data-joint-bar-mark]')).toHaveCount(1)
-  await page.locator('[data-strip-row][data-kept] a').click()
+  const keptLink = page.locator('[data-strip-row][data-kept] a')
+  await expect(keptLink).toHaveAttribute('href', /\?variant=v\d{3}$/)
+  await page.goto((await keptLink.getAttribute('href'))!)
   await expect(page).toHaveURL(/\?variant=v\d{3}$/)
   await expect(page.locator('[data-picked-after-tag]').first()).toHaveText('Picked after results')
+  await page.getByRole('link', { name: 'Checks', exact: true }).click()
+  await expect(page.locator('[data-run-report="checks"]')).toBeVisible()
   await expect(page.getByText('Picked after results: can hold only on the hold-out.').first()).toBeVisible()
   await expect(page.locator('[data-family-check][data-check-family="claim"][data-check-state="holds"]')).toHaveCount(0)
   // The receipt counts distinct work.
-  await expect(page.locator('#receipt [data-stage-counts]')).toHaveText(/^27 variants · \d+ trainings? · \d+ rule sets?$/)
+  await expect(page.locator('[data-result-block="honesty.envelope"] [data-stage-counts]')).toHaveText(/^27 variants · \d+ trainings? · \d+ rule sets?$/)
 })
 
 for (const scheme of ['light', 'dark'] as const) {

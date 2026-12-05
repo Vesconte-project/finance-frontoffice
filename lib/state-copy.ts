@@ -1142,6 +1142,16 @@ export const STATE_COPY = {
     primary: 'See stocks used',
     where: '/lab/runs/[id], Data block: no delisting dates are served, so the universe is today’s list',
   },
+  // FO-4: the run read prices older than the latest data (the thesis's evidence of this very run).
+  'lab.run.stale': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Older prices',
+    title: 'Newer prices exist',
+    description: 'This run used prices {count} behind the latest.',
+    primary: 'Test again',
+    where: '/lab/runs/[id], above the tabs: the run read a data snapshot older than the latest',
+  },
   'lab.run.failed': {
     status: 'error',
     surface: 'inline',
