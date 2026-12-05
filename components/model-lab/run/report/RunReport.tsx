@@ -76,7 +76,7 @@ export default function RunReport(props: Props) {
   const { parts: D } = runParts({ ...common, depth: depth === 'guided' ? 'advanced' : depth })
   const d = detail.ok && detail.data.status === 'completed' ? detail.data : null
   const detailMissing = detail.ok ? (d ? null : 'test_purged') : 'detail_unread'
-  const groups = reportBlocks(capabilities, { results: r, variant: v, detail: d, detailMissing }, viewer.plan)
+  const groups = reportBlocks(capabilities, { results: r, variant: v, detail: d, detailMissing, holdOutOffered: props.holdOut, ledger: props.ledger }, viewer.plan)
   const job = r.job ?? v.job ?? null
   const entry = jobEntry(capabilities, job)
   const benchmark = v.benchmarkSymbol
@@ -117,7 +117,7 @@ export default function RunReport(props: Props) {
       case 'data.timing':
         return <div className="space-y-6">{D.timing}{D.dataFacts}{D.dataGuards}</div>
       default:
-        return null
+        return b.served ? <GenericTableView block={b.served} /> : null
     }
   }
 
@@ -208,7 +208,7 @@ export default function RunReport(props: Props) {
       {noPositions ? null : frame(equity, <div className="space-y-4">{P.timeline}{P.sample}</div>, { level: 2 })}
       {P.detailProblem}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-report-cards="">
-        {groups.overview.map((b) => frame(b, reading(b), {
+        {groups.overview.map((b) => frame(b, reading(b) ?? (b.served ? <GenericTableView block={b.served} /> : <MissingValue variant="label" reason={reasonWord('not_drawn')} detail={reasonText('not_drawn')} subject={b.title} />), {
           aside: b.state === 'ok' && (full(b) !== null) ? <Link href={href('overview', b.id)} aria-label={`Open ${b.title}`} className="inline-flex min-h-6 items-center text-label-sm text-content-primary underline underline-offset-2">Open</Link> : null,
         }))}
         <div data-result-block="checks-summary" className="min-w-0">
@@ -300,7 +300,7 @@ export default function RunReport(props: Props) {
       {variantLine}
       {chosen === 'asked' ? (
         <Link href={reportHref(r.id, { tab: 'variants' })} className="inline-flex min-h-6 items-center text-label-sm text-[var(--color-accent)] underline underline-offset-2" data-back-to-set="">
-          {`Back to the set of ${r.variants.length}`}
+          Back to set
         </Link>
       ) : null}
       <KeepVariant testId={r.id} variantId={v.id} guardsHold={guardsHold(guards)} kept={keptId === v.id} checksHref={href('checks')} />

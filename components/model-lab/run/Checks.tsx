@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import MissingValue from '@/components/ui/MissingValue'
 import type { CheckFamilies, CheckFamily, FamilyCheckState, FamilyCheck, GuardCheck, GuardState } from '@/lib/model-lab/contract'
 import { GUARD_STATE_WORD, GUARD_WORDS, guardAnchor, guardCount, guardThreshold, guardValue, notApplicableLine } from '@/lib/model-lab/guards'
@@ -179,9 +180,9 @@ function FamilyMarks({ name, family, reason, href }: { name: string; family: Che
       {family.checks.length ? (
         <span className="inline-flex items-center gap-1">
           {family.checks.map((c) => (
-            <a key={c.id} href={`${href}#${checkAnchor(c.id)}`} aria-label={`${FAMILY_CHECK_WORDS[c.id].question}: ${CHECK_STATE_WORD[c.state]}`} className="inline-flex h-6 w-4 items-center justify-center">
+            <Link key={c.id} href={`${href}#${checkAnchor(c.id)}`} aria-label={`${FAMILY_CHECK_WORDS[c.id].question}: ${CHECK_STATE_WORD[c.state]}`} className="inline-flex h-6 w-4 items-center justify-center">
               <StateMark state={c.state} />
-            </a>
+            </Link>
           ))}
         </span>
       ) : null}
@@ -204,9 +205,9 @@ export function CheckStrip({ guards, reason, href = '', families, familiesReason
           <>
             <span className="inline-flex items-center gap-1">
               {guards.map((g) => (
-                <a key={g.id} href={`${href}#${guardAnchor(g.id)}`} aria-label={`${GUARD_WORDS[g.id].question}: ${GUARD_STATE_WORD[g.state]}`} className="inline-flex h-6 w-4 items-center justify-center">
+                <Link key={g.id} href={`${href}#${guardAnchor(g.id)}`} aria-label={`${GUARD_WORDS[g.id].question}: ${GUARD_STATE_WORD[g.state]}`} className="inline-flex h-6 w-4 items-center justify-center">
                   <StateMark state={g.state} />
-                </a>
+                </Link>
               ))}
             </span>
             <span className="font-mono tabular-nums text-content-primary" data-guard-count="">{guardCount(guards)}</span>

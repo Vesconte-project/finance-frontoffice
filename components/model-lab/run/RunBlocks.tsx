@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { Term } from '../Glossary'
 import { Tag, signed } from '../ui'
 import { Contributions } from '../thesis/LatestRun'
@@ -279,10 +280,10 @@ export function runParts({ results, variant: v, detail, evidence, ledger, depth,
                 </span>
               )}
               {differs ? (
-                <a href={`${checksHref}#${guardAnchor('period_used_vs_asked')}`} className="inline-flex items-center gap-1 font-sans text-caption text-content-primary underline decoration-dotted underline-offset-2" data-period-differs="">
+                <Link href={`${checksHref}#${guardAnchor('period_used_vs_asked')}`} className="inline-flex items-center gap-1 font-sans text-caption text-content-primary underline decoration-dotted underline-offset-2" data-period-differs="">
                   <span aria-hidden="true" className="inline-block h-2 w-2 rotate-45 border-[1.5px] border-[var(--text)]" />
                   Not as asked
-                </a>
+                </Link>
               ) : null}
             </span>
           ) : <MissingValue variant="label" reason={reasonWord(v.unavailable.dates ?? 'not_recorded')} subject="Period used" />}
@@ -373,10 +374,10 @@ export function runParts({ results, variant: v, detail, evidence, ledger, depth,
       </Part>
     ) : null,
     outcomeAside: failing.length ? (
-      <a href={`${checksHref}#${guardAnchor(failing[0].id)}`} className="inline-flex min-h-6 items-center gap-1.5 text-content-primary underline underline-offset-2" data-outcome-guards="">
+      <Link href={`${checksHref}#${guardAnchor(failing[0].id)}`} className="inline-flex min-h-6 items-center gap-1.5 text-content-primary underline underline-offset-2" data-outcome-guards="">
         <StateMark state="does_not_hold" />
         {failing.length === 1 ? '1 guard does not hold' : `${failing.length} guards do not hold`}
-      </a>
+      </Link>
     ) : null,
     headline: (
       <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:flex sm:flex-wrap sm:gap-x-10" data-headline="">
@@ -670,7 +671,7 @@ export function runParts({ results, variant: v, detail, evidence, ledger, depth,
     // No delisting dates are served (B4.5 is parked): the named limit, never a count of zero.
     namedLimit: (
       <div data-named-limit="survivorship">
-        <StatePrompt id="lab.run.universe-today" actions={(copy) => <a href={namedLimitHref} className={buttonClass({ variant: 'secondary' })}>{copy.primary}</a>} />
+        <StatePrompt id="lab.run.universe-today" actions={(copy) => <Link href={namedLimitHref} className={buttonClass({ variant: 'secondary' })}>{copy.primary}</Link>} />
       </div>
     ),
     cost: <CostFacts receipt={results.receipt} reason={results.unavailable.receipt} stages={results.stageCounts ?? null} />,
@@ -900,7 +901,7 @@ export function GuardWarning({ guards, checksHref = '' }: { guards: readonly Gua
       <StatePrompt
         id={failing.length === 1 ? 'lab.run.guard-fails' : 'lab.run.guards-fail'}
         params={failing.length === 1 ? { name: names[0] } : { count: failing.length, list: names.join(', ') }}
-        actions={(copy) => <a href={`${checksHref}#${guardAnchor(failing[0].id)}`} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</a>}
+        actions={(copy) => <Link href={`${checksHref}#${guardAnchor(failing[0].id)}`} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</Link>}
       />
     </div>
   )

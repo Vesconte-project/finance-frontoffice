@@ -784,6 +784,9 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   test_purged: { word: MISSING_REASON.notReported, detail: 'Removed after its retention period.' },
   not_recorded: { word: MISSING_REASON.notRecorded, detail: 'Not recorded for this run.' },
   not_built: { word: MISSING_REASON.notBuilt, detail: 'Not built yet.' },
+  // The report page names this block but has no drawing for it yet.
+  not_drawn: { word: MISSING_REASON.notBuilt, detail: 'Not drawn here yet.' },
+  holdout_not_offered: { word: MISSING_REASON.notTested, detail: 'The platform does not offer a hold-out yet.' },
   // The variant detail route (finance-backend app/model_lab_detail.py).
   not_exported: { word: MISSING_REASON.notRecorded, detail: 'The engine did not export this for the run.' },
   export_invalid: { word: MISSING_REASON.notKnown, detail: 'The engine’s export cannot be read.' },

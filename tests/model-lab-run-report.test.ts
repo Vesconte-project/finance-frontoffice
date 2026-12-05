@@ -132,6 +132,35 @@ test('blocks: served data wins over the catalogue; without capabilities the know
   assert.equal(last.known, false)
 })
 
+test('blocks: a known id with no probe and no served block is not drawn here, never "not recorded"', async () => {
+  const { results, variant, detail } = await single({ detail: 'v1' })
+  const block = { id: 'outcome.wins_losses', title: 'Wins and losses', place: 'overview' as const, known: true, capability: null }
+  const r = resolveBlock(block, data(detail, results, variant), 'pro')
+  assert.equal(r.state, 'not_evaluated')
+  assert.equal(r.reason, 'Not drawn here yet.')
+  assert.equal(r.served, null)
+  // Served by the backend, it is carried for the generic table instead.
+  const served = { id: 'outcome.wins_losses', state: 'ok', reason: null } as never
+  const withServed = resolveBlock(block, data({ ...detail, blocks: [served] } as VariantDetail, results, variant), 'pro')
+  assert.equal(withServed.state, 'ok')
+  assert.ok(withServed.served)
+  // A probed block that was not recorded still says so.
+  const probed = resolveBlock({ ...block, id: 'context.regimes' }, data({ ...detail, regimes: null, unavailable: {} } as VariantDetail, results, variant), 'pro')
+  assert.notEqual(probed.reason, 'Not drawn here yet.')
+})
+
+test('blocks: the hold-out is not applicable where the platform does not offer it, unless the ledger gives it content', async () => {
+  const { results, variant, detail } = await single({ detail: 'v1' })
+  const block = { id: 'honesty.hold_out', title: 'Hold-out', place: 'checks' as const, known: true, capability: null }
+  const bare = { ...results, envelope: undefined } as TestResults
+  assert.equal(resolveBlock(block, data(detail, bare, variant), 'pro').state, 'ok')
+  const off = resolveBlock(block, { ...data(detail, bare, variant), holdOutOffered: false }, 'pro')
+  assert.equal(off.state, 'not_applicable')
+  assert.ok(off.reason)
+  assert.equal(resolveBlock(block, { ...data(detail, bare, variant), holdOutOffered: false, ledger: { at: 1, of: 2 } }, 'pro').state, 'ok')
+  assert.equal(resolveBlock(block, { ...data(detail, bare, variant), holdOutOffered: true }, 'pro').state, 'ok')
+})
+
 /* ---------- tabs, lead variant, measure ---------- */
 
 test('tabs: addressable, Variants only for a set, anything else is the Overview', () => {

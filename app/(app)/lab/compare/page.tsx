@@ -72,7 +72,7 @@ async function RunPicker({ source, a, results, job }: { source: ModelLabSource; 
   if (own.ok) groups.push({ title: 'This thesis', detail: own.data })
   for (const d of details) if (d.ok) groups.push({ title: d.data.summary.statement, detail: d.data })
   const rows = groups
-    .map((g) => ({ ...g, tests: g.detail.tests.filter((t) => t.status === 'completed' && (t.id !== a.testId || t.kind === 'set')) }))
+    .map((g) => ({ ...g, tests: g.detail.tests.filter((t) => t.status === 'completed' && t.job === job && (t.id !== a.testId || t.kind === 'set')) }))
     .filter((g) => g.tests.length > 0)
   return (
     <Section title="Compare with…" aside={`Job · ${jobName(job)}`}>
@@ -190,10 +190,12 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   const sa = side('A', ra, va, testsA, da)
   const sb = side('B', rb, vb, testsB, db)
   return (
-    <div className="space-y-5" data-comparable={!withheld && c.comparable ? 'yes' : 'no'} data-job-state={withheld ? guard.state : 'same'}>
+    <div className="space-y-5" data-comparable={!withheld && c.comparable ? 'yes' : 'no'} data-job-state={guard.state}>
       {path}
       {head}
       <Sides a={sa} b={sb} change={labHref.compare(a)} />
+      {/* With no facts to hold back, the guard's own line still says what it found. */}
+      {!withheld && guard.state !== 'same' ? <JobGuardLine guard={guard} /> : null}
       {withheld ? (
         <>
           <JobGuardLine guard={guard} />

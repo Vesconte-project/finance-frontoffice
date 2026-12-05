@@ -181,6 +181,10 @@ export type BlockData = Readonly<{
   detail: VariantDetail | null
   /** Why the detail is missing: a reason code (`detail_unread`, `test_purged`). */
   detailMissing: string | null
+  /** Whether the platform offers the hold-out (`holdOutShown`). Absent reads offered. */
+  holdOutOffered?: boolean
+  /** The run's trial ledger as the page has it (the block's other content); absent reads none. */
+  ledger?: unknown
 }>
 
 /** What the platform served for one block: present, or absent with its reason code. */
@@ -250,7 +254,8 @@ export function probeBlock(id: string, data: BlockData): Probe | null {
     case 'honesty.leakage_audit':
       return onDetail(data, 'leakageAudit')
     case 'honesty.hold_out':
-      return { present: true, reason: null }
+      // The block also carries the trial ledger: without a hold-out to show, it holds only when it has that.
+      return data.holdOutOffered === false && !data.results.envelope?.ledger && !data.ledger ? { present: false, reason: 'holdout_not_offered' } : { present: true, reason: null }
     case 'honesty.set_results':
       return r.setResults === undefined ? { present: false, reason: 'envelope_not_served' } : has(r.setResults, r.unavailable.setResults)
     default:
@@ -259,7 +264,7 @@ export function probeBlock(id: string, data: BlockData): Probe | null {
 }
 
 /** Reasons that mean the block does not apply to this run: never a failure, never a pass (N-decisions §8). */
-export const NOT_APPLICABLE_REASONS: ReadonlySet<string> = new Set(['benchmark_is_cash', 'benchmark_is_hypothesis', 'no_market_context', 'model_has_no_seed', 'test_is_a_set'])
+export const NOT_APPLICABLE_REASONS: ReadonlySet<string> = new Set(['benchmark_is_cash', 'benchmark_is_hypothesis', 'no_market_context', 'model_has_no_seed', 'test_is_a_set', 'holdout_not_offered'])
 /** Reasons that mean the plan does not see the block (decision 5): drawn "Locked · plan", never its content. */
 export const LOCKED_REASONS: ReadonlySet<string> = new Set(['internal_plan_required', 'locked_plan'])
 
@@ -298,6 +303,8 @@ export function resolveBlock(block: ReportBlock, data: BlockData, plan: Plan): R
   if (cap?.availability.state === 'locked_plan') return out('locked', cap.availability.reason)
   if (cap && cap.availability.state !== 'available') return out('not_evaluated', cap.availability.reason)
   if (code && NOT_APPLICABLE_REASONS.has(code)) return out('not_applicable', reasonText(code), null)
+  // A block the page names but has no probe for, and the backend did not serve: say it is not drawn, not that it is unrecorded.
+  if (block.known && !probe) return out('not_evaluated', reasonText('not_drawn'))
   return out('not_evaluated', code ? reasonText(code) : reasonText('not_recorded'))
 }
 

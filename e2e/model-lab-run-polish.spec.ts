@@ -41,10 +41,14 @@ test('equity on a log axis, the benchmark fall as an outline, and no red in cont
   await open(page, 'role=investor;detail=audit', 'guided', '?block=why.importance')
   // Ink on both sides of the centre line: the side and the sign carry the direction.
   const bars = page.locator('[data-contributions] [data-share] i')
+  // The check below must run on real bars.
+  await expect(bars.first()).toBeVisible()
+  expect(await bars.count()).toBeGreaterThan(0)
   for (const background of await bars.evaluateAll((els) => els.map((el) => (el as HTMLElement).style.background))) expect(background).toBe('var(--text)')
 })
 
 test('a failed guard is one inline warning beside the guards, and only there', async ({ page }) => {
+  let failedSomewhere = 0
   for (const state of ['role=investor;detail=audit', 'role=investor;detail=v1']) {
     await open(page, state, 'guided', '?tab=checks')
     const section = page.locator('[data-result-block="honesty.checks"]')
@@ -52,11 +56,14 @@ test('a failed guard is one inline warning beside the guards, and only there', a
     const warning = section.locator('[data-prompt-panel][data-status="warning"][data-surface="inline"]')
     await expect(warning, state).toHaveCount(failing ? 1 : 0)
     await expect(page.locator('[data-report-checks] [data-prompt-panel][data-status="warning"]')).toHaveCount(failing ? 1 : 0)
+    failedSomewhere += failing
     if (failing) {
       await expect(warning.locator('[data-prompt-status]')).toHaveText('Warning')
       await expect(warning.getByRole('link', { name: /^See the guards?$/ })).toHaveAttribute('href', /\?tab=checks(&[^#]*)?#check-/)
     }
   }
+  // At least one state had a failing guard, so the warning and its link were really checked.
+  expect(failedSomewhere).toBeGreaterThan(0)
 })
 
 test('the receipt shows one cost and its lines by key, never a total with nothing reused', async ({ page }) => {

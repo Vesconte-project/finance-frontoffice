@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useId, useRef, useState } from 'react'
 import { buttonClass } from '@/components/ui/Button'
@@ -98,7 +99,7 @@ export default function KeepVariant({ testId, variantId, guardsHold, kept, check
                     ))}
                   </ul>
                 ) : null}
-                {named.length ? <a href={`${checksHref}#${guardAnchor(named[0].id as GuardId)}`} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</a> : null}
+                {named.length ? <Link href={`${checksHref}#${guardAnchor(named[0].id as GuardId)}`} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</Link> : null}
               </div>
             )}
           />
