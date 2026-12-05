@@ -60,6 +60,13 @@ import { fixtureAlerts, type AlertsScenario } from './alerts'
 import { BENCH, daysAgoIso, downsample } from './world'
 import { formatDay } from '../../format-date'
 import { thesisDetailVariant, thesisEvidenceVariant, type ThesisDetailScenario } from './thesis-detail'
+import { parseCapabilities, type Capabilities } from '../capabilities'
+import { parseRunIndex, type RunIndexPage } from '../run-index'
+import type { RunsQuery, UniverseRule } from '../read-models'
+import type { UniverseResolution } from '../universes'
+import { fixtureCapabilities, type CapabilitiesFixture, type UniversesFixture } from './capabilities'
+import { heavyRunRows, runIndexPage, type RawRunItem } from './run-index'
+import { resolveFixtureUniverse } from './coverage'
 
 export type FixtureState = Readonly<{
   role: Role
@@ -100,9 +107,15 @@ export type FixtureState = Readonly<{
    * here); `seen` also reads those dates as shown before; `other` keeps the dates but no variant.
    */
   holdout: 'none' | 'kept' | 'seen' | 'other'
+  /** FO-1: the capabilities payload as served today (`v1`), the backend's layout example (`rich`), or not served (404, an older platform). */
+  capabilities: CapabilitiesFixture
+  /** FO-1: the run index on this account's runs (`normal`) or on the 486-run account of the design data (`heavy`). */
+  scale: 'normal' | 'heavy'
+  /** FO-1: universe kinds as served today, with no resolver (`today`), or as once BE-5 resolves watchlist, sector, ETFs and country (`wired`). */
+  universes: UniversesFixture
 }>
 
-export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', set: 'plain', review: 'some', checks: 'served', keep: 'ok', holdout: 'none', settings: 'on' }
+export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', set: 'plain', review: 'some', checks: 'served', keep: 'ok', holdout: 'none', settings: 'on', capabilities: 'v1', scale: 'normal', universes: 'today' }
 
 const CHOICES = {
   role: ['investor', 'admin'],
@@ -123,6 +136,9 @@ const CHOICES = {
   checks: ['served', 'trials', 'absent'],
   keep: ['ok', 'refuse'],
   holdout: ['none', 'kept', 'seen', 'other'],
+  capabilities: ['v1', 'rich', 'absent'],
+  scale: ['normal', 'heavy'],
+  universes: ['today', 'wired'],
 } as const
 
 export const FIXTURE_STATE_COOKIE = 'model_lab_preview'
@@ -144,7 +160,7 @@ export function serializeFixtureState(state: FixtureState): string {
 
 const RUN_SECONDS = 8
 const FAIL_AT = 50
-const WATCHLIST_SAMPLE = ['AAPL', 'MSFT', 'NVDA', 'COST', 'V', 'LLY']
+export const WATCHLIST_SAMPLE = ['AAPL', 'MSFT', 'NVDA', 'COST', 'V', 'LLY']
 const STAGES: readonly (readonly [string, string, string])[] = [
   ['Preparing your assets and data', 'feature-store', 'Snapshot snap-2026-10-14 attached'],
   ['Training on past periods only', 'ml-lab', 'Walk-forward folds trained'],
@@ -268,6 +284,9 @@ export function resetFixtureWorld(): void {
   globalRef.__modelLabFixtureWorld = createWorld()
 }
 
+/** finance-backend `DOES_JOB`: the job a stored sentence's `does` derives; `fall-less` has none. */
+const JOB_OF_DOES: Readonly<Record<string, string>> = { outperform: 'beat', rise: 'rise', barrier: 'barrier' }
+
 function round1(x: number): number {
   return Math.round(x * 10) / 10
 }
@@ -313,6 +332,76 @@ export class FixtureSource implements ModelLabSource {
       unreadAlerts: await this.unreadAlerts(),
       premiumDeletedAt: this.state.plan === 'free' ? '2027-01-12T00:00:00.000Z' : null,
     }
+  }
+
+  /* ---------- FO-1: capabilities, run index, universe resolve ---------- */
+
+  async capabilities(): Promise<Capabilities> {
+    if (this.state.capabilities === 'absent') throw new ModelLabError('not-found')
+    return parseCapabilities(fixtureCapabilities(this.state.capabilities, this.state.plan, this.state.universes))
+  }
+
+  async listRuns(query: RunsQuery): Promise<RunIndexPage> {
+    const rows = this.state.scale === 'heavy' ? heavyRunRows(this.now()) : this.accountRunRows()
+    return parseRunIndex(runIndexPage(rows, query))
+  }
+
+  async resolveUniverse(rule: UniverseRule, tickers: readonly string[] | null = null): Promise<UniverseResolution> {
+    // Today the platform has no resolver: the same honest answer as `BackendSource` on a 404.
+    if (this.state.universes === 'today') return { outcome: 'not_open', rule }
+    const served = this.state.capabilities === 'absent' ? null : (await this.capabilities()).universes.find((u) => u.kind === rule.kind)
+    if (served && served.availability.state !== 'available' && rule.kind !== 'platform') return { outcome: 'unavailable', rule, availability: served.availability }
+    return resolveFixtureUniverse(rule, tickers, {
+      watchlist: WATCHLIST_SAMPLE,
+      asOf: new Date(this.now()).toISOString().slice(0, 10),
+      availability: served?.availability ?? null,
+    })
+  }
+
+  /** The run index rows of this account's theses, in the platform's shape, from the same tests the thesis pages show. */
+  private accountRunRows(): RawRunItem[] {
+    if (this.state.account === 'empty') return []
+    const specs = this.state.account === 'many' ? [...this.world.specs, ...MANY_THESIS_SPECS] : this.world.specs
+    const rows: RawRunItem[] = []
+    for (const spec of specs) {
+      const thesisId = specId(spec.key)
+      const keptTests = new Set((this.world.keeps.get(thesisId) ?? []).map((k) => k.testId))
+      for (const test of this.world.tests.get(thesisId) ?? []) {
+        const only = test.variants === 1 ? this.world.results.get(test.id)?.variants[0] : undefined
+        const net = only?.netReturn ?? null
+        const bench = net !== null && only?.excessPoints != null ? net - only.excessPoints : null
+        const settled = test.status === 'completed' || test.status === 'expired'
+        const reason = test.variants !== 1 ? 'test_is_a_set' : !settled ? 'not_completed' : null
+        // A missing number always says why; the fixture's bundles carry no worst fall in the durable record.
+        const missing = (value: number | null) => (value === null ? reason ?? 'durable_record_missing' : null)
+        const unavailable = Object.fromEntries(
+          Object.entries({ return_after_costs: missing(net), benchmark_return: missing(bench), worst_fall: reason ?? 'not_recorded' }).filter(([, why]) => why !== null)
+        )
+        rows.push({
+          test_id: test.id,
+          run_id: test.status === 'expired' ? null : fixtureId(`run-of:${test.id}`),
+          thesis_id: thesisId,
+          thesis_title: spec.statement,
+          statement: spec.statement,
+          job: JOB_OF_DOES[spec.sentence.does] ?? null,
+          // finance-backend `universe_of`: one asset is `one`, more is `list`, none has no kind.
+          universe: { kind: spec.assets.length === 0 ? null : spec.assets.length === 1 ? 'one' : 'list', count: spec.assets.length },
+          at: test.at,
+          finished_at: test.status === 'running' || test.status === 'expired' ? null : test.at,
+          status: test.status,
+          failure_code: null,
+          variants: test.variants,
+          kept: keptTests.has(test.id),
+          cost: test.cost,
+          numbers: { return_after_costs: net, benchmark_return: bench, worst_fall: null, unavailable },
+          unavailable: {
+            ...(test.status === 'running' ? { finished_at: 'not_finished' } : test.status === 'expired' ? { finished_at: 'job_purged' } : {}),
+            ...(spec.assets.length === 0 ? { universe: 'no_assets' } : {}),
+          },
+        })
+      }
+    }
+    return rows
   }
 
   async listTheses(): Promise<readonly ThesisSummary[]> {

@@ -53,6 +53,10 @@ import {
   type WithdrawOutcome,
 } from './models'
 import { parseSettings, type SettingsCatalogue } from './settings'
+import { parseCapabilities, type Capabilities } from './capabilities'
+import { parseRunIndex, type RunIndexPage } from './run-index'
+import { runsQueryString, type RunsQuery, type UniverseRule } from './read-models'
+import { parseUniverseResolution, type UniverseResolution } from './universes'
 import { platformSession } from '../platform-server'
 import type { ModelLabSource, PanelPatch } from './source'
 
@@ -119,6 +123,38 @@ export class BackendSource implements ModelLabSource {
       return parseSettings(await response.json())
     } catch {
       return null
+    }
+  }
+  /** Read raw: setting ids and option ids keep the platform's spelling (`capabilities.ts`). */
+  async capabilities(): Promise<Capabilities> {
+    try {
+      const response = await this.session.request(this.scoped('/model-lab/capabilities'))
+      return parseCapabilities(await response.json())
+    } catch (error) {
+      throw toModelLabError(error)
+    }
+  }
+  /** Read raw: `counts.by_job` is keyed by job words (`run-index.ts`). */
+  async listRuns(query: RunsQuery): Promise<RunIndexPage> {
+    try {
+      const response = await this.session.request(this.scoped(`/model-lab/runs?${runsQueryString(query)}`))
+      return parseRunIndex(await response.json())
+    } catch (error) {
+      throw toModelLabError(error)
+    }
+  }
+  /**
+   * BE-5 is not served yet: a 404 is the honest "not open" answer, as the panels read a 404,
+   * never a list invented in its place. The body is the one the BFF checked, rebuilt.
+   */
+  async resolveUniverse(rule: UniverseRule, tickers: readonly string[] | null = null): Promise<UniverseResolution> {
+    try {
+      const body = { account_id: this.session.account.id, rule: { kind: rule.kind, ref: rule.ref, cap: rule.cap }, ...(tickers ? { tickers: [...tickers] } : {}) }
+      const response = await this.session.request('/model-lab/universes/resolve', { method: 'POST', body })
+      return parseUniverseResolution(await response.json(), rule)
+    } catch (error) {
+      if (error instanceof PlatformError && error.status === 404) return { outcome: 'not_open', rule }
+      throw toModelLabError(error)
     }
   }
   async listTheses() { return this.list<ThesisSummary>(await this.read('/model-lab/theses'), 'theses').map(withThesisJob) }

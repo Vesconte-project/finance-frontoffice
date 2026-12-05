@@ -1,0 +1,421 @@
+import assert from 'node:assert/strict'
+import test, { beforeEach } from 'node:test'
+import { handleModelLabRequest, type BffRequest } from '../lib/model-lab/bff'
+import { CAPABILITY_STATES, UNKNOWN_KIND_REASON, UNKNOWN_STATE_REASON, capabilityTag, exitgapBelowConf, parseCapabilities, whenHolds } from '../lib/model-lab/capabilities'
+import { ModelLabError } from '../lib/model-lab/contract'
+import { CAPABILITIES_RICH } from '../lib/model-lab/fixtures/capabilities-rich'
+import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
+import { coverage, COVERAGE_NON_US, COVERAGE_SYMBOLS } from '../lib/model-lab/fixtures/coverage'
+import { HEAVY_THESES, decodeRunCursor, encodeRunCursor } from '../lib/model-lab/fixtures/run-index'
+import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld, parseFixtureState, type FixtureState } from '../lib/model-lab/fixtures/source'
+import { parseRunsQuery, parseUniverseResolveBody, runsQueryString, type RunsQuery } from '../lib/model-lab/read-models'
+import { parseRunIndex, type RunIndexPage } from '../lib/model-lab/run-index'
+import { MEMBERS_TODAY, parseUniverseResolution, type UniverseResolution } from '../lib/model-lab/universes'
+
+/*
+ * FO-1 (N-decisions §10.3): the sources serve capabilities, the run index and universe resolve.
+ * The capabilities fixtures are finance-backend's own exports (483d953); the run index and
+ * resolver shapes follow BE-4 `RunIndexResponse` and the "Universes (BE-5)" shape in the
+ * backend's capabilities document. Numbers and symbols are synthetic.
+ */
+
+beforeEach(() => resetFixtureWorld())
+
+const upstream = (fn: () => unknown) => assert.throws(fn, (e: unknown) => e instanceof ModelLabError && e.code === 'upstream')
+const invalid = (fn: () => unknown) => assert.throws(fn, (e: unknown) => e instanceof ModelLabError && e.code === 'invalid')
+const clone = <T,>(value: T): T => structuredClone(value)
+type Json = Record<string, unknown>
+const v1 = () => clone(CAPABILITIES_V1) as Json & { jobs: Json[]; universes: Json[]; sections: (Json & { settings: Json[] })[]; constraints: Json[]; result_blocks: Json[] }
+
+/* ---------- capabilities: the contract ---------- */
+
+test('both backend exports parse: the served payload and the layout example', () => {
+  const served = parseCapabilities(CAPABILITIES_V1)
+  assert.equal(served.example, false)
+  assert.equal(served.viewer.plan, 'internal')
+  assert.deepEqual(served.jobs.map((j) => j.id), ['beat', 'rise', 'barrier', 'size', 'crash', 'risk', 'rank', 'signal', 'rating', 'rebound', 'fair'])
+  assert.deepEqual(served.universes.map((u) => u.kind), ['one', 'list', 'watchlist', 'sector', 'etf', 'country', 'platform'])
+  assert.deepEqual(served.sections.map((s) => s.id), ['job', 'stocks', 'target', 'features', 'model', 'rules', 'review'])
+  assert.equal(served.resultBlocks.length, 34)
+  assert.equal(served.limits.symbolYears.limit, 662)
+  assert.equal(served.features.catalogue, null)
+  // Every rule universe names its limit (decision 2).
+  for (const u of served.universes.filter((x) => x.membership === 'current')) assert.match(u.limit?.text ?? '', new RegExp(`^${MEMBERS_TODAY}`))
+  // Setting ids keep the platform's spelling: the payload is read raw.
+  const rigor = served.constraints.find((c) => c.setting === 'rigor')
+  assert.deepEqual(rigor?.when, [{ variants_above: [1] }])
+  assert.equal(served.sections.flatMap((s) => s.settings).find((s) => s.id === 'reuse_test_id')?.availability.state, 'not_yet')
+
+  const rich = parseCapabilities(CAPABILITIES_RICH)
+  assert.equal(rich.example, true)
+  assert.ok(rich.exampleNote)
+  assert.ok((rich.features.catalogue?.length ?? 0) >= 55)
+  assert.equal(rich.jobs.find((j) => j.id === 'rank')?.availability.state, 'available')
+  assert.equal(rich.resultBlocks.find((b) => b.id === 'honesty.checks')?.availability.state, 'locked_plan')
+  assert.deepEqual(rich.sections.find((s) => s.id === 'target')?.settings.find((s) => s.id === 'classes')?.options?.map((o) => o.id), [2, 3])
+})
+
+test('every served state reads through the one tag function, with its reason', () => {
+  const served = parseCapabilities(CAPABILITIES_RICH)
+  const all = [...served.jobs, ...served.universes, ...served.resultBlocks].map((e) => e.availability)
+  assert.ok(all.every((a) => (CAPABILITY_STATES as readonly string[]).includes(a.state)))
+  for (const a of all) {
+    const tag = capabilityTag(a, { plan: 'pro' })
+    assert.equal(tag.selectable, a.state === 'available')
+    assert.equal(tag.upgrade, false)
+    if (a.state !== 'available') assert.ok(tag.reason, 'a tag never appears alone')
+  }
+  const locked = served.resultBlocks.find((b) => b.id === 'honesty.checks')!.availability
+  assert.equal(capabilityTag(locked, { plan: 'pro' }).tag, 'Locked · plan')
+  assert.equal(capabilityTag(served.jobs.find((j) => j.id === 'rating')!.availability, { plan: 'pro' }).tag, 'Needs data')
+  assert.equal(capabilityTag(served.universes.find((u) => u.kind === 'platform')!.availability, { plan: 'pro' }).tag, 'Needs a decision')
+  assert.equal(capabilityTag(served.universes.find((u) => u.kind === 'sector')!.availability, { plan: 'pro' }).tag, 'Not yet')
+})
+
+test('a malformed payload is upstream', () => {
+  const broken: ((b: ReturnType<typeof v1>) => void)[] = [
+    (b) => { b.schema = 'something.else' },
+    (b) => { b.version = 2 },
+    (b) => { delete b.jobs },
+    (b) => { delete b.limits },
+    (b) => { b.jobs[0].availability = { state: 'not_yet', reason: null } },
+    (b) => { b.jobs[0].id = 'Beat a benchmark' },
+    (b) => { b.jobs.push(clone(b.jobs[0])) },
+    (b) => { b.universes[3].limit = null },
+    (b) => { b.universes[0].max_assets = 0 },
+    (b) => { b.sections[0].settings[0].options = [{ id: { x: 1 }, label: null, availability: { state: 'available', reason: null }, note: null }] },
+    (b) => { b.sections[1].settings[1].min = 20 },
+    (b) => { b.constraints[0].when = [{}] },
+    (b) => { b.result_blocks[0].fields = 'series' },
+    (b) => { (b.limits as Json).history_years = { min: 5, max: 1 } },
+    (b) => { b.settings_catalogue = null },
+  ]
+  for (const [i, change] of broken.entries()) {
+    const body = v1()
+    change(body)
+    upstream(() => parseCapabilities(body))
+    assert.ok(i >= 0)
+  }
+  upstream(() => parseCapabilities(null))
+  upstream(() => parseCapabilities([]))
+})
+
+test('unknown future entries degrade, never fail the page', () => {
+  const body = v1()
+  body.new_part = { anything: true }
+  // A state word this site does not know: the most conservative tag, not selectable, with a reason.
+  body.jobs[0].availability = { state: 'in_review', reason: null }
+  body.jobs.push({ ...clone(body.jobs[1]), id: 'meta_label', name: 'Meta label', availability: { state: 'preview', reason: 'Trying it out.' } })
+  body.jobs.push({ ...clone(body.jobs[1]), id: 'old_job', availability: { state: 'retired', reason: 'Gone.' } })
+  body.universes.push({ ...clone(body.universes[3]), kind: 'index' })
+  body.sections[0].settings.push({ ...clone(body.sections[0].settings[0]), id: 'shape', kind: 'slider2d' })
+  body.constraints.push({ ...clone(body.constraints[0]), effect: 'warn_softly' })
+  body.result_blocks.push({ id: 'outcome.new', surface: 'stream', fields: ['x'], plan: null, availability: { state: 'available', reason: null } })
+  const read = parseCapabilities(body)
+  const beat = read.jobs.find((j) => j.id === 'beat')!
+  assert.deepEqual(beat.availability, { state: 'not_yet', reason: UNKNOWN_STATE_REASON, served: 'in_review' })
+  assert.deepEqual(capabilityTag(beat.availability, { plan: 'pro' }), { tag: 'Not yet', reason: UNKNOWN_STATE_REASON, selectable: false, upgrade: false })
+  const meta = read.jobs.find((j) => j.id === 'meta_label')!
+  assert.deepEqual([meta.availability.state, meta.availability.reason], ['not_yet', 'Trying it out.'])
+  assert.equal(read.jobs.some((j) => j.id === 'old_job'), false, 'retired is not shown')
+  assert.equal(read.universes.some((u) => (u.kind as string) === 'index'), false)
+  const shape = read.sections[0].settings.find((s) => s.id === 'shape')!
+  assert.deepEqual([shape.kind, shape.servedKind, shape.availability.state, shape.availability.reason], ['other', 'slider2d', 'not_yet', UNKNOWN_KIND_REASON])
+  assert.equal(read.constraints.length, 5)
+  assert.equal(read.resultBlocks.find((b) => b.id === 'outcome.new')?.surface, null)
+})
+
+test('a served when holds as the quote decides, pseudo-settings included', () => {
+  const served = parseCapabilities(CAPABILITIES_V1)
+  const exitgap = served.constraints.find((c) => c.setting === 'exitgap')!
+  assert.deepEqual(exitgap.when, [{ exitgap_below_conf: [true], label: ['barrier'] }, { exitgap_below_conf: [true], model: ['ridge'] }])
+  assert.equal(exitgapBelowConf([5], [55]), true)
+  assert.equal(exitgapBelowConf([60, 70], [50, 55]), false)
+  assert.equal(exitgapBelowConf([60, 50], [55]), true, 'some exitgap below some conf')
+  assert.equal(exitgapBelowConf([], [55]), false)
+  const choose = (values: Record<string, (string | number)[]>, variants = 1) => ({ values, variants })
+  assert.equal(whenHolds(exitgap.when, choose({ label: ['barrier'], model: ['logit'], exitgap: [5], conf: [55] })), true)
+  assert.equal(whenHolds(exitgap.when, choose({ label: ['barrier'], model: ['logit'], exitgap: [60], conf: [55] })), false, 'exitgap at or above conf: no note')
+  assert.equal(whenHolds(exitgap.when, choose({ label: ['outperform'], model: ['ridge'], exitgap: [5], conf: [55] })), true)
+  assert.equal(whenHolds(exitgap.when, choose({ label: ['outperform'], model: ['logit'], exitgap: [5], conf: [55] })), false)
+  const rigor = served.constraints.find((c) => c.setting === 'rigor')!
+  assert.equal(whenHolds(rigor.when, choose({}, 2)), true)
+  assert.equal(whenHolds(rigor.when, choose({}, 1)), false)
+  assert.equal(whenHolds([{ some_new_pseudo: [true] }], choose({})), false, 'an unknown key does not hold')
+})
+
+/* ---------- capabilities: the fixture source ---------- */
+
+test('the fixture serves the payload per viewer, like the platform', async () => {
+  const pro = await new FixtureSource(DEFAULT_FIXTURE_STATE).capabilities()
+  assert.equal(pro.viewer.plan, 'pro')
+  assert.equal(pro.resultBlocks.find((b) => b.id === 'honesty.checks')?.availability.state, 'locked_plan')
+  assert.equal(pro.resultBlocks.find((b) => b.id === 'outcome.headline')?.availability.state, 'available')
+  assert.equal(pro.universes.find((u) => u.kind === 'sector')?.availability.state, 'not_yet')
+  const wired = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, universes: 'wired' }).capabilities()
+  assert.deepEqual(wired.universes.filter((u) => u.availability.state === 'available').map((u) => u.kind), ['one', 'list', 'watchlist', 'sector', 'etf', 'country'])
+  assert.equal(wired.universes.find((u) => u.kind === 'platform')?.availability.state, 'needs_decision')
+  const rich = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, capabilities: 'rich' }).capabilities()
+  assert.equal(rich.example, true)
+  await assert.rejects(new FixtureSource({ ...DEFAULT_FIXTURE_STATE, capabilities: 'absent' }).capabilities(), (e: unknown) => e instanceof ModelLabError && e.code === 'not-found')
+  // The preview cookie knows the three new axes, and refuses words outside them.
+  const state = parseFixtureState('scale=heavy;universes=wired;capabilities=rich')
+  assert.deepEqual([state.scale, state.universes, state.capabilities], ['heavy', 'wired', 'rich'])
+  assert.equal(parseFixtureState('scale=huge').scale, 'normal')
+})
+
+/* ---------- the run index: the reader ---------- */
+
+const runItem = (patch: Json = {}): Json => ({
+  test_id: 't1', run_id: 'j1', thesis_id: 'th1', thesis_title: 'A thesis', statement: 'A sentence', job: 'beat',
+  universe: { kind: 'list', count: 8 }, at: '2026-12-04T10:00:00+00:00', finished_at: '2026-12-04T10:06:00+00:00',
+  status: 'completed', failure_code: null, variants: 1, kept: false, cost: 1.4,
+  numbers: { return_after_costs: 3.2, benchmark_return: 1.1, worst_fall: -12.5, unavailable: {} }, unavailable: {}, ...patch,
+})
+const runPage = (patch: Json = {}): Json => ({
+  job: 'beat', items: [runItem()], next_cursor: null,
+  counts: { total: 1, by_job: { beat: 1, rise: 0, barrier: 0, meta_label: 0 }, job_not_recorded: 0 }, ...patch,
+})
+
+test('the run index reads the BE-4 shape, raw, into camelCase', () => {
+  const page = parseRunIndex(runPage())
+  assert.equal(page.job, 'beat')
+  assert.deepEqual(page.counts, { total: 1, byJob: { beat: 1, rise: 0, barrier: 0, meta_label: 0 }, jobNotRecorded: 0 })
+  const [item] = page.items
+  assert.deepEqual([item.testId, item.runId, item.thesisTitle, item.universe, item.kept, item.cost], ['t1', 'j1', 'A thesis', { kind: 'list', count: 8 }, false, 1.4])
+  assert.deepEqual(item.numbers, { returnAfterCosts: 3.2, benchmarkReturn: 1.1, worstFall: -12.5, unavailable: {} })
+  // A set has no headline: each number is null with its reason.
+  const set = parseRunIndex(runPage({ items: [runItem({ variants: 4, numbers: { return_after_costs: null, benchmark_return: null, worst_fall: null, unavailable: { return_after_costs: 'test_is_a_set', benchmark_return: 'test_is_a_set', worst_fall: 'test_is_a_set' } } })] }))
+  assert.equal(set.items[0].numbers.unavailable.returnAfterCosts, 'test_is_a_set')
+  // Older shape without `job_not_recorded`; a newer status and universe kind degrade.
+  const older = runPage({ items: [runItem({ status: 'archived', universe: { kind: 'index', count: 30 } })] })
+  delete (older.counts as Json).job_not_recorded
+  const read = parseRunIndex(older)
+  assert.deepEqual([read.counts.jobNotRecorded, read.items[0].status, read.items[0].universe?.kind], [0, 'unknown', null])
+  // A run with no assets has a count and no kind (finance-backend 483d953 `universe_of`); no count at all is null.
+  const empty = parseRunIndex(runPage({ items: [runItem({ universe: { kind: null, count: 0 }, unavailable: { universe: 'no_assets' } })] })).items[0]
+  assert.deepEqual([empty.universe, empty.unavailable], [{ kind: null, count: 0 }, { universe: 'no_assets' }])
+  assert.equal(parseRunIndex(runPage({ items: [runItem({ universe: null, unavailable: { universe: 'not_recorded' } })] })).items[0].universe, null)
+})
+
+test('a malformed run index is upstream', () => {
+  for (const patch of [
+    { job: 'Beat' },
+    { items: [runItem({ job: 'rise' })] },
+    { items: [runItem({ numbers: { return_after_costs: null, benchmark_return: 1, worst_fall: 1, unavailable: {} } })] },
+    { items: [runItem({ at: 'yesterday' })] },
+    { items: [runItem({ cost: -1 })] },
+    { items: [runItem({ kept: 'no' })] },
+    { items: [runItem({ status: 3 })] },
+    { counts: { total: 0, by_job: { beat: 0 } } },
+    { counts: { total: 1, by_job: { Beat: 1 } } },
+    { next_cursor: 7 },
+  ]) upstream(() => parseRunIndex(runPage(patch)))
+})
+
+test('the run index query takes thesis_id and limit, and nothing else new', () => {
+  const thesis = '11111111-2222-4333-8444-555555555555'
+  const query = parseRunsQuery(new URLSearchParams(`job=beat&thesis_id=${thesis}&limit=50`))
+  assert.deepEqual(query, { job: 'beat', thesisId: thesis, limit: 50 })
+  assert.equal(runsQueryString(query), `job=beat&thesis_id=${thesis}&limit=50`)
+  // finance-backend 483d953 refuses every rule kind until runs store their rule (BE-6).
+  assert.deepEqual(parseRunsQuery(new URLSearchParams('job=beat&universe_kind=one')), { job: 'beat', universeKind: 'one' })
+  for (const kind of ['watchlist', 'sector', 'country', 'etf', 'platform']) invalid(() => parseRunsQuery(new URLSearchParams(`job=beat&universe_kind=${kind}`)))
+  for (const q of ['job=beat&thesis_id=abc', 'job=beat&limit=0', 'job=beat&limit=101', 'job=beat&limit=1.5', 'job=beat&sort=at']) invalid(() => parseRunsQuery(new URLSearchParams(q)))
+})
+
+/* ---------- the run index: the fixture ---------- */
+
+const NOW = Date.parse('2026-12-05T15:00:00Z')
+const heavy = (state: Partial<FixtureState> = {}) => new FixtureSource({ ...DEFAULT_FIXTURE_STATE, scale: 'heavy', ...state }, undefined, () => NOW)
+
+async function everyPage(source: FixtureSource, query: RunsQuery): Promise<RunIndexPage['items']> {
+  const out: RunIndexPage['items'][number][] = []
+  let cursor: string | undefined
+  for (let i = 0; i < 100; i++) {
+    const page = await source.listRuns({ ...query, cursor })
+    out.push(...page.items)
+    if (!page.nextCursor) return out
+    cursor = page.nextCursor
+  }
+  throw new Error('paging never ended')
+}
+
+test('the heavy account has the design data counts: 486 runs, 31 theses, 9 kept, pages of 25', async () => {
+  assert.equal(HEAVY_THESES.length, 31)
+  const first = await heavy().listRuns({ job: 'beat' })
+  assert.deepEqual(first.counts.byJob, { beat: 212, rise: 96, barrier: 141, size: 37, crash: 0, risk: 0, rank: 0, signal: 0, rating: 0, rebound: 0, fair: 0 })
+  assert.equal(Object.values(first.counts.byJob).reduce((a, b) => a + b, 0), 486)
+  assert.equal(first.counts.total, 212)
+  assert.equal(first.items.length, 25)
+  assert.ok(first.nextCursor)
+  const kept = await heavy().listRuns({ job: 'beat', kept: true })
+  assert.equal(Object.values(kept.counts.byJob).reduce((a, b) => a + b, 0), 9)
+  const all = (await Promise.all((['beat', 'rise', 'barrier', 'size'] as const).map((job) => everyPage(heavy(), { job })))).flat()
+  assert.equal(all.length, 486)
+  assert.equal(new Set(all.map((r) => r.testId)).size, 486)
+  assert.equal(new Set(all.map((r) => r.thesisId)).size, 31)
+  assert.equal(all.filter((r) => r.kept).length, 9)
+  // The founder's theses never appear in the scale account (R3-11), and neither does GLD.
+  for (const name of ['Recent winners', 'Calm stocks', 'Gold fund']) assert.equal(all.some((r) => r.thesisTitle === name), false)
+})
+
+test('the heavy pages are deterministic, newest first, and the keyset cursor walks them without gaps', async () => {
+  const a = await heavy().listRuns({ job: 'barrier' })
+  const b = await heavy().listRuns({ job: 'barrier' })
+  assert.deepEqual(a, b)
+  const rows = await everyPage(heavy(), { job: 'barrier' })
+  assert.equal(rows.length, 141)
+  for (let i = 1; i < rows.length; i++) assert.ok(rows[i - 1].at >= rows[i].at, 'sorted by date only')
+  const cursor = encodeRunCursor(rows[24].at, rows[24].testId)
+  assert.equal(a.nextCursor, cursor)
+  assert.deepEqual(decodeRunCursor(cursor), { at: rows[24].at, testId: rows[24].testId })
+  assert.equal((await heavy().listRuns({ job: 'barrier', cursor })).items[0].testId, rows[25].testId)
+  invalid(() => decodeRunCursor('bm90LWpzb24'))
+  await assert.rejects(heavy().listRuns({ job: 'barrier', cursor: 'bm90LWpzb24' }), (e: unknown) => e instanceof ModelLabError && e.code === 'invalid')
+})
+
+test('the heavy account filters by search, universe kind and thesis; counts follow the filters', async () => {
+  const banks = await heavy().listRuns({ job: 'beat', q: 'BIG BANKS' })
+  assert.equal(banks.counts.total, 15)
+  assert.equal(banks.counts.byJob.barrier, 18, 'other jobs are counted under the same search')
+  const one = await everyPage(heavy(), { job: 'beat', universeKind: 'one' })
+  assert.ok(one.length > 0 && one.every((r) => r.universe?.kind === 'one'))
+  const lists = await heavy().listRuns({ job: 'beat', universeKind: 'list' })
+  assert.equal(lists.counts.total + (await heavy().listRuns({ job: 'beat', universeKind: 'one' })).counts.total, 212)
+  const thesisId = one[0].thesisId
+  const ofThesis = await everyPage(heavy(), { job: 'beat', thesisId })
+  assert.ok(ofThesis.every((r) => r.thesisId === thesisId))
+  assert.equal((await heavy().listRuns({ job: 'beat', limit: 100 })).items.length, 100)
+})
+
+test('the normal account lists the tests its thesis pages show; a run with no job is counted apart', async () => {
+  const source = new FixtureSource(DEFAULT_FIXTURE_STATE)
+  const beat = await source.listRuns({ job: 'beat' })
+  assert.ok(beat.items.length > 0)
+  assert.ok(beat.items.every((r) => r.job === 'beat'))
+  // The `quiet` thesis says "falls less", which is not a job.
+  assert.ok(beat.counts.jobNotRecorded > 0)
+  const thesis = await source.getThesis(beat.items[0].thesisId)
+  assert.ok(thesis.tests.some((t) => t.id === beat.items[0].testId))
+  assert.equal((await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, account: 'empty' }).listRuns({ job: 'beat' })).counts.total, 0)
+})
+
+/* ---------- universe resolve ---------- */
+
+const wired = () => new FixtureSource({ ...DEFAULT_FIXTURE_STATE, universes: 'wired' }, undefined, () => NOW)
+const resolved = (r: UniverseResolution) => {
+  assert.equal(r.outcome, 'resolved')
+  return r as Extract<UniverseResolution, { outcome: 'resolved' }>
+}
+
+test('the fixture coverage is 686 symbols, 125 outside the US, without GLD', () => {
+  const COVERAGE = coverage()
+  assert.equal(COVERAGE.length, COVERAGE_SYMBOLS)
+  assert.equal(new Set(COVERAGE.map((s) => s.ticker)).size, 686)
+  assert.equal(COVERAGE.filter((s) => s.country !== 'US').length, COVERAGE_NON_US)
+  assert.equal(COVERAGE.some((s) => s.ticker === 'GLD'), false)
+})
+
+test('today the resolver is not open, in the fixture as on the platform', async () => {
+  const r = await new FixtureSource(DEFAULT_FIXTURE_STATE).resolveUniverse({ kind: 'sector', ref: 'Technology', cap: null })
+  assert.deepEqual(r, { outcome: 'not_open', rule: { kind: 'sector', ref: 'Technology', cap: null } })
+})
+
+test('the fixture resolves one stock, a list, the watchlist, a sector, a country and the whole platform', async () => {
+  const one = resolved(await wired().resolveUniverse({ kind: 'one', ref: null, cap: null }, ['AAPL']))
+  assert.deepEqual([one.tickers, one.membership, one.limit], [['AAPL'], 'chosen', null])
+  const list = resolved(await wired().resolveUniverse({ kind: 'list', ref: null, cap: null }, ['MSFT', 'ZZZZ9', 'EDP.LS']))
+  assert.deepEqual(list.tickers, ['MSFT', 'EDP.LS'])
+  assert.deepEqual(list.dropped, [{ ticker: 'ZZZZ9', reason: 'not_in_dataset' }])
+  const watch = resolved(await wired().resolveUniverse({ kind: 'watchlist', ref: null, cap: null }))
+  assert.deepEqual([watch.count, watch.membership, watch.limit], [6, 'chosen', null])
+
+  const tech = resolved(await wired().resolveUniverse({ kind: 'sector', ref: 'technology', cap: null }))
+  assert.equal(tech.membership, 'current')
+  assert.match(tech.limit?.text ?? '', /^Today's members only/)
+  assert.ok(tech.count > 0 && tech.count <= 100)
+  assert.equal(tech.tickers[0], 'AAPL')
+  assert.ok(tech.tickers.every((t) => coverage().find((s) => s.ticker === t)?.country === 'US'), 'sector v1 is US-listed names')
+  assert.equal(tech.asOf, '2026-12-05')
+  const top10 = resolved(await wired().resolveUniverse({ kind: 'sector', ref: 'Technology', cap: { by: 'market_cap', n: 10 } }))
+  assert.equal(top10.count, 10)
+  assert.equal(top10.dropped.length, tech.count + tech.dropped.length - 10)
+  assert.ok(top10.dropped.every((d) => d.reason === 'over_cap'))
+
+  const portugal = resolved(await wired().resolveUniverse({ kind: 'country', ref: 'Portugal', cap: null }))
+  assert.equal(portugal.count, 8)
+  assert.deepEqual(resolved(await wired().resolveUniverse({ kind: 'country', ref: 'PT', cap: null })).tickers, portugal.tickers)
+  const etfs = resolved(await wired().resolveUniverse({ kind: 'etf', ref: null, cap: null }))
+  assert.ok(etfs.tickers.includes('SPY') && !etfs.tickers.includes('GLD'))
+
+  const platform = resolved(await wired().resolveUniverse({ kind: 'platform', ref: null, cap: null }))
+  assert.deepEqual([platform.count, platform.dropped.length], [100, 586])
+  assert.equal(platform.availability.state, 'needs_decision', 'whole platform stays "Needs a decision"')
+
+  await assert.rejects(wired().resolveUniverse({ kind: 'sector', ref: 'Shipping', cap: null }), (e: unknown) => e instanceof ModelLabError && e.code === 'invalid')
+  // Deterministic.
+  assert.deepEqual(resolved(await wired().resolveUniverse({ kind: 'sector', ref: 'technology', cap: null })), tech)
+})
+
+test('a country resolves the largest names up to the cap, on either capabilities payload', async () => {
+  const source = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, universes: 'wired', capabilities: 'rich' }, undefined, () => NOW)
+  const us = resolved(await source.resolveUniverse({ kind: 'country', ref: 'US', cap: { by: 'market_cap', n: 20 } }))
+  assert.deepEqual([us.count, us.tickers[0], us.availability.state], [20, 'AAPL', 'available'])
+})
+
+test('the resolve answer is read strictly; a rule universe always names its limit', () => {
+  const rule = { kind: 'sector', ref: 'Technology', cap: null } as const
+  const body = (patch: Json = {}): Json => ({
+    rule, resolved: { tickers: ['AAPL', 'MSFT'], count: 2, as_of: '2026-12-05', dataset_sha256: 'a', universe_sha256: 'b', membership: 'current' },
+    dropped: [{ ticker: 'XYZ', reason: 'thin_history' }], size: { used: 12, limit: 662 }, availability: { state: 'available', reason: null },
+    limit: { id: 'current_members', text: "Today's members only. Stocks that left or were delisted are missing." }, ...patch,
+  })
+  const read = resolved(parseUniverseResolution(body(), rule))
+  assert.deepEqual([read.count, read.size, read.dropped[0].reason], [2, { used: 12, limit: 662 }, 'thin_history'])
+  assert.deepEqual(parseUniverseResolution(body({ resolved: null, availability: { state: 'not_yet', reason: 'Not wired yet.' } }), rule).outcome, 'unavailable')
+  upstream(() => parseUniverseResolution(body({ limit: null }), rule))
+  upstream(() => parseUniverseResolution(body({ resolved: null }), rule))
+  upstream(() => parseUniverseResolution(body({ resolved: { tickers: ['AAPL'], count: 2, as_of: '2026-12-05', membership: 'current' } }), rule))
+  upstream(() => parseUniverseResolution(body({ size: { used: -1, limit: 662 } }), rule))
+  upstream(() => parseUniverseResolution(body({ availability: { state: 'needs_data', reason: null } }), rule))
+})
+
+test('the resolve body: tickers for a chosen list, a ref for sector and country, nothing else', () => {
+  assert.deepEqual(parseUniverseResolveBody({ rule: { kind: 'list' }, tickers: ['AAPL', 'MSFT'] }), { rule: { kind: 'list', ref: null, cap: null }, tickers: ['AAPL', 'MSFT'] })
+  assert.deepEqual(parseUniverseResolveBody({ rule: { kind: 'country', ref: 'PT' } }), { rule: { kind: 'country', ref: 'PT', cap: null }, tickers: null })
+  for (const body of [
+    { rule: { kind: 'list' } },
+    { rule: { kind: 'one' }, tickers: ['AAPL', 'MSFT'] },
+    { rule: { kind: 'list' }, tickers: ['AAPL', 'AAPL'] },
+    { rule: { kind: 'list' }, tickers: ['aapl'] },
+    { rule: { kind: 'list' }, tickers: Array.from({ length: 101 }, (_, i) => `T${i}`) },
+    { rule: { kind: 'list', cap: { by: 'market_cap', n: 10 } }, tickers: ['AAPL'] },
+    { rule: { kind: 'sector' } },
+    { rule: { kind: 'watchlist', ref: 'mine' } },
+    { rule: { kind: 'watchlist' }, tickers: ['AAPL'] },
+  ]) invalid(() => parseUniverseResolveBody(body))
+})
+
+/* ---------- the BFF ---------- */
+
+const call = (source: FixtureSource, request: Partial<BffRequest> & Pick<BffRequest, 'method' | 'parts'>) =>
+  handleModelLabRequest(source, { body: undefined, idempotencyKey: null, ...request })
+
+test('the BFF serves the three routes through the source', async () => {
+  const caps = await call(new FixtureSource(DEFAULT_FIXTURE_STATE), { method: 'GET', parts: ['capabilities'] })
+  assert.equal(caps.status, 200)
+  assert.equal((caps.body as { version: number }).version, 1)
+  const runs = await call(heavy(), { method: 'GET', parts: ['runs'], query: new URLSearchParams('job=rise&limit=10') })
+  assert.equal(runs.status, 200)
+  assert.equal((runs.body as RunIndexPage).items.length, 10)
+  assert.equal((runs.body as RunIndexPage).counts.total, 96)
+  const bad = await call(heavy(), { method: 'GET', parts: ['runs'], query: new URLSearchParams('job=rise&cursor=bm90LWpzb24') })
+  assert.equal(bad.status, 422)
+  const one = await call(wired(), { method: 'POST', parts: ['universes', 'resolve'], body: { rule: { kind: 'one' }, tickers: ['NVDA'] } })
+  assert.deepEqual([one.status, (one.body as { tickers: string[] }).tickers], [200, ['NVDA']])
+  const refused = await call(wired(), { method: 'POST', parts: ['universes', 'resolve'], body: { rule: { kind: 'sector', ref: 'Shipping' } } })
+  assert.equal(refused.status, 422)
+  const absent = await call(new FixtureSource({ ...DEFAULT_FIXTURE_STATE, capabilities: 'absent' }), { method: 'GET', parts: ['capabilities'] })
+  assert.equal(absent.status, 404)
+})

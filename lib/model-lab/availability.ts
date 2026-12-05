@@ -6,10 +6,10 @@ import type { Plan } from './contract'
  *
  * | Backend state                                         | Tag              |
  * | `available`                                           | Available        |
- * | `not_yet` (capabilities v1), `needs_engine`, `not_available` | Not yet     |
+ * | `not_yet` (capabilities v1), `needs_engine`, `not_available` | Not yet   |
  * | `needs_data`                                          | Needs data       |
  * | `needs_decision`                                      | Needs a decision |
- * | the plan withholds it (`locked_plan`, `internal_plan_required`, `locked`) | Locked · plan |
+ * | the plan withholds it (`locked_plan` in capabilities v1, `internal_plan_required`, `locked`) | Locked · plan |
  * | `retired`                                             | not shown        |
  * | `preview`, or a state this site does not know         | not shown (decided when the first one appears) |
  *
