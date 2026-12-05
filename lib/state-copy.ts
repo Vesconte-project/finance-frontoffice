@@ -1000,6 +1000,15 @@ export const STATE_COPY = {
     primary: 'New thesis',
     where: '/lab/models: the viewer has kept no variant',
   },
+  'lab.models.locked': {
+    status: 'locked',
+    surface: 'inline',
+    statusLabel: 'Locked',
+    title: 'Models stay internal',
+    description: 'Kept models open on the internal plan only.',
+    primary: 'Open theses',
+    where: '/lab/models, /lab/models/ratings, /lab/models/panel: models are refused below the internal plan (403)',
+  },
   'lab.model.propose-confirm': {
     status: 'warning',
     surface: 'dialog',

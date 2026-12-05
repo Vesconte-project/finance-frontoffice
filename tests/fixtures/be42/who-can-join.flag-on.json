@@ -1,0 +1,314 @@
+{
+  "version": 1,
+  "availability": {
+    "state": "available",
+    "reason": null
+  },
+  "rule": [
+    "job",
+    "stocks",
+    "horizon"
+  ],
+  "models": [
+    {
+      "id": "eef9e426-3dc7-4ff6-8aeb-c3089affefb5-v002",
+      "thesis_id": "93d25851-b79f-4e85-a3eb-db343c2ae3b5",
+      "test_id": "eef9e426-3dc7-4ff6-8aeb-c3089affefb5",
+      "variant_id": "v002",
+      "statement": "Among my stocks, recent winners will go up over 10 and 20 days",
+      "job": "rise",
+      "mine": true,
+      "kept": {
+        "keep_index": 2,
+        "kept_by": "f54a43e9-3ca6-4a3d-acea-eb53327549bd",
+        "kept_at": "2026-12-05T14:01:39.097375Z"
+      },
+      "standing": true,
+      "stocks": {
+        "universe": "picks",
+        "assets": [
+          "ACME",
+          "GLOB"
+        ]
+      },
+      "horizon_days": null,
+      "group": null,
+      "today": null,
+      "history": null,
+      "unavailable": {
+        "horizon": "job_purged",
+        "today": "daily_inference_not_available",
+        "history": "test_calls_not_served"
+      }
+    },
+    {
+      "id": "eef9e426-3dc7-4ff6-8aeb-c3089affefb5-v001",
+      "thesis_id": "93d25851-b79f-4e85-a3eb-db343c2ae3b5",
+      "test_id": "eef9e426-3dc7-4ff6-8aeb-c3089affefb5",
+      "variant_id": "v001",
+      "statement": "Among my stocks, recent winners will go up over 10 and 20 days",
+      "job": "rise",
+      "mine": true,
+      "kept": {
+        "keep_index": 1,
+        "kept_by": "f54a43e9-3ca6-4a3d-acea-eb53327549bd",
+        "kept_at": "2026-12-05T14:01:39.097375Z"
+      },
+      "standing": false,
+      "stocks": {
+        "universe": "picks",
+        "assets": [
+          "ACME",
+          "GLOB"
+        ]
+      },
+      "horizon_days": null,
+      "group": null,
+      "today": null,
+      "history": null,
+      "unavailable": {
+        "horizon": "job_purged",
+        "today": "daily_inference_not_available",
+        "history": "test_calls_not_served"
+      }
+    },
+    {
+      "id": "a92209c8-4764-4958-bf18-19a382ca525a-v002",
+      "thesis_id": "48afb543-1952-4d20-8417-a33c5490ab85",
+      "test_id": "a92209c8-4764-4958-bf18-19a382ca525a",
+      "variant_id": "v002",
+      "statement": "Among my stocks, recent winners will go up over two weeks",
+      "job": "rise",
+      "mine": true,
+      "kept": {
+        "keep_index": 2,
+        "kept_by": "f54a43e9-3ca6-4a3d-acea-eb53327549bd",
+        "kept_at": "2026-12-05T14:01:39.097375Z"
+      },
+      "standing": true,
+      "stocks": {
+        "universe": "picks",
+        "assets": [
+          "ACME",
+          "GLOB"
+        ]
+      },
+      "horizon_days": 10,
+      "group": "g-cedc50ffaa9e1757",
+      "today": null,
+      "history": null,
+      "unavailable": {
+        "today": "daily_inference_not_available",
+        "history": "test_calls_not_served"
+      }
+    },
+    {
+      "id": "a92209c8-4764-4958-bf18-19a382ca525a-v001",
+      "thesis_id": "48afb543-1952-4d20-8417-a33c5490ab85",
+      "test_id": "a92209c8-4764-4958-bf18-19a382ca525a",
+      "variant_id": "v001",
+      "statement": "Among my stocks, recent winners will go up over two weeks",
+      "job": "rise",
+      "mine": true,
+      "kept": {
+        "keep_index": 1,
+        "kept_by": "f54a43e9-3ca6-4a3d-acea-eb53327549bd",
+        "kept_at": "2026-12-05T14:01:39.097375Z"
+      },
+      "standing": false,
+      "stocks": {
+        "universe": "picks",
+        "assets": [
+          "ACME",
+          "GLOB"
+        ]
+      },
+      "horizon_days": 10,
+      "group": "g-cedc50ffaa9e1757",
+      "today": null,
+      "history": null,
+      "unavailable": {
+        "today": "daily_inference_not_available",
+        "history": "test_calls_not_served"
+      }
+    },
+    {
+      "id": "9ecca76f-2ad6-4565-b947-65ef60cf596b-v002",
+      "thesis_id": "8f8b03d5-5cdb-4cf2-a0e8-6b4ed17d8368",
+      "test_id": "9ecca76f-2ad6-4565-b947-65ef60cf596b",
+      "variant_id": "v002",
+      "statement": "Among my stocks, recent winners will go up over 10 and 20 days",
+      "job": "rise",
+      "mine": true,
+      "kept": {
+        "keep_index": 2,
+        "kept_by": "f54a43e9-3ca6-4a3d-acea-eb53327549bd",
+        "kept_at": "2026-12-05T14:01:39.097375Z"
+      },
+      "standing": true,
+      "stocks": {
+        "universe": "picks",
+        "assets": [
+          "ACME",
+          "GLOB"
+        ]
+      },
+      "horizon_days": 20,
+      "group": "g-564595ed32d077ab",
+      "today": null,
+      "history": null,
+      "unavailable": {
+        "today": "daily_inference_not_available",
+        "history": "test_calls_not_served"
+      }
+    },
+    {
+      "id": "9ecca76f-2ad6-4565-b947-65ef60cf596b-v001",
+      "thesis_id": "8f8b03d5-5cdb-4cf2-a0e8-6b4ed17d8368",
+      "test_id": "9ecca76f-2ad6-4565-b947-65ef60cf596b",
+      "variant_id": "v001",
+      "statement": "Among my stocks, recent winners will go up over 10 and 20 days",
+      "job": "rise",
+      "mine": true,
+      "kept": {
+        "keep_index": 1,
+        "kept_by": "f54a43e9-3ca6-4a3d-acea-eb53327549bd",
+        "kept_at": "2026-12-05T14:01:39.097375Z"
+      },
+      "standing": false,
+      "stocks": {
+        "universe": "picks",
+        "assets": [
+          "ACME",
+          "GLOB"
+        ]
+      },
+      "horizon_days": 10,
+      "group": "g-cedc50ffaa9e1757",
+      "today": null,
+      "history": null,
+      "unavailable": {
+        "today": "daily_inference_not_available",
+        "history": "test_calls_not_served"
+      }
+    },
+    {
+      "id": "5f391b18-a036-4125-80b5-2bc60b4e75a5-v002",
+      "thesis_id": "7bd7634a-ccf8-4568-bec9-6163557fda2d",
+      "test_id": "5f391b18-a036-4125-80b5-2bc60b4e75a5",
+      "variant_id": "v002",
+      "statement": "Among my stocks, recent winners will go up over two weeks",
+      "job": "rise",
+      "mine": true,
+      "kept": {
+        "keep_index": 2,
+        "kept_by": "f54a43e9-3ca6-4a3d-acea-eb53327549bd",
+        "kept_at": "2026-12-05T14:01:39.097375Z"
+      },
+      "standing": true,
+      "stocks": {
+        "universe": "picks",
+        "assets": [
+          "ACME"
+        ]
+      },
+      "horizon_days": 10,
+      "group": "g-f5ede782d1c1d72f",
+      "today": null,
+      "history": null,
+      "unavailable": {
+        "today": "daily_inference_not_available",
+        "history": "test_calls_not_served"
+      }
+    },
+    {
+      "id": "5f391b18-a036-4125-80b5-2bc60b4e75a5-v001",
+      "thesis_id": "7bd7634a-ccf8-4568-bec9-6163557fda2d",
+      "test_id": "5f391b18-a036-4125-80b5-2bc60b4e75a5",
+      "variant_id": "v001",
+      "statement": "Among my stocks, recent winners will go up over two weeks",
+      "job": "rise",
+      "mine": true,
+      "kept": {
+        "keep_index": 1,
+        "kept_by": "f54a43e9-3ca6-4a3d-acea-eb53327549bd",
+        "kept_at": "2026-12-05T14:01:39.097375Z"
+      },
+      "standing": false,
+      "stocks": {
+        "universe": "picks",
+        "assets": [
+          "ACME"
+        ]
+      },
+      "horizon_days": 10,
+      "group": "g-f5ede782d1c1d72f",
+      "today": null,
+      "history": null,
+      "unavailable": {
+        "today": "daily_inference_not_available",
+        "history": "test_calls_not_served"
+      }
+    }
+  ],
+  "groups": [
+    {
+      "id": "g-cedc50ffaa9e1757",
+      "job": "rise",
+      "stocks": {
+        "universe": "picks",
+        "assets": [
+          "ACME",
+          "GLOB"
+        ]
+      },
+      "horizon_days": 10,
+      "model_ids": [
+        "a92209c8-4764-4958-bf18-19a382ca525a-v002",
+        "a92209c8-4764-4958-bf18-19a382ca525a-v001",
+        "9ecca76f-2ad6-4565-b947-65ef60cf596b-v001"
+      ],
+      "size": 3
+    },
+    {
+      "id": "g-f5ede782d1c1d72f",
+      "job": "rise",
+      "stocks": {
+        "universe": "picks",
+        "assets": [
+          "ACME"
+        ]
+      },
+      "horizon_days": 10,
+      "model_ids": [
+        "5f391b18-a036-4125-80b5-2bc60b4e75a5-v002",
+        "5f391b18-a036-4125-80b5-2bc60b4e75a5-v001"
+      ],
+      "size": 2
+    },
+    {
+      "id": "g-564595ed32d077ab",
+      "job": "rise",
+      "stocks": {
+        "universe": "picks",
+        "assets": [
+          "ACME",
+          "GLOB"
+        ]
+      },
+      "horizon_days": 20,
+      "model_ids": [
+        "9ecca76f-2ad6-4565-b947-65ef60cf596b-v002"
+      ],
+      "size": 1
+    }
+  ],
+  "anchor": null,
+  "complete": true,
+  "counts": {
+    "models": 8,
+    "grouped": 6,
+    "ungrouped": 2,
+    "horizon_reads": 2
+  }
+}
