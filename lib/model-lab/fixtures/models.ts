@@ -34,19 +34,21 @@ type Spec = Readonly<{
   holdOut: 'opened' | 'sealed' | 'none'
   durable: boolean
   net: number
+  /** The model's job (N-decisions §1); null while the backend has not derived it, as for a fall-less sentence. */
+  job: string | null
 }>
 
 const [winners, , cheap] = THESIS_SPECS
 const OWN: readonly Spec[] = [
-  { key: 'winners-set', test: resultsId('set-1'), variant: 'v002', thesis: specId(winners.key), statement: winners.statement, assets: winners.assets, owner: 'viewer', standing: true, keptDaysAgo: 2, holdOut: 'opened', durable: true, net: 0.214 },
-  { key: 'winners-one', test: testId('one-1'), variant: 'v001', thesis: specId(winners.key), statement: winners.statement, assets: winners.assets, owner: 'viewer', standing: false, keptDaysAgo: 20, holdOut: 'sealed', durable: true, net: 0.118 },
-  { key: 'cheap-one', test: testId('one-3'), variant: 'v001', thesis: specId(cheap.key), statement: cheap.statement, assets: cheap.assets, owner: 'viewer', standing: true, keptDaysAgo: 19, holdOut: 'none', durable: false, net: -0.016 },
+  { key: 'winners-set', test: resultsId('set-1'), variant: 'v002', thesis: specId(winners.key), statement: winners.statement, assets: winners.assets, owner: 'viewer', standing: true, keptDaysAgo: 2, holdOut: 'opened', durable: true, net: 0.214, job: 'beat' },
+  { key: 'winners-one', test: testId('one-1'), variant: 'v001', thesis: specId(winners.key), statement: winners.statement, assets: winners.assets, owner: 'viewer', standing: false, keptDaysAgo: 20, holdOut: 'sealed', durable: true, net: 0.118, job: 'beat' },
+  { key: 'cheap-one', test: testId('one-3'), variant: 'v001', thesis: specId(cheap.key), statement: cheap.statement, assets: cheap.assets, owner: 'viewer', standing: true, keptDaysAgo: 19, holdOut: 'none', durable: false, net: -0.016, job: 'rise' },
 ]
 
 /** Other admins' models, proposed by their owners and shared with the admins. */
 const OTHERS: readonly Spec[] = [
-  { key: 'gbm-v7', test: fixtureId('test:shared:gbm-v7'), variant: 'v003', thesis: fixtureId('shared:gbm-v7'), statement: 'Momentum and quality leaders beat the market over 10 days, after costs', assets: ['AAPL', 'MSFT', 'NVDA', 'AVGO'], owner: 'other', standing: true, keptDaysAgo: 5, holdOut: 'opened', durable: true, net: 0.142 },
-  { key: 'vol-regime-v3', test: fixtureId('test:shared:vol-regime-v3'), variant: 'v001', thesis: fixtureId('shared:vol-regime-v3'), statement: 'Low-volatility stocks fall less than the market when it is falling', assets: ['KO', 'PG', 'JNJ', 'PEP'], owner: 'other', standing: true, keptDaysAgo: 14, holdOut: 'opened', durable: true, net: 0.061 },
+  { key: 'gbm-v7', test: fixtureId('test:shared:gbm-v7'), variant: 'v003', thesis: fixtureId('shared:gbm-v7'), statement: 'Momentum and quality leaders beat the market over 10 days, after costs', assets: ['AAPL', 'MSFT', 'NVDA', 'AVGO'], owner: 'other', standing: true, keptDaysAgo: 5, holdOut: 'opened', durable: true, net: 0.142, job: 'beat' },
+  { key: 'vol-regime-v3', test: fixtureId('test:shared:vol-regime-v3'), variant: 'v001', thesis: fixtureId('shared:vol-regime-v3'), statement: 'Low-volatility stocks fall less than the market when it is falling', assets: ['KO', 'PG', 'JNJ', 'PEP'], owner: 'other', standing: true, keptDaysAgo: 14, holdOut: 'opened', durable: true, net: 0.061, job: null },
 ]
 const SHARED_ONLY = { thesis: fixtureId('shared:margin-rebound-v2'), statement: 'Cheap stocks with improving margins catch up with their sector within a quarter' }
 
@@ -60,7 +62,7 @@ function specOf(modelId: string): Spec | null {
 function summaryOf(s: Spec): ModelSummary {
   return {
     id: modelIdOf(s), thesisId: s.thesis, testId: s.test, variantId: s.variant, statement: s.statement,
-    mine: s.owner === 'viewer', standing: s.standing,
+    mine: s.owner === 'viewer', standing: s.standing, job: s.job,
     kept: { keepIndex: s.standing ? 2 : 1, keptBy: s.owner === 'viewer' ? VIEWER : `user_${s.key}`, keptAt: daysAgoIso(s.keptDaysAgo) },
   }
 }

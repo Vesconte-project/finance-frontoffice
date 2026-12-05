@@ -946,7 +946,7 @@ export const STATE_COPY = {
     statusLabel: 'Empty',
     title: 'No models yet',
     description: 'Keep a variant on a run and it becomes a model.',
-    primary: 'Open theses',
+    primary: 'New thesis',
     where: '/lab/models: the viewer has kept no variant',
   },
   'lab.model.propose-confirm': {
