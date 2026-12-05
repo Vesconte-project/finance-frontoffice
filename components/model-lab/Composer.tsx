@@ -94,7 +94,6 @@ export default function Composer({ initial, depth, isAdmin, plan, quota, setting
   const [several, setSeveral] = useState<ReadonlySet<string>>(new Set())
   const [families, setFamilies] = useState<string[]>([...DEFAULT_FAMILIES])
   const [holdout, setHoldout] = useState<number | null>(null)
-  const [register, setRegister] = useState(false)
   // B4.8: only while the platform takes settings (`enabled`); off, the section is left out and nothing is sent.
   const offered = settings !== null && settings.enabled && initial.reuse === null
   const [hyper, setHyper] = useState<HyperState | null>(() => (offered ? initialHyper(settings) : null))
@@ -145,11 +144,12 @@ export default function Composer({ initial, depth, isAdmin, plan, quota, setting
       diagnostics: DIAGNOSTICS,
       reuseTestId: reuse?.testId ?? null,
       thesisId: initial.mode === 'new' ? null : initial.thesisId,
-      registerCandidate: isAdmin && depth === 'lab' && register,
+      // The installed worker requires the key; the backend refuses `true` (K increment 0), so it is never asked.
+      registerCandidate: false,
       ...(HOLDOUT_OFFERED && holdout !== null ? { holdout: { months: holdout } } : {}),
       ...(offered ? withHyper(hyperBlock(settings, hyper, values.model ?? [])) : {}),
     }),
-    [sentence, assets, rigor, values, families, reuse, initial.mode, initial.thesisId, isAdmin, depth, register, holdout, offered, settings, hyper]
+    [sentence, assets, rigor, values, families, reuse, initial.mode, initial.thesisId, holdout, offered, settings, hyper]
   )
   const draftJson = JSON.stringify(draft)
   const levelsKey = `${quoteAttempt}:${JSON.stringify({ ...draft, rigor: null })}`
@@ -393,15 +393,6 @@ export default function Composer({ initial, depth, isAdmin, plan, quota, setting
           onHoldout={setHoldout}
           quote={shownQuote}
         />
-
-        {depth === 'lab' && isAdmin ? (
-          <Section title="Review">
-            <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-content-primary">
-              <input type="checkbox" checked={register} onChange={(event) => setRegister(event.target.checked)} className="h-4 w-4 cursor-pointer accent-[var(--accent)]" />
-              Register the result as a candidate
-            </label>
-          </Section>
-        ) : null}
       </div>
 
       <aside

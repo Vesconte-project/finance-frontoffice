@@ -3,8 +3,10 @@ import {
   type CompareFact,
   type CompareFactName,
   type CompareRef,
+  type JobFact,
   type RunComparison,
 } from './contract'
+import { readJob } from './jobs'
 import { MISSING_REASON } from '../missing-value'
 import { reasonText, reasonWord } from './results'
 
@@ -31,7 +33,16 @@ const numOrNull = (value: unknown) => value === null || isNumber(value)
 const isDay = (value: unknown) => isText(value) && /^\d{4}-\d{2}-\d{2}$/.test(value)
 const dayOrNull = (value: unknown) => value === null || isDay(value)
 
+/** The four facts served today, in the served order. */
 export const FACTS: readonly CompareFactName[] = ['period', 'snapshot', 'benchmark', 'costs']
+/**
+ * The job guard (N-decisions §1). finance-backend (BE-2) serves it as the separate
+ * `job_fact` on every comparison, and as a fifth row of `facts` once its flag
+ * `COMPARE_JOB_FACT_ENABLED` is on. Both are read (and `job_comparison`, an earlier
+ * name); the four facts stay strict either way.
+ */
+export const JOB_FACT = 'job' satisfies CompareFactName
+const ALL_FACTS: readonly CompareFactName[] = [...FACTS, JOB_FACT]
 const STATES = new Set(['same', 'differs', 'unknown'])
 
 const VALUE_CHECKS: Readonly<Record<CompareFactName, (v: unknown) => boolean>> = {
@@ -41,6 +52,7 @@ const VALUE_CHECKS: Readonly<Record<CompareFactName, (v: unknown) => boolean>> =
     && (v.type === null || v.type === 'price' || v.type === 'total_return' || v.type === 'cash')
     && (v.returnBasis === null || v.returnBasis === 'price_return' || v.returnBasis === 'total_return'),
   costs: (v) => isRecord(v) && (v.costsEnabled === null || typeof v.costsEnabled === 'boolean') && numOrNull(v.transactionCostBps) && numOrNull(v.slippageBps),
+  job: (v) => isRecord(v) && (v.job === null || readJob(v.job) !== null),
 }
 
 /** A served number, or null with its reason; an interval only around a point, lower first (B2.1 shape). */
@@ -55,13 +67,15 @@ const estimate = (e: unknown) => {
 const side = (s: unknown) => isRecord(s) && isText(s.testId) && isText(s.thesisId) && textOrNull(s.variantId)
   && (s.status === 'completed' || s.status === 'expired')
 
-const factRow = (row: unknown, at: number) => isRecord(row) && row.fact === FACTS[at] && isText(row.state) && STATES.has(row.state)
+const factRow = (row: unknown, at: number) => isRecord(row) && row.fact === ALL_FACTS[at] && isText(row.state) && STATES.has(row.state)
   && VALUE_CHECKS[row.fact as CompareFactName](row.a) && VALUE_CHECKS[row.fact as CompareFactName](row.b)
 
 const year = (row: unknown) => isRecord(row) && isInt(row.year) && numOrNull(row.aReturn) && numOrNull(row.bReturn) && numOrNull(row.differencePoints)
   && isCount(row.days) && isDay(row.firstDate) && isDay(row.lastDate)
 
-const names = (value: unknown) => Array.isArray(value) && value.every((f) => FACTS.includes(f as CompareFactName))
+const names = (value: unknown) => Array.isArray(value) && value.every((f) => ALL_FACTS.includes(f as CompareFactName))
+const jobRow = (row: unknown) => isRecord(row) && (row.fact === undefined || row.fact === JOB_FACT) && isText(row.state) && STATES.has(row.state)
+  && VALUE_CHECKS.job(row.a) && VALUE_CHECKS.job(row.b)
 
 /** v2 (finance-backend, ENG-346 coverage): B2.1's expanded percentile, a tail below 5% from 2 to 12 blocks. */
 const expandedPercentile = (d: Record<string, unknown>) => d.intervalRule === 'expanded_percentile'
@@ -87,15 +101,27 @@ export function parseComparison(value: unknown): RunComparison {
   if (!isRecord(value) || value.version !== 1 || !side(value.a) || !side(value.b) || typeof value.comparable !== 'boolean') fail()
   if (!isRecord(value.unavailable) || !Object.values(value.unavailable).every(isText)) fail()
   if (!names(value.factsDiffer) || !names(value.factsUnknown)) fail()
-  if (value.facts !== null && !(Array.isArray(value.facts) && value.facts.length === FACTS.length && value.facts.every(factRow))) fail()
+  // Four facts today; five once the job is served as a fact row.
+  if (value.facts !== null && !(Array.isArray(value.facts) && (value.facts.length === FACTS.length || value.facts.length === ALL_FACTS.length) && value.facts.every(factRow))) fail()
+  // The separate shape: absent from older backends; when served it must read, like a fact row.
+  const separate = value.jobFact ?? value.jobComparison ?? null
+  if (separate !== null && !jobRow(separate)) fail()
   if (value.configDiff !== null && !(Array.isArray(value.configDiff)
     && value.configDiff.every((row) => isRecord(row) && isText(row.key) && isText(row.label) && textOrNull(row.a) && textOrNull(row.b)))) fail()
   checkDifference(value.difference)
   const facts = value.facts as CompareFact[] | null
-  // Comparable means four `same`, and only then is there a difference figure: never re-based to fit.
+  // Comparable means every served fact `same`, and only then is there a difference figure: never re-based to fit.
   if (value.comparable !== (facts !== null && facts.every((f) => f.state === 'same'))) fail()
   if (value.difference !== null && !value.comparable) fail()
-  return value as unknown as RunComparison
+  return { ...value, jobFact: jobFactOf(facts, separate) } as unknown as RunComparison
+}
+
+/** The job guard from either shape, or null while neither is served. */
+function jobFactOf(facts: readonly CompareFact[] | null, separate: unknown): JobFact | null {
+  const row = facts?.find((f): f is JobFact => f.fact === JOB_FACT)
+  if (row) return row
+  if (!isRecord(separate)) return null
+  return { fact: 'job', state: separate.state as JobFact['state'], a: { job: readJob((separate.a as Json).job) }, b: { job: readJob((separate.b as Json).job) } }
 }
 
 /* ---------- the address: `/lab/compare?runs=<id>[:v003],<id>[:v001]` (IA 2.3) ---------- */
@@ -120,7 +146,7 @@ export const refText = (ref: CompareRef): string => (ref.variantId ? `${ref.test
 
 /* ---------- words ---------- */
 
-export const FACT_LABEL: Readonly<Record<CompareFactName, string>> = { period: 'Period', snapshot: 'Data snapshot', benchmark: 'Benchmark', costs: 'Costs' }
+export const FACT_LABEL: Readonly<Record<CompareFactName, string>> = { period: 'Period', snapshot: 'Data snapshot', benchmark: 'Benchmark', costs: 'Costs', job: 'Job' }
 export const STATE_LABEL: Readonly<Record<CompareFact['state'], string>> = { same: 'Same', differs: 'Differs', unknown: 'Not recorded' }
 
 /** Why no difference figure is shown, short. Other codes fall back to the shared reason words. */
@@ -128,6 +154,9 @@ const DIFFERENCE_REASONS: Readonly<Record<string, Readonly<{ word: string; detai
   not_comparable: { word: MISSING_REASON.notCalculated, detail: 'The runs differ on a fact above.' },
   comparability_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'A fact above was not recorded for one run.' },
   no_shared_dates: { word: MISSING_REASON.notCalculated, detail: 'The runs share no dates.' },
+  // The job guard (finance-backend BE-2): served while `comparable` stays on the four facts.
+  jobs_differ: { word: MISSING_REASON.notCalculated, detail: 'These runs do different jobs, so their results are not compared.' },
+  job_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'One run has no recorded job, so results are not compared.' },
 }
 
 export const differenceReasonWord = (code: string | undefined): string => (code && DIFFERENCE_REASONS[code]?.word) || reasonWord(code)

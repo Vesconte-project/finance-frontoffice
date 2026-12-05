@@ -130,7 +130,6 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
           {admin && ADMIN_REVIEW_SERVED ? <ShareWithAdmins thesisId={id} shared={summary.sharedAt !== null} /> : null}
           {/* The kept variant is a model (B5.1): its card is where the owner proposes it. */}
           {standing ? <Link href={labHref.model(`${standing.testId}-${standing.variantId}`)} className={buttonClass({ variant: 'secondary', size: 'sm' })} data-thesis-model="">Model card</Link> : null}
-          {latest && latest.status === 'completed' ? <Link href={labHref.newRun(id, { reuse: latest.id })} className={buttonClass({ variant: 'secondary', size: 'sm' })}>Try new rules</Link> : null}
           <Link href={labHref.newRun(id, { edit: true })} className={buttonClass({ variant: 'secondary', size: 'sm' })}>Edit thesis</Link>
           <Link href={labHref.newRun(id)} className={buttonClass({ size: 'sm' })}>Test again</Link>
         </div>

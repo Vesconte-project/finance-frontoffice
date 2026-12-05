@@ -1,9 +1,10 @@
 import Link from 'next/link'
 import { CheckMark, pct } from '@/components/model-lab/ui'
 import MissingValue from '@/components/ui/MissingValue'
+import { StateMark } from '@/components/model-lab/run/Checks'
 import { formatFullDay, formatFullMoment } from '@/lib/format-date'
 import type { GuardCheck } from '@/lib/model-lab/contract'
-import { GUARD_STATE_WORD, GUARD_WORDS, guardThreshold, guardValue } from '@/lib/model-lab/guards'
+import { GUARD_STATE_WORD, GUARD_WORDS, guardThreshold, guardValue, notApplicableLine } from '@/lib/model-lab/guards'
 import { CHECK_WORDS } from '@/lib/model-lab/check-policy'
 import { labHref } from '@/lib/model-lab/ia'
 import {
@@ -104,9 +105,9 @@ function GuardRow({ g }: { g: GuardCheck }) {
   const value = guardValue(g)
   return (
     <li className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-0.5 py-1.5 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
-      {g.state === 'not_evaluated' ? <MissingValue reason={GUARD_STATE_WORD.not_evaluated} subject={GUARD_WORDS[g.id].question} detail={g.reason} /> : <CheckMark state={g.state === 'holds' ? 'holds' : 'fails'} size="sm" />}
+      {g.state === 'not_evaluated' ? <MissingValue reason={GUARD_STATE_WORD.not_evaluated} subject={GUARD_WORDS[g.id].question} detail={g.reason} /> : g.state === 'not_applicable' ? <StateMark state="not_applicable" /> : <CheckMark state={g.state === 'holds' ? 'holds' : 'fails'} size="sm" />}
       <span className="text-[14px] text-content-primary">{GUARD_WORDS[g.id].question}</span>
-      <span className="col-start-2 font-mono text-[12px] tabular-nums text-content-muted sm:col-start-auto">{value ? `${value} · ${guardThreshold(g)}` : guardThreshold(g)}</span>
+      <span className="col-start-2 font-mono text-[12px] tabular-nums text-content-muted sm:col-start-auto" data-guard-state={g.state}>{g.state === 'not_applicable' ? notApplicableLine(g) : value ? `${value} · ${guardThreshold(g)}` : guardThreshold(g)}</span>
     </li>
   )
 }

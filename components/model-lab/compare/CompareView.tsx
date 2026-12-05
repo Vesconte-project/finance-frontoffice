@@ -65,6 +65,7 @@ function factText(row: CompareFact, side: 'a' | 'b'): string | null {
     if (!v.symbol || !v.returnBasis) return null
     return `${v.symbol} · ${basisLabel(v.returnBasis)}`
   }
+  if (row.fact === 'job') return row[side].job
   const v = row[side]
   if (v.costsEnabled === false) return 'Off'
   if (v.costsEnabled === null || v.transactionCostBps === null || v.slippageBps === null) return null
@@ -96,7 +97,7 @@ export function Facts({ comparison }: { comparison: RunComparison }) {
     )
   }
   return (
-    <Section title="Comparable?" aside={comparison.comparable ? 'All four the same' : null}>
+    <Section title="Comparable?" aside={comparison.comparable ? (comparison.facts.length === 5 ? 'All five the same' : 'All four the same') : null}>
       <ul className="grid gap-x-6 gap-y-5 sm:grid-cols-2 xl:grid-cols-4" aria-label="Comparability facts" data-facts="">
         {comparison.facts.map((row) => (
           <li key={row.fact} className="min-w-0 space-y-2" data-fact={row.fact} data-state={row.state}>

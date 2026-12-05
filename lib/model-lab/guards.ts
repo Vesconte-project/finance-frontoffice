@@ -23,6 +23,14 @@ export const GUARD_STATE_WORD: Readonly<Record<GuardState, string>> = {
   holds: 'Holds',
   does_not_hold: 'Does not hold',
   not_evaluated: 'Not evaluated',
+  not_applicable: 'Does not apply',
+}
+
+/** Why a guard does not apply, in one quiet line (N-decisions §8); another reason keeps the state's word. */
+const NOT_APPLICABLE_WHY: Readonly<Record<string, string>> = { benchmark_is_cash: 'no benchmark' }
+export function notApplicableLine(g: GuardCheck): string {
+  const why = g.reason ? NOT_APPLICABLE_WHY[g.reason] : undefined
+  return why ? `Does not apply: ${why}` : 'Does not apply'
 }
 
 export const guardAnchor = (id: GuardId) => `check-${id}`
@@ -50,10 +58,25 @@ export function guardsIn(guards: readonly GuardCheck[] | null | undefined, block
   return (guards ?? []).filter((g) => GUARD_WORDS[g.id]?.block === block)
 }
 
-/** "6 of 6", "4 of 6 · 1 does not hold · 1 not evaluated": inside the family only. */
+/**
+ * "6 of 6", "4 of 6 · 1 does not hold · 1 not evaluated", and "5 of 5 that apply" once a
+ * guard does not apply (N-decisions §8): inside the family only.
+ */
 export function guardCount(guards: readonly GuardCheck[]): string {
-  const holds = guards.filter((g) => g.state === 'holds').length
-  const fails = guards.filter((g) => g.state === 'does_not_hold').length
-  const open = guards.filter((g) => g.state === 'not_evaluated').length
-  return [`${holds} of ${guards.length}`, fails ? `${fails} ${fails === 1 ? 'does' : 'do'} not hold` : null, open ? `${open} not evaluated` : null].filter(Boolean).join(' · ')
+  const applicable = guards.filter((g) => g.state !== 'not_applicable')
+  const holds = applicable.filter((g) => g.state === 'holds').length
+  const fails = applicable.filter((g) => g.state === 'does_not_hold').length
+  const open = applicable.filter((g) => g.state === 'not_evaluated').length
+  const of = `${holds} of ${applicable.length}${applicable.length < guards.length ? ' that apply' : ''}`
+  return [of, fails ? `${fails} ${fails === 1 ? 'does' : 'do'} not hold` : null, open ? `${open} not evaluated` : null].filter(Boolean).join(' · ')
+}
+
+/**
+ * The keep rule as the backend will apply it (N-decisions §8): every guard that applies
+ * holds, and at least one does. A guard not evaluated is never a pass.
+ */
+export function guardsHold(guards: readonly GuardCheck[] | null | undefined): boolean {
+  if (!guards?.length) return false
+  const applicable = guards.filter((g) => g.state !== 'not_applicable')
+  return applicable.length > 0 && applicable.every((g) => g.state === 'holds')
 }

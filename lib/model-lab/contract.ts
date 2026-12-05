@@ -1,5 +1,6 @@
 import type { HyperBlock } from './settings'
 import type { ThesisSentence } from './thesis-sentence'
+import type { Job } from './jobs'
 
 /**
  * The Model Lab data contract: what the frontoffice reads from and sends to the
@@ -21,7 +22,8 @@ import type { ThesisSentence } from './thesis-sentence'
 export type Unit = Readonly<{ one: string; many: string }>
 
 export type Role = 'investor' | 'admin'
-export type Plan = 'free' | 'pro'
+/** The platform's plans (finance-backend `app/platform_plans.py`); the Lab's statistics are `internal` only. */
+export type Plan = 'free' | 'pro' | 'premium' | 'internal'
 
 export type Quota = Readonly<{
   /** `credits` for customers, `budget` for admins (an internal budget). */
@@ -64,6 +66,8 @@ export type ThesisSummary = Readonly<{
   sparkline: Sparkline | null
   /** When an admin shared it with the other admins; always null for customers. */
   sharedAt: string | null
+  /** The thesis's job (N-decisions §1); absent from older backends, null when unread. */
+  job?: Job | null
   /** Field → reason code; `checks: not_built` until the check contract exists. */
   unavailable?: Readonly<Record<string, string>>
 }>
@@ -207,6 +211,8 @@ export type TestSummary = Readonly<{
   /** Null when what was charged is not recorded. Never read it as free. */
   cost: number | null
   status: TestStatus
+  /** The run's job; absent from older backends, null when unread. */
+  job?: Job | null
 }>
 
 export type LineageStage = Readonly<{
@@ -363,6 +369,8 @@ export type Unavailable = Readonly<Partial<Record<ResultField, string>>>
 export type Variant = Readonly<{
   /** The engine's name for the variant (`v001`, ...). */
   id: string
+  /** The variant's job; absent from older backends, null when unread. */
+  job?: Job | null
   values: VariantValues
   /** Points ahead of (+) or behind (−) the benchmark. */
   excessPoints: number | null
@@ -510,14 +518,15 @@ export type VariantEnvelope = Readonly<{
   unavailable: Readonly<Record<string, string>>
 }>
 export type GuardId = 'inputs_known_before_use' | 'traded_after_signal' | 'costs_charged' | 'benchmark_priced_every_day' | 'period_used_vs_asked' | 'snapshot_by_content_hash'
-export type GuardState = 'holds' | 'does_not_hold' | 'not_evaluated'
+/** `not_applicable` (N-decisions §8): the guard does not apply to this run (no benchmark); never a failure, never a pass. */
+export type GuardState = 'holds' | 'does_not_hold' | 'not_evaluated' | 'not_applicable'
 export type GuardScale = 'audit_failures' | 'trades' | 'days' | 'boundaries' | 'hashes' | 'sessions'
 /** One guard on one variant: a point value against a fixed threshold. No interval and no sum across checks. */
 export type GuardCheck = Readonly<{
   id: GuardId
   family: 'guard'
   state: GuardState
-  /** Null when not evaluated. */
+  /** Null when not evaluated or not applicable. */
   value: number | null
   threshold: number
   comparison: 'eq' | 'gte'
@@ -525,7 +534,7 @@ export type GuardCheck = Readonly<{
   /** The denominator, when stored or measurable. */
   sampleSize: number | null
   evidence: string
-  /** Why it is `not_evaluated`; null otherwise. */
+  /** Why it is `not_evaluated` or `not_applicable`; null otherwise. */
   reason: string | null
 }>
 export type GuardChecks = Readonly<{ version: 1; guards: readonly GuardCheck[] }>
@@ -552,6 +561,8 @@ export type TestResults = Readonly<{
   id: string
   thesisId: string
   statement: string
+  /** The run's job; absent from older backends, null when unread. */
+  job?: Job | null
   /** An `expired` test has no variants and no series. */
   status: 'completed' | 'expired'
   dimensions: readonly ResultDimension[]
@@ -1117,6 +1128,13 @@ export type VariantDetail = Readonly<{
   id: string
   thesisId: string
   variantId: string
+  /** The variant's job; absent from older backends, null when unread. */
+  job?: Job | null
+  /**
+   * The report as a list of blocks (K-architecture §2.10), when the backend serves one;
+   * absent today. No block id is known yet, so every block draws as a generic table.
+   */
+  blocks?: readonly ResultBlock[]
   status: 'completed' | 'expired'
   values: VariantValues | null
   returnBasis: ReturnBasis | null
@@ -1279,12 +1297,14 @@ export type DepthAccess = Readonly<{ advanced: boolean; lab: boolean }>
 /* ---------- compare two runs (finance-backend #156, B2.9) ---------- */
 
 /** The four comparability facts, always in this order. */
-export type CompareFactName = 'period' | 'snapshot' | 'benchmark' | 'costs'
+/** The four facts served today, and `job` (N-decisions §1), the fifth once the backend serves it. */
+export type CompareFactName = 'period' | 'snapshot' | 'benchmark' | 'costs' | 'job'
 export type CompareFactState = 'same' | 'differs' | 'unknown'
 export type PeriodFactValue = Readonly<{ start: string | null; end: string | null }>
 export type SnapshotFactValue = Readonly<{ datasetSha256: string | null }>
 export type BenchmarkFactValue = Readonly<{ symbol: string | null; type: 'price' | 'total_return' | 'cash' | null; returnBasis: ReturnBasis | null }>
 export type CostsFactValue = Readonly<{ costsEnabled: boolean | null; transactionCostBps: number | null; slippageBps: number | null }>
+export type JobFactValue = Readonly<{ job: Job | null }>
 
 /** One fact with both sides' recorded values; `unknown` when either side did not record it. */
 export type CompareFact =
@@ -1292,6 +1312,8 @@ export type CompareFact =
   | Readonly<{ fact: 'snapshot'; state: CompareFactState; a: SnapshotFactValue; b: SnapshotFactValue }>
   | Readonly<{ fact: 'benchmark'; state: CompareFactState; a: BenchmarkFactValue; b: BenchmarkFactValue }>
   | Readonly<{ fact: 'costs'; state: CompareFactState; a: CostsFactValue; b: CostsFactValue }>
+  | Readonly<{ fact: 'job'; state: CompareFactState; a: JobFactValue; b: JobFactValue }>
+export type JobFact = Extract<CompareFact, { fact: 'job' }>
 
 /** A setting that differs, already worded by the backend (`"60%"`, `"5 bps"`); null on the side that lacks it. */
 export type ConfigDifference = Readonly<{ key: string; label: string; a: string | null; b: string | null }>
@@ -1349,10 +1371,22 @@ export type RunComparison = Readonly<{
   configDiff: readonly ConfigDifference[] | null
   difference: PairedDifference | null
   unavailable: Readonly<Record<string, string>>
+  /**
+   * The job guard, from either shape the backend may serve: the fifth row of `facts`,
+   * or the separate `job_fact` field (finance-backend BE-2). Null while neither is served.
+   */
+  jobFact?: JobFact | null
 }>
 
 /** One side asked for: a run and, for a set, the variant. */
 export type CompareRef = Readonly<{ testId: string; variantId: string | null }>
+
+/* ---------- result blocks (K-architecture §2.10) ---------- */
+
+/** A block's state: drawn, does not apply (one quiet line), not evaluated (with its reason), or withheld by the plan. */
+export type ResultBlockState = 'ok' | 'not_applicable' | 'not_evaluated' | 'locked'
+/** One block of a report. `data` is read only by a block that knows its id; any other id is a generic table. */
+export type ResultBlock = Readonly<{ id: string; state: ResultBlockState; reason: string | null; data: unknown }>
 
 /* ---------- errors ---------- */
 

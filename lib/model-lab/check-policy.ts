@@ -56,16 +56,18 @@ export const GUARD_IDS: readonly GuardId[] = [
 ]
 export const guardQuestion = (id: GuardId) => GUARD_WORDS[id].question
 
-/** Placebo checks (B4.1, Phase 4) are off on the platform; the row says so. */
-export const PLACEBO_OFFERED = false
+/**
+ * Placebo checks (B4.1): on in the backend (`PLACEBO_SUITE_ENABLED`), run on a thorough
+ * test of one variant; the quote warns on any other draft (K increment 0).
+ */
+export const PLACEBO_OFFERED = true
 
 /**
- * Hold-out (B3.1, B3.2): the draft field `holdout: {months}` is served, but the
- * backend refuses it while `HOLDOUT_ENABLED` is off (until the worker binding).
- * Turn this on with it; the section then offers the months and the quote prices
- * the sealed pass on its `holdout` line.
+ * Hold-out (B3.1, B3.2): the draft field `holdout: {months}`, on in the backend
+ * (`HOLDOUT_ENABLED`, K increment 0). The section offers the months and the quote
+ * prices the sealed pass on its `holdout` line.
  */
-export const HOLDOUT_OFFERED = false
+export const HOLDOUT_OFFERED = true
 export const HOLDOUT_MONTHS = [12, 24, 36] as const
 /** Years of history a run with a hold-out uses by default (`HOLDOUT_DEFAULT_HISTORY`). */
 export const HOLDOUT_HISTORY_YEARS = 6

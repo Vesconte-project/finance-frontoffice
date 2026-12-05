@@ -1,5 +1,5 @@
 import { Term } from '../Glossary'
-import { signed } from '../ui'
+import { Tag, signed } from '../ui'
 import { Contributions } from '../thesis/LatestRun'
 import RunTimeline, { type TimelineLine } from './RunTimeline'
 import { fallFromHigh } from '@/lib/model-lab/series'
@@ -31,6 +31,9 @@ import { distinctText } from '@/lib/model-lab/set-honesty'
 import { formatDayRange, formatFullDay } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { cn } from '@/lib/utils'
+import { TableBase, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, TableShell } from '@/components/ui/DataTable'
+import { genericTable, isKnownBlock, keyLabel, type Cell } from '@/lib/model-lab/result-blocks'
+import type { ResultBlock } from '@/lib/model-lab/contract'
 
 /*
  * One variant's evidence in eight blocks, always in this order and always all
@@ -740,7 +743,62 @@ export default function RunBlocks({ results, variant: v, detail, evidence, ledge
         {rowsIn('receipt')}
         <NotBuilt names={['steps behind it']} />
       </Block>
+      {(d?.blocks ?? []).filter((b) => !isKnownBlock(b)).map((b, i) => <GenericBlock key={b.id} block={b} n={BLOCKS.length + 1 + i} />)}
     </div>
+  )
+}
+
+/* ---------- a block this site has no drawing for (K-architecture §2.10, N-decisions FO-0) ---------- */
+
+function CellValue({ value, subject }: { value: Cell; subject: string }) {
+  if (value === null) return <MissingValue reason={MISSING_REASON.notReported} subject={subject} />
+  if (typeof value === 'boolean') return <>{value ? 'Yes' : 'No'}</>
+  return <span className={typeof value === 'number' ? 'font-mono tabular-nums' : undefined}>{typeof value === 'number' ? value.toLocaleString('en-US', { maximumFractionDigits: 4 }) : value}</span>
+}
+
+/** A served block with an id this page does not know: its values as a generic table, never a failed page. */
+function GenericBlock({ block, n }: { block: ResultBlock; n: number }) {
+  const id = `block-${block.id.replaceAll('.', '-')}`
+  const title = keyLabel(block.id)
+  if (block.state !== 'ok') {
+    return (
+      <Block id={id} n={n} title={title}>
+        <p className="flex flex-wrap items-center gap-2 text-caption text-content-muted" data-generic-block={block.id} data-block-state={block.state}>
+          {block.state === 'locked' ? <Tag>Locked · plan</Tag> : block.state === 'not_applicable' ? 'Does not apply' : <MissingValue variant="label" reason={reasonWord(block.reason ?? undefined)} detail={reasonText(block.reason ?? undefined)} subject={title} />}
+        </p>
+      </Block>
+    )
+  }
+  const table = genericTable(block.data)
+  return (
+    <Block id={id} n={n} title={title}>
+      <div className="space-y-6" data-generic-block={block.id} data-block-state="ok">
+        {table.metrics.length ? (
+          <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-3">
+            {table.metrics.map((m) => <Fact key={m.label} label={m.label}><CellValue value={m.value} subject={m.label} /></Fact>)}
+          </dl>
+        ) : null}
+        {table.tables.map((t) => (
+          <Part key={t.label} name={t.label}>
+            <TableShell>
+              <TableBase>
+                <TableHead>
+                  <tr>{t.columns.map((c) => <TableHeaderCell key={c}>{c}</TableHeaderCell>)}</tr>
+                </TableHead>
+                <TableBody>
+                  {t.rows.map((row, r) => (
+                    <TableRow key={r} index={r} hover={false}>
+                      {row.map((value, c) => <TableCell key={c} className="py-2"><CellValue value={value} subject={t.columns[c]} /></TableCell>)}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </TableBase>
+            </TableShell>
+          </Part>
+        ))}
+        {!table.metrics.length && !table.tables.length ? <MissingValue variant="label" reason={MISSING_REASON.notReported} subject={title} /> : null}
+      </div>
+    </Block>
   )
 }
 
