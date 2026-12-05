@@ -648,6 +648,28 @@ export const STATE_COPY = {
     primary: 'Open watchlist',
     where: '/lab/** (the Lab frame), when the Model Lab is not served: platform off, or the viewer answers 404',
   },
+  // Lab places not built yet (FO-2 frame). "Not yet" is the Lab's own availability word
+  // (N-decisions §9), used as a status label only for a Lab place with `.unpublished`.
+  'lab.runs.unpublished': {
+    status: 'empty',
+    surface: 'page',
+    section: 'Model Lab',
+    statusLabel: 'Not yet',
+    title: 'Every run, by job',
+    description: 'Each thesis lists its own runs.',
+    primary: 'Open Lab home',
+    where: '/lab/runs, until the runs index is built (FO-5)',
+  },
+  'lab.features.unpublished': {
+    status: 'empty',
+    surface: 'page',
+    section: 'Feature Lab',
+    statusLabel: 'Not yet',
+    title: 'Features, their links and sets',
+    description: 'A new thesis lists the features it can use.',
+    primary: 'New thesis',
+    where: '/lab/features, until the Feature Lab is built (FO-8)',
+  },
 
   // Every failed Model Lab read, by error code (components/model-lab/Problem.tsx).
   // Page: the route has nothing to show. Inline (.inline): one block failed.

@@ -28,8 +28,19 @@ export const RUN = { one: 'run', many: 'runs', title: 'Run', titleMany: 'Runs' }
 
 export const runCount = (n: number): string => `${n} ${n === 1 ? RUN.one : RUN.many}`
 
-/** The labels of the Lab's one tab row (decision 8: only collections with a backend). */
-export const LAB_NAV = { theses: 'Theses', models: 'Models', review: 'Review' } as const
+/**
+ * The Lab's place names (round-3 HomeMap: Lab home · Runs · New thesis · Feature Lab ·
+ * Models; Review for admins). `theses` names the thesis list in paths and on the home.
+ */
+export const LAB_NAV = {
+  home: 'Lab home',
+  runs: 'Runs',
+  newThesis: 'New thesis',
+  features: 'Feature Lab',
+  models: 'Models',
+  review: 'Review',
+  theses: 'Theses',
+} as const
 
 export const LAB_TITLE = 'Model Lab'
 
@@ -47,6 +58,10 @@ export const labHref = {
   /** The composer for a new run of an existing thesis; `edit` makes a new version, `reuse` keeps a trained model. */
   newRun: (thesisId: string, params: Readonly<{ edit?: boolean; reuse?: string }> = {}): string =>
     `${LAB_BASE}/new${q({ thesis: thesisId, edit: params.edit ? '1' : null, reuse: params.reuse })}`,
+  /** Every run, one job at a time (FO-5 fills it). */
+  runs: (): string => `${LAB_BASE}/runs`,
+  /** The Feature Lab: the catalogue, a feature's dossier, sets (FO-8 fills it). */
+  features: (): string => `${LAB_BASE}/features`,
   thesis: (id: string, anchor?: 'runs' | 'notes' | 'schedule'): string => `${LAB_BASE}/theses/${id}${anchor ? `#${anchor}` : ''}`,
   /** One run: its progress while it runs, its results once it has them. */
   run: (id: string): string => `${LAB_BASE}/runs/${id}`,
@@ -104,23 +119,27 @@ export const ADMIN_REVIEW_SERVED: boolean = true
 
 export type LabNavItem = Readonly<{ href: string; label: string; match: (path: string) => boolean }>
 
+const under = (base: string) => (p: string): boolean => p === base || p.startsWith(`${base}/`)
+
 /**
- * The Lab's collections, the only items of its tab row (decision 8: only collections
- * with a backend): Theses, Models (B5.1), and Review for admins once it is served
- * (`ADMIN_REVIEW_SERVED`). Panels are not a collection yet, so no item is lit on them.
- * With fewer than two items the row does not render (`lib/choice.ts`).
+ * The Lab's places, its one navigation (round-3 HomeMap): Lab home · Runs · New thesis ·
+ * Feature Lab · Models, and Review for admins once it is served (`ADMIN_REVIEW_SERVED`).
+ * Each Lab page lights exactly one: a thesis, a run and a compare sit under Runs (runs
+ * are grouped by thesis and compared in pairs); panels sit under Models. With fewer than
+ * two items the row does not render (`lib/choice.ts`, FV-29).
  */
 export function labNavItems(admin: boolean): readonly LabNavItem[] {
-  const review = labHref.review()
-  const panels = labHref.panels()
-  const models = labHref.models()
-  const theses: LabNavItem = {
-    href: labHref.home(),
-    label: LAB_NAV.theses,
-    match: (p) => (p === LAB_BASE || p.startsWith(`${LAB_BASE}/`)) && !p.startsWith(review) && !p.startsWith(panels) && !p.startsWith(models),
-  }
-  const modelsItem: LabNavItem = { href: models, label: LAB_NAV.models, match: (p) => p === models || p.startsWith(`${models}/`) }
-  return admin && ADMIN_REVIEW_SERVED
-    ? [theses, modelsItem, { href: review, label: LAB_NAV.review, match: (p) => p.startsWith(review) }]
-    : [theses, modelsItem]
+  const items: LabNavItem[] = [
+    { href: labHref.home(), label: LAB_NAV.home, match: (p) => p === LAB_BASE },
+    {
+      href: labHref.runs(),
+      label: LAB_NAV.runs,
+      match: (p) => under(labHref.runs())(p) || under(`${LAB_BASE}/theses`)(p) || under(`${LAB_BASE}/compare`)(p),
+    },
+    { href: labHref.newThesis(), label: LAB_NAV.newThesis, match: under(`${LAB_BASE}/new`) },
+    { href: labHref.features(), label: LAB_NAV.features, match: under(labHref.features()) },
+    { href: labHref.models(), label: LAB_NAV.models, match: (p) => under(labHref.models())(p) || under(labHref.panels())(p) },
+  ]
+  if (admin && ADMIN_REVIEW_SERVED) items.push({ href: labHref.review(), label: LAB_NAV.review, match: under(labHref.review()) })
+  return items
 }
