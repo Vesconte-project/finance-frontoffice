@@ -53,6 +53,21 @@ function sparkline(value: unknown): Sparkline | null {
   return { thesis: numbers(value.thesis), benchmark: numbers(value.benchmark) }
 }
 
+/** The reason a field an older backend does not send carries: the page draws it "Being built". */
+export const LINE_NOT_SERVED = 'not_served'
+
+const isRange = (x: unknown): x is [number, number] => Array.isArray(x) && x.length === 2 && isNumber(x[0]) && isNumber(x[1]) && x[0] <= x[1]
+
+/** A BE-38 field: its value, or null with its reason (a null without one fails); absent is not served. */
+function served<T>(value: unknown, key: string, unavailable: Record<string, string>, ok: (x: unknown) => x is T): T | null {
+  if (value === undefined) {
+    unavailable[key] ??= LINE_NOT_SERVED
+    return null
+  }
+  if (value === null) return unavailable[key] ? null : fail()
+  return ok(value) ? value : fail()
+}
+
 /** One thesis line as the platform sends it. Returns stay in percent, as served. */
 export function parseThesisSummary(raw: unknown): ThesisSummary {
   if (!isRecord(raw)) fail()
@@ -71,22 +86,16 @@ export function parseThesisSummary(raw: unknown): ThesisSummary {
   if (returnAfterCosts === null && !unavailable.returnAfterCosts) fail()
   if (benchmarkReturn === null && !unavailable.benchmarkReturn) fail()
   if (line === null && !unavailable.sparkline) fail()
-  // BE-38, additive: absent on an older backend (the key is left out), null with its reason when served.
-  const be38: { excessPoints?: number | null; models?: string[] | null; horizons?: number[] | null } = {}
-  if (raw.excess_points !== undefined) {
-    be38.excessPoints = numberOrNull(raw.excess_points)
-    if (be38.excessPoints === null && !unavailable.excessPoints) fail()
-  }
-  if (raw.models !== undefined) {
-    if (!(raw.models === null || (Array.isArray(raw.models) && raw.models.every(isText)))) fail()
-    be38.models = raw.models as string[] | null
-  }
-  if (raw.horizons !== undefined) {
-    if (!(raw.horizons === null || (Array.isArray(raw.horizons) && raw.horizons.every(isCount)))) fail()
-    be38.horizons = raw.horizons as number[] | null
-  }
+  // BE-38, additive: absent on an older backend, read as not served (never zero).
+  const excessPoints = served(raw.excess_points, 'excessPoints', unavailable, isNumber)
+  const interval = served(raw.excess_points_interval_90, 'excessPointsInterval90', unavailable, isRange)
+  const models = served(raw.models, 'models', unavailable, (x): x is string[] => Array.isArray(x) && x.length > 0 && x.every(isText))
+  const horizons = served(raw.horizons, 'horizons', unavailable, (x): x is number[] => Array.isArray(x) && x.length > 0 && x.every((h) => isCount(h) && h > 0))
   return {
-    ...be38,
+    excessPoints,
+    excessPointsInterval90: interval ? [interval[0], interval[1]] : null,
+    models,
+    horizons,
     id: raw.id,
     statement: raw.statement,
     sentence: camelizeKeys<ThesisSentence>(raw.sentence),

@@ -2,7 +2,7 @@ import type { GuardChecks } from '../contract'
 import type { Candidate, CardLine, LineReason, ModelCard, ModelHoldOut, ModelSummary, SharedThesis } from '../models'
 import { fixtureId, hash, hex } from './random'
 import { resultsId } from './sets'
-import { BOARD_THESIS_SPECS, specId, testId, THESIS_SPECS } from './theses'
+import { MODELS_BOARD_SPECS, specId, testId, THESIS_SPECS } from './theses'
 import { daysAgoIso } from './world'
 
 /**
@@ -46,7 +46,7 @@ const OWN: readonly Spec[] = [
 ]
 
 /** The Models board's two jobs (`lineup=board`): each model is its thesis's own single run. */
-const BOARD_OWN: readonly Spec[] = BOARD_THESIS_SPECS.map((t, i) => ({
+const BOARD_OWN: readonly Spec[] = MODELS_BOARD_SPECS.map((t, i) => ({
   key: t.key, test: testId(`${t.key}-1`), variant: 'v001', thesis: specId(t.key), statement: t.statement, assets: t.assets,
   owner: 'viewer', standing: true, keptDaysAgo: 1 + i * 2, holdOut: 'none', durable: false, net: 0.1, job: t.sentence.does === 'barrier' ? 'barrier' : 'beat',
 }))
@@ -202,7 +202,7 @@ export function ownModelFacts(
   horizonOf?: (testId: string, variantId: string) => number | null,
 ): readonly Readonly<{ summary: ModelSummary; assets: readonly string[]; horizonDays: number | null }>[] {
   return lineup(board).map((s) => {
-    const thesis = [...THESIS_SPECS, ...BOARD_THESIS_SPECS].find((t) => specId(t.key) === s.thesis)
+    const thesis = [...THESIS_SPECS, ...MODELS_BOARD_SPECS].find((t) => specId(t.key) === s.thesis)
     const horizonDays = horizonOf ? horizonOf(s.test, s.variant) : thesis?.sentence.horizons[0] ?? null
     return { summary: summaryOf(s), assets: s.assets, horizonDays }
   }).sort((a, b) => b.summary.kept.keptAt.localeCompare(a.summary.kept.keptAt))

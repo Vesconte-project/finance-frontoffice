@@ -69,3 +69,25 @@ export function KeptSwitch({ options, value }: { options: readonly ChoiceOption[
     </span>
   )
 }
+
+/** A segmented choice over the address (Group by: Thesis, None). */
+export function LinkSwitch({ options, value, label, analyticsId }: { options: readonly ChoiceOption[]; value: string; label: string; analyticsId: string }) {
+  const router = useRouter()
+  const [pending, start] = useTransition()
+  const details = Object.fromEntries(options.map((o) => [o.value, { label: o.label }]))
+  return (
+    <span className={cn('inline-flex', pending && 'opacity-70')}>
+      <SegmentedControl
+        options={options.map((o) => o.value)}
+        optionDetails={details}
+        value={value}
+        onChange={(next) => {
+          const option = options.find((o) => o.value === next)
+          if (option && next !== value) start(() => router.push(option.href))
+        }}
+        ariaLabel={label}
+        analyticsId={analyticsId}
+      />
+    </span>
+  )
+}

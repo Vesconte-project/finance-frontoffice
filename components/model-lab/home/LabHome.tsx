@@ -1,34 +1,60 @@
 import Link from 'next/link'
-import { Check } from 'lucide-react'
+import { Check, ChevronDown } from 'lucide-react'
 import LabErrorPrompt from '@/components/model-lab/Problem'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
 import FamilyMark from '@/components/model-lab/frame/FamilyMark'
-import type { FamilyHue } from '@/lib/model-lab/frame'
-import BeingBuilt, { BeingBuiltCell } from '@/components/ui/BeingBuilt'
+import BeingBuilt, { BeingBuiltBadge, BeingBuiltCell } from '@/components/ui/BeingBuilt'
 import MissingValue from '@/components/ui/MissingValue'
+import PromptPanel from '@/components/ui/PromptPanel'
+import { buttonClass } from '@/components/ui/Button'
+import { MeasureValue, RunStrip, StripAxis } from '@/components/model-lab/home/RunStrip'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { formatDay } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { capabilityTag, type CapabilityJob } from '@/lib/model-lab/capabilities'
-import type { ModelLabError, ThesisSummary, Viewer } from '@/lib/model-lab/contract'
+import type { ModelLabError, RunComparison, ThesisSummary, Viewer } from '@/lib/model-lab/contract'
+import type { Job } from '@/lib/model-lab/jobs'
+import { familyColor, heldHue, type FamilyHue } from '@/lib/model-lab/frame'
 import { labHref } from '@/lib/model-lab/ia'
-import { MODELS_SHOWN, RECENT_RUNS, THESES_SHOWN, jobInfo, stocksLabel, thesisFamily, type JobGroup, type JobInfo, type ModelGroup, type ThesisLine } from '@/lib/model-lab/lab-home'
-import type { RunIndexPage } from '@/lib/model-lab/run-index'
-import { missingReason, percent, runsHref } from '@/lib/model-lab/runs-view'
+import { MODELS_SHOWN, THESES_SHOWN, jobInfo, stocksLabel, thesisFamily, type JobGroup, type JobInfo, type ModelGroup, type ThesisLine } from '@/lib/model-lab/lab-home'
+import { NOT_SERVED, type RunIndexItem, type RunIndexPage } from '@/lib/model-lab/run-index'
+import { benchmarkSymbol, formatMeasure, modelShort, lineValue, measureFor, position, runValue, thesisRuns, tickLabel, type Measure } from '@/lib/model-lab/run-strip'
+import { missingReason, runsHref } from '@/lib/model-lab/runs-view'
+import { stateCopy } from '@/lib/state-copy'
 import { cn } from '@/lib/utils'
 
 /*
  * The Lab home's blocks (round-3 Home and HomePhone). Every list is split by job, and each
  * job group names its own measure: two jobs never share a column of numbers (R3-02).
- * Family hue only on the ring before a thesis or model (FV-35).
+ * Family hue only on the marks of a thesis or model (FV-35).
  */
 
+/** One job's read of the run index: its page, or why there is none. Null: the job was not read. */
+export type JobRunsRead = Readonly<{ ok: true; data: RunIndexPage } | { ok: false; error: ModelLabError }> | null
+
+/** The colour of a thesis's marks: its family's hue when the screen holds it, quiet ink otherwise. */
+const markColor = (family: string, held: ReadonlySet<FamilyHue>) => (heldHue(family, held) ? familyColor(family) : 'var(--text-small)')
+
+/** The measure a job group's strip, latest value and kept models read, scaled to every value the group shows. */
+export function groupMeasure(group: JobGroup, read: JobRunsRead): Measure {
+  const symbols = group.theses.map((l) => benchmarkSymbol(l.thesis.sentence))
+  const kind = measureFor(group.job, symbols, []).kind
+  const values = [
+    ...(read?.ok ? read.data.items.map((i) => runValue(i, { kind }).value) : []),
+    ...group.theses.map((l) => lineValue(l.thesis, { kind }).value),
+  ].filter((v): v is number => v !== null)
+  return measureFor(group.job, symbols, values)
+}
+
 /*
- * A thesis row, as on the boards. Wide (round-3 Home): the statement, whole, then the run
- * strip (13rem), the latest run and the kept count. Phone (HomePhone): the statement and its
- * stocks across the row, then the strip on its own line beside the latest run and the kept count.
+ * A thesis row, as on the boards. Wide (round-3 Home): the statement, whole, with its stocks,
+ * benchmark and runs; then the run strip (13rem), the latest value and the kept count. Phone
+ * (HomePhone): the statement across the row, then a second line with the strip, the latest value
+ * (5rem) and the kept count (4.5rem). The group's axis header uses this same grid, so on every
+ * width the axis and every strip of the group share one column track: a dot sits under its tick.
+ * The strip takes what is left: 166 px at 390, its minimum 96 px at 320, with three ticks.
  */
-const ROW = 'grid grid-cols-[10.5rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 sm:gap-y-2 sm:grid-cols-[minmax(0,1fr)_13rem_8.5rem_4.5rem] sm:gap-x-5'
+const ROW = 'grid grid-cols-[minmax(0,1fr)_5rem_4.5rem] items-center gap-x-3 gap-y-1.5 sm:gap-y-2 sm:grid-cols-[minmax(0,1fr)_13rem_6rem_6.5rem] sm:gap-x-5'
 
 function JobTag({ info, viewer }: { info: JobInfo; viewer: Viewer }) {
   if (!info.entry || info.entry.availability.state === 'available') return null
@@ -36,62 +62,108 @@ function JobTag({ info, viewer }: { info: JobInfo; viewer: Viewer }) {
   return <AvailTag tag={tag.tag} reason={tag.reason} />
 }
 
-/** A served percent (the thesis line's unit, `theses.ts`) in gain or loss ink, printed as Recent runs prints it. */
-function Signed({ value }: { value: number }) {
-  return <span className={cn('font-mono tabular-nums', value > 0 ? 'text-[var(--up-ink,var(--up))]' : value < 0 ? 'text-[var(--down)]' : 'text-content-primary')}>{percent(value)}</span>
+/** The strip's place in a row: the strip, "Not run" for a draft, or "Being built" until the runs' numbers are served. */
+function StripCell({ thesis, read, measure, color }: { thesis: ThesisSummary; read: JobRunsRead; measure: Measure; color: string }) {
+  const frame = 'relative flex h-6 w-full min-w-0 items-center sm:h-7'
+  if (thesis.status === 'draft') {
+    return (
+      <span className={frame} {...boardElement('home.run-strip')}>
+        <span className="inline-flex h-[22px] items-center rounded-[3px] border border-dashed border-[var(--line-strong)] bg-[var(--surface)] px-2 text-caption text-content-muted">Not run</span>
+      </span>
+    )
+  }
+  // The run index lists runs by job: a thesis whose job is not recorded has no read to draw from.
+  if (!thesis.job) {
+    return (
+      <span className={frame} {...boardElement('home.run-strip')}>
+        <MissingValue variant="label" reason={MISSING_REASON.notRecorded} detail="This thesis has no recorded job, so its runs aren’t listed by job." subject="Runs" />
+      </span>
+    )
+  }
+  if (read && !read.ok && read.error.code !== 'not-found') {
+    return (
+      <span className={frame} {...boardElement('home.run-strip')}>
+        <MissingValue variant="label" reason={MISSING_REASON.notLoaded} subject="Runs" />
+      </span>
+    )
+  }
+  const runs = read?.ok ? thesisRuns(read.data, thesis.id, measure) : null
+  // The index not open (404), or an older one without points: in place, at its size, as Being built.
+  const unserved = !runs || (measure.kind === 'points' && runs.runs.length > 0 && runs.runs.every((r) => r.numbers.unavailable.excessPoints === NOT_SERVED))
+  if (unserved) return <BeingBuiltCell subject="Runs" className="h-6 w-full sm:h-7" element="home.run-strip" />
+  return (
+    <span className="relative block w-full min-w-0">
+      <RunStrip marks={runs.marks} measure={measure} color={color} name={thesis.statement} className="h-6 sm:h-7" />
+      {runs.marks.length === 0 && runs.runs.length > 0 ? (
+        <span className="absolute inset-y-0 left-0 flex items-center bg-[var(--bg)] pr-1">
+          <MissingValue variant="label" reason={missingReason(runValue(runs.runs[0], measure).reason).word} subject="Runs" />
+        </span>
+      ) : null}
+    </span>
+  )
 }
 
-/** One thesis in its job group: its mark and sentence, its stocks, its latest run and how many of its models are kept. */
-function ThesisRow({ line, held }: { line: ThesisLine; held: ReadonlySet<FamilyHue> }) {
+/** One thesis in its job group: its mark and sentence, its stocks, benchmark and runs, its strip, its latest value and its kept count. */
+function ThesisRow({ line, held, read, measure, viewer, info }: { line: ThesisLine; held: ReadonlySet<FamilyHue>; read: JobRunsRead; measure: Measure; viewer: Viewer; info: JobInfo }) {
   const t: ThesisSummary = line.thesis
   const stocks = stocksLabel(t.assets)
   const day = formatDay(t.testedAt)
+  const family = thesisFamily(t)
+  const symbol = measure.kind === 'points' ? benchmarkSymbol(t.sentence) : null
+  const runs = read?.ok && t.status !== 'draft' ? thesisRuns(read.data, t.id, measure) : null
+  const latest = lineValue(t, measure)
   return (
     <li>
-      <Link href={labHref.thesis(t.id)} className={cn(ROW, 'rounded-md px-2 py-2.5 sm:py-3 hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]')} data-thesis-row={t.id} data-thesis-run={t.testId ?? undefined}>
-        <span className="col-span-3 min-w-0 space-y-1.5 sm:col-span-1">
+      <Link href={labHref.thesis(t.id)} className={cn(ROW, 'rounded-md px-2 py-2 hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] sm:py-3.5')} data-thesis-row={t.id} data-thesis-run={t.testId ?? undefined}>
+        <span className="col-span-3 min-w-0 space-y-0.5 sm:col-span-1 sm:space-y-1.5">
           <FamilyMark family={thesisFamily(t)} held={held} className="items-start [&>span:first-child]:mt-1">
-            <span className="line-clamp-2 whitespace-normal text-[15px] leading-snug" title={t.statement} data-thesis-statement="">{t.statement}</span>
+            <span className="whitespace-normal text-[15px] font-medium leading-snug" title={t.statement} data-thesis-statement="">{t.statement}</span>
           </FamilyMark>
-          {stocks ? (
-            <span className="ml-5 flex min-w-0 items-center gap-2">
-              <span className="inline-block shrink-0 rounded-[3px] border border-[var(--line)] px-1.5 py-px font-mono text-xs text-content-secondary">{stocks}</span>
-            </span>
-          ) : null}
+          <span className="ml-5 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[12px] text-content-muted">
+            {stocks ? <span className="inline-block shrink-0 rounded-[4px] border border-[var(--line)] bg-[var(--surface)] px-1.5 py-px text-content-secondary">{stocks}</span> : null}
+            {symbol ? <span data-thesis-benchmark="">vs {symbol}</span> : null}
+            {runs ? (
+              runs.count === null ? (
+                <MissingValue variant="label" reason={MISSING_REASON.notKnown} subject="Runs" />
+              ) : (
+                // HomePhone keeps the count for the strip's line only; the wide board writes it here.
+                <span className="max-sm:hidden" data-thesis-runs={runs.count}>{runs.count} {runs.count === 1 ? 'run' : 'runs'}</span>
+              )
+            ) : null}
+          </span>
         </span>
-        {/* Each run of the thesis as a mark on one scale: not served yet (FV-36), so Being built at its final size (Home 208 × 28, HomePhone about 150 × 24). */}
-        <span className="block min-w-0 pl-5 sm:pl-0">
-          <BeingBuiltCell subject="Runs" className="h-6 sm:h-7" element="home.run-strip" />
+        <span className="block min-w-0">
+          <StripCell thesis={t} read={read} measure={measure} color={markColor(family, held)} />
         </span>
-        <span className="block min-w-0" data-latest-run="">
+        <span className="block min-w-0 whitespace-nowrap max-sm:[&_*]:whitespace-normal" data-latest-run="">
           {t.status === 'draft' ? (
-            <MissingValue variant="label" reason={MISSING_REASON.notTested} subject="Latest run" />
+            <span className="block font-mono text-[12px] leading-tight text-content-muted">Draft</span>
           ) : (
             <>
-              {t.returnAfterCosts !== null ? (
-                <span className="block text-[15px] leading-tight" data-return="">
-                  <span className="sr-only">After costs </span>
-                  <Signed value={t.returnAfterCosts} />
-                  {/* Phones: the value and its day only, as on HomePhone; the benchmark's return from 640 px. */}
-                  {t.benchmarkReturn !== null ? <span className="ml-1.5 hidden font-mono text-[12px] text-content-muted sm:inline">vs {percent(t.benchmarkReturn)}</span> : null}
+              {latest.value !== null ? (
+                <span className="block text-[17px] leading-tight" data-return="">
+                  <span className="sr-only">Latest, {measure.title}: </span>
+                  <MeasureValue value={latest.value} kind={measure.kind} />
                 </span>
               ) : (
-                <MissingValue variant="label" reason={t.unavailable?.returnAfterCosts === 'test_is_a_set' ? 'Per variant' : MISSING_REASON.notCalculated} subject="Return after costs" />
+                <MissingValue variant="label" reason={missingReason(latest.reason).word} detail={missingReason(latest.reason).detail ?? undefined} subject={measure.title} />
               )}
               <span className="block font-mono text-[12px] text-content-muted">
-                {day ? <time dateTime={t.testedAt ?? undefined}>{day}</time> : <MissingValue reason={MISSING_REASON.notKnown} subject="Run date" />}
+                {day ? <time dateTime={t.testedAt ?? undefined}>{day}</time> : <MissingValue variant="label" reason={MISSING_REASON.notKnown} subject="Run date" />}
               </span>
             </>
           )}
         </span>
-        <span className="text-right text-caption text-content-secondary" data-kept={line.kept ?? 'not-loaded'}>
+        <span className="min-w-0 text-right text-caption text-content-secondary sm:whitespace-nowrap sm:text-left" data-kept={line.kept ?? 'not-loaded'}>
           {line.kept === null ? (
             <MissingValue variant="label" reason={MISSING_REASON.notLoaded} subject="Kept" />
           ) : line.kept > 0 ? (
-            <span className="inline-flex items-center gap-1 text-content-primary">
+            <span className="inline-flex items-center gap-1 text-[13px] text-content-primary">
               <Check aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />
               {line.kept === 1 ? 'Kept' : `${line.kept} kept`}
             </span>
+          ) : t.status === 'draft' && info.entry && info.entry.availability.state !== 'available' ? (
+            <JobTag info={info} viewer={viewer} />
           ) : (
             <span className="text-content-muted">None kept</span>
           )}
@@ -101,91 +173,148 @@ function ThesisRow({ line, held }: { line: ThesisLine; held: ReadonlySet<FamilyH
   )
 }
 
-/** One job's theses: its name and question, its counts, its own measure, then up to three theses. */
-export function JobGroupBlock({ group, viewer, held }: { group: JobGroup; viewer: Viewer; held: ReadonlySet<FamilyHue> }) {
-  const shown = group.theses.slice(0, THESES_SHOWN)
-  const more = group.theses.slice(THESES_SHOWN)
+/**
+ * One job's theses (round-3 Home: its name, question, tag and counts, its measure's axis, up to
+ * `rows` theses, the rest behind "Show N more"). On a phone each job is a disclosure (HomePhone), only the first one open, so the
+ * page keeps one screen plus a fold whatever the count; from 640 px every group shows its rows.
+ */
+export function JobGroupBlock({ group, viewer, held, read, open, rows = THESES_SHOWN }: { group: JobGroup; viewer: Viewer; held: ReadonlySet<FamilyHue>; read: JobRunsRead; open: boolean; rows?: number }) {
+  const shown = group.theses.slice(0, rows)
+  const more = group.theses.slice(rows)
   const id = `job-${group.job ?? 'none'}`
+  const measure = groupMeasure(group, read)
+  const kept = group.kept === null ? null : `${group.kept} kept`
+  const row = (line: ThesisLine) => <ThesisRow key={line.thesis.id} line={line} held={held} read={read} measure={measure} viewer={viewer} info={group} />
   return (
-    <section aria-labelledby={id} className="border-t border-[var(--line)] pt-4" data-job-group={group.job ?? 'none'}>
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 id={id} className="text-card-title text-content-primary">{group.name}</h2>
-        {/* Phones: the name and the counts on one line, as on HomePhone; the question from 640 px. */}
-        {group.question ? <span className="hidden text-caption text-content-muted sm:inline">{group.question}</span> : null}
-        <JobTag info={group} viewer={viewer} />
-        <span className="ml-auto flex items-baseline gap-3 font-mono text-[12px] text-content-muted">
-          <span>
-            {group.theses.length} {group.theses.length === 1 ? 'thesis' : 'theses'}{group.kept === null ? null : ` · ${group.kept} kept`}
+    <section aria-labelledby={id} className="border-t border-[var(--line)]" data-job-group={group.job ?? 'none'}>
+      {/* From 640 px the contents always show (the disclosure is a phone fold only). */}
+      <details open={open} className="group/job sm:[&::details-content]:[content-visibility:visible] sm:[&::details-content]:block" data-job-fold="">
+        {/* Phone: the toggle. From 640 px it is not drawn, so no tab stop announces "collapsed" over rows that show. */}
+        <summary className="flex min-h-12 cursor-pointer list-none flex-wrap items-baseline gap-x-3 gap-y-1 pb-2 pt-4 sm:hidden [&::-webkit-details-marker]:hidden" data-job-toggle="">
+          <h2 className="text-card-title text-content-primary">{group.name}</h2>
+          <JobTag info={group} viewer={viewer} />
+          <span className="ml-auto flex items-baseline gap-2 font-mono text-[12px] text-content-secondary">
+            <span>{group.theses.length}{kept ? ` · ${kept}` : ''}</span>
+            <ChevronDown aria-hidden="true" className="h-4 w-4 self-center text-content-muted transition-transform group-open/job:rotate-180 motion-reduce:transition-none" />
           </span>
-          {group.job ? <Link href={runsHref({ job: group.job })} className="font-sans text-label-sm text-content-secondary underline underline-offset-2" aria-label={`Runs of ${group.name}`}>Runs</Link> : null}
-        </span>
-      </div>
-      <div aria-hidden="true" className={`${ROW} mt-2 hidden px-2 text-caption text-content-muted sm:grid`}>
-        <span>Thesis</span>
-        <span>Runs</span>
-        <span>Latest run · after costs</span>
-        <span className="text-right">Kept</span>
-      </div>
-      <ul className="divide-y divide-[var(--line-soft,var(--line))]">
-        {shown.map((line) => <ThesisRow key={line.thesis.id} line={line} held={held} />)}
-      </ul>
-      {more.length > 0 ? (
-        <details className="group">
-          <summary className="inline-flex min-h-8 cursor-pointer list-none items-center px-2 text-label-sm text-content-secondary underline underline-offset-2 group-open:hidden">Show {more.length} more</summary>
-          <ul className="divide-y divide-[var(--line-soft,var(--line))]">
-            {more.map((line) => <ThesisRow key={line.thesis.id} line={line} held={held} />)}
-          </ul>
-        </details>
-      ) : null}
+        </summary>
+        {/* From 640 px: a plain heading. */}
+        <div className="hidden min-h-12 flex-wrap items-baseline gap-x-3 gap-y-1 pb-2 pt-4 sm:flex" data-job-head="">
+          <h2 id={id} className="text-card-title text-content-primary">{group.name}</h2>
+          {group.question ? <span className="text-caption text-content-muted">{group.question}</span> : null}
+          <JobTag info={group} viewer={viewer} />
+          <span className="ml-auto font-mono text-[12px] text-content-secondary" data-job-counts="">
+            {group.theses.length} {group.theses.length === 1 ? 'thesis' : 'theses'}{kept ? ` · ${kept}` : ''}
+          </span>
+        </div>
+        <div className={cn(ROW, 'items-end px-2 pb-1.5 text-caption text-content-secondary')} data-axis-row="">
+          <span className="hidden sm:block" />
+          <StripAxis measure={measure} />
+          <span className="max-sm:invisible">Latest</span>
+          <span className="max-sm:invisible">Kept</span>
+        </div>
+        <ul className="divide-y divide-[var(--line-soft,var(--line))] border-t border-[var(--line-soft,var(--line))]">{shown.map(row)}</ul>
+        {more.length > 0 ? (
+          <details className="group">
+            <summary className="inline-flex min-h-8 cursor-pointer list-none items-center px-2 text-label-sm text-content-secondary underline underline-offset-2 group-open:hidden">Show {more.length} more</summary>
+            <ul className="divide-y divide-[var(--line-soft,var(--line))]">{more.map(row)}</ul>
+          </details>
+        ) : null}
+      </details>
     </section>
   )
 }
 
-/** The kept models: their count, then by job, each with its keep date. The Models page lists them all. */
-export function KeptModels({ groups, total, families, held }: { groups: readonly ModelGroup[]; total: number; families: ReadonlyMap<string, string>; held: ReadonlySet<FamilyHue> }) {
+/** On a phone, the job groups past the first `shown` fold behind one line, so the page length is capped whatever the count. */
+export function MoreJobs({ count, children }: { count: number; children: React.ReactNode }) {
   return (
-    <section aria-labelledby="kept-models-heading" className="space-y-3" data-kept-models="">
+    <details className="group/more sm:[&::details-content]:[content-visibility:visible] sm:[&::details-content]:block" data-more-jobs={count}>
+      <summary className="flex min-h-11 cursor-pointer list-none items-center border-t border-[var(--line)] text-label-sm text-content-secondary underline underline-offset-2 group-open/more:hidden sm:hidden [&::-webkit-details-marker]:hidden">
+        {count} more {count === 1 ? 'job' : 'jobs'}
+      </summary>
+      <div className="space-y-0">{children}</div>
+    </details>
+  )
+}
+
+/** A model's number in its job's measure, from its job's read of the run index; a set or a run outside the read says why. */
+function KeptValue({ model, read, measure }: { model: ModelGroup['models'][number]; read: JobRunsRead; measure: Measure }) {
+  if (!read || (!read.ok && read.error.code === 'not-found')) return <BeingBuiltCell subject={measure.title} width={64} height={20} />
+  // Words, never a tip button: the value sits inside the model's link (no control nested in a link).
+  if (!read.ok) return <MissingValue variant="label" reason={MISSING_REASON.notLoaded} subject={measure.title} />
+  const run = read.data.items.find((i) => i.testId === model.testId)
+  if (!run) return <MissingValue variant="label" reason={MISSING_REASON.notKnown} subject={measure.title} />
+  const { value, reason } = runValue(run, measure)
+  if (value === null) {
+    const why = missingReason(reason)
+    return <MissingValue variant="label" reason={why.word} detail={why.detail ?? undefined} subject={measure.title} />
+  }
+  return <MeasureValue value={value} kind={measure.kind} className="text-[14px]" />
+}
+
+/** The kept models: their count, then by job with the job's measure and each model's number. The Models page lists them all. */
+export function KeptModels({ groups, total, families, held, reads, measures }: { groups: readonly ModelGroup[]; total: number; families: ReadonlyMap<string, string>; held: ReadonlySet<FamilyHue>; reads: ReadonlyMap<string | null, JobRunsRead>; measures: ReadonlyMap<string | null, Measure> }) {
+  return (
+    <section aria-labelledby="kept-models-heading" className="space-y-2 sm:space-y-3" data-kept-models="" {...boardElement('home.kept-models')}>
       <div className="flex items-baseline justify-between gap-3">
         <h2 id="kept-models-heading" className="text-section-title text-content-primary">Kept models</h2>
         <span className="font-mono text-2xl tabular-nums text-content-primary" data-kept-count={total}>{total}</span>
       </div>
-      {groups.map((g) => (
-        <div key={g.job ?? 'none'} className="space-y-1">
-          <h3 className="border-b border-[var(--line)] pb-1 text-caption font-medium text-content-secondary">{g.name}</h3>
-          <ul>
-            {g.models.slice(0, MODELS_SHOWN).map((m) => (
-              <li key={m.id}>
-                <Link href={labHref.model(m.id)} className="flex min-h-11 items-center gap-3 rounded-md px-1 py-1.5 hover:bg-[var(--surface-soft)]">
-                  <span className="min-w-0 flex-1">
-                    <FamilyMark family={families.get(m.thesisId) ?? 'Other'} held={held} className="w-full">
-                      <span className="block truncate text-body-sm" title={m.statement}>{m.statement}</span>
-                    </FamilyMark>
-                    <span className="ml-5 block font-mono text-[12px] text-content-muted">Kept {formatDay(m.kept.keptAt) ?? ''}</span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-          {g.models.length > MODELS_SHOWN ? <p className="px-1 text-caption text-content-muted">+{g.models.length - MODELS_SHOWN} more</p> : null}
-        </div>
-      ))}
-      <Link href={labHref.models()} className="inline-flex min-h-6 items-center text-label-sm text-content-primary underline underline-offset-2">Models</Link>
+      {groups.map((g) => {
+        const measure = measures.get(g.job) ?? measureFor(g.job, [], [])
+        return (
+          <div key={g.job ?? 'none'} className="space-y-1">
+            <div className="flex items-baseline justify-between gap-3 border-b border-[var(--line)] pb-1 text-caption">
+              <h3 className="font-medium text-content-primary">{g.name}</h3>
+              <span className="truncate text-content-muted">{measure.title}</span>
+            </div>
+            <ul>
+              {g.models.slice(0, MODELS_SHOWN).map((m) => (
+                <li key={m.id}>
+                  <Link href={labHref.model(m.id)} className="flex min-h-11 items-center gap-3 rounded-md px-1 py-1 hover:bg-[var(--surface-soft)]" data-kept-model={m.id}>
+                    <span className="min-w-0 flex-1">
+                      <FamilyMark family={families.get(m.thesisId) ?? 'Other'} held={held} className="w-full">
+                        <span className="block truncate text-body-sm" title={m.statement}>{m.statement}</span>
+                      </FamilyMark>
+                      <span className="ml-5 block font-mono text-[12px] text-content-muted">Kept {formatDay(m.kept.keptAt) ?? ''}</span>
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <KeptValue model={m} read={reads.get(g.job) ?? null} measure={measure} />
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            {g.models.length > MODELS_SHOWN ? <p className="px-1 text-caption text-content-muted">+{g.models.length - MODELS_SHOWN} more</p> : null}
+          </div>
+        )
+      })}
+      <Link href={labHref.models()} className="inline-flex min-h-6 items-center text-label-sm text-content-primary underline underline-offset-2" data-models-link="">Models</Link>
     </section>
   )
 }
 
-export type RecentRunsRead = Readonly<{ ok: true; data: RunIndexPage } | { ok: false; error: ModelLabError }> | null
+/** How many runs each job group of Recent runs lists: the first job four (the board's), the next two each. */
+const recentFor = (index: number) => (index === 0 ? 4 : 2)
 
 /**
- * One job's latest runs, from one read of the run index (never one read per job), with
- * links to the other jobs that have runs. Before the index is installed (404) the block
- * says so with its tag and lists nothing.
+ * The latest runs, by job (round-3 Home: "Beat a benchmark" with points, "Gain before loss" with
+ * its return), each job with its own measure, from the reads the theses already made (one per job,
+ * never one per thesis). Before the index is installed (404) the block says so with its tag.
  */
-export function RecentRuns({ read, catalogue }: { read: RecentRunsRead; catalogue: readonly CapabilityJob[] | null }) {
+export function RecentRuns({ reads, catalogue, measures, families, held, total }: {
+  reads: readonly Readonly<{ job: string; read: JobRunsRead }>[]
+  catalogue: readonly CapabilityJob[] | null
+  measures: ReadonlyMap<string | null, Measure>
+  families: ReadonlyMap<string, string>
+  held: ReadonlySet<FamilyHue>
+  total: number | null
+}) {
   const heading = <h2 id="recent-runs-heading" className="text-section-title text-content-primary">Recent runs</h2>
-  if (read && !read.ok && read.error.code === 'not-found') {
+  const read = reads.map((r) => r.read)
+  if (read.length > 0 && read.every((r) => r && !r.ok && r.error.code === 'not-found')) {
     return (
-      <section aria-labelledby="recent-runs-heading" className="space-y-2" data-recent-runs="not-open">
+      <section aria-labelledby="recent-runs-heading" className="space-y-2" data-recent-runs="not-open" {...boardElement('home.recent-runs')}>
         <div className="flex items-center justify-between gap-3">
           {heading}
           <AvailTag tag="Not yet" reason="The runs list isn’t open yet." />
@@ -194,66 +323,70 @@ export function RecentRuns({ read, catalogue }: { read: RecentRunsRead; catalogu
       </section>
     )
   }
-  if (read && !read.ok) {
+  const failed = read.find((r) => r && !r.ok && r.error.code !== 'not-found')
+  if (failed && !failed.ok && read.every((r) => !r || !r.ok)) {
     return (
-      <section aria-labelledby="recent-runs-heading" className="space-y-2" data-recent-runs="failed">
+      <section aria-labelledby="recent-runs-heading" className="space-y-2" data-recent-runs="failed" {...boardElement('home.recent-runs')}>
         {heading}
-        <LabErrorPrompt error={read.error} surface="inline" />
+        <LabErrorPrompt error={failed.error} surface="inline" />
       </section>
     )
   }
-  if (!read) {
+  const pages = reads.flatMap((r) => (r.read?.ok && r.read.data.items.length > 0 ? [{ job: r.job, page: r.read.data }] : []))
+  if (pages.length === 0) {
     return (
-      <section aria-labelledby="recent-runs-heading" className="space-y-2" data-recent-runs="none">
+      <section aria-labelledby="recent-runs-heading" className="space-y-2" data-recent-runs="none" {...boardElement('home.recent-runs')}>
         {heading}
         <p className="text-caption text-content-muted">No runs yet.</p>
       </section>
     )
   }
-  const { job, items, counts } = read.data
-  const info = jobInfo(job, catalogue)
-  const others = Object.entries(counts.byJob).filter(([j, n]) => j !== job && n > 0).sort(([, a], [, b]) => b - a)
   return (
-    <section aria-labelledby="recent-runs-heading" className="space-y-2" data-recent-runs={job}>
+    <section aria-labelledby="recent-runs-heading" className="space-y-2" data-recent-runs={pages.map((p) => p.job).join(' ')} {...boardElement('home.recent-runs')}>
       {heading}
-      <div className="flex items-baseline justify-between gap-3 border-b border-[var(--line)] pb-1">
-        <h3 className="text-caption font-medium text-content-secondary">{info.name}</h3>
-        <span className="text-caption text-content-muted">After costs</span>
-      </div>
-      {items.length === 0 ? <p className="text-caption text-content-muted">No runs of this job yet.</p> : null}
-      <ul>
-        {items.slice(0, RECENT_RUNS).map((r) => {
-          const value = r.numbers.returnAfterCosts
-          const why = missingReason(r.numbers.unavailable.returnAfterCosts)
-          return (
-            <li key={r.testId}>
-              <Link href={labHref.run(r.testId)} data-recent-run={r.testId} className="grid min-h-10 grid-cols-[3.5rem_minmax(0,1fr)_auto_1rem] items-center gap-x-3 rounded-md px-1 hover:bg-[var(--surface-soft)]">
-                <span className="font-mono text-[12px] text-content-muted">{formatDay(r.at) ?? ''}</span>
-                <span className="truncate text-body-sm text-content-primary" title={r.thesisTitle}>{r.thesisTitle}</span>
-                <span className="text-right font-mono text-[13px] tabular-nums">
-                  {value === null ? (
-                    <MissingValue reason={why.word} detail={why.detail} subject="After costs" />
-                  ) : (
-                    <span className={value > 0 ? 'text-[var(--up-ink,var(--up))]' : value < 0 ? 'text-[var(--down)]' : 'text-content-primary'}>{percent(value)}</span>
-                  )}
-                </span>
-                <span>{r.kept ? <Check role="img" aria-label="Kept" className="h-3.5 w-3.5 text-content-primary" strokeWidth={2} /> : null}</span>
-              </Link>
-            </li>
-          )
-        })}
-      </ul>
-      <p className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-label-sm">
-        <Link href={runsHref({ job })} className="inline-flex min-h-6 items-center text-content-primary underline underline-offset-2" data-runs-link="">
-          Runs · {counts.total}
+      {pages.map(({ job, page }, index) => {
+        const info = jobInfo(job, catalogue)
+        const measure = measures.get(job) ?? measureFor(job, [], [])
+        return (
+          // HomePhone draws one job's latest three runs: the others are a tap away on Runs.
+          <div key={job} className={cn('space-y-0.5', index > 0 && 'max-sm:hidden')} data-recent-job={job}>
+            <div className="flex items-baseline justify-between gap-3 border-b border-[var(--line)] pb-1 text-caption">
+              <h3 className="font-medium text-content-primary">{info.name}</h3>
+              <span className="truncate text-content-muted">{measure.title}</span>
+            </div>
+            <ul>{page.items.slice(0, recentFor(index)).map((r, i) => <RecentRun key={r.testId} run={r} measure={measure} color={markColor(families.get(r.thesisId) ?? 'Other', held)} className={i >= PHONE_RECENT ? 'max-sm:hidden' : undefined} />)}</ul>
+          </div>
+        )
+      })}
+      <p className="pt-1 text-label-sm">
+        <Link href={runsHref({ job: pages[0].job })} className="inline-flex min-h-6 items-center text-content-primary underline underline-offset-2" data-runs-link="">
+          Runs{total !== null ? ` · ${total}` : ''}
         </Link>
-        {others.map(([j, n]) => (
-          <Link key={j} href={runsHref({ job: j })} className="inline-flex min-h-6 items-center text-content-secondary underline underline-offset-2">
-            {jobInfo(j, catalogue).name} · {n}
-          </Link>
-        ))}
       </p>
     </section>
+  )
+}
+
+/** HomePhone's recent runs: the first job's latest three. */
+const PHONE_RECENT = 3
+
+function RecentRun({ run, measure, color, className }: { run: RunIndexItem; measure: Measure; color: string; className?: string }) {
+  const { value, reason } = runValue(run, measure)
+  const why = missingReason(reason)
+  return (
+    <li className={className}>
+      <Link href={labHref.run(run.testId)} data-recent-run={run.testId} className="grid min-h-8 grid-cols-[3.25rem_minmax(0,1fr)_auto_1rem] sm:min-h-9 items-center gap-x-3 rounded-md px-1 hover:bg-[var(--surface-soft)]">
+        <span className="font-mono text-[12px] text-content-muted">{formatDay(run.at) ?? ''}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: color }} />
+          <span className="truncate text-body-sm text-content-primary" title={run.thesisTitle}>{run.thesisTitle}</span>
+        </span>
+        <span className="text-right text-[14px]">
+          {value === null ? <MissingValue variant="label" reason={why.word} detail={why.detail ?? undefined} subject={measure.title} /> : <MeasureValue value={value} kind={measure.kind} />}
+        </span>
+        <span>{run.kept ? <Check role="img" aria-label="Kept" className="h-3.5 w-3.5 text-content-primary" strokeWidth={2} /> : null}</span>
+      </Link>
+    </li>
   )
 }
 
@@ -267,7 +400,7 @@ export function StartByJob({ jobs, viewer, notOnPhone = false }: { jobs: readonl
         <h2 id="start-by-job-heading" className="text-section-title text-content-primary">Start by job</h2>
         <span className="text-caption text-content-muted">Each run does one job</span>
       </div>
-      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
         {shown.map((j) => {
           const tag = capabilityTag(j.availability, viewer)
           return (
@@ -283,44 +416,190 @@ export function StartByJob({ jobs, viewer, notOnPhone = false }: { jobs: readonl
 }
 
 /**
- * The key to the run strip's marks (round-3 Home: "● Latest run ○ Earlier ✓ Kept ▨ Chance range",
- * one line of about 310 px above the theses; HomePhone: "● Latest ○ Earlier ✓ Kept"). Fixed
- * labels, no data: drawn as content, never "Being built". Ink only, so no mark reads as a verdict.
+ * The key to the run marks (round-3 Home: "● Latest run ○ Earlier ✓ Kept ▨ Chance range";
+ * HomePhone: "● Latest ○ Earlier ✓ Kept"). Fixed labels, drawn as content. The chance range is a
+ * run's 90% range, which the run index does not hold yet: its key carries the "Being built" badge.
  */
 export function HomeLegend() {
   const item = 'inline-flex items-center gap-1.5 whitespace-nowrap'
   return (
     <p className="inline-flex h-6 w-fit items-center gap-x-4 text-caption text-content-secondary" aria-label="Key to the run marks" {...boardElement('home.legend')}>
       <span className={item}>
-        <span aria-hidden="true" className="h-2 w-2 rounded-full bg-content-secondary" />
+        <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-content-secondary" />
         <span>Latest<span className="hidden sm:inline"> run</span></span>
       </span>
       <span className={item}>
-        <span aria-hidden="true" className="h-2 w-2 rounded-full border border-content-secondary" />
+        <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full border-2 border-content-secondary" />
         Earlier
       </span>
       <span className={item}>
         <Check aria-hidden="true" className="h-3 w-3" strokeWidth={2} />
         Kept
       </span>
-      <span className={cn(item, 'hidden sm:inline-flex')}>
-        <span aria-hidden="true" className="h-2.5 w-4 bg-[repeating-linear-gradient(135deg,var(--text-small)_0_1px,transparent_1px_4px)]" />
+      <span className={cn(item, 'hidden sm:inline-flex')} data-legend-range="">
+        <span aria-hidden="true" className="h-3 w-[18px] bg-[repeating-linear-gradient(135deg,var(--line-strong)_0_1px,transparent_1px_4px)]" />
         Chance range
+        <BeingBuiltBadge className="ml-0.5" />
       </span>
     </p>
   )
 }
 
-/** Two runs of one job worth a look side by side (round-3 Home rail), at its final size until it is served. */
-export function WorthComparing() {
+/** A two-run axis in the pair's job measure: each run as a mark, A in ink, B in the accent (FV-35: a named pair, not a family). */
+function PairStrip({ a, b, measure }: { a: number; b: number; measure: Measure }) {
+  const scale = measureFor(measure.kind === 'points' ? 'beat' : null, [], [a, b])
+  const x = (v: number) => position(v, scale) * 100
   return (
-    <BeingBuilt size="rail" height={330} label="Worth comparing" headingLevel="h2" element="home.worth-comparing">
-      Two runs of one job, side by side, with the gap between them and its range.
-    </BeingBuilt>
+    <div className="space-y-1">
+      <div role="img" aria-label={`A ${formatMeasure(a, measure.kind)}, B ${formatMeasure(b, measure.kind)}, ${measure.title.toLowerCase()}`} className="relative h-6" data-pair-strip={measure.kind}>
+        <span aria-hidden="true" className="absolute inset-x-0 top-1/2 h-px bg-[var(--line)]" />
+        <span aria-hidden="true" className="absolute top-1 h-4 w-px bg-[var(--line-strong)]" style={{ left: `${x(0)}%` }} />
+        <span aria-hidden="true" className="absolute top-1/2 h-0.5 -translate-y-1/2 bg-content-secondary" style={{ left: `${Math.min(x(a), x(b))}%`, width: `${Math.abs(x(b) - x(a))}%` }} />
+        <span aria-hidden="true" className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--text)]" style={{ left: `${x(a)}%` }} />
+        <span aria-hidden="true" className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--color-accent)]" style={{ left: `${x(b)}%` }} />
+      </div>
+      <div aria-hidden="true" className="flex justify-between font-mono text-[12px] text-content-muted">
+        <span>{tickLabel(scale.min, measure.kind)}</span>
+        <span>{measure.kind === 'points' ? '0' : tickLabel(0, measure.kind)}</span>
+        <span>{tickLabel(scale.max, measure.kind)}</span>
+      </div>
+    </div>
+  )
+}
+
+/** The gap A − B (the compare's total points: the two runs' returns after costs, in percentage points) with its served 90% range, on a symmetric axis. */
+function GapBar({ point, range }: { point: number; range: readonly [number, number] }) {
+  const reach = Math.max(20, ...[point, ...range].map((v) => Math.ceil(Math.abs(v) / 10) * 10))
+  const x = (v: number) => ((v + reach) / (2 * reach)) * 100
+  return (
+    <div className="space-y-1">
+      <div role="img" aria-label={`Gap A − B ${formatMeasure(point, 'points')} points, 90% range ${formatMeasure(range[0], 'points')} to ${formatMeasure(range[1], 'points')}`} className="relative h-5">
+        <span aria-hidden="true" className="absolute top-0.5 h-4 w-px bg-[var(--line-strong)]" style={{ left: `${x(0)}%` }} />
+        <span aria-hidden="true" className="absolute top-1/2 h-px bg-[var(--text)]" style={{ left: `${x(range[0])}%`, width: `${x(range[1]) - x(range[0])}%` }} />
+        <span aria-hidden="true" className="absolute top-1 h-3 w-px bg-[var(--text)]" style={{ left: `${x(range[0])}%` }} />
+        <span aria-hidden="true" className="absolute top-1 h-3 w-px bg-[var(--text)]" style={{ left: `${x(range[1])}%` }} />
+        <span aria-hidden="true" className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 bg-[var(--color-accent)]" style={{ left: `${x(point)}%` }} />
+      </div>
+      <div aria-hidden="true" className="flex justify-between font-mono text-[12px] text-content-muted">
+        <span>{tickLabel(-reach, 'points')}</span>
+        <span>0</span>
+        <span>{tickLabel(reach, 'points')}</span>
+      </div>
+    </div>
+  )
+}
+
+export type WorthComparingRead = Readonly<{
+  pair: Readonly<{ a: RunIndexItem; b: RunIndexItem; job: Job }>
+  /** The pair's job measure (points for beat, return for the others), as its job group draws it. */
+  measure: Measure
+  /** The compare read of A against B, the order Compare opens: its served difference is A − B. */
+  comparison: Readonly<{ ok: true; data: RunComparison } | { ok: false; error: ModelLabError }>
+}> | null
+
+/** "· same job" when both runs serve the same job; until both serve one, in place as Being built. */
+function SameJob({ a, b }: { a: RunIndexItem; b: RunIndexItem }) {
+  if (a.job === null || b.job === null) return <BeingBuiltCell subject="Job" width={80} height={20} />
+  return <span className="shrink-0 font-mono text-[12px] text-content-muted" data-pair-job={a.job === b.job ? 'same' : 'different'}>· {a.job === b.job ? 'same job' : 'different jobs'}</span>
+}
+
+/**
+ * Two runs of one thesis side by side (round-3 Home rail): A and B with their values in the job's
+ * measure, both on one axis, the gap A − B with its served 90% range, the settings that differ,
+ * and Compare, which opens the same order (A, B), so its sign is the card's. The pair is the
+ * thesis's newest two finished single runs in the reads the home already made; the gap is one
+ * compare read. No pair: the block's empty state, never a made-up pair.
+ */
+export function WorthComparing({ read, families, held, unread }: { read: WorthComparingRead; families: ReadonlyMap<string, string>; held: ReadonlySet<FamilyHue>; unread: boolean }) {
+  const heading = <h2 id="worth-comparing-heading" className="text-section-title text-content-primary">Worth comparing</h2>
+  const frame = 'min-h-[330px] space-y-3'
+  // The index not open: the block in place, at its size, as Being built.
+  if (unread) {
+    return (
+      <BeingBuilt size="rail" height={330} label="Worth comparing" headingLevel="h2" element="home.worth-comparing">
+        Two runs of one thesis, side by side, with the gap between them and its range.
+      </BeingBuilt>
+    )
+  }
+  if (!read) {
+    const copy = stateCopy('lab.home.compare.none')
+    return (
+      <section aria-labelledby="worth-comparing-heading" className={frame} data-worth-comparing="none" {...boardElement('home.worth-comparing')}>
+        {heading}
+        <PromptPanel
+          surface={copy.surface}
+          status={copy.status}
+          statusLabel={copy.statusLabel}
+          title={copy.title}
+          description={copy.description}
+          actions={<Link href={runsHref({})} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</Link>}
+        />
+      </section>
+    )
+  }
+  const { a, b } = read.pair
+  const measure = read.measure
+  // The pair was picked for having a value in this measure on both sides.
+  const av = runValue(a, measure).value as number
+  const bv = runValue(b, measure).value as number
+  const family = families.get(a.thesisId) ?? 'Other'
+  const diff = read.comparison.ok ? read.comparison.data.difference : null
+  const gap = diff?.totalPoints
+  const range = gap?.interval90 ?? null
+  const settings = read.comparison.ok ? (read.comparison.data.configDiff ?? []).slice(0, 2) : []
+  const side = (letter: 'A' | 'B', run: RunIndexItem, value: number) => (
+    <li className="grid grid-cols-[1.25rem_auto_minmax(0,1fr)_auto] items-center gap-x-2.5" data-pair-side={letter}>
+      <span aria-hidden="true" className={cn('inline-flex h-5 w-5 items-center justify-center rounded-[3px] font-mono text-[12px] font-medium', letter === 'A' ? 'bg-[var(--text)] text-[var(--bg)]' : 'bg-[var(--color-accent)] text-[var(--bg)]')}>{letter}</span>
+      <span className="font-mono text-[14px] text-content-primary"><span className="sr-only">{letter}: </span>{formatDay(run.at) ?? ''}</span>
+      <span className="truncate font-mono text-[12px] text-content-muted">{run.models?.length === 1 ? modelShort(run.models[0]) : ''}</span>
+      <MeasureValue value={value} kind={measure.kind} className="text-[14px]" />
+    </li>
+  )
+  return (
+    <section aria-labelledby="worth-comparing-heading" className={frame} data-worth-comparing={`${a.testId} ${b.testId}`} {...boardElement('home.worth-comparing')}>
+      {heading}
+      <div className="flex min-w-0 items-center gap-2 overflow-hidden">
+        <FamilyMark family={family} held={held} className="min-w-0 max-w-full text-body-sm">
+          <span className="block truncate" title={a.thesisTitle}>{a.thesisTitle}</span>
+        </FamilyMark>
+        <SameJob a={a} b={b} />
+      </div>
+      <ul className="space-y-1.5">
+        {side('A', a, av)}
+        {side('B', b, bv)}
+      </ul>
+      <PairStrip a={av} b={bv} measure={measure} />
+      <div className="space-y-1" data-pair-gap="">
+        <p className="font-mono text-[12px] text-content-secondary">Gap A − B, 90% range</p>
+        {gap && gap.point !== null && range ? (
+          <GapBar point={gap.point} range={range} />
+        ) : read.comparison.ok ? (
+          <MissingValue variant="label" reason={missingReason(read.comparison.data.unavailable.difference ?? gap?.intervalUnavailable ?? undefined).word} subject="Gap A − B" />
+        ) : (
+          <MissingValue variant="label" reason={MISSING_REASON.notLoaded} subject="Gap A − B" />
+        )}
+      </div>
+      {settings.length > 0 ? (
+        <ul className="space-y-0.5 text-caption text-content-secondary" data-pair-settings="">
+          {settings.map((d) => (
+            <li key={d.key}>
+              <span className="text-content-muted">{d.label}</span>{' '}
+              {d.a ?? <MissingValue reason={MISSING_REASON.notRecorded} subject={`${d.label}, A`} />} → {d.b ?? <MissingValue reason={MISSING_REASON.notRecorded} subject={`${d.label}, B`} />}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <div className="flex items-center justify-between gap-3 pt-1">
+        <span className="font-mono text-[12px] text-content-muted">
+          {range ? `${range[0] <= 0 && range[1] >= 0 ? 'Could be luck' : 'Range clear of 0'} · ${formatMeasure(range[0], 'points')} to ${formatMeasure(range[1], 'points')}` : null}
+        </span>
+        <Link href={labHref.compare({ testId: a.testId, variantId: null }, { testId: b.testId, variantId: null })} className={buttonClass({ variant: 'secondary', size: 'sm' })} data-pair-compare="">Compare</Link>
+      </div>
+    </section>
   )
 }
 
 /** The date the prices end, at the end of the counts line (round-3 Home; HomePhone: its own line), at its final size until it is served. */
-export function PriceStamp() {
-  return <BeingBuiltCell subject="Prices to" width={176} height={24} element="home.price-stamp" />
+export function PriceStamp({ className }: { className?: string }) {
+  return <BeingBuiltCell subject="Prices to" width={176} height={24} element="home.price-stamp" className={className} />
 }

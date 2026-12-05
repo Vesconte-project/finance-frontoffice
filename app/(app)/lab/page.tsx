@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { Check } from 'lucide-react'
 import { Suspense } from 'react'
 import AlertsFeed from '@/components/model-lab/AlertsFeed'
 import Allowance from '@/components/model-lab/Allowance'
@@ -6,7 +7,10 @@ import { buttonClass } from '@/components/ui/Button'
 import { ADMIN_REVIEW_SERVED, LAB_NAV, labHref } from '@/lib/model-lab/ia'
 import FirstUse from '@/components/model-lab/FirstUse'
 import Problem from '@/components/model-lab/Problem'
-import { HomeLegend, JobGroupBlock, KeptModels, PriceStamp, RecentRuns, StartByJob, WorthComparing, type RecentRunsRead } from '@/components/model-lab/home/LabHome'
+import { HomeLegend, JobGroupBlock, KeptModels, MoreJobs, PriceStamp, RecentRuns, StartByJob, WorthComparing, groupMeasure, type JobRunsRead, type WorthComparingRead } from '@/components/model-lab/home/LabHome'
+import { boardElement } from '@/lib/model-lab/board-elements'
+import { jobsToRead, measureFor, totalRuns, worthComparing } from '@/lib/model-lab/run-strip'
+import type { Measure } from '@/lib/model-lab/run-strip'
 import { LabEyebrow } from '@/components/model-lab/LabPath'
 import { PastDataNote } from '@/components/model-lab/ui'
 import PromptPanel from '@/components/ui/PromptPanel'
@@ -14,17 +18,21 @@ import RetryButton from '@/components/ui/RetryButton'
 import Skeleton from '@/components/ui/Skeleton'
 import { labContext, load } from '@/lib/model-lab/context'
 import { screenHues } from '@/lib/model-lab/frame'
-import { RECENT_RUNS, modelsByJob, recentRunsJob, thesesByJob, thesisFamily } from '@/lib/model-lab/lab-home'
+import { THESES_SHOWN, modelsByJob, thesesByJob, thesisFamily } from '@/lib/model-lab/lab-home'
 import { stateCopy } from '@/lib/state-copy'
+import type { Viewer } from '@/lib/model-lab/contract'
+import { cn } from '@/lib/utils'
 
 export const metadata = { title: 'Model Lab' }
 export const dynamic = 'force-dynamic'
 
 /**
- * The Lab home (round-3 Home, HomePhone): theses grouped by job, each with its latest run
- * and kept count; the kept models; one job's recent runs. One screen plus a fold: a job
- * group shows three theses and opens the rest with "Show more". A new account sees the
- * example, the ideas and the jobs a run can do.
+ * The Lab home (round-3 Home, HomePhone): theses grouped by job, each with its run strip,
+ * latest value and kept count; the coins, kept models, recent runs by job and a pair worth
+ * comparing in the rail. One read of the run index per job with tested theses (at most four),
+ * never one per thesis. One screen plus a fold: a job group shows three theses and opens the
+ * rest with "Show more"; on a phone each job folds, only the first open. A new account sees
+ * the example, the ideas and the jobs a run can do.
  */
 export default async function ModelsHomePage() {
   return (
@@ -56,13 +64,12 @@ async function HomeBody() {
   ])
   if (!theses.ok) return <Problem error={theses.error} />
   const catalogue = caps.ok ? caps.data.jobs : null
-  const allowance = <Allowance viewer={viewer} />
   const admin = viewer.role === 'admin' && ADMIN_REVIEW_SERVED
 
   if (theses.data.length === 0) {
     return (
       <>
-        <HomeTitle allowance={allowance} admin={admin} />
+        <HomeTitle viewer={viewer} admin={admin} />
         <FirstUse />
         {catalogue ? <StartByJob jobs={catalogue} viewer={viewer} /> : null}
         <PastDataNote />
@@ -82,9 +89,27 @@ async function HomeBody() {
     ...groups.flatMap((g) => g.theses.map((line) => thesisFamily(line.thesis))),
     ...keptGroups.flatMap((g) => g.models.map((m) => families.get(m.thesisId))),
   ])
-  // One job's recent runs, from one read of the run index (never one read per job).
-  const job = recentRunsJob(theses.data)
-  const recent: RecentRunsRead = job ? await load(() => source.listRuns({ job, limit: RECENT_RUNS })) : null
+  // One read of the run index per job that has a tested thesis (at most four), in parallel:
+  // the strips, the run counts, Recent runs, the kept models' numbers and Worth comparing all
+  // come from these pages. Never one read per thesis.
+  const wanted = jobsToRead(groups)
+  const jobs = wanted.length > 0 ? wanted : groups.flatMap((g) => (g.job ? [g.job] : [])).slice(0, 1)
+  const reads = await Promise.all(jobs.map(async (job) => ({ job, read: (await load(() => source.listRuns({ job, limit: RUN_READ }))) as JobRunsRead })))
+  const readOf = new Map<string | null, JobRunsRead>(reads.map((r) => [r.job, r.read] as const))
+  const measures = new Map<string | null, Measure>(groups.map((g) => [g.job, groupMeasure(g, readOf.get(g.job) ?? null)] as const))
+  const pages = reads.flatMap((r) => (r.read?.ok ? [r.read.data] : []))
+  const runs = pages.length > 0 ? totalRuns(pages[0]) : null
+  const indexClosed = reads.length === 0 || reads.every((r) => r.read && !r.read.ok && r.read.error.code === 'not-found')
+  const pair = worthComparing(pages)
+  // The pair's gap is one compare read, A against B: the served difference is A − B, and the
+  // card's Compare opens the same order, so the page it opens shows the card's sign.
+  const compare: WorthComparingRead = pair
+    ? {
+        pair,
+        measure: measures.get(pair.job) ?? measureFor(pair.job, [], []),
+        comparison: await load(() => source.compareRuns({ testId: pair.a.testId, variantId: null }, { testId: pair.b.testId, variantId: null })),
+      }
+    : null
 
   // What changed since the reader last looked, as a link into the site inbox. An inbox
   // that is not served (404) has nothing to say and draws nothing; one that failed says so.
@@ -104,39 +129,61 @@ async function HomeBody() {
     )
   }
 
-  const thesisCount = `${theses.data.length} ${theses.data.length === 1 ? 'thesis' : 'theses'}`
+  const n = theses.data.length
+  const stats = (
+    <p className="flex flex-wrap items-baseline gap-x-5 gap-y-1 font-mono text-[14px] text-content-secondary" data-home-stats="">
+      <span>{n} {n === 1 ? 'thesis' : 'theses'}</span>
+      {runs !== null ? <span data-home-runs={runs}>{runs} {runs === 1 ? 'run' : 'runs'}</span> : null}
+      {kept !== null ? (
+        <span className="inline-flex items-center gap-1">
+          <Check aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />
+          <span>{kept.length} kept</span>
+        </span>
+      ) : null}
+    </p>
+  )
+  const first = groups.slice(0, PHONE_JOBS)
+  const rest = groups.slice(PHONE_JOBS)
+  const block = (g: (typeof groups)[number], i: number) => <JobGroupBlock key={g.job ?? 'none'} group={g} viewer={viewer} held={held} read={readOf.get(g.job) ?? null} open={i === 0} rows={i === 0 ? THESES_SHOWN : LATER_ROWS} />
   return (
     <>
-      <HomeTitle allowance={allowance} admin={admin} />
-      {/* The theses and the rail side by side from 1280 px, where each row keeps its statement whole beside the run strip. */}
-      <div className="grid gap-x-12 gap-y-8 sm:gap-y-10 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">
-        <section aria-label="Theses" className="min-w-0 space-y-5 sm:space-y-6" data-home-theses="">
-          {/*
-            The counts, the price stamp at the end of their line and the legend's short line under
-            them (round-3 Home). Phone (HomePhone): the legend at the end of the counts' line and the
-            stamp on its own line.
-          */}
-          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-            <p className="order-1 font-mono text-[13px] text-content-secondary" data-home-stats="">{kept === null ? thesisCount : `${thesisCount} · ${kept.length} kept`}</p>
-            <span className="order-3 basis-full sm:order-2 sm:basis-auto">
-              <PriceStamp />
-            </span>
-            <span className="order-2 sm:order-3 sm:basis-full">
-              <HomeLegend />
-            </span>
+      {/*
+        Round-3 Home: the title, counts and price stamp on the left; the coins and New thesis atop
+        the rail on the right, then the theses beside the rail from 1280 px. Narrower the rail stacks
+        under the theses; on a phone (HomePhone) the coins and a full-width New thesis follow the counts.
+      */}
+      <div className="grid gap-x-12 gap-y-5 sm:gap-y-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="min-w-0 space-y-2 xl:col-start-1 xl:row-start-1">
+          <LabEyebrow />
+          <h1 className="text-page-title text-content-primary" data-lab-home-title="">Your theses</h1>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+            {stats}
+            <span className="max-sm:hidden"><PriceStamp /></span>
           </div>
-          {groups.map((g) => <JobGroupBlock key={g.job ?? 'none'} group={g} viewer={viewer} held={held} />)}
+        </div>
+        <div className="min-w-0 space-y-3 xl:col-start-2 xl:row-start-1 xl:self-end" data-home-coins="">
+          <div className="flex flex-wrap items-end gap-x-5 gap-y-3 sm:flex-nowrap sm:justify-between" {...boardElement('home.coins')}>
+            <Allowance viewer={viewer} />
+            <Link href={labHref.newThesis()} className={cn(buttonClass({ size: 'sm' }), 'max-sm:w-full max-sm:min-h-11 shrink-0')}>New thesis</Link>
+          </div>
+          <span className="block sm:hidden"><PriceStamp /></span>
+          <HomeLinks admin={admin} />
+        </div>
+        <section aria-label="Theses" className="min-w-0 xl:col-start-1 xl:row-start-2" data-home-theses="">
+          <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] pb-2.5 sm:justify-start">
+            <h2 className="text-section-title text-content-primary sm:sr-only">By job</h2>
+            <HomeLegend />
+          </div>
+          {first.map(block)}
+          {rest.length > 0 ? <MoreJobs count={rest.length}>{rest.map((g, i) => block(g, i + PHONE_JOBS))}</MoreJobs> : null}
         </section>
-        <div className="flex min-w-0 flex-col gap-6 sm:gap-8">
+        <div className="flex min-w-0 flex-col gap-5 sm:gap-6 xl:col-start-2 xl:row-start-2 xl:border-t xl:border-[var(--line)] xl:pt-5">
           {aside ? <div className="order-first">{aside}</div> : null}
-          <div className="order-1 xl:order-2">
-            <RecentRuns read={recent} catalogue={catalogue} />
-          </div>
           <div className="order-2 xl:order-1">
             {kept !== null ? (
-              <KeptModels groups={keptGroups} total={kept.length} families={families} held={held} />
+              <KeptModels groups={keptGroups} total={kept.length} families={families} held={held} reads={readOf} measures={measures} />
             ) : (
-              <section aria-label="Kept models" className="space-y-2">
+              <section aria-label="Kept models" className="space-y-2" {...boardElement('home.kept-models')}>
                 <h2 className="text-section-title text-content-primary">Kept models</h2>
                 {models.ok ? null : <Problem error={models.error} surface="inline" />}
                 {/* The way to Models does not depend on this read. */}
@@ -144,9 +191,12 @@ async function HomeBody() {
               </section>
             )}
           </div>
+          <div className="order-1 border-[var(--line)] xl:order-2 xl:border-t xl:pt-5">
+            <RecentRuns reads={reads} catalogue={catalogue} measures={measures} families={families} held={held} total={runs} />
+          </div>
           {/* The phone board (HomePhone) has no Worth comparing; every wider width draws it. */}
-          <div className="order-3 hidden sm:block">
-            <WorthComparing />
+          <div className="order-3 hidden border-[var(--line)] sm:block xl:border-t xl:pt-5">
+            <WorthComparing read={compare} families={families} held={held} unread={indexClosed} />
           </div>
         </div>
       </div>
@@ -156,25 +206,38 @@ async function HomeBody() {
   )
 }
 
-/**
- * The home's title row: the title, then the allowance, the Feature Lab and New thesis.
- * Wide, all share one row, the allowance beside the button it pays for. Narrow, they wrap
- * and the allowance takes its own line, so nothing runs past the edge at 320 px. The
- * counts and the price stamp open the theses column.
- */
-function HomeTitle({ allowance, admin }: { allowance: React.ReactNode; admin: boolean }) {
+/** One read of the run index per job: the most the platform pages at once (BE-4 `limit` 1 to 100). */
+const RUN_READ = 100
+/** The groups after the first show this many theses before "Show N more", so a full account keeps the page in budget (FV-35: 1800 px at 1440). */
+const LATER_ROWS = 2
+/** On a phone, the job groups past this many fold behind one line (HomePhone draws four). */
+const PHONE_JOBS = 4
+
+/** The places the home reaches that its board draws no block for: the Feature Lab (HomeMap) and, for admins, Review. */
+function HomeLinks({ admin }: { admin: boolean }) {
+  return (
+    <p className="hidden flex-wrap gap-x-4 text-label-sm sm:flex">
+      {/* HomeMap lists the Feature Lab among the home's destinations; HomePhone draws none: on a phone the composer's Features step leads there. */}
+      <Link href={labHref.features()} className="inline-flex min-h-8 items-center text-content-secondary underline underline-offset-2" data-feature-lab-link="">{LAB_NAV.features}</Link>
+      {/* Review has no other way in: the site header does not know the Lab role (HomeMap puts it in the account menu). */}
+      {admin ? <Link href={labHref.review()} className="inline-flex min-h-8 items-center text-content-secondary underline underline-offset-2" data-review-link="">{LAB_NAV.review}</Link> : null}
+    </p>
+  )
+}
+
+/** First use: the title, the coins and New thesis. */
+function HomeTitle({ viewer, admin }: { viewer: Viewer; admin: boolean }) {
   return (
     <div className="space-y-2">
       <LabEyebrow />
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3" data-lab-home-title="">
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-3" data-lab-home-title="">
         <h1 className="mr-auto text-page-title text-content-primary">Your theses</h1>
-        <div className="order-last basis-full sm:order-none sm:basis-auto">{allowance}</div>
-        {/* Review has no other way in: the site header does not know the Lab role (HomeMap puts it in the account menu). */}
-        {admin ? <Link href={labHref.review()} className="inline-flex min-h-11 items-center text-label-sm text-content-primary underline underline-offset-2 sm:min-h-8" data-review-link="">{LAB_NAV.review}</Link> : null}
-        {/* HomeMap lists the Feature Lab among the home's destinations; the Home board draws no place for it, so it sits with the title's actions from 640 px. HomePhone draws none: on a phone the composer's Features step leads there. */}
-        <Link href={labHref.features()} className="hidden min-h-8 items-center text-label-sm text-content-primary underline underline-offset-2 sm:inline-flex" data-feature-lab-link="">{LAB_NAV.features}</Link>
-        <Link href={labHref.newThesis()} className={buttonClass({ size: 'sm' })}>New thesis</Link>
+        <div className="flex w-full flex-wrap items-end gap-x-5 gap-y-3 sm:w-auto sm:flex-nowrap" {...boardElement('home.coins')}>
+          <Allowance viewer={viewer} />
+          <Link href={labHref.newThesis()} className={cn(buttonClass({ size: 'sm' }), 'max-sm:w-full max-sm:min-h-11')}>New thesis</Link>
+        </div>
       </div>
+      <HomeLinks admin={admin} />
     </div>
   )
 }

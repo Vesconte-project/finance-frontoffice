@@ -74,21 +74,23 @@ export type ThesisSummary = Readonly<{
   sparkline: Sparkline | null
   /** The run these numbers come from (also served for a set); null with no completed run, absent in hand-made rows. */
   testId?: string | null
-  /**
-   * BE-38: POINTS (percentage points), the run's return after costs minus its benchmark's, as
-   * the results serve `excess_points`. Absent from an older backend; null with its reason.
-   */
-  excessPoints?: number | null
-  /** BE-38: the run's model words (`gbm`, `logreg`…), from the variant's choice; absent or null with its reason. */
-  models?: readonly string[] | null
-  /** BE-38: the run's label horizons, in trading days; absent or null with its reason. */
-  horizons?: readonly number[] | null
   /** When an admin shared it with the other admins; always null for customers. */
   sharedAt: string | null
   /** The thesis's job (N-decisions §1); absent from older backends, null when unread. */
   job?: Job | null
   /** Field → reason code; `checks: not_built` until the check contract exists. */
   unavailable?: Readonly<Record<string, string>>
+  /**
+   * POINTS ahead of the benchmark after costs for the line's run (BE-38): the results'
+   * `variants[].excess_points`. Null with `unavailable.excessPoints`; absent in hand-made rows.
+   */
+  excessPoints?: number | null
+  /** Its 90% range `[low, high]` in points: Pro and above; null with its reason (`internal_plan_required` below Pro). */
+  excessPointsInterval90?: readonly [number, number] | null
+  /** The line's run's model word, one entry (BE-38). */
+  models?: readonly string[] | null
+  /** The line's run's label horizon in sessions, one entry (BE-38). */
+  horizons?: readonly number[] | null
 }>
 
 export type EvidenceCheck = Readonly<{
