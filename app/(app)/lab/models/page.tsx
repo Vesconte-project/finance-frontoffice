@@ -1,12 +1,17 @@
 import Link from 'next/link'
+import AvailTag from '@/components/model-lab/frame/AvailTag'
+import FamilyMark from '@/components/model-lab/frame/FamilyMark'
+import PageFrame from '@/components/model-lab/frame/PageFrame'
+import JobFilter from '@/components/model-lab/models/JobFilter'
 import Problem from '@/components/model-lab/Problem'
-import { PageTitle, Tag } from '@/components/model-lab/ui'
+import { Tag } from '@/components/model-lab/ui'
 import { buttonClass } from '@/components/ui/Button'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { formatDay } from '@/lib/format-date'
+import { capabilityTag } from '@/lib/model-lab/capabilities'
 import { labContext, load } from '@/lib/model-lab/context'
 import { LAB_NAV, labHref } from '@/lib/model-lab/ia'
-import type { ModelSummary } from '@/lib/model-lab/models'
+import { ALL_JOBS, applyJobFilter, groupModelsByJob, jobFilter, type JobFacts, type ModelGroup } from '@/lib/model-lab/model-groups'
 import { cn } from '@/lib/utils'
 
 export const metadata = { title: 'Models' }
@@ -14,60 +19,89 @@ export const dynamic = 'force-dynamic'
 
 const ROW = 'grid gap-x-5 gap-y-2 rounded-md border border-[var(--line)] bg-[var(--surface)] px-4 py-3.5 md:grid-cols-[minmax(0,1fr)_auto_9rem] md:items-center'
 
-/** The theses in the list's order, each with its models, newest keep first (B5.1). */
-function byThesis(models: readonly ModelSummary[]): (readonly [string, readonly ModelSummary[]])[] {
-  const groups = new Map<string, ModelSummary[]>()
-  for (const m of models) groups.set(m.thesisId, [...(groups.get(m.thesisId) ?? []), m])
-  return [...groups.entries()]
-}
+/** Combine models has no backend yet (decision 4: panels later); the row says so and offers nothing. */
+const COMBINE_REASON = 'Panels are not built yet.'
 
-/**
- * Models (plan Phase 5, F5.1): every variant the viewer kept, grouped by thesis, the one
- * that stands for each thesis marked. A model stays one after its thesis keeps another
- * variant. Each row opens the card, where the owner proposes it to Vesconte.
- */
-export default async function ModelsPage() {
-  const { source } = await labContext()
-  const models = await load(() => source.listModels())
+export default async function ModelsPage({ searchParams }: { searchParams: Promise<{ job?: string | string[] }> }) {
+  const { source, viewer } = await labContext()
+  const requested = (await searchParams).job
+  const [models, caps] = await Promise.all([load(() => source.listModels()), load(() => source.capabilities())])
+
+  // Partial: without the capabilities the groups keep the models and name their jobs plainly, with no tag.
+  const jobs = caps.ok ? new Map(caps.data.jobs.map((j) => [j.id, j])) : null
+  const facts: Record<string, JobFacts> = {}
+  if (jobs) for (const [id, j] of jobs) facts[id] = { name: j.name, question: j.question }
 
   let body: React.ReactNode
   if (!models.ok) body = <Problem error={models.error} surface="inline" />
-  else if (models.data.length === 0) body = <StatePrompt id="lab.models.empty" actions={(c) => <Link href={labHref.home()} className={buttonClass({ size: 'sm' })}>{c.primary}</Link>} />
-  else {
+  else if (models.data.length === 0) {
+    body = <StatePrompt id="lab.models.empty" actions={(c) => <Link href={labHref.newThesis()} className={buttonClass({ size: 'sm' })}>{c.primary}</Link>} />
+  } else {
+    const groups = groupModelsByJob(models.data, facts)
+    const choices = jobFilter(groups)
+    const value = typeof requested === 'string' && groups.some((g) => g.key === requested) ? requested : ALL_JOBS
+    const shown = applyJobFilter(groups, value)
     body = (
-      <div className="space-y-6">
-        {byThesis(models.data).map(([thesisId, group]) => (
-          <section key={thesisId} aria-labelledby={`thesis-${thesisId}`} className="space-y-2">
-            <h2 id={`thesis-${thesisId}`} className="line-clamp-2 text-[15px] leading-snug text-content-secondary">
-              <Link href={labHref.thesis(thesisId)} className="underline-offset-2 hover:underline">{group[0].statement}</Link>
-            </h2>
-            <ul className="space-y-2">
-              {group.map((m) => (
-                <li key={m.id} className={cn(ROW, m.standing ? 'border-l-2 border-l-content-primary' : null)} data-model-row={m.id}>
-                  <Link href={labHref.model(m.id)} className="min-w-0 text-[15px] text-content-primary underline-offset-2 hover:underline">
-                    <span className="font-mono tabular-nums">{m.variantId}</span>
-                    <span className="text-content-muted"> · run {m.testId.slice(0, 8)}</span>
-                  </Link>
-                  <span>{m.standing ? <Tag>Stands for the thesis</Tag> : <span className="text-caption text-content-muted">Earlier keep</span>}</span>
-                  <span className="text-caption text-content-muted md:justify-self-end">
-                    Kept <time dateTime={m.kept.keptAt} className="font-mono tabular-nums">{formatDay(m.kept.keptAt) ?? m.kept.keptAt}</time>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
+      <div className="space-y-8">
+        {choices ? (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <JobFilter choices={choices} value={value} />
+            <span className="text-caption text-content-muted">Each job has its own measure.</span>
+          </div>
+        ) : null}
+        {shown.map((g) => {
+          const job = g.job && jobs ? jobs.get(g.job) : null
+          return <Group key={g.key} group={g} tag={job ? capabilityTag(job.availability, viewer) : null} />
+        })}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-dashed border-[var(--line-strong)] px-4 py-3" data-combine-models="">
+          <span className="text-[15px] text-content-primary">Combine models</span>
+          <AvailTag tag="Not yet" reason={COMBINE_REASON} />
+          <span className="text-caption text-content-muted">{COMBINE_REASON}</span>
+        </div>
       </div>
     )
   }
 
   return (
-    <>
-      <div className="flex items-baseline gap-3">
-        <PageTitle title={LAB_NAV.models} />
-        {models.ok ? <span className="text-caption tabular-nums text-content-muted">{models.data.length}</span> : null}
-      </div>
+    <PageFrame title={LAB_NAV.models} actions={models.ok && models.data.length > 0 ? <span className="text-caption tabular-nums text-content-muted">{models.data.length}</span> : undefined}>
       {body}
-    </>
+    </PageFrame>
+  )
+}
+
+function Group({ group, tag }: { group: ModelGroup; tag: ReturnType<typeof capabilityTag> | null }) {
+  const id = `job-${group.key}`
+  return (
+    <section aria-labelledby={id} className="space-y-3" data-job-group={group.key}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 id={id} className="text-[17px] font-medium text-content-primary">
+          <FamilyMark family={group.name}>{group.name}</FamilyMark>
+        </h2>
+        <span className="flex items-center gap-3 text-caption text-content-muted">
+          <span className="tabular-nums">{group.models.length} kept</span>
+          {tag ? <AvailTag tag={tag.tag} reason={tag.reason} /> : null}
+        </span>
+      </div>
+      <p className="text-caption text-content-muted">
+        {group.job === null ? 'These models have no recorded job, so no measure is shown.' : group.measure ? `${group.question ? `${group.question} ` : ''}Measured by ${group.measure.charAt(0).toLowerCase()}${group.measure.slice(1)}.` : group.question}
+      </p>
+      <ul className="space-y-2">
+        {group.models.map((m) => (
+          <li key={m.id} className={cn(ROW, m.standing ? 'border-l-2 border-l-content-primary' : null)} data-model-row={m.id}>
+            <span className="min-w-0">
+              <Link href={labHref.model(m.id)} className="text-[15px] text-content-primary underline-offset-2 hover:underline">
+                <span className="font-mono tabular-nums">{m.variantId}</span>
+                <span className="text-content-muted"> · run {m.testId.slice(0, 8)}</span>
+              </Link>
+              <span className="mt-1 line-clamp-2 block text-caption text-content-muted">{m.statement}</span>
+            </span>
+            <span>{m.standing ? <Tag>Stands for the thesis</Tag> : <span className="text-caption text-content-muted">Earlier keep</span>}</span>
+            <span className="text-caption text-content-muted md:justify-self-end">
+              Kept <time dateTime={m.kept.keptAt} className="font-mono tabular-nums">{formatDay(m.kept.keptAt) ?? m.kept.keptAt}</time>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
