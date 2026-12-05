@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
+import { streamed } from './fixtures/streaming'
 
 /*
  * The run report's prediction and data blocks on the synthetic fixtures (F4.1a, FO-4): the
@@ -34,6 +35,7 @@ async function open(page: Page, state: string, depth: string, query = '') {
     ...(placeholder ? [{ name: '__clerk_db_jwt', value: 'dvb_placeholder', url: BASE }, { name: '__client_uat', value: '0', url: BASE }] : []),
   ])
   await page.goto(`${SINGLE}${query}`)
+  await streamed(page)
   await expect(page.locator('[data-run-report]')).toBeVisible()
 }
 

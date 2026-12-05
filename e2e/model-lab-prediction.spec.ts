@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { streamed } from './fixtures/streaming'
 
 /*
  * The run report's prediction blocks (finance-backend #153; FO-4), opened by address, on the synthetic fixtures:
@@ -33,6 +34,7 @@ async function openRun(page: Page, state: string, depth: string) {
 async function openBlock(page: Page, id: string) {
   const run = page.url().split('?')[0]
   await page.goto(`${run}?block=${id}`)
+  await streamed(page)
   const block = page.locator(`[data-result-block="${id}"]`)
   await expect(block).toBeVisible()
   return block
@@ -76,14 +78,17 @@ test('Full adds the tables with the same figures', async ({ page }) => {
   await expect(bins.locator('[data-bin-table] tbody tr').first().locator('[data-missing-value]')).toHaveCount(2)
 })
 
-test('a v1 bundle names the fold and input blocks not evaluated with their reason; the bins still draw', async ({ page }) => {
+test('a v1 bundle names the fold block not evaluated with its reason; What drove it stays on the stocks; the bins still draw', async ({ page }) => {
   await openRun(page, 'role=investor', 'advanced')
-  for (const id of ['data.folds', 'why.importance']) {
-    const block = page.locator(`[data-result-block="${id}"]`)
-    await expect(block).toContainText('Not evaluated')
-    await expect(block).toContainText('keep no folds')
-    await expect(block.getByRole('link', { name: /^Open / })).toHaveCount(0)
-  }
+  const folds = page.locator('[data-result-block="data.folds"]')
+  await expect(folds).toContainText('Not evaluated')
+  await expect(folds).toContainText('keep no folds')
+  await expect(folds.getByRole('link', { name: /^Open / })).toHaveCount(0)
+  // The model's importance is not in a v1 bundle, but the stocks that drove the run are served
+  // apart from it: What drove it reads the top contributor, never "Not evaluated".
+  const why = page.locator('[data-result-block="why.importance"]')
+  await expect(why).not.toContainText('Not evaluated')
+  await expect(why.locator('[data-top-contribution]')).toHaveCount(1)
   const calibration = await openBlock(page, 'prediction.calibration')
   await expect(calibration.locator('[data-calibration] [data-diagonal]')).toHaveCount(1)
 })

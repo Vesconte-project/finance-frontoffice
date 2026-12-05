@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { streamed } from './fixtures/streaming'
 
 /*
  * A set's Variants tab is its set view (frame §4.1 O1–O3 and S2, §4.3; plan F2.1; FO-4):
@@ -102,11 +103,13 @@ test('the set opens on its Overview, led by the kept variant, never the best', a
   await openSet(page, 'role=investor;set=kept', 'guided')
   const run = page.url().split('?')[0]
   await page.goto(run)
+  await streamed(page)
   await expect(page.locator('[data-run-report="overview"]')).toBeVisible()
   await expect(page.getByRole('link', { name: /^Variants/ })).toBeVisible()
   await expect(page.locator('[data-variant-chosen="kept"]')).toBeVisible()
   const kept = await page.locator('[data-report-variant]').getAttribute('data-report-variant')
   await page.goto(`${run}?tab=variants`)
+  await streamed(page)
   await expect(page.locator(`[data-strip-row="${kept}"][data-kept]`)).toHaveCount(1)
   await expect(page.locator('[data-set-view]')).toBeVisible()
 })
@@ -131,6 +134,7 @@ test('?variant= opens one variant in the report, with a way back to the set', as
   // A variant the set does not have is not found, with the way back to the set.
   const run = page.url().split('?')[0]
   await page.goto(`${run}?variant=v999`)
+  await streamed(page)
   await expect(page.getByRole('link', { name: 'Back to the set' })).toBeVisible()
 })
 

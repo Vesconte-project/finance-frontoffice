@@ -1,10 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
+import { streamed } from './fixtures/streaming'
 
 /*
  * Compare (FO-6) on the synthetic fixtures. Two runs of ONE job: "What changed" first,
  * then the facts, then the difference and the charts. Runs of another job, or of a job
  * that is not recorded, get one honest line and the facts, and no difference and no
- * shared chart. Reached from a run and from a thesis's runs, never a nav item; with
+ * shared chart. Reached from a run and from two picked runs of a thesis, never a nav item; with
  * nothing to compare the page says how to pick two runs and lists none.
  * Fixture jobs: "Recent strong performers" is beat, "Cheap, profitable" is rise, and
  * "Quiet, low-volatility" has no recorded job.
@@ -37,8 +38,11 @@ async function compareWith(page: Page, thesis: RegExp) {
   await page.goto('/lab')
   await page.getByRole('region', { name: 'Theses', exact: true }).getByRole('link', { name: thesis }).first().click()
   await page.getByRole('link', { name: /^Open single run/ }).first().click()
+  // The click navigates on the client: read the id once the address is the run's, not the thesis's.
+  await expect(page).toHaveURL(/\/lab\/runs\/[0-9a-f-]{36}$/)
   const other = new URL(page.url()).pathname.split('/').pop()
   await page.goto(`/lab/compare?runs=${run},${other}`)
+  await streamed(page)
 }
 
 async function overflow(page: Page) {
@@ -111,6 +115,7 @@ test('a run with no recorded job is not paired: the same line, as unknown', asyn
 test('no runs, or an address that does not read: how to pick two runs, and no list of runs', async ({ page }) => {
   for (const path of ['/lab/compare', '/lab/compare?runs=not-a-run', '/lab/compare?runs=3f2b8c1e-6d4a-4b7e-9c10-2a5d7e8f9b01,nope']) {
     await page.goto(path)
+    await streamed(page)
     await expect(page.getByRole('heading', { level: 1, name: 'Pick two runs' })).toBeVisible()
     await expect(page.locator('[data-run-picker]')).toHaveCount(0)
   }
@@ -123,10 +128,22 @@ test('a run with no recorded job offers nothing to pair with', async ({ page }) 
   await expect(page.locator('[data-run-picker]')).toHaveCount(0)
 })
 
-test('a thesis offers Compare on its finished runs', async ({ page }) => {
+test('a thesis offers Compare on two of its runs, of its one job, never all of them', async ({ page }) => {
   await page.goto('/lab')
   await page.getByRole('region', { name: 'Theses', exact: true }).getByRole('link', { name: WINNERS }).first().click()
-  await page.getByRole('link', { name: /^Compare single run/ }).first().click()
+  // The thesis lists its runs from the run index (FO-5): one job, each run with a box to pick.
+  const runs = page.locator('[data-thesis-runs="index"]')
+  const boxes = runs.locator('[data-run-row]').getByRole('checkbox')
+  await boxes.nth(0).check()
+  await expect(runs.locator('[data-compare-tray]')).toContainText('Pick one more')
+  await boxes.nth(1).check()
+  await expect(runs.locator('[data-compare-tray]')).toContainText('Beat a benchmark · same job')
+  await expect(page.getByRole('link', { name: /compare all/i })).toHaveCount(0)
+  await runs.locator('[data-compare-link]').click()
   await expect(page.getByRole('heading', { level: 1, name: 'Compare runs' })).toBeVisible()
-  await expect(page.locator('[data-run-picker]')).toBeVisible()
+  // A set asks for its variant before the two are compared.
+  await expect(page.getByRole('heading', { name: 'Pick a variant for A' })).toBeVisible()
+  await page.getByRole('list', { name: 'Variants' }).getByRole('link', { name: /v002/ }).click()
+  await expect(page.locator('[data-comparable]')).toHaveAttribute('data-comparable', 'yes')
+  await expect(page.locator('[data-job-guard]')).toHaveCount(0)
 })
