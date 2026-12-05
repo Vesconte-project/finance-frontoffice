@@ -6,7 +6,7 @@ import Problem from '@/components/model-lab/Problem'
 import { capabilityTag } from '@/lib/model-lab/capabilities'
 import { labContext, load } from '@/lib/model-lab/context'
 import { ModelLabError } from '@/lib/model-lab/contract'
-import { ALWAYS_IN, OUTSIDE_FAMILIES, catalogueView, findFeature, isFeatureId, jobsUsing } from '@/lib/model-lab/feature-lab'
+import { ALWAYS_IN, OUTSIDE_FAMILIES, catalogueView, findFeature, isFeatureId } from '@/lib/model-lab/feature-lab'
 import { LAB_NAV, LAB_TITLE, labHref } from '@/lib/model-lab/ia'
 
 export const metadata = { title: 'Feature' }
@@ -24,13 +24,20 @@ const STAT_BLOCKS = [
   { title: 'Used by', tag: 'Needs data', reason: 'Runs record families, not single features.' },
 ] as const
 
+/**
+ * Which jobs can use a feature is not served: the payload lists jobs and features, not which
+ * job takes which. Drawn "Not evaluated" with its tag, never inferred from the jobs that are
+ * available (review C6). A feature runs do not take today does not apply, as served.
+ */
+const JOBS_REASON = 'Which jobs take it isn’t recorded yet.'
+
 /** The board's "More sections", each waiting on a decision. */
 const MORE_SECTIONS = ['Hit vs miss', 'Regime role', 'Economic impact', 'Crises', 'Context', 'Adds to it'] as const
 
 /**
  * One feature's dossier (round-3 FeaturesDossier, read-only): its family, when it is known,
- * whether runs use it today and which jobs may, all from the capabilities payload. The board's
- * statistics are tagged blocks.
+ * and whether runs use it today, all from the capabilities payload. Which jobs may use it and
+ * the board's statistics are tagged blocks.
  */
 export default async function FeaturePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -51,7 +58,6 @@ export default async function FeaturePage({ params }: { params: Promise<{ id: st
   if (!feature) return <Problem error={new ModelLabError('not-found')} back={back} />
 
   const tag = capabilityTag(feature.availability, viewer)
-  const jobs = jobsUsing(caps.data, feature)
   const group = feature.base
     ? { id: ALWAYS_IN, kind: 'always' as const, availability: feature.availability }
     : feature.family
@@ -90,28 +96,10 @@ export default async function FeaturePage({ params }: { params: Promise<{ id: st
           </dl>
         </section>
 
-        {jobs === null ? (
-          <BlockFrame title="Jobs that can use it" state="not_evaluated" reason="The Features step has conditions this page cannot read yet." />
-        ) : jobs.usable.length === 0 ? (
-          <BlockFrame title="Jobs that can use it" state="not_applicable" reason={tag.reason ?? 'Not in runs today.'} />
+        {feature.availability.state === 'available' && feature.inRuns ? (
+          <BlockFrame title="Jobs that can use it" state="not_evaluated" reason={JOBS_REASON} tag={{ tag: 'Not yet', reason: JOBS_REASON }} />
         ) : (
-          <BlockFrame title="Jobs that can use it" aside={<span className="font-mono text-xs tabular-nums">{jobs.usable.length}</span>}>
-            <ul className="flex flex-wrap gap-2" data-dossier-jobs="">
-              {jobs.usable.map((j) => (
-                <li key={j.id} className="rounded-md border border-[var(--line)] px-3 py-1.5 text-sm text-content-primary" title={j.question}>{j.name}</li>
-              ))}
-            </ul>
-            {jobs.waiting.length > 0 ? (
-              <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 border-t border-[var(--line-soft)] pt-3" aria-label="Other jobs" data-dossier-jobs-waiting="">
-                {jobs.waiting.map((j) => (
-                  <li key={j.id} className="flex items-center gap-2 text-xs text-content-muted">
-                    {j.name}
-                    <ServedTag availability={j.availability} viewer={viewer} />
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </BlockFrame>
+          <BlockFrame title="Jobs that can use it" state="not_applicable" reason={tag.reason ?? 'Not in runs today.'} />
         )}
 
         <div className="grid gap-4 md:grid-cols-2" data-dossier-stats="">

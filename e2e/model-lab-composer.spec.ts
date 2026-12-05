@@ -217,7 +217,7 @@ async function priced(page: Page) {
 test('without the capabilities payload there is no form, only an honest prompt', async ({ page }) => {
   await preview(page, 'capabilities=absent')
   await page.goto('/lab/new')
-  await expect(page.getByRole('heading', { name: 'New theses can’t start here', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'New theses can’t start', level: 1 })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Open Lab home' })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Start run/ })).toHaveCount(0)
 })
@@ -257,7 +257,7 @@ test('an older platform without the resolver says so and offers My list', async 
   await preview(page, 'universes=not-open')
   await open(page, 'stocks')
   await page.locator('[data-universe="etf"]').click()
-  await expect(page.getByRole('heading', { name: 'This list can’t be built yet' })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('heading', { name: 'Can’t build this list' })).toBeVisible({ timeout: 30_000 })
 })
 
 test('with no stocks chosen, the list is an empty prompt and Run waits for stocks', async ({ page }) => {
@@ -562,4 +562,65 @@ test('exact copies: the quote refuses them, the warning names the groups and goe
       await summary(page).screenshot({ path: `${sheet}/composer-duplicates-${scheme}.png`, animations: 'disabled' })
     }
   }
+})
+
+/*
+ * FIX-P: on a phone each step fits one screen plus one fold (FV-35, about 1700 px of page
+ * content). What a step folds away stays one tap from where it was, and nothing is folded at
+ * desktop width.
+ */
+const frameBottom = (page: Page) =>
+  page.evaluate(() => Math.round(document.querySelector('main > div > div')!.getBoundingClientRect().bottom + window.scrollY))
+
+for (const step of ['job', 'stocks', 'target', 'features', 'model', 'rules', 'review']) {
+  test(`step ${step} fits one screen plus one fold on a phone`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await open(page, step)
+    await expect(page.locator('[data-composer-step]')).toHaveAttribute('data-composer-step', step)
+    expect(await frameBottom(page)).toBeLessThan(1700)
+  })
+}
+
+test('on a phone the folded settings and Your run open in place; at desktop nothing is folded', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, 'rules')
+  const more = page.locator('[data-composer-step] [data-phone-more]').first()
+  await expect(more).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.locator('[data-setting-row]').nth(1)).toBeHidden()
+  await more.click()
+  await expect(more).toHaveAttribute('aria-expanded', 'true')
+  await expect(more).toBeFocused()
+  await expect(page.locator('[data-setting-row]').nth(1)).toBeVisible()
+  // Your run: the size and the allowance open from Details; Start run is always in view.
+  const details = summary(page).locator('[data-composer-run-toggle]')
+  await expect(summary(page).locator('[data-run-size]')).toBeHidden()
+  await expect(summary(page).getByRole('button', { name: /^Start run/ })).toBeVisible()
+  await details.click()
+  await expect(details).toHaveAttribute('aria-expanded', 'true')
+  await expect(summary(page).locator('[data-run-size]')).toBeVisible()
+
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, 'rules')
+  await expect(page.locator('[data-phone-more]').first()).toBeHidden()
+  await expect(summary(page).locator('[data-composer-run-toggle]')).toBeHidden()
+  await expect(summary(page).locator('[data-run-size]')).toBeVisible()
+  await expect(page.locator('[data-setting-row]').nth(1)).toBeVisible()
+})
+
+test('Change values opens the step of a compared model setting from Review and focuses it', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await preview(page, 'role=investor;composer=duplicates')
+  await open(page, 'stocks')
+  await addStocks(page, ['FXA1', 'FXA2'])
+  await rail(page).getByRole('button', { name: /Model/ }).click()
+  const model = page.locator('[data-param="model"]')
+  await model.getByLabel('Compare several values').check()
+  await model.locator('[data-option="ridge"]').click()
+  await rail(page).getByRole('button', { name: /Review/ }).click()
+  await expect(page).toHaveURL(/step=review/)
+  await priced(page)
+  const panel = summary(page).locator('[data-composer-duplicates]')
+  await panel.getByRole('button', { name: 'Change values' }).click()
+  await expect(page).toHaveURL(/step=model/)
+  await expect(page.locator('[data-param-compared] button').first()).toBeFocused()
 })

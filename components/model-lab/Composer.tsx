@@ -57,9 +57,11 @@ import {
   optionAvailability,
   parseStep,
   railValues,
+  requestGate,
   runSize,
   sectionOf,
   stepIndex,
+  stepOfCompared,
   stepSearch,
   universePhrase,
   type ComposerStep,
@@ -152,6 +154,13 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   const stockInputRef = useRef<HTMLInputElement>(null)
   const statusRef = useRef<HTMLParagraphElement>(null)
   const summaryHeadingRef = useRef<HTMLHeadingElement>(null)
+  const resolveGate = useRef(requestGate())
+  const [runOpen, setRunOpen] = useState(false)
+  const runDetailsId = useId()
+  const [checksOpen, setChecksOpen] = useState(false)
+  const checksId = useId()
+  const [priceOpen, setPriceOpen] = useState(false)
+  const priceId = useId()
   const stepHeadingRef = useRef<HTMLHeadingElement>(null)
   /** Where focus goes when the refusal dialog closes: Run, or what Run waits for while it is off. */
   const returnRef = useRef<HTMLElement | null>(null)
@@ -306,19 +315,24 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
 
   async function resolve(nextKind: UniverseKind, reference: string) {
     const rule: UniverseRule = { kind: nextKind, ref: nextKind === 'sector' || nextKind === 'country' ? reference.trim() : null, cap: null }
+    // Only the latest request's answer lands: a late list never fills a kind picked since.
+    const ticket = resolveGate.current.open()
     setUniverseState({ phase: 'loading' })
     setAssets([])
     try {
       const resolution = await labFetch<UniverseResolution>('universes/resolve', { method: 'POST', body: { rule } })
+      if (!resolveGate.current.current(ticket)) return
       setUniverseState({ phase: 'answered', resolution })
       if (resolution.outcome === 'resolved') setAssets([...resolution.tickers])
     } catch {
+      if (!resolveGate.current.current(ticket)) return
       setUniverseState({ phase: 'failed' })
     }
   }
 
   function pickKind(next: UniverseKind) {
     if (next === kind) return
+    resolveGate.current.cancel()
     setKind(next)
     setUniverseState({ phase: 'idle' })
     setRuleRef('')
@@ -341,10 +355,22 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
 
   /** The copies' action: the first setting compared over several values, where a value that changes nothing is removed. */
   function focusCompared() {
-    const target = document.querySelector<HTMLElement>('button[data-param-compared], [data-param-compared] button, [data-param-compared] input')
-    if (!target) return
-    target.scrollIntoView({ block: 'center', behavior: 'smooth' })
-    target.focus({ preventScroll: true })
+    const find = () => document.querySelector<HTMLElement>('button[data-param-compared], [data-param-compared] button, [data-param-compared] input')
+    const focus = () => {
+      const target = find()
+      if (!target) return
+      // A compared model setting sits in a closed "Advanced" block.
+      const block = target.closest('details')
+      if (block && !block.open) block.open = true
+      target.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      target.focus({ preventScroll: true })
+    }
+    // A compared control already drawn (a sentence blank, this step's setting) takes focus here.
+    // Otherwise the stepper has not mounted it: open the step that owns it (the model catalogue's
+    // own settings live on Model), then focus once that step has drawn.
+    const owner = find() ? null : (stepOfCompared(capabilities, draft.values, sentence) ?? (hyper ? 'model' : null))
+    if (owner) go(owner, focus)
+    else requestAnimationFrame(focus)
   }
 
   function focusStocks() {
@@ -426,6 +452,8 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
     onValues: setParam,
     onSeveral: setSeveralFor,
   }
+  // Phone only: what Details folds away (lg and up always shows it).
+  const runFolded = runOpen ? undefined : 'max-lg:hidden'
   const at = stepIndex(step)
   const section = sectionOf(capabilities, step)
   const sectionTag = section && section.availability.state !== 'available' ? capabilityTag(section.availability, viewer) : null
@@ -447,74 +475,17 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
         )}
       </section>
 
-      <div className="grid min-w-0 gap-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start">
-        {/* Phone: the rail is a compact header row, the step, then Your run. Desktop: rail and Your run in the left column. */}
-        <div className="contents lg:col-start-1 lg:row-start-1 lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:items-start">
+        {/* DOM order is the reading order at every width (rail, step, Your run), so Tab follows the eye.
+            Phone: one column. Desktop: rail over Your run in the left column, the step on the right. */}
         <StepRail
           steps={steps}
           current={step}
           onSelect={(key) => go(key as ComposerStep)}
           label="New thesis steps"
-          className="order-1"
+          className="lg:col-start-1 lg:row-start-1"
         />
-        <aside aria-label={SUMMARY} className="order-3 min-w-0">
-          <Card padding="md" className="space-y-5">
-            <h2 ref={summaryHeadingRef} tabIndex={-1} className="text-card-title text-content-primary">{SUMMARY}</h2>
-
-            {free ? (
-              <ProGate />
-            ) : noStocks ? (
-              <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-content-primary" id={statusId} data-composer-status="no-stocks">
-                <FindingMark severity="block" size="sm" />
-                Stocks needed
-                <button type="button" onClick={focusStocks} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'ml-auto')}>Add a stock</button>
-              </p>
-            ) : quoteState === 'failed' ? (
-              <QuoteFailed onRetry={() => setQuoteAttempt((n) => n + 1)} />
-            ) : (
-              <div className={cn('space-y-3', quoteState === 'loading' && shownQuote && 'opacity-60')} aria-busy={quoteState !== 'ready'}>
-                {shownQuote ? (
-                  <div className="space-y-3" aria-live="polite">
-                    <FindingStatus findings={shownQuote.findings} statusRef={statusRef} id={statusId} />
-                    <p className="font-mono text-caption tabular-nums text-content-primary" data-composer-variants="">{quoteCountText(shownQuote)}</p>
-                    <DuplicatesPanel quote={shownQuote} onChange={focusCompared} />
-                    <FindingList findings={listedFindings(shownQuote)} onFix={applyFix} />
-                  </div>
-                ) : (
-                  <QuoteSkeleton />
-                )}
-              </div>
-            )}
-
-            <div className="border-t border-[var(--line)] pt-4">
-              <RunSizeMeter size={size} />
-            </div>
-
-            {free ? null : (
-              <div className="space-y-4 border-t border-[var(--line)] pt-4" data-composer-spend="">
-                {/* The balance sits where it is spent, right above Run (FV-29). */}
-                <AllowanceBar quota={quota} total={shownQuote ? shownQuote.total : null} />
-                <button
-                  ref={runRef}
-                  type="button"
-                  onClick={submit}
-                  disabled={!canSubmit && !sending}
-                  aria-disabled={sending || holding ? true : undefined}
-                  // While the run is sent, the checks' "Ready to run" no longer describes it.
-                  aria-describedby={sending ? undefined : statusId}
-                  className={cn(buttonClass({ size: 'md' }), 'w-full disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-progress aria-disabled:opacity-50')}
-                >
-                  {sending ? 'Starting…' : shownQuote ? `${START} · ${amountText(shownQuote.total, shownQuote.unit)}` : START}
-                  {holding ? <span aria-hidden="true" className="font-mono tabular-nums">&nbsp;· {clockText(waitLeft)}</span> : null}
-                </button>
-              </div>
-            )}
-            <p className="text-caption text-content-muted">Runs on past data. It does not say what will happen next.</p>
-          </Card>
-        </aside>
-        </div>
-
-        <section aria-labelledby={`${bodyId}-title`} className="order-2 min-w-0 rounded-md border border-[var(--line)] bg-[var(--surface)] p-5 sm:p-7 lg:col-start-2 lg:row-start-1" data-composer-step={step}>
+        <section aria-labelledby={`${bodyId}-title`} className="min-w-0 rounded-md border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-7 lg:col-start-2 lg:row-span-2 lg:row-start-1" data-composer-step={step}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <p className="font-mono text-caption text-content-muted">Step {at + 1} of {COMPOSER_STEPS.length}</p>
@@ -523,7 +494,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
             {sectionTag ? <AvailTag tag={sectionTag.tag} reason={sectionTag.reason} /> : null}
           </div>
 
-          <div className="mt-6 space-y-6">
+          <div className="mt-4 space-y-4 sm:mt-6 sm:space-y-6">
             {step === 'job' ? (
               <JobStep jobs={capabilities.jobs} chosen={job} onPick={pickJob} viewer={viewer} />
             ) : step === 'stocks' ? (
@@ -543,7 +514,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                   />
                 ) : null}
                 <div className="grid gap-6 border-t border-[var(--line)] pt-4 md:grid-cols-2">
-                  <SettingsList settings={editorSettings(section)} ctx={ctx} />
+                  <SettingsList settings={editorSettings(section)} ctx={ctx} phoneOpen={0} />
                   <RunSizeMeter size={size} />
                 </div>
               </>
@@ -554,7 +525,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                 <>
                   <FamiliesPicker capabilities={capabilities} families={families} onChange={setFamilies} viewer={viewer} />
                   <InlineFindings findings={findings.filter((f) => f.setting === 'families')} viewer={viewer} />
-                  <SettingsList settings={editorSettings(section)} ctx={ctx} />
+                  <SettingsList settings={editorSettings(section)} ctx={ctx} phoneOpen={0} />
                 </>
               )
             ) : step === 'model' ? (
@@ -572,11 +543,37 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
               <>
                 <YourChoices steps={steps} onEdit={(key) => go(key)} />
                 {shownQuote ? (
-                  <div className="grid gap-6 md:grid-cols-2" data-review-quote="">
+                  <button
+                    type="button"
+                    aria-expanded={priceOpen}
+                    aria-controls={priceId}
+                    onClick={() => setPriceOpen((open) => !open)}
+                    className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-md border border-[var(--line)] px-4 text-sm text-content-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] md:hidden"
+                    data-review-quote-toggle=""
+                  >
+                    <span className="font-medium">Price</span>
+                    <span className="font-mono tabular-nums text-content-muted">{priceOpen ? 'Hide' : amountText(shownQuote.total, shownQuote.unit)}</span>
+                  </button>
+                ) : null}
+                {shownQuote ? (
+                  <div id={priceId} className={cn('grid gap-6 md:grid-cols-2', !priceOpen && 'max-md:hidden')} data-review-quote="">
                     <WhatRuns quote={shownQuote} reuse={reuse !== null} />
                     <PriceBars quote={shownQuote} />
                   </div>
                 ) : null}
+                {/* Phone: the checks open from one line that names the chosen stress level (FV-35 length). */}
+                <button
+                  type="button"
+                  aria-expanded={checksOpen}
+                  aria-controls={checksId}
+                  onClick={() => setChecksOpen((open) => !open)}
+                  className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-md border border-[var(--line)] px-4 text-sm text-content-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] md:hidden"
+                  data-review-checks-toggle=""
+                >
+                  <span className="font-medium">Checks</span>
+                  <span className="text-content-muted">{checksOpen ? 'Hide' : rail.review}</span>
+                </button>
+                <div id={checksId} className={checksOpen ? undefined : 'max-md:hidden'} data-review-checks="">
                 <ChecksSection
                   rigor={rigor}
                   onRigor={setRigor}
@@ -586,6 +583,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                   onHoldout={setHoldout}
                   quote={shownQuote}
                 />
+                </div>
                 <InlineFindings findings={findings.filter((f) => f.setting === 'rigor' || f.setting === 'holdout')} viewer={viewer} />
               </>
             ) : (
@@ -593,20 +591,95 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
             )}
           </div>
 
-          <nav aria-label="Step" className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-5">
+          {/* One row on a phone too: tighter button sides below sm, wrapping only if a served label is long. */}
+          <nav aria-label="Step" className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] pt-4 sm:mt-8 sm:gap-3 sm:pt-5">
             {prev ? (
-              <button type="button" onClick={() => go(prev)} className={buttonClass({ variant: 'secondary', size: 'md' })}>Back</button>
+              <button type="button" onClick={() => go(prev)} className={cn(buttonClass({ variant: 'secondary', size: 'md' }), 'max-sm:px-3')}>Back</button>
             ) : <span />}
             {next ? (
-              <span className="flex flex-wrap items-center gap-3">
+              <span className="flex flex-wrap items-center gap-2 sm:gap-3">
                 {next !== 'review' ? (
-                  <button type="button" onClick={() => go('review')} className={buttonClass({ variant: 'ghost', size: 'md' })}>Skip to review</button>
+                  <button type="button" onClick={() => go('review')} className={cn(buttonClass({ variant: 'ghost', size: 'md' }), 'max-sm:px-2')}>Skip to review</button>
                 ) : null}
-                <button type="button" onClick={() => go(next)} className={buttonClass({ size: 'md' })}>Next: {sectionOf(capabilities, next)?.label ?? STEP_LABEL[next]}</button>
+                <button type="button" onClick={() => go(next)} className={cn(buttonClass({ size: 'md' }), 'max-sm:px-3')}>Next: {sectionOf(capabilities, next)?.label ?? STEP_LABEL[next]}</button>
               </span>
             ) : null}
           </nav>
         </section>
+
+        <aside aria-label={SUMMARY} className="min-w-0 lg:col-start-1 lg:row-start-2">
+          <Card padding="md" className="space-y-4 max-lg:p-4 lg:space-y-5">
+            <div className="flex items-center justify-between gap-3">
+              <h2 ref={summaryHeadingRef} tabIndex={-1} className="text-card-title text-content-primary">{SUMMARY}</h2>
+              {/* Phone: Your run is a summary (status, Start run); its size and allowance open here (FV-35 length). */}
+              <button
+                type="button"
+                aria-expanded={runOpen}
+                aria-controls={runDetailsId}
+                onClick={() => setRunOpen((open) => !open)}
+                className="min-h-11 text-sm text-content-primary underline decoration-[var(--line-strong)] underline-offset-4 focus-visible:outline-2 focus-visible:outline-[var(--accent)] lg:hidden"
+                data-composer-run-toggle=""
+              >
+                {runOpen ? 'Hide details' : 'Details'}
+              </button>
+            </div>
+
+            {free ? (
+              <ProGate />
+            ) : noStocks ? (
+              <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-content-primary" id={statusId} data-composer-status="no-stocks">
+                <FindingMark severity="block" size="sm" />
+                Stocks needed
+                <button type="button" onClick={focusStocks} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'ml-auto')}>Add a stock</button>
+              </p>
+            ) : quoteState === 'failed' ? (
+              <QuoteFailed onRetry={() => setQuoteAttempt((n) => n + 1)} />
+            ) : (
+              <div className={cn('space-y-3', quoteState === 'loading' && shownQuote && 'opacity-60')} aria-busy={quoteState !== 'ready'}>
+                {shownQuote ? (
+                  <div className="space-y-3" aria-live="polite">
+                    <FindingStatus findings={shownQuote.findings} statusRef={statusRef} id={statusId} />
+                    <p className={cn('font-mono text-caption tabular-nums text-content-primary', runFolded)} data-composer-variants="">{quoteCountText(shownQuote)}</p>
+                    <DuplicatesPanel quote={shownQuote} onChange={focusCompared} />
+                    {/* A blocking finding stays in view with its fix; notes alone fold into Details on a phone. */}
+                    <div className={shownQuote.findings.some((f) => f.severity === 'block') ? undefined : runFolded}>
+                      <FindingList findings={listedFindings(shownQuote)} onFix={applyFix} />
+                    </div>
+                  </div>
+                ) : (
+                  <QuoteSkeleton />
+                )}
+              </div>
+            )}
+
+            <div id={runDetailsId} className={cn('border-t border-[var(--line)] pt-4', runFolded)} data-composer-run-details="">
+              <RunSizeMeter size={size} />
+            </div>
+
+            {free ? null : (
+              <div className="space-y-4 border-t border-[var(--line)] pt-4" data-composer-spend="">
+                {/* The balance sits where it is spent, right above Run (FV-29). On a phone it opens with Details. */}
+                <div className={runFolded}>
+                  <AllowanceBar quota={quota} total={shownQuote ? shownQuote.total : null} />
+                </div>
+                <button
+                  ref={runRef}
+                  type="button"
+                  onClick={submit}
+                  disabled={!canSubmit && !sending}
+                  aria-disabled={sending || holding ? true : undefined}
+                  // While the run is sent, the checks' "Ready to run" no longer describes it.
+                  aria-describedby={sending ? undefined : statusId}
+                  className={cn(buttonClass({ size: 'md' }), 'w-full disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-progress aria-disabled:opacity-50')}
+                >
+                  {sending ? 'Starting…' : shownQuote ? `${START} · ${amountText(shownQuote.total, shownQuote.unit)}` : START}
+                  {holding ? <span aria-hidden="true" className="font-mono tabular-nums">&nbsp;· {clockText(waitLeft)}</span> : null}
+                </button>
+              </div>
+            )}
+            <p className="text-caption text-content-muted">Runs on past data. It does not say what will happen next.</p>
+          </Card>
+        </aside>
 
       </div>
 

@@ -3,6 +3,7 @@ import { Check } from 'lucide-react'
 import LabErrorPrompt from '@/components/model-lab/Problem'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
 import FamilyMark from '@/components/model-lab/frame/FamilyMark'
+import type { FamilyHue } from '@/lib/model-lab/frame'
 import { pct } from '@/components/model-lab/ui'
 import MissingValue from '@/components/ui/MissingValue'
 import { formatDay } from '@/lib/format-date'
@@ -35,7 +36,7 @@ function Signed({ value }: { value: number }) {
 }
 
 /** One thesis in its job group: its mark and sentence, its stocks, its latest run and how many of its models are kept. */
-function ThesisRow({ line }: { line: ThesisLine }) {
+function ThesisRow({ line, held }: { line: ThesisLine; held: ReadonlySet<FamilyHue> }) {
   const t: ThesisSummary = line.thesis
   const stocks = stocksLabel(t.assets)
   const day = formatDay(t.testedAt)
@@ -43,7 +44,7 @@ function ThesisRow({ line }: { line: ThesisLine }) {
     <li>
       <Link href={labHref.thesis(t.id)} className={cn(ROW, 'rounded-md px-2 py-3 hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]')} data-thesis-row={t.id}>
         <span className="col-span-2 min-w-0 space-y-1.5 sm:col-span-1">
-          <FamilyMark family={thesisFamily(t)} className="items-start [&>span:first-child]:mt-1">
+          <FamilyMark family={thesisFamily(t)} held={held} className="items-start [&>span:first-child]:mt-1">
             <span className="line-clamp-2 whitespace-normal text-[15px] leading-snug" title={t.statement}>{t.statement}</span>
           </FamilyMark>
           {stocks ? <span className="ml-5 inline-block rounded-[3px] border border-[var(--line)] px-1.5 py-px font-mono text-[11px] text-content-secondary">{stocks}</span> : null}
@@ -68,8 +69,10 @@ function ThesisRow({ line }: { line: ThesisLine }) {
             </>
           )}
         </span>
-        <span className="text-right text-caption text-content-secondary" data-kept={line.kept}>
-          {line.kept > 0 ? (
+        <span className="text-right text-caption text-content-secondary" data-kept={line.kept ?? 'not-loaded'}>
+          {line.kept === null ? (
+            <MissingValue variant="label" reason={MISSING_REASON.notLoaded} subject="Kept" />
+          ) : line.kept > 0 ? (
             <span className="inline-flex items-center gap-1 text-content-primary">
               <Check aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />
               {line.kept === 1 ? 'Kept' : `${line.kept} kept`}
@@ -84,7 +87,7 @@ function ThesisRow({ line }: { line: ThesisLine }) {
 }
 
 /** One job's theses: its name and question, its counts, its own measure, then up to three theses. */
-export function JobGroupBlock({ group, viewer }: { group: JobGroup; viewer: Viewer }) {
+export function JobGroupBlock({ group, viewer, held }: { group: JobGroup; viewer: Viewer; held: ReadonlySet<FamilyHue> }) {
   const shown = group.theses.slice(0, THESES_SHOWN)
   const more = group.theses.slice(THESES_SHOWN)
   const id = `job-${group.job ?? 'none'}`
@@ -96,7 +99,7 @@ export function JobGroupBlock({ group, viewer }: { group: JobGroup; viewer: View
         <JobTag info={group} viewer={viewer} />
         <span className="ml-auto flex items-baseline gap-3 font-mono text-[12px] text-content-muted">
           <span>
-            {group.theses.length} {group.theses.length === 1 ? 'thesis' : 'theses'} · {group.kept} kept
+            {group.theses.length} {group.theses.length === 1 ? 'thesis' : 'theses'}{group.kept === null ? null : ` · ${group.kept} kept`}
           </span>
           {group.job ? <Link href={runsHref({ job: group.job })} className="font-sans text-label-sm text-content-secondary underline underline-offset-2" aria-label={`Runs of ${group.name}`}>Runs</Link> : null}
         </span>
@@ -107,13 +110,13 @@ export function JobGroupBlock({ group, viewer }: { group: JobGroup; viewer: View
         <span className="text-right">Kept</span>
       </div>
       <ul className="divide-y divide-[var(--line-soft,var(--line))]">
-        {shown.map((line) => <ThesisRow key={line.thesis.id} line={line} />)}
+        {shown.map((line) => <ThesisRow key={line.thesis.id} line={line} held={held} />)}
       </ul>
       {more.length > 0 ? (
         <details className="group">
           <summary className="inline-flex min-h-8 cursor-pointer list-none items-center px-2 text-label-sm text-content-secondary underline underline-offset-2 group-open:hidden">Show {more.length} more</summary>
           <ul className="divide-y divide-[var(--line-soft,var(--line))]">
-            {more.map((line) => <ThesisRow key={line.thesis.id} line={line} />)}
+            {more.map((line) => <ThesisRow key={line.thesis.id} line={line} held={held} />)}
           </ul>
         </details>
       ) : null}
@@ -122,7 +125,7 @@ export function JobGroupBlock({ group, viewer }: { group: JobGroup; viewer: View
 }
 
 /** The kept models: their count, then by job, each with its keep date. The Models page lists them all. */
-export function KeptModels({ groups, total, families }: { groups: readonly ModelGroup[]; total: number; families: ReadonlyMap<string, string> }) {
+export function KeptModels({ groups, total, families, held }: { groups: readonly ModelGroup[]; total: number; families: ReadonlyMap<string, string>; held: ReadonlySet<FamilyHue> }) {
   return (
     <section aria-labelledby="kept-models-heading" className="space-y-3" data-kept-models="">
       <div className="flex items-baseline justify-between gap-3">
@@ -137,7 +140,7 @@ export function KeptModels({ groups, total, families }: { groups: readonly Model
               <li key={m.id}>
                 <Link href={labHref.model(m.id)} className="flex min-h-11 items-center gap-3 rounded-md px-1 py-1.5 hover:bg-[var(--surface-soft)]">
                   <span className="min-w-0 flex-1">
-                    <FamilyMark family={families.get(m.thesisId) ?? 'Other'} className="w-full">
+                    <FamilyMark family={families.get(m.thesisId) ?? 'Other'} held={held} className="w-full">
                       <span className="block truncate text-body-sm" title={m.statement}>{m.statement}</span>
                     </FamilyMark>
                     <span className="ml-5 block font-mono text-[12px] text-content-muted">Kept {formatDay(m.kept.keptAt) ?? ''}</span>

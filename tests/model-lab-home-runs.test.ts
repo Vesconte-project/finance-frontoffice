@@ -6,7 +6,7 @@ import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, parseFixtureState, resetFixtureWorld, type FixtureState } from '../lib/model-lab/fixtures/source'
 import { RECENT_RUNS, jobInfo, modelsByJob, recentRunsJob, stocksLabel, thesesByJob, thesisFamily } from '../lib/model-lab/lab-home'
 import type { ModelSummary } from '../lib/model-lab/models'
-import type { RunIndexItem } from '../lib/model-lab/run-index'
+import type { RunIndexItem, RunIndexPage } from '../lib/model-lab/run-index'
 import {
   EMPTY_VIEW,
   MAX_JOB_SEGMENTS,
@@ -18,6 +18,7 @@ import {
   nextView,
   pageNumber,
   parseRunsView,
+  thesisRunsSource,
   percent,
   previousView,
   rowsLine,
@@ -150,6 +151,14 @@ test('theses group by job in the catalogue order; no recorded job last; drafts l
   assert.equal(thesesByJob([thesis('x', 'rise')], [], null)[0].name, 'Rise')
 })
 
+test('a failed models read leaves every kept count not known, never zero (review C2)', () => {
+  const groups = thesesByJob([thesis('a', 'beat'), thesis('b', 'beat'), thesis('c', 'rise')], null, catalogue)
+  assert.deepEqual(groups.map((g) => g.kept), [null, null])
+  assert.ok(groups.every((g) => g.theses.every((l) => l.kept === null)))
+  // An empty list is a real zero, unlike a failed read.
+  assert.deepEqual(thesesByJob([thesis('a', 'beat')], [], catalogue)[0].theses.map((l) => l.kept), [0])
+})
+
 test('kept models group by job, inheriting the thesis job when the model has none', () => {
   const theses = [thesis('a', 'beat'), thesis('b', 'rise')]
   const groups = modelsByJob([model('m1', 'a', '2026-11-01T00:00:00Z'), model('m2', 'b', '2026-11-02T00:00:00Z'), model('m3', 'a', '2026-11-05T00:00:00Z'), model('m4', 'zz', '2026-11-05T00:00:00Z', 'barrier')], theses, catalogue)
@@ -235,4 +244,20 @@ test('the runs states have their words', () => {
     assert.ok(copy.title.split(' ').length <= 6, id)
     assert.ok(copy.primary.split(' ').length <= 3, id)
   }
+})
+
+test('the thesis page uses the run index only when its counts account for every run of the thesis (review C7)', () => {
+  const item = { testId: 't1' } as RunIndexItem
+  const page = (byJob: Record<string, number>, notRecorded = 0, items: readonly RunIndexItem[] = [item]): RunIndexPage => ({
+    job: 'beat', items, nextCursor: null, counts: { total: byJob.beat ?? 0, byJob, jobNotRecorded: notRecorded },
+  })
+  // All runs are of this job: the index, no other job named.
+  assert.deepEqual(thesisRunsSource(page({ beat: 2, rise: 0 }), 2), { kind: 'index', others: [] })
+  // Runs of another job (after an edit) are named with their count, never dropped.
+  assert.deepEqual(thesisRunsSource(page({ beat: 2, rise: 1, barrier: 3 }), 6), { kind: 'index', others: [{ job: 'barrier', count: 3 }, { job: 'rise', count: 1 }] })
+  // Runs the index cannot place in a job, counts that disagree with the thesis, no row or no index: the thesis's own list.
+  assert.deepEqual(thesisRunsSource(page({ beat: 2 }, 1), 3), { kind: 'thesis' })
+  assert.deepEqual(thesisRunsSource(page({ beat: 2 }), 12), { kind: 'thesis' })
+  assert.deepEqual(thesisRunsSource(page({ beat: 0 }, 0, []), 0), { kind: 'thesis' })
+  assert.deepEqual(thesisRunsSource(null, 4), { kind: 'thesis' })
 })

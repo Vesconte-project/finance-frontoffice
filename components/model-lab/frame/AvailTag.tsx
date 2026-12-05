@@ -24,7 +24,7 @@ const SHAPE_CLASS: Readonly<Record<AvailShape, string>> = {
 export default function AvailTag({ tag, reason, className }: { tag: AvailabilityTag; reason?: string | null; className?: string }) {
   const shape = AVAIL_SHAPE[tag]
   return (
-    <Tag className={cn('h-5 shrink-0 gap-1.5 rounded-[3px] border-[var(--line-soft)] bg-transparent px-[7px] font-mono text-[11px] text-[var(--text-small)]', className)}>
+    <Tag className={cn('h-5 shrink-0 gap-1.5 rounded-[3px] border-[var(--line-soft)] bg-transparent px-[7px] font-mono text-[12px] text-[var(--text-small)]', className)}>
       <span aria-hidden="true" className={cn('inline-block shrink-0 box-border', SHAPE_CLASS[shape])} data-shape={shape} />
       <span title={reason ?? undefined}>
         {tag}

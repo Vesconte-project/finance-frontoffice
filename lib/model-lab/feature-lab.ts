@@ -1,4 +1,4 @@
-import type { Capabilities, CapabilityAvailability, CapabilityJob, FeatureEntry } from './capabilities'
+import type { Capabilities, CapabilityAvailability, FeatureEntry } from './capabilities'
 import type { AvailabilityTag } from './availability'
 
 /*
@@ -98,31 +98,6 @@ export function catalogueView(caps: Capabilities): CatalogueView {
 export function findFeature(view: CatalogueView, id: string): FeatureRow | null {
   for (const group of view.groups) for (const feature of group.features) if (feature.id === id) return feature
   return null
-}
-
-export type JobsUsing = Readonly<{
-  /** The jobs a run can do today with this feature in it. */
-  usable: readonly CapabilityJob[]
-  /** Jobs listed but not available, each with its own tag. */
-  waiting: readonly CapabilityJob[]
-}>
-
-/**
- * The jobs that may use a feature, read from the payload: the Features step and its `families`
- * setting carry no `applies_when`, so every available job takes features; a feature that is
- * not available itself is used by none. Null when the step is conditioned in a way this page
- * does not draw (a newer payload): the page then says it is not evaluated, never guesses.
- */
-export function jobsUsing(caps: Capabilities, feature: FeatureRow): JobsUsing | null {
-  const step = caps.sections.find((s) => s.id === 'features')
-  const setting = step?.settings.find((s) => s.id === 'families')
-  if (!step || !setting || setting.appliesWhen !== null) return null
-  const usable = feature.availability.state === 'available' && feature.inRuns && step.availability.state === 'available' && setting.availability.state === 'available'
-  const listed = caps.jobs.filter((j) => !j.example)
-  return {
-    usable: usable ? listed.filter((j) => j.availability.state === 'available') : [],
-    waiting: listed.filter((j) => j.availability.state !== 'available'),
-  }
 }
 
 /**

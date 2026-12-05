@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { Check } from 'lucide-react'
 import FamilyMark from '@/components/model-lab/frame/FamilyMark'
+import { screenHues } from '@/lib/model-lab/frame'
 import { TableBase, TableShell } from '@/components/ui/DataTable'
 import MissingValue from '@/components/ui/MissingValue'
 import { formatDay } from '@/lib/format-date'
@@ -80,6 +81,8 @@ export default function RunsTable({
   pick?: boolean
 }) {
   const columns = (pick ? 1 : 0) + 9
+  // At most three family hues on the screen (FV-35): the first three groups' families, top down.
+  const held = screenHues(groups.map((group) => facts.get(group.thesisId)?.family))
   return (
     <TableShell>
       <TableBase className="min-w-[22rem]">
@@ -104,17 +107,21 @@ export default function RunsTable({
           return (
             <tbody key={group.thesisId} data-thesis-group={group.thesisId}>
               <tr className="border-t border-[var(--line-strong)]">
-                <th scope="colgroup" colSpan={columns} className="px-3 pb-0.5 pt-1 text-left font-normal sm:pt-1.5">
+                <th scope="rowgroup" colSpan={columns} className="px-3 pb-0.5 pt-1 text-left font-normal sm:pt-1.5">
                   <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <Link href={labHref.thesis(group.thesisId)} className="min-w-0 max-w-full text-body-sm font-medium text-content-primary underline-offset-2 hover:underline">
-                      <FamilyMark family={fact?.family ?? 'Other'} className="max-w-full">{group.title}</FamilyMark>
+                      <FamilyMark family={fact?.family ?? 'Other'} held={held} className="max-w-full">{group.title}</FamilyMark>
                     </Link>
                     {fact?.stocks ? <span className="hidden rounded-[3px] sm:inline border border-[var(--line)] px-1.5 py-px font-mono text-[11px] text-content-secondary">{fact.stocks}</span> : null}
                     <span className="font-mono text-[12px] text-content-muted">
                       {group.runs.length} here · {kept} kept
                     </span>
                     {fact?.onlyHref ? (
-                      <Link href={fact.onlyHref} className="ml-auto hidden min-h-6 items-center text-label-sm text-content-secondary underline underline-offset-2 sm:inline-flex">This thesis’s runs</Link>
+                      // Reachable on a phone too (review C11), with a shorter word so the group head keeps one line.
+                      <Link href={fact.onlyHref} aria-label="This thesis’s runs" className="ml-auto inline-flex min-h-6 items-center text-label-sm text-content-secondary underline underline-offset-2">
+                        <span className="sm:hidden">Only these</span>
+                        <span className="hidden sm:inline">This thesis’s runs</span>
+                      </Link>
                     ) : null}
                   </span>
                 </th>

@@ -156,6 +156,23 @@ export function splitSettings<T extends CapabilitySetting>(settings: readonly T[
   return { open, more: settings.filter((s) => !open.includes(s)) }
 }
 
+/**
+ * Phone length (FV-35: one screen plus at most one fold). Below the md width a step body opens
+ * only this many settings, and a tile grid this many tiles; the rest sit behind "Show N more".
+ * Nothing is dropped: every item still renders, and md and up show them all.
+ */
+export const PHONE_OPEN_SETTINGS = 1
+export const PHONE_OPEN_TILES = 4
+/** The Stocks step also holds the stock search and its history setting, so fewer universe tiles open. */
+export const PHONE_OPEN_UNIVERSES = 2
+
+/** The indexes folded behind "Show N more" on a phone: past `cap`, except those in `keep` (the chosen one). */
+export function phoneFolded(count: number, cap: number, keep: readonly number[] = []): ReadonlySet<number> {
+  const folded = new Set<number>()
+  for (let i = cap; i < count; i++) if (!keep.includes(i)) folded.add(i)
+  return folded
+}
+
 const UNIT: Readonly<Record<string, NumParam['unit']>> = { '%': '%', days: 'days', years: 'years', bps: 'bps' }
 
 const SENTENCE_OPTIONS: Readonly<Partial<Record<SentenceField, readonly Option<string>[]>>> = {
@@ -287,9 +304,68 @@ export function jobOfDoes(jobs: readonly CapabilityJob[], does: DoesKey): Capabi
   return jobs.find((j) => doesOfJob(j) === does) ?? null
 }
 
+/** Why a served-available job still cannot be picked here: the sentence has no verb for it. */
+export const JOB_NO_VERB_REASON = 'Runs for this job are not built yet.'
+
+/**
+ * The tag a job card shows. A job served as available that cannot be picked (no verb in today's
+ * sentence, or a layout example) reads "Not yet" with its reason, never "Available" on a disabled card.
+ */
+export function jobAvailability(job: CapabilityJob): CapabilityAvailability {
+  if (job.availability.state !== 'available' || jobSelectable(job)) return job.availability
+  return { state: 'not_yet', reason: JOB_NO_VERB_REASON, served: job.availability.served }
+}
+
 /** A job card can be picked when it is served available, is not a layout example and maps to a verb. */
 export function jobSelectable(job: CapabilityJob): boolean {
   return job.availability.state === 'available' && !job.example && doesOfJob(job) !== null
+}
+
+/* ---------- the step that owns a compared setting ---------- */
+
+/**
+ * The first step (in rail order) whose generic settings hold a value compared over several values,
+ * so "Change values" can open that step: the stepper mounts only the current step's controls.
+ * Null when no generic setting is compared (the model catalogue's own settings live on the Model step).
+ */
+export function stepOfCompared(
+  capabilities: Capabilities,
+  values: Readonly<Record<string, readonly ParamValue[]>>,
+  sentence: Readonly<Partial<Record<SentenceField, unknown>>> = {}
+): ComposerStep | null {
+  for (const step of COMPOSER_STEPS) {
+    for (const setting of editorSettings(sectionOf(capabilities, step))) {
+      const binding = bindingOf(setting)
+      if (binding.kind === 'other') continue
+      const own = binding.kind === 'sentence' ? sentence[binding.field] : undefined
+      if (Array.isArray(own) && own.length > 1) return step
+      if (binding.param !== null && (values[binding.param]?.length ?? 0) > 1) return step
+    }
+  }
+  return null
+}
+
+/* ---------- one answer per request ---------- */
+
+/**
+ * Keeps only the latest request's answer: `open()` before a request, `cancel()` when the reader
+ * moves on, `current(ticket)` before applying an answer. A late answer to an older request is dropped
+ * (a sector list must never land in "One stock" after the reader switched).
+ */
+export function requestGate() {
+  let latest = 0
+  return {
+    open(): number {
+      latest += 1
+      return latest
+    },
+    cancel(): void {
+      latest += 1
+    },
+    current(ticket: number): boolean {
+      return ticket === latest
+    },
+  }
 }
 
 /* ---------- served constraints, inline ---------- */

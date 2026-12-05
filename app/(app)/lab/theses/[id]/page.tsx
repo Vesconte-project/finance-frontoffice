@@ -23,7 +23,7 @@ import FamilyMark from '@/components/model-lab/frame/FamilyMark'
 import { ComparePickProvider, PickTray } from '@/components/model-lab/runs/ComparePick'
 import RunsTable from '@/components/model-lab/runs/RunsTable'
 import { jobInfo, stocksLabel, thesisFamily } from '@/lib/model-lab/lab-home'
-import { RUNS_PER_PAGE, groupByThesis, runsHref } from '@/lib/model-lab/runs-view'
+import { RUNS_PER_PAGE, groupByThesis, runsHref, thesisRunsSource } from '@/lib/model-lab/runs-view'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Thesis' }
@@ -59,7 +59,10 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
     // A thesis with no recorded job, or a platform without the index, lists them from the thesis.
     job && tests.length > 0 ? load(() => source.listRuns({ job, thesisId: id, limit: RUNS_PER_PAGE })) : Promise.resolve(null),
   ])
-  const info = jobInfo(job, caps.ok ? caps.data.jobs : null)
+  const catalogue = caps.ok ? caps.data.jobs : null
+  const info = jobInfo(job, catalogue)
+  // The index only when its counts account for every run of the thesis (review C7).
+  const runsFrom = thesisRunsSource(runIndex?.ok ? runIndex.data : null, tests.length)
   const alertCount = alerts.ok ? alerts.data.filter((a) => a.kind === 'thesis' && a.sourceId === id).length : 0
   const latest = evidence.ok && evidence.data.testId ? tests.find((t) => t.id === evidence.data.testId) ?? null : null
   // The latest single run's guards live on its results (finance-backend #145); the evidence does not carry them.
@@ -153,7 +156,7 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
       </header>
 
       {evidence.ok ? <LatestRun thesisId={id} evidence={evidence.data} depth={depth} admin={admin} latest={latest} guards={latestGuards} /> : <Problem error={evidence.error} surface="inline" />}
-      {job && runIndex?.ok && runIndex.data.items.length > 0 ? (
+      {job && runIndex?.ok && runsFrom.kind === 'index' ? (
         <section id="runs" aria-labelledby="runs-heading" className="scroll-mt-24 space-y-3" data-thesis-runs="index">
           <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
             <h2 id="runs-heading" className="text-card-title text-content-primary">{RUN.titleMany}</h2>
@@ -170,6 +173,16 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
             />
             <PickTray jobName={info.name} />
           </ComparePickProvider>
+          {runsFrom.others.length > 0 ? (
+            <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-caption text-content-muted" data-thesis-runs-other="">
+              <span>Other jobs</span>
+              {runsFrom.others.map((o) => (
+                <Link key={o.job} href={runsHref({ job: o.job, thesisId: id })} className="inline-flex min-h-6 items-center text-label-sm text-content-secondary underline underline-offset-2">
+                  {jobInfo(o.job, catalogue).name} · {o.count}
+                </Link>
+              ))}
+            </p>
+          ) : null}
         </section>
       ) : (
         <RunsBlock thesisId={id} tests={tests} unit={viewer.quota.unit} />

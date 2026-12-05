@@ -99,7 +99,7 @@ test('a group opens its thesis and its own runs', async ({ page }) => {
 test('states: not installed, failed, timed out, signed out, no runs at all', async ({ page }) => {
   await preview(page, 'runIndex=absent')
   await page.goto('/lab/runs')
-  await expect(page.getByRole('heading', { name: 'The runs list isn’t open' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Runs list isn’t open' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Open Lab home' })).toHaveAttribute('href', '/lab')
   for (const state of ['runIndex=fail', 'runIndex=timeout']) {
     await preview(page, state)
@@ -127,4 +127,14 @@ test('at 390 and 320 px nothing scrolls sideways and nothing logs an error', asy
     expect(await overflow(page)).toBeLessThanOrEqual(0)
   }
   expect(errors).toEqual([])
+})
+
+test('the heavy page fits one screen plus one fold on a phone (FV-35)', async ({ page }) => {
+  await preview(page, 'scale=heavy')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/lab/runs')
+  await expect(page.locator('[data-run-row]').first()).toBeVisible()
+  // The page's own content, from the top of the document to the end of the frame (the footer aside).
+  const bottom = await page.evaluate(() => Math.round(document.querySelector('main > div > div')!.getBoundingClientRect().bottom + window.scrollY))
+  expect(bottom).toBeLessThan(1700)
 })

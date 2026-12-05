@@ -42,6 +42,28 @@ export function familyColor(family: string | null | undefined): string {
 /** At most this many distinct family hues on one screen, chart marks excepted (FV-35). */
 export const MAX_HUES_PER_SCREEN = 3
 
+/**
+ * The hues a screen may draw (FV-35: at most three). Rule (orchestrator call, 2026-12-05, open
+ * to the founder): the first three distinct hues in render order keep their colour; every later
+ * family on that screen is drawn in ink, its name unchanged. Families without a hue never count.
+ * Give it the families in the order the page draws them, top to bottom, left column first.
+ */
+export function screenHues(families: Iterable<string | null | undefined>, max: number = MAX_HUES_PER_SCREEN): ReadonlySet<FamilyHue> {
+  const held = new Set<FamilyHue>()
+  for (const family of families) {
+    if (held.size >= max) break
+    const hue = familyHue(family)
+    if (hue) held.add(hue)
+  }
+  return held
+}
+
+/** The hue a mark draws on a screen that holds `held`: its own if held (or no cap given), else null (ink). */
+export function heldHue(family: string | null | undefined, held?: ReadonlySet<FamilyHue>): FamilyHue | null {
+  const hue = familyHue(family)
+  return hue && (!held || held.has(hue)) ? hue : null
+}
+
 /* ---------- availability tags (N-decisions §9; round-3 common.avail) ---------- */
 
 export type AvailShape = 'dot' | 'half' | 'ring' | 'diamond' | 'square'

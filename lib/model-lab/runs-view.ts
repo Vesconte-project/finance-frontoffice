@@ -1,7 +1,7 @@
 import { KNOWN_JOBS, readJob, type Job } from './jobs'
 import { LAB_BASE, RUN } from './ia'
 import { RUN_FILTER_KINDS, RUNS_PAGE, type RunFilterKind, type RunsQuery } from './read-models'
-import type { RunIndexItem } from './run-index'
+import type { RunIndexItem, RunIndexPage } from './run-index'
 
 /*
  * The Runs index page (FO-5, round-3 Runs board): its address, the job it opens on, its
@@ -227,4 +227,29 @@ export const STATUS_WORD: Readonly<Record<RunIndexItem['status'], string>> = {
   cancelled: 'Cancelled',
   expired: 'Expired',
   unknown: 'Unknown',
+}
+
+/**
+ * How the thesis page lists a thesis's runs (review C7). The run index reads one job, so the
+ * page uses it only when the served counts account for every run the thesis records:
+ * - `index`: the index's rows, plus `others`, the other jobs with runs of this thesis, each
+ *   named in one line with a link, so a run of another job (after an edit) never vanishes;
+ * - `thesis`: the thesis's own list (RunsBlock), when the index has no row, cannot place some
+ *   runs in a job, or its counts disagree with the thesis's runs. Nothing is guessed.
+ */
+export type ThesisRunsSource =
+  | Readonly<{ kind: 'index'; others: readonly Readonly<{ job: string; count: number }>[] }>
+  | Readonly<{ kind: 'thesis' }>
+
+export function thesisRunsSource(page: RunIndexPage | null, testCount: number): ThesisRunsSource {
+  if (!page || page.items.length === 0) return { kind: 'thesis' }
+  const { counts, job } = page
+  if (counts.jobNotRecorded > 0) return { kind: 'thesis' }
+  const indexed = Object.values(counts.byJob).reduce((n, c) => n + c, 0)
+  if (indexed !== testCount || (counts.byJob[job] ?? 0) !== counts.total) return { kind: 'thesis' }
+  const others = Object.entries(counts.byJob)
+    .filter(([j, n]) => j !== job && n > 0)
+    .sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
+    .map(([j, count]) => ({ job: j, count }))
+  return { kind: 'index', others }
 }
