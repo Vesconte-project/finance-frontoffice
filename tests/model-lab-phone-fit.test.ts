@@ -173,3 +173,12 @@ test('cn keeps a type token beside a text colour, and a later size still wins', 
 test('availability tags are at least 12px (FV-35)', () => {
   assert.match(read('components/model-lab/frame/AvailTag.tsx'), /font-mono text-\[12px\]/)
 })
+
+test('the composer draws rail, step, then Your run, so Tab follows the reading order at every width', () => {
+  const composer = read('components/model-lab/Composer.tsx')
+  const rail = composer.indexOf('<StepRail')
+  const step = composer.indexOf('data-composer-step={step}')
+  const aside = composer.indexOf('<aside aria-label={SUMMARY}')
+  assert.ok(rail > 0 && rail < step && step < aside)
+  assert.doesNotMatch(composer, /className="contents lg:/)
+})
