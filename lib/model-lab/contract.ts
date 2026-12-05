@@ -80,6 +80,17 @@ export type ThesisSummary = Readonly<{
   job?: Job | null
   /** Field → reason code; `checks: not_built` until the check contract exists. */
   unavailable?: Readonly<Record<string, string>>
+  /**
+   * POINTS ahead of the benchmark after costs for the line's run (BE-38): the results'
+   * `variants[].excess_points`. Null with `unavailable.excessPoints`; absent in hand-made rows.
+   */
+  excessPoints?: number | null
+  /** Its 90% range `[low, high]` in points: Pro and above; null with its reason (`internal_plan_required` below Pro). */
+  excessPointsInterval90?: readonly [number, number] | null
+  /** The line's run's model word, one entry (BE-38). */
+  models?: readonly string[] | null
+  /** The line's run's label horizon in sessions, one entry (BE-38). */
+  horizons?: readonly number[] | null
 }>
 
 export type EvidenceCheck = Readonly<{

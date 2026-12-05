@@ -57,7 +57,7 @@ import { comparisonOf, type FixtureSide } from './compare'
 import { lineageOf, pipelineOf } from './admin'
 import { CONSENT, candidateOf, cardOf, fixtureSpec, othersCandidates, othersShared, ownModels } from './models'
 import type { CandidateList, CandidateReview, ConsentText, ModelCard, ModelSummary, ProposeBody, ProposeOutcome, SharedThesis, WithdrawOutcome } from '../models'
-import { MANY_THESIS_SPECS, THESIS_SPECS, evidenceOf, specId, summaryOf, testId, type ThesisSpec } from './theses'
+import { BOARD_THESIS_SPECS, MANY_THESIS_SPECS, THESIS_SPECS, evidenceOf, specId, summaryOf, testId, type ThesisSpec } from './theses'
 import { fixtureId, hash, rng } from './random'
 import { fixtureAlerts, type AlertsScenario } from './alerts'
 import { BENCH, daysAgoIso, downsample } from './world'
@@ -70,15 +70,20 @@ import { snakeizeKeys } from '../case'
 import type { RunsQuery, UniverseRule } from '../read-models'
 import type { UniverseResolution } from '../universes'
 import { NEEDS_DATA_REASON, fixtureCapabilities, type CapabilitiesFixture, type UniversesFixture } from './capabilities'
-import { heavyRunRows, runIndexPage, type RawRunItem } from './run-index'
+import { HEAVY_THESES, heavyRunRows, heavyThesisId, runIndexPage, type RawRunItem } from './run-index'
 import { resolveFixtureUniverse } from './coverage'
 import { gateDetail, gateResults } from './plan-gate'
 
 export type FixtureState = Readonly<{
   role: Role
   plan: Plan
-  /** `many`: twelve theses, with long names, drafts and missing values (home unit). */
-  account: 'full' | 'many' | 'empty'
+  /**
+   * `many`: eleven theses, with long names, drafts and missing values (home unit). `board`: the
+   * round-3 Home board's states, seven theses over three jobs and "Job not recorded", with
+   * drafts. Neither lists the `quiet` thesis: its `fall-less` job cannot be derived, so it could
+   * have no runs (the default account keeps it for the specs that read its sets).
+   */
+  account: 'full' | 'many' | 'board' | 'empty'
   credits: 'plenty' | 'low' | 'none'
   /** thesis unit: `fail-kept` fails without a refund, `queued` never starts, `stalls` stops answering after the page loads. */
   run: 'ok' | 'fail' | 'fail-kept' | 'queued' | 'stalls'
@@ -130,7 +135,7 @@ export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pr
 const CHOICES = {
   role: ['investor', 'admin'],
   plan: ['pro', 'free', 'internal'],
-  account: ['full', 'many', 'empty'],
+  account: ['full', 'many', 'board', 'empty'],
   credits: ['plenty', 'low', 'none'],
   run: ['ok', 'fail', 'fail-kept', 'queued', 'stalls'],
   data: ['fresh', 'partial', 'stale'],
@@ -246,15 +251,34 @@ function createWorld(): World {
   // A single run's receipt prices one variant, so the run page and the thesis's Runs block agree.
   const singleReceipt = (spec: ThesisSpec) =>
     quoteDraft({ sentence: spec.sentence, assets: spec.assets, rigor: 'standard', values: defaultValues(), families: ['Momentum'], diagnostics: { scout: false, decay: false, robust: false, lookahead: false }, reuseTestId: null, thesisId: specId(spec.key), registerCandidate: false }, 1000, 'ok', '3 Nov')
-  const single = (key: string, spec: ThesisSpec, seed: number, base: number) =>
-    buildResults({ id: testId(key), thesisId: specId(spec.key), statement: spec.statement, values: defaultValues(), seed, base, receipt: singleReceipt(spec) })
-  const singles = [single('one-1', specs[0], 431, 1.4), single('one-2', quiet, 457, 2.1), single('one-3', specs.find((s) => s.key === 'cheap')!, 489, -1.6)]
+  const single = (key: string, spec: ThesisSpec, seed: number, base: number, values: ParamValues = defaultValues()) =>
+    buildResults({ id: testId(key), thesisId: specId(spec.key), statement: spec.statement, values, seed, base, receipt: singleReceipt(spec) })
+  // Home unit (round-3 Home): the winners thesis has several single runs, so its run strip has
+  // more than one mark and Worth comparing has two runs of one thesis that differ in model and window.
+  const singles = [
+    single('one-1', specs[0], 431, 1.4),
+    single('one-2', quiet, 457, 2.1),
+    single('one-3', specs.find((s) => s.key === 'cheap')!, 489, -1.6),
+    single('one-4', specs[0], 463, 2.6, { ...defaultValues(), model: ['logit'], train: [756] }),
+    single('one-5', specs[0], 477, -0.6, { ...defaultValues(), model: ['forest'] }),
+  ]
+  // The `board` account's tested theses (round-3 Home): single runs, listed only on that account.
+  const boardSpec = (key: string) => BOARD_THESIS_SPECS.find((s) => s.key === key)!
+  const boardSingles = [
+    single('b-quality-1', boardSpec('b-quality'), 611, 1.8),
+    single('b-quality-2', boardSpec('b-quality'), 623, 0.9, { ...defaultValues(), model: ['forest'] }),
+    single('b-quality-3', boardSpec('b-quality'), 637, -0.7, { ...defaultValues(), model: ['logit'] }),
+    single('b-growth-1', boardSpec('b-growth'), 641, 2.4),
+    single('b-growth-2', boardSpec('b-growth'), 653, 1.1, { ...defaultValues(), model: ['gbm'] }),
+  ]
   // A signal test (kind K1) is read by its id only: no thesis lists it until a route serves one (B4.3 slice 4).
   const signal = signalResults()
-  const results = new Map<string, TestResults>([[set1.id, set1], [gaps.id, gaps], [plain.id, plain], [unproven.id, unproven], [old.id, old], ...singles.map((r) => [r.id, r] as const), [signal.id, signal]])
+  const results = new Map<string, TestResults>([[set1.id, set1], [gaps.id, gaps], [plain.id, plain], [unproven.id, unproven], [old.id, old], ...[...singles, ...boardSingles].map((r) => [r.id, r] as const), [signal.id, signal]])
   const tests = new Map<string, TestSummary[]>([
     [specId('winners'), [
       { id: set1.id, kind: 'set', at: isoDaysAgo(2), variants: set1.variants.length, cost: set1Receipt.total, status: 'completed' },
+      { id: testId('one-4'), kind: 'single', at: isoDaysAgo(9), variants: 1, cost: singles[3].receipt?.total ?? null, status: 'completed' },
+      { id: testId('one-5'), kind: 'single', at: isoDaysAgo(15), variants: 1, cost: singles[4].receipt?.total ?? null, status: 'completed' },
       { id: testId('one-1'), kind: 'single', at: isoDaysAgo(21), variants: 1, cost: singles[0].receipt?.total ?? null, status: 'completed' },
     ]],
     [specId('quiet'), [
@@ -266,6 +290,15 @@ function createWorld(): World {
       { id: old.id, kind: 'set', at: isoDaysAgo(120), variants: 3, cost: null, status: 'expired' },
     ]],
     [specId('cheap'), [{ id: testId('one-3'), kind: 'single', at: isoDaysAgo(21), variants: 1, cost: singles[2].receipt?.total ?? null, status: 'completed' }]],
+    [specId('b-quality'), [
+      { id: testId('b-quality-1'), kind: 'single', at: isoDaysAgo(3), variants: 1, cost: boardSingles[0].receipt?.total ?? null, status: 'completed' },
+      { id: testId('b-quality-2'), kind: 'single', at: isoDaysAgo(10), variants: 1, cost: boardSingles[1].receipt?.total ?? null, status: 'completed' },
+      { id: testId('b-quality-3'), kind: 'single', at: isoDaysAgo(24), variants: 1, cost: boardSingles[2].receipt?.total ?? null, status: 'completed' },
+    ]],
+    [specId('b-growth'), [
+      { id: testId('b-growth-1'), kind: 'single', at: isoDaysAgo(5), variants: 1, cost: boardSingles[3].receipt?.total ?? null, status: 'completed' },
+      { id: testId('b-growth-2'), kind: 'single', at: isoDaysAgo(17), variants: 1, cost: boardSingles[4].receipt?.total ?? null, status: 'completed' },
+    ]],
   ])
   return {
     specs,
@@ -286,7 +319,7 @@ function createWorld(): World {
   }
 }
 
-const globalRef = globalThis as unknown as { __modelLabFixtureWorld?: World }
+const globalRef = globalThis as unknown as { __modelLabFixtureWorld?: World; __modelLabFixtureWorlds?: Map<string, World> }
 function sharedWorld(): World {
   globalRef.__modelLabFixtureWorld ??= createWorld()
   return globalRef.__modelLabFixtureWorld
@@ -294,7 +327,40 @@ function sharedWorld(): World {
 
 export function resetFixtureWorld(): void {
   globalRef.__modelLabFixtureWorld = createWorld()
+  globalRef.__modelLabFixtureWorlds?.clear()
 }
+
+/** A world name in the preview cookie (`world=home`): letters, digits and dashes. */
+const WORLD_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/
+/** At most this many named worlds per server, so a stray cookie cannot grow memory without end. */
+const MAX_WORLDS = 64
+
+/**
+ * The world a preview cookie names (`…;world=<name>`), created fresh the first time the name is
+ * seen; the shared world without a name. Each e2e spec names its own world, so one spec's writes
+ * (a thesis added, an inbox read) never change what another spec counts.
+ */
+export function fixtureWorldName(raw: string | undefined): string | null {
+  for (const part of (raw ?? '').split(';')) {
+    const [k, v] = part.split('=')
+    if (k === 'world' && v && WORLD_NAME.test(v)) return v
+  }
+  return null
+}
+
+export function worldNamed(name: string | null): World {
+  if (name === null) return sharedWorld()
+  const worlds = (globalRef.__modelLabFixtureWorlds ??= new Map())
+  let world = worlds.get(name)
+  if (!world) {
+    if (worlds.size >= MAX_WORLDS) worlds.delete(worlds.keys().next().value as string)
+    world = createWorld()
+    worlds.set(name, world)
+  }
+  return world
+}
+
+export type { World as FixtureWorld }
 
 /** FO-5: the error each run index preview state answers with; timeouts reach pages as `unavailable`. */
 const RUN_INDEX_FAILURE: Readonly<Record<RunIndexFixture, ModelLabErrorCode | null>> = {
@@ -309,10 +375,32 @@ const RUN_INDEX_FAILURE: Readonly<Record<RunIndexFixture, ModelLabErrorCode | nu
 const withJob = (summary: ThesisSummary, spec: ThesisSpec): ThesisSummary => ({ ...summary, job: JOB_OF_DOES[spec.sentence.does] ?? null })
 
 /** A thesis line as finance-backend sends it: snake_case keys (also in `unavailable`), numbers untouched. */
-const onTheWire = (summary: ThesisSummary): unknown => snakeizeKeys(summary)
+const onTheWire = (summary: ThesisSummary): unknown => {
+  // `snakeizeKeys` writes `excess_points_interval90`; the backend's name ends in `_90` (BE-38).
+  const wire = snakeizeKeys(summary) as Record<string, unknown> & { unavailable?: Record<string, string> }
+  const fix = (o: Record<string, unknown>) => {
+    if ('excess_points_interval90' in o) {
+      o.excess_points_interval_90 = o.excess_points_interval90
+      delete o.excess_points_interval90
+    }
+  }
+  fix(wire)
+  if (wire.unavailable) fix(wire.unavailable)
+  return wire
+}
 
 /** finance-backend `DOES_JOB`: the job a stored sentence's `does` derives; `fall-less` has none. */
 const JOB_OF_DOES: Readonly<Record<string, string>> = { outperform: 'beat', rise: 'rise', barrier: 'barrier' }
+
+/** The heavy account's theses: the sentence kinds their families cycle through, and their stocks (synthetic lists of real tickers). */
+const HEAVY_WHO = ['momentum', 'lowvol', 'value', 'quality', 'growth', 'liquid'] as const
+const HEAVY_ALONE: Readonly<Record<string, string>> = { 'Apple alone': 'AAPL', 'Tesla alone': 'TSLA', 'Small caps': 'IWM', 'Microsoft alone': 'MSFT', 'Nvidia swings': 'NVDA', 'Amazon move size': 'AMZN' }
+const HEAVY_POOL = [
+  'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'AVGO', 'TSLA', 'BRK.B', 'JPM', 'LLY', 'V', 'UNH', 'XOM', 'MA', 'JNJ', 'PG', 'HD', 'COST', 'ABBV',
+  'MRK', 'CVX', 'KO', 'PEP', 'ADBE', 'WMT', 'BAC', 'CRM', 'TMO', 'MCD', 'CSCO', 'ACN', 'ABT', 'LIN', 'DHR', 'NFLX', 'AMD', 'ORCL', 'TXN', 'WFC',
+  'PM', 'INTU', 'QCOM', 'CAT', 'IBM', 'AMGN', 'GE', 'NOW', 'SPGI', 'HON', 'UNP', 'BA', 'GS', 'LOW', 'ELV', 'PLD', 'RTX', 'SBUX', 'ISRG', 'BLK',
+  'MDT', 'DE', 'GILD', 'ADP', 'TJX', 'CMCSA', 'VZ', 'NKE',
+] as const
 
 /** FO-4: the run's job on the results and each variant, as finance-backend serves it (BE-2). */
 function withRunJob(results: TestResults, job: string | null): TestResults {
@@ -322,6 +410,23 @@ function withRunJob(results: TestResults, job: string | null): TestResults {
 
 function round1(x: number): number {
   return Math.round(x * 10) / 10
+}
+
+/**
+ * BE-38 on a line with no completed run of its own (a draft, or a `many` line drawn from its
+ * spec): every new field null with the backend's reason, so the fixture line has main's shape.
+ */
+function withLineDefaults(summary: ThesisSummary): ThesisSummary {
+  const why = summary.status === 'draft' ? 'no_completed_test' : 'not_read_in_list'
+  return { ...summary, excessPoints: null, excessPointsInterval90: null, models: null, horizons: null, unavailable: { ...summary.unavailable, excessPoints: why, excessPointsInterval90: why, models: why, horizons: why } }
+}
+
+/** BE-38 `models` / `horizons`: the distinct model words and label horizons a run's variants compared, in order. */
+function comparedOf(results: TestResults | undefined): Readonly<{ models: string[]; horizons: number[] }> | null {
+  if (!results || results.status !== 'completed' || results.variants.length === 0) return null
+  const models = [...new Set(results.variants.map((v) => String(v.values.model ?? '')).filter(Boolean))]
+  const horizons = [...new Set(results.variants.map((v) => Number(v.values.horizon)).filter((h) => Number.isInteger(h) && h > 0))]
+  return models.length && horizons.length ? { models, horizons } : null
 }
 
 export class FixtureSource implements ModelLabSource {
@@ -345,8 +450,8 @@ export class FixtureSource implements ModelLabSource {
   }
 
   private spec(id: string): ThesisSpec {
-    // The extra theses of the `many` account resolve too, so every row of that list opens.
-    const spec = this.world.specs.find((s) => specId(s.key) === id) ?? MANY_THESIS_SPECS.find((s) => specId(s.key) === id)
+    // The extra theses of the `many` and `board` accounts resolve too, so every row of those lists opens.
+    const spec = this.world.specs.find((s) => specId(s.key) === id) ?? [...MANY_THESIS_SPECS, ...BOARD_THESIS_SPECS].find((s) => specId(s.key) === id)
     if (!spec) throw new ModelLabError('not-found')
     return spec
   }
@@ -399,20 +504,32 @@ export class FixtureSource implements ModelLabSource {
     })
   }
 
+  /** This account's theses: `many` and `board` add theirs and leave out `quiet` (see `FixtureState.account`). */
+  private accountSpecs(): readonly ThesisSpec[] {
+    const account = this.state.account
+    if (account === 'empty') return []
+    if (account === 'full') return this.world.specs
+    const own = this.world.specs.filter((s) => s.key !== 'quiet')
+    return [...own, ...(account === 'many' ? MANY_THESIS_SPECS : BOARD_THESIS_SPECS)]
+  }
+
   /** The run index rows of this account's theses, in the platform's shape, from the same tests the thesis pages show. */
   private accountRunRows(): RawRunItem[] {
-    if (this.state.account === 'empty') return []
-    const specs = this.state.account === 'many' ? [...this.world.specs, ...MANY_THESIS_SPECS] : this.world.specs
     const rows: RawRunItem[] = []
-    for (const spec of specs) {
+    // A run is kept when its model is listed (Models, the home's kept models) or kept here since:
+    // the home and Runs read one set of keeps, so the ✓ agrees on both.
+    const keptModels = new Set(ownModels().map((m) => m.testId))
+    for (const spec of this.accountSpecs()) {
       const thesisId = specId(spec.key)
-      const keptTests = new Set((this.world.keeps.get(thesisId) ?? []).map((k) => k.testId))
+      const keptTests = new Set([...(this.world.keeps.get(thesisId) ?? []).map((k) => k.testId), ...[...keptModels].filter((id) => (this.world.tests.get(thesisId) ?? []).some((t) => t.id === id))])
       for (const test of this.world.tests.get(thesisId) ?? []) {
         const only = test.variants === 1 ? this.world.results.get(test.id)?.variants[0] : undefined
         const net = only?.netReturn ?? null
         const bench = net !== null && only?.excessPoints != null ? net - only.excessPoints : null
         const settled = test.status === 'completed' || test.status === 'expired'
         const reason = test.variants !== 1 ? 'test_is_a_set' : !settled ? 'not_completed' : null
+        const excess = reason === null && only?.excessPoints != null ? only.excessPoints : null
+        const compared = comparedOf(this.world.results.get(test.id))
         // A missing number always says why; the fixture's bundles carry no worst fall in the durable record.
         const missing = (value: number | null) => (value === null ? reason ?? 'durable_record_missing' : null)
         const unavailable = Object.fromEntries(
@@ -434,10 +551,21 @@ export class FixtureSource implements ModelLabSource {
           variants: test.variants,
           kept: keptTests.has(test.id),
           cost: test.cost,
-          numbers: { return_after_costs: net, benchmark_return: bench, worst_fall: null, unavailable },
+          // BE-38: points ahead (the results' excess points) and what the run compared. The index never has the range.
+          numbers: {
+            return_after_costs: net,
+            benchmark_return: bench,
+            worst_fall: null,
+            excess_points: excess,
+            excess_points_interval_90: null,
+            unavailable: { ...unavailable, ...(excess === null ? { excess_points: reason ?? 'durable_record_missing' } : {}), excess_points_interval_90: excess === null ? reason ?? 'durable_record_missing' : 'not_in_durable_record' },
+          },
+          models: compared ? compared.models : null,
+          horizons: compared ? compared.horizons : null,
           unavailable: {
             ...(test.status === 'running' ? { finished_at: 'not_finished' } : test.status === 'expired' ? { finished_at: 'job_purged' } : {}),
             ...(spec.assets.length === 0 ? { universe: 'no_assets' } : {}),
+            ...(compared ? {} : { models: 'not_recorded', horizons: 'not_recorded' }),
           },
         })
       }
@@ -447,10 +575,60 @@ export class FixtureSource implements ModelLabSource {
 
   async listTheses(): Promise<readonly ThesisSummary[]> {
     if (this.state.account === 'empty') return []
-    const specs = this.state.account === 'many' ? [...this.world.specs, ...MANY_THESIS_SPECS] : this.world.specs
-    const lines = specs.map((s) => this.withLatestRun(withJob(summaryOf(s, this.sharedAt(specId(s.key))), s)))
+    // The scale account lists the theses its run index holds, so Runs reads their names, families and stocks.
+    if (this.state.scale === 'heavy') return parseTheses({ theses: this.heavyTheses().map(onTheWire) })
+    const lines = this.accountSpecs().map((s) => this.withLatestRun(withLineDefaults(withJob(summaryOf(s, this.sharedAt(specId(s.key))), s))))
     // As the platform sends them (snake_case, percent), through the reader the backend source uses.
     return parseTheses({ theses: lines.map(onTheWire) })
+  }
+
+  /**
+   * The heavy account's theses as list lines (FO-1 scale world): each named as its runs are, its
+   * family from a sentence kind, its stocks as many as its runs' universe counts, and its line
+   * numbers from its newest finished run, as the backend copies them (a set: none, with why).
+   */
+  private heavyTheses(): ThesisSummary[] {
+    const rows = heavyRunRows(this.now())
+    return HEAVY_THESES.map((h, i) => {
+      const id = heavyThesisId(h.title)
+      const spec: ThesisSpec = {
+        key: `heavy-${i}`,
+        statement: h.title,
+        assets: h.universe.kind === 'one' ? [HEAVY_ALONE[h.title] ?? 'SPY'] : HEAVY_POOL.slice(i % 7, (i % 7) + h.universe.count),
+        sentence: { who: HEAVY_WHO[i % HEAVY_WHO.length], universe: 'picks', does: h.job === 'rise' ? 'rise' : h.job === 'barrier' ? 'barrier' : 'outperform', benchmark: 'market', condition: 'any', horizons: [10], gains: [5], losses: [3] },
+        status: 'tested', seed: 300 + i, ex: 0, checks: ['ok', 'ok', 'ok', 'ok', 'ok'], robust: 9, turnover: 18, fading: false, testedDaysAgo: 0,
+      }
+      // The run index's job for each thesis, as the runs carry it (the design data's `size` included).
+      const base: ThesisSummary = { ...withLineDefaults(summaryOf(spec, null)), id, job: h.job }
+      const latest = rows.find((r) => r.thesis_id === id && r.status === 'completed')
+      if (!latest) return base
+      const n = latest.numbers as Readonly<Record<string, unknown>> & { unavailable: Readonly<Record<string, string>> }
+      const num = (key: string) => (typeof n[key] === 'number' ? (n[key] as number) : null)
+      const why = (key: string) => n.unavailable[key] ?? 'not_recorded'
+      const excess = num('excess_points')
+      const net = num('return_after_costs')
+      const bench = num('benchmark_return')
+      const unavailable: Record<string, string> = { ...base.unavailable, sparkline: 'not_read_in_list', excessPointsInterval90: excess === null ? why('excess_points') : 'not_in_durable_record' }
+      for (const key of ['returnAfterCosts', 'benchmarkReturn', 'excessPoints', 'models', 'horizons']) delete unavailable[key]
+      if (net === null) unavailable.returnAfterCosts = why('return_after_costs')
+      if (bench === null) unavailable.benchmarkReturn = why('benchmark_return')
+      if (excess === null) unavailable.excessPoints = why('excess_points')
+      const set = (latest.variants as number) !== 1
+      if (set) Object.assign(unavailable, { models: 'test_is_a_set', horizons: 'test_is_a_set' })
+      return {
+        ...base,
+        testId: latest.test_id,
+        testedAt: latest.at,
+        returnAfterCosts: net,
+        benchmarkReturn: bench,
+        sparkline: null,
+        excessPoints: excess,
+        excessPointsInterval90: null,
+        models: set ? null : ((latest.models as string[] | null) ?? null),
+        horizons: set ? null : ((latest.horizons as number[] | null) ?? null),
+        unavailable,
+      }
+    })
   }
 
   /**
@@ -463,13 +641,30 @@ export class FixtureSource implements ModelLabSource {
     if (!latest) return summary
     const v = this.world.results.get(latest.id)?.variants
     // finance-backend `summary_unavailable('test_is_a_set', test_id)`: every number says why.
-    if (!v || v.length !== 1) return { ...summary, testId: latest.id, returnAfterCosts: null, benchmarkReturn: null, sparkline: null, unavailable: { ...summary.unavailable, returnAfterCosts: 'test_is_a_set', benchmarkReturn: 'test_is_a_set', sparkline: 'test_is_a_set' } }
+    if (!v || v.length !== 1) {
+      const set = 'test_is_a_set'
+      return { ...summary, testId: latest.id, returnAfterCosts: null, benchmarkReturn: null, sparkline: null, excessPoints: null, excessPointsInterval90: null, models: null, horizons: null, unavailable: { ...summary.unavailable, returnAfterCosts: set, benchmarkReturn: set, sparkline: set, excessPoints: set, excessPointsInterval90: set, models: set, horizons: set } }
+    }
     const [only] = v
+    // BE-38 on the line: the variant's excess points; its 90% range from Pro up (ENG-352), as the results' intervals.
+    const excess = only.excessPoints
+    const range = only.intervals?.excessPoints.interval90 ?? null
+    const rangeWhy = excess === null ? 'not_recorded' : this.state.plan === 'free' ? 'internal_plan_required' : range ? null : only.intervals?.excessPoints.intervalUnavailable ?? 'too_few_trading_days'
+    const lineFields = {
+      excessPoints: excess,
+      excessPointsInterval90: rangeWhy ? null : range,
+      models: only.values.model ? [String(only.values.model)] : null,
+      horizons: only.values.horizon ? [Number(only.values.horizon)] : null,
+    }
     // Percent, as the results serve `net_return` and the backend copies it to the line, unscaled.
     const net = only.netReturn
     const bench = net !== null && only.excessPoints !== null ? net - only.excessPoints : null
     const unavailable = { ...summary.unavailable }
-    for (const key of ['returnAfterCosts', 'benchmarkReturn', 'sparkline']) delete unavailable[key]
+    for (const key of ['returnAfterCosts', 'benchmarkReturn', 'sparkline', 'excessPoints', 'excessPointsInterval90', 'models', 'horizons']) delete unavailable[key]
+    if (excess === null) unavailable.excessPoints = 'not_recorded'
+    if (rangeWhy) unavailable.excessPointsInterval90 = rangeWhy
+    if (!lineFields.models) unavailable.models = 'not_recorded'
+    if (!lineFields.horizons) unavailable.horizons = 'not_recorded'
     if (net === null) unavailable.returnAfterCosts = 'not_recorded'
     if (bench === null) unavailable.benchmarkReturn = 'not_recorded'
     if (!only.series) unavailable.sparkline = 'not_recorded'
@@ -479,6 +674,7 @@ export class FixtureSource implements ModelLabSource {
       returnAfterCosts: net,
       benchmarkReturn: bench,
       sparkline: only.series ? { thesis: downsample(only.series), benchmark: downsample(BENCH) } : null,
+      ...lineFields,
       unavailable,
     }
   }
