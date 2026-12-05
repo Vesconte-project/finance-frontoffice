@@ -126,7 +126,7 @@ test('runs group by thesis in served order; rows read the served words and reaso
 
 const thesis = (id: string, job: string | null, over: Partial<ThesisSummary> = {}): ThesisSummary => ({
   id, statement: id, sentence: { who: 'momentum', universe: 'picks', does: 'outperform', benchmark: 'market', condition: 'any', horizons: [10], gains: [5], losses: [3] },
-  assets: ['AAPL', 'MSFT'], status: 'tested', checksHolding: 0, checksTotal: 0, testedAt: '2026-12-01T00:00:00Z', returnAfterCosts: 0.1, benchmarkReturn: 0.05, sparkline: null, sharedAt: null, job, ...over,
+  assets: ['AAPL', 'MSFT'], status: 'tested', checksHolding: 0, checksTotal: 0, testedAt: '2026-12-01T00:00:00Z', returnAfterCosts: 10, benchmarkReturn: 5, sparkline: null, sharedAt: null, job, ...over,
 })
 const model = (id: string, thesisId: string, keptAt: string, job?: string | null): ModelSummary => ({ id, thesisId, testId: id, variantId: 'v001', statement: id, mine: true, standing: true, kept: { keepIndex: 1, keptBy: 'me', keptAt }, ...(job === undefined ? {} : { job }) })
 
@@ -186,6 +186,25 @@ test('fixture theses carry the job their sentence derives, as the platform serve
   assert.ok([...jobs.values()].includes(null)) // fall-less has no job
   const one = theses.find((t) => t.job === 'beat')!
   assert.equal((await source().getThesis(one.id)).summary.job, 'beat')
+})
+
+test('fixture thesis lines are in percent and agree with the run index for the same run (thesis row = Recent runs)', async () => {
+  const theses = await source().listTheses()
+  let compared = 0
+  for (const job of ['beat', 'rise', 'barrier']) {
+    const page = await source().listRuns({ job, limit: 100 })
+    for (const t of theses.filter((x) => x.job === job && x.testId && x.returnAfterCosts !== null)) {
+      const run = page.items.find((i) => i.testId === t.testId)
+      if (!run) continue
+      assert.equal(percent(t.returnAfterCosts!), percent(run.numbers.returnAfterCosts!), t.statement)
+      if (run.numbers.benchmarkReturn !== null && t.benchmarkReturn !== null) assert.equal(percent(t.benchmarkReturn), percent(run.numbers.benchmarkReturn), t.statement)
+      compared++
+    }
+  }
+  // Not an empty proof: the fixture world has a single completed run on both lists.
+  assert.ok(compared >= 1, `compared ${compared}`)
+  // Percent, not a fraction: a whole-year thesis line is several points, not a few hundredths.
+  assert.ok(theses.some((t) => t.returnAfterCosts !== null && Math.abs(t.returnAfterCosts) > 1))
 })
 
 test('the run index preview states fail as a platform would: 404 before install, upstream, timeout, signed out', async () => {

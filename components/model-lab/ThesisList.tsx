@@ -13,8 +13,8 @@ import { MISSING_REASON } from '@/lib/missing-value'
 import { stateCopy } from '@/lib/state-copy'
 import { cn } from '@/lib/utils'
 import Sparkline from './Sparkline'
-import { pct } from './ui'
 import { labHref } from '@/lib/model-lab/ia'
+import { percent } from '@/lib/model-lab/runs-view'
 
 type Sort = 'newest' | 'return'
 const SORTS: readonly Sort[] = ['newest', 'return']
@@ -38,9 +38,9 @@ function sortTheses(list: readonly ThesisSummary[], sort: Sort): ThesisSummary[]
   return copy.sort((a, b) => (b.returnAfterCosts ?? -Infinity) - (a.returnAfterCosts ?? -Infinity))
 }
 
-/** A signed return in the gain or loss ink, with its sign. */
+/** A served percent (the thesis line's unit, `theses.ts`) in the gain or loss ink, with its sign. */
 function Return({ value }: { value: number }) {
-  return <span className={cn('font-mono tabular-nums', value > 0 ? 'text-[var(--up-ink,var(--up))]' : value < 0 ? 'text-[var(--down)]' : 'text-content-primary')}>{pct(value)}</span>
+  return <span className={cn('font-mono tabular-nums', value > 0 ? 'text-[var(--up-ink,var(--up))]' : value < 0 ? 'text-[var(--down)]' : 'text-content-primary')}>{percent(value)}</span>
 }
 
 /** One thesis: what it says and on which stocks, its path and its return after costs. Checks are not built: no count. */
@@ -92,7 +92,7 @@ export function ThesisRow({ thesis: t, href, example = false, className }: { the
                 <span className="block text-[15px] leading-tight" data-return=""><Return value={t.returnAfterCosts} /></span>
                 <span className="block text-caption text-content-muted">
                   vs{' '}
-                  {t.benchmarkReturn !== null ? <span className="font-mono tabular-nums">{pct(t.benchmarkReturn)}</span> : <MissingValue variant="label" reason={MISSING_REASON.notCalculated} subject="Benchmark" />}
+                  {t.benchmarkReturn !== null ? <span className="font-mono tabular-nums">{percent(t.benchmarkReturn)}</span> : <MissingValue variant="label" reason={MISSING_REASON.notCalculated} subject="Benchmark" />}
                 </span>
               </>
             ) : (
@@ -164,7 +164,7 @@ function ReturnsStrip({ theses, active }: { theses: readonly ThesisSummary[]; ac
   const values = [...drawn.map((t) => t.returnAfterCosts as number), ...marks, 0]
   const lo = Math.min(...values)
   const hi = Math.max(...values)
-  const pad = (hi - lo || 0.01) * 0.06
+  const pad = (hi - lo || 1) * 0.06
   const min = lo - pad
   const span = hi + pad - min
   const at = (v: number) => ((v - min) / span) * 100
@@ -178,7 +178,7 @@ function ReturnsStrip({ theses, active }: { theses: readonly ThesisSummary[]; ac
     placed.push({ x, row })
     rows.push(row)
   }
-  const label = `After costs: ${drawn.map((t) => pct(t.returnAfterCosts as number)).join(', ')}${marks.length ? `; benchmark ${marks.map((m) => pct(m)).join(', ')}` : ''}`
+  const label = `After costs: ${drawn.map((t) => percent(t.returnAfterCosts as number)).join(', ')}${marks.length ? `; benchmark ${marks.map((m) => percent(m)).join(', ')}` : ''}`
   return (
     <div className="min-w-0">
       <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-caption text-content-muted">
@@ -195,8 +195,8 @@ function ReturnsStrip({ theses, active }: { theses: readonly ThesisSummary[]; ac
           <i key={drawn[i].id} data-thesis-dot={drawn[i].id} className={cn('absolute block h-[9px] w-[9px] -translate-x-1/2 rounded-full ring-2 forced-colors:bg-[CanvasText]', active === drawn[i].id ? 'z-10 scale-150 bg-[var(--accent)] ring-[var(--surface)]' : 'bg-[var(--text)] ring-[var(--surface)]')} style={{ left: `${p.x}%`, bottom: `${23 + p.row * 11}px` }} />
         ))}
         <span aria-hidden="true" className="absolute bottom-0 -translate-x-1/2 font-mono text-xs text-content-muted" style={{ left: `${at(0)}%` }}>0%</span>
-        {lo < 0 && at(0) > 18 ? <span aria-hidden="true" className="absolute bottom-0 left-0 font-mono text-xs text-content-muted">{pct(lo)}</span> : null}
-        {hi > 0 && at(0) < 82 ? <span aria-hidden="true" className="absolute right-0 bottom-0 font-mono text-xs text-content-muted">{pct(hi)}</span> : null}
+        {lo < 0 && at(0) > 18 ? <span aria-hidden="true" className="absolute bottom-0 left-0 font-mono text-xs text-content-muted">{percent(lo)}</span> : null}
+        {hi > 0 && at(0) < 82 ? <span aria-hidden="true" className="absolute right-0 bottom-0 font-mono text-xs text-content-muted">{percent(hi)}</span> : null}
       </div>
       <p aria-hidden="true" className="mt-1.5 flex items-center gap-4 text-caption text-content-muted">
         <span className="inline-flex items-center gap-1.5"><i className="block h-[9px] w-[9px] rounded-full bg-[var(--text)]" />Thesis</span>

@@ -65,6 +65,8 @@ import { formatDay } from '../../format-date'
 import { thesisDetailVariant, thesisEvidenceVariant, type ThesisDetailScenario } from './thesis-detail'
 import { parseCapabilities, type Capabilities } from '../capabilities'
 import { parseRunIndex, type RunIndexPage } from '../run-index'
+import { parseTheses, parseThesisSummary } from '../theses'
+import { snakeizeKeys } from '../case'
 import type { RunsQuery, UniverseRule } from '../read-models'
 import type { UniverseResolution } from '../universes'
 import { NEEDS_DATA_REASON, fixtureCapabilities, type CapabilitiesFixture, type UniversesFixture } from './capabilities'
@@ -305,6 +307,9 @@ const RUN_INDEX_FAILURE: Readonly<Record<RunIndexFixture, ModelLabErrorCode | nu
 /** FO-5: a thesis as the platform serves it since BE-2, with the job its sentence derives. */
 const withJob = (summary: ThesisSummary, spec: ThesisSpec): ThesisSummary => ({ ...summary, job: JOB_OF_DOES[spec.sentence.does] ?? null })
 
+/** A thesis line as finance-backend sends it: snake_case keys (also in `unavailable`), numbers untouched. */
+const onTheWire = (summary: ThesisSummary): unknown => snakeizeKeys(summary)
+
 /** finance-backend `DOES_JOB`: the job a stored sentence's `does` derives; `fall-less` has none. */
 const JOB_OF_DOES: Readonly<Record<string, string>> = { outperform: 'beat', rise: 'rise', barrier: 'barrier' }
 
@@ -442,7 +447,9 @@ export class FixtureSource implements ModelLabSource {
   async listTheses(): Promise<readonly ThesisSummary[]> {
     if (this.state.account === 'empty') return []
     const specs = this.state.account === 'many' ? [...this.world.specs, ...MANY_THESIS_SPECS] : this.world.specs
-    return specs.map((s) => this.withLatestRun(withJob(summaryOf(s, this.sharedAt(specId(s.key))), s)))
+    const lines = specs.map((s) => this.withLatestRun(withJob(summaryOf(s, this.sharedAt(specId(s.key))), s)))
+    // As the platform sends them (snake_case, percent), through the reader the backend source uses.
+    return parseTheses({ theses: lines.map(onTheWire) })
   }
 
   /**
@@ -454,15 +461,24 @@ export class FixtureSource implements ModelLabSource {
     const latest = (this.world.tests.get(summary.id) ?? []).find((t) => t.status === 'completed')
     if (!latest) return summary
     const v = this.world.results.get(latest.id)?.variants
-    if (!v || v.length !== 1) return { ...summary, returnAfterCosts: null, benchmarkReturn: null, sparkline: null, unavailable: { ...summary.unavailable, returnAfterCosts: 'test_is_a_set' } }
+    // finance-backend `summary_unavailable('test_is_a_set', test_id)`: every number says why.
+    if (!v || v.length !== 1) return { ...summary, testId: latest.id, returnAfterCosts: null, benchmarkReturn: null, sparkline: null, unavailable: { ...summary.unavailable, returnAfterCosts: 'test_is_a_set', benchmarkReturn: 'test_is_a_set', sparkline: 'test_is_a_set' } }
     const [only] = v
+    // Percent, as the results serve `net_return` and the backend copies it to the line, unscaled.
     const net = only.netReturn
     const bench = net !== null && only.excessPoints !== null ? net - only.excessPoints : null
+    const unavailable = { ...summary.unavailable }
+    for (const key of ['returnAfterCosts', 'benchmarkReturn', 'sparkline']) delete unavailable[key]
+    if (net === null) unavailable.returnAfterCosts = 'not_recorded'
+    if (bench === null) unavailable.benchmarkReturn = 'not_recorded'
+    if (!only.series) unavailable.sparkline = 'not_recorded'
     return {
       ...summary,
-      returnAfterCosts: net === null ? null : net / 100,
-      benchmarkReturn: bench === null ? null : bench / 100,
+      testId: latest.id,
+      returnAfterCosts: net,
+      benchmarkReturn: bench,
       sparkline: only.series ? { thesis: downsample(only.series), benchmark: downsample(BENCH) } : null,
+      unavailable,
     }
   }
 
@@ -662,7 +678,7 @@ export class FixtureSource implements ModelLabSource {
     this.requireAdmin()
     const spec = this.spec(thesisId)
     if (!this.world.shared.has(thesisId)) this.world.shared.set(thesisId, new Date(this.now()).toISOString())
-    return summaryOf(spec, this.sharedAt(thesisId))
+    return parseThesisSummary(onTheWire(summaryOf(spec, this.sharedAt(thesisId))))
   }
 
   async settings(): Promise<SettingsCatalogue | null> {
@@ -991,10 +1007,9 @@ export class FixtureSource implements ModelLabSource {
       if (!at) return []
       const s = summaryOf(spec, at)
       const model = own.find((m) => m.thesisId === s.id && m.standing)?.id ?? null
-      const pct = (x: number | null) => (x === null ? null : x * 100)
       return [{
         thesisId: s.id, statement: s.statement, sharedBy: 'user_fixture_viewer', mine: true, sharedAt: at, modelId: model,
-        returnAfterCosts: model ? pct(s.returnAfterCosts) : null, benchmarkReturn: model ? pct(s.benchmarkReturn) : null,
+        returnAfterCosts: model ? s.returnAfterCosts : null, benchmarkReturn: model ? s.benchmarkReturn : null,
         unavailable: model ? {} : { modelId: 'nothing_kept', returnAfterCosts: 'nothing_kept', benchmarkReturn: 'nothing_kept' },
       }]
     })

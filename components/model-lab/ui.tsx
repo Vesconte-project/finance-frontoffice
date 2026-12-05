@@ -93,7 +93,11 @@ export function PastDataNote({ className }: { className?: string }) {
 
 const MINUS = '\u2212'
 
-/** A signed percentage from a fraction, `+12.3%` or `−4.2%`, with the true minus sign. */
+/**
+ * A signed percentage from a FRACTION (0.123 → `+12.3%`), with the true minus sign. Never for a
+ * value the platform serves in percent (thesis lines, run index, evidence, shared theses): those
+ * print with `percent` (`lib/model-lab/runs-view.ts`).
+ */
 export const pct = (x: number, digits = 1) => {
   const text = (Math.abs(x) * 100).toFixed(digits)
   return `${x < 0 && Number(text) !== 0 ? MINUS : '+'}${text}%`
