@@ -1,6 +1,5 @@
 import Link from 'next/link'
 import DepthSwitch from '@/components/model-lab/DepthSwitch'
-import SetResults from '@/components/model-lab/SetResults'
 import StatePrompt from '@/components/ui/StatePrompt'
 import MissingValue from '@/components/ui/MissingValue'
 import { buttonClass } from '@/components/ui/Button'
@@ -8,24 +7,33 @@ import BlockFrame from '../../frame/BlockFrame'
 import FamilyMark from '../../frame/FamilyMark'
 import LabTabs from '../../frame/LabTabs'
 import PageFrame from '../../frame/PageFrame'
-import { PastDataNote, Tag, signed } from '../../ui'
+import { Tag, signed } from '../../ui'
 import { Term } from '../../Glossary'
 import KeepVariant from '../KeepVariant'
-import SetView from '../SetView'
-import { CheckKey, CheckRows, FamilyCheckRows } from '../Checks'
+import { CheckRows, FamilyCheckRows } from '../Checks'
 import { TimingSummary } from '../breakit'
 import { GenericTableView, GuardWarning, runParts } from '../RunBlocks'
 import { BenchmarkRows, EpisodeTable, RegimeRows, SeedRows } from './ContextBlocks'
+import RunRail from '../../results/RunRail'
+import RunPanel, { TickerChips, type PanelRow } from '../../results/RunPanel'
+import { ChecksCard, CostsCard, HeadlineBarsView, ReturnChart, WorstFallCard } from '../../results/OverviewBlocks'
+import { BaseRateLine, CheckList, StressView } from '../../results/ChecksBlocks'
+import { EveryVariant, KeptCard, PickLuck, SettingDots, SettingGridView } from '../../results/SetBlocks'
+import { GlyphKey, KeptRing } from '../../results/marks'
+import { BeingBuiltCell } from '@/components/ui/BeingBuilt'
+import type { RunIndexItem } from '@/lib/model-lab/run-index'
+import { costBar, headlineBars, holdUpLines, luckLines, settingGrid, settingText, stressBars, tally, worstFall } from '@/lib/model-lab/results-view'
+import { optionText, UNIVERSE_OPTIONS } from '@/lib/model-lab/thesis-sentence'
 import type { Loaded } from '@/lib/model-lab/context'
 import type { Capabilities } from '@/lib/model-lab/capabilities'
 import type { TestResults, ThesisDetail, ThesisEvidence, Variant, VariantDetail, Viewer } from '@/lib/model-lab/contract'
 import type { Depth } from '@/lib/model-lab/params'
-import { RUN, labHref } from '@/lib/model-lab/ia'
+import { labHref } from '@/lib/model-lab/ia'
 import { LOCKED_STRUCTURE } from '@/lib/model-lab/frame'
 import { guardCount, guardsHold } from '@/lib/model-lab/guards'
-import { basisLabel, keptVariantId, reasonText, reasonWord } from '@/lib/model-lab/results'
+import { keptVariantId, reasonText, reasonWord } from '@/lib/model-lab/results'
 import { jobEntry, jobMeasure, reportBlocks, reportHref, reportTabs, TAB_LABEL, type ReportTab, type ResolvedBlock } from '@/lib/model-lab/run-report'
-import { formatDayRange } from '@/lib/format-date'
+import { formatDayRange, formatMonth } from '@/lib/format-date'
 import { cn } from '@/lib/utils'
 
 /*
@@ -63,6 +71,8 @@ type Props = Readonly<{
   block: string | null
   title: string
   ledger: Readonly<{ at: number; of: number }> | null
+  /** The thesis's runs of this job, from one read of the run index; null when it is not served. */
+  runs: readonly RunIndexItem[] | null
 }>
 
 export default function RunReport(props: Props) {
@@ -71,7 +81,7 @@ export default function RunReport(props: Props) {
   const keptId = keptVariantId(r)
   const variantParam = chosen === 'asked' ? v.id : null
   const href = (t: ReportTab, b: string | null = null) => reportHref(r.id, { tab: t, variant: variantParam, block: b })
-  const common = { results: r, variant: v, detail, evidence, ledger: props.ledger, holdOut: props.holdOut ? { kept: keptId === v.id } : null, namedLimitHref: `${href('checks')}#what-was-tested`, checksHref: href('checks') }
+  const common = { results: r, variant: v, detail, evidence, ledger: props.ledger, holdOut: props.holdOut ? { kept: keptId === v.id } : null, namedLimitHref: `${href('details')}#what-was-tested`, checksHref: href('checks') }
   // The lead reads at the chosen depth; a block opened in full shows its deeper parts too.
   const { parts: P, noPositions } = runParts({ ...common, depth })
   const { parts: D } = runParts({ ...common, depth: depth === 'guided' ? 'advanced' : depth })
@@ -87,8 +97,8 @@ export default function RunReport(props: Props) {
   const families = d?.checkFamilies ?? null
   const own = evidence && evidence.testId === r.id ? evidence : null
 
-  const tabs = reportTabs(isSet).map((t) => ({ key: t, label: t === 'variants' ? `${TAB_LABEL.variants} · ${r.variants.length}` : TAB_LABEL[t], href: href(t) }))
-  const opened = tab === 'overview' && block ? groups.overview.find((b) => b.id === block) ?? null : null
+  const tabs = reportTabs().map((t) => ({ key: t, label: TAB_LABEL[t], href: href(t) }))
+  const opened = tab === 'details' && block ? [...groups.overview, ...groups.checks].find((b) => b.id === block) ?? null : null
 
   /* ---------- each block's full content and its short reading ---------- */
 
@@ -180,46 +190,92 @@ export default function RunReport(props: Props) {
     </div>
   )
 
-  /* ---------- the tabs ---------- */
+  /* ---------- the board's parts ---------- */
 
-  const lead = groups.lead.find((b) => b.id === 'outcome.headline')!
-  const equity = groups.lead.find((b) => b.id === 'outcome.equity')!
+  const isSingle = !isSet
+  const plan = viewer.plan
+  const internal = plan === 'internal'
+  const benchName = benchmark ?? 'Benchmark'
+  const indexRow = props.runs?.find((i) => i.testId === r.id) ?? null
+  const stress = d?.stress ?? null
+  const bars = headlineBars(v, d, isSingle ? indexRow?.numbers.benchmarkReturn : null)
+  const fall = worstFall(d) ?? (isSingle && indexRow?.numbers.worstFall != null ? -Math.abs(indexRow.numbers.worstFall) : null)
+  const fallMissing = fall === null ? { word: reasonWord(detailMissing ?? 'not_recorded'), detail: reasonText(detailMissing ?? 'not_recorded') } : null
+  const cost = costBar(stress)
+  const costMissing = cost ? null : { word: reasonWord(stress?.breakEven.reason ?? detailMissing ?? 'not_recorded'), detail: reasonText(stress?.breakEven.reason ?? detailMissing ?? 'not_recorded') }
+  const holdUp = holdUpLines(families, stress)
+  const holdTally = tally(holdUp)
+  const familiesBlock = groups.checks.find((b) => b.id === 'honesty.check_families') ?? null
+  const chanceBlock = groups.checks.find((b) => b.id === 'honesty.chance_line') ?? null
+  const holdOutBlock = groups.checks.find((b) => b.id === 'honesty.hold_out') ?? null
+  const luckLocked = !internal
+  const luck = internal ? luckLines(families, r, stress) : null
   const value = v[measure.key]
   const headline = value === null ? null : measure.unit === 'pts' ? `${signed(value)} pts` : measure.unit === 'pct' ? `${signed(value)}%` : `${Math.round(value * 100)}%`
-  const period = (() => {
-    const dates = d?.dates ?? v.dates ?? r.dates ?? []
-    return dates.length ? formatDayRange(dates[0], dates[dates.length - 1]) : null
-  })()
+  const dates = d?.dates ?? v.dates ?? r.dates ?? []
+  const period = dates.length ? formatDayRange(dates[0], dates[dates.length - 1]) : null
+  const runSeries = d?.series?.netEquity ?? v.series
+  const benchSeries = d?.series?.benchmarkEquity ?? v.benchmarkSeries ?? r.benchmarkSeries
+  const n = r.variants.length
+  const failed = r.failedVariants?.length ?? 0
+  const short = (id: string) => id.replace(/^v0*/, 'v')
 
-  const overview = opened ? (
-    <div className="space-y-4">
-      <Link href={href('overview')} className="inline-flex min-h-6 items-center text-label-sm text-[var(--color-accent)] underline underline-offset-2" data-back-to-overview="">Back to overview</Link>
-      {frame(opened, full(opened), { level: 2 })}
-    </div>
-  ) : (
-    <div className="space-y-5">
-      {noPositions ? null : frame({ ...lead, title: measure.title }, (
-        <div className="grid gap-6 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-end">
-          <div className="space-y-2">
-            <p className={cn('font-mono text-[3rem] leading-none tabular-nums', measure.unit !== 'share' && value !== null && value < 0 ? 'text-[var(--down)]' : measure.unit !== 'share' && value !== null && value > 0 ? 'text-[var(--up)]' : 'text-content-primary')} data-job-measure={measure.key}>
-              {headline ?? <MissingValue variant="label" reason={reasonWord(v.unavailable[measure.key])} detail={reasonText(v.unavailable[measure.key])} subject={measure.label} />}
-            </p>
-            <p className="text-caption text-content-muted"><Term term={measure.key === 'excessPoints' ? 'Points ahead' : measure.key === 'hitRate' ? 'Gaining days' : 'Return after costs'}>{measure.label}</Term>{period ? <span className="font-mono"> · {period}</span> : null}</p>
-          </div>
-          {P.headline}
+  /* ---------- the tabs ---------- */
+
+  const overview = (
+    <div className="space-y-4" data-report-overview="">
+      {noPositions ? null : (
+        <div data-result-block="outcome.headline" className="min-w-0" {...{ 'data-block-state': lead_state(groups) }}>
+          <section aria-label={measure.title} className="rounded-md border border-[var(--line)] bg-[var(--surface)] px-6 py-5" data-board-element="run.headline">
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <h2 className="text-card-title text-content-primary">{measure.title}</h2>
+              {entry ? <span className="text-caption text-content-secondary">{entry.question}</span> : null}
+            </div>
+            <div className="mt-3 grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:items-center">
+              <div className="space-y-2">
+                <p className={cn('font-mono text-[3.25rem] leading-none tabular-nums', measure.unit !== 'share' && value !== null && value < 0 ? 'text-[var(--down)]' : measure.unit !== 'share' && value !== null && value > 0 ? 'text-[var(--up)]' : 'text-content-primary')} data-job-measure={measure.key}>
+                  {headline ?? <MissingValue variant="label" reason={reasonWord(v.unavailable[measure.key])} detail={reasonText(v.unavailable[measure.key])} subject={measure.label} />}
+                </p>
+                <p className="text-caption text-content-secondary"><Term term={measure.key === 'excessPoints' ? 'Points ahead' : measure.key === 'hitRate' ? 'Gaining days' : 'Return after costs'}>After costs</Term>{period ? <span className="font-mono"> · {period}</span> : null}</p>
+              </div>
+              <HeadlineBarsView bars={bars} benchmark={benchName} family={family} />
+            </div>
+          </section>
         </div>
-      ), { level: 2, aside: entry ? <span className="text-caption text-content-muted">{entry.question}</span> : null })}
-      {noPositions ? null : frame(equity, <div className="space-y-4">{P.timeline}{P.sample}</div>, { level: 2 })}
+      )}
+      {noPositions ? null : <div data-result-block="outcome.equity" className="min-w-0"><ReturnChart dates={dates} run={runSeries} benchmark={benchSeries} benchmarkName={benchName} family={family} /></div>}
       {P.detailProblem}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-report-cards="">
-        {groups.overview.map((b) => frame(b, reading(b) ?? (b.served ? <GenericTableView block={b.served} /> : <MissingValue variant="label" reason={reasonWord('not_drawn')} detail={reasonText('not_drawn')} subject={b.title} />), {
-          aside: b.state === 'ok' && (full(b) !== null) ? <Link href={href('overview', b.id)} aria-label={`Open ${b.title}`} className="inline-flex min-h-6 items-center text-label-sm text-content-primary underline underline-offset-2">Open</Link> : null,
-        }))}
-        <div data-result-block="checks-summary" className="min-w-0">
-          <BlockFrame title="Checks" level={3} className="h-full" aside={<Link href={href('checks')} aria-label="Open the checks" className="inline-flex min-h-6 items-center text-label-sm text-content-primary underline underline-offset-2">Open</Link>}>
-            {P.checkStrip}
-          </BlockFrame>
-        </div>
+      <div className="grid gap-4 md:grid-cols-3" data-report-cards="">
+        <div data-result-block="outcome.drawdowns" className="min-w-0"><WorstFallCard fall={fall} missing={fallMissing} benchmark={benchName} family={family} href={href('falls')} /></div>
+        <div data-result-block="tradability.costs" className="min-w-0"><CostsCard bar={cost} missing={costMissing} href={href('costs')} /></div>
+        <div data-result-block="checks-summary" className="min-w-0"><ChecksCard lines={families ? holdUp : null} locked={familiesBlock?.state === 'locked'} luck={luck} luckLocked={luckLocked} href={href('checks')} /></div>
+      </div>
+    </div>
+  )
+
+  const tabFrames = (ids: readonly string[]) => (
+    <div className="space-y-4">
+      {ids.map((id) => groups.overview.find((b) => b.id === id)).filter((b): b is ResolvedBlock => !!b).map((b) => frame(b, full(b) ?? reading(b), { level: 2 }))}
+    </div>
+  )
+  const falls = tabFrames(['outcome.drawdowns', 'outcome.periods'])
+  const costs = tabFrames(['tradability.costs', 'tradability.stress'])
+
+  const rigor = families?.policy.rigor ?? null
+  const checks = (
+    <div className="space-y-4" data-report-checks="">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <p className="flex items-baseline gap-3">
+          {families ? <span className="font-mono text-[1.75rem] tabular-nums text-content-primary" data-checks-tally="">{`${holdTally.holds} of ${holdTally.total}`}</span> : null}
+          <span className="text-body-sm text-content-secondary" data-keep-rule="">{families ? `hold${rigor ? ` at ${rigor} rigor` : ''}` : guards ? guardCount(guards) : 'Checks were not run.'}</span>
+        </p>
+        <GlyphKey />
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        {familiesBlock ? frame(familiesBlock, families ? <div><CheckList lines={holdUp} label="Does it hold up?" /><BaseRateLine benchmark={benchName} /></div> : null) : null}
+        <div className="min-w-0"><StressView bars={stressBars(stress)} benchmark={benchName} /></div>
+        {chanceBlock ? frame({ ...chanceBlock, ...(luckLocked ? { state: 'locked' as const, reason: reasonText('internal_plan_required') } : {}) }, luck ? <CheckList lines={luck} label="Could it be luck?" /> : null) : null}
+        {holdOutBlock ? frame(holdOutBlock, <div className="space-y-4">{P.ledger}{P.holdOut}</div>) : null}
       </div>
     </div>
   )
@@ -254,84 +310,143 @@ export default function RunReport(props: Props) {
     }
   }
 
-  const checks = (
-    <div className="space-y-5" data-report-checks="">
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
-        {guards ? <span className="font-mono text-2xl tabular-nums text-content-primary" data-guard-summary="">{guardCount(guards)}</span> : null}
-        <span className="text-body-sm text-content-muted" data-keep-rule="">{guards ? (guardsHold(guards) ? 'Every guard that applies holds, so it can be kept.' : 'Keep needs every guard that applies to hold.') : 'Keep needs every guard that applies to hold.'}</span>
+  const shownOnChecks = new Set(['honesty.check_families', 'honesty.chance_line', 'honesty.hold_out'])
+  const onOwnTab = new Set(['outcome.drawdowns', 'outcome.periods', 'tradability.costs', 'tradability.stress'])
+  const details = opened ? (
+    <div className="space-y-4">
+      <Link href={href('details')} className="inline-flex min-h-6 items-center text-label-sm text-[var(--color-accent)] underline underline-offset-2" data-back-to-overview="">Back to details</Link>
+      {frame(opened, opened.place === 'checks' ? checkBody(opened) : full(opened), { level: 2 })}
+    </div>
+  ) : (
+    <div className="space-y-4" data-report-details="">
+      <div className="grid gap-4 sm:grid-cols-2" data-report-cards="">
+        {groups.overview.filter((b) => !onOwnTab.has(b.id)).map((b) => frame(b, reading(b) ?? (b.served ? <GenericTableView block={b.served} /> : <MissingValue variant="label" reason={reasonWord('not_drawn')} detail={reasonText('not_drawn')} subject={b.title} />), {
+          aside: b.state === 'ok' && full(b) !== null ? <Link href={href('details', b.id)} aria-label={`Open ${b.title}`} className="inline-flex min-h-6 items-center text-label-sm text-content-primary underline underline-offset-2">Open</Link> : null,
+        }))}
       </div>
-      {guards ? <CheckKey /> : null}
       <div className="grid gap-4 lg:grid-cols-2">
-        {[...groups.checks].sort((x, y) => checkPlace(x.id) - checkPlace(y.id)).map((b) => frame(b, checkBody(b), { className: WIDE_CHECKS.has(b.id) ? 'lg:col-span-2' : undefined, id: b.id === 'honesty.envelope' ? 'what-was-tested' : undefined }))}
+        {[...groups.checks].filter((b) => !shownOnChecks.has(b.id)).sort((x, y) => checkPlace(x.id) - checkPlace(y.id)).map((b) => frame(b, checkBody(b), { className: WIDE_CHECKS.has(b.id) ? 'lg:col-span-2' : undefined, id: b.id === 'honesty.envelope' ? 'what-was-tested' : undefined }))}
       </div>
     </div>
   )
 
-  const variants = isSet ? (
-    <div className="space-y-5" data-report-variants="">
-      <SetView results={r} depth={depth} />
-      <SetResults results={r} />
-    </div>
-  ) : null
+  /* ---------- the frame: thesis bar, rail, tabs, panel ---------- */
 
+  const assets = thesis?.summary.assets ?? []
+  const universe = thesis ? (thesis.summary.sentence.universe === 'picks' ? `My list · ${assets.length} ${assets.length === 1 ? 'stock' : 'stocks'}` : optionText(UNIVERSE_OPTIONS, thesis.summary.sentence.universe)) : null
   const sentence = (
     <span className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
       {family ? <FamilyMark family={family} className="items-start [&>span:last-child]:whitespace-normal [&>span:first-child]:mt-[0.45em]">{r.statement}</FamilyMark> : <span>{r.statement}</span>}
-      {entry ? <span data-job={entry.id}><Tag className="h-auto py-0.5 text-caption"><span className="mr-1.5 text-content-muted">Job</span>{entry.name}</Tag></span> : null}
+      <span className="flex flex-wrap gap-2">
+        {entry ? <span data-job={entry.id}><Tag className="h-auto py-0.5 text-caption"><span className="mr-1.5 text-content-muted">Job</span>{entry.name}</Tag></span> : null}
+        {universe ? <span data-universe-chip=""><Tag className="h-auto py-0.5 text-caption">{universe}</Tag></span> : null}
+      </span>
     </span>
   )
 
-  // What kind of run this is, in one line: a single run, or a set and the return it measures.
-  const runKind = (
-    <span className="text-caption text-content-muted" data-run-kind="">
-      {isSet ? `Set of ${r.variants.length} variants · ${basisLabel(r.variants[0]?.returnBasis)}` : `Single ${RUN.one}`}
-    </span>
-  )
+  const keptHere = keptId !== null
   const variantLine = isSet ? (
-    <span className="inline-flex items-center gap-2 text-caption text-content-muted" data-report-variant={v.id} data-variant-chosen={chosen}>
-      {`Variant ${v.id} of ${r.variants.length}`}
-      {chosen === 'kept' || keptId === v.id ? <span className="text-content-primary" data-kept-mark-line="">· kept</span> : chosen === 'base' ? <span>· the base, none kept</span> : null}
+    <span className="inline-flex items-center gap-2 text-caption text-content-secondary" data-report-variant={v.id} data-variant-chosen={chosen}>
+      {keptId === v.id ? <KeptRing /> : null}
+      {`Variant ${short(v.id).slice(1)} of ${n}${keptId === v.id ? ' kept' : chosen === 'base' ? ', none kept' : ''}`}
       {chosen === 'asked' ? (
-        <span className="text-content-primary" data-variant-values="">· {r.dimensions.map((dim) => `${dim.label} ${dim.labels[dim.values.findIndex((x) => x === v.values[dim.id])] ?? v.values[dim.id]}`).join(', ')}</span>
+        <Link href={reportHref(r.id, { tab: 'variants' })} className="inline-flex min-h-6 items-center text-label-sm text-[var(--color-accent)] underline underline-offset-2" data-back-to-set="">Back to set</Link>
       ) : null}
     </span>
-  ) : null
-
-  // The title row's facts and actions wrap on a narrow screen; nothing is cut off.
+  ) : (
+    <span className="text-caption text-content-secondary" data-run-kind="">Single run</span>
+  )
   const actions = (
     <div className="flex min-w-0 max-w-[calc(100vw-2rem)] flex-wrap items-center gap-x-4 gap-y-2" data-report-actions="">
-      {runKind}
       {variantLine}
-      {chosen === 'asked' ? (
-        <Link href={reportHref(r.id, { tab: 'variants' })} className="inline-flex min-h-6 items-center text-label-sm text-[var(--color-accent)] underline underline-offset-2" data-back-to-set="">
-          Back to set
-        </Link>
-      ) : null}
-      <KeepVariant testId={r.id} variantId={v.id} guardsHold={guardsHold(guards)} kept={keptId === v.id} checksHref={href('checks')} />
-      <Link href={labHref.compare({ testId: r.id, variantId: v.id })} className="inline-flex min-h-6 items-center text-label-sm text-[var(--color-accent)] underline underline-offset-2" data-compare-entry="">
-        Compare with…
-      </Link>
-      <DepthSwitch depth={depth} lab={viewer.role === 'admin'} />
+      {viewer.role === 'admin' ? <DepthSwitch depth={depth} lab /> : null}
     </div>
   )
 
-  return (
-    <div className="space-y-5" data-run-report={tab}>
-      <PageFrame
-        title={title}
-        path={{ steps: [{ label: r.statement, href: labHref.thesis(r.thesisId) }, { label: title }] }}
-        actions={actions}
-        sentence={sentence}
-        tabs={<LabTabs items={tabs} activeKey={tab} label="Run report" />}
-      >
-        <div className="space-y-5">
-          {own?.staleDays ? (
-            <StatePrompt id="lab.run.stale" params={{ count: `${own.staleDays} ${own.staleDays === 1 ? 'day' : 'days'}` }} actions={(copy) => <Link href={labHref.newRun(r.thesisId)} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</Link>} />
-          ) : null}
-          {tab === 'checks' ? checks : tab === 'variants' ? variants : overview}
-        </div>
-      </PageFrame>
-      <PastDataNote />
+  const runCost = indexRow?.cost ?? thesis?.tests.find((t) => t.id === r.id)?.cost ?? null
+  const fact = (id: string) => settingText(v.values, id)
+  const missingFact = (subject: string) => <MissingValue variant="mark" reason="Not recorded" subject={subject} />
+  const sharedRows: PanelRow[] = [
+    { key: 'model', label: 'Model', value: fact('model') ?? missingFact('Model') },
+    { key: 'horizon', label: 'Horizon', value: fact('horizon') ?? missingFact('Horizon') },
+    { key: 'history', label: 'Learns from', value: fact('history') ?? missingFact('Learns from') },
+    { key: 'features', label: 'Features', value: <BeingBuiltCell subject="Features" width={88} height={18} /> },
+  ]
+  const costRow: PanelRow = { key: 'cost', label: 'Cost', value: <span className="font-mono">{runCost === null ? missingFact('Cost') : `${runCost.toFixed(2)} coins`}</span> }
+  const runRows: PanelRow[] = [
+    { key: 'job', label: 'Job', value: entry?.name ?? missingFact('Job') },
+    { key: 'stocks', label: 'Stocks', value: universe ?? missingFact('Stocks'), below: assets.length ? <TickerChips tickers={assets} /> : undefined },
+    ...sharedRows,
+    { key: 'variants', label: 'Variants', value: isSet ? `${n}${keptHere ? ` · ${short(keptId!)} kept` : ''}` : '1' },
+    { key: 'days', label: 'Test days', value: <span className="whitespace-nowrap font-mono">{dates.length ? `${formatMonth(dates[0])} – ${formatMonth(dates[dates.length - 1])}` : missingFact('Test days')}</span> },
+    costRow,
+  ]
+  const setRows: PanelRow[] = [
+    ...r.dimensions.map((dim) => ({ key: `dim-${dim.id}`, label: dim.label, value: <span className="font-mono">{dim.labels.join(' · ')}</span> })),
+    ...sharedRows.filter((row) => !r.dimensions.some((dim) => dim.id === row.key)),
+    { key: 'finished', label: 'Finished', value: <span className="font-mono">{`${n} of ${n + failed}`}</span> },
+    costRow,
+  ]
+  const panelActions = (setPage: boolean) => (
+    <>
+      {setPage ? (
+        <Link href={reportHref(r.id, { variant: v.id })} className={buttonClass({ variant: 'primary', size: 'md' })} data-open-variant="">{`Open ${short(v.id)}`}</Link>
+      ) : (
+        <Link href={labHref.newRun(r.thesisId)} className={buttonClass({ variant: 'primary', size: 'md' })} data-test-again="">Test again</Link>
+      )}
+      <Link href={labHref.compare({ testId: r.id, variantId: v.id })} className={buttonClass({ variant: 'secondary', size: 'md' })} data-compare-entry="">Compare</Link>
+      {internal ? <KeepVariant testId={r.id} variantId={v.id} guardsHold={guardsHold(guards)} kept={keptId === v.id} checksHref={href('checks')} /> : null}
+    </>
+  )
+
+  const rail = <RunRail items={props.runs} currentId={r.id} jobName={entry?.name ?? null} thesisId={r.thesisId} />
+  const tabRow = (
+    <div className="flex items-end justify-between gap-4 border-b border-[var(--line)]">
+      <LabTabs items={tabs} activeKey={tab === 'variants' ? 'overview' : tab} label="Run report" className="border-b-0" />
+      {isSet ? <Link href={reportHref(r.id, { tab: 'variants' })} className="mb-2 shrink-0 text-body-sm text-content-primary underline-offset-2 hover:underline" data-variants-link="">{`${n} variants`}</Link> : null}
     </div>
   )
+
+  const variantsPage = tab === 'variants' && isSet
+  const body = variantsPage ? (
+    <div className="space-y-4" data-report-variants="">
+      <KeptCard results={r} variant={v} kept={keptId === v.id} keptAt={r.kept?.keptAt ?? null} fall={worstFall(d)} pickedAfter={r.setResults ? r.setResults.keptPickedAfterResults : null} />
+      <SettingGridView grid={settingGrid(r)} results={r} keptId={keptId} benchmark={benchName} family={family} href={(id) => reportHref(r.id, { variant: id })} />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <EveryVariant />
+        <SettingDots results={r} family={family} />
+      </div>
+      <PickLuck set={r.setResults ?? null} locked={!internal} reason={internal ? null : reasonText('internal_plan_required')} />
+    </div>
+  ) : (
+    <div className="space-y-4">
+      {tabRow}
+      {own?.staleDays ? (
+        <StatePrompt id="lab.run.stale" params={{ count: `${own.staleDays} ${own.staleDays === 1 ? 'day' : 'days'}` }} actions={(copy) => <Link href={labHref.newRun(r.thesisId)} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</Link>} />
+      ) : null}
+      {tab === 'checks' ? checks : tab === 'falls' ? falls : tab === 'costs' ? costs : tab === 'details' ? details : overview}
+    </div>
+  )
+
+  const pageTitle = variantsPage ? `${n} variants` : title
+  const steps = variantsPage
+    ? [{ label: r.statement, href: labHref.thesis(r.thesisId) }, { label: title, href: reportHref(r.id) }, { label: 'Variants' }]
+    : [{ label: r.statement, href: labHref.thesis(r.thesisId) }, { label: title }]
+
+  return (
+    <div data-run-report={tab}>
+      <PageFrame title={pageTitle} path={{ steps }} actions={variantsPage ? undefined : actions} sentence={sentence}>
+        <div className="grid min-w-0 gap-6 xl:grid-cols-[12.5rem_minmax(0,1fr)_17.5rem] xl:items-start">
+          <div className="order-3 min-w-0 xl:order-1">{rail}</div>
+          <div className="order-1 min-w-0 xl:order-2">{body}</div>
+          <RunPanel className="order-2 xl:order-3" title={variantsPage ? 'This set' : 'This run'} rows={variantsPage ? setRows : runRows} actions={panelActions(variantsPage)} element={variantsPage ? 'variants.panel' : 'run.panel'} />
+        </div>
+      </PageFrame>
+    </div>
+  )
+}
+
+/** The headline frame's state: the lead block's own. */
+function lead_state(groups: Readonly<Record<string, readonly ResolvedBlock[]>>): string {
+  return groups.lead.find((b) => b.id === 'outcome.headline')?.state ?? 'ok'
 }

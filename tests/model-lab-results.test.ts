@@ -11,6 +11,9 @@ import { servedSignalBlock, signalTestId } from '../lib/model-lab/fixtures/signa
 import { asWritten, auditRan, periodDaysWhy, auditReasonWords, auditScales, decisionWords, lastSession, scaleKey, timingGroups, trackPlaces } from '../lib/model-lab/why-data'
 import { foldTable, importanceRanges } from '../lib/model-lab/fixtures/detail'
 import { guardThreshold, guardValue } from '../lib/model-lab/guards'
+import { bAhead, costBar, fallText, headlineBars, holdUpLines, luckLines, percentText, pointsBySetting, pointsText, settingGrid, stressBars, symmetricScale, tally, worstFall } from '../lib/model-lab/results-view'
+import { parseRunIndex } from '../lib/model-lab/run-index'
+import { parseComparison } from '../lib/model-lab/compare'
 
 /*
  * The shapes below follow finance-backend `GET /v1/model-lab/tests/{id}/results`
@@ -1411,4 +1414,113 @@ test('fixtures: an honest set serves its set results, and its kept variant reads
   // The base variant is not capped.
   const base = parseVariantDetail(await source.getVariantDetail(id, 'v001'))
   assert.notEqual(base.checkFamilies?.claim.pickedAfterResults, true)
+})
+
+/*
+ * RESULTS (round-3 RunReport, RunReport-Checks, RunSet, Compare): every value the boards show,
+ * fed in finance-backend's own snake_case shape through the real readers, then the view
+ * functions, so a unit slip (a percent read as a fraction, points as percent) fails here.
+ */
+
+test('the Overview headline, worst fall and costs read the served percent, points and bps', () => {
+  const r = parse(payload({ variants: [variant({ net_return: 35.7, excess_points: 11.7 })] }))
+  const d = parseDetail(detailPayload({ stress: STRESS, check_families: FAMILIES }))
+  const v = r.variants[0]
+  const bars = headlineBars(v, d, null)
+  // variants[].net_return and stress benchmark_return are PERCENT: written as they come.
+  assert.deepEqual([percentText(bars.run!), percentText(bars.benchmark!)], ['+35.7%', '+6.4%'])
+  assert.equal(pointsText(v.excessPoints!), '+11.7 pts')
+  // Without stress, the run index row's benchmark_return (percent) stands in; nothing else.
+  assert.equal(headlineBars(v, parseDetail(detailPayload()), 24).benchmark, 24)
+  assert.equal(headlineBars(v, null, null).benchmark, null)
+  // The as-run max_drawdown is a percent fall.
+  assert.equal(fallText(worstFall(d)!), '−12.4%')
+  assert.equal(worstFall(parseDetail(detailPayload())), null)
+  // break_even: cost_bps, assumed_cost_bps and grid_max_cost_bps, in bps of turnover.
+  assert.deepEqual(costBar(d.stress), { breakEven: 24.5, charged: 7, max: 50 })
+  assert.equal(costBar(parseDetail(detailPayload({ stress: { ...STRESS, break_even: { cost_bps: null, assumed_cost_bps: 7, grid_max_cost_bps: 50, reason: 'beyond_grid' } } })).stress), null)
+})
+
+test('the Checks tab rows, stress bars and luck rows read the served families', () => {
+  const d = parseDetail(detailPayload({ stress: STRESS, check_families: FAMILIES }))
+  const lines = holdUpLines(d.checkFamilies, d.stress)
+  // Luck rows (sharpe above chance, hurdle best_of_n_by_chance) leave "Does it hold up?".
+  assert.deepEqual(lines.map((l) => [l.id, l.glyph, l.value]), [['excess_after_costs', 'unclear', '+2.7 pts'], ['costs_x2', 'holds', '+1.4 pts']])
+  assert.deepEqual(tally(lines), { holds: 1, total: 2 })
+  const bars = stressBars(d.stress)!
+  assert.deepEqual(bars.map((b) => [b.name, b.points]), [['As run', 2.7], ['Costs ×2', 1.4], ['One day late', -0.6], ['First third', 1.2], ['Second third', -0.4], ['Last third', 1.2]])
+  assert.equal(pointsText(-0.6), '−0.6 pts')
+  assert.equal(symmetricScale(bars.map((b) => b.points)), 4)
+  const set = parse(payload({ set_results: SET_RESULTS }))
+  const luck = luckLines(d.checkFamilies, set, d.stress)
+  // overfit_probability is a share (0.38): written as 38%, with no verdict drawn for it.
+  assert.deepEqual(luck.map((l) => [l.id, l.glyph, l.value ?? l.missing]), [
+    ['sharpe_above_chance', 'unclear', '0.90 vs 0.82'], ['deflated_sharpe', 'not_run', 'Not run'], ['fluke', 'measured', '38%'], ['other_seeds_agree', 'not_run', 'Not run'], ['placebo', 'not_run', 'Not run'],
+  ])
+  // Picked forward's net_return is a percent, as _compound serves it.
+  assert.equal(percentText(set.setResults!.pickedForward!.netReturn.point!), '+4.1%')
+  assert.equal(stressBars(null), null)
+})
+
+test('the set grid and setting dots place each served variant, and a failed one only where it fits', () => {
+  const dims = [
+    { id: 'model', label: 'Model', values: ['logreg', 'gbm'], labels: ['Logistic regression', 'Gradient boosting'] },
+    { id: 'conf', label: 'How sure before acting', values: [55, 60], labels: ['55%', '60%'] },
+  ]
+  const vs = [
+    variant({ id: 'v001', values: { model: 'logreg', conf: 55 }, excess_points: 4.6 }),
+    variant({ id: 'v002', values: { model: 'logreg', conf: 60 }, excess_points: -1.2 }),
+    variant({ id: 'v003', values: { model: 'gbm', conf: 55 }, excess_points: 8.1 }),
+  ]
+  const r = parse(payload({ dimensions: dims, variants: vs, failed_variants: [{ variant_id: 'v004', failure_code: 'backtest_failed', failure_stage: 'backtest' }] }))
+  const grid = settingGrid(r)!
+  assert.deepEqual(grid.columns.map((c) => c.lines), [['How sure before acting 55%'], ['How sure before acting 60%']])
+  assert.deepEqual(grid.cells.map((row) => row.map((c) => c.variant?.id ?? (c.failed ? 'failed' : 'none'))), [['v001', 'v002'], ['v003', 'failed']])
+  const dots = pointsBySetting(r)
+  assert.deepEqual(dots[0].values.map((x) => [x.label, x.points]), [['Logistic regression', [4.6, -1.2]], ['Gradient boosting', [8.1]]])
+})
+
+test('the run rail reads points ahead from the run index (BE-38), never from per-run reads', () => {
+  const item = (patch: Record<string, unknown>) => ({
+    test_id: 't1', run_id: 'j1', thesis_id: 'th1', thesis_title: 'A thesis', statement: 'A sentence', job: 'beat',
+    universe: { kind: 'list', count: 8 }, at: '2026-12-04T10:00:00+00:00', finished_at: null, status: 'completed', failure_code: null,
+    variants: 12, kept: true, cost: 6.36, unavailable: {}, ...patch,
+  })
+  const page = (items: unknown[]) => parseRunIndex({ job: 'beat', items, next_cursor: null, counts: { total: items.length, by_job: { beat: items.length }, job_not_recorded: 0 } })
+  const served = page([item({ numbers: { return_after_costs: 35.7, benchmark_return: 24, worst_fall: -18.8, excess_points: 11.7, unavailable: {} } })]).items[0]
+  assert.equal(pointsText(served.numbers.excessPoints!), '+11.7 pts')
+  const older = page([item({ numbers: { return_after_costs: 35.7, benchmark_return: 24, worst_fall: -18.8, unavailable: {} } })]).items[0]
+  // Before BE-38 the field is absent: the rail draws "Being built", not a number.
+  assert.equal(older.numbers.excessPoints, undefined)
+  const withheld = page([item({ numbers: { return_after_costs: null, benchmark_return: null, worst_fall: null, excess_points: null, unavailable: { return_after_costs: 'test_is_a_set', benchmark_return: 'test_is_a_set', worst_fall: 'test_is_a_set', excess_points: 'test_is_a_set' } } })]).items[0]
+  assert.deepEqual([withheld.numbers.excessPoints, withheld.numbers.unavailable.excessPoints], [null, 'test_is_a_set'])
+})
+
+test('Compare reads the served A − B and draws B ahead of A with its sign and range turned', () => {
+  const c = parseComparison(camelizeKeys({
+    version: 1,
+    a: { test_id: 'a', thesis_id: 'th', variant_id: 'v001', status: 'completed' },
+    b: { test_id: 'b', thesis_id: 'th', variant_id: 'v002', status: 'completed' },
+    comparable: true, facts_differ: [], facts_unknown: [], config_diff: [],
+    facts: [
+      { fact: 'period', state: 'same', a: { start: '2022-01-03', end: '2026-11-11' }, b: { start: '2022-01-03', end: '2026-11-11' } },
+      { fact: 'snapshot', state: 'same', a: { dataset_sha256: 'c4e90b17a2f6' }, b: { dataset_sha256: 'c4e90b17a2f6' } },
+      { fact: 'benchmark', state: 'same', a: { symbol: 'SPY', type: 'total_return', return_basis: 'total_return' }, b: { symbol: 'SPY', type: 'total_return', return_basis: 'total_return' } },
+      { fact: 'costs', state: 'same', a: { costs_enabled: true, transaction_cost_bps: 5, slippage_bps: 2 }, b: { costs_enabled: true, transaction_cost_bps: 5, slippage_bps: 2 } },
+    ],
+    difference: {
+      version: 1, method: 'stationary_block_bootstrap', seed: 1, resamples: 512, mean_block_length_days: 11, mean_block_length_rule: 'ceil_cube_root_trading_days',
+      shared_days: 2, a_only_days: 0, b_only_days: 0, dates: ['2022-01-03', '2022-01-04'], daily: [0.001, -0.002],
+      total_points: { point: -3.7, interval_90: [-21.6, 14.2], point_unavailable: null, interval_unavailable: null },
+      annualized_mean_points: { point: -0.8, interval_90: null, point_unavailable: null, interval_unavailable: 'too_few_trading_days' },
+      calendar_years: [{ year: 2022, a_return: 1, b_return: -1.1, difference_points: 2.1, days: 2, first_date: '2022-01-03', last_date: '2022-01-04' }],
+    },
+    unavailable: {},
+  }))
+  const turned = bAhead(c.difference!.totalPoints.point, c.difference!.totalPoints.interval90)
+  assert.deepEqual(turned, { point: 3.7, interval: [-14.2, 21.6] })
+  assert.equal(pointsText(turned.point!), '+3.7 pts')
+  // A year where A was 2.1 points ahead reads as B 2.1 points behind.
+  assert.equal(pointsText(-c.difference!.calendarYears[0].differencePoints!), '−2.1 pts')
+  assert.deepEqual(bAhead(null, null), { point: null, interval: null })
 })

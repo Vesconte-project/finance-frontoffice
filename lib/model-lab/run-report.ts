@@ -17,19 +17,24 @@ import { reasonText } from './results'
 
 /* ---------- tabs ---------- */
 
-export const REPORT_TABS = ['overview', 'checks', 'variants'] as const
+/**
+ * Round-3 RunReport: Overview · Worst fall · Trades and costs · Checks, then Details for the
+ * job's other blocks (so none is lost), each an address. A set's variants are their own page,
+ * `?tab=variants`, opened from the "N variants" link at the tab row's end (RunSet board).
+ */
+export const REPORT_TABS = ['overview', 'falls', 'costs', 'checks', 'details', 'variants'] as const
 export type ReportTab = (typeof REPORT_TABS)[number]
-export const TAB_LABEL: Readonly<Record<ReportTab, string>> = { overview: 'Overview', checks: 'Checks', variants: 'Variants' }
+export const TAB_LABEL: Readonly<Record<ReportTab, string>> = { overview: 'Overview', falls: 'Worst fall', costs: 'Trades and costs', checks: 'Checks', details: 'Details', variants: 'Variants' }
 
 /** The tab asked for in the address. Variants exists for a set only; anything else opens the Overview. */
 export function readReportTab(asked: unknown, isSet: boolean): ReportTab {
-  if (asked === 'checks') return 'checks'
-  if (asked === 'variants' && isSet) return 'variants'
-  return 'overview'
+  if (asked === 'variants') return isSet ? 'variants' : 'overview'
+  return typeof asked === 'string' && (REPORT_TABS as readonly string[]).includes(asked) ? (asked as ReportTab) : 'overview'
 }
 
-export function reportTabs(isSet: boolean): readonly ReportTab[] {
-  return isSet ? REPORT_TABS : ['overview', 'checks']
+/** The tab row: the four board tabs, then Details. Variants is a page of its own, linked at the row's end. */
+export function reportTabs(): readonly ReportTab[] {
+  return ['overview', 'falls', 'costs', 'checks', 'details']
 }
 
 /** A report address: the Overview is the bare run address; a set's chosen variant stays in it. */

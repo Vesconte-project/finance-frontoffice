@@ -22,6 +22,12 @@ export type RunNumbers = Readonly<{
   returnAfterCosts: number | null
   benchmarkReturn: number | null
   worstFall: number | null
+  /**
+   * POINTS ahead of the benchmark (BE-38, `numbers.excess_points`): `return_after_costs −
+   * benchmark_return` of the same durable record. Absent (undefined) from a backend before BE-38;
+   * null with its reason in `unavailable.excessPoints`.
+   */
+  excessPoints?: number | null
   unavailable: Readonly<Record<string, string>>
 }>
 
@@ -102,7 +108,15 @@ function numbers(value: unknown): RunNumbers {
     if (n === null && !unavailable[key]) fail()
     out[key] = n as number | null
   }
-  return { returnAfterCosts: out.returnAfterCosts, benchmarkReturn: out.benchmarkReturn, worstFall: out.worstFall, unavailable }
+  // BE-38: read when served; a backend before it sends no key, and the page draws "Being built".
+  let excess: number | null | undefined
+  if ('excess_points' in value) {
+    const n = value.excess_points
+    if (n !== null && !isNumber(n)) fail()
+    if (n === null && !unavailable.excessPoints) fail()
+    excess = n as number | null
+  }
+  return { returnAfterCosts: out.returnAfterCosts, benchmarkReturn: out.benchmarkReturn, worstFall: out.worstFall, ...(excess !== undefined ? { excessPoints: excess } : {}), unavailable }
 }
 
 function item(raw: unknown): RunIndexItem {

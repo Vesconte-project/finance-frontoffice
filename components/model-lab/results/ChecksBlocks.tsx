@@ -1,0 +1,69 @@
+import BeingBuilt, { BeingBuiltCell } from '@/components/ui/BeingBuilt'
+import MissingValue from '@/components/ui/MissingValue'
+import { boardElement } from '@/lib/model-lab/board-elements'
+import { pointsText, signTone, symmetricScale, type CheckLine, type StressBar } from '@/lib/model-lab/results-view'
+import { cn } from '@/lib/utils'
+import { GlyphMark, SignedBar, toneClass } from './marks'
+
+/*
+ * The round-3 RunReport-Checks parts: the rows of "Does it hold up?" and "Could it be luck?"
+ * (a glyph, the check's name, its served value) and "Under stress" (signed bars of points
+ * ahead on one symmetric scale). Values are served; a row the platform did not run says so.
+ */
+
+/** Check rows: glyph, name, value (or the reason there is none). */
+export function CheckList({ lines, label }: { lines: readonly CheckLine[]; label: string }) {
+  return (
+    <ul aria-label={label} className="divide-y divide-[var(--line)]" data-check-list="">
+      {lines.map((l) => (
+        <li key={l.id} className="flex min-h-9 items-center gap-3 py-1.5 text-body-sm" data-check-line={l.id} data-check-glyph={l.glyph}>
+          <GlyphMark glyph={l.glyph} />
+          <span className="min-w-0 flex-1 text-content-primary">{l.name}</span>
+          {l.value !== null ? (
+            <span className="shrink-0 font-mono text-[13px] tabular-nums text-content-secondary">{l.value}</span>
+          ) : (
+            <span className="shrink-0 font-mono text-[13px] text-content-muted">{l.missing ? <MissingValue variant="label" reason={l.missing} subject={l.name} /> : null}</span>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** The base-rate line under "Does it hold up?": not served yet, so "Being built" in its place. */
+export function BaseRateLine({ benchmark }: { benchmark: string }) {
+  return (
+    <div className="mt-3 flex items-start justify-between gap-3 border-t border-dashed border-[var(--line)] pt-3 text-body-sm" {...boardElement('checks.base-rate')}>
+      <span className="min-w-0">
+        <span className="block text-content-primary">Base rate</span>
+        <span className="block text-caption text-content-secondary">{`How often ${benchmark} was beaten by chance`}</span>
+      </span>
+      <BeingBuiltCell subject="Base rate" width={96} height={22} />
+    </div>
+  )
+}
+
+/** "Under stress": each scenario's points ahead as a signed bar on one symmetric scale. */
+export function StressView({ bars, benchmark }: { bars: readonly StressBar[] | null; benchmark: string }) {
+  if (!bars) {
+    return <BeingBuilt size="block" height={420} label="Under stress" headingLevel="h3" element="checks.stress">Points ahead with costs doubled, a day late and in each third.</BeingBuilt>
+  }
+  const scale = symmetricScale(bars.map((b) => b.points))
+  return (
+    <section aria-label="Under stress" className="h-full rounded-md border border-[var(--line)] bg-[var(--surface)] px-5 py-5" data-stress-view="" {...boardElement('checks.stress')}>
+      <h3 className="text-card-title text-content-primary">Under stress</h3>
+      <p className="mt-1 text-caption text-content-secondary" data-stress-scale="">{`Points ahead of ${benchmark} · scale −${scale} to +${scale}`}</p>
+      <ul className="mt-4 divide-y divide-[var(--line)]">
+        {bars.map((b) => (
+          <li key={b.key} className="grid min-h-9 grid-cols-[7rem_minmax(0,1fr)_5.5rem] items-center gap-3 py-1.5 text-body-sm" data-stress-bar={b.key}>
+            <span className="text-content-primary">{b.name}</span>
+            {b.points === null ? <span /> : <SignedBar value={b.points} scale={scale} />}
+            <span className={cn('text-right font-mono text-[13px] tabular-nums', b.points === null ? 'text-content-muted' : toneClass(signTone(b.points)))}>
+              {b.points === null ? <MissingValue variant="label" reason="Not run" subject={b.name} /> : pointsText(b.points)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}

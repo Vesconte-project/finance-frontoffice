@@ -1,0 +1,84 @@
+import { expect, test, type Page } from '@playwright/test'
+import { BOARD_VIEWPORTS, auditBoardElements, requiredAt, type BoardPage, type FoundElement } from '../lib/model-lab/board-elements'
+import { fixtureId } from '../lib/model-lab/fixtures/random'
+import { streamed } from './fixtures/streaming'
+
+/*
+ * The board-element guard (FV-36) on the round-3 result pages: RunReport, RunReport-Checks,
+ * RunSet and Compare, on the production build. Every registered element is drawn, as content
+ * or as "Being built" at its board size, never dropped. No phone board exists for these pages,
+ * so they are audited at 1440 and 820 px; at 390 px nothing may overflow the page.
+ */
+
+const BASE = process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100'
+const placeholder = process.env.E2E_CLERK_PLACEHOLDER === '1'
+const SET_ID = fixtureId('results:set-1')
+const SET = `/lab/runs/${SET_ID}`
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/tickers/index', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }) }))
+  await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
+})
+
+async function open(page: Page, path: string, state: string) {
+  await page.context().addCookies([
+    { name: 'model_lab_preview', value: encodeURIComponent(state), url: BASE },
+    ...(placeholder ? [{ name: '__clerk_db_jwt', value: 'dvb_placeholder', url: BASE }, { name: '__client_uat', value: '0', url: BASE }] : []),
+  ])
+  await page.goto(path)
+  await streamed(page)
+}
+
+async function foundElements(page: Page): Promise<FoundElement[]> {
+  return page.locator('[data-board-element]').evaluateAll((nodes) =>
+    nodes.filter((n) => !n.closest('details:not([open]) > :not(summary)') && n.checkVisibility()).map((n) => {
+      const box = n.getBoundingClientRect()
+      return {
+        id: n.getAttribute('data-board-element') ?? '',
+        beingBuilt: n.hasAttribute('data-being-built'),
+        text: (n.textContent ?? '').trim(),
+        drawing: !!n.querySelector('svg, canvas'),
+        width: box.width,
+        height: box.height,
+        row: null,
+      }
+    }),
+  )
+}
+
+const CASES: readonly Readonly<{ board: BoardPage; path: string; state: string; ready: (page: Page) => Promise<void> }>[] = [
+  { board: 'run', path: SET, state: 'role=investor;plan=pro;detail=v2;set=kept', ready: (page) => expect(page.locator('[data-run-report="overview"]')).toBeVisible() },
+  { board: 'checks', path: `${SET}?tab=checks`, state: 'role=investor;plan=pro;detail=v2;set=kept', ready: (page) => expect(page.locator('[data-report-checks]')).toBeVisible() },
+  { board: 'variants', path: `${SET}?tab=variants`, state: 'role=investor;plan=internal;detail=v2;set=kept', ready: (page) => expect(page.locator('[data-report-variants]')).toBeVisible() },
+  { board: 'compare', path: `/lab/compare?runs=${SET_ID}:v001,${SET_ID}:v002`, state: 'role=investor;plan=pro;detail=v2', ready: (page) => expect(page.getByRole('heading', { level: 1, name: 'Compare runs' })).toBeVisible() },
+]
+
+for (const c of CASES) {
+  for (const viewport of ['desktop', 'tablet'] as const) {
+    test(`${c.board} at ${BOARD_VIEWPORTS[viewport]} px draws its board's elements at their board size`, async ({ page }) => {
+      await page.setViewportSize({ width: BOARD_VIEWPORTS[viewport], height: 900 })
+      await open(page, c.path, c.state)
+      await c.ready(page)
+      const audit = auditBoardElements(c.board, await foundElements(page), {}, viewport)
+      expect(audit.checked).toBe(requiredAt(c.board, viewport).length)
+      expect({ missing: audit.missing, blank: audit.blank, wrongSize: audit.wrongSize, unknown: audit.unknown, placeholder: audit.placeholder, notes: audit.notes }).toEqual({ missing: [], blank: [], wrongSize: [], unknown: [], placeholder: [], notes: [] })
+    })
+  }
+
+  test(`${c.board} at 390 px stays inside the page`, async ({ page }) => {
+    await page.setViewportSize({ width: BOARD_VIEWPORTS.phone, height: 900 })
+    await open(page, c.path, c.state)
+    await c.ready(page)
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    expect(overflow).toBeLessThanOrEqual(0)
+  })
+}
+
+test('production marks what is not served yet as Being built, in place', async ({ page }) => {
+  await open(page, `${SET}?tab=variants`, 'role=investor;plan=internal;detail=v2;set=kept')
+  await expect(page.locator('[data-report-variants]')).toBeVisible()
+  // A variant's worst fall is not served: the scatter stands at its size as Being built.
+  const audit = auditBoardElements('variants', await foundElements(page), {}, 'desktop')
+  expect(audit.states['variants.scatter']).toBe('being-built')
+  expect(audit.states['variants.by-setting']).toBe('content')
+})

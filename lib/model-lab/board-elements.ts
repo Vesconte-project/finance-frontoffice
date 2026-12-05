@@ -48,12 +48,55 @@ export type BoardElement = Readonly<{
   at: Readonly<Record<BoardViewport, BoardSize | BoardAbsence>>
 }>
 
-export const BOARD_PAGES = ['home'] as const
+export const BOARD_PAGES = ['home', 'run', 'checks', 'variants', 'compare'] as const
 export type BoardPage = (typeof BOARD_PAGES)[number]
 
 const NOT_ON_HOME_PHONE = 'HomePhone: one column of theses, recent runs and kept models, without it'
 
+/* ---------- RESULTS unit: round-3 RunReport, RunReport-Checks, RunSet, Compare ---------- */
+
+/** No phone board exists for the result pages: drawn at 390 px, stacked, and not size-checked there. */
+const NO_PHONE = (board: string): BoardAbsence => ({ absent: `${board.replace(/-/g, '')}: no phone board; drawn stacked at 390 px` })
+/** At 820 px the three columns stack: heights are the board's, widths follow the one column (a width-only element keeps its board width as a floor). */
+const el = (id: string, name: string, board: string, desktop: BoardSize, tablet: BoardSize = desktop.height === undefined ? desktop : { height: desktop.height }): BoardElement => ({
+  id, name, board, at: { desktop, tablet, phone: NO_PHONE(board) },
+})
+
+const RESULT_ELEMENTS: Readonly<Record<Exclude<BoardPage, 'home'>, readonly BoardElement[]>> = {
+  run: [
+    el('run.headline', 'Ahead of benchmark', 'RunReport', { width: 784, height: 158 }),
+    el('run.headline-bars', 'This run and SPY bars', 'RunReport', { width: 400, height: 48 }),
+    el('run.return-chart', 'Return over time', 'RunReport', { width: 784, height: 376 }),
+    el('run.card-worst-fall', 'Worst fall card', 'RunReport', { width: 251, height: 174 }),
+    el('run.card-costs', 'Trades and costs card', 'RunReport', { width: 251, height: 174 }),
+    el('run.card-checks', 'Checks card', 'RunReport', { width: 251, height: 174 }),
+    el('run.rail', 'Runs of this thesis', 'RunReport', { width: 200 }),
+    el('run.panel', 'This run', 'RunReport', { width: 280, height: 592 }),
+  ],
+  checks: [
+    el('checks.stress', 'Under stress', 'RunReport-Checks', { width: 384, height: 425 }),
+    el('checks.base-rate', 'Base rate', 'RunReport-Checks', { width: 320, height: 50 }),
+  ],
+  variants: [
+    el('variants.kept-card', 'Kept variant', 'RunSet', { width: 784 }),
+    el('variants.by-setting', 'By setting', 'RunSet', { width: 784 }),
+    el('variants.scatter', 'Every variant', 'RunSet', { width: 384, height: 342 }),
+    el('variants.setting-changed', 'What each setting changed', 'RunSet', { width: 384, height: 342 }),
+    el('variants.pick-luck', 'Could the pick be luck?', 'RunSet', { width: 784, height: 112 }),
+    el('variants.panel', 'This set', 'RunSet', { width: 280 }),
+  ],
+  compare: [
+    el('compare.side-a', 'Run A', 'Compare', { width: 400, height: 77 }),
+    el('compare.side-b', 'Run B', 'Compare', { width: 400, height: 77 }),
+    el('compare.b-ahead', 'B ahead of A', 'Compare', { width: 486, height: 259 }),
+    el('compare.gap-years', 'Gap each year', 'Compare', { width: 486, height: 259 }),
+    el('compare.return-chart', 'Return over time', 'Compare', { width: 988, height: 312 }),
+    el('compare.pick-two', 'Pick two runs', 'Compare', { width: 300 }),
+  ],
+}
+
 export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>> = {
+  ...RESULT_ELEMENTS,
   home: [
     {
       id: 'home.run-strip', name: 'Per-thesis run strip', board: '1.1 · Lab home', each: 'thesis',

@@ -1,0 +1,207 @@
+import Link from 'next/link'
+import BlockFrame from '@/components/model-lab/frame/BlockFrame'
+import BeingBuilt, { BeingBuiltCell } from '@/components/ui/BeingBuilt'
+import MissingValue from '@/components/ui/MissingValue'
+import { MISSING_REASON } from '@/lib/missing-value'
+import type { SetResults, TestResults, Variant } from '@/lib/model-lab/contract'
+import { boardElement } from '@/lib/model-lab/board-elements'
+import { familyColor } from '@/lib/model-lab/frame'
+import { formatDay } from '@/lib/format-date'
+import { fallText, percentText, pointsBySetting, pointsText, signTone, symmetricScale, type SettingGrid } from '@/lib/model-lab/results-view'
+import { cn } from '@/lib/utils'
+import { GlyphMark, KeptRing, toneClass } from './marks'
+
+/*
+ * The round-3 RunSet parts: the kept variant's card, the grid by setting (one cell per
+ * variant, its points and Sharpe as served), every variant against its worst fall, what each
+ * setting changed and whether the pick could be luck. A variant's worst fall is not served,
+ * so the scatter is "Being built" at its size; the luck numbers are internal-plan only.
+ */
+
+/** Which settings a variant ran with, in words: "Buy ≥ 55% · Smoothing 5 days". */
+export function variantSettings(results: Pick<TestResults, 'dimensions'>, v: Variant): string {
+  return results.dimensions.map((dim) => {
+    const i = dim.values.findIndex((x) => x === v.values[dim.id])
+    return `${dim.label} ${dim.labels[i] ?? String(v.values[dim.id] ?? '')}`.trim()
+  }).join(' · ')
+}
+
+/** The kept (or leading) variant, its settings and served points, and its worst fall when served. */
+export function KeptCard({ results, variant, kept, keptAt, fall, pickedAfter }: {
+  results: TestResults
+  variant: Variant
+  kept: boolean
+  keptAt: string | null
+  fall: number | null
+  pickedAfter: boolean | null
+}) {
+  const p = variant.excessPoints
+  return (
+    <section aria-label="Kept variant" className="grid gap-5 rounded-md border border-[var(--line)] bg-[var(--surface)] px-6 py-5 md:grid-cols-[minmax(0,1fr)_auto_auto_10.5rem] md:items-center" data-kept-card="" {...boardElement('variants.kept-card')}>
+      <div className="min-w-0">
+        <p className="flex items-center gap-2 text-caption text-content-secondary">
+          {kept ? <><KeptRing />{`Kept${keptAt ? ` ${formatDay(keptAt) ?? ''}` : ''}`}</> : 'Not kept yet'}
+        </p>
+        <h2 className="mt-1.5 text-xl text-content-primary">{`Variant ${variant.id.replace(/^v0*/, '')}`}</h2>
+        <p className="mt-1 text-body-sm text-content-secondary">{variantSettings(results, variant)}</p>
+      </div>
+      <p className={cn('font-mono text-[2rem] leading-none tabular-nums', toneClass(signTone(p)))} data-kept-points="">
+        {p === null ? <MissingValue variant="label" reason="Not recorded" subject="Points ahead" /> : pointsText(p)}
+      </p>
+      <p className="text-caption text-content-secondary">
+        Worst fall
+        <span className="mt-0.5 block font-mono text-body-sm tabular-nums text-content-primary">{fall === null ? <BeingBuiltCell subject="Worst fall" width={64} height={18} /> : fallText(fall)}</span>
+      </p>
+      <ul className="space-y-2 text-body-sm text-content-primary">
+        <li className="flex items-center gap-2"><BeingBuiltCell subject="Rank among the variants" width={150} height={20} /></li>
+        <li className="flex items-center gap-2"><BeingBuiltCell subject="Its nearest neighbour" width={150} height={20} /></li>
+        {pickedAfter === null ? null : (
+          <li className="flex items-center gap-2" data-picked-after={pickedAfter ? 'yes' : 'no'}>
+            <GlyphMark glyph={pickedAfter ? 'unclear' : 'holds'} />
+            {pickedAfter ? 'Picked after results' : 'Picked before results'}
+          </li>
+        )}
+      </ul>
+    </section>
+  )
+}
+
+/** "By setting": rows the first setting's values, columns the others'; each cell one variant. */
+export function SettingGridView({ grid, results, keptId, benchmark, family, href }: {
+  grid: SettingGrid | null
+  results: TestResults
+  keptId: string | null
+  benchmark: string
+  family: string | null
+  href: (variantId: string) => string
+}) {
+  if (!grid) return <BeingBuilt size="block" height={420} label="By setting" headingLevel="h2" element="variants.by-setting">Each variant’s points ahead, laid out by its settings.</BeingBuilt>
+  const scale = symmetricScale(results.variants.map((v) => v.excessPoints), 5)
+  const compact = grid.columns.length > 4
+  // Many columns: each header names only its values, and one caption names the settings.
+  const others = results.dimensions.filter((dim) => dim.id !== grid.rows.dim.id)
+  const valueLines = (values: Readonly<Record<string, unknown>>) => others.map((dim) => dim.labels[dim.values.findIndex((x) => x === values[dim.id])] ?? String(values[dim.id]))
+  return (
+    <section aria-label="By setting" className="rounded-md border border-[var(--line)] bg-[var(--surface)] px-6 py-5" data-setting-grid="" {...boardElement('variants.by-setting')}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-card-title text-content-primary">By setting</h2>
+        <p className="text-caption text-content-secondary">{`pts ahead of ${benchmark} after costs · bars −${scale} to +${scale}`}</p>
+      </div>
+      {compact ? <p className="mt-1 text-caption text-content-secondary" data-grid-columns="">{`Columns: ${others.map((dim) => dim.label).join(' · ')}`}</p> : null}
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full border-separate border-spacing-2 text-body-sm">
+          <thead>
+            <tr>
+              <th scope="col" className="text-left align-bottom text-caption font-normal text-content-secondary">{compact ? grid.rows.dim.label : <span className="sr-only">{grid.rows.dim.label}</span>}</th>
+              {grid.columns.map((c) => (
+                <th key={c.key} scope="col" className="text-left align-bottom text-caption font-normal text-content-secondary">
+                  {compact ? valueLines(c.values).map((l, i) => <span key={i} className="block whitespace-nowrap font-mono text-[12px]">{l}</span>) : c.lines.map((l) => <span key={l} className="block">{l}</span>)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {grid.cells.map((row, i) => (
+              <tr key={grid.rows.labels[i] ?? i}>
+                <th scope="row" className="pr-2 text-left font-normal text-content-primary">{compact ? grid.rows.labels[i] : `${grid.rows.dim.label} ${grid.rows.labels[i] ?? ''}`}</th>
+                {row.map((cell) => {
+                  const v = cell.variant
+                  if (!v) {
+                    return (
+                      <td key={cell.key} className={cn('rounded-md border border-dashed border-[var(--line)] align-top text-caption text-content-muted', compact ? 'px-2 py-2' : 'px-3 py-2.5')} data-grid-cell="empty">
+                        {cell.failed ? <MissingValue variant="label" reason={MISSING_REASON.notCalculated} detail="This variant has no result." subject="Variant" /> : 'Not asked'}
+                      </td>
+                    )
+                  }
+                  const kept = v.id === keptId
+                  const share = v.excessPoints === null ? 0 : Math.min(1, Math.abs(v.excessPoints) / scale)
+                  return (
+                    <td key={cell.key} className={cn('rounded-md border align-top', compact ? 'px-2 py-2' : 'px-3 py-2.5', kept ? 'border-[var(--accent)]' : 'border-[var(--line)]')} data-grid-cell={v.id}>
+                      <Link href={href(v.id)} className="block min-w-0">
+                        <span className="flex items-center justify-between gap-1 text-caption text-content-secondary">
+                          <span className="font-mono">{v.id}</span>
+                          {kept ? <span className="inline-flex items-center gap-1"><KeptRing size={8} />{compact ? <span className="sr-only">Kept</span> : 'Kept'}</span> : null}
+                        </span>
+                        <span className={cn('mt-1 block font-mono tabular-nums', compact ? 'text-[13px]' : 'text-base', toneClass(signTone(v.excessPoints)))}>
+                          {v.excessPoints === null ? <MissingValue reason={MISSING_REASON.notRecorded} subject={`${v.id} points ahead`} /> : compact ? pointsText(v.excessPoints).replace(' pts', '') : pointsText(v.excessPoints)}
+                        </span>
+                        <span aria-hidden="true" className="mt-1.5 block h-[3px] rounded-[1px]" style={{ width: `${share * 100}%`, background: v.excessPoints !== null && v.excessPoints < 0 ? 'var(--down)' : familyColor(family) }} />
+                        {compact ? null : <span className="mt-2 block font-mono text-[12px] text-content-secondary">{v.sharpe === null ? 'Sharpe —' : `Sharpe ${v.sharpe.toFixed(2)}`}</span>}
+                      </Link>
+                    </td>
+                  )
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
+
+/** "Every variant": points against worst fall. A variant's worst fall is not served: Being built at its size. */
+export function EveryVariant() {
+  return <BeingBuilt size="chart" height={340} label="Every variant" headingLevel="h2" element="variants.scatter">Each variant’s points ahead against its worst fall.</BeingBuilt>
+}
+
+/** "What each setting changed": each setting value's served points, one dot per variant, on one scale. */
+export function SettingDots({ results, family }: { results: TestResults; family: string | null }) {
+  const groups = pointsBySetting(results)
+  const all = groups.flatMap((g) => g.values.flatMap((x) => x.points))
+  const scale = symmetricScale(all, 5)
+  return (
+    <section aria-label="What each setting changed" className="h-full rounded-md border border-[var(--line)] bg-[var(--surface)] px-6 py-5" data-setting-dots="" {...boardElement('variants.setting-changed')}>
+      <h2 className="text-card-title text-content-primary">What each setting changed</h2>
+      <div className="mt-3 space-y-3">
+        {groups.map((g) => (
+          <div key={g.dim.id}>
+            <p className="text-body-sm text-content-primary">{g.dim.label}</p>
+            <ul className="mt-1 space-y-1">
+              {g.values.map((x) => (
+                <li key={x.label} className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-3 text-caption text-content-secondary" data-setting-value={x.label}>
+                  <span className="truncate">{x.label}</span>
+                  <span aria-label={`${x.points.length} variants: ${x.points.map((p) => pointsText(p)).join(', ')}`} role="img" className="relative block h-3">
+                    <span aria-hidden="true" className="absolute inset-y-0 left-1/2 border-l border-[var(--line-strong)]" />
+                    <span aria-hidden="true" className="absolute inset-x-0 top-1/2 border-t border-[var(--line)]" />
+                    {x.points.map((p, i) => (
+                      <span key={i} aria-hidden="true" className="absolute top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ left: `${50 + (p / scale) * 50}%`, background: p < 0 ? 'var(--down)' : familyColor(family) }} />
+                    ))}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <p className="mt-4 text-caption text-content-secondary">{`Each dot is one variant’s pts · −${scale} to +${scale}`}</p>
+    </section>
+  )
+}
+
+/** "Could the pick be luck?": fluke chance, the joint bar and picking as you go; internal plan only. */
+export function PickLuck({ set, locked, reason }: { set: SetResults | null; locked: boolean; reason: string | null }) {
+  const fluke = set?.overfitProbability ?? null
+  const bar = set?.jointBar ?? null
+  const forward = set?.pickedForward?.netReturn.point ?? null
+  return (
+    <div {...boardElement('variants.pick-luck')} data-result-block="honesty.set_results">
+      <BlockFrame title="Could the pick be luck?" state={locked ? 'locked' : 'ok'} reason={reason} plan="internal" structure={{ rows: ['Fluke chance', 'Luck line', 'Picking as you go'] }} level={2}>
+        <dl className="grid gap-4 sm:grid-cols-3">
+          <div>
+            <dt className="text-caption text-content-secondary">Fluke chance</dt>
+            <dd className="mt-1 font-mono text-xl tabular-nums text-content-primary">{fluke ? `${Math.round(fluke.probability * 100)}%` : <MissingValue variant="label" reason="Not run" subject="Fluke chance" />}</dd>
+          </div>
+          <div>
+            <dt className="text-caption text-content-secondary">Luck line, best Sharpe</dt>
+            <dd className="mt-1 font-mono text-xl tabular-nums text-content-primary">{bar ? `${bar.bestSharpe.toFixed(2)} vs ${bar.barSharpe.toFixed(2)}` : <MissingValue variant="label" reason="Not run" subject="Luck line" />}</dd>
+          </div>
+          <div>
+            <dt className="text-caption text-content-secondary">Picking as you go</dt>
+            <dd className={cn('mt-1 font-mono text-xl tabular-nums', toneClass(signTone(forward)))}>{forward === null ? <MissingValue variant="label" reason="Not run" subject="Picking as you go" /> : percentText(forward)}</dd>
+          </div>
+        </dl>
+      </BlockFrame>
+    </div>
+  )
+}

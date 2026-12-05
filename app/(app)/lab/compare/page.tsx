@@ -1,23 +1,31 @@
 import Link from 'next/link'
-import { ArrowRight } from 'lucide-react'
+import { ArrowLeftRight, ArrowRight } from 'lucide-react'
 import LabPath from '@/components/model-lab/LabPath'
 import Problem from '@/components/model-lab/Problem'
 import ComparePrompt from '@/components/model-lab/compare/ComparePrompt'
-import { ConfigDiff, Difference, Facts, JobGuardLine, Overlay, SideBySide, Sides, type CompareSideView } from '@/components/model-lab/compare/CompareView'
-import { PastDataNote, Section } from '@/components/model-lab/ui'
+import { ConfigDiff, Difference, Facts, JobGuardLine, SideBySide, type CompareSideView } from '@/components/model-lab/compare/CompareView'
+import { BAheadHero, canOverlay, CompareReturn, GapEachYear, PickTwo, SideCard } from '@/components/model-lab/results/CompareBlocks'
+import FamilyMark from '@/components/model-lab/frame/FamilyMark'
+import LabTabs from '@/components/model-lab/frame/LabTabs'
+import PageFrame from '@/components/model-lab/frame/PageFrame'
+import BeingBuilt from '@/components/ui/BeingBuilt'
+import { buttonClass } from '@/components/ui/Button'
+import { PastDataNote, Section, Tag } from '@/components/model-lab/ui'
 import { labContext, load } from '@/lib/model-lab/context'
-import { jobGuard, jobName, readRunsParam } from '@/lib/model-lab/compare'
-import { type CompareRef, type TestResults, type TestSummary, type ThesisDetail, type Variant } from '@/lib/model-lab/contract'
+import { differenceReasonText, jobGuard, jobName, readRunsParam } from '@/lib/model-lab/compare'
+import { reasonText } from '@/lib/model-lab/results'
+import { LOCKED_REASONS } from '@/lib/model-lab/run-report'
+import { settingText } from '@/lib/model-lab/results-view'
+import type { Job } from '@/lib/model-lab/jobs'
+import { type CompareRef, type TestResults, type TestSummary, type Variant } from '@/lib/model-lab/contract'
 import { RUN, labHref } from '@/lib/model-lab/ia'
 import { formatDay } from '@/lib/format-date'
-import type { ModelLabSource } from '@/lib/model-lab/source'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Compare runs' }
 
 const TITLE = 'Compare runs'
 /** Other theses read for the picker; a longer list is cut, never paged in silently. */
-const MAX_THESES = 20
 
 function runName(tests: readonly TestSummary[], id: string): string {
   const day = formatDay(tests.find((t) => t.id === id)?.at)
@@ -64,49 +72,17 @@ function VariantPicker({ results, tag, href, back }: { results: TestResults; tag
  * Finished runs of the same job, this thesis first. Never every run: another job's runs
  * are not offered, and a run with no recorded job is not paired (the page says so first).
  */
-async function RunPicker({ source, a, results, job }: { source: ModelLabSource; a: CompareRef; results: TestResults; job: string }) {
-  const [own, list] = await Promise.all([load(() => source.getThesis(results.thesisId)), load(() => source.listTheses())])
-  const others = list.ok ? list.data.filter((t) => t.id !== results.thesisId && t.job === job).slice(0, MAX_THESES) : []
-  const details = await Promise.all(others.map((t) => load(() => source.getThesis(t.id))))
-  const groups: { title: string; detail: ThesisDetail }[] = []
-  if (own.ok) groups.push({ title: 'This thesis', detail: own.data })
-  for (const d of details) if (d.ok) groups.push({ title: d.data.summary.statement, detail: d.data })
-  const rows = groups
-    .map((g) => ({ ...g, tests: g.detail.tests.filter((t) => t.status === 'completed' && t.job === job && (t.id !== a.testId || t.kind === 'set')) }))
-    .filter((g) => g.tests.length > 0)
-  return (
-    <Section title="Compare with…" aside={`Job · ${jobName(job)}`}>
-      <div className="-m-5 divide-y divide-[var(--line)]" data-run-picker="">
-        {rows.length === 0 ? <p className="px-5 py-4 text-body-sm text-content-secondary">No other finished {RUN.many} of this job.</p> : null}
-        {rows.map((g) => (
-          <div key={g.detail.summary.id} data-picker-group={g.detail.summary.id === results.thesisId ? 'own' : 'other'}>
-            <h3 className="truncate px-5 pt-3 text-caption text-content-muted" title={g.title}>{g.title}</h3>
-            <ul className="divide-y divide-[var(--line-soft,var(--line))]" aria-label={g.title}>
-              {g.tests.map((t) => (
-                <Row
-                  key={t.id}
-                  href={labHref.compare(a, { testId: t.id })}
-                  name={runName(g.detail.tests, t.id)}
-                  meta={t.kind === 'set' ? `Set of ${t.variants} variants` : `Single ${RUN.one}`}
-                />
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
-    </Section>
-  )
-}
+const COMPARE_TABS = ['overview', 'measures', 'checks', 'features'] as const
+type CompareTab = (typeof COMPARE_TABS)[number]
+const TAB_LABEL: Readonly<Record<CompareTab, string>> = { overview: 'Overview', measures: 'Measures', checks: 'Checks', features: 'Features' }
+const readTab = (x: unknown): CompareTab => (typeof x === 'string' && (COMPARE_TABS as readonly string[]).includes(x) ? (x as CompareTab) : 'overview')
+const withTab = (href: string, tab: CompareTab) => (tab === 'overview' ? href : `${href}${href.includes('?') ? '&' : '?'}tab=${tab}`)
+const FAMILY_OF_WHO: Readonly<Record<string, string>> = { momentum: 'Momentum', lowvol: 'Volatility', value: 'Value', quality: 'Quality', growth: 'Growth', liquid: 'Liquidity' }
 
-/**
- * Compare, `/lab/compare?runs=<id>[:v003],<id>[:v001]` (IA 2.3 and 2.6). Reached from a
- * run ("Compare with…") or a thesis's runs; never a nav item, and never a list of every
- * run. Two runs of the SAME job: What changed first, then the facts, then the difference
- * and the charts. When the jobs differ or are not recorded the page leads with one
- * honest line, shows the two runs' facts, and draws no difference and no shared chart.
- */
-export default async function ComparePage({ searchParams }: { searchParams: Promise<{ runs?: string | string[] }> }) {
-  const { refs, valid } = readRunsParam((await searchParams).runs)
+export default async function ComparePage({ searchParams }: { searchParams: Promise<{ runs?: string | string[]; tab?: string | string[] }> }) {
+  const query = await searchParams
+  const { refs, valid } = readRunsParam(query.runs)
+  const tab = readTab(query.tab)
   const back = { href: labHref.home(), label: 'Lab home' }
   if (!valid) return <ComparePrompt id="lab.compare.pick" href={labHref.home()} />
   const { source } = await labContext()
@@ -135,11 +111,13 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
     const own = await load(() => source.getThesis(ra.thesisId))
     const job = ra.job ?? (own.ok ? own.data.summary.job ?? null : null)
     if (!job) return <ComparePrompt id="lab.compare.no-job" href={labHref.run(a.testId)} />
+    // One read of the run index for this thesis and job: never one read per thesis or run.
+    const index = await load(() => source.listRuns({ job: job as Job, thesisId: ra.thesisId }))
     return (
       <div className="space-y-5">
         {path}
         {head}
-        <RunPicker source={source} a={a} results={ra} job={job} />
+        <PickTwo items={index.ok ? index.data.items.filter((i) => i.status === 'completed' && (i.testId !== a.testId || i.variants > 1)) : null} jobName={jobName(job)} aId={a.testId} bId={null} hrefA={(id) => labHref.compare({ testId: id })} hrefB={(id) => labHref.compare(a, { testId: id })} />
       </div>
     )
   }
@@ -189,27 +167,78 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   })
   const sa = side('A', ra, va, testsA, da)
   const sb = side('B', rb, vb, testsB, db)
+  const thesis = ta.ok ? ta.data : null
+  const job = guard.a ?? ra.job ?? null
+  const index = job ? await load(() => source.listRuns({ job: job as Job, thesisId: ra.thesisId })) : null
+  const family = thesis ? FAMILY_OF_WHO[thesis.summary.sentence.who] ?? null : null
+  const benchmark = va?.benchmarkSymbol ?? 'Benchmark'
+  const whyNot = c.unavailable.difference
+  const heroState = c.difference ? 'ok' : whyNot && LOCKED_REASONS.has(whyNot) ? 'locked' : 'not_evaluated'
+  const here = labHref.compare(a, b)
+  const tabs = COMPARE_TABS.map((t) => ({ key: t, label: TAB_LABEL[t], href: withTab(here, t) }))
+  const sentence = (
+    <span className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+      {family ? <FamilyMark family={family} className="items-start [&>span:last-child]:whitespace-normal [&>span:first-child]:mt-[0.45em]">{ra.statement}</FamilyMark> : <span>{ra.statement}</span>}
+      {job ? <span data-job={job}><Tag className="h-auto py-0.5 text-caption"><span className="mr-1.5 text-content-muted">Job</span>{jobName(job)}</Tag></span> : null}
+    </span>
+  )
+  const model = (v: Variant | null) => settingText(v?.values, 'model')
+  // As on the board: "Dec 2 · single", "Dec 4 · v3".
+  const cardName = (r: TestResults, v: Variant | null, tests: readonly TestSummary[]) => `${formatDay(tests.find((t) => t.id === r.id)?.at) ?? RUN.title}${isSet(r) ? (v ? ` · ${v.id}` : '') : ' · single'}`
+  const overview = withheld ? (
+    <div className="space-y-4">
+      <section aria-label="Not compared" className="rounded-md border border-[var(--line)] bg-[var(--surface)] px-6 py-5" data-not-compared="">
+        <p className="text-caption uppercase tracking-[0.08em] text-content-secondary">Not compared</p>
+        <h2 className="mt-1 text-card-title text-content-primary">{guard.state === 'differs' ? 'Different questions' : 'Job not recorded'}</h2>
+        <div className="mt-2"><JobGuardLine guard={guard} /></div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Link href={labHref.run(ra.id)} className={buttonClass({ variant: 'secondary', size: 'sm' })}>Open A</Link>
+          <Link href={labHref.run(rb.id)} className={buttonClass({ variant: 'secondary', size: 'sm' })}>Open B</Link>
+        </div>
+      </section>
+      <Facts comparison={c} />
+    </div>
+  ) : (
+    <div className="space-y-4">
+      <ConfigDiff rows={c.configDiff} reason={c.unavailable.configDiff} />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <BAheadHero difference={c.difference} state={heroState} reason={heroState === 'ok' ? null : heroState === 'locked' ? reasonText(whyNot) : differenceReasonText(whyNot)} />
+        {c.difference?.calendarYears.length ? <GapEachYear years={c.difference.calendarYears} /> : <BeingBuilt size="block" height={250} label="Gap each year" headingLevel="h2" element="compare.gap-years">How far B was ahead of A in each calendar year.</BeingBuilt>}
+      </div>
+      {/* Never re-based to fit: one axis only when every fact is the same. */}
+      {c.comparable && canOverlay(sa.detail, sb.detail) ? <CompareReturn a={sa.detail} b={sb.detail} benchmark={benchmark} /> : <SideBySide a={sa} b={sb} />}
+    </div>
+  )
+  const body = tab === 'measures' ? (
+    <div className="space-y-4">
+      <Facts comparison={c} />
+      {withheld ? null : <Difference comparison={c} />}
+    </div>
+  ) : tab === 'checks' ? (
+    <BeingBuilt size="block" height={420} label="Checks side by side" headingLevel="h2">Each check’s mark for A and for B, row by row.</BeingBuilt>
+  ) : tab === 'features' ? (
+    <BeingBuilt size="block" height={420} label="Features side by side" headingLevel="h2">The features each run learned from, and which differ.</BeingBuilt>
+  ) : overview
+  const picker = (
+    <PickTwo items={index?.ok ? index.data.items.filter((i) => i.status === 'completed') : null} jobName={job ? jobName(job) : null} aId={a.testId} bId={b.testId} hrefA={(id) => labHref.compare({ testId: id }, b)} hrefB={(id) => labHref.compare(a, { testId: id })} />
+  )
   return (
-    <div className="space-y-5" data-comparable={!withheld && c.comparable ? 'yes' : 'no'} data-job-state={guard.state}>
-      {path}
-      {head}
-      <Sides a={sa} b={sb} change={labHref.compare(a)} />
-      {/* With no facts to hold back, the guard's own line still says what it found. */}
-      {!withheld && guard.state !== 'same' ? <JobGuardLine guard={guard} /> : null}
-      {withheld ? (
-        <>
-          <JobGuardLine guard={guard} />
-          <Facts comparison={c} />
-        </>
-      ) : (
-        <>
-          <ConfigDiff rows={c.configDiff} reason={c.unavailable.configDiff} />
-          <Facts comparison={c} />
-          <Difference comparison={c} />
-          {/* Never re-based to fit: one axis only when every fact is the same. */}
-          {c.comparable ? <Overlay a={sa} b={sb} /> : <SideBySide a={sa} b={sb} />}
-        </>
-      )}
+    <div data-comparable={!withheld && c.comparable ? 'yes' : 'no'} data-job-state={guard.state}>
+      <PageFrame title={TITLE} path={{ steps: [{ label: ra.statement, href: labHref.thesis(ra.thesisId) }, { label: 'Compare' }] }} sentence={sentence}>
+        <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_18.75rem] xl:items-start">
+          <div className="min-w-0 space-y-4">
+            <ol className="flex flex-col items-stretch gap-3 md:flex-row md:items-center" aria-label="Runs compared">
+              <li className="min-w-0 flex-1" data-compare-side="A" data-side-job={sa.job ?? ''}><SideCard tag="A" name={cardName(ra, va, testsA)} model={model(va)} variant={va} benchmark={benchmark} href={sa.href} /></li>
+              <li className="self-center"><Link href={withTab(labHref.compare(b, a), tab)} aria-label="Swap A and B" className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[var(--line)] text-content-primary hover:bg-[var(--surface)]" data-swap=""><ArrowLeftRight aria-hidden="true" className="h-4 w-4" /></Link></li>
+              <li className="min-w-0 flex-1" data-compare-side="B" data-side-job={sb.job ?? ''}><SideCard tag="B" name={cardName(rb, vb, testsB)} model={model(vb)} variant={vb} benchmark={benchmark} href={sb.href} /></li>
+            </ol>
+            {!withheld && guard.state !== 'same' ? <JobGuardLine guard={guard} /> : null}
+            <LabTabs items={tabs} activeKey={tab} label="Compare" />
+            {body}
+          </div>
+          {picker}
+        </div>
+      </PageFrame>
       <PastDataNote />
     </div>
   )
