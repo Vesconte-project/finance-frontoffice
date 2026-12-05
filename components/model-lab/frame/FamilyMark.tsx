@@ -12,6 +12,7 @@ export default function FamilyMark({
   family,
   children,
   shape = 'ring',
+  tone,
   className,
 }: {
   /** The family as the catalogue names it: "Momentum", "Volatility"… */
@@ -19,16 +20,19 @@ export default function FamilyMark({
   /** The name shown beside the mark; the family's own name when absent. */
   children?: React.ReactNode
   shape?: 'ring' | 'dot'
+  /** A named pair's side (Compare, FV-35): A is ink, B is the accent; the family's hue is not used. */
+  tone?: 'ink' | 'accent'
   className?: string
 }) {
+  const color = tone === 'accent' ? 'var(--color-accent)' : tone === 'ink' ? 'var(--text)' : familyColor(family)
   const named = children !== undefined && children !== null
   return (
-    <span className={cn('inline-flex min-w-0 items-center gap-2 text-content-primary', className)} data-family={familyHue(family) ?? 'ink'}>
+    <span className={cn('inline-flex min-w-0 items-center gap-2 text-content-primary', className)} data-family={tone ?? familyHue(family) ?? 'ink'}>
       <span
         aria-hidden="true"
         title={family}
         className={cn('inline-block shrink-0 rounded-full', shape === 'ring' ? 'h-3 w-3 border-2' : 'h-2 w-2')}
-        style={shape === 'ring' ? { borderColor: familyColor(family) } : { background: familyColor(family) }}
+        style={shape === 'ring' ? { borderColor: color } : { background: color }}
       />
       {named ? (
         <span className="min-w-0 truncate">

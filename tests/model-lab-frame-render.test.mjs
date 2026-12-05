@@ -92,6 +92,11 @@ test('FamilyMark puts the hue on the mark only and keeps the name in ink', () =>
   assert.match(named, /data-family="calm"/)
   assert.match(named, /<span class="sr-only">Volatility: <\/span>Calm score/)
   assert.match(named, /style="background:var\(--fam-calm\)"/)
+  // A named pair (Compare): A is ink, B the accent; the family's hue is not used.
+  const a = render(FamilyMark, { family: 'Beat', tone: 'ink', children: 'A' })
+  const b = render(FamilyMark, { family: 'Beat', tone: 'accent', children: 'B' })
+  assert.match(a, /data-family="ink"[\s\S]*border-color:var\(--text\)/)
+  assert.match(b, /data-family="accent"[\s\S]*border-color:var\(--color-accent\)/)
   const unknown = render(FamilyMark, { family: 'Macro' })
   assert.match(unknown, /data-family="ink"/)
   assert.doesNotMatch(unknown, /--fam-/)

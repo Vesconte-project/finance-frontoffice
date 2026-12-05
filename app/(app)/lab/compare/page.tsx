@@ -2,11 +2,12 @@ import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import LabPath from '@/components/model-lab/LabPath'
 import Problem from '@/components/model-lab/Problem'
-import { ConfigDiff, Difference, Facts, Overlay, SideBySide, Sides, type CompareSideView } from '@/components/model-lab/compare/CompareView'
+import ComparePrompt from '@/components/model-lab/compare/ComparePrompt'
+import { ConfigDiff, Difference, Facts, JobGuardLine, Overlay, SideBySide, Sides, type CompareSideView } from '@/components/model-lab/compare/CompareView'
 import { PastDataNote, Section } from '@/components/model-lab/ui'
 import { labContext, load } from '@/lib/model-lab/context'
-import { parseRunsParam } from '@/lib/model-lab/compare'
-import { ModelLabError, type CompareRef, type TestResults, type TestSummary, type ThesisDetail, type Variant } from '@/lib/model-lab/contract'
+import { jobGuard, jobName, readRunsParam } from '@/lib/model-lab/compare'
+import { type CompareRef, type TestResults, type TestSummary, type ThesisDetail, type Variant } from '@/lib/model-lab/contract'
 import { RUN, labHref } from '@/lib/model-lab/ia'
 import { formatDay } from '@/lib/format-date'
 import type { ModelLabSource } from '@/lib/model-lab/source'
@@ -59,10 +60,13 @@ function VariantPicker({ results, tag, href, back }: { results: TestResults; tag
   )
 }
 
-/** The account's other finished runs, this thesis first. */
-async function RunPicker({ source, a, results }: { source: ModelLabSource; a: CompareRef; results: TestResults }) {
+/**
+ * Finished runs of the same job, this thesis first. Never every run: another job's runs
+ * are not offered, and a run with no recorded job is not paired (the page says so first).
+ */
+async function RunPicker({ source, a, results, job }: { source: ModelLabSource; a: CompareRef; results: TestResults; job: string }) {
   const [own, list] = await Promise.all([load(() => source.getThesis(results.thesisId)), load(() => source.listTheses())])
-  const others = list.ok ? list.data.filter((t) => t.id !== results.thesisId).slice(0, MAX_THESES) : []
+  const others = list.ok ? list.data.filter((t) => t.id !== results.thesisId && t.job === job).slice(0, MAX_THESES) : []
   const details = await Promise.all(others.map((t) => load(() => source.getThesis(t.id))))
   const groups: { title: string; detail: ThesisDetail }[] = []
   if (own.ok) groups.push({ title: 'This thesis', detail: own.data })
@@ -71,9 +75,9 @@ async function RunPicker({ source, a, results }: { source: ModelLabSource; a: Co
     .map((g) => ({ ...g, tests: g.detail.tests.filter((t) => t.status === 'completed' && (t.id !== a.testId || t.kind === 'set')) }))
     .filter((g) => g.tests.length > 0)
   return (
-    <Section title="Compare with…">
+    <Section title="Compare with…" aside={`Job · ${jobName(job)}`}>
       <div className="-m-5 divide-y divide-[var(--line)]" data-run-picker="">
-        {rows.length === 0 ? <p className="px-5 py-4 text-body-sm text-content-secondary">No other finished {RUN.many}.</p> : null}
+        {rows.length === 0 ? <p className="px-5 py-4 text-body-sm text-content-secondary">No other finished {RUN.many} of this job.</p> : null}
         {rows.map((g) => (
           <div key={g.detail.summary.id} data-picker-group={g.detail.summary.id === results.thesisId ? 'own' : 'other'}>
             <h3 className="truncate px-5 pt-3 text-caption text-content-muted" title={g.title}>{g.title}</h3>
@@ -95,15 +99,16 @@ async function RunPicker({ source, a, results }: { source: ModelLabSource; a: Co
 }
 
 /**
- * Compare runs, `/lab/compare?runs=<id>[:v003],<id>[:v001]` (IA 2.3 and 2.6). Reached
- * from a run ("Compare with…") or a thesis's runs; never a nav item. With one side the
- * page asks for the other; a set asks for its variant. Then the four facts, and the
- * difference only when they are the same.
+ * Compare, `/lab/compare?runs=<id>[:v003],<id>[:v001]` (IA 2.3 and 2.6). Reached from a
+ * run ("Compare with…") or a thesis's runs; never a nav item, and never a list of every
+ * run. Two runs of the SAME job: What changed first, then the facts, then the difference
+ * and the charts. When the jobs differ or are not recorded the page leads with one
+ * honest line, shows the two runs' facts, and draws no difference and no shared chart.
  */
 export default async function ComparePage({ searchParams }: { searchParams: Promise<{ runs?: string | string[] }> }) {
-  const refs = parseRunsParam((await searchParams).runs)
-  const back = { href: labHref.home(), label: 'All theses' }
-  if (refs.length === 0) return <Problem error={new ModelLabError('not-found')} back={back} />
+  const { refs, valid } = readRunsParam((await searchParams).runs)
+  const back = { href: labHref.home(), label: 'Lab home' }
+  if (!valid) return <ComparePrompt id="lab.compare.pick" href={labHref.home()} />
   const { source } = await labContext()
   const loaded = await Promise.all(refs.map((r) => load(() => source.getTestResults(r.testId))))
   const failed = loaded.find((l) => !l.ok)
@@ -126,11 +131,15 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
     )
   }
   if (!b) {
+    // One side: offer only runs of its job. A run with no recorded job is not paired.
+    const own = await load(() => source.getThesis(ra.thesisId))
+    const job = ra.job ?? (own.ok ? own.data.summary.job ?? null : null)
+    if (!job) return <ComparePrompt id="lab.compare.no-job" href={labHref.run(a.testId)} />
     return (
       <div className="space-y-5">
         {path}
         {head}
-        <RunPicker source={source} a={a} results={ra} />
+        <RunPicker source={source} a={a} results={ra} job={job} />
       </div>
     )
   }
@@ -164,28 +173,41 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
     )
   }
 
+  const c = comparison.data
+  const guard = jobGuard(c)
+  // An expired side has no facts to guard; its own reason is shown in their place.
+  const withheld = c.facts !== null && guard.state !== 'same'
   const testsA = ta.ok ? ta.data.tests : []
   const testsB = tb === null ? testsA : tb.ok ? tb.data.tests : []
   const side = (tag: 'A' | 'B', r: TestResults, v: Variant | null, tests: readonly TestSummary[], detail: typeof da): CompareSideView => ({
     tag,
     name: `${runName(tests, r.id)}${v && isSet(r) ? ` · ${variantName(r, v)}` : ''}`,
     statement: r.statement,
+    job: (tag === 'A' ? guard.a : guard.b) ? jobName((tag === 'A' ? guard.a : guard.b) as string) : null,
     href: labHref.run(r.id),
     detail: detail?.ok ? detail.data : null,
   })
   const sa = side('A', ra, va, testsA, da)
   const sb = side('B', rb, vb, testsB, db)
-  const c = comparison.data
   return (
-    <div className="space-y-5" data-comparable={c.comparable ? 'yes' : 'no'}>
+    <div className="space-y-5" data-comparable={!withheld && c.comparable ? 'yes' : 'no'} data-job-state={withheld ? guard.state : 'same'}>
       {path}
       {head}
       <Sides a={sa} b={sb} change={labHref.compare(a)} />
-      <Facts comparison={c} />
-      {/* Never re-based to fit: one axis only when all four facts are the same. */}
-      {c.comparable ? <Overlay a={sa} b={sb} /> : <SideBySide a={sa} b={sb} />}
-      <Difference comparison={c} />
-      <ConfigDiff rows={c.configDiff} reason={c.unavailable.configDiff} />
+      {withheld ? (
+        <>
+          <JobGuardLine guard={guard} />
+          <Facts comparison={c} />
+        </>
+      ) : (
+        <>
+          <ConfigDiff rows={c.configDiff} reason={c.unavailable.configDiff} />
+          <Facts comparison={c} />
+          <Difference comparison={c} />
+          {/* Never re-based to fit: one axis only when every fact is the same. */}
+          {c.comparable ? <Overlay a={sa} b={sb} /> : <SideBySide a={sa} b={sb} />}
+        </>
+      )}
       <PastDataNote />
     </div>
   )
