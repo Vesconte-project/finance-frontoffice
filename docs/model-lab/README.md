@@ -18,70 +18,51 @@ Start here before any Model Lab work, in any repo. The plan and research were wr
 | [`research/r5-reuse-without-overfitting.md`](research/r5-reuse-without-overfitting.md) | R5: every path by which reuse or cheap sweeps can cause overfitting, the guard for each, the decisions taken on 04/12 (pricing, benchmarks, limits, final training) and the ordered units. **Read before any unit that shares, caches or recomputes results** |
 | [`research/r6-events-sessions-timing.md`](research/r6-events-sessions-timing.md) | R6: events, sessions and timing. What event data and timestamps exist, returns split at the open and around events, "is it still worth it after the move", the leak paths of event timing with one guard each (G0 extended to instants), the contract changes that make frequency and session explicit, the staged path to extended hours and intraday, and the ordered units. **Read before any unit that uses an event, an open price or a time of day** |
 
-## Status on 2026-12-04, 14:30 UTC
+## Status on 2026-12-05, 00:00 UTC
 
-**Installed in production on 04/12** (ENG-338):
-- platform V15 → V19;
-- the admin operator rebound;
-- backend `982079f`;
-- the worker binding #277: orchestrator `ebea4a3`, ml-lab `800eb6f`, backtest `3a8c189`, strategy-lab `aebc199`.
+**Installed in production** (ENG-338, 04/12):
+- schema platform V15 → V21 and production V3; the admin operator bound to `58b03e1`;
+- backend `main` up to `ebaeaca`, released by the gate (later merges go out with the next release);
+- worker binding #285: orchestrator `27f51f0`, ml-lab `e9cba7e`, settings catalogue `703977ef`, the new `gate.py`.
 
-**Merged after that, out with the next backend release (no migration):**
-- #177, hold-out and dated decay on;
-- #174, job contract v2: regimes, bar facts, no final fit.
+**Waiting for the server agent on 05/12 morning** (one list: ENG-338 comment of 05/12 00:02):
+1. shared-training binding finance-infra #287 with the pin fix #289 (orchestrator `34b4cee`);
+2. signal-test template in the worker, finance-infra #288 (once merged);
+3. read-only `close ≠ adj_close` count for the signal test.
 
-**Canaries:** moved on 04/12 by the founder to [ENG-348](https://linear.app/financestocks/issue/ENG-348), the Vesconte MCP. They run when an agent can launch runs through it with a service account. They no longer block flag-on merges or installs. The technical steps stay in finance-infra `docs/ENG259_SHARDS_CUTOVER.md`.
+**Canaries:** moved on 04/12 by the founder to [ENG-348](https://linear.app/financestocks/issue/ENG-348). They no longer block flag-on merges or installs. The technical steps stay in finance-infra `docs/ENG259_SHARDS_CUTOVER.md`.
 
 | Phase | Code | In production |
 |---|---|---|
 | 0 Visible and durable | Done | Yes |
 | 1 A run you can read | Done | Yes |
-| 2 How sure | Done B2.1–B2.10, F2.1–F2.4. **New:** B2.11, B2.12, F2.5 (luck or signal, ENG-346) | Yes. Regimes and hold-out come with the next backend release |
-| 3 Hold-out | Done | With the next backend release |
-| 4 Try to break it | Done except B4.5 (paused). **New:** B4.6–B4.8 (training fixes, ENG-346). Placebo suite and signal test are off | Yes, flags off |
-| UI pass | Not started: waits for the founder's list (ENG-347) | — |
-| 5 Models, cards, review | Not started | — |
+| 2 How sure | Done, including B2.11, B2.12 and intervals v2 for compare and sets (backend #193, frontoffice #201). F2.5 is built in the UI pass | Yes; #193 with the next backend release |
+| 3 Hold-out | Done | Yes |
+| 4 Try to break it | Done except B4.5 (paused). B4.6–B4.8 done; presets and every hyperparameter editable (#185); placebo suite on (#191) | Yes; #191 with the next backend release. Signal test off |
+| UI pass | Not started: the founder launches it when implementation is complete (ENG-347) | — |
+| 5 Models, cards, review | Backend B5.1–B5.3 and owner consent (V21) done and installed; F5.1 screens done (#202). Live slots and submit-to-live wait for the registry and production work | Yes |
 | 6 Over time | Not started | — |
 
 **Cross-phase work:**
-- R5 (reuse without overfitting): all units are merged except unit 6, pricing, and unit 7a, benchmarks. Shared training (unit 2) is installed with its flag off.
-- R6 (timing): its contracts are merged.
+- R5: all units merged. Unit 7a (benchmarks) is on (#182). Unit 2 (shared training) is on in orchestrator #61 and waits for binding #287. Unit 6 (pricing each distinct training once) is merged behind `SHARED_TRAINING_PRICED` (#190); backend #195 turns it on after #287 is installed.
+- R6 (timing): contracts merged; units E1–E15 not started.
+- Production (ENG-201): P0–P2 done, P1 installed, P2 flag off. P3a (model export and size/memory measurement) in progress.
 
-**Turning things on.** Each is its own PR, merged once its worker binding is installed (canaries: ENG-348):
-- shared training;
-- the placebo suite;
-- the signal test, which also needs the template decision on finance-infra #249.
+**Signal test (B4.3), still off.** Done: warm-up preflight (#194), IC axis at 320–390 px (#203), template binding (#288). Left: install #288, the `close ≠ adj_close` count at 0, the founder's OK. The old note about finance-infra #249 was wrong: #249 is the market template.
 
 **Still open:**
-- R5 unit 6, pricing each distinct training once;
-- R5 unit 7a, the four benchmark series;
-- the B2.1 bootstrap coverage, about 89% for a 90% range.
-- **Data, deferred by the founder to the end:**
-  - prices stop at 11/11 because `feature-build-daily` fails every night (ENG-261);
-  - the host monitor is down since 04/12 11:27.
-
-## Work in progress: do not duplicate
-
-Each line is a unit reserved on the founder's laptop station (04/12, from 14:45 UTC). A cloud agent must pick something else.
-
-| Unit | Scope | Repo |
-|---|---|---|
-| `eng346/b211-b212-luck-or-signal/r1` | B2.11 no-signal band per fold, pooled AUC/Brier; B2.12 prediction checks | finance-backend (frontoffice parser only if needed) |
-| `eng346/b46-b47-purge-calibration/r1` | B4.6 purge in sessions; B4.7 calibration on unseen predictions; pin and binding | finance-ml-lab, orchestrator, finance-infra |
-| `eng259/p5-b51-b52/r1` | B5.1 model and card read; B5.2 candidates, admin routes; platform V20 | finance-backend, finance-infra |
-| `eng259/r5-u7a-benchmarks/r1` | R5 unit 7a, four benchmark series in the bundle; flag off until installed | orchestrator, finance-infra, finance-backend |
-
-The UI pass (ENG-347) starts after these, from the founder's list.
+- calibration-gap and Brier intervals stay at 86–88% coverage on 4 folds × 63 days with long horizons: a real small-sample property, documented in ENG-346, not tuned;
+- the joint bar needs a pre-registered test (ENG-346);
+- warm-up rows per stock in the signal-test results need the next contract round;
+- **Data, deferred by the founder to the end:** prices stop at 11/11 (ENG-261); the host monitor is down since 04/12 11:27.
 
 ## Next, in suggested order
 
-1. **B2.11, then B2.12** (backend, ENG-346): luck or signal on the fold block.
-2. **B4.6 and B4.7** (ml-lab, ENG-346): need the B0.4 proof and a binding.
-3. **UI pass** (ENG-347): starts from the founder's list.
-4. **Phase 5:** B5.1 and B5.2 in the backend can run in parallel with the UI pass; F5.1 comes after it.
-5. **R5 unit 7a** (benchmarks) and the bootstrap coverage.
-
-B4.8 waits for the founder's decision. R5 unit 6 waits for shared training to be turned on.
+1. Server agent, 05/12 morning: the three items above. Then merge backend #195.
+2. P3a: export of the chosen variant's model and the measurement table (ENG-197), then the founder sets the quota; P3b isolated executor.
+3. Signal test on, after the count and the founder's OK.
+4. UI pass (ENG-347), launched by the founder.
+5. Phase 6 and R6 units.
 
 ## Founder decisions
 
