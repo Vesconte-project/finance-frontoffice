@@ -48,6 +48,7 @@ export function RunStrip({
         <line x1="0" y1="16" x2="100" y2="16" stroke="var(--line)" vectorEffect="non-scaling-stroke" />
         <line x1={zero} y1="7" x2={zero} y2="25" stroke="var(--line-strong)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
       </svg>
+      <span aria-hidden="true" className="absolute inset-y-0 w-0" style={{ left: `${zero}%` }} data-zero="" />
       {marks.map((m) => {
         const x = position(m.value, measure) * 100
         return (
@@ -68,7 +69,8 @@ export function RunStrip({
 export function StripAxis({ measure, element = 'home.strip-axis', className }: { measure: Measure; element?: string; className?: string }) {
   return (
     <span className={cn('block w-full', className)} {...boardElement(element)}>
-      <span className="block whitespace-nowrap text-caption text-content-secondary sm:truncate" title={measure.title}>{measure.title}</span>
+      {/* Never cut. Wide: it wraps over the strip. Phone: one line, running on over the empty Latest and Kept heads of its row. */}
+      <span className="block text-caption leading-tight text-content-secondary max-sm:whitespace-nowrap">{measure.title}</span>
       <span role="img" aria-label={`${measure.title}, scale ${tickLabel(measure.min, measure.kind)} to ${tickLabel(measure.max, measure.kind)}`} className="relative mt-0.5 block h-5 w-full">
         {measure.ticks.map((t) => {
           const x = position(t, measure) * 100
@@ -77,7 +79,7 @@ export function StripAxis({ measure, element = 'home.strip-axis', className }: {
           return (
             <span key={t} aria-hidden="true" className={cn('absolute top-0 flex -translate-x-1/2 flex-col items-center', !end && 'max-sm:hidden')} style={{ left: `${x}%` }}>
               <span className={cn('font-mono text-[12px] leading-none', t === 0 ? 'text-content-primary' : 'text-content-muted')}>{tickLabel(t, measure.kind)}</span>
-              <span className="mt-0.5 block h-1.5 w-px bg-[var(--line-strong)]" />
+              <span className="mt-0.5 block h-1.5 w-px bg-[var(--line-strong)]" data-zero={t === 0 ? '' : undefined} />
             </span>
           )
         })}

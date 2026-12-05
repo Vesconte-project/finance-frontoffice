@@ -9,7 +9,7 @@ import FirstUse from '@/components/model-lab/FirstUse'
 import Problem from '@/components/model-lab/Problem'
 import { HomeLegend, JobGroupBlock, KeptModels, MoreJobs, PriceStamp, RecentRuns, StartByJob, WorthComparing, groupMeasure, type JobRunsRead, type WorthComparingRead } from '@/components/model-lab/home/LabHome'
 import { boardElement } from '@/lib/model-lab/board-elements'
-import { jobsToRead, totalRuns, worthComparing } from '@/lib/model-lab/run-strip'
+import { jobsToRead, measureFor, totalRuns, worthComparing } from '@/lib/model-lab/run-strip'
 import type { Measure } from '@/lib/model-lab/run-strip'
 import { LabEyebrow } from '@/components/model-lab/LabPath'
 import { PastDataNote } from '@/components/model-lab/ui'
@@ -18,7 +18,7 @@ import RetryButton from '@/components/ui/RetryButton'
 import Skeleton from '@/components/ui/Skeleton'
 import { labContext, load } from '@/lib/model-lab/context'
 import { screenHues } from '@/lib/model-lab/frame'
-import { modelsByJob, thesesByJob, thesisFamily } from '@/lib/model-lab/lab-home'
+import { THESES_SHOWN, modelsByJob, thesesByJob, thesisFamily } from '@/lib/model-lab/lab-home'
 import { stateCopy } from '@/lib/state-copy'
 import type { Viewer } from '@/lib/model-lab/contract'
 import { cn } from '@/lib/utils'
@@ -101,9 +101,14 @@ async function HomeBody() {
   const runs = pages.length > 0 ? totalRuns(pages[0]) : null
   const indexClosed = reads.length === 0 || reads.every((r) => r.read && !r.read.ok && r.read.error.code === 'not-found')
   const pair = worthComparing(pages)
-  // The pair's gap is one compare read, B against A, so the served difference is B − A.
+  // The pair's gap is one compare read, A against B: the served difference is A − B, and the
+  // card's Compare opens the same order, so the page it opens shows the card's sign.
   const compare: WorthComparingRead = pair
-    ? { pair, comparison: await load(() => source.compareRuns({ testId: pair.b.testId, variantId: null }, { testId: pair.a.testId, variantId: null })) }
+    ? {
+        pair,
+        measure: measures.get(pair.job) ?? measureFor(pair.job, [], []),
+        comparison: await load(() => source.compareRuns({ testId: pair.a.testId, variantId: null }, { testId: pair.b.testId, variantId: null })),
+      }
     : null
 
   // What changed since the reader last looked, as a link into the site inbox. An inbox
@@ -139,7 +144,7 @@ async function HomeBody() {
   )
   const first = groups.slice(0, PHONE_JOBS)
   const rest = groups.slice(PHONE_JOBS)
-  const block = (g: (typeof groups)[number], i: number) => <JobGroupBlock key={g.job ?? 'none'} group={g} viewer={viewer} held={held} read={readOf.get(g.job) ?? null} open={i === 0} />
+  const block = (g: (typeof groups)[number], i: number) => <JobGroupBlock key={g.job ?? 'none'} group={g} viewer={viewer} held={held} read={readOf.get(g.job) ?? null} open={i === 0} rows={i === 0 ? THESES_SHOWN : LATER_ROWS} />
   return (
     <>
       {/*
@@ -203,6 +208,8 @@ async function HomeBody() {
 
 /** One read of the run index per job: the most the platform pages at once (BE-4 `limit` 1 to 100). */
 const RUN_READ = 100
+/** The groups after the first show this many theses before "Show N more", so a full account keeps the page in budget (FV-35: 1800 px at 1440). */
+const LATER_ROWS = 2
 /** On a phone, the job groups past this many fold behind one line (HomePhone draws four). */
 const PHONE_JOBS = 4
 

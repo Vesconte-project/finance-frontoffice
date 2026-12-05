@@ -135,6 +135,16 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
       id: 'runs.horizon', name: 'Horizon', board: '2 · Runs', each: 'run',
       at: { desktop: { width: 90, height: 16 }, tablet: { width: 90, height: 16 }, phone: { absent: NOT_ON_RUNS_PHONE } },
     },
+    {
+      // Grouped by thesis (the default): its mark and title, universe chip, "N runs · N kept", Show all and Compare.
+      id: 'runs.group-head', name: 'Thesis group head', board: '2 · Runs',
+      at: { desktop: { height: 28 }, tablet: { height: 28 }, phone: { height: 28 } },
+    },
+    {
+      // Drawn once a run is picked: the guard picks two first.
+      id: 'runs.pick-tray', name: 'Pick tray', board: '2 · Runs',
+      at: { desktop: { height: 56 }, tablet: { height: 56 }, phone: { height: 56 } },
+    },
   ],
 }
 

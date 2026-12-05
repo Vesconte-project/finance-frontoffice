@@ -61,6 +61,9 @@ export const HEAVY_THESES: readonly HeavyThesis[] = [
   t('Amazon move size', 'size', one, 10, 0),
 ]
 
+/** A heavy thesis's id: its runs and its list line carry the same one. */
+export const heavyThesisId = (title: string): string => fixtureId(`heavy-thesis:${title}`)
+
 const DAY = 86_400_000
 /** The round-3 price table (`shared.PRICES`): a fixed part plus each variant's model. */
 const MODELS = [['logit', 0.4], ['gbm', 0.48], ['forest', 1.13]] as const
@@ -76,7 +79,7 @@ function heavyRows(now: number): RawRunItem[] {
   const start = anchor(now)
   for (const thesis of HEAVY_THESES) {
     const r = rng(hash(`heavy:${thesis.title}`))
-    const thesisId = fixtureId(`heavy-thesis:${thesis.title}`)
+    const thesisId = heavyThesisId(thesis.title)
     // Newest first: the latest run is within a few days, then one every one to four days.
     let at = start - Math.floor(r() * 4) * DAY - Math.floor(r() * 8) * 3_600_000
     let keptLeft = thesis.kept

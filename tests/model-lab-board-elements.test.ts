@@ -52,6 +52,9 @@ test('the registry names each page’s board elements once, each with its size o
   }
   assert.deepEqual(BOARD_ELEMENTS.home.map((e) => e.name), ['Per-thesis run strip', 'Legend', 'Price stamp', 'Worth comparing', 'Strip axis', 'Coins and New thesis', 'Kept models', 'Recent runs by job', 'Start by job'])
   assert.deepEqual(requiredAt('home', 'phone').map((e) => e.id), ['home.run-strip', 'home.legend', 'home.price-stamp', ...HOME_REST])
+  // Runs: the group heads and the pick tray are registered, so the guard catches their loss.
+  assert.deepEqual(requiredAt('runs', 'phone').map((e) => e.id), ['runs.stats', 'runs.price-stamp', 'runs.group-by', 'runs.measure', 'runs.group-head', 'runs.pick-tray'])
+  assert.equal(requiredAt('runs', 'desktop').length, 11)
 })
 
 test('a page that draws every element at its board size, as content or Being built, passes', () => {

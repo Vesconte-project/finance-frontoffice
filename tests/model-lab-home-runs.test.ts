@@ -324,6 +324,12 @@ test('worth comparing picks the newest two finished single runs of one thesis fr
   const pair = worthComparing([page(runs)])!
   assert.deepEqual([pair.a.testId, pair.b.testId], ['a1', 'a2'])
   assert.equal(worthComparing([page([points({ testId: 'a1' }, 1)])]), null)
+  assert.equal(pair.job, 'beat')
+  // A job read in return: the pair needs a return on both sides, never points (review: "never a non-points job in points").
+  const rise = (testId: string, ret: number | null): RunIndexItem => item({ testId, thesisId: 'r', job: 'rise', numbers: { returnAfterCosts: ret, benchmarkReturn: null, worstFall: null, excessPoints: null, excessPointsInterval90: null, unavailable: { excessPoints: 'not_served', ...(ret === null ? { returnAfterCosts: 'not_completed' } : {}) } } })
+  const risePair = worthComparing([{ ...page([rise('r2', 4.1), rise('r1', -2.3)]), job: 'rise' }])!
+  assert.deepEqual([risePair.a.testId, risePair.b.testId, risePair.job], ['r1', 'r2', 'rise'])
+  assert.equal(worthComparing([{ ...page([rise('r2', null), rise('r1', -2.3)]), job: 'rise' }]), null)
   assert.deepEqual(Object.values(latestPair(runs.filter((r) => r.thesisId === 'a'))!).map((r) => r.testId), ['a1', 'a2'])
   // The jobs read: tested ones, in group order, at most four; drafts only and no job are not read.
   const t = (status: 'draft' | 'tested') => ({ thesis: { status } as ThesisSummary })

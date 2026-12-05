@@ -208,7 +208,7 @@ export default function RunsTable({
             return (
               <tbody key={group.thesisId} data-thesis-group={group.thesisId}>
                 <tr className={cn('border-t border-[var(--line-strong)]', !phoneHeads && 'max-md:hidden')}>
-                  <th scope="rowgroup" colSpan={columns} className="px-3 pb-0 pt-0.5 text-left font-normal sm:pt-1.5">
+                  <th scope="rowgroup" colSpan={columns} className="px-3 pb-0 pt-0.5 text-left font-normal sm:pt-1.5" {...boardElement('runs.group-head')}>
                     {/* One line on a phone (FV-35 length): the title truncates, counts and the links keep their width. */}
                     <span className="flex flex-nowrap items-center gap-x-3 gap-y-1 sm:flex-wrap">
                       <Link href={labHref.thesis(group.thesisId)} title={group.title} className="min-w-0 max-w-full overflow-hidden text-[15px] font-medium text-content-primary underline-offset-2 hover:underline">

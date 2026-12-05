@@ -229,8 +229,11 @@ test.describe('the home', () => {
     await beat.getByText(/^Show \d+ more$/).click()
     expect(await beat.locator('a[href^="/lab/theses/"]:visible').count()).toBeGreaterThan(3)
     // Round-3 Home: a draft's strip says "Not run" and its latest cell "Draft"; never a number.
-    await expect(list.locator('[data-thesis-row]').filter({ has: page.getByText('Not run', { exact: true }) })).toHaveCount(2)
-    await expect(list.locator('[data-latest-run]').getByText('Draft', { exact: true })).toHaveCount(2)
+    // Four drafts, the two `fall-less` theses among them: no job, so never run (finance-backend `job_of`).
+    await expect(list.locator('[data-thesis-row]').filter({ has: page.getByText('Not run', { exact: true }) })).toHaveCount(4)
+    await expect(list.locator('[data-latest-run]').getByText('Draft', { exact: true })).toHaveCount(4)
+    // A thesis whose job is not recorded has no run results.
+    await expect(list.locator('[data-job-group="none"] [data-strip-marks]')).toHaveCount(0)
   })
 
   test('unread alerts are one link into the site inbox, never a second list; a failed inbox says so in its place', async ({ page }) => {
@@ -327,6 +330,85 @@ test.describe('the home', () => {
       }
     })
   }
+})
+
+test.describe('the run strips and their axis', () => {
+  // Review B1 (wave 1): on a phone the axis and every strip of a group share one column track, so a
+  // dot sits under its tick. Measured on the real boxes: the strip's 0 under the axis's 0, both ends level.
+  for (const width of [390, 320]) {
+    test(`at ${width} px each strip's 0 sits under its group's axis 0, within 1 px`, async ({ page }) => {
+      await preview(page, 'account=board')
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/lab')
+      await page.locator('[data-home-theses] details').evaluateAll((all) => all.forEach((d) => ((d as HTMLDetailsElement).open = true)))
+      const groups = await page.locator('[data-job-group]').evaluateAll((all) =>
+        all.map((g) => {
+          const axis = g.querySelector('[data-board-element="home.strip-axis"]')!
+          const zero = (el: Element) => {
+            const b = el.querySelector('[data-zero]')!.getBoundingClientRect()
+            return b.left + b.width / 2
+          }
+          const box = axis.getBoundingClientRect()
+          return {
+            job: g.getAttribute('data-job-group'),
+            axis: { left: box.left, right: box.right, zero: zero(axis) },
+            strips: [...g.querySelectorAll('[data-strip-marks]')].filter((s) => s.checkVisibility()).map((s) => {
+              const b = s.getBoundingClientRect()
+              return { left: b.left, right: b.right, width: b.width, zero: zero(s) }
+            }),
+          }
+        }),
+      )
+      const strips = groups.flatMap((g) => g.strips.map((s) => ({ ...s, job: g.job, axis: g.axis })))
+      // The board account draws strips in more than one group.
+      expect(new Set(strips.map((s) => s.job)).size, JSON.stringify(groups)).toBeGreaterThan(1)
+      for (const s of strips) {
+        expect(Math.abs(s.zero - s.axis.zero), `${s.job} zero`).toBeLessThanOrEqual(1)
+        expect(Math.abs(s.left - s.axis.left), `${s.job} left`).toBeLessThanOrEqual(1)
+        expect(Math.abs(s.right - s.axis.right), `${s.job} right`).toBeLessThanOrEqual(1)
+        // The strip's stated minimum: 96 px at 320, wider above.
+        expect(s.width).toBeGreaterThanOrEqual(width === 320 ? 95 : 160)
+      }
+    })
+  }
+
+  test('at 1440 px a heavy account keeps the home within 1800 px, the rest of each later job one tap away', async ({ page }) => {
+    await preview(page, 'account=many')
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/lab')
+    const note = (await page.locator('[data-past-data-note]').boundingBox())!
+    expect(note.y + note.height).toBeLessThanOrEqual(1800)
+    await expect(page.locator('[data-job-group="beat"] [data-thesis-row]:visible')).toHaveCount(3)
+    await expect(page.locator('[data-job-group="rise"] [data-thesis-row]:visible')).toHaveCount(2)
+    await expect(page.locator('[data-job-group="rise"]').getByText(/^Show \d+ more$/)).toBeVisible()
+  })
+
+  test('no control sits inside a row link, and the desktop job heads are headings, not toggles', async ({ page }) => {
+    await preview(page, 'account=board')
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/lab')
+    // A missing value inside a link says its reason in words: never a tip button nested in <a>.
+    expect(await page.locator('[data-thesis-row] button, [data-kept-model] button, [data-recent-run] button').count()).toBe(0)
+    await expect(page.locator('[data-kept-model]').first()).toBeVisible()
+    // From 640 px no job toggle is drawn: no tab stop announces "collapsed" over rows that show.
+    expect(await page.locator('[data-job-toggle]').evaluateAll((all) => all.filter((s) => s.checkVisibility()).length)).toBe(0)
+    await expect(page.getByRole('heading', { name: 'Beat a benchmark', level: 2 })).toBeVisible()
+    await expect(page.locator('[data-job-group="rise"] [data-thesis-row]').first()).toBeVisible()
+  })
+
+  test('Worth comparing draws its pair in the job measure, says "same job", and Compare opens A − B as the card', async ({ page }) => {
+    await preview(page, 'account=board')
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/lab')
+    const card = page.getByRole('region', { name: 'Worth comparing' })
+    await expect(card.locator('[data-pair-job="same"]')).toHaveText('· same job')
+    await expect(card.getByText('Gap A − B, 90% range')).toBeVisible()
+    const [a, b] = ((await card.getAttribute('data-worth-comparing')) ?? '').split(' ')
+    const href = (await card.locator('[data-pair-compare]').getAttribute('href')) ?? ''
+    const runs = decodeURIComponent(new URL(href, 'http://x').searchParams.get('runs') ?? '')
+    expect(runs.indexOf(a)).toBeGreaterThanOrEqual(0)
+    expect(runs.indexOf(a)).toBeLessThan(runs.indexOf(b))
+  })
 })
 
 test('every Lab page opens 16–56 px below the site header, at 1440 and 390 px (round-3 boards: about 32–48 px)', async ({ page }) => {

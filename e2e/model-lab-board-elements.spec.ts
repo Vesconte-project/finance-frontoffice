@@ -68,6 +68,8 @@ for (const viewport of Object.keys(BOARD_VIEWPORTS) as BoardViewport[]) {
     await page.setViewportSize({ width: BOARD_VIEWPORTS[viewport], height: 900 })
     await page.goto('/lab')
     await expect(page.getByRole('heading', { name: 'Your theses', level: 1 })).toBeVisible()
+    // The theses are drawn: never audit a page that has not settled.
+    await expect(page.locator('[data-thesis-row]').first()).toBeVisible()
     const audit = await expectBoard(page, 'home', viewport)
     // The strips draw the served points (BE-38); a thesis with no recorded job says why in its place.
     expect(audit.states['home.run-strip']).toBe('content')
@@ -88,12 +90,23 @@ for (const viewport of Object.keys(BOARD_VIEWPORTS) as BoardViewport[]) {
     await page.setViewportSize({ width: BOARD_VIEWPORTS[viewport], height: 900 })
     await page.goto('/lab/runs')
     await expect(page.getByRole('heading', { name: 'Runs', level: 1 })).toBeVisible()
+    // The h1 is drawn outside the body's Suspense boundary: wait for the rows, and for the
+    // loading state to be gone, never a timer.
+    await expect(page.locator('[data-run-row]').first()).toBeVisible()
+    await expect(page.locator('[data-runs-loading]')).toHaveCount(0)
+    // The pick tray is drawn once runs are picked, as on the board: pick two.
+    const boxes = page.locator('[data-run-row]').getByRole('checkbox')
+    await boxes.nth(0).check()
+    await boxes.nth(1).check()
+    await expect(page.locator('[data-compare-link]')).toBeVisible()
     const audit = await expectBoard(page, 'runs', viewport)
     expect(audit.states['runs.price-stamp']).toBe('being-built')
     if (viewport !== 'phone') {
       expect(audit.states['runs.strip']).toBe('content')
       expect(audit.states['runs.model']).toBe('content')
     }
+    expect(audit.states['runs.group-head']).toBe('content')
+    expect(audit.states['runs.pick-tray']).toBe('content')
   })
 }
 
