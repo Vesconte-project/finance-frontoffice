@@ -262,7 +262,7 @@ export function TodayView({ member, anchor, preview, buildHref, part }: { member
               <thead>
                 <tr className="border-b border-[var(--line)]">
                   <th scope="col" className={cn(EYEBROW, 'w-16 pb-2 font-normal')}>Stock</th>
-                  <th scope="col" className="pb-2 font-normal"><span className="inline-flex max-w-[15rem] items-center gap-2 text-[13px] text-content-primary"><MemberNumber n={1} /><span className="truncate" title={member.statement}>{member.statement}</span></span></th>
+                  <th scope="col" className="pb-2 font-normal" title={member.statement} data-head="member-1"><span className="flex min-w-0 max-w-[15rem] items-center gap-2 text-[13px] text-content-primary"><MemberNumber n={1} /><span className="min-w-0 truncate">{member.statement}</span></span></th>
                   <th scope="col" className="pb-2 font-normal max-md:hidden"><span className="inline-flex items-center gap-2 text-[13px] text-content-muted"><MemberNumber n={2} filled={false} />Not chosen</span></th>
                   <th scope="col" className={cn(EYEBROW, 'pb-2 font-normal')}>Agree</th>
                   <th scope="col" className={cn(EYEBROW, 'pb-2 font-normal')}>Panel call</th>
