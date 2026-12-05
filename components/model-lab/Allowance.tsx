@@ -25,7 +25,8 @@ export default function Allowance({ viewer }: { viewer: Viewer }) {
     )
   }
   const { quota } = viewer
-  const name = quota.kind === 'budget' ? 'Budget' : 'Allowance'
+  // Round-3 Home: "Coins" for a customer's allowance; an admin's budget keeps its own word.
+  const name = quota.kind === 'budget' ? 'Budget' : 'Coins'
   const renews = formatDay(quota.periodEndsAt)
   if (quota.remaining === null || quota.limit === null || quota.limit <= 0) {
     return (
@@ -39,17 +40,22 @@ export default function Allowance({ viewer }: { viewer: Viewer }) {
   const share = Math.max(0, Math.min(1, quota.remaining / quota.limit))
   const unit = left === 1 ? quota.unit.one : quota.unit.many
   const label = `${name}: ${left} of ${quota.limit} ${unit} left${renews ? `, renews ${renews}` : ''}`
+  // The board's block: the word and the renewal on one line, the track, then "40 of 60 left" in large figures.
   return (
-    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-label-sm" data-allowance="meter">
-      <span className="text-content-muted">{name}</span>
-      <span role="img" aria-label={label} className="relative block h-2 w-20 overflow-hidden rounded-[2px] border border-[var(--line-strong)]">
-        <i className="absolute inset-y-0 left-0 block bg-[var(--text)] forced-colors:bg-[CanvasText]" style={{ width: `${share * 100}%` }} />
+    <div className="w-full min-w-0 space-y-1.5 sm:w-56" data-allowance="meter">
+      <div className="flex items-baseline justify-between gap-3 text-caption">
+        <span className="inline-flex items-center gap-1.5 text-content-secondary">
+          <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full border border-current" />
+          {name}
+        </span>
+        {renews ? <span aria-hidden="true" className="whitespace-nowrap text-content-muted">Renews {renews}</span> : null}
+      </div>
+      <span role="img" aria-label={label} className="relative block h-1.5 w-full overflow-hidden rounded-[2px] border border-[var(--line-strong)]">
+        <i className="absolute inset-y-0 left-0 block bg-[var(--text-small)] forced-colors:bg-[CanvasText]" style={{ width: `${share * 100}%` }} />
       </span>
-      <span aria-hidden="true" className="whitespace-nowrap font-mono tabular-nums text-content-primary">
-        {left}
-        <span className="text-content-muted">/{quota.limit} {quota.unit.many}</span>
-      </span>
-      {renews ? <span aria-hidden="true" className="whitespace-nowrap text-content-muted">renews {renews}</span> : null}
+      <p aria-hidden="true" className="whitespace-nowrap font-mono tabular-nums text-content-secondary">
+        <span className="text-[18px] text-content-primary">{left}</span> of {quota.limit} left
+      </p>
     </div>
   )
 }

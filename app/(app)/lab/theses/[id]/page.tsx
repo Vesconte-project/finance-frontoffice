@@ -22,6 +22,7 @@ import { formatDay } from '@/lib/format-date'
 import FamilyMark from '@/components/model-lab/frame/FamilyMark'
 import { ComparePickProvider, PickTray } from '@/components/model-lab/runs/ComparePick'
 import RunsTable from '@/components/model-lab/runs/RunsTable'
+import { benchmarkSymbol, pageMeasure } from '@/lib/model-lab/run-strip'
 import { PhoneMoreList } from '@/components/model-lab/PhoneFold'
 import { PHONE_OPEN_RUNS, phoneFoldCount } from '@/lib/model-lab/phone-fold'
 import { jobInfo, stocksLabel, thesisFamily } from '@/lib/model-lab/lab-home'
@@ -173,7 +174,7 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
                 groups={groupByThesis(runIndex.data.items)}
                 facts={new Map([[id, { family: thesisFamily(summary), stocks: stocksLabel(summary.assets), onlyHref: null }]])}
                 caption={`${info.name}: this thesis’s runs, newest first`}
-                measure="After costs"
+                measure={pageMeasure(job, runIndex.data.items, [benchmarkSymbol(summary.sentence)])}
                 phoneOpen={PHONE_OPEN_RUNS}
                 phoneHeads={false}
               />

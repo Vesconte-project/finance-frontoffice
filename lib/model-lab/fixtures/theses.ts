@@ -83,20 +83,37 @@ const many = (
 const S = { universe: 'picks', benchmark: 'market', condition: 'any', gains: [5], losses: [3] } as const
 
 /**
- * Nine more theses for the `many` account, on top of the three above: twelve in all,
- * with a long statement, a long stock list, two drafts never tested and two tested
- * theses whose summary lacks its returns or its path. Synthetic; no market data.
+ * Nine more theses for the `many` account, on top of the winners and cheap theses: eleven in
+ * all, with a long statement, a long stock list, four drafts never run and two tested theses
+ * whose summary lacks its returns or its path. The two `fall-less` theses are drafts: the
+ * backend derives no job for `fall-less` and its preflight blocks such a run, so none can have
+ * run results (finance-backend `job_of`). Synthetic; no market data.
  */
 export const MANY_THESIS_SPECS: readonly ThesisSpec[] = [
   many('m-quality', 'High-quality companies with strong balance sheets outperform the market over a month', ['MSFT', 'JNJ', 'PG', 'KO', 'PEP', 'COST', 'V', 'MA', 'ADP', 'ITW', 'MMM', 'HD'], { ...S, who: 'quality', does: 'outperform', horizons: [20] }, { status: 'tested', seed: 71, ex: 2.1, checks: ['ok', 'ok', 'warn', 'ok', 'warn'], testedDaysAgo: 4 }),
   many('m-growth', 'Fast growers rise over two weeks', ['NVDA', 'AMD', 'AVGO', 'NOW'], { ...S, who: 'growth', does: 'rise', horizons: [10] }, { status: 'tested', seed: 82, ex: 6.4, checks: ['ok', 'ok', 'ok', 'ok', 'ok'], testedDaysAgo: 9 }),
-  many('m-liquid', 'Heavily traded stocks fall less than the market when volatility is high, over a week, after costs and slippage on every position change', ['SPY', 'AAPL', 'TSLA', 'AMZN', 'META'], { ...S, who: 'liquid', does: 'fall-less', condition: 'volatile', horizons: [5] }, { status: 'tested', seed: 93, ex: -0.8, checks: ['warn', 'bad', 'warn', 'ok', 'bad'], testedDaysAgo: 33, fading: true }),
+  many('m-liquid', 'Heavily traded stocks fall less than the market when volatility is high, over a week, after costs and slippage on every position change', ['SPY', 'AAPL', 'TSLA', 'AMZN', 'META'], { ...S, who: 'liquid', does: 'fall-less', condition: 'volatile', horizons: [5] }, { status: 'draft', seed: 93, ex: 0, checks: ['bad', 'bad', 'bad', 'bad', 'bad'], testedDaysAgo: 0 }),
   many('m-earnings', 'Companies just after earnings keep drifting the way the report pushed them', ['AAPL', 'MSFT', 'GOOGL'], { ...S, who: 'earnings', does: 'outperform', horizons: [10] }, { benchmarkFigure: 6.1, status: 'tested', seed: 104, ex: 0.6, checks: ['warn', 'warn', 'bad', 'warn', 'warn'], testedDaysAgo: 48 }),
   many('m-calm', 'Quiet stocks rise in calm markets over a month', ['KO', 'PG', 'CL'], { ...S, who: 'lowvol', does: 'rise', condition: 'calm', horizons: [20] }, { status: 'draft', seed: 115, ex: 0, checks: ['bad', 'bad', 'bad', 'bad', 'bad'], testedDaysAgo: 0 }),
   many('m-pullback', 'Recent winners recover after a pullback within a week', ['NVDA', 'META'], { ...S, who: 'momentum', does: 'rise', condition: 'pullback', horizons: [5] }, { status: 'draft', seed: 126, ex: 0, checks: ['bad', 'bad', 'bad', 'bad', 'bad'], testedDaysAgo: 0 }),
   many('m-value-eu', 'Cheap, profitable companies outperform big tech over a month', ['SAP', 'ASML', 'NOVO'], { ...S, who: 'value', does: 'outperform', benchmark: 'big-tech', horizons: [20] }, { status: 'tested', seed: 137, ex: -4.2, checks: ['bad', 'warn', 'bad', 'bad', 'warn'], testedDaysAgo: 16, missing: { returns: true } }),
-  many('m-falling', 'Quiet stocks fall less than the market when it is falling, over two weeks', ['KO', 'PG', 'JNJ', 'PEP', 'WMT'], { ...S, who: 'lowvol', does: 'fall-less', condition: 'falling', horizons: [10] }, { status: 'tested', seed: 148, ex: 3.0, checks: ['ok', 'ok', 'ok', 'warn', 'ok'], testedDaysAgo: 3, missing: { sparkline: true } }),
+  many('m-falling', 'Quiet stocks fall less than the market when it is falling, over two weeks', ['KO', 'PG', 'JNJ', 'PEP', 'WMT'], { ...S, who: 'lowvol', does: 'fall-less', condition: 'falling', horizons: [10] }, { status: 'draft', seed: 148, ex: 0, checks: ['bad', 'bad', 'bad', 'bad', 'bad'], testedDaysAgo: 0 }),
   many('m-winners-big', 'Recent winners outperform the rest of my list over two weeks', ['AAPL', 'MSFT', 'NVDA', 'GOOGL', 'AMZN', 'META', 'TSLA', 'AVGO'], { ...S, who: 'momentum', does: 'outperform', benchmark: 'peers', horizons: [10] }, { status: 'tested', seed: 159, ex: 1.2, checks: ['ok', 'warn', 'warn', 'bad', 'ok'], testedDaysAgo: 62, missing: { tested: true } }),
+]
+
+/**
+ * The `board` account (round-3 Home and HomePhone): the winners and cheap theses plus five more,
+ * so the home shows the board's states: three jobs and "Job not recorded", tested rows with
+ * several runs, and drafts that were never run ("Not run", "Draft"). Its tested theses have
+ * single runs in the fixture world (`createWorld`). The `fall-less` thesis is a draft for the
+ * backend's reason above. Synthetic; no market data.
+ */
+export const BOARD_THESIS_SPECS: readonly ThesisSpec[] = [
+  many('b-quality', 'High-quality companies outperform the market over a month', ['MSFT', 'JNJ', 'PG', 'COST', 'V', 'MA', 'HD', 'ADP'], { ...S, who: 'quality', does: 'outperform', horizons: [20] }, { status: 'tested', seed: 171, ex: 2.1, checks: ['ok', 'ok', 'warn', 'ok', 'warn'], testedDaysAgo: 3 }),
+  many('b-vote', 'Heavily traded stocks on my list outperform the market over a week', ['AAPL', 'TSLA', 'AMZN', 'META', 'NVDA'], { ...S, who: 'liquid', does: 'outperform', horizons: [5] }, { status: 'draft', seed: 182, ex: 0, checks: ['bad', 'bad', 'bad', 'bad', 'bad'], testedDaysAgo: 0 }),
+  many('b-growth', 'Fast growers go up over two weeks', ['NVDA', 'AMD', 'AVGO', 'NOW'], { ...S, who: 'growth', does: 'rise', horizons: [10] }, { status: 'tested', seed: 193, ex: 6.4, checks: ['ok', 'ok', 'ok', 'ok', 'ok'], testedDaysAgo: 5 }),
+  many('b-barrier', 'Recent winners reach a 5% gain before a 3% loss within two weeks', ['NVDA', 'META', 'AVGO'], { ...S, who: 'momentum', does: 'barrier', horizons: [10] }, { status: 'draft', seed: 204, ex: 0, checks: ['bad', 'bad', 'bad', 'bad', 'bad'], testedDaysAgo: 0 }),
+  many('b-falling', 'Quiet stocks fall less than the market when it is falling, over two weeks', ['KO', 'PG', 'JNJ', 'PEP', 'WMT'], { ...S, who: 'lowvol', does: 'fall-less', condition: 'falling', horizons: [10] }, { status: 'draft', seed: 215, ex: 0, checks: ['bad', 'bad', 'bad', 'bad', 'bad'], testedDaysAgo: 0 }),
 ]
 
 export function specId(key: string): string {
