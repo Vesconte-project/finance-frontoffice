@@ -76,7 +76,7 @@ export default function RunReport(props: Props) {
   const { parts: D } = runParts({ ...common, depth: depth === 'guided' ? 'advanced' : depth })
   const d = detail.ok && detail.data.status === 'completed' ? detail.data : null
   const detailMissing = detail.ok ? (d ? null : 'test_purged') : 'detail_unread'
-  const groups = reportBlocks(capabilities, { results: r, variant: v, detail: d, detailMissing, holdOutOffered: props.holdOut, ledger: props.ledger }, viewer.plan)
+  const groups = reportBlocks(capabilities, { results: r, variant: v, detail: d, detailMissing, holdOutOffered: props.holdOut, ledger: props.ledger, contributions: evidence?.contributions?.length ?? 0 }, viewer.plan)
   const job = r.job ?? v.job ?? null
   const entry = jobEntry(capabilities, job)
   const benchmark = v.benchmarkSymbol
@@ -157,7 +157,10 @@ export default function RunReport(props: Props) {
         return d?.prediction?.reliability ? big(d.prediction.reliability.count.toLocaleString('en-US'), 'Out-of-sample predictions') : null
       case 'why.importance': {
         const top = d?.prediction?.importanceRanges?.[0]
-        return top ? <p className="space-y-1"><span className="block font-mono text-body-sm text-content-primary">{top.feature}</span><span className="block text-caption text-content-muted">Weighed most</span></p> : null
+        if (top) return <p className="space-y-1"><span className="block font-mono text-body-sm text-content-primary">{top.feature}</span><span className="block text-caption text-content-muted">Weighed most</span></p>
+        // Without the model's importance, the stock that added most still reads (served apart).
+        const lead = [...(evidence?.contributions ?? [])].sort((x, y) => y.contributionPoints - x.contributionPoints)[0]
+        return lead ? <p className="space-y-1" data-top-contribution=""><span className="block font-mono text-body-sm text-content-primary">{lead.ticker}</span><span className="block text-caption text-content-muted">Added most</span></p> : null
       }
       case 'data.folds':
         return d?.prediction?.folds?.length ? big(`${d.prediction.folds.length}`, 'Folds tested in turn') : null

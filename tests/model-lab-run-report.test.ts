@@ -7,7 +7,7 @@ import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { DEFAULT_FIXTURE_STATE, FixtureSource } from '../lib/model-lab/fixtures/source'
 import { parseVariantDetail } from '../lib/model-lab/results'
 import { readBenchmarks, readNamedEpisodes, readRegimes, readSeedVariance, withRunContext } from '../lib/model-lab/run-context'
-import { jobBlocks, jobMeasure, KNOWN_REPORT_ORDER, leadVariant, readReportTab, reportHref, reportTabs, resolveBlock, type BlockData } from '../lib/model-lab/run-report'
+import { jobBlocks, jobMeasure, KNOWN_REPORT_ORDER, leadVariant, probeBlock, readReportTab, reportHref, reportTabs, resolveBlock, type BlockData } from '../lib/model-lab/run-report'
 
 /*
  * The run report (FO-4): the four run context blocks on variant detail, read strictly but
@@ -193,4 +193,18 @@ test('job measure: Beat reads points ahead, Go up its hit rate, the rest return 
   assert.equal(jobMeasure('rise', 'SPY').key, 'hitRate')
   assert.equal(jobMeasure('barrier', null).key, 'netReturn')
   assert.equal(jobMeasure(null, null).key, 'netReturn')
+})
+
+test('a block with other served parts stays open when one part is missing (Codex #209)', async () => {
+  const { results, variant, detail } = await single({ detail: 'v1' })
+  const base = { results, variant, detail, detailMissing: null }
+  // What drove it: the stocks that drove the run are served apart from the model's importance.
+  const noImportance = { ...detail, prediction: detail.prediction ? { ...detail.prediction, importanceRanges: null } : null }
+  assert.equal(probeBlock('why.importance', { ...base, detail: noImportance, contributions: 0 })?.present, false)
+  assert.equal(probeBlock('why.importance', { ...base, detail: noImportance, contributions: 4 })?.present, true)
+  // What was tested: the receipt and the settings are served apart from the envelope.
+  const noEnvelope = { ...variant, envelope: undefined, values: { horizon: 21 } }
+  assert.equal(probeBlock('honesty.envelope', { ...base, variant: noEnvelope })?.present, true)
+  const bare = { ...variant, envelope: undefined, values: {} }
+  assert.equal(probeBlock('honesty.envelope', { ...base, variant: bare, results: { ...results, receipt: null } })?.present, false)
 })

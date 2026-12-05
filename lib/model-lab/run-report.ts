@@ -185,6 +185,8 @@ export type BlockData = Readonly<{
   holdOutOffered?: boolean
   /** The run's trial ledger as the page has it (the block's other content); absent reads none. */
   ledger?: unknown
+  /** How many stock contributions the evidence serves: "What drove it" also holds them. Absent reads none. */
+  contributions?: number
 }>
 
 /** What the platform served for one block: present, or absent with its reason code. */
@@ -232,6 +234,8 @@ export function probeBlock(id: string, data: BlockData): Probe | null {
       if (d.prediction === undefined) return { present: false, reason: 'envelope_not_served' }
       return d.prediction?.reliability ? { present: true, reason: null } : { present: false, reason: d.unavailable['prediction.reliability'] ?? d.unavailable.prediction ?? 'not_recorded' }
     case 'why.importance':
+      // The block also holds the stocks that drove the run, served apart from the model's importance.
+      if ((data.contributions ?? 0) > 0) return { present: true, reason: null }
       if (!d) return onDetail(data, 'prediction')
       return d.prediction?.importanceRanges?.length ? { present: true, reason: null } : { present: false, reason: d.unavailable['prediction.importanceRanges'] ?? d.unavailable.prediction ?? (d.prediction === undefined ? 'envelope_not_served' : 'not_recorded') }
     case 'data.folds':
@@ -242,6 +246,9 @@ export function probeBlock(id: string, data: BlockData): Probe | null {
     case 'honesty.checks':
       return v.checks === undefined ? { present: false, reason: 'envelope_not_served' } : has(v.checks, v.unavailable.checks)
     case 'honesty.envelope':
+      // What was tested also holds the run's receipt and its settings, served apart from the envelope:
+      // without an envelope the block stays open while either is there (each part names what is missing).
+      if (!v.envelope && (r.receipt || Object.keys(v.values ?? {}).length)) return { present: true, reason: null }
       return v.envelope === undefined ? { present: false, reason: 'envelope_not_served' } : has(v.envelope, v.unavailable.envelope)
     case 'honesty.intervals':
       return v.intervals === undefined ? { present: false, reason: 'envelope_not_served' } : has(v.intervals, v.unavailable.intervals)
