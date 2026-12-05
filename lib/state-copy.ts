@@ -1460,7 +1460,7 @@ export const STATE_COPY = {
     where: '/lab/new when the capabilities route answers 404 (an older platform): never a form without its choices',
   },
   'lab.composer.again.refused': {
-    status: 'warning',
+    status: 'error',
     surface: 'page',
     section: 'Model Lab',
     statusLabel: 'Can’t reuse',

@@ -1,0 +1,579 @@
+'use client'
+
+import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
+import BeingBuilt, { BeingBuiltCell, BeingBuiltHead } from '@/components/ui/BeingBuilt'
+import AvailTag from '@/components/model-lab/frame/AvailTag'
+import FamilyMark from '@/components/model-lab/frame/FamilyMark'
+import { capabilityTag, type CapabilityBlock, type CapabilityJob, type FeatureEntry } from '@/lib/model-lab/capabilities'
+import { catalogueRows, reportChips, walkSchedule, TRADING_DAYS_PER_YEAR, type SelectedFeature } from '@/lib/model-lab/composer-board'
+import { boardElement } from '@/lib/model-lab/board-elements'
+import { parseStep } from '@/lib/model-lab/composer-steps'
+import type { Plan } from '@/lib/model-lab/contract'
+import type { FamilyHue } from '@/lib/model-lab/frame'
+import { IDEAS } from '@/lib/model-lab/ideas'
+import { labHref } from '@/lib/model-lab/ia'
+import { formatDay } from '@/lib/format-date'
+import { cn } from '@/lib/utils'
+
+/*
+ * The round-3 composer boards' blocks (Composer1..7) beyond the settings themselves. Each
+ * draws served fields only; where nothing is served the element keeps its place and size as
+ * "Being built" (FV-36, FV-37). Board element ids are registered in `board-elements.ts`.
+ */
+
+type Viewer = Readonly<{ plan: Plan }>
+
+function SubHead({ children, aside, id }: { children: React.ReactNode; aside?: React.ReactNode; id?: string }) {
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <h3 id={id} className="text-card-title text-content-primary">{children}</h3>
+      {aside ? <span className="font-mono text-caption text-content-muted">{aside}</span> : null}
+    </div>
+  )
+}
+
+/**
+ * Composer0..7, beside the title: "Prices to Nov 11, 2026". No price date is served, so the
+ * stamp stands in place as Being built, marked for the step on screen (`?step=` changes in place).
+ */
+export function PricesTo() {
+  const step = parseStep(useSearchParams().get('step'))
+  return <BeingBuiltCell subject="Prices to" width={180} height={32} element={`composer-${step}.prices-to`} />
+}
+
+/* ---------- Composer1: the job ---------- */
+
+/** A small static picture of what each job asks (Composer1 tiles): a line against a dashed one, a barrier dot, bars… */
+export function JobGlyph({ job }: { job: string }) {
+  const common = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
+  let body: React.ReactNode
+  switch (job) {
+    case 'beat':
+      body = (
+        <>
+          <path d="M2 26 L20 22 L34 24 L52 16 L70 14 L88 8" {...common} className="text-[var(--accent)]" />
+          <path d="M2 28 L30 25 L60 22 L88 16" {...common} strokeDasharray="3 3" className="text-content-muted" />
+        </>
+      )
+      break
+    case 'rise':
+      body = (
+        <>
+          <path d="M2 24 L88 24" {...common} strokeDasharray="3 3" className="text-content-muted" />
+          <path d="M2 26 L22 25 L40 22 L60 16 L88 8" {...common} />
+        </>
+      )
+      break
+    case 'barrier':
+      body = (
+        <>
+          <path d="M2 10 L88 10 M2 30 L88 30" {...common} className="text-content-muted" />
+          <path d="M2 20 L18 22 L32 18 L48 16 L60 11" {...common} />
+          <circle cx="60" cy="10" r="2.5" fill="currentColor" />
+        </>
+      )
+      break
+    case 'size':
+      body = <path d="M4 20 V14 M14 20 V24 M24 20 V10 M34 20 V26 M44 20 V16 M54 20 V22 M64 20 V12 M74 20 V24 M84 20 V17 M2 20 H88" {...common} />
+      break
+    case 'crash':
+      body = (
+        <>
+          <path d="M2 30 L88 30" {...common} strokeDasharray="3 3" className="text-content-muted" />
+          <path d="M2 10 L20 9 L34 12 L46 11 L58 28 L74 26 L88 24" {...common} />
+        </>
+      )
+      break
+    case 'risk':
+      body = <path d="M2 20 L10 19 L16 21 L24 20 L30 10 L36 30 L42 12 L48 26 L56 20 L70 21 L88 20" {...common} />
+      break
+    case 'rank':
+      body = <path d="M2 6 H86 M2 12 H70 M2 18 H58 M2 24 H44 M2 30 H30" {...common} strokeWidth={2.5} strokeLinecap="butt" />
+      break
+    case 'rating':
+      body = <path d="M2 30 H14 V24 H2 Z M20 30 H32 V20 H20 Z M38 30 H50 V16 H38 Z M56 30 H68 V10 H56 Z M74 30 H86 V4 H74 Z" {...common} />
+      break
+    default:
+      body = <path d="M2 20 L30 16 L60 22 L88 14" {...common} />
+  }
+  return (
+    <svg viewBox="0 0 90 36" width="90" height="36" aria-hidden="true" className="my-1 text-content-primary max-sm:hidden" data-job-glyph={job}>
+      {body}
+    </svg>
+  )
+}
+
+/**
+ * Composer1 "What the job decides": each job's row with the report blocks it shows (served
+ * `result_blocks`, each with its served availability). What it measures, its classes and its
+ * benchmark role are not served by job: those columns stand in place as Being built.
+ */
+export function JobDecides({ jobs, chosen, blocks }: { jobs: readonly CapabilityJob[]; chosen: CapabilityJob | null; blocks: readonly CapabilityBlock[] }) {
+  const rows = jobs.filter((j) => j.availability.state !== 'needs_decision' && !j.example)
+  return (
+    <div className="space-y-2" {...boardElement('composer-job.job-decides')}>
+      <SubHead aside="Measure · benchmark · report">What the job decides</SubHead>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[44rem] border-collapse text-left text-sm">
+          <thead>
+            <tr className="border-b border-[var(--line)] font-mono text-caption uppercase tracking-wide text-content-muted">
+              <th scope="col" className="py-2 pr-3 font-normal">Job</th>
+              <th scope="col" className="py-2 pr-3 font-normal"><BeingBuiltHead>Measure</BeingBuiltHead></th>
+              <th scope="col" className="py-2 pr-3 font-normal"><BeingBuiltHead>Classes</BeingBuiltHead></th>
+              <th scope="col" className="py-2 pr-3 font-normal"><BeingBuiltHead>Benchmark</BeingBuiltHead></th>
+              <th scope="col" className="py-2 font-normal">Result blocks</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((job) => {
+              const { chips } = reportChips(job, blocks)
+              const on = chosen?.id === job.id
+              return (
+                <tr key={job.id} className="border-b border-[var(--line)] align-top" data-job-row={job.id} aria-current={on ? 'true' : undefined}>
+                  <th scope="row" className={cn('whitespace-nowrap py-1.5 pr-3 font-normal', on ? 'font-medium text-content-primary' : 'text-content-secondary')}>
+                    {on ? <span aria-hidden="true" className="mr-1 text-[var(--accent)]">▸</span> : null}
+                    {job.name}
+                  </th>
+                  <td className="py-1.5 pr-3"><BeingBuiltCell subject={`${job.name} measure`} width={150} height={20} /></td>
+                  <td className="py-1.5 pr-3"><BeingBuiltCell subject={`${job.name} classes`} width={64} height={20} /></td>
+                  <td className="py-1.5 pr-3"><BeingBuiltCell subject={`${job.name} benchmark`} width={80} height={20} /></td>
+                  <td className="py-1.5">
+                    {chips.length === 0 ? (
+                      <span className="inline-flex rounded-sm border border-dashed border-[var(--line-strong)] px-2 py-0.5 text-caption text-content-muted">Not defined yet</span>
+                    ) : (
+                      <ReportChipLine chips={chips} />
+                    )}
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
+function ReportChipLine({ chips }: { chips: ReturnType<typeof reportChips>['chips'] }) {
+  return (
+    <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-caption text-content-primary">
+      {chips.map((c, i) => (
+        <span key={c.id} className="inline-flex items-center gap-1.5">
+          {i > 0 ? <span aria-hidden="true" className="text-content-muted">·</span> : null}
+          {c.availability && c.availability.state !== 'available' ? (
+            <span className="rounded-sm border border-dashed border-[var(--line-strong)] px-1.5 py-0.5 text-content-muted" title={c.availability.reason ?? undefined}>{c.title}</span>
+          ) : (
+            <span>{c.title}</span>
+          )}
+        </span>
+      ))}
+    </span>
+  )
+}
+
+/** Composer1 "From a thesis": the starting ideas, each opening the composer with its sentence. */
+export function IdeaChips({ jobs }: { jobs: readonly CapabilityJob[] }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2" {...boardElement('composer-job.ideas')}>
+      <span className="text-sm text-content-muted">From a thesis</span>
+      {IDEAS.map((idea) => {
+        const job = jobs.find((j) => j.derivedFrom?.field === 'sentence.does' && j.derivedFrom.value === idea.sentence.does)
+        return (
+          <Link
+            key={idea.key}
+            href={labHref.newThesis({ idea: idea.key })}
+            className="inline-flex min-h-9 items-center gap-2 rounded-md border border-[var(--line)] px-3 text-sm text-content-primary hover:border-[var(--line-strong)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+          >
+            {idea.title}
+            {job ? <span className="font-mono text-caption text-content-muted">{job.name}</span> : null}
+          </Link>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Composer7 "Report shows": the chosen job's report, as chips. */
+export function ReportShows({ job, blocks }: { job: CapabilityJob | null; blocks: readonly CapabilityBlock[] }) {
+  if (!job) return null
+  const { chips } = reportChips(job, blocks)
+  return (
+    <div className="space-y-2" {...boardElement('composer-review.report-shows')}>
+      <SubHead aside="set by the job">Report shows</SubHead>
+      <ul className="flex flex-wrap gap-2" aria-label="Report shows">
+        {chips.map((c) => (
+          <li
+            key={c.id}
+            className={cn('rounded-md border px-3 py-1.5 text-sm', c.availability && c.availability.state !== 'available' ? 'border-dashed border-[var(--line-strong)] text-content-muted' : 'border-[var(--line)] text-content-primary')}
+          >
+            {c.title}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/* ---------- Composer2: the stocks ---------- */
+
+/** Composer2 "Prices on file": each stock's years of prices, with the years this run uses outlined. No coverage is served by stock. */
+export function PricesOnFile() {
+  return (
+    <BeingBuilt size="chart" height={190} label="Prices on file" element="composer-stocks.prices-on-file">
+      Each stock’s years of prices, with the years this run uses outlined.
+    </BeingBuilt>
+  )
+}
+
+/** Composer2 "Stored with the run": the rule, the tickers and the day the list was resolved. */
+export function StoredWithRun({ rule, tickers, resolved }: { rule: string; tickers: readonly string[]; resolved: string | null }) {
+  const day = formatDay(resolved)
+  return (
+    <div className="space-y-2" {...boardElement('composer-stocks.stored-with-run')}>
+      <SubHead>Stored with the run</SubHead>
+      <dl className="divide-y divide-[var(--line)] border-y border-[var(--line)] text-sm">
+        <div className="grid grid-cols-[6rem_minmax(0,1fr)] gap-3 py-2">
+          <dt className="text-content-muted">Rule</dt>
+          <dd className="m-0 font-mono text-content-primary">{rule}</dd>
+        </div>
+        <div className="grid grid-cols-[6rem_minmax(0,1fr)] gap-3 py-2">
+          <dt className="text-content-muted">Tickers</dt>
+          <dd className="m-0 break-words font-mono text-content-primary">{tickers.length > 0 ? tickers.slice(0, 24).join(' ') + (tickers.length > 24 ? ` +${tickers.length - 24}` : '') : 'None yet'}</dd>
+        </div>
+        {day ? (
+          <div className="grid grid-cols-[6rem_minmax(0,1fr)] gap-3 py-2">
+            <dt className="text-content-muted">Resolved</dt>
+            <dd className="m-0 font-mono text-content-primary">{day}</dd>
+          </div>
+        ) : null}
+      </dl>
+      <p className="text-caption text-content-muted">A sector or watchlist rule stores today’s members only.</p>
+    </div>
+  )
+}
+
+/* ---------- Composer3: the target ---------- */
+
+/** Composer3 "Classes": how many answers the model gives. Not served per job, so it stands as Being built. */
+export function ClassesRow() {
+  return (
+    <BeingBuilt size="inline" label="Classes" element="composer-target.classes">
+      How many answers the model picks between, set by the job.
+    </BeingBuilt>
+  )
+}
+
+/** Composer3 "Beats by at least": a margin under which a win counts as a miss. Not a setting the platform takes. */
+export function BeatsByRow() {
+  return (
+    <BeingBuilt size="inline" label="Beats by at least" element="composer-target.beats-by">
+      A margin under which a small win counts as a miss.
+    </BeingBuilt>
+  )
+}
+
+/** Composer3 "Hit means": the job's own definition, read from the served setting label, with the way back to the job. */
+export function HitMeans({ text, onChangeJob }: { text: string; onChangeJob: () => void }) {
+  return (
+    <div className="space-y-1" {...boardElement('composer-target.hit-means')}>
+      <SubHead>Hit means</SubHead>
+      <p className="text-caption text-content-muted">Set by the job.</p>
+      <p className="flex flex-wrap items-baseline gap-3 text-sm text-content-primary">
+        <span>{text}</span>
+        <button type="button" onClick={onChangeJob} className="min-h-6 font-mono text-caption text-content-primary underline decoration-[var(--line-strong)] underline-offset-4">Change job</button>
+      </p>
+    </div>
+  )
+}
+
+/** Composer3 "Past hit rate": how often these stocks beat the benchmark before any model. No base rate is served. */
+export function PastHitRate() {
+  return (
+    <BeingBuilt size="chart" height={270} label="Past hit rate" element="composer-target.past-hit-rate">
+      How often your stocks met the target in the past, before any model.
+    </BeingBuilt>
+  )
+}
+
+/* ---------- Composer4: the features ---------- */
+
+/** Composer4 "Start from a set": saved sets and the set of an earlier run. No sets route is served. */
+export function StartFromSet() {
+  return (
+    <BeingBuilt size="block" height={190} label="Start from a set" element="composer-features.feature-sets">
+      Your saved feature sets and those of earlier runs, ready to start from.
+    </BeingBuilt>
+  )
+}
+
+/**
+ * Composer4 "Catalogue": one row per served source, one tick per feature, "In this run"
+ * ticks solid. Drawn only when the full catalogue is served (BE-40); otherwise Being built.
+ */
+export function CatalogueBars({ catalogue, inRun, families, viewer }: { catalogue: readonly FeatureEntry[] | null; inRun: ReadonlySet<string>; families: readonly { id: string; availability: CapabilityBlock['availability'] }[]; viewer: Viewer }) {
+  if (!catalogue || catalogue.length === 0) {
+    return (
+      <BeingBuilt size="chart" height={210} label="Catalogue" element="composer-features.catalogue">
+        Every feature on file, one tick each, grouped by where it comes from.
+      </BeingBuilt>
+    )
+  }
+  const rows = catalogueRows(catalogue, inRun)
+  const max = Math.max(...rows.map((r) => r.ticks.length))
+  const fundamentals = families.filter((f) => f.availability.state !== 'available')
+  return (
+    <div className="space-y-2" {...boardElement('composer-features.catalogue')} data-catalogue="served">
+      <SubHead aside={`${catalogue.length} features · one tick each`}>Catalogue</SubHead>
+      <ul className="divide-y divide-[var(--line)] border-y border-[var(--line)]" aria-label="Catalogue">
+        {rows.map((row) => (
+          <li key={row.source} className="grid grid-cols-[minmax(7rem,11rem)_minmax(0,1fr)_2.5rem_minmax(6rem,auto)] items-center gap-3 py-2 text-sm" data-catalogue-source={row.source}>
+            <span className="text-content-primary">{row.label}</span>
+            <span
+              role="img"
+              aria-label={`${row.label}: ${row.ticks.length} features, ${row.ticks.filter((t) => t.used).length} in this run`}
+              className="flex h-4 items-stretch gap-px"
+              style={{ width: `${Math.max(6, (row.ticks.length / max) * 100)}%` }}
+            >
+              {row.ticks.map((t) => (
+                <i key={t.id} className={cn('block flex-1', t.used ? 'bg-[var(--text)]' : t.available ? 'bg-[var(--line-strong)]' : 'bg-[var(--line)]')} />
+              ))}
+            </span>
+            <span className="text-right font-mono text-caption tabular-nums text-content-muted">{row.ticks.length}</span>
+            <span className="text-right text-caption text-content-muted">
+              {row.available > 0 && row.notYet > 0 ? `${row.available} available · ${row.notYet} not yet` : row.available > 0 ? `${row.available} available` : <AvailTag tag="Not yet" />}
+            </span>
+          </li>
+        ))}
+        {/* Families the catalogue does not list yet (fundamentals…): one row per served tag. */}
+        {[...new Set(fundamentals.map((f) => capabilityTag(f.availability, viewer).tag))].map((tag) => {
+          const group = fundamentals.filter((f) => capabilityTag(f.availability, viewer).tag === tag)
+          return (
+            <li key={tag} className="grid grid-cols-[minmax(7rem,1fr)_auto] items-center gap-3 py-2 text-sm">
+              <span className="text-content-primary">{group.map((f) => f.id).join(', ')}</span>
+              <AvailTag tag={tag} reason={group[0].availability.reason} />
+            </li>
+          )
+        })}
+      </ul>
+      <p className="flex flex-wrap items-center gap-4 text-caption text-content-muted" aria-hidden="true">
+        <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-0.5 bg-[var(--text)]" />In this run</span>
+        <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-0.5 bg-[var(--line-strong)]" />Not used</span>
+      </p>
+    </div>
+  )
+}
+
+/**
+ * Composer4 "Selected features": every column this run reads, with its family's ring. What
+ * each measures comes from the catalogue when served; today's value and its link to the move
+ * ahead are not served, so those columns stand as Being built.
+ */
+export function SelectedFeatures({ rows, held }: { rows: readonly SelectedFeature[]; held: ReadonlySet<FamilyHue> }) {
+  return (
+    <div className="space-y-2" {...boardElement('composer-features.selected-features')}>
+      <SubHead aside={`${rows.length} · from the Feature Lab`}>Selected features</SubHead>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
+          <thead>
+            <tr className="border-b border-[var(--line)] font-mono text-caption uppercase tracking-wide text-content-muted">
+              <th scope="col" className="py-2 pr-3 font-normal">Family</th>
+              <th scope="col" className="py-2 pr-3 font-normal">Feature</th>
+              <th scope="col" className="py-2 pr-3 font-normal">{rows.some((r) => r.measures !== null) ? 'Measures' : <BeingBuiltHead>Measures</BeingBuiltHead>}</th>
+              <th scope="col" className="py-2 pr-3 font-normal"><BeingBuiltHead>Latest value</BeingBuiltHead></th>
+              <th scope="col" className="py-2 font-normal"><BeingBuiltHead>Link to the move ahead</BeingBuiltHead></th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id} className="border-b border-[var(--line)]" data-selected-feature={r.id}>
+                <td className="py-1 pr-3">
+                  {r.family ? <FamilyMark family={r.family} held={held} className="text-caption" /> : (
+                    <span className="inline-flex items-center gap-2 text-caption text-content-primary">
+                      <span aria-hidden="true" className="inline-block h-3 w-3 rounded-full border-2 border-[var(--text)]" />Always in
+                    </span>
+                  )}
+                </td>
+                <td className="py-1 pr-3 font-mono text-content-primary">{r.id}</td>
+                <td className="max-w-[22rem] py-1 pr-3 text-content-secondary">{r.measures ? <span className="line-clamp-1" title={r.measures}>{r.measures}</span> : <BeingBuiltCell subject={`${r.id} measures`} width={160} height={18} />}</td>
+                <td className="py-1 pr-3"><BeingBuiltCell subject={`${r.id} latest value`} width={72} height={18} /></td>
+                <td className="py-1"><BeingBuiltCell subject={`${r.id} link to the move ahead`} width={150} height={18} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
+/* ---------- Composer5: how it is tested ---------- */
+
+/**
+ * Composer5 "How it is tested": the walk-forward windows the settings on screen describe,
+ * learn then test, step by step, with the sealed final months hatched. Drawn from the served
+ * settings (history, learning window, test length, embargo, hold-out), before any run.
+ */
+export function TestingChart({ historyYears, train, test, embargo, holdoutMonths }: { historyYears: number; train: number; test: number; embargo: number; holdoutMonths: number | null }) {
+  const plan = walkSchedule({ historyYears, train, test, embargo, holdoutMonths })
+  const rowH = 8
+  const total = plan ? plan.days + plan.sealed : 1
+  // Drawn in percent of the width (the SVG stretches; labels are HTML, so text stays 12 px at every width).
+  const x = (d: number) => (d / total) * 100
+  const rows = plan?.steps ?? []
+  const H = Math.max(rows.length, 4) * rowH
+  const years = Math.max(1, Math.round(historyYears))
+  return (
+    <div className="space-y-2" {...boardElement('composer-model.how-tested')}>
+      <SubHead aside={`${years} ${years === 1 ? 'year' : 'years'} of prices`}>How it is tested</SubHead>
+      {plan && rows.length > 0 ? (
+        <>
+          <svg viewBox={`0 0 100 ${H}`} preserveAspectRatio="none" className="block w-full" style={{ height: H }} role="img" aria-label={`${plan.count} steps: learns ${plan.learn} trading days, tests ${plan.test}, embargo ${plan.embargo}${plan.sealed ? `, final ${holdoutMonths} months sealed` : ''}`}>
+            {rows.map((s, i) => (
+              <g key={i}>
+                <rect x={x(s.learnFrom)} y={i * rowH} width={Math.max(0.1, x(s.learnTo) - x(s.learnFrom))} height={rowH - 3} fill="var(--line-strong)" />
+                <rect x={x(s.testTo - plan.test)} y={i * rowH} width={Math.max(0.25, x(s.testTo) - x(s.testTo - plan.test))} height={rowH - 3} fill="var(--accent)" />
+              </g>
+            ))}
+            {plan.sealed > 0 ? (
+              <rect x={x(plan.days)} y={0} width={x(total) - x(plan.days)} height={H} fill="none" stroke="var(--line-strong)" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
+            ) : null}
+          </svg>
+          <div aria-hidden="true" className="relative h-4 font-mono text-caption text-content-muted">
+            {Array.from({ length: years + 1 }, (_, i) => (
+              <span key={i} className="absolute top-0 -translate-x-1/2 first:translate-x-0 last:-translate-x-full" style={{ left: `${x(i * TRADING_DAYS_PER_YEAR)}%` }}>
+                {i === 0 ? `−${years}y` : i === years ? 'now' : `−${years - i}y`}
+              </span>
+            ))}
+          </div>
+          <p className="flex flex-wrap gap-x-5 gap-y-1 text-caption text-content-muted">
+            <span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="inline-block h-1.5 w-4 bg-[var(--line-strong)]" />Learns {plan.learn} trading days</span>
+            <span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="inline-block h-1.5 w-4 bg-[var(--accent)]" />Tests {plan.test}, unseen</span>
+            <span>{plan.count} steps · embargo of {plan.embargo} trading days</span>
+            {plan.sealed > 0 ? <span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="inline-block h-3 w-3 border border-dashed border-[var(--line-strong)]" />Sealed final {holdoutMonths} months</span> : null}
+          </p>
+        </>
+      ) : (
+        <p className="rounded-md border border-dashed border-[var(--line-strong)] px-4 py-6 text-sm text-content-primary" data-how-tested="too-short">
+          The learning window and one test step do not fit in {years} {years === 1 ? 'year' : 'years'}. Use more history or a shorter window.
+        </p>
+      )}
+    </div>
+  )
+}
+
+/* ---------- Composer6: rules on confidence ---------- */
+
+export type ConfidenceExample = Readonly<{ daily: readonly number[] }>
+
+/** Daily confidence smoothed over `days` (trailing mean). */
+function smoothed(series: readonly number[], days: number): number[] {
+  const n = Math.max(1, Math.round(days))
+  return series.map((_, i) => {
+    const from = Math.max(0, i - n + 1)
+    const slice = series.slice(from, i + 1)
+    return slice.reduce((a, b) => a + b, 0) / slice.length
+  })
+}
+
+/**
+ * Composer6 "Rules on confidence": an explainer of the buy, sell and smoothing rules on one
+ * stock's confidence. The platform serves no such series, so production shows Being built in
+ * its place; fixtures and tests pass a made-up `example` (FV-37: made-up facts in fixtures only).
+ */
+export function ConfidenceChart({ example, buyAt, sellBelow, smooth }: { example: ConfidenceExample | null; buyAt: readonly number[]; sellBelow: number; smooth: number }) {
+  if (!example) {
+    return (
+      <BeingBuilt size="chart" height={300} label="Rules on confidence" element="composer-rules.rules-chart">
+        One stock’s daily confidence, with your buy and sell lines and the days held.
+      </BeingBuilt>
+    )
+  }
+  const daily = example.daily
+  const line = smoothed(daily, smooth)
+  const lo = 35
+  const hi = 80
+  // Percent of the plot box (the SVG stretches; labels are HTML, so text stays 12 px at every width).
+  const x = (i: number) => (i / Math.max(1, daily.length - 1)) * 100
+  const y = (v: number) => (1 - (v - lo) / (hi - lo)) * 100
+  const path = (s: readonly number[]) => s.map((v, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(2)} ${y(v).toFixed(2)}`).join(' ')
+  // Held days: in once the smoothed line reaches the buy line, out once it falls below the sell line.
+  const held = buyAt.map((buy) => {
+    const spans: [number, number][] = []
+    let start: number | null = null
+    line.forEach((v, i) => {
+      if (start === null && v >= buy) start = i
+      else if (start !== null && v < sellBelow) {
+        spans.push([start, i])
+        start = null
+      }
+    })
+    if (start !== null) spans.push([start, line.length - 1])
+    return { buy, spans }
+  })
+  const label = 'absolute right-0 left-2 -translate-y-1/2 text-caption text-content-primary'
+  return (
+    <div className="space-y-2" {...boardElement('composer-rules.rules-chart')} data-rules-chart="example">
+      <SubHead aside="Example stock, made-up days">Rules on confidence</SubHead>
+      <p className="flex flex-wrap gap-4 text-caption text-content-muted" aria-hidden="true">
+        <span className="inline-flex items-center gap-1.5"><i className="inline-block h-px w-4 bg-[var(--text-small)]" />Daily confidence</span>
+        <span className="inline-flex items-center gap-1.5"><i className="inline-block h-0.5 w-4 bg-[var(--text)]" />Smoothed over {smooth} days</span>
+      </p>
+      <div className="grid grid-cols-[2.5rem_minmax(0,1fr)_7.5rem]" role="img" aria-label={`Example: buy at ${buyAt.join(' or ')}%, sell below ${sellBelow}%, smoothed over ${smooth} days, ${daily.length} trading days`}>
+        <div aria-hidden="true" className="relative h-[200px] font-mono text-caption text-content-muted max-sm:h-[150px]">
+          {[40, 50, 60, 70].map((v) => <span key={v} className="absolute left-0 -translate-y-1/2" style={{ top: `${y(v)}%` }}>{v}%</span>)}
+        </div>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="block h-[200px] w-full max-sm:h-[150px]" aria-hidden="true">
+          <path d={path(daily)} fill="none" stroke="var(--text-small)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+          <path d={path(line)} fill="none" stroke="var(--text)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+          {buyAt.map((b, i) => (
+            <line key={b} x1="0" x2="100" y1={y(b)} y2={y(b)} stroke="var(--accent)" strokeWidth="1.5" strokeDasharray={i === 0 ? undefined : '6 4'} vectorEffect="non-scaling-stroke" />
+          ))}
+          <line x1="0" x2="100" y1={y(sellBelow)} y2={y(sellBelow)} stroke="var(--accent)" strokeWidth="1.5" strokeDasharray="2 3" vectorEffect="non-scaling-stroke" />
+        </svg>
+        <div aria-hidden="true" className="relative h-[200px] max-sm:h-[150px]">
+          {buyAt.map((b, i) => <span key={b} className={label} style={{ top: `${y(b) - 5}%` }}>{i === 0 ? `Buy at ${b}%` : `or at ${b}%`}</span>)}
+          <span className={label} style={{ top: `${y(sellBelow) + 5}%` }}>Sell below {sellBelow}%</span>
+        </div>
+        {held.map((h) => (
+          <div key={h.buy} className="col-span-3 grid grid-cols-subgrid items-center pt-2" aria-hidden="true">
+            <span />
+            <span className="relative block h-1.5">
+              {h.spans.map(([a, b]) => <i key={a} className="absolute inset-y-0 block bg-[var(--text)]" style={{ left: `${x(a)}%`, width: `${Math.max(0.5, x(b) - x(a))}%` }} />)}
+            </span>
+            <span className="pl-2 text-caption text-content-primary">Held · {h.buy}%</span>
+          </div>
+        ))}
+        <span className="col-start-2 pt-2 font-mono text-caption text-content-muted" aria-hidden="true">{daily.length} trading days</span>
+      </div>
+    </div>
+  )
+}
+
+/* ---------- Composer7: costs and the variant grid ---------- */
+
+/** Composer7 round trip: a buy and a sell each pay the cost and the slippage. */
+export function RoundTrip({ cost, slip }: { cost: number; slip: number }) {
+  const total = 2 * (cost + slip)
+  const share = (n: number) => `${total > 0 ? (n / total) * 100 : 25}%`
+  return (
+    <div className="space-y-1.5" {...boardElement('composer-review.round-trip')}>
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <span role="img" aria-label={`Round trip: cost ${cost} + ${cost}, slippage ${slip} + ${slip} bps`} className="flex h-3 w-full max-w-[15rem] overflow-hidden rounded-sm border border-[var(--line-strong)]">
+          <i className="block bg-[var(--text)]" style={{ width: share(cost) }} />
+          <i className="block border-x border-[var(--line-strong)]" style={{ width: share(slip) }} />
+          <i className="block bg-[var(--text)]" style={{ width: share(cost) }} />
+          <i className="block border-l border-[var(--line-strong)]" style={{ width: share(slip) }} />
+        </span>
+        <span className="text-right font-mono text-sm tabular-nums text-content-primary">
+          {total} bps a round trip
+          <span className="block text-caption text-content-muted">= {(total / 100).toFixed(2)}% of the trade</span>
+        </span>
+      </div>
+      <p className="flex flex-wrap gap-4 text-caption text-content-muted" aria-hidden="true">
+        <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 bg-[var(--text)]" />Cost {cost} + {cost}</span>
+        <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 border border-[var(--line-strong)]" />Slippage {slip} + {slip}</span>
+      </p>
+    </div>
+  )
+}

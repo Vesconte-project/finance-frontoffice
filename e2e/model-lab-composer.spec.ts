@@ -13,7 +13,7 @@ async function open(page: Page, step?: string) {
 }
 
 function summary(page: Page) {
-  return page.getByRole('complementary', { name: 'Your run' })
+  return page.getByRole('complementary', { name: 'This run' })
 }
 
 /** The Checks section itself, inside the Review step's own section. */
@@ -65,8 +65,9 @@ test('the job sets the sentence, and only available jobs can be picked', async (
   const jobs = page.getByRole('list', { name: 'Jobs' })
   await jobs.locator('[data-job="beat"]').click()
   await expect(jobs.locator('[data-job="beat"]')).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('button', { name: 'outperform', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'the market' })).toBeVisible()
+  // The sentence asks the board's question: "Will my stocks beat SPY over 10 trading days?"
+  await expect(page.getByRole('button', { name: 'beat', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'SPY', exact: true })).toBeVisible()
   await jobs.locator('[data-job="rise"]').click()
   await expect(page.getByRole('button', { name: 'go up', exact: true })).toBeVisible()
   // A job that is not built yet is drawn with its tag and cannot be picked.
@@ -76,21 +77,23 @@ test('the job sets the sentence, and only available jobs can be picked', async (
 
 test('a verb without a comparison drops the benchmark blank', async ({ page }) => {
   await open(page)
-  await expect(page.getByRole('button', { name: 'the market' })).toHaveCount(0)
+  // A new thesis opens on the board's question, which beats a benchmark.
+  await expect(page.getByRole('button', { name: 'SPY', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'beat', exact: true }).click()
+  await page.getByRole('button', { name: /^go up/ }).click()
+  await expect(page.getByRole('button', { name: 'SPY', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'go up', exact: true }).click()
   await page.getByRole('button', { name: /^outperform/ }).click()
-  await expect(page.getByRole('button', { name: 'the market' })).toBeVisible()
-  await page.getByRole('button', { name: 'outperform', exact: true }).click()
-  await page.getByRole('button', { name: /^go up/ }).click()
-  await expect(page.getByRole('button', { name: 'the market' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'SPY', exact: true })).toBeVisible()
 })
 
 test('the gain and loss version turns both targets into blanks', async ({ page }) => {
   await open(page)
-  await page.getByRole('button', { name: 'go up', exact: true }).click()
+  await page.getByRole('button', { name: 'beat', exact: true }).click()
   await page.getByRole('button', { name: /reach a gain before a loss/ }).click()
-  await expect(page.getByRole('button', { name: '+5%' })).toBeVisible()
-  await expect(page.getByRole('button', { name: '−3%' })).toBeVisible()
+  // "Will my stocks gain 5% before losing 3% over …": both targets are blanks.
+  await expect(page.getByRole('button', { name: '5%', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: '3%', exact: true })).toBeVisible()
 })
 
 test('the universe blank in the sentence opens the Stocks step', async ({ page }) => {
@@ -107,10 +110,10 @@ test('several values can be compared, and the number of variants follows', async
   await addStocks(page, ['FXA1', 'FXA2'])
   // The Job step draws no value line of its own, so the sliders counted are the sentence's.
   await rail(page).getByRole('button', { name: /Job/ }).click()
-  await page.getByRole('button', { name: 'two weeks' }).click()
+  await page.getByRole('button', { name: '10 trading days' }).click()
   await page.getByLabel('Compare several values').check()
-  await page.getByRole('button', { name: 'a week', exact: true }).click()
-  await page.getByRole('button', { name: 'a month', exact: true }).click()
+  await page.getByRole('button', { name: '5 trading days', exact: true }).click()
+  await page.getByRole('button', { name: '20 trading days', exact: true }).click()
   await expect(page.getByRole('slider')).toHaveCount(3)
   await expect(rail(page)).toContainText('5, 10 and 20 days')
   await expect(summary(page).locator('[data-composer-variants]')).toContainText('3 variants', { timeout: 30_000 })
@@ -118,9 +121,9 @@ test('several values can be compared, and the number of variants follows', async
 
 test('a point moves and is removed from the keyboard, and the last point stays', async ({ page }) => {
   await open(page)
-  await page.getByRole('button', { name: 'two weeks' }).click()
+  await page.getByRole('button', { name: '10 trading days' }).click()
   await page.getByLabel('Compare several values').check()
-  await page.getByRole('button', { name: 'a month', exact: true }).click()
+  await page.getByRole('button', { name: '20 trading days', exact: true }).click()
 
   const first = page.getByRole('slider', { name: /point 1 of 2/ })
   await first.focus()
@@ -138,10 +141,10 @@ test('a point moves and is removed from the keyboard, and the last point stays',
 
 test('clicking the line places a point, and an exact value can be typed', async ({ page }) => {
   await open(page)
-  await page.getByRole('button', { name: 'two weeks' }).click()
+  await page.getByRole('button', { name: '10 trading days' }).click()
   await page.getByLabel('Compare several values').check()
 
-  const line = page.getByRole('group', { name: 'Over how long, value line' })
+  const line = page.getByRole('group', { name: 'Trading days ahead, value line' })
   const box = (await line.boundingBox())!
   await line.click({ position: { x: box.width * 0.85, y: 22 } })
   await expect(page.getByRole('slider')).toHaveCount(2)
@@ -153,8 +156,8 @@ test('clicking the line places a point, and an exact value can be typed', async 
 
 test('with one value the line sets it instead of adding', async ({ page }) => {
   await open(page)
-  await page.getByRole('button', { name: 'two weeks' }).click()
-  const line = page.getByRole('group', { name: 'Over how long, value line' })
+  await page.getByRole('button', { name: '10 trading days' }).click()
+  const line = page.getByRole('group', { name: 'Trading days ahead, value line' })
   const box = (await line.boundingBox())!
   await line.click({ position: { x: box.width * 0.6, y: 22 } })
   await expect(page.getByRole('slider')).toHaveCount(1)
@@ -181,9 +184,9 @@ for (const width of [320, 390, 768]) {
   test(`nothing overflows sideways at ${width}px with a line open`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
     await open(page)
-    await page.getByRole('button', { name: 'two weeks' }).click()
+    await page.getByRole('button', { name: '10 trading days' }).click()
     await page.getByLabel('Compare several values').check()
-    await page.getByRole('button', { name: 'a week', exact: true }).click()
+    await page.getByRole('button', { name: '5 trading days', exact: true }).click()
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     expect(overflow).toBeLessThanOrEqual(0)
   })
@@ -211,7 +214,7 @@ async function preview(page: Page, state: string) {
 }
 
 async function priced(page: Page) {
-  await expect(page.getByRole('button', { name: /^Start run ·/ })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('button', { name: 'Run test', exact: true })).toBeVisible({ timeout: 30_000 })
 }
 
 test('without the capabilities payload there is no form, only an honest prompt', async ({ page }) => {
@@ -219,7 +222,7 @@ test('without the capabilities payload there is no form, only an honest prompt',
   await page.goto('/lab/new')
   await expect(page.getByRole('heading', { name: 'New theses can’t start', level: 1 })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Open Lab home' })).toBeVisible()
-  await expect(page.getByRole('button', { name: /^Start run/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Run test', exact: true })).toHaveCount(0)
 })
 
 test('a sector list is built by the resolver, with today\'s members only', async ({ page }) => {
@@ -262,7 +265,7 @@ test('an older platform without the resolver says so and offers My list', async 
 
 test('with no stocks chosen, the list is an empty prompt and Run waits for stocks', async ({ page }) => {
   await open(page)
-  await expect(page.getByRole('button', { name: /^Start run/ })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Run test', exact: true })).toBeDisabled()
   await expect(summary(page).getByText('Stocks needed')).toBeVisible()
   await summary(page).getByRole('button', { name: 'Add a stock' }).click()
   await expect(page).toHaveURL(/step=stocks/)
@@ -273,13 +276,15 @@ test('with no stocks chosen, the list is an empty prompt and Run waits for stock
   await priced(page)
   await expect(summary(page).getByRole('img', { name: /of 100 coins left; this run costs/ })).toBeVisible()
   await expect(summary(page).getByText('Ready to run')).toBeVisible()
-  await expect(summary(page).locator('[data-run-size]')).toBeVisible()
+  // This run keeps the three counts at desktop (Composer0); the run-size meter sits in the Stocks step.
+  await expect(summary(page).locator('[data-composer-counts]')).toContainText('Stocks')
+  await expect(summary(page).locator('[data-composer-counts]')).toContainText('2')
   await rail(page).getByRole('button', { name: /Review/ }).click()
   await expect(page.getByText('In this run')).toBeVisible()
   await expect(page.getByText('Price by step')).toBeVisible()
 })
 
-test('the allowance sits right above Start run', async ({ page }) => {
+test('the allowance sits right above Run test', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await preview(page, 'composer=ok')
   await open(page, 'stocks')
@@ -287,8 +292,9 @@ test('the allowance sits right above Start run', async ({ page }) => {
   await priced(page)
   const spend = summary(page).locator('[data-composer-spend]')
   const allowance = spend.locator('[data-composer-allowance]')
-  const run = spend.getByRole('button', { name: /^Start run ·/ })
-  await expect(allowance).toContainText('This run')
+  const run = spend.getByRole('button', { name: 'Run test', exact: true })
+  // The key says what is left once this run is paid (Composer0: "38.52 after").
+  await expect(allowance).toContainText('after')
   const meterBox = (await allowance.boundingBox())!
   const runBox = (await run.boundingBox())!
   expect(runBox.y).toBeGreaterThanOrEqual(meterBox.y + meterBox.height)
@@ -303,7 +309,7 @@ test('a fix on a blocking check runs again and focus lands on the new status', a
   const checks = summary(page).getByRole('list', { name: 'Before you run' })
   await expect(checks.getByText('Not enough credit')).toBeVisible()
   await expect(checks.getByRole('img', { name: 'Blocks the run' }).first()).toBeVisible()
-  await expect(page.getByRole('button', { name: /^Start run ·/ })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Run test', exact: true })).toBeDisabled()
   await checks.getByRole('button', { name: 'Switch to Quick' }).click()
   await expect(page.locator('[data-composer-status]')).toBeFocused()
   await rail(page).getByRole('button', { name: /Review/ }).click()
@@ -347,7 +353,8 @@ test('one Checks section: guards always on, the claim with its thresholds, stres
   await expect(matrix.locator('td[data-chosen] [data-runs]')).toHaveCount(5)
   await expect(checks.getByText('Criteria v1 · 3c3c3c3c')).toBeVisible()
   const total = await matrix.locator('[data-price-row="Run total"] td').nth(2).textContent()
-  await expect(page.getByRole('button', { name: /^Start run ·/ })).toContainText(total!.trim())
+  // The total sits over Run test in This run (Composer0), not inside the button.
+  await expect(summary(page).locator('[data-composer-total]')).toContainText(total!.trim())
 
   // Placebo and the hold-out are offered (K increment 0); nothing reads as a verdict before a run.
   await expect(checks.locator('[data-check-family="placebo"]')).toContainText('On')
@@ -383,7 +390,7 @@ test('on a Free account the composer works, no price is asked for and Run opens 
   await addStocks(page, ['FXA1', 'FXA2'])
   await expect(summary(page).getByRole('heading', { name: 'Start runs with Pro' })).toBeVisible()
   await expect(summary(page).getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/pricing')
-  await expect(page.getByRole('button', { name: /^Start run/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Run test', exact: true })).toHaveCount(0)
   // The prompt sits over a made-up run block: hidden from assistive technology, inert, in a unit no plan uses.
   const picture = summary(page).locator('[data-prompt-overlay] [data-locked-preview]')
   await expect(picture).toHaveAttribute('aria-hidden', 'true')
@@ -402,7 +409,7 @@ test('a refusal with a wait keeps Try again off and counts down, and a retry kee
   await open(page, 'stocks')
   await addStocks(page, ['FXA1', 'FXA2', 'FXA3', 'FXA4', 'FXA5'])
   await priced(page)
-  const run = page.getByRole('button', { name: /^Start run ·/ })
+  const run = page.getByRole('button', { name: 'Run test', exact: true })
   await run.click()
   const dialog = page.getByRole('dialog', { name: 'The run couldn’t start' })
   await expect(dialog).toBeVisible()
@@ -440,7 +447,7 @@ test('a refusal with a wait keeps Try again off and counts down, and a retry kee
   // Closed during the wait, the dialog hands focus to Run, which waits it out too.
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
-  const waitingRun = page.getByRole('button', { name: /^Start run ·/ })
+  const waitingRun = page.getByRole('button', { name: 'Run test', exact: true })
   await expect(waitingRun).toBeFocused()
   await expect(waitingRun).toHaveAttribute('aria-disabled', 'true')
   await expect(waitingRun).toContainText(/· 0:[0-3]\d$/)
@@ -458,7 +465,7 @@ test('a price that fails is an inline error with a retry, and Run stays off', as
   await open(page, 'stocks')
   await addStocks(page, ['FXA1', 'FXA2'])
   await expect(summary(page).getByRole('heading', { name: 'The price didn’t load' })).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByRole('button', { name: /^Start run/ })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Run test', exact: true })).toBeDisabled()
   await summary(page).getByRole('button', { name: 'Try again' }).click()
   await expect(summary(page).getByRole('heading', { name: 'The price didn’t load' })).toBeVisible({ timeout: 30_000 })
 })
@@ -475,7 +482,7 @@ for (const [state, title, action] of [
     const quotes: string[] = []
     page.on('request', (request) => { if (request.url().includes('/api/model-lab/quotes')) quotes.push(request.url()) })
     await priced(page)
-    const run = page.getByRole('button', { name: /^Start run ·/ })
+    const run = page.getByRole('button', { name: 'Run test', exact: true })
     await page.waitForTimeout(600)
     const quotesBefore = quotes.length
     await run.click()
@@ -540,9 +547,9 @@ test('exact copies: the quote refuses them, the warning names the groups and goe
   await preview(page, 'role=investor;composer=duplicates')
   await open(page, 'stocks')
   await addStocks(page, ['FXA1', 'FXA2'])
-  await page.getByRole('button', { name: 'two weeks' }).click()
+  await page.getByRole('button', { name: '10 trading days' }).click()
   await page.getByLabel('Compare several values').check()
-  await page.getByRole('button', { name: 'a week', exact: true }).click()
+  await page.getByRole('button', { name: '5 trading days', exact: true }).click()
   await priced(page)
   const panel = summary(page).locator('[data-composer-duplicates]')
   await expect(panel).toHaveAttribute('data-composer-duplicates', 'v001 = v002')
@@ -550,7 +557,7 @@ test('exact copies: the quote refuses them, the warning names the groups and goe
   await expect(panel).toContainText('1 of 2 copy another exactly: v001 = v002.')
   // Said once: the copies finding leaves the list, and Run waits.
   await expect(summary(page).getByRole('list', { name: 'Before you run' }).getByText('Some tests repeat each other')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /^Start run/ })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Run test', exact: true })).toBeDisabled()
   await expect(summary(page).locator('[data-composer-variants]')).toHaveText(/variants · \d+ trainings? · \d+ rule sets?/)
   await panel.getByRole('button', { name: 'Change values' }).click()
   // The horizon is compared over two values: its blank in the sentence takes focus.
@@ -594,7 +601,7 @@ test('on a phone the folded settings and Your run open in place; at desktop noth
   // Your run: the size and the allowance open from Details; Start run is always in view.
   const details = summary(page).locator('[data-composer-run-toggle]')
   await expect(summary(page).locator('[data-run-size]')).toBeHidden()
-  await expect(summary(page).getByRole('button', { name: /^Start run/ })).toBeVisible()
+  await expect(summary(page).getByRole('button', { name: 'Run test', exact: true })).toBeVisible()
   await details.click()
   await expect(details).toHaveAttribute('aria-expanded', 'true')
   await expect(summary(page).locator('[data-run-size]')).toBeVisible()
@@ -603,7 +610,8 @@ test('on a phone the folded settings and Your run open in place; at desktop noth
   await open(page, 'rules')
   await expect(page.locator('[data-phone-more]').first()).toBeHidden()
   await expect(summary(page).locator('[data-composer-run-toggle]')).toBeHidden()
-  await expect(summary(page).locator('[data-run-size]')).toBeVisible()
+  // Desktop: the counts stay in This run; the run-size meter is drawn in the Stocks step (Composer2).
+  await expect(summary(page).locator('[data-composer-counts]')).toBeVisible()
   await expect(page.locator('[data-setting-row]').nth(1)).toBeVisible()
 })
 
@@ -614,7 +622,7 @@ test('Change values opens the step of a compared model setting from Review and f
   await addStocks(page, ['FXA1', 'FXA2'])
   await rail(page).getByRole('button', { name: /Model/ }).click()
   const model = page.locator('[data-param="model"]')
-  await model.getByLabel('Compare several values').check()
+  await model.getByRole('button', { name: '+ Try several' }).click()
   await model.locator('[data-option="ridge"]').click()
   await rail(page).getByRole('button', { name: /Review/ }).click()
   await expect(page).toHaveURL(/step=review/)

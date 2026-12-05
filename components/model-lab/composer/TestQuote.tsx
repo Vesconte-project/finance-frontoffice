@@ -166,7 +166,7 @@ export function AllowanceBar({ quota, total }: { quota: Quota; total: number | n
             {total !== null ? (
               <span className={styles.keyItem}>
                 <span className={styles.swatch} data-part={meter.over > 0 ? 'over' : 'cost'} />
-                This run <b>{amountFigure(total)}</b>
+                <b>{allowanceFigure(Math.max(0, meter.remaining - total))}</b> after
               </span>
             ) : null}
             {total !== null && meter.over > 0 ? <span className={cn(styles.keyItem, 'text-content-primary')}>More than is left</span> : null}

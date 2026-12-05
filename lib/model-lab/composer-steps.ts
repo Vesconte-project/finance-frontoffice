@@ -65,9 +65,9 @@ export const STEP_LABEL: Readonly<Record<ComposerStep, string>> = {
 export const STEP_TITLE: Readonly<Record<ComposerStep, string>> = {
   job: 'The job',
   stocks: 'Which stocks',
-  target: 'The target',
+  target: 'What is a hit',
   features: 'Features',
-  model: 'The model',
+  model: 'Model and testing',
   rules: 'Trading rules',
   review: 'Review and run',
 }

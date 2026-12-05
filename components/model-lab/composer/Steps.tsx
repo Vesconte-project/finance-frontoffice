@@ -1,7 +1,6 @@
 'use client'
 
 import { useId, useState } from 'react'
-import Link from 'next/link'
 import { buttonClass } from '@/components/ui/Button'
 import StatePrompt from '@/components/ui/StatePrompt'
 import ParamEditor from '@/components/model-lab/ParamEditor'
@@ -10,6 +9,7 @@ import AvailTag from '@/components/model-lab/frame/AvailTag'
 import FamilyMark from '@/components/model-lab/frame/FamilyMark'
 import { screenHues } from '@/lib/model-lab/frame'
 import { FindingMark } from '@/components/model-lab/composer/TestQuote'
+import { JobGlyph } from '@/components/model-lab/composer/BoardParts'
 import { capabilityTag, type Capabilities, type CapabilityAvailability, type CapabilityJob, type CapabilitySetting, type CapabilityUniverse } from '@/lib/model-lab/capabilities'
 import type { Availability } from '@/lib/model-lab/availability'
 import type { ParamValue, Plan } from '@/lib/model-lab/contract'
@@ -41,7 +41,6 @@ import type { UniverseKind } from '@/lib/model-lab/read-models'
 import { MEMBERS_TODAY, droppedReasonText, type UniverseResolution } from '@/lib/model-lab/universes'
 import type { ThesisSentence } from '@/lib/model-lab/thesis-sentence'
 import { formatDay } from '@/lib/format-date'
-import { labHref } from '@/lib/model-lab/ia'
 import { cn } from '@/lib/utils'
 
 /*
@@ -57,7 +56,7 @@ const tagOf = (availability: CapabilityAvailability, viewer: Viewer): Availabili
  * Phone only (below md): opens the items a step folds away to keep its length (FV-35). It stays
  * in place as "Show fewer", so focus never falls to the page. Nothing is folded at md and up.
  */
-function PhoneMore({ folded, open, onToggle, controls }: { folded: number; open: boolean; onToggle: () => void; controls: string }) {
+export function PhoneMore({ folded, open, onToggle, controls, board }: { folded: number; open: boolean; onToggle: () => void; controls: string; board?: boolean }) {
   if (folded === 0) return null
   return (
     <button
@@ -66,7 +65,8 @@ function PhoneMore({ folded, open, onToggle, controls }: { folded: number; open:
       aria-controls={controls}
       onClick={onToggle}
       data-phone-more=""
-      className="flex min-h-11 w-full cursor-pointer items-center justify-center rounded-md border border-[var(--line)] text-sm text-content-primary hover:border-[var(--line-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] md:hidden"
+      data-board-more={board ? '' : undefined}
+      className={cn(board && '-mt-2', 'flex min-h-11 w-full cursor-pointer items-center justify-center rounded-md border border-[var(--line)] text-sm text-content-primary hover:border-[var(--line-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] md:hidden')}
     >
       {open ? 'Show fewer' : `Show ${folded} more`}
     </button>
@@ -124,9 +124,28 @@ function ChoiceTile({
         <span className="mt-auto flex flex-wrap items-center gap-2 pt-2">
           <AvailTag tag={tag.tag} reason={off ? null : tag.reason} />
         </span>
-        {off && tag.reason ? <span className="text-caption text-content-muted">{tag.reason}</span> : null}
+        {/* Two lines on the tile (Composer1); the whole reason stays in the text and its title. */}
+        {off && tag.reason ? <span className="line-clamp-2 text-caption text-content-muted" title={tag.reason}>{tag.reason}</span> : null}
       </button>
     </li>
+  )
+}
+
+/**
+ * Phone only: a step's board blocks past its settings fold behind one "Show N more", so the
+ * step keeps one screen plus one fold (FV-35). They stay in place, one tap away; md and up
+ * draw them open.
+ */
+export function PhoneFold({ count, children }: { count: number; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const id = useId()
+  return (
+    <>
+      <PhoneMore folded={count} open={open} onToggle={() => setOpen((o) => !o)} controls={id} board />
+      <div id={id} className={cn('space-y-4 sm:space-y-6', !open && 'max-md:hidden')} data-phone-fold="">
+        {children}
+      </div>
+    </>
   )
 }
 
@@ -140,7 +159,7 @@ export function JobStep({ jobs, chosen, onPick, viewer }: { jobs: readonly Capab
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        <ul id={listId} className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4" aria-label="Jobs">
+        <ul id={listId} className={cn('grid grid-cols-2 gap-2 sm:gap-3', cards.length > 8 ? 'xl:grid-cols-5' : 'xl:grid-cols-4')} aria-label="Jobs">
           {cards.map((job, index) => {
             // Served available but not pickable here reads "Not yet" with its reason (jobAvailability).
             const tag = tagOf(jobAvailability(job), viewer)
@@ -153,6 +172,7 @@ export function JobStep({ jobs, chosen, onPick, viewer }: { jobs: readonly Capab
                 tag={selectable ? tag : { ...tag, selectable: false }}
                 chosen={chosen?.id === job.id}
                 onPick={() => onPick(job)}
+                extra={<JobGlyph job={job.id} />}
                 data={{ 'data-job': job.id }}
                 className={foldClass(folded, index, more)}
               />
@@ -299,72 +319,61 @@ export function SettingsList({ settings, ctx, phoneOpen = PHONE_OPEN_SETTINGS }:
 
 export function FamiliesPicker({ capabilities, families, onChange, viewer }: { capabilities: Capabilities; families: readonly string[]; onChange: (next: string[]) => void; viewer: Viewer }) {
   const served = capabilities.features.families
-  const chosen = served.filter((f) => families.includes(f.id))
-  const columns = [...capabilities.features.baseColumns, ...chosen.flatMap((f) => f.columns)]
-  const pick = tagOf(capabilities.features.chooseColumns, viewer)
   // At most three family hues on the screen (FV-35): the first three pickable families, in served order.
   const held = screenHues(served.filter((f) => familySelectable(f.id, f.availability)).map((f) => f.id))
+  const pickable = served.filter((f) => familySelectable(f.id, f.availability))
+  // Composer4: the families that cannot run share one dashed chip per tag ("Value, Growth · Needs data").
+  const closed = new Map<string, { tag: Availability; ids: string[] }>()
+  for (const family of served) {
+    if (familySelectable(family.id, family.availability)) continue
+    const tag = tagOf(family.availability, viewer)
+    const group = closed.get(tag.tag) ?? { tag, ids: [] }
+    group.ids.push(family.id)
+    closed.set(tag.tag, group)
+  }
   return (
-    <div className="space-y-4" data-families="">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-card-title text-content-primary">Signal families</h3>
-        <Link href={labHref.features()} className="text-sm text-content-primary underline decoration-[var(--line-strong)] underline-offset-4">Open Feature Lab</Link>
-      </div>
-      <ul className="flex flex-wrap gap-2" aria-label="Signal families">
-        {served.map((family) => {
-          const tag = tagOf(family.availability, viewer)
-          const selectable = familySelectable(family.id, family.availability)
-          const on = families.includes(family.id)
-          return (
-            <li key={family.id}>
-              <button
-                type="button"
-                aria-pressed={on}
-                disabled={!selectable}
-                data-family={family.id}
-                onClick={() => onChange(on ? families.filter((f) => f !== family.id) : [...families, family.id])}
-                className={cn(
-                  'flex min-h-11 items-center gap-2 rounded-md border px-3 text-sm text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)]',
-                  on ? 'border-[var(--accent)] bg-[var(--surface-soft)]' : 'border-[var(--line)] bg-[var(--surface)]',
-                  selectable ? 'cursor-pointer' : 'cursor-not-allowed border-dashed text-content-muted'
-                )}
-              >
-                {/* Colour is a mark (FV-35): the hue only on the family's ring, and only where it can run. */}
-                {selectable ? (
-                  <FamilyMark family={family.id} held={held} />
-                ) : (
-                  <span className="inline-flex items-center gap-2">
-                    <span aria-hidden="true" className="inline-block h-3 w-3 shrink-0 rounded-full border-2 border-[var(--text-small)]" />
-                    {family.id}
+    <div className="space-y-3" data-families="">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="mr-1 text-sm font-normal text-content-muted">Add a family</h3>
+        <ul className="contents" aria-label="Signal families">
+          {pickable.map((family) => {
+            const on = families.includes(family.id)
+            return (
+              <li key={family.id}>
+                <button
+                  type="button"
+                  aria-pressed={on}
+                  data-family={family.id}
+                  onClick={() => onChange(on ? families.filter((f) => f !== family.id) : [...families, family.id])}
+                  className={cn(
+                    'flex min-h-10 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)]',
+                    on ? 'border-[var(--line-strong)] bg-[var(--surface-soft)]' : 'border-[var(--line)] bg-[var(--surface)]'
+                  )}
+                >
+                  <span aria-hidden="true" className={cn('inline-flex h-3.5 w-3.5 items-center justify-center rounded-sm border', on ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--bg)]' : 'border-[var(--line-strong)]')}>
+                    {on ? (
+                      <svg viewBox="0 0 10 10" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M2 5.2 4.1 7.3 8 2.8" /></svg>
+                    ) : null}
                   </span>
-                )}
-                {selectable ? <span className="font-mono text-caption text-content-muted">{family.columns.length}</span> : <AvailTag tag={tag.tag} reason={tag.reason} />}
-              </button>
+                  {/* Colour is a mark (FV-35): the hue only on the family's ring. */}
+                  <FamilyMark family={family.id} held={held} />
+                  <span className="font-mono text-caption text-content-muted">{family.columns.length}</span>
+                </button>
+              </li>
+            )
+          })}
+          {[...closed.values()].map(({ tag, ids }) => (
+            <li key={tag.tag} className="flex min-h-10 items-center gap-2 rounded-md border border-dashed border-[var(--line)] px-3 text-sm text-content-muted" data-family-closed={ids.join(',')}>
+              {ids.join(', ')}
+              <AvailTag tag={tag.tag} reason={tag.reason} />
             </li>
-          )
-        })}
-      </ul>
-      <div className="flex flex-wrap items-center gap-2 text-caption text-content-muted">
-        <span>
-          {columns.length} measures in this {RUN_WORD}
-        </span>
-        <span aria-hidden="true">·</span>
-        <span>Single measures</span>
-        <AvailTag tag={pick.tag} reason={pick.reason} />
+          ))}
+        </ul>
       </div>
-      {columns.length > 0 ? (
-        <details className="rounded-md border border-[var(--line)]">
-          <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)]">Measures</summary>
-          <ul className="flex flex-wrap gap-x-4 gap-y-1 px-4 pb-3 font-mono text-caption text-content-primary" aria-label="Measures">
-            {columns.map((c) => <li key={c}>{c}</li>)}
-          </ul>
-        </details>
-      ) : null}
     </div>
   )
 }
 
-const RUN_WORD = 'run'
 
 /* ---------- step 2: the stocks ---------- */
 

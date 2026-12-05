@@ -30,7 +30,11 @@ export default function StockPicker({ value, onChange, inputRef, onAddRequest, m
   const [index, setIndex] = useState<CachedTickerIndex | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [query, setQuery] = useState('')
+  const [pasted, setPasted] = useState('')
+  /** Pasted symbols the index does not list: kept in view, never added (Composer2 "Pasted, not added"). */
+  const [notAdded, setNotAdded] = useState<readonly string[]>([])
   const inputId = useId()
+  const pasteId = useId()
   const listId = useId()
   const countId = useId()
 
@@ -66,6 +70,18 @@ export default function StockPicker({ value, onChange, inputRef, onAddRequest, m
     setQuery('')
   }
 
+  /** Paste tickers: matched against the local index only (no lookup per symbol); unknown ones stay listed, not added. */
+  function addPasted() {
+    if (!index) return
+    const known = new Set(index.items.map((i) => i.symbol))
+    const words = [...new Set(pasted.toUpperCase().split(/[\s,;]+/).filter(Boolean))]
+    const room = Math.max(0, max - value.length)
+    const fresh = words.filter((w) => known.has(w) && !value.includes(w)).slice(0, room)
+    if (fresh.length > 0) onChange([...value, ...fresh])
+    setNotAdded(words.filter((w) => !known.has(w)))
+    setPasted('')
+  }
+
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
     if (event.key !== 'Enter') return
     event.preventDefault()
@@ -93,11 +109,12 @@ export default function StockPicker({ value, onChange, inputRef, onAddRequest, m
   return (
     <div className="space-y-3">
       <div className="flex items-baseline justify-between gap-3">
-        <label htmlFor={inputId} className="block text-label-sm text-content-primary">Add a stock</label>
+        <label htmlFor={inputId} className="block text-card-title text-content-primary">{max === 1 ? 'One stock' : 'My list'}</label>
         <span id={countId} className="font-mono text-label-sm tabular-nums text-content-muted" data-stock-count="">
           {value.length} of {max}
         </span>
       </div>
+      <div className={cn('grid gap-2', max > 1 && 'sm:grid-cols-2')}>
       <input
         ref={inputRef}
         id={inputId}
@@ -109,10 +126,46 @@ export default function StockPicker({ value, onChange, inputRef, onAddRequest, m
         aria-busy={state === 'loading'}
         aria-describedby={countId}
         autoComplete="off"
-        placeholder="Ticker or company"
+        placeholder={index ? `Search ${index.items.length} symbols` : 'Ticker or company'}
+        aria-label="Add a stock"
         aria-controls={listId}
-        className="h-11 w-full rounded-md border border-[var(--line)] bg-[var(--surface)] px-3 text-body-sm text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)] disabled:opacity-60"
+        className="h-11 w-full rounded-md border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-body-sm text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)] disabled:opacity-60"
       />
+      {max > 1 ? (
+        <form
+          className="flex min-w-0 gap-2"
+          onSubmit={(event) => {
+            event.preventDefault()
+            addPasted()
+          }}
+        >
+          <label htmlFor={pasteId} className="sr-only">Paste tickers</label>
+          <input
+            id={pasteId}
+            value={pasted}
+            onChange={(event) => setPasted(event.target.value)}
+            onPaste={(event) => {
+              const text = event.clipboardData.getData('text')
+              if (!text) return
+              event.preventDefault()
+              setPasted(text)
+            }}
+            disabled={state === 'loading' || full}
+            autoComplete="off"
+            placeholder="Paste tickers"
+            className="h-11 min-w-0 flex-1 rounded-md border border-[var(--line)] bg-[var(--surface)] px-3 font-mono text-body-sm text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)] disabled:opacity-60"
+            data-paste-tickers=""
+          />
+          {pasted.trim() ? <button type="submit" className={buttonClass({ variant: 'secondary', size: 'md' })}>Add</button> : null}
+        </form>
+      ) : null}
+      </div>
+      {notAdded.length > 0 ? (
+        <p className="flex flex-wrap items-baseline justify-between gap-2 rounded-md border border-dashed border-[var(--line-strong)] px-3 py-2 font-mono text-caption text-content-primary" data-pasted-not-added="">
+          <span>{notAdded.join(' ')}</span>
+          <span className="text-content-muted">Pasted, not added</span>
+        </p>
+      ) : null}
       <ul id={listId} aria-label="Suggestions" className="grid gap-1 sm:grid-cols-2">
         {results.map((r) => (
           <li key={r.symbol} className="min-w-0">

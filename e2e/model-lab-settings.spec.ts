@@ -20,12 +20,12 @@ async function open(page: Page, settings: 'on' | 'off' | 'absent') {
     await search.fill(symbol)
     await page.getByRole('list', { name: 'Suggestions' }).getByRole('button').first().click()
   }
-  await expect(page.getByRole('button', { name: /^Start run ·/ })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('button', { name: 'Run test', exact: true })).toBeVisible({ timeout: 30_000 })
   // The model settings sit on the Model step (FO-3).
   await page.getByRole('navigation', { name: 'New thesis steps' }).getByRole('button', { name: /Model/ }).click()
 }
 
-const summary = (page: Page) => page.getByRole('complementary', { name: 'Your run' })
+const summary = (page: Page) => page.getByRole('complementary', { name: 'This run' })
 
 async function shot(page: Page, name: string) {
   if (SHOTS) await page.locator('[data-model-settings]').screenshot({ path: `${SHOTS}/${name}.png` })
@@ -48,7 +48,7 @@ test('the preset starts on the catalogue default; a changed value makes it Custo
 
   // Max depth: compare the preset's 3 with the library's 6.
   const depth = advanced.locator('[data-param="gbm.max_depth"]')
-  await depth.getByLabel('Compare several values').check()
+  await depth.getByRole('button', { name: '+ Try several' }).click()
   await depth.getByRole('button', { name: '6', exact: true }).click()
   await expect(depth.getByRole('slider')).toHaveCount(2)
   await expect(section.getByRole('radio', { name: 'Custom' })).toBeChecked()
@@ -69,7 +69,7 @@ test('a setting that does not apply is hidden: svm degree shows only for the pol
   const advanced = page.locator('[data-model-advanced="svm"]')
   await advanced.locator('summary').click()
   await expect(advanced.locator('[data-param="svm.degree"]')).toHaveCount(0)
-  await advanced.getByRole('list', { name: 'Kernel', exact: true }).getByRole('button', { name: 'Polynomial' }).click()
+  await advanced.getByRole('radiogroup', { name: 'Kernel', exact: true }).getByRole('radio', { name: 'Polynomial' }).click()
   await expect(advanced.locator('[data-param="svm.degree"]')).toHaveCount(1)
   await shot(page, 'settings-svm-poly')
 })

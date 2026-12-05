@@ -3,10 +3,13 @@ import Composer, { type ComposerInitial } from '@/components/model-lab/Composer'
 import Problem from '@/components/model-lab/Problem'
 import PageFrame from '@/components/model-lab/frame/PageFrame'
 import StatePrompt from '@/components/ui/StatePrompt'
+import { PricesTo } from '@/components/model-lab/composer/BoardParts'
 import { buttonClass } from '@/components/ui/Button'
 import { labContext, load } from '@/lib/model-lab/context'
 import { ModelLabError } from '@/lib/model-lab/contract'
 import { LONG_STOCK_LIST } from '@/lib/model-lab/fixtures/quote'
+import { FIXTURE_CONFIDENCE } from '@/lib/model-lab/fixtures/confidence-example'
+import { modelLabMode } from '@/lib/model-lab/mode'
 import { ideaByKey } from '@/lib/model-lab/ideas'
 import { DEFAULT_SENTENCE } from '@/lib/model-lab/thesis-sentence'
 import { isUuid } from '@/lib/model-lab/validate'
@@ -100,8 +103,13 @@ export default async function NewTestPage({ searchParams }: { searchParams: Prom
   const settings = initial.reuse ? null : await source.settings().catch(() => null)
 
   return (
-    <PageFrame title={TITLE[initial.mode]} path={{ steps: [{ label: TITLE[initial.mode] }] }}>
-      <Composer initial={initial} capabilities={capabilities.data} plan={viewer.plan} quota={viewer.quota} settings={settings} />
+    <PageFrame
+      title={TITLE[initial.mode]}
+      path={{ steps: [{ label: TITLE[initial.mode] }] }}
+      // Composer boards: "Prices to Nov 11, 2026". No price date is served, so the pill stands in place.
+      actions={<PricesTo />}
+    >
+      <Composer initial={initial} capabilities={capabilities.data} plan={viewer.plan} quota={viewer.quota} settings={settings} example={modelLabMode() === 'fixtures' ? FIXTURE_CONFIDENCE : null} />
     </PageFrame>
   )
 }
