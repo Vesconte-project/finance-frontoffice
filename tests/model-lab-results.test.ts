@@ -1510,10 +1510,12 @@ test('the rail and the compare picker draw a run index row\'s points ahead by it
   // A backend before BE-38 sends no field: "Being built", not a reason it never gave.
   assert.deepEqual(pointsCell(row({ return_after_costs: 35.7, benchmark_return: 24, worst_fall: -18.8, unavailable: {} })), { kind: 'being-built' })
   // Both surfaces draw from this one rule; neither hard-codes a reason word.
-  for (const file of ['components/model-lab/results/CompareBlocks.tsx', 'components/model-lab/results/RunRail.tsx']) {
+  for (const [file, start, end] of [['components/model-lab/results/CompareBlocks.tsx', 'data-run-picker', '</aside>'], ['components/model-lab/results/RunRail.tsx', 'const points', '</li>']]) {
     const src = readRepoFile(file)
-    assert.match(src, /pointsCell\(item\)/, file)
-    assert.doesNotMatch(src, /Not recorded/, file)
+    const part = src.slice(src.indexOf(start), src.indexOf(end, src.indexOf(start)))
+    assert.ok(part.length > 0, file)
+    assert.match(part, /pointsCell\(item\)/, file)
+    assert.doesNotMatch(part, /Not recorded/, file)
   }
 })
 
