@@ -1,0 +1,303 @@
+import type { CapabilityAvailability, CapabilityBlock, CapabilityJob, Conditions, FeatureEntry, FeatureFamily, Scalar } from './capabilities'
+import { REPORT_BLOCKS } from './run-report'
+
+/*
+ * The pure part of the round-3 composer boards (Composer1..7) that `composer-steps.ts` does
+ * not hold: which result blocks a job's report shows, the catalogue bars of the Features step,
+ * the selected-features rows, and the walk-forward schedule drawn from the served settings.
+ * Everything here reads served fields; where the platform serves nothing the caller draws
+ * "Being built" in place.
+ */
+
+/* ---------- Job: the report a job shows ---------- */
+
+/** Report blocks the board's chips name, in report order; every `honesty.*` block folds into one "Checks" chip. */
+const CHIP_BLOCKS = [
+  'outcome.headline',
+  'outcome.equity',
+  'outcome.wins_losses',
+  'outcome.time_to_outcome',
+  'outcome.drawdowns',
+  'tradability.costs',
+  'prediction.predicted_vs_actual',
+  'prediction.error_by_size',
+  'risk_event.falls_caught',
+  'risk_event.false_alarms',
+  'risk_event.warning_time',
+  'risk_event.calibration',
+  'ranking.top_vs_bottom',
+  'ranking.rank_ic',
+  'ranking.turnover',
+] as const
+
+export type ReportChip = Readonly<{ id: string; title: string; availability: CapabilityAvailability | null }>
+
+/**
+ * "Report shows" (Composer1 table, Composer7 chips): the job's served `result_blocks` that the
+ * board names, with each block's served availability, then one "Checks" chip when the job's
+ * report holds any check block. `rest` counts the served blocks the chips leave out.
+ */
+export function reportChips(job: CapabilityJob, blocks: readonly CapabilityBlock[]): Readonly<{ chips: readonly ReportChip[]; rest: number }> {
+  const byId = new Map(blocks.map((b) => [b.id, b] as const))
+  const named = CHIP_BLOCKS.filter((id) => job.resultBlocks.includes(id))
+  const chips: ReportChip[] = named.map((id) => ({ id, title: chipTitle(job, id), availability: byId.get(id)?.availability ?? null }))
+  const checks = job.resultBlocks.filter((id) => id.startsWith('honesty.'))
+  if (checks.length > 0) chips.push({ id: 'checks', title: 'Checks', availability: null })
+  return { chips, rest: job.resultBlocks.length - named.length - checks.length }
+}
+
+function chipTitle(job: CapabilityJob, id: string): string {
+  // The headline names what the job measures (Composer1: "Ahead of benchmark" for Beat).
+  if (id === 'outcome.headline') return job.id === 'beat' ? 'Ahead of benchmark' : job.id === 'rise' ? 'Hit rate' : 'Headline'
+  return REPORT_BLOCKS[id]?.title ?? id
+}
+
+/* ---------- Features: the catalogue bars ---------- */
+
+/** The board's names for the catalogue's served sources (BE-40 `source`); an unknown source keeps its id, spaced. */
+const SOURCE_WORDS: Readonly<Record<string, string>> = {
+  technical: 'Technical',
+  cross_sectional: 'Ranks across stocks',
+  macro: 'Market and macro',
+  return_metric: 'Return measures',
+  entity_attribute: 'Company facts',
+  composite: 'Composites',
+  contextual: 'Context',
+}
+
+export type CatalogueRow = Readonly<{
+  source: string
+  label: string
+  /** One tick per feature, in served order: `used` when this draft reads it, `open` when it can be chosen. */
+  ticks: readonly Readonly<{ id: string; used: boolean; available: boolean }>[]
+  available: number
+  notYet: number
+}>
+
+/**
+ * Composer4 "Catalogue": one row per served source, one tick per feature. "In this run" is
+ * the composer's own choice (the base columns plus the chosen families' columns), never the
+ * served `in_runs`, which says whether a run can take the column today (it is in
+ * `runnable_columns`), not whether this run takes it.
+ */
+export function catalogueRows(catalogue: readonly FeatureEntry[], inRun: ReadonlySet<string>): readonly CatalogueRow[] {
+  const order: string[] = []
+  const bySource = new Map<string, FeatureEntry[]>()
+  for (const entry of catalogue) {
+    const source = entry.source ?? 'other'
+    if (!bySource.has(source)) {
+      bySource.set(source, [])
+      order.push(source)
+    }
+    bySource.get(source)!.push(entry)
+  }
+  return order.map((source) => {
+    const entries = bySource.get(source)!
+    const available = entries.filter((e) => e.availability.state === 'available').length
+    return {
+      source,
+      label: SOURCE_WORDS[source] ?? source.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()),
+      ticks: entries.map((e) => ({ id: e.id, used: inRun.has(e.id), available: e.availability.state === 'available' })),
+      available,
+      notYet: entries.length - available,
+    }
+  })
+}
+
+/* ---------- Features: the selected rows ---------- */
+
+export type SelectedFeature = Readonly<{
+  id: string
+  /** The family the column comes from; null for the base columns every run reads ("Always in"). */
+  family: string | null
+  /** The served description when the catalogue is served; null otherwise (the cell is Being built). */
+  measures: string | null
+}>
+
+/** Composer4 "Selected features": the base columns, then each chosen family's served columns, with the catalogue's description when served. */
+export function selectedFeatures(baseColumns: readonly string[], families: readonly FeatureFamily[], chosen: readonly string[], catalogue: readonly FeatureEntry[] | null): readonly SelectedFeature[] {
+  const described = new Map((catalogue ?? []).map((e) => [e.id, e.description] as const))
+  const rows: SelectedFeature[] = baseColumns.map((id) => ({ id, family: null, measures: described.get(id) ?? null }))
+  for (const family of families) {
+    if (!chosen.includes(family.id)) continue
+    for (const id of family.columns) rows.push({ id, family: family.id, measures: described.get(id) ?? null })
+  }
+  return rows
+}
+
+/* ---------- Model: how it is tested ---------- */
+
+export type WalkStep = Readonly<{ learnFrom: number; learnTo: number; testTo: number }>
+
+export type WalkSchedule = Readonly<{
+  /** Trading days on the axis: the history asked for, less the sealed months when kept apart. */
+  days: number
+  /** Trading days sealed at the end (the hold-out), 0 when none. */
+  sealed: number
+  steps: readonly WalkStep[]
+  /** Every step the settings make; `steps` keeps the newest `cap` of them. */
+  count: number
+  learn: number
+  test: number
+  embargo: number
+}>
+
+/** Trading days in a year, as the platform counts its windows (`train` 1260 = 5 years). */
+export const TRADING_DAYS_PER_YEAR = 252
+
+/**
+ * Composer5 "How it is tested": the walk-forward windows the served settings describe
+ * (history years, learning window, test length, embargo, hold-out months). This is the
+ * schedule those settings define, drawn before the run; the run's own folds are served after
+ * it (`data.folds`). Rolling window, as the platform runs today. At most `cap` steps drawn.
+ */
+export function walkSchedule(args: Readonly<{ historyYears: number; train: number; test: number; embargo: number; holdoutMonths: number | null; cap?: number }>): WalkSchedule | null {
+  const { historyYears, train, test, embargo, holdoutMonths, cap = 24 } = args
+  if (![historyYears, train, test, embargo].every((n) => Number.isFinite(n) && n >= 0) || test <= 0 || train <= 0) return null
+  const total = Math.round(historyYears * TRADING_DAYS_PER_YEAR)
+  const sealed = holdoutMonths ? Math.round((holdoutMonths / 12) * TRADING_DAYS_PER_YEAR) : 0
+  const days = total - sealed
+  const steps: WalkStep[] = []
+  for (let start = 0; start + train + embargo + test <= days; start += test) {
+    steps.push({ learnFrom: start, learnTo: start + train, testTo: start + train + embargo + test })
+  }
+  if (steps.length === 0) return { days, sealed, steps, count: 0, learn: train, test, embargo }
+  // Too many to read: keep the last `cap`, which end at the newest data.
+  return { days, sealed, steps: steps.slice(-cap), count: steps.length, learn: train, test, embargo }
+}
+
+/* ---------- the boards' words for served settings (Composer5..7) ---------- */
+
+/**
+ * A served setting as its board names it: a short label, a one-line hint and short option words.
+ * The served label stays the accessible description (`title`); the value sent is unchanged.
+ */
+export type BoardWords = Readonly<{ label: string; hint: string; options?: Readonly<Record<string, string>> }>
+
+export const BOARD_WORDS: Readonly<Record<string, BoardWords>> = {
+  // Composer2 · Stocks
+  history: { label: 'History', hint: 'Years of prices it learns and tests on.' },
+  horizon: { label: 'Trading days ahead', hint: 'How far ahead each answer looks.' },
+  bench: { label: 'Judge against', hint: 'One per run.', options: { market: 'SPY', 'big-tech': 'QQQ', 'total-market': 'VTI', 'small-caps': 'IWM', peers: 'My other stocks', cash: 'None' } },
+  lag: { label: 'Features delayed by', hint: 'Reads features this old.' },
+  // Composer5 · Model
+  train: { label: 'Learns from', hint: 'Trading days each step learns on.' },
+  test: { label: 'Tests on', hint: 'Unseen days per step.' },
+  embargo: { label: 'Embargo', hint: 'Days skipped after learning.' },
+  // Composer6 · Rules
+  conf: { label: 'Buy at', hint: 'Enters when at least this sure.' },
+  exitgap: { label: 'Sell below', hint: 'Goes to cash below this.' },
+  smooth: { label: 'Smooth over', hint: 'Signals flip less.' },
+  minhold: { label: 'Hold at least', hint: 'Stops very short trades.' },
+  cool: { label: 'Wait after selling', hint: 'Before buying it again.' },
+  decay: { label: 'If the model fades', hint: 'When recent accuracy drops.', options: { ignore: 'Ignore', reduce: 'Halve', suppress: 'Stand aside' } },
+  sizing: { label: 'Size', hint: 'How much each buy gets.', options: { constant: 'Same each time', conviction: 'Bigger when surer' } },
+  pmode: { label: 'Split money', hint: 'Between stocks held together.', options: { target: 'By signal', equal: 'Equal' } },
+  maxexp: { label: 'Max invested', hint: 'Cap on the share in stocks.' },
+  regime: {
+    label: 'Market condition',
+    hint: 'Holds only on matching days.',
+    options: { any: 'Any', calm: 'Calm', volatile: 'Volatile', falling: 'Falling', rising: 'Rising', pullback: 'Pullback' },
+  },
+  // Composer7 · Review
+  cost: { label: 'Trading cost', hint: 'Each buy and sell.' },
+  slip: { label: 'Slippage', hint: 'Price moving as you trade.' },
+  exec: { label: 'Trades at', hint: 'After the signal.' },
+}
+
+/** Numbers the boards draw as a line with its box (Composer0 "Track and box": buy at, history); the rest are a box and its range. */
+export const TRACK_SETTINGS: ReadonlySet<string> = new Set(['conf', 'exitgap', 'history'])
+
+/** Composer6: the rules on confidence, in board order; the Positions group; Composer7's costs. */
+export const RULE_SETTINGS = ['conf', 'exitgap', 'smooth', 'minhold', 'cool', 'decay'] as const
+export const POSITION_SETTINGS = ['sizing', 'pmode', 'maxexp', 'regime'] as const
+
+/** The model as the rail says it (Composer1..7: "Boosting · sealed year"). */
+export const MODEL_SHORT: Readonly<Record<string, string>> = {
+  logit: 'Logistic',
+  ridge: 'Ridge',
+  knn: 'Neighbours',
+  svm: 'Support vector',
+  forest: 'Forest',
+  gbm: 'Boosting',
+}
+
+/**
+ * Composer0 "Off for this setup": why a served setting does not apply now, from its served
+ * `applies_when` and the served labels of the settings it names ("Only with Gains before it
+ * loses"). Null when a named setting or value has no served label: the caller says it plainly.
+ */
+export function offReason(when: Conditions, labelOf: (setting: string, value: Scalar) => string | null): string | null {
+  const alternatives: string[] = []
+  for (const alt of when) {
+    const parts: string[] = []
+    for (const [key, allowed] of Object.entries(alt)) {
+      const words = allowed.map((v) => labelOf(key, v))
+      if (words.length === 0 || words.some((w) => w === null)) return null
+      parts.push((words as string[]).join(' or '))
+    }
+    if (parts.length === 0) return null
+    alternatives.push(parts.join(' and '))
+  }
+  return alternatives.length > 0 ? `Only with ${alternatives.join(', or ')}` : null
+}
+
+/** When `offReason` cannot name the choices: the plain reason, never an id. */
+export const OFF_REASON_FALLBACK = 'Not used with these choices.'
+
+/** Composer3 "Judge against": each benchmark card's line under its ticker (board words). */
+export const BENCH_SUB: Readonly<Record<string, string>> = {
+  market: 'US market',
+  'big-tech': 'Big tech',
+  'total-market': 'Total market',
+  'small-caps': 'Small caps',
+  peers: 'An average of peers',
+  cash: 'Results stand alone',
+}
+
+/**
+ * Composer3 "Hit means": the rule a job is compiled to (finance-backend `model_lab_compiler`:
+ * `binary_forward_return` above 0; `outperform` measures it as the stock's return minus the
+ * benchmark's; `barrier` reaches the gain before the loss). Null for a job without a known rule.
+ */
+export function hitRule(does: string, benchmark: string | null, gain: number | null, loss: number | null): string | null {
+  if (does === 'outperform') return benchmark ? `Return minus ${benchmark}’s is above 0%` : null
+  if (does === 'rise') return 'Return over the hold is above 0%'
+  if (does === 'barrier' && gain !== null && loss !== null) return `Gains ${gain}% before it loses ${loss}%`
+  return null
+}
+
+/** Composer3: a number setting's quick values beside its box (board words: a week, two weeks, a month, a quarter). */
+export const SETTING_PICKS: Readonly<Record<string, readonly number[]>> = { horizon: [5, 10, 21, 63] }
+
+/**
+ * Composer7's check words (board). The run pages keep their own (`check-policy.ts` CHECK_WORDS);
+ * the composer reads them as questions before a run, without statistics' names or hashes.
+ */
+export const CHECK_BOARD_WORDS: Readonly<Record<string, string>> = {
+  excess_after_costs: 'Beats the benchmark after costs',
+  sharpe_above_chance: 'Sharpe above the luck line',
+  deflated_sharpe: 'Sharpe after counting tries',
+  skill_above_base_rate: 'Better than the base rate',
+  calibrated: 'Confidence means what it says',
+  costs_x2: 'Costs doubled',
+  one_day_late: 'Trades one day late',
+  break_even_cost: 'Break-even cost',
+  each_sub_period: 'Each third of the period',
+  skill_positive_per_fold: 'Positive in each test step',
+  other_seeds_agree: 'Other seeds agree',
+  placebo: 'Shuffled answers find nothing',
+}
+
+/** Composer7's matrix rows, in the board's order; a row the quote's policy does not price is Being built. */
+export const BOARD_CLAIM_ROWS = ['excess_after_costs', 'sharpe_above_chance', 'deflated_sharpe', 'skill_above_base_rate', 'calibrated'] as const
+export const BOARD_STRESS_ROWS = ['costs_x2', 'one_day_late', 'break_even_cost', 'each_sub_period', 'skill_positive_per_fold', 'other_seeds_agree'] as const
+
+/**
+ * The matrix rows whose results are the luck block (`honesty.chance_line`): the same rows the run
+ * report keeps for it (`LOCKED_STRUCTURE`: Sharpe above chance, Deflated Sharpe, Other seeds,
+ * Placebo). When that block is served `locked_plan` to the viewer, these rows run but their
+ * results show on its plan only (Composer7 "Locked · plan").
+ */
+export const LUCK_BLOCK = 'honesty.chance_line'
+export const LUCK_ROWS: readonly string[] = ['sharpe_above_chance', 'deflated_sharpe', 'other_seeds_agree', 'placebo']
