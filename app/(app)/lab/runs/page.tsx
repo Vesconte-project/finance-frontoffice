@@ -152,7 +152,7 @@ async function RunsBody({ view }: { view: RunsView }) {
   }
 
   return (
-    <div className="space-y-4 sm:space-y-5" data-runs-job={job}>
+    <div className="space-y-3 sm:space-y-5" data-runs-job={job}>
       <Filters view={shown} caps={caps.ok ? caps.data : null} thesisTitle={thesisTitle} />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {choices.length > 1 ? <JobSwitch options={jobOptions} value={job} control={control} /> : null}
@@ -163,8 +163,10 @@ async function RunsBody({ view }: { view: RunsView }) {
         ) : null}
       </div>
 
-      <section aria-labelledby="runs-job-heading" className="space-y-3">
-        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+      <section aria-labelledby="runs-job-heading" className="space-y-2 sm:space-y-3">
+        {/* Phone (FV-35 length): the chosen job and its count already read in the switcher above, so
+            the heading row stays for assistive technology only. Shown whenever there is no switcher or a tag. */}
+        <div className={cn('flex flex-wrap items-baseline gap-x-4 gap-y-1', choices.length > 1 && !tag && 'max-sm:sr-only')} data-runs-heading="">
           <h2 id="runs-job-heading" className="text-section-title text-content-primary">
             {info.name}
           </h2>
@@ -257,7 +259,7 @@ function Filters({ view, caps, thesisTitle }: { view: RunsView; caps: Capabiliti
   const served = caps ? caps.universes.map((u) => u.kind) : [...UNIVERSE_KINDS]
   const others = served.filter((k) => !(RUN_FILTER_KINDS as readonly string[]).includes(k) && OTHER_KIND_WORD[k])
   return (
-    <div className="space-y-3" data-runs-filters="">
+    <div className="space-y-2 sm:space-y-3" data-runs-filters="">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <form action={RUNS_PATH} method="get" role="search" className="flex min-w-0 flex-1 basis-72 items-center gap-2">
           {view.job ? <input type="hidden" name="job" value={view.job} /> : null}
