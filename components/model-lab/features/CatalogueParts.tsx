@@ -163,6 +163,8 @@ function ModelsCell({ read, id }: { read: FeatureUseRead; id: string }) {
 }
 
 const TH = 'px-2 pb-2 pt-1 text-left text-xs font-normal text-content-muted'
+/** A served statistics cell: the parts the unserved `catalogue.statistics` block stands for. */
+const STAT_CELL = boardElement('catalogue.stat-cell')
 const TD = 'px-2 py-2 align-middle'
 
 export type TableColumns = Readonly<{ stats: FeatureStatistics | null; timing: boolean; use: FeatureUseRead }>
@@ -225,11 +227,11 @@ export function CatalogueTable({ rows, cols, held, viewer }: { rows: readonly Fe
           const t = timingCell(r.entry)
           const family = rowFamily(r)
           const cells: React.ReactNode[] = [
-            <td key="link" className={cn(TD, 'hidden md:table-cell')}>{stat ? <LinkBar value={stat.link} color={hueOf(r.family, held)} subject={r.id} /> : <MissingValue reason={MISSING_REASON.notScored} subject={`${r.id} link`} />}</td>,
-            <td key="holds" className={cn(TD, 'hidden md:table-cell')}>{stat ? <HoldsUp ok={stat.holdsUp} /> : null}</td>,
-            <td key="alike" className={cn(TD, 'hidden md:table-cell')}>{stat ? <LookAlike stat={stat} /> : null}</td>,
-            <td key="verdict" className={cn(TD, 'hidden md:table-cell')}>{stat ? <VerdictMark verdict={stat.verdict} /> : null}</td>,
-            <td key="timing" className={cn(TD, 'hidden md:table-cell')}>
+            <td key="link" className={cn(TD, 'hidden md:table-cell')} {...STAT_CELL}>{stat ? <LinkBar value={stat.link} color={hueOf(r.family, held)} subject={r.id} /> : <MissingValue reason={MISSING_REASON.notScored} subject={`${r.id} link`} />}</td>,
+            <td key="holds" className={cn(TD, 'hidden md:table-cell')} {...STAT_CELL}>{stat ? <HoldsUp ok={stat.holdsUp} /> : null}</td>,
+            <td key="alike" className={cn(TD, 'hidden md:table-cell')} {...STAT_CELL}>{stat ? <LookAlike stat={stat} /> : null}</td>,
+            <td key="verdict" className={cn(TD, 'hidden md:table-cell')} {...STAT_CELL}>{stat ? <VerdictMark verdict={stat.verdict} /> : null}</td>,
+            <td key="timing" className={cn(TD, 'hidden md:table-cell')} {...STAT_CELL}>
               {t ? <span className="inline-flex items-center gap-2 whitespace-nowrap text-sm text-content-primary"><span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[var(--text-small)]" />{t.when}{t.lag ? <span className="font-mono text-content-secondary">{t.lag}</span> : null}</span> : null}
             </td>,
           ]
@@ -241,7 +243,7 @@ export function CatalogueTable({ rows, cols, held, viewer }: { rows: readonly Fe
               ) : null, ...cells.slice(spanStart + span)]
             : cells
           return (
-            <tr key={r.id} className="relative border-b border-[var(--line-soft)] hover:bg-[var(--surface-soft)]" data-feature-row={r.id} {...phoneFoldAttr(index >= PHONE_OPEN_FEATURES)}>
+            <tr key={r.id} className="relative h-[3.75rem] border-b border-[var(--line-soft)] hover:bg-[var(--surface-soft)]" data-feature-row={r.id} {...phoneFoldAttr(index >= PHONE_OPEN_FEATURES)}>
               <td className={TD}>
                 <span className="flex min-w-0 items-start gap-2.5">
                   <span className="mt-1"><FamilyGlyph family={family === 'Always in' ? null : r.family ?? (r.entry?.source === 'macro' ? 'Macro' : null)} held={held} /></span>

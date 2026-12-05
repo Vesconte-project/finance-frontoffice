@@ -29,6 +29,9 @@ export type BoardAbsence = Readonly<{ absent: string }>
 /** How far a drawn element may differ from its board size: 10% either way for a placeholder, 10% under for content. */
 export const SIZE_TOLERANCE = 0.1
 
+/** The kinds of row a page marks (`data-thesis-row`, `data-feature-row`). */
+export type BoardRowKind = 'thesis' | 'feature'
+
 export type BoardElement = Readonly<{
   /** `<page>.<element>`, the attribute's value. */
   id: string
@@ -39,14 +42,25 @@ export type BoardElement = Readonly<{
   /** `content`: fixed words and marks that need no data, so never a "Being built" placeholder. */
   drawn?: 'content'
   /** Drawn once in each row of this kind (`thesis`: once in each thesis row); absent: at least once on the page. */
-  each?: 'thesis'
+  each?: BoardRowKind
   /**
    * Set when the board draws one "Being built" block only while the data is missing, and the
-   * served page draws it as other parts (columns, one per row) that hold no single box. Then a
-   * page without the block is not missing it: its state is `served-as-parts`, and the page's
-   * spec checks those parts. The words say which parts.
+   * served page draws it as parts that hold no single box (table cells, `part` in every row of
+   * kind `each`). The audit counts those parts:
+   * - no block: every row must draw parts, together at least the block's board width (less the
+   *   tolerance), or the element is missing (no parts in a row) or wrong-size (too narrow);
+   * - the block beside some parts (partly served): the block is checked at `partly`'s size, and
+   *   every row must still draw its parts;
+   * - the block alone: checked at the element's own size.
    */
-  servedAs?: string
+  servedAs?: Readonly<{
+    part: string
+    each: BoardRowKind
+    /** What the parts are, for the reader of the registry. */
+    words: string
+    /** The block's board size while some of its parts are served. */
+    partly: Readonly<Partial<Record<BoardViewport, BoardSize>>>
+  }>
   /**
    * Every width, explicitly: its size there, or why that width's board leaves it out. No
    * element can vanish at a width by omission; the tablet width has no board, so an element
@@ -103,7 +117,10 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
       id: 'catalogue.statistics',
       name: 'Statistics columns, unserved',
       board: 'FeaturesCatalogue',
-      servedAs: 'the Link to target, Holds up, Look-alikes, Verdict and Timing columns, one cell per row',
+      // Served, the five columns' cells, each marked `catalogue.stat-cell` in its feature row. With
+      // the catalogue on and no statistics, Timing is served and the block spans the other four
+      // (150 + 118 + 150 + 130 px, three 10 px gaps).
+      servedAs: { part: 'catalogue.stat-cell', each: 'feature', words: 'the Link to target, Holds up, Look-alikes, Verdict and Timing cells of each feature row', partly: { desktop: { width: 578, height: 720 }, tablet: { height: 720 } } },
       // Board: the five columns (150 + 118 + 150 + 130 + 170 px, four 10 px gaps) beside the 12 rows of 60 px.
       at: { desktop: { width: 758, height: 720 }, tablet: { height: 720 }, phone: { absent: 'FeaturesCatalogue: on a phone the table keeps Feature and Status; each dossier holds the statistics' } },
     },
@@ -153,7 +170,7 @@ export type FoundElement = Readonly<{
   /** Its box, in CSS px. */
   width: number
   height: number
-  /** The row it sits in (`data-thesis-row`), or null outside any row. */
+  /** The row it sits in (`data-thesis-row`, else `data-feature-row`), or null outside any row. */
   row: string | null
 }>
 
@@ -196,12 +213,12 @@ function sizeOff(node: FoundElement, size: BoardSize): string | null {
 export function auditBoardElements(
   page: BoardPage,
   found: readonly FoundElement[],
-  rows: Readonly<Partial<Record<NonNullable<BoardElement['each']>, readonly string[]>>> = {},
+  rows: Readonly<Partial<Record<BoardRowKind, readonly string[]>>> = {},
   viewport: BoardViewport = 'desktop',
 ): BoardAudit {
   const registry = requiredAt(page, viewport)
   if (registry.length === 0) throw new Error(`No board elements registered for ${page} at ${viewport}`)
-  const known = new Set((BOARD_ELEMENTS[page] ?? []).map((e) => e.id))
+  const known = new Set((BOARD_ELEMENTS[page] ?? []).flatMap((e) => (e.servedAs ? [e.id, e.servedAs.part] : [e.id])))
   const missing: string[] = []
   const blank: string[] = []
   const wrongSize: string[] = []
@@ -223,12 +240,45 @@ export function auditBoardElements(
       missing.push(element.id)
       notes.push(`${element.id}: not drawn`)
     }
+    let size: BoardSize = element.size
+    let servedAsParts = false
+    if (element.servedAs) {
+      const { part, each, partly } = element.servedAs
+      const ids = rows[each]
+      if (ids === undefined) throw new Error(`${element.id} is served as ${part} in each ${each} row; pass rows.${each}`)
+      const parts = found.filter((f) => f.id === part)
+      const perRow = ids.map((row) => parts.filter((p) => p.row === row))
+      const bare = perRow.filter((list) => list.length === 0).length
+      const stray = parts.filter((p) => p.row === null || !ids.includes(p.row)).length
+      if (nodes.length === 0) {
+        if (ids.length === 0 || bare > 0 || stray > 0) {
+          missing.push(element.id)
+          notes.push(`${element.id}: not drawn, and its parts (${part}) missing in ${ids.length === 0 ? 'every row (no rows)' : `${bare} of ${ids.length} rows`}${stray ? `, ${stray} outside a row` : ''}`)
+        } else {
+          servedAsParts = true
+          const width = element.size.width
+          const narrow = width ? perRow.filter((list) => list.reduce((w, p) => w + p.width, 0) < width * (1 - SIZE_TOLERANCE)).length : 0
+          if (narrow) {
+            wrongSize.push(element.id)
+            notes.push(`${element.id}: its parts narrower than ${width} px in ${narrow} of ${ids.length} rows at ${viewport}`)
+          }
+        }
+      } else if (parts.length > 0) {
+        const at = partly[viewport]
+        if (!at) throw new Error(`${element.id}: no partly-served size at ${viewport}`)
+        size = at
+        if (bare > 0 || stray > 0) {
+          missing.push(element.id)
+          notes.push(`${element.id}: partly served, but its parts missing in ${bare} of ${ids.length} rows${stray ? `, ${stray} outside a row` : ''}`)
+        }
+      }
+    }
     for (const node of nodes) {
       if (node.width <= 0 || node.height <= 0 || (!node.beingBuilt && !node.text && !node.drawing)) {
         blank.push(element.id)
         continue
       }
-      const off = sizeOff(node, element.size)
+      const off = sizeOff(node, size)
       if (off) {
         wrongSize.push(element.id)
         notes.push(`${element.id}: ${off} at ${viewport}`)
@@ -239,7 +289,7 @@ export function auditBoardElements(
       placeholder.push(element.id)
       notes.push(`${element.id}: drawn as Being built, but it needs no data`)
     }
-    states[element.id] = nodes.length === 0 ? (element.servedAs ? 'served-as-parts' : 'missing') : built === 0 ? 'content' : built === nodes.length ? 'being-built' : 'mixed'
+    states[element.id] = nodes.length === 0 ? (servedAsParts ? 'served-as-parts' : 'missing') : built === 0 ? 'content' : built === nodes.length ? 'being-built' : 'mixed'
   }
   const unknown = [...new Set(found.map((f) => f.id).filter((id) => id.startsWith(`${page}.`) && !known.has(id)))]
   return { missing, blank: [...new Set(blank)], wrongSize: [...new Set(wrongSize)], unknown, placeholder, checked: registry.length, states, notes }

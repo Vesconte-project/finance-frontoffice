@@ -95,6 +95,47 @@ test('at 1440 the filter row is one line, as on the board, in both states', asyn
   await expect(page.getByRole('combobox', { name: 'Verdict' })).toHaveAccessibleDescription('Verdicts are being built.')
 })
 
+test('at 1440 the filter row fits its frame whatever the four selects hold, the longest values included', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await preview(page, SERVED)
+  const longest = { source: 'cross_sectional', family: 'Outside the families', timing: 'macro_asof_t', verdict: 'not_admissible' }
+  await page.goto(`/lab/features?${new URLSearchParams(longest)}`)
+  await streamed(page)
+  const frame = page.locator('[data-board-element="catalogue.filters"]')
+  const row = frame.getByRole('search', { name: 'Filter features' })
+  await expect(row).toBeVisible()
+  // Each value chosen, and named in full even where its box cuts it short.
+  await expect(page.getByRole('combobox', { name: 'Family: Outside the families' })).toBeVisible()
+  const fit = await row.evaluate((el) => ({ over: el.scrollWidth - el.clientWidth, height: el.getBoundingClientRect().height }))
+  expect(fit.over).toBeLessThanOrEqual(0)
+  expect(fit.height).toBeLessThanOrEqual(44)
+  const right = (await frame.boundingBox())!
+  const sort = (await page.getByRole('radiogroup', { name: 'Sort by' }).boundingBox())!
+  expect(sort.x + sort.width).toBeLessThanOrEqual(right.x + right.width + 0.5)
+})
+
+test('at 820 the table scrolls sideways in a named region the keyboard reaches and scrolls', async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 900 })
+  await preview(page, PRODUCTION)
+  await page.goto('/lab/features')
+  await streamed(page)
+  const region = page.getByRole('region', { name: 'Catalogue table' })
+  await expect(region).toHaveAttribute('tabindex', '0')
+  const wide = await region.evaluate((el) => el.scrollWidth - el.clientWidth)
+  expect(wide).toBeGreaterThan(0)
+  // Reached by Tab from the last control before it (the sort), then scrolled to its end with the arrow keys.
+  await page.getByRole('radiogroup', { name: 'Sort by' }).getByRole('radio', { name: 'Name' }).focus()
+  for (let i = 0; i < 4 && !(await region.evaluate((el) => el === document.activeElement)); i += 1) await page.keyboard.press('Tab')
+  await expect(region).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect.poll(() => region.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0)
+  for (let i = 0; i < 30; i += 1) await page.keyboard.press('ArrowRight')
+  await expect.poll(() => region.evaluate((el) => Math.ceil(el.scrollLeft + el.clientWidth) >= el.scrollWidth)).toBe(true)
+  // Scrolled to its end, Status is in view.
+  const status = (await page.getByRole('columnheader', { name: 'Status' }).boundingBox())!
+  expect(status.x + status.width).toBeLessThanOrEqual(820)
+})
+
 for (const width of [1440, 820]) {
   test(`production at ${width}: the table's header cells do not overlap (the locked Models tag sits above the table)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })

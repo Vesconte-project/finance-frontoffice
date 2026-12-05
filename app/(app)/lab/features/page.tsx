@@ -109,8 +109,15 @@ export default async function FeaturesPage({ searchParams }: { searchParams: Pro
           {table.rows.length === 0 ? (
             <StatePrompt id="lab.features.filtered" actions={(c) => <Link href={labHref.features()} className={buttonClass({ size: 'sm' })}>{c.primary}</Link>} />
           ) : (
-            <PhoneMoreList folded={Math.max(0, table.rows.length - PHONE_OPEN_FEATURES)} className="overflow-x-auto">
-              <CatalogueTable rows={table.rows} cols={{ stats, timing: served, use }} held={held} viewer={viewer} />
+            <PhoneMoreList folded={Math.max(0, table.rows.length - PHONE_OPEN_FEATURES)}>
+              {/*
+                Between the phone and the board's width the table's fixed columns are wider than
+                the frame, so it scrolls sideways. The scroller is a named region in the tab
+                order, so the keyboard reaches Models, Status and the lock (arrow keys scroll it).
+              */}
+              <div tabIndex={0} role="region" aria-label="Catalogue table" data-catalogue-scroll="" className="overflow-x-auto rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">
+                <CatalogueTable rows={table.rows} cols={{ stats, timing: served, use }} held={held} viewer={viewer} />
+              </div>
             </PhoneMoreList>
           )}
           <div className="flex flex-wrap items-center justify-between gap-4">

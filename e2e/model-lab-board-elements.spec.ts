@@ -27,7 +27,7 @@ async function foundElements(page: Page): Promise<FoundElement[]> {
         drawing: !!n.querySelector('svg, canvas'),
         width: box.width,
         height: box.height,
-        row: n.closest('[data-thesis-row]')?.getAttribute('data-thesis-row') ?? null,
+        row: n.closest('[data-thesis-row]')?.getAttribute('data-thesis-row') ?? n.closest('[data-feature-row]')?.getAttribute('data-feature-row') ?? null,
       }
     }),
   )
@@ -84,8 +84,13 @@ test('Lab home at 1440 px keeps every thesis statement whole beside its run stri
 /* ---------- Feature Lab unit (round-3 FeaturesCatalogue, FeaturesDossier, FeaturesSets) ---------- */
 
 /** These boards draw no per-row element: the audit takes no rows. */
+/** The catalogue's feature rows drawn at this width (a phone folds some away). */
+async function featureRows(page: Page): Promise<string[]> {
+  return page.locator('[data-feature-row]').evaluateAll((rows) => rows.filter((r) => r.checkVisibility()).map((r) => r.getAttribute('data-feature-row') ?? ''))
+}
+
 async function expectFeatureBoard(page: Page, board: BoardPage, viewport: BoardViewport) {
-  const audit = auditBoardElements(board, await foundElements(page), {}, viewport)
+  const audit = auditBoardElements(board, await foundElements(page), { feature: await featureRows(page) }, viewport)
   expect(audit.checked).toBe(requiredAt(board, viewport).length)
   expect({ missing: audit.missing, blank: audit.blank, wrongSize: audit.wrongSize, unknown: audit.unknown, placeholder: audit.placeholder, notes: audit.notes }).toEqual({ missing: [], blank: [], wrongSize: [], unknown: [], placeholder: [], notes: [] })
   return audit
@@ -97,7 +102,8 @@ async function featurePreview(page: Page, state: string) {
 }
 
 // Production today: catalogue off, "Used by" locked below the internal plan, no statistics. The full design: the internal plan with both BE-40 flags on, statistics made up (fixtures only).
-const FEATURE_STATES = { production: 'featureStats=none', served: 'plan=internal;catalogue=on' } as const
+// And the state right after the catalogue flag flips: Timing served, statistics not (the block spans four columns).
+const FEATURE_STATES = { production: 'featureStats=none', served: 'plan=internal;catalogue=on', flipped: 'catalogue=on;featureStats=none' } as const
 
 for (const [name, state] of Object.entries(FEATURE_STATES)) {
   for (const viewport of Object.keys(BOARD_VIEWPORTS) as BoardViewport[]) {
@@ -108,12 +114,13 @@ for (const [name, state] of Object.entries(FEATURE_STATES)) {
       await page.goto('/lab/features')
       await expect(page.getByRole('heading', { name: 'Feature Lab', level: 1 })).toBeVisible()
       const catalogue = await expectFeatureBoard(page, 'catalogue', viewport)
-      if (viewport !== 'phone') expect(catalogue.states['catalogue.lens']).toBe(name === 'production' ? 'being-built' : 'content')
+      if (viewport !== 'phone') expect(catalogue.states['catalogue.lens']).toBe(name === 'served' ? 'content' : 'being-built')
       expect(catalogue.states['catalogue.sources']).toBe(name === 'production' ? 'being-built' : 'content')
       // Unserved, the statistics are one block at the board's size; served, they are the five columns.
       if (viewport !== 'phone') {
-        expect(catalogue.states['catalogue.statistics']).toBe(name === 'production' ? 'being-built' : 'served-as-parts')
-        if (name !== 'production') await expect(page.getByRole('columnheader', { name: 'Link to target (IC)' })).toBeVisible()
+        expect(catalogue.states['catalogue.statistics']).toBe(name === 'served' ? 'served-as-parts' : 'being-built')
+        if (name === 'flipped') await expect(page.locator('[data-catalogue-table] [data-board-element="catalogue.stat-cell"]').first()).toBeVisible()
+        if (name === 'served') await expect(page.getByRole('columnheader', { name: 'Link to target (IC)' })).toBeVisible()
       }
 
       await page.goto('/lab/features/ret_20d')

@@ -23,11 +23,16 @@ function Select({ select, onChange }: { select: FilterSelect; onChange: (key: st
   const reason = `${id}-reason`
   const shown = select.options.find((o) => o.value === select.value)?.label ?? 'All'
   return (
-    <span className={cn('relative inline-flex h-9 min-w-0 items-center gap-2 rounded-md border border-[var(--line)] bg-[var(--surface)] pl-3 pr-8 text-sm lg:shrink-0', select.disabled ? 'opacity-60' : null)} title={select.disabled ?? shown}>
+    <span className={cn('relative inline-flex h-9 min-w-0 items-center gap-2 rounded-md border border-[var(--line)] bg-[var(--surface)] pl-3 pr-8 text-sm xl:min-w-[6.5rem] xl:shrink', select.disabled ? 'opacity-60' : null)} title={select.disabled ?? shown}>
       <label htmlFor={id} className="shrink-0 text-content-muted">{select.label}</label>
-      {/* The select is as wide as the value it shows, up to 11rem: an unseen copy of the value sizes the box, and the select lies over it (and over the chevron's room). */}
-      <span className="relative block min-w-0 flex-1 sm:flex-none">
-        <span aria-hidden="true" className="invisible block max-w-[11rem] truncate whitespace-pre">{shown}</span>
+      {/*
+        The select is as wide as the value it shows, up to 9rem: an unseen copy of the value sizes
+        the box, and the select lies over it (and over the chevron's room). On one line (xl) the
+        selects give way before the search and the sort, so any four values fit the row; a value
+        cut short keeps its whole text in the name and the tip.
+      */}
+      <span className="relative block min-w-0 flex-1 sm:flex-none xl:flex-initial">
+        <span aria-hidden="true" className="invisible block max-w-[9rem] truncate whitespace-pre">{shown}</span>
         <select
           id={id}
           value={select.value ?? ''}
@@ -68,8 +73,8 @@ export default function CatalogueFilters({ selects, sorts, sort, scope, q }: { s
   }, [])
 
   return (
-    <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap lg:flex-nowrap" role="search" aria-label="Filter features">
-      <span className="relative col-span-2 inline-flex w-full sm:w-64 lg:w-52 lg:shrink-0">
+    <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap xl:flex-nowrap" role="search" aria-label="Filter features">
+      <span className="relative col-span-2 inline-flex w-full sm:w-64 lg:w-52 xl:shrink-0">
         <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-content-muted" />
         <input
           type="search"
