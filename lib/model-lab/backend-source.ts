@@ -59,6 +59,8 @@ import { parseRunIndex, type RunIndexPage } from './run-index'
 import { runsQueryString, type RunsQuery, type UniverseRule } from './read-models'
 import { parseUniverseResolution, type UniverseResolution } from './universes'
 import { platformSession } from '../platform-server'
+import { parseFeatureUse, type FeatureUse } from './feature-use'
+import type { FeatureStatistics } from './feature-stats'
 import { JOIN_NOT_SERVED, parsePanelJoin, type PanelJoin } from './panel-join'
 import { COMPARISON_NOT_SERVED, RATINGS_NOT_SERVED, type RatingsComparison, type RatingsRead } from './ratings'
 import { DAILY_NOT_SERVED, PREVIEW_NOT_SERVED, type ModelDaily, type PanelPreview } from './daily'
@@ -297,6 +299,12 @@ export class BackendSource implements ModelLabSource {
   adminShared = async () => parseShared(await this.read('/model-lab/admin/shared'))
   adminCandidates = async () => parseCandidates(await this.read('/model-lab/admin/candidates'))
   adminCandidate = async (id: string) => parseCandidateReview(await this.read(`/model-lab/admin/candidates/${id}`))
+
+  /** BE-40: one read for every feature (or `feature` alone); camelized keys, feature names untouched (values). */
+  featureUse = async (feature: string | null): Promise<FeatureUse> =>
+    parseFeatureUse(await this.read(`/model-lab/features/used-by${feature ? `?feature=${encodeURIComponent(feature)}` : ''}`))
+  /** No platform route serves feature statistics: nothing is requested, nothing is drawn but "Being built". */
+  featureStatistics = async (): Promise<FeatureStatistics | null> => null
   adminPipeline = (kind: PipelineKind) => this.read<PipelineView>(`/model-lab/admin/pipeline/${kind}`)
 }
 

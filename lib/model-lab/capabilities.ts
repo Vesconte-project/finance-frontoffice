@@ -125,7 +125,17 @@ export type FeatureEntry = Readonly<{
   lookbackDays: number | null
   description: string | null
   availability: CapabilityAvailability
+  /**
+   * BE-40: the feature store's own family for the definition (`technical`, `macro`,
+   * `cross_sectional`…), null for a column without an active definition, and null when an
+   * older payload does not send the field.
+   */
+  source: string | null
+  /** BE-40: whether a run can use it today (in `runnable_columns`); null when not sent. */
+  inRuns: boolean | null
 }>
+/** BE-40 `features.catalogue_sources`: one row per store family, largest first. */
+export type CatalogueSource = Readonly<{ id: string; definitions: number; inRuns: number }>
 export type CapabilityFeatures = Readonly<{
   baseColumns: readonly string[]
   families: readonly FeatureFamily[]
@@ -133,6 +143,8 @@ export type CapabilityFeatures = Readonly<{
   chooseColumns: CapabilityAvailability
   /** Null in version 1; the feature-store catalogue later (decision 6). */
   catalogue: readonly FeatureEntry[] | null
+  /** BE-40: per-source counts, absent (null) while `FEATURE_CATALOGUE_ENABLED` is off. */
+  catalogueSources: readonly CatalogueSource[] | null
 }>
 
 export type CapabilityBlock = Readonly<{
@@ -361,7 +373,16 @@ function readFeatureEntry(raw: Json): FeatureEntry | typeof RETIRED {
     lookbackDays: countOrNull(raw.lookback_days),
     description: textOrNull(raw.description),
     availability: state,
+    source: textOrNull(raw.source),
+    inRuns: raw.in_runs === null || raw.in_runs === undefined ? null : bool(raw.in_runs),
   }
+}
+
+function readCatalogueSource(raw: Json): CatalogueSource {
+  const definitions = count(raw.definitions)
+  const inRuns = count(raw.in_runs)
+  if (inRuns > definitions) fail()
+  return { id: text(raw.id), definitions, inRuns }
 }
 
 function readFeatures(raw: unknown): CapabilityFeatures {
@@ -370,7 +391,9 @@ function readFeatures(raw: unknown): CapabilityFeatures {
   unique(families, (f) => f.id)
   const catalogue = raw.catalogue === null || raw.catalogue === undefined ? null : entries(raw.catalogue, readFeatureEntry)
   if (catalogue) unique(catalogue, (f) => f.id)
-  return { baseColumns: texts(raw.base_columns), families, runnableColumns: texts(raw.runnable_columns), chooseColumns: requiredAvailability(raw.choose_columns), catalogue }
+  const catalogueSources = raw.catalogue_sources === null || raw.catalogue_sources === undefined ? null : entries(raw.catalogue_sources, readCatalogueSource)
+  if (catalogueSources) unique(catalogueSources, (s) => s.id)
+  return { baseColumns: texts(raw.base_columns), families, runnableColumns: texts(raw.runnable_columns), chooseColumns: requiredAvailability(raw.choose_columns), catalogue, catalogueSources }
 }
 
 function readBlock(raw: Json): CapabilityBlock | typeof RETIRED {

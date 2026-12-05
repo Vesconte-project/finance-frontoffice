@@ -263,10 +263,12 @@ test('the versions line names how many and the current one', () => {
   assert.match(src, /return current \? `\$\{versions\.length\} · \$\{current\.label\} current` : `\$\{versions\.length\}`/)
 })
 
-test('the dossier facts sit two across on a phone, four at lg', () => {
-  const page = read('app/(app)/lab/features/[id]/page.tsx')
-  assert.match(page, /<dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:gap-x-8 lg:grid-cols-4">/)
-  assert.match(page, /<div className="col-span-2 min-w-0 space-y-1 lg:col-span-4">/)
+test('the dossier facts sit two across on a phone, five at lg (round-3 FeaturesDossier)', () => {
+  const src = read('components/model-lab/features/DossierParts.tsx')
+  assert.match(src, /className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-\[var\(--line\)\] bg-\[var\(--line\)\] lg:grid-cols-5"/)
+  // The fifth fact takes the whole last row on a phone.
+  assert.match(src, /wide && 'col-span-2 lg:col-span-1'/)
+  assert.match(src, /label="Kept models using it"\n\s+wide\n/)
 })
 
 test('Lab text is at least 12px: no 9, 10 or 11 px class, micro token or small SVG font', () => {

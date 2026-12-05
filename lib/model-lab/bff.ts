@@ -4,6 +4,7 @@ import { parseAlertsRead, parseDraft, parseNote, parsePanelDraft, parsePanelPatc
 import type { PipelineKind } from './contract'
 import { isModelId, parseProposeBody } from './models'
 import { parseRunsQuery, parseUniverseResolveBody } from './read-models'
+import { isFeatureId } from './feature-lab'
 
 export type BffMethod = 'GET' | 'POST' | 'PATCH'
 /** `query` is read only by the run index and who-can-join (`model_id`); every other route ignores it. */
@@ -65,6 +66,12 @@ async function get(source: BffSource, p: readonly string[], query: URLSearchPara
   }
   if (a === 'admin' && b === 'candidates' && p.length === 3) return source.adminCandidate(id(c))
   if (a === 'admin' && b === 'pipeline' && p.length === 3) return source.adminPipeline(pipelineKind(c))
+  // BE-40 "Used by", one read for every feature or one (`?feature=`), as the backend checks it.
+  if (a === 'features' && b === 'used-by' && p.length === 2) {
+    const feature = query?.get('feature') ?? null
+    if (feature !== null && !isFeatureId(feature)) throw new ModelLabError('invalid')
+    return source.featureUse(feature)
+  }
   throw new ModelLabError('not-found')
 }
 

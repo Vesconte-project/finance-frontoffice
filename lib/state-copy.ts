@@ -715,6 +715,22 @@ export const STATE_COPY = {
     primary: 'Open catalogue',
     where: '/lab/features/sets: no family with features is available, so there is no set to show',
   },
+  'lab.features.filtered': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No features match',
+    primary: 'Clear filters',
+    where: '/lab/features: the search or a filter leaves no feature in the catalogue',
+  },
+  'lab.features.used-by.empty': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No kept model uses it',
+    primary: 'Open models',
+    where: '/lab/features/<id>: "Used by" is served and none of the viewer\'s kept models reported this feature',
+  },
   // ---- Feature Lab v1 (FO-8): end ----
 
   // Compare (FO-6): the page needs two runs of one job and never lists every run to pick from.
