@@ -26,6 +26,11 @@ import type {
   WatchSettings,
 } from './contract'
 import type { LabReadModels } from './read-models'
+import type { FeatureUse } from './feature-use'
+import type { FeatureStatistics, LensAsk } from './feature-stats'
+import type { PanelJoin } from './panel-join'
+import type { RatingKey, RatingsComparison, RatingsRead, RatingsWindow } from './ratings'
+import type { ModelDaily, PanelPreview } from './daily'
 import type { CandidateList, CandidateReview, ConsentText, ModelCard, ModelSummary, ProposeBody, ProposeOutcome, SharedThesis, WithdrawOutcome } from './models'
 
 export type PanelPatch = Readonly<{
@@ -84,6 +89,20 @@ export interface ModelLabSource extends LabReadModels {
   panelEvidence(id: string): Promise<PanelEvidence>
   panelAlerts(id: string): Promise<PanelAlerts>
   libraryModels(): Promise<readonly LibraryModel[]>
+  /**
+   * BE-42: which of the viewer's kept models can join a panel together, and with `modelId`
+   * (member 1) which facts each one shares with it. Not served yet (flag off, or an older
+   * backend's 404) reads as `{ state: 'not_yet' }`, never an empty list.
+   */
+  panelJoin(modelId?: string | null): Promise<PanelJoin>
+  /** Our ratings and their weights (Models "Our ratings"). Not served: every part null. */
+  ratings(): Promise<RatingsRead>
+  /** One rating beside one model (RatingsVsModels). Not served: every part null. */
+  ratingsComparison(modelId: string, rating: RatingKey, window: RatingsWindow): Promise<RatingsComparison>
+  /** Each kept model's calls today, the live slots and gain-before-loss outcomes (Models). Not served: every part null (`daily.ts`). */
+  modelDaily(): Promise<ModelDaily>
+  /** Member 1's calls for the next day and its test-day shares (PanelToday). Not served: every part null. */
+  panelPreview(modelId: string): Promise<PanelPreview>
 
   listAlerts(): Promise<readonly AlertItem[]>
   markAlertsRead(ids: readonly string[] | 'all'): Promise<void>
@@ -104,4 +123,16 @@ export interface ModelLabSource extends LabReadModels {
   adminCandidates(): Promise<CandidateList>
   adminCandidate(candidateId: string): Promise<CandidateReview>
   adminPipeline(kind: PipelineKind): Promise<PipelineView>
+
+  /**
+   * BE-40 "Used by": which of the viewer's kept models use each feature, in one read (all
+   * features, or `feature` alone). Off, `availability` is `not_yet` with nulls; an older platform
+   * answers `not-found`; below the internal plan, `forbidden` (`feature-use.ts`).
+   */
+  featureUse(feature: string | null): Promise<FeatureUse>
+  /**
+   * The Feature Lab's statistics (`feature-stats.ts`). No platform route serves them: the
+   * backend source answers null without a request; only fixtures fill them, with made-up values.
+   */
+  featureStatistics(ask: LensAsk): Promise<FeatureStatistics | null>
 }

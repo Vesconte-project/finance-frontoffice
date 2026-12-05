@@ -12,7 +12,7 @@ import { asWritten, auditRan, periodDaysWhy, auditReasonWords, auditScales, deci
 import { foldTable, importanceRanges } from '../lib/model-lab/fixtures/detail'
 import { guardThreshold, guardValue } from '../lib/model-lab/guards'
 import { bAhead, costBar, fallText, headlineBars, holdUpLines, luckLines, percentText, pointsBySetting, pointsText, settingGrid, stressBars, symmetricScale, tally, worstFall } from '../lib/model-lab/results-view'
-import { parseRunIndex } from '../lib/model-lab/run-index'
+import { NOT_SERVED, parseRunIndex } from '../lib/model-lab/run-index'
 import { parseComparison } from '../lib/model-lab/compare'
 
 /*
@@ -1490,8 +1490,8 @@ test('the run rail reads points ahead from the run index (BE-38), never from per
   const served = page([item({ numbers: { return_after_costs: 35.7, benchmark_return: 24, worst_fall: -18.8, excess_points: 11.7, unavailable: {} } })]).items[0]
   assert.equal(pointsText(served.numbers.excessPoints!), '+11.7 pts')
   const older = page([item({ numbers: { return_after_costs: 35.7, benchmark_return: 24, worst_fall: -18.8, unavailable: {} } })]).items[0]
-  // Before BE-38 the field is absent: the rail draws "Being built", not a number.
-  assert.equal(older.numbers.excessPoints, undefined)
+  // Before BE-38 the field is absent: read as not served (never zero), and the rail draws "Being built", not a number.
+  assert.deepEqual([older.numbers.excessPoints, older.numbers.unavailable.excessPoints], [null, NOT_SERVED])
   const withheld = page([item({ numbers: { return_after_costs: null, benchmark_return: null, worst_fall: null, excess_points: null, unavailable: { return_after_costs: 'test_is_a_set', benchmark_return: 'test_is_a_set', worst_fall: 'test_is_a_set', excess_points: 'test_is_a_set' } } })]).items[0]
   assert.deepEqual([withheld.numbers.excessPoints, withheld.numbers.unavailable.excessPoints], [null, 'test_is_a_set'])
 })

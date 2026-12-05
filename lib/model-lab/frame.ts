@@ -113,6 +113,8 @@ export const LOCKED_STRUCTURE: Readonly<Record<string, LockedStructure>> = {
   'honesty.chance_line': { rows: ['Sharpe above chance', 'Deflated Sharpe', 'Fluke chance', 'Other seeds', 'Placebo'] },
   'honesty.intervals': { chartHeight: 160 },
   'honesty.check_families': { slotHeight: 288 },
+  // Models unit, RatingsVsModels "More than luck?" (luck is internal-only on main, `MINIMUM_PLAN['luck']`).
+  'ratings.luck': { rows: ['Where they disagreed, the model was right', 'Where they disagreed, the rating was right', 'Within or beyond chance'] },
 }
 
 /** Without a known shape, a locked block keeps one plain slot of this height (px). */

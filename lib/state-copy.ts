@@ -715,6 +715,22 @@ export const STATE_COPY = {
     primary: 'Open catalogue',
     where: '/lab/features/sets: no family with features is available, so there is no set to show',
   },
+  'lab.features.filtered': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No features match',
+    primary: 'Clear filters',
+    where: '/lab/features: the search or a filter leaves no feature in the catalogue',
+  },
+  'lab.features.used-by.empty': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No kept model uses it',
+    primary: 'Open models',
+    where: '/lab/features/<id>: "Used by" is served and none of the viewer\'s kept models reported this feature',
+  },
   // ---- Feature Lab v1 (FO-8): end ----
 
   // Compare (FO-6): the page needs two runs of one job and never lists every run to pick from.
@@ -931,6 +947,15 @@ export const STATE_COPY = {
     primary: 'Clear filters',
     where: '/lab: the list, when the search, checks or status filter leaves nothing',
   },
+  'lab.home.compare.none': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No two runs yet',
+    description: 'Run a thesis twice to compare its runs.',
+    primary: 'Open runs',
+    where: '/lab: Worth comparing, when no thesis has two finished single runs in the reads',
+  },
   'lab.home.alerts.failed': {
     status: 'error',
     surface: 'inline',
@@ -990,6 +1015,15 @@ export const STATE_COPY = {
     description: 'Keep a variant on a run and it becomes a model.',
     primary: 'New thesis',
     where: '/lab/models: the viewer has kept no variant',
+  },
+  'lab.models.locked': {
+    status: 'locked',
+    surface: 'inline',
+    statusLabel: 'Locked',
+    title: 'Models stay internal',
+    description: 'Kept models open on the internal plan only.',
+    primary: 'Open theses',
+    where: '/lab/models, /lab/models/ratings, /lab/models/panel: models are refused below the internal plan (403)',
   },
   'lab.model.propose-confirm': {
     status: 'warning',

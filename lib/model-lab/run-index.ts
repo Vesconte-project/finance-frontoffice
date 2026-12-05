@@ -23,13 +23,25 @@ export type RunNumbers = Readonly<{
   benchmarkReturn: number | null
   worstFall: number | null
   /**
-   * POINTS ahead of the benchmark (BE-38, `numbers.excess_points`): `return_after_costs −
-   * benchmark_return` of the same durable record. Absent (undefined) from a backend before BE-38;
-   * null with its reason in `unavailable.excessPoints`.
+   * POINTS (percentage points) ahead of the benchmark after costs (BE-38): the results'
+   * `variants[].excess_points`, equal to `return_after_costs − benchmark_return`. Null with its
+   * reason in `unavailable.excessPoints`; `not_served` when an older backend sends no field.
    */
-  excessPoints?: number | null
+  excessPoints: number | null
+  /**
+   * The 90% range of `excessPoints`, `[low, high]` in points. The index never has it (it is
+   * computed when the results are read): null with `not_in_durable_record`, so the strip draws
+   * it as "Being built".
+   */
+  excessPointsInterval90: readonly [number, number] | null
   unavailable: Readonly<Record<string, string>>
 }>
+
+/** The reason a field an older backend does not send yet carries: the page draws it "Being built". */
+export const NOT_SERVED = 'not_served'
+
+/** The composer's model words (BE-38 `ModelChoice`); one a newer backend adds reads as itself. */
+export type ModelWord = string
 
 export type RunIndexItem = Readonly<{
   /** The run's test: results at `/tests/{testId}/results`. */
@@ -57,6 +69,10 @@ export type RunIndexItem = Readonly<{
   /** Null when what was charged is not recorded. Never read it as free. */
   cost: number | null
   numbers: RunNumbers
+  /** The model words the run compared, in the draft's order (BE-38). Null with `unavailable.models`. */
+  models: readonly ModelWord[] | null
+  /** The label horizons the run compared, in sessions (trading days). Null with `unavailable.horizons`. */
+  horizons: readonly number[] | null
   unavailable: Readonly<Record<string, string>>
 }>
 
@@ -108,16 +124,38 @@ function numbers(value: unknown): RunNumbers {
     if (n === null && !unavailable[key]) fail()
     out[key] = n as number | null
   }
-  // BE-38: read when served; a backend before it sends no key, and the page draws "Being built".
-  let excess: number | null | undefined
-  if ('excess_points' in value) {
-    const n = value.excess_points
-    if (n !== null && !isNumber(n)) fail()
-    if (n === null && !unavailable.excessPoints) fail()
-    excess = n as number | null
-  }
-  return { returnAfterCosts: out.returnAfterCosts, benchmarkReturn: out.benchmarkReturn, worstFall: out.worstFall, ...(excess !== undefined ? { excessPoints: excess } : {}), unavailable }
+  // BE-38, additive: an older backend sends neither field, read as not served (never zero).
+  let excessPoints: number | null = null
+  if (value.excess_points === undefined) unavailable.excessPoints ??= NOT_SERVED
+  else if (value.excess_points === null) {
+    if (!unavailable.excessPoints) fail()
+  } else if (isNumber(value.excess_points)) excessPoints = value.excess_points
+  else fail()
+  const interval = value.excess_points_interval_90
+  let excessPointsInterval90: readonly [number, number] | null = null
+  if (interval === undefined) unavailable.excessPointsInterval90 ??= NOT_SERVED
+  else if (interval === null) {
+    if (!unavailable.excessPointsInterval90) fail()
+  } else if (Array.isArray(interval) && interval.length === 2 && isNumber(interval[0]) && isNumber(interval[1]) && interval[0] <= interval[1]) {
+    excessPointsInterval90 = [interval[0], interval[1]]
+  } else fail()
+  return { returnAfterCosts: out.returnAfterCosts, benchmarkReturn: out.benchmarkReturn, worstFall: out.worstFall, excessPoints, excessPointsInterval90, unavailable }
 }
+
+const MODEL_WORD = /^[a-z][a-z0-9_]{0,31}$/
+
+/** `models` / `horizons` (BE-38): a list, or null with its reason; absent (older backend) is not served. */
+function choices<T>(value: unknown, key: string, unavailable: Record<string, string>, ok: (x: unknown) => x is T): readonly T[] | null {
+  if (value === undefined) {
+    unavailable[key] ??= NOT_SERVED
+    return null
+  }
+  if (value === null) return unavailable[key] ? null : fail()
+  if (!Array.isArray(value) || value.length === 0 || !value.every(ok)) fail()
+  return value as T[]
+}
+const isModelWord = (x: unknown): x is string => typeof x === 'string' && MODEL_WORD.test(x)
+const isHorizon = (x: unknown): x is number => isCount(x) && x > 0
 
 function item(raw: unknown): RunIndexItem {
   if (!isRecord(raw)) fail()
@@ -129,6 +167,9 @@ function item(raw: unknown): RunIndexItem {
   if (typeof raw.kept !== 'boolean') fail()
   const status = (RUN_STATUSES as readonly unknown[]).includes(raw.status) ? (raw.status as RunIndexStatus) : isText(raw.status) ? 'unknown' : fail()
   const variants = count(raw.variants)
+  const unavailable = reasons(raw.unavailable)
+  const models = choices(raw.models, 'models', unavailable, isModelWord)
+  const horizons = choices(raw.horizons, 'horizons', unavailable, isHorizon)
   return {
     testId: text(raw.test_id),
     runId: textOrNull(raw.run_id),
@@ -147,7 +188,9 @@ function item(raw: unknown): RunIndexItem {
     kept: raw.kept,
     cost: raw.cost as number | null,
     numbers: numbers(raw.numbers),
-    unavailable: reasons(raw.unavailable),
+    models,
+    horizons,
+    unavailable,
   }
 }
 

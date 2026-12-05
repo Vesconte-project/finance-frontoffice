@@ -59,6 +59,11 @@ import { parseRunIndex, type RunIndexPage } from './run-index'
 import { runsQueryString, type RunsQuery, type UniverseRule } from './read-models'
 import { parseUniverseResolution, type UniverseResolution } from './universes'
 import { platformSession } from '../platform-server'
+import { parseFeatureUse, type FeatureUse } from './feature-use'
+import type { FeatureStatistics } from './feature-stats'
+import { JOIN_NOT_SERVED, parsePanelJoin, type PanelJoin } from './panel-join'
+import { COMPARISON_NOT_SERVED, RATINGS_NOT_SERVED, type RatingsComparison, type RatingsRead } from './ratings'
+import { DAILY_NOT_SERVED, PREVIEW_NOT_SERVED, type ModelDaily, type PanelPreview } from './daily'
 import type { ModelLabSource, PanelPatch } from './source'
 
 type Session = Awaited<ReturnType<typeof platformSession>>
@@ -238,6 +243,28 @@ export class BackendSource implements ModelLabSource {
   panelEvidence = (id: string) => this.read<PanelEvidence>(`/model-lab/panels/${id}/evidence`)
   panelAlerts = (id: string) => this.read<PanelAlerts>(`/model-lab/panels/${id}/alerts`)
   async libraryModels() { return this.list<LibraryModel>(await this.read('/model-lab/library'), 'models') }
+  /**
+   * BE-42 (`GET /panels/who-can-join`, `PANEL_JOIN_ENABLED`). Read raw and strict
+   * (`panel-join.ts`). An older backend without the route answers 404: read as not served yet,
+   * like the flag's own `not_yet` body. A 403 (`internal_plan_required`) and a 404 for a member 1
+   * that is not the viewer's stay errors.
+   */
+  async panelJoin(modelId: string | null = null): Promise<PanelJoin> {
+    const query = modelId ? `?model_id=${encodeURIComponent(modelId)}` : ''
+    try {
+      const response = await this.session.request(this.scoped(`/model-lab/panels/who-can-join${query}`))
+      return parsePanelJoin(await response.json())
+    } catch (error) {
+      if (!modelId && error instanceof PlatformError && error.status === 404) return JOIN_NOT_SERVED
+      throw toModelLabError(error)
+    }
+  }
+  /** No route serves ratings beside models: nothing is requested and nothing is invented (`ratings.ts`). */
+  ratings = async (): Promise<RatingsRead> => RATINGS_NOT_SERVED
+  ratingsComparison = async (): Promise<RatingsComparison> => COMPARISON_NOT_SERVED
+  /** No route serves daily calls, live slots or test calls (`daily_inference_not_available`, `test_calls_not_served`): nothing is requested. */
+  modelDaily = async (): Promise<ModelDaily> => DAILY_NOT_SERVED
+  panelPreview = async (): Promise<PanelPreview> => PREVIEW_NOT_SERVED
 
   async listAlerts() { return this.list<AlertItem>(await this.read('/model-lab/alerts'), 'alerts') }
   async markAlertsRead(ids: readonly string[] | 'all') { await this.send('POST', '/model-lab/alerts/read', { ids }) }
@@ -272,6 +299,12 @@ export class BackendSource implements ModelLabSource {
   adminShared = async () => parseShared(await this.read('/model-lab/admin/shared'))
   adminCandidates = async () => parseCandidates(await this.read('/model-lab/admin/candidates'))
   adminCandidate = async (id: string) => parseCandidateReview(await this.read(`/model-lab/admin/candidates/${id}`))
+
+  /** BE-40: one read for every feature (or `feature` alone); camelized keys, feature names untouched (values). */
+  featureUse = async (feature: string | null): Promise<FeatureUse> =>
+    parseFeatureUse(await this.read(`/model-lab/features/used-by${feature ? `?feature=${encodeURIComponent(feature)}` : ''}`))
+  /** No platform route serves feature statistics: nothing is requested, nothing is drawn but "Being built". */
+  featureStatistics = async (): Promise<FeatureStatistics | null> => null
   adminPipeline = (kind: PipelineKind) => this.read<PipelineView>(`/model-lab/admin/pipeline/${kind}`)
 }
 

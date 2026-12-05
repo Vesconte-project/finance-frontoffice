@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import BeingBuilt, { BeingBuiltCell } from '@/components/ui/BeingBuilt'
 import MissingValue from '@/components/ui/MissingValue'
-import type { RunIndexItem } from '@/lib/model-lab/run-index'
+import { NOT_SERVED, type RunIndexItem } from '@/lib/model-lab/run-index'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { labHref } from '@/lib/model-lab/ia'
 import { pointsText, signTone } from '@/lib/model-lab/results-view'
@@ -60,7 +60,7 @@ export default function RunRail({ items, currentId, jobName, thesisId, basePath 
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="flex items-baseline justify-between gap-1.5">
                     <span className={cn('text-body-sm text-content-primary', current && 'font-medium')}>{day}</span>
-                    {points === undefined ? (
+                    {points === null && item.numbers.unavailable.excessPoints === NOT_SERVED ? (
                       <BeingBuiltCell subject="Points ahead" width={84} height={18} className="shrink-0" />
                     ) : points === null ? (
                       <MissingValue variant="mark" reason={reasonWord(item.numbers.unavailable.excessPoints)} detail={reasonText(item.numbers.unavailable.excessPoints)} subject="Points ahead" />

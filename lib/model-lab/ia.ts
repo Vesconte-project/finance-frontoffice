@@ -82,6 +82,10 @@ export const labHref = {
   panel: (id: string, anchor?: 'schedule'): string => `${LAB_BASE}/panels/${id}${anchor ? `#${anchor}` : ''}`,
   /** The viewer's models: every variant they kept (B5.1). */
   models: (): string => `${LAB_BASE}/models`,
+  /** Our ratings beside one beat-a-benchmark model (round-3 RatingsVsModels). */
+  ratingsVsModels: (params: Readonly<{ model?: string }> = {}): string => `${LAB_BASE}/models/ratings${q({ model: params.model })}`,
+  /** Build a panel from member 1 (round-3 PanelBuild); `view=today` is its preview (PanelToday). */
+  panelBuild: (model: string, view?: 'today'): string => `${LAB_BASE}/models/panel${q({ model, view })}`,
   /** One model's card, `<test id>-vNNN`; the owner proposes it to Vesconte from here. */
   model: (id: string): string => `${LAB_BASE}/models/${id}`,
   review: (): string => `${LAB_BASE}/review`,
