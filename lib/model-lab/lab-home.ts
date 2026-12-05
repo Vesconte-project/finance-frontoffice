@@ -65,22 +65,24 @@ export function modelJob(model: ModelSummary, thesisJob: ReadonlyMap<string, Job
   return model.job ?? thesisJob.get(model.thesisId) ?? null
 }
 
-export type ThesisLine = Readonly<{ thesis: ThesisSummary; kept: number }>
-export type JobGroup = Readonly<JobInfo & { theses: readonly ThesisLine[]; kept: number }>
+/** `kept` is null when the models read failed: the count is not known, never zero (review C2). */
+export type ThesisLine = Readonly<{ thesis: ThesisSummary; kept: number | null }>
+export type JobGroup = Readonly<JobInfo & { theses: readonly ThesisLine[]; kept: number | null }>
 
 /**
  * The theses by job, in the catalogue's order; a job the catalogue does not name after the
  * named ones, theses with no recorded job last. In a group the latest run comes first and
- * drafts last. Each thesis carries how many of its models are kept.
+ * drafts last. Each thesis carries how many of its models are kept; with `models` null (the
+ * read failed) every count is null, not known, and never drawn as "None kept".
  */
-export function thesesByJob(theses: readonly ThesisSummary[], models: readonly ModelSummary[], catalogue: readonly CapabilityJob[] | null): readonly JobGroup[] {
+export function thesesByJob(theses: readonly ThesisSummary[], models: readonly ModelSummary[] | null, catalogue: readonly CapabilityJob[] | null): readonly JobGroup[] {
   const keptBy = new Map<string, number>()
-  for (const m of models) keptBy.set(m.thesisId, (keptBy.get(m.thesisId) ?? 0) + 1)
+  for (const m of models ?? []) keptBy.set(m.thesisId, (keptBy.get(m.thesisId) ?? 0) + 1)
   const groups = new Map<Job | null, ThesisLine[]>()
   for (const thesis of theses) {
     const job = thesis.job ?? null
     const list = groups.get(job) ?? []
-    list.push({ thesis, kept: keptBy.get(thesis.id) ?? 0 })
+    list.push({ thesis, kept: models === null ? null : keptBy.get(thesis.id) ?? 0 })
     groups.set(job, list)
   }
   return [...groups.entries()]
@@ -88,7 +90,7 @@ export function thesesByJob(theses: readonly ThesisSummary[], models: readonly M
     .map(([job, lines]) => ({
       ...jobInfo(job, catalogue),
       theses: [...lines].sort((x, y) => Number(x.thesis.status === 'draft') - Number(y.thesis.status === 'draft') || time(y.thesis.testedAt) - time(x.thesis.testedAt)),
-      kept: lines.reduce((n, l) => n + l.kept, 0),
+      kept: models === null ? null : lines.reduce((n, l) => n + (l.kept ?? 0), 0),
     }))
 }
 

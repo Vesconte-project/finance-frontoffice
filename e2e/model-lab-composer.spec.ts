@@ -217,7 +217,7 @@ async function priced(page: Page) {
 test('without the capabilities payload there is no form, only an honest prompt', async ({ page }) => {
   await preview(page, 'capabilities=absent')
   await page.goto('/lab/new')
-  await expect(page.getByRole('heading', { name: 'New theses can’t start here', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'New theses can’t start', level: 1 })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Open Lab home' })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Start run/ })).toHaveCount(0)
 })
@@ -257,7 +257,7 @@ test('an older platform without the resolver says so and offers My list', async 
   await preview(page, 'universes=not-open')
   await open(page, 'stocks')
   await page.locator('[data-universe="etf"]').click()
-  await expect(page.getByRole('heading', { name: 'This list can’t be built yet' })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('heading', { name: 'Can’t build this list' })).toBeVisible({ timeout: 30_000 })
 })
 
 test('with no stocks chosen, the list is an empty prompt and Run waits for stocks', async ({ page }) => {

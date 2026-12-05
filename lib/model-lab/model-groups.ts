@@ -5,17 +5,15 @@ import type { ModelSummary } from './models'
 /*
  * Models grouped by job (round-3 Models board, FO-7). One model has one job and is
  * measured only by that job's measure, so a list never ranks across jobs: each group is
- * its own table, and a model whose job is not recorded sits in a last group that claims
- * no measure. Plain data, so the page, its filter and the tests read the same words.
+ * its own table, and a model whose job is not recorded sits in a last group. Plain data, so the page, its filter and the tests read the same words.
  */
 
-/** The measure each built job is judged by (design data `JOB_MEASURE`). A job outside it names no measure. */
-export const JOB_MEASURE: Readonly<Record<string, string>> = {
-  beat: 'Points ahead of SPY, after costs',
-  rise: 'Hit rate',
-  barrier: 'Return after costs',
-  size: 'Prediction error',
-}
+/**
+ * Each job is judged by its own measure, but the platform does not serve which one: the
+ * capabilities name a job and its question only. Until it does, the measure is a "Not yet"
+ * tag with this reason, never the design data's words drawn as fact (review C3).
+ */
+export const MEASURE_NOT_SERVED = 'Each job’s measure isn’t named yet.'
 
 /** The filter value and group key of the models whose job is not recorded. */
 export const NOT_RECORDED = 'not_recorded'
@@ -31,7 +29,6 @@ export type ModelGroup = Readonly<{
   job: Job | null
   name: string
   question: string | null
-  measure: string | null
   models: readonly ModelSummary[]
 }>
 
@@ -53,7 +50,6 @@ export function groupModelsByJob(models: readonly ModelSummary[], facts: Readonl
       job,
       name: job === null ? NOT_RECORDED_NAME : facts[job]?.name ?? jobName(job),
       question: job === null ? null : facts[job]?.question ?? null,
-      measure: job === null ? null : JOB_MEASURE[job] ?? null,
       models: by.get(key) ?? [],
     }
   })

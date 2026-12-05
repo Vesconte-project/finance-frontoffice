@@ -38,7 +38,7 @@ test('a family card filters the list; an empty family shows its empty state and 
   await expect(page).toHaveURL(/family=Momentum/)
   await expect(page.locator('[data-feature-row]')).toHaveCount(6)
   await page.goto('/lab/features?family=Growth')
-  await expect(page.getByText('No features in this family')).toBeVisible()
+  await expect(page.getByText('Family has no features')).toBeVisible()
   await page.getByRole('link', { name: 'Show all families' }).click()
   await expect(page.locator('[data-feature-row]')).toHaveCount(14)
 })
@@ -50,7 +50,10 @@ test('a row opens the dossier: family, runs, jobs, and tagged statistics', async
   await expect(page.getByRole('heading', { name: 'ret_20d', level: 1 })).toBeVisible()
   await expect(page.locator('[data-dossier-facts]')).toContainText('Momentum')
   await expect(page.locator('[data-dossier-facts]')).toContainText('With Momentum')
-  await expect(page.locator('[data-dossier-jobs] li')).not.toHaveCount(0)
+  // Which jobs take a feature is not served: not evaluated, tagged, never inferred (review C6).
+  const jobs = page.getByRole('region', { name: 'Jobs that can use it' })
+  await expect(jobs).toHaveAttribute('data-block-state', 'not_evaluated')
+  await expect(jobs).toContainText('Not yet')
   await expect(page.locator('[data-dossier-stats] [data-block-state="not_evaluated"]')).toHaveCount(4)
 })
 

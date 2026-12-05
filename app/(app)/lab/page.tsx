@@ -67,8 +67,9 @@ async function HomeBody() {
     )
   }
 
-  // Models are read once; a platform without them lists none, a failed read says so in its block.
-  const kept = models.ok ? models.data : []
+  // Models are read once; a platform without them (404) lists none. A failed read says so in
+  // its block, and every kept count is not known (null), never "None kept" (review C2).
+  const kept = models.ok ? models.data : models.error.code === 'not-found' ? [] : null
   const groups = thesesByJob(theses.data, kept, catalogue)
   const families = new Map(theses.data.map((t) => [t.id, thesisFamily(t)] as const))
   // One job's recent runs, from one read of the run index (never one read per job).
@@ -93,10 +94,10 @@ async function HomeBody() {
     )
   }
 
-  const keptTotal = kept.length
+  const thesisCount = `${theses.data.length} ${theses.data.length === 1 ? 'thesis' : 'theses'}`
   return (
     <>
-      <HomeTitle allowance={allowance} stats={`${theses.data.length} ${theses.data.length === 1 ? 'thesis' : 'theses'} · ${keptTotal} kept`} />
+      <HomeTitle allowance={allowance} stats={kept === null ? thesisCount : `${thesisCount} · ${kept.length} kept`} />
       <div className="grid gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <section aria-label="Theses" className="min-w-0 space-y-6" data-home-theses="">
           {groups.map((g) => <JobGroupBlock key={g.job ?? 'none'} group={g} viewer={viewer} />)}
@@ -107,12 +108,12 @@ async function HomeBody() {
             <RecentRuns read={recent} catalogue={catalogue} />
           </div>
           <div className="order-2 lg:order-1">
-            {models.ok || models.error.code === 'not-found' ? (
-              <KeptModels groups={modelsByJob(kept, theses.data, catalogue)} total={keptTotal} families={families} />
+            {kept !== null ? (
+              <KeptModels groups={modelsByJob(kept, theses.data, catalogue)} total={kept.length} families={families} />
             ) : (
               <section aria-label="Kept models" className="space-y-2">
                 <h2 className="text-section-title text-content-primary">Kept models</h2>
-                <Problem error={models.error} surface="inline" />
+                {models.ok ? null : <Problem error={models.error} surface="inline" />}
               </section>
             )}
           </div>

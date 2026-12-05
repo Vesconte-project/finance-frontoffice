@@ -125,8 +125,9 @@ export type LabPlace = 'home' | 'runs' | 'newThesis' | 'features' | 'models' | '
 
 /**
  * Which Lab places have a built surface. The nav lists built places only (FV-29: every
- * choice leads somewhere, no dead ends). `/lab/runs` stays reachable by URL and says
- * "Not yet"; the unit that builds each surface flips its flag here (FO-5 runs). The Feature
+ * choice leads somewhere, no dead ends); the unit that builds each surface flips its flag
+ * here. Runs (FO-5) is built: one job's runs from the run index, and while the platform
+ * answers 404 for that index the page says "Not yet" with its state. The Feature
  * Lab (FO-8) is built: Catalogue, Dossier and Sets, read-only, from the capabilities payload. Review is further gated by `ADMIN_REVIEW_SERVED` and the admin role.
  */
 export const PLACE_BUILT: Readonly<Record<LabPlace, boolean>> = {

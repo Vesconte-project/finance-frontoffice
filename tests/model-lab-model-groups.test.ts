@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/model-lab/fixtures/source'
-import { applyJobFilter, groupModelsByJob, jobFilter, JOB_MEASURE, NOT_RECORDED, NOT_RECORDED_NAME } from '../lib/model-lab/model-groups'
+import { applyJobFilter, groupModelsByJob, jobFilter, MEASURE_NOT_SERVED, NOT_RECORDED, NOT_RECORDED_NAME } from '../lib/model-lab/model-groups'
 import { parseModels, type ModelSummary } from '../lib/model-lab/models'
 
 const T = '3b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed'
@@ -15,18 +15,17 @@ test('models group by job in the catalogue order, a not recorded job last', () =
   assert.deepEqual(groups.map((g) => g.key), ['beat', 'rise', 'newer_job', NOT_RECORDED])
   assert.deepEqual(groups.map((g) => g.models.length), [2, 1, 1, 2])
   assert.equal(groups[3].name, NOT_RECORDED_NAME)
-  assert.equal(groups[3].measure, null)
 })
 
-test('each group carries its own job measure and the capabilities words', () => {
+test('each group carries the capabilities words and claims no measure the platform does not serve', () => {
   const groups = groupModelsByJob([model(1, 'beat'), model(2, 'rise')], { beat: { name: 'Beat a benchmark', question: 'Will it do better than SPY?' } })
   assert.equal(groups[0].name, 'Beat a benchmark')
-  assert.equal(groups[0].measure, JOB_MEASURE.beat)
   assert.equal(groups[0].question, 'Will it do better than SPY?')
-  // Without served words a job is named plainly, and a job with no known measure shows none.
+  // Without served words a job is named plainly.
   assert.equal(groups[1].name, 'Rise')
-  assert.equal(groups[1].measure, JOB_MEASURE.rise)
-  assert.equal(groupModelsByJob([model(1, 'rank')])[0].measure, null)
+  // Review C3: no group carries a measure; the page draws a "Not yet" tag with this reason.
+  for (const g of groups) assert.equal('measure' in g, false)
+  assert.match(MEASURE_NOT_SERVED, /measure/)
 })
 
 test('the job filter needs two jobs with models (FV-29)', () => {

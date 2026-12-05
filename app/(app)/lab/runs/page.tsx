@@ -17,7 +17,7 @@ import { labContext, load } from '@/lib/model-lab/context'
 import { LAB_NAV, labHref } from '@/lib/model-lab/ia'
 import { jobInfo, stocksLabel, thesisFamily } from '@/lib/model-lab/lab-home'
 import { RUN_FILTER_KINDS, UNIVERSE_KINDS, type RunFilterKind } from '@/lib/model-lab/read-models'
-import { RUNS_PATH, groupByThesis, jobChoices, largestJob, nextView, pageNumber, parseRunsView, previousView, rowsLine, runsHref, runsQueryOf, withFilters, type RunsView } from '@/lib/model-lab/runs-view'
+import { RUNS_PATH, RUNS_PER_PAGE, groupByThesis, jobChoices, largestJob, nextView, pageNumber, parseRunsView, previousView, rowsLine, runsHref, runsQueryOf, withFilters, type RunsView } from '@/lib/model-lab/runs-view'
 import { cn } from '@/lib/utils'
 
 export const metadata = { title: 'Runs' }
@@ -41,8 +41,8 @@ const OTHER_KIND_WORD: Readonly<Record<string, string>> = {
 const OTHER_KIND_REASON = 'Runs don’t store this rule yet.'
 
 /**
- * Runs: one job's runs at a time, grouped by thesis, searched, filtered and paged 25 at a
- * time (round-3 Runs board; N-decisions §1, §10.3 FO-5). It opens on the job with the most
+ * Runs: one job's runs at a time, grouped by thesis, searched, filtered and paged
+ * (`RUNS_PER_PAGE` at a time) (round-3 Runs board; N-decisions §1, §10.3 FO-5). It opens on the job with the most
  * runs; the switcher lists only jobs that have runs, from the served `counts.by_job`.
  * Nothing lists every run, and two runs of the one job shown can be compared.
  */
@@ -203,7 +203,7 @@ async function RunsBody({ view }: { view: RunsView }) {
           <nav aria-label="Pages" className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">
             <span className="font-mono text-[12px] text-content-muted">
               {rowsLine(shown, items.length, counts.total)}
-              <span className="hidden sm:inline"> · 25 per page</span>
+              <span className="hidden sm:inline"> · {RUNS_PER_PAGE} per page</span>
             </span>
             <span className="ml-auto flex items-center gap-3">
               <span className="hidden font-mono text-[12px] text-content-muted sm:inline">Page {pageNumber(shown)}</span>

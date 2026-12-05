@@ -104,7 +104,7 @@ export default function RunsTable({
           return (
             <tbody key={group.thesisId} data-thesis-group={group.thesisId}>
               <tr className="border-t border-[var(--line-strong)]">
-                <th scope="colgroup" colSpan={columns} className="px-3 pb-0.5 pt-1 text-left font-normal sm:pt-1.5">
+                <th scope="rowgroup" colSpan={columns} className="px-3 pb-0.5 pt-1 text-left font-normal sm:pt-1.5">
                   <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <Link href={labHref.thesis(group.thesisId)} className="min-w-0 max-w-full text-body-sm font-medium text-content-primary underline-offset-2 hover:underline">
                       <FamilyMark family={fact?.family ?? 'Other'} className="max-w-full">{group.title}</FamilyMark>
@@ -114,7 +114,11 @@ export default function RunsTable({
                       {group.runs.length} here · {kept} kept
                     </span>
                     {fact?.onlyHref ? (
-                      <Link href={fact.onlyHref} className="ml-auto hidden min-h-6 items-center text-label-sm text-content-secondary underline underline-offset-2 sm:inline-flex">This thesis’s runs</Link>
+                      // Reachable on a phone too (review C11), with a shorter word so the group head keeps one line.
+                      <Link href={fact.onlyHref} aria-label="This thesis’s runs" className="ml-auto inline-flex min-h-6 items-center text-label-sm text-content-secondary underline underline-offset-2">
+                        <span className="sm:hidden">Only these</span>
+                        <span className="hidden sm:inline">This thesis’s runs</span>
+                      </Link>
                     ) : null}
                   </span>
                 </th>

@@ -11,7 +11,7 @@ import { formatDay } from '@/lib/format-date'
 import { capabilityTag } from '@/lib/model-lab/capabilities'
 import { labContext, load } from '@/lib/model-lab/context'
 import { LAB_NAV, labHref } from '@/lib/model-lab/ia'
-import { ALL_JOBS, applyJobFilter, groupModelsByJob, jobFilter, type JobFacts, type ModelGroup } from '@/lib/model-lab/model-groups'
+import { ALL_JOBS, MEASURE_NOT_SERVED, applyJobFilter, groupModelsByJob, jobFilter, type JobFacts, type ModelGroup } from '@/lib/model-lab/model-groups'
 import { cn } from '@/lib/utils'
 
 export const metadata = { title: 'Models' }
@@ -82,9 +82,18 @@ function Group({ group, tag }: { group: ModelGroup; tag: ReturnType<typeof capab
           {tag ? <AvailTag tag={tag.tag} reason={tag.reason} /> : null}
         </span>
       </div>
-      <p className="text-caption text-content-muted">
-        {group.job === null ? 'These models have no recorded job, so no measure is shown.' : group.measure ? `${group.question ? `${group.question} ` : ''}Measured by ${group.measure.charAt(0).toLowerCase()}${group.measure.slice(1)}.` : group.question}
-      </p>
+      {group.job === null ? (
+        <p className="text-caption text-content-muted">These models have no recorded job, so no measure is shown.</p>
+      ) : (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-content-muted">
+          {group.question ? <span>{group.question}</span> : null}
+          {/* The measure is not served (review C3): its tag, never the design data's words. */}
+          <span className="inline-flex items-center gap-2" data-job-measure="">
+            Measure
+            <AvailTag tag="Not yet" reason={MEASURE_NOT_SERVED} />
+          </span>
+        </p>
+      )}
       <ul className="space-y-2">
         {group.models.map((m) => (
           <li key={m.id} className={cn(ROW, m.standing ? 'border-l-2 border-l-content-primary' : null)} data-model-row={m.id}>

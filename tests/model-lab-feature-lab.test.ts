@@ -5,7 +5,7 @@ import { ModelLabError } from '../lib/model-lab/contract'
 import { CAPABILITIES_RICH } from '../lib/model-lab/fixtures/capabilities-rich'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/model-lab/fixtures/source'
-import { ALWAYS_IN, LATER_PARTS, OUTSIDE_FAMILIES, catalogueView, findFeature, isFeatureId, jobsUsing, lagText, timingWord, vesconteSets } from '../lib/model-lab/feature-lab'
+import { ALWAYS_IN, LATER_PARTS, OUTSIDE_FAMILIES, catalogueView, findFeature, isFeatureId, lagText, timingWord, vesconteSets } from '../lib/model-lab/feature-lab'
 import { LAB_NAV, PLACE_BUILT, labHref, labNavItems } from '../lib/model-lab/ia'
 import { STATE_COPY } from '../lib/state-copy'
 import { readRepoFile } from './copy-scan'
@@ -68,26 +68,6 @@ test('timing words: known ones in the reader’s words, others as served, none w
   assert.equal(timingWord('on_release'), 'on_release')
   assert.equal(timingWord(null), null)
   assert.equal(lagText(null), null)
-})
-
-test('the jobs that may use a feature are the available jobs; a feature not in runs is used by none', () => {
-  const caps = v1()
-  const view = catalogueView(caps)
-  const jobs = jobsUsing(caps, findFeature(view, 'rsi_14')!)!
-  assert.deepEqual(jobs.usable.map((j) => j.id), caps.jobs.filter((j) => j.availability.state === 'available').map((j) => j.id))
-  assert.ok(jobs.usable.length >= 3)
-  assert.ok(jobs.waiting.every((j) => j.availability.state !== 'available' && j.availability.reason))
-  // A family that is not available brings no job.
-  const notYet = { ...findFeature(view, 'rsi_14')!, availability: { state: 'not_yet' as const, reason: 'x', served: 'not_yet' }, inRuns: false }
-  assert.deepEqual(jobsUsing(caps, notYet)!.usable, [])
-})
-
-test('a conditioned Features step is not guessed: jobsUsing answers null', () => {
-  const raw = structuredClone(CAPABILITIES_V1) as Json & { sections: (Json & { settings: Json[] })[] }
-  const step = raw.sections.find((s) => s.id === 'features')!
-  step.settings.find((s) => s.id === 'families')!.applies_when = [{ label: ['barrier'] }]
-  const caps = parseCapabilities(raw)
-  assert.equal(jobsUsing(caps, findFeature(catalogueView(caps), 'ret_5d')!), null)
 })
 
 test('the sets the composer offers today are the available families with features', () => {

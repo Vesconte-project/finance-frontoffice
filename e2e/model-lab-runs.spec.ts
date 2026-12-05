@@ -99,7 +99,7 @@ test('a group opens its thesis and its own runs', async ({ page }) => {
 test('states: not installed, failed, timed out, signed out, no runs at all', async ({ page }) => {
   await preview(page, 'runIndex=absent')
   await page.goto('/lab/runs')
-  await expect(page.getByRole('heading', { name: 'The runs list isn’t open' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Runs list isn’t open' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Open Lab home' })).toHaveAttribute('href', '/lab')
   for (const state of ['runIndex=fail', 'runIndex=timeout']) {
     await preview(page, state)

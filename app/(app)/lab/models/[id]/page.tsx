@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import FamilyMark from '@/components/model-lab/frame/FamilyMark'
+import AvailTag from '@/components/model-lab/frame/AvailTag'
 import PageFrame from '@/components/model-lab/frame/PageFrame'
 import ModelCardView from '@/components/model-lab/models/ModelCardView'
 import ProposeModel, { type ProposeState } from '@/components/model-lab/models/ProposeModel'
@@ -10,7 +10,7 @@ import { labContext, load } from '@/lib/model-lab/context'
 import { ModelLabError } from '@/lib/model-lab/contract'
 import { jobName } from '@/lib/model-lab/compare'
 import { LAB_NAV, labHref } from '@/lib/model-lab/ia'
-import { JOB_MEASURE } from '@/lib/model-lab/model-groups'
+import { MEASURE_NOT_SERVED } from '@/lib/model-lab/model-groups'
 import { isModelId, proposalState, type ModelCard } from '@/lib/model-lab/models'
 
 export const metadata = { title: 'Model' }
@@ -52,9 +52,15 @@ export default async function ModelPage({ params }: { params: Promise<{ id: stri
     >
       <div className="space-y-5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-caption text-content-muted">
-          <FamilyMark family={jobTitle} shape="dot" className="text-caption">
-            {c.job && JOB_MEASURE[c.job] ? JOB_MEASURE[c.job] : 'No measure shown'}
-          </FamilyMark>
+          {/* The job's measure is not served (review C3): a tag, never the design data's words. */}
+          {c.job ? (
+            <span className="inline-flex items-center gap-2" data-job-measure="">
+              Measure
+              <AvailTag tag="Not yet" reason={MEASURE_NOT_SERVED} />
+            </span>
+          ) : (
+            <span>No measure shown</span>
+          )}
           <span className="font-mono tabular-nums text-content-primary">{c.variantId}</span>
           {c.standing ? <Tag>Stands for the thesis</Tag> : <span>Earlier keep</span>}
           <span>Kept <time dateTime={c.kept.keptAt} className="font-mono tabular-nums">{formatFullDay(c.kept.keptAt) ?? c.kept.keptAt}</time></span>

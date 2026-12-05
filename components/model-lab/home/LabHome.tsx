@@ -68,8 +68,10 @@ function ThesisRow({ line }: { line: ThesisLine }) {
             </>
           )}
         </span>
-        <span className="text-right text-caption text-content-secondary" data-kept={line.kept}>
-          {line.kept > 0 ? (
+        <span className="text-right text-caption text-content-secondary" data-kept={line.kept ?? 'not-loaded'}>
+          {line.kept === null ? (
+            <MissingValue variant="label" reason={MISSING_REASON.notLoaded} subject="Kept" />
+          ) : line.kept > 0 ? (
             <span className="inline-flex items-center gap-1 text-content-primary">
               <Check aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />
               {line.kept === 1 ? 'Kept' : `${line.kept} kept`}
@@ -96,7 +98,7 @@ export function JobGroupBlock({ group, viewer }: { group: JobGroup; viewer: View
         <JobTag info={group} viewer={viewer} />
         <span className="ml-auto flex items-baseline gap-3 font-mono text-[12px] text-content-muted">
           <span>
-            {group.theses.length} {group.theses.length === 1 ? 'thesis' : 'theses'} · {group.kept} kept
+            {group.theses.length} {group.theses.length === 1 ? 'thesis' : 'theses'}{group.kept === null ? null : ` · ${group.kept} kept`}
           </span>
           {group.job ? <Link href={runsHref({ job: group.job })} className="font-sans text-label-sm text-content-secondary underline underline-offset-2" aria-label={`Runs of ${group.name}`}>Runs</Link> : null}
         </span>
