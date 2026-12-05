@@ -87,3 +87,19 @@ test('a part not served yet stands in place at its board size, marked Being buil
   expect(audit.states['variants.scatter']).toBe('being-built')
   expect(audit.states['variants.by-setting']).toBe('content')
 })
+
+// R2-B1: at the board's widths no block hangs on a disclosure: none sits in a <details>, and every
+// fold's content is plain, visible content (no ::details-content rule is needed to show it).
+for (const c of CASES) {
+  test(`${c.label ?? c.board} at 1440 px draws every block as plain content, never inside a fold`, async ({ page }) => {
+    await page.setViewportSize({ width: BOARD_VIEWPORTS.desktop, height: 900 })
+    await open(page, c.path, c.state)
+    await c.ready(page)
+    expect(await page.locator('main details [data-board-element], main details [data-result-block]').count()).toBe(0)
+    // A layout fold (md / xl) is plain content here; a record fold ("never", the hold-out's openings) is a line by design.
+    for (const content of await page.locator('[data-fold="md"] > [data-fold-content], [data-fold="xl"] > [data-fold-content]').all()) {
+      expect(await content.evaluate((el) => getComputedStyle(el).display)).not.toBe('none')
+    }
+    for (const summary of await page.locator('[data-fold="md"] > [data-fold-summary], [data-fold="xl"] > [data-fold-summary]').all()) await expect(summary).toBeHidden()
+  })
+}

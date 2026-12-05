@@ -53,12 +53,32 @@ export type ReportLayout = Readonly<{
   checks: boolean
 }>
 
-/** The report's layout for one job's blocks, in the job's order. */
-export function reportLayout(blocks: readonly Readonly<{ id: string }>[]): ReportLayout {
+/**
+ * Each job's row on the ResultBlocks board: its two Overview blocks, then its tabs, in the
+ * board's order. A board block the job does not list (or the platform does not serve yet) keeps
+ * its place as "Being built"; the board's blocks a job row does not draw get no place. Jobs the
+ * board does not draw fall back to the job's own order. "Measure risk" draws a "Calm vs rough
+ * calls" block that no served block id names yet ([Gap]): only its served block is placed.
+ */
+export const BOARD_JOB_LAYOUT: Readonly<Record<string, Readonly<{ overview: readonly string[]; tabs: readonly string[] }>>> = {
+  beat: { overview: ['outcome.headline', 'outcome.equity'], tabs: ['outcome.drawdowns', 'tradability.costs'] },
+  rise: { overview: ['outcome.headline', 'outcome.equity'], tabs: ['outcome.drawdowns', 'tradability.costs'] },
+  barrier: { overview: ['outcome.wins_losses', 'outcome.time_to_outcome'], tabs: ['outcome.equity'] },
+  size: { overview: ['prediction.predicted_vs_actual', 'prediction.error_by_size'], tabs: [] },
+  crash: { overview: ['risk_event.falls_caught', 'risk_event.false_alarms'], tabs: ['risk_event.warning_time'] },
+  risk: { overview: ['risk_event.calibration'], tabs: [] },
+  rank: { overview: ['ranking.top_vs_bottom', 'ranking.rank_ic'], tabs: ['ranking.turnover'] },
+}
+
+/** The report's layout for one job: its ResultBlocks row where the board draws the job, else the job's own order. */
+export function reportLayout(blocks: readonly Readonly<{ id: string }>[], job?: string | null): ReportLayout {
+  const board = job ? BOARD_JOB_LAYOUT[job] : undefined
   const shown = blocks.map((b) => b.id).filter((id) => BOARD_RESULT_BLOCKS.has(id))
+  const overview = board ? board.overview : shown.slice(0, 2)
+  const tabIds = board ? board.tabs : shown.slice(2)
   return {
-    overview: shown.slice(0, 2),
-    tabs: shown.slice(2).map((id) => ({ key: tabWord(id), blockId: id, label: blockTitle(id) })),
+    overview,
+    tabs: tabIds.map((id) => ({ key: tabWord(id), blockId: id, label: blockTitle(id) })),
     checks: blocks.some((b) => BOARD_CHECK_BLOCKS.has(b.id)),
   }
 }

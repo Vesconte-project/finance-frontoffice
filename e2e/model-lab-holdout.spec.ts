@@ -44,6 +44,13 @@ async function open(page: Page, path: string, state: string, depth = 'guided') {
 }
 
 const part = (page: Page) => page.locator('[data-result-block="honesty.hold_out"] [data-part="Hold-out"]')
+/** On the run report the record under the bar (seen before, openings, claims) is one line that opens (FV-35). */
+async function openRecord(page: Page) {
+  const fold = part(page).locator('[data-fold="never"]')
+  await expect(fold).toHaveCount(1)
+  if ((await fold.getAttribute('data-fold-open')) !== 'true') await fold.locator('[data-fold-summary]').click()
+  await expect(fold).toHaveAttribute('data-fold-open', 'true')
+}
 
 test('kept, not opened: the reserved stretch is hatched and the kept variant may open it', async ({ page }) => {
   await open(page, QUIET, 'role=investor;plan=internal;holdout=kept')
@@ -93,6 +100,8 @@ test('opening the hold-out is internal-only: Pro and Free see it sealed and are 
 
 test('seen before: dates already shown for the same stocks and rule are marked', async ({ page }) => {
   await open(page, QUIET, 'role=investor;holdout=seen')
+  await openRecord(page)
+  await expect(part(page).locator('[data-holdout-seen-before]')).toBeVisible()
   await expect(part(page).locator('[data-holdout-seen-before]')).toContainText('Seen before')
   await open(page, QUIET, 'role=investor;holdout=kept')
   await expect(part(page).locator('[data-holdout-seen-before]')).toHaveCount(0)
@@ -115,6 +124,9 @@ test('it opens once: the mark and the log change, claims are judged twice, a lat
   await expect(h.locator('[data-holdout-opening-mark]')).toHaveCount(1)
   await expect(h.locator('[data-holdout-opening]')).toHaveCount(1)
   await expect(h.locator('[data-open-holdout]')).toHaveCount(0)
+  // The record folds under the bar; its line names the claims judged on the hold-out.
+  await expect(h.locator('[data-fold="never"] [data-fold-summary]')).toContainText('Claims on the hold-out')
+  await openRecord(page)
   // Each claim twice: its public state beside its state on the sealed numbers.
   const claims = h.locator('[data-holdout-claim]')
   await expect(claims).toHaveCount(3)
@@ -132,6 +144,7 @@ test('it opens once: the mark and the log change, claims are judged twice, a lat
   // Read again, it shows the opening that stands, from the other run, and the dates as seen before.
   await later.reload()
   await expect(part(later)).toHaveAttribute('data-holdout', 'opened')
+  await openRecord(later)
   await expect(part(later).locator('[data-holdout-other-run]')).toBeVisible()
   await expect(part(later).locator('[data-holdout-seen-before]')).toBeVisible()
   await expect(part(later).locator('[data-holdout-judged]')).toHaveCount(0)
@@ -140,6 +153,7 @@ test('it opens once: the mark and the log change, claims are judged twice, a lat
   // The same figures at every depth.
   const guided = await h.locator('[data-holdout-claim]').allInnerTexts()
   await open(page, WINNERS, 'role=admin;plan=internal;holdout=kept', 'lab')
+  await openRecord(page)
   expect(await part(page).locator('[data-holdout-claim]').allInnerTexts()).toEqual(guided)
 })
 
@@ -151,6 +165,7 @@ test('contact sheet: the hold-out, sealed and opened, light and dark', async ({ 
     await page.emulateMedia({ colorScheme: scheme })
     for (const [name, path, state] of [['sealed', QUIET, 'role=investor;detail=v2;holdout=kept'], ['seen', QUIET, 'role=investor;detail=v2;holdout=seen'], ['opened', WINNERS, 'role=investor;detail=v2;holdout=kept']] as const) {
       await open(page, path, state)
+      await openRecord(page)
       await page.evaluate(() => document.fonts.ready)
       await page.addStyleTag({ content: 'body > * .fixed:not([data-result-block] *), header.sticky, [data-site-header] { opacity: 0 !important; }' })
       await page.locator('[data-result-block="honesty.hold_out"]').screenshot({ path: join(out, `holdout-${name}-${scheme}.png`) })

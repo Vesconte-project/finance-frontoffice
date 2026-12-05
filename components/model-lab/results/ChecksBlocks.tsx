@@ -79,19 +79,31 @@ export function StressView({ bars, benchmark }: { bars: readonly StressBar[] | n
  * log and opening stand in the line's place (`served`); otherwise the line is "Being built" at
  * its size. Starting a run with a hold-out is not served yet, so its button is "Being built".
  */
-export function HoldOutBoard({ holdOut, served }: { holdOut: HoldOut; served: React.ReactNode | null }) {
+/** Whether the platform's own hold-out (sealed or opened) stands in the board's line. */
+export function holdOutDrawn(holdOut: HoldOut, served: React.ReactNode | null): boolean {
   const phase = holdOutPhase(holdOut)
-  const drawn = served !== null && (phase === 'sealed' || phase === 'opened')
+  return served !== null && (phase === 'sealed' || phase === 'opened')
+}
+
+/** "Test with hold-out": starting a run with a hold-out is not served yet, so it is Being built at its board size. */
+export function TestWithHoldOut() {
   return (
-    <div className="space-y-4" data-holdout-board={drawn ? 'served' : 'being-built'}>
+    <span className="flex flex-wrap items-center gap-2">
+      <span className="inline-flex h-10 w-[156px] items-center justify-center rounded-md border border-dashed border-[var(--line)] text-label-sm text-content-secondary" data-being-built="checks.test-holdout" {...boardElement('checks.test-holdout')}>
+        Test with hold-out
+      </span>
+      <BeingBuiltBadge />
+    </span>
+  )
+}
+
+export function HoldOutBoard({ holdOut, served }: { holdOut: HoldOut; served: React.ReactNode | null }) {
+  const drawn = holdOutDrawn(holdOut, served)
+  return (
+    <div className={drawn ? 'space-y-3' : 'space-y-4'} data-holdout-board={drawn ? 'served' : 'being-built'}>
       {drawn ? served : <BeingBuiltCell subject="Tested and sealed stretches" height={40} element="checks.holdout-timeline" className="w-full" />}
       {!holdOut.applied ? <p className="text-body-sm text-content-secondary" data-holdout-unused="">Not used in this run</p> : null}
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="inline-flex h-10 w-[156px] items-center justify-center rounded-md border border-dashed border-[var(--line)] text-label-sm text-content-secondary" data-being-built="checks.test-holdout" {...boardElement('checks.test-holdout')}>
-          Test with hold-out
-        </span>
-        <BeingBuiltBadge />
-      </div>
+      <TestWithHoldOut />
     </div>
   )
 }
@@ -104,7 +116,7 @@ export function GuardList({ guards }: { guards: readonly GuardCheck[] }) {
   return (
     <ul aria-label="Guards" className="grid gap-x-6 md:grid-cols-2" data-checks="">
       {guards.map((g) => (
-        <li key={g.id} id={guardAnchor(g.id)} className="flex min-h-9 scroll-mt-24 items-center gap-3 border-t border-[var(--line)] py-1.5 text-body-sm" data-check-row={g.id} data-check-state={g.state}>
+        <li key={g.id} id={guardAnchor(g.id)} className="flex min-h-8 scroll-mt-24 items-center gap-3 border-t border-[var(--line)] py-1 text-body-sm md:min-h-9 md:py-1.5" data-check-row={g.id} data-check-state={g.state}>
           <span className="min-w-0 flex-1 text-content-primary">{GUARD_WORDS[g.id].question}</span>
           <span className="inline-flex shrink-0 items-center gap-1.5 text-caption text-content-secondary">
             <StateMark state={g.state} />

@@ -241,10 +241,10 @@ test('tabs: addressable, Variants only for a set, anything else is the Overview'
   assert.match(reportHref('abc', { tab: 'checks', variant: 'v003' }), /^\/lab\/runs\/abc\?(tab=checks&variant=v003|variant=v003&tab=checks)$/)
 })
 
-test('tabs follow ResultBlocks: the first two board blocks on the Overview, every other its own tab, then Checks', () => {
+test('tabs follow each job\'s ResultBlocks row: its Overview blocks, its tabs, then Checks', () => {
   const caps = parsedCaps()
   // Beat a benchmark, as the board draws it: Overview · Worst fall · Trades and costs · Checks.
-  const beat = reportLayout(jobBlocks(caps, 'beat'))
+  const beat = reportLayout(jobBlocks(caps, 'beat'), 'beat')
   assert.deepEqual(beat.overview, ['outcome.headline', 'outcome.equity'])
   assert.deepEqual(reportTabs(beat).map((t) => t.label), ['Overview', 'Worst fall', 'Trades and costs', 'Checks'])
   assert.deepEqual(reportTabs(beat).map((t) => t.key), ['overview', 'falls', 'costs', 'checks'])
@@ -252,10 +252,22 @@ test('tabs follow ResultBlocks: the first two board blocks on the Overview, ever
   for (const gone of ['outcome.periods', 'outcome.named_episodes', 'context.regimes', 'why.importance', 'data.folds', 'data.timing']) {
     assert.ok(!beat.tabs.some((t) => t.blockId === gone), gone)
   }
-  // Another job, other tabs: generated from its own list, never a fixed five.
-  const barrier = reportLayout(jobBlocks(caps, 'barrier'))
-  assert.deepEqual(barrier.overview, ['outcome.headline', 'outcome.wins_losses'])
-  assert.deepEqual(barrier.tabs.map((t) => t.blockId), ['outcome.time_to_outcome', 'outcome.equity', 'outcome.drawdowns', 'tradability.costs'])
+  // Every job the ResultBlocks board draws follows its row, whatever order the backend lists.
+  const row = (job: string) => { const l = reportLayout(jobBlocks(caps, job), job); return { overview: l.overview, tabs: l.tabs.map((t) => t.blockId), labels: reportTabs(l).map((t) => t.label) } }
+  assert.deepEqual(row('beat'), { overview: ['outcome.headline', 'outcome.equity'], tabs: ['outcome.drawdowns', 'tradability.costs'], labels: ['Overview', 'Worst fall', 'Trades and costs', 'Checks'] })
+  assert.deepEqual(row('rise'), { overview: ['outcome.headline', 'outcome.equity'], tabs: ['outcome.drawdowns', 'tradability.costs'], labels: ['Overview', 'Worst fall', 'Trades and costs', 'Checks'] })
+  // Gain before loss: Wins and losses + Time to outcome, then Return over time, then Checks; no falls or costs tab.
+  assert.deepEqual(row('barrier'), { overview: ['outcome.wins_losses', 'outcome.time_to_outcome'], tabs: ['outcome.equity'], labels: ['Overview', 'Return over time', 'Checks'] })
+  assert.deepEqual(row('size').overview, ['prediction.predicted_vs_actual', 'prediction.error_by_size'])
+  assert.deepEqual(row('size').tabs, [])
+  assert.deepEqual(row('crash').overview, ['risk_event.falls_caught', 'risk_event.false_alarms'])
+  assert.deepEqual(row('crash').tabs, ['risk_event.warning_time'])
+  assert.deepEqual(row('rank').overview, ['ranking.top_vs_bottom', 'ranking.rank_ic'])
+  assert.deepEqual(row('rank').tabs, ['ranking.turnover'])
+  // A job the board does not draw falls back to its own order: the first two, then a tab each.
+  const unknown = reportLayout(jobBlocks(caps, 'barrier'), 'not_on_the_board')
+  assert.deepEqual(unknown.overview, ['outcome.headline', 'outcome.wins_losses'])
+  assert.deepEqual(unknown.tabs.map((t) => t.blockId), ['outcome.time_to_outcome', 'outcome.equity', 'outcome.drawdowns', 'tradability.costs'])
   // A new block that a board draws gets a tab with its own words.
   const grown = reportLayout([{ id: 'outcome.headline' }, { id: 'outcome.equity' }, { id: 'ranking.turnover' }, { id: 'honesty.checks' }])
   assert.deepEqual(reportTabs(grown), [{ key: 'overview', label: 'Overview' }, { key: 'turnover', label: 'Turnover' }, { key: 'checks', label: 'Checks' }])
@@ -306,5 +318,16 @@ test('Test again opens the composer on this run, every setting reused (BE-41), f
     const source = fs.readFileSync(path.join(process.cwd(), file), 'utf8')
     assert.ok(source.includes(call), `${file} links Test again through ${call}`)
     assert.ok(!/labHref\.newRun\([^)]*\)[^\n]*(Test again|data-test-again|copy\.primary)/.test(source), `${file} keeps no Test again on the thesis composer link`)
+  }
+})
+
+test('a fold is plain content from its width up, in every browser: no <details>, no ::details-content', () => {
+  const src = fs.readFileSync(path.join(process.cwd(), 'components/model-lab/results/Fold.tsx'), 'utf8')
+  assert.doesNotMatch(src, /<details|details-content|@supports/)
+  // From its width the content is an ordinary block (or leaves no box), whatever the phone state.
+  assert.match(src, /wide \? 'md:contents' : 'xl:contents'\) : \(wide \? 'md:block' : 'xl:block'\)/)
+  assert.match(src, /wide \? 'md:hidden' : 'xl:hidden'/)
+  for (const file of ['components/model-lab/run/report/RunReport.tsx', 'app/(app)/lab/compare/page.tsx', 'components/model-lab/results/ChecksBlocks.tsx', 'components/model-lab/results/SetBlocks.tsx', 'components/model-lab/results/CompareBlocks.tsx']) {
+    assert.doesNotMatch(fs.readFileSync(path.join(process.cwd(), file), 'utf8'), /<details|details-content/, file)
   }
 })

@@ -16,6 +16,7 @@ import { buttonClass } from '@/components/ui/Button'
 import { PastDataNote, Section, Tag } from '@/components/model-lab/ui'
 import { labContext, load } from '@/lib/model-lab/context'
 import { differenceReasonText, jobGuard, jobName, readRunsParam } from '@/lib/model-lab/compare'
+import { jobEntry } from '@/lib/model-lab/run-report'
 import { reasonText } from '@/lib/model-lab/results'
 import { LOCKED_REASONS } from '@/lib/model-lab/run-report'
 import { settingText } from '@/lib/model-lab/results-view'
@@ -89,7 +90,9 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   const back = { href: labHref.home(), label: 'Lab home' }
   if (!valid) return <ComparePrompt id="lab.compare.pick" href={labHref.home()} />
   const { source, viewer } = await labContext()
-  const loaded = await Promise.all(refs.map((r) => load(() => source.getTestResults(r.testId))))
+  // The job's name in the board's words ("Beat a benchmark") comes from the capabilities, read once beside the runs.
+  const [capabilities, ...loaded] = await Promise.all([load(() => source.capabilities()), ...refs.map((r) => load(() => source.getTestResults(r.testId)))])
+  const jobLabel = (job: string) => jobEntry(capabilities.ok ? capabilities.data : null, job)?.name ?? jobName(job)
   const failed = loaded.find((l) => !l.ok)
   if (failed && !failed.ok) return <Problem error={failed.error} back={back} />
   const results = loaded.map((l) => (l.ok ? l.data : null)) as TestResults[]
@@ -120,7 +123,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
       <div className="space-y-5">
         {path}
         {head}
-        <PickTwo items={index.ok ? index.data.items.filter((i) => i.status === 'completed' && (i.testId !== a.testId || i.variants > 1)) : null} jobName={jobName(job)} aId={a.testId} bId={null} hrefA={(id) => labHref.compare({ testId: id })} hrefB={(id) => labHref.compare(a, { testId: id })} />
+        <PickTwo items={index.ok ? index.data.items.filter((i) => i.status === 'completed' && (i.testId !== a.testId || i.variants > 1)) : null} jobName={jobLabel(job)} aId={a.testId} bId={null} hrefA={(id) => labHref.compare({ testId: id })} hrefB={(id) => labHref.compare(a, { testId: id })} />
       </div>
     )
   }
@@ -164,7 +167,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
     tag,
     name: `${runName(tests, r.id)}${v && isSet(r) ? ` · ${variantName(r, v)}` : ''}`,
     statement: r.statement,
-    job: (tag === 'A' ? guard.a : guard.b) ? jobName((tag === 'A' ? guard.a : guard.b) as string) : null,
+    job: (tag === 'A' ? guard.a : guard.b) ? jobLabel((tag === 'A' ? guard.a : guard.b) as string) : null,
     href: labHref.run(r.id),
     detail: detail?.ok ? detail.data : null,
   })
@@ -191,7 +194,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   const sentence = (
     <span className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
       {family ? <FamilyMark family={family} className="items-start [&>span:last-child]:whitespace-normal [&>span:first-child]:mt-[0.45em]">{ra.statement}</FamilyMark> : <span>{ra.statement}</span>}
-      {job ? <span data-job={job}><Tag className="h-auto py-0.5 text-caption"><span className="mr-1.5 text-content-muted">Job</span>{jobName(job)}</Tag></span> : null}
+      {job ? <span data-job={job}><Tag className="h-auto py-0.5 text-caption"><span className="mr-1.5 text-content-muted">Job</span>{jobLabel(job)}</Tag></span> : null}
     </span>
   )
   const model = (v: Variant | null) => settingText(v?.values, 'model')
@@ -238,7 +241,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
     <BeingBuilt size="block" height={420} label="Features side by side" headingLevel="h2">The features each run learned from, and which differ.</BeingBuilt>
   ) : overview
   const picker = (
-    <PickTwo items={index?.ok ? index.data.items.filter((i) => i.status === 'completed') : null} jobName={job ? jobName(job) : null} aId={a.testId} bId={b.testId} hrefA={(id) => labHref.compare({ testId: id }, b)} hrefB={(id) => labHref.compare(a, { testId: id })} />
+    <PickTwo items={index?.ok ? index.data.items.filter((i) => i.status === 'completed') : null} jobName={job ? jobLabel(job) : null} aId={a.testId} bId={b.testId} hrefA={(id) => labHref.compare({ testId: id }, b)} hrefB={(id) => labHref.compare(a, { testId: id })} />
   )
   return (
     <div data-comparable={!withheld && c.comparable ? 'yes' : 'no'} data-job-state={guard.state}>

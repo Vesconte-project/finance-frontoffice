@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
+import { FOLD_OPEN_EVENT } from './Fold'
 
 /** How long the report may still be growing above the row (streamed blocks), in ms. */
 const SETTLE_MS = 2000
@@ -22,8 +23,11 @@ export default function HashTarget() {
         const target = document.getElementById(id)
         if (!target) return
         // A row folded on a phone opens its fold first, as the browser does for a full load.
-        const fold = target.closest('details')
-        if (fold && !fold.open && !target.checkVisibility()) fold.open = true
+        const fold = target.closest('[data-fold]')
+        if (fold && !target.checkVisibility()) {
+          fold.dispatchEvent(new Event(FOLD_OPEN_EVENT))
+          return // The opened fold resizes the page, and the row is placed on that frame.
+        }
         const margin = parseFloat(getComputedStyle(target).scrollMarginTop) || 0
         // Native, not through Lenis: right after a client navigation Lenis still holds the last
         // page's height and would stop short; a native jump is read by Lenis as the reader's own.

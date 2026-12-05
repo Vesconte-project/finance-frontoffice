@@ -18,7 +18,7 @@ import Fold from '../../results/Fold'
 import HashTarget from '../../results/HashTarget'
 import { EveryVariant, KeptCard, PickLuck, SettingDots, SettingGridView } from '../../results/SetBlocks'
 import { GlyphKey, KeptRing } from '../../results/marks'
-import { BeingBuiltCell } from '@/components/ui/BeingBuilt'
+import BeingBuilt, { BeingBuiltCell } from '@/components/ui/BeingBuilt'
 import type { RunIndexItem } from '@/lib/model-lab/run-index'
 import { costBar, headlineBars, holdUpLines, luckLines, settingGrid, settingText, stressBars, tally, worstFall } from '@/lib/model-lab/results-view'
 import { optionText, UNIVERSE_OPTIONS } from '@/lib/model-lab/thesis-sentence'
@@ -31,7 +31,7 @@ import { LOCKED_STRUCTURE, type LockedStructure } from '@/lib/model-lab/frame'
 import { GUARD_WORDS, guardCount, guardsHold } from '@/lib/model-lab/guards'
 import { basisLabel, keptVariantId, reasonText, reasonWord } from '@/lib/model-lab/results'
 import { PICKED_AFTER_RESULTS_LINE } from '@/lib/model-lab/checks'
-import { jobEntry, jobMeasure, readReportTab, reportBlocks, reportHref, reportLayout, reportTabs, type ReportTab, type ResolvedBlock } from '@/lib/model-lab/run-report'
+import { blockTitle, jobEntry, jobMeasure, readReportTab, reportBlocks, reportHref, reportLayout, reportTabs, type ReportTab, type ResolvedBlock } from '@/lib/model-lab/run-report'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { formatDayRange, formatMonth } from '@/lib/format-date'
 import { cn } from '@/lib/utils'
@@ -79,7 +79,7 @@ export default function RunReport(props: Props) {
   const href = (t: ReportTab) => reportHref(r.id, { tab: t, variant: variantParam })
   const internal = viewer.plan === 'internal'
   // Opening the hold-out is the internal plan's (finance-backend MINIMUM_PLAN `hold_out_open`).
-  const common = { results: r, variant: v, detail, evidence, ledger: props.ledger, holdOut: props.holdOut ? { kept: keptId === v.id, canOpen: internal } : null, namedLimitHref: `${href('checks')}#guards`, checksHref: href('checks') }
+  const common = { results: r, variant: v, detail, evidence, ledger: props.ledger, holdOut: props.holdOut ? { kept: keptId === v.id, canOpen: internal, foldRecord: true } : null, namedLimitHref: `${href('checks')}#guards`, checksHref: href('checks') }
   // One reading for every reader: the board has no depth modes (FV-32). A block's tab draws its fuller parts.
   const { parts: P, noPositions } = runParts({ ...common, depth })
   const { parts: D } = runParts({ ...common, depth: depth === 'guided' ? 'advanced' : depth })
@@ -97,7 +97,7 @@ export default function RunReport(props: Props) {
 
   const all = [...groups.lead, ...groups.overview, ...groups.checks, ...groups.variants]
   const byId = new Map(all.map((b) => [b.id, b]))
-  const layout = reportLayout(all)
+  const layout = reportLayout(all, job)
   const tab = props.tab === 'variants' && isSet ? 'variants' : readReportTab(props.tab, isSet, layout)
   const tabs = reportTabs(layout).map((t) => ({ ...t, href: href(t.key) }))
   const blockTab = layout.tabs.find((t) => t.key === tab) ?? null
@@ -108,6 +108,7 @@ export default function RunReport(props: Props) {
   const full = (b: ResolvedBlock): React.ReactNode => {
     if (b.known && b.id === 'outcome.drawdowns') return D.falls
     if (b.known && b.id === 'tradability.costs') return <div className="space-y-6">{D.costYears}{D.costGrid}</div>
+    if (b.id === 'outcome.equity') return noPositions ? null : <ReturnChart dates={dates} run={runSeries} benchmark={benchSeries} benchmarkName={benchName} family={family} />
     return b.served ? <GenericTableView block={b.served} /> : null
   }
 
@@ -169,12 +170,22 @@ export default function RunReport(props: Props) {
     </div>
   )
 
+  /**
+   * A board block the job does not list, or one served with nothing to draw yet, keeps its place
+   * at full size as "Being built" (the board's "Not yet" in an available job).
+   */
+  const placed = (id: string): React.ReactNode => {
+    const b = byId.get(id)
+    const body = b ? full(b) : null
+    if (b && (body !== null || b.state !== 'ok')) return frame(b, body, { level: 2 })
+    return <div key={id} data-result-block={id} className="min-w-0"><BeingBuilt size="block" height={240} label={blockTitle(id)} headingLevel="h2">The chart named above, drawn for this run.</BeingBuilt></div>
+  }
+
   /** One Overview block: the headline and the return chart as the board draws them, any other block in its frame. */
   const overviewBlock = (id: string): React.ReactNode => {
     if (id === 'outcome.headline') return noPositions ? null : headlineSection
     if (id === 'outcome.equity') return noPositions ? null : <div key={id} data-result-block="outcome.equity" className="min-w-0"><ReturnChart dates={dates} run={runSeries} benchmark={benchSeries} benchmarkName={benchName} family={family} /></div>
-    const b = byId.get(id)
-    return b ? frame(b, full(b), { level: 2 }) : null
+    return placed(id)
   }
 
   /** One card per other tab, as the board's three: Worst fall, Trades and costs, Checks. */
@@ -202,14 +213,13 @@ export default function RunReport(props: Props) {
 
   /** A block's own tab: the block in full, in its frame. */
   const blockPage = (blockId: string): React.ReactNode => {
-    const b = byId.get(blockId)
-    return b ? <div className="space-y-4" data-report-block-tab={blockId}>{frame(b, full(b), { level: 2 })}</div> : null
+    return <div className="space-y-4" data-report-block-tab={blockId}>{placed(blockId)}</div>
   }
 
   const rigor = families?.policy.rigor ?? null
   const guardsBlock = groups.checks.find((b) => b.id === 'honesty.checks') ?? null
   const checks = (
-    <div className="space-y-4" data-report-checks="">
+    <div className="space-y-3 md:space-y-4" data-report-checks="">
       <HashTarget />
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <p className="flex items-baseline gap-3">
@@ -218,7 +228,7 @@ export default function RunReport(props: Props) {
         </p>
         <GlyphKey />
       </div>
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-3 md:grid-cols-2 md:gap-4">
         {familiesBlock ? frame(familiesBlock, families ? (
           <div>
             <CheckList lines={holdUp} label="Does it hold up?" />
@@ -256,12 +266,13 @@ export default function RunReport(props: Props) {
 
   const keptHere = keptId !== null
   const variantLine = isSet ? (
-    <span className="inline-flex items-center gap-2 text-caption text-content-secondary" data-report-variant={v.id} data-variant-chosen={chosen}>
-      {keptId === v.id ? <KeptRing /> : null}
-      {`Variant ${short(v.id).slice(1)} of ${n}${keptId === v.id ? ' kept' : chosen === 'base' ? ', none kept' : ''}`}
-      {chosen === 'asked' ? <span className="text-content-primary" data-variant-values="">{`· ${r.dimensions.map((dim) => `${dim.label} ${dim.labels[dim.values.findIndex((x) => x === v.values[dim.id])] ?? v.values[dim.id]}`).join(', ')}`}</span> : null}
+    // One sentence that wraps as text, not three narrow columns, so a phone keeps it to two lines (FV-35).
+    <span className="block text-caption leading-4 text-content-secondary" data-report-variant={v.id} data-variant-chosen={chosen}>
+      {keptId === v.id ? <KeptRing className="mr-2 align-[-1px]" /> : null}
+      <span className="whitespace-nowrap">{`Variant ${short(v.id).slice(1)} of ${n}${keptId === v.id ? ' kept' : chosen === 'base' ? ', none kept' : ''}`}</span>
+      {chosen === 'asked' ? <span className="ml-2 text-content-primary" data-variant-values="">{`· ${r.dimensions.map((dim) => `${dim.label} ${dim.labels[dim.values.findIndex((x) => x === v.values[dim.id])] ?? v.values[dim.id]}`).join(', ')}`}</span> : null}
       {chosen === 'asked' ? (
-        <Link href={reportHref(r.id, { tab: 'variants' })} className="inline-flex min-h-6 items-center text-label-sm text-[var(--color-accent)] underline underline-offset-2" data-back-to-set="">Back to set</Link>
+        <Link href={reportHref(r.id, { tab: 'variants' })} className="-my-1 ml-3 inline-block whitespace-nowrap py-1 text-label-sm leading-4 text-[var(--color-accent)] underline underline-offset-2" data-back-to-set="">Back to set</Link>
       ) : null}
     </span>
   ) : (
@@ -313,7 +324,8 @@ export default function RunReport(props: Props) {
   const tabRow = (
     <div className="flex flex-wrap items-end justify-between gap-x-4 border-b border-[var(--line)]">
       <LabTabs items={tabs} activeKey={tab === 'variants' ? 'overview' : tab} label="Run report" className="border-b-0" />
-      {isSet ? <Link href={reportHref(r.id, { tab: 'variants' })} className="mb-2 shrink-0 text-body-sm text-content-primary underline-offset-2 hover:underline" data-variants-link="">{`${n} variants`}</Link> : null}
+      {/* On a phone a variant picked from the grid already links back in its header (Back to set): one link, one row less (FV-35). */}
+      {isSet ? <Link href={reportHref(r.id, { tab: 'variants' })} className={cn('mb-2 shrink-0 text-body-sm text-content-primary underline-offset-2 hover:underline', chosen === 'asked' && 'hidden md:inline')} data-variants-link="">{`${n} variants`}</Link> : null}
     </div>
   )
 
@@ -351,14 +363,14 @@ export default function RunReport(props: Props) {
     <div data-run-report={tab}>
       <PageFrame title={pageTitle} path={{ steps }} actions={variantsPage ? undefined : actions} sentence={sentence}>
         <div className="grid min-w-0 gap-5 xl:grid-cols-[12rem_minmax(0,1fr)_17.5rem] xl:items-start">
-          {/* On a phone the panel and the rail fold behind one line; from 768 px each stands in its own place. */}
-          <Fold summary={`${variantsPage ? 'This set' : 'This run'} · Runs${entry ? ` · ${entry.name}` : ''}`} from="md" contents className="order-2">
-            <div className="order-2 min-w-0 xl:order-3">
+          <div className="order-1 min-w-0 xl:order-2">{body}</div>
+          {/* The report first in reading and focus order, then the runs and this run's panel: on a phone behind one line, from 768 px each in its own place. */}
+          <Fold summary={`Runs${entry ? ` · ${entry.name}` : ''} · ${variantsPage ? 'This set' : 'This run'}`} from="md" contents className="order-2">
+            <div className="order-2 min-w-0 xl:order-1">{rail}</div>
+            <div className="order-3 min-w-0 xl:order-3">
               <RunPanel title={variantsPage ? 'This set' : 'This run'} rows={variantsPage ? setRows : runRows} actions={panelActions(variantsPage)} element={variantsPage ? 'variants.panel' : 'run.panel'} />
             </div>
-            <div className="order-3 min-w-0 xl:order-1">{rail}</div>
           </Fold>
-          <div className="order-1 min-w-0 xl:order-2">{body}</div>
         </div>
       </PageFrame>
     </div>

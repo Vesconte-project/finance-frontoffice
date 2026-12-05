@@ -56,7 +56,7 @@ test('two runs of one job: What changed first, then the facts, then A − B with
   await expect(page.getByRole('heading', { level: 1, name: 'Compare runs' })).toBeVisible()
   // Only this thesis's runs of this job are offered, from one read of the run index (round-3 "Pick two runs").
   const picker = page.locator('[data-run-picker]')
-  await expect(picker).toContainText('Same thesis, same job · Beat')
+  await expect(picker).toContainText('Same thesis, same job · Beat a benchmark')
   await picker.locator('[data-picker-run]', { hasText: /Set of \d+/ }).getByRole('link', { name: /as B$/ }).click()
   // A set asks for its variant.
   await expect(page.getByRole('heading', { name: 'Pick a variant for B' })).toBeVisible()
@@ -65,12 +65,12 @@ test('two runs of one job: What changed first, then the facts, then A − B with
   await expect(page.locator('[data-comparable]')).toHaveAttribute('data-comparable', 'yes')
   await expect(page.locator('[data-job-guard]')).toHaveCount(0)
   // Both sides carry their job as the comparison serves it; the thesis bar names it once.
-  await expect(page.locator('[data-compare-side="A"]')).toHaveAttribute('data-side-job', 'Beat')
-  await expect(page.locator('[data-compare-side="B"]')).toHaveAttribute('data-side-job', 'Beat')
+  await expect(page.locator('[data-compare-side="A"]')).toHaveAttribute('data-side-job', 'Beat a benchmark')
+  await expect(page.locator('[data-compare-side="B"]')).toHaveAttribute('data-side-job', 'Beat a benchmark')
   // And in words on each side's card, as the reader sees it.
-  for (const side of ['A', 'B']) await expect(page.locator(`[data-compare-side="${side}"] [data-side-job-text]`)).toHaveText(' · Job Beat')
+  for (const side of ['A', 'B']) await expect(page.locator(`[data-compare-side="${side}"] [data-side-job-text]`)).toHaveText(' · Job Beat a benchmark')
   // The picker stays in the rail: this thesis's runs of this job, each with its "as B" link (the board's Change).
-  await expect(page.locator('[data-run-picker]')).toContainText('Same thesis, same job · Beat')
+  await expect(page.locator('[data-run-picker]')).toContainText('Same thesis, same job · Beat a benchmark')
   await expect(page.locator('[data-run-picker]').getByRole('link', { name: /as B$/ }).first()).toBeAttached()
   // Overview: what changed first, then B ahead of A beside the gap each year, then the shared chart.
   const top = async (selector: string) => (await page.locator(selector).first().boundingBox())!.y

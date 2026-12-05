@@ -162,16 +162,23 @@ test('at 390 px every tab stays inside the page', async ({ page }) => {
   }
 })
 
-// FV-35: one fold of length per page, on every plan, at the board's two widths.
-const PAGES = { overview: SET, checks: `${SET}?tab=checks`, falls: `${SET}?tab=falls`, costs: `${SET}?tab=costs`, variants: `${SET}?tab=variants` } as const
+// FV-35: one fold of length per page, on every plan, at the board's two widths, in the plain
+// state and in the served states that lengthen Checks (a seen hold-out; a set picked after results).
+// `asked checks` is one variant picked from the grid: its header names the variant's settings and Back to set.
+const PAGES = { overview: SET, checks: `${SET}?tab=checks`, 'asked checks': `${SET}?tab=checks&variant=v014`, falls: `${SET}?tab=falls`, costs: `${SET}?tab=costs`, variants: `${SET}?tab=variants` } as const
+// `holdout=kept` is sealed, or opened once the hold-out spec has opened it on this server.
+const STATES = ['set=kept', 'set=kept;holdout=kept', 'set=kept;holdout=seen', 'set=honest', 'set=honest;holdout=kept', 'set=honest;holdout=seen'] as const
 for (const plan of ['free', 'pro', 'internal'] as const) {
   for (const [width, max] of [[1440, 1800], [390, 1700]] as const) {
     test(`${plan} at ${width} px: every report page stays within ${max} px`, async ({ page }) => {
+      test.setTimeout(240_000)
       await page.setViewportSize({ width, height: 900 })
-      for (const [name, path] of Object.entries(PAGES)) {
-        await open(page, path, `role=investor;plan=${plan};set=kept;detail=v2`)
-        const height = await page.evaluate(() => document.documentElement.scrollHeight)
-        expect(height, `${name} on ${plan} at ${width}`).toBeLessThanOrEqual(max)
+      for (const extra of STATES) {
+        for (const [name, path] of Object.entries(PAGES)) {
+          await open(page, path, `role=investor;plan=${plan};detail=v2;${extra}`)
+          const height = await page.evaluate(() => document.documentElement.scrollHeight)
+          expect(height, `${name} on ${plan} at ${width} with ${extra}`).toBeLessThanOrEqual(max)
+        }
       }
     })
   }
