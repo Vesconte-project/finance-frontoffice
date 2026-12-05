@@ -140,16 +140,16 @@ function Strips({ results, rows, measures, kept, failed, failedIds }: { results:
                 className="flex min-h-8 min-w-0 items-center gap-1.5 text-caption text-content-primary hover:underline focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
                 aria-label={`${v.id}: ${fullLabel(dims, v) || 'this run'}${isKept ? ', kept' : ''}${after ? `, ${PICKED_AFTER_RESULTS.toLowerCase()}` : ''}. ${measures.map((m) => rowWords(v, m)).join('. ')}${isBest ? `. ${bestWords(results)}` : ''}`}
               >
-                <span aria-hidden="true" className="shrink-0 font-mono text-[11px] text-content-muted">{v.id}</span>
+                <span aria-hidden="true" className="shrink-0 font-mono text-xs text-content-muted">{v.id}</span>
                 <span aria-hidden="true" className="truncate">{valuesLabel(dims, v)}</span>
-                {isKept ? <span aria-hidden="true" className="shrink-0 rounded-sm border border-[var(--text)] px-1 text-[11px] leading-4">Kept</span> : null}
-                {after ? <span aria-hidden="true" className="hidden shrink-0 text-[11px] leading-4 text-content-muted sm:inline" data-picked-after-row="">{PICKED_AFTER_RESULTS}</span> : null}
+                {isKept ? <span aria-hidden="true" className="shrink-0 rounded-sm border border-[var(--text)] px-1 text-xs leading-4">Kept</span> : null}
+                {after ? <span aria-hidden="true" className="hidden shrink-0 text-xs leading-4 text-content-muted sm:inline" data-picked-after-row="">{PICKED_AFTER_RESULTS}</span> : null}
               </Link>
               {measures.map((m, i) => (
                 <DotCell key={m.key} v={v} m={m} scale={scales[i]} kept={isKept} chance={m.key === 'sharpe' ? chance?.thesis.expectedBestSharpe ?? null : null} bar={isBest && m.key === 'sharpe' ? bar.barSharpe : null} />
               ))}
               {isBest ? (
-                <span aria-hidden="true" className="col-span-full pb-1.5 text-[11px] text-content-muted" data-best-row="">
+                <span aria-hidden="true" className="col-span-full pb-1.5 text-xs text-content-muted" data-best-row="">
                   Best · Sharpe <span className="font-mono tabular-nums text-content-primary">{formatUnit(bar.bestSharpe, 'ratio')}</span> · joint bar <span className="font-mono tabular-nums text-content-primary">{formatUnit(bar.barSharpe, 'ratio')}</span>
                   {overfit ? <> · fails out of sample <span className="font-mono tabular-nums text-content-primary">{percentText(overfit.probability)}</span></> : null}
                 </span>
@@ -283,7 +283,7 @@ function Axis({ scale, unit }: { scale: Scale; unit: Unit }) {
     if (ticks.every((t) => Math.abs(t.x - x) > 18)) ticks.push({ x, text: value === 0 ? '0' : formatUnit(value, unit) })
   }
   return (
-    <span className="relative block h-4 font-mono text-[11px] text-content-muted">
+    <span className="relative block h-4 font-mono text-xs text-content-muted">
       {ticks.map((t) => (
         <span key={t.x} className="absolute whitespace-nowrap" style={{ left: `${t.x}%`, transform: `translateX(${t.x < 12 ? -10 : t.x > 88 ? -90 : -50}%)` }}>{t.text}</span>
       ))}
@@ -366,7 +366,7 @@ function Slice({ results, dim, m, kept }: { results: TestResults; dim: ResultDim
   const near = keptLine && keptAt >= 0 ? [keptAt - 1, keptAt, keptAt + 1].flatMap((i) => (keptLine[i] ?? null) === null ? [] : [keptLine[i] as number]) : []
   const bracket = near.length > 1 ? [Math.min(...near), Math.max(...near)] as const : null
   // Setting names share the width: a long one is cut and keeps its full name in its title.
-  const room = Math.max(4, Math.floor((W - PAD.l - PAD.r) / Math.max(1, dim.labels.length) / 5.6))
+  const room = Math.max(4, Math.floor((W - PAD.l - PAD.r) / Math.max(1, dim.labels.length) / 6.8))
   const fit = (l: string) => (l.length > room ? `${l.slice(0, room - 1)}…` : l)
   const missing = values.length < results.variants.length
   const label = `${m.name} against ${dim.label}: ${groups.size} ${groups.size === 1 ? 'line' : 'lines'}${keptValue !== null ? `, kept ${dim.labels[keptAt]} at ${formatUnit(keptValue, m.unit)}` : ''}${bracket ? `, neighbours ${formatUnit(bracket[0], m.unit)} to ${formatUnit(bracket[1], m.unit)}` : ''}`
@@ -384,9 +384,9 @@ function Slice({ results, dim, m, kept }: { results: TestResults; dim: ResultDim
       <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={label}>
         <line x1={PAD.l} x2={PAD.l} y1={PAD.t} y2={H - PAD.b} stroke="var(--line)" strokeWidth={1} />
         {lo < 0 && hi > 0 ? <line x1={PAD.l} x2={W - PAD.r} y1={y(0)} y2={y(0)} stroke="var(--text-muted)" strokeDasharray="1 3" strokeWidth={1} data-zero="" /> : null}
-        <text x={PAD.l - 6} y={y(hi) + 4} textAnchor="end" fontSize={10} fill="var(--text-muted)" fontFamily="var(--font-mono)">{formatUnit(hi, m.unit)}</text>
-        {lo < 0 && hi > 0 && y(0) - y(hi) > 14 && y(lo) - y(0) > 14 ? <text x={PAD.l - 6} y={y(0) + 3} textAnchor="end" fontSize={10} fill="var(--text-muted)" fontFamily="var(--font-mono)">0</text> : null}
-        <text x={PAD.l - 6} y={y(lo)} textAnchor="end" fontSize={10} fill="var(--text-muted)" fontFamily="var(--font-mono)">{formatUnit(lo, m.unit)}</text>
+        <text x={PAD.l - 6} y={y(hi) + 4} textAnchor="end" fontSize={12} fill="var(--text-muted)" fontFamily="var(--font-mono)">{formatUnit(hi, m.unit)}</text>
+        {lo < 0 && hi > 0 && y(0) - y(hi) > 16 && y(lo) - y(0) > 16 ? <text x={PAD.l - 6} y={y(0) + 3} textAnchor="end" fontSize={12} fill="var(--text-muted)" fontFamily="var(--font-mono)">0</text> : null}
+        <text x={PAD.l - 6} y={y(lo)} textAnchor="end" fontSize={12} fill="var(--text-muted)" fontFamily="var(--font-mono)">{formatUnit(lo, m.unit)}</text>
         {[...groups.entries()].map(([k, line]) => (
           <path key={k} d={path(line)} fill="none" stroke="var(--line-strong)" strokeWidth={1} data-slice-line="" />
         ))}
@@ -405,7 +405,7 @@ function Slice({ results, dim, m, kept }: { results: TestResults; dim: ResultDim
           />
         ) : null}
         {dim.labels.map((l, i) => (
-          <text key={l} x={dim.labels.length > 1 && i === 0 ? x(i) - 6 : dim.labels.length > 1 && i === dim.labels.length - 1 ? x(i) + 6 : x(i)} y={H - PAD.b + 16} textAnchor={dim.labels.length > 1 && i === 0 ? 'start' : dim.labels.length > 1 && i === dim.labels.length - 1 ? 'end' : 'middle'} fontSize={10} fill={i === keptAt ? 'var(--text)' : 'var(--text-muted)'} fontWeight={i === keptAt ? 600 : 400}><title>{l}</title>{fit(l)}</text>
+          <text key={l} x={dim.labels.length > 1 && i === 0 ? x(i) - 6 : dim.labels.length > 1 && i === dim.labels.length - 1 ? x(i) + 6 : x(i)} y={H - PAD.b + 16} textAnchor={dim.labels.length > 1 && i === 0 ? 'start' : dim.labels.length > 1 && i === dim.labels.length - 1 ? 'end' : 'middle'} fontSize={12} fill={i === keptAt ? 'var(--text)' : 'var(--text-muted)'} fontWeight={i === keptAt ? 600 : 400}><title>{l}</title>{fit(l)}</text>
         ))}
       </svg>
       {missing ? (

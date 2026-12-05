@@ -21,6 +21,8 @@ type Props = Readonly<{
 
 const T = 12
 const B = 26
+/** The chart's height below 480 px of width. */
+export const PHONE_HEIGHT = 150
 const MINUS = '−'
 
 /** Growth of 1 as a signed percent: 1.142 → "+14.2%", 0.93 → "−7.0%". */
@@ -53,7 +55,7 @@ function gridValues(lo: number, hi: number): number[] {
  * pointer, touch or the arrow keys. The drawing is sized to its box, so its labels
  * keep their size on a phone.
  */
-export default function EquityChart({ dates, items, label, height = 260 }: Props) {
+export default function EquityChart({ dates, items, label, height: fullHeight = 260 }: Props) {
   const [hover, setHover] = useState<number | null>(null)
   const [width, setWidth] = useState(760)
   const ref = useRef<HTMLDivElement>(null)
@@ -72,15 +74,17 @@ export default function EquityChart({ dates, items, label, height = 260 }: Props
   if (n === 0 || all.length === 0) return null
 
   const narrow = width < 480
+  // A phone draws the chart shorter (FV-35 length); the dates, the ends and the grid stay.
+  const height = narrow ? Math.min(fullHeight, PHONE_HEIGHT) : fullHeight
   const lo = Math.min(1, ...all)
   const hi = Math.max(1, ...all)
   const pad = (hi - lo || 0.02) * 0.06
   const min = lo - pad
   const max = hi + pad
   const grid = gridValues(min, max)
-  // Margins fit the longest label at 11 px mono (about 7 px a character), so a sign is never cut.
-  const L = Math.max(46, Math.max(...grid.map((v) => growthText(v).length)) * 7 + 12)
-  const R = Math.max(narrow ? 72 : 84, Math.max(...items.map((i) => growthText(i.series[n - 1]).length)) * 7 + 30)
+  // Margins fit the longest label at 12 px mono (about 7.5 px a character), so a sign is never cut.
+  const L = Math.max(48, Math.ceil(Math.max(...grid.map((v) => growthText(v).length)) * 7.5) + 12)
+  const R = Math.max(narrow ? 76 : 88, Math.ceil(Math.max(...items.map((i) => growthText(i.series[n - 1]).length)) * 7.5) + 32)
   // A single day has no width to spread over; it sits in the middle.
   const x = (i: number) => L + (n > 1 ? i / (n - 1) : 0.5) * (width - L - R)
   const y = (v: number) => T + (1 - (v - min) / (max - min)) * (height - T - B)
@@ -91,7 +95,7 @@ export default function EquityChart({ dates, items, label, height = 260 }: Props
   const ends = items
     .map((item, index) => ({ index, value: item.series[n - 1], at: y(item.series[n - 1]) }))
     .sort((a, b) => a.at - b.at)
-  for (let k = 1; k < ends.length; k++) if (ends[k].at - ends[k - 1].at < 14) ends[k].at = ends[k - 1].at + 14
+  for (let k = 1; k < ends.length; k++) if (ends[k].at - ends[k - 1].at < 15) ends[k].at = ends[k - 1].at + 15
   const endAt = new Map(ends.map((e) => [e.index, e.at]))
 
   function pick(clientX: number) {
@@ -124,12 +128,12 @@ export default function EquityChart({ dates, items, label, height = 260 }: Props
       <ul className="flex flex-wrap gap-x-5 gap-y-1 text-caption text-content-secondary" aria-label="Lines">
         {items.map((item) => (
           <li key={item.name} className="inline-flex items-center gap-2">
-            <svg width="26" height="12" aria-hidden="true" className="shrink-0">
-              <line x1="0" x2="26" y1="6" y2="6" stroke={item.color} strokeWidth="2" strokeDasharray={item.dash} />
+            <svg width="28" height="16" aria-hidden="true" className="shrink-0">
+              <line x1="0" x2="28" y1="8" y2="8" stroke={item.color} strokeWidth="2" strokeDasharray={item.dash} />
               {item.tag ? (
                 <>
-                  <circle cx="20" cy="6" r="5.5" fill="var(--surface)" stroke={item.color} strokeWidth="1.5" />
-                  <text x="20" y="9" textAnchor="middle" className="fill-[var(--text)] font-mono text-[8px]">{item.tag}</text>
+                  <circle cx="20" cy="8" r="7.5" fill="var(--surface)" stroke={item.color} strokeWidth="1.5" />
+                  <text x="20" y="12" textAnchor="middle" className="fill-[var(--text)] font-mono text-xs">{item.tag}</text>
                 </>
               ) : null}
             </svg>
@@ -154,11 +158,11 @@ export default function EquityChart({ dates, items, label, height = 260 }: Props
           {grid.map((v) => (
             <g key={v}>
               <line x1={L} x2={width - R} y1={y(v)} y2={y(v)} stroke={Math.abs(v - 1) < 1e-9 ? 'var(--line-strong)' : 'var(--line-soft, var(--line))'} />
-              <text x={L - 6} y={y(v) + 4} textAnchor="end" className="fill-[var(--text-muted)] font-mono text-[11px]">{growthText(v)}</text>
+              <text x={L - 6} y={y(v) + 4} textAnchor="end" className="fill-[var(--text-muted)] font-mono text-xs">{growthText(v)}</text>
             </g>
           ))}
           {ticks.map((i) => (
-            <text key={i} x={x(i)} y={height - 6} textAnchor={i === 0 && n > 1 ? 'start' : i === n - 1 && n > 1 ? 'end' : 'middle'} className="fill-[var(--text-muted)] text-[11px]">
+            <text key={i} x={x(i)} y={height - 6} textAnchor={i === 0 && n > 1 ? 'start' : i === n - 1 && n > 1 ? 'end' : 'middle'} className="fill-[var(--text-muted)] text-xs">
               {formatMonthYearTick(dates[i]) ?? ''}
             </text>
           ))}
@@ -183,13 +187,13 @@ export default function EquityChart({ dates, items, label, height = 260 }: Props
                 {/* The key sits with the value, so a value pushed away from its line still names it. */}
                 {item.tag ? (
                   <g>
-                    <circle cx={width - R + 13} cy={at} r="6" fill="var(--surface)" stroke={item.color} strokeWidth="1.5" />
-                    <text x={width - R + 13} y={at + 3} textAnchor="middle" className="fill-[var(--text)] font-mono text-[9px]">{item.tag}</text>
+                    <circle cx={width - R + 13} cy={at} r="7.5" fill="var(--surface)" stroke={item.color} strokeWidth="1.5" />
+                    <text x={width - R + 13} y={at + 4} textAnchor="middle" className="fill-[var(--text)] font-mono text-xs">{item.tag}</text>
                   </g>
                 ) : (
                   <line x1={width - R + 6} x2={width - R + 19} y1={at} y2={at} stroke={item.color} strokeWidth="2" strokeDasharray={item.dash} />
                 )}
-                <text x={width - R + 23} y={at + 4} className="fill-[var(--text)] font-mono text-[11px]">{growthText(end)}</text>
+                <text x={width - R + 24} y={at + 4} className="fill-[var(--text)] font-mono text-xs">{growthText(end)}</text>
               </g>
             )
           })}

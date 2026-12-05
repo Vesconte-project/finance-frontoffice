@@ -75,7 +75,7 @@ function Slope({ panel, heldOut }: { panel: PanelSummary; heldOut: PanelEvidence
           return (
             <li key={r.name} data-lead={r.isPanel ? '' : undefined}>
               <span className="inline-flex min-w-0 items-center gap-1.5">{n ? <ModelNumber n={n} size="sm" /> : null}<span className="truncate">{r.name}</span></span>
-              <span className="font-mono text-[11px] tabular-nums text-content-muted">{r.chosenOnPlace} → {r.heldOutPlace}</span>
+              <span className="font-mono text-xs tabular-nums text-content-muted">{r.chosenOnPlace} → {r.heldOutPlace}</span>
               <small>{signedPercent(r.chosenOnReturn)} → {signedPercent(r.heldOutReturn)} · worst {signedPercent(r.heldOutWorstFall)}</small>
             </li>
           )

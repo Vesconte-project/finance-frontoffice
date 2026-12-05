@@ -54,7 +54,7 @@ export default function SetHeadline({ results }: { results: TestResults }) {
               <li key={r.key} className="grid grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)_auto] items-center gap-x-3 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_auto]" data-headline-row={r.key}>
                 <span className="flex min-h-9 items-center gap-1.5 text-body-sm text-content-primary">
                   {r.name}
-                  {r.id ? <span className="font-mono text-[11px] text-content-muted">{r.id}</span> : null}
+                  {r.id ? <span className="font-mono text-xs text-content-muted">{r.id}</span> : null}
                 </span>
                 {r.e?.point != null ? (
                   <>
@@ -144,10 +144,10 @@ function PickedLine({ results, set, base }: { results: TestResults; set: SetResu
             <title>{`${s.fromDate}: ${s.variantId}`}</title>
           </line>
         ))}
-        <text x={W - PAD.r + 4} y={y(end) + 3} fontSize={10} fill="var(--text)" fontFamily="var(--font-mono)">{`×${end.toFixed(2)}`}</text>
-        {baseEnd !== null && Math.abs(y(baseEnd) - y(end)) > 11 ? <text x={W - PAD.r + 4} y={y(baseEnd) + 3} fontSize={10} fill="var(--text-muted)" fontFamily="var(--font-mono)">{`×${baseEnd.toFixed(2)}`}</text> : null}
-        <text x={PAD.l} y={H - PAD.b + 16} fontSize={10} fill="var(--text-muted)" fontFamily="var(--font-mono)">{formatMonthYearTick(days[0])}</text>
-        <text x={W - PAD.r} y={H - PAD.b + 16} textAnchor="end" fontSize={10} fill="var(--text-muted)" fontFamily="var(--font-mono)">{formatMonthYearTick(days[n - 1])}</text>
+        <text x={W - PAD.r + 4} y={y(end) + 3} fontSize={12} fill="var(--text)" fontFamily="var(--font-mono)">{`×${end.toFixed(2)}`}</text>
+        {baseEnd !== null && Math.abs(y(baseEnd) - y(end)) > 13 ? <text x={W - PAD.r + 4} y={y(baseEnd) + 3} fontSize={12} fill="var(--text-muted)" fontFamily="var(--font-mono)">{`×${baseEnd.toFixed(2)}`}</text> : null}
+        <text x={PAD.l} y={H - PAD.b + 16} fontSize={12} fill="var(--text-muted)" fontFamily="var(--font-mono)">{formatMonthYearTick(days[0])}</text>
+        <text x={W - PAD.r} y={H - PAD.b + 16} textAnchor="end" fontSize={12} fill="var(--text-muted)" fontFamily="var(--font-mono)">{formatMonthYearTick(days[n - 1])}</text>
       </svg>
       <figcaption className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-content-muted">
         <span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="block w-5 border-t-2 border-[var(--text)]" />Picked forward</span>

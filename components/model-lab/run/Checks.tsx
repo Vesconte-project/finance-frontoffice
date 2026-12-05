@@ -187,7 +187,7 @@ function FamilyMarks({ name, family, reason, href }: { name: string; family: Che
         </span>
       ) : null}
       <span className="font-mono tabular-nums text-content-primary" data-family-count={key}>{family.checks.length ? familyCount(family.counts) : 'none asked for'}</span>
-      {family.pickedAfterResults ? <span className="rounded-sm border border-[var(--text)] px-1 text-[11px] leading-4 text-content-primary" data-picked-after-tag="">{PICKED_AFTER_RESULTS}</span> : null}
+      {family.pickedAfterResults ? <span className="rounded-sm border border-[var(--text)] px-1 text-xs leading-4 text-content-primary" data-picked-after-tag="">{PICKED_AFTER_RESULTS}</span> : null}
     </span>
   )
 }
@@ -199,7 +199,7 @@ function FamilyMarks({ name, family, reason, href }: { name: string; family: Che
 export function CheckStrip({ guards, reason, href = '', families, familiesReason }: { guards: readonly GuardCheck[] | null; reason?: string; href?: string; families?: CheckFamilies | null; familiesReason?: string }) {
   return (
     <span className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-caption" data-check-strip="">
-      <span className="inline-flex items-center gap-2" data-check-family="guard">
+      <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1" data-check-family="guard">
         <span className="text-content-muted">Guards</span>
         {guards ? (
           <>

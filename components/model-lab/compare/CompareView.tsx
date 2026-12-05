@@ -256,12 +256,12 @@ function DifferenceChart({ difference }: { difference: PairedDifference }) {
       <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={`Daily A − B summed over ${n} shared days: ends at ${pts(end)}${band ? `. 90% band around zero ${pts(band[0])} to ${pts(band[1])}` : ''}`}>
         {band ? <rect x={L} width={W - L - R} y={y(band[1])} height={Math.max(1, y(band[0]) - y(band[1]))} fill="var(--surface-soft)" stroke="var(--line)" data-band="" /> : null}
         <line x1={L} x2={W - R} y1={y(0)} y2={y(0)} stroke="var(--line-strong)" />
-        <text x={L - 6} y={y(0) + 4} textAnchor="end" className="fill-[var(--text-muted)] font-mono text-[11px]">0</text>
+        <text x={L - 6} y={y(0) + 4} textAnchor="end" className="fill-[var(--text-muted)] font-mono text-xs">0</text>
         <path d={sum.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ')} fill="none" stroke="var(--text)" strokeWidth="2" strokeLinejoin="round" />
         <circle cx={x(n - 1)} cy={y(end)} r="3.5" fill="var(--text)" stroke="var(--surface)" strokeWidth="2" />
-        <text x={x(n - 1) + 8} y={y(end) + 4} className={cn('font-mono text-[11px]', end < 0 ? 'fill-[var(--down)]' : 'fill-[var(--text)]')}>{pts(end)}</text>
+        <text x={x(n - 1) + 8} y={y(end) + 4} className={cn('font-mono text-xs', end < 0 ? 'fill-[var(--down)]' : 'fill-[var(--text)]')}>{pts(end)}</text>
         {ticks.map((i) => (
-          <text key={i} x={x(i)} y={H - 6} textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'} className="fill-[var(--text-muted)] text-[11px]">{formatMonthYearTick(dates[i]) ?? ''}</text>
+          <text key={i} x={x(i)} y={H - 6} textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'} className="fill-[var(--text-muted)] text-xs">{formatMonthYearTick(dates[i]) ?? ''}</text>
         ))}
       </svg>
       <figcaption className="flex flex-wrap gap-x-4 gap-y-1 text-caption text-content-muted">

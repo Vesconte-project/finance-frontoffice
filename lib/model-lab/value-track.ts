@@ -135,3 +135,25 @@ export function nearestPreset(spec: TrackSpec, t: number, tolerance: number): nu
   }
   return best
 }
+
+/** The gap kept between two tick labels under the value line, in px. */
+export const TICK_LABEL_GAP = 6
+
+/**
+ * Which preset labels under the value line can be drawn without running into each other on a
+ * line `railWidth` px wide (the 390 px collisions: "252d 504d 756d" read "504d̶56d"). Each tick is
+ * its centre `x` in px and its label's width in px. Kept first: the chosen values, then the two
+ * ends, then the rest from left to right, each only if it clears every label already kept. A tick
+ * whose label is dropped keeps its dot and its button with the full accessible name.
+ */
+export function visibleTickLabels(ticks: readonly Readonly<{ x: number; width: number; chosen: boolean }>[]): ReadonlySet<number> {
+  const order = ticks.map((_, i) => i)
+  const rank = (i: number) => (ticks[i].chosen ? 0 : i === 0 || i === ticks.length - 1 ? 1 : 2)
+  order.sort((a, b) => rank(a) - rank(b) || a - b)
+  const kept: number[] = []
+  for (const i of order) {
+    const clear = kept.every((k) => Math.abs(ticks[i].x - ticks[k].x) >= (ticks[i].width + ticks[k].width) / 2 + TICK_LABEL_GAP)
+    if (clear) kept.push(i)
+  }
+  return new Set(kept)
+}

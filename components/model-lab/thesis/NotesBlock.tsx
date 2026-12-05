@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { labFetch } from '@/lib/model-lab/client'
 import type { Note as NoteDto, Version } from '@/lib/model-lab/contract'
 import Button, { buttonClass } from '@/components/ui/Button'
@@ -10,6 +10,8 @@ import { formatDay } from '@/lib/format-date'
 import { cn } from '@/lib/utils'
 import { Section } from '../ui'
 import RetryDialog from './RetryDialog'
+import { PhoneLine, PhoneMoreList } from '../PhoneFold'
+import { PHONE_OPEN_NOTES, phoneFoldAttr, phoneFoldCount } from '@/lib/model-lab/phone-fold'
 
 export default function NotesBlock({ thesisId, notes, versions }: { thesisId: string; notes: readonly NoteDto[]; versions: readonly Version[] }) {
   const [list, setList] = useState(notes)
@@ -22,6 +24,10 @@ export default function NotesBlock({ thesisId, notes, versions }: { thesisId: st
   const saveRef = useRef<HTMLButtonElement>(null)
   const listRef = useRef<HTMLHeadingElement>(null)
   const empty = stateCopy('lab.thesis.notes-empty')
+  // Phone only: with notes already written, the form waits behind "New note" (FV-35 length).
+  const [phoneForm, setPhoneForm] = useState(false)
+  const formId = useId()
+  const formFolded = notes.length > 0 && !phoneForm
 
   async function save(event?: React.FormEvent) {
     event?.preventDefault()
@@ -43,7 +49,7 @@ export default function NotesBlock({ thesisId, notes, versions }: { thesisId: st
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="min-w-0 space-y-6">
-        {composing ? <Section title="New note">
+        {composing ? <div id={formId} className={formFolded ? 'max-md:hidden' : undefined} data-note-form=""><Section title="New note">
           <form onSubmit={save} className="space-y-3">
             <label htmlFor="note" className="sr-only">Your note</label>
             <textarea
@@ -61,11 +67,29 @@ export default function NotesBlock({ thesisId, notes, versions }: { thesisId: st
               <button ref={saveRef} type="submit" disabled={busy || !text.trim()} className={cn(buttonClass(), 'disabled:opacity-50')}>{busy ? 'Saving…' : 'Save note'}</button>
             </div>
           </form>
-        </Section> : null}
+        </Section></div> : null}
         {list.length > 0 || !composing ? <section aria-labelledby="notes-heading" className="space-y-3">
-          <h2 id="notes-heading" ref={listRef} tabIndex={-1} className="text-card-title text-content-primary focus:outline-none">
-            Your notes <span className="ml-1 font-mono text-caption tabular-nums text-content-muted">{list.length}</span>
-          </h2>
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="notes-heading" ref={listRef} tabIndex={-1} className="text-card-title text-content-primary focus:outline-none">
+              Your notes <span className="ml-1 font-mono text-caption tabular-nums text-content-muted">{list.length}</span>
+            </h2>
+            {/* Phone: with notes written, the form opens from here (FV-35 length); md and up always show it. */}
+            {composing && notes.length > 0 ? (
+              <button
+                type="button"
+                aria-expanded={phoneForm}
+                aria-controls={formId}
+                onClick={() => {
+                  setPhoneForm((open) => !open)
+                  if (!phoneForm) requestAnimationFrame(() => fieldRef.current?.focus())
+                }}
+                className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'md:hidden')}
+                data-note-toggle=""
+              >
+                {phoneForm ? 'Close' : 'New note'}
+              </button>
+            ) : null}
+          </div>
           {list.length === 0 ? (
             composing ? null : (
               <PromptPanel
@@ -78,9 +102,10 @@ export default function NotesBlock({ thesisId, notes, versions }: { thesisId: st
               />
             )
           ) : (
+            <PhoneMoreList folded={phoneFoldCount(list.length, PHONE_OPEN_NOTES)}>
             <ol className="relative space-y-5 border-l border-[var(--line)] pl-5">
-              {list.map((n) => (
-                <li key={n.id} className="relative">
+              {list.map((n, index) => (
+                <li key={n.id} className="relative" {...phoneFoldAttr(index >= PHONE_OPEN_NOTES)}>
                   <span aria-hidden="true" className="absolute -left-[25px] top-1.5 block h-2 w-2 rounded-full border border-[var(--text-muted)] bg-[var(--surface)]" />
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-content-muted">
                     <time dateTime={n.at} className="font-mono text-content-primary">{formatDay(n.at) ?? ''}</time>
@@ -89,9 +114,12 @@ export default function NotesBlock({ thesisId, notes, versions }: { thesisId: st
                 </li>
               ))}
             </ol>
+            </PhoneMoreList>
           )}
         </section> : null}
       </div>
+      {/* Phone: the versions open from one line that names the current one (FV-35 length). */}
+      <PhoneLine label="Versions" summary={currentVersion(versions)} data="versions">
       <Section title="Versions" aside={`${versions.length}`}>
         <ol className="relative space-y-4 border-l border-[var(--line)] pl-5">
           {versions.map((v) => (
@@ -107,7 +135,14 @@ export default function NotesBlock({ thesisId, notes, versions }: { thesisId: st
           ))}
         </ol>
       </Section>
+      </PhoneLine>
       <RetryDialog open={failed} state="lab.thesis.note-failed" onClose={() => setFailed(false)} onRetry={() => void save()} returnFocusRef={saveRef} />
     </div>
   )
+}
+
+/** The one-line summary of the versions: how many, and the current one's label. */
+export function currentVersion(versions: readonly Version[]): string {
+  const current = versions.find((v) => v.current)
+  return current ? `${versions.length} · ${current.label} current` : `${versions.length}`
 }

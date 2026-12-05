@@ -8,6 +8,8 @@ import { buttonClass } from '@/components/ui/Button'
 import { formatDay } from '@/lib/format-date'
 import { cn } from '@/lib/utils'
 import { RUN, labHref } from '@/lib/model-lab/ia'
+import { PhoneMoreList } from '../PhoneFold'
+import { PHONE_OPEN_RUNS, phoneFoldAttr, phoneFoldCount } from '@/lib/model-lab/phone-fold'
 
 const KIND: Readonly<Record<TestSummary['kind'], string>> = { single: `Single ${RUN.one}`, set: 'Set', reuse: 'New rules, same model' }
 
@@ -76,14 +78,15 @@ export default function RunsBlock({ thesisId, tests, unit }: { thesisId: string;
         <span>Cost</span>
         <span />
       </div>
+      <PhoneMoreList folded={phoneFoldCount(tests.length, PHONE_OPEN_RUNS)} buttonClassName="mx-auto mb-3 w-[calc(100%-2.5rem)]">
       <ol className="divide-y divide-[var(--line-soft,var(--line))]">
-        {tests.map((t) => {
+        {tests.map((t, index) => {
           const day = formatDay(t.at)
           // Every finished run opens, single ones included (finance-backend PR #129).
           const open = t.status === 'completed' || t.status === 'expired'
           const name = t.kind === 'set' ? `Set of ${t.variants} variants` : KIND[t.kind]
           return (
-            <li key={t.id} className="grid grid-cols-[1.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 px-5 py-3 md:grid-cols-[1.5rem_minmax(0,1fr)_5rem_minmax(0,9rem)_minmax(0,9rem)_9rem]">
+            <li key={t.id} {...phoneFoldAttr(index >= PHONE_OPEN_RUNS)} className="grid grid-cols-[1.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 px-5 py-3 md:grid-cols-[1.5rem_minmax(0,1fr)_5rem_minmax(0,9rem)_minmax(0,9rem)_9rem]">
               <StatusMark status={t.status} />
               <div className="min-w-0">
                 <p className="text-body-sm font-medium text-content-primary">{name}</p>
@@ -133,6 +136,7 @@ export default function RunsBlock({ thesisId, tests, unit }: { thesisId: string;
           )
         })}
       </ol>
+      </PhoneMoreList>
     </section>
   )
 }

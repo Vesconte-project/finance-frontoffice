@@ -69,7 +69,7 @@ export default async function FeaturePage({ params }: { params: Promise<{ id: st
     <PageFrame title={id} path={path} tag={{ tag: tag.tag, reason: tag.reason }}>
       <div className="space-y-4">
         <section aria-label="What it is" className="rounded-md border border-[var(--line)] bg-[var(--surface)] p-5" data-dossier-facts="">
-          <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:gap-x-8 lg:grid-cols-4">
             <div className="min-w-0 space-y-1">
               <dt className="text-xs text-content-muted">Family</dt>
               <dd className="text-sm"><GroupMark group={group} /></dd>
@@ -89,7 +89,7 @@ export default async function FeaturePage({ params }: { params: Promise<{ id: st
                 {tag.reason ? <span className="text-xs text-content-muted">{tag.reason}</span> : null}
               </dd>
             </div>
-            <div className="min-w-0 space-y-1 sm:col-span-2 lg:col-span-4">
+            <div className="col-span-2 min-w-0 space-y-1 lg:col-span-4">
               <dt className="text-xs text-content-muted">Definition</dt>
               <dd><Definition feature={feature} variant="label" /></dd>
             </div>

@@ -36,7 +36,7 @@ function Block({ title, source, children, id }: { title: string; source?: string
     <section id={id} aria-labelledby={id ? `${id}-title` : undefined} className="scroll-mt-24 rounded-md border border-[var(--line)] bg-[var(--surface)]">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-[var(--line)] px-4 py-3">
         <h2 id={id ? `${id}-title` : undefined} className="text-card-title text-content-primary">{title}</h2>
-        {source ? <p className="max-w-full truncate font-mono text-[11px] text-content-muted" title={source}>{source}</p> : null}
+        {source ? <p className="max-w-full truncate font-mono text-xs text-content-muted" title={source}>{source}</p> : null}
       </div>
       <div className="px-4 py-3.5">{children}</div>
     </section>

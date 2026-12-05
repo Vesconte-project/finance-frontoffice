@@ -17,6 +17,8 @@ import {
 import { MAX_HUES_PER_SCREEN, heldHue, screenHues } from '../lib/model-lab/frame'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
 import { cn } from '../lib/utils'
+import { PHONE_OPEN_NOTES, PHONE_OPEN_RUNS, phoneFoldAttr, phoneFoldCount } from '../lib/model-lab/phone-fold'
+import { TICK_LABEL_GAP, visibleTickLabels } from '../lib/model-lab/value-track'
 
 /*
  * FIX-P: the Lab on a phone (FV-35, one screen plus at most one fold), the stale universe
@@ -193,4 +195,134 @@ test('the composer draws rail, step, then Your run, so Tab follows the reading o
   const aside = composer.indexOf('<aside aria-label={SUMMARY}')
   assert.ok(rail > 0 && rail < step && step < aside)
   assert.doesNotMatch(composer, /className="contents lg:/)
+})
+
+/* ---------- POLISH: the thesis page and the dossier on a phone, 12 px text, value lines ---------- */
+
+test('a thesis list opens its first items on a phone and marks the rest', () => {
+  assert.deepEqual(phoneFoldAttr(true), { 'data-phone-fold': '' })
+  assert.deepEqual(phoneFoldAttr(false), {})
+  assert.equal(phoneFoldCount(12, PHONE_OPEN_RUNS), 12 - PHONE_OPEN_RUNS)
+  assert.equal(phoneFoldCount(1, PHONE_OPEN_NOTES), 0)
+  assert.ok(PHONE_OPEN_RUNS >= 1 && PHONE_OPEN_NOTES >= 1)
+})
+
+test('the phone folds are below md only, keep focus in place, and drop nothing', () => {
+  const fold = read('components/model-lab/PhoneFold.tsx')
+  // The toggles hide at md; the folded content hides below md only.
+  assert.match(fold, /focus-visible:outline-\[var\(--accent\)\] md:hidden'/)
+  assert.match(fold, /!open && 'max-md:hidden'/)
+  assert.match(fold, /!open && 'max-md:\[&_\[data-phone-fold\]\]:hidden'/)
+  assert.match(fold, /aria-expanded=\{open\} aria-controls=\{id\}/)
+  assert.match(fold, /\{open \? 'Hide' : summary\}/)
+  assert.match(fold, /\{open \? 'Show fewer' : `Show \$\{folded\} more`\}/)
+})
+
+test('the thesis page folds on a phone: drivers, extra runs, notes, the note form and versions', () => {
+  const latest = read('components/model-lab/thesis/LatestRun.tsx')
+  const runs = read('components/model-lab/thesis/RunsBlock.tsx')
+  const notes = read('components/model-lab/thesis/NotesBlock.tsx')
+  const page = read('app/(app)/lab/theses/[id]/page.tsx')
+  // Which stocks drove it opens from one line that keeps its count in view.
+  assert.match(latest, /<PhoneGroup label="Stocks and data" summary=\{dataSummary\(e\)\} data="stocks-data">/)
+  assert.match(latest, /<PhoneFolded first=\{[^}]+\}>\s*<Contributions rows=\{e\.contributions\} \/>\s*<\/PhoneFolded>/)
+  // The figures, the chart and the checks stay in view; the checks are never folded.
+  assert.doesNotMatch(latest, /<PhoneLine[^>]*>\s*<RunOutcome/)
+  assert.doesNotMatch(latest, /<PhoneLine[^>]*>\s*<Facts/)
+  // Runs listed from the thesis: the first open, the rest behind "Show N more".
+  assert.match(runs, /<PhoneMoreList folded=\{phoneFoldCount\(tests\.length, PHONE_OPEN_RUNS\)\}/)
+  assert.match(runs, /\{\.\.\.phoneFoldAttr\(index >= PHONE_OPEN_RUNS\)\}/)
+  // Stocks left out and stale prices stay in view on a phone; only the routine data facts fold.
+  assert.match(latest, /const Used = partial \? 'div' : PhoneFolded/)
+  assert.match(latest, /\{e\.staleDays \? \(\s*<div className="space-y-1">/)
+  // Runs from the run index: the same cap; the shared table folds nothing unless asked.
+  const table = read('components/model-lab/runs/RunsTable.tsx')
+  assert.match(page, /<PhoneMoreList folded=\{phoneFoldCount\(runIndex\.data\.items\.length, PHONE_OPEN_RUNS\)\}/)
+  assert.match(page, /phoneOpen=\{PHONE_OPEN_RUNS\}\s*phoneHeads=\{false\}/)
+  assert.match(table, /!phoneHeads && 'max-md:hidden'/)
+  // The benchmark days fold with the stocks and data; the stats and the chart stay.
+  assert.match(latest, /<RunOutcome perf=\{perf\} depth=\{depth\} days=\{false\} \/>/)
+  assert.match(latest, /<PhoneFolded first className="md:-mt-1">\s*<BenchmarkDays perf=\{perf\} \/>/)
+  assert.match(table, /folded=\{phoneOpen !== undefined && before\[g\] \+ i >= phoneOpen\}/)
+  assert.match(table, /data-run-row=\{item\.testId\} \{\.\.\.phoneFoldAttr\(folded\)\}/)
+  // Notes: the newest open, the form behind "New note" once notes exist, versions on one line.
+  assert.match(notes, /<PhoneMoreList folded=\{phoneFoldCount\(list\.length, PHONE_OPEN_NOTES\)\}>/)
+  assert.match(notes, /\{\.\.\.phoneFoldAttr\(index >= PHONE_OPEN_NOTES\)\}/)
+  assert.match(notes, /const formFolded = notes\.length > 0 && !phoneForm/)
+  assert.match(notes, /className=\{formFolded \? 'max-md:hidden' : undefined\} data-note-form=""/)
+  assert.match(notes, /'md:hidden'\)\}\s*data-note-toggle=""/)
+  assert.match(notes, /<PhoneLine label="Versions" summary=\{currentVersion\(versions\)\} data="versions">/)
+  // A phone-only rhythm; md and up keep the desktop spacing.
+  assert.match(page, /<div className="space-y-4 md:space-y-5">/)
+})
+
+test('the versions line names how many and the current one', () => {
+  const src = read('components/model-lab/thesis/NotesBlock.tsx')
+  assert.match(src, /return current \? `\$\{versions\.length\} · \$\{current\.label\} current` : `\$\{versions\.length\}`/)
+})
+
+test('the dossier facts sit two across on a phone, four at lg', () => {
+  const page = read('app/(app)/lab/features/[id]/page.tsx')
+  assert.match(page, /<dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:gap-x-8 lg:grid-cols-4">/)
+  assert.match(page, /<div className="col-span-2 min-w-0 space-y-1 lg:col-span-4">/)
+})
+
+test('Lab text is at least 12px: no 9, 10 or 11 px class, micro token or small SVG font', () => {
+  const roots = ['components/model-lab', 'app/(app)/lab']
+  const files: string[] = []
+  const walk = (dir: string) => {
+    for (const entry of fs.readdirSync(path.join(process.cwd(), dir), { withFileTypes: true })) {
+      const rel = path.join(dir, entry.name)
+      if (entry.isDirectory()) walk(rel)
+      else if (/\.tsx?$/.test(entry.name)) files.push(rel)
+    }
+  }
+  roots.forEach(walk)
+  assert.ok(files.length > 50)
+  for (const file of files) {
+    const src = read(file)
+    assert.doesNotMatch(src, /text-\[(?:[0-9]|1[01])(?:\.\d+)?px\]/, `${file}: a text size under 12px`)
+    assert.doesNotMatch(src, /\btext-(?:micro|2xs)\b/, `${file}: a type token under 12px`)
+    assert.doesNotMatch(src, /fontSize=\{(?:[0-9]|1[01])\}/, `${file}: an SVG font size under 12`)
+  }
+})
+
+test('the equity chart is shorter on a phone and its labels are 12px', () => {
+  const src = read('components/model-lab/EquityChart.tsx')
+  assert.match(src, /const height = narrow \? Math\.min\(fullHeight, PHONE_HEIGHT\) : fullHeight/)
+  assert.match(src, /export const PHONE_HEIGHT = 150/)
+  assert.doesNotMatch(src, /text-\[\d+px\]/)
+})
+
+test('value-line labels thin out so they never run together; the chosen value and the ends stay first', () => {
+  const tick = (x: number, chosen = false) => ({ x, width: 30, chosen })
+  // Wide line: everything fits.
+  assert.deepEqual([...visibleTickLabels([tick(0), tick(100), tick(200)])].sort(), [0, 1, 2])
+  // "252d 504d 756d" on a phone: 20 px apart, 30 px labels. The chosen middle wins over the ends.
+  assert.deepEqual([...visibleTickLabels([tick(0), tick(20, true), tick(40)])], [1])
+  // Nothing chosen: the two ends, then a middle label only where it clears both.
+  assert.deepEqual([...visibleTickLabels([tick(0), tick(20), tick(80)])].sort(), [0, 2])
+  assert.deepEqual([...visibleTickLabels([tick(0), tick(30 + TICK_LABEL_GAP), tick(200)])].sort(), [0, 1, 2])
+  // Every kept pair clears its labels plus the gap.
+  const many = Array.from({ length: 12 }, (_, i) => tick(i * 25, i === 7))
+  const kept = [...visibleTickLabels(many)]
+  assert.ok(kept.includes(7) && kept.includes(0) && kept.includes(11))
+  for (const a of kept) for (const b of kept) if (a !== b) assert.ok(Math.abs(many[a].x - many[b].x) >= 30 + TICK_LABEL_GAP)
+})
+
+test('a value line hides a dropped label visually only; its button keeps the full name', () => {
+  const src = read('components/model-lab/ValueTrack.tsx')
+  assert.match(src, /aria-label=\{format\(preset\)\}/)
+  assert.match(src, /shownTicks && !shownTicks\.has\(preset\) && 'invisible'/)
+  assert.match(src, /new ResizeObserver/)
+})
+
+test('the "click or drag" help is a description in settings, written once in the sentence editor', () => {
+  const track = read('components/model-lab/ValueTrack.tsx')
+  const editor = read('components/model-lab/ParamEditor.tsx')
+  const sentence = read('components/model-lab/SentenceBuilder.tsx')
+  assert.match(track, /className=\{help === 'visible' \? 'text-caption text-content-muted' : 'sr-only'\} data-track-help=\{help\}/)
+  assert.match(track, /aria-describedby=\{helpId\}/)
+  assert.match(editor, /help="described"/)
+  assert.doesNotMatch(sentence, /help="described"/)
 })

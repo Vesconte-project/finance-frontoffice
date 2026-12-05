@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 import {
   TRACK_MAX_VALUES,
@@ -11,6 +11,7 @@ import {
   stepTrackValue,
   trackPosition,
   trackValueAt,
+  visibleTickLabels,
   type TrackSpec,
 } from '@/lib/model-lab/value-track'
 
@@ -27,6 +28,12 @@ type ValueTrackProps = {
   /** Whether several points can be placed on the line. */
   multi: boolean
   unit: string
+  /**
+   * How the "click or drag" help shows: written under the line (`visible`, the sentence editor's
+   * single line), or only as the line's accessible description (`described`), where a step holds
+   * several lines and the same words under each would repeat (FV-35 prose budget).
+   */
+  help?: 'visible' | 'described'
 }
 
 function leftOf(spec: TrackSpec, value: number): string {
@@ -38,8 +45,36 @@ function leftOf(spec: TrackSpec, value: number): string {
  * drag a point to move it, use the arrow keys on a focused point, or type an exact
  * number. Every action has a keyboard route; the line is never the only way in.
  */
-export default function ValueTrack({ label, spec, values, onChange, format, tickLabel, multi, unit }: ValueTrackProps) {
+export default function ValueTrack({ label, spec, values, onChange, format, tickLabel, multi, unit, help = 'visible' }: ValueTrackProps) {
   const railRef = useRef<HTMLDivElement>(null)
+  const labelRefs = useRef(new Map<number, HTMLSpanElement>())
+  const [railWidth, setRailWidth] = useState<number | null>(null)
+  // Preset labels that fit; null until the line is measured, when every label is drawn.
+  const [shownTicks, setShownTicks] = useState<ReadonlySet<number> | null>(null)
+
+  useEffect(() => {
+    const rail = railRef.current
+    if (!rail || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(([entry]) => setRailWidth(Math.round(entry.contentRect.width)))
+    observer.observe(rail)
+    return () => observer.disconnect()
+  }, [])
+
+  // Thin the labels under a narrow line so they never run together; the chosen values and the ends stay.
+  const presetKey = spec.presets.join(',')
+  const valueKey = values.join(',')
+  useLayoutEffect(() => {
+    if (railWidth === null) return
+    const span = railWidth - RAIL_PAD * 2
+    const ticks = spec.presets.map((preset) => ({
+      x: RAIL_PAD + span * trackPosition(spec, preset),
+      width: labelRefs.current.get(preset)?.offsetWidth ?? 0,
+      chosen: values.includes(preset),
+    }))
+    const shown = visibleTickLabels(ticks)
+    setShownTicks(new Set(spec.presets.filter((_, i) => shown.has(i))))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the presets and values themselves
+  }, [railWidth, presetKey, valueKey])
   const dragging = useRef<number | null>(null)
   const [typed, setTyped] = useState('')
   const inputId = useId()
@@ -157,7 +192,15 @@ export default function ValueTrack({ label, spec, values, onChange, format, tick
               className="absolute top-[38px] flex h-11 w-7 -translate-x-1/2 cursor-pointer items-start justify-center focus-visible:outline-2 focus-visible:outline-[var(--accent)] [@media(pointer:coarse)]:w-11"
               style={{ left: leftOf(spec, preset) }}
             >
-              <span aria-hidden="true" className={cn('text-caption', active ? 'font-medium text-content-primary' : 'text-content-muted')}>
+              <span
+                aria-hidden="true"
+                ref={(node) => {
+                  if (node) labelRefs.current.set(preset, node)
+                  else labelRefs.current.delete(preset)
+                }}
+                className={cn('whitespace-nowrap text-caption', active ? 'font-medium text-content-primary' : 'text-content-muted', shownTicks && !shownTicks.has(preset) && 'invisible')}
+                data-tick-label={shownTicks && !shownTicks.has(preset) ? 'hidden' : 'shown'}
+              >
                 {(tickLabel ?? format)(preset)}
               </span>
             </button>
@@ -236,10 +279,11 @@ export default function ValueTrack({ label, spec, values, onChange, format, tick
           </button>
         </form>
       </div>
-      <p id={helpId} className="text-caption text-content-muted">
+      <p id={helpId} className={help === 'visible' ? 'text-caption text-content-muted' : 'sr-only'} data-track-help={help}>
         {multi ? 'Click to add, drag to move. Arrows move a point; Delete removes it.' : 'Click or drag. Arrows move the point.'}
-        {full ? ` Up to ${TRACK_MAX_VALUES} values.` : ''}
+        {full && help === 'visible' ? ` Up to ${TRACK_MAX_VALUES} values.` : ''}
       </p>
+      {full && help === 'described' ? <p className="text-caption text-content-muted">Up to {TRACK_MAX_VALUES} values.</p> : null}
     </div>
   )
 }
