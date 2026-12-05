@@ -136,7 +136,7 @@ test.describe('the home', () => {
     const recent = page.getByRole('region', { name: 'Recent runs' })
     // The tag's word and its reason share one element (the reason is for screen readers).
     await expect(recent).toHaveAttribute('data-recent-runs', 'not-open')
-    await expect(recent.getByText(/^Not yet\b/)).toBeVisible()
+    await expect(recent.getByText(/^Not yet\b/).first()).toBeVisible()
     await expect(page.getByRole('region', { name: 'Theses', exact: true })).toBeVisible()
     await preview(page, 'runIndex=fail')
     await page.reload()
@@ -182,7 +182,7 @@ test.describe('the home', () => {
     const jobs = page.getByRole('region', { name: 'Start by job' })
     await expect(jobs.locator('[data-job="beat"]')).toContainText('Available')
     // A job the platform serves as not built yet carries its tag (its reason is for screen readers).
-    await expect(jobs.locator('[data-job="size"]').getByText(/^Not yet\b/)).toBeVisible()
+    await expect(jobs.locator('[data-job="size"]').getByText(/^Not yet\b/).first()).toBeVisible()
     await expect(page.getByRole('link', { name: 'Compare' })).toHaveCount(0)
   })
 
