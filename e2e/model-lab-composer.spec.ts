@@ -782,6 +782,16 @@ for (const [name, state, hyper] of [
       await expect(page.locator('[data-model-as-run="none"]')).toContainText('no preset')
     }
     await expect(page.locator('[data-again-held]')).toHaveCount(0)
+    // Tabbing through the setting boxes is not an edit: nothing is re-sent with settings the run never had.
+    const boxes = page.locator('[data-composer-step="model"] input[data-hyper-value]')
+    const count = await boxes.count()
+    for (let i = 0; i < count; i++) {
+      await boxes.nth(i).focus()
+      await boxes.nth(i).blur()
+    }
+    await page.getByRole('button', { name: /Run test/ }).first().focus()
+    await expect(page.locator('[data-again-held]')).toHaveCount(0)
+    for (const body of bodies) expect({ ...body, rigor: served.rigor }).toEqual(served)
   })
 }
 

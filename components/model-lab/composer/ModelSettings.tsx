@@ -14,6 +14,7 @@ import {
   settingApplies,
   settingKey,
   settingTrackSpec,
+  typedSettingValues,
   valuesInForce,
   type HyperState,
   type Setting,
@@ -181,10 +182,10 @@ function HyperRow({ catalogue, model, setting, values, several, off, readOnly, o
     )
   }
   const track = settingTrackSpec(catalogue, model, setting)
-  return <NumberRow name={name} setting={setting} track={track} values={values.map(Number)} several={several} readOnly={readOnly} onChange={onChange} />
+  return <NumberRow name={name} setting={setting} track={track} values={values.map(Number)} several={several} maxValues={catalogue.maxValues} readOnly={readOnly} onChange={onChange} />
 }
 
-function NumberRow({ name, setting, track, values, several, readOnly, onChange }: { name: React.ReactNode; setting: Setting; track: ReturnType<typeof settingTrackSpec>; values: readonly number[]; several: boolean; readOnly: boolean; onChange: (next: ParamValue[]) => void }) {
+function NumberRow({ name, setting, track, values, several, maxValues, readOnly, onChange }: { name: React.ReactNode; setting: Setting; track: ReturnType<typeof settingTrackSpec>; values: readonly number[]; several: boolean; maxValues: number; readOnly: boolean; onChange: (next: ParamValue[]) => void }) {
   const [draft, setDraft] = useState<string | null>(null)
   const log = track.scale === 'log' && track.min > 0
   const toPos = (v: number) => {
@@ -201,15 +202,15 @@ function NumberRow({ name, setting, track, values, several, readOnly, onChange }
   const libraryDefault = Number(setting.default)
   const shown = draft ?? values.join(', ')
 
+  // Only a real edit commits: tabbing through a box (or a read-only one) must not mark the settings as changed,
+  // or Test again would send a `hyper` block the run never had.
   function commit(text: string) {
+    const edited = draft !== null
     setDraft(null)
-    const parsed = text.split(',').map((t) => Number(t.trim())).filter(inRange)
-    if (parsed.length === 0) return
-    const unique = [...new Set(parsed)]
-    onChange(several ? unique : unique.slice(0, 1))
-  }
-  function inRange(n: number) {
-    return Number.isFinite(n) && n >= track.min && n <= track.max
+    if (readOnly || !edited) return
+    const next = typedSettingValues(text, setting, track, several ? maxValues : 1)
+    if (next === null || (next.length === values.length && next.every((v, i) => v === values[i]))) return
+    onChange(next)
   }
 
   return (
