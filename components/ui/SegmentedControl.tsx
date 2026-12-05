@@ -7,7 +7,11 @@ import styles from './SegmentedControl.module.css'
 
 type SegmentedControlProps<T extends string> = {
   options: readonly T[]
-  optionDetails?: Readonly<Partial<Record<T, { label: string; title?: string }>>>
+  /**
+   * Per-option label and tip. A `disabled` option stays in place, read and announced as
+   * unavailable, its `title` saying why; it can be neither chosen nor landed on.
+   */
+  optionDetails?: Readonly<Partial<Record<T, { label: string; title?: string; disabled?: boolean }>>>
   value: T
   onChange: (value: T) => void
   ariaLabel?: string
@@ -238,14 +242,20 @@ export default function SegmentedControl<T extends string>({
     lastFrameRef.current = null
   }, [])
 
+  const isDisabled = (index: number): boolean => {
+    const option = options[index]
+    return option !== undefined && optionDetails?.[option]?.disabled === true
+  }
+
   const nearestIndex = (clientX: number): number => {
     const root = rootRef.current
     const currentLayout = layoutRef.current
     if (!root || !currentLayout) return Math.max(0, activeIndex)
     const x = clientX - root.getBoundingClientRect().left - root.clientLeft
-    let best = 0
+    let best = Math.max(0, activeIndex)
     let bestDistance = Number.POSITIVE_INFINITY
     currentLayout.segments.forEach((segment, index) => {
+      if (isDisabled(index)) return
       const distance = Math.abs(segment.left + segment.width / 2 - x)
       if (distance < bestDistance) {
         best = index
@@ -291,7 +301,7 @@ export default function SegmentedControl<T extends string>({
   const commit = (index: number) => {
     const button = buttonRefs.current[index]
     if (!button) return
-    if (options[index] === value) {
+    if (options[index] === value || isDisabled(index)) {
       settleOn(index)
       return
     }
@@ -350,11 +360,19 @@ export default function SegmentedControl<T extends string>({
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (options.length === 0) return
     const current = Math.max(0, activeIndex)
+    // Steps over disabled options; with none enabled in that direction it stays put.
+    const step = (from: number, by: number): number => {
+      for (let i = 1; i <= options.length; i += 1) {
+        const index = (from + by * i + options.length * i) % options.length
+        if (!isDisabled(index)) return index
+      }
+      return current
+    }
     let next: number | null = null
-    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (current + 1) % options.length
-    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (current - 1 + options.length) % options.length
-    else if (event.key === 'Home') next = 0
-    else if (event.key === 'End') next = options.length - 1
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = step(current, 1)
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = step(current, -1)
+    else if (event.key === 'Home') next = step(-1, 1)
+    else if (event.key === 'End') next = step(options.length, -1)
     if (next === null) return
     event.preventDefault()
     const button = buttonRefs.current[next]
@@ -415,6 +433,7 @@ export default function SegmentedControl<T extends string>({
       ) : null}
       {options.map((option, index) => {
         const active = index === activeIndex
+        const disabled = isDisabled(index)
         return (
           <button
             key={option}
@@ -422,13 +441,17 @@ export default function SegmentedControl<T extends string>({
             type="button"
             role="radio"
             aria-checked={active}
+            aria-disabled={disabled || undefined}
+            data-disabled={disabled ? 'true' : undefined}
             title={optionDetails?.[option]?.title}
             tabIndex={active || (activeIndex < 0 && index === 0) ? 0 : -1}
             data-active={active ? 'true' : 'false'}
             data-analytics-id={analyticsId ? `${analyticsId}:${option}` : undefined}
             data-analytics-control={analyticsId}
             data-analytics-value={option}
-            onClick={() => onChange(option)}
+            onClick={() => {
+              if (!disabled) onChange(option)
+            }}
             className={styles.option}
           >
             {optionDetails?.[option]?.label ?? option}
