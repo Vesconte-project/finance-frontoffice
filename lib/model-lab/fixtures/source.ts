@@ -55,7 +55,7 @@ import { withEnvelope } from './envelope'
 import { checkFamiliesOf, stressOf, type ChecksFixture } from './checks'
 import { comparisonOf, type FixtureSide } from './compare'
 import { lineageOf, pipelineOf } from './admin'
-import { CONSENT, candidateOf, cardOf, fixtureSpec, othersCandidates, othersShared, ownModels, ownModelFacts } from './models'
+import { CONSENT, candidateOf, cardOf, fixtureSpec, othersCandidates, othersShared, ownModels, ownModelFacts, type Lineup } from './models'
 import type { CandidateList, CandidateReview, ConsentText, ModelCard, ModelSummary, ProposeBody, ProposeOutcome, SharedThesis, WithdrawOutcome } from '../models'
 import { BOARD_THESIS_SPECS, MANY_THESIS_SPECS, MODELS_BOARD_SPECS, THESIS_SPECS, evidenceOf, specId, summaryOf, testId, type ThesisSpec } from './theses'
 import { fixtureId, hash, rng } from './random'
@@ -137,7 +137,7 @@ export type FixtureState = Readonly<{
   /** Models unit: models served, or refused as main refuses them below the internal plan (403 `internal_plan_required`). */
   models: 'served' | 'locked'
   /** Models unit: the viewer's three models (`standard`), or also the Models board's beat and gain-before-loss models, each on its own run (`board`). */
-  lineup: 'standard' | 'board'
+  lineup: Lineup
   /**
    * Models unit: the parts no route serves (daily calls, live slots, test-call shares, ratings
    * beside models) drawn from made-up facts (`drawn`), or as production reads them (`off`: the
@@ -177,7 +177,7 @@ const CHOICES = {
   // Models unit.
   join: ['on', 'off', 'absent', 'fail'],
   models: ['served', 'locked'],
-  lineup: ['standard', 'board'],
+  lineup: ['standard', 'board', 'many'],
   daily: ['drawn', 'off'],
 } as const
 
@@ -604,7 +604,7 @@ export class FixtureSource implements ModelLabSource {
     // The scale account lists the theses its run index holds, so Runs reads their names, families and stocks.
     if (this.state.scale === 'heavy') return parseTheses({ theses: this.heavyTheses().map(onTheWire) })
     // The Models board's two own-run models (`lineup=board`, models unit) list their theses too.
-    const specs = this.state.lineup === 'board' ? [...this.accountSpecs(), ...MODELS_BOARD_SPECS] : this.accountSpecs()
+    const specs = this.state.lineup !== 'standard' ? [...this.accountSpecs(), ...MODELS_BOARD_SPECS] : this.accountSpecs()
     const lines = specs.map((s) => this.withLatestRun(withLineDefaults(withJob(summaryOf(s, this.sharedAt(specId(s.key))), s))))
     // As the platform sends them (snake_case, percent), through the reader the backend source uses.
     return parseTheses({ theses: lines.map(onTheWire) })
@@ -1187,7 +1187,7 @@ export class FixtureSource implements ModelLabSource {
   /** The viewer's models with the facts BE-42 reads: the horizon from each kept run's own values, as the thesis line reads it. */
   private ownFacts() {
     if (this.state.account === 'empty') return []
-    return ownModelFacts(this.state.lineup === 'board', (test, variant) => {
+    return ownModelFacts(this.state.lineup, (test, variant) => {
       const horizon = this.world.results.get(test)?.variants.find((v) => v.id === variant)?.values.horizon
       return typeof horizon === 'number' ? horizon : null
     })
@@ -1238,7 +1238,7 @@ export class FixtureSource implements ModelLabSource {
   async listModels(): Promise<readonly ModelSummary[]> {
     this.modelsGate()
     if (this.state.account === 'empty') return []
-    return ownModels(this.state.lineup === 'board')
+    return ownModels(this.state.lineup)
   }
 
   private proposalOf(modelId: string) {

@@ -25,6 +25,14 @@ import { formatFullDay } from '@/lib/format-date'
 const PARTS = ['models', 'plan', 'ratings'] as const
 const PART_NAME = { models: 'Models', plan: 'Slots', ratings: 'Our ratings' } as const
 
+/**
+ * Rows each job shows before "Show all N" (FV-35: a phone page within 1700 px, a wider page
+ * within 1800): one below the lg width, where a row stacks into several lines, and two from lg
+ * up. A search, or `?all=<job>`, shows them all.
+ */
+const NARROW_ROWS = 1
+const WIDE_ROWS = 2
+
 export const metadata = { title: 'Models' }
 export const dynamic = 'force-dynamic'
 
@@ -35,7 +43,7 @@ export const dynamic = 'force-dynamic'
  * (BE-42) and the ratings. Main serves models on the internal plan only
  * (`model_lab_plan_gate.py` `models`): a 403 draws the locked page.
  */
-export default async function ModelsPage({ searchParams }: { searchParams: Promise<{ job?: string | string[]; q?: string | string[]; part?: string | string[] }> }) {
+export default async function ModelsPage({ searchParams }: { searchParams: Promise<{ job?: string | string[]; q?: string | string[]; part?: string | string[]; all?: string | string[] }> }) {
   const { source, viewer } = await labContext()
   const params = await searchParams
   const requested = params.job
@@ -86,6 +94,14 @@ export default async function ModelsPage({ searchParams }: { searchParams: Promi
     const held = screenHues(shown.flatMap((s) => s.rows.map((r) => r.family)))
     const firstBeat = shown.find((s) => s.group.job === 'beat')?.rows.find((r) => r.model.standing)?.model.id ?? null
     const statements = new Map(models.data.map((m) => [m.id, m.statement]))
+    // The address with one job's rows all shown (`all`), or capped again (null); the other choices kept.
+    const allHref = (key: string | null) => {
+      const next = new URLSearchParams()
+      for (const [k, v] of Object.entries(params)) if (typeof v === 'string' && k !== 'all') next.set(k, v)
+      if (key) next.set('all', key)
+      const q = next.toString()
+      return `${labHref.models()}${q ? `?${q}` : ''}`
+    }
     body = (
       <div className="space-y-6 md:space-y-9">
         <PhoneParts parts={PARTS} labels={PART_NAME} value={part} ariaLabel="Part of the page" />
@@ -101,6 +117,8 @@ export default async function ModelsPage({ searchParams }: { searchParams: Promi
           const beat = g.job === 'beat'
           const panel = panelGroup(joined, g.job)
           const member = panel?.modelIds[0] ?? rows.find((r) => r.model.standing)?.model.id ?? rows[0]?.model.id ?? null
+          const expanded = query !== '' || params.all === g.key
+          const listed = expanded ? rows : rows.slice(0, WIDE_ROWS)
           return (
             <section key={g.key} aria-labelledby={`job-${g.key}`} className={cn('space-y-3', onPhone(part === 'models'))} data-job-group={g.key}>
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -116,10 +134,20 @@ export default async function ModelsPage({ searchParams }: { searchParams: Promi
               {g.job === null ? <p className="text-caption text-content-muted">These models have no recorded job, so no measure is shown.</p> : null}
               <GroupHead measure={beat ? `Points ahead of ${rows[0]?.result?.benchmark ?? 'the benchmark'}, after costs` : 'Return after costs'} today={daily.today !== null} />
               {rows.length ? (
-                <ul>{rows.map((r) => <ModelRow key={r.model.id} row={r} held={held} beat={beat} calls={daily.today?.[r.model.id] ?? null} outcomes={daily.outcomes?.[r.model.id] ?? null} />)}</ul>
+                <ul>{listed.map((r, i) => <ModelRow key={r.model.id} row={r} held={held} beat={beat} calls={daily.today?.[r.model.id] ?? null} outcomes={daily.outcomes?.[r.model.id] ?? null} className={!expanded && i >= NARROW_ROWS ? 'max-lg:hidden!' : undefined} />)}</ul>
               ) : (
                 <p className="py-4 text-caption text-content-muted">No model here matches the search.</p>
               )}
+              {!expanded && rows.length > NARROW_ROWS ? (
+                <Link href={allHref(g.key)} scroll={false} className={cn('inline-flex min-h-10 items-center text-caption text-content-primary underline underline-offset-2', rows.length <= WIDE_ROWS && 'lg:hidden')} data-show-all={g.key}>
+                  Show all {rows.length}
+                </Link>
+              ) : null}
+              {params.all === g.key && query === '' && rows.length > NARROW_ROWS ? (
+                <Link href={allHref(null)} scroll={false} className="inline-flex min-h-10 items-center text-caption text-content-primary underline underline-offset-2" data-show-fewer={g.key}>
+                  Show fewer
+                </Link>
+              ) : null}
               {g.job ? <PanelRow group={panel} served={joined?.state === 'available'} member={member} /> : null}
             </section>
           )

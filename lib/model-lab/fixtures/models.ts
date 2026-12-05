@@ -58,14 +58,23 @@ const OTHERS: readonly Spec[] = [
 ]
 const SHARED_ONLY = { thesis: fixtureId('shared:margin-rebound-v2'), statement: 'Cheap stocks with improving margins catch up with their sector within a quarter' }
 
+/**
+ * A long job for the per-job cap (`lineup=many`): five more kept variants of the winners set, so
+ * "Beat a benchmark" holds seven models. Synthetic.
+ */
+const MANY_OWN: readonly Spec[] = ['v001', 'v003', 'v004', 'v005', 'v006'].map((variant, i) => ({ ...OWN[0], key: `winners-set-${variant}`, variant, keptDaysAgo: 5 + i }))
+
+/** Which of the viewer's models the fixtures list: `standard`, the Models board's (`board`), or the board's plus a long job (`many`). */
+export type Lineup = 'standard' | 'board' | 'many'
+
 /** The Models board's lineup: its two jobs' own-run models beside one kept beat model whose result is not served. */
-const lineup = (board: boolean): readonly Spec[] => (board ? [OWN[0], ...BOARD_OWN] : OWN)
+const lineup = (which: Lineup): readonly Spec[] => (which === 'standard' ? OWN : which === 'board' ? [OWN[0], ...BOARD_OWN] : [OWN[0], ...BOARD_OWN, ...MANY_OWN])
 
 const modelIdOf = (s: Spec) => `${s.test}-${s.variant}`
-export const fixtureModelId = (key: string): string => modelIdOf([...OWN, ...BOARD_OWN, ...OTHERS].find((s) => s.key === key)!)
+export const fixtureModelId = (key: string): string => modelIdOf([...OWN, ...BOARD_OWN, ...MANY_OWN, ...OTHERS].find((s) => s.key === key)!)
 
 function specOf(modelId: string): Spec | null {
-  return [...OWN, ...BOARD_OWN, ...OTHERS].find((s) => modelIdOf(s) === modelId) ?? null
+  return [...OWN, ...BOARD_OWN, ...MANY_OWN, ...OTHERS].find((s) => modelIdOf(s) === modelId) ?? null
 }
 
 function summaryOf(s: Spec): ModelSummary {
@@ -76,9 +85,9 @@ function summaryOf(s: Spec): ModelSummary {
   }
 }
 
-/** The viewer's own models; with `board`, the Models board's lineup instead (`lineup=board`). */
-export function ownModels(board = false): readonly ModelSummary[] {
-  return lineup(board).map(summaryOf).sort((a, b) => b.kept.keptAt.localeCompare(a.kept.keptAt))
+/** The viewer's own models, by lineup (`lineup=standard|board|many`). */
+export function ownModels(which: Lineup = 'standard'): readonly ModelSummary[] {
+  return lineup(which).map(summaryOf).sort((a, b) => b.kept.keptAt.localeCompare(a.kept.keptAt))
 }
 
 const line = <T,>(value: T | null, source: string, reason: LineReason = 'not_recorded'): CardLine<T> =>
@@ -197,11 +206,11 @@ export function othersShared(): SharedThesis[] {
  * kept run's own (the same choice the thesis line reads), else the sentence's first one.
  */
 export function ownModelFacts(
-  board = false,
+  which: Lineup = 'standard',
   /** The kept run's own horizon, as BE-42 reads it from the run's draft; the sentence's first one when not given. */
   horizonOf?: (testId: string, variantId: string) => number | null,
 ): readonly Readonly<{ summary: ModelSummary; assets: readonly string[]; horizonDays: number | null }>[] {
-  return lineup(board).map((s) => {
+  return lineup(which).map((s) => {
     const thesis = [...THESIS_SPECS, ...MODELS_BOARD_SPECS].find((t) => specId(t.key) === s.thesis)
     const horizonDays = horizonOf ? horizonOf(s.test, s.variant) : thesis?.sentence.horizons[0] ?? null
     return { summary: summaryOf(s), assets: s.assets, horizonDays }

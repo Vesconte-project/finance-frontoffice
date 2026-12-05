@@ -32,7 +32,7 @@ const EYEBROW = 'font-mono text-[12px] uppercase tracking-[0.12em] text-content-
 /** Two cards over the list: the live slots and the three ways a model runs. */
 export function ModelsOverview({ slots, statements, className }: { slots: LiveSlots | null; statements: ReadonlyMap<string, string>; className?: string }) {
   return (
-    <div className={cn('grid gap-5 lg:grid-cols-2', className)} data-models-overview="">
+    <div className={cn('grid items-start gap-5 md:grid-cols-2', className)} data-models-overview="">
       {slots ? (
         <SlotsCard slots={slots} statements={statements} />
       ) : (
@@ -42,7 +42,7 @@ export function ModelsOverview({ slots, statements, className }: { slots: LiveSl
       )}
       <section aria-labelledby="how-a-model-runs" className="rounded-md border border-[var(--line)] bg-[var(--surface)] px-5 py-4" {...boardElement('models.how-runs')}>
         <h2 id="how-a-model-runs" className="text-card-title text-content-primary">How a model runs</h2>
-        <ol className="mt-3 grid gap-3 sm:grid-cols-3 sm:gap-0">
+        <ol className="mt-3 grid gap-3 max-md:sm:grid-cols-3 max-md:sm:gap-0 lg:grid-cols-3 lg:gap-0">
           <RunWay mark="ring" name="Kept" what="Saved, no daily calls" tag={<AvailTag tag="Available" />} />
           <RunWay mark="half" name="Paper" what="Daily calls, tracked" tag={<BeingBuiltBadge />} />
           <RunWay mark="dot" name="Live" what="Daily calls and alerts" tag={<BeingBuiltBadge />} />
@@ -85,7 +85,7 @@ function SlotsCard({ slots, statements }: { slots: LiveSlots; statements: Readon
 function RunWay({ mark, name, what, tag }: { mark: 'ring' | 'half' | 'dot'; name: string; what: string; tag: React.ReactNode }) {
   const shape = mark === 'ring' ? 'border border-content-primary' : mark === 'half' ? 'border border-content-primary bg-[linear-gradient(90deg,var(--text)_50%,transparent_50%)]' : 'bg-content-primary'
   return (
-    <li className="min-w-0 sm:border-l sm:border-[var(--line)] sm:px-4 sm:first:border-l-0 sm:first:pl-0">
+    <li className="min-w-0 max-md:sm:border-l max-md:sm:border-[var(--line)] max-md:sm:px-4 max-md:sm:first:border-l-0 max-md:sm:first:pl-0 lg:border-l lg:border-[var(--line)] lg:px-4 lg:first:border-l-0 lg:first:pl-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="inline-flex items-center gap-2 text-[14px] font-medium text-content-primary">
           <span aria-hidden="true" className={cn('inline-block h-[10px] w-[10px] rounded-full', shape)} />
@@ -111,7 +111,7 @@ export function GroupHead({ measure, today }: { measure: string; today: boolean 
 }
 
 /** One kept model: what it is, its result from its own run, today's calls and its status. */
-export function ModelRow({ row, held, beat, calls, outcomes }: {
+export function ModelRow({ row, held, beat, calls, outcomes, className }: {
   row: ModelRowView
   held: ReadonlySet<FamilyHue>
   beat: boolean
@@ -119,11 +119,12 @@ export function ModelRow({ row, held, beat, calls, outcomes }: {
   calls: readonly DailyCall[] | null
   /** A gain-before-loss model's outcomes, when served. */
   outcomes: BarrierOutcomes | null
+  className?: string
 }) {
   const { model } = row
   const stocks = row.assets ? stocksLabel(row.assets) : null
   return (
-    <li className={cn('grid gap-3 border-b border-[var(--line)] py-4 max-md:grid-cols-2 max-md:gap-x-4 md:items-center md:py-5', MODEL_GRID)} data-model-row={model.id}>
+    <li className={cn('grid gap-3 border-b border-[var(--line)] py-4 max-md:grid-cols-2 max-md:gap-x-4 md:items-center md:py-5', MODEL_GRID, className)} data-model-row={model.id}>
       <div className="min-w-0 space-y-1.5 max-md:col-span-2">
         <Link href={labHref.model(model.id)} className="block text-[15px] font-medium text-content-primary underline-offset-2 hover:underline" title={model.statement}>
           <FamilyMark family={row.family} held={held}>
@@ -271,7 +272,7 @@ export function PanelRow({ group, served, member }: { group: JoinGroup | null; s
       ) : served ? (
         <span className="text-caption text-content-muted max-md:order-last max-md:basis-full">No two models share job, stocks and horizon.</span>
       ) : (
-        <span className="max-md:order-last max-md:basis-full"><BeingBuiltCell subject="Who can join" width={320} height={24} /></span>
+        <span className="max-w-full max-md:order-last max-md:basis-full"><BeingBuiltCell subject="Who can join" width={320} height={24} className="max-w-full" /></span>
       )}
       <span className="ml-auto flex items-center gap-2">
         {href ? <Link href={href} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'h-8')}>Build panel</Link> : null}

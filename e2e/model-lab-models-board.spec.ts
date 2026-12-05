@@ -71,8 +71,34 @@ async function expectNoOverflow(page: Page) {
   expect(out).toEqual({ clipped: [], scroll: 0 })
 }
 
+/** Where the page frame ends, from the top of the document: its y plus its height (FV-35 counts the whole page, folds included). */
 async function pageHeight(page: Page) {
-  return page.evaluate(() => document.querySelector('[data-page-frame]')?.getBoundingClientRect().bottom ?? 0)
+  return page.evaluate(() => {
+    const box = document.querySelector('[data-page-frame]')?.getBoundingClientRect()
+    return box ? box.y + window.scrollY + box.height : Number.POSITIVE_INFINITY
+  })
+}
+
+/** FV-35: 1800 px from the md width up, 1700 px on a phone. */
+const LIMIT = (width: number) => (width < 768 ? 1700 : 1800)
+
+/** No two visible header cells of a table draw over each other, and each cell's content stays inside it. */
+async function expectHeadersApart(page: Page, table: string) {
+  const out = await page.evaluate((selector) => {
+    const cells = [...document.querySelectorAll(`${selector} thead th`)].filter((n) => (n as HTMLElement).checkVisibility())
+    const boxes = cells.map((c) => c.getBoundingClientRect())
+    const overlaps: string[] = []
+    for (let i = 0; i < cells.length; i++) {
+      for (const child of cells[i].querySelectorAll('*')) {
+        const b = child.getBoundingClientRect()
+        if (b.width > 0 && (b.right > boxes[i].right + 1 || b.left < boxes[i].left - 1)) overlaps.push(`${cells[i].textContent?.trim().slice(0, 20)}: content ${Math.round(b.left)}..${Math.round(b.right)} outside ${Math.round(boxes[i].left)}..${Math.round(boxes[i].right)}`)
+      }
+      for (let j = i + 1; j < cells.length; j++) if (boxes[i].right > boxes[j].left + 1 && boxes[j].right > boxes[i].left + 1) overlaps.push(`${i} and ${j} intersect`)
+    }
+    return { count: cells.length, overlaps }
+  }, table)
+  expect(out.count).toBeGreaterThan(1)
+  expect(out.overlaps).toEqual([])
 }
 
 // The fixtures draw the full design from made-up facts (`daily=drawn`, `join=on`); production
@@ -92,20 +118,22 @@ for (const facts of ['drawn', 'production'] as const) {
           if (viewport !== 'phone') expect(audit.states['models.live-slots']).toBe(served)
           expect(audit.states['models.today']).toBe(served)
           expect(audit.states['models.outcomes']).toBe(served)
-          expect(audit.states['models.result']).toBe('mixed')
+          // Below lg one row per job shows (then "Show all"), so the not-served result is folded away there.
+          if (viewport === 'desktop') expect(audit.states['models.result']).toBe('mixed')
         }
         if (board === 'panel-build') expect(audit.states['panel-build.who-can-join']).toBe(served)
         if (board === 'panel-today') {
           expect(audit.states['panel-today.today-preview']).toBe(facts === 'drawn' ? 'content' : 'being-built')
           if (viewport !== 'phone') expect(audit.states['panel-today.past-days']).toBe(served)
         }
-        // One screen plus at most one fold (FV-35): 1800 px on a desktop, 1700 px on a phone.
-        if (viewport === 'desktop') expect(await pageHeight(page)).toBeLessThanOrEqual(1800)
+        // One screen plus at most one fold (FV-35): 1800 px at 1440, 1700 px on a phone; Models also at 820.
+        if (viewport !== 'tablet' || board === 'models') expect(await pageHeight(page)).toBeLessThanOrEqual(LIMIT(BOARD_VIEWPORTS[viewport]))
+        if (board === 'panel-today' && facts === 'drawn') await expectHeadersApart(page, '[data-board-element="panel-today.today-preview"]')
         if (viewport === 'phone') {
-          expect(await pageHeight(page)).toBeLessThanOrEqual(1700)
           await expectNoOverflow(page)
           for (const [part, ids] of PHONE_PARTS[board] ?? []) {
             await page.goto(`${url}${url.includes('?') ? '&' : '?'}part=${part}`)
+            await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible()
             for (const id of ids) {
               const el = page.locator(`[data-board-element="${id}"]`).filter({ visible: true }).first()
               await expect(el, `${id} on ?part=${part}`).toBeVisible()
@@ -128,9 +156,38 @@ for (const [board, url, title] of PAGES) {
     await page.goto(url)
     await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible()
     await expectNoOverflow(page)
+    expect(await pageHeight(page)).toBeLessThanOrEqual(1700)
+    if (board === 'panel-today') await expectHeadersApart(page, '[data-board-element="panel-today.today-preview"]')
     for (const [part] of PHONE_PARTS[board] ?? []) {
       await page.goto(`${url}${url.includes('?') ? '&' : '?'}part=${part}`)
+      await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible()
       await expectNoOverflow(page)
+      expect(await pageHeight(page), `?part=${part} height`).toBeLessThanOrEqual(1700)
     }
   })
+}
+
+// A long job (`lineup=many`: seven beat models) stays within the length at every width: one row
+// per job below the lg width, two from lg up, then "Show all N".
+for (const width of [320, 390, 820, 1440]) {
+  for (const facts of ['drawn', 'production'] as const) {
+    test(`models with seven models in one job at ${width} px, facts ${facts}, caps the rows and stays within ${LIMIT(width)} px`, async ({ page }) => {
+      const state = facts === 'drawn' ? 'lineup=many;plan=internal' : 'lineup=many;daily=off;join=off'
+      await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(state), url: BASE }])
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/lab/models')
+      const beat = page.locator('[data-job-group="beat"]')
+      await expect(beat).toContainText('7 kept')
+      await expect(beat.locator('[data-model-row]').filter({ visible: true })).toHaveCount(width < 1024 ? 1 : 2)
+      await expect(beat.locator('[data-show-all]')).toHaveText('Show all 7')
+      expect(await pageHeight(page)).toBeLessThanOrEqual(LIMIT(width))
+      if (width < 768) await expectNoOverflow(page)
+      await beat.locator('[data-show-all]').click()
+      await expect(page).toHaveURL(/all=beat/)
+      await expect(page.locator('[data-job-group="beat"] [data-model-row]').filter({ visible: true })).toHaveCount(7)
+      await page.locator('[data-job-group="beat"] [data-show-fewer]').click()
+      await expect(page).not.toHaveURL(/all=beat/)
+      await expect(page.locator('[data-job-group="beat"] [data-model-row]').filter({ visible: true })).toHaveCount(width < 1024 ? 1 : 2)
+    })
+  }
 }
