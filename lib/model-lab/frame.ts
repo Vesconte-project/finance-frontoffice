@@ -102,7 +102,7 @@ export const PAGE_MAX_HEIGHT = { desktop: 1800, phone: 1700 } as const
  * its chart, or the height of a plain slot. Labels are the block's own fixed words (the board's
  * row names), never data; a block whose rows change with the job keeps a plain slot instead.
  */
-export type LockedStructure = Readonly<{ rows: readonly string[] }> | Readonly<{ chartHeight: number }> | Readonly<{ slotHeight: number }>
+export type LockedStructure = Readonly<{ rows: readonly string[] }> | Readonly<{ columns: readonly string[] }> | Readonly<{ chartHeight: number }> | Readonly<{ slotHeight: number }>
 
 /**
  * Each locked block's shape on the boards. The luck block's rows are fixed (finance-backend

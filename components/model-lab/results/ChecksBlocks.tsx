@@ -1,7 +1,11 @@
-import BeingBuilt, { BeingBuiltCell } from '@/components/ui/BeingBuilt'
+import BeingBuilt, { BeingBuiltBadge, BeingBuiltCell } from '@/components/ui/BeingBuilt'
 import MissingValue from '@/components/ui/MissingValue'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { checkAnchor } from '@/lib/model-lab/checks'
+import type { GuardCheck, HoldOut } from '@/lib/model-lab/contract'
+import { GUARD_STATE_WORD, GUARD_WORDS, guardAnchor } from '@/lib/model-lab/guards'
+import { StateMark } from '@/components/model-lab/run/Checks'
+import { holdOutPhase } from '@/lib/model-lab/holdout'
 import { pointsText, signTone, symmetricScale, type CheckLine, type StressBar } from '@/lib/model-lab/results-view'
 import { cn } from '@/lib/utils'
 import { GlyphMark, SignedBar, toneClass } from './marks'
@@ -32,12 +36,12 @@ export function CheckList({ lines, label }: { lines: readonly CheckLine[]; label
 }
 
 /** The base-rate line under "Does it hold up?": not served yet, so "Being built" in its place. */
-export function BaseRateLine({ benchmark }: { benchmark: string }) {
+export function BaseRateLine({ benchmark, horizon }: { benchmark: string; horizon: string | null }) {
   return (
     <div className="mt-3 flex items-start justify-between gap-3 border-t border-dashed border-[var(--line)] pt-3 text-body-sm" {...boardElement('checks.base-rate')}>
       <span className="min-w-0">
         <span className="block text-content-primary">Base rate</span>
-        <span className="block text-caption text-content-secondary">{`How often ${benchmark} was beaten by chance`}</span>
+        <span className="block text-caption text-content-secondary">{`Beat ${benchmark}${horizon ? ` over ${horizon}` : ''}, all test days`}</span>
       </span>
       <BeingBuiltCell subject="Base rate" width={96} height={22} />
     </div>
@@ -66,5 +70,48 @@ export function StressView({ bars, benchmark }: { bars: readonly StressBar[] | n
         ))}
       </ul>
     </section>
+  )
+}
+
+/**
+ * The board's hold-out: the tested and sealed stretches on one line, whether this run used it,
+ * and "Test with hold-out". Where the platform serves a sealed or opened hold-out, its own bar,
+ * log and opening stand in the line's place (`served`); otherwise the line is "Being built" at
+ * its size. Starting a run with a hold-out is not served yet, so its button is "Being built".
+ */
+export function HoldOutBoard({ holdOut, served }: { holdOut: HoldOut; served: React.ReactNode | null }) {
+  const phase = holdOutPhase(holdOut)
+  const drawn = served !== null && (phase === 'sealed' || phase === 'opened')
+  return (
+    <div className="space-y-4" data-holdout-board={drawn ? 'served' : 'being-built'}>
+      {drawn ? served : <BeingBuiltCell subject="Tested and sealed stretches" height={40} element="checks.holdout-timeline" className="w-full" />}
+      {!holdOut.applied ? <p className="text-body-sm text-content-secondary" data-holdout-unused="">Not used in this run</p> : null}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="inline-flex h-10 w-[156px] items-center justify-center rounded-md border border-dashed border-[var(--line)] text-label-sm text-content-secondary" data-being-built="checks.test-holdout" {...boardElement('checks.test-holdout')}>
+          Test with hold-out
+        </span>
+        <BeingBuiltBadge />
+      </div>
+    </div>
+  )
+}
+
+/**
+ * The six guards that gate a keep, one short row each in two columns: the question and its
+ * state. Each row is the target of the thesis page's guard marks (`#check-<guard>`).
+ */
+export function GuardList({ guards }: { guards: readonly GuardCheck[] }) {
+  return (
+    <ul aria-label="Guards" className="grid gap-x-6 md:grid-cols-2" data-checks="">
+      {guards.map((g) => (
+        <li key={g.id} id={guardAnchor(g.id)} className="flex min-h-9 scroll-mt-24 items-center gap-3 border-t border-[var(--line)] py-1.5 text-body-sm" data-check-row={g.id} data-check-state={g.state}>
+          <span className="min-w-0 flex-1 text-content-primary">{GUARD_WORDS[g.id].question}</span>
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-caption text-content-secondary">
+            <StateMark state={g.state} />
+            {GUARD_STATE_WORD[g.state]}
+          </span>
+        </li>
+      ))}
+    </ul>
   )
 }

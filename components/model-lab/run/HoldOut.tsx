@@ -5,6 +5,7 @@ import { holdOutNone, holdOutPhase, openings, periodBar, secondJudgment, sealedM
 import { formatDayRange, formatFullDay, formatFullMoment } from '@/lib/format-date'
 import { StateMark } from './Checks'
 import OpenHoldOut from './OpenHoldOut'
+import { boardElement } from '@/lib/model-lab/board-elements'
 
 /*
  * The hold-out in block 3 (plan F3.1; frame §4.1 row O2; ia-and-checks §3.5):
@@ -23,7 +24,7 @@ const HATCH = 'repeating-linear-gradient(135deg, var(--text) 0 1.5px, transparen
 function Bar({ bar, opened }: { bar: PeriodBar; opened: readonly HoldOutOpening[] }) {
   const pctOf = (x: number) => `${(x * 100).toFixed(2)}%`
   return (
-    <figure className="space-y-1.5" data-holdout-bar="">
+    <figure className="space-y-1.5" data-holdout-bar="" {...boardElement('checks.holdout-timeline')}>
       <div className="relative h-5" role="img" aria-label={`Test periods ${formatFullDay(bar.start)} to the day before ${formatFullDay(bar.from)}; hold-out ${formatFullDay(bar.from)} to ${formatFullDay(bar.to)}${opened.length ? `, opened ${opened.length === 1 ? 'once' : `${opened.length} times`}` : ', not opened'}`}>
         <span className="absolute inset-y-1 left-0 rounded-l-sm bg-[var(--line-strong)]" style={{ width: pctOf(bar.publicShare) }} data-holdout-public="" />
         <span
@@ -152,12 +153,14 @@ function JudgedTwice({ claim, h }: { claim: CheckFamily; h: HoldOutView }) {
   )
 }
 
-export default function HoldOut({ h, runId, variantId, kept, publicStart, claim }: {
+export default function HoldOut({ h, runId, variantId, kept, canOpen, publicStart, claim }: {
   h: HoldOutView
   runId: string
   variantId: string
   /** This variant stands for the thesis (its latest keep): the only one that may open. */
   kept: boolean
+  /** The viewer's plan may open a hold-out (finance-backend MINIMUM_PLAN `hold_out_open`: internal). */
+  canOpen: boolean
   /** The first day of the public run, for the bar. */
   publicStart: string | null
   claim: CheckFamily | null
@@ -175,9 +178,9 @@ export default function HoldOut({ h, runId, variantId, kept, publicStart, claim 
             <Status h={h} />
           </span>
         </h3>
-        {phase === 'sealed' && kept ? <OpenHoldOut testId={runId} variantId={variantId} logId={LOG_ID} /> : null}
+        {phase === 'sealed' && kept && canOpen ? <OpenHoldOut testId={runId} variantId={variantId} logId={LOG_ID} /> : null}
       </div>
-      {phase === 'sealed' && !kept ? <p className="text-caption text-content-muted" data-holdout-kept-only="">Only the kept variant can open it.</p> : null}
+      {phase === 'sealed' && !kept && canOpen ? <p className="text-caption text-content-muted" data-holdout-kept-only="">Only the kept variant can open it.</p> : null}
       {bar ? <Bar bar={bar} opened={opened} /> : phase === 'sealed' || phase === 'opened' ? (
         <p className="font-mono text-[12px] text-content-muted">{h.from && h.to ? formatDayRange(h.from, h.to) : null}</p>
       ) : null}

@@ -7,6 +7,7 @@ import type { SetResults, TestResults, Variant } from '@/lib/model-lab/contract'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { familyColor } from '@/lib/model-lab/frame'
 import { formatDay } from '@/lib/format-date'
+import { reasonText, reasonWord } from '@/lib/model-lab/results'
 import { fallText, percentText, pointsBySetting, pointsText, signTone, symmetricScale, type SettingGrid } from '@/lib/model-lab/results-view'
 import { cn } from '@/lib/utils'
 import { GlyphMark, KeptRing, toneClass } from './marks'
@@ -46,7 +47,7 @@ export function KeptCard({ results, variant, kept, keptAt, fall, pickedAfter }: 
         <p className="mt-1 text-body-sm text-content-secondary">{variantSettings(results, variant)}</p>
       </div>
       <p className={cn('font-mono text-[2rem] leading-none tabular-nums', toneClass(signTone(p)))} data-kept-points="">
-        {p === null ? <MissingValue variant="label" reason="Not recorded" subject="Points ahead" /> : pointsText(p)}
+        {p === null ? <MissingValue variant="label" reason={reasonWord(variant.unavailable.excessPoints)} detail={reasonText(variant.unavailable.excessPoints, variant)} subject="Points ahead" /> : pointsText(p)}
       </p>
       <p className="text-caption text-content-secondary">
         Worst fall
@@ -123,7 +124,7 @@ export function SettingGridView({ grid, results, keptId, benchmark, family, href
                           {kept ? <span className="inline-flex items-center gap-1"><KeptRing size={8} />{compact ? <span className="sr-only">Kept</span> : 'Kept'}</span> : null}
                         </span>
                         <span className={cn('mt-1 block font-mono tabular-nums', compact ? 'text-[13px]' : 'text-base', toneClass(signTone(v.excessPoints)))}>
-                          {v.excessPoints === null ? <MissingValue reason={MISSING_REASON.notRecorded} subject={`${v.id} points ahead`} /> : compact ? pointsText(v.excessPoints).replace(' pts', '') : pointsText(v.excessPoints)}
+                          {v.excessPoints === null ? <MissingValue reason={reasonWord(v.unavailable.excessPoints)} detail={reasonText(v.unavailable.excessPoints, v)} subject={`${v.id} points ahead`} /> : compact ? pointsText(v.excessPoints).replace(' pts', '') : pointsText(v.excessPoints)}
                         </span>
                         <span aria-hidden="true" className="mt-1.5 block h-[3px] rounded-[1px]" style={{ width: `${share * 100}%`, background: v.excessPoints !== null && v.excessPoints < 0 ? 'var(--down)' : familyColor(family) }} />
                         {compact ? null : <span className="mt-2 block font-mono text-[12px] text-content-secondary">{v.sharpe === null ? 'Sharpe —' : `Sharpe ${v.sharpe.toFixed(2)}`}</span>}
@@ -186,7 +187,7 @@ export function PickLuck({ set, locked, reason }: { set: SetResults | null; lock
   const forward = set?.pickedForward?.netReturn.point ?? null
   return (
     <div {...boardElement('variants.pick-luck')} data-result-block="honesty.set_results">
-      <BlockFrame title="Could the pick be luck?" state={locked ? 'locked' : 'ok'} reason={reason} plan="internal" structure={{ rows: ['Fluke chance', 'Luck line', 'Picking as you go'] }} level={2}>
+      <BlockFrame title="Could the pick be luck?" state={locked ? 'locked' : 'ok'} reason={reason} plan="internal" structure={{ columns: ['Fluke chance', 'Luck line, best Sharpe', 'Picking as you go'] }} level={2}>
         <dl className="grid gap-4 sm:grid-cols-3">
           <div>
             <dt className="text-caption text-content-secondary">Fluke chance</dt>

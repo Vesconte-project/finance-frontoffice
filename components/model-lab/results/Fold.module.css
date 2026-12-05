@@ -1,0 +1,81 @@
+/*
+ * A fold that stands open from a width up (FV-35 phone length): below it, one line the reader
+ * opens; from it, the summary hides and the content shows, with no script. Where a browser
+ * does not style `::details-content`, the fold stays a fold at every width.
+ */
+.fold {
+  min-width: 0;
+}
+
+.summary {
+  display: flex;
+  min-height: 2.75rem;
+  cursor: pointer;
+  list-style: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  background: var(--surface);
+  padding: 0 1rem;
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold[open] > .summary {
+  margin-bottom: 0.5rem;
+}
+
+.contents::details-content {
+  display: grid;
+  gap: 1rem;
+}
+
+.chevron {
+  transition: transform 150ms ease;
+}
+
+.fold[open] > .summary .chevron {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}
+
+@supports selector(::details-content) {
+  @media (min-width: 48rem) {
+    .md > .summary {
+      display: none;
+    }
+
+    .md::details-content {
+      content-visibility: visible;
+    }
+
+    .md.contents,
+    .md.contents::details-content {
+      display: contents;
+    }
+  }
+
+  @media (min-width: 80rem) {
+    .xl > .summary {
+      display: none;
+    }
+
+    .xl::details-content {
+      content-visibility: visible;
+    }
+
+    .xl.contents,
+    .xl.contents::details-content {
+      display: contents;
+    }
+  }
+}

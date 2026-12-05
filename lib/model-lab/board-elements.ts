@@ -77,6 +77,11 @@ const RESULT_ELEMENTS: Readonly<Record<Exclude<BoardPage, 'home'>, readonly Boar
     // Stacked at 820 px, it is as tall as its rows, no longer stretched to its neighbour's height.
     el('checks.stress', 'Under stress', 'RunReport-Checks', { width: 384, height: 425 }, { width: 384 }),
     el('checks.base-rate', 'Base rate', 'RunReport-Checks', { width: 320, height: 50 }),
+    el('checks.hold-up', 'Does it hold up?', 'RunReport-Checks', { width: 384, height: 426 }),
+    el('checks.luck', 'Could it be luck?', 'RunReport-Checks', { width: 384, height: 275 }),
+    el('checks.hold-out', 'Hold-out', 'RunReport-Checks', { width: 384, height: 275 }),
+    el('checks.holdout-timeline', 'Tested and sealed', 'RunReport-Checks', { width: 342, height: 40 }),
+    el('checks.test-holdout', 'Test with hold-out', 'RunReport-Checks', { width: 156, height: 40 }),
   ],
   variants: [
     el('variants.kept-card', 'Kept variant', 'RunSet', { width: 784 }),

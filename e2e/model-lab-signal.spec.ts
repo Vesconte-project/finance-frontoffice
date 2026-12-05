@@ -182,14 +182,8 @@ test('a strategy run opens the run report: no signal parts and no "does not appl
   await report('')
   await expect(page.locator('[data-run-block]')).toHaveCount(0)
   await expect(page.locator('[data-result-block="outcome.headline"] [data-job-measure]')).toHaveCount(1)
-  // Details keeps every headline figure; a served day count is printed after the range, with no mark.
-  await report('?tab=details')
-  await expect(page.locator('[data-result-block="outcome.headline"] [data-headline]')).toHaveCount(1)
-  const period = page.locator('[data-result-block="honesty.envelope"] [data-period-used]')
-  await expect(period).toContainText(/\d days/)
-  await expect(period.locator('[data-period-days-missing]')).toHaveCount(0)
-  await report('?tab=details&block=data.timing')
-  await expect(page.locator('[data-result-block="data.timing"] [data-part="When each input was known"]')).toHaveCount(1)
+  // Every tab of the report reads the strategy run, with no signal part on any of them.
+  for (const query of ['?tab=falls', '?tab=costs', '?tab=checks']) await report(query)
 })
 
 test('at 390 and 320 px the signal blocks stay inside the page, and a step’s mark opens its reason by keyboard', async ({ page }) => {

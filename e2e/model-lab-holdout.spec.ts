@@ -8,7 +8,8 @@ import { streamed } from './fixtures/streaming'
  * F3.1 on the synthetic fixtures (`holdout=` scenario; finance-backend #162): the period bar
  * with the reserved stretch hatched, "kept, not opened", the open-once dialog, the log and the
  * mark of the opening, the claims judged a second time, a later run of the same family refused,
- * and "seen before". PLAYWRIGHT_CAPTURE=1 also writes the contact sheet (1440 px, light and
+ * and "seen before". Opening is internal-only (backend MINIMUM_PLAN): Pro and Free see the hold-out
+ * and are never offered the opening. PLAYWRIGHT_CAPTURE=1 also writes the contact sheet (1440 px, light and
  * dark) to CAPTURE_DIR.
  */
 
@@ -45,7 +46,7 @@ async function open(page: Page, path: string, state: string, depth = 'guided') {
 const part = (page: Page) => page.locator('[data-result-block="honesty.hold_out"] [data-part="Hold-out"]')
 
 test('kept, not opened: the reserved stretch is hatched and the kept variant may open it', async ({ page }) => {
-  await open(page, QUIET, 'role=investor;holdout=kept')
+  await open(page, QUIET, 'role=investor;plan=internal;holdout=kept')
   const h = part(page)
   await expect(h).toHaveAttribute('data-holdout', 'sealed')
   await expect(h.locator('[data-holdout-status="sealed"]')).toHaveText('Kept, not opened')
@@ -68,11 +69,26 @@ test('kept, not opened: the reserved stretch is hatched and the kept variant may
 })
 
 test('only the kept variant is offered the opening', async ({ page }) => {
-  await open(page, QUIET, 'role=investor;holdout=other')
+  await open(page, QUIET, 'role=investor;plan=internal;holdout=other')
   const h = part(page)
   await expect(h).toHaveAttribute('data-holdout', 'sealed')
   await expect(h.locator('[data-open-holdout]')).toHaveCount(0)
   await expect(h.locator('[data-holdout-kept-only]')).toHaveText('Only the kept variant can open it.')
+})
+
+test('opening the hold-out is internal-only: Pro and Free see it sealed and are never offered the opening', async ({ page }) => {
+  for (const plan of ['pro', 'free']) {
+    await open(page, QUIET, `role=investor;plan=${plan};holdout=kept`)
+    const h = part(page)
+    await expect(h, plan).toHaveAttribute('data-holdout', 'sealed')
+    await expect(h.locator('[data-holdout-reserved]'), plan).toBeVisible()
+    await expect(page.locator('[data-open-holdout]'), plan).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /open hold-out/i }), plan).toHaveCount(0)
+    await expect(page.locator('[data-holdout-kept-only]'), plan).toHaveCount(0)
+  }
+  // The same run on internal is offered it.
+  await open(page, QUIET, 'role=investor;plan=internal;holdout=kept')
+  await expect(part(page).locator('[data-open-holdout]')).toBeVisible()
 })
 
 test('seen before: dates already shown for the same stocks and rule are marked', async ({ page }) => {

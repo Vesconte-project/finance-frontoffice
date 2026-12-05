@@ -167,7 +167,7 @@ test('a note lands at the top of the list with focus on it', async ({ page }) =>
   await expect(page.getByRole('region', { name: /Your notes/ }).getByRole('listitem').first()).toContainText('Waiting for one more re-test')
 })
 
-test('a set run: no colour for magnitude, the set view first, numbered lines', async ({ page }) => {
+test('a set run: no colour for magnitude, the variants as a grid of cells', async ({ page }) => {
   await preview(page, 'role=investor')
   await openThesis(page, /Recent strong performers/)
   await page.getByRole('link', { name: 'Open set of 27 variants' }).click()
@@ -175,26 +175,16 @@ test('a set run: no colour for magnitude, the set view first, numbered lines', a
   await expect(page.getByRole('heading', { name: /^([A-Z][a-z]{2} \d{1,2} run|Run)$/, level: 1 })).toBeVisible()
   await expect(page.locator('[data-run-kind]')).toContainText('Set of 27 variants')
   await expect(page.locator('[data-run-kind]')).toContainText('Price return')
-  // The round-3 Variants page is the setting grid; the full set view stands on Details.
+  // The round-3 Variants page is the setting grid, one cell per variant (RunSet).
   await page.locator('[data-variants-link]').click()
   await expect(page.locator('[data-report-variants] [data-setting-grid]')).toBeVisible()
-  await page.goto(page.url().replace(/\?tab=variants$/, '?tab=details'))
-  await expect(page.locator('[data-report-details] [data-set-view]')).toBeVisible()
-  // The set view reads depth (the Sharpe strip), so a set has the detail switch too.
-  await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(1)
-  const cells = page.getByRole('table').getByRole('button')
-  await expect(cells).toHaveCount(9)
+  // The report has no detail switch (FV-36): every block is drawn as its board draws it.
+  await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
+  const cells = page.locator('[data-setting-grid] [data-grid-cell]:not([data-grid-cell="empty"])')
+  await expect(cells).toHaveCount(27)
   // The cells carry their value in text and a bar from zero; none is shaded by its size.
   const shaded = await cells.evaluateAll((els) => els.filter((el) => (el as HTMLElement).style.background !== '').length)
   expect(shaded).toBe(0)
-  await expect(page.locator('[data-set-strip] [data-strip-row]')).toHaveCount(27)
-  await cells.nth(0).click()
-  await cells.nth(4).click()
-  await expect(cells.nth(0)).toHaveAttribute('aria-pressed', 'true')
-  // Details also draws the full return with its own lines; the picked lines are the set view's.
-  const lines = page.locator('[data-set-record]').getByRole('list', { name: 'Lines' })
-  await expect(lines.getByRole('listitem')).toHaveCount(3)
-  await expect(page.getByRole('heading', { name: 'Cost' })).toBeVisible()
   expect(await page.content()).not.toMatch(/#b45309|#0f766e/i)
   await page.setViewportSize({ width: 320, height: 640 })
   expect(await overflow(page)).toBeLessThanOrEqual(0)
@@ -218,55 +208,29 @@ test('a single run opens at the same kind of address, with its path back to the 
   await expect(page.getByRole('link', { name: /^Variants/ })).toHaveCount(0)
   await expect(page.locator('[data-variants-link]')).toHaveCount(0)
   await expect(page.getByRole('heading', { name: /^[A-Z][a-z]{2} \d{1,2} run$/, level: 1 })).toBeVisible()
-  // Details keeps the full record: the check strip, every headline figure with its range, the timeline.
-  await page.getByRole('navigation', { name: 'Run report' }).getByRole('link', { name: 'Details' }).click()
-  await expect(page).toHaveURL(/\?tab=details$/)
-  // Claim and stress counted inside their family (B2.5); an older bundle leaves every stress check not evaluated. Placebo is not built.
-  await expect(page.locator('[data-run-checks] [data-guard-count]')).toHaveText(/^\d of 6( · \d (does|do) not hold)?( · \d not evaluated)?$/)
-  await expect(page.locator('[data-run-checks] [data-family-count="stress"]')).toHaveText('0 of 4 · 4 not evaluated')
-  await expect(page.locator('[data-run-checks] [data-check-family="placebo"] [data-missing-value]')).toHaveAttribute('data-reason', 'Not built yet')
-  // The same five headline figures as the thesis's latest run, the chart on one time axis.
-  await expect(page.locator('[data-headline] dt')).toHaveCount(8)
-  await expect(page.locator('[data-headline] dt').nth(3)).toContainText('Worst fall')
-  // Headline figures carry their 90% range on a scale with zero, and n beside them (finance-backend #148).
-  await expect(page.locator('[data-headline] [data-whisker] [data-zero]').first()).toBeAttached()
-  await expect(page.locator('[data-headline] [data-whisker]').first()).toContainText(/^90% [+−]\d/)
-  await expect(page.locator('[data-effective-n]').first()).toHaveText(/^n = [\d,]+ days · ~\d+ independent \d+-day windows$/)
-  await expect(page.locator('[data-run-timeline] [data-underwater]')).toHaveCount(1)
-  await expect(page.locator('[data-run-timeline] [data-exposure]')).toHaveCount(1)
-  // Details again: six guards together, each with its state; the period asked and used; the receipt's values each copy.
-  await expect(page.locator('[data-result-block="honesty.checks"] [data-check-row]')).toHaveCount(6)
-  await expect(page.locator('[data-check-row="costs_charged"]')).toHaveCount(1)
-  await expect(page.locator('[data-check-row="period_used_vs_asked"]')).toHaveCount(1)
-  await expect(page.locator('[data-check-row="traded_after_signal"]')).toHaveAttribute('data-check-state', 'not_evaluated')
-  await expect(page.locator('[data-check-row="traded_after_signal"]')).toContainText('Not evaluated')
-  await expect(page.locator('[data-ledger]')).toContainText(/Trial \d+ of \d+ on this thesis/)
-  await expect(page.locator('[data-period-asked]')).toBeVisible()
-  const receipt = page.locator('[data-result-block="honesty.envelope"]')
-  await expect(receipt.locator('[data-copy-value]')).toHaveCount(7)
-  await expect(receipt.getByRole('button', { name: 'Copy seed' })).toBeVisible()
-  // How sure: each range, the chance line against this variant, and the probability on its 0 to 1 scale.
-  const ranges = page.locator('[data-result-block="honesty.intervals"]')
-  await expect(ranges.locator('[data-range-row]')).toHaveCount(3)
-  await expect(ranges.locator('[data-range-method]')).toContainText('of 512 resampled paths')
-  const luck = page.locator('[data-result-block="honesty.chance_line"]')
-  await expect(luck.locator('[data-chance-words]').first()).toContainText(/(best of [\d,]+ by chance|1 trial) ≈ [+−]?\d\.\d\d \(assuming independent trials\)/)
-  await expect(luck.locator('[data-deflated] [role="img"]')).toHaveAttribute('aria-label', /^\d\.\d\d on a scale from 0 to 1$/)
+  // The Overview leads with the headline and the return over time (ResultBlocks); the tabs follow the job's blocks.
+  await expect(page.getByRole('navigation', { name: 'Run report' }).getByRole('link')).toHaveText(['Overview', 'Worst fall', 'Trades and costs', 'Checks'])
+  await expect(page.locator('[data-result-block="outcome.headline"]')).toBeVisible()
   // The Checks tab is the round-3 summary of the same served rows: the tally, then each check with its glyph.
   await page.getByRole('navigation', { name: 'Run report' }).getByRole('link', { name: 'Checks', exact: true }).click()
   await expect(page.locator('[data-run-report="checks"]')).toBeVisible()
   await expect(page).toHaveURL(/\?tab=checks$/)
   await expect(page.locator('[data-checks-tally]')).toBeVisible()
   expect(await page.locator('[data-check-line][data-check-glyph]').count()).toBeGreaterThan(0)
+  // Six guards together on Checks, each with its state in words.
+  await expect(page.locator('[data-result-block="honesty.checks"] [data-check-row]')).toHaveCount(6)
+  await expect(page.locator('[data-check-row="costs_charged"]')).toHaveCount(1)
+  await expect(page.locator('[data-check-row="traded_after_signal"]')).toHaveAttribute('data-check-state', 'not_evaluated')
+  await expect(page.locator('[data-check-row="traded_after_signal"]')).toContainText('Not evaluated')
+  // The luck block stands on internal with its rows.
+  await expect(page.locator('[data-result-block="honesty.chance_line"] [data-check-line]').first()).toBeVisible()
   const path = page.getByRole('navigation', { name: 'Path' })
   await expect(path.getByRole('link', { name: /Quiet, low-volatility/ })).toHaveAttribute('href', /^\/lab\/theses\//)
   // The breadcrumb starts at "Model Lab" (round-3 RunReport); no Lab-wide row of places (FV-32).
   await expect(path.getByRole('link', { name: 'Model Lab' })).toHaveAttribute('href', '/lab')
   await expect(page.getByRole('navigation', { name: 'Model Lab' })).toHaveCount(0)
-  // Depth changes every block, so the one switch heads the page, without Full for a reader.
-  const detail = page.getByRole('radiogroup', { name: 'Detail' })
-  await expect(detail).toHaveCount(1)
-  await expect(detail.getByRole('radio')).toHaveText(['Guided', 'Advanced'])
+  // The report has no detail switch (FV-36): every block is drawn as its board draws it.
+  await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
 })
 
 test('an admin has one detail switch on a thesis; Full opens How it was calculated, and a single run at Full', async ({ page }) => {

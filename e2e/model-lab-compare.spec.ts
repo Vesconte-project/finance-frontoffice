@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { streamed } from './fixtures/streaming'
 
 /*
@@ -66,6 +67,11 @@ test('two runs of one job: What changed first, then the facts, then A − B with
   // Both sides carry their job as the comparison serves it; the thesis bar names it once.
   await expect(page.locator('[data-compare-side="A"]')).toHaveAttribute('data-side-job', 'Beat')
   await expect(page.locator('[data-compare-side="B"]')).toHaveAttribute('data-side-job', 'Beat')
+  // And in words on each side's card, as the reader sees it.
+  for (const side of ['A', 'B']) await expect(page.locator(`[data-compare-side="${side}"] [data-side-job-text]`)).toHaveText(' · Job Beat')
+  // The picker stays in the rail: this thesis's runs of this job, each with its "as B" link (the board's Change).
+  await expect(page.locator('[data-run-picker]')).toContainText('Same thesis, same job · Beat')
+  await expect(page.locator('[data-run-picker]').getByRole('link', { name: /as B$/ }).first()).toBeAttached()
   // Overview: what changed first, then B ahead of A beside the gap each year, then the shared chart.
   const top = async (selector: string) => (await page.locator(selector).first().boundingBox())!.y
   const order = [await top('[data-what-changed]'), await top('[data-b-ahead]'), await top('[data-overlay]')]
@@ -157,3 +163,31 @@ test('a thesis offers Compare on two of its runs, of its one job, never all of t
   await expect(page.locator('[data-comparable]')).toHaveAttribute('data-comparable', 'yes')
   await expect(page.locator('[data-job-guard]')).toHaveCount(0)
 })
+
+test('on Free the difference is withheld by the plan, in its own words, never "not recorded"', async ({ page }) => {
+  await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent('role=investor;plan=free;detail=v2'), url: BASE }])
+  await runOf(page, WINNERS)
+  await page.locator('[data-compare-entry]').click()
+  await page.locator('[data-run-picker]').locator('[data-picker-run]', { hasText: /Set of \d+/ }).getByRole('link', { name: /as B$/ }).click()
+  await page.getByRole('list', { name: 'Variants' }).getByRole('link', { name: /v002/ }).click()
+  await expect(page.locator('[data-b-ahead]')).toContainText('Locked · plan')
+  await expect(page.locator('[data-b-ahead]')).toContainText('Not shown on your plan.')
+  await expect(page.locator('[data-plan-withheld]').first()).toContainText('Not shown on your plan.')
+  await expect(page.locator('[data-not-compared]')).toHaveCount(0)
+  for (const block of ['[data-b-ahead]', '[data-plan-withheld]']) await expect(page.locator(block).first()).not.toContainText(/not recorded/i)
+})
+
+// FV-35: the compare page keeps one fold of length on every plan, at the board's two widths.
+for (const plan of ['free', 'pro', 'internal'] as const) {
+  test(`compare on ${plan} stays within 1800 px at 1440 and 1700 px at 390`, async ({ page }) => {
+    await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(`role=investor;plan=${plan};detail=v2`), url: BASE }])
+    const set = fixtureId('results:set-1')
+    for (const [width, max] of [[1440, 1800], [390, 1700]] as const) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto(`/lab/compare?runs=${set}:v001,${set}:v002`)
+      await streamed(page)
+      await expect(page.getByRole('heading', { level: 1, name: 'Compare runs' })).toBeVisible()
+      expect(await page.evaluate(() => document.documentElement.scrollHeight), `${plan} at ${width}`).toBeLessThanOrEqual(max)
+    }
+  })
+}

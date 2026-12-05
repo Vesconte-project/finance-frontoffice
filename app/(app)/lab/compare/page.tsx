@@ -9,6 +9,9 @@ import FamilyMark from '@/components/model-lab/frame/FamilyMark'
 import LabTabs from '@/components/model-lab/frame/LabTabs'
 import PageFrame from '@/components/model-lab/frame/PageFrame'
 import BeingBuilt from '@/components/ui/BeingBuilt'
+import BlockFrame from '@/components/model-lab/frame/BlockFrame'
+import Fold from '@/components/model-lab/results/Fold'
+import { boardElement } from '@/lib/model-lab/board-elements'
 import { buttonClass } from '@/components/ui/Button'
 import { PastDataNote, Section, Tag } from '@/components/model-lab/ui'
 import { labContext, load } from '@/lib/model-lab/context'
@@ -85,7 +88,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   const tab = readTab(query.tab)
   const back = { href: labHref.home(), label: 'Lab home' }
   if (!valid) return <ComparePrompt id="lab.compare.pick" href={labHref.home()} />
-  const { source } = await labContext()
+  const { source, viewer } = await labContext()
   const loaded = await Promise.all(refs.map((r) => load(() => source.getTestResults(r.testId))))
   const failed = loaded.find((l) => !l.ok)
   if (failed && !failed.ok) return <Problem error={failed.error} back={back} />
@@ -173,7 +176,16 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   const family = thesis ? FAMILY_OF_WHO[thesis.summary.sentence.who] ?? null : null
   const benchmark = va?.benchmarkSymbol ?? 'Benchmark'
   const whyNot = c.unavailable.difference
-  const heroState = c.difference ? 'ok' : whyNot && LOCKED_REASONS.has(whyNot) ? 'locked' : 'not_evaluated'
+  // finance-backend serves the difference and the facts from Pro up (MINIMUM_PLAN `compare_difference`), but
+  // tells Free only that a fact was not recorded. On Free the honest words are the plan's, never "not recorded".
+  const planWithholds = !c.difference && viewer.plan === 'free'
+  const heroState = c.difference ? 'ok' : planWithholds || (whyNot && LOCKED_REASONS.has(whyNot)) ? 'locked' : 'not_evaluated'
+  const heroReason = heroState === 'ok' ? null : planWithholds ? reasonText('internal_plan_required') : heroState === 'locked' ? reasonText(whyNot) : differenceReasonText(whyNot)
+  const planLocked = (title: string, element?: string) => (
+    <div className="min-w-0" {...(element ? boardElement(element) : {})} data-plan-withheld="">
+      <BlockFrame title={title} state="locked" reason={reasonText('internal_plan_required')} plan="pro" structure={{ chartHeight: 150 }} level={2} className="h-full" />
+    </div>
+  )
   const here = labHref.compare(a, b)
   const tabs = COMPARE_TABS.map((t) => ({ key: t, label: TAB_LABEL[t], href: withTab(here, t) }))
   const sentence = (
@@ -185,7 +197,9 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   const model = (v: Variant | null) => settingText(v?.values, 'model')
   // As on the board: "Dec 2 · single", "Dec 4 · v3".
   const cardName = (r: TestResults, v: Variant | null, tests: readonly TestSummary[]) => `${formatDay(tests.find((t) => t.id === r.id)?.at) ?? RUN.title}${isSet(r) ? (v ? ` · ${v.id}` : '') : ' · single'}`
-  const overview = withheld ? (
+  // On Free the facts are withheld by the plan, not unrecorded: no "Not compared" claim.
+  const notCompared = withheld && !planWithholds
+  const overview = notCompared ? (
     <div className="space-y-4">
       <section aria-label="Not compared" className="rounded-md border border-[var(--line)] bg-[var(--surface)] px-6 py-5" data-not-compared="">
         <p className="text-caption uppercase tracking-[0.08em] text-content-secondary">Not compared</p>
@@ -202,17 +216,21 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
     <div className="space-y-4">
       <ConfigDiff rows={c.configDiff} reason={c.unavailable.configDiff} />
       <div className="grid gap-4 lg:grid-cols-2">
-        <BAheadHero difference={c.difference} state={heroState} reason={heroState === 'ok' ? null : heroState === 'locked' ? reasonText(whyNot) : differenceReasonText(whyNot)} />
-        {c.difference?.calendarYears.length ? <GapEachYear years={c.difference.calendarYears} /> : <BeingBuilt size="block" height={250} label="Gap each year" headingLevel="h2" element="compare.gap-years">How far B was ahead of A in each calendar year.</BeingBuilt>}
+        <BAheadHero difference={c.difference} state={heroState} reason={heroReason} />
+        <Fold summary="Gap each year" from="md">
+          {c.difference?.calendarYears.length ? <GapEachYear years={c.difference.calendarYears} /> : planWithholds ? planLocked('Gap each year', 'compare.gap-years') : <BeingBuilt size="block" height={250} label="Gap each year" headingLevel="h2" element="compare.gap-years">How far B was ahead of A in each calendar year.</BeingBuilt>}
+        </Fold>
       </div>
       {/* Never re-based to fit: one axis only when every fact is the same. */}
-      {c.comparable && canOverlay(sa.detail, sb.detail) ? <CompareReturn a={sa.detail} b={sb.detail} benchmark={benchmark} /> : <SideBySide a={sa} b={sb} />}
+      <Fold summary="Growth of 1" from="md">
+        {c.comparable && canOverlay(sa.detail, sb.detail) ? <CompareReturn a={sa.detail} b={sb.detail} benchmark={benchmark} /> : <SideBySide a={sa} b={sb} />}
+      </Fold>
     </div>
   )
   const body = tab === 'measures' ? (
     <div className="space-y-4">
-      <Facts comparison={c} />
-      {withheld ? null : <Difference comparison={c} />}
+      {planWithholds ? planLocked('Comparable?') : <Facts comparison={c} />}
+      {withheld || planWithholds ? null : <Difference comparison={c} />}
     </div>
   ) : tab === 'checks' ? (
     <BeingBuilt size="block" height={420} label="Checks side by side" headingLevel="h2">Each check’s mark for A and for B, row by row.</BeingBuilt>
@@ -228,15 +246,15 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
         <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_18.75rem] xl:items-start">
           <div className="min-w-0 space-y-4">
             <ol className="flex flex-col items-stretch gap-3 md:flex-row md:items-center" aria-label="Runs compared">
-              <li className="min-w-0 flex-1" data-compare-side="A" data-side-job={sa.job ?? ''}><SideCard tag="A" name={cardName(ra, va, testsA)} model={model(va)} variant={va} benchmark={benchmark} href={sa.href} /></li>
+              <li className="min-w-0 flex-1" data-compare-side="A" data-side-job={sa.job ?? ''}><SideCard tag="A" name={cardName(ra, va, testsA)} model={model(va)} job={sa.job} variant={va} benchmark={benchmark} href={sa.href} /></li>
               <li className="self-center"><Link href={withTab(labHref.compare(b, a), tab)} aria-label="Swap A and B" className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[var(--line)] text-content-primary hover:bg-[var(--surface)]" data-swap=""><ArrowLeftRight aria-hidden="true" className="h-4 w-4" /></Link></li>
-              <li className="min-w-0 flex-1" data-compare-side="B" data-side-job={sb.job ?? ''}><SideCard tag="B" name={cardName(rb, vb, testsB)} model={model(vb)} variant={vb} benchmark={benchmark} href={sb.href} /></li>
+              <li className="min-w-0 flex-1" data-compare-side="B" data-side-job={sb.job ?? ''}><SideCard tag="B" name={cardName(rb, vb, testsB)} model={model(vb)} job={sb.job} variant={vb} benchmark={benchmark} href={sb.href} /></li>
             </ol>
-            {!withheld && guard.state !== 'same' ? <JobGuardLine guard={guard} /> : null}
+            {!withheld && !planWithholds && guard.state !== 'same' ? <JobGuardLine guard={guard} /> : null}
             <LabTabs items={tabs} activeKey={tab} label="Compare" />
             {body}
           </div>
-          {picker}
+          <Fold summary="Pick two runs" from="md">{picker}</Fold>
         </div>
       </PageFrame>
       <PastDataNote />

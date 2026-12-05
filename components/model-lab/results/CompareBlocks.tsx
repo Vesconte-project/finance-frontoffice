@@ -33,14 +33,17 @@ export function SideBadge({ tag, active = true }: { tag: 'A' | 'B'; active?: boo
 }
 
 /** One side: its run's name, model and served points ahead. */
-export function SideCard({ tag, name, model, variant, benchmark, href }: { tag: 'A' | 'B'; name: string; model: string | null; variant: Variant | null; benchmark: string; href: string }) {
+export function SideCard({ tag, name, model, job = null, variant, benchmark, href }: { tag: 'A' | 'B'; name: string; model: string | null; job?: string | null; variant: Variant | null; benchmark: string; href: string }) {
   const p = variant?.excessPoints ?? null
   return (
     <section aria-label={`Run ${tag}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-md border border-[var(--line)] bg-[var(--surface)] px-5 py-4" data-compare-card={tag} {...boardElement(`compare.side-${tag.toLowerCase()}`)}>
       <SideBadge tag={tag} />
       <span className="min-w-0 flex-1">
         <Link href={href} className="block truncate text-body-md text-content-primary underline-offset-2 hover:underline">{name}</Link>
-        <span className="block truncate text-caption text-content-secondary">{model ?? 'Model not recorded'}</span>
+        <span className="block truncate text-caption text-content-secondary">
+          {model ?? 'Model not recorded'}
+          {job ? <span data-side-job-text="">{` · Job ${job}`}</span> : null}
+        </span>
       </span>
       <span className="shrink-0 text-right">
         <span className={cn('block font-mono text-xl tabular-nums', toneClass(signTone(p)))}>{p === null ? <MissingValue variant="label" reason="Not recorded" subject={`${tag} points ahead`} /> : pointsText(p)}</span>

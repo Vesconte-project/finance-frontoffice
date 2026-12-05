@@ -108,6 +108,15 @@ export function LockedBody({ structure, reason, plan }: { structure: LockedStruc
             </li>
           ))}
         </ul>
+      ) : 'columns' in shape ? (
+        <dl aria-hidden="true" className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 sm:gap-4" data-locked-columns={shape.columns.length}>
+          {shape.columns.map((name) => (
+            <div key={name} className="flex min-w-0 flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:gap-3" data-locked-row="">
+              <dt className="w-full min-w-0 truncate text-caption text-content-secondary sm:w-auto" title={name}>{name}</dt>
+              <dd className="h-2.5 w-14 shrink-0 rounded-sm bg-[var(--line)]" data-locked-slot="" />
+            </div>
+          ))}
+        </dl>
       ) : 'chartHeight' in shape ? (
         <div aria-hidden="true" className="grid grid-rows-4 rounded-sm border border-[var(--line)]" style={{ height: shape.chartHeight }} data-locked-chart="">
           {[0, 1, 2, 3].map((i) => <span key={i} className={i < 3 ? 'border-b border-[var(--line-soft,var(--line))]' : undefined} />)}

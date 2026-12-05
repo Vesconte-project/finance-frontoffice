@@ -12,7 +12,7 @@ import { labHref } from '../lib/model-lab/ia'
 import { DEFAULT_FIXTURE_STATE, FixtureSource } from '../lib/model-lab/fixtures/source'
 import { parseVariantDetail } from '../lib/model-lab/results'
 import { readBenchmarks, readNamedEpisodes, readRegimes, readSeedVariance, withRunContext } from '../lib/model-lab/run-context'
-import { jobBlocks, jobMeasure, KNOWN_REPORT_ORDER, leadVariant, probeBlock, readReportTab, reportBlocks, reportHref, reportTabs, resolveBlock, type BlockData } from '../lib/model-lab/run-report'
+import { jobBlocks, jobMeasure, KNOWN_REPORT_ORDER, leadVariant, probeBlock, readReportTab, reportBlocks, reportHref, reportLayout, reportTabs, resolveBlock, type BlockData } from '../lib/model-lab/run-report'
 
 /*
  * The run report (FO-4): the four run context blocks on variant detail, read strictly but
@@ -217,20 +217,50 @@ test('blocks: the hold-out is not applicable where the platform does not offer i
   assert.equal(resolveBlock(block, { ...data(detail, bare, variant), holdOutOffered: true }, 'pro').state, 'ok')
 })
 
+const parsedCaps = () => {
+  const caps = parseCapabilities(fixtureCapabilities('v1', 'pro'))
+  assert.ok(caps)
+  return caps
+}
+
 /* ---------- tabs, lead variant, measure ---------- */
 
 test('tabs: addressable, Variants only for a set, anything else is the Overview', () => {
   assert.equal(readReportTab('checks', false), 'checks')
   assert.equal(readReportTab('variants', false), 'overview')
   assert.equal(readReportTab('variants', true), 'variants')
-  assert.equal(readReportTab('nope', true), 'overview')
   assert.equal(readReportTab(null, true), 'overview')
-  assert.equal(readReportTab('falls', false), 'falls')
-  assert.equal(readReportTab('costs', true), 'costs')
-  assert.equal(readReportTab('details', false), 'details')
-  assert.deepEqual(reportTabs(), ['overview', 'falls', 'costs', 'checks', 'details'])
+  assert.equal(readReportTab('Not a tab!', true), 'overview')
+  const beat = reportLayout(jobBlocks(parsedCaps(), 'beat'))
+  assert.equal(readReportTab('falls', false, beat), 'falls')
+  assert.equal(readReportTab('costs', true, beat), 'costs')
+  // The Details tab of the first rebuild is gone: its address opens the Overview.
+  assert.equal(readReportTab('details', false, beat), 'overview')
+  assert.equal(readReportTab('nope', true, beat), 'overview')
   assert.equal(reportHref('abc', { tab: 'overview' }), '/lab/runs/abc')
   assert.match(reportHref('abc', { tab: 'checks', variant: 'v003' }), /^\/lab\/runs\/abc\?(tab=checks&variant=v003|variant=v003&tab=checks)$/)
+})
+
+test('tabs follow ResultBlocks: the first two board blocks on the Overview, every other its own tab, then Checks', () => {
+  const caps = parsedCaps()
+  // Beat a benchmark, as the board draws it: Overview · Worst fall · Trades and costs · Checks.
+  const beat = reportLayout(jobBlocks(caps, 'beat'))
+  assert.deepEqual(beat.overview, ['outcome.headline', 'outcome.equity'])
+  assert.deepEqual(reportTabs(beat).map((t) => t.label), ['Overview', 'Worst fall', 'Trades and costs', 'Checks'])
+  assert.deepEqual(reportTabs(beat).map((t) => t.key), ['overview', 'falls', 'costs', 'checks'])
+  // Blocks no board draws (each year, episodes, regimes, the model's parts) get no tab.
+  for (const gone of ['outcome.periods', 'outcome.named_episodes', 'context.regimes', 'why.importance', 'data.folds', 'data.timing']) {
+    assert.ok(!beat.tabs.some((t) => t.blockId === gone), gone)
+  }
+  // Another job, other tabs: generated from its own list, never a fixed five.
+  const barrier = reportLayout(jobBlocks(caps, 'barrier'))
+  assert.deepEqual(barrier.overview, ['outcome.headline', 'outcome.wins_losses'])
+  assert.deepEqual(barrier.tabs.map((t) => t.blockId), ['outcome.time_to_outcome', 'outcome.equity', 'outcome.drawdowns', 'tradability.costs'])
+  // A new block that a board draws gets a tab with its own words.
+  const grown = reportLayout([{ id: 'outcome.headline' }, { id: 'outcome.equity' }, { id: 'ranking.turnover' }, { id: 'honesty.checks' }])
+  assert.deepEqual(reportTabs(grown), [{ key: 'overview', label: 'Overview' }, { key: 'turnover', label: 'Turnover' }, { key: 'checks', label: 'Checks' }])
+  // A job with no check block has no Checks tab.
+  assert.equal(reportLayout([{ id: 'outcome.headline' }, { id: 'outcome.equity' }]).checks, false)
 })
 
 test('lead variant: the asked one, else the kept one, else the base one, never the best', () => {
@@ -269,8 +299,9 @@ test('a block with other served parts stays open when one part is missing (Codex
 
 test('Test again opens the composer on this run, every setting reused (BE-41), from the report and the expired state', () => {
   const id = fixtureId('test:one-1')
-  assert.equal(labHref.testAgain(id), `/lab/new?again=${id}`)
-  assert.equal(labHref.testAgain('a b/c'), '/lab/new?again=a%20b%2Fc')
+  // COMPOSER's route (BE-41): the run's id in `again`, encoded as a query value.
+  assert.equal(labHref.testAgain(id), `/lab/new?again=${encodeURIComponent(id)}`)
+  assert.equal(labHref.testAgain(id), `/lab/new?${new URLSearchParams({ again: id })}`)
   for (const [file, call] of [['components/model-lab/run/report/RunReport.tsx', 'labHref.testAgain(r.id)'], ['components/model-lab/ResultStates.tsx', 'labHref.testAgain(results.id)']] as const) {
     const source = fs.readFileSync(path.join(process.cwd(), file), 'utf8')
     assert.ok(source.includes(call), `${file} links Test again through ${call}`)

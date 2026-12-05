@@ -103,7 +103,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 lg:justify-end">
-            <KeepVariant testId={r.id} variantId={v.id} guardsHold={guardsHold(v.checks?.guards)} kept={keptId === v.id} />
+            {viewer.plan === 'internal' ? <KeepVariant testId={r.id} variantId={v.id} guardsHold={guardsHold(v.checks?.guards)} kept={keptId === v.id} /> : null}
             <Link href={labHref.compare({ testId: r.id, variantId: v.id })} className="inline-flex min-h-6 items-center text-label-sm text-[var(--color-accent)] underline underline-offset-2" data-compare-entry="">
               Compare with…
             </Link>
@@ -123,7 +123,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
               ))}
             </ol>
           </nav>
-          <RunBlocks results={r} variant={v} detail={detail} evidence={own} ledger={ledger} depth={depth} holdOut={holdOutShown(mode) ? { kept: keptId === v.id } : null} />
+          <RunBlocks results={r} variant={v} detail={detail} evidence={own} ledger={ledger} depth={depth} holdOut={holdOutShown(mode) ? { kept: keptId === v.id, canOpen: viewer.plan === 'internal' } : null} />
         </div>
         <PastDataNote />
       </div>
@@ -143,7 +143,6 @@ export default async function RunPage({ params, searchParams }: { params: Promis
       depth={depth}
       holdOut={holdOutShown(mode)}
       tab={readReportTab(one(query.tab), set)}
-      block={one(query.block)}
       title={title}
       ledger={ledger}
       runs={runIndex?.ok ? runIndex.data.items : null}
