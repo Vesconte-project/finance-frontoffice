@@ -110,11 +110,19 @@ async function openQuietTests(page: Page) {
   await expect(page.getByRole('heading', { name: 'Runs', level: 2 })).toBeVisible()
 }
 
+/** A set opens on its Overview, led by one variant (FO-4); its set view and results are under the Variants tab. */
+async function openSetVariants(page: Page, link: string) {
+  await page.getByRole('link', { name: link }).click()
+  await expect(page.locator('[data-run-report="overview"]')).toBeVisible()
+  await page.getByRole('navigation', { name: 'Run report' }).getByRole('link', { name: /^Variants/ }).click()
+  await expect(page.locator('[data-run-report="variants"]')).toBeVisible()
+}
+
 test('results with gaps say what is not available and never draw what is missing', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await openQuietTests(page)
-  await page.getByRole('link', { name: 'Open set of 6 variants' }).click()
+  await openSetVariants(page, 'Open set of 6 variants')
   await expect(page.getByRole('heading', { name: /^Run( of .+)?$/, level: 1 })).toBeVisible()
   await expect(page.getByRole('button', { name: /Cash: Not calculated\. Compared with cash/ }).first()).toBeVisible()
   await expect(page.getByText('Shared benchmark line', { exact: false })).toBeVisible()
@@ -146,7 +154,7 @@ test('results with gaps say what is not available and never draw what is missing
 
 test('a result without any benchmark series draws the variants alone and says why', async ({ page }) => {
   await openQuietTests(page)
-  await page.getByRole('link', { name: 'Open set of 2 variants' }).click()
+  await openSetVariants(page, 'Open set of 2 variants')
   await expect(page.getByRole('heading', { name: 'Drawn over time' })).toBeVisible()
   await expect(page.getByText('The benchmark line does not match its total.')).toBeVisible()
   await expect(page.getByRole('img', { name: /Pinned variants/ })).toHaveCount(0)
@@ -157,7 +165,7 @@ test('a result without any benchmark series draws the variants alone and says wh
 
 test('a result without proof of every benchmark day opens on returns and says why', async ({ page }) => {
   await openQuietTests(page)
-  await page.getByRole('link', { name: 'Open set of 4 variants' }).click()
+  await openSetVariants(page, 'Open set of 4 variants')
   await expect(page.getByRole('radiogroup', { name: 'Measure', exact: true }).getByRole('radio', { name: 'Return', exact: true })).toBeChecked()
   await expect(page.getByText('Benchmark prices are not confirmed for every day.')).toBeVisible()
   await page.getByRole('radiogroup', { name: 'Measure', exact: true }).getByRole('radio', { name: 'Points ahead', exact: true }).click()

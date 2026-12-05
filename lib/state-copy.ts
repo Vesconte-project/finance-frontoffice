@@ -717,6 +717,28 @@ export const STATE_COPY = {
   },
   // ---- Feature Lab v1 (FO-8): end ----
 
+  // Compare (FO-6): the page needs two runs of one job and never lists every run to pick from.
+  'lab.compare.pick': {
+    status: 'empty',
+    surface: 'page',
+    section: 'Compare',
+    statusLabel: 'Empty',
+    title: 'Pick two runs',
+    description: 'Compare two runs of the same job, from a run or its thesis.',
+    primary: 'Open Lab home',
+    where: '/lab/compare with no runs parameter, or one that does not read',
+  },
+  'lab.compare.no-job': {
+    status: 'empty',
+    surface: 'page',
+    section: 'Compare',
+    statusLabel: 'Empty',
+    title: 'No job recorded',
+    description: 'A run with no recorded job cannot be paired.',
+    primary: 'Open run',
+    where: '/lab/compare with one run whose job is not recorded',
+  },
+
   // Every failed Model Lab read, by error code (components/model-lab/Problem.tsx).
   // Page: the route has nothing to show. Inline (.inline): one block failed.
   'lab.error.unauthenticated': {
@@ -1187,6 +1209,16 @@ export const STATE_COPY = {
     description: 'Companies that left the market before today are not in this run.',
     primary: 'See stocks used',
     where: '/lab/runs/[id], Data block: no delisting dates are served, so the universe is today’s list',
+  },
+  // FO-4: the run read prices older than the latest data (the thesis's evidence of this very run).
+  'lab.run.stale': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Older prices',
+    title: 'Newer prices exist',
+    description: 'This run used prices {count} behind the latest.',
+    primary: 'Test again',
+    where: '/lab/runs/[id], above the tabs: the run read a data snapshot older than the latest',
   },
   'lab.run.failed': {
     status: 'error',

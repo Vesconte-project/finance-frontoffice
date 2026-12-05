@@ -2,11 +2,12 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
+import { streamed } from './fixtures/streaming'
 
 /*
- * F2.2 on the synthetic fixtures: claim rows under Outcome and How sure, stress rows in
- * Tradability under the stress chart, per-family counts in the check strip (never a total
- * across families), the hurdle raised by trials, and "Keep this variant" (B2.6) kept and
+ * F2.2 on the synthetic fixtures, in the run report (FO-4): claim and stress rows on the
+ * Checks tab, stress rows again under the stress chart in the opened "Under stress" block,
+ * per-family counts in the overview's check strip (never a total across families), the hurdle raised by trials, and "Keep this variant" (B2.6) kept and
  * refused. PLAYWRIGHT_CAPTURE=1 also writes the contact sheet (Guided and Full, light and
  * dark, 1440 px) to CAPTURE_DIR.
  */
@@ -35,8 +36,11 @@ async function cookies(page: Page, state: string, depth: string) {
 async function open(page: Page, path: string, state: string, depth = 'guided') {
   await cookies(page, state, depth)
   await page.goto(path)
-  await expect(page.locator('[data-run-block="outcome"]')).toBeVisible()
+  await streamed(page)
+  await expect(page.locator('[data-run-report]')).toBeVisible()
 }
+
+const block = (page: Page, id: string) => page.locator(`[data-result-block="${id}"]`)
 
 test('claim and stress rows sit under their charts, counted per family and never in total', async ({ page }) => {
   await open(page, SINGLE, 'role=investor;detail=v2')
@@ -46,30 +50,33 @@ test('claim and stress rows sit under their charts, counted per family and never
   await expect(strip.locator('[data-check-family="placebo"]')).toContainText('Not built')
   // Exit criterion 3: no figure adds families together (6 guards + 3 claims + 4 stress = 13).
   await expect(strip).not.toContainText(/ of 13\b/)
-  await expect(page.locator('[data-run-block="outcome"] [data-family-check="excess_after_costs"]')).toBeVisible()
-  await expect(page.locator('[data-run-block="sure"] [data-family-check="sharpe_above_chance"]')).toBeVisible()
-  await expect(page.locator('[data-run-block="sure"] [data-family-check="deflated_sharpe"]')).toBeVisible()
-  const trade = page.locator('[data-run-block="trade"]')
-  for (const id of ['costs_x2', 'one_day_late', 'break_even_cost', 'each_sub_period']) await expect(trade.locator(`[data-family-check="${id}"]`)).toBeVisible()
+  await open(page, `${SINGLE}?tab=checks`, 'role=investor;detail=v2')
+  const families = block(page, 'honesty.check_families')
+  for (const id of ['excess_after_costs', 'sharpe_above_chance', 'deflated_sharpe', 'costs_x2', 'one_day_late', 'break_even_cost', 'each_sub_period']) await expect(families.locator(`[data-family-check="${id}"]`)).toBeVisible()
+  await expect(families.locator('[data-not-requested]')).toContainText('Other seeds agree')
+  await expect(page.locator('[data-judged-on]')).toHaveText('Claims judged on the test periods; no hold-out was kept.')
   // The stress chart sits above its rows: the slope, the break-even axis and the thirds.
+  await open(page, `${SINGLE}?block=tradability.stress`, 'role=investor;detail=v2')
+  const trade = block(page, 'tradability.stress')
+  for (const id of ['costs_x2', 'one_day_late', 'break_even_cost', 'each_sub_period']) await expect(trade.locator(`[data-family-check="${id}"]`)).toBeVisible()
   await expect(trade.locator('[data-stress-slope] [data-stress-point]')).toHaveCount(3)
   await expect(trade.locator('[data-break-even] [data-assumed-cost]')).toBeVisible()
   await expect(trade.locator('[data-thirds] [data-third]')).toHaveCount(3)
-  await expect(trade.locator('[data-not-requested]')).toContainText('Other seeds agree')
-  await expect(page.locator('[data-judged-on]')).toHaveText('Claims judged on the test periods; no hold-out was kept.')
 })
 
 test('an older bundle keeps every stress check not evaluated, with its reason, never a pass', async ({ page }) => {
   await open(page, SINGLE, 'role=investor;detail=v1')
-  const trade = page.locator('[data-run-block="trade"]')
-  await expect(trade.locator('[data-part="Under stress"]')).toHaveAttribute('data-absent', /.+/)
-  const rows = trade.locator('[data-check-family="stress"][data-family-check]')
+  // The overview names the block not evaluated, with its reason, and offers nothing to open.
+  await expect(block(page, 'tradability.stress')).toContainText('Not evaluated')
+  await expect(block(page, 'tradability.stress').getByRole('link', { name: /^Open / })).toHaveCount(0)
+  await open(page, `${SINGLE}?tab=checks`, 'role=investor;detail=v1')
+  const rows = block(page, 'honesty.check_families').locator('[data-check-family="stress"][data-family-check]')
   await expect(rows).toHaveCount(4)
   for (const row of await rows.all()) await expect(row).toHaveAttribute('data-check-state', 'not_evaluated')
 })
 
 test('the same Sharpe reads unclear once the trials raise the bar, and the row says why', async ({ page }) => {
-  await open(page, SINGLE, 'role=investor;detail=v2;checks=trials')
+  await open(page, `${SINGLE}?tab=checks`, 'role=investor;detail=v2;checks=trials')
   const row = page.locator('[data-family-check="sharpe_above_chance"]')
   await expect(row).not.toHaveAttribute('data-check-state', 'holds')
   await expect(row.locator('[data-check-why="hurdle_rose_with_trials"]')).toHaveText(/^The bar rose from 0\.00 to -?\d\.\d\d with 57 trials\.$/)
@@ -107,7 +114,8 @@ test('a refused keep shows its reason and the guards that block, as a warning, n
 
 test('a partial set names its failed variant as a dashed row', async ({ page }) => {
   await cookies(page, 'role=investor;set=partial', 'guided')
-  await page.goto(SET)
+  await page.goto(`${SET}?tab=variants`)
+  await streamed(page)
   const failed = page.locator('[data-strip-row][data-failed]')
   await expect(failed).toHaveCount(1)
   await expect(failed).toHaveAttribute('data-strip-row', 'v002')
@@ -123,11 +131,11 @@ test('contact sheet: run page Guided and Full, light and dark', async ({ page })
     for (const depth of ['guided', 'lab'] as const) {
       await open(page, SINGLE, 'role=admin;detail=v2', depth)
       await page.evaluate(() => document.fonts.ready)
-      await page.addStyleTag({ content: 'body > * .fixed:not([data-run-block] *) { opacity: 0 !important; }' })
+      await page.addStyleTag({ content: 'body > * .fixed:not([data-result-block] *) { opacity: 0 !important; }' })
       await page.screenshot({ path: join(out, `run-${depth}-${scheme}.png`), fullPage: true })
-      for (const block of ['outcome', 'sure', 'trade']) {
-        await page.locator(`[data-run-block="${block}"]`).screenshot({ path: join(out, `block-${block}-${depth}-${scheme}.png`) })
-      }
+      await open(page, `${SINGLE}?tab=checks`, 'role=admin;detail=v2', depth)
+      await page.addStyleTag({ content: 'body > * .fixed:not([data-result-block] *) { opacity: 0 !important; }' })
+      await page.screenshot({ path: join(out, `checks-${depth}-${scheme}.png`), fullPage: true })
     }
   }
 })

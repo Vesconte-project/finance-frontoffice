@@ -1,6 +1,7 @@
 import {
   ModelLabError,
   type CompareFact,
+  type CompareFactState,
   type CompareFactName,
   type CompareRef,
   type JobFact,
@@ -142,6 +143,19 @@ export function parseRunsParam(raw: string | string[] | undefined): CompareRef[]
   return out
 }
 
+/**
+ * The address read strictly: `valid` is false when the parameter is present but any
+ * part of it is malformed, so the page can say how to pick two runs instead of
+ * guessing from the part that read.
+ */
+export function readRunsParam(raw: string | string[] | undefined): Readonly<{ refs: CompareRef[]; valid: boolean }> {
+  const text = Array.isArray(raw) ? raw[0] : raw
+  if (!text) return { refs: [], valid: false }
+  const parts = text.split(',')
+  const refs = parseRunsParam(text)
+  return { refs, valid: refs.length > 0 && refs.length === parts.length && parts.length <= 2 }
+}
+
 export const refText = (ref: CompareRef): string => (ref.variantId ? `${ref.testId}:${ref.variantId}` : ref.testId)
 
 /* ---------- the facts shown ---------- */
@@ -171,6 +185,36 @@ export function factsClaim(comparison: RunComparison): string | null {
   const rows = factRows(comparison)
   if (!rows || !comparison.comparable || !rows.every((r) => r.state === 'same')) return null
   return rows.length === 5 ? 'All five the same' : 'All four the same'
+}
+
+/* ---------- the job guard (N-decisions §1, FO-6) ---------- */
+
+export type JobGuard = Readonly<{
+  /** `same`: both jobs recorded and equal. Anything else withholds the comparison. */
+  state: CompareFactState
+  a: string | null
+  b: string | null
+  /** The one honest line, with its reason; null when the jobs are the same. */
+  line: Readonly<{ lead: string; reason: string }> | null
+}>
+
+/**
+ * Whether two runs may be compared. Only a served `same` with both jobs recorded passes;
+ * a job the backend does not serve at all reads as not recorded, never as the same.
+ * No job is ever inferred here (AGENTS.md: never derive).
+ */
+export function jobGuard(comparison: RunComparison): JobGuard {
+  const fact = comparison.jobFact ?? null
+  const a = fact?.a.job ?? null
+  const b = fact?.b.job ?? null
+  // Served as the answer, but never trusted past the two job words it carries.
+  const state: CompareFactState = !fact || a === null || b === null ? 'unknown' : a !== b ? 'differs' : fact.state
+  if (state === 'same') return { state, a, b, line: null }
+  if (state === 'differs') {
+    const names = a && b ? `A does ${jobName(a).toLowerCase()}, B does ${jobName(b).toLowerCase()}. ` : ''
+    return { state, a, b, line: { lead: 'These runs do different jobs.', reason: `${names}Their results are not compared.` } }
+  }
+  return { state, a, b, line: { lead: 'These runs may do different jobs.', reason: 'A job is not recorded for one of them, so their results are not compared.' } }
 }
 
 /* ---------- words ---------- */

@@ -1,9 +1,10 @@
 import Link from 'next/link'
 import { Equal, EqualNot, Minus } from 'lucide-react'
 import EquityChart, { type ChartItem } from '@/components/model-lab/EquityChart'
+import FamilyMark from '@/components/model-lab/frame/FamilyMark'
 import MissingValue from '@/components/ui/MissingValue'
 import type { CompareFact, CompareFactState, ConfigDifference, DifferenceYear, IntervalEstimate, PairedDifference, RunComparison, VariantDetail } from '@/lib/model-lab/contract'
-import { FACT_LABEL, STATE_LABEL, differenceReasonText, differenceReasonWord, factRows, factsClaim, jobName } from '@/lib/model-lab/compare'
+import { type JobGuard, FACT_LABEL, STATE_LABEL, differenceReasonText, differenceReasonWord, factRows, factsClaim, jobName } from '@/lib/model-lab/compare'
 import { basisLabel, benchmarkName, reasonText, reasonWord } from '@/lib/model-lab/results'
 import { formatDayRange, formatFullDay, formatMonthYearTick } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
@@ -11,8 +12,9 @@ import { cn } from '@/lib/utils'
 import { Section, signed } from '../ui'
 
 /*
- * Compare two runs (frame K7, IA 2.6 "Compare runs"). The four facts come first; the
- * difference figure only when all four are the same, as the platform serves it. When
+ * Compare two runs (round-3 Compare board, IA 2.6). What changed comes first, then the
+ * facts, then the difference and the charts, and only for two runs of the same job
+ * (`JobGuard`). The difference figure only when every fact is the same, as the platform serves it. When
  * they differ, each run keeps its own chart and axis: never re-based to look alike.
  * Ink only: a fact's state is a shape, a loss is red with its sign, nothing is coloured
  * by size, and no word judges which run is better.
@@ -24,6 +26,8 @@ export type CompareSideView = Readonly<{
   /** "Run of Nov 28", with the variant for a set. */
   name: string
   statement: string
+  /** The side's job as the comparison serves it, in the reader's words; null when not recorded. */
+  job: string | null
   href: string
   detail: VariantDetail | null
 }>
@@ -348,7 +352,8 @@ export function Difference({ comparison }: { comparison: RunComparison }) {
 
 export function ConfigDiff({ rows, reason }: { rows: readonly ConfigDifference[] | null; reason: string | undefined }) {
   return (
-    <Section title="Settings that differ" aside={rows ? `${rows.length}` : null}>
+    <Section title="What changed" aside={rows ? `${rows.length}` : null}>
+      <div data-what-changed="">
       {rows === null ? (
         <MissingValue variant="label" reason={reasonWord(reason)} detail={reasonText(reason)} subject="Settings" />
       ) : rows.length === 0 ? (
@@ -376,7 +381,20 @@ export function ConfigDiff({ rows, reason }: { rows: readonly ConfigDifference[]
           </tbody>
         </table>
       )}
+      </div>
     </Section>
+  )
+}
+
+/* ---------- the job guard ---------- */
+
+/** The one honest line when the jobs differ or are not recorded; the page shows no difference then. */
+export function JobGuardLine({ guard }: { guard: JobGuard }) {
+  if (!guard.line) return null
+  return (
+    <p role="status" className="border-l-2 border-[var(--text)] py-1 pl-4 text-body-md text-content-primary" data-job-guard={guard.state}>
+      <span className="font-medium">{guard.line.lead}</span> <span className="text-content-secondary">{guard.line.reason}</span>
+    </p>
   )
 }
 
@@ -386,12 +404,15 @@ export function Sides({ a, b, change }: { a: CompareSideView; b: CompareSideView
   return (
     <ol className="grid gap-3 md:grid-cols-2" aria-label="Runs compared">
       {[a, b].map((side) => (
-        <li key={side.tag} className="flex min-w-0 items-start gap-3 rounded-md border border-[var(--line)] bg-[var(--surface)] px-4 py-3" data-compare-side={side.tag}>
-          <span aria-hidden="true" className={cn('inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-[1.5px] font-mono text-caption', side.tag === 'A' ? 'border-[var(--text)] text-content-primary' : 'border-dashed border-[var(--text-muted)] text-content-secondary')}>{side.tag}</span>
-          <div className="min-w-0 flex-1">
-            <Link href={side.href} className="text-body-sm font-medium text-content-primary underline-offset-2 hover:underline">
-              <span className="sr-only">{side.tag}: </span>{side.name}
-            </Link>
+        <li key={side.tag} className="flex min-w-0 items-start gap-3 rounded-md border border-[var(--line)] bg-[var(--surface)] px-4 py-3" data-compare-side={side.tag} data-side-job={side.job ?? ''}>
+          <div className="min-w-0 flex-1 space-y-1">
+            {/* A named pair: A is ink, B the accent (FV-35); the job is named for assistive technology, never by the hue alone. */}
+            <FamilyMark family={side.job ?? 'Job not recorded'} tone={side.tag === 'A' ? 'ink' : 'accent'} className="w-full text-body-sm font-medium">
+              <Link href={side.href} className="underline-offset-2 hover:underline">
+                <span className="font-mono">{side.tag}</span> · {side.name}
+              </Link>
+            </FamilyMark>
+            <p className="text-caption text-content-secondary" data-side-job-name="">Job · {side.job ?? 'not recorded'}</p>
             <p className="truncate text-caption text-content-muted" title={side.statement}>{side.statement}</p>
           </div>
           {side.tag === 'B' ? <Link href={change} className="shrink-0 text-caption text-[var(--color-accent)] underline underline-offset-2">Change</Link> : null}

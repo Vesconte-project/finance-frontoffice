@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useId, useRef, useState } from 'react'
 import { buttonClass } from '@/components/ui/Button'
@@ -28,7 +29,7 @@ type Refusal = Extract<KeepOutcome, { outcome: 'refused' }>
  * thesis's standing and the button becomes the "Kept" fact. A refusal is an answer, not a
  * fault: an inline warning with its reason and the guards that block, linking to their rows.
  */
-export default function KeepVariant({ testId, variantId, guardsHold, kept }: { testId: string; variantId: string; guardsHold: boolean; kept: boolean }) {
+export default function KeepVariant({ testId, variantId, guardsHold, kept, checksHref = '' }: { testId: string; variantId: string; guardsHold: boolean; kept: boolean; checksHref?: string }) {
   const router = useRouter()
   const id = useId()
   const [busy, setBusy] = useState(false)
@@ -98,7 +99,7 @@ export default function KeepVariant({ testId, variantId, guardsHold, kept }: { t
                     ))}
                   </ul>
                 ) : null}
-                {named.length ? <a href={`#${guardAnchor(named[0].id as GuardId)}`} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</a> : null}
+                {named.length ? <Link href={`${checksHref}#${guardAnchor(named[0].id as GuardId)}`} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</Link> : null}
               </div>
             )}
           />

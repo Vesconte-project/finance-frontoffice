@@ -8,6 +8,8 @@ import { expect, test, type Page } from '@playwright/test'
  */
 
 const BASE = process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100'
+// Without Clerk Development keys (a cloud agent), E2E_CLERK_PLACEHOLDER=1 stops Clerk's development handshake. Inert in CI.
+const placeholder = process.env.E2E_CLERK_PLACEHOLDER === '1'
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/tickers/index', (route) =>
@@ -24,6 +26,7 @@ async function preview(page: Page, state: string, depth = 'advanced') {
   await page.context().addCookies([
     { name: 'model_lab_preview', value: state, url: BASE },
     { name: 'model_lab_depth', value: depth, url: BASE },
+    ...(placeholder ? [{ name: '__clerk_db_jwt', value: 'dvb_placeholder', url: BASE }, { name: '__client_uat', value: '0', url: BASE }] : []),
   ])
 }
 
@@ -172,6 +175,9 @@ test('a set run: no colour for magnitude, the set view first, numbered lines', a
   await expect(page.getByRole('heading', { name: /^Run( of .+)?$/, level: 1 })).toBeVisible()
   await expect(page.locator('[data-run-kind]')).toContainText('Set of 27 variants')
   await expect(page.locator('[data-run-kind]')).toContainText('Price return')
+  // The set view is the set's Variants tab (FO-4).
+  await page.getByRole('link', { name: /^Variants/ }).click()
+  await expect(page.locator('[data-run-report="variants"]')).toBeVisible()
   // The set view reads depth (the Sharpe strip), so a set has the detail switch too.
   await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(1)
   const cells = page.getByRole('table').getByRole('button')
@@ -197,46 +203,50 @@ test('a single run opens at the same kind of address, with its path back to the 
   // The latest run's guards: one mark each, opening its row on the run page; claim and stress are read on the run (F2.2).
   const marks = page.getByRole('region', { name: 'Latest run' }).locator('[data-check-family="guard"] a')
   await expect(marks).toHaveCount(6)
-  await expect(marks.first()).toHaveAttribute('href', /^\/lab\/runs\/[0-9a-f-]{36}#check-inputs_known_before_use$/)
+  await expect(marks.first()).toHaveAttribute('href', /^\/lab\/runs\/[0-9a-f-]{36}\?tab=checks#check-inputs_known_before_use$/)
   await expect(page.getByRole('region', { name: 'Latest run' }).locator('[data-check-family="claim"]')).toHaveCount(0)
   await page.getByRole('region', { name: 'Latest run' }).getByRole('link', { name: 'Open run' }).click()
   await expect(page).toHaveURL(/\/lab\/runs\/[0-9a-f-]{36}$/)
   await expect(page.locator('[data-run-kind]')).toContainText('Single run')
-  // One variant is not a set: no set view; its eight blocks in fixed order.
+  // One variant is not a set: no set view and no Variants tab; its report opens on the Overview (FO-4).
   await expect(page.locator('[data-set-view]')).toHaveCount(0)
-  expect(await page.locator('[data-run-block]').evaluateAll((els) => els.map((e) => e.getAttribute('data-run-block')))).toEqual(['claim', 'outcome', 'sure', 'when', 'why', 'trade', 'data', 'receipt'])
+  await expect(page.locator('[data-run-report="overview"]')).toBeVisible()
+  await expect(page.getByRole('link', { name: /^Variants/ })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: /^Run of [A-Z][a-z]{2} \d{1,2}/, level: 1 })).toBeVisible()
-  await expect(page.locator('[data-ledger]')).toContainText(/Trial \d+ of \d+ on this thesis/)
-  // Six guards, each in the block holding its evidence; counts stay inside the family (IA §3.3).
-  await expect(page.locator('[data-check-row]')).toHaveCount(6)
-  await expect(page.locator('[data-run-block="trade"] [data-check-row="costs_charged"]')).toHaveCount(1)
-  await expect(page.locator('[data-run-block="claim"] [data-check-row="period_used_vs_asked"]')).toHaveCount(1)
-  await expect(page.locator('[data-check-row="traded_after_signal"]')).toHaveAttribute('data-check-state', 'not_evaluated')
-  await expect(page.locator('[data-check-row="traded_after_signal"]')).toContainText('Not evaluated')
-  await expect(page.locator('[data-run-checks] [data-guard-count]')).toHaveText(/^\d of 6( · \d (does|do) not hold)?( · \d not evaluated)?$/)
   // Claim and stress counted inside their family (B2.5); an older bundle leaves every stress check not evaluated. Placebo is not built.
+  await expect(page.locator('[data-run-checks] [data-guard-count]')).toHaveText(/^\d of 6( · \d (does|do) not hold)?( · \d not evaluated)?$/)
   await expect(page.locator('[data-run-checks] [data-family-count="stress"]')).toHaveText('0 of 4 · 4 not evaluated')
   await expect(page.locator('[data-run-checks] [data-check-family="placebo"] [data-missing-value]')).toHaveAttribute('data-reason', 'Not built yet')
-  // The period asked and used, marked where they differ; the receipt's values each copy.
-  await expect(page.locator('[data-period-asked]')).toBeVisible()
-  await expect(page.locator('[data-run-block="receipt"] [data-copy-value]')).toHaveCount(7)
-  await expect(page.locator('[data-run-block="receipt"]').getByRole('button', { name: 'Copy seed' })).toBeVisible()
   // The same five headline figures as the thesis's latest run, the chart on one time axis.
   await expect(page.locator('[data-headline] dt')).toHaveCount(8)
   await expect(page.locator('[data-headline] dt').nth(3)).toContainText('Worst fall')
   // Headline figures carry their 90% range on a scale with zero, and n beside them (finance-backend #148).
   await expect(page.locator('[data-headline] [data-whisker] [data-zero]').first()).toBeAttached()
   await expect(page.locator('[data-headline] [data-whisker]').first()).toContainText(/^90% [+−]\d/)
-  await expect(page.locator('[data-effective-n]')).toHaveText(/^n = [\d,]+ days · ~\d+ independent \d+-day windows$/)
-  // How sure: each range, the chance line against this variant, and the probability on its 0 to 1 scale.
-  const sure = page.locator('[data-run-block="sure"]')
-  await expect(sure.locator('[data-range-row]')).toHaveCount(3)
-  await expect(sure.locator('[data-range-method]')).toContainText('of 512 resampled paths')
-  await expect(sure.locator('[data-chance-words]').first()).toContainText(/(best of [\d,]+ by chance|1 trial) ≈ [+−]?\d\.\d\d \(assuming independent trials\)/)
-  await expect(sure.locator('[data-deflated] [role="img"]')).toHaveAttribute('aria-label', /^\d\.\d\d on a scale from 0 to 1$/)
-  await expect(sure.locator('[data-not-built]')).toHaveCount(0)
+  await expect(page.locator('[data-effective-n]').first()).toHaveText(/^n = [\d,]+ days · ~\d+ independent \d+-day windows$/)
   await expect(page.locator('[data-run-timeline] [data-underwater]')).toHaveCount(1)
   await expect(page.locator('[data-run-timeline] [data-exposure]')).toHaveCount(1)
+  // The Checks tab: six guards together, each with its state; the period asked and used; the receipt's values each copy.
+  await page.getByRole('link', { name: 'Checks', exact: true }).click()
+  await expect(page.locator('[data-run-report="checks"]')).toBeVisible()
+  await expect(page).toHaveURL(/\?tab=checks$/)
+  await expect(page.locator('[data-result-block="honesty.checks"] [data-check-row]')).toHaveCount(6)
+  await expect(page.locator('[data-check-row="costs_charged"]')).toHaveCount(1)
+  await expect(page.locator('[data-check-row="period_used_vs_asked"]')).toHaveCount(1)
+  await expect(page.locator('[data-check-row="traded_after_signal"]')).toHaveAttribute('data-check-state', 'not_evaluated')
+  await expect(page.locator('[data-check-row="traded_after_signal"]')).toContainText('Not evaluated')
+  await expect(page.locator('[data-ledger]')).toContainText(/Trial \d+ of \d+ on this thesis/)
+  await expect(page.locator('[data-period-asked]')).toBeVisible()
+  const receipt = page.locator('[data-result-block="honesty.envelope"]')
+  await expect(receipt.locator('[data-copy-value]')).toHaveCount(7)
+  await expect(receipt.getByRole('button', { name: 'Copy seed' })).toBeVisible()
+  // How sure: each range, the chance line against this variant, and the probability on its 0 to 1 scale.
+  const ranges = page.locator('[data-result-block="honesty.intervals"]')
+  await expect(ranges.locator('[data-range-row]')).toHaveCount(3)
+  await expect(ranges.locator('[data-range-method]')).toContainText('of 512 resampled paths')
+  const luck = page.locator('[data-result-block="honesty.chance_line"]')
+  await expect(luck.locator('[data-chance-words]').first()).toContainText(/(best of [\d,]+ by chance|1 trial) ≈ [+−]?\d\.\d\d \(assuming independent trials\)/)
+  await expect(luck.locator('[data-deflated] [role="img"]')).toHaveAttribute('aria-label', /^\d\.\d\d on a scale from 0 to 1$/)
   const path = page.getByRole('navigation', { name: 'Path' })
   await expect(path.getByRole('link', { name: /Quiet, low-volatility/ })).toHaveAttribute('href', /^\/lab\/theses\//)
   await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Lab home', 'Runs', 'New thesis', 'Feature Lab', 'Models'])

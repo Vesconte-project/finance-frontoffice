@@ -1168,6 +1168,11 @@ export type VariantDetail = Readonly<{
   checkFamilies?: CheckFamilies | null
   /** A signal test's block (kind K1); absent on a strategy run and from every backend today. Null with `unavailable.signalTest`. */
   signalTest?: SignalTest | null
+  /* FO-4: four blocks the backend serves on variant detail (`run-context.ts`). Absent from older backends; null with their reason. */
+  regimes?: RegimeBlock | null
+  namedEpisodes?: NamedEpisodes | null
+  seedVariance?: SeedVariance | null
+  benchmarks?: BenchmarkBlock | null
   unavailable: Readonly<Record<string, string>>
 }>
 
@@ -1380,6 +1385,102 @@ export type RunComparison = Readonly<{
 
 /** One side asked for: a run and, for a set, the variant. */
 export type CompareRef = Readonly<{ testId: string; variantId: string | null }>
+
+/* ---------- run context blocks on variant detail (FO-4; finance-backend B2.8, B4.4, R5 D2) ---------- */
+
+/** The market label known on each day (B2.8, `app/model_lab_regimes.py`): `high` is a rough market, `low` a calm one. */
+export type Regime = 'high' | 'low' | 'missing'
+export type RegimeSummary = Readonly<{
+  regime: Regime
+  days: number
+  spells: number
+  rows: number
+  suppressedRows: number
+  reducedRows: number
+  seriesDays: number
+  /** Percent, compounded over the days of the daily series in this label. */
+  netReturn: number | null
+  benchmarkReturn: number | null
+}>
+export type RegimeSpell = Readonly<{ regime: Regime; firstDate: string; lastDate: string; days: number }>
+export type RegimeBlock = Readonly<{
+  version: 1
+  column: 'vix_regime_high'
+  threshold: number
+  featureLagSessions: number | null
+  labels: readonly Readonly<{ date: string; regime: 'high' | 'low' | null }>[]
+  regimes: readonly RegimeSummary[]
+  spells: readonly RegimeSpell[]
+}>
+
+/** A fixed, versioned market episode (B4.4, `app/model_lab_episodes.py`); numbers only when the run covers it whole. */
+export type NamedEpisode = Readonly<{
+  id: string
+  name: string
+  start: string
+  end: string
+  description: string
+  coverage: 'covered' | 'partly_covered' | 'not_covered'
+  firstDate: string | null
+  lastDate: string | null
+  sessions: number | null
+  /** Percent, close of `firstDate` to close of `lastDate`. */
+  strategyReturn: number | null
+  benchmarkReturn: number | null
+  /** Points. */
+  excessPoints: number | null
+  /** Mean daily gross exposure, percent. */
+  averageGrossExposure: number | null
+}>
+export type NamedEpisodes = Readonly<{
+  version: string
+  contentSha256: string
+  definition: string
+  firstDate: string
+  lastDate: string
+  covered: number
+  episodes: readonly NamedEpisode[]
+}>
+
+/** The run's own seed and the extra seeds the engine refitted (B4.4, `app/model_lab_seed_variance.py`). */
+export type SeedRun = Readonly<{
+  seed: number | null
+  runSeed: boolean
+  status: 'ok' | 'failed' | 'skipped'
+  reason: 'time_budget' | null
+  foldCount: number
+  metrics: readonly Readonly<{ metricName: string; value: number | null }>[]
+  netReturn: number | null
+  excessReturn: number | null
+}>
+export type SeedMetricSpread = Readonly<{ metricName: string; n: number; runValue: number | null; min: number | null; median: number | null; max: number | null }>
+export type SeedVariance = Readonly<{
+  seedParameter: string
+  runSeed: number | null
+  n: number
+  completed: number
+  seeds: readonly SeedRun[]
+  summary: readonly SeedMetricSpread[]
+}>
+
+/** Every benchmark drawn together at read time (R5 D2, `app/model_lab_benchmarks.py`); not counted as trials. */
+export type BenchmarkLine = Readonly<{
+  symbol: string
+  choice: 'market' | 'big-tech' | 'total-market' | 'small-caps' | null
+  declared: boolean
+  equity: readonly number[]
+  /** Percent. */
+  totalReturn: number
+  excessPoints: number | null
+  daysMissing: number
+}>
+export type BenchmarkBlock = Readonly<{
+  version: 1
+  declared: string
+  basis: 'price' | 'total_return' | null
+  countedAsTrials: false
+  series: readonly BenchmarkLine[]
+}>
 
 /* ---------- result blocks (K-architecture §2.10) ---------- */
 

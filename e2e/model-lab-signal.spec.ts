@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
+import { streamed } from './fixtures/streaming'
 
 /*
  * The signal-test page variant (kind K1, F4.1b) on the synthetic fixture: a staircase per
@@ -36,14 +37,16 @@ async function expectDataFacts(page: Page) {
   await expect(data).not.toContainText('The engine did not export this')
 }
 
-async function open(page: Page, depth: string, path = SIGNAL, state = 'role=investor') {
+/** Opens a run; `ready` is what the page draws once it is in: the signal view's Why block, or the run report. */
+async function open(page: Page, depth: string, path = SIGNAL, state = 'role=investor', ready = '[data-run-block="why"]') {
   await page.context().addCookies([
     { name: 'model_lab_preview', value: encodeURIComponent(state), url: BASE },
     { name: 'model_lab_depth', value: depth, url: BASE },
     ...(placeholder ? [{ name: '__clerk_db_jwt', value: 'dvb_placeholder', url: BASE }, { name: '__client_uat', value: '0', url: BASE }] : []),
   ])
   await page.goto(path)
-  await expect(page.locator('[data-run-block="why"]')).toBeVisible()
+  await streamed(page)
+  await expect(page.locator(ready)).toBeVisible()
 }
 
 /** Elements painted in the gain or loss colour: none in a signal test. */
@@ -168,17 +171,24 @@ test('full (admin): every step with its rows, how it was measured, and no engine
   await expect(receipt.getByText('Backtest engine')).toHaveCount(0)
 })
 
-test('a strategy run keeps every part: no signal parts and no "does not apply" line', async ({ page }) => {
-  await open(page, 'advanced', STRATEGY, 'role=investor;detail=audit')
-  await expect(page.locator('[data-does-not-apply], [data-staircases], [data-ic-horizons]')).toHaveCount(0)
-  await expect(page.locator('[data-run-block="outcome"] [data-headline]')).toHaveCount(1)
-  await expect(page.locator('[data-run-block="why"] [data-not-built]')).toContainText('score by horizon')
+test('a strategy run opens the run report: no signal parts and no "does not apply" line', async ({ page }) => {
+  const report = async (query: string) => {
+    await page.goto(`${STRATEGY}${query}`)
+    await streamed(page)
+    await expect(page.locator('[data-run-report]')).toBeVisible()
+    await expect(page.locator('[data-does-not-apply], [data-staircases], [data-ic-horizons], [data-signal-data-facts]')).toHaveCount(0)
+  }
+  await open(page, 'advanced', SIGNAL, 'role=investor;detail=audit')
+  await report('')
+  await expect(page.locator('[data-run-block]')).toHaveCount(0)
+  await expect(page.locator('[data-result-block="outcome.headline"] [data-headline]')).toHaveCount(1)
   // A served day count is printed after the range, with no mark.
-  const period = page.locator('[data-run-block="claim"] [data-period-used]')
+  await report('?tab=checks')
+  const period = page.locator('[data-result-block="honesty.envelope"] [data-period-used]')
   await expect(period).toContainText(/\d days/)
   await expect(period.locator('[data-period-days-missing]')).toHaveCount(0)
-  await expect(page.locator('[data-signal-data-facts]')).toHaveCount(0)
-  await expect(page.locator('[data-run-block="data"] [data-part="When each input was known"]')).toHaveCount(1)
+  await report('?block=data.timing')
+  await expect(page.locator('[data-result-block="data.timing"] [data-part="When each input was known"]')).toHaveCount(1)
 })
 
 test('at 390 and 320 px the signal blocks stay inside the page, and a step’s mark opens its reason by keyboard', async ({ page }) => {
@@ -272,15 +282,18 @@ test('captures for the contact sheet (PLAYWRIGHT_CAPTURE=1)', async ({ browser }
     await p.screenshot({ path: join(out, `signal-page-${label}-${scheme}-${width}.png`), fullPage: true, animations: 'disabled' })
     await context.close()
   }
-  // The #178 follow-ups on a strategy run: the audit axis ends, and a missing moment beside the timing track.
+  // The #178 follow-ups on a strategy run, which opens the run report (FO-4): the audit axis ends
+  // (Checks tab), and a missing moment beside the timing track (the timing block opened in full).
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: 'light', reducedMotion: 'reduce' })
   const p = await context.newPage()
-  await open(p, 'advanced', STRATEGY, 'role=investor;detail=audit')
+  await open(p, 'advanced', `${STRATEGY}?tab=checks`, 'role=investor;detail=audit', '[data-run-report="checks"]')
   await p.addStyleTag({ content: HIDE_FIXED })
   await p.locator('[data-leakage-audit]').screenshot({ path: join(out, 'nits-audit-axis-advanced-light-1440.png'), animations: 'disabled' })
+  await open(p, 'advanced', `${STRATEGY}?block=data.timing`, 'role=investor;detail=audit', '[data-run-report="overview"]')
+  await p.addStyleTag({ content: HIDE_FIXED })
   await p.locator('[data-timing-lines]').screenshot({ path: join(out, 'nits-timing-track-advanced-light-1440.png'), animations: 'disabled' })
   // A bundle with no recorded lag: used and traded stay off the axis, each with its mark and reason.
-  await open(p, 'advanced', STRATEGY, 'role=investor;detail=no-lag')
+  await open(p, 'advanced', `${STRATEGY}?block=data.timing`, 'role=investor;detail=no-lag', '[data-run-report="overview"]')
   await p.addStyleTag({ content: HIDE_FIXED })
   await p.locator('[data-timing-lines]').screenshot({ path: join(out, 'nits-timing-no-lag-advanced-light-1440.png'), animations: 'disabled' })
   await context.close()

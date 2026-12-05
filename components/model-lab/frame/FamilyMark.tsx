@@ -13,6 +13,7 @@ export default function FamilyMark({
   family,
   children,
   shape = 'ring',
+  tone,
   className,
   held,
 }: {
@@ -21,15 +22,17 @@ export default function FamilyMark({
   /** The name shown beside the mark; the family's own name when absent. */
   children?: React.ReactNode
   shape?: 'ring' | 'dot'
+  /** A named pair's side (Compare, FV-35): A is ink, B is the accent; the family's hue is not used. */
+  tone?: 'ink' | 'accent'
   className?: string
   /** The hues this screen draws (`screenHues`); a family outside them is drawn in ink. Omitted: its own hue. */
   held?: ReadonlySet<FamilyHue>
 }) {
   const named = children !== undefined && children !== null
   const hue = heldHue(family, held)
-  const color = hue ? `var(--fam-${hue})` : 'var(--text-small)'
+  const color = tone === 'accent' ? 'var(--color-accent)' : tone === 'ink' ? 'var(--text)' : hue ? `var(--fam-${hue})` : 'var(--text-small)'
   return (
-    <span className={cn('inline-flex min-w-0 items-center gap-2 text-content-primary', className)} data-family={hue ?? 'ink'}>
+    <span className={cn('inline-flex min-w-0 items-center gap-2 text-content-primary', className)} data-family={tone ?? hue ?? 'ink'}>
       <span
         aria-hidden="true"
         title={family}

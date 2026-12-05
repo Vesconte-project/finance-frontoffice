@@ -2,11 +2,13 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
+import { streamed } from './fixtures/streaming'
 
 /*
- * Run page blocks 5 (Why) and 7 (Data) on the synthetic fixtures (F4.1a): the tests that
- * tried to break it (data, "Not judged yet") beside the prediction parts, rows dropped
- * by each filter, when each input was known, and the named limit for delisted stocks.
+ * The run report's prediction and data blocks on the synthetic fixtures (F4.1a, FO-4): the
+ * inputs and the calibration opened in full (`?block=`), the tests that tried to break it
+ * (data, "Not judged yet") on the Checks tab, rows dropped by each filter, when each input
+ * was known, and the named limit for delisted stocks under "What was tested".
  * `detail=audit` is a thorough run's bundle with the leakage audit; `v1` an older bundle.
  * PLAYWRIGHT_CAPTURE=1 also writes the contact-sheet captures to CAPTURE_DIR.
  */
@@ -19,22 +21,26 @@ const capture = process.env.PLAYWRIGHT_CAPTURE === '1'
 // and the placeholder host's own failures are the only console errors set aside. Inert in CI.
 const placeholder = process.env.E2E_CLERK_PLACEHOLDER === '1'
 // Close-ups of one block: the fixed site header and the fixture preview control would sit over it.
-const HIDE_FIXED = 'body > * .fixed:not([data-run-block] *) { opacity: 0 !important; }'
+const HIDE_FIXED = 'body > * .fixed:not([data-result-block] *) { opacity: 0 !important; }'
 const out = process.env.CAPTURE_DIR || 'test-results/model-lab-f41-blocks'
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
 })
 
-async function open(page: Page, state: string, depth: string) {
+async function open(page: Page, state: string, depth: string, query = '') {
   await page.context().addCookies([
     { name: 'model_lab_preview', value: encodeURIComponent(state), url: BASE },
     { name: 'model_lab_depth', value: depth, url: BASE },
     ...(placeholder ? [{ name: '__clerk_db_jwt', value: 'dvb_placeholder', url: BASE }, { name: '__client_uat', value: '0', url: BASE }] : []),
   ])
-  await page.goto(SINGLE)
-  await expect(page.locator('[data-run-block="why"]')).toBeVisible()
+  await page.goto(`${SINGLE}${query}`)
+  await streamed(page)
+  await expect(page.locator('[data-run-report]')).toBeVisible()
 }
+
+const CAPTURED = ['why.importance', 'data.timing'] as const
+const block = (page: Page, id: string) => page.locator(`[data-result-block="${id}"]`)
 
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
 
@@ -45,36 +51,43 @@ test('guided: one input chart, the audit as counts not judged, rows by filter an
     errors.push(`${m.text()} ${m.location().url}`)
   })
   await open(page, 'role=investor;detail=audit', 'guided')
-  const why = page.locator('[data-run-block="why"]')
+  // The overview says when the data was known in one line, and opens each block by address.
+  await expect(block(page, 'data.timing').locator('[data-timing-summary]')).toContainText('7 inputs · used 1 session after measured')
+  await block(page, 'why.importance').getByRole('link', { name: 'Open What drove it' }).click()
+  await expect(page).toHaveURL(/\?block=why\.importance$/)
+  const why = block(page, 'why.importance')
   // The inputs are drawn once, by the served prediction block (B2.7), with its direction part.
   await expect(why.locator('[data-drivers]')).toHaveCount(1)
   await expect(why.locator('[data-part="Inputs the model leaned on"]')).toHaveCount(1)
   await expect(why.locator('[data-part="Direction of each input"]')).toHaveCount(1)
-  await expect(why.locator('[data-calibration]')).toHaveCount(1)
-  // Not built names what is not built, never the calibration chart drawn above it.
-  await expect(why.locator('[data-not-built]')).toHaveCount(1)
-  await expect(why.locator('[data-not-built]')).toContainText('score by horizon · share of the best days')
-  await expect(why.locator('[data-not-built]')).not.toContainText('predicted against what happened')
-  await expect(why.locator('[data-audit-counts]')).toContainText('6 tests · 5 ran · 1 did not run')
-  await expect(why.locator('[data-not-judged]')).toContainText(/^Not judged yet/)
+  await page.locator('[data-back-to-overview]').click()
+  await expect(page.locator('[data-report-cards]')).toBeVisible()
+
+  await open(page, 'role=investor;detail=audit', 'guided', '?block=prediction.calibration')
+  await expect(block(page, 'prediction.calibration').locator('[data-calibration]')).toHaveCount(1)
+
+  await open(page, 'role=investor;detail=audit', 'guided', '?tab=checks')
+  const audit = block(page, 'honesty.leakage_audit')
+  await expect(audit.locator('[data-audit-counts]')).toContainText('6 tests · 5 ran · 1 did not run')
+  await expect(audit.locator('[data-not-judged]')).toHaveText(/^Not judged yet/)
   // Data, not checks: no state mark and no rows at Guided.
-  await expect(why.locator('[data-check-mark], [data-check-row]')).toHaveCount(0)
-  await expect(why.locator('[data-audit-test]')).toHaveCount(0)
-  const data = page.locator('[data-run-block="data"]')
+  await expect(audit.locator('[data-check-mark], [data-check-row]')).toHaveCount(0)
+  await expect(audit.locator('[data-audit-test]')).toHaveCount(0)
+  const limit = block(page, 'honesty.envelope').locator('[data-named-limit="survivorship"]')
+  await expect(limit.getByRole('heading', { name: 'Stocks from today’s list' })).toBeVisible()
+  await expect(limit.getByRole('link', { name: 'See stocks used' })).toHaveAttribute('href', /\?tab=checks#what-was-tested$/)
+
+  await open(page, 'role=investor;detail=audit', 'guided', '?block=data.folds')
+  const data = block(page, 'data.folds')
   await expect(data.locator('[data-row-filter]')).toHaveCount(3)
   await expect(data.locator('[data-row-filter="incomplete_rows"]')).toContainText('dropped')
   await expect(data.locator('[data-row-filter="feature_selection"]')).toContainText('None dropped')
-  await expect(data.locator('[data-timing-summary]')).toContainText('7 inputs · used 1 session after measured')
-  await expect(data.locator('[data-timing-lines]')).toHaveCount(0)
-  const limit = data.locator('[data-named-limit="survivorship"]')
-  await expect(limit.getByRole('heading', { name: 'Stocks from today’s list' })).toBeVisible()
-  await expect(limit.getByRole('link', { name: 'See stocks used' })).toHaveAttribute('href', '#claim')
   expect(errors).toEqual([])
 })
 
 test('advanced: each audit test on its score scale, and each input group on one session axis', async ({ page }) => {
-  await open(page, 'role=investor;detail=audit', 'advanced')
-  const why = page.locator('[data-run-block="why"]')
+  await open(page, 'role=investor;detail=audit', 'advanced', '?tab=checks')
+  const why = block(page, 'honesty.leakage_audit')
   await expect(why.locator('[data-audit-test]')).toHaveCount(6)
   await expect(why.locator('[data-audit-strip]')).toHaveCount(5)
   await expect(why.locator('[data-audit-group]')).toHaveCount(2)
@@ -92,7 +105,7 @@ test('advanced: each audit test on its score scale, and each input group on one 
   await expect(why.locator('[data-audit-test="permutation"] [data-null-band]')).toHaveCount(1)
   await expect(why.locator('[data-skill-kept]').first()).toHaveText('keeps 83%')
   await expect(why.locator('[data-audit-facts]')).toHaveCount(0)
-  // Ink only: nothing in block 5 is painted in the gain colour.
+  // Ink only: nothing in the audit is painted in the gain colour.
   const painted = await why.evaluate((root) => {
     const probe = document.createElement('i')
     probe.style.color = 'var(--up)'
@@ -102,7 +115,8 @@ test('advanced: each audit test on its score scale, and each input group on one 
     return [...root.querySelectorAll('*')].filter((el) => { const s = getComputedStyle(el); return s.backgroundColor === up || s.color === up }).length
   })
   expect(painted).toBe(0)
-  const data = page.locator('[data-run-block="data"]')
+  await open(page, 'role=investor;detail=audit', 'advanced', '?block=data.timing')
+  const data = block(page, 'data.timing')
   await expect(data.locator('[data-timing-group]')).toHaveCount(2)
   await expect(data.locator('[data-timing-group="context"]')).toContainText('market context')
   // Published is never placed on the axis: its dashed mark and reason sit beside it.
@@ -116,8 +130,8 @@ test('advanced: each audit test on its score scale, and each input group on one 
 })
 
 test('full (admin): every input, the audit seeds and draws, the timing contract and the rows at each step', async ({ page }) => {
-  await open(page, 'role=admin;detail=audit', 'lab')
-  const why = page.locator('[data-run-block="why"]')
+  await open(page, 'role=admin;detail=audit', 'lab', '?tab=checks')
+  const why = block(page, 'honesty.leakage_audit')
   await expect(why.locator('[data-audit-facts]').first()).toContainText('seed 1701')
   // Each fact stays on one line, and a separator stays with the fact before it: no line starts with "·".
   const wrapped = await why.locator('[data-audit-fact]').evaluateAll((els) => els.filter((el) => { const s = getComputedStyle(el); return s.whiteSpace !== 'nowrap' || el.getBoundingClientRect().height > 1.5 * parseFloat(s.lineHeight) }).length)
@@ -125,28 +139,37 @@ test('full (admin): every input, the audit seeds and draws, the timing contract 
   const leading = await why.locator('[data-audit-fact]').evaluateAll((els) => els.filter((el) => (el.textContent ?? '').trim().startsWith('·')).length)
   expect(leading).toBe(0)
   // Full lists every input once, in the served prediction block's chart and table.
-  await expect(why.locator('[data-drivers] [data-driver]')).toHaveCount(6)
-  await expect(why.locator('[data-drivers]')).toHaveCount(1)
-  const data = page.locator('[data-run-block="data"]')
+  await open(page, 'role=admin;detail=audit', 'lab', '?block=why.importance')
+  await expect(block(page, 'why.importance').locator('[data-drivers] [data-driver]')).toHaveCount(6)
+  await expect(block(page, 'why.importance').locator('[data-drivers]')).toHaveCount(1)
+  await open(page, 'role=admin;detail=audit', 'lab', '?block=data.timing')
+  const data = block(page, 'data.timing')
   await expect(data.locator('[data-timing-contract] dt')).toHaveCount(8)
   await expect(data.locator('[data-timing-contract]')).toContainText('America/New_York')
-  await expect(data.locator('[data-row-steps]')).toHaveCount(1)
+  await open(page, 'role=admin;detail=audit', 'lab', '?block=data.folds')
+  await expect(block(page, 'data.folds').locator('[data-row-steps]')).toHaveCount(1)
 })
 
-test('an older bundle keeps every part in place with its reason', async ({ page }) => {
+test('an older bundle keeps its blocks in place, each not evaluated with its reason', async ({ page }) => {
   await open(page, 'role=investor;detail=v1', 'advanced')
-  const why = page.locator('[data-run-block="why"]')
-  await expect(why.locator('[data-part="Tests that tried to break it"]')).toHaveAttribute('data-absent', 'Not tested')
-  await expect(why.locator('[data-part="Inputs the model leaned on"]')).toHaveAttribute('data-absent', 'Not recorded')
-  const data = page.locator('[data-run-block="data"]')
-  await expect(data.locator('[data-part="Rows dropped before scoring"]')).toHaveAttribute('data-absent', 'Not recorded')
-  await expect(data.locator('[data-timing-lines]')).toHaveCount(1)
-  await expect(data.locator('[data-named-limit]')).toHaveCount(1)
+  // What the older bundle does not export reads "Not evaluated" with its reason, never a blank.
+  for (const id of ['data.folds', 'context.regimes']) {
+    await expect(block(page, id)).toContainText('Not evaluated')
+    await expect(block(page, id).getByRole('link', { name: /^Open / })).toHaveCount(0)
+  }
+  // What drove it stays open on the stocks that drove the run, served apart from the model's importance.
+  await expect(block(page, 'why.importance')).not.toContainText('Not evaluated')
+  await expect(block(page, 'why.importance').locator('[data-top-contribution]')).toHaveCount(1)
+  await open(page, 'role=investor;detail=v1', 'advanced', '?tab=checks')
+  await expect(block(page, 'honesty.leakage_audit')).toContainText('Not evaluated')
+  await expect(block(page, 'honesty.envelope').locator('[data-named-limit]')).toHaveCount(1)
+  await open(page, 'role=investor;detail=v1', 'advanced', '?block=data.timing')
+  await expect(block(page, 'data.timing').locator('[data-timing-lines]')).toHaveCount(1)
 })
 
 test('a moment with no session stays off the axis: used not recorded is its mark and reason, never a placed stop', async ({ page }) => {
-  await open(page, 'role=investor;detail=no-lag', 'advanced')
-  const data = page.locator('[data-run-block="data"]')
+  await open(page, 'role=investor;detail=no-lag', 'advanced', '?block=data.timing')
+  const data = block(page, 'data.timing')
   const group = data.locator('[data-timing-group="feature"]')
   await expect(group.locator('[data-missing-stop="used"]')).toBeVisible()
   await expect(group.locator('[data-missing-stop="used"] [data-missing-value]')).toHaveAttribute('data-reason', 'Not recorded')
@@ -155,13 +178,13 @@ test('a moment with no session stays off the axis: used not recorded is its mark
   await expect(data.locator('[data-timing-summary]')).toContainText('used after measured')
 })
 
-test('at 390 and 320 px blocks 5 and 7 stay inside the page, and their marks take focus where they explain', async ({ page }) => {
+test('at 390 and 320 px the opened blocks stay inside the page, and their marks take focus where they explain', async ({ page }) => {
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 })
-    await open(page, 'role=admin;detail=audit', 'lab')
-    expect(await overflow(page)).toBeLessThanOrEqual(0)
-    for (const block of ['why', 'data']) {
-      const box = (await page.locator(`[data-run-block="${block}"]`).boundingBox())!
+    for (const [query, id] of [['?block=why.importance', 'why.importance'], ['?block=data.timing', 'data.timing'], ['?tab=checks', 'honesty.leakage_audit']] as const) {
+      await open(page, 'role=admin;detail=audit', 'lab', query)
+      expect(await overflow(page)).toBeLessThanOrEqual(0)
+      const box = (await block(page, id).boundingBox())!
       expect(box.x + box.width).toBeLessThanOrEqual(width)
     }
   }
@@ -183,13 +206,13 @@ test('captures for the contact sheet (PLAYWRIGHT_CAPTURE=1)', async ({ page, bro
         const context = await browser.newContext({ viewport: { width, height: width > 800 ? 900 : 844 }, deviceScaleFactor: 2, colorScheme: scheme, reducedMotion: 'reduce' })
         const p = await context.newPage()
         await p.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
-        await open(p, `role=${role};detail=audit`, depth)
-        await p.waitForLoadState('networkidle').catch(() => undefined)
-        await p.addStyleTag({ content: HIDE_FIXED })
-        for (const block of ['why', 'data']) {
-          const name = `block-${block === 'why' ? 5 : 7}-${block}-${label}-${scheme}-${width}`
-          await p.locator(`[data-run-block="${block}"]`).screenshot({ path: join(out, `${name}.png`), animations: 'disabled' })
-          words[name] = await p.locator(`[data-run-block="${block}"]`).evaluate((el) => (el as HTMLElement).innerText.split(/\s+/).filter(Boolean).length)
+        for (const id of CAPTURED) {
+          await open(p, `role=${role};detail=audit`, depth, `?block=${id}`)
+          await p.waitForLoadState('networkidle').catch(() => undefined)
+          await p.addStyleTag({ content: HIDE_FIXED })
+          const name = `block-${id}-${label}-${scheme}-${width}`
+          await block(p, id).screenshot({ path: join(out, `${name}.png`), animations: 'disabled' })
+          words[name] = await block(p, id).evaluate((el) => (el as HTMLElement).innerText.split(/\s+/).filter(Boolean).length)
         }
         await context.close()
       }
@@ -200,10 +223,12 @@ test('captures for the contact sheet (PLAYWRIGHT_CAPTURE=1)', async ({ page, bro
   const p = await context.newPage()
   await open(p, 'role=investor;detail=v1', 'advanced')
   await p.addStyleTag({ content: HIDE_FIXED })
-  for (const block of ['why', 'data']) await p.locator(`[data-run-block="${block}"]`).screenshot({ path: join(out, `block-${block === 'why' ? 5 : 7}-${block}-older-bundle-light-1440.png`), animations: 'disabled' })
-  await open(p, 'role=investor;detail=audit', 'advanced')
-  await p.addStyleTag({ content: HIDE_FIXED })
-  for (const block of ['why', 'data']) await p.locator(`[data-run-block="${block}"]`).screenshot({ path: join(out, `block-${block === 'why' ? 5 : 7}-${block}-advanced-light-1440.png`), animations: 'disabled' })
+  await p.locator('[data-report-cards]').screenshot({ path: join(out, 'report-cards-older-bundle-light-1440.png'), animations: 'disabled' })
+  for (const id of CAPTURED) {
+    await open(p, 'role=investor;detail=audit', 'advanced', `?block=${id}`)
+    await p.addStyleTag({ content: HIDE_FIXED })
+    await block(p, id).screenshot({ path: join(out, `block-${id}-advanced-light-1440.png`), animations: 'disabled' })
+  }
   await context.close()
   writeFileSync(join(out, 'words.json'), JSON.stringify(words, null, 2))
   expect(page).toBeTruthy()
