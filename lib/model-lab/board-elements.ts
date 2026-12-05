@@ -169,6 +169,8 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
     { id: 'models.result', name: 'Points ahead, after costs', board: 'Models', at: everywhere({ width: 300, height: 40 }) },
     // No 820 board: the four-column row narrows there, so only the cell's height is held.
     { id: 'models.today', name: 'Today', board: 'Models', at: { desktop: { width: 150, height: 40 }, tablet: { height: 40 }, phone: { width: 150, height: 40 } } },
+    // The panel's status ("Draft" on the board, about 60 px): no panel is stored yet, so it is Being built in place, wide enough for its badge.
+    { id: 'models.panel-status', name: 'Panel status', board: 'Models', at: everywhere({ width: 96, height: 22 }) },
     { id: 'models.panel-row', name: 'Panel row', board: 'Models', drawn: 'content', at: { desktop: { width: 1100, height: 50 }, tablet: { height: 50 }, phone: { height: 50 } } },
     { id: 'models.ratings', name: 'Our ratings', board: 'Models', drawn: 'content', at: { ...block(1100, 230), phone: { absent: 'ModelsPhone: our ratings are their own part (`?part=ratings`)' } } },
     // Gain-before-loss rows only (the board's second job; the fixtures' `lineup=board`).

@@ -264,6 +264,8 @@ export function PanelRow({ group, served, member }: { group: JoinGroup | null; s
         <PanelGlyph />
         Panel
       </span>
+      {/* The board's "Core panel · Draft": no panel is stored or named yet, so its status stays in place as Being built. */}
+      <BeingBuiltCell subject="Panel status" width={96} height={22} element="models.panel-status" />
       {group ? (
         <span className="text-caption text-content-muted max-md:order-last max-md:basis-full" data-panel-facts="">
           {group.size === 1 ? '1 model' : `${group.size} models can join`} · {stocksLabel(group.stocks.assets)} · {horizonWords(group.horizonDays)}
