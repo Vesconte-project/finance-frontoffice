@@ -12,6 +12,7 @@ import PromptPanel from '@/components/ui/PromptPanel'
 import RetryButton from '@/components/ui/RetryButton'
 import Skeleton from '@/components/ui/Skeleton'
 import { labContext, load } from '@/lib/model-lab/context'
+import { screenHues } from '@/lib/model-lab/frame'
 import { RECENT_RUNS, modelsByJob, recentRunsJob, thesesByJob, thesisFamily } from '@/lib/model-lab/lab-home'
 import { stateCopy } from '@/lib/state-copy'
 
@@ -72,6 +73,13 @@ async function HomeBody() {
   const kept = models.ok ? models.data : models.error.code === 'not-found' ? [] : null
   const groups = thesesByJob(theses.data, kept, catalogue)
   const families = new Map(theses.data.map((t) => [t.id, thesisFamily(t)] as const))
+  const keptGroups = kept ? modelsByJob(kept, theses.data, catalogue) : []
+  // At most three family hues on the screen (FV-35): the first three in render order, theses
+  // first, then the kept models; later families are drawn in ink.
+  const held = screenHues([
+    ...groups.flatMap((g) => g.theses.map((line) => thesisFamily(line.thesis))),
+    ...keptGroups.flatMap((g) => g.models.map((m) => families.get(m.thesisId))),
+  ])
   // One job's recent runs, from one read of the run index (never one read per job).
   const job = recentRunsJob(theses.data)
   const recent: RecentRunsRead = job ? await load(() => source.listRuns({ job, limit: RECENT_RUNS })) : null
@@ -100,7 +108,7 @@ async function HomeBody() {
       <HomeTitle allowance={allowance} stats={kept === null ? thesisCount : `${thesisCount} · ${kept.length} kept`} />
       <div className="grid gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <section aria-label="Theses" className="min-w-0 space-y-6" data-home-theses="">
-          {groups.map((g) => <JobGroupBlock key={g.job ?? 'none'} group={g} viewer={viewer} />)}
+          {groups.map((g) => <JobGroupBlock key={g.job ?? 'none'} group={g} viewer={viewer} held={held} />)}
         </section>
         <div className="flex min-w-0 flex-col gap-8">
           {aside ? <div className="order-first">{aside}</div> : null}
@@ -109,7 +117,7 @@ async function HomeBody() {
           </div>
           <div className="order-2 lg:order-1">
             {kept !== null ? (
-              <KeptModels groups={modelsByJob(kept, theses.data, catalogue)} total={kept.length} families={families} />
+              <KeptModels groups={keptGroups} total={kept.length} families={families} held={held} />
             ) : (
               <section aria-label="Kept models" className="space-y-2">
                 <h2 className="text-section-title text-content-primary">Kept models</h2>

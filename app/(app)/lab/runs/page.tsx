@@ -152,7 +152,7 @@ async function RunsBody({ view }: { view: RunsView }) {
   }
 
   return (
-    <div className="space-y-5" data-runs-job={job}>
+    <div className="space-y-4 sm:space-y-5" data-runs-job={job}>
       <Filters view={shown} caps={caps.ok ? caps.data : null} thesisTitle={thesisTitle} />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {choices.length > 1 ? <JobSwitch options={jobOptions} value={job} control={control} /> : null}

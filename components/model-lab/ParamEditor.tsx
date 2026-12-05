@@ -53,7 +53,7 @@ export default function ParamEditor({ param, values, several, onChange, onSevera
           unit={param.unit || 'value'}
         />
       ) : (
-        <ul className="grid gap-2 sm:grid-cols-2" aria-label={param.label}>
+        <ul className="grid grid-cols-2 gap-2" aria-label={param.label}>
           {param.options.map(([key, text]) => {
             const selected = values.includes(key)
             const tag = optionTag?.(key) ?? null
@@ -74,7 +74,7 @@ export default function ParamEditor({ param, values, several, onChange, onSevera
                   className={cn(
                     'flex min-h-11 w-full cursor-pointer items-center rounded-md border px-3 py-2 text-left text-sm text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)]',
                     selected ? 'border-[var(--accent)] bg-[var(--surface-soft)]' : 'border-[var(--line)] bg-[var(--surface)] hover:border-[var(--line-strong)]',
-                    off && 'cursor-not-allowed justify-between gap-2 border-dashed text-content-muted hover:border-[var(--line)]'
+                    off && 'cursor-not-allowed flex-wrap justify-between gap-x-2 gap-y-1 border-dashed text-content-muted hover:border-[var(--line)]'
                   )}
                 >
                   <span className="min-w-0">{text}</span>

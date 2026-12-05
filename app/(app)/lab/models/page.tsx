@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
 import FamilyMark from '@/components/model-lab/frame/FamilyMark'
+import { screenHues, type FamilyHue } from '@/lib/model-lab/frame'
 import PageFrame from '@/components/model-lab/frame/PageFrame'
 import JobFilter from '@/components/model-lab/models/JobFilter'
 import Problem from '@/components/model-lab/Problem'
@@ -41,6 +42,8 @@ export default async function ModelsPage({ searchParams }: { searchParams: Promi
     const choices = jobFilter(groups)
     const value = typeof requested === 'string' && groups.some((g) => g.key === requested) ? requested : ALL_JOBS
     const shown = applyJobFilter(groups, value)
+    // At most three family hues on the screen (FV-35); job names carry none today, so this draws ink.
+    const held = screenHues(shown.map((g) => g.name))
     body = (
       <div className="space-y-8">
         {choices ? (
@@ -51,7 +54,7 @@ export default async function ModelsPage({ searchParams }: { searchParams: Promi
         ) : null}
         {shown.map((g) => {
           const job = g.job && jobs ? jobs.get(g.job) : null
-          return <Group key={g.key} group={g} tag={job ? capabilityTag(job.availability, viewer) : null} />
+          return <Group key={g.key} group={g} tag={job ? capabilityTag(job.availability, viewer) : null} held={held} />
         })}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-dashed border-[var(--line-strong)] px-4 py-3" data-combine-models="">
           <span className="text-[15px] text-content-primary">Combine models</span>
@@ -69,13 +72,13 @@ export default async function ModelsPage({ searchParams }: { searchParams: Promi
   )
 }
 
-function Group({ group, tag }: { group: ModelGroup; tag: ReturnType<typeof capabilityTag> | null }) {
+function Group({ group, tag, held }: { group: ModelGroup; tag: ReturnType<typeof capabilityTag> | null; held: ReadonlySet<FamilyHue> }) {
   const id = `job-${group.key}`
   return (
     <section aria-labelledby={id} className="space-y-3" data-job-group={group.key}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 id={id} className="text-[17px] font-medium text-content-primary">
-          <FamilyMark family={group.name}>{group.name}</FamilyMark>
+          <FamilyMark family={group.name} held={held}>{group.name}</FamilyMark>
         </h2>
         <span className="flex items-center gap-3 text-caption text-content-muted">
           <span className="tabular-nums">{group.models.length} kept</span>

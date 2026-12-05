@@ -11,6 +11,7 @@ import type { ModelLabError, Plan } from '@/lib/model-lab/contract'
 import Problem from '@/components/model-lab/Problem'
 import { DEFINITIONS_REASON, LATER_PARTS, lagText, timingWord, type FeatureGroup, type FeatureRow } from '@/lib/model-lab/feature-lab'
 import { LAB_NAV, labHref } from '@/lib/model-lab/ia'
+import { screenHues, type FamilyHue } from '@/lib/model-lab/frame'
 import { cn } from '@/lib/utils'
 
 /*
@@ -32,14 +33,19 @@ export function ServedTag({ availability, viewer, className }: { availability: C
  * screen, and today three families are available); the others, and the always-in returns, get a
  * quiet dashed ink ring, as the boards draw what is not in the data yet.
  */
-export function GroupMark({ group, children }: { group: Pick<FeatureGroup, 'id' | 'kind' | 'availability'>; children?: React.ReactNode }) {
-  if (group.kind === 'family' && group.availability.state === 'available') return <FamilyMark family={group.id}>{children}</FamilyMark>
+export function GroupMark({ group, children, held }: { group: Pick<FeatureGroup, 'id' | 'kind' | 'availability'>; children?: React.ReactNode; held?: ReadonlySet<FamilyHue> }) {
+  if (group.kind === 'family' && group.availability.state === 'available') return <FamilyMark family={group.id} held={held}>{children}</FamilyMark>
   return (
     <span className="inline-flex min-w-0 items-center gap-2 text-content-primary" data-family="ink">
       <span aria-hidden="true" className={cn('inline-block h-3 w-3 shrink-0 rounded-full border-2 border-[var(--text-small)]', group.kind === 'family' ? 'border-dashed' : null)} />
       <span className="min-w-0 truncate">{children ?? group.id}</span>
     </span>
   )
+}
+
+/** The hues a Feature Lab screen holds: the first three available families in the order it draws them (FV-35). */
+export function groupHues(groups: readonly Pick<FeatureGroup, 'id' | 'kind' | 'availability'>[]): ReadonlySet<FamilyHue> {
+  return screenHues(groups.filter((g) => g.kind === 'family' && g.availability.state === 'available').map((g) => g.id))
 }
 
 export const groupAnchor = (id: string): string => `family-${id.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
@@ -59,7 +65,7 @@ export function FeatureLabTabs({ active }: { active: 'catalogue' | 'sets' }) {
 }
 
 /** One card per group: its mark, how many features it lists, and its tag with the reason. A card filters the list. */
-export function FamilyStrip({ groups, selected, viewer }: { groups: readonly FeatureGroup[]; selected: string | null; viewer: Viewer }) {
+export function FamilyStrip({ groups, selected, viewer, held }: { groups: readonly FeatureGroup[]; selected: string | null; viewer: Viewer; held?: ReadonlySet<FamilyHue> }) {
   return (
     <nav aria-label="Families">
       <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))]">
@@ -79,7 +85,7 @@ export function FamilyStrip({ groups, selected, viewer }: { groups: readonly Fea
                 )}
               >
                 <span className="flex items-start justify-between gap-2 text-sm">
-                  <GroupMark group={g} />
+                  <GroupMark group={g} held={held} />
                   <span className="font-mono text-base tabular-nums text-content-primary">{g.features.length}</span>
                 </span>
                 <span className="mt-auto flex min-w-0 flex-col items-start gap-1">
@@ -113,13 +119,13 @@ const ROW = 'grid min-w-0 grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-x
 const ROW_TIMED = 'grid min-w-0 grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-x-4 gap-y-1 px-4 py-2.5 md:grid-cols-[minmax(0,1fr)_auto_auto_1rem]'
 
 /** One group's rows: name and definition, timing, status; each row opens the dossier. Long groups show `limit` rows and a link to the rest. */
-export function FeatureGroupList({ group, viewer, limit }: { group: FeatureGroup; viewer: Viewer; limit?: number }) {
+export function FeatureGroupList({ group, viewer, limit, held }: { group: FeatureGroup; viewer: Viewer; limit?: number; held?: ReadonlySet<FamilyHue> }) {
   const shown = limit !== undefined ? group.features.slice(0, limit) : group.features
   const more = group.features.length - shown.length
   return (
     <section aria-labelledby={groupAnchor(group.id)} className="overflow-hidden rounded-md border border-[var(--line)] bg-[var(--surface)]" data-feature-group={group.id}>
       <h2 id={groupAnchor(group.id)} className="flex items-center justify-between gap-3 border-b border-[var(--line-soft)] px-4 py-2.5 text-sm font-medium">
-        <GroupMark group={group} />
+        <GroupMark group={group} held={held} />
         <span className="flex items-center gap-3">
           <ServedTag availability={group.availability} viewer={viewer} />
           <span className="font-mono text-xs tabular-nums text-content-muted">{group.features.length}</span>

@@ -4,6 +4,7 @@ import PageFrame from '@/components/model-lab/frame/PageFrame'
 import {
   CapabilitiesFailure,
   FamilyStrip,
+  groupHues,
   FeatureGroupList,
   FeatureLabTabs,
   NotInVersionOne,
@@ -43,6 +44,8 @@ export default async function FeaturesPage({ searchParams }: { searchParams: Pro
   }
 
   const view = catalogueView(caps.data)
+  // At most three family hues on the screen (FV-35): the first three the strip draws.
+  const held = groupHues(view.groups)
   const raw = (await searchParams).family
   const asked = typeof raw === 'string' ? raw : null
   const selected = asked !== null && view.groups.some((g) => g.id === asked) ? asked : null
@@ -55,7 +58,7 @@ export default async function FeaturesPage({ searchParams }: { searchParams: Pro
       tabs={<FeatureLabTabs active="catalogue" />}
     >
       <div className="space-y-5">
-        <FamilyStrip groups={view.groups} selected={selected} viewer={viewer} />
+        <FamilyStrip groups={view.groups} selected={selected} viewer={viewer} held={held} />
 
         <dl className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-content-muted" data-catalogue-tags="">
           {view.definitionsServed ? null : (
@@ -78,7 +81,7 @@ export default async function FeaturesPage({ searchParams }: { searchParams: Pro
           <StatePrompt id="lab.features.family.empty" actions={(c) => <Link href={labHref.features()} className={buttonClass({ size: 'sm' })}>{c.primary}</Link>} />
         ) : (
           <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
-            {shown.map((g) => <FeatureGroupList key={g.id} group={g} viewer={viewer} limit={selected ? undefined : GROUP_LIMIT} />)}
+            {shown.map((g) => <FeatureGroupList key={g.id} group={g} viewer={viewer} limit={selected ? undefined : GROUP_LIMIT} held={held} />)}
           </div>
         )}
 

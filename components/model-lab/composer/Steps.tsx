@@ -8,6 +8,7 @@ import ParamEditor from '@/components/model-lab/ParamEditor'
 import StockPicker from '@/components/model-lab/StockPicker'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
 import FamilyMark from '@/components/model-lab/frame/FamilyMark'
+import { screenHues } from '@/lib/model-lab/frame'
 import { FindingMark } from '@/components/model-lab/composer/TestQuote'
 import { capabilityTag, type Capabilities, type CapabilityAvailability, type CapabilityJob, type CapabilitySetting, type CapabilityUniverse } from '@/lib/model-lab/capabilities'
 import type { Availability } from '@/lib/model-lab/availability'
@@ -19,6 +20,7 @@ import {
   familySelectable,
   isChosenKind,
   splitSettings,
+  jobAvailability,
   jobSelectable,
   optionAvailability,
   paramFromSetting,
@@ -26,6 +28,10 @@ import {
   splitJobs,
   universeSelectable,
   unsendableAvailability,
+  PHONE_OPEN_SETTINGS,
+  PHONE_OPEN_TILES,
+  PHONE_OPEN_UNIVERSES,
+  phoneFolded,
   type InlineFinding,
   type RunSize,
   type SentenceField,
@@ -47,6 +53,31 @@ type Viewer = Readonly<{ plan: Plan }>
 
 const tagOf = (availability: CapabilityAvailability, viewer: Viewer): Availability => capabilityTag(availability, viewer)
 
+/**
+ * Phone only (below md): opens the items a step folds away to keep its length (FV-35). It stays
+ * in place as "Show fewer", so focus never falls to the page. Nothing is folded at md and up.
+ */
+function PhoneMore({ folded, open, onToggle, controls }: { folded: number; open: boolean; onToggle: () => void; controls: string }) {
+  if (folded === 0) return null
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-controls={controls}
+      onClick={onToggle}
+      data-phone-more=""
+      className="flex min-h-11 w-full cursor-pointer items-center justify-center rounded-md border border-[var(--line)] text-sm text-content-primary hover:border-[var(--line-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] md:hidden"
+    >
+      {open ? 'Show fewer' : `Show ${folded} more`}
+    </button>
+  )
+}
+
+/** The class that folds item `index` on a phone, unless the reader opened the list. */
+function foldClass(folded: ReadonlySet<number>, index: number, open: boolean): string | undefined {
+  return !open && folded.has(index) ? 'max-md:hidden' : undefined
+}
+
 /** A tile or card of one choice: its words, its tag, and its line of reason when it cannot be picked. */
 function ChoiceTile({
   title,
@@ -56,6 +87,7 @@ function ChoiceTile({
   onPick,
   extra,
   data,
+  className,
 }: {
   title: string
   sub?: string | null
@@ -64,10 +96,11 @@ function ChoiceTile({
   onPick: () => void
   extra?: React.ReactNode
   data?: Record<string, string>
+  className?: string
 }) {
   const off = !tag.selectable
   return (
-    <li className="min-w-0">
+    <li className={cn('min-w-0', className)}>
       <button
         type="button"
         aria-pressed={chosen}
@@ -101,25 +134,33 @@ function ChoiceTile({
 
 export function JobStep({ jobs, chosen, onPick, viewer }: { jobs: readonly CapabilityJob[]; chosen: CapabilityJob | null; onPick: (job: CapabilityJob) => void; viewer: Viewer }) {
   const { cards, open } = splitJobs(jobs)
+  const [more, setMore] = useState(false)
+  const listId = useId()
+  const folded = phoneFolded(cards.length, PHONE_OPEN_TILES, [cards.findIndex((j) => j.id === chosen?.id)])
   return (
     <div className="space-y-6">
-      <ul className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4" aria-label="Jobs">
-        {cards.map((job) => {
-          const tag = tagOf(job.availability, viewer)
-          const selectable = jobSelectable(job)
-          return (
-            <ChoiceTile
-              key={job.id}
-              title={job.name}
-              sub={job.question}
-              tag={selectable ? tag : { ...tag, selectable: false }}
-              chosen={chosen?.id === job.id}
-              onPick={() => onPick(job)}
-              data={{ 'data-job': job.id }}
-            />
-          )
-        })}
-      </ul>
+      <div className="space-y-2">
+        <ul id={listId} className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4" aria-label="Jobs">
+          {cards.map((job, index) => {
+            // Served available but not pickable here reads "Not yet" with its reason (jobAvailability).
+            const tag = tagOf(jobAvailability(job), viewer)
+            const selectable = jobSelectable(job)
+            return (
+              <ChoiceTile
+                key={job.id}
+                title={job.name}
+                sub={job.question}
+                tag={selectable ? tag : { ...tag, selectable: false }}
+                chosen={chosen?.id === job.id}
+                onPick={() => onPick(job)}
+                data={{ 'data-job': job.id }}
+                className={foldClass(folded, index, more)}
+              />
+            )
+          })}
+        </ul>
+        <PhoneMore folded={folded.size} open={more} onToggle={() => setMore((m) => !m)} controls={listId} />
+      </div>
       {open.length > 0 ? (
         <div>
           <h3 className="text-label-sm font-medium text-content-primary">Open questions</h3>
@@ -215,17 +256,26 @@ function SettingRow({ setting, ctx }: { setting: CapabilitySetting; ctx: Setting
 }
 
 /** The settings of one step: the common ones, then "Every setting" for the rest. Settings that do not apply now are left out. */
-export function SettingsList({ settings, ctx }: { settings: readonly CapabilitySetting[]; ctx: SettingsContext }) {
+export function SettingsList({ settings, ctx, phoneOpen = PHONE_OPEN_SETTINGS }: { settings: readonly CapabilitySetting[]; ctx: SettingsContext; phoneOpen?: number }) {
   const shown = settings.filter((s) => settingApplies(s, ctx.choices))
   const { open: basic, more: expert } = splitSettings(shown)
+  const [more, setMore] = useState(false)
+  const listId = useId()
   if (shown.length === 0) return null
+  // A row compared over several values stays open, so "Change values" can always reach it.
+  const folded = phoneFolded(basic.length, phoneOpen, basic.flatMap((s, i) => (valuesFor(s, ctx).length > 1 ? [i] : [])))
   return (
     <div className="space-y-4">
       {basic.length > 0 ? (
-        <div className="grid gap-x-8 md:grid-cols-2 [&>*]:border-t [&>*]:border-[var(--line)] [&>*:first-child]:border-t-0 md:[&>*:nth-child(2)]:border-t-0">
-          {basic.map((s) => <SettingRow key={s.id} setting={s} ctx={ctx} />)}
+        <div id={listId} className="grid gap-x-8 md:grid-cols-2 [&>*]:border-t [&>*]:border-[var(--line)] [&>*:first-child]:border-t-0 md:[&>*:nth-child(2)]:border-t-0">
+          {basic.map((s, index) => (
+            <div key={s.id} className={cn('min-w-0', foldClass(folded, index, more))} data-setting-row={s.id}>
+              <SettingRow setting={s} ctx={ctx} />
+            </div>
+          ))}
         </div>
       ) : null}
+      <PhoneMore folded={folded.size} open={more} onToggle={() => setMore((m) => !m)} controls={listId} />
       {expert.length > 0 ? (
         <details className="rounded-md border border-[var(--line)]" data-every-setting="">
           <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-4 text-sm font-medium text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)]">
@@ -247,6 +297,8 @@ export function FamiliesPicker({ capabilities, families, onChange, viewer }: { c
   const chosen = served.filter((f) => families.includes(f.id))
   const columns = [...capabilities.features.baseColumns, ...chosen.flatMap((f) => f.columns)]
   const pick = tagOf(capabilities.features.chooseColumns, viewer)
+  // At most three family hues on the screen (FV-35): the first three pickable families, in served order.
+  const held = screenHues(served.filter((f) => familySelectable(f.id, f.availability)).map((f) => f.id))
   return (
     <div className="space-y-4" data-families="">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -274,7 +326,7 @@ export function FamiliesPicker({ capabilities, families, onChange, viewer }: { c
               >
                 {/* Colour is a mark (FV-35): the hue only on the family's ring, and only where it can run. */}
                 {selectable ? (
-                  <FamilyMark family={family.id} />
+                  <FamilyMark family={family.id} held={held} />
                 ) : (
                   <span className="inline-flex items-center gap-2">
                     <span aria-hidden="true" className="inline-block h-3 w-3 shrink-0 rounded-full border-2 border-[var(--text-small)]" />
@@ -328,23 +380,30 @@ export function UniversePicker({
   onKind: (kind: UniverseKind) => void
   viewer: Viewer
 }) {
+  const [more, setMore] = useState(false)
+  const listId = useId()
+  const folded = phoneFolded(universes.length, PHONE_OPEN_UNIVERSES, [universes.findIndex((u) => u.kind === kind)])
   return (
-    <ul className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4" aria-label="Universe">
-      {universes.map((u) => {
-        const tag = tagOf(u.availability, viewer)
-        return (
-          <ChoiceTile
-            key={u.kind}
-            title={UNIVERSE_WORDS[u.kind]}
-            sub={u.membership === 'current' ? MEMBERS_TODAY : `Up to ${u.maxAssets} ${u.maxAssets === 1 ? 'ticker' : 'tickers'}`}
-            tag={universeSelectable(u) ? tag : { ...tag, selectable: false }}
-            chosen={kind === u.kind}
-            onPick={() => onKind(u.kind)}
-            data={{ 'data-universe': u.kind }}
-          />
-        )
-      })}
-    </ul>
+    <div className="space-y-2">
+      <ul id={listId} className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4" aria-label="Universe">
+        {universes.map((u, index) => {
+          const tag = tagOf(u.availability, viewer)
+          return (
+            <ChoiceTile
+              key={u.kind}
+              title={UNIVERSE_WORDS[u.kind]}
+              sub={u.membership === 'current' ? MEMBERS_TODAY : `Up to ${u.maxAssets} ${u.maxAssets === 1 ? 'ticker' : 'tickers'}`}
+              tag={universeSelectable(u) ? tag : { ...tag, selectable: false }}
+              chosen={kind === u.kind}
+              onPick={() => onKind(u.kind)}
+              data={{ 'data-universe': u.kind }}
+              className={foldClass(folded, index, more)}
+            />
+          )
+        })}
+      </ul>
+      <PhoneMore folded={folded.size} open={more} onToggle={() => setMore((m) => !m)} controls={listId} />
+    </div>
   )
 }
 
