@@ -48,8 +48,14 @@ export type BoardElement = Readonly<{
   at: Readonly<Record<BoardViewport, BoardSize | BoardAbsence>>
 }>
 
-export const BOARD_PAGES = ['home'] as const
+export const BOARD_PAGES = ['home', 'catalogue', 'dossier', 'featuresets'] as const
 export type BoardPage = (typeof BOARD_PAGES)[number]
+
+/** Feature Lab boards are drawn at 1440 only: the narrower widths keep each element, full width, at the size it takes there. */
+const FULL = (height: number) => ({ desktop: { width: 1312, height }, tablet: { height }, phone: { height } })
+
+/** FV-35 (one screen plus one fold): on a phone the lens opens from one line, the composer's fold (components/model-lab/PhoneFold.tsx). */
+const lensOnAPhone = (board: string) => `${board}: no phone board; on a phone the lens opens from one line`
 
 const NOT_ON_HOME_PHONE = 'HomePhone: one column of theses, recent runs and kept models, without it'
 
@@ -77,6 +83,31 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
       id: 'home.start-by-job', name: 'Start by job', board: '1.1 · Lab home',
       at: { desktop: { width: 1100, height: 150 }, tablet: { width: 700, height: 150 }, phone: { absent: NOT_ON_HOME_PHONE } },
     },
+  ],
+  // Feature Lab unit (round-3 FeaturesCatalogue, FeaturesDossier, FeaturesSets).
+  catalogue: [
+    { id: 'catalogue.count', name: 'Feature count', board: 'FeaturesCatalogue', drawn: 'content', at: { desktop: { height: 18 }, tablet: { height: 18 }, phone: { height: 18 } } },
+    { id: 'catalogue.new-set', name: 'New set', board: 'FeaturesCatalogue', drawn: 'content', at: { desktop: { width: 84, height: 40 }, tablet: { width: 84, height: 40 }, phone: { width: 84, height: 40 } } },
+    { id: 'catalogue.lens', name: 'Lens', board: 'FeaturesCatalogue', at: { ...FULL(93), phone: { absent: lensOnAPhone('FeaturesCatalogue') } } },
+    { id: 'catalogue.sources', name: 'Source tiles', board: 'FeaturesCatalogue', at: FULL(169) },
+    { id: 'catalogue.key', name: 'Dot key', board: 'FeaturesCatalogue', drawn: 'content', at: FULL(24) },
+    { id: 'catalogue.filters', name: 'Filter row', board: 'FeaturesCatalogue', drawn: 'content', at: FULL(36) },
+    { id: 'catalogue.table', name: 'Catalogue table', board: 'FeaturesCatalogue', at: { desktop: { width: 1312, height: 894 }, tablet: { height: 894 }, phone: { height: 700 } } },
+    { id: 'catalogue.footer', name: 'Keys, verdict rule and data health', board: 'FeaturesCatalogue', at: { desktop: { width: 1270, height: 60 }, tablet: { height: 60 }, phone: { height: 60 } } },
+  ],
+  dossier: [
+    { id: 'dossier.head', name: 'Family, source, definition and formula', board: 'FeaturesDossier', at: FULL(50) },
+    { id: 'dossier.lens', name: 'Lens', board: 'FeaturesDossier', at: { ...FULL(93), phone: { absent: lensOnAPhone('FeaturesDossier') } } },
+    { id: 'dossier.facts', name: 'Five headline facts', board: 'FeaturesDossier', at: { desktop: { width: 1312, height: 98 }, tablet: { height: 98 }, phone: { height: 98 } } },
+    { id: 'dossier.signal', name: 'Signal block', board: 'FeaturesDossier', at: FULL(488) },
+    { id: 'dossier.used-by', name: 'Used by', board: 'FeaturesDossier', at: { desktop: { width: 738, height: 304 }, tablet: { height: 304 }, phone: { height: 304 } } },
+    { id: 'dossier.more', name: 'More sections', board: 'FeaturesDossier', drawn: 'content', at: { desktop: { width: 558, height: 304 }, tablet: { height: 304 }, phone: { absent: 'FeaturesDossier: no phone board; on a phone the sections still to come open from one line' } } },
+  ],
+  featuresets: [
+    // Its height follows the served sets (three today, five on the board): only its width is the board's.
+    { id: 'featuresets.table', name: 'Sets table', board: 'FeaturesSets', at: { desktop: { width: 1312 }, tablet: { height: 250 }, phone: { height: 300 } } },
+    { id: 'featuresets.set', name: 'Set A', board: 'FeaturesSets', at: { desktop: { width: 420, height: 458 }, tablet: { height: 360 }, phone: { height: 440 } } },
+    { id: 'featuresets.compare', name: 'Compare sets', board: 'FeaturesSets', at: { desktop: { width: 876, height: 458 }, tablet: { height: 458 }, phone: { height: 458 } } },
   ],
 }
 

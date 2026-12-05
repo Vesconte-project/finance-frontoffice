@@ -1,5 +1,5 @@
 import type { Capabilities, CapabilityAvailability, FeatureEntry } from './capabilities'
-import type { AvailabilityTag } from './availability'
+import { VERDICTS, type FeatureStatistics, type Verdict } from './feature-stats'
 
 /*
  * The Feature Lab, version one (N-decisions §6): Catalogue, Dossier and Sets, read-only, at
@@ -38,6 +38,8 @@ export type FeatureRow = Readonly<{
   availability: CapabilityAvailability
   /** The served catalogue entry (definition, timing, lag); null while the catalogue is not served. */
   entry: FeatureEntry | null
+  /** Its place in the served catalogue; null while the catalogue is not served. */
+  entryIndex: number | null
 }>
 
 export type FeatureGroup = Readonly<{
@@ -68,7 +70,8 @@ export const DEFINITIONS_REASON = 'Definitions, timing and lag are not published
 
 function row(id: string, family: string | null, base: boolean, caps: Capabilities, fallback: CapabilityAvailability, entries: ReadonlyMap<string, FeatureEntry>): FeatureRow {
   const entry = entries.get(id) ?? null
-  return { id, family, base, inRuns: caps.features.runnableColumns.includes(id), availability: entry ? entry.availability : fallback, entry }
+  const entryIndex = entry ? caps.features.catalogue!.indexOf(entry) : null
+  return { id, family, base, inRuns: caps.features.runnableColumns.includes(id), availability: entry ? entry.availability : fallback, entry, entryIndex }
 }
 
 /** The catalogue, grouped: the always-in returns first, then each family in served order, then any catalogue entry outside them. */
@@ -125,28 +128,153 @@ export function lagText(entry: FeatureEntry | null): string | null {
   return parts.length > 0 ? parts.join(' · ') : null
 }
 
-/* ---------- what version one does not have (round-3 FeaturesLater) ---------- */
+/* ---------- the catalogue table (round-3 FeaturesCatalogue), BE-40 ---------- */
 
-export type LaterPart = Readonly<{ name: string; what: string; tag: AvailabilityTag; reason: string }>
+/** A store family (`source`, BE-40) in the reader's words; the backend serves ids only. */
+export const SOURCE_WORDS: Readonly<Record<string, string>> = {
+  technical: 'Technical',
+  cross_sectional: 'Ranks',
+  macro: 'Macro',
+  return_metric: 'Return measures',
+  entity_attribute: 'Company facts',
+  composite: 'Blends',
+  contextual: 'Context',
+}
+export const sourceWord = (id: string | null): string | null => (id === null ? null : SOURCE_WORDS[id] ?? id)
 
-/**
- * The FeaturesLater board's parts, as one tagged list: none of them is working UI. Not served
- * by the platform (the payload has no Feature Lab entries yet), so the tags are the design's
- * (r3 `features_later.py`, after N-decisions §6), with the board's counts left out: they are
- * design data, not served. "Two sets side by side" is drawn "Not yet" here: nothing in version
- * one runs it for any plan.
- */
-export const LATER_PARTS: readonly LaterPart[] = [
-  { name: 'Map', what: 'Features grouped by how alike they are', tag: 'Not yet', reason: 'Built in research, not in the Lab yet.' },
-  { name: 'Builder', what: 'Keeps one strong feature per look-alike group', tag: 'Not yet', reason: 'Built in research, not in the Lab yet.' },
-  { name: 'Signal and decay', what: 'Link to target, over time', tag: 'Not yet', reason: 'The signal test is built and turned off.' },
-  { name: 'Your own sets', what: 'New set, save, share', tag: 'Not yet', reason: 'Runs take whole families for now.' },
-  { name: 'Two sets side by side', what: 'Results of both in one view', tag: 'Not yet', reason: 'Not in version one.' },
-  { name: 'Look-alike gates', what: 'The cut and how a group blends', tag: 'Needs a decision', reason: 'Waits on a founder decision.' },
-  { name: 'Regime judging', what: 'When a feature works', tag: 'Needs a decision', reason: 'Waits on a founder decision.' },
-  { name: 'Dossier sections', what: 'Hit vs miss, regimes, crises, pairs', tag: 'Needs a decision', reason: 'Waits on a founder decision.' },
-  { name: 'Who sees a set', what: 'Only me, the team, a link', tag: 'Needs a decision', reason: 'Waits on a founder decision.' },
-  { name: 'Fundamentals', what: 'Ratios known on each filing date', tag: 'Needs data', reason: 'Not dated in the research data yet.' },
-  { name: 'Events', what: 'Results, filings, dividends', tag: 'Needs data', reason: 'Not dated in the research data yet.' },
-  { name: 'Our ratings', what: 'Long term scores by date', tag: 'Needs data', reason: 'Not dated in the research data yet.' },
+/** The board's source tiles the feature store has no definitions for: drawn "Being built", never with a count (BE-40 report). */
+export const UNSTORED_SOURCES: readonly Readonly<{ name: string; what: string }>[] = [
+  { name: 'Price extras', what: 'Built from prices on file' },
+  { name: 'Fundamentals', what: 'Ratios after filing' },
+  { name: 'Events', what: 'Results, filings, dividends' },
+  { name: 'Our ratings', what: 'Long term scores by date' },
 ]
+
+/** One served source as a tile: its count and its features, each a dot. */
+export type SourceTile = Readonly<{ id: string; name: string; definitions: number; inRuns: number; features: readonly FeatureRow[] }>
+
+/** The catalogue's rows, flat, in served order (the runnable ones first, as BE-40 serves them). */
+export function catalogueRows(view: CatalogueView): readonly FeatureRow[] {
+  const rows = view.groups.flatMap((g) => g.features)
+  const order = new Map(rows.map((r, i) => [r.id, i]))
+  // With the catalogue served, its own order; otherwise the groups' order.
+  return [...rows].sort((a, b) => (a.entry && b.entry ? (a.entryIndex ?? 0) - (b.entryIndex ?? 0) : order.get(a.id)! - order.get(b.id)!))
+}
+
+/** Tiles of the served sources (`catalogue_sources`, largest first), or null while the catalogue is not served. */
+export function sourceTiles(caps: Capabilities, view: CatalogueView): readonly SourceTile[] | null {
+  const sources = caps.features.catalogueSources
+  if (!sources) return null
+  const rows = catalogueRows(view)
+  return sources.map((s) => ({ id: s.id, name: sourceWord(s.id) ?? s.id, definitions: s.definitions, inRuns: s.inRuns, features: rows.filter((r) => r.entry?.source === s.id) }))
+}
+
+export type CatalogueSort = 'link' | 'name' | 'used'
+export type CatalogueQuery = Readonly<{
+  q: string
+  scope: 'all' | 'runs'
+  source: string | null
+  family: string | null
+  timing: string | null
+  verdict: Verdict | null
+  sort: CatalogueSort
+  page: number
+}>
+
+/** Rows per page, as the board pages them ("1–12 of …"). */
+export const PAGE_SIZE = 12
+/** Rows a page opens on a phone; the rest of the twelve sit behind "Show N more" (FV-35). */
+export const PHONE_OPEN_FEATURES = 6
+
+const one = (v: string | string[] | undefined): string | null => (typeof v === 'string' && v.length > 0 && v.length <= 64 ? v : null)
+
+/** The table's query from the address; anything unknown falls back to its default. */
+export function parseCatalogueQuery(params: Readonly<Record<string, string | string[] | undefined>>, sorts: readonly CatalogueSort[]): CatalogueQuery {
+  const sort = one(params.sort)
+  const page = Number(one(params.page) ?? 1)
+  const verdict = one(params.verdict)
+  return {
+    q: (one(params.q) ?? '').trim().toLowerCase(),
+    scope: one(params.scope) === 'runs' ? 'runs' : 'all',
+    source: one(params.source),
+    family: one(params.family),
+    timing: one(params.timing),
+    verdict: verdict && (VERDICTS as readonly string[]).includes(verdict) ? (verdict as Verdict) : null,
+    sort: sort && (sorts as readonly string[]).includes(sort) ? (sort as CatalogueSort) : sorts[0],
+    page: Number.isInteger(page) && page >= 1 ? page : 1,
+  }
+}
+
+/** The group a row belongs to, as the family filter names it. */
+export const rowFamily = (row: FeatureRow): string => (row.base ? ALWAYS_IN : row.family ?? OUTSIDE_FAMILIES)
+
+/** One page of the filtered, sorted rows, with what the pager needs. */
+export function catalogueTable(
+  rows: readonly FeatureRow[],
+  query: CatalogueQuery,
+  stats: FeatureStatistics | null,
+  count: ((id: string) => number) | null,
+): Readonly<{ rows: readonly FeatureRow[]; total: number; page: number; pages: number; first: number; last: number }> {
+  const kept = rows.filter((r) =>
+    (!query.q || r.id.toLowerCase().includes(query.q) || (r.entry?.description ?? '').toLowerCase().includes(query.q)) &&
+    (query.scope === 'all' || r.inRuns) &&
+    (!query.source || r.entry?.source === query.source) &&
+    (!query.family || rowFamily(r) === query.family) &&
+    (!query.timing || r.entry?.asofTiming === query.timing) &&
+    (!query.verdict || stats?.features[r.id]?.verdict === query.verdict)
+  )
+  const byName = (a: FeatureRow, b: FeatureRow) => a.id.localeCompare(b.id)
+  const sorted = [...kept].sort(
+    query.sort === 'name' ? byName
+      : query.sort === 'used' && count ? (a, b) => count(b.id) - count(a.id) || byName(a, b)
+      : query.sort === 'link' && stats ? (a, b) => Math.abs(stats.features[b.id]?.link ?? 0) - Math.abs(stats.features[a.id]?.link ?? 0) || byName(a, b)
+      : () => 0
+  )
+  const pages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE))
+  const page = Math.min(query.page, pages)
+  const start = (page - 1) * PAGE_SIZE
+  const shown = sorted.slice(start, start + PAGE_SIZE)
+  return { rows: shown, total: sorted.length, page, pages, first: shown.length ? start + 1 : 0, last: start + shown.length }
+}
+
+/** The pager's page links: first, last, the current one and its neighbours, with gaps. */
+export function pagerPages(page: number, pages: number): readonly (number | 'gap')[] {
+  const want = new Set([1, pages, page - 1, page, page + 1].filter((p) => p >= 1 && p <= pages))
+  const sorted = [...want].sort((a, b) => a - b)
+  const out: (number | 'gap')[] = []
+  sorted.forEach((p, i) => {
+    if (i > 0 && p - sorted[i - 1] > 1) out.push('gap')
+    out.push(p)
+  })
+  return out
+}
+
+/** `At close lag 1d`, as the board's Timing column reads; null while timing is not served. */
+export function timingCell(entry: FeatureEntry | null): Readonly<{ when: string; lag: string | null }> | null {
+  const when = timingWord(entry?.asofTiming ?? null)
+  if (!entry || !when) return null
+  return { when, lag: entry.minimumLagDays !== null ? `lag ${entry.minimumLagDays}d` : null }
+}
+
+/* ---------- sets (round-3 FeaturesSets): today's family sets, compared ---------- */
+
+export type SetCompare = Readonly<{ onlyA: readonly string[]; both: readonly string[]; onlyB: readonly string[] }>
+
+/** Which features two sets share, from their served columns. */
+export function compareSets(a: FeatureGroup, b: FeatureGroup): SetCompare {
+  const inA = new Set(a.features.map((f) => f.id))
+  const inB = new Set(b.features.map((f) => f.id))
+  return {
+    onlyA: [...inA].filter((id) => !inB.has(id)),
+    both: [...inA].filter((id) => inB.has(id)),
+    onlyB: [...inB].filter((id) => !inA.has(id)),
+  }
+}
+
+/** The two sets a reader ticked (`?a=&b=`), or the first two. */
+export function pickedSets(sets: readonly FeatureGroup[], a: string | null, b: string | null): readonly [FeatureGroup | null, FeatureGroup | null] {
+  const find = (id: string | null) => (id ? sets.find((s) => s.id === id) ?? null : null)
+  const first = find(a) ?? sets[0] ?? null
+  const second = find(b && b !== first?.id ? b : null) ?? sets.find((s) => s !== first) ?? null
+  return [first, second]
+}

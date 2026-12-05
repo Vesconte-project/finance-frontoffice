@@ -1,40 +1,53 @@
 import Link from 'next/link'
-import AvailTag from '@/components/model-lab/frame/AvailTag'
 import PageFrame from '@/components/model-lab/frame/PageFrame'
-import {
-  CapabilitiesFailure,
-  FamilyStrip,
-  groupHues,
-  FeatureGroupList,
-  FeatureLabTabs,
-  NotInVersionOne,
-  ServedTag,
-} from '@/components/model-lab/features/FeatureLabParts'
+import { CapabilitiesFailure, FeatureLabTabs, LensBand, NewSetButton, groupHues } from '@/components/model-lab/features/FeatureLabParts'
+import { CatalogueFooter, CatalogueTable, DotKey, Pager, SourceTiles, pageHref } from '@/components/model-lab/features/CatalogueParts'
+import CatalogueFilters, { type FilterSelect } from '@/components/model-lab/features/CatalogueFilters'
+import { PhoneMoreList } from '@/components/model-lab/PhoneFold'
 import { buttonClass } from '@/components/ui/Button'
 import StatePrompt from '@/components/ui/StatePrompt'
+import { boardElement } from '@/lib/model-lab/board-elements'
 import { labContext, load } from '@/lib/model-lab/context'
-import { DEFINITIONS_REASON, catalogueView } from '@/lib/model-lab/feature-lab'
+import {
+  ALWAYS_IN,
+  OUTSIDE_FAMILIES,
+  PHONE_OPEN_FEATURES,
+  UNSTORED_SOURCES,
+  catalogueRows,
+  catalogueTable,
+  catalogueView,
+  parseCatalogueQuery,
+  sourceTiles,
+  sourceWord,
+  timingWord,
+  type CatalogueSort,
+} from '@/lib/model-lab/feature-lab'
+import { modelCount, readFeatureUse } from '@/lib/model-lab/feature-use'
+import { VERDICTS, VERDICT_WORDS } from '@/lib/model-lab/feature-stats'
 import { LAB_NAV, labHref } from '@/lib/model-lab/ia'
 
 export const metadata = { title: 'Feature Lab' }
 export const dynamic = 'force-dynamic'
 
-/** Rows per group on the all-families view; a longer group links to its own view (one screen plus a fold). */
-const GROUP_LIMIT = 6
-
-/** Why statistics are tagged: the boards' link to target, look-alikes and verdicts have no served source. */
-const STATISTICS_REASON = 'Link to target, look-alikes and verdicts need the signal test, which is off.'
+type Search = Record<string, string | string[] | undefined>
+const num = (v: string | string[] | undefined): number | null => (typeof v === 'string' && /^\d{1,3}$/.test(v) ? Number(v) : null)
 
 /**
- * The Feature Lab catalogue (round-3 FeaturesCatalogue, read-only in version one, N-decisions
- * §6): every feature the capabilities payload lists, grouped by family, each with its served
- * availability. A family card filters the list (`?family=`). Definitions, timing and lag show
- * once the catalogue is served; statistics are one tagged line. The FeaturesLater board's parts
- * close the page as one tagged list.
+ * The Feature Lab catalogue (round-3 FeaturesCatalogue): the lens, the sources with one dot per
+ * feature, the filter row and the catalogue table, paged by twelve. Every feature the platform
+ * serves is listed: the families' columns, or with BE-40's catalogue every active definition
+ * (151 today) with its source and timing. "Used by" fills the Models column. Statistics have no
+ * served source: they stay in place as "Being built" (FV-36, FV-37).
  */
-export default async function FeaturesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function FeaturesPage({ searchParams }: { searchParams: Promise<Search> }) {
+  const params = await searchParams
   const { source, viewer } = await labContext()
-  const caps = await load(() => source.capabilities())
+  const ask = { over: num(params.over), against: typeof params.against === 'string' ? params.against : null }
+  const [caps, use, statsRead] = await Promise.all([
+    load(() => source.capabilities()),
+    readFeatureUse(() => source.featureUse(null)),
+    load(() => source.featureStatistics(ask)),
+  ])
   if (!caps.ok) {
     return (
       <PageFrame title={LAB_NAV.features} path={{ steps: [{ label: LAB_NAV.features }] }}>
@@ -42,51 +55,67 @@ export default async function FeaturesPage({ searchParams }: { searchParams: Pro
       </PageFrame>
     )
   }
-
+  const stats = statsRead.ok ? statsRead.data : null
   const view = catalogueView(caps.data)
-  // At most three family hues on the screen (FV-35): the first three the strip draws.
   const held = groupHues(view.groups)
-  const raw = (await searchParams).family
-  const asked = typeof raw === 'string' ? raw : null
-  const selected = asked !== null && view.groups.some((g) => g.id === asked) ? asked : null
-  const shown = selected ? view.groups.filter((g) => g.id === selected) : view.groups.filter((g) => g.features.length > 0)
+  const rows = catalogueRows(view)
+  const tiles = sourceTiles(caps.data, view)
+  const served = view.definitionsServed
+
+  const sorts: { value: CatalogueSort; label: string }[] = [
+    ...(stats ? [{ value: 'link' as const, label: 'Link' }] : []),
+    { value: 'name', label: 'Name' },
+    ...(use.kind === 'served' ? [{ value: 'used' as const, label: 'Used by' }] : []),
+  ]
+  const query = parseCatalogueQuery(params, sorts.map((s) => s.value))
+  const count = use.kind === 'served' ? (id: string) => modelCount(use.use, id).count : null
+  const table = catalogueTable(rows, query, stats, count)
+
+  const families = view.groups.filter((g) => g.features.length > 0).map((g) => g.id)
+  const timings = [...new Set(rows.map((r) => r.entry?.asofTiming).filter((t): t is string => !!t))]
+  const selects: FilterSelect[] = [
+    { key: 'source', label: 'Source', value: query.source, options: (caps.data.features.catalogueSources ?? []).map((s) => ({ value: s.id, label: sourceWord(s.id) ?? s.id })), disabled: served ? null : 'Sources are being built.' },
+    { key: 'family', label: 'Family', value: query.family, options: families.map((f) => ({ value: f, label: f === OUTSIDE_FAMILIES ? 'Outside the families' : f === ALWAYS_IN ? 'Always in' : f })), disabled: null },
+    { key: 'timing', label: 'Timing', value: query.timing, options: timings.map((t) => ({ value: t, label: timingWord(t) ?? t })), disabled: served ? null : 'Timing is being built.' },
+    { key: 'verdict', label: 'Verdict', value: query.verdict, options: VERDICTS.map((v) => ({ value: v, label: VERDICT_WORDS[v] })), disabled: stats ? null : 'Verdicts are being built.' },
+  ]
+  const timingWords = [...new Set(timings.map((t) => timingWord(t) ?? t))]
+  const keyFamilies = view.groups.filter((g) => g.kind === 'family' && g.availability.state === 'available' && g.features.length > 0).map((g) => g.id)
 
   return (
     <PageFrame
       title={LAB_NAV.features}
       path={{ steps: [{ label: LAB_NAV.features }] }}
-      actions={<span className="font-mono text-sm tabular-nums text-content-secondary" data-in-runs={view.inRuns}>{view.inRuns} in runs today</span>}
+      actions={
+        <>
+          <span className="font-mono text-sm tabular-nums text-content-secondary" data-in-runs={view.inRuns} {...boardElement('catalogue.count')}>
+            {rows.length} features · {view.inRuns} in runs today
+          </span>
+          <NewSetButton />
+        </>
+      }
       tabs={<FeatureLabTabs active="catalogue" />}
     >
-      <div className="space-y-5">
-        <FamilyStrip groups={view.groups} selected={selected} viewer={viewer} held={held} />
-
-        <dl className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-content-muted" data-catalogue-tags="">
-          {view.definitionsServed ? null : (
-            <div className="flex items-center gap-2">
-              <dt>Definitions, timing</dt>
-              <dd><AvailTag tag="Needs data" reason={DEFINITIONS_REASON} /></dd>
-            </div>
+      <div className="space-y-4">
+        <LensBand lens={stats?.lens ?? null} element="catalogue.lens" />
+        <SourceTiles tiles={tiles} held={held} viewer={viewer} unstored={UNSTORED_SOURCES} />
+        <DotKey families={keyFamilies} held={held} stats={stats !== null} />
+        <div {...boardElement('catalogue.filters')}>
+          <CatalogueFilters selects={selects} sorts={sorts} sort={query.sort} scope={query.scope} q={query.q} />
+        </div>
+        <section aria-label="Catalogue" className="space-y-4 rounded-md border border-[var(--line)] bg-[var(--surface)] px-3 py-3 sm:px-5" {...boardElement('catalogue.table')}>
+          {table.rows.length === 0 ? (
+            <StatePrompt id="lab.features.filtered" actions={(c) => <Link href={labHref.features()} className={buttonClass({ size: 'sm' })}>{c.primary}</Link>} />
+          ) : (
+            <PhoneMoreList folded={Math.max(0, table.rows.length - PHONE_OPEN_FEATURES)} className="overflow-x-auto">
+              <CatalogueTable rows={table.rows} cols={{ stats, timing: served, use }} held={held} viewer={viewer} />
+            </PhoneMoreList>
           )}
-          <div className="flex items-center gap-2">
-            <dt>Single features in a run</dt>
-            <dd><ServedTag availability={view.chooseColumns} viewer={viewer} /></dd>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <Pager page={table.page} pages={table.pages} first={table.first} last={table.last} total={table.total} href={(p) => pageHref(query, params, p)} />
           </div>
-          <div className="flex items-center gap-2">
-            <dt>Statistics</dt>
-            <dd><AvailTag tag="Not yet" reason={STATISTICS_REASON} /></dd>
-          </div>
-        </dl>
-
-        {shown.every((g) => g.features.length === 0) ? (
-          <StatePrompt id="lab.features.family.empty" actions={(c) => <Link href={labHref.features()} className={buttonClass({ size: 'sm' })}>{c.primary}</Link>} />
-        ) : (
-          <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
-            {shown.map((g) => <FeatureGroupList key={g.id} group={g} viewer={viewer} limit={selected ? undefined : GROUP_LIMIT} held={held} />)}
-          </div>
-        )}
-
-        <NotInVersionOne />
+          <CatalogueFooter stats={stats} timings={timingWords} />
+        </section>
       </div>
     </PageFrame>
   )

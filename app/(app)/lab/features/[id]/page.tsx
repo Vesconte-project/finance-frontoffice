@@ -1,52 +1,44 @@
-import AvailTag from '@/components/model-lab/frame/AvailTag'
-import BlockFrame from '@/components/model-lab/frame/BlockFrame'
+import Link from 'next/link'
 import PageFrame from '@/components/model-lab/frame/PageFrame'
-import { CapabilitiesFailure, Definition, GroupMark, ServedTag, Timing } from '@/components/model-lab/features/FeatureLabParts'
+import { CapabilitiesFailure, GroupMark, LensBand, OWN_SETS_REASON, ServedTag, groupHues } from '@/components/model-lab/features/FeatureLabParts'
+import { DOSSIER_TABS, FactStrip, MoreSections, SignalBlock, UsedByBlock, type DossierTab } from '@/components/model-lab/features/DossierParts'
 import Problem from '@/components/model-lab/Problem'
-import { capabilityTag } from '@/lib/model-lab/capabilities'
+import { BeingBuiltCell } from '@/components/ui/BeingBuilt'
+import { buttonClass } from '@/components/ui/Button'
+import { boardElement } from '@/lib/model-lab/board-elements'
 import { labContext, load } from '@/lib/model-lab/context'
 import { ModelLabError } from '@/lib/model-lab/contract'
-import { ALWAYS_IN, OUTSIDE_FAMILIES, catalogueView, findFeature, isFeatureId } from '@/lib/model-lab/feature-lab'
+import { ALWAYS_IN, OUTSIDE_FAMILIES, catalogueView, findFeature, isFeatureId, sourceWord } from '@/lib/model-lab/feature-lab'
+import { readFeatureUse } from '@/lib/model-lab/feature-use'
 import { LAB_NAV, LAB_TITLE, labHref } from '@/lib/model-lab/ia'
+import { cn } from '@/lib/utils'
 
 export const metadata = { title: 'Feature' }
 export const dynamic = 'force-dynamic'
 
-/**
- * The statistic blocks of the round-3 FeaturesDossier board. None has a served source, so each
- * is drawn "Not evaluated" with its tag and reason, never with a number (N-decisions §6:
- * signal, decay and substitutes are "Not yet"; the signal test is built and off).
- */
-const STAT_BLOCKS = [
-  { title: 'Link to target', tag: 'Not yet', reason: 'The signal test is built and turned off.' },
-  { title: 'Decay', tag: 'Not yet', reason: 'Needs the signal test over time.' },
-  { title: 'Look-alikes', tag: 'Not yet', reason: 'Built in research, not in the Lab yet.' },
-  { title: 'Used by', tag: 'Needs data', reason: 'Runs record families, not single features.' },
-] as const
+type Search = Record<string, string | string[] | undefined>
+const num = (v: string | string[] | undefined): number | null => (typeof v === 'string' && /^\d{1,3}$/.test(v) ? Number(v) : null)
 
 /**
- * Which jobs can use a feature is not served: the payload lists jobs and features, not which
- * job takes which. Drawn "Not evaluated" with its tag, never inferred from the jobs that are
- * available (review C6). A feature runs do not take today does not apply, as served.
+ * One feature's dossier (round-3 FeaturesDossier): its family and source, what it measures and
+ * when it is known (BE-40 catalogue), the lens, five headline facts, the Signal block, the kept
+ * models that use it (BE-40 "Used by") and the sections that wait on a decision. What is not
+ * served stays in place as "Being built".
  */
-const JOBS_REASON = 'Which jobs take it isn’t recorded yet.'
-
-/** The board's "More sections", each waiting on a decision. */
-const MORE_SECTIONS = ['Hit vs miss', 'Regime role', 'Economic impact', 'Crises', 'Context', 'Adds to it'] as const
-
-/**
- * One feature's dossier (round-3 FeaturesDossier, read-only): its family, when it is known,
- * and whether runs use it today, all from the capabilities payload. Which jobs may use it and
- * the board's statistics are tagged blocks.
- */
-export default async function FeaturePage({ params }: { params: Promise<{ id: string }> }) {
+export default async function FeaturePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Search> }) {
   const { id } = await params
+  const query = await searchParams
   const back = { href: labHref.features(), label: LAB_NAV.features }
   const path = { root: { label: LAB_TITLE, href: labHref.home() }, steps: [{ label: LAB_NAV.features, href: labHref.features() }, { label: id }] }
   if (!isFeatureId(id)) return <Problem error={new ModelLabError('not-found')} back={back} />
 
   const { source, viewer } = await labContext()
-  const caps = await load(() => source.capabilities())
+  const ask = { over: num(query.over), against: typeof query.against === 'string' ? query.against : null }
+  const [caps, use, statsRead] = await Promise.all([
+    load(() => source.capabilities()),
+    readFeatureUse(() => source.featureUse(id)),
+    load(() => source.featureStatistics(ask)),
+  ])
   if (!caps.ok) {
     return (
       <PageFrame title={LAB_NAV.features} path={path}>
@@ -54,68 +46,69 @@ export default async function FeaturePage({ params }: { params: Promise<{ id: st
       </PageFrame>
     )
   }
-  const feature = findFeature(catalogueView(caps.data), id)
+  const view = catalogueView(caps.data)
+  const feature = findFeature(view, id)
   if (!feature) return <Problem error={new ModelLabError('not-found')} back={back} />
 
-  const tag = capabilityTag(feature.availability, viewer)
+  const stats = statsRead.ok ? statsRead.data : null
+  const stat = stats?.features[id] ?? null
+  const rank = stat && stats ? Object.values(stats.features).filter((s) => Math.abs(s.link) > Math.abs(stat.link)).length + 1 : null
+  const held = groupHues(view.groups)
   const group = feature.base
     ? { id: ALWAYS_IN, kind: 'always' as const, availability: feature.availability }
     : feature.family
       ? { id: feature.family, kind: 'family' as const, availability: caps.data.features.families.find((f) => f.id === feature.family)?.availability ?? feature.availability }
       : { id: OUTSIDE_FAMILIES, kind: 'outside' as const, availability: feature.availability }
-  const runs = feature.base ? 'Every run' : feature.inRuns && feature.family ? `With ${feature.family}` : feature.inRuns ? 'Yes' : 'Not yet'
+  const tabParam = typeof query.tab === 'string' ? query.tab : null
+  const tab: DossierTab = DOSSIER_TABS.some((t) => t.key === tabParam) ? (tabParam as DossierTab) : 'signal'
+  const tabHref = (t: DossierTab) => {
+    const next = new URLSearchParams()
+    for (const [k, v] of Object.entries(query)) if (typeof v === 'string' && k !== 'tab') next.set(k, v)
+    if (t !== 'signal') next.set('tab', t)
+    const s = next.toString()
+    return `${labHref.feature(id)}${s ? `?${s}` : ''}`
+  }
+  const sourceName = sourceWord(feature.entry?.source ?? null)
 
   return (
-    <PageFrame title={id} path={path} tag={{ tag: tag.tag, reason: tag.reason }}>
+    <PageFrame
+      title={id}
+      path={path}
+      actions={
+        <>
+          <button type="button" disabled title={OWN_SETS_REASON} aria-describedby="add-to-set-reason" className={cn(buttonClass({ variant: 'secondary' }), 'opacity-60')}>
+            Add to set
+            <span id="add-to-set-reason" className="sr-only">{OWN_SETS_REASON}</span>
+          </button>
+          <Link href={labHref.newThesis()} className={buttonClass()}>Use in thesis</Link>
+        </>
+      }
+    >
       <div className="space-y-4">
-        <section aria-label="What it is" className="rounded-md border border-[var(--line)] bg-[var(--surface)] p-5" data-dossier-facts="">
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:gap-x-8 lg:grid-cols-4">
-            <div className="min-w-0 space-y-1">
-              <dt className="text-xs text-content-muted">Family</dt>
-              <dd className="text-sm"><GroupMark group={group} /></dd>
-            </div>
-            <div className="min-w-0 space-y-1">
-              <dt className="text-xs text-content-muted">In runs today</dt>
-              <dd className="flex flex-wrap items-center gap-2 text-sm text-content-primary">{runs}</dd>
-            </div>
-            <div className="min-w-0 space-y-1">
-              <dt className="text-xs text-content-muted">Known</dt>
-              <dd><Timing feature={feature} variant="label" /></dd>
-            </div>
-            <div className="min-w-0 space-y-1">
-              <dt className="text-xs text-content-muted">Status</dt>
-              <dd className="flex flex-col items-start gap-1">
-                <ServedTag availability={feature.availability} viewer={viewer} />
-                {tag.reason ? <span className="text-xs text-content-muted">{tag.reason}</span> : null}
-              </dd>
-            </div>
-            <div className="col-span-2 min-w-0 space-y-1 lg:col-span-4">
-              <dt className="text-xs text-content-muted">Definition</dt>
-              <dd><Definition feature={feature} variant="label" /></dd>
-            </div>
-          </dl>
-        </section>
-
-        {feature.availability.state === 'available' && feature.inRuns ? (
-          <BlockFrame title="Jobs that can use it" state="not_evaluated" reason={JOBS_REASON} tag={{ tag: 'Not yet', reason: JOBS_REASON }} />
-        ) : (
-          <BlockFrame title="Jobs that can use it" state="not_applicable" reason={tag.reason ?? 'Not in runs today.'} />
-        )}
-
-        <div className="grid gap-4 md:grid-cols-2" data-dossier-stats="">
-          {STAT_BLOCKS.map((b) => <BlockFrame key={b.title} title={b.title} level={2} state="not_evaluated" reason={b.reason} tag={{ tag: b.tag, reason: b.reason }} />)}
+        <div className="space-y-2" {...boardElement('dossier.head')}>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm" data-dossier-facts="">
+            <span className="inline-flex items-center gap-1.5">
+              <GroupMark group={group} held={held}>{group.id}</GroupMark>
+              {sourceName ? <span className="text-content-secondary">· {sourceName}</span> : null}
+            </span>
+            <span className="inline-flex items-center gap-2 text-xs text-content-muted">In runs <ServedTag availability={feature.availability} viewer={viewer} /></span>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            {feature.entry?.description ? (
+              <p className="text-sm text-content-secondary">{feature.entry.description}</p>
+            ) : (
+              <BeingBuiltCell subject={`${id} definition`} width={300} height={22} />
+            )}
+            <BeingBuiltCell subject={`${id} formula`} width={225} height={22} />
+          </div>
         </div>
-
-        <BlockFrame title="More sections" aside={<span className="font-mono text-xs tabular-nums">{MORE_SECTIONS.length}</span>}>
-          <ul className="grid gap-x-8 sm:grid-cols-2">
-            {MORE_SECTIONS.map((name) => (
-              <li key={name} className="flex items-center justify-between gap-3 border-b border-[var(--line-soft)] py-2 text-sm text-content-primary">
-                {name}
-                <AvailTag tag="Needs a decision" reason="Waits on a founder decision." />
-              </li>
-            ))}
-          </ul>
-        </BlockFrame>
+        <LensBand lens={stats?.lens ?? null} element="dossier.lens" />
+        <FactStrip feature={feature} stat={stat} rank={rank} scored={stats?.scored ?? 0} use={use} />
+        <SignalBlock feature={feature} tab={tab} stat={stat} stats={stats} held={held} href={tabHref} />
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,738fr)_minmax(0,558fr)]">
+          <UsedByBlock feature={id} use={use} />
+          <MoreSections />
+        </div>
       </div>
     </PageFrame>
   )

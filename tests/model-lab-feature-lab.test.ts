@@ -1,19 +1,31 @@
 import assert from 'node:assert/strict'
 import test, { beforeEach } from 'node:test'
+import { BackendSource } from '../lib/model-lab/backend-source'
 import { parseCapabilities } from '../lib/model-lab/capabilities'
+import { camelizeKeys } from '../lib/model-lab/case'
 import { ModelLabError } from '../lib/model-lab/contract'
 import { CAPABILITIES_RICH } from '../lib/model-lab/fixtures/capabilities-rich'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
+import { BE40_CATALOGUE } from '../lib/model-lab/fixtures/feature-catalogue'
+import { withBe40Catalogue } from '../lib/model-lab/fixtures/feature-use'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/model-lab/fixtures/source'
-import { ALWAYS_IN, LATER_PARTS, OUTSIDE_FAMILIES, catalogueView, findFeature, isFeatureId, lagText, timingWord, vesconteSets } from '../lib/model-lab/feature-lab'
+import {
+  ALWAYS_IN, OUTSIDE_FAMILIES, PAGE_SIZE, catalogueRows, catalogueTable, catalogueView, compareSets, findFeature, isFeatureId, lagText,
+  pagerPages, parseCatalogueQuery, pickedSets, sourceTiles, sourceWord, timingCell, timingWord, vesconteSets,
+} from '../lib/model-lab/feature-lab'
+import { USE_LOCKED_REASON, modelCount, ordinal, parseFeatureUse, readFeatureUse, usedBy } from '../lib/model-lab/feature-use'
 import { LAB_NAV, PLACE_BUILT, labEntries, labHref } from '../lib/model-lab/ia'
+import { createPlatformClient } from '../lib/platform-client'
 import { STATE_COPY } from '../lib/state-copy'
 import { readRepoFile } from './copy-scan'
 
 /*
- * FO-8, the Feature Lab v1 (N-decisions §6): Catalogue, Dossier and Sets, read-only, drawn from
- * the capabilities payload (finance-backend 483d953). The v1 payload serves families, their
- * columns and availability; `features.catalogue` is null, so no definition is drawn.
+ * The Feature Lab (round-3 FeaturesCatalogue, FeaturesDossier, FeaturesSets) over BE-40:
+ * the capabilities catalogue (`features.catalogue`, 151 entries with `source` and `in_runs`,
+ * plus `catalogue_sources`; `FEATURE_CATALOGUE_ENABLED`) and "Used by"
+ * (`GET /v1/model-lab/features/used-by`; `FEATURE_USE_ENABLED`). The payloads below are the
+ * backend's own (BE-40 report, finance-backend example bodies), snake_case as served.
+ * Statistics have no platform route: production draws them "Being built".
  */
 
 beforeEach(() => resetFixtureWorld())
@@ -21,65 +33,262 @@ beforeEach(() => resetFixtureWorld())
 type Json = Record<string, unknown>
 const v1 = () => parseCapabilities(structuredClone(CAPABILITIES_V1))
 const rich = () => parseCapabilities(structuredClone(CAPABILITIES_RICH))
+/** `GET /capabilities` with `FEATURE_CATALOGUE_ENABLED` on (BE-40-capabilities-catalogue-on.json). */
+const catalogueOn = () => {
+  const body = structuredClone(CAPABILITIES_V1) as Json
+  withBe40Catalogue(body)
+  return parseCapabilities(body)
+}
 
-test('the catalogue groups the served features: always-in returns, then each family in served order', () => {
+/** finance-backend `GET /features/used-by`, flag on, as BE-40 recorded it (all features, then `?feature=ret_20d`). */
+const USED_BY_ALL = {"availability": {"reason": null, "state": "available"}, "counts": {"models": 2, "read": 2, "unread": 0}, "feature": null, "features": [{"feature": "ret_20d", "used_by": [{"folds_reported": 2, "median": 0.4, "model_id": "54af36bc-f647-49c5-9604-daa20cb833c8-v001", "of": 2, "rank": 1, "share_percent": 80.0}, {"folds_reported": 1, "median": 0.2, "model_id": "54af36bc-f647-49c5-9604-daa20cb833c8-v002", "of": 2, "rank": 1, "share_percent": 50.0}]}, {"feature": "rolling_vol_20", "used_by": [{"folds_reported": 2, "median": 0.1, "model_id": "54af36bc-f647-49c5-9604-daa20cb833c8-v001", "of": 2, "rank": 2, "share_percent": 20.0}]}, {"feature": "rsi_14", "used_by": [{"folds_reported": 1, "median": 0.2, "model_id": "54af36bc-f647-49c5-9604-daa20cb833c8-v002", "of": 2, "rank": 2, "share_percent": 50.0}]}], "models": [{"id": "54af36bc-f647-49c5-9604-daa20cb833c8-v002", "importance": {"features": 2, "folds": 1, "source": "feature_importances_"}, "job": "rise", "kept": {"keep_index": 2, "kept_at": "2026-12-05T13:05:24.548461Z", "kept_by": "1fa8e211-954c-4b2a-9c05-1c745d601761"}, "mine": true, "model": "logit", "standing": true, "statement": "Among my stocks, recent winners will go up over two weeks", "test_id": "54af36bc-f647-49c5-9604-daa20cb833c8", "thesis_id": "3d18a76a-5298-46e8-9698-a0e226aef027", "unavailable": {}, "variant_id": "v002"}, {"id": "54af36bc-f647-49c5-9604-daa20cb833c8-v001", "importance": {"features": 2, "folds": 2, "source": "feature_importances_"}, "job": "rise", "kept": {"keep_index": 1, "kept_at": "2026-12-05T13:05:24.511284Z", "kept_by": "1fa8e211-954c-4b2a-9c05-1c745d601761"}, "mine": true, "model": "logit", "standing": false, "statement": "Among my stocks, recent winners will go up over two weeks", "test_id": "54af36bc-f647-49c5-9604-daa20cb833c8", "thesis_id": "3d18a76a-5298-46e8-9698-a0e226aef027", "unavailable": {}, "variant_id": "v001"}], "version": 1} as const
+const USED_BY_ONE = {"availability": {"reason": null, "state": "available"}, "counts": {"models": 2, "read": 2, "unread": 0}, "feature": "ret_20d", "features": [{"feature": "ret_20d", "used_by": [{"folds_reported": 2, "median": 0.4, "model_id": "54af36bc-f647-49c5-9604-daa20cb833c8-v001", "of": 2, "rank": 1, "share_percent": 80.0}, {"folds_reported": 1, "median": 0.2, "model_id": "54af36bc-f647-49c5-9604-daa20cb833c8-v002", "of": 2, "rank": 1, "share_percent": 50.0}]}], "models": [{"id": "54af36bc-f647-49c5-9604-daa20cb833c8-v002", "importance": {"features": 2, "folds": 1, "source": "feature_importances_"}, "job": "rise", "kept": {"keep_index": 2, "kept_at": "2026-12-05T13:05:24.548461Z", "kept_by": "1fa8e211-954c-4b2a-9c05-1c745d601761"}, "mine": true, "model": "logit", "standing": true, "statement": "Among my stocks, recent winners will go up over two weeks", "test_id": "54af36bc-f647-49c5-9604-daa20cb833c8", "thesis_id": "3d18a76a-5298-46e8-9698-a0e226aef027", "unavailable": {}, "variant_id": "v002"}, {"id": "54af36bc-f647-49c5-9604-daa20cb833c8-v001", "importance": {"features": 2, "folds": 2, "source": "feature_importances_"}, "job": "rise", "kept": {"keep_index": 1, "kept_at": "2026-12-05T13:05:24.511284Z", "kept_by": "1fa8e211-954c-4b2a-9c05-1c745d601761"}, "mine": true, "model": "logit", "standing": false, "statement": "Among my stocks, recent winners will go up over two weeks", "test_id": "54af36bc-f647-49c5-9604-daa20cb833c8", "thesis_id": "3d18a76a-5298-46e8-9698-a0e226aef027", "unavailable": {}, "variant_id": "v001"}], "version": 1} as const
+/** The same route with the flag off. */
+const USED_BY_OFF = { version: 1, availability: { state: 'not_yet', reason: 'Which kept models use each feature is not served yet.' }, feature: null, models: null, features: null, counts: null }
+
+const use = (raw: unknown) => parseFeatureUse(camelizeKeys(structuredClone(raw)))
+const upstream = (e: unknown) => e instanceof ModelLabError && e.code === 'upstream'
+
+/** A `BackendSource` whose platform answers `routes['GET /path']` with [status, body]; anything else 404. */
+function backend(routes: Record<string, [number, unknown]>) {
+  const calls: string[] = []
+  const fetcher = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(String(input))
+    calls.push(url.pathname + url.search)
+    const hit = routes[`${init?.method ?? 'GET'} ${url.pathname}`]
+    if (!hit) return new Response('{}', { status: 404 })
+    return new Response(JSON.stringify(hit[1]), { status: hit[0], headers: { 'Content-Type': 'application/json' } })
+  }) as typeof fetch
+  const request = createPlatformClient({ baseUrl: 'http://localhost', getToken: async () => 'token', fetcher })
+  const session = { request, account: { id: '7c9e6679-7425-40de-944b-e07fc1f90ae7' }, clerkUserId: 'user_x', userId: '7c9e6679-7425-40de-944b-e07fc1f90ae7' }
+  const Ctor = BackendSource as unknown as new (s: typeof session) => BackendSource
+  return { src: new Ctor(session), calls }
+}
+
+/* ---------- the catalogue (capabilities) ---------- */
+
+test('catalogue off (production): the families’ columns, 14 in runs, no definition invented', () => {
   const view = catalogueView(v1())
   assert.deepEqual(view.groups.map((g) => g.id), [ALWAYS_IN, 'Momentum', 'Quality', 'Value', 'Volatility', 'Liquidity', 'Growth'])
   assert.deepEqual(view.groups.map((g) => g.features.length), [2, 6, 0, 0, 4, 2, 0])
-  // Fourteen in runs today: the 12 technical columns of the three working families plus two returns (design FEATURES.runnable_today).
   assert.equal(view.inRuns, 14)
   assert.equal(view.definitionsServed, false)
-  assert.equal(view.chooseColumns.state, 'not_yet')
-  // Empty families keep their served tag and reason.
+  assert.equal(catalogueRows(view).length, 14)
+  for (const r of catalogueRows(view)) assert.equal(r.entry, null, r.id)
+  // No sources without the catalogue: the tiles stay "Being built".
+  assert.equal(sourceTiles(v1(), view), null)
+  assert.equal(v1().features.catalogueSources, null)
   const value = view.groups.find((g) => g.id === 'Value')!
   assert.equal(value.availability.state, 'needs_data')
-  assert.equal(value.availability.reason, 'Value measures are not in the research dataset yet.')
-  // No definition is invented while the catalogue is not served.
-  for (const g of view.groups) for (const f of g.features) assert.equal(f.entry, null, f.id)
 })
 
-test('a feature row carries its family, whether runs use it and the family availability', () => {
-  const view = catalogueView(v1())
-  const ret = findFeature(view, 'ret_20d')!
-  assert.deepEqual({ family: ret.family, base: ret.base, inRuns: ret.inRuns, state: ret.availability.state }, { family: 'Momentum', base: false, inRuns: true, state: 'available' })
-  const base = findFeature(view, 'daily_return')!
-  assert.deepEqual({ family: base.family, base: base.base, inRuns: base.inRuns }, { family: null, base: true, inRuns: true })
-  assert.equal(findFeature(view, 'not_a_feature'), null)
-})
-
-test('once the catalogue is served, definitions, timing and lag come from it, and entries outside the families get their own group', () => {
-  const view = catalogueView(rich())
+test('catalogue on: the served count is 151, never the board’s 140, each with its source and in_runs', () => {
+  const caps = catalogueOn()
+  assert.equal(caps.features.catalogue?.length, 151)
+  assert.equal(BE40_CATALOGUE.length, 151)
+  const view = catalogueView(caps)
   assert.equal(view.definitionsServed, true)
+  const rows = catalogueRows(view)
+  assert.equal(rows.length, 151)
+  assert.equal(new Set(rows.map((r) => r.id)).size, 151)
+  // `in_runs` as served: the runnable columns.
+  const inRuns = caps.features.catalogue!.filter((e) => e.inRuns).map((e) => e.id).sort()
+  assert.deepEqual(rows.filter((r) => r.entry?.inRuns).map((r) => r.id).sort(), inRuns)
+  for (const r of rows) assert.ok(r.entry?.source, r.id)
+  // Sources: as served, the counts add to the catalogue, in_runs never above definitions.
+  const sources = caps.features.catalogueSources!
+  assert.equal(sources.reduce((n, s) => n + s.definitions, 0), 151)
+  for (const s of sources) assert.ok(s.inRuns <= s.definitions, s.id)
+  const tiles = sourceTiles(caps, view)!
+  assert.deepEqual(tiles.map((t) => t.id), sources.map((s) => s.id))
+  for (const t of tiles) assert.equal(t.features.length, t.definitions, t.id)
+  assert.equal(sourceWord('cross_sectional'), 'Ranks')
+  assert.equal(sourceWord('new_source'), 'new_source')
+  assert.equal(sourceWord(null), null)
+})
+
+test('a catalogue source that claims more in runs than definitions is a broken payload', () => {
+  const body = structuredClone(CAPABILITIES_V1) as Json & { features: Json }
+  withBe40Catalogue(body)
+  const sources = body.features.catalogue_sources as Json[]
+  sources[0] = { ...sources[0], in_runs: (sources[0].definitions as number) + 1 }
+  assert.throws(() => parseCapabilities(body), upstream)
+})
+
+test('rich catalogue: definitions, timing and lag come from it; entries outside the families get their group', () => {
+  const view = catalogueView(rich())
   const sma = findFeature(view, 'sma_20')!
-  assert.equal(sma.family, null)
   assert.equal(sma.entry?.description, '20-day simple moving average of close.')
   assert.equal(timingWord(sma.entry!.asofTiming), 'At close')
   assert.equal(lagText(sma.entry), 'lag 1d · 20d back')
-  const outside = view.groups.find((g) => g.id === OUTSIDE_FAMILIES)!
-  assert.equal(outside.kind, 'outside')
-  // Every catalogue entry is listed exactly once.
-  const ids = view.groups.flatMap((g) => g.features.map((f) => f.id))
-  assert.equal(new Set(ids).size, ids.length)
-  assert.equal(ids.length, 55)
-})
-
-test('timing words: known ones in the reader’s words, others as served, none when absent', () => {
-  assert.equal(timingWord('macro_asof_t'), 'Market close')
+  assert.deepEqual(timingCell(sma.entry), { when: 'At close', lag: 'lag 1d' })
+  assert.equal(timingCell(null), null)
+  assert.equal(view.groups.find((g) => g.id === OUTSIDE_FAMILIES)?.kind, 'outside')
   assert.equal(timingWord('on_release'), 'on_release')
   assert.equal(timingWord(null), null)
-  assert.equal(lagText(null), null)
 })
 
-test('the sets the composer offers today are the available families with features', () => {
+test('the table filters, sorts and pages by twelve; an unknown query falls back to its defaults', () => {
+  const view = catalogueView(catalogueOn())
+  const rows = catalogueRows(view)
+  const q = (p: Record<string, string>, sorts = ['name', 'used'] as const) => parseCatalogueQuery(p, sorts)
+  const first = catalogueTable(rows, q({}), null, null)
+  assert.deepEqual([first.total, first.pages, first.page, first.first, first.last, first.rows.length], [151, Math.ceil(151 / PAGE_SIZE), 1, 1, 12, 12])
+  const last = catalogueTable(rows, q({ page: '99' }), null, null)
+  assert.deepEqual([last.page, last.first, last.last], [13, 145, 151])
+  // In runs only.
+  const runs = catalogueTable(rows, q({ scope: 'runs' }), null, null)
+  assert.equal(runs.total, rows.filter((r) => r.inRuns).length)
+  // By source and by search.
+  const tech = catalogueTable(rows, q({ source: 'technical' }), null, null)
+  assert.ok(tech.total > 0 && tech.total < 151)
+  assert.ok(catalogueTable(rows, q({ q: 'RET_20D' }), null, null).rows.some((r) => r.id === 'ret_20d'))
+  assert.equal(catalogueTable(rows, q({ q: 'no such feature anywhere' }), null, null).total, 0)
+  // Sorted by name; by "Used by" with the counts.
+  const named = catalogueTable(rows, q({ sort: 'name' }), null, null).rows.map((r) => r.id)
+  assert.deepEqual(named, [...named].sort((a, b) => a.localeCompare(b)))
+  const counts: Record<string, number> = { rsi_14: 3, ret_20d: 5 }
+  const used = catalogueTable(rows, q({ sort: 'used' }), null, (id) => counts[id] ?? 0)
+  assert.deepEqual(used.rows.slice(0, 2).map((r) => r.id), ['ret_20d', 'rsi_14'])
+  // A sort that is not offered (no statistics: no "link") falls back to the first offered.
+  assert.equal(q({ sort: 'link' }).sort, 'name')
+  assert.equal(q({ verdict: 'great' }).verdict, null)
+  assert.equal(q({ page: '-2' }).page, 1)
+  assert.deepEqual(pagerPages(1, 13), [1, 2, 'gap', 13])
+  assert.deepEqual(pagerPages(7, 13), [1, 'gap', 6, 7, 8, 'gap', 13])
+  assert.deepEqual(pagerPages(1, 1), [1])
+})
+
+/* ---------- "Used by" (BE-40) ---------- */
+
+test('Used by, all features: per feature its users by share, each a listed model', () => {
+  const u = use(USED_BY_ALL)
+  assert.equal(u.availability.state, 'available')
+  assert.deepEqual(u.counts, { models: 2, read: 2, unread: 0 })
+  assert.deepEqual(u.features!.map((f) => f.feature), ['ret_20d', 'rolling_vol_20', 'rsi_14'])
+  const lines = usedBy(u, 'ret_20d')
+  assert.deepEqual(lines.map((l) => [l.model.variantId, l.user.sharePercent, l.user.rank, l.user.of]), [['v001', 80, 1, 2], ['v002', 50, 1, 2]])
+  // share_percent is a percent, 0–100, kept as served.
+  assert.equal(lines[0].user.sharePercent, 80)
+  assert.equal(lines[0].model.model, 'logit')
+  assert.equal(lines[0].model.importance?.source, 'feature_importances_')
+  assert.deepEqual(modelCount(u, 'ret_20d'), { count: 2, atLeast: false })
+  assert.deepEqual(modelCount(u, 'adv_20'), { count: 0, atLeast: false })
+  assert.equal(ordinal(1), '1st')
+  assert.equal(ordinal(12), '12th')
+  assert.equal(ordinal(23), '23rd')
+})
+
+test('Used by, one feature (?feature=ret_20d)', () => {
+  const u = use(USED_BY_ONE)
+  assert.equal(u.feature, 'ret_20d')
+  assert.deepEqual(u.features!.map((f) => f.feature), ['ret_20d'])
+  assert.equal(usedBy(u, 'ret_20d').length, 2)
+})
+
+test('Used by with a model not read: listed with its reason, the count is a lower bound', () => {
+  const raw = structuredClone(USED_BY_ALL) as unknown as Json & { models: Json[]; counts: Json; features: Json[] }
+  raw.models[1] = { ...raw.models[1], model: null, importance: null, unavailable: { importance: 'results_expired' } }
+  raw.counts = { models: 2, read: 1, unread: 1 }
+  raw.features = raw.features.map((f) => ({ ...f, used_by: (f.used_by as Json[]).filter((x) => x.model_id !== (raw.models[1].id as string)) }))
+  const u = use(raw)
+  assert.deepEqual(modelCount(u, 'ret_20d'), { count: 1, atLeast: true })
+  assert.deepEqual(u.models![1].unavailable, { importance: 'results_expired' })
+})
+
+test('Used by rejects a broken body: a user that is not a listed model, a share above 100, counts that do not add up', () => {
+  const broken = (edit: (b: Json & { models: Json[]; counts: Json; features: Json[] }) => void) => {
+    const b = structuredClone(USED_BY_ALL) as unknown as Json & { models: Json[]; counts: Json; features: Json[] }
+    edit(b)
+    return () => use(b)
+  }
+  assert.throws(broken((b) => { (b.features[0].used_by as Json[])[0].model_id = 'someone-else' }), upstream)
+  assert.throws(broken((b) => { (b.features[0].used_by as Json[])[0].share_percent = 180 }), upstream)
+  assert.throws(broken((b) => { b.counts = { models: 2, read: 2, unread: 1 } }), upstream)
+  assert.throws(broken((b) => { (b.features[0].used_by as Json[])[0].rank = 3 }), upstream)
+  assert.throws(broken((b) => { b.version = 2 }), upstream)
+})
+
+test('Used by off (not_yet): nothing listed, whatever else came; the page reads it as not served', async () => {
+  const u = use(USED_BY_OFF)
+  assert.deepEqual([u.availability.state, u.models, u.features, u.counts], ['not_yet', null, null, null])
+  assert.deepEqual(await readFeatureUse(async () => u), { kind: 'not-served' })
+})
+
+test('BackendSource reads Used by through the reader: served, off, 404, 403 below the internal plan, failing', async () => {
+  const path = 'GET /v1/model-lab/features/used-by'
+  const served = backend({ [path]: [200, USED_BY_ONE] })
+  const read = await readFeatureUse(() => served.src.featureUse('ret_20d'))
+  assert.equal(read.kind, 'served')
+  assert.ok(served.calls[0].startsWith('/v1/model-lab/features/used-by?feature=ret_20d'), served.calls[0])
+  const all = backend({ [path]: [200, USED_BY_ALL] })
+  await all.src.featureUse(null)
+  assert.ok(!all.calls[0].includes('feature='), all.calls[0])
+  assert.deepEqual(await readFeatureUse(() => backend({ [path]: [200, USED_BY_OFF] }).src.featureUse(null)), { kind: 'not-served' })
+  // An older platform: no route.
+  assert.deepEqual(await readFeatureUse(() => backend({}).src.featureUse(null)), { kind: 'not-served' })
+  assert.deepEqual(await readFeatureUse(() => backend({ [path]: [403, { detail: 'internal_plan_required' }] }).src.featureUse(null)), { kind: 'locked', reason: USE_LOCKED_REASON })
+  const failed = await readFeatureUse(() => backend({ [path]: [200, { version: 1, availability: { state: 'available' } }] }).src.featureUse(null))
+  assert.equal(failed.kind, 'failed')
+})
+
+test('no platform route serves feature statistics: BackendSource asks for nothing and returns none', async () => {
+  const { src, calls } = backend({})
+  assert.equal(await src.featureStatistics(), null)
+  assert.deepEqual(calls, [])
+})
+
+/* ---------- the fixture states ---------- */
+
+test('the fixture serves the catalogue off or on, Used by in each state, and statistics made up or none', async () => {
+  const off = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE }).capabilities()
+  assert.equal(off.features.catalogue, null)
+  const on = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, catalogue: 'on' }).capabilities()
+  assert.equal(on.features.catalogue?.length, 151)
+  await assert.rejects(new FixtureSource({ ...DEFAULT_FIXTURE_STATE, capabilities: 'absent' }).capabilities(), (e: unknown) => e instanceof ModelLabError && e.code === 'not-found')
+  await assert.rejects(new FixtureSource({ ...DEFAULT_FIXTURE_STATE, capabilities: 'fail' }).capabilities(), upstream)
+
+  const internal = { ...DEFAULT_FIXTURE_STATE, plan: 'internal' as const }
+  const served = await readFeatureUse(() => new FixtureSource(internal).featureUse(null))
+  assert.equal(served.kind, 'served')
+  if (served.kind === 'served') for (const m of served.use.models!) {
+    const shares = served.use.features!.flatMap((f) => f.usedBy).filter((u) => u.modelId === m.id).reduce((n, u) => n + (u.sharePercent ?? 0), 0)
+    assert.ok(Math.abs(shares - 100) < 1e-6, `${m.id}: shares add to ${shares}`)
+  }
+  const partial = await new FixtureSource({ ...internal, featureUse: 'partial' }).featureUse('ret_20d')
+  assert.ok(partial.counts!.unread >= 1)
+  assert.equal(modelCount(partial, 'ret_20d').atLeast, true)
+  assert.deepEqual(await readFeatureUse(() => new FixtureSource({ ...internal, featureUse: 'off' }).featureUse(null)), { kind: 'not-served' })
+  assert.deepEqual(await readFeatureUse(() => new FixtureSource({ ...internal, featureUse: 'absent' }).featureUse(null)), { kind: 'not-served' })
+  assert.equal((await readFeatureUse(() => new FixtureSource({ ...internal, featureUse: 'fail' }).featureUse(null))).kind, 'failed')
+  // Below the internal plan the backend answers 403.
+  assert.deepEqual(await readFeatureUse(() => new FixtureSource({ ...DEFAULT_FIXTURE_STATE }).featureUse(null)), { kind: 'locked', reason: USE_LOCKED_REASON })
+
+  const stats = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, catalogue: 'on' }).featureStatistics({ over: null, against: null })
+  assert.equal(Object.keys(stats!.features).length, 151)
+  assert.equal(await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, featureStats: 'none' }).featureStatistics({ over: null, against: null }), null)
+})
+
+/* ---------- sets ---------- */
+
+test('the sets are the available families with features; two are compared by their columns', () => {
   const sets = vesconteSets(catalogueView(v1()))
   assert.deepEqual(sets.map((s) => s.id), ['Momentum', 'Volatility', 'Liquidity'])
-  // At most three family hues on a screen (FV-35): only available families carry one.
   assert.ok(sets.length <= 3)
-  // None served: the Sets page shows its one honest state.
+  const [a, b] = pickedSets(sets, null, null)
+  assert.deepEqual([a?.id, b?.id], ['Momentum', 'Volatility'])
+  assert.deepEqual(pickedSets(sets, 'Liquidity', 'Liquidity').map((s) => s?.id), ['Liquidity', 'Momentum'])
+  assert.deepEqual(pickedSets(sets, 'nope', 'Liquidity').map((s) => s?.id), ['Momentum', 'Liquidity'])
+  const cmp = compareSets(a!, b!)
+  assert.equal(cmp.onlyA.length + cmp.both.length, a!.features.length)
+  assert.equal(cmp.onlyB.length + cmp.both.length, b!.features.length)
   const raw = structuredClone(CAPABILITIES_V1) as Json & { features: Json & { families: Json[] } }
   for (const f of raw.features.families) f.availability = { state: 'not_yet', reason: 'Not yet.' }
   assert.deepEqual(vesconteSets(catalogueView(parseCapabilities(raw))), [])
+  assert.deepEqual(pickedSets([], null, null), [null, null])
 })
+
+/* ---------- addresses, nav and words ---------- */
 
 test('feature ids are column names; anything else is not a dossier address', () => {
   assert.ok(isFeatureId('slope_sma_200_20'))
@@ -88,28 +297,21 @@ test('feature ids are column names; anything else is not a dossier address', () 
   assert.equal(labHref.featureSets(), '/lab/features/sets')
 })
 
-test('the fixture serves the Feature Lab’s states: as served, not served (404) and failing (upstream)', async () => {
-  const served = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE }).capabilities()
-  assert.equal(served.features.catalogue, null)
-  await assert.rejects(new FixtureSource({ ...DEFAULT_FIXTURE_STATE, capabilities: 'absent' }).capabilities(), (e: unknown) => e instanceof ModelLabError && e.code === 'not-found')
-  await assert.rejects(new FixtureSource({ ...DEFAULT_FIXTURE_STATE, capabilities: 'fail' }).capabilities(), (e: unknown) => e instanceof ModelLabError && e.code === 'upstream')
-})
-
 test('Feature Lab is a built place: the nav lists it', () => {
   assert.equal(PLACE_BUILT.features, true)
-  // Reached from the Lab home (HomeMap) and the composer's Features step, now that no Lab-wide row lists it (FV-32).
   assert.ok(labEntries(false).some((e) => e.place === 'features' && e.href === '/lab/features' && e.from.includes('lab-home') && e.from.includes('composer')))
   assert.equal(LAB_NAV.features, 'Feature Lab')
 })
 
-test('later parts are tagged, never working UI; statistics are never drawn as numbers', () => {
-  assert.ok(LATER_PARTS.length > 0)
-  for (const p of LATER_PARTS) assert.ok(p.reason && p.tag !== 'Available', p.name)
-  const dossier = readRepoFile('app/(app)/lab/features/[id]/page.tsx')
-  // Every statistic block of the board is "Not evaluated" with its tag.
-  assert.match(dossier, /STAT_BLOCKS\.map\(\(b\) => <BlockFrame [^>]*state="not_evaluated"/)
+test('the pages never draw a statistic production does not serve, and every state has its words', () => {
+  // The catalogue's count is the served rows, never a number from the board.
   const catalogue = readRepoFile('app/(app)/lab/features/page.tsx')
-  assert.match(catalogue, /<NotInVersionOne \/>/)
-  // Every state the pages draw has its words in the catalog.
-  for (const id of ['lab.features.unpublished', 'lab.features.family.empty', 'lab.features.sets.unpublished']) assert.ok(id in STATE_COPY, id)
+  assert.match(catalogue, /\{rows\.length\} features/)
+  assert.doesNotMatch(catalogue, /\b140\b/)
+  // Statistics come only from the source's featureStatistics, which production answers with none.
+  for (const file of ['app/(app)/lab/features/page.tsx', 'app/(app)/lab/features/[id]/page.tsx', 'app/(app)/lab/features/sets/page.tsx']) {
+    assert.match(readRepoFile(file), /featureStatistics\(/, file)
+    assert.doesNotMatch(readRepoFile(file), /madeUp|fixtures\//, file)
+  }
+  for (const id of ['lab.features.unpublished', 'lab.features.filtered', 'lab.features.used-by.empty']) assert.ok(id in STATE_COPY, id)
 })

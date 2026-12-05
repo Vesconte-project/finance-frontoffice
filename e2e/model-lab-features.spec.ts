@@ -2,9 +2,11 @@ import { expect, test, type Page } from '@playwright/test'
 import { streamed } from './fixtures/streaming'
 
 /*
- * The Feature Lab v1 (FO-8, N-decisions §6) on the fixture server: Catalogue, Dossier and Sets,
- * read-only, drawn from the capabilities payload as served (finance-backend 483d953). The v1
- * payload has no feature definitions, so they read "Needs data"; statistics are tagged.
+ * The Feature Lab (round-3 FeaturesCatalogue, FeaturesDossier, FeaturesSets) on the fixture
+ * server, over BE-40: the capabilities catalogue (`features.catalogue`, off in production) and
+ * "Used by" (`/features/used-by`, 403 below the internal plan, `not_yet` with its flag off).
+ * Statistics have no platform route: with `featureStats=none` (production) they are "Being
+ * built" in place; the fixture's made-up statistics only draw the full design.
  */
 
 async function preview(page: Page, state: string) {
@@ -12,53 +14,83 @@ async function preview(page: Page, state: string) {
   await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(state), url }])
 }
 
+const PRODUCTION = 'featureStats=none'
+const SERVED = 'plan=internal;catalogue=on'
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+// The page's length as the other Lab specs measure it (FV-35, model-lab-composer and -thesis specs): the bottom of the page frame's content, without the site footer.
+const pageHeight = (page: Page) => page.evaluate(() => Math.round(document.querySelector('main > div > div')!.getBoundingClientRect().bottom + window.scrollY))
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
 })
 
-test('the catalogue lists the served families and features, with tags and no invented definitions', async ({ page }) => {
+test('production: the served columns, 14 features, and every statistic Being built in place', async ({ page }) => {
+  await preview(page, PRODUCTION)
   await page.goto('/lab/features')
   await expect(page.getByRole('heading', { name: 'Feature Lab', level: 1 })).toBeVisible()
-  // Round-3 FeaturesCatalogue: Model Lab / Feature Lab, then the title; no Lab-wide row (FV-32).
   const path = page.getByRole('navigation', { name: 'Path' })
   await expect(path.getByRole('link', { name: 'Model Lab' })).toHaveAttribute('href', '/lab')
-  await expect(path.getByText('Feature Lab')).toHaveAttribute('aria-current', 'page')
-  await expect(page.locator('[data-in-runs]')).toHaveText('14 in runs today')
-  const families = page.getByRole('navigation', { name: 'Families' })
-  for (const id of ['Always in', 'Momentum', 'Quality', 'Value', 'Volatility', 'Liquidity', 'Growth']) await expect(families.locator(`[data-family-card="${id}"]`)).toBeVisible()
-  await expect(families.locator('[data-family-card="Value"]')).toContainText('Needs data')
-  await expect(families.locator('[data-family-card="Quality"]')).toContainText('Not yet')
-  await expect(page.locator('[data-feature-row]')).toHaveCount(14)
-  await expect(page.locator('[data-catalogue-tags]')).toContainText('Needs data')
-  await expect(page.locator('[data-catalogue-tags]')).toContainText('Statistics')
-  await expect(page.locator('[data-not-in-v1]')).toContainText('Not in version one')
+  await expect(page.locator('[data-board-element="catalogue.count"]')).toHaveText('14 features · 14 in runs today')
+  await expect(page.locator('[data-board-element="catalogue.lens"]')).toHaveAttribute('data-being-built', 'catalogue.lens')
+  await expect(page.locator('[data-board-element="catalogue.sources"]')).toHaveAttribute('data-being-built', 'catalogue.sources')
+  await expect(page.locator('[data-feature-row]')).toHaveCount(12)
+  await expect(page.locator('[data-catalogue-range]')).toHaveText('1–12 of 14')
+  const table = page.locator('[data-catalogue-table]')
+  await expect(table.locator('[data-being-built]').first()).toBeVisible()
+  // No number from the board: the served count only.
+  await expect(page.locator('main')).not.toContainText('140 features')
+  // Unserved filters stay visible and say why they are off.
+  await expect(page.getByRole('combobox', { name: 'Verdict' })).toBeDisabled()
 })
 
-test('a family card filters the list; an empty family shows its empty state and the way back', async ({ page }) => {
+test('served: the 151 features of the catalogue, its sources, the lens and made-up statistics; the pager walks them', async ({ page }) => {
+  await preview(page, SERVED)
   await page.goto('/lab/features')
-  await page.locator('[data-family-card="Momentum"]').click()
-  await expect(page).toHaveURL(/family=Momentum/)
-  await expect(page.locator('[data-feature-row]')).toHaveCount(6)
-  await page.goto('/lab/features?family=Growth')
-  await expect(page.getByText('Family has no features')).toBeVisible()
-  await page.getByRole('link', { name: 'Show all families' }).click()
-  await expect(page.locator('[data-feature-row]')).toHaveCount(14)
+  await expect(page.locator('[data-board-element="catalogue.count"]')).toContainText('151 features')
+  await expect(page.locator('[data-board-element="catalogue.lens"]')).not.toHaveAttribute('data-being-built', /.*/)
+  await expect(page.locator('[data-source-tile]').first()).toBeVisible()
+  await expect(page.locator('[data-catalogue-range]')).toHaveText('1–12 of 151')
+  await page.getByRole('link', { name: 'Next page' }).click()
+  await expect(page).toHaveURL(/page=2/)
+  await expect(page.locator('[data-catalogue-range]')).toHaveText('13–24 of 151')
 })
 
-test('a row opens the dossier: family, runs, jobs, and tagged statistics', async ({ page }) => {
+test('the filters narrow the table and keep the address; nothing matching shows the way back', async ({ page }) => {
+  await preview(page, SERVED)
   await page.goto('/lab/features')
-  await page.locator('[data-feature-row="ret_20d"]').click()
-  await expect(page).toHaveURL(/\/lab\/features\/ret_20d$/)
+  await page.getByRole('searchbox', { name: 'Search features' }).fill('ret_20d')
+  await expect(page).toHaveURL(/q=ret_20d/)
+  await expect(page.locator('[data-feature-row="ret_20d"]')).toBeVisible()
+  await page.goto('/lab/features?q=no_such_feature')
+  await expect(page.getByText('No features match')).toBeVisible()
+  await page.getByRole('link', { name: 'Clear filters' }).click()
+  await expect(page.locator('[data-catalogue-range]')).toHaveText('1–12 of 151')
+})
+
+test('a row opens the dossier; Used by lists the kept models with their share', async ({ page }) => {
+  await preview(page, SERVED)
+  await page.goto('/lab/features?q=ret_20d')
+  await page.locator('[data-feature-row="ret_20d"] a').first().click()
+  await expect(page).toHaveURL(/\/lab\/features\/ret_20d/)
   await expect(page.getByRole('heading', { name: 'ret_20d', level: 1 })).toBeVisible()
-  await expect(page.locator('[data-dossier-facts]')).toContainText('Momentum')
-  await expect(page.locator('[data-dossier-facts]')).toContainText('With Momentum')
-  // Which jobs take a feature is not served: not evaluated, tagged, never inferred (review C6).
-  const jobs = page.getByRole('region', { name: 'Jobs that can use it' })
-  await expect(jobs).toHaveAttribute('data-block-state', 'not_evaluated')
-  await expect(jobs).toContainText('Not yet')
-  await expect(page.locator('[data-dossier-stats] [data-block-state="not_evaluated"]')).toHaveCount(4)
+  await streamed(page)
+  const used = page.getByRole('region', { name: 'Used by' })
+  await expect(used.locator('[data-used-by]').first()).toBeVisible()
+  await expect(used).toContainText('%')
+  await expect(page.getByRole('region', { name: 'Signal' }).locator('svg').first()).toBeVisible()
+})
+
+test('Used by: locked below the internal plan, Being built when off, a lower bound when a model was not read', async ({ page }) => {
+  await preview(page, PRODUCTION)
+  await page.goto('/lab/features/ret_20d')
+  await expect(page.locator('[data-board-element="dossier.used-by"]')).toContainText('Shown on the internal research plan only.')
+  await preview(page, 'plan=internal;featureUse=off;featureStats=none')
+  await page.goto('/lab/features/ret_20d')
+  await expect(page.locator('[data-board-element="dossier.used-by"]')).toHaveAttribute('data-being-built', 'dossier.used-by')
+  await expect(page.locator('[data-board-element="dossier.signal"] [data-being-built]').first()).toBeVisible()
+  await preview(page, 'plan=internal;featureUse=partial')
+  await page.goto('/lab/features/ret_20d')
+  await expect(page.locator('[data-board-element="dossier.facts"]')).toContainText('≥')
 })
 
 test('an unknown feature is not found', async ({ page }) => {
@@ -66,10 +98,16 @@ test('an unknown feature is not found', async ({ page }) => {
   await expect(page.getByText('Not in your Model Lab')).toBeVisible()
 })
 
-test('sets: the three families a run can take today; your own sets are tagged', async ({ page }) => {
+test('sets: the families a run takes today; ticking another set compares it', async ({ page }) => {
+  await preview(page, PRODUCTION)
   await page.goto('/lab/features/sets')
   await expect(page.locator('[data-feature-set]')).toHaveCount(3)
-  await expect(page.locator('[data-sets-tags]')).toContainText('Not yet')
+  await expect(page.getByRole('region', { name: 'Compare sets' })).toContainText('Momentum')
+  // Each tick is an address: the box shows ticked once the page has moved to it.
+  await page.getByRole('checkbox', { name: 'Compare Liquidity' }).click()
+  await expect(page).toHaveURL(/b=Liquidity/)
+  await expect(page.getByRole('checkbox', { name: 'Compare Liquidity' })).toBeChecked()
+  await expect(page.locator('[data-set-difference]')).toBeVisible()
 })
 
 test('capabilities not served: the Feature Lab says it is not open yet', async ({ page }) => {
@@ -86,24 +124,43 @@ test('capabilities fail: an error with a retry, inside the frame', async ({ page
 })
 
 for (const width of [390, 320]) {
-  test(`at ${width} px the catalogue does not overflow`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 844 })
-    await page.goto('/lab/features')
-    await expect(page.locator('[data-feature-row]').first()).toBeVisible()
-    expect(await overflow(page)).toBeLessThanOrEqual(0)
+  test(`at ${width} px the Feature Lab pages do not overflow`, async ({ page }) => {
+    for (const state of [PRODUCTION, SERVED]) {
+      await preview(page, state)
+      await page.setViewportSize({ width, height: 844 })
+      for (const url of ['/lab/features', '/lab/features/ret_20d', '/lab/features/sets']) {
+        await page.goto(url)
+        await streamed(page)
+        await expect(page.locator('main h1')).toBeVisible()
+        expect(await overflow(page), `${state} ${url}`).toBeLessThanOrEqual(0)
+      }
+    }
   })
 }
 
-test('a feature dossier fits one screen plus one fold on a phone (FV-35)', async ({ page }) => {
-  for (const state of ['capabilities=v1', 'capabilities=rich']) {
-    await preview(page, state)
-    await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto('/lab/features/adv_20')
-    await streamed(page)
-    await expect(page.locator('[data-dossier-facts]')).toBeVisible()
-    const bottom = await page.evaluate(() => Math.round(document.querySelector('main > div > div')!.getBoundingClientRect().bottom + window.scrollY))
-    expect(bottom).toBeLessThan(1700)
-    expect(await overflow(page)).toBeLessThanOrEqual(0)
+test('on a phone the lens and the last six rows open from one line each; nothing is dropped', async ({ page }) => {
+  await preview(page, SERVED)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/lab/features')
+  await expect(page.locator('[data-board-element="catalogue.lens"]')).toBeHidden()
+  await page.locator('[data-phone-line="lens"] > button').click()
+  await expect(page.locator('[data-board-element="catalogue.lens"]')).toBeVisible()
+  await expect(page.locator('[data-feature-row]:visible')).toHaveCount(6)
+  await page.getByRole('button', { name: 'Show 6 more' }).click()
+  await expect(page.locator('[data-feature-row]:visible')).toHaveCount(12)
+})
+
+test('page lengths stay within FV-35: 1800 px at 1440, 1700 px on a phone', async ({ page }) => {
+  for (const [width, limit] of [[1440, 1800], [390, 1700]] as const) {
+    for (const state of [PRODUCTION, SERVED]) {
+      await preview(page, state)
+      await page.setViewportSize({ width, height: 900 })
+      for (const url of ['/lab/features', '/lab/features/ret_20d', '/lab/features/sets']) {
+        await page.goto(url)
+        await streamed(page)
+        expect(await pageHeight(page), `${state} ${url} at ${width}`).toBeLessThanOrEqual(limit)
+      }
+    }
   }
 })
 

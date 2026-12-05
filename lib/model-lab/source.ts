@@ -26,6 +26,8 @@ import type {
   WatchSettings,
 } from './contract'
 import type { LabReadModels } from './read-models'
+import type { FeatureUse } from './feature-use'
+import type { FeatureStatistics, LensAsk } from './feature-stats'
 import type { CandidateList, CandidateReview, ConsentText, ModelCard, ModelSummary, ProposeBody, ProposeOutcome, SharedThesis, WithdrawOutcome } from './models'
 
 export type PanelPatch = Readonly<{
@@ -104,4 +106,16 @@ export interface ModelLabSource extends LabReadModels {
   adminCandidates(): Promise<CandidateList>
   adminCandidate(candidateId: string): Promise<CandidateReview>
   adminPipeline(kind: PipelineKind): Promise<PipelineView>
+
+  /**
+   * BE-40 "Used by": which of the viewer's kept models use each feature, in one read (all
+   * features, or `feature` alone). Off, `availability` is `not_yet` with nulls; an older platform
+   * answers `not-found`; below the internal plan, `forbidden` (`feature-use.ts`).
+   */
+  featureUse(feature: string | null): Promise<FeatureUse>
+  /**
+   * The Feature Lab's statistics (`feature-stats.ts`). No platform route serves them: the
+   * backend source answers null without a request; only fixtures fill them, with made-up values.
+   */
+  featureStatistics(ask: LensAsk): Promise<FeatureStatistics | null>
 }

@@ -66,13 +66,17 @@ import { thesisDetailVariant, thesisEvidenceVariant, type ThesisDetailScenario }
 import { parseCapabilities, type Capabilities } from '../capabilities'
 import { parseRunIndex, type RunIndexPage } from '../run-index'
 import { parseTheses, parseThesisSummary } from '../theses'
-import { snakeizeKeys } from '../case'
+import { camelizeKeys, snakeizeKeys } from '../case'
 import type { RunsQuery, UniverseRule } from '../read-models'
 import type { UniverseResolution } from '../universes'
 import { NEEDS_DATA_REASON, fixtureCapabilities, type CapabilitiesFixture, type UniversesFixture } from './capabilities'
 import { heavyRunRows, runIndexPage, type RawRunItem } from './run-index'
 import { resolveFixtureUniverse } from './coverage'
 import { gateDetail, gateResults } from './plan-gate'
+import { parseFeatureUse, type FeatureUse } from '../feature-use'
+import type { FeatureStatistics, LensAsk } from '../feature-stats'
+import { madeUpFeatureStatistics } from './feature-stats'
+import { fixtureFeatureUse, withBe40Catalogue } from './feature-use'
 
 export type FixtureState = Readonly<{
   role: Role
@@ -121,11 +125,19 @@ export type FixtureState = Readonly<{
   universes: UniversesFixture
   /** FO-5: the run index as served (`served`), not installed (404, before finance-backend#199), failing, timing out, or refusing the session. */
   runIndex: RunIndexFixture
+  // Feature Lab unit: begin
+  /** BE-40: the capabilities catalogue off (`catalogue: null`, production today) or on (151 entries with `source` and `in_runs`). */
+  catalogue: 'off' | 'on'
+  /** BE-40 "Used by": served, served with a model not read, off (`not_yet`), not installed (404) or failing. Below the internal plan it answers 403, as the backend does. */
+  featureUse: 'served' | 'partial' | 'off' | 'absent' | 'fail'
+  /** The Feature Lab's statistics: made up (fixtures only, FV-37) or none (as production). */
+  featureStats: 'made-up' | 'none'
+  // Feature Lab unit: end
 }>
 
 export type RunIndexFixture = 'served' | 'absent' | 'fail' | 'timeout' | 'unauthorized'
 
-export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', set: 'plain', review: 'some', checks: 'served', keep: 'ok', holdout: 'none', settings: 'on', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served' }
+export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', set: 'plain', review: 'some', checks: 'served', keep: 'ok', holdout: 'none', settings: 'on', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served', catalogue: 'off', featureUse: 'served', featureStats: 'made-up' }
 
 const CHOICES = {
   role: ['investor', 'admin'],
@@ -151,6 +163,10 @@ const CHOICES = {
   universes: ['served', 'needs-data', 'not-open'],
   // FO-5.
   runIndex: ['served', 'absent', 'fail', 'timeout', 'unauthorized'],
+  // Feature Lab unit.
+  catalogue: ['off', 'on'],
+  featureUse: ['served', 'partial', 'off', 'absent', 'fail'],
+  featureStats: ['made-up', 'none'],
 } as const
 
 export const FIXTURE_STATE_COOKIE = 'model_lab_preview'
@@ -372,7 +388,10 @@ export class FixtureSource implements ModelLabSource {
   async capabilities(): Promise<Capabilities> {
     if (this.state.capabilities === 'absent') throw new ModelLabError('not-found')
     if (this.state.capabilities === 'fail') throw new ModelLabError('upstream')
-    return parseCapabilities(fixtureCapabilities(this.state.capabilities, this.state.plan))
+    const body = fixtureCapabilities(this.state.capabilities, this.state.plan)
+    // BE-40 with `FEATURE_CATALOGUE_ENABLED` on: the catalogue and its sources, as the backend builds them.
+    if (this.state.catalogue === 'on' && this.state.capabilities === 'v1') withBe40Catalogue(body)
+    return parseCapabilities(body)
   }
 
   async listRuns(query: RunsQuery): Promise<RunIndexPage> {
@@ -1054,6 +1073,28 @@ export class FixtureSource implements ModelLabSource {
     this.requireAdmin()
     const p = this.world.panels[0]
     return pipelineOf(kind, p?.agreementNeeded ?? 3, p?.holdDays ?? 2)
+  }
+
+  /* ---------- Feature Lab unit: BE-40 "Used by" and the made-up statistics ---------- */
+
+  async featureUse(feature: string | null): Promise<FeatureUse> {
+    if (this.state.featureUse === 'absent') throw new ModelLabError('not-found')
+    if (this.state.featureUse === 'fail') throw new ModelLabError('upstream')
+    // The backend's `_lab_context`: 403 `internal_plan_required` below the internal plan, flag on or off.
+    if (this.state.plan !== 'internal') throw new ModelLabError('forbidden')
+    const models = this.state.account === 'empty' ? [] : ownModels()
+    const raw = fixtureFeatureUse(models, feature, this.state.featureUse)
+    // The backend source's path: camelized keys, then the same reader.
+    return parseFeatureUse(camelizeKeys(raw))
+  }
+
+  async featureStatistics(ask: LensAsk): Promise<FeatureStatistics | null> {
+    if (this.state.featureStats !== 'made-up') return null
+    const caps = this.state.capabilities === 'absent' || this.state.capabilities === 'fail' ? null : await this.capabilities()
+    if (!caps) return null
+    const ids = caps.features.catalogue ? caps.features.catalogue.map((e) => e.id) : [...caps.features.baseColumns, ...caps.features.families.flatMap((f) => f.columns)]
+    const sets = Object.fromEntries(caps.features.families.filter((f) => f.columns.length > 0).map((f) => [f.id, f.columns]))
+    return madeUpFeatureStatistics(ids, sets, ask)
   }
 }
 

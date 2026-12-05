@@ -80,3 +80,45 @@ test('Lab home at 1440 px keeps every thesis statement whole beside its run stri
     expect(s.width, s.text).toBeGreaterThanOrEqual(300)
   }
 })
+
+/* ---------- Feature Lab unit (round-3 FeaturesCatalogue, FeaturesDossier, FeaturesSets) ---------- */
+
+/** These boards draw no per-row element: the audit takes no rows. */
+async function expectFeatureBoard(page: Page, board: BoardPage, viewport: BoardViewport) {
+  const audit = auditBoardElements(board, await foundElements(page), {}, viewport)
+  expect(audit.checked).toBe(requiredAt(board, viewport).length)
+  expect({ missing: audit.missing, blank: audit.blank, wrongSize: audit.wrongSize, unknown: audit.unknown, placeholder: audit.placeholder, notes: audit.notes }).toEqual({ missing: [], blank: [], wrongSize: [], unknown: [], placeholder: [], notes: [] })
+  return audit
+}
+
+async function featurePreview(page: Page, state: string) {
+  const url = new URL(process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100').origin
+  await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(state), url }])
+}
+
+// Production today: catalogue off, "Used by" locked below the internal plan, no statistics. The full design: the internal plan with both BE-40 flags on, statistics made up (fixtures only).
+const FEATURE_STATES = { production: 'featureStats=none', served: 'plan=internal;catalogue=on' } as const
+
+for (const [name, state] of Object.entries(FEATURE_STATES)) {
+  for (const viewport of Object.keys(BOARD_VIEWPORTS) as BoardViewport[]) {
+    test(`Feature Lab (${name}) at ${BOARD_VIEWPORTS[viewport]} px draws each board's elements at their board size`, async ({ page }) => {
+      await featurePreview(page, state)
+      await page.setViewportSize({ width: BOARD_VIEWPORTS[viewport], height: 900 })
+
+      await page.goto('/lab/features')
+      await expect(page.getByRole('heading', { name: 'Feature Lab', level: 1 })).toBeVisible()
+      const catalogue = await expectFeatureBoard(page, 'catalogue', viewport)
+      if (viewport !== 'phone') expect(catalogue.states['catalogue.lens']).toBe(name === 'production' ? 'being-built' : 'content')
+      expect(catalogue.states['catalogue.sources']).toBe(name === 'production' ? 'being-built' : 'content')
+
+      await page.goto('/lab/features/ret_20d')
+      await expect(page.getByRole('heading', { name: 'ret_20d', level: 1 })).toBeVisible()
+      const dossier = await expectFeatureBoard(page, 'dossier', viewport)
+      expect(dossier.states['dossier.used-by']).toBe('content')
+
+      await page.goto('/lab/features/sets')
+      await expect(page.getByRole('heading', { name: 'Feature Lab', level: 1 })).toBeVisible()
+      await expectFeatureBoard(page, 'featuresets', viewport)
+    })
+  }
+}
