@@ -99,12 +99,13 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
   'composer-stocks': [
     PRICES_TO('composer-stocks', 'Composer2 · Stocks'),
     {
+      // Composer2 draws it beside "Stored with the run" at desktop width.
       id: 'composer-stocks.prices-on-file', name: 'Prices on file', board: 'Composer2 · Stocks',
-      at: { desktop: { width: 910, height: 190 }, tablet: { width: 714, height: 190 }, phone: { width: 324, height: 190 } },
+      at: { desktop: { width: 474, height: 190 }, tablet: { width: 714, height: 190 }, phone: { width: 324, height: 190 } },
     },
     {
       id: 'composer-stocks.stored-with-run', name: 'Stored with the run', board: 'Composer2 · Stocks',
-      at: { desktop: { width: 910, height: 110 }, tablet: { width: 714, height: 110 }, phone: { width: 324, height: 110 } },
+      at: { desktop: { width: 412, height: 110 }, tablet: { width: 714, height: 110 }, phone: { width: 324, height: 110 } },
     },
   ],
   'composer-target': [
@@ -145,6 +146,11 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
   'composer-model': [
     PRICES_TO('composer-model', 'Composer5 · Model'),
     {
+      // Served names, notes and tags; what each model does, its flexibility and its price stay Being built in each card.
+      id: 'composer-model.model-cards', name: 'Model cards', board: 'Composer5 · Model',
+      at: { desktop: { width: 910, height: 280 }, tablet: { width: 714 }, phone: { width: 324 } },
+    },
+    {
       id: 'composer-model.how-tested', name: 'How it is tested', board: 'Composer5 · Model',
       at: { desktop: { width: 910, height: 90 }, tablet: { width: 714, height: 90 }, phone: { width: 324, height: 90 } },
     },
@@ -156,6 +162,11 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
       id: 'composer-rules.rules-chart', name: 'Rules on confidence', board: 'Composer6 · Rules',
       at: { desktop: { width: 910, height: 300 }, tablet: { width: 714 }, phone: { width: 324 } },
     },
+    {
+      // Direction and Portfolio are not served: their places stay Being built inside the group.
+      id: 'composer-rules.positions', name: 'Positions', board: 'Composer6 · Rules',
+      at: { desktop: { width: 910, height: 300 }, tablet: { width: 714 }, phone: { width: 324 } },
+    },
   ],
   'composer-review': [
     PRICES_TO('composer-review', 'Composer7 · Review'),
@@ -165,6 +176,11 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
     },
     {
       id: 'composer-review.round-trip', name: 'Round trip', board: 'Composer7 · Review',
+      at: { desktop: { width: 439, height: 50 }, tablet: { width: 714, height: 50 }, phone: { width: 324, height: 50 } },
+    },
+    {
+      // "This run makes N" is the quote's; the tries so far and where the run lands stay Being built in the lines.
+      id: 'composer-review.run-context', name: 'Run context', board: 'Composer7 · Review',
       at: { desktop: { width: 439, height: 50 }, tablet: { width: 714, height: 50 }, phone: { width: 324, height: 50 } },
     },
   ],

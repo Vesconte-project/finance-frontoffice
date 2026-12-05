@@ -53,7 +53,10 @@ test('the composer folds on a phone only, and keeps every control rendered', () 
   // (one line, not two) unless one of its settings is compared.
   assert.match(steps, /<details id=\{everyId\} className=\{cn\('rounded-md border border-\[var\(--line\)\]', foldEvery && !more && 'max-md:hidden'\)\} data-every-setting="">/)
   assert.match(steps, /const foldEvery = folded\.size > 0 && expert\.length > 0 && !expert\.some\(\(s\) => valuesFor\(s, ctx\)\.length > 1\)/)
-  assert.match(steps, /controls=\{foldEvery \? `\$\{listId\} \$\{everyId\}` : listId\}/)
+  // The one "Show N more" controls the list, "Every setting" and the settings off for this setup it opens.
+  assert.match(steps, /const controls = \[listId, foldEvery \? everyId : null, foldOff \? offId : null\]\.filter\(Boolean\)\.join\(' '\)/)
+  assert.match(steps, /const foldOff = folded\.size > 0 && off\.length > 0/)
+  assert.match(steps, /<PhoneMore folded=\{reached\} open=\{more\} onToggle=\{\(\) => setMore\(\(m\) => !m\)\} controls=\{controls\} \/>/)
   // The stocks step's run size reads in Your run on a phone, not twice.
   assert.match(composer, /<div className="max-md:hidden">\s*<RunSizeMeter size=\{size\} \/>/)
   // Your run: a Details toggle, hidden at lg, folds run size, allowance and variants on a phone only.

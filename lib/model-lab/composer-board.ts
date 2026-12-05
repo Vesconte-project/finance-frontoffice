@@ -1,4 +1,4 @@
-import type { CapabilityAvailability, CapabilityBlock, CapabilityJob, FeatureEntry, FeatureFamily } from './capabilities'
+import type { CapabilityAvailability, CapabilityBlock, CapabilityJob, Conditions, FeatureEntry, FeatureFamily, Scalar } from './capabilities'
 import { REPORT_BLOCKS } from './run-report'
 
 /*
@@ -77,7 +77,8 @@ export type CatalogueRow = Readonly<{
 /**
  * Composer4 "Catalogue": one row per served source, one tick per feature. "In this run" is
  * the composer's own choice (the base columns plus the chosen families' columns), never the
- * served `in_runs`, which says whether any run ever used it.
+ * served `in_runs`, which says whether a run can take the column today (it is in
+ * `runnable_columns`), not whether this run takes it.
  */
 export function catalogueRows(catalogue: readonly FeatureEntry[], inRun: ReadonlySet<string>): readonly CatalogueRow[] {
   const order: string[] = []
@@ -164,3 +165,79 @@ export function walkSchedule(args: Readonly<{ historyYears: number; train: numbe
   // Too many to read: keep the last `cap`, which end at the newest data.
   return { days, sealed, steps: steps.slice(-cap), count: steps.length, learn: train, test, embargo }
 }
+
+/* ---------- the boards' words for served settings (Composer5..7) ---------- */
+
+/**
+ * A served setting as its board names it: a short label, a one-line hint and short option words.
+ * The served label stays the accessible description (`title`); the value sent is unchanged.
+ */
+export type BoardWords = Readonly<{ label: string; hint: string; options?: Readonly<Record<string, string>> }>
+
+export const BOARD_WORDS: Readonly<Record<string, BoardWords>> = {
+  // Composer2 · Stocks
+  history: { label: 'History', hint: 'Years of prices it learns and tests on.' },
+  // Composer5 · Model
+  train: { label: 'Learns from', hint: 'Trading days each step learns on.' },
+  test: { label: 'Tests on', hint: 'Unseen days per step.' },
+  embargo: { label: 'Embargo', hint: 'Days skipped after learning.' },
+  // Composer6 · Rules
+  conf: { label: 'Buy at', hint: 'Enters when at least this sure.' },
+  exitgap: { label: 'Sell below', hint: 'Goes to cash below this.' },
+  smooth: { label: 'Smooth over', hint: 'Signals flip less.' },
+  minhold: { label: 'Hold at least', hint: 'Stops very short trades.' },
+  cool: { label: 'Wait after selling', hint: 'Before buying it again.' },
+  decay: { label: 'If the model fades', hint: 'When recent accuracy drops.', options: { ignore: 'Ignore', reduce: 'Halve', suppress: 'Stand aside' } },
+  sizing: { label: 'Size', hint: 'How much each buy gets.', options: { constant: 'Same each time', conviction: 'Bigger when surer' } },
+  pmode: { label: 'Split money', hint: 'Between stocks held together.', options: { target: 'By signal', equal: 'Equal' } },
+  maxexp: { label: 'Max invested', hint: 'Cap on the share in stocks.' },
+  regime: {
+    label: 'Market condition',
+    hint: 'Holds only on matching days.',
+    options: { any: 'Any', calm: 'Calm', volatile: 'Volatile', falling: 'Falling', rising: 'Rising', pullback: 'Pullback' },
+  },
+  // Composer7 · Review
+  cost: { label: 'Trading cost', hint: 'Each buy and sell.' },
+  slip: { label: 'Slippage', hint: 'Price moving as you trade.' },
+  exec: { label: 'Trades at', hint: 'After the signal.' },
+}
+
+/** Numbers the boards draw as a line with its box (Composer0 "Track and box": buy at, history); the rest are a box and its range. */
+export const TRACK_SETTINGS: ReadonlySet<string> = new Set(['conf', 'exitgap', 'history'])
+
+/** Composer6: the rules on confidence, in board order; the Positions group; Composer7's costs. */
+export const RULE_SETTINGS = ['conf', 'exitgap', 'smooth', 'minhold', 'cool', 'decay'] as const
+export const POSITION_SETTINGS = ['sizing', 'pmode', 'maxexp', 'regime'] as const
+
+/** The model as the rail says it (Composer1..7: "Boosting · sealed year"). */
+export const MODEL_SHORT: Readonly<Record<string, string>> = {
+  logit: 'Logistic',
+  ridge: 'Ridge',
+  knn: 'Neighbours',
+  svm: 'Support vector',
+  forest: 'Forest',
+  gbm: 'Boosting',
+}
+
+/**
+ * Composer0 "Off for this setup": why a served setting does not apply now, from its served
+ * `applies_when` and the served labels of the settings it names ("Only with Gains before it
+ * loses"). Null when a named setting or value has no served label: the caller says it plainly.
+ */
+export function offReason(when: Conditions, labelOf: (setting: string, value: Scalar) => string | null): string | null {
+  const alternatives: string[] = []
+  for (const alt of when) {
+    const parts: string[] = []
+    for (const [key, allowed] of Object.entries(alt)) {
+      const words = allowed.map((v) => labelOf(key, v))
+      if (words.length === 0 || words.some((w) => w === null)) return null
+      parts.push((words as string[]).join(' or '))
+    }
+    if (parts.length === 0) return null
+    alternatives.push(parts.join(' and '))
+  }
+  return alternatives.length > 0 ? `Only with ${alternatives.join(', or ')}` : null
+}
+
+/** When `offReason` cannot name the choices: the plain reason, never an id. */
+export const OFF_REASON_FALLBACK = 'Not used with these choices.'

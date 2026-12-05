@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation'
 import BeingBuilt, { BeingBuiltCell, BeingBuiltHead } from '@/components/ui/BeingBuilt'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
 import FamilyMark from '@/components/model-lab/frame/FamilyMark'
-import { capabilityTag, type CapabilityBlock, type CapabilityJob, type FeatureEntry } from '@/lib/model-lab/capabilities'
+import { capabilityTag, type CapabilityBlock, type CapabilityJob, type CapabilityOption, type FeatureEntry } from '@/lib/model-lab/capabilities'
 import { catalogueRows, reportChips, walkSchedule, TRADING_DAYS_PER_YEAR, type SelectedFeature } from '@/lib/model-lab/composer-board'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { parseStep } from '@/lib/model-lab/composer-steps'
@@ -575,5 +575,69 @@ export function RoundTrip({ cost, slip }: { cost: number; slip: number }) {
         <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 border border-[var(--line-strong)]" />Slippage {slip} + {slip}</span>
       </p>
     </div>
+  )
+}
+
+/* ---------- Composer5: the model cards ---------- */
+
+/**
+ * Composer5: what one model's card holds under its name. The served option gives the name, its
+ * note and its tag; what it does, how flexible it is and its price per variant are not served,
+ * so each keeps its slot as Being built.
+ */
+export function ModelCardBody({ option, viewer }: { option: CapabilityOption; viewer: Viewer }) {
+  const tag = capabilityTag(option.availability, viewer)
+  return (
+    <span className="flex flex-col gap-1.5 text-left" data-model-card={String(option.id)}>
+      <BeingBuiltCell subject="What it does" height={22} className="w-full" />
+      <span className="flex flex-wrap items-center justify-between gap-2 font-mono text-caption text-content-muted">
+        <span className="inline-flex items-center gap-2">
+          Flexible
+          <BeingBuiltCell subject="Flexibility" width={96} height={22} />
+        </span>
+        <BeingBuiltCell subject="Price a variant" width={96} height={22} />
+      </span>
+      {option.note ? (
+        <span className="flex items-start gap-1.5 text-caption text-content-primary" data-model-note="">
+          <span aria-hidden="true" className="mt-0.5 inline-block h-3 w-3 shrink-0 rounded-full border border-[var(--text-small)]" />
+          {option.note}
+        </span>
+      ) : null}
+      <span><AvailTag tag={tag.tag} reason={tag.reason} /></span>
+    </span>
+  )
+}
+
+/* ---------- Composer7: the run context ---------- */
+
+/**
+ * Composer7, under the price: where this run lands. "This run makes N variants" is the quote's;
+ * the thesis's tries so far and the list the run lands in are not served, so each keeps its
+ * place in the line as Being built.
+ */
+export function RunContext({ variants }: { variants: number | null }) {
+  return (
+    <ul className="space-y-2 text-caption text-content-primary" aria-label="Run context" {...boardElement('composer-review.run-context')}>
+      <li className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+        <Info />
+        This thesis has tried
+        <BeingBuiltCell subject="Variants tried before" width={96} height={22} />
+        ;{variants !== null ? <> this run makes <span className="font-mono tabular-nums">{variants}</span>.</> : <> this run is priced once stocks are chosen.</>}
+      </li>
+      <li className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+        <Info />
+        Lands in
+        <BeingBuiltCell subject="Where the run lands, and the last run" width={200} height={22} />
+      </li>
+    </ul>
+  )
+}
+
+function Info() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 14 14" className="h-3.5 w-3.5 shrink-0 text-[var(--text-small)]">
+      <circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" />
+      <path d="M7 6v4M7 4v.5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+    </svg>
   )
 }

@@ -115,7 +115,7 @@ test('several values can be compared, and the number of variants follows', async
   await page.getByRole('button', { name: '5 trading days', exact: true }).click()
   await page.getByRole('button', { name: '20 trading days', exact: true }).click()
   await expect(page.getByRole('slider')).toHaveCount(3)
-  await expect(rail(page)).toContainText('5, 10 and 20 days')
+  await expect(rail(page)).toContainText('5, 10, 20 days')
   await expect(summary(page).locator('[data-composer-variants]')).toContainText('3 variants', { timeout: 30_000 })
 })
 
@@ -588,10 +588,94 @@ for (const step of ['job', 'stocks', 'target', 'features', 'model', 'rules', 're
   })
 }
 
+/* FV-35 at desktop: each step's frame ends by 1800 px at 1440 (round-3 boards Composer1..7). */
+for (const step of ['job', 'stocks', 'target', 'features', 'model', 'rules', 'review']) {
+  test(`step ${step} ends by 1800 px at 1440`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await open(page, step)
+    await expect(page.locator('[data-composer-step]')).toHaveAttribute('data-composer-step', step)
+    expect(await frameBottom(page)).toBeLessThanOrEqual(1800)
+  })
+}
+
+test('a setting the choices leave unused stays in place as Off for this setup, with the choice that turns it on', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, 'target')
+  // Beat a benchmark: the target gain and the stop-loss apply only to Gains before it loses (served applies_when).
+  const off = page.locator('[data-off-for-setup]')
+  await expect(off).toContainText('Off for this setup')
+  for (const id of ['gain', 'loss']) {
+    const row = off.locator(`[data-param="${id}"]`)
+    await expect(row).toHaveAttribute('data-off-setting', '')
+    await expect(row).toContainText('Only with Gains before it loses')
+  }
+  await rail(page).getByRole('button', { name: /Job/ }).click()
+  await page.getByRole('list', { name: 'Jobs' }).locator('[data-job="barrier"]').click()
+  await rail(page).getByRole('button', { name: /Target/ }).click()
+  await expect(page.locator('[data-off-for-setup] [data-param="gain"]')).toHaveCount(0)
+  await expect(page.locator('[data-setting-row="gain"]')).toBeVisible()
+})
+
+test('Model draws one card per served model, with its tag and Being built where nothing is served', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, 'model')
+  const cards = page.locator('[data-board-element="composer-model.model-cards"]')
+  await expect(cards.locator('[data-model-card]')).toHaveCount(6)
+  const gbm = cards.locator('[data-option="gbm"]')
+  await expect(gbm).toHaveAttribute('aria-pressed', 'true')
+  await expect(gbm).toContainText('Gradient boosting')
+  await expect(gbm).toContainText('Available')
+  await expect(gbm.locator('[data-being-built]')).toHaveCount(3)
+  await cards.locator('[data-option="forest"]').click()
+  await expect(cards.locator('[data-option="forest"]')).toHaveAttribute('aria-pressed', 'true')
+  await expect(rail(page)).toContainText('Forest')
+})
+
+test('Rules keep the rules on confidence and the Positions group open, in the boards\' words', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, 'rules')
+  const step = page.locator('[data-composer-step="rules"]')
+  for (const label of ['Buy at', 'Sell below', 'Smooth over', 'Hold at least', 'Wait after selling', 'If the model fades']) {
+    await expect(step.getByRole('heading', { name: label, exact: true })).toBeVisible()
+  }
+  const positions = step.locator('[data-board-element="composer-rules.positions"]')
+  await expect(positions.getByRole('heading', { name: 'Positions' })).toBeVisible()
+  for (const label of ['Direction', 'Size', 'Portfolio', 'Split money', 'Max invested', 'Market condition']) {
+    await expect(positions.getByRole('heading', { name: label, exact: true })).toBeVisible()
+  }
+  // Direction and Portfolio are not served: their controls stay in place as Being built.
+  await expect(positions.locator('[data-position-slot="direction"] [data-being-built]')).toBeVisible()
+  await expect(positions.locator('[data-position-slot="portfolio"] [data-being-built]')).toBeVisible()
+  await expect(positions.getByRole('radiogroup', { name: 'Position size' }).getByRole('radio', { name: 'Same each time' })).toBeChecked()
+  // A number drawn as a box takes a typed value.
+  const smooth = step.locator('[data-param="smooth"] [data-value-box-input]')
+  await smooth.fill('7')
+  await smooth.press('Enter')
+  await expect(smooth).toHaveValue('7')
+})
+
+test('Review: Run test is the step\'s own action, and This run keeps Save draft', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, 'stocks')
+  await addStocks(page, ['FXA1', 'FXA2'])
+  await rail(page).getByRole('button', { name: /Review/ }).click()
+  await expect(page).toHaveURL(/step=review/)
+  const nav = page.locator('[data-composer-step="review"]').getByRole('navigation', { name: 'Step' })
+  await expect(nav.getByRole('button', { name: 'Run test', exact: true })).toBeVisible()
+  await expect(summary(page).getByRole('button', { name: 'Run test', exact: true })).toHaveCount(0)
+  await expect(summary(page).locator('[data-composer-save-draft]')).toBeVisible()
+  const context = page.locator('[data-board-element="composer-review.run-context"]')
+  await expect(context).toContainText(/this run makes \d+/, { timeout: 30_000 })
+  await expect(context.locator('[data-being-built]')).toHaveCount(2)
+  await rail(page).getByRole('button', { name: /Rules/ }).click()
+  await expect(summary(page).getByRole('button', { name: 'Run test', exact: true })).toBeVisible()
+})
+
 test('on a phone the folded settings and Your run open in place; at desktop nothing is folded', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await open(page, 'rules')
-  const more = page.locator('[data-composer-step] [data-phone-more]').first()
+  // The settings' own "Show N more" (the chart above them folds behind its own).
+  const more = page.locator('[data-composer-step] [data-phone-more]:not([data-board-more])').first()
   await expect(more).toHaveAttribute('aria-expanded', 'false')
   await expect(page.locator('[data-setting-row]').nth(1)).toBeHidden()
   await more.click()

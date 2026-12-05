@@ -464,28 +464,35 @@ export function daysText(values: readonly ParamValue[]): string {
   return `${n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` : n[0]} days`
 }
 
-/** What the rail shows under a step: the job, the stocks, the horizon, the families, the model, the rules, the level. */
+/** What the rail shows under a step, in the boards' words (Composer1..7): "My list · 8 stocks", "10, 20 days", "Boosting · sealed year", "Standard · 2.92". */
 export function railValues(args: Readonly<{
   job: CapabilityJob | null
   kind: UniverseKind
   assets: readonly string[]
   sentence: ThesisSentence
   families: readonly string[]
+  /** The features the chosen families bring (served columns); null when none are known. */
+  features?: number | null
   models: readonly string[]
   values: ParamValues
   rigor: string
+  /** Months kept sealed at the end, or null with none ("sealed year"). */
+  holdout?: number | null
+  /** The quote's total for this level, as written; null before it is priced. */
+  total?: string | null
 }>): Readonly<Record<ComposerStep, string | null>> {
-  const { job, kind, assets, sentence, families, models, values, rigor } = args
+  const { job, kind, assets, sentence, families, features = null, models, values, rigor, holdout = null, total = null } = args
   const conf = (values.conf ?? []).map(String).join(', ')
   const exit = (values.exitgap ?? []).map(String).join(', ')
+  const level = rigor.charAt(0).toUpperCase() + rigor.slice(1)
   return {
     job: job?.name ?? null,
-    stocks: assets.length === 0 ? null : `${UNIVERSE_WORDS[kind]} · ${assets.length} ${assets.length === 1 ? 'stock' : 'stocks'}`,
-    target: daysText(sentence.horizons),
-    features: families.length === 0 ? null : `${families.length} ${families.length === 1 ? 'family' : 'families'}`,
-    model: models.length === 0 ? null : models.join(', '),
+    stocks: assets.length === 0 ? UNIVERSE_WORDS[kind] : `${UNIVERSE_WORDS[kind]} · ${assets.length} ${assets.length === 1 ? 'stock' : 'stocks'}`,
+    target: `${sentence.horizons.map(String).join(', ')} days`,
+    features: families.length === 0 ? null : features !== null ? `${features} features` : `${families.length} ${families.length === 1 ? 'family' : 'families'}`,
+    model: models.length === 0 ? null : [models.join(', '), holdout !== null ? (holdout === 12 ? 'sealed year' : `sealed ${holdout} mo`) : null].filter(Boolean).join(' · '),
     rules: conf && exit ? `In ${conf}% · out ${exit}%` : null,
-    review: rigor.charAt(0).toUpperCase() + rigor.slice(1),
+    review: total ? `${level} · ${total}` : level,
   }
 }
 

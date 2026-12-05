@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { parseCapabilities, type Capabilities } from '../lib/model-lab/capabilities'
-import { catalogueRows, reportChips, selectedFeatures, walkSchedule, TRADING_DAYS_PER_YEAR } from '../lib/model-lab/composer-board'
+import { BOARD_WORDS, OFF_REASON_FALLBACK, POSITION_SETTINGS, RULE_SETTINGS, catalogueRows, offReason, reportChips, selectedFeatures, walkSchedule, TRADING_DAYS_PER_YEAR } from '../lib/model-lab/composer-board'
+import { railValues, settingApplies } from '../lib/model-lab/composer-steps'
+import { DEFAULT_SENTENCE } from '../lib/model-lab/thesis-sentence'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
 import { BE40_CATALOGUE, BE40_CATALOGUE_SOURCES } from '../lib/model-lab/fixtures/feature-catalogue'
 
@@ -46,7 +48,7 @@ test('catalogue on: one row per served source, one tick per served feature, in s
   const servedAvailable = BE40_CATALOGUE.filter((e) => e.source === 'technical' && (e.availability as { state: string }).state === 'available').length
   assert.equal(technical.available, servedAvailable)
   assert.equal(technical.available + technical.notYet, technical.ticks.length)
-  // "In this run" is the composer's own choice, never the served `in_runs`.
+  // "In this run" is the composer's own choice, never the served `in_runs` (runnable today).
   const used = rows.flatMap((r) => r.ticks.filter((t) => t.used).map((t) => t.id))
   assert.ok(used.every((id) => inRun.has(id)))
 })
@@ -86,4 +88,64 @@ test('walk schedule: rolling windows from the served settings, newest kept, hold
   // At most `cap` steps drawn, the newest.
   const many = walkSchedule({ historyYears: 10, train: 252, test: 21, embargo: 0, holdoutMonths: null, cap: 24 })
   assert.ok(many && many.count > 24 && many.steps.length === 24)
+})
+
+/* ---------- Composer0 "Off for this setup", Composer6's words, the rail ---------- */
+
+const labelIn = (caps: Capabilities) => (setting: string, value: string | number | boolean) =>
+  caps.sections.flatMap((s) => s.settings).find((x) => x.id === setting)?.options?.find((o) => String(o.id) === String(value))?.label ?? null
+
+test('a setting off for the current choices names the served choice that turns it on', () => {
+  const caps = v1()
+  const target = caps.sections.find((s) => s.id === 'target')!
+  const gain = target.settings.find((s) => s.id === 'gain')!
+  // Beat a benchmark: the gain applies only to the barrier job (served applies_when).
+  assert.equal(settingApplies(gain, { values: { label: ['outperform'] } }), false)
+  assert.equal(offReason(gain.appliesWhen!, labelIn(caps)), 'Only with Gains before it loses')
+  // An alternative of two keys, and two alternatives.
+  const both = [{ label: ['barrier'], bench: ['market', 'cash'] }, { label: ['rise'] }]
+  assert.equal(offReason(both, labelIn(caps)), 'Only with Gains before it loses and The market or Cash, or Price is higher after the hold')
+  // A value with no served label is never shown as an id: the caller writes the plain reason.
+  assert.equal(offReason([{ label: ['unknown'] }], labelIn(caps)), null)
+  assert.equal(OFF_REASON_FALLBACK, 'Not used with these choices.')
+})
+
+test('the boards\' words cover every served Rules setting they group, with option words for served option ids only', () => {
+  const caps = v1()
+  const rules = caps.sections.find((s) => s.id === 'rules')!.settings
+  for (const id of [...RULE_SETTINGS, ...POSITION_SETTINGS]) {
+    const setting = rules.find((s) => s.id === id)
+    assert.ok(setting, `${id} is served under Rules`)
+    assert.ok(BOARD_WORDS[id], `${id} has board words`)
+    for (const key of Object.keys(BOARD_WORDS[id].options ?? {})) {
+      assert.ok(setting.options?.some((o) => String(o.id) === key), `${id}.${key} is a served option`)
+    }
+  }
+})
+
+test('the rail says each step in the boards\' words', () => {
+  const rail = railValues({
+    job: v1().jobs.find((j) => j.id === 'outperform') ?? null,
+    kind: 'list',
+    assets: ['AAPL', 'MSFT'],
+    sentence: { ...DEFAULT_SENTENCE, horizons: [10, 20] },
+    families: ['Momentum'],
+    features: 14,
+    models: ['Boosting'],
+    values: { conf: [55, 60], exitgap: [50] },
+    rigor: 'standard',
+    holdout: 12,
+    total: '2.92',
+  })
+  assert.equal(rail.target, '10, 20 days')
+  assert.equal(rail.features, '14 features')
+  assert.equal(rail.model, 'Boosting · sealed year')
+  assert.equal(rail.rules, 'In 55, 60% · out 50%')
+  assert.equal(rail.review, 'Standard · 2.92')
+  assert.match(rail.stocks ?? '', /· 2 stocks$/)
+  // Before any stock: the kind of universe alone; before a price: the level alone.
+  const bare = railValues({ job: null, kind: 'list', assets: [], sentence: DEFAULT_SENTENCE, families: [], models: [], values: {}, rigor: 'quick' })
+  assert.ok(bare.stocks && !bare.stocks.includes('·'))
+  assert.equal(bare.review, 'Quick')
+  assert.equal(bare.features, null)
 })

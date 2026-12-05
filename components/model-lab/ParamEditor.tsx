@@ -28,13 +28,27 @@ type ParamEditorProps = {
   shortHint?: string
   /** The setting's own tag beside its label (Composer0: "Same tag and reason"). */
   tag?: React.ReactNode
+  /**
+   * Composer boards (FV-35 length): `track` draws a number as a short line with its box beside it
+   * (Composer6 "Buy at"), `box` as the box and its range (Composer6 "Smooth over 5 days 1–60").
+   * Either keeps "+ Try several" on the same row. `full` (default) is the long line.
+   */
+  density?: 'full' | 'track' | 'box'
+  /** The board's short word for an option (Composer6 "By signal"); the served label stays its title. */
+  optionLabel?: (key: string) => string | undefined
+  /** Cards instead of tiles (Composer5 model cards): what each option's card shows under its name. */
+  optionBody?: (key: string) => React.ReactNode
+  /** Cards only: a class for each option's item (a phone fold) and what follows the list ("Show N more"). */
+  optionClass?: (key: string) => string | undefined
+  optionsId?: string
+  afterOptions?: React.ReactNode
 }
 
 /** A short single choice is a segmented control (AGENTS.md invariant, Composer0 "Type decides the control"). */
 export const SEGMENTED_MAX = 4
 
 /** One setting: a value line for numbers, a short list for choices, and an optional "compare several". */
-export default function ParamEditor({ param, values, several, onChange, onSeveral, format, optionTag, children, shortLabel, shortHint, tag }: ParamEditorProps) {
+export default function ParamEditor({ param, values, several, onChange, onSeveral, format, optionTag, children, shortLabel, shortHint, tag, density = 'full', optionLabel, optionBody, optionClass, optionsId, afterOptions }: ParamEditorProps) {
   const multi = several || values.length > 1
 
   function setSeveral(on: boolean) {
@@ -42,12 +56,36 @@ export default function ParamEditor({ param, values, several, onChange, onSevera
     if (!on) onChange(values.slice(0, 1))
   }
 
+  const tight = density !== 'full'
+  const sweep = param.sweep ? (
+    <button
+      type="button"
+      aria-pressed={multi}
+      onClick={() => setSeveral(!multi)}
+      data-try-several=""
+      className={cn(
+        'cursor-pointer font-mono text-caption text-content-primary underline decoration-dashed decoration-[var(--line-strong)] underline-offset-4 focus-visible:outline-2 focus-visible:outline-[var(--accent)]',
+        // Beside a title it keeps the title's line (24 px, the AA target size); alone it is a full 44 px row.
+        tight ? 'min-h-6' : 'min-h-11'
+      )}
+    >
+      {multi ? 'One value' : '+ Try several'}
+    </button>
+  ) : null
+  // Drawn tight, "+ Try several" sits beside the title, so the row stays one control high in a narrow column (FV-35).
+  const sweepAtTop = tight
+
   return (
-    <div className="space-y-2 border-t border-[var(--line)] py-4 first:border-t-0" data-param={param.id} data-param-compared={multi && values.length > 1 ? '' : undefined}>
+    <div className={cn('space-y-2 border-t border-[var(--line)] first:border-t-0', tight ? 'py-3' : 'py-4')} data-param={param.id} data-param-compared={multi && values.length > 1 ? '' : undefined}>
       <div>
-        <div className="flex items-start justify-between gap-2">
+        <div className={cn('flex justify-between gap-2', tight ? 'items-center' : 'items-start')}>
           <h3 className="text-card-title text-content-primary" title={shortLabel && shortLabel !== param.label ? param.label : undefined}>{shortLabel ?? param.label}</h3>
-          {tag}
+          {tag || (sweepAtTop && sweep) ? (
+            <span className="flex shrink-0 items-center gap-2">
+              {tag}
+              {sweepAtTop ? sweep : null}
+            </span>
+          ) : null}
         </div>
         <p className="text-body-sm text-content-muted">{shortHint ?? param.hint}</p>
       </div>
@@ -63,17 +101,18 @@ export default function ParamEditor({ param, values, several, onChange, onSevera
           multi={multi}
           unit={param.unit || 'value'}
           help="described"
+          density={density === 'track' ? 'compact' : density === 'box' ? 'box' : 'full'}
         />
       ) : !multi && segmentedOptions(param, optionTag) ? (
-        <SegmentedChoice param={param} value={String(values[0] ?? '')} onChange={(key) => onChange([key])} optionTag={optionTag} />
+        <SegmentedChoice param={param} value={String(values[0] ?? '')} onChange={(key) => onChange([key])} optionTag={optionTag} optionLabel={optionLabel} />
       ) : (
-        <ul className="grid grid-cols-2 gap-2" aria-label={param.label}>
+        <ul id={optionsId} className={cn('grid gap-2', optionBody ? 'grid-cols-2 xl:grid-cols-3' : 'grid-cols-2')} aria-label={param.label}>
           {param.options.map(([key, text]) => {
             const selected = values.includes(key)
             const tag = optionTag?.(key) ?? null
             const off = tag !== null && !tag.selectable
             return (
-              <li key={key}>
+              <li key={key} className={optionClass?.(key)}>
                 <button
                   type="button"
                   aria-pressed={selected}
@@ -85,32 +124,36 @@ export default function ParamEditor({ param, values, several, onChange, onSevera
                     else if (!selected) onChange([...values, key])
                     else if (values.length > 1) onChange(values.filter((v) => v !== key))
                   }}
+                  title={optionLabel?.(key) && optionLabel(key) !== text ? text : undefined}
                   className={cn(
                     'flex min-h-11 w-full cursor-pointer items-center rounded-md border px-3 py-2 text-left text-sm text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)]',
+                    optionBody && 'h-full flex-col items-stretch gap-1 sm:px-4 sm:py-3',
                     selected ? 'border-[var(--accent)] bg-[var(--surface-soft)]' : 'border-[var(--line)] bg-[var(--surface)] hover:border-[var(--line-strong)]',
                     off && 'cursor-not-allowed flex-wrap justify-between gap-x-2 gap-y-1 border-dashed text-content-muted hover:border-[var(--line)]'
                   )}
                 >
-                  <span className="min-w-0">{text}</span>
-                  {tag && off ? <AvailTag tag={tag.tag} reason={tag.reason} /> : null}
+                  {optionBody ? (
+                    <span className="flex items-center gap-2">
+                      <span aria-hidden="true" className={cn('inline-block h-3.5 w-3.5 shrink-0 rounded-full border', selected ? 'border-[var(--accent)] bg-[radial-gradient(var(--accent)_45%,transparent_50%)]' : 'border-[var(--line-strong)]')} />
+                      <span className="min-w-0 font-medium">{optionLabel?.(key) ?? text}</span>
+                    </span>
+                  ) : (
+                    <span className="min-w-0">{optionLabel?.(key) ?? text}</span>
+                  )}
+                  {optionBody ? optionBody(key) : null}
+                  {tag && off && !optionBody ? <AvailTag tag={tag.tag} reason={tag.reason} /> : null}
                 </button>
               </li>
             )
           })}
         </ul>
       )}
+      {afterOptions}
 
-      {param.sweep ? (
+      {/* Compared numbers show their values as chips on the line itself. */}
+      {param.sweep && (!sweepAtTop || (multi && values.length > 1 && param.kind !== 'num')) ? (
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <button
-            type="button"
-            aria-pressed={multi}
-            onClick={() => setSeveral(!multi)}
-            data-try-several=""
-            className="min-h-11 cursor-pointer font-mono text-caption text-content-primary underline decoration-dashed decoration-[var(--line-strong)] underline-offset-4 focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
-          >
-            {multi ? 'One value' : '+ Try several'}
-          </button>
+          {sweepAtTop ? null : sweep}
           {multi && values.length > 1 ? (
             <span className="flex flex-wrap items-center gap-1.5 font-mono text-caption tabular-nums" data-trying="">
               <span className="text-content-muted">Trying</span>
@@ -135,18 +178,33 @@ function segmentedOptions(param: ParamDef, optionTag?: (key: string) => Availabi
 }
 
 /** A short single choice: the selectable options on the shared segmented control, the others after it, dashed with their tag. */
-function SegmentedChoice({ param, value, onChange, optionTag }: { param: ParamDef; value: string; onChange: (key: string) => void; optionTag?: (key: string) => Availability | null }) {
+function SegmentedChoice({ param, value, onChange, optionTag, optionLabel }: { param: ParamDef; value: string; onChange: (key: string) => void; optionTag?: (key: string) => Availability | null; optionLabel?: (key: string) => string | undefined }) {
   if (param.kind !== 'choice') return null
   const open = segmentedOptions(param, optionTag) ?? []
-  const shut = param.options.filter(([key]) => !open.includes(key))
-  const details = Object.fromEntries(param.options.map(([key, text]) => [key, { label: text }]))
+  const closed = param.options.filter(([key]) => !open.includes(key))
+  // With the boards' short words (Composer6 "Falling, Rising, Pullback · Not yet"), options shut for the
+  // same tag and reason read as one dashed item, whose `data-option` lists their ids.
+  const shut: (readonly [string, string])[] = optionLabel
+    ? closed.reduce<(readonly [string, string])[]>((groups, [key, text]) => {
+        const tag = optionTag?.(key) ?? null
+        const at = groups.findIndex(([k]) => {
+          const first = optionTag?.(k.split(' ')[0]) ?? null
+          return first?.tag === tag?.tag && first?.reason === tag?.reason
+        })
+        if (at < 0) return [...groups, [key, optionLabel(key) ?? text] as const]
+        const [keys, words] = groups[at]
+        return groups.map((g, i) => (i === at ? ([`${keys} ${key}`, `${words}, ${optionLabel(key) ?? text}`] as const) : g))
+      }, [])
+    : closed
+  const details = Object.fromEntries(param.options.map(([key, text]) => [key, { label: optionLabel?.(key) ?? text }]))
   return (
     <div className="flex flex-wrap items-center gap-2" data-segmented={param.id}>
       <SegmentedControl options={open} optionDetails={details} value={open.includes(value) ? value : open[0]} onChange={onChange} ariaLabel={param.label} />
       {shut.map(([key, text]) => {
-        const tag = optionTag?.(key) ?? null
+        const tag = optionTag?.(key.split(' ')[0]) ?? null
+        const grouped = optionLabel !== undefined
         return (
-          <span key={key} className="inline-flex min-h-9 items-center gap-2 rounded-md border border-dashed border-[var(--line)] px-3 text-sm text-content-muted" data-option={key} aria-disabled="true">
+          <span key={key} className="inline-flex min-h-9 items-center gap-2 rounded-md border border-dashed border-[var(--line)] px-3 text-sm text-content-muted" data-option={key} aria-disabled="true" title={grouped ? closed.filter(([k]) => key.split(' ').includes(k)).map(([, t]) => t).join(', ') : undefined}>
             {text}
             {tag ? <AvailTag tag={tag.tag} reason={tag.reason} /> : null}
           </span>

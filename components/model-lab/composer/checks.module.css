@@ -229,3 +229,23 @@
     outline: 1px solid CanvasText;
   }
 }
+
+/*
+ * Composer7 draws the checks in the Review step's right column: when the section is that narrow,
+ * each family's name sits over its content rather than beside it.
+ */
+.families {
+  container-type: inline-size;
+}
+
+@container (max-width: 34rem) {
+  .family {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .familyHead {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+}

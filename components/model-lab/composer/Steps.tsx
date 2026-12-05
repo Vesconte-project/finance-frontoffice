@@ -36,7 +36,9 @@ import {
   type RunSize,
   type SentenceField,
 } from '@/lib/model-lab/composer-steps'
-import type { ConstraintChoices } from '@/lib/model-lab/capabilities'
+import type { ConstraintChoices, Scalar } from '@/lib/model-lab/capabilities'
+import { BeingBuiltCell } from '@/components/ui/BeingBuilt'
+import { BOARD_WORDS, OFF_REASON_FALLBACK, TRACK_SETTINGS, offReason } from '@/lib/model-lab/composer-board'
 import type { UniverseKind } from '@/lib/model-lab/read-models'
 import { MEMBERS_TODAY, droppedReasonText, type UniverseResolution } from '@/lib/model-lab/universes'
 import type { ThesisSentence } from '@/lib/model-lab/thesis-sentence'
@@ -231,6 +233,10 @@ export type SettingsContext = Readonly<{
   onSentence: (field: SentenceField, next: readonly ParamValue[]) => void
   onValues: (param: string, next: ParamValue[]) => void
   onSeveral: (id: string, on: boolean) => void
+  /** The served label of a setting's value (Composer0 "Off for this setup" reasons); null when none is served. */
+  labelOf?: (setting: string, value: Scalar) => string | null
+  /** What a setting's option card shows under its name (Composer5 model cards); null keeps tiles. */
+  optionBody?: (setting: string, key: string) => React.ReactNode | null
 }>
 
 function valuesFor(setting: CapabilitySetting, ctx: SettingsContext): readonly ParamValue[] {
@@ -243,7 +249,7 @@ function valuesFor(setting: CapabilitySetting, ctx: SettingsContext): readonly P
   return []
 }
 
-function SettingRow({ setting, ctx }: { setting: CapabilitySetting; ctx: SettingsContext }) {
+export function SettingRow({ setting, ctx }: { setting: CapabilitySetting; ctx: SettingsContext }) {
   const param = paramFromSetting(setting)
   const findings = ctx.findings.filter((f) => f.setting === setting.id)
   if (!param) {
@@ -258,9 +264,31 @@ function SettingRow({ setting, ctx }: { setting: CapabilitySetting; ctx: Setting
     )
   }
   const binding = bindingOf(setting)
+  const words = BOARD_WORDS[setting.id]
+  const cards = Boolean(ctx.optionBody && setting.options?.some((o) => ctx.optionBody!(setting.id, String(o.id)) !== null))
+  return <SettingEditor setting={setting} param={param} binding={binding} words={words} cards={cards} findings={findings} ctx={ctx} />
+}
+
+/** Composer5: on a phone only the chosen cards stay open; the others sit behind "Show N more" (FV-35). */
+const PHONE_OPEN_CARDS = 0
+
+function SettingEditor({ setting, param, binding, words, cards, findings, ctx }: { setting: CapabilitySetting; param: NonNullable<ReturnType<typeof paramFromSetting>>; binding: ReturnType<typeof bindingOf>; words: (typeof BOARD_WORDS)[string] | undefined; cards: boolean; findings: readonly InlineFinding[]; ctx: SettingsContext }) {
+  const [more, setMore] = useState(false)
+  const listId = useId()
+  const keys = (setting.options ?? []).map((o) => String(o.id))
+  const chosen = valuesFor(setting, ctx).map(String)
+  const folded = cards ? phoneFolded(keys.length, PHONE_OPEN_CARDS, keys.flatMap((k, i) => (chosen.includes(k) ? [i] : []))) : new Set<number>()
   return (
     <ParamEditor
       param={param}
+      density={param.kind === 'num' ? (TRACK_SETTINGS.has(setting.id) ? 'track' : 'box') : 'box'}
+      shortLabel={words?.label}
+      shortHint={words?.hint}
+      optionLabel={words?.options ? (key) => words.options?.[key] : undefined}
+      optionBody={cards ? (key) => ctx.optionBody!(setting.id, key) : undefined}
+      optionClass={cards ? (key) => foldClass(folded, keys.indexOf(key), more) : undefined}
+      optionsId={cards ? listId : undefined}
+      afterOptions={cards ? <PhoneMore folded={folded.size} open={more} onToggle={() => setMore((m) => !m)} controls={listId} /> : undefined}
       values={valuesFor(setting, ctx)}
       several={ctx.several.has(param.id)}
       onChange={(next) => {
@@ -275,32 +303,47 @@ function SettingRow({ setting, ctx }: { setting: CapabilitySetting; ctx: Setting
   )
 }
 
-/** The settings of one step: the common ones, then "Every setting" for the rest. Settings that do not apply now are left out. */
-export function SettingsList({ settings, ctx, phoneOpen = PHONE_OPEN_SETTINGS }: { settings: readonly CapabilitySetting[]; ctx: SettingsContext; phoneOpen?: number }) {
+/**
+ * The settings of one step: the common ones, then "Every setting" for the rest. A setting that
+ * does not apply to the current choices (served `applies_when`) stays in place, dashed, as
+ * "Off for this setup" with its reason (Composer0). `split`: `open` draws every setting open,
+ * `every` puts them all under "Every setting" (Composer6 keeps its rules and positions open).
+ */
+export function SettingsList({ settings, ctx, phoneOpen = PHONE_OPEN_SETTINGS, split = 'auto', wide, elements }: { settings: readonly CapabilitySetting[]; ctx: SettingsContext; phoneOpen?: number; split?: 'auto' | 'open' | 'every'; wide?: ReadonlySet<string>; elements?: Readonly<Record<string, string>> }) {
   const shown = settings.filter((s) => settingApplies(s, ctx.choices))
-  const { open: basic, more: expert } = splitSettings(shown)
+  const off = settings.filter((s) => !settingApplies(s, ctx.choices))
+  const parts = split === 'open' ? { open: shown, more: [] } : split === 'every' ? { open: [], more: shown } : splitSettings(shown)
+  const { open: basic, more: expert } = parts
   const [more, setMore] = useState(false)
   const listId = useId()
   const everyId = useId()
-  if (shown.length === 0) return null
+  const offId = useId()
+  if (shown.length === 0 && off.length === 0) return null
   // A row compared over several values stays open, so "Change values" can always reach it.
   const folded = phoneFolded(basic.length, phoneOpen, basic.flatMap((s, i) => (valuesFor(s, ctx).length > 1 ? [i] : [])))
   // On a phone one "Show N more" also opens the way to "Every setting", rather than two stacked
   // rows (FV-35 length); N counts every setting it reaches. Kept in view when one of them is compared.
   const foldEvery = folded.size > 0 && expert.length > 0 && !expert.some((s) => valuesFor(s, ctx).length > 1)
-  const reached = folded.size + (foldEvery ? expert.length : 0)
+  const foldOff = folded.size > 0 && off.length > 0
+  const reached = folded.size + (foldEvery ? expert.length : 0) + (foldOff ? off.length : 0)
+  const controls = [listId, foldEvery ? everyId : null, foldOff ? offId : null].filter(Boolean).join(' ')
   return (
     <div className="space-y-4">
       {basic.length > 0 ? (
         <div id={listId} className="grid gap-x-8 md:grid-cols-2 [&>*]:border-t [&>*]:border-[var(--line)] [&>*:first-child]:border-t-0 md:[&>*:nth-child(2)]:border-t-0">
           {basic.map((s, index) => (
-            <div key={s.id} className={cn('min-w-0', foldClass(folded, index, more))} data-setting-row={s.id}>
+            <div key={s.id} className={cn('min-w-0', wide?.has(s.id) && 'md:col-span-2', foldClass(folded, index, more))} data-setting-row={s.id} data-board-element={elements?.[s.id]}>
               <SettingRow setting={s} ctx={ctx} />
             </div>
           ))}
         </div>
       ) : null}
-      <PhoneMore folded={reached} open={more} onToggle={() => setMore((m) => !m)} controls={foldEvery ? `${listId} ${everyId}` : listId} />
+      {off.length > 0 ? (
+        <div id={offId} className={cn(foldOff && !more && 'max-md:hidden')}>
+          <OffForSetup settings={off} ctx={ctx} />
+        </div>
+      ) : null}
+      <PhoneMore folded={reached} open={more} onToggle={() => setMore((m) => !m)} controls={controls} />
       {expert.length > 0 ? (
         <details id={everyId} className={cn('rounded-md border border-[var(--line)]', foldEvery && !more && 'max-md:hidden')} data-every-setting="">
           <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-4 text-sm font-medium text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)]">
@@ -311,6 +354,88 @@ export function SettingsList({ settings, ctx, phoneOpen = PHONE_OPEN_SETTINGS }:
           </div>
         </details>
       ) : null}
+    </div>
+  )
+}
+
+/**
+ * Composer0 "Off for this setup": settings the current choices leave unused, drawn dashed with
+ * the choice that turns them on (from the served `applies_when`) and their own tag. They cannot
+ * be picked now and are not in the sentence.
+ */
+function OffForSetup({ settings, ctx }: { settings: readonly CapabilitySetting[]; ctx: SettingsContext }) {
+  return (
+    <div className="space-y-2" data-off-for-setup="">
+      <p className="font-mono text-caption text-content-muted">Off for this setup</p>
+      <ul className="flex flex-wrap gap-2">
+        {settings.map((s) => {
+          const reason = (s.appliesWhen && ctx.labelOf ? offReason(s.appliesWhen, ctx.labelOf) : null) ?? OFF_REASON_FALLBACK
+          const tag = tagOf(s.availability, ctx.viewer)
+          return (
+            <li
+              key={s.id}
+              className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-dashed border-[var(--line-strong)] px-3 py-1.5 text-sm"
+              data-param={s.id}
+              data-off-setting=""
+            >
+              <span className="text-content-muted">
+                {BOARD_WORDS[s.id]?.label ?? s.label ?? s.id}
+                <span className="sr-only">: off for this setup.</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-caption text-content-primary">
+                <span aria-hidden="true" className="inline-block h-3 w-3 rounded-full border border-[var(--text-small)] bg-[linear-gradient(135deg,transparent_45%,var(--text-small)_45%,var(--text-small)_55%,transparent_55%)]" />
+                {reason}
+              </span>
+              <AvailTag tag={tag.tag} reason={tag.reason} />
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
+/**
+ * Composer6 "Positions": what a buy turns into. Direction and Portfolio are not served, so they
+ * stay in place as Being built; the served position settings draw with the boards' words.
+ */
+export function PositionsGroup({ settings, ctx }: { settings: readonly CapabilitySetting[]; ctx: SettingsContext }) {
+  const byId = new Map(settings.map((s) => [s.id, s] as const))
+  const cell = (id: string) => {
+    const s = byId.get(id)
+    if (!s) return null
+    if (!settingApplies(s, ctx.choices)) return <OffForSetup settings={[s]} ctx={ctx} />
+    return <SettingRow setting={s} ctx={ctx} />
+  }
+  const slots: readonly (readonly [string, React.ReactNode])[] = [
+    ['direction', <PendingSetting key="direction" label="Direction" hint="What a sell means." subject="Long only, or long and short" />],
+    ['sizing', cell('sizing')],
+    ['portfolio', <PendingSetting key="portfolio" label="Portfolio" hint="Which signals become positions." subject="Every signal, or the best few" />],
+    ['pmode', cell('pmode')],
+    ['maxexp', cell('maxexp')],
+    ['regime', cell('regime')],
+  ]
+  return (
+    <section aria-labelledby="composer-positions" className="space-y-1" data-board-element="composer-rules.positions">
+      <h3 id="composer-positions" className="text-card-title text-content-primary">Positions</h3>
+      <div className="grid gap-x-8 md:grid-cols-2 [&>*]:border-t [&>*]:border-[var(--line)] [&>*:first-child]:border-t-0 md:[&>*:nth-child(2)]:border-t-0">
+        {slots.filter(([, node]) => node !== null).map(([id, node]) => (
+          <div key={id} className="min-w-0" data-position-slot={id}>{node}</div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+/** A board setting the platform does not take yet: its label and hint, and its control's place as Being built. */
+function PendingSetting({ label, hint, subject }: { label: string; hint: string; subject: string }) {
+  return (
+    <div className="space-y-2 py-3">
+      <div>
+        <h3 className="text-card-title text-content-primary">{label}</h3>
+        <p className="text-body-sm text-content-muted">{hint}</p>
+      </div>
+      <BeingBuiltCell subject={subject} height={36} className="w-full max-w-[16rem]" />
     </div>
   )
 }

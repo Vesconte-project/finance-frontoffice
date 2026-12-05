@@ -111,6 +111,10 @@ for (const viewport of Object.keys(BOARD_VIEWPORTS) as BoardViewport[]) {
       // v1 serves no catalogue: the bars stand in place as Being built.
       if (step === 'features') expect(audit.states['composer-features.catalogue']).toBe('being-built')
       if (step === 'model') expect(audit.states['composer-model.how-tested']).toBe('content')
+      // Served names and tags; what each model does, its flexibility and its price are Being built in each card.
+      if (step === 'model') expect(audit.states['composer-model.model-cards']).toBe('content')
+      if (step === 'rules') expect(audit.states['composer-rules.positions']).toBe('content')
+      if (step === 'review') expect(audit.states['composer-review.run-context']).toBe('content')
       // Fixtures draw the explainer's made-up series (FV-37); production draws Being built.
       if (step === 'rules') expect(audit.states['composer-rules.rules-chart']).toBe('content')
     }
