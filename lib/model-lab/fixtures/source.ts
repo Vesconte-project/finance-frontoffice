@@ -141,7 +141,7 @@ const CHOICES = {
   checks: ['served', 'trials', 'absent'],
   keep: ['ok', 'refuse'],
   holdout: ['none', 'kept', 'seen', 'other'],
-  capabilities: ['v1', 'rich', 'absent'],
+  capabilities: ['v1', 'rich', 'absent', 'fail'],
   scale: ['normal', 'heavy'],
   universes: ['served', 'needs-data', 'not-open'],
   // FO-5.
@@ -357,6 +357,7 @@ export class FixtureSource implements ModelLabSource {
 
   async capabilities(): Promise<Capabilities> {
     if (this.state.capabilities === 'absent') throw new ModelLabError('not-found')
+    if (this.state.capabilities === 'fail') throw new ModelLabError('upstream')
     return parseCapabilities(fixtureCapabilities(this.state.capabilities, this.state.plan))
   }
 
@@ -371,7 +372,7 @@ export class FixtureSource implements ModelLabSource {
   async resolveUniverse(rule: UniverseRule, tickers: readonly string[] | null = null): Promise<UniverseResolution> {
     // An older platform has no resolver: the same honest answer as `BackendSource` on a 404.
     if (this.state.universes === 'not-open') return { outcome: 'not_open', rule }
-    const served = this.state.capabilities === 'absent' ? null : (await this.capabilities()).universes.find((u) => u.kind === rule.kind)
+    const served = this.state.capabilities === 'absent' || this.state.capabilities === 'fail' ? null : (await this.capabilities()).universes.find((u) => u.kind === rule.kind)
     // A kind that is not available answers without a list (whole platform: "Needs a decision"), as BE-5 does.
     if (served && served.availability.state !== 'available') return { outcome: 'unavailable', rule, availability: served.availability }
     // BE-5 159301e: missing or empty backing data answers `needs_data` with its reason, whatever the tag says.

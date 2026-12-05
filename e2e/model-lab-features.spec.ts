@@ -1,0 +1,88 @@
+import { expect, test, type Page } from '@playwright/test'
+
+/*
+ * The Feature Lab v1 (FO-8, N-decisions §6) on the fixture server: Catalogue, Dossier and Sets,
+ * read-only, drawn from the capabilities payload as served (finance-backend 483d953). The v1
+ * payload has no feature definitions, so they read "Needs data"; statistics are tagged.
+ */
+
+async function preview(page: Page, state: string) {
+  const url = new URL(process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100').origin
+  await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(state), url }])
+}
+
+const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
+})
+
+test('the catalogue lists the served families and features, with tags and no invented definitions', async ({ page }) => {
+  await page.goto('/lab/features')
+  await expect(page.getByRole('heading', { name: 'Feature Lab', level: 1 })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link', { name: 'Feature Lab' })).toHaveAttribute('aria-current', 'page')
+  await expect(page.locator('[data-in-runs]')).toHaveText('14 in runs today')
+  const families = page.getByRole('navigation', { name: 'Families' })
+  for (const id of ['Always in', 'Momentum', 'Quality', 'Value', 'Volatility', 'Liquidity', 'Growth']) await expect(families.locator(`[data-family-card="${id}"]`)).toBeVisible()
+  await expect(families.locator('[data-family-card="Value"]')).toContainText('Needs data')
+  await expect(families.locator('[data-family-card="Quality"]')).toContainText('Not yet')
+  await expect(page.locator('[data-feature-row]')).toHaveCount(14)
+  await expect(page.locator('[data-catalogue-tags]')).toContainText('Needs data')
+  await expect(page.locator('[data-catalogue-tags]')).toContainText('Statistics')
+  await expect(page.locator('[data-not-in-v1]')).toContainText('Not in version one')
+})
+
+test('a family card filters the list; an empty family shows its empty state and the way back', async ({ page }) => {
+  await page.goto('/lab/features')
+  await page.locator('[data-family-card="Momentum"]').click()
+  await expect(page).toHaveURL(/family=Momentum/)
+  await expect(page.locator('[data-feature-row]')).toHaveCount(6)
+  await page.goto('/lab/features?family=Growth')
+  await expect(page.getByText('No features in this family')).toBeVisible()
+  await page.getByRole('link', { name: 'Show all families' }).click()
+  await expect(page.locator('[data-feature-row]')).toHaveCount(14)
+})
+
+test('a row opens the dossier: family, runs, jobs, and tagged statistics', async ({ page }) => {
+  await page.goto('/lab/features')
+  await page.locator('[data-feature-row="ret_20d"]').click()
+  await expect(page).toHaveURL(/\/lab\/features\/ret_20d$/)
+  await expect(page.getByRole('heading', { name: 'ret_20d', level: 1 })).toBeVisible()
+  await expect(page.locator('[data-dossier-facts]')).toContainText('Momentum')
+  await expect(page.locator('[data-dossier-facts]')).toContainText('With Momentum')
+  await expect(page.locator('[data-dossier-jobs] li')).not.toHaveCount(0)
+  await expect(page.locator('[data-dossier-stats] [data-block-state="not_evaluated"]')).toHaveCount(4)
+})
+
+test('an unknown feature is not found', async ({ page }) => {
+  await page.goto('/lab/features/not_a_feature')
+  await expect(page.getByText('Not in your Model Lab')).toBeVisible()
+})
+
+test('sets: the three families a run can take today; your own sets are tagged', async ({ page }) => {
+  await page.goto('/lab/features/sets')
+  await expect(page.locator('[data-feature-set]')).toHaveCount(3)
+  await expect(page.locator('[data-sets-tags]')).toContainText('Not yet')
+})
+
+test('capabilities not served: the Feature Lab says it is not open yet', async ({ page }) => {
+  await preview(page, 'capabilities=absent')
+  await page.goto('/lab/features')
+  await expect(page.getByText('Features, their links and sets')).toBeVisible()
+})
+
+test('capabilities fail: an error with a retry, inside the frame', async ({ page }) => {
+  await preview(page, 'capabilities=fail')
+  await page.goto('/lab/features')
+  await expect(page.getByRole('heading', { name: 'Feature Lab', level: 1 })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
+})
+
+for (const width of [390, 320]) {
+  test(`at ${width} px the catalogue does not overflow`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto('/lab/features')
+    await expect(page.locator('[data-feature-row]').first()).toBeVisible()
+    expect(await overflow(page)).toBeLessThanOrEqual(0)
+  })
+}

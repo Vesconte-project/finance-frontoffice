@@ -42,7 +42,7 @@ test('a thesis is one page: no tab row, a path, one primary action, its blocks i
   await openThesis(page, /Quiet, low-volatility/)
   // No tab row of its own; the Lab's places row lists its built places; the thesis has a path (FV-29).
   await expect(page.getByRole('navigation', { name: 'Thesis sections' })).toHaveCount(0)
-  await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Lab home', 'Runs', 'New thesis', 'Models'])
+  await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Lab home', 'Runs', 'New thesis', 'Feature Lab', 'Models'])
   // Test again is the one primary action; New thesis is a place in the Lab's line, not an action here.
   await expect(page.getByRole('link', { name: 'New thesis' })).toHaveCount(1)
   await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link', { name: 'New thesis' })).toHaveCount(1)
@@ -239,7 +239,7 @@ test('a single run opens at the same kind of address, with its path back to the 
   await expect(page.locator('[data-run-timeline] [data-exposure]')).toHaveCount(1)
   const path = page.getByRole('navigation', { name: 'Path' })
   await expect(path.getByRole('link', { name: /Quiet, low-volatility/ })).toHaveAttribute('href', /^\/lab\/theses\//)
-  await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Lab home', 'Runs', 'New thesis', 'Models'])
+  await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Lab home', 'Runs', 'New thesis', 'Feature Lab', 'Models'])
   // Depth changes every block, so the one switch heads the page, without Full for a reader.
   const detail = page.getByRole('radiogroup', { name: 'Detail' })
   await expect(detail).toHaveCount(1)
@@ -259,7 +259,7 @@ test('an admin has one detail switch on a thesis; Full opens How it was calculat
   await expect(lineage).toBeVisible()
   await expect(lineage.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
   // The Lab's places, with Review for an admin (F5.1).
-  await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Lab home', 'Runs', 'New thesis', 'Models', 'Review'])
+  await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link')).toHaveText(['Lab home', 'Runs', 'New thesis', 'Feature Lab', 'Models', 'Review'])
   await page.getByRole('region', { name: 'Latest run' }).getByRole('link', { name: 'Open run' }).click()
   await expect(page.getByRole('radiogroup', { name: 'Detail' }).getByRole('radio', { name: 'Full' })).toBeChecked()
 })

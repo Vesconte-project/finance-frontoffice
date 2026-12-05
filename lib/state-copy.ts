@@ -696,6 +696,26 @@ export const STATE_COPY = {
     primary: 'New thesis',
     where: '/lab/features, until the Feature Lab is built (FO-8)',
   },
+  // ---- Feature Lab v1 (FO-8): begin ----
+  'lab.features.family.empty': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No features in this family',
+    primary: 'Show all families',
+    where: '/lab/features?family=<id>: a family the catalogue lists with no features yet (Quality, Value, Growth today)',
+  },
+  'lab.features.sets.unpublished': {
+    status: 'empty',
+    surface: 'inline',
+    section: 'Feature Lab',
+    statusLabel: 'Not yet',
+    title: 'No sets to show',
+    description: 'A run takes whole families; none is open yet.',
+    primary: 'Open catalogue',
+    where: '/lab/features/sets: no family with features is available, so there is no set to show',
+  },
+  // ---- Feature Lab v1 (FO-8): end ----
 
   // Every failed Model Lab read, by error code (components/model-lab/Problem.tsx).
   // Page: the route has nothing to show. Inline (.inline): one block failed.

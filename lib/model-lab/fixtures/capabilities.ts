@@ -10,7 +10,8 @@ import { CAPABILITIES_V1 } from './capabilities-v1'
 
 /** finance-backend `LOCKED_PLAN_REASON` (`app/model_lab_capabilities.py`). */
 export const LOCKED_PLAN_REASON = 'Shown on the internal research plan only.'
-export type CapabilitiesFixture = 'v1' | 'rich' | 'absent'
+/** `fail` (FO-8): the read fails as an upstream error would, for the Feature Lab's error state. */
+export type CapabilitiesFixture = 'v1' | 'rich' | 'absent' | 'fail'
 /**
  * The universe resolver (BE-5, finance-backend 159301e): `served`, it answers from the research
  * data; `needs-data`, the backing data is missing or empty, so a rule kind the payload tags as
@@ -33,7 +34,7 @@ const isRecord = (value: unknown): value is Json => !!value && typeof value === 
  * every other plan, as the platform's `_block_view` does. The universe kinds are as served in every
  * resolver state: the tag alone does not say the data is there (only the resolve answer does).
  */
-export function fixtureCapabilities(which: Exclude<CapabilitiesFixture, 'absent'>, plan: Plan): Json {
+export function fixtureCapabilities(which: Exclude<CapabilitiesFixture, 'absent' | 'fail'>, plan: Plan): Json {
   const body = structuredClone(which === 'rich' ? CAPABILITIES_RICH : CAPABILITIES_V1) as Json
   body.viewer = { plan }
   for (const block of Array.isArray(body.result_blocks) ? body.result_blocks : []) {
