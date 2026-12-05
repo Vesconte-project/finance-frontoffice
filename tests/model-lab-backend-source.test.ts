@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { BackendSource } from '../lib/model-lab/backend-source'
+import { ModelLabError } from '../lib/model-lab/contract'
+import { percent } from '../lib/model-lab/runs-view'
+import { createPlatformClient } from '../lib/platform-client'
+
+/*
+ * The production path a thesis line takes into the site: `BackendSource` over the real
+ * platform client, with only `fetch` stubbed. The payloads are shaped as finance-backend
+ * serves them (`app/model_lab_api.py` `_summary`, `summary_performance`): snake_case keys,
+ * returns in PERCENT (51.125 is +51.1%). A reader that rescales, skips validation or is not
+ * called at all fails here (review PR #213, B1).
+ */
+
+const ACCOUNT = '7c9e6679-7425-40de-944b-e07fc1f90ae7'
+const THESIS = 'f4d8f08f-2d1a-461f-82c1-a60642b1a5ed'
+const TEST = '0f3c1a2b-0000-4000-8000-000000000001'
+
+const line = (over: Record<string, unknown> = {}) => ({
+  id: THESIS, statement: 'Recent winners outperform the market over two weeks',
+  sentence: { who: 'momentum', universe: 'picks', does: 'outperform', benchmark: 'market', condition: 'any', horizons: [10], gains: [5], losses: [3] },
+  job: 'beat', assets: ['AAPL', 'MSFT'], status: 'tested', checks_holding: 0, checks_total: 0, tested_at: '2026-12-01T10:00:00+00:00',
+  return_after_costs: 51.125, benchmark_return: 39.367, sparkline: { thesis: [1, 1.2, 1.51125], benchmark: [1, 1.1, 1.39367] },
+  test_id: TEST, unavailable: { checks: 'not_built' }, shared_at: null, ...over,
+})
+
+type Call = { url: string; method: string; body: unknown }
+
+/** A `BackendSource` whose platform client answers `routes[path]` (path without the query). */
+function source(routes: Record<string, unknown>) {
+  const calls: Call[] = []
+  const fetcher = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(String(input))
+    calls.push({ url: url.pathname + url.search, method: init?.method ?? 'GET', body: init?.body === undefined ? undefined : JSON.parse(String(init.body)) })
+    const key = `${init?.method ?? 'GET'} ${url.pathname}`
+    if (!(key in routes)) return new Response('{}', { status: 404 })
+    return new Response(JSON.stringify(routes[key]), { status: 200, headers: { 'Content-Type': 'application/json' } })
+  }) as typeof fetch
+  const request = createPlatformClient({ baseUrl: 'http://localhost', getToken: async () => 'token', fetcher })
+  const session = { request, account: { id: ACCOUNT }, clerkUserId: 'user_x', userId: ACCOUNT }
+  // The constructor is private: `open()` builds the session from Clerk, which a unit test has no part of.
+  const Ctor = BackendSource as unknown as new (s: typeof session) => BackendSource
+  return { src: new Ctor(session), calls }
+}
+
+const upstream = (e: unknown) => e instanceof ModelLabError && e.code === 'upstream'
+
+test('GET /theses: the line keeps the served percent, 51.125 is 51.125 and prints +51.1%', async () => {
+  const { src, calls } = source({ 'GET /v1/model-lab/theses': { theses: [line()] } })
+  const [t] = await src.listTheses()
+  assert.equal(t.returnAfterCosts, 51.125)
+  assert.equal(t.benchmarkReturn, 39.367)
+  assert.equal(percent(t.returnAfterCosts!), '+51.1%')
+  assert.equal(t.testId, TEST)
+  assert.equal(t.checksHolding, 0)
+  assert.deepEqual(t.unavailable, { checks: 'not_built' })
+  assert.equal(calls[0].url, `/v1/model-lab/theses?account_id=${ACCOUNT}`)
+})
+
+test('GET /theses: a malformed line fails the read as upstream, never drawn', async () => {
+  for (const bad of [line({ return_after_costs: '51.125' }), line({ return_after_costs: null }), line({ status: 'live' }), line({ checks_holding: undefined })]) {
+    const { src } = source({ 'GET /v1/model-lab/theses': { theses: [bad] } })
+    await assert.rejects(src.listTheses(), upstream)
+  }
+  const { src } = source({ 'GET /v1/model-lab/theses': { items: [] } })
+  await assert.rejects(src.listTheses(), upstream)
+})
+
+test('GET /theses/{id}: the page summary goes through the same reader', async () => {
+  const detail = { summary: line(), notes: [], versions: [], tests: [{ id: TEST, kind: 'single', job: 'beat', at: '2026-12-01T10:00:00+00:00', variants: 1, failure_code: null, cost: 1, status: 'completed', numbers: { return_after_costs: 51.125, benchmark_return: 39.367, worst_fall: -12.5, unavailable: {} } }], lineage: null, standing: null }
+  const { src, calls } = source({ [`GET /v1/model-lab/theses/${THESIS}`]: detail })
+  const page = await src.getThesis(THESIS)
+  assert.equal(page.summary.returnAfterCosts, 51.125)
+  assert.equal(page.summary.testId, TEST)
+  assert.equal(page.tests[0].id, TEST)
+  assert.equal(calls[0].url, `/v1/model-lab/theses/${THESIS}?account_id=${ACCOUNT}`)
+  const broken = source({ [`GET /v1/model-lab/theses/${THESIS}`]: { ...detail, summary: line({ benchmark_return: 'x' }) } })
+  await assert.rejects(broken.src.getThesis(THESIS), upstream)
+})
+
+test('POST /theses/{id}/share: the body carries account_id and the answer is read as a line', async () => {
+  const { src, calls } = source({ [`POST /v1/model-lab/theses/${THESIS}/share`]: line({ shared_at: '2026-12-05T09:00:00+00:00' }) })
+  const t = await src.shareThesis(THESIS)
+  assert.equal(t.returnAfterCosts, 51.125)
+  assert.equal(t.sharedAt, '2026-12-05T09:00:00+00:00')
+  assert.deepEqual(calls, [{ url: `/v1/model-lab/theses/${THESIS}/share`, method: 'POST', body: { account_id: ACCOUNT } }])
+  const broken = source({ [`POST /v1/model-lab/theses/${THESIS}/share`]: line({ sparkline: null }) })
+  await assert.rejects(broken.src.shareThesis(THESIS), upstream)
+})
