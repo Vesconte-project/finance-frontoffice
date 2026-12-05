@@ -1,5 +1,5 @@
 /**
- * finance-backend `docs/model-lab-capabilities.v1.json` at commit 483d953 (branch wt/be-c),
+ * finance-backend `docs/model-lab-capabilities.v1.json` at commit 159301e (branch wt/be-5, BE-5),
  * copied as served: the served payload for a viewer on the `internal` plan.
  * The backend file is the source of truth; this copy is never sent. Re-copy it whenever the export changes:
  *   git -C <finance-backend> show <commit>:docs/model-lab-capabilities.v1.json, pasted after `= ` below.
@@ -2311,8 +2311,8 @@ export const CAPABILITIES_V1: unknown = {
     },
     {
       "availability": {
-        "reason": "Running on your watchlist is not wired yet.",
-        "state": "not_yet"
+        "reason": null,
+        "state": "available"
       },
       "draft_universe": "picks",
       "kind": "watchlist",
@@ -2322,8 +2322,8 @@ export const CAPABILITIES_V1: unknown = {
     },
     {
       "availability": {
-        "reason": "Choosing stocks by sector is not wired yet.",
-        "state": "not_yet"
+        "reason": null,
+        "state": "available"
       },
       "draft_universe": "picks",
       "kind": "sector",
@@ -2336,8 +2336,8 @@ export const CAPABILITIES_V1: unknown = {
     },
     {
       "availability": {
-        "reason": "Choosing every ETF in the research data is not wired yet. ETFs typed by hand run as a list.",
-        "state": "not_yet"
+        "reason": null,
+        "state": "available"
       },
       "draft_universe": "picks",
       "kind": "etf",
@@ -2350,8 +2350,8 @@ export const CAPABILITIES_V1: unknown = {
     },
     {
       "availability": {
-        "reason": "Choosing stocks by country is not wired yet.",
-        "state": "not_yet"
+        "reason": null,
+        "state": "available"
       },
       "draft_universe": "picks",
       "kind": "country",

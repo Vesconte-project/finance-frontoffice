@@ -69,7 +69,8 @@ test('every served state reads through the one tag function, with its reason', (
   assert.equal(capabilityTag(locked, { plan: 'pro' }).tag, 'Locked · plan')
   assert.equal(capabilityTag(served.jobs.find((j) => j.id === 'rating')!.availability, { plan: 'pro' }).tag, 'Needs data')
   assert.equal(capabilityTag(served.universes.find((u) => u.kind === 'platform')!.availability, { plan: 'pro' }).tag, 'Needs a decision')
-  assert.equal(capabilityTag(served.universes.find((u) => u.kind === 'sector')!.availability, { plan: 'pro' }).tag, 'Not yet')
+  // BE-5 (finance-backend 159301e): sector is served available.
+  assert.equal(capabilityTag(served.universes.find((u) => u.kind === 'sector')!.availability, { plan: 'pro' }).tag, 'Available')
 })
 
 test('a malformed payload is upstream', () => {
@@ -151,16 +152,19 @@ test('the fixture serves the payload per viewer, like the platform', async () =>
   assert.equal(pro.viewer.plan, 'pro')
   assert.equal(pro.resultBlocks.find((b) => b.id === 'honesty.checks')?.availability.state, 'locked_plan')
   assert.equal(pro.resultBlocks.find((b) => b.id === 'outcome.headline')?.availability.state, 'available')
-  assert.equal(pro.universes.find((u) => u.kind === 'sector')?.availability.state, 'not_yet')
-  const wired = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, universes: 'wired' }).capabilities()
-  assert.deepEqual(wired.universes.filter((u) => u.availability.state === 'available').map((u) => u.kind), ['one', 'list', 'watchlist', 'sector', 'etf', 'country'])
-  assert.equal(wired.universes.find((u) => u.kind === 'platform')?.availability.state, 'needs_decision')
+  // BE-5 (finance-backend 159301e): the rule kinds are served available; whole platform still needs a decision.
+  assert.deepEqual(pro.universes.filter((u) => u.availability.state === 'available').map((u) => u.kind), ['one', 'list', 'watchlist', 'sector', 'etf', 'country'])
+  assert.equal(pro.universes.find((u) => u.kind === 'platform')?.availability.state, 'needs_decision')
+  // The tag does not move with the data: only the resolve answer says the data is missing.
+  const missing = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, universes: 'needs-data' }).capabilities()
+  assert.equal(missing.universes.find((u) => u.kind === 'sector')?.availability.state, 'available')
   const rich = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, capabilities: 'rich' }).capabilities()
   assert.equal(rich.example, true)
   await assert.rejects(new FixtureSource({ ...DEFAULT_FIXTURE_STATE, capabilities: 'absent' }).capabilities(), (e: unknown) => e instanceof ModelLabError && e.code === 'not-found')
   // The preview cookie knows the three new axes, and refuses words outside them.
-  const state = parseFixtureState('scale=heavy;universes=wired;capabilities=rich')
-  assert.deepEqual([state.scale, state.universes, state.capabilities], ['heavy', 'wired', 'rich'])
+  const state = parseFixtureState('scale=heavy;universes=needs-data;capabilities=rich')
+  assert.deepEqual([state.scale, state.universes, state.capabilities], ['heavy', 'needs-data', 'rich'])
+  assert.equal(parseFixtureState('universes=wired').universes, 'served')
   assert.equal(parseFixtureState('scale=huge').scale, 'normal')
 })
 
@@ -303,7 +307,7 @@ test('the normal account lists the tests its thesis pages show; a run with no jo
 
 /* ---------- universe resolve ---------- */
 
-const wired = () => new FixtureSource({ ...DEFAULT_FIXTURE_STATE, universes: 'wired' }, undefined, () => NOW)
+const wired = () => new FixtureSource(DEFAULT_FIXTURE_STATE, undefined, () => NOW)
 const resolved = (r: UniverseResolution) => {
   assert.equal(r.outcome, 'resolved')
   return r as Extract<UniverseResolution, { outcome: 'resolved' }>
@@ -317,12 +321,25 @@ test('the fixture coverage is 686 symbols, 125 outside the US, without GLD', () 
   assert.equal(COVERAGE.some((s) => s.ticker === 'GLD'), false)
 })
 
-test('today the resolver is not open, in the fixture as on the platform', async () => {
-  const r = await new FixtureSource(DEFAULT_FIXTURE_STATE).resolveUniverse({ kind: 'sector', ref: 'Technology', cap: null })
+test('an older platform without the resolver is not open, in the fixture as on the platform', async () => {
+  const r = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, universes: 'not-open' }).resolveUniverse({ kind: 'sector', ref: 'Technology', cap: null })
   assert.deepEqual(r, { outcome: 'not_open', rule: { kind: 'sector', ref: 'Technology', cap: null } })
 })
 
-test('the fixture resolves one stock, a list, the watchlist, a sector, a country and the whole platform', async () => {
+test('missing or empty backing data answers needs_data with its reason, though the tag says available', async () => {
+  const source = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, universes: 'needs-data' }, undefined, () => NOW)
+  for (const [kind, ref] of [['sector', 'Technology'], ['country', 'PT'], ['etf', null]] as const) {
+    const r = await source.resolveUniverse({ kind, ref, cap: null })
+    assert.equal(r.outcome, 'unavailable', kind)
+    const answer = r as Extract<UniverseResolution, { outcome: 'unavailable' }>
+    assert.equal(answer.availability.state, 'needs_data')
+    assert.match(answer.availability.reason ?? '', /research data/)
+  }
+  // A chosen list does not need the attribute tables.
+  assert.equal((await source.resolveUniverse({ kind: 'list', ref: null, cap: null }, ['AAPL'])).outcome, 'resolved')
+})
+
+test('the fixture resolves one stock, a list, the watchlist, a sector and a country; the whole platform has no list', async () => {
   const one = resolved(await wired().resolveUniverse({ kind: 'one', ref: null, cap: null }, ['AAPL']))
   assert.deepEqual([one.tickers, one.membership, one.limit], [['AAPL'], 'chosen', null])
   const list = resolved(await wired().resolveUniverse({ kind: 'list', ref: null, cap: null }, ['MSFT', 'ZZZZ9', 'EDP.LS']))
@@ -349,9 +366,10 @@ test('the fixture resolves one stock, a list, the watchlist, a sector, a country
   const etfs = resolved(await wired().resolveUniverse({ kind: 'etf', ref: null, cap: null }))
   assert.ok(etfs.tickers.includes('SPY') && !etfs.tickers.includes('GLD'))
 
-  const platform = resolved(await wired().resolveUniverse({ kind: 'platform', ref: null, cap: null }))
-  assert.deepEqual([platform.count, platform.dropped.length], [100, 586])
-  assert.equal(platform.availability.state, 'needs_decision', 'whole platform stays "Needs a decision"')
+  // As BE-5: whole platform is not resolved; it stays "Needs a decision", with no list.
+  const platform = await wired().resolveUniverse({ kind: 'platform', ref: null, cap: null })
+  assert.equal(platform.outcome, 'unavailable')
+  assert.equal((platform as Extract<UniverseResolution, { outcome: 'unavailable' }>).availability.state, 'needs_decision')
 
   await assert.rejects(wired().resolveUniverse({ kind: 'sector', ref: 'Shipping', cap: null }), (e: unknown) => e instanceof ModelLabError && e.code === 'invalid')
   // Deterministic.
@@ -359,7 +377,7 @@ test('the fixture resolves one stock, a list, the watchlist, a sector, a country
 })
 
 test('a country resolves the largest names up to the cap, on either capabilities payload', async () => {
-  const source = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, universes: 'wired', capabilities: 'rich' }, undefined, () => NOW)
+  const source = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, capabilities: 'rich' }, undefined, () => NOW)
   const us = resolved(await source.resolveUniverse({ kind: 'country', ref: 'US', cap: { by: 'market_cap', n: 20 } }))
   assert.deepEqual([us.count, us.tickers[0], us.availability.state], [20, 'AAPL', 'available'])
 })

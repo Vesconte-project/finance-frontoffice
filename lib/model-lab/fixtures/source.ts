@@ -64,7 +64,7 @@ import { parseCapabilities, type Capabilities } from '../capabilities'
 import { parseRunIndex, type RunIndexPage } from '../run-index'
 import type { RunsQuery, UniverseRule } from '../read-models'
 import type { UniverseResolution } from '../universes'
-import { fixtureCapabilities, type CapabilitiesFixture, type UniversesFixture } from './capabilities'
+import { NEEDS_DATA_REASON, fixtureCapabilities, type CapabilitiesFixture, type UniversesFixture } from './capabilities'
 import { heavyRunRows, runIndexPage, type RawRunItem } from './run-index'
 import { resolveFixtureUniverse } from './coverage'
 
@@ -115,7 +115,7 @@ export type FixtureState = Readonly<{
   universes: UniversesFixture
 }>
 
-export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', set: 'plain', review: 'some', checks: 'served', keep: 'ok', holdout: 'none', settings: 'on', capabilities: 'v1', scale: 'normal', universes: 'today' }
+export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', set: 'plain', review: 'some', checks: 'served', keep: 'ok', holdout: 'none', settings: 'on', capabilities: 'v1', scale: 'normal', universes: 'served' }
 
 const CHOICES = {
   role: ['investor', 'admin'],
@@ -138,7 +138,7 @@ const CHOICES = {
   holdout: ['none', 'kept', 'seen', 'other'],
   capabilities: ['v1', 'rich', 'absent'],
   scale: ['normal', 'heavy'],
-  universes: ['today', 'wired'],
+  universes: ['served', 'needs-data', 'not-open'],
 } as const
 
 export const FIXTURE_STATE_COOKIE = 'model_lab_preview'
@@ -338,7 +338,7 @@ export class FixtureSource implements ModelLabSource {
 
   async capabilities(): Promise<Capabilities> {
     if (this.state.capabilities === 'absent') throw new ModelLabError('not-found')
-    return parseCapabilities(fixtureCapabilities(this.state.capabilities, this.state.plan, this.state.universes))
+    return parseCapabilities(fixtureCapabilities(this.state.capabilities, this.state.plan))
   }
 
   async listRuns(query: RunsQuery): Promise<RunIndexPage> {
@@ -347,10 +347,14 @@ export class FixtureSource implements ModelLabSource {
   }
 
   async resolveUniverse(rule: UniverseRule, tickers: readonly string[] | null = null): Promise<UniverseResolution> {
-    // Today the platform has no resolver: the same honest answer as `BackendSource` on a 404.
-    if (this.state.universes === 'today') return { outcome: 'not_open', rule }
+    // An older platform has no resolver: the same honest answer as `BackendSource` on a 404.
+    if (this.state.universes === 'not-open') return { outcome: 'not_open', rule }
     const served = this.state.capabilities === 'absent' ? null : (await this.capabilities()).universes.find((u) => u.kind === rule.kind)
-    if (served && served.availability.state !== 'available' && rule.kind !== 'platform') return { outcome: 'unavailable', rule, availability: served.availability }
+    // A kind that is not available answers without a list (whole platform: "Needs a decision"), as BE-5 does.
+    if (served && served.availability.state !== 'available') return { outcome: 'unavailable', rule, availability: served.availability }
+    // BE-5 159301e: missing or empty backing data answers `needs_data` with its reason, whatever the tag says.
+    const missing = this.state.universes === 'needs-data' ? NEEDS_DATA_REASON[rule.kind] : undefined
+    if (missing) return { outcome: 'unavailable', rule, availability: { state: 'needs_data', reason: missing, served: 'needs_data' } }
     return resolveFixtureUniverse(rule, tickers, {
       watchlist: WATCHLIST_SAMPLE,
       asOf: new Date(this.now()).toISOString().slice(0, 10),

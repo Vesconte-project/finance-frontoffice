@@ -1,5 +1,9 @@
+import Link from 'next/link'
 import Composer, { type ComposerInitial } from '@/components/model-lab/Composer'
 import Problem from '@/components/model-lab/Problem'
+import PageFrame from '@/components/model-lab/frame/PageFrame'
+import StatePrompt from '@/components/ui/StatePrompt'
+import { buttonClass } from '@/components/ui/Button'
 import { labContext, load } from '@/lib/model-lab/context'
 import { ModelLabError } from '@/lib/model-lab/contract'
 import { LONG_STOCK_LIST } from '@/lib/model-lab/fixtures/quote'
@@ -10,13 +14,21 @@ import { labHref } from '@/lib/model-lab/ia'
 
 export const dynamic = 'force-dynamic'
 
-type Search = { idea?: string; thesis?: string; reuse?: string; edit?: string }
+type Search = { idea?: string; thesis?: string; reuse?: string; edit?: string; step?: string }
 
 const BACK = { href: labHref.home(), label: 'All theses' } as const
 
+const TITLE: Readonly<Record<ComposerInitial['mode'], string>> = { new: 'New thesis', again: 'Test again', edit: 'Edit thesis' }
+
+/**
+ * `/lab/new`: the composer as a stepper (FO-3). The page reads, on the server, the thesis
+ * or run it starts from and the capabilities payload every step is drawn from; the form is
+ * one client island (`Composer`). Without the payload there is no form: a platform that does
+ * not serve it (404) gets an honest page, any other failure the Lab's error prompt.
+ */
 export default async function NewTestPage({ searchParams }: { searchParams: Promise<Search> }) {
   const query = await searchParams
-  const { source, depth, viewer, fixtureState } = await labContext()
+  const { source, viewer, fixtureState } = await labContext()
 
   let initial: ComposerInitial = {
     sentence: ideaByKey(query.idea)?.sentence ?? DEFAULT_SENTENCE,
@@ -44,8 +56,25 @@ export default async function NewTestPage({ searchParams }: { searchParams: Prom
     initial = { ...initial, sentence, assets, thesisId, mode: query.edit === '1' ? 'edit' : 'again' }
   }
 
+  const capabilities = await load(() => source.capabilities())
+  if (!capabilities.ok) {
+    if (capabilities.error.code === 'not-found') {
+      return (
+        <StatePrompt
+          id="lab.composer.unavailable"
+          actions={(copy) => <Link href={labHref.home()} className={buttonClass()}>{copy.primary}</Link>}
+        />
+      )
+    }
+    return <Problem error={capabilities.error} back={BACK} />
+  }
+
   // B4.8: read on the server; a missing or unreadable catalogue leaves the model settings out.
   const settings = initial.reuse ? null : await source.settings().catch(() => null)
 
-  return <Composer initial={initial} depth={depth} isAdmin={viewer.role === 'admin'} plan={viewer.plan} quota={viewer.quota} settings={settings} />
+  return (
+    <PageFrame title={TITLE[initial.mode]} path={{ steps: [{ label: TITLE[initial.mode] }] }}>
+      <Composer initial={initial} capabilities={capabilities.data} plan={viewer.plan} quota={viewer.quota} settings={settings} />
+    </PageFrame>
+  )
 }

@@ -27,7 +27,7 @@ const GROUPS: readonly { key: keyof FixtureState; label: string; options: readon
   // FO-1: the capabilities payload, the run index's scale and the universe resolver.
   { key: 'capabilities', label: 'Capabilities', options: [['v1', 'As served'], ['rich', 'Layout example'], ['absent', 'Not served']] },
   { key: 'scale', label: 'Runs index', options: [['normal', 'This account'], ['heavy', '486 runs']] },
-  { key: 'universes', label: 'Stock rules', options: [['today', 'As today'], ['wired', 'Resolver on']] },
+  { key: 'universes', label: 'Stock rules', options: [['served', 'As served'], ['needs-data', 'Data missing'], ['not-open', 'No resolver']] },
   { key: 'panels', label: 'Panels', options: [['some', 'Some'], ['many', 'Many'], ['long', 'Long names'], ['none', 'None'], ['empty-library', 'No models'], ['fail', 'Fails'], ['tabs-fail', 'Blocks fail'], ['few-days', 'Few days']] },
 ]
 

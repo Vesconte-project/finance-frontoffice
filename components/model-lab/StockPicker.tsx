@@ -18,13 +18,15 @@ type StockPickerProps = {
   inputRef?: Ref<HTMLInputElement>
   /** Called by the empty state's action: the composer focuses the search field. */
   onAddRequest?: () => void
+  /** The most stocks this universe takes (one stock: 1); defaults to `MAX_STOCKS`. */
+  max?: number
 }
 
 /**
  * Choose the stocks a thesis is about. Suggestions come from the ticker index,
  * loaded once and filtered here; nothing is looked up per keystroke.
  */
-export default function StockPicker({ value, onChange, inputRef, onAddRequest }: StockPickerProps) {
+export default function StockPicker({ value, onChange, inputRef, onAddRequest, max = MAX_STOCKS }: StockPickerProps) {
   const [index, setIndex] = useState<CachedTickerIndex | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [query, setQuery] = useState('')
@@ -56,7 +58,7 @@ export default function StockPicker({ value, onChange, inputRef, onAddRequest }:
     [index, query, value]
   )
 
-  const full = value.length >= MAX_STOCKS
+  const full = value.length >= max
 
   function add(symbol: string) {
     if (value.includes(symbol) || full) return
@@ -93,7 +95,7 @@ export default function StockPicker({ value, onChange, inputRef, onAddRequest }:
       <div className="flex items-baseline justify-between gap-3">
         <label htmlFor={inputId} className="block text-label-sm text-content-primary">Add a stock</label>
         <span id={countId} className="font-mono text-label-sm tabular-nums text-content-muted" data-stock-count="">
-          {value.length} of {MAX_STOCKS}
+          {value.length} of {max}
         </span>
       </div>
       <input
@@ -128,14 +130,14 @@ export default function StockPicker({ value, onChange, inputRef, onAddRequest }:
       {value.length > 0 ? (
         <Chosen value={value} onChange={onChange} countId={countId} />
       ) : (
-        <NoStocks onAdd={onAddRequest} />
+        <NoStocks onAdd={onAddRequest} one={max === 1} />
       )}
     </div>
   )
 }
 
-function NoStocks({ onAdd }: { onAdd?: () => void }) {
-  const copy = stateCopy('lab.composer.no-stocks')
+function NoStocks({ onAdd, one }: { onAdd?: () => void; one: boolean }) {
+  const copy = stateCopy(one ? 'lab.composer.no-stock' : 'lab.composer.no-stocks')
   return (
     <PromptPanel
       surface={copy.surface}

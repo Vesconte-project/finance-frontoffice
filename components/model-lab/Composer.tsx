@@ -1,45 +1,75 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Card from '@/components/ui/Card'
 import Dialog from '@/components/ui/Dialog'
-import DepthSwitch from '@/components/model-lab/DepthSwitch'
 import PromptPanel from '@/components/ui/PromptPanel'
 import { buttonClass } from '@/components/ui/Button'
-import ParamEditor from '@/components/model-lab/ParamEditor'
-import SentenceBuilder from '@/components/model-lab/SentenceBuilder'
-import StockPicker from '@/components/model-lab/StockPicker'
+import SentenceBuilder, { type SentenceOptionTag } from '@/components/model-lab/SentenceBuilder'
+import StepRail from '@/components/model-lab/frame/StepRail'
+import AvailTag from '@/components/model-lab/frame/AvailTag'
 import { AllowanceBar, DuplicatesPanel, FindingList, FindingMark, FindingStatus, PriceBars, QuoteSkeleton, WhatRuns } from '@/components/model-lab/composer/TestQuote'
 import RunPreview from '@/components/model-lab/composer/RunPreview'
 import ModelSettings from '@/components/model-lab/composer/ModelSettings'
-import { hyperBlock, initialHyper, type HyperState, type SettingsCatalogue } from '@/lib/model-lab/settings'
 import ChecksSection, { type LevelQuotes } from '@/components/model-lab/composer/ChecksSection'
+import {
+  ChosenUniverse,
+  FamiliesPicker,
+  InlineFindings,
+  JobStep,
+  RuleUniverse,
+  RunSizeMeter,
+  SettingsList,
+  UniversePicker,
+  universeOf,
+  type SettingsContext,
+  type UniverseState,
+} from '@/components/model-lab/composer/Steps'
+import { hyperBlock, initialHyper, type HyperState, type SettingsCatalogue } from '@/lib/model-lab/settings'
 import { HOLDOUT_OFFERED, RIGORS, parseCheckPolicy } from '@/lib/model-lab/check-policy'
-import { Section, Tag } from '@/components/model-lab/ui'
+import { Tag } from '@/components/model-lab/ui'
 import { waitText } from '@/components/model-lab/Problem'
 import { cn } from '@/lib/utils'
 import { ModelLabError, type Draft, type ParamValue, type Plan, type Quota, type Quote, type Rigor, type Run } from '@/lib/model-lab/contract'
 import { labFetch, newIdempotencyKey } from '@/lib/model-lab/client'
-import { amountText, keepsIdempotencyKey, listedFindings, refusalAction, refusalStateId, type RefusalAction } from '@/lib/model-lab/composer-view'
+import { amountText, keepsIdempotencyKey, listedFindings, refusalAction, refusalStateId, variantsText, type RefusalAction } from '@/lib/model-lab/composer-view'
+import { readStageCounts } from '@/lib/model-lab/results'
+import { stageCountsText } from '@/lib/model-lab/set-honesty'
 import { formatDay } from '@/lib/format-date'
 import { stateCopy } from '@/lib/state-copy'
+import { countCombinations } from '@/lib/model-lab/params'
+import { capabilityTag, type Capabilities, type CapabilityJob } from '@/lib/model-lab/capabilities'
 import {
-  DEFAULT_FAMILIES,
-  FAMILIES,
-  LAYERS,
-  defaultValues,
-  shownParams,
-  type Depth,
-  type Layer,
-} from '@/lib/model-lab/params'
-import { describeThesis, optionText, UNIVERSE_OPTIONS, type ThesisSentence } from '@/lib/model-lab/thesis-sentence'
+  COMPOSER_STEPS,
+  STEP_LABEL,
+  STEP_TITLE,
+  constraintChoices,
+  doesOfJob,
+  editorSettings,
+  initialFamilies,
+  initialValues,
+  inlineFindings,
+  isChosenKind,
+  jobOfDoes,
+  kindOfAssets,
+  optionAvailability,
+  parseStep,
+  railValues,
+  runSize,
+  sectionOf,
+  stepIndex,
+  stepSearch,
+  universePhrase,
+  type ComposerStep,
+  type SentenceField,
+} from '@/lib/model-lab/composer-steps'
+import type { UniverseKind, UniverseRule } from '@/lib/model-lab/read-models'
+import type { UniverseResolution } from '@/lib/model-lab/universes'
+import { describeThesis, type ThesisSentence } from '@/lib/model-lab/thesis-sentence'
 import { labHref, RUN } from '@/lib/model-lab/ia'
 
-/** Settings the sentence already decides; the sections below never repeat them. */
-const SENTENCE_IDS = new Set(['horizon', 'label', 'gain', 'loss', 'regime', 'bench'])
-const LAYER_ORDER: readonly Layer[] = ['data', 'model', 'signal', 'backtest']
 /**
  * What the old "Extra checks" toggles sent, now fixed (ia-and-checks.md §3.4): the
  * look-ahead check is a guard, always on; robustness is stress, set by the level;
@@ -52,8 +82,8 @@ const QUOTE_CACHE_MAX = 60
 /** The run block's heading and its one primary action, in the Lab's noun (`lib/model-lab/ia.ts`). */
 const SUMMARY = `Your ${RUN.one}`
 const START = `Start ${RUN.one}`
-/** Where the sticky "Your run" column sits below the header, in px (`lg:top-24`). */
-const STICKY_TOP = 96
+/** The sentence slots a served setting stands behind (setting ids as served). */
+const SLOT_SETTING = { who: 'who', does: 'label', benchmark: 'bench', condition: 'regime' } as const
 
 export type ComposerInitial = Readonly<{
   sentence: ThesisSentence
@@ -66,8 +96,8 @@ export type ComposerInitial = Readonly<{
 
 type ComposerProps = {
   initial: ComposerInitial
-  depth: Depth
-  isAdmin: boolean
+  /** The capabilities payload, read on the server: every step, option and tag is drawn from it. */
+  capabilities: Capabilities
   /** Quotes and runs are Pro routes: on Free the composer shows what a run is and where it opens. */
   plan: Plan
   quota: Quota
@@ -78,21 +108,29 @@ type ComposerProps = {
 type QuoteState = 'idle' | 'loading' | 'ready' | 'failed'
 
 /**
- * "Test a thesis": the idea as one sentence, the stocks and how careful, the
- * settings by depth (the Detail switch heads them, FV-29), and beside them the
- * run: what it makes, what it costs, the allowance it comes out of (beside Run,
- * where it is spent) and what must change before it can start. Every state is a PromptPanel with the catalog's words
- * (`lab.composer.*`): inline in the block it concerns, a dialog only right after
- * Run was refused.
+ * "New thesis" as the round-1 stepper (FO-3; boards Composer0..7): a step rail (Job →
+ * Stocks → Target → Features → Model → Rules → Review), the live thesis sentence on top,
+ * one step body at a time, addressed by `?step=` so Back and reload land on it. Every step
+ * is drawn from the capabilities payload. The sentence is a reading of the settings, and
+ * each of its blanks still edits them. "Your run" (the price, the allowance, the findings
+ * and Start run) stays beside the steps. The draft sent is today's, unchanged: no key is
+ * added (`validate.ts` `parseDraft` rebuilds it key by key).
  */
-export default function Composer({ initial, depth, isAdmin, plan, quota, settings = null }: ComposerProps) {
+export default function Composer({ initial, capabilities, plan, quota, settings = null }: ComposerProps) {
   const router = useRouter()
-  const [sentence, setSentence] = useState<ThesisSentence>(initial.sentence)
+  const search = useSearchParams()
+  const step = parseStep(search.get('step'))
+  const viewer = useMemo(() => ({ plan }), [plan])
+  // The worker runs a list of tickers (`picks`); every universe kind resolves to one.
+  const [sentence, setSentence] = useState<ThesisSentence>(() => ({ ...initial.sentence, universe: 'picks' }))
   const [assets, setAssets] = useState<string[]>([...initial.assets])
+  const [kind, setKind] = useState<UniverseKind>(() => (initial.assets.length > 0 ? kindOfAssets(initial.assets) : 'list'))
+  const [ruleRef, setRuleRef] = useState('')
+  const [universeState, setUniverseState] = useState<UniverseState>({ phase: 'idle' })
   const [rigor, setRigor] = useState<Rigor>('standard')
-  const [values, setValues] = useState<Record<string, ParamValue[]>>(() => defaultValues())
+  const [values, setValues] = useState<Record<string, ParamValue[]>>(() => initialValues(capabilities))
   const [several, setSeveral] = useState<ReadonlySet<string>>(new Set())
-  const [families, setFamilies] = useState<string[]>([...DEFAULT_FAMILIES])
+  const [families, setFamilies] = useState<string[]>(() => initialFamilies(capabilities))
   const [holdout, setHoldout] = useState<number | null>(null)
   // B4.8: only while the platform takes settings (`enabled`); off, the section is left out and nothing is sent.
   const offered = settings !== null && settings.enabled && initial.reuse === null
@@ -113,23 +151,25 @@ export default function Composer({ initial, depth, isAdmin, plan, quota, setting
   const runRef = useRef<HTMLButtonElement>(null)
   const stockInputRef = useRef<HTMLInputElement>(null)
   const statusRef = useRef<HTMLParagraphElement>(null)
-  const asideRef = useRef<HTMLElement>(null)
   const summaryHeadingRef = useRef<HTMLHeadingElement>(null)
+  const stepHeadingRef = useRef<HTMLHeadingElement>(null)
   /** Where focus goes when the refusal dialog closes: Run, or what Run waits for while it is off. */
   const returnRef = useRef<HTMLElement | null>(null)
-  const [stickyTop, setStickyTop] = useState(STICKY_TOP)
+  /** Focus to move once a step has drawn: its heading, or a control in it. */
+  const focusNext = useRef<(() => void) | null>(null)
   const statusId = useId()
   const dialogId = useId()
+  const bodyId = useId()
 
   const reuse = initial.reuse
   const free = plan === 'free'
-  const noStocks = sentence.universe === 'picks' && assets.length === 0
+  const noStocks = assets.length === 0
   const quoteNeeded = !free && !noStocks
 
   const draft: Draft = useMemo(
     () => ({
       sentence,
-      assets: sentence.universe === 'picks' ? assets : [],
+      assets,
       rigor,
       values: {
         ...values,
@@ -198,24 +238,56 @@ export default function Composer({ initial, depth, isAdmin, plan, quota, setting
     }
   }, [draftJson, levelsKey, quoteNeeded, quoteAttempt])
 
-  // The column sticks beside the settings. Taller than the screen, it scrolls until its foot
-  // (the checks and Run) is in view and sticks there, so Run never leaves the screen.
-  useLayoutEffect(() => {
-    const aside = asideRef.current
-    if (!aside || typeof ResizeObserver === 'undefined') return
-    const measure = () => setStickyTop(Math.min(STICKY_TOP, window.innerHeight - aside.offsetHeight - 16))
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(aside)
-    window.addEventListener('resize', measure)
-    return () => {
-      observer.disconnect()
-      window.removeEventListener('resize', measure)
+  // A step change (a click, Back, Forward) lands on the new step's heading, or the control asked for.
+  const firstStep = useRef(true)
+  useEffect(() => {
+    if (firstStep.current) {
+      firstStep.current = false
+      return
     }
-  }, [])
+    const next = focusNext.current
+    focusNext.current = null
+    requestAnimationFrame(() => (next ? next() : stepHeadingRef.current?.focus()))
+  }, [step])
+
+  function go(next: ComposerStep, then?: () => void) {
+    if (next === step) {
+      if (then) requestAnimationFrame(then)
+      return
+    }
+    focusNext.current = then ?? null
+    window.history.pushState(null, '', stepSearch(search.toString(), next))
+  }
+
+  /* ---------- what the payload says about the current choices ---------- */
+
+  const settingById = useMemo(() => new Map(capabilities.sections.flatMap((s) => s.settings.map((x) => [x.id, x] as const))), [capabilities])
+  const variants = countCombinations(draft.values)
+  const choices = useMemo(() => constraintChoices(draft.values, rigor, variants), [draft.values, rigor, variants])
+  const findings = useMemo(() => inlineFindings(capabilities.constraints, choices), [capabilities.constraints, choices])
+  const job = jobOfDoes(capabilities.jobs, sentence.does)
+  const universe = universeOf(capabilities, kind)
+  const size = runSize(assets.length, draft.values.history ?? [], capabilities.limits.symbolYears)
+  const rail = railValues({ job, kind, assets, sentence, families, models: (draft.values.model ?? []).map((m) => labelOf(settingById.get('model')?.options, String(m))), values: draft.values, rigor })
+
+  const optionTag: SentenceOptionTag = (slot, key) => {
+    const setting = settingById.get(SLOT_SETTING[slot])
+    if (!setting?.options) return null
+    if (!setting.options.some((o) => String(o.id) === key)) return 'hidden'
+    return capabilityTag(optionAvailability(setting, key), viewer)
+  }
+
+  /* ---------- setters ---------- */
 
   function setParam(id: string, next: ParamValue[]) {
     setValues((current) => ({ ...current, [id]: next }))
+  }
+
+  function setSentenceField(field: SentenceField, next: readonly ParamValue[]) {
+    setSentence((current) => {
+      if (field === 'horizons' || field === 'gains' || field === 'losses') return { ...current, [field]: next.map(Number) }
+      return next.length > 0 ? ({ ...current, [field]: String(next[0]) } as ThesisSentence) : current
+    })
   }
 
   function setSeveralFor(id: string, on: boolean) {
@@ -225,6 +297,38 @@ export default function Composer({ initial, depth, isAdmin, plan, quota, setting
       else next.delete(id)
       return next
     })
+  }
+
+  function pickJob(next: CapabilityJob) {
+    const does = doesOfJob(next)
+    if (does) setSentence((current) => ({ ...current, does }))
+  }
+
+  async function resolve(nextKind: UniverseKind, reference: string) {
+    const rule: UniverseRule = { kind: nextKind, ref: nextKind === 'sector' || nextKind === 'country' ? reference.trim() : null, cap: null }
+    setUniverseState({ phase: 'loading' })
+    setAssets([])
+    try {
+      const resolution = await labFetch<UniverseResolution>('universes/resolve', { method: 'POST', body: { rule } })
+      setUniverseState({ phase: 'answered', resolution })
+      if (resolution.outcome === 'resolved') setAssets([...resolution.tickers])
+    } catch {
+      setUniverseState({ phase: 'failed' })
+    }
+  }
+
+  function pickKind(next: UniverseKind) {
+    if (next === kind) return
+    setKind(next)
+    setUniverseState({ phase: 'idle' })
+    setRuleRef('')
+    if (isChosenKind(next)) {
+      // A list keeps what was chosen by hand; one stock keeps the first.
+      setAssets((current) => (isChosenKind(kind) ? (next === 'one' ? current.slice(0, 1) : current) : []))
+    } else {
+      setAssets([])
+      if (next !== 'sector' && next !== 'country') void resolve(next, '')
+    }
   }
 
   function applyFix(key: string) {
@@ -244,10 +348,13 @@ export default function Composer({ initial, depth, isAdmin, plan, quota, setting
   }
 
   function focusStocks() {
-    const input = stockInputRef.current
-    if (!input) return
-    input.scrollIntoView({ block: 'center', behavior: 'smooth' })
-    input.focus({ preventScroll: true })
+    if (!isChosenKind(kind)) pickKind('list')
+    go('stocks', () => {
+      const input = stockInputRef.current
+      if (!input) return
+      input.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      focusWhenEnabled(input)
+    })
   }
 
   async function submit() {
@@ -298,7 +405,6 @@ export default function Composer({ initial, depth, isAdmin, plan, quota, setting
   const canSubmit = quoteNeeded && quoteState === 'ready' && quote !== null && !blocked && !sending
   // Ready, but inside the server's wait: Run stays focusable and counts down instead of sending.
   const holding = canSubmit && waitLeft > 0
-  const title = initial.mode === 'edit' ? 'Edit thesis' : initial.mode === 'again' ? 'Test again' : 'Test a new thesis'
   const shownQuote = quoteNeeded && quoteState !== 'failed' ? quote : null
   // The criteria shown are the quote's own, and only once it prices the level on screen.
   const policy = shownQuote ? parseCheckPolicy(shownQuote.checkPolicy) : null
@@ -309,160 +415,200 @@ export default function Composer({ initial, depth, isAdmin, plan, quota, setting
       ? levels.quotes
       : { quick: null, standard: null, thorough: null }
 
+  const ctx: SettingsContext = {
+    viewer,
+    sentence,
+    values: draft.values,
+    choices,
+    findings,
+    several,
+    onSentence: setSentenceField,
+    onValues: setParam,
+    onSeveral: setSeveralFor,
+  }
+  const at = stepIndex(step)
+  const section = sectionOf(capabilities, step)
+  const sectionTag = section && section.availability.state !== 'available' ? capabilityTag(section.availability, viewer) : null
+  const steps = COMPOSER_STEPS.map((key) => ({ key, label: sectionOf(capabilities, key)?.label ?? STEP_LABEL[key], value: rail[key] }))
+  const prev = at > 0 ? COMPOSER_STEPS[at - 1] : null
+  const next = at < COMPOSER_STEPS.length - 1 ? COMPOSER_STEPS[at + 1] : null
+  const universeText = universePhrase(kind, assets, kind === 'sector' || kind === 'country' ? ruleRef.trim() || null : null)
+
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <div className="min-w-0 space-y-6">
-        {/* The detail switch heads the settings it changes (FV-29). */}
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <h1 className="text-page-title text-content-primary">{title}</h1>
-            {reuse ? <Tag>Trained model reused</Tag> : null}
+    <div className="space-y-6">
+      <section aria-label="Your thesis" className="rounded-md border border-[var(--line)] bg-[var(--surface)] px-5 py-4 sm:px-7" data-composer-sentence="">
+        {reuse ? (
+          <div className="space-y-2">
+            <p className="sentence font-[var(--font-display)] text-[1.35rem] leading-snug text-content-primary">{describeThesis(sentence)}.</p>
+            <Tag>Trained model reused</Tag>
           </div>
-          <DepthSwitch depth={depth} lab={isAdmin} />
+        ) : (
+          <SentenceBuilder sentence={sentence} onChange={setSentence} universe={{ text: universeText, onOpen: () => go('stocks') }} optionTag={optionTag} />
+        )}
+      </section>
+
+      <div className="grid min-w-0 gap-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start">
+        {/* Phone: the rail is a compact header row, the step, then Your run. Desktop: rail and Your run in the left column. */}
+        <div className="contents lg:col-start-1 lg:row-start-1 lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
+        <StepRail
+          steps={steps}
+          current={step}
+          onSelect={(key) => go(key as ComposerStep)}
+          label="New thesis steps"
+          className="order-1"
+        />
+        <aside aria-label={SUMMARY} className="order-3 min-w-0">
+          <Card padding="md" className="space-y-5">
+            <h2 ref={summaryHeadingRef} tabIndex={-1} className="text-card-title text-content-primary">{SUMMARY}</h2>
+
+            {free ? (
+              <ProGate />
+            ) : noStocks ? (
+              <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-content-primary" id={statusId} data-composer-status="no-stocks">
+                <FindingMark severity="block" size="sm" />
+                Stocks needed
+                <button type="button" onClick={focusStocks} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'ml-auto')}>Add a stock</button>
+              </p>
+            ) : quoteState === 'failed' ? (
+              <QuoteFailed onRetry={() => setQuoteAttempt((n) => n + 1)} />
+            ) : (
+              <div className={cn('space-y-3', quoteState === 'loading' && shownQuote && 'opacity-60')} aria-busy={quoteState !== 'ready'}>
+                {shownQuote ? (
+                  <div className="space-y-3" aria-live="polite">
+                    <FindingStatus findings={shownQuote.findings} statusRef={statusRef} id={statusId} />
+                    <p className="font-mono text-caption tabular-nums text-content-primary" data-composer-variants="">{quoteCountText(shownQuote)}</p>
+                    <DuplicatesPanel quote={shownQuote} onChange={focusCompared} />
+                    <FindingList findings={listedFindings(shownQuote)} onFix={applyFix} />
+                  </div>
+                ) : (
+                  <QuoteSkeleton />
+                )}
+              </div>
+            )}
+
+            <div className="border-t border-[var(--line)] pt-4">
+              <RunSizeMeter size={size} />
+            </div>
+
+            {free ? null : (
+              <div className="space-y-4 border-t border-[var(--line)] pt-4" data-composer-spend="">
+                {/* The balance sits where it is spent, right above Run (FV-29). */}
+                <AllowanceBar quota={quota} total={shownQuote ? shownQuote.total : null} />
+                <button
+                  ref={runRef}
+                  type="button"
+                  onClick={submit}
+                  disabled={!canSubmit && !sending}
+                  aria-disabled={sending || holding ? true : undefined}
+                  // While the run is sent, the checks' "Ready to run" no longer describes it.
+                  aria-describedby={sending ? undefined : statusId}
+                  className={cn(buttonClass({ size: 'md' }), 'w-full disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-progress aria-disabled:opacity-50')}
+                >
+                  {sending ? 'Starting…' : shownQuote ? `${START} · ${amountText(shownQuote.total, shownQuote.unit)}` : START}
+                  {holding ? <span aria-hidden="true" className="font-mono tabular-nums">&nbsp;· {clockText(waitLeft)}</span> : null}
+                </button>
+              </div>
+            )}
+            <p className="text-caption text-content-muted">Runs on past data. It does not say what will happen next.</p>
+          </Card>
+        </aside>
         </div>
 
-        <Section title="Your thesis">
-          {reuse ? <ReuseCard sentence={sentence} /> : <SentenceBuilder sentence={sentence} onChange={setSentence} />}
-        </Section>
-
-        {sentence.universe === 'picks' ? (
-          <Section title="Your stocks">
-            <StockPicker value={assets} onChange={setAssets} inputRef={stockInputRef} onAddRequest={focusStocks} />
-          </Section>
-        ) : (
-          <p className="text-body-sm text-content-muted">Testing on {optionText(UNIVERSE_OPTIONS, sentence.universe)}.</p>
-        )}
-
-
-        {depth !== 'guided'
-          ? LAYER_ORDER.filter((layer) => !(reuse && (layer === 'data' || layer === 'model'))).map((layer) => {
-              const params = shownParams(layer, depth, draft.values).filter((p) => !SENTENCE_IDS.has(p.id))
-              const showFamilies = layer === 'data' && !reuse
-              if (params.length === 0 && !showFamilies) return null
-              return (
-                <Section key={layer} title={LAYERS[layer].name} aside={LAYERS[layer].tag}>
-                  {showFamilies ? (
-                    <fieldset className="border-b border-[var(--line)] pb-4">
-                      <legend className="text-card-title text-content-primary">Signal families</legend>
-                      <ul className="mt-2 flex flex-wrap gap-2">
-                        {FAMILIES.map((family) => {
-                          const on = families.includes(family)
-                          return (
-                            <li key={family}>
-                              <button
-                                type="button"
-                                aria-pressed={on}
-                                onClick={() => setFamilies((current) => (on ? current.filter((f) => f !== family) : [...current, family]))}
-                                className={cn(
-                                  'min-h-11 cursor-pointer rounded-md border px-3 text-sm text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)]',
-                                  on ? 'border-[var(--accent)] bg-[var(--surface-soft)]' : 'border-[var(--line)] bg-[var(--surface)]'
-                                )}
-                              >
-                                {family}
-                              </button>
-                            </li>
-                          )
-                        })}
-                      </ul>
-                    </fieldset>
-                  ) : null}
-                  {params.map((p) => (
-                    <ParamEditor
-                      key={p.id}
-                      param={p}
-                      values={draft.values[p.id] ?? []}
-                      several={several.has(p.id)}
-                      onChange={(next) => setParam(p.id, next)}
-                      onSeveral={(on) => setSeveralFor(p.id, on)}
-                    />
-                  ))}
-                  {layer === 'model' && offered && settings && hyper ? (
-                    <ModelSettings catalogue={settings} state={hyper} models={draft.values.model ?? []} onChange={setHyper} />
-                  ) : null}
-                </Section>
-              )
-            })
-          : null}
-
-        <ChecksSection
-          rigor={rigor}
-          onRigor={setRigor}
-          policy={shownPolicy}
-          levels={shownLevels}
-          holdout={holdout}
-          onHoldout={setHoldout}
-          quote={shownQuote}
-        />
-      </div>
-
-      <aside
-        ref={asideRef}
-        aria-label={SUMMARY}
-        data-sticky-top={stickyTop}
-        style={{ ['--composer-sticky-top' as never]: `${stickyTop}px` }}
-        className="min-w-0 lg:sticky lg:top-[var(--composer-sticky-top)] lg:self-start"
-      >
-        <Card padding="md" className="space-y-5">
-          <div>
-            <h2 ref={summaryHeadingRef} tabIndex={-1} className="text-card-title text-content-primary">{SUMMARY}</h2>
-            <p className="mt-2 font-[var(--font-display)] text-base leading-snug text-content-primary" aria-live="polite">
-              {describeThesis(sentence)}.
-            </p>
+        <section aria-labelledby={`${bodyId}-title`} className="order-2 min-w-0 rounded-md border border-[var(--line)] bg-[var(--surface)] p-5 sm:p-7 lg:col-start-2 lg:row-start-1" data-composer-step={step}>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="font-mono text-caption text-content-muted">Step {at + 1} of {COMPOSER_STEPS.length}</p>
+              <h2 id={`${bodyId}-title`} ref={stepHeadingRef} tabIndex={-1} className="mt-1 text-section-title text-content-primary focus:outline-none">{STEP_TITLE[step]}</h2>
+            </div>
+            {sectionTag ? <AvailTag tag={sectionTag.tag} reason={sectionTag.reason} /> : null}
           </div>
 
-          {free ? (
-            <ProGate />
-          ) : noStocks ? (
-            <p className="flex items-center gap-2 border-t border-[var(--line)] pt-4 text-sm font-medium text-content-primary" id={statusId} data-composer-status="no-stocks">
-              <FindingMark severity="block" size="sm" />
-              Stocks needed
-              {/* Beside the list on desktop its own prompt has the action; on phones Your run sits far below it. */}
-              <button type="button" onClick={focusStocks} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'ml-auto lg:hidden')}>Add a stock</button>
-            </p>
-          ) : quoteState === 'failed' ? (
-            <QuoteFailed onRetry={() => setQuoteAttempt((n) => n + 1)} />
-          ) : (
-            <div className={cn('space-y-5 border-t border-[var(--line)] pt-4', quoteState === 'loading' && shownQuote && 'opacity-60')} aria-busy={quoteState !== 'ready'}>
-              {shownQuote ? (
-                <>
-                  <WhatRuns quote={shownQuote} reuse={reuse !== null} />
-                  <PriceBars quote={shownQuote} />
-                </>
-              ) : (
-                <QuoteSkeleton />
-              )}
-              {shownQuote ? (
-                <div className="space-y-3 border-t border-[var(--line)] pt-4" aria-live="polite">
-                  <FindingStatus findings={shownQuote.findings} statusRef={statusRef} id={statusId} />
-                  <DuplicatesPanel quote={shownQuote} onChange={focusCompared} />
-                  <FindingList findings={listedFindings(shownQuote)} onFix={applyFix} />
+          <div className="mt-6 space-y-6">
+            {step === 'job' ? (
+              <JobStep jobs={capabilities.jobs} chosen={job} onPick={pickJob} viewer={viewer} />
+            ) : step === 'stocks' ? (
+              <>
+                <UniversePicker universes={capabilities.universes} kind={kind} onKind={pickKind} viewer={viewer} />
+                {universe && isChosenKind(kind) ? (
+                  <ChosenUniverse universe={universe} assets={assets} onChange={setAssets} inputRef={stockInputRef} onAddRequest={focusStocks} />
+                ) : universe ? (
+                  <RuleUniverse
+                    universe={universe}
+                    state={universeState}
+                    reference={ruleRef}
+                    onRef={setRuleRef}
+                    onResolve={() => void resolve(kind, ruleRef)}
+                    onUseList={() => pickKind('list')}
+                    viewer={viewer}
+                  />
+                ) : null}
+                <div className="grid gap-6 border-t border-[var(--line)] pt-4 md:grid-cols-2">
+                  <SettingsList settings={editorSettings(section)} ctx={ctx} />
+                  <RunSizeMeter size={size} />
                 </div>
-              ) : null}
-            </div>
-          )}
+              </>
+            ) : step === 'features' ? (
+              reuse ? (
+                <AsTrained />
+              ) : (
+                <>
+                  <FamiliesPicker capabilities={capabilities} families={families} onChange={setFamilies} viewer={viewer} />
+                  <InlineFindings findings={findings.filter((f) => f.setting === 'families')} viewer={viewer} />
+                  <SettingsList settings={editorSettings(section)} ctx={ctx} />
+                </>
+              )
+            ) : step === 'model' ? (
+              reuse ? (
+                <AsTrained />
+              ) : (
+                <>
+                  <SettingsList settings={editorSettings(section)} ctx={ctx} />
+                  {offered && settings && hyper ? (
+                    <ModelSettings catalogue={settings} state={hyper} models={draft.values.model ?? []} onChange={setHyper} />
+                  ) : null}
+                </>
+              )
+            ) : step === 'review' ? (
+              <>
+                <YourChoices steps={steps} onEdit={(key) => go(key)} />
+                {shownQuote ? (
+                  <div className="grid gap-6 md:grid-cols-2" data-review-quote="">
+                    <WhatRuns quote={shownQuote} reuse={reuse !== null} />
+                    <PriceBars quote={shownQuote} />
+                  </div>
+                ) : null}
+                <ChecksSection
+                  rigor={rigor}
+                  onRigor={setRigor}
+                  policy={shownPolicy}
+                  levels={shownLevels}
+                  holdout={holdout}
+                  onHoldout={setHoldout}
+                  quote={shownQuote}
+                />
+                <InlineFindings findings={findings.filter((f) => f.setting === 'rigor' || f.setting === 'holdout')} viewer={viewer} />
+              </>
+            ) : (
+              <SettingsList settings={editorSettings(section)} ctx={ctx} />
+            )}
+          </div>
 
-          {free ? null : (
-            <div className="space-y-4 border-t border-[var(--line)] pt-4" data-composer-spend="">
-              {/* The balance sits where it is spent, right above Run (FV-29). */}
-              <AllowanceBar quota={quota} total={shownQuote ? shownQuote.total : null} />
-              <button
-                ref={runRef}
-                type="button"
-                onClick={submit}
-                disabled={!canSubmit && !sending}
-                aria-disabled={sending || holding ? true : undefined}
-                // While the run is sent, the checks' "Ready to run" no longer describes it.
-                aria-describedby={sending ? undefined : statusId}
-                className={cn(buttonClass({ size: 'md' }), 'w-full disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-progress aria-disabled:opacity-50')}
-              >
-                {sending ? 'Starting…' : shownQuote ? `${START} · ${amountText(shownQuote.total, shownQuote.unit)}` : START}
-                {holding ? <span aria-hidden="true" className="font-mono tabular-nums">&nbsp;· {clockText(waitLeft)}</span> : null}
-              </button>
-            </div>
-          )}
-          <p className="text-caption text-content-muted">Runs on past data. It does not say what will happen next.</p>
-        </Card>
-      </aside>
+          <nav aria-label="Step" className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-5">
+            {prev ? (
+              <button type="button" onClick={() => go(prev)} className={buttonClass({ variant: 'secondary', size: 'md' })}>Back</button>
+            ) : <span />}
+            {next ? (
+              <span className="flex flex-wrap items-center gap-3">
+                {next !== 'review' ? (
+                  <button type="button" onClick={() => go('review')} className={buttonClass({ variant: 'ghost', size: 'md' })}>Skip to review</button>
+                ) : null}
+                <button type="button" onClick={() => go(next)} className={buttonClass({ size: 'md' })}>Next: {sectionOf(capabilities, next)?.label ?? STEP_LABEL[next]}</button>
+              </span>
+            ) : null}
+          </nav>
+        </section>
+
+      </div>
 
       <RefusalDialog
         refusal={refusal}
@@ -477,33 +623,36 @@ export default function Composer({ initial, depth, isAdmin, plan, quota, setting
   )
 }
 
-function withHyper(block: ReturnType<typeof hyperBlock>): Pick<Draft, 'hyper'> {
-  return block ? { hyper: block } : {}
+function labelOf(options: readonly { id: string | number; label: string | null }[] | null | undefined, id: string): string {
+  return options?.find((o) => String(o.id) === id)?.label ?? id
 }
 
-/** A reused trained model: the thesis as it was, and which parts can still change. */
-function ReuseCard({ sentence }: { sentence: ThesisSentence }) {
-  const parts: readonly (readonly [Layer, boolean])[] = [['data', true], ['model', true], ['signal', false], ['backtest', false]]
+/** A reused trained model: its features and model stay as trained. */
+function AsTrained() {
+  return <p className="text-body-sm text-content-muted" data-as-trained="">As trained in the earlier {RUN.one}. Rules and trading can still change.</p>
+}
+
+/** Review: each step's choice, with the way back to it. */
+function YourChoices({ steps, onEdit }: { steps: readonly { key: ComposerStep; label: string; value: string | null }[]; onEdit: (key: ComposerStep) => void }) {
   return (
-    <div className="space-y-4">
-      <p className="font-[var(--font-display)] text-[1.35rem] leading-snug text-content-primary">{describeThesis(sentence)}.</p>
-      <ul className="grid gap-2 sm:grid-cols-4" aria-label={`What this ${RUN.one} can change`}>
-        {parts.map(([layer, fixed]) => (
-          <li
-            key={layer}
-            data-fixed={fixed ? '' : undefined}
-            className={cn(
-              'flex flex-col gap-0.5 rounded-md border px-3 py-2 text-sm text-content-primary',
-              fixed ? 'border-dashed border-[var(--line-strong)] bg-[var(--surface-soft)]' : 'border-[var(--line)]'
-            )}
-          >
-            <span>{LAYERS[layer].name}</span>
-            <span className="text-caption text-content-muted">{fixed ? 'As trained' : 'Can change'}</span>
+    <div>
+      <h3 className="text-label-sm font-medium text-content-primary">Your choices</h3>
+      <ol className="mt-2 divide-y divide-[var(--line)] border-y border-[var(--line)]" aria-label="Your choices">
+        {steps.filter((s) => s.key !== 'review').map((s, i) => (
+          <li key={s.key} className="grid grid-cols-[1.5rem_6rem_minmax(0,1fr)_auto] items-center gap-3 py-2 text-sm">
+            <span className="font-mono text-caption text-content-muted">{i + 1}</span>
+            <span className="text-content-primary">{s.label}</span>
+            <span className="min-w-0 truncate text-content-muted">{s.value ?? 'Not chosen'}</span>
+            <button type="button" onClick={() => onEdit(s.key)} className="min-h-6 text-sm text-content-primary underline decoration-[var(--line-strong)] underline-offset-4" aria-label={`Edit ${s.label}`}>Edit</button>
           </li>
         ))}
-      </ul>
+      </ol>
     </div>
   )
+}
+
+function withHyper(block: ReturnType<typeof hyperBlock>): Pick<Draft, 'hyper'> {
+  return block ? { hyper: block } : {}
 }
 
 /** On Free: the run block a Pro reader sees, made up and blurred, under the prompt that opens it. */
@@ -643,4 +792,28 @@ function RefusalDialog({
       />
     </Dialog>
   )
+}
+
+/** "3 variants", or distinct work by stage when the quote serves it. */
+function quoteCountText(quote: Quote): string {
+  const distinct = readStageCounts(quote.stageCounts)
+  return distinct ? stageCountsText(distinct) : variantsText(quote.variants)
+}
+
+/**
+ * Focus a control now, or as soon as it turns on: the stock search is off while the ticker
+ * index loads, and the Stocks step draws it fresh. Gives up after a few seconds.
+ */
+function focusWhenEnabled(input: HTMLInputElement) {
+  if (!input.disabled) {
+    input.focus({ preventScroll: true })
+    return
+  }
+  const observer = new MutationObserver(() => {
+    if (input.disabled) return
+    observer.disconnect()
+    input.focus({ preventScroll: true })
+  })
+  observer.observe(input, { attributes: true, attributeFilter: ['disabled'] })
+  window.setTimeout(() => observer.disconnect(), 5000)
 }

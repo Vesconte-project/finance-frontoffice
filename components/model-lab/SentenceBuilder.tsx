@@ -21,6 +21,8 @@ import {
   type ThesisSentence,
 } from '@/lib/model-lab/thesis-sentence'
 import type { TrackSpec } from '@/lib/model-lab/value-track'
+import type { Availability } from '@/lib/model-lab/availability'
+import AvailTag from '@/components/model-lab/frame/AvailTag'
 
 type ListSlot = 'who' | 'universe' | 'does' | 'benchmark' | 'condition'
 type TrackSlot = 'horizons' | 'gains' | 'losses'
@@ -93,13 +95,20 @@ function valuesText(values: readonly number[], sign: '+' | '−'): string {
   return values.map((v) => percentText(v, sign)).join(', ')
 }
 
+/** A list blank's option as the capabilities serve it: hidden when not served, or its tag (not selectable unless available). */
+export type SentenceOptionTag = (slot: 'who' | 'does' | 'benchmark' | 'condition', key: string) => Availability | 'hidden' | null
+
 type SentenceBuilderProps = {
   sentence: ThesisSentence
   onChange: (next: ThesisSentence) => void
+  /** The stocks blank read from the Stocks step: its words, and what opening it does (the step). Without it the blank is today's short list. */
+  universe?: Readonly<{ text: string; onOpen: () => void }>
+  /** The served availability of each option of a list blank. */
+  optionTag?: SentenceOptionTag
 }
 
 /** The thesis as one sentence: every underlined phrase opens a short list or a value line. */
-export default function SentenceBuilder({ sentence, onChange }: SentenceBuilderProps) {
+export default function SentenceBuilder({ sentence, onChange, universe, optionTag }: SentenceBuilderProps) {
   const setSentence = (update: (current: ThesisSentence) => ThesisSentence) => onChange(update(sentence))
   const [open, setOpen] = useState<Slot | null>(null)
   const [several, setSeveral] = useState<Readonly<Record<TrackSlot, boolean>>>({
@@ -137,15 +146,21 @@ export default function SentenceBuilder({ sentence, onChange }: SentenceBuilderP
   return (
     <div className="space-y-4">
         <div>
-          <p className="font-[var(--font-display)] text-[1.35rem] leading-[2.1] text-content-primary sm:text-[1.6rem]">
+          <p className="sentence font-[var(--font-display)] text-[1.35rem] leading-[2.1] text-content-primary sm:text-[1.6rem]">
             I think{' '}
             <Token slot="who" open={open} panelId={panelId} onToggle={toggle}>
               {optionText(WHO_OPTIONS, sentence.who)}
             </Token>{' '}
             among{' '}
-            <Token slot="universe" open={open} panelId={panelId} onToggle={toggle}>
-              {optionText(UNIVERSE_OPTIONS, sentence.universe)}
-            </Token>{' '}
+            {universe ? (
+              <Token slot="universe" open={null} panelId={panelId} onToggle={() => { setOpen(null); universe.onOpen() }}>
+                {universe.text}
+              </Token>
+            ) : (
+              <Token slot="universe" open={open} panelId={panelId} onToggle={toggle}>
+                {optionText(UNIVERSE_OPTIONS, sentence.universe)}
+              </Token>
+            )}{' '}
             will{' '}
             {barrier ? (
               <>
@@ -197,21 +212,28 @@ export default function SentenceBuilder({ sentence, onChange }: SentenceBuilderP
             <ul className="mt-3 grid gap-2 sm:grid-cols-2">
               {LIST_OPTIONS[listOpen].map((option) => {
                 const selected = sentence[listOpen] === option.key
+                const tag = listOpen === 'universe' ? null : optionTag?.(listOpen, option.key) ?? null
+                if (tag === 'hidden' && !selected) return null
+                const shownTag = tag === 'hidden' ? null : tag
+                const off = shownTag !== null && !shownTag.selectable
                 return (
                   <li key={option.key}>
                     <button
                       type="button"
                       aria-pressed={selected}
-                      onClick={() => choose(listOpen, option.key)}
+                      disabled={off && !selected}
+                      onClick={() => { if (!off) choose(listOpen, option.key) }}
                       className={cn(
                         'flex min-h-11 w-full cursor-pointer flex-col items-start rounded-md border px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-[var(--accent)]',
                         selected
                           ? 'border-[var(--accent)] bg-[var(--surface-soft)]'
-                          : 'border-[var(--line)] bg-[var(--surface)] hover:border-[var(--line-strong)]'
+                          : 'border-[var(--line)] bg-[var(--surface)] hover:border-[var(--line-strong)]',
+                        off && 'cursor-not-allowed border-dashed hover:border-[var(--line)]'
                       )}
                     >
                       <span className="text-sm font-medium text-content-primary">{option.text}</span>
                       <span className="text-caption text-content-muted">{option.hint}</span>
+                      {off && shownTag ? <AvailTag tag={shownTag.tag} reason={shownTag.reason} className="mt-1" /> : null}
                     </button>
                   </li>
                 )

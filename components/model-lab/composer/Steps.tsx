@@ -1,0 +1,493 @@
+'use client'
+
+import { useId, useState } from 'react'
+import Link from 'next/link'
+import { buttonClass } from '@/components/ui/Button'
+import StatePrompt from '@/components/ui/StatePrompt'
+import ParamEditor from '@/components/model-lab/ParamEditor'
+import StockPicker from '@/components/model-lab/StockPicker'
+import AvailTag from '@/components/model-lab/frame/AvailTag'
+import FamilyMark from '@/components/model-lab/frame/FamilyMark'
+import { FindingMark } from '@/components/model-lab/composer/TestQuote'
+import { capabilityTag, type Capabilities, type CapabilityAvailability, type CapabilityJob, type CapabilitySetting, type CapabilityUniverse } from '@/lib/model-lab/capabilities'
+import type { Availability } from '@/lib/model-lab/availability'
+import type { ParamValue, Plan } from '@/lib/model-lab/contract'
+import {
+  UNIVERSE_WORDS,
+  bindingOf,
+  doesOfJob,
+  familySelectable,
+  isChosenKind,
+  splitSettings,
+  jobSelectable,
+  optionAvailability,
+  paramFromSetting,
+  settingApplies,
+  splitJobs,
+  universeSelectable,
+  unsendableAvailability,
+  type InlineFinding,
+  type RunSize,
+  type SentenceField,
+} from '@/lib/model-lab/composer-steps'
+import type { ConstraintChoices } from '@/lib/model-lab/capabilities'
+import type { UniverseKind } from '@/lib/model-lab/read-models'
+import { MEMBERS_TODAY, droppedReasonText, type UniverseResolution } from '@/lib/model-lab/universes'
+import type { ThesisSentence } from '@/lib/model-lab/thesis-sentence'
+import { formatDay } from '@/lib/format-date'
+import { labHref } from '@/lib/model-lab/ia'
+import { cn } from '@/lib/utils'
+
+/*
+ * The step bodies of the composer (FO-3). Each draws its controls from the capabilities
+ * payload; the composer (`Composer.tsx`) owns the draft and passes the setters.
+ */
+
+type Viewer = Readonly<{ plan: Plan }>
+
+const tagOf = (availability: CapabilityAvailability, viewer: Viewer): Availability => capabilityTag(availability, viewer)
+
+/** A tile or card of one choice: its words, its tag, and its line of reason when it cannot be picked. */
+function ChoiceTile({
+  title,
+  sub,
+  tag,
+  chosen,
+  onPick,
+  extra,
+  data,
+}: {
+  title: string
+  sub?: string | null
+  tag: Availability
+  chosen: boolean
+  onPick: () => void
+  extra?: React.ReactNode
+  data?: Record<string, string>
+}) {
+  const off = !tag.selectable
+  return (
+    <li className="min-w-0">
+      <button
+        type="button"
+        aria-pressed={chosen}
+        disabled={off}
+        onClick={onPick}
+        {...data}
+        className={cn(
+          'flex h-full w-full flex-col items-start gap-1 rounded-md border px-3 py-3 text-left sm:min-h-24 sm:px-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]',
+          chosen ? 'border-[var(--accent)] bg-[var(--surface-soft)]' : 'border-[var(--line)] bg-[var(--surface)]',
+          off ? 'cursor-not-allowed border-dashed' : 'cursor-pointer hover:border-[var(--line-strong)]'
+        )}
+      >
+        <span className="flex w-full items-center gap-2">
+          {off ? null : (
+            <span aria-hidden="true" className={cn('inline-block h-3 w-3 shrink-0 rounded-full border', chosen ? 'border-[var(--accent)] bg-[var(--accent)]' : 'border-[var(--line-strong)]')} />
+          )}
+          <span className="text-sm font-medium text-content-primary">{title}</span>
+        </span>
+        {sub ? <span className="text-caption text-content-muted">{sub}</span> : null}
+        {extra}
+        <span className="mt-auto flex flex-wrap items-center gap-2 pt-2">
+          <AvailTag tag={tag.tag} reason={off ? null : tag.reason} />
+        </span>
+        {off && tag.reason ? <span className="text-caption text-content-muted">{tag.reason}</span> : null}
+      </button>
+    </li>
+  )
+}
+
+/* ---------- step 1: the job ---------- */
+
+export function JobStep({ jobs, chosen, onPick, viewer }: { jobs: readonly CapabilityJob[]; chosen: CapabilityJob | null; onPick: (job: CapabilityJob) => void; viewer: Viewer }) {
+  const { cards, open } = splitJobs(jobs)
+  return (
+    <div className="space-y-6">
+      <ul className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4" aria-label="Jobs">
+        {cards.map((job) => {
+          const tag = tagOf(job.availability, viewer)
+          const selectable = jobSelectable(job)
+          return (
+            <ChoiceTile
+              key={job.id}
+              title={job.name}
+              sub={job.question}
+              tag={selectable ? tag : { ...tag, selectable: false }}
+              chosen={chosen?.id === job.id}
+              onPick={() => onPick(job)}
+              data={{ 'data-job': job.id }}
+            />
+          )
+        })}
+      </ul>
+      {open.length > 0 ? (
+        <div>
+          <h3 className="text-label-sm font-medium text-content-primary">Open questions</h3>
+          <ul className="mt-2 divide-y divide-[var(--line)] border-y border-[var(--line)]">
+            {open.map((job) => {
+              const tag = tagOf(job.availability, viewer)
+              return (
+                <li key={job.id} className="grid gap-1 py-3 sm:grid-cols-[10rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4" data-job={job.id}>
+                  <span className="text-sm text-content-primary">{job.name}</span>
+                  <span className="text-caption text-content-muted">{job.question}</span>
+                  <AvailTag tag={tag.tag} reason={tag.reason} />
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+/* ---------- inline constraints ---------- */
+
+export function InlineFindings({ findings, viewer }: { findings: readonly InlineFinding[]; viewer: Viewer }) {
+  if (findings.length === 0) return null
+  return (
+    <ul className="mt-2 space-y-1.5" data-inline-findings="">
+      {findings.map((f) => (
+        <li key={`${f.setting}:${f.reasonCode}:${f.message}`} className="flex flex-wrap items-center gap-2 text-caption text-content-primary" data-inline-finding={f.effect}>
+          <FindingMark severity={f.effect === 'block' ? 'block' : 'warn'} size="sm" />
+          <span className="min-w-0">{f.message}</span>
+          {f.availability ? <AvailTag tag={tagOf(f.availability, viewer).tag} reason={f.availability.reason} /> : null}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/* ---------- generic settings (Target, Features, Model, Rules, Stocks' history) ---------- */
+
+export type SettingsContext = Readonly<{
+  viewer: Viewer
+  sentence: ThesisSentence
+  values: Readonly<Record<string, readonly ParamValue[]>>
+  choices: ConstraintChoices
+  findings: readonly InlineFinding[]
+  several: ReadonlySet<string>
+  onSentence: (field: SentenceField, next: readonly ParamValue[]) => void
+  onValues: (param: string, next: ParamValue[]) => void
+  onSeveral: (id: string, on: boolean) => void
+}>
+
+function valuesFor(setting: CapabilitySetting, ctx: SettingsContext): readonly ParamValue[] {
+  const binding = bindingOf(setting)
+  if (binding.kind === 'sentence') {
+    const v = ctx.sentence[binding.field]
+    return Array.isArray(v) ? (v as readonly ParamValue[]) : [v as ParamValue]
+  }
+  if (binding.kind === 'values') return ctx.values[binding.param] ?? []
+  return []
+}
+
+function SettingRow({ setting, ctx }: { setting: CapabilitySetting; ctx: SettingsContext }) {
+  const param = paramFromSetting(setting)
+  const findings = ctx.findings.filter((f) => f.setting === setting.id)
+  if (!param) {
+    const availability = unsendableAvailability(setting)
+    const tag = tagOf(availability, ctx.viewer)
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] py-4 first:border-t-0" data-param={setting.id} data-unsendable="">
+        <h3 className="text-card-title text-content-primary">{setting.label ?? setting.id}</h3>
+        <AvailTag tag={tag.tag} reason={tag.reason} />
+        {tag.reason ? <p className="w-full text-caption text-content-muted">{tag.reason}</p> : null}
+      </div>
+    )
+  }
+  const binding = bindingOf(setting)
+  return (
+    <ParamEditor
+      param={param}
+      values={valuesFor(setting, ctx)}
+      several={ctx.several.has(param.id)}
+      onChange={(next) => {
+        if (binding.kind === 'sentence') ctx.onSentence(binding.field, next)
+        else if (binding.kind === 'values') ctx.onValues(binding.param, next)
+      }}
+      onSeveral={(on) => ctx.onSeveral(param.id, on)}
+      optionTag={setting.options ? (key) => tagOf(optionAvailability(setting, key), ctx.viewer) : undefined}
+    >
+      <InlineFindings findings={findings} viewer={ctx.viewer} />
+    </ParamEditor>
+  )
+}
+
+/** The settings of one step: the common ones, then "Every setting" for the rest. Settings that do not apply now are left out. */
+export function SettingsList({ settings, ctx }: { settings: readonly CapabilitySetting[]; ctx: SettingsContext }) {
+  const shown = settings.filter((s) => settingApplies(s, ctx.choices))
+  const { open: basic, more: expert } = splitSettings(shown)
+  if (shown.length === 0) return null
+  return (
+    <div className="space-y-4">
+      {basic.length > 0 ? (
+        <div className="grid gap-x-8 md:grid-cols-2 [&>*]:border-t [&>*]:border-[var(--line)] [&>*:first-child]:border-t-0 md:[&>*:nth-child(2)]:border-t-0">
+          {basic.map((s) => <SettingRow key={s.id} setting={s} ctx={ctx} />)}
+        </div>
+      ) : null}
+      {expert.length > 0 ? (
+        <details className="rounded-md border border-[var(--line)]" data-every-setting="">
+          <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-4 text-sm font-medium text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)]">
+            Every setting <span className="font-mono text-caption text-content-muted">{expert.length}</span>
+          </summary>
+          <div className="grid gap-x-8 px-4 pb-2 md:grid-cols-2">
+            {expert.map((s) => <SettingRow key={s.id} setting={s} ctx={ctx} />)}
+          </div>
+        </details>
+      ) : null}
+    </div>
+  )
+}
+
+/* ---------- step 4: the feature families ---------- */
+
+export function FamiliesPicker({ capabilities, families, onChange, viewer }: { capabilities: Capabilities; families: readonly string[]; onChange: (next: string[]) => void; viewer: Viewer }) {
+  const served = capabilities.features.families
+  const chosen = served.filter((f) => families.includes(f.id))
+  const columns = [...capabilities.features.baseColumns, ...chosen.flatMap((f) => f.columns)]
+  const pick = tagOf(capabilities.features.chooseColumns, viewer)
+  return (
+    <div className="space-y-4" data-families="">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-card-title text-content-primary">Signal families</h3>
+        <Link href={labHref.features()} className="text-sm text-content-primary underline decoration-[var(--line-strong)] underline-offset-4">Open Feature Lab</Link>
+      </div>
+      <ul className="flex flex-wrap gap-2" aria-label="Signal families">
+        {served.map((family) => {
+          const tag = tagOf(family.availability, viewer)
+          const selectable = familySelectable(family.id, family.availability)
+          const on = families.includes(family.id)
+          return (
+            <li key={family.id}>
+              <button
+                type="button"
+                aria-pressed={on}
+                disabled={!selectable}
+                data-family={family.id}
+                onClick={() => onChange(on ? families.filter((f) => f !== family.id) : [...families, family.id])}
+                className={cn(
+                  'flex min-h-11 items-center gap-2 rounded-md border px-3 text-sm text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)]',
+                  on ? 'border-[var(--accent)] bg-[var(--surface-soft)]' : 'border-[var(--line)] bg-[var(--surface)]',
+                  selectable ? 'cursor-pointer' : 'cursor-not-allowed border-dashed text-content-muted'
+                )}
+              >
+                {/* Colour is a mark (FV-35): the hue only on the family's ring, and only where it can run. */}
+                {selectable ? (
+                  <FamilyMark family={family.id} />
+                ) : (
+                  <span className="inline-flex items-center gap-2">
+                    <span aria-hidden="true" className="inline-block h-3 w-3 shrink-0 rounded-full border-2 border-[var(--text-small)]" />
+                    {family.id}
+                  </span>
+                )}
+                {selectable ? <span className="font-mono text-caption text-content-muted">{family.columns.length}</span> : <AvailTag tag={tag.tag} reason={tag.reason} />}
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      <div className="flex flex-wrap items-center gap-2 text-caption text-content-muted">
+        <span>
+          {columns.length} measures in this {RUN_WORD}
+        </span>
+        <span aria-hidden="true">·</span>
+        <span>Single measures</span>
+        <AvailTag tag={pick.tag} reason={pick.reason} />
+      </div>
+      {columns.length > 0 ? (
+        <details className="rounded-md border border-[var(--line)]">
+          <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)]">Measures</summary>
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 px-4 pb-3 font-mono text-caption text-content-primary" aria-label="Measures">
+            {columns.map((c) => <li key={c}>{c}</li>)}
+          </ul>
+        </details>
+      ) : null}
+    </div>
+  )
+}
+
+const RUN_WORD = 'run'
+
+/* ---------- step 2: the stocks ---------- */
+
+export type UniverseState =
+  | Readonly<{ phase: 'idle' }>
+  | Readonly<{ phase: 'loading' }>
+  | Readonly<{ phase: 'failed' }>
+  | Readonly<{ phase: 'answered'; resolution: UniverseResolution }>
+
+export function UniversePicker({
+  universes,
+  kind,
+  onKind,
+  viewer,
+}: {
+  universes: readonly CapabilityUniverse[]
+  kind: UniverseKind
+  onKind: (kind: UniverseKind) => void
+  viewer: Viewer
+}) {
+  return (
+    <ul className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4" aria-label="Universe">
+      {universes.map((u) => {
+        const tag = tagOf(u.availability, viewer)
+        return (
+          <ChoiceTile
+            key={u.kind}
+            title={UNIVERSE_WORDS[u.kind]}
+            sub={u.membership === 'current' ? MEMBERS_TODAY : `Up to ${u.maxAssets} ${u.maxAssets === 1 ? 'ticker' : 'tickers'}`}
+            tag={universeSelectable(u) ? tag : { ...tag, selectable: false }}
+            chosen={kind === u.kind}
+            onPick={() => onKind(u.kind)}
+            data={{ 'data-universe': u.kind }}
+          />
+        )
+      })}
+    </ul>
+  )
+}
+
+/** A rule universe: its reference (a sector, a country), the resolver's answer, and its named limit. */
+export function RuleUniverse({
+  universe,
+  state,
+  reference,
+  onRef,
+  onResolve,
+  onUseList,
+  viewer,
+}: {
+  universe: CapabilityUniverse
+  state: UniverseState
+  reference: string
+  onRef: (next: string) => void
+  onResolve: () => void
+  onUseList: () => void
+  viewer: Viewer
+}) {
+  const inputId = useId()
+  const needsRef = universe.kind === 'sector' || universe.kind === 'country'
+  return (
+    <div className="space-y-3" data-rule-universe={universe.kind}>
+      {needsRef ? (
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (reference.trim()) onResolve()
+          }}
+        >
+          <div className="min-w-0 flex-1">
+            <label htmlFor={inputId} className="block text-label-sm text-content-primary">{universe.kind === 'sector' ? 'Sector' : 'Country'}</label>
+            <input
+              id={inputId}
+              value={reference}
+              onChange={(event) => onRef(event.target.value)}
+              placeholder={universe.kind === 'sector' ? 'Technology' : 'US'}
+              autoComplete="off"
+              className="mt-1 h-11 w-full rounded-md border border-[var(--line)] bg-[var(--surface)] px-3 text-body-sm text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+            />
+          </div>
+          <button type="submit" disabled={!reference.trim() || state.phase === 'loading'} className={cn(buttonClass({ variant: 'secondary', size: 'md' }), 'disabled:opacity-50')}>Build list</button>
+        </form>
+      ) : null}
+      {universe.limit ? (
+        <p className="text-caption text-content-muted" data-universe-limit="">{universe.limit.text}</p>
+      ) : null}
+      <RuleAnswer state={state} onResolve={onResolve} onUseList={onUseList} viewer={viewer} />
+    </div>
+  )
+}
+
+function RuleAnswer({ state, onResolve, onUseList, viewer }: { state: UniverseState; onResolve: () => void; onUseList: () => void; viewer: Viewer }) {
+  const [all, setAll] = useState(false)
+  if (state.phase === 'idle') return null
+  if (state.phase === 'loading') return <p className="text-caption text-content-muted" role="status" aria-busy="true">Building the list…</p>
+  if (state.phase === 'failed') {
+    return <StatePrompt id="lab.composer.universe.failed" actions={(copy) => <button type="button" onClick={onResolve} className={buttonClass({ size: 'sm' })}>{copy.primary}</button>} />
+  }
+  const r = state.resolution
+  if (r.outcome === 'not_open') {
+    return <StatePrompt id="lab.composer.universe.not-open" actions={(copy) => <button type="button" onClick={onUseList} className={buttonClass({ size: 'sm' })}>{copy.primary}</button>} />
+  }
+  if (r.outcome === 'unavailable') {
+    // The resolver's own answer for this platform (BE-5: missing or empty data reads `needs_data`),
+    // whatever the payload's tag for the kind said.
+    const tag = tagOf(r.availability, viewer)
+    return (
+      <div className="flex flex-wrap items-center gap-2 text-caption text-content-muted" data-universe-answer="unavailable" data-universe-state={r.availability.state}>
+        <AvailTag tag={tag.tag} reason={null} />
+        <span className="min-w-0 flex-1">{tag.reason}</span>
+        <button type="button" onClick={onUseList} className={buttonClass({ variant: 'secondary', size: 'sm' })}>Use My list</button>
+      </div>
+    )
+  }
+  const shown = all ? r.tickers : r.tickers.slice(0, 12)
+  return (
+    <div className="space-y-2" data-universe-answer="resolved">
+      <p className="font-mono text-label-sm tabular-nums text-content-primary">
+        {r.count} {r.count === 1 ? 'stock' : 'stocks'}
+        {formatDay(r.asOf) ? <span className="text-content-muted"> · as of {formatDay(r.asOf)}</span> : null}
+      </p>
+      {r.membership === 'current' && r.limit ? <p className="text-caption text-content-primary" data-universe-limit="">{MEMBERS_TODAY}</p> : null}
+      <ul className="flex flex-wrap gap-1.5" aria-label="Stocks in this list">
+        {shown.map((t) => (
+          <li key={t} className="rounded-sm border border-[var(--line)] px-2 py-0.5 font-mono text-caption text-content-primary">{t}</li>
+        ))}
+        {!all && r.tickers.length > shown.length ? (
+          <li>
+            <button type="button" onClick={() => setAll(true)} className="min-h-6 rounded-sm px-2 text-caption text-content-primary underline underline-offset-4">+{r.tickers.length - shown.length} more</button>
+          </li>
+        ) : null}
+      </ul>
+      {r.dropped.length > 0 ? (
+        <p className="text-caption text-content-muted">
+          {r.dropped.length} left out · {[...new Set(r.dropped.map((d) => droppedReasonText(d.reason)))].join(' · ')}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+export function ChosenUniverse({ universe, assets, onChange, inputRef, onAddRequest }: { universe: CapabilityUniverse; assets: readonly string[]; onChange: (next: string[]) => void; inputRef: React.Ref<HTMLInputElement>; onAddRequest: () => void }) {
+  return <StockPicker value={assets} onChange={onChange} inputRef={inputRef} onAddRequest={onAddRequest} max={universe.maxAssets} />
+}
+
+/* ---------- the run-size meter ---------- */
+
+/** "Run size · 80 of 662 stock-years": stocks times years against the served ceiling, an estimate until the quote measures it. */
+export function RunSizeMeter({ size }: { size: RunSize }) {
+  const over = size.over
+  return (
+    <div data-run-size="" data-over={over ? '' : undefined}>
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="text-label-sm font-medium text-content-primary">Run size</h3>
+        <span className="font-mono text-caption tabular-nums text-content-muted">stock-years</span>
+      </div>
+      <span
+        role="img"
+        aria-label={`${size.used} of ${size.limit} stock-years${size.estimate ? ', estimated' : ''}${over ? ', too large' : ''}`}
+        className="relative mt-2 block h-2 w-full overflow-hidden rounded-full border border-[var(--line)] bg-[var(--surface-soft)]"
+      >
+        <i className={cn('absolute inset-y-0 left-0 block', over ? 'bg-[var(--text-small)]' : 'bg-[var(--text)]')} style={{ width: `${size.share * 100}%` }} />
+      </span>
+      <p className="mt-1 flex flex-wrap justify-between gap-x-3 font-mono text-caption tabular-nums text-content-muted">
+        <span>
+          {size.stocks} × {size.years} {size.years === 1 ? 'yr' : 'yrs'} = <b className="font-medium text-content-primary">{size.used}</b>
+        </span>
+        <span>
+          {size.estimate ? 'about ' : ''}
+          {size.limit} a run
+        </span>
+      </p>
+      {over ? <p className="mt-1 text-caption text-content-primary" data-run-size-over="">Too large. Fewer stocks or fewer years.</p> : null}
+    </div>
+  )
+}
+
+export function universeOf(capabilities: Capabilities, kind: UniverseKind): CapabilityUniverse | null {
+  return capabilities.universes.find((u) => u.kind === kind) ?? null
+}
+
+export { doesOfJob, isChosenKind }
