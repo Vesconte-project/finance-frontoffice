@@ -32,6 +32,8 @@ import { distinctText } from '@/lib/model-lab/set-honesty'
 import { formatDayRange, formatFullDay } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { cn } from '@/lib/utils'
+import { LOCKED_STRUCTURE } from '@/lib/model-lab/frame'
+import { LockedBody } from '../frame/BlockFrame'
 import { TableBase, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, TableShell } from '@/components/ui/DataTable'
 import { genericTable, isKnownBlock, keyLabel, type Cell } from '@/lib/model-lab/result-blocks'
 import type { ResultBlock } from '@/lib/model-lab/contract'
@@ -838,11 +840,22 @@ function CellValue({ value, subject }: { value: Cell; subject: string }) {
 export function GenericBlock({ block, n }: { block: ResultBlock; n: number }) {
   const id = `block-${block.id.replaceAll('.', '-')}`
   const title = keyLabel(block.id)
+  if (block.state === 'locked') {
+    // At its full size, the structure without values (FV-37); the block's data is not sent.
+    return (
+      <Block id={id} n={n} title={title}>
+        <div className="space-y-2" data-generic-block={block.id} data-block-state="locked">
+          <Tag>Locked · plan</Tag>
+          <LockedBody structure={LOCKED_STRUCTURE[block.id] ?? null} reason={block.reason ? reasonText(block.reason) : null} />
+        </div>
+      </Block>
+    )
+  }
   if (block.state !== 'ok') {
     return (
       <Block id={id} n={n} title={title}>
         <p className="flex flex-wrap items-center gap-2 text-caption text-content-muted" data-generic-block={block.id} data-block-state={block.state}>
-          {block.state === 'locked' ? <Tag>Locked · plan</Tag> : block.state === 'not_applicable' ? 'Does not apply' : <MissingValue variant="label" reason={reasonWord(block.reason ?? undefined)} detail={reasonText(block.reason ?? undefined)} subject={title} />}
+          {block.state === 'not_applicable' ? 'Does not apply' : <MissingValue variant="label" reason={reasonWord(block.reason ?? undefined)} detail={reasonText(block.reason ?? undefined)} subject={title} />}
         </p>
       </Block>
     )

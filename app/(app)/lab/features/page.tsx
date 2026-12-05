@@ -37,7 +37,7 @@ export default async function FeaturesPage({ searchParams }: { searchParams: Pro
   const caps = await load(() => source.capabilities())
   if (!caps.ok) {
     return (
-      <PageFrame title={LAB_NAV.features}>
+      <PageFrame title={LAB_NAV.features} path={{ steps: [{ label: LAB_NAV.features }] }}>
         <CapabilitiesFailure error={caps.error} />
       </PageFrame>
     )
@@ -54,6 +54,7 @@ export default async function FeaturesPage({ searchParams }: { searchParams: Pro
   return (
     <PageFrame
       title={LAB_NAV.features}
+      path={{ steps: [{ label: LAB_NAV.features }] }}
       actions={<span className="font-mono text-sm tabular-nums text-content-secondary" data-in-runs={view.inRuns}>{view.inRuns} in runs today</span>}
       tabs={<FeatureLabTabs active="catalogue" />}
     >

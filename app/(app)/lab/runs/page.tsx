@@ -51,6 +51,7 @@ export default async function RunsPage({ searchParams }: { searchParams: Promise
   return (
     <PageFrame
       title={LAB_NAV.runs}
+      path={{ steps: [{ label: LAB_NAV.runs }] }}
       actions={
         <Link href={labHref.newThesis()} className={buttonClass({ size: 'sm' })}>
           New thesis

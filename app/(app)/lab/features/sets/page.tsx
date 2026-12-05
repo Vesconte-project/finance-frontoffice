@@ -24,7 +24,7 @@ export default async function FeatureSetsPage() {
   const caps = await load(() => source.capabilities())
   if (!caps.ok) {
     return (
-      <PageFrame title={LAB_NAV.features} tabs={<FeatureLabTabs active="sets" />}>
+      <PageFrame title={LAB_NAV.features} path={{ steps: [{ label: LAB_NAV.features }] }} tabs={<FeatureLabTabs active="sets" />}>
         <CapabilitiesFailure error={caps.error} />
       </PageFrame>
     )
@@ -35,7 +35,7 @@ export default async function FeatureSetsPage() {
   const own = view.chooseColumns.state === 'available' ? { tag: 'Not yet' as const, reason: OWN_SETS_REASON } : null
 
   return (
-    <PageFrame title={LAB_NAV.features} tabs={<FeatureLabTabs active="sets" />}>
+    <PageFrame title={LAB_NAV.features} path={{ steps: [{ label: LAB_NAV.features }] }} tabs={<FeatureLabTabs active="sets" />}>
       <div className="space-y-5">
         {sets.length === 0 ? (
           <StatePrompt id="lab.features.sets.unpublished" actions={(c) => <Link href={labHref.features()} className={buttonClass({ size: 'sm' })}>{c.primary}</Link>} />

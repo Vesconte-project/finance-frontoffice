@@ -1,5 +1,5 @@
 /**
- * finance-backend `docs/model-lab-capabilities.v1.json` at commit 159301e (branch wt/be-5, BE-5),
+ * finance-backend `docs/model-lab-capabilities.v1.json` at commit de9d824 (main, ENG-352),
  * copied as served: the served payload for a viewer on the `internal` plan.
  * The backend file is the source of truth; this copy is never sent. Re-copy it whenever the export changes:
  *   git -C <finance-backend> show <commit>:docs/model-lab-capabilities.v1.json, pasted after `= ` below.
@@ -673,7 +673,7 @@ export const CAPABILITIES_V1: unknown = {
         "variants[].checks"
       ],
       "id": "honesty.checks",
-      "plan": "internal",
+      "plan": "pro",
       "surface": "results"
     },
     {
@@ -686,7 +686,7 @@ export const CAPABILITIES_V1: unknown = {
         "variants[].envelope"
       ],
       "id": "honesty.envelope",
-      "plan": "internal",
+      "plan": "pro",
       "surface": "results"
     },
     {
@@ -698,7 +698,7 @@ export const CAPABILITIES_V1: unknown = {
         "intervals"
       ],
       "id": "honesty.intervals",
-      "plan": "internal",
+      "plan": "pro",
       "surface": "variant"
     },
     {
@@ -722,7 +722,7 @@ export const CAPABILITIES_V1: unknown = {
         "check_families"
       ],
       "id": "honesty.check_families",
-      "plan": "internal",
+      "plan": "pro",
       "surface": "variant"
     },
     {
@@ -734,7 +734,7 @@ export const CAPABILITIES_V1: unknown = {
         "set_results"
       ],
       "id": "honesty.set_results",
-      "plan": "internal",
+      "plan": "pro",
       "surface": "results"
     },
     {

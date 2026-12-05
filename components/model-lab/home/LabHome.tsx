@@ -4,7 +4,9 @@ import LabErrorPrompt from '@/components/model-lab/Problem'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
 import FamilyMark from '@/components/model-lab/frame/FamilyMark'
 import type { FamilyHue } from '@/lib/model-lab/frame'
+import BeingBuilt, { BeingBuiltCell } from '@/components/ui/BeingBuilt'
 import MissingValue from '@/components/ui/MissingValue'
+import { boardElement } from '@/lib/model-lab/board-elements'
 import { formatDay } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { capabilityTag, type CapabilityJob } from '@/lib/model-lab/capabilities'
@@ -21,7 +23,12 @@ import { cn } from '@/lib/utils'
  * Family hue only on the ring before a thesis or model (FV-35).
  */
 
-const ROW = 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-2 sm:grid-cols-[minmax(0,1fr)_8.5rem_4.5rem] sm:items-center'
+/*
+ * A thesis row, as on the boards. Wide (round-3 Home): the statement, whole, then the run
+ * strip (13rem), the latest run and the kept count. Phone (HomePhone): the statement and its
+ * stocks across the row, then the strip on its own line beside the latest run and the kept count.
+ */
+const ROW = 'grid grid-cols-[10.5rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 sm:gap-y-2 sm:grid-cols-[minmax(0,1fr)_13rem_8.5rem_4.5rem] sm:gap-x-5'
 
 function JobTag({ info, viewer }: { info: JobInfo; viewer: Viewer }) {
   if (!info.entry || info.entry.availability.state === 'available') return null
@@ -41,14 +48,22 @@ function ThesisRow({ line, held }: { line: ThesisLine; held: ReadonlySet<FamilyH
   const day = formatDay(t.testedAt)
   return (
     <li>
-      <Link href={labHref.thesis(t.id)} className={cn(ROW, 'rounded-md px-2 py-3 hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]')} data-thesis-row={t.id} data-thesis-run={t.testId ?? undefined}>
-        <span className="col-span-2 min-w-0 space-y-1.5 sm:col-span-1">
+      <Link href={labHref.thesis(t.id)} className={cn(ROW, 'rounded-md px-2 py-2.5 sm:py-3 hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]')} data-thesis-row={t.id} data-thesis-run={t.testId ?? undefined}>
+        <span className="col-span-3 min-w-0 space-y-1.5 sm:col-span-1">
           <FamilyMark family={thesisFamily(t)} held={held} className="items-start [&>span:first-child]:mt-1">
-            <span className="line-clamp-2 whitespace-normal text-[15px] leading-snug" title={t.statement}>{t.statement}</span>
+            <span className="line-clamp-2 whitespace-normal text-[15px] leading-snug" title={t.statement} data-thesis-statement="">{t.statement}</span>
           </FamilyMark>
-          {stocks ? <span className="ml-5 inline-block rounded-[3px] border border-[var(--line)] px-1.5 py-px font-mono text-xs text-content-secondary">{stocks}</span> : null}
+          {stocks ? (
+            <span className="ml-5 flex min-w-0 items-center gap-2">
+              <span className="inline-block shrink-0 rounded-[3px] border border-[var(--line)] px-1.5 py-px font-mono text-xs text-content-secondary">{stocks}</span>
+            </span>
+          ) : null}
         </span>
-        <span className="ml-5 flex flex-wrap items-baseline gap-x-2 sm:ml-0 sm:block" data-latest-run="">
+        {/* Each run of the thesis as a mark on one scale: not served yet (FV-36), so Being built at its final size (Home 208 × 28, HomePhone about 150 × 24). */}
+        <span className="block min-w-0 pl-5 sm:pl-0">
+          <BeingBuiltCell subject="Runs" className="h-6 sm:h-7" element="home.run-strip" />
+        </span>
+        <span className="block min-w-0" data-latest-run="">
           {t.status === 'draft' ? (
             <MissingValue variant="label" reason={MISSING_REASON.notTested} subject="Latest run" />
           ) : (
@@ -57,7 +72,8 @@ function ThesisRow({ line, held }: { line: ThesisLine; held: ReadonlySet<FamilyH
                 <span className="block text-[15px] leading-tight" data-return="">
                   <span className="sr-only">After costs </span>
                   <Signed value={t.returnAfterCosts} />
-                  {t.benchmarkReturn !== null ? <span className="ml-1.5 font-mono text-[12px] text-content-muted">vs {percent(t.benchmarkReturn)}</span> : null}
+                  {/* Phones: the value and its day only, as on HomePhone; the benchmark's return from 640 px. */}
+                  {t.benchmarkReturn !== null ? <span className="ml-1.5 hidden font-mono text-[12px] text-content-muted sm:inline">vs {percent(t.benchmarkReturn)}</span> : null}
                 </span>
               ) : (
                 <MissingValue variant="label" reason={t.unavailable?.returnAfterCosts === 'test_is_a_set' ? 'Per variant' : MISSING_REASON.notCalculated} subject="Return after costs" />
@@ -94,7 +110,8 @@ export function JobGroupBlock({ group, viewer, held }: { group: JobGroup; viewer
     <section aria-labelledby={id} className="border-t border-[var(--line)] pt-4" data-job-group={group.job ?? 'none'}>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 id={id} className="text-card-title text-content-primary">{group.name}</h2>
-        {group.question ? <span className="text-caption text-content-muted">{group.question}</span> : null}
+        {/* Phones: the name and the counts on one line, as on HomePhone; the question from 640 px. */}
+        {group.question ? <span className="hidden text-caption text-content-muted sm:inline">{group.question}</span> : null}
         <JobTag info={group} viewer={viewer} />
         <span className="ml-auto flex items-baseline gap-3 font-mono text-[12px] text-content-muted">
           <span>
@@ -105,6 +122,7 @@ export function JobGroupBlock({ group, viewer, held }: { group: JobGroup; viewer
       </div>
       <div aria-hidden="true" className={`${ROW} mt-2 hidden px-2 text-caption text-content-muted sm:grid`}>
         <span>Thesis</span>
+        <span>Runs</span>
         <span>Latest run · after costs</span>
         <span className="text-right">Kept</span>
       </div>
@@ -239,12 +257,12 @@ export function RecentRuns({ read, catalogue }: { read: RecentRunsRead; catalogu
   )
 }
 
-/** First use: the jobs a run can do, each with its tag (round-3 Home, "Start by job"). */
-export function StartByJob({ jobs, viewer }: { jobs: readonly CapabilityJob[]; viewer: Viewer }) {
+/** The jobs a run can do, each with its tag (round-3 Home, "Start by job"): on first use at every width; under the theses from 640 px up (the phone board has none). */
+export function StartByJob({ jobs, viewer, notOnPhone = false }: { jobs: readonly CapabilityJob[]; viewer: Viewer; notOnPhone?: boolean }) {
   const shown = jobs.filter((j) => !j.example)
   if (shown.length === 0) return null
   return (
-    <section aria-labelledby="start-by-job-heading" className="space-y-3" data-start-by-job="">
+    <section aria-labelledby="start-by-job-heading" className={cn('space-y-3', notOnPhone && 'hidden sm:block')} data-start-by-job="" {...boardElement('home.start-by-job')}>
       <div className="flex flex-wrap items-baseline gap-x-3">
         <h2 id="start-by-job-heading" className="text-section-title text-content-primary">Start by job</h2>
         <span className="text-caption text-content-muted">Each run does one job</span>
@@ -262,4 +280,47 @@ export function StartByJob({ jobs, viewer }: { jobs: readonly CapabilityJob[]; v
       </ul>
     </section>
   )
+}
+
+/**
+ * The key to the run strip's marks (round-3 Home: "● Latest run ○ Earlier ✓ Kept ▨ Chance range",
+ * one line of about 310 px above the theses; HomePhone: "● Latest ○ Earlier ✓ Kept"). Fixed
+ * labels, no data: drawn as content, never "Being built". Ink only, so no mark reads as a verdict.
+ */
+export function HomeLegend() {
+  const item = 'inline-flex items-center gap-1.5 whitespace-nowrap'
+  return (
+    <p className="inline-flex h-6 w-fit items-center gap-x-4 text-caption text-content-secondary" aria-label="Key to the run marks" {...boardElement('home.legend')}>
+      <span className={item}>
+        <span aria-hidden="true" className="h-2 w-2 rounded-full bg-content-secondary" />
+        <span>Latest<span className="hidden sm:inline"> run</span></span>
+      </span>
+      <span className={item}>
+        <span aria-hidden="true" className="h-2 w-2 rounded-full border border-content-secondary" />
+        Earlier
+      </span>
+      <span className={item}>
+        <Check aria-hidden="true" className="h-3 w-3" strokeWidth={2} />
+        Kept
+      </span>
+      <span className={cn(item, 'hidden sm:inline-flex')}>
+        <span aria-hidden="true" className="h-2.5 w-4 bg-[repeating-linear-gradient(135deg,var(--text-small)_0_1px,transparent_1px_4px)]" />
+        Chance range
+      </span>
+    </p>
+  )
+}
+
+/** Two runs of one job worth a look side by side (round-3 Home rail), at its final size until it is served. */
+export function WorthComparing() {
+  return (
+    <BeingBuilt size="rail" height={330} label="Worth comparing" headingLevel="h2" element="home.worth-comparing">
+      Two runs of one job, side by side, with the gap between them and its range.
+    </BeingBuilt>
+  )
+}
+
+/** The date the prices end, at the end of the counts line (round-3 Home; HomePhone: its own line), at its final size until it is served. */
+export function PriceStamp() {
+  return <BeingBuiltCell subject="Prices to" width={176} height={24} element="home.price-stamp" />
 }

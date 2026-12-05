@@ -21,6 +21,7 @@ import type { Capabilities } from '@/lib/model-lab/capabilities'
 import type { TestResults, ThesisDetail, ThesisEvidence, Variant, VariantDetail, Viewer } from '@/lib/model-lab/contract'
 import type { Depth } from '@/lib/model-lab/params'
 import { RUN, labHref } from '@/lib/model-lab/ia'
+import { LOCKED_STRUCTURE } from '@/lib/model-lab/frame'
 import { guardCount, guardsHold } from '@/lib/model-lab/guards'
 import { basisLabel, keptVariantId, reasonText, reasonWord } from '@/lib/model-lab/results'
 import { jobEntry, jobMeasure, reportBlocks, reportHref, reportTabs, TAB_LABEL, type ReportTab, type ResolvedBlock } from '@/lib/model-lab/run-report'
@@ -173,7 +174,7 @@ export default function RunReport(props: Props) {
 
   const frame = (b: ResolvedBlock, body: React.ReactNode, opts: Readonly<{ level?: 2 | 3; aside?: React.ReactNode; className?: string; id?: string }> = {}) => (
     <div key={b.id} id={opts.id} data-result-block={b.id} className={cn('min-w-0', opts.className)}>
-      <BlockFrame title={b.title} state={b.state} reason={b.reason} tag={b.tag ?? undefined} level={opts.level ?? 3} aside={opts.aside} className="h-full">
+      <BlockFrame title={b.title} state={b.state} reason={b.reason} tag={b.tag ?? undefined} plan={b.capability?.plan} structure={LOCKED_STRUCTURE[b.id]} level={opts.level ?? 3} aside={opts.aside} className="h-full">
         {body}
       </BlockFrame>
     </div>

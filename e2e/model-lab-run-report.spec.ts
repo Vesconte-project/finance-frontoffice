@@ -85,6 +85,43 @@ test('a block is ok, not evaluated with its reason, or locked by plan with no up
   await expect(families.getByRole('link', { name: /upgrade|pro|plan/i })).toHaveCount(0)
 })
 
+test('plans as backend main serves them (ENG-352): Free sees the checks locked for Pro, Pro sees only the luck block locked', async ({ page }) => {
+  const locked = (id: string) => state(page, id)
+  await open(page, `${QUIET}?tab=checks`, 'role=investor;plan=free;detail=v2')
+  for (const id of ['honesty.check_families', 'honesty.intervals']) {
+    await expect(locked(id)).toHaveAttribute('data-block-state', 'locked')
+    await expect(locked(id)).toHaveAttribute('data-locked-plan', 'pro')
+    await expect(block(page, id)).toContainText('Shown on the Pro plan and above.')
+    // One tag, as on the board; never a second plan label.
+    await expect(block(page, id).getByText('Locked · plan', { exact: true })).toHaveCount(1)
+    await expect(block(page, id)).not.toContainText('Internal plan')
+  }
+  // A block whose rows follow the job keeps one plain slot at its height, never unnamed rows.
+  await expect(block(page, 'honesty.check_families').locator('[data-locked-slot-block]')).toHaveCount(1)
+  await expect(block(page, 'honesty.check_families').locator('[data-locked-row]')).toHaveCount(0)
+  // The luck block is locked on Free too, with its five named rows and no value.
+  const luck = block(page, 'honesty.chance_line')
+  await expect(locked('honesty.chance_line')).toHaveAttribute('data-block-state', 'locked')
+  await expect(luck.locator('[data-locked-row]')).toHaveText(['Sharpe above chance', 'Deflated Sharpe', 'Fluke chance', 'Other seeds', 'Placebo'])
+  await expect(page.locator('[data-chance-words]')).toHaveCount(0)
+
+  await open(page, `${QUIET}?tab=checks`, 'role=investor;plan=pro;detail=v2')
+  await expect(page.locator('[data-block-state="locked"]')).toHaveCount(1)
+  await expect(locked('honesty.chance_line')).toHaveAttribute('data-block-state', 'locked')
+  await expect(locked('honesty.chance_line')).toHaveAttribute('data-locked-plan', 'internal')
+  await expect(luck.locator('[data-locked-row]')).toHaveText(['Sharpe above chance', 'Deflated Sharpe', 'Fluke chance', 'Other seeds', 'Placebo'])
+  await expect(luck.locator('[data-locked-slot]')).toHaveCount(5)
+  await expect(luck).toContainText('Shown on the internal research plan only.')
+  await expect(luck.getByText('Locked · plan', { exact: true })).toHaveCount(1)
+  // Its values are not on the page: no digit in the locked body.
+  expect(await luck.locator('[data-locked-body]').innerText()).not.toMatch(/\d/)
+  await expect(locked('honesty.check_families')).toHaveAttribute('data-block-state', 'ok')
+  await expect(page.locator('[data-family-check="sharpe_above_chance"]')).toHaveCount(0)
+
+  await open(page, `${QUIET}?tab=checks`, 'role=investor;plan=internal;detail=v2')
+  await expect(page.locator('[data-block-state="locked"]')).toHaveCount(0)
+})
+
 test('a block opens in full by its address and returns to the Overview', async ({ page }) => {
   await open(page, QUIET, 'role=investor;detail=v2')
   await block(page, 'outcome.named_episodes').getByRole('link', { name: 'Open Market episodes' }).click()

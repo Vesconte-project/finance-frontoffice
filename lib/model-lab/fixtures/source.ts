@@ -72,6 +72,7 @@ import type { UniverseResolution } from '../universes'
 import { NEEDS_DATA_REASON, fixtureCapabilities, type CapabilitiesFixture, type UniversesFixture } from './capabilities'
 import { heavyRunRows, runIndexPage, type RawRunItem } from './run-index'
 import { resolveFixtureUniverse } from './coverage'
+import { gateDetail, gateResults } from './plan-gate'
 
 export type FixtureState = Readonly<{
   role: Role
@@ -128,7 +129,7 @@ export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pr
 
 const CHOICES = {
   role: ['investor', 'admin'],
-  plan: ['pro', 'free'],
+  plan: ['pro', 'free', 'internal'],
   account: ['full', 'many', 'empty'],
   credits: ['plenty', 'low', 'none'],
   run: ['ok', 'fail', 'fail-kept', 'queued', 'stalls'],
@@ -511,7 +512,14 @@ export class FixtureSource implements ModelLabSource {
     return thesisEvidenceVariant(this.state.thesis, evidence)
   }
 
+  /** A run's results as main serves them to this plan (ENG-352): the gated parts null, with their reason. */
   async getTestResults(id: string): Promise<TestResults> {
+    const results = await this.ungatedResults(id)
+    return id === signalTestId() ? results : gateResults(results, this.state.plan)
+  }
+
+  /** The results before the plan gate: what the platform computes, and judges the checks on. */
+  private async ungatedResults(id: string): Promise<TestResults> {
     // The platform answers 500 for a test whose stored results fail verification.
     if (id === resultsId(UNVERIFIABLE)) throw new ModelLabError('failed-verification')
     const found = this.world.results.get(id)
@@ -602,7 +610,13 @@ export class FixtureSource implements ModelLabSource {
   }
 
   async getVariantDetail(id: string, variantId: string): Promise<VariantDetail> {
-    const results = await this.getTestResults(id)
+    const detail = await this.ungatedDetail(id, variantId)
+    return id === signalTestId() ? detail : gateDetail(detail, this.state.plan)
+  }
+
+  /** One variant's detail before the plan gate; the checks are judged on the full chance line, as the platform does. */
+  private async ungatedDetail(id: string, variantId: string): Promise<VariantDetail> {
+    const results = await this.ungatedResults(id)
     if (results.status === 'expired') {
       return { id, thesisId: results.thesisId, variantId, status: 'expired', values: null, returnBasis: null, matchesLabelBasis: null, benchmarkSymbol: null, dates: null, series: null, monthly: null, calendarYears: null, drawdownEpisodes: null, drawdownEpisodeCount: null, findings: [], folds: null, foldMetrics: null, importance: null, trainingRows: null, costGrid: null, signalActions: null, prediction: null, unavailable: {} }
     }
@@ -611,10 +625,9 @@ export class FixtureSource implements ModelLabSource {
     if (id === signalTestId()) return signalDetail(results, variant.id)
     const detail = this.withContext(variantDetailOf(results, variant, { bundle: this.state.detail }), results.job ?? null, variant.netReturn)
     if (this.state.checks === 'absent') return detail
-    // Stress members come with bundle v2 (B2.4); the checks are judged on the internal plan only (B2.5).
+    // Stress members come with bundle v2 (B2.4); the plan gate (`plan-gate.ts`) withholds the checks below Pro.
     const stress = this.state.detail === 'v1' ? null : stressOf(results, variant)
     const unavailable: Record<string, string> = { ...detail.unavailable, ...(stress ? {} : { stress: 'not_exported' }) }
-    if (this.state.plan === 'free') return { ...detail, stress, checkFamilies: null, unavailable: { ...unavailable, checkFamilies: 'internal_plan_required' } }
     const families = checkFamiliesOf(results, variant, stress, this.state.checks)
     // R5 D6 (finance-backend #173): the kept variant of an honest set was picked after its results;
     // a claim that would hold on public days is capped as the backend will serve it.

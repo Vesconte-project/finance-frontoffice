@@ -69,7 +69,8 @@ export default async function RunPage({ params, searchParams }: { params: Promis
   const runs = thesis.ok ? thesis.data.tests : []
   const at = runs.findIndex((t) => t.id === r.id)
   const day = at >= 0 ? formatDay(runs[at].at) : null
-  const title = day ? `${RUN.title} of ${day}` : RUN.title
+  // As on the round-3 boards: "Dec 4 run".
+  const title = day ? `${day} ${RUN.one}` : RUN.title
   const ledger = at >= 0 ? { at: runs.length - at, of: runs.length } : null
   // The thesis's evidence reads its latest run only; it is used here only when it reads this one.
   const own = evidence?.ok && evidence.data.testId === r.id && (evidence.data.variantId === null || evidence.data.variantId === v?.id) ? evidence.data : null

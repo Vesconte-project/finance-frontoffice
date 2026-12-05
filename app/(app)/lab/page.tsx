@@ -3,10 +3,11 @@ import { Suspense } from 'react'
 import AlertsFeed from '@/components/model-lab/AlertsFeed'
 import Allowance from '@/components/model-lab/Allowance'
 import { buttonClass } from '@/components/ui/Button'
-import { labHref } from '@/lib/model-lab/ia'
+import { ADMIN_REVIEW_SERVED, LAB_NAV, labHref } from '@/lib/model-lab/ia'
 import FirstUse from '@/components/model-lab/FirstUse'
 import Problem from '@/components/model-lab/Problem'
-import { JobGroupBlock, KeptModels, RecentRuns, StartByJob, type RecentRunsRead } from '@/components/model-lab/home/LabHome'
+import { HomeLegend, JobGroupBlock, KeptModels, PriceStamp, RecentRuns, StartByJob, WorthComparing, type RecentRunsRead } from '@/components/model-lab/home/LabHome'
+import { LabEyebrow } from '@/components/model-lab/LabPath'
 import { PastDataNote } from '@/components/model-lab/ui'
 import PromptPanel from '@/components/ui/PromptPanel'
 import RetryButton from '@/components/ui/RetryButton'
@@ -56,11 +57,12 @@ async function HomeBody() {
   if (!theses.ok) return <Problem error={theses.error} />
   const catalogue = caps.ok ? caps.data.jobs : null
   const allowance = <Allowance viewer={viewer} />
+  const admin = viewer.role === 'admin' && ADMIN_REVIEW_SERVED
 
   if (theses.data.length === 0) {
     return (
       <>
-        <HomeTitle allowance={allowance} />
+        <HomeTitle allowance={allowance} admin={admin} />
         <FirstUse />
         {catalogue ? <StartByJob jobs={catalogue} viewer={viewer} /> : null}
         <PastDataNote />
@@ -105,48 +107,74 @@ async function HomeBody() {
   const thesisCount = `${theses.data.length} ${theses.data.length === 1 ? 'thesis' : 'theses'}`
   return (
     <>
-      <HomeTitle allowance={allowance} stats={kept === null ? thesisCount : `${thesisCount} · ${kept.length} kept`} />
-      <div className="grid gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-        <section aria-label="Theses" className="min-w-0 space-y-6" data-home-theses="">
+      <HomeTitle allowance={allowance} admin={admin} />
+      {/* The theses and the rail side by side from 1280 px, where each row keeps its statement whole beside the run strip. */}
+      <div className="grid gap-x-12 gap-y-8 sm:gap-y-10 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">
+        <section aria-label="Theses" className="min-w-0 space-y-5 sm:space-y-6" data-home-theses="">
+          {/*
+            The counts, the price stamp at the end of their line and the legend's short line under
+            them (round-3 Home). Phone (HomePhone): the legend at the end of the counts' line and the
+            stamp on its own line.
+          */}
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+            <p className="order-1 font-mono text-[13px] text-content-secondary" data-home-stats="">{kept === null ? thesisCount : `${thesisCount} · ${kept.length} kept`}</p>
+            <span className="order-3 basis-full sm:order-2 sm:basis-auto">
+              <PriceStamp />
+            </span>
+            <span className="order-2 sm:order-3 sm:basis-full">
+              <HomeLegend />
+            </span>
+          </div>
           {groups.map((g) => <JobGroupBlock key={g.job ?? 'none'} group={g} viewer={viewer} held={held} />)}
         </section>
-        <div className="flex min-w-0 flex-col gap-8">
+        <div className="flex min-w-0 flex-col gap-6 sm:gap-8">
           {aside ? <div className="order-first">{aside}</div> : null}
-          <div className="order-1 lg:order-2">
+          <div className="order-1 xl:order-2">
             <RecentRuns read={recent} catalogue={catalogue} />
           </div>
-          <div className="order-2 lg:order-1">
+          <div className="order-2 xl:order-1">
             {kept !== null ? (
               <KeptModels groups={keptGroups} total={kept.length} families={families} held={held} />
             ) : (
               <section aria-label="Kept models" className="space-y-2">
                 <h2 className="text-section-title text-content-primary">Kept models</h2>
                 {models.ok ? null : <Problem error={models.error} surface="inline" />}
+                {/* The way to Models does not depend on this read. */}
+                <Link href={labHref.models()} className="inline-flex min-h-6 items-center text-label-sm text-content-primary underline underline-offset-2" data-models-link="">{LAB_NAV.models}</Link>
               </section>
             )}
           </div>
+          {/* The phone board (HomePhone) has no Worth comparing; every wider width draws it. */}
+          <div className="order-3 hidden sm:block">
+            <WorthComparing />
+          </div>
         </div>
       </div>
+      {catalogue ? <StartByJob jobs={catalogue} viewer={viewer} notOnPhone /> : null}
       <PastDataNote />
     </>
   )
 }
 
 /**
- * The home's title row: the title, then New thesis, then the allowance. Wide, all
- * three share one row, the allowance beside the button it pays for. Narrow, New
- * thesis stays beside the title and the allowance takes its own line under them, so
- * nothing runs past the edge at 320 px. The counts sit under the title.
+ * The home's title row: the title, then the allowance, the Feature Lab and New thesis.
+ * Wide, all share one row, the allowance beside the button it pays for. Narrow, they wrap
+ * and the allowance takes its own line, so nothing runs past the edge at 320 px. The
+ * counts and the price stamp open the theses column.
  */
-function HomeTitle({ allowance, stats }: { allowance: React.ReactNode; stats?: string }) {
+function HomeTitle({ allowance, admin }: { allowance: React.ReactNode; admin: boolean }) {
   return (
     <div className="space-y-2">
+      <LabEyebrow />
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3" data-lab-home-title="">
         <h1 className="mr-auto text-page-title text-content-primary">Your theses</h1>
         <div className="order-last basis-full sm:order-none sm:basis-auto">{allowance}</div>
+        {/* Review has no other way in: the site header does not know the Lab role (HomeMap puts it in the account menu). */}
+        {admin ? <Link href={labHref.review()} className="inline-flex min-h-11 items-center text-label-sm text-content-primary underline underline-offset-2 sm:min-h-8" data-review-link="">{LAB_NAV.review}</Link> : null}
+        {/* HomeMap lists the Feature Lab among the home's destinations; the Home board draws no place for it, so it sits with the title's actions from 640 px. HomePhone draws none: on a phone the composer's Features step leads there. */}
+        <Link href={labHref.features()} className="hidden min-h-8 items-center text-label-sm text-content-primary underline underline-offset-2 sm:inline-flex" data-feature-lab-link="">{LAB_NAV.features}</Link>
         <Link href={labHref.newThesis()} className={buttonClass({ size: 'sm' })}>New thesis</Link>
       </div>
-      {stats ? <p className="font-mono text-[13px] text-content-secondary" data-home-stats="">{stats}</p> : null}
     </div>
   )
 }

@@ -1,0 +1,164 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import type * as TypeScript from 'typescript'
+import { BOARD_ELEMENTS, BOARD_PAGES, BOARD_VIEWPORTS, SIZE_TOLERANCE, auditBoardElements, requiredAt, type BoardViewport, type FoundElement } from '../lib/model-lab/board-elements'
+import { readRepoFile, ts, walk } from './copy-scan'
+
+/*
+ * The board-element guard (FV-36): a Lab page fails when an element of its round-3 board
+ * vanishes instead of staying in place as "Being built". The browser half is
+ * e2e/model-lab-board-elements.spec.ts; this holds the audit itself, so a guard that sees
+ * nothing can never pass, and the words every Lab "Being built" says to the reader.
+ */
+
+const SIZES = { strip: { width: 208, height: 28 }, legend: { width: 310, height: 24 }, stamp: { width: 176, height: 24 }, worth: { width: 320, height: 330 }, jobs: { width: 1200, height: 190 } }
+const node = (id: string, over: Partial<FoundElement> = {}): FoundElement => ({ id, beingBuilt: false, text: 'x', drawing: false, width: 100, height: 24, row: null, ...over })
+const rowIds = (n: number) => Array.from({ length: n }, (_, i) => `t${i + 1}`)
+const fullHome = (theses: number): FoundElement[] => [
+  ...rowIds(theses).map((row) => node('home.run-strip', { beingBuilt: true, text: 'Being built', ...SIZES.strip, row })),
+  node('home.legend', { text: 'Latest run Earlier Kept Chance range', ...SIZES.legend }),
+  node('home.price-stamp', { beingBuilt: true, ...SIZES.stamp }),
+  node('home.worth-comparing', { beingBuilt: true, ...SIZES.worth }),
+  node('home.start-by-job', SIZES.jobs),
+]
+const swap = (all: FoundElement[], id: string, over: Partial<FoundElement>) => all.map((f) => (f.id === id ? { ...f, ...over } : f))
+
+test('the registry names each page’s board elements once, each with its size or its absence at every width', () => {
+  assert.ok(BOARD_PAGES.length > 0)
+  for (const page of BOARD_PAGES) {
+    const ids = BOARD_ELEMENTS[page].map((e) => e.id)
+    assert.ok(ids.length > 0, page)
+    assert.equal(new Set(ids).size, ids.length, `${page}: an id is listed twice`)
+    for (const e of BOARD_ELEMENTS[page]) {
+      assert.match(e.id, new RegExp(`^${page}\\.[a-z][a-z-]*$`))
+      for (const viewport of Object.keys(BOARD_VIEWPORTS) as BoardViewport[]) {
+        const at = e.at[viewport]
+        assert.ok(at, `${e.id}: nothing said at ${viewport}`)
+        if ('absent' in at) assert.match(at.absent, /^[A-Z]\w+:/, `${e.id}: an absence names its board`)
+        else assert.ok(at.width || at.height, `${e.id}: no size at ${viewport}`)
+      }
+      // The width between has no board: only a phone board may leave an element out.
+      assert.ok(!('absent' in e.at.desktop) && !('absent' in e.at.tablet), `${e.id} vanishes above the phone`)
+    }
+  }
+  assert.deepEqual(BOARD_ELEMENTS.home.map((e) => e.name), ['Per-thesis run strip', 'Legend', 'Price stamp', 'Worth comparing', 'Start by job'])
+  assert.deepEqual(requiredAt('home', 'phone').map((e) => e.id), ['home.run-strip', 'home.legend', 'home.price-stamp'])
+})
+
+test('a page that draws every element at its board size, as content or Being built, passes', () => {
+  const audit = auditBoardElements('home', fullHome(6), { thesis: rowIds(6) })
+  assert.deepEqual([audit.missing, audit.blank, audit.wrongSize, audit.unknown, audit.placeholder], [[], [], [], [], []])
+  assert.equal(audit.checked, 5)
+  assert.equal(audit.states['home.legend'], 'content')
+  assert.equal(audit.states['home.run-strip'], 'being-built')
+  assert.equal(audit.states['home.start-by-job'], 'content')
+  // Within the tolerance either way.
+  const near = swap(fullHome(2), 'home.legend', { width: 310 * (1 + SIZE_TOLERANCE) - 1, height: 22 })
+  assert.deepEqual(auditBoardElements('home', near, { thesis: rowIds(2) }).wrongSize, [])
+})
+
+test('the guard fails when an element vanishes, is blank, or is not registered', () => {
+  // Worth comparing dropped (the FV-36 failure).
+  const dropped = fullHome(6).filter((f) => f.id !== 'home.worth-comparing')
+  assert.deepEqual(auditBoardElements('home', dropped, { thesis: rowIds(6) }).missing, ['home.worth-comparing'])
+  // A marked element with nothing in it, or with no box, is not "drawn".
+  const blank = swap(swap(fullHome(2), 'home.start-by-job', { text: '' }), 'home.legend', { width: 0 })
+  assert.deepEqual(auditBoardElements('home', blank, { thesis: rowIds(2) }).blank, ['home.legend', 'home.start-by-job'])
+  // A drawing with no text counts as content.
+  const drawn = swap(fullHome(2), 'home.start-by-job', { text: '', drawing: true })
+  assert.deepEqual(auditBoardElements('home', drawn, { thesis: rowIds(2) }).blank, [])
+  // An element the page draws under its prefix that nobody registered.
+  assert.deepEqual(auditBoardElements('home', [...fullHome(1), node('home.sparkline')], { thesis: rowIds(1) }).unknown, ['home.sparkline'])
+  // Nothing found at all fails every element, never passes.
+  assert.equal(auditBoardElements('home', [], { thesis: rowIds(3) }).missing.length, 5)
+  // A per-row element needs the rows: the audit refuses to guess them.
+  assert.throws(() => auditBoardElements('home', fullHome(1)), /pass rows\.thesis/)
+  // A first-use page with no theses expects no strip.
+  assert.deepEqual(auditBoardElements('home', fullHome(0), { thesis: [] }).missing, [])
+})
+
+test('the guard fails when an element is shrunk into a small tag, or a placeholder outgrows its board size', () => {
+  // Mutation B of the review: the price stamp as a 32 × 15 "Not yet" tag, the legend 14 × 24.
+  const tag = swap(swap(fullHome(3), 'home.price-stamp', { beingBuilt: false, text: 'Not yet', width: 32, height: 15 }), 'home.legend', { width: 14 })
+  const audit = auditBoardElements('home', tag, { thesis: rowIds(3) })
+  assert.deepEqual(audit.wrongSize, ['home.legend', 'home.price-stamp'])
+  assert.ok(audit.notes.some((n) => n === 'home.price-stamp: width 32 under 176 at desktop'), audit.notes.join('; '))
+  // A placeholder drawn as a full-width bar is off its board too (a placeholder holds its board size).
+  assert.deepEqual(auditBoardElements('home', swap(fullHome(3), 'home.price-stamp', { width: 704 }), { thesis: rowIds(3) }).wrongSize, ['home.price-stamp'])
+  assert.deepEqual(auditBoardElements('home', swap(fullHome(3), 'home.price-stamp', { height: 60 }), { thesis: rowIds(3) }).wrongSize, ['home.price-stamp'])
+  // Content may be larger than its board, never smaller.
+  assert.deepEqual(auditBoardElements('home', swap(fullHome(3), 'home.start-by-job', { width: 1400 }), { thesis: rowIds(3) }).wrongSize, [])
+  assert.deepEqual(auditBoardElements('home', swap(fullHome(3), 'home.start-by-job', { height: 40 }), { thesis: rowIds(3) }).wrongSize, ['home.start-by-job'])
+  // Worth comparing as a short card.
+  assert.deepEqual(auditBoardElements('home', swap(fullHome(3), 'home.worth-comparing', { height: 120 }), { thesis: rowIds(3) }).wrongSize, ['home.worth-comparing'])
+})
+
+test('an element that needs no data fails when drawn as Being built (the legend is fixed words)', () => {
+  const dashed = swap(fullHome(2), 'home.legend', { beingBuilt: true, text: 'Being built' })
+  const audit = auditBoardElements('home', dashed, { thesis: rowIds(2) })
+  assert.deepEqual(audit.placeholder, ['home.legend'])
+  assert.equal(BOARD_ELEMENTS.home.find((e) => e.id === 'home.legend')?.drawn, 'content')
+})
+
+test('a per-row element must sit once in every row: not on some rows, not twice on one', () => {
+  const rows = rowIds(4)
+  // Strips on three of four rows.
+  const some = fullHome(4).filter((f) => !(f.id === 'home.run-strip' && f.row === 't4'))
+  assert.deepEqual(auditBoardElements('home', some, { thesis: rows }).missing, ['home.run-strip'])
+  // Four strips, the right total, but two on one row and none on another.
+  const doubled = fullHome(4).map((f) => (f.id === 'home.run-strip' && f.row === 't4' ? { ...f, row: 't3' } : f))
+  const audit = auditBoardElements('home', doubled, { thesis: rows })
+  assert.deepEqual(audit.missing, ['home.run-strip'])
+  assert.ok(audit.notes.includes('home.run-strip: not once in 2 of 4 rows'), audit.notes.join('; '))
+  // A strip outside any row does not stand in for a row's.
+  const stray = fullHome(4).map((f) => (f.id === 'home.run-strip' && f.row === 't1' ? { ...f, row: null } : f))
+  assert.deepEqual(auditBoardElements('home', stray, { thesis: rows }).missing, ['home.run-strip'])
+})
+
+test('each width has its own board: the phone leaves Worth comparing and Start by job out; the width between keeps them', () => {
+  const phoneSized = fullHome(3).map((f) => (f.id === 'home.run-strip' ? { ...f, width: 150, height: 24 } : f.id === 'home.legend' ? { ...f, width: 160 } : f))
+  const phone = phoneSized.filter((f) => f.id !== 'home.worth-comparing' && f.id !== 'home.start-by-job')
+  const audit = auditBoardElements('home', phone, { thesis: rowIds(3) }, 'phone')
+  assert.deepEqual([audit.missing, audit.blank, audit.wrongSize, audit.unknown], [[], [], [], []])
+  assert.equal(audit.checked, 3)
+  // Hidden at a mid width (the review's 640–1023 px gap): the tablet width fails it.
+  const tablet = fullHome(3).filter((f) => f.id !== 'home.worth-comparing' && f.id !== 'home.start-by-job' && f.id !== 'home.run-strip')
+  assert.deepEqual(auditBoardElements('home', tablet, { thesis: rowIds(3) }, 'tablet').missing, ['home.run-strip', 'home.worth-comparing', 'home.start-by-job'])
+  // The phone's strip at desktop is shrunk there.
+  assert.deepEqual(auditBoardElements('home', phoneSized, { thesis: rowIds(3) }, 'desktop').wrongSize, ['home.run-strip', 'home.legend'])
+  assert.deepEqual(auditBoardElements('home', phone.filter((f) => f.id !== 'home.legend'), { thesis: rowIds(3) }, 'phone').missing, ['home.legend'])
+})
+
+/* ---------- the reader-facing sentence of every Lab "Being built" ---------- */
+
+// The team's words, never the reader's (vesconte-ui-writer §2; design-system.md, "Being built").
+const TEAM_WORDS = /\b(backend|endpoint|api|served|serve|payload|pipeline|fixtures?|ENG-\d+|REQ-\d+|platform|contract|not built|soon|coming|todo|later|yet)\b/i
+
+function beingBuiltSentences(file: string): Array<{ text: string; line: number }> {
+  const source = ts.createSourceFile(file, readRepoFile(file), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+  const out: Array<{ text: string; line: number }> = []
+  const visit = (n: TypeScript.Node) => {
+    if (ts.isJsxElement(n) && ts.isIdentifier(n.openingElement.tagName) && n.openingElement.tagName.text === 'BeingBuilt') {
+      const text = n.children.map((c) => (ts.isJsxText(c) ? c.text : ts.isJsxExpression(c) && c.expression && ts.isStringLiteralLike(c.expression) ? c.expression.text : '{…}')).join('').replace(/\s+/g, ' ').trim()
+      out.push({ text, line: source.getLineAndCharacterOfPosition(n.getStart()).line + 1 })
+    }
+    ts.forEachChild(n, visit)
+  }
+  visit(source)
+  return out
+}
+
+test('every Lab "Being built" tells the reader what will appear, in one sentence of 20 words or fewer', () => {
+  const files = [...walk('components/model-lab', /\.tsx$/), ...walk('app/(app)/lab', /\.tsx$/)]
+  const found = files.flatMap((file) => beingBuiltSentences(file).map((s) => ({ ...s, file })))
+  // The words it forbids are the ones a team writes; the scan must see the Home's placeholders, or it checks nothing.
+  assert.ok(TEAM_WORDS.test('The backend does not serve runs yet.') && !TEAM_WORDS.test('Two runs of one job, side by side.'))
+  assert.ok(found.length >= 1, `found ${found.length}`)
+  for (const { file, line, text } of found) {
+    const where = `${file}:${line} "${text}"`
+    assert.ok(text.length > 0, `${where}: no sentence`)
+    assert.doesNotMatch(text, TEAM_WORDS, `${where}: says why it is missing, not what will appear`)
+    assert.ok(text.split(/\s+/).length <= 20, `${where}: over 20 words`)
+    assert.equal((text.match(/[.!?](\s|$)/g) ?? []).length, 1, `${where}: one sentence`)
+  }
+})

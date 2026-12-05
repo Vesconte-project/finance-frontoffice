@@ -21,7 +21,10 @@ test.beforeEach(async ({ page }) => {
 test('the catalogue lists the served families and features, with tags and no invented definitions', async ({ page }) => {
   await page.goto('/lab/features')
   await expect(page.getByRole('heading', { name: 'Feature Lab', level: 1 })).toBeVisible()
-  await expect(page.getByRole('navigation', { name: 'Model Lab' }).getByRole('link', { name: 'Feature Lab' })).toHaveAttribute('aria-current', 'page')
+  // Round-3 FeaturesCatalogue: Model Lab / Feature Lab, then the title; no Lab-wide row (FV-32).
+  const path = page.getByRole('navigation', { name: 'Path' })
+  await expect(path.getByRole('link', { name: 'Model Lab' })).toHaveAttribute('href', '/lab')
+  await expect(path.getByText('Feature Lab')).toHaveAttribute('aria-current', 'page')
   await expect(page.locator('[data-in-runs]')).toHaveText('14 in runs today')
   const families = page.getByRole('navigation', { name: 'Families' })
   for (const id of ['Always in', 'Momentum', 'Quality', 'Value', 'Volatility', 'Liquidity', 'Growth']) await expect(families.locator(`[data-family-card="${id}"]`)).toBeVisible()
@@ -102,4 +105,12 @@ test('a feature dossier fits one screen plus one fold on a phone (FV-35)', async
     expect(bottom).toBeLessThan(1700)
     expect(await overflow(page)).toBeLessThanOrEqual(0)
   }
+})
+
+test('with no Lab-wide row, the composer’s Features step is the way into the Feature Lab (round-3 HomeMap)', async ({ page }) => {
+  await page.goto('/lab/new?step=features')
+  const open = page.getByRole('link', { name: 'Open Feature Lab' })
+  await expect(open).toHaveAttribute('href', '/lab/features')
+  await open.click()
+  await expect(page.getByRole('heading', { name: 'Feature Lab', level: 1 })).toBeVisible()
 })

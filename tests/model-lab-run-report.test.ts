@@ -3,11 +3,13 @@ import test from 'node:test'
 import { parseCapabilities } from '../lib/model-lab/capabilities'
 import type { TestResults, Variant, VariantDetail } from '../lib/model-lab/contract'
 import { fixtureCapabilities } from '../lib/model-lab/fixtures/capabilities'
+import { LOCKED_STRUCTURE } from '../lib/model-lab/frame'
+import type { Plan } from '../lib/model-lab/contract'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { DEFAULT_FIXTURE_STATE, FixtureSource } from '../lib/model-lab/fixtures/source'
 import { parseVariantDetail } from '../lib/model-lab/results'
 import { readBenchmarks, readNamedEpisodes, readRegimes, readSeedVariance, withRunContext } from '../lib/model-lab/run-context'
-import { jobBlocks, jobMeasure, KNOWN_REPORT_ORDER, leadVariant, probeBlock, readReportTab, reportHref, reportTabs, resolveBlock, type BlockData } from '../lib/model-lab/run-report'
+import { jobBlocks, jobMeasure, KNOWN_REPORT_ORDER, leadVariant, probeBlock, readReportTab, reportBlocks, reportHref, reportTabs, resolveBlock, type BlockData } from '../lib/model-lab/run-report'
 
 /*
  * The run report (FO-4): the four run context blocks on variant detail, read strictly but
@@ -114,6 +116,57 @@ test('blocks: ok when served, not_applicable, not evaluated with its reason, loc
   // A failed detail leaves its blocks not evaluated (partial), never ok.
   const partial = resolveBlock({ ...of('outcome.drawdowns'), capability: null }, data(null, results, variant, 'detail_unread'), 'pro')
   assert.equal(partial.state, 'not_evaluated')
+})
+
+test('plans as backend main serves them (ENG-352, de9d824): Free locks the Pro blocks, Pro locks only the luck block', async () => {
+  const PRO = 'Shown on the Pro plan and above.'
+  const INTERNAL = 'Shown on the internal research plan only.'
+  const report = async (plan: Plan) => {
+    const { results, variant, detail } = await single({ plan, detail: 'v2' })
+    // The backend export at main, adjusted per viewer as `_block_view` does, then read by the page's parser.
+    const caps = parseCapabilities(fixtureCapabilities('v1', plan))
+    const all = reportBlocks(caps, data(detail, results, variant), plan)
+    const blocks = [...all.lead, ...all.overview, ...all.checks, ...all.variants]
+    return { results, detail, of: (id: string) => blocks.find((b) => b.id === id)!, locked: blocks.filter((b) => b.state === 'locked').map((b) => b.id).sort() }
+  }
+
+  const free = await report('free')
+  for (const id of ['honesty.check_families', 'honesty.intervals']) {
+    assert.equal(free.of(id).state, 'locked', id)
+    assert.equal(free.of(id).capability?.plan, 'pro', id)
+    assert.equal(free.of(id).reason, PRO, id)
+  }
+  assert.equal(free.of('honesty.chance_line').state, 'locked')
+  assert.equal(free.of('honesty.chance_line').reason, INTERNAL)
+  // Nothing gated is served to Free: no envelope, guards, ranges, chance line or checks.
+  assert.equal(free.results.envelope, null)
+  assert.equal(free.results.chanceLine, null)
+  assert.ok(free.results.variants.every((v) => v.checks === null && v.intervals === null))
+  assert.equal(free.detail.checkFamilies, null)
+
+  const pro = await report('pro')
+  assert.deepEqual(pro.locked, ['honesty.chance_line'])
+  const luck = pro.of('honesty.chance_line')
+  assert.equal(luck.capability?.plan, 'internal')
+  assert.equal(luck.reason, INTERNAL)
+  const shape = LOCKED_STRUCTURE[luck.id]
+  assert.ok(shape && 'rows' in shape)
+  assert.deepEqual(shape.rows, ['Sharpe above chance', 'Deflated Sharpe', 'Fluke chance', 'Other seeds', 'Placebo'])
+  for (const id of ['honesty.check_families', 'honesty.intervals']) assert.equal(pro.of(id).state, 'ok', id)
+  // Pro is served the checks without their luck rows, counted over what is served.
+  const families = pro.detail.checkFamilies!
+  const luckRows = ['sharpe_above_chance', 'deflated_sharpe', 'other_seeds_agree']
+  for (const f of [families.claim, families.stress]) {
+    assert.ok(f.checks.every((c) => !luckRows.includes(c.id) && c.hurdleSource !== 'best_of_n_by_chance'))
+    assert.equal(f.counts.checks, f.checks.length)
+  }
+  assert.equal(families.unavailable['claim.sharpeAboveChance'], 'internal_plan_required')
+  assert.equal(pro.results.chanceLine, null)
+  assert.equal(pro.results.unavailable.chanceLine, 'internal_plan_required')
+
+  const internal = await report('internal')
+  assert.deepEqual(internal.locked, [])
+  assert.ok(internal.results.chanceLine)
 })
 
 test('blocks: served data wins over the catalogue; without capabilities the known order is used', async () => {
