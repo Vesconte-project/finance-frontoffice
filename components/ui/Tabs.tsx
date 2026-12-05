@@ -8,7 +8,8 @@ export type TabItem = {
   disabled?: boolean
 }
 
-type TabsVariant = 'pill' | 'underline'
+/** `ticker`: the company page's tab row (StockResearchNav): ink labels, a 2px accent rail under the current one. */
+type TabsVariant = 'pill' | 'underline' | 'ticker'
 
 type TabsProps = {
   items: TabItem[]
@@ -44,6 +45,18 @@ function underlineClass(active: boolean, disabled: boolean): string {
   return 'border-transparent text-content-secondary hover:text-content-primary'
 }
 
+function tickerClass(active: boolean, disabled: boolean): string {
+  if (disabled) {
+    return 'border-transparent cursor-not-allowed text-content-muted opacity-70'
+  }
+
+  if (active) {
+    return 'border-[var(--accent)] font-medium text-[var(--text)]'
+  }
+
+  return 'border-transparent font-medium text-content-secondary hover:text-[var(--text)]'
+}
+
 export default function Tabs({
   items,
   activeKey,
@@ -53,6 +66,7 @@ export default function Tabs({
   label,
 }: TabsProps) {
   const isUnderline = variant === 'underline'
+  const isTicker = variant === 'ticker'
 
   return (
     <div className={cn(className)}>
@@ -60,14 +74,16 @@ export default function Tabs({
         aria-label={label}
         className={cn(
           'flex items-center overflow-x-auto whitespace-nowrap [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
-          isUnderline ? 'gap-6 border-b border-[var(--color-border-light)]' : 'gap-2'
+          isTicker ? 'gap-[clamp(18px,1.75vw,28px)] border-b border-[var(--line)]' : isUnderline ? 'gap-6 border-b border-[var(--color-border-light)]' : 'gap-2'
         )}
       >
         {items.map((item) => {
           const active = item.key === activeKey
           const sharedClass = cn(
             'state-interactive inline-flex items-center text-label-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/45 focus-visible:ring-offset-2 focus-visible:ring-offset-page-bg',
-            isUnderline
+            isTicker
+              ? cn('min-h-12 border-b-2 px-px', tickerClass(active, Boolean(item.disabled)))
+              : isUnderline
               ? cn('h-10 border-b-2 px-0.5', underlineClass(active, Boolean(item.disabled)))
               : cn('h-9 rounded-[var(--radius-pill)] border px-3', pillClass(active, Boolean(item.disabled)))
           )
