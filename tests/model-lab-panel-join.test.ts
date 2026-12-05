@@ -138,13 +138,27 @@ test('BackendSource: the flag off reads not_yet; an older backend (404) reads th
 })
 
 test('BackendSource: ratings beside models and daily calls are not served, so nothing is requested and nothing invented', async () => {
-  const { src, urls } = backend(() => json({}))
-  assert.deepEqual(await src.ratings(), RATINGS_NOT_SERVED)
-  assert.deepEqual(await (src as ModelLabSource).ratingsComparison('m', 'longTerm', '10d'), COMPARISON_NOT_SERVED)
-  // Daily calls, live slots, outcomes and member 1's preview: no route serves them either.
-  assert.deepEqual(await src.modelDaily(), DAILY_NOT_SERVED)
-  assert.deepEqual(await (src as ModelLabSource).panelPreview('m'), PREVIEW_NOT_SERVED)
-  assert.equal(urls.length, 0)
+  // Every way out is counted: the platform client's fetcher, each session request (also one the
+  // client refuses as not allowed, whose error a caller could swallow), and a direct global fetch.
+  const { src: inner, urls } = backend(() => json({}))
+  const requested: string[] = []
+  const innerSession = (inner as unknown as { session: { request: (path: string, init?: unknown) => Promise<Response> } }).session
+  const session = { ...innerSession, request: (path: string, init?: unknown) => { requested.push(path); return innerSession.request(path, init) } }
+  const Ctor = BackendSource as unknown as new (s: typeof session) => BackendSource
+  const src = new Ctor(session)
+  const direct: string[] = []
+  const realFetch = globalThis.fetch
+  globalThis.fetch = (async (input: string | URL | Request) => { direct.push(String(input)); return json({}) }) as typeof fetch
+  try {
+    assert.deepEqual(await src.ratings(), RATINGS_NOT_SERVED)
+    assert.deepEqual(await (src as ModelLabSource).ratingsComparison('m', 'longTerm', '10d'), COMPARISON_NOT_SERVED)
+    // Daily calls, live slots, outcomes and member 1's preview: no route serves them either.
+    assert.deepEqual(await src.modelDaily(), DAILY_NOT_SERVED)
+    assert.deepEqual(await (src as ModelLabSource).panelPreview('m'), PREVIEW_NOT_SERVED)
+  } finally {
+    globalThis.fetch = realFetch
+  }
+  assert.deepEqual({ urls, requested, direct }, { urls: [], requested: [], direct: [] })
 })
 
 test('the BFF routes who-can-join before the panel id, passing model_id only when given', async () => {
