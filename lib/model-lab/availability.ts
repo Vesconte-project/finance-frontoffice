@@ -6,10 +6,10 @@ import type { Plan } from './contract'
  *
  * | Backend state                                         | Tag              |
  * | `available`                                           | Available        |
- * | `needs_engine`, `not_available`                       | Not yet          |
+ * | `not_yet` (capabilities v1), `needs_engine`, `not_available` | Not yet   |
  * | `needs_data`                                          | Needs data       |
  * | `needs_decision`                                      | Needs a decision |
- * | the plan withholds it (`internal_plan_required`, `locked`) | Locked · plan |
+ * | the plan withholds it (`locked_plan` in capabilities v1, `internal_plan_required`, `locked`) | Locked · plan |
  * | `retired`                                             | not shown        |
  * | `preview`, or a state this site does not know         | not shown (decided when the first one appears) |
  *
@@ -41,10 +41,12 @@ export type Availability = Readonly<{
 
 const BY_STATE: Readonly<Record<string, AvailabilityTag>> = {
   available: 'Available',
+  not_yet: 'Not yet',
   needs_engine: 'Not yet',
   not_available: 'Not yet',
   needs_data: 'Needs data',
   needs_decision: 'Needs a decision',
+  locked_plan: 'Locked · plan',
   internal_plan_required: 'Locked · plan',
   locked: 'Locked · plan',
 }
