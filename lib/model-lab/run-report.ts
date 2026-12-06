@@ -41,12 +41,25 @@ export const BOARD_CHECK_BLOCKS: ReadonlySet<string> = new Set([
 
 /**
  * The data story the round-3 boards left out (FV-38: what the platform serves stays on the
- * report, in one reading for everyone): the leakage audit and when each input was known. The
- * Checks page holds no room for them within its FV-35 length (one screen plus one fold), so they
- * stand on their own tab beside Checks, reached as FV-35 asks: by a tab, at full size.
+ * report, in one reading for everyone): the leakage audit and when each input was known. After
+ * FV-40 (C2) they are evidence pages under Checks, not a tab of their own: the audit is the page
+ * "Placebo and leakage" and a row of the Guards card, the timing track stands on Worst fall.
  */
 export const DATA_STORY_BLOCKS: ReadonlySet<string> = new Set(['honesty.leakage_audit', 'data.timing'])
-export const DATA_STORY_TAB = Object.freeze({ key: 'data', label: 'Leakage and timing' })
+
+/** The evidence pages under Checks (`?tab=checks&evidence=`), in the board's order (C2, gen2 EV2). */
+export const EVIDENCE_PAGES = ['leak', 'timing', 'folds', 'calib', 'luck', 'drivers', 'tested'] as const
+export type EvidencePage = (typeof EVIDENCE_PAGES)[number]
+export const EVIDENCE_TITLE: Readonly<Record<EvidencePage, string>> = {
+  leak: 'Placebo and leakage', timing: 'When data was known', folds: 'Folds and rows', calib: 'Predicted against actual',
+  luck: 'Could it be luck?', drivers: 'What drove it', tested: 'What was tested',
+}
+
+/** The evidence asked for in the address: the index (`all`), one page, or none (the check list). */
+export function readEvidence(asked: unknown): EvidencePage | 'all' | null {
+  if (asked === 'all') return 'all'
+  return typeof asked === 'string' && (EVIDENCE_PAGES as readonly string[]).includes(asked) ? (asked as EvidencePage) : null
+}
 
 /** A tab's address word: short words for the board's own tabs, the block's name otherwise. */
 const TAB_WORD: Readonly<Record<string, string>> = { 'outcome.drawdowns': 'falls', 'tradability.costs': 'costs' }
@@ -60,8 +73,6 @@ export type ReportLayout = Readonly<{
   tabs: readonly Readonly<{ key: string; blockId: string; label: string }>[]
   /** Whether the job lists any block the Checks tab draws. */
   checks: boolean
-  /** Whether the job lists the leakage audit or the timing track (the "Leakage and timing" tab). */
-  data: boolean
 }>
 
 /**
@@ -91,17 +102,15 @@ export function reportLayout(blocks: readonly Readonly<{ id: string }>[], job?: 
     overview,
     tabs: tabIds.map((id) => ({ key: tabWord(id), blockId: id, label: blockTitle(id) })),
     checks: blocks.some((b) => BOARD_CHECK_BLOCKS.has(b.id)),
-    data: blocks.some((b) => DATA_STORY_BLOCKS.has(b.id)),
   }
 }
 
-/** The tab row: Overview, each block's tab, then Checks, then Leakage and timing. */
+/** The tab row: Overview, each block's tab, then Checks (FV-40: the evidence pages sit under Checks). */
 export function reportTabs(layout: ReportLayout): readonly Readonly<{ key: string; label: string }>[] {
   return [
     { key: 'overview', label: 'Overview' },
     ...layout.tabs.map((t) => ({ key: t.key, label: t.label })),
     ...(layout.checks ? [{ key: 'checks', label: 'Checks' }] : []),
-    ...(layout.data ? [{ ...DATA_STORY_TAB }] : []),
   ]
 }
 
@@ -117,9 +126,11 @@ export function readReportTab(asked: unknown, isSet: boolean, layout?: ReportLay
 }
 
 /** A report address: the Overview is the bare run address; a set's chosen variant stays in it. */
-export function reportHref(id: string, opts: Readonly<{ tab?: ReportTab; variant?: string | null }> = {}): string {
+export function reportHref(id: string, opts: Readonly<{ tab?: ReportTab; variant?: string | null; evidence?: EvidencePage | 'all' | null }> = {}): string {
   const q = new URLSearchParams()
-  if (opts.tab && opts.tab !== 'overview') q.set('tab', opts.tab)
+  if (opts.evidence) q.set('tab', 'checks')
+  else if (opts.tab && opts.tab !== 'overview') q.set('tab', opts.tab)
+  if (opts.evidence) q.set('evidence', opts.evidence)
   if (opts.variant) q.set('variant', opts.variant)
   const s = q.toString()
   return s ? `${labHref.run(id)}?${s}` : labHref.run(id)

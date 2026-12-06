@@ -1,4 +1,5 @@
 import type { HyperBlock } from './settings'
+import type { CheckSummaryRead } from './check-summary'
 import type { ThesisSentence } from './thesis-sentence'
 import type { Job } from './jobs'
 
@@ -1187,6 +1188,11 @@ export type VariantDetail = Readonly<{
   stress?: StressBlock | null
   /** Claim and stress check families (finance-backend B2.5, #163). Absent from older backends; null with `unavailable.checkFamilies`. */
   checkFamilies?: CheckFamilies | null
+  /**
+   * The Checks tally (FV-41, `check_summary` behind `CHECK_SUMMARY_ENABLED`), read by
+   * `lib/model-lab/check-summary.ts`: served, unavailable with its reason, or absent. Never thrown.
+   */
+  checkSummary?: CheckSummaryRead
   /** A signal test's block (kind K1); absent on a strategy run and from every backend today. Null with `unavailable.signalTest`. */
   signalTest?: SignalTest | null
   /* FO-4: four blocks the backend serves on variant detail (`run-context.ts`). Absent from older backends; null with their reason. */

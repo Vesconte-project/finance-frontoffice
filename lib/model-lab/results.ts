@@ -1,4 +1,5 @@
 import { AUDIT_METRICS, AUDIT_STATUSES, AUDIT_TESTS, CHECK_SCALES, CLAIM_CHECKS, EXECUTION_MODES, STRESS_CHECKS, STRESS_REASONS, ModelLabError, ROW_FILTERS, ROW_FILTER_REASONS, ROW_FILTER_UNAVAILABLE, SIGNAL_BUCKETS, SIGNAL_CONTRACT, SIGNAL_NOT_EXERCISED, SIGNAL_NOT_EXERCISED_REASONS, SIGNAL_UNAVAILABLE, TIMING_AT, TIMING_ROLES, TIMING_PARTS, TIMING_RESOLUTIONS, TIMING_INSTANT_FIELDS, BAR_SESSIONS, BAR_CLOSES, TIME_UNITS, type TimingClock, type AuditTest, type CheckFamilies, type CheckFamily, type DetailRowFilter, type FamilyCheck, type GuardChecks, type HoldOut, type JointBar, type OverfitProbability, type PickedForward, type QuoteRefusal, type SetResults, type StageCounts, type StressBlock, type DetailTiming, type LeakageAudit, type ReturnBasis, type SignalBar, type SignalHorizon, type SignalInterval, type SignalNotExercised, type SignalStair, type SignalTest, type SignalTicker, type TestResults, type TimingInput, type TimingStop, type Variant, type VariantDetail } from './contract'
+import { readCheckSummary } from './check-summary'
 import { MISSING_REASON } from '../missing-value'
 import { readJob } from './jobs'
 import { readResultBlocks } from './result-blocks'
@@ -425,7 +426,9 @@ export function parseVariantDetail(value: unknown): VariantDetail {
   orNull(value.signalActions, (v) => listOf(v, action))
   checkPrediction(value.prediction)
   checkReasons(value.unavailable)
-  return withBlocks(withRunContext(withPhase4({ ...value, job: readJob(value.job) }))) as unknown as VariantDetail
+  // The Checks tally (FV-41): absent stays absent, null keeps its reason, a misfit is unavailable; never thrown.
+  const summary = readCheckSummary(value.checkSummary, isRecord(value.unavailable) ? value.unavailable.checkSummary : undefined, 'checkSummary' in value)
+  return withBlocks(withRunContext(withPhase4({ ...value, job: readJob(value.job), checkSummary: summary }))) as unknown as VariantDetail
 }
 
 /** The report's block list, read alone: absent stays absent; a list that is not one, or a block that does not fit, is `detail_part_unreadable`. */
@@ -906,6 +909,7 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   model_seed_has_no_effect: { word: MISSING_REASON.notCalculated, detail: 'This model ignores its seed.' },
   check_policy_invalid: { word: MISSING_REASON.notKnown, detail: 'The criteria stored with the run do not match.' },
   check_policy_version_unknown: { word: MISSING_REASON.notKnown, detail: 'The criteria are a newer version.' },
+  rigor_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'The rigor was not recorded for this run.' },
   // A keep refused (finance-backend #155): the closed reasons.
   run_not_completed: { word: MISSING_REASON.notCalculated, detail: 'The run has not finished.' },
   guard_does_not_hold: { word: MISSING_REASON.notCalculated, detail: 'A guard does not hold.' },

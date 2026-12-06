@@ -72,18 +72,18 @@ export function BaseRateLine({ benchmark, horizon, view }: { benchmark: string; 
 }
 
 /** "Under stress": each scenario's points ahead as a signed bar on one symmetric scale. */
-export function StressView({ bars, benchmark }: { bars: readonly StressBar[] | null; benchmark: string }) {
+export function StressView({ bars, benchmark, bare = false }: { bars: readonly StressBar[] | null; benchmark: string; /** Inside a card that draws its own frame and title (the Checks tab). */ bare?: boolean }) {
   if (!bars) {
-    return <BeingBuilt size="block" height={420} label="Under stress" headingLevel="h3" element="checks.stress">Points ahead with costs doubled, a day late and in each third.</BeingBuilt>
+    return <BeingBuilt size="block" height={bare ? 340 : 420} label="Under stress" headingLevel={bare ? 'h4' : 'h3'} element={bare ? undefined : 'checks.stress'}>Points ahead with costs doubled, a day late and in each third.</BeingBuilt>
   }
   const scale = symmetricScale(bars.map((b) => b.points))
   return (
-    <section aria-label="Under stress" className="h-full rounded-md md:min-h-[425px] border border-[var(--line)] bg-[var(--surface)] px-5 py-5" data-stress-view="" {...boardElement('checks.stress')}>
-      <h3 className="text-card-title text-content-primary">Under stress</h3>
+    <section aria-label="Under stress" className={bare ? 'min-w-0' : 'h-full rounded-md md:min-h-[425px] border border-[var(--line)] bg-[var(--surface)] px-5 py-5'} data-stress-view="" {...(bare ? {} : boardElement('checks.stress'))}>
+      {bare ? null : <h3 className="text-card-title text-content-primary">Under stress</h3>}
       <p className="mt-1 text-caption text-content-secondary" data-stress-scale="">{`Points ahead of ${benchmark} · scale −${scale} to +${scale}`}</p>
       <ul className="mt-4 divide-y divide-[var(--line)]">
         {bars.map((b) => (
-          <li key={b.key} className="grid min-h-9 grid-cols-[7rem_minmax(0,1fr)_5.5rem] items-center gap-3 py-1.5 text-body-sm" data-stress-bar={b.key}>
+          <li key={b.key} className="grid min-h-9 grid-cols-[minmax(5.5rem,7rem)_minmax(0,1fr)_5.5rem] items-center gap-3 py-1.5 text-body-sm" data-stress-bar={b.key}>
             <span className="text-content-primary">{b.name}</span>
             {b.points === null ? <span /> : <SignedBar value={b.points} scale={scale} />}
             <span className={cn('text-right font-mono text-[13px] tabular-nums', b.points === null ? 'text-content-muted' : toneClass(signTone(b.points)))}>

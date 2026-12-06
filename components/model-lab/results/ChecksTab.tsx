@@ -1,0 +1,665 @@
+import Link from 'next/link'
+import BeingBuilt, { BeingBuiltCell } from '@/components/ui/BeingBuilt'
+import MissingValue from '@/components/ui/MissingValue'
+import PromptPanel from '@/components/ui/PromptPanel'
+import { buttonClass } from '@/components/ui/Button'
+import { PhoneLine } from '../PhoneFold'
+import AvailTag from '../frame/AvailTag'
+import { GuardWarning } from '../run/RunBlocks'
+import { BaseRateLine, StressView, TestWithHoldOut, holdOutDrawn } from './ChecksBlocks'
+import { GlyphKey, GlyphMark } from './marks'
+import { boardElement } from '@/lib/model-lab/board-elements'
+import { checkAnchor } from '@/lib/model-lab/checks'
+import {
+  blockingGuards, guardLine, placeboGroup, tallyOf, PICKED_AFTER_LINE,
+  type CheckSummaryRead, type StateCount, type TallyStat,
+} from '@/lib/model-lab/check-summary'
+import type { CheckFamilies, GuardCheck, GuardState, HoldOut, LeakageAudit } from '@/lib/model-lab/contract'
+import { GUARD_STATE_WORD, GUARD_WORDS, guardAnchor } from '@/lib/model-lab/guards'
+import { holdOutPhase } from '@/lib/model-lab/holdout'
+import { reasonText, reasonWord } from '@/lib/model-lab/results'
+import { BOARD_CHECK_NAME, GLYPH_CHAR, pointsText, type BaseRateView, type CheckLine, type Glyph, type StressBar } from '@/lib/model-lab/results-view'
+import { EVIDENCE_TITLE, LOCKED_REASONS, type EvidencePage } from '@/lib/model-lab/run-report'
+import FocusOnArrival from './FocusOnArrival'
+import { stateCopy } from '@/lib/state-copy'
+import { cn } from '@/lib/utils'
+
+/*
+ * The Checks tab after FV-41 (C2 boards, RUN-REPORT-EXPERT-CONTENT §11, CRITIQUE-FV41-2):
+ * the tally of three served family counts (`check_summary` only, never counted here), the
+ * guard warning naming every guard that blocks a keep, then the five cards of the C2 grid.
+ * Below 768 px each card is one line that opens (`PhoneLine` with `keep`), all closed, each
+ * keeping its summary while open. Every row is a link to the page that backs it; the evidence
+ * pages sit under Checks (`&evidence=`), with "All evidence" as their index.
+ */
+
+/** Where a row's evidence lives: a tab of the report, an evidence page under Checks, or a card on this page. */
+export type Dest = 'overview' | 'costs' | 'falls-timing' | 'stress' | 'leak' | 'luck' | 'calib' | 'folds' | 'drivers' | 'tested'
+
+/** The board's destination of each row (gen.py HOLD, LUCK, GUARDS). */
+const ROW_DEST: Readonly<Record<string, Dest>> = {
+  excess_after_costs: 'overview', skill_above_base_rate: 'calib', calibrated: 'calib',
+  costs_x2: 'costs', one_day_late: 'leak', break_even_cost: 'costs', each_sub_period: 'stress', skill_positive_per_fold: 'folds',
+  sharpe_above_chance: 'luck', deflated_sharpe: 'luck', other_seeds_agree: 'luck', fluke: 'luck', placebo: 'leak',
+  inputs_known_before_use: 'falls-timing', traded_after_signal: 'falls-timing', costs_charged: 'costs',
+  benchmark_priced_every_day: 'tested', period_used_vs_asked: 'tested', snapshot_by_content_hash: 'tested',
+}
+
+/** The fixed words of a locked card: the board's rows, never values (FV-37). */
+const LOCKED_HOLD_UP = { claims: ['Ahead after costs', 'Calibrated'], stress: ['Costs ×2', 'One day late', 'Break-even cost', 'Each third ahead', 'Each step ahead'] }
+const LUCK_LOCKED_FIXED = ['Sharpe above chance', 'Deflated Sharpe']
+const PLANS_HREF = '/pricing'
+
+type Props = Readonly<{
+  summary: CheckSummaryRead | undefined
+  families: CheckFamilies | null
+  /** Why the families are not served (a plan reason locks the cards), null when served. */
+  familiesReason: string | null
+  familiesLocked: boolean
+  holdUp: readonly CheckLine[]
+  /** "Could it be luck?" rows on the internal plan; null below it (the luck block is internal only). */
+  luck: readonly CheckLine[] | null
+  guards: readonly GuardCheck[] | null
+  guardsReason: string | null
+  guardsLocked: boolean
+  audit: Readonly<{ served: LeakageAudit | null | undefined; reason: string | null; locked: boolean }>
+  stress: readonly StressBar[] | null
+  benchmark: string
+  horizon: string | null
+  baseRate: BaseRateView
+  judgedOn: React.ReactNode
+  holdOut: HoldOut
+  holdOutServed: React.ReactNode | null
+  /** The address of a tab, an evidence page or a card of this report. */
+  href: (dest: Dest | 'all' | EvidencePage) => string
+}>
+
+/* ---------- glyphs and fragments ---------- */
+
+/** A glyph for the eye only (the link or button around it carries the words); × also in the loss colour. */
+function InkGlyph({ state }: { state: StateCount['state'] | 'holds' }) {
+  const glyph: Glyph = state === 'not_evaluated' ? 'not_run' : state
+  return (
+    <span aria-hidden="true" className={cn('inline-flex w-3 justify-center font-mono leading-none', state === 'does_not_hold' && 'text-[var(--down)]')} data-tally-glyph={glyph}>
+      {glyph === 'unclear' ? <span className="block h-[1.5px] w-2 bg-current" /> : GLYPH_CHAR[glyph]}
+    </span>
+  )
+}
+
+function StateSet({ states }: { states: readonly Readonly<{ state: StateCount['state'] | 'holds'; n: number }>[] }) {
+  return (
+    <>
+      {states.map((s) => (
+        <span key={s.state} className={cn('inline-flex items-center gap-1 font-mono text-[12px] tabular-nums', s.state === 'does_not_hold' && 'text-[var(--down)]')}>
+          <InkGlyph state={s.state} />{s.n}
+        </span>
+      ))}
+    </>
+  )
+}
+
+type RowState = 'does_not_hold' | 'unclear' | 'not_evaluated' | 'holds'
+const ORDER: readonly RowState[] = ['does_not_hold', 'unclear', 'not_evaluated', 'holds']
+const stateOfGlyph = (g: Glyph): RowState | null => (g === 'not_run' ? 'not_evaluated' : g === 'measured' ? null : g)
+
+/** The served rows of one card, by state, worst first and holds last: a summary of what the card draws, never a family count. */
+function rowStates(lines: readonly CheckLine[]): readonly Readonly<{ state: RowState; n: number }>[] {
+  return ORDER.map((state) => ({ state, n: lines.filter((l) => stateOfGlyph(l.glyph) === state).length })).filter((s) => s.n > 0)
+}
+const ROW_WORDS: Readonly<Record<RowState, readonly [string, string]>> = { holds: ['holds', 'hold'], does_not_hold: ['does not hold', 'do not hold'], unclear: ['unclear', 'unclear'], not_evaluated: ['not run', 'not run'] }
+function rowWords(lines: readonly CheckLine[]): string {
+  const by = rowStates(lines)
+  return ['holds', 'does_not_hold', 'unclear', 'not_evaluated'].flatMap((st) => by.filter((s) => s.state === st)).map((s) => `${s.n} ${ROW_WORDS[s.state][s.n === 1 ? 0 : 1]}`).join(', ')
+}
+
+function Frag({ children }: { children: React.ReactNode }) {
+  return <span className="inline-flex items-center gap-1.5 whitespace-nowrap">{children}</span>
+}
+
+/* ---------- the tally ---------- */
+
+function Stat({ stat, href }: { stat: TallyStat; href: string }) {
+  return (
+    <a
+      href={href}
+      aria-label={stat.name}
+      className="grid min-h-11 min-w-0 content-start text-content-primary no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] md:grid-cols-[auto_auto] md:justify-start md:gap-x-2.5 max-[379px]:grid-cols-[minmax(0,1fr)_auto] max-[379px]:items-baseline max-[379px]:gap-x-2.5 max-[379px]:border-t max-[379px]:border-[var(--line)] max-[379px]:py-1 max-[379px]:first:border-t-0"
+      data-tally-stat={stat.family}
+    >
+      <span className={cn('whitespace-nowrap leading-tight md:col-span-2 max-[379px]:col-start-2 max-[379px]:row-start-1 max-[379px]:text-right', stat.word ? 'text-[15px] text-content-secondary max-[379px]:text-[13px]' : 'font-mono text-[21px] tabular-nums md:text-[23px] max-[379px]:text-[18px]')} data-tally-figure="">
+        {stat.figure}
+      </span>
+      <span className="whitespace-nowrap text-[12.5px] text-content-secondary max-[379px]:col-start-1 max-[379px]:row-span-2 max-[379px]:row-start-1 max-[379px]:self-center max-[379px]:text-[13px] max-[379px]:text-content-primary" data-tally-label="">{stat.label}</span>
+      <span className="flex min-h-4 items-center gap-2.5 whitespace-nowrap text-content-secondary md:self-center max-[379px]:col-start-2 max-[379px]:justify-end" data-tally-states="">
+        <StateSet states={stat.states} />
+        {stat.locked ? <span className="text-[12px] text-content-muted">{`${stat.locked} locked`}</span> : null}
+        {stat.family === 'claim' && stat.name.includes(PICKED_AFTER_LINE) ? <span className="hidden text-[12px] max-[379px]:inline">· Picked after results</span> : null}
+      </span>
+    </a>
+  )
+}
+
+function GuardsWarning({ summary }: { summary: CheckSummaryRead | undefined }) {
+  const blocking = blockingGuards(summary)
+  if (!blocking) return null
+  const first = GUARD_WORDS[blocking.first.id].question
+  const one = blocking.more === 0
+  const head = stateCopy('lab.run.guard-fails', { name: first })
+  const button = one ? head.primary : stateCopy('lab.run.guards-fail', { count: blocking.all.length, list: first }).primary
+  const description = one ? head.description : stateCopy('lab.run.guards-blocking', { name: first, count: blocking.more }).description
+  const target = `#${guardAnchor(blocking.first.id)}`
+  return (
+    <div data-guard-warning={blocking.all.map((g) => g.id).join(' ')} data-guards-blocking={blocking.all.length}>
+      <PromptPanel
+        surface="inline"
+        compact
+        status={head.status}
+        statusLabel={head.statusLabel}
+        title={head.title}
+        description={
+          <>
+            {description}
+            {/* Below 380 px the button gives way to a link that ends the sentence, with a 44 px target. */}
+            <a href={target} className="ml-1 hidden min-h-11 items-center align-middle text-content-primary underline underline-offset-2 max-[379px]:-my-3 max-[379px]:inline-flex" data-guard-warning-link="">{`${button} ›`}</a>
+          </>
+        }
+        actions={<a href={target} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'max-[379px]:hidden')} data-guard-warning-button="">{button}</a>}
+      />
+    </div>
+  )
+}
+
+/** The three stats, the caption, "All evidence" and the key; "Being built" at full size when the summary is not served. */
+export function ChecksTally({ summary, href, first }: { summary: CheckSummaryRead | undefined; href: Props['href']; first: Readonly<{ claim: string; stress: string; guard: string }> }) {
+  const tally = tallyOf(summary)
+  if (tally.kind === 'being-built') {
+    return (
+      <div data-checks-tally-state="being-built">
+        <BeingBuilt size="block" height={92} label="Checks counted" headingLevel="h2">Claims, stress tests and guards, each group counted on its own.</BeingBuilt>
+      </div>
+    )
+  }
+  const allEvidence = (
+    <Link href={href('all')} className="ml-auto inline-flex min-h-11 shrink-0 items-center text-body-sm text-content-primary underline underline-offset-2 md:min-h-0" data-all-evidence="">All evidence ›</Link>
+  )
+  const target = (s: TallyStat) => `#${first[s.family]}`
+  return (
+    <div className="flex flex-col gap-0.5" data-checks-tally-state={tally.kind}>
+      {tally.kind === 'served' ? <GuardsWarning summary={summary} /> : null}
+      <div className="flex items-start gap-x-[22px] max-md:grid max-md:grid-cols-[repeat(3,minmax(0,max-content))] max-md:justify-between max-md:gap-x-2 max-md:gap-y-1 max-[379px]:grid-cols-1 max-[379px]:gap-0 md:mt-1.5" data-checks-tally="">
+        {tally.stats.map((s) => (tally.kind === 'locked' ? (
+          <a key={s.family} href={PLANS_HREF} aria-label={s.name} className="grid min-h-11 content-start text-content-primary no-underline max-[379px]:grid-cols-[minmax(0,1fr)_auto] max-[379px]:items-center" data-tally-stat={s.family}>
+            <span className="text-[15px] leading-tight text-content-secondary max-[379px]:col-start-2 max-[379px]:text-[13px]" data-tally-figure="">{s.figure}</span>
+            <span className="text-[12.5px] text-content-secondary max-[379px]:col-start-1 max-[379px]:row-start-1" data-tally-label="">{s.label}</span>
+          </a>
+        ) : <Stat key={s.family} stat={s} href={target(s)} />))}
+        <GlyphKey className="ml-auto hidden self-end whitespace-nowrap pb-1 md:flex md:flex-nowrap md:gap-x-3" />
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3 max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-2.5">
+        {tally.kind === 'served' && tally.picked ? (
+          <p className="m-0 border-l-2 border-[var(--accent)] py-px pl-2.5 text-[13px] text-content-primary max-md:col-span-2 max-md:mb-1 max-[379px]:hidden" data-picked-after-line="">{PICKED_AFTER_LINE}</p>
+        ) : null}
+        <span className="text-caption leading-snug text-content-secondary" data-tally-caption="">{tally.kind === 'served' ? tally.caption : 'Shown on the Pro plan and above.'}</span>
+        {tally.kind === 'served' ? allEvidence : <Link href={PLANS_HREF} className="ml-auto inline-flex min-h-11 items-center text-body-sm text-content-primary underline underline-offset-2 md:min-h-0" data-see-plans="">See plans</Link>}
+        {tally.kind === 'served' ? <GlyphKey className="col-span-2 flex-nowrap justify-between gap-x-2 whitespace-nowrap text-[11px] md:hidden [&_li]:gap-1" /> : null}
+      </div>
+    </div>
+  )
+}
+
+/* ---------- rows ---------- */
+
+function RowLink({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) {
+  return (
+    <Link href={href} className={cn('flex min-h-9 w-full items-center gap-3 py-1.5 text-body-sm text-content-primary no-underline hover:bg-[var(--surface-raised,var(--bg))] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)] max-md:min-h-11', className)}>
+      {children}
+      <span aria-hidden="true" className="w-3 shrink-0 text-center text-content-muted">›</span>
+    </Link>
+  )
+}
+
+/** A row is targeted from a link to its check: marked by its outline and background (P4-arrive-guard). */
+const TARGET = 'scroll-mt-24 target:bg-[var(--surface-raised,var(--bg))] target:outline target:outline-[1.5px] target:-outline-offset-[1.5px] target:outline-[var(--accent)]'
+
+function Rows({ lines, href, label, tight }: { lines: readonly CheckLine[]; href: Props['href']; label: string; tight?: boolean }) {
+  return (
+    <ul aria-label={label} className="divide-y divide-[var(--line)]" data-check-list="">
+      {lines.map((l) => (
+        <li key={l.id} id={l.state ? checkAnchor(l.id) : undefined} className={TARGET} data-check-line={l.id} data-check-glyph={l.glyph} data-family-check={l.state ? l.id : undefined} data-check-family={l.family ?? undefined} data-check-state={l.state ?? undefined}>
+          <RowLink href={href(ROW_DEST[l.id] ?? 'all')} className={tight ? 'min-h-8' : undefined}>
+            <GlyphMark glyph={l.glyph} />
+            <span className="min-w-0 flex-1">{l.name}</span>
+            {l.value !== null ? (
+              <span className="shrink-0 font-mono text-[13px] tabular-nums text-content-secondary">{l.value}</span>
+            ) : (
+              <span className="shrink-0 font-mono text-[13px] text-content-muted">{l.missing ? <MissingValue variant="label" reason={l.missing} detail={l.missingDetail ?? undefined} subject={l.name} /> : null}</span>
+            )}
+          </RowLink>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** Rows a plan does not see: their fixed names and an empty slot, hidden values never sent (FV-37). */
+function LockedRows({ names, className }: { names: readonly string[]; className?: string }) {
+  return (
+    <ul className={cn('divide-y divide-[var(--line)]', className)} data-locked-rows={names.length}>
+      {names.map((name) => (
+        <li key={name} aria-label={`${name}: locked on your plan`} className="flex min-h-9 items-center gap-3 py-1.5 text-body-sm max-md:min-h-11" data-locked-row="">
+          <span aria-hidden="true" className="w-4 shrink-0" />
+          <span aria-hidden="true" className="min-w-0 flex-1 text-content-primary">{name}</span>
+          <span aria-hidden="true" className="h-2 w-16 shrink-0 rounded-sm bg-[var(--line)]" data-locked-slot="" />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+const FamilyRule = () => <div aria-hidden="true" className="h-0.5 bg-[var(--line)]" data-family-rule="" />
+
+/** "Locked · plan" with "See plans", in a locked card's header (desktop) and as a row in the open line (phone). */
+function LockHead() {
+  return (
+    <span className="inline-flex items-center gap-2.5">
+      <AvailTag tag="Locked · plan" />
+      <Link href={PLANS_HREF} className={buttonClass({ variant: 'secondary', size: 'sm' })}>See plans</Link>
+    </span>
+  )
+}
+function LockRow({ words }: { words: string }) {
+  return (
+    <div className="mt-2.5 flex items-center justify-between gap-2.5 text-[13px] text-content-secondary md:hidden" data-lock-row="">
+      <span><AvailTag tag="Locked · plan" className="mr-1.5" />{words}</span>
+      <Link href={PLANS_HREF} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'min-h-11 shrink-0')}>See plans</Link>
+    </div>
+  )
+}
+
+/* ---------- a card: the C2 card from 768 px, one line that opens below ---------- */
+
+function CheckCard({ lineKey, title, sub, summary, words, aside, id, element, className, children }: {
+  lineKey: 'holdup' | 'stress' | 'luck' | 'holdout' | 'guards'
+  title: string
+  sub?: string | null
+  summary: React.ReactNode
+  words: string
+  aside?: React.ReactNode
+  id?: string
+  element?: string
+  className?: string
+  children: React.ReactNode
+}) {
+  return (
+    <PhoneLine
+      label={title}
+      summary={summary}
+      keep={{ words, analytics: `checks-line-${lineKey}` }}
+      data={`checks-${lineKey}`}
+      className="min-w-0 max-md:rounded-md max-md:border max-md:border-[var(--line)] max-md:bg-[var(--surface)]"
+      bodyClassName="h-full"
+    >
+      <section aria-label={title} id={id} className={cn('h-full min-w-0 scroll-mt-24 bg-[var(--surface)] max-md:border-t max-md:border-[var(--line)] max-md:px-3.5 max-md:pb-3 md:rounded-md md:border md:border-[var(--line)] md:p-5', className)} data-checks-card={lineKey} {...(element ? boardElement(element) : {})}>
+        <div className="mb-3 hidden items-start justify-between gap-3 md:flex">
+          <h3 className="text-card-title text-content-primary">{title}</h3>
+          {aside ?? (sub ? <span className="text-caption text-content-secondary">{sub}</span> : null)}
+        </div>
+        {sub ? <p className="mb-1 mt-2 text-caption text-content-secondary md:hidden">{sub}</p> : null}
+        {children}
+      </section>
+    </PhoneLine>
+  )
+}
+
+/* ---------- the placebo and leakage row ---------- */
+
+type Placebo = Readonly<{ glyph: Glyph | null; value: string | null; missing: Readonly<{ word: string; detail: string }> | null; locked: boolean; building: boolean; words: string; short: React.ReactNode }>
+
+/**
+ * One value in both places (C2 item 5): the placebo family's served count with its worst
+ * state once the summary serves it (policy v3); until then the audit's tests with no verdict;
+ * locked below Pro; its served reason when null; "Being built" where it is not served at all.
+ */
+function placeboOf(summary: CheckSummaryRead | undefined, families: CheckFamilies | null, audit: Props['audit']): Placebo {
+  const group = placeboGroup(summary)
+  const counts = group?.counts ?? (families?.placebo?.checks.length ? families.placebo.counts : null)
+  if (counts) {
+    const worst: Glyph = counts.doesNotHold ? 'does_not_hold' : counts.unclear ? 'unclear' : counts.notEvaluated ? 'not_run' : 'holds'
+    const value = `${counts.holds} of ${counts.checks} hold`
+    const worstWord = worst === 'holds' ? '' : `, worst ${worst === 'not_run' ? 'not run' : worst === 'does_not_hold' ? 'does not hold' : 'unclear'}`
+    return { glyph: worst, value, missing: null, locked: false, building: false, words: `${value}${worstWord}`, short: <><InkGlyph state={worst === 'not_run' ? 'not_evaluated' : worst} /><span className="font-mono">{` ${counts.holds} of ${counts.checks}`}</span></> }
+  }
+  if (audit.locked) return { glyph: null, value: null, missing: null, locked: true, building: false, words: 'locked on your plan', short: 'Locked · plan' }
+  if (audit.served) {
+    const n = audit.served.counts.tests
+    return { glyph: null, value: `${n} tests · no verdict`, missing: null, locked: false, building: false, words: `${n} tests, no verdict`, short: 'no verdict' }
+  }
+  if (audit.served === null) {
+    const code = audit.reason ?? 'not_recorded'
+    return { glyph: 'not_run', value: null, missing: { word: reasonWord(code), detail: reasonText(code) }, locked: false, building: false, words: reasonWord(code).toLowerCase(), short: <InkGlyph state="not_evaluated" /> }
+  }
+  return { glyph: null, value: null, missing: null, locked: false, building: true, words: 'being built', short: 'Being built' }
+}
+
+function PlaceboRow({ placebo, href }: { placebo: Placebo; href: string }) {
+  if (placebo.locked) return <LockedRows names={['Placebo and leakage']} />
+  return (
+    <ul className="divide-y divide-[var(--line)]" aria-label="Leakage audit">
+      <li className={TARGET} data-check-line="placebo" data-placebo-value={placebo.value ?? (placebo.building ? 'being-built' : 'missing')}>
+        <RowLink href={href} className="min-h-8">
+          {placebo.glyph ? <span aria-label={`Worst: ${placebo.glyph === 'not_run' ? 'not run' : placebo.glyph.replaceAll('_', ' ')}`} role="img"><GlyphMark glyph={placebo.glyph} className="[&]:pointer-events-none" /></span> : <span aria-hidden="true" className="w-4 shrink-0" />}
+          <span className="min-w-0 flex-1">Placebo and leakage</span>
+          {placebo.value ? <span className="shrink-0 font-mono text-[13px] tabular-nums text-content-secondary">{placebo.value}</span>
+            : placebo.missing ? <span className="shrink-0 font-mono text-[13px] text-content-muted"><MissingValue variant="label" reason={placebo.missing.word} detail={placebo.missing.detail} subject="Placebo and leakage" /></span>
+            : <span className="shrink-0 text-caption text-content-muted" data-being-built="checks.placebo">Being built</span>}
+        </RowLink>
+      </li>
+    </ul>
+  )
+}
+
+/* ---------- the tab ---------- */
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+export default function ChecksTab(p: Props) {
+  const { href } = p
+  const placebo = placeboOf(p.summary, p.families, p.audit)
+  const claimsUp = p.holdUp.filter((l) => l.family === 'claim')
+  const stressUp = p.holdUp.filter((l) => l.family === 'stress')
+  const familiesServed = !!p.families && !p.familiesLocked
+
+  // The tally's targets: each stat opens the first row of its family (on a phone, its line).
+  const firstLuckClaim = p.luck?.find((l) => l.family === 'claim' && l.state)
+  const first = {
+    claim: claimsUp[0] ? checkAnchor(claimsUp[0].id) : firstLuckClaim ? checkAnchor(firstLuckClaim.id) : 'checks-holdup',
+    stress: stressUp[0] ? checkAnchor(stressUp[0].id) : 'checks-holdup',
+    guard: p.guards?.[0] ? guardAnchor(p.guards[0].id) : 'guards',
+  }
+
+  /* Does it hold up? */
+  const holdSub = familiesServed ? `${plural(claimsUp.length, 'claim', 'claims')}, then ${plural(stressUp.length, 'stress test', 'stress tests')}` : null
+  const holdSummary = familiesServed ? (
+    <>
+      <Frag>Claims <StateSet states={rowStates(claimsUp)} /></Frag>
+      <Frag>Stress tests <StateSet states={rowStates(stressUp)} /></Frag>
+    </>
+  ) : p.familiesLocked ? <Frag>Locked · plan</Frag> : <Frag>{reasonWord(p.familiesReason ?? 'not_recorded')}</Frag>
+  const holdWords = familiesServed ? `Claims: ${rowWords(claimsUp) || 'none'}. Stress tests: ${rowWords(stressUp) || 'none'}.` : p.familiesLocked ? 'Locked on your plan.' : `${reasonWord(p.familiesReason ?? 'not_recorded')}.`
+  const holdCard = (
+    <CheckCard lineKey="holdup" title="Does it hold up?" sub={holdSub} summary={holdSummary} words={holdWords} id="checks-holdup" element="checks.hold-up" className="md:min-h-[426px]" aside={p.familiesLocked ? <LockHead /> : undefined}>
+      {familiesServed ? (
+        <>
+          <Rows lines={claimsUp} href={href} label="Claims" />
+          <FamilyRule />
+          <Rows lines={stressUp} href={href} label="Stress tests" tight />
+        </>
+      ) : p.familiesLocked ? (
+        <>
+          <LockRow words="Shown on the Pro plan and above." />
+          <LockedRows names={LOCKED_HOLD_UP.claims} />
+          <FamilyRule />
+          <LockedRows names={LOCKED_HOLD_UP.stress} />
+        </>
+      ) : (
+        <p className="py-2 text-body-sm"><MissingValue variant="label" reason={reasonWord(p.familiesReason ?? 'not_recorded')} detail={reasonText(p.familiesReason ?? 'not_recorded')} subject="Claims and stress tests" /></p>
+      )}
+      <BaseRateLine benchmark={p.benchmark} horizon={p.horizon} view={p.baseRate} />
+      {familiesServed ? (
+        <div className="mt-3 space-y-1">
+          {p.families?.claim.pickedAfterResults ? <p className="text-caption text-content-primary" data-picked-after-line="">{PICKED_AFTER_LINE}</p> : p.judgedOn}
+        </div>
+      ) : null}
+    </CheckCard>
+  )
+
+  /* Under stress */
+  const bars = p.stress
+  const asRun = bars?.find((b) => b.key === 'base')?.points ?? null
+  const worstBar = bars?.filter((b) => b.key !== 'base' && b.points !== null).sort((a, b) => (a.points as number) - (b.points as number))[0] ?? null
+  const stressSummary = bars ? (
+    <>
+      {asRun !== null ? <Frag>{`As run ${pointsText(asRun)}`}</Frag> : null}
+      {worstBar ? <Frag>{`Worst: ${worstBar.name} ${pointsText(worstBar.points as number)}`}</Frag> : null}
+    </>
+  ) : <Frag>Being built</Frag>
+  const stressWords = bars ? [asRun !== null ? `As run, ${pointsText(asRun)} against ${p.benchmark}.` : null, worstBar ? `Worst: ${worstBar.name}, ${pointsText(worstBar.points as number)}.` : null].filter(Boolean).join(' ') : 'Being built.'
+  const stressCard = (
+    <CheckCard lineKey="stress" title="Under stress" summary={stressSummary} words={stressWords} id="under-stress" element="checks.stress" className="md:min-h-[425px]">
+      <StressView bars={bars} benchmark={p.benchmark} bare />
+    </CheckCard>
+  )
+
+  /* Could it be luck? */
+  const luckLocked = !p.luck
+  const luckClaims = p.luck?.filter((l) => l.family === 'claim') ?? []
+  const luckStress = p.luck?.filter((l) => l.family === 'stress') ?? []
+  const luckOther = p.luck?.filter((l) => l.family !== 'claim' && l.family !== 'stress' && l.id !== 'placebo') ?? []
+  const luckSub = p.luck
+    ? `${plural(luckClaims.length, 'claim', 'claims')}${luckStress.length ? `, ${plural(luckStress.length, 'stress test', 'stress tests')}` : ''}, then ${luckOther.length + 1} not counted`
+    : null
+  // Rows the plan withholds: the two luck claims, any row whose bar the chance line raised (named in the families' `unavailable`), then the fluke chance and other seeds.
+  const withheldRaised = p.families
+    ? Object.entries(p.families.unavailable).filter(([k, r]) => LOCKED_REASONS.has(r) && /^(claim|stress)\./.test(k)).map(([k]) => k.split('.')[1]).filter((k) => k !== 'sharpeAboveChance' && k !== 'deflatedSharpe' && k !== 'otherSeedsAgree')
+    : []
+  const raisedNames = withheldRaised.map((k) => BOARD_CHECK_NAME[k.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`) as keyof typeof BOARD_CHECK_NAME]).filter(Boolean)
+  const lockedLuckNames = [...LUCK_LOCKED_FIXED, ...(p.familiesLocked || !p.families ? ['Beats base rate'] : raisedNames), 'Fluke chance', 'Other seeds']
+  const luckSummary = luckLocked ? (
+    <>
+      <Frag>Locked · plan</Frag>
+      {!placebo.locked ? <Frag>Placebo and leakage {placebo.short}</Frag> : null}
+    </>
+  ) : (
+    <>
+      <Frag>Claims <StateSet states={rowStates(luckClaims)} /></Frag>
+      {[...luckStress, ...luckOther].map((l) => <Frag key={l.id}>{l.name} {l.glyph === 'measured' ? <span className="font-mono">{l.value}</span> : <InkGlyph state={stateOfGlyph(l.glyph) ?? 'not_evaluated'} />}</Frag>)}
+      <Frag>Placebo and leakage {placebo.glyph ? <InkGlyph state={placebo.glyph === 'not_run' ? 'not_evaluated' : (placebo.glyph as RowState)} /> : placebo.short}</Frag>
+    </>
+  )
+  const luckWords = luckLocked
+    ? `${lockedLuckNames.length + (placebo.locked ? 1 : 0)} rows locked on your plan.${placebo.locked ? '' : ` Placebo and leakage: ${placebo.words}.`}`
+    : [`Claims: ${rowWords(luckClaims) || 'none'}.`, ...[...luckStress, ...luckOther].map((l) => `${l.name}: ${l.value ?? (l.glyph === 'not_run' ? 'not run' : rowWords([l]))}.`), `Placebo and leakage: ${placebo.words}.`].join(' ')
+  const luckCard = (
+    <CheckCard lineKey="luck" title="Could it be luck?" sub={luckSub} summary={luckSummary} words={luckWords} id="checks-luck" element="checks.luck" className="md:min-h-[275px]" aside={luckLocked ? <LockHead /> : undefined}>
+      {p.luck ? (
+        <>
+          <Rows lines={luckClaims} href={href} label="Luck claims" />
+          <FamilyRule />
+          {luckStress.length ? <><Rows lines={luckStress} href={href} label="Luck stress tests" tight /><FamilyRule /></> : null}
+          <Rows lines={luckOther} href={href} label="Not counted" tight />
+          <PlaceboRow placebo={placebo} href={href('leak')} />
+        </>
+      ) : (
+        <>
+          <LockRow words="See how far chance alone gets, on the internal plan." />
+          <LockedRows names={lockedLuckNames} />
+          <FamilyRule />
+          <PlaceboRow placebo={placebo} href={href('leak')} />
+        </>
+      )}
+    </CheckCard>
+  )
+
+  /* Hold-out */
+  const phase = holdOutPhase(p.holdOut)
+  const drawn = holdOutDrawn(p.holdOut, p.holdOutServed)
+  const holdOutText = !p.holdOut.applied ? 'No hold-out in this run' : phase === 'opened' ? 'Opened' : p.holdOut.months ? `Sealed ${p.holdOut.months} months · not opened` : 'Sealed · not opened'
+  const holdOutCard = (
+    <CheckCard lineKey="holdout" title="Hold-out" summary={<Frag>{holdOutText}</Frag>} words={`${holdOutText}.`} id="checks-holdout" element="checks.hold-out" className="md:min-h-[275px]">
+      <div className="space-y-3 pt-1" data-holdout-board={drawn ? 'served' : p.holdOut.applied ? 'being-built' : 'none'}>
+        {drawn ? p.holdOutServed : p.holdOut.applied ? <BeingBuiltCell subject="Tested and sealed stretches" height={40} element="checks.holdout-timeline" className="w-full" /> : <p className="flex min-h-10 w-full items-center text-body-sm text-content-secondary" data-holdout-unused="" {...boardElement('checks.holdout-timeline')}>{holdOutText}</p>}
+        <TestWithHoldOut />
+      </div>
+    </CheckCard>
+  )
+
+  /* Guards */
+  const gl = guardLine(p.summary)
+  const guardRows: readonly Readonly<{ state: RowState; n: number }>[] = p.guards ? ORDER.map((state) => ({ state, n: p.guards!.filter((g) => g.state === state).length })).filter((s) => s.n > 0) : []
+  const guardsSummary = p.guardsLocked ? <Frag>Locked · plan</Frag> : (
+    <>
+      {gl ? <Frag>{gl.text} <StateSet states={gl.states} /></Frag> : p.guards ? <Frag><StateSet states={guardRows} /></Frag> : <Frag>{reasonWord(p.guardsReason ?? 'not_recorded')}</Frag>}
+      <Frag>Placebo and leakage {placebo.short}</Frag>
+    </>
+  )
+  const guardsWords = p.guardsLocked ? 'Locked on your plan.' : `${gl ? gl.words : p.guards ? rowWords(p.guards.map((g) => ({ id: 'fluke', name: g.id, glyph: g.state === 'not_evaluated' ? 'not_run' : g.state === 'not_applicable' ? 'measured' : g.state, value: null, missing: null }) as CheckLine)) : reasonWord(p.guardsReason ?? 'not_recorded')}. Placebo and leakage: ${placebo.words}.`
+  const guardNames = Object.values(GUARD_WORDS).map((g) => g.question)
+  const guardsCard = (
+    <CheckCard lineKey="guards" title="Guards" sub={p.guards ? `${plural(p.guards.length, 'guard', 'guards')}, then the leakage audit` : null} summary={guardsSummary} words={guardsWords} id="guards" aside={p.guardsLocked ? <LockHead /> : undefined}>
+      {p.guards ? (
+        <>
+          {/* Without the served summary, the guards that do not hold are still named, from their rows. */}
+          {p.summary?.kind !== 'served' ? <div className="mb-3"><GuardWarning guards={p.guards} checksHref="" /></div> : null}
+          <ul aria-label="Guards" className="grid gap-x-8 md:grid-cols-2" data-checks="">
+            {p.guards.map((g) => (
+              <li key={g.id} id={guardAnchor(g.id)} className={cn('border-t border-[var(--line)]', TARGET)} data-check-row={g.id} data-check-state={g.state}>
+                <RowLink href={href(ROW_DEST[g.id] ?? 'all')}>
+                  <GlyphMark glyph={guardGlyph(g.state)} />
+                  <span className="min-w-0 flex-1">{GUARD_WORDS[g.id].question}</span>
+                  <span className="shrink-0 font-mono text-[13px] text-content-secondary">{GUARD_STATE_WORD[g.state]}</span>
+                </RowLink>
+              </li>
+            ))}
+          </ul>
+          <FamilyRule />
+          <PlaceboRow placebo={placebo} href={href('leak')} />
+        </>
+      ) : p.guardsLocked ? (
+        <>
+          <LockRow words="Shown on the Pro plan and above." />
+          <LockedRows names={guardNames} className="md:grid md:grid-cols-2 md:gap-x-8 md:divide-y-0 md:[&>li]:border-t md:[&>li]:border-[var(--line)]" />
+          <FamilyRule />
+          <LockedRows names={['Placebo and leakage']} />
+        </>
+      ) : (
+        <p className="py-2 text-body-sm"><MissingValue variant="label" reason={reasonWord(p.guardsReason ?? 'not_recorded')} detail={reasonText(p.guardsReason ?? 'not_recorded')} subject="Guards" /></p>
+      )}
+    </CheckCard>
+  )
+
+  return (
+    <div className="space-y-3 md:space-y-4" data-report-checks="">
+      <ChecksTally summary={p.summary} href={href} first={first} />
+      <div className="flex flex-col gap-2 md:grid md:grid-cols-2 md:gap-4" data-checks-cards="">
+        {holdCard}
+        {stressCard}
+        {luckCard}
+        {holdOutCard}
+        <div className="md:col-span-2">{guardsCard}</div>
+      </div>
+    </div>
+  )
+}
+
+const guardGlyph = (s: GuardState): Glyph => (s === 'holds' ? 'holds' : s === 'does_not_hold' ? 'does_not_hold' : s === 'not_evaluated' ? 'not_run' : 'measured')
+
+/* ---------- the evidence under Checks: the index and each page's frame (C2-index, C2 evnav) ---------- */
+
+type Audit = Props['audit']
+
+/** What each page backs (the board's "Checks: …" line); on a plan without luck, Beats base rate is marked locked (N4). */
+function backs(page: EvidencePage, luckLocked: boolean): string {
+  const lock = luckLocked ? ' (locked)' : ''
+  switch (page) {
+    case 'leak': return 'Checks: Placebo and leakage · Inputs known before use'
+    case 'timing': return 'Checks: Inputs known before use · Traded after the signal'
+    case 'folds': return `Checks: Each step ahead · Beats base rate${lock}`
+    case 'calib': return `Checks: Calibrated · Beats base rate${lock}`
+    case 'luck': return `Checks: Sharpe above chance · Deflated Sharpe${luckLocked ? ' · Beats base rate' : ''} · Fluke chance · Other seeds`
+    case 'drivers': return 'Opened from This run'
+    case 'tested': return 'Checks: Snapshot identified · Period used matches · Benchmark priced'
+  }
+}
+
+/** The one served row an entry reads from: its glyph, its name and its value, never a count. */
+function EntryStatus({ glyph, text }: { glyph: Glyph | null; text: string }) {
+  return (
+    <span className="inline-flex min-w-0 items-center gap-2 text-caption text-content-secondary">
+      {glyph ? <GlyphMark glyph={glyph} /> : null}
+      <span className="min-w-0 truncate">{text}</span>
+    </span>
+  )
+}
+
+export function EvidenceIndex({ href, back, lines, guards, luckLocked, summary, families, audit }: {
+  href: Props['href']
+  back: string
+  lines: readonly CheckLine[]
+  guards: readonly GuardCheck[] | null
+  luckLocked: boolean
+  summary: CheckSummaryRead | undefined
+  families: CheckFamilies | null
+  audit: Audit
+}) {
+  const row = (id: string) => lines.find((l) => l.id === id) ?? null
+  const guard = (id: GuardCheck['id']) => guards?.find((g) => g.id === id) ?? null
+  const fromRow = (id: string): React.ReactNode => {
+    const l = row(id)
+    return l ? <EntryStatus glyph={l.glyph} text={`${l.name} · ${l.value ?? (l.missing ?? 'Not recorded')}`} /> : null
+  }
+  const fromGuard = (id: GuardCheck['id']): React.ReactNode => {
+    const g = guard(id)
+    return g ? <EntryStatus glyph={guardGlyph(g.state)} text={`${GUARD_WORDS[id].question} · ${GUARD_STATE_WORD[g.state]}`} /> : null
+  }
+  const placebo = placeboOf(summary, families, audit)
+  const status: Readonly<Record<EvidencePage, React.ReactNode>> = {
+    leak: placebo.locked ? <AvailTag tag="Locked · plan" /> : placebo.building ? <span className="text-caption text-content-muted">Being built</span> : <EntryStatus glyph={placebo.glyph} text={placebo.value ?? placebo.missing?.word ?? ''} />,
+    timing: fromGuard('inputs_known_before_use'),
+    folds: fromRow('skill_positive_per_fold'),
+    calib: fromRow('calibrated'),
+    luck: luckLocked ? <AvailTag tag="Locked · plan" /> : fromRow('sharpe_above_chance'),
+    drivers: null,
+    tested: fromGuard('snapshot_by_content_hash'),
+  }
+  return (
+    <div className="space-y-3" data-evidence-index="">
+      <nav aria-label="Evidence" className="flex min-h-11 items-center">
+        <Link href={back} className="inline-flex min-h-11 items-center text-body-sm text-content-primary underline underline-offset-2" data-evidence-back="">‹ All checks</Link>
+      </nav>
+      <section aria-labelledby="evidence-heading" className="rounded-md border border-[var(--line)] bg-[var(--surface)] px-4 py-4 md:p-5">
+        <FocusOnArrival target="evidence-heading" />
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 id="evidence-heading" tabIndex={-1} className="text-card-title text-content-primary focus:outline-none">All evidence</h2>
+          <span className="text-caption text-content-secondary"><span className="font-mono">{EVIDENCE_PAGES_COUNT}</span> pages</span>
+        </div>
+        <p className="mt-1 text-body-sm text-content-secondary">What each check stands on, with every value the run served.</p>
+        <ul className="mt-3 divide-y divide-[var(--line)] border-t border-[var(--line)]" data-evidence-entries="">
+          {(Object.keys(EVIDENCE_TITLE) as EvidencePage[]).map((page) => (
+            <li key={page} data-evidence-entry={page}>
+              <Link href={href(page)} className="grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 py-1.5 text-content-primary no-underline hover:bg-[var(--surface-raised,var(--bg))] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)] md:grid-cols-[13rem_minmax(0,1fr)_auto] md:py-2">
+                <span className="text-body-sm">{EVIDENCE_TITLE[page]}</span>
+                <span className="min-w-0 max-md:col-start-1 max-md:row-start-2">{status[page]}</span>
+                <span aria-hidden="true" className="text-content-muted max-md:col-start-2 max-md:row-span-2 max-md:row-start-1">›</span>
+                <span className="text-[11px] text-content-muted md:col-span-2 md:col-start-2">{backs(page, luckLocked)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  )
+}
+const EVIDENCE_PAGES_COUNT = Object.keys(EVIDENCE_TITLE).length
+
+/** One evidence page: "‹ All evidence", "n of 7" with ‹ ›, then the page's heading (focused on arrival) and its block. */
+export function EvidenceShell({ page, all, href, pages, children }: { page: EvidencePage; all: string; href: Props['href']; pages: readonly EvidencePage[]; children: React.ReactNode }) {
+  const i = pages.indexOf(page)
+  const prev = pages[(i + pages.length - 1) % pages.length]
+  const next = pages[(i + 1) % pages.length]
+  const pager = 'inline-flex h-11 w-11 items-center justify-center rounded-md border border-[var(--line)] text-content-primary no-underline hover:border-[var(--line-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] md:h-[34px] md:w-[34px]'
+  return (
+    <div className="space-y-3" data-evidence-page={page}>
+      <nav aria-label="Evidence" className="flex min-h-11 items-center justify-between gap-3">
+        <Link href={all} className="inline-flex min-h-11 items-center text-body-sm text-content-primary underline underline-offset-2" data-evidence-back="">‹ All evidence</Link>
+        <span className="flex items-center gap-2">
+          <span className="font-mono text-caption text-content-secondary">{`${i + 1} of ${pages.length}`}</span>
+          <Link href={href(prev)} aria-label={`Previous: ${EVIDENCE_TITLE[prev]}`} className={pager}>‹</Link>
+          <Link href={href(next)} aria-label={`Next: ${EVIDENCE_TITLE[next]}`} className={pager}>›</Link>
+        </span>
+      </nav>
+      <FocusOnArrival target={`evidence-${page}`} />
+      <h2 id={`evidence-${page}`} tabIndex={-1} className="text-section-title text-content-primary focus:outline-none">{EVIDENCE_TITLE[page]}</h2>
+      {children}
+    </div>
+  )
+}

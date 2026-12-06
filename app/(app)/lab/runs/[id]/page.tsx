@@ -16,7 +16,7 @@ import { isUuid } from '@/lib/model-lab/validate'
 import { holdOutShown } from '@/lib/model-lab/holdout'
 import { guardsHold } from '@/lib/model-lab/guards'
 import { isSignalRun } from '@/lib/model-lab/signal-view'
-import { leadVariant, readReportTab } from '@/lib/model-lab/run-report'
+import { leadVariant, readEvidence, readReportTab } from '@/lib/model-lab/run-report'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: RUN.title }
@@ -140,6 +140,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
       viewer={viewer}
       holdOut={holdOutShown(mode)}
       tab={readReportTab(one(query.tab), set)}
+      evidencePage={one(query.tab) === 'checks' ? readEvidence(one(query.evidence)) : null}
       title={title}
       ledger={ledger}
       runs={runIndex?.ok ? runIndex.data.items : null}

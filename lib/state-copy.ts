@@ -1235,6 +1235,16 @@ export const STATE_COPY = {
     primary: 'See the guards',
     where: '/lab/runs/[id], any block: two or more of its guards do not hold',
   },
+  // FV-41 (CRITIQUE-FV41-2 N3): every guard that blocks a keep, worst first; guards not run block it too.
+  'lab.run.guards-blocking': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Warning',
+    title: 'A guard does not hold',
+    description: '{name} and {count} more.',
+    primary: 'See the guards',
+    where: '/lab/runs/[id]?tab=checks, above the tally: two or more guards block a keep',
+  },
   'lab.run.universe-today': {
     status: 'empty',
     surface: 'inline',

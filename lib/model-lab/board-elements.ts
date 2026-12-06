@@ -127,16 +127,15 @@ const RESULT_ELEMENTS: Readonly<Record<'run' | 'checks' | 'data' | 'variants' | 
     el('checks.hold-up', 'Does it hold up?', 'RunReport-Checks', { width: 384, height: 426 }),
     el('checks.luck', 'Could it be luck?', 'RunReport-Checks', { width: 384, height: 275 }),
     el('checks.hold-out', 'Hold-out', 'RunReport-Checks', { width: 384, height: 275 }),
+    // C2 (FV-41): a run without a hold-out draws "No hold-out in this run" in the line's place, at its size.
     el('checks.holdout-timeline', 'Tested and sealed', 'RunReport-Checks', { width: 342, height: 40 }),
     el('checks.test-holdout', 'Test with hold-out', 'RunReport-Checks', { width: 156, height: 40 }),
   ],
-  // FV-38: what the platform serves stays on the report. The round-3 boards left out the leakage
-  // audit and the timing track; they return at full column width in the RunReport identity, on the
-  // "Leakage and timing" tab beside Checks (the Checks page has no room within its FV-35 length).
-  // No round-3 board draws this tab: the sizes are the Checks board's column and this page's own.
+  // FV-38: what the platform serves stays on the report. After FV-40 (C2) the leakage audit is an
+  // evidence page under Checks (`?tab=checks&evidence=leak`) at full column width; the timing track
+  // stands on Worst fall, which no board size covers. The sizes are the Checks board's column.
   data: [
     el('data.leakage-audit', 'Placebo and leakage', 'RunReport-Checks', { width: 784, height: 200 }),
-    el('data.timing', 'When data was known', 'RunReport-Checks', { width: 784, height: 360 }),
   ],
   variants: [
     el('variants.kept-card', 'Kept variant', 'RunSet', { width: 784 }),

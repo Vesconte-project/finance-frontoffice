@@ -69,6 +69,11 @@ type PromptPanelProps = {
   /** Overrides the surface's heading level (dialog h2, page h1, inline and overlay h3). */
   headingLevel?: 'h1' | 'h2' | 'h3'
   /**
+   * `inline` only: one compact line (a small constellation, the label and title, the
+   * description, the action), for a warning that sits above the block it concerns.
+   */
+  compact?: boolean
+  /**
    * `overlay` only: the made-up picture of the locked block, drawn blurred and dimmed
    * behind the panel. It must be static and fake, built in the browser (as
    * `components/picks/RankingPreview.tsx` is), never the gated data: the panel hides
@@ -148,6 +153,26 @@ const BAND: Field = {
     [24, 22], [70, 58], [120, 12], [178, 62], [240, 12], [300, 62], [456, 10], [514, 62],
     [602, 12], [656, 62], [732, 10], [792, 62], [880, 14], [936, 50], [20, 44], [906, 36],
   ],
+}
+
+/**
+ * The compact inline line (`compact`): the same constellation, drawn small in a 56 × 44 box
+ * left of the words, around the status glyph. For a warning read on one line above the block
+ * it concerns (the Checks tally's guard warning, FV-41).
+ */
+const LINE: Field = {
+  width: 56,
+  height: 44,
+  center: { x: 28, y: 22 },
+  clearance: 13,
+  neighbours: [
+    { x: 8, y: 9, r: 1.8, accent: true },
+    { x: 49, y: 10, r: 1.6 },
+    { x: 46, y: 37, r: 1.8, accent: true },
+    { x: 9, y: 36, r: 1.4 },
+  ],
+  outer: [],
+  dust: [[28, 3], [28, 42], [2, 22], [54, 24]],
 }
 
 function edgeStart(field: Field, to: { x: number; y: number }) {
@@ -259,12 +284,35 @@ export default function PromptPanel({
   actions,
   headingLevel,
   preview,
+  compact = false,
 }: PromptPanelProps) {
   const Heading = headingLevel ?? HEADINGS[surface]
   const band = surface === 'inline'
   // The band is too low for a name beside the glyph; the block's own heading names it.
   const name = band ? undefined : ticker ?? section
   const withPoints = points && points.length > 0 && (status === 'invite' || status === 'locked')
+
+  if (band && compact) {
+    return (
+      <div className={styles.prompt} data-status={status} data-surface={surface} data-compact="" data-prompt-panel="">
+        <div className={styles.visual} data-prompt-visual="">
+          <Constellation status={status} field={LINE} />
+          <Badge status={status} />
+        </div>
+        <div className={styles.body} data-prompt-body="">
+          <div className={styles.headline}>
+            <p className={styles.status} data-prompt-status={status}>
+              <span className={styles.statusDot} aria-hidden="true" />
+              {statusLabel}
+            </p>
+            <Heading id={titleId} className={styles.title} data-prompt-title="">{title}</Heading>
+          </div>
+          {description ? <p id={descriptionId} className={styles.description} data-prompt-description="">{description}</p> : null}
+          <div className={styles.actions} data-prompt-actions="">{actions}</div>
+        </div>
+      </div>
+    )
+  }
 
   const panel = (
     <div className={styles.prompt} data-status={status} data-surface={surface} data-prompt-panel="">
