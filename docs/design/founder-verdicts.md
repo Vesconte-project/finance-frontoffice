@@ -355,3 +355,4 @@ For critics: compare a new screen with these before judging it. The captures are
   - No session-ending action sits in a navigation menu; it lives on the account page.
   - Held by `e2e/header-menu-switch.spec.ts`, `e2e/header-account-menu.spec.ts`, `e2e/account-page.spec.ts` and `tests/header-menu.test.ts`.
 - **Evidence:** finance-frontoffice branch `codex/header-menu-switch-b7c94492`. Frames at 0–400 ms in both themes, on desktop and phone, are in the task's artifacts (not in Git).
+- **Verdict on the result:** accepted after the frames and a local run: "está otimo" (2026-12-06).
