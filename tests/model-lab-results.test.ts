@@ -1457,7 +1457,7 @@ test('the Checks tab rows, stress bars and luck rows read the served families', 
   // overfit_probability is a share (0.38): written as 38%, with no verdict drawn for it.
   // other_seeds_agree is not evaluated with a served reason (too_few_seeds): its words, not "Not run".
   assert.deepEqual(luck.map((l) => [l.id, l.glyph, l.value ?? l.missing]), [
-    ['sharpe_above_chance', 'unclear', '0.90 vs 0.82'], ['deflated_sharpe', 'not_run', 'Not run'], ['fluke', 'measured', '38%'], ['other_seeds_agree', 'not_run', 'Not calculated'], ['placebo', 'not_run', 'Not run'],
+    ['sharpe_above_chance', 'unclear', '0.90 vs 0.82'], ['deflated_sharpe', 'not_run', 'Not run'], ['fluke', 'measured', '38%'], ['other_seeds_agree', 'not_run', 'Not calculated'], ['placebo', 'not_run', 'Not built yet'],
   ])
   // Picked forward's net_return is a percent, as _compound serves it.
   assert.equal(percentText(set.setResults!.pickedForward!.netReturn.point!), '+4.1%')
@@ -1472,6 +1472,21 @@ test('a served row the luck rule claims is drawn under "Could it be luck?", neve
   const luck = luckLines(d.checkFamilies, parse(payload({ set_results: SET_RESULTS })), d.stress)
   assert.deepEqual(luck.map((l) => l.id), ['sharpe_above_chance', 'deflated_sharpe', 'fluke', 'other_seeds_agree', 'skill_above_base_rate', 'placebo'])
   assert.equal(luck.find((l) => l.id === 'skill_above_base_rate')!.glyph, 'holds')
+})
+
+test('a luck row the families do not serve says why in the backend words: not asked for, not built, the set results reason', () => {
+  // other_seeds_agree not asked for on this rigor (stress.not_requested), placebo not built (unavailable.placebo).
+  const claim = FAMILY('claim', [CHECK('excess_after_costs', 'claim', {})])
+  const stress = FAMILY('stress', [CHECK('costs_x2', 'stress', {})], { not_requested: ['other_seeds_agree'] })
+  const d = parseDetail(detailPayload({ stress: STRESS, check_families: { ...FAMILIES, claim, stress } }))
+  const luck = luckLines(d.checkFamilies, { setResults: null, unavailable: { setResults: 'single_variant' } }, d.stress)
+  const by = (id: string) => luck.find((l) => l.id === id)!
+  assert.equal(by('other_seeds_agree').missing, 'Not tested')
+  assert.equal(by('placebo').missing, 'Not built yet')
+  // No set results: the fluke row reads the whole set results' reason, as "Could the pick be luck?" does.
+  assert.equal(by('fluke').missing, 'Not calculated')
+  // Nothing served and nothing said: "Not run".
+  assert.equal(by('sharpe_above_chance').missing, 'Not run')
 })
 
 test('a 90% range with an end at zero is never clear of zero', () => {

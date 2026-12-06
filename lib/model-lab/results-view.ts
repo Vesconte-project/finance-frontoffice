@@ -207,24 +207,33 @@ export function tally(lines: readonly CheckLine[]): Readonly<{ holds: number; to
  * the stress family, and the placebo family (not built: `placebo` null). A row the platform did
  * not serve reads "Not run" with no value, never a pass.
  */
-export function luckLines(families: CheckFamilies | null | undefined, results: Pick<TestResults, 'setResults'>, stress?: StressBlock | null): readonly CheckLine[] {
+export function luckLines(families: CheckFamilies | null | undefined, results: Pick<TestResults, 'setResults'> & Readonly<{ unavailable?: Readonly<{ setResults?: string | null }> }>, stress?: StressBlock | null): readonly CheckLine[] {
   const find = (id: FamilyCheckId) => [...(families?.claim.checks ?? []), ...(families?.stress.checks ?? [])].find((c) => c.id === id) ?? null
-  const notRun = (id: CheckLine['id'], name: string): CheckLine => ({ id, name, glyph: 'not_run', value: null, missing: 'Not run' })
+  const notRun = (id: CheckLine['id'], name: string, reason?: string | null): CheckLine => {
+    const w = why(reason, 'Not run')
+    return { id, name, glyph: 'not_run', value: null, missing: w.word, missingDetail: w.detail ?? null }
+  }
+  // A row not served says why in the backend's words: not asked for on this rigor (`not_requested`), or its
+  // `does_not_apply` reason. "Not run" only when the families say nothing about it.
+  const servedWhy = (id: FamilyCheckId): string | null => {
+    const fams = [families?.claim, families?.stress]
+    if (fams.some((f) => f?.notRequested.includes(id))) return 'not_requested'
+    return fams.flatMap((f) => f?.doesNotApply ?? []).find((r) => r.id === id)?.reason ?? null
+  }
   const row = (id: FamilyCheckId): CheckLine => {
     const c = find(id)
-    return c ? line(c, stress) : notRun(id, BOARD_CHECK_NAME[id])
+    return c ? line(c, stress) : notRun(id, BOARD_CHECK_NAME[id], servedWhy(id))
   }
   const fluke = results.setResults?.overfitProbability ?? null
   const flukeLine: CheckLine = fluke
     // CSCV's share of splits where the best ranked at or below the median. No verdict is served for it, so none is drawn.
     ? { id: 'fluke', name: 'Fluke chance', glyph: 'measured', value: `${Math.round(fluke.probability * 100)}%`, missing: null }
-    : results.setResults?.unavailable.overfitProbability
-      ? { ...notRun('fluke', 'Fluke chance'), missing: reasonWord(results.setResults.unavailable.overfitProbability), missingDetail: reasonText(results.setResults.unavailable.overfitProbability) }
-      : notRun('fluke', 'Fluke chance')
+    // The set's own reason, else the whole set results' reason (as "Could the pick be luck?" reads it).
+    : notRun('fluke', 'Fluke chance', results.setResults ? results.setResults.unavailable.overfitProbability : results.unavailable?.setResults)
   const placebo = families?.placebo ?? null
   const placeboLine: CheckLine = placebo && placebo.checks.length
     ? { id: 'placebo', name: 'Placebo', glyph: placebo.counts.holds === placebo.counts.checks ? 'holds' : placebo.counts.doesNotHold ? 'does_not_hold' : 'unclear', value: `${placebo.counts.holds} of ${placebo.counts.checks}`, missing: null }
-    : notRun('placebo', 'Placebo')
+    : notRun('placebo', 'Placebo', families?.unavailable.placebo)
   // Any other served row the luck rule claims (a prediction check whose hurdle rose with trials, say) is drawn here too:
   // "Does it hold up?" leaves it out, so it must not vanish from both.
   const named: readonly FamilyCheckId[] = ['sharpe_above_chance', 'deflated_sharpe', 'other_seeds_agree']
