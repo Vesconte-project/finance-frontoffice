@@ -60,6 +60,9 @@ export function WhoCanJoin({ anchor, jobName }: { anchor: Anchor | null; jobName
   const order = (r: JoinRow) => (r.anchor ? 0 : r.joins ? 1 : 2)
   const rows = [...anchor.rows].sort((a, b) => order(a) - order(b)).slice(0, 6)
   const rest = anchor.rows.length - rows.length
+  // Member 1's own fact can be unknown (job purged, never recorded): no check mark then, and say so.
+  const known = (model: JoinModel | undefined, which: 'job' | 'stocks' | 'horizon'): boolean =>
+    !!model && (which === 'job' ? model.job != null : which === 'stocks' ? model.stocks != null : model.horizonDays != null)
   const fact = (model: JoinModel | undefined, which: 'job' | 'stocks' | 'horizon'): string => {
     if (!model) return ''
     if (which === 'job') return model.job ? jobName(model.job) : factReason(model.unavailable.job)[0]
@@ -72,8 +75,8 @@ export function WhoCanJoin({ anchor, jobName }: { anchor: Anchor | null; jobName
       <ul className="mt-3 flex flex-wrap gap-2.5" aria-label="Member 1 sets">
         {(['job', 'stocks', 'horizon'] as const).map((k) => (
           <li key={k} className="inline-flex h-8 items-center gap-2 rounded-full border border-[var(--line)] px-3 text-[13px] text-content-primary" data-join-chip={k}>
-            <span aria-hidden="true">✓</span>
-            Same {k}
+            {known(m, k) ? <span aria-hidden="true">✓</span> : null}
+            {known(m, k) ? `Same ${k}` : `${k.charAt(0).toUpperCase()}${k.slice(1)} not known`}
             <span className="font-mono text-[12px] text-content-muted">{fact(m, k)}</span>
           </li>
         ))}

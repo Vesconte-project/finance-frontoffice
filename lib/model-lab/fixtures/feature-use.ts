@@ -18,6 +18,13 @@ export function withBe40Catalogue(body: Json): void {
   body.features.catalogue_sources = structuredClone(BE40_CATALOGUE_SOURCES) as unknown as Json[]
 }
 
+/** The backend's shape with `FEATURE_CATALOGUE_ENABLED` off: `catalogue: null` and no `catalogue_sources`. */
+export function withoutCatalogue(body: Json): void {
+  if (!isRecord(body.features)) return
+  body.features.catalogue = null
+  delete body.features.catalogue_sources
+}
+
 /** The columns a fixture model reports importance for: the runnable ones, as today's runs take them. */
 const REPORTED = ['ret_20d', 'ret_10d', 'dist_sma_200', 'ret_5d', 'rolling_vol_60', 'slope_sma_200_20', 'rolling_vol_20', 'rsi_14', 'atr_norm_14', 'relative_volume_20', 'bb_width_20_2', 'adv_20', 'daily_return', 'log_return'] as const
 const KINDS = ['gbm', 'logit', 'forest', 'ridge'] as const

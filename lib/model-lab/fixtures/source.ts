@@ -83,7 +83,7 @@ import { DAILY_NOT_SERVED, PREVIEW_NOT_SERVED, type ModelDaily, type PanelPrevie
 import { parseFeatureUse, type FeatureUse } from '../feature-use'
 import type { FeatureStatistics, LensAsk } from '../feature-stats'
 import { madeUpFeatureStatistics } from './feature-stats'
-import { fixtureFeatureUse, withBe40Catalogue } from './feature-use'
+import { fixtureFeatureUse, withBe40Catalogue, withoutCatalogue } from './feature-use'
 
 export type FixtureState = Readonly<{
   role: Role
@@ -143,7 +143,7 @@ export type FixtureState = Readonly<{
   /** FO-5: the run index as served (`served`), not installed (404, before finance-backend#199), failing, timing out, or refusing the session. */
   runIndex: RunIndexFixture
   // Feature Lab unit: begin
-  /** BE-40: the capabilities catalogue off (`catalogue: null`, production today) or on (151 entries with `source` and `in_runs`). */
+  /** BE-40: the capabilities catalogue off (`catalogue: null`, the backend flag off) or on (151 entries with `source` and `in_runs`, the served export). */
   catalogue: 'off' | 'on'
   /** BE-40 "Used by": served, served with a model not read, off (`not_yet`), not installed (404) or failing. Below the internal plan it answers 403, as the backend does. */
   featureUse: 'served' | 'partial' | 'off' | 'absent' | 'fail'
@@ -531,8 +531,9 @@ export class FixtureSource implements ModelLabSource {
     // One switch serves both (backend `compiler.MODEL_SETTINGS_ENABLED`): the route's `enabled` and the catalogue entry's.
     const catalogue = body.settings_catalogue
     if (this.state.settings === 'off' && catalogue && typeof catalogue === 'object' && !Array.isArray(catalogue)) body.settings_catalogue = { ...catalogue, enabled: false }
-    // BE-40 with `FEATURE_CATALOGUE_ENABLED` on: the catalogue and its sources, as the backend builds them.
-    if (this.state.catalogue === 'on' && this.state.capabilities === 'v1') withBe40Catalogue(body)
+    // BE-40 with `FEATURE_CATALOGUE_ENABLED` on: the catalogue and its sources, as the backend builds them
+    // (the served export carries them since the flag went on); off, the backend's null and no sources.
+    if (this.state.capabilities === 'v1') (this.state.catalogue === 'on' ? withBe40Catalogue : withoutCatalogue)(body)
     return parseCapabilities(body)
   }
 
