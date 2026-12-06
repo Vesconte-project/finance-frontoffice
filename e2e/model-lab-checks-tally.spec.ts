@@ -221,8 +221,8 @@ test('All evidence on Pro: luck is locked by plan, and each page names itself, f
   await expect(page).toHaveURL(/evidence=all#evidence-entry-luck$/)
   await expect(page).toHaveTitle('All evidence · Run')
   await expect(page.locator('#evidence-entry-luck a')).toBeFocused()
-  // What drove it names what the run served, or Being built: never an empty status.
-  await expect(page.locator('[data-evidence-entry="drivers"] a > span').nth(1)).not.toBeEmpty()
+  // Every entry, What drove it included, names what the run served, or Being built: never an empty status.
+  for (const entry of await page.locator('[data-evidence-entry]').all()) await expect(entry.locator('a > span').nth(1)).not.toBeEmpty()
 })
 
 test('only guards not run block the keep: the warning says not run, with its red edge', async ({ page }) => {

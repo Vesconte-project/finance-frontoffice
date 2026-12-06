@@ -626,7 +626,7 @@ export function EvidenceIndex({ href, back, lines, guards, luckLocked, summary, 
             <li key={page} id={`evidence-entry-${page}`} className="scroll-mt-24" data-evidence-entry={page}>
               <Link href={href(page)} className="grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 py-1.5 text-content-primary no-underline hover:bg-[var(--surface-raised,var(--bg))] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)] md:grid-cols-[13rem_minmax(0,1fr)_auto] md:py-2">
                 <span className="text-body-sm">{EVIDENCE_TITLE[page]}</span>
-                <span className="min-w-0 max-md:col-start-1 max-md:row-start-2">{status[page]}</span>
+                <span className="min-w-0 max-md:col-start-1 max-md:row-start-2">{status[page] ?? <span className="text-caption text-content-muted" data-being-built={`evidence.${page}`}>Being built</span>}</span>
                 <span aria-hidden="true" className="text-content-muted max-md:col-start-2 max-md:row-span-2 max-md:row-start-1">›</span>
                 <span className="text-[12px] text-content-muted md:col-span-2 md:col-start-2">{backs(page, luckLocked)}</span>
               </Link>
