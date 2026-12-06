@@ -11,7 +11,8 @@ import { KNOWN_JOBS, readJob, withDetailJobs, withThesisJob } from '../lib/model
 import { parseModels } from '../lib/model-lab/models'
 import { parseRunsQuery, parseUniverseResolve, runsQueryString, type RunsQuery, type UniverseRule } from '../lib/model-lab/read-models'
 import { genericTable, readResultBlocks } from '../lib/model-lab/result-blocks'
-import { parseTestResults, parseVariantDetail } from '../lib/model-lab/results'
+import { parseTestResults, parseVariantDetail, reasonText, reasonWord } from '../lib/model-lab/results'
+import { LOCKED_REASONS } from '../lib/model-lab/run-report'
 import { createPlatformClient, PlatformError } from '../lib/platform-client'
 
 /*
@@ -249,6 +250,25 @@ test('the five tags map from the backend states, with the plan lock and no upgra
   assert.deepEqual(locked, { tag: 'Locked · plan', reason: 'Statistics are on the internal plan.', selectable: false, upgrade: false })
   assert.equal(availability({ state: 'available' }, pro)?.selectable, true)
   assert.deepEqual([...AVAILABILITY_TAGS], ['Available', 'Not yet', 'Needs data', 'Needs a decision', 'Locked · plan'])
+})
+
+/* ---------- per-plan reasons (finance-backend `PLAN_REASONS_ENABLED`) ---------- */
+
+test('a block withheld by the plan reads its minimum plan once the backend names it, and stays locked', () => {
+  // finance-backend `model_lab_plan_gate.reason()`: `<minimum plan>_plan_required` with the flag on,
+  // `internal_plan_required` for every withheld block with it off.
+  const free = { plan: 'free' as const }
+  for (const code of ['internal_plan_required', 'pro_plan_required', 'premium_plan_required']) {
+    assert.equal(availability({ state: code, reason: 'One line.' }, free)?.tag, 'Locked · plan', code)
+    assert.ok(LOCKED_REASONS.has(code), code)
+    assert.equal(reasonWord(code), reasonWord('internal_plan_required'), code)
+    assert.notEqual(reasonText(code), reasonText(undefined), code)
+  }
+  assert.equal(reasonText('pro_plan_required'), 'Shown on the Pro plan and above.')
+  assert.equal(reasonText('premium_plan_required'), 'Shown on the Premium plan and above.')
+  // A withheld block in a served results payload keeps its reason as served.
+  const read = parseResults(results({ envelope: null, unavailable: { envelope: 'pro_plan_required' } }))
+  assert.equal(read.unavailable.envelope, 'pro_plan_required')
 })
 
 /* ---------- the new routes: BFF ---------- */
