@@ -890,9 +890,13 @@ export default function TickerSearchCombobox({
         </div>
       ) : null}
 
+      {/* `overflow-clip`, not `overflow-hidden`: the panel opens from max-height 0, and a
+          hidden-overflow box is still a scroll container. A row brought into view while the
+          panel was still shut scrolled it by a row, so the press landed on the panel's edge,
+          took focus from the field and picked nothing. Only the inner list scrolls. */}
       <div
         id={listboxId}
-        className={cn('absolute left-0 right-0 top-full z-50 overflow-hidden', panelClassName)}
+        className={cn('absolute left-0 right-0 top-full z-50 overflow-clip', panelClassName)}
         role="listbox"
         aria-label="Ticker suggestions"
         aria-busy={isLoading}

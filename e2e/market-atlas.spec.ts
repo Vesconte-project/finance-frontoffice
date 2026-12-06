@@ -304,6 +304,36 @@ test('a searched company off the signed-out map answers with its region, its spl
   expect(errors).toEqual([])
 })
 
+test('a pick made while the search list is still opening selects the company on the map', async ({ page }) => {
+  const errors = watchConsole(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/markets/network')
+  await expect(page.getByRole('application', { name: /Relationship atlas/ })).toBeVisible({ timeout: 30_000 })
+  // A busy CI compositor can leave the list's opening transition unstarted for several frames: its rows
+  // sit still, clipped by the list's max-height 0. Hold the transition at its start the same way.
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Animation.enable')
+  await cdp.send('Animation.setPlaybackRate', { playbackRate: 0 })
+  const search = page.getByRole('combobox', { name: 'Search tickers or companies' }).first()
+  await search.fill('fxa3')
+  const listbox = page.getByRole('listbox', { name: 'Ticker suggestions' }).first()
+  await expect(listbox).toHaveAttribute('data-open', 'true')
+  // The shut list must not scroll to show a row: that put the press on its edge, outside the row (CI, 2db7259).
+  expect(await listbox.evaluate((element) => {
+    element.scrollTop = 32
+    return element.scrollTop
+  })).toBe(0)
+  const pick = page.getByRole('option', { name: /FXA3/ }).first().click()
+  // Released, the list opens and the press lands on the row.
+  await page.waitForTimeout(300)
+  await cdp.send('Animation.setPlaybackRate', { playbackRate: 1 })
+  await pick
+  const panel = page.getByRole('complementary', { name: 'Details' })
+  await expect(panel.getByRole('heading', { name: /Fixture Alpha Holding 3/ })).toBeVisible({ timeout: 30_000 })
+  await expect(search).toHaveValue('FXA3')
+  expect(errors).toEqual([])
+})
+
 test('over the browsing limit, the panel invites an account and says when more opens', async ({ page }) => {
   const errors = watchConsole(page)
   await page.setViewportSize({ width: 1440, height: 900 })
