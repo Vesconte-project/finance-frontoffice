@@ -32,23 +32,26 @@ async function open(page: Page, state: string, query = '') {
   await expect(page.locator('[data-run-report]')).toBeVisible()
 }
 
-test('a failed guard is one inline warning beside the guards, and only there', async ({ page }) => {
-  let failedSomewhere = 0
-  for (const state of ['role=investor;detail=audit', 'role=investor;detail=v1']) {
+test('guards that block a keep are one inline warning above the tally, and only there (FV-41)', async ({ page }) => {
+  let blockedSomewhere = 0
+  for (const state of ['role=investor;detail=audit', 'role=investor;detail=v1', 'role=investor;detail=v2;guards=one-fails', 'role=investor;detail=v2;guards=sample']) {
     await open(page, state, '?tab=checks')
     const section = page.locator('[data-result-block="honesty.checks"]')
-    const failing = await section.locator('[data-check-row][data-check-state="does_not_hold"]').count()
-    const warning = section.locator('[data-prompt-panel][data-status="warning"][data-surface="inline"]')
-    await expect(warning, state).toHaveCount(failing ? 1 : 0)
-    await expect(page.locator('[data-report-checks] [data-prompt-panel][data-status="warning"]')).toHaveCount(failing ? 1 : 0)
-    failedSomewhere += failing
-    if (failing) {
+    // Every guard that does not hold or was not run blocks a keep (the served `guards_blocking`).
+    const blocking = await section.locator('[data-check-row][data-check-state="does_not_hold"], [data-check-row][data-check-state="not_evaluated"]').count()
+    const warning = page.locator('[data-report-checks] [data-prompt-panel][data-status="warning"][data-surface="inline"]')
+    await expect(warning, state).toHaveCount(blocking ? 1 : 0)
+    await expect(section.locator('[data-prompt-panel]'), state).toHaveCount(0)
+    blockedSomewhere += blocking
+    if (blocking) {
       await expect(warning.locator('[data-prompt-status]')).toHaveText('Warning')
+      await expect(warning.locator('[data-prompt-title]')).toHaveText('A guard does not hold')
+      await expect(page.locator('[data-guard-warning]')).toHaveAttribute('data-guards-blocking', String(blocking))
       await expect(warning.getByRole('link', { name: /^See the guards?$/ })).toHaveAttribute('href', /\?tab=checks(&[^#]*)?#check-/)
     }
   }
-  // At least one state had a failing guard, so the warning and its link were really checked.
-  expect(failedSomewhere).toBeGreaterThan(0)
+  // At least one state had a blocking guard, so the warning and its link were really checked.
+  expect(blockedSomewhere).toBeGreaterThan(0)
 })
 
 test('whole-page captures for the contact sheet (PLAYWRIGHT_CAPTURE=1)', async ({ browser }) => {

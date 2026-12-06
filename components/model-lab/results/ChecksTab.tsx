@@ -35,7 +35,8 @@ import { cn } from '@/lib/utils'
  */
 
 /** Where a row's evidence lives: a tab of the report, an evidence page under Checks, or a card on this page. */
-export type Dest = 'overview' | 'costs' | 'falls-timing' | 'stress' | 'leak' | 'luck' | 'calib' | 'folds' | 'drivers' | 'tested'
+/** `list`: the check list itself (the Checks tab's address). */
+export type Dest = 'list' | 'overview' | 'costs' | 'falls-timing' | 'stress' | 'leak' | 'luck' | 'calib' | 'folds' | 'drivers' | 'tested'
 
 /** The board's destination of each row (gen.py HOLD, LUCK, GUARDS). */
 const ROW_DEST: Readonly<Record<string, Dest>> = {
@@ -73,6 +74,8 @@ type Props = Readonly<{
   holdOutServed: React.ReactNode | null
   /** The address of a tab, an evidence page or a card of this report. */
   href: (dest: Dest | 'all' | EvidencePage) => string
+  /** The catalogue's words for each locked card (the resolved block's reason), as `BlockFrame` says them. */
+  lockedWords: Readonly<{ families: string | null; luck: string | null; guards: string | null }>
 }>
 
 /* ---------- glyphs and fragments ---------- */
@@ -124,7 +127,7 @@ function Stat({ stat, href }: { stat: TallyStat; href: string }) {
     <a
       href={href}
       aria-label={stat.name}
-      className="grid min-h-11 min-w-0 content-start text-content-primary no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] md:grid-cols-[auto_auto] md:justify-start md:gap-x-2.5 max-[379px]:grid-cols-[minmax(0,1fr)_auto] max-[379px]:items-baseline max-[379px]:gap-x-2.5 max-[379px]:border-t max-[379px]:border-[var(--line)] max-[379px]:py-1 max-[379px]:first:border-t-0"
+      className="grid min-h-11 min-w-0 content-start text-content-primary no-underline md:shrink-0 md:min-w-max focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] md:grid-cols-[auto_auto] md:justify-start md:gap-x-2.5 max-[379px]:grid-cols-[minmax(0,1fr)_auto] max-[379px]:items-baseline max-[379px]:gap-x-2.5 max-[379px]:border-t max-[379px]:border-[var(--line)] max-[379px]:py-1 max-[379px]:first:border-t-0"
       data-tally-stat={stat.family}
     >
       <span className={cn('whitespace-nowrap leading-tight md:col-span-2 max-[379px]:col-start-2 max-[379px]:row-start-1 max-[379px]:text-right', stat.word ? 'text-[15px] text-content-secondary max-[379px]:text-[13px]' : 'font-mono text-[21px] tabular-nums md:text-[23px] max-[379px]:text-[18px]')} data-tally-figure="">
@@ -140,7 +143,7 @@ function Stat({ stat, href }: { stat: TallyStat; href: string }) {
   )
 }
 
-function GuardsWarning({ summary }: { summary: CheckSummaryRead | undefined }) {
+function GuardsWarning({ summary, list }: { summary: CheckSummaryRead | undefined; list: string }) {
   const blocking = blockingGuards(summary)
   if (!blocking) return null
   const first = GUARD_WORDS[blocking.first.id].question
@@ -148,7 +151,7 @@ function GuardsWarning({ summary }: { summary: CheckSummaryRead | undefined }) {
   const head = stateCopy('lab.run.guard-fails', { name: first })
   const button = one ? head.primary : stateCopy('lab.run.guards-fail', { count: blocking.all.length, list: first }).primary
   const description = one ? head.description : stateCopy('lab.run.guards-blocking', { name: first, count: blocking.more }).description
-  const target = `#${guardAnchor(blocking.first.id)}`
+  const target = `${list}#${guardAnchor(blocking.first.id)}`
   return (
     <div data-guard-warning={blocking.all.map((g) => g.id).join(' ')} data-guards-blocking={blocking.all.length}>
       <PromptPanel
@@ -186,21 +189,21 @@ export function ChecksTally({ summary, href, first }: { summary: CheckSummaryRea
   const target = (s: TallyStat) => `#${first[s.family]}`
   return (
     <div className="flex flex-col gap-0.5" data-checks-tally-state={tally.kind}>
-      {tally.kind === 'served' ? <GuardsWarning summary={summary} /> : null}
-      <div className="flex items-start gap-x-[22px] max-md:grid max-md:grid-cols-[repeat(3,minmax(0,max-content))] max-md:justify-between max-md:gap-x-2 max-md:gap-y-1 max-[379px]:grid-cols-1 max-[379px]:gap-0 md:mt-1.5" data-checks-tally="">
+      {tally.kind === 'served' ? <GuardsWarning summary={summary} list={href('list')} /> : null}
+      <div className="flex items-start gap-x-[22px] max-md:grid max-md:grid-cols-[repeat(3,minmax(0,max-content))] max-md:justify-between max-md:gap-x-2 max-md:gap-y-1 max-[379px]:grid-cols-1 max-[379px]:gap-0" data-checks-tally="">
         {tally.stats.map((s) => (tally.kind === 'locked' ? (
           <a key={s.family} href={PLANS_HREF} aria-label={s.name} className="grid min-h-11 content-start text-content-primary no-underline max-[379px]:grid-cols-[minmax(0,1fr)_auto] max-[379px]:items-center" data-tally-stat={s.family}>
             <span className="text-[15px] leading-tight text-content-secondary max-[379px]:col-start-2 max-[379px]:text-[13px]" data-tally-figure="">{s.figure}</span>
             <span className="text-[12.5px] text-content-secondary max-[379px]:col-start-1 max-[379px]:row-start-1" data-tally-label="">{s.label}</span>
           </a>
         ) : <Stat key={s.family} stat={s} href={target(s)} />))}
-        <GlyphKey className="ml-auto hidden self-end whitespace-nowrap pb-1 md:flex md:flex-nowrap md:gap-x-3" />
       </div>
       <div className="flex flex-wrap items-center gap-x-3 max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-2.5">
         {tally.kind === 'served' && tally.picked ? (
           <p className="m-0 border-l-2 border-[var(--accent)] py-px pl-2.5 text-[13px] text-content-primary max-md:col-span-2 max-md:mb-1 max-[379px]:hidden" data-picked-after-line="">{PICKED_AFTER_LINE}</p>
         ) : null}
         <span className="text-caption leading-snug text-content-secondary" data-tally-caption="">{tally.kind === 'served' ? tally.caption : 'Shown on the Pro plan and above.'}</span>
+        {tally.kind === 'served' && !tally.picked ? <GlyphKey className="hidden whitespace-nowrap md:flex md:flex-nowrap md:gap-x-3" /> : null}
         {tally.kind === 'served' ? allEvidence : <Link href={PLANS_HREF} className="ml-auto inline-flex min-h-11 items-center text-body-sm text-content-primary underline underline-offset-2 md:min-h-0" data-see-plans="">See plans</Link>}
         {tally.kind === 'served' ? <GlyphKey className="col-span-2 flex-nowrap justify-between gap-x-2 whitespace-nowrap text-[12px] md:hidden [&_li]:gap-1" /> : null}
       </div>
@@ -212,7 +215,7 @@ export function ChecksTally({ summary, href, first }: { summary: CheckSummaryRea
 
 function RowLink({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) {
   return (
-    <Link href={href} className={cn('flex min-h-9 w-full items-center gap-3 py-1.5 text-body-sm text-content-primary no-underline hover:bg-[var(--surface-raised,var(--bg))] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)] max-md:min-h-11', className)}>
+    <Link href={href} className={cn('flex min-h-[30px] w-full items-center gap-3 py-1 text-body-sm text-content-primary no-underline hover:bg-[var(--surface-raised,var(--bg))] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)] max-md:min-h-11', className)}>
       {children}
       <span aria-hidden="true" className="w-3 shrink-0 text-center text-content-muted">›</span>
     </Link>
@@ -249,7 +252,7 @@ function LockHead() {
   return (
     <span className="inline-flex items-center gap-2.5">
       <AvailTag tag="Locked · plan" />
-      <Link href={PLANS_HREF} className={buttonClass({ variant: 'secondary', size: 'sm' })}>See plans</Link>
+      <Link href={PLANS_HREF} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'whitespace-nowrap')}>See plans</Link>
     </span>
   )
 }
@@ -264,7 +267,7 @@ function LockRow() {
 
 /* ---------- a card: the C2 card from 768 px, one line that opens below ---------- */
 
-function CheckCard({ lineKey, title, sub, summary, words, aside, id, element, className, children }: {
+function CheckCard({ lineKey, title, sub, summary, words, aside, id, element, className, block, children }: {
   lineKey: 'holdup' | 'stress' | 'luck' | 'holdout' | 'guards'
   title: string
   sub?: string | null
@@ -274,26 +277,30 @@ function CheckCard({ lineKey, title, sub, summary, words, aside, id, element, cl
   id?: string
   element?: string
   className?: string
+  /** The result block the card draws, its state and the plan a lock needs (`data-result-block`, as `BlockFrame` marks it). */
+  block?: Readonly<{ id: string; state: 'ok' | 'locked' | 'not_evaluated'; plan?: string }>
   children: React.ReactNode
 }) {
   return (
-    <PhoneLine
-      label={title}
-      summary={summary}
-      keep={{ words, analytics: `checks-line-${lineKey}` }}
-      data={`checks-${lineKey}`}
-      className="min-w-0 max-md:rounded-md max-md:border max-md:border-[var(--line)] max-md:bg-[var(--surface)]"
-      bodyClassName="h-full"
-    >
-      <section aria-label={title} id={id} className={cn('h-full min-w-0 scroll-mt-24 bg-[var(--surface)] max-md:border-t max-md:border-[var(--line)] max-md:px-3.5 max-md:pb-3 md:rounded-md md:border md:border-[var(--line)] md:p-5', className)} data-checks-card={lineKey} {...(element ? boardElement(element) : {})}>
-        <div className="mb-3 hidden items-start justify-between gap-3 md:flex">
-          <h3 className="text-card-title text-content-primary">{title}</h3>
-          {aside ?? (sub ? <span className="text-caption text-content-secondary">{sub}</span> : null)}
-        </div>
-        {sub ? <p className="mb-1 mt-2 text-caption text-content-secondary md:hidden">{sub}</p> : null}
-        {children}
-      </section>
-    </PhoneLine>
+    <div className="min-w-0 md:h-full" data-result-block={block?.id}>
+      <PhoneLine
+        label={title}
+        summary={summary}
+        keep={{ words, analytics: `checks-line-${lineKey}` }}
+        data={`checks-${lineKey}`}
+        className="min-w-0 max-md:rounded-md max-md:border max-md:border-[var(--line)] max-md:bg-[var(--surface)] md:h-full"
+        bodyClassName="h-full"
+      >
+        <section aria-label={title} id={id} className={cn('h-full min-w-0 scroll-mt-24 bg-[var(--surface)] max-md:border-t max-md:border-[var(--line)] max-md:px-3.5 max-md:pb-3 md:rounded-md md:border md:border-[var(--line)] md:p-5', className)} data-checks-card={lineKey} data-block-state={block?.state} data-locked-plan={block?.state === 'locked' ? block.plan : undefined} {...(element ? boardElement(element) : {})}>
+          <div className="mb-3 hidden items-start justify-between gap-3 md:flex">
+            <h3 className="shrink-0 text-card-title text-content-primary">{title}</h3>
+            {aside ?? (sub ? <span className="text-caption text-content-secondary">{sub}</span> : null)}
+          </div>
+          {sub ? <p className="mb-1 mt-2 text-caption text-content-secondary md:hidden">{sub}</p> : null}
+          {children}
+        </section>
+      </PhoneLine>
+    </div>
   )
 }
 
@@ -374,7 +381,7 @@ export default function ChecksTab(p: Props) {
   ) : p.familiesLocked ? <Frag>Locked · plan</Frag> : <Frag>{reasonWord(p.familiesReason ?? 'not_recorded')}</Frag>
   const holdWords = familiesServed ? `Claims: ${rowWords(claimsUp) || 'none'}. Stress tests: ${rowWords(stressUp) || 'none'}.` : p.familiesLocked ? 'Locked on your plan.' : `${reasonWord(p.familiesReason ?? 'not_recorded')}.`
   const holdCard = (
-    <CheckCard lineKey="holdup" title="Does it hold up?" sub={holdSub} summary={holdSummary} words={holdWords} id="checks-holdup" element="checks.hold-up" className="md:min-h-[426px]" aside={p.familiesLocked ? <LockHead /> : undefined}>
+    <CheckCard lineKey="holdup" title="Does it hold up?" sub={holdSub} summary={holdSummary} words={holdWords} id="checks-holdup" element="checks.hold-up" className="md:min-h-[385px]" block={{ id: 'honesty.check_families', state: p.familiesLocked ? 'locked' : familiesServed ? 'ok' : 'not_evaluated', plan: 'pro' }} aside={p.familiesLocked ? <LockHead /> : undefined}>
       {familiesServed ? (
         <>
           <Rows lines={claimsUp} href={href} label="Claims" />
@@ -384,7 +391,7 @@ export default function ChecksTab(p: Props) {
       ) : p.familiesLocked ? (
         <>
           <LockRow />
-          <LockedBody structure={{ rows: [...LOCKED_HOLD_UP.claims, ...LOCKED_HOLD_UP.stress] }} reason={reasonText(p.familiesReason ?? 'pro_plan_required')} />
+          <LockedBody dense structure={{ rows: [...LOCKED_HOLD_UP.claims, ...LOCKED_HOLD_UP.stress] }} reason={p.lockedWords.families ?? reasonText(p.familiesReason ?? 'pro_plan_required')} />
         </>
       ) : (
         <p className="py-2 text-body-sm"><MissingValue variant="label" reason={reasonWord(p.familiesReason ?? 'not_recorded')} detail={reasonText(p.familiesReason ?? 'not_recorded')} subject="Claims and stress tests" /></p>
@@ -410,7 +417,7 @@ export default function ChecksTab(p: Props) {
   ) : <Frag>Being built</Frag>
   const stressWords = bars ? [asRun !== null ? `As run, ${pointsText(asRun)} against ${p.benchmark}.` : null, worstBar ? `Worst: ${worstBar.name}, ${pointsText(worstBar.points as number)}.` : null].filter(Boolean).join(' ') : 'Being built.'
   const stressCard = (
-    <CheckCard lineKey="stress" title="Under stress" summary={stressSummary} words={stressWords} id="under-stress" element="checks.stress" className="md:min-h-[425px]">
+    <CheckCard lineKey="stress" title="Under stress" summary={stressSummary} words={stressWords} id="under-stress" element="checks.stress" className="md:min-h-[385px]">
       <StressView bars={bars} benchmark={p.benchmark} bare />
     </CheckCard>
   )
@@ -445,7 +452,7 @@ export default function ChecksTab(p: Props) {
     ? `${lockedLuckNames.length + (placebo.locked ? 1 : 0)} rows locked on your plan.${placebo.locked ? '' : ` Placebo and leakage: ${placebo.words}.`}`
     : [`Claims: ${rowWords(luckClaims) || 'none'}.`, ...[...luckStress, ...luckOther].map((l) => `${l.name}: ${l.value ?? (l.glyph === 'not_run' ? 'not run' : rowWords([l]))}.`), `Placebo and leakage: ${placebo.words}.`].join(' ')
   const luckCard = (
-    <CheckCard lineKey="luck" title="Could it be luck?" sub={luckSub} summary={luckSummary} words={luckWords} id="checks-luck" element="checks.luck" className="md:min-h-[275px]" aside={luckLocked ? <LockHead /> : undefined}>
+    <CheckCard lineKey="luck" title="Could it be luck?" sub={luckSub} summary={luckSummary} words={luckWords} id="checks-luck" element="checks.luck" className="md:min-h-[275px]" block={{ id: 'honesty.chance_line', state: luckLocked ? 'locked' : 'ok', plan: 'internal' }} aside={luckLocked ? <LockHead /> : undefined}>
       {p.luck ? (
         <>
           <Rows lines={luckClaims} href={href} label="Luck claims" />
@@ -457,7 +464,7 @@ export default function ChecksTab(p: Props) {
       ) : (
         <>
           <LockRow />
-          <LockedBody structure={{ rows: [...lockedLuckNames, ...(placebo.locked ? ['Placebo and leakage'] : [])] }} reason="See how far chance alone gets, on the internal plan." />
+          <LockedBody dense structure={{ rows: [...lockedLuckNames, ...(placebo.locked ? ['Placebo and leakage'] : [])] }} reason={p.lockedWords.luck ?? reasonText('internal_plan_required')} />
           {placebo.locked ? null : <><FamilyRule /><PlaceboRow placebo={placebo} href={href('leak')} /></>}
         </>
       )}
@@ -469,7 +476,7 @@ export default function ChecksTab(p: Props) {
   const drawn = holdOutDrawn(p.holdOut, p.holdOutServed)
   const holdOutText = !p.holdOut.applied ? 'No hold-out in this run' : phase === 'opened' ? 'Opened' : p.holdOut.months ? `Sealed ${p.holdOut.months} months · not opened` : 'Sealed · not opened'
   const holdOutCard = (
-    <CheckCard lineKey="holdout" title="Hold-out" summary={<Frag>{holdOutText}</Frag>} words={`${holdOutText}.`} id="checks-holdout" element="checks.hold-out" className="md:min-h-[275px]">
+    <CheckCard lineKey="holdout" title="Hold-out" summary={<Frag>{holdOutText}</Frag>} words={`${holdOutText}.`} id="checks-holdout" element="checks.hold-out" className="md:min-h-[275px]" block={{ id: 'honesty.hold_out', state: 'ok' }}>
       <div className="space-y-3 pt-1" data-holdout-board={drawn ? 'served' : p.holdOut.applied ? 'being-built' : 'none'}>
         {drawn ? p.holdOutServed : p.holdOut.applied ? <BeingBuiltCell subject="Tested and sealed stretches" height={40} element="checks.holdout-timeline" className="w-full" /> : <p className="flex min-h-10 w-full items-center text-body-sm text-content-secondary" data-holdout-unused="" {...boardElement('checks.holdout-timeline')}>{holdOutText}</p>}
         <TestWithHoldOut />
@@ -489,18 +496,18 @@ export default function ChecksTab(p: Props) {
   const guardsWords = p.guardsLocked ? 'Locked on your plan.' : `${gl ? gl.words : p.guards ? rowWords(p.guards.map((g) => ({ id: 'fluke', name: g.id, glyph: g.state === 'not_evaluated' ? 'not_run' : g.state === 'not_applicable' ? 'measured' : g.state, value: null, missing: null }) as CheckLine)) : reasonWord(p.guardsReason ?? 'not_recorded')}. Placebo and leakage: ${placebo.words}.`
   const guardNames = Object.values(GUARD_WORDS).map((g) => g.question)
   const guardsCard = (
-    <CheckCard lineKey="guards" title="Guards" sub={p.guards ? `${plural(p.guards.length, 'guard', 'guards')}, then the leakage audit` : null} summary={guardsSummary} words={guardsWords} id="guards" aside={p.guardsLocked ? <LockHead /> : undefined}>
+    <CheckCard lineKey="guards" title="Guards" sub={p.guards ? `${plural(p.guards.length, 'guard', 'guards')}, then the leakage audit` : null} summary={guardsSummary} words={guardsWords} id="guards" block={{ id: 'honesty.checks', state: p.guardsLocked ? 'locked' : p.guards ? 'ok' : 'not_evaluated', plan: 'pro' }} aside={p.guardsLocked ? <LockHead /> : undefined}>
       {p.guards ? (
         <>
           {/* Without the served summary, the guards that do not hold are still named, from their rows. */}
           {p.summary?.kind !== 'served' ? <div className="mb-3"><GuardWarning guards={p.guards} checksHref="" /></div> : null}
-          <ul aria-label="Guards" className="grid gap-x-8 md:grid-cols-2" data-checks="">
+          <ul aria-label="Guards" className="grid gap-x-6 md:grid-cols-2" data-checks="">
             {p.guards.map((g) => (
               <li key={g.id} id={guardAnchor(g.id)} className={cn('border-t border-[var(--line)]', TARGET)} data-check-row={g.id} data-check-state={g.state}>
                 <RowLink href={href(ROW_DEST[g.id] ?? 'all')}>
                   <GlyphMark glyph={guardGlyph(g.state)} />
                   <span className="min-w-0 flex-1">{GUARD_WORDS[g.id].question}</span>
-                  <span className="shrink-0 font-mono text-[13px] text-content-secondary">{GUARD_STATE_WORD[g.state]}</span>
+                  <span className="shrink-0 font-mono text-[13px] text-content-secondary" data-guard-state-word="">{g.state === 'not_evaluated' ? 'Not run' : GUARD_STATE_WORD[g.state]}</span>
                 </RowLink>
               </li>
             ))}
@@ -511,7 +518,7 @@ export default function ChecksTab(p: Props) {
       ) : p.guardsLocked ? (
         <>
           <LockRow />
-          <LockedBody structure={{ columns: [...guardNames, 'Placebo and leakage'] }} reason={reasonText(p.guardsReason ?? 'pro_plan_required')} />
+          <LockedBody structure={{ columns: [...guardNames, 'Placebo and leakage'] }} reason={p.lockedWords.guards ?? reasonText(p.guardsReason ?? 'pro_plan_required')} />
         </>
       ) : (
         <p className="py-2 text-body-sm"><MissingValue variant="label" reason={reasonWord(p.guardsReason ?? 'not_recorded')} detail={reasonText(p.guardsReason ?? 'not_recorded')} subject="Guards" /></p>
@@ -520,9 +527,9 @@ export default function ChecksTab(p: Props) {
   )
 
   return (
-    <div className="space-y-3 md:space-y-4" data-report-checks="">
+    <div className="space-y-3" data-report-checks="">
       <ChecksTally summary={p.summary} href={href} first={first} />
-      <div className="flex flex-col gap-2 md:grid md:grid-cols-2 md:gap-4" data-checks-cards="">
+      <div className="flex flex-col gap-2 md:grid md:grid-cols-2 md:gap-3" data-checks-cards="">
         {holdCard}
         {stressCard}
         {luckCard}

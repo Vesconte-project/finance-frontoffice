@@ -216,7 +216,7 @@ test('a single run opens at the same kind of address, with its path back to the 
   await expect(page.locator('[data-variants-link]')).toHaveCount(0)
   await expect(page.getByRole('heading', { name: /^[A-Z][a-z]{2} \d{1,2} run$/, level: 1 })).toBeVisible()
   // The Overview leads with the headline and the return over time (ResultBlocks); the tabs follow the job's blocks.
-  await expect(page.getByRole('navigation', { name: 'Run report' }).getByRole('link')).toHaveText(['Overview', 'Worst fall', 'Trades and costs', 'Checks', 'Leakage and timing'])
+  await expect(page.getByRole('navigation', { name: 'Run report' }).getByRole('link')).toHaveText(['Overview', 'Worst fall', 'Trades and costs', 'Checks'])
   await expect(page.locator('[data-result-block="outcome.headline"]')).toBeVisible()
   // The Checks tab is the round-3 summary of the same served rows: the tally, then each check with its glyph.
   await page.getByRole('navigation', { name: 'Run report' }).getByRole('link', { name: 'Checks', exact: true }).click()
@@ -228,7 +228,7 @@ test('a single run opens at the same kind of address, with its path back to the 
   await expect(page.locator('[data-result-block="honesty.checks"] [data-check-row]')).toHaveCount(6)
   await expect(page.locator('[data-check-row="costs_charged"]')).toHaveCount(1)
   await expect(page.locator('[data-check-row="traded_after_signal"]')).toHaveAttribute('data-check-state', 'not_evaluated')
-  await expect(page.locator('[data-check-row="traded_after_signal"]')).toContainText('Not evaluated')
+  await expect(page.locator('[data-check-row="traded_after_signal"]')).toContainText('Not run')
   // The luck block stands on internal with its rows.
   await expect(page.locator('[data-result-block="honesty.chance_line"] [data-check-line]').first()).toBeVisible()
   const path = page.getByRole('navigation', { name: 'Path' })

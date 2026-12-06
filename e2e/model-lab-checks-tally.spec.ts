@@ -1,0 +1,214 @@
+import { expect, test, type Page } from '@playwright/test'
+import { fixtureId } from '../lib/model-lab/fixtures/random'
+import { streamed } from './fixtures/streaming'
+
+/*
+ * The Checks tab after FV-41 (boards C2-checks-*, P4-*): the tally of three family counts read
+ * from the served `check_summary` only, the guard warning naming every blocking guard, and on a
+ * phone five lines, all closed, each keeping its summary while open. Keyboard and touch: focus
+ * order, aria-expanded, a stat opening its line, arrival focus under the sticky header, 44 px
+ * targets, no sideways scroll from 320 to 1440 px, and the capped claim said in full.
+ */
+
+const BASE = process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100'
+const placeholder = process.env.E2E_CLERK_PLACEHOLDER === '1'
+const QUIET = `/lab/runs/${fixtureId('test:one-2')}`
+const SET = `/lab/runs/${fixtureId('results:set-1')}`
+const LINES = ['holdup', 'stress', 'luck', 'holdout', 'guards'] as const
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/tickers/index', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }) }))
+  await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
+})
+
+async function open(page: Page, path: string, state: string) {
+  await page.context().addCookies([
+    { name: 'model_lab_preview', value: encodeURIComponent(state), url: BASE },
+    ...(placeholder ? [{ name: '__clerk_db_jwt', value: 'dvb_placeholder', url: BASE }, { name: '__client_uat', value: '0', url: BASE }] : []),
+  ])
+  await page.goto(path)
+  await streamed(page)
+  await expect(page.locator('[data-run-report="checks"]')).toBeVisible()
+}
+
+const stat = (page: Page, family: 'claim' | 'stress' | 'guard') => page.locator(`[data-tally-stat="${family}"]`)
+const lineButton = (page: Page, key: (typeof LINES)[number]) => page.locator(`[data-phone-line="checks-${key}"] > h3 > button`)
+
+/** The row's top sits just below the sticky header, at its own scroll margin, unless the page has no more to scroll. */
+async function placed(page: Page, selector: string) {
+  const { top, margin, atEnd } = await page.locator(selector).evaluate((el) => ({
+    top: el.getBoundingClientRect().top,
+    margin: parseFloat(getComputedStyle(el).scrollMarginTop) || 0,
+    atEnd: Math.ceil(window.scrollY + window.innerHeight) >= document.documentElement.scrollHeight - 1,
+  }))
+  expect(margin).toBeGreaterThan(0)
+  if (atEnd) expect(top).toBeGreaterThanOrEqual(margin - 2)
+  else expect(Math.abs(top - margin)).toBeLessThanOrEqual(2)
+}
+
+test('the tally is three served counts with no total, and the warning names the blocking guards worst first', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, `${QUIET}?tab=checks`, 'role=investor;plan=pro;detail=v2;guards=sample')
+  await expect(page.locator('[data-tally-stat]')).toHaveCount(3)
+  await expect(page.locator('[data-tally-label]')).toHaveText(['Claims hold', 'Stress tests hold', 'Guards hold'])
+  await expect(stat(page, 'guard').locator('[data-tally-figure]')).toHaveText('3 of 6')
+  await expect(stat(page, 'guard')).toHaveAttribute('aria-label', 'Guards: 3 of 6 hold, 1 does not hold, 2 not run.')
+  await expect(page.locator('[data-tally-caption]')).toHaveText(/rigor · each group counted on its own$/)
+  // One warning above the tally: the guard that does not hold first, then the two not run.
+  const warning = page.locator('[data-guard-warning]')
+  await expect(warning).toHaveAttribute('data-guard-warning', 'period_used_vs_asked traded_after_signal costs_charged')
+  await expect(warning.locator('[data-prompt-description]')).toContainText('Period used matches period asked and 2 more.')
+  await expect(warning.getByRole('link', { name: 'See the guards', exact: true })).toBeVisible()
+  // Absent (the flag off): Being built in place at full size, never a count of the rows.
+  await open(page, `${QUIET}?tab=checks`, 'role=investor;plan=pro;detail=v2;summary=absent')
+  await expect(page.locator('[data-checks-tally-state="being-built"] [data-being-built]')).toBeVisible()
+  await expect(page.locator('[data-tally-stat]')).toHaveCount(0)
+  // Malformed: fails closed the same way.
+  await open(page, `${QUIET}?tab=checks`, 'role=investor;plan=pro;detail=v2;summary=malformed')
+  await expect(page.locator('[data-checks-tally-state="being-built"]')).toBeVisible()
+  // Free: Locked three times, with See plans.
+  await open(page, `${QUIET}?tab=checks`, 'role=investor;plan=free;detail=v2')
+  await expect(page.locator('[data-checks-tally-state="locked"] [data-tally-figure]')).toHaveText(['Locked', 'Locked', 'Locked'])
+  await expect(page.locator('[data-see-plans]')).toBeVisible()
+})
+
+test('focus order at 1440 px: the warning, the three stats, All evidence, then the cards', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, `${QUIET}?tab=checks`, 'role=investor;plan=pro;detail=v2;guards=sample')
+  await page.locator('[data-guard-warning-button]').focus()
+  for (const next of ['[data-tally-stat="claim"]', '[data-tally-stat="stress"]', '[data-tally-stat="guard"]', '[data-all-evidence]']) {
+    await page.keyboard.press('Tab')
+    await expect(page.locator(next)).toBeFocused()
+  }
+  // The next stop is the first row of "Does it hold up?": the phone line buttons are not in the way.
+  await page.keyboard.press('Tab')
+  expect(await page.evaluate(() => document.activeElement?.closest('[data-checks-card]')?.getAttribute('data-checks-card'))).toBe('holdup')
+  // A stat takes the reader to its family's first row, which takes focus below the sticky header.
+  await stat(page, 'guard').click()
+  await expect(page).toHaveURL(/#check-/)
+  const hash = new URL(page.url()).hash
+  await expect(page.locator(`${hash} a`)).toBeFocused()
+  await placed(page, hash)
+})
+
+test('on a phone: five closed lines with their summaries, aria-expanded, open keeps the summary', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, `${QUIET}?tab=checks`, 'role=investor;plan=pro;detail=v2;guards=sample')
+  for (const key of LINES) {
+    const button = lineButton(page, key)
+    await expect(button).toHaveAttribute('aria-expanded', 'false')
+    await expect(button.locator('[data-line-summary]')).toBeVisible()
+    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    // Its name is the title and the summary in words.
+    expect(await button.evaluate((b) => b.textContent ?? '')).toMatch(/\S+.*[.:]/)
+  }
+  const holdup = lineButton(page, 'holdup')
+  const body = page.locator(`[id="${await holdup.getAttribute('aria-controls')}"]`)
+  await expect(body).toBeHidden()
+  await holdup.click()
+  await expect(holdup).toHaveAttribute('aria-expanded', 'true')
+  await expect(body).toBeVisible()
+  await expect(holdup.locator('[data-line-summary]')).toBeVisible()
+  await holdup.click()
+  await expect(holdup).toHaveAttribute('aria-expanded', 'false')
+  await expect(body).toBeHidden()
+  // Tab order: the stats, then each line in page order.
+  await stat(page, 'guard').focus()
+  await page.keyboard.press('Tab')
+  await expect(page.locator('[data-all-evidence]')).toBeFocused()
+  for (const key of LINES) {
+    await page.keyboard.press('Tab')
+    await expect(lineButton(page, key)).toBeFocused()
+  }
+})
+
+test('on a phone a stat opens its line, and an address to a row arrives open, in view and focused', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, `${QUIET}?tab=checks`, 'role=investor;plan=pro;detail=v2;guards=sample')
+  await stat(page, 'claim').click()
+  await expect(lineButton(page, 'holdup')).toHaveAttribute('aria-expanded', 'true')
+  const hash = new URL(page.url()).hash
+  await expect(page.locator(`${hash} a`)).toBeFocused()
+  await placed(page, hash)
+  // The warning's button opens the guards line on the guard that does not hold.
+  await page.locator('[data-guard-warning-button]').click()
+  await expect(lineButton(page, 'guards')).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('#check-period_used_vs_asked a')).toBeFocused()
+  await placed(page, '#check-period_used_vs_asked')
+  // Arriving from another page with the address of a row.
+  await page.goto(`${QUIET}?tab=checks#check-costs_charged`)
+  await streamed(page)
+  await expect(lineButton(page, 'guards')).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('#check-costs_charged a')).toBeFocused()
+  await expect(page.locator('#check-costs_charged')).toBeInViewport()
+})
+
+test('44 px targets on a phone, and below 380 px the warning ends in a "See the guards" link', async ({ page }) => {
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 800 })
+    await open(page, `${QUIET}?tab=checks`, 'role=investor;plan=pro;detail=v2;guards=sample')
+    const targets = ['[data-tally-stat="claim"]', '[data-tally-stat="stress"]', '[data-tally-stat="guard"]', '[data-all-evidence]', ...LINES.map((k) => `[data-phone-line="checks-${k}"] > h3 > button`)]
+    for (const selector of targets) expect((await page.locator(selector).boundingBox())!.height, `${selector} at ${width}`).toBeGreaterThanOrEqual(44)
+    const link = page.locator('[data-guard-warning-link]')
+    const button = page.locator('[data-guard-warning-button]')
+    if (width < 380) {
+      await expect(button).toBeHidden()
+      await expect(link).toBeVisible()
+      await expect(link).toHaveText('See the guards ›')
+      expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    } else {
+      await expect(button).toBeVisible()
+      await expect(link).toBeHidden()
+    }
+  }
+})
+
+for (const width of [320, 360, 375, 390, 1440]) {
+  test(`no sideways scroll on Checks and its evidence at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    for (const [path, state] of [
+      [`${QUIET}?tab=checks`, 'role=investor;plan=pro;detail=v2;guards=sample'],
+      [`${QUIET}?tab=checks`, 'role=investor;plan=free;detail=v2'],
+      [`${QUIET}?tab=checks`, 'role=investor;plan=internal;detail=audit'],
+      [`${SET}?tab=checks`, 'role=investor;plan=pro;detail=v2;set=honest'],
+      [`${QUIET}?tab=checks&evidence=all`, 'role=investor;plan=pro;detail=v2'],
+    ] as const) {
+      await open(page, path, state)
+      // Every line open, as a reader may leave them.
+      if (width < 768 && !path.includes('evidence=')) for (const key of LINES) await lineButton(page, key).click()
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+      expect(overflow, `${path} ${state} at ${width}`).toBeLessThanOrEqual(0)
+    }
+  })
+}
+
+test('a claim picked after the results says so in full in the Claims stat name', async ({ page }) => {
+  for (const width of [1440, 360]) {
+    await page.setViewportSize({ width, height: 900 })
+    await open(page, `${SET}?tab=checks`, 'role=investor;plan=pro;detail=v2;set=honest')
+    await expect(stat(page, 'claim')).toHaveAttribute('aria-label', /Picked after results: can hold only on the hold-out\.$/)
+    await expect(page.getByRole('link', { name: /^Claims: .*Picked after results: can hold only on the hold-out\.$/ })).toHaveCount(1)
+  }
+})
+
+test('All evidence on Pro: luck is locked by plan, and each page names itself, focused on arrival', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, `${QUIET}?tab=checks`, 'role=investor;plan=pro;detail=v2')
+  await page.locator('[data-all-evidence]').click()
+  await expect(page).toHaveURL(/\?tab=checks&evidence=all$/)
+  await expect(page.getByRole('heading', { level: 2, name: 'All evidence' })).toBeFocused()
+  await expect(page.locator('[data-evidence-entry]')).toHaveCount(7)
+  const luck = page.locator('[data-evidence-entry="luck"]')
+  await expect(luck).toContainText('Locked · plan')
+  await expect(luck).toContainText('Checks: Sharpe above chance · Deflated Sharpe · Beats base rate · Fluke chance · Other seeds')
+  await expect(page.locator('[data-evidence-entry="calib"]')).toContainText('Beats base rate (locked)')
+  await luck.getByRole('link').click()
+  await expect(page).toHaveURL(/evidence=luck$/)
+  await expect(page.getByRole('heading', { level: 2, name: 'Could it be luck?' })).toBeFocused()
+  const nav = page.getByRole('navigation', { name: 'Evidence' })
+  await expect(nav.getByRole('link', { name: 'Previous: Predicted against actual' })).toBeVisible()
+  await expect(nav.getByRole('link', { name: 'Next: What drove it' })).toBeVisible()
+  await expect(page.locator('[data-block-state="locked"]')).toHaveCount(1)
+  await nav.getByRole('link', { name: '‹ All evidence' }).click()
+  await expect(page).toHaveURL(/evidence=all$/)
+})

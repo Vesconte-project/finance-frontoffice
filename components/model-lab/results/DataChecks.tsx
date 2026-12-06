@@ -42,8 +42,8 @@ export function TimingView({ timing, accent }: { timing: DetailTiming; accent: s
       ) : (
         <MissingValue variant="label" reason={reasonWord(timing.unavailable.inputs ?? 'not_recorded')} detail={reasonText(timing.unavailable.inputs ?? 'not_recorded')} subject="Inputs" />
       )}
-      {/* FV-35 length: on a phone the contract and the clocks open from one line; from 768 px they are plain content. */}
-      <Fold summary="How the times were set" from="md">
+      {/* FV-35 length: the contract and the clocks open from one line at every width (the page's one disclosure, C2). */}
+      <Fold summary="How the times were set" from="never">
         <div className="space-y-4 border-t border-[var(--line)] pt-4">
           <TimingContract timing={timing} />
           <TimingClocks timing={timing} />

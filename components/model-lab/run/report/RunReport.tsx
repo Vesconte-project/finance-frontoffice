@@ -235,7 +235,8 @@ export default function RunReport(props: Props) {
     return (
       <div className="space-y-4" data-report-block-tab={blockId}>
         {placed(blockId)}
-        {blockId === 'outcome.drawdowns' && timingView ? <div id="timing" className="scroll-mt-24" data-report-timing="">{timingView}</div> : null}
+        {/* FV-35 length: on a phone the timing opens from one line below the falls; from 768 px it is plain content. */}
+        {blockId === 'outcome.drawdowns' && timingView ? <Fold summary="When data was known" from="md"><div id="timing" className="scroll-mt-24" data-report-timing="">{timingView}</div></Fold> : null}
       </div>
     )
   }
@@ -246,6 +247,7 @@ export default function RunReport(props: Props) {
   const evidenceHref = (page: EvidencePage | 'all') => reportHref(r.id, { evidence: page, variant: variantParam })
   /** Where each row and entry opens: a tab of this report, a card of the check list, or an evidence page under Checks. */
   const dest = (to: Dest | EvidencePage | 'all'): string => {
+    if (to === 'list') return href('checks')
     if (to === 'overview') return href('overview')
     if (to === 'costs') return costsTab ? href(costsTab) : evidenceHref('tested')
     if (to === 'falls-timing' || to === 'timing') return fallsTab && timingView ? `${href(fallsTab)}#timing` : evidenceHref('timing')
@@ -278,6 +280,7 @@ export default function RunReport(props: Props) {
         holdOut={r.holdOut}
         holdOutServed={props.holdOut ? P.holdOut : null}
         href={dest}
+        lockedWords={{ families: familiesBlock?.state === 'locked' ? familiesBlock.reason : null, luck: chanceBlock?.state === 'locked' ? chanceBlock.reason : null, guards: guardsBlock?.state === 'locked' ? guardsBlock.reason : null }}
       />
     </>
   )

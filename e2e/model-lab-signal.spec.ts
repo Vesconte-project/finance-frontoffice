@@ -281,15 +281,17 @@ test('captures for the contact sheet (PLAYWRIGHT_CAPTURE=1)', async ({ browser }
     await p.screenshot({ path: join(out, `signal-page-${label}-${scheme}-${width}.png`), fullPage: true, animations: 'disabled' })
     await context.close()
   }
-  // The #178 follow-ups on a strategy run, which opens the run report (FO-4): on its Leakage and
-  // timing tab, the audit axis ends and the timing track, with a missing moment beside it (FV-38:
-  // what the platform serves stays on the report); on Checks, "Could it be luck?" with its Placebo
-  // row and the guard list.
+  // The #178 follow-ups on a strategy run, which opens the run report (FO-4): on its evidence pages
+  // under Checks (FV-40), the audit axis ends and the timing track, with a missing moment beside it
+  // (FV-38: what the platform serves stays on the report); on Checks, "Could it be luck?" with its
+  // Placebo row and the guard list.
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: 'light', reducedMotion: 'reduce' })
   const p = await context.newPage()
-  await open(p, `${STRATEGY}?tab=data`, 'role=investor;plan=internal;detail=audit', '[data-run-report="data"]')
+  await open(p, `${STRATEGY}?tab=checks&evidence=leak`, 'role=investor;plan=internal;detail=audit', '[data-evidence-page="leak"]')
   await p.addStyleTag({ content: HIDE_FIXED })
   await p.locator('[data-leakage-audit]').screenshot({ path: join(out, 'nits-audit-axis-light-1440.png'), animations: 'disabled' })
+  await open(p, `${STRATEGY}?tab=checks&evidence=timing`, 'role=investor;plan=internal;detail=audit', '[data-evidence-page="timing"]')
+  await p.addStyleTag({ content: HIDE_FIXED })
   await p.locator('[data-timing-lines]').screenshot({ path: join(out, 'nits-timing-track-light-1440.png'), animations: 'disabled' })
   await open(p, `${STRATEGY}?tab=checks`, 'role=investor;plan=internal;detail=audit', '[data-run-report="checks"]')
   await p.addStyleTag({ content: HIDE_FIXED })
@@ -301,7 +303,7 @@ test('captures for the contact sheet (PLAYWRIGHT_CAPTURE=1)', async ({ browser }
   await guards.screenshot({ path: join(out, 'nits-guards-audit-light-1440.png'), animations: 'disabled' })
   // A bundle with no recorded lag: used and traded stay off the axis, each with its mark and reason,
   // and each guard row still says its state in words.
-  await open(p, `${STRATEGY}?tab=data`, 'role=investor;plan=internal;detail=no-lag', '[data-run-report="data"]')
+  await open(p, `${STRATEGY}?tab=checks&evidence=timing`, 'role=investor;plan=internal;detail=no-lag', '[data-evidence-page="timing"]')
   await p.addStyleTag({ content: HIDE_FIXED })
   const track = p.locator('[data-timing-lines]')
   await expect(track.locator('[data-missing-stop="used"] [data-missing-value]').first()).toBeVisible()
@@ -312,7 +314,7 @@ test('captures for the contact sheet (PLAYWRIGHT_CAPTURE=1)', async ({ browser }
   await expect(guards.locator('[data-check-row]')).toHaveCount(6)
   for (const row of await guards.locator('[data-check-row]').all()) {
     await expect(row).toHaveAttribute('data-check-state', /^(holds|does_not_hold|not_evaluated|not_applicable)$/)
-    await expect(row.locator(':scope > span').last()).toHaveText(/^(Holds|Does not hold|Not evaluated|Does not apply)$/)
+    await expect(row.locator('[data-guard-state-word]')).toHaveText(/^(Holds|Does not hold|Not run|Does not apply)$/)
   }
   await guards.screenshot({ path: join(out, 'nits-guards-no-lag-light-1440.png'), animations: 'disabled' })
   await context.close()

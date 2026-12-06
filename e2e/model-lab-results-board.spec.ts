@@ -50,10 +50,10 @@ async function foundElements(page: Page): Promise<FoundElement[]> {
 const CASES: readonly Readonly<{ board: BoardPage; label?: string; path: string; state: string; ready: (page: Page) => Promise<void> }>[] = [
   { board: 'run', path: SET, state: 'role=investor;plan=pro;detail=v2;set=kept', ready: (page) => expect(page.locator('[data-run-report="overview"]')).toBeVisible() },
   { board: 'checks', path: `${SET}?tab=checks`, state: 'role=investor;plan=pro;detail=v2;set=kept', ready: (page) => expect(page.locator('[data-report-checks]')).toBeVisible() },
-  // FV-38: the leakage audit and the timing track, on their tab beside Checks: asked for and drawn (audit),
-  // and on a run that did not ask for the audit (v2: the audit says why, the timing is drawn).
-  { board: 'data', label: 'leakage and timing, audited', path: `${SET}?tab=data`, state: 'role=investor;plan=pro;detail=audit;set=kept', ready: (page) => expect(page.locator('[data-report-data] [data-leakage-audit]')).toBeVisible() },
-  { board: 'data', label: 'leakage and timing, audit not asked', path: `${SET}?tab=data`, state: 'role=investor;plan=free;detail=v2;set=kept', ready: (page) => expect(page.locator('[data-report-data] [data-timing-lines]')).toBeVisible() },
+  // FV-38, FV-40: the leakage audit on its evidence page under Checks: asked for and drawn (audit),
+  // and locked on Free (the audit is Pro's, null with the plan reason), at its size either way.
+  { board: 'data', label: 'leakage audit, audited', path: `${SET}?tab=checks&evidence=leak`, state: 'role=investor;plan=pro;detail=audit;set=kept', ready: (page) => expect(page.locator('[data-evidence-page="leak"] [data-leakage-audit]')).toBeVisible() },
+  { board: 'data', label: 'leakage audit, locked on Free', path: `${SET}?tab=checks&evidence=leak`, state: 'role=investor;plan=free;detail=v2;set=kept', ready: (page) => expect(page.locator('[data-evidence-page="leak"] [data-block-state="locked"]')).toBeVisible() },
   { board: 'variants', path: `${SET}?tab=variants`, state: 'role=investor;plan=internal;detail=v2;set=kept', ready: (page) => expect(page.locator('[data-report-variants]')).toBeVisible() },
   // The variants board on the plans that see the luck block locked (FV-35 round 2).
   { board: 'variants', label: 'variants on Pro', path: `${SET}?tab=variants`, state: 'role=investor;plan=pro;detail=v2;set=kept', ready: (page) => expect(page.locator('[data-report-variants]')).toBeVisible() },

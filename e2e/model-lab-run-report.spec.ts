@@ -43,7 +43,7 @@ test('a single run: the board tabs, each an address; the Overview leads with the
   await open(page, QUIET, 'role=investor;detail=v2')
   await expect(page.locator('[data-run-report]')).toHaveAttribute('data-run-report', 'overview')
   // Beat a benchmark, as ResultBlocks draws it: the first two blocks, then one tab per block, then Checks.
-  await expect(tabs(page)).toHaveText(['Overview', 'Worst fall', 'Trades and costs', 'Checks', 'Leakage and timing'])
+  await expect(tabs(page)).toHaveText(['Overview', 'Worst fall', 'Trades and costs', 'Checks'])
   // A single run has no variants page link.
   await expect(page.locator('[data-variants-link]')).toHaveCount(0)
   await expect(page.locator('[data-job-measure]')).toHaveText(/^[+−]\d+\.\d%$/)
@@ -62,7 +62,7 @@ test('a single run: the board tabs, each an address; the Overview leads with the
   await tabs(page).filter({ hasText: 'Checks' }).click()
   await expect(page).toHaveURL(/\?tab=checks$/)
   await expect(page.locator('[data-run-report]')).toHaveAttribute('data-run-report', 'checks')
-  await expect(page.locator('[data-keep-rule]')).toBeVisible()
+  await expect(page.locator('[data-checks-tally]')).toBeVisible()
   for (const id of ['honesty.check_families', 'honesty.chance_line', 'honesty.hold_out', 'honesty.checks']) await expect(block(page, id)).toBeVisible()
   await expect(page.locator('[data-stress-view]')).toBeVisible()
   // The guards stand on Checks, each row an anchor.
@@ -97,7 +97,8 @@ test('a block is ok, a check not evaluated with its reason, or locked by plan wi
   await expect(families).toContainText('Locked · plan')
   await expect(families.locator('[data-family-check]')).toHaveCount(0)
   await expect(families.getByRole('button')).toHaveCount(0)
-  await expect(families.getByRole('link', { name: /upgrade|pro|plan/i })).toHaveCount(0)
+  // C2-checks-free (FV-41) draws one "See plans" link beside the tag (in the phone line, the same link); never an upgrade button.
+  await expect(families.getByRole('link', { name: /upgrade|pro|plan/i }).filter({ visible: true })).toHaveText(['See plans'])
 })
 
 test('plans as backend main serves them (ENG-352): Free sees the checks locked for Pro, Pro sees only the luck block locked', async ({ page }) => {
@@ -107,28 +108,29 @@ test('plans as backend main serves them (ENG-352): Free sees the checks locked f
     await expect(locked(id)).toHaveAttribute('data-block-state', 'locked')
     await expect(locked(id)).toHaveAttribute('data-locked-plan', 'pro')
     await expect(block(page, id)).toContainText('Shown on the Pro plan and above.')
-    // One tag, as on the board; never a second plan label.
-    await expect(block(page, id).getByText('Locked · plan', { exact: true })).toHaveCount(1)
+    // One tag in view, as on the board; never a second plan label (the phone line's words are hidden here).
+    await expect(block(page, id).getByText('Locked · plan', { exact: true }).filter({ visible: true })).toHaveCount(1)
     await expect(block(page, id)).not.toContainText('Internal plan')
   }
   await open(page, `${QUIET}?tab=checks`, 'role=investor;plan=free;detail=v2')
-  // A block whose rows follow the job keeps one plain slot at its height, never unnamed rows.
-  await expect(block(page, 'honesty.check_families').locator('[data-locked-slot-block]')).toHaveCount(1)
-  await expect(block(page, 'honesty.check_families').locator('[data-locked-row]')).toHaveCount(0)
-  // The luck block is locked on Free too, with its five named rows and no value.
+  // C2-checks-free: the board's fixed rows, named, each with an empty slot and no value (FV-37).
+  await expect(block(page, 'honesty.check_families').locator('[data-locked-row]')).toHaveText(['Ahead after costs', 'Calibrated', 'Costs ×2', 'One day late', 'Break-even cost', 'Each third ahead', 'Each step ahead'])
+  // The luck block is locked on Free too, with its named rows, the audit among them, and no value.
   const luck = block(page, 'honesty.chance_line')
   await expect(locked('honesty.chance_line')).toHaveAttribute('data-block-state', 'locked')
-  await expect(luck.locator('[data-locked-row]')).toHaveText(['Sharpe above chance', 'Deflated Sharpe', 'Fluke chance', 'Other seeds', 'Placebo'])
+  await expect(luck.locator('[data-locked-row]')).toHaveText(['Sharpe above chance', 'Deflated Sharpe', 'Beats base rate', 'Fluke chance', 'Other seeds', 'Placebo and leakage'])
   await expect(page.locator('[data-chance-words]')).toHaveCount(0)
 
   await open(page, `${QUIET}?tab=checks`, 'role=investor;plan=pro;detail=v2')
   await expect(page.locator('[data-block-state="locked"]')).toHaveCount(1)
   await expect(locked('honesty.chance_line')).toHaveAttribute('data-block-state', 'locked')
   await expect(locked('honesty.chance_line')).toHaveAttribute('data-locked-plan', 'internal')
-  await expect(luck.locator('[data-locked-row]')).toHaveText(['Sharpe above chance', 'Deflated Sharpe', 'Fluke chance', 'Other seeds', 'Placebo'])
-  await expect(luck.locator('[data-locked-slot]')).toHaveCount(5)
+  // On Pro the audit is served (the Placebo and leakage row), and only the luck rows are locked.
+  await expect(luck.locator('[data-locked-row]')).toHaveText(['Sharpe above chance', 'Deflated Sharpe', 'Fluke chance', 'Other seeds'])
+  await expect(luck.locator('[data-locked-slot]')).toHaveCount(4)
+  await expect(luck.locator('[data-check-line="placebo"]')).toHaveCount(1)
   await expect(luck).toContainText('Shown on the internal research plan only.')
-  await expect(luck.getByText('Locked · plan', { exact: true })).toHaveCount(1)
+  await expect(luck.getByText('Locked · plan', { exact: true }).filter({ visible: true })).toHaveCount(1)
   // Its values are not on the page: no digit in the locked body.
   expect(await luck.locator('[data-locked-body]').innerText()).not.toMatch(/\d/)
   await expect(locked('honesty.check_families')).toHaveAttribute('data-block-state', 'ok')
@@ -138,37 +140,45 @@ test('plans as backend main serves them (ENG-352): Free sees the checks locked f
   await expect(page.locator('[data-block-state="locked"]')).toHaveCount(0)
 })
 
-test('Leakage and timing (FV-38): the audit and the timing track, each with what it shows and every served value, the same for every plan', async ({ page }) => {
-  for (const plan of ['free', 'internal'] as const) {
+test('the audit and the timing track (FV-38, FV-40): evidence under Checks and on Worst fall, with what each shows and every served value', async ({ page }) => {
+  for (const plan of ['pro', 'internal'] as const) {
     await open(page, `${QUIET}?tab=checks`, `role=investor;plan=${plan};detail=audit`)
-    // Not on Checks: Checks keeps its board.
+    // Not on the check list: Checks keeps its board; the audit row opens the audit's page.
     await expect(page.locator('[data-report-checks] [data-leakage-audit], [data-report-checks] [data-timing-lines]')).toHaveCount(0)
-    await tabs(page).filter({ hasText: 'Leakage and timing' }).click()
-    await expect(page).toHaveURL(/\?tab=data$/)
-    await expect(page.locator('[data-run-report]')).toHaveAttribute('data-run-report', 'data')
+    await page.locator('[data-result-block="honesty.checks"] [data-check-line="placebo"] a').click()
+    await expect(page).toHaveURL(/\?tab=checks&evidence=leak$/)
+    await expect(page.getByRole('heading', { level: 2, name: 'Placebo and leakage' })).toBeFocused()
     const audit = block(page, 'honesty.leakage_audit')
-    const timing = block(page, 'data.timing')
     await expect(state(page, 'honesty.leakage_audit')).toHaveAttribute('data-block-state', 'ok')
-    await expect(state(page, 'data.timing')).toHaveAttribute('data-block-state', 'ok')
-    // One line for a beginner on what each shows, then the served values for an expert.
     await expect(audit.locator('[data-block-lede]')).toHaveText(/^Each test breaks the data on purpose/)
-    await expect(timing.locator('[data-block-lede]')).toHaveText(/^When each input was measured/)
     await expect(audit.locator('[data-leakage-audit]')).toContainText(/p 0\.\d{3}/)
+    // The timing track stands on Worst fall.
+    await open(page, `${QUIET}?tab=falls`, `role=investor;plan=${plan};detail=audit`)
+    const timing = block(page, 'data.timing')
+    await expect(state(page, 'data.timing')).toHaveAttribute('data-block-state', 'ok')
+    await expect(timing.locator('[data-block-lede]')).toHaveText(/^When each input was measured/)
     await expect(timing.locator('[data-timing-lines]')).toBeVisible()
     await expect(timing).toContainText('Bars read')
     await expect(timing).toContainText('Daily bars · regular session · official close')
-    await expect(page.locator('[data-report-data] [data-being-built]')).toHaveCount(0)
   }
-  // A run that did not ask for the audit: the audit says why at its size; the timing is still drawn.
-  await open(page, `${QUIET}?tab=data`, 'role=investor;plan=pro;detail=v2')
+  // Free: the audit is Pro's (null with the plan reason), locked in place; the timing is still drawn.
+  await open(page, `${QUIET}?tab=checks&evidence=leak`, 'role=investor;plan=free;detail=audit')
+  await expect(state(page, 'honesty.leakage_audit')).toHaveAttribute('data-block-state', 'locked')
+  await expect(page.locator('[data-leakage-audit]')).toHaveCount(0)
+  await open(page, `${QUIET}?tab=falls`, 'role=investor;plan=free;detail=audit')
+  await expect(state(page, 'data.timing')).toHaveAttribute('data-block-state', 'ok')
+  // A run that did not ask for the audit: the audit says why at its size.
+  await open(page, `${QUIET}?tab=checks&evidence=leak`, 'role=investor;plan=pro;detail=v2')
   await expect(state(page, 'honesty.leakage_audit')).toHaveAttribute('data-block-state', 'not_evaluated')
   await expect(block(page, 'honesty.leakage_audit')).toContainText('Asked for on thorough runs only.')
-  await expect(state(page, 'data.timing')).toHaveAttribute('data-block-state', 'ok')
+  // The retired tab address reads the Overview.
+  await open(page, `${QUIET}?tab=data`, 'role=investor;plan=pro;detail=v2')
+  await expect(page.locator('[data-run-report]')).toHaveAttribute('data-run-report', 'overview')
 })
 
 test('a set: led by its kept variant, its variants on their own page, no compare-all', async ({ page }) => {
   await open(page, SET, 'role=investor;set=kept')
-  await expect(tabs(page)).toHaveText(['Overview', 'Worst fall', 'Trades and costs', 'Checks', 'Leakage and timing'])
+  await expect(tabs(page)).toHaveText(['Overview', 'Worst fall', 'Trades and costs', 'Checks'])
   await expect(page.locator('[data-variant-chosen="kept"]')).toBeVisible()
   await page.locator('[data-variants-link]').click()
   await expect(page).toHaveURL(/\?tab=variants$/)
@@ -183,7 +193,7 @@ test('a set: led by its kept variant, its variants on their own page, no compare
 
 test('at 390 px every tab stays inside the page', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  for (const query of ['', '?tab=falls', '?tab=costs', '?tab=checks', '?tab=variants']) {
+  for (const query of ['', '?tab=falls', '?tab=costs', '?tab=checks', '?tab=checks&evidence=all', '?tab=checks&evidence=leak', '?tab=variants']) {
     await open(page, `${SET}${query}`, 'role=investor;set=kept;detail=audit')
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
   }
@@ -192,7 +202,7 @@ test('at 390 px every tab stays inside the page', async ({ page }) => {
 // FV-35: one fold of length per page, on every plan, at the board's two widths, in the plain
 // state and in the served states that lengthen Checks (a seen hold-out; a set picked after results).
 // `asked checks` is one variant picked from the grid: its header names the variant's settings and Back to set.
-const PAGES = { overview: SET, checks: `${SET}?tab=checks`, 'leakage and timing': `${SET}?tab=data`, 'asked checks': `${SET}?tab=checks&variant=v014`, falls: `${SET}?tab=falls`, costs: `${SET}?tab=costs`, variants: `${SET}?tab=variants` } as const
+const PAGES = { overview: SET, checks: `${SET}?tab=checks`, 'all evidence': `${SET}?tab=checks&evidence=all`, 'asked checks': `${SET}?tab=checks&variant=v014`, falls: `${SET}?tab=falls`, costs: `${SET}?tab=costs`, variants: `${SET}?tab=variants` } as const
 // `holdout=kept` is sealed, or opened once the hold-out spec has opened it on this server.
 const STATES = ['set=kept', 'set=kept;holdout=kept', 'set=kept;holdout=seen', 'set=honest', 'set=honest;holdout=kept', 'set=honest;holdout=seen'] as const
 for (const plan of ['free', 'pro', 'internal'] as const) {
