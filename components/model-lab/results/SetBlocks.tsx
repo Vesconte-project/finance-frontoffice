@@ -154,6 +154,12 @@ export function EveryVariant({ results, keptId, family, href }: { results: TestR
   const split = results.dimensions.at(-1)
   const pair = split && split.values.length === 2 ? split : null
   const open = (v: Variant) => !!pair && v.values[pair.id] === pair.values[0]
+  /** The setting the filled or open dot shows, in the legend's words, for the dot's name. */
+  const setting = (v: Variant) => {
+    if (!pair) return ''
+    const at = pair.values.indexOf(v.values[pair.id] as never)
+    return `, ${pair.label} ${at >= 0 ? (pair.labels[at] ?? String(pair.values[at])) : String(v.values[pair.id])}`
+  }
   const [f0, f1] = [s.fallTicks[0], s.fallTicks[s.fallTicks.length - 1]]
   const [p0, p1] = [s.pointsTicks[0], s.pointsTicks[s.pointsTicks.length - 1]]
   const xOf = (f: number) => `${((f - f0) / (f1 - f0)) * 100}%`
@@ -161,7 +167,8 @@ export function EveryVariant({ results, keptId, family, href }: { results: TestR
   return (
     <section aria-label="Every variant" className="h-full rounded-md border border-[var(--line)] bg-[var(--surface)] px-6 py-5" data-every-variant="" {...boardElement('variants.scatter')}>
       <h2 className="text-card-title text-content-primary">Every variant</h2>
-      <div className="mt-3 grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-2">
+      <p aria-hidden="true" className="mt-3 font-mono text-[12px] text-content-secondary">pts</p>
+      <div className="mt-1 grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-2">
         <div aria-hidden="true" className="relative h-[220px] font-mono text-[12px] text-content-secondary">
           {s.pointsTicks.map((t) => <span key={t} className="absolute right-0 -translate-y-1/2" style={{ top: yOf(t) }}>{t > 0 ? `+${t}` : t < 0 ? `−${Math.abs(t)}` : '0'}</span>)}
         </div>
@@ -174,7 +181,7 @@ export function EveryVariant({ results, keptId, family, href }: { results: TestR
               <Link
                 key={d.variant.id}
                 href={href(d.variant.id)}
-                aria-label={`${short(d.variant.id)}${kept ? ', kept' : ''}: ${pointsText(d.points)}, worst fall ${fallText(d.fall)}`}
+                aria-label={`${short(d.variant.id)}${kept ? ', kept' : ''}${setting(d.variant)}: ${pointsText(d.points)}, worst fall ${fallText(d.fall)}`}
                 title={`${short(d.variant.id)}: ${pointsText(d.points)}, worst fall ${fallText(d.fall)}`}
                 className="absolute flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
                 style={{ left: xOf(d.fall), top: yOf(d.points) }}
@@ -189,11 +196,11 @@ export function EveryVariant({ results, keptId, family, href }: { results: TestR
         </div>
         <span />
         <div aria-hidden="true" className="relative mt-1 h-4 font-mono text-[12px] text-content-secondary">
-          {s.fallTicks.map((t, i) => <span key={t} className={cn('absolute', i === 0 ? '' : i === s.fallTicks.length - 1 ? '-translate-x-full' : '-translate-x-1/2')} style={{ left: xOf(t) }}>{t < 0 ? fallText(t, 0) : '0%'}</span>)}
+          {s.fallTicks.map((t, i) => <span key={t} className={cn('absolute', i === 0 ? '' : i === s.fallTicks.length - 1 ? '-translate-x-full' : '-translate-x-1/2')} style={{ left: xOf(t) }}>{t < 0 ? fallText(t, s.fallDigits) : '0%'}</span>)}
         </div>
       </div>
       <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-content-secondary">
-        <span>pts ahead · worst fall, right is milder</span>
+        <span>Worst fall · right is milder</span>
         {pair ? (
           <>
             <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: familyColor(family) }} />{`${pair.label} ${pair.labels[1] ?? String(pair.values[1])}`}</span>

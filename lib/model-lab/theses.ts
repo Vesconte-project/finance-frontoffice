@@ -139,8 +139,9 @@ export type VariantsTried = Readonly<{
  * `lastRun` `no_runs`. `lastRunNumbers` is the last run's own `numbers`, read from `tests[]`.
  *
  * Fail-open by part: an older backend sends no `context` (every field null, `not_served`: the
- * composer draws "Being built"); a `context` that does not fit the contract leaves every field
- * null with `detail_part_unreadable`, and the thesis still opens.
+ * composer draws "Being built"); a part that does not fit the contract is null with
+ * `detail_part_unreadable` and the other parts stay readable; a `context` that is not an object,
+ * or whose `unavailable` is not a map of words, leaves every part so. The thesis still opens.
  */
 export type ThesisContext = Readonly<{
   variantsTried: VariantsTried | null
@@ -167,28 +168,45 @@ function variantsTried(value: unknown): VariantsTried {
   return { completed: n.completed, failed: n.failed, distinctServedResults: n.distinct_served_results, unservedCompletedSlots: n.unserved_completed_slots, countedTrials: n.counted_trials }
 }
 
+const UNREADABLE = 'detail_part_unreadable'
+
 function strictContext(raw: unknown, tests: unknown): ThesisContext {
   if (!isRecord(raw)) fail()
   const unavailable = reasons(raw.unavailable)
-  // A null always names its reason (the backend's model refuses one without).
-  function orNull<T>(value: unknown, key: string, read: (x: unknown) => T): T | null {
-    return value === null ? (unavailable[key] ? null : fail()) : read(value)
+  /** One part: its value, null with its served reason, or null `detail_part_unreadable` when it breaks the contract. */
+  function partOf<T>(value: unknown, key: string, read: (x: unknown) => T): T | null {
+    try {
+      // A null always names its reason (the backend's model refuses one without).
+      if (value === null) return unavailable[key] ? null : fail()
+      return read(value)
+    } catch {
+      unavailable[key] = UNREADABLE
+      return null
+    }
   }
-  const tried = orNull(raw.variants_tried, 'variantsTried', variantsTried)
-  const runs = orNull(raw.runs, 'runs', (x) => (isCount(x) ? x : fail()))
-  const next = orNull(raw.next_run_number, 'nextRunNumber', (x) => (isCount(x) && x >= 1 ? x : fail()))
-  // Admission numbers past every run the thesis has had, so the next is above the count.
-  if (runs !== null && next !== null && next <= runs) fail()
-  const last = orNull(raw.last_run, 'lastRun', (x) => (isRecord(x) && isText(x.test_id) && isInstant(x.at) ? { testId: x.test_id, at: x.at } : fail()))
-  if (last === null && unavailable.lastRun === 'no_runs' && runs !== null && runs !== 0) fail()
-  if (last !== null && runs === 0) fail()
+  const unreadable = (...keys: string[]) => keys.forEach((k) => (unavailable[k] = UNREADABLE))
+  const tried = partOf(raw.variants_tried, 'variantsTried', variantsTried)
+  let runs = partOf(raw.runs, 'runs', (x) => (isCount(x) ? x : fail()))
+  let next = partOf(raw.next_run_number, 'nextRunNumber', (x) => (isCount(x) && x >= 1 ? x : fail()))
+  let last = partOf(raw.last_run, 'lastRun', (x) => (isRecord(x) && isText(x.test_id) && isInstant(x.at) ? { testId: x.test_id, at: x.at } : fail()))
+  // Admission numbers past every run the thesis has had, so the next is above the count. Which
+  // of the two is wrong is not known: both are unreadable, the other parts stay.
+  if (runs !== null && next !== null && next <= runs) {
+    unreadable('runs', 'nextRunNumber')
+    runs = next = null
+  }
+  // A last run and the count must agree (`no_runs` only with 0 runs, a last run only with some).
+  const noRuns = last === null && unavailable.lastRun === 'no_runs'
+  if (runs !== null && ((noRuns && runs !== 0) || (last !== null && runs === 0))) {
+    unreadable('runs', 'lastRun')
+    runs = last = null
+  }
   let lastRunNumbers: RunNumbers | null = null
   if (last) {
     // The last run is the newest of `tests[]`; its numbers are served there, as on the run index.
-    const test = Array.isArray(tests) ? tests.find((t) => isRecord(t) && t.id === last.testId) : undefined
-    if (!isRecord(test)) fail()
-    if (test.numbers === undefined) unavailable.lastRunNumbers = LINE_NOT_SERVED
-    else lastRunNumbers = runNumbers(test.numbers)
+    const test = Array.isArray(tests) ? tests.find((t) => isRecord(t) && t.id === last!.testId) : undefined
+    if (isRecord(test) && test.numbers === undefined) unavailable.lastRunNumbers = LINE_NOT_SERVED
+    else lastRunNumbers = partOf(isRecord(test) ? test.numbers : undefined, 'lastRunNumbers', (x) => (x === undefined ? fail() : runNumbers(x)))
   } else unavailable.lastRunNumbers ??= unavailable.lastRun ?? LINE_NOT_SERVED
   return { variantsTried: tried, runs, nextRunNumber: next, lastRun: last, lastRunNumbers, unavailable }
 }

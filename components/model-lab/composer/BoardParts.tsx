@@ -696,9 +696,11 @@ function ContextValue({ part, subject, width, children }: { part: ContextPart<un
  * run come from the thesis's served `context` (ENG-367, `thesis-context-view.ts`). Without a
  * served context (an older backend) each keeps its place as Being built.
  */
-export function RunContext({ variants, newThesis, context = null, benchmark = null }: { variants: number | null; newThesis: boolean; context?: ThesisContext | null; benchmark?: string | null }) {
+export function RunContext({ variants, newThesis, context = null, thesisTitle = null }: { variants: number | null; newThesis: boolean; context?: ThesisContext | null; thesisTitle?: string | null }) {
   const makes = variants !== null ? <span>this run makes <span className="font-mono tabular-nums">{variants}</span>.</span> : <span>this run is priced once stocks are chosen.</span>
-  const view = !newThesis && context ? runContextView(context, benchmark) : null
+  const view = !newThesis && context ? runContextView(context) : null
+  // The board names the thesis ("Lands in Recent winners as run 5"): its served title, the statement.
+  const title = thesisTitle?.trim() || null
   const served = view !== null && view.nextRun.kind !== 'being-built'
   return (
     <ul className="space-y-2 text-caption text-content-primary" aria-label="Run context" {...boardElement('composer-review.run-context')} data-run-context={served ? 'served' : 'being-built'}>
@@ -710,10 +712,14 @@ export function RunContext({ variants, newThesis, context = null, benchmark = nu
         ) : view && view.tried.kind !== 'being-built' ? (
           <>
             <span>This thesis has tried</span>
-            <span className="inline-flex items-center gap-1">
-              <ContextValue part={view.tried} subject="Variants tried before" width={96}>{view.tried.kind === 'value' ? view.tried.value : null}</ContextValue>
-              {view.tried.kind === 'value' ? `${view.tried.value === 1 ? 'variant' : 'variants'};` : ';'}
-            </span>
+            {view.tried.kind === 'value' ? (
+              <span className="inline-flex items-center gap-1">
+                <ContextValue part={view.tried} subject="Variants tried before" width={96}>{view.tried.value}</ContextValue>
+                {`${view.tried.value === 1 ? 'variant' : 'variants'};`}
+              </span>
+            ) : (
+              <span className="inline-flex items-center"><ContextValue part={view.tried} subject="Variants tried before" width={96} />;</span>
+            )}
             {makes}
           </>
         ) : (
@@ -728,7 +734,15 @@ export function RunContext({ variants, newThesis, context = null, benchmark = nu
         <Info />
         {served && view ? (
           <>
-            <span>Lands in this thesis as run</span>
+            {title ? (
+              <>
+                <span className="whitespace-nowrap">Lands in</span>
+                <span className="min-w-0 max-w-full truncate font-medium" title={title} data-context-thesis="">{title.length > 48 ? `${title.slice(0, 47)}…` : title}</span>
+                <span className="whitespace-nowrap">as run</span>
+              </>
+            ) : (
+              <span>Lands in this thesis as run</span>
+            )}
             <span className="inline-flex items-center"><ContextValue part={view.nextRun} subject="Next run number" width={32}>{view.nextRun.kind === 'value' ? view.nextRun.value : null}</ContextValue>.</span>
             {view.lastRun.kind === 'none' ? (
               <span data-context-value="No earlier run">No earlier run.</span>
