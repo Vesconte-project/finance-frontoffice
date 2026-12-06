@@ -160,10 +160,13 @@ Status:
 
 ### E. Install ml-lab 825ff07 (it also brings ml-lab #28, the Prudent guard, and #29, P3a)
 
-- **PR open:** [finance-research-orchestrator#63](https://github.com/Vesconte-project/finance-research-orchestrator/pull/63)
-  (3dae69b, lock only). The builder's proof is in the PR body. An independent review was running.
+- **Merged:** [finance-research-orchestrator#63](https://github.com/Vesconte-project/finance-research-orchestrator/pull/63)
+  merged as 3ebbe42005e882c862ebf9ec7dfb71ddee0066a6. It had an independent APPROVE, green CI and a
+  clean Codex review. The canary is in the PR body.
+- **Next:** wait for `finance-prod/research-runtime/*/g<N>` = success on 3ebbe42. The orchestrator
+  merge sha for the binding is 3ebbe42.
 - **Then:**
-  1. Merge on green CI.
+  1. (done) Merge.
   2. Wait for a verified `research-runtime` release of the merge sha.
   3. Open the finance-infra PR on `deploy/research-datasets/reviewed-runtimes.json`:
      - `orchestrator_merge_sha`: the merge sha.
