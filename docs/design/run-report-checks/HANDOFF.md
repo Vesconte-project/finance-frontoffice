@@ -205,6 +205,16 @@ Status:
     built. It also sends `dest('timing')` to the evidence page; only `falls-timing` still goes to
     Worst fall. Independent APPROVE; checks-tally e2e 22/22. Its own PR follows, and it must merge
     before `CHECK_SUMMARY_ENABLED` is switched on.
+  - **DONE (20:00 UTC).** #225 merged as `b9b11a4`. Main: Vercel production success and Frontend
+    QA all green.
+    - The 522f6a8 run had one failure: `segmented-control.spec.ts:140` was a strict-mode miss on the
+      ticker page, which #224 does not touch.
+    - That test passed on the PR head and again on `b9b11a4`.
+  - **Flag.** [finance-backend#214](https://github.com/Vesconte-project/finance-backend/pull/214)
+    turns `CHECK_SUMMARY_ENABLED` on (8b1abf3). `pytest -k model_lab` gave 1071 passed. An
+    independent review is running.
+    - **Next:** merge on green CI and an APPROVE, then check that the `backend-api` release check
+      succeeded on the merge.
   - **Coordination note (S8).** An unknown guard id fails the whole summary closed, so every stat
     reads Being built. When the backend adds a guard, the frontoffice words for it must ship first.
 
