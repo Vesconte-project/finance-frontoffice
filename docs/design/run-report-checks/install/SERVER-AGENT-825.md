@@ -106,6 +106,8 @@ auditoria. Por isso o canário prova a versão 2 pelo que é visível:
    `lead_lag_audit` tem `status` `ok`, `fail_count` 0 e `unchecked_count` 0, e o resumo tem
    `validated: true`. O `runtime_lock` da linhagem privada da variante tem `finance-ml-lab`
    `825ff07…` e `finance-research-orchestrator` `3ebbe42…`.
+   Nota: `validated: true` também exige que a `feature_causality_audit` esteja `ok`. Uma falha só
+   nessa auditoria não é um problema do lead-lag; nesse caso, ler o `lead_lag_audit` à parte.
 2. Uma run `thorough` de uma variante com h=10 (a suite de placebo, backend #191) completa. No
    `leakage_audit` da variante, a linha `planted_future_input` tem `shift_days` = 10, `status`
    `ok` e `caught: true`. Esta linha prova que a auditoria corre na versão 2, contra os lags 10 a
