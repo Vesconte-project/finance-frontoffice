@@ -160,10 +160,26 @@ Status:
 
 ### E. Install ml-lab 825ff07 (it also brings ml-lab #28, the Prudent guard, and #29, P3a)
 
-- A builder was preparing the orchestrator `runtime-lock.json` pin in local worktree
-  `wt/pin-mllab` (43f2c61), with B0.4-style proof and the infra binding values.
-- Then: merge the orchestrator PR, wait for the research-runtime release, open and merge the infra
-  `reviewed-runtimes.json` PR, and write the server-agent text for Francisco.
+- **PR open:** [finance-research-orchestrator#63](https://github.com/Vesconte-project/finance-research-orchestrator/pull/63)
+  (3dae69b, lock only). The builder's proof is in the PR body. An independent review was running.
+- **Then:**
+  1. Merge on green CI.
+  2. Wait for a verified `research-runtime` release of the merge sha.
+  3. Open the finance-infra PR on `deploy/research-datasets/reviewed-runtimes.json`:
+     - `orchestrator_merge_sha`: the merge sha.
+     - `runtime_lock_file_sha256`: `b09f4946b339bb4109872fedb327b1f1cd4cccb633b6e9ac4d0e56e45e5b1f86`.
+     - `runtime_lock`: ml-lab 825ff07, backtest 3a8c189, strategy-lab aebc199, and the orchestrator
+       merge sha.
+     - Redo the delta in `docs/RESEARCH_INSTALLED_PROFILE_CONTRACT.md`. Only
+       `diagnostics/runner.py` and `research/{lookahead_audit,placebo_suite,feature_scout}.py`
+       change.
+     - The binding also carries orchestrator #60 and #62; review that delta too.
+  4. Give Francisco the server-agent text: update `worker.env` (`PYTHONPATH`,
+     `RESEARCH_RUNTIME_LOCK`, `PATH`), check that `configure_market_template.py plan` reports
+     unchanged, run `gate.py worker` and expect passed, then restart
+     `finance-research-native-pull`.
+- **Behaviour change.** Strict runs at h=10 now compare lags 10–12. A run can fail as
+  `not_available` when those lags have too few pairs. The canary should check that.
 - **Acceptance.** A thorough run with horizon ≥10 shows the planted input's `shift_days == h`,
   `caught: true`, and `audit_version: 2`.
 
