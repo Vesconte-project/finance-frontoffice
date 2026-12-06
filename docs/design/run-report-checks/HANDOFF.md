@@ -197,7 +197,9 @@ Status:
   open from `claude/youthful-tesla-kitdgc`.
   - **Codex P1.** `niceTicks` looped forever on near-equal worst falls during server render. It is
     fixed in 721a6b5: an epsilon on the bounds, a bounded loop, and tests. The thread is answered.
-  - **Next:** merge on green CI, then check Vercel production and main's Frontend QA.
+  - **DONE (18:50 UTC).** #223 merged as `ff903a7` with an independent APPROVE (the fix re-reviewed,
+    300k-case fuzz), green CI and 6/6 browser shards. On main: Vercel production success and
+    Frontend QA green.
 - **History.** b867088 was merged into the branch at cd4e551. The first independent review
   returned REQUEST CHANGES (below); everything listed there is now fixed.
   - **Blocker B1.** The Composer's last-run line labels the served benchmark return with the
