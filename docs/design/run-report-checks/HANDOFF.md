@@ -213,8 +213,11 @@ Status:
   - **Flag.** [finance-backend#214](https://github.com/Vesconte-project/finance-backend/pull/214)
     turns `CHECK_SUMMARY_ENABLED` on (8b1abf3). `pytest -k model_lab` gave 1071 passed. An
     independent review is running.
-    - **Next:** merge on green CI and an APPROVE, then check that the `backend-api` release check
-      succeeded on the merge.
+    - **DONE (20:13 UTC).** #214 merged as `68cb589` with green CI, an independent APPROVE and a
+      clean Codex review. Release `finance-prod/backend-api/19d7b30315828405/g290` is `R_VERIFIED`.
+      `check_summary` is live in production.
+    - **Leftover nit:** the docstring of `tests/test_model_lab_check_summary.py` (line 5) still says
+      "off by default". Fix it with the next backend change.
   - **Coordination note (S8).** An unknown guard id fails the whole summary closed, so every stat
     reads Being built. When the backend adds a guard, the frontoffice words for it must ship first.
 
