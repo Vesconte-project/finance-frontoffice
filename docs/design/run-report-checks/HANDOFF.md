@@ -202,9 +202,13 @@ Status:
   merged as 3ebbe42005e882c862ebf9ec7dfb71ddee0066a6. It had an independent APPROVE, green CI and a
   clean Codex review. The canary is in the PR body.
 - **Release verified:** `finance-prod/research-runtime/16a9e0d36a0ceb03/g99` = success on 3ebbe42.
-- **Now:** the finance-infra binding builder is working in local worktree `wt/bind-825`. Its text for
-  the server agent goes to `scratchpad/SERVER-AGENT-825.md`. Then comes the independent review,
-  the PR and the merge, and then the text for Francisco.
+- **Binding PR open:** [finance-infra#290](https://github.com/Vesconte-project/finance-infra/pull/290) (63ba248).
+  Its independent review was running. Merge it on green CI and an APPROVE.
+- **Then:** give Francisco the server-agent text, `install/SERVER-AGENT-825.md` in this folder.
+- **Canary.** `audit_version` and `comparison_lags` cannot be read after a run. Prove the install with:
+  - a strict run at h=10 whose lead-lag audit is ok;
+  - a thorough single-variant run at h=10 whose planted row has `shift_days` = 10 and
+    `caught: true`.
 - **Then:**
   1. (done) Merge.
   2. Wait for a verified `research-runtime` release of the merge sha.
