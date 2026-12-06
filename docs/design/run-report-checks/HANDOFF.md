@@ -174,8 +174,10 @@ Status:
   - `shifted_label_at_chance`: p > 0.05.
   - `skill_survives_input_delay`: ≥ 0.5, otherwise unclear.
   - `planted_input_caught`.
-- A Fable investigation of the thresholds was running; its output goes to
-  `scratchpad/planted/FABLE-THRESHOLDS.md`. If it is lost, rerun it, using Fable.
+- **Thresholds investigation (Fable).** A snapshot of its work is in `fable-thresholds/` in this
+  folder: the scripts, the grids, the outputs, and the interim findings in `interim.txt`. When it
+  finishes, the final `FABLE-THRESHOLDS.md` is copied there. If the run was lost, resume from the
+  snapshot.
 - **Build.** Readers first: the frontoffice accepts policy v3, the `lte` comparison, and a fourth
   `placebo` group in `check_summary`. Then the backend, behind `PLACEBO_CHECKS_ENABLED`; the slot
   `check_families.placebo` is already reserved, and the plan gate is Pro.
