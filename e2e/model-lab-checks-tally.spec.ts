@@ -204,7 +204,7 @@ test('All evidence on Pro: luck is locked by plan, and each page names itself, f
   await expect(page.locator('[data-evidence-entry="calib"]')).toContainText('Beats base rate (locked)')
   await luck.getByRole('link').click()
   await expect(page).toHaveURL(/evidence=luck$/)
-  await expect(page).toHaveTitle('Could it be luck? · Run')
+  await expect(page).toHaveTitle(/^Could it be luck\? · [A-Z][a-z]{2} \d{1,2} run · Model Lab$/)
   // One block, headed by its own title, which takes focus on arrival; the plan's panel over its shape (C2-luck-locked).
   await expect(page.getByRole('heading', { name: 'Could it be luck?', exact: true })).toBeFocused()
   const locked = page.locator('[data-luck-locked]')
@@ -219,33 +219,103 @@ test('All evidence on Pro: luck is locked by plan, and each page names itself, f
   // "‹ All evidence" returns to the index with focus on the entry of the page left.
   await nav.getByRole('link', { name: '‹ All evidence' }).click()
   await expect(page).toHaveURL(/evidence=all#evidence-entry-luck$/)
-  await expect(page).toHaveTitle('All evidence · Run')
+  await expect(page).toHaveTitle(/^All evidence · [A-Z][a-z]{2} \d{1,2} run · Model Lab$/)
   await expect(page.locator('#evidence-entry-luck a')).toBeFocused()
   // Every entry, What drove it included, names what the run served, or Being built: never an empty status.
   for (const entry of await page.locator('[data-evidence-entry]').all()) await expect(entry.locator('a > span').nth(1)).not.toBeEmpty()
 })
 
-test('only guards not run block the keep: the warning says not run, with its red edge', async ({ page }) => {
+/** The warning's left edge, and the loss colour, as computed. */
+async function edgeOf(page: Page) {
+  return page.locator('[data-guard-warning] [data-prompt-panel]').evaluate((el) => {
+    const probe = document.createElement('i')
+    probe.style.color = 'var(--down)'
+    el.appendChild(probe)
+    const out = { edge: getComputedStyle(el).borderLeftColor, down: getComputedStyle(probe).color }
+    probe.remove()
+    return out
+  })
+}
+
+test('only guards not run block the keep: the warning says not run, in ink; a failing guard draws the red edge', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, `${QUIET}?tab=checks`, 'role=investor;plan=pro;detail=v2;guards=not-run')
   const warning = page.locator('[data-guard-warning]')
   await expect(warning).toHaveAttribute('data-guard-warning-kind', 'not-run')
   await expect(warning.locator('[data-prompt-title]')).toHaveText('A guard was not run')
   await expect(warning.locator('[data-prompt-description]')).toContainText(' and 1 more.')
-  // The edge is the loss colour, as the board draws it.
-  const [edge, down] = await warning.locator('[data-prompt-panel]').evaluate((el) => {
-    const probe = document.createElement('i')
-    probe.style.color = 'var(--down)'
-    el.appendChild(probe)
-    const out = [getComputedStyle(el).borderLeftColor, getComputedStyle(probe).color]
-    probe.remove()
-    return out
-  })
-  expect(edge).toBe(down)
-  // A guard that does not hold is said as a failure.
+  const notRun = await edgeOf(page)
+  expect(notRun.edge).not.toBe(notRun.down)
+  // A guard that does not hold is said as a failure, with the loss colour on its edge, as the board draws it.
   await open(page, `${QUIET}?tab=checks`, 'role=investor;plan=pro;detail=v2;guards=sample')
   await expect(page.locator('[data-guard-warning]')).toHaveAttribute('data-guard-warning-kind', 'does-not-hold')
   await expect(page.locator('[data-guard-warning] [data-prompt-title]')).toHaveText('A guard does not hold')
+  const fails = await edgeOf(page)
+  expect(fails.edge).toBe(fails.down)
+})
+
+test('an old run without guard records (guards_incomplete) says the served reason, never "None asked for"', async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await open(page, `${QUIET}?tab=checks`, 'role=investor;plan=pro;detail=v2;summary=no-guards')
+    const guard = stat(page, 'guard')
+    await expect(guard.locator('[data-tally-figure]')).not.toHaveText(/None/)
+    await expect(guard.locator('[data-tally-label]')).toHaveText('Guards')
+    await expect(guard).toHaveAttribute('aria-label', 'Guards: The guards were not served.')
+    const warning = page.locator('[data-guard-warning]')
+    await expect(warning).toHaveAttribute('data-guard-warning-kind', 'unreported')
+    await expect(warning).toHaveAttribute('data-guards-reason', 'guards_incomplete')
+    await expect(warning.locator('[data-prompt-title]')).toHaveText('Guards not reported')
+    await expect(warning.locator('[data-prompt-description]')).toContainText('The guards were not served.')
+    const { edge, down } = await edgeOf(page)
+    expect(edge).not.toBe(down)
+    if (width < 768) await expect(lineButton(page, 'guards').locator('[data-line-summary]')).toContainText((await guard.locator('[data-tally-figure]').textContent())!.trim())
+  }
+})
+
+test('a tally not served for a reason says that reason under Being built', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, `${QUIET}?tab=checks`, 'role=investor;plan=pro;detail=v2;summary=expired')
+  await expect(page.locator('[data-checks-tally-state="being-built"]')).toHaveAttribute('data-checks-tally-reason', 'results_expired')
+  await expect(page.locator('[data-tally-reason]')).toHaveText('Removed after its retention period.')
+  await open(page, `${QUIET}?tab=checks`, 'role=investor;plan=pro;detail=v2;summary=absent')
+  await expect(page.locator('[data-tally-reason]')).toHaveCount(0)
+})
+
+test('heading order on Checks: an h2 under the page h1, the cards under it, no level skipped', async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await open(page, `${QUIET}?tab=checks`, 'role=investor;plan=pro;detail=v2;guards=sample')
+    const levels = await page.locator('main').evaluate((main) => [...main.querySelectorAll('h1, h2, h3, h4, h5, h6')].map((h) => Number(h.tagName[1])))
+    expect(levels[0]).toBe(1)
+    for (let i = 1; i < levels.length; i++) expect(levels[i] - levels[i - 1], `heading ${i}: ${levels.join(',')}`).toBeLessThanOrEqual(1)
+  }
+})
+
+test('the Overview card reads the three served family counts, never one total across families', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, `${QUIET}?tab=checks`, 'role=investor;plan=pro;detail=v2;guards=sample')
+  const figures = await page.locator('[data-tally-stat] [data-tally-figure]').allTextContents()
+  await page.goto(`${QUIET}?tab=overview`)
+  await streamed(page)
+  const card = page.locator('[data-overview-checks="served"]')
+  await expect(card.locator('[data-overview-family]')).toHaveCount(3)
+  await expect(card.locator('[data-overview-figure]')).toHaveText(figures.map((f) => f.trim()))
+  // No figure adds two families: none reads "n of" the claim and stress checks together, or of all three.
+  const totals = figures.map((f) => /of (\d+)/.exec(f)?.[1]).filter(Boolean).map(Number)
+  const sums = [totals.slice(0, 2), totals].map((t) => t.reduce((a, b) => a + b, 0))
+  const text = (await page.locator('[data-result-block="checks-summary"]').textContent()) ?? ''
+  for (const sum of sums) expect(text).not.toMatch(new RegExp(`\\bof ${sum}\\b`))
+  // Not served: Being built; with a served reason, that reason.
+  await open(page, `${QUIET}?tab=checks`, 'role=investor;plan=pro;detail=v2;summary=expired')
+  await page.goto(`${QUIET}?tab=overview`)
+  await streamed(page)
+  await expect(page.locator('[data-overview-checks="being-built"]')).toContainText('Removed after its retention period.')
+  // Below Pro: Locked.
+  await open(page, `${QUIET}?tab=checks`, 'role=investor;plan=free;detail=v2')
+  await page.goto(`${QUIET}?tab=overview`)
+  await streamed(page)
+  await expect(page.locator('[data-overview-checks="locked"]')).toBeVisible()
 })
 
 test('on a phone each line reads its served group, and says Being built when none is served', async ({ page }) => {
@@ -267,7 +337,7 @@ test('Back from an evidence page returns to the row, with focus on its link', as
     if (width < 768) await lineButton(page, 'guards').click()
     await page.locator('#check-snapshot_by_content_hash a').click()
     await expect(page).toHaveURL(/evidence=tested/)
-    await expect(page).toHaveTitle('What was tested · Run')
+    await expect(page).toHaveTitle(/^What was tested · [A-Z][a-z]{2} \d{1,2} run · Model Lab$/)
     await page.goBack()
     await expect(page).toHaveURL(/tab=checks#check-snapshot_by_content_hash$/)
     await expect(page.locator('#check-snapshot_by_content_hash a')).toBeFocused()
@@ -277,7 +347,7 @@ test('Back from an evidence page returns to the row, with focus on its link', as
 test('Placebo and leakage on a phone: each group behind one line that keeps its values, within 1700 px closed', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await open(page, `${QUIET}?tab=checks&evidence=leak`, 'role=investor;plan=internal;detail=audit')
-  await expect(page).toHaveTitle('Placebo and leakage · Run')
+  await expect(page).toHaveTitle(/^Placebo and leakage · [A-Z][a-z]{2} \d{1,2} run · Model Lab$/)
   await expect(page.getByRole('heading', { name: 'Placebo and leakage', exact: true })).toBeFocused()
   const lines = page.locator('[data-phone-line^="audit-"]')
   expect(await lines.count()).toBeGreaterThan(0)

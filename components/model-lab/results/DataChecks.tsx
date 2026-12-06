@@ -46,7 +46,7 @@ export function LeakageAuditView({ audit, accent, lines = false }: { audit: Leak
           return (
             <PhoneLine
               label={AUDIT_GROUP_WORDS[group]}
-              summary={words.map((w) => <span key={w} className="whitespace-nowrap font-mono text-[12px]">{w}</span>)}
+              summary={words.map((w, i) => <span key={`${rows[i].test}:${rows[i].shiftDays ?? ''}:${i}`} className="whitespace-nowrap font-mono text-[12px]">{w}</span>)}
               keep={{ words: `${words.join('. ')}.`, analytics: `evidence-leak-${group}`, heading: 'h3' }}
               data={`audit-${group}`}
               className="mt-3 max-md:rounded-md max-md:border max-md:border-[var(--line)] md:mt-0"

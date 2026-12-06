@@ -12,7 +12,7 @@ import { GlyphKey, GlyphMark } from './marks'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { checkAnchor } from '@/lib/model-lab/checks'
 import {
-  blockingGuards, groupLine, onlyNotRun, placeboGroup, tallyOf, PICKED_AFTER_LINE,
+  blockingGuards, groupLine, guardsUnreported, onlyNotRun, placeboGroup, tallyOf, PICKED_AFTER_LINE,
   type CheckSummaryRead, type StateCount, type TallyStat,
 } from '@/lib/model-lab/check-summary'
 import type { CheckFamilies, GuardCheck, GuardState, HoldOut, LeakageAudit } from '@/lib/model-lab/contract'
@@ -144,23 +144,27 @@ function Stat({ stat, href }: { stat: TallyStat; href: string }) {
 
 function GuardsWarning({ summary, list }: { summary: CheckSummaryRead | undefined; list: string }) {
   const blocking = blockingGuards(summary)
-  if (!blocking) return null
-  const first = GUARD_WORDS[blocking.first.id].question
-  const one = blocking.more === 0
-  // No guard fails, and only guards not run block the keep: said as such, not as a failure.
-  const notRun = onlyNotRun(blocking)
-  const head = one
-    ? stateCopy(notRun ? 'lab.run.guard-not-run' : 'lab.run.guard-fails', { name: first })
-    : stateCopy(notRun ? 'lab.run.guards-not-run' : 'lab.run.guards-blocking', { name: first, count: blocking.more })
+  const unreported = guardsUnreported(summary)
+  if (!blocking && !unreported) return null
+  // No guard named, though the guards do not hold (an old run without guard records): the served reason in its own words.
+  // No guard fails, and only guards not run block the keep: said as such, not as a failure. Only a failing guard draws the red edge.
+  const notRun = blocking ? onlyNotRun(blocking) : false
+  const first = blocking ? GUARD_WORDS[blocking.first.id].question : ''
+  const head = !blocking
+    ? stateCopy('lab.run.guards-unreported', { name: reasonText(unreported!) })
+    : blocking.more === 0
+      ? stateCopy(notRun ? 'lab.run.guard-not-run' : 'lab.run.guard-fails', { name: first })
+      : stateCopy(notRun ? 'lab.run.guards-not-run' : 'lab.run.guards-blocking', { name: first, count: blocking.more })
   const button = head.primary
   const description = head.description
-  const target = `${list}#${guardAnchor(blocking.first.id)}`
+  const kind = !blocking ? 'unreported' : notRun ? 'not-run' : 'does-not-hold'
+  const target = `${list}#${blocking ? guardAnchor(blocking.first.id) : 'guards'}`
   return (
-    <div data-guard-warning={blocking.all.map((g) => g.id).join(' ')} data-guards-blocking={blocking.all.length} data-guard-warning-kind={notRun ? 'not-run' : 'does-not-hold'}>
+    <div data-guard-warning={blocking ? blocking.all.map((g) => g.id).join(' ') : ''} data-guards-blocking={blocking?.all.length ?? 0} data-guard-warning-kind={kind} data-guards-reason={unreported ?? undefined}>
       <PromptPanel
         surface="inline"
         compact
-        edge="down"
+        edge={kind === 'does-not-hold' ? 'down' : undefined}
         status={head.status}
         statusLabel={head.statusLabel}
         title={head.title}
@@ -182,8 +186,10 @@ export function ChecksTally({ summary, href, first }: { summary: CheckSummaryRea
   const tally = tallyOf(summary)
   if (tally.kind === 'being-built') {
     return (
-      <div data-checks-tally-state="being-built">
-        <BeingBuilt size="block" height={92} label="Checks counted" headingLevel="h2">Claims, stress tests and guards, each group counted on its own.</BeingBuilt>
+      <div data-checks-tally-state="being-built" data-checks-tally-reason={tally.reason ?? undefined}>
+        <BeingBuilt size="block" height={92} label="Checks counted" headingLevel="h3">Claims, stress tests and guards, each group counted on its own.</BeingBuilt>
+        {/* A served reason (expired results, not built, unreadable) is said under the block, as the locked tally says its plan. */}
+        {tally.reason ? <p className="mt-1 text-caption text-content-secondary" data-tally-reason="">{reasonText(tally.reason)}</p> : null}
       </div>
     )
   }
@@ -199,9 +205,11 @@ export function ChecksTally({ summary, href, first }: { summary: CheckSummaryRea
           if (tally.kind !== 'locked') return <Stat key={s.family} stat={s} href={target(s)} />
           const Tag = CHECKS_PLANS_ACTION ? 'a' : 'div'
           return (
-            <Tag key={s.family} {...(CHECKS_PLANS_ACTION ? { href: PLANS_HREF } : {})} aria-label={s.name} className="grid min-h-11 content-start text-content-primary no-underline max-[379px]:grid-cols-[minmax(0,1fr)_auto] max-[379px]:items-center" data-tally-stat={s.family}>
-              <span className="text-[15px] leading-tight text-content-secondary max-[379px]:col-start-2 max-[379px]:text-[13px]" data-tally-figure="">{s.figure}</span>
-              <span className="text-[12.5px] text-content-secondary max-[379px]:col-start-1 max-[379px]:row-start-1" data-tally-label="">{s.label}</span>
+            <Tag key={s.family} {...(CHECKS_PLANS_ACTION ? { href: PLANS_HREF, 'aria-label': s.name } : {})} className="grid min-h-11 content-start text-content-primary no-underline max-[379px]:grid-cols-[minmax(0,1fr)_auto] max-[379px]:items-center" data-tally-stat={s.family}>
+              {/* A link is named by its label; a plain block says its words in text (no aria-label on a div). */}
+              {CHECKS_PLANS_ACTION ? null : <span className="sr-only">{s.name}</span>}
+              <span aria-hidden={CHECKS_PLANS_ACTION ? undefined : true} className="text-[15px] leading-tight text-content-secondary max-[379px]:col-start-2 max-[379px]:text-[13px]" data-tally-figure="">{s.figure}</span>
+              <span aria-hidden={CHECKS_PLANS_ACTION ? undefined : true} className="text-[12.5px] text-content-secondary max-[379px]:col-start-1 max-[379px]:row-start-1" data-tally-label="">{s.label}</span>
             </Tag>
           )
         })}
@@ -531,6 +539,8 @@ export default function ChecksTab(p: Props) {
 
   return (
     <div className="space-y-3" data-report-checks="">
+      {/* The tab's own heading, for the outline: the cards' h3 sit under an h2, never straight under the page's h1. */}
+      <h2 className="sr-only">Checks</h2>
       <ReturnToRow record />
       <ChecksTally summary={p.summary} href={href} first={first} />
       <div className="flex flex-col gap-2 md:grid md:grid-cols-2 md:gap-3" data-checks-cards="">

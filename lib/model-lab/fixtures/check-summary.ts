@@ -12,9 +12,13 @@ import { allows, PLAN_REASON, withholdLuckChecks } from './plan-gate'
  * the page a shape the backend does not serve. Fixtures may invent values; the page never does.
  */
 
-/** `served`; `absent` (the flag off, an older backend); `malformed` (a block that does not fit: the page fails closed); `expired` / `not-built` (null with that reason). */
-export type SummaryFixture = 'served' | 'absent' | 'malformed' | 'expired' | 'not-built'
-export const SUMMARY_FIXTURES: readonly SummaryFixture[] = ['served', 'absent', 'malformed', 'expired', 'not-built']
+/**
+ * `served`; `absent` (the flag off, an older backend); `malformed` (a block that does not fit: the page fails closed);
+ * `expired` / `not-built` (null with that reason); `no-guards` (an old run without guard records: a guard group of 0
+ * checks, `guards_hold: false`, `guards_reason: guards_incomplete`, nothing named).
+ */
+export type SummaryFixture = 'served' | 'absent' | 'malformed' | 'expired' | 'not-built' | 'no-guards'
+export const SUMMARY_FIXTURES: readonly SummaryFixture[] = ['served', 'absent', 'malformed', 'expired', 'not-built', 'no-guards']
 
 const STATES = ['does_not_hold', 'unclear', 'not_evaluated', 'holds'] as const
 type Counts = Readonly<{ holds: number; doesNotHold: number; unclear: number; notEvaluated: number; checks: number }>
@@ -37,7 +41,7 @@ export function servedCheckSummary(families: CheckFamilies | null, guards: reado
   if (fixture === 'expired') return { value: null, reason: 'results_expired' }
   if (fixture === 'not-built') return { value: null, reason: 'not_built' }
   if (!allows(plan, 'robustness')) return { value: null, reason: PLAN_REASON }
-  const all = guards ?? []
+  const all = fixture === 'no-guards' ? [] : guards ?? []
   const shown = families && !allows(plan, 'luck') ? withholdLuckChecks(families) : families
   const unavailable: Record<string, string> = {}
   const groups: unknown[] = []

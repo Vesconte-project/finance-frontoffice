@@ -1264,6 +1264,16 @@ export const STATE_COPY = {
     primary: 'See the guards',
     where: '/lab/runs/[id]?tab=checks, above the tally: two or more guards were not run, none fails, and they block a keep',
   },
+  // The guards do not hold, yet none is named (an old run without guard records): the served reason, never "none asked for".
+  'lab.run.guards-unreported': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Warning',
+    title: 'Guards not reported',
+    description: '{name}',
+    primary: 'See the guards',
+    where: '/lab/runs/[id]?tab=checks, above the tally: the guards do not hold and none is named (guards_incomplete)',
+  },
   // The plan action on a locked Checks tab, card or evidence page (C2). Pending a founder ruling
   // against BlockFrame's "no upgrade button": ChecksTab's CHECKS_PLANS_ACTION removes it.
   'lab.run.checks-plans': {

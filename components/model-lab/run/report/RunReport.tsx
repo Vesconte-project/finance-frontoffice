@@ -201,7 +201,7 @@ export default function RunReport(props: Props) {
       <Fold summary={reportTabs(layout).slice(1).map((t) => t.label).join(' · ')} from="md">
         <div className="grid gap-4 md:grid-cols-3" data-report-cards="">
           {layout.tabs.map(card)}
-          {layout.checks ? <div data-result-block="checks-summary" className="min-w-0"><ChecksCard pickedAfter={!!families?.claim.pickedAfterResults} reason={d ? d.unavailable.checkFamilies ?? null : 'detail_unread'} lines={families ? holdUp : null} locked={familiesBlock?.state === 'locked'} luck={luck} luckLocked={luckLocked} href={href('checks')} /></div> : null}
+          {layout.checks ? <div data-result-block="checks-summary" className="min-w-0"><ChecksCard summary={d?.checkSummary} pickedAfter={!!families?.claim.pickedAfterResults} reason={d ? d.unavailable.checkFamilies ?? null : 'detail_unread'} lines={families ? holdUp : null} locked={familiesBlock?.state === 'locked'} luck={luck} luckLocked={luckLocked} href={href('checks')} /></div> : null}
         </div>
       </Fold>
     </div>
@@ -228,9 +228,11 @@ export default function RunReport(props: Props) {
   const auditView = dataBlock(auditBlock, 'data.leakage-audit', d?.leakageAudit, 'grid md:min-h-[200px]', (b) => (
     <BeingBuilt size="block" height={700} label={b.title} headingLevel="h2" element="data.leakage-audit">Each test breaks the data on purpose, and each row says what a good run shows.</BeingBuilt>
   ), () => <LeakageAuditView audit={d!.leakageAudit!} accent={accent} lines />, 2)
-  const timingView = dataBlock(timingBlock, 'data.timing', d?.timing, 'grid md:min-h-[360px]', (b) => (
-    <BeingBuilt size="block" height={360} label={b.title} headingLevel="h3" element="data.timing">When each input was measured, used and traded.</BeingBuilt>
-  ), () => <TimingView timing={d!.timing!} accent={accent} />)
+  const timingAt = (level: 2 | 3) => dataBlock(timingBlock, 'data.timing', d?.timing, 'grid md:min-h-[360px]', (b) => (
+    <BeingBuilt size="block" height={360} label={b.title} headingLevel={`h${level}`} element="data.timing">When each input was measured, used and traded.</BeingBuilt>
+  ), () => <TimingView timing={d!.timing!} accent={accent} />, level)
+  // On Worst fall the timing is a block under the tab; on its evidence page its title is the page's h2 (§9 "Headings").
+  const timingView = timingAt(3)
   const fallsTab = layout.tabs.find((t) => t.blockId === 'outcome.drawdowns')?.key ?? null
 
   /** A block's own tab: the block in full, in its frame. The timing track stands on Worst fall (FV-40). */
@@ -293,7 +295,7 @@ export default function RunReport(props: Props) {
       case 'leak':
         return auditView ?? <BeingBuilt size="block" height={700} label="Placebo and leakage" headingLevel="h2" element="data.leakage-audit">Each test breaks the data on purpose, and each row says what a good run shows.</BeingBuilt>
       case 'timing':
-        return timingView ?? <BeingBuilt size="block" height={360} label="When data was known" headingLevel="h3" element="data.timing">When each input was measured, used and traded.</BeingBuilt>
+        return timingAt(2) ?? <BeingBuilt size="block" height={360} label="When data was known" headingLevel="h2" element="data.timing">When each input was measured, used and traded.</BeingBuilt>
       case 'luck':
         return luckShown ? (
           <div className="space-y-6">{P.chance}{P.deflated}{P.ranges}{P.bootstrap}</div>

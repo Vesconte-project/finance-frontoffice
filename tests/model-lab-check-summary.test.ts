@@ -3,8 +3,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 import { camelizeKeys } from '../lib/model-lab/case'
-import { blockingGuards, groupLine, guardLine, onlyNotRun, placeboGroup, readCheckSummary, tallyOf, PICKED_AFTER_LINE, SUMMARY_UNREADABLE, type CheckSummaryRead } from '../lib/model-lab/check-summary'
-import { parseVariantDetail } from '../lib/model-lab/results'
+import { blockingGuards, groupLine, guardLine, guardsUnreported, onlyNotRun, placeboGroup, readCheckSummary, tallyOf, PICKED_AFTER_LINE, SUMMARY_UNREADABLE, type CheckSummaryRead } from '../lib/model-lab/check-summary'
+import { parseVariantDetail, reasonText, reasonWord } from '../lib/model-lab/results'
 import { checkSummaryOf, servedCheckSummary } from '../lib/model-lab/fixtures/check-summary'
 import { DEFAULT_FIXTURE_STATE, FixtureSource } from '../lib/model-lab/fixtures/source'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
@@ -228,4 +228,27 @@ test('the page counts no check rows: the row tally is gone', () => {
   // The tally is drawn from `tallyOf(summary)` only.
   assert.match(tab, /tallyOf\(summary\)/)
   assert.doesNotMatch(tab, /glyph === 'holds'\)\.length/)
+})
+
+test('an old run without guard records says the served reason, never "none asked for", and names no guard', () => {
+  // As finance-backend serves it: a guard group of 0 checks, guards_hold false, guards_incomplete, nothing blocking by name.
+  const base = proBlock()
+  const groups = base.groups as Record<string, unknown>[]
+  const old = readCheckSummary({ ...base, groups: [groups[0], groups[1], { ...groups[2], counts: { holds: 0, doesNotHold: 0, unclear: 0, notEvaluated: 0, checks: 0 }, worst: null }], guardsHold: false, guardsReason: 'guards_incomplete', guardsBlocking: [] }, null, true)
+  assert.equal(old.kind, 'served')
+  assert.equal(guardsUnreported(old), 'guards_incomplete')
+  assert.equal(blockingGuards(old), null)
+  const tally = tallyOf(old)
+  assert.equal(tally.kind, 'served')
+  if (tally.kind !== 'served') return
+  const guard = tally.stats.find((st) => st.family === 'guard')!
+  assert.equal(guard.figure, reasonWord('guards_incomplete'))
+  assert.equal(guard.name, `Guards: ${reasonText('guards_incomplete')}`)
+  assert.doesNotMatch(`${guard.figure} ${guard.label} ${guard.name}`, /none|asked for/i)
+  assert.equal(groupLine(old, 'guard')!.text, reasonWord('guards_incomplete'))
+  // Guards that hold, or that are named, are not "unreported".
+  assert.equal(guardsUnreported(read('pro')), null)
+  // The fixture serves the same shape.
+  const fixture = checkSummaryOf(null, null, 'pro', 'no-guards', null)
+  assert.equal(guardsUnreported(fixture), 'guards_incomplete')
 })

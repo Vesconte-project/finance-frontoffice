@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import Problem from '@/components/model-lab/Problem'
@@ -22,11 +23,33 @@ import { evidenceDocumentTitle, leadVariant, readEvidence, readReportTab } from 
 export const dynamic = 'force-dynamic'
 const one = (x: string | string[] | undefined) => (typeof x === 'string' && x ? x : null)
 
-/** Each evidence page under Checks names itself in the document title (§9 "Focus on arrival"); every other view is the run. */
-export async function generateMetadata({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<Metadata> {
-  const query = await searchParams
+/*
+ * The run's results and its thesis, read once per request (React `cache`): the page and its
+ * document title share the same reads, never a second round-trip to the backend.
+ */
+const readResults = cache(async (id: string) => {
+  const { source } = await labContext()
+  return load(() => source.getTestResults(id))
+})
+const readThesis = cache(async (thesisId: string) => {
+  const { source } = await labContext()
+  return load(() => source.getThesis(thesisId))
+})
+
+/** "Dec 4 run": the run's day among its thesis's runs, or null when the thesis does not list it. */
+function runDay(tests: readonly Readonly<{ id: string; at: string }>[], id: string): string | null {
+  const at = tests.find((t) => t.id === id)?.at
+  return at ? `${formatDay(at)} ${RUN.one}` : null
+}
+
+/** Each evidence page under Checks names itself in the document title: "Placebo and leakage · Dec 4 run · Model Lab" (§9 "Focus on arrival"); every other view is the run. */
+export async function generateMetadata({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<Metadata> {
+  const [{ id }, query] = await Promise.all([params, searchParams])
   const page = one(query.tab) === 'checks' ? readEvidence(one(query.evidence)) : null
-  return { title: page ? evidenceDocumentTitle(page, RUN.title) : RUN.title }
+  if (!page || !isUuid(id)) return { title: RUN.title }
+  const results = await readResults(id)
+  const thesis = results.ok ? await readThesis(results.data.thesisId) : null
+  return { title: evidenceDocumentTitle(page, (thesis?.ok ? runDay(thesis.data.tests, id) : null) ?? RUN.title) }
 }
 
 /**
@@ -44,7 +67,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
   const back = { href: labHref.home(), label: 'All theses' }
   if (!isUuid(id)) return <Problem error={new ModelLabError('not-found')} back={back} />
   const { source, viewer, mode } = await labContext()
-  const results = await load(() => source.getTestResults(id))
+  const results = await readResults(id)
 
   if (!results.ok) {
     // Not a finished run's results: it may be a run still in progress, read by its own id.
@@ -68,7 +91,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
   const job = r.job ?? v?.job ?? null
   // The rail: one read of the run index for this thesis and job, never one read per run.
   const [thesis, detail, evidence, capabilities, runIndex] = await Promise.all([
-    load(() => source.getThesis(r.thesisId)),
+    readThesis(r.thesisId),
     v ? load(() => source.getVariantDetail(r.id, v.id)) : Promise.resolve(null),
     v ? load(() => source.getEvidence(r.thesisId)) : Promise.resolve(null),
     load(() => source.capabilities()),

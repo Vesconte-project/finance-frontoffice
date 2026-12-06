@@ -1,6 +1,6 @@
 import type { GuardId } from './contract'
 import { GUARD_WORDS } from './guards'
-import { reasonWord } from './results'
+import { reasonText, reasonWord } from './results'
 
 /*
  * The Checks tally (FV-41, FABLE-CHECKS §2.7): finance-backend serves `check_summary`
@@ -219,8 +219,10 @@ export const PICKED_AFTER_LINE = 'Picked after results: can hold only on the hol
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-function statOf(family: 'claim' | 'stress' | 'guard', group: SummaryGroup | undefined, missing: string | undefined, picked: boolean): TallyStat {
+function statOf(family: 'claim' | 'stress' | 'guard', group: SummaryGroup | undefined, missing: string | undefined, picked: boolean, unreported: string | null = null): TallyStat {
   const noun = FAMILY_WORD[family]
+  // Guards that do not hold with none named (an old run without guard records, `guards_incomplete`): the served reason, never "None asked for".
+  if (unreported) return { family, figure: reasonWord(unreported), word: true, label: noun, states: [], locked: 0, name: `${noun}: ${reasonText(unreported)}` }
   if (!group) {
     const word = reasonWord(missing)
     return { family, figure: word, word: true, label: noun, states: [], locked: 0, name: `${noun}: ${word.toLowerCase()} for this run.` }
@@ -249,9 +251,23 @@ export function tallyOf(read: CheckSummaryRead | undefined): Tally {
   }
   const s = read.summary
   const picked = s.pickedAfterResults === true
-  const stats = (['claim', 'stress', 'guard'] as const).map((f) => statOf(f, s.groups[f], s.unavailable[f], picked))
+  const unreported = guardsUnreported(read)
+  const stats = (['claim', 'stress', 'guard'] as const).map((f) => statOf(f, s.groups[f], s.unavailable[f], picked, f === 'guard' ? unreported : null))
   const caption = `${s.policy ? `${cap(s.policy.rigor)} rigor` : 'Rigor not recorded'} · each group counted on its own`
   return { kind: 'served', stats, caption, picked }
+}
+
+/**
+ * The served reason when the guards do not hold yet no guard is named or counted (an old run
+ * without guard records: `guards_hold: false`, `guards_reason: guards_incomplete`, no
+ * `guards_blocking`, a guard group of 0 checks). Null otherwise.
+ */
+export function guardsUnreported(read: CheckSummaryRead | undefined): string | null {
+  if (read?.kind !== 'served') return null
+  const s = read.summary
+  if (s.guardsHold || s.guardsBlocking.length > 0) return null
+  if (s.groups.guard.counts.checks > 0 && s.guardsReason !== 'guards_incomplete') return null
+  return s.guardsReason ?? 'guards_incomplete'
 }
 
 /**
@@ -273,6 +289,8 @@ export function groupLine(read: CheckSummaryRead | undefined, family: 'claim' | 
   if (read?.kind !== 'served') return null
   const group = read.summary.groups[family]
   if (!group) return null
+  const unreported = family === 'guard' ? guardsUnreported(read) : null
+  if (unreported) return { text: reasonWord(unreported), states: [], words: reasonText(unreported).replace(/\.$/, '').toLowerCase(), withheld: 0 }
   const c = group.counts
   const states = notHolding(c)
   const locked = group.withheld ? `, ${group.withheld} locked` : ''

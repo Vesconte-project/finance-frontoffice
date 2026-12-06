@@ -21,7 +21,7 @@ export default function ReturnToRow({ record = false }: { record?: boolean }) {
       let tries = 0
       const focus = () => {
         const link = document.getElementById(id)?.querySelector<HTMLElement>('a[href]')
-        if (link && link.checkVisibility()) {
+        if (link && (link.checkVisibility?.() ?? link.offsetParent !== null)) {
           link.focus({ preventScroll: true })
           return
         }

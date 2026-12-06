@@ -191,7 +191,7 @@ const CHOICES = {
   set: ['plain', 'kept', 'partial', 'honest'],
   review: ['some', 'closed'],
   checks: ['served', 'trials', 'absent'],
-  summary: ['served', 'absent', 'malformed', 'expired', 'not-built'],
+  summary: ['served', 'absent', 'malformed', 'expired', 'not-built', 'no-guards'],
   guards: ['as-run', 'one-fails', 'sample', 'not-run'],
   keep: ['ok', 'refuse'],
   holdout: ['none', 'kept', 'seen', 'other'],

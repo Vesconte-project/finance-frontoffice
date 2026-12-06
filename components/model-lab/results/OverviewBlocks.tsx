@@ -7,6 +7,8 @@ import { boardElement } from '@/lib/model-lab/board-elements'
 import { familyColor } from '@/lib/model-lab/frame'
 import { fallText, percentText, pointsText, signTone, why, type CheckLine, type CostBar, type HeadlineBars } from '@/lib/model-lab/results-view'
 import { PICKED_AFTER_RESULTS } from '@/lib/model-lab/checks'
+import { tallyOf, type CheckSummaryRead } from '@/lib/model-lab/check-summary'
+import { reasonText } from '@/lib/model-lab/results'
 import { cn } from '@/lib/utils'
 import { GlyphMark, ZeroBar, toneClass } from './marks'
 
@@ -114,25 +116,37 @@ export function CostsCard({ bar, missing, href }: { bar: CostBar | null; missing
 }
 
 /**
- * Checks: how many of the "Does it hold up?" rows hold, one glyph each, then the luck part:
- * its glyphs on the internal plan, "Locked · plan" below it (FV-37).
+ * Checks on the Overview: the three family counts the platform serves in `check_summary`, each
+ * on its own, never one total across families (§11 item 1, FV-36), with each row's own mark,
+ * then the luck part: its glyphs on the internal plan, "Locked · plan" below it (FV-37). Not
+ * served, it says Being built with the served reason; locked by plan, Locked.
  */
-export function ChecksCard({ lines, locked, luck, luckLocked, href, pickedAfter = false, reason = null }: { lines: readonly CheckLine[] | null; locked: boolean; luck: readonly CheckLine[] | null; luckLocked: boolean; href: string | null; pickedAfter?: boolean; reason?: string | null }) {
-  // With no rows, the served reason for the families in its own words; "Not evaluated" only with none.
+export function ChecksCard({ summary, lines, locked, luck, luckLocked, href, pickedAfter = false, reason = null }: { summary: CheckSummaryRead | undefined; lines: readonly CheckLine[] | null; locked: boolean; luck: readonly CheckLine[] | null; luckLocked: boolean; href: string | null; pickedAfter?: boolean; reason?: string | null }) {
+  const tally = tallyOf(summary)
+  // With no summary and no rows, the served reason for the families in its own words.
   const none = why(reason, 'Not evaluated')
-  const holds = lines?.filter((l) => l.glyph === 'holds').length ?? 0
   return (
     <Card title="Checks" href={href} element="run.card-checks">
-      {locked ? (
-        <div className="flex items-center gap-2"><AvailTag tag="Locked · plan" /><span className="text-caption text-content-muted">Not shown on your plan.</span></div>
-      ) : lines && lines.length ? (
+      {locked || tally.kind === 'locked' ? (
+        <div className="flex items-center gap-2" data-overview-checks="locked"><AvailTag tag="Locked · plan" /><span className="text-caption text-content-muted">Not shown on your plan.</span></div>
+      ) : tally.kind === 'being-built' ? (
+        <div className="space-y-1" data-overview-checks="being-built">
+          <span className="inline-flex rounded-sm border border-dashed border-[var(--line-strong)] px-1.5 text-caption text-content-secondary" data-being-built="run.card-checks">Being built</span>
+          {tally.reason ? <p className="text-caption text-content-muted">{reasonText(tally.reason)}</p> : !lines?.length ? <p className="text-caption text-content-muted"><MissingValue variant="label" reason={none.word} detail={none.detail} subject="Checks" /></p> : null}
+        </div>
+      ) : (
         <>
-          <p className="font-mono text-2xl tabular-nums text-content-primary" data-checks-tally="">{`${holds} of ${lines.length}`}</p>
-          <p className="mt-2.5 flex flex-wrap gap-1" aria-label="Each check">{lines.map((l) => <GlyphMark key={l.id} glyph={l.glyph} />)}</p>
+          <ul className="grid gap-1" data-overview-checks="served">
+            {tally.stats.map((st) => (
+              <li key={st.family} aria-label={st.name} className="flex items-baseline justify-between gap-3" data-overview-family={st.family}>
+                <span aria-hidden="true" className="text-caption text-content-secondary">{st.label}</span>
+                <span aria-hidden="true" className={cn('tabular-nums text-content-primary', st.word ? 'text-caption' : 'font-mono text-base')} data-overview-figure="">{st.figure}</span>
+              </li>
+            ))}
+          </ul>
+          {lines?.length ? <p className="mt-2.5 flex flex-wrap gap-1" aria-label="Each check">{lines.map((l) => <GlyphMark key={l.id} glyph={l.glyph} />)}</p> : null}
           {pickedAfter ? <p className="mt-2"><span className="rounded-sm border border-[var(--text)] px-1 text-caption text-content-primary" data-picked-after-tag="">{PICKED_AFTER_RESULTS}</span></p> : null}
         </>
-      ) : (
-        <p className="text-caption text-content-muted"><MissingValue variant="label" reason={none.word} detail={none.detail} subject="Checks" /></p>
       )}
       <p className="mt-3 flex items-center gap-2 text-caption text-content-secondary" data-luck-line="">
         Luck
