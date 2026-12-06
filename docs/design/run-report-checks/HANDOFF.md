@@ -112,9 +112,8 @@ Status:
   - The mapping lives in `app/model_lab_plan_gate.py` (`BUNDLE_MEMBER_BLOCKS`).
 - **Founder can overrule.** `predictions.ndjson` stays downloadable on every plan, because it is
   the run's own core dataset.
-- **Next.** An independent review was running. If it is lost, rerun it with an Opus medium
-  reviewer on `git diff a6f7107 a6c9bc4`. Then open the PR, merge on green CI, verify the release,
-  and comment on ENG-352.
+- **Merged and released:** [finance-backend#213](https://github.com/Vesconte-project/finance-backend/pull/213)
+  merged as 2ea4db6, release g288 success. The review's should-fixes are in a452d1a.
 - **Optional frontoffice follow-up.** For a filtered bundle, the SHA-256 shown in
   `NativeComparison` belongs to the stored bundle, not to the downloaded file.
 
