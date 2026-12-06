@@ -3,8 +3,9 @@
  * `features.catalogue_sources` exactly as `build()` serves them with `FEATURE_CATALOGUE_ENABLED`
  * on (151 active definitions, each with its `source` and `in_runs`). Copied byte for byte from the
  * backend unit's real output; the frontoffice fixture swaps it into the v1 payload when the preview
- * state says `catalogue=on`, so the same parser reads it. Off (the default, as in production
- * today) the payload keeps `catalogue: null` and no `catalogue_sources`.
+ * state says `catalogue=on`, so the same parser reads it. Off (the fixture default) the payload has
+ * `catalogue: null` and no `catalogue_sources`, the backend's shape with the flag off. The served
+ * export (`capabilities-v1.ts`) carries the same two fields since the flag went on (a test pins it).
  */
 
 export const BE40_CATALOGUE = [

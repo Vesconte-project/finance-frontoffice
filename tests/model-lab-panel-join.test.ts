@@ -73,6 +73,27 @@ test('flag on with member 1: the anchor rows keep the backend rule and its refus
   assert.equal(refusalWords(stocks, models.get(stocks.modelId)), 'Other stock')
 })
 
+test('flag on with member 1 whose own horizon is unknown: member 1 does not join itself, and the page still reads', () => {
+  // Body produced by finance-backend's own panels code (an unknown fact never matches, not even itself,
+  // test_an_unknown_fact_never_matches_not_even_another_unknown). Every row is refused by the horizon.
+  const read = parsePanelJoin(payload('flag-on.unknown-anchor'))
+  if (read.state !== 'available' || !read.anchor) return assert.fail('anchor expected')
+  const self = read.anchor.rows.filter((r) => r.anchor)
+  assert.equal(self.length, 1)
+  assert.equal(self[0].modelId, read.anchor.modelId)
+  assert.equal(self[0].joins, false)
+  assert.deepEqual(self[0].refusedBy, ['horizon'])
+  assert.equal(read.anchor.rows.filter((r) => r.joins).length, 0)
+  // Refused for member 1's unknown horizon: the words blame member 1, never "not known (not known)".
+  const models = new Map(read.models.map((m) => [m.id, m]))
+  const v005 = read.anchor.rows.find((r) => r.modelId.endsWith('-v005'))!
+  assert.deepEqual(v005.refusedBy, ['horizon'])
+  assert.equal(refusalWords(v005, models.get(v005.modelId)), "Member 1's horizon not known")
+  // A model whose own horizon is also missing still says its own reason.
+  const v001 = read.anchor.rows.find((r) => r.modelId.endsWith('-v001'))!
+  assert.match(refusalWords(v001, models.get(v001.modelId)), /^Job not known \(.+\), member 1's horizon not known$/)
+})
+
 test('a shape the site does not know is refused, never read as no model', () => {
   const on = payload('flag-on.anchor')
   type Wire = {

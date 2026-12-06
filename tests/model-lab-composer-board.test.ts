@@ -6,6 +6,7 @@ import { railValues, settingApplies } from '../lib/model-lab/composer-steps'
 import { DEFAULT_SENTENCE } from '../lib/model-lab/thesis-sentence'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
 import { BE40_CATALOGUE, BE40_CATALOGUE_SOURCES } from '../lib/model-lab/fixtures/feature-catalogue'
+import { withoutCatalogue } from '../lib/model-lab/fixtures/feature-use'
 
 /*
  * The round-3 composer boards' pure part (lib/model-lab/composer-board.ts), fed the
@@ -15,6 +16,12 @@ import { BE40_CATALOGUE, BE40_CATALOGUE_SOURCES } from '../lib/model-lab/fixture
  */
 
 const v1 = (): Capabilities => parseCapabilities(structuredClone(CAPABILITIES_V1))
+/** The served payload as the backend sends it with `FEATURE_CATALOGUE_ENABLED` off. */
+const catalogueOff = (): Capabilities => {
+  const raw = structuredClone(CAPABILITIES_V1) as Record<string, unknown>
+  withoutCatalogue(raw)
+  return parseCapabilities(raw)
+}
 const withCatalogue = (): Capabilities => {
   const raw = structuredClone(CAPABILITIES_V1) as unknown as Record<string, Record<string, unknown>>
   raw.features = { ...raw.features, catalogue: structuredClone(BE40_CATALOGUE), catalogue_sources: structuredClone(BE40_CATALOGUE_SOURCES) }
@@ -22,7 +29,7 @@ const withCatalogue = (): Capabilities => {
 }
 
 test('catalogue off: the reader gives null and the board draws no bars (Being built)', () => {
-  const c = v1()
+  const c = catalogueOff()
   assert.equal(c.features.catalogue, null)
   const rows = selectedFeatures(c.features.baseColumns, c.features.families, ['Momentum'], c.features.catalogue)
   assert.ok(rows.length > c.features.baseColumns.length)
