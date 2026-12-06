@@ -39,7 +39,9 @@ test('both backend exports parse: the served payload and the layout example', ()
   assert.deepEqual(served.sections.map((s) => s.id), ['job', 'stocks', 'target', 'features', 'model', 'rules', 'review'])
   assert.equal(served.resultBlocks.length, 34)
   assert.equal(served.limits.symbolYears.limit, 662)
-  assert.equal(served.features.catalogue, null)
+  // `FEATURE_CATALOGUE_ENABLED` on: the served export carries the catalogue and its sources.
+  assert.equal(served.features.catalogue?.length, 151)
+  assert.equal(served.features.catalogueSources?.reduce((n, s) => n + s.definitions, 0), 151)
   // Every rule universe names its limit (decision 2).
   for (const u of served.universes.filter((x) => x.membership === 'current')) assert.match(u.limit?.text ?? '', new RegExp(`^${MEMBERS_TODAY}`))
   // Setting ids keep the platform's spelling: the payload is read raw.
