@@ -245,6 +245,14 @@ test('the worst fall axis never goes above 0, and its labels never repeat', () =
   assert.deepEqual(fallAxis([-2.4, -1.1]).labels, ['−2.5%', '−2.0%', '−1.5%', '−1.0%'])
   assert.deepEqual(fallAxis([-22.4, -18.8]).labels, ['−23%', '−22%', '−21%', '−20%', '−19%', '−18%'])
   assert.deepEqual(niceTicks([3, 7]), [3, 4, 5, 6, 7])
+  // Bounds that differ only by floating-point noise are one value; the ticks stay few and hold it.
+  for (const near of [[-18.8, -18.799999999999997], [-0.1 - 0.2, -0.30000000000000004], [1e6, 1e6 + 1e-7], [-5, -5 + 1e-12]]) {
+    const ticks = niceTicks(near, 4, near[0] < 0 ? 0 : undefined)
+    assert.ok(ticks.length >= 2 && ticks.length <= 7, `${near}: ${ticks}`)
+    assert.ok(ticks[0] <= Math.min(...near) && ticks[ticks.length - 1] >= Math.max(...near) - 1e-6, `${near}: ${ticks}`)
+  }
+  assert.ok(niceTicks([-18.8, -18.799999999999997], 4, 0).every((t) => t <= 0))
+  assert.deepEqual(niceTicks([Number.NaN], 4, 0), [0])
   assert.equal(tickDigits([-1, -0.5, 0]), 1)
   assert.equal(tickDigits([-20, -10, 0]), 0)
 })

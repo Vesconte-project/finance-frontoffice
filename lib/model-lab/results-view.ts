@@ -376,13 +376,20 @@ export function pointsCell(item: Pick<RunIndexItem, 'numbers'>): PointsCell {
  * of ten. With a `ceiling` (0 for worst falls, which are never above it) no tick goes past it.
  */
 export function niceTicks(values: readonly number[], count = 4, ceiling?: number): readonly number[] {
-  if (values.length === 0) return [ceiling ?? 0]
-  let lo = Math.min(...values)
-  let hi = ceiling === undefined ? Math.max(...values) : Math.min(Math.max(...values), ceiling)
-  if (lo === hi) {
+  const finite = values.filter((v) => Number.isFinite(v))
+  if (finite.length === 0) return [ceiling ?? 0]
+  let lo = Math.min(...finite)
+  let hi = ceiling === undefined ? Math.max(...finite) : Math.min(Math.max(...finite), ceiling)
+  // Bounds that differ only by floating-point noise are the same value: a step that small could
+  // never advance the ticks past the highest value.
+  if (hi - lo <= 1e-9 * Math.max(1, Math.abs(lo), Math.abs(hi))) {
+    hi = Math.max(lo, hi)
+    lo = hi
     // One value (or all equal): a unit around it, below the ceiling when it sits there.
-    if (ceiling !== undefined && hi >= ceiling) lo = hi - 1
-    else {
+    if (ceiling !== undefined && hi >= ceiling) {
+      hi = ceiling
+      lo = hi - 1
+    } else {
       lo -= 1
       hi = ceiling === undefined ? hi + 1 : Math.min(hi + 1, ceiling)
     }
@@ -394,7 +401,13 @@ export function niceTicks(values: readonly number[], count = 4, ceiling?: number
   const ticks: number[] = []
   // Up to the first tick at or above the highest value, so every value sits inside the axis. The
   // ceiling is a multiple of every step (0), so that tick never passes it.
-  for (let t = start; ticks.length < 2 || ticks[ticks.length - 1] < hi - step * 1e-9; t += step) ticks.push(Number(t.toFixed(10)) || 0)
+  // Each tick is computed from its index (no running sum), and the count is bounded: the step is at
+  // least a count-th of the range, so count + 2 ticks always reach the top.
+  for (let i = 0; i <= count + 2; i += 1) {
+    const t = start + i * step
+    ticks.push(Number(t.toFixed(10)) || 0)
+    if (i >= 1 && t >= hi - step * 1e-9) break
+  }
   return ticks
 }
 
