@@ -15,8 +15,11 @@ import type { FamilyHue } from '@/lib/model-lab/frame'
 import { IDEAS } from '@/lib/model-lab/ideas'
 import { labHref } from '@/lib/model-lab/ia'
 import { formatDay } from '@/lib/format-date'
-import { cn } from '@/lib/utils'
 import MissingValue from '@/components/ui/MissingValue'
+import type { PricesOnFileView } from '@/lib/model-lab/price-spans'
+import { reasonText, reasonWord } from '@/lib/model-lab/results'
+import { useResolvedDataset } from './ResolvedDataset'
+import { cn } from '@/lib/utils'
 import type { ThesisContext } from '@/lib/model-lab/theses'
 import { runContextView, type ContextPart } from '@/lib/model-lab/thesis-context-view'
 
@@ -38,12 +41,27 @@ function SubHead({ children, aside, id }: { children: React.ReactNode; aside?: R
 }
 
 /**
- * Composer0..7, beside the title: "Prices to Nov 11, 2026". No price date is served, so the
- * stamp stands in place as Being built, marked for the step on screen (`?step=` changes in place).
+ * Composer0..7, beside the title: "Prices to Nov 11, 2026", marked for the step on screen
+ * (`?step=` changes in place). From the Stocks step on, once the stocks resolve, it reads the
+ * research dataset's cutoff (finance-backend #207 `resolved.dataset.cutoff`): the day the data a
+ * new run would use ends; a cutoff not recorded says so. Before that, or on a platform that does
+ * not serve it, it stands in place as Being built.
  */
 export function PricesTo() {
   const step = parseStep(useSearchParams().get('step'))
-  return <BeingBuiltCell subject="Prices to" width={180} height={32} element={`composer-${step}.prices-to`} />
+  const dataset = useResolvedDataset()
+  const element = `composer-${step}.prices-to`
+  if (step === 'job' || !dataset) return <BeingBuiltCell subject="Prices to" width={180} height={32} element={element} />
+  return (
+    <span className="inline-flex h-8 min-w-[180px] items-center justify-center gap-1.5 rounded-full border border-[var(--line)] px-3 text-caption text-content-secondary" data-prices-to={dataset.cutoff ?? 'missing'} {...boardElement(element)}>
+      Prices to
+      {dataset.cutoff ? (
+        <span className="font-mono text-content-primary">{formatDay(dataset.cutoff)}</span>
+      ) : (
+        <MissingValue variant="mark" reason={reasonWord(dataset.unavailable.cutoff ?? 'not_recorded')} detail={reasonText(dataset.unavailable.cutoff ?? 'not_recorded')} subject="Prices to" />
+      )}
+    </span>
+  )
 }
 
 /* ---------- Composer1: the job ---------- */
@@ -229,12 +247,50 @@ export function ReportShows({ job, blocks }: { job: CapabilityJob | null; blocks
 
 /* ---------- Composer2: the stocks ---------- */
 
-/** Composer2 "Prices on file": each stock's years of prices, with the years this run uses outlined. No coverage is served by stock. */
-export function PricesOnFile() {
+/**
+ * Composer2 "Prices on file": each stock's prices in the research data, first to last day, on one
+ * axis, with the years this run uses outlined from the data's last day back (finance-backend #207
+ * `resolved.price_spans`). A null day keeps its mark and served reason. With no span served (a
+ * hand-picked list is not resolved; an older platform), it stands in place as Being built.
+ */
+export function PricesOnFile({ view }: { view: PricesOnFileView | null }) {
+  if (!view) {
+    return (
+      <BeingBuilt size="chart" height={190} label="Prices on file" element="composer-stocks.prices-on-file">
+        Each stock’s years of prices, with the years this run uses outlined.
+      </BeingBuilt>
+    )
+  }
+  const pct = (at: number) => `${at * 100}%`
   return (
-    <BeingBuilt size="chart" height={190} label="Prices on file" element="composer-stocks.prices-on-file">
-      Each stock’s years of prices, with the years this run uses outlined.
-    </BeingBuilt>
+    <div className="flex h-[190px] min-w-0 flex-col gap-2" data-prices-on-file="" {...boardElement('composer-stocks.prices-on-file')}>
+      <SubHead aside={`${formatDay(view.start)} – ${formatDay(view.end)}`}>Prices on file</SubHead>
+      <ul className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1" aria-label="Prices on file, each stock" tabIndex={0}>
+        {view.rows.map((row) => (
+          <li key={row.ticker} className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-2 text-caption" data-price-span={row.ticker}>
+            <span className="font-mono text-content-primary">{row.ticker}</span>
+            {row.first.day !== null && row.last.day !== null ? (
+              <span className="relative block h-3" role="img" aria-label={`${row.ticker}: prices from ${formatDay(row.first.day)} to ${formatDay(row.last.day)}`}>
+                <span aria-hidden="true" className="absolute inset-x-0 top-1/2 border-t border-[var(--line)]" />
+                <span aria-hidden="true" className="absolute top-0.5 block h-2 rounded-[1px] bg-[var(--text)]" style={{ left: pct(row.first.at), width: `max(2px, ${pct(row.last.at - row.first.at)})` }} />
+              </span>
+            ) : (
+              <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-content-muted">
+                <span className="inline-flex items-center gap-1">From {row.first.day !== null ? <span className="font-mono text-content-primary">{formatDay(row.first.day)}</span> : <MissingValue variant="label" reason={row.first.word} detail={row.first.detail} subject={`${row.ticker} first day`} />}</span>
+                <span className="inline-flex items-center gap-1">to {row.last.day !== null ? <span className="font-mono text-content-primary">{formatDay(row.last.day)}</span> : <MissingValue variant="label" reason={row.last.word} detail={row.last.detail} subject={`${row.ticker} last day`} />}</span>
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+      <div className="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-2 text-caption text-content-muted">
+        <span aria-hidden="true" />
+        <span className="relative block h-5">
+          {view.used ? <span aria-hidden="true" className="absolute inset-y-0 rounded-[2px] border border-dashed border-[var(--text-muted)]" style={{ left: pct(view.used.from), right: 0 }} data-years-used="" /> : null}
+          <span className="absolute right-1 top-0.5 whitespace-nowrap">{view.used ? `This run uses ${view.used.years} ${view.used.years === 1 ? 'year' : 'years'}` : null}</span>
+        </span>
+      </div>
+    </div>
   )
 }
 

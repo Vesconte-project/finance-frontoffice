@@ -18,3 +18,20 @@ export const MISSING_REASON = {
 } as const
 
 export type MissingReason = (typeof MISSING_REASON)[keyof typeof MISSING_REASON] | (string & {})
+
+/** Folds case, spacing and a closing period: "Not built yet" and "Not built yet." read the same. */
+const reading = (text: string) => text.trim().replace(/[.\s]+$/, '').replace(/\s+/g, ' ').toLowerCase()
+
+/**
+ * The longer reason when it says more than the short one; null when it only repeats it, so a
+ * screen reader hears "Not built yet" once, never "Not built yet. Not built yet."
+ */
+export function extraDetail(reason: string, detail: string | null | undefined): string | null {
+  return detail && reading(detail) !== reading(reason) ? detail : null
+}
+
+/** The accessible name of a missing value: what is missing, why, and the longer reason when it adds to it. */
+export function missingName(subject: string | undefined, reason: string, detail: string | null | undefined): string {
+  const more = extraDetail(reason, detail)
+  return [subject, reason].filter(Boolean).join(': ') + (more ? `. ${more}` : '')
+}

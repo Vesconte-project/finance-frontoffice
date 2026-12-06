@@ -12,7 +12,7 @@ import { labHref } from '../lib/model-lab/ia'
 import { DEFAULT_FIXTURE_STATE, FixtureSource } from '../lib/model-lab/fixtures/source'
 import { parseVariantDetail } from '../lib/model-lab/results'
 import { readBenchmarks, readNamedEpisodes, readRegimes, readSeedVariance, withRunContext } from '../lib/model-lab/run-context'
-import { jobBlocks, jobMeasure, KNOWN_REPORT_ORDER, leadVariant, probeBlock, readReportTab, reportBlocks, reportHref, reportLayout, reportTabs, resolveBlock, type BlockData } from '../lib/model-lab/run-report'
+import { evidenceDocumentTitle, jobBlocks, jobMeasure, runDayTitle, KNOWN_REPORT_ORDER, leadVariant, probeBlock, readReportTab, reportBlocks, reportHref, reportLayout, reportTabs, resolveBlock, type BlockData } from '../lib/model-lab/run-report'
 
 /*
  * The run report (FO-4): the four run context blocks on variant detail, read strictly but
@@ -119,6 +119,43 @@ test('blocks: ok when served, not_applicable, not evaluated with its reason, loc
   // A failed detail leaves its blocks not evaluated (partial), never ok.
   const partial = resolveBlock({ ...of('outcome.drawdowns'), capability: null }, data(null, results, variant, 'detail_unread'), 'pro')
   assert.equal(partial.state, 'not_evaluated')
+})
+
+test('the leakage audit and when data was known are evidence under Checks, not a tab (FV-38, FV-40): served is drawn, null says why, absent is not served', async () => {
+  for (const plan of ['free', 'pro', 'internal'] as const) {
+    const caps = parseCapabilities(fixtureCapabilities('v1', plan))
+    const { results, variant, detail } = await single({ detail: 'audit' })
+    const checks = reportBlocks(caps, data(detail, results, variant), plan).checks
+    const of = (id: string) => checks.find((b) => b.id === id)
+    // Both evidence under Checks (the audit's page, the timing on Worst fall): not a block tab each, not an Overview block, and no tab of their own.
+    assert.equal(of('honesty.leakage_audit')?.state, 'ok', plan)
+    assert.equal(of('data.timing')?.state, 'ok', plan)
+    const layout = reportLayout([...checks], results.job)
+    assert.ok(!layout.tabs.some((t) => t.blockId === 'data.timing' || t.blockId === 'honesty.leakage_audit'))
+    assert.ok(!layout.overview.includes('data.timing'))
+    assert.equal(layout.checks, true)
+    assert.deepEqual(reportTabs(layout).at(-1), { key: 'checks', label: 'Checks' })
+    // The retired "Leakage and timing" address falls back to the Overview.
+    assert.equal(readReportTab('data', false, layout), 'overview')
+  }
+  const caps = parseCapabilities(fixtureCapabilities('v1', 'pro'))
+  // A run that did not ask for the audit: not evaluated, with the served reason in words.
+  const asked = await single({ detail: 'v2' })
+  const notAsked = reportBlocks(caps, data(asked.detail, asked.results, asked.variant), 'pro').checks.find((b) => b.id === 'honesty.leakage_audit')!
+  assert.equal(notAsked.state, 'not_evaluated')
+  assert.equal(notAsked.reason, 'Asked for on thorough runs only.')
+  // An older backend that does not serve the members: not served (the page draws them as Being built).
+  const older: Record<string, unknown> = { ...asked.detail }
+  delete older.leakageAudit
+  delete older.timing
+  const absent = reportBlocks(caps, data(older as unknown as VariantDetail, asked.results, asked.variant), 'pro').checks
+  for (const id of ['honesty.leakage_audit', 'data.timing']) {
+    assert.equal(probeBlock(id, data(older as unknown as VariantDetail, asked.results, asked.variant)).reason, 'envelope_not_served', id)
+    assert.equal(absent.find((b) => b.id === id)?.state, 'not_evaluated', id)
+  }
+  // Locked, each keeps its own shape without values.
+  assert.ok('rows' in LOCKED_STRUCTURE['honesty.leakage_audit'] && LOCKED_STRUCTURE['honesty.leakage_audit'].rows.length === 5)
+  assert.ok('columns' in LOCKED_STRUCTURE['data.timing'] && LOCKED_STRUCTURE['data.timing'].columns.length === 8)
 })
 
 test('plans as backend main serves them (ENG-352, de9d824): Free locks the Pro blocks, Pro locks only the luck block', async () => {
@@ -241,14 +278,15 @@ test('tabs: addressable, Variants only for a set, anything else is the Overview'
   assert.match(reportHref('abc', { tab: 'checks', variant: 'v003' }), /^\/lab\/runs\/abc\?(tab=checks&variant=v003|variant=v003&tab=checks)$/)
 })
 
-test('tabs follow each job\'s ResultBlocks row: its Overview blocks, its tabs, then Checks', () => {
+test('tabs follow each job\'s ResultBlocks row: its Overview blocks, its tabs, then Checks, then Leakage and timing', () => {
   const caps = parsedCaps()
-  // Beat a benchmark, as the board draws it: Overview · Worst fall · Trades and costs · Checks.
+  // Beat a benchmark, as the board draws it: Overview · Worst fall · Trades and costs · Checks; the data
+  // story the round-3 board left out (FV-38) is evidence under Checks (FV-40), with no tab of its own.
   const beat = reportLayout(jobBlocks(caps, 'beat'), 'beat')
   assert.deepEqual(beat.overview, ['outcome.headline', 'outcome.equity'])
   assert.deepEqual(reportTabs(beat).map((t) => t.label), ['Overview', 'Worst fall', 'Trades and costs', 'Checks'])
   assert.deepEqual(reportTabs(beat).map((t) => t.key), ['overview', 'falls', 'costs', 'checks'])
-  // Blocks no board draws (each year, episodes, regimes, the model's parts) get no tab.
+  // Blocks no board draws (each year, episodes, regimes, the model's parts) get no block tab; when data was known stands on Worst fall.
   for (const gone of ['outcome.periods', 'outcome.named_episodes', 'context.regimes', 'why.importance', 'data.folds', 'data.timing']) {
     assert.ok(!beat.tabs.some((t) => t.blockId === gone), gone)
   }
@@ -330,4 +368,13 @@ test('a fold is plain content from its width up, in every browser: no <details>,
   for (const file of ['components/model-lab/run/report/RunReport.tsx', 'app/(app)/lab/compare/page.tsx', 'components/model-lab/results/ChecksBlocks.tsx', 'components/model-lab/results/SetBlocks.tsx', 'components/model-lab/results/CompareBlocks.tsx']) {
     assert.doesNotMatch(fs.readFileSync(path.join(process.cwd(), file), 'utf8'), /<details|details-content/, file)
   }
+})
+
+test('the run day in the h1 and the document title: "Dec 4 run", or null, never "null run"', () => {
+  const tests = [{ id: 'a', at: '2026-12-04T10:00:00Z' }, { id: 'b', at: 'not a date' }]
+  assert.match(runDayTitle(tests, 'a') ?? '', /^Dec 4(, \d{4})? run$/)
+  assert.equal(runDayTitle(tests, 'b'), null)
+  assert.equal(runDayTitle(tests, 'missing'), null)
+  assert.equal(evidenceDocumentTitle('leak', runDayTitle(tests, 'b') ?? 'Run'), 'Placebo and leakage · Run · Model Lab')
+  assert.doesNotMatch(evidenceDocumentTitle('all', runDayTitle(tests, 'b') ?? 'Run'), /null/)
 })

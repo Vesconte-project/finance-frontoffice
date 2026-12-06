@@ -1402,7 +1402,7 @@ export const CAPABILITIES_RICH: unknown = {
         "leakage_audit"
       ],
       "id": "honesty.leakage_audit",
-      "plan": null,
+      "plan": "pro",
       "surface": "variant"
     },
     {

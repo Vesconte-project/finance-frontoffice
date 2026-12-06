@@ -13,7 +13,7 @@ import HoldOut from './HoldOut'
 import { ChanceRow, Probability, RangeRows, SampleLine, Whisker } from './Sure'
 import { CostGrid, CostYears, Episodes, MonthDots, RowSteps, SignalActions, YearBars } from './charts'
 import { BaseRates, BinTable, Calibration, DriverTable, Drivers, FoldPairs, FoldTable, sourceName } from './Prediction'
-import { AuditRows, RowFilters, TimingContract, TimingLines, TimingSummary } from './breakit'
+import { AuditRows, RowFilters, TimingClocks, TimingContract, TimingLines, TimingSummary } from './breakit'
 import { IcByHorizon, IcByStock, NotExercised, SignalDataFacts, SignalMethod, SignalRanges, Staircases, StepTables } from './Signal'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { buttonClass } from '@/components/ui/Button'
@@ -21,7 +21,6 @@ import MissingValue from '@/components/ui/MissingValue'
 import Problem from '../Problem'
 import type { Loaded } from '@/lib/model-lab/context'
 import type { CheckFamily, DetailFinding, FamilyCheckId, GuardCheck, Quote, StageCounts, TestResults, ThesisEvidence, Variant, VariantDetail } from '@/lib/model-lab/contract'
-import type { Depth } from '@/lib/model-lab/params'
 import { formatParam, paramById } from '@/lib/model-lab/params'
 import { RUN } from '@/lib/model-lab/ia'
 import { GUARD_WORDS, guardAnchor, guardsIn } from '@/lib/model-lab/guards'
@@ -42,7 +41,7 @@ import type { ResultBlock } from '@/lib/model-lab/contract'
  * One variant's evidence in eight blocks, always in this order and always all
  * eight (frame §4.3, IA 2.6): a block or chart without a served source keeps its
  * place with the dashed mark and its reason, never hidden and never drawn at zero.
- * Depth only adds: every figure Guided shows reads the same at Advanced and Full.
+ * One reading for every reader (FV-38): no depth modes, every part is drawn.
  * Sources: the test results (`variant`), the variant detail route (`detail`), and
  * the thesis's evidence only when it reads this very run and variant (`evidence`).
  * A signal test (kind K1) keeps the eight blocks: a layer it did not exercise (no
@@ -67,7 +66,6 @@ type Props = Readonly<{
   detail: Loaded<VariantDetail>
   evidence: ThesisEvidence | null
   ledger: Readonly<{ at: number; of: number }> | null
-  depth: Depth
   /** The hold-out surfaces (B3.1), on where the platform offers them (`holdOutShown`). */
   holdOut?: Readonly<{ kept: boolean; canOpen: boolean; foldRecord?: boolean }> | null
   /** Where the survivorship limit's "See stocks used" leads: the claim block here, the Checks tab in the report. */
@@ -77,7 +75,6 @@ type Props = Readonly<{
 }>
 
 const pct = (x: number | null | undefined) => (x === null || x === undefined ? null : `${signed(x)}%`)
-const deeper = (depth: Depth) => depth !== 'guided'
 /** The engines the durable receipt names, by repository. */
 const ENGINES = [['finance-ml-lab', 'Model'], ['finance-strategy-lab', 'Rules'], ['finance-backtest', 'Backtest']] as const
 
@@ -162,7 +159,7 @@ function setting(values: Variant['values'], id: string): string | null {
   }
 }
 
-export function runParts({ results, variant: v, detail, evidence, ledger, depth, holdOut = null, namedLimitHref = '#claim', checksHref = '' }: Props) {
+export function runParts({ results, variant: v, detail, evidence, ledger, holdOut = null, namedLimitHref = '#claim', checksHref = '' }: Props) {
   const d = detail.ok && detail.data.status === 'completed' ? detail.data : null
   const why = (key: string): string | null => (detail.ok ? (d ? d.unavailable[key] ?? null : 'test_purged') : 'detail_unread')
   const ev = evidence?.performance ?? null
@@ -179,7 +176,7 @@ export function runParts({ results, variant: v, detail, evidence, ledger, depth,
   const range = dates.length ? formatDayRange(dates[0], dates[dates.length - 1]) : null
   const deepest = d?.drawdownEpisodes?.[0]?.depth ?? null
 
-  // Headline figures: the same five at every depth; Advanced and Full add three.
+  // Headline figures: the five, then Sharpe, before costs and cost drag.
   const worstFall = ev?.stats.worstFall ?? deepest
   const worstFallWhy = worstFall === null ? (ev?.unavailable.worstFall ?? why('drawdownEpisodes') ?? 'not_recorded') : undefined
   const benchmarkReturn = ev ? ev.stats.benchmarkReturn : null
@@ -210,7 +207,7 @@ export function runParts({ results, variant: v, detail, evidence, ledger, depth,
     return (
       <>
         <GuardWarning guards={here} checksHref={checksHref} />
-        <CheckRows guards={here} source={deeper(depth)} />
+        <CheckRows guards={here} source />
       </>
     )
   }
@@ -357,13 +354,13 @@ export function runParts({ results, variant: v, detail, evidence, ledger, depth,
         ))}
       </ul>
     ) : null,
-    envelopeFacts: deeper(depth) && env ? (
+    envelopeFacts: env ? (
       <dl className="flex flex-wrap gap-x-8 gap-y-4" data-run-envelope="">
         <Fact label="Kind">{env.kind === 'signal_test' ? 'Signal test' : 'Strategy backtest'}{env.panelShape ? <span className="text-content-muted"> · {env.panelShape === 'basket' ? 'basket' : 'one stock, timed'}</span> : null}</Fact>
         <Fact label="Steps"><span className="font-mono text-[13px]">{env.layers.join(' · ')}</span></Fact>
       </dl>
     ) : null,
-    settings: deeper(depth) && Object.keys(v.values).length ? (
+    settings: Object.keys(v.values).length ? (
       <Part name="Every setting">
         <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4" data-settings="">
           {Object.keys(v.values).sort().map((id) => (
@@ -388,13 +385,9 @@ export function runParts({ results, variant: v, detail, evidence, ledger, depth,
         <Stat label={<Term term="Points ahead">Points ahead</Term>} value={v.excessPoints === null ? null : signed(v.excessPoints)} reason={v.unavailable.excessPoints} whisker={<Whisker estimate={iv?.excessPoints} unit="pts" subject="Points ahead" />} />
         <Stat label={<Term term="Worst fall">Worst fall</Term>} value={pct(worstFall)} reason={worstFallWhy} />
         <Stat label={<Term term="Gaining days">Gaining days</Term>} value={v.hitRate === null ? null : `${Math.round(v.hitRate * 100)}%`} reason={v.unavailable.hitRate} />
-        {deeper(depth) ? (
-          <>
-            <Stat label={<Term term="Sharpe">Sharpe</Term>} value={v.sharpe === null ? null : v.sharpe.toFixed(2)} reason={v.unavailable.sharpe} whisker={<Whisker estimate={iv?.sharpe} unit="ratio" subject="Sharpe" />} />
-            <Stat label="Before costs" value={pct(v.grossReturn)} reason="not_recorded" />
-            <Stat label="Cost drag" value={v.costDragPoints === null || v.costDragPoints === undefined ? null : `${signed(-Math.abs(v.costDragPoints))} pts`} reason="not_recorded" />
-          </>
-        ) : null}
+        <Stat label={<Term term="Sharpe">Sharpe</Term>} value={v.sharpe === null ? null : v.sharpe.toFixed(2)} reason={v.unavailable.sharpe} whisker={<Whisker estimate={iv?.sharpe} unit="ratio" subject="Sharpe" />} />
+        <Stat label="Before costs" value={pct(v.grossReturn)} reason="not_recorded" />
+        <Stat label="Cost drag" value={v.costDragPoints === null || v.costDragPoints === undefined ? null : `${signed(-Math.abs(v.costDragPoints))} pts`} reason="not_recorded" />
       </dl>
     ),
     sample: <SampleLine intervals={iv} reason={ivWhy} />,
@@ -466,7 +459,7 @@ export function runParts({ results, variant: v, detail, evidence, ledger, depth,
       <Part name="Best by chance">
         <div className="space-y-4" data-chance-line="">
           <ChanceRow scope={chance.thesis} name="On this thesis" sharpe={iv?.sharpe ?? null} line={chance} />
-          {depth === 'lab' ? <ChanceRow scope={chance.family} name="Same stocks and rule" sharpe={iv?.sharpe ?? null} line={chance} /> : null}
+          <ChanceRow scope={chance.family} name="Same stocks and rule" sharpe={iv?.sharpe ?? null} line={chance} />
         </div>
       </Part>
     ) : (
@@ -481,7 +474,7 @@ export function runParts({ results, variant: v, detail, evidence, ledger, depth,
     ) : null,
     sureChecks: <FamilyCheckRows checks={familyChecksIn(families, 'sure')} pickedAfter={!!families?.claim.pickedAfterResults} />,
     judgedOn: families ? <JudgedOn family={families.claim} kept={families.claim.holdOutKept || results.holdOut.applied} /> : null,
-    bootstrap: depth === 'lab' && iv ? (
+    bootstrap: iv ? (
       <dl className="flex flex-wrap gap-x-8 gap-y-3" data-bootstrap="">
         <Fact label="Method"><span className="font-mono text-[13px]">stationary block bootstrap</span></Fact>
         <Fact label="Resamples"><span className="font-mono text-[13px]">{iv.resamples}</span></Fact>
@@ -501,7 +494,7 @@ export function runParts({ results, variant: v, detail, evidence, ledger, depth,
     ) : (
       <Part name="In and out of sample, per fold" absent={predWhy('folds')} />
     ),
-    foldTable: depth === 'lab' && pred?.folds?.length ? (
+    foldTable: pred?.folds?.length ? (
       <Part name="Folds">
         <FoldTable folds={pred.folds} />
       </Part>
@@ -513,24 +506,20 @@ export function runParts({ results, variant: v, detail, evidence, ledger, depth,
     ) : (
       <Part name="Each calendar year" absent={why('calendarYears') ?? 'not_recorded'} />
     ),
-    months: deeper(depth) ? (
-      d?.monthly?.length ? (
-        <Part name="Every month">
-          <MonthDots months={d.monthly} benchmark={benchmark} />
-        </Part>
-      ) : (
-        <Part name="Every month" absent={why('monthly') ?? 'not_recorded'} />
-      )
-    ) : null,
-    falls: deeper(depth) ? (
-      d?.drawdownEpisodes ? (
-        <Part name="Deepest falls">
-          {d.drawdownEpisodes.length ? <Episodes rows={d.drawdownEpisodes} count={d.drawdownEpisodeCount} /> : <p className="text-caption text-content-muted">It never fell below a high.</p>}
-        </Part>
-      ) : (
-        <Part name="Deepest falls" absent={why('drawdownEpisodes') ?? 'not_recorded'} />
-      )
-    ) : null,
+    months: d?.monthly?.length ? (
+      <Part name="Every month">
+        <MonthDots months={d.monthly} benchmark={benchmark} />
+      </Part>
+    ) : (
+      <Part name="Every month" absent={why('monthly') ?? 'not_recorded'} />
+    ),
+    falls: d?.drawdownEpisodes ? (
+      <Part name="Deepest falls">
+        {d.drawdownEpisodes.length ? <Episodes rows={d.drawdownEpisodes} count={d.drawdownEpisodeCount} /> : <p className="text-caption text-content-muted">It never fell below a high.</p>}
+      </Part>
+    ) : (
+      <Part name="Deepest falls" absent={why('drawdownEpisodes') ?? 'not_recorded'} />
+    ),
     signalWhy: signal ? (
       <>
         {sig?.staircase?.length ? (
@@ -542,35 +531,35 @@ export function runParts({ results, variant: v, detail, evidence, ledger, depth,
         )}
         {sig?.horizons?.length ? (
           <Part name="Rank IC by horizon" note={<Term term="Rank IC over time">over time, per stock</Term>}>
-            <IcByHorizon block={sig} horizons={sig.horizons} depth={depth} />
+            <IcByHorizon block={sig} horizons={sig.horizons} />
           </Part>
         ) : (
           <Part name="Rank IC by horizon" absent={sigWhy('horizons')} />
         )}
-        {deeper(depth) && sig?.horizons?.length ? (
+        {sig?.horizons?.length ? (
           <Part name="Rank IC by stock">
-            <IcByStock block={sig} horizons={sig.horizons} depth={depth} />
+            <IcByStock block={sig} horizons={sig.horizons} />
           </Part>
         ) : null}
         {sig ? <SignalRanges block={sig} /> : null}
-        {depth === 'lab' && sig?.staircase?.length ? (
+        {sig?.staircase?.length ? (
           <Part name="Every step">
             <StepTables block={sig} stairs={sig.staircase} />
           </Part>
         ) : null}
-        {depth === 'lab' ? (sig?.method ? <Part name="How it was measured"><SignalMethod method={sig.method} /></Part> : <Part name="How it was measured" absent={sigWhy('method')} />) : null}
+        {sig?.method ? <Part name="How it was measured"><SignalMethod method={sig.method} /></Part> : <Part name="How it was measured" absent={sigWhy('method')} />}
       </>
     ) : null,
     contributions: contributions.length ? <Contributions rows={contributions} /> : <Part name="Which stocks drove it" absent={evidence ? evidence.unavailable.contributions ?? 'not_recorded' : 'latest_run_only'} />,
     drivers: pred?.importanceRanges?.length ? (
       <Part name="Inputs the model leaned on" note={`weight as ${sourceName(pred.importanceRanges[0].source)}`}>
-        <Drivers rows={pred.importanceRanges} folds={pred.importanceFolds} limit={depth === 'lab' ? undefined : 8} />
+        <Drivers rows={pred.importanceRanges} folds={pred.importanceFolds}  />
       </Part>
     ) : (
       <Part name="Inputs the model leaned on" absent={predWhy('importanceRanges')} />
     ),
     direction: pred?.importanceRanges?.length ? <Part name="Direction of each input" absent={predWhy('importanceSign')} /> : null,
-    driverTable: depth === 'lab' && pred?.importanceRanges?.length ? (
+    driverTable: pred?.importanceRanges?.length ? (
       <Part name="Input weights">
         <DriverTable rows={pred.importanceRanges} />
       </Part>
@@ -582,7 +571,7 @@ export function runParts({ results, variant: v, detail, evidence, ledger, depth,
     ) : (
       <Part name="Predicted against what happened" absent={predWhy('reliability')} />
     ),
-    binTable: depth === 'lab' && pred?.reliability ? (
+    binTable: pred?.reliability ? (
       <Part name="Probability bins">
         <BinTable data={pred.reliability} />
       </Part>
@@ -590,7 +579,7 @@ export function runParts({ results, variant: v, detail, evidence, ledger, depth,
     // The leakage audit (finance-backend #152): values and counts, no state until each test has a threshold (B2.5).
     audit: d?.leakageAudit ? (
       <Part name="Tests that tried to break it">
-        <AuditRows audit={d.leakageAudit} depth={depth} />
+        <AuditRows audit={d.leakageAudit} />
       </Part>
     ) : (
       <Part name="Tests that tried to break it" absent={d && d.leakageAudit === undefined ? 'envelope_not_served' : why('leakageAudit') ?? 'not_recorded'} />
@@ -602,15 +591,13 @@ export function runParts({ results, variant: v, detail, evidence, ledger, depth,
     ) : (
       <Part name="Before and after costs, each year" absent={why('calendarYears.grossReturn') ?? why('calendarYears') ?? 'not_recorded'} />
     ),
-    costGrid: deeper(depth) ? (
-      d?.costGrid ? (
-        <Part name="Return at other costs">
-          <CostGrid rows={d.costGrid} assumed={{ cost, slip }} />
-        </Part>
-      ) : (
-        <Part name="Return at other costs" absent={why('costGrid') ?? 'not_recorded'} />
-      )
-    ) : null,
+    costGrid: d?.costGrid ? (
+      <Part name="Return at other costs">
+        <CostGrid rows={d.costGrid} assumed={{ cost, slip }} />
+      </Part>
+    ) : (
+      <Part name="Return at other costs" absent={why('costGrid') ?? 'not_recorded'} />
+    ),
     stress: stress ? (
       <Part name="Under stress" note="points ahead of the benchmark">
         <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
@@ -634,7 +621,7 @@ export function runParts({ results, variant: v, detail, evidence, ledger, depth,
     unasked: families ? <Unasked family={families.stress} /> : null,
     tradeGuards: rowsIn('trade'),
     // A signal test has no benchmark; its facts are the lag, the past-only percentile and the separate windows (decision 6).
-    dataFacts: signal ? <SignalDataFacts facts={signalDataFacts(sig, sigWhy, depth)} /> : (
+    dataFacts: signal ? <SignalDataFacts facts={signalDataFacts(sig, sigWhy)} /> : (
       <dl className="flex flex-wrap gap-x-8 gap-y-4" data-data-facts="">
         <Fact label="Benchmark days priced">
           {v.benchmarkDaysTotal !== null ? <span className="font-mono text-[13px]">{v.benchmarkDaysTotal - (v.benchmarkDaysMissing ?? 0)} of {v.benchmarkDaysTotal}</span> : <MissingValue variant="label" reason={reasonWord(v.unavailable.benchmarkSeries ?? 'benchmark_completeness_unknown')} subject="Benchmark days priced" />}
@@ -654,18 +641,17 @@ export function runParts({ results, variant: v, detail, evidence, ledger, depth,
       <Part name="When each input was known">
         <div className="space-y-4">
           <TimingSummary timing={d.timing} />
-          {deeper(depth) ? (
-            d.timing.inputs?.length ? <TimingLines timing={d.timing} /> : <MissingValue variant="label" reason={reasonWord(d.timing.unavailable.inputs ?? 'not_recorded')} detail={reasonText(d.timing.unavailable.inputs ?? 'not_recorded')} subject="Inputs" />
-          ) : null}
-          {depth === 'lab' ? <TimingContract timing={d.timing} /> : null}
+          {d.timing.inputs?.length ? <TimingLines timing={d.timing} /> : <MissingValue variant="label" reason={reasonWord(d.timing.unavailable.inputs ?? 'not_recorded')} detail={reasonText(d.timing.unavailable.inputs ?? 'not_recorded')} subject="Inputs" />}
+          <TimingContract timing={d.timing} />
+          <TimingClocks timing={d.timing} />
         </div>
       </Part>
     ) : (
       <Part name="When each input was known" absent={d && d.timing === undefined ? 'envelope_not_served' : why('timing') ?? 'not_recorded'} />
     ),
-    rowSteps: deeper(depth) && !(noModel && noPositions) ? (
+    rowSteps: !(noModel && noPositions) ? (
       <div className="grid gap-x-8 gap-y-5 lg:grid-cols-2">
-        {depth === 'lab' && !noModel ? (d?.trainingRows ? <Part name="Rows at each step"><RowSteps rows={d.trainingRows} /></Part> : <Part name="Rows at each step" absent={why('trainingRows') ?? 'not_recorded'} />) : null}
+        {!noModel ? (d?.trainingRows ? <Part name="Rows at each step"><RowSteps rows={d.trainingRows} /></Part> : <Part name="Rows at each step" absent={why('trainingRows') ?? 'not_recorded'} />) : null}
         {noPositions ? null : d?.signalActions ? <Part name="Signals by rule"><SignalActions rows={d.signalActions} /></Part> : <Part name="Signals by rule" absent={why('signalActions') ?? 'not_recorded'} />}
       </div>
     ) : null,
@@ -704,7 +690,7 @@ export function runParts({ results, variant: v, detail, evidence, ledger, depth,
         <Fact label="Variant"><span className="font-mono text-[13px]">{v.id}</span></Fact>
       </dl>
     ),
-    everyHash: depth === 'lab' && receipt ? (
+    everyHash: receipt ? (
       <Part name="Every hash">
         <dl className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2" data-receipt-full="">
           {([['Definition hash', receipt.definitionHash, 'definitionHash'], ['Execution settings hash', receipt.executionConfigHash, 'executionConfigHash'], ['Lab code commit', receipt.backendCodeSha, 'backendCodeSha'], ['Listings revision', receipt.lifecycleRevision, 'lifecycleRevision']] as const).map(([name, value, key]) => (
@@ -903,7 +889,7 @@ export function GenericTableView({ block }: { block: ResultBlock }) {
 
 /**
  * A failed guard as an inline PromptPanel warning in the block whose evidence answers it,
- * above its rows (ia-and-checks §3.3). Same words at every depth; the action jumps to the row.
+ * above its rows (ia-and-checks §3.3). Same words for every reader; the action jumps to the row.
  */
 export function GuardWarning({ guards, checksHref = '' }: { guards: readonly GuardCheck[]; checksHref?: string }) {
   const failing = guards.filter((g) => g.state === 'does_not_hold')

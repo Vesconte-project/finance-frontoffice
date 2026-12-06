@@ -21,7 +21,7 @@ import type {
   Variant,
   VariantDetail,
 } from '../contract'
-import { EXECUTION_MODES, type TimingRole } from '../contract'
+import { EXECUTION_MODES, type TimingAt, type TimingPart, type TimingResolution, type TimingRole } from '../contract'
 import { gauss, rng, round } from './random'
 
 /*
@@ -39,7 +39,7 @@ const CONTEXT = ['spy_trend_200d']
 
 /**
  * What the bundle holds: v1, v2 (the optional engine exports), or v2 with the leakage audit of a thorough run.
- * `no-lag` is v1 whose config recorded no feature lag, so no input has a used or traded session (finance-backend `app/model_lab_timing.py`).
+ * `no-lag` is a bundle whose config recorded no feature lag, so no input has a used or traded session (finance-backend `app/model_lab_timing.py`).
  */
 export type DetailFixture = 'v1' | 'v2' | 'audit' | 'no-lag'
 const OPTIONAL = ['folds', 'foldMetrics', 'importance', 'trainingRows', 'costGrid', 'signalActions'] as const
@@ -190,13 +190,16 @@ function timingOf(exec: ExecutionMode | null, lagRecorded = true): DetailTiming 
   const tradedAt = exec === 'next_open' ? ('open' as const) : ('close' as const)
   // Without a recorded lag the backend places neither used nor traded: both null, `not_recorded`.
   const missing: Record<string, string> = { published: 'availability_not_exported', ...(lag === null ? { used: 'not_recorded' } : {}), ...(lag === null || !exec ? { traded: 'not_recorded' } : {}) }
+  // Version 2 (backend `_stop`): every stop has its session part and a date-only resolution, never an instant.
+  const stop = (session: number, at: TimingAt, part: TimingPart | null, source: string) => ({ session, at, part, instant: null, resolution: 'day' as const, source })
   const input = (name: string, role: TimingRole) => ({
     name,
     role,
-    measured: { session: 0, at: 'close' as const, source: 'row_session_convention' },
+    measured: stop(0, 'close', 'close', 'row_session_convention'),
     published: null,
-    used: lag === null ? null : { session: lag, at: 'decision' as const, source: 'ml_lab.timing.feature_lag_days' },
-    traded: exec && traded !== null ? { session: traded, at: tradedAt, source: 'backtest.timing.execution_mode' } : null,
+    // observation_timestamp decides at 00:00, overnight (backend DECISION_CLOCK).
+    used: lag === null ? null : stop(lag, 'decision', 'night', 'ml_lab.timing.feature_lag_days'),
+    traded: exec && traded !== null ? stop(traded, tradedAt, tradedAt, 'backtest.timing.execution_mode') : null,
     unavailable: { ...missing },
   })
   const unrecorded: Record<string, string> = {
@@ -204,8 +207,19 @@ function timingOf(exec: ExecutionMode | null, lagRecorded = true): DetailTiming 
     ...(exec ? {} : { executionMode: 'not_recorded' }),
     ...(lag === null || !exec ? { signalToReturnLagSessions: 'not_recorded' } : {}),
   }
+  const clock = (part: TimingPart | null, localTime: string | null, timezone: string | null, resolution: TimingResolution, source: string) => ({ part, localTime, timezone: localTime ? timezone : null, resolution, source })
   return {
-    version: 1,
+    version: 2,
+    // The dataset contract's daily bar (backend DEFAULT_BAR) and five instants (backend `_instants`).
+    bar: { frequency: '1d', session: 'regular', close: 'official', source: 'dataset_default' },
+    timeUnit: 'session',
+    instants: {
+      measuredAt: clock('close', null, null, 'day', 'row_session_convention'),
+      publishedAt: clock(null, null, null, 'unknown', 'availability_not_exported'),
+      availableAt: clock(null, null, null, 'day', 'ml_lab.timing.strict_feature_availability_contract'),
+      decidedAt: clock('night', '00:00', 'America/New_York', 'day', 'ml_lab.timing.decision_time_policy'),
+      tradedAt: exec ? clock(tradedAt, null, null, 'day', 'backtest.timing.execution_mode') : clock(null, null, null, 'unknown', 'backtest.timing.execution_mode'),
+    },
     featureLagSessions: lag,
     executionMode: exec,
     signalToReturnLagSessions: exec && traded !== null && lag !== null ? traded - lag : null,

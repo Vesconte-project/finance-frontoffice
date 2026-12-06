@@ -12,11 +12,10 @@ import { fixtureId } from '../lib/model-lab/fixtures/random'
  * Sets the fixture state cookie the way the States switcher writes it, for this test's origin, in
  * this spec's own fixture world (`world=home`): other specs' writes never change its counts.
  */
-async function preview(page: Page, state: string, depth?: string) {
+async function preview(page: Page, state: string) {
   // Cookies do not carry a port: this reaches the app on whichever local port the run uses.
   const url = new URL(process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100').origin
   const cookies = [{ name: 'model_lab_preview', value: encodeURIComponent(`${state ? `${state};` : ''}world=home`), url }]
-  if (depth) cookies.push({ name: 'model_lab_depth', value: depth, url })
   await page.context().addCookies(cookies)
 }
 
@@ -71,7 +70,7 @@ test.describe('the Lab frame', () => {
     await expect(coins.getByRole('link', { name: 'New thesis' })).toHaveAttribute('href', '/lab/new')
     // The coins block's action is the one entry; the places line does not repeat it.
     await expect(page.getByRole('link', { name: 'New thesis' })).toHaveCount(1)
-    // The detail switch changes nothing on the home, so it is not here.
+    // No depth modes anywhere (FV-38), so no detail switch here.
     await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
   })
 
@@ -127,7 +126,7 @@ test.describe('the Lab frame', () => {
   })
 
   test('an admin reads a budget and finds Review on the Lab home', async ({ page }) => {
-    await preview(page, 'role=admin', 'lab')
+    await preview(page, 'role=admin')
     await page.goto('/lab')
     await expect(page.locator('[data-allowance="meter"]:visible').getByRole('img', { name: /^Budget: / })).toBeVisible()
     // ADMIN_REVIEW_SERVED since F5.1: with no row of places (FV-32), Review is a link under the coins.
@@ -470,7 +469,7 @@ test.describe('review', () => {
   })
 
   test('one page, no tabs: shared theses, then candidates with their review state and no check marks', async ({ page }) => {
-    await preview(page, 'role=admin', 'lab')
+    await preview(page, 'role=admin')
     await page.goto('/models/admin?tab=candidates')
     await expect(page).toHaveURL(/\/lab\/review/)
     await expect(page.getByRole('heading', { name: 'Review', level: 1 })).toBeVisible()
@@ -483,7 +482,7 @@ test.describe('review', () => {
   })
 
   test('an empty account has an empty state in each block', async ({ page }) => {
-    await preview(page, 'role=admin;account=empty', 'lab')
+    await preview(page, 'role=admin;account=empty')
     await page.goto('/lab/review')
     await expect(page.getByRole('heading', { name: 'Nothing shared yet', level: 3 })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'No candidates yet', level: 3 })).toBeVisible()
@@ -494,7 +493,7 @@ test('no page of the unit scrolls sideways at 320 px, and none logs an error', a
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.setViewportSize({ width: 320, height: 568 })
-  await preview(page, 'account=many;role=admin', 'lab')
+  await preview(page, 'account=many;role=admin')
   for (const path of ['/lab', '/lab/review', '/alerts']) {
     await page.goto(path)
     expect(await overflow(page), path).toBeLessThanOrEqual(0)

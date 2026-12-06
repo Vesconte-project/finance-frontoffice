@@ -20,13 +20,13 @@ const VIEWS = [
 ] as const
 
 const STATES = [
-  { name: 'empty', state: 'role=investor', depth: 'guided', stocks: 0 },
-  { name: 'priced', state: 'role=investor', depth: 'advanced', stocks: 5 },
-  { name: 'blocked', state: 'credits=low', depth: 'guided', stocks: 5 },
-  { name: 'quote-fail', state: 'composer=quote-fail', depth: 'guided', stocks: 5 },
-  { name: 'free', state: 'plan=free', depth: 'guided', stocks: 2 },
-  { name: 'refused', state: 'composer=refuse-quota', depth: 'guided', stocks: 5, run: true },
-  { name: 'admin-full', state: 'role=admin', depth: 'lab', stocks: 5 },
+  { name: 'empty', state: 'role=investor', stocks: 0 },
+  { name: 'priced', state: 'role=investor', stocks: 5 },
+  { name: 'blocked', state: 'credits=low', stocks: 5 },
+  { name: 'quote-fail', state: 'composer=quote-fail', stocks: 5 },
+  { name: 'free', state: 'plan=free', stocks: 2 },
+  { name: 'refused', state: 'composer=refuse-quota', stocks: 5, run: true },
+  { name: 'admin-full', state: 'role=admin', stocks: 5 },
 ] as const
 
 test.describe.configure({ mode: 'serial' })
@@ -36,12 +36,11 @@ test.use({ navigationTimeout: 30_000, actionTimeout: 20_000 })
 test.beforeAll(() => mkdirSync(out, { recursive: true }))
 test.afterAll(() => writeFileSync(join(out, 'words.json'), JSON.stringify(words, null, 2)))
 
-async function preview(page: Page, state: string, depth: string) {
+async function preview(page: Page, state: string) {
   const url = new URL(process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:3100').origin
   await page.context().clearCookies()
   await page.context().addCookies([
     { name: 'model_lab_preview', value: encodeURIComponent(state), url },
-    { name: 'model_lab_depth', value: depth, url },
   ])
 }
 
@@ -52,7 +51,7 @@ test('captures', async ({ page }) => {
     await page.emulateMedia({ colorScheme: v.scheme, reducedMotion: 'reduce' })
     await page.setViewportSize({ width: v.width, height: v.height })
     for (const s of STATES) {
-      await preview(page, s.state, s.depth)
+      await preview(page, s.state)
       await page.goto('/lab/new')
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       const search = page.getByLabel('Add a stock')

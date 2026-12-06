@@ -12,6 +12,8 @@ import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld, parseFixtureSt
 import { parseRunsQuery, parseUniverseResolveBody, runsQueryString, type RunsQuery } from '../lib/model-lab/read-models'
 import { parseRunIndex, type RunIndexPage } from '../lib/model-lab/run-index'
 import { MEMBERS_TODAY, parseUniverseResolution, type UniverseResolution } from '../lib/model-lab/universes'
+import { pricesOnFile, type SpanEnd } from '../lib/model-lab/price-spans'
+import { reasonText, reasonWord } from '../lib/model-lab/results'
 
 /*
  * FO-1 (N-decisions §10.3): the sources serve capabilities, the run index and universe resolve.
@@ -426,6 +428,98 @@ test('the resolve answer is read strictly; a rule universe always names its limi
   upstream(() => parseUniverseResolution(body({ resolved: { tickers: ['AAPL'], count: 2, as_of: '2026-12-05', membership: 'current' } }), rule))
   upstream(() => parseUniverseResolution(body({ size: { used: -1, limit: 662 } }), rule))
   upstream(() => parseUniverseResolution(body({ availability: { state: 'needs_data', reason: null } }), rule))
+})
+
+test('#207: the resolved dataset and price spans are read when served, with their reasons when null, and left out when absent or unreadable', () => {
+  const rule = { kind: 'sector', ref: 'Technology', cap: null } as const
+  // Shaped as finance-backend d86fa70 `platform_datasets.dataset_facts` writes them, in ticker order.
+  const served = {
+    dataset: { sha256: 'a', cutoff: '2026-11-11', unavailable: {} },
+    price_spans: [
+      { ticker: 'AAPL', first_day: '1996-01-02', last_day: '2026-11-11', unavailable: {} },
+      { ticker: 'MSFT', first_day: '1998-03-02', last_day: '2026-11-10', unavailable: {} },
+    ],
+  }
+  const body = (members: Json): Json => ({
+    rule, resolved: { tickers: ['AAPL', 'MSFT'], count: 2, as_of: '2026-12-05', dataset_sha256: 'a', universe_sha256: 'b', membership: 'current', ...members },
+    dropped: [], size: null, availability: { state: 'available', reason: null }, limit: { id: 'current_members', text: "Today's members only." },
+  })
+  const present = resolved(parseUniverseResolution(body(served), rule))
+  assert.deepEqual(present.dataset, { sha256: 'a', cutoff: '2026-11-11', unavailable: {} })
+  assert.deepEqual(present.priceSpans?.map((s) => [s.ticker, s.firstDay, s.lastDay]), [['AAPL', '1996-01-02', '2026-11-11'], ['MSFT', '1998-03-02', '2026-11-10']])
+  assert.equal(present.datasetSha256, 'a')
+
+  // Null with its reason: the reason is kept beside the null, never a made-up day.
+  const gaps = resolved(parseUniverseResolution(body({
+    dataset: { sha256: 'a', cutoff: null, unavailable: { cutoff: 'cutoff_not_recorded' } },
+    price_spans: [
+      { ticker: 'AAPL', first_day: null, last_day: null, unavailable: { first_day: 'not_in_dataset', last_day: 'not_in_dataset' } },
+      { ticker: 'MSFT', first_day: '1998-03-02', last_day: null, unavailable: { last_day: 'no_price_shard' } },
+    ],
+  }), rule))
+  assert.deepEqual([gaps.dataset?.cutoff, gaps.dataset?.unavailable.cutoff], [null, 'cutoff_not_recorded'])
+  assert.deepEqual(gaps.priceSpans?.map((s) => [s.firstDay, s.lastDay, s.unavailable.first_day ?? null, s.unavailable.last_day ?? null]), [[null, null, 'not_in_dataset', 'not_in_dataset'], ['1998-03-02', null, null, 'no_price_shard']])
+  // The backend may also send `unavailable: null` for nothing missing.
+  assert.equal(resolved(parseUniverseResolution(body({ ...served, dataset: { ...served.dataset, unavailable: null } }), rule)).dataset?.cutoff, '2026-11-11')
+
+  // Absent (a platform before #207): the resolution still reads, with neither member.
+  const absent = resolved(parseUniverseResolution(body({}), rule))
+  assert.deepEqual([absent.dataset, absent.priceSpans, absent.count], [null, null, 2])
+
+  // Unreadable members are left out whole; the rest of the answer still reads.
+  const spans = served.price_spans
+  for (const members of [
+    { dataset: { sha256: 'a', cutoff: null, unavailable: {} } },
+    { dataset: { sha256: 'a', cutoff: 'Nov 11', unavailable: {} } },
+    { dataset: 'a' },
+  ]) assert.equal(resolved(parseUniverseResolution(body({ ...served, ...members }), rule)).dataset, null)
+  for (const priceSpans of [
+    [spans[1], spans[0]],
+    [spans[0]],
+    [spans[0], { ...spans[1], last_day: null, unavailable: {} }],
+    [spans[0], { ...spans[1], last_day: '2026-11-12' }],
+    [spans[0], { ...spans[1], first_day: '2026-11-12', last_day: '2026-11-10' }],
+    { AAPL: spans[0] },
+  ]) assert.equal(resolved(parseUniverseResolution(body({ ...served, price_spans: priceSpans }), rule)).priceSpans, null)
+})
+
+test('#207 in the fixture: served, with gaps, or before #207, read through the same reader', async () => {
+  const rule = { kind: 'sector', ref: 'technology', cap: null } as const
+  const at = (universes: FixtureState['universes']) => new FixtureSource({ ...DEFAULT_FIXTURE_STATE, capabilities: 'rich', universes }, undefined, () => NOW).resolveUniverse(rule)
+  const served = resolved(await at('served'))
+  assert.match(served.dataset?.cutoff ?? '', /^\d{4}-\d{2}-\d{2}$/)
+  assert.ok(served.dataset!.cutoff! < served.asOf)
+  assert.deepEqual(served.priceSpans?.map((s) => s.ticker), served.tickers)
+  assert.ok(served.priceSpans!.every((s) => s.firstDay !== null && s.lastDay === served.dataset!.cutoff))
+
+  const gaps = resolved(await at('dataset-gaps'))
+  assert.deepEqual([gaps.dataset?.cutoff, gaps.dataset?.unavailable.cutoff], [null, 'cutoff_not_recorded'])
+  assert.deepEqual([gaps.priceSpans?.[0].firstDay, gaps.priceSpans?.[0].unavailable.first_day], [null, 'first_day_not_recorded'])
+  assert.deepEqual([gaps.priceSpans?.[1].lastDay, gaps.priceSpans?.[1].unavailable.last_day], [null, 'no_price_shard'])
+
+  const before = resolved(await at('pre-dataset'))
+  assert.deepEqual([before.dataset, before.priceSpans, before.tickers], [null, null, served.tickers])
+})
+
+test('prices on file: served days on one axis, the years used outlined, null days with their words; nothing to place is null', () => {
+  const span = (ticker: string, firstDay: string | null, lastDay: string | null, unavailable: Record<string, string> = {}) => ({ ticker, firstDay, lastDay, unavailable })
+  const spans = [span('AAPL', '2016-11-11', '2026-11-11'), span('MSFT', '2021-11-11', null, { last_day: 'no_price_shard' }), span('NVDA', '2018-01-02', '2026-11-11')]
+  const view = pricesOnFile(spans, ['MSFT', 'AAPL'], '2026-11-11', 5)!
+  assert.deepEqual(view.rows.map((r) => r.ticker), ['MSFT', 'AAPL'])
+  assert.deepEqual([view.start, view.end], ['2016-11-11', '2026-11-11'])
+  assert.deepEqual(view.rows[1].first, { day: '2016-11-11', at: 0 })
+  assert.deepEqual(view.rows[1].last, { day: '2026-11-11', at: 1 })
+  const missing = view.rows[0].last as Extract<SpanEnd, { day: null }>
+  assert.deepEqual([missing.day, missing.word, missing.detail], [null, reasonWord('no_price_shard'), reasonText('no_price_shard')])
+  assert.ok(Math.abs((view.used?.from ?? 0) - 0.5) < 0.01)
+  assert.equal(view.used?.years, 5)
+  assert.equal(view.years[0].year, 2017)
+  // No cutoff: the axis ends on the latest served last day.
+  assert.equal(pricesOnFile(spans, ['AAPL'], null, null)?.end, '2026-11-11')
+  assert.equal(pricesOnFile(spans, ['AAPL'], null, null)?.used, null)
+  assert.equal(pricesOnFile(null, ['AAPL'], '2026-11-11', 5), null)
+  assert.equal(pricesOnFile([span('AAPL', null, '2026-11-11', { first_day: 'first_day_not_recorded' })], ['AAPL'], '2026-11-11', 5), null)
+  assert.equal(pricesOnFile(spans, ['TSLA'], '2026-11-11', 5), null)
 })
 
 test('the resolve body: tickers for a chosen list, a ref for sector and country, nothing else', () => {

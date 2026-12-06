@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
-import type { MissingReason } from '@/lib/missing-value'
+import { extraDetail, missingName, type MissingReason } from '@/lib/missing-value'
 import { cn } from '@/lib/utils'
 import styles from './MissingValue.module.css'
 
@@ -31,19 +31,21 @@ type MissingValueProps = {
  * a feature that has not arrived; this marks one value a company or a source does not have.
  */
 export default function MissingValue({ reason, subject, detail, variant = 'mark', className }: MissingValueProps) {
-  const name = [subject, reason].filter(Boolean).join(': ') + (detail && detail !== reason ? `. ${detail}` : '')
+  // A detail that only repeats the reason is said once (the placebo row read "Not built yet. Not built yet.").
+  const name = missingName(subject, reason, detail)
+  const more = extraDetail(reason, detail)
   if (variant === 'label') {
     return (
       <span className={cn(styles.root, className)} data-missing-value="" data-reason={reason}>
         <span className={cn(styles.mark, styles.labelled)}>
           {subject ? <span className="sr-only">{subject}: </span> : null}
           {reason}
-          {detail && detail !== reason ? <span className="sr-only">. {detail}</span> : null}
+          {more ? <span className="sr-only">. {more}</span> : null}
         </span>
       </span>
     )
   }
-  return <MissingMark name={name} reason={reason} detail={detail} className={className} />
+  return <MissingMark name={name} reason={reason} detail={more} className={className} />
 }
 
 function MissingMark({ name, reason, detail, className }: { name: string; reason: string; detail?: string | null; className?: string }) {
@@ -122,7 +124,7 @@ function MissingMark({ name, reason, detail, className }: { name: string; reason
           data-missing-tip=""
         >
           <span className={styles.tipReason}>{reason}</span>
-          {detail && detail !== reason ? <span className={styles.tipDetail}>{detail}</span> : null}
+          {detail ? <span className={styles.tipDetail}>{detail}</span> : null}
         </span>
       ) : null}
     </span>

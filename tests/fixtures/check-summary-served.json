@@ -1,0 +1,168 @@
+{
+  "free": {
+    "check_summary": null,
+    "unavailable.check_summary": "pro_plan_required"
+  },
+  "pro": {
+    "check_summary": {
+      "version": 1,
+      "policy": {
+        "version": 2,
+        "rigor": "standard",
+        "source": "admission",
+        "sha256": "cf63c8ddfac4434c1cb8e1eb2717c275cb336a056cfaba9a37f21e0536c21abe"
+      },
+      "judged_on": "test_periods",
+      "hold_out_kept": false,
+      "picked_after_results": false,
+      "groups": [
+        {
+          "family": "claim",
+          "counts": {
+            "holds": 0,
+            "does_not_hold": 0,
+            "unclear": 1,
+            "not_evaluated": 2,
+            "checks": 3
+          },
+          "worst": "unclear",
+          "does_not_apply": 0,
+          "not_requested": 0,
+          "withheld": 2
+        },
+        {
+          "family": "stress",
+          "counts": {
+            "holds": 0,
+            "does_not_hold": 0,
+            "unclear": 0,
+            "not_evaluated": 5,
+            "checks": 5
+          },
+          "worst": "not_evaluated",
+          "does_not_apply": 0,
+          "not_requested": 0,
+          "withheld": 0
+        },
+        {
+          "family": "guard",
+          "counts": {
+            "holds": 3,
+            "does_not_hold": 1,
+            "unclear": 0,
+            "not_evaluated": 2,
+            "checks": 6
+          },
+          "worst": "does_not_hold",
+          "does_not_apply": 0,
+          "not_requested": 0,
+          "withheld": 0
+        }
+      ],
+      "guards_hold": false,
+      "guards_reason": "guard_does_not_hold",
+      "guards_blocking": [
+        {
+          "id": "traded_after_signal",
+          "state": "not_evaluated",
+          "reason": "signal_execution_timestamps_not_exported"
+        },
+        {
+          "id": "costs_charged",
+          "state": "not_evaluated",
+          "reason": "no_turnover"
+        },
+        {
+          "id": "period_used_vs_asked",
+          "state": "does_not_hold",
+          "reason": null
+        }
+      ],
+      "unavailable": {
+        "placebo": "not_built"
+      }
+    },
+    "unavailable.check_summary": null
+  },
+  "internal": {
+    "check_summary": {
+      "version": 1,
+      "policy": {
+        "version": 2,
+        "rigor": "standard",
+        "source": "admission",
+        "sha256": "cf63c8ddfac4434c1cb8e1eb2717c275cb336a056cfaba9a37f21e0536c21abe"
+      },
+      "judged_on": "test_periods",
+      "hold_out_kept": false,
+      "picked_after_results": false,
+      "groups": [
+        {
+          "family": "claim",
+          "counts": {
+            "holds": 0,
+            "does_not_hold": 0,
+            "unclear": 1,
+            "not_evaluated": 4,
+            "checks": 5
+          },
+          "worst": "unclear",
+          "does_not_apply": 0,
+          "not_requested": 0,
+          "withheld": 0
+        },
+        {
+          "family": "stress",
+          "counts": {
+            "holds": 0,
+            "does_not_hold": 0,
+            "unclear": 0,
+            "not_evaluated": 5,
+            "checks": 5
+          },
+          "worst": "not_evaluated",
+          "does_not_apply": 0,
+          "not_requested": 1,
+          "withheld": 0
+        },
+        {
+          "family": "guard",
+          "counts": {
+            "holds": 3,
+            "does_not_hold": 1,
+            "unclear": 0,
+            "not_evaluated": 2,
+            "checks": 6
+          },
+          "worst": "does_not_hold",
+          "does_not_apply": 0,
+          "not_requested": 0,
+          "withheld": 0
+        }
+      ],
+      "guards_hold": false,
+      "guards_reason": "guard_does_not_hold",
+      "guards_blocking": [
+        {
+          "id": "traded_after_signal",
+          "state": "not_evaluated",
+          "reason": "signal_execution_timestamps_not_exported"
+        },
+        {
+          "id": "costs_charged",
+          "state": "not_evaluated",
+          "reason": "no_turnover"
+        },
+        {
+          "id": "period_used_vs_asked",
+          "state": "does_not_hold",
+          "reason": null
+        }
+      ],
+      "unavailable": {
+        "placebo": "not_built"
+      }
+    },
+    "unavailable.check_summary": null
+  }
+}

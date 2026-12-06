@@ -5,7 +5,6 @@ import { useState } from 'react'
 import MissingValue from '@/components/ui/MissingValue'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import type { ChanceLine, IntervalEstimate, ResultDimension, TestResults, Variant } from '@/lib/model-lab/contract'
-import type { Depth } from '@/lib/model-lab/params'
 import { labHref } from '@/lib/model-lab/ia'
 import { keptVariantId, reasonText, reasonWord, setTrials } from '@/lib/model-lab/results'
 import { cn } from '@/lib/utils'
@@ -21,8 +20,8 @@ import { percentText, pickedAfterResults } from '@/lib/model-lab/set-honesty'
  * one scale with its 90% range, the count in words, the level the best of N reaches by
  * chance on the Sharpe strip, the kept variant ringed, and one small line chart per
  * varied setting. Rows keep the engine's setting order; sorting by a measure is an
- * explicit action that shows the trial count while it is on. Depth only adds the
- * Sharpe strip: the return figures read the same at every depth.
+ * explicit action that shows the trial count while it is on. One reading for every
+ * reader (FV-38): the return and the Sharpe strips are both drawn.
  */
 
 type Measure = Readonly<{ key: 'netReturn' | 'sharpe'; name: string; term: string; unit: Unit }>
@@ -52,11 +51,11 @@ function fullLabel(dims: readonly ResultDimension[], v: Variant): string {
   return dims.map((d) => `${d.label} ${d.labels[d.values.findIndex((x) => x === v.values[d.id])] ?? v.values[d.id]}`).join(', ')
 }
 
-export default function SetView({ results, depth }: { results: TestResults; depth: Depth }) {
+export default function SetView({ results }: { results: TestResults }) {
   const [sorted, setSorted] = useState(false)
   const kept = keptVariantId(results)
   const trials = setTrials(results)
-  const measures = depth === 'guided' ? [RETURN] : [RETURN, SHARPE]
+  const measures = [RETURN, SHARPE]
   const count = trials.of === null ? `${trials.done} ${trials.done === 1 ? 'trial' : 'trials'}` : `${trials.done} of ${trials.of} trials`
   const rows = sorted
     ? [...results.variants].sort((a, b) => (b.netReturn ?? -Infinity) - (a.netReturn ?? -Infinity))
@@ -91,7 +90,7 @@ export default function SetView({ results, depth }: { results: TestResults; dept
         </div>
         <Strips results={results} rows={rows} measures={measures} kept={kept} failed={trials.failed} failedIds={(results.failedVariants ?? []).map((f) => f.variantId)} />
       </Section>
-      <Slices results={results} depth={depth} kept={kept} />
+      <Slices results={results} kept={kept} />
     </div>
   )
 }
@@ -306,14 +305,14 @@ function spanOf(values: readonly number[]): Scale {
   return [lo - pad, hi + pad]
 }
 
-function Slices({ results, depth, kept }: { results: TestResults; depth: Depth; kept: string | null }) {
+function Slices({ results, kept }: { results: TestResults; kept: string | null }) {
   const [key, setKey] = useState<'netReturn' | 'sharpe'>('netReturn')
-  const m = depth === 'guided' || key === 'netReturn' ? RETURN : SHARPE
+  const m = key === 'netReturn' ? RETURN : SHARPE
   const dims = results.dimensions.filter((d) => d.values.length > 1)
   const keptVariant = results.variants.find((v) => v.id === kept) ?? null
   if (!dims.length) return null
   return (
-    <Section title="Each setting" aside={depth === 'guided' ? undefined : (
+    <Section title="Each setting" aside={(
       <SegmentedControl
         options={['netReturn', 'sharpe'] as const}
         optionDetails={{ netReturn: { label: 'Return', title: 'Return after costs' }, sharpe: { label: 'Sharpe', title: 'Sharpe' } }}

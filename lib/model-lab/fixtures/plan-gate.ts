@@ -85,9 +85,15 @@ export function gateResults(results: TestResults, plan: Plan): TestResults {
   }
 }
 
-/** One variant's detail as main serves it to `plan`: no ranges or checks below Pro, no luck rows below internal. */
+/**
+ * One variant's detail as main serves it to `plan`: no ranges, checks or leakage audit below Pro
+ * (`leakage_audit` null with the plan reason), no luck rows and no `prediction.luck` below internal.
+ */
 export function gateDetail(detail: VariantDetail, plan: Plan): VariantDetail {
-  if (!allows(plan, 'robustness')) return { ...detail, checkFamilies: null, unavailable: { ...detail.unavailable, checkFamilies: PLAN_REASON } }
-  if (allows(plan, 'luck') || !detail.checkFamilies) return detail
-  return { ...detail, checkFamilies: withholdLuckChecks(detail.checkFamilies) }
+  if (!allows(plan, 'robustness')) {
+    return { ...detail, checkFamilies: null, leakageAudit: null, unavailable: { ...detail.unavailable, checkFamilies: PLAN_REASON, leakageAudit: PLAN_REASON, 'prediction.luck': PLAN_REASON } }
+  }
+  if (allows(plan, 'luck')) return detail
+  const unavailable = { ...detail.unavailable, 'prediction.luck': PLAN_REASON }
+  return { ...detail, ...(detail.checkFamilies ? { checkFamilies: withholdLuckChecks(detail.checkFamilies) } : {}), unavailable }
 }

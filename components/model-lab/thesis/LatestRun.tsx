@@ -1,7 +1,6 @@
 import Link from 'next/link'
 import { reportHref } from '@/lib/model-lab/run-report'
 import { ArrowRight, Layers } from 'lucide-react'
-import DepthSwitch from '../DepthSwitch'
 import EquityChart from '../EquityChart'
 import { Term } from '../Glossary'
 import { signed } from '../ui'
@@ -10,7 +9,6 @@ import StatePrompt from '@/components/ui/StatePrompt'
 import { buttonClass } from '@/components/ui/Button'
 import { CheckStrip } from '../run/Checks'
 import type { EvidenceContribution, EvidencePerformance, GuardCheck, TestSummary, ThesisEvidence } from '@/lib/model-lab/contract'
-import type { Depth } from '@/lib/model-lab/params'
 import { RUN, labHref } from '@/lib/model-lab/ia'
 import { basisLabel, reasonText, reasonWord } from '@/lib/model-lab/results'
 import { formatDayRange, formatFullDay } from '@/lib/format-date'
@@ -24,17 +22,17 @@ const percent = (x: number) => `${signed(x)}%`
 /** The latest run's guards, read from its results: null with the reason when they are not served. */
 export type LatestGuards = Readonly<{ guards: readonly GuardCheck[] | null; reason?: string }>
 
-type Props = Readonly<{ thesisId: string; evidence: ThesisEvidence; depth: Depth; admin: boolean; latest: TestSummary | null; guards?: LatestGuards | null }>
+type Props = Readonly<{ thesisId: string; evidence: ThesisEvidence; latest: TestSummary | null; guards?: LatestGuards | null }>
 
 /**
  * The thesis's latest finished run, as the platform reads it (finance-backend PR
  * #129): the owner's latest completed test, named by its id so the run opens. A set
  * is never reduced to one variant here; its numbers stay on the run page. Its guards
  * show as a strip of marks that open their rows on the run page; claim and stress
- * checks are not built, so none is drawn and none is counted. The detail switch sits in this
- * block's header, beside what it changes (FV-29); a set reads no depth, so it has none.
+ * checks are not built, so none is drawn and none is counted. One reading for every reader
+ * (FV-38): every figure the run serves is drawn, with no detail switch.
  */
-export default function LatestRun({ thesisId, evidence: e, depth, admin, latest, guards = null }: Props) {
+export default function LatestRun({ thesisId, evidence: e, latest, guards = null }: Props) {
   const status = e.status === 'available' && !e.performance && e.unavailable.performance === 'test_is_a_set' ? 'test_is_a_set' : e.status
   const runHref = e.testId ? labHref.run(e.testId) : null
 
@@ -82,16 +80,9 @@ export default function LatestRun({ thesisId, evidence: e, depth, admin, latest,
 
   const perf = e.performance
   return (
-    <Block
-      aside={
-        <>
-          {perf ? <DepthSwitch depth={depth} lab={admin} /> : null}
-          {open}
-        </>
-      }
-    >
+    <Block aside={open}>
       <div className="space-y-5 md:space-y-6">
-        {perf ? <RunOutcome perf={perf} depth={depth} days={false} /> : <MissingValue variant="label" reason={reasonWord(e.unavailable.performance)} detail={reasonText(e.unavailable.performance)} subject="Results" />}
+        {perf ? <RunOutcome perf={perf} days={false} /> : <MissingValue variant="label" reason={reasonWord(e.unavailable.performance)} detail={reasonText(e.unavailable.performance)} subject="Results" />}
         {/* Phone: which stocks drove it and the data facts open from one line (FV-35 length); the checks stay in view. md and up show all. */}
         <PhoneGroup label="Stocks and data" summary={dataSummary(e)} data="stocks-data">
           {/* md:-mt-1 keeps the desktop's 20 px under the chart, as when the line sat inside the outcome. */}
@@ -141,7 +132,7 @@ function Stat({ label, value, reason, lead = false }: { label: React.ReactNode; 
  * of a single run, so both show the same figures. A figure the source does not serve
  * is left out (`omit`); one it serves as null is the dashed mark with its reason.
  */
-export function RunOutcome({ perf, depth, omit = [], days = true }: { perf: EvidencePerformance; depth: Depth; omit?: readonly (keyof EvidencePerformance['stats'])[]; /** false: the caller draws `BenchmarkDays` itself (the thesis folds it on a phone). */ days?: boolean }) {
+export function RunOutcome({ perf, omit = [], days = true }: { perf: EvidencePerformance; omit?: readonly (keyof EvidencePerformance['stats'])[]; /** false: the caller draws `BenchmarkDays` itself (the thesis folds it on a phone). */ days?: boolean }) {
   const { stats, series, unavailable } = perf
   const dates = series.dates ?? []
   const range = dates.length ? formatDayRange(dates[0], dates[dates.length - 1]) : null
@@ -164,13 +155,9 @@ export function RunOutcome({ perf, depth, omit = [], days = true }: { perf: Evid
         <Stat label={<Term term="Points ahead">Points ahead</Term>} value={stats.excessPoints === null ? null : signed(stats.excessPoints)} reason={unavailable.excessPoints} />
         {omit.includes('worstFall') ? null : <Stat label={<Term term="Worst fall">Worst fall</Term>} value={fmt(stats.worstFall)} reason={unavailable.worstFall} />}
         {omit.includes('hitRate') ? null : <Stat label={<Term term="Gaining days">Gaining days</Term>} value={stats.hitRate === null ? null : `${Math.round(stats.hitRate * 100)}%`} reason={unavailable.hitRate} />}
-        {depth !== 'guided' ? (
-          <>
-            <Stat label={<Term term="Sharpe">Sharpe</Term>} value={stats.sharpe === null ? null : stats.sharpe.toFixed(2)} reason={unavailable.sharpe} />
-            {stats.grossReturn !== undefined ? <Stat label="Before costs" value={fmt(stats.grossReturn)} reason={unavailable.grossReturn} /> : null}
-            {stats.costDragPoints !== undefined ? <Stat label="Cost drag" value={stats.costDragPoints === null ? null : `${signed(-Math.abs(stats.costDragPoints))} pts`} reason={unavailable.costDragPoints} /> : null}
-          </>
-        ) : null}
+        <Stat label={<Term term="Sharpe">Sharpe</Term>} value={stats.sharpe === null ? null : stats.sharpe.toFixed(2)} reason={unavailable.sharpe} />
+        {stats.grossReturn !== undefined ? <Stat label="Before costs" value={fmt(stats.grossReturn)} reason={unavailable.grossReturn} /> : null}
+        {stats.costDragPoints !== undefined ? <Stat label="Cost drag" value={stats.costDragPoints === null ? null : `${signed(-Math.abs(stats.costDragPoints))} pts`} reason={unavailable.costDragPoints} /> : null}
       </dl>
       {items.length && dates.length ? (
         <EquityChart dates={dates} label={`Growth of the thesis after costs and of ${benchmark}${range ? `, ${range}` : ''}`} items={items} />

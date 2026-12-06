@@ -1,6 +1,8 @@
 'use client'
 
-import { createContext, useContext, useId, useState } from 'react'
+import { createContext, useContext, useEffect, useId, useRef, useState } from 'react'
+import { ChevronDown } from 'lucide-react'
+import { FOLD_OPEN_EVENT } from './results/Fold'
 import { cn } from '@/lib/utils'
 
 /*
@@ -13,10 +15,77 @@ import { cn } from '@/lib/utils'
 
 const LINE = 'flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-md border border-[var(--line)] px-4 text-sm text-content-primary hover:border-[var(--line-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] md:hidden'
 
-/** A block that opens from one line on a phone: its label, and a short summary that stays visible while it is closed. */
-export function PhoneLine({ label, summary, children, className, data }: { label: string; summary?: React.ReactNode; children: React.ReactNode; className?: string; data?: string }) {
+/**
+ * A block that opens from one line on a phone: its label, and a short summary that stays visible while it is closed.
+ *
+ * `keep` (FV-41, the Checks lines): a two-line header, the title then the summary under it, that
+ * keeps the summary while open (no "Hide"), with a chevron. The summary is drawn for the eye and
+ * said in `keep.words` for assistive technology, so the button's name is the title and the words.
+ * The line also opens when an address points inside it (a tally stat, a link to a check, a fold
+ * event from `HashTarget`), then brings that row into view and gives its link focus. `heading`
+ * wraps the button in a heading (the APG accordion pattern).
+ */
+export function PhoneLine({ label, summary, children, className, data, keep, bodyClassName }: {
+  label: string
+  summary?: React.ReactNode
+  children: React.ReactNode
+  className?: string
+  data?: string
+  keep?: Readonly<{ words: string; analytics?: string; heading?: 'h2' | 'h3' }>
+  bodyClassName?: string
+}) {
   const [open, setOpen] = useState(false)
   const id = useId()
+  const root = useRef<HTMLDivElement>(null)
+  const keeping = !!keep
+  useEffect(() => {
+    if (!keeping) return
+    const el = root.current
+    if (!el) return
+    const arrive = () => {
+      const hash = decodeURIComponent(window.location.hash.slice(1))
+      const target = hash ? el.querySelector<HTMLElement>(`#${CSS.escape(hash)}`) : null
+      if (!target) return
+      setOpen(true)
+      // Once the line has opened, the row is placed below the sticky header (its scroll-margin) and its link takes focus.
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        const margin = parseFloat(getComputedStyle(target).scrollMarginTop) || 0
+        window.scrollTo({ top: Math.max(0, window.scrollY + target.getBoundingClientRect().top - margin), behavior: 'instant' })
+        const link = target.matches('a, button') ? target : target.querySelector<HTMLElement>('a, button')
+        link?.focus({ preventScroll: true })
+      }))
+    }
+    const show = () => setOpen(true)
+    arrive()
+    el.addEventListener(FOLD_OPEN_EVENT, show)
+    window.addEventListener('hashchange', arrive)
+    return () => {
+      el.removeEventListener(FOLD_OPEN_EVENT, show)
+      window.removeEventListener('hashchange', arrive)
+    }
+  }, [keeping])
+  if (keep) {
+    const Heading = keep.heading ?? 'h3'
+    return (
+      <div ref={root} className={className} data-phone-line={data ?? ''} data-fold="md" data-fold-open={open ? 'true' : 'false'}>
+        <Heading className="m-0 md:hidden">
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={id}
+            onClick={() => setOpen((o) => !o)}
+            data-analytics={keep.analytics}
+            className="grid min-h-11 w-full cursor-pointer grid-cols-[minmax(0,1fr)_1rem] items-center gap-x-2.5 gap-y-0.5 px-3.5 py-2 text-left text-content-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+          >
+            <span className="text-sm font-medium">{label}<span className="sr-only">{`${label.endsWith('?') ? '' : '.'} ${keep.words}`}</span></span>
+            <ChevronDown aria-hidden="true" className={cn('row-span-2 h-4 w-4 text-content-muted', open && 'rotate-180')} />
+            <span aria-hidden="true" className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-0.5 text-[12.5px] leading-snug text-content-secondary" data-line-summary="">{summary}</span>
+          </button>
+        </Heading>
+        <div id={id} className={cn(!open && 'max-md:hidden', bodyClassName)}>{children}</div>
+      </div>
+    )
+  }
   return (
     <div className={className} data-phone-line={data ?? ''}>
       <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)} className={LINE}>

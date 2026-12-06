@@ -141,13 +141,13 @@ export type SignalDataFact = Readonly<{
 }>
 
 /**
- * The facts block 7 shows for a signal test at every depth (decision 6, condition 1 of
- * ENG-339): the lag used, the percentile taken from past values only, and the separate
- * windows per horizon. Depth only adds detail. A missing value carries its reason.
+ * The facts block 7 shows for a signal test (decision 6, condition 1 of ENG-339): the lag
+ * used, the percentile taken from past values only, and the separate windows per horizon,
+ * with their notes and samples, in one reading for every reader (FV-38). A missing value
+ * carries its reason.
  * `why` names the reason a part (`method`, `horizons`) is missing.
  */
-export function signalDataFacts(block: SignalTest | null, why: (part: 'method' | 'horizons') => string, depth: 'guided' | 'advanced' | 'lab'): SignalDataFact[] {
-  const deeper = depth !== 'guided'
+export function signalDataFacts(block: SignalTest | null, why: (part: 'method' | 'horizons') => string): SignalDataFact[] {
   const method = block?.method ?? null
   const methodWhy = (key: string) => (method ? block?.unavailable[camelKey(`method.${key}`)] ?? 'not_recorded' : why('method'))
   const lag = method?.lagDays
@@ -166,7 +166,7 @@ export function signalDataFacts(block: SignalTest | null, why: (part: 'method' |
       key: 'percentile', label: 'Percentile',
       value: bucketing === 'trailing_percentile_per_ticker' ? 'From past values only' : typeof bucketing === 'string' ? asWritten(bucketing) : null,
       reason: typeof bucketing === 'string' ? null : methodWhy('bucketing'),
-      note: deeper && bucketing === 'trailing_percentile_per_ticker'
+      note: bucketing === 'trailing_percentile_per_ticker'
         ? `each stock’s own, up to that day${typeof buckets === 'number' ? `, in ${buckets} steps` : ''}`
         : null,
       horizons: null,
@@ -175,8 +175,8 @@ export function signalDataFacts(block: SignalTest | null, why: (part: 'method' |
       key: 'windows', label: 'Separate windows',
       value: horizons?.length ? horizons.map((h) => `${horizonWords(h.horizonDays)} ${h.independentWindows.toLocaleString('en-US')}`).join(' · ') : null,
       reason: horizons?.length ? null : why('horizons'),
-      note: deeper && typeof windowsRule === 'string' ? (METHOD_WORDS.independentWindows.values[windowsRule] ?? asWritten(windowsRule)) : null,
-      horizons: depth === 'lab' && horizons?.length ? horizons.map((h) => ({ horizonDays: h.horizonDays, windows: h.independentWindows, observations: h.observations })) : null,
+      note: typeof windowsRule === 'string' ? (METHOD_WORDS.independentWindows.values[windowsRule] ?? asWritten(windowsRule)) : null,
+      horizons: horizons?.length ? horizons.map((h) => ({ horizonDays: h.horizonDays, windows: h.independentWindows, observations: h.observations })) : null,
     },
   ]
 }

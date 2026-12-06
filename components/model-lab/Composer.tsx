@@ -14,6 +14,8 @@ import { AllowanceBar, DuplicatesPanel, FindingList, FindingMark, FindingStatus,
 import RunPreview from '@/components/model-lab/composer/RunPreview'
 import ModelSettings from '@/components/model-lab/composer/ModelSettings'
 import ChecksSection, { type LevelQuotes } from '@/components/model-lab/composer/ChecksSection'
+import { pricesOnFile } from '@/lib/model-lab/price-spans'
+import { useShareResolvedDataset } from '@/components/model-lab/composer/ResolvedDataset'
 import { BeatsByRow, CatalogueBars, ClassesRow, ConfidenceChart, HitMeans, IdeaChips, BenchCardBody, JobDecides, ModelCardBody, PastHitRate, PricesOnFile, ReportShows, RoundTrip, RunContext, SelectedFeatures, StartFromSet, StoredWithRun, TestingChart, type ConfidenceExample } from '@/components/model-lab/composer/BoardParts'
 import { BENCH_SUB, LUCK_BLOCK, LUCK_ROWS, MODEL_SHORT, POSITION_SETTINGS, RULE_SETTINGS, hitRule, selectedFeatures } from '@/lib/model-lab/composer-board'
 import { screenHues } from '@/lib/model-lab/frame'
@@ -163,9 +165,13 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   // under the run's own catalogue version, until the reader changes a model setting here.
   const [hyperChanged, setHyperChanged] = useState(false)
   const hyperAsRun = again !== null && !hyperChanged
-  // A run's model settings that cannot be sent now (the platform does not take them, or the
-  // catalogue is unreadable): the run is not offered, rather than sent without them (B2).
-  const hyperHeld = again?.hyper !== undefined && again?.hyper !== null && !offered
+  // A run's model settings that cannot be sent now: the platform says it does not take them
+  // (the settings route's `enabled`, else the capabilities' `settings_catalogue.enabled`; one switch,
+  // finance-backend `MODEL_SETTINGS_ENABLED`, True on main). The run is not offered, rather than sent
+  // without them (B2). While the platform takes them, the run's own settings go back as run, even
+  // when the catalogue could not be read here.
+  const settingsOff = settings ? !settings.enabled : !capabilities.settingsCatalogue.enabled
+  const hyperHeld = again?.hyper !== undefined && again?.hyper !== null && settingsOff
 
   const [quote, setQuote] = useState<Quote | null>(null)
   const [quoteState, setQuoteState] = useState<QuoteState>('idle')
@@ -202,6 +208,9 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   const reuse = initial.reuse
   const free = plan === 'free'
   const noStocks = assets.length === 0
+  // finance-backend #207: the latest rule resolution's research dataset and price spans; none for a hand-picked list.
+  const resolved = universeState.phase === 'answered' && universeState.resolution.outcome === 'resolved' ? universeState.resolution : null
+  useShareResolvedDataset(resolved?.dataset ?? null)
   const quoteNeeded = !free && !noStocks && !hyperHeld
 
   const draft: Draft = useMemo(
@@ -636,7 +645,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                     </div>
                     {/* Composer2: prices on file and what is stored with the run, side by side. */}
                     <div className="grid gap-6 md:col-span-2 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-                      <PricesOnFile />
+                      <PricesOnFile view={pricesOnFile(resolved?.priceSpans ?? null, assets, resolved?.dataset?.cutoff ?? null, Number(draft.values.history?.[0] ?? capabilities.limits.historyYears.min))} />
                       <StoredWithRun
                         rule={kind === 'sector' || kind === 'country' ? `${UNIVERSE_WORDS[kind]} · ${ruleRef.trim() || 'none chosen'}` : UNIVERSE_WORDS[kind]}
                         tickers={assets}
@@ -688,6 +697,10 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
               ) : (
                 <>
                   {hyperHeld ? <HeldSettings againOf={initial.againOf ?? null} /> : null}
+                  {/* The platform takes settings but their catalogue was not read here: the run's own go back as run, said once. */}
+                  {!hyperHeld && !offered && hyperAsRun && again?.hyper ? (
+                    <p className="text-body-sm text-content-muted" data-model-as-run="unread">As this run: its own model settings are sent back unchanged. Their list could not be read here, so they can&rsquo;t be changed now.</p>
+                  ) : null}
                   {/* Composer5: the model cards, the model's own settings open, how it is tested, the six testing fields, then every other setting. */}
                   <SettingsList settings={modelSettings.cards} ctx={ctx} wide={WIDE_SETTINGS} elements={MODEL_ELEMENTS} split="open" />
                   <PhoneFold count={(offered && settings && hyper ? 1 : 0) + 2}>
@@ -1090,8 +1103,8 @@ const HELD_TITLE = "This run's model settings can't be sent now"
 
 /**
  * BE-41 + B4.8: Test again reuses every setting. A run that carried its own model settings
- * (`hyper`) while the platform does not take them now (or their catalogue cannot be read) is
- * not offered: running it would train a different model. Said on Model, Review and This run.
+ * (`hyper`) while the platform says it does not take them now (`enabled: false`) is not
+ * offered: running it would train a different model. Said on Model, Review and This run.
  */
 function HeldSettings({ againOf }: { againOf: string | null }) {
   return (

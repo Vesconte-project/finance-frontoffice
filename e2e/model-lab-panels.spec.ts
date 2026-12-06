@@ -12,11 +12,8 @@ import { expect, test, type Page } from '@playwright/test'
 const BASE = process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100'
 
 /** Puts the Model Lab into a fixture state, encoded as the States switcher writes it. */
-async function scenario(page: Page, state: string, depth = 'guided') {
-  await page.context().addCookies([
-    { name: 'model_lab_preview', value: encodeURIComponent(state), url: BASE },
-    { name: 'model_lab_depth', value: depth, url: BASE },
-  ])
+async function scenario(page: Page, state: string) {
+  await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(state), url: BASE }])
 }
 
 async function openCore(page: Page) {
@@ -309,17 +306,19 @@ test.describe('a panel', () => {
     await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible()
   })
 
-  test('admins at Full see how a panel is calculated, with the Detail switch beside it', async ({ page }) => {
-    await scenario(page, 'role=admin', 'lab')
+  test('admins see how a panel is calculated with no Detail switch: the pipeline is always drawn (FV-38)', async ({ page }) => {
+    await scenario(page, 'role=admin')
     await openCore(page)
     const lineage = block(page, 'How it was calculated')
-    await expect(lineage.getByRole('radiogroup', { name: 'Detail' })).toBeVisible()
+    await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
+    await expect(lineage.getByText('Details show at Full.')).toHaveCount(0)
     await expect(lineage.getByRole('heading', { name: 'A panel', level: 3 })).toBeVisible()
     await expect(lineage.getByRole('heading', { name: /^Stage \d+: / })).toHaveCount(7)
   })
 
-  test('customers see no calculation block', async ({ page }) => {
+  test('customers see no calculation block: the pipeline is served on an admin route only', async ({ page }) => {
     await openCore(page)
+    await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'How it was calculated' })).toHaveCount(0)
   })
 
