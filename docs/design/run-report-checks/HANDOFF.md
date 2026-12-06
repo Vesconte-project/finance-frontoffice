@@ -99,12 +99,22 @@ Status:
 
 ### B. Backend bundle gate (REQ-059, comment on ENG-352)
 
-- **Problem.** `/v1/artifacts/{id}/download` and `/content` serve the execution bundle zip, which
-  includes `ml-placebo.ndjson`, to any plan.
-- **Fix.** The bundle must follow `MINIMUM_PLAN`. Unknown members fail closed. Test every plan
-  against every member. Replace the docs sentence from 3e9d045.
-- A builder was running in local worktree `wt/bundle-gate` (from 3e9d045). That worktree is
-  container-local. If it is gone, rebuild from this description.
+- **Built.** Commit 56ba351 is merged with main as a6c9bc4 and pushed to backend
+  `claude/youthful-tesla-kitdgc`.
+- **What it does.**
+  - Below Pro, `/content` serves a rebuilt zip without `ml-placebo.ndjson`. Its manifest lists
+    the dropped member under `withheld` and records `source_sha256`.
+  - `/download` returns `mode: authenticated`, so no signed URL is issued, and the listing sets
+    `requires_revalidation`.
+  - A member with no mapping is served only to Internal.
+  - The mapping lives in `app/model_lab_plan_gate.py` (`BUNDLE_MEMBER_BLOCKS`).
+- **Founder can overrule.** `predictions.ndjson` stays downloadable on every plan, because it is
+  the run's own core dataset.
+- **Next.** An independent review was running. If it is lost, rerun it with an Opus medium
+  reviewer on `git diff a6f7107 a6c9bc4`. Then open the PR, merge on green CI, verify the release,
+  and comment on ENG-352.
+- **Optional frontoffice follow-up.** For a filtered bundle, the SHA-256 shown in
+  `NativeComparison` belongs to the stored bundle, not to the downloaded file.
 
 ### C. Frontoffice WAVE1B: Checks from the boards
 
