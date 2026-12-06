@@ -163,7 +163,10 @@ jobs:
           fi
           # The runner's Azure apt mirror stalled font downloads in two runs.
           # Use the official Ubuntu archive; keep apt signature checks intact.
+          # On 6 December 2026 the official archive refused connections in three
+          # shards, so the Azure list is kept to fall back on (below).
           if [[ -f /etc/apt/apt-mirrors.txt ]]; then
+            sudo cp /etc/apt/apt-mirrors.txt "$RUNNER_TEMP/apt-mirrors.azure.txt"
             sudo sed -i \
               's|https\?://azure\.archive\.ubuntu\.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
               /etc/apt/apt-mirrors.txt
@@ -177,7 +180,15 @@ jobs:
               echo "Set aside $source"
             fi
           done
-          npx playwright install --with-deps chromium
+          # One archive down should not fail browser QA before any test runs: if the
+          # install fails, put the runner's own mirror list back and try once more.
+          if ! npx playwright install --with-deps chromium; then
+            if [[ -f "$RUNNER_TEMP/apt-mirrors.azure.txt" ]]; then
+              echo "Install failed on the official archive; retrying on the runner's mirror list"
+              sudo cp "$RUNNER_TEMP/apt-mirrors.azure.txt" /etc/apt/apt-mirrors.txt
+            fi
+            npx playwright install --with-deps chromium
+          fi
           mkdir -p "$DEBS"
           if compgen -G "/var/cache/apt/archives/*.deb" >/dev/null; then
             cp /var/cache/apt/archives/*.deb "$DEBS"/
