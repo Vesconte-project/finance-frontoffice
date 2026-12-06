@@ -10,7 +10,7 @@ import { specId } from '../lib/model-lab/fixtures/theses'
 import { heavyThesisId } from '../lib/model-lab/fixtures/run-index'
 import { parseRunsQuery, runsQueryString, type RunsQuery } from '../lib/model-lab/read-models'
 import { parseTestResults } from '../lib/model-lab/results'
-import { servedFall, variantScatter } from '../lib/model-lab/results-view'
+import { fallText, niceTicks, servedFall, tickDigits, variantScatter } from '../lib/model-lab/results-view'
 import { isIsoDay, readRunSearch, runSearchChip, runSearchFilter } from '../lib/model-lab/run-search'
 import { EMPTY_VIEW, nextView, parseRunsView, runsQueryOf, withPickerParams } from '../lib/model-lab/runs-view'
 import { parseThesisContext, unreadContext } from '../lib/model-lab/theses'
@@ -229,6 +229,26 @@ test('Every variant places each served pair and lists the rest with their reason
   assert.equal(variantScatter(readResults([variant('v001', {})])).notServed, true)
 })
 
+test('the worst fall axis never goes above 0, and its labels never repeat', () => {
+  const fallAxis = (falls: number[]) => {
+    const s = variantScatter(readResults(falls.map((f, i) => variant(`v${String(i + 1).padStart(3, '0')}`, { worst_fall: f }))))
+    return { ticks: s.fallTicks, labels: s.fallTicks.map((t) => (t < 0 ? fallText(t, s.fallDigits) : '0%')), dots: s.dots }
+  }
+  for (const falls of [[-0.8], [0, 0], [0], [-12.5], [-2.4, -1.1], [-1.4, -1.2, -1.3], [-22.4, -18.8], [-0.05, -0.02]]) {
+    const { ticks, labels, dots } = fallAxis(falls)
+    assert.ok(ticks.every((t) => t <= 0), `${falls}: ${ticks}`)
+    assert.equal(new Set(labels).size, labels.length, `${falls}: ${labels}`)
+    assert.ok(ticks.length >= 2, `${falls}`)
+    assert.ok(dots.every((d) => d.x >= 0 && d.x <= 1), `${falls}`)
+  }
+  assert.deepEqual(fallAxis([0, 0]).labels, ['−1.0%', '−0.5%', '0%'])
+  assert.deepEqual(fallAxis([-2.4, -1.1]).labels, ['−2.5%', '−2.0%', '−1.5%', '−1.0%'])
+  assert.deepEqual(fallAxis([-22.4, -18.8]).labels, ['−23%', '−22%', '−21%', '−20%', '−19%', '−18%'])
+  assert.deepEqual(niceTicks([3, 7]), [3, 4, 5, 6, 7])
+  assert.equal(tickDigits([-1, -0.5, 0]), 1)
+  assert.equal(tickDigits([-20, -10, 0]), 0)
+})
+
 test('the fixture world serves a worst fall on every variant, the same figure as its index row', async () => {
   const src = new FixtureSource(DEFAULT_FIXTURE_STATE)
   const page = await src.listRuns({ job: 'beat', limit: 100 })
@@ -272,26 +292,26 @@ test('GET /theses/{id}: the Pro context fills both lines of the Review cell from
     lastRunNumbers: { returnAfterCosts: 35.7, benchmarkReturn: 24, worstFall: -18.8, excessPoints: 11.7, excessPointsInterval90: null, unavailable: { excessPointsInterval90: 'not_in_durable_record' } },
     unavailable: {},
   })
-  const view = runContextView(page.context!, 'SPY')
+  const view = runContextView(page.context!)
   assert.deepEqual(view.tried, { kind: 'value', value: 4 })
   assert.deepEqual(view.nextRun, { kind: 'value', value: 3 })
   assert.equal(view.lastRun.kind, 'value')
-  assert.deepEqual(view.lastResult, { kind: 'value', value: '+35.7% vs SPY +24.0%' })
+  assert.deepEqual(view.lastResult, { kind: 'value', value: '+35.7% vs benchmark +24.0%' })
 })
 
 test('on Free the variants tried are locked by plan, and the runs still show', async () => {
   const free = { ...PRO_CONTEXT, variants_tried: null, unavailable: { variants_tried: 'pro_plan_required' } }
   const { src } = source(() => detail(free))
-  const view = runContextView((await src.getThesis(THESIS)).context!, 'SPY')
+  const view = runContextView((await src.getThesis(THESIS)).context!)
   assert.deepEqual(view.tried, { kind: 'missing', word: 'Locked · plan', detail: 'Shown on the Pro plan and above.' })
   assert.deepEqual(view.nextRun, { kind: 'value', value: 3 })
   const unknown = { ...PRO_CONTEXT, variants_tried: null, unavailable: { variants_tried: 'historical_outcome_not_recorded' } }
-  assert.deepEqual(runContextView(parseThesisContext(unknown, tests), 'SPY').tried, { kind: 'missing', word: 'Not recorded', detail: 'An older run has no recorded outcome.' })
+  assert.deepEqual(runContextView(parseThesisContext(unknown, tests)).tried, { kind: 'missing', word: 'Not recorded', detail: 'An older run has no recorded outcome.' })
 })
 
 test('a thesis with no run: zeros are real counts, run 1, and no last run', () => {
   const empty = { variants_tried: { completed: 0, failed: 0, distinct_served_results: 0, unserved_completed_slots: 0, counted_trials: 0 }, runs: 0, next_run_number: 1, last_run: null, unavailable: { last_run: 'no_runs' } }
-  const view = runContextView(parseThesisContext(empty, []), 'SPY')
+  const view = runContextView(parseThesisContext(empty, []))
   assert.deepEqual(view.tried, { kind: 'value', value: 0 })
   assert.deepEqual(view.nextRun, { kind: 'value', value: 1 })
   assert.deepEqual(view.lastRun, { kind: 'none' })
@@ -299,29 +319,47 @@ test('a thesis with no run: zeros are real counts, run 1, and no last run', () =
 
 test('the last run of a set reads its served reason; an older backend without numbers is Being built', () => {
   const set = parseThesisContext(PRO_CONTEXT, [testRow(TEST, '2026-12-04T10:00:00+00:00', SET_NUMBERS)])
-  assert.deepEqual(runContextView(set, 'SPY').lastResult, { kind: 'missing', word: 'Per variant', detail: 'A set has one result per variant. Open it to read them.' })
+  assert.deepEqual(runContextView(set).lastResult, { kind: 'missing', word: 'Per variant', detail: 'A set has one result per variant. Open it to read them.' })
   const bare = parseThesisContext(PRO_CONTEXT, [testRow(TEST, '2026-12-04T10:00:00+00:00', undefined)])
-  assert.deepEqual(runContextView(bare, 'SPY').lastResult, { kind: 'being-built' })
+  assert.deepEqual(runContextView(bare).lastResult, { kind: 'being-built' })
 })
 
-test('a context that breaks the contract is unreadable in place, and the thesis still opens', async () => {
-  const broken = [
-    { ...PRO_CONTEXT, variants_tried: { ...PRO_CONTEXT.variants_tried, counted_trials: 9 } },
-    { ...PRO_CONTEXT, variants_tried: null },
-    { ...PRO_CONTEXT, runs: -1 },
-    { ...PRO_CONTEXT, next_run_number: 2 },
-    { ...PRO_CONTEXT, last_run: { test_id: 'someone-else', at: '2026-12-04T10:00:00+00:00' } },
-    { ...PRO_CONTEXT, last_run: { test_id: TEST, at: 'yesterday' } },
-    { ...PRO_CONTEXT, last_run: null, unavailable: { last_run: 'no_runs' } },
-    { ...PRO_CONTEXT, unavailable: { runs: 4 } },
-    'context',
+test('a part that breaks the contract is unreadable alone; the other parts and the thesis stay', async () => {
+  const UNREADABLE = 'detail_part_unreadable'
+  // [the served context, its `tests[]`, the parts that cannot be read]
+  const cases: [unknown, unknown[], string[]][] = [
+    [{ ...PRO_CONTEXT, variants_tried: { ...PRO_CONTEXT.variants_tried, counted_trials: 9 } }, tests, ['variantsTried']],
+    [{ ...PRO_CONTEXT, variants_tried: null }, tests, ['variantsTried']],
+    [{ ...PRO_CONTEXT, runs: -1 }, tests, ['runs']],
+    // Which of the two is wrong is not known: both, and only both.
+    [{ ...PRO_CONTEXT, next_run_number: 2 }, tests, ['runs', 'nextRunNumber']],
+    // An unreadable last run leaves its result unreadable too: which run it was is not known.
+    [{ ...PRO_CONTEXT, last_run: { test_id: TEST, at: 'yesterday' } }, tests, ['lastRun', 'lastRunNumbers']],
+    [{ ...PRO_CONTEXT, last_run: null, unavailable: { last_run: 'no_runs' } }, tests, ['runs', 'lastRun', 'lastRunNumbers']],
+    // The last run is not in `tests[]`, or its numbers are malformed: only its result.
+    [{ ...PRO_CONTEXT, last_run: { test_id: 'someone-else', at: '2026-12-04T10:00:00+00:00' } }, tests, ['lastRunNumbers']],
+    [PRO_CONTEXT, [testRow(TEST, '2026-12-04T10:00:00+00:00', { ...NUMBERS, return_after_costs: 'lots' })], ['lastRunNumbers']],
   ]
-  for (const bad of broken) {
-    const { src } = source(() => detail(bad))
+  for (const [bad, rows, parts] of cases) {
+    const { src } = source(() => detail(bad, rows))
     const page = await src.getThesis(THESIS)
     assert.equal(page.summary.id, THESIS)
-    assert.equal(page.context!.unavailable.variantsTried, 'detail_part_unreadable', JSON.stringify(bad))
-    assert.deepEqual(runContextView(page.context!, 'SPY').nextRun, { kind: 'missing', word: 'Not known', detail: 'This part of the run cannot be read.' })
+    const c = page.context!
+    const unreadable = Object.entries(c.unavailable).filter(([, r]) => r === UNREADABLE).map(([k]) => k).sort()
+    assert.deepEqual(unreadable, [...parts].sort(), JSON.stringify(bad))
+    const view = runContextView(c)
+    // Every other part keeps its served value.
+    if (!parts.includes('variantsTried')) assert.deepEqual(view.tried, { kind: 'value', value: 4 })
+    if (!parts.includes('nextRunNumber')) assert.deepEqual(view.nextRun, { kind: 'value', value: 3 })
+    else assert.deepEqual(view.nextRun, { kind: 'missing', word: 'Not known', detail: 'This part of the run cannot be read.' })
+    if (!parts.includes('lastRun')) assert.equal(view.lastRun.kind, 'value')
+    if (parts.includes('lastRunNumbers')) assert.equal(view.lastResult.kind, 'missing')
+  }
+  // Not an object, or reasons that are not words: nothing can be read, and the thesis still opens.
+  for (const bad of ['context', { ...PRO_CONTEXT, unavailable: { runs: 4 } }]) {
+    const { src } = source(() => detail(bad))
+    const c = (await src.getThesis(THESIS)).context!
+    assert.deepEqual([c.unavailable.variantsTried, c.unavailable.nextRunNumber, c.unavailable.lastRunNumbers], [UNREADABLE, UNREADABLE, UNREADABLE])
   }
   // A broken thesis line still fails the read, as before.
   const { src } = source(() => ({ ...detail(PRO_CONTEXT), summary: { ...summary(), status: 'live' } }))
@@ -330,9 +368,9 @@ test('a context that breaks the contract is unreadable in place, and the thesis 
 
 test('an older backend sends no context: every part Being built; a failed thesis read is Not loaded', async () => {
   const { src } = source(() => detail(undefined))
-  const view = runContextView((await src.getThesis(THESIS)).context!, 'SPY')
+  const view = runContextView((await src.getThesis(THESIS)).context!)
   assert.deepEqual([view.tried.kind, view.nextRun.kind, view.lastResult.kind], ['being-built', 'being-built', 'being-built'])
-  assert.deepEqual(runContextView(unreadContext(), 'SPY').nextRun, { kind: 'missing', word: 'Not loaded', detail: 'The thesis did not load.' })
+  assert.deepEqual(runContextView(unreadContext()).nextRun, { kind: 'missing', word: 'Not loaded', detail: 'The thesis did not load.' })
 })
 
 test('the fixture thesis serves its context through the same reader, locked on Free', async () => {

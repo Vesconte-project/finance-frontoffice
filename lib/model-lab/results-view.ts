@@ -371,23 +371,38 @@ export function pointsCell(item: Pick<RunIndexItem, 'numbers'>): PointsCell {
 
 /* ---------- a set: every variant, points ahead against worst fall (RunSet "Every variant") ---------- */
 
-/** A tick range of `count` steps that holds every value; the step is 1, 2 or 5 times a power of ten. */
-export function niceTicks(values: readonly number[], count = 4): readonly number[] {
-  if (values.length === 0) return [0]
+/**
+ * A tick range of about `count` steps that holds every value; the step is 1, 2 or 5 times a power
+ * of ten. With a `ceiling` (0 for worst falls, which are never above it) no tick goes past it.
+ */
+export function niceTicks(values: readonly number[], count = 4, ceiling?: number): readonly number[] {
+  if (values.length === 0) return [ceiling ?? 0]
   let lo = Math.min(...values)
-  let hi = Math.max(...values)
+  let hi = ceiling === undefined ? Math.max(...values) : Math.min(Math.max(...values), ceiling)
   if (lo === hi) {
-    lo -= 1
-    hi += 1
+    // One value (or all equal): a unit around it, below the ceiling when it sits there.
+    if (ceiling !== undefined && hi >= ceiling) lo = hi - 1
+    else {
+      lo -= 1
+      hi = ceiling === undefined ? hi + 1 : Math.min(hi + 1, ceiling)
+    }
   }
   const raw = (hi - lo) / count
   const power = 10 ** Math.floor(Math.log10(raw))
   const step = [1, 2, 5, 10].map((m) => m * power).find((s) => s >= raw) ?? 10 * power
   const start = Math.floor(lo / step) * step
   const ticks: number[] = []
-  // Up to the first tick at or above the highest value, so every value sits inside the axis.
-  for (let t = start; ticks.length < 2 || ticks[ticks.length - 1] < hi - step * 1e-9; t += step) ticks.push(Number(t.toFixed(10)))
+  // Up to the first tick at or above the highest value, so every value sits inside the axis. The
+  // ceiling is a multiple of every step (0), so that tick never passes it.
+  for (let t = start; ticks.length < 2 || ticks[ticks.length - 1] < hi - step * 1e-9; t += step) ticks.push(Number(t.toFixed(10)) || 0)
   return ticks
+}
+
+/** The decimals a tick label needs so that no two ticks read the same (0 for a step of 1 or more). */
+export function tickDigits(ticks: readonly number[]): number {
+  if (ticks.length < 2) return 0
+  const step = Math.abs(ticks[1] - ticks[0])
+  return Math.max(0, -Math.floor(Math.log10(step) + 1e-9))
 }
 
 export type ScatterDot = Readonly<{ variant: Variant; points: number; fall: number; x: number; y: number }>
@@ -396,8 +411,10 @@ export type VariantScatter = Readonly<{
   dots: readonly ScatterDot[]
   /** Variants with no point to place, each with the served reason of the part it lacks. */
   missing: readonly ScatterMissing[]
-  /** Worst fall ticks in PERCENT, deepest first (left); points ticks low to high. */
+  /** Worst fall ticks in PERCENT, deepest first (left), never above 0; points ticks low to high. */
   fallTicks: readonly number[]
+  /** Decimals for the worst fall tick labels, from the step. */
+  fallDigits: number
   pointsTicks: readonly number[]
   /** Every variant's worst fall is absent (an older backend): the chart is Being built. */
   notServed: boolean
@@ -419,10 +436,10 @@ export function variantScatter(results: Pick<TestResults, 'variants'>): VariantS
     else if (fall.kind === 'being-built') missing.push({ variant: v, part: 'fall', word: reasonWord('not_built'), detail: reasonText('not_built') })
     else placed.push({ variant: v, points: v.excessPoints, fall: fall.value })
   }
-  const fallTicks = niceTicks(placed.map((d) => d.fall))
+  const fallTicks = niceTicks(placed.map((d) => d.fall), 4, 0)
   const pointsTicks = niceTicks([0, ...placed.map((d) => d.points)])
   const [f0, f1] = [fallTicks[0], fallTicks[fallTicks.length - 1]]
   const [p0, p1] = [pointsTicks[0], pointsTicks[pointsTicks.length - 1]]
   const dots = placed.map((d) => ({ ...d, x: (d.fall - f0) / (f1 - f0), y: (d.points - p0) / (p1 - p0) }))
-  return { dots, missing, fallTicks, pointsTicks, notServed }
+  return { dots, missing, fallTicks, fallDigits: tickDigits(fallTicks), pointsTicks, notServed }
 }
