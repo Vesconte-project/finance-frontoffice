@@ -2,17 +2,22 @@ import type { CheckFamilies, CheckFamily, FamilyCheck, Plan, SetResults, TestRes
 import { atLeast } from './capabilities'
 
 /*
- * finance-backend `app/model_lab_plan_gate.py` at main de9d824 (ENG-352, FV-37), as the fixtures
- * serve it: which plan is served which result block. The Pro plan sees the envelope, guards,
- * ranges, robustness checks and set results; only the luck parts stay on the internal plan.
- * Free sees none of them. A withheld part is null with `internal_plan_required`, the word main
- * serves while `PLAN_REASONS_ENABLED` is off.
+ * finance-backend `app/model_lab_plan_gate.py` at main 419741c (ENG-352, FV-37), as the fixtures
+ * serve it: which plan is served which result block and which action. The Pro plan sees the
+ * envelope, guards, ranges, robustness checks, set results and the compare difference; the luck
+ * parts, the sealed hold-out numbers, keeping a variant, opening a hold-out and the models stay
+ * on the internal plan. Free sees none of the gated blocks. A withheld part is null with
+ * `internal_plan_required`, the word main serves while `PLAN_REASONS_ENABLED` is off.
  */
 
-type Block = 'envelope' | 'checks' | 'intervals' | 'robustness' | 'set_results' | 'compare_difference' | 'luck'
+export type GatedBlock = 'envelope' | 'checks' | 'intervals' | 'robustness' | 'set_results' | 'compare_difference' | 'luck'
+  | 'hold_out_results' | 'keep' | 'hold_out_open' | 'models'
 
-/** finance-backend `MINIMUM_PLAN`, the read blocks only (actions stay where the fixtures had them). */
-export const MINIMUM_PLAN: Readonly<Record<Block, Plan>> = {
+/**
+ * finance-backend `MINIMUM_PLAN`, every key of it. The fixtures apply the read blocks, keep, the
+ * hold-out's opening and its sealed numbers; `models` is applied by the models routes' own unit.
+ */
+export const MINIMUM_PLAN: Readonly<Record<GatedBlock, Plan>> = {
   envelope: 'pro',
   checks: 'pro',
   intervals: 'pro',
@@ -20,12 +25,16 @@ export const MINIMUM_PLAN: Readonly<Record<Block, Plan>> = {
   set_results: 'pro',
   compare_difference: 'pro',
   luck: 'internal',
+  hold_out_results: 'internal',
+  keep: 'internal',
+  hold_out_open: 'internal',
+  models: 'internal',
 }
 
 /** finance-backend `reason()` while `PLAN_REASONS_ENABLED` is off. */
 export const PLAN_REASON = 'internal_plan_required'
 
-export const allows = (plan: Plan, block: Block): boolean => atLeast(plan, MINIMUM_PLAN[block])
+export const allows = (plan: Plan, block: GatedBlock): boolean => atLeast(plan, MINIMUM_PLAN[block])
 
 /** finance-backend `LUCK_CHECKS` and `is_luck_row`. */
 const LUCK_CHECKS: readonly string[] = ['sharpe_above_chance', 'deflated_sharpe', 'other_seeds_agree']

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { beforeEach } from 'node:test'
 import { camelizeKeys, snakeizeKeys } from '../lib/model-lab/case'
-import { ModelLabError, errorFromResultsStatus, errorFromStatus, statusFromError, type TestResults } from '../lib/model-lab/contract'
+import { ModelLabError, errorFromResultsStatus, errorFromStatus, statusFromError, type CheckFamilies, type StressBlock, type TestResults } from '../lib/model-lab/contract'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/model-lab/fixtures/source'
 import { resultsId } from '../lib/model-lab/fixtures/sets'
 import { specId } from '../lib/model-lab/fixtures/theses'
@@ -11,6 +11,10 @@ import { servedSignalBlock, signalTestId } from '../lib/model-lab/fixtures/signa
 import { asWritten, auditRan, periodDaysWhy, auditReasonWords, auditScales, decisionWords, lastSession, scaleKey, timingGroups, trackPlaces } from '../lib/model-lab/why-data'
 import { foldTable, importanceRanges } from '../lib/model-lab/fixtures/detail'
 import { guardThreshold, guardValue } from '../lib/model-lab/guards'
+import { bAhead, costBar, fallText, pointsCell, why, headlineBars, holdUpLines, luckLines, percentText, rangeHoldsZero, pointsBySetting, pointsText, settingGrid, stressBars, symmetricScale, tally, worstFall } from '../lib/model-lab/results-view'
+import { NOT_SERVED, parseRunIndex } from '../lib/model-lab/run-index'
+import { readRepoFile } from './copy-scan'
+import { parseComparison } from '../lib/model-lab/compare'
 
 /*
  * The shapes below follow finance-backend `GET /v1/model-lab/tests/{id}/results`
@@ -856,10 +860,15 @@ test('fixture checks and stress satisfy the same check as the platform; trials r
 test('a fixture keep is judged on the guards, recorded once, and becomes the standing', async () => {
   resetFixtureWorld()
   const id = (await new FixtureSource().getThesis(specId('cheap'))).tests[0].id
-  const refused = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, detail: 'v1' }).keepVariant(id, 'v001')
+  // Keeping stays on the internal plan (finance-backend `MINIMUM_PLAN.keep`): Free and Pro are refused with main's word.
+  for (const plan of ['free', 'pro'] as const) {
+    const gated = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, plan, detail: 'v2' }).keepVariant(id, 'v001')
+    assert.deepEqual(gated, { outcome: 'refused', reason: 'internal_plan_required', guards: [] })
+  }
+  const refused = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, plan: 'internal', detail: 'v1' }).keepVariant(id, 'v001')
   assert.equal(refused.outcome, 'refused')
   assert.ok(refused.outcome === 'refused' && refused.reason !== 'guard_does_not_hold' ? refused.guards.some((g) => g.id === 'traded_after_signal') : true)
-  const source = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, detail: 'v2' })
+  const source = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, plan: 'internal', detail: 'v2' })
   const guards = (await source.getTestResults(id)).variants[0].checks!.guards
   const kept = await source.keepVariant(id, 'v001')
   if (guards.every((g) => g.state === 'holds')) {
@@ -1235,15 +1244,22 @@ test('a claim is judged a second time on the sealed numbers, one point against t
 
 test('a fixture hold-out opens once, on the kept variant only, and a later run of the family is refused', async () => {
   resetFixtureWorld()
-  const kept = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, holdout: 'kept' })
+  const kept = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, plan: 'internal', holdout: 'kept' })
   const single = (await kept.getThesis(specId('winners'))).tests.find((t) => t.kind === 'single')!.id
   const before = await kept.getTestResults(single)
   assert.equal(before.holdOut.status, 'sealed')
   assert.equal(before.kept?.variantId, 'v001')
-  const other = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, holdout: 'other' }).openHoldOut(single, 'v001')
+  // Opening stays on the internal plan (`MINIMUM_PLAN.hold_out_open`): Pro is refused with main's word.
+  const pro = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, plan: 'pro', holdout: 'kept' })
+  assert.deepEqual(await pro.openHoldOut(single, 'v001'), { outcome: 'refused', reason: 'internal_plan_required', opened: null })
+  const other = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, plan: 'internal', holdout: 'other' }).openHoldOut(single, 'v001')
   assert.equal(other.outcome === 'refused' && other.reason, 'variant_not_kept')
   const opened = await kept.openHoldOut(single, 'v001')
   assert.ok(opened.outcome === 'opened' && opened.created && opened.holdOut.status === 'opened' && opened.holdOut.results?.metrics.sharpe !== undefined)
+  // The sealed numbers are the internal plan's (`MINIMUM_PLAN.hold_out_results`): Pro reads the opening without them.
+  const proView = (await pro.getTestResults(single)).holdOut
+  assert.equal(proView.status, 'opened')
+  assert.equal(proView.results, null)
   const again = await kept.openHoldOut(single, 'v001')
   assert.ok(again.outcome === 'opened' && !again.created)
   // The set of the same thesis shares its family: its kept variant is refused with the opening that stands.
@@ -1252,7 +1268,7 @@ test('a fixture hold-out opens once, on the kept variant only, and a later run o
   assert.equal((await kept.getTestResults(set)).holdOut.seenBefore, true)
   const refusedOpen = await kept.openHoldOut(set, setKept)
   assert.ok(refusedOpen.outcome === 'refused' && refusedOpen.reason === 'holdout_already_opened' && refusedOpen.opened?.testId === single)
-  const none = await new FixtureSource().openHoldOut(single, 'v001')
+  const none = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, plan: 'internal' }).openHoldOut(single, 'v001')
   assert.equal(none.outcome === 'refused' && none.reason, 'holdout_not_kept')
 })
 
@@ -1399,4 +1415,204 @@ test('fixtures: an honest set serves its set results, and its kept variant reads
   // The base variant is not capped.
   const base = parseVariantDetail(await source.getVariantDetail(id, 'v001'))
   assert.notEqual(base.checkFamilies?.claim.pickedAfterResults, true)
+})
+
+/*
+ * RESULTS (round-3 RunReport, RunReport-Checks, RunSet, Compare): every value the boards show,
+ * fed in finance-backend's own snake_case shape through the real readers, then the view
+ * functions, so a unit slip (a percent read as a fraction, points as percent) fails here.
+ */
+
+test('the Overview headline, worst fall and costs read the served percent, points and bps', () => {
+  const r = parse(payload({ variants: [variant({ net_return: 35.7, excess_points: 11.7 })] }))
+  const d = parseDetail(detailPayload({ stress: STRESS, check_families: FAMILIES }))
+  const v = r.variants[0]
+  const bars = headlineBars(v, d, null)
+  // variants[].net_return and stress benchmark_return are PERCENT: written as they come.
+  assert.deepEqual([percentText(bars.run!), percentText(bars.benchmark!)], ['+35.7%', '+6.4%'])
+  assert.equal(pointsText(v.excessPoints!), '+11.7 pts')
+  // Without stress, the run index row's benchmark_return (percent) stands in; nothing else.
+  assert.equal(headlineBars(v, parseDetail(detailPayload()), 24).benchmark, 24)
+  assert.equal(headlineBars(v, null, null).benchmark, null)
+  // The as-run max_drawdown is a percent fall.
+  assert.equal(fallText(worstFall(d)!), '−12.4%')
+  assert.equal(worstFall(parseDetail(detailPayload())), null)
+  // break_even: cost_bps, assumed_cost_bps and grid_max_cost_bps, in bps of turnover.
+  assert.deepEqual(costBar(d.stress), { breakEven: 24.5, charged: 7, max: 50 })
+  assert.equal(costBar(parseDetail(detailPayload({ stress: { ...STRESS, break_even: { cost_bps: null, assumed_cost_bps: 7, grid_max_cost_bps: 50, reason: 'beyond_grid' } } })).stress), null)
+})
+
+test('the Checks tab rows, stress bars and luck rows read the served families', () => {
+  const d = parseDetail(detailPayload({ stress: STRESS, check_families: FAMILIES }))
+  const lines = holdUpLines(d.checkFamilies, d.stress)
+  // Luck rows (sharpe above chance, hurdle best_of_n_by_chance) leave "Does it hold up?".
+  assert.deepEqual(lines.map((l) => [l.id, l.glyph, l.value]), [['excess_after_costs', 'unclear', '+2.7 pts'], ['costs_x2', 'holds', '+1.4 pts']])
+  assert.deepEqual(tally(lines), { holds: 1, total: 2 })
+  const bars = stressBars(d.stress)!
+  assert.deepEqual(bars.map((b) => [b.name, b.points]), [['As run', 2.7], ['Costs ×2', 1.4], ['One day late', -0.6], ['First third', 1.2], ['Second third', -0.4], ['Last third', 1.2]])
+  assert.equal(pointsText(-0.6), '−0.6 pts')
+  assert.equal(symmetricScale(bars.map((b) => b.points)), 4)
+  const set = parse(payload({ set_results: SET_RESULTS }))
+  const luck = luckLines(d.checkFamilies, set, d.stress)
+  // overfit_probability is a share (0.38): written as 38%, with no verdict drawn for it.
+  // other_seeds_agree is not evaluated with a served reason (too_few_seeds): its words, not "Not run".
+  assert.deepEqual(luck.map((l) => [l.id, l.glyph, l.value ?? l.missing]), [
+    ['sharpe_above_chance', 'unclear', '0.90 vs 0.82'], ['deflated_sharpe', 'not_run', 'Not run'], ['fluke', 'measured', '38%'], ['other_seeds_agree', 'not_run', 'Not calculated'], ['placebo', 'not_run', 'Not built yet'],
+  ])
+  // Picked forward's net_return is a percent, as _compound serves it.
+  assert.equal(percentText(set.setResults!.pickedForward!.netReturn.point!), '+4.1%')
+  assert.equal(stressBars(null), null)
+})
+
+test('a served row the luck rule claims is drawn under "Could it be luck?", never dropped from both blocks', () => {
+  // skill_above_base_rate with a hurdle raised by trials is a luck row: it leaves "Does it hold up?" and must show here.
+  const skill = CHECK('skill_above_base_rate', 'claim', { value: 0.05, interval_90: [0.011, 0.089], basis: 'interval', scale: 'skill_score', reason: null, hurdle: 0.02, hurdle_source: 'best_of_n_by_chance', trials: 4 })
+  const d = parseDetail(detailPayload({ stress: STRESS, check_families: { ...FAMILIES, policy: { ...FAMILIES.policy, version: 2 }, claim: FAMILY('claim', [skill]) } }))
+  assert.ok(!holdUpLines(d.checkFamilies, d.stress).some((l) => l.id === 'skill_above_base_rate'))
+  const luck = luckLines(d.checkFamilies, parse(payload({ set_results: SET_RESULTS })), d.stress)
+  assert.deepEqual(luck.map((l) => l.id), ['sharpe_above_chance', 'deflated_sharpe', 'fluke', 'other_seeds_agree', 'skill_above_base_rate', 'placebo'])
+  assert.equal(luck.find((l) => l.id === 'skill_above_base_rate')!.glyph, 'holds')
+})
+
+test('a luck row the families do not serve says why in the backend words: not asked for, not built, the set results reason', () => {
+  // other_seeds_agree not asked for on this rigor (stress.not_requested), placebo not built (unavailable.placebo).
+  const claim = FAMILY('claim', [CHECK('excess_after_costs', 'claim', {})])
+  const stress = FAMILY('stress', [CHECK('costs_x2', 'stress', {})], { not_requested: ['other_seeds_agree'] })
+  const d = parseDetail(detailPayload({ stress: STRESS, check_families: { ...FAMILIES, claim, stress } }))
+  const luck = luckLines(d.checkFamilies, { setResults: null, unavailable: { setResults: 'single_variant' } }, d.stress)
+  const by = (id: string) => luck.find((l) => l.id === id)!
+  assert.equal(by('other_seeds_agree').missing, 'Not tested')
+  assert.equal(by('placebo').missing, 'Not built yet')
+  // No set results: the fluke row reads the whole set results' reason, as "Could the pick be luck?" does.
+  assert.equal(by('fluke').missing, 'Not calculated')
+  // Nothing served and nothing said: "Not run".
+  assert.equal(by('sharpe_above_chance').missing, 'Not run')
+})
+
+test('a 90% range with an end at zero is never clear of zero', () => {
+  assert.equal(rangeHoldsZero([0, 0]), true)
+  assert.equal(rangeHoldsZero([0, 2.1]), true)
+  assert.equal(rangeHoldsZero([-1.4, 0]), true)
+  assert.equal(rangeHoldsZero([-1.4, 2.1]), true)
+  assert.equal(rangeHoldsZero([0.3, 2.1]), false)
+  assert.equal(rangeHoldsZero([-2.1, -0.3]), false)
+})
+
+test('the set grid and setting dots place each served variant, and a failed one only where it fits', () => {
+  const dims = [
+    { id: 'model', label: 'Model', values: ['logreg', 'gbm'], labels: ['Logistic regression', 'Gradient boosting'] },
+    { id: 'conf', label: 'How sure before acting', values: [55, 60], labels: ['55%', '60%'] },
+  ]
+  const vs = [
+    variant({ id: 'v001', values: { model: 'logreg', conf: 55 }, excess_points: 4.6 }),
+    variant({ id: 'v002', values: { model: 'logreg', conf: 60 }, excess_points: -1.2 }),
+    variant({ id: 'v003', values: { model: 'gbm', conf: 55 }, excess_points: 8.1 }),
+  ]
+  const r = parse(payload({ dimensions: dims, variants: vs, failed_variants: [{ variant_id: 'v004', failure_code: 'backtest_failed', failure_stage: 'backtest' }] }))
+  const grid = settingGrid(r)!
+  assert.deepEqual(grid.columns.map((c) => c.lines), [['How sure before acting 55%'], ['How sure before acting 60%']])
+  assert.deepEqual(grid.cells.map((row) => row.map((c) => c.variant?.id ?? (c.failed ? 'failed' : 'none'))), [['v001', 'v002'], ['v003', 'failed']])
+  const dots = pointsBySetting(r)
+  assert.deepEqual(dots[0].values.map((x) => [x.label, x.points]), [['Logistic regression', [4.6, -1.2]], ['Gradient boosting', [8.1]]])
+})
+
+test('the run rail reads points ahead from the run index (BE-38), never from per-run reads', () => {
+  const item = (patch: Record<string, unknown>) => ({
+    test_id: 't1', run_id: 'j1', thesis_id: 'th1', thesis_title: 'A thesis', statement: 'A sentence', job: 'beat',
+    universe: { kind: 'list', count: 8 }, at: '2026-12-04T10:00:00+00:00', finished_at: null, status: 'completed', failure_code: null,
+    variants: 12, kept: true, cost: 6.36, unavailable: {}, ...patch,
+  })
+  const page = (items: unknown[]) => parseRunIndex({ job: 'beat', items, next_cursor: null, counts: { total: items.length, by_job: { beat: items.length }, job_not_recorded: 0 } })
+  const served = page([item({ numbers: { return_after_costs: 35.7, benchmark_return: 24, worst_fall: -18.8, excess_points: 11.7, unavailable: {} } })]).items[0]
+  assert.equal(pointsText(served.numbers.excessPoints!), '+11.7 pts')
+  const older = page([item({ numbers: { return_after_costs: 35.7, benchmark_return: 24, worst_fall: -18.8, unavailable: {} } })]).items[0]
+  // Before BE-38 the field is absent: read as not served (never zero), and the rail draws "Being built", not a number.
+  assert.deepEqual([older.numbers.excessPoints, older.numbers.unavailable.excessPoints], [null, NOT_SERVED])
+  const withheld = page([item({ numbers: { return_after_costs: null, benchmark_return: null, worst_fall: null, excess_points: null, unavailable: { return_after_costs: 'test_is_a_set', benchmark_return: 'test_is_a_set', worst_fall: 'test_is_a_set', excess_points: 'test_is_a_set' } } })]).items[0]
+  assert.deepEqual([withheld.numbers.excessPoints, withheld.numbers.unavailable.excessPoints], [null, 'test_is_a_set'])
+})
+
+test('the rail and the compare picker draw a run index row\'s points ahead by its reason, never "Not recorded" for every null', () => {
+  const row = (numbers: Record<string, unknown>) => parseRunIndex({ job: 'beat', next_cursor: null, counts: { total: 1, by_job: { beat: 1 }, job_not_recorded: 0 }, items: [{
+    test_id: 't1', run_id: 'j1', thesis_id: 'th1', thesis_title: 'A thesis', statement: 'A sentence', job: 'beat',
+    universe: { kind: 'list', count: 8 }, at: '2026-12-03T10:00:00+00:00', finished_at: null, status: 'completed', failure_code: null,
+    variants: 27, kept: true, cost: 6.36, unavailable: {}, numbers,
+  }] }).items[0]
+  assert.deepEqual(pointsCell(row({ return_after_costs: 35.7, benchmark_return: 24, worst_fall: -18.8, excess_points: 11.7, unavailable: {} })), { kind: 'value', value: 11.7 })
+  // A set has no single figure: its served reason, in its own words.
+  const set = pointsCell(row({ return_after_costs: null, benchmark_return: null, worst_fall: null, excess_points: null, unavailable: { return_after_costs: 'test_is_a_set', benchmark_return: 'test_is_a_set', worst_fall: 'test_is_a_set', excess_points: 'test_is_a_set' } }))
+  assert.deepEqual(set, { kind: 'missing', word: 'Not calculated', detail: 'This run was a set of variants; none is picked here.' })
+  // A backend before BE-38 sends no field: "Being built", not a reason it never gave.
+  assert.deepEqual(pointsCell(row({ return_after_costs: 35.7, benchmark_return: 24, worst_fall: -18.8, unavailable: {} })), { kind: 'being-built' })
+  // Both surfaces draw from this one rule; neither hard-codes a reason word.
+  for (const [file, start, end] of [['components/model-lab/results/CompareBlocks.tsx', 'data-run-picker', '</aside>'], ['components/model-lab/results/RunRail.tsx', 'const points', '</li>']]) {
+    const src = readRepoFile(file)
+    const part = src.slice(src.indexOf(start), src.indexOf(end, src.indexOf(start)))
+    assert.ok(part.length > 0, file)
+    assert.match(part, /pointsCell\(item\)/, file)
+    assert.doesNotMatch(part, /Not recorded/, file)
+  }
+})
+
+test('a served null keeps its served reason everywhere on the result pages; a generic word only where none is served', () => {
+  assert.deepEqual(why('test_is_a_set', 'Not run'), { word: 'Not calculated', detail: 'This run was a set of variants; none is picked here.' })
+  assert.deepEqual(why(null, 'Not run'), { word: 'Not run' })
+  // Stress rows: a served row with no points says its reason; a row the block does not hold is "Not run".
+  const stress = {
+    version: 1,
+    scenarios: [{ scenario: 'base', transactionCostBps: 5, slippageBps: 0, delayDays: null, days: 10, firstDate: null, lastDate: null, netReturn: null, annualizedReturn: null, sharpe: null, maxDrawdown: null, costDragPoints: null, benchmarkReturn: null, excessPoints: null, reason: 'no_benchmark' }],
+    breakEven: { costBps: null, assumedCostBps: 5, gridMaxCostBps: 50, reason: null },
+    subPeriods: [{ period: 1, firstDate: null, lastDate: null, days: null, netReturn: null, benchmarkReturn: null, excessPoints: 1.2, reason: null }],
+  } as unknown as StressBlock
+  const bars = stressBars(stress)!
+  assert.deepEqual(bars.find((b) => b.key === 'base')!.missing, why('no_benchmark', 'unused'))
+  assert.notEqual(bars.find((b) => b.key === 'base')!.missing!.word, 'Not run')
+  assert.deepEqual(bars.find((b) => b.key === 'costs_x2')!.missing, { word: 'Not run' })
+  assert.equal(bars.find((b) => b.key === 'third-1')!.missing, null)
+  // A check not evaluated with a served reason says the reason, not "Not run".
+  const check = (reason: string | null) => ({ id: 'excess_after_costs', family: 'claim', state: 'not_evaluated', reason, value: null, hurdle: null, interval90: null })
+  const families = (reason: string | null) => ({ claim: { checks: [check(reason)] }, stress: { checks: [] } }) as unknown as CheckFamilies
+  const [withReason] = holdUpLines(families('too_few_seeds'))
+  assert.deepEqual([withReason.missing, withReason.missingDetail], ['Not calculated', 'Needs at least 4 seeds.'])
+  assert.equal(holdUpLines(families(null))[0].missing, 'Not run')
+  // The fluke chance: the set's served reason for overfit_probability, not "Not run".
+  const fluke = luckLines(null, { setResults: { version: 1, baseVariantId: 'v001', distinctResults: 2, keptVariantId: null, keptPickedAfterResults: false, pickedForward: null, overfitProbability: null, jointBar: null, unavailable: { overfitProbability: 'too_few_trading_days' } } }).find((l) => l.id === 'fluke')!
+  assert.equal(fluke.missing, why('too_few_trading_days', 'unused').word)
+  // No result component hard-codes a reason word where a served reason exists, nor draws a dash for a missing value.
+  for (const file of ['components/model-lab/results/CompareBlocks.tsx', 'components/model-lab/results/ChecksBlocks.tsx', 'components/model-lab/results/OverviewBlocks.tsx', 'components/model-lab/results/SetBlocks.tsx']) {
+    const src = readRepoFile(file)
+    assert.doesNotMatch(src, /reason="(Not recorded|Not run|Not evaluated|Not known|Not shown)"/, file)
+    assert.doesNotMatch(src, /'Sharpe —'/, file)
+  }
+  // The yearly gap: no per-year reason is served, so a neutral, true phrase (never "Not recorded").
+  assert.match(readRepoFile('components/model-lab/results/CompareBlocks.tsx'), /reason="Not in this run’s record" subject=\{`\$\{r\.year\} gap`\}/)
+})
+
+test('Compare reads the served A − B and draws B ahead of A with its sign and range turned', () => {
+  const c = parseComparison(camelizeKeys({
+    version: 1,
+    a: { test_id: 'a', thesis_id: 'th', variant_id: 'v001', status: 'completed' },
+    b: { test_id: 'b', thesis_id: 'th', variant_id: 'v002', status: 'completed' },
+    comparable: true, facts_differ: [], facts_unknown: [], config_diff: [],
+    facts: [
+      { fact: 'period', state: 'same', a: { start: '2022-01-03', end: '2026-11-11' }, b: { start: '2022-01-03', end: '2026-11-11' } },
+      { fact: 'snapshot', state: 'same', a: { dataset_sha256: 'c4e90b17a2f6' }, b: { dataset_sha256: 'c4e90b17a2f6' } },
+      { fact: 'benchmark', state: 'same', a: { symbol: 'SPY', type: 'total_return', return_basis: 'total_return' }, b: { symbol: 'SPY', type: 'total_return', return_basis: 'total_return' } },
+      { fact: 'costs', state: 'same', a: { costs_enabled: true, transaction_cost_bps: 5, slippage_bps: 2 }, b: { costs_enabled: true, transaction_cost_bps: 5, slippage_bps: 2 } },
+    ],
+    difference: {
+      version: 1, method: 'stationary_block_bootstrap', seed: 1, resamples: 512, mean_block_length_days: 11, mean_block_length_rule: 'ceil_cube_root_trading_days',
+      shared_days: 2, a_only_days: 0, b_only_days: 0, dates: ['2022-01-03', '2022-01-04'], daily: [0.001, -0.002],
+      total_points: { point: -3.7, interval_90: [-21.6, 14.2], point_unavailable: null, interval_unavailable: null },
+      annualized_mean_points: { point: -0.8, interval_90: null, point_unavailable: null, interval_unavailable: 'too_few_trading_days' },
+      calendar_years: [{ year: 2022, a_return: 1, b_return: -1.1, difference_points: 2.1, days: 2, first_date: '2022-01-03', last_date: '2022-01-04' }],
+    },
+    unavailable: {},
+  }))
+  const turned = bAhead(c.difference!.totalPoints.point, c.difference!.totalPoints.interval90)
+  assert.deepEqual(turned, { point: 3.7, interval: [-14.2, 21.6] })
+  assert.equal(pointsText(turned.point!), '+3.7 pts')
+  // A year where A was 2.1 points ahead reads as B 2.1 points behind.
+  assert.equal(pointsText(-c.difference!.calendarYears[0].differencePoints!), '−2.1 pts')
+  assert.deepEqual(bAhead(null, null), { point: null, interval: null })
 })

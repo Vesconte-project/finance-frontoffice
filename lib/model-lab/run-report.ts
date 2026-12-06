@@ -7,8 +7,8 @@ import { labHref } from './ia'
 import { reasonText } from './results'
 
 /*
- * The run report (FO-4, N-decisions §10.3): `/lab/runs/{id}` in three tabs, Overview,
- * Checks and Variants (sets only), each an address (`?tab=checks`). The blocks come from the
+ * The run report (FO-4; boards RunReport, RunReport-Checks, RunSet, ResultBlocks):
+ * `/lab/runs/{id}` in tabs, each an address (`?tab=checks`). The blocks come from the
  * capabilities payload: each job lists its own `result_blocks`, in report order, so a new job
  * or block changes the report without a redesign. Every block is drawn in one of four states
  * (ok, does not apply, not evaluated, locked), decided here from what the platform served.
@@ -17,27 +17,93 @@ import { reasonText } from './results'
 
 /* ---------- tabs ---------- */
 
-export const REPORT_TABS = ['overview', 'checks', 'variants'] as const
-export type ReportTab = (typeof REPORT_TABS)[number]
-export const TAB_LABEL: Readonly<Record<ReportTab, string>> = { overview: 'Overview', checks: 'Checks', variants: 'Variants' }
+/**
+ * The run report's tabs follow the ResultBlocks board: "Overview: first two blocks · every
+ * other block: its own tab", then Checks. They are generated from the job's own block list
+ * (capabilities `result_blocks`), so a job that lists other blocks gets other tabs. Only the
+ * blocks a board draws are given a place: the rest of the old report is not drawn (FV-36).
+ * A set's variants are a page of their own, `?tab=variants`, linked at the tab row's end.
+ */
 
-/** The tab asked for in the address. Variants exists for a set only; anything else opens the Overview. */
-export function readReportTab(asked: unknown, isSet: boolean): ReportTab {
-  if (asked === 'checks') return 'checks'
-  if (asked === 'variants' && isSet) return 'variants'
-  return 'overview'
+/** The result blocks the boards draw (RunReport, ResultBlocks), outside the Checks tab. */
+export const BOARD_RESULT_BLOCKS: ReadonlySet<string> = new Set([
+  'outcome.headline', 'outcome.equity', 'outcome.drawdowns', 'tradability.costs',
+  'outcome.wins_losses', 'outcome.time_to_outcome',
+  'prediction.predicted_vs_actual', 'prediction.error_by_size',
+  'risk_event.falls_caught', 'risk_event.false_alarms', 'risk_event.warning_time', 'risk_event.calibration',
+  'ranking.top_vs_bottom', 'ranking.rank_ic', 'ranking.turnover',
+])
+
+/** The Checks board's blocks (RunReport-Checks), plus the guards that gate a keep (folded). */
+export const BOARD_CHECK_BLOCKS: ReadonlySet<string> = new Set([
+  'honesty.check_families', 'tradability.stress', 'honesty.chance_line', 'honesty.seed_variance', 'honesty.hold_out', 'honesty.checks',
+])
+
+/** A tab's address word: short words for the board's own tabs, the block's name otherwise. */
+const TAB_WORD: Readonly<Record<string, string>> = { 'outcome.drawdowns': 'falls', 'tradability.costs': 'costs' }
+export const tabWord = (blockId: string): string => TAB_WORD[blockId] ?? (blockId.split('.').pop() ?? blockId).replaceAll('_', '-')
+
+export type ReportTab = string
+export type ReportLayout = Readonly<{
+  /** The first two board blocks of the job, drawn on the Overview. */
+  overview: readonly string[]
+  /** Every other board block of the job, each its own tab. */
+  tabs: readonly Readonly<{ key: string; blockId: string; label: string }>[]
+  /** Whether the job lists any block the Checks tab draws. */
+  checks: boolean
+}>
+
+/**
+ * Each job's row on the ResultBlocks board: its two Overview blocks, then its tabs, in the
+ * board's order. A board block the job does not list (or the platform does not serve yet) keeps
+ * its place as "Being built"; the board's blocks a job row does not draw get no place. Jobs the
+ * board does not draw fall back to the job's own order. "Measure risk" draws a "Calm vs rough
+ * calls" block that no served block id names yet ([Gap]): only its served block is placed.
+ */
+export const BOARD_JOB_LAYOUT: Readonly<Record<string, Readonly<{ overview: readonly string[]; tabs: readonly string[] }>>> = {
+  beat: { overview: ['outcome.headline', 'outcome.equity'], tabs: ['outcome.drawdowns', 'tradability.costs'] },
+  rise: { overview: ['outcome.headline', 'outcome.equity'], tabs: ['outcome.drawdowns', 'tradability.costs'] },
+  barrier: { overview: ['outcome.wins_losses', 'outcome.time_to_outcome'], tabs: ['outcome.equity'] },
+  size: { overview: ['prediction.predicted_vs_actual', 'prediction.error_by_size'], tabs: [] },
+  crash: { overview: ['risk_event.falls_caught', 'risk_event.false_alarms'], tabs: ['risk_event.warning_time'] },
+  risk: { overview: ['risk_event.calibration'], tabs: [] },
+  rank: { overview: ['ranking.top_vs_bottom', 'ranking.rank_ic'], tabs: ['ranking.turnover'] },
 }
 
-export function reportTabs(isSet: boolean): readonly ReportTab[] {
-  return isSet ? REPORT_TABS : ['overview', 'checks']
+/** The report's layout for one job: its ResultBlocks row where the board draws the job, else the job's own order. */
+export function reportLayout(blocks: readonly Readonly<{ id: string }>[], job?: string | null): ReportLayout {
+  const board = job ? BOARD_JOB_LAYOUT[job] : undefined
+  const shown = blocks.map((b) => b.id).filter((id) => BOARD_RESULT_BLOCKS.has(id))
+  const overview = board ? board.overview : shown.slice(0, 2)
+  const tabIds = board ? board.tabs : shown.slice(2)
+  return {
+    overview,
+    tabs: tabIds.map((id) => ({ key: tabWord(id), blockId: id, label: blockTitle(id) })),
+    checks: blocks.some((b) => BOARD_CHECK_BLOCKS.has(b.id)),
+  }
+}
+
+/** The tab row: Overview, each block's tab, then Checks. */
+export function reportTabs(layout: ReportLayout): readonly Readonly<{ key: string; label: string }>[] {
+  return [{ key: 'overview', label: 'Overview' }, ...layout.tabs.map((t) => ({ key: t.key, label: t.label })), ...(layout.checks ? [{ key: 'checks', label: 'Checks' }] : [])]
+}
+
+/**
+ * The tab asked for in the address. Variants exists for a set only; with a layout, a tab the
+ * job does not have opens the Overview, as does anything else.
+ */
+export function readReportTab(asked: unknown, isSet: boolean, layout?: ReportLayout): ReportTab {
+  if (typeof asked !== 'string' || !/^[a-z-]+$/.test(asked)) return 'overview'
+  if (asked === 'variants') return isSet ? 'variants' : 'overview'
+  if (!layout) return asked
+  return reportTabs(layout).some((t) => t.key === asked) ? asked : 'overview'
 }
 
 /** A report address: the Overview is the bare run address; a set's chosen variant stays in it. */
-export function reportHref(id: string, opts: Readonly<{ tab?: ReportTab; variant?: string | null; block?: string | null }> = {}): string {
+export function reportHref(id: string, opts: Readonly<{ tab?: ReportTab; variant?: string | null }> = {}): string {
   const q = new URLSearchParams()
   if (opts.tab && opts.tab !== 'overview') q.set('tab', opts.tab)
   if (opts.variant) q.set('variant', opts.variant)
-  if (opts.block) q.set('block', opts.block)
   const s = q.toString()
   return s ? `${labHref.run(id)}?${s}` : labHref.run(id)
 }
@@ -273,7 +339,7 @@ export function probeBlock(id: string, data: BlockData): Probe | null {
 /** Reasons that mean the block does not apply to this run: never a failure, never a pass (N-decisions §8). */
 export const NOT_APPLICABLE_REASONS: ReadonlySet<string> = new Set(['benchmark_is_cash', 'benchmark_is_hypothesis', 'no_market_context', 'model_has_no_seed', 'test_is_a_set', 'holdout_not_offered'])
 /** Reasons that mean the plan does not see the block (decision 5): drawn "Locked · plan", never its content. */
-export const LOCKED_REASONS: ReadonlySet<string> = new Set(['internal_plan_required', 'locked_plan'])
+export const LOCKED_REASONS: ReadonlySet<string> = new Set(['internal_plan_required', 'pro_plan_required', 'premium_plan_required', 'locked_plan'])
 
 export type ResolvedBlock = ReportBlock &
   Readonly<{

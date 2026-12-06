@@ -102,6 +102,10 @@ test('a set of variants shows a grid and draws pinned cells', async ({ page }) =
   await expect(page.getByRole('complementary', { name: 'This run' })).toContainText('3 variants')
 })
 
+// The served reasons, as the set view said them: cash has no points ahead; unconfirmed benchmark days are not known.
+const GAP_REASON_6 = 'Not calculated'
+const GAP_REASON_4 = 'Not known'
+
 async function openQuietTests(page: Page) {
   await preview(page, 'role=investor', 'advanced')
   await page.goto('/lab')
@@ -110,67 +114,49 @@ async function openQuietTests(page: Page) {
   await expect(page.getByRole('heading', { name: 'Runs', level: 2 })).toBeVisible()
 }
 
-/** A set opens on its Overview, led by one variant (FO-4); its set view and results are under the Variants tab. */
+/**
+ * A set opens on its Overview, led by one variant (FO-4); its variants page is the round-3
+ * RunSet board: "By setting", one cell per variant. The first rebuild's set view (strip, pinned
+ * charts, measure switch) stood on the Details tab, which no board draws (FV-36).
+ */
 async function openSetVariants(page: Page, link: string) {
   await page.getByRole('link', { name: link }).click()
   await expect(page.locator('[data-run-report="overview"]')).toBeVisible()
-  await page.getByRole('navigation', { name: 'Run report' }).getByRole('link', { name: /^Variants/ }).click()
-  await expect(page.locator('[data-run-report="variants"]')).toBeVisible()
+  await page.locator('[data-variants-link]').click()
+  await expect(page).toHaveURL(/\?tab=variants$/)
+  await expect(page.locator('[data-setting-grid]')).toBeVisible()
 }
+
+/** The grid cells whose points are not served: each keeps its place with the served reason. */
+const gaps = (page: Page) => page.locator('[data-setting-grid] [data-grid-cell]:not([data-grid-cell="empty"]) [data-grid-points] [data-missing-value]')
 
 test('results with gaps say what is not available and never draw what is missing', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await openQuietTests(page)
   await openSetVariants(page, 'Open set of 6 variants')
-  await expect(page.getByRole('heading', { name: /^([A-Z][a-z]{2} \d{1,2} run|Run)$/, level: 1 })).toBeVisible()
-  await expect(page.getByRole('button', { name: /Cash: Not calculated\. Compared with cash/ }).first()).toBeVisible()
-  await expect(page.getByText('Shared benchmark line', { exact: false })).toBeVisible()
-  await expect(page.getByText('No period held back')).toBeVisible()
-  await expect(page.getByText('Other settings need a new run')).toBeVisible()
-
-  // A cell without a number can still be selected; a variant without a series says so.
-  await page.getByRole('button', { name: /1 year.*Cash: Not calculated/ }).click()
-  await expect(page.getByText('The daily series was not kept for this run.')).toBeVisible()
-  await page.getByRole('button', { name: /1 year.*The market:/ }).click()
-  await page.getByRole('button', { name: /3 years.*The market:/ }).click()
-  await expect(page.getByText('2 periods, one chart each')).toBeVisible()
-  await expect(page.getByRole('img', { name: 'Pinned variants against the benchmark' })).toHaveCount(2)
-
-  for (const measure of ['Return', 'Sharpe', 'Gaining days']) {
-    await page.getByRole('radiogroup', { name: 'Measure', exact: true }).getByRole('radio', { name: measure, exact: true }).click()
-  }
-  await expect(page.getByLabel(/^Gaining days: .*does not measure model accuracy/).first()).toBeAttached()
-  await expect(page.getByRole('button', { name: /per-stock summary cannot be read/ }).first()).toBeVisible()
-  await page.getByRole('radiogroup', { name: 'Measure', exact: true }).getByRole('radio', { name: 'Points ahead', exact: true }).click()
-  await expect(page.getByRole('button', { name: /no price on 3 of \d+ days/ }).first()).toBeVisible()
-  await expect(page.getByRole('button', { name: /never held a position/ }).first()).toBeVisible()
-  await page.getByRole('radiogroup', { name: 'Measure', exact: true }).getByRole('radio', { name: 'Sharpe', exact: true }).click()
-  await expect(page.getByRole('button', { name: /Daily returns never moved/ }).first()).toBeVisible()
+  await expect(page.locator('[data-setting-grid] [data-grid-cell]')).toHaveCount(6)
+  // A cell without points keeps its place with the reason the run serves, never a 0 or a bar.
+  expect(await gaps(page).count()).toBeGreaterThan(0)
+  for (const gap of await gaps(page).all()) await expect(gap).toHaveAttribute('data-reason', GAP_REASON_6)
   await page.setViewportSize({ width: 320, height: 800 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
   expect(errors).toEqual([])
 })
 
-test('a result without any benchmark series draws the variants alone and says why', async ({ page }) => {
+test('a result without any benchmark series still draws every variant in its cell', async ({ page }) => {
   await openQuietTests(page)
   await openSetVariants(page, 'Open set of 2 variants')
-  await expect(page.getByRole('heading', { name: 'Drawn over time' })).toBeVisible()
-  await expect(page.getByText('The benchmark line does not match its total.')).toBeVisible()
-  await expect(page.getByRole('img', { name: /Pinned variants/ })).toHaveCount(0)
-  await page.getByRole('table').getByRole('button').first().click()
-  await expect(page.getByRole('img', { name: 'Pinned variants', exact: true })).toBeVisible()
-  await expect(page.getByRole('list', { name: 'Lines' }).getByText('Benchmark', { exact: false })).toHaveCount(0)
+  await expect(page.locator('[data-setting-grid] [data-grid-cell]')).toHaveCount(2)
+  await expect(page.locator('[data-kept-card] [data-kept-points]')).toBeVisible()
 })
 
-test('a result without proof of every benchmark day opens on returns and says why', async ({ page }) => {
+test('a result without proof of every benchmark day says so in each cell it cannot fill', async ({ page }) => {
   await openQuietTests(page)
   await openSetVariants(page, 'Open set of 4 variants')
-  await expect(page.getByRole('radiogroup', { name: 'Measure', exact: true }).getByRole('radio', { name: 'Return', exact: true })).toBeChecked()
-  await expect(page.getByText('Benchmark prices are not confirmed for every day.')).toBeVisible()
-  await page.getByRole('radiogroup', { name: 'Measure', exact: true }).getByRole('radio', { name: 'Points ahead', exact: true }).click()
-  await expect(page.locator('[data-set-strip] [data-dot-cell="netReturn"]')).toHaveCount(4)
-  await expect(page.getByRole('button', { name: /Not known\. Benchmark prices are not confirmed/ }).first()).toBeVisible()
+  await expect(page.locator('[data-setting-grid] [data-grid-cell]')).toHaveCount(4)
+  expect(await gaps(page).count()).toBeGreaterThan(0)
+  for (const gap of await gaps(page).all()) await expect(gap).toHaveAttribute('data-reason', GAP_REASON_4)
 })
 
 test('results that failed verification say so and offer no retry', async ({ page }) => {

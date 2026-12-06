@@ -69,7 +69,7 @@ export type BoardElement = Readonly<{
   at: Readonly<Record<BoardViewport, BoardSize | BoardAbsence>>
 }>
 
-export const BOARD_PAGES = ['home', 'runs', 'models', 'panel-build', 'panel-today', 'ratings', 'catalogue', 'dossier', 'featuresets', 'composer-job', 'composer-stocks', 'composer-target', 'composer-features', 'composer-model', 'composer-rules', 'composer-review'] as const
+export const BOARD_PAGES = ['home', 'run', 'checks', 'variants', 'compare', 'runs', 'models', 'panel-build', 'panel-today', 'ratings', 'catalogue', 'dossier', 'featuresets', 'composer-job', 'composer-stocks', 'composer-target', 'composer-features', 'composer-model', 'composer-rules', 'composer-review'] as const
 export type BoardPage = (typeof BOARD_PAGES)[number]
 
 /** Feature Lab boards are drawn at 1440 only: the narrower widths keep each element, full width, at the size it takes there. */
@@ -100,7 +100,56 @@ const MODELS_PHONE_SLOTS = 'ModelsPhone: live slots and how a model runs are the
 const RATINGS_PHONE_AFTER = 'RatingsPhone: afterwards and luck are their own part (`?part=afterwards`)'
 const RATINGS_PHONE_TIME = 'RatingsPhone: agreement and learned weights are their own part (`?part=time`)'
 
+/* ---------- RESULTS unit: round-3 RunReport, RunReport-Checks, RunSet, Compare ---------- */
+
+/** No phone board exists for the result pages: drawn at 390 px, stacked, and not size-checked there. */
+const NO_PHONE = (board: string): BoardAbsence => ({ absent: `${board.replace(/-/g, '')}: no phone board; drawn stacked at 390 px` })
+/** At 820 px the three columns stack: heights are the board's, widths follow the one column (a width-only element keeps its board width as a floor). */
+const el = (id: string, name: string, board: string, desktop: BoardSize, tablet: BoardSize = desktop.height === undefined ? desktop : { height: desktop.height }): BoardElement => ({
+  id, name, board, at: { desktop, tablet, phone: NO_PHONE(board) },
+})
+
+const RESULT_ELEMENTS: Readonly<Record<'run' | 'checks' | 'variants' | 'compare', readonly BoardElement[]>> = {
+  run: [
+    el('run.headline', 'Ahead of benchmark', 'RunReport', { width: 784, height: 158 }),
+    el('run.headline-bars', 'This run and SPY bars', 'RunReport', { width: 400, height: 48 }),
+    el('run.return-chart', 'Return over time', 'RunReport', { width: 784, height: 376 }),
+    el('run.card-worst-fall', 'Worst fall card', 'RunReport', { width: 251, height: 174 }),
+    el('run.card-costs', 'Trades and costs card', 'RunReport', { width: 251, height: 174 }),
+    el('run.card-checks', 'Checks card', 'RunReport', { width: 251, height: 174 }),
+    el('run.rail', 'Runs of this thesis', 'RunReport', { width: 200 }),
+    el('run.panel', 'This run', 'RunReport', { width: 280, height: 592 }),
+  ],
+  checks: [
+    // Stacked at 820 px, it is as tall as its rows, no longer stretched to its neighbour's height.
+    el('checks.stress', 'Under stress', 'RunReport-Checks', { width: 384, height: 425 }, { width: 384 }),
+    el('checks.base-rate', 'Base rate', 'RunReport-Checks', { width: 320, height: 50 }),
+    el('checks.hold-up', 'Does it hold up?', 'RunReport-Checks', { width: 384, height: 426 }),
+    el('checks.luck', 'Could it be luck?', 'RunReport-Checks', { width: 384, height: 275 }),
+    el('checks.hold-out', 'Hold-out', 'RunReport-Checks', { width: 384, height: 275 }),
+    el('checks.holdout-timeline', 'Tested and sealed', 'RunReport-Checks', { width: 342, height: 40 }),
+    el('checks.test-holdout', 'Test with hold-out', 'RunReport-Checks', { width: 156, height: 40 }),
+  ],
+  variants: [
+    el('variants.kept-card', 'Kept variant', 'RunSet', { width: 784 }),
+    el('variants.by-setting', 'By setting', 'RunSet', { width: 784 }),
+    el('variants.scatter', 'Every variant', 'RunSet', { width: 384, height: 342 }),
+    el('variants.setting-changed', 'What each setting changed', 'RunSet', { width: 384, height: 342 }),
+    el('variants.pick-luck', 'Could the pick be luck?', 'RunSet', { width: 784, height: 112 }),
+    el('variants.panel', 'This set', 'RunSet', { width: 280 }),
+  ],
+  compare: [
+    el('compare.side-a', 'Run A', 'Compare', { width: 400, height: 77 }),
+    el('compare.side-b', 'Run B', 'Compare', { width: 400, height: 77 }),
+    el('compare.b-ahead', 'B ahead of A', 'Compare', { width: 486, height: 259 }),
+    el('compare.gap-years', 'Gap each year', 'Compare', { width: 486, height: 259 }),
+    el('compare.return-chart', 'Return over time', 'Compare', { width: 988, height: 312 }),
+    el('compare.pick-two', 'Pick two runs', 'Compare', { width: 300 }),
+  ],
+}
+
 export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>> = {
+  ...RESULT_ELEMENTS,
   home: [
     {
       id: 'home.run-strip', name: 'Per-thesis run strip', board: '1.1 · Lab home', each: 'thesis',

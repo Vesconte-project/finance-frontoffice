@@ -5,12 +5,11 @@ import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { streamed } from './fixtures/streaming'
 
 /*
- * Run page polish (README free unit 7): equity on a log axis with the benchmark's
- * fall as an outline, contributions in ink, a failed guard as one inline PromptPanel
- * warning on the Checks tab, and the receipt's quote lines by their stable key (FO-4: the
- * run report's tabs and opened blocks).
- * PLAYWRIGHT_CAPTURE=1 also writes whole-page captures (Guided and Full, light and
- * dark, 1440 px) to CAPTURE_DIR.
+ * Run page polish (README free unit 7) on the round-3 board RunReport-Checks: a failed guard is
+ * one inline PromptPanel warning beside the guards on the Checks tab, and its link lands on the
+ * guard's row there. (The log-axis timeline, the contributions and the receipt stood on the first
+ * rebuild's Details tab, which no board draws: FV-36 dropped them from the run report.)
+ * PLAYWRIGHT_CAPTURE=1 also writes whole-page captures (light and dark, 1440 px) to CAPTURE_DIR.
  */
 
 const BASE = process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100'
@@ -34,21 +33,6 @@ async function open(page: Page, state: string, depth: string, query = '') {
   await expect(page.locator('[data-run-report]')).toBeVisible()
 }
 
-test('equity on a log axis, the benchmark fall as an outline, and no red in contributions', async ({ page }) => {
-  await open(page, 'role=investor;detail=audit', 'guided')
-  const timeline = page.locator('[data-run-timeline] svg[data-axis="log"]')
-  await expect(timeline).toBeVisible()
-  await expect(timeline.locator('[data-underwater] [data-benchmark-underwater]')).toHaveCount(1)
-  await expect(page.locator('[data-run-timeline]').locator('..').getByText(/below its high$/)).toBeVisible()
-  await open(page, 'role=investor;detail=audit', 'guided', '?block=why.importance')
-  // Ink on both sides of the centre line: the side and the sign carry the direction.
-  const bars = page.locator('[data-contributions] [data-share] i')
-  // The check below must run on real bars.
-  await expect(bars.first()).toBeVisible()
-  expect(await bars.count()).toBeGreaterThan(0)
-  for (const background of await bars.evaluateAll((els) => els.map((el) => (el as HTMLElement).style.background))) expect(background).toBe('var(--text)')
-})
-
 test('a failed guard is one inline warning beside the guards, and only there', async ({ page }) => {
   let failedSomewhere = 0
   for (const state of ['role=investor;detail=audit', 'role=investor;detail=v1']) {
@@ -66,15 +50,6 @@ test('a failed guard is one inline warning beside the guards, and only there', a
   }
   // At least one state had a failing guard, so the warning and its link were really checked.
   expect(failedSomewhere).toBeGreaterThan(0)
-})
-
-test('the receipt shows one cost and its lines by key, never a total with nothing reused', async ({ page }) => {
-  await open(page, 'role=investor;detail=audit', 'guided', '?tab=checks')
-  const receipt = page.locator('[data-result-block="honesty.envelope"]')
-  await expect(receipt.locator('[data-cost]')).toBeVisible()
-  await expect(receipt.getByText('With nothing reused')).toHaveCount(0)
-  await expect(receipt.locator('[data-cost-lines] [data-quote-line]')).toHaveCount(5)
-  expect(await receipt.locator('[data-cost-lines] [data-quote-line]').evaluateAll((els) => els.map((el) => el.getAttribute('data-quote-line')))).toEqual(['data', 'training', 'rules', 'simulations', 'checks'])
 })
 
 test('whole-page captures for the contact sheet (PLAYWRIGHT_CAPTURE=1)', async ({ browser }) => {

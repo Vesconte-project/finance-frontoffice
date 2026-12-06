@@ -817,7 +817,8 @@ export class FixtureSource implements ModelLabSource {
     const seenBefore = this.state.holdout === 'seen' || (opening !== null && opening.testId !== results.id)
     const base = { applied: true, months: null, from, to, seenBefore }
     const holdOut: HoldOut = opening
-      ? { status: 'opened', reason: 'opened_once', ...base, opened: opening, results: opening.testId === results.id ? sealedNumbers(results, opening.variantId) : null }
+      // The sealed numbers are served to the internal plan only (`MINIMUM_PLAN.hold_out_results`).
+      ? { status: 'opened', reason: 'opened_once', ...base, opened: opening, results: opening.testId === results.id && allows(this.state.plan, 'hold_out_results') ? sealedNumbers(results, opening.variantId) : null }
       : { status: 'sealed', reason: 'not_opened', ...base, opened: null, results: null }
     return { ...results, kept, holdOut }
   }
@@ -826,7 +827,8 @@ export class FixtureSource implements ModelLabSource {
     const results = await this.getTestResults(testId)
     if (results.status === 'expired') return { outcome: 'refused', reason: 'results_expired', opened: null }
     if (!results.variants.some((v) => v.id === variantId)) throw new ModelLabError('not-found')
-    if (this.state.plan === 'free') return { outcome: 'refused', reason: 'internal_plan_required', opened: null }
+    // Opening stays on the internal plan (`MINIMUM_PLAN.hold_out_open`), refused with main's 403 word.
+    if (!allows(this.state.plan, 'hold_out_open')) return { outcome: 'refused', reason: 'internal_plan_required', opened: null }
     const h = results.holdOut
     if (!h.applied || !h.from || !h.to) return { outcome: 'refused', reason: 'holdout_not_kept', opened: null }
     const standing = this.world.holdOuts.get(results.thesisId)
@@ -853,7 +855,8 @@ export class FixtureSource implements ModelLabSource {
     if (results.status === 'expired') return { outcome: 'refused', reason: 'results_expired', guards: [] }
     const variant = results.variants.find((v) => v.id === variantId)
     if (!variant) throw new ModelLabError('not-found')
-    if (this.state.plan === 'free') return { outcome: 'refused', reason: 'internal_plan_required', guards: [] }
+    // Keeping stays on the internal plan (`MINIMUM_PLAN.keep`), refused with main's 403 word.
+    if (!allows(this.state.plan, 'keep')) return { outcome: 'refused', reason: 'internal_plan_required', guards: [] }
     // `refuse`: a guard judged again at keep time no longer holds, as the backend reads it after the page.
     const guards: readonly GuardCheck[] = this.state.keep === 'refuse'
       ? (variant.checks?.guards ?? []).map((g) => (g.id === 'costs_charged' ? { ...g, state: 'does_not_hold', reason: null } : g))
@@ -929,8 +932,8 @@ export class FixtureSource implements ModelLabSource {
       const gone = 'results_expired'
       return { version: 1, a: view(sides[0], a), b: view(sides[1], b), comparable: false, facts: null, factsDiffer: [], factsUnknown: [], configDiff: null, difference: null, unavailable: { facts: gone, configDiff: gone, difference: gone } }
     }
-    // The difference is served on the internal plan only; the fixtures hold it back on Free.
-    const comparison = comparisonOf(sides[0] as FixtureSide, sides[1] as FixtureSide, this.state.plan !== 'free')
+    // The difference is served from the Pro plan up (`MINIMUM_PLAN.compare_difference`).
+    const comparison = comparisonOf(sides[0] as FixtureSide, sides[1] as FixtureSide, allows(this.state.plan, 'compare_difference'))
     // The job guard, as the separate `job_fact` the backend serves while its fact-row flag is off (FO-6).
     const jobOf = (thesisId: string) => JOB_OF_DOES[this.spec(thesisId).sentence.does] ?? null
     const ja = jobOf(comparison.a.thesisId)

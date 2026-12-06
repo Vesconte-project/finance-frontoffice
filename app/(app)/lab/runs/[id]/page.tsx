@@ -26,8 +26,8 @@ const one = (x: string | string[] | undefined) => (typeof x === 'string' && x ? 
 
 /**
  * One run, one page (IA 2.3): its progress while it runs, its report once it has results,
- * under `/lab/runs/{id}`. The report (FO-4) is three addressable tabs, `?tab=checks` and
- * `?tab=variants` (sets only), with Overview the default; `?block=` opens one block in full.
+ * under `/lab/runs/{id}`. The report (FO-4, round-3 RunReport) is addressable tabs, `?tab=falls`,
+ * `costs`, `checks`, `details`, and a set's `?tab=variants` page; `?block=` opens one block in full.
  * A set leads with the variant in the address, else its kept one, else its base one, never the
  * best. A signal test keeps its own eight-block view. The progress is read by the job id the
  * composer gets back and the results by the test id; both live here.
@@ -60,11 +60,14 @@ export default async function RunPage({ params, searchParams }: { params: Promis
     return <Problem error={new ModelLabError('not-found')} back={{ href: labHref.run(r.id), label: 'Back to the set' }} />
   }
   const v = lead?.variant ?? null
-  const [thesis, detail, evidence, capabilities] = await Promise.all([
+  const job = r.job ?? v?.job ?? null
+  // The rail: one read of the run index for this thesis and job, never one read per run.
+  const [thesis, detail, evidence, capabilities, runIndex] = await Promise.all([
     load(() => source.getThesis(r.thesisId)),
     v ? load(() => source.getVariantDetail(r.id, v.id)) : Promise.resolve(null),
     v ? load(() => source.getEvidence(r.thesisId)) : Promise.resolve(null),
     load(() => source.capabilities()),
+    job ? load(() => source.listRuns({ job, thesisId: r.thesisId })) : Promise.resolve(null),
   ])
   const runs = thesis.ok ? thesis.data.tests : []
   const at = runs.findIndex((t) => t.id === r.id)
@@ -100,7 +103,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 lg:justify-end">
-            <KeepVariant testId={r.id} variantId={v.id} guardsHold={guardsHold(v.checks?.guards)} kept={keptId === v.id} />
+            {viewer.plan === 'internal' ? <KeepVariant testId={r.id} variantId={v.id} guardsHold={guardsHold(v.checks?.guards)} kept={keptId === v.id} /> : null}
             <Link href={labHref.compare({ testId: r.id, variantId: v.id })} className="inline-flex min-h-6 items-center text-label-sm text-[var(--color-accent)] underline underline-offset-2" data-compare-entry="">
               Compare with…
             </Link>
@@ -120,7 +123,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
               ))}
             </ol>
           </nav>
-          <RunBlocks results={r} variant={v} detail={detail} evidence={own} ledger={ledger} depth={depth} holdOut={holdOutShown(mode) ? { kept: keptId === v.id } : null} />
+          <RunBlocks results={r} variant={v} detail={detail} evidence={own} ledger={ledger} depth={depth} holdOut={holdOutShown(mode) ? { kept: keptId === v.id, canOpen: viewer.plan === 'internal' } : null} />
         </div>
         <PastDataNote />
       </div>
@@ -140,9 +143,9 @@ export default async function RunPage({ params, searchParams }: { params: Promis
       depth={depth}
       holdOut={holdOutShown(mode)}
       tab={readReportTab(one(query.tab), set)}
-      block={one(query.block)}
       title={title}
       ledger={ledger}
+      runs={runIndex?.ok ? runIndex.data.items : null}
     />
   )
 }

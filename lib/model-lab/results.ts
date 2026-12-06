@@ -4,6 +4,10 @@ import { readJob } from './jobs'
 import { readResultBlocks } from './result-blocks'
 import { withRunContext } from './run-context'
 
+
+/** The word for a part the viewer's plan does not see: the same as a locked block's tag (one term per thing). */
+export const PLAN_LOCKED_WORD = 'Locked · plan'
+
 /**
  * Test results: the check made where they enter the frontoffice, the words for
  * what the platform could not provide, and how variants are grouped on a chart.
@@ -808,7 +812,13 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   untested: { word: MISSING_REASON.notTested, detail: 'No run has finished yet.' },
   // The run envelope and its receipt (finance-backend #145, app/model_lab_envelope.py).
   envelope_not_served: { word: MISSING_REASON.notReported, detail: 'Not served for this run yet.' },
-  internal_plan_required: { word: MISSING_REASON.notReported, detail: 'Served on the internal plan only.' },
+  // A part the viewer's plan does not see. While finance-backend `PLAN_REASONS_ENABLED` is off, main
+  // sends `internal_plan_required` for a part withheld from Free (served from Pro up) as well as for
+  // the luck parts (internal only), so the words name no plan. The per-plan words below are read
+  // ahead of that switch (readers first).
+  internal_plan_required: { word: PLAN_LOCKED_WORD, detail: 'Not shown on your plan.' },
+  pro_plan_required: { word: PLAN_LOCKED_WORD, detail: 'Shown on the Pro plan and above.' },
+  premium_plan_required: { word: PLAN_LOCKED_WORD, detail: 'Shown on the Premium plan and above.' },
   results_expired: { word: MISSING_REASON.notReported, detail: 'Removed after its retention period.' },
   durable_result_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'This run kept no durable record.' },
   not_reported: { word: MISSING_REASON.notReported, detail: 'The engine did not report it.' },

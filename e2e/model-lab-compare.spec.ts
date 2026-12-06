@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { streamed } from './fixtures/streaming'
 
 /*
@@ -51,25 +52,46 @@ async function overflow(page: Page) {
 
 test('two runs of one job: What changed first, then the facts, then A − B with its 90% range and the charts', async ({ page }) => {
   await runOf(page, WINNERS)
-  await page.getByRole('link', { name: 'Compare with…' }).click()
+  await page.locator('[data-compare-entry]').click()
   await expect(page.getByRole('heading', { level: 1, name: 'Compare runs' })).toBeVisible()
-  // Only runs of this job are offered; this thesis first.
+  // Only this thesis's runs of this job are offered, from one read of the run index (round-3 "Pick two runs").
   const picker = page.locator('[data-run-picker]')
-  await expect(picker.locator('h3').first()).toHaveText('This thesis')
-  await picker.getByRole('link', { name: /Set of \d+ variants/ }).click()
+  await expect(picker).toContainText('Same thesis, same job · Beat a benchmark')
+  await picker.locator('[data-picker-run]', { hasText: /Set of \d+/ }).getByRole('link', { name: /as B$/ }).click()
   // A set asks for its variant.
   await expect(page.getByRole('heading', { name: 'Pick a variant for B' })).toBeVisible()
   await page.getByRole('list', { name: 'Variants' }).getByRole('link', { name: /v002/ }).click()
 
   await expect(page.locator('[data-comparable]')).toHaveAttribute('data-comparable', 'yes')
   await expect(page.locator('[data-job-guard]')).toHaveCount(0)
-  // Both sides name their job.
-  await expect(page.locator('[data-compare-side="A"]')).toContainText('Job · Beat')
-  await expect(page.locator('[data-compare-side="B"]')).toContainText('Job · Beat')
-  // What changed comes first, then the facts, then the difference and the charts.
+  // Both sides carry their job as the comparison serves it; the thesis bar names it once.
+  await expect(page.locator('[data-compare-side="A"]')).toHaveAttribute('data-side-job', 'Beat a benchmark')
+  await expect(page.locator('[data-compare-side="B"]')).toHaveAttribute('data-side-job', 'Beat a benchmark')
+  // And in words on each side's card, as the reader sees it.
+  for (const side of ['A', 'B']) await expect(page.locator(`[data-compare-side="${side}"] [data-side-job-text]`)).toHaveText(' · Job Beat a benchmark')
+  // The picker stays in the rail: this thesis's runs of this job, each with its "as B" link (the board's Change).
+  await expect(page.locator('[data-run-picker]')).toContainText('Same thesis, same job · Beat a benchmark')
+  await expect(page.locator('[data-run-picker]').getByRole('link', { name: /as B$/ }).first()).toBeAttached()
+  // A set row has no single points figure: it says why in the reason's own words, as the run rail does (never "Not recorded").
+  const setRow = page.locator('[data-run-picker] [data-picker-run]', { hasText: /Set of \d+/ }).first()
+  await expect(setRow.locator('[data-picker-points]')).toHaveAttribute('data-picker-points', 'missing')
+  await expect(setRow.locator('[data-picker-points] [data-missing-value]')).toHaveAttribute('data-reason', 'Not calculated')
+  await expect(page.locator('[data-run-picker]')).not.toContainText('Not recorded')
+  // Overview: what changed first, then B ahead of A beside the gap each year, then the shared chart.
   const top = async (selector: string) => (await page.locator(selector).first().boundingBox())!.y
-  const order = [await top('[data-what-changed]'), await top('[data-facts]'), await top('[data-difference]'), await top('[data-overlay]')]
+  const order = [await top('[data-what-changed]'), await top('[data-b-ahead]'), await top('[data-overlay]')]
   expect([...order].sort((x, y) => x - y)).toEqual(order)
+  await expect(page.locator('[data-b-ahead-points]')).toHaveText(/^[+−]\d+\.\d pts$/)
+  await expect(page.locator('[data-gap-years] [data-gap-year]').first()).toBeVisible()
+  await expect(page.locator('[data-side-by-side]')).toHaveCount(0)
+  // Only settings that differ, both sides named; no verdict words in them.
+  const rows = page.locator('[data-config-diff] tbody tr')
+  expect(await rows.count()).toBeGreaterThan(0)
+  await expect(page.locator('[data-config-diff]')).not.toContainText(/\b(better|worse|winner|beats|significant)\b/i)
+  // Measures: the facts, then A − B with its ranges.
+  await page.getByRole('navigation', { name: 'Compare' }).getByRole('link', { name: 'Measures' }).click()
+  await expect(page).toHaveURL(/[?&]tab=measures$/)
+  expect(await top('[data-facts]')).toBeLessThan(await top('[data-difference]'))
   const facts = page.locator('[data-fact]')
   await expect(facts).toHaveCount(5)
   for (const fact of ['period', 'snapshot', 'benchmark', 'costs', 'job']) await expect(page.locator(`[data-fact="${fact}"]`)).toHaveAttribute('data-state', 'same')
@@ -79,11 +101,8 @@ test('two runs of one job: What changed first, then the facts, then A − B with
   await expect(difference.locator('[data-range]').first()).toBeVisible()
   await expect(page.locator('[data-difference-chart] [data-band]')).toHaveCount(1)
   await expect(page.locator('[data-paired-years] li').first()).toBeVisible()
-  // Only settings that differ, both sides named.
-  const rows = page.locator('[data-config-diff] tbody tr')
-  expect(await rows.count()).toBeGreaterThan(0)
   // No verdict words in what the page says about the two runs (the thesis sentence is the reader's own).
-  for (const block of ['[data-facts]', '[data-difference]', '[data-config-diff]']) await expect(page.locator(block)).not.toContainText(/\b(better|worse|winner|beats|significant)\b/i)
+  for (const block of ['[data-facts]', '[data-difference]']) await expect(page.locator(block)).not.toContainText(/\b(better|worse|winner|beats|significant)\b/i)
   expect(await overflow(page)).toBeLessThanOrEqual(0)
 })
 
@@ -98,9 +117,11 @@ test('runs of different jobs: one honest line, the facts, no difference and no s
   await expect(page.locator('[data-fact="job"]')).toHaveAttribute('data-state', 'differs')
   await expect(page.locator('[data-fact="job"]').getByRole('img', { name: 'Differs' })).toBeVisible()
   for (const absent of ['[data-difference]', '[data-no-difference]', '[data-difference-chart]', '[data-overlay]', '[data-side-by-side]', '[data-config-diff]']) await expect(page.locator(absent)).toHaveCount(0)
-  // The guard leads: it sits above the facts. Both runs stay one click away, and B can be changed.
+  // The guard leads: it sits above the facts. Both runs stay one click away, and B can be changed in the rail.
   expect(await page.locator('[data-job-guard]').boundingBox().then((b) => b!.y)).toBeLessThan((await page.locator('[data-facts]').boundingBox())!.y)
-  await expect(page.locator('[data-compare-side="B"]').getByRole('link', { name: 'Change' })).toBeVisible()
+  await expect(page.locator('[data-not-compared]').getByRole('link', { name: 'Open A' })).toBeVisible()
+  await expect(page.locator('[data-not-compared]').getByRole('link', { name: 'Open B' })).toBeVisible()
+  await expect(page.locator('[data-run-picker]').getByRole('link', { name: /as B$/ }).first()).toBeVisible()
   expect(await overflow(page)).toBeLessThanOrEqual(0)
 })
 
@@ -123,7 +144,7 @@ test('no runs, or an address that does not read: how to pick two runs, and no li
 
 test('a run with no recorded job offers nothing to pair with', async ({ page }) => {
   await runOf(page, QUIET)
-  await page.getByRole('link', { name: 'Compare with…' }).click()
+  await page.locator('[data-compare-entry]').click()
   await expect(page.getByRole('heading', { level: 1, name: 'No job recorded' })).toBeVisible()
   await expect(page.locator('[data-run-picker]')).toHaveCount(0)
 })
@@ -146,4 +167,56 @@ test('a thesis offers Compare on two of its runs, of its one job, never all of t
   await page.getByRole('list', { name: 'Variants' }).getByRole('link', { name: /v002/ }).click()
   await expect(page.locator('[data-comparable]')).toHaveAttribute('data-comparable', 'yes')
   await expect(page.locator('[data-job-guard]')).toHaveCount(0)
+})
+
+test('on Free the difference is withheld by the plan, in its own words, never "not recorded"', async ({ page }) => {
+  await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent('role=investor;plan=free;detail=v2'), url: BASE }])
+  await runOf(page, WINNERS)
+  await page.locator('[data-compare-entry]').click()
+  await page.locator('[data-run-picker]').locator('[data-picker-run]', { hasText: /Set of \d+/ }).getByRole('link', { name: /as B$/ }).click()
+  await page.getByRole('list', { name: 'Variants' }).getByRole('link', { name: /v002/ }).click()
+  await expect(page.locator('[data-b-ahead]')).toContainText('Locked · plan')
+  await expect(page.locator('[data-b-ahead]')).toContainText('Not shown on your plan.')
+  await expect(page.locator('[data-plan-withheld]').first()).toContainText('Not shown on your plan.')
+  await expect(page.locator('[data-not-compared]')).toHaveCount(0)
+  for (const block of ['[data-b-ahead]', '[data-plan-withheld]']) await expect(page.locator(block).first()).not.toContainText(/not recorded/i)
+})
+
+// FV-35: the compare page keeps one fold of length on every plan, at the board's two widths.
+for (const plan of ['free', 'pro', 'internal'] as const) {
+  test(`compare on ${plan} stays within 1800 px at 1440 and 1700 px at 390`, async ({ page }) => {
+    await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(`role=investor;plan=${plan};detail=v2`), url: BASE }])
+    const set = fixtureId('results:set-1')
+    for (const [width, max] of [[1440, 1800], [390, 1700]] as const) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto(`/lab/compare?runs=${set}:v001,${set}:v002`)
+      await streamed(page)
+      await expect(page.getByRole('heading', { level: 1, name: 'Compare runs' })).toBeVisible()
+      expect(await page.evaluate(() => document.documentElement.scrollHeight), `${plan} at ${width}`).toBeLessThanOrEqual(max)
+    }
+  })
+}
+
+test('a side card with no points ahead says the variant\'s served reason, as the variants grid does', async ({ page }) => {
+  // Quiet's set of 6 serves no points ahead for some variants (a cash benchmark): the grid says "Not calculated".
+  await page.goto('/lab')
+  await page.getByRole('region', { name: 'Theses', exact: true }).getByRole('link', { name: QUIET }).first().click()
+  await page.getByRole('link', { name: 'Open set of 6 variants' }).click()
+  await expect(page.locator('[data-run-report="overview"]')).toBeVisible()
+  const testId = new URL(page.url()).pathname.split('/').pop()
+  await page.locator('[data-variants-link]').click()
+  const gaps = page.locator('[data-setting-grid] [data-grid-cell]:not([data-grid-cell="empty"])', { has: page.locator('[data-grid-points] [data-missing-value]') })
+  await expect(gaps.first()).toBeVisible()
+  const ids = await gaps.evaluateAll((cells) => cells.map((c) => c.getAttribute('data-grid-cell')))
+  expect(ids.length).toBeGreaterThanOrEqual(2)
+  const word = await gaps.first().locator('[data-grid-points] [data-missing-value]').getAttribute('data-reason')
+  expect(word).toBe('Not calculated')
+
+  await page.goto(`/lab/compare?runs=${testId}:${ids[0]},${testId}:${ids[1]}`)
+  await streamed(page)
+  for (const side of ['A', 'B']) {
+    const card = page.locator(`[data-compare-card="${side}"]`)
+    await expect(card.locator('[data-missing-value]')).toHaveAttribute('data-reason', word!)
+    await expect(card).not.toContainText('Not recorded')
+  }
 })

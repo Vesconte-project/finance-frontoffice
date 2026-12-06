@@ -88,7 +88,7 @@ jobs:
           retention-days: 14
 
   browser:
-    name: Browser QA (${{ matrix.shard }}/4)
+    name: Browser QA (${{ matrix.shard }}/6)
     needs: prepare
     if: needs.prepare.outputs.browser == 'true'
     runs-on: ubuntu-24.04
@@ -96,12 +96,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Four shards keep each well under Playwright's 10-minute global timeout.
+        # Six shards keep each well under Playwright's 10-minute global timeout.
         # On main 4cd7c16 (1 December 2026) one worker needed 18 minutes in all
         # and the slowest shard 6.6, half of it a benchmark since moved out of CI
-        # (docs/qa/browser-qa.md, "CI time budget"). Shards split by test count,
-        # not duration: check the slowest shard before adding a long test.
-        shard: [1, 2, 3, 4]
+        # (docs/qa/browser-qa.md, "CI time budget"). By 2db7259 (5 December) the
+        # Model Lab pages took the slowest of four shards to about 9.5 minutes, and
+        # on PR #220 two of four reached the global timeout with tests left.
+        # Shards split by test count, not duration: check the slowest shard
+        # before adding a long test.
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -160,7 +163,10 @@ jobs:
           fi
           # The runner's Azure apt mirror stalled font downloads in two runs.
           # Use the official Ubuntu archive; keep apt signature checks intact.
+          # On 6 December 2026 the official archive refused connections in three
+          # shards, so the Azure list is kept to fall back on (below).
           if [[ -f /etc/apt/apt-mirrors.txt ]]; then
+            sudo cp /etc/apt/apt-mirrors.txt "$RUNNER_TEMP/apt-mirrors.azure.txt"
             sudo sed -i \
               's|https\?://azure\.archive\.ubuntu\.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
               /etc/apt/apt-mirrors.txt
@@ -174,7 +180,15 @@ jobs:
               echo "Set aside $source"
             fi
           done
-          npx playwright install --with-deps chromium
+          # One archive down should not fail browser QA before any test runs: if the
+          # install fails, put the runner's own mirror list back and try once more.
+          if ! npx playwright install --with-deps chromium; then
+            if [[ -f "$RUNNER_TEMP/apt-mirrors.azure.txt" ]]; then
+              echo "Install failed on the official archive; retrying on the runner's mirror list"
+              sudo cp "$RUNNER_TEMP/apt-mirrors.azure.txt" /etc/apt/apt-mirrors.txt
+            fi
+            npx playwright install --with-deps chromium
+          fi
           mkdir -p "$DEBS"
           if compgen -G "/var/cache/apt/archives/*.deb" >/dev/null; then
             cp /var/cache/apt/archives/*.deb "$DEBS"/
@@ -190,7 +204,7 @@ jobs:
           PLAYWRIGHT_SERVER_MODE: production
           PLAYWRIGHT_CAPTURE: '1'
           BROWSER_SHARD: ${{ matrix.shard }}
-        run: npm run qa:browser -- --workers=1 "--shard=${BROWSER_SHARD}/4"
+        run: npm run qa:browser -- --workers=1 "--shard=${BROWSER_SHARD}/6"
 
       - name: Keep browser report and failure evidence for review
         if: always()

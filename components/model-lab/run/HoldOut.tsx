@@ -1,3 +1,5 @@
+import { cn } from '@/lib/utils'
+import Fold from '../results/Fold'
 import MissingValue from '@/components/ui/MissingValue'
 import { CHECK_STATE_WORD, FAMILY_CHECK_WORDS, hurdleText, onScale, valueText } from '@/lib/model-lab/checks'
 import type { CheckFamily, HoldOut as HoldOutView, HoldOutOpening } from '@/lib/model-lab/contract'
@@ -5,6 +7,7 @@ import { holdOutNone, holdOutPhase, openings, periodBar, secondJudgment, sealedM
 import { formatDayRange, formatFullDay, formatFullMoment } from '@/lib/format-date'
 import { StateMark } from './Checks'
 import OpenHoldOut from './OpenHoldOut'
+import { boardElement } from '@/lib/model-lab/board-elements'
 
 /*
  * The hold-out in block 3 (plan F3.1; frame §4.1 row O2; ia-and-checks §3.5):
@@ -23,7 +26,7 @@ const HATCH = 'repeating-linear-gradient(135deg, var(--text) 0 1.5px, transparen
 function Bar({ bar, opened }: { bar: PeriodBar; opened: readonly HoldOutOpening[] }) {
   const pctOf = (x: number) => `${(x * 100).toFixed(2)}%`
   return (
-    <figure className="space-y-1.5" data-holdout-bar="">
+    <figure className="space-y-1.5" data-holdout-bar="" {...boardElement('checks.holdout-timeline')}>
       <div className="relative h-5" role="img" aria-label={`Test periods ${formatFullDay(bar.start)} to the day before ${formatFullDay(bar.from)}; hold-out ${formatFullDay(bar.from)} to ${formatFullDay(bar.to)}${opened.length ? `, opened ${opened.length === 1 ? 'once' : `${opened.length} times`}` : ', not opened'}`}>
         <span className="absolute inset-y-1 left-0 rounded-l-sm bg-[var(--line-strong)]" style={{ width: pctOf(bar.publicShare) }} data-holdout-public="" />
         <span
@@ -93,7 +96,8 @@ function SeenBefore() {
 function Log({ h, runId }: { h: HoldOutView; runId: string }) {
   const list = openings(h)
   return (
-    <div id={LOG_ID} className="scroll-mt-24 space-y-1" data-holdout-log="">
+    // With no opening the log is one line ("Openings · None yet."), so the block keeps the board's height.
+    <div id={LOG_ID} className={cn('scroll-mt-24', list.length ? 'space-y-1' : 'flex flex-wrap items-baseline gap-x-2')} data-holdout-log="">
       <h4 className="text-caption text-content-muted">Openings</h4>
       {list.length ? (
         <ol className="space-y-1">
@@ -152,15 +156,19 @@ function JudgedTwice({ claim, h }: { claim: CheckFamily; h: HoldOutView }) {
   )
 }
 
-export default function HoldOut({ h, runId, variantId, kept, publicStart, claim }: {
+export default function HoldOut({ h, runId, variantId, kept, canOpen, publicStart, claim, foldRecord = false }: {
   h: HoldOutView
   runId: string
   variantId: string
   /** This variant stands for the thesis (its latest keep): the only one that may open. */
   kept: boolean
+  /** The viewer's plan may open a hold-out (finance-backend MINIMUM_PLAN `hold_out_open`: internal). */
+  canOpen: boolean
   /** The first day of the public run, for the bar. */
   publicStart: string | null
   claim: CheckFamily | null
+  /** Fold the record under the bar (seen before, the openings, the claims judged again) behind one line. */
+  foldRecord?: boolean
 }) {
   const phase = holdOutPhase(h)
   const bar = phase === 'sealed' || phase === 'opened' ? periodBar(h, publicStart) : null
@@ -175,34 +183,44 @@ export default function HoldOut({ h, runId, variantId, kept, publicStart, claim 
             <Status h={h} />
           </span>
         </h3>
-        {phase === 'sealed' && kept ? <OpenHoldOut testId={runId} variantId={variantId} logId={LOG_ID} /> : null}
+        {phase === 'sealed' && kept && canOpen ? <OpenHoldOut testId={runId} variantId={variantId} logId={LOG_ID} /> : null}
       </div>
-      {phase === 'sealed' && !kept ? <p className="text-caption text-content-muted" data-holdout-kept-only="">Only the kept variant can open it.</p> : null}
+      {phase === 'sealed' && !kept && canOpen ? <p className="text-caption text-content-muted" data-holdout-kept-only="">Only the kept variant can open it.</p> : null}
       {bar ? <Bar bar={bar} opened={opened} /> : phase === 'sealed' || phase === 'opened' ? (
         <p className="font-mono text-[12px] text-content-muted">{h.from && h.to ? formatDayRange(h.from, h.to) : null}</p>
       ) : null}
-      {h.seenBefore ? <SeenBefore /> : null}
-      {phase === 'sealed' || phase === 'opened' ? <Log h={h} runId={runId} /> : null}
-      {phase === 'opened' && !ownOpening ? <p className="text-caption text-content-muted" data-holdout-other-run="">Opened from another run of the same stocks and rule.</p> : null}
-      {phase === 'opened' && ownOpening && claim ? <JudgedTwice claim={claim} h={h} /> : null}
-      {phase === 'opened' && ownOpening && h.results ? (
-        <dl className="flex flex-wrap gap-x-8 gap-y-2" data-holdout-sealed="">
-          {sealedMetricRows(h.results).map((m) => (
-            <div key={m.key} className="space-y-0.5">
-              <dt className="text-caption text-content-muted">{m.name}</dt>
-              <dd className="font-mono text-[13px] tabular-nums text-content-primary">
-                {m.value === null ? <MissingValue variant="label" reason="Not recorded" subject={m.name} /> : m.key === 'totalReturn' || m.key === 'maxDrawdown' ? `${m.value > 0 ? '+' : m.value < 0 ? '−' : ''}${Math.abs(m.value * 100).toFixed(1)}%` : m.key === 'excessPoints' ? onScale(m.value, 'points') : m.value.toFixed(2)}
-              </dd>
-            </div>
-          ))}
-          <div className="space-y-0.5">
-            <dt className="text-caption text-content-muted">Days</dt>
-            <dd className="font-mono text-[13px] tabular-nums text-content-primary">{h.results.tradingDays === null ? <MissingValue variant="label" reason="Not recorded" subject="Days" /> : h.results.tradingDays.toLocaleString('en-US')}</dd>
-          </div>
-        </dl>
-      ) : phase === 'opened' && ownOpening ? (
-        <p className="text-caption text-content-muted">Sealed numbers not served.</p>
-      ) : null}
+      {(() => {
+        const parts = (
+          <>
+          {h.seenBefore ? <SeenBefore /> : null}
+          {phase === 'sealed' || phase === 'opened' ? <Log h={h} runId={runId} /> : null}
+          {phase === 'opened' && !ownOpening ? <p className="text-caption text-content-muted" data-holdout-other-run="">Opened from another run of the same stocks and rule.</p> : null}
+          {phase === 'opened' && ownOpening && claim ? <JudgedTwice claim={claim} h={h} /> : null}
+          {phase === 'opened' && ownOpening && h.results ? (
+            <dl className="flex flex-wrap gap-x-8 gap-y-2" data-holdout-sealed="">
+              {sealedMetricRows(h.results).map((m) => (
+                <div key={m.key} className="space-y-0.5">
+                  <dt className="text-caption text-content-muted">{m.name}</dt>
+                  <dd className="font-mono text-[13px] tabular-nums text-content-primary">
+                    {m.value === null ? <MissingValue variant="label" reason="Not recorded" subject={m.name} /> : m.key === 'totalReturn' || m.key === 'maxDrawdown' ? `${m.value > 0 ? '+' : m.value < 0 ? '−' : ''}${Math.abs(m.value * 100).toFixed(1)}%` : m.key === 'excessPoints' ? onScale(m.value, 'points') : m.value.toFixed(2)}
+                  </dd>
+                </div>
+              ))}
+              <div className="space-y-0.5">
+                <dt className="text-caption text-content-muted">Days</dt>
+                <dd className="font-mono text-[13px] tabular-nums text-content-primary">{h.results.tradingDays === null ? <MissingValue variant="label" reason="Not recorded" subject="Days" /> : h.results.tradingDays.toLocaleString('en-US')}</dd>
+              </div>
+            </dl>
+          ) : phase === 'opened' && ownOpening ? (
+            <p className="text-caption text-content-muted">Sealed numbers not served.</p>
+          ) : null}
+          </>
+        )
+        if (!foldRecord || !(phase === 'sealed' || phase === 'opened')) return parts
+        // On the run report the record under the bar is one line that opens: the block keeps the board's height (FV-35).
+        const words = [h.seenBefore ? 'Seen before' : null, 'Openings', phase === 'opened' && ownOpening && claim ? 'Claims on the hold-out' : null].filter(Boolean).join(' · ')
+        return <Fold summary={words} from="never"><div className="space-y-3">{parts}</div></Fold>
+      })()}
     </div>
   )
 }

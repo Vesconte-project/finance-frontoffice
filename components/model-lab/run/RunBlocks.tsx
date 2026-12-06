@@ -69,7 +69,7 @@ type Props = Readonly<{
   ledger: Readonly<{ at: number; of: number }> | null
   depth: Depth
   /** The hold-out surfaces (B3.1), on where the platform offers them (`holdOutShown`). */
-  holdOut?: Readonly<{ kept: boolean }> | null
+  holdOut?: Readonly<{ kept: boolean; canOpen: boolean; foldRecord?: boolean }> | null
   /** Where the survivorship limit's "See stocks used" leads: the claim block here, the Checks tab in the report. */
   namedLimitHref?: string
   /** Where the guard and check rows live: the report's Checks tab (FO-4); '' when they are on this page. */
@@ -453,7 +453,7 @@ export function runParts({ results, variant: v, detail, evidence, ledger, depth,
       </dl>
     ),
     holdOut: holdOut ? (
-      <HoldOut h={results.holdOut} runId={results.id} variantId={v.id} kept={holdOut.kept} publicStart={used?.start ?? dates[0] ?? null} claim={families?.claim ?? null} />
+      <HoldOut h={results.holdOut} runId={results.id} variantId={v.id} kept={holdOut.kept} canOpen={holdOut.canOpen} publicStart={used?.start ?? dates[0] ?? null} claim={families?.claim ?? null} foldRecord={holdOut.foldRecord} />
     ) : null,
     ranges: iv ? (
       <Part name="Range of the outcome" note="90% of resampled paths">

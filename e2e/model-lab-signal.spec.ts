@@ -181,14 +181,9 @@ test('a strategy run opens the run report: no signal parts and no "does not appl
   await open(page, 'advanced', SIGNAL, 'role=investor;detail=audit')
   await report('')
   await expect(page.locator('[data-run-block]')).toHaveCount(0)
-  await expect(page.locator('[data-result-block="outcome.headline"] [data-headline]')).toHaveCount(1)
-  // A served day count is printed after the range, with no mark.
-  await report('?tab=checks')
-  const period = page.locator('[data-result-block="honesty.envelope"] [data-period-used]')
-  await expect(period).toContainText(/\d days/)
-  await expect(period.locator('[data-period-days-missing]')).toHaveCount(0)
-  await report('?block=data.timing')
-  await expect(page.locator('[data-result-block="data.timing"] [data-part="When each input was known"]')).toHaveCount(1)
+  await expect(page.locator('[data-result-block="outcome.headline"] [data-job-measure]')).toHaveCount(1)
+  // Every tab of the report reads the strategy run, with no signal part on any of them.
+  for (const query of ['?tab=falls', '?tab=costs', '?tab=checks']) await report(query)
 })
 
 test('at 390 and 320 px the signal blocks stay inside the page, and a step’s mark opens its reason by keyboard', async ({ page }) => {
@@ -282,20 +277,30 @@ test('captures for the contact sheet (PLAYWRIGHT_CAPTURE=1)', async ({ browser }
     await p.screenshot({ path: join(out, `signal-page-${label}-${scheme}-${width}.png`), fullPage: true, animations: 'disabled' })
     await context.close()
   }
-  // The #178 follow-ups on a strategy run, which opens the run report (FO-4): the audit axis ends
-  // (Checks tab), and a missing moment beside the timing track (the timing block opened in full).
+  // The #178 follow-ups on a strategy run, which opens the run report (FO-4). The round-3 boards draw
+  // no "Placebo and leakage" block and no data-timing block (RunReport-Checks, RunReport, ResultBlocks):
+  // the placebo is a row of "Could it be luck?" (drawn as the internal plan sees it), and when inputs
+  // were known and trades were placed are rows of the guard list. Those are captured.
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: 'light', reducedMotion: 'reduce' })
   const p = await context.newPage()
-  await open(p, 'advanced', `${STRATEGY}?tab=checks`, 'role=investor;detail=audit', '[data-run-report="checks"]')
+  await open(p, 'advanced', `${STRATEGY}?tab=checks`, 'role=investor;plan=internal;detail=audit', '[data-run-report="checks"]')
   await p.addStyleTag({ content: HIDE_FIXED })
-  await p.locator('[data-leakage-audit]').screenshot({ path: join(out, 'nits-audit-axis-advanced-light-1440.png'), animations: 'disabled' })
-  await open(p, 'advanced', `${STRATEGY}?block=data.timing`, 'role=investor;detail=audit', '[data-run-report="overview"]')
+  await expect(p.locator('[data-leakage-audit], [data-timing-lines]')).toHaveCount(0)
+  const luck = p.locator('[data-board-element="checks.luck"]')
+  await expect(luck.locator('[data-check-line]', { hasText: 'Placebo' })).toHaveCount(1)
+  await luck.screenshot({ path: join(out, 'nits-luck-placebo-advanced-light-1440.png'), animations: 'disabled' })
+  const guards = p.locator('#guards')
+  await expect(guards.locator('[data-check-row="traded_after_signal"]')).toHaveCount(1)
+  await guards.screenshot({ path: join(out, 'nits-guards-audit-advanced-light-1440.png'), animations: 'disabled' })
+  // A bundle with no recorded lag: each guard row still says its state in words.
+  await open(p, 'advanced', `${STRATEGY}?tab=checks`, 'role=investor;plan=internal;detail=no-lag', '[data-run-report="checks"]')
   await p.addStyleTag({ content: HIDE_FIXED })
-  await p.locator('[data-timing-lines]').screenshot({ path: join(out, 'nits-timing-track-advanced-light-1440.png'), animations: 'disabled' })
-  // A bundle with no recorded lag: used and traded stay off the axis, each with its mark and reason.
-  await open(p, 'advanced', `${STRATEGY}?block=data.timing`, 'role=investor;detail=no-lag', '[data-run-report="overview"]')
-  await p.addStyleTag({ content: HIDE_FIXED })
-  await p.locator('[data-timing-lines]').screenshot({ path: join(out, 'nits-timing-no-lag-advanced-light-1440.png'), animations: 'disabled' })
+  await expect(guards.locator('[data-check-row]')).toHaveCount(6)
+  for (const row of await guards.locator('[data-check-row]').all()) {
+    await expect(row).toHaveAttribute('data-check-state', /^(holds|does_not_hold|not_evaluated|not_applicable)$/)
+    await expect(row.locator(':scope > span').last()).toHaveText(/^(Holds|Does not hold|Not evaluated|Does not apply)$/)
+  }
+  await guards.screenshot({ path: join(out, 'nits-guards-no-lag-advanced-light-1440.png'), animations: 'disabled' })
   await context.close()
   writeFileSync(join(out, 'words.json'), JSON.stringify(words, null, 2))
 })
