@@ -63,12 +63,15 @@ function Card({ title, href, element, children }: { title: string; href: string 
   )
 }
 
-/** Worst fall: the run's deepest fall, beside its benchmark's (not served yet: Being built in place). */
+/**
+ * Worst fall: the run's served deepest fall (ENG-374), beside its benchmark's (not served yet:
+ * Being built in place). With neither a value nor a reason (an older backend), Being built too.
+ */
 export function WorstFallCard({ fall, missing, benchmark, family, href }: { fall: number | null; missing: Readonly<{ word: string; detail: string }> | null; benchmark: string; family: string | null; href: string | null }) {
   return (
     <Card title="Worst fall" href={href} element="run.card-worst-fall">
       {fall === null ? (
-        <p className="font-mono text-2xl">{missing ? <MissingValue variant="label" reason={missing.word} detail={missing.detail} subject="Worst fall" /> : null}</p>
+        <p className="font-mono text-2xl">{missing ? <MissingValue variant="label" reason={missing.word} detail={missing.detail} subject="Worst fall" /> : <BeingBuiltCell subject="Worst fall" width={96} height={28} />}</p>
       ) : (
         <p className="font-mono text-2xl tabular-nums text-content-primary" data-worst-fall="">{fallText(fall)}</p>
       )}

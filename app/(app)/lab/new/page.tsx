@@ -14,6 +14,7 @@ import { ideaByKey } from '@/lib/model-lab/ideas'
 import { DEFAULT_SENTENCE } from '@/lib/model-lab/thesis-sentence'
 import { isUuid } from '@/lib/model-lab/validate'
 import { labHref } from '@/lib/model-lab/ia'
+import { unreadContext } from '@/lib/model-lab/theses'
 
 export const dynamic = 'force-dynamic'
 
@@ -83,7 +84,12 @@ export default async function NewTestPage({ searchParams }: { searchParams: Prom
     const detail = await load(() => source.getThesis(thesisId!))
     if (!detail.ok) return <Problem error={detail.error} back={BACK} />
     const { sentence, assets } = detail.data.summary
-    initial = { ...initial, sentence, assets, thesisId, mode: query.edit === '1' ? 'edit' : 'again' }
+    initial = { ...initial, sentence, assets, thesisId, mode: query.edit === '1' ? 'edit' : 'again', context: detail.data.context ?? null }
+  } else if (initial.thesisId !== null) {
+    // "Test again" read the run's settings, not its thesis: the run context is one more read, fail-open.
+    const id = initial.thesisId
+    const detail = await load(() => source.getThesis(id))
+    initial = { ...initial, context: detail.ok ? detail.data.context ?? null : unreadContext() }
   }
 
   const capabilities = await load(() => source.capabilities())

@@ -5,7 +5,10 @@ import LabPath from '@/components/model-lab/LabPath'
 import Problem from '@/components/model-lab/Problem'
 import ComparePrompt from '@/components/model-lab/compare/ComparePrompt'
 import { ConfigDiff, Difference, Facts, JobGuardLine, SideBySide, type CompareSideView } from '@/components/model-lab/compare/CompareView'
-import { BAheadHero, canOverlay, CompareReturn, GapEachYear, PickTwo, SideCard } from '@/components/model-lab/results/CompareBlocks'
+import { BAheadHero, canOverlay, CompareReturn, GapEachYear, PickTwo, SideCard, type PickerSearch } from '@/components/model-lab/results/CompareBlocks'
+import { nextView, parseRunsView, previousView, runsQueryOf, withPickerParams } from '@/lib/model-lab/runs-view'
+import { readRunSearch, searches } from '@/lib/model-lab/run-search'
+import type { RunsQuery } from '@/lib/model-lab/read-models'
 import FamilyMark from '@/components/model-lab/frame/FamilyMark'
 import LabTabs from '@/components/model-lab/frame/LabTabs'
 import PageFrame from '@/components/model-lab/frame/PageFrame'
@@ -84,8 +87,29 @@ const readTab = (x: unknown): CompareTab => (typeof x === 'string' && (COMPARE_T
 const withTab = (href: string, tab: CompareTab) => (tab === 'overview' ? href : `${href}${href.includes('?') ? '&' : '?'}tab=${tab}`)
 const FAMILY_OF_WHO: Readonly<Record<string, string>> = { momentum: 'Momentum', lowvol: 'Volatility', value: 'Value', quality: 'Quality', growth: 'Growth', liquid: 'Liquidity' }
 
-export default async function ComparePage({ searchParams }: { searchParams: Promise<{ runs?: string | string[]; tab?: string | string[] }> }) {
+type CompareQuery = { runs?: string | string[]; tab?: string | string[]; q?: string | string[]; cursor?: string | string[]; trail?: string | string[] }
+
+export default async function ComparePage({ searchParams }: { searchParams: Promise<CompareQuery> }) {
   const query = await searchParams
+  // The picker's search and page (round-3 Compare "Search runs"), read as the Runs page reads its own.
+  const pick = parseRunsView({ q: query.q, cursor: query.cursor, trail: query.trail })
+  const pickQuery = (job: Job, thesisId: string): RunsQuery => ({ ...runsQueryOf({ ...pick, kept: null, universeKind: null, thesisId }, job), job })
+  const pickerSearch = (here: string, tab: string | null, nextCursor: string | null): PickerSearch => {
+    const [action, raw] = here.split('?')
+    const hidden: Record<string, string> = Object.fromEntries(new URLSearchParams(raw ?? ''))
+    if (tab && tab !== 'overview') hidden.tab = tab
+    const base = tab && tab !== 'overview' ? withTab(here, tab as CompareTab) : here
+    const previous = previousView(pick)
+    return {
+      action,
+      hidden,
+      value: pick.q,
+      filtered: searches(readRunSearch(pick.q)),
+      clearHref: base,
+      previousHref: previous ? withPickerParams(base, previous) : null,
+      nextHref: nextCursor ? withPickerParams(base, nextView(pick, nextCursor)) : null,
+    }
+  }
   const { refs, valid } = readRunsParam(query.runs)
   const tab = readTab(query.tab)
   const back = { href: labHref.home(), label: 'Lab home' }
@@ -103,8 +127,8 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   const head = <h1 className="text-page-title text-content-primary">{TITLE}</h1>
 
   // A set side without its variant: ask for it first, A before B.
-  const pick = (r: TestResults, ref: CompareRef) => r.status === 'completed' && isSet(r) && !ref.variantId
-  if (pick(ra, a)) {
+  const pickVariant = (r: TestResults, ref: CompareRef) => r.status === 'completed' && isSet(r) && !ref.variantId
+  if (pickVariant(ra, a)) {
     return (
       <div className="space-y-5">
         {path}
@@ -119,16 +143,16 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
     const job = ra.job ?? (own.ok ? own.data.summary.job ?? null : null)
     if (!job) return <ComparePrompt id="lab.compare.no-job" href={labHref.run(a.testId)} />
     // One read of the run index for this thesis and job: never one read per thesis or run.
-    const index = await load(() => source.listRuns({ job: job as Job, thesisId: ra.thesisId }))
+    const index = await load(() => source.listRuns(pickQuery(job as Job, ra.thesisId)))
     return (
       <div className="space-y-5">
         {path}
         {head}
-        <PickTwo items={index.ok ? index.data.items.filter((i) => i.status === 'completed' && (i.testId !== a.testId || i.variants > 1)) : null} itemsMissing={MISSING_REASON.notLoaded} jobName={jobLabel(job)} aId={a.testId} bId={null} hrefA={(id) => labHref.compare({ testId: id })} hrefB={(id) => labHref.compare(a, { testId: id })} />
+        <PickTwo items={index.ok ? index.data.items.filter((i) => i.status === 'completed' && (i.testId !== a.testId || i.variants > 1)) : null} itemsMissing={MISSING_REASON.notLoaded} jobName={jobLabel(job)} aId={a.testId} bId={null} hrefA={(id) => labHref.compare({ testId: id })} hrefB={(id) => labHref.compare(a, { testId: id })} search={pickerSearch(labHref.compare(a), null, index.ok ? index.data.nextCursor : null)} />
       </div>
     )
   }
-  if (pick(rb, b)) {
+  if (pickVariant(rb, b)) {
     return (
       <div className="space-y-5">
         {path}
@@ -176,7 +200,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   const sb = side('B', rb, vb, testsB, db)
   const thesis = ta.ok ? ta.data : null
   const job = guard.a ?? ra.job ?? null
-  const index = job ? await load(() => source.listRuns({ job: job as Job, thesisId: ra.thesisId })) : null
+  const index = job ? await load(() => source.listRuns(pickQuery(job as Job, ra.thesisId))) : null
   const family = thesis ? FAMILY_OF_WHO[thesis.summary.sentence.who] ?? null : null
   const benchmark = va?.benchmarkSymbol ?? 'Benchmark'
   const whyNot = c.unavailable.difference
@@ -242,7 +266,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
     <BeingBuilt size="block" height={420} label="Features side by side" headingLevel="h2">The features each run learned from, and which differ.</BeingBuilt>
   ) : overview
   const picker = (
-    <PickTwo items={index?.ok ? index.data.items.filter((i) => i.status === 'completed') : null} itemsMissing={index ? MISSING_REASON.notLoaded : 'Not shown'} jobName={job ? jobLabel(job) : null} aId={a.testId} bId={b.testId} hrefA={(id) => labHref.compare({ testId: id }, b)} hrefB={(id) => labHref.compare(a, { testId: id })} />
+    <PickTwo items={index?.ok ? index.data.items.filter((i) => i.status === 'completed') : null} itemsMissing={index ? MISSING_REASON.notLoaded : 'Not shown'} jobName={job ? jobLabel(job) : null} aId={a.testId} bId={b.testId} hrefA={(id) => labHref.compare({ testId: id }, b)} hrefB={(id) => labHref.compare(a, { testId: id })} search={index ? pickerSearch(here, tab, index.ok ? index.data.nextCursor : null) : null} />
   )
   return (
     <div data-comparable={!withheld && c.comparable ? 'yes' : 'no'} data-job-state={guard.state}>

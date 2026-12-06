@@ -871,3 +871,36 @@ test('the horizon picks one value on a segmented control, and several as toggles
   await several.getByRole('button', { name: '10' }).click()
   await expect(several.getByRole('button', { name: '10' })).toHaveAttribute('aria-pressed', 'false')
 })
+
+/*
+ * ENG-367: for a thesis that has runs, the Review's run context reads the thesis's served
+ * `context`: the variants it has tried (locked by plan on Free), the run number this run takes
+ * and the last run's result. Nothing is counted in the browser.
+ */
+async function thesisId(page: Page): Promise<string> {
+  await page.goto('/lab')
+  const href = await page.getByRole('region', { name: 'Theses', exact: true }).getByRole('link', { name: /Recent strong performers among my quality stocks/ }).first().getAttribute('href')
+  const id = href!.split('/').pop()!.split('?')[0]
+  expect(id).toMatch(/^[0-9a-f-]{36}$/)
+  return id
+}
+
+for (const [plan, tried] of [['pro', 'value'], ['free', 'locked']] as const) {
+  test(`Review on a thesis with runs (${plan}): the run context reads the thesis's served context`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await preview(page, `role=investor;plan=${plan}`)
+    const id = await thesisId(page)
+    await page.goto(`/lab/new?thesis=${id}&step=review`)
+    const context = page.locator('[data-board-element="composer-review.run-context"]')
+    await expect(context).toHaveAttribute('data-run-context', 'served', { timeout: 30_000 })
+    await expect(context).toContainText(/Lands in this thesis as run\s*\d+\./)
+    await expect(context.locator('[data-context-value="Next run number"]')).toHaveText(/^\d+$/)
+    await expect(context.locator('[data-context-value="Last run"]')).toHaveText(/^[A-Z][a-z]{2} \d{1,2}(, \d{4})?$/)
+    if (tried === 'value') {
+      await expect(context.locator('[data-context-value="Variants tried before"]')).toHaveText(/^\d+$/)
+    } else {
+      await expect(context.locator('[data-context-missing="Variants tried before"] [data-missing-value]')).toHaveAttribute('data-reason', 'Locked · plan')
+    }
+    await expect(context.locator('[data-being-built]')).toHaveCount(0)
+  })
+}

@@ -1,6 +1,7 @@
 import type { HyperBlock } from './settings'
 import type { ThesisSentence } from './thesis-sentence'
 import type { Job } from './jobs'
+import type { ThesisContext } from './theses'
 
 /**
  * The Model Lab data contract: what the frontoffice reads from and sends to the
@@ -261,6 +262,8 @@ export type ThesisDetail = Readonly<{
   lineage: Lineage | null
   /** The thesis's latest keep (finance-backend #155), or null when nothing was kept. Absent from older backends. */
   standing?: KeepRecord | null
+  /** ENG-367: what was tried and where the next run lands (`theses.ts`, `parseThesisContext`); every field null with `not_served` on an older backend. */
+  context?: ThesisContext
 }>
 
 /* ---------- tests, quotes and runs ---------- */
@@ -382,7 +385,7 @@ export type Run = Readonly<{
 
 export type VariantValues = Readonly<Record<string, ParamValue>>
 export type ResultMetric = 'netReturn' | 'excessPoints' | 'sharpe' | 'hitRate'
-export type ResultField = ResultMetric | 'series' | 'dates' | 'benchmarkSeries' | 'receipt' | 'envelope' | 'checks' | 'intervals' | 'chanceLine' | 'stageCounts' | 'setResults'
+export type ResultField = ResultMetric | 'series' | 'dates' | 'benchmarkSeries' | 'receipt' | 'envelope' | 'checks' | 'intervals' | 'chanceLine' | 'stageCounts' | 'setResults' | 'worstFall'
 /** Why a field is null: a reason code from the platform. `lib/model-lab/results.ts` words it. */
 export type Unavailable = Readonly<Partial<Record<ResultField, string>>>
 
@@ -400,6 +403,12 @@ export type Variant = Readonly<{
   sharpe: number | null
   /** 0 to 1: the share of held position-days with a positive contribution. Not model accuracy. */
   hitRate: number | null
+  /**
+   * PERCENT, 0 or negative: the variant's deepest fall, the durable record's `max_drawdown`
+   * (finance-backend REQ-058, ENG-374), the same figure the run index serves in `numbers`.
+   * Null with `unavailable.worstFall`; absent from an older backend (drawn "Being built").
+   */
+  worstFall?: number | null
   /** Value of 1 held from the start; one point per date. */
   series: readonly number[] | null
   /** Set only when the variants do not share one axis; otherwise `TestResults.dates` applies. */
@@ -1353,6 +1362,12 @@ export type DifferenceYear = Readonly<{
   days: number
   firstDate: string
   lastDate: string
+  /**
+   * Why a figure of this year is null (finance-backend REQ-057, ENG-373), keyed by field
+   * (`aReturn`, `bReturn`, `differencePoints`); empty when the three are served. Today the only
+   * reason is `nonfinite_estimate`. Absent from an older backend.
+   */
+  unavailable?: Readonly<Record<string, string>>
 }>
 
 /** A minus B on the dates both runs share. `daily` is a fraction; totals are percentage points. */

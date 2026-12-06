@@ -2,6 +2,7 @@ import { KNOWN_JOBS, readJob, type Job } from './jobs'
 import { LAB_BASE, RUN } from './ia'
 import { RUN_FILTER_KINDS, RUNS_PAGE, type RunFilterKind, type RunsQuery } from './read-models'
 import type { RunIndexItem, RunIndexPage } from './run-index'
+import { readRunSearch, runSearchFilter } from './run-search'
 
 /*
  * The Runs index page (FO-5, round-3 Runs board): its address, the job it opens on, its
@@ -36,6 +37,10 @@ const MAX_SEARCH = 100
 export type RunsView = Readonly<{
   /** Null: no job asked for; the page opens on the largest one. */
   job: Job | null
+  /**
+   * The search as typed (`run-search.ts` reads it: theses, a ticker or days). The address keeps
+   * the words; a search that cannot be sent (not a real day) stays in the box, filtering nothing.
+   */
   q: string | null
   kept: boolean | null
   universeKind: RunFilterKind | null
@@ -133,7 +138,7 @@ export function runsQueryOf(view: RunsView, job: Job): RunsQuery {
     job,
     ...(view.universeKind ? { universeKind: view.universeKind } : {}),
     ...(view.kept !== null ? { kept: view.kept } : {}),
-    ...(view.q ? { q: view.q } : {}),
+    ...runSearchFilter(readRunSearch(view.q)),
     ...(view.thesisId ? { thesisId: view.thesisId } : {}),
     ...(view.cursor ? { cursor: view.cursor } : {}),
     limit: RUNS_PER_PAGE,
@@ -256,4 +261,18 @@ export function thesisRunsSource(page: RunIndexPage | null, testCount: number): 
     .sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
     .map(([j, count]) => ({ job: j, count }))
   return { kind: 'index', others }
+}
+
+/* ---------- the Compare picker: the same search and keyset pages on another address ---------- */
+
+/** An address with a picker's search and page (`q`, `cursor`, `trail`) added; filters that are off are left out. */
+export function withPickerParams(base: string, view: Pick<RunsView, 'q' | 'cursor' | 'trail'>): string {
+  const params = new URLSearchParams()
+  if (view.q) params.set('q', view.q)
+  if (view.cursor) {
+    params.set('cursor', view.cursor)
+    if (view.trail.length) params.set('trail', view.trail.slice(-MAX_TRAIL).join(TRAIL_SEPARATOR))
+  }
+  const text = params.toString()
+  return text ? `${base}${base.includes('?') ? '&' : '?'}${text}` : base
 }
