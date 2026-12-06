@@ -113,7 +113,8 @@ function reasons(value: unknown): Record<string, string> {
 
 const HEADLINE = [['return_after_costs', 'returnAfterCosts'], ['benchmark_return', 'benchmarkReturn'], ['worst_fall', 'worstFall']] as const
 
-function numbers(value: unknown): RunNumbers {
+/** A run's `numbers` as served (snake_case), the index's and `GET /theses/{id}` `tests[]`'s. A shape that does not fit is `upstream`. */
+export function numbers(value: unknown): RunNumbers {
   if (!isRecord(value)) fail()
   const unavailable = reasons(value.unavailable)
   const out: Record<string, number | null> = {}

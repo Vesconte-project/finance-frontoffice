@@ -78,6 +78,22 @@ export function headlineBars(v: Variant, detail: VariantDetail | null, indexBenc
   return { run: v.netReturn, benchmark: base?.benchmarkReturn ?? indexBenchmark ?? null }
 }
 
+/**
+ * A variant's worst fall as finance-backend serves it on the results (`variants[].worst_fall`,
+ * ENG-374): the value in PERCENT (0 or below), or the served reason, or `being-built` when an
+ * older backend sends no field. Read, never derived from the detail's episodes or stress rows.
+ */
+export type ServedFall =
+  | Readonly<{ kind: 'value'; value: number }>
+  | Readonly<{ kind: 'missing'; word: string; detail: string }>
+  | Readonly<{ kind: 'being-built' }>
+
+export function servedFall(v: Pick<Variant, 'worstFall' | 'unavailable'>): ServedFall {
+  if (v.worstFall === undefined) return { kind: 'being-built' }
+  if (v.worstFall === null) return { kind: 'missing', word: reasonWord(v.unavailable.worstFall), detail: reasonText(v.unavailable.worstFall) }
+  return { kind: 'value', value: v.worstFall }
+}
+
 /** The run's worst fall in PERCENT: the as-run stress row's max drawdown, else its deepest fall episode. */
 export function worstFall(detail: VariantDetail | null): number | null {
   const base = baseScenario(detail?.stress)
@@ -351,4 +367,62 @@ export function pointsCell(item: Pick<RunIndexItem, 'numbers'>): PointsCell {
   const reason = item.numbers.unavailable.excessPoints
   if (reason === NOT_SERVED) return { kind: 'being-built' }
   return { kind: 'missing', word: reasonWord(reason), detail: reasonText(reason) }
+}
+
+/* ---------- a set: every variant, points ahead against worst fall (RunSet "Every variant") ---------- */
+
+/** A tick range of `count` steps that holds every value; the step is 1, 2 or 5 times a power of ten. */
+export function niceTicks(values: readonly number[], count = 4): readonly number[] {
+  if (values.length === 0) return [0]
+  let lo = Math.min(...values)
+  let hi = Math.max(...values)
+  if (lo === hi) {
+    lo -= 1
+    hi += 1
+  }
+  const raw = (hi - lo) / count
+  const power = 10 ** Math.floor(Math.log10(raw))
+  const step = [1, 2, 5, 10].map((m) => m * power).find((s) => s >= raw) ?? 10 * power
+  const start = Math.floor(lo / step) * step
+  const ticks: number[] = []
+  // Up to the first tick at or above the highest value, so every value sits inside the axis.
+  for (let t = start; ticks.length < 2 || ticks[ticks.length - 1] < hi - step * 1e-9; t += step) ticks.push(Number(t.toFixed(10)))
+  return ticks
+}
+
+export type ScatterDot = Readonly<{ variant: Variant; points: number; fall: number; x: number; y: number }>
+export type ScatterMissing = Readonly<{ variant: Variant; part: 'points' | 'fall'; word: string; detail: string }>
+export type VariantScatter = Readonly<{
+  dots: readonly ScatterDot[]
+  /** Variants with no point to place, each with the served reason of the part it lacks. */
+  missing: readonly ScatterMissing[]
+  /** Worst fall ticks in PERCENT, deepest first (left); points ticks low to high. */
+  fallTicks: readonly number[]
+  pointsTicks: readonly number[]
+  /** Every variant's worst fall is absent (an older backend): the chart is Being built. */
+  notServed: boolean
+}>
+
+/**
+ * The scatter's marks: x is the served worst fall (left deeper, right milder), y the served
+ * points ahead, both shares of the plot from 0 to 1. A variant without either served value is
+ * kept off the plot and listed with its reason (FV-19), never placed at 0.
+ */
+export function variantScatter(results: Pick<TestResults, 'variants'>): VariantScatter {
+  const notServed = results.variants.every((v) => v.worstFall === undefined)
+  const placed: { variant: Variant; points: number; fall: number }[] = []
+  const missing: ScatterMissing[] = []
+  for (const v of results.variants) {
+    const fall = servedFall(v)
+    if (v.excessPoints === null) missing.push({ variant: v, part: 'points', word: reasonWord(v.unavailable.excessPoints), detail: reasonText(v.unavailable.excessPoints) })
+    else if (fall.kind === 'missing') missing.push({ variant: v, part: 'fall', word: fall.word, detail: fall.detail })
+    else if (fall.kind === 'being-built') missing.push({ variant: v, part: 'fall', word: reasonWord('not_built'), detail: reasonText('not_built') })
+    else placed.push({ variant: v, points: v.excessPoints, fall: fall.value })
+  }
+  const fallTicks = niceTicks(placed.map((d) => d.fall))
+  const pointsTicks = niceTicks([0, ...placed.map((d) => d.points)])
+  const [f0, f1] = [fallTicks[0], fallTicks[fallTicks.length - 1]]
+  const [p0, p1] = [pointsTicks[0], pointsTicks[pointsTicks.length - 1]]
+  const dots = placed.map((d) => ({ ...d, x: (d.fall - f0) / (f1 - f0), y: (d.points - p0) / (p1 - p0) }))
+  return { dots, missing, fallTicks, pointsTicks, notServed }
 }

@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { Suspense } from 'react'
-import { ChevronDown, Search } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import LabErrorPrompt from '@/components/model-lab/Problem'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
 import PageFrame from '@/components/model-lab/frame/PageFrame'
@@ -17,6 +17,8 @@ import { labContext, load } from '@/lib/model-lab/context'
 import { LAB_NAV, labHref } from '@/lib/model-lab/ia'
 import { jobInfo, stocksLabel, thesisFamily } from '@/lib/model-lab/lab-home'
 import { RUN_FILTER_KINDS, UNIVERSE_KINDS, type RunFilterKind } from '@/lib/model-lab/read-models'
+import { readRunSearch, runSearchChip, searches } from '@/lib/model-lab/run-search'
+import RunSearchBox from '@/components/model-lab/runs/RunSearchBox'
 import { RUNS_PATH, RUNS_PER_PAGE, groupByThesis, jobChoices, largestJob, nextView, pageNumber, parseRunsView, previousView, rowsLine, runsHref, runsQueryOf, withFilters, type RunsView } from '@/lib/model-lab/runs-view'
 import { cn } from '@/lib/utils'
 import { BeingBuiltCell } from '@/components/ui/BeingBuilt'
@@ -116,7 +118,7 @@ async function RunsBody({ view }: { view: RunsView }) {
   const shown: RunsView = { ...asked, job }
   const { items, counts, nextCursor } = page.data
   const info = jobInfo(job, catalogue)
-  const filtered = shown.q !== null || shown.kept !== null || shown.universeKind !== null || shown.thesisId !== null
+  const filtered = searches(readRunSearch(shown.q)) || shown.kept !== null || shown.universeKind !== null || shown.thesisId !== null
   const anyRuns = Object.values(counts.byJob).some((n) => n > 0)
   const thesisById = new Map(theses.ok ? theses.data.map((t) => [t.id, t] as const) : [])
   // A thesis's counts are known only when this page holds every run of the job (one page, no next).
@@ -312,29 +314,16 @@ function Filters({ view, caps, thesisTitle }: { view: RunsView; caps: Capabiliti
   // Kinds the catalogue serves that the index cannot filter on: named, tagged, not offered.
   const served = caps ? caps.universes.map((u) => u.kind) : [...UNIVERSE_KINDS]
   const others = served.filter((k) => !(RUN_FILTER_KINDS as readonly string[]).includes(k) && OTHER_KIND_WORD[k])
+  const searchChip = runSearchChip(readRunSearch(view.q))
   return (
     <div className="space-y-2 sm:space-y-3" data-runs-filters="">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:gap-y-3">
-        <form action={RUNS_PATH} method="get" role="search" className="flex min-w-0 flex-1 basis-full items-center gap-2 sm:basis-72">
+        <RunSearchBox action={RUNS_PATH} value={view.q} label="Search runs" placeholder="Search theses, tickers or dates" className="basis-full sm:basis-72">
           {view.job ? <input type="hidden" name="job" value={view.job} /> : null}
           {view.kept !== null ? <input type="hidden" name="kept" value={String(view.kept)} /> : null}
           {view.universeKind ? <input type="hidden" name="universe_kind" value={view.universeKind} /> : null}
           {view.thesisId ? <input type="hidden" name="thesis" value={view.thesisId} /> : null}
-          <label className="relative min-w-0 flex-1">
-            <span className="sr-only">Search runs</span>
-            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-content-muted" />
-            <input
-              type="search"
-              name="q"
-              defaultValue={view.q ?? ''}
-              maxLength={100}
-              placeholder="Search theses"
-              className="h-10 w-full rounded-md border border-[var(--line)] bg-[var(--surface)] pl-9 pr-3 text-body-sm text-content-primary placeholder:text-content-muted focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
-            />
-          </label>
-          {/* Enter searches (round-3 Runs draws no button); the button stays for assistive technology. */}
-          <button type="submit" className="sr-only">Search</button>
-        </form>
+        </RunSearchBox>
         {/* Round-3 Runs: the search, Stocks and Kept share one line from 640 px. */}
         <StocksMenu view={view} others={others} />
         <span className="inline-flex items-center gap-2">
@@ -348,7 +337,7 @@ function Filters({ view, caps, thesisTitle }: { view: RunsView; caps: Capabiliti
           {view.thesisId ? (
             <FilterChip label={`This thesis: ${truncate(thesisTitle ?? '', 32)}`} active href={runsHref(withFilters(view, { thesisId: null }))} title="Show every thesis" analyticsId="model_lab_runs_thesis" />
           ) : null}
-          {view.q ? <FilterChip label={`“${truncate(view.q, 24)}”`} active href={runsHref(withFilters(view, { q: null }))} title="Clear the search" analyticsId="model_lab_runs_search" /> : null}
+          {searchChip ? <FilterChip label={searchChip} active href={runsHref(withFilters(view, { q: null }))} title="Clear the search" analyticsId="model_lab_runs_search" /> : null}
       </div>
     </div>
   )

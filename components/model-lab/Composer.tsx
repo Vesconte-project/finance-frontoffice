@@ -78,6 +78,8 @@ import {
 import type { UniverseKind, UniverseRule } from '@/lib/model-lab/read-models'
 import type { UniverseResolution } from '@/lib/model-lab/universes'
 import { describeThesis, type ThesisSentence } from '@/lib/model-lab/thesis-sentence'
+import type { ThesisContext } from '@/lib/model-lab/theses'
+import { benchmarkSymbol } from '@/lib/model-lab/run-strip'
 import { labHref, RUN } from '@/lib/model-lab/ia'
 
 /**
@@ -107,6 +109,8 @@ export type ComposerInitial = Readonly<{
   settings?: Draft | null
   /** The run those settings come from. */
   againOf?: string | null
+  /** ENG-367: the existing thesis's served `context` (what was tried, where the run lands); absent for a new thesis. */
+  context?: ThesisContext | null
 }>
 
 type ComposerProps = {
@@ -753,7 +757,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                     <PriceBars quote={shownQuote} />
                   </div>
                 ) : null}
-                <RunContext variants={shownQuote ? shownQuote.variants : null} newThesis={initial.thesisId === null} />
+                <RunContext variants={shownQuote ? shownQuote.variants : null} newThesis={initial.thesisId === null} context={initial.context ?? null} benchmark={benchmarkSymbol(sentence)} />
               </div>
               {/* Composer7: the checks in the right column, at the board's width. */}
               <div className="min-w-0 space-y-6">

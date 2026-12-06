@@ -272,6 +272,12 @@ function DifferenceChart({ difference }: { difference: PairedDifference }) {
   )
 }
 
+/** A null year figure in words: its served reason (ENG-373), else "not known". */
+const yearMissing = (y: DifferenceYear, key: 'aReturn' | 'bReturn'): string => {
+  const why = y.unavailable?.[key]
+  return why ? reasonWord(why).toLowerCase() : 'not known'
+}
+
 /** A per year as an ink bar, B as an outline on the same scale; the gap in points beside them. */
 function PairedYears({ years }: { years: readonly DifferenceYear[] }) {
   const top = Math.max(0.0001, ...years.flatMap((y) => [y.aReturn, y.bReturn]).filter((v): v is number => v !== null).map(Math.abs))
@@ -282,14 +288,14 @@ function PairedYears({ years }: { years: readonly DifferenceYear[] }) {
         {years.map((y) => (
           <li key={y.year} className="grid grid-cols-[3rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 sm:grid-cols-[3rem_minmax(0,1fr)_14rem]">
             <span className="font-mono text-caption text-content-primary">{y.year}</span>
-            <span className="relative block h-4" role="img" aria-label={`${y.year}: A ${y.aReturn === null ? 'not known' : pct(y.aReturn)}, B ${y.bReturn === null ? 'not known' : pct(y.bReturn)}`}>
+            <span className="relative block h-4" role="img" aria-label={`${y.year}: A ${y.aReturn === null ? yearMissing(y, 'aReturn') : pct(y.aReturn)}, B ${y.bReturn === null ? yearMissing(y, 'bReturn') : pct(y.bReturn)}`}>
               <span aria-hidden="true" className="absolute inset-y-[-3px] left-1/2 border-l border-[var(--line-strong)]" />
               {y.bReturn !== null ? <i aria-hidden="true" className="absolute inset-y-0 block rounded-[1px] border border-[var(--text-muted)]" style={{ [y.bReturn >= 0 ? 'left' : 'right']: '50%', width: w(y.bReturn) }} /> : null}
               {y.aReturn !== null ? <i aria-hidden="true" className="absolute inset-y-[4px] block rounded-[1px]" style={{ [y.aReturn >= 0 ? 'left' : 'right']: '50%', width: w(y.aReturn), background: y.aReturn >= 0 ? 'var(--text)' : 'var(--down)' }} /> : null}
             </span>
             <span className="col-start-2 flex flex-wrap gap-x-3 font-mono text-caption tabular-nums sm:col-start-auto sm:justify-end">
               {y.differencePoints === null ? (
-                <MissingValue reason={MISSING_REASON.notCalculated} subject={`${y.year} A − B`} />
+                <MissingValue reason={y.unavailable?.differencePoints ? reasonWord(y.unavailable.differencePoints) : MISSING_REASON.notCalculated} detail={y.unavailable?.differencePoints ? reasonText(y.unavailable.differencePoints) : undefined} subject={`${y.year} A − B`} />
               ) : (
                 <span className={y.differencePoints < 0 ? 'text-[var(--down)]' : 'text-content-primary'}>{pts(y.differencePoints)}</span>
               )}
