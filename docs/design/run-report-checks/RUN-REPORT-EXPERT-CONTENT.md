@@ -421,6 +421,7 @@ Each in `/tmp/claude-0/s/804574487318/scratchpad/design-eval/png/`:
   - The Being built line uses the new lede.
 - **Checks (S2-1).** The nested links are gone. The audit has its own row at the end of the Guards card, one line and one target: "✓ Placebo and leakage · 3 of 5 hold ›" in (a), "Placebo and leakage · 5 tests · no verdict ›" in (b).
   - Timing gets no row of its own. The guard row "Inputs known before use ›" itself opens When data was known, its evidence page, so a second row would add a duplicate target and about 36 px on a phone.
+    - *Superseded by FV-40 (06/12):* the timing track is on Worst fall, so the guard row opens Worst fall `#timing`. If the run has no Worst fall tab, it falls back to the evidence page. The evidence index and the pager still open When data was known inside the 7-page sequence.
 
 ### What changed, per critic finding (first pass; rows C-F1, C-F2 and C-F8 are superseded by the fixes above)
 

@@ -199,6 +199,12 @@ Status:
     2. Check Vercel production and main's QA.
     3. Open a small backend PR that sets `CHECK_SUMMARY_ENABLED` on (the reader is live), then merge
        it and verify its `backend-api` release.
+  - **Merged (19:38 UTC):** [#224](https://github.com/Vesconte-project/finance-frontoffice/pull/224)
+    as `522f6a8`, with green CI (6/6 browser) and an independent APPROVE.
+  - **Follow-up for two Codex P2s:** 8b6aba2 keeps "All evidence ›" next to a tally that is still being
+    built. It also sends `dest('timing')` to the evidence page; only `falls-timing` still goes to
+    Worst fall. Independent APPROVE; checks-tally e2e 22/22. Its own PR follows, and it must merge
+    before `CHECK_SUMMARY_ENABLED` is switched on.
   - **Coordination note (S8).** An unknown guard id fails the whole summary closed, so every stat
     reads Being built. When the backend adds a guard, the frontoffice words for it must ship first.
 
