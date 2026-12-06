@@ -168,20 +168,25 @@ Status:
 
 ### F. Placebo family v3 (ENG-375): the leakage-audit verdict
 
-- **Decision** (`FABLE-DECISION-AUDIT.md`, Decision 2). Five checks:
-  - `skill_beats_permutation`: p ≤ 0.05.
-  - `shuffled_labels_at_chance`: p > 0.05.
-  - `shifted_label_at_chance`: p > 0.05.
-  - `skill_survives_input_delay`: ≥ 0.5, otherwise unclear.
+- **Decided.** `fable-thresholds/FABLE-THRESHOLDS.md` replaces Decision 2's thresholds. It is
+  summarised on ENG-375. There are **four** checks:
+  - `skill_beats_permutation`: holds at p ≤ 0.05/N, where N is the thesis's completed trials;
+    unclear up to 0.05.
+  - `shuffled_labels_at_chance`: holds at p > 0.05, unclear down to 0.01, and does not hold at
+    p ≤ 0.01.
+  - `skill_survives_input_delay`: holds when retained ≥ 0.5 from the null mean and the delayed
+    model's p ≤ 0.05; otherwise unclear.
   - `planted_input_caught`.
-- **Thresholds investigation (Fable).** A snapshot of its work is in `fable-thresholds/` in this
-  folder: the scripts, the grids, the outputs, and the interim findings in `interim.txt`. When it
-  finishes, the final `FABLE-THRESHOLDS.md` is copied there. If the run was lost, resume from the
-  snapshot.
-- **Build.** Readers first: the frontoffice accepts policy v3, the `lte` comparison, and a fourth
-  `placebo` group in `check_summary`. Then the backend, behind `PLACEBO_CHECKS_ENABLED`; the slot
-  `check_families.placebo` is already reserved, and the plan gate is Pro.
-- Then flip the flag.
+  - Label shift is no longer a check.
+- **Build, in order:**
+  1. ml-lab engine, suite v3: the null on the delay rows, and 200 order statistics.
+  2. Compiler and orchestrator: `n_permutations` 2,000.
+  3. The quote warning for the 21×h sessions the nulls need.
+  4. Frontoffice reader: policy v3, a fourth `placebo` group, and the page wording from the doc.
+  5. Backend policy v3, behind `PLACEBO_CHECKS_ENABLED`.
+  6. Flip the flag.
+- **Defect found.** A draft without `hyper` and with embargo 0 compiles `purge.enabled: false`,
+  which inflates AUC at h=10. It needs its own fix (see ENG-375).
 
 ## 5. Other follow-ups
 
