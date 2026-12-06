@@ -7,7 +7,7 @@ import { ModelLabError } from '../lib/model-lab/contract'
 import { CAPABILITIES_RICH } from '../lib/model-lab/fixtures/capabilities-rich'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
 import { BE40_CATALOGUE } from '../lib/model-lab/fixtures/feature-catalogue'
-import { withBe40Catalogue } from '../lib/model-lab/fixtures/feature-use'
+import { withBe40Catalogue, withoutCatalogue } from '../lib/model-lab/fixtures/feature-use'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/model-lab/fixtures/source'
 import {
   ALWAYS_IN, OUTSIDE_FAMILIES, PAGE_SIZE, catalogueRows, catalogueTable, catalogueView, compareSets, findFeature, isFeatureId, lagText, modelsText,
@@ -32,6 +32,12 @@ beforeEach(() => resetFixtureWorld())
 
 type Json = Record<string, unknown>
 const v1 = () => parseCapabilities(structuredClone(CAPABILITIES_V1))
+/** `GET /capabilities` with `FEATURE_CATALOGUE_ENABLED` off: `catalogue: null`, no `catalogue_sources`. */
+const off = () => {
+  const body = structuredClone(CAPABILITIES_V1) as Json
+  withoutCatalogue(body)
+  return parseCapabilities(body)
+}
 const rich = () => parseCapabilities(structuredClone(CAPABILITIES_RICH))
 /** `GET /capabilities` with `FEATURE_CATALOGUE_ENABLED` on (BE-40-capabilities-catalogue-on.json). */
 const catalogueOn = () => {
@@ -67,8 +73,13 @@ function backend(routes: Record<string, [number, unknown]>) {
 
 /* ---------- the catalogue (capabilities) ---------- */
 
-test('catalogue off (production): the families’ columns, 14 in runs, no definition invented', () => {
-  const view = catalogueView(v1())
+test('the served export carries the catalogue (backend flag on): the same payload as the BE-40 body', () => {
+  assert.deepEqual(v1(), catalogueOn())
+  assert.equal(v1().features.catalogue?.length, 151)
+})
+
+test('catalogue off (the backend flag off): the families’ columns, 14 in runs, no definition invented', () => {
+  const view = catalogueView(off())
   assert.deepEqual(view.groups.map((g) => g.id), [ALWAYS_IN, 'Momentum', 'Quality', 'Value', 'Volatility', 'Liquidity', 'Growth'])
   assert.deepEqual(view.groups.map((g) => g.features.length), [2, 6, 0, 0, 4, 2, 0])
   assert.equal(view.inRuns, 14)
@@ -76,8 +87,8 @@ test('catalogue off (production): the families’ columns, 14 in runs, no defini
   assert.equal(catalogueRows(view).length, 14)
   for (const r of catalogueRows(view)) assert.equal(r.entry, null, r.id)
   // No sources without the catalogue: the tiles stay "Being built".
-  assert.equal(sourceTiles(v1(), view), null)
-  assert.equal(v1().features.catalogueSources, null)
+  assert.equal(sourceTiles(off(), view), null)
+  assert.equal(off().features.catalogueSources, null)
   const value = view.groups.find((g) => g.id === 'Value')!
   assert.equal(value.availability.state, 'needs_data')
 })
