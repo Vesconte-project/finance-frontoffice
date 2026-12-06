@@ -85,12 +85,12 @@ export default async function NewTestPage({ searchParams }: { searchParams: Prom
     const detail = await load(() => source.getThesis(thesisId!))
     if (!detail.ok) return <Problem error={detail.error} back={BACK} />
     const { sentence, assets } = detail.data.summary
-    initial = { ...initial, sentence, assets, thesisId, mode: query.edit === '1' ? 'edit' : 'again', context: detail.data.context ?? null }
+    initial = { ...initial, sentence, assets, thesisId, mode: query.edit === '1' ? 'edit' : 'again', context: detail.data.context ?? null, thesisTitle: detail.data.summary.statement }
   } else if (initial.thesisId !== null) {
     // "Test again" read the run's settings, not its thesis: the run context is one more read, fail-open.
     const id = initial.thesisId
     const detail = await load(() => source.getThesis(id))
-    initial = { ...initial, context: detail.ok ? detail.data.context ?? null : unreadContext() }
+    initial = { ...initial, context: detail.ok ? detail.data.context ?? null : unreadContext(), thesisTitle: detail.ok ? detail.data.summary.statement : null }
   }
 
   const capabilities = await load(() => source.capabilities())

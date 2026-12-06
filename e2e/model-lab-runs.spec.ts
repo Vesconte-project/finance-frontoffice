@@ -188,6 +188,10 @@ test('the search box reads a ticker, a range of days, or words; a date that is n
   await page.getByLabel('Search runs').press('Enter')
   await expect(page.getByLabel('Search runs')).toHaveAttribute('aria-invalid', 'true')
   await expect(page.locator('[data-run-search-problem]')).toHaveText('Not a date. Write days as 2026-11-28.')
+  // The page reloaded: focus is back in the box, which names the reason as its description.
+  await expect(page.getByLabel('Search runs')).toBeFocused()
+  await expect(page.getByLabel('Search runs')).toHaveAccessibleDescription('Not a date. Write days as 2026-11-28.')
+  await expect(page.locator('[data-run-search-problem]')).toHaveAttribute('role', 'status')
   await expect(page.locator('[data-run-row]').first()).toBeVisible()
   await expect(page.locator('[data-prompt-panel][data-status="error"]')).toHaveCount(0)
 })
