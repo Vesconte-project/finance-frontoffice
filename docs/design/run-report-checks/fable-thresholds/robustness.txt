@@ -1,0 +1,59 @@
+318 {'n1': 160, 'n20': 48, 'pw': 40, 'y10': 40, 'xg': 30}
+
+=== n1: entities 1, years 3, model logistic_regression
+                                n  perm_ok    auc  null_mean  skill_found   z_med  Rn_med  R0_med  new_holds|skill  old_holds|skill  shuf<=.05  shuf<=.01  shift<=.05  planted  blocks
+h  cell                 rho                                                                                                                                                           
+1  momentum_20d         0.1  16.0      1.0  0.479      0.499        0.125   2.636   1.013   1.059            0.500            1.000      0.000      0.000       0.125      1.0    71.0
+   none                 0.0  16.0      1.0  0.488      0.500        0.188   1.964   0.602   0.667            0.333            0.667      0.062      0.000       0.062      1.0    71.0
+   none+full(4)         0.0  16.0      1.0  0.556      0.501        0.625   2.105   0.112   0.159            0.100            0.200      0.062      0.000       0.062      1.0    71.0
+   none+off_by_one(1.5) 0.0  16.0      1.0  0.999      0.503        1.000  16.212  -0.025  -0.021            0.000            0.000      0.000      0.000       0.000      1.0    71.0
+   volatility           0.1  16.0      1.0  0.505      0.500        0.000     NaN     NaN     NaN              NaN              NaN      0.125      0.062       0.000      1.0    71.0
+10 momentum_20d         0.1  16.0      1.0  0.482      0.497        0.062   2.088   0.837   0.866            1.000            1.000      0.000      0.000       0.188      1.0    11.0
+   none                 0.0  16.0      1.0  0.491      0.504        0.000     NaN     NaN     NaN              NaN              NaN      0.000      0.000       0.000      1.0    11.0
+   none+full(4)         0.0  16.0      1.0  0.502      0.507        0.062   2.068   0.824   0.840            1.000            1.000      0.000      0.000       0.125      1.0    11.0
+   none+off_by_one(1.5) 0.0  16.0      1.0  0.589      0.503        0.562   2.182   0.471   0.485            0.333            0.444      0.000      0.000       0.125      1.0    11.0
+   volatility           0.1  16.0      1.0  0.527      0.501        0.062   3.393   0.586   0.586            1.000            1.000      0.188      0.000       0.062      1.0    11.0
+reasons: {None: 160} | shuffled: {None: 160}
+
+=== n20: entities 20, years 3, model logistic_regression
+                               n  perm_ok    auc  null_mean  skill_found  z_med  Rn_med  R0_med  new_holds|skill  old_holds|skill  shuf<=.05  shuf<=.01  shift<=.05  planted  blocks
+h  cell                rho                                                                                                                                                          
+10 entity_drift        0.05  8.0      1.0  0.528      0.548        0.125  2.317    0.85   0.856              1.0              1.0        0.0        0.0       0.125      1.0    11.0
+   none                0.00  8.0      1.0  0.488      0.504        0.000    NaN     NaN     NaN              NaN              NaN        0.0        0.0       0.000      1.0    11.0
+   none+full(10)       0.00  8.0      1.0  0.510      0.513        0.000    NaN     NaN     NaN              NaN              NaN        0.0        0.0       0.000      1.0    11.0
+   trend_200d          0.05  8.0      1.0  0.540      0.553        0.000    NaN     NaN     NaN              NaN              NaN        0.0        0.0       0.000      1.0    11.0
+   trend_200d+full(10) 0.05  8.0      1.0  0.564      0.568        0.000    NaN     NaN     NaN              NaN              NaN        0.0        0.0       0.000      1.0    11.0
+   volatility          0.05  8.0      1.0  0.518      0.520        0.000    NaN     NaN     NaN              NaN              NaN        0.0        0.0       0.000      1.0    11.0
+reasons: {None: 48} | shuffled: {None: 48}
+
+=== pw: entities 5, years 3, model xgboost_classifier
+                        n  perm_ok    auc  null_mean  skill_found  z_med  Rn_med  R0_med  new_holds|skill  old_holds|skill  shuf<=.05  shuf<=.01  shift<=.05  planted  blocks
+h  cell rho embargo                                                                                                                                                          
+10 none 0.0 NaN      40.0      1.0  0.501      0.502         0.05  2.357   0.459   0.485              0.0              0.5        0.1      0.025        0.05      1.0    12.0
+reasons: {None: 40} | shuffled: {None: 40}
+
+=== xg: entities 5, years 3, model xgboost_classifier
+                       n  perm_ok    auc  null_mean  skill_found  z_med  Rn_med  R0_med  new_holds|skill  old_holds|skill  shuf<=.05  shuf<=.01  shift<=.05  planted  blocks
+h  cell         rho                                                                                                                                                         
+1  none+full(4) 0.0  5.0      1.0  0.553      0.501          1.0  4.226  -0.101  -0.081              0.0              0.0        0.0        0.0         0.0      1.0    71.0
+   trend_200d   0.1  5.0      1.0  0.531      0.524          0.0    NaN     NaN     NaN              NaN              NaN        0.0        0.0         0.0      1.0    71.0
+   volatility   0.1  5.0      1.0  0.511      0.503          0.0    NaN     NaN     NaN              NaN              NaN        0.0        0.0         0.0      1.0    71.0
+10 none+full(4) 0.0  5.0      1.0  0.496      0.506          0.2  2.332   0.648   0.702              0.0              1.0        0.2        0.0         0.0      1.0    11.0
+   trend_200d   0.1  5.0      1.0  0.718      0.707          0.0    NaN     NaN     NaN              NaN              NaN        0.0        0.0         0.0      1.0    11.0
+   volatility   0.1  5.0      1.0  0.533      0.501          0.2  2.382   0.908   1.107              1.0              1.0        0.0        0.0         0.2      1.0    11.0
+reasons: {None: 30} | shuffled: {None: 30}
+
+=== y10: entities 5, years 10, model logistic_regression
+                        n  perm_ok    auc  null_mean  skill_found  z_med  Rn_med  R0_med  new_holds|skill  old_holds|skill  shuf<=.05  shuf<=.01  shift<=.05  planted  blocks
+h  cell         rho                                                                                                                                                          
+20 momentum_20d 0.10  5.0      1.0  0.543      0.509          0.2  1.682  -0.390  -0.257            0.000            0.000        0.0        0.0         0.0      1.0    32.0
+   none+full(4) 0.00  5.0      1.0  0.536      0.505          0.6  1.924   0.060   0.236            0.333            0.333        0.0        0.0         0.2      1.0    32.0
+   slow_state   0.05  5.0      1.0  0.521      0.504          0.2  2.208   0.419   0.463            0.000            0.000        0.0        0.0         0.0      1.0    32.0
+   volatility   0.05  5.0      1.0  0.510      0.505          0.0    NaN     NaN     NaN              NaN              NaN        0.0        0.0         0.0      1.0    32.0
+60 momentum_20d 0.10  5.0      1.0  0.503      0.517          0.0    NaN     NaN     NaN              NaN              NaN        0.0        0.0         0.0      1.0    10.0
+   none+full(4) 0.00  5.0      1.0  0.518      0.511          0.2  1.754  -0.021   0.191            0.000            0.000        0.0        0.0         0.0      1.0    10.0
+   slow_state   0.05  5.0      1.0  0.578      0.521          0.4  2.803   0.624   0.677            0.000            1.000        0.0        0.0         0.2      1.0    10.0
+   volatility   0.05  5.0      1.0  0.501      0.517          0.0    NaN     NaN     NaN              NaN              NaN        0.0        0.0         0.0      1.0    10.0
+reasons: {None: 40} | shuffled: {None: 40}
+
+shuffled on sound g3 runs: <=.05 6 of 178 ; <=.01 1
