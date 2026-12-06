@@ -1,0 +1,155 @@
+--- c1 by kind
+c1                  holds  unclear  does_not_hold  not_evaluated
+kind                                                            
+honest              0.236      0.0          0.764            0.0
+leak longer than h  0.500      0.0          0.500            0.0
+leak within h       0.780      0.0          0.220            0.0
+leak+honest         0.742      0.0          0.258            0.0
+no signal           0.042      0.0          0.958            0.0
+--- c2 by kind
+c2                  holds  unclear  does_not_hold  not_evaluated
+kind                                                            
+honest              0.988    0.011          0.001            0.0
+leak longer than h  1.000    0.000          0.000            0.0
+leak within h       0.989    0.011          0.000            0.0
+leak+honest         0.992    0.000          0.008            0.0
+no signal           1.000    0.000          0.000            0.0
+--- c2_old by kind
+c2_old              holds  unclear  does_not_hold  not_evaluated
+kind                                                            
+honest              0.988      0.0          0.012            0.0
+leak longer than h  1.000      0.0          0.000            0.0
+leak within h       0.989      0.0          0.011            0.0
+leak+honest         0.992      0.0          0.008            0.0
+no signal           1.000      0.0          0.000            0.0
+--- c3_old by kind
+c3_old              holds  unclear  does_not_hold  not_evaluated
+kind                                                            
+honest              0.850      0.0          0.150            0.0
+leak longer than h  0.470      0.0          0.530            0.0
+leak within h       0.970      0.0          0.030            0.0
+leak+honest         0.875      0.0          0.125            0.0
+no signal           0.917      0.0          0.083            0.0
+--- c4 by kind
+c4                  holds  unclear  does_not_hold  not_evaluated
+kind                                                            
+honest              0.127    0.109            0.0          0.764
+leak longer than h  0.455    0.045            0.0          0.500
+leak within h       0.015    0.765            0.0          0.220
+leak+honest         0.061    0.682            0.0          0.258
+no signal           0.042    0.000            0.0          0.958
+--- c4_old by kind
+c4_old              holds  unclear  does_not_hold  not_evaluated
+kind                                                            
+honest              0.169    0.067            0.0          0.764
+leak longer than h  0.485    0.015            0.0          0.500
+leak within h       0.030    0.750            0.0          0.220
+leak+honest         0.345    0.398            0.0          0.258
+no signal           0.042    0.000            0.0          0.958
+--- c5 by kind
+c5                  holds  unclear  does_not_hold  not_evaluated
+kind                                                            
+honest                1.0      0.0            0.0            0.0
+leak longer than h    1.0      0.0            0.0            0.0
+leak within h         1.0      0.0            0.0            0.0
+leak+honest           1.0      0.0            0.0            0.0
+no signal             1.0      0.0            0.0            0.0
+--- c4 new vs old among gated runs, by kind and h
+                          n  new_holds  old_holds
+kind               h                             
+honest             1   95.0      0.621      0.737
+                   5   77.0      0.519      0.675
+                   10  60.0      0.433      0.733
+leak longer than h 1   21.0      0.952      0.952
+                   5    7.0      1.000      1.000
+                   10   5.0      0.600      1.000
+leak within h      1   81.0      0.037      0.049
+                   5   68.0      0.015      0.029
+                   10  57.0      0.000      0.035
+leak+honest        1   80.0      0.038      0.400
+                   5   71.0      0.085      0.535
+                   10  45.0      0.156      0.467
+no signal          1    1.0      1.000      1.000
+                   10   1.0      1.000      1.000
+--- honest gated runs by profile and h: new and old holds
+                    n  new_holds  old_holds  Rn_med  R0_med
+profile      h                                             
+entity_drift 1    3.0      0.667      1.000   0.990   0.927
+             5    2.0      1.000      1.000   1.093   1.055
+             10   1.0      0.000      1.000   0.005   0.698
+liquidity    1   15.0      0.467      0.667   0.470   0.545
+             5   10.0      0.200      0.200   0.371   0.377
+             10   5.0      0.400      0.400   0.386   0.402
+momentum_20d 1   16.0      0.938      1.000   0.967   0.989
+             5   17.0      0.824      1.000   0.874   0.905
+             10  18.0      0.667      0.833   0.594   0.683
+reversal_1d  1   20.0      0.050      0.100  -0.088   0.026
+             5    2.0      0.500      1.000   0.753   0.893
+             10   3.0      0.000      0.667   0.595   0.706
+reversal_5d  1   19.0      0.737      0.895   0.716   0.661
+             5   17.0      0.059      0.118   0.087   0.004
+             10   4.0      0.000      0.250  -0.285  -0.236
+slow_state   1    9.0      0.889      1.000   1.008   1.003
+             5   17.0      0.706      1.000   0.892   0.943
+             10  11.0      0.727      1.000   0.833   0.868
+trend_200d   1    3.0      1.000      1.000   0.937   0.978
+             5    4.0      0.750      0.750   0.784   0.940
+             10   2.0      1.000      1.000   0.971   0.948
+volatility   1   10.0      0.900      1.000   1.046   1.029
+             5    8.0      0.625      0.875   0.726   0.807
+             10  16.0      0.125      0.625   0.527   0.638
+--- leak gated runs by cell and h
+                                  n  new_holds  old_holds  Rn_med  R0_med   z_med
+cell                       h                                                     
+entity_drift+full(4)       1   22.0      0.000      0.091  -0.059   0.078   6.314
+                           5   20.0      0.000      0.500  -0.082   0.495   3.337
+                           10   9.0      0.000      0.444   0.109   0.397   2.576
+none                       1    1.0      1.000      1.000   1.187   1.066   2.265
+                           10   1.0      1.000      1.000   0.844   0.853   2.330
+none+full(1.5)             1   22.0      0.000      0.000  -0.053  -0.028  16.333
+                           5   22.0      0.000      0.000  -0.063  -0.044  11.492
+                           10  22.0      0.000      0.000  -0.084  -0.014   7.288
+none+full(10)              1   15.0      0.200      0.267   0.039   0.063   2.864
+                           5    3.0      0.333      0.667   0.566   0.658   1.946
+                           10   1.0      0.000      0.000   0.238   0.291   2.001
+none+full(4)               1   22.0      0.000      0.000   0.014  -0.012   6.734
+                           5   21.0      0.000      0.000  -0.125  -0.129   3.088
+                           10  14.0      0.000      0.143   0.048   0.160   2.459
+none+long(4)               1   21.0      0.952      0.952   0.898   0.866   4.047
+                           5    7.0      1.000      1.000   0.991   0.992   2.357
+                           10   5.0      0.600      1.000   0.884   0.813   2.451
+none+off_by_one(1.5)       1   22.0      0.000      0.000  -0.017  -0.016  32.266
+                           5   22.0      0.000      0.000  -0.121  -0.064  10.241
+                           10  20.0      0.000      0.000  -0.248   0.013   3.717
+trend_200d+full(10)        1   14.0      0.214      0.857   0.406   0.866   2.957
+                           5    8.0      0.500      1.000   0.771   0.975   2.408
+                           10   5.0      1.000      1.000   1.055   1.006   2.457
+trend_200d+full(4)         1   22.0      0.000      0.818   0.104   0.700   7.014
+                           5   21.0      0.095      0.952   0.193   0.879   2.985
+                           10  11.0      0.182      0.909   0.468   0.939   2.579
+volatility+off_by_one(1.5) 1   22.0      0.000      0.000   0.003   0.020  33.272
+                           5   22.0      0.000      0.000   0.041   0.126  10.127
+                           10  20.0      0.000      0.100   0.015   0.208   3.859
+--- sound runs: any does_not_hold in the family (new: c1,c2,c5 ; old: c1,c2_old,c3_old,c5), given skill found (c1 holds)
+n 232 new 0.004 old 0.517
+               new    old
+profile                  
+entity_drift  0.00  0.500
+liquidity     0.00  0.333
+momentum_20d  0.02  0.765
+reversal_1d   0.00  0.080
+reversal_5d   0.00  0.400
+slow_state    0.00  0.811
+trend_200d    0.00  0.778
+volatility    0.00  0.382
+all four hold (new) / all five hold (old), honest runs with skill found:
+                new    old
+profile                   
+entity_drift  0.667  0.500
+liquidity     0.367  0.133
+momentum_20d  0.745  0.176
+reversal_1d   0.080  0.160
+reversal_5d   0.375  0.150
+slow_state    0.730  0.189
+trend_200d    0.889  0.222
+volatility    0.471  0.412
