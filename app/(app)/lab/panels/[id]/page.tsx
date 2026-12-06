@@ -2,7 +2,6 @@ import AlertsTab from '@/components/model-lab/panel/AlertsTab'
 import EvidenceTab from '@/components/model-lab/panel/EvidenceTab'
 import ModelsTab from '@/components/model-lab/panel/ModelsTab'
 import TodayTab from '@/components/model-lab/panel/TodayTab'
-import DepthSwitch from '@/components/model-lab/DepthSwitch'
 import LabPath from '@/components/model-lab/LabPath'
 import PipelineSteps from '@/components/model-lab/PipelineSteps'
 import Problem from '@/components/model-lab/Problem'
@@ -33,8 +32,9 @@ function Block({ id, title, aside, children }: { id: string; title: string; asid
 
 /**
  * A panel is one scrolling page (IA 2.6): flags today, members and rule, the replay's
- * evidence, then its schedule and triggers, and for admins how it was calculated:
- * the block's header holds the detail switch (FV-29) and its steps show at Full.
+ * evidence, then its schedule and triggers, and for admins how it was calculated (the
+ * platform's pipeline view is an admin route). One reading, no depth modes (FV-38): an admin
+ * reads the steps in place, with no switch.
  * The blocks are the former tabs' contents as built (the panels unit owns them); the
  * page only puts them in order. Panels are not in the tab row until they have a
  * backend (plan decision 8).
@@ -42,17 +42,16 @@ function Block({ id, title, aside, children }: { id: string; title: string; asid
 export default async function PanelPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   if (!isUuid(id)) return <Problem error={new ModelLabError('not-found')} back={BACK} />
-  const { source, depth, viewer } = await labContext()
+  const { source, viewer } = await labContext()
   const panel = await load(() => source.getPanel(id))
   if (!panel.ok) return <Problem error={panel.error} back={BACK} />
 
   const admin = viewer.role === 'admin'
-  const lineage = depth === 'lab' && admin
   const [today, evidence, alerts, view] = await Promise.all([
     load(() => source.panelToday(id)),
     load(() => source.panelEvidence(id)),
     load(() => source.panelAlerts(id)),
-    lineage ? load(() => source.adminPipeline('panel')) : Promise.resolve(null),
+    admin ? load(() => source.adminPipeline('panel')) : Promise.resolve(null),
   ])
 
   const p = panel.data
@@ -95,8 +94,8 @@ export default async function PanelPage({ params }: { params: Promise<{ id: stri
         {alerts.ok ? <AlertsTab panel={panel.data} replays={alerts.data.replays} /> : <Problem error={alerts.error} surface="inline" />}
       </Block>
       {admin ? (
-        <Block id="lineage" title="How it was calculated" aside={<DepthSwitch depth={depth} lab />}>
-          {view ? (view.ok ? <PipelineSteps view={view.data} /> : <Problem error={view.error} surface="inline" />) : <p className="text-caption text-content-muted" data-full-only="">Details show at Full.</p>}
+        <Block id="lineage" title="How it was calculated">
+          {view ? (view.ok ? <PipelineSteps view={view.data} /> : <Problem error={view.error} surface="inline" />) : null}
         </Block>
       ) : null}
     </div>

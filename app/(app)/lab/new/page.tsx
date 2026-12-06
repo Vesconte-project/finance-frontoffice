@@ -4,6 +4,7 @@ import Problem from '@/components/model-lab/Problem'
 import PageFrame from '@/components/model-lab/frame/PageFrame'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { PricesTo } from '@/components/model-lab/composer/BoardParts'
+import { ResolvedDatasetProvider } from '@/components/model-lab/composer/ResolvedDataset'
 import { buttonClass } from '@/components/ui/Button'
 import { labContext, load } from '@/lib/model-lab/context'
 import { ModelLabError } from '@/lib/model-lab/contract'
@@ -109,13 +110,15 @@ export default async function NewTestPage({ searchParams }: { searchParams: Prom
   const settings = initial.reuse ? null : await source.settings().catch(() => null)
 
   return (
-    <PageFrame
-      title={TITLE[initial.mode]}
-      path={{ steps: [{ label: TITLE[initial.mode] }] }}
-      // Composer boards: "Prices to Nov 11, 2026". No price date is served, so the pill stands in place.
-      actions={<PricesTo />}
-    >
-      <Composer initial={initial} capabilities={capabilities.data} plan={viewer.plan} quota={viewer.quota} settings={settings} example={modelLabMode() === 'fixtures' ? FIXTURE_CONFIDENCE : null} />
-    </PageFrame>
+    <ResolvedDatasetProvider>
+      <PageFrame
+        title={TITLE[initial.mode]}
+        path={{ steps: [{ label: TITLE[initial.mode] }] }}
+        // Composer boards: "Prices to Nov 11, 2026", from the resolved research dataset's cutoff (finance-backend #207) once the stocks resolve; Being built until then.
+        actions={<PricesTo />}
+      >
+        <Composer initial={initial} capabilities={capabilities.data} plan={viewer.plan} quota={viewer.quota} settings={settings} example={modelLabMode() === 'fixtures' ? FIXTURE_CONFIDENCE : null} />
+      </PageFrame>
+    </ResolvedDatasetProvider>
   )
 }

@@ -1,5 +1,6 @@
+import { cache } from 'react'
+import type { Metadata } from 'next'
 import Link from 'next/link'
-import DepthSwitch from '@/components/model-lab/DepthSwitch'
 import Problem from '@/components/model-lab/Problem'
 import LabPath from '@/components/model-lab/LabPath'
 import { ExpiredResults, ResultsNotShown } from '@/components/model-lab/ResultStates'
@@ -10,19 +11,39 @@ import KeepVariant from '@/components/model-lab/run/KeepVariant'
 import { PastDataNote } from '@/components/model-lab/ui'
 import { labContext, load } from '@/lib/model-lab/context'
 import { ModelLabError } from '@/lib/model-lab/contract'
-import { formatDay } from '@/lib/format-date'
 import { RUN, labHref } from '@/lib/model-lab/ia'
 import { keptVariantId } from '@/lib/model-lab/results'
 import { isUuid } from '@/lib/model-lab/validate'
 import { holdOutShown } from '@/lib/model-lab/holdout'
 import { guardsHold } from '@/lib/model-lab/guards'
 import { isSignalRun } from '@/lib/model-lab/signal-view'
-import { leadVariant, readReportTab } from '@/lib/model-lab/run-report'
+import { evidenceDocumentTitle, leadVariant, runDayTitle, readEvidence, readReportTab } from '@/lib/model-lab/run-report'
 
 export const dynamic = 'force-dynamic'
-export const metadata = { title: RUN.title }
-
 const one = (x: string | string[] | undefined) => (typeof x === 'string' && x ? x : null)
+
+/*
+ * The run's results and its thesis, read once per request (React `cache`): the page and its
+ * document title share the same reads, never a second round-trip to the backend.
+ */
+const readResults = cache(async (id: string) => {
+  const { source } = await labContext()
+  return load(() => source.getTestResults(id))
+})
+const readThesis = cache(async (thesisId: string) => {
+  const { source } = await labContext()
+  return load(() => source.getThesis(thesisId))
+})
+
+/** Each evidence page under Checks names itself in the document title: "Placebo and leakage · Dec 4 run · Model Lab" (§9 "Focus on arrival"); every other view is the run. */
+export async function generateMetadata({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<Metadata> {
+  const [{ id }, query] = await Promise.all([params, searchParams])
+  const page = one(query.tab) === 'checks' ? readEvidence(one(query.evidence)) : null
+  if (!page || !isUuid(id)) return { title: RUN.title }
+  const results = await readResults(id)
+  const thesis = results.ok ? await readThesis(results.data.thesisId) : null
+  return { title: evidenceDocumentTitle(page, (thesis?.ok ? runDayTitle(thesis.data.tests, id) : null) ?? RUN.title) }
+}
 
 /**
  * One run, one page (IA 2.3): its progress while it runs, its report once it has results,
@@ -38,8 +59,8 @@ export default async function RunPage({ params, searchParams }: { params: Promis
   const variantId = one(query.variant)
   const back = { href: labHref.home(), label: 'All theses' }
   if (!isUuid(id)) return <Problem error={new ModelLabError('not-found')} back={back} />
-  const { source, depth, viewer, mode } = await labContext()
-  const results = await load(() => source.getTestResults(id))
+  const { source, viewer, mode } = await labContext()
+  const results = await readResults(id)
 
   if (!results.ok) {
     // Not a finished run's results: it may be a run still in progress, read by its own id.
@@ -63,7 +84,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
   const job = r.job ?? v?.job ?? null
   // The rail: one read of the run index for this thesis and job, never one read per run.
   const [thesis, detail, evidence, capabilities, runIndex] = await Promise.all([
-    load(() => source.getThesis(r.thesisId)),
+    readThesis(r.thesisId),
     v ? load(() => source.getVariantDetail(r.id, v.id)) : Promise.resolve(null),
     v ? load(() => source.getEvidence(r.thesisId)) : Promise.resolve(null),
     load(() => source.capabilities()),
@@ -71,9 +92,8 @@ export default async function RunPage({ params, searchParams }: { params: Promis
   ])
   const runs = thesis.ok ? thesis.data.tests : []
   const at = runs.findIndex((t) => t.id === r.id)
-  const day = at >= 0 ? formatDay(runs[at].at) : null
   // As on the round-3 boards: "Dec 4 run".
-  const title = day ? `${day} ${RUN.one}` : RUN.title
+  const title = runDayTitle(runs, r.id) ?? RUN.title
   const ledger = at >= 0 ? { at: runs.length - at, of: runs.length } : null
   // The thesis's evidence reads its latest run only; it is used here only when it reads this one.
   const own = evidence?.ok && evidence.data.testId === r.id && (evidence.data.variantId === null || evidence.data.variantId === v?.id) ? evidence.data : null
@@ -107,7 +127,6 @@ export default async function RunPage({ params, searchParams }: { params: Promis
             <Link href={labHref.compare({ testId: r.id, variantId: v.id })} className="inline-flex min-h-6 items-center text-label-sm text-[var(--color-accent)] underline underline-offset-2" data-compare-entry="">
               Compare with…
             </Link>
-            <DepthSwitch depth={depth} lab={viewer.role === 'admin'} />
           </div>
         </header>
         <div className="xl:grid xl:grid-cols-[11rem_minmax(0,1fr)] xl:gap-8">
@@ -123,7 +142,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
               ))}
             </ol>
           </nav>
-          <RunBlocks results={r} variant={v} detail={detail} evidence={own} ledger={ledger} depth={depth} holdOut={holdOutShown(mode) ? { kept: keptId === v.id, canOpen: viewer.plan === 'internal' } : null} />
+          <RunBlocks results={r} variant={v} detail={detail} evidence={own} ledger={ledger} holdOut={holdOutShown(mode) ? { kept: keptId === v.id, canOpen: viewer.plan === 'internal' } : null} />
         </div>
         <PastDataNote />
       </div>
@@ -140,9 +159,9 @@ export default async function RunPage({ params, searchParams }: { params: Promis
       thesis={thesis.ok ? thesis.data : null}
       capabilities={capabilities.ok ? capabilities.data : null}
       viewer={viewer}
-      depth={depth}
       holdOut={holdOutShown(mode)}
       tab={readReportTab(one(query.tab), set)}
+      evidencePage={one(query.tab) === 'checks' ? readEvidence(one(query.evidence)) : null}
       title={title}
       ledger={ledger}
       runs={runIndex?.ok ? runIndex.data.items : null}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { camelizeKeys } from '../lib/model-lab/case'
-import { jobGuard, parseComparison, parseRunsParam, readRunsParam } from '../lib/model-lab/compare'
+import { differenceReasonText, differenceView, jobGuard, parseComparison, parseRunsParam, pickableRuns, readRunsParam } from '../lib/model-lab/compare'
 import { ModelLabError } from '../lib/model-lab/contract'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/model-lab/fixtures/source'
 import { resultsId } from '../lib/model-lab/fixtures/sets'
@@ -181,4 +181,56 @@ test('the fixtures serve the guard: the same job passes, another job or none wit
   const detail = await source.getThesis((await source.getTestResults(testId('one-1'))).thesisId)
   assert.equal(detail.summary.job, 'beat')
   assert.ok(detail.tests.every((t) => t.job === 'beat'))
+})
+
+test('the difference reads the served reason: a plan reason locks it in its words, any other says why, on every plan', () => {
+  // finance-backend sets the plan reason only when the difference would otherwise be worked out.
+  assert.deepEqual(differenceView({ difference: null, unavailable: { difference: 'internal_plan_required' } }), { state: 'locked', reason: 'Not shown on your plan.' })
+  // Once PLAN_REASONS_ENABLED is on, Free reads the Pro plan reason.
+  assert.deepEqual(differenceView({ difference: null, unavailable: { difference: 'pro_plan_required' } }), { state: 'locked', reason: 'Shown on the Pro plan and above.' })
+  // A Free reader of runs that differ reads why they differ, never a plan lock (no local plan word).
+  assert.deepEqual(differenceView({ difference: null, unavailable: { difference: 'not_comparable' } }), { state: 'not_evaluated', reason: 'The runs differ on a fact above.' })
+  assert.deepEqual(differenceView({ difference: null, unavailable: { difference: 'jobs_differ' } }), { state: 'not_evaluated', reason: 'These runs do different jobs, so their results are not compared.' })
+  assert.equal(differenceView({ difference: null, unavailable: {} }).state, 'not_evaluated')
+})
+
+test('the fixture serves the difference on Pro; on Free its served reason is read, never a plan lock made up here', async () => {
+  resetFixtureWorld()
+  const set = resultsId('set-1')
+  const at = (plan: 'free' | 'pro') => new FixtureSource({ ...DEFAULT_FIXTURE_STATE, plan, detail: 'v2' }).compareRuns({ testId: set, variantId: 'v001' }, { testId: set, variantId: 'v002' })
+  const pro = await at('pro')
+  assert.deepEqual(differenceView(pro), { state: 'ok', reason: null })
+  // Free: as the backend withholds Free's durable row, the facts are not recorded before the plan
+  // check is reached, so the served reason is that one, and the page reads it as served.
+  const free = await at('free')
+  assert.equal(free.difference, null)
+  assert.equal(free.unavailable.difference, 'comparability_not_recorded')
+  assert.deepEqual(differenceView(free), { state: 'not_evaluated', reason: differenceReasonText('comparability_not_recorded') })
+})
+
+test('the picker pages through the run index: finished runs, A\'s single run never as B, no run listed twice', async () => {
+  resetFixtureWorld()
+  const source = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, runIndex: 'paged' })
+  const all = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE }).listRuns({ job: 'beat' })
+  const thesisId = all.items[0].thesisId
+  const whole = (await new FixtureSource({ ...DEFAULT_FIXTURE_STATE }).listRuns({ job: 'beat', thesisId })).items
+  // Walk the pages as "More runs" does: cursor by cursor, until next_cursor is null.
+  const seen: string[] = []
+  let cursor: string | undefined
+  let pages = 0
+  do {
+    const page = await source.listRuns({ job: 'beat', thesisId, cursor })
+    assert.ok(page.items.length <= 2)
+    seen.push(...pickableRuns(page.items, { aId: 'none', picking: 'both', listed: new Set(seen) }).map((i) => i.testId))
+    cursor = page.nextCursor ?? undefined
+    pages++
+  } while (cursor && pages < 50)
+  assert.deepEqual(seen, pickableRuns(whole, { aId: 'none', picking: 'both' }).map((i) => i.testId))
+  assert.equal(new Set(seen).size, seen.length)
+  // A single run is not its own B; a set is (another variant).
+  const item = (testId: string, variants: number, status: 'completed' | 'failed' = 'completed') => ({ ...whole[0], testId, variants, status })
+  const rows = [item('a', 1), item('s', 3), item('x', 1), item('f', 1, 'failed')]
+  assert.deepEqual(pickableRuns(rows, { aId: 'a', picking: 'b' }).map((i) => i.testId), ['s', 'x'])
+  assert.deepEqual(pickableRuns(rows, { aId: 's', picking: 'b' }).map((i) => i.testId), ['a', 's', 'x'])
+  assert.deepEqual(pickableRuns(rows, { aId: 'a', picking: 'both', listed: new Set(['x']) }).map((i) => i.testId), ['a', 's'])
 })

@@ -7,7 +7,7 @@ import { fixtureId } from './random'
  * unit). They change only what the thesis page reads, never the list on /models:
  * - `full`: the thesis as the fixtures build it;
  * - `new`: no run listed yet, no notes, one version, so its evidence reads `untested`,
- *   and nothing calculated yet, so an admin at Full reads no lineage;
+ *   and nothing calculated yet, so an admin reads no lineage;
  * - `busy`: a long statement, 18 stocks, 12 tests in every status (two with no recorded
  *   cost), 8 notes, 5 versions and a year of monthly re-tests;
  * - `failing`: the evidence read fails, so its block shows its inline error.

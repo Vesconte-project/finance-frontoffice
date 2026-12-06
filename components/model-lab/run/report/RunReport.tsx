@@ -2,36 +2,35 @@ import Link from 'next/link'
 import StatePrompt from '@/components/ui/StatePrompt'
 import MissingValue from '@/components/ui/MissingValue'
 import { buttonClass } from '@/components/ui/Button'
-import BlockFrame from '../../frame/BlockFrame'
+import BlockFrame, { LockedBody } from '../../frame/BlockFrame'
 import FamilyMark from '../../frame/FamilyMark'
 import LabTabs from '../../frame/LabTabs'
 import PageFrame from '../../frame/PageFrame'
 import { Tag, signed } from '../../ui'
 import { Term } from '../../Glossary'
 import KeepVariant from '../KeepVariant'
-import { GenericTableView, GuardWarning, runParts } from '../RunBlocks'
+import { GenericTableView, runParts } from '../RunBlocks'
 import RunRail from '../../results/RunRail'
 import RunPanel, { TickerChips, type PanelRow } from '../../results/RunPanel'
 import { ChecksCard, CostsCard, HeadlineBarsView, ReturnChart, WorstFallCard } from '../../results/OverviewBlocks'
-import { BaseRateLine, CheckList, GuardList, HoldOutBoard, StressView } from '../../results/ChecksBlocks'
+import ChecksTab, { EvidenceIndex, EvidenceShell, LuckOnPlan, type Dest } from '../../results/ChecksTab'
+import { LeakageAuditView, TimingView } from '../../results/DataChecks'
 import Fold from '../../results/Fold'
 import HashTarget from '../../results/HashTarget'
 import { EveryVariant, KeptCard, PickLuck, SettingDots, SettingGridView } from '../../results/SetBlocks'
-import { GlyphKey, KeptRing } from '../../results/marks'
+import { KeptRing } from '../../results/marks'
 import BeingBuilt, { BeingBuiltCell } from '@/components/ui/BeingBuilt'
 import type { RunIndexItem } from '@/lib/model-lab/run-index'
-import { costBar, headlineBars, holdUpLines, luckLines, servedFall, settingGrid, settingText, stressBars, tally } from '@/lib/model-lab/results-view'
+import { baseRateView, costBar, headlineBars, holdUpLines, luckLines, servedFall, settingGrid, settingText, stressBars } from '@/lib/model-lab/results-view'
 import { optionText, UNIVERSE_OPTIONS } from '@/lib/model-lab/thesis-sentence'
 import type { Loaded } from '@/lib/model-lab/context'
 import type { Capabilities } from '@/lib/model-lab/capabilities'
 import type { TestResults, ThesisDetail, ThesisEvidence, Variant, VariantDetail, Viewer } from '@/lib/model-lab/contract'
-import type { Depth } from '@/lib/model-lab/params'
 import { labHref } from '@/lib/model-lab/ia'
-import { LOCKED_STRUCTURE, type LockedStructure } from '@/lib/model-lab/frame'
-import { GUARD_WORDS, guardCount, guardsHold } from '@/lib/model-lab/guards'
+import { LOCKED_STRUCTURE, familyColor, type LockedStructure } from '@/lib/model-lab/frame'
+import { guardsHold } from '@/lib/model-lab/guards'
 import { basisLabel, keptVariantId, reasonText, reasonWord } from '@/lib/model-lab/results'
-import { PICKED_AFTER_RESULTS_LINE } from '@/lib/model-lab/checks'
-import { blockTitle, jobEntry, jobMeasure, readReportTab, reportBlocks, reportHref, reportLayout, reportTabs, type ReportTab, type ResolvedBlock } from '@/lib/model-lab/run-report'
+import { EVIDENCE_PAGES, SINGLE_BLOCK_PAGES, LOCKED_REASONS, blockTitle, jobEntry, jobMeasure, readReportTab, reportBlocks, reportHref, reportLayout, reportTabs, type EvidencePage, type ReportTab, type ResolvedBlock } from '@/lib/model-lab/run-report'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { formatDayRange, formatMonth } from '@/lib/format-date'
 import { cn } from '@/lib/utils'
@@ -58,21 +57,19 @@ type Props = Readonly<{
   thesis: ThesisDetail | null
   capabilities: Capabilities | null
   viewer: Viewer
-  depth: Depth
   holdOut: boolean
   /** The tab asked for in the address; one the job does not have opens the Overview. */
   tab: ReportTab
+  /** The evidence under Checks the address asks for (`&evidence=`): the index, one page, or none. */
+  evidencePage?: EvidencePage | 'all' | null
   title: string
   ledger: Readonly<{ at: number; of: number }> | null
   /** The thesis's runs of this job, from one read of the run index; null when it is not served. */
   runs: readonly RunIndexItem[] | null
 }>
 
-/** Locked guards keep the guard v1 questions (fixed words, never values) as a compact grid. */
-const GUARD_SHAPE: LockedStructure = { columns: Object.values(GUARD_WORDS).map((g) => g.question) }
-
 export default function RunReport(props: Props) {
-  const { results: r, variant: v, chosen, detail, evidence, thesis, capabilities, viewer, depth, title } = props
+  const { results: r, variant: v, chosen, detail, evidence, thesis, capabilities, viewer, title } = props
   const isSet = chosen !== 'single'
   const keptId = keptVariantId(r)
   const variantParam = chosen === 'asked' ? v.id : null
@@ -80,9 +77,8 @@ export default function RunReport(props: Props) {
   const internal = viewer.plan === 'internal'
   // Opening the hold-out is the internal plan's (finance-backend MINIMUM_PLAN `hold_out_open`).
   const common = { results: r, variant: v, detail, evidence, ledger: props.ledger, holdOut: props.holdOut ? { kept: keptId === v.id, canOpen: internal, foldRecord: true } : null, namedLimitHref: `${href('checks')}#guards`, checksHref: href('checks') }
-  // One reading for every reader: the board has no depth modes (FV-32). A block's tab draws its fuller parts.
-  const { parts: P, noPositions } = runParts({ ...common, depth })
-  const { parts: D } = runParts({ ...common, depth: depth === 'guided' ? 'advanced' : depth })
+  // One reading for every reader: no depth modes (FV-32, FV-38). Every part is drawn.
+  const { parts: P, noPositions } = runParts(common)
   const d = detail.ok && detail.data.status === 'completed' ? detail.data : null
   const detailMissing = detail.ok ? (d ? null : 'test_purged') : 'detail_unread'
   const groups = reportBlocks(capabilities, { results: r, variant: v, detail: d, detailMissing, holdOutOffered: props.holdOut, ledger: props.ledger, contributions: evidence?.contributions?.length ?? 0 }, viewer.plan)
@@ -106,8 +102,8 @@ export default function RunReport(props: Props) {
 
   /** A board block's full content on its own tab; a block the page has no drawing for reads as its served table. */
   const full = (b: ResolvedBlock): React.ReactNode => {
-    if (b.known && b.id === 'outcome.drawdowns') return D.falls
-    if (b.known && b.id === 'tradability.costs') return <div className="space-y-6">{D.costYears}{D.costGrid}</div>
+    if (b.known && b.id === 'outcome.drawdowns') return P.falls
+    if (b.known && b.id === 'tradability.costs') return <div className="space-y-6">{P.costYears}{P.costGrid}</div>
     if (b.id === 'outcome.equity') return noPositions ? null : <ReturnChart dates={dates} run={runSeries} benchmark={benchSeries} benchmarkName={benchName} family={family} />
     return b.served ? <GenericTableView block={b.served} /> : null
   }
@@ -134,10 +130,8 @@ export default function RunReport(props: Props) {
   const cost = costBar(stress)
   const costMissing = cost ? null : { word: reasonWord(stress?.breakEven.reason ?? detailMissing ?? 'not_recorded'), detail: reasonText(stress?.breakEven.reason ?? detailMissing ?? 'not_recorded') }
   const holdUp = holdUpLines(families, stress)
-  const holdTally = tally(holdUp)
   const familiesBlock = groups.checks.find((b) => b.id === 'honesty.check_families') ?? null
   const chanceBlock = groups.checks.find((b) => b.id === 'honesty.chance_line') ?? null
-  const holdOutBlock = groups.checks.find((b) => b.id === 'honesty.hold_out') ?? null
   const luckLocked = !internal || chanceBlock?.state === 'locked'
   const luck = internal ? luckLines(families, r, stress) : null
   const value = v[measure.key]
@@ -207,50 +201,134 @@ export default function RunReport(props: Props) {
       <Fold summary={reportTabs(layout).slice(1).map((t) => t.label).join(' · ')} from="md">
         <div className="grid gap-4 md:grid-cols-3" data-report-cards="">
           {layout.tabs.map(card)}
-          {layout.checks ? <div data-result-block="checks-summary" className="min-w-0"><ChecksCard pickedAfter={!!families?.claim.pickedAfterResults} reason={d ? d.unavailable.checkFamilies ?? null : 'detail_unread'} lines={families ? holdUp : null} locked={familiesBlock?.state === 'locked'} luck={luck} luckLocked={luckLocked} href={href('checks')} /></div> : null}
+          {layout.checks ? <div data-result-block="checks-summary" className="min-w-0"><ChecksCard summary={d?.checkSummary} pickedAfter={!!families?.claim.pickedAfterResults} reason={d ? d.unavailable.checkFamilies ?? null : 'detail_unread'} lines={families ? holdUp : null} locked={familiesBlock?.state === 'locked'} luck={luck} luckLocked={luckLocked} href={href('checks')} /></div> : null}
         </div>
       </Fold>
     </div>
   )
 
-  /** A block's own tab: the block in full, in its frame. */
+  const guardsBlock = groups.checks.find((b) => b.id === 'honesty.checks') ?? null
+  const auditBlock = groups.checks.find((b) => b.id === 'honesty.leakage_audit') ?? null
+  const timingBlock = groups.checks.find((b) => b.id === 'data.timing') ?? null
+  const accent = familyColor(family)
+  /**
+   * The data story (FV-38): served, the block in full; served null, its frame with the reason (or
+   * locked with its shape); not served by this backend, "Being built" at its final size. Each
+   * keeps its board height from 768 px in every state (board-elements.ts).
+   */
+  const dataBlock = (b: ResolvedBlock | null, element: string, served: unknown, minHeight: string, placeholder: (b: ResolvedBlock) => React.ReactNode, body: () => React.ReactNode, level: 2 | 3 = 3): React.ReactNode => {
+    if (!b) return null
+    if (b.state === 'ok' && served) return frame(b, body(), { element, className: minHeight, level })
+    if (d && served === undefined && b.state !== 'locked') {
+      return <div key={b.id} data-result-block={b.id} className="min-w-0">{placeholder(b)}</div>
+    }
+    return frame(b, null, { element, className: minHeight, level })
+  }
+  // The audit is its evidence page's one block: its title is the page's h2 (§9 "Headings").
+  const auditView = dataBlock(auditBlock, 'data.leakage-audit', d?.leakageAudit, 'grid md:min-h-[200px]', (b) => (
+    <BeingBuilt size="block" height={700} label={b.title} headingLevel="h2" element="data.leakage-audit">Each test breaks the data on purpose, and each row says what a good run shows.</BeingBuilt>
+  ), () => <LeakageAuditView audit={d!.leakageAudit!} accent={accent} lines />, 2)
+  const timingAt = (level: 2 | 3) => dataBlock(timingBlock, 'data.timing', d?.timing, 'grid md:min-h-[360px]', (b) => (
+    <BeingBuilt size="block" height={360} label={b.title} headingLevel={`h${level}`} element="data.timing">When each input was measured, used and traded.</BeingBuilt>
+  ), () => <TimingView timing={d!.timing!} accent={accent} />, level)
+  // On Worst fall the timing is a block under the tab; on its evidence page its title is the page's h2 (§9 "Headings").
+  const timingView = timingAt(3)
+  const fallsTab = layout.tabs.find((t) => t.blockId === 'outcome.drawdowns')?.key ?? null
+
+  /** A block's own tab: the block in full, in its frame. The timing track stands on Worst fall (FV-40). */
   const blockPage = (blockId: string): React.ReactNode => {
-    return <div className="space-y-4" data-report-block-tab={blockId}>{placed(blockId)}</div>
+    return (
+      <div className="space-y-4" data-report-block-tab={blockId}>
+        {placed(blockId)}
+        {/* FV-35 length: on a phone the timing opens from one line below the falls; from 768 px it is plain content. */}
+        {blockId === 'outcome.drawdowns' && timingView ? <Fold summary="When data was known" from="md"><div id="timing" className="scroll-mt-24" data-report-timing="">{timingView}</div></Fold> : null}
+      </div>
+    )
   }
 
-  const rigor = families?.policy.rigor ?? null
-  const guardsBlock = groups.checks.find((b) => b.id === 'honesty.checks') ?? null
-  const checks = (
-    <div className="space-y-3 md:space-y-4" data-report-checks="">
+  /* ---------- Checks: the check list, the evidence index and the evidence pages (C2, FV-40/41) ---------- */
+
+  const costsTab = layout.tabs.find((t) => t.blockId === 'tradability.costs')?.key ?? null
+  const evidenceHref = (page: EvidencePage | 'all') => reportHref(r.id, { evidence: page, variant: variantParam })
+  /** Where each row and entry opens: a tab of this report, a card of the check list, or an evidence page under Checks. */
+  const dest = (to: Dest | EvidencePage | 'all'): string => {
+    if (to === 'list') return href('checks')
+    if (to === 'overview') return href('overview')
+    if (to === 'costs') return costsTab ? href(costsTab) : evidenceHref('tested')
+    if (to === 'falls-timing' || to === 'timing') return fallsTab && timingView ? `${href(fallsTab)}#timing` : evidenceHref('timing')
+    if (to === 'stress') return `${href('checks')}#under-stress`
+    return evidenceHref(to)
+  }
+  const auditReason = d ? d.unavailable.leakageAudit ?? null : detailMissing
+  const familiesReason = d ? d.unavailable.checkFamilies ?? null : detailMissing
+  const auditInfo = { served: d ? d.leakageAudit : undefined, reason: auditReason, locked: auditBlock?.state === 'locked' || (!!auditReason && LOCKED_REASONS.has(auditReason)) }
+  const luckShown = internal && chanceBlock?.state !== 'locked' ? luck : null
+  const checkList = (
+    <>
       <HashTarget />
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <p className="flex items-baseline gap-3">
-          {families ? <span className="font-mono text-[1.75rem] tabular-nums text-content-primary" data-checks-tally="">{`${holdTally.holds} of ${holdTally.total}`}</span> : null}
-          <span className="text-body-sm text-content-secondary" data-keep-rule="">{families ? `hold${rigor ? ` at ${rigor} rigor` : ''}` : guards ? guardCount(guards) : 'Checks were not run.'}</span>
-        </p>
-        <GlyphKey />
-      </div>
-      <div className="grid gap-3 md:grid-cols-2 md:gap-4">
-        {familiesBlock ? frame(familiesBlock, families ? (
-          <div>
-            <CheckList lines={holdUp} label="Does it hold up?" />
-            <BaseRateLine benchmark={benchName} horizon={settingText(v.values, 'horizon')} />
-            <div className="mt-3 space-y-1">
-              {families.claim.pickedAfterResults ? <p className="text-caption text-content-primary" data-picked-after-line="">{PICKED_AFTER_RESULTS_LINE}</p> : null}
-              {P.judgedOn}
-            </div>
-          </div>
-        ) : null, { element: 'checks.hold-up', className: 'grid md:min-h-[426px]' }) : null}
-        <Fold summary={['Under stress', chanceBlock ? 'Could it be luck?' : null, holdOutBlock ? 'Hold-out' : null].filter(Boolean).join(' · ')} from="md" contents>
-          <StressView bars={stressBars(stress)} benchmark={benchName} />
-          {chanceBlock ? frame(chanceBlock, luck ? <CheckList lines={luck} label="Could it be luck?" /> : null, { element: 'checks.luck', className: 'grid md:min-h-[275px]' }) : null}
-          {holdOutBlock ? frame(holdOutBlock, <HoldOutBoard holdOut={r.holdOut} served={props.holdOut ? P.holdOut : null} />, { element: 'checks.hold-out', className: 'grid md:min-h-[275px]' }) : null}
-        </Fold>
-      </div>
-      {/* The guards gate a keep and the thesis page links each one here; the board leaves them out, so they stand last. */}
-      {guardsBlock ? frame(guardsBlock, guards ? <div className="space-y-3"><GuardWarning guards={guards} checksHref={href('checks')} /><GuardList guards={guards} /></div> : null, { id: 'guards', structure: GUARD_SHAPE }) : null}
-    </div>
+      <ChecksTab
+        summary={d?.checkSummary}
+        families={families}
+        familiesReason={familiesReason}
+        familiesLocked={familiesBlock?.state === 'locked' || (!!familiesReason && LOCKED_REASONS.has(familiesReason))}
+        holdUp={holdUp}
+        luck={luckShown}
+        guards={guards}
+        guardsReason={guards ? null : v.unavailable.checks ?? 'not_recorded'}
+        guardsLocked={guardsBlock?.state === 'locked'}
+        audit={auditInfo}
+        stress={stressBars(stress)}
+        benchmark={benchName}
+        horizon={settingText(v.values, 'horizon')}
+        baseRate={baseRateView(d ?? null)}
+        judgedOn={P.judgedOn}
+        holdOut={r.holdOut}
+        holdOutServed={props.holdOut ? P.holdOut : null}
+        href={dest}
+        lockedWords={{ families: familiesBlock?.state === 'locked' ? familiesBlock.reason : null, luck: chanceBlock?.state === 'locked' ? chanceBlock.reason : null, guards: guardsBlock?.state === 'locked' ? guardsBlock.reason : null }}
+      />
+    </>
   )
+  const block = (id: string) => byId.get(id) ?? null
+  const evidenceBody = (page: EvidencePage): React.ReactNode => {
+    switch (page) {
+      case 'leak':
+        return auditView ?? <BeingBuilt size="block" height={700} label="Placebo and leakage" headingLevel="h2" element="data.leakage-audit">Each test breaks the data on purpose, and each row says what a good run shows.</BeingBuilt>
+      case 'timing':
+        return timingAt(2) ?? <BeingBuilt size="block" height={360} label="When data was known" headingLevel="h2" element="data.timing">When each input was measured, used and traded.</BeingBuilt>
+      case 'luck':
+        return luckShown ? (
+          <div className="space-y-6">{P.chance}{P.deflated}{P.ranges}{P.bootstrap}</div>
+        ) : (
+          <LuckOnPlan
+            structure={<LockedBody structure={LOCKED_STRUCTURE['honesty.chance_line']} reason={null} plan={chanceBlock?.capability?.plan ?? 'internal'} />}
+            reason={chanceBlock?.reason ?? reasonText('internal_plan_required')}
+            summary={d?.checkSummary}
+            families={families}
+            audit={auditInfo}
+            href={dest('leak')}
+          />
+        )
+      case 'calib':
+        return block('prediction.calibration')?.state === 'locked' ? frame(block('prediction.calibration')!, null) : <div className="space-y-6">{P.calibration}{P.binTable}</div>
+      case 'folds':
+        return <div className="space-y-6">{P.folds}{P.foldTable}{P.rowSteps}{P.rowFilters}</div>
+      case 'drivers':
+        return <div className="space-y-6">{P.drivers}{P.direction}{P.driverTable}{P.contributions}</div>
+      case 'tested':
+        return <div className="space-y-6">{P.envelopeFacts}{P.settings}{P.provenance}{P.everyHash}</div>
+    }
+  }
+  // What drove it, on the index: the inputs the prediction block serves and the stocks the thesis evidence serves.
+  const ranges = d?.prediction === undefined ? undefined : d.prediction === null ? null : d.prediction.importanceRanges
+  const driversInfo = { inputs: ranges === undefined ? undefined : ranges === null ? null : ranges.length, stocks: own?.contributions?.length ?? null, reason: d ? d.unavailable['prediction.importanceRanges'] ?? d.unavailable.prediction ?? null : detailMissing }
+  const checks = props.evidencePage === 'all' ? (
+    <EvidenceIndex href={dest} back={href('checks')} lines={[...holdUp, ...(luckShown ?? [])]} guards={guards} luckLocked={!luckShown} summary={d?.checkSummary} families={families} audit={auditInfo} drivers={driversInfo} />
+  ) : props.evidencePage ? (
+    <EvidenceShell page={props.evidencePage} all={evidenceHref('all')} href={dest} pages={EVIDENCE_PAGES} titled={!SINGLE_BLOCK_PAGES.has(props.evidencePage) && !(props.evidencePage === 'luck' && !luckShown)}>
+      {evidenceBody(props.evidencePage)}
+    </EvidenceShell>
+  ) : checkList
 
   /* ---------- the frame: thesis bar, rail, tabs, panel ---------- */
 

@@ -8,10 +8,11 @@ import { specId } from '../lib/model-lab/fixtures/theses'
 import { chartGroups, noBenchmarkAtAll, parseTestResults, parseVariantDetail, reasonText, reasonWord } from '../lib/model-lab/results'
 import { isSignalProgress, isSignalRun, methodFacts, notExercised, notExercisedWords, priceBasisWords, signalDataFacts, signalKeys, signalTickers, signalWhy, stairScale, icScale } from '../lib/model-lab/signal-view'
 import { servedSignalBlock, signalTestId } from '../lib/model-lab/fixtures/signal'
-import { asWritten, auditRan, periodDaysWhy, auditReasonWords, auditScales, decisionWords, lastSession, scaleKey, timingGroups, trackPlaces } from '../lib/model-lab/why-data'
+import { barWords, timeUnitWords, timingClocks, asWritten, auditRan, periodDaysWhy, auditReasonWords, auditScales, decisionWords, lastSession, scaleKey, timingGroups, trackPlaces } from '../lib/model-lab/why-data'
 import { foldTable, importanceRanges } from '../lib/model-lab/fixtures/detail'
 import { guardThreshold, guardValue } from '../lib/model-lab/guards'
-import { bAhead, costBar, fallText, pointsCell, why, headlineBars, holdUpLines, luckLines, percentText, rangeHoldsZero, pointsBySetting, pointsText, settingGrid, stressBars, symmetricScale, tally, worstFall } from '../lib/model-lab/results-view'
+import { extraDetail, missingName } from '../lib/missing-value'
+import { bAhead, baseRateView, costBar, fallText, pointsCell, servedBenchmarkReturn, shareText, why, headlineBars, holdUpLines, luckLines, percentText, rangeHoldsZero, pointsBySetting, pointsText, settingGrid, stressBars, symmetricScale, worstFall } from '../lib/model-lab/results-view'
 import { NOT_SERVED, parseRunIndex } from '../lib/model-lab/run-index'
 import { readRepoFile } from './copy-scan'
 import { parseComparison } from '../lib/model-lab/compare'
@@ -519,6 +520,54 @@ test('timing: inputs with the same four moments share a row, features first, and
   assert.equal(groups[0].missing.published, 'availability_not_exported')
   assert.equal(groups[1].missing.traded, 'not_recorded')
   assert.equal(lastSession(groups), 2)
+})
+
+test('the base rate reads prediction.reliability.base_rate and each step\'s out-of-sample base rate; Being built only where prediction is not served', async () => {
+  // Served: the fixture's v2 bundle carries the prediction block, as finance-backend #153 serves it.
+  const source = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, detail: 'v2' })
+  const results = await source.getTestResults(resultsId('set-1'))
+  const d = parseVariantDetail(await source.getVariantDetail(results.id, results.variants[0].id))
+  const view = baseRateView(d)
+  assert.equal(view.kind, 'value')
+  if (view.kind !== 'value') return
+  assert.equal(view.all, d.prediction!.reliability!.baseRate)
+  assert.equal(shareText(view.all), '53.0%')
+  assert.deepEqual(view.folds.map((f) => f.value), d.prediction!.folds!.map((f) => f.baseRateOutOfSample))
+  assert.ok(view.folds.length > 0)
+  // A step served with no out-of-sample base rate says the served reason.
+  const holed = baseRateView({ ...d, prediction: { ...d.prediction!, folds: d.prediction!.folds!.map((f, i) => (i === 0 ? { ...f, baseRateOutOfSample: null } : f)) }, unavailable: { ...d.unavailable, 'prediction.folds': 'bundle_v1' } })
+  assert.equal(holed.kind === 'value' && holed.folds[0].missing?.word, reasonWord('bundle_v1'))
+  // Served but null: its reason, never a made-up rate.
+  const none = baseRateView({ ...d, prediction: { ...d.prediction!, reliability: null }, unavailable: { ...d.unavailable, 'prediction.reliability': 'no_model_trained' } })
+  assert.deepEqual(none, { kind: 'missing', why: { word: reasonWord('no_model_trained'), detail: reasonText('no_model_trained') } })
+  assert.deepEqual(baseRateView({ ...d, prediction: null, unavailable: { prediction: 'no_model_trained' } }), none)
+  // Not served at all (a backend before #153), or no detail: Being built.
+  const { prediction: _p, ...before } = d
+  void _p
+  assert.deepEqual(baseRateView(before as typeof d), { kind: 'being-built' })
+  assert.deepEqual(baseRateView(null), { kind: 'being-built' })
+})
+
+test('the benchmark bar reads stress, then benchmarks.series total_return, then the run index; never worked out from the benchmark equity', () => {
+  const benchmarks = { version: 1, declared: 'SPY', basis: 'price', counted_as_trials: false, series: [
+    { symbol: 'QQQ', choice: 'big-tech', declared: false, equity: [1, 1.3], total_return: 30, excess_points: null, days_missing: 0 },
+    { symbol: 'SPY', choice: 'market', declared: true, equity: [1, 1.18], total_return: 18.2, excess_points: null, days_missing: 0 },
+  ] }
+  const series = { net_equity: [1, 1.1], gross_equity: null, benchmark_equity: [1, 1.125], drawdown: null, gross_exposure: null, net_exposure: null, turnover: null, cost: null }
+  const dates = ['2026-01-02', '2026-01-05']
+  // 1. The as-run stress row wins.
+  assert.equal(servedBenchmarkReturn(parseDetail(detailPayload({ stress: STRESS, benchmarks, dates, series })), 24), 6.4)
+  // 2. The declared line of benchmarks.series (PERCENT), not another line.
+  assert.equal(servedBenchmarkReturn(parseDetail(detailPayload({ benchmarks, dates, series })), 24), 18.2)
+  // 3. The run index row's benchmark_return.
+  assert.equal(servedBenchmarkReturn(parseDetail(detailPayload({ dates, series })), 24), 24)
+  // Only the benchmark equity served: null (the bar stands as Being built), never (last − 1) × 100 (FV-37).
+  assert.equal(servedBenchmarkReturn(parseDetail(detailPayload({ dates, series })), null), null)
+  assert.equal(headlineBars(parse(payload()).variants[0], parseDetail(detailPayload({ dates, series })), null).benchmark, null)
+  // None served: null.
+  assert.equal(servedBenchmarkReturn(parseDetail(detailPayload()), null), null)
+  assert.equal(servedBenchmarkReturn(null, null), null)
+  assert.equal(headlineBars(parse(payload()).variants[0], parseDetail(detailPayload({ benchmarks })), null).benchmark, 18.2)
 })
 
 test('the fixture bundles satisfy the same check, and the audit sits on one scale per score', async () => {
@@ -1114,53 +1163,46 @@ test('the signal fixture is the backend shape: it passes the same edge and parse
   assert.equal(isSignalRun((await source.getTestResults(resultsId('set-1'))).variants[0].envelope, null), false)
 })
 
-/* Block 7 of a signal test: the lag, the past-only percentile and the separate windows, at every depth (decision 6, condition 1). */
-test('a signal test’s data facts are served values at every depth; depth only adds detail', async () => {
+/* Block 7 of a signal test: the lag, the past-only percentile and the separate windows, in one reading (decision 6, condition 1; FV-38). */
+test('a signal test’s data facts are served values with their notes and samples, in one reading for every reader', async () => {
   const source = new FixtureSource(DEFAULT_FIXTURE_STATE)
   const results = parseTestResults(await source.getTestResults(signalTestId()))
   const block = parseVariantDetail(await source.getVariantDetail(results.id, results.variants[0].id)).signalTest!
   const why = () => 'not_recorded'
-  const at = (depth: 'guided' | 'advanced' | 'lab') => Object.fromEntries(signalDataFacts(block, why, depth).map((f) => [f.key, f]))
-  const guided = at('guided')
-  assert.deepEqual(Object.keys(guided), ['lag', 'percentile', 'windows'])
-  assert.equal(guided.lag.value, '1 trading day before')
-  assert.equal(guided.percentile.value, 'From past values only')
-  assert.equal(guided.windows.value, '5 days 66 · 20 days 15 · 60 days 4')
-  for (const f of Object.values(guided)) {
-    assert.equal(f.reason, null, f.key)
-    assert.equal(f.note, null, f.key)
-    assert.equal(f.horizons, null, f.key)
-  }
-  const advanced = at('advanced')
-  assert.equal(advanced.lag.value, guided.lag.value)
-  assert.equal(advanced.percentile.note, 'each stock’s own, up to that day, in 10 steps')
-  assert.equal(advanced.windows.note, 'Distinct days ÷ horizon')
-  assert.equal(advanced.windows.horizons, null)
-  const full = at('lab')
-  assert.deepEqual(full.windows.horizons, [{ horizonDays: 5, windows: 66, observations: 996 }, { horizonDays: 20, windows: 15, observations: 951 }, { horizonDays: 60, windows: 4, observations: 308 }])
+  const facts = Object.fromEntries(signalDataFacts(block, why).map((f) => [f.key, f]))
+  assert.deepEqual(Object.keys(facts), ['lag', 'percentile', 'windows'])
+  assert.equal(facts.lag.value, '1 trading day before')
+  assert.equal(facts.percentile.value, 'From past values only')
+  assert.equal(facts.windows.value, '5 days 66 · 20 days 15 · 60 days 4')
+  for (const f of Object.values(facts)) assert.equal(f.reason, null, f.key)
+  // What the Full mode alone used to add is in the one reading: the notes and each horizon's sample.
+  assert.equal(facts.lag.note, null)
+  assert.equal(facts.percentile.note, 'each stock’s own, up to that day, in 10 steps')
+  assert.equal(facts.windows.note, 'Distinct days ÷ horizon')
+  assert.deepEqual(facts.windows.horizons, [{ horizonDays: 5, windows: 66, observations: 996 }, { horizonDays: 20, windows: 15, observations: 951 }, { horizonDays: 60, windows: 4, observations: 308 }])
 })
 
 test('a missing data fact carries its reason: the lag not served, the method or the horizons unreadable, no block', () => {
   const noLag = withBlock((b) => b).signalTest!
   assert.equal(noLag.method?.lagDays, undefined)
-  const [lag, percentile] = signalDataFacts(noLag, () => 'detail_part_unreadable', 'guided')
+  const [lag, percentile] = signalDataFacts(noLag, () => 'detail_part_unreadable')
   assert.equal(lag.value, null)
   assert.equal(lag.reason, 'not_recorded')
   assert.equal(percentile.value, 'From past values only')
   // `method` is open text: another bucketing is shown as written, never as "past values only".
   const other = withBlock((b) => ({ ...b, method: { ...b.method, bucketing: 'whole_sample' } })).signalTest!
-  assert.equal(signalDataFacts(other, () => 'not_recorded', 'advanced')[1].value, 'whole sample')
-  assert.equal(signalDataFacts(other, () => 'not_recorded', 'advanced')[1].note, null)
+  assert.equal(signalDataFacts(other, () => 'not_recorded')[1].value, 'whole sample')
+  assert.equal(signalDataFacts(other, () => 'not_recorded')[1].note, null)
   const broken = withBlock((b) => ({ ...b, method: { ...b.method, buckets: 10.5 }, horizons: [{ ...b.horizons[0], rank_ic: 2 }] })).signalTest!
   assert.equal(broken.method, null)
   assert.equal(broken.horizons, null)
-  const facts = signalDataFacts(broken, (part) => broken.unavailable[part] ?? 'not_recorded', 'lab')
+  const facts = signalDataFacts(broken, (part) => broken.unavailable[part] ?? 'not_recorded')
   for (const f of facts) {
     assert.equal(f.value, null, f.key)
     assert.equal(f.reason, 'detail_part_unreadable', f.key)
     assert.equal(f.note, null, f.key)
   }
-  for (const f of signalDataFacts(null, () => 'envelope_not_served', 'advanced')) assert.equal(f.reason, 'envelope_not_served', f.key)
+  for (const f of signalDataFacts(null, () => 'envelope_not_served')) assert.equal(f.reason, 'envelope_not_served', f.key)
 })
 
 /* FV-19 on "Period used", for every run kind: a day count, or the mark with its reason. */
@@ -1290,6 +1332,25 @@ test('timing v2 keeps a precise instant only at second resolution, with its offs
   const d = parseDetail(detailPayload({ timing: { ...TIMING_V2, bar: { ...TIMING_V2.bar, frequency: '5m' }, inputs: [{ ...TIMING_V2.inputs[0], measured }] } }))
   assert.equal(d.timing?.inputs?.[0].measured?.instant, '2026-12-03T21:00:00Z')
   assert.equal(d.timing?.bar?.frequency, '5m')
+})
+
+test('timing v2 in words on the Checks page: the bar, the unit, each instant and how precisely it is known', () => {
+  const d = parseDetail(detailPayload({ timing: TIMING_V2 }))
+  assert.equal(barWords(d.timing!.bar!), 'Daily bars · regular session · official close')
+  assert.equal(barWords({ frequency: '5m', session: 'extended', close: 'last_trade', source: 'dataset_manifest' }), '5-minute bars · extended hours · last trade as the close')
+  // A frequency outside the backend's form is shown as written, never guessed.
+  assert.equal(barWords({ frequency: '1mo', session: 'all', close: 'official', source: 'x' }), 'Bars of 1mo · all hours · official close')
+  assert.equal(timeUnitWords('session'), 'Sessions: the stock’s own trading days')
+  const clocks = timingClocks(d.timing!)!
+  assert.deepEqual(clocks.map((c) => [c.label, c.when, c.resolution, c.convention]), [
+    ['Measured', 'At the close', 'Date only', false],
+    ['Published', null, 'Time not known', false],
+    ['Available', null, 'Date only', false],
+    // A clock time beside a date-only source is a convention (backend `resolution` "day").
+    ['Decided', 'Overnight · 00:00 America/New_York', 'Date only', true],
+    ['Traded', 'At the open', 'Date only', false],
+  ])
+  assert.equal(timingClocks(parseDetail(detailPayload({ timing: TIMING })).timing!), null)
 })
 
 test('timing v1 still reads, without the v2 fields', () => {
@@ -1447,7 +1508,6 @@ test('the Checks tab rows, stress bars and luck rows read the served families', 
   const lines = holdUpLines(d.checkFamilies, d.stress)
   // Luck rows (sharpe above chance, hurdle best_of_n_by_chance) leave "Does it hold up?".
   assert.deepEqual(lines.map((l) => [l.id, l.glyph, l.value]), [['excess_after_costs', 'unclear', '+2.7 pts'], ['costs_x2', 'holds', '+1.4 pts']])
-  assert.deepEqual(tally(lines), { holds: 1, total: 2 })
   const bars = stressBars(d.stress)!
   assert.deepEqual(bars.map((b) => [b.name, b.points]), [['As run', 2.7], ['Costs ×2', 1.4], ['One day late', -0.6], ['First third', 1.2], ['Second third', -0.4], ['Last third', 1.2]])
   assert.equal(pointsText(-0.6), '−0.6 pts')
@@ -1459,6 +1519,14 @@ test('the Checks tab rows, stress bars and luck rows read the served families', 
   assert.deepEqual(luck.map((l) => [l.id, l.glyph, l.value ?? l.missing]), [
     ['sharpe_above_chance', 'unclear', '0.90 vs 0.82'], ['deflated_sharpe', 'not_run', 'Not run'], ['fluke', 'measured', '38%'], ['other_seeds_agree', 'not_run', 'Not calculated'], ['placebo', 'not_run', 'Not built yet'],
   ])
+  // The placebo row is said once to a screen reader: its detail only repeats its reason.
+  const placebo = luck.find((l) => l.id === 'placebo')!
+  assert.equal(placebo.missingDetail, 'Not built yet.')
+  assert.equal(missingName(placebo.name, placebo.missing!, placebo.missingDetail), 'Placebo: Not built yet')
+  assert.equal(extraDetail(placebo.missing!, placebo.missingDetail), null)
+  // A detail that adds to the reason is still read after it.
+  assert.equal(missingName('Other seeds', 'Not calculated', 'Too few seeds.'), 'Other seeds: Not calculated. Too few seeds.')
+  assert.equal(missingName('Fluke', 'Not built yet', ' not built  YET '), 'Fluke: Not built yet')
   // Picked forward's net_return is a percent, as _compound serves it.
   assert.equal(percentText(set.setResults!.pickedForward!.netReturn.point!), '+4.1%')
   assert.equal(stressBars(null), null)
@@ -1545,11 +1613,18 @@ test('the rail and the compare picker draw a run index row\'s points ahead by it
   // A backend before BE-38 sends no field: "Being built", not a reason it never gave.
   assert.deepEqual(pointsCell(row({ return_after_costs: 35.7, benchmark_return: 24, worst_fall: -18.8, unavailable: {} })), { kind: 'being-built' })
   // Both surfaces draw from this one rule; neither hard-codes a reason word.
-  for (const [file, start, end] of [['components/model-lab/results/CompareBlocks.tsx', 'data-run-picker', '</aside>'], ['components/model-lab/results/RunRail.tsx', 'const points', '</li>']]) {
+  for (const [file, start, end] of [['components/model-lab/results/PickRow.tsx', 'export function PickRow', '</li>'], ['components/model-lab/results/RunRail.tsx', 'const points', '</li>']]) {
     const src = readRepoFile(file)
     const part = src.slice(src.indexOf(start), src.indexOf(end, src.indexOf(start)))
     assert.ok(part.length > 0, file)
     assert.match(part, /pointsCell\(item\)/, file)
+    assert.doesNotMatch(part, /Not recorded/, file)
+  }
+  // The picker's first page and every further page draw their rows with that one row.
+  for (const [file, start, end] of [['components/model-lab/results/CompareBlocks.tsx', 'data-run-picker', '</aside>'], ['components/model-lab/results/MorePicks.tsx', 'data-more-picks', '</ul>']]) {
+    const src = readRepoFile(file)
+    const part = src.slice(src.indexOf(start), src.indexOf(end, src.indexOf(start)))
+    assert.match(part, /<PickRow /, file)
     assert.doesNotMatch(part, /Not recorded/, file)
   }
 })

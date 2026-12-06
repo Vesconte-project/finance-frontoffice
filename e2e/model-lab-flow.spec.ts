@@ -21,14 +21,12 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
 })
 
-async function preview(page: Page, state: string, depth?: string) {
+async function preview(page: Page, state: string) {
   const url = 'http://localhost:3100'
-  const cookies = [{ name: 'model_lab_preview', value: state, url }]
-  if (depth) cookies.push({ name: 'model_lab_depth', value: depth, url })
-  await page.context().addCookies(cookies)
+  await page.context().addCookies([{ name: 'model_lab_preview', value: state, url }])
 }
 
-test('the home lists theses and opens one; the detail switch on its latest run adds figures', async ({ page }) => {
+test('the home lists theses and opens one; its latest run shows every served figure with no detail switch (FV-38)', async ({ page }) => {
   await page.goto('/lab')
   await expect(page.getByRole('heading', { name: 'Your theses', level: 1 })).toBeVisible()
   // A thesis from the list, not an alert that links to one; by name, since the list is grouped by job.
@@ -36,16 +34,14 @@ test('the home lists theses and opens one; the detail switch on its latest run a
   const latest = page.getByRole('region', { name: 'Latest run' })
   await expect(latest).toBeVisible()
   await expect(page.getByText('Not a forecast', { exact: false }).first()).toBeVisible()
-  // The switch sits in the header of the block it changes (FV-29), and is remembered.
-  const detail = latest.getByRole('radiogroup', { name: 'Detail' })
-  await expect(detail.locator('[data-segmented-drop]')).toBeVisible()
-  await expect(detail.getByRole('radio')).toHaveText(['Guided', 'Advanced'])
-  await expect(latest.getByLabel(/^Sharpe: /)).toHaveCount(0)
-  await detail.getByRole('radio', { name: 'Guided' }).press('ArrowRight')
-  await expect(detail.getByRole('radio', { name: 'Advanced' })).toBeChecked()
+  // No detail switch (FV-38): the figures Advanced used to add are on the page for every reader,
+  // and a depth cookie left by an older visit changes nothing.
+  await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
   await expect(latest.getByLabel(/^Sharpe: /)).toBeVisible()
+  await page.context().addCookies([{ name: 'model_lab_depth', value: 'guided', url: 'http://localhost:3100' }])
   await page.reload()
-  await expect(page.getByRole('region', { name: 'Latest run' }).getByRole('radio', { name: 'Advanced' })).toBeChecked()
+  await expect(page.getByRole('region', { name: 'Latest run' }).getByLabel(/^Sharpe: /)).toBeVisible()
+  await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
 })
 
 test('a first test goes from the composer to the run and on to its results and its thesis', async ({ page }) => {
@@ -107,7 +103,7 @@ const GAP_REASON_6 = 'Not calculated'
 const GAP_REASON_4 = 'Not known'
 
 async function openQuietTests(page: Page) {
-  await preview(page, 'role=investor', 'advanced')
+  await preview(page, 'role=investor')
   await page.goto('/lab')
   await page.getByRole('link', { name: /Quiet, low-volatility stocks/ }).first().click()
   // The runs are a block of the thesis page, not a tab.
@@ -196,7 +192,7 @@ test('panels list, build and open as one page with its blocks in order', async (
   await create.click()
   await expect(page).toHaveURL(/\/lab\/panels\/[0-9a-f-]{36}/, { timeout: 30_000 })
   await expect(page.getByRole('heading', { name: 'E2E panel', level: 1 })).toBeVisible()
-  // Depth changes nothing a customer sees on a panel, so there is no switch here.
+  // No depth modes anywhere (FV-38), so there is no switch here.
   await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
   // No tab row: the former tabs are blocks, and "Alerts" is not one of them.
   await expect(page.locator('[href*="?tab="]')).toHaveCount(0)
@@ -215,7 +211,7 @@ test('admin tools are closed to customers; admins review read-only, with no way 
   await expect(page.getByRole('link', { name: 'Edit thesis' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Share with admins' })).toHaveCount(0)
 
-  await preview(page, 'role=admin', 'lab')
+  await preview(page, 'role=admin')
   await page.reload()
   // ADMIN_REVIEW_SERVED since F5.1: Share shows; Select as candidate is gone (410 owner_must_propose).
   await expect(page.getByRole('button', { name: 'Share with admins' })).toBeVisible()

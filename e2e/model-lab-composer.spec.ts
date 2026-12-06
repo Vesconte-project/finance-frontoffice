@@ -238,6 +238,65 @@ test('a sector list is built by the resolver, with today\'s members only', async
   await expect(rail(page)).toContainText('A sector')
 })
 
+/** Resolve the Technology sector on the Stocks step and wait for the answer. */
+async function buildTechnology(page: Page) {
+  await page.locator('[data-universe="sector"]').click()
+  await page.getByLabel('Sector').fill('Technology')
+  await page.getByRole('button', { name: 'Build list' }).click()
+  await expect(page.locator('[data-universe-answer="resolved"]')).toBeVisible({ timeout: 30_000 })
+}
+
+test('a resolved list reads its research data\'s last day and each stock\'s prices on file (finance-backend #207)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await open(page, 'stocks')
+  // Before any resolution nothing is served: both stand in place as Being built.
+  await expect(page.locator('[data-being-built="composer-stocks.prices-to"]')).toBeVisible()
+  await expect(page.locator('[data-being-built="composer-stocks.prices-on-file"]')).toBeVisible()
+  await buildTechnology(page)
+  const pricesTo = page.locator('[data-board-element="composer-stocks.prices-to"]')
+  await expect(pricesTo).toHaveAttribute('data-prices-to', /^\d{4}-\d{2}-\d{2}$/)
+  await expect(pricesTo).toContainText(/Prices to\s*[A-Z][a-z]{2} \d{1,2}(, \d{4})?$/)
+  const onFile = page.locator('[data-prices-on-file]')
+  await expect(onFile).toBeVisible()
+  await expect(page.locator('[data-being-built="composer-stocks.prices-on-file"]')).toHaveCount(0)
+  // One row per resolved stock, in the list's order, each a served span; the years used outlined.
+  const rows = onFile.locator('[data-price-span]')
+  expect(await rows.count()).toBeGreaterThan(1)
+  await expect(rows.first().getByRole('img')).toHaveAttribute('aria-label', /: prices from [A-Z][a-z]{2} \d{1,2}(, \d{4})? to [A-Z][a-z]{2} \d{1,2}(, \d{4})?$/)
+  await expect(onFile.locator('[data-years-used]')).toBeVisible()
+  await expect(onFile).toContainText(/This run uses \d+ years?/)
+  // The stamp follows the step on screen: later steps keep the date; the Job step keeps it Being built.
+  await rail(page).getByRole('button', { name: /Rules/ }).click()
+  await expect(page).toHaveURL(/step=rules/)
+  await expect(page.locator('[data-board-element="composer-rules.prices-to"]')).toHaveAttribute('data-prices-to', /^\d{4}-\d{2}-\d{2}$/)
+  await rail(page).getByRole('button', { name: /Job/ }).click()
+  await expect(page).toHaveURL(/step=job/)
+  await expect(page.locator('[data-being-built="composer-job.prices-to"]')).toBeVisible()
+})
+
+test('a null cutoff or day keeps its served reason; a platform before #207 keeps Being built', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await preview(page, 'universes=dataset-gaps')
+  await open(page, 'stocks')
+  await buildTechnology(page)
+  const pricesTo = page.locator('[data-board-element="composer-stocks.prices-to"]')
+  await expect(pricesTo).toHaveAttribute('data-prices-to', 'missing')
+  await expect(pricesTo.locator('[data-missing-value]')).toHaveCount(1)
+  const rows = page.locator('[data-prices-on-file] [data-price-span]')
+  // The first stock's first day and the second's last day are null, each with its reason; the rest are drawn.
+  await expect(rows.nth(0).locator('[data-missing-value]')).toHaveText(/Not recorded/)
+  await expect(rows.nth(0)).toContainText('first day')
+  await expect(rows.nth(1).locator('[data-missing-value]')).toHaveText(/Not known/)
+  await expect(rows.nth(2).getByRole('img')).toBeVisible()
+
+  await preview(page, 'universes=pre-dataset')
+  await open(page, 'stocks')
+  await buildTechnology(page)
+  await expect(page.locator('[data-being-built="composer-stocks.prices-to"]')).toBeVisible()
+  await expect(page.locator('[data-being-built="composer-stocks.prices-on-file"]')).toBeVisible()
+  await expect(page.locator('[data-prices-on-file]')).toHaveCount(0)
+})
+
 test('whole platform is tagged and cannot be picked', async ({ page }) => {
   await open(page, 'stocks')
   await expect(page.locator('button[data-universe="sector"]')).toBeEnabled()
@@ -795,7 +854,28 @@ for (const [name, state, hyper] of [
   })
 }
 
-for (const settings of ['off', 'absent'] as const) {
+test('Test again: while the platform takes settings, a run whose settings list was not read sends its own settings unchanged, never held', async ({ page }) => {
+  // finance-backend main has MODEL_SETTINGS_ENABLED = True: the capabilities say enabled even when the settings route was not read.
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const state = 'role=investor;composer=again-hyper;settings=absent'
+  await preview(page, state)
+  const id = await againId(page)
+  const bodies = quoteBodies(page)
+  await page.goto(`/lab/new?again=${id}&step=model`)
+  await expect(page.getByRole('heading', { name: 'Test again', level: 1 })).toBeVisible()
+  await priced(page)
+  await expect(page.locator('[data-again-held]')).toHaveCount(0)
+  await expect(summary(page).locator('[data-composer-status="settings-held"]')).toHaveCount(0)
+  await expect(page.locator('[data-model-as-run="unread"]')).toContainText('sent back unchanged')
+  const served = await servedDraft(state, id)
+  expect(served.hyper).toEqual({ catalogue: 1, preset: 'prudent', values: { 'gbm.max_depth': [4] } })
+  expect(bodies.length).toBeGreaterThan(0)
+  for (const body of bodies) expect({ ...body, rigor: served.rigor }).toEqual(served)
+  await expect(page.getByRole('button', { name: 'Run test', exact: true })).toBeEnabled()
+})
+
+// Only the platform saying it does not take settings (`enabled: false`) holds the run.
+for (const settings of ['off'] as const) {
   test(`Test again: a run's model settings that cannot be sent (catalogue ${settings}) hold the run, and say so`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     const state = `role=investor;composer=again-hyper;settings=${settings}`

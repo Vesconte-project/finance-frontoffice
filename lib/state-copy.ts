@@ -1235,6 +1235,64 @@ export const STATE_COPY = {
     primary: 'See the guards',
     where: '/lab/runs/[id], any block: two or more of its guards do not hold',
   },
+  // FV-41 (CRITIQUE-FV41-2 N3): every guard that blocks a keep, worst first; guards not run block it too.
+  'lab.run.guards-blocking': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Warning',
+    title: 'A guard does not hold',
+    description: '{name} and {count} more.',
+    primary: 'See the guards',
+    where: '/lab/runs/[id]?tab=checks, above the tally: two or more guards block a keep',
+  },
+  // Only guards that were not run block the keep, and none does not hold: said as not run, not as a failure.
+  'lab.run.guard-not-run': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Warning',
+    title: 'A guard was not run',
+    description: '{name}.',
+    primary: 'See the guard',
+    where: '/lab/runs/[id]?tab=checks, above the tally: one guard was not run, and it blocks a keep',
+  },
+  'lab.run.guards-not-run': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Warning',
+    title: 'A guard was not run',
+    description: '{name} and {count} more.',
+    primary: 'See the guards',
+    where: '/lab/runs/[id]?tab=checks, above the tally: two or more guards were not run, none fails, and they block a keep',
+  },
+  // The guards do not hold, yet none is named (an old run without guard records): the served reason, never "none asked for".
+  'lab.run.guards-unreported': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Warning',
+    title: 'Guards not reported',
+    description: '{name}',
+    primary: 'See the guards',
+    where: '/lab/runs/[id]?tab=checks, above the tally: the guards do not hold and none is named (guards_incomplete)',
+  },
+  // The plan action on a locked Checks tab, card or evidence page (C2). Pending a founder ruling
+  // against BlockFrame's "no upgrade button": ChecksTab's CHECKS_PLANS_ACTION removes it.
+  'lab.run.checks-plans': {
+    status: 'locked',
+    surface: 'inline',
+    statusLabel: 'Locked · plan',
+    title: 'Checks on Pro',
+    primary: 'See plans',
+    where: '/lab/runs/[id]?tab=checks on Free: under the locked tally, and on each locked card',
+  },
+  'lab.run.luck-locked': {
+    status: 'locked',
+    surface: 'overlay',
+    statusLabel: 'Locked · plan',
+    title: 'See how far chance alone gets',
+    description: 'On the internal plan.',
+    primary: 'See plans',
+    where: '/lab/runs/[id]?tab=checks&evidence=luck below the internal plan: over the shape of Could it be luck?',
+  },
   'lab.run.universe-today': {
     status: 'empty',
     surface: 'inline',

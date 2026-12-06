@@ -19,15 +19,15 @@ const VIEWS = [
   { name: '320-light', width: 320, height: 568, scheme: 'light' },
 ] as const
 
-type Capture = Readonly<{ name: string; state: string; depth: string; path: 'list' | 'new' | 'new-two' | 'core'; block?: string }>
+type Capture = Readonly<{ name: string; state: string; path: 'list' | 'new' | 'new-two' | 'core'; block?: string }>
 
 const STATES: readonly Capture[] = [
-  { name: 'list', state: 'role=investor', depth: 'guided', path: 'list' },
-  { name: 'list-empty', state: 'panels=none', depth: 'guided', path: 'list' },
-  { name: 'builder', state: 'role=investor', depth: 'guided', path: 'new-two', block: 'What these models cover' },
-  { name: 'panel', state: 'role=investor', depth: 'guided', path: 'core', block: 'Replay' },
-  { name: 'panel-fail', state: 'panels=tabs-fail', depth: 'guided', path: 'core' },
-  { name: 'panel-admin-full', state: 'role=admin', depth: 'lab', path: 'core', block: 'How it was calculated' },
+  { name: 'list', state: 'role=investor', path: 'list' },
+  { name: 'list-empty', state: 'panels=none', path: 'list' },
+  { name: 'builder', state: 'role=investor', path: 'new-two', block: 'What these models cover' },
+  { name: 'panel', state: 'role=investor', path: 'core', block: 'Replay' },
+  { name: 'panel-fail', state: 'panels=tabs-fail', path: 'core' },
+  { name: 'panel-admin-full', state: 'role=admin', path: 'core', block: 'How it was calculated' },
 ]
 
 test.describe.configure({ mode: 'serial' })
@@ -37,12 +37,11 @@ test.use({ navigationTimeout: 60_000, actionTimeout: 20_000 })
 test.beforeAll(() => mkdirSync(out, { recursive: true }))
 test.afterAll(() => writeFileSync(join(out, 'words.json'), JSON.stringify(words, null, 2)))
 
-async function preview(page: Page, state: string, depth: string) {
+async function preview(page: Page, state: string) {
   const url = new URL(process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:3100').origin
   await page.context().clearCookies()
   await page.context().addCookies([
     { name: 'model_lab_preview', value: encodeURIComponent(state), url },
-    { name: 'model_lab_depth', value: depth, url },
   ])
 }
 
@@ -64,7 +63,7 @@ test('captures', async ({ page }) => {
     await page.emulateMedia({ colorScheme: v.scheme, reducedMotion: 'reduce' })
     await page.setViewportSize({ width: v.width, height: v.height })
     for (const s of STATES) {
-      await preview(page, s.state, s.depth)
+      await preview(page, s.state)
       await open(page, s.path)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       // The fixtures-only States switcher is not part of the product.

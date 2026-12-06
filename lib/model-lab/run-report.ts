@@ -3,7 +3,8 @@ import type { AvailabilityTag } from './availability'
 import type { Plan, ResultBlock, TestResults, Variant, VariantDetail } from './contract'
 import type { BlockState } from './frame'
 import type { Job } from './jobs'
-import { labHref } from './ia'
+import { RUN, labHref } from './ia'
+import { formatDay } from '../format-date'
 import { reasonText } from './results'
 
 /*
@@ -38,6 +39,47 @@ export const BOARD_RESULT_BLOCKS: ReadonlySet<string> = new Set([
 export const BOARD_CHECK_BLOCKS: ReadonlySet<string> = new Set([
   'honesty.check_families', 'tradability.stress', 'honesty.chance_line', 'honesty.seed_variance', 'honesty.hold_out', 'honesty.checks',
 ])
+
+/**
+ * The data story the round-3 boards left out (FV-38: what the platform serves stays on the
+ * report, in one reading for everyone): the leakage audit and when each input was known. After
+ * FV-40 (C2) they are evidence pages under Checks, not a tab of their own: the audit is the page
+ * "Placebo and leakage" and a row of the Guards card, the timing track stands on Worst fall.
+ */
+export const DATA_STORY_BLOCKS: ReadonlySet<string> = new Set(['honesty.leakage_audit', 'data.timing'])
+
+/** The evidence pages under Checks (`?tab=checks&evidence=`), in the board's order (C2, gen2 EV2). */
+export const EVIDENCE_PAGES = ['leak', 'timing', 'folds', 'calib', 'luck', 'drivers', 'tested'] as const
+export type EvidencePage = (typeof EVIDENCE_PAGES)[number]
+export const EVIDENCE_TITLE: Readonly<Record<EvidencePage, string>> = {
+  leak: 'Placebo and leakage', timing: 'When data was known', folds: 'Folds and rows', calib: 'Predicted against actual',
+  luck: 'Could it be luck?', drivers: 'What drove it', tested: 'What was tested',
+}
+
+/** Pages that are one block, headed by that block's own title (no second page heading above it). */
+export const SINGLE_BLOCK_PAGES: ReadonlySet<EvidencePage> = new Set<EvidencePage>(['leak', 'timing'])
+
+/**
+ * "Dec 4 run": the run's day among its thesis's runs (the round-3 boards' page title), or null
+ * when the thesis does not list the run or its date does not read. One formula for the page's
+ * h1 and its document title, never "null run".
+ */
+export function runDayTitle(tests: readonly Readonly<{ id: string; at: string }>[], id: string): string | null {
+  const at = tests.find((t) => t.id === id)?.at
+  const day = at ? formatDay(at) : null
+  return day ? `${day} ${RUN.one}` : null
+}
+
+/** The document title of an evidence page or the index: "Placebo and leakage · Dec 4 run · Model Lab" (§9 "Focus on arrival"). */
+export function evidenceDocumentTitle(page: EvidencePage | 'all', run: string): string {
+  return `${page === 'all' ? 'All evidence' : EVIDENCE_TITLE[page]} · ${run} · Model Lab`
+}
+
+/** The evidence asked for in the address: the index (`all`), one page, or none (the check list). */
+export function readEvidence(asked: unknown): EvidencePage | 'all' | null {
+  if (asked === 'all') return 'all'
+  return typeof asked === 'string' && (EVIDENCE_PAGES as readonly string[]).includes(asked) ? (asked as EvidencePage) : null
+}
 
 /** A tab's address word: short words for the board's own tabs, the block's name otherwise. */
 const TAB_WORD: Readonly<Record<string, string>> = { 'outcome.drawdowns': 'falls', 'tradability.costs': 'costs' }
@@ -83,9 +125,13 @@ export function reportLayout(blocks: readonly Readonly<{ id: string }>[], job?: 
   }
 }
 
-/** The tab row: Overview, each block's tab, then Checks. */
+/** The tab row: Overview, each block's tab, then Checks (FV-40: the evidence pages sit under Checks). */
 export function reportTabs(layout: ReportLayout): readonly Readonly<{ key: string; label: string }>[] {
-  return [{ key: 'overview', label: 'Overview' }, ...layout.tabs.map((t) => ({ key: t.key, label: t.label })), ...(layout.checks ? [{ key: 'checks', label: 'Checks' }] : [])]
+  return [
+    { key: 'overview', label: 'Overview' },
+    ...layout.tabs.map((t) => ({ key: t.key, label: t.label })),
+    ...(layout.checks ? [{ key: 'checks', label: 'Checks' }] : []),
+  ]
 }
 
 /**
@@ -100,9 +146,11 @@ export function readReportTab(asked: unknown, isSet: boolean, layout?: ReportLay
 }
 
 /** A report address: the Overview is the bare run address; a set's chosen variant stays in it. */
-export function reportHref(id: string, opts: Readonly<{ tab?: ReportTab; variant?: string | null }> = {}): string {
+export function reportHref(id: string, opts: Readonly<{ tab?: ReportTab; variant?: string | null; evidence?: EvidencePage | 'all' | null }> = {}): string {
   const q = new URLSearchParams()
-  if (opts.tab && opts.tab !== 'overview') q.set('tab', opts.tab)
+  if (opts.evidence) q.set('tab', 'checks')
+  else if (opts.tab && opts.tab !== 'overview') q.set('tab', opts.tab)
+  if (opts.evidence) q.set('evidence', opts.evidence)
   if (opts.variant) q.set('variant', opts.variant)
   const s = q.toString()
   return s ? `${labHref.run(id)}?${s}` : labHref.run(id)
@@ -166,7 +214,7 @@ export const REPORT_BLOCKS: Readonly<Record<string, Readonly<{ title: string; pl
   'prediction.error_by_size': { title: 'Error by size', place: 'overview' },
   'why.importance': { title: 'What drove it', place: 'overview' },
   'data.folds': { title: 'Folds and rows', place: 'overview' },
-  'data.timing': { title: 'When data was known', place: 'overview' },
+  'data.timing': { title: 'When data was known', place: 'checks' },
   'risk_event.falls_caught': { title: 'Falls caught', place: 'overview' },
   'risk_event.false_alarms': { title: 'False alarms', place: 'overview' },
   'risk_event.warning_time': { title: 'Warning time', place: 'overview' },

@@ -429,6 +429,107 @@
   }
 }
 
+/*
+ * Compact inline (`compact`): one line above the block it concerns. The constellation is
+ * drawn small around the glyph, left of the words; the label and title read together, then
+ * the description, then the action. On a narrow block the description wraps under the title
+ * and the action stands at the right of both.
+ */
+.prompt[data-surface='inline'][data-compact] {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: center;
+}
+
+/* A compact warning that blocks an action: its edge and label in the loss colour. */
+.prompt[data-surface='inline'][data-compact][data-edge='down'] {
+  --status-ink: var(--down);
+  border-left-color: var(--down);
+}
+
+.prompt[data-surface='inline'][data-compact] .visual {
+  height: 44px;
+  align-self: center;
+}
+
+.prompt[data-surface='inline'][data-compact] .badge {
+  top: 50%;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border-width: 1.5px;
+}
+
+.prompt[data-surface='inline'][data-compact] .glyph {
+  width: 11px;
+  height: 11px;
+}
+
+.prompt[data-surface='inline'][data-compact] .body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  max-width: none;
+  margin: 0;
+  padding: 8px 12px 8px 0;
+  align-items: center;
+  text-align: left;
+}
+
+.headline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  align-items: baseline;
+  grid-column: 1;
+}
+
+.prompt[data-surface='inline'][data-compact] .status {
+  align-self: baseline;
+  font-size: 10.5px;
+}
+
+.prompt[data-surface='inline'][data-compact] .title {
+  margin: 0;
+  padding-right: 0;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.prompt[data-surface='inline'][data-compact] .description {
+  grid-column: 1;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.prompt[data-surface='inline'][data-compact] .actions {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  margin: 0;
+  justify-content: flex-end;
+}
+
+@container (min-width: 40rem) {
+  .prompt[data-surface='inline'][data-compact] .body {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    max-width: none;
+    margin: 0;
+    padding: 6px 8px 6px 0;
+    text-align: left;
+  }
+
+  .prompt[data-surface='inline'][data-compact] .description {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .prompt[data-surface='inline'][data-compact] .actions {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+
 .reference {
   font-variant-numeric: tabular-nums;
 }

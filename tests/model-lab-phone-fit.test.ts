@@ -248,7 +248,7 @@ test('the thesis page folds on a phone: drivers, extra runs, notes, the note for
   assert.match(page, /phoneOpen=\{PHONE_OPEN_RUNS\}\s*phoneHeads=\{false\}/)
   assert.match(table, /!phoneHeads && 'max-md:hidden'/)
   // The benchmark days fold with the stocks and data; the stats and the chart stay.
-  assert.match(latest, /<RunOutcome perf=\{perf\} depth=\{depth\} days=\{false\} \/>/)
+  assert.match(latest, /<RunOutcome perf=\{perf\} days=\{false\} \/>/)
   assert.match(latest, /<PhoneFolded first className="md:-mt-1">\s*<BenchmarkDays perf=\{perf\} \/>/)
   assert.match(table, /folded=\{phoneOpen !== undefined && before\[g\] \+ i >= phoneOpen\}/)
   assert.match(table, /data-run-row=\{item\.testId\} \{\.\.\.phoneFoldAttr\(folded\)\}/)

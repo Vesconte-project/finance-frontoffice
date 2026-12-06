@@ -1,4 +1,4 @@
-import type { AuditMetric, VariantEnvelope, AuditTest, DetailRowFilter, ExecutionMode, RowFilterCode, RowFilterReason, TimingAt, TimingInput, TimingRole, TimingStop } from './contract'
+import type { AuditMetric, VariantEnvelope, AuditTest, DetailRowFilter, DetailTiming, ExecutionMode, RowFilterCode, RowFilterReason, TimingAt, TimingBar, TimingInput, TimingInstantField, TimingPart, TimingResolution, TimingRole, TimingStop } from './contract'
 
 /*
  * Run page blocks 5 (Why) and 7 (Data): how served rows are laid out, and their words.
@@ -97,6 +97,48 @@ const EXECUTION_WORDS: Readonly<Record<ExecutionMode, string>> = {
 export const executionWords = (mode: ExecutionMode) => EXECUTION_WORDS[mode]
 
 const DECISION_WORDS: Readonly<Record<string, string>> = { observation_timestamp: 'When the row was observed' }
+
+/* ---------- L1, timing contract v2 (finance-backend `app/model_lab_timing.py`, version 2) ---------- */
+
+const PART_WORDS: Readonly<Record<TimingPart, string>> = { pre: 'Before the open', open: 'At the open', regular: 'During the session', close: 'At the close', post: 'After the close', night: 'Overnight' }
+const RESOLUTION_WORDS: Readonly<Record<TimingResolution, string>> = { day: 'Date only', second: 'To the second', unknown: 'Time not known' }
+export const INSTANT_WORDS: Readonly<Record<TimingInstantField, string>> = { measuredAt: 'Measured', publishedAt: 'Published', availableAt: 'Available', decidedAt: 'Decided', tradedAt: 'Traded' }
+const FREQUENCY_UNITS: Readonly<Record<string, readonly [string, string]>> = { s: ['Second', 'second'], m: ['Minute', 'minute'], h: ['Hourly', 'hour'], d: ['Daily', 'day'], w: ['Weekly', 'week'] }
+const BAR_SESSION_WORDS: Readonly<Record<TimingBar['session'], string>> = { regular: 'regular session', extended: 'extended hours', all: 'all hours' }
+const BAR_CLOSE_WORDS: Readonly<Record<TimingBar['close'], string>> = { official: 'official close', last_trade: 'last trade as the close' }
+
+/** The bar a run reads, in words: `1d` regular official → "Daily bars · regular session · official close". A frequency outside the backend's form is shown as written. */
+export function barWords(bar: TimingBar): string {
+  const m = /^([1-9][0-9]{0,3})(s|m|h|d|w)$/.exec(bar.frequency)
+  const unit = m ? FREQUENCY_UNITS[m[2]] : undefined
+  const every = m && unit ? (m[1] === '1' ? `${unit[0]} bars` : `${m[1]}-${unit[1]} bars`) : `Bars of ${bar.frequency}`
+  return `${every} · ${BAR_SESSION_WORDS[bar.session]} · ${BAR_CLOSE_WORDS[bar.close]}`
+}
+
+/** What the session counts count: the stock's own rows (`session`) or bars. */
+export const timeUnitWords = (unit: NonNullable<DetailTiming['timeUnit']>) => (unit === 'session' ? 'Sessions: the stock’s own trading days' : 'Bars')
+
+export type ClockRow = Readonly<{
+  field: TimingInstantField
+  label: string
+  /** The part of the session and the local clock with its zone, as served; null when neither is served. */
+  when: string | null
+  resolution: string
+  /** A clock time with a date-only source is a convention, never a measured instant (backend `resolution` "day"). */
+  convention: boolean
+}>
+
+/** The five instants of a v2 timing block, in chain order; null for a v1 block, which serves none. */
+export function timingClocks(timing: DetailTiming): readonly ClockRow[] | null {
+  const instants = timing.instants
+  if (!instants) return null
+  return (Object.keys(INSTANT_WORDS) as TimingInstantField[]).map((field) => {
+    const c = instants[field]
+    const clock = c.localTime ? `${c.localTime}${c.timezone ? ` ${c.timezone}` : ''}` : null
+    const when = [c.part ? PART_WORDS[c.part] : null, clock].filter(Boolean).join(' · ')
+    return { field, label: INSTANT_WORDS[field], when: when || null, resolution: RESOLUTION_WORDS[c.resolution], convention: c.resolution === 'day' && c.localTime !== null }
+  })
+}
 export const decisionWords = (policy: string) => DECISION_WORDS[policy] ?? asWritten(policy)
 
 /* ---------- Q2: rows dropped by each filter ---------- */

@@ -27,9 +27,9 @@ const GROUPS: readonly { key: keyof FixtureState; label: string; options: readon
   // FO-1: the capabilities payload, the run index's scale and the universe resolver.
   { key: 'capabilities', label: 'Capabilities', options: [['v1', 'As served'], ['rich', 'Layout example'], ['absent', 'Not served'], ['fail', 'Fails']] },
   { key: 'scale', label: 'Runs index', options: [['normal', 'This account'], ['heavy', '486 runs']] },
-  { key: 'universes', label: 'Stock rules', options: [['served', 'As served'], ['needs-data', 'Data missing'], ['not-open', 'No resolver']] },
+  { key: 'universes', label: 'Stock rules', options: [['served', 'As served'], ['dataset-gaps', 'Price days missing'], ['pre-dataset', 'No price days'], ['needs-data', 'Data missing'], ['not-open', 'No resolver']] },
   // FO-5: the run index's states (404 until finance-backend#199 is installed).
-  { key: 'runIndex', label: 'Runs list', options: [['served', 'Served'], ['absent', 'Not installed'], ['fail', 'Fails'], ['timeout', 'Times out'], ['unauthorized', 'Signed out']] },
+  { key: 'runIndex', label: 'Runs list', options: [['served', 'Served'], ['paged', 'Paged by two'], ['absent', 'Not installed'], ['fail', 'Fails'], ['timeout', 'Times out'], ['unauthorized', 'Signed out']] },
   { key: 'panels', label: 'Panels', options: [['some', 'Some'], ['many', 'Many'], ['long', 'Long names'], ['none', 'None'], ['empty-library', 'No models'], ['fail', 'Fails'], ['tabs-fail', 'Blocks fail'], ['few-days', 'Few days']] },
 ]
 
@@ -42,7 +42,6 @@ export default function PreviewStates({ state }: { state: FixtureState }) {
   function set(key: keyof FixtureState, value: string) {
     const next = { ...state, [key]: value } as FixtureState
     setPreferenceCookie(FIXTURE_STATE_COOKIE, serializeFixtureState(next))
-    if (key === 'role' && value !== 'admin') setPreferenceCookie('model_lab_depth', 'guided')
     start(() => router.refresh())
   }
 

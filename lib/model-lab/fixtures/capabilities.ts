@@ -29,8 +29,11 @@ export type CapabilitiesFixture = 'v1' | 'rich' | 'absent' | 'fail'
  * The universe resolver (BE-5, finance-backend 159301e): `served`, it answers from the research
  * data; `needs-data`, the backing data is missing or empty, so a rule kind the payload tags as
  * available answers `needs_data` with its reason; `not-open`, an older platform without it (404).
+ * With finance-backend #207 a resolution also serves the research dataset and each stock's price
+ * span: `dataset-gaps` resolves as served, but with no cutoff recorded and some days null (each with
+ * its reason); `pre-dataset` resolves without the #207 members, as an older platform would.
  */
-export type UniversesFixture = 'served' | 'needs-data' | 'not-open'
+export type UniversesFixture = 'served' | 'dataset-gaps' | 'pre-dataset' | 'needs-data' | 'not-open'
 
 /** finance-backend `SOURCE_REASONS` (read, but nothing recorded for the research data), per rule kind. */
 export const NEEDS_DATA_REASON: Readonly<Record<string, string>> = {

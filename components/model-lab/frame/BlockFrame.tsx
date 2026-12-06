@@ -92,7 +92,7 @@ export default function BlockFrame({
  * "Being built") and never a made-up figure. The reason, which names the plan, closes the block;
  * without one, the plan's name stands in its place.
  */
-export function LockedBody({ structure, reason, plan }: { structure: LockedStructure | null; reason: string | null; plan?: string | null }) {
+export function LockedBody({ structure, reason, plan, dense = false }: { structure: LockedStructure | null; reason: string | null; plan?: string | null; /** Rows at the check rows' height (the Checks cards, about 30 px), not the block rows'. */ dense?: boolean }) {
   const needs = planName(plan)
   const note = reason ?? (needs ? `Values shown on the ${needs}.` : 'Values not shown on your plan.')
   const shape = structure ?? { slotHeight: LOCKED_SLOT_HEIGHT }
@@ -101,7 +101,7 @@ export function LockedBody({ structure, reason, plan }: { structure: LockedStruc
       {'rows' in shape ? (
         <ul aria-hidden="true" className="divide-y divide-[var(--line)]" data-locked-rows={shape.rows.length}>
           {shape.rows.map((name) => (
-            <li key={name} className="flex min-h-9 items-center gap-3 py-2" data-locked-row="">
+            <li key={name} className={cn('flex items-center gap-3', dense ? 'min-h-[30px] py-1 max-md:min-h-11' : 'min-h-9 py-2')} data-locked-row="">
               <span className="h-2.5 w-2.5 shrink-0 rounded-[2px] bg-[var(--line)]" />
               <span className="min-w-0 flex-1 truncate text-body-sm text-content-secondary">{name}</span>
               <span className="ml-auto h-2.5 w-14 shrink-0 rounded-sm bg-[var(--line)]" data-locked-slot="" />

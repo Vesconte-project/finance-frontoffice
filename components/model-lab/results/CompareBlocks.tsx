@@ -2,16 +2,15 @@ import Link from 'next/link'
 import BlockFrame from '@/components/model-lab/frame/BlockFrame'
 import EquityChart, { type ChartItem } from '@/components/model-lab/EquityChart'
 import MissingValue from '@/components/ui/MissingValue'
-import { BeingBuiltCell } from '@/components/ui/BeingBuilt'
 import type { DifferenceYear, PairedDifference, Variant, VariantDetail } from '@/lib/model-lab/contract'
 import type { RunIndexItem } from '@/lib/model-lab/run-index'
 import { boardElement } from '@/lib/model-lab/board-elements'
-import { formatDay } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { reasonText, reasonWord } from '@/lib/model-lab/results'
-import { bAhead, pointsCell, pointsText, rangeHoldsZero, signTone, symmetricScale } from '@/lib/model-lab/results-view'
+import { bAhead, pointsText, rangeHoldsZero, signTone, symmetricScale } from '@/lib/model-lab/results-view'
 import { cn } from '@/lib/utils'
 import { GlyphMark, toneClass } from './marks'
+import { PickRow, SIDE_COLOR, SideBadge } from './PickRow'
 import RunSearchBox from '@/components/model-lab/runs/RunSearchBox'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { buttonClass } from '@/components/ui/Button'
@@ -23,19 +22,6 @@ import { buttonClass } from '@/components/ui/Button'
  * as A minus B; "B ahead of A" is that served number with its sign turned (`bAhead`).
  */
 
-const SIDE_COLOR = { A: 'var(--text)', B: 'var(--accent)' } as const
-
-export function SideBadge({ tag, active = true }: { tag: 'A' | 'B'; active?: boolean }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn('inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border font-mono text-[12px]', active ? 'border-transparent text-[var(--surface)]' : 'border-[var(--line-strong)] text-content-secondary')}
-      style={active ? { background: SIDE_COLOR[tag] } : undefined}
-    >
-      {tag}
-    </span>
-  )
-}
 
 /** One side: its run's name, model and served points ahead. */
 export function SideCard({ tag, name, model, job = null, variant, benchmark, href }: { tag: 'A' | 'B'; name: string; model: string | null; job?: string | null; variant: Variant | null; benchmark: string; href: string }) {
@@ -208,22 +194,7 @@ export function PickTwo({ items, itemsMissing = 'Not shown', jobName, aId, bId, 
         <p className="mt-4 text-body-sm text-content-secondary">No other finished runs of this job.</p>
       ) : (
         <ul className="mt-3 divide-y divide-[var(--line)]" aria-label="Runs">
-          {items.map((item) => {
-            const p = pointsCell(item)
-            const isA = item.testId === aId
-            const isB = item.testId === bId
-            return (
-              <li key={item.testId} className={cn('flex min-h-10 items-center gap-2 py-1.5 text-body-sm', (isA || isB) && 'border-l-2 pl-2', isB ? 'border-l-[var(--accent)]' : isA ? 'border-l-[var(--text)]' : '')} data-picker-run={item.testId}>
-                <Link href={hrefA(item.testId)} aria-label={`Use ${formatDay(item.at) ?? 'this run'} as A`} aria-current={isA ? 'true' : undefined} className="inline-flex h-6 w-6 items-center justify-center"><SideBadge tag="A" active={isA} /></Link>
-                <Link href={hrefB(item.testId)} aria-label={`Use ${formatDay(item.at) ?? 'this run'} as B`} aria-current={isB ? 'true' : undefined} className="inline-flex h-6 w-6 items-center justify-center"><SideBadge tag="B" active={isB} /></Link>
-                <span className="min-w-0 flex-1 truncate text-content-primary">{formatDay(item.at) ?? item.at.slice(0, 10)}</span>
-                <span className="text-caption text-content-secondary">{item.variants > 1 ? `Set of ${item.variants}` : 'Single'}</span>
-                <span className={cn('shrink-0 text-right font-mono text-[12px] tabular-nums', toneClass(signTone(p.kind === 'value' ? p.value : null)))} data-picker-points={p.kind}>
-                  {p.kind === 'being-built' ? <BeingBuiltCell subject="Points ahead" width={56} height={18} /> : p.kind === 'missing' ? <MissingValue variant="mark" reason={p.word} detail={p.detail} subject="Points ahead" /> : pointsText(p.value).replace(' pts', '')}
-                </span>
-              </li>
-            )
-          })}
+          {items.map((item) => <PickRow key={item.testId} item={item} aId={aId} bId={bId} hrefA={hrefA(item.testId)} hrefB={hrefB(item.testId)} />)}
         </ul>
       )}
       {search && (search.previousHref || search.nextHref) ? (

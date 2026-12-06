@@ -25,16 +25,15 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
 })
 
-async function cookies(page: Page, state: string, depth: string) {
+async function cookies(page: Page, state: string) {
   await page.context().addCookies([
     { name: 'model_lab_preview', value: encodeURIComponent(state), url: BASE },
-    { name: 'model_lab_depth', value: depth, url: BASE },
     ...(placeholder ? [{ name: '__clerk_db_jwt', value: 'dvb_placeholder', url: BASE }, { name: '__client_uat', value: '0', url: BASE }] : []),
   ])
 }
 
-async function open(page: Page, path: string, state: string, depth = 'guided') {
-  await cookies(page, state, depth)
+async function open(page: Page, path: string, state: string) {
+  await cookies(page, state)
   await page.goto(path)
   await streamed(page)
   await expect(page.locator('[data-run-report]')).toBeVisible()
@@ -105,7 +104,7 @@ test('a refused keep shows its reason and the guards that block, as a warning, n
 })
 
 test('a partial set keeps its failed variant in its cell, with its reason', async ({ page }) => {
-  await cookies(page, 'role=investor;set=partial', 'guided')
+  await cookies(page, 'role=investor;set=partial')
   await page.goto(`${SET}?tab=variants`)
   await streamed(page)
   // On the variants page the variant that did not finish keeps its cell, with its reason.
@@ -118,14 +117,13 @@ test('contact sheet: run page and checks, light and dark', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme })
-    for (const depth of ['guided', 'lab'] as const) {
-      await open(page, SINGLE, 'role=admin;detail=v2', depth)
-      await page.evaluate(() => document.fonts.ready)
-      await page.addStyleTag({ content: 'body > * .fixed:not([data-result-block] *) { opacity: 0 !important; }' })
-      await page.screenshot({ path: join(out, `run-${depth}-${scheme}.png`), fullPage: true })
-      await open(page, `${SINGLE}?tab=checks`, 'role=admin;detail=v2', depth)
-      await page.addStyleTag({ content: 'body > * .fixed:not([data-result-block] *) { opacity: 0 !important; }' })
-      await page.screenshot({ path: join(out, `checks-${depth}-${scheme}.png`), fullPage: true })
-    }
+    // One reading for every reader (FV-38): one capture per page and scheme.
+    await open(page, SINGLE, 'role=admin;detail=v2')
+    await page.evaluate(() => document.fonts.ready)
+    await page.addStyleTag({ content: 'body > * .fixed:not([data-result-block] *) { opacity: 0 !important; }' })
+    await page.screenshot({ path: join(out, `run-${scheme}.png`), fullPage: true })
+    await open(page, `${SINGLE}?tab=checks`, 'role=admin;detail=v2')
+    await page.addStyleTag({ content: 'body > * .fixed:not([data-result-block] *) { opacity: 0 !important; }' })
+    await page.screenshot({ path: join(out, `checks-${scheme}.png`), fullPage: true })
   }
 })
