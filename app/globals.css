@@ -2124,8 +2124,22 @@ html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-men
 }
 
 /* --- The expanding dropdowns area + tile grid --- */
+/* The panel is exactly as tall as the menu in view: HeaderMenuPanel measures it
+   into --menu-height, so a longer menu never clips and a switch between two
+   menus resizes the panel instead of jumping. The menu switch tokens live here,
+   on the panel, the only place that uses them. */
 .site-header__dropdowns {
-  max-height: 0;
+  --menu-resize: 0.42s;
+  --menu-switch-resize: 0.3s;
+  --menu-switch-out: 150ms;
+  --menu-switch-in: 300ms;
+  --menu-switch-delay: 0ms;
+  --menu-stagger: 28ms;
+  --menu-rise: 10px;
+  display: grid;
+  align-items: start;
+  align-content: start;
+  height: 0;
   opacity: 0;
   overflow: hidden;
   /* Follow the row's own corner so the panel ends on the glass edge instead of
@@ -2133,12 +2147,51 @@ html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-men
   border-bottom-left-radius: inherit;
   border-bottom-right-radius: inherit;
   transition:
-    max-height 0.42s var(--chrome-ease),
+    height var(--menu-resize) var(--chrome-ease),
     opacity 0.28s var(--chrome-ease);
 }
 .site-header__row[data-menu-open] .site-header__dropdowns {
-  max-height: 340px;
+  height: var(--menu-height, auto);
   opacity: 1;
+}
+/* Menu switch: the leaving menu and the new one share one grid cell. */
+.site-header__menu-layer {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.site-header__dropdowns[data-switching] {
+  --menu-resize: var(--menu-switch-resize);
+  --menu-switch-delay: 80ms;
+}
+/* The leaving menu rises a little and fades, most of it at once, so the two
+   menus barely overlap; nothing in it takes a press. */
+.site-header__menu-layer[data-menu-layer='leaving'] {
+  pointer-events: none;
+  animation: menu-layer-out var(--menu-switch-out) cubic-bezier(0.2, 0, 0, 1) both;
+}
+/* The new menu's cards rise into place in reading order, intro first. */
+.site-header__menu-layer[data-menu-layer='current'] .site-header__dropgrid > * {
+  animation: menu-item-in var(--menu-switch-in) var(--chrome-ease) both;
+  animation-delay: calc(var(--menu-switch-delay) + var(--menu-item, 0) * var(--menu-stagger));
+}
+@keyframes menu-layer-out {
+  to {
+    opacity: 0;
+    transform: translateY(calc(var(--menu-rise) * -0.6));
+  }
+}
+@keyframes menu-item-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--menu-rise));
+  }
+}
+/* Reduced motion: a plain crossfade, no travel and no cascade. */
+@media (prefers-reduced-motion: reduce) {
+  .site-header__dropdowns {
+    --menu-rise: 0px;
+    --menu-stagger: 0ms;
+  }
 }
 .site-header__dropgrid {
   display: grid;
@@ -2160,9 +2213,6 @@ html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-men
 @media (min-width: 768px) and (max-width: 1024px) {
   .site-header__dropgrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .site-header__row[data-menu-open] .site-header__dropdowns {
-    max-height: 700px;
   }
   /* The intro takes the full row, the destinations pair under it. */
   .site-header__dropgrid > .site-header__tile--text {
@@ -2215,7 +2265,7 @@ html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-men
 }
 @media (max-width: 767px) {
   .site-header__row[data-menu-open] .site-header__dropdowns {
-    max-height: calc(100dvh - var(--site-header-rest-bar-height) - 36px);
+    height: min(var(--menu-height, 100dvh), calc(100dvh - var(--site-header-rest-bar-height) - 36px));
     overflow-y: auto;
     overscroll-behavior: contain;
   }

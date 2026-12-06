@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useRef } from 'react'
 import Link from 'next/link'
-import { useAuth, useClerk, useUser } from '@clerk/nextjs'
-import { ArrowRight, ChevronDown } from 'lucide-react'
+import { useAuth, useUser } from '@clerk/nextjs'
+import { ChevronDown } from 'lucide-react'
 import HeaderAccountControl from '@/components/HeaderAccountControl'
 import HeaderSearch from '@/components/HeaderSearch'
+import HeaderAccountActions from '@/components/header-menu/HeaderAccountActions'
 import HeaderMenuPanel from '@/components/header-menu/HeaderMenuPanel'
 import HeaderMenuTrigger from '@/components/header-menu/HeaderMenuTrigger'
 import {
@@ -23,11 +24,12 @@ import { ATLAS_PICK_TICKER } from '@/lib/atlas-ticker-pick'
 const PANEL_ID = 'site-header-menu'
 const SEARCH_ID = 'site-header-search'
 const SEARCH_KEY = 'search'
+/* Menus whose intro holds actions instead of the View link, by kind. */
+const INTRO_ACTIONS = { account: HeaderAccountActions }
 
 export default function HeaderBar({ isHome }: { isHome: boolean }) {
   const { isSignedIn } = useAuth()
   const { user } = useUser()
-  const clerk = useClerk()
   const rowRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const barRef = useRef<HTMLDivElement>(null)
@@ -38,7 +40,7 @@ export default function HeaderBar({ isHome }: { isHome: boolean }) {
     return [...HEADER_MENUS, accountMenu(user?.primaryEmailAddress?.emailAddress ?? user?.username ?? undefined)]
   }, [isSignedIn, user])
 
-  const { openKey, displayed, toggle, close } = useHeaderDisclosure({ menus, rowRef, panelRef })
+  const { openKey, stage, toggle, close } = useHeaderDisclosure({ menus, rowRef, panelRef })
   const searchOpen = openKey === SEARCH_KEY
   const menuOpen = !!openKey && !searchOpen
 
@@ -155,30 +157,11 @@ export default function HeaderBar({ isHome }: { isHome: boolean }) {
 
       <HeaderMenuPanel
         id={PANEL_ID}
-        menu={displayed}
+        stage={stage}
         open={menuOpen}
         panelRef={panelRef}
         onNavigate={() => close()}
-        intro={
-          displayed?.kind === 'account' ? (
-            <div className="site-header__tile-actions">
-              <Link href="/account" className="site-header__tile-view" onClick={() => close()}>
-                Manage account
-                <ArrowRight className="size-4" aria-hidden="true" />
-              </Link>
-              <button
-                type="button"
-                className="site-header__tile-signout"
-                onClick={() => {
-                  close()
-                  void clerk.signOut()
-                }}
-              >
-                Sign out
-              </button>
-            </div>
-          ) : undefined
-        }
+        introActions={INTRO_ACTIONS}
       />
     </div>
   )

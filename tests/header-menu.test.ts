@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { MIN_FRAMES, judgeOpening } from '../components/header-menu/backdrop-cost'
 import { ACCOUNT_MENU_TILES, HEADER_MENUS } from '../components/header-menu/header-menus'
+import { clearMenu, emptyStage, settleMenu, showMenu } from '../components/header-menu/menu-stage'
 
 const frames = (count: number, ms: number) => Array.from({ length: count }, () => ms)
 
@@ -30,4 +31,44 @@ test('every header destination has a mark and a line of at most four words', () 
     // Siblings never start with the same word, so the first word tells them apart.
     assert.equal(firstWords.size, tiles.length)
   }
+})
+
+const today = { key: 'today' }
+const account = { key: 'account' }
+const extra = { key: 'extra' }
+const ORDER = ['today', 'extra', 'account']
+
+test('opening a menu leaves nothing behind; switching sends the open one out', () => {
+  const opened = showMenu(emptyStage(), today, ORDER, false)
+  assert.deepEqual([opened.current, opened.leaving, opened.direction], [today, null, 0])
+
+  const switched = showMenu(opened, account, ORDER, true)
+  assert.deepEqual([switched.current, switched.leaving, switched.direction], [account, today, 1])
+  assert.equal(showMenu(switched, extra, ORDER, true).direction, -1, 'a trigger to the left reads as backwards')
+
+  // Opening from closed while the last menu still collapses replaces it outright.
+  assert.equal(showMenu(opened, account, ORDER, false).leaving, null)
+})
+
+test('rapid presses never stack copies of a menu', () => {
+  let stage = showMenu(emptyStage(), today, ORDER, false)
+  stage = showMenu(stage, account, ORDER, true)
+  stage = showMenu(stage, today, ORDER, true)
+  assert.deepEqual([stage.current, stage.leaving], [today, account])
+  assert.notEqual(stage.current?.key, stage.leaving?.key)
+
+  // The same menu again changes nothing, so its entrance does not replay.
+  assert.equal(showMenu(stage, today, ORDER, true), stage)
+})
+
+test('a settle only clears the switch it was scheduled for', () => {
+  const first = showMenu(showMenu(emptyStage(), today, ORDER, false), account, ORDER, true)
+  const second = showMenu(first, extra, ORDER, true)
+  assert.equal(settleMenu(second, first.step), second, 'a stale settle is ignored')
+  assert.equal(settleMenu(second, second.step).leaving, null)
+  assert.equal(settleMenu(second, second.step).current, extra)
+
+  const closed = clearMenu(second)
+  assert.deepEqual([closed.current, closed.leaving], [null, null])
+  assert.equal(clearMenu(closed), closed)
 })
