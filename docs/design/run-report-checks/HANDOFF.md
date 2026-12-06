@@ -1,0 +1,196 @@
+# Model Lab and Research UI: handoff (2026-12-06, ~15:45 UTC)
+
+This file lets a new chat continue the work without the previous conversation. It records the
+mandate, the decisions taken, what is merged, what is in progress, and what comes next.
+
+## 1. Mandate (from Francisco, still in force)
+
+- **Goal.** Implement the Model Lab and Research UI from the round-3 design canvas
+  (claude.ai artifact `Srsy1cy3vqgKdQuvxyA8Hz`). Work across frontoffice, backend, ml-lab,
+  orchestrator and infra as needed, until it runs as a working site.
+- **Authority.** Commit, push and merge to `main` are authorized permanently ("Nunca para de
+  existir").
+  - A PR to main needs green CI. Only docs or very small changes may merge while CI is still
+    running.
+  - A merge deploys to Vercel production, and he accepts that.
+- **Merge gate.**
+  - Green CI.
+  - APPROVE from an independent reviewer who did not build the change.
+  - Tests on backend-shaped data.
+  - After every merge, check main's Frontend QA and the Vercel production deployment.
+- **Agent effort.** Implementation and review agents run at Opus or Sonnet **medium** only; high
+  effort is for orchestration only. Fable may be used for precise decisions, and its
+  recommendation is followed.
+- **Team skills.** Give subagents the skills in `finance-adaptive-agents/team-skills/skills/`. For
+  UI work that means vesconte-ui-builder, vesconte-ui-writer, vesconte-ui-critic and
+  vesconte-ui-orchestrator, plus independent-review-of-agent-work, guards-that-pass-blindly and
+  failure-mode-self-review.
+- **Language.** Answer Francisco in Portuguese.
+- **Installations.** Installs, migrations and `worker.env` changes go through the **server agent**,
+  via Francisco. Give him the text to pass on. Never run production operations, change credentials
+  or spend money.
+- **Flags.** "Se já está construído, não vale a pena deixar às flags desativadas... Ativa quando
+  der". Once the frontoffice reader is live, turn the backend flag on.
+- **FV-41.** Do not bring him choices between options nobody has researched. Investigate (Fable for
+  statistics), decide, and build backend and frontoffice together. Nothing is left for later.
+
+Founder verdicts FV-36 to FV-41 are in `docs/design/founder-verdicts.md`. The ones that matter
+most here:
+- **FV-36.** Data the backend doesn't serve shows "Being built" in place, at full size. Production
+  never invents or derives values; fixtures may.
+- **FV-37.** Pro sees the checks; only the luck block is locked.
+- **FV-38.** Leakage audit and timing stay; the Guided/Advanced/Full depth modes are gone.
+- **FV-39.** Builders never invent information architecture; evaluate the design first.
+- **FV-40.** A phone layout may differ, but it carries the same information.
+
+## 2. Release and process facts
+
+- **Backend.** Releases automatically on merge. Verify the check-runs named
+  `finance-prod/backend-api/<id>/g<N>`: the highest generation must show success.
+- **Backend tests.**
+  - Unit tests: `uv run --frozen --extra dev pytest -q`. CI skips the PG tests, so run them locally
+    with the PG runner (scripts at `scratchpad/pg/run*.sh`; they target a named worktree).
+  - Also run `scripts/generate_api_contract.py --check`,
+    `scripts/export_model_lab_capabilities.py --check` and `lint-imports`.
+- **Frontoffice.** Run `npm run verify` and `npm run qa:frontend`. Use placeholder Clerk keys in
+  the process environment only, never in a file.
+- **ml-lab.** A merge is NOT installed by itself. The chain is:
+  1. An orchestrator PR that pins `runtime-lock.json` (`sources.finance-ml-lab`).
+  2. A verified research-runtime release for that orchestrator merge.
+  3. A finance-infra PR that binds it in `deploy/research-datasets/reviewed-runtimes.json`
+     (`orchestrator_merge_sha`, `runtime_lock_file_sha256`, `runtime_lock`).
+  4. The server agent updates `FINANCE_RESEARCH_PYTHON`, `PYTHONPATH`, `RESEARCH_RUNTIME_LOCK` and
+     `PATH` in `worker.env`, runs the guard checks, and restarts
+     `finance-research-native-pull`.
+- **Branches.** Push only to `claude/youthful-tesla-kitdgc` in each repo. Merge with
+  `gh api -X PUT repos/Vesconte-project/<repo>/pulls/N/merge -f sha=<head> -f merge_method=merge`.
+- **Linear.** The workspace has hit the **free issue limit**, so new issues are refused. Record
+  gaps as comments on existing issues. REQ-059 is recorded as a comment on ENG-352.
+
+## 3. Merged and live
+
+- backend #211 (7187a19, released g284).
+  - Step-3 fields: per-variant `worst_fall`, the thesis `context` block, `GET /runs` filters
+    (ticker, from, to), and compare `calendar_years[].unavailable`.
+- ml-lab #30 (825ff07). The lead-lag guard now compares lag 0 against lags h..h+max_lag-1
+  (`LEAD_LAG_AUDIT_VERSION` 2), and the planted input's `shift_days` equals the label horizon
+  (`PLACEBO_SUITE_VERSION` 2). This is ENG-376.
+  - **Not installed yet**: it needs the install chain in section 2.
+- frontoffice main 87989b8 (#222).
+- Branch `claude/youthful-tesla-kitdgc` in frontoffice carries FV-40 and FV-41 and this folder.
+
+## 4. In progress, by unit
+
+### A. Backend check_summary + plan gates (branch pushed: backend `claude/youthful-tesla-kitdgc`)
+
+Commits on 7187a19:
+- 2a44e8d: `check_summary` on the variant detail, behind `CHECK_SUMMARY_ENABLED = False`.
+- c2fe0fa: `leakage_audit` and the placebo family are Pro and above.
+- 65fa660: `prediction.luck` is internal only.
+- 3e9d045: docs note that the bundle download is an open gap.
+
+Status:
+- The independent review gave 2a44e8d and c2fe0fa **APPROVE**. Report:
+  `scratchpad/fidelity/reviews/CHECK-SUMMARY.md`.
+- The review of 65fa660 and 3e9d045 was running. If it is lost, rerun it: an Opus medium reviewer
+  on `git diff c2fe0fa 3e9d045`.
+- Next: open the PR to main, merge on green CI, and verify the release. Keep the flag off until
+  unit C is live, then flip `CHECK_SUMMARY_ENABLED` in a small PR.
+
+### B. Backend bundle gate (REQ-059, comment on ENG-352)
+
+- **Problem.** `/v1/artifacts/{id}/download` and `/content` serve the execution bundle zip, which
+  includes `ml-placebo.ndjson`, to any plan.
+- **Fix.** The bundle must follow `MINIMUM_PLAN`. Unknown members fail closed. Test every plan
+  against every member. Replace the docs sentence from 3e9d045.
+- A builder was running in local worktree `wt/bundle-gate` (from 3e9d045). That worktree is
+  container-local. If it is gone, rebuild from this description.
+
+### C. Frontoffice WAVE1B: Checks from the boards
+
+- **Spec.** `RUN-REPORT-EXPERT-CONTENT.md` in this folder: §9 C2, §10 phones, §11 Checks. The last
+  subsection of §11, "Fixes after the second FV-41 critique", **is the build spec** and wins over
+  earlier rows.
+- **Supporting files.**
+  - `FABLE-CHECKS.md`: the tally and phone decisions.
+  - `CRITIQUE-FV41-2.md`: GO, with build-time conditions.
+  - `check-summary-served.json`: the served shape.
+  - `generator/gen4.py`: exact copy and structure.
+  - `sheets/`: founder sheets. The full board PNGs were container-local; regenerate them with the
+    generator.
+- **What to build.**
+  - A reader `lib/model-lab/check-summary.ts`. It accepts 3 or 4 groups, null with a reason, or
+    absent; malformed input fails closed.
+  - Three counts (Claims / Stress tests / Guards), no total.
+  - The guard warning: "{first} and {n} more", worst first, counting guards that do not hold and
+    guards not run.
+  - Pro: luck rows locked. Free: `leakage_audit` locked.
+  - Hold-out card: "No hold-out in this run".
+  - Pro evidence index.
+  - Phones: five closed PhoneLine lines. Below 380 px, an inline "See the guards ›" link with a
+    44 px target.
+  - With no `check_summary`, the tally shows "Being built". It is never computed in the
+    frontoffice.
+  - Fix the stale fixture `capabilities-rich.ts` (`honesty.leakage_audit` plan "pro").
+- **Tests.** Focus order, `aria-expanded`, the stat opening its line, 44 px targets, no overflow at
+  320/360/375/390/1440, and the full "Picked after results" sentence in the Claims stat's
+  accessible name.
+- **Branch.** Local `wt/wave1b` (26dad80, 3a03a4b on aa5f119) also has to merge origin/main and
+  `wt/plan-reasons` (94a5cc2, a test that pins every plan reason). A builder was running there.
+  Its commits are container-local: if they are lost, rebuild from the spec.
+
+### D. Frontoffice step-3 readers
+
+- **Scope.** Composer run-context, Runs search (ticker/date/q), the compare picker search,
+  per-variant worst fall, and compare calendar-year reasons. All of them read fields that backend
+  #211 already serves.
+- A builder was running in local worktree `wt/step3-readers` (from 87989b8).
+- Then: independent review, PR, merge, and verify Vercel and main QA.
+
+### E. Install ml-lab 825ff07 (it also brings ml-lab #28, the Prudent guard, and #29, P3a)
+
+- A builder was preparing the orchestrator `runtime-lock.json` pin in local worktree
+  `wt/pin-mllab` (43f2c61), with B0.4-style proof and the infra binding values.
+- Then: merge the orchestrator PR, wait for the research-runtime release, open and merge the infra
+  `reviewed-runtimes.json` PR, and write the server-agent text for Francisco.
+- **Acceptance.** A thorough run with horizon ≥10 shows the planted input's `shift_days == h`,
+  `caught: true`, and `audit_version: 2`.
+
+### F. Placebo family v3 (ENG-375): the leakage-audit verdict
+
+- **Decision** (`FABLE-DECISION-AUDIT.md`, Decision 2). Five checks:
+  - `skill_beats_permutation`: p ≤ 0.05.
+  - `shuffled_labels_at_chance`: p > 0.05.
+  - `shifted_label_at_chance`: p > 0.05.
+  - `skill_survives_input_delay`: ≥ 0.5, otherwise unclear.
+  - `planted_input_caught`.
+- A Fable investigation of the thresholds was running; its output goes to
+  `scratchpad/planted/FABLE-THRESHOLDS.md`. If it is lost, rerun it, using Fable.
+- **Build.** Readers first: the frontoffice accepts policy v3, the `lte` comparison, and a fourth
+  `placebo` group in `check_summary`. Then the backend, behind `PLACEBO_CHECKS_ENABLED`; the slot
+  `check_families.placebo` is already reserved, and the plan gate is Pro.
+- Then flip the flag.
+
+## 5. Other follow-ups
+
+- Duplicate `[data-chart-footer]` on /stocks.
+- N1: pence ambiguity (D8 / ENG-138).
+- Data-model decisions D1–D10, and the step 4 plan gate.
+- SIGNAL_TEST, through the ENG-338 server-agent steps (waiting on Francisco).
+- Nit: loose date parsing in `GET /runs`.
+- Nits from the check_summary review (`CHECK-SUMMARY.md`):
+  - A possible 500 if claim or stress is ever withheld.
+  - The detail returns 500 if `load_exchange_sessions` fails while the flag is on.
+  - The "2 locked" wording for luck rows that were never evaluated.
+- Optional question for Francisco: create a `finance-ml-lab` Linear label.
+
+## 6. Where things were (container-local, may be gone)
+
+The scratchpad was `/tmp/claude-0/s/804574487318/scratchpad`. It held:
+- `log/AUTHORITY.md`: the merge and authority log.
+- `design-eval/`: the boards, PNGs and generator.
+- `planted/`: the Fable work and simulations.
+- `fidelity/reviews/`.
+
+Worktrees were under `/home/user/wt/`. The durable copies are this folder, the pushed branches,
+Linear, and the Notion handoff page.
