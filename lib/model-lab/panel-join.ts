@@ -245,7 +245,12 @@ export const factReason = (code: string | undefined): readonly [string, string] 
  */
 export function refusalWords(row: JoinRow, model: JoinModel | undefined): string {
   const parts = row.refusedBy.map((fact) => {
-    if (row[fact] === 'unknown') return `${fact} not known (${factReason(model?.unavailable[fact])[0].toLowerCase()})`
+    if (row[fact] === 'unknown') {
+      // An unknown match is this model's fact or member 1's: say whose, never "not known (not known)".
+      const own = fact === 'job' ? model?.job : fact === 'stocks' ? model?.stocks : model?.horizonDays
+      if (model && own != null) return `member 1's ${fact} not known`
+      return `${fact} not known (${factReason(model?.unavailable[fact])[0].toLowerCase()})`
+    }
     if (fact === 'job') return 'other job'
     if (fact === 'stocks') return model?.stocks?.assets.length === 1 ? 'other stock' : 'other stocks'
     return model?.horizonDays ? horizonWords(model.horizonDays) : 'other horizon'

@@ -84,6 +84,14 @@ test('flag on with member 1 whose own horizon is unknown: member 1 does not join
   assert.equal(self[0].joins, false)
   assert.deepEqual(self[0].refusedBy, ['horizon'])
   assert.equal(read.anchor.rows.filter((r) => r.joins).length, 0)
+  // Refused for member 1's unknown horizon: the words blame member 1, never "not known (not known)".
+  const models = new Map(read.models.map((m) => [m.id, m]))
+  const v005 = read.anchor.rows.find((r) => r.modelId.endsWith('-v005'))!
+  assert.deepEqual(v005.refusedBy, ['horizon'])
+  assert.equal(refusalWords(v005, models.get(v005.modelId)), "Member 1's horizon not known")
+  // A model whose own horizon is also missing still says its own reason.
+  const v001 = read.anchor.rows.find((r) => r.modelId.endsWith('-v001'))!
+  assert.match(refusalWords(v001, models.get(v001.modelId)), /^Job not known \(.+\), member 1's horizon not known$/)
 })
 
 test('a shape the site does not know is refused, never read as no model', () => {
