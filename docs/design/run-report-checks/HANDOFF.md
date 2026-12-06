@@ -181,8 +181,10 @@ Status:
 - **Merged:** [finance-research-orchestrator#63](https://github.com/Vesconte-project/finance-research-orchestrator/pull/63)
   merged as 3ebbe42005e882c862ebf9ec7dfb71ddee0066a6. It had an independent APPROVE, green CI and a
   clean Codex review. The canary is in the PR body.
-- **Next:** wait for `finance-prod/research-runtime/*/g<N>` = success on 3ebbe42. The orchestrator
-  merge sha for the binding is 3ebbe42.
+- **Release verified:** `finance-prod/research-runtime/16a9e0d36a0ceb03/g99` = success on 3ebbe42.
+- **Now:** the finance-infra binding builder is working in local worktree `wt/bind-825`. Its text for
+  the server agent goes to `scratchpad/SERVER-AGENT-825.md`. Then comes the independent review,
+  the PR and the merge, and then the text for Francisco.
 - **Then:**
   1. (done) Merge.
   2. Wait for a verified `research-runtime` release of the merge sha.
