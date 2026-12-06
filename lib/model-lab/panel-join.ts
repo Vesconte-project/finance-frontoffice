@@ -189,9 +189,11 @@ function anchor(value: unknown): JoinAnchor | null {
   if (value === null) return null
   if (!isRecord(value) || !isText(value.model_id) || !MODEL_ID.test(value.model_id) || !Array.isArray(value.rows)) fail()
   const rows = value.rows.map(row)
-  // Member 1 is in its own rows exactly once, and joins itself.
+  // Member 1 is in its own rows exactly once. It does not always join itself: the backend counts an
+  // unknown fact as never matching, not even its own, so member 1 with an unknown job, stocks or
+  // horizon has `joins: false` on its own row (`row` already checks that against the rule).
   const self = rows.filter((r) => r.anchor)
-  if (self.length !== 1 || self[0].modelId !== value.model_id || !self[0].joins) fail()
+  if (self.length !== 1 || self[0].modelId !== value.model_id) fail()
   return { modelId: value.model_id, rows }
 }
 

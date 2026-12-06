@@ -1,5 +1,5 @@
 /**
- * finance-backend `docs/model-lab-capabilities.v1.json` at commit 071a1a8 (branch wt/flags-be on main 419741c, with
+ * finance-backend `docs/model-lab-capabilities.v1.json` at commit f88a894 (finance-backend PR #208, on main d86fa70, with
  * `FEATURE_CATALOGUE_ENABLED` on: `features.catalogue` and `catalogue_sources` served), copied as served:
  * the served payload for a viewer on the `internal` plan.
  * The backend file is the source of truth; this copy is never sent. Re-copy it whenever the export changes:

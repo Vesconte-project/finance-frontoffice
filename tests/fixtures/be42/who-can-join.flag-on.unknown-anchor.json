@@ -1,0 +1,250 @@
+{
+  "version": 1,
+  "availability": {
+    "state": "available",
+    "reason": null
+  },
+  "rule": [
+    "job",
+    "stocks",
+    "horizon"
+  ],
+  "models": [
+    {
+      "id": "11111111-1111-1111-1111-111111111111-v001",
+      "thesis_id": "22222222-2222-2222-2222-222222222222",
+      "test_id": "11111111-1111-1111-1111-111111111111",
+      "variant_id": "v001",
+      "statement": "Recent winners beat SPY",
+      "job": null,
+      "mine": true,
+      "kept": {
+        "keep_index": 1,
+        "kept_by": "33333333-3333-3333-3333-333333333333",
+        "kept_at": "2026-12-04T10:00:00+00:00"
+      },
+      "standing": true,
+      "stocks": {
+        "universe": "picks",
+        "assets": [
+          "AAPL",
+          "MSFT"
+        ]
+      },
+      "horizon_days": 10,
+      "group": null,
+      "today": null,
+      "history": null,
+      "unavailable": {
+        "job": "not_recorded",
+        "today": "daily_inference_not_available",
+        "history": "test_calls_not_served"
+      }
+    },
+    {
+      "id": "11111111-1111-1111-1111-111111111111-v002",
+      "thesis_id": "22222222-2222-2222-2222-222222222222",
+      "test_id": "11111111-1111-1111-1111-111111111111",
+      "variant_id": "v002",
+      "statement": "Recent winners beat SPY",
+      "job": null,
+      "mine": true,
+      "kept": {
+        "keep_index": 1,
+        "kept_by": "33333333-3333-3333-3333-333333333333",
+        "kept_at": "2026-12-04T10:00:00+00:00"
+      },
+      "standing": true,
+      "stocks": {
+        "universe": "picks",
+        "assets": [
+          "AAPL",
+          "MSFT"
+        ]
+      },
+      "horizon_days": 10,
+      "group": null,
+      "today": null,
+      "history": null,
+      "unavailable": {
+        "job": "not_recorded",
+        "today": "daily_inference_not_available",
+        "history": "test_calls_not_served"
+      }
+    },
+    {
+      "id": "11111111-1111-1111-1111-111111111111-v003",
+      "thesis_id": "22222222-2222-2222-2222-222222222222",
+      "test_id": "11111111-1111-1111-1111-111111111111",
+      "variant_id": "v003",
+      "statement": "Recent winners beat SPY",
+      "job": "beat",
+      "mine": true,
+      "kept": {
+        "keep_index": 1,
+        "kept_by": "33333333-3333-3333-3333-333333333333",
+        "kept_at": "2026-12-04T10:00:00+00:00"
+      },
+      "standing": true,
+      "stocks": {
+        "universe": "picks",
+        "assets": [
+          "AAPL",
+          "MSFT"
+        ]
+      },
+      "horizon_days": null,
+      "group": null,
+      "today": null,
+      "history": null,
+      "unavailable": {
+        "horizon": "job_purged",
+        "today": "daily_inference_not_available",
+        "history": "test_calls_not_served"
+      }
+    },
+    {
+      "id": "11111111-1111-1111-1111-111111111111-v004",
+      "thesis_id": "22222222-2222-2222-2222-222222222222",
+      "test_id": "11111111-1111-1111-1111-111111111111",
+      "variant_id": "v004",
+      "statement": "Recent winners beat SPY",
+      "job": "beat",
+      "mine": true,
+      "kept": {
+        "keep_index": 1,
+        "kept_by": "33333333-3333-3333-3333-333333333333",
+        "kept_at": "2026-12-04T10:00:00+00:00"
+      },
+      "standing": true,
+      "stocks": null,
+      "horizon_days": 10,
+      "group": null,
+      "today": null,
+      "history": null,
+      "unavailable": {
+        "stocks": "not_recorded",
+        "today": "daily_inference_not_available",
+        "history": "test_calls_not_served"
+      }
+    },
+    {
+      "id": "11111111-1111-1111-1111-111111111111-v005",
+      "thesis_id": "22222222-2222-2222-2222-222222222222",
+      "test_id": "11111111-1111-1111-1111-111111111111",
+      "variant_id": "v005",
+      "statement": "Recent winners beat SPY",
+      "job": "beat",
+      "mine": true,
+      "kept": {
+        "keep_index": 1,
+        "kept_by": "33333333-3333-3333-3333-333333333333",
+        "kept_at": "2026-12-04T10:00:00+00:00"
+      },
+      "standing": true,
+      "stocks": {
+        "universe": "picks",
+        "assets": [
+          "AAPL",
+          "MSFT"
+        ]
+      },
+      "horizon_days": 10,
+      "group": "g-42190e04c806716e",
+      "today": null,
+      "history": null,
+      "unavailable": {
+        "today": "daily_inference_not_available",
+        "history": "test_calls_not_served"
+      }
+    }
+  ],
+  "groups": [
+    {
+      "id": "g-42190e04c806716e",
+      "job": "beat",
+      "stocks": {
+        "universe": "picks",
+        "assets": [
+          "AAPL",
+          "MSFT"
+        ]
+      },
+      "horizon_days": 10,
+      "model_ids": [
+        "11111111-1111-1111-1111-111111111111-v005"
+      ],
+      "size": 1
+    }
+  ],
+  "anchor": {
+    "model_id": "11111111-1111-1111-1111-111111111111-v003",
+    "rows": [
+      {
+        "model_id": "11111111-1111-1111-1111-111111111111-v001",
+        "anchor": false,
+        "job": "unknown",
+        "stocks": "same",
+        "horizon": "unknown",
+        "joins": false,
+        "refused_by": [
+          "job",
+          "horizon"
+        ]
+      },
+      {
+        "model_id": "11111111-1111-1111-1111-111111111111-v002",
+        "anchor": false,
+        "job": "unknown",
+        "stocks": "same",
+        "horizon": "unknown",
+        "joins": false,
+        "refused_by": [
+          "job",
+          "horizon"
+        ]
+      },
+      {
+        "model_id": "11111111-1111-1111-1111-111111111111-v003",
+        "anchor": true,
+        "job": "same",
+        "stocks": "same",
+        "horizon": "unknown",
+        "joins": false,
+        "refused_by": [
+          "horizon"
+        ]
+      },
+      {
+        "model_id": "11111111-1111-1111-1111-111111111111-v004",
+        "anchor": false,
+        "job": "same",
+        "stocks": "unknown",
+        "horizon": "unknown",
+        "joins": false,
+        "refused_by": [
+          "stocks",
+          "horizon"
+        ]
+      },
+      {
+        "model_id": "11111111-1111-1111-1111-111111111111-v005",
+        "anchor": false,
+        "job": "same",
+        "stocks": "same",
+        "horizon": "unknown",
+        "joins": false,
+        "refused_by": [
+          "horizon"
+        ]
+      }
+    ]
+  },
+  "complete": true,
+  "counts": {
+    "models": 5,
+    "grouped": 1,
+    "ungrouped": 4,
+    "horizon_reads": 0
+  }
+}
