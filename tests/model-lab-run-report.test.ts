@@ -12,7 +12,7 @@ import { labHref } from '../lib/model-lab/ia'
 import { DEFAULT_FIXTURE_STATE, FixtureSource } from '../lib/model-lab/fixtures/source'
 import { parseVariantDetail } from '../lib/model-lab/results'
 import { readBenchmarks, readNamedEpisodes, readRegimes, readSeedVariance, withRunContext } from '../lib/model-lab/run-context'
-import { jobBlocks, jobMeasure, KNOWN_REPORT_ORDER, leadVariant, probeBlock, readReportTab, reportBlocks, reportHref, reportLayout, reportTabs, resolveBlock, type BlockData } from '../lib/model-lab/run-report'
+import { evidenceDocumentTitle, jobBlocks, jobMeasure, runDayTitle, KNOWN_REPORT_ORDER, leadVariant, probeBlock, readReportTab, reportBlocks, reportHref, reportLayout, reportTabs, resolveBlock, type BlockData } from '../lib/model-lab/run-report'
 
 /*
  * The run report (FO-4): the four run context blocks on variant detail, read strictly but
@@ -368,4 +368,13 @@ test('a fold is plain content from its width up, in every browser: no <details>,
   for (const file of ['components/model-lab/run/report/RunReport.tsx', 'app/(app)/lab/compare/page.tsx', 'components/model-lab/results/ChecksBlocks.tsx', 'components/model-lab/results/SetBlocks.tsx', 'components/model-lab/results/CompareBlocks.tsx']) {
     assert.doesNotMatch(fs.readFileSync(path.join(process.cwd(), file), 'utf8'), /<details|details-content/, file)
   }
+})
+
+test('the run day in the h1 and the document title: "Dec 4 run", or null, never "null run"', () => {
+  const tests = [{ id: 'a', at: '2026-12-04T10:00:00Z' }, { id: 'b', at: 'not a date' }]
+  assert.match(runDayTitle(tests, 'a') ?? '', /^Dec 4(, \d{4})? run$/)
+  assert.equal(runDayTitle(tests, 'b'), null)
+  assert.equal(runDayTitle(tests, 'missing'), null)
+  assert.equal(evidenceDocumentTitle('leak', runDayTitle(tests, 'b') ?? 'Run'), 'Placebo and leakage · Run · Model Lab')
+  assert.doesNotMatch(evidenceDocumentTitle('all', runDayTitle(tests, 'b') ?? 'Run'), /null/)
 })

@@ -129,22 +129,26 @@ export function ChecksCard({ summary, lines, locked, luck, luckLocked, href, pic
     <Card title="Checks" href={href} element="run.card-checks">
       {locked || tally.kind === 'locked' ? (
         <div className="flex items-center gap-2" data-overview-checks="locked"><AvailTag tag="Locked · plan" /><span className="text-caption text-content-muted">Not shown on your plan.</span></div>
-      ) : tally.kind === 'being-built' ? (
-        <div className="space-y-1" data-overview-checks="being-built">
-          <span className="inline-flex rounded-sm border border-dashed border-[var(--line-strong)] px-1.5 text-caption text-content-secondary" data-being-built="run.card-checks">Being built</span>
-          {tally.reason ? <p className="text-caption text-content-muted">{reasonText(tally.reason)}</p> : !lines?.length ? <p className="text-caption text-content-muted"><MissingValue variant="label" reason={none.word} detail={none.detail} subject="Checks" /></p> : null}
-        </div>
       ) : (
         <>
-          <ul className="grid gap-1" data-overview-checks="served">
-            {tally.stats.map((st) => (
-              <li key={st.family} aria-label={st.name} className="flex items-baseline justify-between gap-3" data-overview-family={st.family}>
-                <span aria-hidden="true" className="text-caption text-content-secondary">{st.label}</span>
-                <span aria-hidden="true" className={cn('tabular-nums text-content-primary', st.word ? 'text-caption' : 'font-mono text-base')} data-overview-figure="">{st.figure}</span>
-              </li>
-            ))}
-          </ul>
-          {lines?.length ? <p className="mt-2.5 flex flex-wrap gap-1" aria-label="Each check">{lines.map((l) => <GlyphMark key={l.id} glyph={l.glyph} />)}</p> : null}
+          {tally.kind === 'being-built' ? (
+            // The counts are not served (the flag off, an older backend, unreadable): Being built at the figures' size, with the served reason.
+            <div className="space-y-1" data-overview-checks="being-built">
+              <BeingBuiltCell subject="Checks counted" height={72} className="w-full" />
+              {tally.reason ? <p className="text-caption text-content-muted" data-overview-checks-reason="">{reasonText(tally.reason)}</p> : !lines?.length ? <p className="text-caption text-content-muted"><MissingValue variant="label" reason={none.word} detail={none.detail} subject="Checks" /></p> : null}
+            </div>
+          ) : (
+            <ul className="grid gap-1" data-overview-checks="served">
+              {tally.stats.map((st) => (
+                <li key={st.family} aria-label={st.name} className="flex min-h-6 items-baseline justify-between gap-3" data-overview-family={st.family}>
+                  <span aria-hidden="true" className="text-caption text-content-secondary">{st.label}</span>
+                  <span aria-hidden="true" className={cn('tabular-nums text-content-primary', st.word ? 'text-caption' : 'font-mono text-base')} data-overview-figure="">{st.figure}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {/* Each served row's own mark and the picked-after tag stand whatever the counts' state (FV-38, FV-40). */}
+          {lines?.length ? <p className="mt-2.5 flex flex-wrap gap-1" aria-label="Each check" data-overview-glyphs="">{lines.map((l) => <GlyphMark key={l.id} glyph={l.glyph} />)}</p> : null}
           {pickedAfter ? <p className="mt-2"><span className="rounded-sm border border-[var(--text)] px-1 text-caption text-content-primary" data-picked-after-tag="">{PICKED_AFTER_RESULTS}</span></p> : null}
         </>
       )}

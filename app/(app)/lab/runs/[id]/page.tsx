@@ -11,14 +11,13 @@ import KeepVariant from '@/components/model-lab/run/KeepVariant'
 import { PastDataNote } from '@/components/model-lab/ui'
 import { labContext, load } from '@/lib/model-lab/context'
 import { ModelLabError } from '@/lib/model-lab/contract'
-import { formatDay } from '@/lib/format-date'
 import { RUN, labHref } from '@/lib/model-lab/ia'
 import { keptVariantId } from '@/lib/model-lab/results'
 import { isUuid } from '@/lib/model-lab/validate'
 import { holdOutShown } from '@/lib/model-lab/holdout'
 import { guardsHold } from '@/lib/model-lab/guards'
 import { isSignalRun } from '@/lib/model-lab/signal-view'
-import { evidenceDocumentTitle, leadVariant, readEvidence, readReportTab } from '@/lib/model-lab/run-report'
+import { evidenceDocumentTitle, leadVariant, runDayTitle, readEvidence, readReportTab } from '@/lib/model-lab/run-report'
 
 export const dynamic = 'force-dynamic'
 const one = (x: string | string[] | undefined) => (typeof x === 'string' && x ? x : null)
@@ -36,12 +35,6 @@ const readThesis = cache(async (thesisId: string) => {
   return load(() => source.getThesis(thesisId))
 })
 
-/** "Dec 4 run": the run's day among its thesis's runs, or null when the thesis does not list it. */
-function runDay(tests: readonly Readonly<{ id: string; at: string }>[], id: string): string | null {
-  const at = tests.find((t) => t.id === id)?.at
-  return at ? `${formatDay(at)} ${RUN.one}` : null
-}
-
 /** Each evidence page under Checks names itself in the document title: "Placebo and leakage · Dec 4 run · Model Lab" (§9 "Focus on arrival"); every other view is the run. */
 export async function generateMetadata({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<Metadata> {
   const [{ id }, query] = await Promise.all([params, searchParams])
@@ -49,7 +42,7 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
   if (!page || !isUuid(id)) return { title: RUN.title }
   const results = await readResults(id)
   const thesis = results.ok ? await readThesis(results.data.thesisId) : null
-  return { title: evidenceDocumentTitle(page, (thesis?.ok ? runDay(thesis.data.tests, id) : null) ?? RUN.title) }
+  return { title: evidenceDocumentTitle(page, (thesis?.ok ? runDayTitle(thesis.data.tests, id) : null) ?? RUN.title) }
 }
 
 /**
@@ -99,9 +92,8 @@ export default async function RunPage({ params, searchParams }: { params: Promis
   ])
   const runs = thesis.ok ? thesis.data.tests : []
   const at = runs.findIndex((t) => t.id === r.id)
-  const day = at >= 0 ? formatDay(runs[at].at) : null
   // As on the round-3 boards: "Dec 4 run".
-  const title = day ? `${day} ${RUN.one}` : RUN.title
+  const title = runDayTitle(runs, r.id) ?? RUN.title
   const ledger = at >= 0 ? { at: runs.length - at, of: runs.length } : null
   // The thesis's evidence reads its latest run only; it is used here only when it reads this one.
   const own = evidence?.ok && evidence.data.testId === r.id && (evidence.data.variantId === null || evidence.data.variantId === v?.id) ? evidence.data : null

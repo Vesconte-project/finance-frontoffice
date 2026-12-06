@@ -306,6 +306,17 @@ test('the Overview card reads the three served family counts, never one total ac
   const sums = [totals.slice(0, 2), totals].map((t) => t.reduce((a, b) => a + b, 0))
   const text = (await page.locator('[data-result-block="checks-summary"]').textContent()) ?? ''
   for (const sum of sums) expect(text).not.toMatch(new RegExp(`\\bof ${sum}\\b`))
+  await expect(page.locator('[data-overview-glyphs] [data-glyph], [data-overview-glyphs] > *')).not.toHaveCount(0)
+  // The counts absent (the flag off, an older backend) while the families are served: Being built at the figures' size,
+  // and each row's own mark still drawn.
+  await open(page, `${QUIET}?tab=checks`, 'role=investor;plan=pro;detail=v2;summary=absent')
+  await page.goto(`${QUIET}?tab=overview`)
+  await streamed(page)
+  const absent = page.locator('[data-result-block="checks-summary"]')
+  await expect(absent.locator('[data-overview-checks="being-built"] [data-being-built]')).toBeVisible()
+  expect((await absent.locator('[data-overview-checks="being-built"] [data-being-built]').boundingBox())!.height).toBeGreaterThanOrEqual(70)
+  await expect(absent.locator('[data-overview-glyphs]')).toBeVisible()
+  expect(await absent.locator('[data-overview-glyphs] > *').count()).toBeGreaterThan(0)
   // Not served: Being built; with a served reason, that reason.
   await open(page, `${QUIET}?tab=checks`, 'role=investor;plan=pro;detail=v2;summary=expired')
   await page.goto(`${QUIET}?tab=overview`)

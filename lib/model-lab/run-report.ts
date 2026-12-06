@@ -3,7 +3,8 @@ import type { AvailabilityTag } from './availability'
 import type { Plan, ResultBlock, TestResults, Variant, VariantDetail } from './contract'
 import type { BlockState } from './frame'
 import type { Job } from './jobs'
-import { labHref } from './ia'
+import { RUN, labHref } from './ia'
+import { formatDay } from '../format-date'
 import { reasonText } from './results'
 
 /*
@@ -57,6 +58,17 @@ export const EVIDENCE_TITLE: Readonly<Record<EvidencePage, string>> = {
 
 /** Pages that are one block, headed by that block's own title (no second page heading above it). */
 export const SINGLE_BLOCK_PAGES: ReadonlySet<EvidencePage> = new Set<EvidencePage>(['leak', 'timing'])
+
+/**
+ * "Dec 4 run": the run's day among its thesis's runs (the round-3 boards' page title), or null
+ * when the thesis does not list the run or its date does not read. One formula for the page's
+ * h1 and its document title, never "null run".
+ */
+export function runDayTitle(tests: readonly Readonly<{ id: string; at: string }>[], id: string): string | null {
+  const at = tests.find((t) => t.id === id)?.at
+  const day = at ? formatDay(at) : null
+  return day ? `${day} ${RUN.one}` : null
+}
 
 /** The document title of an evidence page or the index: "Placebo and leakage · Dec 4 run · Model Lab" (§9 "Focus on arrival"). */
 export function evidenceDocumentTitle(page: EvidencePage | 'all', run: string): string {
