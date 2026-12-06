@@ -240,7 +240,7 @@ test('a single run opens at the same kind of address, with its path back to the 
   await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
 })
 
-test('an admin has one detail switch on a thesis; Full opens How it was calculated, and a single run at Full', async ({ page }) => {
+test('an admin has one detail switch on a thesis; Full opens How it was calculated; the run report has one reading at every depth', async ({ page }) => {
   await preview(page, 'role=admin', 'advanced')
   await openThesis(page, /Quiet, low-volatility/)
   // One switch per page: the latest run's. How it was calculated shows at Full only.
@@ -255,7 +255,23 @@ test('an admin has one detail switch on a thesis; Full opens How it was calculat
   // No row of places for an admin either (FV-32): Review is on the Lab home.
   await expect(page.getByRole('navigation', { name: 'Model Lab' })).toHaveCount(0)
   await page.getByRole('region', { name: 'Latest run' }).getByRole('link', { name: 'Open run' }).click()
-  await expect(page.getByRole('radiogroup', { name: 'Detail' }).getByRole('radio', { name: 'Full' })).toBeChecked()
+  // The run report has no depth modes (FV-32; HomeMap lists "Guided, Advanced and Full modes" as removed):
+  // no switch, and the reader at Full reads the same report, tabs and blocks as a reader at Guided.
+  const report = page.locator('[data-run-report]')
+  await expect(report).toBeVisible()
+  await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
+  const reading = async () => ({
+    tabs: await page.getByRole('navigation', { name: 'Run report' }).getByRole('link').allInnerTexts(),
+    blocks: await page.locator('[data-result-block]').evaluateAll((els) => els.map((e) => e.getAttribute('data-result-block'))),
+  })
+  const atFull = await reading()
+  expect(atFull.tabs.length).toBeGreaterThan(1)
+  expect(atFull.blocks.length).toBeGreaterThan(0)
+  await preview(page, 'role=admin', 'guided')
+  await page.reload()
+  await expect(report).toBeVisible()
+  await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
+  expect(await reading()).toEqual(atFull)
 })
 
 test('an admin at Full on a thesis with no lineage reads the missing-value mark, and the switch stays', async ({ page }) => {
