@@ -255,7 +255,7 @@ export default function RunReport(props: Props) {
     if (to === 'list') return href('checks')
     if (to === 'overview') return href('overview')
     if (to === 'costs') return costsTab ? href(costsTab) : evidenceHref('tested')
-    if (to === 'falls-timing' || to === 'timing') return fallsTab && timingView ? `${href(fallsTab)}#timing` : evidenceHref('timing')
+    if (to === 'falls-timing') return fallsTab && timingView ? `${href(fallsTab)}#timing` : evidenceHref('timing')
     if (to === 'stress') return `${href('checks')}#under-stress`
     return evidenceHref(to)
   }

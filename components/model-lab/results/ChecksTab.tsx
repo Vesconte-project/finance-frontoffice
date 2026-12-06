@@ -184,18 +184,22 @@ function GuardsWarning({ summary, list }: { summary: CheckSummaryRead | undefine
 /** The three stats, the caption, "All evidence" and the key; "Being built" at full size when the summary is not served. */
 export function ChecksTally({ summary, href, first }: { summary: CheckSummaryRead | undefined; href: Props['href']; first: Readonly<{ claim: string; stress: string; guard: string }> }) {
   const tally = tallyOf(summary)
+  const allEvidence = (
+    <Link href={href('all')} className="ml-auto inline-flex min-h-11 shrink-0 items-center text-body-sm text-content-primary underline underline-offset-2 md:min-h-0" data-all-evidence="">All evidence ›</Link>
+  )
   if (tally.kind === 'being-built') {
     return (
       <div data-checks-tally-state="being-built" data-checks-tally-reason={tally.reason ?? undefined}>
         <BeingBuilt size="block" height={92} label="Checks counted" headingLevel="h3">Claims, stress tests and guards, each group counted on its own.</BeingBuilt>
-        {/* A served reason (expired results, not built, unreadable) is said under the block, as the locked tally says its plan. */}
-        {tally.reason ? <p className="mt-1 text-caption text-content-secondary" data-tally-reason="">{reasonText(tally.reason)}</p> : null}
+        {/* A served reason (expired results, not built, unreadable) is said under the block, as the locked tally says its plan.
+            The evidence pages do not hang on the count, so "All evidence" stays beside it. */}
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-2.5">
+          {tally.reason ? <p className="m-0 text-caption text-content-secondary" data-tally-reason="">{reasonText(tally.reason)}</p> : null}
+          {allEvidence}
+        </div>
       </div>
     )
   }
-  const allEvidence = (
-    <Link href={href('all')} className="ml-auto inline-flex min-h-11 shrink-0 items-center text-body-sm text-content-primary underline underline-offset-2 md:min-h-0" data-all-evidence="">All evidence ›</Link>
-  )
   const target = (s: TallyStat) => `#${first[s.family]}`
   return (
     <div className="flex flex-col gap-0.5" data-checks-tally-state={tally.kind}>

@@ -282,6 +282,46 @@ test('a tally not served for a reason says that reason under Being built', async
   await expect(page.locator('[data-tally-reason]')).toHaveCount(0)
 })
 
+test('a tally being built keeps All evidence beside it, and the link opens the index', async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await open(page, `${QUIET}?tab=checks`, 'role=investor;plan=pro;detail=v2;summary=absent')
+    await expect(page.locator('[data-checks-tally-state="being-built"]')).toBeVisible()
+    const link = page.locator('[data-checks-tally-state="being-built"] [data-all-evidence]')
+    await expect(link).toHaveText('All evidence ›')
+    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(width < 768 ? 44 : 1)
+    await link.click()
+    await expect(page).toHaveURL(/\?tab=checks&evidence=all$/)
+    await expect(page.getByRole('heading', { level: 2, name: 'All evidence' })).toBeFocused()
+  }
+})
+
+test('When data was known opens its evidence page, in the sequence with its pager; the guard rows still open Worst fall', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const onTiming = async () => {
+    await expect(page).toHaveURL(/\?tab=checks&evidence=timing$/)
+    await expect(page.locator('[data-evidence-page="timing"]')).toBeVisible()
+    const nav = page.getByRole('navigation', { name: 'Evidence' })
+    await expect(nav).toContainText('2 of 7')
+    await expect(nav.getByRole('link', { name: 'Previous: Placebo and leakage' })).toBeVisible()
+    await expect(nav.getByRole('link', { name: 'Next: Folds and rows' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'When data was known', exact: true })).toBeFocused()
+  }
+  // From the index.
+  await open(page, `${QUIET}?tab=checks&evidence=all`, 'role=investor;plan=internal;detail=audit')
+  await page.locator('[data-evidence-entry="timing"] a').click()
+  await onTiming()
+  // From the leak page's Next.
+  await page.goto(`${QUIET}?tab=checks&evidence=leak`)
+  await streamed(page)
+  await page.getByRole('navigation', { name: 'Evidence' }).getByRole('link', { name: 'Next: When data was known' }).click()
+  await onTiming()
+  // The guard row keeps its Worst fall destination (falls-timing).
+  await page.goto(`${QUIET}?tab=checks`)
+  await streamed(page)
+  await expect(page.locator('#check-inputs_known_before_use a')).toHaveAttribute('href', /\?tab=falls#timing$/)
+})
+
 test('heading order on Checks: an h2 under the page h1, the cards under it, no level skipped', async ({ page }) => {
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 })
