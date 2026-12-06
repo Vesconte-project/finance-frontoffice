@@ -1,0 +1,53 @@
+FABLE THRESHOLDS: state of conclusions (final, 06/12/2026, 16:40 UTC)
+Raw tables are no longer in this file: see analysis_main.txt, rules_by_z.txt, final_rules.txt.
+
+Data: 1,626 simulated thorough runs through the real placebo engine (finance-ml-lab branch
+wt/guard-horizon, read-only): grids g1 (816, honest and no-signal), g2 (594, leaks), g4 (216, strong
+honest signals), 5 entities, 3 years, horizons 1/5/10, logistic regression, 200/100 draws.
+Plus out_power_knn_classifier.jsonl (90 runs: label leaks) and population_retention.csv.
+No real run's leakage_audit is reachable in this sandbox; nothing below was checked on real data.
+
+SETTLED
+1. Label shift is the same measurement as input delay at the horizon (scores correlate 0.989 over
+   1,626 runs). It is not a placebo: an honest lasting signal predicts the label one horizon later.
+   Under Decision 2's rule (p > 0.05 = good) 118 of 232 honest runs with skill found read
+   does_not_hold (51%, 95% interval 44 to 57%; 77 to 81% for 20-day momentum, 200-day trend, slow
+   state). Decision: `shifted_label_at_chance` is not a judged check. The row stays as data and is the
+   second witness (and the fallback for old rows) of the delay check. The family has 4 checks.
+2. Shuffled labels: the refit is conservative, not liberal. Sound runs at p <= 0.05: 12 of 1,032
+   (1.2%, 0.7 to 2.0%); at p <= 0.01: 1 of 1,032 (0.1%). The refit scores 0.015 AUC below the null's
+   centre on average. Power (k nearest neighbours, h = 10): a fit that reads its test rows is
+   caught 30 of 30 at p = 1/101; the label purge off (embargo 0, no hyper) inflates AUC by 0.012 and is
+   caught 2 of 30. Rule: holds p > 0.05; unclear 0.01 < p <= 0.05; does_not_hold p <= 0.01.
+3. skill_retained must be centred on the null mean, not on the nominal chance 0.5. With several
+   entities the null's centre is above 0.5 (median 0.52 to 0.56 for entity-level drift, slow state,
+   200-day trend; 90th percentile up to 0.76), and that part survives any delay. Chance-centred, a
+   run whose skill is part leak passes 0.5 in 46% of gated runs; null-centred, 13%.
+4. Delay check rule: holds when null-centred retention >= 0.5 AND the delayed model's own
+   permutation p <= 0.05; otherwise unclear (never does_not_hold). Gated runs: honest lasting signals
+   hold 69%, honest fading 11%, leak within the horizon 1.9%, leak plus honest 8.2%. Decision 2's
+   rule: 89%, 21%, 3.9%, 46%. Needs the engine to run its null on the input-delay rows.
+5. No horizon-dependent or family-aware threshold: retention depends on the signal's memory against
+   the horizon (population_retention.csv), which the engine cannot observe; the Momentum family holds
+   both a 5-day return and a 200-day distance.
+6. Permutation: alpha 0.05 for one test, Bonferroni over the thesis's completed trials (R5 D4's
+   convention). 200 draws resolve at most 10 trials; 2,000 resolve 100.
+7. Planted input: caught in 1,626 of 1,626 runs at h = 1, 5, 10 on the guard-horizon branch.
+8. Family false alarm for a sound run with real skill: 1 of 232 (0.4%) under the rules above,
+   120 of 232 (52%) under Decision 2.
+9. Coverage: the null needs 7 date blocks of max(5, 3h) dates. Default 3 years of history: horizons
+   up to 18. 5 years: 41. 10 years: 101. Above that three of four checks are not evaluated.
+
+10. Robustness (grid g3, 318 runs; robustness.txt, robustness_extra.txt). Shuffled labels at
+   p <= 0.05 on sound runs is not always 1%: one entity 6 of 96 (6%), gradient boosting 2 of 40 with the purge on;
+   at p <= 0.01 it is 2 of 1,210 sound runs over every grid. This is why does_not_hold sits at 0.01
+   and 0.01 to 0.05 reads unclear. Purge off with gradient boosting inflates AUC by 0.014 (se 0.010),
+   in line with k nearest neighbours (0.012, se 0.002); the shuffled test does not see it.
+   Permutation on no-signal runs at p <= 0.05: 6 of 108 (5.6%). Planted input caught 318 of 318,
+   h = 20 and 60 included. With one entity and weak skill the delay check passed 5 of 36 leaks.
+   Horizons 20 and 60 on 10 years: few runs find skill at all; none of 4 honest ones held.
+
+OPEN
+- Nothing statistical. Not done: real data (none reachable), triple-barrier and ridge runs (rank
+  correlation instead of AUC), unbalanced panels, more than 20 entities.
+- Final document: /tmp/claude-0/s/804574487318/scratchpad/planted/FABLE-THRESHOLDS.md (written; it is the full record).

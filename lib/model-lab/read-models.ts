@@ -3,6 +3,7 @@ import { readJob, type Job } from './jobs'
 import type { Capabilities } from './capabilities'
 import type { RunIndexPage } from './run-index'
 import type { UniverseResolution } from './universes'
+import { isIsoDay, RUN_TICKER } from './run-search'
 
 /*
  * Requests for the three backend routes the frontoffice reads before they are served
@@ -30,8 +31,12 @@ export const REF_KINDS: readonly UniverseKind[] = ['sector', 'country']
 export const RUNS_PAGE = 25
 export const RUNS_MAX_PAGE = 100
 
-/** The run index is always opened on one job (N-decisions §1), filtered, searched and paged by an opaque cursor. */
-export type RunsQuery = Readonly<{ job: Job; universeKind?: RunFilterKind; kept?: boolean; q?: string; thesisId?: string; cursor?: string; limit?: number }>
+/**
+ * The run index is always opened on one job (N-decisions §1), filtered, searched and paged by an
+ * opaque cursor. `ticker`, `from` and `to` (REQ-053, ENG-369): an exact ticker among the run's
+ * assets, and inclusive ISO days on the day the run was made (UTC).
+ */
+export type RunsQuery = Readonly<{ job: Job; universeKind?: RunFilterKind; kept?: boolean; q?: string; ticker?: string; from?: string; to?: string; thesisId?: string; cursor?: string; limit?: number }>
 
 /** How a list was chosen; the server resolves it to at most 100 tickers. */
 export type UniverseRule = Readonly<{ kind: UniverseKind; ref: string | null; cap: Readonly<{ by: 'market_cap'; n: number }> | null }>
@@ -55,7 +60,7 @@ const invalid = (): never => {
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
 const isKind = (value: unknown): value is UniverseKind => (UNIVERSE_KINDS as readonly unknown[]).includes(value)
 
-const QUERY_KEYS = new Set(['job', 'universe_kind', 'kept', 'q', 'thesis_id', 'cursor', 'limit'])
+const QUERY_KEYS = new Set(['job', 'universe_kind', 'kept', 'q', 'ticker', 'from', 'to', 'thesis_id', 'cursor', 'limit'])
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const TICKER = /^[A-Z0-9.^=-]{1,32}$/
 const CURSOR = /^[A-Za-z0-9_.:=-]{1,512}$/
@@ -82,6 +87,14 @@ export function parseRunsQuery(params: URLSearchParams | null | undefined): Runs
     if (!text || text.length > MAX_SEARCH) invalid()
     out.q = text
   }
+  // ENG-369: the backend answers 422 to these; the BFF refuses them before it is asked.
+  const ticker = params.get('ticker')
+  if (ticker !== null) out.ticker = RUN_TICKER.test(ticker) ? ticker : invalid()
+  const from = params.get('from')
+  if (from !== null) out.from = isIsoDay(from) ? from : invalid()
+  const to = params.get('to')
+  if (to !== null) out.to = isIsoDay(to) ? to : invalid()
+  if (out.from && out.to && out.from > out.to) invalid()
   const thesisId = params.get('thesis_id')
   if (thesisId !== null) out.thesisId = UUID.test(thesisId) ? thesisId : invalid()
   const cursor = params.get('cursor')
@@ -100,6 +113,9 @@ export function runsQueryString(query: RunsQuery): string {
   if (query.universeKind) params.set('universe_kind', query.universeKind)
   if (query.kept !== undefined) params.set('kept', String(query.kept))
   if (query.q) params.set('q', query.q)
+  if (query.ticker) params.set('ticker', query.ticker)
+  if (query.from) params.set('from', query.from)
+  if (query.to) params.set('to', query.to)
   if (query.thesisId) params.set('thesis_id', query.thesisId)
   if (query.cursor) params.set('cursor', query.cursor)
   if (query.limit !== undefined) params.set('limit', String(query.limit))

@@ -161,3 +161,37 @@ test('the heavy page fits one screen plus one fold on a phone (FV-35)', async ({
   const bottom = await page.evaluate(() => Math.round(document.querySelector('main > div > div')!.getBoundingClientRect().bottom + window.scrollY))
   expect(bottom).toBeLessThan(1700)
 })
+
+// ENG-369: one box reads a ticker, an ISO day or range, or words, by what is typed.
+test('the search box reads a ticker, a range of days, or words; a date that is not a day is never sent', async ({ page }) => {
+  await preview(page, 'scale=heavy')
+  await page.goto('/lab/runs?job=beat')
+  const box = page.getByLabel('Search runs')
+  await expect(box).toHaveAttribute('placeholder', 'Search theses, tickers or dates')
+  await box.fill('AAPL')
+  await box.press('Enter')
+  await expect(page).toHaveURL(/q=AAPL/)
+  await expect(page.locator('form[data-run-search]')).toHaveAttribute('data-run-search', 'ticker')
+  await expect(page.getByRole('link', { name: 'Ticker AAPL' })).toBeVisible()
+  await expect(page.locator('[data-run-row]').first()).toBeVisible()
+  // Only the thesis that holds AAPL alone: no other single-stock thesis is listed.
+  await expect(page.locator('main')).toContainText('Apple alone')
+  await expect(page.locator('main')).not.toContainText('Tesla alone')
+  // A range of days covering every run lists runs, under the day chip.
+  await page.getByLabel('Search runs').fill('2000-01-01..2099-12-31')
+  await page.getByLabel('Search runs').press('Enter')
+  await expect(page.locator('form[data-run-search]')).toHaveAttribute('data-run-search', 'days')
+  await expect(page.getByRole('link', { name: /^Made / })).toBeVisible()
+  await expect(page.locator('[data-run-row]').first()).toBeVisible()
+  // Not a real day: the box keeps the words and says why; the list is not narrowed and nothing errors.
+  await page.getByLabel('Search runs').fill('2026-13-01')
+  await page.getByLabel('Search runs').press('Enter')
+  await expect(page.getByLabel('Search runs')).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.locator('[data-run-search-problem]')).toHaveText('Not a date. Write days as 2026-11-28.')
+  // The page reloaded: focus is back in the box, which names the reason as its description.
+  await expect(page.getByLabel('Search runs')).toBeFocused()
+  await expect(page.getByLabel('Search runs')).toHaveAccessibleDescription('Not a date. Write days as 2026-11-28.')
+  await expect(page.locator('[data-run-search-problem]')).toHaveAttribute('role', 'status')
+  await expect(page.locator('[data-run-row]').first()).toBeVisible()
+  await expect(page.locator('[data-prompt-panel][data-status="error"]')).toHaveCount(0)
+})

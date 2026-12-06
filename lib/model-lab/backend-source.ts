@@ -3,7 +3,7 @@ import { camelizeKeys, platformBody } from './case'
 import { isHoldOutOpening, parseHoldOut, parseTestResults, parseVariantDetail } from './results'
 import { parseComparison } from './compare'
 import { withDetailJobs } from './jobs'
-import { parseThesisSummary, parseTheses } from './theses'
+import { parseThesisSummary, parseThesisContext, parseTheses } from './theses'
 import {
   HOLDOUT_REFUSALS,
   KEEP_REFUSALS,
@@ -180,7 +180,8 @@ export class BackendSource implements ModelLabSource {
       const body: unknown = await response.json()
       if (!isRecord(body)) throw new ModelLabError('upstream')
       const detail = withDetailJobs(camelizeKeys<ThesisDetail>(body))
-      return { ...detail, summary: parseThesisSummary(body.summary) }
+      // ENG-367: read raw (its `unavailable` keys and `tests[].numbers` as served); fail-open by part.
+      return { ...detail, summary: parseThesisSummary(body.summary), context: parseThesisContext(body.context, body.tests) }
     } catch (error) {
       throw toModelLabError(error)
     }

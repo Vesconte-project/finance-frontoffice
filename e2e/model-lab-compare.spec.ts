@@ -220,3 +220,32 @@ test('a side card with no points ahead says the variant\'s served reason, as the
     await expect(card).not.toContainText('Not recorded')
   }
 })
+
+// ENG-369: the picker searches as the Runs board does, keeping its runs and its page in the address.
+test('the picker searches its runs with the board’s box, and says when nothing matches', async ({ page }) => {
+  await runOf(page, WINNERS)
+  await page.locator('[data-compare-entry]').click()
+  const picker = page.locator('[data-run-picker]')
+  await expect(picker.locator('[data-picker-run]').first()).toBeVisible()
+  const box = picker.getByLabel('Search runs')
+  await box.fill('nothing like this')
+  await box.press('Enter')
+  await expect(page).toHaveURL(/[?&]q=nothing/)
+  await expect(page).toHaveURL(/[?&]runs=/)
+  await expect(picker.getByRole('heading', { name: 'No runs match' })).toBeVisible()
+  await picker.getByLabel('Search runs').fill('2026-02-30')
+  await picker.getByLabel('Search runs').press('Enter')
+  await expect(picker.locator('[data-run-search-problem]')).toHaveText('Not a date. Write days as 2026-11-28.')
+  await expect(picker.locator('[data-picker-run]').first()).toBeVisible()
+})
+
+// ENG-373: a year whose compounded return cannot be stated reads its served reason, never a blank.
+test('a year with no figure says why', async ({ page }) => {
+  await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent('thesis=full;data=partial'), url: BASE }])
+  await runOf(page, WINNERS)
+  await page.locator('[data-compare-entry]').click()
+  await page.locator('[data-run-picker] [data-picker-run]').filter({ hasNotText: /Set of \d+/ }).getByRole('link', { name: /as B$/ }).first().click()
+  await streamed(page)
+  const first = page.locator('[data-gap-years] [data-gap-year]').first()
+  await expect(first.locator('[data-missing-value]')).toHaveAttribute('data-reason', 'Not calculated')
+})

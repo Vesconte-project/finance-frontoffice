@@ -8,15 +8,15 @@ import { boardElement } from '@/lib/model-lab/board-elements'
 import { familyColor } from '@/lib/model-lab/frame'
 import { formatDay } from '@/lib/format-date'
 import { reasonText, reasonWord } from '@/lib/model-lab/results'
-import { fallText, percentText, pointsBySetting, pointsText, signTone, symmetricScale, why, type SettingGrid } from '@/lib/model-lab/results-view'
+import { fallText, percentText, pointsBySetting, pointsText, servedFall, signTone, symmetricScale, variantScatter, why, type SettingGrid } from '@/lib/model-lab/results-view'
 import { cn } from '@/lib/utils'
 import { GlyphMark, KeptRing, toneClass } from './marks'
 
 /*
  * The round-3 RunSet parts: the kept variant's card, the grid by setting (one cell per
  * variant, its points and Sharpe as served), every variant against its worst fall, what each
- * setting changed and whether the pick could be luck. A variant's worst fall is not served,
- * so the scatter is "Being built" at its size; the luck numbers are internal-plan only.
+ * setting changed and whether the pick could be luck. Each variant's worst fall is the served
+ * `variants[].worst_fall` (ENG-374), never derived; the luck numbers are internal-plan only.
  */
 
 /** Which settings a variant ran with, in words: "Buy ≥ 55% · Smoothing 5 days". */
@@ -28,15 +28,15 @@ export function variantSettings(results: Pick<TestResults, 'dimensions'>, v: Var
 }
 
 /** The kept (or leading) variant, its settings and served points, and its worst fall when served. */
-export function KeptCard({ results, variant, kept, keptAt, fall, pickedAfter }: {
+export function KeptCard({ results, variant, kept, keptAt, pickedAfter }: {
   results: TestResults
   variant: Variant
   kept: boolean
   keptAt: string | null
-  fall: number | null
   pickedAfter: boolean | null
 }) {
   const p = variant.excessPoints
+  const fall = servedFall(variant)
   return (
     <section aria-label="Kept variant" className="grid gap-5 rounded-md border border-[var(--line)] bg-[var(--surface)] px-6 py-5 md:grid-cols-[minmax(0,1fr)_auto_auto_10.5rem] md:items-center" data-kept-card="" {...boardElement('variants.kept-card')}>
       <div className="min-w-0">
@@ -51,7 +51,7 @@ export function KeptCard({ results, variant, kept, keptAt, fall, pickedAfter }: 
       </p>
       <p className="text-caption text-content-secondary">
         Worst fall
-        <span className="mt-0.5 block font-mono text-body-sm tabular-nums text-content-primary">{fall === null ? <BeingBuiltCell subject="Worst fall" width={64} height={18} /> : fallText(fall)}</span>
+        <span className="mt-0.5 block font-mono text-body-sm tabular-nums text-content-primary">{fall.kind === 'being-built' ? <BeingBuiltCell subject="Worst fall" width={64} height={18} /> : fall.kind === 'missing' ? <MissingValue variant="label" reason={fall.word} detail={fall.detail} subject="Worst fall" /> : <span data-kept-fall="">{fallText(fall.value)}</span>}</span>
       </p>
       <ul className="space-y-2 text-body-sm text-content-primary">
         <li className="flex items-center gap-2"><BeingBuiltCell subject="Rank among the variants" width={150} height={20} /></li>
@@ -141,9 +141,86 @@ export function SettingGridView({ grid, results, keptId, benchmark, family, href
   )
 }
 
-/** "Every variant": points against worst fall. A variant's worst fall is not served: Being built at its size. */
-export function EveryVariant() {
-  return <BeingBuilt size="chart" height={340} label="Every variant" headingLevel="h2" element="variants.scatter">Each variant’s points ahead against its worst fall.</BeingBuilt>
+/**
+ * "Every variant" (round-3 RunSet): each variant's served points ahead (up) against its served
+ * worst fall (right is milder), the kept one ringed, each dot a link to its variant. When the
+ * last compared setting has two values, one is a filled dot and the other an open one, keyed
+ * below. A variant without either value stays off the plot, listed with its reason.
+ */
+export function EveryVariant({ results, keptId, family, href }: { results: TestResults; keptId: string | null; family: string | null; href: (variantId: string) => string }) {
+  const s = variantScatter(results)
+  if (s.notServed) return <BeingBuilt size="chart" height={340} label="Every variant" headingLevel="h2" element="variants.scatter">Each variant’s points ahead against its worst fall.</BeingBuilt>
+  const short = (id: string) => id.replace(/^v0*/, 'v')
+  const split = results.dimensions.at(-1)
+  const pair = split && split.values.length === 2 ? split : null
+  const open = (v: Variant) => !!pair && v.values[pair.id] === pair.values[0]
+  /** The setting the filled or open dot shows, in the legend's words, for the dot's name. */
+  const setting = (v: Variant) => {
+    if (!pair) return ''
+    const at = pair.values.indexOf(v.values[pair.id] as never)
+    return `, ${pair.label} ${at >= 0 ? (pair.labels[at] ?? String(pair.values[at])) : String(v.values[pair.id])}`
+  }
+  const [f0, f1] = [s.fallTicks[0], s.fallTicks[s.fallTicks.length - 1]]
+  const [p0, p1] = [s.pointsTicks[0], s.pointsTicks[s.pointsTicks.length - 1]]
+  const xOf = (f: number) => `${((f - f0) / (f1 - f0)) * 100}%`
+  const yOf = (p: number) => `${(1 - (p - p0) / (p1 - p0)) * 100}%`
+  return (
+    <section aria-label="Every variant" className="h-full rounded-md border border-[var(--line)] bg-[var(--surface)] px-6 py-5" data-every-variant="" {...boardElement('variants.scatter')}>
+      <h2 className="text-card-title text-content-primary">Every variant</h2>
+      <p aria-hidden="true" className="mt-3 font-mono text-[12px] text-content-secondary">pts</p>
+      <div className="mt-1 grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-2">
+        <div aria-hidden="true" className="relative h-[220px] font-mono text-[12px] text-content-secondary">
+          {s.pointsTicks.map((t) => <span key={t} className="absolute right-0 -translate-y-1/2" style={{ top: yOf(t) }}>{t > 0 ? `+${t}` : t < 0 ? `−${Math.abs(t)}` : '0'}</span>)}
+        </div>
+        <div className="relative h-[220px] border-b border-l border-[var(--line)]" role="group" aria-label={`Points ahead against worst fall, ${s.dots.length} variants`}>
+          {s.pointsTicks.map((t) => <span key={t} aria-hidden="true" className={cn('absolute inset-x-0 border-t', t === 0 ? 'border-[var(--line-strong)]' : 'border-[var(--line-soft,var(--line))]')} style={{ top: yOf(t) }} />)}
+          {s.dots.map((d) => {
+            const kept = d.variant.id === keptId
+            const color = d.points < 0 ? 'var(--down)' : familyColor(family)
+            return (
+              <Link
+                key={d.variant.id}
+                href={href(d.variant.id)}
+                aria-label={`${short(d.variant.id)}${kept ? ', kept' : ''}${setting(d.variant)}: ${pointsText(d.points)}, worst fall ${fallText(d.fall)}`}
+                title={`${short(d.variant.id)}: ${pointsText(d.points)}, worst fall ${fallText(d.fall)}`}
+                className="absolute flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+                style={{ left: xOf(d.fall), top: yOf(d.points) }}
+                data-scatter-dot={d.variant.id}
+              >
+                <span aria-hidden="true" className={cn('block rounded-full', kept ? 'h-3.5 w-3.5 border-2 border-[var(--accent)] p-[1px]' : 'h-2.5 w-2.5')}>
+                  <span className="block h-full w-full rounded-full border" style={{ borderColor: color, background: open(d.variant) ? 'transparent' : color }} />
+                </span>
+              </Link>
+            )
+          })}
+        </div>
+        <span />
+        <div aria-hidden="true" className="relative mt-1 h-4 font-mono text-[12px] text-content-secondary">
+          {s.fallTicks.map((t, i) => <span key={t} className={cn('absolute', i === 0 ? '' : i === s.fallTicks.length - 1 ? '-translate-x-full' : '-translate-x-1/2')} style={{ left: xOf(t) }}>{t < 0 ? fallText(t, s.fallDigits) : '0%'}</span>)}
+        </div>
+      </div>
+      <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-content-secondary">
+        <span>Worst fall · right is milder</span>
+        {pair ? (
+          <>
+            <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: familyColor(family) }} />{`${pair.label} ${pair.labels[1] ?? String(pair.values[1])}`}</span>
+            <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-full border" style={{ borderColor: familyColor(family) }} />{pair.labels[0] ?? String(pair.values[0])}</span>
+          </>
+        ) : null}
+        {keptId ? <span className="inline-flex items-center gap-1.5"><KeptRing size={10} />Kept</span> : null}
+      </p>
+      {s.missing.length > 0 ? (
+        <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-caption text-content-secondary" aria-label="Not placed" data-scatter-missing="">
+          {s.missing.map((m) => (
+            <li key={m.variant.id} className="inline-flex items-center gap-1.5" data-scatter-missing-variant={m.variant.id}>
+              <span className="font-mono">{short(m.variant.id)}</span>
+              <MissingValue variant="label" reason={m.word} detail={m.detail} subject={`${short(m.variant.id)} ${m.part === 'fall' ? 'worst fall' : 'points ahead'}`} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  )
 }
 
 /** "What each setting changed": each setting value's served points, one dot per variant, on one scale. */

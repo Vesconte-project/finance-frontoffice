@@ -60,6 +60,17 @@ function cartesian(dims: readonly ResultDimension[]): Record<string, ParamValue>
   return out
 }
 
+/** The deepest fall from a running high, in PERCENT (0 or below), of a value-of-1 series. */
+export function deepestFall(series: readonly number[]): number {
+  let peak = series[0] ?? 1
+  let deepest = 0
+  for (const x of series) {
+    peak = Math.max(peak, x)
+    deepest = Math.min(deepest, x / peak - 1)
+  }
+  return round(deepest * 100, 1)
+}
+
 export function buildResults(args: {
   id: string
   thesisId: string
@@ -77,6 +88,7 @@ export function buildResults(args: {
     const v: Record<string, ParamValue> = { ...c }
     for (const p of PARAMS) if (v[p.id] == null) v[p.id] = (args.values[p.id] ?? [p.def[0]])[0]
     const ex = args.base + effect(v) + (i === spikeAt ? 2.6 : 0) + gauss(r) * 0.7
+    const series = shaped(args.seed + i * 7, ex, 1.2)
     return {
       id: variantName(i),
       values: v,
@@ -85,7 +97,9 @@ export function buildResults(args: {
       netReturn: round(round(BENCH_STATS.ret * 100, 1) + round(ex, 1), 1),
       sharpe: round(0.55 + ex * 0.16 + gauss(r) * 0.08, 2),
       hitRate: round(0.505 + ex * 0.004 + gauss(r) * 0.004, 3),
-      series: shaped(args.seed + i * 7, ex, 1.2),
+      series,
+      // ENG-374: the deepest fall of this made-up series, in percent (0 or below), as the durable record keeps it.
+      worstFall: deepestFall(series),
       dates: null,
       benchmarkSeries: null,
       benchmarkSymbol: BENCHMARK_SYMBOL[String(v.bench)] ?? null,
@@ -136,7 +150,8 @@ export function withGaps(results: TestResults): TestResults {
         series: null,
         dates: null,
         hitRate: null,
-        unavailable: { ...cash.unavailable, series: 'daily_series_not_exported', hitRate: 'daily_series_not_exported' },
+        worstFall: null,
+        unavailable: { ...cash.unavailable, series: 'daily_series_not_exported', hitRate: 'daily_series_not_exported', worstFall: 'series_invalid' },
       }
     }
     if (bench !== 'big-tech') return own
@@ -147,6 +162,8 @@ export function withGaps(results: TestResults): TestResults {
         series: flat,
         benchmarkSeries: flat,
         netReturn: 0,
+        // It never held a position, so it never fell: 0 is the real figure.
+        worstFall: 0,
         excessPoints: null,
         sharpe: null,
         hitRate: null,

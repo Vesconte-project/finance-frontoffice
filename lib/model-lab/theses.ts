@@ -2,6 +2,7 @@ import { camelKey, camelizeKeys } from './case'
 import { ModelLabError, type Sparkline, type ThesisStatus, type ThesisSummary } from './contract'
 import { readJob } from './jobs'
 import type { ThesisSentence } from './thesis-sentence'
+import { numbers as runNumbers, type RunNumbers } from './run-index'
 
 /*
  * The thesis line, as finance-backend serves it in `GET /v1/model-lab/theses` (`theses[]`),
@@ -118,4 +119,107 @@ export function parseThesisSummary(raw: unknown): ThesisSummary {
 export function parseTheses(body: unknown): readonly ThesisSummary[] {
   if (!isRecord(body) || !Array.isArray(body.theses)) fail()
   return body.theses.map(parseThesisSummary)
+}
+
+/* ---------- what was tried on a thesis (`GET /theses/{id}` `context`, REQ-051, ENG-367) ---------- */
+
+/** The thesis scope of the trial ledger; the number to show is `countedTrials`. */
+export type VariantsTried = Readonly<{
+  completed: number
+  failed: number
+  distinctServedResults: number
+  unservedCompletedSlots: number
+  countedTrials: number
+}>
+
+/**
+ * `context` on `GET /v1/model-lab/theses/{id}` (finance-backend `ThesisContext`): where the next
+ * run lands and what was tried. A null field names its reason in `unavailable` (camelCase keys):
+ * `variantsTried` the plan's (`pro_plan_required`) or `historical_outcome_not_recorded`;
+ * `lastRun` `no_runs`. `lastRunNumbers` is the last run's own `numbers`, read from `tests[]`.
+ *
+ * Fail-open by part: an older backend sends no `context` (every field null, `not_served`: the
+ * composer draws "Being built"); a part that does not fit the contract is null with
+ * `detail_part_unreadable` and the other parts stay readable; a `context` that is not an object,
+ * or whose `unavailable` is not a map of words, leaves every part so. The thesis still opens.
+ */
+export type ThesisContext = Readonly<{
+  variantsTried: VariantsTried | null
+  runs: number | null
+  nextRunNumber: number | null
+  lastRun: Readonly<{ testId: string; at: string }> | null
+  lastRunNumbers: RunNumbers | null
+  unavailable: Readonly<Record<string, string>>
+}>
+
+const CONTEXT_FIELDS = ['variantsTried', 'runs', 'nextRunNumber', 'lastRun', 'lastRunNumbers'] as const
+
+function emptyContext(reason: string): ThesisContext {
+  return { variantsTried: null, runs: null, nextRunNumber: null, lastRun: null, lastRunNumbers: null, unavailable: Object.fromEntries(CONTEXT_FIELDS.map((k) => [k, reason])) }
+}
+
+function variantsTried(value: unknown): VariantsTried {
+  if (!isRecord(value)) fail()
+  const keys = ['completed', 'failed', 'distinct_served_results', 'unserved_completed_slots', 'counted_trials'] as const
+  if (!keys.every((k) => isCount(value[k]))) fail()
+  const n = value as Record<(typeof keys)[number], number>
+  // The contract's sum: distinct results served plus completed slots never served.
+  if (n.counted_trials !== n.distinct_served_results + n.unserved_completed_slots) fail()
+  return { completed: n.completed, failed: n.failed, distinctServedResults: n.distinct_served_results, unservedCompletedSlots: n.unserved_completed_slots, countedTrials: n.counted_trials }
+}
+
+const UNREADABLE = 'detail_part_unreadable'
+
+function strictContext(raw: unknown, tests: unknown): ThesisContext {
+  if (!isRecord(raw)) fail()
+  const unavailable = reasons(raw.unavailable)
+  /** One part: its value, null with its served reason, or null `detail_part_unreadable` when it breaks the contract. */
+  function partOf<T>(value: unknown, key: string, read: (x: unknown) => T): T | null {
+    try {
+      // A null always names its reason (the backend's model refuses one without).
+      if (value === null) return unavailable[key] ? null : fail()
+      return read(value)
+    } catch {
+      unavailable[key] = UNREADABLE
+      return null
+    }
+  }
+  const unreadable = (...keys: string[]) => keys.forEach((k) => (unavailable[k] = UNREADABLE))
+  const tried = partOf(raw.variants_tried, 'variantsTried', variantsTried)
+  let runs = partOf(raw.runs, 'runs', (x) => (isCount(x) ? x : fail()))
+  let next = partOf(raw.next_run_number, 'nextRunNumber', (x) => (isCount(x) && x >= 1 ? x : fail()))
+  let last = partOf(raw.last_run, 'lastRun', (x) => (isRecord(x) && isText(x.test_id) && isInstant(x.at) ? { testId: x.test_id, at: x.at } : fail()))
+  // Admission numbers past every run the thesis has had, so the next is above the count. Which
+  // of the two is wrong is not known: both are unreadable, the other parts stay.
+  if (runs !== null && next !== null && next <= runs) {
+    unreadable('runs', 'nextRunNumber')
+    runs = next = null
+  }
+  // A last run and the count must agree (`no_runs` only with 0 runs, a last run only with some).
+  const noRuns = last === null && unavailable.lastRun === 'no_runs'
+  if (runs !== null && ((noRuns && runs !== 0) || (last !== null && runs === 0))) {
+    unreadable('runs', 'lastRun')
+    runs = last = null
+  }
+  let lastRunNumbers: RunNumbers | null = null
+  if (last) {
+    // The last run is the newest of `tests[]`; its numbers are served there, as on the run index.
+    const test = Array.isArray(tests) ? tests.find((t) => isRecord(t) && t.id === last!.testId) : undefined
+    if (isRecord(test) && test.numbers === undefined) unavailable.lastRunNumbers = LINE_NOT_SERVED
+    else lastRunNumbers = partOf(isRecord(test) ? test.numbers : undefined, 'lastRunNumbers', (x) => (x === undefined ? fail() : runNumbers(x)))
+  } else unavailable.lastRunNumbers ??= unavailable.lastRun ?? LINE_NOT_SERVED
+  return { variantsTried: tried, runs, nextRunNumber: next, lastRun: last, lastRunNumbers, unavailable }
+}
+
+/** The context of a thesis whose read failed: every part "Not loaded", never Being built or zero. */
+export const unreadContext = (): ThesisContext => emptyContext('thesis_unread')
+
+/** `context` and `tests[]` as `GET /theses/{id}` serves them (snake_case). Never throws. */
+export function parseThesisContext(raw: unknown, tests: unknown): ThesisContext {
+  if (raw === undefined) return emptyContext(LINE_NOT_SERVED)
+  try {
+    return strictContext(raw, tests)
+  } catch {
+    return emptyContext('detail_part_unreadable')
+  }
 }

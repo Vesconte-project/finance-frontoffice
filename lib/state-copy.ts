@@ -684,7 +684,7 @@ export const STATE_COPY = {
     statusLabel: 'Empty',
     title: 'No runs match',
     primary: 'Clear filters',
-    where: '/lab/runs: the search, kept or stocks filter leaves nothing on this job',
+    where: '/lab/runs: the search, kept or stocks filter leaves nothing on this job; /lab/compare: the picker search leaves no run',
   },
   'lab.features.unpublished': {
     status: 'empty',

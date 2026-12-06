@@ -149,7 +149,7 @@ export function signalResults(): TestResults {
     envelope: { operator: 'single', ledger: { trialIndexInThesis: 2, setSize: 1, thesis: { completed: 2, failed: 0 }, family: { completed: 2, failed: 0 } }, unavailable: {} },
     chanceLine: null,
     variants: [{
-      id: 'v001', values: {}, excessPoints: null, netReturn: null, sharpe: null, hitRate: null, series: null, dates: null, benchmarkSeries: null, benchmarkSymbol: null,
+      id: 'v001', values: {}, excessPoints: null, netReturn: null, sharpe: null, hitRate: null, worstFall: null, series: null, dates: null, benchmarkSeries: null, benchmarkSymbol: null,
       benchmarkDaysMissing: null, benchmarkDaysTotal: null, returnBasis: 'total_return', matchesLabelBasis: null,
       envelope: {
         kind: 'signal_test',
@@ -173,7 +173,7 @@ export function signalResults(): TestResults {
       },
       checks: null,
       intervals: null,
-      unavailable: { ...strategy, checks: 'not_built', intervals: 'not_built' },
+      unavailable: { ...strategy, worstFall: 'no_positions_simulated', checks: 'not_built', intervals: 'not_built' },
     }],
   }
 }

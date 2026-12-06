@@ -16,6 +16,9 @@ import { IDEAS } from '@/lib/model-lab/ideas'
 import { labHref } from '@/lib/model-lab/ia'
 import { formatDay } from '@/lib/format-date'
 import { cn } from '@/lib/utils'
+import MissingValue from '@/components/ui/MissingValue'
+import type { ThesisContext } from '@/lib/model-lab/theses'
+import { runContextView, type ContextPart } from '@/lib/model-lab/thesis-context-view'
 
 /*
  * The round-3 composer boards' blocks (Composer1..7) beyond the settings themselves. Each
@@ -680,20 +683,45 @@ export function AnyTickerCard() {
 
 /* ---------- Composer7: the run context ---------- */
 
+/** One served value of the run context, its reason in place, or Being built at its size. */
+function ContextValue({ part, subject, width, children }: { part: ContextPart<unknown>; subject: string; width: number; children?: React.ReactNode }) {
+  if (part.kind === 'value') return <span className="font-mono tabular-nums" data-context-value={subject}>{children}</span>
+  if (part.kind === 'missing') return <span className="inline-flex items-center" data-context-missing={subject}><MissingValue variant="label" reason={part.word} detail={part.detail} subject={subject} /></span>
+  return <BeingBuiltCell subject={subject} width={width} height={22} />
+}
+
 /**
  * Composer7, under the price: where this run lands. "This run makes N variants" is the quote's;
- * the thesis's tries so far and the list the run lands in are not served, so each keeps its
- * place in the line as Being built.
+ * for an existing thesis, the variants it has tried, the number this run will take and the last
+ * run come from the thesis's served `context` (ENG-367, `thesis-context-view.ts`). Without a
+ * served context (an older backend) each keeps its place as Being built.
  */
-export function RunContext({ variants, newThesis }: { variants: number | null; newThesis: boolean }) {
+export function RunContext({ variants, newThesis, context = null, thesisTitle = null }: { variants: number | null; newThesis: boolean; context?: ThesisContext | null; thesisTitle?: string | null }) {
   const makes = variants !== null ? <span>this run makes <span className="font-mono tabular-nums">{variants}</span>.</span> : <span>this run is priced once stocks are chosen.</span>
+  const view = !newThesis && context ? runContextView(context) : null
+  // The board names the thesis ("Lands in Recent winners as run 5"): its served title, the statement.
+  const title = thesisTitle?.trim() || null
+  const served = view !== null && view.nextRun.kind !== 'being-built'
   return (
-    <ul className="space-y-2 text-caption text-content-primary" aria-label="Run context" {...boardElement('composer-review.run-context')}>
+    <ul className="space-y-2 text-caption text-content-primary" aria-label="Run context" {...boardElement('composer-review.run-context')} data-run-context={served ? 'served' : 'being-built'}>
       <li className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
         <Info />
         {/* A new thesis has tried nothing yet: that count is known, not unserved. */}
         {newThesis ? (
           <span>This thesis is new; {makes}</span>
+        ) : view && view.tried.kind !== 'being-built' ? (
+          <>
+            <span>This thesis has tried</span>
+            {view.tried.kind === 'value' ? (
+              <span className="inline-flex items-center gap-1">
+                <ContextValue part={view.tried} subject="Variants tried before" width={96}>{view.tried.value}</ContextValue>
+                {`${view.tried.value === 1 ? 'variant' : 'variants'};`}
+              </span>
+            ) : (
+              <span className="inline-flex items-center"><ContextValue part={view.tried} subject="Variants tried before" width={96} />;</span>
+            )}
+            {makes}
+          </>
         ) : (
           <>
             <span>This thesis has tried</span>
@@ -704,8 +732,34 @@ export function RunContext({ variants, newThesis }: { variants: number | null; n
       </li>
       <li className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
         <Info />
-        Lands in
-        <BeingBuiltCell subject="Where the run lands, and the last run" width={200} height={22} />
+        {served && view ? (
+          <>
+            {title ? (
+              <>
+                <span className="whitespace-nowrap">Lands in</span>
+                <span className="min-w-0 max-w-full truncate font-medium" title={title} data-context-thesis="">{title.length > 48 ? `${title.slice(0, 47)}…` : title}</span>
+                <span className="whitespace-nowrap">as run</span>
+              </>
+            ) : (
+              <span>Lands in this thesis as run</span>
+            )}
+            <span className="inline-flex items-center"><ContextValue part={view.nextRun} subject="Next run number" width={32}>{view.nextRun.kind === 'value' ? view.nextRun.value : null}</ContextValue>.</span>
+            {view.lastRun.kind === 'none' ? (
+              <span data-context-value="No earlier run">No earlier run.</span>
+            ) : (
+              <>
+                <span>Last run,</span>
+                <span className="inline-flex items-center"><ContextValue part={view.lastRun} subject="Last run" width={56}>{view.lastRun.kind === 'value' ? view.lastRun.value : null}</ContextValue>:</span>
+                <span className="inline-flex items-center"><ContextValue part={view.lastResult} subject="Last run result" width={140}>{view.lastResult.kind === 'value' ? view.lastResult.value : null}</ContextValue>{view.lastResult.kind === 'value' ? '.' : null}</span>
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            Lands in
+            <BeingBuiltCell subject="Where the run lands, and the last run" width={200} height={22} />
+          </>
+        )}
       </li>
     </ul>
   )
