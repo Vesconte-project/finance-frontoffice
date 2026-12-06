@@ -441,6 +441,12 @@
   align-items: center;
 }
 
+/* A compact warning that blocks an action: its edge and label in the loss colour. */
+.prompt[data-surface='inline'][data-compact][data-edge='down'] {
+  --status-ink: var(--down);
+  border-left-color: var(--down);
+}
+
 .prompt[data-surface='inline'][data-compact] .visual {
   height: 44px;
   align-self: center;

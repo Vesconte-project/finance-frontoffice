@@ -12,16 +12,17 @@ import { GlyphKey, GlyphMark } from './marks'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { checkAnchor } from '@/lib/model-lab/checks'
 import {
-  blockingGuards, guardLine, placeboGroup, tallyOf, PICKED_AFTER_LINE,
+  blockingGuards, groupLine, onlyNotRun, placeboGroup, tallyOf, PICKED_AFTER_LINE,
   type CheckSummaryRead, type StateCount, type TallyStat,
 } from '@/lib/model-lab/check-summary'
 import type { CheckFamilies, GuardCheck, GuardState, HoldOut, LeakageAudit } from '@/lib/model-lab/contract'
 import { GUARD_STATE_WORD, GUARD_WORDS, guardAnchor } from '@/lib/model-lab/guards'
 import { holdOutPhase } from '@/lib/model-lab/holdout'
 import { reasonText, reasonWord } from '@/lib/model-lab/results'
-import { BOARD_CHECK_NAME, GLYPH_CHAR, pointsText, type BaseRateView, type CheckLine, type Glyph, type StressBar } from '@/lib/model-lab/results-view'
+import { BOARD_CHECK_NAME, GLYPH_CHAR, type BaseRateView, type CheckLine, type Glyph, type StressBar } from '@/lib/model-lab/results-view'
 import { EVIDENCE_TITLE, LOCKED_REASONS, type EvidencePage } from '@/lib/model-lab/run-report'
 import FocusOnArrival from './FocusOnArrival'
+import ReturnToRow from './ReturnToRow'
 import { stateCopy } from '@/lib/state-copy'
 import { cn } from '@/lib/utils'
 
@@ -51,6 +52,14 @@ const ROW_DEST: Readonly<Record<string, Dest>> = {
 const LOCKED_HOLD_UP = { claims: ['Ahead after costs', 'Calibrated'], stress: ['Costs ×2', 'One day late', 'Break-even cost', 'Each third ahead', 'Each step ahead'] }
 const LUCK_LOCKED_FIXED = ['Sharpe above chance', 'Deflated Sharpe']
 const PLANS_HREF = '/pricing'
+/**
+ * "See plans" on a locked card, the locked tally and the locked luck page (the C2 boards). It
+ * stands against the earlier "no upgrade button" (BlockFrame decision 5) until the founder
+ * rules: this one flag removes every such action from the Checks tab, and its words are one
+ * copy key (`lab.run.checks-plans`).
+ */
+export const CHECKS_PLANS_ACTION = true
+const PLANS = stateCopy('lab.run.checks-plans')
 
 type Props = Readonly<{
   summary: CheckSummaryRead | undefined
@@ -103,18 +112,8 @@ function StateSet({ states }: { states: readonly Readonly<{ state: StateCount['s
 }
 
 type RowState = 'does_not_hold' | 'unclear' | 'not_evaluated' | 'holds'
-const ORDER: readonly RowState[] = ['does_not_hold', 'unclear', 'not_evaluated', 'holds']
 const stateOfGlyph = (g: Glyph): RowState | null => (g === 'not_run' ? 'not_evaluated' : g === 'measured' ? null : g)
-
-/** The served rows of one card, by state, worst first and holds last: a summary of what the card draws, never a family count. */
-function rowStates(lines: readonly CheckLine[]): readonly Readonly<{ state: RowState; n: number }>[] {
-  return ORDER.map((state) => ({ state, n: lines.filter((l) => stateOfGlyph(l.glyph) === state).length })).filter((s) => s.n > 0)
-}
-const ROW_WORDS: Readonly<Record<RowState, readonly [string, string]>> = { holds: ['holds', 'hold'], does_not_hold: ['does not hold', 'do not hold'], unclear: ['unclear', 'unclear'], not_evaluated: ['not run', 'not run'] }
-function rowWords(lines: readonly CheckLine[]): string {
-  const by = rowStates(lines)
-  return ['holds', 'does_not_hold', 'unclear', 'not_evaluated'].flatMap((st) => by.filter((s) => s.state === st)).map((s) => `${s.n} ${ROW_WORDS[s.state][s.n === 1 ? 0 : 1]}`).join(', ')
-}
+const GLYPH_WORD: Readonly<Record<Glyph, string>> = { holds: 'holds', does_not_hold: 'does not hold', unclear: 'unclear', not_run: 'not run', measured: 'measured' }
 
 function Frag({ children }: { children: React.ReactNode }) {
   return <span className="inline-flex items-center gap-1.5 whitespace-nowrap">{children}</span>
@@ -148,15 +147,20 @@ function GuardsWarning({ summary, list }: { summary: CheckSummaryRead | undefine
   if (!blocking) return null
   const first = GUARD_WORDS[blocking.first.id].question
   const one = blocking.more === 0
-  const head = stateCopy('lab.run.guard-fails', { name: first })
-  const button = one ? head.primary : stateCopy('lab.run.guards-fail', { count: blocking.all.length, list: first }).primary
-  const description = one ? head.description : stateCopy('lab.run.guards-blocking', { name: first, count: blocking.more }).description
+  // No guard fails, and only guards not run block the keep: said as such, not as a failure.
+  const notRun = onlyNotRun(blocking)
+  const head = one
+    ? stateCopy(notRun ? 'lab.run.guard-not-run' : 'lab.run.guard-fails', { name: first })
+    : stateCopy(notRun ? 'lab.run.guards-not-run' : 'lab.run.guards-blocking', { name: first, count: blocking.more })
+  const button = head.primary
+  const description = head.description
   const target = `${list}#${guardAnchor(blocking.first.id)}`
   return (
-    <div data-guard-warning={blocking.all.map((g) => g.id).join(' ')} data-guards-blocking={blocking.all.length}>
+    <div data-guard-warning={blocking.all.map((g) => g.id).join(' ')} data-guards-blocking={blocking.all.length} data-guard-warning-kind={notRun ? 'not-run' : 'does-not-hold'}>
       <PromptPanel
         surface="inline"
         compact
+        edge="down"
         status={head.status}
         statusLabel={head.statusLabel}
         title={head.title}
@@ -191,20 +195,24 @@ export function ChecksTally({ summary, href, first }: { summary: CheckSummaryRea
     <div className="flex flex-col gap-0.5" data-checks-tally-state={tally.kind}>
       {tally.kind === 'served' ? <GuardsWarning summary={summary} list={href('list')} /> : null}
       <div className="flex items-start gap-x-[22px] max-md:grid max-md:grid-cols-[repeat(3,minmax(0,max-content))] max-md:justify-between max-md:gap-x-2 max-md:gap-y-1 max-[379px]:grid-cols-1 max-[379px]:gap-0" data-checks-tally="">
-        {tally.stats.map((s) => (tally.kind === 'locked' ? (
-          <a key={s.family} href={PLANS_HREF} aria-label={s.name} className="grid min-h-11 content-start text-content-primary no-underline max-[379px]:grid-cols-[minmax(0,1fr)_auto] max-[379px]:items-center" data-tally-stat={s.family}>
-            <span className="text-[15px] leading-tight text-content-secondary max-[379px]:col-start-2 max-[379px]:text-[13px]" data-tally-figure="">{s.figure}</span>
-            <span className="text-[12.5px] text-content-secondary max-[379px]:col-start-1 max-[379px]:row-start-1" data-tally-label="">{s.label}</span>
-          </a>
-        ) : <Stat key={s.family} stat={s} href={target(s)} />))}
+        {tally.stats.map((s) => {
+          if (tally.kind !== 'locked') return <Stat key={s.family} stat={s} href={target(s)} />
+          const Tag = CHECKS_PLANS_ACTION ? 'a' : 'div'
+          return (
+            <Tag key={s.family} {...(CHECKS_PLANS_ACTION ? { href: PLANS_HREF } : {})} aria-label={s.name} className="grid min-h-11 content-start text-content-primary no-underline max-[379px]:grid-cols-[minmax(0,1fr)_auto] max-[379px]:items-center" data-tally-stat={s.family}>
+              <span className="text-[15px] leading-tight text-content-secondary max-[379px]:col-start-2 max-[379px]:text-[13px]" data-tally-figure="">{s.figure}</span>
+              <span className="text-[12.5px] text-content-secondary max-[379px]:col-start-1 max-[379px]:row-start-1" data-tally-label="">{s.label}</span>
+            </Tag>
+          )
+        })}
       </div>
       <div className="flex flex-wrap items-center gap-x-3 max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-2.5">
         {tally.kind === 'served' && tally.picked ? (
           <p className="m-0 border-l-2 border-[var(--accent)] py-px pl-2.5 text-[13px] text-content-primary max-md:col-span-2 max-md:mb-1 max-[379px]:hidden" data-picked-after-line="">{PICKED_AFTER_LINE}</p>
         ) : null}
-        <span className="text-caption leading-snug text-content-secondary" data-tally-caption="">{tally.kind === 'served' ? tally.caption : 'Shown on the Pro plan and above.'}</span>
+        <span className="text-caption leading-snug text-content-secondary" data-tally-caption="">{tally.kind === 'served' ? tally.caption : reasonText(tally.reason)}</span>
         {tally.kind === 'served' && !tally.picked ? <GlyphKey className="hidden whitespace-nowrap md:flex md:flex-nowrap md:gap-x-3" /> : null}
-        {tally.kind === 'served' ? allEvidence : <Link href={PLANS_HREF} className="ml-auto inline-flex min-h-11 items-center text-body-sm text-content-primary underline underline-offset-2 md:min-h-0" data-see-plans="">See plans</Link>}
+        {tally.kind === 'served' ? allEvidence : CHECKS_PLANS_ACTION ? <Link href={PLANS_HREF} className="ml-auto inline-flex min-h-11 items-center text-body-sm text-content-primary underline underline-offset-2 md:min-h-0" data-see-plans="">{PLANS.primary}</Link> : null}
         {tally.kind === 'served' ? <GlyphKey className="col-span-2 flex-nowrap justify-between gap-x-2 whitespace-nowrap text-[12px] md:hidden [&_li]:gap-1" /> : null}
       </div>
     </div>
@@ -252,7 +260,7 @@ function LockHead() {
   return (
     <span className="inline-flex items-center gap-2.5">
       <AvailTag tag="Locked · plan" />
-      <Link href={PLANS_HREF} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'whitespace-nowrap')}>See plans</Link>
+      {CHECKS_PLANS_ACTION ? <Link href={PLANS_HREF} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'whitespace-nowrap')}>{PLANS.primary}</Link> : null}
     </span>
   )
 }
@@ -260,7 +268,7 @@ function LockRow() {
   return (
     <div className="mt-2.5 flex items-center justify-between gap-2.5 text-[13px] text-content-secondary md:hidden" data-lock-row="">
       <AvailTag tag="Locked · plan" />
-      <Link href={PLANS_HREF} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'min-h-11 shrink-0')}>See plans</Link>
+      {CHECKS_PLANS_ACTION ? <Link href={PLANS_HREF} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'min-h-11 shrink-0')}>{PLANS.primary}</Link> : null}
     </div>
   )
 }
@@ -373,13 +381,15 @@ export default function ChecksTab(p: Props) {
 
   /* Does it hold up? */
   const holdSub = familiesServed ? `${plural(claimsUp.length, 'claim', 'claims')}, then ${plural(stressUp.length, 'stress test', 'stress tests')}` : null
-  const holdSummary = familiesServed ? (
-    <>
-      <Frag>Claims <StateSet states={rowStates(claimsUp)} /></Frag>
-      <Frag>Stress tests <StateSet states={rowStates(stressUp)} /></Frag>
-    </>
-  ) : p.familiesLocked ? <Frag>Locked · plan</Frag> : <Frag>{reasonWord(p.familiesReason ?? 'not_recorded')}</Frag>
-  const holdWords = familiesServed ? `Claims: ${rowWords(claimsUp) || 'none'}. Stress tests: ${rowWords(stressUp) || 'none'}.` : p.familiesLocked ? 'Locked on your plan.' : `${reasonWord(p.familiesReason ?? 'not_recorded')}.`
+  // The lines read the served `check_summary` groups only (FV-36): never the rows they fold.
+  const tally = tallyOf(p.summary)
+  const summaryLocked = tally.kind === 'locked'
+  const claimLine = groupLine(p.summary, 'claim')
+  const stressLine = groupLine(p.summary, 'stress')
+  const holdSummary = p.familiesLocked || summaryLocked ? <Frag>Locked · plan</Frag>
+    : claimLine ? <Frag>Claims {claimLine.text} <StateSet states={claimLine.states} /></Frag>
+    : <Frag>Being built</Frag>
+  const holdWords = p.familiesLocked || summaryLocked ? 'Locked on your plan.' : claimLine ? `Claims: ${claimLine.words}.` : 'Being built.'
   const holdCard = (
     <CheckCard lineKey="holdup" title="Does it hold up?" sub={holdSub} summary={holdSummary} words={holdWords} id="checks-holdup" element="checks.hold-up" className="md:min-h-[385px]" block={{ id: 'honesty.check_families', state: p.familiesLocked ? 'locked' : familiesServed ? 'ok' : 'not_evaluated', plan: 'pro' }} aside={p.familiesLocked ? <LockHead /> : undefined}>
       {familiesServed ? (
@@ -407,15 +417,10 @@ export default function ChecksTab(p: Props) {
 
   /* Under stress */
   const bars = p.stress
-  const asRun = bars?.find((b) => b.key === 'base')?.points ?? null
-  const worstBar = bars?.filter((b) => b.key !== 'base' && b.points !== null).sort((a, b) => (a.points as number) - (b.points as number))[0] ?? null
-  const stressSummary = bars ? (
-    <>
-      {asRun !== null ? <Frag>{`As run ${pointsText(asRun)}`}</Frag> : null}
-      {worstBar ? <Frag>{`Worst: ${worstBar.name} ${pointsText(worstBar.points as number)}`}</Frag> : null}
-    </>
-  ) : <Frag>Being built</Frag>
-  const stressWords = bars ? [asRun !== null ? `As run, ${pointsText(asRun)} against ${p.benchmark}.` : null, worstBar ? `Worst: ${worstBar.name}, ${pointsText(worstBar.points as number)}.` : null].filter(Boolean).join(' ') : 'Being built.'
+  const stressSummary = summaryLocked ? <Frag>Locked · plan</Frag>
+    : stressLine ? <Frag>Stress tests {stressLine.text} <StateSet states={stressLine.states} /></Frag>
+    : <Frag>Being built</Frag>
+  const stressWords = summaryLocked ? 'Locked on your plan.' : stressLine ? `Stress tests: ${stressLine.words}.` : 'Being built.'
   const stressCard = (
     <CheckCard lineKey="stress" title="Under stress" summary={stressSummary} words={stressWords} id="under-stress" element="checks.stress" className="md:min-h-[385px]">
       <StressView bars={bars} benchmark={p.benchmark} bare />
@@ -443,14 +448,13 @@ export default function ChecksTab(p: Props) {
     </>
   ) : (
     <>
-      <Frag>Claims <StateSet states={rowStates(luckClaims)} /></Frag>
-      {[...luckStress, ...luckOther].map((l) => <Frag key={l.id}>{l.name} {l.glyph === 'measured' ? <span className="font-mono">{l.value}</span> : <InkGlyph state={stateOfGlyph(l.glyph) ?? 'not_evaluated'} />}</Frag>)}
+      {[...luckClaims, ...luckStress, ...luckOther].map((l) => <Frag key={l.id}>{l.name} {l.glyph === 'measured' ? <span className="font-mono">{l.value}</span> : <InkGlyph state={stateOfGlyph(l.glyph) ?? 'not_evaluated'} />}</Frag>)}
       <Frag>Placebo and leakage {placebo.glyph ? <InkGlyph state={placebo.glyph === 'not_run' ? 'not_evaluated' : (placebo.glyph as RowState)} /> : placebo.short}</Frag>
     </>
   )
   const luckWords = luckLocked
     ? `${lockedLuckNames.length + (placebo.locked ? 1 : 0)} rows locked on your plan.${placebo.locked ? '' : ` Placebo and leakage: ${placebo.words}.`}`
-    : [`Claims: ${rowWords(luckClaims) || 'none'}.`, ...[...luckStress, ...luckOther].map((l) => `${l.name}: ${l.value ?? (l.glyph === 'not_run' ? 'not run' : rowWords([l]))}.`), `Placebo and leakage: ${placebo.words}.`].join(' ')
+    : [...[...luckClaims, ...luckStress, ...luckOther].map((l) => `${l.name}: ${l.glyph === 'measured' ? l.value ?? 'not recorded' : GLYPH_WORD[l.glyph]}.`), `Placebo and leakage: ${placebo.words}.`].join(' ')
   const luckCard = (
     <CheckCard lineKey="luck" title="Could it be luck?" sub={luckSub} summary={luckSummary} words={luckWords} id="checks-luck" element="checks.luck" className="md:min-h-[275px]" block={{ id: 'honesty.chance_line', state: luckLocked ? 'locked' : 'ok', plan: 'internal' }} aside={luckLocked ? <LockHead /> : undefined}>
       {p.luck ? (
@@ -485,15 +489,14 @@ export default function ChecksTab(p: Props) {
   )
 
   /* Guards */
-  const gl = guardLine(p.summary)
-  const guardRows: readonly Readonly<{ state: RowState; n: number }>[] = p.guards ? ORDER.map((state) => ({ state, n: p.guards!.filter((g) => g.state === state).length })).filter((s) => s.n > 0) : []
+  const gl = groupLine(p.summary, 'guard')
   const guardsSummary = p.guardsLocked ? <Frag>Locked · plan</Frag> : (
     <>
-      {gl ? <Frag>{gl.text} <StateSet states={gl.states} /></Frag> : p.guards ? <Frag><StateSet states={guardRows} /></Frag> : <Frag>{reasonWord(p.guardsReason ?? 'not_recorded')}</Frag>}
+      {gl ? <Frag>{gl.text} <StateSet states={gl.states} /></Frag> : summaryLocked ? <Frag>Locked · plan</Frag> : <Frag>Being built</Frag>}
       <Frag>Placebo and leakage {placebo.short}</Frag>
     </>
   )
-  const guardsWords = p.guardsLocked ? 'Locked on your plan.' : `${gl ? gl.words : p.guards ? rowWords(p.guards.map((g) => ({ id: 'fluke', name: g.id, glyph: g.state === 'not_evaluated' ? 'not_run' : g.state === 'not_applicable' ? 'measured' : g.state, value: null, missing: null }) as CheckLine)) : reasonWord(p.guardsReason ?? 'not_recorded')}. Placebo and leakage: ${placebo.words}.`
+  const guardsWords = p.guardsLocked ? 'Locked on your plan.' : `${gl ? gl.words : summaryLocked ? 'locked on your plan' : 'being built'}. Placebo and leakage: ${placebo.words}.`
   const guardNames = Object.values(GUARD_WORDS).map((g) => g.question)
   const guardsCard = (
     <CheckCard lineKey="guards" title="Guards" sub={p.guards ? `${plural(p.guards.length, 'guard', 'guards')}, then the leakage audit` : null} summary={guardsSummary} words={guardsWords} id="guards" block={{ id: 'honesty.checks', state: p.guardsLocked ? 'locked' : p.guards ? 'ok' : 'not_evaluated', plan: 'pro' }} aside={p.guardsLocked ? <LockHead /> : undefined}>
@@ -528,6 +531,7 @@ export default function ChecksTab(p: Props) {
 
   return (
     <div className="space-y-3" data-report-checks="">
+      <ReturnToRow record />
       <ChecksTally summary={p.summary} href={href} first={first} />
       <div className="flex flex-col gap-2 md:grid md:grid-cols-2 md:gap-3" data-checks-cards="">
         {holdCard}
@@ -570,7 +574,7 @@ function EntryStatus({ glyph, text }: { glyph: Glyph | null; text: string }) {
   )
 }
 
-export function EvidenceIndex({ href, back, lines, guards, luckLocked, summary, families, audit }: {
+export function EvidenceIndex({ href, back, lines, guards, luckLocked, summary, families, audit, drivers }: {
   href: Props['href']
   back: string
   lines: readonly CheckLine[]
@@ -579,6 +583,8 @@ export function EvidenceIndex({ href, back, lines, guards, luckLocked, summary, 
   summary: CheckSummaryRead | undefined
   families: CheckFamilies | null
   audit: Audit
+  /** What drove it: the served inputs and stocks (`undefined`: not served by this backend; `null`: served null, with its reason). */
+  drivers: Readonly<{ inputs: number | null | undefined; stocks: number | null; reason: string | null }>
 }) {
   const row = (id: string) => lines.find((l) => l.id === id) ?? null
   const guard = (id: GuardCheck['id']) => guards?.find((g) => g.id === id) ?? null
@@ -597,11 +603,14 @@ export function EvidenceIndex({ href, back, lines, guards, luckLocked, summary, 
     folds: fromRow('skill_positive_per_fold'),
     calib: fromRow('calibrated'),
     luck: luckLocked ? <AvailTag tag="Locked · plan" /> : fromRow('sharpe_above_chance'),
-    drivers: null,
+    drivers: drivers.inputs === undefined ? <span className="text-caption text-content-muted" data-being-built="evidence.drivers">Being built</span>
+      : drivers.inputs === null ? <EntryStatus glyph={null} text={reasonWord(drivers.reason ?? 'not_recorded')} />
+      : <EntryStatus glyph={null} text={`${plural(drivers.inputs, 'input', 'inputs')}${drivers.stocks ? ` · ${plural(drivers.stocks, 'stock', 'stocks')}` : ''}`} />,
     tested: fromGuard('snapshot_by_content_hash'),
   }
   return (
     <div className="space-y-3" data-evidence-index="">
+      <ReturnToRow />
       <nav aria-label="Evidence" className="flex min-h-11 items-center">
         <Link href={back} className="inline-flex min-h-11 items-center text-body-sm text-content-primary underline underline-offset-2" data-evidence-back="">‹ All checks</Link>
       </nav>
@@ -614,7 +623,7 @@ export function EvidenceIndex({ href, back, lines, guards, luckLocked, summary, 
         <p className="mt-1 text-body-sm text-content-secondary">What each check stands on, with every value the run served.</p>
         <ul className="mt-3 divide-y divide-[var(--line)] border-t border-[var(--line)]" data-evidence-entries="">
           {(Object.keys(EVIDENCE_TITLE) as EvidencePage[]).map((page) => (
-            <li key={page} data-evidence-entry={page}>
+            <li key={page} id={`evidence-entry-${page}`} className="scroll-mt-24" data-evidence-entry={page}>
               <Link href={href(page)} className="grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 py-1.5 text-content-primary no-underline hover:bg-[var(--surface-raised,var(--bg))] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)] md:grid-cols-[13rem_minmax(0,1fr)_auto] md:py-2">
                 <span className="text-body-sm">{EVIDENCE_TITLE[page]}</span>
                 <span className="min-w-0 max-md:col-start-1 max-md:row-start-2">{status[page]}</span>
@@ -630,8 +639,12 @@ export function EvidenceIndex({ href, back, lines, guards, luckLocked, summary, 
 }
 const EVIDENCE_PAGES_COUNT = Object.keys(EVIDENCE_TITLE).length
 
-/** One evidence page: "‹ All evidence", "n of 7" with ‹ ›, then the page's heading (focused on arrival) and its block. */
-export function EvidenceShell({ page, all, href, pages, children }: { page: EvidencePage; all: string; href: Props['href']; pages: readonly EvidencePage[]; children: React.ReactNode }) {
+/**
+ * One evidence page: "‹ All evidence" (back to this page's entry on the index), "n of 7" with ‹ ›,
+ * then the page. A page that is one block (`titled={false}`) is headed by that block's own title,
+ * which takes focus on arrival; a page of several blocks carries its own h2 above them.
+ */
+export function EvidenceShell({ page, all, href, pages, titled = true, children }: { page: EvidencePage; all: string; href: Props['href']; pages: readonly EvidencePage[]; titled?: boolean; children: React.ReactNode }) {
   const i = pages.indexOf(page)
   const prev = pages[(i + pages.length - 1) % pages.length]
   const next = pages[(i + 1) % pages.length]
@@ -639,16 +652,60 @@ export function EvidenceShell({ page, all, href, pages, children }: { page: Evid
   return (
     <div className="space-y-3" data-evidence-page={page}>
       <nav aria-label="Evidence" className="flex min-h-11 items-center justify-between gap-3">
-        <Link href={all} className="inline-flex min-h-11 items-center text-body-sm text-content-primary underline underline-offset-2" data-evidence-back="">‹ All evidence</Link>
+        <Link href={`${all}#evidence-entry-${page}`} className="inline-flex min-h-11 items-center text-body-sm text-content-primary underline underline-offset-2" data-evidence-back="">‹ All evidence</Link>
         <span className="flex items-center gap-2">
           <span className="font-mono text-caption text-content-secondary">{`${i + 1} of ${pages.length}`}</span>
           <Link href={href(prev)} aria-label={`Previous: ${EVIDENCE_TITLE[prev]}`} className={pager}>‹</Link>
           <Link href={href(next)} aria-label={`Next: ${EVIDENCE_TITLE[next]}`} className={pager}>›</Link>
         </span>
       </nav>
-      <FocusOnArrival target={`evidence-${page}`} />
-      <h2 id={`evidence-${page}`} tabIndex={-1} className="text-section-title text-content-primary focus:outline-none">{EVIDENCE_TITLE[page]}</h2>
-      {children}
+      {titled ? (
+        <>
+          <FocusOnArrival target={`evidence-${page}`} />
+          <h2 id={`evidence-${page}`} tabIndex={-1} className="text-section-title text-content-primary focus:outline-none">{EVIDENCE_TITLE[page]}</h2>
+        </>
+      ) : (
+        <FocusOnArrival within={`[data-evidence-page="${page}"] [data-evidence-body]`} target={`evidence-${page}`} />
+      )}
+      <div data-evidence-body="">{children}</div>
     </div>
+  )
+}
+
+/**
+ * "Could it be luck?" below the internal plan, as its evidence page (C2-luck-locked): the
+ * block's title and lede, then the locked panel over the block's shape (`PromptPanel` overlay;
+ * the shape is `aria-hidden` and `inert`, names only, no value ever requested, FV-37), then the
+ * one row the plan does serve, Placebo and leakage.
+ */
+export function LuckOnPlan({ structure, reason, summary, families, audit, href }: {
+  structure: React.ReactNode
+  reason: string
+  summary: CheckSummaryRead | undefined
+  families: CheckFamilies | null
+  audit: Audit
+  href: string
+}) {
+  const copy = stateCopy('lab.run.luck-locked')
+  const placebo = placeboOf(summary, families, audit)
+  return (
+    <section aria-labelledby="evidence-luck-title" className="rounded-md border border-[var(--line)] bg-[var(--surface)] p-5" data-block-state="locked" data-locked-plan="internal" data-luck-locked="">
+      <div className="mb-1 flex items-start justify-between gap-3">
+        <h3 id="evidence-luck-title" className="text-card-title text-content-primary">Could it be luck?</h3>
+        <AvailTag tag="Locked · plan" />
+      </div>
+      <p className="mb-3 max-w-[60ch] text-body-sm text-content-secondary">The best of many tries can look good by chance. Each line asks how far chance alone gets.</p>
+      <PromptPanel
+        surface="overlay"
+        headingLevel="h3"
+        status={copy.status}
+        statusLabel={copy.statusLabel}
+        title={copy.title}
+        description={<>{copy.description} <span className="sr-only">{reason}</span></>}
+        actions={CHECKS_PLANS_ACTION ? <Link href={PLANS_HREF} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</Link> : null}
+        preview={structure}
+      />
+      {placebo.locked ? null : <div className="mt-3"><PlaceboRow placebo={placebo} href={href} /></div>}
+    </section>
   )
 }

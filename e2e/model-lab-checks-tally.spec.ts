@@ -204,11 +204,95 @@ test('All evidence on Pro: luck is locked by plan, and each page names itself, f
   await expect(page.locator('[data-evidence-entry="calib"]')).toContainText('Beats base rate (locked)')
   await luck.getByRole('link').click()
   await expect(page).toHaveURL(/evidence=luck$/)
-  await expect(page.getByRole('heading', { level: 2, name: 'Could it be luck?' })).toBeFocused()
+  await expect(page).toHaveTitle('Could it be luck? · Run')
+  // One block, headed by its own title, which takes focus on arrival; the plan's panel over its shape (C2-luck-locked).
+  await expect(page.getByRole('heading', { name: 'Could it be luck?', exact: true })).toBeFocused()
+  const locked = page.locator('[data-luck-locked]')
+  await expect(locked.locator('[data-prompt-overlay] [data-prompt-title]')).toHaveText('See how far chance alone gets')
+  await expect(locked.locator('[data-locked-preview]')).toHaveAttribute('aria-hidden', 'true')
+  await expect(locked.locator('[data-locked-preview]')).toHaveAttribute('inert', '')
+  await expect(locked.locator('[data-check-line="placebo"]')).toBeVisible()
   const nav = page.getByRole('navigation', { name: 'Evidence' })
   await expect(nav.getByRole('link', { name: 'Previous: Predicted against actual' })).toBeVisible()
   await expect(nav.getByRole('link', { name: 'Next: What drove it' })).toBeVisible()
   await expect(page.locator('[data-block-state="locked"]')).toHaveCount(1)
+  // "‹ All evidence" returns to the index with focus on the entry of the page left.
   await nav.getByRole('link', { name: '‹ All evidence' }).click()
-  await expect(page).toHaveURL(/evidence=all$/)
+  await expect(page).toHaveURL(/evidence=all#evidence-entry-luck$/)
+  await expect(page).toHaveTitle('All evidence · Run')
+  await expect(page.locator('#evidence-entry-luck a')).toBeFocused()
+  // What drove it names what the run served, or Being built: never an empty status.
+  await expect(page.locator('[data-evidence-entry="drivers"] a > span').nth(1)).not.toBeEmpty()
+})
+
+test('only guards not run block the keep: the warning says not run, with its red edge', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, `${QUIET}?tab=checks`, 'role=investor;plan=pro;detail=v2;guards=not-run')
+  const warning = page.locator('[data-guard-warning]')
+  await expect(warning).toHaveAttribute('data-guard-warning-kind', 'not-run')
+  await expect(warning.locator('[data-prompt-title]')).toHaveText('A guard was not run')
+  await expect(warning.locator('[data-prompt-description]')).toContainText(' and 1 more.')
+  // The edge is the loss colour, as the board draws it.
+  const [edge, down] = await warning.locator('[data-prompt-panel]').evaluate((el) => {
+    const probe = document.createElement('i')
+    probe.style.color = 'var(--down)'
+    el.appendChild(probe)
+    const out = [getComputedStyle(el).borderLeftColor, getComputedStyle(probe).color]
+    probe.remove()
+    return out
+  })
+  expect(edge).toBe(down)
+  // A guard that does not hold is said as a failure.
+  await open(page, `${QUIET}?tab=checks`, 'role=investor;plan=pro;detail=v2;guards=sample')
+  await expect(page.locator('[data-guard-warning]')).toHaveAttribute('data-guard-warning-kind', 'does-not-hold')
+  await expect(page.locator('[data-guard-warning] [data-prompt-title]')).toHaveText('A guard does not hold')
+})
+
+test('on a phone each line reads its served group, and says Being built when none is served', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, `${QUIET}?tab=checks`, 'role=investor;plan=pro;detail=v2;guards=sample')
+  const figure = async (family: 'claim' | 'stress' | 'guard') => (await stat(page, family).locator('[data-tally-figure]').textContent())!.trim()
+  await expect(lineButton(page, 'holdup').locator('[data-line-summary]')).toContainText(`Claims ${await figure('claim')} hold`)
+  await expect(lineButton(page, 'stress').locator('[data-line-summary]')).toContainText(`Stress tests ${await figure('stress')} hold`)
+  await expect(lineButton(page, 'guards').locator('[data-line-summary]')).toContainText(`${await figure('guard')} hold`)
+  await expect(lineButton(page, 'luck').locator('[data-line-summary]')).toContainText('Locked · plan')
+  await open(page, `${QUIET}?tab=checks`, 'role=investor;plan=pro;detail=v2;summary=absent')
+  for (const key of ['holdup', 'stress', 'guards'] as const) await expect(lineButton(page, key).locator('[data-line-summary]')).toContainText('Being built')
+})
+
+test('Back from an evidence page returns to the row, with focus on its link', async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await open(page, `${QUIET}?tab=checks`, 'role=investor;plan=pro;detail=v2')
+    if (width < 768) await lineButton(page, 'guards').click()
+    await page.locator('#check-snapshot_by_content_hash a').click()
+    await expect(page).toHaveURL(/evidence=tested/)
+    await expect(page).toHaveTitle('What was tested · Run')
+    await page.goBack()
+    await expect(page).toHaveURL(/tab=checks#check-snapshot_by_content_hash$/)
+    await expect(page.locator('#check-snapshot_by_content_hash a')).toBeFocused()
+  }
+})
+
+test('Placebo and leakage on a phone: each group behind one line that keeps its values, within 1700 px closed', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, `${QUIET}?tab=checks&evidence=leak`, 'role=investor;plan=internal;detail=audit')
+  await expect(page).toHaveTitle('Placebo and leakage · Run')
+  await expect(page.getByRole('heading', { name: 'Placebo and leakage', exact: true })).toBeFocused()
+  const lines = page.locator('[data-phone-line^="audit-"]')
+  expect(await lines.count()).toBeGreaterThan(0)
+  for (const line of await lines.all()) {
+    const button = line.locator('> h3 > button')
+    await expect(button).toHaveAttribute('aria-expanded', 'false')
+    await expect(button.locator('[data-line-summary]')).not.toBeEmpty()
+    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(1700)
+  // Opened, every row is there (nothing dropped, FV-40).
+  for (const line of await lines.all()) await line.locator('> h3 > button').click()
+  const rows = await page.locator('[data-audit-test]').count()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(page.locator('[data-audit-test]')).toHaveCount(rows)
+  await expect(page.locator('[data-phone-line^="audit-"] > h3')).toHaveCount(await lines.count())
+  for (const h of await page.locator('[data-phone-line^="audit-"] > h3').all()) await expect(h).toBeHidden()
 })

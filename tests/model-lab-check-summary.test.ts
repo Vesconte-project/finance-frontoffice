@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 import { camelizeKeys } from '../lib/model-lab/case'
-import { blockingGuards, guardLine, placeboGroup, readCheckSummary, tallyOf, PICKED_AFTER_LINE, SUMMARY_UNREADABLE, type CheckSummaryRead } from '../lib/model-lab/check-summary'
+import { blockingGuards, groupLine, guardLine, onlyNotRun, placeboGroup, readCheckSummary, tallyOf, PICKED_AFTER_LINE, SUMMARY_UNREADABLE, type CheckSummaryRead } from '../lib/model-lab/check-summary'
 import { parseVariantDetail } from '../lib/model-lab/results'
 import { checkSummaryOf, servedCheckSummary } from '../lib/model-lab/fixtures/check-summary'
 import { DEFAULT_FIXTURE_STATE, FixtureSource } from '../lib/model-lab/fixtures/source'
@@ -148,12 +148,37 @@ test('the guard warning names every blocking guard worst first, counting guards 
   assert.deepEqual(b.all.map((g) => g.id), ['period_used_vs_asked', 'traded_after_signal', 'costs_charged'])
   assert.equal(b.first.id, 'period_used_vs_asked')
   assert.equal(b.more, 2)
-  assert.deepEqual(guardLine(read('pro')), { text: '3 of 6 hold', states: [{ state: 'does_not_hold', n: 1 }, { state: 'not_evaluated', n: 2 }], words: '3 of 6 hold, 1 does not hold, 2 not run' })
+  assert.deepEqual(guardLine(read('pro')), { text: '3 of 6 hold', states: [{ state: 'does_not_hold', n: 1 }, { state: 'not_evaluated', n: 2 }], words: '3 of 6 hold, 1 does not hold, 2 not run', withheld: 0 })
   // Holding guards warn about nothing.
   const base = proBlock()
   const groups = base.groups as Record<string, unknown>[]
   const holding = readCheckSummary({ ...base, groups: [groups[0], groups[1], { ...groups[2], counts: { holds: 6, doesNotHold: 0, unclear: 0, notEvaluated: 0, checks: 6 }, worst: 'holds' }], guardsHold: true, guardsReason: null, guardsBlocking: [] }, null, true)
   assert.equal(blockingGuards(holding), null)
+  // Mixed: one guard does not hold, so the warning is a failure, not "not run".
+  assert.equal(onlyNotRun(b), false)
+  const notRunOnly = readCheckSummary({ ...base, guardsBlocking: (base.guardsBlocking as Record<string, unknown>[]).filter((g) => g.state === 'not_evaluated') }, null, true)
+  assert.equal(onlyNotRun(blockingGuards(notRunOnly)!), true)
+})
+
+test('each phone line reads its served group, never the rows it folds; nothing served is null', () => {
+  const claim = groupLine(read('pro'), 'claim')!
+  assert.match(claim.text, /^\d+ of \d+ hold$|^Locked$|^None$/)
+  const served = read('pro')
+  assert.equal(served.kind, 'served')
+  if (served.kind === 'served') {
+    const c = served.summary.groups.claim!.counts
+    if (c.checks) assert.equal(claim.text, `${c.holds} of ${c.checks} hold`)
+    assert.equal(claim.withheld, served.summary.groups.claim!.withheld)
+  }
+  assert.equal(groupLine(undefined, 'claim'), null)
+  assert.equal(groupLine({ kind: 'absent' }, 'stress'), null)
+  assert.equal(groupLine({ kind: 'unavailable', reason: 'pro_plan_required' }, 'guard'), null)
+  // A family the summary does not serve has no line: the page says "Being built" in its place.
+  if (served.kind === 'served') {
+    const { stress: _s, ...groups } = served.summary.groups
+    void _s
+    assert.equal(groupLine({ kind: 'served', summary: { ...served.summary, groups } }, 'stress'), null)
+  }
 })
 
 test('the detail read carries check_summary through the edge: served, null with its reason, and absent', () => {

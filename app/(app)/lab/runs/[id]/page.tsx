@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import Problem from '@/components/model-lab/Problem'
 import LabPath from '@/components/model-lab/LabPath'
@@ -16,12 +17,17 @@ import { isUuid } from '@/lib/model-lab/validate'
 import { holdOutShown } from '@/lib/model-lab/holdout'
 import { guardsHold } from '@/lib/model-lab/guards'
 import { isSignalRun } from '@/lib/model-lab/signal-view'
-import { leadVariant, readEvidence, readReportTab } from '@/lib/model-lab/run-report'
+import { evidenceDocumentTitle, leadVariant, readEvidence, readReportTab } from '@/lib/model-lab/run-report'
 
 export const dynamic = 'force-dynamic'
-export const metadata = { title: RUN.title }
-
 const one = (x: string | string[] | undefined) => (typeof x === 'string' && x ? x : null)
+
+/** Each evidence page under Checks names itself in the document title (§9 "Focus on arrival"); every other view is the run. */
+export async function generateMetadata({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<Metadata> {
+  const query = await searchParams
+  const page = one(query.tab) === 'checks' ? readEvidence(one(query.evidence)) : null
+  return { title: page ? evidenceDocumentTitle(page, RUN.title) : RUN.title }
+}
 
 /**
  * One run, one page (IA 2.3): its progress while it runs, its report once it has results,

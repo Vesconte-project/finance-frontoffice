@@ -264,12 +264,30 @@ export function blockingGuards(read: CheckSummaryRead | undefined): Readonly<{ f
   return all.length ? { first: all[0], more: all.length - 1, all } : null
 }
 
-/** The guard group's line on a phone: "3 of 6 hold", with its states that do not hold. */
-export function guardLine(read: CheckSummaryRead | undefined): Readonly<{ text: string; states: readonly StateCount[]; words: string }> | null {
+/**
+ * One served group's line on a phone ("3 of 6 hold", with its states that do not hold), read
+ * from `check_summary` only (FV-36: a line never counts the rows it folds). Null when the
+ * summary or that family's group is not served; the caller says "Being built" in its place.
+ */
+export function groupLine(read: CheckSummaryRead | undefined, family: 'claim' | 'stress' | 'guard'): Readonly<{ text: string; states: readonly StateCount[]; words: string; withheld: number }> | null {
   if (read?.kind !== 'served') return null
-  const c = read.summary.groups.guard.counts
+  const group = read.summary.groups[family]
+  if (!group) return null
+  const c = group.counts
   const states = notHolding(c)
-  return { text: `${c.holds} of ${c.checks} hold`, states, words: `${c.holds} of ${c.checks} hold${states.length ? `, ${statesInWords(states)}` : ''}` }
+  const locked = group.withheld ? `, ${group.withheld} locked` : ''
+  if (c.checks === 0) return { text: group.withheld ? 'Locked' : 'None', states: [], words: group.withheld ? `${group.withheld} locked on your plan` : 'none asked for', withheld: group.withheld }
+  return { text: `${c.holds} of ${c.checks} hold`, states, words: `${c.holds} of ${c.checks} hold${states.length ? `, ${statesInWords(states)}` : ''}${locked}`, withheld: group.withheld }
+}
+
+/** The guard group's line on a phone. */
+export function guardLine(read: CheckSummaryRead | undefined): Readonly<{ text: string; states: readonly StateCount[]; words: string }> | null {
+  return groupLine(read, 'guard')
+}
+
+/** True when guards block a keep but none of them does not hold: they were only not run. */
+export function onlyNotRun(blocking: Readonly<{ all: readonly BlockingGuard[] }>): boolean {
+  return blocking.all.every((g) => g.state === 'not_evaluated')
 }
 
 /** The placebo family's count when the summary serves it (policy v3): "3 of 5 hold", with its worst state. */

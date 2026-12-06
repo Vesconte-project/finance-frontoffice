@@ -95,7 +95,8 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   const pick = parseRunsView({ q: query.q, cursor: query.cursor, trail: query.trail })
   // A search or a page in the address pages by the address (Previous / Next); otherwise further pages load in place (MorePicks).
   const pagedByAddress = !!pick.q || !!pick.cursor
-  const pickQuery = (job: Job, thesisId: string): RunsQuery => ({ ...runsQueryOf({ ...pick, kept: null, universeKind: null, thesisId }, job), job })
+  // Paged by the address: the Runs page's query and page size. Otherwise the index's own first page, which MorePicks continues with the same query.
+  const pickQuery = (job: Job, thesisId: string): RunsQuery => (pagedByAddress ? { ...runsQueryOf({ ...pick, kept: null, universeKind: null, thesisId }, job), job } : { job, thesisId })
   const pickerSearch = (here: string, tab: string | null, nextCursor: string | null): PickerSearch => {
     const [action, raw] = here.split('?')
     const hidden: Record<string, string> = Object.fromEntries(new URLSearchParams(raw ?? ''))

@@ -129,8 +129,8 @@ export type FixtureState = Readonly<{
   checks: ChecksFixture
   /** Run page: the Checks tally (`check_summary`, FV-41) served, absent (the flag off), malformed, or null with a reason. */
   summary: SummaryFixture
-  /** Run page: the guards as the run judged them, one that does not hold, or the served sample (one does not hold, two not run). */
-  guards: 'as-run' | 'one-fails' | 'sample'
+  /** Run page: the guards as the run judged them, one that does not hold, the served sample (one does not hold, two not run), or two not run and none failing. */
+  guards: 'as-run' | 'one-fails' | 'sample' | 'not-run'
   /** Keep (B2.6): `ok` judges the guards as the backend does; `refuse` refuses as when a guard changed after the page was read. */
   keep: 'ok' | 'refuse'
   /**
@@ -192,7 +192,7 @@ const CHOICES = {
   review: ['some', 'closed'],
   checks: ['served', 'trials', 'absent'],
   summary: ['served', 'absent', 'malformed', 'expired', 'not-built'],
-  guards: ['as-run', 'one-fails', 'sample'],
+  guards: ['as-run', 'one-fails', 'sample', 'not-run'],
   keep: ['ok', 'refuse'],
   holdout: ['none', 'kept', 'seen', 'other'],
   capabilities: ['v1', 'rich', 'absent', 'fail'],
@@ -1569,13 +1569,15 @@ function withGuards(results: TestResults, mode: FixtureState['guards']): TestRes
   if (mode === 'as-run' || results.status !== 'completed') return results
   const judged: Readonly<Partial<Record<GuardCheck['id'], Readonly<{ state: GuardCheck['state']; reason: string | null }>>>> = mode === 'one-fails'
     ? { period_used_vs_asked: { state: 'does_not_hold', reason: null } }
-    : { traded_after_signal: { state: 'not_evaluated', reason: 'signal_execution_timestamps_not_exported' }, costs_charged: { state: 'not_evaluated', reason: 'no_turnover' }, period_used_vs_asked: { state: 'does_not_hold', reason: null } }
+    : mode === 'not-run'
+      ? { traded_after_signal: { state: 'not_evaluated', reason: 'signal_execution_timestamps_not_exported' }, costs_charged: { state: 'not_evaluated', reason: 'no_turnover' } }
+      : { traded_after_signal: { state: 'not_evaluated', reason: 'signal_execution_timestamps_not_exported' }, costs_charged: { state: 'not_evaluated', reason: 'no_turnover' }, period_used_vs_asked: { state: 'does_not_hold', reason: null } }
   return {
     ...results,
     variants: results.variants.map((v) => (v.checks ? {
       ...v,
       checks: { ...v.checks, guards: v.checks.guards.map((g) => {
-        const to = judged[g.id] ?? (mode === 'sample' ? { state: 'holds' as const, reason: null } : null)
+        const to = judged[g.id] ?? (mode === 'sample' || mode === 'not-run' ? { state: 'holds' as const, reason: null } : null)
         return to ? { ...g, state: to.state, reason: to.reason, value: to.state === 'not_evaluated' ? null : g.value } : g
       }) },
     } : v)),

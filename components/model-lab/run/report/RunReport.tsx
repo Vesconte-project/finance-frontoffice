@@ -2,7 +2,7 @@ import Link from 'next/link'
 import StatePrompt from '@/components/ui/StatePrompt'
 import MissingValue from '@/components/ui/MissingValue'
 import { buttonClass } from '@/components/ui/Button'
-import BlockFrame from '../../frame/BlockFrame'
+import BlockFrame, { LockedBody } from '../../frame/BlockFrame'
 import FamilyMark from '../../frame/FamilyMark'
 import LabTabs from '../../frame/LabTabs'
 import PageFrame from '../../frame/PageFrame'
@@ -13,7 +13,7 @@ import { GenericTableView, runParts } from '../RunBlocks'
 import RunRail from '../../results/RunRail'
 import RunPanel, { TickerChips, type PanelRow } from '../../results/RunPanel'
 import { ChecksCard, CostsCard, HeadlineBarsView, ReturnChart, WorstFallCard } from '../../results/OverviewBlocks'
-import ChecksTab, { EvidenceIndex, EvidenceShell, type Dest } from '../../results/ChecksTab'
+import ChecksTab, { EvidenceIndex, EvidenceShell, LuckOnPlan, type Dest } from '../../results/ChecksTab'
 import { LeakageAuditView, TimingView } from '../../results/DataChecks'
 import Fold from '../../results/Fold'
 import HashTarget from '../../results/HashTarget'
@@ -30,7 +30,7 @@ import { labHref } from '@/lib/model-lab/ia'
 import { LOCKED_STRUCTURE, familyColor, type LockedStructure } from '@/lib/model-lab/frame'
 import { guardsHold } from '@/lib/model-lab/guards'
 import { basisLabel, keptVariantId, reasonText, reasonWord } from '@/lib/model-lab/results'
-import { EVIDENCE_PAGES, LOCKED_REASONS, blockTitle, jobEntry, jobMeasure, readReportTab, reportBlocks, reportHref, reportLayout, reportTabs, type EvidencePage, type ReportTab, type ResolvedBlock } from '@/lib/model-lab/run-report'
+import { EVIDENCE_PAGES, SINGLE_BLOCK_PAGES, LOCKED_REASONS, blockTitle, jobEntry, jobMeasure, readReportTab, reportBlocks, reportHref, reportLayout, reportTabs, type EvidencePage, type ReportTab, type ResolvedBlock } from '@/lib/model-lab/run-report'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { formatDayRange, formatMonth } from '@/lib/format-date'
 import { cn } from '@/lib/utils'
@@ -216,17 +216,18 @@ export default function RunReport(props: Props) {
    * locked with its shape); not served by this backend, "Being built" at its final size. Each
    * keeps its board height from 768 px in every state (board-elements.ts).
    */
-  const dataBlock = (b: ResolvedBlock | null, element: string, served: unknown, minHeight: string, placeholder: (b: ResolvedBlock) => React.ReactNode, body: () => React.ReactNode): React.ReactNode => {
+  const dataBlock = (b: ResolvedBlock | null, element: string, served: unknown, minHeight: string, placeholder: (b: ResolvedBlock) => React.ReactNode, body: () => React.ReactNode, level: 2 | 3 = 3): React.ReactNode => {
     if (!b) return null
-    if (b.state === 'ok' && served) return frame(b, body(), { element, className: minHeight })
+    if (b.state === 'ok' && served) return frame(b, body(), { element, className: minHeight, level })
     if (d && served === undefined && b.state !== 'locked') {
       return <div key={b.id} data-result-block={b.id} className="min-w-0">{placeholder(b)}</div>
     }
-    return frame(b, null, { element, className: minHeight })
+    return frame(b, null, { element, className: minHeight, level })
   }
+  // The audit is its evidence page's one block: its title is the page's h2 (§9 "Headings").
   const auditView = dataBlock(auditBlock, 'data.leakage-audit', d?.leakageAudit, 'grid md:min-h-[200px]', (b) => (
-    <BeingBuilt size="block" height={700} label={b.title} headingLevel="h3" element="data.leakage-audit">Each test breaks the data on purpose, and each row says what a good run shows.</BeingBuilt>
-  ), () => <LeakageAuditView audit={d!.leakageAudit!} accent={accent} />)
+    <BeingBuilt size="block" height={700} label={b.title} headingLevel="h2" element="data.leakage-audit">Each test breaks the data on purpose, and each row says what a good run shows.</BeingBuilt>
+  ), () => <LeakageAuditView audit={d!.leakageAudit!} accent={accent} lines />, 2)
   const timingView = dataBlock(timingBlock, 'data.timing', d?.timing, 'grid md:min-h-[360px]', (b) => (
     <BeingBuilt size="block" height={360} label={b.title} headingLevel="h3" element="data.timing">When each input was measured, used and traded.</BeingBuilt>
   ), () => <TimingView timing={d!.timing!} accent={accent} />)
@@ -290,14 +291,21 @@ export default function RunReport(props: Props) {
   const evidenceBody = (page: EvidencePage): React.ReactNode => {
     switch (page) {
       case 'leak':
-        return auditView ?? <BeingBuilt size="block" height={700} label="Placebo and leakage" headingLevel="h3" element="data.leakage-audit">Each test breaks the data on purpose, and each row says what a good run shows.</BeingBuilt>
+        return auditView ?? <BeingBuilt size="block" height={700} label="Placebo and leakage" headingLevel="h2" element="data.leakage-audit">Each test breaks the data on purpose, and each row says what a good run shows.</BeingBuilt>
       case 'timing':
         return timingView ?? <BeingBuilt size="block" height={360} label="When data was known" headingLevel="h3" element="data.timing">When each input was measured, used and traded.</BeingBuilt>
       case 'luck':
         return luckShown ? (
           <div className="space-y-6">{P.chance}{P.deflated}{P.ranges}{P.bootstrap}</div>
         ) : (
-          <BlockFrame title="Could it be luck?" state="locked" reason={chanceBlock?.reason ?? reasonText('internal_plan_required')} plan={chanceBlock?.capability?.plan ?? 'internal'} structure={LOCKED_STRUCTURE['honesty.chance_line']} level={3} />
+          <LuckOnPlan
+            structure={<LockedBody structure={LOCKED_STRUCTURE['honesty.chance_line']} reason={null} plan={chanceBlock?.capability?.plan ?? 'internal'} />}
+            reason={chanceBlock?.reason ?? reasonText('internal_plan_required')}
+            summary={d?.checkSummary}
+            families={families}
+            audit={auditInfo}
+            href={dest('leak')}
+          />
         )
       case 'calib':
         return block('prediction.calibration')?.state === 'locked' ? frame(block('prediction.calibration')!, null) : <div className="space-y-6">{P.calibration}{P.binTable}</div>
@@ -309,10 +317,13 @@ export default function RunReport(props: Props) {
         return <div className="space-y-6">{P.envelopeFacts}{P.settings}{P.provenance}{P.everyHash}</div>
     }
   }
+  // What drove it, on the index: the inputs the prediction block serves and the stocks the thesis evidence serves.
+  const ranges = d?.prediction === undefined ? undefined : d.prediction === null ? null : d.prediction.importanceRanges
+  const driversInfo = { inputs: ranges === undefined ? undefined : ranges === null ? null : ranges.length, stocks: own?.contributions?.length ?? null, reason: d ? d.unavailable['prediction.importanceRanges'] ?? d.unavailable.prediction ?? null : detailMissing }
   const checks = props.evidencePage === 'all' ? (
-    <EvidenceIndex href={dest} back={href('checks')} lines={[...holdUp, ...(luckShown ?? [])]} guards={guards} luckLocked={!luckShown} summary={d?.checkSummary} families={families} audit={auditInfo} />
+    <EvidenceIndex href={dest} back={href('checks')} lines={[...holdUp, ...(luckShown ?? [])]} guards={guards} luckLocked={!luckShown} summary={d?.checkSummary} families={families} audit={auditInfo} drivers={driversInfo} />
   ) : props.evidencePage ? (
-    <EvidenceShell page={props.evidencePage} all={evidenceHref('all')} href={dest} pages={EVIDENCE_PAGES}>
+    <EvidenceShell page={props.evidencePage} all={evidenceHref('all')} href={dest} pages={EVIDENCE_PAGES} titled={!SINGLE_BLOCK_PAGES.has(props.evidencePage) && !(props.evidencePage === 'luck' && !luckShown)}>
       {evidenceBody(props.evidencePage)}
     </EvidenceShell>
   ) : checkList

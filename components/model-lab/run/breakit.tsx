@@ -166,7 +166,12 @@ function scaleRuns(rows: readonly AuditTest[]): AuditTest[][] {
  * the score under the test as a ring. Counts and figures only; no state until B2.5. The score as
  * run carries the thesis's family colour (`accent`, ink when no family): colour on marks only.
  */
-export function AuditRows({ audit, accent = 'var(--text)' }: { audit: LeakageAudit; accent?: string }) {
+export function AuditRows({ audit, accent = 'var(--text)', group: wrap }: {
+  audit: LeakageAudit
+  accent?: string
+  /** Wraps each group of tests (the evidence page's phone lines, §10 P1); every row is still drawn inside. */
+  group?: (group: 'null' | 'inputs', rows: readonly AuditTest[], node: React.ReactNode) => React.ReactNode
+}) {
   const scales = auditScales(audit.tests)
   const chance = servedChance(audit.tests)
   const groups = (['null', 'inputs'] as const).map((g) => [g, audit.tests.filter((t) => auditGroup(t) === g)] as const).filter(([, rows]) => rows.length)
@@ -176,7 +181,8 @@ export function AuditRows({ audit, accent = 'var(--text)' }: { audit: LeakageAud
         <span className="font-mono tabular-nums text-content-primary">{audit.counts.tests} {audit.counts.tests === 1 ? 'test' : 'tests'} · {audit.counts.evaluated} ran{audit.counts.notAvailable ? ` · ${audit.counts.notAvailable} did not run` : ''}</span>
         <NotJudged />
       </p>
-      {groups.map(([group, rows]) => (
+      {groups.map(([group, rows]) => {
+        const node = (
         <div key={group} className="mt-4" data-audit-group={group}>
           <p className="text-caption text-content-secondary">{AUDIT_GROUP_WORDS[group]}</p>
           {scaleRuns(rows).map((run, r) => (
@@ -208,7 +214,9 @@ export function AuditRows({ audit, accent = 'var(--text)' }: { audit: LeakageAud
             </div>
           ))}
         </div>
-      ))}
+        )
+        return wrap ? <Fragment key={group}>{wrap(group, rows, node)}</Fragment> : node
+      })}
       <Legend
         items={[
           [<i key="o" aria-hidden="true" className="inline-block h-3 w-3 rounded-full border-2 border-[var(--text)]" />, 'Score under the test'],

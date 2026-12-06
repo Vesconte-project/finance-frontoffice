@@ -74,6 +74,11 @@ type PromptPanelProps = {
    */
   compact?: boolean
   /**
+   * Compact inline only: `down` draws the warning's left edge and label in the loss colour, for
+   * a warning that blocks an action (the Checks guard warning, C2 boards).
+   */
+  edge?: 'down'
+  /**
    * `overlay` only: the made-up picture of the locked block, drawn blurred and dimmed
    * behind the panel. It must be static and fake, built in the browser (as
    * `components/picks/RankingPreview.tsx` is), never the gated data: the panel hides
@@ -285,6 +290,7 @@ export default function PromptPanel({
   headingLevel,
   preview,
   compact = false,
+  edge,
 }: PromptPanelProps) {
   const Heading = headingLevel ?? HEADINGS[surface]
   const band = surface === 'inline'
@@ -294,7 +300,7 @@ export default function PromptPanel({
 
   if (band && compact) {
     return (
-      <div className={styles.prompt} data-status={status} data-surface={surface} data-compact="" data-prompt-panel="">
+      <div className={styles.prompt} data-status={status} data-surface={surface} data-compact="" data-edge={edge} data-prompt-panel="">
         <div className={styles.visual} data-prompt-visual="">
           <Constellation status={status} field={LINE} />
           <Badge status={status} />

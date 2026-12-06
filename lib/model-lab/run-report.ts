@@ -55,6 +55,14 @@ export const EVIDENCE_TITLE: Readonly<Record<EvidencePage, string>> = {
   luck: 'Could it be luck?', drivers: 'What drove it', tested: 'What was tested',
 }
 
+/** Pages that are one block, headed by that block's own title (no second page heading above it). */
+export const SINGLE_BLOCK_PAGES: ReadonlySet<EvidencePage> = new Set<EvidencePage>(['leak', 'timing'])
+
+/** The document title of an evidence page or the index: "Placebo and leakage · Run" (§9 "Focus on arrival"). */
+export function evidenceDocumentTitle(page: EvidencePage | 'all', run: string): string {
+  return `${page === 'all' ? 'All evidence' : EVIDENCE_TITLE[page]} · ${run}`
+}
+
 /** The evidence asked for in the address: the index (`all`), one page, or none (the check list). */
 export function readEvidence(asked: unknown): EvidencePage | 'all' | null {
   if (asked === 'all') return 'all'
