@@ -31,6 +31,8 @@ mandate, the decisions taken, what is merged, what is in progress, and what come
   or spend money.
 - **Flags.** "Se já está construído, não vale a pena deixar às flags desativadas... Ativa quando
   der". Once the frontoffice reader is live, turn the backend flag on.
+- **FV-42.** Finish the units already running before starting new ones. Record every
+  investigation and decision in a durable place as soon as it lands.
 - **FV-41.** Do not bring him choices between options nobody has researched. Investigate (Fable for
   statistics), decide, and build backend and frontoffice together. Nothing is left for later.
 
@@ -167,6 +169,9 @@ Status:
   `caught: true`, and `audit_version: 2`.
 
 ### F. Placebo family v3 (ENG-375): the leakage-audit verdict
+
+- **Deferred by the founder (FV-42).** Do not start it until units A to E are merged. A builder
+  for step 1 was started and then stopped; none of its work was kept.
 
 - **Decided.** `fable-thresholds/FABLE-THRESHOLDS.md` replaces Decision 2's thresholds. It is
   summarised on ENG-375. There are **four** checks:
