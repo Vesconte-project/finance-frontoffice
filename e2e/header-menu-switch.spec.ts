@@ -236,7 +236,13 @@ test.describe('switching menus', () => {
         }
         await page.evaluate(() => document.getAnimations().forEach((animation) => animation.play()))
         await settle(page)
+        await page.screenshot({ path: join(directory, `${viewport.name}-${colorScheme}-account-menu.png`) })
         await page.keyboard.press('Escape')
+        // Sign out's new home: the account page's title row.
+        await page.goto('/account')
+        await page.locator('[data-account-sign-out]').waitFor()
+        await hideDevOverlay(page)
+        await page.screenshot({ path: join(directory, `${viewport.name}-${colorScheme}-account-page.png`) })
       }
     }
   })
