@@ -1,5 +1,4 @@
 import Link from 'next/link'
-import DepthSwitch from '@/components/model-lab/DepthSwitch'
 import Problem from '@/components/model-lab/Problem'
 import LabPath from '@/components/model-lab/LabPath'
 import { ExpiredResults, ResultsNotShown } from '@/components/model-lab/ResultStates'
@@ -38,7 +37,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
   const variantId = one(query.variant)
   const back = { href: labHref.home(), label: 'All theses' }
   if (!isUuid(id)) return <Problem error={new ModelLabError('not-found')} back={back} />
-  const { source, depth, viewer, mode } = await labContext()
+  const { source, viewer, mode } = await labContext()
   const results = await load(() => source.getTestResults(id))
 
   if (!results.ok) {
@@ -107,7 +106,6 @@ export default async function RunPage({ params, searchParams }: { params: Promis
             <Link href={labHref.compare({ testId: r.id, variantId: v.id })} className="inline-flex min-h-6 items-center text-label-sm text-[var(--color-accent)] underline underline-offset-2" data-compare-entry="">
               Compare with…
             </Link>
-            <DepthSwitch depth={depth} lab={viewer.role === 'admin'} />
           </div>
         </header>
         <div className="xl:grid xl:grid-cols-[11rem_minmax(0,1fr)] xl:gap-8">
@@ -123,7 +121,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
               ))}
             </ol>
           </nav>
-          <RunBlocks results={r} variant={v} detail={detail} evidence={own} ledger={ledger} depth={depth} holdOut={holdOutShown(mode) ? { kept: keptId === v.id, canOpen: viewer.plan === 'internal' } : null} />
+          <RunBlocks results={r} variant={v} detail={detail} evidence={own} ledger={ledger} holdOut={holdOutShown(mode) ? { kept: keptId === v.id, canOpen: viewer.plan === 'internal' } : null} />
         </div>
         <PastDataNote />
       </div>
@@ -140,7 +138,6 @@ export default async function RunPage({ params, searchParams }: { params: Promis
       thesis={thesis.ok ? thesis.data : null}
       capabilities={capabilities.ok ? capabilities.data : null}
       viewer={viewer}
-      depth={depth}
       holdOut={holdOutShown(mode)}
       tab={readReportTab(one(query.tab), set)}
       title={title}

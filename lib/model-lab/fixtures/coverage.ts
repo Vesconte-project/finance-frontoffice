@@ -1,7 +1,7 @@
 import { ModelLabError } from '../contract'
 import type { CapabilityAvailability } from '../capabilities'
 import type { UniverseRule } from '../read-models'
-import { MEMBERS_TODAY_LIMIT, type UniverseResolution } from '../universes'
+import { MEMBERS_TODAY_LIMIT, parseUniverseResolution, type UniverseResolution } from '../universes'
 import { hash, hex, rng } from './random'
 
 /*
@@ -115,7 +115,38 @@ export type ResolveContext = Readonly<{
   asOf: string
   /** The kind's availability in the fixture capabilities (whole platform: Needs a decision). */
   availability: CapabilityAvailability | null
+  /**
+   * finance-backend #207 (REQ-043) `resolved.dataset` and `resolved.price_spans`: `served` (a cutoff and
+   * every span), `gaps` (no cutoff recorded and some days null, each with its closed reason), or
+   * `absent` (a platform before #207).
+   */
+  dataset?: 'served' | 'gaps' | 'absent'
 }>
+
+/** The fixture dataset's last day of prices: the day before the rule resolves (a cutoff can be earlier than live prices). */
+function cutoffOf(asOf: string): string {
+  return new Date(Date.parse(`${asOf}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10)
+}
+
+/** Each stock's first day in the fixture dataset, from its ticker: synthetic, never market data. */
+function firstDayOf(ticker: string): string {
+  const year = 1996 + (hash(`first:${ticker}`) % 24)
+  const month = 1 + (hash(`month:${ticker}`) % 12)
+  return `${year}-${String(month).padStart(2, '0')}-02`
+}
+
+/** The `dataset` and `price_spans` members as `platform_datasets.dataset_facts` writes them, raw (snake_case). */
+function datasetMembers(chosen: readonly string[], sha256: string, asOf: string, mode: 'served' | 'gaps' | 'absent'): Record<string, unknown> {
+  if (mode === 'absent') return {}
+  const cutoff = mode === 'gaps' ? null : cutoffOf(asOf)
+  const last = cutoffOf(asOf)
+  const spans = chosen.map((ticker, k) => {
+    if (mode === 'gaps' && k === 0) return { ticker, first_day: null, last_day: last, unavailable: { first_day: 'first_day_not_recorded' } }
+    if (mode === 'gaps' && k === 1) return { ticker, first_day: firstDayOf(ticker), last_day: null, unavailable: { last_day: 'no_price_shard' } }
+    return { ticker, first_day: firstDayOf(ticker), last_day: last, unavailable: {} }
+  })
+  return { dataset: { sha256, cutoff, unavailable: cutoff ? {} : { cutoff: 'cutoff_not_recorded' } }, price_spans: spans }
+}
 
 /**
  * A rule resolved over the fixture coverage, as BE-5 is planned to answer. Every rule kind is
@@ -126,21 +157,26 @@ export function resolveFixtureUniverse(rule: UniverseRule, tickers: readonly str
   const all = coverage()
   const known = new Map(all.map((s) => [s.ticker, s]))
   const availability = context.availability ?? AVAILABLE
-  const done = (chosen: readonly string[], dropped: { ticker: string; reason: string }[], membership: 'chosen' | 'current'): UniverseResolution => ({
-    outcome: 'resolved',
-    rule,
-    tickers: chosen,
-    count: chosen.length,
-    asOf: context.asOf,
-    datasetSha256: sha('fixture-dataset'),
-    universeSha256: sha(chosen.join(',')),
-    membership,
-    dropped,
-    // The exact run size needs the history; the quote gives it. The meter estimates from `limits`.
-    size: null,
-    availability,
-    limit: membership === 'current' ? MEMBERS_TODAY_LIMIT : null,
-  })
+  // Built raw, in the backend's shape, and read by the same reader as a live answer.
+  const done = (chosen: readonly string[], dropped: { ticker: string; reason: string }[], membership: 'chosen' | 'current'): UniverseResolution => {
+    const datasetSha = sha('fixture-dataset')
+    return parseUniverseResolution({
+      availability: { state: availability.served, reason: availability.reason },
+      resolved: {
+        tickers: chosen,
+        count: chosen.length,
+        as_of: context.asOf,
+        dataset_sha256: datasetSha,
+        universe_sha256: sha(chosen.join(',')),
+        membership,
+        ...datasetMembers(chosen, datasetSha, context.asOf, context.dataset ?? 'served'),
+      },
+      dropped,
+      // The exact run size needs the history; the quote gives it. The meter estimates from `limits`.
+      size: null,
+      limit: membership === 'current' ? MEMBERS_TODAY_LIMIT : null,
+    }, rule)
+  }
   if (rule.kind === 'one' || rule.kind === 'list' || rule.kind === 'watchlist') {
     const asked = rule.kind === 'watchlist' ? context.watchlist : tickers ?? []
     return done(asked.filter((t) => known.has(t)), asked.filter((t) => !known.has(t)).map((ticker) => ({ ticker, reason: 'not_in_dataset' })), 'chosen')

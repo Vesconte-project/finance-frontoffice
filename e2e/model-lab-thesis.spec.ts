@@ -22,11 +22,10 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
 })
 
-async function preview(page: Page, state: string, depth = 'advanced') {
+async function preview(page: Page, state: string) {
   await page.context().addCookies([
     // A cookie value cannot hold ';': a state with several axes is encoded, as the States switcher writes it.
     { name: 'model_lab_preview', value: state.includes(';') ? encodeURIComponent(state) : state, url: BASE },
-    { name: 'model_lab_depth', value: depth, url: BASE },
     ...(placeholder ? [{ name: '__clerk_db_jwt', value: 'dvb_placeholder', url: BASE }, { name: '__client_uat', value: '0', url: BASE }] : []),
   ])
 }
@@ -56,8 +55,9 @@ test('a thesis is one page: no tab row, a path, one primary action, its blocks i
   // Test again is the one primary action; New thesis is not an action here.
   await expect(page.getByRole('link', { name: 'New thesis' })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Test again' })).toBeVisible()
-  // The detail switch heads the block it changes.
-  await expect(page.getByRole('region', { name: 'Latest run' }).getByRole('radiogroup', { name: 'Detail' })).toBeVisible()
+  // No detail switch (FV-38): one reading for every reader, and How it was calculated is on the page for everyone.
+  await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'How it was calculated' })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Path' }).getByRole('link', { name: 'Model Lab' })).toHaveAttribute('href', '/lab')
   const headings = await page.getByRole('heading', { level: 2 }).allTextContents()
   const order = ['Latest run', 'Runs', 'Your notes'].map((h) => headings.findIndex((t) => t.startsWith(h)))
@@ -114,7 +114,7 @@ test('latest run: a set is never reduced to one variant; it opens on its run', a
   const block = page.getByRole('region', { name: 'Latest run' })
   await expect(block.locator('[data-evidence-set]')).toContainText('Set of 27 variants')
   await expect(block.getByRole('img', { name: /Growth of the thesis/ })).toHaveCount(0)
-  // A set reads no depth, so its block has no detail switch.
+  // No detail switch on a set either (FV-38).
   await expect(block.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
   await block.getByRole('link', { name: 'Open the set' }).click()
   await expect(page).toHaveURL(/\/lab\/runs\/[0-9a-f-]{36}$/)
@@ -216,7 +216,7 @@ test('a single run opens at the same kind of address, with its path back to the 
   await expect(page.locator('[data-variants-link]')).toHaveCount(0)
   await expect(page.getByRole('heading', { name: /^[A-Z][a-z]{2} \d{1,2} run$/, level: 1 })).toBeVisible()
   // The Overview leads with the headline and the return over time (ResultBlocks); the tabs follow the job's blocks.
-  await expect(page.getByRole('navigation', { name: 'Run report' }).getByRole('link')).toHaveText(['Overview', 'Worst fall', 'Trades and costs', 'Checks'])
+  await expect(page.getByRole('navigation', { name: 'Run report' }).getByRole('link')).toHaveText(['Overview', 'Worst fall', 'Trades and costs', 'Checks', 'Leakage and timing'])
   await expect(page.locator('[data-result-block="outcome.headline"]')).toBeVisible()
   // The Checks tab is the round-3 summary of the same served rows: the tally, then each check with its glyph.
   await page.getByRole('navigation', { name: 'Run report' }).getByRole('link', { name: 'Checks', exact: true }).click()
@@ -240,23 +240,41 @@ test('a single run opens at the same kind of address, with its path back to the 
   await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
 })
 
-test('an admin has one detail switch on a thesis; Full opens How it was calculated; the run report has one reading at every depth', async ({ page }) => {
-  await preview(page, 'role=admin', 'advanced')
+test('a thesis has no detail switch: everyone reads How it was calculated, and the run report is one reading (FV-38)', async ({ page }) => {
+  // An investor: the backend serves no lineage to them, so the block stands with its missing-value mark.
+  await preview(page, 'role=investor')
   await openThesis(page, /Quiet, low-volatility/)
-  // One switch per page: the latest run's. How it was calculated shows at Full only.
-  await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(1)
-  await expect(page.getByRole('region', { name: 'How it was calculated' })).toHaveCount(0)
-  const detail = page.getByRole('region', { name: 'Latest run' }).getByRole('radiogroup', { name: 'Detail' })
-  await expect(detail.getByRole('radio')).toHaveText(['Guided', 'Advanced', 'Full'])
-  await detail.getByRole('radio', { name: 'Full' }).click()
+  await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
+  await expect(page.getByRole('radio', { name: /^(Guided|Advanced|Full)$/ })).toHaveCount(0)
   const lineage = page.getByRole('region', { name: 'How it was calculated' })
   await expect(lineage).toBeVisible()
-  await expect(lineage.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
+  await expect(lineage.locator('[data-missing-value]')).toBeVisible()
+  await expect(lineage.getByText('Details show at Full.')).toHaveCount(0)
+  // The latest run shows every served figure Full showed, with no switch to reach them.
+  const latest = page.getByRole('region', { name: 'Latest run' })
+  for (const label of ['Sharpe', 'Before costs', 'Cost drag']) {
+    const term = latest.getByRole('term').filter({ hasText: new RegExp(`^${label}`) })
+    await expect(term).toHaveCount(1)
+    await expect(term).toBeVisible()
+    // Its served value beside it (a number, never an empty cell).
+    await expect(term.locator('xpath=following-sibling::dd[1]')).toHaveText(/\d/)
+  }
+
+  // An admin reads the served lineage with no switch: provenance and stages, the manifest behind one fold.
+  await preview(page, 'role=admin')
+  await page.reload()
+  await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
+  await expect(lineage).toBeVisible()
+  await expect(lineage.getByRole('heading', { name: 'Provenance' })).toBeVisible()
+  await expect(lineage.locator('[data-missing-value]')).toHaveCount(0)
+  const manifest = lineage.locator('[data-manifest]')
+  await expect(manifest).toBeHidden()
+  await lineage.getByRole('button', { name: 'Show the manifest' }).click()
+  await expect(manifest).toBeVisible()
   // No row of places for an admin either (FV-32): Review is on the Lab home.
   await expect(page.getByRole('navigation', { name: 'Model Lab' })).toHaveCount(0)
-  await page.getByRole('region', { name: 'Latest run' }).getByRole('link', { name: 'Open run' }).click()
-  // The run report has no depth modes (FV-32; HomeMap lists "Guided, Advanced and Full modes" as removed):
-  // no switch, and the reader at Full reads the same report, tabs and blocks as a reader at Guided.
+  await latest.getByRole('link', { name: 'Open run' }).click()
+  // The run report has no depth modes (FV-32, FV-38): no switch, and a stale depth cookie changes nothing.
   const report = page.locator('[data-run-report]')
   await expect(report).toBeVisible()
   await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
@@ -264,38 +282,35 @@ test('an admin has one detail switch on a thesis; Full opens How it was calculat
     tabs: await page.getByRole('navigation', { name: 'Run report' }).getByRole('link').allInnerTexts(),
     blocks: await page.locator('[data-result-block]').evaluateAll((els) => els.map((e) => e.getAttribute('data-result-block'))),
   })
-  const atFull = await reading()
-  expect(atFull.tabs.length).toBeGreaterThan(1)
-  expect(atFull.blocks.length).toBeGreaterThan(0)
-  await preview(page, 'role=admin', 'guided')
+  const before = await reading()
+  expect(before.tabs.length).toBeGreaterThan(1)
+  expect(before.blocks.length).toBeGreaterThan(0)
+  await page.context().addCookies([{ name: 'model_lab_depth', value: 'guided', url: BASE }])
   await page.reload()
   await expect(report).toBeVisible()
   await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
-  expect(await reading()).toEqual(atFull)
+  expect(await reading()).toEqual(before)
 })
 
-test('an admin at Full on a thesis with no lineage reads the missing-value mark, and the switch stays', async ({ page }) => {
-  await preview(page, encodeURIComponent('role=admin;thesis=new'), 'lab')
+test('an admin on a thesis with no lineage reads the missing-value mark, with no switch to hide it', async ({ page }) => {
+  await preview(page, encodeURIComponent('role=admin;thesis=new'))
   await openThesis(page, /Recent strong performers/)
   const lineage = page.getByRole('region', { name: 'How it was calculated' })
   await expect(lineage.locator('[data-missing-value]')).toBeVisible()
   await expect(lineage.getByRole('heading', { name: 'Provenance' })).toHaveCount(0)
-  const detail = lineage.getByRole('radiogroup', { name: 'Detail' })
-  await expect(detail.getByRole('radio', { name: 'Full' })).toBeChecked()
-  await detail.getByRole('radio', { name: 'Advanced' }).click()
-  await expect(lineage.getByText('Details show at Full.')).toBeVisible()
-  await expect(lineage.locator('[data-missing-value]')).toHaveCount(0)
+  await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
+  await expect(lineage.getByText('Details show at Full.')).toHaveCount(0)
 })
 
-test('at 320 px an admin\'s detail switch stays inside its block', async ({ page }) => {
+test('at 320 px an admin\'s thesis, with How it was calculated open, stays inside the screen', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 })
-  await preview(page, 'role=admin', 'advanced')
+  await preview(page, 'role=admin')
   await openThesis(page, /Quiet, low-volatility/)
-  for (const name of ['Latest run']) {
-    const region = page.getByRole('region', { name })
-    const group = (await region.getByRole('radiogroup', { name: 'Detail' }).boundingBox())!
-    const box = (await region.boundingBox())!
-    expect(group.x + group.width).toBeLessThanOrEqual(box.x + box.width)
+  const lineage = page.getByRole('region', { name: 'How it was calculated' })
+  await lineage.getByRole('button', { name: 'Show the manifest' }).click()
+  for (const name of ['Latest run', 'How it was calculated']) {
+    const box = (await page.getByRole('region', { name }).boundingBox())!
+    expect(box.x + box.width, name).toBeLessThanOrEqual(320)
   }
   expect(await overflow(page)).toBeLessThanOrEqual(0)
 })
@@ -357,19 +372,18 @@ test('a run that stops answering keeps its last progress and says when it was re
 /** The page's own content, from the top of the document to the end of the frame (the footer aside). */
 const contentBottom = (page: Page) => page.evaluate(() => Math.round(document.querySelector('main > div > div')!.getBoundingClientRect().bottom + window.scrollY))
 
-test('a thesis fits one screen plus one fold on a phone, at both detail levels (FV-35)', async ({ page }) => {
-  for (const depth of ['guided', 'advanced']) {
-    await preview(page, 'thesis=full', depth)
-    await page.setViewportSize({ width: 390, height: 844 })
-    await openThesis(page, /Cheap, profitable/)
-    await expect(page.getByRole('region', { name: 'Latest run' })).toBeVisible()
-    expect(await contentBottom(page)).toBeLessThan(1700)
-    expect(await overflow(page)).toBeLessThanOrEqual(0)
-  }
+test('a thesis fits one screen plus one fold on a phone, in its one reading with How it was calculated (FV-35, FV-38)', async ({ page }) => {
+  await preview(page, 'thesis=full')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openThesis(page, /Cheap, profitable/)
+  await expect(page.getByRole('region', { name: 'Latest run' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'How it was calculated' })).toBeVisible()
+  expect(await contentBottom(page)).toBeLessThan(1700)
+  expect(await overflow(page)).toBeLessThanOrEqual(0)
 })
 
 test('on a phone the drivers, data and versions open from one line each; at 1440 nothing is folded', async ({ page }) => {
-  await preview(page, 'thesis=full', 'guided')
+  await preview(page, 'thesis=full')
   await page.setViewportSize({ width: 390, height: 844 })
   await openThesis(page, /Cheap, profitable/)
   const block = page.getByRole('region', { name: 'Latest run' })

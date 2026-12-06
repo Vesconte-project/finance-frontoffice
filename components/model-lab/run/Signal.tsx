@@ -3,7 +3,6 @@ import { Term } from '../Glossary'
 import { Legend } from './charts'
 import MissingValue from '@/components/ui/MissingValue'
 import type { SignalHorizon, SignalStair, SignalTest } from '@/lib/model-lab/contract'
-import type { Depth } from '@/lib/model-lab/params'
 import { reasonText, reasonWord } from '@/lib/model-lab/results'
 import { horizonWords, icScale, methodFacts, signalKeys, signalTickers, signalWhy, stairScale, type SignalDataFact } from '@/lib/model-lab/signal-view'
 import { formatDayRange } from '@/lib/format-date'
@@ -137,12 +136,11 @@ export function Staircases({ block, stairs }: { block: SignalTest; stairs: reado
 
 /**
  * One row per horizon on a symmetric axis around zero: the mean of the stocks' own rank IC
- * as a filled dot, each stock as a ring (Advanced and Full), and the sample beside it,
+ * as a filled dot, each stock as a ring, and the sample beside it,
  * in rows and in separate windows.
  */
-export function IcByHorizon({ block, horizons, depth }: { block: SignalTest; horizons: readonly SignalHorizon[]; depth: Depth }) {
-  const stocks = depth !== 'guided'
-  const top = icScale(horizons, stocks)
+export function IcByHorizon({ block, horizons }: { block: SignalTest; horizons: readonly SignalHorizon[] }) {
+  const top = icScale(horizons, true)
   const x = (v: number) => `${((v + top) / (2 * top)) * 100}%`
   return (
     <figure data-ic-horizons="">
@@ -154,7 +152,7 @@ export function IcByHorizon({ block, horizons, depth }: { block: SignalTest; hor
         <ul className="col-span-3 grid grid-cols-subgrid gap-y-3">
           {horizons.map((hz) => {
             const reason = signalWhy(block, signalKeys.horizon(hz.horizonDays, 'rank_ic'))
-            const ringed = stocks ? hz.tickers.filter((t) => t.rankIc !== null) : []
+            const ringed = hz.tickers.filter((t) => t.rankIc !== null)
             return (
               <li key={hz.horizonDays} className="col-span-3 grid grid-cols-subgrid items-center gap-y-0.5" data-ic-horizon={hz.horizonDays}>
                 <span className="font-mono text-caption text-content-primary">{horizonWords(hz.horizonDays)}</span>
@@ -176,7 +174,7 @@ export function IcByHorizon({ block, horizons, depth }: { block: SignalTest; hor
                 </span>
                 <span className="col-span-3 text-xs text-content-muted sm:col-span-1 sm:col-start-2" data-ic-sample="">
                   {n(hz.observations)} rows · {n(hz.independentWindows)} separate {hz.independentWindows === 1 ? 'window' : 'windows'}
-                  {depth === 'lab' && hz.firstDate && hz.lastDate ? ` · ${formatDayRange(hz.firstDate, hz.lastDate)}` : ''}
+                  {hz.firstDate && hz.lastDate ? ` · ${formatDayRange(hz.firstDate, hz.lastDate)}` : ''}
                 </span>
               </li>
             )
@@ -193,7 +191,7 @@ export function IcByHorizon({ block, horizons, depth }: { block: SignalTest; hor
       <Legend
         items={[
           [<i key="d" aria-hidden="true" className="inline-block h-3 w-3 rounded-full bg-[var(--text)]" />, 'Mean of the stocks'],
-          ...(stocks ? ([[<i key="r" aria-hidden="true" className="inline-block h-2 w-2 rounded-full border border-[var(--text-muted)]" />, 'One stock']] as const) : []),
+          [<i key="r" aria-hidden="true" className="inline-block h-2 w-2 rounded-full border border-[var(--text-muted)]" />, 'One stock'],
           [<span key="z" aria-hidden="true" className="inline-block h-3 border-l border-dashed border-[var(--line-strong)]" />, 'No relationship'],
         ]}
       />
@@ -204,7 +202,7 @@ export function IcByHorizon({ block, horizons, depth }: { block: SignalTest; hor
 /* ---------- rank IC by stock ---------- */
 
 /** Every stock at every horizon: its own rank IC, or the mark with the engine's reason (no rows, too few windows…). */
-export function IcByStock({ block, horizons, depth }: { block: SignalTest; horizons: readonly SignalHorizon[]; depth: Depth }) {
+export function IcByStock({ block, horizons }: { block: SignalTest; horizons: readonly SignalHorizon[] }) {
   const tickers = signalTickers(horizons)
   return (
     <div className="overflow-x-auto" data-ic-stocks="">
@@ -224,7 +222,7 @@ export function IcByStock({ block, horizons, depth }: { block: SignalTest; horiz
                 return (
                   <td key={h.horizonDays} className="py-1.5 pr-3 text-right align-top font-mono tabular-nums text-content-primary">
                     {t?.rankIc != null ? ic(t.rankIc) : <Missing reason={t ? signalWhy(block, signalKeys.ticker(h.horizonDays, ticker)) : 'not_recorded'} subject={`${ticker}, ${horizonWords(h.horizonDays)}`} />}
-                    {depth === 'lab' && t ? (
+                    {t ? (
                       <span className="block text-xs text-content-muted">
                         {n(t.observations)} rows · {n(t.independentWindows)} win.
                       </span>

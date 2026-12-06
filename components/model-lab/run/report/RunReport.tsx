@@ -14,20 +14,20 @@ import RunRail from '../../results/RunRail'
 import RunPanel, { TickerChips, type PanelRow } from '../../results/RunPanel'
 import { ChecksCard, CostsCard, HeadlineBarsView, ReturnChart, WorstFallCard } from '../../results/OverviewBlocks'
 import { BaseRateLine, CheckList, GuardList, HoldOutBoard, StressView } from '../../results/ChecksBlocks'
+import { LeakageAuditView, TimingView } from '../../results/DataChecks'
 import Fold from '../../results/Fold'
 import HashTarget from '../../results/HashTarget'
 import { EveryVariant, KeptCard, PickLuck, SettingDots, SettingGridView } from '../../results/SetBlocks'
 import { GlyphKey, KeptRing } from '../../results/marks'
 import BeingBuilt, { BeingBuiltCell } from '@/components/ui/BeingBuilt'
 import type { RunIndexItem } from '@/lib/model-lab/run-index'
-import { costBar, headlineBars, holdUpLines, luckLines, settingGrid, settingText, stressBars, tally, worstFall } from '@/lib/model-lab/results-view'
+import { baseRateView, costBar, headlineBars, holdUpLines, luckLines, settingGrid, settingText, stressBars, tally, worstFall } from '@/lib/model-lab/results-view'
 import { optionText, UNIVERSE_OPTIONS } from '@/lib/model-lab/thesis-sentence'
 import type { Loaded } from '@/lib/model-lab/context'
 import type { Capabilities } from '@/lib/model-lab/capabilities'
 import type { TestResults, ThesisDetail, ThesisEvidence, Variant, VariantDetail, Viewer } from '@/lib/model-lab/contract'
-import type { Depth } from '@/lib/model-lab/params'
 import { labHref } from '@/lib/model-lab/ia'
-import { LOCKED_STRUCTURE, type LockedStructure } from '@/lib/model-lab/frame'
+import { LOCKED_STRUCTURE, familyColor, type LockedStructure } from '@/lib/model-lab/frame'
 import { GUARD_WORDS, guardCount, guardsHold } from '@/lib/model-lab/guards'
 import { basisLabel, keptVariantId, reasonText, reasonWord } from '@/lib/model-lab/results'
 import { PICKED_AFTER_RESULTS_LINE } from '@/lib/model-lab/checks'
@@ -58,7 +58,6 @@ type Props = Readonly<{
   thesis: ThesisDetail | null
   capabilities: Capabilities | null
   viewer: Viewer
-  depth: Depth
   holdOut: boolean
   /** The tab asked for in the address; one the job does not have opens the Overview. */
   tab: ReportTab
@@ -72,7 +71,7 @@ type Props = Readonly<{
 const GUARD_SHAPE: LockedStructure = { columns: Object.values(GUARD_WORDS).map((g) => g.question) }
 
 export default function RunReport(props: Props) {
-  const { results: r, variant: v, chosen, detail, evidence, thesis, capabilities, viewer, depth, title } = props
+  const { results: r, variant: v, chosen, detail, evidence, thesis, capabilities, viewer, title } = props
   const isSet = chosen !== 'single'
   const keptId = keptVariantId(r)
   const variantParam = chosen === 'asked' ? v.id : null
@@ -80,9 +79,8 @@ export default function RunReport(props: Props) {
   const internal = viewer.plan === 'internal'
   // Opening the hold-out is the internal plan's (finance-backend MINIMUM_PLAN `hold_out_open`).
   const common = { results: r, variant: v, detail, evidence, ledger: props.ledger, holdOut: props.holdOut ? { kept: keptId === v.id, canOpen: internal, foldRecord: true } : null, namedLimitHref: `${href('checks')}#guards`, checksHref: href('checks') }
-  // One reading for every reader: the board has no depth modes (FV-32). A block's tab draws its fuller parts.
-  const { parts: P, noPositions } = runParts({ ...common, depth })
-  const { parts: D } = runParts({ ...common, depth: depth === 'guided' ? 'advanced' : depth })
+  // One reading for every reader: no depth modes (FV-32, FV-38). Every part is drawn.
+  const { parts: P, noPositions } = runParts(common)
   const d = detail.ok && detail.data.status === 'completed' ? detail.data : null
   const detailMissing = detail.ok ? (d ? null : 'test_purged') : 'detail_unread'
   const groups = reportBlocks(capabilities, { results: r, variant: v, detail: d, detailMissing, holdOutOffered: props.holdOut, ledger: props.ledger, contributions: evidence?.contributions?.length ?? 0 }, viewer.plan)
@@ -106,8 +104,8 @@ export default function RunReport(props: Props) {
 
   /** A board block's full content on its own tab; a block the page has no drawing for reads as its served table. */
   const full = (b: ResolvedBlock): React.ReactNode => {
-    if (b.known && b.id === 'outcome.drawdowns') return D.falls
-    if (b.known && b.id === 'tradability.costs') return <div className="space-y-6">{D.costYears}{D.costGrid}</div>
+    if (b.known && b.id === 'outcome.drawdowns') return P.falls
+    if (b.known && b.id === 'tradability.costs') return <div className="space-y-6">{P.costYears}{P.costGrid}</div>
     if (b.id === 'outcome.equity') return noPositions ? null : <ReturnChart dates={dates} run={runSeries} benchmark={benchSeries} benchmarkName={benchName} family={family} />
     return b.served ? <GenericTableView block={b.served} /> : null
   }
@@ -218,6 +216,22 @@ export default function RunReport(props: Props) {
 
   const rigor = families?.policy.rigor ?? null
   const guardsBlock = groups.checks.find((b) => b.id === 'honesty.checks') ?? null
+  const auditBlock = groups.checks.find((b) => b.id === 'honesty.leakage_audit') ?? null
+  const timingBlock = groups.checks.find((b) => b.id === 'data.timing') ?? null
+  const accent = familyColor(family)
+  /**
+   * The data story beside the guards (FV-38): served, the block in full; served null, its frame
+   * with the reason (or locked with its shape); not served by this backend, "Being built" at its
+   * final size. Each keeps its board height from 768 px in every state (board-elements.ts).
+   */
+  const dataBlock = (b: ResolvedBlock | null, element: string, served: unknown, minHeight: string, placeholder: (b: ResolvedBlock) => React.ReactNode, body: () => React.ReactNode): React.ReactNode => {
+    if (!b) return null
+    if (b.state === 'ok' && served) return frame(b, body(), { element, className: minHeight })
+    if (d && served === undefined && b.state !== 'locked') {
+      return <div key={b.id} data-result-block={b.id} className="min-w-0">{placeholder(b)}</div>
+    }
+    return frame(b, null, { element, className: minHeight })
+  }
   const checks = (
     <div className="space-y-3 md:space-y-4" data-report-checks="">
       <HashTarget />
@@ -232,7 +246,7 @@ export default function RunReport(props: Props) {
         {familiesBlock ? frame(familiesBlock, families ? (
           <div>
             <CheckList lines={holdUp} label="Does it hold up?" />
-            <BaseRateLine benchmark={benchName} horizon={settingText(v.values, 'horizon')} />
+            <BaseRateLine benchmark={benchName} horizon={settingText(v.values, 'horizon')} view={baseRateView(d ?? null)} />
             <div className="mt-3 space-y-1">
               {families.claim.pickedAfterResults ? <p className="text-caption text-content-primary" data-picked-after-line="">{PICKED_AFTER_RESULTS_LINE}</p> : null}
               {P.judgedOn}
@@ -247,6 +261,23 @@ export default function RunReport(props: Props) {
       </div>
       {/* The guards gate a keep and the thesis page links each one here; the board leaves them out, so they stand last. */}
       {guardsBlock ? frame(guardsBlock, guards ? <div className="space-y-3"><GuardWarning guards={guards} checksHref={href('checks')} /><GuardList guards={guards} /></div> : null, { id: 'guards', structure: GUARD_SHAPE }) : null}
+    </div>
+  )
+
+  /*
+   * "Leakage and timing" (FV-38): what tried to break the result and when each input was known,
+   * each block at its full size, beside Checks as its own tab (the Checks page has no room for
+   * them within its FV-35 length).
+   */
+  const dataStory = (
+    <div className="space-y-3 md:space-y-4" data-report-data="">
+      <HashTarget />
+      {dataBlock(auditBlock, 'data.leakage-audit', d?.leakageAudit, 'grid md:min-h-[200px]', (b) => (
+        <BeingBuilt size="block" height={200} label={b.title} headingLevel="h3" element="data.leakage-audit">Each test breaks the data on purpose; a real result should fall apart under them.</BeingBuilt>
+      ), () => <LeakageAuditView audit={d!.leakageAudit!} accent={accent} />)}
+      {dataBlock(timingBlock, 'data.timing', d?.timing, 'grid md:min-h-[360px]', (b) => (
+        <BeingBuilt size="block" height={360} label={b.title} headingLevel="h3" element="data.timing">When each input was measured, used and traded.</BeingBuilt>
+      ), () => <TimingView timing={d!.timing!} accent={accent} />)}
     </div>
   )
 
@@ -350,7 +381,7 @@ export default function RunReport(props: Props) {
       {own?.staleDays ? (
         <StatePrompt id="lab.run.stale" params={{ count: `${own.staleDays} ${own.staleDays === 1 ? 'day' : 'days'}` }} actions={(copy) => <Link href={labHref.testAgain(r.id)} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</Link>} />
       ) : null}
-      {tab === 'checks' ? checks : blockTab ? blockPage(blockTab.blockId) : overview}
+      {tab === 'checks' ? checks : tab === 'data' ? dataStory : blockTab ? blockPage(blockTab.blockId) : overview}
     </div>
   )
 

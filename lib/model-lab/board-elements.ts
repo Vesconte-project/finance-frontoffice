@@ -69,7 +69,7 @@ export type BoardElement = Readonly<{
   at: Readonly<Record<BoardViewport, BoardSize | BoardAbsence>>
 }>
 
-export const BOARD_PAGES = ['home', 'run', 'checks', 'variants', 'compare', 'runs', 'models', 'panel-build', 'panel-today', 'ratings', 'catalogue', 'dossier', 'featuresets', 'composer-job', 'composer-stocks', 'composer-target', 'composer-features', 'composer-model', 'composer-rules', 'composer-review'] as const
+export const BOARD_PAGES = ['home', 'run', 'checks', 'data', 'variants', 'compare', 'runs', 'models', 'panel-build', 'panel-today', 'ratings', 'catalogue', 'dossier', 'featuresets', 'composer-job', 'composer-stocks', 'composer-target', 'composer-features', 'composer-model', 'composer-rules', 'composer-review'] as const
 export type BoardPage = (typeof BOARD_PAGES)[number]
 
 /** Feature Lab boards are drawn at 1440 only: the narrower widths keep each element, full width, at the size it takes there. */
@@ -109,7 +109,7 @@ const el = (id: string, name: string, board: string, desktop: BoardSize, tablet:
   id, name, board, at: { desktop, tablet, phone: NO_PHONE(board) },
 })
 
-const RESULT_ELEMENTS: Readonly<Record<'run' | 'checks' | 'variants' | 'compare', readonly BoardElement[]>> = {
+const RESULT_ELEMENTS: Readonly<Record<'run' | 'checks' | 'data' | 'variants' | 'compare', readonly BoardElement[]>> = {
   run: [
     el('run.headline', 'Ahead of benchmark', 'RunReport', { width: 784, height: 158 }),
     el('run.headline-bars', 'This run and SPY bars', 'RunReport', { width: 400, height: 48 }),
@@ -129,6 +129,14 @@ const RESULT_ELEMENTS: Readonly<Record<'run' | 'checks' | 'variants' | 'compare'
     el('checks.hold-out', 'Hold-out', 'RunReport-Checks', { width: 384, height: 275 }),
     el('checks.holdout-timeline', 'Tested and sealed', 'RunReport-Checks', { width: 342, height: 40 }),
     el('checks.test-holdout', 'Test with hold-out', 'RunReport-Checks', { width: 156, height: 40 }),
+  ],
+  // FV-38: what the platform serves stays on the report. The round-3 boards left out the leakage
+  // audit and the timing track; they return at full column width in the RunReport identity, on the
+  // "Leakage and timing" tab beside Checks (the Checks page has no room within its FV-35 length).
+  // No round-3 board draws this tab: the sizes are the Checks board's column and this page's own.
+  data: [
+    el('data.leakage-audit', 'Placebo and leakage', 'RunReport-Checks', { width: 784, height: 200 }),
+    el('data.timing', 'When data was known', 'RunReport-Checks', { width: 784, height: 360 }),
   ],
   variants: [
     el('variants.kept-card', 'Kept variant', 'RunSet', { width: 784 }),

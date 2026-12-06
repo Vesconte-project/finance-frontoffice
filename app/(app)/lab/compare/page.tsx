@@ -16,10 +16,10 @@ import { boardElement } from '@/lib/model-lab/board-elements'
 import { buttonClass } from '@/components/ui/Button'
 import { PastDataNote, Section, Tag } from '@/components/model-lab/ui'
 import { labContext, load } from '@/lib/model-lab/context'
-import { differenceReasonText, jobGuard, jobName, readRunsParam } from '@/lib/model-lab/compare'
+import { differenceView, jobGuard, jobName, pickableRuns, readRunsParam } from '@/lib/model-lab/compare'
+import MorePicks from '@/components/model-lab/results/MorePicks'
 import { jobEntry } from '@/lib/model-lab/run-report'
 import { reasonText } from '@/lib/model-lab/results'
-import { LOCKED_REASONS } from '@/lib/model-lab/run-report'
 import { settingText } from '@/lib/model-lab/results-view'
 import type { Job } from '@/lib/model-lab/jobs'
 import { type CompareRef, type TestResults, type TestSummary, type Variant } from '@/lib/model-lab/contract'
@@ -118,13 +118,16 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
     const own = await load(() => source.getThesis(ra.thesisId))
     const job = ra.job ?? (own.ok ? own.data.summary.job ?? null : null)
     if (!job) return <ComparePrompt id="lab.compare.no-job" href={labHref.run(a.testId)} />
-    // One read of the run index for this thesis and job: never one read per thesis or run.
+    // One read of the run index for this thesis and job, never one read per thesis or run; further pages on the reader's ask.
     const index = await load(() => source.listRuns({ job: job as Job, thesisId: ra.thesisId }))
+    const items = index.ok ? pickableRuns(index.data.items, { aId: a.testId, picking: 'b' }) : null
     return (
       <div className="space-y-5">
         {path}
         {head}
-        <PickTwo items={index.ok ? index.data.items.filter((i) => i.status === 'completed' && (i.testId !== a.testId || i.variants > 1)) : null} itemsMissing={MISSING_REASON.notLoaded} jobName={jobLabel(job)} aId={a.testId} bId={null} hrefA={(id) => labHref.compare({ testId: id })} hrefB={(id) => labHref.compare(a, { testId: id })} />
+        <PickTwo items={items} itemsMissing={MISSING_REASON.notLoaded} jobName={jobLabel(job)} aId={a.testId} bId={null} hrefA={(id) => labHref.compare({ testId: id })} hrefB={(id) => labHref.compare(a, { testId: id })}>
+          {index.ok && index.data.nextCursor ? <MorePicks job={job as Job} thesisId={ra.thesisId} cursor={index.data.nextCursor} a={a} b={null} listed={index.data.items.map((i) => i.testId)} /> : null}
+        </PickTwo>
       </div>
     )
   }
@@ -179,15 +182,18 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   const index = job ? await load(() => source.listRuns({ job: job as Job, thesisId: ra.thesisId })) : null
   const family = thesis ? FAMILY_OF_WHO[thesis.summary.sentence.who] ?? null : null
   const benchmark = va?.benchmarkSymbol ?? 'Benchmark'
-  const whyNot = c.unavailable.difference
-  // finance-backend serves the difference and the facts from Pro up (MINIMUM_PLAN `compare_difference`), but
-  // tells Free only that a fact was not recorded. On Free the honest words are the plan's, never "not recorded".
-  const planWithholds = !c.difference && viewer.plan === 'free'
-  const heroState = c.difference ? 'ok' : planWithholds || (whyNot && LOCKED_REASONS.has(whyNot)) ? 'locked' : 'not_evaluated'
-  const heroReason = heroState === 'ok' ? null : planWithholds ? reasonText('internal_plan_required') : heroState === 'locked' ? reasonText(whyNot) : differenceReasonText(whyNot)
+  // The difference's state and words are the served reason's (finance-backend `compare`): a plan
+  // reason locks it, any other reason says why it was not worked out (differenceView).
+  const diff = differenceView(c)
+  const planWithholds = diff.state === 'locked'
+  const heroState = diff.state
+  const heroReason = diff.reason
+  // The facts' durable rows are read from Pro up (MINIMUM_PLAN `compare_difference`): on Free the backend
+  // serves them as not recorded, so "Comparable?" is locked by the plan, in the served plan reason when there is one.
+  const factsWithheld = viewer.plan === 'free'
   const planLocked = (title: string, element?: string) => (
     <div className="min-w-0" {...(element ? boardElement(element) : {})} data-plan-withheld="">
-      <BlockFrame title={title} state="locked" reason={reasonText('internal_plan_required')} plan="pro" structure={{ chartHeight: 150 }} level={2} className="h-full" />
+      <BlockFrame title={title} state="locked" reason={diff.state === 'locked' ? diff.reason : reasonText('internal_plan_required')} plan="pro" structure={{ chartHeight: 150 }} level={2} className="h-full" />
     </div>
   )
   const here = labHref.compare(a, b)
@@ -222,7 +228,18 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
       <div className="grid gap-4 lg:grid-cols-2">
         <BAheadHero difference={c.difference} state={heroState} reason={heroReason} />
         <Fold summary="Gap each year" from="md">
-          {c.difference?.calendarYears.length ? <GapEachYear years={c.difference.calendarYears} /> : planWithholds ? planLocked('Gap each year', 'compare.gap-years') : <BeingBuilt size="block" height={250} label="Gap each year" headingLevel="h2" element="compare.gap-years">How far B was ahead of A in each calendar year.</BeingBuilt>}
+          {c.difference?.calendarYears.length ? (
+            <GapEachYear years={c.difference.calendarYears} />
+          ) : planWithholds ? (
+            planLocked('Gap each year', 'compare.gap-years')
+          ) : !c.difference ? (
+            // Not worked out for a served reason: the years say the same reason as the hero, at their size.
+            <div className="min-w-0 md:min-h-[259px]" {...boardElement('compare.gap-years')} data-gap-years-not-evaluated="">
+              <BlockFrame title="Gap each year" state="not_evaluated" reason={diff.reason} level={2} className="h-full" />
+            </div>
+          ) : (
+            <BeingBuilt size="block" height={250} label="Gap each year" headingLevel="h2" element="compare.gap-years">How far B was ahead of A in each calendar year.</BeingBuilt>
+          )}
         </Fold>
       </div>
       {/* Never re-based to fit: one axis only when every fact is the same. */}
@@ -233,7 +250,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   )
   const body = tab === 'measures' ? (
     <div className="space-y-4">
-      {planWithholds ? planLocked('Comparable?') : <Facts comparison={c} />}
+      {factsWithheld ? planLocked('Comparable?') : <Facts comparison={c} />}
       {withheld || planWithholds ? null : <Difference comparison={c} />}
     </div>
   ) : tab === 'checks' ? (
@@ -242,7 +259,9 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
     <BeingBuilt size="block" height={420} label="Features side by side" headingLevel="h2">The features each run learned from, and which differ.</BeingBuilt>
   ) : overview
   const picker = (
-    <PickTwo items={index?.ok ? index.data.items.filter((i) => i.status === 'completed') : null} itemsMissing={index ? MISSING_REASON.notLoaded : 'Not shown'} jobName={job ? jobLabel(job) : null} aId={a.testId} bId={b.testId} hrefA={(id) => labHref.compare({ testId: id }, b)} hrefB={(id) => labHref.compare(a, { testId: id })} />
+    <PickTwo items={index?.ok ? pickableRuns(index.data.items, { aId: a.testId, picking: 'both' }) : null} itemsMissing={index ? MISSING_REASON.notLoaded : 'Not shown'} jobName={job ? jobLabel(job) : null} aId={a.testId} bId={b.testId} hrefA={(id) => labHref.compare({ testId: id }, b)} hrefB={(id) => labHref.compare(a, { testId: id })}>
+      {job && index?.ok && index.data.nextCursor ? <MorePicks job={job as Job} thesisId={ra.thesisId} cursor={index.data.nextCursor} a={a} b={b} listed={index.data.items.map((i) => i.testId)} /> : null}
+    </PickTwo>
   )
   return (
     <div data-comparable={!withheld && c.comparable ? 'yes' : 'no'} data-job-state={guard.state}>

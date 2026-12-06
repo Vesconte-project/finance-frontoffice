@@ -74,8 +74,52 @@ export type HeadlineBars = Readonly<{ run: number | null; benchmark: number | nu
  * index row of this run (both served, both percent). Null where neither is served.
  */
 export function headlineBars(v: Variant, detail: VariantDetail | null, indexBenchmark: number | null | undefined): HeadlineBars {
-  const base = baseScenario(detail?.stress)
-  return { run: v.netReturn, benchmark: base?.benchmarkReturn ?? indexBenchmark ?? null }
+  return { run: v.netReturn, benchmark: servedBenchmarkReturn(detail, indexBenchmark) }
+}
+
+/**
+ * The benchmark's total return in PERCENT, as served, in this order: the as-run stress row's
+ * benchmark return; the declared line of `benchmarks.series` (R5 D2, `total_return`); the run
+ * index row's `numbers.benchmark_return` (a single run's own row); the served benchmark equity's
+ * last point (`series.benchmark_equity`, the curve the backend's `total_return` is read from). Null when none is served: never estimated.
+ */
+export function servedBenchmarkReturn(detail: VariantDetail | null, indexBenchmark: number | null | undefined): number | null {
+  const base = baseScenario(detail?.stress)?.benchmarkReturn
+  if (base != null) return base
+  const declared = detail?.benchmarks?.series.find((line) => line.declared)?.totalReturn
+  if (declared != null && Number.isFinite(declared)) return declared
+  if (indexBenchmark != null) return indexBenchmark
+  // The served benchmark equity starts at 1; finance-backend's own `total_return` is (last − 1) × 100.
+  const series = detail?.series?.benchmarkEquity
+  const last = series?.length ? series[series.length - 1] : null
+  return last != null && Number.isFinite(last) && last > 0 ? (last - 1) * 100 : null
+}
+
+/** A served share (0 to 1) in PERCENT, unsigned, one decimal: 0.532 → "53.2%". */
+export const shareText = (value: number): string => `${(value * 100).toFixed(1)}%`
+
+/**
+ * The base-rate line under "Does it hold up?": how often the target was hit over all test days
+ * (`prediction.reliability.base_rate`), and on each step's test days (`folds[].base_rate_out_of_sample`).
+ * `being-built` only where the prediction block is not served at all (a backend before #153);
+ * served but null, it says the served reason.
+ */
+export type BaseRateFold = Readonly<{ step: number; value: number | null; missing: Why | null }>
+export type BaseRateView =
+  | Readonly<{ kind: 'being-built' }>
+  | Readonly<{ kind: 'missing'; why: Why }>
+  | Readonly<{ kind: 'value'; all: number; folds: readonly BaseRateFold[] }>
+export function baseRateView(detail: VariantDetail | null): BaseRateView {
+  if (!detail || detail.prediction === undefined) return { kind: 'being-built' }
+  const reliability = detail.prediction?.reliability
+  if (!reliability) return { kind: 'missing', why: why(detail.unavailable['prediction.reliability'] ?? detail.unavailable.prediction, reasonWord(undefined)) }
+  const foldReason = detail.unavailable['prediction.folds']
+  const folds = (detail.prediction?.folds ?? []).map((f, i) => ({
+    step: i + 1,
+    value: f.baseRateOutOfSample,
+    missing: f.baseRateOutOfSample === null ? why(foldReason, reasonWord(undefined)) : null,
+  }))
+  return { kind: 'value', all: reliability.baseRate, folds }
 }
 
 /** The run's worst fall in PERCENT: the as-run stress row's max drawdown, else its deepest fall episode. */

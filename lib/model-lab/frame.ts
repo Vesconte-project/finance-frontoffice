@@ -113,6 +113,9 @@ export const LOCKED_STRUCTURE: Readonly<Record<string, LockedStructure>> = {
   'honesty.chance_line': { rows: ['Sharpe above chance', 'Deflated Sharpe', 'Fluke chance', 'Other seeds', 'Placebo'] },
   'honesty.intervals': { chartHeight: 160 },
   'honesty.check_families': { slotHeight: 288 },
+  // The leakage audit's tests (finance-backend AUDIT_TESTS) and the timing contract's facts: fixed words, never values.
+  'honesty.leakage_audit': { rows: ['Scores shuffled across days', 'Outcomes shuffled', 'Outcome moved', 'Inputs late', 'A future input planted'] },
+  'data.timing': { columns: ['Inputs lag', 'Trades at', 'Signal to return', 'Outcome horizon', 'Decision time', 'Time zone', 'Only inputs known in time', 'Refuses a row without a time'] },
   // Models unit, RatingsVsModels "More than luck?" (luck is internal-only on main, `MINIMUM_PLAN['luck']`).
   'ratings.luck': { rows: ['Where they disagreed, the model was right', 'Where they disagreed, the rating was right', 'Within or beyond chance'] },
 }

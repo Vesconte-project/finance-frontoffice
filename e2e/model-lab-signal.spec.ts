@@ -38,10 +38,9 @@ async function expectDataFacts(page: Page) {
 }
 
 /** Opens a run; `ready` is what the page draws once it is in: the signal view's Why block, or the run report. */
-async function open(page: Page, depth: string, path = SIGNAL, state = 'role=investor', ready = '[data-run-block="why"]') {
+async function open(page: Page, path = SIGNAL, state = 'role=investor', ready = '[data-run-block="why"]') {
   await page.context().addCookies([
     { name: 'model_lab_preview', value: encodeURIComponent(state), url: BASE },
-    { name: 'model_lab_depth', value: depth, url: BASE },
     ...(placeholder ? [{ name: '__clerk_db_jwt', value: 'dvb_placeholder', url: BASE }, { name: '__client_uat', value: '0', url: BASE }] : []),
   ])
   await page.goto(path)
@@ -64,13 +63,13 @@ const painted = (root: Locator) =>
     return [...el.querySelectorAll('*')].filter((node) => { const s = getComputedStyle(node); return inks.includes(s.backgroundColor) || inks.includes(s.color) }).length
   })
 
-test('guided: a staircase per horizon, rank IC by horizon, and the layers it did not exercise in plain words', async ({ page }) => {
+test('one reading: a staircase per horizon, rank IC by horizon, and the layers it did not exercise in plain words', async ({ page }) => {
   const errors: string[] = []
   page.on('console', (m) => {
     if (m.type() !== 'error' || (placeholder && m.location().url.startsWith('https://placeholder.clerk.accounts.dev/'))) return
     errors.push(`${m.text()} ${m.location().url}`)
   })
-  await open(page, 'guided')
+  await open(page)
   await expect(page.locator('[data-run-kind]')).toContainText('Signal test · no model, no positions')
   // Still eight blocks, in their places.
   await expect(page.locator('[data-run-block]')).toHaveCount(8)
@@ -99,8 +98,9 @@ test('guided: a staircase per horizon, rank IC by horizon, and the layers it did
   await expect(why.locator('[data-staircase="60"] [data-step-order] [data-missing-value]')).toHaveAttribute('data-reason', 'Not calculated')
   await expect(why.locator('[data-ic-horizon]')).toHaveCount(3)
   await expect(why.locator('[data-ic-horizon="5"]')).toContainText('+0.174')
-  await expect(why.locator('[data-ic-horizon="5"] [data-ic-sample]')).toHaveText('996 rows · 66 separate windows')
-  await expect(why.locator('[data-ticker-ic], [data-ic-stocks]')).toHaveCount(0)
+  await expect(why.locator('[data-ic-horizon="5"] [data-ic-sample]')).toHaveText('996 rows · 66 separate windows · Mar 30, 2020 – Jul 6, 2021')
+  // Each stock's rings and its table are drawn for every reader (FV-38: no depth modes).
+  await expect(why.locator('[data-ic-stocks]')).toHaveCount(1)
   // No range is drawn from nothing: one mark names the ranges not built.
   await expect(why.locator('[data-bar-range], [data-ic-range]')).toHaveCount(0)
   await expect(why.locator('[data-signal-ranges] [data-missing-value]')).toHaveAttribute('data-reason', 'Not built yet')
@@ -114,15 +114,16 @@ test('guided: a staircase per horizon, rank IC by horizon, and the layers it did
   await expect(period).toContainText('Only separate windows were counted, not days.')
   const data = page.locator('[data-run-block="data"]')
   await expect(data.locator('[data-data-facts]')).toHaveCount(0)
-  // Block 7 shows the lag, the past-only percentile and the separate windows (decision 6), from Guided up.
+  // Block 7 shows the lag, the past-only percentile and the separate windows (decision 6), with their notes and samples.
   await expectDataFacts(page)
-  await expect(data.locator('[data-signal-data-note], [data-signal-data-rows]')).toHaveCount(0)
+  await expect(data.locator('[data-signal-data-note]')).toHaveCount(2)
+  await expect(data.locator('[data-signal-data-rows]')).toHaveCount(1)
   await expect(data.locator('[data-named-limit="survivorship"]')).toHaveCount(1)
   expect(errors).toEqual([])
 })
 
-test('advanced: each stock as a ring on the rank IC track, and a table where every null keeps its reason', async ({ page }) => {
-  await open(page, 'advanced')
+test('every reader: each stock as a ring on the rank IC track, and a table where every null keeps its reason', async ({ page }) => {
+  await open(page)
   const why = page.locator('[data-run-block="why"]')
   await expect(why.locator('[data-ic-horizon="5"] [data-ticker-ic]')).toHaveCount(3)
   await expect(why.locator('[data-ic-horizon="60"] [data-ticker-ic]')).toHaveCount(2)
@@ -136,17 +137,19 @@ test('advanced: each stock as a ring on the rank IC track, and a table where eve
   await expect(thin).toHaveAttribute('data-reason', 'Not calculated')
   await expect(table.locator('[data-ticker="PFE"] [data-missing-detail]')).toHaveText('Too few rows or separate windows.')
   await expect(table.locator('[data-ticker="T"] [data-missing-detail]').first()).toHaveText('No rows fell here.')
-  await expect(why.locator('[data-step-tables], [data-signal-method]')).toHaveCount(0)
+  // The step tables and how it was measured, which only Full showed, are on the page for an investor too (FV-38).
+  await expect(why.locator('[data-step-tables] table')).toHaveCount(3)
+  await expect(why.locator('[data-signal-method]')).toContainText('Each stock’s own past values up to that day')
   await expect(page.locator('[data-run-block="claim"] [data-price-basis]')).toHaveText(BASIS)
   await expectDataFacts(page)
   const data = page.locator('[data-run-block="data"]')
   await expect(data.locator('[data-signal-data-fact="percentile"] [data-signal-data-note]')).toHaveText('each stock’s own, up to that day, in 10 steps')
   await expect(data.locator('[data-signal-data-fact="windows"] [data-signal-data-note]')).toHaveText('Distinct days ÷ horizon')
-  await expect(data.locator('[data-signal-data-rows]')).toHaveCount(0)
+  await expect(data.locator('[data-signal-data-rows] > span')).toHaveText(['5 days: 66 windows from 996 rows', '20 days: 15 windows from 951 rows', '60 days: 4 windows from 308 rows'])
 })
 
-test('full (admin): every step with its rows, how it was measured, and no engine that did not run', async ({ page }) => {
-  await open(page, 'lab', SIGNAL, 'role=admin')
+test('an admin reads the same: every step with its rows, how it was measured, and no engine that did not run', async ({ page }) => {
+  await open(page, SIGNAL, 'role=admin')
   const why = page.locator('[data-run-block="why"]')
   await expect(why.locator('[data-step-tables] table')).toHaveCount(3)
   await expect(why.locator('[data-step-tables] [data-step="10"]').last()).toContainText('Not calculated')
@@ -178,7 +181,7 @@ test('a strategy run opens the run report: no signal parts and no "does not appl
     await expect(page.locator('[data-run-report]')).toBeVisible()
     await expect(page.locator('[data-does-not-apply], [data-staircases], [data-ic-horizons], [data-signal-data-facts]')).toHaveCount(0)
   }
-  await open(page, 'advanced', SIGNAL, 'role=investor;detail=audit')
+  await open(page, SIGNAL, 'role=investor;detail=audit')
   await report('')
   await expect(page.locator('[data-run-block]')).toHaveCount(0)
   await expect(page.locator('[data-result-block="outcome.headline"] [data-job-measure]')).toHaveCount(1)
@@ -189,7 +192,7 @@ test('a strategy run opens the run report: no signal parts and no "does not appl
 test('at 390 and 320 px the signal blocks stay inside the page, and a step’s mark opens its reason by keyboard', async ({ page }) => {
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 })
-    await open(page, 'lab', SIGNAL, 'role=admin')
+    await open(page, SIGNAL, 'role=admin')
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
     for (const block of ['claim', 'why', 'data']) {
       const box = (await page.locator(`[data-run-block="${block}"]`).boundingBox())!
@@ -217,20 +220,20 @@ test('at 390 and 320 px the signal blocks stay inside the page, and a step’s m
   await expect(page.locator('[data-staircase="60"] [data-missing-tip]')).toContainText('No rows fell here.')
 })
 
-test('at 320, 360 and 390 px every rank IC row and the axis share one plot width, at every depth', async ({ page }) => {
+test('at 320, 360 and 390 px every rank IC row and the axis share one plot width, for every role', async ({ page }) => {
   test.setTimeout(180_000)
-  for (const [depth, role] of [['guided', 'investor'], ['advanced', 'investor'], ['lab', 'admin']] as const) {
+  for (const role of ['investor', 'admin'] as const) {
     for (const width of [320, 360, 390]) {
       await page.setViewportSize({ width, height: 844 })
-      await open(page, depth, SIGNAL, `role=${role}`)
+      await open(page, SIGNAL, `role=${role}`)
       const figure = page.locator('[data-run-block="why"] [data-ic-horizons]')
       const tracks = await figure.locator('[data-ic-horizon] > [role="img"], [data-ic-axis]').evaluateAll((els) =>
         els.map((el) => { const r = el.getBoundingClientRect(); return [r.left, r.right] }),
       )
-      expect(tracks.length, `${depth} ${width} px`).toBe(4)
+      expect(tracks.length, `${role} ${width} px`).toBe(4)
       for (const [left, right] of tracks) {
-        expect(Math.abs(left - tracks[0][0]), `${depth} ${width} px: left edge`).toBeLessThan(0.5)
-        expect(Math.abs(right - tracks[0][1]), `${depth} ${width} px: right edge`).toBeLessThan(0.5)
+        expect(Math.abs(left - tracks[0][0]), `${role} ${width} px: left edge`).toBeLessThan(0.5)
+        expect(Math.abs(right - tracks[0][1]), `${role} ${width} px: right edge`).toBeLessThan(0.5)
       }
       // The zero of the axis sits under every row's dashed zero line.
       const zeros = await figure.evaluate((el) => {
@@ -238,9 +241,9 @@ test('at 320, 360 and 390 px every rank IC row and the axis share one plot width
         const plot = el.querySelector('[data-ic-horizon] > [role="img"]')!.getBoundingClientRect()
         return [axis.left + axis.width / 2, plot.left + plot.width / 2]
       })
-      expect(Math.abs(zeros[0] - zeros[1]), `${depth} ${width} px: zero`).toBeLessThan(1)
+      expect(Math.abs(zeros[0] - zeros[1]), `${role} ${width} px: zero`).toBeLessThan(1)
       const box = (await figure.boundingBox())!
-      expect(box.x + box.width, `${depth} ${width} px`).toBeLessThanOrEqual(width)
+      expect(box.x + box.width, `${role} ${width} px`).toBeLessThanOrEqual(width)
     }
   }
 })
@@ -250,23 +253,24 @@ test('captures for the contact sheet (PLAYWRIGHT_CAPTURE=1)', async ({ browser }
   test.setTimeout(300_000)
   mkdirSync(out, { recursive: true })
   const words: Record<string, number> = {}
-  const shots: readonly (readonly [string, string, 'light' | 'dark', number])[] = [
-    ['guided', 'investor', 'dark', 390],
-    ['guided', 'investor', 'light', 320],
-    ['guided', 'investor', 'dark', 320],
-    ['advanced', 'investor', 'light', 360],
-    ['lab', 'admin', 'light', 390],
-    ['advanced', 'investor', 'light', 1440],
-    ['lab', 'admin', 'light', 1440],
+  // One reading for every reader (FV-38): the shots differ by role, scheme and width only.
+  const shots: readonly (readonly ['investor' | 'admin', 'light' | 'dark', number])[] = [
+    ['investor', 'dark', 390],
+    ['investor', 'light', 320],
+    ['investor', 'dark', 320],
+    ['investor', 'light', 360],
+    ['admin', 'light', 390],
+    ['investor', 'light', 1440],
+    ['admin', 'light', 1440],
   ]
-  for (const [depth, role, scheme, width] of shots) {
+  for (const [role, scheme, width] of shots) {
     const context = await browser.newContext({ viewport: { width, height: width > 800 ? 900 : 844 }, deviceScaleFactor: 2, colorScheme: scheme, reducedMotion: 'reduce' })
     const p = await context.newPage()
     await p.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
-    await open(p, depth, SIGNAL, `role=${role}`)
+    await open(p, SIGNAL, `role=${role}`)
     await p.waitForLoadState('networkidle').catch(() => undefined)
     await p.addStyleTag({ content: HIDE_FIXED })
-    const label = depth === 'lab' ? 'full' : depth
+    const label = role
     for (const block of ['claim', 'outcome', 'why', 'trade', 'data']) {
       const name = `signal-${block}-${label}-${scheme}-${width}`
       await p.locator(`[data-run-block="${block}"]`).screenshot({ path: join(out, `${name}.png`), animations: 'disabled' })
@@ -277,30 +281,40 @@ test('captures for the contact sheet (PLAYWRIGHT_CAPTURE=1)', async ({ browser }
     await p.screenshot({ path: join(out, `signal-page-${label}-${scheme}-${width}.png`), fullPage: true, animations: 'disabled' })
     await context.close()
   }
-  // The #178 follow-ups on a strategy run, which opens the run report (FO-4). The round-3 boards draw
-  // no "Placebo and leakage" block and no data-timing block (RunReport-Checks, RunReport, ResultBlocks):
-  // the placebo is a row of "Could it be luck?" (drawn as the internal plan sees it), and when inputs
-  // were known and trades were placed are rows of the guard list. Those are captured.
+  // The #178 follow-ups on a strategy run, which opens the run report (FO-4): on its Leakage and
+  // timing tab, the audit axis ends and the timing track, with a missing moment beside it (FV-38:
+  // what the platform serves stays on the report); on Checks, "Could it be luck?" with its Placebo
+  // row and the guard list.
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: 'light', reducedMotion: 'reduce' })
   const p = await context.newPage()
-  await open(p, 'advanced', `${STRATEGY}?tab=checks`, 'role=investor;plan=internal;detail=audit', '[data-run-report="checks"]')
+  await open(p, `${STRATEGY}?tab=data`, 'role=investor;plan=internal;detail=audit', '[data-run-report="data"]')
   await p.addStyleTag({ content: HIDE_FIXED })
-  await expect(p.locator('[data-leakage-audit], [data-timing-lines]')).toHaveCount(0)
+  await p.locator('[data-leakage-audit]').screenshot({ path: join(out, 'nits-audit-axis-light-1440.png'), animations: 'disabled' })
+  await p.locator('[data-timing-lines]').screenshot({ path: join(out, 'nits-timing-track-light-1440.png'), animations: 'disabled' })
+  await open(p, `${STRATEGY}?tab=checks`, 'role=investor;plan=internal;detail=audit', '[data-run-report="checks"]')
+  await p.addStyleTag({ content: HIDE_FIXED })
   const luck = p.locator('[data-board-element="checks.luck"]')
   await expect(luck.locator('[data-check-line]', { hasText: 'Placebo' })).toHaveCount(1)
-  await luck.screenshot({ path: join(out, 'nits-luck-placebo-advanced-light-1440.png'), animations: 'disabled' })
+  await luck.screenshot({ path: join(out, 'nits-luck-placebo-light-1440.png'), animations: 'disabled' })
   const guards = p.locator('#guards')
   await expect(guards.locator('[data-check-row="traded_after_signal"]')).toHaveCount(1)
-  await guards.screenshot({ path: join(out, 'nits-guards-audit-advanced-light-1440.png'), animations: 'disabled' })
-  // A bundle with no recorded lag: each guard row still says its state in words.
-  await open(p, 'advanced', `${STRATEGY}?tab=checks`, 'role=investor;plan=internal;detail=no-lag', '[data-run-report="checks"]')
+  await guards.screenshot({ path: join(out, 'nits-guards-audit-light-1440.png'), animations: 'disabled' })
+  // A bundle with no recorded lag: used and traded stay off the axis, each with its mark and reason,
+  // and each guard row still says its state in words.
+  await open(p, `${STRATEGY}?tab=data`, 'role=investor;plan=internal;detail=no-lag', '[data-run-report="data"]')
+  await p.addStyleTag({ content: HIDE_FIXED })
+  const track = p.locator('[data-timing-lines]')
+  await expect(track.locator('[data-missing-stop="used"] [data-missing-value]').first()).toBeVisible()
+  await expect(track.locator('[data-stop="used"], [data-stop="traded"]')).toHaveCount(0)
+  await track.screenshot({ path: join(out, 'nits-timing-no-lag-light-1440.png'), animations: 'disabled' })
+  await open(p, `${STRATEGY}?tab=checks`, 'role=investor;plan=internal;detail=no-lag', '[data-run-report="checks"]')
   await p.addStyleTag({ content: HIDE_FIXED })
   await expect(guards.locator('[data-check-row]')).toHaveCount(6)
   for (const row of await guards.locator('[data-check-row]').all()) {
     await expect(row).toHaveAttribute('data-check-state', /^(holds|does_not_hold|not_evaluated|not_applicable)$/)
     await expect(row.locator(':scope > span').last()).toHaveText(/^(Holds|Does not hold|Not evaluated|Does not apply)$/)
   }
-  await guards.screenshot({ path: join(out, 'nits-guards-no-lag-advanced-light-1440.png'), animations: 'disabled' })
+  await guards.screenshot({ path: join(out, 'nits-guards-no-lag-light-1440.png'), animations: 'disabled' })
   await context.close()
   writeFileSync(join(out, 'words.json'), JSON.stringify(words, null, 2))
 })

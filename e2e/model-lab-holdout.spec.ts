@@ -27,16 +27,15 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
 })
 
-async function cookies(page: Page, state: string, depth = 'guided') {
+async function cookies(page: Page, state: string) {
   await page.context().addCookies([
     { name: 'model_lab_preview', value: encodeURIComponent(state), url: BASE },
-    { name: 'model_lab_depth', value: depth, url: BASE },
     ...(placeholder ? [{ name: '__clerk_db_jwt', value: 'dvb_placeholder', url: BASE }, { name: '__client_uat', value: '0', url: BASE }] : []),
   ])
 }
 
-async function open(page: Page, path: string, state: string, depth = 'guided') {
-  await cookies(page, state, depth)
+async function open(page: Page, path: string, state: string) {
+  await cookies(page, state)
   // The hold-out sits on the run report's Checks tab (FO-4).
   await page.goto(`${path}${path.includes('?') ? '&' : '?'}tab=checks`)
   await streamed(page)
@@ -150,11 +149,12 @@ test('it opens once: the mark and the log change, claims are judged twice, a lat
   await expect(part(later).locator('[data-holdout-judged]')).toHaveCount(0)
   await later.close()
 
-  // The same figures at every depth.
-  const guided = await h.locator('[data-holdout-claim]').allInnerTexts()
-  await open(page, WINNERS, 'role=admin;plan=internal;holdout=kept', 'lab')
+  // The same figures for every reader (FV-38: one reading): an admin reads the investor's claim.
+  const investor = await h.locator('[data-holdout-claim]').allInnerTexts()
+  expect(investor.length).toBeGreaterThan(0)
+  await open(page, WINNERS, 'role=admin;plan=internal;holdout=kept')
   await openRecord(page)
-  expect(await part(page).locator('[data-holdout-claim]').allInnerTexts()).toEqual(guided)
+  expect(await part(page).locator('[data-holdout-claim]').allInnerTexts()).toEqual(investor)
 })
 
 test('contact sheet: the hold-out, sealed and opened, light and dark', async ({ page }) => {

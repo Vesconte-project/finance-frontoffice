@@ -108,7 +108,12 @@ export type FixtureState = Readonly<{
   /* composer unit (lab.composer.*): a long list of chosen stocks, a failing quote, or a Run the platform refuses. */
   /** `duplicates`: the quote refuses exact copies (finance-backend #166, R5 D5). `again-refused`: "Test again" answers 409 `draft_not_resubmittable` (BE-41). `again-hyper`: the run Test again reads carries its own model settings (`hyper`). */
   composer: 'ok' | 'long-list' | 'quote-fail' | 'refuse-quota' | 'refuse-forbidden' | 'refuse-unavailable' | 'duplicates' | 'again-refused' | 'again-hyper'
-  /** B4.8: the settings catalogue served and on, served with `enabled: false` (production until backend #185), or not served (404). */
+  /**
+   * B4.8: the settings catalogue served and on (production: finance-backend main has
+   * `MODEL_SETTINGS_ENABLED = True`), served with `enabled: false` (the platform switched off:
+   * capabilities say so too and the compiler refuses `hyper`), or the route not read (404 or a
+   * failed read) while the platform takes settings.
+   */
   settings: 'on' | 'off' | 'absent'
   /** Panels unit: the panels screens (`fixtures/panels.ts`, "review scenarios"). */
   panels: PanelsScenario
@@ -159,7 +164,8 @@ export type FixtureState = Readonly<{
   daily: 'drawn' | 'off'
 }>
 
-export type RunIndexFixture = 'served' | 'absent' | 'fail' | 'timeout' | 'unauthorized'
+/** `paged`: served in pages of two when no limit is asked, as a long history pages at 25 (BE-4 cursor and next_cursor). */
+export type RunIndexFixture = 'served' | 'paged' | 'absent' | 'fail' | 'timeout' | 'unauthorized'
 
 export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', set: 'plain', review: 'some', checks: 'served', keep: 'ok', holdout: 'none', settings: 'on', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served', join: 'on', models: 'served', lineup: 'standard', daily: 'drawn', catalogue: 'off', featureUse: 'served', featureStats: 'made-up' }
 
@@ -184,9 +190,9 @@ const CHOICES = {
   holdout: ['none', 'kept', 'seen', 'other'],
   capabilities: ['v1', 'rich', 'absent', 'fail'],
   scale: ['normal', 'heavy'],
-  universes: ['served', 'needs-data', 'not-open'],
+  universes: ['served', 'dataset-gaps', 'pre-dataset', 'needs-data', 'not-open'],
   // FO-5.
-  runIndex: ['served', 'absent', 'fail', 'timeout', 'unauthorized'],
+  runIndex: ['served', 'paged', 'absent', 'fail', 'timeout', 'unauthorized'],
   // Feature Lab unit.
   catalogue: ['off', 'on'],
   featureUse: ['served', 'partial', 'off', 'absent', 'fail'],
@@ -408,6 +414,7 @@ export type { World as FixtureWorld }
 /** FO-5: the error each run index preview state answers with; timeouts reach pages as `unavailable`. */
 const RUN_INDEX_FAILURE: Readonly<Record<RunIndexFixture, ModelLabErrorCode | null>> = {
   served: null,
+  paged: null,
   absent: 'not-found',
   fail: 'upstream',
   timeout: 'unavailable',
@@ -521,6 +528,9 @@ export class FixtureSource implements ModelLabSource {
     if (this.state.capabilities === 'absent') throw new ModelLabError('not-found')
     if (this.state.capabilities === 'fail') throw new ModelLabError('upstream')
     const body = fixtureCapabilities(this.state.capabilities, this.state.plan)
+    // One switch serves both (backend `compiler.MODEL_SETTINGS_ENABLED`): the route's `enabled` and the catalogue entry's.
+    const catalogue = body.settings_catalogue
+    if (this.state.settings === 'off' && catalogue && typeof catalogue === 'object' && !Array.isArray(catalogue)) body.settings_catalogue = { ...catalogue, enabled: false }
     // BE-40 with `FEATURE_CATALOGUE_ENABLED` on: the catalogue and its sources, as the backend builds them.
     if (this.state.catalogue === 'on' && this.state.capabilities === 'v1') withBe40Catalogue(body)
     return parseCapabilities(body)
@@ -531,7 +541,7 @@ export class FixtureSource implements ModelLabSource {
     const failure = RUN_INDEX_FAILURE[this.state.runIndex]
     if (failure) throw new ModelLabError(failure)
     const rows = this.state.scale === 'heavy' ? heavyRunRows(this.now()) : this.accountRunRows()
-    return parseRunIndex(runIndexPage(rows, query))
+    return parseRunIndex(runIndexPage(rows, this.state.runIndex === 'paged' && query.limit === undefined ? { ...query, limit: 2 } : query))
   }
 
   async resolveUniverse(rule: UniverseRule, tickers: readonly string[] | null = null): Promise<UniverseResolution> {
@@ -547,6 +557,7 @@ export class FixtureSource implements ModelLabSource {
       watchlist: WATCHLIST_SAMPLE,
       asOf: new Date(this.now()).toISOString().slice(0, 10),
       availability: served?.availability ?? null,
+      dataset: this.state.universes === 'dataset-gaps' ? 'gaps' : this.state.universes === 'pre-dataset' ? 'absent' : 'served',
     })
   }
 
@@ -971,7 +982,7 @@ export class FixtureSource implements ModelLabSource {
 
   async quote(draft: Draft): Promise<Quote> {
     // B4.8: as the platform does while its flag is off.
-    if (draft.hyper && this.state.settings !== 'on') throw new ModelLabError('invalid')
+    if (draft.hyper && this.state.settings === 'off') throw new ModelLabError('invalid')
     // composer unit: the quote failing; the renewal day month first (FV-20).
     if (this.state.composer === 'quote-fail') throw new ModelLabError('unavailable')
     // The finding names the same renewal day the allowance meter reads (viewer `periodEndsAt`).

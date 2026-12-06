@@ -39,6 +39,15 @@ export const BOARD_CHECK_BLOCKS: ReadonlySet<string> = new Set([
   'honesty.check_families', 'tradability.stress', 'honesty.chance_line', 'honesty.seed_variance', 'honesty.hold_out', 'honesty.checks',
 ])
 
+/**
+ * The data story the round-3 boards left out (FV-38: what the platform serves stays on the
+ * report, in one reading for everyone): the leakage audit and when each input was known. The
+ * Checks page holds no room for them within its FV-35 length (one screen plus one fold), so they
+ * stand on their own tab beside Checks, reached as FV-35 asks: by a tab, at full size.
+ */
+export const DATA_STORY_BLOCKS: ReadonlySet<string> = new Set(['honesty.leakage_audit', 'data.timing'])
+export const DATA_STORY_TAB = Object.freeze({ key: 'data', label: 'Leakage and timing' })
+
 /** A tab's address word: short words for the board's own tabs, the block's name otherwise. */
 const TAB_WORD: Readonly<Record<string, string>> = { 'outcome.drawdowns': 'falls', 'tradability.costs': 'costs' }
 export const tabWord = (blockId: string): string => TAB_WORD[blockId] ?? (blockId.split('.').pop() ?? blockId).replaceAll('_', '-')
@@ -51,6 +60,8 @@ export type ReportLayout = Readonly<{
   tabs: readonly Readonly<{ key: string; blockId: string; label: string }>[]
   /** Whether the job lists any block the Checks tab draws. */
   checks: boolean
+  /** Whether the job lists the leakage audit or the timing track (the "Leakage and timing" tab). */
+  data: boolean
 }>
 
 /**
@@ -80,12 +91,18 @@ export function reportLayout(blocks: readonly Readonly<{ id: string }>[], job?: 
     overview,
     tabs: tabIds.map((id) => ({ key: tabWord(id), blockId: id, label: blockTitle(id) })),
     checks: blocks.some((b) => BOARD_CHECK_BLOCKS.has(b.id)),
+    data: blocks.some((b) => DATA_STORY_BLOCKS.has(b.id)),
   }
 }
 
-/** The tab row: Overview, each block's tab, then Checks. */
+/** The tab row: Overview, each block's tab, then Checks, then Leakage and timing. */
 export function reportTabs(layout: ReportLayout): readonly Readonly<{ key: string; label: string }>[] {
-  return [{ key: 'overview', label: 'Overview' }, ...layout.tabs.map((t) => ({ key: t.key, label: t.label })), ...(layout.checks ? [{ key: 'checks', label: 'Checks' }] : [])]
+  return [
+    { key: 'overview', label: 'Overview' },
+    ...layout.tabs.map((t) => ({ key: t.key, label: t.label })),
+    ...(layout.checks ? [{ key: 'checks', label: 'Checks' }] : []),
+    ...(layout.data ? [{ ...DATA_STORY_TAB }] : []),
+  ]
 }
 
 /**
@@ -166,7 +183,7 @@ export const REPORT_BLOCKS: Readonly<Record<string, Readonly<{ title: string; pl
   'prediction.error_by_size': { title: 'Error by size', place: 'overview' },
   'why.importance': { title: 'What drove it', place: 'overview' },
   'data.folds': { title: 'Folds and rows', place: 'overview' },
-  'data.timing': { title: 'When data was known', place: 'overview' },
+  'data.timing': { title: 'When data was known', place: 'checks' },
   'risk_event.falls_caught': { title: 'Falls caught', place: 'overview' },
   'risk_event.false_alarms': { title: 'False alarms', place: 'overview' },
   'risk_event.warning_time': { title: 'Warning time', place: 'overview' },

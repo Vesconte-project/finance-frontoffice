@@ -6,7 +6,7 @@ import type { GuardCheck, HoldOut } from '@/lib/model-lab/contract'
 import { GUARD_STATE_WORD, GUARD_WORDS, guardAnchor } from '@/lib/model-lab/guards'
 import { StateMark } from '@/components/model-lab/run/Checks'
 import { holdOutPhase } from '@/lib/model-lab/holdout'
-import { pointsText, signTone, symmetricScale, type CheckLine, type StressBar } from '@/lib/model-lab/results-view'
+import { pointsText, shareText, signTone, symmetricScale, type BaseRateView, type CheckLine, type StressBar } from '@/lib/model-lab/results-view'
 import { cn } from '@/lib/utils'
 import { GlyphMark, SignedBar, toneClass } from './marks'
 
@@ -35,15 +35,38 @@ export function CheckList({ lines, label }: { lines: readonly CheckLine[]; label
   )
 }
 
-/** The base-rate line under "Does it hold up?": not served yet, so "Being built" in its place. */
-export function BaseRateLine({ benchmark, horizon }: { benchmark: string; horizon: string | null }) {
+/**
+ * The base-rate line under "Does it hold up?": how often the target was hit on all test days
+ * (`prediction.reliability.base_rate`), then on each step's test days (`folds[].base_rate_out_of_sample`),
+ * the bar the model's hit rate has to clear. Served but null, it says why; "Being built" only where
+ * the prediction block is not served at all.
+ */
+export function BaseRateLine({ benchmark, horizon, view }: { benchmark: string; horizon: string | null; view: BaseRateView }) {
   return (
-    <div className="mt-3 flex items-start justify-between gap-3 border-t border-dashed border-[var(--line)] pt-3 text-body-sm" {...boardElement('checks.base-rate')}>
-      <span className="min-w-0">
-        <span className="block text-content-primary">Base rate</span>
-        <span className="block text-caption text-content-secondary">{`Beat ${benchmark}${horizon ? ` over ${horizon}` : ''}, all test days`}</span>
-      </span>
-      <BeingBuiltCell subject="Base rate" width={96} height={22} />
+    <div className="mt-3 border-t border-dashed border-[var(--line)] pt-2 text-body-sm" data-base-rate={view.kind} {...boardElement('checks.base-rate')}>
+      <div className="flex items-start justify-between gap-3">
+        <span className="min-w-0">
+          <span className="block text-content-primary">Base rate</span>
+          <span className="block text-caption text-content-secondary">{`Beat ${benchmark}${horizon ? ` over ${horizon}` : ''}, all test days`}</span>
+        </span>
+        {view.kind === 'being-built' ? (
+          <BeingBuiltCell subject="Base rate" width={96} height={22} />
+        ) : view.kind === 'missing' ? (
+          <span className="shrink-0 font-mono text-[13px] text-content-muted"><MissingValue variant="label" reason={view.why.word} detail={view.why.detail} subject="Base rate" /></span>
+        ) : (
+          <span className="shrink-0 font-mono text-[13px] tabular-nums text-content-primary" data-base-rate-all="">{shareText(view.all)}</span>
+        )}
+      </div>
+      {view.kind === 'value' && view.folds.length ? (
+        <p className="flex flex-wrap items-baseline gap-x-2 text-caption leading-4 text-content-secondary" data-base-rate-steps="">
+          <span>Each step<span className="sr-only">’s test days</span>:</span>
+          {view.folds.map((f) => (
+            <span key={f.step} className="font-mono tabular-nums text-content-primary" data-base-rate-step={f.step}>
+              {f.value !== null ? shareText(f.value) : <MissingValue variant="mark" reason={f.missing?.word ?? 'Not recorded'} detail={f.missing?.detail} subject={`Step ${f.step} base rate`} />}
+            </span>
+          ))}
+        </p>
+      ) : null}
     </div>
   )
 }

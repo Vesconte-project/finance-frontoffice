@@ -10,6 +10,8 @@ import {
 import { readJob } from './jobs'
 import { MISSING_REASON } from '../missing-value'
 import { reasonText, reasonWord } from './results'
+import { LOCKED_REASONS } from './run-report'
+import type { RunIndexItem } from './run-index'
 
 /*
  * Compare two runs (finance-backend #156, `app/model_lab_compare.py`): the check made
@@ -234,3 +236,27 @@ const DIFFERENCE_REASONS: Readonly<Record<string, Readonly<{ word: string; detai
 
 export const differenceReasonWord = (code: string | undefined): string => (code && DIFFERENCE_REASONS[code]?.word) || reasonWord(code)
 export const differenceReasonText = (code: string | undefined): string => (code && DIFFERENCE_REASONS[code]?.detail) || reasonText(code)
+
+/**
+ * How the page draws the difference, read from what the backend served (finance-backend
+ * `compare` and the plan gate `compare_difference`): served, it is drawn; withheld with a plan
+ * reason (`internal_plan_required` today, `pro_plan_required` once `PLAN_REASONS_ENABLED`), it is
+ * locked in that reason's words; any other reason is not evaluated in its own words. The backend
+ * sets the plan reason only when the difference would otherwise have been worked out, so a Free
+ * reader of two runs that differ reads why they differ, never a plan lock.
+ */
+export function differenceView(c: Pick<RunComparison, 'difference' | 'unavailable'>): Readonly<{ state: 'ok' | 'locked' | 'not_evaluated'; reason: string | null }> {
+  if (c.difference) return { state: 'ok', reason: null }
+  const code = c.unavailable.difference
+  if (code && LOCKED_REASONS.has(code)) return { state: 'locked', reason: reasonText(code) }
+  return { state: 'not_evaluated', reason: differenceReasonText(code) }
+}
+
+/**
+ * The runs the compare picker lists from one run-index page: finished runs only; while B is still
+ * to be picked, A's own run only when it is a set (another of its variants can be B). A run already
+ * listed from an earlier page is not listed twice.
+ */
+export function pickableRuns(items: readonly RunIndexItem[], opts: Readonly<{ aId: string; picking: 'b' | 'both'; listed?: ReadonlySet<string> }>): RunIndexItem[] {
+  return items.filter((i) => i.status === 'completed' && !opts.listed?.has(i.testId) && (opts.picking === 'both' || i.testId !== opts.aId || i.variants > 1))
+}

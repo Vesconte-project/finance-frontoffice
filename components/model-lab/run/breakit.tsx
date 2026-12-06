@@ -21,6 +21,9 @@ import {
   filterWords,
   lastSession,
   metricWords,
+  barWords,
+  timeUnitWords,
+  timingClocks,
   timingGroups,
   trackPlaces,
   type StopName,
@@ -48,7 +51,7 @@ export function NotJudged() {
   )
 }
 
-function AuditStrip({ t, scale }: { t: AuditTest; scale: { lo: number; hi: number } }) {
+function AuditStrip({ t, scale, accent }: { t: AuditTest; scale: { lo: number; hi: number }; accent: string }) {
   const at = (v: number) => `${Math.max(0, Math.min(100, ((v - scale.lo) / (scale.hi - scale.lo)) * 100))}%`
   const q = t.null?.quantiles ?? null
   const label = [
@@ -64,7 +67,7 @@ function AuditStrip({ t, scale }: { t: AuditTest; scale: { lo: number; hi: numbe
       {q ? <i aria-hidden="true" className="absolute top-[30%] block h-[40%] rounded-[1px] border border-[var(--text-muted)]" style={{ left: at(q.q05), width: `calc(${at(q.q95)} - ${at(q.q05)})` }} data-null-band="" /> : null}
       {t.null?.draws?.map((d, k) => <i key={k} aria-hidden="true" className="absolute top-1/2 block h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--text-muted)] opacity-60" style={{ left: at(d) }} />)}
       {t.chance !== null ? <i aria-hidden="true" className="absolute inset-y-0 border-l border-dashed border-[var(--text-muted)]" style={{ left: at(t.chance) }} data-chance="" /> : null}
-      {t.baseline !== null ? <i aria-hidden="true" className="absolute top-1/2 block h-3 w-0 -translate-y-1/2 border-l-2 border-[var(--text)]" style={{ left: at(t.baseline) }} data-baseline="" /> : null}
+      {t.baseline !== null ? <i aria-hidden="true" className="absolute top-1/2 block h-3 w-0 -translate-y-1/2 border-l-2" style={{ left: at(t.baseline), borderColor: accent }} data-baseline="" /> : null}
       {t.observed !== null ? <i aria-hidden="true" className="absolute top-1/2 block h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--text)] bg-[var(--surface)]" style={{ left: at(t.observed) }} data-observed="" /> : null}
     </span>
   )
@@ -160,9 +163,10 @@ function scaleRuns(rows: readonly AuditTest[]): AuditTest[][] {
 /**
  * Each test that tried to break the result, on one scale per score: the null spread as
  * dots with its middle 90% boxed, chance as a dashed tick, the score as run as a bar and
- * the score under the test as a ring. Counts and figures only; no state until B2.5.
+ * the score under the test as a ring. Counts and figures only; no state until B2.5. The score as
+ * run carries the thesis's family colour (`accent`, ink when no family): colour on marks only.
  */
-export function AuditRows({ audit, depth }: { audit: LeakageAudit; depth: 'guided' | 'advanced' | 'lab' }) {
+export function AuditRows({ audit, accent = 'var(--text)' }: { audit: LeakageAudit; accent?: string }) {
   const scales = auditScales(audit.tests)
   const chance = servedChance(audit.tests)
   const groups = (['null', 'inputs'] as const).map((g) => [g, audit.tests.filter((t) => auditGroup(t) === g)] as const).filter(([, rows]) => rows.length)
@@ -172,52 +176,48 @@ export function AuditRows({ audit, depth }: { audit: LeakageAudit; depth: 'guide
         <span className="font-mono tabular-nums text-content-primary">{audit.counts.tests} {audit.counts.tests === 1 ? 'test' : 'tests'} · {audit.counts.evaluated} ran{audit.counts.notAvailable ? ` · ${audit.counts.notAvailable} did not run` : ''}</span>
         <NotJudged />
       </p>
-      {depth === 'guided' ? null : (
-        <>
-          {groups.map(([group, rows]) => (
-            <div key={group} className="mt-4" data-audit-group={group}>
-              <p className="text-caption text-content-secondary">{AUDIT_GROUP_WORDS[group]}</p>
-              {scaleRuns(rows).map((run, r) => (
-                <div key={r} data-audit-scale={run.find((t) => t.metric)?.metric ?? ''}>
-                  <ul className="mt-1 divide-y divide-[var(--line-soft,var(--line))]">
-                    {run.map((t, k) => {
-                      const scale = t.metric ? scales.get(scaleKey(t)) : undefined
-                      const ran = auditRan(t)
-                      return (
-                        <li key={`${t.test}:${t.shiftDays ?? ''}:${k}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-2 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_10rem]" data-audit-test={t.test}>
-                          <span className="min-w-0 text-body-sm text-content-primary">{auditTestWords(t)}</span>
-                          {ran && scale ? (
-                            <>
-                              <span className="col-span-2 row-start-2 sm:col-span-1 sm:row-start-auto"><AuditStrip t={t} scale={scale} /></span>
-                              <span className="col-start-2 row-start-1 sm:col-start-auto sm:row-start-auto"><AuditValues t={t} /></span>
-                              {depth === 'lab' ? <span className="col-span-2 sm:col-span-2 sm:col-start-2"><AuditFacts t={t} /></span> : null}
-                            </>
-                          ) : (
-                            <span className="col-start-2 flex flex-wrap items-center justify-end gap-x-2 sm:col-span-2 sm:col-start-auto sm:justify-start" data-audit-missing="">
-                              <MissingValue variant="label" reason={ran ? MISSING_REASON.notRecorded : MISSING_REASON.notTested} detail={ran ? 'No score was recorded.' : auditReasonWords(t.reason)} subject={auditTestWords(t)} />
-                              <span aria-hidden="true" className="text-caption text-content-muted">{ran ? 'No score was recorded.' : auditReasonWords(t.reason)}</span>
-                            </span>
-                          )}
-                        </li>
-                      )
-                    })}
-                  </ul>
-                  <AuditAxis rows={run} scales={scales} />
-                </div>
-              ))}
+      {groups.map(([group, rows]) => (
+        <div key={group} className="mt-4" data-audit-group={group}>
+          <p className="text-caption text-content-secondary">{AUDIT_GROUP_WORDS[group]}</p>
+          {scaleRuns(rows).map((run, r) => (
+            <div key={r} data-audit-scale={run.find((t) => t.metric)?.metric ?? ''}>
+              <ul className="mt-1 divide-y divide-[var(--line-soft,var(--line))]">
+                {run.map((t, k) => {
+                  const scale = t.metric ? scales.get(scaleKey(t)) : undefined
+                  const ran = auditRan(t)
+                  return (
+                    <li key={`${t.test}:${t.shiftDays ?? ''}:${k}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-2 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_10rem]" data-audit-test={t.test}>
+                      <span className="min-w-0 text-body-sm text-content-primary">{auditTestWords(t)}</span>
+                      {ran && scale ? (
+                        <>
+                          <span className="col-span-2 row-start-2 sm:col-span-1 sm:row-start-auto"><AuditStrip t={t} scale={scale} accent={accent} /></span>
+                          <span className="col-start-2 row-start-1 sm:col-start-auto sm:row-start-auto"><AuditValues t={t} /></span>
+                          <span className="col-span-2 sm:col-span-2 sm:col-start-2"><AuditFacts t={t} /></span>
+                        </>
+                      ) : (
+                        <span className="col-start-2 flex flex-wrap items-center justify-end gap-x-2 sm:col-span-2 sm:col-start-auto sm:justify-start" data-audit-missing="">
+                          <MissingValue variant="label" reason={ran ? MISSING_REASON.notRecorded : MISSING_REASON.notTested} detail={ran ? 'No score was recorded.' : auditReasonWords(t.reason)} subject={auditTestWords(t)} />
+                          <span aria-hidden="true" className="text-caption text-content-muted">{ran ? 'No score was recorded.' : auditReasonWords(t.reason)}</span>
+                        </span>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+              <AuditAxis rows={run} scales={scales} />
             </div>
           ))}
-          <Legend
-            items={[
-              [<i key="o" aria-hidden="true" className="inline-block h-3 w-3 rounded-full border-2 border-[var(--text)]" />, 'Score under the test'],
-              [<i key="b" aria-hidden="true" className="inline-block h-3 border-l-2 border-[var(--text)]" />, 'Score as run'],
-              [<i key="d" aria-hidden="true" className="inline-block h-1 w-1 rounded-full bg-[var(--text-muted)]" />, 'One shuffled draw'],
-              [<i key="q" aria-hidden="true" className="inline-block h-2.5 w-3 rounded-[1px] border border-[var(--text-muted)]" />, 'Middle 90% of draws'],
-              ...(chance ? ([[<span key="c" aria-hidden="true" className="inline-block h-3 border-l border-dashed border-[var(--text-muted)]" />, chance]] as const) : []),
-            ]}
-          />
-        </>
-      )}
+        </div>
+      ))}
+      <Legend
+        items={[
+          [<i key="o" aria-hidden="true" className="inline-block h-3 w-3 rounded-full border-2 border-[var(--text)]" />, 'Score under the test'],
+          [<i key="b" aria-hidden="true" className="inline-block h-3 border-l-2" style={{ borderColor: accent }} />, 'Score as run'],
+          [<i key="d" aria-hidden="true" className="inline-block h-1 w-1 rounded-full bg-[var(--text-muted)]" />, 'One shuffled draw'],
+          [<i key="q" aria-hidden="true" className="inline-block h-2.5 w-3 rounded-[1px] border border-[var(--text-muted)]" />, 'Middle 90% of draws'],
+          ...(chance ? ([[<span key="c" aria-hidden="true" className="inline-block h-3 border-l border-dashed border-[var(--text-muted)]" />, chance]] as const) : []),
+        ]}
+      />
     </figure>
   )
 }
@@ -270,9 +270,9 @@ export function RowFilters({ rows }: { rows: readonly DetailRowFilter[] }) {
 
 /* ---------- L1: measured → published → used → traded ---------- */
 
-function StopMark({ stop }: { stop: StopName }) {
+function StopMark({ stop, accent = 'var(--text)' }: { stop: StopName; accent?: string }) {
   if (stop === 'measured') return <i aria-hidden="true" className="block h-2.5 w-2.5 rounded-full border-[1.5px] border-[var(--text)] bg-[var(--surface)]" />
-  if (stop === 'used') return <i aria-hidden="true" className="block h-2.5 w-2.5 rounded-full bg-[var(--text)]" />
+  if (stop === 'used') return <i aria-hidden="true" className="block h-2.5 w-2.5 rounded-full" style={{ background: accent }} />
   if (stop === 'traded') return <i aria-hidden="true" className="block h-2.5 w-2.5 rotate-45 bg-[var(--text)]" />
   return <i aria-hidden="true" className="block h-2.5 w-2.5 rounded-full border-[1.5px] border-dashed border-[var(--text-muted)]" />
 }
@@ -280,9 +280,10 @@ function StopMark({ stop }: { stop: StopName }) {
 /**
  * One row per group of inputs that share their four moments, on one axis of sessions
  * counted from the measured row (0). Published is never placed on the axis while it is
- * not recorded: its dashed mark and reason sit in its own column (FV-19).
+ * not recorded: its dashed mark and reason sit in its own column (FV-19). The moment the model
+ * used the input carries the thesis's family colour (`accent`, ink when no family).
  */
-export function TimingLines({ timing }: { timing: DetailTiming }) {
+export function TimingLines({ timing, accent }: { timing: DetailTiming; accent?: string }) {
   const groups = timingGroups(timing.inputs ?? [])
   const last = lastSession(groups)
   const span = last + 1
@@ -315,7 +316,7 @@ export function TimingLines({ timing }: { timing: DetailTiming }) {
                 {xs.length > 1 ? <i aria-hidden="true" className="absolute top-1/2 block h-px bg-[var(--text-muted)]" style={{ left: `${Math.min(...xs)}%`, width: `${Math.max(...xs) - Math.min(...xs)}%` }} /> : null}
                 {placed.map((s, j) => (
                   <span key={s} className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ left: `${xs[j]}%` }} data-stop={s} data-place={places[s]}>
-                    <StopMark stop={s} />
+                    <StopMark stop={s} accent={accent} />
                   </span>
                 ))}
               </span>
@@ -345,7 +346,7 @@ export function TimingLines({ timing }: { timing: DetailTiming }) {
         items={[
           [<StopMark key="m" stop="measured" />, 'Measured: the row’s close, by convention'],
           [<StopMark key="p" stop="published" />, 'Published'],
-          [<StopMark key="u" stop="used" />, 'Used, at the decision'],
+          [<StopMark key="u" stop="used" accent={accent} />, 'Used, at the decision'],
           [<StopMark key="t" stop="traded" />, 'Traded'],
         ]}
       />
@@ -408,5 +409,42 @@ export function TimingSummary({ timing }: { timing: DetailTiming }) {
         </Fragment>
       ))}
     </p>
+  )
+}
+
+/**
+ * Timing contract v2 (finance-backend `app/model_lab_timing.py` version 2): the bar the run reads,
+ * what a session counts, and the five instants of the chain with how precisely each is known. A
+ * clock time beside a date-only source is a convention, and says so. Nothing for a v1 block.
+ */
+export function TimingClocks({ timing }: { timing: DetailTiming }) {
+  const clocks = timingClocks(timing)
+  if (!clocks && !timing.bar && !timing.timeUnit) return null
+  return (
+    <div className="space-y-3" data-timing-clocks="">
+      {timing.bar || timing.timeUnit ? (
+        <dl className="flex flex-wrap gap-x-8 gap-y-3">
+          {timing.bar ? (
+            <Fact label="Bars read">
+              <span data-timing-bar="">{barWords(timing.bar)}</span>
+              {timing.unavailable.bar ? <span className="block text-caption text-content-muted">{reasonText(timing.unavailable.bar)}</span> : null}
+            </Fact>
+          ) : null}
+          {timing.timeUnit ? <Fact label="Counted in"><span data-time-unit="">{timeUnitWords(timing.timeUnit)}</span></Fact> : null}
+        </dl>
+      ) : null}
+      {clocks ? (
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-5" data-timing-instants="">
+          {clocks.map((c) => (
+            <Fact key={c.field} label={c.label}>
+              <span className="block" data-instant={c.field}>
+                {c.when ?? <MissingValue variant="label" reason={MISSING_REASON.notKnown} detail="No part of the session or clock time is recorded." subject={c.label} />}
+              </span>
+              <span className="block text-caption text-content-muted">{c.convention ? `${c.resolution}: the clock time is a convention` : c.resolution}</span>
+            </Fact>
+          ))}
+        </dl>
+      ) : null}
+    </div>
   )
 }

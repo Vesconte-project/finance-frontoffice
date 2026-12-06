@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
 import { MIN_CHOICES, offersChoice } from '../lib/choice'
@@ -37,4 +37,28 @@ test('a one-item tab row or segmented control renders nothing', () => {
   // detail switch and New thesis live on the pages, beside what they change (FV-29, FV-32).
   const layout = source('app/(app)/lab/layout.tsx')
   assert.doesNotMatch(layout, /<DepthSwitch|<Allowance|>New thesis</)
+})
+
+test('no depth modes anywhere in the Model Lab: no Guided / Advanced / Full switch, cookie or prop (FV-38)', () => {
+  const root = join(__dirname, '..', '..')
+  assert.equal(existsSync(join(root, 'components/model-lab/DepthSwitch.tsx')), false)
+  const files: string[] = []
+  const walk = (dir: string) => {
+    for (const name of readdirSync(join(root, dir))) {
+      const path = `${dir}/${name}`
+      if (statSync(join(root, path)).isDirectory()) walk(path)
+      else if (/\.(ts|tsx)$/.test(name)) files.push(path)
+    }
+  }
+  for (const dir of ['app/(app)/lab', 'components/model-lab', 'lib/model-lab']) walk(dir)
+  // The scan must have read the pages that carried the switch, or it proves nothing.
+  for (const page of ['app/(app)/lab/theses/[id]/page.tsx', 'app/(app)/lab/panels/[id]/page.tsx', 'app/(app)/lab/runs/[id]/page.tsx', 'components/model-lab/thesis/LatestRun.tsx', 'lib/model-lab/context.ts']) {
+    assert.ok(files.includes(page), `scanned ${page}`)
+  }
+  assert.ok(files.length > 100, `scanned ${files.length} files`)
+  for (const file of files) {
+    const code = source(file)
+    assert.doesNotMatch(code, /DepthSwitch|model_lab_depth|DEPTH_COOKIE|resolveDepth|data-full-only|Details show at Full/, file)
+    assert.doesNotMatch(code, /\bdepth=\{depth\}|depth !== 'guided'|depth === 'guided'/, file)
+  }
 })

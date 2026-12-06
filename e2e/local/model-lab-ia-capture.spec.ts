@@ -49,11 +49,10 @@ test.afterAll(async () => {
   writeFileSync(join(out, 'words.json'), JSON.stringify(words, null, 2))
 })
 
-async function preview(page: Page, state: string, depth: string) {
+async function preview(page: Page, state: string) {
   const url = new URL(process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:3200').origin
   await page.context().addCookies([
     { name: 'model_lab_preview', value: encodeURIComponent(state), url },
-    { name: 'model_lab_depth', value: depth, url },
   ])
 }
 
@@ -87,7 +86,7 @@ test('captures', async ({ page }) => {
     await page.emulateMedia({ colorScheme: v.scheme, reducedMotion: 'reduce' })
     await page.setViewportSize({ width: v.width, height: v.height })
     // The path: the account menu opened over the Lab home, then each destination it opens.
-    await preview(page, 'role=investor', 'advanced')
+    await preview(page, 'role=investor')
     await page.goto(LAB)
     await openAccountMenu(page)
     await shot(page, `path-1-account-menu-${v.name}`, false)
@@ -103,7 +102,7 @@ test('captures', async ({ page }) => {
     await shot(page, `run-single-${v.name}`)
     await page.goto(SET)
     await shot(page, `run-set-${v.name}`)
-    await preview(page, 'role=admin', 'lab')
+    await preview(page, 'role=admin')
     await page.goto(REVIEW)
     await shot(page, `review-${v.name}`)
   }

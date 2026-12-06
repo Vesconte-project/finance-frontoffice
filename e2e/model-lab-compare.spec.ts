@@ -18,7 +18,6 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
   await page.context().addCookies([
     { name: 'model_lab_preview', value: 'thesis=full', url: BASE },
-    { name: 'model_lab_depth', value: 'advanced', url: BASE },
   ])
 })
 
@@ -169,17 +168,72 @@ test('a thesis offers Compare on two of its runs, of its one job, never all of t
   await expect(page.locator('[data-job-guard]')).toHaveCount(0)
 })
 
-test('on Free the difference is withheld by the plan, in its own words, never "not recorded"', async ({ page }) => {
+test('on Free the difference reads the reason the platform served, never a plan lock made up here; the facts stay locked by the plan', async ({ page }) => {
   await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent('role=investor;plan=free;detail=v2'), url: BASE }])
   await runOf(page, WINNERS)
   await page.locator('[data-compare-entry]').click()
   await page.locator('[data-run-picker]').locator('[data-picker-run]', { hasText: /Set of \d+/ }).getByRole('link', { name: /as B$/ }).click()
   await page.getByRole('list', { name: 'Variants' }).getByRole('link', { name: /v002/ }).click()
-  await expect(page.locator('[data-b-ahead]')).toContainText('Locked · plan')
-  await expect(page.locator('[data-b-ahead]')).toContainText('Not shown on your plan.')
+  // As the backend withholds Free's durable row, it serves `comparability_not_recorded` for the
+  // difference before any plan check: the hero says that, in its own words, and is not evaluated.
+  const ahead = page.locator('[data-b-ahead]')
+  await expect(ahead).toContainText('Not evaluated')
+  await expect(ahead).toContainText('A fact above was not recorded for one run.')
+  await expect(ahead).not.toContainText('Locked · plan')
+  await expect(ahead).not.toContainText('Not shown on your plan.')
+  // The years say the same served reason at their size, never "Being built" for a value that was not worked out.
+  const years = page.locator('[data-gap-years-not-evaluated]')
+  await expect(years).toContainText('A fact above was not recorded for one run.')
+  await expect(page.locator('[data-being-built="compare.gap-years"]')).toHaveCount(0)
+  await expect(page.locator('[data-plan-withheld]')).toHaveCount(0)
+  // The facts themselves are withheld from Free (Measures): that block is locked with the plan's words.
+  await page.goto(`${page.url()}${page.url().includes('?') ? '&' : '?'}tab=measures`)
   await expect(page.locator('[data-plan-withheld]').first()).toContainText('Not shown on your plan.')
-  await expect(page.locator('[data-not-compared]')).toHaveCount(0)
-  for (const block of ['[data-b-ahead]', '[data-plan-withheld]']) await expect(page.locator(block).first()).not.toContainText(/not recorded/i)
+  await expect(page.locator('[data-plan-withheld]').first()).not.toContainText(/not recorded/i)
+})
+
+test('the picker reads further run-index pages through the local route, with the same rows, and says so when a page fails', async ({ page }) => {
+  // `runIndex=paged` serves pages of two, as a long history pages at 25 (BE-4 cursor / next_cursor).
+  await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent('thesis=full;runIndex=paged'), url: BASE }])
+  await runOf(page, WINNERS)
+  const runA = new URL(page.url()).pathname.split('/').pop()!
+  await page.locator('[data-compare-entry]').click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Compare runs' })).toBeVisible()
+  const picker = page.locator('[data-run-picker]')
+  const rows = picker.locator('[data-picker-run]')
+  const first = await rows.count()
+  expect(first).toBeLessThanOrEqual(2)
+  const more = picker.getByRole('button', { name: 'More runs' })
+  await expect(more).toBeVisible()
+  // A failed page says so in place, with a retry; the rows already listed stay.
+  const asked: string[] = []
+  page.on('request', (r) => { if (r.url().includes('/api/model-lab/runs?')) asked.push(r.url()) })
+  await page.route('**/api/model-lab/runs?**', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'unavailable' }) }))
+  await more.click()
+  await expect(picker.locator('[data-more-picks-failed]')).toContainText('This section didn’t load')
+  await expect(rows).toHaveCount(first)
+  await page.unroute('**/api/model-lab/runs?**')
+  await picker.getByRole('button', { name: 'Try again' }).click()
+  await expect.poll(() => rows.count()).toBeGreaterThan(first)
+  // Every page asked for this job and thesis by its cursor, through the local route only.
+  for (const url of asked) {
+    const q = new URL(url).searchParams
+    expect(q.get('job')).toBe('beat')
+    expect(q.get('thesis_id')).toBeTruthy()
+    expect(q.get('cursor')).toBeTruthy()
+  }
+  // Read every page: no run twice, A's single run never offered as B, each row usable as B.
+  while (await more.isVisible()) {
+    const before = await rows.count()
+    await more.click()
+    await expect.poll(() => rows.count()).toBeGreaterThan(before)
+  }
+  await expect(picker.locator('[data-more-picks-end]')).toContainText('Every run of this job is listed.')
+  const ids = await rows.evaluateAll((els) => els.map((e) => e.getAttribute('data-picker-run')))
+  expect(new Set(ids).size).toBe(ids.length)
+  expect(ids.length).toBeGreaterThan(2)
+  await expect(picker.locator(`[data-picker-run="${runA}"]`)).toHaveCount(0)
+  await expect(rows.last().getByRole('link', { name: /as B$/ })).toHaveAttribute('href', new RegExp(`^/lab/compare\\?runs=${runA}`))
 })
 
 // FV-35: the compare page keeps one fold of length on every plan, at the board's two widths.

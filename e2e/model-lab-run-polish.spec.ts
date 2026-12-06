@@ -22,10 +22,9 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
 })
 
-async function open(page: Page, state: string, depth: string, query = '') {
+async function open(page: Page, state: string, query = '') {
   await page.context().addCookies([
     { name: 'model_lab_preview', value: encodeURIComponent(state), url: BASE },
-    { name: 'model_lab_depth', value: depth, url: BASE },
     ...(placeholder ? [{ name: '__clerk_db_jwt', value: 'dvb_placeholder', url: BASE }, { name: '__client_uat', value: '0', url: BASE }] : []),
   ])
   await page.goto(`${SINGLE}${query}`)
@@ -36,7 +35,7 @@ async function open(page: Page, state: string, depth: string, query = '') {
 test('a failed guard is one inline warning beside the guards, and only there', async ({ page }) => {
   let failedSomewhere = 0
   for (const state of ['role=investor;detail=audit', 'role=investor;detail=v1']) {
-    await open(page, state, 'guided', '?tab=checks')
+    await open(page, state, '?tab=checks')
     const section = page.locator('[data-result-block="honesty.checks"]')
     const failing = await section.locator('[data-check-row][data-check-state="does_not_hold"]').count()
     const warning = section.locator('[data-prompt-panel][data-status="warning"][data-surface="inline"]')
@@ -56,14 +55,15 @@ test('whole-page captures for the contact sheet (PLAYWRIGHT_CAPTURE=1)', async (
   test.skip(!capture, 'captures are opt-in')
   test.setTimeout(240_000)
   mkdirSync(out, { recursive: true })
-  for (const [depth, role, label] of [['guided', 'investor', 'guided'], ['lab', 'admin', 'full']] as const) {
+  // One reading for every reader (FV-38): the captures differ by role only.
+  for (const role of ['investor', 'admin'] as const) {
     for (const scheme of ['light', 'dark'] as const) {
       const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, colorScheme: scheme, reducedMotion: 'reduce' })
       const p = await context.newPage()
       await p.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
-      await open(p, `role=${role};detail=audit`, depth)
+      await open(p, `role=${role};detail=audit`)
       await p.waitForLoadState('networkidle').catch(() => undefined)
-      await p.screenshot({ path: join(out, `run-${label}-${scheme}-1440.png`), fullPage: true, animations: 'disabled' })
+      await p.screenshot({ path: join(out, `run-${role}-${scheme}-1440.png`), fullPage: true, animations: 'disabled' })
       await context.close()
     }
   }
