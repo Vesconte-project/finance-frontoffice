@@ -82,14 +82,18 @@ for (const c of CASES) {
   })
 }
 
-test('a part not served yet stands in place at its board size, marked Being built', async ({ page }) => {
+test('Every variant places each served worst fall against its points; a variant without one is listed, not placed', async ({ page }) => {
   await open(page, `${SET}?tab=variants`, 'role=investor;plan=internal;detail=v2;set=kept')
   await expect(page.locator('[data-report-variants]')).toBeVisible()
-  // A variant's worst fall is not served: the scatter stands at its size as Being built.
+  // ENG-374: each variant's worst fall is served, so the scatter is drawn from it, never derived.
   await page.setViewportSize({ width: BOARD_VIEWPORTS.desktop, height: 900 })
   const audit = auditBoardElements('variants', await foundElements(page), {}, 'desktop')
-  expect(audit.states['variants.scatter']).toBe('being-built')
+  expect(audit.states['variants.scatter']).toBe('content')
   expect(audit.states['variants.by-setting']).toBe('content')
+  const scatter = page.locator('[data-every-variant]')
+  expect(await scatter.locator('[data-scatter-dot]').count()).toBeGreaterThan(1)
+  // The kept variant's card reads its own served figure.
+  await expect(page.locator('[data-kept-card] [data-kept-fall]')).toHaveText(/^−\d+\.\d%$/)
 })
 
 // R2-B1: at the board's widths no block hangs on a disclosure: none sits in a <details>, and every

@@ -150,7 +150,7 @@ function paired(a: Map<string, number>, b: Map<string, number>): PairedDifferenc
   const calendarYears: DifferenceYear[] = [...years].map(([year, row]) => {
     const aReturn = compound(row.a)
     const bReturn = compound(row.b)
-    return { year, aReturn, bReturn, differencePoints: aReturn - bReturn, days: row.a.length, firstDate: row.first, lastDate: row.last }
+    return { year, aReturn, bReturn, differencePoints: aReturn - bReturn, days: row.a.length, firstDate: row.first, lastDate: row.last, unavailable: {} }
   })
   return {
     ...base,
@@ -160,6 +160,18 @@ function paired(a: Map<string, number>, b: Map<string, number>): PairedDifferenc
     annualizedMeanPoints: estimate(mean, means, eligibility),
     calendarYears,
   }
+}
+
+/**
+ * ENG-373 as the backend serves it when a year's compounded return is too large for a float: that
+ * side and the difference null with `nonfinite_estimate` (fixture state `data: partial`, on the first year).
+ */
+export function withNonfiniteYear(comparison: RunComparison): RunComparison {
+  const d = comparison.difference
+  if (!d || d.calendarYears.length === 0) return comparison
+  const [first, ...rest] = d.calendarYears
+  const reason = 'nonfinite_estimate'
+  return { ...comparison, difference: { ...d, calendarYears: [{ ...first, aReturn: null, differencePoints: null, unavailable: { aReturn: reason, differencePoints: reason } }, ...rest] } }
 }
 
 /** Both sides completed; `internal` is whether the account's plan may see the difference. */

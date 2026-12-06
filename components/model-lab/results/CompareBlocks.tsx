@@ -11,6 +11,9 @@ import { bAhead, pointsText, rangeHoldsZero, signTone, symmetricScale } from '@/
 import { cn } from '@/lib/utils'
 import { GlyphMark, toneClass } from './marks'
 import { PickRow, SIDE_COLOR, SideBadge } from './PickRow'
+import RunSearchBox from '@/components/model-lab/runs/RunSearchBox'
+import StatePrompt from '@/components/ui/StatePrompt'
+import { buttonClass } from '@/components/ui/Button'
 
 /*
  * The round-3 Compare parts: the two runs as A and B cards (A in ink, B in the accent), "B
@@ -89,7 +92,7 @@ export function BAheadHero({ difference, state, reason }: { difference: PairedDi
 
 /** "Gap each year": B minus A per calendar year (the served A − B, turned), bars from a centre line. */
 export function GapEachYear({ years }: { years: readonly DifferenceYear[] }) {
-  const rows = years.map((y) => ({ year: y.year, gap: y.differencePoints === null ? null : -y.differencePoints || 0 }))
+  const rows = years.map((y) => ({ year: y.year, gap: y.differencePoints === null ? null : -y.differencePoints || 0, why: y.unavailable?.differencePoints }))
   const judged = rows.filter((r) => r.gap !== null)
   const ahead = judged.filter((r) => (r.gap ?? 0) > 0).length
   const scale = symmetricScale(rows.map((r) => r.gap), 2)
@@ -112,7 +115,7 @@ export function GapEachYear({ years }: { years: readonly DifferenceYear[] }) {
               <span aria-hidden="true" className="absolute inset-y-[-4px] left-1/2 border-l border-[var(--line-strong)]" />
               {r.gap === null ? null : <span aria-hidden="true" className="absolute top-0 h-2.5 rounded-[1px]" style={{ width: `${Math.min(1, Math.abs(r.gap) / scale) * 50}%`, left: r.gap >= 0 ? '50%' : `${50 - Math.min(1, Math.abs(r.gap) / scale) * 50}%`, background: r.gap >= 0 ? 'var(--up)' : 'var(--down)' }} />}
             </span>
-            <span className={cn('text-right font-mono text-[13px] tabular-nums', toneClass(signTone(r.gap)))}>{r.gap === null ? <MissingValue variant="label" reason="Not in this run’s record" subject={`${r.year} gap`} /> : pointsText(r.gap)}</span>
+            <span className={cn('text-right font-mono text-[13px] tabular-nums', toneClass(signTone(r.gap)))}>{r.gap === null ? <MissingValue variant="label" reason={r.why ? reasonWord(r.why) : 'Not in this run’s record'} detail={r.why ? reasonText(r.why) : undefined} subject={`${r.year} gap`} /> : pointsText(r.gap)}</span>
           </li>
         ))}
       </ul>
@@ -141,8 +144,24 @@ export function CompareReturn({ a, b, benchmark }: { a: VariantDetail | null; b:
   )
 }
 
+/**
+ * The picker's search and pages (round-3 Compare "Search runs"): the same box and rules as Runs
+ * (`run-search.ts`), sent with this thesis and job, paged by the index's cursor.
+ */
+export type PickerSearch = Readonly<{
+  /** The compare address the form submits to, with its own keys (`runs`, `tab`) as hidden fields. */
+  action: string
+  hidden: Readonly<Record<string, string>>
+  value: string | null
+  /** True when a search narrows the list (a filtered zero is "No runs match", not "no runs"). */
+  filtered: boolean
+  clearHref: string
+  previousHref: string | null
+  nextHref: string | null
+}>
+
 /** "Pick two runs": this thesis's runs of the job, from one read of the run index; A and B links on each. */
-export function PickTwo({ items, itemsMissing = 'Not shown', jobName, aId, bId, hrefA, hrefB, children }: {
+export function PickTwo({ items, itemsMissing = 'Not shown', jobName, aId, bId, hrefA, hrefB, search = null, children }: {
   items: readonly RunIndexItem[] | null
   /** Why `items` is null, in the reader's word: "Not loaded" when the run index read failed; "Not shown" with no job to list by. */
   itemsMissing?: string
@@ -151,14 +170,26 @@ export function PickTwo({ items, itemsMissing = 'Not shown', jobName, aId, bId, 
   bId: string | null
   hrefA: (testId: string) => string
   hrefB: (testId: string) => string
+  search?: PickerSearch | null
   children?: React.ReactNode
 }) {
   return (
     <aside aria-label="Pick two runs" className="min-w-0 rounded-md border border-[var(--line)] bg-[var(--surface)] px-5 py-5" data-run-picker="" {...boardElement('compare.pick-two')}>
       <h2 className="text-card-title text-content-primary">Pick two runs</h2>
       <p className="mt-1 text-caption text-content-secondary">{`Same thesis, same job${jobName ? ` · ${jobName}` : ''}`}</p>
+      {search ? (
+        <div className="mt-3" data-picker-search="">
+          <RunSearchBox action={search.action} value={search.value} label="Search runs" placeholder="Search runs">
+            {Object.entries(search.hidden).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
+          </RunSearchBox>
+        </div>
+      ) : null}
       {items === null ? (
         <p className="mt-4 text-body-sm text-content-secondary"><MissingValue variant="label" reason={itemsMissing} subject="Runs" /></p>
+      ) : items.length === 0 && search?.filtered ? (
+        <div className="mt-4">
+          <StatePrompt id="lab.runs.filtered" actions={(c) => <Link href={search.clearHref} className={buttonClass({ size: 'sm' })}>{c.primary}</Link>} />
+        </div>
       ) : items.length === 0 ? (
         <p className="mt-4 text-body-sm text-content-secondary">No other finished runs of this job.</p>
       ) : (
@@ -166,6 +197,12 @@ export function PickTwo({ items, itemsMissing = 'Not shown', jobName, aId, bId, 
           {items.map((item) => <PickRow key={item.testId} item={item} aId={aId} bId={bId} hrefA={hrefA(item.testId)} hrefB={hrefB(item.testId)} />)}
         </ul>
       )}
+      {search && (search.previousHref || search.nextHref) ? (
+        <nav aria-label="Run pages" className="mt-3 flex items-center justify-end gap-2" data-picker-pages="">
+          {search.previousHref ? <Link href={search.previousHref} rel="prev" className={buttonClass({ variant: 'secondary', size: 'sm' })}>Previous</Link> : null}
+          {search.nextHref ? <Link href={search.nextHref} rel="next" className={buttonClass({ variant: 'secondary', size: 'sm' })}>Next</Link> : null}
+        </nav>
+      ) : null}
       {children}
     </aside>
   )

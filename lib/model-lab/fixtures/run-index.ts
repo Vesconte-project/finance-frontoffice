@@ -2,6 +2,7 @@ import { ModelLabError } from '../contract'
 import { KNOWN_JOBS, type Job } from '../jobs'
 import { RUNS_PAGE, type RunsQuery, type UniverseKind } from '../read-models'
 import { fixtureId, hash, rng, round } from './random'
+import { isIsoDay, RUN_TICKER } from '../run-search'
 
 /*
  * The run index's fixture rows, in the platform's snake_case shape (finance-backend BE-4
@@ -104,7 +105,7 @@ function heavyRows(now: number): RawRunItem[] {
       // Its own seed, so adding the horizon leaves every earlier draw (and so every row) as it was.
       const horizon = HORIZONS[hash(`heavy-horizon:${thesis.title}:${i}`) % HORIZONS.length]
       const name = `heavy:${thesis.title}:${i}`
-      out.push({
+      out.push(withRunAssets({
         test_id: fixtureId(name),
         run_id: status === 'expired' ? null : fixtureId(`${name}:job`),
         thesis_id: thesisId,
@@ -123,11 +124,28 @@ function heavyRows(now: number): RawRunItem[] {
         models: [model],
         horizons: [horizon],
         unavailable: status === 'expired' ? { finished_at: 'job_purged' } : {},
-      })
+      }, HEAVY_ASSETS[thesis.title] ?? []))
       at -= (1 + Math.floor(r() * 4)) * DAY + Math.floor(r() * 6) * 3_600_000
     }
   }
   return out
+}
+
+/**
+ * The tickers a fixture run was sent with (`draft.assets`, which the index matches `ticker` on
+ * but never serves). Held beside the row, so a page carries only the served keys.
+ */
+const RUN_ASSETS = new WeakMap<RawRunItem, readonly string[]>()
+
+/** A row with the assets its draft carried. */
+export function withRunAssets<T extends RawRunItem>(row: T, assets: readonly string[]): T {
+  RUN_ASSETS.set(row, assets)
+  return row
+}
+
+/** The single-stock heavy theses' stocks; a list thesis's tickers are not named in the design data. */
+const HEAVY_ASSETS: Readonly<Record<string, readonly string[]>> = {
+  'Apple alone': ['AAPL'], 'Tesla alone': ['TSLA'], 'Microsoft alone': ['MSFT'], 'Nvidia swings': ['NVDA'], 'Amazon move size': ['AMZN'], 'Small caps': ['IWM'],
 }
 
 const heavyCache = new Map<number, RawRunItem[]>()
@@ -173,10 +191,19 @@ const before = (row: RawRunItem, at: string, id: string) => row.at < at || (row.
 
 /** One page of `rows` for `query`, in the platform's shape: filters, counts by job, keyset paging. */
 export function runIndexPage(rows: readonly RawRunItem[], query: RunsQuery): Record<string, unknown> {
+  // As the backend: a malformed ticker or day, or a range that ends first, is 422.
+  if ((query.ticker !== undefined && !RUN_TICKER.test(query.ticker)) || [query.from, query.to].some((d) => d !== undefined && !isIsoDay(d)) || (query.from && query.to && query.from > query.to)) {
+    throw new ModelLabError('invalid')
+  }
   const q = query.q?.toLowerCase()
   const universe = (row: RawRunItem) => (row.universe as { kind: string } | null)?.kind
+  // ENG-369: an exact ticker of the run's assets; inclusive days on the UTC day the run was made.
+  const day = (row: RawRunItem) => row.at.slice(0, 10)
   const filtered = rows.filter((row) =>
     (query.thesisId === undefined || row.thesis_id === query.thesisId)
+    && (query.ticker === undefined || (RUN_ASSETS.get(row) ?? []).includes(query.ticker))
+    && (query.from === undefined || day(row) >= query.from)
+    && (query.to === undefined || day(row) <= query.to)
     && (query.universeKind === undefined || universe(row) === query.universeKind)
     && (query.kept === undefined || row.kept === query.kept)
     && (!q || String(row.thesis_title).toLowerCase().includes(q) || String(row.statement).toLowerCase().includes(q)))

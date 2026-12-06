@@ -2,6 +2,7 @@ import { camelKey, camelizeKeys } from './case'
 import { ModelLabError, type Sparkline, type ThesisStatus, type ThesisSummary } from './contract'
 import { readJob } from './jobs'
 import type { ThesisSentence } from './thesis-sentence'
+import { numbers as runNumbers, type RunNumbers } from './run-index'
 
 /*
  * The thesis line, as finance-backend serves it in `GET /v1/model-lab/theses` (`theses[]`),
@@ -118,4 +119,89 @@ export function parseThesisSummary(raw: unknown): ThesisSummary {
 export function parseTheses(body: unknown): readonly ThesisSummary[] {
   if (!isRecord(body) || !Array.isArray(body.theses)) fail()
   return body.theses.map(parseThesisSummary)
+}
+
+/* ---------- what was tried on a thesis (`GET /theses/{id}` `context`, REQ-051, ENG-367) ---------- */
+
+/** The thesis scope of the trial ledger; the number to show is `countedTrials`. */
+export type VariantsTried = Readonly<{
+  completed: number
+  failed: number
+  distinctServedResults: number
+  unservedCompletedSlots: number
+  countedTrials: number
+}>
+
+/**
+ * `context` on `GET /v1/model-lab/theses/{id}` (finance-backend `ThesisContext`): where the next
+ * run lands and what was tried. A null field names its reason in `unavailable` (camelCase keys):
+ * `variantsTried` the plan's (`pro_plan_required`) or `historical_outcome_not_recorded`;
+ * `lastRun` `no_runs`. `lastRunNumbers` is the last run's own `numbers`, read from `tests[]`.
+ *
+ * Fail-open by part: an older backend sends no `context` (every field null, `not_served`: the
+ * composer draws "Being built"); a `context` that does not fit the contract leaves every field
+ * null with `detail_part_unreadable`, and the thesis still opens.
+ */
+export type ThesisContext = Readonly<{
+  variantsTried: VariantsTried | null
+  runs: number | null
+  nextRunNumber: number | null
+  lastRun: Readonly<{ testId: string; at: string }> | null
+  lastRunNumbers: RunNumbers | null
+  unavailable: Readonly<Record<string, string>>
+}>
+
+const CONTEXT_FIELDS = ['variantsTried', 'runs', 'nextRunNumber', 'lastRun', 'lastRunNumbers'] as const
+
+function emptyContext(reason: string): ThesisContext {
+  return { variantsTried: null, runs: null, nextRunNumber: null, lastRun: null, lastRunNumbers: null, unavailable: Object.fromEntries(CONTEXT_FIELDS.map((k) => [k, reason])) }
+}
+
+function variantsTried(value: unknown): VariantsTried {
+  if (!isRecord(value)) fail()
+  const keys = ['completed', 'failed', 'distinct_served_results', 'unserved_completed_slots', 'counted_trials'] as const
+  if (!keys.every((k) => isCount(value[k]))) fail()
+  const n = value as Record<(typeof keys)[number], number>
+  // The contract's sum: distinct results served plus completed slots never served.
+  if (n.counted_trials !== n.distinct_served_results + n.unserved_completed_slots) fail()
+  return { completed: n.completed, failed: n.failed, distinctServedResults: n.distinct_served_results, unservedCompletedSlots: n.unserved_completed_slots, countedTrials: n.counted_trials }
+}
+
+function strictContext(raw: unknown, tests: unknown): ThesisContext {
+  if (!isRecord(raw)) fail()
+  const unavailable = reasons(raw.unavailable)
+  // A null always names its reason (the backend's model refuses one without).
+  function orNull<T>(value: unknown, key: string, read: (x: unknown) => T): T | null {
+    return value === null ? (unavailable[key] ? null : fail()) : read(value)
+  }
+  const tried = orNull(raw.variants_tried, 'variantsTried', variantsTried)
+  const runs = orNull(raw.runs, 'runs', (x) => (isCount(x) ? x : fail()))
+  const next = orNull(raw.next_run_number, 'nextRunNumber', (x) => (isCount(x) && x >= 1 ? x : fail()))
+  // Admission numbers past every run the thesis has had, so the next is above the count.
+  if (runs !== null && next !== null && next <= runs) fail()
+  const last = orNull(raw.last_run, 'lastRun', (x) => (isRecord(x) && isText(x.test_id) && isInstant(x.at) ? { testId: x.test_id, at: x.at } : fail()))
+  if (last === null && unavailable.lastRun === 'no_runs' && runs !== null && runs !== 0) fail()
+  if (last !== null && runs === 0) fail()
+  let lastRunNumbers: RunNumbers | null = null
+  if (last) {
+    // The last run is the newest of `tests[]`; its numbers are served there, as on the run index.
+    const test = Array.isArray(tests) ? tests.find((t) => isRecord(t) && t.id === last.testId) : undefined
+    if (!isRecord(test)) fail()
+    if (test.numbers === undefined) unavailable.lastRunNumbers = LINE_NOT_SERVED
+    else lastRunNumbers = runNumbers(test.numbers)
+  } else unavailable.lastRunNumbers ??= unavailable.lastRun ?? LINE_NOT_SERVED
+  return { variantsTried: tried, runs, nextRunNumber: next, lastRun: last, lastRunNumbers, unavailable }
+}
+
+/** The context of a thesis whose read failed: every part "Not loaded", never Being built or zero. */
+export const unreadContext = (): ThesisContext => emptyContext('thesis_unread')
+
+/** `context` and `tests[]` as `GET /theses/{id}` serves them (snake_case). Never throws. */
+export function parseThesisContext(raw: unknown, tests: unknown): ThesisContext {
+  if (raw === undefined) return emptyContext(LINE_NOT_SERVED)
+  try {
+    return strictContext(raw, tests)
+  } catch {
+    return emptyContext('detail_part_unreadable')
+  }
 }

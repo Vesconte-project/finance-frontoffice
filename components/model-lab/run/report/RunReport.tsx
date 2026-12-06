@@ -21,7 +21,7 @@ import { EveryVariant, KeptCard, PickLuck, SettingDots, SettingGridView } from '
 import { KeptRing } from '../../results/marks'
 import BeingBuilt, { BeingBuiltCell } from '@/components/ui/BeingBuilt'
 import type { RunIndexItem } from '@/lib/model-lab/run-index'
-import { baseRateView, costBar, headlineBars, holdUpLines, luckLines, settingGrid, settingText, stressBars, worstFall } from '@/lib/model-lab/results-view'
+import { baseRateView, costBar, headlineBars, holdUpLines, luckLines, servedFall, settingGrid, settingText, stressBars } from '@/lib/model-lab/results-view'
 import { optionText, UNIVERSE_OPTIONS } from '@/lib/model-lab/thesis-sentence'
 import type { Loaded } from '@/lib/model-lab/context'
 import type { Capabilities } from '@/lib/model-lab/capabilities'
@@ -123,8 +123,10 @@ export default function RunReport(props: Props) {
   const indexRow = props.runs?.find((i) => i.testId === r.id) ?? null
   const stress = d?.stress ?? null
   const bars = headlineBars(v, d, isSingle ? indexRow?.numbers.benchmarkReturn : null)
-  const fall = worstFall(d) ?? (isSingle && indexRow?.numbers.worstFall != null ? -Math.abs(indexRow.numbers.worstFall) : null)
-  const fallMissing = fall === null ? { word: reasonWord(detailMissing ?? 'not_recorded'), detail: reasonText(detailMissing ?? 'not_recorded') } : null
+  // ENG-374: the variant's served worst fall (the run index's figure for a single run), never derived from the detail.
+  const served = servedFall(v)
+  const fall = served.kind === 'value' ? served.value : null
+  const fallMissing = served.kind === 'missing' ? { word: served.word, detail: served.detail } : null
   const cost = costBar(stress)
   const costMissing = cost ? null : { word: reasonWord(stress?.breakEven.reason ?? detailMissing ?? 'not_recorded'), detail: reasonText(stress?.breakEven.reason ?? detailMissing ?? 'not_recorded') }
   const holdUp = holdUpLines(families, stress)
@@ -397,12 +399,12 @@ export default function RunReport(props: Props) {
   const variantsPage = tab === 'variants' && isSet
   const body = variantsPage ? (
     <div className="space-y-4" data-report-variants="">
-      <KeptCard results={r} variant={v} kept={keptId === v.id} keptAt={r.kept?.keptAt ?? null} fall={worstFall(d)} pickedAfter={r.setResults ? r.setResults.keptPickedAfterResults : null} />
+      <KeptCard results={r} variant={v} kept={keptId === v.id} keptAt={r.kept?.keptAt ?? null} pickedAfter={r.setResults ? r.setResults.keptPickedAfterResults : null} />
       <SettingGridView grid={settingGrid(r)} results={r} keptId={keptId} benchmark={benchName} family={family} href={(id) => reportHref(r.id, { variant: id })} />
       <Fold summary="Every variant · What each setting changed · Could the pick be luck?" from="md">
         <div className="space-y-4">
           <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
-            <EveryVariant />
+            <EveryVariant results={r} keptId={keptId} family={family} href={(id) => reportHref(r.id, { variant: id })} />
             <SettingDots results={r} family={family} />
           </div>
           <PickLuck set={r.setResults ?? null} setReason={r.unavailable.setResults ?? null} locked={!internal} reason={internal ? null : reasonText('internal_plan_required')} />

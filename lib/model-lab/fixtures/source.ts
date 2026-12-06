@@ -53,7 +53,7 @@ import { signalDetail, signalResults, signalTestId } from './signal'
 import { buildResults, expired, resultsId, seedFor, withGaps, withUnprovenBenchmark, withoutBenchmarkSeries } from './sets'
 import { withEnvelope } from './envelope'
 import { checkFamiliesOf, stressOf, type ChecksFixture } from './checks'
-import { comparisonOf, type FixtureSide } from './compare'
+import { comparisonOf, withNonfiniteYear, type FixtureSide } from './compare'
 import { lineageOf, pipelineOf } from './admin'
 import { CONSENT, candidateOf, cardOf, fixtureSpec, othersCandidates, othersShared, ownModels, ownModelFacts, type Lineup } from './models'
 import type { CandidateList, CandidateReview, ConsentText, ModelCard, ModelSummary, ProposeBody, ProposeOutcome, SharedThesis, WithdrawOutcome } from '../models'
@@ -65,13 +65,13 @@ import { formatDay } from '../../format-date'
 import { thesisDetailVariant, thesisEvidenceVariant, type ThesisDetailScenario } from './thesis-detail'
 import { parseCapabilities, type Capabilities } from '../capabilities'
 import { parseRunIndex, type RunIndexPage } from '../run-index'
-import { parseTheses, parseThesisSummary } from '../theses'
+import { parseTheses, parseThesisContext, parseThesisSummary } from '../theses'
 import { camelizeKeys, platformBody, snakeizeKeys } from '../case'
 import { parseRunSettings, runSettingsRefusal, type RunSettingsOutcome } from '../run-settings'
 import type { RunsQuery, UniverseRule } from '../read-models'
 import type { UniverseResolution } from '../universes'
 import { NEEDS_DATA_REASON, fixtureCapabilities, type CapabilitiesFixture, type UniversesFixture } from './capabilities'
-import { HEAVY_THESES, heavyRunRows, heavyThesisId, runIndexPage, type RawRunItem } from './run-index'
+import { HEAVY_THESES, heavyRunRows, heavyThesisId, runIndexPage, withRunAssets, type RawRunItem } from './run-index'
 import { resolveFixtureUniverse } from './coverage'
 import { allows, gateDetail, gateResults } from './plan-gate'
 import { checkSummaryOf, type SummaryFixture } from './check-summary'
@@ -595,12 +595,13 @@ export class FixtureSource implements ModelLabSource {
         const reason = test.variants !== 1 ? 'test_is_a_set' : !settled ? 'not_completed' : null
         const excess = reason === null && only?.excessPoints != null ? only.excessPoints : null
         const compared = comparedOf(this.world.results.get(test.id))
-        // A missing number always says why; the fixture's bundles carry no worst fall in the durable record.
+        // A missing number always says why. The worst fall is the results' own (ENG-374: the same durable figure).
+        const fall = reason === null ? only?.worstFall ?? null : null
         const missing = (value: number | null) => (value === null ? reason ?? 'durable_record_missing' : null)
         const unavailable = Object.fromEntries(
-          Object.entries({ return_after_costs: missing(net), benchmark_return: missing(bench), worst_fall: reason ?? 'not_recorded' }).filter(([, why]) => why !== null)
+          Object.entries({ return_after_costs: missing(net), benchmark_return: missing(bench), worst_fall: fall === null ? reason ?? only?.unavailable.worstFall ?? 'durable_record_missing' : null }).filter(([, why]) => why !== null)
         )
-        rows.push({
+        rows.push(withRunAssets({
           test_id: test.id,
           run_id: test.status === 'expired' ? null : fixtureId(`run-of:${test.id}`),
           thesis_id: thesisId,
@@ -620,7 +621,7 @@ export class FixtureSource implements ModelLabSource {
           numbers: {
             return_after_costs: net,
             benchmark_return: bench,
-            worst_fall: null,
+            worst_fall: fall,
             excess_points: excess,
             excess_points_interval_90: null,
             unavailable: { ...unavailable, ...(excess === null ? { excess_points: reason ?? 'durable_record_missing' } : {}), excess_points_interval_90: excess === null ? reason ?? 'durable_record_missing' : 'not_in_durable_record' },
@@ -632,7 +633,7 @@ export class FixtureSource implements ModelLabSource {
             ...(spec.assets.length === 0 ? { universe: 'no_assets' } : {}),
             ...(compared ? {} : { models: 'not_recorded', horizons: 'not_recorded' }),
           },
-        })
+        }, spec.assets))
       }
     }
     return rows
@@ -755,7 +756,7 @@ export class FixtureSource implements ModelLabSource {
       { id: fixtureId(`version:${id}:1`), label: 'v1', at: isoDaysAgo(21), summary: 'First version', current: false },
       { id: fixtureId(`version:${id}:2`), label: 'v2', at: isoDaysAgo(9), summary: `Horizon changed from 5 days to ${spec.sentence.horizons[0]} days. Two stocks added.`, current: true },
     ]
-    return thesisDetailVariant(this.state.thesis, {
+    const detail = thesisDetailVariant(this.state.thesis, {
       summary,
       notes,
       versions,
@@ -763,6 +764,35 @@ export class FixtureSource implements ModelLabSource {
       lineage: this.isAdmin() ? lineageOf(spec) : null,
       standing: (this.world.keeps.get(id) ?? []).at(-1) ?? null,
     })
+    // ENG-367: `context` in the platform's snake_case, through the reader `BackendSource` uses.
+    const raw = this.rawThesisContext(detail.tests)
+    return { ...detail, context: parseThesisContext(raw.context, raw.tests) }
+  }
+
+  /**
+   * `context` and `tests[]` as finance-backend `_thesis_context` serves them: the runs newest
+   * first, the next number past them, and the ledger's thesis scope on Pro and up (nothing served
+   * yet, so every completed slot counts until it is). `tests[].numbers` are the run index's.
+   */
+  private rawThesisContext(tests: readonly TestSummary[]): { context: Record<string, unknown>; tests: Record<string, unknown>[] } {
+    const rows = new Map(this.accountRunRows().map((r) => [r.test_id, r.numbers] as const))
+    const slots = (status: string) => tests.filter((t) => t.status === status).reduce((n, t) => n + t.variants, 0)
+    const completed = slots('completed') + slots('expired')
+    const unavailable: Record<string, string> = {}
+    const pro = allows(this.state.plan, 'envelope')
+    if (!pro) unavailable.variants_tried = 'pro_plan_required'
+    const last = tests[0] ?? null
+    if (!last) unavailable.last_run = 'no_runs'
+    return {
+      context: {
+        variants_tried: pro ? { completed, failed: slots('failed'), distinct_served_results: 0, unserved_completed_slots: completed, counted_trials: completed } : null,
+        runs: tests.length,
+        next_run_number: tests.length + 1,
+        last_run: last ? { test_id: last.id, at: last.at } : null,
+        unavailable,
+      },
+      tests: tests.map((t) => ({ id: t.id, at: t.at, ...(rows.has(t.id) ? { numbers: rows.get(t.id) } : {}) })),
+    }
   }
 
   async getEvidence(id: string): Promise<ThesisEvidence> {
@@ -957,7 +987,8 @@ export class FixtureSource implements ModelLabSource {
       return { version: 1, a: view(sides[0], a), b: view(sides[1], b), comparable: false, facts: null, factsDiffer: [], factsUnknown: [], configDiff: null, difference: null, unavailable: { facts: gone, configDiff: gone, difference: gone } }
     }
     // The difference is served from the Pro plan up (`MINIMUM_PLAN.compare_difference`).
-    const comparison = comparisonOf(sides[0] as FixtureSide, sides[1] as FixtureSide, allows(this.state.plan, 'compare_difference'))
+    const compared = comparisonOf(sides[0] as FixtureSide, sides[1] as FixtureSide, allows(this.state.plan, 'compare_difference'))
+    const comparison = this.state.data === 'partial' ? withNonfiniteYear(compared) : compared
     // The job guard, as the separate `job_fact` the backend serves while its fact-row flag is off (FO-6).
     const jobOf = (thesisId: string) => JOB_OF_DOES[this.spec(thesisId).sentence.does] ?? null
     const ja = jobOf(comparison.a.thesisId)

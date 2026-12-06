@@ -73,8 +73,13 @@ const side = (s: unknown) => isRecord(s) && isText(s.testId) && isText(s.thesisI
 const factRow = (row: unknown, at: number) => isRecord(row) && row.fact === ALL_FACTS[at] && isText(row.state) && STATES.has(row.state)
   && VALUE_CHECKS[row.fact as CompareFactName](row.a) && VALUE_CHECKS[row.fact as CompareFactName](row.b)
 
+const YEAR_FIGURES = ['aReturn', 'bReturn', 'differencePoints'] as const
+/** ENG-373, additive: absent on an older backend; served, each null figure of the year names its reason. */
+const yearReasons = (row: Record<string, unknown>) => row.unavailable === undefined
+  || (isRecord(row.unavailable) && Object.values(row.unavailable).every(isText)
+    && YEAR_FIGURES.every((key) => row[key] !== null || isText((row.unavailable as Record<string, unknown>)[key])))
 const year = (row: unknown) => isRecord(row) && isInt(row.year) && numOrNull(row.aReturn) && numOrNull(row.bReturn) && numOrNull(row.differencePoints)
-  && isCount(row.days) && isDay(row.firstDate) && isDay(row.lastDate)
+  && isCount(row.days) && isDay(row.firstDate) && isDay(row.lastDate) && yearReasons(row)
 
 const names = (value: unknown) => Array.isArray(value) && value.every((f) => ALL_FACTS.includes(f as CompareFactName))
 const jobRow = (row: unknown) => isRecord(row) && (row.fact === undefined || row.fact === JOB_FACT) && isText(row.state) && STATES.has(row.state)

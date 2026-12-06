@@ -174,6 +174,12 @@ function checkVariant(variant: unknown, sharedDates: unknown, sharedBenchmark: u
   orNull(variant.benchmarkDaysMissing, isCount)
   orNull(variant.benchmarkDaysTotal, isCount)
   checkReasons(variant.unavailable)
+  // ENG-374, additive: absent on an older backend; served, a fall is 0 or below, and a null says why.
+  if (variant.worstFall !== undefined) {
+    if (variant.worstFall === null) {
+      if (!isText((variant.unavailable as Json).worstFall)) fail()
+    } else if (!isNumber(variant.worstFall) || variant.worstFall > 0) fail()
+  }
   const dates = variant.dates ?? sharedDates
   const benchmark = variant.benchmarkSeries ?? sharedBenchmark
   // A line without its dates cannot be placed in time.
@@ -928,6 +934,11 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   no_positions_simulated: { word: MISSING_REASON.notCalculated, detail: 'No positions were simulated in this run.' },
   distinct_dates_not_exported: { word: MISSING_REASON.notRecorded, detail: 'Only separate windows were counted, not days.' },
   bundle_unavailable: { word: MISSING_REASON.notKnown, detail: 'The stored results were not read when recorded.' },
+  // ENG-367: the thesis read for the composer's run context failed.
+  thesis_unread: { word: MISSING_REASON.notLoaded, detail: 'The thesis did not load.' },
+  // ENG-374: why a variant's worst fall is not in its durable record.
+  series_invalid: { word: MISSING_REASON.notKnown, detail: 'The daily series cannot be read.' },
+  durable_record_missing: { word: MISSING_REASON.notRecorded, detail: 'This run’s durable record has no figure for it.' },
   bundle_not_published: { word: MISSING_REASON.notKnown, detail: 'The results were not published when recorded.' },
 }
 

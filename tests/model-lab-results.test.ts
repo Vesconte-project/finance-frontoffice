@@ -1659,8 +1659,8 @@ test('a served null keeps its served reason everywhere on the result pages; a ge
     assert.doesNotMatch(src, /reason="(Not recorded|Not run|Not evaluated|Not known|Not shown)"/, file)
     assert.doesNotMatch(src, /'Sharpe —'/, file)
   }
-  // The yearly gap: no per-year reason is served, so a neutral, true phrase (never "Not recorded").
-  assert.match(readRepoFile('components/model-lab/results/CompareBlocks.tsx'), /reason="Not in this run’s record" subject=\{`\$\{r\.year\} gap`\}/)
+  // The yearly gap: its served reason (ENG-373) in its own words; a neutral, true phrase only for an older backend that sends none.
+  assert.match(readRepoFile('components/model-lab/results/CompareBlocks.tsx'), /reason=\{r\.why \? reasonWord\(r\.why\) : 'Not in this run’s record'\}/)
 })
 
 test('Compare reads the served A − B and draws B ahead of A with its sign and range turned', () => {
