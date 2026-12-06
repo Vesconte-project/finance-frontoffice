@@ -24,15 +24,23 @@ export type HeaderMenuTileData = {
 export type HeaderMenuData = {
   key: string
   label: string
+  /** Where the intro card's link goes. */
   href: string
+  /** The intro card link's words; "View" when unset. */
+  hrefLabel?: string
   blurb?: string
   tiles: HeaderMenuTileData[]
-  /* The account menu swaps the text tile's single View link for the two account
-     actions, which are Clerk calls rather than routes. */
+  /* The account menu: the intro names the viewer, and on phones it is a row
+     like the destinations under it, led by the viewer's mark. */
   kind?: 'account'
   /** The signed-in viewer's email or username, shown in the account menu. */
   identity?: string
+  /** The viewer's mark, as the header's account trigger draws it. */
+  avatar?: HeaderAvatar
 }
+
+/** The account trigger's picture: the photo the viewer chose, else an initial. */
+export type HeaderAvatar = { initial: string; imageUrl?: string }
 
 export const HEADER_MENUS: HeaderMenuData[] = [
   {
@@ -73,13 +81,19 @@ export const ACCOUNT_MENU_TILES: HeaderMenuTileData[] = [
   { label: LAB_TITLE, href: LAB_BASE, description: 'Test ideas on history', glyph: 'lab' },
 ]
 
-/** The account menu. `identity` is the viewer's email or username, when Clerk has one. */
-export function accountMenu(identity?: string): HeaderMenuData {
+/**
+ * The account menu. `identity` is the viewer's email or username, when Clerk has
+ * one. Signing out lives on the account page, not here: a press meant for a
+ * destination never ends the session (founder, 2026-12-06).
+ */
+export function accountMenu(identity?: string, avatar?: HeaderAvatar): HeaderMenuData {
   return {
     key: 'account',
     label: 'Account',
-    href: '/dashboard/watchlist',
+    href: '/account',
+    hrefLabel: 'Manage account',
     identity: identity?.trim() || undefined,
+    avatar,
     tiles: ACCOUNT_MENU_TILES,
     kind: 'account',
   }

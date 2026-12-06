@@ -13,6 +13,13 @@
   padding-top: 0.5rem;
 }
 
+.titleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
 .title {
   font-family: var(--font-display), sans-serif;
   font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);

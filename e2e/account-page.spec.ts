@@ -63,6 +63,15 @@ test.describe('signed in', () => {
     await expect(page.getByRole('heading', { name: 'Account', exact: true })).toHaveCount(1)
   })
 
+  test('Sign out is on the account page, and ends the session', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await signIn(page)
+    await page.goto('/account')
+    await page.locator('[data-account-sign-out]').click()
+    await expect(page).toHaveURL(/\/$/)
+    await expect(page.locator('.site-header').getByRole('link', { name: /Join|Create free account/ }).first()).toBeVisible({ timeout: 15_000 })
+  })
+
   test('Manage account in the phone ticker menu opens /account', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await signIn(page)
@@ -79,7 +88,7 @@ test.describe('signed in', () => {
     const invite = page.locator('[data-account-invite] [data-prompt-panel]')
     await expect(invite).toHaveAttribute('data-status', 'invite')
     await expect(invite.locator('[data-prompt-visual]')).toBeVisible()
-    await expect(invite.locator('li')).toHaveText(['AI research', 'Model Lab tests', 'Picks in rank order', 'Spreadsheet export'].map((label) => new RegExp(label)))
+    await expect(invite.locator('li')).toHaveText(['AI research', 'Model Lab runs', 'Picks in rank order', 'Spreadsheet export'].map((label) => new RegExp(label)))
     await expect(invite.getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/pricing')
 
     // The invite has no sentence of its own: the points say what Pro opens.

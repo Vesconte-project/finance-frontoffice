@@ -36,37 +36,46 @@ test('every header destination has a mark and a line of at most four words', () 
 const today = { key: 'today' }
 const account = { key: 'account' }
 const extra = { key: 'extra' }
-const ORDER = ['today', 'extra', 'account']
 
 test('opening a menu leaves nothing behind; switching sends the open one out', () => {
-  const opened = showMenu(emptyStage(), today, ORDER, false)
-  assert.deepEqual([opened.current, opened.leaving, opened.direction], [today, null, 0])
+  const opened = showMenu(emptyStage(), today, false)
+  assert.equal(opened.current?.menu, today)
+  assert.equal(opened.current?.via, 'open')
+  assert.equal(opened.leaving, null)
 
-  const switched = showMenu(opened, account, ORDER, true)
-  assert.deepEqual([switched.current, switched.leaving, switched.direction], [account, today, 1])
-  assert.equal(showMenu(switched, extra, ORDER, true).direction, -1, 'a trigger to the left reads as backwards')
+  const switched = showMenu(opened, account, true)
+  assert.equal(switched.current?.menu, account)
+  assert.equal(switched.current?.via, 'switch')
+  assert.equal(switched.leaving, opened.current, 'the open menu leaves as it was')
 
   // Opening from closed while the last menu still collapses replaces it outright.
-  assert.equal(showMenu(opened, account, ORDER, false).leaving, null)
+  assert.equal(showMenu(opened, account, false).leaving, null)
 })
 
-test('rapid presses never stack copies of a menu', () => {
-  let stage = showMenu(emptyStage(), today, ORDER, false)
-  stage = showMenu(stage, account, ORDER, true)
-  stage = showMenu(stage, today, ORDER, true)
-  assert.deepEqual([stage.current, stage.leaving], [today, account])
-  assert.notEqual(stage.current?.key, stage.leaving?.key)
+test('rapid presses never stack copies of a menu, and a menu that comes back is a fresh arrival', () => {
+  const opened = showMenu(emptyStage(), today, false)
+  const away = showMenu(opened, account, true)
+  const back = showMenu(away, today, true)
+  assert.equal(back.current?.menu, today)
+  assert.equal(back.leaving, away.current)
+  assert.notEqual(back.current?.id, opened.current?.id, 'a new element, not the leaving one pulled back')
+  assert.notEqual(back.current?.menu.key, back.leaving?.menu.key)
 
   // The same menu again changes nothing, so its entrance does not replay.
-  assert.equal(showMenu(stage, today, ORDER, true), stage)
+  assert.equal(showMenu(back, today, true), back)
+  // A fresh copy of the same menu (the account email arriving) keeps its arrival.
+  const refreshed = showMenu(back, { key: 'today' }, true)
+  assert.equal(refreshed.current?.id, back.current?.id)
+  assert.equal(refreshed.current?.via, back.current?.via)
 })
 
 test('a settle only clears the switch it was scheduled for', () => {
-  const first = showMenu(showMenu(emptyStage(), today, ORDER, false), account, ORDER, true)
-  const second = showMenu(first, extra, ORDER, true)
+  const first = showMenu(showMenu(emptyStage(), today, false), account, true)
+  const second = showMenu(first, extra, true)
   assert.equal(settleMenu(second, first.step), second, 'a stale settle is ignored')
-  assert.equal(settleMenu(second, second.step).leaving, null)
-  assert.equal(settleMenu(second, second.step).current, extra)
+  const settled = settleMenu(second, second.step)
+  assert.equal(settled.leaving, null)
+  assert.equal(settled.current, second.current, 'settling never changes how the menu arrived')
 
   const closed = clearMenu(second)
   assert.deepEqual([closed.current, closed.leaving], [null, null])

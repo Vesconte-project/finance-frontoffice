@@ -137,14 +137,46 @@ test.describe('switching menus', () => {
       await expect(page.locator('html')).toHaveClass(/has-header-menu/)
       expect(await page.evaluate(() => (window as unknown as { menuSignals: boolean[] }).menuSignals)).toEqual([])
 
-      // Rapid presses end on the last menu, alone.
+      // The entrance timing is fixed at arrival: the old menu settling away
+      // mid-entrance must not shift the running cards (a changed delay jumps them).
       await trigger(page, 'Today').click()
+      await expect(page.locator(CURRENT)).toHaveAttribute('data-menu-key', 'today')
+      await expect(page.locator(CURRENT)).toHaveAttribute('data-entry', 'switch')
+      const delays = () => page.locator(`${CURRENT} .site-header__dropgrid > *`).evaluateAll((nodes) =>
+        nodes.map((node) => node.getAnimations().map((animation) => (animation.effect as KeyframeEffect).getTiming().delay).join()))
+      const atArrival = await delays()
+      await expect(page.locator(LEAVING)).toHaveCount(0)
+      await expect(page.locator(CURRENT)).toHaveAttribute('data-entry', 'switch')
+      expect(await delays()).toEqual(atArrival)
+      await settle(page)
+
+      // Rapid presses end on the last menu, alone. The account cards cut short
+      // keep their entrance under the fade instead of snapping to full strength.
+      await trigger(page, ACCOUNT).click()
+      await trigger(page, 'Today').click()
+      await page.evaluate(() => document.getAnimations().forEach((animation) => animation.pause()))
+      await expect(page.locator(LEAVING)).toHaveAttribute('data-menu-key', 'account')
+      const cutShort = await page.locator(`${LEAVING} .site-header__dropgrid > *`).evaluateAll((nodes) =>
+        nodes.every((node) => node.getAnimations().some((animation) => (animation as CSSAnimation).animationName === 'menu-item-in')))
+      expect(cutShort).toBe(true)
+      await page.evaluate(() => document.getAnimations().forEach((animation) => animation.play()))
       await trigger(page, ACCOUNT).click()
       await trigger(page, 'Today').click()
       await settle(page)
       await expect(page.locator(`${PANEL} [data-menu-layer]`)).toHaveCount(1)
       await expect(page.locator(CURRENT)).toHaveAttribute('data-menu-key', 'today')
       await expect(trigger(page, 'Today')).toHaveAttribute('aria-expanded', 'true')
+
+      if (viewport.name === 'mobile') {
+        // The panel scrolls inside itself on a short phone; the next menu arrives at its top.
+        await page.setViewportSize({ width: viewport.width, height: 520 })
+        await settle(page)
+        await page.locator(PANEL).evaluate((node) => { node.scrollTop = 120 })
+        expect(await page.locator(PANEL).evaluate((node) => node.scrollTop)).toBeGreaterThan(0)
+        await trigger(page, ACCOUNT).click()
+        expect(await page.locator(PANEL).evaluate((node) => node.scrollTop)).toBe(0)
+        await settle(page)
+      }
 
       await page.keyboard.press('Escape')
       await expect(page.locator(PANEL)).toHaveAttribute('aria-hidden', 'true')

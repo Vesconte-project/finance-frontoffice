@@ -66,24 +66,25 @@ export function useHeaderDisclosure<T extends DisclosureMenu>({
         // From one open menu to another the panel switches in place; from
         // closed (or from the search) it opens.
         const switching = menus.some((m) => m.key === openKey)
-        const order = menus.map((m) => m.key)
-        setStage((current) => showMenu(current, menu, order, switching))
+        setStage((current) => showMenu(current, menu, switching))
       }
       setOpenKey(key)
     },
     [close, menus, openKey]
   )
 
-  // Keep the last menu mounted through the close transition.
+  // Keep the last menu mounted through the close transition. The compact
+  // search closes the menu panel too, so the next menu opens afresh.
   const hasMenu = !!stage.current
+  const menuOpen = menus.some((m) => m.key === openKey)
   useEffect(() => {
-    if (!openKey && hasMenu) {
+    if (!menuOpen && hasMenu) {
       clearTimer.current = setTimeout(() => setStage(clearMenu), CLOSE_UNMOUNT_MS)
     }
     return () => {
       if (clearTimer.current) clearTimeout(clearTimer.current)
     }
-  }, [openKey, hasMenu])
+  }, [menuOpen, hasMenu])
 
   // The leaving menu goes once its exit has played. The CSS owns the timing:
   // past the expected duration, a menu whose exit is still running (a slow
@@ -107,12 +108,14 @@ export function useHeaderDisclosure<T extends DisclosureMenu>({
 
   // A keyboard user lands on the first destination; a pointer user keeps
   // their place and is not shown a focus ring they did not ask for.
-  const currentKey = stage.current?.key
+  const currentId = stage.current?.id
   useEffect(() => {
     if (!openKey || !focusPanelOnOpen.current) return
     focusPanelOnOpen.current = false
-    panelRef.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus()
-  }, [openKey, currentKey, panelRef])
+    // The first one drawn: some screens hide a variant (the account card on phones).
+    const targets = panelRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []
+    Array.from(targets).find((node) => node.getClientRects().length > 0)?.focus()
+  }, [openKey, currentId, panelRef])
 
   // Any navigation, including one started outside the header, closes it.
   const [lastPathname, setLastPathname] = useState(pathname)

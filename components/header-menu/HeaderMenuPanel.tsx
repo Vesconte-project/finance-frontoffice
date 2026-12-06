@@ -1,13 +1,11 @@
 'use client'
 
-import { useLayoutEffect, useRef, type ComponentType, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import Link from 'next/link'
 import { ArrowRight, ChevronRight } from 'lucide-react'
 import HeaderMenuGlyph from '@/components/header-menu/HeaderMenuGlyph'
-import type { HeaderMenuData, HeaderMenuTileData } from '@/components/header-menu/header-menus'
-import type { MenuStage } from '@/components/header-menu/menu-stage'
-
-type IntroActions = ComponentType<{ onNavigate: () => void }>
+import type { HeaderAvatar, HeaderMenuData, HeaderMenuTileData } from '@/components/header-menu/header-menus'
+import type { MenuEntry, MenuStage } from '@/components/header-menu/menu-stage'
 
 /**
  * The area a header menu expands into.
@@ -20,8 +18,7 @@ type IntroActions = ComponentType<{ onNavigate: () => void }>
  * fits and a switch between two menus resizes it smoothly. During a switch both
  * menus share one place: the leaving one rises and fades while the new one's
  * cards rise in after it (globals.css, "menu switch"). A new menu is data in
- * header-menus.ts; it needs nothing here unless its intro holds actions other
- * than the View link, which `introActions` maps by the menu's `kind`.
+ * header-menus.ts and needs nothing here.
  */
 export default function HeaderMenuPanel({
   id,
@@ -29,32 +26,31 @@ export default function HeaderMenuPanel({
   open,
   panelRef,
   onNavigate,
-  introActions = {},
 }: {
   id: string
   stage: MenuStage<HeaderMenuData>
   open: boolean
   panelRef: RefObject<HTMLDivElement | null>
   onNavigate: () => void
-  /** Replaces the intro's View link, by menu kind (the account menu's actions). */
-  introActions?: Partial<Record<NonNullable<HeaderMenuData['kind']>, IntroActions>>
 }) {
   const currentRef = useRef<HTMLDivElement>(null)
-  const { current, leaving, direction } = stage
+  const { current, leaving } = stage
 
   // Before paint, so the panel's height transition starts from where it is
   // toward the new menu's height, never from a stale one. The observer follows
-  // later changes inside the menu (fonts, a resized window, the account email).
+  // later changes inside the menu (fonts, a resized window). On phones the
+  // panel scrolls inside itself; each menu arrives at its top.
   useLayoutEffect(() => {
     const panel = panelRef.current
     const layer = currentRef.current
     if (!panel || !layer) return
+    panel.scrollTop = 0
     const apply = () => panel.style.setProperty('--menu-height', `${layer.offsetHeight}px`)
     apply()
     const observer = new ResizeObserver(apply)
     observer.observe(layer)
     return () => observer.disconnect()
-  }, [current?.key, panelRef])
+  }, [current?.id, panelRef])
 
   return (
     <div
@@ -63,27 +59,24 @@ export default function HeaderMenuPanel({
       className="site-header__dropdowns"
       data-lenis-prevent
       data-switching={leaving ? '' : undefined}
-      data-direction={direction || undefined}
       aria-hidden={!open}
       inert={!open ? true : undefined}
     >
       {leaving ? (
         <HeaderMenuLayer
-          key={leaving.key}
-          menu={leaving}
+          key={leaving.id}
+          entry={leaving}
           role="leaving"
           onNavigate={onNavigate}
-          Actions={leaving.kind ? introActions[leaving.kind] : undefined}
         />
       ) : null}
       {current ? (
         <HeaderMenuLayer
-          key={current.key}
-          menu={current}
+          key={current.id}
+          entry={current}
           role="current"
           layerRef={currentRef}
           onNavigate={onNavigate}
-          Actions={current.kind ? introActions[current.kind] : undefined}
         />
       ) : null}
     </div>
@@ -92,25 +85,26 @@ export default function HeaderMenuPanel({
 
 /** One menu: its intro card and its destinations. */
 function HeaderMenuLayer({
-  menu,
+  entry,
   role,
   layerRef,
   onNavigate,
-  Actions,
 }: {
-  menu: HeaderMenuData
+  entry: MenuEntry<HeaderMenuData>
   role: 'current' | 'leaving'
   layerRef?: RefObject<HTMLDivElement | null>
   onNavigate: () => void
-  Actions?: IntroActions
 }) {
+  const { menu } = entry
   const leaving = role === 'leaving'
+  const account = menu.kind === 'account'
   return (
     <div
       ref={layerRef}
       className="site-header__menu-layer"
       data-menu-layer={role}
       data-menu-key={menu.key}
+      data-entry={entry.via}
       aria-hidden={leaving || undefined}
       inert={leaving || undefined}
     >
@@ -122,8 +116,10 @@ function HeaderMenuLayer({
           ['--menu-rows' as string]: String(Math.ceil(menu.tiles.length / 2)),
         }}
       >
-        <HeaderMenuIntro eyebrow={menu.label} blurb={menu.blurb} identity={menu.identity} order={0}>
-          {Actions ? <Actions onNavigate={onNavigate} /> : <HeaderMenuViewLink href={menu.href} onNavigate={onNavigate} />}
+        <HeaderMenuIntro eyebrow={menu.label} blurb={menu.blurb} identity={menu.identity} order={0} account={account}>
+          <HeaderMenuViewLink href={menu.href} label={menu.hrefLabel} onNavigate={onNavigate} />
+          {/* Inside the card, so the grid's tiles count the same on every width. */}
+          {account ? <HeaderAccountRow menu={menu} onNavigate={onNavigate} /> : null}
         </HeaderMenuIntro>
         {menu.tiles.map((tile, index) => (
           <HeaderMenuTile
@@ -131,7 +127,7 @@ function HeaderMenuLayer({
             tile={tile}
             menuKey={menu.key}
             order={index + 1}
-            account={menu.kind === 'account'}
+            account={account}
             onNavigate={onNavigate}
           />
         ))}
@@ -150,6 +146,7 @@ export function HeaderMenuIntro({
   blurb,
   identity,
   order,
+  account = false,
   children,
 }: {
   eyebrow: string
@@ -158,10 +155,16 @@ export function HeaderMenuIntro({
   identity?: string
   /** Its place in the panel's entrance cascade. */
   order?: number
+  /** The account card, which phones replace with HeaderAccountRow. */
+  account?: boolean
   children: ReactNode
 }) {
   return (
-    <div className="site-header__tile site-header__tile--text" style={cascade(order)}>
+    <div
+      className="site-header__tile site-header__tile--text"
+      data-account-intro={account ? '' : undefined}
+      style={cascade(order)}
+    >
       <div>
         <p className="site-header__tile-eyebrow">{eyebrow}</p>
         {identity ? <AccountIdentity identity={identity} /> : null}
@@ -190,13 +193,52 @@ function AccountIdentity({ identity }: { identity: string }) {
   )
 }
 
-export function HeaderMenuViewLink({ href, onNavigate }: { href: string; onNavigate: () => void }) {
+export function HeaderMenuViewLink({ href, label = 'View', onNavigate }: { href: string; label?: string; onNavigate: () => void }) {
   return (
     <Link href={href} className="site-header__tile-view" onClick={onNavigate}>
-      View
+      {label}
       <ArrowRight className="size-4" aria-hidden="true" />
     </Link>
   )
+}
+
+/**
+ * The account card on phones (founder, 2026-12-06): a row like the
+ * destinations under it, led by the viewer's mark as the header trigger draws
+ * it, with the address as its line. It sits inside the card, whose own content
+ * phones hide; wider screens hide the row. CSS shows one or the other, so only
+ * the visible one is read or focused.
+ */
+function HeaderAccountRow({ menu, onNavigate }: { menu: HeaderMenuData; onNavigate: () => void }) {
+  return (
+    <Link
+      href={menu.href}
+      onClick={onNavigate}
+      className="site-header__tile site-header__account-row"
+      data-account-row=""
+    >
+      <span className="site-header__tile-glyph" aria-hidden="true">
+        <AccountMark avatar={menu.avatar} />
+      </span>
+      <span className="site-header__tile-copy">
+        <span className="site-header__tile-label">{menu.hrefLabel ?? menu.label}</span>
+        {menu.identity ? (
+          <span className="site-header__tile-description site-header__account-row-identity" title={menu.identity}>
+            {menu.identity}
+          </span>
+        ) : null}
+      </span>
+      <ChevronRight className="site-header__tile-chevron size-4" aria-hidden="true" />
+    </Link>
+  )
+}
+
+function AccountMark({ avatar }: { avatar?: HeaderAvatar }) {
+  if (avatar?.imageUrl) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img className="site-header__account-row-photo" src={avatar.imageUrl} alt="" width={28} height={28} />
+  }
+  return <span className="site-header__account-row-initial">{avatar?.initial ?? ''}</span>
 }
 
 /**

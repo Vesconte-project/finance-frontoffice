@@ -6,7 +6,6 @@ import { useAuth, useUser } from '@clerk/nextjs'
 import { ChevronDown } from 'lucide-react'
 import HeaderAccountControl from '@/components/HeaderAccountControl'
 import HeaderSearch from '@/components/HeaderSearch'
-import HeaderAccountActions from '@/components/header-menu/HeaderAccountActions'
 import HeaderMenuPanel from '@/components/header-menu/HeaderMenuPanel'
 import HeaderMenuTrigger from '@/components/header-menu/HeaderMenuTrigger'
 import {
@@ -24,8 +23,6 @@ import { ATLAS_PICK_TICKER } from '@/lib/atlas-ticker-pick'
 const PANEL_ID = 'site-header-menu'
 const SEARCH_ID = 'site-header-search'
 const SEARCH_KEY = 'search'
-/* Menus whose intro holds actions instead of the View link, by kind. */
-const INTRO_ACTIONS = { account: HeaderAccountActions }
 
 export default function HeaderBar({ isHome }: { isHome: boolean }) {
   const { isSignedIn } = useAuth()
@@ -37,7 +34,11 @@ export default function HeaderBar({ isHome }: { isHome: boolean }) {
 
   const menus = useMemo<HeaderMenuData[]>(() => {
     if (!isSignedIn) return HEADER_MENUS
-    return [...HEADER_MENUS, accountMenu(user?.primaryEmailAddress?.emailAddress ?? user?.username ?? undefined)]
+    const identity = user?.primaryEmailAddress?.emailAddress ?? user?.username ?? undefined
+    // The same mark the account trigger draws (HeaderAccountControl).
+    const initial = (user?.firstName ?? identity ?? 'Account').trim().charAt(0).toUpperCase()
+    const imageUrl = user?.hasImage && user.imageUrl ? user.imageUrl : undefined
+    return [...HEADER_MENUS, accountMenu(identity, { initial, imageUrl })]
   }, [isSignedIn, user])
 
   const { openKey, stage, toggle, close } = useHeaderDisclosure({ menus, rowRef, panelRef })
@@ -161,7 +162,6 @@ export default function HeaderBar({ isHome }: { isHome: boolean }) {
         open={menuOpen}
         panelRef={panelRef}
         onNavigate={() => close()}
-        introActions={INTRO_ACTIONS}
       />
     </div>
   )

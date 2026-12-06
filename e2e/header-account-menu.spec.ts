@@ -96,7 +96,7 @@ async function openMenu(page: Page, name: RegExp | string) {
   await expect(trigger).toHaveAttribute('aria-expanded', 'true')
   const panel = page.locator('#site-header-menu')
   await expect(panel).toHaveAttribute('aria-hidden', 'false')
-  // The panel opens with a max-height transition; reduced motion still runs it.
+  // The panel opens with a height transition; reduced motion still runs it.
   await page.waitForTimeout(600)
   return panel
 }
@@ -148,7 +148,15 @@ test.describe('signed in', () => {
           await expect(panel.locator('[data-account-identity]')).toHaveText(email)
           // Manage account opens the account page (the account unit), no longer Clerk's modal.
           await expect(panel.getByRole('link', { name: 'Manage account' })).toHaveAttribute('href', '/account')
-          await expect(panel.getByRole('button', { name: 'Sign out' })).toBeVisible()
+          // Signing out lives on the account page: no press in the menu ends the session (2026-12-06).
+          await expect(panel.getByRole('button', { name: 'Sign out' })).toHaveCount(0)
+          if (viewport.name === 'mobile') {
+            // Phones draw the account card as a row like the destinations under it.
+            await expect(panel.locator('[data-account-row]')).toBeVisible()
+            await expect(panel.locator('[data-account-intro] .site-header__tile-eyebrow')).toBeHidden()
+          } else {
+            await expect(panel.locator('[data-account-row]')).toBeHidden()
+          }
           if (viewport.name === 'desktop') {
             // Compact destinations: two rows of tiles as tall as the account card, no empty art area.
             const card = await panel.locator('.site-header__tile--text').boundingBox()
@@ -212,6 +220,20 @@ test.describe('signed in', () => {
         })
         expect(fits).toBe(true)
         expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+        if (width < 768) {
+          // Phones: the address is the account row's line, one line, cut with an
+          // ellipsis when long, the full address in its title.
+          const line = panel.locator('[data-account-row] .site-header__account-row-identity')
+          await expect(line).toHaveText(email)
+          await expect(line).toHaveAttribute('title', email)
+          const box = await line.evaluate((node) => ({
+            lines: Math.round(node.getBoundingClientRect().height / parseFloat(getComputedStyle(node).lineHeight)),
+            right: node.getBoundingClientRect().right,
+          }))
+          expect(box.lines).toBe(1)
+          expect(box.right).toBeLessThanOrEqual(width)
+          return
+        }
         // The email breaks before its @ or ends in an ellipsis, never inside a word,
         // and the full address stays readable.
         const identity = panel.locator('[data-account-identity]')
@@ -240,6 +262,7 @@ test.describe('signed in', () => {
     if (after) {
       await expect(account.getByRole('list').getByRole('link')).toHaveText(['Watchlist', 'Research', 'Alerts', 'Model Lab'])
       await expect(account.getByRole('link', { name: 'Manage account' })).toHaveAttribute('href', '/account')
+      await expect(account.getByRole('button', { name: 'Sign out' })).toHaveCount(0)
     }
   })
 })
