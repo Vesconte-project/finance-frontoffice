@@ -92,8 +92,12 @@ Commits on 7187a19:
 Status:
 - The independent review gave 2a44e8d and c2fe0fa **APPROVE**. Report:
   `scratchpad/fidelity/reviews/CHECK-SUMMARY.md`.
-- The review of 65fa660 and 3e9d045 was running. If it is lost, rerun it: an Opus medium reviewer
-  on `git diff c2fe0fa 3e9d045`.
+- The review of 65fa660 and 3e9d045 also gave **APPROVE**, with one should-fix. A Pro or Premium
+  test on a run with a trained model must assert both that `prediction.luck` is null and that
+  `calibrated` or `skill_above_base_rate` is judged. That test fails if the luck gate moves before
+  the families are judged. There are also doc nits: "typed response model", "origin/main 87989b8"
+  instead of "em produção", and the comment at `model_lab_capabilities.py:273`. The builder was
+  adding them on top of 3e9d045. If that work is lost, add them, then open the PR.
 - Next: open the PR to main, merge on green CI, and verify the release. Keep the flag off until
   unit C is live, then flip `CHECK_SUMMARY_ENABLED` in a small PR.
 
