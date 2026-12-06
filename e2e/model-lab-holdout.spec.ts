@@ -158,12 +158,13 @@ test('it opens once: the mark and the log change, claims are judged twice, a lat
 })
 
 test('contact sheet: the hold-out, sealed and opened, light and dark', async ({ page }) => {
+  // The hold-out and its open action are internal only (finance-backend MINIMUM_PLAN), as in the tests above.
   test.skip(!capture, 'PLAYWRIGHT_CAPTURE=1 writes the contact sheet')
   mkdirSync(out, { recursive: true })
   await page.setViewportSize({ width: 1440, height: 1000 })
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme })
-    for (const [name, path, state] of [['sealed', QUIET, 'role=investor;detail=v2;holdout=kept'], ['seen', QUIET, 'role=investor;detail=v2;holdout=seen'], ['opened', WINNERS, 'role=investor;detail=v2;holdout=kept']] as const) {
+    for (const [name, path, state] of [['sealed', QUIET, 'role=investor;plan=internal;detail=v2;holdout=kept'], ['seen', QUIET, 'role=investor;plan=internal;detail=v2;holdout=seen'], ['opened', WINNERS, 'role=investor;plan=internal;detail=v2;holdout=kept']] as const) {
       await open(page, path, state)
       await openRecord(page)
       await page.evaluate(() => document.fonts.ready)
