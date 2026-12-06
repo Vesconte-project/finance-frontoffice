@@ -185,7 +185,22 @@ Status:
       second read in metadata.
   - **Still differs from the boards:** the audit page keeps the shared `breakit` rows. It has no
     C2b per-row rules, and no delay column chart.
-  - An independent review is running on 5b9ae8d.
+  - **Review.** The independent review took three rounds:
+    1. REQUEST CHANGES. Blocker: `guards_incomplete` was drawn as "None asked for". There were also 8
+       should-fixes, fixed in 1a84d36.
+    2. REQUEST CHANGES. Blocker: the Overview dropped the served row marks. There was one should-fix,
+       a "null run" title. Both are fixed in 8ea855c.
+    3. **APPROVE** on 8ea855c.
+  - **PR open (19:55 UTC).** wt/wave1b and main are merged into the claude branch (08214b2), and
+    `npm run verify` exits 0.
+    [finance-frontoffice#224](https://github.com/Vesconte-project/finance-frontoffice/pull/224) is open.
+  - **Next steps:**
+    1. Wait for CI and Codex, then merge.
+    2. Check Vercel production and main's QA.
+    3. Open a small backend PR that sets `CHECK_SUMMARY_ENABLED` on (the reader is live), then merge
+       it and verify its `backend-api` release.
+  - **Coordination note (S8).** An unknown guard id fails the whole summary closed, so every stat
+    reads Being built. When the backend adds a guard, the frontoffice words for it must ship first.
 
 ### D. Frontoffice step-3 readers
 
