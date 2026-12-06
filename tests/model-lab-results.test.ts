@@ -548,7 +548,7 @@ test('the base rate reads prediction.reliability.base_rate and each step\'s out-
   assert.deepEqual(baseRateView(null), { kind: 'being-built' })
 })
 
-test('the benchmark bar reads stress, then benchmarks.series total_return, then the run index, then the served benchmark equity; never estimated', () => {
+test('the benchmark bar reads stress, then benchmarks.series total_return, then the run index; never worked out from the benchmark equity', () => {
   const benchmarks = { version: 1, declared: 'SPY', basis: 'price', counted_as_trials: false, series: [
     { symbol: 'QQQ', choice: 'big-tech', declared: false, equity: [1, 1.3], total_return: 30, excess_points: null, days_missing: 0 },
     { symbol: 'SPY', choice: 'market', declared: true, equity: [1, 1.18], total_return: 18.2, excess_points: null, days_missing: 0 },
@@ -561,8 +561,9 @@ test('the benchmark bar reads stress, then benchmarks.series total_return, then 
   assert.equal(servedBenchmarkReturn(parseDetail(detailPayload({ benchmarks, dates, series })), 24), 18.2)
   // 3. The run index row's benchmark_return.
   assert.equal(servedBenchmarkReturn(parseDetail(detailPayload({ dates, series })), 24), 24)
-  // 4. The served benchmark equity's last point, as the backend's own total_return is read.
-  assert.ok(Math.abs(servedBenchmarkReturn(parseDetail(detailPayload({ dates, series })), null)! - 12.5) < 1e-9)
+  // Only the benchmark equity served: null (the bar stands as Being built), never (last − 1) × 100 (FV-37).
+  assert.equal(servedBenchmarkReturn(parseDetail(detailPayload({ dates, series })), null), null)
+  assert.equal(headlineBars(parse(payload()).variants[0], parseDetail(detailPayload({ dates, series })), null).benchmark, null)
   // None served: null.
   assert.equal(servedBenchmarkReturn(parseDetail(detailPayload()), null), null)
   assert.equal(servedBenchmarkReturn(null, null), null)

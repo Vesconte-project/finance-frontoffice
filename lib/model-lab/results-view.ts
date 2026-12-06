@@ -80,19 +80,15 @@ export function headlineBars(v: Variant, detail: VariantDetail | null, indexBenc
 /**
  * The benchmark's total return in PERCENT, as served, in this order: the as-run stress row's
  * benchmark return; the declared line of `benchmarks.series` (R5 D2, `total_return`); the run
- * index row's `numbers.benchmark_return` (a single run's own row); the served benchmark equity's
- * last point (`series.benchmark_equity`, the curve the backend's `total_return` is read from). Null when none is served: never estimated.
+ * index row's `numbers.benchmark_return` (a single run's own row). With none of them served the
+ * bar stands as "Being built": a total is never worked out here from the benchmark equity (FV-37). Null when none is served: never estimated.
  */
 export function servedBenchmarkReturn(detail: VariantDetail | null, indexBenchmark: number | null | undefined): number | null {
   const base = baseScenario(detail?.stress)?.benchmarkReturn
   if (base != null) return base
   const declared = detail?.benchmarks?.series.find((line) => line.declared)?.totalReturn
   if (declared != null && Number.isFinite(declared)) return declared
-  if (indexBenchmark != null) return indexBenchmark
-  // The served benchmark equity starts at 1; finance-backend's own `total_return` is (last − 1) × 100.
-  const series = detail?.series?.benchmarkEquity
-  const last = series?.length ? series[series.length - 1] : null
-  return last != null && Number.isFinite(last) && last > 0 ? (last - 1) * 100 : null
+  return indexBenchmark ?? null
 }
 
 /** A served share (0 to 1) in PERCENT, unsigned, one decimal: 0.532 → "53.2%". */
