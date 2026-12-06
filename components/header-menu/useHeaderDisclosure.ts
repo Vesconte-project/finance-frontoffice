@@ -73,6 +73,13 @@ export function useHeaderDisclosure<T extends DisclosureMenu>({
     [close, menus, openKey]
   )
 
+  // A menu already showing takes its fresh data (the account email and mark
+  // arriving after Clerk loads) without replaying its entrance. Adjusted during
+  // render, as the route change below is; it settles once the data matches.
+  const shown = stage.current
+  const fresh = shown ? menus.find((m) => m.key === shown.menu.key) : undefined
+  if (fresh && fresh !== shown?.menu) setStage(showMenu(stage, fresh, false))
+
   // Keep the last menu mounted through the close transition. The compact
   // search closes the menu panel too, so the next menu opens afresh.
   const hasMenu = !!stage.current

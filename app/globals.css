@@ -2326,13 +2326,10 @@ html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-men
   .site-header__dropgrid [data-account-intro] > .site-header__tile-view {
     display: none;
   }
-  .site-header__dropgrid .site-header__tile.site-header__account-row {
+  /* [data-account-row] outranks the rows' border-top rule further down. */
+  .site-header__dropgrid .site-header__tile.site-header__account-row[data-account-row] {
     display: flex;
     border-top: 0;
-  }
-  .site-header__tile-copy:has(.site-header__account-row-identity) {
-    min-width: 0;
-    flex: 1;
   }
   .site-header__dropgrid .site-header__tile:not(.site-header__tile--text) {
     flex-direction: row;

@@ -210,20 +210,25 @@ export function HeaderMenuViewLink({ href, label = 'View', onNavigate }: { href:
  * the visible one is read or focused.
  */
 function HeaderAccountRow({ menu, onNavigate }: { menu: HeaderMenuData; onNavigate: () => void }) {
+  // Named by its label, described by the address, as the destination rows are.
+  const label = menu.hrefLabel ?? menu.label
+  const descriptionId = `header-menu-${menu.key}-row-identity`
   return (
     <Link
       href={menu.href}
       onClick={onNavigate}
       className="site-header__tile site-header__account-row"
       data-account-row=""
+      aria-label={label}
+      aria-describedby={menu.identity ? descriptionId : undefined}
     >
       <span className="site-header__tile-glyph" aria-hidden="true">
         <AccountMark avatar={menu.avatar} />
       </span>
       <span className="site-header__tile-copy">
-        <span className="site-header__tile-label">{menu.hrefLabel ?? menu.label}</span>
+        <span className="site-header__tile-label">{label}</span>
         {menu.identity ? (
-          <span className="site-header__tile-description site-header__account-row-identity" title={menu.identity}>
+          <span id={descriptionId} className="site-header__tile-description site-header__account-row-identity" title={menu.identity}>
             {menu.identity}
           </span>
         ) : null}
