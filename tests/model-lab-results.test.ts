@@ -12,7 +12,7 @@ import { barWords, timeUnitWords, timingClocks, asWritten, auditRan, periodDaysW
 import { foldTable, importanceRanges } from '../lib/model-lab/fixtures/detail'
 import { guardThreshold, guardValue } from '../lib/model-lab/guards'
 import { extraDetail, missingName } from '../lib/missing-value'
-import { bAhead, baseRateView, costBar, fallText, pointsCell, servedBenchmarkReturn, shareText, why, headlineBars, holdUpLines, luckLines, percentText, rangeHoldsZero, pointsBySetting, pointsText, settingGrid, stressBars, symmetricScale, tally, worstFall } from '../lib/model-lab/results-view'
+import { bAhead, baseRateView, costBar, fallText, pointsCell, servedBenchmarkReturn, shareText, why, headlineBars, holdUpLines, luckLines, percentText, rangeHoldsZero, pointsBySetting, pointsText, settingGrid, stressBars, symmetricScale, worstFall } from '../lib/model-lab/results-view'
 import { NOT_SERVED, parseRunIndex } from '../lib/model-lab/run-index'
 import { readRepoFile } from './copy-scan'
 import { parseComparison } from '../lib/model-lab/compare'
@@ -1508,7 +1508,6 @@ test('the Checks tab rows, stress bars and luck rows read the served families', 
   const lines = holdUpLines(d.checkFamilies, d.stress)
   // Luck rows (sharpe above chance, hurdle best_of_n_by_chance) leave "Does it hold up?".
   assert.deepEqual(lines.map((l) => [l.id, l.glyph, l.value]), [['excess_after_costs', 'unclear', '+2.7 pts'], ['costs_x2', 'holds', '+1.4 pts']])
-  assert.deepEqual(tally(lines), { holds: 1, total: 2 })
   const bars = stressBars(d.stress)!
   assert.deepEqual(bars.map((b) => [b.name, b.points]), [['As run', 2.7], ['Costs ×2', 1.4], ['One day late', -0.6], ['First third', 1.2], ['Second third', -0.4], ['Last third', 1.2]])
   assert.equal(pointsText(-0.6), '−0.6 pts')

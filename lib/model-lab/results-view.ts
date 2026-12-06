@@ -236,11 +236,6 @@ export function holdUpLines(families: CheckFamilies | null | undefined, stress?:
   return [...rows].sort((a, b) => at(a.id) - at(b.id)).map((c) => line(c, stress))
 }
 
-/** "6 of 8": the rows of one block that hold, over the rows the block draws. */
-export function tally(lines: readonly CheckLine[]): Readonly<{ holds: number; total: number }> {
-  return { holds: lines.filter((l) => l.glyph === 'holds').length, total: lines.length }
-}
-
 /**
  * "Could it be luck?" on the internal plan: Sharpe above chance and deflated Sharpe from the
  * claim family, the fluke chance (the set's `overfit_probability`, a set only), other seeds from

@@ -5,6 +5,7 @@ import PromptPanel from '@/components/ui/PromptPanel'
 import { buttonClass } from '@/components/ui/Button'
 import { PhoneLine } from '../PhoneFold'
 import AvailTag from '../frame/AvailTag'
+import { LockedBody } from '../frame/BlockFrame'
 import { GuardWarning } from '../run/RunBlocks'
 import { BaseRateLine, StressView, TestWithHoldOut, holdOutDrawn } from './ChecksBlocks'
 import { GlyphKey, GlyphMark } from './marks'
@@ -201,7 +202,7 @@ export function ChecksTally({ summary, href, first }: { summary: CheckSummaryRea
         ) : null}
         <span className="text-caption leading-snug text-content-secondary" data-tally-caption="">{tally.kind === 'served' ? tally.caption : 'Shown on the Pro plan and above.'}</span>
         {tally.kind === 'served' ? allEvidence : <Link href={PLANS_HREF} className="ml-auto inline-flex min-h-11 items-center text-body-sm text-content-primary underline underline-offset-2 md:min-h-0" data-see-plans="">See plans</Link>}
-        {tally.kind === 'served' ? <GlyphKey className="col-span-2 flex-nowrap justify-between gap-x-2 whitespace-nowrap text-[11px] md:hidden [&_li]:gap-1" /> : null}
+        {tally.kind === 'served' ? <GlyphKey className="col-span-2 flex-nowrap justify-between gap-x-2 whitespace-nowrap text-[12px] md:hidden [&_li]:gap-1" /> : null}
       </div>
     </div>
   )
@@ -241,21 +242,6 @@ function Rows({ lines, href, label, tight }: { lines: readonly CheckLine[]; href
   )
 }
 
-/** Rows a plan does not see: their fixed names and an empty slot, hidden values never sent (FV-37). */
-function LockedRows({ names, className }: { names: readonly string[]; className?: string }) {
-  return (
-    <ul className={cn('divide-y divide-[var(--line)]', className)} data-locked-rows={names.length}>
-      {names.map((name) => (
-        <li key={name} aria-label={`${name}: locked on your plan`} className="flex min-h-9 items-center gap-3 py-1.5 text-body-sm max-md:min-h-11" data-locked-row="">
-          <span aria-hidden="true" className="w-4 shrink-0" />
-          <span aria-hidden="true" className="min-w-0 flex-1 text-content-primary">{name}</span>
-          <span aria-hidden="true" className="h-2 w-16 shrink-0 rounded-sm bg-[var(--line)]" data-locked-slot="" />
-        </li>
-      ))}
-    </ul>
-  )
-}
-
 const FamilyRule = () => <div aria-hidden="true" className="h-0.5 bg-[var(--line)]" data-family-rule="" />
 
 /** "Locked · plan" with "See plans", in a locked card's header (desktop) and as a row in the open line (phone). */
@@ -267,10 +253,10 @@ function LockHead() {
     </span>
   )
 }
-function LockRow({ words }: { words: string }) {
+function LockRow() {
   return (
     <div className="mt-2.5 flex items-center justify-between gap-2.5 text-[13px] text-content-secondary md:hidden" data-lock-row="">
-      <span><AvailTag tag="Locked · plan" className="mr-1.5" />{words}</span>
+      <AvailTag tag="Locked · plan" />
       <Link href={PLANS_HREF} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'min-h-11 shrink-0')}>See plans</Link>
     </div>
   )
@@ -341,8 +327,9 @@ function placeboOf(summary: CheckSummaryRead | undefined, families: CheckFamilie
   return { glyph: null, value: null, missing: null, locked: false, building: true, words: 'being built', short: 'Being built' }
 }
 
+/** The audit row; locked, it is one of the card's locked rows (the caller's `LockedBody`). */
 function PlaceboRow({ placebo, href }: { placebo: Placebo; href: string }) {
-  if (placebo.locked) return <LockedRows names={['Placebo and leakage']} />
+  if (placebo.locked) return null
   return (
     <ul className="divide-y divide-[var(--line)]" aria-label="Leakage audit">
       <li className={TARGET} data-check-line="placebo" data-placebo-value={placebo.value ?? (placebo.building ? 'being-built' : 'missing')}>
@@ -396,10 +383,8 @@ export default function ChecksTab(p: Props) {
         </>
       ) : p.familiesLocked ? (
         <>
-          <LockRow words="Shown on the Pro plan and above." />
-          <LockedRows names={LOCKED_HOLD_UP.claims} />
-          <FamilyRule />
-          <LockedRows names={LOCKED_HOLD_UP.stress} />
+          <LockRow />
+          <LockedBody structure={{ rows: [...LOCKED_HOLD_UP.claims, ...LOCKED_HOLD_UP.stress] }} reason={reasonText(p.familiesReason ?? 'pro_plan_required')} />
         </>
       ) : (
         <p className="py-2 text-body-sm"><MissingValue variant="label" reason={reasonWord(p.familiesReason ?? 'not_recorded')} detail={reasonText(p.familiesReason ?? 'not_recorded')} subject="Claims and stress tests" /></p>
@@ -471,10 +456,9 @@ export default function ChecksTab(p: Props) {
         </>
       ) : (
         <>
-          <LockRow words="See how far chance alone gets, on the internal plan." />
-          <LockedRows names={lockedLuckNames} />
-          <FamilyRule />
-          <PlaceboRow placebo={placebo} href={href('leak')} />
+          <LockRow />
+          <LockedBody structure={{ rows: [...lockedLuckNames, ...(placebo.locked ? ['Placebo and leakage'] : [])] }} reason="See how far chance alone gets, on the internal plan." />
+          {placebo.locked ? null : <><FamilyRule /><PlaceboRow placebo={placebo} href={href('leak')} /></>}
         </>
       )}
     </CheckCard>
@@ -526,10 +510,8 @@ export default function ChecksTab(p: Props) {
         </>
       ) : p.guardsLocked ? (
         <>
-          <LockRow words="Shown on the Pro plan and above." />
-          <LockedRows names={guardNames} className="md:grid md:grid-cols-2 md:gap-x-8 md:divide-y-0 md:[&>li]:border-t md:[&>li]:border-[var(--line)]" />
-          <FamilyRule />
-          <LockedRows names={['Placebo and leakage']} />
+          <LockRow />
+          <LockedBody structure={{ columns: [...guardNames, 'Placebo and leakage'] }} reason={reasonText(p.guardsReason ?? 'pro_plan_required')} />
         </>
       ) : (
         <p className="py-2 text-body-sm"><MissingValue variant="label" reason={reasonWord(p.guardsReason ?? 'not_recorded')} detail={reasonText(p.guardsReason ?? 'not_recorded')} subject="Guards" /></p>
@@ -630,7 +612,7 @@ export function EvidenceIndex({ href, back, lines, guards, luckLocked, summary, 
                 <span className="text-body-sm">{EVIDENCE_TITLE[page]}</span>
                 <span className="min-w-0 max-md:col-start-1 max-md:row-start-2">{status[page]}</span>
                 <span aria-hidden="true" className="text-content-muted max-md:col-start-2 max-md:row-span-2 max-md:row-start-1">›</span>
-                <span className="text-[11px] text-content-muted md:col-span-2 md:col-start-2">{backs(page, luckLocked)}</span>
+                <span className="text-[12px] text-content-muted md:col-span-2 md:col-start-2">{backs(page, luckLocked)}</span>
               </Link>
             </li>
           ))}

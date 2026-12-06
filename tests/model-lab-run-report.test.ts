@@ -121,25 +121,22 @@ test('blocks: ok when served, not_applicable, not evaluated with its reason, loc
   assert.equal(partial.state, 'not_evaluated')
 })
 
-test('the leakage audit and when data was known stand on their own tab beside Checks for every plan (FV-38): served is drawn, null says why, absent is not served', async () => {
+test('the leakage audit and when data was known are evidence under Checks, not a tab (FV-38, FV-40): served is drawn, null says why, absent is not served', async () => {
   for (const plan of ['free', 'pro', 'internal'] as const) {
     const caps = parseCapabilities(fixtureCapabilities('v1', plan))
     const { results, variant, detail } = await single({ detail: 'audit' })
     const checks = reportBlocks(caps, data(detail, results, variant), plan).checks
     const of = (id: string) => checks.find((b) => b.id === id)
-    // Both on the "Leakage and timing" tab, after Checks: not a block tab each, not an Overview block; no plan gate (backend MINIMUM_PLAN has none).
+    // Both evidence under Checks (the audit's page, the timing on Worst fall): not a block tab each, not an Overview block, and no tab of their own.
     assert.equal(of('honesty.leakage_audit')?.state, 'ok', plan)
     assert.equal(of('data.timing')?.state, 'ok', plan)
     const layout = reportLayout([...checks], results.job)
     assert.ok(!layout.tabs.some((t) => t.blockId === 'data.timing' || t.blockId === 'honesty.leakage_audit'))
     assert.ok(!layout.overview.includes('data.timing'))
-    assert.deepEqual([layout.checks, layout.data], [true, true])
-    assert.deepEqual(reportTabs(layout).slice(-2), [{ key: 'checks', label: 'Checks' }, { key: 'data', label: 'Leakage and timing' }])
-    assert.equal(readReportTab('data', false, layout), 'data')
-    // A job listing neither has no such tab, and the address falls back to the Overview.
-    const without = reportLayout(checks.filter((b) => b.id !== 'data.timing' && b.id !== 'honesty.leakage_audit'), results.job)
-    assert.equal(without.data, false)
-    assert.equal(readReportTab('data', false, without), 'overview')
+    assert.equal(layout.checks, true)
+    assert.deepEqual(reportTabs(layout).at(-1), { key: 'checks', label: 'Checks' })
+    // The retired "Leakage and timing" address falls back to the Overview.
+    assert.equal(readReportTab('data', false, layout), 'overview')
   }
   const caps = parseCapabilities(fixtureCapabilities('v1', 'pro'))
   // A run that did not ask for the audit: not evaluated, with the served reason in words.
@@ -283,22 +280,22 @@ test('tabs: addressable, Variants only for a set, anything else is the Overview'
 
 test('tabs follow each job\'s ResultBlocks row: its Overview blocks, its tabs, then Checks, then Leakage and timing', () => {
   const caps = parsedCaps()
-  // Beat a benchmark, as the board draws it: Overview · Worst fall · Trades and costs · Checks; then the
-  // data story the board left out (FV-38), on its own tab: Leakage and timing.
+  // Beat a benchmark, as the board draws it: Overview · Worst fall · Trades and costs · Checks; the data
+  // story the round-3 board left out (FV-38) is evidence under Checks (FV-40), with no tab of its own.
   const beat = reportLayout(jobBlocks(caps, 'beat'), 'beat')
   assert.deepEqual(beat.overview, ['outcome.headline', 'outcome.equity'])
-  assert.deepEqual(reportTabs(beat).map((t) => t.label), ['Overview', 'Worst fall', 'Trades and costs', 'Checks', 'Leakage and timing'])
-  assert.deepEqual(reportTabs(beat).map((t) => t.key), ['overview', 'falls', 'costs', 'checks', 'data'])
-  // Blocks no board draws (each year, episodes, regimes, the model's parts) get no block tab; when data was known stands on Leakage and timing.
+  assert.deepEqual(reportTabs(beat).map((t) => t.label), ['Overview', 'Worst fall', 'Trades and costs', 'Checks'])
+  assert.deepEqual(reportTabs(beat).map((t) => t.key), ['overview', 'falls', 'costs', 'checks'])
+  // Blocks no board draws (each year, episodes, regimes, the model's parts) get no block tab; when data was known stands on Worst fall.
   for (const gone of ['outcome.periods', 'outcome.named_episodes', 'context.regimes', 'why.importance', 'data.folds', 'data.timing']) {
     assert.ok(!beat.tabs.some((t) => t.blockId === gone), gone)
   }
   // Every job the ResultBlocks board draws follows its row, whatever order the backend lists.
   const row = (job: string) => { const l = reportLayout(jobBlocks(caps, job), job); return { overview: l.overview, tabs: l.tabs.map((t) => t.blockId), labels: reportTabs(l).map((t) => t.label) } }
-  assert.deepEqual(row('beat'), { overview: ['outcome.headline', 'outcome.equity'], tabs: ['outcome.drawdowns', 'tradability.costs'], labels: ['Overview', 'Worst fall', 'Trades and costs', 'Checks', 'Leakage and timing'] })
-  assert.deepEqual(row('rise'), { overview: ['outcome.headline', 'outcome.equity'], tabs: ['outcome.drawdowns', 'tradability.costs'], labels: ['Overview', 'Worst fall', 'Trades and costs', 'Checks', 'Leakage and timing'] })
+  assert.deepEqual(row('beat'), { overview: ['outcome.headline', 'outcome.equity'], tabs: ['outcome.drawdowns', 'tradability.costs'], labels: ['Overview', 'Worst fall', 'Trades and costs', 'Checks'] })
+  assert.deepEqual(row('rise'), { overview: ['outcome.headline', 'outcome.equity'], tabs: ['outcome.drawdowns', 'tradability.costs'], labels: ['Overview', 'Worst fall', 'Trades and costs', 'Checks'] })
   // Gain before loss: Wins and losses + Time to outcome, then Return over time, then Checks; no falls or costs tab.
-  assert.deepEqual(row('barrier'), { overview: ['outcome.wins_losses', 'outcome.time_to_outcome'], tabs: ['outcome.equity'], labels: ['Overview', 'Return over time', 'Checks', 'Leakage and timing'] })
+  assert.deepEqual(row('barrier'), { overview: ['outcome.wins_losses', 'outcome.time_to_outcome'], tabs: ['outcome.equity'], labels: ['Overview', 'Return over time', 'Checks'] })
   assert.deepEqual(row('size').overview, ['prediction.predicted_vs_actual', 'prediction.error_by_size'])
   assert.deepEqual(row('size').tabs, [])
   assert.deepEqual(row('crash').overview, ['risk_event.falls_caught', 'risk_event.false_alarms'])
@@ -312,9 +309,8 @@ test('tabs follow each job\'s ResultBlocks row: its Overview blocks, its tabs, t
   // A new block that a board draws gets a tab with its own words.
   const grown = reportLayout([{ id: 'outcome.headline' }, { id: 'outcome.equity' }, { id: 'ranking.turnover' }, { id: 'honesty.checks' }])
   assert.deepEqual(reportTabs(grown), [{ key: 'overview', label: 'Overview' }, { key: 'turnover', label: 'Turnover' }, { key: 'checks', label: 'Checks' }])
-  // A job with no check block has no Checks tab; with no audit or timing block, no Leakage and timing tab.
+  // A job with no check block has no Checks tab.
   assert.equal(reportLayout([{ id: 'outcome.headline' }, { id: 'outcome.equity' }]).checks, false)
-  assert.equal(reportLayout([{ id: 'outcome.headline' }, { id: 'outcome.equity' }]).data, false)
 })
 
 test('lead variant: the asked one, else the kept one, else the base one, never the best', () => {

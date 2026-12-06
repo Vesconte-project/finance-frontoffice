@@ -223,7 +223,7 @@ export default function RunReport(props: Props) {
     return frame(b, null, { element, className: minHeight })
   }
   const auditView = dataBlock(auditBlock, 'data.leakage-audit', d?.leakageAudit, 'grid md:min-h-[200px]', (b) => (
-    <BeingBuilt size="block" height={700} label={b.title} headingLevel="h3" element="data.leakage-audit">Each test breaks the data on purpose. Each row says what a good run shows.</BeingBuilt>
+    <BeingBuilt size="block" height={700} label={b.title} headingLevel="h3" element="data.leakage-audit">Each test breaks the data on purpose, and each row says what a good run shows.</BeingBuilt>
   ), () => <LeakageAuditView audit={d!.leakageAudit!} accent={accent} />)
   const timingView = dataBlock(timingBlock, 'data.timing', d?.timing, 'grid md:min-h-[360px]', (b) => (
     <BeingBuilt size="block" height={360} label={b.title} headingLevel="h3" element="data.timing">When each input was measured, used and traded.</BeingBuilt>
@@ -285,7 +285,7 @@ export default function RunReport(props: Props) {
   const evidenceBody = (page: EvidencePage): React.ReactNode => {
     switch (page) {
       case 'leak':
-        return auditView ?? <BeingBuilt size="block" height={700} label="Placebo and leakage" headingLevel="h3" element="data.leakage-audit">Each test breaks the data on purpose. Each row says what a good run shows.</BeingBuilt>
+        return auditView ?? <BeingBuilt size="block" height={700} label="Placebo and leakage" headingLevel="h3" element="data.leakage-audit">Each test breaks the data on purpose, and each row says what a good run shows.</BeingBuilt>
       case 'timing':
         return timingView ?? <BeingBuilt size="block" height={360} label="When data was known" headingLevel="h3" element="data.timing">When each input was measured, used and traded.</BeingBuilt>
       case 'luck':
