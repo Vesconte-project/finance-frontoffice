@@ -155,8 +155,26 @@ Status:
 - **Scope.** Composer run-context, Runs search (ticker/date/q), the compare picker search,
   per-variant worst fall, and compare calendar-year reasons. All of them read fields that backend
   #211 already serves.
-- A builder was running in local worktree `wt/step3-readers` (from 87989b8).
-- Then: independent review, PR, merge, and verify Vercel and main QA.
+- **Built.** b867088 is merged into the branch at cd4e551. The independent review returned
+  **REQUEST CHANGES**. Do not merge to main before the fixes are reviewed.
+  - **Blocker B1.** The Composer's last-run line labels the served benchmark return with the
+    benchmark chosen in the live composer state (`Composer.tsx:760`). It must use the served
+    symbol, or "vs benchmark".
+  - **Should-fix:**
+    - The Free semicolon spacing.
+    - The scatter fall axis is clamped at 0, with decimals chosen from the tick step.
+    - The dots' accessible names include the setting value.
+    - The context reader degrades one part at a time instead of failing whole.
+    - The search error is announced.
+    - The "Lands in <thesis title>" wording.
+- **Deviation for the founder.** The board RunSet.dc.html draws a v1…v12 label next to each
+  scatter dot. The build has no visible dot labels; each id is in the dot's accessible name and
+  tooltip, because 30 labels collide.
+- The builder was applying the fixes in `wt/step3-readers`. After them: a re-review, then the PR,
+  then the merge, then a check of Vercel and main QA.
+- **Infrastructure note.** The canonical `npm run qa:browser` is blocked here: the placeholder
+  Clerk keys redirect the runtime setup. Builders and reviewers ran a production build, a stub
+  backend and Playwright by hand.
 
 ### E. Install ml-lab 825ff07 (it also brings ml-lab #28, the Prudent guard, and #29, P3a)
 
