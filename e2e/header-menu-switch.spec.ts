@@ -226,21 +226,32 @@ test.describe('switching menus', () => {
         await page.evaluate(() => { document.documentElement.dataset.headerBackdrop = 'blur' })
         await trigger(page, 'Today').click()
         await settle(page)
+        // Step only what the switch starts: the open menu's own entrance finished long ago.
+        await page.evaluate(() => { (window as unknown as { before: Set<Animation> }).before = new Set(document.getAnimations()) })
         await trigger(page, ACCOUNT).click()
         await page.locator(LEAVING).waitFor()
-        await page.evaluate(() => document.getAnimations().forEach((animation) => animation.pause()))
+        const step = (time: number | null) => page.evaluate((ms) => {
+          const before = (window as unknown as { before: Set<Animation> }).before
+          for (const animation of document.getAnimations()) {
+            if (before.has(animation)) continue
+            if (ms === null) animation.play()
+            else { animation.pause(); animation.currentTime = ms }
+          }
+        }, time)
         mkdirSync(directory, { recursive: true })
         for (const ms of [0, 60, 120, 180, 260, 400]) {
-          await page.evaluate((time) => document.getAnimations().forEach((animation) => { animation.currentTime = time }), ms)
+          await step(ms)
           await page.screenshot({ path: join(directory, `${viewport.name}-${colorScheme}-${String(ms).padStart(3, '0')}ms.png`) })
         }
-        await page.evaluate(() => document.getAnimations().forEach((animation) => animation.play()))
+        await step(null)
         await settle(page)
         await page.screenshot({ path: join(directory, `${viewport.name}-${colorScheme}-account-menu.png`) })
         await page.keyboard.press('Escape')
         // Sign out's new home: the account page's title row.
         await page.goto('/account')
         await page.locator('[data-account-sign-out]').waitFor()
+        await page.locator('section[aria-label="Signed in as"]:not([aria-busy])').waitFor()
+        await page.locator('.cl-profileSection').first().waitFor({ timeout: 15_000 })
         await hideDevOverlay(page)
         await page.screenshot({ path: join(directory, `${viewport.name}-${colorScheme}-account-page.png`) })
       }
