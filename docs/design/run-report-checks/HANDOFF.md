@@ -93,9 +93,9 @@ Status:
 - The independent review gave 2a44e8d and c2fe0fa **APPROVE**. Report:
   `scratchpad/fidelity/reviews/CHECK-SUMMARY.md`.
 - The review of 65fa660 and 3e9d045 also gave **APPROVE**. Its should-fix is in 4cc4807.
-- **PR open: [finance-backend#212](https://github.com/Vesconte-project/finance-backend/pull/212).** Merge it on green
-  CI, then check that the latest `finance-prod/backend-api` generation succeeded. Keep
-  `CHECK_SUMMARY_ENABLED` off until unit C is live, then flip it in a small PR.
+- **Merged and released:** [finance-backend#212](https://github.com/Vesconte-project/finance-backend/pull/212)
+  merged as a6f7107, release g286 success. Next: once unit C is live on Vercel, flip
+  `CHECK_SUMMARY_ENABLED` in a small PR.
 
 ### B. Backend bundle gate (REQ-059, comment on ENG-352)
 
