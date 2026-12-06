@@ -150,6 +150,26 @@ Status:
   `wt/plan-reasons` (94a5cc2, a test that pins every plan reason). A builder was running there.
   Its commits are container-local: if they are lost, rebuild from the spec.
 
+- **State (17:40 UTC).** Built on local `wt/wave1b`: 09ad5c9, f770cbe, f2a3927, f50c486, not pushed.
+  - `npm run verify` passes.
+  - The affected specs pass, apart from Clerk-placeholder noise.
+  - The canonical browser QA is blocked by the placeholder Clerk keys.
+  - A fix round was sent:
+    - phone line summaries come only from served `check_summary` groups, with no counting of row
+      marks;
+    - wording for guards that were not run;
+    - the leak evidence page re-laid for phones (1932 px, against a 1700 px limit);
+    - evidence pages follow the C2 boards;
+    - a red guard warning edge;
+    - focus returns on Back;
+    - page titles;
+    - the drivers status;
+    - then a merge of the branch with the step-3 readers, with conflicts in RunReport,
+      CompareBlocks, compare page and package.json.
+- **Founder question pending.** The board draws a "See plans" link, against the earlier decision 5
+  ("no upgrade button"). It is kept switchable until he rules.
+- Then: independent review, then one PR to main with C and D together.
+
 ### D. Frontoffice step-3 readers
 
 - **Scope.** Composer run-context, Runs search (ticker/date/q), the compare picker search,
