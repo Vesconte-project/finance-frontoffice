@@ -169,14 +169,37 @@ Status:
 - **Founder question pending.** The board draws a "See plans" link, against the earlier decision 5
   ("no upgrade button"). It is kept switchable until he rules.
 - Then: independent review, then one PR to main with C and D together.
+- **State (18:25 UTC).** The fix round is done on local `wt/wave1b`: 05a8dc1 (the fixes), 29d077f
+  (every evidence entry says what was served, or Being built). 11a594e and 5b9ae8d merge
+  `claude/youthful-tesla-kitdgc` (up to 721a6b5). Not pushed. `npm run verify` passes (1070 unit
+  tests). Of the browser specs, 109 passed, 6 were skipped and 1 failed. The failure is Clerk
+  placeholder console noise.
+  - **Plan.** D (PR #223) merges first, as its own PR. Then `wt/wave1b` merges into the claude
+    branch, and a new PR follows for C.
+  - **Builder deviations, for the founder:**
+    - The red guard-warning edge goes against the design-system rule "a warning is ink, never
+      red". It is recorded in `docs/design/design-system.md` as pending.
+    - `CHECKS_PLANS_ACTION` in `ChecksTab.tsx` (true) switches every "See plans" action.
+    - On Free, the Under stress line reads "Locked · plan".
+    - Document titles are "Page · Run", not "Page · Dec 4 run · Model Lab", which would need a
+      second read in metadata.
+  - **Still differs from the boards:** the audit page keeps the shared `breakit` rows. It has no
+    C2b per-row rules, and no delay column chart.
+  - An independent review is running on 5b9ae8d.
 
 ### D. Frontoffice step-3 readers
 
 - **Scope.** Composer run-context, Runs search (ticker/date/q), the compare picker search,
   per-variant worst fall, and compare calendar-year reasons. All of them read fields that backend
   #211 already serves.
-- **Built.** b867088 is merged into the branch at cd4e551. The independent review returned
-  **REQUEST CHANGES**. Do not merge to main before the fixes are reviewed.
+- **State (18:25 UTC).** The fixes are reviewed, and
+  [finance-frontoffice#223](https://github.com/Vesconte-project/finance-frontoffice/pull/223) is
+  open from `claude/youthful-tesla-kitdgc`.
+  - **Codex P1.** `niceTicks` looped forever on near-equal worst falls during server render. It is
+    fixed in 721a6b5: an epsilon on the bounds, a bounded loop, and tests. The thread is answered.
+  - **Next:** merge on green CI, then check Vercel production and main's Frontend QA.
+- **History.** b867088 was merged into the branch at cd4e551. The first independent review
+  returned REQUEST CHANGES (below); everything listed there is now fixed.
   - **Blocker B1.** The Composer's last-run line labels the served benchmark return with the
     benchmark chosen in the live composer state (`Composer.tsx:760`). It must use the served
     symbol, or "vs benchmark".
@@ -202,9 +225,13 @@ Status:
   merged as 3ebbe42005e882c862ebf9ec7dfb71ddee0066a6. It had an independent APPROVE, green CI and a
   clean Codex review. The canary is in the PR body.
 - **Release verified:** `finance-prod/research-runtime/16a9e0d36a0ceb03/g99` = success on 3ebbe42.
-- **Binding PR open:** [finance-infra#290](https://github.com/Vesconte-project/finance-infra/pull/290) (63ba248).
-  Its independent review was running. Merge it on green CI and an APPROVE.
-- **Then:** give Francisco the server-agent text, `install/SERVER-AGENT-825.md` in this folder.
+- **Binding merged (06/12 ~18:25 UTC):** [finance-infra#290](https://github.com/Vesconte-project/finance-infra/pull/290)
+  (63ba248) merged as `2241f12696250e72240b995af8d47cdfe6d85a80`. It had an independent APPROVE,
+  green CI (schema-proof included) and a clean Codex review. That merge is the `$SHA` of the
+  server-agent text.
+- **Server-agent text given to Francisco** (`install/SERVER-AGENT-825.md` in this folder, with
+  `$SHA` = 2241f12…). **Open:** the install by the server agent, then the canary result recorded
+  on ENG-376 and ENG-338.
 - **Canary.** `audit_version` and `comparison_lags` cannot be read after a run. Prove the install with:
   - a strict run at h=10 whose lead-lag audit is ok;
   - a thorough single-variant run at h=10 whose planted row has `shift_days` = 10 and
