@@ -33,6 +33,9 @@ const FIXTURE_TICKERS = {
   QAF: { name: 'Qa Foreign Filer plc', price: 58.2, change: 0.4, changePercent: 0.69, marketCapText: '$62B' },
   // Quarterly exploration round 2: fifteen fiscal years with quarters, free cash flow negative in some quarters.
   QAQ: { name: 'Qa Fifteen Years of Quarters Inc.', price: 212.4, change: 1.1, changePercent: 0.52, marketCapText: '$1.2T' },
+  // Quarterly exploration round 6: growth over a long history with a change of reporting currency, and a short one.
+  QAG35: { name: 'Qa Thirty Five Years of Growth SE', price: 88.1, change: 0.3, changePercent: 0.34, marketCapText: '$41B' },
+  QAG3: { name: 'Qa Three Years Inc.', price: 23.4, change: -0.2, changePercent: -0.85, marketCapText: '$2.1B' },
   QAS: { name: 'Qa Short Inc.', price: 341.07, change: 2.41, changePercent: 0.71, marketCapText: '$4.98T' },
   QAM: { name: 'Quality Assurance Micro Devices, Inc.', price: 630.63, change: -4.12, changePercent: -0.65, marketCapText: '$1.03T' },
   QAL: {
@@ -729,6 +732,10 @@ function qaqRows(statementType, periodType) {
 }
 
 export function tickerFinancialStatementsFixture(ticker, statementType, periodType = null) {
+  if (ticker === 'QAG35' || ticker === 'QAG3') {
+    const rows = periodType === 'quarterly' ? [] : growthHistoryRows(ticker, statementType ?? 'income_statement')
+    return { available: true, reason: rows.length ? null : 'no_financial_statement_rows', symbol: ticker, latestOnly: true, limit: 500, truncated: false, count: rows.length, rows }
+  }
   if (ticker === 'QAQ') {
     const rows = qaqRows(statementType, periodType === 'quarterly' ? 'quarterly' : 'annual')
     return { available: true, reason: rows.length ? null : 'no_financial_statement_rows', symbol: ticker, latestOnly: true, limit: 500, truncated: false, count: rows.length, rows }
@@ -918,4 +925,36 @@ export function tickerDisclosuresFixture(ticker) {
     sourceMetadata: {}, dataQualityFlags: {}, confidence: 'high',
   }] : []
   return { available: true, reason: null, symbol: ticker, count: rows.length, snapshotMode: 'latest', isPointInTime: false, unavailableDomains: [], rows }
+}
+
+/**
+ * Round 6 (growth without a table): QAG35 reports FY1991-FY2025 and moves its reporting
+ * currency from USD to EUR in FY2019 (the first EUR year carries the proposed
+ * `reportingCurrencyChange` flag, and no growth row across the change, as the pipeline
+ * returns none); QAG3 has FY2023-FY2025 only. Revenue and revenue growth only. Invented.
+ */
+function growthHistoryRows(ticker, statementType) {
+  if (statementType !== 'income_statement') return []
+  const growth = ticker === 'QAG3'
+    ? { 2024: 0.18, 2025: 0.12 }
+    : { 1992: 0.19, 1993: 0.17, 1994: 0.2, 1995: 0.16, 1996: 0.14, 1997: 0.15, 1998: 0.12, 1999: 0.13, 2000: 0.08, 2001: -0.05, 2002: 0.01,
+        2003: 0.07, 2004: 0.1, 2005: 0.09, 2006: 0.11, 2007: 0.08, 2008: 0.03, 2009: -0.08, 2010: 0.07, 2011: 0.06, 2012: 0.05,
+        2013: 0.06, 2014: 0.05, 2015: 0.04, 2016: 0.03, 2017: 0.05, 2018: 0.04, 2019: 0.03, 2020: -0.04, 2021: 0.11, 2022: 0.09,
+        2023: 0.05, 2024: 0.04, 2025: 0.03 }
+  const first = ticker === 'QAG3' ? 2023 : 1991
+  const rows = []
+  let level = ticker === 'QAG3' ? 1.2e9 : 3e9
+  for (let year = first; year <= 2025; year += 1) {
+    if (year > first) level *= 1 + growth[year]
+    const eur = ticker === 'QAG35' && year >= 2019
+    const currency = eur ? 'EUR' : 'USD'
+    const periodEnd = `${year}-12-31`
+    const base = { symbol: ticker, statementType: 'income_statement', periodType: 'annual', fiscalYear: year, fiscalQuarter: null, periodEnd,
+      knownAt: `${year + 1}-02-15T00:00:00Z`, sourceUpdatedAt: null, ingestedAt: null, methodologyVersion: 'fixture' }
+    rows.push({ ...base, lineItemId: 'revenue', displayLabel: LINE_LABELS.revenue ?? 'Revenue', value: eur ? level * 0.89 : level, currency, source: 'fixture',
+      dataQualityFlags: year === 2019 && eur ? { reportingCurrencyChange: { from: 'USD', to: 'EUR', firstPeriodEnd: periodEnd } } : {} })
+    const changed = ticker === 'QAG35' && year === 2019
+    if (year > first && !changed) rows.push({ ...base, lineItemId: 'revenue_growth_yoy', displayLabel: 'Revenue growth', value: growth[year], currency: null, source: 'derived_reported_statements', dataQualityFlags: {} })
+  }
+  return rows.sort((left, right) => right.periodEnd.localeCompare(left.periodEnd))
 }

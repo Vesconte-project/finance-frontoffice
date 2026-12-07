@@ -457,3 +457,21 @@ The words below reached the builder through the coordinator, translated into Eng
 - **Screen:** round 4, Revenue, the Pace card: "Slowing" over two bars, since 2011 and the last three years.
 - **Gist:** two bars in a small card is not an answer; growth over time horizons must be a pattern that scales to every metric and comes from the pipeline.
 - **Changed:** round 5 checks how other research sites show growth by horizon and folds the rates into the Growth block.
+
+**FV-?? · 2026-12-07 · accepted · free cash flow as year bars with the quarters on hover, one series in Quarters (round 5)**
+- **Words (translated):** "Looks good to me."
+- **Screen:** round 5, Free cash flow: one bar per fiscal year (red when negative) with the year's four quarters in a tag above the bars on hover or tap; in Quarters one continuous series in one colour with light year lines.
+- **Gist:** closed. A value that can go below zero is drawn without a tonal ramp inside the year.
+
+**FV-?? · 2026-12-07 · rejected · a lock chip that opens a bottom sheet on phones (round 5)**
+- **Words (translated):** "We are always supposed to use the pop-up panel. If we don't like it, you change how it works for smaller screens. It always has to use the same format. We can't go changing case by case, because then it's a mess to maintain and it doesn't scale."
+- **Screen:** round 5, Revenue in Quarters at 390 px: blurred locked bars with a chip "Free account: 5 years" that opened the prompt as a sheet.
+- **Gist:** the PromptPanel is the only locked/invite surface; small areas get a compact form of the same panel, decided once inside the component, never a per-page chip or sheet. His suggestion: over the blurred bars, the panel's own network-and-lock visual, the line "Free account: 5 years" and the Create account button under it.
+- **Changed:** round 6 adds a container-size rule to PromptPanel and removes the chip and the sheet.
+- **Rule:** one PromptPanel format everywhere; small containers are handled inside the component.
+
+**FV-?? · 2026-12-07 · rejected · growth rates by horizon as a table under the growth bars (round 5, `gr=table`)**
+- **Words (translated):** "Think better. Imagine a company already has data since 1990, are you going to put 'since' that? And if the currency changed? You have to do things properly. And a little table underneath doesn't improve it and makes it ugly."
+- **Screen:** round 5, Revenue's Growth block: the yearly growth bars and a table of 1/3/5/10-year and since-2011 rates, as reported and after inflation.
+- **Gist:** fixed horizons only (never "since <first year>"); the design must hold for 35 years of history and for 3, and stay right across a change of reporting currency; it stays visual, no table.
+- **Changed:** round 6 draws a rolling trend and inflation on the growth chart itself and marks currency breaks.

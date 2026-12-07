@@ -354,43 +354,11 @@
 /* Quarters: a light line where a fiscal year starts. */
 .yearLine { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
 
-/* Phones: the locked slots inside the chart, blurred; a chip opens the prompt as a sheet. */
+/* Phones: the locked slots inside the chart, blurred (round 5); the PromptPanel sits on them (round 6). */
 .fakeInChart rect { fill: color-mix(in srgb, var(--chapter-measure, var(--text)) 40%, transparent); }
 @media (forced-colors: active) { .fakeInChart { display: none; } }
-.phoneChip {
-  position: absolute;
-  top: 42%;
-  transform: translate(-50%, -50%);
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3125rem;
-  min-height: 2rem;
-  padding: 0.25rem 0.625rem;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  background: var(--surface);
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--text);
-  white-space: nowrap;
-  cursor: pointer;
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 12%, transparent);
-}
-.phoneChip:not([data-centred]) { top: 0.25rem; transform: translate(-50%, 0); }
-.phoneChip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.lockGlyph rect { fill: var(--accent); }
-.lockGlyph path { stroke: var(--accent); stroke-width: 1.4; }
 .stripHead[data-one-line] { justify-content: flex-end; white-space: nowrap; overflow: hidden; }
 
-@media (max-width: 519px) {
-  dialog.sheet {
-    width: 100%;
-    max-width: none;
-    margin: auto 0 0;
-    border-radius: 14px 14px 0 0;
-    border-bottom: 0;
-  }
-}
 
 /* Growth block with rates by horizon. */
 .growthBody { display: grid; gap: 1rem; }
@@ -430,3 +398,28 @@
 .ladderValue { font-family: var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; color: var(--text); }
 .ladderValue[data-key='real'] { color: var(--text-small, var(--text-muted)); }
 .ladderValue[data-negative='true'] { color: var(--down); }
+
+/* Round 6, phones: the same PromptPanel over the blurred stretch, at the stretch's width (its small form under 17.5rem). */
+.lockPanel[data-small] { top: 0.5rem; left: 0; right: auto; width: clamp(10.5rem, var(--share), 17rem); transform: none; }
+
+/* Round 6: the Growth chart. */
+.growthChart { display: grid; gap: 0.5rem; }
+.growthToggle { display: flex; justify-content: flex-end; }
+.growthBar { fill: color-mix(in srgb, var(--chapter-measure, var(--text)) 45%, transparent); pointer-events: none; }
+.growthBar[data-latest='true'] { fill: color-mix(in srgb, var(--chapter-measure, var(--text)) 70%, transparent); }
+.growthBar[data-negative='true'] { fill: color-mix(in srgb, var(--down) 60%, transparent); }
+.growthBar[data-active='true'] { stroke: var(--text); stroke-width: 1.25; }
+.trendLine { fill: none; stroke: var(--chapter-measure, var(--text)); stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; pointer-events: none; }
+.trendDot { fill: var(--chapter-measure, var(--text)); }
+.inflationLine { fill: none; stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; pointer-events: none; opacity: 0.75; }
+.breakLine { stroke: var(--text-muted); stroke-width: 1; stroke-dasharray: 2 3; vector-effect: non-scaling-stroke; }
+.breakTag { position: absolute; padding: 0.0625rem 0.375rem; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); font-size: 0.6875rem; color: var(--text); white-space: nowrap; pointer-events: none; }
+.growthWord { font-weight: 600; color: var(--text); }
+.growthWord[data-word='Slowing'] { color: var(--down); }
+.growthWord[data-word='Speeding up'] { color: var(--up-ink, var(--up)); }
+.growthKey { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0; font-size: 0.75rem; color: var(--text-muted); }
+.growthKey span { display: inline-flex; align-items: center; gap: 0.375rem; }
+.growthKey span::before { content: ''; display: inline-block; width: 1rem; }
+.growthKey [data-key='bars']::before { width: 0.5rem; height: 0.625rem; border-radius: 1px; background: color-mix(in srgb, var(--chapter-measure, var(--text)) 45%, transparent); }
+.growthKey [data-key='trend']::before { border-top: 2.25px solid var(--chapter-measure, var(--text)); }
+.growthKey [data-key='inflation']::before { border-top: 1.5px dashed var(--text); opacity: 0.75; }

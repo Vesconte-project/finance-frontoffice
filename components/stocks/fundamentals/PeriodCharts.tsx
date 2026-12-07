@@ -22,8 +22,6 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { buttonClass } from '@/components/ui/Button'
 import StatePrompt from '@/components/ui/StatePrompt'
-import Dialog from '@/components/ui/Dialog'
-import PromptPanel from '@/components/ui/PromptPanel'
 import { stateCopy } from '@/lib/state-copy'
 import styles from './PeriodCharts.module.css'
 
@@ -336,7 +334,8 @@ function WeightedBars({ items, box, variant, format, onPick, ghostLabel, bands, 
   bands?: Array<{ from: number; to: number; label: string; collapsed: boolean; year: number }>
 }) {
   const values = items.flatMap((item) => (item.value === null ? [] : [item.value]))
-  const high = domain?.high ?? Math.max(0, ...values)
+  // Round 6: a window with only locked slots still needs a height for its made-up bars.
+  const high = domain?.high ?? (values.length ? Math.max(0, ...values) : 1)
   const low = domain?.low ?? Math.min(0, ...values)
   const top = 26
   const bottom = box.height - 26 - (low < 0 ? 12 : 0)
@@ -470,60 +469,21 @@ function LockPrompt({ lock, ticker }: { lock: QuarterLock; ticker: string }) {
   )
 }
 
-/**
- * Round 5, phones: the lock is a small chip on the blurred stretch of the chart; tapping it
- * opens the plan's prompt as a bottom sheet (the Dialog, docked to the bottom on a phone).
- */
-function PhoneLock({ lock, ticker, share }: { lock: QuarterLock; ticker: string; share: number }) {
-  const [open, setOpen] = useState(false)
-  const chipRef = useRef<HTMLButtonElement>(null)
-  const primaryRef = useRef<HTMLAnchorElement>(null)
-  const id = useId()
-  const copy = stateCopy(lock.kind === 'free' ? 'statements.quarters.locked.free' : 'statements.quarters.locked.signed-out')
-  const back = encodeURIComponent(`/stocks/${ticker}/fundamentals?period=quarterly`)
-  const centred = share >= 0.3
-  return (
-    <>
-      <div className={styles.lockEdge} style={{ left: `${share * 100}%` }} aria-hidden="true" />
-      <button ref={chipRef} type="button" className={styles.phoneChip} data-centred={centred ? 'true' : undefined} data-window-lock={lock.kind}
-        style={{ left: `${(centred ? share / 2 : share) * 100}%` }} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}
-        onPointerDown={(event) => event.stopPropagation()}>
-        <LockGlyph />{copy.chip ?? copy.statusLabel}
-      </button>
-      <Dialog open={open} onClose={() => setOpen(false)} labelledBy={`${id}-title`} describedBy={`${id}-description`} initialFocusRef={primaryRef} returnFocusRef={chipRef} className={styles.sheet}>
-        <PromptPanel
-          surface="dialog"
-          status={copy.status}
-          statusLabel={copy.statusLabel}
-          title={copy.title}
-          titleId={`${id}-title`}
-          description={copy.description}
-          descriptionId={`${id}-description`}
-          ticker={ticker}
-          actions={(
-            <>
-              <Link ref={primaryRef} href={lock.kind === 'free' ? '/pricing' : `/sign-up?redirect_url=${back}`} className={buttonClass({ variant: 'primary', size: 'md' })}>{copy.primary}</Link>
-              {copy.secondary ? <Link href={`/sign-in?redirect_url=${back}`} className={buttonClass({ variant: 'ghost', size: 'md' })}>{copy.secondary}</Link> : null}
-            </>
-          )}
-        />
-      </Dialog>
-    </>
-  )
-}
-
-function LockGlyph() {
-  return (
-    <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true" className={styles.lockGlyph}>
-      <rect x="2" y="5.5" width="8" height="5.5" rx="1.2" />
-      <path d="M4 5.5V4a2 2 0 0 1 4 0v1.5" fill="none" />
-    </svg>
-  )
-}
-
 /** The plan's edge inside the window: made-up bars, blurred, and the plan's prompt (or its chip while the locked part is small). */
-function WindowLock({ lock, ticker, lockedCount, span, wide }: { lock: QuarterLock; ticker: string; lockedCount: number; span: number; wide: boolean }) {
+function WindowLock({ lock, ticker, lockedCount, span, wide, small = false }: { lock: QuarterLock; ticker: string; lockedCount: number; span: number; wide: boolean; small?: boolean }) {
   const share = lockedCount / span
+  // Round 6, phones: the made-up bars are drawn in the chart itself (blurred); the same
+  // PromptPanel sits on them, and its own container rule draws it in its small form.
+  if (small) {
+    return (
+      <>
+        <div className={styles.lockEdge} style={{ left: `${share * 100}%` }} aria-hidden="true" />
+        <div className={styles.lockPanel} data-small="" style={{ '--share': `${share * 100}%` } as CSSProperties} data-window-lock={lock.kind}>
+          <LockPrompt lock={lock} ticker={ticker} />
+        </div>
+      </>
+    )
+  }
   const copy = stateCopy(lock.kind === 'free' ? 'statements.quarters.locked.free' : 'statements.quarters.locked.signed-out')
   // Round 4: on a phone the prompt sits under the chart (WindowView), so the blurred bars stay in view.
   const showPanel = share >= 0.45 && wide
@@ -597,7 +557,8 @@ function WindowView({ points, format, ariaLabel, lock, ticker = '', yearLines = 
     return {
       key: point.periodEnd, value: point.value, weight: 1, point,
       axis: quarterAxis(point, wide ? 'wide' : 'compact', last, shownEnd - index),
-      label: index === Math.max(start, fake) || last ? fmt(point.value, format) : null,
+      // Round 6: on a phone the lock panel sits at the edge, so the first real value is not written there.
+      label: (index === Math.max(start, fake) && !(phoneLock && !wide && lockedCount > 0)) || last ? fmt(point.value, format) : null,
       strong: last,
     }
   })
@@ -619,7 +580,7 @@ function WindowView({ points, format, ariaLabel, lock, ticker = '', yearLines = 
   const lastReal = points[shownEnd - fake]
   const name = (p?: QuarterPoint) => (p ? `${p.quarter} FY${p.year}` : '')
   const short = (p?: QuarterPoint) => (p ? `${p.quarter} ${yy(p.year)}` : '')
-  // Round 5, phones: the locked slots are drawn in the chart itself, blurred, with the chart's own spacing.
+  // Round 5/6, phones: the locked slots are drawn in the chart itself, blurred, with the chart's own spacing.
   const inChart = phoneLock && !wide && Boolean(lock) && lockedCount > 0
   const heights = inChart && inBrowser ? seededHeights(fake) : null
   const fakeHeights = heights ? items.map((_, i) => heights[start + i]) : undefined
@@ -639,12 +600,12 @@ function WindowView({ points, format, ariaLabel, lock, ticker = '', yearLines = 
         <ChartFrame ariaLabel={`${ariaLabel}, ${name(firstReal)} to ${name(lastReal)}`} className={styles.frame}>
           <WeightedBars key={wide ? 'wide' : 'compact'} items={items} box={box} variant="any" format={format} yearLines={yearLines} fakeHeights={fakeHeights} />
         </ChartFrame>
-        {lock && lockedCount > 0 ? (inChart ? <PhoneLock lock={lock} ticker={ticker} share={lockedCount / span} /> : <WindowLock lock={lock} ticker={ticker} lockedCount={lockedCount} span={span} wide={wide} />) : null}
+        {lock && lockedCount > 0 ? <WindowLock lock={lock} ticker={ticker} lockedCount={lockedCount} span={span} wide={wide} small={inChart} /> : null}
       </div>
       {lock && !wide && !phoneLock && lockedCount / span >= 0.45 ? <div className={styles.lockBelow} data-window-lock={lock.kind}><LockPrompt lock={lock} ticker={ticker} /></div> : null}
       {phoneLock && !wide ? (
         <div className={styles.stripHead} data-one-line="">
-          <span className={styles.range}>{short(firstReal)} – {short(lastReal)}</span>
+          <span className={styles.range}>{lastReal ? `${short(firstReal)} – ${short(lastReal)}` : ''}</span>
         </div>
       ) : (
         <div className={styles.stripHead}>

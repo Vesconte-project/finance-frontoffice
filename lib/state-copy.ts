@@ -58,8 +58,12 @@ export type StateCopy = {
   note?: string
   /** Shown beside the glyph on a page without a ticker. */
   section?: string
-  /** 2–4 words on a lock chip that opens this prompt (a phone's locked chart). PROTOTYPE, 2026-12-07. */
-  chip?: string
+  /**
+   * 2–5 words that stand for status, title and description when the panel is drawn small
+   * (its container under 17.5rem: a chart's locked stretch on a phone). Without it the
+   * small panel keeps the status label and title. (FV, 2026-12-07)
+   */
+  short?: string
   /** Where the state appears, for review. Never shown. */
   where: string
 }
@@ -386,7 +390,7 @@ export const STATE_COPY = {
     statusLabel: 'Free account',
     title: 'Earlier quarters, free',
     description: 'A free account opens five years of quarters.',
-    chip: 'Free account: 5 years',
+    short: 'Free account: 5 years',
     primary: 'Create account',
     secondary: 'Sign in',
     where: 'Company Fundamentals, Quarters: the window dragged before the signed-out history',
@@ -397,7 +401,7 @@ export const STATE_COPY = {
     statusLabel: 'Pro feature',
     title: 'Every quarter on record',
     description: 'Free accounts see five years.',
-    chip: 'Pro: every quarter',
+    short: 'Pro: every quarter',
     primary: 'See plans',
     where: 'Company Fundamentals, Quarters: the window dragged before a free account’s five years',
   },

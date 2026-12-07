@@ -13,11 +13,14 @@ import { buttonClass } from '@/components/ui/Button'
 import StatePrompt from '@/components/ui/StatePrompt'
 import type { CashDebtPoint } from '@/lib/capital-statements'
 import { HISTORY_YEARS, windowPeriods, type StatementPeriod } from '@/lib/statement-period'
-import type { ReportedPoint } from '@/lib/statement-reading'
+import { formatFraction, type ReportedPoint } from '@/lib/statement-reading'
 import { DerivedNote, PeriodControl, QuarterSeries, SplitYears, type HatchLook, type Locked, type QuarterLock, type SplitLayout, type QuarterPoint, type ValueFormat, type YearRow } from './PeriodCharts'
 import { FcfBridge, FcfGrouped, FcfPlain } from './FcfYears'
 import { GrowthBars, GrowthTrend, InflationChart, LensChart, LensControl, PaceChart, type Lens } from './Lenses'
-import { PROTOTYPE_CPI } from '@/lib/prototype-cpi'
+import { PROTOTYPE_CPI, prototypeInflation } from '@/lib/prototype-cpi'
+import { GrowthChart } from './GrowthChart'
+import { growthWord, withTrend, type CurrencyBreak } from './growth-trend'
+import fundamentalsStyles from './Fundamentals.module.css'
 import { GrowthBlock, GrowthCard, GrowthRatesBlock, InflationCard, PaceCard } from './GrowthBlocks'
 import { FcfTotals } from './FcfTotals'
 import BeingBuilt from '@/components/stocks/research/BeingBuilt'
@@ -29,6 +32,8 @@ export type SeriesSet = {
   margins: ReportedPoint[]
   cashDebt: CashDebtPoint[]
   fcf: ReportedPoint[]
+  /** Round 6: revenue in every reporting currency (the series above keeps only the latest). */
+  revenueAll?: ReportedPoint[]
   dividendsPaid: ReportedPoint[]
 }
 
@@ -352,4 +357,49 @@ export function round5Overrides(input: Round5Input): PeriodOverrides {
     } : undefined,
     dividendsPaid: q && base.dividendsPaid ? { ...base.dividendsPaid, chart: window(onlyQ4(quarterPoints(quarterly.dividendsPaid)), 'Total dividends paid by fiscal quarter') } : base.dividendsPaid,
   }
+}
+
+/* ------------------------------------------------------------------ round 6 */
+
+export type Round6Input = Round5Input & {
+  /** `gi`: inflation as a dashed line on the growth chart, or a toggle of the bars to after inflation. */
+  inflationLook: 'line' | 'toggle'
+}
+
+/** The Growth block, round 6: one chart (bars, 5-year trend, inflation), one figure and one word. */
+function GrowthBlock6({ revenue, growth, look }: { revenue: ReportedPoint[]; growth: ReportedPoint[]; look: 'line' | 'toggle' }) {
+  if (revenue.length < 2) return null
+  const base = revenue.map((point) => ({
+    year: point.year,
+    growth: growth.find((g) => g.year === point.year)?.value ?? null,
+    inflation: prototypeInflation(point.currency, point.year),
+    currency: point.currency,
+  }))
+  // A change of reporting currency is a break: no growth across it (the pipeline publishes none).
+  const breaks: CurrencyBreak[] = base.flatMap((row, i) => (i > 0 && row.currency && base[i - 1].currency && row.currency !== base[i - 1].currency ? [{ year: row.year, from: base[i - 1].currency!, to: row.currency }] : []))
+  const rows = withTrend(base.map((row) => (breaks.some((b) => b.year === row.year) ? { ...row, growth: null } : row)))
+  const latest = [...rows].reverse().find((r) => r.growth !== null)
+  const word = growthWord(rows)
+  return (
+    <section className={`${fundamentalsStyles.chartPanel} ${styles.block}`} data-block="growth" aria-label="Growth">
+      <div className={styles.blockHead}>
+        <h3 className={styles.blockTitle}>Growth</h3>
+        {latest ? (
+          <p className={styles.blockFigure}>
+            <strong className={latest.growth! < 0 ? styles.down : undefined}>{`${latest.growth! > 0 ? '+' : ''}${formatFraction(latest.growth!)}`}</strong>
+            <span>{`in fiscal ${latest.year}`}{word ? <> · <b className={styles.growthWord} data-word={word}>{word}</b></> : null}</span>
+          </p>
+        ) : null}
+      </div>
+      <GrowthChart rows={rows} breaks={breaks} inflationLook={look} />
+      <span className={styles.protoMark}>Prototype: trend worked out here; inflation from a fixture</span>
+    </section>
+  )
+}
+
+/** Round 6 (`?qv=6`): round 5 with the Growth block redrawn; the phone lock uses the PromptPanel's small form. */
+export function round6Overrides(input: Round6Input): PeriodOverrides {
+  const base = round5Overrides(input)
+  const growth = <GrowthBlock6 key="growth" revenue={input.annual.revenueAll ?? input.annual.revenue} growth={input.annual.revenueGrowth} look={input.inflationLook} />
+  return { ...base, revenue: base.revenue ? { ...base.revenue, below: growth } : input.annual.revenue.length ? { below: growth } : undefined }
 }

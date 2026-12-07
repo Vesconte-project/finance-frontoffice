@@ -675,3 +675,94 @@
     animation: none;
   }
 }
+
+/*
+ * The small form (founder, 2026-12-07: "it always has to use the same format"). When the
+ * panel's own width is under 17.5rem — a chart's locked stretch on a phone, a narrow side
+ * card — every surface draws the same panel smaller: the constellation and glyph reduced,
+ * one short line (`short`, else the status label and title), and the primary action only.
+ * Decided here by container width, never by the page. Compact inline lines keep their own form.
+ */
+.short {
+  display: none;
+}
+
+@container (max-width: 17.5rem) {
+  .prompt:not([data-compact])[data-surface] .visual {
+    height: 56px;
+  }
+
+  .prompt:not([data-compact])[data-surface] .badge {
+    top: 50%;
+    width: 34px;
+    height: 34px;
+    margin: -17px 0 0 -17px;
+    border-width: 1.5px;
+  }
+
+  .prompt:not([data-compact])[data-surface] .glyph {
+    width: 15px;
+    height: 15px;
+  }
+
+  .prompt:not([data-compact])[data-surface] .name,
+  .prompt:not([data-compact])[data-surface] .points,
+  .prompt:not([data-compact])[data-surface] .note,
+  .prompt:not([data-compact])[data-surface] .reference {
+    display: none;
+  }
+
+  .prompt:not([data-compact])[data-surface] .body {
+    max-width: none;
+    padding: 12px 14px 14px;
+    align-items: center;
+    text-align: center;
+  }
+
+  .prompt:not([data-compact])[data-surface] .status {
+    align-self: center;
+  }
+
+  .prompt:not([data-compact])[data-surface] .title {
+    margin-top: 6px;
+    padding-right: 0;
+    font-size: 16px;
+  }
+
+  /* With a short line, the status, title and description stay for screen readers only. */
+  .prompt:not([data-compact])[data-surface] .body[data-has-short] .short {
+    display: block;
+    margin: 0;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.3;
+    text-wrap: balance;
+  }
+
+  .prompt:not([data-compact])[data-surface] .body[data-has-short] .status,
+  .prompt:not([data-compact])[data-surface] .body[data-has-short] .title,
+  .prompt:not([data-compact])[data-surface] .description {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    margin: 0;
+  }
+
+  .prompt:not([data-compact])[data-surface] .actions {
+    width: 100%;
+    margin-top: 10px;
+    justify-content: center;
+  }
+
+  .prompt:not([data-compact])[data-surface] .actions > :first-child {
+    flex: 1 1 auto;
+  }
+
+  .prompt:not([data-compact])[data-surface] .actions > :not(:first-child) {
+    display: none;
+  }
+}

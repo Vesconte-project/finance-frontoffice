@@ -129,6 +129,15 @@ export function annualSeries(rows: readonly StatementRowLike[], measure: Measure
   return pointsOf(chosenAnnualRows(rows, measure), measure.endsWith('Share') || measure.endsWith('Growth'))
 }
 
+/**
+ * PROTOTYPE (quarterly exploration round 6): every reported year, in whatever currency each
+ * was reported. `annualSeries` keeps only the latest currency's years, which hides a change of
+ * reporting currency; the growth chart needs the years on both sides to mark the break.
+ */
+export function annualSeriesAnyCurrency(rows: readonly StatementRowLike[], measure: MeasureKey): ReportedPoint[] {
+  return pointsOf(chosenAnnualRows(rows, measure), true)
+}
+
 /** The annual rows of the one line item chosen for a measure, newest revision first. */
 function chosenAnnualRows(rows: readonly StatementRowLike[], measure: MeasureKey): StatementRowLike[] {
   const matcher = MEASURES[measure]
