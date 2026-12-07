@@ -389,3 +389,30 @@ The words below reached the builder through the coordinator, translated into Eng
 - **Gist:** a quarterly series of 60 bars in one chart is too dense; find a readable treatment (scroll or better) and show options.
 - **Changed:** round 2 shows three treatments at 15 years.
 - **Rule (pending):** a chart never draws more bars than its width can label; long series are windowed, folded or split.
+
+**FV-?? · 2026-12-07 · rejected · growth as an annotation instead of a chart (round 2, `qc=annotate`)**
+- **Words (translated):** "I don't like it, at least the way you did it, because there is a difference between seeing the number and seeing it in the chart like this [the existing % growth bar chart: bars above and below zero, red negatives]. You feel a completely different dynamic. At most you could think of a line… but even so? Because I'd also like to investigate whether this kind of thing could be seen as a logarithm, or a derivative, or another way — to see whether it is growing at a steady rate or not, whether it is only keeping up with inflation… interesting information."
+- **Screen:** round 2, Revenue in Years with growth as a row of labels under the split bars and no unit switch.
+- **Gist:** growth keeps its own chart; labels do not replace it. Explore other lenses of the same series: log scale (steady rate), growth line, against inflation.
+- **Changed:** round 3 renders the lenses for Revenue and two ways to pick one.
+- **Rule (pending):** a derived reading of a series (growth, rate, real terms) is drawn as a chart, not reduced to numbers beside another chart.
+
+**FV-?? · 2026-12-07 · adjusted · quarters window with an overview strip (round 2, `qm=window`)**
+- **Words (translated):** "Can be interesting but it has to be well made, and with the idea we used on the Today pages: if we are beyond the tier's limits, show fake data behind, blurred, with the tier pop-up in front."
+- **Screen:** round 2, Quarters mode, 20 quarters in view with a brush strip under the chart.
+- **Gist:** keep the window; finish it (labels, handles, drag, wheel, keyboard); history beyond the plan's window uses the Today pages' locked preview: fake data, blurred, with the tier PromptPanel in front.
+- **Changed:** round 3 finishes the window and reuses the locked preview.
+
+**FV-?? · 2026-12-07 · rejected · free cash flow as stacked quarters with net ticks (round 2, Years)**
+- **Words (translated):** "Has to be much better thought through. I understand nothing of what is there."
+- **Screen:** round 2, Free cash flow in Years: each year's bar a diverging stack of four quarters with a tick at the year total when a quarter is negative.
+- **Gist:** a series that can go negative is not drawn as a diverging stack; start from the year's figure and which quarters added or took away.
+- **Changed:** round 3 compares grouped quarters, a bridge on the selected year and plain year bars.
+- **Rule (pending):** quarters are stacked only when they are all on the same side of zero.
+
+**FV-?? · 2026-12-07 · adjusted · the hover read-out on Revenue's split years (round 2)**
+- **Words (translated):** "I think that is the idea, yes, but I want none of this [the footer chip 'Q4 FY2019 $30.8B +4% on Q4 FY2018 · Worked out: the year less Q1 to Q3']. Think better."
+- **Screen:** round 2, Revenue in Years with Q4 highlighted across years and a read-out chip under the chart.
+- **Gist:** keep the shaded quarters and the cross-year highlight; no footer chip or sentence; the hovered values appear on the highlighted bars and a short label near the pointer names the quarter.
+- **Changed:** round 3 moves the read-out onto the chart and strengthens the quarter shades.
+- **Rule (pending):** what a hover reveals appears where the reader is looking, not in a separate line.
