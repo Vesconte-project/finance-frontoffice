@@ -228,7 +228,15 @@ function Status({ points, point, currency }: { points: readonly QuarterPoint[]; 
 }
 
 /** A year's bar made of its quarters; a year without its four quarters is drawn whole. */
-export function SplitYears({ rows, currency, ariaLabel }: { rows: YearRow[]; currency: string; ariaLabel: string }) {
+export function SplitYears({ rows, currency, ariaLabel, figureLabel }: {
+  rows: YearRow[]
+  currency: string
+  ariaLabel: string
+  /** The figure's accessible name; by default the label with its range of reported years. */
+  figureLabel?: string
+}) {
+  const reported = rows.filter((row) => row.total !== null)
+  const figureName = figureLabel ?? (reported.length ? `${ariaLabel}, ${reported[0].year} to ${reported.at(-1)!.year}` : ariaLabel)
   const [active, setActive] = useState<Active>(null)
   const id = useId().replace(/:/g, '')
   const all = rows.flatMap((row) => row.quarters)
@@ -257,13 +265,13 @@ export function SplitYears({ rows, currency, ariaLabel }: { rows: YearRow[]; cur
       data-split-years=""
       tabIndex={0}
       role="group"
-      aria-label={`${ariaLabel}. Arrow keys move between years and quarters.`}
+      aria-label={`${ariaLabel}, each year made of its quarters. Arrow keys move between years and quarters.`}
       onKeyDown={onKey}
       onFocus={(event) => { if (!active && keyboardFocus(event)) setActive(latest()) }}
       onBlur={() => setActive(null)}
       onPointerLeave={(event) => { if (event.pointerType === 'mouse') setActive(null) }}
     >
-      <ChartFrame ariaLabel={ariaLabel} className={styles.frame}>
+      <ChartFrame ariaLabel={figureName} className={styles.frame}>
         <SplitPlot key="wide" rows={rows} all={all} box={{ width: 600, height: 236 }} variant="wide" currency={currency} active={active} setActive={setActive} patternId={`h-${id}-w`} />
         <SplitPlot key="compact" rows={rows.slice(-6)} all={all} box={{ width: 320, height: 250 }} variant="compact" currency={currency} active={active} setActive={setActive} patternId={`h-${id}-c`} />
       </ChartFrame>

@@ -70,7 +70,7 @@
 .split { position: relative; outline: none; border-radius: 0.5rem; }
 .split:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
 .split .hatch { stroke-opacity: 0.14; }
-.solid { fill: color-mix(in srgb, var(--chapter-measure, var(--text)) 55%, transparent); }
+.solid { fill: color-mix(in srgb, var(--chapter-measure, var(--text)) 55%, var(--surface, var(--bg-surface, #fff))); }
 .segment {
   fill: color-mix(in srgb, var(--chapter-measure, var(--text)) calc(var(--shade, 0.6) * 100%), var(--surface, var(--bg-surface, #fff)));
   /* A thin separator in the card's own colour between quarters. */

@@ -128,20 +128,16 @@ for (const theme of ['light', 'dark'] as const) {
     const palette = palettes[theme]
     await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' })
     await page.goto('/stocks/QAS/fundamentals')
-    const revenue = 'figure[aria-label^="Reported revenue by fiscal year"] [data-chart-variant]:visible path'
-    await expect(page.locator(revenue).first()).toBeVisible()
-    // Earlier years are an opaque, quieter tint; the latest year carries the measure in full.
-    const earlier = await paint(page, revenue)
-    expect(earlier[3]).toBe(255)
-    expect(earlier.slice(0, 3)).not.toEqual([...palette.sales])
-    const latest = await page.locator(revenue).last().evaluate((element) => {
-      const context = document.createElement('canvas').getContext('2d')!
-      context.fillStyle = getComputedStyle(element).fill
-      context.fillRect(0, 0, 1, 1)
-      return Array.from(context.getImageData(0, 0, 1, 1).data)
-    })
-    sameColour(latest, palette.sales)
-    expect(latest[3]).toBe(255)
+    // Years: each year's bar is made of its quarters, Q1 lightest to Q4 darkest, all opaque;
+    // Q4 carries the measure in full (quarterly-view-spec.md, section 2).
+    const quarter = (name: string) => `figure[aria-label^="Reported revenue by fiscal year"] [data-chart-variant="wide"]:visible rect[data-quarter="${name}"]`
+    await expect(page.locator(quarter('Q1')).first()).toBeVisible()
+    const first = await paint(page, quarter('Q1'))
+    expect(first[3]).toBe(255)
+    expect(first.slice(0, 3)).not.toEqual([...palette.sales])
+    const full = await paint(page, quarter('Q4'))
+    sameColour(full, palette.sales)
+    expect(full[3]).toBe(255)
     sameColour(await paint(page, '#operating-margin [data-chart-variant]:visible path[data-highlighted="true"]'), palette.profit)
   })
 }

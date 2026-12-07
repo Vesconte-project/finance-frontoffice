@@ -137,7 +137,7 @@ export function FcfTotals({ rows, currency }: { rows: YearRow[]; currency: strin
   const row = full.find((r) => r.year === active)
   return (
     <div className={styles.totalsView} data-fcf-view="totals" tabIndex={0} role="group" aria-label="Free cash flow by fiscal year. Arrow keys open a year's quarters." onKeyDown={onKey} onPointerLeave={(event) => { if (event.pointerType === 'mouse') setActive(null) }}>
-      <ChartFrame ariaLabel="Free cash flow by fiscal year" className={styles.frame}>
+      <ChartFrame ariaLabel={full.length ? `Annual free cash flow, fiscal ${full[0].year} to ${full.at(-1)!.year}` : 'Annual free cash flow'} className={styles.frame}>
         <TotalsPlot key="wide" rows={full} currency={currency} box={{ width: 600, height: 250 }} compact={false} active={active} setActive={setActive} />
         <TotalsPlot key="compact" rows={full} currency={currency} box={{ width: 320, height: 250 }} compact active={active} setActive={setActive} />
       </ChartFrame>

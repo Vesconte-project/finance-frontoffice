@@ -680,7 +680,8 @@
  * The small form (founder, 2026-12-07: "it always has to use the same format"). When the
  * panel's own width is under 17.5rem — a chart's locked stretch on a phone, a narrow side
  * card — every surface draws the same panel smaller: the constellation and glyph reduced,
- * one short line (`short`, else the status label and title), and the primary action only.
+ * one short line (`short`, else the status label and title), and the primary action only when
+ * the panel has a short line (otherwise every action, stacked).
  * Decided here by container width, never by the page. Compact inline lines keep their own form.
  */
 .short {
@@ -771,8 +772,19 @@
     flex: 1 1 auto;
   }
 
-  .prompt:not([data-compact])[data-surface] .actions > :not(:first-child) {
+  /*
+   * A panel written for the small form (it has a short line, e.g. a chart's locked stretch)
+   * keeps its primary action only. Any other panel keeps every action, stacked, so a dialog on a
+   * narrow phone never loses its second way out (export's "Sign in").
+   */
+  .prompt:not([data-compact])[data-surface] .body[data-has-short] .actions > :not(:first-child) {
     display: none;
+  }
+
+  .prompt:not([data-compact])[data-surface] .body:not([data-has-short]) .actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
   }
 }
 

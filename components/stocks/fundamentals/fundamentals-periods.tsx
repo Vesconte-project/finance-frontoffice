@@ -94,12 +94,12 @@ export function periodViews(input: PeriodInput): PeriodViews {
   const years: PeriodViews = {
     top,
     revenue: annual.revenue.length ? {
-      chart: <SplitYears rows={yearRows(annual.revenue, revenueQ)} currency={own(annual.revenue)} ariaLabel="Reported revenue by fiscal year, each year made of its quarters" />,
+      chart: <SplitYears rows={yearRows(annual.revenue, revenueQ)} currency={own(annual.revenue)} ariaLabel="Reported revenue by fiscal year" />,
       below: <GrowthBlock rows={input.growth.rows} breaks={input.growth.breaks} limited={input.historyLimited} />,
     } : undefined,
     fcf: annual.fcf.length ? { chart: <FcfTotals rows={yearRows(annual.fcf, fcfQ)} currency={own(annual.fcf)} />, note: FCF_NOTE } : undefined,
     dividendsPaid: annual.dividendsPaid.length ? {
-      chart: <SplitYears rows={yearRows(annual.dividendsPaid, dividendsQ)} currency={own(annual.dividendsPaid)} ariaLabel="Total dividends paid by fiscal year, each year made of its quarters" />,
+      chart: <SplitYears rows={yearRows(annual.dividendsPaid, dividendsQ)} currency={own(annual.dividendsPaid)} ariaLabel="Total dividends paid by fiscal year" figureLabel="Total annual dividends paid" />,
     } : undefined,
   }
   if (!q) return years

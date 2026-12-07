@@ -199,7 +199,9 @@ test.describe('past the plan window', () => {
       await expect(lock).toBeVisible()
       await expect(lock.getByRole('link', { name: 'Create account' })).toBeVisible()
       // The made-up bars ask nothing for themselves (no statements, no page data) and carry no labels, values or dates.
-      expect(requests.slice(before).filter((url) => /financial-statements|fundamentals|_rsc=/.test(url))).toEqual([])
+      // (The lock's own links may be prefetched by the production build; they are not the bars.)
+      const asked = requests.slice(before).filter((url) => !/\/(sign-up|sign-in|pricing)\?/.test(url))
+      expect(asked.filter((url) => /financial-statements|fundamentals|_rsc=/.test(url))).toEqual([])
       const preview = window.locator('[data-locked-preview]')
       await expect(preview).toHaveCount(1)
       if (width > 600) {
