@@ -22,6 +22,8 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { buttonClass } from '@/components/ui/Button'
 import StatePrompt from '@/components/ui/StatePrompt'
+import Dialog from '@/components/ui/Dialog'
+import PromptPanel from '@/components/ui/PromptPanel'
 import { stateCopy } from '@/lib/state-copy'
 import styles from './PeriodCharts.module.css'
 
@@ -319,8 +321,12 @@ export function SplitYears({ rows, format, ariaLabel, locked, growthRow = false,
 type BarItem = { key: string; value: number | null; weight: number; point?: QuarterPoint; axis?: string | null; label?: string | null; strong?: boolean; band?: number; collapsed?: boolean }
 
 /** Bars on weighted slots: a slot of weight 0.25 is a quarter as wide (focus + context). */
-function WeightedBars({ items, box, variant, format, onPick, ghostLabel, bands, domain }: {
+function WeightedBars({ items, box, variant, format, onPick, ghostLabel, bands, domain, yearLines = false, fakeHeights }: {
   domain?: { high: number; low: number }
+  /** Round 5: a light line where each fiscal year starts. */
+  yearLines?: boolean
+  /** Round 5, phones: made-up heights (0–1) for the locked slots, drawn blurred in the chart itself. */
+  fakeHeights?: number[]
   items: BarItem[]
   box: PlotBox
   variant: 'wide' | 'compact' | 'any'
@@ -369,12 +375,21 @@ function WeightedBars({ items, box, variant, format, onPick, ghostLabel, bands, 
         <pattern id={hatchId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <line x1="0" y1="0" x2="0" y2="6" className={styles.hatch} />
         </pattern>
+        <filter id={`${hatchId}-blur`} x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3.5" /></filter>
       </defs>
       {bands ? bands.map((band, index) => (
         <rect key={`band-${band.year}`} className={styles.band} data-odd={index % 2 ? 'true' : undefined} data-collapsed={band.collapsed ? 'true' : undefined}
           x={placed[band.from].x} y={0} width={placed[band.to].x + placed[band.to].slot - placed[band.from].x} height={box.height - 24}
           onClick={() => onPick?.({ key: String(band.year), value: null, weight: 0, band: band.year })} />
       )) : null}
+      {yearLines ? placed.map((p, index) => (index > 0 && p.item.point?.quarter === 'Q1' ? <line key={`yl-${p.item.key}`} className={styles.yearLine} x1={p.x} x2={p.x} y1={top - 8} y2={bottom + 4} /> : null)) : null}
+      {fakeHeights ? (
+        <g filter={`url(#${hatchId}-blur)`} className={styles.fakeInChart} aria-hidden="true" data-locked-preview="">
+          {placed.map((p, index) => (p.item.key.startsWith('none-locked') && fakeHeights[index] !== undefined ? (
+            <rect key={`fk-${p.item.key}`} x={p.centre - p.width / 2} y={zeroY - fakeHeights[index] * (zeroY - top)} width={p.width} height={fakeHeights[index] * (zeroY - top)} rx={1.5} />
+          ) : null))}
+        </g>
+      ) : null}
       <line className={styles.zero} x1={0} x2={box.width} y1={zeroY} y2={zeroY} />
       {placed.map((p) => {
         if (p.item.value === null && p.item.key.startsWith('none-')) return null
@@ -417,9 +432,7 @@ function useInBrowser() {
  * nothing is requested for them. They carry no labels, so no invented number sits beside
  * the real ticker.
  */
-function FakeBars({ count }: { count: number }) {
-  const inBrowser = useInBrowser()
-  if (!inBrowser || count < 1) return null
+function seededHeights(count: number): number[] {
   let state = 0x9e3779b9
   const next = () => {
     state = (state + 0x6d2b79f5) | 0
@@ -427,7 +440,13 @@ function FakeBars({ count }: { count: number }) {
     mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed
     return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296
   }
-  const heights = Array.from({ length: Math.max(count, 8) }, () => 0.35 + next() * 0.45)
+  return Array.from({ length: count }, () => 0.35 + next() * 0.45)
+}
+
+function FakeBars({ count }: { count: number }) {
+  const inBrowser = useInBrowser()
+  if (!inBrowser || count < 1) return null
+  const heights = seededHeights(Math.max(count, 8))
   return (
     <svg className={styles.fakeBars} viewBox={`0 0 ${heights.length * 10} 100`} preserveAspectRatio="none" data-fake-bars="">
       {heights.map((h, i) => <rect key={i} x={i * 10 + 2.2} y={86 - h * 70} width={5.6} height={h * 70} rx={1} />)}
@@ -448,6 +467,57 @@ function LockPrompt({ lock, ticker }: { lock: QuarterLock; ticker: string }) {
         </>
       )}
     />
+  )
+}
+
+/**
+ * Round 5, phones: the lock is a small chip on the blurred stretch of the chart; tapping it
+ * opens the plan's prompt as a bottom sheet (the Dialog, docked to the bottom on a phone).
+ */
+function PhoneLock({ lock, ticker, share }: { lock: QuarterLock; ticker: string; share: number }) {
+  const [open, setOpen] = useState(false)
+  const chipRef = useRef<HTMLButtonElement>(null)
+  const primaryRef = useRef<HTMLAnchorElement>(null)
+  const id = useId()
+  const copy = stateCopy(lock.kind === 'free' ? 'statements.quarters.locked.free' : 'statements.quarters.locked.signed-out')
+  const back = encodeURIComponent(`/stocks/${ticker}/fundamentals?period=quarterly`)
+  const centred = share >= 0.3
+  return (
+    <>
+      <div className={styles.lockEdge} style={{ left: `${share * 100}%` }} aria-hidden="true" />
+      <button ref={chipRef} type="button" className={styles.phoneChip} data-centred={centred ? 'true' : undefined} data-window-lock={lock.kind}
+        style={{ left: `${(centred ? share / 2 : share) * 100}%` }} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}
+        onPointerDown={(event) => event.stopPropagation()}>
+        <LockGlyph />{copy.chip ?? copy.statusLabel}
+      </button>
+      <Dialog open={open} onClose={() => setOpen(false)} labelledBy={`${id}-title`} describedBy={`${id}-description`} initialFocusRef={primaryRef} returnFocusRef={chipRef} className={styles.sheet}>
+        <PromptPanel
+          surface="dialog"
+          status={copy.status}
+          statusLabel={copy.statusLabel}
+          title={copy.title}
+          titleId={`${id}-title`}
+          description={copy.description}
+          descriptionId={`${id}-description`}
+          ticker={ticker}
+          actions={(
+            <>
+              <Link ref={primaryRef} href={lock.kind === 'free' ? '/pricing' : `/sign-up?redirect_url=${back}`} className={buttonClass({ variant: 'primary', size: 'md' })}>{copy.primary}</Link>
+              {copy.secondary ? <Link href={`/sign-in?redirect_url=${back}`} className={buttonClass({ variant: 'ghost', size: 'md' })}>{copy.secondary}</Link> : null}
+            </>
+          )}
+        />
+      </Dialog>
+    </>
+  )
+}
+
+function LockGlyph() {
+  return (
+    <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true" className={styles.lockGlyph}>
+      <rect x="2" y="5.5" width="8" height="5.5" rx="1.2" />
+      <path d="M4 5.5V4a2 2 0 0 1 4 0v1.5" fill="none" />
+    </svg>
   )
 }
 
@@ -480,7 +550,8 @@ function WindowLock({ lock, ticker, lockedCount, span, wide }: { lock: QuarterLo
  * arrow keys on the strip. Past the reader's plan the window shows made-up bars,
  * blurred, behind the plan's prompt; the strip shows that part dimmed.
  */
-function WindowView({ points, format, ariaLabel, lock, ticker = '' }: { points: QuarterPoint[]; format: ValueFormat; ariaLabel: string; locked?: Locked; lock?: QuarterLock; ticker?: string }) {
+function WindowView({ points, format, ariaLabel, lock, ticker = '', yearLines = false, phoneLock = false }: { points: QuarterPoint[]; format: ValueFormat; ariaLabel: string; locked?: Locked; lock?: QuarterLock; ticker?: string; yearLines?: boolean; phoneLock?: boolean }) {
+  const inBrowser = useInBrowser()
   const fake = lock?.fake ?? 0
   const total = fake + points.length
   const root = useRef<HTMLDivElement>(null)
@@ -547,6 +618,11 @@ function WindowView({ points, format, ariaLabel, lock, ticker = '' }: { points: 
   const firstReal = points[Math.max(0, start - fake)]
   const lastReal = points[shownEnd - fake]
   const name = (p?: QuarterPoint) => (p ? `${p.quarter} FY${p.year}` : '')
+  const short = (p?: QuarterPoint) => (p ? `${p.quarter} ${yy(p.year)}` : '')
+  // Round 5, phones: the locked slots are drawn in the chart itself, blurred, with the chart's own spacing.
+  const inChart = phoneLock && !wide && Boolean(lock) && lockedCount > 0
+  const heights = inChart && inBrowser ? seededHeights(fake) : null
+  const fakeHeights = heights ? items.map((_, i) => heights[start + i]) : undefined
   return (
     <div className={styles.windowView} ref={root} data-quarters-view="window" data-dragging={dragging ? 'true' : undefined} data-locked-in-view={lockedCount > 0 ? String(lockedCount) : undefined}>
       <div
@@ -561,15 +637,21 @@ function WindowView({ points, format, ariaLabel, lock, ticker = '' }: { points: 
         onPointerCancel={() => { drag.current = null; setDragging(false) }}
       >
         <ChartFrame ariaLabel={`${ariaLabel}, ${name(firstReal)} to ${name(lastReal)}`} className={styles.frame}>
-          <WeightedBars key={wide ? 'wide' : 'compact'} items={items} box={box} variant="any" format={format} />
+          <WeightedBars key={wide ? 'wide' : 'compact'} items={items} box={box} variant="any" format={format} yearLines={yearLines} fakeHeights={fakeHeights} />
         </ChartFrame>
-        {lock && lockedCount > 0 ? <WindowLock lock={lock} ticker={ticker} lockedCount={lockedCount} span={span} wide={wide} /> : null}
+        {lock && lockedCount > 0 ? (inChart ? <PhoneLock lock={lock} ticker={ticker} share={lockedCount / span} /> : <WindowLock lock={lock} ticker={ticker} lockedCount={lockedCount} span={span} wide={wide} />) : null}
       </div>
-      {lock && !wide && lockedCount / span >= 0.45 ? <div className={styles.lockBelow} data-window-lock={lock.kind}><LockPrompt lock={lock} ticker={ticker} /></div> : null}
-      <div className={styles.stripHead}>
-        <span>{lockedCount > 0 ? `${name(points[0])} is the first quarter on your plan` : ''}</span>
-        <span className={styles.range}>{name(firstReal)} – {name(lastReal)}</span>
-      </div>
+      {lock && !wide && !phoneLock && lockedCount / span >= 0.45 ? <div className={styles.lockBelow} data-window-lock={lock.kind}><LockPrompt lock={lock} ticker={ticker} /></div> : null}
+      {phoneLock && !wide ? (
+        <div className={styles.stripHead} data-one-line="">
+          <span className={styles.range}>{short(firstReal)} – {short(lastReal)}</span>
+        </div>
+      ) : (
+        <div className={styles.stripHead}>
+          <span>{lockedCount > 0 ? `${name(points[0])} is the first quarter on your plan` : ''}</span>
+          <span className={styles.range}>{name(firstReal)} – {name(lastReal)}</span>
+        </div>
+      )}
       <div className={styles.overview} ref={strip} tabIndex={0} role="slider" aria-label="Quarters shown"
         aria-valuemin={span - 1} aria-valuemax={total - 1} aria-valuenow={shownEnd} aria-valuetext={`${name(firstReal)} to ${name(lastReal)}`}
         onKeyDown={onKey}
@@ -707,10 +789,10 @@ function ScaledBars({ items, high, low, format }: { items: BarItem[]; high: numb
   return <WeightedBars items={items} domain={{ high, low }} box={{ width: 300, height: 110 }} variant="any" format={format} />
 }
 
-export function QuarterSeries({ mode, points, format, ariaLabel, locked, lock, ticker }: { mode: 'window' | 'focus' | 'multiples'; points: QuarterPoint[]; format: ValueFormat; ariaLabel: string; locked?: Locked; lock?: QuarterLock; ticker?: string }) {
+export function QuarterSeries({ mode, points, format, ariaLabel, locked, lock, ticker, yearLines, phoneLock }: { mode: 'window' | 'focus' | 'multiples'; points: QuarterPoint[]; format: ValueFormat; ariaLabel: string; locked?: Locked; lock?: QuarterLock; ticker?: string; yearLines?: boolean; phoneLock?: boolean }) {
   if (mode === 'focus') return <FocusView points={points} format={format} ariaLabel={ariaLabel} locked={locked} />
   if (mode === 'multiples') return <MultiplesView points={points} format={format} ariaLabel={ariaLabel} locked={locked} />
-  return <WindowView points={points} format={format} ariaLabel={ariaLabel} locked={locked} lock={lock} ticker={ticker} />
+  return <WindowView points={points} format={format} ariaLabel={ariaLabel} locked={locked} lock={lock} ticker={ticker} yearLines={yearLines} phoneLock={phoneLock} />
 }
 
 export function DerivedNote({ show }: { show: boolean }): ReactNode {

@@ -641,8 +641,8 @@ export function cutStatementWindow(payload, years) {
 /**
  * QAQ: FY2011-FY2025 (years end Sep 30) and FY2026 Q1-Q3, every statement in both
  * periods. Annual flows are the sum of their quarters; Q4 is worked out from the
- * annual report, cash-flow Q2/Q3 from year-to-date totals. Free cash flow is
- * negative in Q1 of some years. Quarterly `revenue_growth_yoy` stands for the
+ * annual report, cash-flow Q2/Q3 from year-to-date totals. Free cash flow quarters
+ * are irregular, a few below zero; FY2020 is negative. Quarterly `revenue_growth_yoy` stands for the
  * backend series proposed in round 2 (not served today: feature-store
  * `financial_ratios.py` publishes growth and shares of revenue for annual
  * periods only). Invented.
@@ -661,13 +661,15 @@ function qaqRows(statementType, periodType) {
   const yearGrowth = { 2012: 0.16, 2013: 0.15, 2014: 0.13, 2015: 0.12, 2016: 0.05, 2017: 0.04, 2018: 0.03, 2019: 0.04, 2020: -0.06, 2021: 0.14, 2022: 0.12, 2023: 0.05, 2024: 0.06, 2025: 0.05, 2026: 0.04 }
   const level = (year) => { let out = 1; for (let y = 2012; y <= year; y += 1) out *= 1 + (yearGrowth[y] ?? 0); return out }
   const revenueOf = (year, quarter) => 40e9 * level(year) * season[quarter] * (1 + 0.02 * Math.sin(year * 1.7 + quarter.charCodeAt(1)))
-  // Free cash flow: Q1 is below zero every year (working capital), and FY2020 (a build-out)
-  // is negative as a whole.
+  // Free cash flow: discrete quarters, as the feature store publishes them (10-Q year-to-date
+  // spans are de-accumulated upstream: Q2 = ytd(Q2) - Q1, Q3 = ytd(Q3) - ytd(Q2)). So no
+  // quarter builds on the one before: a mild seasonal dip in Q1 (working capital), an
+  // irregular wobble, a few negative quarters, and FY2020 (a build-out) negative as a whole.
+  const wobble = (year, quarter) => Math.sin(year * 2.3 + quarter.charCodeAt(1) * 1.9) * 0.06
   const fcfMargin = (year, quarter) => {
-    if (year === 2020) return { Q1: -0.3, Q2: -0.18, Q3: 0.06, Q4: 0.14 }[quarter]
-    if (year === 2021 && quarter === 'Q1') return -0.1
-    if (quarter === 'Q1') return year % 3 === 0 ? -0.1 : -0.05
-    return { Q2: 0.17, Q3: 0.21, Q4: 0.29 }[quarter]
+    if (year === 2020) return { Q1: -0.12, Q2: -0.22, Q3: -0.05, Q4: 0.08 }[quarter]
+    if (quarter === 'Q1' && [2013, 2017, 2023].includes(year)) return -0.04
+    return 0.2 + { Q1: -0.06, Q2: 0.03, Q3: -0.01, Q4: 0.04 }[quarter] + wobble(year, quarter)
   }
   const fcfOf = (year, quarter) => revenueOf(year, quarter) * fcfMargin(year, quarter)
   const quarters = []

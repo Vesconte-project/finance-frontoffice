@@ -437,3 +437,23 @@ The words below reached the builder through the coordinator, translated into Eng
 - **Gist:** growth, pace and inflation are not modes of one chart; each answers its own question in its own block, composed like the chapters' existing side cards.
 - **Changed:** round 4 renders two block compositions for Revenue.
 - **Rule (pending):** one idea per block; a block reads alone in three seconds with a headline in words; no tab strips and no instructional captions.
+
+**FV-?? · 2026-12-07 · rejected · the locked quarters window on phones (round 4, `qlock=1`, 390 px)**
+- **Words (translated):** "It's horrible. You have to make it better for phones."
+- **Screen:** round 4, Revenue in Quarters, signed out at 390 px: the prompt card under a squeezed chart, the blurred bars narrower than the real ones, the strip's caption wrapping onto two lines.
+- **Gist:** on a phone the chart keeps its full height and its own bar spacing; the locked part is a blurred stretch of the same chart with a small lock chip; the prompt opens only when the chip is tapped; the strip's line never wraps. The desktop locked window stays as accepted.
+- **Changed:** round 5 draws the phone lock inside the chart and opens the prompt as a bottom sheet.
+- **Rule (pending):** on a phone a lock never takes more room than the content it hides.
+
+**FV-?? · 2026-12-07 · rejected · free cash flow quarters side by side within each year (round 4, `fl=side`)**
+- **Words (translated):** "I still don't understand. How does that make sense? Does it reset every year?"
+- **Screen:** round 4, Free cash flow in Years: four tonal quarter bars per year, Q1 below zero and Q2 to Q4 rising every year.
+- **Gist:** a rising run inside every year reads as a counter that resets; a tonal ramp suggests accumulation, which is wrong for signed values. Years mode shows one bar per year (red when negative) with the quarters on hover or tap; Quarters mode shows one continuous series in one colour.
+- **Changed:** round 5 replaces the split years for free cash flow and makes the fixture's quarters irregular, as real discrete quarters are.
+- **Rule (pending):** no tonal ramp inside a year for a value that can go below zero.
+
+**FV-?? · 2026-12-07 · rejected · the Pace card (round 4)**
+- **Words (translated):** "You have to think about how to do this properly. Is this what we want to show? Is this how we want it for the future?"
+- **Screen:** round 4, Revenue, the Pace card: "Slowing" over two bars, since 2011 and the last three years.
+- **Gist:** two bars in a small card is not an answer; growth over time horizons must be a pattern that scales to every metric and comes from the pipeline.
+- **Changed:** round 5 checks how other research sites show growth by horizon and folds the rates into the Growth block.

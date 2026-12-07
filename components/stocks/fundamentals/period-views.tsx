@@ -18,7 +18,8 @@ import { DerivedNote, PeriodControl, QuarterSeries, SplitYears, type HatchLook, 
 import { FcfBridge, FcfGrouped, FcfPlain } from './FcfYears'
 import { GrowthBars, GrowthTrend, InflationChart, LensChart, LensControl, PaceChart, type Lens } from './Lenses'
 import { PROTOTYPE_CPI } from '@/lib/prototype-cpi'
-import { GrowthBlock, GrowthCard, InflationCard, PaceCard } from './GrowthBlocks'
+import { GrowthBlock, GrowthCard, GrowthRatesBlock, InflationCard, PaceCard } from './GrowthBlocks'
+import { FcfTotals } from './FcfTotals'
 import BeingBuilt from '@/components/stocks/research/BeingBuilt'
 import styles from './PeriodCharts.module.css'
 
@@ -303,5 +304,52 @@ export function round4Overrides(input: Round4Input): PeriodOverrides {
       note: 'Below zero, the business used more cash than it made.',
     } : undefined,
     dividendsPaid: annual.dividendsPaid.length ? { chart: q ? window(divQ, money, 'Total dividends paid by fiscal quarter') : <SplitYears rows={yearRows(annual.dividendsPaid, input.hasQuarters ? divQ : [])} format={money} ariaLabel="Total dividends paid by fiscal year, each year made of its quarters" hatch={input.hatch} /> } : undefined,
+  }
+}
+
+/* ------------------------------------------------------------------ round 5 */
+
+export type Round5Input = Omit<Round4Input, 'composition' | 'fcfLayout'> & {
+  /** `gr`: the rates by horizon as a table (option 1) or a ladder of bars (option 2). */
+  rates: 'table' | 'ladder'
+}
+
+/**
+ * Round 5 (`?qv=5`): growth rates by horizon inside the Growth block (no Pace or inflation
+ * cards); free cash flow as one bar per year with its quarters on hover, and one continuous
+ * quarterly series with year lines; on phones the window's lock is a chip on the chart.
+ */
+export function round5Overrides(input: Round5Input): PeriodOverrides {
+  const base = round4Overrides({ ...input, composition: 'row', fcfLayout: 'side' })
+  const { annual, quarterly, ticker } = input
+  const period: StatementPeriod = input.hasQuarters ? input.period : 'annual'
+  const q = period === 'quarterly'
+  const money: ValueFormat = { kind: 'money', currency: input.currency }
+  const lock: QuarterLock | undefined = input.lock ? { kind: input.lock, fake: fakeQuarters(input.lock) } : undefined
+  const window = (points: QuarterPoint[], what: string, yearLines = false) => (
+    <QuarterSeries mode="window" points={points} format={money} ariaLabel={what} lock={lock} ticker={ticker} yearLines={yearLines} phoneLock />
+  )
+  const revenueQ = quarterPoints(quarterly.revenue, quarterly.revenueGrowth)
+  // Cash-flow Q2/Q3 come from year-to-date subtraction of two filed figures; only Q4 (the year less
+  // three quarters) is marked as derived, or nearly every cash-flow bar would carry the hatch.
+  const onlyQ4 = (points: QuarterPoint[]) => points.map((p) => (p.derived && p.derived !== 'annual_minus_q1_q2_q3' ? { ...p, derived: undefined } : p))
+  const fcfQ = onlyQ4(quarterPoints(quarterly.fcf))
+  const quarterGrowth = revenueQ.flatMap((p) => (p.growth === null || p.growth === undefined ? [] : [{ ...p, value: p.growth, derived: undefined }]))
+  const growth = (
+    <GrowthRatesBlock key="growth" points={q ? quarterGrowth : annual.revenueGrowth} quarterly={q} revenue={annual.revenue}
+      latestGrowth={annual.revenueGrowth.at(-1)?.value ?? null} cpi={PROTOTYPE_CPI} look={input.rates} />
+  )
+  return {
+    ...base,
+    revenue: base.revenue ? {
+      ...base.revenue,
+      ...(q ? { chart: window(revenueQ, 'Reported revenue by fiscal quarter') } : {}),
+      below: growth,
+    } : undefined,
+    fcf: annual.fcf.length ? {
+      chart: q ? window(fcfQ, 'Free cash flow by fiscal quarter', true) : <FcfTotals rows={yearRows(annual.fcf, input.hasQuarters ? fcfQ : [])} currency={input.currency} />,
+      note: 'Below zero, the business used more cash than it made.',
+    } : undefined,
+    dividendsPaid: q && base.dividendsPaid ? { ...base.dividendsPaid, chart: window(onlyQ4(quarterPoints(quarterly.dividendsPaid)), 'Total dividends paid by fiscal quarter') } : base.dividendsPaid,
   }
 }
