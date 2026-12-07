@@ -356,3 +356,36 @@ For critics: compare a new screen with these before judging it. The captures are
   - Held by `e2e/header-menu-switch.spec.ts`, `e2e/header-account-menu.spec.ts`, `e2e/account-page.spec.ts` and `tests/header-menu.test.ts`.
 - **Evidence:** finance-frontoffice branch `codex/header-menu-switch-b7c94492`. Frames at 0–400 ms in both themes, on desktop and phone, are in the task's artifacts (not in Git).
 - **Verdict on the result:** accepted after the frames and a local run: "está otimo" (2026-12-06).
+
+### 2026-12-07 (quarterly or annual statements)
+
+The words below reached the builder through the coordinator, translated into English; his original Portuguese is in the orchestration thread and should replace these translations. Numbers are `FV-??` on this branch and are renumbered against `main` before merging.
+
+**FV-?? · 2026-12-07 · adjusted · split-year bars (variant C of the quarterly exploration)**
+- **Words (translated):** "I really like the idea, but it has to be thought through: it is very hard to read the differences between quarters. It is good for comparing the same quarter across years, so I'd say it works well in YEAR mode. But without the legend — find a way to have no legend. By colour or shading, and when I hover it highlights the same quarter in the other years and says the amount and which quarter it is."
+- **Screen:** variant C, Free cash flow on Fundamentals (each year's bar split into four shaded quarters, with a Q1–Q4 key under the chart).
+- **Gist:** keep the year bar made of its quarters as the Years view; drop the key; tell quarters apart by shade; hovering a quarter highlights that quarter in every year with its amount and name.
+- **Changed:** round 2 of the exploration (`?qv=1`): legend-free split-year bars, cross-year highlight on hover, focus and tap.
+- **Rule (pending his review of round 2):** an encoding is read where it is drawn (on the bar or on hover), not from a separate key, when the chart can carry it.
+- **Evidence:** branch `codex/quarterly-design-7a50ef08` (local), round-1 and round-2 screenshots in the task's scratch (not durable).
+
+**FV-?? · 2026-12-07 · rejected · a Years/Quarters switch on each chart (variant B)**
+- **Words (translated):** "I don't like having a button on each chart."
+- **Screen:** variant B, each chart card with its own Years/Quarters control.
+- **Gist:** one period choice per page, not one per chart.
+- **Changed:** variant B deleted from the prototype.
+- **Rule:** the statement period is chosen once for the page.
+- **Evidence:** same branch.
+
+**FV-?? · 2026-12-07 · adjusted · one page switch (variant A) beside the unit switch**
+- **Words (translated):** "In theory good, but we have two buttons [Years/Quarters next to $B / % growth]; it has to be rethought how both can live on the page and look right." · "I think growth is not working for every chart on the page."
+- **Screen:** variant A, the page's Years/Quarters switch above Revenue's own $B / % growth switch.
+- **Gist:** the page-level period is right in principle; the period choice and the unit choice must be arranged so both read well; growth should not work for one chart only.
+- **Changed:** round 2 shows two arrangements and a growth audit.
+
+**FV-?? · 2026-12-07 · direction · quarters over long histories**
+- **Words (translated):** "Imagine 15 years: we cannot have 15×4 bars in a single chart. Too much. Think how it can be shown properly — a scroll or some other more interesting way. Think, iterate and show."
+- **Screen:** variant A in Quarters, ten years drawn as 40 bars.
+- **Gist:** a quarterly series of 60 bars in one chart is too dense; find a readable treatment (scroll or better) and show options.
+- **Changed:** round 2 shows three treatments at 15 years.
+- **Rule (pending):** a chart never draws more bars than its width can label; long series are windowed, folded or split.
