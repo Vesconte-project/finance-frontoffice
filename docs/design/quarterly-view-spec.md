@@ -122,9 +122,9 @@ Sits under Revenue's main chart in both views. The prototype code is in `GrowthC
 
 - `?period=quarters` opens Quarters; no parameter is Years. There is no prototype switch.
 - Inflation is not served: the Growth block draws the "no price series" case and shows no pace word.
-- Quarterly growth is not served: in Quarters the Growth block says "Years only".
+- Quarterly growth is served (finance-feature-store `financial_ratios.quarterly_growth.v1`, on the quarterly income read): in Quarters the Growth block draws each quarter on the same quarter a year earlier, with the annual chart's reasons and marks; rows without a fiscal quarter are skipped. A value across quarters of different lengths (`periodDaysDiffer`) adds one line to its hover label, "14 weeks vs 13" (or "92 days vs 85"). A quarter with no growth row is "Not comparable", or draws nothing when no quarter ends a year before it. A company with quarters but no quarterly growth keeps "Years only".
 - The plan window is served: `financial-statements` and `corporate-actions` carry `historyWindow` `{tier, years, since, earlierPeriodsExist}` (finance-backend 84ddf72, README "Plan History Window"). The lock is drawn only when `earlierPeriodsExist` is true and the series' own first period ends near `since`; revenue reads the quarterly income window, free cash flow the quarterly cash-flow window, dividends the corporate-actions window. "Year before not on your plan" follows the annual income window. When `historyWindow` is absent or null (an older backend, a failed probe), the date rule on `HISTORY_YEARS` is the fallback. `HISTORY_YEARS` still names the next plan's years in the prompts. Locked bars come from a fixed seed.
-- Fixture tickers QAQ (quarters) and QAGX (growth reasons, in the feature store's served shape) exist only in the e2e stub.
+- Fixture tickers QAQ (quarters, with quarterly growth: a 14-week quarter, a `definition` gap, a quarter with no row), QAS (quarters without quarterly growth) and QAGX (growth reasons, in the feature store's served shape) exist only in the e2e stub.
 
 ## 8. Pipeline fields needed
 
@@ -132,7 +132,7 @@ Sits under Revenue's main chart in both views. The prototype code is in `GrowthC
 2. Per quarter, a derived flag naming the method: `annual_minus_q1_q2_q3`, `ytd_q2_minus_q1` or `ytd_q3_minus_ytd_q2`.
 3. Per period, the reporting currency, and a currency-change marker with from/to and the first period. **Served** (finance-feature-store 1d9e0e8): `dataQualityFlags.currencyChange`, and `earlierCurrency` on growth before the change.
 4. Per annual period, the fiscal-year length in months. **Served**: `dataQualityFlags.periodMonths` and `fiscalTransition`.
-5. Revenue growth per year and per quarter (on the same quarter a year earlier), served with a reason code when not comparable: `first`, `currency`, `negative-base`, `transition`, `after-transition`, `definition`, `missing`. **Served for years** (`dataQualityFlags.growthReason`); quarterly growth is still needed.
+5. Revenue growth per year and per quarter (on the same quarter a year earlier), served with a reason code when not comparable: `first`, `currency`, `negative-base`, `transition`, `after-transition`, `definition`, `missing`. **Served** for years and quarters (`dataQualityFlags.growthReason`; quarters also `periodDaysDiffer`, `comparedPeriodEnd`, `derivedQuarters`).
 6. Consumer-price inflation per currency area, averaged over each company's fiscal year (not the calendar year), with source and vintage. Null when there is no series.
 7. Growth after inflation and the price case (`above`, `below`, `in-line`, `high`, `none`), computed by the pipeline with the rules above, so every surface agrees.
 8. The pace word and its withheld reason (years and quarters), computed with the rule above.

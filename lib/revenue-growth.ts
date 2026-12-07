@@ -31,6 +31,8 @@ export type GrowthPeriod = {
   /** Consumer-price inflation over the period in the reporting currency's area; null without a price series. */
   inflation: number | null
   currency: string | null
+  /** Quarters: the growth is published but the two quarters differ in length, [this quarter's days, the compared quarter's days]. */
+  daysDiffer?: [number, number]
 }
 
 export type CurrencyBreak = { key: string; year: number; from: string; to: string }
@@ -230,6 +232,70 @@ export function yearGrowthPeriods(
       ...(value === null ? { reason: reason ?? 'missing' } : {}),
       ...(months !== undefined && months !== 12 ? { months } : {}),
       inflation: options.inflation?.(point.year, point.currency) ?? null,
+      currency: point.currency,
+    }
+  })
+  return { rows, breaks }
+}
+
+/**
+ * The note on a quarter compared with one of another length (`periodDaysDiffer`): "14 weeks vs 13"
+ * when both are whole weeks, else "92 days vs 85".
+ */
+export function lengthNote([current, prior]: readonly [number, number]): string {
+  return current % 7 === 0 && prior % 7 === 0 ? `${current / 7} weeks vs ${prior / 7}` : `${current} days vs ${prior}`
+}
+
+type QuarterRevenue = { periodEnd: string; year: number; quarter?: string; currency: string | null }
+type ServedQuarterGrowth = ServedGrowth & { quarter?: string; periodDaysDiffer?: [number, number]; earlierCurrencyCode?: string }
+
+const daysBetween = (later: string, earlier: string) =>
+  (Date.parse(`${later.slice(0, 10)}T00:00:00Z`) - Date.parse(`${earlier.slice(0, 10)}T00:00:00Z`)) / DAY
+
+/**
+ * One growth period per fiscal quarter, on the same quarter a year earlier
+ * (finance-feature-store `financial_ratios.quarterly_growth.v1`). Null when no quarterly growth is
+ * served: the block then says "Years only". The quarters are the published revenue quarters, plus
+ * quarters before a reporting-currency change whose growth is served without their amounts
+ * (`earlierCurrency`); unlabelled quarters were already skipped by the reader. The served
+ * `growthReason` gives the reason a quarter has none; a quarter with no growth row at all is
+ * "first" when no quarter ends a year before it (on a plan-cut history, "before-plan"), else
+ * "missing". A value published across quarters of different lengths keeps `daysDiffer`.
+ */
+export function quarterGrowthPeriods(
+  revenue: readonly QuarterRevenue[],
+  growth: readonly ServedQuarterGrowth[],
+  options: { limited?: boolean } = {},
+): { rows: GrowthPeriod[]; breaks: CurrencyBreak[] } | null {
+  const labelled = growth.filter((row) => row.quarter)
+  if (!labelled.length) return null
+  const published = new Set(revenue.map((point) => point.periodEnd))
+  const periods: QuarterRevenue[] = [
+    ...revenue.filter((point) => point.quarter),
+    ...labelled.filter((row) => row.earlierCurrency && !published.has(row.periodEnd)).map((row) => ({ periodEnd: row.periodEnd, year: row.year, quarter: row.quarter, currency: row.earlierCurrencyCode ?? null })),
+  ].sort((a, b) => a.periodEnd.localeCompare(b.periodEnd))
+  const breaks: CurrencyBreak[] = []
+  const rows = periods.map((point, index): GrowthPeriod => {
+    const served = labelled.find((row) => row.periodEnd === point.periodEnd)
+    const before = periods[index - 1]
+    // As the feature store's "first": the shown series reaches back a year from this quarter.
+    const reachesBack = periods.slice(0, index).some((earlier) => daysBetween(point.periodEnd, earlier.periodEnd) >= NORMAL_YEAR_DAYS[0])
+    if (before?.currency && point.currency && before.currency !== point.currency) breaks.push({ key: point.periodEnd, year: point.year, from: before.currency, to: point.currency })
+    const value = served?.value ?? null
+    let reason: NoGrowth | undefined
+    if (value === null) {
+      if (served?.growthReason) reason = options.limited && served.growthReason === 'first' && !reachesBack ? 'before-plan' : SERVED_REASONS[served.growthReason] ?? 'missing'
+      else if (!reachesBack) reason = options.limited ? 'before-plan' : 'first'
+      else reason = 'missing'
+    }
+    return {
+      key: point.periodEnd,
+      year: point.year,
+      quarter: point.quarter,
+      growth: value,
+      ...(reason ? { reason } : {}),
+      ...(value !== null && served?.periodDaysDiffer ? { daysDiffer: served.periodDaysDiffer } : {}),
+      inflation: null,
       currency: point.currency,
     }
   })

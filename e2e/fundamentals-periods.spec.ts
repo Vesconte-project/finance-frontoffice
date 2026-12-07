@@ -128,8 +128,8 @@ test('Quarters lives in the address, server-rendered, with the window over its s
   await expect(strip).toHaveAttribute('aria-valuetext', `Q4 FY${LAST - 5} to Q3 FY${LAST}`)
   await page.keyboard.press('End')
   await expect(strip).toHaveAttribute('aria-valuetext', `Q4 FY${LAST - 4} to Q3 FY${LAST + 1}`)
-  // Quarterly growth is not served: the Growth block says Years only, as operating margin does.
-  await expect(revenue.locator('[data-block="growth"] [data-annual-only]')).toHaveText('Years only')
+  // Quarterly growth is served for QAQ: the Growth block draws quarters; operating margin stays Years only.
+  await expect(revenue.locator('[data-block="growth"] [data-annual-only]')).toHaveCount(0)
   await expect(page.locator('#operating-margin [data-annual-only]')).toHaveText('Years only')
   await expect(page.locator('#cash-and-debt')).toContainText('Rows are the latest 8 quarter ends.')
   await expect(page.locator('#free-cash-flow [data-quarters-view="window"]:visible')).toBeVisible()
@@ -155,6 +155,62 @@ test('Quarters lives in the address, server-rendered, with the window over its s
   await periods(page).getByRole('radio', { name: 'Years', exact: true }).click()
   await expect(page).toHaveURL(/\/stocks\/QAQ\/fundamentals$/)
   expect(errors).toEqual([])
+})
+
+test('Quarters: the Growth block draws each quarter on the same quarter a year earlier', async ({ page }, info) => {
+  const errors = consoleErrors(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/stocks/QAQ/fundamentals?period=quarters')
+  const growth = page.locator('#revenue [data-block="growth"]')
+  await expect(growth).toContainText(`Q3 FY${LAST + 1} on a year earlier`)
+  await expect(growth.getByRole('figure', { name: new RegExp(`^Revenue growth on the same quarter a year earlier, Q4 FY${LAST - 4} to Q3 FY${LAST + 1}`) })).toBeVisible()
+  // Reported growth only in Quarters: no inflation legend; the definition gap withholds the pace word.
+  await expect(growth.locator('[data-key]')).toHaveCount(0)
+  await expect(growth.locator('[data-word]')).toHaveCount(0)
+  await expect(growth.getByRole('tooltip')).toHaveText('No pace word: one of the last eight quarters is not comparable.')
+  const wide = growth.locator('[data-growth-variant="wide"]:visible')
+  const slots = wide.locator('rect[class*="pickSlot"]')
+  await expect(slots).toHaveCount(20)
+  const tag = wide.locator('[data-pointer-tag]')
+  // Slots run Q4 FY(LAST-4) … Q3 FY(LAST+1). An ordinary quarter: its growth, no note.
+  await slots.nth(15).hover()
+  await expect(tag).toContainText(`Q3 FY${LAST}`)
+  await expect(tag).toContainText(/[+-]\d+\.\d%/)
+  await expect(tag.locator('[data-note]')).toHaveCount(0)
+  // A 14-week quarter against a 13-week one: the value, and the lengths named.
+  await slots.nth(16).hover()
+  await expect(tag).toContainText(`Q4 FY${LAST}`)
+  await expect(tag.locator('[data-note="length"]')).toHaveText('14 weeks vs 13')
+  // A definition gap: no bar, an open circle on zero, the annual chart's reason words.
+  await slots.nth(14).hover()
+  await expect(tag).toContainText(`Q2 FY${LAST}`)
+  await expect(tag).toContainText('Definition changed')
+  await expect(wide.locator('circle[class*="noBar"]')).toHaveCount(2)
+  // No growth row at all for a quarter with one a year back: not comparable, never a guess.
+  await slots.nth(11).hover()
+  await expect(tag).toContainText(`Q3 FY${LAST - 1}`)
+  await expect(tag).toContainText('Not comparable')
+  await overflow(page)
+  await capture(page, info, 'growth-quarters-desktop', '#revenue [data-block="growth"]')
+  // Phones: the compact drawing, 8 quarters; tap shows the same note.
+  await page.setViewportSize({ width: 390, height: 844 })
+  const compact = growth.locator('[data-growth-variant="compact"]:visible')
+  const phoneSlots = compact.locator('rect[class*="pickSlot"]')
+  await expect(phoneSlots).toHaveCount(8)
+  await phoneSlots.nth(4).tap()
+  await expect(compact.locator('[data-pointer-tag]')).toContainText(`Q4 FY${LAST}`)
+  await expect(compact.locator('[data-note="length"]')).toHaveText('14 weeks vs 13')
+  await overflow(page)
+  await capture(page, info, 'growth-quarters-390', '#revenue [data-block="growth"]')
+  expect(errors).toEqual([])
+})
+
+test('Quarters: a company with quarters but no quarterly growth keeps "Years only" on Growth', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/stocks/QAS/fundamentals?period=quarters')
+  await expect(page.locator('#revenue [data-quarters-view="window"]:visible')).toBeVisible()
+  await expect(page.locator('#revenue [data-block="growth"] [data-annual-only]')).toHaveText('Years only')
+  await expect(page.locator('#revenue [data-block="growth"] [data-growth-chart]')).toHaveCount(0)
 })
 
 test('a phone paints its own drawings first: before hydration, 8 quarters and the compact growth chart', async ({ page }) => {

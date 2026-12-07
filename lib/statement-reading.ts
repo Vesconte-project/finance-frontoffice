@@ -176,18 +176,45 @@ export function annualSeriesEveryCurrency(rows: readonly StatementRowLike[], mea
  * store's `dataQualityFlags.growthReason`; a year before a reporting-currency change, whose
  * amount is not published, is flagged `earlierCurrency`.
  */
-export type ServedGrowthRow = { periodEnd: string; year: number; value: number | null; emptyReason: string | null; growthReason: string | null; earlierCurrency: boolean }
+export type ServedGrowthRow = {
+  periodEnd: string; year: number; value: number | null; emptyReason: string | null; growthReason: string | null; earlierCurrency: boolean
+  /** The earlier currency's code, when the feature store names it in `earlierCurrency`. */
+  earlierCurrencyCode?: string
+  /** Quarterly rows: the fiscal quarter ("Q3"). */
+  quarter?: string
+  /** Quarterly rows: `dataQualityFlags.periodDaysDiffer`, [this quarter's days, the compared quarter's days]. */
+  periodDaysDiffer?: [number, number]
+}
 export function annualGrowthRows(rows: readonly StatementRowLike[], measure: MeasureKey): ServedGrowthRow[] {
+  return growthRows(rows, measure, 'annual')
+}
+
+/**
+ * Served quarterly growth rows (finance-feature-store `financial_ratios.quarterly_growth.v1`): each
+ * quarter on the same quarter a year earlier. Rows without a fiscal quarter are skipped (the
+ * feature store publishes them for unlabelled quarters), as every quarterly read does.
+ */
+export function quarterlyGrowthRows(rows: readonly StatementRowLike[], measure: MeasureKey): ServedGrowthRow[] {
+  return growthRows(rows, measure, 'quarterly')
+}
+
+function growthRows(rows: readonly StatementRowLike[], measure: MeasureKey, period: 'annual' | 'quarterly'): ServedGrowthRow[] {
   const seen = new Set<string>()
-  return chosenRows(rows, measure, 'annual').flatMap((row) => {
+  return chosenRows(rows, measure, period).flatMap((row) => {
     if (seen.has(row.periodEnd)) return []
     seen.add(row.periodEnd)
     const value = row.value !== null && Number.isFinite(row.value) ? row.value : null
     const flags = flagsOf(row)
+    const differ = flags.periodDaysDiffer
     return [{
       periodEnd: row.periodEnd, year: yearOf(row), value, emptyReason: row.emptyReason ?? null,
       growthReason: typeof flags.growthReason === 'string' ? flags.growthReason : null,
-      earlierCurrency: flags.earlierCurrency === true,
+      // The feature store names the earlier currency ("USD"); older fixtures sent `true`.
+      earlierCurrency: flags.earlierCurrency === true || (typeof flags.earlierCurrency === 'string' && flags.earlierCurrency !== ''),
+      ...(typeof flags.earlierCurrency === 'string' && flags.earlierCurrency !== '' ? { earlierCurrencyCode: flags.earlierCurrency } : {}),
+      ...(period === 'quarterly' && row.fiscalQuarter ? { quarter: row.fiscalQuarter } : {}),
+      ...(Array.isArray(differ) && differ.length === 2 && differ.every((d) => typeof d === 'number' && Number.isFinite(d) && d > 0)
+        ? { periodDaysDiffer: [differ[0], differ[1]] as [number, number] } : {}),
     }]
   }).sort((left, right) => left.periodEnd.localeCompare(right.periodEnd))
 }

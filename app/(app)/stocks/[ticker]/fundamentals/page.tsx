@@ -7,9 +7,9 @@ import { platformAccess } from '@/lib/platform-server'
 import { getTickerCorporateActions, getTickerFinancialStatements } from '@/lib/canonical-research'
 import { capitalHistory } from '@/lib/capital-statements'
 import { cashForOwners } from '@/lib/cash-for-owners'
-import { yearGrowthPeriods } from '@/lib/revenue-growth'
+import { quarterGrowthPeriods, yearGrowthPeriods } from '@/lib/revenue-growth'
 import { historyCut, historyTier, parseHistoryWindow, statementPeriod, type HistoryTier } from '@/lib/statement-period'
-import { annualGrowthRows, annualSeries, annualSeriesEveryCurrency, dividendHistory, lineItemOrigin, measureOrigin, periodSeries, type StatementRowLike } from '@/lib/statement-reading'
+import { annualGrowthRows, annualSeries, annualSeriesEveryCurrency, dividendHistory, lineItemOrigin, measureOrigin, periodSeries, quarterlyGrowthRows, type StatementRowLike } from '@/lib/statement-reading'
 import { getStockResearchData } from '@/lib/stock-research'
 import { resolveDisplayCurrency } from '@/lib/display-currency-server'
 
@@ -97,6 +97,10 @@ export default async function FundamentalsPage({ params, searchParams }: { param
   const historyLimited = windows.annual
     ? historyCut(tier, 'annual', revenue[0]?.periodEnd, today, windows.annual)
     : historyCut(tier, 'annual', revenue[0]?.periodEnd, today) && (!firstQuarter || historyCut(tier, 'quarterly', firstQuarter, today))
+  // Quarterly growth rides on the quarterly income read (finance-feature-store
+  // `financial_ratios.quarterly_growth.v1`); without it the Growth block says "Years only" in Quarters.
+  const quartersLimited = historyCut(tier, 'quarterly', quarterlyRevenue[0]?.periodEnd, today, windows.revenue)
+  const quarterlyGrowth = quarterGrowthPeriods(quarterlyRevenue, quarterlyGrowthRows(rowsOf(quarterlyIncome), 'revenueGrowth'), { limited: quartersLimited })
   const periods = fund ? undefined : periodViews({
     period,
     quarters,
@@ -105,6 +109,7 @@ export default async function FundamentalsPage({ params, searchParams }: { param
     annual: { revenue, cashDebt: capital.cashDebt, fcf: cashForOwners(rowsOf(cashflow)).points, dividendsPaid: capital.dividends },
     quarterly: { revenue: quarterlyRevenue, cashDebt: quarterlyCapital.cashDebt, fcf: quarterlyFcf, dividendsPaid: quarterlyCapital.dividends },
     growth: yearGrowthPeriods(annualSeriesEveryCurrency(rowsOf(income), 'revenue'), annualGrowthRows(rowsOf(income), 'revenueGrowth'), { limited: historyLimited }),
+    quarterGrowth: quarterlyGrowth ? { ...quarterlyGrowth, limited: quartersLimited } : null,
     tier,
     today,
     windows,

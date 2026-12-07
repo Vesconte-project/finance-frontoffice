@@ -654,8 +654,8 @@ export function qaqLastYear(today = new Date().toISOString().slice(0, 10)) {
  * year's Q1-Q3, every statement in both periods. Values are drawn for the FY2011-FY2026 base
  * and the years shifted by the clock, so the shape never changes. Annual flows are the sum of their quarters; Q4 is worked out from the
  * annual report, cash-flow Q2/Q3 from year-to-date totals. Free cash flow quarters
- * are irregular, a few below zero; FY2020 is negative. No quarterly growth: the
- * feature-store (`financial_ratios.py`) publishes growth for annual periods only. Invented.
+ * are irregular, a few below zero; FY2020 is negative. Revenue growth is served per year and per
+ * quarter (`qaqQuarterGrowth`). Invented.
  */
 function qaqRows(statementType, periodType) {
   const rows = []
@@ -700,6 +700,8 @@ function qaqRows(statementType, periodType) {
       const q4 = period.quarter === 'Q4' ? { derived: 'annual_minus_q1_q2_q3' } : {}
       if (statement === 'income_statement') {
         add(period, statement, 'revenue', revenueOf(period.year, period.quarter), { flags: q4 })
+        const growth = qaqQuarterGrowth(period, revenueOf)
+        if (growth) add(period, statement, 'revenue_growth_yoy', growth.value, { flags: growth.flags, row: { source: 'derived_reported_statements', methodologyVersion: 'financial_ratios.quarterly_growth.v1' } })
       }
       if (statement === 'cash_flow') {
         const flags = { Q2: { derived: 'ytd_q2_minus_q1' }, Q3: { derived: 'ytd_q3_minus_ytd_q2' }, Q4: q4 }[period.quarter] ?? {}
@@ -716,6 +718,8 @@ function qaqRows(statementType, periodType) {
         add(period, statement, 'net_cash', cash - debt, { flags: { inputValues: { cash_and_equivalents: cash, total_debt: debt }, inputKnownAt: { cash_and_equivalents: known, total_debt: known } }, row: { source: 'derived_reported_statements' } })
       }
     }
+    // An unlabelled quarter's growth row, as the feature store publishes it: the page skips it.
+    if (statement === 'income_statement') add({ year: 2025, periodEnd: '' }, statement, 'revenue_growth_yoy', 0.5, { row: { periodType: 'quarterly', fiscalQuarter: null, periodEnd: `${2025 + shift}-08-15`, source: 'derived_reported_statements' } })
   } else {
     for (let year = 2011; year <= 2025; year += 1) {
       const period = { year, periodEnd: `${year}-09-30` }
@@ -742,6 +746,25 @@ function qaqRows(statementType, periodType) {
     }
   }
   return rows.sort((left, right) => right.periodEnd.localeCompare(left.periodEnd))
+}
+
+/**
+ * QAQ's revenue growth per quarter on the same quarter a year earlier, shaped as the feature store
+ * serves it (`financial_ratios.quarterly_growth.v1`, docs/financial-ratios-lot3.md "Quarterly
+ * growth"), in base years: FY2011 has nothing a year back (`first`); base FY2025 Q4 compares a
+ * 14-week quarter with a 13-week one (`periodDaysDiffer`); FY2025 Q2 is a `definition` gap; FY2024
+ * Q3 has no growth row at all. Every other quarter is an ordinary value. Invented.
+ */
+function qaqQuarterGrowth(period, revenueOf) {
+  const prior = { ...period, year: period.year - 1 }
+  const compared = { comparedPeriodEnd: quarterEnd(prior.year + qaqLastYear() - 2025, prior.quarter) }
+  if (period.year === 2011) return { value: null, flags: { growthReason: 'first' } }
+  if (period.year === 2024 && period.quarter === 'Q3') return null
+  if (period.year === 2025 && period.quarter === 'Q2') return { value: null, flags: { ...compared, growthReason: 'definition' } }
+  const value = revenueOf(period.year, period.quarter) / revenueOf(prior.year, prior.quarter) - 1
+  const derived = period.quarter === 'Q4' ? { derivedQuarters: ['annual_minus_q1_q2_q3'] } : {}
+  const longer = period.year === 2025 && period.quarter === 'Q4' ? { periodDaysDiffer: [98, 91] } : {}
+  return { value, flags: { unit: 'fraction', basis: 'quarterly', ...compared, ...derived, ...longer } }
 }
 
 export function tickerFinancialStatementsFixture(ticker, statementType, periodType = null) {

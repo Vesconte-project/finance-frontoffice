@@ -3,7 +3,7 @@
  * section 6). Built on the server from served annual and quarterly statements.
  *
  * | Chapter          | Years                        | Quarters                      |
- * | Revenue          | split-year bars + Growth     | window + strip + lock         |
+ * | Revenue          | split-year bars + Growth     | window + strip + lock + Growth |
  * | Operating margin | year bars                    | "Years only"                  |
  * | Cash and debt    | year-end rows                | latest quarter ends (up to 8) |
  * | Free cash flow   | year bars, quarters on hover | one series, year lines        |
@@ -40,6 +40,11 @@ export type PeriodInput = {
   quarterly: SeriesSet
   /** Revenue growth per fiscal year, with the reason a year has none. */
   growth: { rows: GrowthPeriod[]; breaks: CurrencyBreak[] }
+  /**
+   * Revenue growth per fiscal quarter on the same quarter a year earlier; null or absent when
+   * none is served, and the Growth block then says "Years only" in Quarters.
+   */
+  quarterGrowth?: { rows: GrowthPeriod[]; breaks: CurrencyBreak[]; limited: boolean } | null
   /** The reader's history tier and today's date: each series' plan edge is worked out from its own first quarter. */
   tier: HistoryTier
   today: string
@@ -115,7 +120,12 @@ export function periodViews(input: PeriodInput): PeriodViews {
   const cashRows = quarters.cashDebt.slice(-8)
   return {
     top,
-    revenue: revenueQ.length ? { chart: window(revenueQ, quarters.revenue, 'Reported revenue by fiscal quarter', input.windows?.revenue), below: <GrowthYearsOnly /> } : years.revenue,
+    revenue: revenueQ.length ? {
+      chart: window(revenueQ, quarters.revenue, 'Reported revenue by fiscal quarter', input.windows?.revenue),
+      below: input.quarterGrowth?.rows.length
+        ? <GrowthBlock rows={input.quarterGrowth.rows} breaks={input.quarterGrowth.breaks} quarters limited={input.quarterGrowth.limited} />
+        : <GrowthYearsOnly />,
+    } : years.revenue,
     margin: { actions: YEARS_ONLY },
     cash: cashRows.length
       ? { chart: <CashDebtChart points={cashRows} />, note: cashRows.length === 1 ? 'The row is the latest quarter end.' : `Rows are the latest ${cashRows.length} quarter ends.` }

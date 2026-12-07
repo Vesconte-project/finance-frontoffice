@@ -20,7 +20,7 @@ import { labelPosition, type PlotBox } from '@/lib/chart-labels'
 import { formatFraction } from '@/lib/statement-reading'
 import { Info } from 'lucide-react'
 import MissingValue from '@/components/ui/MissingValue'
-import { clipLimit, formatGrowth, growthWord, growthWordGap, hasPrices, priceCase, realGrowth, type CurrencyBreak, type GrowthPeriod, type NoGrowth } from '@/lib/revenue-growth'
+import { clipLimit, formatGrowth, growthWord, growthWordGap, hasPrices, lengthNote, priceCase, realGrowth, type CurrencyBreak, type GrowthPeriod, type NoGrowth } from '@/lib/revenue-growth'
 import fundamentalsStyles from './Fundamentals.module.css'
 import styles from './PeriodCharts.module.css'
 
@@ -101,6 +101,8 @@ function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, late
           <strong>{periodName(active, quarters)}</strong>
           {reason ? <em>{reason}</em> : <span className={styles.tagValue} data-negative={(g as number) < 0 ? 'true' : undefined}>{signed(g as number)}</span>}
         </span>
+        {/* A quarter compared with one of another length: published, with the lengths named. */}
+        {active.daysDiffer ? <span className={styles.tagLine} data-note="length">{lengthNote(active.daysDiffer)}</span> : null}
         {prices ? <span className={styles.tagLine} data-series="inflation">{prices}</span> : null}
         {kind === 'high' ? <span className={styles.tagLine} data-series="real">High inflation: not adjusted</span> : null}
         {kind === 'in-line' ? <span className={styles.tagLine} data-series="real">In line with inflation</span> : null}
@@ -345,7 +347,7 @@ export function GrowthBlock({ rows, breaks, quarters = false, limited = false }:
   )
 }
 
-/** Quarters: growth on the same quarter a year earlier is not served yet, so the block says "Years only". */
+/** Quarters, when no quarterly growth is served for the company: the block says "Years only". */
 export function GrowthYearsOnly() {
   return (
     <section className={`${fundamentalsStyles.chartPanel} ${styles.block}`} data-block="growth" data-years-only="" aria-label="Growth">
