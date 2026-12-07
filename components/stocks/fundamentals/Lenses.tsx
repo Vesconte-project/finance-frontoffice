@@ -208,14 +208,14 @@ function InflationPlot({ points, cpi, currency, box, compact }: { points: Report
   )
 }
 
-export function InflationChart({ points, cpi, currency }: { points: ReportedPoint[]; cpi: Record<number, number>; currency: string }) {
+export function InflationChart({ points, cpi, currency, mark = true }: { points: ReportedPoint[]; cpi: Record<number, number>; currency: string; mark?: boolean }) {
   return (
     <div className={styles.lensBody}>
       <ChartFrame ariaLabel="Reported revenue against the same first-year revenue grown only with consumer prices" className={styles.frame}>
         <InflationPlot key="wide" points={points} cpi={cpi} currency={currency} box={WIDE} compact={false} />
         <InflationPlot key="compact" points={points} cpi={cpi} currency={currency} box={COMPACT} compact />
       </ChartFrame>
-      <span className={styles.fixtureMark}>Prototype: CPI from a fixture</span>
+      {mark ? <span className={styles.fixtureMark}>Prototype: CPI from a fixture</span> : null}
     </div>
   )
 }

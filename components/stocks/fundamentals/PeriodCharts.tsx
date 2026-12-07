@@ -75,23 +75,28 @@ export function PeriodControl({ quarterly, available }: { quarterly: boolean; av
 
 type Active = { year: number; quarter: string } | null
 
-function stackGeometry(rows: YearRow[], box: PlotBox, ghosts: number, maxBar: number) {
-  const ups = rows.map((row) => row.quarters.reduce((acc, q) => acc + Math.max(0, q.value), 0))
-  const downs = rows.map((row) => row.quarters.reduce((acc, q) => acc + Math.min(0, q.value), 0))
-  const totals = rows.map((row) => row.total ?? 0)
+export type SplitLayout = 'stack' | 'side'
+export type HatchLook = 'full' | 'light' | 'none'
+
+function stackGeometry(rows: YearRow[], box: PlotBox, ghosts: number, maxBar: number, layout: SplitLayout) {
+  const ups = rows.map((row) => (layout === 'side' ? Math.max(0, ...row.quarters.map((q) => q.value)) : row.quarters.reduce((acc, q) => acc + Math.max(0, q.value), 0)))
+  const downs = rows.map((row) => (layout === 'side' ? Math.min(0, ...row.quarters.map((q) => q.value)) : row.quarters.reduce((acc, q) => acc + Math.min(0, q.value), 0)))
+  const totals = rows.map((row) => (row.quarters.length && layout === 'side' ? 0 : row.total ?? 0))
   const high = Math.max(0, ...ups, ...totals)
   const low = Math.min(0, ...downs, ...totals)
-  const top = 34
-  const bottom = box.height - 40 - (low < 0 ? 14 : 0)
+  const top = 40
+  const bottom = box.height - 40 - (low < 0 ? 16 : 0)
   const scale = (value: number) => top + ((high - value) / (high - low || 1)) * (bottom - top)
   const count = rows.length + ghosts
   const slot = (box.width - 8) / Math.max(1, count)
-  const width = Math.min(maxBar, slot * 0.52)
+  const width = layout === 'side' ? Math.min(maxBar * 2, slot * 0.8) : Math.min(maxBar, slot * 0.52)
   const centre = (index: number) => 4 + slot * (index + ghosts) + slot / 2
   return { scale, zeroY: scale(0), centre, width, slot, ghostHeight: scale(0) - scale(high * 0.35), axisY: box.height - 26, growthY: box.height - 10 }
 }
 
-function SplitPlot({ rows, box, variant, format, active, setActive, locked, growthRow, patternId }: {
+type Segment = { point: QuarterPoint; x: number; w: number; y: number; height: number }
+
+function SplitPlot({ rows, box, variant, format, active, setActive, locked, growthRow, patternId, layout, hatch }: {
   rows: YearRow[]
   box: PlotBox
   variant: 'wide' | 'compact'
@@ -101,14 +106,26 @@ function SplitPlot({ rows, box, variant, format, active, setActive, locked, grow
   locked?: Locked
   growthRow: boolean
   patternId: string
+  layout: SplitLayout
+  hatch: HatchLook
 }) {
   const ghosts = locked?.slots ?? 0
-  const g = stackGeometry(rows, box, ghosts, variant === 'wide' ? 36 : 24)
+  const g = stackGeometry(rows, box, ghosts, variant === 'wide' ? 36 : 24, layout)
   // The bar that names its quarters: the latest one with all four, else the latest.
   const named = [...rows].reverse().find((row) => row.quarters.length === 4) ?? rows.at(-1)
   const last = rows.length - 1
   const labelEvery = variant === 'compact' ? 1 : Math.ceil(rows.length / 15)
-  const segments = rows.map((row) => {
+  const segments: Segment[][] = rows.map((row, index) => {
+    if (layout === 'side') {
+      const step = g.width / 4
+      return QUARTERS.flatMap((quarter, q) => {
+        const point = row.quarters.find((p) => p.quarter === quarter)
+        if (!point) return []
+        const y1 = g.scale(Math.max(0, point.value))
+        const y2 = g.scale(Math.min(0, point.value))
+        return [{ point, x: g.centre(index) - g.width / 2 + step * q + step * 0.1, w: step * 0.8, y: y1, height: Math.max(0.5, y2 - y1) }]
+      })
+    }
     let up = 0
     let down = 0
     return QUARTERS.flatMap((quarter) => {
@@ -120,9 +137,11 @@ function SplitPlot({ rows, box, variant, format, active, setActive, locked, grow
       else down = to
       const y1 = g.scale(Math.max(from, to))
       const y2 = g.scale(Math.min(from, to))
-      return [{ point, y: y1, height: Math.max(0.5, y2 - y1) }]
+      return [{ point, x: g.centre(index) - g.width / 2, w: g.width, y: y1, height: Math.max(0.5, y2 - y1) }]
     })
   })
+  const columnTop = (index: number) => Math.min(g.zeroY, ...segments[index].map((s) => s.y), rows[index].total !== null && layout === 'stack' ? g.scale(rows[index].total!) : g.zeroY)
+  const activeIndex = active ? rows.findIndex((row) => row.year === active.year) : -1
   return (
     <ChartPlot
       box={box}
@@ -133,6 +152,8 @@ function SplitPlot({ rows, box, variant, format, active, setActive, locked, grow
             <ChartLabel box={box} x={g.centre(-ghosts) - g.width / 2} anchor="start" baseline="end" y={g.zeroY - g.ghostHeight - 6} tone="muted">{locked.label}</ChartLabel>
           ) : null}
           {rows.map((row, index) => {
+            // Round 4: the hovered column carries the tag; its neighbours drop their numbers so nothing overlaps.
+            if (active && Math.abs(index - activeIndex) <= 1) return null
             const lit = active ? row.quarters.find((q) => q.quarter === active.quarter) : null
             const show = variant === 'wide' || index === last || row === named || Boolean(active)
             if (!show) return null
@@ -140,9 +161,10 @@ function SplitPlot({ rows, box, variant, format, active, setActive, locked, grow
             if (!text) return null
             const litSegment = lit ? segments[index].find((s) => s.point.quarter === lit.quarter) : null
             const below = Boolean(litSegment && litSegment.point.value < 0)
-            const topY = litSegment ? (below ? litSegment.y + litSegment.height + 5 : litSegment.y - 5) : Math.min(g.zeroY, ...segments[index].map((s) => s.y), row.total !== null ? g.scale(row.total) : g.zeroY) - 5
+            const topY = litSegment ? (below ? litSegment.y + litSegment.height + 5 : litSegment.y - 5) : columnTop(index) - (layout === 'side' && row === named && !active ? 17 : 5)
+            const negativeYear = !active && row.total !== null && row.total < 0
             return (
-              <ChartLabel key={`v-${row.year}`} box={box} x={g.centre(index)} y={topY} baseline={below ? 'start' : 'end'} strong={index === last || Boolean(active && active.year === row.year)} tone={!active && row.total === null ? 'muted' : undefined}>
+              <ChartLabel key={`v-${row.year}`} box={box} x={g.centre(index)} y={topY} baseline={below ? 'start' : 'end'} strong={!active && index === last} tone={negativeYear ? 'down' : !active && row.total === null ? 'muted' : undefined}>
                 {text}
               </ChartLabel>
             )
@@ -157,25 +179,29 @@ function SplitPlot({ rows, box, variant, format, active, setActive, locked, grow
               {signed(row.growth)}
             </ChartLabel>
           ) : null) : null}
-          {/* Round 3: the hovered quarter is named next to the bar the reader points at; no read-out line. */}
-          {active ? (() => {
-            const index = rows.findIndex((row) => row.year === active.year)
-            const seg = index >= 0 ? segments[index].find((s) => s.point.quarter === active.quarter) : null
+          {/* Round 4: the tag sits above the hovered column, in the space over the data. */}
+          {active && activeIndex >= 0 ? (() => {
+            const seg = segments[activeIndex].find((s) => s.point.quarter === active.quarter)
             if (!seg) return null
-            const right = index < rows.length - 2
-            const x = g.centre(index) + (right ? 1 : -1) * (g.width / 2 + 5)
             const growth = seg.point.growth
+            const edge = activeIndex === 0 ? 'start' : activeIndex === rows.length - 1 ? 'end' : 'middle'
+            const x = edge === 'start' ? g.centre(activeIndex) - g.width / 2 : edge === 'end' ? g.centre(activeIndex) + g.width / 2 : g.centre(activeIndex)
             return (
-              <span className={styles.pointerTag} data-pointer-tag="" style={labelPosition(box, x, seg.y + seg.height / 2, right ? 'start' : 'end')}>
+              <span className={styles.pointerTag} data-pointer-tag="" style={labelPosition(box, x, columnTop(activeIndex) - 6, edge, 'end')}>
                 <strong>{seg.point.quarter}</strong>
+                <span className={styles.tagValue} data-negative={seg.point.value < 0 ? 'true' : undefined}>{fmt(seg.point.value, format)}</span>
                 {growth !== null && growth !== undefined ? <span data-tone={growth < 0 ? 'down' : 'up'}>{signed(growth)}</span> : null}
                 {seg.point.derived ? <em>derived</em> : null}
               </span>
             )
           })() : null}
-          {/* Direct labels: the quarters named once, on one bar, so the chart needs no key. */}
-          {!active && named ? segments[rows.indexOf(named)].map((s) => (s.height >= 13 ? (
-            <span key={`n-${s.point.quarter}`} className={styles.inBar} data-dark={SHADE[s.point.quarter] > 0.6 ? 'true' : undefined} style={labelPosition(box, g.centre(rows.indexOf(named)), s.y + s.height / 2)}>
+          {/* Direct labels: the quarters named once, on one column, so the chart needs no key. */}
+          {!active && named ? segments[rows.indexOf(named)].map((s) => (layout === 'side' ? (
+            <span key={`n-${s.point.quarter}`} className={styles.inBar} style={labelPosition(box, s.x + s.w / 2, s.point.value < 0 ? s.y + s.height + 3 : s.y - 3, 'middle', s.point.value < 0 ? 'start' : 'end')}>
+              {s.point.quarter.slice(1)}
+            </span>
+          ) : s.height >= 13 ? (
+            <span key={`n-${s.point.quarter}`} className={styles.inBar} data-dark={SHADE[s.point.quarter] > 0.6 ? 'true' : undefined} style={labelPosition(box, s.x + s.w / 2, s.y + s.height / 2)}>
               {s.point.quarter}
             </span>
           ) : null)) : null}
@@ -184,7 +210,7 @@ function SplitPlot({ rows, box, variant, format, active, setActive, locked, grow
     >
       <defs>
         <pattern id={patternId} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <line x1="0" y1="0" x2="0" y2="7" className={styles.hatch} />
+          <line x1="0" y1="0" x2="0" y2="7" className={styles.hatch} data-look={hatch} />
         </pattern>
       </defs>
       <line className={styles.zero} x1={0} x2={box.width} y1={g.zeroY} y2={g.zeroY} />
@@ -196,6 +222,9 @@ function SplitPlot({ rows, box, variant, format, active, setActive, locked, grow
           {segments[index].length === 0 && row.total !== null ? (
             <rect className={styles.solid} x={g.centre(index) - g.width / 2} y={Math.min(g.zeroY, g.scale(row.total))} width={g.width} height={Math.abs(g.scale(row.total) - g.zeroY)} />
           ) : null}
+          {layout === 'side' && segments[index].length ? (
+            <rect className={styles.slotBand} x={g.centre(index) - g.slot / 2 + 1} y={0} width={g.slot - 2} height={g.axisY - 12} />
+          ) : null}
           {segments[index].map((s) => {
             const lit = active?.quarter === s.point.quarter
             const state = !active ? undefined : lit ? 'lit' : 'dim'
@@ -203,23 +232,27 @@ function SplitPlot({ rows, box, variant, format, active, setActive, locked, grow
               <g key={s.point.quarter}>
                 <rect
                   className={styles.segment}
+                  data-layout={layout}
                   data-state={state}
+                  data-negative={s.point.value < 0 ? 'true' : undefined}
                   data-current={active && active.year === row.year && lit ? 'true' : undefined}
                   data-quarter={s.point.quarter}
                   style={{ '--shade': SHADE[s.point.quarter] } as CSSProperties}
-                  x={g.centre(index) - g.width / 2}
+                  x={s.x}
                   y={s.y}
-                  width={g.width}
+                  width={s.w}
                   height={s.height}
                   onPointerEnter={(event: PointerEvent) => { if (event.pointerType === 'mouse') setActive({ year: row.year, quarter: s.point.quarter }) }}
                   onClick={() => setActive(active && active.year === row.year && lit ? null : { year: row.year, quarter: s.point.quarter })}
                 />
-                {s.point.derived ? <rect className={styles.derived} data-state={state} x={g.centre(index) - g.width / 2} y={s.y} width={g.width} height={s.height} fill={`url(#${patternId})`} /> : null}
+                {s.point.derived && hatch !== 'none' ? <rect className={styles.derived} data-state={state} x={s.x} y={s.y} width={s.w} height={s.height} fill={`url(#${patternId})`} /> : null}
               </g>
             )
           })}
-          {row.total !== null && segments[index].some((s) => s.point.value < 0) ? (
-            <line className={styles.net} x1={g.centre(index) - g.width / 2 - 4} x2={g.centre(index) + g.width / 2 + 4} y1={g.scale(row.total)} y2={g.scale(row.total)} />
+          {layout === 'stack' && row.total !== null && segments[index].some((s) => s.point.value < 0) ? (
+            <g className={styles.netMark} data-state={active ? 'dim' : undefined}>
+              <line x1={g.centre(index) - g.width / 2 - 5} x2={g.centre(index) + g.width / 2 + 5} y1={g.scale(row.total)} y2={g.scale(row.total)} />
+            </g>
           ) : null}
         </g>
       ))}
@@ -241,7 +274,7 @@ function Tip({ rows, active, format }: { rows: YearRow[]; active: Active; format
   )
 }
 
-export function SplitYears({ rows, format, ariaLabel, locked, growthRow = false }: { rows: YearRow[]; format: ValueFormat; ariaLabel: string; locked?: Locked; growthRow?: boolean }) {
+export function SplitYears({ rows, format, ariaLabel, locked, growthRow = false, layout = 'stack', hatch = 'full' }: { rows: YearRow[]; format: ValueFormat; ariaLabel: string; locked?: Locked; growthRow?: boolean; layout?: SplitLayout; hatch?: HatchLook }) {
   const [active, setActive] = useState<Active>(null)
   const id = useId().replace(/:/g, '')
   const years = rows.map((row) => row.year)
@@ -273,8 +306,8 @@ export function SplitYears({ rows, format, ariaLabel, locked, growthRow = false 
       onPointerLeave={(event) => { if (event.pointerType === 'mouse') setActive(null) }}
     >
       <ChartFrame ariaLabel={ariaLabel} className={styles.frame}>
-        <SplitPlot key="wide" rows={rows} box={{ width: 600, height: 236 }} variant="wide" format={format} active={active} setActive={setActive} locked={locked} growthRow={growthRow} patternId={`h-${id}-w`} />
-        <SplitPlot key="compact" rows={rows.slice(-6)} box={{ width: 320, height: 250 }} variant="compact" format={format} active={active} setActive={setActive} locked={locked ? { ...locked, slots: Math.min(2, locked.slots) } : undefined} growthRow={growthRow} patternId={`h-${id}-c`} />
+        <SplitPlot key="wide" rows={rows} box={{ width: 600, height: 236 }} variant="wide" format={format} active={active} setActive={setActive} locked={locked} growthRow={growthRow} patternId={`h-${id}-w`} layout={layout} hatch={hatch} />
+        <SplitPlot key="compact" rows={rows.slice(-6)} box={{ width: 320, height: 250 }} variant="compact" format={format} active={active} setActive={setActive} locked={locked ? { ...locked, slots: Math.min(2, locked.slots) } : undefined} growthRow={growthRow} patternId={`h-${id}-c`} layout={layout} hatch={hatch} />
       </ChartFrame>
       <Tip rows={rows} active={active} format={format} />
     </div>
@@ -422,7 +455,8 @@ function LockPrompt({ lock, ticker }: { lock: QuarterLock; ticker: string }) {
 function WindowLock({ lock, ticker, lockedCount, span, wide }: { lock: QuarterLock; ticker: string; lockedCount: number; span: number; wide: boolean }) {
   const share = lockedCount / span
   const copy = stateCopy(lock.kind === 'free' ? 'statements.quarters.locked.free' : 'statements.quarters.locked.signed-out')
-  const showPanel = share >= 0.45
+  // Round 4: on a phone the prompt sits under the chart (WindowView), so the blurred bars stay in view.
+  const showPanel = share >= 0.45 && wide
   return (
     <>
       <div className={styles.lockPicture} style={{ width: `${share * 100}%` }} aria-hidden="true" inert data-locked-preview="">
@@ -433,7 +467,7 @@ function WindowLock({ lock, ticker, lockedCount, span, wide }: { lock: QuarterLo
         <div className={styles.lockPanel} data-wide={wide ? 'true' : undefined} style={wide ? { left: `${(share * 100) / 2}%` } : undefined} data-window-lock={lock.kind}>
           <LockPrompt lock={lock} ticker={ticker} />
         </div>
-      ) : (
+      ) : share >= 0.45 ? null : (
         <span className={styles.lockChip} style={{ left: `${share * 100}%` }} data-window-lock={lock.kind}>{copy.statusLabel}</span>
       )}
     </>
@@ -531,6 +565,7 @@ function WindowView({ points, format, ariaLabel, lock, ticker = '' }: { points: 
         </ChartFrame>
         {lock && lockedCount > 0 ? <WindowLock lock={lock} ticker={ticker} lockedCount={lockedCount} span={span} wide={wide} /> : null}
       </div>
+      {lock && !wide && lockedCount / span >= 0.45 ? <div className={styles.lockBelow} data-window-lock={lock.kind}><LockPrompt lock={lock} ticker={ticker} /></div> : null}
       <div className={styles.stripHead}>
         <span>{lockedCount > 0 ? `${name(points[0])} is the first quarter on your plan` : ''}</span>
         <span className={styles.range}>{name(firstReal)} – {name(lastReal)}</span>

@@ -661,12 +661,12 @@ function qaqRows(statementType, periodType) {
   const yearGrowth = { 2012: 0.16, 2013: 0.15, 2014: 0.13, 2015: 0.12, 2016: 0.05, 2017: 0.04, 2018: 0.03, 2019: 0.04, 2020: -0.06, 2021: 0.14, 2022: 0.12, 2023: 0.05, 2024: 0.06, 2025: 0.05, 2026: 0.04 }
   const level = (year) => { let out = 1; for (let y = 2012; y <= year; y += 1) out *= 1 + (yearGrowth[y] ?? 0); return out }
   const revenueOf = (year, quarter) => 40e9 * level(year) * season[quarter] * (1 + 0.02 * Math.sin(year * 1.7 + quarter.charCodeAt(1)))
-  // Free cash flow: Q1 is weak (working capital), some Q1s and the 2020 build-out go below zero,
-  // and FY2020 as a whole is negative.
+  // Free cash flow: Q1 is below zero every year (working capital), and FY2020 (a build-out)
+  // is negative as a whole.
   const fcfMargin = (year, quarter) => {
     if (year === 2020) return { Q1: -0.3, Q2: -0.18, Q3: 0.06, Q4: 0.14 }[quarter]
     if (year === 2021 && quarter === 'Q1') return -0.1
-    if (quarter === 'Q1') return year % 3 === 0 ? -0.12 : 0.03
+    if (quarter === 'Q1') return year % 3 === 0 ? -0.1 : -0.05
     return { Q2: 0.17, Q3: 0.21, Q4: 0.29 }[quarter]
   }
   const fcfOf = (year, quarter) => revenueOf(year, quarter) * fcfMargin(year, quarter)

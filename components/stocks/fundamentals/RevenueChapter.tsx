@@ -39,7 +39,13 @@ export default function RevenueChapter({
   growthChart,
   hideUnits = false,
   historyLocked = false,
+  asideOverride,
+  below,
 }: {
+  /** Quarterly exploration, round 4: the side column's cards. */
+  asideOverride?: ReactNode
+  /** Quarterly exploration, round 4: blocks under the main chart. */
+  below?: ReactNode
   /** Quarterly exploration: older years are locked for this reader, not being built. */
   historyLocked?: boolean
   /** Quarterly exploration: replaces the % growth chart. */
@@ -80,7 +86,7 @@ export default function RevenueChapter({
           {hideUnits ? null : <SegmentedControl options={options} value={view} onChange={setView} ariaLabel="Revenue in" analyticsId="ticker_revenue_unit" />}
         </>
       ) : null}
-      aside={(
+      aside={asideOverride ?? (
         <BeingBuilt label="By business">
           Each business’s sales, how they changed on the year before and how the mix moved are being added.
         </BeingBuilt>
@@ -117,6 +123,7 @@ export default function RevenueChapter({
             valueLabel: formatFraction(point.value), axisLabel: String(point.year), axisShort: `'${String(point.year).slice(-2)}` }))}
         /></div> : <BeingBuilt size="chart">Each year’s revenue growth against the year before is being added.</BeingBuilt>
       )}
+      {below}
       {shown.length > 0 && view === amount ? <ValueOrigin subject="revenue" origin={origin} /> : null}
     </ResearchChapter>
   )

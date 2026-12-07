@@ -31,6 +31,16 @@
 }
 .segment[data-state='dim'] { opacity: 0.22; }
 .segment[data-state='lit'] { fill: var(--chapter-measure, var(--text)); }
+/* Round 4: a quarter below zero keeps its tone, in the negative hue. */
+.segment[data-negative='true'] { fill: color-mix(in srgb, var(--down) calc(45% + var(--shade, 0.6) * 55%), var(--surface, #fff)); }
+.segment[data-negative='true'][data-state='lit'] { fill: var(--down); }
+.segment[data-layout='side'] { stroke: none; }
+.slotBand { fill: transparent; pointer-events: none; }
+.netMark line { stroke: var(--text); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.netMark[data-state='dim'] { opacity: 0.25; }
+.hatch[data-look='light'] { stroke-opacity: 0.14; }
+.tagValue { font-weight: 600; font-variant-numeric: tabular-nums; }
+.tagValue[data-negative='true'] { color: var(--down); }
 .segment[data-current='true'] { stroke: var(--text); stroke-width: 1.5; }
 
 .derived { pointer-events: none; transition: opacity 120ms ease; }
@@ -133,6 +143,7 @@
 }
 .lockPanel[data-wide='true'] { right: auto; width: 23rem; transform: translate(-50%, -55%); }
 .windowView[data-locked-in-view] .drag { min-height: 13rem; }
+.lockBelow { margin-top: -0.25rem; }
 .windowNote { margin: 0; font-size: 0.75rem; color: var(--text-muted); font-family: var(--font-mono); }
 .windowNote [data-variant='compact'] { display: none; }
 @media (max-width: 600px) {
@@ -275,3 +286,32 @@
 .bridgeStep { fill: color-mix(in srgb, var(--chapter-measure, var(--text)) 62%, transparent); }
 .bridgeStep[data-negative='true'] { fill: color-mix(in srgb, var(--down) 80%, transparent); }
 .bridgeLink { stroke: var(--text-muted); stroke-width: 1; stroke-dasharray: 2 2; vector-effect: non-scaling-stroke; }
+
+/* ---------------------------------------------------------------- round 4 */
+
+.protoMark {
+  justify-self: start;
+  align-self: start;
+  padding: 0.0625rem 0.375rem;
+  border: 1px dashed var(--line-strong);
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+}
+.down { color: var(--down) !important; }
+.block { gap: 0.75rem; }
+.blockHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; }
+.blockTitle { margin: 0; font-size: 1rem; font-weight: 600; color: var(--text); }
+.blockFigure { display: flex; align-items: baseline; gap: 0.5rem; margin: 0; }
+.blockFigure strong { font-family: var(--font-display); font-size: 1.5rem; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--text); }
+.blockFigure span { font-size: 0.8125rem; color: var(--text-small, var(--text-muted)); }
+.blockRow { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; align-items: start; }
+.blockRow > * { align-content: start; }
+.blockStack { display: grid; gap: 1rem; }
+.paceRows { display: grid; gap: 0.5rem; }
+.paceRow { display: grid; grid-template-columns: 6.5rem 1fr 3.5rem; align-items: center; gap: 0.5rem; font-size: 0.8125rem; }
+.paceLabel { color: var(--text-muted); }
+.paceTrack { height: 0.75rem; border-radius: 3px; background: color-mix(in srgb, var(--text) 6%, transparent); overflow: hidden; }
+.paceFill { display: block; height: 100%; width: var(--w); border-radius: 3px; background: color-mix(in srgb, var(--chapter-measure, var(--text)) 40%, transparent); }
+.paceRow[data-pace='recent'] .paceFill { background: var(--chapter-measure, var(--text)); }
+.paceValue { font-family: var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; color: var(--text); }

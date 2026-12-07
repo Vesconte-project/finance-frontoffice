@@ -363,7 +363,7 @@ export default function StockFundamentalsResearch({
           <>
             {quarterly?.top}
             {/* A series is labelled in its own rows' currency: converted only when every amount converted. */}
-            <RevenueChapter points={revenue} currency={revenue[0]?.currency ?? data.currency} growth={revenueGrowth} origin={revenueOrigin} amountChart={quarterly?.revenue?.chart} extraActions={quarterly?.revenue?.actions} growthChart={quarterly?.revenue?.growthChart} hideUnits={quarterly?.revenue?.hideUnits} historyLocked={quarterly?.revenue?.historyLocked} />
+            <RevenueChapter points={revenue} currency={revenue[0]?.currency ?? data.currency} growth={revenueGrowth} origin={revenueOrigin} amountChart={quarterly?.revenue?.chart} extraActions={quarterly?.revenue?.actions} growthChart={quarterly?.revenue?.growthChart} hideUnits={quarterly?.revenue?.hideUnits} historyLocked={quarterly?.revenue?.historyLocked} asideOverride={quarterly?.revenue?.aside} below={quarterly?.revenue?.below} />
             <OperatingMarginChapter data={data} sinceYear={revenue.length ? revenue[0].year : null} history={operatingMargins} override={quarterly?.margin} />
             <CashAndDebtChapter data={data} history={capital?.cashDebt ?? []} leases={capital?.leases ?? []} maturities={capital?.maturities ?? null} origin={debtOrigin} override={quarterly?.cash} />
             <CashForOwnersChapter cash={cash} band override={quarterly?.fcf} />
