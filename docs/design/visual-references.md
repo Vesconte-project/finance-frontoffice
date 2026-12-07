@@ -130,7 +130,6 @@ A review against the accepted Spec (PRD-78) found these items, now fixed.
   - Key readings measure 50/200 days, 20/40 weeks or 10/20 months, by timeframe.
 - **Events layer:**
   - The card shows the next session's move.
-  - Guidance from the disclosures stream is a marker of its own.
   - Insider trades are marked as being built.
 - **Every block** with a summary figure shows the date it refers to.
 - **Signals, Ownership, AI Research and Methodology** follow the design rules:
@@ -209,7 +208,7 @@ The shared selector uses one solid selection bubble that slides to the next opti
 The public calendar (`/calendar`, `/calendar/[category]`) opens on a week board (`components/calendar/WeekBoard.tsx`, `CalendarLanding.tsx`, `CalendarWeek.module.css`). The founder pointed to earnings-calendar sites that show a week of company tiles. Only the idea of reading a week of companies at a glance was taken; no layout, colours, logos or code were copied.
 
 - **Header band:** one line on wide screens. The types sit on the left; on the right sit the window ("Oct 5 – 11, 2026 · 28 events", small in Plex Mono) and the Week/Month and week controls. Below 1100px the controls wrap above the types and stay on the right. Behind the band (the header line and the companies bar) turns the Rankings universe with `subject={false}`. The field is placed the way a company page places it (`TickerUniverse`). The stage runs up 72px under the fixed header, which is transparent over it, so the universe starts at the top of the window. The camera pivots on an empty anchor at the start of the header line, where a company page has its identity node. The seeded node's links are removed and the node is never drawn, so nothing is the subject. It turns slowly; reduced motion draws one still frame. There is no large title and no introductory copy (founder, 2026-10-08).
-- **Type navigation:** the Rankings switcher, with a 2px accent rule under the current type.
+- **Type navigation:** the Rankings switcher, with a 2px accent rule under the current type. The types are All events, Earnings, Dividends, Economic releases and Holidays. The Company type was removed on 2026-12-07 (ENG-121): with the events pilot gone it held only splits, which nothing writes yet; splits stay on a company's own Events tab.
 - **Days are columns on hairlines,** Monday to Friday. A weekend day appears only when something falls on it. Below 52rem of container width the days stack under a strip of the week's days with their event counts. Each day in the strip jumps to that day, and the accent marks today. A day with no events is one short line, and companies run two to a row so their names can be read. On phones the window sits on its own line, the view and week controls sit at either edge under it, and the company filters scroll sideways on one line.
 - **Each day groups its events by type** under a mono label with its count ("EARNINGS 18"). Accent light runs along the label's hairline as the week arrives.
 - **A company is a node:** a hollow ring in `--network-node`, the ticker in Plex Mono and the company name from the ticker index (`lib/calendar-names.ts`, server-only, fails open to tickers alone). It fills with the accent under the pointer or focus. There are no boxes and no logos, because no logo source exists. After fourteen companies a native `<details>` opens the rest in place.

@@ -56,11 +56,14 @@ export async function getPublicCalendarRange({ start, end }: { start: string; en
       truncated: Boolean(payload.truncated),
       events: (payload.rows ?? []).flatMap((row) => {
         if (!row.occursAt || !/^\d{4}-\d{2}-\d{2}/.test(row.occursAt)) return []
+        // Splits stay on the company's own Events tab; unknown domains are left out.
+        const category = eventCategory(row.domain, row.eventType, row.title)
+        if (category === null || category === 'company') return []
         return [{
           id: `${row.domain}:${row.eventId ?? `${row.symbol ?? 'market'}:${row.title}:${row.occursAt}`}`,
           date: row.occursAt.slice(0, 10),
           title: row.title,
-          category: eventCategory(row.domain, row.eventType, row.title),
+          category,
           symbol: row.symbol,
           source: row.source,
           detail: row.domain === 'economicReleases' ? 'Scheduled release · UTC' : null,

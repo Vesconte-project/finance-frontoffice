@@ -70,8 +70,8 @@ function collapseEvents(rows: CanonicalEvent[]): CalendarEntry[] {
 
 function timelineEvent(row: CanonicalEvent, key: string): TimelineEvent | null {
   if (!row.occursAt || !/^\d{4}-\d{2}-\d{2}/.test(row.occursAt) || !row.title?.trim()) return null
-  const category = row.domain === 'guidance' ? 'guidance' : eventCategory(row.domain, row.eventType, row.title)
-  if (category === 'macro') return null
+  const category = eventCategory(row.domain, row.eventType, row.title)
+  if (category === null || category === 'macro') return null
   return { id: key, date: row.occursAt.slice(0, 10), category, title: readableTitle(row.title) }
 }
 
@@ -95,14 +95,19 @@ export default function StockEventsResearch({
   closes: TimelineClose[]
 }) {
   const isFund = data.kind === 'fund'
-  const entries = collapseEvents([...(events?.rows ?? []), ...(disclosures?.rows ?? [])])
+  // Only the kinds the page reads: results, dividends and splits, and filed documents.
+  const eventRows = (events?.rows ?? []).filter((row) => eventCategory(row.domain, row.eventType, row.title) !== null)
+  const filingRows = (disclosures?.rows ?? []).filter((row) => row.domain === 'filings')
+  const entries = collapseEvents([...eventRows, ...filingRows])
   const today = new Date().toISOString().slice(0, 10)
   const upcoming = entries
     .filter((entry) => (entry.row.occursAt ?? '') >= today)
     .sort((left, right) => (left.row.occursAt ?? '').localeCompare(right.row.occursAt ?? ''))
 
   const earnings = data.summary.nextEarnings
-  const { entry: next, date: nextDate } = selectNextResearchEvent(isFund, earnings?.earningsDate ?? null, upcoming)
+  // A fund's next event is its next dividend.
+  const fundUpcoming = upcoming.filter((entry) => eventCategory(entry.row.domain, entry.row.eventType, entry.row.title) === 'dividends')
+  const { entry: next, date: nextDate } = selectNextResearchEvent(isFund, earnings?.earningsDate ?? null, isFund ? fundUpcoming : upcoming)
   const facts = [
     earnings?.fiscalPeriod ? { label: 'Period', value: earnings.fiscalPeriod } : null,
     earnings?.epsEstimate === null || earnings?.epsEstimate === undefined ? null : { label: 'EPS estimate', value: formatNumber(earnings.epsEstimate) },
@@ -111,8 +116,7 @@ export default function StockEventsResearch({
   const days = nextDate ? daysBetween(today, nextDate.slice(0, 10)) : null
 
   // The timeline: events that happened (one per event, at its own date) and the scheduled ones.
-  const guidance = (disclosures?.rows ?? []).filter((row) => row.domain === 'guidance')
-  const past: TimelineEvent[] = buildEventMarkers([...(events?.rows ?? []), ...guidance], today)
+  const past: TimelineEvent[] = buildEventMarkers(eventRows, today)
     .map((marker) => ({ ...marker, title: readableTitle(marker.title) }))
   const scheduled = upcoming
     .map((entry) => timelineEvent(entry.row, entry.key))
@@ -155,10 +159,10 @@ export default function StockEventsResearch({
     compactMoney: (value) => formatCompactMoney(value, data.listingCurrency),
   })
 
-  // The next results, small, at the top of the timeline's side column.
-  const nextCard = (
+  // The next results, small, at the top of the timeline's side column. A fund shows it only when a dividend is scheduled.
+  const nextCard = isFund && !(nextDate && days !== null) ? null : (
     <section id="next-event" className={styles.next} aria-labelledby="next-event-label" data-next-event={nextDate && days !== null ? '' : undefined}>
-      <h3 id="next-event-label" className={styles.nextLabel}>{isFund ? 'Next fund event' : 'Next earnings'}</h3>
+      <h3 id="next-event-label" className={styles.nextLabel}>{isFund ? 'Next dividend' : 'Next earnings'}</h3>
       {nextDate && days !== null ? (
         <>
           <div className={styles.nextWhen}>
@@ -181,9 +185,9 @@ export default function StockEventsResearch({
           ) : isFund && next ? <p className={styles.weekday}>{readableTitle(next.row.title)}</p> : null}
         </>
       ) : lifecycle.state === 'ended' ? (
-        <p className={styles.weekday}><MissingValue reason={MISSING_REASON.notTracked} subject={`Next ${isFund ? 'fund event' : 'earnings'}`} variant="label" /></p>
+        <p className={styles.weekday}><MissingValue reason={MISSING_REASON.notTracked} subject="Next earnings" variant="label" /></p>
       ) : (
-        <BeingBuilt size="inline">The date of {data.ticker}’s next {isFund ? 'fund event' : 'results'} is being added.</BeingBuilt>
+        <BeingBuilt size="inline">The date of {data.ticker}’s next results is being added.</BeingBuilt>
       )}
     </section>
   )
@@ -203,7 +207,7 @@ export default function StockEventsResearch({
           ) : (
             <div className={styles.withoutTimeline}>
               {nextCard}
-              <BeingBuilt size="chart">{data.ticker}’s results, dividends and company events are being added.</BeingBuilt>
+              <BeingBuilt size="chart">{isFund ? `${data.ticker}’s dividends are being added.` : `${data.ticker}’s results, dividends and company events are being added.`}</BeingBuilt>
             </div>
           )}
         </ResearchChapter>

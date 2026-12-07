@@ -1,5 +1,8 @@
 import { formatDayRange, formatFullDay, formatWeekday } from './format-date'
-export type CalendarCategory = 'all' | 'earnings' | 'dividends' | 'company' | 'macro' | 'holidays'
+export type CalendarCategory = 'all' | 'earnings' | 'dividends' | 'macro' | 'holidays'
+
+/** What an event is: a calendar category, or a company event (a split) that only the company's own page shows. */
+export type EventKind = Exclude<CalendarCategory, 'all' | 'holidays'> | 'company'
 
 export type CalendarEvent = {
   id: string
@@ -15,7 +18,6 @@ export const CALENDAR_CATEGORIES: Array<{ key: CalendarCategory; label: string }
   { key: 'all', label: 'All events' },
   { key: 'earnings', label: 'Earnings' },
   { key: 'dividends', label: 'Dividends' },
-  { key: 'company', label: 'Company' },
   { key: 'macro', label: 'Economic releases' },
   { key: 'holidays', label: 'Holidays' },
 ]
@@ -44,12 +46,12 @@ export function monthBounds(month: string): { start: string; end: string } {
   }
 }
 
-export function eventCategory(domain: string, type: string, title: string): CalendarEvent['category'] {
-  const phrase = `${type} ${title}`.toLowerCase()
+/** The kind of an event from the domains the site reads; null for any other domain, which is left out. */
+export function eventCategory(domain: string, type: string, title: string): EventKind | null {
   if (domain === 'economicReleases') return 'macro'
-  if (domain === 'earningsEvents' || (domain === 'investorEvents' && phrase.includes('earnings'))) return 'earnings'
-  if (domain === 'fundDistributions' || (domain === 'corporateActions' && /dividend|distribution/.test(phrase))) return 'dividends'
-  return 'company'
+  if (domain === 'earningsEvents') return 'earnings'
+  if (domain === 'corporateActions') return /dividend|distribution/.test(`${type} ${title}`.toLowerCase()) ? 'dividends' : 'company'
+  return null
 }
 
 /** `Nov 28, 2026`, or `Saturday, Nov 28, 2026` with the weekday. */

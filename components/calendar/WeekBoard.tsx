@@ -6,7 +6,7 @@ import { formatWeekday } from '@/lib/format-date'
 
 type EventKind = CalendarEvent['category']
 
-const GROUP_ORDER: EventKind[] = ['earnings', 'dividends', 'company', 'macro']
+const GROUP_ORDER: EventKind[] = ['earnings', 'dividends', 'macro']
 const TILES_SHOWN = 14
 const ROWS_SHOWN = 5
 

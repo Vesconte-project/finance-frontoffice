@@ -6,7 +6,6 @@
 .timeline {
   --event-earnings: var(--accent);
   --event-dividends: var(--up-ink, var(--up));
-  --event-guidance: color-mix(in srgb, var(--text) 78%, var(--accent));
   --event-company: var(--network-node);
   display: grid;
   gap: 1.25rem;
@@ -74,7 +73,6 @@
 
 .timeline [data-category='earnings'] { --event-color: var(--event-earnings); }
 .timeline [data-category='dividends'] { --event-color: var(--event-dividends); }
-.timeline [data-category='guidance'] { --event-color: var(--event-guidance); }
 .timeline [data-category='company'] { --event-color: var(--event-company); }
 
 /* ---------------------------------------------------------------- drawing */

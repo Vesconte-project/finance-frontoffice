@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
-import { calendarFocus, calendarHref, humanWeek, keepCompanies, keepSector, readableTitle, sectorCounts, resolveCalendarWindow, weekStart } from '../lib/calendar-model'
+import { CALENDAR_CATEGORIES, calendarFocus, calendarHref, eventCategory, humanWeek, keepCompanies, keepSector, readableTitle, sectorCounts, resolveCalendarWindow, weekStart } from '../lib/calendar-model'
 
 const TODAY = '2026-10-08' // a Thursday
 
@@ -87,4 +87,15 @@ test('a sector keeps its companies and the economic releases', () => {
   assert.deepEqual(calendarFocus({ sector: 'Consumer Defensive', list: 'watchlist' }), { list: 'watchlist', sector: 'Consumer Defensive' })
   assert.deepEqual(calendarFocus({ sector: '<b>' }), {})
   assert.equal(calendarHref({ category: 'all', view: 'week', week: '2026-10-05', focus: { sector: 'Technology' } }), '/calendar?sector=Technology&week=2026-10-05')
+})
+
+test('the calendar reads earnings, dividends and releases; splits stay on the company page and other domains are left out', () => {
+  assert.equal(eventCategory('earningsEvents', 'earnings', 'Earnings 2026Q3'), 'earnings')
+  assert.equal(eventCategory('corporateActions', 'cash_dividend', 'cash_dividend ex-date'), 'dividends')
+  assert.equal(eventCategory('corporateActions', 'split', 'split ex-date'), 'company')
+  assert.equal(eventCategory('economicReleases', 'release', 'CPI'), 'macro')
+  for (const domain of ['investorEvents', 'fundDistributions', 'fundRebalances', 'guidance', 'somethingNew']) {
+    assert.equal(eventCategory(domain, 'earnings', 'Earnings call'), null)
+  }
+  assert.deepEqual(CALENDAR_CATEGORIES.map((item) => item.key), ['all', 'earnings', 'dividends', 'macro', 'holidays'])
 })

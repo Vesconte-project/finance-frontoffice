@@ -4,7 +4,7 @@ import type { CalendarCategory } from '@/lib/calendar-model'
 
 export const dynamic = 'force-dynamic'
 
-const categories = new Set<CalendarCategory>(['earnings', 'dividends', 'company', 'macro', 'holidays'])
+const categories = new Set<CalendarCategory>(['earnings', 'dividends', 'macro', 'holidays'])
 
 export default async function CalendarCategoryPage({ params, searchParams }: {
   params: Promise<{ category: string }>

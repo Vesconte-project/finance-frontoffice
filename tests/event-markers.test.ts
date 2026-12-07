@@ -30,15 +30,16 @@ test('recurring events with the same title stay separate when they have their ow
   assert.deepEqual(markers.map((marker) => [marker.date, marker.category]), [['2026-02-10', 'dividends'], ['2026-05-10', 'dividends']])
 })
 
-test('future, undated, untitled and market-wide events are left off the chart', () => {
+test('future, undated, untitled, market-wide and unread events are left off the chart; a split is a company event', () => {
   const markers = buildEventMarkers([
     row({ eventId: 'future', occursAt: '2026-11-01' }),
     row({ eventId: 'undated', occursAt: null }),
     row({ eventId: 'untitled', title: '  ' }),
     row({ eventId: 'macro', domain: 'economicReleases', title: 'CPI' }),
-    row({ eventId: 'meeting', domain: 'investorEvents', eventType: 'meeting', title: 'Annual meeting', occursAt: '2026-03-01' }),
+    row({ eventId: 'unknown', domain: 'someOtherDomain', eventType: 'meeting', title: 'Annual meeting', occursAt: '2026-03-01' }),
+    row({ eventId: 'split', domain: 'corporateActions', eventType: 'split', title: 'split ex-date', occursAt: '2026-04-01' }),
   ], '2026-10-04')
-  assert.deepEqual(markers.map((marker) => [marker.id, marker.category]), [['meeting', 'company']])
+  assert.deepEqual(markers.map((marker) => [marker.id, marker.category]), [['split', 'company']])
 })
 
 test('an event lands on its own trading day, or the next session after a closed day', () => {
@@ -63,13 +64,8 @@ test('distance to an average is a signed percentage of the average', () => {
   assert.equal(distanceFromAverage(100, 0), null)
 })
 
-test('guidance from the disclosures stream is a marker of its own, and the next session move is plain arithmetic', async () => {
-  const { buildEventMarkers, nextSessionChange, EVENT_CATEGORY_LABEL } = await import('../lib/event-markers')
-  const markers = buildEventMarkers([
-    { domain: 'guidance', eventId: 'g1', eventType: 'revenue_guidance', title: 'FY revenue outlook', occursAt: '2026-05-02T00:00:00Z', knownAt: '2026-05-02T00:00:00Z' },
-  ], '2026-10-01')
-  assert.equal(markers[0].category, 'guidance')
-  assert.equal(EVENT_CATEGORY_LABEL.guidance, 'Guidance')
+test('the next session move is plain arithmetic', async () => {
+  const { nextSessionChange } = await import('../lib/event-markers')
   assert.ok(Math.abs((nextSessionChange([100, 102, 99], 0) ?? 0) - 2) < 1e-9)
   assert.ok(Math.abs((nextSessionChange([100, 102, 99], 1) ?? 0) + (300 / 102)) < 1e-9)
   assert.equal(nextSessionChange([100, 102, 99], 2), null, 'the latest session has no next day yet')

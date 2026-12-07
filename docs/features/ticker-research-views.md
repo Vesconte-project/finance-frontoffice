@@ -21,10 +21,9 @@ Status: Phase 2 first vertical slice implemented for visual review.
 
 ### Ownership & Capital buybacks (PRD-78, phase 5)
 
-- "Buybacks since 2016" shows each buyback execution that `/tickers/:ticker/equity-capital-events` reports: the amount spent as bars, and the period, amount, shares and average price in the card.
-- **How a buyback is recognised:** by a repurchase/buyback naming in its type, family, subtype or program, with an executed amount or share count. The vocabulary is undocumented, and production coverage is ENG-156.
-- **Totals by year:** the executions are added up per year, and their shares are valued at today's price, with the multiple written over each year and the last two years' share of spending marked. This is simple arithmetic, which the Spec's decision 4 allows. A year missing a share count has no value today.
-- **Being built (ENG-167):** the share count then and now.
+- "Buybacks" shows the cash spent each year as the annual cash-flow statements report it, with the shares bought back that same year beside it.
+- The equity capital events read (the events pilot) was removed on 2026-12-07 (ENG-121); it carried no amounts.
+- **Being built (ENG-167):** the shares bought back and issued to staff in the share balance, and what the shares bought are worth now.
 
 ### Fundamentals (PRD-78, phase 3)
 
@@ -118,14 +117,14 @@ Status: closed and visually approved. `/stocks/[ticker]/signals` is the single S
 ### Pending modules
 
 - Regime History remains `Pending integration` because no canonical regime-history contract exists.
-- Historical indicator series and liquidity fields remain deferred. The Events view consumes ticker-scoped canonical calendar and disclosure streams for earnings, corporate actions, investor events, fund distributions/rebalances, filings, guidance and equity-capital candidates.
+- Historical indicator series and liquidity fields remain deferred. The Events view reads earnings and corporate actions from the ticker-scoped calendar and filings from the disclosure stream; any other domain is left out. Guidance, investor events, fund distributions and rebalances, and equity capital events (the events pilot) were removed on 2026-12-07 (ENG-121).
 - Earnings history is shown only when server normalization finds no duplicate date/fiscal-period keys; otherwise it remains a partial-coverage state.
 
 ### Final slice decisions
 
 - Signal History remains collapsed by default so the price timeline and current technical evidence lead the page; validated observations remain available without making the first view a long table.
 - `family=summary|oscillators|moving-averages` is the shareable technical subview state. Chart range is selected from the existing Lens defaults and is not exposed as a signal horizon.
-- Equity Events uses only safe next-earnings and ex-dividend fields. Fund Events uses fund-specific labels and does not show corporate earnings, guidance, shareholder meetings, or filings as if they applied to the fund.
+- Equity Events uses only safe next-earnings and ex-dividend fields. Fund Events uses fund-specific labels, shows its next dividend only when one is scheduled, and does not show corporate earnings as if they applied to the fund.
 - Current signal and event rows remain factual. No client-side score, performance, regime, surprise, timezone, certainty, source, or price-impact inference was added.
 - The approved screenshot matrix covers AAPL Trade and Long-term Signals, partial/no-signal equity, AAPL Events with history, QQQ Fund Events, mobile, submenu state, and effective 200% zoom.
 
