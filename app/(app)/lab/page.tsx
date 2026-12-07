@@ -12,7 +12,7 @@ import { boardElement } from '@/lib/model-lab/board-elements'
 import { jobsToRead, measureFor, rangeKey, rangeRows, totalRuns, worthComparing } from '@/lib/model-lab/run-strip'
 import type { Measure } from '@/lib/model-lab/run-strip'
 import { PastDataNote } from '@/components/model-lab/ui'
-import { NOT_SERVED_DATASET } from '@/lib/model-lab/dataset'
+import { stampOfRead } from '@/lib/model-lab/dataset'
 import PromptPanel from '@/components/ui/PromptPanel'
 import RetryButton from '@/components/ui/RetryButton'
 import Skeleton from '@/components/ui/Skeleton'
@@ -107,7 +107,7 @@ async function HomeBody() {
     return read?.ok ? read.data : null
   }))
   // The day the research data a new run would use ends (capabilities `dataset`), why not, or Being built.
-  const dataset = caps.ok ? caps.data.dataset : NOT_SERVED_DATASET
+  const dataset = stampOfRead(caps)
   // The pair's gap is one compare read, A against B: the served difference is A − B, and the
   // card's Compare opens the same order, so the page it opens shows the card's sign.
   const compare: WorthComparingRead = pair

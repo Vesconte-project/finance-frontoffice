@@ -164,6 +164,7 @@ export function jobsToRead(groups: readonly Readonly<{ job: Job | null; theses: 
 export function lineBand(t: ThesisSummary, marks: readonly StripMark[], measure: Pick<Measure, 'kind'>): readonly [number, number] | null {
   const range = t.excessPointsInterval90 ?? null
   if (measure.kind !== 'points' || t.status === 'draft' || !range || !t.testId) return null
+  if (!Number.isFinite(range[0]) || !Number.isFinite(range[1]) || range[0] > range[1]) return null
   const latest = marks.find((m) => m.latest)
   return latest && latest.testId === t.testId ? range : null
 }

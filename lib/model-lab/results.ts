@@ -854,6 +854,7 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   cutoff_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'The day this research data ends was not recorded.' },
   // Why the capabilities serve no dataset at all (top-level `unavailable.dataset`).
   dataset_not_published: { word: MISSING_REASON.notReported, detail: 'No research data is published.' },
+  capabilities_unread: { word: MISSING_REASON.notLoaded, detail: 'The date did not load.' },
   dataset_unreadable: { word: MISSING_REASON.notKnown, detail: 'The research data cannot be read.' },
   not_in_dataset: { word: MISSING_REASON.notKnown, detail: 'This stock is not in the research data.' },
   first_day_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'The first day of prices was not recorded.' },

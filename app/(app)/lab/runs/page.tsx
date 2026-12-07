@@ -22,7 +22,7 @@ import RunSearchBox from '@/components/model-lab/runs/RunSearchBox'
 import { RUNS_PATH, RUNS_PER_PAGE, groupByThesis, jobChoices, largestJob, nextView, pageNumber, parseRunsView, previousView, rowsLine, runsHref, runsQueryOf, withFilters, type RunsView } from '@/lib/model-lab/runs-view'
 import { cn } from '@/lib/utils'
 import PricesStamp from '@/components/model-lab/frame/PricesStamp'
-import { NOT_SERVED_DATASET } from '@/lib/model-lab/dataset'
+import { stampOfRead } from '@/lib/model-lab/dataset'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { benchmarkSymbol, latestPair, pageMeasure, totalRuns } from '@/lib/model-lab/run-strip'
 
@@ -174,7 +174,7 @@ async function RunsBody({ view }: { view: RunsView }) {
         {theses.ok ? <><span aria-hidden="true">{filtered ? '' : '·'}</span><span>{theses.data.length} {theses.data.length === 1 ? 'thesis' : 'theses'}</span></> : null}
         {keptPage.ok && !filtered ? <><span aria-hidden="true">·</span><span>{totalRuns(keptPage.data)} kept</span></> : null}
       </p>
-      <PricesStamp stamp={caps.ok ? caps.data.dataset : NOT_SERVED_DATASET} element="runs.price-stamp" width={176} height={24} className="sm:justify-end" />
+      <PricesStamp stamp={stampOfRead(caps)} element="runs.price-stamp" width={176} height={24} className="sm:justify-end" />
     </div>
   )
   const groupOptions = [

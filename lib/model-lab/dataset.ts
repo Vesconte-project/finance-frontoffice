@@ -20,8 +20,13 @@ const isRecord = (value: unknown): value is Json => !!value && typeof value === 
 const isText = (value: unknown): value is string => typeof value === 'string' && value.length > 0
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
+/** The day exists in the calendar (`2026-13-45` matches the pattern and does not). */
+const realDay = (value: string): boolean => {
+  const at = new Date(`${value}T00:00:00Z`)
+  return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === value
+}
 /** A calendar day, null, or undefined when unreadable. */
-export const dayOrNull = (value: unknown): string | null | undefined => (value === null ? null : typeof value === 'string' && DAY.test(value) ? value : undefined)
+export const dayOrNull = (value: unknown): string | null | undefined => (value === null ? null : typeof value === 'string' && DAY.test(value) && realDay(value) ? value : undefined)
 
 /** `unavailable`: the backend serves `{}` when nothing is missing; null reads the same. Undefined: unreadable. */
 export function reasons(value: unknown): Readonly<Record<string, string>> | undefined {
@@ -48,8 +53,16 @@ export function readResolvedDataset(value: unknown): ResolvedDataset | null {
  */
 export type DatasetStamp = Readonly<{ state: 'served'; dataset: ResolvedDataset } | { state: 'missing'; reason: string | null } | { state: 'not-served' }>
 
-/** What a page draws when the capabilities did not load: the stamp keeps its place as Being built. */
+/** What a page draws when the platform has no capabilities route: the stamp keeps its place as Being built. */
 export const NOT_SERVED_DATASET: DatasetStamp = { state: 'not-served' }
+/** What a page draws when the capabilities read failed: the date exists and did not load. */
+export const NOT_LOADED_DATASET: DatasetStamp = { state: 'missing', reason: 'capabilities_unread' }
+
+/** The stamp of a capabilities read: the served dataset, Being built without the route, "Not loaded" on any other failure. */
+export function stampOfRead(read: Readonly<{ ok: true; data: Readonly<{ dataset: DatasetStamp }> } | { ok: false; error: Readonly<{ code: string }> }>): DatasetStamp {
+  if ('data' in read) return read.data.dataset
+  return read.error.code === 'not-found' ? NOT_SERVED_DATASET : NOT_LOADED_DATASET
+}
 
 export function readDatasetStamp(dataset: unknown, unavailable: unknown): DatasetStamp {
   const why = isRecord(unavailable) && isText(unavailable.dataset) ? unavailable.dataset : null
