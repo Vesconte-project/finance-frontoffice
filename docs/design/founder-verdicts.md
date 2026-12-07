@@ -416,3 +416,24 @@ The words below reached the builder through the coordinator, translated into Eng
 - **Gist:** keep the shaded quarters and the cross-year highlight; no footer chip or sentence; the hovered values appear on the highlighted bars and a short label near the pointer names the quarter.
 - **Changed:** round 3 moves the read-out onto the chart and strengthens the quarter shades.
 - **Rule (pending):** what a hover reveals appears where the reader is looking, not in a separate line.
+
+**FV-?? · 2026-12-07 · adjusted · free cash flow as a quarter-by-quarter bridge (round 3, `fcf=bridge`)**
+- **Words (translated):** "Quite interesting, but I'd prefer this to have the style we are going to use for the rest, which shows everything by quarters."
+- **Screen:** round 3, Free cash flow in Years: plain year bars with a four-step bridge of the selected year beside them.
+- **Gist:** free cash flow uses the same visual language as Revenue in Years (year bars made of their quarters, tonal steps, cross-year highlight); negatives are solved inside that language, not with another device.
+- **Changed:** round 4 draws free cash flow with the split-year bars and compares a diverging stack with quarters side by side.
+- **Rule (pending):** one visual language for every flow chart in Years mode.
+
+**FV-?? · 2026-12-07 · accepted · the quarters window at the plan's edge (round 3)**
+- **Words (translated):** "It's good. It is exactly what we want."
+- **Screen:** round 3, Revenue in Quarters, signed out: the window dragged before the plan's first quarter, made-up bars blurred behind, the tier prompt in front, the locked part of the strip dimmed.
+- **Gist:** the finished window and its locked edge are accepted.
+- **Exception to "No fake values next to a real ticker" (playbook, "Locked previews and data safety"):** granted for locked statement history beyond the reader's plan window, within these limits: the bars carry no labels, values, dates or axis of their own; they are generated in the browser from a fixed seed; nothing is requested from the API for them; they are blurred, hidden from assistive technology and inert; their count comes from the plan window definition, never from the real history.
+- **Changed:** round 4 only fixes the phone layout (prompt below the chart) and derives the count from the plan windows.
+
+**FV-?? · 2026-12-07 · rejected · lens tabs inside the Revenue chart (round 3, `lc=tabs`)**
+- **Words (translated):** "It's horrible. We don't want it like this… it doesn't all need to be in the same block, you can think of creating new blocks. Think carefully about how a user wants to see things."
+- **Screen:** round 3, Revenue with tabs $B · % growth · Pace · vs inflation in the chart's header, Pace drawn on a log scale with a caption.
+- **Gist:** growth, pace and inflation are not modes of one chart; each answers its own question in its own block, composed like the chapters' existing side cards.
+- **Changed:** round 4 renders two block compositions for Revenue.
+- **Rule (pending):** one idea per block; a block reads alone in three seconds with a headline in words; no tab strips and no instructional captions.
