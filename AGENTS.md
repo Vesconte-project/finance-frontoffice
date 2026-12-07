@@ -23,15 +23,17 @@ with Francisco unless he explicitly delegates them. The rest of this file applie
 - This repository: code, and documentation that describes the code as it is.
 
 Do not add task lists, plans, handoffs, logs, critiques or research under `docs/` or
-anywhere else in the repository.
+anywhere else in the repository. CI rejects files under `docs/` outside the allowlist in
+`scripts/check-docs-scope.mjs`.
 
 ## UI and page work: start from the design playbook
 
 Before any UI, page or visual change, read `docs/design/playbook.md` and
 `docs/design/founder-verdicts.md`, and load the catalog skills `vesconte-ui-builder`,
 `vesconte-ui-writer` and `vesconte-ui-critic` (plus `vesconte-ui-orchestrator` when you
-run a wave). After any founder verdict on a visual result, append it to
-`founder-verdicts.md` the same day, in his own words, and turn it into a rule or test.
+run a wave). After any founder verdict on a visual result, record it the same day in the
+Decision Register in Notion, in his own words, and turn it into a rule or test in this
+repository (`docs/design/founder-verdicts.md`, "How to add a verdict").
 
 ## Route the work first
 

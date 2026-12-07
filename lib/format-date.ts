@@ -14,8 +14,8 @@
  * time zone; instants are shown in UTC, so the server and the browser render the same text.
  * No other file formats a date: `tests/format-guard.test.ts` fails on `toLocaleDateString`,
  * `Intl.DateTimeFormat` and the like anywhere else. Reading dates in the reader's own locale
- * and language is a later initiative (playbook, "Future: locale-aware dates and languages");
- * it changes this module, not its callers.
+ * and language is not built and needs a founder decision; it would change this module, not
+ * its callers.
  */
 
 export type DateInput = string | number | Date

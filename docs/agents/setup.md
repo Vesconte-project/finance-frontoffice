@@ -20,7 +20,7 @@ Copy variable names from `.env.example` into `.env.local` and obtain values thro
 
 ## Stored in Git
 
-`AGENTS.md`, documentation, API contracts and request records, briefs and decisions, feature status files, scripts, test configuration, and non-secret fixtures belong in Git.
+`AGENTS.md`, documentation that describes the code, API contracts and request templates, scripts, test configuration, and non-secret fixtures belong in Git. Work status, decisions, briefs and handoffs do not (see "Where things live" in `AGENTS.md`).
 
 ## Local only
 
@@ -30,7 +30,8 @@ Browser binaries are intentionally not installed by `npm ci`. Install only the r
 
 Playwright owns the QA server lifecycle. Do not start `npm run dev` separately for browser QA; use `PLAYWRIGHT_BASE_URL` only when an existing external server is an intentional test target.
 
-Use `docs/features/_template/status.md` when work must continue on another computer. Confirm Git state, environment check, and the feature's last validation before editing.
+When work continues on another computer, confirm Git state, the environment check, and the last validation recorded in the PR before editing.
+
 ## Agent runtimes
 
 No agent runtime is configured from this repository. Model choice, reasoning effort,
@@ -40,9 +41,3 @@ runs, and are configured there.
 `docs/agents/roles.md` still describes *when* a specialist is worth creating and who may
 edit what. That is product and review judgement, and it applies whatever runtime executes
 it — it is not a runtime configuration.
-
-The repository previously shipped a Codex CLI project layer (`.codex/` generated from
-`docs/agents/codex/`, with `agents:sync`, `agents:check` and `test:agents` guarding the
-mirror). It was removed on 2026-09-06: current agent runtimes create and scope their own
-subagents, so pinning models and declaring a fixed roster in-repo constrained the runtime
-without adding anything.

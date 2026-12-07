@@ -6,7 +6,7 @@ One brief per unit of work, written by the orchestrator before any building. Cop
 
 - His words, verbatim, in the original language, with the date:
 - Screens he named as good or bad (route, capture or exemplar):
-- Verdicts in [`founder-verdicts.md`](founder-verdicts.md) that bind this work (FV numbers):
+- Founder verdicts that bind this work (FV numbers in the Notion Decision Register; their rules in `design-system.md` and `playbook.md`):
 - Existing plan or spec read in full (Linear, Notion, repo), and what it constrains:
 
 ## Outcome

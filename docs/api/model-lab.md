@@ -1,6 +1,6 @@
 # Model Lab API (target contract)
 
-Status: **partly served by the backend.** `finance-backend` serves the viewer, theses, sharing, quotes and runs; its `docs/model-lab-api.md` and `docs/api-contract.json` are the source of truth for what it serves. Test results are in [finance-backend PR #121](https://github.com/Vesconte-project/finance-backend/pull/121) (not merged when this was written; read at head `30786d4`). Evidence, notes, watch, panels, alerts and candidates are not served. This document is the frontoffice's consumption note: `lib/model-lab/contract.ts` holds the TypeScript types, `lib/model-lab/backend-source.ts` the client, and `lib/model-lab/fixtures/` a synthetic implementation of the same interface for design review and browser QA. A route that is not served ends in `unavailable` or `not-found` and the page says so instead of inventing data.
+Status: **partly served by the backend.** `finance-backend` serves the viewer, theses, sharing, quotes and runs; its `docs/model-lab-api.md` and `docs/api-contract.json` are the source of truth for what it serves. This document is the frontoffice's consumption note: `lib/model-lab/contract.ts` holds the TypeScript types, `lib/model-lab/backend-source.ts` the client, and `lib/model-lab/fixtures/` a synthetic implementation of the same interface for design review and browser QA. A route that is not served ends in `unavailable` or `not-found` and the page says so instead of inventing data.
 
 ## Modes
 

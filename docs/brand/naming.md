@@ -1,6 +1,6 @@
 # Brand naming: Vesconte
 
-## Decision
+## The name
 
 The product is named **Vesconte**, after **Pietro Vesconte** (fl. 1310–1330), the
 Genoese cartographer who worked in Venice and who is generally credited as the
@@ -65,7 +65,7 @@ claims that can be checked against the edition that made them.
 - **Pietro Vesconte** is used only when telling the origin story. The product is
   never "Pietro".
 - Never "Vesconte AI", "Vesconte Research", or any suffixed variant, unless a
-  separate approved decision creates one.
+  separate approved name creates one.
 
 ## Sources
 

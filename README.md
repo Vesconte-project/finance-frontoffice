@@ -276,14 +276,6 @@ Important notes:
 - Keep modes aligned: test payment link + test events + test account data.
 - If checkout doesn’t return to your app automatically, configure Payment Link "After payment -> Redirect to URL" to your local route (for example `http://localhost:3000/screener`).
 
-## Product Backlog
-
-- Wire daily model batch jobs to continuously populate `market_signals` for your target universe (for example S&P 100).
-- Extend the AI analyst panel with follow-up Q&A and memory per ticker.
-- Add social/news momentum inputs (for example X/Reddit trend context) into AI analysis.
-- Add ads/sponsored placements in the ticker News section (clear labeling, frequency caps, non-intrusive placement).
-
-
 ## Autenticação nativa e transporte
 
 Browser → BFF Next.js → backend `/v1`. A sessão Clerk segue em JWT; as credenciais

@@ -1,13 +1,12 @@
 # Fundamentals by year and by quarter: implementation spec
 
-Accepted design from the quarterly exploration of 2026-12-07 (prototype `?qv=7` on branch
-`codex/quarterly-design-7a50ef08`). The founder's verdicts are in `founder-verdicts.md`
-(2026-12-07 section). This file is for the builder who turns the prototype into the product.
+How the Fundamentals tab draws its chapters by fiscal year and by fiscal quarter: the page
+switch, the Years and Quarters views, the Growth block and free cash flow.
 
 ## 1. The page switch
 
 - **Control.** There is one Years / Quarters control per page. It sits in a bar above the chapters, which reads "Each fiscal year" or "Each fiscal quarter". Charts never get their own period switch.
-- **No quarters filed.** When a company has no quarterly rows, the control is replaced by the mark "Years only" (a control with one option does not render). Not "Reports yearly": half-yearly reporters exist, and the feature store only knows annual and quarterly periods (coordinator decision, 2026-12-07, pending the founder's confirmation).
+- **No quarters filed.** When a company has no quarterly rows, the control is replaced by the mark "Years only" (a control with one option does not render). Not "Reports yearly": half-yearly reporters exist, and the feature store only knows annual and quarterly periods.
 - **Quarters not known.** When the quarterly read fails or is unavailable, the page shows neither the control nor a mark: a failed read is not "no quarters".
 - **Unit switch.** Revenue has no $ / % growth unit switch; growth has its own block (section 4).
 - **Chapters with no quarterly view.** Operating margin shows "Years only" in Quarters. Cash and debt in Quarters shows the latest quarter ends, up to 8, and the note gives their real count. A chapter with no quarterly rows of its own (cash and debt, free cash flow, dividends) keeps its Years drawing in Quarters and shows "Years only".
@@ -35,7 +34,7 @@ Accepted design from the quarterly exploration of 2026-12-07 (prototype `?qv=7` 
 
 ## 4. Growth block (Revenue; dividends will reuse it)
 
-Sits under Revenue's main chart in both views. The prototype code is in `GrowthChart.tsx`, `growth-trend.ts` and `period-views.tsx` (`GrowthBlock7`).
+Sits under Revenue's main chart in both views (`components/stocks/fundamentals/GrowthChart.tsx`).
 
 **Header.** "+x.x% in fiscal 2025 · +y.y% after inflation · Word".
 - In Quarters: "+x.x% Q3 FY2026 on a year earlier · Word".
@@ -81,7 +80,7 @@ Sits under Revenue's main chart in both views. The prototype code is in `GrowthC
 **Latest bar.** One step stronger at rest.
 
 **Clipping.** Applied when the shown bars have at least 3 values and the largest is above max(30%, 3 × the median of their sizes).
-- The clipped bar runs to that limit with a break mark and carries its true value. That value is the only number inside the plot (coordinator decision, round 13).
+- The clipped bar runs to that limit with a break mark and carries its true value. That value is the only number inside the plot.
 - The strip clips by the same rule.
 
 **Window.** 18 years on desktop and 9 on phones. In Quarters, 20 and 8. Strip as in section 3.
@@ -125,15 +124,3 @@ Sits under Revenue's main chart in both views. The prototype code is in `GrowthC
 - Quarterly growth is not served: in Quarters the Growth block says "Years only".
 - The plan window is served: `financial-statements` and `corporate-actions` carry `historyWindow` `{tier, years, since, earlierPeriodsExist}` (finance-backend 84ddf72, README "Plan History Window"). The lock is drawn only when `earlierPeriodsExist` is true and the series' own first period ends near `since`; revenue reads the quarterly income window, free cash flow the quarterly cash-flow window, dividends the corporate-actions window. "Year before not on your plan" follows the annual income window. When `historyWindow` is absent or null (an older backend, a failed probe), the date rule on `HISTORY_YEARS` is the fallback. `HISTORY_YEARS` still names the next plan's years in the prompts. Locked bars come from a fixed seed.
 - Fixture tickers QAQ (quarters) and QAGX (growth reasons, in the feature store's served shape) exist only in the e2e stub.
-
-## 8. Pipeline fields needed
-
-1. Quarterly income, balance and cash-flow statements (revenue, free cash flow, dividends paid, cash, debt), with `periodEnd`, `fiscalYear` and `fiscalQuarter`.
-2. Per quarter, a derived flag naming the method: `annual_minus_q1_q2_q3`, `ytd_q2_minus_q1` or `ytd_q3_minus_ytd_q2`.
-3. Per period, the reporting currency, and a currency-change marker with from/to and the first period. **Served** (finance-feature-store 1d9e0e8): `dataQualityFlags.currencyChange`, and `earlierCurrency` on growth before the change.
-4. Per annual period, the fiscal-year length in months. **Served**: `dataQualityFlags.periodMonths` and `fiscalTransition`.
-5. Revenue growth per year and per quarter (on the same quarter a year earlier), served with a reason code when not comparable: `first`, `currency`, `negative-base`, `transition`, `after-transition`, `definition`, `missing`. **Served for years** (`dataQualityFlags.growthReason`); quarterly growth is still needed.
-6. Consumer-price inflation per currency area, averaged over each company's fiscal year (not the calendar year), with source and vintage. Null when there is no series.
-7. Growth after inflation and the price case (`above`, `below`, `in-line`, `high`, `none`), computed by the pipeline with the rules above, so every surface agrees.
-8. The pace word and its withheld reason (years and quarters), computed with the rule above.
-9. The plan history window per tier, served by the backend, with the first unlocked period. **Served** (finance-backend 84ddf72): `historyWindow` with `since` and `earlierPeriodsExist`; not yet installed, so the date rule remains the fallback.

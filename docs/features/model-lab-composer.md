@@ -2,7 +2,7 @@
 
 Status: built against a target contract the backend does not serve yet (`docs/api/model-lab.md`). It runs on synthetic fixtures for Preview and browser QA (`MODEL_LAB_FIXTURES=true`), and otherwise on the platform API; until the backend serves it, `/lab` shows "The Model Lab is not open yet".
 
-One Model Lab for a self-directed investor, replacing the three older labs. Depth is Guided, Advanced or Full in the same product; admins use the same product (role `admin`, permission `research.internal.run`) and also see the Full depth and the Review page. Platform control lives in the backoffice. Founder direction is in `docs/product/decision-register.md`.
+One Model Lab for a self-directed investor, replacing the three older labs. Depth is Guided, Advanced or Full in the same product; admins use the same product (role `admin`, permission `research.internal.run`) and also see the Full depth and the Review page. Platform control lives in the backoffice. Founder direction is in the Decision Register in Notion.
 
 ## Pages
 
@@ -36,7 +36,3 @@ Routes and names come from `lib/model-lab/ia.ts` (base `/lab`, noun "run"; final
 
 - Unit: `tests/model-lab-*.test.ts` (in `npm test`), `tests/platform-client.test.ts`.
 - Browser: `e2e/model-lab-composer.spec.ts`, `e2e/model-lab-flow.spec.ts`.
-
-## Not done
-
-- Backend routes (`finance-backend`), feature-store "falling market" flag, strategy-lab panel loading from stored runs, the panel's own-conditions builder and the Linear `[Gap]` records.

@@ -41,8 +41,3 @@ contract `docs/statement-sources.md`.
   flow statement's `interest_paid` (interest paid in cash, an outflow as
   reported). They are never netted against the interest expense. The Financials
   page reads the annual cash flow statement only for this line.
-
-## Not done yet
-
-Free cash flow and total reinvestment (3.2, 3.3) and the provider comparison
-("other sites show X because they include Y") follow in later changes.

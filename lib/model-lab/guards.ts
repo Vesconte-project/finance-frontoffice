@@ -1,7 +1,7 @@
 import type { GuardCheck, GuardId, GuardState } from './contract'
 
 /*
- * Guard checks v1 in the reader's words (docs/model-lab/ia-and-checks.md §3).
+ * Guard checks v1 in the reader's words (docs/features/model-lab-checks.md).
  * A guard is a point value against a fixed threshold on one variant. Counts stay
  * inside the guard family and are never added to another family's.
  */

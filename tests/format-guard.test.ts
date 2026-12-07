@@ -20,7 +20,7 @@ import {
 import { readRepoFile, walk } from './copy-scan'
 
 /*
- * Two founder decisions of 2026-12-01, held by code (docs/design/founder-verdicts.md):
+ * Two founder decisions of 2026-12-01 (FV-19, FV-20), held by code (docs/design/design-system.md):
  *
  * FV-19: a missing value is a dashed empty mark with its reason (components/ui/MissingValue.tsx),
  * never "—", a blank or 0. A string or JSX text that is only a dash is a value drawn as a dash.

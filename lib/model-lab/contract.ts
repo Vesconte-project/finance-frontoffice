@@ -761,7 +761,7 @@ export const CLAIM_CHECKS = ['excess_after_costs', 'sharpe_above_chance', 'defla
 export const STRESS_CHECKS = ['costs_x2', 'one_day_late', 'break_even_cost', 'each_sub_period', 'other_seeds_agree', 'skill_positive_per_fold'] as const
 export type FamilyCheckId = (typeof CLAIM_CHECKS)[number] | (typeof STRESS_CHECKS)[number]
 export type FamilyName = 'claim' | 'stress' | 'placebo'
-/** Holds, unclear (the interval straddles the hurdle), does not hold, or not evaluated with its reason (ia-and-checks §3.2). */
+/** Holds, unclear (the interval straddles the hurdle), does not hold, or not evaluated with its reason (model-lab-checks §2). */
 export type FamilyCheckState = 'holds' | 'unclear' | 'does_not_hold' | 'not_evaluated'
 export const CHECK_SCALES = ['points', 'sharpe', 'probability', 'cost_multiple', 'periods', 'roc_auc', 'skill_score', 'probability_gap', 'share_of_folds'] as const
 export type CheckScale = (typeof CHECK_SCALES)[number]

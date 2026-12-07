@@ -84,7 +84,7 @@ import type { ThesisContext } from '@/lib/model-lab/theses'
 import { labHref, RUN } from '@/lib/model-lab/ia'
 
 /**
- * What the old "Extra checks" toggles sent, now fixed (ia-and-checks.md §3.4): the
+ * What the old "Extra checks" toggles sent, now fixed (docs/features/model-lab-checks.md §4): the
  * look-ahead check is a guard, always on; robustness is stress, set by the level;
  * fading is a trigger; scouting is a run kind. The draft keeps its shape.
  */
