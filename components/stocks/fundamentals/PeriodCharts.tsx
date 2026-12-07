@@ -469,8 +469,8 @@ function LockPrompt({ lock, ticker }: { lock: QuarterLock; ticker: string }) {
 }
 
 /** The plan's edge inside the window: made-up bars, blurred, and the plan's prompt (or its chip while the locked part is small). */
-/** The PromptPanel's smallest width in the window (10.5rem, as in `.lockPanel[data-small]`). */
-const LOCK_PANEL_MIN_PX = 168
+/** The PromptPanel's smallest width in the window (9rem, as in `.lockPanel[data-small]`). */
+const LOCK_PANEL_MIN_PX = 144
 
 function WindowLock({ lock, ticker, lockedCount, span, wide, small = false }: { lock: QuarterLock; ticker: string; lockedCount: number; span: number; wide: boolean; small?: boolean }) {
   const share = lockedCount / span

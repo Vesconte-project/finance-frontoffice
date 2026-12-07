@@ -487,3 +487,9 @@ The words below reached the builder through the coordinator, translated into Eng
 - **Screen:** round 6, the quarterly locked window at 390 px: the panel's own constellation and lock reduced, "Free account: 5 years", the Create account button, over the blurred bars.
 - **Gist:** one PromptPanel format at every size, decided inside the component; provisional until seen live.
 - **Changed:** round 7 also replaces the desktop chip on a small locked stretch with the small panel.
+
+**FV-?? · 2026-12-07 · rejected (repeat) · a legend / read-out row above the Growth chart (round 8)**
+- **Words (translated):** "I told you I didn't want this... it doesn't look good visually."
+- **Screen:** round 8, Revenue's Growth block: a row above the plot naming the series at rest and filling in "FY2020 Growth −7.3% · 5-yr +1.6% · Infl. 1.2%" on hover.
+- **Gist:** this repeats the round-1 verdict: no legend; colour names the series and hover shows the value. A read-out row is a legend by another name.
+- **Changed:** round 9 removes the row; the two lines get small direct labels in their colours, and hover/tap uses the Revenue chart's label above the column. The coordinator also set the trend to the 3-year compound rate, with the header word read from the line.

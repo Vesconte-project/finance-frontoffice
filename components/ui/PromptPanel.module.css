@@ -766,3 +766,46 @@
     display: none;
   }
 }
+
+/*
+ * The narrowest small form (founder, 2026-12-07, round 9): under 11rem — a locked stretch of a
+ * few quarters on a phone — the visual shrinks again and the primary action may wrap to two
+ * lines, so the panel needs half a phone chart at most. Still decided here, by container width.
+ */
+@container (max-width: 11rem) {
+  .prompt:not([data-compact])[data-surface] .visual {
+    height: 40px;
+  }
+
+  .prompt:not([data-compact])[data-surface] .badge {
+    width: 26px;
+    height: 26px;
+    margin: -13px 0 0 -13px;
+  }
+
+  .prompt:not([data-compact])[data-surface] .glyph {
+    width: 12px;
+    height: 12px;
+  }
+
+  .prompt:not([data-compact])[data-surface] .body {
+    padding: 8px 8px 10px;
+  }
+
+  .prompt:not([data-compact])[data-surface] .body[data-has-short] .short {
+    font-size: 13px;
+  }
+
+  .prompt:not([data-compact])[data-surface] .actions {
+    margin-top: 8px;
+  }
+
+  .prompt:not([data-compact])[data-surface] .actions > :first-child {
+    height: auto;
+    min-height: 32px;
+    padding: 6px 8px;
+    white-space: normal;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+}

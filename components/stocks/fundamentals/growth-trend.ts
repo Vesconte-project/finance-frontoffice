@@ -19,7 +19,7 @@ export type GrowthPeriod = {
   reason?: NoGrowth
   /** Months in a fiscal-transition year (only on that year). */
   months?: number
-  /** The trend: 5-year compound rate (years) or rolling four-quarter growth (quarters). */
+  /** The trend: 3-year compound rate (years) or rolling four-quarter growth (quarters). */
   trend: number | null
   /** Consumer-price inflation that year, in the reporting currency's own index (years only). */
   inflation: number | null
@@ -27,8 +27,8 @@ export type GrowthPeriod = {
 }
 export type CurrencyBreak = { key: string; year: number; from: string; to: string }
 
-/** Years: the trend is the compound rate of the five growth years ending there, all present and consecutive. */
-export const TREND_YEARS = 5
+/** Years (round 9, coordinator): the trend is the compound rate of the three growth years ending there, all present and consecutive. */
+export const TREND_YEARS = 3
 
 export function withYearTrend(rows: Omit<GrowthPeriod, 'trend'>[]): GrowthPeriod[] {
   return rows.map((row, index) => {
@@ -55,32 +55,20 @@ export function withQuarterTrend(rows: Omit<GrowthPeriod, 'trend'>[], values: nu
 }
 
 /**
- * The header word (round 8): the recent pace against the longer one.
- * Years: the 3-year compound rate against the 5-year compound rate (the trend's last value).
- * Quarters: the rolling four-quarter growth (one year) against its 3-year compound rate
- * (the four-quarter growths now, 4 and 8 quarters back, chained).
- * More than 1.5 points below reads "Slowing", more than 1.5 above "Speeding up", else "Steady".
- * Short histories (no 5-year trend; under 16 quarters): the latest growth against the
- * average of the two before it, with a 3-point band, since single periods move more.
+ * The header word (round 9) is read from the trend line itself: the trend now against the
+ * trend two years earlier (Quarters: four quarters earlier). More than 1.5 points lower reads
+ * "Slowing", more than 1.5 higher "Speeding up", otherwise "Steady". Without both trend points
+ * (short histories, which draw no line): the latest growth against the average of the two
+ * before it, with a 3-point band, since single periods move more.
  */
 export const DEAD_BAND = { trend: 0.015, single: 0.03 }
-
-const chain = (values: number[]) => values.reduce((acc, v) => acc * (1 + v), 1) ** (1 / values.length) - 1
 
 export function growthWord(rows: GrowthPeriod[], quarters: boolean): string | null {
   const last = rows.at(-1)
   if (!last) return null
   const word = (gap: number, band: number) => (gap < -band ? 'Slowing' : gap > band ? 'Speeding up' : 'Steady')
-  if (last.trend !== null) {
-    if (!quarters) {
-      const three = rows.slice(-3)
-      const ok = three.length === 3 && three.every((r, i) => r.growth !== null && (i === 0 || r.year === three[i - 1].year + 1))
-      if (ok) return word(chain(three.map((r) => r.growth as number)) - last.trend, DEAD_BAND.trend)
-    } else {
-      const back = [rows.at(-5)?.trend, rows.at(-9)?.trend]
-      if (back.every((v) => v !== null && v !== undefined)) return word(last.trend - chain([last.trend, ...(back as number[])]), DEAD_BAND.trend)
-    }
-  }
+  const earlier = rows.at(quarters ? -5 : -3)
+  if (last.trend !== null && earlier && earlier.trend !== null) return word(last.trend - earlier.trend, DEAD_BAND.trend)
   const valued = rows.filter((r) => r.growth !== null)
   const now = valued.at(-1)
   const before = valued.slice(-3, -1)
