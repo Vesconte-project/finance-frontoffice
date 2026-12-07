@@ -14,7 +14,10 @@ import StatePrompt from '@/components/ui/StatePrompt'
 import type { CashDebtPoint } from '@/lib/capital-statements'
 import { HISTORY_YEARS, windowPeriods, type StatementPeriod } from '@/lib/statement-period'
 import type { ReportedPoint } from '@/lib/statement-reading'
-import { DerivedNote, PeriodControl, QuarterSeries, SplitYears, type Locked, type QuarterPoint, type ValueFormat, type YearRow } from './PeriodCharts'
+import { DerivedNote, PeriodControl, QuarterSeries, SplitYears, type Locked, type QuarterLock, type QuarterPoint, type ValueFormat, type YearRow } from './PeriodCharts'
+import { FcfBridge, FcfGrouped, FcfPlain } from './FcfYears'
+import { GrowthBars, GrowthTrend, InflationChart, LensChart, LensControl, PaceChart, type Lens } from './Lenses'
+import { PROTOTYPE_CPI } from '@/lib/prototype-cpi'
 import styles from './PeriodCharts.module.css'
 
 export type SeriesSet = {
@@ -165,5 +168,74 @@ export function periodOverrides(input: PeriodInput): PeriodOverrides {
     cash: quarterly.cashDebt.length ? { chart: <CashDebtChart points={quarterly.cashDebt.slice(-8)} />, note: 'Rows are the latest 8 quarter ends.' } : undefined,
     fcf: fcfQ.length ? { chart: series(fcfQ, money, 'Free cash flow'), note: 'Below zero, the business used more cash than it made.' } : undefined,
     dividendsPaid: divQ.length ? { chart: series(divQ, money, 'Total dividends paid') } : undefined,
+  }
+}
+
+/* ------------------------------------------------------------------ round 3 */
+
+export type Round3Input = {
+  period: StatementPeriod
+  hasQuarters: boolean
+  ticker: string
+  currency: string
+  annual: SeriesSet
+  quarterly: SeriesSet
+  /** `lc`: where the lens control sits. */
+  lensControl: 'switch' | 'tabs'
+  /** `gl`: growth as today's bars, or bars with a 3-year average line. */
+  growthLook: 'bars' | 'trend'
+  /** `fcf`: free cash flow in Years. */
+  fcf: 'grouped' | 'bridge' | 'plain'
+  /** `qlock`: the reader's plan, to draw the window's locked edge. */
+  lock?: QuarterLock['kind']
+}
+
+/** Round 3 (`?qv=3`): one page period, one lens control on Revenue, FCF in Years, the locked window. */
+export function round3Overrides(input: Round3Input): PeriodOverrides {
+  const { annual, quarterly, ticker } = input
+  const period: StatementPeriod = input.hasQuarters ? input.period : 'annual'
+  const q = period === 'quarterly'
+  const money: ValueFormat = { kind: 'money', currency: input.currency }
+  const percent: ValueFormat = { kind: 'percent' }
+  const lock: QuarterLock | undefined = input.lock ? { kind: input.lock, fake: 12 } : undefined
+  const top = (
+    <div className={styles.pageBar} data-period-bar="">
+      <p className={styles.pageBarLabel}>{q ? 'Each fiscal quarter' : 'Each fiscal year'}</p>
+      <PeriodControl quarterly={q} available={input.hasQuarters} />
+    </div>
+  )
+  const revenueQ = quarterPoints(quarterly.revenue, quarterly.revenueGrowth)
+  const fcfQ = quarterPoints(quarterly.fcf)
+  const divQ = quarterPoints(quarterly.dividendsPaid)
+  const window = (points: QuarterPoint[], format: ValueFormat, what: string) => (
+    <QuarterSeries mode="window" points={points} format={format} ariaLabel={what} lock={lock} ticker={ticker} />
+  )
+  const available: Lens[] = q ? ['amount', 'growth'] : ['amount', 'growth', 'pace', 'inflation']
+  const amount = q
+    ? window(revenueQ, money, 'Reported revenue by fiscal quarter')
+    : <SplitYears rows={yearRows(annual.revenue, input.hasQuarters ? revenueQ : [], annual.revenueGrowth)} format={money} ariaLabel="Reported revenue by fiscal year, each year made of its quarters" />
+  const quarterGrowth = revenueQ.flatMap((p) => (p.growth === null || p.growth === undefined ? [] : [{ ...p, value: p.growth, derived: undefined }]))
+  const growth = q
+    ? window(quarterGrowth, percent, 'Revenue growth on the same quarter a year earlier')
+    : input.growthLook === 'trend' ? <GrowthTrend points={annual.revenueGrowth} /> : <GrowthBars points={annual.revenueGrowth} ariaLabel="Annual revenue growth against the year before" />
+  const lensChart = (
+    <LensChart available={available} amount={amount} growth={growth}
+      pace={<PaceChart points={annual.revenue} currency={input.currency} />}
+      inflation={<InflationChart points={annual.revenue} cpi={PROTOTYPE_CPI} currency={input.currency} />} />
+  )
+  const fcfRows = yearRows(annual.fcf, input.hasQuarters ? fcfQ : [])
+  const fcfYears = input.fcf === 'grouped' ? <FcfGrouped rows={fcfRows} currency={input.currency} /> : input.fcf === 'plain' ? <FcfPlain rows={fcfRows} currency={input.currency} /> : <FcfBridge rows={fcfRows} currency={input.currency} />
+  return {
+    top,
+    revenue: annual.revenue.length ? {
+      chart: input.lensControl === 'tabs' ? <>{<LensControl available={available} style="tabs" />}{lensChart}</> : lensChart,
+      actions: input.lensControl === 'switch' ? <LensControl key="lens" available={available} style="switch" /> : undefined,
+      hideUnits: true,
+      historyLocked: Boolean(lock),
+    } : undefined,
+    margin: q ? { actions: <AnnualOnly /> } : undefined,
+    cash: q && quarterly.cashDebt.length ? { chart: <CashDebtChart points={quarterly.cashDebt.slice(-8)} />, note: 'Rows are the latest 8 quarter ends.' } : undefined,
+    fcf: annual.fcf.length ? { chart: q ? window(fcfQ, money, 'Free cash flow by fiscal quarter') : fcfYears } : undefined,
+    dividendsPaid: annual.dividendsPaid.length ? { chart: q ? window(divQ, money, 'Total dividends paid by fiscal quarter') : <SplitYears rows={yearRows(annual.dividendsPaid, input.hasQuarters ? divQ : [])} format={money} ariaLabel="Total dividends paid by fiscal year, each year made of its quarters" /> } : undefined,
   }
 }

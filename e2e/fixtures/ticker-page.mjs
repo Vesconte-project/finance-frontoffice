@@ -657,11 +657,19 @@ function qaqRows(statementType, periodType) {
     methodologyVersion: 'fixture', dataQualityFlags: { periodCalendar: 'fiscal', ...(extra.flags ?? {}) }, ...(extra.row ?? {}),
   })
   const season = { Q1: 0.23, Q2: 0.24, Q3: 0.25, Q4: 0.28 }
-  const revenueOf = (year, quarter) => 60e9 * 1.08 ** (year - 2011) * season[quarter] * (1 + 0.03 * Math.sin(year * 1.7 + quarter.charCodeAt(1)))
-  const fcfOf = (year, quarter) => {
-    const base = revenueOf(year, quarter) * 0.2
-    return quarter === 'Q1' && year % 3 === 0 ? -base * 0.45 : quarter === 'Q1' ? base * 0.4 : base * (quarter === 'Q4' ? 1.3 : 1)
+  // Growth in phases (fast, slow, a fall, a rebound, steady) so a steady-rate view has something to show.
+  const yearGrowth = { 2012: 0.16, 2013: 0.15, 2014: 0.13, 2015: 0.12, 2016: 0.05, 2017: 0.04, 2018: 0.03, 2019: 0.04, 2020: -0.06, 2021: 0.14, 2022: 0.12, 2023: 0.05, 2024: 0.06, 2025: 0.05, 2026: 0.04 }
+  const level = (year) => { let out = 1; for (let y = 2012; y <= year; y += 1) out *= 1 + (yearGrowth[y] ?? 0); return out }
+  const revenueOf = (year, quarter) => 40e9 * level(year) * season[quarter] * (1 + 0.02 * Math.sin(year * 1.7 + quarter.charCodeAt(1)))
+  // Free cash flow: Q1 is weak (working capital), some Q1s and the 2020 build-out go below zero,
+  // and FY2020 as a whole is negative.
+  const fcfMargin = (year, quarter) => {
+    if (year === 2020) return { Q1: -0.3, Q2: -0.18, Q3: 0.06, Q4: 0.14 }[quarter]
+    if (year === 2021 && quarter === 'Q1') return -0.1
+    if (quarter === 'Q1') return year % 3 === 0 ? -0.12 : 0.03
+    return { Q2: 0.17, Q3: 0.21, Q4: 0.29 }[quarter]
   }
+  const fcfOf = (year, quarter) => revenueOf(year, quarter) * fcfMargin(year, quarter)
   const quarters = []
   for (let year = 2011; year <= 2026; year += 1) for (const quarter of ['Q1', 'Q2', 'Q3', 'Q4']) {
     if (year === 2026 && quarter === 'Q4') continue

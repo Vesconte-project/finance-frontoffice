@@ -7,7 +7,7 @@ import { cashForOwners } from '@/lib/cash-for-owners'
 import { annualSeries, dividendHistory, lineItemOrigin, measureOrigin } from '@/lib/statement-reading'
 import { getStockResearchData } from '@/lib/stock-research'
 import { resolveDisplayCurrency } from '@/lib/display-currency-server'
-import { periodOverrides, type SeriesSet } from '@/components/stocks/fundamentals/period-views'
+import { periodOverrides, round3Overrides, type SeriesSet } from '@/components/stocks/fundamentals/period-views'
 import { hasQuarters, rowsOfPeriod, statementPeriod } from '@/lib/statement-period'
 import type { StatementRowLike } from '@/lib/statement-reading'
 
@@ -18,7 +18,7 @@ export default async function FundamentalsPage({ params, searchParams }: { param
   const query = await searchParams
   const displayCurrency = await resolveDisplayCurrency(query.currency).catch(() => null)
   // Quarterly design exploration (2026-12-07), PROTOTYPE: `?qv=1`; without it the page is unchanged.
-  const variant = query.qv === '1'
+  const variant = query.qv === '1' || query.qv === '3'
   // Reported values only (Spec "Página de ticker — leitura em camadas V1",
   // founder decision 2026-10-04): annual revenue from the statements, and the
   // dividends the corporate-actions read model reports. Everything derived is
@@ -49,7 +49,20 @@ export default async function FundamentalsPage({ params, searchParams }: { param
       dividendsPaid: history.dividends,
     }
   }
-  const quarterly = variant && quarterlyReads ? periodOverrides({
+  const annualSet = () => seriesOf(rowsOf(income), rowsOf(balance), rowsOf(cashflow))
+  const quarterlySet = () => seriesOf(...(quarterlyReads!.map((read) => rowsOfPeriod(rowsOf(read), 'quarterly')) as [StatementRowLike[], StatementRowLike[], StatementRowLike[]]))
+  const quarterly = query.qv === '3' && quarterlyReads ? round3Overrides({
+    period: statementPeriod(query.period),
+    hasQuarters: quarterlyReads.some((read) => hasQuarters(rowsOf(read))),
+    ticker,
+    currency: data.currency,
+    annual: annualSet(),
+    quarterly: quarterlySet(),
+    lensControl: query.lc === 'tabs' ? 'tabs' : 'switch',
+    growthLook: query.gl === 'trend' ? 'trend' : 'bars',
+    fcf: query.fcf === 'grouped' || query.fcf === 'plain' ? query.fcf : 'bridge',
+    lock: query.qlock === '1' ? 'signed-out' : query.qlock === 'free' ? 'free' : undefined,
+  }) : variant && quarterlyReads ? periodOverrides({
     period: statementPeriod(query.period),
     mode: query.qm === 'focus' || query.qm === 'multiples' ? query.qm : 'window',
     controls: query.qc === 'annotate' ? 'annotate' : 'bar',
