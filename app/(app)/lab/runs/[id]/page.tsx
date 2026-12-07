@@ -8,6 +8,7 @@ import RunProgress from '@/components/model-lab/RunProgress'
 import RunBlocks, { BLOCKS } from '@/components/model-lab/run/RunBlocks'
 import RunReport from '@/components/model-lab/run/report/RunReport'
 import KeepVariant from '@/components/model-lab/run/KeepVariant'
+import DeleteAction from '@/components/model-lab/DeleteAction'
 import { PastDataNote } from '@/components/model-lab/ui'
 import { labContext, load } from '@/lib/model-lab/context'
 import { ModelLabError } from '@/lib/model-lab/contract'
@@ -15,6 +16,7 @@ import { RUN, labHref } from '@/lib/model-lab/ia'
 import { keptVariantId } from '@/lib/model-lab/results'
 import { isUuid } from '@/lib/model-lab/validate'
 import { holdOutShown } from '@/lib/model-lab/holdout'
+import { removalsShown } from '@/lib/model-lab/removals'
 import { guardsHold } from '@/lib/model-lab/guards'
 import { isSignalRun } from '@/lib/model-lab/signal-view'
 import { evidenceDocumentTitle, leadVariant, runDayTitle, readEvidence, readReportTab } from '@/lib/model-lab/run-report'
@@ -66,7 +68,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
     // Not a finished run's results: it may be a run still in progress, read by its own id.
     if (results.error.code === 'not-found' || results.error.code === 'conflict') {
       const run = await load(() => source.getRun(id))
-      if (run.ok) return <RunProgress initial={run.data} />
+      if (run.ok) return <RunProgress initial={run.data} deletable={removalsShown(mode)} />
       if (results.error.code === 'not-found') return <Problem error={run.error} back={back} />
     }
     return <ResultsNotShown error={results.error} />
@@ -103,7 +105,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
       <div className="space-y-5">
         <LabPath steps={[{ label: r.statement, href: labHref.thesis(r.thesisId) }, { label: title }]} />
         <h1 className="text-page-title text-content-primary">{title}</h1>
-        <ExpiredResults results={r} />
+        <ExpiredResults results={r} deletable={removalsShown(mode)} />
         <PastDataNote />
       </div>
     )
@@ -127,6 +129,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
             <Link href={labHref.compare({ testId: r.id, variantId: v.id })} className="inline-flex min-h-6 items-center text-label-sm text-[var(--color-accent)] underline underline-offset-2" data-compare-entry="">
               Compare with…
             </Link>
+            {removalsShown(mode) ? <DeleteAction kind="run" id={r.id} after={labHref.thesis(r.thesisId)} /> : null}
           </div>
         </header>
         <div className="xl:grid xl:grid-cols-[11rem_minmax(0,1fr)] xl:gap-8">
@@ -160,6 +163,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
       capabilities={capabilities.ok ? capabilities.data : null}
       viewer={viewer}
       holdOut={holdOutShown(mode)}
+      deletable={removalsShown(mode)}
       tab={readReportTab(one(query.tab), set)}
       evidencePage={one(query.tab) === 'checks' ? readEvidence(one(query.evidence)) : null}
       title={title}

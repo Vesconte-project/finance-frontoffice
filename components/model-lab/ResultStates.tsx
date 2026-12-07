@@ -5,12 +5,13 @@ import MissingValue from '@/components/ui/MissingValue'
 import type { ModelLabError, TestResults } from '@/lib/model-lab/contract'
 import { reasonText, reasonWord } from '@/lib/model-lab/results'
 import Problem from './Problem'
+import DeleteAction from './DeleteAction'
 import { labHref } from '@/lib/model-lab/ia'
 
 const BACK = { href: labHref.home(), label: 'All theses' } as const
 
 /** Retention removed the results: the settings that were tested stay beside the state. */
-export function ExpiredResults({ results }: { results: TestResults }) {
+export function ExpiredResults({ results, deletable = false }: { results: TestResults; deletable?: boolean }) {
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <StatePrompt
@@ -19,6 +20,8 @@ export function ExpiredResults({ results }: { results: TestResults }) {
           <>
             <Link href={labHref.testAgain(results.id)} className={buttonClass()} data-test-again="">{copy.primary}</Link>
             <Link href={labHref.thesis(results.thesisId)} className={buttonClass({ variant: 'secondary' })}>{copy.secondary}</Link>
+            {/* The old runs the founder most wants gone: deleted from here, back to the thesis. */}
+            {deletable ? <DeleteAction kind="run" id={results.id} after={labHref.thesis(results.thesisId)} /> : null}
           </>
         )}
       />

@@ -86,6 +86,7 @@ import { parseFeatureUse, type FeatureUse } from '../feature-use'
 import type { FeatureStatistics, LensAsk } from '../feature-stats'
 import { madeUpFeatureStatistics } from './feature-stats'
 import { fixtureFeatureUse, withBe40Catalogue, withoutCatalogue } from './feature-use'
+import type { RemovalOutcome, RemovalTarget } from '../removals'
 
 export type FixtureState = Readonly<{
   role: Role
@@ -168,12 +169,18 @@ export type FixtureState = Readonly<{
    * `BackendSource` constants, every part "Being built").
    */
   daily: 'drawn' | 'off'
+  /**
+   * Delete a run or a thesis: as the platform would (`ok`: gone from every read, refused while a run
+   * is running), refused as if a run were queued or running (`busy`), a thesis refused for a proposed
+   * model, a run or a thesis (`proposed`), the request failing (`fail`), or refused for the session (`signed-out`).
+   */
+  remove: 'ok' | 'busy' | 'proposed' | 'fail' | 'signed-out'
 }>
 
 /** `paged`: served in pages of two when no limit is asked, as a long history pages at 25 (BE-4 cursor and next_cursor). */
 export type RunIndexFixture = 'served' | 'paged' | 'absent' | 'fail' | 'timeout' | 'unauthorized'
 
-export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', set: 'plain', review: 'some', checks: 'served', summary: 'served', guards: 'as-run', keep: 'ok', holdout: 'none', settings: 'on', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served', join: 'on', models: 'served', lineup: 'standard', daily: 'drawn', catalogue: 'off', featureUse: 'served', featureStats: 'made-up' }
+export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', set: 'plain', review: 'some', checks: 'served', summary: 'served', guards: 'as-run', keep: 'ok', holdout: 'none', settings: 'on', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served', join: 'on', models: 'served', lineup: 'standard', daily: 'drawn', catalogue: 'off', featureUse: 'served', featureStats: 'made-up', remove: 'ok' }
 
 const CHOICES = {
   role: ['investor', 'admin'],
@@ -210,6 +217,7 @@ const CHOICES = {
   models: ['served', 'locked'],
   lineup: ['standard', 'board', 'many'],
   daily: ['drawn', 'off'],
+  remove: ['ok', 'busy', 'proposed', 'fail', 'signed-out'],
 } as const
 
 export const FIXTURE_STATE_COOKIE = 'model_lab_preview'
@@ -274,6 +282,10 @@ type World = {
   keeps: Map<string, KeepRecord[]>
   /** Thesis id (the family here) to the one opening of its hold-out (B3.1). */
   holdOuts: Map<string, HoldOutOpening>
+  /** Theses deleted with all their runs: gone from every read (a deleted run leaves its thesis's tests). */
+  removedTheses: Set<string>
+  /** Tests deleted on their own or with their thesis: their models are gone too. */
+  removedTests: Set<string>
   credits: number
   counter: number
 }
@@ -371,6 +383,8 @@ function createWorld(): World {
     proposals: new Map(),
     keeps: new Map(),
     holdOuts: new Map(),
+    removedTheses: new Set(),
+    removedTests: new Set(),
     credits: 78,
     counter: 0,
   }
@@ -508,6 +522,7 @@ export class FixtureSource implements ModelLabSource {
   }
 
   private spec(id: string): ThesisSpec {
+    if (this.world.removedTheses.has(id)) throw new ModelLabError('not-found')
     // The extra theses of the `many` and `board` accounts resolve too, so every row of those lists opens.
     const spec = this.world.specs.find((s) => specId(s.key) === id) ?? [...MANY_THESIS_SPECS, ...BOARD_THESIS_SPECS, ...MODELS_BOARD_SPECS].find((s) => specId(s.key) === id)
     if (!spec) throw new ModelLabError('not-found')
@@ -590,9 +605,10 @@ export class FixtureSource implements ModelLabSource {
   private accountSpecs(): readonly ThesisSpec[] {
     const account = this.state.account
     if (account === 'empty') return []
-    if (account === 'full') return this.world.specs
+    const removed = (s: ThesisSpec) => !this.world.removedTheses.has(specId(s.key))
+    if (account === 'full') return this.world.specs.filter(removed)
     const own = this.world.specs.filter((s) => s.key !== 'quiet')
-    return [...own, ...(account === 'many' ? MANY_THESIS_SPECS : BOARD_THESIS_SPECS)]
+    return [...own, ...(account === 'many' ? MANY_THESIS_SPECS : BOARD_THESIS_SPECS)].filter(removed)
   }
 
   /** The run index rows of this account's theses, in the platform's shape, from the same tests the thesis pages show. */
@@ -600,7 +616,7 @@ export class FixtureSource implements ModelLabSource {
     const rows: RawRunItem[] = []
     // A run is kept when its model is listed (Models, the home's kept models) or kept here since:
     // the home and Runs read one set of keeps, so the ✓ agrees on both.
-    const keptModels = new Set(ownModels().map((m) => m.testId))
+    const keptModels = new Set(this.ownModelsLeft().map((m) => m.testId))
     for (const spec of this.accountSpecs()) {
       const thesisId = specId(spec.key)
       const keptTests = new Set([...(this.world.keeps.get(thesisId) ?? []).map((k) => k.testId), ...[...keptModels].filter((id) => (this.world.tests.get(thesisId) ?? []).some((t) => t.id === id))])
@@ -661,7 +677,7 @@ export class FixtureSource implements ModelLabSource {
     // The scale account lists the theses its run index holds, so Runs reads their names, families and stocks.
     if (this.state.scale === 'heavy') return parseTheses({ theses: this.heavyTheses().map(onTheWire) })
     // The Models board's two own-run models (`lineup=board`, models unit) list their theses too.
-    const specs = this.state.lineup !== 'standard' ? [...this.accountSpecs(), ...MODELS_BOARD_SPECS] : this.accountSpecs()
+    const specs = this.state.lineup !== 'standard' ? [...this.accountSpecs(), ...MODELS_BOARD_SPECS.filter((s) => !this.world.removedTheses.has(specId(s.key)))] : this.accountSpecs()
     const lines = specs.map((s) => this.withLatestRun(withLineDefaults(withJob(summaryOf(s, this.sharedAt(specId(s.key))), s))))
     // As the platform sends them (snake_case, percent), through the reader the backend source uses.
     return parseTheses({ theses: lines.map(onTheWire) })
@@ -920,6 +936,75 @@ export class FixtureSource implements ModelLabSource {
   private keptFrom(results: TestResults): KeepRecord | null {
     const keeps = (this.world.keeps.get(results.thesisId) ?? []).filter((k) => k.testId === results.id)
     return keeps[keeps.length - 1] ?? null
+  }
+
+  /**
+   * Delete a run or a thesis in this world: the run leaves its thesis's tests, its results, its
+   * keep, its model, its hold-out opening and proposal; a thesis leaves every list with all its
+   * runs. A run still queued or running, or whose model is proposed, refuses, as the platform will.
+   */
+  async remove(target: RemovalTarget): Promise<RemovalOutcome> {
+    if (this.state.remove === 'fail') throw new ModelLabError('upstream')
+    if (this.state.remove === 'signed-out') throw new ModelLabError('unauthenticated')
+    const proposed = (testIds: readonly string[]) =>
+      [...this.world.proposals.entries()].some(([modelId, p]) => p.withdrawnAt === null && testIds.some((t) => modelId.startsWith(`${t}-`)))
+    if (target.kind === 'run') {
+      const owner = [...this.world.tests.entries()].find(([thesisId, tests]) => !this.world.removedTheses.has(thesisId) && tests.some((t) => t.id === target.id))
+      if (!owner) {
+        // A run read by its job id (its progress page): refused while queued or running; ended, deleted with its test.
+        const record = this.world.runs.get(target.id)
+        if (!record) throw new ModelLabError('not-found')
+        const run = await this.getRun(target.id)
+        if (this.state.remove === 'busy' || run.state === 'queued' || run.state === 'running') return { outcome: 'refused', reason: 'run_active' }
+        if (record.testId && (this.state.remove === 'proposed' || proposed([record.testId]))) return { outcome: 'refused', reason: 'run_model_proposed' }
+        this.world.runs.delete(target.id)
+        if (record.testId) this.dropTests(record.thesisId, [record.testId])
+        return { outcome: 'removed' }
+      }
+      const [thesisId, tests] = owner
+      if (this.state.remove === 'busy' || tests.find((t) => t.id === target.id)?.status === 'running') return { outcome: 'refused', reason: 'run_active' }
+      if (this.state.remove === 'proposed' || proposed([target.id])) return { outcome: 'refused', reason: 'run_model_proposed' }
+      this.dropTests(thesisId, [target.id])
+      return { outcome: 'removed' }
+    }
+    this.spec(target.id)
+    const active = (this.world.tests.get(target.id) ?? []).some((t) => t.status === 'running') || [...this.world.runs.values()].some((r) => r.thesisId === target.id && !r.finalized && !r.cancelled)
+    if (this.state.remove === 'busy' || active) return { outcome: 'refused', reason: 'thesis_run_active' }
+    const tests = (this.world.tests.get(target.id) ?? []).map((t) => t.id)
+    if (this.state.remove === 'proposed' || proposed(tests)) return { outcome: 'refused', reason: 'thesis_model_proposed' }
+    this.dropTests(target.id, tests)
+    this.world.tests.delete(target.id)
+    this.world.keeps.delete(target.id)
+    for (const [id, r] of this.world.runs) if (r.thesisId === target.id) this.world.runs.delete(id)
+    this.world.removedTheses.add(target.id)
+    return { outcome: 'removed' }
+  }
+
+  /** Every trace of these tests: results, keeps, hold-out openings, proposals; their models then read as gone. */
+  private dropTests(thesisId: string | null, ids: readonly string[]): void {
+    const gone = new Set(ids)
+    for (const id of ids) {
+      this.world.removedTests.add(id)
+      this.world.results.delete(id)
+    }
+    if (thesisId) {
+      const tests = this.world.tests.get(thesisId)
+      if (tests) this.world.tests.set(thesisId, tests.filter((t) => !gone.has(t.id)))
+      const keeps = this.world.keeps.get(thesisId)
+      if (keeps) this.world.keeps.set(thesisId, keeps.filter((k) => !gone.has(k.testId)))
+    }
+    for (const [key, opening] of this.world.holdOuts) if (gone.has(opening.testId)) this.world.holdOuts.delete(key)
+    for (const modelId of [...this.world.proposals.keys()]) if (gone.has(modelId.slice(0, modelId.lastIndexOf('-')))) this.world.proposals.delete(modelId)
+  }
+
+  /** A model whose run or thesis was deleted is gone with it. */
+  private modelGone(m: Readonly<{ testId: string; thesisId: string }>): boolean {
+    return this.world.removedTests.has(m.testId) || this.world.removedTheses.has(m.thesisId)
+  }
+
+  /** The viewer's models still standing in this world. */
+  private ownModelsLeft(which: Lineup = 'standard'): readonly ModelSummary[] {
+    return ownModels(which).filter((m) => !this.modelGone(m))
   }
 
   async keepVariant(testId: string, variantId: string): Promise<KeepOutcome> {
@@ -1313,7 +1398,7 @@ export class FixtureSource implements ModelLabSource {
     return ownModelFacts(this.state.lineup, (test, variant) => {
       const horizon = this.world.results.get(test)?.variants.find((v) => v.id === variant)?.values.horizon
       return typeof horizon === 'number' ? horizon : null
-    })
+    }).filter((f) => !this.modelGone(f.summary))
   }
 
   async panelJoin(modelId: string | null = null): Promise<PanelJoin> {
@@ -1361,7 +1446,7 @@ export class FixtureSource implements ModelLabSource {
   async listModels(): Promise<readonly ModelSummary[]> {
     this.modelsGate()
     if (this.state.account === 'empty') return []
-    return ownModels(this.state.lineup)
+    return this.ownModelsLeft(this.state.lineup)
   }
 
   private proposalOf(modelId: string) {
@@ -1375,6 +1460,7 @@ export class FixtureSource implements ModelLabSource {
     const spec = fixtureSpec(modelId)
     // As the backend: the owner reads their card; an admin reads another's once shared or proposed.
     if (!spec || (spec.owner !== 'viewer' && !this.isAdmin()) || (spec.owner === 'viewer' && this.state.account === 'empty')) throw new ModelLabError('not-found')
+    if (this.modelGone({ testId: spec.test, thesisId: spec.thesis })) throw new ModelLabError('not-found')
     const card = cardOf(modelId, spec.owner === 'viewer' ? this.proposalOf(modelId) : othersCandidates().find((c) => c.modelId === modelId) ?? null)
     if (!card) throw new ModelLabError('not-found')
     return card
@@ -1386,7 +1472,7 @@ export class FixtureSource implements ModelLabSource {
 
   private ownSpec(modelId: string) {
     const spec = fixtureSpec(modelId)
-    if (!spec || spec.owner !== 'viewer' || this.state.account === 'empty') throw new ModelLabError('not-found')
+    if (!spec || spec.owner !== 'viewer' || this.state.account === 'empty' || this.modelGone({ testId: spec.test, thesisId: spec.thesis })) throw new ModelLabError('not-found')
     return spec
   }
 
@@ -1419,7 +1505,7 @@ export class FixtureSource implements ModelLabSource {
     if (this.state.review === 'closed') throw new ModelLabError('not-found')
     // An empty fixture account: nothing shared by anyone, no candidates.
     if (this.state.account === 'empty') return []
-    const own = ownModels()
+    const own = this.ownModelsLeft()
     const mine = this.world.specs.flatMap((spec): SharedThesis[] => {
       const at = this.world.shared.get(specId(spec.key))
       if (!at) return []
@@ -1468,7 +1554,7 @@ export class FixtureSource implements ModelLabSource {
     if (this.state.featureUse === 'fail') throw new ModelLabError('upstream')
     // The backend's `_lab_context`: 403 `internal_plan_required` below the internal plan, flag on or off.
     if (this.state.plan !== 'internal') throw new ModelLabError('forbidden')
-    const models = this.state.account === 'empty' ? [] : ownModels()
+    const models = this.state.account === 'empty' ? [] : this.ownModelsLeft()
     const raw = fixtureFeatureUse(models, feature, this.state.featureUse)
     // The backend source's path: camelized keys, then the same reader.
     return parseFeatureUse(camelizeKeys(raw))

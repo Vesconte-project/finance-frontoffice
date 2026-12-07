@@ -59,6 +59,7 @@ import { parseRunIndex, type RunIndexPage } from './run-index'
 import { runsQueryString, type RunsQuery, type UniverseRule } from './read-models'
 import { parseUniverseResolution, type UniverseResolution } from './universes'
 import { platformSession } from '../platform-server'
+import { removalRefusal, type RemovalOutcome, type RemovalTarget } from './removals'
 import { parseRunSettings, runSettingsRefusal, type RunSettingsOutcome } from './run-settings'
 import { parseFeatureUse, type FeatureUse } from './feature-use'
 import type { FeatureStatistics } from './feature-stats'
@@ -228,6 +229,18 @@ export class BackendSource implements ModelLabSource {
     } catch (error) {
       const refusal = error instanceof PlatformError ? holdOutRefusal(error.detail) : null
       if (refusal) return refusal
+      throw toModelLabError(error)
+    }
+  }
+
+  /** `POST /model-lab/removals` (agreed 2026-12-07): any 2xx is a removal, its body is not read; a 409 with a reason is a refusal. */
+  async remove(target: RemovalTarget): Promise<RemovalOutcome> {
+    try {
+      await this.session.request('/model-lab/removals', { method: 'POST', body: { account_id: this.session.account.id, kind: target.kind, id: target.id } })
+      return { outcome: 'removed' }
+    } catch (error) {
+      const refused = error instanceof PlatformError ? removalRefusal(error.status, error.detail) : null
+      if (refused) return refused
       throw toModelLabError(error)
     }
   }
