@@ -9,6 +9,7 @@ import PageFrame from '../../frame/PageFrame'
 import { Tag, signed } from '../../ui'
 import { Term } from '../../Glossary'
 import KeepVariant from '../KeepVariant'
+import DeleteAction from '../../DeleteAction'
 import { GenericTableView, runParts } from '../RunBlocks'
 import RunRail from '../../results/RunRail'
 import RunPanel, { TickerChips, type PanelRow } from '../../results/RunPanel'
@@ -58,6 +59,8 @@ type Props = Readonly<{
   capabilities: Capabilities | null
   viewer: Viewer
   holdOut: boolean
+  /** Delete run is offered (`removalsShown(mode)`). */
+  deletable?: boolean
   /** The tab asked for in the address; one the job does not have opens the Overview. */
   tab: ReportTab
   /** The evidence under Checks the address asks for (`&evidence=`): the index, one page, or none. */
@@ -397,6 +400,8 @@ export default function RunReport(props: Props) {
       )}
       <Link href={labHref.compare({ testId: r.id, variantId: v.id })} className={buttonClass({ variant: 'secondary', size: 'md' })} data-compare-entry="">Compare</Link>
       {internal ? <KeepVariant testId={r.id} variantId={v.id} guardsHold={guardsHold(guards)} kept={keptId === v.id} checksHref={href('checks')} /> : null}
+      {/* The whole run (a set with all its variants), after the run's own actions; a running run has no report, so no delete. */}
+      {props.deletable ? <DeleteAction kind="run" id={r.id} after={labHref.thesis(r.thesisId)} /> : null}
     </>
   )
 

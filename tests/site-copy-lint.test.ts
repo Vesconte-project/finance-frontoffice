@@ -178,6 +178,8 @@ test('the Model Lab error prompt draws a PromptPanel from the catalog, one entry
 const entries = Object.entries(STATE_COPY) as Array<[StateId, StateCopy]>
 const shown = (entry: StateCopy) => [entry.statusLabel, entry.title, entry.description, entry.primary, entry.secondary, entry.fallback, entry.note].filter((text): text is string => Boolean(text))
 
+const DELETE_CONFIRM: ReadonlySet<string> = new Set(['lab.run.delete-confirm', 'lab.thesis.delete-confirm'])
+
 test('every state fits the PromptPanel budgets', () => {
   const problems: string[] = []
   const check = (id: string, ok: boolean, message: string) => { if (!ok) problems.push(`${id}: ${message}`) }
@@ -200,7 +202,8 @@ test('every state fits the PromptPanel budgets', () => {
     }
     if (entry.note !== undefined) {
       check(id, words(entry.note).length <= 5, `note "${entry.note}" is over 5 words`)
-      check(id, entry.status === 'invite' || entry.status === 'locked', 'only invite and locked states carry a note')
+      // The delete dialogs carry the note agreed with the founder (2026-12-07): coins are not refunded.
+      check(id, entry.status === 'invite' || entry.status === 'locked' || DELETE_CONFIRM.has(id), 'only invite and locked states carry a note')
     }
     for (const text of shown(entry)) {
       check(id, !INTERNAL.test(text), `"${text}" uses internal language`)
@@ -229,7 +232,8 @@ test('the catalog has one entry for every status on every surface, and no route 
   // A warning sits in a block that rendered: inline only, and it has entries. A dialog asks
   // only before an act done once: opening the hold-out (2026-12-04), and proposing a model to
   // Vesconte with consent or withdrawing it, which is final (F5.1, 2026-12-04).
-  const ONCE = new Set(['lab.run.holdout-confirm', 'lab.model.propose-confirm', 'lab.model.withdraw-confirm'])
+  // Deleting a run or a thesis is final too (founder, 2026-12-07).
+  const ONCE = new Set(['lab.run.holdout-confirm', 'lab.model.propose-confirm', 'lab.model.withdraw-confirm', ...DELETE_CONFIRM])
   const warnings = entries.filter(([, entry]) => entry.status === 'warning')
   assert.ok(warnings.length > 0, 'inline/warning has no entry')
   for (const [id, entry] of warnings) assert.equal(entry.surface, ONCE.has(id) ? 'dialog' : 'inline', `${id}: a warning is inline only`)

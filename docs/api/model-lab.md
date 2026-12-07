@@ -30,6 +30,7 @@ Status: **partly served by the backend.** `finance-backend` serves the viewer, t
 | `POST /model-lab/quotes` | Price and preflight findings for a draft; no side effects | Pro |
 | `POST /model-lab/runs` | Start a run from a draft (202). Requires `Idempotency-Key`; the same key returns the same run | Pro |
 | `GET /model-lab/runs/{id}` · `POST /model-lab/runs/{id}/cancel` | Progress, stages, failure and refund; cancel | owner |
+| `POST /model-lab/removals` `{account_id, kind: "run" \| "thesis", id}` | Delete a run (its test id) or a thesis with all its runs, for good: gone from every list and read; its trials still count toward the luck hurdle; no refund, no archive, no undo. Any 2xx is a removal (body not read); a 409 with `detail.reason` is a refusal (a run queued or running, or whose model is proposed; a thesis with a queued or running run, or with a proposed model); a 404 reads as already removed. A failed or cancelled run is named by the run (job) id its progress page reads it by. Hidden outside fixtures until `REMOVALS_SERVED`. Agreed 2026-12-07, built reader-first before the backend serves it: the reason codes in `lib/model-lab/removals.ts` are provisional, and an unknown one reads a generic sentence | owner |
 | `GET /model-lab/library` | Tested models that can join a panel | owner |
 | `GET/POST /model-lab/panels` · `GET/PATCH /model-lab/panels/{id}` | Panels; PATCH changes rule, hold, alerts and delivery | owner |
 | `GET /model-lab/panels/{id}/today` · `/evidence` · `/alerts` | Today's flags, evidence, alert replays | owner |

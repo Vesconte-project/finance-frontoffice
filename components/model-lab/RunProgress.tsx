@@ -15,6 +15,7 @@ import type { StateId } from '@/lib/state-copy'
 import { RUN, labHref } from '@/lib/model-lab/ia'
 import { isSignalProgress } from '@/lib/model-lab/signal-view'
 import LabPath from './LabPath'
+import DeleteAction from './DeleteAction'
 
 const POLL_MS = 2000
 const TERMINAL: ReadonlySet<Run['state']> = new Set(['completed', 'failed', 'cancelled'])
@@ -55,7 +56,7 @@ function StageMark({ state }: { state: StageState }) {
 }
 
 /** Follows one run until it ends. Progress is the platform's; this page never estimates it. */
-export default function RunProgress({ initial }: { initial: Run }) {
+export default function RunProgress({ initial, deletable = false }: { initial: Run; deletable?: boolean }) {
   const [run, setRun] = useState<Run>(initial)
   // When the last read succeeded, and whether the latest one failed: the page keeps reading.
   const [readAt, setReadAt] = useState<string>(() => new Date().toISOString())
@@ -153,6 +154,8 @@ export default function RunProgress({ initial }: { initial: Run }) {
               {outcome === 'lab.run.failed-kept' && copy.secondary ? (
                 <a href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(`Model Lab run ${id}`)}`} className={buttonClass({ variant: 'secondary' })}>{copy.secondary}</a>
               ) : thesisHref && copy.secondary ? <Link href={thesisHref} className={buttonClass({ variant: 'secondary' })}>{copy.secondary}</Link> : null}
+              {/* A failed or cancelled run, by the id this page reads it by; a queued or running one offers nothing. */}
+              {deletable ? <DeleteAction kind="run" id={id} after={thesisHref ?? labHref.home()} /> : null}
             </>
           )}
         />

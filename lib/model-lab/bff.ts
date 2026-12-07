@@ -5,6 +5,7 @@ import type { PipelineKind } from './contract'
 import { isModelId, parseProposeBody } from './models'
 import { parseRunsQuery, parseUniverseResolveBody } from './read-models'
 import { isFeatureId } from './feature-lab'
+import { parseRemovalBody } from './removals'
 
 export type BffMethod = 'GET' | 'POST' | 'PATCH'
 /** `query` is read only by the run index and who-can-join (`model_id`); every other route ignores it. */
@@ -102,6 +103,7 @@ async function post(source: BffSource, p: readonly string[], body: unknown, key:
     if (!/^v[0-9]{3}$/.test(p[3] ?? '')) throw new ModelLabError('not-found')
     return source.openHoldOut(id(b), p[3]!)
   }
+  if (p.length === 1 && a === 'removals') return source.remove(parseRemovalBody(body))
   if (a === 'models' && p.length === 3 && c === 'propose') return source.proposeModel(modelId(b), parseProposeBody(body))
   if (a === 'models' && p.length === 3 && c === 'withdraw') return source.withdrawModel(modelId(b))
   throw new ModelLabError('not-found')

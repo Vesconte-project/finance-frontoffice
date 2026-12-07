@@ -9,6 +9,8 @@ import ScheduleTriggers from '@/components/model-lab/thesis/ScheduleTriggers'
 import ShareWithAdmins from '@/components/model-lab/thesis/ShareWithAdmins'
 import Glossary from '@/components/model-lab/Glossary'
 import Problem from '@/components/model-lab/Problem'
+import DeleteAction from '@/components/model-lab/DeleteAction'
+import { removalsShown } from '@/lib/model-lab/removals'
 import { PastDataNote } from '@/components/model-lab/ui'
 import MissingValue from '@/components/ui/MissingValue'
 import { MISSING_REASON } from '@/lib/missing-value'
@@ -46,7 +48,7 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
   const { id } = await params
   const back = { href: labHref.home(), label: 'All theses' }
   if (!isUuid(id)) return <Problem error={new ModelLabError('not-found')} back={back} />
-  const { source, viewer } = await labContext()
+  const { source, viewer, mode } = await labContext()
   const detail = await load(() => source.getThesis(id))
   if (!detail.ok) return <Problem error={detail.error} back={back} />
 
@@ -149,6 +151,8 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
           </dl>
         </div>
         <div className="flex flex-wrap items-center gap-2 lg:max-w-md lg:justify-end">
+          {/* Quiet, first and furthest from Test again; whether it can go now is the platform's answer, in the dialog. */}
+          {removalsShown(mode) ? <DeleteAction kind="thesis" id={id} after={labHref.home()} /> : null}
           {admin && ADMIN_REVIEW_SERVED ? <ShareWithAdmins thesisId={id} shared={summary.sharedAt !== null} /> : null}
           {/* The kept variant is a model (B5.1): its card is where the owner proposes it. */}
           {standing ? <Link href={labHref.model(`${standing.testId}-${standing.variantId}`)} className={buttonClass({ variant: 'secondary', size: 'sm' })} data-thesis-model="">Model card</Link> : null}
