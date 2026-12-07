@@ -120,7 +120,7 @@ Design facts that must change tonight (all in `r3/gen/shared.py`, one line each)
 }
 ```
 
-- **Where.** Request: a sidecar key `universe_rule` beside `account_id` in the quote and run bodies, stripped before the draft is parsed, exactly as `account_id` is today (BE `app/model_lab_api.py:330`, `:473`). Storage: nullable `universe_rule jsonb` on `platform.model_lab_thesis_versions` and `platform.model_lab_tests` (migration V22). The tickers stay where they are (`Draft.assets`, `universe_sha256` at `app/platform_datasets.py:327`).
+- **Where.** Request: a sidecar key `universe_rule` beside `account_id` in the quote and run bodies, stripped before the draft is parsed, exactly as `account_id` is today (BE `app/model_lab_api.py:330`, `:473`). Storage: nullable `universe_rule jsonb` on `platform.model_lab_thesis_versions` and `platform.model_lab_tests` (migration V23; renumbered from V22 on 2026-12-07, when finance-backend gave V22 to the trial-Sharpe migration and moved the panels design from V23 to V24). The tickers stay where they are (`Draft.assets`, `universe_sha256` at `app/platform_datasets.py:327`).
 - **The server resolves.** For a derived kind the backend recomputes the list from the rule and refuses a body whose `assets` differ. The client never asserts "Technology sector" for an arbitrary list.
 - **Old runs.** `universe_rule` is null and is served as `one` (one ticker) or `list`. Nothing is backfilled.
 
@@ -162,7 +162,7 @@ Design facts that must change tonight (all in `r3/gen/shared.py`, one line each)
 **Changes in the design.** Watchlist row reads "My watchlist"; ETF example without GLD; the Stocks step gains the meter and the "Today's members only" line on rule kinds; the `rotation` row leaves this list (decision 3).
 
 **Changes in code.**
-- BE: `GET /v1/model-lab/universes` (kinds, options, counts, availability) and `POST /v1/model-lab/universes/resolve` (rule → tickers, dropped names, size). Later: V22 and the `universe_rule` sidecar. V22 needs an INFRA registration and the server agent before the backend code that reads it is merged.
+- BE: `GET /v1/model-lab/universes` (kinds, options, counts, availability) and `POST /v1/model-lab/universes/resolve` (rule → tickers, dropped names, size). Later: V23 and the `universe_rule` sidecar. V23 needs an INFRA registration and the server agent before the backend code that reads it is merged.
 - FO: `lib/platform-client.ts:21-22` allowlist; `StockPicker` becomes a universe picker; `UNIVERSE_OPTIONS` (`lib/model-lab/thesis-sentence.ts:21-28`) is replaced by the payload.
 - Gap records: FO `AGENTS.md` asks for a Linear `[Gap] REQ-0NN` per missing backend support. I created none. Three are needed: capabilities, runs index, universe resolver.
 
@@ -430,7 +430,7 @@ Each unit is on a branch. Nothing merges to `main` without Francisco. One owner 
 |---|---|
 | **QA** | `npm run verify` and `npm run qa:browser` in FO (never a hand-started QA server); backend `pytest` for the touched modules; the consumer tests in 10.4 |
 | **Critic** | One independent pass with `vesconte-ui-critic` on the running app, both themes, phone and desktop |
-| **Later, needs the server agent** | **BE-6**: migration V22 and the `universe_rule` sidecar (decision 2) |
+| **Later, needs the server agent** | **BE-6**: migration V23 and the `universe_rule` sidecar (decision 2) |
 
 **Cut line if the day is short.** Must: C0, BE-1, BE-2, FO-0, FO-1, FO-2, FO-3, FO-4, FO-5, FO-9. Should: FO-6, BE-3, BE-4. Could: FO-7, FO-8, BE-5.
 
@@ -445,7 +445,7 @@ Each unit is on a branch. Nothing merges to `main` without Francisco. One owner 
 | Compare fact `job` | BE | FO `FACTS` is closed | FO reader in production → BE |
 | New routes | BE | FO allowlist is closed; BE contract check in CI | BE may ship first; FO allowlist after |
 | `universe_rule` in the request body | FO | BE strips only `account_id`; any other key is an invalid draft | BE reader installed → FO sends |
-| V22 columns | BE code | The database | Migration registered and installed → BE code |
+| V23 columns | BE code | The database | Migration registered and installed → BE code |
 | Any new key inside the draft | BE | The worker refuses the run | Not now. With specification v2, worker first |
 
 Consumer tests to run before any backend merge, and to name in the pull request:
