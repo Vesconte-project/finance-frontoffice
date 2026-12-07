@@ -29,16 +29,12 @@ const FIXTURE_TICKERS = {
   QASLOW: {name:'Qa Slow History Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
   QARECOVER: {name:'Qa Recovered History Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
   QAFAIL: {name:'Qa Failed History Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
-  // Quarterly design exploration: a foreign private issuer (20-F) that reports years only.
+  // Fundamentals by year and by quarter: a foreign private issuer (20-F) that reports years only.
   QAF: { name: 'Qa Foreign Filer plc', price: 58.2, change: 0.4, changePercent: 0.69, marketCapText: '$62B' },
-  // Quarterly exploration round 2: fifteen fiscal years with quarters, free cash flow negative in some quarters.
+  // Fundamentals by year and by quarter: fifteen fiscal years with quarters, free cash flow negative in some quarters.
   QAQ: { name: 'Qa Fifteen Years of Quarters Inc.', price: 212.4, change: 1.1, changePercent: 0.52, marketCapText: '$1.2T' },
-  // Quarterly exploration round 6: growth over a long history with a change of reporting currency, and a short one.
-  QAG35: { name: 'Qa Thirty Five Years of Growth SE', price: 88.1, change: 0.3, changePercent: 0.34, marketCapText: '$41B' },
+  // Revenue growth edge cases: a base of zero, a short fiscal year, a change of reporting currency.
   QAGX: { name: 'Qa Growth Edge Cases plc', price: 12.6, change: 0.1, changePercent: 0.8, marketCapText: '$3.4B' },
-  QAG3: { name: 'Qa Three Years Inc.', price: 23.4, change: -0.2, changePercent: -0.85, marketCapText: '$2.1B' },
-  QAGI: { name: 'Qa Prices Both Ways KK', price: 31.2, change: 0.1, changePercent: 0.32, marketCapText: '$6.2B' },
-  QAGT: { name: 'Qa High Inflation AS', price: 4.4, change: 0.05, changePercent: 1.1, marketCapText: '$0.9B' },
   QAS: { name: 'Qa Short Inc.', price: 341.07, change: 2.41, changePercent: 0.71, marketCapText: '$4.98T' },
   QAM: { name: 'Quality Assurance Micro Devices, Inc.', price: 630.63, change: -4.12, changePercent: -0.65, marketCapText: '$1.03T' },
   QAL: {
@@ -558,7 +554,7 @@ function capitalStatementRows(ticker,statementType) {
 }
 
 /**
- * Quarterly statements for the quarterly design exploration (QAS only; QAF files
+ * Quarterly statements (QAS only; QAF files
  * a 20-F and reports years only). Fiscal years end Sep 30, as the annual rows do:
  * Q1 ends Dec 31, Q4 Sep 30. Q4 flows are worked out from the annual report
  * (feature-store `derived: annual_minus_q1_q2_q3`); cash-flow Q2/Q3 from
@@ -631,9 +627,9 @@ function quarterlyStatementRows(ticker, statementType) {
  * cut on `period_end` in SQL). The stub applies it only when a QA run asks for it
  * (`POST /__qa/statement-window?years=2`), so every other spec keeps full history.
  */
-export function cutStatementWindow(payload, years) {
+export function cutStatementWindow(payload, years, today = new Date().toISOString().slice(0, 10)) {
   if (!years || !payload?.rows) return payload
-  const since = `${2026 - years}-09-30`
+  const since = `${Number(today.slice(0, 4)) - years}${today.slice(4, 10)}`
   const rows = payload.rows.filter((row) => row.periodEnd >= since)
   return { ...payload, rows, count: rows.length }
 }
@@ -642,10 +638,8 @@ export function cutStatementWindow(payload, years) {
  * QAQ: FY2011-FY2025 (years end Sep 30) and FY2026 Q1-Q3, every statement in both
  * periods. Annual flows are the sum of their quarters; Q4 is worked out from the
  * annual report, cash-flow Q2/Q3 from year-to-date totals. Free cash flow quarters
- * are irregular, a few below zero; FY2020 is negative. Quarterly `revenue_growth_yoy` stands for the
- * backend series proposed in round 2 (not served today: feature-store
- * `financial_ratios.py` publishes growth and shares of revenue for annual
- * periods only). Invented.
+ * are irregular, a few below zero; FY2020 is negative. No quarterly growth: the
+ * feature-store (`financial_ratios.py`) publishes growth for annual periods only. Invented.
  */
 function qaqRows(statementType, periodType) {
   const rows = []
@@ -683,7 +677,6 @@ function qaqRows(statementType, periodType) {
       const q4 = period.quarter === 'Q4' ? { derived: 'annual_minus_q1_q2_q3' } : {}
       if (statement === 'income_statement') {
         add(period, statement, 'revenue', revenueOf(period.year, period.quarter), { flags: q4 })
-        if (period.year > 2011) add(period, statement, 'revenue_growth_yoy', revenueOf(period.year, period.quarter) / revenueOf(period.year - 1, period.quarter) - 1, { row: { source: 'derived_reported_statements' } })
       }
       if (statement === 'cash_flow') {
         const flags = { Q2: { derived: 'ytd_q2_minus_q1' }, Q3: { derived: 'ytd_q3_minus_ytd_q2' }, Q4: q4 }[period.quarter] ?? {}
@@ -729,9 +722,8 @@ function qaqRows(statementType, periodType) {
 }
 
 export function tickerFinancialStatementsFixture(ticker, statementType, periodType = null) {
-  if (ticker === 'QAG35' || ticker === 'QAG3' || ticker === 'QAGX' || ticker === 'QAGI' || ticker === 'QAGT') {
-    const rows = periodType === 'quarterly' ? [] : ticker === 'QAGX' ? growthEdgeRows(statementType ?? 'income_statement')
-      : ticker === 'QAGI' || ticker === 'QAGT' ? growthPriceRows(ticker, statementType ?? 'income_statement') : growthHistoryRows(ticker, statementType ?? 'income_statement')
+  if (ticker === 'QAGX') {
+    const rows = periodType === 'quarterly' ? [] : growthEdgeRows(statementType ?? 'income_statement')
     return { available: true, reason: rows.length ? null : 'no_financial_statement_rows', symbol: ticker, latestOnly: true, limit: 500, truncated: false, count: rows.length, rows }
   }
   if (ticker === 'QAQ') {
@@ -887,47 +879,14 @@ export function tickerDisclosuresFixture(ticker) {
 }
 
 /**
- * Round 6 (growth without a table): QAG35 reports FY1991-FY2025 and moves its reporting
- * currency from USD to EUR in FY2019 (the first EUR year carries the proposed
- * `reportingCurrencyChange` flag, and no growth row across the change, as the pipeline
- * returns none); QAG3 has FY2023-FY2025 only. Revenue and revenue growth only. Invented.
- */
-function growthHistoryRows(ticker, statementType) {
-  if (statementType !== 'income_statement') return []
-  const growth = ticker === 'QAG3'
-    ? { 2024: 0.18, 2025: 0.12 }
-    : { 1992: 0.19, 1993: 0.17, 1994: 0.2, 1995: 0.16, 1996: 0.14, 1997: 0.15, 1998: 0.12, 1999: 0.13, 2000: 0.08, 2001: -0.05, 2002: 0.01,
-        2003: 0.07, 2004: 0.1, 2005: 0.09, 2006: 0.11, 2007: 0.08, 2008: 0.03, 2009: -0.08, 2010: 0.07, 2011: 0.06, 2012: 0.05,
-        2013: 0.06, 2014: 0.05, 2015: 0.04, 2016: 0.03, 2017: 0.05, 2018: 0.04, 2019: 0.03, 2020: -0.04, 2021: 0.11, 2022: 0.09,
-        2023: 0.05, 2024: 0.04, 2025: 0.03 }
-  const first = ticker === 'QAG3' ? 2023 : 1991
-  const rows = []
-  let level = ticker === 'QAG3' ? 1.2e9 : 3e9
-  for (let year = first; year <= 2025; year += 1) {
-    if (year > first) level *= 1 + growth[year]
-    const eur = ticker === 'QAG35' && year >= 2019
-    const currency = eur ? 'EUR' : 'USD'
-    const periodEnd = `${year}-12-31`
-    const base = { symbol: ticker, statementType: 'income_statement', periodType: 'annual', fiscalYear: year, fiscalQuarter: null, periodEnd,
-      knownAt: `${year + 1}-02-15T00:00:00Z`, sourceUpdatedAt: null, ingestedAt: null, methodologyVersion: 'fixture' }
-    rows.push({ ...base, lineItemId: 'revenue', displayLabel: LINE_LABELS.revenue ?? 'Revenue', value: eur ? level * 0.89 : level, currency, source: 'fixture',
-      dataQualityFlags: year === 2019 && eur ? { reportingCurrencyChange: { from: 'USD', to: 'EUR', firstPeriodEnd: periodEnd } } : {} })
-    const changed = ticker === 'QAG35' && year === 2019
-    if (year > first && !changed) rows.push({ ...base, lineItemId: 'revenue_growth_yoy', displayLabel: 'Revenue growth', value: growth[year], currency: null, source: 'derived_reported_statements', dataQualityFlags: {} })
-  }
-  return rows.sort((left, right) => right.periodEnd.localeCompare(left.periodEnd))
-}
-
-/**
- * Round 7 edge cases (QAGX, FY2004-FY2025, invented): revenue zero in FY2008 (round 12: a
- * fall cannot exceed 100%), so FY2009 has no meaningful growth; +180% in FY2011 (an
- * acquisition); a 9-month transition year FY2015 (the `fiscalTransition` flag, proposed),
- * so FY2015 and FY2016 have no growth; reporting currency USD to EUR from FY2020.
+ * Revenue growth edge cases (QAGX, FY2004-FY2025, invented), shaped as the pipeline serves
+ * them today: revenue zero in FY2008, so FY2009's growth row is empty with
+ * `emptyReason: nonpositive_comparison_base`; +180% in FY2011 (an acquisition, clipped);
+ * a 9-month FY2015 after a change of year end, which gets no growth row (its year before
+ * ended 273 days earlier); reporting currency USD to EUR from FY2020, no growth row across it.
  */
 function growthEdgeRows(statementType) {
   if (statementType !== 'income_statement') return []
-  // Round 12: revenue cannot fall more than 100%; FY2008 is zero (a business wound down and
-  // restarted), so FY2008 reads -100% and FY2009 has no meaningful growth.
   const revenue = { 2004: 1.0, 2005: 1.08, 2006: 1.15, 2007: 1.21, 2008: 0, 2009: 0.9, 2010: 0.97, 2011: 2.72, 2012: 2.9, 2013: 3.05,
     2014: 3.2, 2015: 2.5, 2016: 3.42, 2017: 3.6, 2018: 3.76, 2019: 3.9, 2020: 3.6, 2021: 3.85, 2022: 4.2, 2023: 4.4, 2024: 4.55, 2025: 4.7 }
   const rows = []
@@ -936,40 +895,12 @@ function growthEdgeRows(statementType) {
     const periodEnd = year === 2015 ? '2015-09-30' : year < 2015 ? `${year}-12-31` : `${year}-09-30`
     const base = { symbol: 'QAGX', statementType: 'income_statement', periodType: 'annual', fiscalYear: year, fiscalQuarter: null, periodEnd,
       knownAt: `${year + 1}-02-15T00:00:00Z`, sourceUpdatedAt: null, ingestedAt: null, methodologyVersion: 'fixture' }
-    const flags = year === 2015 ? { fiscalTransition: { months: 9, previousYearEnd: '12-31', newYearEnd: '09-30' } } : year === 2020 ? { reportingCurrencyChange: { from: 'USD', to: 'EUR', firstPeriodEnd: periodEnd } } : {}
-    rows.push({ ...base, lineItemId: 'revenue', displayLabel: LINE_LABELS.revenue ?? 'Revenue', value: revenue[year] * 1e9, currency: eur ? 'EUR' : 'USD', source: 'fixture', dataQualityFlags: flags })
+    rows.push({ ...base, lineItemId: 'revenue', displayLabel: LINE_LABELS.revenue ?? 'Revenue', value: revenue[year] * 1e9, currency: eur ? 'EUR' : 'USD', source: 'fixture', dataQualityFlags: {} })
     const before = revenue[year - 1]
+    const growth = { ...base, lineItemId: 'revenue_growth_yoy', displayLabel: 'Revenue growth', currency: null, source: 'derived_reported_statements' }
     // As the pipeline does today: growth needs a positive prior year, the same currency and a prior year end 350-380 days earlier.
-    const comparable = before !== undefined && before > 0 && year !== 2015 && year !== 2020
-    if (comparable) rows.push({ ...base, lineItemId: 'revenue_growth_yoy', displayLabel: 'Revenue growth', value: revenue[year] / before - 1, currency: null, source: 'derived_reported_statements', dataQualityFlags: {} })
-  }
-  return rows.sort((left, right) => right.periodEnd.localeCompare(left.periodEnd))
-}
-
-/**
- * Round 12 price cases (invented revenue, rounded real price changes in the fixture CPI):
- * QAGI reports in JPY, FY2004-FY2025: deflation with positive growth (FY2010), deflation with
- * negative growth above the price fall (FY2009) and below it (FY2021), negative growth with
- * positive inflation (FY2022), growth below inflation (FY2023), in line (FY2018).
- * QAGT reports in TRY, FY2016-FY2025: inflation above 10% every year, so nothing is adjusted.
- */
-function growthPriceRows(ticker, statementType) {
-  if (statementType !== 'income_statement') return []
-  const growth = ticker === 'QAGI'
-    ? { 2005: 0.03, 2006: 0.04, 2007: 0.035, 2008: 0.02, 2009: -0.008, 2010: 0.025, 2011: 0.03, 2012: 0.02, 2013: 0.04, 2014: 0.05, 2015: 0.03,
-        2016: 0.02, 2017: 0.025, 2018: 0.013, 2019: 0.03, 2020: 0.01, 2021: -0.03, 2022: -0.02, 2023: 0.015, 2024: 0.045, 2025: 0.04 }
-    : { 2017: 0.21, 2018: 0.25, 2019: 0.18, 2020: 0.2, 2021: 0.31, 2022: 0.85, 2023: 0.6, 2024: 0.52, 2025: 0.3 }
-  const first = ticker === 'QAGI' ? 2004 : 2016
-  const currency = ticker === 'QAGI' ? 'JPY' : 'TRY'
-  let level = ticker === 'QAGI' ? 800e9 : 9e9
-  const rows = []
-  for (let year = first; year <= 2025; year += 1) {
-    if (year > first) level *= 1 + growth[year]
-    const periodEnd = `${year}-03-31`
-    const base = { symbol: ticker, statementType: 'income_statement', periodType: 'annual', fiscalYear: year, fiscalQuarter: null, periodEnd,
-      knownAt: `${year}-05-15T00:00:00Z`, sourceUpdatedAt: null, ingestedAt: null, methodologyVersion: 'fixture' }
-    rows.push({ ...base, lineItemId: 'revenue', displayLabel: LINE_LABELS.revenue ?? 'Revenue', value: level, currency, source: 'fixture', dataQualityFlags: {} })
-    if (year > first) rows.push({ ...base, lineItemId: 'revenue_growth_yoy', displayLabel: 'Revenue growth', value: growth[year], currency: null, source: 'derived_reported_statements', dataQualityFlags: {} })
+    if (before === 0) rows.push({ ...growth, value: null, emptyReason: 'nonpositive_comparison_base', dataQualityFlags: { emptyReason: 'nonpositive_comparison_base' } })
+    else if (before !== undefined && year !== 2015 && year !== 2020) rows.push({ ...growth, value: revenue[year] / before - 1, dataQualityFlags: {} })
   }
   return rows.sort((left, right) => right.periodEnd.localeCompare(left.periodEnd))
 }

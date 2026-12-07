@@ -102,8 +102,10 @@ function sendTickerRead(response, url, kind, ticker, payload) {
 // The personal area's scenario (e2e/fixtures/personal.mjs). The personal spec
 // switches it before each page; nothing else reads these routes.
 let personalScenario = 'several'
-// Years of statements a signed-out reader gets, when a QA run turns the plan window on (quarterly design exploration).
-let statementWindowYears = 0
+// Years of statements a reader gets, per ticker, when a QA run turns the plan window on
+// (finance-backend cuts `/financial-statements` by `event_years`): `years` signed out,
+// `signedInYears` with a session. Per ticker, so parallel specs on other tickers keep their history.
+const statementWindowYears = new Map()
 
 /**
  * The signed-in reader's account, watchlist and saved AI research. Only a
@@ -112,8 +114,14 @@ let statementWindowYears = 0
  */
 function handlePersonal(request, response, url, path) {
   if (path === '/__qa/statement-window' && request.method === 'POST') {
-    statementWindowYears = Number(url.searchParams.get('years') || 0)
-    return send(response, 200, { years: statementWindowYears }), true
+    const ticker = String(url.searchParams.get('ticker') || '').toUpperCase()
+    const years = Number(url.searchParams.get('years') || 0)
+    // A signed-in request (any session) gets the free tier's years when given.
+    const signedInYears = Number(url.searchParams.get('signedInYears') || 0)
+    if (!ticker) return send(response, 422, { detail: 'ticker required' }), true
+    if (years > 0 || signedInYears > 0) statementWindowYears.set(ticker, { years, signedInYears })
+    else statementWindowYears.delete(ticker)
+    return send(response, 200, { ticker, years, signedInYears }), true
   }
   if (path === '/__qa/personal' && request.method === 'POST') {
     const scenario = url.searchParams.get('scenario')
@@ -341,7 +349,8 @@ const server = createServer((request, response) => {
     const ticker = decodeURIComponent(statementsRoute[1])
     const fixture = tickerFinancialStatementsFixture(ticker, url.searchParams.get('statementType'), url.searchParams.get('periodType'))
     // Signed-out window only when a QA run turned it on, and only for a request without a session.
-    sendTickerRead(response, url, 'financial-statements', ticker, request.headers.authorization ? fixture : cutStatementWindow(fixture, statementWindowYears))
+    const window = statementWindowYears.get(ticker.toUpperCase())
+    sendTickerRead(response, url, 'financial-statements', ticker, cutStatementWindow(fixture, (request.headers.authorization ? window?.signedInYears : window?.years) ?? 0))
     return
   }
 
