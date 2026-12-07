@@ -18,7 +18,7 @@ import {
 } from '@/lib/backend-request-log'
 import { BackendDataError } from '@/lib/backend'
 import { getTickerFinancialStatements } from '@/lib/canonical-research'
-import { annualSeries, summaryAmount, summaryCurrency, summaryDate, summaryPercent, type ReportedPoint } from '@/lib/statement-reading'
+import { annualSeries, summaryAmount, summaryCurrency, summaryDate, summaryFigure, summaryPercent, type ReportedPoint, type SummaryFigure } from '@/lib/statement-reading'
 import { currencyForTicker, formatCompactMoney } from '@/lib/currency'
 import { convertedAmountOf, isoCurrency, localizeSummary } from '@/lib/display-currency'
 import { resolveDisplayCurrency } from '@/lib/display-currency-server'
@@ -82,6 +82,10 @@ function stockEntrySourceFromContext(
 
 function overviewFigure(value: number | null, asOf: string | null, currency?: string | null): { value: number; asOf: string | null; currency?: string | null } | null {
   return value === null ? null : { value, asOf, currency }
+}
+
+function emptyReasonOf(figure: SummaryFigure): string | null {
+  return figure.state === 'unavailable' ? figure.reason : null
 }
 
 function detectNavigationMode(requestHeaders: Headers): string {
@@ -513,6 +517,8 @@ export default async function TickerPage({
         revenue={revenuePromise}
         operatingMargin={overviewFigure(summaryPercent(latestFundamentals, /operating\s+margin/i), summaryDate(latestFundamentals, /operating\s+margin/i))}
         netCash={overviewFigure(summaryAmount(amountRows, /^net\s+cash\b/i), summaryDate(amountRows, /^net\s+cash\b/i), summaryCurrency(amountRows, /^net\s+cash\b/i))}
+        operatingMarginReason={emptyReasonOf(summaryFigure(latestFundamentals, /operating\s+margin/i, 'percent'))}
+        netCashReason={emptyReasonOf(summaryFigure(amountRows, /^net\s+cash\b/i, 'amount'))}
       />
     </div>
   )

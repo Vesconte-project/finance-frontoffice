@@ -475,7 +475,7 @@ export function currentEmptyReasonText(reason: string | null | undefined): strin
     case 'non_contiguous_quarters':
     case 'missing_quarter':
     case 'newer_quarter_incomplete':
-      return 'A quarter is missing'
+      return 'Needs four complete quarters'
     case 'missing_input':
       return 'A figure it needs is missing'
     case 'mixed_sources':
@@ -483,18 +483,19 @@ export function currentEmptyReasonText(reason: string | null | undefined): strin
     case 'definition_unknown':
     case 'snapshot_mismatch':
     case 'balance_end_mismatch':
-      return 'Its figures do not line up'
+      return 'Our sources could not be combined'
     case 'currency_unknown':
     case 'currency_mismatch':
     case 'currency_unattested':
     case 'fx_rate_unavailable':
-      return 'Its currencies could not be matched'
+      return 'Its currency could not be confirmed'
     case 'sector_excluded':
-      return 'Not meaningful for this sector'
+      return 'Not shown for this kind of company'
     case 'non_positive_revenue':
+      return 'Not meaningful at zero or negative sales'
     case 'non_positive_input':
-    case 'negative_input':
-      return 'Not meaningful with negative figures'
+      return 'Not meaningful at zero or negative values'
+    // negative_input (a balance item below zero) and unclassified say only that it was not verified.
     default:
       return 'The figure could not be verified'
   }

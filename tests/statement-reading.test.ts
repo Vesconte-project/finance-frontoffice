@@ -260,14 +260,20 @@ test('current empty reasons fold into a handful of short messages, with a fallba
   const texts = new Map(CURRENT_EMPTY_REASONS.map((code) => [code, currentEmptyReasonText(code)]))
   for (const [code, text] of texts) {
     assert.ok(text, code)
-    assert.ok(text!.split(' ').length <= 6, `${code}: ${text}`)
-    if (code !== 'unclassified') assert.notEqual(text, fallback, `${code} has its own message`)
+    assert.ok(text!.split(' ').length <= 7, `${code}: ${text}`)
+    if (code !== 'unclassified' && code !== 'negative_input') assert.notEqual(text, fallback, `${code} has its own message`)
   }
-  assert.ok(new Set(texts.values()).size <= 8)
+  assert.ok(new Set(texts.values()).size <= 9)
   assert.equal(currentEmptyReasonText('stale_quarters'), 'Latest figures are out of date')
-  assert.equal(currentEmptyReasonText('missing_quarter'), 'A quarter is missing')
-  assert.equal(currentEmptyReasonText('currency_mismatch'), 'Its currencies could not be matched')
-  assert.equal(currentEmptyReasonText('sector_excluded'), 'Not meaningful for this sector')
+  assert.equal(currentEmptyReasonText('missing_quarter'), 'Needs four complete quarters')
+  assert.equal(currentEmptyReasonText('newer_quarter_incomplete'), 'Needs four complete quarters')
+  assert.equal(currentEmptyReasonText('snapshot_mismatch'), 'Our sources could not be combined')
+  assert.equal(currentEmptyReasonText('currency_mismatch'), 'Its currency could not be confirmed')
+  assert.equal(currentEmptyReasonText('fx_rate_unavailable'), 'Its currency could not be confirmed')
+  assert.equal(currentEmptyReasonText('sector_excluded'), 'Not shown for this kind of company')
+  assert.equal(currentEmptyReasonText('non_positive_revenue'), 'Not meaningful at zero or negative sales')
+  assert.equal(currentEmptyReasonText('non_positive_input'), 'Not meaningful at zero or negative values')
+  assert.equal(currentEmptyReasonText('negative_input'), fallback)
   assert.equal(currentEmptyReasonText('unclassified'), fallback)
   assert.equal(currentEmptyReasonText('a_code_added_later'), fallback)
   assert.equal(currentEmptyReasonText(null), null)
@@ -291,4 +297,6 @@ test('a headline figure shows its value, or "not available now" with the reason 
   assert.deepEqual(summaryFigure([], /^net\s+cash\b/i, 'amount'), { state: 'unavailable', reason: null })
   // Zero is a value.
   assert.deepEqual(summaryFigure([summary('net_cash', 0, { unit: null })], /^net\s+cash\b/i, 'amount'), { state: 'value', value: 0 })
+  // Net debt is a value: a negative net cash is shown, never "not available".
+  assert.deepEqual(summaryFigure([summary('net_cash', -12.5e9, { unit: null })], /^net\s+cash\b/i, 'amount'), { state: 'value', value: -12.5e9 })
 })

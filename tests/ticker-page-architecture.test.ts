@@ -334,8 +334,16 @@ test('Fundamentals and Financials follow the accepted ticker Spec (PRD-78, phase
   assert.match(fundamentals, /`Since \$\{sinceYear\}`/)
   assert.match(fundamentals, /data-net-margin/)
   // Headline figures are built: empty means "not available now" with its reason, never Being built.
-  assert.match(fundamentals, /<MissingLead label=\{`Out of every \$\{perUnit\} of sales`\}/)
-  assert.match(fundamentals, /<MissingLead label="Net cash"/)
+  assert.match(fundamentals, /<MissingLead label=\{`Operating profit per \$\{perUnit\} of sales`\} subject="Operating margin"/)
+  assert.match(fundamentals, /<MissingLead label="Net cash" subject="Net cash"/)
+  // The Overview cards draw the same state for the same empty figures.
+  const overviewCards = readRepoFile('components/stocks/StockOverviewClient.tsx')
+  assert.match(overviewCards, /<MissingValue variant="label" subject=\{label\} reason=\{MISSING_REASON\.notAvailableNow\} \/>/)
+  assert.equal((overviewCards.match(/missing=\{\{ reason: (operatingMarginReason|netCashReason) \}\}/g) ?? []).length, 2)
+  assert.doesNotMatch(overviewCards, /The operating margin and its available history are being added|Net cash and the cash and debt history are being added/)
+  // An empty figure carries no "as of" date.
+  assert.match(fundamentals, /const operatingDate = operating !== null \? summaryDate/)
+  assert.match(fundamentals, /const netCashDate = netCash !== null \? summaryDate/)
   assert.match(fundamentals, /data-net-margin="" data-summary-unavailable=""[\s\S]{0,200}MISSING_REASON\.notAvailableNow/)
   assert.doesNotMatch(fundamentals, /Operating profit for each .* is being added|Net profit for each .* is being added|Net cash, the cash left after all debt, is being added/)
   // Only what is not built stays Being built: the sector comparison, the dividend streak, revenue by business.
