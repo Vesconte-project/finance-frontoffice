@@ -7,9 +7,10 @@ Accepted design from the quarterly exploration of 2026-12-07 (prototype `?qv=7` 
 ## 1. The page switch
 
 - **Control.** There is one Years / Quarters control per page. It sits in a bar above the chapters, which reads "Each fiscal year" or "Each fiscal quarter". Charts never get their own period switch.
-- **No quarters filed.** When a company files no quarters, the control is replaced by the mark "Reports yearly" (a control with one option does not render).
+- **No quarters filed.** When a company has no quarterly rows, the control is replaced by the mark "Years only" (a control with one option does not render). Not "Reports yearly": half-yearly reporters exist, and the feature store only knows annual and quarterly periods (coordinator decision, 2026-12-07, pending the founder's confirmation).
+- **Quarters not known.** When the quarterly read fails or is unavailable, the page shows neither the control nor a mark: a failed read is not "no quarters".
 - **Unit switch.** Revenue has no $ / % growth unit switch; growth has its own block (section 4).
-- **Chapters with no quarterly view.** Operating margin shows "Years only" in Quarters. Cash and debt in Quarters shows the latest 8 quarter ends.
+- **Chapters with no quarterly view.** Operating margin shows "Years only" in Quarters. Cash and debt in Quarters shows the latest quarter ends, up to 8, and the note gives their real count. A chapter with no quarterly rows of its own (cash and debt, free cash flow, dividends) keeps its Years drawing in Quarters and shows "Years only".
 - **Plan window.** History by plan is one definition in time: anonymous 2 years, free 5 years, subscription all (`HISTORY_YEARS`). Quarters are cut by the same date.
 
 ## 2. Years view: split-year bars
@@ -66,6 +67,8 @@ Sits under Revenue's main chart in both views. The prototype code is in `GrowthC
 - "N-month fiscal year" (or "Fiscal year not 12 months")
 - "Year before was short" (the year after a transition)
 - The first year on record draws nothing.
+- On a history cut by the reader's plan, the first year shown uses the served growth value when there is one; otherwise its label reads "Year before not on your plan", and nothing is drawn.
+- Until the pipeline serves the fiscal-year length (`periodMonths`, `growthReason`), a year whose end is outside 350–380 days after the year before is treated as a transition, and the next year as "Year before was short". Served values win.
 
 **Currency change.** A dotted line at the change and the tag "Reports in EUR from 2019" at the top of the plot.
 
@@ -93,7 +96,7 @@ Sits under Revenue's main chart in both views. The prototype code is in `GrowthC
 - Dead band: max(1.5 points, |earlier median| / 4).
 - Recent median below 0 gives "Shrinking". Otherwise, above the band "Growing faster", below it "Growing slower", else "Steady".
 - No word with fewer than 6 (or 8) periods, or with any period among them non-comparable, high-inflation or without prices.
-- The ⓘ then adds one sentence, e.g. "No pace word: one of the last six years is not comparable."
+- The ⓘ then adds one sentence, e.g. "No pace word: one of the last six years is not comparable." With no price series (today): "No pace word until inflation data is available." On a plan-cut history, "fewer than six years shown", not "on record".
 
 **ⓘ.** Method sentence: "Inflation is the change in consumer prices in the reporting currency's area, averaged over the fiscal year. 'After inflation' shows whether reported growth beat it; it is not a measure of units sold."
 
