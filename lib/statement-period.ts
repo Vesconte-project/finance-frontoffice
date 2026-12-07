@@ -63,7 +63,8 @@ const CUT_SLACK_DAYS = 100
  * Made-up periods to draw before the first real one when the plan cut the history, else 0.
  *
  * The history was cut when the first period served ends within a quarter of the window's
- * start; a company whose history starts later than that has nothing withheld, and gets no lock.
+ * start; a company whose history starts later than that has nothing withheld, and a history
+ * reaching well before the start was not cut for this reader: neither gets a lock.
  * The count comes from the plan windows only (founder exception, 2026-12-07): signed out, the
  * periods a free account adds; a free account, one more free window. Never the real history.
  */
@@ -71,7 +72,7 @@ export function lockedPeriods(tier: HistoryTier, period: StatementPeriod, firstP
   const start = windowStart(tier, today)
   if (start === null || !firstPeriodEnd) return 0
   const gap = (Date.parse(`${firstPeriodEnd.slice(0, 10)}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86_400_000
-  if (!Number.isFinite(gap) || gap > CUT_SLACK_DAYS) return 0
+  if (!Number.isFinite(gap) || Math.abs(gap) > CUT_SLACK_DAYS) return 0
   const free = windowPeriods('free', period) ?? 0
   return tier === 'anonymous' ? free - (windowPeriods('anonymous', period) ?? 0) : free
 }

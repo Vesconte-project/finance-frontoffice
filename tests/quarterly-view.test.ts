@@ -177,6 +177,8 @@ test('locked periods count from the plan windows, and only when the history was 
   assert.equal(lockedPeriods('anonymous', 'quarterly', '2025-12-31', '2026-12-07'), 0)
   assert.equal(lockedPeriods('anonymous', 'quarterly', undefined, '2026-12-07'), 0)
   assert.equal(lockedPeriods('anonymous', 'annual', '2025-09-30', '2026-12-07'), 0)
+  // Served from well before the window start: not cut for this reader, no lock.
+  assert.equal(lockedPeriods('free', 'quarterly', '2011-03-31', '2026-12-07'), 0)
 })
 
 test('the window clamps to the history and names the year once at each Q1', () => {
