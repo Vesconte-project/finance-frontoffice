@@ -16,6 +16,7 @@ import {
   lockedPeriods,
   lockedPreviewHeights,
   onlyYearDerived,
+  parseHistoryWindow,
   quarterAxis,
   quarterChange,
   quarterPoints,
@@ -29,6 +30,7 @@ import {
 import { annualGrowthRows, annualSeries, annualSeriesEveryCurrency, periodSeries, type StatementRowLike } from '../lib/statement-reading'
 import { capitalHistory } from '../lib/capital-statements'
 import { cashForOwners } from '../lib/cash-for-owners'
+import { collectHistoryPages } from '../lib/full-history'
 
 const period = (growth: number | null, inflation: number | null = null, extra: Partial<GrowthPeriod> = {}, index = 0): GrowthPeriod => ({
   key: `k${index}`, year: 2010 + index, growth, inflation, currency: 'USD', ...(growth === null ? { reason: 'missing' } : {}), ...extra,
@@ -244,6 +246,38 @@ test('locked periods count from the plan windows, and only when the history was 
   assert.equal(lockedPeriods('anonymous', 'annual', '2026-09-30', '2026-12-07'), 0)
   // Served from well before the window start: not cut for this reader, no lock.
   assert.equal(lockedPeriods('free', 'quarterly', '2011-03-31', '2026-12-07'), 0)
+})
+
+test('a served historyWindow decides the lock; without one the date rule applies', () => {
+  const today = '2026-12-07'
+  const served = (earlierPeriodsExist: boolean, tier = 'anonymous', years: number | null = 2, since: string | null = '2024-12-07') =>
+    parseHistoryWindow({ tier, years, since, earlierPeriodsExist })
+  // Present, earlier rows exist: the lock, its count from the served years.
+  assert.equal(lockedPeriods('anonymous', 'quarterly', '2024-12-31', today, served(true)), 12)
+  assert.equal(lockedPeriods('free', 'quarterly', '2021-12-31', today, served(true, 'free', 5, '2021-12-07')), 20)
+  // Present, no earlier rows: no lock, even with a first quarter right at the cut.
+  assert.equal(lockedPeriods('anonymous', 'quarterly', '2024-12-31', today, served(false)), 0)
+  // Present and unlimited: no lock.
+  assert.equal(lockedPeriods('anonymous', 'quarterly', '2001-12-31', today, served(false, 'subscription', null, null)), 0)
+  // The served date wins over today's: a cut the front end would not have guessed.
+  assert.equal(lockedPeriods('anonymous', 'quarterly', '2023-03-31', today, served(true, 'anonymous', 2, '2023-03-01')), 12)
+  assert.equal(lockedPeriods('anonymous', 'quarterly', '2023-03-31', today), 0, 'the date rule alone sees no cut there')
+  // Absent, null or malformed: the date rule.
+  assert.equal(parseHistoryWindow(undefined), null)
+  assert.equal(parseHistoryWindow(null), null)
+  assert.equal(parseHistoryWindow({ tier: 'free', years: 5 }), null)
+  assert.equal(lockedPeriods('anonymous', 'quarterly', '2024-12-31', today, parseHistoryWindow(null)), 12)
+})
+
+test('the first page\'s historyWindow survives the merge of history pages', async () => {
+  const window = { tier: 'free', years: 5, since: '2021-12-07', earlierPeriodsExist: true }
+  const pages = [
+    { available: true, rows: [{ id: 1 }], count: 1, truncated: true, historyWindow: window },
+    { available: true, rows: [{ id: 2 }], count: 1, truncated: false, historyWindow: window },
+  ]
+  const merged = await collectHistoryPages(async (page) => pages[page])
+  assert.deepEqual(merged.historyWindow, window)
+  assert.equal(merged.rows.length, 2)
 })
 
 test('the window clamps to the history and names the year once at each Q1', () => {

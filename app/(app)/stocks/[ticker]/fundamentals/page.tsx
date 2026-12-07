@@ -8,7 +8,7 @@ import { getTickerCorporateActions, getTickerFinancialStatements } from '@/lib/c
 import { capitalHistory } from '@/lib/capital-statements'
 import { cashForOwners } from '@/lib/cash-for-owners'
 import { yearGrowthPeriods } from '@/lib/revenue-growth'
-import { historyCut, historyTier, statementPeriod, type HistoryTier } from '@/lib/statement-period'
+import { historyCut, historyTier, parseHistoryWindow, statementPeriod, type HistoryTier } from '@/lib/statement-period'
 import { annualGrowthRows, annualSeries, annualSeriesEveryCurrency, dividendHistory, lineItemOrigin, measureOrigin, periodSeries, type StatementRowLike } from '@/lib/statement-reading'
 import { getStockResearchData } from '@/lib/stock-research'
 import { resolveDisplayCurrency } from '@/lib/display-currency-server'
@@ -81,10 +81,20 @@ export default async function FundamentalsPage({ params, searchParams }: { param
   const served = quarterlyRevenue.length > 0 || quarterlyFcf.length > 0 || quarterlyCapital.dividends.length > 0
   const readFailed = [quarterlyIncome, quarterlyCashflow].some((read: StatementRead) => !read?.available)
   const quarters = served ? 'yes' as const : readFailed ? 'unknown' as const : 'none' as const
-  // The plan cut the annual history when its first year ends within a year of the tier's window
-  // start; a quarterly history that was not cut says the company is simply young.
+  // Where the plan cut each read: served by the backend (`historyWindow`), else the date rule.
+  const windows = {
+    annual: parseHistoryWindow(income?.historyWindow),
+    revenue: parseHistoryWindow(quarterlyIncome?.historyWindow),
+    fcf: parseHistoryWindow(quarterlyCashflow?.historyWindow),
+    dividendsPaid: parseHistoryWindow(dividends?.historyWindow),
+  }
+  // The annual history is plan-cut when the backend says earlier years exist; without its word,
+  // when the first year ends within a year of the tier's window start and the quarterly history
+  // was cut too (a quarterly history that was not cut says the company is simply young).
   const firstQuarter = [quarterlyRevenue[0]?.periodEnd, quarterlyFcf[0]?.periodEnd].filter(Boolean).sort()[0]
-  const historyLimited = historyCut(tier, 'annual', revenue[0]?.periodEnd, today) && (!firstQuarter || historyCut(tier, 'quarterly', firstQuarter, today))
+  const historyLimited = windows.annual
+    ? historyCut(tier, 'annual', revenue[0]?.periodEnd, today, windows.annual)
+    : historyCut(tier, 'annual', revenue[0]?.periodEnd, today) && (!firstQuarter || historyCut(tier, 'quarterly', firstQuarter, today))
   const periods = fund ? undefined : periodViews({
     period,
     quarters,
@@ -95,6 +105,7 @@ export default async function FundamentalsPage({ params, searchParams }: { param
     growth: yearGrowthPeriods(annualSeriesEveryCurrency(rowsOf(income), 'revenue'), annualGrowthRows(rowsOf(income), 'revenueGrowth'), { limited: historyLimited }),
     tier,
     today,
+    windows,
     historyLimited,
   })
   return (

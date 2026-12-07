@@ -118,22 +118,22 @@ Sits under Revenue's main chart in both views. The prototype code is in `GrowthC
 | Free cash flow | year bars, quarters on hover | one series, year lines | no |
 | Dividends paid | split-year bars | window (Q4 marked worked out) | later, same block |
 
-## 7. Prototype only today
+## 7. What the page reads today
 
-- `?qv=7` and `?period=quarterly` switch the prototype on. Without them the page is unchanged.
-- Inflation comes from fixed fixture tables (`lib/prototype-cpi.ts`), and the card says so.
-- Quarterly growth on a year earlier is computed in the browser, and the card says it is not served yet.
-- The plan window is read from the front end's `HISTORY_YEARS`. Locked bars come from a fixed seed.
-- Fixture tickers QAQ, QAGX, QAG35, QAGI and QAGT exist only in the e2e stub.
+- `?period=quarters` opens Quarters; no parameter is Years. There is no prototype switch.
+- Inflation is not served: the Growth block draws the "no price series" case and shows no pace word.
+- Quarterly growth is not served: in Quarters the Growth block says "Years only".
+- The plan window is served: `financial-statements` and `corporate-actions` carry `historyWindow` `{tier, years, since, earlierPeriodsExist}` (finance-backend 84ddf72, README "Plan History Window"). The lock is drawn only when `earlierPeriodsExist` is true and the series' own first period ends near `since`; revenue reads the quarterly income window, free cash flow the quarterly cash-flow window, dividends the corporate-actions window. "Year before not on your plan" follows the annual income window. When `historyWindow` is absent or null (an older backend, a failed probe), the date rule on `HISTORY_YEARS` is the fallback. `HISTORY_YEARS` still names the next plan's years in the prompts. Locked bars come from a fixed seed.
+- Fixture tickers QAQ (quarters) and QAGX (growth reasons, in the feature store's served shape) exist only in the e2e stub.
 
 ## 8. Pipeline fields needed
 
 1. Quarterly income, balance and cash-flow statements (revenue, free cash flow, dividends paid, cash, debt), with `periodEnd`, `fiscalYear` and `fiscalQuarter`.
 2. Per quarter, a derived flag naming the method: `annual_minus_q1_q2_q3`, `ytd_q2_minus_q1` or `ytd_q3_minus_ytd_q2`.
-3. Per period, the reporting currency, and a currency-change marker with from/to and the first period.
-4. Per annual period, the fiscal-year length in months (`dataQualityFlags.fiscalTransition.months`).
-5. Revenue growth per year and per quarter (on the same quarter a year earlier), served with a reason code when not comparable: `first`, `currency`, `negative-base`, `transition`, `after-transition`, `missing`.
+3. Per period, the reporting currency, and a currency-change marker with from/to and the first period. **Served** (finance-feature-store 1d9e0e8): `dataQualityFlags.currencyChange`, and `earlierCurrency` on growth before the change.
+4. Per annual period, the fiscal-year length in months. **Served**: `dataQualityFlags.periodMonths` and `fiscalTransition`.
+5. Revenue growth per year and per quarter (on the same quarter a year earlier), served with a reason code when not comparable: `first`, `currency`, `negative-base`, `transition`, `after-transition`, `definition`, `missing`. **Served for years** (`dataQualityFlags.growthReason`); quarterly growth is still needed.
 6. Consumer-price inflation per currency area, averaged over each company's fiscal year (not the calendar year), with source and vintage. Null when there is no series.
 7. Growth after inflation and the price case (`above`, `below`, `in-line`, `high`, `none`), computed by the pipeline with the rules above, so every surface agrees.
 8. The pace word and its withheld reason (years and quarters), computed with the rule above.
-9. The plan history window per tier, served by the backend, with the first unlocked period.
+9. The plan history window per tier, served by the backend, with the first unlocked period. **Served** (finance-backend 84ddf72): `historyWindow` with `since` and `earlierPeriodsExist`; not yet installed, so the date rule remains the fallback.

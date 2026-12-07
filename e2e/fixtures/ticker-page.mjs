@@ -625,13 +625,18 @@ function quarterlyStatementRows(ticker, statementType) {
  * The plan's statement window, as finance-backend applies it to the
  * financial-statements route (`market_policy.json`, `tiers.<tier>.event_years`,
  * cut on `period_end` in SQL). The stub applies it only when a QA run asks for it
- * (`POST /__qa/statement-window?years=2`), so every other spec keeps full history.
+ * (`POST /__qa/statement-window?years=2`), so every other spec keeps full history, and says
+ * where it cut in `historyWindow` unless asked not to.
  */
-export function cutStatementWindow(payload, years, today = new Date().toISOString().slice(0, 10)) {
+export function cutStatementWindow(payload, years, today = new Date().toISOString().slice(0, 10), options = {}) {
   if (!years || !payload?.rows) return payload
   const since = `${Number(today.slice(0, 4)) - years}${today.slice(4, 10)}`
   const rows = payload.rows.filter((row) => row.periodEnd >= since)
-  return { ...payload, rows, count: rows.length }
+  // As finance-backend 84ddf72 says where it cut (README "Plan History Window"); `earlier: false`
+  // states that no earlier rows exist (a probe on another filter), `served: false` leaves it out.
+  const earlierPeriodsExist = options.earlier === false ? false : payload.rows.some((row) => row.periodEnd < since)
+  const historyWindow = options.served === false ? {} : { historyWindow: { tier: options.tier ?? 'anonymous', years, since, earlierPeriodsExist } }
+  return { ...payload, rows, count: rows.length, ...historyWindow }
 }
 
 /**

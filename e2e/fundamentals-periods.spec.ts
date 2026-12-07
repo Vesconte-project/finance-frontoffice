@@ -17,8 +17,8 @@ test.describe.configure({ mode: 'default', timeout: 120_000 })
 
 const stub = `http://127.0.0.1:${process.env.E2E_BACKEND_STUB_PORT || 3101}`
 
-async function statementWindow(ticker: string, years: number, signedInYears = 0) {
-  const response = await fetch(`${stub}/__qa/statement-window?ticker=${ticker}&years=${years}&signedInYears=${signedInYears}`, { method: 'POST' })
+async function statementWindow(ticker: string, years: number, signedInYears = 0, extra = '') {
+  const response = await fetch(`${stub}/__qa/statement-window?ticker=${ticker}&years=${years}&signedInYears=${signedInYears}${extra}`, { method: 'POST' })
   expect(response.ok).toBe(true)
 }
 
@@ -222,6 +222,27 @@ test.describe('past the plan window', () => {
       expect(errors).toEqual([])
     })
   }
+
+  test('the backend says no earlier quarters exist: no lock, whatever the dates', async ({ page }) => {
+    // Cut at two years, as signed out, but `historyWindow.earlierPeriodsExist` is false.
+    await statementWindow('QAQ', 2, 0, '&earlier=0')
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/stocks/QAQ/fundamentals?period=quarters')
+    const window = page.locator('#revenue [data-quarters-view="window"]')
+    await expect(window.locator('[class*="stripHead"]:not([data-one-line])')).toBeVisible()
+    await window.getByRole('slider', { name: 'Quarters shown' }).focus()
+    await page.keyboard.press('Home')
+    await expect(window.locator('[data-window-lock]')).toHaveCount(0)
+    await expect(window.locator('[class*="stripLocked"]')).toHaveCount(0)
+    await expect(window).not.toContainText('first quarter on your plan')
+    // Without the field (an older backend) the date rule still draws the lock.
+    await statementWindow('QAQ', 2, 0, '&served=0')
+    await page.reload()
+    await expect(window.locator('[class*="stripHead"]:not([data-one-line])')).toBeVisible()
+    await window.getByRole('slider', { name: 'Quarters shown' }).focus()
+    await page.keyboard.press('Home')
+    await expect(window.locator('[data-window-lock="signed-out"]')).toBeVisible()
+  })
 
   test('the lock\'s link opens sign-up', async ({ page }, info) => {
     await statementWindow('QAQ', 2)

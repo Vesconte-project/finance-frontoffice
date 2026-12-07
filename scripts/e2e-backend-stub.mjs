@@ -119,7 +119,10 @@ function handlePersonal(request, response, url, path) {
     // A signed-in request (any session) gets the free tier's years when given.
     const signedInYears = Number(url.searchParams.get('signedInYears') || 0)
     if (!ticker) return send(response, 422, { detail: 'ticker required' }), true
-    if (years > 0 || signedInYears > 0) statementWindowYears.set(ticker, { years, signedInYears })
+    // `served=0`: no historyWindow (an older backend); `earlier=0`: it says no earlier rows exist.
+    const served = url.searchParams.get('served') !== '0'
+    const earlier = url.searchParams.get('earlier') === '0' ? false : undefined
+    if (years > 0 || signedInYears > 0) statementWindowYears.set(ticker, { years, signedInYears, served, earlier })
     else statementWindowYears.delete(ticker)
     return send(response, 200, { ticker, years, signedInYears }), true
   }
@@ -350,7 +353,9 @@ const server = createServer((request, response) => {
     const fixture = tickerFinancialStatementsFixture(ticker, url.searchParams.get('statementType'), url.searchParams.get('periodType'))
     // Signed-out window only when a QA run turned it on, and only for a request without a session.
     const window = statementWindowYears.get(ticker.toUpperCase())
-    sendTickerRead(response, url, 'financial-statements', ticker, cutStatementWindow(fixture, (request.headers.authorization ? window?.signedInYears : window?.years) ?? 0))
+    const signedIn = Boolean(request.headers.authorization)
+    sendTickerRead(response, url, 'financial-statements', ticker, cutStatementWindow(fixture, (signedIn ? window?.signedInYears : window?.years) ?? 0, undefined,
+      { served: window?.served, earlier: window?.earlier, tier: signedIn ? 'free' : 'anonymous' }))
     return
   }
 

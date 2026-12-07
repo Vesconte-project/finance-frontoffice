@@ -23,9 +23,10 @@ export function statementPeriod(raw: string | string[] | undefined): StatementPe
  *
  * Mirror of finance-backend `app/market_policy.json` `tiers.<tier>.event_years`
  * (anonymous 2, free 5, subscription all), which the backend applies to
- * `/financial-statements` as a `period_end >= today - years` cut. The response does not
- * say where the window starts yet; until it does, the locked stretch is derived from
- * this definition (quarterly-view-spec.md, section 8, item 9).
+ * `/financial-statements` and `/corporate-actions` as a `period_end >= today - years` cut.
+ * Since finance-backend 84ddf72 each response says where its cut is (`historyWindow`,
+ * README "Plan History Window"); this definition is the fallback when it is absent, and
+ * still names the next plan's years in the prompts.
  */
 export const HISTORY_YEARS = { anonymous: 2, free: 5, subscription: null } as const satisfies Record<string, number | null>
 export type HistoryTier = keyof typeof HISTORY_YEARS
@@ -57,32 +58,65 @@ export function windowStart(tier: HistoryTier, today: string): string | null {
 }
 
 /**
+ * The backend's statement of its plan cut on one read (`historyWindow`): the tier it served,
+ * its years and first date served (null when unlimited), and whether the store holds any row
+ * dated before that date for the same filters. Null for internal callers or a failed probe.
+ */
+export type HistoryWindow = { tier: HistoryTier | null; years: number | null; since: string | null; earlierPeriodsExist: boolean }
+
+/** A served `historyWindow`, checked; null when absent, null or malformed (the date rule then applies). */
+export function parseHistoryWindow(raw: unknown): HistoryWindow | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const value = raw as Record<string, unknown>
+  if (typeof value.earlierPeriodsExist !== 'boolean') return null
+  const tier = typeof value.tier === 'string' && value.tier in HISTORY_YEARS ? value.tier as HistoryTier : null
+  const years = typeof value.years === 'number' && Number.isFinite(value.years) && value.years > 0 ? value.years : null
+  const since = typeof value.since === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value.since) ? value.since.slice(0, 10) : null
+  return { tier, years, since, earlierPeriodsExist: value.earlierPeriodsExist }
+}
+
+/**
  * A period's span plus slack: a first period ending this close to the window start was cut by
  * it (a quarter for quarters, a year for years).
  */
 const CUT_SLACK_DAYS: Record<StatementPeriod, number> = { quarterly: 100, annual: 380 }
 
 /**
- * Made-up periods to draw before the first real one when the plan cut the history, else 0.
+ * Made-up periods to draw before the first real one when the plan cut this series, else 0.
  *
- * The history was cut when the first period served ends within a quarter of the window's
- * start; a company whose history starts later than that has nothing withheld, and a history
- * reaching well before the start was not cut for this reader: neither gets a lock.
+ * With a served `historyWindow`, the backend says where its cut is and whether earlier rows
+ * exist: no earlier rows, no lock. Without one (older backend, internal read, failed probe) the
+ * cut is taken from `HISTORY_YEARS` at today's date. Either way the series' own first period
+ * must end within a period's span of the cut: a series that starts later (a company that began
+ * paying dividends recently) had nothing withheld.
+ *
  * The count comes from the plan windows only (founder exception, 2026-12-07): signed out, the
  * periods a free account adds; a free account, one more free window. Never the real history.
  */
-export function lockedPeriods(tier: HistoryTier, period: StatementPeriod, firstPeriodEnd: string | undefined, today: string): number {
-  const start = windowStart(tier, today)
-  if (start === null || !firstPeriodEnd) return 0
+export function lockedPeriods(tier: HistoryTier, period: StatementPeriod, firstPeriodEnd: string | undefined, today: string, served?: HistoryWindow | null): number {
+  let start: string | null
+  let years: number | null
+  let reader = tier
+  if (served) {
+    if (!served.earlierPeriodsExist || served.years === null || !served.since) return 0
+    start = served.since
+    years = served.years
+    reader = served.tier ?? tier
+  } else {
+    start = windowStart(tier, today)
+    years = HISTORY_YEARS[tier]
+  }
+  if (start === null || years === null || !firstPeriodEnd || reader === 'subscription') return 0
   const gap = (Date.parse(`${firstPeriodEnd.slice(0, 10)}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86_400_000
   if (!Number.isFinite(gap) || gap < -CUT_SLACK_DAYS.quarterly || gap > CUT_SLACK_DAYS[period]) return 0
-  const free = windowPeriods('free', period) ?? 0
-  return tier === 'anonymous' ? free - (windowPeriods('anonymous', period) ?? 0) : free
+  const per = periodsPerYear(period)
+  const free = HISTORY_YEARS.free
+  return reader === 'anonymous' && free > years ? (free - years) * per : years * per
 }
 
 /** True when the plan cut this series' history for the reader (same rule as the lock). */
-export function historyCut(tier: HistoryTier, period: StatementPeriod, firstPeriodEnd: string | undefined, today: string): boolean {
-  return lockedPeriods(tier, period, firstPeriodEnd, today) > 0
+export function historyCut(tier: HistoryTier, period: StatementPeriod, firstPeriodEnd: string | undefined, today: string, served?: HistoryWindow | null): boolean {
+  return lockedPeriods(tier, period, firstPeriodEnd, today, served) > 0
 }
 
 const yy = (year: number) => `'${String(year).slice(-2)}`

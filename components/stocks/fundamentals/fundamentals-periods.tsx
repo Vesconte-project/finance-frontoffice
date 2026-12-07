@@ -15,7 +15,7 @@ import type { ReactNode } from 'react'
 import CashDebtChart from '@/components/stocks/fundamentals/CashDebtChart'
 import type { CashDebtPoint } from '@/lib/capital-statements'
 import type { CurrencyBreak, GrowthPeriod } from '@/lib/revenue-growth'
-import { lockedPeriods, onlyYearDerived, quarterPoints, yearRows, type HistoryTier, type QuarterPoint, type StatementPeriod } from '@/lib/statement-period'
+import { lockedPeriods, onlyYearDerived, quarterPoints, yearRows, type HistoryTier, type HistoryWindow, type QuarterPoint, type StatementPeriod } from '@/lib/statement-period'
 import type { ReportedPoint } from '@/lib/statement-reading'
 import { FcfTotals } from './FcfTotals'
 import { GrowthBlock, GrowthYearsOnly } from './GrowthChart'
@@ -43,6 +43,11 @@ export type PeriodInput = {
   /** The reader's history tier and today's date: each series' plan edge is worked out from its own first quarter. */
   tier: HistoryTier
   today: string
+  /**
+   * The backend's own cut per series, when served: revenue from the quarterly income read,
+   * free cash flow from the quarterly cash-flow read, dividends from the corporate-actions read.
+   */
+  windows?: { revenue?: HistoryWindow | null; fcf?: HistoryWindow | null; dividendsPaid?: HistoryWindow | null }
   /** The plan cut the annual history: the first year's growth is "not on your plan", not "first on record". */
   historyLimited: boolean
 }
@@ -79,9 +84,10 @@ export function periodViews(input: PeriodInput): PeriodViews {
   const own = (points: readonly ReportedPoint[]) => points.at(-1)?.currency ?? currency
   // Each series' plan edge comes from its own first quarter: a company that began paying
   // dividends recently has nothing withheld there, so that window gets no lock.
-  const window = (points: QuarterPoint[], series: readonly ReportedPoint[], label: string, yearLines = false) => {
-    const fake = tier === 'subscription' ? 0 : lockedPeriods(tier, 'quarterly', points[0]?.periodEnd, today)
-    const lock = fake > 0 ? { kind: tier === 'free' ? 'free' as const : 'signed-out' as const, fake } : undefined
+  const window = (points: QuarterPoint[], series: readonly ReportedPoint[], label: string, served: HistoryWindow | null | undefined, yearLines = false) => {
+    const fake = lockedPeriods(tier, 'quarterly', points[0]?.periodEnd, today, served)
+    const reader = served?.tier ?? tier
+    const lock = fake > 0 && reader !== 'subscription' ? { kind: reader === 'free' ? 'free' as const : 'signed-out' as const, fake } : undefined
     return <QuarterWindow points={points} currency={own(series)} ariaLabel={label} lock={lock} ticker={ticker} yearLines={yearLines} />
   }
 
@@ -102,12 +108,12 @@ export function periodViews(input: PeriodInput): PeriodViews {
   const cashRows = quarters.cashDebt.slice(-8)
   return {
     top,
-    revenue: revenueQ.length ? { chart: window(revenueQ, quarters.revenue, 'Reported revenue by fiscal quarter'), below: <GrowthYearsOnly /> } : years.revenue,
+    revenue: revenueQ.length ? { chart: window(revenueQ, quarters.revenue, 'Reported revenue by fiscal quarter', input.windows?.revenue), below: <GrowthYearsOnly /> } : years.revenue,
     margin: { actions: YEARS_ONLY },
     cash: cashRows.length
       ? { chart: <CashDebtChart points={cashRows} />, note: cashRows.length === 1 ? 'The row is the latest quarter end.' : `Rows are the latest ${cashRows.length} quarter ends.` }
       : { actions: YEARS_ONLY },
-    fcf: fcfQ.length ? { chart: window(fcfQ, quarters.fcf, 'Free cash flow by fiscal quarter', true), note: FCF_NOTE } : { ...years.fcf, actions: YEARS_ONLY },
-    dividendsPaid: dividendsQ.length ? { chart: window(dividendsQ, quarters.dividendsPaid, 'Total dividends paid by fiscal quarter') } : { ...years.dividendsPaid, actions: YEARS_ONLY },
+    fcf: fcfQ.length ? { chart: window(fcfQ, quarters.fcf, 'Free cash flow by fiscal quarter', input.windows?.fcf, true), note: FCF_NOTE } : { ...years.fcf, actions: YEARS_ONLY },
+    dividendsPaid: dividendsQ.length ? { chart: window(dividendsQ, quarters.dividendsPaid, 'Total dividends paid by fiscal quarter', input.windows?.dividendsPaid) } : { ...years.dividendsPaid, actions: YEARS_ONLY },
   }
 }
