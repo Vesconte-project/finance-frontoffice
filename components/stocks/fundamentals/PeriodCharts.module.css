@@ -423,3 +423,58 @@
 .growthKey [data-key='bars']::before { width: 0.5rem; height: 0.625rem; border-radius: 1px; background: color-mix(in srgb, var(--chapter-measure, var(--text)) 45%, transparent); }
 .growthKey [data-key='trend']::before { border-top: 2.25px solid var(--chapter-measure, var(--text)); }
 .growthKey [data-key='inflation']::before { border-top: 1.5px dashed var(--text); opacity: 0.75; }
+
+/* ---------------------------------------------------------------- round 7: Growth, finished */
+.growthBar { fill: color-mix(in srgb, var(--chapter-measure, var(--text)) 50%, var(--surface)); }
+.growthBar[data-latest='true'] { fill: color-mix(in srgb, var(--chapter-measure, var(--text)) 72%, var(--surface)); }
+.growthBar[data-negative='true'] { fill: color-mix(in srgb, var(--down) 58%, var(--surface)); }
+.growthBar[data-active='true'] { stroke: var(--text); stroke-width: 1.25; }
+.trendHalo { fill: none; stroke: var(--surface); stroke-width: 5.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; pointer-events: none; }
+.trendLine { stroke: color-mix(in srgb, var(--chapter-measure, var(--text)) 70%, var(--text)); stroke-width: 2; }
+.trendDot { fill: color-mix(in srgb, var(--chapter-measure, var(--text)) 70%, var(--text)); stroke: var(--surface); stroke-width: 1.5; }
+.inflationLine { stroke: var(--text-muted); stroke-width: 1.25; stroke-dasharray: 3 3; opacity: 0.9; }
+.gridLine { stroke: var(--line); stroke-width: 1; stroke-dasharray: 1 3; vector-effect: non-scaling-stroke; }
+.activeSlot { fill: color-mix(in srgb, var(--text) 5%, transparent); }
+.noBar { fill: var(--surface); stroke: var(--text-muted); stroke-width: 1.25; vector-effect: non-scaling-stroke; }
+.clipMark { fill: none; stroke: var(--surface); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.trendEnd {
+  position: absolute;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--chapter-measure, var(--text)) 70%, var(--text));
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow: 0 0 2px var(--surface), 0 0 2px var(--surface), 0 0 3px var(--surface);
+}
+.readout {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: 0.875rem;
+  margin: 0;
+  min-height: 1.25rem;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  white-space: nowrap;
+}
+.readoutPeriod { font-weight: 600; }
+.readout[data-active] .readoutPeriod { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+.readoutItem { display: inline-flex; align-items: baseline; gap: 0.3125rem; }
+.readoutItem::before { content: ''; display: inline-block; flex: none; align-self: center; width: 0.875rem; }
+.readoutItem[data-key='bars']::before { width: 0.5rem; height: 0.625rem; border-radius: 1px; background: color-mix(in srgb, var(--chapter-measure, var(--text)) 60%, var(--surface)); }
+.readoutItem[data-key='trend']::before { border-top: 2px solid color-mix(in srgb, var(--chapter-measure, var(--text)) 70%, var(--text)); }
+.readoutItem[data-key='inflation']::before { border-top: 1.25px dashed var(--text-muted); }
+.readoutName { color: var(--text-muted); font-family: var(--font-sans, inherit); }
+.readoutItem b { font-weight: 600; }
+.readoutItem b[data-negative='true'] { color: var(--down); }
+.readoutItem em { font-style: normal; color: var(--text-muted); font-family: var(--font-sans, inherit); }
+.growthWord, .growthWord[data-word='Slowing'], .growthWord[data-word='Speeding up'] { color: var(--text); font-weight: 600; }
+@container (max-width: 26rem) { .readout { gap: 0.5rem; font-size: 0.6875rem; } }
+.growthChart { container-type: inline-size; }
+/* Labels on the growth chart read over the lines: a halo in the card's colour. */
+.growthChart [data-chart-label] { text-shadow: 0 0 2px var(--surface), 0 0 2px var(--surface), 0 0 3px var(--surface); }

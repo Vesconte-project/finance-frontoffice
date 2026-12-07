@@ -7,7 +7,7 @@ import { cashForOwners } from '@/lib/cash-for-owners'
 import { annualSeries, annualSeriesAnyCurrency, dividendHistory, lineItemOrigin, measureOrigin } from '@/lib/statement-reading'
 import { getStockResearchData } from '@/lib/stock-research'
 import { resolveDisplayCurrency } from '@/lib/display-currency-server'
-import { periodOverrides, round3Overrides, round4Overrides, round5Overrides, round6Overrides, type SeriesSet } from '@/components/stocks/fundamentals/period-views'
+import { periodOverrides, round3Overrides, round4Overrides, round5Overrides, round7Overrides, type SeriesSet } from '@/components/stocks/fundamentals/period-views'
 import { hasQuarters, rowsOfPeriod, statementPeriod } from '@/lib/statement-period'
 import type { StatementRowLike } from '@/lib/statement-reading'
 
@@ -18,7 +18,7 @@ export default async function FundamentalsPage({ params, searchParams }: { param
   const query = await searchParams
   const displayCurrency = await resolveDisplayCurrency(query.currency).catch(() => null)
   // Quarterly design exploration (2026-12-07), PROTOTYPE: `?qv=1`; without it the page is unchanged.
-  const variant = query.qv === '1' || query.qv === '3' || query.qv === '4' || query.qv === '5' || query.qv === '6'
+  const variant = query.qv === '1' || query.qv === '3' || query.qv === '4' || query.qv === '5' || query.qv === '6' || query.qv === '7'
   // Reported values only (Spec "Página de ticker — leitura em camadas V1",
   // founder decision 2026-10-04): annual revenue from the statements, and the
   // dividends the corporate-actions read model reports. Everything derived is
@@ -52,7 +52,11 @@ export default async function FundamentalsPage({ params, searchParams }: { param
   }
   const annualSet = () => seriesOf(rowsOf(income), rowsOf(balance), rowsOf(cashflow))
   const quarterlySet = () => seriesOf(...(quarterlyReads!.map((read) => rowsOfPeriod(rowsOf(read), 'quarterly')) as [StatementRowLike[], StatementRowLike[], StatementRowLike[]]))
-  const quarterly = query.qv === '6' && quarterlyReads ? round6Overrides({
+  const transitions = rowsOf(income).flatMap((row) => {
+    const flag = (row.dataQualityFlags as { fiscalTransition?: { months?: number } } | null | undefined)?.fiscalTransition
+    return row.lineItemId === 'revenue' && row.periodType === 'annual' && flag?.months ? [{ year: row.fiscalYear ?? Number(row.periodEnd.slice(0, 4)), months: flag.months }] : []
+  })
+  const quarterly = (query.qv === '6' || query.qv === '7') && quarterlyReads ? round7Overrides({
     period: statementPeriod(query.period),
     hasQuarters: quarterlyReads.some((read) => hasQuarters(rowsOf(read))),
     ticker,
@@ -61,7 +65,7 @@ export default async function FundamentalsPage({ params, searchParams }: { param
     quarterly: quarterlySet(),
     hatch: 'light',
     rates: 'table',
-    inflationLook: query.gi === 'toggle' ? 'toggle' : 'line',
+    transitions,
     lock: query.qlock === '1' ? 'signed-out' : query.qlock === 'free' ? 'free' : undefined,
   }) : query.qv === '5' && quarterlyReads ? round5Overrides({
     period: statementPeriod(query.period),

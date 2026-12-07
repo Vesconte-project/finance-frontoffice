@@ -19,7 +19,7 @@ import { FcfBridge, FcfGrouped, FcfPlain } from './FcfYears'
 import { GrowthBars, GrowthTrend, InflationChart, LensChart, LensControl, PaceChart, type Lens } from './Lenses'
 import { PROTOTYPE_CPI, prototypeInflation } from '@/lib/prototype-cpi'
 import { GrowthChart } from './GrowthChart'
-import { growthWord, withTrend, type CurrencyBreak } from './growth-trend'
+import { growthWord, withQuarterTrend, withYearTrend, type CurrencyBreak, type GrowthPeriod, type NoGrowth } from './growth-trend'
 import fundamentalsStyles from './Fundamentals.module.css'
 import { GrowthBlock, GrowthCard, GrowthRatesBlock, InflationCard, PaceCard } from './GrowthBlocks'
 import { FcfTotals } from './FcfTotals'
@@ -359,47 +359,79 @@ export function round5Overrides(input: Round5Input): PeriodOverrides {
   }
 }
 
-/* ------------------------------------------------------------------ round 6 */
+/* ------------------------------------------------------------------ rounds 6-7 */
 
-export type Round6Input = Round5Input & {
-  /** `gi`: inflation as a dashed line on the growth chart, or a toggle of the bars to after inflation. */
-  inflationLook: 'line' | 'toggle'
+export type Round7Input = Round5Input & {
+  /** Fiscal years shorter than twelve months (`fiscalTransition` flag, proposed), with their length. */
+  transitions?: Array<{ year: number; months: number }>
 }
 
-/** The Growth block, round 6: one chart (bars, 5-year trend, inflation), one figure and one word. */
-function GrowthBlock6({ revenue, growth, look }: { revenue: ReportedPoint[]; growth: ReportedPoint[]; look: 'line' | 'toggle' }) {
-  if (revenue.length < 2) return null
-  const base = revenue.map((point) => ({
-    year: point.year,
-    growth: growth.find((g) => g.year === point.year)?.value ?? null,
-    inflation: prototypeInflation(point.currency, point.year),
-    currency: point.currency,
-  }))
-  // A change of reporting currency is a break: no growth across it (the pipeline publishes none).
-  const breaks: CurrencyBreak[] = base.flatMap((row, i) => (i > 0 && row.currency && base[i - 1].currency && row.currency !== base[i - 1].currency ? [{ year: row.year, from: base[i - 1].currency!, to: row.currency }] : []))
-  const rows = withTrend(base.map((row) => (breaks.some((b) => b.year === row.year) ? { ...row, growth: null } : row)))
-  const latest = [...rows].reverse().find((r) => r.growth !== null)
-  const word = growthWord(rows)
+/** Years: one period per reported fiscal year, in any currency, with the reason a bar is missing. */
+function yearPeriods(revenue: ReportedPoint[], growth: ReportedPoint[], transitions: Array<{ year: number; months: number }>) {
+  const breaks: CurrencyBreak[] = []
+  const rows = revenue.map((point, i) => {
+    const before = revenue[i - 1]
+    const transition = transitions.find((t) => t.year === point.year)
+    let reason: NoGrowth | undefined
+    if (!before || before.year !== point.year - 1) reason = i === 0 ? 'first' : 'missing'
+    else if (before.currency !== point.currency) {
+      reason = 'currency'
+      if (before.currency && point.currency) breaks.push({ key: point.periodEnd, year: point.year, from: before.currency, to: point.currency })
+    } else if (transition) reason = 'transition'
+    else if (transitions.some((t) => t.year === before.year)) reason = 'after-transition'
+    else if (before.value <= 0) reason = 'negative-base'
+    const served = growth.find((g) => g.year === point.year)?.value ?? null
+    const value = reason ? null : served
+    return {
+      key: point.periodEnd, year: point.year, growth: value, reason: value === null ? reason ?? 'missing' : undefined,
+      months: transition?.months, inflation: prototypeInflation(point.currency, point.year), currency: point.currency,
+    }
+  })
+  return { rows: withYearTrend(rows), breaks }
+}
+
+/** Quarters: growth on the same quarter a year earlier (fixture), the rolling four-quarter trend. */
+function quarterPeriods(revenue: QuarterPoint[]) {
+  const rows = revenue.map((p, i) => {
+    const before = revenue[i - 4]
+    const growth = p.growth ?? null
+    return {
+      key: p.periodEnd, year: p.year, quarter: p.quarter, growth,
+      reason: growth === null ? (before ? (before.value <= 0 ? 'negative-base' : 'missing') : 'first') as NoGrowth : undefined,
+      inflation: null, currency: 'USD',
+    }
+  })
+  return withQuarterTrend(rows, revenue.map((p) => p.value))
+}
+
+function GrowthBlock7({ rows, breaks, quarters }: { rows: GrowthPeriod[]; breaks: CurrencyBreak[]; quarters: boolean }) {
+  if (rows.length < 2) return null
+  const latest = rows.at(-1)!
+  const word = growthWord(rows, quarters ? 12 : 3)
+  const when = quarters ? `${latest.quarter} FY${latest.year} on a year earlier` : `in fiscal ${latest.year}`
   return (
     <section className={`${fundamentalsStyles.chartPanel} ${styles.block}`} data-block="growth" aria-label="Growth">
       <div className={styles.blockHead}>
         <h3 className={styles.blockTitle}>Growth</h3>
-        {latest ? (
-          <p className={styles.blockFigure}>
-            <strong className={latest.growth! < 0 ? styles.down : undefined}>{`${latest.growth! > 0 ? '+' : ''}${formatFraction(latest.growth!)}`}</strong>
-            <span>{`in fiscal ${latest.year}`}{word ? <> · <b className={styles.growthWord} data-word={word}>{word}</b></> : null}</span>
-          </p>
-        ) : null}
+        <p className={styles.blockFigure}>
+          {latest.growth === null ? <strong>–</strong> : <strong className={latest.growth < 0 ? styles.down : undefined}>{`${latest.growth > 0 ? '+' : ''}${formatFraction(latest.growth)}`}</strong>}
+          <span>{when}{word ? <> · <b className={styles.growthWord} data-word={word}>{word}</b></> : null}</span>
+        </p>
       </div>
-      <GrowthChart rows={rows} breaks={breaks} inflationLook={look} />
-      <span className={styles.protoMark}>Prototype: trend worked out here; inflation from a fixture</span>
+      <GrowthChart rows={rows} breaks={breaks} quarters={quarters} />
+      <span className={styles.protoMark}>{quarters ? 'Prototype: quarterly growth not served yet' : 'Prototype: trend worked out here, CPI fixture'}</span>
     </section>
   )
 }
 
-/** Round 6 (`?qv=6`): round 5 with the Growth block redrawn; the phone lock uses the PromptPanel's small form. */
-export function round6Overrides(input: Round6Input): PeriodOverrides {
+/** Rounds 6-7 (`?qv=6`, `?qv=7`): round 5 with the Growth block as one chart, in Years and in Quarters. */
+export function round7Overrides(input: Round7Input): PeriodOverrides {
   const base = round5Overrides(input)
-  const growth = <GrowthBlock6 key="growth" revenue={input.annual.revenueAll ?? input.annual.revenue} growth={input.annual.revenueGrowth} look={input.inflationLook} />
+  const q = (input.hasQuarters ? input.period : 'annual') === 'quarterly'
+  const years = yearPeriods(input.annual.revenueAll ?? input.annual.revenue, input.annual.revenueGrowth, input.transitions ?? [])
+  const quarterRevenue = quarterPoints(input.quarterly.revenue, input.quarterly.revenueGrowth)
+  const growth = q
+    ? <GrowthBlock7 key="growth" rows={quarterPeriods(quarterRevenue)} breaks={[]} quarters />
+    : <GrowthBlock7 key="growth" rows={years.rows} breaks={years.breaks} quarters={false} />
   return { ...base, revenue: base.revenue ? { ...base.revenue, below: growth } : input.annual.revenue.length ? { below: growth } : undefined }
 }

@@ -475,3 +475,15 @@ The words below reached the builder through the coordinator, translated into Eng
 - **Screen:** round 5, Revenue's Growth block: the yearly growth bars and a table of 1/3/5/10-year and since-2011 rates, as reported and after inflation.
 - **Gist:** fixed horizons only (never "since <first year>"); the design must hold for 35 years of history and for 3, and stay right across a change of reporting currency; it stays visual, no table.
 - **Changed:** round 6 draws a rolling trend and inflation on the growth chart itself and marks currency breaks.
+
+**FV-?? · 2026-12-07 · adjusted · Growth as one chart: bars, a 5-year trend and an inflation line (round 6, `gi=line`)**
+- **Words (translated):** "It could be good, but it has to be done well."
+- **Screen:** round 6, Revenue's Growth block: yearly growth bars, a solid 5-year trend line, a dashed inflation line, a currency-change mark, a window over a strip for long histories.
+- **Gist:** the direction is accepted; the execution must be finished quality (labels that cannot be confused, hierarchy, a y reference, one read-out, edge cases).
+- **Changed:** round 7 polishes the chart and adds the edge cases and Quarters mode.
+
+**FV-?? · 2026-12-07 · accepted (provisional) · PromptPanel's small form by container width (round 6)**
+- **Words (translated):** "Looks good." He will judge it live later.
+- **Screen:** round 6, the quarterly locked window at 390 px: the panel's own constellation and lock reduced, "Free account: 5 years", the Create account button, over the blurred bars.
+- **Gist:** one PromptPanel format at every size, decided inside the component; provisional until seen live.
+- **Changed:** round 7 also replaces the desktop chip on a small locked stretch with the small panel.

@@ -35,6 +35,7 @@ const FIXTURE_TICKERS = {
   QAQ: { name: 'Qa Fifteen Years of Quarters Inc.', price: 212.4, change: 1.1, changePercent: 0.52, marketCapText: '$1.2T' },
   // Quarterly exploration round 6: growth over a long history with a change of reporting currency, and a short one.
   QAG35: { name: 'Qa Thirty Five Years of Growth SE', price: 88.1, change: 0.3, changePercent: 0.34, marketCapText: '$41B' },
+  QAGX: { name: 'Qa Growth Edge Cases plc', price: 12.6, change: 0.1, changePercent: 0.8, marketCapText: '$3.4B' },
   QAG3: { name: 'Qa Three Years Inc.', price: 23.4, change: -0.2, changePercent: -0.85, marketCapText: '$2.1B' },
   QAS: { name: 'Qa Short Inc.', price: 341.07, change: 2.41, changePercent: 0.71, marketCapText: '$4.98T' },
   QAM: { name: 'Quality Assurance Micro Devices, Inc.', price: 630.63, change: -4.12, changePercent: -0.65, marketCapText: '$1.03T' },
@@ -732,8 +733,8 @@ function qaqRows(statementType, periodType) {
 }
 
 export function tickerFinancialStatementsFixture(ticker, statementType, periodType = null) {
-  if (ticker === 'QAG35' || ticker === 'QAG3') {
-    const rows = periodType === 'quarterly' ? [] : growthHistoryRows(ticker, statementType ?? 'income_statement')
+  if (ticker === 'QAG35' || ticker === 'QAG3' || ticker === 'QAGX') {
+    const rows = periodType === 'quarterly' ? [] : ticker === 'QAGX' ? growthEdgeRows(statementType ?? 'income_statement') : growthHistoryRows(ticker, statementType ?? 'income_statement')
     return { available: true, reason: rows.length ? null : 'no_financial_statement_rows', symbol: ticker, latestOnly: true, limit: 500, truncated: false, count: rows.length, rows }
   }
   if (ticker === 'QAQ') {
@@ -955,6 +956,32 @@ function growthHistoryRows(ticker, statementType) {
       dataQualityFlags: year === 2019 && eur ? { reportingCurrencyChange: { from: 'USD', to: 'EUR', firstPeriodEnd: periodEnd } } : {} })
     const changed = ticker === 'QAG35' && year === 2019
     if (year > first && !changed) rows.push({ ...base, lineItemId: 'revenue_growth_yoy', displayLabel: 'Revenue growth', value: growth[year], currency: null, source: 'derived_reported_statements', dataQualityFlags: {} })
+  }
+  return rows.sort((left, right) => right.periodEnd.localeCompare(left.periodEnd))
+}
+
+/**
+ * Round 7 edge cases (QAGX, FY2004-FY2025, invented): revenue below zero in FY2008 (a
+ * restatement-style reversal), so FY2009 has no meaningful growth; +180% in FY2011 (an
+ * acquisition); a 9-month transition year FY2015 (the `fiscalTransition` flag, proposed),
+ * so FY2015 and FY2016 have no growth; reporting currency USD to EUR from FY2020.
+ */
+function growthEdgeRows(statementType) {
+  if (statementType !== 'income_statement') return []
+  const revenue = { 2004: 1.0, 2005: 1.08, 2006: 1.15, 2007: 1.21, 2008: -0.04, 2009: 0.9, 2010: 0.97, 2011: 2.72, 2012: 2.9, 2013: 3.05,
+    2014: 3.2, 2015: 2.5, 2016: 3.42, 2017: 3.6, 2018: 3.76, 2019: 3.9, 2020: 3.6, 2021: 3.85, 2022: 4.2, 2023: 4.4, 2024: 4.55, 2025: 4.7 }
+  const rows = []
+  for (let year = 2004; year <= 2025; year += 1) {
+    const eur = year >= 2020
+    const periodEnd = year === 2015 ? '2015-09-30' : year < 2015 ? `${year}-12-31` : `${year}-09-30`
+    const base = { symbol: 'QAGX', statementType: 'income_statement', periodType: 'annual', fiscalYear: year, fiscalQuarter: null, periodEnd,
+      knownAt: `${year + 1}-02-15T00:00:00Z`, sourceUpdatedAt: null, ingestedAt: null, methodologyVersion: 'fixture' }
+    const flags = year === 2015 ? { fiscalTransition: { months: 9, previousYearEnd: '12-31', newYearEnd: '09-30' } } : year === 2020 ? { reportingCurrencyChange: { from: 'USD', to: 'EUR', firstPeriodEnd: periodEnd } } : {}
+    rows.push({ ...base, lineItemId: 'revenue', displayLabel: LINE_LABELS.revenue ?? 'Revenue', value: revenue[year] * 1e9, currency: eur ? 'EUR' : 'USD', source: 'fixture', dataQualityFlags: flags })
+    const before = revenue[year - 1]
+    // As the pipeline does today: growth needs a positive prior year, the same currency and a prior year end 350-380 days earlier.
+    const comparable = before !== undefined && before > 0 && year !== 2015 && year !== 2020
+    if (comparable) rows.push({ ...base, lineItemId: 'revenue_growth_yoy', displayLabel: 'Revenue growth', value: revenue[year] / before - 1, currency: null, source: 'derived_reported_statements', dataQualityFlags: {} })
   }
   return rows.sort((left, right) => right.periodEnd.localeCompare(left.periodEnd))
 }

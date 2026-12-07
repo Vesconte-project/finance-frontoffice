@@ -22,7 +22,6 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { buttonClass } from '@/components/ui/Button'
 import StatePrompt from '@/components/ui/StatePrompt'
-import { stateCopy } from '@/lib/state-copy'
 import styles from './PeriodCharts.module.css'
 
 export type QuarterPoint = { periodEnd: string; year: number; quarter: string; value: number; derived?: string; growth?: number | null }
@@ -484,7 +483,6 @@ function WindowLock({ lock, ticker, lockedCount, span, wide, small = false }: { 
       </>
     )
   }
-  const copy = stateCopy(lock.kind === 'free' ? 'statements.quarters.locked.free' : 'statements.quarters.locked.signed-out')
   // Round 4: on a phone the prompt sits under the chart (WindowView), so the blurred bars stay in view.
   const showPanel = share >= 0.45 && wide
   return (
@@ -498,7 +496,10 @@ function WindowLock({ lock, ticker, lockedCount, span, wide, small = false }: { 
           <LockPrompt lock={lock} ticker={ticker} />
         </div>
       ) : share >= 0.45 ? null : (
-        <span className={styles.lockChip} style={{ left: `${share * 100}%` }} data-window-lock={lock.kind}>{copy.statusLabel}</span>
+        // Round 7: a small locked stretch gets the same PromptPanel (its small form), not a chip.
+        <div className={styles.lockPanel} data-small="" style={{ '--share': `${share * 100}%` } as CSSProperties} data-window-lock={lock.kind}>
+          <LockPrompt lock={lock} ticker={ticker} />
+        </div>
       )}
     </>
   )
