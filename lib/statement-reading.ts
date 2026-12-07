@@ -38,6 +38,29 @@ export type ReportedPoint = {
   quarter?: string
   /** Quarterly points only: how a worked-out quarter was derived (`dataQualityFlags.derived`). */
   derived?: string
+  /** Annual points: the fiscal year's length in months (`dataQualityFlags.periodMonths`), when served. */
+  periodMonths?: number
+  /** Annual points: the first year in a new reporting currency (`dataQualityFlags.currencyChange`). */
+  currencyChange?: CurrencyChangeFlag
+}
+
+/** `dataQualityFlags.currencyChange` (finance-feature-store docs/statement-sources.md, "Reporting-currency eras"). */
+export type CurrencyChangeFlag = { from: string; to: string; firstPeriodEnd: string | null; firstFiscalYear: number | null }
+
+type Flags = Record<string, unknown>
+const flagsOf = (row: StatementRowLike): Flags => (row.dataQualityFlags && typeof row.dataQualityFlags === 'object' && !Array.isArray(row.dataQualityFlags) ? row.dataQualityFlags as Flags : {})
+
+/** Period length and currency change as the feature store flags them on annual rows; absent keys stay absent. */
+function eraOf(row: StatementRowLike): Pick<ReportedPoint, 'periodMonths' | 'currencyChange'> {
+  const flags = flagsOf(row)
+  const months = flags.periodMonths
+  const change = flags.currencyChange as Partial<CurrencyChangeFlag> | null | undefined
+  return {
+    ...(typeof months === 'number' && Number.isFinite(months) ? { periodMonths: months } : {}),
+    ...(change && typeof change === 'object' && typeof change.from === 'string' && typeof change.to === 'string'
+      ? { currencyChange: { from: change.from, to: change.to, firstPeriodEnd: typeof change.firstPeriodEnd === 'string' ? change.firstPeriodEnd : null, firstFiscalYear: typeof change.firstFiscalYear === 'number' ? change.firstFiscalYear : null } }
+      : {}),
+  }
 }
 
 type DetailRatioKey = `${'researchAndDevelopment' | 'sga' | 'interestExpense' | 'nonOperatingInterestExpense'}${'Share' | 'Growth'}`
@@ -148,16 +171,24 @@ export function annualSeriesEveryCurrency(rows: readonly StatementRowLike[], mea
 }
 
 /**
- * Served annual growth rows, values and empty ones, oldest first: an empty growth row
- * carries the backend's `emptyReason` (for example `nonpositive_comparison_base`).
+ * Served annual growth rows, values and empty ones, oldest first: an empty growth row carries
+ * the backend's `emptyReason` (for example `nonpositive_comparison_base`) and the feature
+ * store's `dataQualityFlags.growthReason`; a year before a reporting-currency change, whose
+ * amount is not published, is flagged `earlierCurrency`.
  */
-export function annualGrowthRows(rows: readonly StatementRowLike[], measure: MeasureKey): Array<{ periodEnd: string; year: number; value: number | null; emptyReason: string | null }> {
+export type ServedGrowthRow = { periodEnd: string; year: number; value: number | null; emptyReason: string | null; growthReason: string | null; earlierCurrency: boolean }
+export function annualGrowthRows(rows: readonly StatementRowLike[], measure: MeasureKey): ServedGrowthRow[] {
   const seen = new Set<string>()
   return chosenRows(rows, measure, 'annual').flatMap((row) => {
     if (seen.has(row.periodEnd)) return []
     seen.add(row.periodEnd)
     const value = row.value !== null && Number.isFinite(row.value) ? row.value : null
-    return [{ periodEnd: row.periodEnd, year: yearOf(row), value, emptyReason: row.emptyReason ?? null }]
+    const flags = flagsOf(row)
+    return [{
+      periodEnd: row.periodEnd, year: yearOf(row), value, emptyReason: row.emptyReason ?? null,
+      growthReason: typeof flags.growthReason === 'string' ? flags.growthReason : null,
+      earlierCurrency: flags.earlierCurrency === true,
+    }]
   }).sort((left, right) => left.periodEnd.localeCompare(right.periodEnd))
 }
 
@@ -208,7 +239,7 @@ function pointsOf(chosen: readonly StatementRowLike[], ratio: boolean): Reported
     if (seen.has(row.periodEnd)) continue
     seen.add(row.periodEnd)
     if (row.value === null || !Number.isFinite(row.value)) continue
-    byPeriod.set(row.periodEnd, { periodEnd: row.periodEnd, year: yearOf(row), value: row.value, currency: row.currency, ...quarterOf(row) })
+    byPeriod.set(row.periodEnd, { periodEnd: row.periodEnd, year: yearOf(row), value: row.value, currency: row.currency, ...quarterOf(row), ...(row.fiscalQuarter ? {} : eraOf(row)) })
   }
   const ordered = [...byPeriod.values()].sort((left, right) => left.periodEnd.localeCompare(right.periodEnd))
   if (ratio) return ordered

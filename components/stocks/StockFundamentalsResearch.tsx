@@ -241,7 +241,7 @@ function DividendsChapter({
       aside={(
         <>
           {lastAnnual ? (
-            <ChapterCard title="Total dividends paid" meta={`FY${lastAnnual.year}`}>
+            <ChapterCard title="Total dividends paid" meta={paid?.actions ? <>{`FY${lastAnnual.year}`} {paid.actions}</> : `FY${lastAnnual.year}`}>
               <p className={styles.cardFigure} data-card-figure="">
                 <strong>{formatCompactMoney(lastAnnual.value, lastAnnual.currency!)}</strong>
                 <span>paid to shareholders that year</span>

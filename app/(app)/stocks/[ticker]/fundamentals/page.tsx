@@ -8,7 +8,7 @@ import { getTickerCorporateActions, getTickerFinancialStatements } from '@/lib/c
 import { capitalHistory } from '@/lib/capital-statements'
 import { cashForOwners } from '@/lib/cash-for-owners'
 import { yearGrowthPeriods } from '@/lib/revenue-growth'
-import { historyTier, lockedPeriods, statementPeriod, type HistoryTier } from '@/lib/statement-period'
+import { historyCut, historyTier, statementPeriod, type HistoryTier } from '@/lib/statement-period'
 import { annualGrowthRows, annualSeries, annualSeriesEveryCurrency, dividendHistory, lineItemOrigin, measureOrigin, periodSeries, type StatementRowLike } from '@/lib/statement-reading'
 import { getStockResearchData } from '@/lib/stock-research'
 import { resolveDisplayCurrency } from '@/lib/display-currency-server'
@@ -33,7 +33,8 @@ async function readerTier(): Promise<HistoryTier> {
   }
 }
 
-const rowsOf = (read: { available: boolean; rows: StatementRowLike[] } | null | undefined) => (read?.available ? read.rows : [])
+type StatementRead = { available: boolean; rows: StatementRowLike[] } | null | undefined
+const rowsOf = (read: StatementRead) => (read?.available ? read.rows : [])
 
 export default async function FundamentalsPage({ params, searchParams }: { params: Promise<{ ticker: string }>; searchParams: Promise<{ currency?: string | string[]; period?: string | string[] }> }) {
   const { ticker: rawTicker } = await params
@@ -75,20 +76,26 @@ export default async function FundamentalsPage({ params, searchParams }: { param
   const quarterlyCapital = capitalHistory(rowsOf(quarterlyBalance), rowsOf(quarterlyCashflow), 'quarterly')
   const quarterlyRevenue = periodSeries(rowsOf(quarterlyIncome), 'revenue', 'quarterly')
   const quarterlyFcf = cashForOwners(rowsOf(quarterlyCashflow), 'quarterly').points
-  const hasQuarters = quarterlyRevenue.length > 0 || quarterlyFcf.length > 0 || quarterlyCapital.dividends.length > 0
-  // The plan's edge: the backend cuts statements by the tier's years; the response does not say
-  // where, so the locked stretch is derived from the same definition (HISTORY_YEARS).
+  // Quarters served, none filed, or not known: a failed or unavailable read is not "no quarters",
+  // so the page then shows neither the control nor the "Years only" mark.
+  const served = quarterlyRevenue.length > 0 || quarterlyFcf.length > 0 || quarterlyCapital.dividends.length > 0
+  const readFailed = [quarterlyIncome, quarterlyCashflow].some((read: StatementRead) => !read?.available)
+  const quarters = served ? 'yes' as const : readFailed ? 'unknown' as const : 'none' as const
+  // The plan cut the annual history when its first year ends within a year of the tier's window
+  // start; a quarterly history that was not cut says the company is simply young.
   const firstQuarter = [quarterlyRevenue[0]?.periodEnd, quarterlyFcf[0]?.periodEnd].filter(Boolean).sort()[0]
-  const fake = lockedPeriods(tier, 'quarterly', firstQuarter, today)
+  const historyLimited = historyCut(tier, 'annual', revenue[0]?.periodEnd, today) && (!firstQuarter || historyCut(tier, 'quarterly', firstQuarter, today))
   const periods = fund ? undefined : periodViews({
     period,
-    hasQuarters,
+    quarters,
     ticker,
     currency: revenue.at(-1)?.currency ?? data.currency,
     annual: { revenue, cashDebt: capital.cashDebt, fcf: cashForOwners(rowsOf(cashflow)).points, dividendsPaid: capital.dividends },
     quarterly: { revenue: quarterlyRevenue, cashDebt: quarterlyCapital.cashDebt, fcf: quarterlyFcf, dividendsPaid: quarterlyCapital.dividends },
-    growth: yearGrowthPeriods(annualSeriesEveryCurrency(rowsOf(income), 'revenue'), annualGrowthRows(rowsOf(income), 'revenueGrowth')),
-    lock: fake > 0 && tier !== 'subscription' ? { kind: tier === 'free' ? 'free' : 'signed-out', fake } : undefined,
+    growth: yearGrowthPeriods(annualSeriesEveryCurrency(rowsOf(income), 'revenue'), annualGrowthRows(rowsOf(income), 'revenueGrowth'), { limited: historyLimited }),
+    tier,
+    today,
+    historyLimited,
   })
   return (
     <>
@@ -104,7 +111,7 @@ export default async function FundamentalsPage({ params, searchParams }: { param
       debtOrigin={balance?.available ? lineItemOrigin(balance.rows, 'total_debt') : null}
       cash={cashflow?.available ? cashForOwners(cashflow.rows) : null}
       periods={periods}
-      historyLimited={tier !== 'subscription'}
+      historyLimited={historyLimited}
     />
     </>
   )

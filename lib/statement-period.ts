@@ -56,8 +56,11 @@ export function windowStart(tier: HistoryTier, today: string): string | null {
   return start.toISOString().slice(0, 10)
 }
 
-/** A quarter's span plus slack: a first period ending this close to the window start was cut by it. */
-const CUT_SLACK_DAYS = 100
+/**
+ * A period's span plus slack: a first period ending this close to the window start was cut by
+ * it (a quarter for quarters, a year for years).
+ */
+const CUT_SLACK_DAYS: Record<StatementPeriod, number> = { quarterly: 100, annual: 380 }
 
 /**
  * Made-up periods to draw before the first real one when the plan cut the history, else 0.
@@ -72,9 +75,14 @@ export function lockedPeriods(tier: HistoryTier, period: StatementPeriod, firstP
   const start = windowStart(tier, today)
   if (start === null || !firstPeriodEnd) return 0
   const gap = (Date.parse(`${firstPeriodEnd.slice(0, 10)}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86_400_000
-  if (!Number.isFinite(gap) || Math.abs(gap) > CUT_SLACK_DAYS) return 0
+  if (!Number.isFinite(gap) || gap < -CUT_SLACK_DAYS.quarterly || gap > CUT_SLACK_DAYS[period]) return 0
   const free = windowPeriods('free', period) ?? 0
   return tier === 'anonymous' ? free - (windowPeriods('anonymous', period) ?? 0) : free
+}
+
+/** True when the plan cut this series' history for the reader (same rule as the lock). */
+export function historyCut(tier: HistoryTier, period: StatementPeriod, firstPeriodEnd: string | undefined, today: string): boolean {
+  return lockedPeriods(tier, period, firstPeriodEnd, today) > 0
 }
 
 const yy = (year: number) => `'${String(year).slice(-2)}`
@@ -136,6 +144,40 @@ export function yearRows(annual: readonly ReportedPoint[], quarters: readonly Qu
     }
     return year > latestAnnual && own.length > 0 && own.length < 4 ? [{ year, total: null, quarters: own }] : []
   })
+}
+
+/**
+ * Change on the same quarter a year earlier, from two served amounts; null when that quarter is
+ * not there or its amount is zero or below (no meaningful change).
+ */
+export function quarterChange(points: readonly Pick<QuarterPoint, 'year' | 'quarter' | 'value'>[], point: Pick<QuarterPoint, 'year' | 'quarter' | 'value'>): number | null {
+  const before = points.find((p) => p.year === point.year - 1 && p.quarter === point.quarter)
+  return before && before.value > 0 ? point.value / before.value - 1 : null
+}
+
+/** A slot in the Quarters window: a served quarter, or a gap where a quarter is missing. */
+export type QuarterSlot = { periodEnd: string; year: number; quarter: string; point: QuarterPoint | null }
+
+/** The served quarters in order, with a gap slot for each quarter missing between two of them. */
+export function quarterSlots(points: readonly QuarterPoint[]): QuarterSlot[] {
+  const slots: QuarterSlot[] = []
+  for (const point of points) {
+    const prev = slots.at(-1)
+    if (prev) {
+      let year = prev.year
+      let q = Number(prev.quarter.slice(1))
+      const target = point.year * 4 + Number(point.quarter.slice(1))
+      // At most 40 missing quarters are drawn as gaps; a longer break is not a gap but a new record.
+      for (let guard = 0; guard < 40; guard += 1) {
+        q += 1
+        if (q > 4) { q = 1; year += 1 }
+        if (year * 4 + q >= target) break
+        slots.push({ periodEnd: `missing-${year}-Q${q}`, year, quarter: `Q${q}`, point: null })
+      }
+    }
+    slots.push({ periodEnd: point.periodEnd, year: point.year, quarter: point.quarter, point })
+  }
+  return slots
 }
 
 /** Axis names in the Quarters window: the year once at each Q1 (wide "Q1 '25", compact "'25") and the last quarter in full. */

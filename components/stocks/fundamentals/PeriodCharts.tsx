@@ -12,7 +12,7 @@
  *   history. Past the reader's plan the window shows made-up bars, blurred, behind the
  *   PromptPanel; the locked part of the strip is dimmed.
  */
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useId, useOptimistic, useRef, useState, useSyncExternalStore, useTransition, type CSSProperties, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import ChartFrame, { ChartLabel, ChartPlot } from '@/components/stocks/research/ChartFrame'
@@ -21,7 +21,8 @@ import SegmentedControl from '@/components/ui/SegmentedControl'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { labelPosition, type PlotBox } from '@/lib/chart-labels'
 import { formatChartMoney } from '@/lib/currency'
-import { derivedWords, lockedPreviewHeights, quarterAxis, QUARTERS_PARAM, windowRange, type QuarterPoint, type YearRow } from '@/lib/statement-period'
+import { formatGrowth } from '@/lib/revenue-growth'
+import { derivedWords, lockedPreviewHeights, quarterAxis, quarterChange, quarterSlots, QUARTERS_PARAM, windowRange, type QuarterPoint, type QuarterSlot, type YearRow } from '@/lib/statement-period'
 import styles from './PeriodCharts.module.css'
 
 
@@ -32,16 +33,39 @@ const SHADE: Record<string, number> = { Q1: 0.2, Q2: 0.46, Q3: 0.72, Q4: 1 }
 const yy = (year: number) => `'${String(year).slice(-2)}`
 const money = (value: number, currency: string) => formatChartMoney(value, currency) ?? ''
 
-/** The page's period: one control, in the page bar. "Reports yearly" when no quarters are filed. */
-export function PeriodControl({ quarterly, available }: { quarterly: boolean; available: boolean }) {
+/** "+5.2% on a year earlier", when the same quarter a year earlier is there with a positive amount. */
+function changeWords(points: readonly QuarterPoint[], point: QuarterPoint): string | null {
+  const change = quarterChange(points, point)
+  return change === null ? null : `${formatGrowth(change)} on a year earlier`
+}
+
+/** For screen readers and the label: a quarter's amount, change on a year earlier and how it was worked out. */
+function quarterFacts(points: readonly QuarterPoint[], point: QuarterPoint, currency: string): string {
+  const change = changeWords(points, point)
+  const worked = derivedWords(point.derived)
+  return `${point.quarter} FY${point.year}, ${money(point.value, currency)}${change ? `, ${change}` : ''}${worked ? `, worked out: ${worked}` : ''}`
+}
+
+/** Whether the company's quarters were served: 'unknown' when a quarterly read failed. */
+export type QuarterAvailability = 'yes' | 'none' | 'unknown'
+
+/**
+ * The page's period: one control, in the page bar. "Years only" when the company files no
+ * quarters; nothing at all when the quarterly read failed (that is not "no quarters").
+ * The control moves at once; the page follows when the server answers.
+ */
+export function PeriodControl({ quarterly, available }: { quarterly: boolean; available: QuarterAvailability }) {
   const router = useRouter()
   const pathname = usePathname()
   const search = useSearchParams()
-  if (!available) return <span className={styles.mark} data-period-switch="none">Reports yearly</span>
+  const [, startTransition] = useTransition()
+  const [shown, setShown] = useOptimistic(quarterly)
+  if (available === 'unknown') return null
+  if (available === 'none') return <span className={styles.mark} data-period-switch="none">Years only</span>
   return (
     <SegmentedControl
       options={['Years', 'Quarters'] as const}
-      value={quarterly ? 'Quarters' : 'Years'}
+      value={shown ? 'Quarters' : 'Years'}
       ariaLabel="Statement periods for the whole page"
       analyticsId="ticker_fundamentals_period"
       onChange={(next) => {
@@ -49,11 +73,17 @@ export function PeriodControl({ quarterly, available }: { quarterly: boolean; av
         if (next === 'Quarters') params.set('period', QUARTERS_PARAM)
         else params.delete('period')
         const query = params.toString()
-        router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
+        startTransition(() => {
+          setShown(next === 'Quarters')
+          router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
+        })
       }}
     />
   )
 }
+
+/** Keyboard focus only: a pointer focuses on press, and its click then chooses for itself. */
+const keyboardFocus = (event: FocusEvent<HTMLElement>) => event.currentTarget.matches(':focus-visible')
 
 /* ------------------------------------------------------------------ Years */
 
@@ -75,8 +105,10 @@ function stackGeometry(rows: YearRow[], box: PlotBox, maxBar: number) {
 
 type Segment = { point: QuarterPoint; x: number; w: number; y: number; height: number }
 
-function SplitPlot({ rows, box, variant, currency, active, setActive, patternId }: {
+function SplitPlot({ rows, all, box, variant, currency, active, setActive, patternId }: {
   rows: YearRow[]
+  /** Every quarter drawn, for the change on a year earlier (the compact plot shows fewer years). */
+  all: QuarterPoint[]
   box: PlotBox
   variant: 'wide' | 'compact'
   currency: string
@@ -131,11 +163,15 @@ function SplitPlot({ rows, box, variant, currency, active, setActive, patternId 
             const edge = activeIndex === 0 ? 'start' : activeIndex === rows.length - 1 ? 'end' : 'middle'
             const x = edge === 'start' ? g.centre(activeIndex) - g.width / 2 : edge === 'end' ? g.centre(activeIndex) + g.width / 2 : g.centre(activeIndex)
             const worked = derivedWords(seg.point.derived)
+            const change = changeWords(all, seg.point)
             return (
-              <span className={styles.pointerTag} data-pointer-tag="" style={labelPosition(box, x, columnTop(activeIndex) - 6, edge, 'end')}>
-                <strong>{`${seg.point.quarter} FY${seg.point.year}`}</strong>
-                <span className={styles.tagValue}>{money(seg.point.value, currency)}</span>
-                {worked ? <em>{worked}</em> : null}
+              <span className={styles.pointerTag} data-stack="" data-pointer-tag="" style={labelPosition(box, x, columnTop(activeIndex) - 6, edge, 'end')}>
+                <span className={styles.tagHead}>
+                  <strong>{`${seg.point.quarter} FY${seg.point.year}`}</strong>
+                  <span className={styles.tagValue}>{money(seg.point.value, currency)}</span>
+                </span>
+                {change ? <span className={styles.tagLine} data-change="">{change}</span> : null}
+                {worked ? <em className={styles.tagLine}>{worked}</em> : null}
               </span>
             )
           })() : null}
@@ -183,12 +219,10 @@ function SplitPlot({ rows, box, variant, currency, active, setActive, patternId 
 }
 
 /** For screen readers: the active quarter's facts, as the label above the column shows them. */
-function Status({ rows, active, currency }: { rows: YearRow[]; active: Active; currency: string }) {
-  const point = active ? rows.find((row) => row.year === active.year)?.quarters.find((q) => q.quarter === active.quarter) : undefined
-  const worked = derivedWords(point?.derived)
+function Status({ points, point, currency }: { points: readonly QuarterPoint[]; point: QuarterPoint | undefined; currency: string }) {
   return (
     <p className={styles.visuallyHidden} role="status" data-quarter-tip="">
-      {point ? `${point.quarter} FY${point.year}, ${money(point.value, currency)}${worked ? `, worked out: ${worked}` : ''}` : ''}
+      {point ? quarterFacts(points, point, currency) : ''}
     </p>
   )
 }
@@ -197,6 +231,8 @@ function Status({ rows, active, currency }: { rows: YearRow[]; active: Active; c
 export function SplitYears({ rows, currency, ariaLabel }: { rows: YearRow[]; currency: string; ariaLabel: string }) {
   const [active, setActive] = useState<Active>(null)
   const id = useId().replace(/:/g, '')
+  const all = rows.flatMap((row) => row.quarters)
+  const activePoint = active ? all.find((q) => q.year === active.year && q.quarter === active.quarter) : undefined
   const years = rows.map((row) => row.year)
   const latest = (): Active => (rows.length ? { year: years.at(-1)!, quarter: rows.at(-1)!.quarters.at(-1)?.quarter ?? 'Q4' } : null)
   const onKey = (event: KeyboardEvent) => {
@@ -223,24 +259,24 @@ export function SplitYears({ rows, currency, ariaLabel }: { rows: YearRow[]; cur
       role="group"
       aria-label={`${ariaLabel}. Arrow keys move between years and quarters.`}
       onKeyDown={onKey}
-      onFocus={() => { if (!active) setActive(latest()) }}
+      onFocus={(event) => { if (!active && keyboardFocus(event)) setActive(latest()) }}
       onBlur={() => setActive(null)}
       onPointerLeave={(event) => { if (event.pointerType === 'mouse') setActive(null) }}
     >
       <ChartFrame ariaLabel={ariaLabel} className={styles.frame}>
-        <SplitPlot key="wide" rows={rows} box={{ width: 600, height: 236 }} variant="wide" currency={currency} active={active} setActive={setActive} patternId={`h-${id}-w`} />
-        <SplitPlot key="compact" rows={rows.slice(-6)} box={{ width: 320, height: 250 }} variant="compact" currency={currency} active={active} setActive={setActive} patternId={`h-${id}-c`} />
+        <SplitPlot key="wide" rows={rows} all={all} box={{ width: 600, height: 236 }} variant="wide" currency={currency} active={active} setActive={setActive} patternId={`h-${id}-w`} />
+        <SplitPlot key="compact" rows={rows.slice(-6)} all={all} box={{ width: 320, height: 250 }} variant="compact" currency={currency} active={active} setActive={setActive} patternId={`h-${id}-c`} />
       </ChartFrame>
-      <Status rows={rows} active={active} currency={currency} />
+      <Status points={all} point={activePoint} currency={currency} />
     </div>
   )
 }
 
 /* --------------------------------------------------------------- Quarters */
 
-type BarItem = { key: string; value: number | null; point?: QuarterPoint; axis?: string | null; label?: string | null; strong?: boolean }
+type BarItem = { key: string; value: number | null; point?: QuarterPoint; locked?: boolean; axis?: string | null; label?: string | null; strong?: boolean }
 
-function WindowBars({ items, box, currency, yearLines, fakeHeights }: {
+function WindowBars({ items, box, currency, yearLines, fakeHeights, points, activeKey, onPick }: {
   items: BarItem[]
   box: PlotBox
   currency: string
@@ -248,12 +284,17 @@ function WindowBars({ items, box, currency, yearLines, fakeHeights }: {
   yearLines: boolean
   /** Phones: made-up heights (0–1) for the locked slots, drawn blurred in the chart itself. */
   fakeHeights?: number[]
+  /** Every served quarter, for the change on a year earlier. */
+  points: readonly QuarterPoint[]
+  activeKey: string | null
+  onPick: (key: string | null, toggle: boolean) => void
 }) {
   const values = items.flatMap((item) => (item.value === null ? [] : [item.value]))
   // A window of only locked slots still needs a height for its made-up bars.
   const high = values.length ? Math.max(0, ...values) : 1
   const low = Math.min(0, ...values)
-  const top = 26
+  // A band at the top holds the hover or tap label, so it never covers a bar.
+  const top = 58
   const bottom = box.height - 26 - (low < 0 ? 12 : 0)
   const scale = (value: number) => top + ((high - value) / (high - low || 1)) * (bottom - top)
   const slot = (box.width - 8) / Math.max(1, items.length)
@@ -263,16 +304,37 @@ function WindowBars({ items, box, currency, yearLines, fakeHeights }: {
   })
   const zeroY = scale(0)
   const hatchId = `wb-${useId().replace(/:/g, '')}`
+  const activeIndex = placed.findIndex((p) => p.item.key === activeKey && p.item.point)
+  const active = activeIndex >= 0 ? placed[activeIndex] : null
+  const tag = active?.item.point ? (() => {
+    const point = active.item.point
+    const edge = activeIndex <= 1 ? 'start' : activeIndex >= placed.length - 2 ? 'end' : 'middle'
+    const x = edge === 'start' ? active.centre - active.width / 2 : edge === 'end' ? active.centre + active.width / 2 : active.centre
+    const change = changeWords(points, point)
+    const worked = derivedWords(point.derived)
+    return (
+      <span className={styles.pointerTag} data-stack="" data-pointer-tag="" style={labelPosition(box, x, 2, edge, 'start')}>
+        <span className={styles.tagHead}>
+          <strong>{`${point.quarter} FY${point.year}`}</strong>
+          <span className={styles.tagValue} data-negative={point.value < 0 ? 'true' : undefined}>{money(point.value, currency)}</span>
+        </span>
+        {change ? <span className={styles.tagLine} data-change="">{change}</span> : null}
+        {worked ? <em className={styles.tagLine}>{worked}</em> : null}
+      </span>
+    )
+  })() : null
   return (
     <ChartPlot
       box={box}
       variant="any"
       labels={(
         <>
-          {placed.map((p) => (p.item.label && p.item.value !== null ? (
+          {/* At rest: the first and last values; while a quarter is picked, only its label. */}
+          {active ? null : placed.map((p) => (p.item.label && p.item.value !== null ? (
             <ChartLabel key={`v-${p.item.key}`} box={box} x={p.centre} y={p.item.value < 0 ? scale(p.item.value) + 4 : scale(p.item.value) - 4} baseline={p.item.value < 0 ? 'start' : 'end'} strong={p.item.strong} tone={p.item.value < 0 ? 'down' : undefined}>{p.item.label}</ChartLabel>
           ) : null))}
-          {placed.map((p) => (p.item.axis ? <ChartLabel key={`a-${p.item.key}`} box={box} x={p.centre} y={box.height - 12} tone="muted">{p.item.axis}</ChartLabel> : null))}
+          {placed.map((p, index) => (p.item.axis ? <ChartLabel key={`a-${p.item.key}`} box={box} x={p.centre} y={box.height - 12} tone={index === activeIndex ? undefined : 'muted'} strong={index === activeIndex}>{p.item.axis}</ChartLabel> : null))}
+          {tag}
         </>
       )}
     >
@@ -285,7 +347,7 @@ function WindowBars({ items, box, currency, yearLines, fakeHeights }: {
       {yearLines ? placed.map((p, index) => (index > 0 && p.item.point?.quarter === 'Q1' ? <line key={`yl-${p.item.key}`} className={styles.yearLine} x1={p.x} x2={p.x} y1={top - 8} y2={bottom + 4} /> : null)) : null}
       {fakeHeights ? (
         <g filter={`url(#${hatchId}-blur)`} className={styles.fakeInChart} data-locked-preview="">
-          {placed.map((p, index) => (p.item.value === null && fakeHeights[index] !== undefined ? (
+          {placed.map((p, index) => (p.item.locked && fakeHeights[index] !== undefined ? (
             <rect key={`fk-${p.item.key}`} x={p.centre - p.width / 2} y={zeroY - fakeHeights[index] * (zeroY - top)} width={p.width} height={fakeHeights[index] * (zeroY - top)} rx={1.5} />
           ) : null))}
         </g>
@@ -296,17 +358,22 @@ function WindowBars({ items, box, currency, yearLines, fakeHeights }: {
         const y = Math.min(zeroY, scale(p.item.value))
         const h = Math.max(0.5, Math.abs(scale(p.item.value) - zeroY))
         const point = p.item.point
-        const worked = derivedWords(point?.derived)
+        const state = activeIndex < 0 ? undefined : p === active ? 'lit' : 'dim'
         return (
           <g key={p.item.key}>
-            <rect className={styles.qbar} data-derived={point?.derived ? 'true' : undefined} data-strong={p.item.strong ? 'true' : undefined} data-negative={p.item.value < 0 ? 'true' : undefined}
-              x={p.centre - p.width / 2} y={y} width={p.width} height={h}>
-              {point ? <title>{`${point.quarter} FY${point.year}: ${money(point.value, currency)}${worked ? `, worked out: ${worked}` : ''}`}</title> : null}
-            </rect>
-            {point?.derived ? <rect className={styles.derived} x={p.centre - p.width / 2} y={y} width={p.width} height={h} fill={`url(#${hatchId})`} /> : null}
+            <rect className={styles.qbar} data-state={state} data-derived={point?.derived ? 'true' : undefined} data-strong={p.item.strong ? 'true' : undefined} data-negative={p.item.value < 0 ? 'true' : undefined}
+              x={p.centre - p.width / 2} y={y} width={p.width} height={h} />
+            {point?.derived ? <rect className={styles.derived} data-state={state} x={p.centre - p.width / 2} y={y} width={p.width} height={h} fill={`url(#${hatchId})`} /> : null}
           </g>
         )
       })}
+      {active ? <line className={styles.tagLeader} x1={active.centre} x2={active.centre} y1={top - 10} y2={Math.min(zeroY, scale(active.item.value as number)) - 3} /> : null}
+      {/* Hit areas: a whole column per served quarter, so a tap lands without aiming at a thin bar. */}
+      {placed.map((p) => (p.item.point ? (
+        <rect key={`hit-${p.item.key}`} className={styles.pickSlot} data-pick-quarter={`${p.item.point.quarter} FY${p.item.point.year}`} x={p.x} y={0} width={slot} height={box.height}
+          onPointerEnter={(event: PointerEvent) => { if (event.pointerType === 'mouse') onPick(p.item.key, false) }}
+          onClick={() => onPick(p.item.key, true)} />
+      ) : null))}
     </ChartPlot>
   )
 }
@@ -382,7 +449,9 @@ function WindowLock({ lock, ticker, lockedCount, span, wide }: { lock: QuarterLo
 /**
  * The Quarters view: a window you move over a strip of the whole history. Drag the chart, drag
  * or click the strip, scroll sideways (trackpad, or Shift + wheel), or use ←/→, PageUp/PageDown,
- * Home and End on the strip.
+ * Home and End on the strip. Hover, tap or (with the chart focused) ←/→ pick a quarter: its
+ * label names the amount, the change on a year earlier and how a worked-out quarter was derived.
+ * A quarter missing from the record keeps its slot, empty.
  */
 export function QuarterWindow({ points, currency, ariaLabel, lock, ticker, yearLines = false }: {
   points: QuarterPoint[]
@@ -393,20 +462,23 @@ export function QuarterWindow({ points, currency, ariaLabel, lock, ticker, yearL
   yearLines?: boolean
 }) {
   const inBrowser = useInBrowser()
+  const slots = quarterSlots(points)
   const fake = lock?.fake ?? 0
-  const total = fake + points.length
+  const total = fake + slots.length
   const root = useRef<HTMLDivElement>(null)
   const strip = useRef<HTMLDivElement>(null)
-  const drag = useRef<{ x: number; end: number; width: number } | null>(null)
+  const drag = useRef<{ x: number; end: number; width: number; id: number; moved: boolean } | null>(null)
+  const swallowClick = useRef(false)
   const wheel = useRef(0)
   const limits = useRef({ low: 0, high: Math.max(0, total - 1) })
   const [wide, setWide] = useState(true)
   const [plotWidth, setPlotWidth] = useState(0)
   const [end, setEnd] = useState(total - 1)
   const [dragging, setDragging] = useState(false)
+  const [activeKey, setActiveKey] = useState<string | null>(null)
   // Phones keep at least 4 of their 8 quarters readable; a wide window at least one.
   const minReal = wide ? 1 : 4
-  const range = (value: number) => windowRange(fake, points.length, wide ? 20 : 8, value, minReal)
+  const range = (value: number) => windowRange(fake, slots.length, wide ? 20 : 8, value, minReal)
   const clamp = (value: number) => range(value).end
   const { start, end: shownEnd, span } = range(end)
   const planLocked = Math.max(0, fake - start)
@@ -414,7 +486,7 @@ export function QuarterWindow({ points, currency, ariaLabel, lock, ticker, yearL
   // smallest width, it widens to that width and the real bars start after it.
   const slotPx = plotWidth > 0 ? plotWidth / span : 0
   const panelSlots = slotPx > 0 ? Math.ceil((LOCK_PANEL_MIN_PX + 8) / slotPx) : 0
-  const lockedCount = planLocked > 0 ? Math.max(planLocked, Math.min(span - Math.min(minReal, points.length), panelSlots)) : 0
+  const lockedCount = planLocked > 0 ? Math.max(planLocked, Math.min(span - Math.min(minReal, slots.length), panelSlots)) : 0
 
   useEffect(() => {
     const node = root.current
@@ -439,20 +511,24 @@ export function QuarterWindow({ points, currency, ariaLabel, lock, ticker, yearL
   // The wheel handler is attached once; it reads the window's current bounds from here.
   useEffect(() => { limits.current = { low: clamp(0), high: total - 1 } })
 
-  const box: PlotBox = wide ? { width: 600, height: 200 } : { width: 320, height: 220 }
+  const box: PlotBox = wide ? { width: 600, height: 230 } : { width: 320, height: 250 }
   const items: BarItem[] = Array.from({ length: span }, (_, i) => {
     const index = start + i
-    if (i < lockedCount) return { key: `locked-${i}`, value: null }
-    const point = points[index - fake]
+    if (i < lockedCount || index < fake) return { key: `locked-${i}`, value: null, locked: true }
+    const slot = slots[index - fake]
     const last = index === shownEnd
+    const point = slot.point ?? undefined
     return {
-      key: point.periodEnd, value: point.value, point,
-      axis: quarterAxis(point, wide, last, shownEnd - index),
+      key: slot.periodEnd, value: point?.value ?? null, point,
+      axis: quarterAxis(slot, wide, last, shownEnd - index),
       // On a phone the lock panel sits at the edge, so the first real value is not written there.
-      label: (index === start + lockedCount && !(!wide && lockedCount > 0)) || last ? money(point.value, currency) : null,
+      label: point && ((index === start + lockedCount && !(!wide && lockedCount > 0)) || last) ? money(point.value, currency) : null,
       strong: last,
     }
   })
+  const shownPoints = items.flatMap((item) => (item.point ? [item] : []))
+  const activePoint = shownPoints.find((item) => item.key === activeKey)?.point
+  const pick = (key: string | null, toggle: boolean) => setActiveKey((current) => (toggle && current === key ? null : key))
   const moveTo = (clientX: number) => {
     const rect = strip.current?.getBoundingClientRect()
     if (!rect) return
@@ -467,60 +543,92 @@ export function QuarterWindow({ points, currency, ariaLabel, lock, ticker, yearL
     else return
     event.preventDefault()
   }
-  const firstReal = points[Math.max(0, start + lockedCount - fake)]
-  const lastReal = points[shownEnd - fake]
-  const name = (p?: QuarterPoint) => (p ? `${p.quarter} FY${p.year}` : '')
-  const short = (p?: QuarterPoint) => (p ? `${p.quarter} ${yy(p.year)}` : '')
+  // The chart itself: ←/→ move between the quarters in view, Escape lets go.
+  const onChartKey = (event: KeyboardEvent) => {
+    const keys = shownPoints.map((item) => item.key)
+    const at = activeKey ? keys.indexOf(activeKey) : keys.length
+    if (event.key === 'ArrowLeft') setActiveKey(keys[Math.max(0, at - 1)] ?? null)
+    else if (event.key === 'ArrowRight') setActiveKey(keys[Math.min(keys.length - 1, at + 1)] ?? null)
+    else if (event.key === 'Escape') setActiveKey(null)
+    else return
+    event.preventDefault()
+  }
+  const firstSlot = slots[Math.max(0, start + lockedCount - fake)]
+  const lastSlot = slots[shownEnd - fake]
+  const name = (p?: Pick<QuarterSlot, 'quarter' | 'year'>) => (p ? `${p.quarter} FY${p.year}` : '')
+  const short = (p?: Pick<QuarterSlot, 'quarter' | 'year'>) => (p ? `${p.quarter} ${yy(p.year)}` : '')
   // Phones: the locked slots are drawn in the chart itself, blurred, with the chart's own spacing.
   const inChart = !wide && Boolean(lock) && lockedCount > 0
   const heights = inChart && inBrowser ? lockedPreviewHeights(fake + span) : null
   const fakeHeights = heights ? items.map((_, i) => heights[start + i]) : undefined
   if (!points.length) return null
+  // A press starts a drag only once it moves: a tap reaches the bar or the lock's links underneath.
+  const endDrag = () => { if (drag.current?.moved) swallowClick.current = true; drag.current = null; setDragging(false) }
   return (
     <div className={styles.windowView} ref={root} data-quarters-view="window" data-dragging={dragging ? 'true' : undefined} data-locked-in-view={lockedCount > 0 ? String(lockedCount) : undefined}>
       <div
         className={styles.drag}
-        onPointerDown={(event) => { drag.current = { x: event.clientX, end: shownEnd, width: event.currentTarget.getBoundingClientRect().width }; event.currentTarget.setPointerCapture(event.pointerId); setDragging(true) }}
+        tabIndex={0}
+        role="group"
+        aria-label={`${ariaLabel}. Arrow keys move between quarters.`}
+        onKeyDown={onChartKey}
+        onFocus={(event) => { if (!activeKey && keyboardFocus(event)) setActiveKey(shownPoints.at(-1)?.key ?? null) }}
+        onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setActiveKey(null) }}
+        onPointerLeave={(event) => { if (event.pointerType === 'mouse' && !drag.current) setActiveKey(null) }}
+        onPointerDown={(event) => {
+          if ((event.target as Element).closest('[data-window-lock]')) return
+          drag.current = { x: event.clientX, end: shownEnd, width: event.currentTarget.getBoundingClientRect().width, id: event.pointerId, moved: false }
+        }}
         onPointerMove={(event) => {
           const d = drag.current
           if (!d) return
+          if (!d.moved) {
+            if (Math.abs(event.clientX - d.x) < 6) return
+            d.moved = true
+            event.currentTarget.setPointerCapture(d.id)
+            setDragging(true)
+            setActiveKey(null)
+          }
           setEnd(clamp(d.end + Math.round(((d.x - event.clientX) / d.width) * span)))
         }}
-        onPointerUp={() => { drag.current = null; setDragging(false) }}
-        onPointerCancel={() => { drag.current = null; setDragging(false) }}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onClickCapture={(event) => { if (swallowClick.current) { swallowClick.current = false; event.stopPropagation(); event.preventDefault() } }}
       >
-        <ChartFrame ariaLabel={`${ariaLabel}, ${name(firstReal)} to ${name(lastReal)}`} className={styles.frame}>
-          <WindowBars key={wide ? 'wide' : 'compact'} items={items} box={box} currency={currency} yearLines={yearLines} fakeHeights={fakeHeights} />
+        <ChartFrame ariaLabel={`${ariaLabel}, ${name(firstSlot)} to ${name(lastSlot)}`} className={styles.frame}>
+          <WindowBars key={wide ? 'wide' : 'compact'} items={items} box={box} currency={currency} yearLines={yearLines} fakeHeights={fakeHeights} points={points} activeKey={activeKey} onPick={pick} />
         </ChartFrame>
         {lock && lockedCount > 0 ? <WindowLock lock={lock} ticker={ticker} lockedCount={lockedCount} span={span} wide={wide} /> : null}
       </div>
+      <p className={styles.visuallyHidden} role="status" data-quarter-tip="">{activePoint ? quarterFacts(points, activePoint, currency) : ''}</p>
       {wide ? (
         <div className={styles.stripHead}>
-          <span>{lockedCount > 0 ? `${name(points[0])} is the first quarter on your plan` : ''}</span>
-          <span className={styles.range}>{`${name(firstReal)} to ${name(lastReal)}`}</span>
+          <span>{lockedCount > 0 ? `${name(slots[0])} is the first quarter on your plan` : ''}</span>
+          <span className={styles.range}>{`${name(firstSlot)} to ${name(lastSlot)}`}</span>
         </div>
       ) : (
         <div className={styles.stripHead} data-one-line="">
-          <span className={styles.range}>{lastReal ? `${short(firstReal)} to ${short(lastReal)}` : ''}</span>
+          <span className={styles.range}>{lastSlot ? `${short(firstSlot)} to ${short(lastSlot)}` : ''}</span>
         </div>
       )}
       <div className={styles.overview} ref={strip} tabIndex={0} role="slider" aria-label="Quarters shown"
-        aria-valuemin={clamp(0)} aria-valuemax={total - 1} aria-valuenow={shownEnd} aria-valuetext={`${name(firstReal)} to ${name(lastReal)}`}
+        aria-valuemin={clamp(0)} aria-valuemax={total - 1} aria-valuenow={shownEnd} aria-valuetext={`${name(firstSlot)} to ${name(lastSlot)}`}
         onKeyDown={onKey}
         onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); setDragging(true); moveTo(event.clientX) }}
         onPointerMove={(event) => { if (event.buttons) moveTo(event.clientX) }}
         onPointerUp={() => setDragging(false)}>
-        <OverviewStrip points={points} fake={fake} start={start} end={shownEnd} wide={wide} />
+        <OverviewStrip slots={slots} fake={fake} start={start} end={shownEnd} wide={wide} />
       </div>
     </div>
   )
 }
 
-function OverviewStrip({ points, fake, start, end, wide }: { points: QuarterPoint[]; fake: number; start: number; end: number; wide: boolean }) {
+function OverviewStrip({ slots, fake, start, end, wide }: { slots: QuarterSlot[]; fake: number; start: number; end: number; wide: boolean }) {
+  const points = slots
   const box = { width: wide ? 600 : 320, height: 46 }
   const count = points.length + fake
   const slot = (box.width - 4) / count
-  const high = Math.max(...points.map((p) => Math.abs(p.value))) || 1
+  const high = Math.max(...points.map((p) => Math.abs(p.point?.value ?? 0))) || 1
   const base = 26
   const x = (index: number) => 2 + slot * index
   // Year marks under the strip; none within 28 units of the right edge, where the range sits.
@@ -537,9 +645,11 @@ function OverviewStrip({ points, fake, start, end, wide }: { points: QuarterPoin
       {Array.from({ length: fake }, (_, i) => <rect key={`f${i}`} className={styles.stripFake} x={x(i) + slot * 0.18} y={base - 7} width={slot * 0.64} height={7} />)}
       <line className={styles.zero} x1={x(fake)} x2={box.width - 2} y1={base} y2={base} />
       {points.map((p, i) => {
-        const h = (Math.abs(p.value) / high) * 19
+        if (!p.point) return null
+        const value = p.point.value
+        const h = (Math.abs(value) / high) * 19
         const index = i + fake
-        return <rect key={p.periodEnd} className={styles.mini} data-in={index >= start && index <= end ? 'true' : undefined} data-negative={p.value < 0 ? 'true' : undefined} x={x(index) + slot * 0.15} y={p.value >= 0 ? base - h : base} width={slot * 0.7} height={Math.max(0.5, h)} />
+        return <rect key={p.periodEnd} className={styles.mini} data-in={index >= start && index <= end ? 'true' : undefined} data-negative={value < 0 ? 'true' : undefined} x={x(index) + slot * 0.15} y={value >= 0 ? base - h : base} width={slot * 0.7} height={Math.max(0.5, h)} />
       })}
       <rect className={styles.brush} x={x(start)} y={1} width={slot * (end - start + 1)} height={base + 4} rx={3} />
       <rect className={styles.handle} x={x(start) - 2} y={base / 2 - 6} width={4} height={14} rx={2} />

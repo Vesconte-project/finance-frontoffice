@@ -14,7 +14,7 @@
  */
 
 /** Why a period has no growth bar (the pipeline's reason codes, spec section 8, item 5). */
-export type NoGrowth = 'first' | 'currency' | 'negative-base' | 'transition' | 'after-transition' | 'missing'
+export type NoGrowth = 'first' | 'before-plan' | 'currency' | 'negative-base' | 'transition' | 'after-transition' | 'definition' | 'missing'
 
 export type GrowthPeriod = {
   /** Stable key: the period end. */
@@ -71,18 +71,17 @@ export type PaceWord = 'Growing faster' | 'Steady' | 'Growing slower' | 'Shrinki
 
 /**
  * The header's pace word: the median of the last three years against the median of the
- * three before (Quarters: four and four). Judged on growth after inflation when the series
- * has prices, else on reported growth. Dead band: the larger of 1.5 points and a quarter of
- * the earlier median. "Shrinking" when the recent median is below zero. No word with fewer
- * than six years (eight quarters), or when any of them is not comparable, not adjusted
- * (high inflation) or without prices in a series that has them.
+ * three before (Quarters: four and four). In Years it is judged on growth after inflation, so
+ * there is no word when any of those years has no price series (spec, section 4) — today,
+ * always. Dead band: the larger of 1.5 points and a quarter of the earlier median. "Shrinking"
+ * when the recent median is below zero. No word with fewer than six years (eight quarters), or
+ * when any of them is not comparable or not adjusted (high inflation).
  */
 export function growthWord(rows: readonly GrowthPeriod[], quarters: boolean): PaceWord | null {
   const n = quarters ? 4 : 3
   const window = rows.slice(-2 * n)
   if (window.length < 2 * n) return null
-  const adjusted = !quarters && hasPrices(rows)
-  const values = window.map((row) => (adjusted ? realGrowth(row.growth, row.inflation) : row.growth))
+  const values = window.map((row) => (quarters ? row.growth : realGrowth(row.growth, row.inflation)))
   if (values.some((value) => value === null)) return null
   const recent = median(values.slice(-n) as number[])
   const earlier = median(values.slice(0, n) as number[])
@@ -91,15 +90,19 @@ export function growthWord(rows: readonly GrowthPeriod[], quarters: boolean): Pa
   return recent - earlier > band ? 'Growing faster' : recent - earlier < -band ? 'Growing slower' : 'Steady'
 }
 
-/** Why the pace word is withheld, in one short sentence for the ⓘ; null when a word is shown. */
-export function growthWordGap(rows: readonly GrowthPeriod[], quarters: boolean): string | null {
+/**
+ * Why the pace word is withheld, in one short sentence for the ⓘ; null when a word is shown.
+ * `limited`: the reader's plan cut the history, so a short series is "shown", not "on record".
+ */
+export function growthWordGap(rows: readonly GrowthPeriod[], quarters: boolean, limited = false): string | null {
   const n = quarters ? 4 : 3
   const count = quarters ? 'eight' : 'six'
   const unit = quarters ? 'quarters' : 'years'
   const window = rows.slice(-2 * n)
-  if (window.length < 2 * n) return `No pace word: fewer than ${count} ${unit} on record.`
+  if (window.length < 2 * n) return `No pace word: fewer than ${count} ${unit} ${limited ? 'shown' : 'on record'}.`
   if (window.some((row) => row.growth === null)) return `No pace word: one of the last ${count} ${unit} is not comparable.`
-  if (quarters || !hasPrices(rows)) return null
+  if (quarters) return null
+  if (!hasPrices(rows)) return 'No pace word until inflation data is available.'
   if (window.some((row) => priceCase(row.growth, row.inflation) === 'high')) return 'No pace word: inflation too high to adjust in one of the last six years.'
   if (window.some((row) => realGrowth(row.growth, row.inflation) === null)) return 'No pace word: no price series for one of the last six years.'
   return null
@@ -121,40 +124,104 @@ export function formatGrowth(value: number): string {
   return `${value > 0 ? '+' : value < 0 ? '-' : ''}${Math.abs(value * 100).toFixed(1)}%`
 }
 
-type YearPoint = { periodEnd: string; year: number; value: number; currency: string | null }
-type ServedGrowth = { periodEnd: string; year: number; value: number | null; emptyReason: string | null }
+type YearPoint = {
+  periodEnd: string; year: number; value: number; currency: string | null
+  /** `dataQualityFlags.periodMonths`, when served. */
+  periodMonths?: number
+  /** `dataQualityFlags.currencyChange`, on the first published year in a new currency. */
+  currencyChange?: { from: string; to: string }
+}
+type ServedGrowth = {
+  periodEnd: string; year: number; value: number | null; emptyReason: string | null
+  /** `dataQualityFlags.growthReason`, on a growth row without a value. */
+  growthReason?: string | null
+  /** `dataQualityFlags.earlierCurrency`: a year before a currency change, whose amount is not published. */
+  earlierCurrency?: boolean
+}
 
-/** The backend's empty-growth reasons that mean "the year before was zero or below". */
+/** The backend's empty-growth reasons that mean "the year before was zero or below" (fallback for older rows). */
 const NEGATIVE_BASE = new Set(['nonpositive_comparison_base'])
 
 /**
- * One growth period per reported fiscal year, from served rows only: the reported years in
- * every currency they were reported in, the served growth rows (values and empty ones with
- * their `emptyReason`) and, optionally, served inflation and fiscal-year lengths, which the
- * pipeline does not serve yet. A reason is given only where the data supports it:
- * the first year; a gap in the years; a change of the reporting currency between two
- * reported years; a served empty growth row on a base of zero or below. Anything else
- * without a served value is "missing".
+ * The feature store's `growthReason` codes (finance-feature-store docs/financial-ratios-lot3.md,
+ * "Growth reasons"; closed vocabulary, never renamed or reused). An unknown code reads "missing".
+ */
+const SERVED_REASONS: Record<string, NoGrowth> = {
+  first: 'first',
+  currency: 'currency',
+  'negative-base': 'negative-base',
+  transition: 'transition',
+  'after-transition': 'after-transition',
+  definition: 'definition',
+  missing: 'missing',
+}
+
+const DAY = 86_400_000
+/** A fiscal year of 350 to 380 days is a normal year (the feature store's `NOMINAL_PERIODS`). */
+const NORMAL_YEAR_DAYS = [350, 380] as const
+
+/**
+ * A fiscal year's length in months: served (`periodMonths`) when the pipeline sends it, else
+ * inferred from the days since the year before ended, as the feature store does (days / 30.4375).
+ * Only years outside 350–380 days get a length; a normal year, and the first year, get none.
+ */
+export function fiscalYearMonths(periods: readonly { periodEnd: string; periodMonths?: number }[]): Array<number | undefined> {
+  return periods.map((point, index) => {
+    if (typeof point.periodMonths === 'number' && Number.isFinite(point.periodMonths)) return point.periodMonths
+    const before = periods[index - 1]
+    if (!before) return undefined
+    const days = (Date.parse(`${point.periodEnd.slice(0, 10)}T00:00:00Z`) - Date.parse(`${before.periodEnd.slice(0, 10)}T00:00:00Z`)) / DAY
+    if (!Number.isFinite(days) || (days >= NORMAL_YEAR_DAYS[0] && days <= NORMAL_YEAR_DAYS[1])) return undefined
+    // Longer than 18 months is a missing year, not a transition.
+    if (days > 548) return undefined
+    return Math.max(1, Math.round(days / 30.4375))
+  })
+}
+
+/**
+ * One growth period per fiscal year, from served rows only: the published years, and the years
+ * before a reporting-currency change whose growth is served without their amounts
+ * (`earlierCurrency`). The feature store's `growthReason` is read first. Without one (older
+ * rows), a reason is inferred only where the data supports it: the first year shown (on a
+ * plan-cut history, "the year before is not on your plan", unless the backend served that
+ * year's growth); a gap in the years; a change of the reporting currency; a fiscal year whose
+ * length was not twelve months (served `periodMonths`, else inferred from the period ends) and
+ * the year after it; an empty growth row on a base of zero or below. Anything else is "missing".
+ * Currency breaks come from the served `currencyChange`, else from the row currencies.
  */
 export function yearGrowthPeriods(
   revenue: readonly YearPoint[],
   growth: readonly ServedGrowth[],
-  options: { inflation?: (year: number, currency: string | null) => number | null; months?: ReadonlyMap<number, number> } = {},
+  options: { inflation?: (year: number, currency: string | null) => number | null; limited?: boolean } = {},
 ): { rows: GrowthPeriod[]; breaks: CurrencyBreak[] } {
+  const published = new Set(revenue.map((point) => point.periodEnd))
+  const change = revenue.find((point) => point.currencyChange)?.currencyChange
+  const earlier = growth.filter((row) => row.earlierCurrency && !published.has(row.periodEnd) && !revenue.some((point) => point.year === row.year))
+  const periods: Array<{ periodEnd: string; year: number; currency: string | null; periodMonths?: number; currencyChange?: { from: string; to: string } }> = [
+    ...revenue,
+    ...earlier.map((row) => ({ periodEnd: row.periodEnd, year: row.year, currency: change?.from ?? null })),
+  ].sort((a, b) => a.periodEnd.localeCompare(b.periodEnd))
   const breaks: CurrencyBreak[] = []
-  const rows = revenue.map((point, index): GrowthPeriod => {
-    const before = revenue[index - 1]
+  const lengths = fiscalYearMonths(periods)
+  const odd = (index: number) => lengths[index] !== undefined && lengths[index] !== 12
+  const rows = periods.map((point, index): GrowthPeriod => {
+    const before = periods[index - 1]
     const served = growth.find((row) => row.periodEnd === point.periodEnd) ?? growth.find((row) => row.year === point.year)
-    const months = options.months?.get(point.year)
+    const months = lengths[index]
+    const hasValue = served?.value !== null && served?.value !== undefined
+    const switched = point.currencyChange ?? (before?.currency && point.currency && before.currency !== point.currency ? { from: before.currency, to: point.currency } : undefined)
+    if (switched && before) breaks.push({ key: point.periodEnd, year: point.year, from: switched.from, to: switched.to })
     let reason: NoGrowth | undefined
-    if (!before) reason = 'first'
+    if (hasValue) reason = undefined
+    else if (served?.growthReason) reason = options.limited && served.growthReason === 'first' && !before ? 'before-plan' : SERVED_REASONS[served.growthReason] ?? 'missing'
+    else if (!before) reason = options.limited ? 'before-plan' : 'first'
     else if (before.year !== point.year - 1) reason = 'missing'
-    else if (before.currency && point.currency && before.currency !== point.currency) {
-      reason = 'currency'
-      breaks.push({ key: point.periodEnd, year: point.year, from: before.currency, to: point.currency })
-    } else if (months !== undefined && months !== 12) reason = 'transition'
-    else if ((options.months?.get(before.year) ?? 12) !== 12) reason = 'after-transition'
-    else if (served && served.value === null && served.emptyReason && NEGATIVE_BASE.has(served.emptyReason)) reason = 'negative-base'
+    else if (switched) reason = 'currency'
+    else if (odd(index)) reason = 'transition'
+    else if (odd(index - 1)) reason = 'after-transition'
+    else if (served?.emptyReason && NEGATIVE_BASE.has(served.emptyReason)) reason = 'negative-base'
+    // Older rows served a value across a short year; without a served reason the inference still holds it back.
+    if (hasValue && !served?.growthReason && before && (odd(index) || odd(index - 1)) && !lengthsServed(periods)) reason = odd(index) ? 'transition' : 'after-transition'
     const value = reason ? null : served?.value ?? null
     return {
       key: point.periodEnd,
@@ -167,4 +234,9 @@ export function yearGrowthPeriods(
     }
   })
   return { rows, breaks }
+}
+
+/** True when the pipeline served fiscal-year lengths: its growth values already respect them. */
+function lengthsServed(periods: readonly { periodMonths?: number }[]): boolean {
+  return periods.some((point) => point.periodMonths !== undefined)
 }

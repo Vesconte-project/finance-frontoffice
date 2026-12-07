@@ -30,10 +30,12 @@ const yy = (year: number) => `'${String(year).slice(-2)}`
 
 const REASONS: Record<NoGrowth, string> = {
   first: 'First year on record',
+  'before-plan': 'Year before not on your plan',
   currency: 'Reporting currency changed',
   'negative-base': 'Year before zero or below',
   transition: 'Fiscal year not 12 months',
   'after-transition': 'Year before was short',
+  definition: 'Definition changed',
   missing: 'Not comparable',
 }
 
@@ -134,7 +136,7 @@ function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, late
       {grid.map((g) => <line key={`gl-${g}`} className={styles.gridLine} x1={left} x2={box.width} y1={y(g)} y2={y(g)} />)}
       {rows.map((r, i) => {
         if (r.growth === null) {
-          return r.reason && r.reason !== 'first' ? <circle key={r.key} className={styles.noBar} cx={cx(i)} cy={y(0)} r={3} /> : null
+          return r.reason && r.reason !== 'first' && r.reason !== 'before-plan' ? <circle key={r.key} className={styles.noBar} cx={cx(i)} cy={y(0)} r={3} /> : null
         }
         const v = shownBar(r.growth)
         const clipped = clip !== null && Math.abs(r.growth) > clip
@@ -286,16 +288,16 @@ const METHOD = 'Inflation is the change in consumer prices in the reporting curr
 
 /**
  * The block under Revenue's main chart. Header: the latest growth figure and period, growth
- * after inflation when prices are served, and the pace word. The method sentence and the reason
- * a pace word is withheld sit behind the ⓘ.
+ * after inflation when prices are served, and the pace word (Years, only with prices). The
+ * method sentence and the reason a pace word is withheld sit behind the ⓘ.
  */
-export function GrowthBlock({ rows, breaks, quarters = false }: { rows: GrowthPeriod[]; breaks: CurrencyBreak[]; quarters?: boolean }) {
+export function GrowthBlock({ rows, breaks, quarters = false, limited = false }: { rows: GrowthPeriod[]; breaks: CurrencyBreak[]; quarters?: boolean; limited?: boolean }) {
   const tipId = `growth-method-${useId().replace(/:/g, '')}`
   if (rows.length < 2) return null
   const latest = rows.at(-1)!
   const prices = !quarters && hasPrices(rows)
   const word = growthWord(rows, quarters)
-  const gap = word ? null : growthWordGap(rows, quarters)
+  const gap = word ? null : growthWordGap(rows, quarters, limited)
   const real = prices ? realGrowth(latest.growth, latest.inflation) : null
   const when = quarters ? `${latest.quarter} FY${latest.year} on a year earlier` : `in fiscal ${latest.year}`
   return (

@@ -5,7 +5,8 @@
  * year in one colour, red when the year is below zero. A value that can go below zero gets no
  * tonal ramp inside the year. Hovering or tapping a year opens its four quarters in a label in
  * a band reserved above the bars, so it never covers data. Only a Q4 worked out from the year
- * is marked as worked out.
+ * is marked as worked out. A year without its four quarters (they do not add up to the year,
+ * or the plan cut them) shows its total only.
  */
 import { useState, type KeyboardEvent } from 'react'
 import ChartFrame, { ChartLabel, ChartPlot } from '@/components/stocks/research/ChartFrame'
@@ -41,7 +42,8 @@ function QuarterTag({ row, currency }: { row: YearRow; currency: string }) {
         <span className={styles.tagValue} data-negative={(row.total ?? 0) < 0 ? 'true' : undefined}>{money(row.total ?? 0, currency)}</span>
         {derived ? <em className={styles.ytNote}>{`${derived} worked out`}</em> : null}
       </span>
-      <span className={styles.ytQuarters}>
+      {/* A year whose quarters do not add up to it, or were cut by the plan, shows its total only. */}
+      {row.quarters.length === 4 ? <span className={styles.ytQuarters}>
         {points.map((p, i) => (
           <span key={QUARTERS[i]} className={styles.ytQuarter}>
             <svg viewBox={`0 0 20 ${h}`} width="20" height={h} aria-hidden="true" className={styles.ytMini}>
@@ -52,7 +54,7 @@ function QuarterTag({ row, currency }: { row: YearRow; currency: string }) {
             {p ? <span className={styles.tagValue} data-negative={p.value < 0 ? 'true' : undefined}>{money(p.value, currency)}</span> : <MissingValue reason={MISSING_REASON.notReported} subject={`${QUARTERS[i]} free cash flow`} />}
           </span>
         ))}
-      </span>
+      </span> : null}
     </>
   )
 }
@@ -140,7 +142,7 @@ export function FcfTotals({ rows, currency }: { rows: YearRow[]; currency: strin
         <TotalsPlot key="compact" rows={full} currency={currency} box={{ width: 320, height: 250 }} compact active={active} setActive={setActive} />
       </ChartFrame>
       <span className={styles.visuallyHidden} role="status">
-        {row ? `FY${row.year}: ${money(row.total ?? 0, currency)}. ${row.quarters.map((q) => `${q.quarter} ${money(q.value, currency)}`).join(', ')}` : ''}
+        {row ? `FY${row.year}: ${money(row.total ?? 0, currency)}.${row.quarters.length ? ` ${row.quarters.map((q) => `${q.quarter} ${money(q.value, currency)}`).join(', ')}` : ''}` : ''}
       </span>
     </div>
   )

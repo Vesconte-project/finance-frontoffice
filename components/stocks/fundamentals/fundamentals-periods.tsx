@@ -5,19 +5,21 @@
  * | Chapter          | Years                        | Quarters                      |
  * | Revenue          | split-year bars + Growth     | window + strip + lock         |
  * | Operating margin | year bars                    | "Years only"                  |
- * | Cash and debt    | year-end rows                | latest 8 quarter ends         |
+ * | Cash and debt    | year-end rows                | latest quarter ends (up to 8) |
  * | Free cash flow   | year bars, quarters on hover | one series, year lines        |
  * | Dividends paid   | split-year bars              | window (Q4 marked worked out) |
+ *
+ * In Quarters, a chapter without quarterly rows keeps its Years drawing and says "Years only".
  */
 import type { ReactNode } from 'react'
 import CashDebtChart from '@/components/stocks/fundamentals/CashDebtChart'
 import type { CashDebtPoint } from '@/lib/capital-statements'
 import type { CurrencyBreak, GrowthPeriod } from '@/lib/revenue-growth'
-import { onlyYearDerived, quarterPoints, yearRows, type QuarterPoint, type StatementPeriod } from '@/lib/statement-period'
+import { lockedPeriods, onlyYearDerived, quarterPoints, yearRows, type HistoryTier, type QuarterPoint, type StatementPeriod } from '@/lib/statement-period'
 import type { ReportedPoint } from '@/lib/statement-reading'
 import { FcfTotals } from './FcfTotals'
 import { GrowthBlock, GrowthYearsOnly } from './GrowthChart'
-import { PeriodControl, QuarterWindow, SplitYears, type QuarterLock } from './PeriodCharts'
+import { PeriodControl, QuarterWindow, SplitYears, type QuarterAvailability } from './PeriodCharts'
 import styles from './PeriodCharts.module.css'
 
 export type SeriesSet = {
@@ -30,15 +32,19 @@ export type SeriesSet = {
 export type PeriodInput = {
   /** The period asked for in the address; years when the company files no quarters. */
   period: StatementPeriod
-  hasQuarters: boolean
+  /** Whether quarters were served: 'unknown' when a quarterly read failed or was unavailable. */
+  quarters: QuarterAvailability
   ticker: string
   currency: string
   annual: SeriesSet
   quarterly: SeriesSet
   /** Revenue growth per fiscal year, with the reason a year has none. */
   growth: { rows: GrowthPeriod[]; breaks: CurrencyBreak[] }
-  /** The plan's edge in the Quarters windows; none for a subscription or an uncut history. */
-  lock?: QuarterLock
+  /** The reader's history tier and today's date: each series' plan edge is worked out from its own first quarter. */
+  tier: HistoryTier
+  today: string
+  /** The plan cut the annual history: the first year's growth is "not on your plan", not "first on record". */
+  historyLimited: boolean
 }
 
 export type ChapterOverride = { chart?: ReactNode; actions?: ReactNode; note?: string }
@@ -53,31 +59,37 @@ export type PeriodViews = {
 }
 
 const FCF_NOTE = 'Below zero, the business used more cash than it made.'
+const YEARS_ONLY = <span className={styles.mark} data-annual-only="">Years only</span>
 
 export function periodViews(input: PeriodInput): PeriodViews {
-  const { annual, quarterly, ticker, currency, lock } = input
-  const q = input.hasQuarters && input.period === 'quarterly'
-  const quarters = input.hasQuarters ? quarterly : { revenue: [], cashDebt: [], fcf: [], dividendsPaid: [] }
+  const { annual, quarterly, ticker, currency, tier, today } = input
+  const served = input.quarters === 'yes'
+  const q = served && input.period === 'quarterly'
+  const quarters = served ? quarterly : { revenue: [], cashDebt: [], fcf: [], dividendsPaid: [] }
   const revenueQ = quarterPoints(quarters.revenue)
   const fcfQ = onlyYearDerived(quarterPoints(quarters.fcf))
   const dividendsQ = onlyYearDerived(quarterPoints(quarters.dividendsPaid))
   const top = (
     <div className={styles.pageBar} data-period-bar="">
       <p className={styles.pageBarLabel}>{q ? 'Each fiscal quarter' : 'Each fiscal year'}</p>
-      <PeriodControl quarterly={q} available={input.hasQuarters} />
+      <PeriodControl quarterly={q} available={input.quarters} />
     </div>
   )
   // Each series is written in its own rows' currency (converted only when every amount converted).
   const own = (points: readonly ReportedPoint[]) => points.at(-1)?.currency ?? currency
-  const window = (points: QuarterPoint[], series: readonly ReportedPoint[], label: string, yearLines = false) => (
-    <QuarterWindow points={points} currency={own(series)} ariaLabel={label} lock={lock} ticker={ticker} yearLines={yearLines} />
-  )
+  // Each series' plan edge comes from its own first quarter: a company that began paying
+  // dividends recently has nothing withheld there, so that window gets no lock.
+  const window = (points: QuarterPoint[], series: readonly ReportedPoint[], label: string, yearLines = false) => {
+    const fake = tier === 'subscription' ? 0 : lockedPeriods(tier, 'quarterly', points[0]?.periodEnd, today)
+    const lock = fake > 0 ? { kind: tier === 'free' ? 'free' as const : 'signed-out' as const, fake } : undefined
+    return <QuarterWindow points={points} currency={own(series)} ariaLabel={label} lock={lock} ticker={ticker} yearLines={yearLines} />
+  }
 
   const years: PeriodViews = {
     top,
     revenue: annual.revenue.length ? {
       chart: <SplitYears rows={yearRows(annual.revenue, revenueQ)} currency={own(annual.revenue)} ariaLabel="Reported revenue by fiscal year, each year made of its quarters" />,
-      below: <GrowthBlock rows={input.growth.rows} breaks={input.growth.breaks} />,
+      below: <GrowthBlock rows={input.growth.rows} breaks={input.growth.breaks} limited={input.historyLimited} />,
     } : undefined,
     fcf: annual.fcf.length ? { chart: <FcfTotals rows={yearRows(annual.fcf, fcfQ)} currency={own(annual.fcf)} />, note: FCF_NOTE } : undefined,
     dividendsPaid: annual.dividendsPaid.length ? {
@@ -86,13 +98,16 @@ export function periodViews(input: PeriodInput): PeriodViews {
   }
   if (!q) return years
 
-  // A chapter without quarters of its own keeps its Years drawing.
+  // A chapter without quarters of its own keeps its Years drawing and says "Years only".
+  const cashRows = quarters.cashDebt.slice(-8)
   return {
     top,
     revenue: revenueQ.length ? { chart: window(revenueQ, quarters.revenue, 'Reported revenue by fiscal quarter'), below: <GrowthYearsOnly /> } : years.revenue,
-    margin: { actions: <span className={styles.mark} data-annual-only="">Years only</span> },
-    cash: quarters.cashDebt.length ? { chart: <CashDebtChart points={quarters.cashDebt.slice(-8)} />, note: 'Rows are the latest 8 quarter ends.' } : undefined,
-    fcf: fcfQ.length ? { chart: window(fcfQ, quarters.fcf, 'Free cash flow by fiscal quarter', true), note: FCF_NOTE } : years.fcf,
-    dividendsPaid: dividendsQ.length ? { chart: window(dividendsQ, quarters.dividendsPaid, 'Total dividends paid by fiscal quarter') } : years.dividendsPaid,
+    margin: { actions: YEARS_ONLY },
+    cash: cashRows.length
+      ? { chart: <CashDebtChart points={cashRows} />, note: cashRows.length === 1 ? 'The row is the latest quarter end.' : `Rows are the latest ${cashRows.length} quarter ends.` }
+      : { actions: YEARS_ONLY },
+    fcf: fcfQ.length ? { chart: window(fcfQ, quarters.fcf, 'Free cash flow by fiscal quarter', true), note: FCF_NOTE } : { ...years.fcf, actions: YEARS_ONLY },
+    dividendsPaid: dividendsQ.length ? { chart: window(dividendsQ, quarters.dividendsPaid, 'Total dividends paid by fiscal quarter') } : { ...years.dividendsPaid, actions: YEARS_ONLY },
   }
 }

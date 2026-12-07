@@ -92,6 +92,9 @@
 .qbar { fill: color-mix(in srgb, var(--chapter-measure, var(--text)) 62%, transparent); }
 .qbar[data-strong='true'] { fill: var(--chapter-measure, var(--text)); }
 .qbar[data-negative='true'] { fill: color-mix(in srgb, var(--down) 70%, transparent); }
+.qbar[data-state='dim'] { opacity: 0.4; }
+.qbar[data-state='lit'] { fill: var(--chapter-measure, var(--text)); }
+.qbar[data-state='lit'][data-negative='true'] { fill: var(--down); }
 /* A light line where a fiscal year starts. */
 .yearLine { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
 

@@ -17,14 +17,16 @@ import {
   lockedPreviewHeights,
   onlyYearDerived,
   quarterAxis,
+  quarterChange,
   quarterPoints,
+  quarterSlots,
   statementPeriod,
   windowPeriods,
   windowRange,
   windowStart,
   yearRows,
 } from '../lib/statement-period'
-import { annualGrowthRows, annualSeries, periodSeries, type StatementRowLike } from '../lib/statement-reading'
+import { annualGrowthRows, annualSeries, annualSeriesEveryCurrency, periodSeries, type StatementRowLike } from '../lib/statement-reading'
 import { capitalHistory } from '../lib/capital-statements'
 import { cashForOwners } from '../lib/cash-for-owners'
 
@@ -60,20 +62,27 @@ test('growth figures show one decimal with a sign', () => {
 
 /* --------------------------------------------------------------- pace word */
 
-test('without a price series the pace word is judged on reported growth, medians of 3 against 3', () => {
-  assert.equal(growthWord(series([0.05, 0.05, 0.05, 0.1, 0.1, 0.1]), false), 'Growing faster')
-  assert.equal(growthWord(series([0.1, 0.1, 0.1, 0.05, 0.05, 0.05]), false), 'Growing slower')
-  assert.equal(growthWord(series([0.05, 0.06, 0.05, 0.055, 0.06, 0.05]), false), 'Steady')
-  assert.equal(growthWord(series([0.05, 0.05, 0.05, -0.02, -0.01, 0.01]), false), 'Shrinking')
+test('Years: no pace word without a price series, and the ⓘ says so in one sentence', () => {
+  assert.equal(growthWord(series([0.05, 0.05, 0.05, 0.1, 0.1, 0.1]), false), null)
+  assert.equal(growthWordGap(series([0.05, 0.05, 0.05, 0.1, 0.1, 0.1]), false), 'No pace word until inflation data is available.')
+})
+
+test('the pace word compares medians of 3 against 3, after inflation', () => {
+  const flat = (values: number[]) => series(values, values.map(() => 0))
+  assert.equal(growthWord(flat([0.05, 0.05, 0.05, 0.1, 0.1, 0.1]), false), 'Growing faster')
+  assert.equal(growthWord(flat([0.1, 0.1, 0.1, 0.05, 0.05, 0.05]), false), 'Growing slower')
+  assert.equal(growthWord(flat([0.05, 0.06, 0.05, 0.055, 0.06, 0.05]), false), 'Steady')
+  assert.equal(growthWord(flat([0.05, 0.05, 0.05, -0.02, -0.01, 0.01]), false), 'Shrinking')
   // Dead band: max(1.5 points, |earlier median| / 4). Earlier 20%: band 5 points, so +4 points is steady.
-  assert.equal(growthWord(series([0.2, 0.2, 0.2, 0.24, 0.24, 0.24]), false), 'Steady')
-  assert.equal(growthWord(series([0.2, 0.2, 0.2, 0.26, 0.26, 0.26]), false), 'Growing faster')
-  assert.equal(growthWordGap(series([0.05, 0.05, 0.05, 0.1, 0.1, 0.1]), false), null)
+  assert.equal(growthWord(flat([0.2, 0.2, 0.2, 0.24, 0.24, 0.24]), false), 'Steady')
+  assert.equal(growthWord(flat([0.2, 0.2, 0.2, 0.26, 0.26, 0.26]), false), 'Growing faster')
+  assert.equal(growthWordGap(flat([0.05, 0.05, 0.05, 0.1, 0.1, 0.1]), false), null)
 })
 
 test('no pace word with too few or non-comparable periods, and the ⓘ says why', () => {
   assert.equal(growthWord(series([0.05, 0.05, 0.1, 0.1, 0.1]), false), null)
   assert.equal(growthWordGap(series([0.05, 0.05, 0.1, 0.1, 0.1]), false), 'No pace word: fewer than six years on record.')
+  assert.equal(growthWordGap(series([0.05, 0.05, 0.1, 0.1, 0.1]), false, true), 'No pace word: fewer than six years shown.', 'a plan-cut history is not the record')
   assert.equal(growthWord(series([0.05, null, 0.05, 0.1, 0.1, 0.1]), false), null)
   assert.equal(growthWordGap(series([0.05, null, 0.05, 0.1, 0.1, 0.1]), false), 'No pace word: one of the last six years is not comparable.')
   // Quarters: four against four, eight needed.
@@ -136,14 +145,69 @@ test('growth periods carry a reason only where the served data supports it', () 
   assert.ok(rows.every((row) => row.inflation === null), 'no price series is served yet')
 })
 
-test('fiscal-year lengths and inflation switch on from optional inputs, without a new shape', () => {
-  const revenue = [2014, 2015, 2016, 2017].map((year) => ({ periodEnd: `${year}-09-30`, year, value: 1e9, currency: 'USD' }))
+test('a fiscal year that was not twelve months long is inferred from the period ends; served values win', () => {
+  // FY2015 ends in June after a September year end: a 9-month year. FY2016 compares 12 months with 9.
+  const ends: Record<number, string> = { 2013: '2013-09-30', 2014: '2014-09-30', 2015: '2015-06-30', 2016: '2016-06-30', 2017: '2017-06-30' }
+  const revenue = Object.entries(ends).map(([year, periodEnd]) => ({ periodEnd, year: Number(year), value: 1e9, currency: 'USD' }))
   const growth = revenue.slice(1).map((point) => ({ periodEnd: point.periodEnd, year: point.year, value: 0.05, emptyReason: null }))
-  const { rows } = yearGrowthPeriods(revenue, growth, { months: new Map([[2015, 9]]), inflation: (year) => (year === 2017 ? 0.02 : null) })
-  assert.deepEqual(rows.map((row) => row.reason ?? null), ['first', 'transition', 'after-transition', null])
-  assert.equal(rows[1].months, 9)
-  assert.equal(rows[3].inflation, 0.02)
-  assert.equal(priceCase(rows[3].growth, rows[3].inflation), 'above')
+  growth[2].value = 0.368
+  const { rows } = yearGrowthPeriods(revenue, growth, { inflation: (year) => (year === 2017 ? 0.02 : null) })
+  assert.deepEqual(rows.map((row) => [row.year, row.growth, row.reason ?? null]), [
+    [2013, null, 'first'], [2014, 0.05, null], [2015, null, 'transition'], [2016, null, 'after-transition'], [2017, 0.05, null],
+  ])
+  assert.equal(rows[2].months, 9)
+  assert.equal(rows[4].inflation, 0.02)
+  assert.equal(priceCase(rows[4].growth, rows[4].inflation), 'above')
+  // Served length and served reason are preferred to the inference.
+  const served = yearGrowthPeriods(
+    revenue.map((point) => (point.year === 2015 ? { ...point, periodMonths: 12 } : point)),
+    growth.map((row) => (row.year === 2017 ? { ...row, value: null, growthReason: 'definition' } : row)),
+  ).rows
+  assert.deepEqual(served.map((row) => row.reason ?? null), ['first', null, null, null, 'definition'])
+})
+
+test('the feature store\'s flags are read from dataQualityFlags: reasons, lengths, currency eras', () => {
+  const row = (lineItemId: string, year: number, value: number | null, flags: Record<string, unknown>, currency: string | null = null): StatementRowLike => ({
+    lineItemId, displayLabel: lineItemId, value, currency, periodType: 'annual', fiscalYear: year, periodEnd: `${year}-12-31`,
+    source: lineItemId === 'revenue' ? 'fixture' : 'derived_reported_statements', dataQualityFlags: flags,
+  })
+  const rows = [
+    // USD years: amounts not published, growth published with earlierCurrency.
+    row('revenue_growth_yoy', 2017, null, { growthReason: 'first', earlierCurrency: true }),
+    row('revenue_growth_yoy', 2018, 0.04, { earlierCurrency: true }),
+    row('revenue', 2019, 1.2e9, { periodMonths: 12, currencyChange: { from: 'USD', to: 'EUR', firstPeriodEnd: '2019-12-31', firstFiscalYear: 2019, earlierPeriods: 2 } }, 'EUR'),
+    row('revenue_growth_yoy', 2019, null, { growthReason: 'currency' }),
+    row('revenue', 2020, 1.3e9, { periodMonths: 12 }, 'EUR'),
+    row('revenue_growth_yoy', 2020, 0.083, {}),
+  ]
+  const revenue = annualSeriesEveryCurrency(rows, 'revenue')
+  assert.deepEqual(revenue[0].currencyChange, { from: 'USD', to: 'EUR', firstPeriodEnd: '2019-12-31', firstFiscalYear: 2019 })
+  assert.equal(revenue[0].periodMonths, 12)
+  const { rows: periods, breaks } = yearGrowthPeriods(revenue, annualGrowthRows(rows, 'revenueGrowth'))
+  assert.deepEqual(periods.map((p) => [p.year, p.growth, p.reason ?? null, p.currency]), [
+    [2017, null, 'first', 'USD'], [2018, 0.04, null, 'USD'], [2019, null, 'currency', 'EUR'], [2020, 0.083, null, 'EUR'],
+  ])
+  assert.deepEqual(breaks, [{ key: '2019-12-31', year: 2019, from: 'USD', to: 'EUR' }])
+})
+
+test('on a plan-cut history the first year uses served growth, else says the year before is not on the plan', () => {
+  const revenue = [2022, 2023].map((year) => ({ periodEnd: `${year}-09-30`, year, value: 1e9, currency: 'USD' }))
+  const withServed = yearGrowthPeriods(revenue, [{ periodEnd: '2022-09-30', year: 2022, value: 0.07, emptyReason: null }, { periodEnd: '2023-09-30', year: 2023, value: 0.05, emptyReason: null }], { limited: true }).rows
+  assert.deepEqual(withServed.map((row) => row.growth), [0.07, 0.05])
+  const without = yearGrowthPeriods(revenue, [{ periodEnd: '2023-09-30', year: 2023, value: 0.05, emptyReason: null }], { limited: true }).rows
+  assert.equal(without[0].reason, 'before-plan')
+})
+
+test('a missing quarter leaves a gap slot; change on a year earlier needs a positive base', () => {
+  const q = (year: number, quarter: string, value: number) => ({ periodEnd: `${year}-${quarter}`, year, quarter, value })
+  const slots = quarterSlots([q(2024, 'Q3', 1), q(2024, 'Q4', 1), q(2025, 'Q2', 1)])
+  assert.deepEqual(slots.map((slot) => [slot.year, slot.quarter, slot.point ? 'served' : 'gap']), [
+    [2024, 'Q3', 'served'], [2024, 'Q4', 'served'], [2025, 'Q1', 'gap'], [2025, 'Q2', 'served'],
+  ])
+  const points = [q(2024, 'Q1', 100), q(2025, 'Q1', 110), q(2024, 'Q2', -5), q(2025, 'Q2', 10)]
+  assert.ok(Math.abs((quarterChange(points, points[1]) as number) - 0.1) < 1e-12)
+  assert.equal(quarterChange(points, points[3]), null, 'base below zero')
+  assert.equal(quarterChange(points, points[0]), null, 'no year before')
 })
 
 /* --------------------------------------------------------------- plan window */
@@ -176,7 +240,8 @@ test('locked periods count from the plan windows, and only when the history was 
   // A company listed a year ago: nothing withheld, no lock, whatever the real history's length.
   assert.equal(lockedPeriods('anonymous', 'quarterly', '2025-12-31', '2026-12-07'), 0)
   assert.equal(lockedPeriods('anonymous', 'quarterly', undefined, '2026-12-07'), 0)
-  assert.equal(lockedPeriods('anonymous', 'annual', '2025-09-30', '2026-12-07'), 0)
+  assert.equal(lockedPeriods('anonymous', 'annual', '2025-09-30', '2026-12-07'), 3, 'years: the first year ends within a year of the cut')
+  assert.equal(lockedPeriods('anonymous', 'annual', '2026-09-30', '2026-12-07'), 0)
   // Served from well before the window start: not cut for this reader, no lock.
   assert.equal(lockedPeriods('free', 'quarterly', '2011-03-31', '2026-12-07'), 0)
 })
@@ -267,7 +332,7 @@ test('served growth rows keep their empty reason', () => {
     { lineItemId: 'revenue_growth_yoy', displayLabel: 'Revenue growth', value: 0.1, currency: null, periodType: 'annual', fiscalYear: 2010, periodEnd: '2010-12-31', source: 'derived_reported_statements' },
   ]
   assert.deepEqual(annualGrowthRows(rows, 'revenueGrowth'), [
-    { periodEnd: '2009-12-31', year: 2009, value: null, emptyReason: 'nonpositive_comparison_base' },
-    { periodEnd: '2010-12-31', year: 2010, value: 0.1, emptyReason: null },
+    { periodEnd: '2009-12-31', year: 2009, value: null, emptyReason: 'nonpositive_comparison_base', growthReason: null, earlierCurrency: false },
+    { periodEnd: '2010-12-31', year: 2010, value: 0.1, emptyReason: null, growthReason: null, earlierCurrency: false },
   ])
 })
