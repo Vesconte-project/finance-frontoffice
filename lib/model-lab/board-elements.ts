@@ -164,8 +164,10 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
     },
     {
       // The key's words and marks need no data: drawn as content (FV-37 keeps "Being built" for unserved data).
+      // Its size is the three marks every strip draws (Latest run, Earlier, Kept); the board's 310 px adds the
+      // "Chance range" item, drawn only when there is a band to key, a lock or Being built (`rangeKey`).
       id: 'home.legend', name: 'Legend', board: '1.1 · Lab home', drawn: 'content',
-      at: { desktop: { width: 310, height: 24 }, tablet: { width: 310, height: 24 }, phone: { width: 160, height: 24 } },
+      at: { desktop: { width: 200, height: 24 }, tablet: { width: 200, height: 24 }, phone: { width: 160, height: 24 } },
     },
     {
       id: 'home.price-stamp', name: 'Price stamp', board: '1.1 · Lab home',

@@ -74,6 +74,9 @@ const Home = load('components/model-lab/home/LabHome.tsx', {
   '@/components/ui/PromptPanel': Leaf,
   '@/components/ui/Button': { buttonClass: () => '' },
   '@/components/model-lab/home/RunStrip': Strip,
+  // The price stamp holds a date, not a run's number; the key's reason words are the result pages'.
+  '@/components/model-lab/frame/PricesStamp': { default: Leaf },
+  '@/lib/model-lab/results': { reasonWord: (reason) => reason, reasonText: () => '' },
   '@/lib/model-lab/capabilities': { capabilityTag: () => ({ tag: 'Open', reason: '' }) },
   '@/lib/model-lab/frame': frame,
   '@/lib/model-lab/lab-home': labHome,

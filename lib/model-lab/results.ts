@@ -852,6 +852,10 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   snapshot_hash_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'No content hash was recorded.' },
   // The resolved dataset and each stock's prices in it (finance-backend #207, `platform_datasets.dataset_facts`).
   cutoff_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'The day this research data ends was not recorded.' },
+  // Why the capabilities serve no dataset at all (top-level `unavailable.dataset`).
+  dataset_not_published: { word: MISSING_REASON.notReported, detail: 'No research data is published.' },
+  capabilities_unread: { word: MISSING_REASON.notLoaded, detail: 'The date did not load.' },
+  dataset_unreadable: { word: MISSING_REASON.notKnown, detail: 'The research data cannot be read.' },
   not_in_dataset: { word: MISSING_REASON.notKnown, detail: 'This stock is not in the research data.' },
   first_day_not_recorded: { word: MISSING_REASON.notRecorded, detail: 'The first day of prices was not recorded.' },
   no_price_shard: { word: MISSING_REASON.notKnown, detail: 'The research data holds no prices for this stock.' },

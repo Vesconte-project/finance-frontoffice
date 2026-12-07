@@ -4,7 +4,9 @@ import { parseCapabilities } from '../lib/model-lab/capabilities'
 import { ModelLabError, type ThesisSummary } from '../lib/model-lab/contract'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, fixtureWorldName, parseFixtureState, resetFixtureWorld, worldNamed, type FixtureState } from '../lib/model-lab/fixtures/source'
-import { benchmarkSymbol, formatMeasure, jobsToRead, latestPair, measureFor, modelShort, position, thesisRuns, tickLabel, totalRuns, worthComparing } from '../lib/model-lab/run-strip'
+import { benchmarkSymbol, formatMeasure, groupMeasure, jobsToRead, latestPair, lineBand, measureFor, modelShort, position, rangeKey, rangeRows, thesisRuns, tickLabel, totalRuns, worthComparing } from '../lib/model-lab/run-strip'
+import { readDatasetStamp, readResolvedDataset } from '../lib/model-lab/dataset'
+import { reasonText, reasonWord } from '../lib/model-lab/results'
 import { RECENT_RUNS, jobInfo, modelsByJob, recentRunsJob, stocksLabel, thesesByJob, thesisFamily } from '../lib/model-lab/lab-home'
 import type { ModelSummary } from '../lib/model-lab/models'
 import type { RunIndexItem, RunIndexPage } from '../lib/model-lab/run-index'
@@ -294,9 +296,12 @@ test('a job’s measure: points ahead of its one benchmark for Beat, return afte
   assert.deepEqual(beat.ticks, [-15, -10, -5, 0, 5, 10, 15])
   // Two benchmarks in one group: no symbol is named.
   assert.equal(measureFor('beat', ['SPY', 'QQQ'], []).title, 'Points ahead of benchmark, after costs')
-  assert.equal(measureFor('beat', ['SPY'], [22.4]).max, 25)
+  // Widened in a nice step (1, 2, 5 × 10ⁿ), never into more than seven labels.
+  assert.deepEqual(measureFor('beat', ['SPY'], [22.4]).ticks, [-30, -20, -10, 0, 10, 20, 30])
   const rise = measureFor('rise', [], [51.1, -14])
   assert.deepEqual([rise.kind, rise.title, rise.min, rise.max], ['return', 'Return after costs', -20, 60])
+  assert.deepEqual(rise.ticks, [-20, 0, 20, 40, 60])
+  assert.deepEqual(measureFor('rise', [], []).ticks, [-10, 0, 10, 20, 30, 40])
   assert.equal(position(0, beat), 0.5)
   assert.equal(position(99, beat), 1)
   // Units as served: points without %, percent with it, a true minus.
@@ -358,4 +363,112 @@ test('the home\'s job groups and "N more jobs" never hide rows behind a closed <
   assert.match(fold, /className="flex items-center gap-x-3 sm:hidden"/)
   assert.match(home, /<JobFold\n\s+kind="job"/)
   assert.match(home, /<JobFold\n\s+kind="more"/)
+})
+
+/* ---------- the chance range on the strip (the thesis line's served 90% range) ---------- */
+
+const beatRuns = (items: readonly RunIndexItem[]): RunIndexPage => ({ job: 'beat', items, nextCursor: null, counts: { total: items.length, byJob: { beat: items.length }, jobNotRecorded: 0 } })
+
+test('the range is drawn only on the latest mark of the line’s own run, in points, and is never derived', () => {
+  const runs = beatRuns([points({ testId: 'new', thesisId: 'a' }, 3.9), points({ testId: 'old', thesisId: 'a' }, -0.9)])
+  const marks = thesisRuns(runs, 'a', { kind: 'points' })!.marks
+  const line = thesis('a', 'beat', { testId: 'new', excessPoints: 3.9, excessPointsInterval90: [-6.7, 13.8] })
+  assert.deepEqual(lineBand(line, marks, { kind: 'points' }), [-6.7, 13.8])
+  // Another run than the strip's latest, another measure, a draft, or no range served: nothing.
+  assert.equal(lineBand({ ...line, testId: 'old' }, marks, { kind: 'points' }), null)
+  assert.equal(lineBand(line, marks, { kind: 'return' }), null)
+  assert.equal(lineBand({ ...line, status: 'draft' }, marks, { kind: 'points' }), null)
+  assert.equal(lineBand({ ...line, excessPointsInterval90: null }, marks, { kind: 'points' }), null)
+  assert.equal(lineBand(line, [], { kind: 'points' }), null)
+})
+
+test('the "Chance range" key item: with a drawn band, locked by the plan, Being built when nothing serves it, else none', () => {
+  const marks = thesisRuns(beatRuns([points({ testId: 'x', thesisId: 'a' }, 2)]), 'a', { kind: 'points' })!.marks
+  const row = (over: Partial<ThesisSummary>) => ({ thesis: thesis('a', 'beat', { testId: 'x', excessPoints: 2, ...over }), marks })
+  const missing = (reason: string, over: Partial<ThesisSummary> = {}) => row({ excessPointsInterval90: null, unavailable: { excessPointsInterval90: reason }, ...over })
+  assert.deepEqual(rangeKey([row({ excessPointsInterval90: [-1, 5] })]), { state: 'drawn' })
+  // The plan withholds a range a line has a point for: "Locked · plan", whatever else the rows say.
+  assert.deepEqual(rangeKey([missing('test_is_a_set'), missing('pro_plan_required')]), { state: 'locked', reason: 'pro_plan_required' })
+  // A plan reason on a line with no point keys nothing.
+  assert.deepEqual(rangeKey([missing('pro_plan_required', { excessPoints: null })]), { state: 'none' })
+  // Served as missing for a run's own reason: the rows say it; the legend keys no band.
+  for (const reason of ['test_is_a_set', 'results_expired', 'too_few_trading_days', 'something_new']) assert.deepEqual(rangeKey([missing(reason)]), { state: 'none' }, reason)
+  // Every row serves a range, but none is on its strip's latest mark: nothing to key, and not Being built.
+  assert.deepEqual(rangeKey([row({ excessPointsInterval90: [-1, 5], testId: 'older' })]), { state: 'none' })
+  // An older platform (absent field), the run index's own reason, or no row at all: Being built.
+  assert.deepEqual(rangeKey([missing('not_served'), missing('not_in_durable_record')]), { state: 'not-served' })
+  assert.deepEqual(rangeKey([]), { state: 'not-served' })
+  // Only tested theses of the points measure, from the job's read, speak for the key.
+  const groups = [{ job: 'beat' as const, theses: [{ thesis: thesis('a', 'beat', { testId: 'x' }) }, { thesis: thesis('d', 'beat', { status: 'draft' }) }] }, { job: 'rise' as const, theses: [{ thesis: thesis('r', 'rise') }] }]
+  const rows = rangeRows(groups, (job) => (job === 'beat' ? beatRuns([points({ testId: 'x', thesisId: 'a' }, 2)]) : null))
+  assert.deepEqual(rows.map((r) => [r.thesis.id, r.marks.length]), [['a', 1]])
+})
+
+test('the Lab home draws a served range on the board account and keeps the scale around it', async () => {
+  const s = source({ account: 'board' })
+  const theses = await s.listTheses()
+  const runs = await s.listRuns({ job: 'beat', limit: 100 })
+  const drawn = theses.flatMap((t) => {
+    const band = lineBand(t, thesisRuns(runs, t.id, { kind: 'points' })?.marks ?? [], { kind: 'points' })
+    return band ? [band] : []
+  })
+  assert.ok(drawn.length > 0)
+  // The group's own scale (groupMeasure) holds every band it draws.
+  const beat = thesesByJob(theses, [], catalogue).find((g) => g.job === 'beat')!
+  const measure = groupMeasure(beat, runs)
+  for (const [lo, hi] of drawn) assert.ok(measure.min <= lo && hi <= measure.max)
+  // Free: the plan's reason, never a range.
+  const free = await source({ account: 'board', plan: 'free' }).listTheses()
+  assert.ok(free.every((t) => t.excessPointsInterval90 === null))
+  assert.ok(free.some((t) => t.unavailable?.excessPointsInterval90 === 'pro_plan_required'))
+})
+
+test('the capabilities serve the research data’s last day, or why not; Being built only when neither key is sent', async () => {
+  const body = (dataset: unknown, unavailable?: unknown) => ({ ...(structuredClone(CAPABILITIES_V1) as Record<string, unknown>), ...(dataset === undefined ? {} : { dataset }), ...(unavailable === undefined ? {} : { unavailable }) })
+  const read = (dataset: unknown, unavailable?: unknown) => parseCapabilities(body(dataset, unavailable)).dataset
+  // An older platform sends neither key: Being built.
+  assert.deepEqual(read(undefined), { state: 'not-served' })
+  // Null with its served reason: the reason, in the dashed mark.
+  assert.deepEqual(read(null, { dataset: 'dataset_not_published' }), { state: 'missing', reason: 'dataset_not_published' })
+  assert.deepEqual(read(null, { dataset: 'dataset_unreadable' }), { state: 'missing', reason: 'dataset_unreadable' })
+  // Sent but unreadable, or null without a reason: missing, reason not known; never Being built.
+  for (const bad of [null, 'x', { sha256: 'ab', cutoff: 'Nov 11' }, { sha256: 'ab', cutoff: null, unavailable: {} }, { cutoff: '2026-11-11', unavailable: {} }]) assert.deepEqual(read(bad), { state: 'missing', reason: null }, JSON.stringify(bad))
+  assert.deepEqual(read({ sha256: 'ab', cutoff: '2026-11-11', unavailable: {} }), { state: 'served', dataset: { sha256: 'ab', cutoff: '2026-11-11', unavailable: {} } })
+  assert.deepEqual(read({ sha256: 'ab', cutoff: null, unavailable: { cutoff: 'cutoff_not_recorded' } }), { state: 'served', dataset: { sha256: 'ab', cutoff: null, unavailable: { cutoff: 'cutoff_not_recorded' } } })
+  // `sha256` missing while every other field is valid: no dataset.
+  assert.equal(readResolvedDataset({ cutoff: '2026-11-11', unavailable: {} }), null)
+  assert.deepEqual(readDatasetStamp(undefined, { dataset: 'dataset_not_published' }), { state: 'missing', reason: 'dataset_not_published' })
+  // The reasons in the result pages' words: short, factual, in the budget.
+  assert.deepEqual([reasonWord('dataset_not_published'), reasonWord('dataset_unreadable'), reasonWord('cutoff_not_recorded')], ['Not reported', 'Not known', 'Not recorded'])
+  for (const code of ['dataset_not_published', 'dataset_unreadable']) assert.notEqual(reasonText(code), 'No reason given.')
+  // The fixtures serve it as the resolver does, and each state the backend can send.
+  const caps = async (universes: FixtureState['universes']) => (await source({ universes }).capabilities()).dataset
+  const served = await caps('served')
+  assert.ok(served.state === 'served' && /^\d{4}-\d{2}-\d{2}$/.test(served.dataset.cutoff ?? ''))
+  assert.deepEqual(await caps('pre-dataset'), { state: 'not-served' })
+  const gaps = await caps('dataset-gaps')
+  assert.ok(gaps.state === 'served' && gaps.dataset.cutoff === null)
+  assert.deepEqual(await caps('dataset-not-published'), { state: 'missing', reason: 'dataset_not_published' })
+  assert.deepEqual(await caps('dataset-unreadable'), { state: 'missing', reason: 'dataset_unreadable' })
+})
+
+test('a group’s scale holds a served range beyond its runs, and a very wide one in at most seven labels', () => {
+  const group = (band: readonly [number, number]) => ({ job: 'beat' as const, theses: [{ thesis: thesis('a', 'beat', { testId: 'x', excessPoints: 3, excessPointsInterval90: band }) }] })
+  const runs = beatRuns([points({ testId: 'x', thesisId: 'a' }, 3), points({ testId: 'y', thesisId: 'a' }, -2)])
+  // The runs alone fit the board's −15…+15; the range's ends widen it.
+  const near = groupMeasure(group([-4, 9]), runs)
+  assert.deepEqual([near.min, near.max, near.ticks.length], [-15, 15, 7])
+  const beyond = groupMeasure(group([-40, 55]), runs)
+  assert.ok(beyond.min <= -40 && beyond.max >= 55)
+  assert.ok(beyond.ticks.includes(0) && beyond.ticks.length <= 7, String(beyond.ticks))
+  const wide = groupMeasure(group([-250, 400]), runs)
+  assert.ok(wide.min <= -250 && wide.max >= 400, `${wide.min} ${wide.max}`)
+  assert.ok(wide.ticks.includes(0) && wide.ticks.length <= 7, String(wide.ticks))
+  assert.deepEqual(wide.ticks, [-400, -200, 0, 200, 400])
+  // Every step is 1, 2 or 5 × 10ⁿ.
+  for (const m of [beyond, wide]) assert.match(String(m.ticks[1] - m.ticks[0]), /^[125]0*$/)
+  // A range on an older run than the strip's latest is not drawn, so it does not widen the scale.
+  assert.deepEqual([groupMeasure({ job: 'beat', theses: [{ thesis: thesis('a', 'beat', { testId: 'y', excessPoints: 3, excessPointsInterval90: [-250, 400] }) }] }, runs).max], [15])
+  // Without a read, the lines' values alone.
+  assert.equal(groupMeasure(group([-250, 400]), null).max, 15)
 })

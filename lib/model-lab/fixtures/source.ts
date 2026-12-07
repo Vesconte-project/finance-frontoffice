@@ -52,6 +52,7 @@ import { variantDetailOf, type DetailFixture } from './detail'
 import { signalDetail, signalResults, signalTestId } from './signal'
 import { buildResults, expired, resultsId, seedFor, withGaps, withUnprovenBenchmark, withoutBenchmarkSeries } from './sets'
 import { withEnvelope } from './envelope'
+import { intervalsOf } from './intervals'
 import { checkFamiliesOf, stressOf, type ChecksFixture } from './checks'
 import { comparisonOf, withNonfiniteYear, type FixtureSide } from './compare'
 import { lineageOf, pipelineOf } from './admin'
@@ -72,7 +73,7 @@ import type { RunsQuery, UniverseRule } from '../read-models'
 import type { UniverseResolution } from '../universes'
 import { NEEDS_DATA_REASON, fixtureCapabilities, type CapabilitiesFixture, type UniversesFixture } from './capabilities'
 import { HEAVY_THESES, heavyRunRows, heavyThesisId, runIndexPage, withRunAssets, type RawRunItem } from './run-index'
-import { resolveFixtureUniverse } from './coverage'
+import { fixtureDataset, resolveFixtureUniverse } from './coverage'
 import { allows, gateDetail, gateResults } from './plan-gate'
 import { checkSummaryOf, type SummaryFixture } from './check-summary'
 import { JOIN_NOT_SERVED, parsePanelJoin, type PanelJoin } from '../panel-join'
@@ -197,7 +198,7 @@ const CHOICES = {
   holdout: ['none', 'kept', 'seen', 'other'],
   capabilities: ['v1', 'rich', 'absent', 'fail'],
   scale: ['normal', 'heavy'],
-  universes: ['served', 'dataset-gaps', 'pre-dataset', 'needs-data', 'not-open'],
+  universes: ['served', 'dataset-gaps', 'pre-dataset', 'dataset-not-published', 'dataset-unreadable', 'needs-data', 'not-open'],
   // FO-5.
   runIndex: ['served', 'paged', 'absent', 'fail', 'timeout', 'unauthorized'],
   // Feature Lab unit.
@@ -541,6 +542,16 @@ export class FixtureSource implements ModelLabSource {
     // BE-40 with `FEATURE_CATALOGUE_ENABLED` on: the catalogue and its sources, as the backend builds them
     // (the served export carries them since the flag went on); off, the backend's null and no sources.
     if (this.state.capabilities === 'v1') (this.state.catalogue === 'on' ? withBe40Catalogue : withoutCatalogue)(body)
+    // The research dataset a new run would use (additive top-level `dataset`): the same one the
+    // resolver names, so the home's price stamp and the composer's agree. `pre-dataset` is a
+    // platform that sends neither key (the stamp stays Being built); `dataset-gaps` serves no
+    // cutoff; the two `dataset-*` states serve null with the top-level reason.
+    const withheld = this.state.universes === 'dataset-not-published' ? 'dataset_not_published' : this.state.universes === 'dataset-unreadable' ? 'dataset_unreadable' : null
+    const dataset = fixtureDataset(new Date(this.now()).toISOString().slice(0, 10), this.datasetMode())
+    if (withheld) {
+      body.dataset = null
+      body.unavailable = { dataset: withheld }
+    } else if (dataset) body.dataset = dataset
     return parseCapabilities(body)
   }
 
@@ -565,8 +576,14 @@ export class FixtureSource implements ModelLabSource {
       watchlist: WATCHLIST_SAMPLE,
       asOf: new Date(this.now()).toISOString().slice(0, 10),
       availability: served?.availability ?? null,
-      dataset: this.state.universes === 'dataset-gaps' ? 'gaps' : this.state.universes === 'pre-dataset' ? 'absent' : 'served',
+      dataset: this.datasetMode(),
     })
+  }
+
+  /** The research dataset's fixture state, from the stock rules switch (finance-backend #207). */
+  private datasetMode(): 'served' | 'gaps' | 'absent' {
+    const u = this.state.universes
+    return u === 'dataset-gaps' ? 'gaps' : u === 'pre-dataset' || u === 'dataset-not-published' || u === 'dataset-unreadable' ? 'absent' : 'served'
   }
 
   /** This account's theses: `many` and `board` add theirs and leave out `quiet` (see `FixtureState.account`). */
@@ -715,9 +732,15 @@ export class FixtureSource implements ModelLabSource {
     }
     const [only] = v
     // BE-38 on the line: the variant's excess points; its 90% range from Pro up (ENG-352), as the results' intervals.
+    // Computed live from the stored run, as `summary_performance` does (`excess_interval`): the same
+    // estimate the run's results serve (`intervalsOf`), so the home and the run page agree.
     const excess = only.excessPoints
-    const range = only.intervals?.excessPoints.interval90 ?? null
-    const rangeWhy = excess === null ? 'not_recorded' : this.state.plan === 'free' ? 'internal_plan_required' : range ? null : only.intervals?.excessPoints.intervalUnavailable ?? 'too_few_trading_days'
+    const results = this.world.results.get(latest.id)
+    const horizon = typeof only.values.horizon === 'number' ? only.values.horizon : null
+    const estimate = (only.intervals ?? (results ? intervalsOf(results, only, horizon) : null))?.excessPoints
+    const range = estimate?.interval90 ?? null
+    // Below Pro the plan's reason, as `plan_gate.reason('intervals')` with `PLAN_REASONS_ENABLED` on.
+    const rangeWhy = excess === null ? 'not_recorded' : this.state.plan === 'free' ? 'pro_plan_required' : range ? null : estimate?.intervalUnavailable ?? 'too_few_trading_days'
     const lineFields = {
       excessPoints: excess,
       excessPointsInterval90: rangeWhy ? null : range,

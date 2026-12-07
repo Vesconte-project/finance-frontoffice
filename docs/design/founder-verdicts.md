@@ -357,6 +357,14 @@ For critics: compare a new screen with these before judging it. The captures are
 - **Evidence:** finance-frontoffice branch `codex/header-menu-switch-b7c94492`. Frames at 0–400 ms in both themes, on desktop and phone, are in the task's artifacts (not in Git).
 - **Verdict on the result:** accepted after the frames and a local run: "está otimo" (2026-12-06).
 
+**FV-44 · 2026-12-07 · rejected · Model Lab home: the title that announces the page**
+- **Words:** "poiss primeira coisa temos que parar com estes titulos estupidos tipo. eu já sei em que pagina cliquei... não preciso de uma coisa a anunciar."
+- **Screen:** production `/lab` at desktop width: the "Model Lab" eyebrow over the display title "Your theses", then the counts line ("6 theses 8 runs ✓ 0 kept") with a dashed "Being built" box at its right end and "Chance range · Being built" in the legend.
+- **Gist:** a page does not announce itself; the reader knows which page they opened.
+- **Changed:** the Lab home draws no eyebrow and no display title. The counts line and the coins open the page. The `h1` stays in the document for screen readers and the compact header (`sr-only`).
+- **Rule:** a destination the reader opened from a menu does not open with a display title naming itself; the first thing on the page is content. Applied to the Lab home; the other Lab pages follow as each is reviewed (ENG-347). Lives in `design-system.md`, "Navigation".
+- **Evidence:** finance-frontoffice branch `claude/nifty-hypatia-xvldkz`.
+
 ### 2026-12-07 (quarterly or annual statements)
 
 The words below reached the builder through the coordinator, translated into English; his original Portuguese is in the orchestration thread and should replace these translations. Numbers are `FV-??` on this branch and are renumbered against `main` before merging.

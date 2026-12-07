@@ -135,17 +135,30 @@ function firstDayOf(ticker: string): string {
   return `${year}-${String(month).padStart(2, '0')}-02`
 }
 
-/** The `dataset` and `price_spans` members as `platform_datasets.dataset_facts` writes them, raw (snake_case). */
-function datasetMembers(chosen: readonly string[], sha256: string, asOf: string, mode: 'served' | 'gaps' | 'absent'): Record<string, unknown> {
-  if (mode === 'absent') return {}
+/** The fixture research dataset's hash: one dataset behind every resolution and the capabilities. */
+export const FIXTURE_DATASET_SHA = sha('fixture-dataset')
+
+/**
+ * The `dataset` object as `platform_datasets.dataset_facts` writes it, raw: on a resolution
+ * (`resolved.dataset`) and at the top of the capabilities. `gaps`: no cutoff recorded, with its
+ * reason; `absent`: a platform that does not serve it (undefined).
+ */
+export function fixtureDataset(asOf: string, mode: 'served' | 'gaps' | 'absent'): Record<string, unknown> | undefined {
+  if (mode === 'absent') return undefined
   const cutoff = mode === 'gaps' ? null : cutoffOf(asOf)
+  return { sha256: FIXTURE_DATASET_SHA, cutoff, unavailable: cutoff ? {} : { cutoff: 'cutoff_not_recorded' } }
+}
+
+/** The `dataset` and `price_spans` members as `platform_datasets.dataset_facts` writes them, raw (snake_case). */
+function datasetMembers(chosen: readonly string[], asOf: string, mode: 'served' | 'gaps' | 'absent'): Record<string, unknown> {
+  if (mode === 'absent') return {}
   const last = cutoffOf(asOf)
   const spans = chosen.map((ticker, k) => {
     if (mode === 'gaps' && k === 0) return { ticker, first_day: null, last_day: last, unavailable: { first_day: 'first_day_not_recorded' } }
     if (mode === 'gaps' && k === 1) return { ticker, first_day: firstDayOf(ticker), last_day: null, unavailable: { last_day: 'no_price_shard' } }
     return { ticker, first_day: firstDayOf(ticker), last_day: last, unavailable: {} }
   })
-  return { dataset: { sha256, cutoff, unavailable: cutoff ? {} : { cutoff: 'cutoff_not_recorded' } }, price_spans: spans }
+  return { dataset: fixtureDataset(asOf, mode), price_spans: spans }
 }
 
 /**
@@ -159,7 +172,7 @@ export function resolveFixtureUniverse(rule: UniverseRule, tickers: readonly str
   const availability = context.availability ?? AVAILABLE
   // Built raw, in the backend's shape, and read by the same reader as a live answer.
   const done = (chosen: readonly string[], dropped: { ticker: string; reason: string }[], membership: 'chosen' | 'current'): UniverseResolution => {
-    const datasetSha = sha('fixture-dataset')
+    const datasetSha = FIXTURE_DATASET_SHA
     return parseUniverseResolution({
       availability: { state: availability.served, reason: availability.reason },
       resolved: {
@@ -169,7 +182,7 @@ export function resolveFixtureUniverse(rule: UniverseRule, tickers: readonly str
         dataset_sha256: datasetSha,
         universe_sha256: sha(chosen.join(',')),
         membership,
-        ...datasetMembers(chosen, datasetSha, context.asOf, context.dataset ?? 'served'),
+        ...datasetMembers(chosen, context.asOf, context.dataset ?? 'served'),
       },
       dropped,
       // The exact run size needs the history; the quote gives it. The meter estimates from `limits`.

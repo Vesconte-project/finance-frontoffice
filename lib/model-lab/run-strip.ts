@@ -13,6 +13,8 @@ import type { ThesisSummary } from './contract'
  * - `return_after_costs` is in PERCENT ("+25.1%"), never a fraction.
  * A value the backend does not send is never drawn, never at 0: a set has no single number
  * (`test_is_a_set`), and the 90% range is not in the run index (`not_in_durable_record`).
+ * The thesis line serves the range for its own run only (`excess_points_interval_90`, Pro and
+ * above, computed live by `summary_performance`): the strip draws it on that run's mark alone.
  */
 
 /** The job whose measure is points ahead of its benchmark (round-3 Home "Beat a benchmark"). */
@@ -38,24 +40,58 @@ export type Measure = Readonly<{
 
 /**
  * A job's measure and a shared scale for a group: the board's (−15…+15 points, −10%…+40%),
- * widened by whole steps until every served value fits. One scale per group, so rows compare.
+ * widened until every value it is given fits, so no mark and no range is ever cut at the scale.
+ * One scale per group, so rows compare. The tick step is "nice" (1, 2 or 5 × 10ⁿ, from the
+ * board's 5 points or 10%), and the smallest one whose labels fit the strip is taken (`fitsStrip`),
+ * so a wide range redraws the axis in fewer, larger steps, never in dozens of labels. 0 is always
+ * a tick: points stay symmetric, and a return's ends are whole steps on either side of 0.
  */
 export function measureFor(job: Job | null, symbols: readonly (string | null)[], values: readonly number[]): Measure {
+  const finite = values.filter((v) => Number.isFinite(v))
   if (job === POINTS_JOB) {
     const known = [...new Set(symbols)]
     const against = known.length === 1 && known[0] ? known[0] : 'benchmark'
-    const reach = Math.max(15, ...values.map((v) => Math.ceil(Math.abs(v) / 5) * 5))
-    const ticks: number[] = []
-    const step = reach > 30 ? 10 : 5
-    for (let t = -reach; t <= reach + 1e-9; t += step) ticks.push(t)
-    return { kind: 'points', title: `Points ahead of ${against}, after costs`, min: -reach, max: reach, ticks }
+    const far = Math.max(15, ...finite.map((v) => Math.abs(v)))
+    const scale = niceScale((step) => {
+      const reach = Math.ceil(far / step - 1e-9) * step
+      return [-reach, reach]
+    }, 5, 'points')
+    return { kind: 'points', title: `Points ahead of ${against}, after costs`, ...scale }
   }
-  const lo = Math.min(-10, ...values.map((v) => Math.floor(v / 10) * 10))
-  const hi = Math.max(40, ...values.map((v) => Math.ceil(v / 10) * 10))
+  const low = Math.min(-10, ...finite)
+  const high = Math.max(40, ...finite)
+  const scale = niceScale((step) => [Math.floor(low / step + 1e-9) * step, Math.ceil(high / step - 1e-9) * step], 10, 'return')
+  return { kind: 'return', title: 'Return after costs', ...scale }
+}
+
+/** The strip's width from 640 px (13rem; phones draw only the ends and 0), and its labels' type: 12 px mono, about 7.2 px a character. */
+const STRIP_PX = 208
+const LABEL_CHAR_PX = 7.2
+/** The least clear space between two labels, and the most labels a strip carries (the board's −15…+15 by 5). */
+const LABEL_GAP_PX = 8
+const MAX_TICKS = 7
+
+/** Whether ticks from `min` to `max` by `step` fit the strip: at most seven, each label clear of the next. */
+function fitsStrip(min: number, max: number, step: number, kind: Measure['kind']): boolean {
+  const count = Math.round((max - min) / step) + 1
+  if (count > MAX_TICKS) return false
+  const widest = Math.max(...[min, max].map((v) => tickLabel(v, kind).length)) * LABEL_CHAR_PX
+  return STRIP_PX / (count - 1) >= widest + LABEL_GAP_PX
+}
+
+/** The first nice step from `from` up (1, 2, 5 × 10ⁿ) whose scale fits the strip, with its ticks. */
+function niceScale(ends: (step: number) => readonly [number, number], from: number, kind: Measure['kind']): Pick<Measure, 'min' | 'max' | 'ticks'> {
+  let step = from
+  let [min, max] = ends(step)
+  for (let guard = 0; guard < 60 && !fitsStrip(min, max, step, kind); guard += 1) {
+    const power = 10 ** Math.floor(Math.log10(step) + 1e-9)
+    const lead = Math.round(step / power)
+    step = (lead === 1 ? 2 : lead === 2 ? 5 : 10) * power
+    ;[min, max] = ends(step)
+  }
   const ticks: number[] = []
-  const step = hi - lo > 80 ? 20 : 10
-  for (let t = lo; t <= hi + 1e-9; t += step) ticks.push(t)
-  return { kind: 'return', title: 'Return after costs', min: lo, max: hi, ticks }
+  for (let i = 0; min + i * step <= max + 1e-9; i += 1) ticks.push(min + i * step)
+  return { min, max, ticks }
 }
 
 /** A run's value in the measure, or null (never 0) with the served reason. */
@@ -118,6 +154,77 @@ export function thesisRuns(page: RunIndexPage | null, thesisId: string, measure:
 /** The jobs the home reads the run index for: the jobs of its tested theses, in group order, at most `max`. */
 export function jobsToRead(groups: readonly Readonly<{ job: Job | null; theses: readonly Readonly<{ thesis: ThesisSummary }>[] }>[], max = 4): readonly Job[] {
   return groups.filter((g) => g.job !== null && g.theses.some((l) => l.thesis.status !== 'draft')).map((g) => g.job as Job).slice(0, max)
+}
+
+/**
+ * The 90% range of points ahead the thesis line serves for its run, to draw on the strip's latest
+ * mark: only in the points measure, and only when the line's run (`testId`) is the mark's run, so
+ * a range is never put on another run. Null otherwise; nothing is derived here.
+ */
+export function lineBand(t: ThesisSummary, marks: readonly StripMark[], measure: Pick<Measure, 'kind'>): readonly [number, number] | null {
+  const range = t.excessPointsInterval90 ?? null
+  if (measure.kind !== 'points' || t.status === 'draft' || !range || !t.testId) return null
+  if (!Number.isFinite(range[0]) || !Number.isFinite(range[1]) || range[0] > range[1]) return null
+  const latest = marks.find((m) => m.latest)
+  return latest && latest.testId === t.testId ? range : null
+}
+
+/**
+ * Whether the home's legend carries a "Chance range" key item, and in which form. A legend keys
+ * marks; it does not carry one run's state (the rows say "Per variant" and the like):
+ * - `drawn`: a strip draws the range its thesis line serves: the hatch and "Chance range";
+ * - `locked`: none does, and the plan withholds a range a line has a point for ("Locked · plan");
+ * - `not-served`: nothing is served at all (no row, or every line's range is `not_served` or
+ *   `not_in_durable_record`): "Being built", as before the range was served (FV-36);
+ * - `none`: any other case (a set, results expired, too few days, or a served range that is not
+ *   on its strip's latest mark): no key item at all.
+ */
+export type RangeKey = Readonly<{ state: 'drawn' | 'not-served' | 'none' } | { state: 'locked'; reason: string }>
+
+/** finance-backend `plan_gate.reason()`: `<plan>_plan_required` (`internal_plan_required` with the per-plan words off); `locked_plan` in capabilities. */
+const PLAN_REASON = /^([a-z]+_plan_required|locked_plan)$/
+
+/** Reasons that mean the field is not served at all: absent on an older backend, or not stored (the run index's). */
+const RANGE_NOT_SERVED: ReadonlySet<string> = new Set(['not_served', 'not_in_durable_record'])
+
+/** The rows the key speaks for: each tested thesis of a points group whose job's runs were read, with its strip's marks. */
+export function rangeRows(
+  groups: readonly Readonly<{ job: Job | null; theses: readonly Readonly<{ thesis: ThesisSummary }>[] }>[],
+  pageOf: (job: Job | null) => RunIndexPage | null,
+): readonly Readonly<{ thesis: ThesisSummary; marks: readonly StripMark[] }>[] {
+  return groups.flatMap((g) => {
+    const page = pageOf(g.job)
+    if (!page || measureFor(g.job, [], []).kind !== 'points') return []
+    return g.theses.flatMap((l) => (l.thesis.status === 'draft' ? [] : [{ thesis: l.thesis, marks: thesisRuns(page, l.thesis.id, { kind: 'points' })?.marks ?? [] }]))
+  })
+}
+
+export function rangeKey(rows: readonly Readonly<{ thesis: ThesisSummary; marks: readonly StripMark[] }>[]): RangeKey {
+  if (rows.some((r) => lineBand(r.thesis, r.marks, { kind: 'points' }) !== null)) return { state: 'drawn' }
+  const why = (t: ThesisSummary) => (t.excessPointsInterval90 ? null : t.unavailable?.excessPointsInterval90 ?? null)
+  const locked = rows.map((r) => r.thesis).find((t) => lineValue(t, { kind: 'points' }).value !== null && PLAN_REASON.test(why(t) ?? ''))
+  if (locked) return { state: 'locked', reason: why(locked)! }
+  const served = rows.some((r) => {
+    const reason = why(r.thesis)
+    return r.thesis.excessPointsInterval90 || (reason !== null && !RANGE_NOT_SERVED.has(reason))
+  })
+  return served ? { state: 'none' } : { state: 'not-served' }
+}
+
+/**
+ * The measure a job group's strips, latest values and kept models read, scaled to every value the
+ * group shows: each run in its job's read, each thesis line's latest value, and both ends of each
+ * range a strip draws (`lineBand`), so a range is never cut at the scale.
+ */
+export function groupMeasure(group: Readonly<{ job: Job | null; theses: readonly Readonly<{ thesis: ThesisSummary }>[] }>, page: RunIndexPage | null): Measure {
+  const symbols = group.theses.map((l) => benchmarkSymbol(l.thesis.sentence))
+  const kind = measureFor(group.job, symbols, []).kind
+  const values = [
+    ...(page ? page.items.map((i) => runValue(i, { kind }).value) : []),
+    ...group.theses.map((l) => lineValue(l.thesis, { kind }).value),
+    ...(page ? group.theses.flatMap((l) => lineBand(l.thesis, thesisRuns(page, l.thesis.id, { kind })?.marks ?? [], { kind }) ?? []) : []),
+  ].filter((v): v is number => v !== null)
+  return measureFor(group.job, symbols, values)
 }
 
 /** All runs across every job, from any one read's served counts: `by_job` covers every job under the same filters. */

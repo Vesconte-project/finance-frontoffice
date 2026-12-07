@@ -9,10 +9,10 @@ import FirstUse from '@/components/model-lab/FirstUse'
 import Problem from '@/components/model-lab/Problem'
 import { HomeLegend, JobGroupBlock, KeptModels, MoreJobs, PriceStamp, RecentRuns, StartByJob, WorthComparing, groupMeasure, type JobRunsRead, type WorthComparingRead } from '@/components/model-lab/home/LabHome'
 import { boardElement } from '@/lib/model-lab/board-elements'
-import { jobsToRead, measureFor, totalRuns, worthComparing } from '@/lib/model-lab/run-strip'
+import { jobsToRead, measureFor, rangeKey, rangeRows, totalRuns, worthComparing } from '@/lib/model-lab/run-strip'
 import type { Measure } from '@/lib/model-lab/run-strip'
-import { LabEyebrow } from '@/components/model-lab/LabPath'
 import { PastDataNote } from '@/components/model-lab/ui'
+import { stampOfRead } from '@/lib/model-lab/dataset'
 import PromptPanel from '@/components/ui/PromptPanel'
 import RetryButton from '@/components/ui/RetryButton'
 import Skeleton from '@/components/ui/Skeleton'
@@ -101,6 +101,13 @@ async function HomeBody() {
   const runs = pages.length > 0 ? totalRuns(pages[0]) : null
   const indexClosed = reads.length === 0 || reads.every((r) => r.read && !r.read.ok && r.read.error.code === 'not-found')
   const pair = worthComparing(pages)
+  // The "Chance range" key item: drawn with a band, locked by the plan, Being built, or none (`rangeKey`).
+  const range = rangeKey(rangeRows(groups, (job) => {
+    const read = readOf.get(job)
+    return read?.ok ? read.data : null
+  }))
+  // The day the research data a new run would use ends (capabilities `dataset`), why not, or Being built.
+  const dataset = stampOfRead(caps)
   // The pair's gap is one compare read, A against B: the served difference is A − B, and the
   // card's Compare opens the same order, so the page it opens shows the card's sign.
   const compare: WorthComparingRead = pair
@@ -148,31 +155,33 @@ async function HomeBody() {
   return (
     <>
       {/*
-        Round-3 Home: the title, counts and price stamp on the left; the coins and New thesis atop
-        the rail on the right, then the theses beside the rail from 1280 px. Narrower the rail stacks
-        under the theses; on a phone (HomePhone) the coins and a full-width New thesis follow the counts.
+        Round-3 Home, without its title (FV-44): the counts and price stamp, then from 1280 px the key
+        to the run marks, on the left, level with the foot of the coins and New thesis atop the rail;
+        then the theses beside the rail. Narrower the rail stacks under the theses and the key stays
+        in the theses' head; on a phone (HomePhone) the coins and a full-width New thesis follow the counts.
       */}
       <div className="grid gap-x-12 gap-y-4 sm:gap-y-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="min-w-0 space-y-2 xl:col-start-1 xl:row-start-1">
-          <LabEyebrow />
-          <h1 className="text-page-title text-content-primary" data-lab-home-title="">Your theses</h1>
+        <div className="min-w-0 space-y-2 xl:col-start-1 xl:row-start-1 xl:self-end">
+          {/* FV-44: no title announcing the page. The heading stays for screen readers and the compact header. */}
+          <h1 className="sr-only" data-lab-home-title="">Your theses</h1>
           <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
             {stats}
-            <span className="max-sm:hidden"><PriceStamp /></span>
+            <span className="max-sm:hidden"><PriceStamp stamp={dataset} className="justify-end" /></span>
           </div>
+          <div className="hidden xl:block"><HomeLegend range={range} /></div>
         </div>
         <div className="min-w-0 space-y-2 sm:space-y-3 xl:col-start-2 xl:row-start-1 xl:self-end" data-home-coins="">
           <div className="flex flex-wrap items-end gap-x-5 gap-y-3 sm:flex-nowrap sm:justify-between" {...boardElement('home.coins')}>
             <Allowance viewer={viewer} />
             <Link href={labHref.newThesis()} className={cn(buttonClass({ size: 'sm' }), 'max-sm:w-full max-sm:min-h-11 shrink-0')}>New thesis</Link>
           </div>
-          <span className="block sm:hidden"><PriceStamp /></span>
+          <span className="block sm:hidden"><PriceStamp stamp={dataset} /></span>
           <HomeLinks admin={admin} />
         </div>
         <section aria-label="Theses" className="min-w-0 xl:col-start-1 xl:row-start-2" data-home-theses="">
-          <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] pb-2.5 sm:justify-start">
-            <h2 className="text-section-title text-content-primary sm:sr-only">By job</h2>
-            <HomeLegend />
+          <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] pb-2.5 sm:justify-start xl:pb-0">
+            <h2 className="shrink-0 whitespace-nowrap text-section-title text-content-primary sm:sr-only">By job</h2>
+            <div className="xl:hidden"><HomeLegend range={range} /></div>
           </div>
           {first.map(block)}
           {rest.length > 0 ? <MoreJobs count={rest.length}>{rest.map((g, i) => block(g, i + PHONE_JOBS))}</MoreJobs> : null}
@@ -225,19 +234,16 @@ function HomeLinks({ admin }: { admin: boolean }) {
   )
 }
 
-/** First use: the title, the coins and New thesis. */
+/** First use: no title (FV-44), the Feature Lab link and the coins with New thesis on one row. */
 function HomeTitle({ viewer, admin }: { viewer: Viewer; admin: boolean }) {
   return (
-    <div className="space-y-2">
-      <LabEyebrow />
-      <div className="flex flex-wrap items-end gap-x-6 gap-y-3" data-lab-home-title="">
-        <h1 className="mr-auto text-page-title text-content-primary">Your theses</h1>
-        <div className="flex w-full flex-wrap items-end gap-x-5 gap-y-3 sm:w-auto sm:flex-nowrap" {...boardElement('home.coins')}>
-          <Allowance viewer={viewer} />
-          <Link href={labHref.newThesis()} className={cn(buttonClass({ size: 'sm' }), 'max-sm:w-full max-sm:min-h-11')}>New thesis</Link>
-        </div>
-      </div>
+    <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3" data-lab-home-title="">
+      <h1 className="sr-only">Your theses</h1>
       <HomeLinks admin={admin} />
+      <div className="flex w-full flex-wrap items-end gap-x-5 gap-y-3 sm:ml-auto sm:w-auto sm:flex-nowrap" {...boardElement('home.coins')}>
+        <Allowance viewer={viewer} />
+        <Link href={labHref.newThesis()} className={cn(buttonClass({ size: 'sm' }), 'max-sm:w-full max-sm:min-h-11')}>New thesis</Link>
+      </div>
     </div>
   )
 }
