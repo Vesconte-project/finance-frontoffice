@@ -18,6 +18,7 @@ Motion should explain hierarchy, state, continuity, or data change. A static int
 - Document overscroll is contained and Lenis inertia stops on internal navigation. Mark intentionally scrollable descendants with the applicable `data-lenis-prevent*` attribute so tables, menus, and local panels retain native input.
 - Reuse `scrollMotionTokens` for input smoothing, scrub bands, depth rates, and approved narrative distances. Treat these as a motion grammar, not a requirement to animate every section.
 - Use the runtime lock API for dialogs and protected focus. Direct `lenis.stop()` / `lenis.start()` calls are not composable and must remain inside the runtime.
+- Header menus switch in place: the panel animates to the measured height of the menu in view, the open menu rises and fades, and the new one's cards rise in, in reading order (`--menu-*` tokens on `.site-header__dropdowns`; FV-43). A timing that must hold for a whole animation, such as a delay, is fixed when the element arrives, never toggled mid-run, because a changed delay makes a running animation jump.
 - Keep microinteractions within the existing 120-420 ms scale. Long narrative motion needs a brief and browser evidence.
 - `prefers-reduced-motion: reduce` must remove smooth scrolling, parallax, looping decoration, large travel, and scroll pinning where possible. Show the meaningful final/static state without delaying content.
 - Do not autoplay essential explanations once, hide content behind animation completion, or make pointer movement the only input.

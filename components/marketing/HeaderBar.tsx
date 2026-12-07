@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useRef } from 'react'
 import Link from 'next/link'
-import { useAuth, useClerk, useUser } from '@clerk/nextjs'
-import { ArrowRight, ChevronDown } from 'lucide-react'
+import { useAuth, useUser } from '@clerk/nextjs'
+import { ChevronDown } from 'lucide-react'
 import HeaderAccountControl from '@/components/HeaderAccountControl'
 import HeaderSearch from '@/components/HeaderSearch'
 import HeaderMenuPanel from '@/components/header-menu/HeaderMenuPanel'
@@ -27,7 +27,6 @@ const SEARCH_KEY = 'search'
 export default function HeaderBar({ isHome }: { isHome: boolean }) {
   const { isSignedIn } = useAuth()
   const { user } = useUser()
-  const clerk = useClerk()
   const rowRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const barRef = useRef<HTMLDivElement>(null)
@@ -35,10 +34,14 @@ export default function HeaderBar({ isHome }: { isHome: boolean }) {
 
   const menus = useMemo<HeaderMenuData[]>(() => {
     if (!isSignedIn) return HEADER_MENUS
-    return [...HEADER_MENUS, accountMenu(user?.primaryEmailAddress?.emailAddress ?? user?.username ?? undefined)]
+    const identity = user?.primaryEmailAddress?.emailAddress ?? user?.username ?? undefined
+    // The same mark the account trigger draws (HeaderAccountControl).
+    const initial = (user?.firstName ?? identity ?? 'Account').trim().charAt(0).toUpperCase()
+    const imageUrl = user?.hasImage && user.imageUrl ? user.imageUrl : undefined
+    return [...HEADER_MENUS, accountMenu(identity, { initial, imageUrl })]
   }, [isSignedIn, user])
 
-  const { openKey, displayed, toggle, close } = useHeaderDisclosure({ menus, rowRef, panelRef })
+  const { openKey, stage, toggle, close } = useHeaderDisclosure({ menus, rowRef, panelRef })
   const searchOpen = openKey === SEARCH_KEY
   const menuOpen = !!openKey && !searchOpen
 
@@ -155,30 +158,10 @@ export default function HeaderBar({ isHome }: { isHome: boolean }) {
 
       <HeaderMenuPanel
         id={PANEL_ID}
-        menu={displayed}
+        stage={stage}
         open={menuOpen}
         panelRef={panelRef}
         onNavigate={() => close()}
-        intro={
-          displayed?.kind === 'account' ? (
-            <div className="site-header__tile-actions">
-              <Link href="/account" className="site-header__tile-view" onClick={() => close()}>
-                Manage account
-                <ArrowRight className="size-4" aria-hidden="true" />
-              </Link>
-              <button
-                type="button"
-                className="site-header__tile-signout"
-                onClick={() => {
-                  close()
-                  void clerk.signOut()
-                }}
-              >
-                Sign out
-              </button>
-            </div>
-          ) : undefined
-        }
       />
     </div>
   )

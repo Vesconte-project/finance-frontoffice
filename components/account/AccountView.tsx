@@ -3,9 +3,10 @@
 import { Suspense, useMemo, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { UserProfile, useUser } from '@clerk/nextjs'
+import { UserProfile, useClerk, useUser } from '@clerk/nextjs'
 import { Gauge } from 'lucide-react'
 import Tabs from '@/components/ui/Tabs'
+import { buttonClass } from '@/components/ui/Button'
 import { accountVariables } from '@/lib/clerk-appearance'
 import { cn } from '@/lib/utils'
 import styles from './Account.module.css'
@@ -88,7 +89,10 @@ export default function AccountView({ plan, planPage }: { plan: Plan | null; pla
 
   return (
     <div data-account-page="" className={cn('container-md', styles.page)}>
-      <h1 className={styles.title}>Account</h1>
+      <div className={styles.titleRow}>
+        <h1 className={styles.title}>Account</h1>
+        <SignOut />
+      </div>
       <IdentityBand plan={plan} />
       <Tabs
         label="Account sections"
@@ -110,6 +114,25 @@ export default function AccountView({ plan, planPage }: { plan: Plan | null; pla
       </div>
       {section === 'security' ? <AccountDeletion /> : null}
     </div>
+  )
+}
+
+/**
+ * Ending the session is an account action, kept here and out of the header
+ * menus, where a press meant for a destination could sign the reader out
+ * (founder, 2026-12-06).
+ */
+function SignOut() {
+  const clerk = useClerk()
+  return (
+    <button
+      type="button"
+      data-account-sign-out=""
+      className={buttonClass({ variant: 'ghost', size: 'md' })}
+      onClick={() => void clerk.signOut({ redirectUrl: '/' })}
+    >
+      Sign out
+    </button>
   )
 }
 

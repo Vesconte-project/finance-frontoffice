@@ -5,12 +5,16 @@ import { usePathname } from 'next/navigation'
 import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
 import { applyBackdropMode, watchBackdropCost } from '@/components/header-menu/backdrop-cost'
 import { setHeaderMenuOpen } from '@/components/header-menu/menu-open-signal'
+import { clearMenu, emptyStage, settleMenu, showMenu, type MenuStage } from '@/components/header-menu/menu-stage'
 
-/* Matches the panel's own max-height transition, so the last menu stays mounted
+/* Matches the panel's own height transition, so the last menu stays mounted
    while it collapses. */
 const CLOSE_UNMOUNT_MS = 440
+/* Just past --menu-switch-out (globals.css), when the leaving menu is checked. */
+const SWITCH_SETTLE_MS = 180
 const COMPACT_QUERY = '(max-width: 767px)'
-const FOCUSABLE = 'a[href], button:not([disabled])'
+/* The menu in view, never the one leaving behind it. */
+const FOCUSABLE = '[data-menu-layer="current"] :is(a[href], button:not([disabled]))'
 
 type DisclosureMenu = { key: string }
 
@@ -35,7 +39,7 @@ export function useHeaderDisclosure<T extends DisclosureMenu>({
   const { runtime } = useScrollRuntime()
   const pathname = usePathname()
   const [openKey, setOpenKey] = useState<string | null>(null)
-  const [displayed, setDisplayed] = useState<T | null>(null)
+  const [stage, setStage] = useState<MenuStage<T>>(emptyStage)
   const clearTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const returnFocus = useRef<HTMLElement | null>(null)
   const focusPanelOnOpen = useRef(false)
@@ -58,29 +62,67 @@ export function useHeaderDisclosure<T extends DisclosureMenu>({
       // focus; the menu panel keeps whatever it last showed while it closes.
       const menu = menus.find((m) => m.key === key)
       focusPanelOnOpen.current = viaKeyboard && !!menu
-      if (menu) setDisplayed(menu)
+      if (menu) {
+        // From one open menu to another the panel switches in place; from
+        // closed (or from the search) it opens.
+        const switching = menus.some((m) => m.key === openKey)
+        setStage((current) => showMenu(current, menu, switching))
+      }
       setOpenKey(key)
     },
     [close, menus, openKey]
   )
 
-  // Keep the last menu mounted through the close transition.
+  // A menu already showing takes its fresh data (the account email and mark
+  // arriving after Clerk loads) without replaying its entrance. Adjusted during
+  // render, as the route change below is; it settles once the data matches.
+  const shown = stage.current
+  const fresh = shown ? menus.find((m) => m.key === shown.menu.key) : undefined
+  if (fresh && fresh !== shown?.menu) setStage(showMenu(stage, fresh, false))
+
+  // Keep the last menu mounted through the close transition. The compact
+  // search closes the menu panel too, so the next menu opens afresh.
+  const hasMenu = !!stage.current
+  const menuOpen = menus.some((m) => m.key === openKey)
   useEffect(() => {
-    if (!openKey && displayed) {
-      clearTimer.current = setTimeout(() => setDisplayed(null), CLOSE_UNMOUNT_MS)
+    if (!menuOpen && hasMenu) {
+      clearTimer.current = setTimeout(() => setStage(clearMenu), CLOSE_UNMOUNT_MS)
     }
     return () => {
       if (clearTimer.current) clearTimeout(clearTimer.current)
     }
-  }, [openKey, displayed])
+  }, [menuOpen, hasMenu])
+
+  // The leaving menu goes once its exit has played. The CSS owns the timing:
+  // past the expected duration, a menu whose exit is still running (a slow
+  // frame, a paused capture) is given a little longer; with no exit at all it
+  // goes on time.
+  const { leaving, step } = stage
+  useEffect(() => {
+    if (!leaving) return
+    let timer: ReturnType<typeof setTimeout>
+    const done = () => {
+      const layer = panelRef.current?.querySelector<HTMLElement>('[data-menu-layer="leaving"]')
+      if (layer?.getAnimations?.().some((animation) => animation.playState !== 'finished')) {
+        timer = setTimeout(done, 50)
+        return
+      }
+      setStage((current) => settleMenu(current, step))
+    }
+    timer = setTimeout(done, SWITCH_SETTLE_MS)
+    return () => clearTimeout(timer)
+  }, [leaving, step, panelRef])
 
   // A keyboard user lands on the first destination; a pointer user keeps
   // their place and is not shown a focus ring they did not ask for.
+  const currentId = stage.current?.id
   useEffect(() => {
     if (!openKey || !focusPanelOnOpen.current) return
     focusPanelOnOpen.current = false
-    panelRef.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus()
-  }, [openKey, displayed, panelRef])
+    // The first one drawn: some screens hide a variant (the account card on phones).
+    const targets = panelRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []
+    Array.from(targets).find((node) => node.getClientRects().length > 0)?.focus()
+  }, [openKey, currentId, panelRef])
 
   // Any navigation, including one started outside the header, closes it.
   const [lastPathname, setLastPathname] = useState(pathname)
@@ -96,10 +138,14 @@ export function useHeaderDisclosure<T extends DisclosureMenu>({
 
   // The blurred, dimmed page behind the open menu, and the compact-screen
   // scroll lock. The page is only locked where the panel covers most of it.
+  // Keyed on open or not, never on which: a switch between menus is not a
+  // closing and an opening, so it neither wakes the paused canvases, nor
+  // counts as another opening for the backdrop's cost, nor unlocks the page.
+  const anyOpen = !!openKey
   useEffect(() => {
+    setHeaderMenuOpen(anyOpen)
+    if (!anyOpen) return
     const root = document.documentElement
-    setHeaderMenuOpen(!!openKey)
-    if (!openKey) return
     const stopWatching = watchBackdropCost(root)
     const release = window.matchMedia(COMPACT_QUERY).matches ? runtime.acquireLock() : null
     return () => {
@@ -107,7 +153,7 @@ export function useHeaderDisclosure<T extends DisclosureMenu>({
       setHeaderMenuOpen(false)
       release?.()
     }
-  }, [openKey, runtime])
+  }, [anyOpen, runtime])
 
   // Close on outside press / Escape / real scroll.
   useEffect(() => {
@@ -174,5 +220,5 @@ export function useHeaderDisclosure<T extends DisclosureMenu>({
     }
   }, [openKey, rowRef, panelRef, close])
 
-  return { openKey, displayed, toggle, close }
+  return { openKey, stage, toggle, close }
 }

@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { useAuth, useClerk } from '@clerk/nextjs'
+import { useAuth } from '@clerk/nextjs'
 import { Menu, Search } from 'lucide-react'
 import Dialog from '@/components/ui/Dialog'
 import HeaderSearch from '@/components/HeaderSearch'
@@ -40,7 +40,6 @@ export default function TickerMobileControls({
   const setSearchOpen = (open: boolean) => setOpened(open ? { kind: 'search', at: address } : null)
   const setMenuOpen = (open: boolean) => setOpened(open ? { kind: 'menu', at: address } : null)
   const { isLoaded, isSignedIn } = useAuth()
-  const clerk = useClerk()
 
   // The search field takes the keyboard as soon as the dialog opens.
   useEffect(() => {
@@ -145,19 +144,10 @@ export default function TickerMobileControls({
                   ))}
                 </ul>
                 <div className={styles.accountActions}>
+                  {/* Signing out lives on the account page (founder, 2026-12-06). */}
                   <Link href="/account" className={buttonClass({ variant: 'ghost', size: 'md' })} onClick={() => setMenuOpen(false)}>
                     Manage account
                   </Link>
-                  <button
-                    type="button"
-                    className={buttonClass({ variant: 'ghost', size: 'md' })}
-                    onClick={() => {
-                      setMenuOpen(false)
-                      void clerk.signOut()
-                    }}
-                  >
-                    Sign out
-                  </button>
                 </div>
               </nav>
             ) : (

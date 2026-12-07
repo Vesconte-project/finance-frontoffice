@@ -342,3 +342,17 @@ For critics: compare a new screen with these before judging it. The captures are
 - **Screen:** the status update where, after the Fable thresholds decision, the orchestrator started a new builder for the placebo suite v3 engine (ENG-375) while four units were still running.
 - **Decision:** the placebo v3 builder was stopped and its uncommitted work discarded. Placebo v3 (unit F in `docs/design/run-report-checks/HANDOFF.md`) is left for later, with its decision recorded in `fable-thresholds/FABLE-THRESHOLDS.md` and on ENG-375. The running units are finished first: the bundle gate, frontoffice Checks (WAVE1B), the frontoffice step-3 readers, and the ml-lab pin in the orchestrator.
 - **Rule:** while units are running, the orchestrator does not start new ones; it brings the running units to merge first. Every investigation and decision is recorded in durable places (the repository, Linear, Notion) as soon as it lands, so a later chat can continue from the records alone.
+
+**FV-43 · 2026-12-06 · direction · Header menus: the switch, the account card on phones, and sign out**
+- **Words:** on switching from Today to the account menu: "tipo simplesmente quando carrego no outro dropdown, só muda as coisas... podia ter tipo uma animação do tipo subia para cima" · "pensa no futuro, na versao para manter. pensa em ser escalavel se um dia fossemos para adicionar mais dropdowls lá" · on the account menu at 390 px: "em telemovel não gosto da forma como temos [...] a parte do texto em cima com o manage account fica estranho nesse tipo de formatos. deveria ser repensado. outra coisa, para todos os tipos de ecrãs. não se deveria ter ai o log out... ingfluencia ou pode se carregar sem querer para dar log out. isso deveria estar dentro do managed account"
+- **Screen:** the Today and account menus open over a page (desktop), and the account menu on a phone (eyebrow, email in mono on two lines, Manage account and Sign out).
+- **Changed:**
+  - **Switch motion.** The panel measures the menu in view (`--menu-height`), so a switch resizes it smoothly and a longer menu never clips at the old fixed ceilings. The open menu rises a little and fades, and the new menu's cards rise in, intro first. Reduced motion keeps a short crossfade with no travel and no wait. A switch is not a closing and an opening: the backdrop, the canvas pause and the phone scroll lock hold.
+  - **Sign out** left every header menu, including the phone ticker menu. It sits in the account page's title row.
+  - **The account card on phones** is a row like the destinations under it: the viewer's mark (as the header trigger draws it), "Manage account", the address as a one-line description. Tablets and desktop keep the card, without Sign out.
+- **Rule:**
+  - A menu is data in `components/header-menu/header-menus.ts`. Motion values are the `--menu-*` tokens on `.site-header__dropdowns` (`app/globals.css`, "menu switch").
+  - No session-ending action sits in a navigation menu; it lives on the account page.
+  - Held by `e2e/header-menu-switch.spec.ts`, `e2e/header-account-menu.spec.ts`, `e2e/account-page.spec.ts` and `tests/header-menu.test.ts`.
+- **Evidence:** finance-frontoffice branch `codex/header-menu-switch-b7c94492`. Frames at 0–400 ms in both themes, on desktop and phone, are in the task's artifacts (not in Git).
+- **Verdict on the result:** accepted after the frames and a local run: "está otimo" (2026-12-06).
