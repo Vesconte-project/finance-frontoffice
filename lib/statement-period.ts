@@ -145,11 +145,17 @@ export function quarterAxis(point: Pick<QuarterPoint, 'quarter' | 'year'>, wide:
   return wide ? `Q1 ${yy(point.year)}` : yy(point.year)
 }
 
-/** The window's span and first index for an end position, clamped to the history (made-up periods included). */
-export function windowRange(total: number, span: number, end: number): { start: number; end: number } {
+/**
+ * The window's first and last index for an end position, over `fake` made-up periods followed
+ * by `real` periods. At least `minReal` real periods stay in view (spec, section 3: 4 of 8 on
+ * phones), so the window never moves wholly into the locked stretch.
+ */
+export function windowRange(fake: number, real: number, span: number, end: number, minReal = 1): { start: number; end: number; span: number } {
+  const total = fake + real
   const shown = Math.min(total, span)
-  const clamped = Math.min(total - 1, Math.max(shown - 1, end))
-  return { start: clamped - shown + 1, end: clamped }
+  const lowest = Math.max(shown - 1, Math.min(total - 1, fake + Math.min(minReal, real) - 1))
+  const clamped = Math.min(total - 1, Math.max(lowest, end))
+  return { start: clamped - shown + 1, end: clamped, span: shown }
 }
 
 /**

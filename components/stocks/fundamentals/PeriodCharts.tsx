@@ -404,15 +404,17 @@ export function QuarterWindow({ points, currency, ariaLabel, lock, ticker, yearL
   const [plotWidth, setPlotWidth] = useState(0)
   const [end, setEnd] = useState(total - 1)
   const [dragging, setDragging] = useState(false)
-  const span = Math.min(total, wide ? 20 : 8)
-  const clamp = (value: number) => windowRange(total, span, value).end
-  const { start, end: shownEnd } = windowRange(total, span, end)
+  // Phones keep at least 4 of their 8 quarters readable; a wide window at least one.
+  const minReal = wide ? 1 : 4
+  const range = (value: number) => windowRange(fake, points.length, wide ? 20 : 8, value, minReal)
+  const clamp = (value: number) => range(value).end
+  const { start, end: shownEnd, span } = range(end)
   const planLocked = Math.max(0, fake - start)
   // The panel never covers a real bar: when the locked stretch is narrower than the panel's
   // smallest width, it widens to that width and the real bars start after it.
   const slotPx = plotWidth > 0 ? plotWidth / span : 0
   const panelSlots = slotPx > 0 ? Math.ceil((LOCK_PANEL_MIN_PX + 8) / slotPx) : 0
-  const lockedCount = planLocked > 0 ? Math.min(span - 1, Math.max(planLocked, panelSlots)) : 0
+  const lockedCount = planLocked > 0 ? Math.max(planLocked, Math.min(span - Math.min(minReal, points.length), panelSlots)) : 0
 
   useEffect(() => {
     const node = root.current
@@ -435,7 +437,7 @@ export function QuarterWindow({ points, currency, ariaLabel, lock, ticker, yearL
     return () => { observer.disconnect(); node.removeEventListener('wheel', onWheel) }
   }, [])
   // The wheel handler is attached once; it reads the window's current bounds from here.
-  useEffect(() => { limits.current = { low: span - 1, high: total - 1 } })
+  useEffect(() => { limits.current = { low: clamp(0), high: total - 1 } })
 
   const box: PlotBox = wide ? { width: 600, height: 200 } : { width: 320, height: 220 }
   const items: BarItem[] = Array.from({ length: span }, (_, i) => {
@@ -460,7 +462,7 @@ export function QuarterWindow({ points, currency, ariaLabel, lock, ticker, yearL
   const onKey = (event: KeyboardEvent) => {
     const steps: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, PageUp: -4, PageDown: 4 }
     if (event.key in steps) setEnd((value) => clamp(clamp(value) + steps[event.key]))
-    else if (event.key === 'Home') setEnd(span - 1)
+    else if (event.key === 'Home') setEnd(clamp(0))
     else if (event.key === 'End') setEnd(total - 1)
     else return
     event.preventDefault()
@@ -503,7 +505,7 @@ export function QuarterWindow({ points, currency, ariaLabel, lock, ticker, yearL
         </div>
       )}
       <div className={styles.overview} ref={strip} tabIndex={0} role="slider" aria-label="Quarters shown"
-        aria-valuemin={span - 1} aria-valuemax={total - 1} aria-valuenow={shownEnd} aria-valuetext={`${name(firstReal)} to ${name(lastReal)}`}
+        aria-valuemin={clamp(0)} aria-valuemax={total - 1} aria-valuenow={shownEnd} aria-valuetext={`${name(firstReal)} to ${name(lastReal)}`}
         onKeyDown={onKey}
         onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); setDragging(true); moveTo(event.clientX) }}
         onPointerMove={(event) => { if (event.buttons) moveTo(event.clientX) }}

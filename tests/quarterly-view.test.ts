@@ -180,10 +180,14 @@ test('locked periods count from the plan windows, and only when the history was 
 })
 
 test('the window clamps to the history and names the year once at each Q1', () => {
-  assert.deepEqual(windowRange(62, 20, 61), { start: 42, end: 61 })
-  assert.deepEqual(windowRange(62, 20, 3), { start: 0, end: 19 })
-  assert.deepEqual(windowRange(62, 20, 500), { start: 42, end: 61 })
-  assert.deepEqual(windowRange(5, 8, 0), { start: 0, end: 4 })
+  assert.deepEqual(windowRange(0, 62, 20, 61), { start: 42, end: 61, span: 20 })
+  assert.deepEqual(windowRange(0, 62, 20, 3), { start: 0, end: 19, span: 20 })
+  assert.deepEqual(windowRange(0, 62, 20, 500), { start: 42, end: 61, span: 20 })
+  assert.deepEqual(windowRange(0, 5, 8, 0), { start: 0, end: 4, span: 5 })
+  // Past the plan: never wholly locked; on a phone 4 of the 8 quarters stay real.
+  assert.deepEqual(windowRange(20, 20, 20, 0), { start: 1, end: 20, span: 20 })
+  assert.deepEqual(windowRange(12, 7, 8, 0, 4), { start: 8, end: 15, span: 8 })
+  assert.deepEqual(windowRange(12, 2, 8, 0, 4), { start: 6, end: 13, span: 8 }, 'fewer real quarters than asked: all of them')
   assert.equal(quarterAxis({ quarter: 'Q3', year: 2026 }, true, true, 0), "Q3 '26")
   assert.equal(quarterAxis({ quarter: 'Q1', year: 2025 }, true, false, 6), "Q1 '25")
   assert.equal(quarterAxis({ quarter: 'Q1', year: 2025 }, false, false, 6), "'25")
