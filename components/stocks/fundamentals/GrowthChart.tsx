@@ -15,9 +15,10 @@
  * - Deflation: the tick sits below zero; positive growth is full tone from the tick up;
  *   negative growth is a red bar and the hover label says it in words.
  * - Within half a point of inflation: no sliver; the label says "In line with inflation".
- * - Inflation above 10%, or no price series for the currency: a plain bar, no split, no tick.
+ * - Inflation above 10%: a plain bar with a quiet tick (round 13); no price series: plain, no tick.
  * Quarters show bars only (no quarterly prices), so no legend.
  *
+ * Round 13: the hover label sits in a band reserved at the top of the plot, with a leader.
  * The legend under the title names series only. Values appear only in the Revenue chart's
  * label above the hovered or tapped column, one decimal always. A period with no bar keeps an
  * open circle and says why there. Only a clipped bar's true value and the currency tag sit
@@ -60,14 +61,15 @@ function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, late
   const bars = rows.flatMap((r) => (r.growth === null ? [] : [r.growth]))
   const shownBar = (v: number) => (clip === null ? v : Math.max(-clip, Math.min(clip, v)))
   const kindOf = (r: GrowthPeriod) => (quarters ? 'none' : priceCase(r.growth, r.inflation))
-  const lineValues = rows.flatMap((r) => { const k = kindOf(r); return k === 'none' || k === 'high' ? [] : [r.inflation as number] })
+  // Round 13: high inflation keeps a quiet tick at rest, so the inflation is visible there too.
+  const lineValues = rows.flatMap((r) => (kindOf(r) === 'none' ? [] : [r.inflation as number]))
   const all = [...bars.map(shownBar), ...lineValues]
   const high = Math.max(0.02, ...all) * 1.06
   const low = Math.min(0, ...all) * 1.06
   const left = 30
-  // Round 11: room above the tallest bar for the three-line hover label, so it stays inside
-  // the plot and never covers the legend.
-  const top = compact ? 80 : 56
+  // Round 13: a reserved band at the top of the plot holds the hover label, so it never hides
+  // a bar; a thin leader runs from it down to the column.
+  const top = compact ? 84 : 62
   const bottom = box.height - 24
   const y = (v: number) => top + ((high - v) / (high - low || 1)) * (bottom - top)
   const slot = (box.width - left - 4) / rows.length
@@ -91,21 +93,25 @@ function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, late
   const active = activeIndex >= 0 ? rows[activeIndex] : null
   const tag = active ? (() => {
     const kind = kindOf(active)
-    const tops = [y(0), ...(active.growth !== null ? [y(shownBar(active.growth))] : []), ...(kind !== 'none' && kind !== 'high' ? [y(active.inflation as number)] : [])]
     const edge = activeIndex <= 1 ? 'start' : activeIndex >= rows.length - 2 ? 'end' : 'middle'
     const x = edge === 'start' ? cx(activeIndex) - width / 2 : edge === 'end' ? cx(activeIndex) + width / 2 : cx(activeIndex)
     const reason = active.growth === null ? (active.reason === 'transition' && active.months ? `${active.months}-month fiscal year` : REASONS[active.reason ?? 'missing']) : null
+    const g = active.growth
+    const inf = active.inflation as number
+    // Round 13: falling prices are said in words; when both fell, one line carries both.
+    const prices = kind === 'none' ? null
+      : inf < 0 && g !== null && g < 0 && kind === 'above' ? `Prices fell ${plain1(-inf)}, revenue fell ${plain1(-g)}`
+        : inf < 0 ? `Prices fell ${plain1(-inf)}` : `Inflation ${plain1(inf)}`
     return (
-      <span className={styles.pointerTag} data-stack="" data-pointer-tag="" style={labelPosition(box, x, Math.min(...tops) - 6, edge, 'end')}>
+      <span className={styles.pointerTag} data-stack="" data-pointer-tag="" style={labelPosition(box, x, 2, edge, 'start')}>
         <span className={styles.tagHead}>
           <strong>{periodName(active, quarters)}</strong>
-          {reason ? <em>{reason}</em> : <span className={styles.tagValue} data-negative={(active.growth as number) < 0 ? 'true' : undefined}>{signed(active.growth as number)}</span>}
+          {reason ? <em>{reason}</em> : <span className={styles.tagValue} data-negative={(g as number) < 0 ? 'true' : undefined}>{signed(g as number)}</span>}
         </span>
-        {kind !== 'none' ? <span className={styles.tagLine} data-series="inflation">{`Inflation ${plain1(active.inflation as number)}`}</span> : null}
+        {prices ? <span className={styles.tagLine} data-series="inflation">{prices}</span> : null}
         {kind === 'high' ? <span className={styles.tagLine} data-series="real">High inflation: not adjusted</span> : null}
         {kind === 'in-line' ? <span className={styles.tagLine} data-series="real">In line with inflation</span> : null}
-        {kind === 'above' || kind === 'below' ? <span className={styles.tagLine} data-series="real" data-tone={kind === 'below' ? 'down' : undefined}>{`After inflation ${signed(realGrowth(active.growth, active.inflation) as number)}`}</span> : null}
-        {kind === 'above' && (active.growth as number) < 0 ? <span className={styles.tagLine} data-series="inflation">Prices fell more than revenue</span> : null}
+        {kind === 'above' || kind === 'below' ? <span className={styles.tagLine} data-series="real" data-tone={kind === 'below' ? 'down' : undefined}>{`After inflation ${signed(realGrowth(g, inf) as number)}`}</span> : null}
       </span>
     )
   })() : null
@@ -164,14 +170,14 @@ function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, late
             if (kind === 'below') parts.push({ part: 'below', box: span(v, inf) })
           }
         }
-        const tick = kind === 'none' || kind === 'high' ? null : y(r.inflation as number)
+        const tick = kind === 'none' ? null : y(r.inflation as number)
         return (
           <g key={r.key} data-state={state} className={styles.growthGroup}>
             {parts.map((p) => (
               <rect key={p.part} className={p.part === 'below' ? styles.belowArea : styles.growthBar} data-part={p.part} data-negative={p.part === 'negative' ? 'true' : undefined}
                 data-latest={latest} data-state={state} {...p.box} rx={p.part === 'below' ? 0 : 1.5} fill={p.part === 'below' ? `url(#${hatchId})` : undefined} />
             ))}
-            {tick !== null ? <line className={styles.inflationTick} x1={x - 3} x2={x + width + 3} y1={tick} y2={tick} /> : null}
+            {tick !== null ? <line className={styles.inflationTick} data-quiet={kind === 'high' ? 'true' : undefined} x1={x - 3} x2={x + width + 3} y1={tick} y2={tick} /> : null}
             {clipped ? (() => {
               const yb = r.growth > 0 ? yTop + 9 : yTop + h - 9
               return <path className={styles.clipMark} d={`M${cx(i) - width / 2 - 2},${yb + 2} L${cx(i) + width / 2 + 2},${yb - 3} M${cx(i) - width / 2 - 2},${yb + 6} L${cx(i) + width / 2 + 2},${yb + 1}`} />
@@ -180,6 +186,11 @@ function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, late
         )
       })}
       <line className={styles.zero} x1={left} x2={box.width} y1={y(0)} y2={y(0)} />
+      {active ? (() => {
+        const k = kindOf(active)
+        const ends = [y(0), ...(active.growth !== null ? [y(shownBar(active.growth))] : []), ...(k !== 'none' ? [y(active.inflation as number)] : [])]
+        return <line className={styles.tagLeader} x1={cx(activeIndex)} x2={cx(activeIndex)} y1={8} y2={Math.min(...ends) - 4} />
+      })() : null}
       {shownBreaks.map((b) => <line key={`bl-${b.key}`} className={styles.breakLine} x1={left + slot * b.i} x2={left + slot * b.i} y1={top - 6} y2={bottom + 4} />)}
       {rows.map((r, i) => (
         <rect key={`hit-${r.key}`} className={styles.pickSlot} x={left + slot * i} y={0} width={slot} height={box.height}
@@ -265,8 +276,10 @@ export function GrowthChart({ rows, breaks, quarters = false }: { rows: GrowthPe
         const below = shown.some((r, i) => kinds[i] === 'below' && (r.inflation as number) > 0)
         return (
           <p className={styles.growthLegend} aria-hidden="true">
-            <span data-key="below">Up to inflation</span><span data-key="above">Above inflation</span>
-            {below ? <span data-key="hatch">Below inflation</span> : null}
+            {/* Round 13: short names on phones so three fit with the normal gutter. */}
+            <span data-key="below"><span className={styles.long}>Up to inflation</span><span className={styles.short}>Inflation</span></span>
+            <span data-key="above"><span className={styles.long}>Above inflation</span><span className={styles.short}>Above</span></span>
+            {below ? <span data-key="hatch"><span className={styles.long}>Below inflation</span><span className={styles.short}>Below</span></span> : null}
           </p>
         )
       })()}

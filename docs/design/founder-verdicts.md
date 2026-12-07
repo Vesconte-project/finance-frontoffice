@@ -520,3 +520,10 @@ The words below reached the builder through the coordinator, translated into Eng
   - Legend names only: "Up to inflation", "Above inflation", "Below inflation" (the last only when drawn). The method sentence sits behind an ⓘ, not in the card.
   - Free cash flow keeps no growth block; dividends will reuse this block later.
 - **Changed:** round 12 implements these definitions as one version and fixes the fixture (no fall beyond −100%).
+
+**FV-?? · 2026-12-07 · accepted · the Growth block against prices (round 12)**
+- **Words (translated):** "The view is good now."
+- **Screen:** round 12, Revenue's Growth block: two-tone bars split at a dark inflation tick on every bar, the hatched "Below inflation" area for a shortfall, the names-only legend, "after inflation" and the pace word in the header, the method sentence behind an ⓘ.
+- **Gist:** the definitions adopted in round 11 are accepted as drawn. What follows is polish, not a new direction.
+- **Coordinator decision (recorded as the coordinator's, not the founder's):** the true value above a clipped bar stays, and it is the only number inside the plot. Every other value appears only in the hover or tap label.
+- **Changed:** round 13 polishes the block: a two-line header on phones with no line ending on a separator, short legend names on phones, the hover label in a reserved band at the top of the plot with a thin leader to the column, words for falling prices in the label, a quiet dashed tick for high inflation, the reason for a missing pace word in the ⓘ, a stronger light tone and the latest bar highlighted again. The accepted design is written up as `docs/design/quarterly-view-spec.md`.

@@ -504,3 +504,40 @@
 .methodButton:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .methodTip { position: absolute; z-index: 3; top: calc(100% + 6px); left: 0; width: max-content; max-width: min(20rem, 80vw); padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-raised, var(--surface)); color: var(--text-body, var(--text)); font-size: 12px; font-weight: 400; line-height: 1.6; text-wrap: pretty; opacity: 0; translate: 0 -2px; pointer-events: none; transition: opacity 120ms ease, translate 120ms ease; }
 .methodInfo:hover .methodTip, .methodButton:focus-visible + .methodTip, .methodButton:active + .methodTip { opacity: 1; translate: 0 0; }
+
+/* ---------------------------------------------------------------- round 13: final polish */
+/* Header: two groups; the separator belongs to the second group, which wraps whole on a phone. */
+.figureGroup[data-second]::before { content: '\00a0·\00a0'; }
+.figureGroup[data-second] { white-space: nowrap; }
+@media (max-width: 40rem) {
+  .figureText { display: flex; flex-direction: column; }
+  .figureGroup[data-second]::before { content: none; }
+}
+.methodGap { display: block; }
+.methodGap:not(:first-child) { margin-top: 0.375rem; }
+/* Legend: short names on phones. */
+.growthLegend .short { display: none; }
+@media (max-width: 40rem) {
+  .growthLegend .long { display: none; }
+  .growthLegend .short { display: inline; }
+}
+.growthLegend span .long::before, .growthLegend span .short::before { content: none; }
+/* Light tone: raised contrast against the card (bars and swatch). */
+.growthBar[data-part='up-to'] { fill: color-mix(in srgb, var(--chapter-measure, var(--text)) 34%, var(--surface)); }
+.growthBar[data-part='up-to'][data-state='lit'] { fill: color-mix(in srgb, var(--chapter-measure, var(--text)) 44%, var(--surface)); }
+.growthLegend [data-key='below']::before { background: color-mix(in srgb, var(--chapter-measure, var(--text)) 34%, var(--surface)); }
+/* Latest bar: one step stronger at rest. */
+.growthBar[data-latest='true'][data-part='up-to']:not([data-state]) { fill: color-mix(in srgb, var(--chapter-measure, var(--text)) 46%, var(--surface)); }
+.growthBar[data-latest='true'][data-part='above']:not([data-state]),
+.growthBar[data-latest='true'][data-part='plain']:not([data-state]) { fill: var(--chapter-measure, var(--text)); }
+/* High inflation: a quiet tick, visible at rest, not part of the split. */
+.inflationTick[data-quiet='true'] { stroke: color-mix(in srgb, var(--text) 45%, var(--surface)); stroke-width: 1.5; stroke-dasharray: 3 2; }
+/* Hover label lives in the band at the top of the plot; a thin leader drops to the column. */
+.tagLeader { stroke: color-mix(in srgb, var(--text) 40%, var(--surface)); stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; }
+/* Phone: the figure takes its own row under the title; the ⓘ tooltip spans the header width. */
+@media (max-width: 40rem) {
+  [data-block='growth'] .blockHead { position: relative; }
+  [data-block='growth'] .blockFigure { flex-basis: 100%; }
+  [data-block='growth'] .methodInfo { position: static; }
+  [data-block='growth'] .methodTip { left: 0; right: 0; width: auto; max-width: none; }
+}

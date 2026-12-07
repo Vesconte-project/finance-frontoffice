@@ -20,7 +20,7 @@ import { GrowthBars, GrowthTrend, InflationChart, LensChart, LensControl, PaceCh
 import { PROTOTYPE_CPI, prototypeInflation } from '@/lib/prototype-cpi'
 import { Info } from 'lucide-react'
 import { GrowthChart } from './GrowthChart'
-import { growthWord, realGrowth, type CurrencyBreak, type GrowthPeriod, type NoGrowth } from './growth-trend'
+import { growthWord, growthWordGap, realGrowth, type CurrencyBreak, type GrowthPeriod, type NoGrowth } from './growth-trend'
 import fundamentalsStyles from './Fundamentals.module.css'
 import { GrowthBlock, GrowthCard, GrowthRatesBlock, InflationCard, PaceCard } from './GrowthBlocks'
 import { FcfTotals } from './FcfTotals'
@@ -412,6 +412,7 @@ function GrowthBlock7({ rows, breaks, quarters }: { rows: GrowthPeriod[]; breaks
   if (rows.length < 2) return null
   const latest = rows.at(-1)!
   const word = growthWord(rows, quarters)
+  const gap = word ? null : growthWordGap(rows, quarters)
   const real = quarters ? null : realGrowth(latest.growth, latest.inflation)
   const when = quarters ? `${latest.quarter} FY${latest.year} on a year earlier` : `in fiscal ${latest.year}`
   return (
@@ -420,24 +421,30 @@ function GrowthBlock7({ rows, breaks, quarters }: { rows: GrowthPeriod[]; breaks
         <h3 className={styles.blockTitle}>
           Growth
           {/* Round 12: the method sentence sits behind the page's existing ⓘ pattern, not in the card. */}
-          {quarters ? null : (
+          {quarters && !gap ? null : (
             <span className={styles.methodInfo}>
-              <button type="button" className={styles.methodButton} aria-label="About growth after inflation" aria-describedby="growth-method">
+              <button type="button" className={styles.methodButton} aria-label={quarters ? 'About the pace word' : 'About growth after inflation'} aria-describedby="growth-method">
                 <Info size={14} strokeWidth={1.5} aria-hidden="true" />
               </button>
               <span id="growth-method" role="tooltip" className={styles.methodTip}>
-                Inflation is the change in consumer prices in the reporting currency&rsquo;s area, averaged over the fiscal year. &lsquo;After inflation&rsquo; shows whether reported growth beat it; it is not a measure of units sold.
+                {quarters ? null : <>Inflation is the change in consumer prices in the reporting currency&rsquo;s area, averaged over the fiscal year. &lsquo;After inflation&rsquo; shows whether reported growth beat it; it is not a measure of units sold.</>}
+                {gap ? <span className={styles.methodGap}>{gap}</span> : null}
               </span>
             </span>
           )}
         </h3>
         <p className={styles.blockFigure}>
           {latest.growth === null ? <strong>–</strong> : <strong className={latest.growth < 0 ? styles.down : undefined}>{growth1(latest.growth)}</strong>}
-          <span>
-            {when}
-            {/* Round 11: growth after inflation; on a narrow block it lives in the hover label only. */}
-            {real !== null ? <span className={styles.afterInflation}>{` · ${growth1(real)} after inflation`}</span> : null}
-            {word ? <> · <b className={styles.growthWord} data-word={word}>{word}</b></> : null}
+          {/* Round 13: two groups; on a narrow block the second wraps whole, so no line ends on a separator. */}
+          <span className={styles.figureText}>
+            <span className={styles.figureGroup}>{when}</span>
+            {real !== null || word ? (
+              <span className={styles.figureGroup} data-second="">
+                {real !== null ? <span className={styles.afterInflation}>{`${growth1(real)} after inflation`}</span> : null}
+                {real !== null && word ? ' · ' : null}
+                {word ? <b className={styles.growthWord} data-word={word}>{word}</b> : null}
+              </span>
+            ) : null}
           </span>
         </p>
       </div>

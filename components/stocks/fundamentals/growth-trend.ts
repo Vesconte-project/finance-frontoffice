@@ -76,6 +76,18 @@ export function growthWord(rows: GrowthPeriod[], quarters: boolean): string | nu
   return recent - earlier > band ? 'Growing faster' : recent - earlier < -band ? 'Growing slower' : 'Steady'
 }
 
+/** Round 13: why the pace word is withheld, in one short sentence; null when a word is shown. */
+export function growthWordGap(rows: GrowthPeriod[], quarters: boolean): string | null {
+  const n = quarters ? 4 : 3
+  const unit = quarters ? 'quarters' : 'years'
+  const window = rows.slice(-2 * n)
+  if (window.length < 2 * n) return `No pace word: fewer than ${quarters ? 'eight' : 'six'} ${unit} on record.`
+  if (window.some((r) => r.growth === null)) return `No pace word: one of the last ${quarters ? 'eight' : 'six'} ${unit} is not comparable.`
+  if (!quarters && window.some((r) => priceCase(r.growth, r.inflation) === 'high')) return 'No pace word: inflation too high to adjust in one of the last six years.'
+  if (!quarters && window.some((r) => realGrowth(r.growth, r.inflation) === null)) return 'No pace word: no price series for one of the last six years.'
+  return null
+}
+
 /**
  * Clipping: a bar is clipped when it is more than 3 times the median size of the shown
  * bars and above 30%. The axis then ends at the largest unclipped value (with the
