@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import BeingBuilt, { BeingBuiltBadge } from '@/components/stocks/research/BeingBuilt'
 import ReportedBars from '@/components/stocks/research/ReportedBars'
 import ResearchChapter, { LeadStat } from '@/components/stocks/research/ResearchChapter'
@@ -34,7 +34,28 @@ export default function RevenueChapter({
   currency,
   growth = [],
   origin = null,
+  amountChart,
+  extraActions,
+  growthChart,
+  hideUnits = false,
+  historyLocked = false,
+  asideOverride,
+  below,
 }: {
+  /** Quarterly exploration, round 4: the side column's cards. */
+  asideOverride?: ReactNode
+  /** Quarterly exploration, round 4: blocks under the main chart. */
+  below?: ReactNode
+  /** Quarterly exploration: older years are locked for this reader, not being built. */
+  historyLocked?: boolean
+  /** Quarterly exploration: replaces the % growth chart. */
+  growthChart?: ReactNode
+  /** Quarterly exploration: growth is drawn on the amount chart, so no unit toggle. */
+  hideUnits?: boolean
+  /** Quarterly exploration (`?qv=`): replaces the amount chart. */
+  amountChart?: ReactNode
+  /** Quarterly exploration: a control or mark beside the unit toggle. */
+  extraActions?: ReactNode
   /** Reported annual revenue, oldest first. */
   points: ReportedPoint[]
   growth?: ReportedPoint[]
@@ -60,9 +81,12 @@ export default function RevenueChapter({
         />
       ) : null}
       actions={shown.length > 0 ? (
-        <SegmentedControl options={options} value={view} onChange={setView} ariaLabel="Revenue in" analyticsId="ticker_revenue_unit" />
+        <>
+          {extraActions}
+          {hideUnits ? null : <SegmentedControl options={options} value={view} onChange={setView} ariaLabel="Revenue in" analyticsId="ticker_revenue_unit" />}
+        </>
       ) : null}
-      aside={(
+      aside={asideOverride ?? (
         <BeingBuilt label="By business">
           Each business’s sales, how they changed on the year before and how the mix moved are being added.
         </BeingBuilt>
@@ -70,9 +94,9 @@ export default function RevenueChapter({
     >
       {shown.length === 0 ? (
         <BeingBuilt size="chart">Ten years of revenue, split by business, is being added.</BeingBuilt>
-      ) : view === amount ? (
+      ) : view === amount || hideUnits ? (
         <div className={styles.chartPanel}>
-          <ReportedBars
+          {amountChart ?? <ReportedBars
             slim
             ariaLabel={`Reported revenue by fiscal year, ${shown[0].year} to ${shown.at(-1)!.year}`}
             bars={shown.map((point, index) => ({
@@ -83,22 +107,23 @@ export default function RevenueChapter({
               axisShort: `'${String(point.year).slice(-2)}`,
               highlighted: index === shown.length - 1,
             }))}
-          />
+          />}
           <p className={styles.chartNote}>
             <BeingBuiltBadge />{' '}
-            {growth.length > 0
+            {historyLocked ? 'The split by business is being added.' : growth.length > 0
               ? (shown.length < 10 ? 'Earlier years and the split by business are being added.' : 'The split by business is being added.')
               : (shown.length < 10 ? 'Growth, earlier years and the split by business are being added.' : 'Growth and the split by business are being added.')}
           </p>
         </div>
       ) : (
-        growth.length > 0 ? <div className={styles.chartPanel}><ReportedBars
+        growthChart ? <div className={styles.chartPanel}>{growthChart}</div> : growth.length > 0 ? <div className={styles.chartPanel}><ReportedBars
           slim
           ariaLabel="Annual revenue growth against the year before"
           bars={growth.map((point) => ({ key: point.periodEnd, value: point.value,
             valueLabel: formatFraction(point.value), axisLabel: String(point.year), axisShort: `'${String(point.year).slice(-2)}` }))}
         /></div> : <BeingBuilt size="chart">Each year’s revenue growth against the year before is being added.</BeingBuilt>
       )}
+      {below}
       {shown.length > 0 && view === amount ? <ValueOrigin subject="revenue" origin={origin} /> : null}
     </ResearchChapter>
   )

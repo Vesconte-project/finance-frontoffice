@@ -50,6 +50,7 @@ import {
   tickerOhlcFixture,
   tickerTechnicalSeriesFixture,
   tickerSummaryFixture,
+  cutStatementWindow,
 } from '../e2e/fixtures/ticker-page.mjs'
 import {
   PERSONAL_ACCOUNT_ID,
@@ -101,6 +102,8 @@ function sendTickerRead(response, url, kind, ticker, payload) {
 // The personal area's scenario (e2e/fixtures/personal.mjs). The personal spec
 // switches it before each page; nothing else reads these routes.
 let personalScenario = 'several'
+// Years of statements a signed-out reader gets, when a QA run turns the plan window on (quarterly design exploration).
+let statementWindowYears = 0
 
 /**
  * The signed-in reader's account, watchlist and saved AI research. Only a
@@ -108,6 +111,10 @@ let personalScenario = 'several'
  * session itself is Clerk's, and the stub does not inspect it.
  */
 function handlePersonal(request, response, url, path) {
+  if (path === '/__qa/statement-window' && request.method === 'POST') {
+    statementWindowYears = Number(url.searchParams.get('years') || 0)
+    return send(response, 200, { years: statementWindowYears }), true
+  }
   if (path === '/__qa/personal' && request.method === 'POST') {
     const scenario = url.searchParams.get('scenario')
     if (!Object.hasOwn(PERSONAL_SCENARIOS, scenario)) return send(response, 422, { detail: 'unknown scenario' }), true
@@ -332,7 +339,9 @@ const server = createServer((request, response) => {
   const statementsRoute = path.match(/^\/v1\/tickers\/([^/]+)\/financial-statements$/)
   if (statementsRoute && isFixtureTicker(decodeURIComponent(statementsRoute[1]))) {
     const ticker = decodeURIComponent(statementsRoute[1])
-    sendTickerRead(response, url, 'financial-statements', ticker, tickerFinancialStatementsFixture(ticker, url.searchParams.get('statementType')))
+    const fixture = tickerFinancialStatementsFixture(ticker, url.searchParams.get('statementType'), url.searchParams.get('periodType'))
+    // Signed-out window only when a QA run turned it on, and only for a request without a session.
+    sendTickerRead(response, url, 'financial-statements', ticker, request.headers.authorization ? fixture : cutStatementWindow(fixture, statementWindowYears))
     return
   }
 

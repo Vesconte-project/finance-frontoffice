@@ -38,6 +38,7 @@ export default function StatePrompt({ id, params, actions, ...rest }: StatePromp
       description={copy.description}
       section={copy.section}
       note={copy.note}
+      short={copy.short}
       {...rest}
       actions={actions(copy)}
     />

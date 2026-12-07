@@ -58,6 +58,12 @@ export type StateCopy = {
   note?: string
   /** Shown beside the glyph on a page without a ticker. */
   section?: string
+  /**
+   * 2–5 words that stand for status, title and description when the panel is drawn small
+   * (its container under 17.5rem: a chart's locked stretch on a phone). Without it the
+   * small panel keeps the status label and title. (FV, 2026-12-07)
+   */
+  short?: string
   /** Where the state appears, for review. Never shown. */
   where: string
 }
@@ -373,6 +379,42 @@ export const STATE_COPY = {
     primary: 'See plans',
     secondary: 'Sign in',
     where: 'Picks: the rows above the cut, signed out',
+  },
+
+  // Quarterly design exploration, round 3 (2026-12-07), PROTOTYPE: the quarters window dragged
+  // past the reader's plan, over made-up bars blurred in the chart (no value, date or count of theirs).
+  // `inline`, not `overlay`: the overlay's header is taller than the chart.
+  'statements.quarters.locked.signed-out': {
+    status: 'locked',
+    surface: 'inline',
+    statusLabel: 'Free account',
+    title: 'Earlier quarters, free',
+    description: 'A free account opens five years of quarters.',
+    short: 'Free account: 5 years',
+    primary: 'Create account',
+    secondary: 'Sign in',
+    where: 'Company Fundamentals, Quarters: the window dragged before the signed-out history',
+  },
+  'statements.quarters.locked.free': {
+    status: 'locked',
+    surface: 'inline',
+    statusLabel: 'Pro feature',
+    title: 'Every quarter on record',
+    description: 'Free accounts see five years.',
+    short: 'Pro: every quarter',
+    primary: 'See plans',
+    where: 'Company Fundamentals, Quarters: the window dragged before a free account’s five years',
+  },
+
+  // Quarterly design exploration (2026-12-07): the history a signed-out reader's window leaves out.
+  'statements.history.signed-out': {
+    status: 'locked',
+    surface: 'inline',
+    statusLabel: 'Free account',
+    title: 'See {name} with a free account',
+    primary: 'Create account',
+    secondary: 'Sign in',
+    where: 'Company Fundamentals: older statements past the signed-out window, years or quarters',
   },
 
   // Inline, continued.

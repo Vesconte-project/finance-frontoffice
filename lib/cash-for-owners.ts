@@ -8,7 +8,7 @@
  * (accession) as the free cash flow, so the parts on screen are the parts of
  * that figure.
  */
-import { lineItemOrigin, type ReportedPoint, type SeriesOrigin, type StatementRowLike } from './statement-reading'
+import { lineItemOrigin, quarterOf, type ReportedPoint, type SeriesOrigin, type StatementRowLike } from './statement-reading'
 
 type Row = StatementRowLike & { statementType?: string }
 
@@ -67,6 +67,7 @@ export function cashForOwners(cashflow: readonly Row[]): CashForOwners {
     year: row.fiscalYear ?? Number(row.periodEnd.slice(0, 4)),
     value: row.value as number,
     currency: row.currency,
+    ...quarterOf(row),
   }))
   const origin = lineItemOrigin(cashflow, 'free_cash_flow')
   const last = inCurrency.at(-1)

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import BeingBuilt from '@/components/stocks/research/BeingBuilt'
 import ReportedBars from '@/components/stocks/research/ReportedBars'
 import ResearchChapter, { ChapterCard, ChapterNote, LeadStat } from '@/components/stocks/research/ResearchChapter'
@@ -17,7 +18,7 @@ import MissingValue from '@/components/ui/MissingValue'
  * all from one filing. It is cash: pay in shares is named beside it and never
  * taken off. Every amount shown is published by the backend.
  */
-export default function CashForOwnersChapter({ cash, band = false }: { cash: CashForOwners | null; band?: boolean }) {
+export default function CashForOwnersChapter({ cash, band = false, override }: { cash: CashForOwners | null; band?: boolean; override?: { chart?: ReactNode; actions?: ReactNode; note?: string } }) {
   const points = cash?.points ?? []
   const latest = cash?.latest ?? null
   const provider = latest && !latest.ourDefinition ? sourceName(cash?.origin.latest?.source ?? null) : null
@@ -27,6 +28,7 @@ export default function CashForOwnersChapter({ cash, band = false }: { cash: Cas
       label="Free cash flow"
       band={band}
       measure={FUNDAMENTALS_MEASURES.cash}
+      actions={override?.actions}
       lead={latest ? (
         <LeadStat
           label={latest.value < 0 ? 'Cash the business used' : 'Left for the owners'}
@@ -90,7 +92,7 @@ export default function CashForOwnersChapter({ cash, band = false }: { cash: Cas
     >
       {points.length > 0 ? (
         <div className={styles.chartPanel}>
-          <ReportedBars
+          {override?.chart ?? <ReportedBars
             slim
             ariaLabel={`Annual free cash flow, fiscal ${points[0].year} to ${points.at(-1)!.year}`}
             bars={points.map((point, index) => ({
@@ -101,13 +103,13 @@ export default function CashForOwnersChapter({ cash, band = false }: { cash: Cas
               axisShort: shortYear(point.year),
               highlighted: index === points.length - 1,
             }))}
-          />
+          />}
         </div>
       ) : (
         <BeingBuilt size="chart">Free cash flow for each year is being added.</BeingBuilt>
       )}
       <ValueOrigin subject="free cash flow" origin={cash?.origin ?? null} />
-      {points.length > 0 ? <ChapterNote>Bars show each fiscal year. Below zero, the business used more cash than it made.</ChapterNote> : null}
+      {points.length > 0 ? <ChapterNote>{override?.note ?? 'Bars show each fiscal year. Below zero, the business used more cash than it made.'}</ChapterNote> : null}
     </ResearchChapter>
   )
 }

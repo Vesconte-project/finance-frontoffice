@@ -24,6 +24,8 @@ export type StatementRowLike = {
   accession?: string | null
   composition?: ReadonlyArray<{ lineItemId: string; concept: string | null }> | null
   emptyReason?: string | null
+  fiscalQuarter?: string | null
+  dataQualityFlags?: unknown
 }
 
 export type ReportedPoint = {
@@ -32,6 +34,10 @@ export type ReportedPoint = {
   year: number
   value: number
   currency: string | null
+  /** Quarterly points only: the fiscal quarter ("Q3") as the backend states it. */
+  quarter?: string
+  /** Quarterly points only: how a worked-out quarter was derived (`dataQualityFlags.derived`). */
+  derived?: string
 }
 
 type DetailRatioKey = `${'researchAndDevelopment' | 'sga' | 'interestExpense' | 'nonOperatingInterestExpense'}${'Share' | 'Growth'}`
@@ -123,6 +129,15 @@ export function annualSeries(rows: readonly StatementRowLike[], measure: Measure
   return pointsOf(chosenAnnualRows(rows, measure), measure.endsWith('Share') || measure.endsWith('Growth'))
 }
 
+/**
+ * PROTOTYPE (quarterly exploration round 6): every reported year, in whatever currency each
+ * was reported. `annualSeries` keeps only the latest currency's years, which hides a change of
+ * reporting currency; the growth chart needs the years on both sides to mark the break.
+ */
+export function annualSeriesAnyCurrency(rows: readonly StatementRowLike[], measure: MeasureKey): ReportedPoint[] {
+  return pointsOf(chosenAnnualRows(rows, measure), true)
+}
+
 /** The annual rows of the one line item chosen for a measure, newest revision first. */
 function chosenAnnualRows(rows: readonly StatementRowLike[], measure: MeasureKey): StatementRowLike[] {
   const matcher = MEASURES[measure]
@@ -155,6 +170,13 @@ function chosenAnnualRows(rows: readonly StatementRowLike[], measure: MeasureKey
   return candidates.sort((left, right) => right[1].length - left[1].length || left[0].length - right[0].length)[0][1]
 }
 
+/** The quarter and derivation of a quarterly row; nothing for an annual one. */
+export function quarterOf(row: StatementRowLike): { quarter?: string; derived?: string } {
+  if (!row.fiscalQuarter) return {}
+  const flags = row.dataQualityFlags as { derived?: unknown } | null | undefined
+  return { quarter: row.fiscalQuarter, ...(typeof flags?.derived === 'string' ? { derived: flags.derived } : {}) }
+}
+
 function pointsOf(chosen: readonly StatementRowLike[], ratio: boolean): ReportedPoint[] {
   const byPeriod = new Map<string, ReportedPoint>()
   const seen = new Set<string>()
@@ -162,7 +184,7 @@ function pointsOf(chosen: readonly StatementRowLike[], ratio: boolean): Reported
     if (seen.has(row.periodEnd)) continue
     seen.add(row.periodEnd)
     if (row.value === null || !Number.isFinite(row.value)) continue
-    byPeriod.set(row.periodEnd, { periodEnd: row.periodEnd, year: yearOf(row), value: row.value, currency: row.currency })
+    byPeriod.set(row.periodEnd, { periodEnd: row.periodEnd, year: yearOf(row), value: row.value, currency: row.currency, ...quarterOf(row) })
   }
   const ordered = [...byPeriod.values()].sort((left, right) => left.periodEnd.localeCompare(right.periodEnd))
   if (ratio) return ordered
