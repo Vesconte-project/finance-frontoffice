@@ -66,6 +66,11 @@ type PromptPanelProps = {
   /** An error's reference, in small print under the actions. */
   reference?: string
   actions: ReactNode
+  /**
+   * 2–5 words shown instead of the status, title and description when the panel's own
+   * width is under 17.5rem (the small form, decided here for every surface, never per page).
+   */
+  short?: ReactNode
   /** Overrides the surface's heading level (dialog h2, page h1, inline and overlay h3). */
   headingLevel?: 'h1' | 'h2' | 'h3'
   /**
@@ -289,6 +294,7 @@ export default function PromptPanel({
   actions,
   headingLevel,
   preview,
+  short,
   compact = false,
   edge,
 }: PromptPanelProps) {
@@ -331,7 +337,8 @@ export default function PromptPanel({
           </span>
         ) : null}
       </div>
-      <div className={styles.body} data-prompt-body="">
+      <div className={styles.body} data-prompt-body="" data-has-short={short ? '' : undefined}>
+        {short ? <p className={styles.short} aria-hidden="true" data-prompt-short="">{short}</p> : null}
         <p className={styles.status} data-prompt-status={status}>
           <span className={styles.statusDot} aria-hidden="true" />
           {statusLabel}

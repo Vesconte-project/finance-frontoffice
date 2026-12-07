@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import type { CashDebtPoint } from '@/lib/capital-statements'
 import { formatChartMoney } from '@/lib/currency'
+import { periodName } from '@/lib/statement-period'
 import styles from './CashDebtChart.module.css'
 
 /**
@@ -28,8 +29,8 @@ export default function CashDebtChart({ points }: { points: CashDebtPoint[] }) {
         </thead>
         <tbody>
           {rows.map((point, index) => (
-            <tr key={point.periodEnd} data-latest={index === 0 ? 'true' : undefined}>
-              <th scope="row" className={styles.year}>{point.year}</th>
+            <tr key={point.periodEnd} data-latest={index === 0 ? 'true' : undefined} data-quarter={point.quarter ? 'true' : undefined}>
+              <th scope="row" className={styles.year}>{point.quarter ? periodName(point) : point.year}</th>
               <td className={styles.debt}>
                 <span className={styles.amount}>{formatChartMoney(point.debt, point.currency)}</span>
                 <span className={styles.bar} style={share(point.debt)} aria-hidden="true" />

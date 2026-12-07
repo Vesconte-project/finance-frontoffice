@@ -14,6 +14,7 @@
  *
  * The founder approved these words in the round-2 review of 2026-11-30.
  */
+import { HISTORY_YEARS } from './statement-period'
 
 /**
  * What kind of moment it is. Each status has its own glyph, colour and motion.
@@ -58,9 +59,19 @@ export type StateCopy = {
   note?: string
   /** Shown beside the glyph on a page without a ticker. */
   section?: string
+  /**
+   * 2–5 words that stand for status, title and description when the panel is drawn small
+   * (its container under 17.5rem: a chart's locked stretch on a phone). Without it the
+   * small panel keeps the status label and title. (FV, 2026-12-07)
+   */
+  short?: string
   /** Where the state appears, for review. Never shown. */
   where: string
 }
+
+const NUMBER_WORDS: Record<number, string> = { 1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten' }
+/** A free account's years of statements, in words, from the one plan-window definition. */
+const FREE_YEARS_WORD = NUMBER_WORDS[HISTORY_YEARS.free] ?? String(HISTORY_YEARS.free)
 
 export const STATE_COPY = {
   // Dialog: only right after a reader's action.
@@ -373,6 +384,32 @@ export const STATE_COPY = {
     primary: 'See plans',
     secondary: 'Sign in',
     where: 'Picks: the rows above the cut, signed out',
+  },
+
+  // Fundamentals in Quarters (quarterly-view-spec.md, section 3). The years come from the one
+  // plan-window definition (HISTORY_YEARS), never a copy of it.: the window moved past the
+  // reader's plan, over made-up bars blurred in the chart (no value, date or count of theirs).
+  // `inline`, not `overlay`: the overlay's header is taller than the chart.
+  'statements.quarters.locked.signed-out': {
+    status: 'locked',
+    surface: 'inline',
+    statusLabel: 'Free account',
+    title: 'Earlier quarters, free',
+    description: `Sign up to open ${FREE_YEARS_WORD} years of quarters.`,
+    short: `Free account: ${HISTORY_YEARS.free} years`,
+    primary: 'Create account',
+    secondary: 'Sign in',
+    where: 'Company Fundamentals, Quarters: the window dragged before the signed-out history',
+  },
+  'statements.quarters.locked.free': {
+    status: 'locked',
+    surface: 'inline',
+    statusLabel: 'Pro feature',
+    title: 'Every quarter on record',
+    description: `Free accounts see ${FREE_YEARS_WORD} years.`,
+    short: 'Pro: every quarter',
+    primary: 'See plans',
+    where: 'Company Fundamentals, Quarters: the window dragged before a free account’s history',
   },
 
   // Inline, continued.

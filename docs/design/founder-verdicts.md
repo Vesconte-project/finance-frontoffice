@@ -356,3 +356,178 @@ For critics: compare a new screen with these before judging it. The captures are
   - Held by `e2e/header-menu-switch.spec.ts`, `e2e/header-account-menu.spec.ts`, `e2e/account-page.spec.ts` and `tests/header-menu.test.ts`.
 - **Evidence:** finance-frontoffice branch `codex/header-menu-switch-b7c94492`. Frames at 0–400 ms in both themes, on desktop and phone, are in the task's artifacts (not in Git).
 - **Verdict on the result:** accepted after the frames and a local run: "está otimo" (2026-12-06).
+
+### 2026-12-07 (quarterly or annual statements)
+
+The words below reached the builder through the coordinator, translated into English; his original Portuguese is in the orchestration thread and should replace these translations. Numbers are `FV-??` on this branch and are renumbered against `main` before merging.
+
+**FV-?? · 2026-12-07 · adjusted · split-year bars (variant C of the quarterly exploration)**
+- **Words (translated):** "I really like the idea, but it has to be thought through: it is very hard to read the differences between quarters. It is good for comparing the same quarter across years, so I'd say it works well in YEAR mode. But without the legend — find a way to have no legend. By colour or shading, and when I hover it highlights the same quarter in the other years and says the amount and which quarter it is."
+- **Screen:** variant C, Free cash flow on Fundamentals (each year's bar split into four shaded quarters, with a Q1–Q4 key under the chart).
+- **Gist:** keep the year bar made of its quarters as the Years view; drop the key; tell quarters apart by shade; hovering a quarter highlights that quarter in every year with its amount and name.
+- **Changed:** round 2 of the exploration (`?qv=1`): legend-free split-year bars, cross-year highlight on hover, focus and tap.
+- **Rule (pending his review of round 2):** an encoding is read where it is drawn (on the bar or on hover), not from a separate key, when the chart can carry it.
+- **Evidence:** branch `codex/quarterly-design-7a50ef08` (local), round-1 and round-2 screenshots in the task's scratch (not durable).
+
+**FV-?? · 2026-12-07 · rejected · a Years/Quarters switch on each chart (variant B)**
+- **Words (translated):** "I don't like having a button on each chart."
+- **Screen:** variant B, each chart card with its own Years/Quarters control.
+- **Gist:** one period choice per page, not one per chart.
+- **Changed:** variant B deleted from the prototype.
+- **Rule:** the statement period is chosen once for the page.
+- **Evidence:** same branch.
+
+**FV-?? · 2026-12-07 · adjusted · one page switch (variant A) beside the unit switch**
+- **Words (translated):** "In theory good, but we have two buttons [Years/Quarters next to $B / % growth]; it has to be rethought how both can live on the page and look right." · "I think growth is not working for every chart on the page."
+- **Screen:** variant A, the page's Years/Quarters switch above Revenue's own $B / % growth switch.
+- **Gist:** the page-level period is right in principle; the period choice and the unit choice must be arranged so both read well; growth should not work for one chart only.
+- **Changed:** round 2 shows two arrangements and a growth audit.
+
+**FV-?? · 2026-12-07 · direction · quarters over long histories**
+- **Words (translated):** "Imagine 15 years: we cannot have 15×4 bars in a single chart. Too much. Think how it can be shown properly — a scroll or some other more interesting way. Think, iterate and show."
+- **Screen:** variant A in Quarters, ten years drawn as 40 bars.
+- **Gist:** a quarterly series of 60 bars in one chart is too dense; find a readable treatment (scroll or better) and show options.
+- **Changed:** round 2 shows three treatments at 15 years.
+- **Rule (pending):** a chart never draws more bars than its width can label; long series are windowed, folded or split.
+
+**FV-?? · 2026-12-07 · rejected · growth as an annotation instead of a chart (round 2, `qc=annotate`)**
+- **Words (translated):** "I don't like it, at least the way you did it, because there is a difference between seeing the number and seeing it in the chart like this [the existing % growth bar chart: bars above and below zero, red negatives]. You feel a completely different dynamic. At most you could think of a line… but even so? Because I'd also like to investigate whether this kind of thing could be seen as a logarithm, or a derivative, or another way — to see whether it is growing at a steady rate or not, whether it is only keeping up with inflation… interesting information."
+- **Screen:** round 2, Revenue in Years with growth as a row of labels under the split bars and no unit switch.
+- **Gist:** growth keeps its own chart; labels do not replace it. Explore other lenses of the same series: log scale (steady rate), growth line, against inflation.
+- **Changed:** round 3 renders the lenses for Revenue and two ways to pick one.
+- **Rule (pending):** a derived reading of a series (growth, rate, real terms) is drawn as a chart, not reduced to numbers beside another chart.
+
+**FV-?? · 2026-12-07 · adjusted · quarters window with an overview strip (round 2, `qm=window`)**
+- **Words (translated):** "Can be interesting but it has to be well made, and with the idea we used on the Today pages: if we are beyond the tier's limits, show fake data behind, blurred, with the tier pop-up in front."
+- **Screen:** round 2, Quarters mode, 20 quarters in view with a brush strip under the chart.
+- **Gist:** keep the window; finish it (labels, handles, drag, wheel, keyboard); history beyond the plan's window uses the Today pages' locked preview: fake data, blurred, with the tier PromptPanel in front.
+- **Changed:** round 3 finishes the window and reuses the locked preview.
+
+**FV-?? · 2026-12-07 · rejected · free cash flow as stacked quarters with net ticks (round 2, Years)**
+- **Words (translated):** "Has to be much better thought through. I understand nothing of what is there."
+- **Screen:** round 2, Free cash flow in Years: each year's bar a diverging stack of four quarters with a tick at the year total when a quarter is negative.
+- **Gist:** a series that can go negative is not drawn as a diverging stack; start from the year's figure and which quarters added or took away.
+- **Changed:** round 3 compares grouped quarters, a bridge on the selected year and plain year bars.
+- **Rule (pending):** quarters are stacked only when they are all on the same side of zero.
+
+**FV-?? · 2026-12-07 · adjusted · the hover read-out on Revenue's split years (round 2)**
+- **Words (translated):** "I think that is the idea, yes, but I want none of this [the footer chip 'Q4 FY2019 $30.8B +4% on Q4 FY2018 · Worked out: the year less Q1 to Q3']. Think better."
+- **Screen:** round 2, Revenue in Years with Q4 highlighted across years and a read-out chip under the chart.
+- **Gist:** keep the shaded quarters and the cross-year highlight; no footer chip or sentence; the hovered values appear on the highlighted bars and a short label near the pointer names the quarter.
+- **Changed:** round 3 moves the read-out onto the chart and strengthens the quarter shades.
+- **Rule (pending):** what a hover reveals appears where the reader is looking, not in a separate line.
+
+**FV-?? · 2026-12-07 · adjusted · free cash flow as a quarter-by-quarter bridge (round 3, `fcf=bridge`)**
+- **Words (translated):** "Quite interesting, but I'd prefer this to have the style we are going to use for the rest, which shows everything by quarters."
+- **Screen:** round 3, Free cash flow in Years: plain year bars with a four-step bridge of the selected year beside them.
+- **Gist:** free cash flow uses the same visual language as Revenue in Years (year bars made of their quarters, tonal steps, cross-year highlight); negatives are solved inside that language, not with another device.
+- **Changed:** round 4 draws free cash flow with the split-year bars and compares a diverging stack with quarters side by side.
+- **Rule (pending):** one visual language for every flow chart in Years mode.
+
+**FV-?? · 2026-12-07 · accepted · the quarters window at the plan's edge (round 3)**
+- **Words (translated):** "It's good. It is exactly what we want."
+- **Screen:** round 3, Revenue in Quarters, signed out: the window dragged before the plan's first quarter, made-up bars blurred behind, the tier prompt in front, the locked part of the strip dimmed.
+- **Gist:** the finished window and its locked edge are accepted.
+- **Exception to "No fake values next to a real ticker" (playbook, "Locked previews and data safety"):** granted for locked statement history beyond the reader's plan window, within these limits: the bars carry no labels, values, dates or axis of their own; they are generated in the browser from a fixed seed; nothing is requested from the API for them; they are blurred, hidden from assistive technology and inert; their count comes from the plan window definition, never from the real history.
+- **Changed:** round 4 only fixes the phone layout (prompt below the chart) and derives the count from the plan windows.
+
+**FV-?? · 2026-12-07 · rejected · lens tabs inside the Revenue chart (round 3, `lc=tabs`)**
+- **Words (translated):** "It's horrible. We don't want it like this… it doesn't all need to be in the same block, you can think of creating new blocks. Think carefully about how a user wants to see things."
+- **Screen:** round 3, Revenue with tabs $B · % growth · Pace · vs inflation in the chart's header, Pace drawn on a log scale with a caption.
+- **Gist:** growth, pace and inflation are not modes of one chart; each answers its own question in its own block, composed like the chapters' existing side cards.
+- **Changed:** round 4 renders two block compositions for Revenue.
+- **Rule (pending):** one idea per block; a block reads alone in three seconds with a headline in words; no tab strips and no instructional captions.
+
+**FV-?? · 2026-12-07 · rejected · the locked quarters window on phones (round 4, `qlock=1`, 390 px)**
+- **Words (translated):** "It's horrible. You have to make it better for phones."
+- **Screen:** round 4, Revenue in Quarters, signed out at 390 px: the prompt card under a squeezed chart, the blurred bars narrower than the real ones, the strip's caption wrapping onto two lines.
+- **Gist:** on a phone the chart keeps its full height and its own bar spacing; the locked part is a blurred stretch of the same chart with a small lock chip; the prompt opens only when the chip is tapped; the strip's line never wraps. The desktop locked window stays as accepted.
+- **Changed:** round 5 draws the phone lock inside the chart and opens the prompt as a bottom sheet.
+- **Rule (pending):** on a phone a lock never takes more room than the content it hides.
+
+**FV-?? · 2026-12-07 · rejected · free cash flow quarters side by side within each year (round 4, `fl=side`)**
+- **Words (translated):** "I still don't understand. How does that make sense? Does it reset every year?"
+- **Screen:** round 4, Free cash flow in Years: four tonal quarter bars per year, Q1 below zero and Q2 to Q4 rising every year.
+- **Gist:** a rising run inside every year reads as a counter that resets; a tonal ramp suggests accumulation, which is wrong for signed values. Years mode shows one bar per year (red when negative) with the quarters on hover or tap; Quarters mode shows one continuous series in one colour.
+- **Changed:** round 5 replaces the split years for free cash flow and makes the fixture's quarters irregular, as real discrete quarters are.
+- **Rule (pending):** no tonal ramp inside a year for a value that can go below zero.
+
+**FV-?? · 2026-12-07 · rejected · the Pace card (round 4)**
+- **Words (translated):** "You have to think about how to do this properly. Is this what we want to show? Is this how we want it for the future?"
+- **Screen:** round 4, Revenue, the Pace card: "Slowing" over two bars, since 2011 and the last three years.
+- **Gist:** two bars in a small card is not an answer; growth over time horizons must be a pattern that scales to every metric and comes from the pipeline.
+- **Changed:** round 5 checks how other research sites show growth by horizon and folds the rates into the Growth block.
+
+**FV-?? · 2026-12-07 · accepted · free cash flow as year bars with the quarters on hover, one series in Quarters (round 5)**
+- **Words (translated):** "Looks good to me."
+- **Screen:** round 5, Free cash flow: one bar per fiscal year (red when negative) with the year's four quarters in a tag above the bars on hover or tap; in Quarters one continuous series in one colour with light year lines.
+- **Gist:** closed. A value that can go below zero is drawn without a tonal ramp inside the year.
+
+**FV-?? · 2026-12-07 · rejected · a lock chip that opens a bottom sheet on phones (round 5)**
+- **Words (translated):** "We are always supposed to use the pop-up panel. If we don't like it, you change how it works for smaller screens. It always has to use the same format. We can't go changing case by case, because then it's a mess to maintain and it doesn't scale."
+- **Screen:** round 5, Revenue in Quarters at 390 px: blurred locked bars with a chip "Free account: 5 years" that opened the prompt as a sheet.
+- **Gist:** the PromptPanel is the only locked/invite surface; small areas get a compact form of the same panel, decided once inside the component, never a per-page chip or sheet. His suggestion: over the blurred bars, the panel's own network-and-lock visual, the line "Free account: 5 years" and the Create account button under it.
+- **Changed:** round 6 adds a container-size rule to PromptPanel and removes the chip and the sheet.
+- **Rule:** one PromptPanel format everywhere; small containers are handled inside the component.
+
+**FV-?? · 2026-12-07 · rejected · growth rates by horizon as a table under the growth bars (round 5, `gr=table`)**
+- **Words (translated):** "Think better. Imagine a company already has data since 1990, are you going to put 'since' that? And if the currency changed? You have to do things properly. And a little table underneath doesn't improve it and makes it ugly."
+- **Screen:** round 5, Revenue's Growth block: the yearly growth bars and a table of 1/3/5/10-year and since-2011 rates, as reported and after inflation.
+- **Gist:** fixed horizons only (never "since <first year>"); the design must hold for 35 years of history and for 3, and stay right across a change of reporting currency; it stays visual, no table.
+- **Changed:** round 6 draws a rolling trend and inflation on the growth chart itself and marks currency breaks.
+
+**FV-?? · 2026-12-07 · adjusted · Growth as one chart: bars, a 5-year trend and an inflation line (round 6, `gi=line`)**
+- **Words (translated):** "It could be good, but it has to be done well."
+- **Screen:** round 6, Revenue's Growth block: yearly growth bars, a solid 5-year trend line, a dashed inflation line, a currency-change mark, a window over a strip for long histories.
+- **Gist:** the direction is accepted; the execution must be finished quality (labels that cannot be confused, hierarchy, a y reference, one read-out, edge cases).
+- **Changed:** round 7 polishes the chart and adds the edge cases and Quarters mode.
+
+**FV-?? · 2026-12-07 · accepted (provisional) · PromptPanel's small form by container width (round 6)**
+- **Words (translated):** "Looks good." He will judge it live later.
+- **Screen:** round 6, the quarterly locked window at 390 px: the panel's own constellation and lock reduced, "Free account: 5 years", the Create account button, over the blurred bars.
+- **Gist:** one PromptPanel format at every size, decided inside the component; provisional until seen live.
+- **Changed:** round 7 also replaces the desktop chip on a small locked stretch with the small panel.
+
+**FV-?? · 2026-12-07 · rejected (repeat) · a legend / read-out row above the Growth chart (round 8)**
+- **Words (translated):** "I told you I didn't want this... it doesn't look good visually."
+- **Screen:** round 8, Revenue's Growth block: a row above the plot naming the series at rest and filling in "FY2020 Growth −7.3% · 5-yr +1.6% · Infl. 1.2%" on hover.
+- **Gist:** this repeats the round-1 verdict: no legend; colour names the series and hover shows the value. A read-out row is a legend by another name.
+- **Changed:** round 9 removes the row; the two lines get small direct labels in their colours, and hover/tap uses the Revenue chart's label above the column. The coordinator also set the trend to the 3-year compound rate, with the header word read from the line.
+
+**FV-?? · 2026-12-07 · clarified + decided · legends, values and the trend line on the Growth chart (round 9)**
+- **Words (translated):** "It can have a legend saying what the lines are. What I don't want is the numbers there. I want the numbers to appear where I hover, or where I tap on phones." / "And why is the dashed line behind the bar?" / "Take out the trend line." / "If you take out the trend line, then don't put a legend just for inflation."
+- **Screen:** round 9, Revenue's Growth block: bars, a 3-year trend line and a dashed inflation line drawn behind the bars, each named by a direct label; values in the hover label.
+- **Gist:** a legend that only names series is allowed; values never sit in a legend or a read-out row, only at the hovered or tapped mark. A line that carries meaning is drawn over the bars, not behind. The trend line goes. With a single extra series, no legend: one direct label names it. This corrects the round-9 rule, which banned names-only legends.
+- **Changed:** round 10 removes the trend line, draws inflation over the bars with a halo, names it with one direct label, and reads the header word from average growth (last 3 years against the 3 before; quarters: last 4 against the 4 before).
+
+**FV-?? · 2026-12-07 · rejected + question · the in-plot "Inflation" label (round 10)**
+- **Words (translated):** "I don't like having the word in the middle of the chart... maybe put a legend." / "Would showing something like a difference between growth and inflation be relevant?"
+- **Screen:** round 10, Revenue's Growth block: growth bars, a dashed inflation line over them, named by the word "Inflation" placed inside the plot.
+- **Gist:** no words inside the plot (beyond clipped values and the currency tag); a names-only legend under the title is the way to name series, even for one extra series (this overrides "no legend just for inflation"). The coordinator answered his question yes: growth after inflation, (1+g)/(1+i)−1, is the meaningful figure.
+- **Changed:** round 11 shows two options: A, the line with a legend and "after inflation" in the header and hover label; B, two-tone bars split at inflation, no line.
+
+**FV-?? · 2026-12-07 · accepted with changes · two-tone growth bars split at inflation (round 11, option B)**
+- **Words (translated):** "I really liked the idea of B." Negative growth has to be thought through better, and he asked for economic advice so that nothing misleads.
+- **Screen:** round 11, Revenue's Growth block, option B: bars light up to the year's inflation and full above it, a tick where inflation sat above a short or negative bar, the legend "Inflation · Above inflation".
+- **Gist:** the split-bar idea stays; every case (below inflation, negative growth, deflation, very high inflation, no price series) needs one consistent, honest rule.
+- **Definitions adopted (coordinator, with economic advice):**
+  - One rule for every year: the bar is reported growth; a short dark tick marks that year's inflation on every bar; the distance from the tick to the bar's end is the change after inflation.
+  - Above inflation: light up to the tick, full tone above. Positive but below inflation: light bar; the gap from its top to the tick is a quiet hatched "Below inflation" area in the negative colour family. Negative growth with positive inflation: red bar below zero and the same hatched area from zero up to the tick. Deflation: the tick sits below zero; positive growth is full tone from the tick up; negative growth is a red bar and the hover label says it in words. Within 0.5 points of inflation: no sliver, the label says "In line with inflation".
+  - After inflation = (1 + g) / (1 + i) − 1, never a subtraction; never called "real growth". All growth figures show one decimal.
+  - Inflation is consumer prices in the reporting currency's area, averaged over the fiscal year. Above 10% it is not adjusted for ("High inflation: not adjusted", plain bar). No price series for the currency: plain bar, no legend.
+  - No bar (open circle, reason in the label): prior year zero or below; reporting currency changed; fiscal year not 12 months.
+  - Header word on growth after inflation: median of the last 3 years against the median of the 3 before; dead band the larger of 1.5 points and a quarter of the earlier median; "Growing faster" / "Steady" / "Growing slower", or "Shrinking" when the recent median is below zero; no word with fewer than six valid years or a non-comparable year among them.
+  - Legend names only: "Up to inflation", "Above inflation", "Below inflation" (the last only when drawn). The method sentence sits behind an ⓘ, not in the card.
+  - Free cash flow keeps no growth block; dividends will reuse this block later.
+- **Changed:** round 12 implements these definitions as one version and fixes the fixture (no fall beyond −100%).
+
+**FV-?? · 2026-12-07 · accepted · the Growth block against prices (round 12)**
+- **Words (translated):** "The view is good now."
+- **Screen:** round 12, Revenue's Growth block: two-tone bars split at a dark inflation tick on every bar, the hatched "Below inflation" area for a shortfall, the names-only legend, "after inflation" and the pace word in the header, the method sentence behind an ⓘ.
+- **Gist:** the definitions adopted in round 11 are accepted as drawn. What follows is polish, not a new direction.
+- **Coordinator decision (recorded as the coordinator's, not the founder's):** the true value above a clipped bar stays, and it is the only number inside the plot. Every other value appears only in the hover or tap label.
+- **Changed:** round 13 polishes the block: a two-line header on phones with no line ending on a separator, short legend names on phones, the hover label in a reserved band at the top of the plot with a thin leader to the column, words for falling prices in the label, a quiet dashed tick for high inflation, the reason for a missing pace word in the ⓘ, a stronger light tone and the latest bar highlighted again. The accepted design is written up as `docs/design/quarterly-view-spec.md`.
+
+**FV-?? · 2026-12-07 · coordinator decision, pending the founder's confirmation · "Years only" for companies with no quarters**
+- **Decision (the coordinator's, not the founder's):** a company with no quarterly rows shows the mark "Years only" in place of the Years/Quarters control, not "Reports yearly". Half-yearly reporters exist, and the feature store only knows annual and quarterly periods, so "Reports yearly" could state something false; "Years only" is already the wording used for chapters without a quarterly view. When the quarterly read fails, the page shows neither the control nor a mark.
+- **Changed:** `PeriodControl` and `quarterly-view-spec.md`, section 1.

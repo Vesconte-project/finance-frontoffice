@@ -50,6 +50,7 @@ import {
   tickerOhlcFixture,
   tickerTechnicalSeriesFixture,
   tickerSummaryFixture,
+  cutStatementWindow,
 } from '../e2e/fixtures/ticker-page.mjs'
 import {
   PERSONAL_ACCOUNT_ID,
@@ -101,6 +102,10 @@ function sendTickerRead(response, url, kind, ticker, payload) {
 // The personal area's scenario (e2e/fixtures/personal.mjs). The personal spec
 // switches it before each page; nothing else reads these routes.
 let personalScenario = 'several'
+// Years of statements a reader gets, per ticker, when a QA run turns the plan window on
+// (finance-backend cuts `/financial-statements` by `event_years`): `years` signed out,
+// `signedInYears` with a session. Per ticker, so parallel specs on other tickers keep their history.
+const statementWindowYears = new Map()
 
 /**
  * The signed-in reader's account, watchlist and saved AI research. Only a
@@ -108,6 +113,19 @@ let personalScenario = 'several'
  * session itself is Clerk's, and the stub does not inspect it.
  */
 function handlePersonal(request, response, url, path) {
+  if (path === '/__qa/statement-window' && request.method === 'POST') {
+    const ticker = String(url.searchParams.get('ticker') || '').toUpperCase()
+    const years = Number(url.searchParams.get('years') || 0)
+    // A signed-in request (any session) gets the free tier's years when given.
+    const signedInYears = Number(url.searchParams.get('signedInYears') || 0)
+    if (!ticker) return send(response, 422, { detail: 'ticker required' }), true
+    // `served=0`: no historyWindow (an older backend); `earlier=0`: it says no earlier rows exist.
+    const served = url.searchParams.get('served') !== '0'
+    const earlier = url.searchParams.get('earlier') === '0' ? false : undefined
+    if (years > 0 || signedInYears > 0) statementWindowYears.set(ticker, { years, signedInYears, served, earlier })
+    else statementWindowYears.delete(ticker)
+    return send(response, 200, { ticker, years, signedInYears }), true
+  }
   if (path === '/__qa/personal' && request.method === 'POST') {
     const scenario = url.searchParams.get('scenario')
     if (!Object.hasOwn(PERSONAL_SCENARIOS, scenario)) return send(response, 422, { detail: 'unknown scenario' }), true
@@ -332,7 +350,12 @@ const server = createServer((request, response) => {
   const statementsRoute = path.match(/^\/v1\/tickers\/([^/]+)\/financial-statements$/)
   if (statementsRoute && isFixtureTicker(decodeURIComponent(statementsRoute[1]))) {
     const ticker = decodeURIComponent(statementsRoute[1])
-    sendTickerRead(response, url, 'financial-statements', ticker, tickerFinancialStatementsFixture(ticker, url.searchParams.get('statementType')))
+    const fixture = tickerFinancialStatementsFixture(ticker, url.searchParams.get('statementType'), url.searchParams.get('periodType'))
+    // Signed-out window only when a QA run turned it on, and only for a request without a session.
+    const window = statementWindowYears.get(ticker.toUpperCase())
+    const signedIn = Boolean(request.headers.authorization)
+    sendTickerRead(response, url, 'financial-statements', ticker, cutStatementWindow(fixture, (signedIn ? window?.signedInYears : window?.years) ?? 0, undefined,
+      { served: window?.served, earlier: window?.earlier, tier: signedIn ? 'free' : 'anonymous' }))
     return
   }
 

@@ -15,6 +15,12 @@ export type CanonicalAvailability = {
    * amounts are now in `code` (every one of them), false when they stay as reported.
    */
   displayCurrency?: { code: string; converted: boolean } | null
+  /**
+   * Where the reader's plan cut this read (finance-backend README "Plan History Window"),
+   * on `financial-statements` and `corporate-actions`; kept from the first page by
+   * `collectHistoryPages`. Read it through `parseHistoryWindow`.
+   */
+  historyWindow?: unknown
 }
 
 /**

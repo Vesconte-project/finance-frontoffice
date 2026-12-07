@@ -119,8 +119,8 @@ test('reported costs and supplied percent/growth values work at desktop and mobi
 test('annual growth and margin charts use supplied ratios; unavailable companies keep Being built',async({page},info)=>{
   await page.setViewportSize({width:1440,height:900})
   await page.goto('/stocks/QAS/fundamentals')
-  await page.getByRole('radiogroup',{name:'Revenue in'}).getByRole('radio',{name:'% growth',exact:true}).click()
-  await expect(page.getByRole('figure',{name:'Annual revenue growth against the year before'})).toBeVisible()
+  // Growth has its own block under Revenue's chart (quarterly-view-spec.md, section 4).
+  await expect(page.locator('#revenue [data-block="growth"]').getByRole('figure',{name:/^Revenue growth on the year before/})).toBeVisible()
   await expect(page.getByRole('figure',{name:'Annual operating margin'})).toBeVisible()
   await expect(page.locator('#cash-and-debt')).toContainText('$42B')
   await overflow(page)
