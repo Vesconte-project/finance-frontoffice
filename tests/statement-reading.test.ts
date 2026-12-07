@@ -13,6 +13,8 @@ import {
   valueInPeriod,
   largestAnnualChanges,
   emptyReasonText,
+  currentEmptyReasonText,
+  summaryFigure,
   lineItemOrigin,
   measureOrigin,
   sourceName,
@@ -243,4 +245,50 @@ test('an empty value is a named gap with its reason, never a zero or an older re
   assert.equal(emptyReasonText('something_new'), 'the figure could not be verified')
   assert.equal(sourceName('sec_selection'), 'The company’s SEC filing')
   assert.equal(sourceName(null), null)
+})
+
+// feature-store CURRENT_EMPTY_REASONS (feature_store/features/financial_ratios.py), 2026-12-07.
+const CURRENT_EMPTY_REASONS = [
+  'mixed_sources', 'definition_changed', 'definition_unknown', 'sector_excluded', 'insufficient_quarters',
+  'non_contiguous_quarters', 'newer_quarter_incomplete', 'stale_quarters', 'missing_quarter', 'missing_input',
+  'currency_unknown', 'currency_mismatch', 'non_positive_revenue', 'non_positive_input', 'snapshot_mismatch',
+  'currency_unattested', 'fx_rate_unavailable', 'balance_end_mismatch', 'negative_input', 'stale_balance', 'unclassified',
+]
+
+test('current empty reasons fold into a handful of short messages, with a fallback', () => {
+  const fallback = 'The figure could not be verified'
+  const texts = new Map(CURRENT_EMPTY_REASONS.map((code) => [code, currentEmptyReasonText(code)]))
+  for (const [code, text] of texts) {
+    assert.ok(text, code)
+    assert.ok(text!.split(' ').length <= 6, `${code}: ${text}`)
+    if (code !== 'unclassified') assert.notEqual(text, fallback, `${code} has its own message`)
+  }
+  assert.ok(new Set(texts.values()).size <= 8)
+  assert.equal(currentEmptyReasonText('stale_quarters'), 'Latest figures are out of date')
+  assert.equal(currentEmptyReasonText('missing_quarter'), 'A quarter is missing')
+  assert.equal(currentEmptyReasonText('currency_mismatch'), 'Its currencies could not be matched')
+  assert.equal(currentEmptyReasonText('sector_excluded'), 'Not meaningful for this sector')
+  assert.equal(currentEmptyReasonText('unclassified'), fallback)
+  assert.equal(currentEmptyReasonText('a_code_added_later'), fallback)
+  assert.equal(currentEmptyReasonText(null), null)
+  assert.equal(currentEmptyReasonText(undefined), null)
+  assert.equal(currentEmptyReasonText(''), null)
+})
+
+test('a headline figure shows its value, or "not available now" with the reason the summary sends', () => {
+  const summary = (metric: string, valueNumber: number | null, extra: Record<string, unknown> = {}) =>
+    ({ metric, metricLabel: '', valueNumber, unit: 'fraction', ...extra })
+  const rows = [
+    summary('operating_margin', 0.41),
+    summary('net_profit_margin', null, { emptyReason: 'stale_quarters' }),
+    summary('net_cash', null, { unit: null }),
+  ]
+  assert.deepEqual(summaryFigure(rows, /operating\s+margin/i, 'percent'), { state: 'value', value: 41 })
+  assert.deepEqual(summaryFigure(rows, /net\s+(profit\s+)?margin/i, 'percent'), { state: 'unavailable', reason: 'Latest figures are out of date' })
+  // Today's summary sends no reason: the generic state, never "Being built" and never zero.
+  assert.deepEqual(summaryFigure(rows, /^net\s+cash\b/i, 'amount'), { state: 'unavailable', reason: null })
+  // No row at all: the figure is built, so still "not available now".
+  assert.deepEqual(summaryFigure([], /^net\s+cash\b/i, 'amount'), { state: 'unavailable', reason: null })
+  // Zero is a value.
+  assert.deepEqual(summaryFigure([summary('net_cash', 0, { unit: null })], /^net\s+cash\b/i, 'amount'), { state: 'value', value: 0 })
 })

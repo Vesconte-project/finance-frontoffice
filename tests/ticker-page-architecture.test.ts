@@ -333,6 +333,15 @@ test('Fundamentals and Financials follow the accepted ticker Spec (PRD-78, phase
   // Operating margin: the card is "Since {year}" and the net margin is the chapter's footer.
   assert.match(fundamentals, /`Since \$\{sinceYear\}`/)
   assert.match(fundamentals, /data-net-margin/)
+  // Headline figures are built: empty means "not available now" with its reason, never Being built.
+  assert.match(fundamentals, /<MissingLead label=\{`Out of every \$\{perUnit\} of sales`\}/)
+  assert.match(fundamentals, /<MissingLead label="Net cash"/)
+  assert.match(fundamentals, /data-net-margin="" data-summary-unavailable=""[\s\S]{0,200}MISSING_REASON\.notAvailableNow/)
+  assert.doesNotMatch(fundamentals, /Operating profit for each .* is being added|Net profit for each .* is being added|Net cash, the cash left after all debt, is being added/)
+  // Only what is not built stays Being built: the sector comparison, the dividend streak, revenue by business.
+  assert.match(fundamentals, /<BeingBuiltBadge \/> The sector comparison is being added\./)
+  assert.match(fundamentals, /<BeingBuiltBadge \/> How many years in a row it has risen is being added\./)
+  assert.match(revenue, /<BeingBuilt label="By business">/)
   assert.doesNotMatch(fundamentals, /What moved the margin|title="Net margin"/)
   assert.match(fundamentals, /Ownership & Capital →/)
   // Dividends are reported payments from corporate actions.

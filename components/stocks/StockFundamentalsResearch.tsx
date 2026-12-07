@@ -10,20 +10,21 @@ import styles from '@/components/stocks/fundamentals/Fundamentals.module.css'
 import BeingBuilt, { BeingBuiltBadge } from '@/components/stocks/research/BeingBuilt'
 import ReportedBars from '@/components/stocks/research/ReportedBars'
 import ValueOrigin from '@/components/stocks/research/ValueOrigin'
+import MissingValue from '@/components/ui/MissingValue'
 import ResearchChapter, { ChapterCard, ChapterNote, LeadStat } from '@/components/stocks/research/ResearchChapter'
 import { formatChartMoney, formatCompactMoney, formatMoney } from '@/lib/currency'
 import {
   formatFraction,
   shortYear,
-  summaryAmount,
   summaryDate,
-  summaryPercent,
+  summaryFigure,
   type DividendHistory,
   type ReportedPoint,
   type SeriesOrigin,
 } from '@/lib/statement-reading'
 import type { StockResearchData } from '@/lib/stock-research'
 import { formatFullDay } from '@/lib/format-date'
+import { MISSING_REASON } from '@/lib/missing-value'
 
 function formatDay(value: string): string {
   return formatFullDay(value.slice(0, 10)) ?? value
@@ -35,10 +36,29 @@ function asOfNote(dates: ReadonlyArray<string | null | undefined>): string {
   return days.length ? `Latest figures as of ${days.join(' and ')}. ` : ''
 }
 
+/**
+ * A headline figure the source publishes empty for now: its place keeps the label, the
+ * dashed missing mark and, when the backend says why, the reason in a few words. Never
+ * "Being built", which is for a block that does not exist yet.
+ */
+function MissingLead({ label, reason }: { label: string; reason: string | null }) {
+  return (
+    <div data-summary-unavailable="">
+      <LeadStat
+        label={label}
+        value={<MissingValue variant="label" reason={MISSING_REASON.notAvailableNow} />}
+        context={reason ?? undefined}
+      />
+    </div>
+  )
+}
+
 function OperatingMarginChapter({ data, sinceYear, history }: { data: StockResearchData; sinceYear: number | null; history: ReportedPoint[] }) {
   const rows = data.summary.latestFundamentals
-  const operating = summaryPercent(rows, /operating\s+margin/i)
-  const net = summaryPercent(rows, /net\s+(profit\s+)?margin/i)
+  const operatingFigure = summaryFigure(rows, /operating\s+margin/i, 'percent')
+  const netFigure = summaryFigure(rows, /net\s+(profit\s+)?margin/i, 'percent')
+  const operating = operatingFigure.state === 'value' ? operatingFigure.value : null
+  const net = netFigure.state === 'value' ? netFigure.value : null
   const operatingDate = summaryDate(rows, /operating\s+margin/i)
   const netDate = summaryDate(rows, /net\s+(profit\s+)?margin/i)
   const perUnit = formatChartMoney(1, data.currency)
@@ -56,7 +76,7 @@ function OperatingMarginChapter({ data, sinceYear, history }: { data: StockResea
           tone={operating < 0 ? 'down' : undefined}
         />
       ) : (
-        <BeingBuilt size="inline">Operating profit for each {perUnit} of sales is being added.</BeingBuilt>
+        <MissingLead label={`Out of every ${perUnit} of sales`} reason={operatingFigure.state === 'unavailable' ? operatingFigure.reason : null} />
       )}
       aside={(
         <BeingBuilt label={sinceYear ? `Since ${sinceYear}` : 'Since the first year shown'}>
@@ -79,10 +99,10 @@ function OperatingMarginChapter({ data, sinceYear, history }: { data: StockResea
           <span>of every {perUnit} of sales is left after all costs and tax</span>
         </p>
       ) : (
-        <p className={styles.chapterFooter} data-net-margin="">
+        <p className={styles.chapterFooter} data-net-margin="" data-summary-unavailable="">
           <span>Net margin</span>
-          <BeingBuiltBadge />
-          <span>Net profit for each {perUnit} of sales is being added.</span>
+          <MissingValue variant="label" reason={MISSING_REASON.notAvailableNow} />
+          {netFigure.state === 'unavailable' && netFigure.reason ? <span>{netFigure.reason}</span> : null}
         </p>
       )}
       <ChapterNote>{asOfNote([operatingDate, netDate])}Bars show each fiscal year.</ChapterNote>
@@ -103,7 +123,8 @@ function CashAndDebtChapter({ data, history, leases, maturities = null, origin }
   const lease = latestDebt
     ? leases.find((point) => point.periodEnd === latestDebt.periodEnd && point.currency === latestDebt.currency) ?? null
     : leases.at(-1) ?? null
-  const netCash = summaryAmount(data.summary.latestFundamentals, /^net\s+cash\b/i)
+  const netCashFigure = summaryFigure(data.summary.latestFundamentals, /^net\s+cash\b/i, 'amount')
+  const netCash = netCashFigure.state === 'value' ? netCashFigure.value : null
   const netCashRow = data.summary.latestFundamentals.find((row) => /^net\s+cash\b/i.test(row.metricLabel || row.metric.replace(/_/g, ' ')))
   const netCashCurrency = netCashRow?.currency ?? data.currency
   const netCashDate = summaryDate(data.summary.latestFundamentals, /^net\s+cash\b/i)
@@ -120,7 +141,7 @@ function CashAndDebtChapter({ data, history, leases, maturities = null, origin }
           tone={netCash < 0 ? 'down' : undefined}
         />
       ) : (
-        <BeingBuilt size="inline">Net cash, the cash left after all debt, is being added.</BeingBuilt>
+        <MissingLead label="Net cash" reason={netCashFigure.state === 'unavailable' ? netCashFigure.reason : null} />
       )}
       aside={(
         <>

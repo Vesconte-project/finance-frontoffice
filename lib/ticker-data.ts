@@ -89,6 +89,11 @@ export type LatestFundamentalsRow = {
   unit: string | null
   periodEnd: string | null
   asOf: string | null
+  /**
+   * Why `valueNumber` is null: feature-store `CURRENT_EMPTY_REASONS`. Not sent by the
+   * summary yet; the page says only "Not available now" without it.
+   */
+  emptyReason?: string | null
 }
 
 export type NextEarningsRow = {
