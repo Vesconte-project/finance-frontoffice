@@ -45,7 +45,7 @@ The contract carries no listing date, so "newly listed" is read from the price h
 - counts only the indicators it can calculate as technical votes: "21 of 27 indicators", the split bar's dashed end and "6 not calculated" name the rest, and under half the indicators the board gives way to `company.technicals.short` (`gaugeVotes`, `lib/technicalSignals.ts`);
 - opens the expanded chart on the overview's range with the same ranges and daily bars for ALL (`wholeIsDaily` in `components/stocks/ExpandedChartDialog.tsx`).
 
-The price basis line reads "Adjusted for splits and dividends" (it was Portuguese). Fixtures: QANEW, whose `coverage` matches its own history, and QAREINST (ten years, a long gap, trading again for about 100 days).
+The price basis line reads "Adjusted for splits and dividends". Fixtures: QANEW, whose `coverage` matches its own history, and QAREINST (ten years, a long gap, trading again for about 100 days).
 
 ## Limited coverage
 
@@ -53,16 +53,6 @@ An active listing with part of its research missing (a scorecard with dimensions
 
 ## Where else a listing appears
 
-The search index, the watchlist's scorecard and the ranking responses carry no lifecycle field, so a suspended or not-tracked company is not marked there (the rankings exclude a suspended one on the backend). These are backend gaps, listed in the delivery.
+The search index, the watchlist's scorecard and the ranking responses carry no lifecycle field, so a suspended or not-tracked company is not marked there (the rankings exclude a suspended one on the backend). These are backend gaps.
 
 The shell remains synchronous and streams the lifecycle-dependent content through its own boundary. Backend request authentication, rate limits and the owned browser QA server configuration are unchanged. The screener/ranking exclusion is enforced by the backend before ranking, rather than hidden only in this UI.
-
-## Delivery and verification
-
-This UI does not gate the Model Lab 04 publication. The backend publisher's exclusion/manifest change does: install that before Wednesday. Install API and frontend together before presenting the suspended pages as current. Without the new API, this frontend fails closed; rollback loses the warning and must not be used to present suspended current metrics.
-
-Offline `npm run verify` runs in a clean non-root Python 3.12 container with network none, read-only root, private tmpfs/TMPDIR and cached Node dependencies. Compare against the exact remote-main Git archive, not the canonical clone's preserved task branch. Lint has the same two pre-existing unused-variable warnings.
-
-The owned Playwright runner uses only QASUSP synthetic fixtures and existing local Clerk Development keys held in the process, never copied into Git. It checks the notice, reason, historical boundary, absent current price, old rankings deep link and overflow at 390, 1366 and 1920 CSS pixels. Screenshots are captured after the existing chart animation. The standard anonymous Clerk runtime preflight runs too. The production Next build and owned runner with next start also pass the same four cases against the synthetic backend. This confirms the browser with synthetic inputs, not the production service grants or installed API.
-
-No real market prices, approvals or evidence digests are included in fixtures or delivery evidence.

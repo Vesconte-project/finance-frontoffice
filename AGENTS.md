@@ -6,16 +6,34 @@ The Company OS preflight, its pinned bootstrap, and Airtable governance have
 been retired. Use Linear issues and Francisco's requests as the sources of work.
 Plans and architecture are in [Agents OS on Notion](https://app.notion.com/p/4268c18836c881c0b3bcdf755dc13ff0).
 
+"Company OS" now names only the governance layer kept in the `company-os` repository
+(agent profiles and mandate templates). Its preflight, pinned bootstrap and Airtable
+governance are retired. No rule in this repository requires reading `company-os`.
+
 Merges to `main`, production operations, credential changes, and spending remain
 with Francisco unless he explicitly delegates them. The rest of this file applies.
+
+## Where things live
+
+- Work, status and the next step: the Linear issue and the PR description.
+- Decisions: the Decision Register in Notion. Only Francisco confirms a decision.
+- Rules an agent must follow: this file.
+- Investigations, research, plans, round briefs, critiques, session logs and handoffs:
+  Notion, never this repository.
+- This repository: code, and documentation that describes the code as it is.
+
+Do not add task lists, plans, handoffs, logs, critiques or research under `docs/` or
+anywhere else in the repository. CI rejects files under `docs/` outside the allowlist in
+`scripts/check-docs-scope.mjs`.
 
 ## UI and page work: start from the design playbook
 
 Before any UI, page or visual change, read `docs/design/playbook.md` and
 `docs/design/founder-verdicts.md`, and load the catalog skills `vesconte-ui-builder`,
 `vesconte-ui-writer` and `vesconte-ui-critic` (plus `vesconte-ui-orchestrator` when you
-run a wave). After any founder verdict on a visual result, append it to
-`founder-verdicts.md` the same day, in his own words, and turn it into a rule or test.
+run a wave). After any founder verdict on a visual result, record it the same day in the
+Decision Register in Notion, in his own words, and turn it into a rule or test in this
+repository (`docs/design/founder-verdicts.md`, "How to add a verdict").
 
 ## Route the work first
 
@@ -39,7 +57,7 @@ Specialists are conditional, not gates or a mandatory team. Use the smallest set
 2. Use `rg --files` and targeted `rg`; ignore generated output. Preserve unrelated changes and avoid opportunistic cleanup.
 3. Before changing Next.js code, read the relevant guide in `node_modules/next/dist/docs/`.
 4. For backend-dependent work, discover contracts progressively: backend `docs/api-contract.json`, then backend `docs/openapi.json`, owning-repository semantic evidence, local route/helper/types/tests, then frontend `docs/api/` consumption notes. Frontend documentation is not primary backend contract truth.
-5. If support is missing, classify the owning layer using `DATA_SOURCE_POLICY.md` and record an owned gap as a Linear `[Gap] REQ-0NN` issue listed in the Notion index "Frontoffice — Deferred Backend Contract Gaps"; gap records do not live in this repository. Never invent product intent, semantics, endpoints, fields, authentication, or response shapes; do not derive, fan out, substitute, or use a third party without explicit approval. Cross into another repository only when the classified gap or authoritative evidence requires it.
+5. If support is missing, classify the owning layer using `DATA_SOURCE_POLICY.md` and record an owned gap as a Linear `[Gap] REQ-0NN` issue listed in the Notion index ["Frontoffice — limites semânticos e referências de contratos"](https://app.notion.com/p/3e48c18836c881659b88d3a18c3be269); gap records do not live in this repository. If Linear refuses a new issue, record the gap as a comment on the closest existing issue and say so in the PR. Never invent product intent, semantics, endpoints, fields, authentication, or response shapes; do not derive, fan out, substitute, or use a third party without explicit approval. Cross into another repository only when the classified gap or authoritative evidence requires it.
 
 ## Canonical commands
 

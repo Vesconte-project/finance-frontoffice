@@ -16,8 +16,6 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    // Design reference scripts kept with the design records, not app code.
-    "docs/design/**/generator/**",
     ".test-build/**",
     "test-results/**",
     "playwright-report/**",

@@ -3,7 +3,7 @@ import test from 'node:test'
 import { classifyChanges } from '../scripts/ci-scope.mjs'
 
 test('robots/sitemap and unit-test-list edits require verify/build without UI browsing', () => {
-  assert.deepEqual(classifyChanges(['app/robots.ts', 'app/sitemap.ts', 'lib/crawl-policy.ts', 'tests/crawl-policy.test.ts', 'docs/eng196-crawlers.md', 'package.json'],
+  assert.deepEqual(classifyChanges(['app/robots.ts', 'app/sitemap.ts', 'lib/crawl-policy.ts', 'tests/crawl-policy.test.ts', 'docs/operations/crawl-policy.md', 'package.json'],
     { dependencies: { next: '16' }, scripts: { test: 'old', build: 'next build' } },
     { dependencies: { next: '16' }, scripts: { test: 'new', build: 'next build' } }),
   { verify: true, build: true, browser: false })

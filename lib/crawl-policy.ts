@@ -26,7 +26,7 @@ export const AI_SEARCH_INSTITUTIONAL_PATHS = ['/', '/product', '/pricing', '/faq
 // Training collection and on-demand agents. Google-Extended and
 // Applebot-Extended are usage-control tokens, so Applebot itself keeps the
 // general search policy while its data stays out of Apple model training.
-// Sources and unconfirmed tokens: docs/eng196-crawlers.md.
+// Sources and unconfirmed tokens: docs/operations/crawl-policy.md.
 export const BLOCKED_AI_ROBOTS = [
   'meta-externalagent', 'meta-externalfetcher', 'meta-externalads',
   'GPTBot', 'ChatGPT-User',

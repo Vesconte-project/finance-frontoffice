@@ -8,13 +8,13 @@ import { MISSING_REASON } from '@/lib/missing-value'
 import { cn } from '@/lib/utils'
 
 /*
- * Checks as ia-and-checks §3.3 draws them. The row is the unit and sits in the
+ * Checks as docs/features/model-lab-checks.md §3 draws them. The row is the unit and sits in the
  * block whose evidence answers it; the strip is an index of marks, grouped by
  * family, each jumping to its row. Ink shapes only, never green or red: a solid
  * disc holds, a ring does not hold, a dashed ring was not evaluated (with its reason).
  */
 
-/** Solid disc holds, half disc unclear, ring does not hold, dashed ring not evaluated (§3.2); a faint ring does not apply. */
+/** Solid disc holds, half disc unclear, ring does not hold, dashed ring not evaluated (§2); a faint ring does not apply. */
 export function StateMark({ state, className }: { state: FamilyCheckState | GuardState; className?: string }) {
   return (
     <span

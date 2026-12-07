@@ -24,8 +24,8 @@ composite definitions").
 - **Where free cash flow comes from**: the shared origin disclosure, including
   years published empty (`exceeds_productive_asset_purchases`).
 
-## Not yet
+## Ratios
 
 Free cash flow per share on diluted shares and pay in shares as a part of free
-cash flow are ratios. The browser derives nothing, so they stay "being added"
-until the feature-store publishes them.
+cash flow are ratios. The browser derives nothing, so they read "being added"
+while the feature-store does not publish them.

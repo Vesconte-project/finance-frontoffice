@@ -1208,7 +1208,7 @@ export const STATE_COPY = {
     primary: 'All theses',
     where: '/lab/runs/[id], when the run has not completed (409)',
   },
-  // A failed guard, in the block whose evidence answers it (ia-and-checks §3.3).
+  // A failed guard, in the block whose evidence answers it (model-lab-checks §3).
   'lab.run.guard-fails': {
     status: 'warning',
     surface: 'inline',

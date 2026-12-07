@@ -24,6 +24,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      # Always, before routing: documentation-only PRs skip `npm run verify`.
+      # Uses the runner's Node, as the routing step does; no dependencies needed.
+      - name: Check docs scope
+        run: node scripts/check-docs-scope.mjs
+
       - name: Route changed files
         id: route
         env:

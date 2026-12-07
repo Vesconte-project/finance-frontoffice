@@ -2,7 +2,7 @@ import type { CheckPolicy, ClaimCheckId, GuardId, PolicyCheckId, Quote, Rigor, S
 import { GUARD_WORDS } from './guards'
 
 /*
- * The composer's "Checks" section (plan F2.3; docs/model-lab/ia-and-checks.md §3):
+ * The composer's "Checks" section (docs/features/model-lab-checks.md §4):
  * guards always on, claim checks always judged, stress checks chosen by `rigor`.
  * The criteria are the quote's `check_policy` (finance-backend B2.5, #163,
  * `app/model_lab_checks.py`), fixed at quote time and kept at admission. Thresholds

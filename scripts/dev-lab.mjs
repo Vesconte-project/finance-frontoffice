@@ -5,7 +5,7 @@
 // middleware and provider need Clerk Development keys (pk_test_/sk_test_) in the process
 // environment or the private .env.local, as browser QA does; keyless provisioning stays
 // off and Production keys are refused. The Lab itself never calls Clerk. Fixed ports,
-// documented in docs/model-lab/README.md: the app on http://localhost:3000 and the stub
+// documented in docs/operations/model-lab-local.md: the app on http://localhost:3000 and the stub
 // on 127.0.0.1:3102 (the browser QA owns 3100 and 3101). A port in use is an error,
 // never a different port. Ctrl+C stops both. Not for browser QA: use `npm run qa:browser`.
 import { spawn } from 'node:child_process'
@@ -21,7 +21,7 @@ loadEnvConfig(root, true)
 const publicKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim()
 const secretKey = process.env.CLERK_SECRET_KEY?.trim()
 if (!publicKey?.startsWith('pk_test_') || !secretKey?.startsWith('sk_test_')) {
-  console.error('[dev:lab] Clerk Development keys (pk_test_, sk_test_) are required in the environment or .env.local; Production keys are refused. See docs/model-lab/README.md.')
+  console.error('[dev:lab] Clerk Development keys (pk_test_, sk_test_) are required in the environment or .env.local; Production keys are refused. See docs/operations/model-lab-local.md.')
   process.exit(1)
 }
 const APP_PORT = '3000'

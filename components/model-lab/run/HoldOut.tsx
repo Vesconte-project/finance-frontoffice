@@ -10,7 +10,7 @@ import OpenHoldOut from './OpenHoldOut'
 import { boardElement } from '@/lib/model-lab/board-elements'
 
 /*
- * The hold-out in block 3 (plan F3.1; frame §4.1 row O2; ia-and-checks §3.5):
+ * The hold-out in block 3 (docs/features/model-lab-checks.md §5):
  * the period bar with the reserved stretch hatched and a mark for each opening;
  * "kept, not opened" or "opened on <day> by you"; the log of openings; "seen before"
  * when these dates were already shown for the same stocks and rule; once opened,
