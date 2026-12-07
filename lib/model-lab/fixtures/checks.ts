@@ -1,4 +1,4 @@
-import type { CheckFamilies, CheckFamily, FamilyCheckState, FamilyCheck, StressBlock, TestResults, Variant } from '../contract'
+import type { ChanceScopeName, CheckFamilies, CheckFamily, FamilyCheckState, FamilyCheck, StressBlock, TestResults, Variant } from '../contract'
 import { hash, rng, round } from './random'
 
 /*
@@ -6,9 +6,16 @@ import { hash, rng, round } from './random'
  * `check_families` (B2.5, app/model_lab_checks.py) on the variant detail. The checks are
  * judged with the backend's v1 thresholds and state rules from the fixture's own numbers.
  * `trials` plays a thesis whose ledger grew: the chance hurdle rises above the Sharpe's range.
+ * The luck hurdle is judged on the larger of the thesis's and the same stocks and rule's trial
+ * counts (founder decision 2026-12-07; the thesis on a tie), and its rows name that scope.
+ * `family` plays a thesis whose stocks and rule other theses already ran (`FAMILY_EXTRA_TRIALS`
+ * more on the family's ledger), so the family sets the bar.
  */
 
-export type ChecksFixture = 'served' | 'trials' | 'absent'
+export type ChecksFixture = 'served' | 'trials' | 'family' | 'absent'
+
+/** The `family` state: completed trials the same stocks and rule have from other theses. */
+export const FAMILY_EXTRA_TRIALS = 60
 
 /** Bundle v1 has no stress members: `stress` is null with `not_exported`. */
 export function stressOf(results: TestResults, v: Variant): StressBlock {
@@ -91,8 +98,15 @@ function family(name: 'claim' | 'stress', checks: FamilyCheck[], extra: Partial<
 
 export function checkFamiliesOf(results: TestResults, v: Variant, stress: StressBlock | null, scenario: ChecksFixture): CheckFamilies {
   const iv = v.intervals ?? null
-  const chance = results.chanceLine?.thesis ?? null
-  const trials = scenario === 'trials' ? 57 : chance?.completedTrials ?? null
+  const line = results.chanceLine ?? null
+  const thesisTrials = scenario === 'trials' ? 57 : line?.thesis.completedTrials ?? null
+  // The family includes this thesis, so its count is never below the thesis's (the `trials` state raises the thesis's to 57).
+  const familyTrials = line?.family.completedTrials == null ? null : Math.max(line.family.completedTrials, thesisTrials ?? 0)
+  // The larger count sets the bar; the thesis on a tie or when the family's count is unknown.
+  const scope: ChanceScopeName = familyTrials !== null && familyTrials > (thesisTrials ?? 0) ? 'family' : 'thesis'
+  const chance = line?.[scope] ?? null
+  const trials = scope === 'thesis' ? thesisTrials : familyTrials
+  const luck = { hurdleScope: line ? scope : null, thesisTrials, familyTrials }
   const sharpe = iv?.sharpe ?? null
   // `trials`: the best of 57 by chance reaches into the Sharpe's range, so the plain threshold would hold.
   // A range wholly above 0 becomes unclear (the bar lands inside it); one that straddles 0 does not hold (the bar passes it).
@@ -100,8 +114,8 @@ export function checkFamiliesOf(results: TestResults, v: Variant, stress: Stress
   const best = scenario === 'trials' && iv90 ? round(iv90[0] > 0 ? (iv90[0] + iv90[1]) / 2 : iv90[1] + 0.1, 2) : chance?.expectedBestSharpe ?? null
   const claim = [
     check('excess_after_costs', 'claim', { value: iv?.excessPoints.point ?? null, interval90: iv?.excessPoints.interval90 ?? null, scale: 'points', evidence: 'intervals.excess_points', sampleSize: iv?.effectiveN.tradingDays ?? null, reason: 'intervals_not_served' }),
-    check('sharpe_above_chance', 'claim', { value: sharpe?.point ?? null, interval90: sharpe?.interval90 ?? null, hurdle: best !== null && best > 0 ? best : 0, scale: 'sharpe', evidence: 'intervals.sharpe', trials, reason: 'chance_line_not_served' }),
-    check('deflated_sharpe', 'claim', { value: chance?.deflatedSharpeProbability ?? null, threshold: 0.95, comparison: 'gte', scale: 'probability', evidence: 'chance_line.thesis.deflated_sharpe_probability', trials, reason: chance?.probabilityUnavailable ?? 'chance_line_not_served' }),
+    { ...check('sharpe_above_chance', 'claim', { value: sharpe?.point ?? null, interval90: sharpe?.interval90 ?? null, hurdle: best !== null && best > 0 ? best : 0, scale: 'sharpe', evidence: 'intervals.sharpe', trials, reason: 'chance_line_not_served' }), ...luck },
+    { ...check('deflated_sharpe', 'claim', { value: chance?.deflatedSharpeProbability ?? null, threshold: 0.95, comparison: 'gte', scale: 'probability', evidence: `chance_line.${scope}.deflated_sharpe_probability`, trials, reason: chance?.probabilityUnavailable ?? 'chance_line_not_served' }), ...luck },
   ]
   const row = (key: string) => stress?.scenarios.find((s) => s.scenario === key) ?? null
   const even = stress?.breakEven ?? null

@@ -3,6 +3,8 @@ import test, { beforeEach } from 'node:test'
 import { camelizeKeys, snakeizeKeys } from '../lib/model-lab/case'
 import { ModelLabError, errorFromResultsStatus, errorFromStatus, statusFromError, type CheckFamilies, type StressBlock, type TestResults } from '../lib/model-lab/contract'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/model-lab/fixtures/source'
+import { FAMILY_EXTRA_TRIALS } from '../lib/model-lab/fixtures/checks'
+import { CHANCE_HURDLE_CHECKS, hurdleScopeOf, markedHurdleScope, servedHurdleScope, whyLine } from '../lib/model-lab/checks'
 import { resultsId } from '../lib/model-lab/fixtures/sets'
 import { specId } from '../lib/model-lab/fixtures/theses'
 import { chartGroups, noBenchmarkAtAll, parseTestResults, parseVariantDetail, reasonText, reasonWord } from '../lib/model-lab/results'
@@ -840,6 +842,115 @@ test('an older backend without stress or checks, and null with a reason, both st
   assert.equal(none.stress, null)
   assert.equal(none.checkFamilies, null)
   assert.equal(none.unavailable.checkFamilies, 'internal_plan_required')
+})
+
+/*
+ * Founder decision 2026-12-07: the luck hurdle is judged on the larger of the thesis's and the
+ * family's trial counts. The luck rows add `hurdle_scope`, `thesis_trials` and `family_trials`;
+ * without them every reading is today's, byte for byte.
+ */
+test('the luck rows read their hurdle scope and both counts; absent, the row is today\'s', () => {
+  const plain = parseDetail(detailPayload({ check_families: FAMILIES })).checkFamilies!
+  // Absent: no key is added, and the row serialises exactly as it was sent.
+  for (const c of plain.claim.checks) {
+    assert.ok(!('hurdleScope' in c) && !('thesisTrials' in c) && !('familyTrials' in c))
+    const sent = (camelizeKeys(FAMILIES) as { claim: { checks: unknown[] } }).claim.checks.find((x) => (x as { id: string }).id === c.id)
+    assert.equal(JSON.stringify(c), JSON.stringify(sent))
+  }
+  assert.equal(servedHurdleScope(plain), null)
+  assert.equal(hurdleScopeOf(plain), 'thesis')
+  assert.equal(hurdleScopeOf(null), 'thesis')
+  assert.equal(hurdleScopeOf(undefined), 'thesis')
+
+  const scoped = (patch: Record<string, unknown>) => ({
+    ...FAMILIES,
+    claim: FAMILY('claim', [
+      CHECK('excess_after_costs', 'claim', { value: 2.7, interval_90: [-4.1, 9.5], basis: 'interval', state: 'unclear', reason: null, sample_size: 251 }),
+      CHECK('sharpe_above_chance', 'claim', { value: 0.9, interval_90: [0.2, 1.6], basis: 'interval', scale: 'sharpe', state: 'unclear', hurdle: 0.82, hurdle_source: 'best_of_n_by_chance', trials: 140, reason: null, why: 'hurdle_rose_with_trials', evidence: 'intervals.sharpe', ...patch }),
+      CHECK('deflated_sharpe', 'claim', { value: 0.81, threshold: 0.95, hurdle: 0.95, comparison: 'gte', scale: 'probability', state: 'does_not_hold', trials: 140, evidence: 'chance_line.family.deflated_sharpe_probability', ...patch }),
+    ]),
+  })
+  const family = parseDetail(detailPayload({ check_families: scoped({ hurdle_scope: 'family', thesis_trials: 3, family_trials: 140 }) })).checkFamilies!
+  const sharpe = family.claim.checks[1]
+  assert.deepEqual([sharpe.hurdleScope, sharpe.thesisTrials, sharpe.familyTrials, sharpe.trials], ['family', 3, 140, 140])
+  assert.equal(family.claim.checks[2].evidence, 'chance_line.family.deflated_sharpe_probability')
+  assert.equal(servedHurdleScope(family), 'family')
+  assert.equal(hurdleScopeOf(family), 'family')
+  // The chip marks the scope only when the counts differ, or one is unknown; never on a tie or absent.
+  assert.equal(markedHurdleScope(family), 'family')
+  assert.equal(markedHurdleScope(plain), null)
+  assert.equal(markedHurdleScope(parseDetail(detailPayload({ check_families: scoped({ hurdle_scope: 'thesis', thesis_trials: 21, family_trials: 21 }) })).checkFamilies), null)
+  assert.equal(hurdleScopeOf(parseDetail(detailPayload({ check_families: scoped({ hurdle_scope: 'thesis', thesis_trials: 21, family_trials: 21 }) })).checkFamilies), 'thesis')
+  assert.equal(markedHurdleScope(parseDetail(detailPayload({ check_families: scoped({ hurdle_scope: 'family', thesis_trials: null, family_trials: 140 }) })).checkFamilies), 'family')
+  // Rows that disagree on the scope: none is believed, no chip, the thesis's level.
+  const split = { ...FAMILIES, claim: FAMILY('claim', [
+    CHECK('sharpe_above_chance', 'claim', { scale: 'sharpe', hurdle_scope: 'family', thesis_trials: 3, family_trials: 140 }),
+    CHECK('deflated_sharpe', 'claim', { scale: 'probability', threshold: 0.95, hurdle: 0.95, comparison: 'gte', hurdle_scope: 'thesis', thesis_trials: 3, family_trials: 140 }),
+  ]) }
+  const mixed = parseDetail(detailPayload({ check_families: split })).checkFamilies
+  assert.equal(servedHurdleScope(mixed), null)
+  assert.equal(markedHurdleScope(mixed), null)
+  assert.equal(hurdleScopeOf(mixed), 'thesis')
+  // Served as the thesis, or as null (no chance line), the thesis keeps the bar.
+  assert.equal(hurdleScopeOf(parseDetail(detailPayload({ check_families: scoped({ hurdle_scope: 'thesis', thesis_trials: 140, family_trials: 3 }) })).checkFamilies), 'thesis')
+  const unknown = parseDetail(detailPayload({ check_families: scoped({ hurdle_scope: null, thesis_trials: null, family_trials: null }) })).checkFamilies!
+  assert.equal(servedHurdleScope(unknown), null)
+  assert.equal(hurdleScopeOf(unknown), 'thesis')
+
+  // Malformed: each field reads as null, the row and the run still read.
+  const bad = parseDetail(detailPayload({ check_families: scoped({ hurdle_scope: 'sector', thesis_trials: -1, family_trials: 2.5 }) }))
+  assert.notEqual(bad.checkFamilies, null)
+  assert.equal(bad.unavailable.checkFamilies, undefined)
+  const row = bad.checkFamilies!.claim.checks[1]
+  assert.deepEqual([row.hurdleScope, row.thesisTrials, row.familyTrials, row.state, row.trials], [null, null, null, 'unclear', 140])
+  assert.equal(hurdleScopeOf(bad.checkFamilies), 'thesis')
+})
+
+test('the bar-rose line says whose trials only when the same stocks and rule set the bar', () => {
+  const words = (code: string) => code
+  const row = { id: 'sharpe_above_chance', family: 'claim', state: 'unclear', value: 0.9, interval90: [0.2, 1.6], threshold: 0, hurdle: 0.82, hurdleSource: 'best_of_n_by_chance', comparison: 'gt', scale: 'sharpe', basis: 'interval', sampleSize: null, trials: 57, evidence: 'intervals.sharpe', reason: null, why: 'hurdle_rose_with_trials' } as const
+  const today = 'The bar rose from 0.00 to 0.82 with 57 trials.'
+  // Absent, null or the thesis: today's sentence, unchanged.
+  assert.equal(whyLine(row, words), today)
+  assert.equal(whyLine({ ...row, hurdleScope: null }, words), today)
+  assert.equal(whyLine({ ...row, hurdleScope: 'thesis', thesisTrials: 57, familyTrials: 9 }, words), today)
+  assert.equal(whyLine({ ...row, trials: null }, words), 'The bar rose from 0.00 to 0.82 with the trials.')
+  const family = { ...row, hurdleScope: 'family', thesisTrials: 3, familyTrials: 57 } as const
+  const line = whyLine(family, words)!
+  assert.equal(line, 'The bar rose from 0.00 to 0.82 with 57 trials on the same stocks and rule.')
+  assert.ok(line.split(' ').length <= 20)
+  assert.equal(whyLine({ ...family, trials: null }, words), 'The bar rose from 0.00 to 0.82 with the trials on the same stocks and rule.')
+})
+
+test('the fixture judges luck on the larger trial count, and its family state lets the family set the bar', async () => {
+  resetFixtureWorld()
+  for (const checks of ['served', 'trials', 'family'] as const) {
+    const source = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, plan: 'internal', detail: 'v2', checks })
+    const results = await source.getTestResults(resultsId('set-1'))
+    const line = results.chanceLine!
+    const d = parseVariantDetail(snakeAndBack(await source.getVariantDetail(results.id, results.variants[0].id)))
+    const luck = d.checkFamilies!.claim.checks.filter((c) => CHANCE_HURDLE_CHECKS.includes(c.id))
+    assert.equal(luck.length, 2, checks)
+    for (const c of luck) {
+      assert.equal(c.thesisTrials, checks === 'trials' ? 57 : line.thesis.completedTrials, checks)
+      // The family includes this thesis: never fewer trials than it.
+      assert.equal(c.familyTrials, Math.max(line.family.completedTrials!, c.thesisTrials!), checks)
+      assert.ok(c.familyTrials! >= c.thesisTrials!, checks)
+      // The rule: the larger count is the N used, and its scope is named; the thesis on a tie.
+      const scope = c.familyTrials! > c.thesisTrials! ? 'family' : 'thesis'
+      assert.equal(c.hurdleScope, scope, checks)
+      assert.equal(c.trials, Math.max(c.thesisTrials!, c.familyTrials!), checks)
+    }
+    const deflated = luck.find((c) => c.id === 'deflated_sharpe')!
+    assert.equal(deflated.evidence, `chance_line.${hurdleScopeOf(d.checkFamilies)}.deflated_sharpe_probability`)
+    assert.equal(deflated.value, line[hurdleScopeOf(d.checkFamilies)].deflatedSharpeProbability)
+    if (checks === 'family') {
+      assert.equal(hurdleScopeOf(d.checkFamilies), 'family')
+      assert.equal(line.family.completedTrials, line.thesis.completedTrials! + FAMILY_EXTRA_TRIALS)
+      const sharpe = luck.find((c) => c.id === 'sharpe_above_chance')!
+      assert.equal(sharpe.hurdle, Math.max(0, line.family.expectedBestSharpe!))
+    } else assert.equal(hurdleScopeOf(d.checkFamilies), 'thesis')
+  }
 })
 
 test('a stress block or check family outside its closed sets becomes null with its reason; the run still reads', () => {

@@ -6,6 +6,7 @@ type Dot = Point & { radius: number }
 declare global {
   interface Window {
     homeFieldArcs: Dot[]
+    homeFieldLinkEnds: Point[]
     homeFocusGeometry: { dots: Point[]; linkEnds: Point[] }
   }
 }
@@ -30,10 +31,14 @@ async function recordCanvasDots(page: Page) {
   await page.addInitScript(() => {
     const state = window
     state.homeFieldArcs = []
+    state.homeFieldLinkEnds = []
     state.homeFocusGeometry = { dots: [], linkEnds: [] }
-    const { clearRect, arc, lineTo } = CanvasRenderingContext2D.prototype
+    const { clearRect, arc, moveTo, lineTo } = CanvasRenderingContext2D.prototype
     CanvasRenderingContext2D.prototype.clearRect = function (...args) {
-      if (this.canvas.id === 'hc-bg') state.homeFieldArcs = []
+      if (this.canvas.id === 'hc-bg') {
+        state.homeFieldArcs = []
+        state.homeFieldLinkEnds = []
+      }
       if (this.canvas.id === 'hc-focusFront') state.homeFocusGeometry = { dots: [], linkEnds: [] }
       return clearRect.apply(this, args)
     }
@@ -45,7 +50,12 @@ async function recordCanvasDots(page: Page) {
       }
       return arc.apply(this, args)
     }
+    CanvasRenderingContext2D.prototype.moveTo = function (x, y) {
+      if (this.canvas.id === 'hc-bg') state.homeFieldLinkEnds.push({ x, y })
+      return moveTo.call(this, x, y)
+    }
     CanvasRenderingContext2D.prototype.lineTo = function (x, y) {
+      if (this.canvas.id === 'hc-bg') state.homeFieldLinkEnds.push({ x, y })
       if (this.canvas.id === 'hc-focusFront' && Math.abs(this.lineWidth - 1.4) < 0.0001 && typeof this.strokeStyle === 'string') {
         state.homeFocusGeometry.linkEnds.push(new DOMPoint(x, y).matrixTransform(this.getTransform()))
       }
@@ -245,14 +255,19 @@ test('a particle opens above the homepage and closes at the same scroll position
   }
   const scrollPosition = () => page.evaluate(() => scrollY)
   await expect.poll(() => page.evaluate(() => window.homeFieldArcs.length)).toBeGreaterThan(120)
-  const heroDot = await page.evaluate(() =>
+  // The field links each particle to a few near ones, but a particle can draw
+  // none (the links nearby are all taken), and opened it has no link to check.
+  // Take one the field draws a link from, once the links have faded in.
+  let heroDot: Dot | undefined
+  await expect.poll(async () => heroDot = await page.evaluate(() =>
     window.homeFieldArcs
       .filter(({ x, y, radius }) => y > 130 && y < innerHeight - 110
         && x > 36 && x < innerWidth - 36 && radius >= 1.5
+        && window.homeFieldLinkEnds.some(end => Math.hypot(end.x - x, end.y - y) < 0.5)
         && !document.elementFromPoint(x, y)?.closest('a,button,input,header,nav,[data-dock-search]'))
       .sort((a, b) => b.radius - a.radius)[0]
-  )
-  expect(heroDot).toBeDefined()
+  )).toBeDefined()
+  if (!heroDot) throw new Error('no linked particle in the hero')
   await page.mouse.move(heroDot.x, heroDot.y)
   expect(await page.evaluate(({ x, y }) => {
     const target = document.elementFromPoint(x, y)

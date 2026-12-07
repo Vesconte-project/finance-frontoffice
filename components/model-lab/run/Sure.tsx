@@ -150,7 +150,7 @@ export function RangeRows({ intervals, rows }: { intervals: PerformanceIntervals
  * One scope of the chance line: this run's Sharpe (point and range) against the level
  * the best of `completedTrials` reaches by chance, on one Sharpe scale with zero.
  */
-export function ChanceRow({ scope, name, sharpe, line }: { scope: ChanceScope; name: string; sharpe: IntervalEstimate | null; line: ChanceLine }) {
+export function ChanceRow({ scope, name, sharpe, line, setsBar = false }: { scope: ChanceScope; name: string; sharpe: IntervalEstimate | null; line: ChanceLine; setsBar?: boolean }) {
   const m = scope.completedTrials
   const chance = scope.expectedBestSharpe
   const point = sharpe?.point ?? null
@@ -161,6 +161,8 @@ export function ChanceRow({ scope, name, sharpe, line }: { scope: ChanceScope; n
     <div className="space-y-2" data-chance-row={name}>
       <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-caption">
         <span className="text-content-muted">{name}</span>
+        {/* The scope whose trials set the luck checks' bar (founder decision 2026-12-07), in the state-tag pattern of "Picked after results" (Checks.tsx, OverviewBlocks.tsx). */}
+        {setsBar ? <span className="rounded-sm border border-[var(--text)] px-1 text-xs leading-4 text-content-primary" data-sets-bar="">Sets the bar</span> : null}
         {chance !== null && words ? (
           <span className="text-content-primary" data-chance-words="">
             {words} ≈ <span className="font-mono tabular-nums">{signed(chance, 2)}</span>

@@ -23,7 +23,10 @@ const part = <T>(value: T | null, reason: string | undefined, missing?: (reason:
 }
 
 export type RunContextView = Readonly<{
-  /** `variants_tried.counted_trials`, the count the luck line and the claim checks use. */
+  /**
+   * `variants_tried.counted_trials`: this thesis's count. The luck checks are judged on the larger
+   * of it and the same stocks and rule's count (founder decision 2026-12-07), so it is not always theirs.
+   */
   tried: ContextPart<number>
   nextRun: ContextPart<number>
   /** The last run's day, or `none` when the thesis has no run yet (`no_runs`). */
