@@ -1,4 +1,4 @@
-import type { CheckFamilies, CheckFamily, CheckScale, FamilyCheckState, FamilyCheck, FamilyCheckId, FamilyCounts } from './contract'
+import type { ChanceScopeName, CheckFamilies, CheckFamily, CheckScale, FamilyCheckState, FamilyCheck, FamilyCheckId, FamilyCounts } from './contract'
 
 /*
  * Claim and stress checks (finance-backend B2.5, `check_families` on the variant detail;
@@ -73,7 +73,9 @@ export function valueText(c: FamilyCheck): string | null {
 export function whyLine(c: FamilyCheck, reason: (code: string) => string): string | null {
   if (c.why === 'picked_after_results') return PICKED_AFTER_RESULTS_LINE
   if (c.why === 'hurdle_rose_with_trials') {
-    return `The bar rose from ${onScale(c.threshold, c.scale)} to ${onScale(c.hurdle, c.scale)}${c.trials !== null ? ` with ${c.trials} trials` : ' with the trials'}.`
+    // Founder decision 2026-12-07: when the same stocks and rule set the bar, the line says whose trials.
+    const whose = c.hurdleScope === 'family' ? ' on the same stocks and rule' : ''
+    return `The bar rose from ${onScale(c.threshold, c.scale)} to ${onScale(c.hurdle, c.scale)}${c.trials !== null ? ` with ${c.trials} trials` : ' with the trials'}${whose}.`
   }
   if (c.state === 'not_evaluated') return c.reason ? reason(c.reason) : null
   // A point value draws no whisker; the track says it without a line of words.
@@ -98,4 +100,33 @@ export function checksIn(family: CheckFamily | null | undefined, block: 'outcome
 /** Both families' checks for a block, claim first. */
 export function familyChecksIn(families: CheckFamilies | null | undefined, block: 'outcome' | 'sure' | 'trade'): readonly FamilyCheck[] {
   return families ? [...checksIn(families.claim, block), ...checksIn(families.stress, block)] : []
+}
+
+/** The checks whose hurdle is the chance line's best of N (founder decision 2026-12-07). */
+export const CHANCE_HURDLE_CHECKS: readonly FamilyCheckId[] = ['sharpe_above_chance', 'deflated_sharpe', 'skill_above_base_rate']
+
+/** The luck rows that name a scope (an older backend names none). */
+const scopedRows = (families: CheckFamilies | null | undefined): readonly FamilyCheck[] =>
+  (families ? [...families.claim.checks, ...families.stress.checks] : [])
+    .filter((c) => CHANCE_HURDLE_CHECKS.includes(c.id) && (c.hurdleScope === 'thesis' || c.hurdleScope === 'family'))
+
+/** The chance scope the luck rows say set the bar; null when none serves one, or when they disagree. */
+export function servedHurdleScope(families: CheckFamilies | null | undefined): ChanceScopeName | null {
+  const scopes = new Set(scopedRows(families).map((c) => c.hurdleScope as ChanceScopeName))
+  return scopes.size === 1 ? [...scopes][0] : null
+}
+
+/**
+ * The scope to mark "Sets the bar": the served one, only when the two counts differ or one is
+ * unknown. On a tie (or with the fields absent) nothing is marked, as before the decision.
+ */
+export function markedHurdleScope(families: CheckFamilies | null | undefined): ChanceScopeName | null {
+  const scope = servedHurdleScope(families)
+  if (scope === null) return null
+  return scopedRows(families).some((c) => (c.thesisTrials ?? null) !== (c.familyTrials ?? null)) ? scope : null
+}
+
+/** Which chance scope set the bar for this variant: the served one, else the thesis (as before the decision). */
+export function hurdleScopeOf(families: CheckFamilies | null | undefined): ChanceScopeName {
+  return servedHurdleScope(families) ?? 'thesis'
 }

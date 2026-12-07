@@ -619,7 +619,22 @@ function readFamilyCheck(value: unknown, family: string): FamilyCheck {
   if (c.state === 'not_evaluated' && !isText(c.reason)) no()
   // A claim capped because its variant was picked after results (R5 D6) may be unclear on any basis.
   if (c.basis === 'point' && c.state === 'unclear' && c.why !== 'picked_after_results') no()
-  return c as unknown as FamilyCheck
+  return withHurdleScope(c) as unknown as FamilyCheck
+}
+
+/*
+ * The luck hurdle's scope and both trial counts (founder decision 2026-12-07), additive on the
+ * luck rows. Absent, the row is returned untouched (an older backend: judged on the thesis); a
+ * field in the wrong shape reads as null and never refuses the row.
+ */
+const SCOPE_FIELDS: Readonly<Record<string, (x: unknown) => boolean>> = {
+  hurdleScope: (x) => x === null || x === 'thesis' || x === 'family',
+  thesisTrials: countOrNull,
+  familyTrials: countOrNull,
+}
+function withHurdleScope(c: Json): Json {
+  const bad = Object.keys(SCOPE_FIELDS).filter((k) => c[k] !== undefined && !SCOPE_FIELDS[k](c[k]))
+  return bad.length ? { ...c, ...Object.fromEntries(bad.map((k) => [k, null])) } : c
 }
 
 function readFamily(value: unknown, family: string): CheckFamily {

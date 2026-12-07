@@ -7,7 +7,7 @@ import { fallFromHigh } from '@/lib/model-lab/series'
 import { CostLines, WorkCounts } from '../SetResults'
 import { CheckKey, CheckRows, CheckStrip, FamilyCheckRows, StateMark } from './Checks'
 import { BreakEven, StressSlope, Thirds } from './Stress'
-import { FAMILY_CHECK_WORDS, familyChecksIn } from '@/lib/model-lab/checks'
+import { FAMILY_CHECK_WORDS, familyChecksIn, hurdleScopeOf, markedHurdleScope } from '@/lib/model-lab/checks'
 import CopyValue from './CopyValue'
 import HoldOut from './HoldOut'
 import { ChanceRow, Probability, RangeRows, SampleLine, Whisker } from './Sure'
@@ -239,6 +239,10 @@ export function runParts({ results, variant: v, detail, evidence, ledger, holdOu
   // Claim and stress checks (finance-backend B2.5) and stress (B2.4), on the variant detail. Older backends send neither.
   const families = d?.checkFamilies ?? null
   const familiesWhy = d ? (d.checkFamilies === undefined ? 'envelope_not_served' : why('checkFamilies') ?? 'not_recorded') : (why('checkFamilies') ?? 'detail_unread')
+  // Founder decision 2026-12-07: the luck checks are judged on the scope with more trials; the page draws that scope's level.
+  // The chip only when the counts differ: on a tie either scope gives the same level.
+  const markedScope = markedHurdleScope(families)
+  const hurdleScope = hurdleScopeOf(families)
   const stress = d?.stress ?? null
   const stressWhy = d ? (d.stress === undefined ? 'envelope_not_served' : why('stress') ?? 'not_recorded') : (why('stress') ?? 'detail_unread')
   // The signal test (kind K1, finance-backend B4.3): served by no route yet, so read only when the detail carries it.
@@ -458,8 +462,8 @@ export function runParts({ results, variant: v, detail, evidence, ledger, holdOu
     chance: chance ? (
       <Part name="Best by chance">
         <div className="space-y-4" data-chance-line="">
-          <ChanceRow scope={chance.thesis} name="On this thesis" sharpe={iv?.sharpe ?? null} line={chance} />
-          <ChanceRow scope={chance.family} name="Same stocks and rule" sharpe={iv?.sharpe ?? null} line={chance} />
+          <ChanceRow scope={chance.thesis} name="On this thesis" sharpe={iv?.sharpe ?? null} line={chance} setsBar={markedScope === 'thesis'} />
+          <ChanceRow scope={chance.family} name="Same stocks and rule" sharpe={iv?.sharpe ?? null} line={chance} setsBar={markedScope === 'family'} />
         </div>
       </Part>
     ) : (
@@ -468,7 +472,7 @@ export function runParts({ results, variant: v, detail, evidence, ledger, holdOu
     deflated: chance ? (
       <Part name={<Term term="Deflated Sharpe">Deflated Sharpe probability</Term>}>
         <div data-deflated-row="">
-          <Probability scope={chance.thesis} />
+          <Probability scope={chance[hurdleScope]} />
         </div>
       </Part>
     ) : null,

@@ -494,6 +494,8 @@ export type ChanceScope = Readonly<{
   trialCountBasis?: string | null
   completedVariants?: number | null
 }>
+/** The two scopes of the chance line: this thesis, or the same stocks and rule across theses. */
+export type ChanceScopeName = 'thesis' | 'family'
 export type ChanceLine = Readonly<{
   version: 1
   assumption: 'assuming independent trials'
@@ -781,7 +783,17 @@ export type FamilyCheck = Readonly<{
   scale: CheckScale
   basis: 'interval' | 'point' | 'range'
   sampleSize: number | null
+  /** The trial count the hurdle was judged on. */
   trials: number | null
+  /**
+   * The luck checks (`sharpe_above_chance`, `deflated_sharpe`, `skill_above_base_rate`): the chance
+   * scope whose trial count set the hurdle, the larger of the two (founder decision 2026-12-07),
+   * and both counts. Absent from older backends, which always judged on the thesis.
+   */
+  hurdleScope?: ChanceScopeName | null
+  thesisTrials?: number | null
+  familyTrials?: number | null
+  /** The served path the value comes from, e.g. `chance_line.family.deflated_sharpe_probability`. */
   evidence: string
   reason: string | null
   /**
