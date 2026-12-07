@@ -505,3 +505,18 @@ The words below reached the builder through the coordinator, translated into Eng
 - **Screen:** round 10, Revenue's Growth block: growth bars, a dashed inflation line over them, named by the word "Inflation" placed inside the plot.
 - **Gist:** no words inside the plot (beyond clipped values and the currency tag); a names-only legend under the title is the way to name series, even for one extra series (this overrides "no legend just for inflation"). The coordinator answered his question yes: growth after inflation, (1+g)/(1+i)−1, is the meaningful figure.
 - **Changed:** round 11 shows two options: A, the line with a legend and "after inflation" in the header and hover label; B, two-tone bars split at inflation, no line.
+
+**FV-?? · 2026-12-07 · accepted with changes · two-tone growth bars split at inflation (round 11, option B)**
+- **Words (translated):** "I really liked the idea of B." Negative growth has to be thought through better, and he asked for economic advice so that nothing misleads.
+- **Screen:** round 11, Revenue's Growth block, option B: bars light up to the year's inflation and full above it, a tick where inflation sat above a short or negative bar, the legend "Inflation · Above inflation".
+- **Gist:** the split-bar idea stays; every case (below inflation, negative growth, deflation, very high inflation, no price series) needs one consistent, honest rule.
+- **Definitions adopted (coordinator, with economic advice):**
+  - One rule for every year: the bar is reported growth; a short dark tick marks that year's inflation on every bar; the distance from the tick to the bar's end is the change after inflation.
+  - Above inflation: light up to the tick, full tone above. Positive but below inflation: light bar; the gap from its top to the tick is a quiet hatched "Below inflation" area in the negative colour family. Negative growth with positive inflation: red bar below zero and the same hatched area from zero up to the tick. Deflation: the tick sits below zero; positive growth is full tone from the tick up; negative growth is a red bar and the hover label says it in words. Within 0.5 points of inflation: no sliver, the label says "In line with inflation".
+  - After inflation = (1 + g) / (1 + i) − 1, never a subtraction; never called "real growth". All growth figures show one decimal.
+  - Inflation is consumer prices in the reporting currency's area, averaged over the fiscal year. Above 10% it is not adjusted for ("High inflation: not adjusted", plain bar). No price series for the currency: plain bar, no legend.
+  - No bar (open circle, reason in the label): prior year zero or below; reporting currency changed; fiscal year not 12 months.
+  - Header word on growth after inflation: median of the last 3 years against the median of the 3 before; dead band the larger of 1.5 points and a quarter of the earlier median; "Growing faster" / "Steady" / "Growing slower", or "Shrinking" when the recent median is below zero; no word with fewer than six valid years or a non-comparable year among them.
+  - Legend names only: "Up to inflation", "Above inflation", "Below inflation" (the last only when drawn). The method sentence sits behind an ⓘ, not in the card.
+  - Free cash flow keeps no growth block; dividends will reuse this block later.
+- **Changed:** round 12 implements these definitions as one version and fixes the fixture (no fall beyond −100%).

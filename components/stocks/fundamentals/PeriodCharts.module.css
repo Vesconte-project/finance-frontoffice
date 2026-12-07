@@ -478,6 +478,29 @@
 .inflationTick { stroke: color-mix(in srgb, var(--text) 80%, var(--surface)); stroke-width: 1.5; vector-effect: non-scaling-stroke; pointer-events: none; }
 .growthGroup[data-state='dim'] .inflationTick { opacity: 0.35; }
 .tagLine[data-series='real'] { color: var(--text); }
-/* The after-inflation figure leaves the header on a narrow block (it stays in the hover label). */
+/* The after-inflation figure stays together; on a narrow block the header wraps. */
 .afterInflation { white-space: nowrap; }
-@media (max-width: 40rem) { .afterInflation { display: none; } }
+
+/* ---------------------------------------------------------------- round 12: adopted definitions */
+.growthLegend [data-key='hatch']::before { width: 0.625rem; height: 0.625rem; border: 1px solid color-mix(in srgb, var(--down) 55%, var(--surface)); background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--down) 45%, var(--surface)) 0 1px, transparent 1px 3.5px); box-sizing: border-box; }
+.growthBar[data-part='plain'] { fill: color-mix(in srgb, var(--chapter-measure, var(--text)) 50%, var(--surface)); }
+.growthBar[data-part='up-to'] { fill: color-mix(in srgb, var(--chapter-measure, var(--text)) 22%, var(--surface)); }
+.growthBar[data-part='above'] { fill: color-mix(in srgb, var(--chapter-measure, var(--text)) 78%, var(--surface)); }
+.belowArea { stroke: color-mix(in srgb, var(--down) 55%, var(--surface)); stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; }
+.belowHatch { stroke: color-mix(in srgb, var(--down) 45%, var(--surface)); stroke-width: 1.25; }
+.inflationTick { stroke: color-mix(in srgb, var(--text) 85%, var(--surface)); stroke-width: 2; stroke-linecap: round; }
+/* Hover: the other bars stay legible (dimmed, not washed out). */
+.growthGroup[data-state='dim'] { opacity: 0.55; }
+.growthGroup[data-state='dim'] .growthBar[data-state='dim'] { opacity: 1; }
+.growthGroup[data-state='dim'] .inflationTick { opacity: 1; }
+.growthBar[data-part='up-to'][data-state='lit'] { fill: color-mix(in srgb, var(--chapter-measure, var(--text)) 32%, var(--surface)); }
+.growthBar[data-part='plain'][data-state='lit'], .growthBar[data-part='above'][data-state='lit'] { fill: var(--chapter-measure, var(--text)); }
+.tagLine[data-tone='down'] { color: var(--down); }
+/* The method sentence: the page's ⓘ tooltip pattern (as in the listings dialog). */
+.methodInfo { position: relative; display: inline-flex; vertical-align: middle; margin-left: 0.25rem; }
+.methodButton { position: relative; display: inline-flex; width: 24px; height: 24px; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-muted); cursor: help; }
+.methodButton::after { content: ''; position: absolute; inset: -10px; }
+.methodButton:hover, .methodButton:focus-visible { color: var(--text); }
+.methodButton:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.methodTip { position: absolute; z-index: 3; top: calc(100% + 6px); left: 0; width: max-content; max-width: min(20rem, 80vw); padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-raised, var(--surface)); color: var(--text-body, var(--text)); font-size: 12px; font-weight: 400; line-height: 1.6; text-wrap: pretty; opacity: 0; translate: 0 -2px; pointer-events: none; transition: opacity 120ms ease, translate 120ms ease; }
+.methodInfo:hover .methodTip, .methodButton:focus-visible + .methodTip, .methodButton:active + .methodTip { opacity: 1; translate: 0 0; }

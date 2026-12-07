@@ -27,9 +27,24 @@ export const PROTOTYPE_HICP_CHANGE: Record<number, number> = {
   2024: 0.024, 2025: 0.021,
 }
 
+/**
+ * PROTOTYPE FIXTURE (round 12, 2026-12-07). Japan consumer prices, yearly change, rounded
+ * (deflation years for the edge cases), and Turkey consumer prices, yearly change, rounded
+ * (inflation above 10%, which the chart does not adjust for); 2025 values are estimates.
+ */
+export const PROTOTYPE_JP_CHANGE: Record<number, number> = {
+  2004: 0.0, 2005: -0.003, 2006: 0.002, 2007: 0.001, 2008: 0.014, 2009: -0.014, 2010: -0.007, 2011: -0.003, 2012: 0.0, 2013: 0.004,
+  2014: 0.027, 2015: 0.008, 2016: -0.001, 2017: 0.005, 2018: 0.01, 2019: 0.005, 2020: 0.0, 2021: -0.002, 2022: 0.025, 2023: 0.032, 2024: 0.027, 2025: 0.03,
+}
+export const PROTOTYPE_TR_CHANGE: Record<number, number> = {
+  2016: 0.078, 2017: 0.111, 2018: 0.163, 2019: 0.152, 2020: 0.123, 2021: 0.196, 2022: 0.723, 2023: 0.539, 2024: 0.585, 2025: 0.35,
+}
+
 /** Yearly consumer-price change in a currency's own index, from the fixtures; null when there is none. */
 export function prototypeInflation(currency: string | null, year: number): number | null {
   if (currency === 'EUR') return PROTOTYPE_HICP_CHANGE[year] ?? null
+  if (currency === 'JPY') return PROTOTYPE_JP_CHANGE[year] ?? null
+  if (currency === 'TRY') return PROTOTYPE_TR_CHANGE[year] ?? null
   if (currency === 'USD') {
     const now = PROTOTYPE_CPI[year]
     const before = PROTOTYPE_CPI[year - 1]

@@ -1,37 +1,45 @@
 'use client'
 
 /**
- * Quarterly exploration, rounds 6-11 (`?qv=7`): the Growth block. PROTOTYPE.
+ * Quarterly exploration, rounds 6-12 (`?qv=7`): the Growth block. PROTOTYPE.
  *
- * One chart on one axis. Bars are growth on the same period a year earlier, as reported.
- * Round 11 (founder: no words in the plot, a names-only legend; is growth against inflation
- * relevant? coordinator: yes) shows two looks for years (`gb=a|b`):
- * - `line` (A): a dark grey dashed inflation line over the bars, with a thin halo.
- * - `split` (B): no line; each bar is split at that year's inflation, light up to it and
- *   full above it (growth after inflation). A bar below inflation is all light, with a thin
- *   dark tick where inflation was; a negative bar stays red, with the tick above zero.
- * Quarters show bars only (no quarterly inflation), so no legend.
+ * Round 12, definitions adopted (founder chose round 11's option B; economic advice so that
+ * nothing misleads). One rule for every year: the bar is reported growth; a short dark tick
+ * marks that year's inflation on every bar; the distance from the tick to the bar's end is the
+ * change after inflation.
+ * - Above inflation: light up to the tick, full tone above it.
+ * - Positive but below inflation: light bar; the gap from its top up to the tick is a quiet
+ *   hatched "below inflation" area in the negative colour family.
+ * - Negative, inflation positive: red bar below zero and the same hatched area from zero up to
+ *   the tick, so bar end to tick reads as the loss after inflation.
+ * - Deflation: the tick sits below zero; positive growth is full tone from the tick up;
+ *   negative growth is a red bar and the hover label says it in words.
+ * - Within half a point of inflation: no sliver; the label says "In line with inflation".
+ * - Inflation above 10%, or no price series for the currency: a plain bar, no split, no tick.
+ * Quarters show bars only (no quarterly prices), so no legend.
  *
  * The legend under the title names series only. Values appear only in the Revenue chart's
- * label above the hovered or tapped column: the period and growth in bold, then inflation and
- * growth after inflation, (1 + g) / (1 + i) − 1. A period with no bar says why there. Only a
- * clipped bar's true value and the currency tag sit inside the plot.
+ * label above the hovered or tapped column, one decimal always. A period with no bar keeps an
+ * open circle and says why there. Only a clipped bar's true value and the currency tag sit
+ * inside the plot.
  */
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import ChartFrame, { ChartLabel, ChartPlot } from '@/components/stocks/research/ChartFrame'
 import { labelPosition, type PlotBox } from '@/lib/chart-labels'
 import { formatFraction } from '@/lib/statement-reading'
 import styles from './PeriodCharts.module.css'
-import { clipLimit, realGrowth, type CurrencyBreak, type GrowthPeriod, type NoGrowth } from './growth-trend'
+import { clipLimit, priceCase, realGrowth, type CurrencyBreak, type GrowthPeriod, type NoGrowth } from './growth-trend'
 
-const signed = (value: number) => `${value > 0 ? '+' : ''}${formatFraction(value)}`
+/** Growth figures: one decimal, always (adopted round 12). */
+const signed = (value: number) => `${value > 0 ? '+' : value < 0 ? '-' : ''}${Math.abs(value * 100).toFixed(1)}%`
+const plain1 = (value: number) => `${value < 0 ? '-' : ''}${Math.abs(value * 100).toFixed(1)}%`
 const yy = (year: number) => `'${String(year).slice(-2)}`
 
 const REASONS: Record<NoGrowth, string> = {
   first: 'First year on record',
   currency: 'Reporting currency changed',
-  'negative-base': 'Year before below zero',
-  transition: 'Short fiscal year',
+  'negative-base': 'Year before zero or below',
+  transition: 'Fiscal year not 12 months',
   'after-transition': 'Year before was short',
   missing: 'Not reported',
 }
@@ -45,34 +53,21 @@ function niceStep(span: number): number {
   return 5
 }
 
-function runs(rows: GrowthPeriod[], pick: (r: GrowthPeriod) => number | null) {
-  const out: Array<Array<{ index: number; value: number }>> = []
-  let current: Array<{ index: number; value: number }> = []
-  rows.forEach((row, index) => {
-    const value = pick(row)
-    if (value === null || (index > 0 && rows[index - 1].currency !== row.currency)) { if (current.length) out.push(current); current = [] }
-    if (value !== null) current.push({ index, value })
-  })
-  if (current.length) out.push(current)
-  return out
-}
-
-export type GrowthLook = 'line' | 'split'
-
-function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, latestKey, clip, look }: {
+function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, latestKey, clip, hatchId }: {
   rows: GrowthPeriod[]; box: PlotBox; compact: boolean; quarters: boolean; activeKey: string | null
-  setActive: (key: string | null) => void; breaks: CurrencyBreak[]; latestKey: string; clip: number | null; look: GrowthLook
+  setActive: (key: string | null) => void; breaks: CurrencyBreak[]; latestKey: string; clip: number | null; hatchId: string
 }) {
   const bars = rows.flatMap((r) => (r.growth === null ? [] : [r.growth]))
   const shownBar = (v: number) => (clip === null ? v : Math.max(-clip, Math.min(clip, v)))
-  const lineValues = rows.flatMap((r) => (r.inflation === null ? [] : [r.inflation]))
+  const kindOf = (r: GrowthPeriod) => (quarters ? 'none' : priceCase(r.growth, r.inflation))
+  const lineValues = rows.flatMap((r) => { const k = kindOf(r); return k === 'none' || k === 'high' ? [] : [r.inflation as number] })
   const all = [...bars.map(shownBar), ...lineValues]
   const high = Math.max(0.02, ...all) * 1.06
   const low = Math.min(0, ...all) * 1.06
   const left = 30
   // Round 11: room above the tallest bar for the three-line hover label, so it stays inside
   // the plot and never covers the legend.
-  const top = compact ? 66 : 46
+  const top = compact ? 80 : 56
   const bottom = box.height - 24
   const y = (v: number) => top + ((high - v) / (high - low || 1)) * (bottom - top)
   const slot = (box.width - left - 4) / rows.length
@@ -82,8 +77,6 @@ function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, late
   const activeIndex = rows.findIndex((r) => r.key === activeKey)
   const step = niceStep(Math.max(high, -low))
   const grid = [1, 2, -1, -2].map((k) => k * step).filter((v) => v < high && v > low)
-  const path = (run: Array<{ index: number; value: number }>) => run.map((p, i) => `${i ? 'L' : 'M'}${cx(p.index).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ')
-  const inflationRuns = quarters || look === 'split' ? [] : runs(rows, (r) => r.inflation)
   // Axis labels: at most 9 (wide) or 5 (compact), always the last; quarters name each fiscal year's Q1.
   const every = Math.max(1, Math.ceil(rows.length / (compact ? 5 : 9)))
   const axis = (r: GrowthPeriod, i: number) => {
@@ -97,7 +90,8 @@ function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, late
   // Hover/tap: the Revenue chart's label, above the column (its bar and the inflation point).
   const active = activeIndex >= 0 ? rows[activeIndex] : null
   const tag = active ? (() => {
-    const tops = [y(0), ...(active.growth !== null ? [y(shownBar(active.growth))] : []), ...(active.inflation !== null ? [y(active.inflation)] : [])]
+    const kind = kindOf(active)
+    const tops = [y(0), ...(active.growth !== null ? [y(shownBar(active.growth))] : []), ...(kind !== 'none' && kind !== 'high' ? [y(active.inflation as number)] : [])]
     const edge = activeIndex <= 1 ? 'start' : activeIndex >= rows.length - 2 ? 'end' : 'middle'
     const x = edge === 'start' ? cx(activeIndex) - width / 2 : edge === 'end' ? cx(activeIndex) + width / 2 : cx(activeIndex)
     const reason = active.growth === null ? (active.reason === 'transition' && active.months ? `${active.months}-month fiscal year` : REASONS[active.reason ?? 'missing']) : null
@@ -107,8 +101,11 @@ function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, late
           <strong>{periodName(active, quarters)}</strong>
           {reason ? <em>{reason}</em> : <span className={styles.tagValue} data-negative={(active.growth as number) < 0 ? 'true' : undefined}>{signed(active.growth as number)}</span>}
         </span>
-        {active.inflation !== null ? <span className={styles.tagLine} data-series="inflation">{`Inflation ${formatFraction(active.inflation)}`}</span> : null}
-        {realGrowth(active.growth, active.inflation) !== null ? <span className={styles.tagLine} data-series="real">{`After inflation ${signed(realGrowth(active.growth, active.inflation) as number)}`}</span> : null}
+        {kind !== 'none' ? <span className={styles.tagLine} data-series="inflation">{`Inflation ${plain1(active.inflation as number)}`}</span> : null}
+        {kind === 'high' ? <span className={styles.tagLine} data-series="real">High inflation: not adjusted</span> : null}
+        {kind === 'in-line' ? <span className={styles.tagLine} data-series="real">In line with inflation</span> : null}
+        {kind === 'above' || kind === 'below' ? <span className={styles.tagLine} data-series="real" data-tone={kind === 'below' ? 'down' : undefined}>{`After inflation ${signed(realGrowth(active.growth, active.inflation) as number)}`}</span> : null}
+        {kind === 'above' && (active.growth as number) < 0 ? <span className={styles.tagLine} data-series="inflation">Prices fell more than revenue</span> : null}
       </span>
     )
   })() : null
@@ -132,6 +129,11 @@ function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, late
         ))}
       </>
     )}>
+      <defs>
+        <pattern id={hatchId} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <line x1="0" y1="0" x2="0" y2="5" className={styles.belowHatch} />
+        </pattern>
+      </defs>
       {grid.map((g) => <line key={`gl-${g}`} className={styles.gridLine} x1={left} x2={box.width} y1={y(g)} y2={y(g)} />)}
       {rows.map((r, i) => {
         if (r.growth === null) {
@@ -142,25 +144,34 @@ function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, late
         const yTop = Math.min(y(0), y(v))
         const h = Math.max(0.5, Math.abs(y(v) - y(0)))
         const state = activeIndex < 0 ? undefined : i === activeIndex ? 'lit' : 'dim'
-        const inf = look === 'split' && !quarters ? r.inflation : null
-        // Option B: the part up to inflation is light, the part above it full; below inflation
-        // the bar is all light and a tick marks inflation; a negative bar keeps its red.
-        const split = inf !== null && r.growth > 0 && inf > 0
-        const cut = split ? Math.min(v, inf as number) : 0
+        const kind = kindOf(r)
+        const latest = r.key === latestKey ? 'true' : undefined
+        const x = cx(i) - width / 2
+        const span = (from: number, to: number) => ({ x, width, y: Math.min(y(from), y(to)), height: Math.max(0.5, Math.abs(y(from) - y(to))) })
+        const parts: Array<{ part: 'plain' | 'up-to' | 'above' | 'negative' | 'below'; box: ReturnType<typeof span> }> = []
+        if (kind === 'none' || kind === 'high') parts.push({ part: r.growth < 0 ? 'negative' : 'plain', box: span(0, v) })
+        else {
+          const inf = r.inflation as number
+          if (r.growth < 0) {
+            parts.push({ part: 'negative', box: span(0, v) })
+            if (inf > 0 && kind === 'below') parts.push({ part: 'below', box: span(0, inf) })
+          } else if (inf < 0) {
+            parts.push({ part: 'above', box: span(inf, v) })
+          } else if (kind === 'above') {
+            parts.push({ part: 'up-to', box: span(0, inf) }, { part: 'above', box: span(inf, v) })
+          } else {
+            parts.push({ part: 'up-to', box: span(0, v) })
+            if (kind === 'below') parts.push({ part: 'below', box: span(v, inf) })
+          }
+        }
+        const tick = kind === 'none' || kind === 'high' ? null : y(r.inflation as number)
         return (
           <g key={r.key} data-state={state} className={styles.growthGroup}>
-            {split ? (
-              <>
-                <rect className={styles.growthBar} data-part="below" data-latest={r.key === latestKey ? 'true' : undefined} data-state={state}
-                  x={cx(i) - width / 2} y={y(cut)} width={width} height={Math.max(0.5, y(0) - y(cut))} rx={1.5} />
-                {v > cut ? <rect className={styles.growthBar} data-part="above" data-latest={r.key === latestKey ? 'true' : undefined} data-state={state}
-                  x={cx(i) - width / 2} y={y(v)} width={width} height={Math.max(0.5, y(cut) - y(v))} rx={1.5} /> : null}
-              </>
-            ) : (
-              <rect className={styles.growthBar} data-part={inf !== null && r.growth >= 0 ? 'above' : undefined} data-negative={r.growth < 0 ? 'true' : undefined} data-latest={r.key === latestKey ? 'true' : undefined} data-state={state}
-                x={cx(i) - width / 2} y={yTop} width={width} height={h} rx={1.5} />
-            )}
-            {inf !== null && (r.growth < (inf as number)) ? <line className={styles.inflationTick} x1={cx(i) - width / 2 - 2} x2={cx(i) + width / 2 + 2} y1={y(inf as number)} y2={y(inf as number)} /> : null}
+            {parts.map((p) => (
+              <rect key={p.part} className={p.part === 'below' ? styles.belowArea : styles.growthBar} data-part={p.part} data-negative={p.part === 'negative' ? 'true' : undefined}
+                data-latest={latest} data-state={state} {...p.box} rx={p.part === 'below' ? 0 : 1.5} fill={p.part === 'below' ? `url(#${hatchId})` : undefined} />
+            ))}
+            {tick !== null ? <line className={styles.inflationTick} x1={x - 3} x2={x + width + 3} y1={tick} y2={tick} /> : null}
             {clipped ? (() => {
               const yb = r.growth > 0 ? yTop + 9 : yTop + h - 9
               return <path className={styles.clipMark} d={`M${cx(i) - width / 2 - 2},${yb + 2} L${cx(i) + width / 2 + 2},${yb - 3} M${cx(i) - width / 2 - 2},${yb + 6} L${cx(i) + width / 2 + 2},${yb + 1}`} />
@@ -169,16 +180,6 @@ function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, late
         )
       })}
       <line className={styles.zero} x1={left} x2={box.width} y1={y(0)} y2={y(0)} />
-      {/* Round 10: inflation is drawn over the bars, with a thin halo, visible end to end. */}
-      {inflationRuns.map((run, i) => {
-        const d = run.length > 1 ? path(run) : `M${cx(run[0].index) - width / 2},${y(run[0].value)} L${cx(run[0].index) + width / 2},${y(run[0].value)}`
-        return (
-          <g key={`inf-${i}`}>
-            <path className={styles.inflationHalo} d={d} />
-            <path className={styles.inflationLine} d={d} />
-          </g>
-        )
-      })}
       {shownBreaks.map((b) => <line key={`bl-${b.key}`} className={styles.breakLine} x1={left + slot * b.i} x2={left + slot * b.i} y1={top - 6} y2={bottom + 4} />)}
       {rows.map((r, i) => (
         <rect key={`hit-${r.key}`} className={styles.pickSlot} x={left + slot * i} y={0} width={slot} height={box.height}
@@ -231,7 +232,8 @@ function Strip({ rows, start, end, onMove, wide, quarters }: { rows: GrowthPerio
   )
 }
 
-export function GrowthChart({ rows, breaks, quarters = false, look = 'line' }: { rows: GrowthPeriod[]; breaks: CurrencyBreak[]; quarters?: boolean; look?: GrowthLook }) {
+export function GrowthChart({ rows, breaks, quarters = false }: { rows: GrowthPeriod[]; breaks: CurrencyBreak[]; quarters?: boolean }) {
+  const hatchId = `gh-${useId().replace(/:/g, '')}`
   const root = useRef<HTMLDivElement>(null)
   const [wide, setWide] = useState(true)
   const [active, setActive] = useState<string | null>(null)
@@ -255,16 +257,21 @@ export function GrowthChart({ rows, breaks, quarters = false, look = 'line' }: {
   const box: PlotBox = wide ? { width: 600, height: 232 } : { width: 320, height: 256 }
   return (
     <div className={styles.growthChart} ref={root} data-growth-chart="" onPointerLeave={(e) => { if (e.pointerType === 'mouse') setActive(null) }}>
-      {/* Names only, under the title; one line at 390 px. Quarters has one series: no legend. */}
-      {!quarters && rows.some((r) => r.inflation !== null) ? (
-        <p className={styles.growthLegend} aria-hidden="true">
-          {look === 'split'
-            ? <><span data-key="below">Inflation</span><span data-key="above">Above inflation</span></>
-            : <><span data-key="bars">Growth</span><span data-key="inflation">Inflation</span></>}
-        </p>
-      ) : null}
-      <ChartFrame ariaLabel={`${quarters ? 'Revenue growth on the same quarter a year earlier' : 'Revenue growth on the year before'}, ${periodName(shown[0], quarters)} to ${periodName(shown.at(-1)!, quarters)}${quarters ? '' : ', with inflation'}`} className={styles.frame}>
-        <Plot key={wide ? 'wide' : 'compact'} rows={shown} box={box} compact={!wide} quarters={quarters} activeKey={active} setActive={setActive} breaks={breaks} latestKey={latest.key} clip={clip} look={look} />
+      {/* Names only, under the title, one line at 390 px; only what the window draws. */}
+      {(() => {
+        if (quarters) return null
+        const kinds = shown.map((r) => priceCase(r.growth, r.inflation))
+        if (!kinds.some((k) => k === 'above' || k === 'below' || k === 'in-line')) return null
+        const below = shown.some((r, i) => kinds[i] === 'below' && (r.inflation as number) > 0)
+        return (
+          <p className={styles.growthLegend} aria-hidden="true">
+            <span data-key="below">Up to inflation</span><span data-key="above">Above inflation</span>
+            {below ? <span data-key="hatch">Below inflation</span> : null}
+          </p>
+        )
+      })()}
+      <ChartFrame ariaLabel={`${quarters ? 'Revenue growth on the same quarter a year earlier' : 'Revenue growth on the year before'}, ${periodName(shown[0], quarters)} to ${periodName(shown.at(-1)!, quarters)}${quarters ? '' : ', split at each year\'s inflation'}`} className={styles.frame}>
+        <Plot key={wide ? 'wide' : 'compact'} rows={shown} box={box} compact={!wide} quarters={quarters} activeKey={active} setActive={setActive} breaks={breaks} latestKey={latest.key} clip={clip} hatchId={hatchId} />
       </ChartFrame>
       {rows.length > span ? <Strip rows={rows} start={start} end={shownEnd} onMove={(v) => setEnd(clamp(v))} wide={wide} quarters={quarters} /> : null}
     </div>

@@ -66,7 +66,6 @@ export default async function FundamentalsPage({ params, searchParams }: { param
     hatch: 'light',
     rates: 'table',
     transitions,
-    growthLook: query.gb === 'b' ? 'split' : 'line',
     lock: query.qlock === '1' ? 'signed-out' : query.qlock === 'free' ? 'free' : undefined,
   }) : query.qv === '5' && quarterlyReads ? round5Overrides({
     period: statementPeriod(query.period),

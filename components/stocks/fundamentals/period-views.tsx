@@ -18,7 +18,8 @@ import { DerivedNote, PeriodControl, QuarterSeries, SplitYears, type HatchLook, 
 import { FcfBridge, FcfGrouped, FcfPlain } from './FcfYears'
 import { GrowthBars, GrowthTrend, InflationChart, LensChart, LensControl, PaceChart, type Lens } from './Lenses'
 import { PROTOTYPE_CPI, prototypeInflation } from '@/lib/prototype-cpi'
-import { GrowthChart, type GrowthLook } from './GrowthChart'
+import { Info } from 'lucide-react'
+import { GrowthChart } from './GrowthChart'
 import { growthWord, realGrowth, type CurrencyBreak, type GrowthPeriod, type NoGrowth } from './growth-trend'
 import fundamentalsStyles from './Fundamentals.module.css'
 import { GrowthBlock, GrowthCard, GrowthRatesBlock, InflationCard, PaceCard } from './GrowthBlocks'
@@ -362,8 +363,6 @@ export function round5Overrides(input: Round5Input): PeriodOverrides {
 /* ------------------------------------------------------------------ rounds 6-7 */
 
 export type Round7Input = Round5Input & {
-  /** Round 11: the Growth block's look in Years (`gb=a` line, `gb=b` two-tone bars). */
-  growthLook?: GrowthLook
   /** Fiscal years shorter than twelve months (`fiscalTransition` flag, proposed), with their length. */
   transitions?: Array<{ year: number; months: number }>
 }
@@ -406,7 +405,10 @@ function quarterPeriods(revenue: QuarterPoint[]) {
   return rows as GrowthPeriod[]
 }
 
-function GrowthBlock7({ rows, breaks, quarters, look }: { rows: GrowthPeriod[]; breaks: CurrencyBreak[]; quarters: boolean; look: GrowthLook }) {
+/** Growth figures: one decimal, always (adopted round 12). */
+const growth1 = (value: number) => `${value > 0 ? '+' : value < 0 ? '-' : ''}${Math.abs(value * 100).toFixed(1)}%`
+
+function GrowthBlock7({ rows, breaks, quarters }: { rows: GrowthPeriod[]; breaks: CurrencyBreak[]; quarters: boolean }) {
   if (rows.length < 2) return null
   const latest = rows.at(-1)!
   const word = growthWord(rows, quarters)
@@ -415,19 +417,32 @@ function GrowthBlock7({ rows, breaks, quarters, look }: { rows: GrowthPeriod[]; 
   return (
     <section className={`${fundamentalsStyles.chartPanel} ${styles.block}`} data-block="growth" aria-label="Growth">
       <div className={styles.blockHead}>
-        <h3 className={styles.blockTitle}>Growth</h3>
+        <h3 className={styles.blockTitle}>
+          Growth
+          {/* Round 12: the method sentence sits behind the page's existing ⓘ pattern, not in the card. */}
+          {quarters ? null : (
+            <span className={styles.methodInfo}>
+              <button type="button" className={styles.methodButton} aria-label="About growth after inflation" aria-describedby="growth-method">
+                <Info size={14} strokeWidth={1.5} aria-hidden="true" />
+              </button>
+              <span id="growth-method" role="tooltip" className={styles.methodTip}>
+                Inflation is the change in consumer prices in the reporting currency&rsquo;s area, averaged over the fiscal year. &lsquo;After inflation&rsquo; shows whether reported growth beat it; it is not a measure of units sold.
+              </span>
+            </span>
+          )}
+        </h3>
         <p className={styles.blockFigure}>
-          {latest.growth === null ? <strong>–</strong> : <strong className={latest.growth < 0 ? styles.down : undefined}>{`${latest.growth > 0 ? '+' : ''}${formatFraction(latest.growth)}`}</strong>}
+          {latest.growth === null ? <strong>–</strong> : <strong className={latest.growth < 0 ? styles.down : undefined}>{growth1(latest.growth)}</strong>}
           <span>
             {when}
             {/* Round 11: growth after inflation; on a narrow block it lives in the hover label only. */}
-            {real !== null ? <span className={styles.afterInflation}>{` · ${real > 0 ? '+' : ''}${formatFraction(real)} after inflation`}</span> : null}
+            {real !== null ? <span className={styles.afterInflation}>{` · ${growth1(real)} after inflation`}</span> : null}
             {word ? <> · <b className={styles.growthWord} data-word={word}>{word}</b></> : null}
           </span>
         </p>
       </div>
-      <GrowthChart rows={rows} breaks={breaks} quarters={quarters} look={look} />
-      <span className={styles.protoMark}>{quarters ? 'Prototype: quarterly growth not served yet' : 'Prototype: inflation from a fixture'}</span>
+      <GrowthChart rows={rows} breaks={breaks} quarters={quarters} />
+      <span className={styles.protoMark}>{quarters ? 'Prototype: quarterly growth not served yet' : 'Prototype: inflation from fixtures'}</span>
     </section>
   )
 }
@@ -439,7 +454,7 @@ export function round7Overrides(input: Round7Input): PeriodOverrides {
   const years = yearPeriods(input.annual.revenueAll ?? input.annual.revenue, input.annual.revenueGrowth, input.transitions ?? [])
   const quarterRevenue = quarterPoints(input.quarterly.revenue, input.quarterly.revenueGrowth)
   const growth = q
-    ? <GrowthBlock7 key="growth" rows={quarterPeriods(quarterRevenue)} breaks={[]} quarters look="line" />
-    : <GrowthBlock7 key="growth" rows={years.rows} breaks={years.breaks} quarters={false} look={input.growthLook ?? 'line'} />
+    ? <GrowthBlock7 key="growth" rows={quarterPeriods(quarterRevenue)} breaks={[]} quarters />
+    : <GrowthBlock7 key="growth" rows={years.rows} breaks={years.breaks} quarters={false} />
   return { ...base, revenue: base.revenue ? { ...base.revenue, below: growth } : input.annual.revenue.length ? { below: growth } : undefined }
 }
