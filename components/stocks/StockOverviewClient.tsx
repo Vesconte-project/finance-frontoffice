@@ -131,6 +131,9 @@ type StockOverviewClientProps = {
   /** The same latest figures the Fundamentals tab shows. */
   operatingMargin: OverviewFigure | null
   netCash: OverviewFigure | null
+  /** Why an empty headline figure is empty, in the reader's words (`currentEmptyReasonText`); null when not sent. */
+  operatingMarginReason?: string | null
+  netCashReason?: string | null
 }
 
 const HERO_TIMEFRAMES: ChartTimeframe[] = ['1D', '5D', '1M', '3M', 'YTD', '1Y', '5Y', '10Y', 'ALL']
@@ -446,6 +449,7 @@ function FundamentalCard({
   tone,
   bars,
   pending,
+  missing,
 }: {
   label: string
   figure: string | null
@@ -454,23 +458,34 @@ function FundamentalCard({
   bars?: React.ReactNode
   /** The sentence for the part that is still being built, if any. */
   pending?: string | null
+  /**
+   * A built figure published empty for now: "Not available now" in the value's place, with the
+   * reason when it is known; never Being built (design-system.md, "Missing values").
+   */
+  missing?: { reason: string | null }
 }) {
+  const empty = !figure && missing
   return (
     <div className={styles.fundamentalCard} data-fundamental-card={label.toLowerCase().replace(/\s+/g, '-')}>
       <div className={styles.fundamentalHead}>
         <h3>{label}</h3>
-        {figure ? null : <BeingBuiltBadge />}
+        {figure || empty ? null : <BeingBuiltBadge />}
       </div>
       {figure ? (
         <p className={styles.fundamentalValue}>
           <strong data-tone={tone}>{figure}</strong>
           <span>{context}</span>
         </p>
+      ) : empty ? (
+        <p className={styles.fundamentalValue} data-summary-unavailable="">
+          <strong><MissingValue variant="label" subject={label} reason={MISSING_REASON.notAvailableNow} /></strong>
+          {missing.reason ? <span>{missing.reason}</span> : null}
+        </p>
       ) : null}
       {bars ?? null}
       {pending ? (
         <p className={styles.fundamentalNote}>
-          {figure ? <><BeingBuiltBadge />{' '}</> : null}
+          {figure || empty ? <><BeingBuiltBadge />{' '}</> : null}
           {pending}
         </p>
       ) : null}
@@ -522,6 +537,8 @@ export default function StockOverviewClient({
   revenue: revenuePromise,
   operatingMargin,
   netCash,
+  operatingMarginReason = null,
+  netCashReason = null,
   displayCurrency = null,
 }: StockOverviewClientProps) {
   // Until the complete history arrives, the chart draws the last year and says so on long ranges;
@@ -820,14 +837,16 @@ export default function StockOverviewClient({
               figure={operatingMargin ? `${Math.round(operatingMargin.value)}%` : null}
               tone={operatingMargin && operatingMargin.value < 0 ? 'down' : undefined}
               context={`operating profit per dollar of sales${operatingMargin?.asOf ? ` · as of ${formatDay(operatingMargin.asOf)}` : ''}`}
-              pending={operatingMargin ? 'The margin history is being added.' : 'The operating margin and its available history are being added.'}
+              pending="The margin history is being added."
+              missing={{ reason: operatingMarginReason }}
             />
             <FundamentalCard
               label="Net cash"
               figure={netCash ? formatCompactMoney(netCash.value, netCash.currency ?? currency) : null}
               tone={netCash && netCash.value < 0 ? 'down' : undefined}
               context={`cash minus debt${netCash?.asOf ? ` · as of ${formatDay(netCash.asOf)}` : ''}`}
-              pending={netCash ? 'The cash and debt history is being added.' : 'Net cash and the cash and debt history are being added.'}
+              pending="The cash and debt history is being added."
+              missing={{ reason: netCashReason }}
             />
           </>
         )}

@@ -301,6 +301,25 @@ export function summaryPercent(
   return row?.unit === 'fraction' ? value * 100 : Math.abs(value) <= 1.5 ? value * 100 : value
 }
 
+type SummaryRowLike = { metric: string; metricLabel: string; valueNumber: number | null; unit?: string | null; emptyReason?: string | null }
+
+/**
+ * What a headline figure's place shows. These figures are built: a row without a value
+ * (published empty on purpose when its quarters are stale or incomplete) or no row at all
+ * is "not available now", never "Being built". `reason` is the backend's `emptyReason` in
+ * the reader's words, null when it sends none.
+ */
+export type SummaryFigure =
+  | { state: 'value'; value: number }
+  | { state: 'unavailable'; reason: string | null }
+
+export function summaryFigure(rows: ReadonlyArray<SummaryRowLike>, pattern: RegExp, read: 'percent' | 'amount'): SummaryFigure {
+  const value = read === 'percent' ? summaryPercent(rows, pattern) : summaryAmount(rows, pattern)
+  if (value !== null) return { state: 'value', value }
+  const row = rows.find((candidate) => pattern.test(candidate.metricLabel || candidate.metric.replace(/_/g, ' ')))
+  return { state: 'unavailable', reason: currentEmptyReasonText(row?.emptyReason) }
+}
+
 export function summaryAmount(
   rows: ReadonlyArray<{ metric: string; metricLabel: string; valueNumber: number | null }>,
   pattern: RegExp,
@@ -436,6 +455,49 @@ export function emptyReasonText(reason: string): string {
     case 'split_basis_conflict': return 'the filings present this year on another share basis'
     case 'split_rounding_unresolved': return 'the reported figure is too rounded to restate after the split'
     default: return 'the figure could not be verified'
+  }
+}
+
+/**
+ * Why a current headline figure (a margin, a multiple, net cash) is empty, in a few words.
+ * The codes are the closed vocabulary of feature-store `CURRENT_EMPTY_REASONS`
+ * (docs/financial-ratios-lot3.md, "Empty reasons"), grouped into a handful of messages.
+ * No code: null, and the place says only that the figure is not available now. An unknown
+ * code is still shown as missing, never as zero.
+ */
+export function currentEmptyReasonText(reason: string | null | undefined): string | null {
+  if (!reason) return null
+  switch (reason) {
+    case 'stale_quarters':
+    case 'stale_balance':
+      return 'Latest figures are out of date'
+    case 'insufficient_quarters':
+    case 'non_contiguous_quarters':
+    case 'missing_quarter':
+    case 'newer_quarter_incomplete':
+      return 'Needs four complete quarters'
+    case 'missing_input':
+      return 'A figure it needs is missing'
+    case 'mixed_sources':
+    case 'definition_changed':
+    case 'definition_unknown':
+    case 'snapshot_mismatch':
+    case 'balance_end_mismatch':
+      return 'Our sources could not be combined'
+    case 'currency_unknown':
+    case 'currency_mismatch':
+    case 'currency_unattested':
+    case 'fx_rate_unavailable':
+      return 'Its currency could not be confirmed'
+    case 'sector_excluded':
+      return 'Not shown for this kind of company'
+    case 'non_positive_revenue':
+      return 'Not meaningful at zero or negative sales'
+    case 'non_positive_input':
+      return 'Not meaningful at zero or negative values'
+    // negative_input (a balance item below zero) and unclassified say only that it was not verified.
+    default:
+      return 'The figure could not be verified'
   }
 }
 

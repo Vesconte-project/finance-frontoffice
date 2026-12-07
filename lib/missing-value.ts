@@ -15,6 +15,8 @@ export const MISSING_REASON = {
   notTracked: 'Not tracked',
   /** A value whose read failed: not known on this screen, never zero (Model Lab home kept counts). */
   notLoaded: 'Not loaded',
+  /** A built figure the source publishes empty for now (stale or incomplete quarters); not `BeingBuilt`. */
+  notAvailableNow: 'Not available now',
 } as const
 
 export type MissingReason = (typeof MISSING_REASON)[keyof typeof MISSING_REASON] | (string & {})

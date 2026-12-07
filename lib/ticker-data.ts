@@ -89,6 +89,13 @@ export type LatestFundamentalsRow = {
   unit: string | null
   periodEnd: string | null
   asOf: string | null
+  /**
+   * Why `valueNumber` is null: feature-store `CURRENT_EMPTY_REASONS`. Not in the backend
+   * contract yet: the gap is recorded on ENG-331 (feature-store `ticker_page_summary` and
+   * finance-backend `LatestFundamentalsRowResponse` must pass it through). Without it the
+   * page says only "Not available now".
+   */
+  emptyReason?: string | null
 }
 
 export type NextEarningsRow = {
