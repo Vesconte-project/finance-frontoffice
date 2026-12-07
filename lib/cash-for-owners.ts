@@ -9,6 +9,7 @@
  * that figure.
  */
 import { lineItemOrigin, quarterOf, type ReportedPoint, type SeriesOrigin, type StatementRowLike } from './statement-reading'
+import type { StatementPeriod } from './statement-period'
 
 type Row = StatementRowLike & { statementType?: string }
 
@@ -40,12 +41,13 @@ export type CashForOwners = {
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 
-/** The newest revision of each annual period of one exact cash-flow line item, oldest first. */
-function newestByPeriod(rows: readonly Row[], lineItemId: string): Row[] {
+/** The newest revision of each period (annual unless asked) of one exact cash-flow line item, oldest first. */
+function newestByPeriod(rows: readonly Row[], lineItemId: string, period: StatementPeriod = 'annual'): Row[] {
   const seen = new Set<string>()
   const newest: Row[] = []
   for (const row of rows) {
-    if (row.lineItemId !== lineItemId || row.periodType !== 'annual' || !DAY.test(row.periodEnd)) continue
+    if (row.lineItemId !== lineItemId || row.periodType !== period || !DAY.test(row.periodEnd)) continue
+    if (period === 'quarterly' && !row.fiscalQuarter) continue
     if (row.statementType && row.statementType !== 'cash_flow') continue
     if (row.source === 'derived_reported_statements') continue
     if (seen.has(row.periodEnd)) continue
@@ -58,8 +60,12 @@ function newestByPeriod(rows: readonly Row[], lineItemId: string): Row[] {
 const valued = (row: Row | undefined): row is Row & { value: number } =>
   Boolean(row) && row!.value !== null && Number.isFinite(row!.value)
 
-export function cashForOwners(cashflow: readonly Row[]): CashForOwners {
-  const series = newestByPeriod(cashflow, 'free_cash_flow').filter(valued)
+/**
+ * Free cash flow per fiscal year, with the parts of the latest. `quarterly` reads a quarterly
+ * read of the same route: its points are the reported (or worked-out) quarters.
+ */
+export function cashForOwners(cashflow: readonly Row[], period: StatementPeriod = 'annual'): CashForOwners {
+  const series = newestByPeriod(cashflow, 'free_cash_flow', period).filter(valued)
   const currency = series.at(-1)?.currency ?? null
   const inCurrency = currency ? series.filter((row) => row.currency === currency) : []
   const points = inCurrency.map((row) => ({
@@ -73,7 +79,7 @@ export function cashForOwners(cashflow: readonly Row[]): CashForOwners {
   const last = inCurrency.at(-1)
   if (!last || !currency) return { points, origin, latest: null }
 
-  const samePeriod = (lineItemId: string) => newestByPeriod(cashflow, lineItemId).find((row) => row.periodEnd === last.periodEnd)
+  const samePeriod = (lineItemId: string) => newestByPeriod(cashflow, lineItemId, period).find((row) => row.periodEnd === last.periodEnd)
   const sameFiling = (row: Row | undefined) => valued(row) && Boolean(last.accession) && row.accession === last.accession
     && row.currency === currency
   const parts = (last.composition ?? []).map((part) => {

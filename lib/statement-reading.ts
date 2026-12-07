@@ -126,24 +126,48 @@ function yearOf(row: StatementRowLike): number {
  * newest first.
  */
 export function annualSeries(rows: readonly StatementRowLike[], measure: MeasureKey): ReportedPoint[] {
-  return pointsOf(chosenAnnualRows(rows, measure), measure.endsWith('Share') || measure.endsWith('Growth'))
+  return periodSeries(rows, measure, 'annual')
 }
 
 /**
- * PROTOTYPE (quarterly exploration round 6): every reported year, in whatever currency each
- * was reported. `annualSeries` keeps only the latest currency's years, which hides a change of
- * reporting currency; the growth chart needs the years on both sides to mark the break.
+ * The same selection for annual or quarterly rows (a quarterly read of the route,
+ * `periodType=quarterly`). Quarterly points carry the fiscal quarter and, for a
+ * worked-out quarter, how the backend derived it.
  */
-export function annualSeriesAnyCurrency(rows: readonly StatementRowLike[], measure: MeasureKey): ReportedPoint[] {
-  return pointsOf(chosenAnnualRows(rows, measure), true)
+export function periodSeries(rows: readonly StatementRowLike[], measure: MeasureKey, period: 'annual' | 'quarterly'): ReportedPoint[] {
+  return pointsOf(chosenRows(rows, measure, period), measure.endsWith('Share') || measure.endsWith('Growth'))
 }
 
-/** The annual rows of the one line item chosen for a measure, newest revision first. */
-function chosenAnnualRows(rows: readonly StatementRowLike[], measure: MeasureKey): StatementRowLike[] {
+/**
+ * Every reported year in whatever currency each was reported. `annualSeries` keeps only
+ * the latest currency's years; the growth block needs the years on both sides of a change
+ * of reporting currency to say why a year has no growth.
+ */
+export function annualSeriesEveryCurrency(rows: readonly StatementRowLike[], measure: MeasureKey): ReportedPoint[] {
+  return pointsOf(chosenRows(rows, measure, 'annual'), true)
+}
+
+/**
+ * Served annual growth rows, values and empty ones, oldest first: an empty growth row
+ * carries the backend's `emptyReason` (for example `nonpositive_comparison_base`).
+ */
+export function annualGrowthRows(rows: readonly StatementRowLike[], measure: MeasureKey): Array<{ periodEnd: string; year: number; value: number | null; emptyReason: string | null }> {
+  const seen = new Set<string>()
+  return chosenRows(rows, measure, 'annual').flatMap((row) => {
+    if (seen.has(row.periodEnd)) return []
+    seen.add(row.periodEnd)
+    const value = row.value !== null && Number.isFinite(row.value) ? row.value : null
+    return [{ periodEnd: row.periodEnd, year: yearOf(row), value, emptyReason: row.emptyReason ?? null }]
+  }).sort((left, right) => left.periodEnd.localeCompare(right.periodEnd))
+}
+
+/** The rows of one period type for the one line item chosen for a measure, newest revision first. */
+function chosenRows(rows: readonly StatementRowLike[], measure: MeasureKey, period: 'annual' | 'quarterly'): StatementRowLike[] {
   const matcher = MEASURES[measure]
   const derivedMeasure = measure.endsWith('Share') || measure.endsWith('Growth')
   const annual = rows.filter((row) => {
-    if (row.periodType !== 'annual' || !/^\d{4}-\d{2}-\d{2}/.test(row.periodEnd)) return false
+    if (row.periodType !== period || !/^\d{4}-\d{2}-\d{2}/.test(row.periodEnd)) return false
+    if (period === 'quarterly' && !row.fiscalQuarter) return false
     // Ratios travel on the same route as statement amounts. Exclude them before
     // matching raw IDs/labels so an absent amount cannot fall back to a ratio.
     const derivedRow = row.source === 'derived_reported_statements'
@@ -453,7 +477,7 @@ function originOf(chosen: readonly StatementRowLike[]): SeriesOrigin {
 
 /** Origin and empty periods of the series `annualSeries` charts for a measure. */
 export function measureOrigin(rows: readonly StatementRowLike[], measure: MeasureKey): SeriesOrigin {
-  return originOf(chosenAnnualRows(rows, measure))
+  return originOf(chosenRows(rows, measure, 'annual'))
 }
 
 /** Origin and empty periods of one exact annual line item. */

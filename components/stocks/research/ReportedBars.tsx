@@ -13,8 +13,6 @@ export type ReportedBar = {
   /** Shorter name for the compact drawing ('25 for 2025). */
   axisShort?: string | null
   highlighted?: boolean
-  /** Worked out from other reported totals (a Q4 from the annual report): drawn hatched. */
-  derived?: boolean
 }
 
 const WIDE: PlotBox = { width: 600, height: 250 }
@@ -38,8 +36,6 @@ function Plot({
   values,
   maxAxis,
   slim,
-  ghosts = 0,
-  ghostLabel,
 }: {
   bars: readonly ReportedBar[]
   box: PlotBox
@@ -47,17 +43,9 @@ function Plot({
   values: 'all' | 'ends'
   maxAxis: number
   slim: boolean
-  ghosts?: number
-  ghostLabel?: string
 }) {
   const maxBar = slim ? (variant === 'wide' ? 34 : 22) : variant === 'wide' ? 64 : 40
-  // Locked periods: empty dashed slots before the first real bar. They are drawn, never valued:
-  // the withheld rows never reached this reader, so the slots carry no number, date or height of theirs.
-  const real = bars.map((bar) => bar.value)
-  const ghostHeight = Math.max(0, Math.min(...real.filter((value) => value > 0), Number.POSITIVE_INFINITY)) * 0.7
-  const all = barLayout([...Array.from({ length: ghosts }, () => (Number.isFinite(ghostHeight) ? ghostHeight : 0)), ...real], box, { maxBar, fill: slim ? 0.5 : 0.62 })
-  const layout = { ...all, bars: all.bars.slice(ghosts) }
-  const ghostBars = all.bars.slice(0, ghosts)
+  const layout = barLayout(bars.map((bar) => bar.value), box, { maxBar, fill: slim ? 0.5 : 0.62 })
   const picked = bars.flatMap((bar, index) => (bar.highlighted ? [index] : []))
   const written = labelledIndexes(bars.length, values, picked)
   const named = bars.map((bar) => (variant === 'wide' ? bar.axisLabel : bar.axisShort ?? bar.axisLabel) ?? null)
@@ -78,11 +66,6 @@ function Plot({
       variant={variant}
       labels={(
         <>
-          {ghostBars.length > 0 && ghostLabel ? (
-            <ChartLabel box={box} x={ghostBars[0].x} anchor="start" y={ghostBars[0].y - 6} baseline="end" tone="muted">
-              <span data-locked-label="">{ghostLabel}</span>
-            </ChartLabel>
-          ) : null}
           {bars.map((bar, index) => written.has(index) ? (
             <ChartLabel
               key={`value-${bar.key}`}
@@ -106,20 +89,12 @@ function Plot({
       )}
     >
       <line className={styles.zero} x1={0} x2={box.width} y1={layout.zeroY} y2={layout.zeroY} />
-      {ghostBars.length > 0 ? (
-        <g aria-hidden="true" data-locked-periods={ghostBars.length}>
-          {ghostBars.map((geometry, index) => (
-            <rect key={`ghost-${index}`} className={styles.ghost} x={geometry.x} y={geometry.y} width={geometry.width} height={Math.max(geometry.height, 0.5)} rx={2} />
-          ))}
-        </g>
-      ) : null}
       {bars.map((bar, index) => {
         const geometry = layout.bars[index]
         const shared = {
           className: styles.bar,
           'data-highlighted': bar.highlighted ? 'true' : undefined,
           'data-negative': geometry.negative ? 'true' : undefined,
-          'data-derived': bar.derived ? 'true' : undefined,
         }
         return slim ? (
           <path key={bar.key} {...shared} d={barPath(geometry.x, geometry.y, geometry.width, Math.max(geometry.height, 0.5), geometry.negative)} />
@@ -142,8 +117,6 @@ export default function ReportedBars({
   values = { wide: 'all', compact: 'ends' },
   maxAxis = { wide: 10, compact: 5 },
   slim = false,
-  compactLast,
-  locked,
 }: {
   bars: readonly ReportedBar[]
   ariaLabel: string
@@ -151,16 +124,11 @@ export default function ReportedBars({
   maxAxis?: { wide: number; compact: number }
   /** Narrower bars with a rounded data end. */
   slim?: boolean
-  /** The compact drawing keeps only the latest bars (quarters are four times denser). */
-  compactLast?: number
-  /** Locked periods drawn as empty slots before the first bar, with a short label. */
-  locked?: { wide: number; compact: number; label: string }
 }) {
-  const compactBars = compactLast && bars.length > compactLast ? bars.slice(-compactLast) : bars
   return (
     <ChartFrame ariaLabel={ariaLabel} className={styles.frame}>
-      <Plot key="wide" bars={bars} box={slim ? SLIM_WIDE : WIDE} variant="wide" values={values.wide} maxAxis={maxAxis.wide} slim={slim} ghosts={locked?.wide} ghostLabel={locked?.label} />
-      <Plot key="compact" bars={compactBars} box={COMPACT} variant="compact" values={values.compact} maxAxis={maxAxis.compact} slim={slim} ghosts={locked?.compact} ghostLabel={locked?.label} />
+      <Plot bars={bars} box={slim ? SLIM_WIDE : WIDE} variant="wide" values={values.wide} maxAxis={maxAxis.wide} slim={slim} />
+      <Plot bars={bars} box={COMPACT} variant="compact" values={values.compact} maxAxis={maxAxis.compact} slim={slim} />
     </ChartFrame>
   )
 }
