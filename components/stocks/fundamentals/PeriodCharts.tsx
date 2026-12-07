@@ -12,7 +12,7 @@
  *   history. Past the reader's plan the window shows made-up bars, blurred, behind the
  *   PromptPanel; the locked part of the strip is dimmed.
  */
-import { useEffect, useId, useOptimistic, useRef, useState, useSyncExternalStore, useTransition, type CSSProperties, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useId, useOptimistic, useRef, useState, useSyncExternalStore, useTransition, type CSSProperties, type Dispatch, type FocusEvent, type KeyboardEvent, type PointerEvent, type SetStateAction } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import ChartFrame, { ChartLabel, ChartPlot } from '@/components/stocks/research/ChartFrame'
@@ -52,7 +52,9 @@ export type QuarterAvailability = 'yes' | 'none' | 'unknown'
 /**
  * The page's period: one control, in the page bar. "Years only" when the company files no
  * quarters; nothing at all when the quarterly read failed (that is not "no quarters").
- * The control moves at once; the page follows when the server answers.
+ * The control moves at once; the page follows when the server answers. The address is
+ * replaced, not pushed, as the ticker page's currency choice (`?currency=`, a `<Link replace>`)
+ * and the Lab's filters do: Back leaves the page rather than stepping through its views.
  */
 export function PeriodControl({ quarterly, available }: { quarterly: boolean; available: QuarterAvailability }) {
   const router = useRouter()
@@ -461,13 +463,36 @@ function WindowLock({ lock, ticker, lockedCount, span, wide }: { lock: QuarterLo
  * label names the amount, the change on a year earlier and how a worked-out quarter was derived.
  * A quarter missing from the record keeps its slot, empty.
  */
-export function QuarterWindow({ points, currency, ariaLabel, lock, ticker, yearLines = false }: {
+type WindowProps = {
   points: QuarterPoint[]
   currency: string
   ariaLabel: string
   lock?: QuarterLock
   ticker: string
   yearLines?: boolean
+}
+
+/**
+ * Both drawings are rendered, 20 quarters and 8, and the window's own width picks one with a
+ * container query (as ChartFrame does for its plots), so a phone never paints the wide window
+ * first. Both share the window's position.
+ */
+export function QuarterWindow(props: WindowProps) {
+  const total = (props.lock?.fake ?? 0) + quarterSlots(props.points).length
+  const [end, setEnd] = useState(total - 1)
+  if (!props.points.length) return null
+  return (
+    <div className={styles.windowViews}>
+      <WindowView {...props} wide end={end} setEnd={setEnd} />
+      <WindowView {...props} wide={false} end={end} setEnd={setEnd} />
+    </div>
+  )
+}
+
+function WindowView({ points, currency, ariaLabel, lock, ticker, yearLines = false, wide, end, setEnd }: WindowProps & {
+  wide: boolean
+  end: number
+  setEnd: Dispatch<SetStateAction<number>>
 }) {
   const inBrowser = useInBrowser()
   const slots = quarterSlots(points)
@@ -479,9 +504,7 @@ export function QuarterWindow({ points, currency, ariaLabel, lock, ticker, yearL
   const swallowClick = useRef(false)
   const wheel = useRef(0)
   const limits = useRef({ low: 0, high: Math.max(0, total - 1) })
-  const [wide, setWide] = useState(true)
   const [plotWidth, setPlotWidth] = useState(0)
-  const [end, setEnd] = useState(total - 1)
   const [dragging, setDragging] = useState(false)
   const [activeKey, setActiveKey] = useState<string | null>(null)
   // At the plan edge the panel never hides more than it leaves readable: at least 8 of the
@@ -500,7 +523,7 @@ export function QuarterWindow({ points, currency, ariaLabel, lock, ticker, yearL
   useEffect(() => {
     const node = root.current
     if (!node) return
-    const observer = new ResizeObserver(([entry]) => { setWide(entry.contentRect.width >= 520); setPlotWidth(entry.contentRect.width) })
+    const observer = new ResizeObserver(([entry]) => setPlotWidth(entry.contentRect.width))
     observer.observe(node)
     const onWheel = (event: WheelEvent) => {
       const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.shiftKey ? event.deltaY : 0
@@ -516,7 +539,7 @@ export function QuarterWindow({ points, currency, ariaLabel, lock, ticker, yearL
     }
     node.addEventListener('wheel', onWheel, { passive: false })
     return () => { observer.disconnect(); node.removeEventListener('wheel', onWheel) }
-  }, [])
+  }, [setEnd])
   // The wheel handler is attached once; it reads the window's current bounds from here.
   useEffect(() => { limits.current = { low: clamp(0), high: total - 1 } })
 
@@ -574,7 +597,7 @@ export function QuarterWindow({ points, currency, ariaLabel, lock, ticker, yearL
   // A press starts a drag only once it moves: a tap reaches the bar or the lock's links underneath.
   const endDrag = () => { if (drag.current?.moved) swallowClick.current = true; drag.current = null; setDragging(false) }
   return (
-    <div className={styles.windowView} ref={root} data-quarters-view="window" data-dragging={dragging ? 'true' : undefined} data-locked-in-view={lockedCount > 0 ? String(lockedCount) : undefined}>
+    <div className={styles.windowView} ref={root} data-quarters-view="window" data-window-variant={wide ? 'wide' : 'compact'} data-dragging={dragging ? 'true' : undefined} data-locked-in-view={lockedCount > 0 ? String(lockedCount) : undefined}>
       <div
         className={styles.drag}
         tabIndex={0}

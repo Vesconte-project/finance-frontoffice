@@ -14,7 +14,7 @@
  * currency-change tag are drawn inside the plot. A period with no bar keeps an open circle on
  * zero and says why in its label.
  */
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useId, useRef, useState, type KeyboardEvent } from 'react'
 import ChartFrame, { ChartLabel, ChartPlot } from '@/components/stocks/research/ChartFrame'
 import { labelPosition, type PlotBox } from '@/lib/chart-labels'
 import { formatFraction } from '@/lib/statement-reading'
@@ -236,23 +236,31 @@ function Strip({ rows, start, end, onMove, wide, quarters }: { rows: GrowthPerio
   )
 }
 
+/**
+ * Both drawings are rendered, wide and compact, and the block's own width picks one with a
+ * container query (as ChartFrame does for its plots), so a phone never paints the wide window
+ * first. Both share the window's position; each keeps its own pick.
+ */
 export function GrowthChart({ rows, breaks, quarters = false }: { rows: GrowthPeriod[]; breaks: CurrencyBreak[]; quarters?: boolean }) {
+  const [end, setEnd] = useState(rows.length - 1)
+  if (!rows.length) return null
+  return (
+    <div className={styles.growthChart} data-growth-chart="">
+      <GrowthView rows={rows} breaks={breaks} quarters={quarters} wide end={end} setEnd={setEnd} />
+      <GrowthView rows={rows} breaks={breaks} quarters={quarters} wide={false} end={end} setEnd={setEnd} />
+    </div>
+  )
+}
+
+function GrowthView({ rows, breaks, quarters, wide, end, setEnd }: {
+  rows: GrowthPeriod[]; breaks: CurrencyBreak[]; quarters: boolean; wide: boolean; end: number; setEnd: (end: number) => void
+}) {
   const hatchId = `gh-${useId().replace(/:/g, '')}`
-  const root = useRef<HTMLDivElement>(null)
-  const [wide, setWide] = useState(true)
   const [active, setActive] = useState<string | null>(null)
   const span = Math.min(rows.length, quarters ? (wide ? 20 : 8) : (wide ? 18 : 9))
-  const [end, setEnd] = useState(rows.length - 1)
   const clamp = (v: number) => Math.min(rows.length - 1, Math.max(span - 1, v))
   const shownEnd = clamp(end)
   const start = shownEnd - span + 1
-  useEffect(() => {
-    const node = root.current
-    if (!node) return
-    const observer = new ResizeObserver(([entry]) => setWide(entry.contentRect.width >= 520))
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [])
   const latest = rows.at(-1)
   // Clipping is decided on the shown bars.
   const shown = rows.slice(start, shownEnd + 1)
@@ -260,7 +268,7 @@ export function GrowthChart({ rows, breaks, quarters = false }: { rows: GrowthPe
   if (!latest) return null
   const box: PlotBox = wide ? { width: 600, height: 232 } : { width: 320, height: 256 }
   return (
-    <div className={styles.growthChart} ref={root} data-growth-chart="" onPointerLeave={(e) => { if (e.pointerType === 'mouse') setActive(null) }}>
+    <div className={styles.growthView} data-growth-variant={wide ? 'wide' : 'compact'} onPointerLeave={(e) => { if (e.pointerType === 'mouse') setActive(null) }}>
       {/* Names only, under the title, one line at 390 px; only what the window draws. */}
       {(() => {
         if (quarters) return null
@@ -277,7 +285,7 @@ export function GrowthChart({ rows, breaks, quarters = false }: { rows: GrowthPe
         )
       })()}
       <ChartFrame ariaLabel={`${quarters ? 'Revenue growth on the same quarter a year earlier' : 'Revenue growth on the year before'}, ${periodName(shown[0], quarters)} to ${periodName(shown.at(-1)!, quarters)}${!quarters && hasPrices(rows) ? ', split at each year\'s inflation' : ''}`} className={styles.frame}>
-        <Plot key={wide ? 'wide' : 'compact'} rows={shown} box={box} compact={!wide} quarters={quarters} activeKey={active} setActive={setActive} breaks={breaks} latestKey={latest.key} clip={clip} hatchId={hatchId} />
+        <Plot rows={shown} box={box} compact={!wide} quarters={quarters} activeKey={active} setActive={setActive} breaks={breaks} latestKey={latest.key} clip={clip} hatchId={hatchId} />
       </ChartFrame>
       {rows.length > span ? <Strip rows={rows} start={start} end={shownEnd} onMove={(v) => setEnd(clamp(v))} wide={wide} quarters={quarters} /> : null}
     </div>

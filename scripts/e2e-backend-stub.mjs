@@ -122,7 +122,9 @@ function handlePersonal(request, response, url, path) {
     // `served=0`: no historyWindow (an older backend); `earlier=0`: it says no earlier rows exist.
     const served = url.searchParams.get('served') !== '0'
     const earlier = url.searchParams.get('earlier') === '0' ? false : undefined
-    if (years > 0 || signedInYears > 0) statementWindowYears.set(ticker, { years, signedInYears, served, earlier })
+    // `failQuarterly=cash_flow`: that quarterly read fails (503), as a backend outage would.
+    const failQuarterly = url.searchParams.get('failQuarterly') || undefined
+    if (years > 0 || signedInYears > 0 || failQuarterly) statementWindowYears.set(ticker, { years, signedInYears, served, earlier, failQuarterly })
     else statementWindowYears.delete(ticker)
     return send(response, 200, { ticker, years, signedInYears }), true
   }
@@ -156,9 +158,25 @@ function handlePersonal(request, response, url, path) {
   return send(response, 405, { detail: 'method_not_allowed' }), true
 }
 
+// Reads per ticker, for request budgets (`GET /__qa/calls?ticker=QAQ` returns and clears that
+// ticker's), as scripts/qa-ticker-backend.mjs keeps them. Per ticker, so parallel specs do not mix.
+const tickerCalls = new Map()
+
 const server = createServer((request, response) => {
   const url = new URL(request.url ?? '/', `http://${HOST}:${PORT}`)
   const path = url.pathname.replace(/\/+$/, '') || '/'
+
+  if (path === '/__qa/calls') {
+    const ticker = String(url.searchParams.get('ticker') || '').toUpperCase()
+    const calls = tickerCalls.get(ticker) ?? []
+    tickerCalls.delete(ticker)
+    return send(response, 200, calls)
+  }
+  const called = path.match(/^\/v1\/tickers\/([^/]+)\//)
+  if (called) {
+    const ticker = decodeURIComponent(called[1]).toUpperCase()
+    tickerCalls.set(ticker, [...(tickerCalls.get(ticker) ?? []), `${path}${url.search}`].slice(-500))
+  }
 
   // Display currencies, synthetic (e2e/fixtures/display-currency.mjs).
   if (path === '/v1/currencies') {
@@ -353,6 +371,9 @@ const server = createServer((request, response) => {
     const fixture = tickerFinancialStatementsFixture(ticker, url.searchParams.get('statementType'), url.searchParams.get('periodType'))
     // Signed-out window only when a QA run turned it on, and only for a request without a session.
     const window = statementWindowYears.get(ticker.toUpperCase())
+    if (window?.failQuarterly && url.searchParams.get('periodType') === 'quarterly' && url.searchParams.get('statementType') === window.failQuarterly) {
+      return send(response, 503, { error: 'fixture_backend_unavailable', path })
+    }
     const signedIn = Boolean(request.headers.authorization)
     sendTickerRead(response, url, 'financial-statements', ticker, cutStatementWindow(fixture, (signedIn ? window?.signedInYears : window?.years) ?? 0, undefined,
       { served: window?.served, earlier: window?.earlier, tier: signedIn ? 'free' : 'anonymous' }))

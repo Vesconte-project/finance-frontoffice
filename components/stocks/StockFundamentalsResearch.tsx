@@ -54,7 +54,7 @@ function MissingLead({ label, subject, reason }: { label: string; subject: strin
   )
 }
 
-function OperatingMarginChapter({ data, sinceYear, history, override }: { data: StockResearchData; sinceYear: number | null; history: ReportedPoint[]; override?: ChapterOverride }) {
+function OperatingMarginChapter({ data, history, override }: { data: StockResearchData; history: ReportedPoint[]; override?: ChapterOverride }) {
   const rows = data.summary.latestFundamentals
   const operatingFigure = summaryFigure(rows, /operating\s+margin/i, 'percent')
   const netFigure = summaryFigure(rows, /net\s+(profit\s+)?margin/i, 'percent')
@@ -81,8 +81,10 @@ function OperatingMarginChapter({ data, sinceYear, history, override }: { data: 
       ) : (
         <MissingLead label={`Operating profit per ${perUnit} of sales`} subject="Operating margin" reason={operatingFigure.state === 'unavailable' ? operatingFigure.reason : null} />
       )}
+      // No "since <first year>" horizon (founder, 2026-12-07): the first year is the plan's cut
+      // or the start of the record, not a horizon the reader chose.
       aside={(
-        <BeingBuilt label={sinceYear ? `Since ${sinceYear}` : 'Since the first year shown'}>
+        <BeingBuilt label="Margin changes">
           What raised or lowered the margin, in percentage points, is being added.
         </BeingBuilt>
       )}
@@ -367,7 +369,7 @@ export default function StockFundamentalsResearch({
             {periods?.top}
             {/* A series is labelled in its own rows' currency: converted only when every amount converted. */}
             <RevenueChapter points={revenue} currency={revenue[0]?.currency ?? data.currency} growth={revenueGrowth} origin={revenueOrigin} chart={periods?.revenue?.chart} below={periods?.revenue?.below} historyLimited={historyLimited} />
-            <OperatingMarginChapter data={data} sinceYear={revenue.length ? revenue[0].year : null} history={operatingMargins} override={periods?.margin} />
+            <OperatingMarginChapter data={data} history={operatingMargins} override={periods?.margin} />
             <CashAndDebtChapter data={data} history={capital?.cashDebt ?? []} leases={capital?.leases ?? []} maturities={capital?.maturities ?? null} origin={debtOrigin} override={periods?.cash} />
             <CashForOwnersChapter cash={cash} band override={periods?.fcf} />
             <DividendsChapter ticker={data.ticker} dividends={dividends} currency={data.currency} annualPayments={capital?.dividends ?? []} paid={periods?.dividendsPaid} />
