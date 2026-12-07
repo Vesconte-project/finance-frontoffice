@@ -461,3 +461,23 @@
 .growthChart .inflationLine { stroke: color-mix(in srgb, var(--text) 78%, var(--surface)); stroke-width: 1.5; stroke-dasharray: 4 3; opacity: 1; }
 .lineName[data-series='inflation'] { color: color-mix(in srgb, var(--text) 78%, var(--surface)); }
 .tagLine[data-series='inflation'] { color: color-mix(in srgb, var(--text) 78%, var(--surface)); }
+
+/* Round 11: names-only legend under the title (one line at 390 px). */
+.growthLegend { display: flex; flex-wrap: nowrap; gap: 1rem; margin: 0; font-size: 0.75rem; color: var(--text-muted); white-space: nowrap; }
+.growthLegend span { display: inline-flex; align-items: center; gap: 0.375rem; }
+.growthLegend span::before { content: ''; display: inline-block; flex: none; }
+.growthLegend [data-key='bars']::before, .growthLegend [data-key='above']::before { width: 0.625rem; height: 0.625rem; border-radius: 1px; background: color-mix(in srgb, var(--chapter-measure, var(--text)) 50%, var(--surface)); }
+.growthLegend [data-key='above']::before { background: color-mix(in srgb, var(--chapter-measure, var(--text)) 78%, var(--surface)); }
+.growthLegend [data-key='below']::before { width: 0.625rem; height: 0.625rem; border-radius: 1px; background: color-mix(in srgb, var(--chapter-measure, var(--text)) 22%, var(--surface)); }
+.growthLegend [data-key='inflation']::before { width: 1rem; border-top: 1.5px dashed color-mix(in srgb, var(--text) 78%, var(--surface)); }
+/* Option B: two-tone bars split at inflation, and a tick where inflation was above the bar. */
+.growthBar[data-part='below'] { fill: color-mix(in srgb, var(--chapter-measure, var(--text)) 22%, var(--surface)); }
+.growthBar[data-part='above'] { fill: color-mix(in srgb, var(--chapter-measure, var(--text)) 78%, var(--surface)); }
+.growthBar[data-part='below'][data-state='lit'] { fill: color-mix(in srgb, var(--chapter-measure, var(--text)) 40%, var(--surface)); }
+.growthBar[data-part='above'][data-state='lit'] { fill: var(--chapter-measure, var(--text)); }
+.inflationTick { stroke: color-mix(in srgb, var(--text) 80%, var(--surface)); stroke-width: 1.5; vector-effect: non-scaling-stroke; pointer-events: none; }
+.growthGroup[data-state='dim'] .inflationTick { opacity: 0.35; }
+.tagLine[data-series='real'] { color: var(--text); }
+/* The after-inflation figure leaves the header on a narrow block (it stays in the hover label). */
+.afterInflation { white-space: nowrap; }
+@media (max-width: 40rem) { .afterInflation { display: none; } }

@@ -27,17 +27,22 @@ export type GrowthPeriod = {
 export type CurrencyBreak = { key: string; year: number; from: string; to: string }
 
 /**
- * The header word (round 10, no trend line): the average growth of the last three years
- * against the average of the three years before them (Quarters: the last four quarters
- * against the four before). More than 1.5 points lower reads "Slowing", more than 1.5 higher
- * "Speeding up", otherwise "Steady". With fewer periods (under 6 years, under 8 quarters):
- * the latest growth against the average of the two before it, with a 3-point band, since
- * single periods move more. Fewer than three growth periods, or no growth in the latest
- * period: no word.
+ * The header word (round 11): the median growth of the last three years against the median
+ * of the three years before them (Quarters: the last four quarters against the four before).
+ * A median, so one outlier year (a loss year, a jump) does not cancel what the bars show.
+ * More than 1.5 points lower reads "Slowing", more than 1.5 higher "Speeding up", otherwise
+ * "Steady". With fewer periods (under 6 years, under 8 quarters): the latest growth against
+ * the average of the two before it, with a 3-point band. Fewer than three growth periods, or
+ * no growth in the latest period: no word.
  */
-export const DEAD_BAND = { average: 0.015, single: 0.03 }
+export const DEAD_BAND = { median: 0.015, single: 0.03 }
 
 const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length
+const median = (values: number[]) => {
+  const sorted = [...values].sort((a, b) => a - b)
+  const mid = Math.floor(sorted.length / 2)
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
+}
 
 export function growthWord(rows: GrowthPeriod[], quarters: boolean): string | null {
   const last = rows.at(-1)
@@ -45,9 +50,14 @@ export function growthWord(rows: GrowthPeriod[], quarters: boolean): string | nu
   const values = rows.flatMap((r) => (r.growth === null ? [] : [r.growth]))
   const word = (gap: number, band: number) => (gap < -band ? 'Slowing' : gap > band ? 'Speeding up' : 'Steady')
   const n = quarters ? 4 : 3
-  if (values.length >= 2 * n) return word(mean(values.slice(-n)) - mean(values.slice(-2 * n, -n)), DEAD_BAND.average)
+  if (values.length >= 2 * n) return word(median(values.slice(-n)) - median(values.slice(-2 * n, -n)), DEAD_BAND.median)
   if (values.length >= 3) return word(values.at(-1)! - mean(values.slice(-3, -1)), DEAD_BAND.single)
   return null
+}
+
+/** Growth after inflation: (1 + growth) / (1 + inflation) − 1, never a subtraction. */
+export function realGrowth(growth: number | null, inflation: number | null): number | null {
+  return growth === null || inflation === null ? null : (1 + growth) / (1 + inflation) - 1
 }
 
 /**

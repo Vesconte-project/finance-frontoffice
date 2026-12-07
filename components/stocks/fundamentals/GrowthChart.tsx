@@ -1,25 +1,28 @@
 'use client'
 
 /**
- * Quarterly exploration, rounds 6-10 (`?qv=7`): the Growth block. PROTOTYPE.
+ * Quarterly exploration, rounds 6-11 (`?qv=7`): the Growth block. PROTOTYPE.
  *
- * One chart on one axis. Bars are the subject: growth on the same period a year earlier,
- * as reported. Round 10 (founder): no trend line; inflation is a dark grey dashed line with a
- * thin halo, drawn over the bars and visible end to end, in the reporting currency's own
- * index (years only; Quarters shows bars alone). Two light gridlines give the heights a scale.
+ * One chart on one axis. Bars are growth on the same period a year earlier, as reported.
+ * Round 11 (founder: no words in the plot, a names-only legend; is growth against inflation
+ * relevant? coordinator: yes) shows two looks for years (`gb=a|b`):
+ * - `line` (A): a dark grey dashed inflation line over the bars, with a thin halo.
+ * - `split` (B): no line; each bar is split at that year's inflation, light up to it and
+ *   full above it (growth after inflation). A bar below inflation is all light, with a thin
+ *   dark tick where inflation was; a negative bar stays red, with the tick above zero.
+ * Quarters show bars only (no quarterly inflation), so no legend.
  *
- * No legend row and no read-out row: with one extra series, the inflation line is named by
- * one direct label beside it, in free space (never over a bar). Values appear only in the
- * Revenue chart's label above the hovered or tapped column: the period and growth in bold,
- * inflation under it; a period with no bar says why there. Only a clipped bar keeps its true
- * value on the plot.
+ * The legend under the title names series only. Values appear only in the Revenue chart's
+ * label above the hovered or tapped column: the period and growth in bold, then inflation and
+ * growth after inflation, (1 + g) / (1 + i) − 1. A period with no bar says why there. Only a
+ * clipped bar's true value and the currency tag sit inside the plot.
  */
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import ChartFrame, { ChartLabel, ChartPlot } from '@/components/stocks/research/ChartFrame'
 import { labelPosition, type PlotBox } from '@/lib/chart-labels'
 import { formatFraction } from '@/lib/statement-reading'
 import styles from './PeriodCharts.module.css'
-import { clipLimit, type CurrencyBreak, type GrowthPeriod, type NoGrowth } from './growth-trend'
+import { clipLimit, realGrowth, type CurrencyBreak, type GrowthPeriod, type NoGrowth } from './growth-trend'
 
 const signed = (value: number) => `${value > 0 ? '+' : ''}${formatFraction(value)}`
 const yy = (year: number) => `'${String(year).slice(-2)}`
@@ -31,22 +34,6 @@ const REASONS: Record<NoGrowth, string> = {
   transition: 'Short fiscal year',
   'after-transition': 'Year before was short',
   missing: 'Not reported',
-}
-
-type Box = { x0: number; x1: number; y0: number; y1: number }
-const hits = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1
-/** Does the polyline through these points cross the box? (sampled along each segment) */
-function crosses(points: Array<{ x: number; y: number }>, b: Box) {
-  for (let i = 1; i < points.length; i += 1) {
-    const p = points[i - 1]
-    const q = points[i]
-    for (let t = 0; t <= 1; t += 0.1) {
-      const x = p.x + (q.x - p.x) * t
-      const y = p.y + (q.y - p.y) * t
-      if (x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1) return true
-    }
-  }
-  return false
 }
 
 function periodName(p: GrowthPeriod, quarters: boolean) {
@@ -70,11 +57,11 @@ function runs(rows: GrowthPeriod[], pick: (r: GrowthPeriod) => number | null) {
   return out
 }
 
-function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, latestKey, clip, scale }: {
+export type GrowthLook = 'line' | 'split'
+
+function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, latestKey, clip, look }: {
   rows: GrowthPeriod[]; box: PlotBox; compact: boolean; quarters: boolean; activeKey: string | null
-  setActive: (key: string | null) => void; breaks: CurrencyBreak[]; latestKey: string; clip: number | null
-  /** CSS pixels per plot unit, to size the direct labels. */
-  scale: number
+  setActive: (key: string | null) => void; breaks: CurrencyBreak[]; latestKey: string; clip: number | null; look: GrowthLook
 }) {
   const bars = rows.flatMap((r) => (r.growth === null ? [] : [r.growth]))
   const shownBar = (v: number) => (clip === null ? v : Math.max(-clip, Math.min(clip, v)))
@@ -83,7 +70,9 @@ function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, late
   const high = Math.max(0.02, ...all) * 1.06
   const low = Math.min(0, ...all) * 1.06
   const left = 30
-  const top = 30
+  // Round 11: room above the tallest bar for the three-line hover label, so it stays inside
+  // the plot and never covers the legend.
+  const top = compact ? 66 : 46
   const bottom = box.height - 24
   const y = (v: number) => top + ((high - v) / (high - low || 1)) * (bottom - top)
   const slot = (box.width - left - 4) / rows.length
@@ -94,7 +83,7 @@ function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, late
   const step = niceStep(Math.max(high, -low))
   const grid = [1, 2, -1, -2].map((k) => k * step).filter((v) => v < high && v > low)
   const path = (run: Array<{ index: number; value: number }>) => run.map((p, i) => `${i ? 'L' : 'M'}${cx(p.index).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ')
-  const inflationRuns = quarters ? [] : runs(rows, (r) => r.inflation)
+  const inflationRuns = quarters || look === 'split' ? [] : runs(rows, (r) => r.inflation)
   // Axis labels: at most 9 (wide) or 5 (compact), always the last; quarters name each fiscal year's Q1.
   const every = Math.max(1, Math.ceil(rows.length / (compact ? 5 : 9)))
   const axis = (r: GrowthPeriod, i: number) => {
@@ -105,76 +94,8 @@ function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, late
     const i = rows.findIndex((r) => r.key === b.key)
     return i > 0 ? [{ ...b, i }] : []
   })
-  // The direct label: the inflation line named once, in free space next to one of its points,
-  // scanning from the left; never over a bar, a clipped value, a break tag or the line.
-  const barBoxes: Box[] = rows.flatMap((r, i) => {
-    if (r.growth === null) return []
-    const v = shownBar(r.growth)
-    return [{ x0: cx(i) - width / 2 - 2, x1: cx(i) + width / 2 + 2, y0: Math.min(y(0), y(v)) - (clip !== null && Math.abs(r.growth) > clip ? 16 : 2), y1: Math.max(y(0), y(v)) + 2 }]
-  })
-  const breakBoxes: Box[] = shownBreaks.map((b) => ({ x0: left + slot * b.i - 2, x1: left + slot * b.i + (compact ? 70 : 120), y0: 0, y1: top }))
-  const gutterBoxes: Box[] = [0, ...grid].map((g) => ({ x0: 0, x1: left - 2, y0: y(g) - 9 / scale, y1: y(g) + 9 / scale }))
-  const pts = (rs: Array<Array<{ index: number; value: number }>>) => rs.map((run) => run.map((p) => ({ x: cx(p.index), y: y(p.value) })))
-  const inflationPts = pts(inflationRuns)
-  const placed: Array<{ series: 'inflation'; text: string; box: Box }> = []
-  const place = (series: 'inflation', text: string, own: Array<Array<{ x: number; y: number }>>) => {
-    const w = (text.length * 6.2 + 4) / scale
-    const h = 14 / scale
-    const gap = 3 / scale
-    // Above the line first (any point, nearest offset first), then below it.
-    const sides = [-1, 1]
-    for (const side of sides) {
-      for (const d of [gap, gap * 3]) {
-        for (const run of own) {
-          for (const p of run) {
-            const y0 = side < 0 ? p.y - d - h : p.y + d
-            const options: Box[] = [
-              { x0: p.x - w / 2, x1: p.x + w / 2, y0, y1: y0 + h },
-              { x0: p.x + gap, x1: p.x + gap + w, y0, y1: y0 + h },
-              { x0: p.x - gap - w, x1: p.x - gap, y0, y1: y0 + h },
-            ]
-            for (const b of options) {
-              if (b.x0 < 4 || b.x1 > box.width || b.y0 < 2 || b.y1 > bottom) continue
-              if ([...barBoxes, ...breakBoxes, ...gutterBoxes].some((o) => hits(o, b)) || placed.some((o) => hits(o.box, b))) continue
-              if (own.some((line) => crosses(line, b))) continue
-              placed.push({ series, text, box: b })
-              return
-            }
-          }
-        }
-      }
-    }
-  }
-  if (inflationPts.length) place('inflation', 'Inflation', inflationPts)
-  // Round 10: the line now runs over the bars, so on a narrow chart there may be no free spot
-  // beside it. Then the label sits just above the bars it spans, close over the line (within
-  // 36 px), from the right end leftwards.
-  if (inflationPts.length && !placed.length) {
-    const w = ('Inflation'.length * 6.2 + 4) / scale
-    const h = 14 / scale
-    const gap = 3 / scale
-    const all = inflationPts.flat()
-    for (const p of [...all].reverse()) {
-      for (const x0 of [p.x - w / 2, p.x - w + gap, p.x - gap]) {
-        const spanTop = Math.min(p.y, ...barBoxes.filter((o) => o.x0 < x0 + w && x0 < o.x1).map((o) => o.y0))
-        const b = { x0, x1: x0 + w, y0: spanTop - gap - h, y1: spanTop - gap }
-        if (p.y - b.y1 > 36 / scale || b.x0 < 4 || b.x1 > box.width || b.y0 < 2) continue
-        if ([...barBoxes, ...breakBoxes, ...gutterBoxes].some((o) => hits(o, b)) || inflationPts.some((line) => crosses(line, b))) continue
-        placed.push({ series: 'inflation', text: 'Inflation', box: b })
-        break
-      }
-      if (placed.length) break
-    }
-  }
   // Hover/tap: the Revenue chart's label, above the column (its bar and the inflation point).
   const active = activeIndex >= 0 ? rows[activeIndex] : null
-  // The hover label's rough box (it is sized by its text), so the direct label steps aside.
-  const tagBox: Box | null = active ? (() => {
-    const tops = [y(0), ...(active.growth !== null ? [y(shownBar(active.growth))] : []), ...(active.inflation !== null ? [y(active.inflation)] : [])]
-    const w = 210 / scale
-    const x = cx(activeIndex)
-    return { x0: x - w, x1: x + w, y0: Math.min(...tops) - 6 - 56 / scale, y1: Math.min(...tops) - 6 }
-  })() : null
   const tag = active ? (() => {
     const tops = [y(0), ...(active.growth !== null ? [y(shownBar(active.growth))] : []), ...(active.inflation !== null ? [y(active.inflation)] : [])]
     const edge = activeIndex <= 1 ? 'start' : activeIndex >= rows.length - 2 ? 'end' : 'middle'
@@ -187,6 +108,7 @@ function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, late
           {reason ? <em>{reason}</em> : <span className={styles.tagValue} data-negative={(active.growth as number) < 0 ? 'true' : undefined}>{signed(active.growth as number)}</span>}
         </span>
         {active.inflation !== null ? <span className={styles.tagLine} data-series="inflation">{`Inflation ${formatFraction(active.inflation)}`}</span> : null}
+        {realGrowth(active.growth, active.inflation) !== null ? <span className={styles.tagLine} data-series="real">{`After inflation ${signed(realGrowth(active.growth, active.inflation) as number)}`}</span> : null}
       </span>
     )
   })() : null
@@ -204,9 +126,6 @@ function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, late
             ? <ChartLabel key={`c-${r.key}`} box={box} x={cx(i)} y={y(clip) - 6} baseline="end" strong>{signed(r.growth)}</ChartLabel>
             : <ChartLabel key={`c-${r.key}`} box={box} x={cx(i) + width / 2 + 4} y={y(-clip) - 2} anchor="start" baseline="end" strong tone="down">{signed(r.growth)}</ChartLabel>
         ) : null))}
-        {placed.filter((p) => !tagBox || !hits(p.box, tagBox)).map((p) => (
-          <span key={p.series} className={styles.lineName} data-series={p.series} style={labelPosition(box, p.box.x0, p.box.y1, 'start', 'end')}>{p.text}</span>
-        ))}
         {tag}
         {shownBreaks.map((b) => (
           <span key={`br-${b.key}`} className={styles.breakTag} style={labelPosition(box, left + slot * b.i + 3, top - 14, 'start', 'middle')}>{compact ? `${b.to} from ${yy(b.year)}` : `Reports in ${b.to} from ${b.year}`}</span>
@@ -222,10 +141,26 @@ function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, late
         const clipped = clip !== null && Math.abs(r.growth) > clip
         const yTop = Math.min(y(0), y(v))
         const h = Math.max(0.5, Math.abs(y(v) - y(0)))
+        const state = activeIndex < 0 ? undefined : i === activeIndex ? 'lit' : 'dim'
+        const inf = look === 'split' && !quarters ? r.inflation : null
+        // Option B: the part up to inflation is light, the part above it full; below inflation
+        // the bar is all light and a tick marks inflation; a negative bar keeps its red.
+        const split = inf !== null && r.growth > 0 && inf > 0
+        const cut = split ? Math.min(v, inf as number) : 0
         return (
-          <g key={r.key}>
-            <rect className={styles.growthBar} data-negative={r.growth < 0 ? 'true' : undefined} data-latest={r.key === latestKey ? 'true' : undefined} data-state={activeIndex < 0 ? undefined : i === activeIndex ? 'lit' : 'dim'}
-              x={cx(i) - width / 2} y={yTop} width={width} height={h} rx={1.5} />
+          <g key={r.key} data-state={state} className={styles.growthGroup}>
+            {split ? (
+              <>
+                <rect className={styles.growthBar} data-part="below" data-latest={r.key === latestKey ? 'true' : undefined} data-state={state}
+                  x={cx(i) - width / 2} y={y(cut)} width={width} height={Math.max(0.5, y(0) - y(cut))} rx={1.5} />
+                {v > cut ? <rect className={styles.growthBar} data-part="above" data-latest={r.key === latestKey ? 'true' : undefined} data-state={state}
+                  x={cx(i) - width / 2} y={y(v)} width={width} height={Math.max(0.5, y(cut) - y(v))} rx={1.5} /> : null}
+              </>
+            ) : (
+              <rect className={styles.growthBar} data-part={inf !== null && r.growth >= 0 ? 'above' : undefined} data-negative={r.growth < 0 ? 'true' : undefined} data-latest={r.key === latestKey ? 'true' : undefined} data-state={state}
+                x={cx(i) - width / 2} y={yTop} width={width} height={h} rx={1.5} />
+            )}
+            {inf !== null && (r.growth < (inf as number)) ? <line className={styles.inflationTick} x1={cx(i) - width / 2 - 2} x2={cx(i) + width / 2 + 2} y1={y(inf as number)} y2={y(inf as number)} /> : null}
             {clipped ? (() => {
               const yb = r.growth > 0 ? yTop + 9 : yTop + h - 9
               return <path className={styles.clipMark} d={`M${cx(i) - width / 2 - 2},${yb + 2} L${cx(i) + width / 2 + 2},${yb - 3} M${cx(i) - width / 2 - 2},${yb + 6} L${cx(i) + width / 2 + 2},${yb + 1}`} />
@@ -296,10 +231,9 @@ function Strip({ rows, start, end, onMove, wide, quarters }: { rows: GrowthPerio
   )
 }
 
-export function GrowthChart({ rows, breaks, quarters = false }: { rows: GrowthPeriod[]; breaks: CurrencyBreak[]; quarters?: boolean }) {
+export function GrowthChart({ rows, breaks, quarters = false, look = 'line' }: { rows: GrowthPeriod[]; breaks: CurrencyBreak[]; quarters?: boolean; look?: GrowthLook }) {
   const root = useRef<HTMLDivElement>(null)
   const [wide, setWide] = useState(true)
-  const [width, setWidth] = useState(0)
   const [active, setActive] = useState<string | null>(null)
   const span = Math.min(rows.length, quarters ? (wide ? 20 : 8) : (wide ? 18 : 9))
   const [end, setEnd] = useState(rows.length - 1)
@@ -309,7 +243,7 @@ export function GrowthChart({ rows, breaks, quarters = false }: { rows: GrowthPe
   useEffect(() => {
     const node = root.current
     if (!node) return
-    const observer = new ResizeObserver(([entry]) => { setWide(entry.contentRect.width >= 520); setWidth(entry.contentRect.width) })
+    const observer = new ResizeObserver(([entry]) => setWide(entry.contentRect.width >= 520))
     observer.observe(node)
     return () => observer.disconnect()
   }, [])
@@ -318,11 +252,19 @@ export function GrowthChart({ rows, breaks, quarters = false }: { rows: GrowthPe
   const shown = rows.slice(start, shownEnd + 1)
   const clip = clipLimit(shown.flatMap((r) => (r.growth === null ? [] : [r.growth])))
   if (!latest) return null
-  const box: PlotBox = wide ? { width: 600, height: 220 } : { width: 320, height: 220 }
+  const box: PlotBox = wide ? { width: 600, height: 232 } : { width: 320, height: 256 }
   return (
     <div className={styles.growthChart} ref={root} data-growth-chart="" onPointerLeave={(e) => { if (e.pointerType === 'mouse') setActive(null) }}>
+      {/* Names only, under the title; one line at 390 px. Quarters has one series: no legend. */}
+      {!quarters && rows.some((r) => r.inflation !== null) ? (
+        <p className={styles.growthLegend} aria-hidden="true">
+          {look === 'split'
+            ? <><span data-key="below">Inflation</span><span data-key="above">Above inflation</span></>
+            : <><span data-key="bars">Growth</span><span data-key="inflation">Inflation</span></>}
+        </p>
+      ) : null}
       <ChartFrame ariaLabel={`${quarters ? 'Revenue growth on the same quarter a year earlier' : 'Revenue growth on the year before'}, ${periodName(shown[0], quarters)} to ${periodName(shown.at(-1)!, quarters)}${quarters ? '' : ', with inflation'}`} className={styles.frame}>
-        <Plot key={wide ? 'wide' : 'compact'} rows={shown} box={box} compact={!wide} quarters={quarters} activeKey={active} setActive={setActive} breaks={breaks} latestKey={latest.key} clip={clip} scale={width > 0 ? width / box.width : 1} />
+        <Plot key={wide ? 'wide' : 'compact'} rows={shown} box={box} compact={!wide} quarters={quarters} activeKey={active} setActive={setActive} breaks={breaks} latestKey={latest.key} clip={clip} look={look} />
       </ChartFrame>
       {rows.length > span ? <Strip rows={rows} start={start} end={shownEnd} onMove={(v) => setEnd(clamp(v))} wide={wide} quarters={quarters} /> : null}
     </div>

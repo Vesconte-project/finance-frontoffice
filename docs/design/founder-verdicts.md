@@ -499,3 +499,9 @@ The words below reached the builder through the coordinator, translated into Eng
 - **Screen:** round 9, Revenue's Growth block: bars, a 3-year trend line and a dashed inflation line drawn behind the bars, each named by a direct label; values in the hover label.
 - **Gist:** a legend that only names series is allowed; values never sit in a legend or a read-out row, only at the hovered or tapped mark. A line that carries meaning is drawn over the bars, not behind. The trend line goes. With a single extra series, no legend: one direct label names it. This corrects the round-9 rule, which banned names-only legends.
 - **Changed:** round 10 removes the trend line, draws inflation over the bars with a halo, names it with one direct label, and reads the header word from average growth (last 3 years against the 3 before; quarters: last 4 against the 4 before).
+
+**FV-?? · 2026-12-07 · rejected + question · the in-plot "Inflation" label (round 10)**
+- **Words (translated):** "I don't like having the word in the middle of the chart... maybe put a legend." / "Would showing something like a difference between growth and inflation be relevant?"
+- **Screen:** round 10, Revenue's Growth block: growth bars, a dashed inflation line over them, named by the word "Inflation" placed inside the plot.
+- **Gist:** no words inside the plot (beyond clipped values and the currency tag); a names-only legend under the title is the way to name series, even for one extra series (this overrides "no legend just for inflation"). The coordinator answered his question yes: growth after inflation, (1+g)/(1+i)−1, is the meaningful figure.
+- **Changed:** round 11 shows two options: A, the line with a legend and "after inflation" in the header and hover label; B, two-tone bars split at inflation, no line.

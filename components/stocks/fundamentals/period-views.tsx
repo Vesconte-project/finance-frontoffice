@@ -18,8 +18,8 @@ import { DerivedNote, PeriodControl, QuarterSeries, SplitYears, type HatchLook, 
 import { FcfBridge, FcfGrouped, FcfPlain } from './FcfYears'
 import { GrowthBars, GrowthTrend, InflationChart, LensChart, LensControl, PaceChart, type Lens } from './Lenses'
 import { PROTOTYPE_CPI, prototypeInflation } from '@/lib/prototype-cpi'
-import { GrowthChart } from './GrowthChart'
-import { growthWord, type CurrencyBreak, type GrowthPeriod, type NoGrowth } from './growth-trend'
+import { GrowthChart, type GrowthLook } from './GrowthChart'
+import { growthWord, realGrowth, type CurrencyBreak, type GrowthPeriod, type NoGrowth } from './growth-trend'
 import fundamentalsStyles from './Fundamentals.module.css'
 import { GrowthBlock, GrowthCard, GrowthRatesBlock, InflationCard, PaceCard } from './GrowthBlocks'
 import { FcfTotals } from './FcfTotals'
@@ -362,6 +362,8 @@ export function round5Overrides(input: Round5Input): PeriodOverrides {
 /* ------------------------------------------------------------------ rounds 6-7 */
 
 export type Round7Input = Round5Input & {
+  /** Round 11: the Growth block's look in Years (`gb=a` line, `gb=b` two-tone bars). */
+  growthLook?: GrowthLook
   /** Fiscal years shorter than twelve months (`fiscalTransition` flag, proposed), with their length. */
   transitions?: Array<{ year: number; months: number }>
 }
@@ -404,10 +406,11 @@ function quarterPeriods(revenue: QuarterPoint[]) {
   return rows as GrowthPeriod[]
 }
 
-function GrowthBlock7({ rows, breaks, quarters }: { rows: GrowthPeriod[]; breaks: CurrencyBreak[]; quarters: boolean }) {
+function GrowthBlock7({ rows, breaks, quarters, look }: { rows: GrowthPeriod[]; breaks: CurrencyBreak[]; quarters: boolean; look: GrowthLook }) {
   if (rows.length < 2) return null
   const latest = rows.at(-1)!
   const word = growthWord(rows, quarters)
+  const real = quarters ? null : realGrowth(latest.growth, latest.inflation)
   const when = quarters ? `${latest.quarter} FY${latest.year} on a year earlier` : `in fiscal ${latest.year}`
   return (
     <section className={`${fundamentalsStyles.chartPanel} ${styles.block}`} data-block="growth" aria-label="Growth">
@@ -415,10 +418,15 @@ function GrowthBlock7({ rows, breaks, quarters }: { rows: GrowthPeriod[]; breaks
         <h3 className={styles.blockTitle}>Growth</h3>
         <p className={styles.blockFigure}>
           {latest.growth === null ? <strong>–</strong> : <strong className={latest.growth < 0 ? styles.down : undefined}>{`${latest.growth > 0 ? '+' : ''}${formatFraction(latest.growth)}`}</strong>}
-          <span>{when}{word ? <> · <b className={styles.growthWord} data-word={word}>{word}</b></> : null}</span>
+          <span>
+            {when}
+            {/* Round 11: growth after inflation; on a narrow block it lives in the hover label only. */}
+            {real !== null ? <span className={styles.afterInflation}>{` · ${real > 0 ? '+' : ''}${formatFraction(real)} after inflation`}</span> : null}
+            {word ? <> · <b className={styles.growthWord} data-word={word}>{word}</b></> : null}
+          </span>
         </p>
       </div>
-      <GrowthChart rows={rows} breaks={breaks} quarters={quarters} />
+      <GrowthChart rows={rows} breaks={breaks} quarters={quarters} look={look} />
       <span className={styles.protoMark}>{quarters ? 'Prototype: quarterly growth not served yet' : 'Prototype: inflation from a fixture'}</span>
     </section>
   )
@@ -431,7 +439,7 @@ export function round7Overrides(input: Round7Input): PeriodOverrides {
   const years = yearPeriods(input.annual.revenueAll ?? input.annual.revenue, input.annual.revenueGrowth, input.transitions ?? [])
   const quarterRevenue = quarterPoints(input.quarterly.revenue, input.quarterly.revenueGrowth)
   const growth = q
-    ? <GrowthBlock7 key="growth" rows={quarterPeriods(quarterRevenue)} breaks={[]} quarters />
-    : <GrowthBlock7 key="growth" rows={years.rows} breaks={years.breaks} quarters={false} />
+    ? <GrowthBlock7 key="growth" rows={quarterPeriods(quarterRevenue)} breaks={[]} quarters look="line" />
+    : <GrowthBlock7 key="growth" rows={years.rows} breaks={years.breaks} quarters={false} look={input.growthLook ?? 'line'} />
   return { ...base, revenue: base.revenue ? { ...base.revenue, below: growth } : input.annual.revenue.length ? { below: growth } : undefined }
 }
