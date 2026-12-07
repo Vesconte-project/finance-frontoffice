@@ -207,7 +207,7 @@ export default function StockEventsResearch({
           ) : (
             <div className={styles.withoutTimeline}>
               {nextCard}
-              <BeingBuilt size="chart">{isFund ? `${data.ticker}’s dividends are being added.` : `${data.ticker}’s results, dividends and company events are being added.`}</BeingBuilt>
+              <BeingBuilt size="chart">{isFund ? `${data.ticker}’s dividends are being added.` : `${data.ticker}’s results, dividends and splits are being added.`}</BeingBuilt>
             </div>
           )}
         </ResearchChapter>
