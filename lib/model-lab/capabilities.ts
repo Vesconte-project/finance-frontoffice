@@ -2,6 +2,7 @@ import { availability, type Availability } from './availability'
 import { ModelLabError, type Plan } from './contract'
 import { readJob, type Job } from './jobs'
 import { UNIVERSE_KINDS, type UniverseKind } from './read-models'
+import { readDatasetStamp, type DatasetStamp } from './dataset'
 
 /*
  * The Model Lab capabilities payload, version 1 (finance-backend
@@ -184,6 +185,13 @@ export type Capabilities = Readonly<{
   resultBlocks: readonly CapabilityBlock[]
   limits: CapabilityLimits
   settingsCatalogue: Readonly<{ version: number; sha256: string; enabled: boolean; route: string }>
+  /**
+   * The research dataset a new run would use, with the day its prices end: the same shape as a
+   * resolution's `resolved.dataset` (`dataset.ts`), or why it is null (top-level
+   * `unavailable.dataset`). Additive and optional: neither key sent is `not-served` (an older
+   * platform), never a failed read.
+   */
+  dataset: DatasetStamp
 }>
 
 type Json = Record<string, unknown>
@@ -450,6 +458,7 @@ export function parseCapabilities(body: unknown): Capabilities {
     resultBlocks,
     limits: readLimits(body.limits),
     settingsCatalogue: { version: count(catalogue.version), sha256: text(catalogue.sha256), enabled: bool(catalogue.enabled), route: text(catalogue.route) },
+    dataset: readDatasetStamp(body.dataset, body.unavailable),
   }
 }
 

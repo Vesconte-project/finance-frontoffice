@@ -1,6 +1,7 @@
 import { CAPABILITY_STATES, UNKNOWN_STATE_REASON, type CapabilityAvailability, type CapabilityState } from './capabilities'
 import { ModelLabError } from './contract'
 import type { UniverseRule } from './read-models'
+import { dayOrNull, readResolvedDataset, reasons, type ResolvedDataset } from './dataset'
 
 /*
  * A universe rule resolved to today's tickers (finance-backend `POST /v1/model-lab/universes/resolve`,
@@ -24,13 +25,8 @@ export const DROPPED_REASON: Readonly<Record<string, string>> = {
   thin_history: 'Too little price history',
 }
 
-/** The research dataset the tickers were checked against, with the day its prices end (finance-backend #207, REQ-043). */
-export type ResolvedDataset = Readonly<{
-  sha256: string
-  /** The last day of prices a new run would use; null only with `unavailable.cutoff`. */
-  cutoff: string | null
-  unavailable: Readonly<Record<string, string>>
-}>
+/** The research dataset the tickers were checked against (`dataset.ts`; the capabilities serve the same shape). */
+export { readResolvedDataset, type ResolvedDataset }
 
 /** One resolved ticker's prices inside that dataset (REQ-043), from its manifest alone; a null day has its reason. */
 export type PriceSpan = Readonly<{
@@ -85,29 +81,6 @@ function availabilityOf(value: unknown): CapabilityAvailability {
   if (!(CAPABILITY_STATES as readonly string[]).includes(state)) return { state: 'not_yet', reason: reason ?? UNKNOWN_STATE_REASON, served: state }
   if (state !== 'available' && reason === null) fail()
   return { state: state as CapabilityState, reason: state === 'available' ? null : reason, served: state }
-}
-
-const DAY = /^\d{4}-\d{2}-\d{2}$/
-const dayOrNull = (value: unknown): string | null | undefined => (value === null ? null : typeof value === 'string' && DAY.test(value) ? value : undefined)
-/** `unavailable`: the backend serves `{}` when nothing is missing; null reads the same. Undefined: unreadable. */
-function reasons(value: unknown): Readonly<Record<string, string>> | undefined {
-  if (value === null || value === undefined) return {}
-  if (!isRecord(value) || !Object.values(value).every(isText)) return undefined
-  return value as Record<string, string>
-}
-
-/**
- * `resolved.dataset` (finance-backend #207, `platform_datasets.dataset_facts`), read optionally:
- * absent (an older platform) or unreadable is null, and the page keeps what it drew before; a
- * null cutoff stands only with its reason.
- */
-export function readResolvedDataset(value: unknown): ResolvedDataset | null {
-  if (!isRecord(value) || !isText(value.sha256)) return null
-  const cutoff = dayOrNull(value.cutoff)
-  const unavailable = reasons(value.unavailable)
-  if (cutoff === undefined || unavailable === undefined) return null
-  if (cutoff === null && !unavailable.cutoff) return null
-  return { sha256: value.sha256, cutoff, unavailable }
 }
 
 /**

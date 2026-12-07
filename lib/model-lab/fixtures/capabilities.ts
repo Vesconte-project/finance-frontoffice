@@ -32,8 +32,10 @@ export type CapabilitiesFixture = 'v1' | 'rich' | 'absent' | 'fail'
  * With finance-backend #207 a resolution also serves the research dataset and each stock's price
  * span: `dataset-gaps` resolves as served, but with no cutoff recorded and some days null (each with
  * its reason); `pre-dataset` resolves without the #207 members, as an older platform would.
+ * `dataset-not-published` and `dataset-unreadable`: the capabilities serve `dataset: null` with
+ * that top-level `unavailable.dataset` reason, and a resolution carries no dataset members.
  */
-export type UniversesFixture = 'served' | 'dataset-gaps' | 'pre-dataset' | 'needs-data' | 'not-open'
+export type UniversesFixture = 'served' | 'dataset-gaps' | 'pre-dataset' | 'dataset-not-published' | 'dataset-unreadable' | 'needs-data' | 'not-open'
 
 /** finance-backend `SOURCE_REASONS` (read, but nothing recorded for the research data), per rule kind. */
 export const NEEDS_DATA_REASON: Readonly<Record<string, string>> = {

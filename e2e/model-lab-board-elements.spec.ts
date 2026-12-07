@@ -74,15 +74,35 @@ for (const viewport of Object.keys(BOARD_VIEWPORTS) as BoardViewport[]) {
     // The strips draw the served points (BE-38); a thesis with no recorded job says why in its place.
     expect(audit.states['home.run-strip']).toBe('content')
     await expect(page.locator('[data-board-element="home.run-strip"][data-strip-marks]:visible').first()).toBeVisible()
-    // What production cannot serve yet stays in place as Being built.
-    expect(audit.states['home.price-stamp']).toBe('being-built')
-    // The key needs no data: real words and marks, as on the board; the range it keys is Being built.
+    // The capabilities serve the research data's last day: the stamp reads it (Being built without it, below).
+    expect(audit.states['home.price-stamp']).toBe('content')
+    await expect(page.locator('[data-board-element="home.price-stamp"]:visible')).toHaveText(/^Prices to\s*[A-Z][a-z]{2} \d{1,2}, \d{4}$/, { useInnerText: true })
+    // The key needs no data: real words and marks, as on the board. The default account's beat thesis
+    // ends on a set, so no strip draws a range and there is no "Chance range" item to key.
     expect(audit.states['home.legend']).toBe('content')
-    await expect(page.locator('[data-board-element="home.legend"]')).toHaveText(viewport === 'phone' ? /^Latest\s*Earlier\s*Kept$/ : /^Latest run\s*Earlier\s*Kept\s*Chance range\s*Being built$/, { useInnerText: true })
+    await expect(page.locator('[data-board-element="home.legend"]:visible')).toHaveText(viewport === 'phone' ? /^Latest\s*Earlier\s*Kept$/ : /^Latest run\s*Earlier\s*Kept$/, { useInnerText: true })
     if (viewport !== 'phone') {
       expect(audit.states['home.worth-comparing']).toBe('content')
       expect(audit.states['home.start-by-job']).toBe('content')
     }
+  })
+
+  test(`Lab home at ${BOARD_VIEWPORTS[viewport]} px keeps the price stamp in place as Being built when no research data is served`, async ({ page }) => {
+    await preview(page, 'universes=pre-dataset')
+    await page.setViewportSize({ width: BOARD_VIEWPORTS[viewport], height: 900 })
+    await page.goto('/lab')
+    await expect(page.locator('[data-thesis-row]').first()).toBeVisible()
+    const audit = await expectBoard(page, 'home', viewport)
+    expect(audit.states['home.price-stamp']).toBe('being-built')
+  })
+
+  test(`Lab home at ${BOARD_VIEWPORTS[viewport]} px draws the price stamp with its reason when the research data is not published`, async ({ page }) => {
+    await preview(page, 'universes=dataset-not-published')
+    await page.setViewportSize({ width: BOARD_VIEWPORTS[viewport], height: 900 })
+    await page.goto('/lab')
+    await expect(page.locator('[data-thesis-row]').first()).toBeVisible()
+    const audit = await expectBoard(page, 'home', viewport)
+    expect(audit.states['home.price-stamp']).toBe('content')
   })
 
   test(`Runs at ${BOARD_VIEWPORTS[viewport]} px draws its board's elements, each at its board size`, async ({ page }) => {
@@ -100,7 +120,7 @@ for (const viewport of Object.keys(BOARD_VIEWPORTS) as BoardViewport[]) {
     await boxes.nth(1).check()
     await expect(page.locator('[data-compare-link]')).toBeVisible()
     const audit = await expectBoard(page, 'runs', viewport)
-    expect(audit.states['runs.price-stamp']).toBe('being-built')
+    expect(audit.states['runs.price-stamp']).toBe('content')
     if (viewport !== 'phone') {
       expect(audit.states['runs.strip']).toBe('content')
       expect(audit.states['runs.model']).toBe('content')

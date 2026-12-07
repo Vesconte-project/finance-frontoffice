@@ -5,10 +5,11 @@ import AvailTag from '@/components/model-lab/frame/AvailTag'
 import FamilyMark from '@/components/model-lab/frame/FamilyMark'
 import BeingBuilt, { BeingBuiltBadge, BeingBuiltCell } from '@/components/ui/BeingBuilt'
 import MissingValue from '@/components/ui/MissingValue'
+import PricesStamp from '@/components/model-lab/frame/PricesStamp'
 import PromptPanel from '@/components/ui/PromptPanel'
 import { buttonClass } from '@/components/ui/Button'
 import JobFold, { GroupRows } from '@/components/model-lab/home/JobFold'
-import { MeasureValue, RunStrip, StripAxis } from '@/components/model-lab/home/RunStrip'
+import { MeasureValue, RANGE_HATCH, RunStrip, StripAxis } from '@/components/model-lab/home/RunStrip'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { formatDay } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
@@ -19,7 +20,9 @@ import { familyColor, heldHue, type FamilyHue } from '@/lib/model-lab/frame'
 import { labHref } from '@/lib/model-lab/ia'
 import { MODELS_SHOWN, THESES_SHOWN, jobInfo, stocksLabel, thesisFamily, type JobGroup, type JobInfo, type ModelGroup, type ThesisLine } from '@/lib/model-lab/lab-home'
 import { NOT_SERVED, type RunIndexItem, type RunIndexPage } from '@/lib/model-lab/run-index'
-import { benchmarkSymbol, formatMeasure, modelShort, lineValue, measureFor, position, runValue, thesisRuns, tickLabel, type Measure } from '@/lib/model-lab/run-strip'
+import type { DatasetStamp } from '@/lib/model-lab/dataset'
+import { reasonText, reasonWord } from '@/lib/model-lab/results'
+import { benchmarkSymbol, formatMeasure, groupMeasure as measureOfGroup, lineBand, modelShort, lineValue, measureFor, position, runValue, thesisRuns, tickLabel, type Measure, type RangeKey } from '@/lib/model-lab/run-strip'
 import { missingReason, runsHref } from '@/lib/model-lab/runs-view'
 import { stateCopy } from '@/lib/state-copy'
 import { cn } from '@/lib/utils'
@@ -36,15 +39,9 @@ export type JobRunsRead = Readonly<{ ok: true; data: RunIndexPage } | { ok: fals
 /** The colour of a thesis's marks: its family's hue when the screen holds it, quiet ink otherwise. */
 const markColor = (family: string, held: ReadonlySet<FamilyHue>) => (heldHue(family, held) ? familyColor(family) : 'var(--text-small)')
 
-/** The measure a job group's strip, latest value and kept models read, scaled to every value the group shows. */
+/** The measure a job group's strips read, from its job's read of the run index (`groupMeasure` in run-strip). */
 export function groupMeasure(group: JobGroup, read: JobRunsRead): Measure {
-  const symbols = group.theses.map((l) => benchmarkSymbol(l.thesis.sentence))
-  const kind = measureFor(group.job, symbols, []).kind
-  const values = [
-    ...(read?.ok ? read.data.items.map((i) => runValue(i, { kind }).value) : []),
-    ...group.theses.map((l) => lineValue(l.thesis, { kind }).value),
-  ].filter((v): v is number => v !== null)
-  return measureFor(group.job, symbols, values)
+  return measureOfGroup(group, read?.ok ? read.data : null)
 }
 
 /*
@@ -97,7 +94,7 @@ function StripCell({ thesis, read, measure, color }: { thesis: ThesisSummary; re
   if (unserved) return <BeingBuiltCell subject="Runs" className="h-6 w-full sm:h-7" element="home.run-strip" />
   return (
     <span className="relative block w-full min-w-0">
-      <RunStrip marks={runs.marks} measure={measure} color={color} name={thesis.statement} className="h-6 sm:h-7" />
+      <RunStrip marks={runs.marks} measure={measure} color={color} name={thesis.statement} band={lineBand(thesis, runs.marks, measure)} className="h-6 sm:h-7" />
       {runs.marks.length === 0 && runs.runs.length > 0 ? (
         <span className="absolute inset-y-0 left-0 flex items-center bg-[var(--bg)] pr-1">
           <MissingValue variant="label" reason={missingReason(runValue(runs.runs[0], measure).reason).word} subject="Runs" />
@@ -417,13 +414,15 @@ export function StartByJob({ jobs, viewer, notOnPhone = false }: { jobs: readonl
 
 /**
  * The key to the run marks (round-3 Home: "● Latest run ○ Earlier ✓ Kept ▨ Chance range";
- * HomePhone: "● Latest ○ Earlier ✓ Kept"). Fixed labels, drawn as content. The chance range is a
- * run's 90% range, which the run index does not hold yet: its key carries the "Being built" badge.
+ * HomePhone: "● Latest ○ Earlier ✓ Kept"). Fixed labels, drawn as content. The "Chance range"
+ * item keys the hatched band a strip draws (`rangeKey`): drawn only when a band is, when the plan
+ * withholds it ("Locked · plan"), or as "Being built" when nothing serves it; otherwise there is
+ * no band to key and no item. On a phone the item wraps to a second line rather than leave.
  */
-export function HomeLegend() {
+export function HomeLegend({ range }: { range: RangeKey }) {
   const item = 'inline-flex items-center gap-1.5 whitespace-nowrap'
   return (
-    <p className="inline-flex h-6 w-fit items-center gap-x-4 text-caption text-content-secondary" aria-label="Key to the run marks" {...boardElement('home.legend')}>
+    <p className="flex min-h-6 w-fit flex-wrap items-center gap-x-4 gap-y-1 text-caption text-content-secondary" aria-label="Key to the run marks" {...boardElement('home.legend')}>
       <span className={item}>
         <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-content-secondary" />
         <span>Latest<span className="hidden sm:inline"> run</span></span>
@@ -436,11 +435,21 @@ export function HomeLegend() {
         <Check aria-hidden="true" className="h-3 w-3" strokeWidth={2} />
         Kept
       </span>
-      <span className={cn(item, 'hidden sm:inline-flex')} data-legend-range="">
-        <span aria-hidden="true" className="h-3 w-[18px] bg-[repeating-linear-gradient(135deg,var(--line-strong)_0_1px,transparent_1px_4px)]" />
-        Chance range
-        <BeingBuiltBadge className="ml-0.5" />
-      </span>
+      {range.state === 'none' ? null : (
+        <span className={item} data-legend-range={range.state}>
+          <span aria-hidden="true" className={cn(RANGE_HATCH, 'relative')}>
+            <span className="absolute inset-y-0 left-0 w-px bg-[var(--line-strong)]" />
+            <span className="absolute inset-y-0 right-0 w-px bg-[var(--line-strong)]" />
+          </span>
+          Chance range
+          {range.state === 'locked' ? (
+            // The plan withholds the range: its reason in the result pages' words ("Locked · plan").
+            <MissingValue variant="label" reason={reasonWord(range.reason)} detail={reasonText(range.reason)} subject="Chance range" className="ml-0.5" />
+          ) : range.state === 'not-served' ? (
+            <BeingBuiltBadge className="ml-0.5" />
+          ) : null}
+        </span>
+      )}
     </p>
   )
 }
@@ -599,7 +608,7 @@ export function WorthComparing({ read, families, held, unread }: { read: WorthCo
   )
 }
 
-/** The date the prices end, at the end of the counts line (round-3 Home; HomePhone: its own line), at its final size until it is served. */
-export function PriceStamp({ className }: { className?: string }) {
-  return <BeingBuiltCell subject="Prices to" width={176} height={24} element="home.price-stamp" className={className} />
+/** The date the prices end, at the end of the counts line (round-3 Home; HomePhone: its own line); Being built at its final size until it is served. */
+export function PriceStamp({ stamp, className }: { stamp: DatasetStamp; className?: string }) {
+  return <PricesStamp stamp={stamp} element="home.price-stamp" width={176} height={24} className={className} />
 }

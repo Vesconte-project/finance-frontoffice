@@ -45,12 +45,29 @@ test.beforeEach(async ({ page }) => {
 })
 
 test.describe('the Lab frame', () => {
-  test('no Lab bar and no row of places: the eyebrow and the title, then the coins and New thesis atop the rail', async ({ page }) => {
+  test('no Lab bar, no row of places and no title announcing the page: the counts and the coins open it', async ({ page }) => {
     await page.goto('/lab')
-    // Round-3 HomeMap "1.3" (FV-32): no Lab-wide tab row; "Model Lab" is the eyebrow above the title (FV-29: no bar).
+    await settled(page)
+    // Round-3 HomeMap "1.3" (FV-32): no Lab-wide tab row (FV-29: no bar).
     await expect(page.getByRole('navigation', { name: 'Model Lab' })).toHaveCount(0)
     await expect(page.locator('main nav').filter({ hasText: 'Lab home' })).toHaveCount(0)
-    await expect(page.locator('[data-lab-eyebrow]')).toHaveText('Model Lab')
+    // FV-44: no eyebrow and no display title; the h1 is for screen readers and the compact header only.
+    await expect(page.locator('main [data-lab-eyebrow]')).toHaveCount(0)
+    const h1 = page.getByRole('heading', { name: 'Your theses', level: 1 })
+    await expect(h1).toHaveCount(1)
+    await expect(h1).toHaveClass(/\bsr-only\b/)
+    const h1Box = (await h1.boundingBox())!
+    expect(h1Box.width * h1Box.height).toBeLessThanOrEqual(1)
+    // The counts line and the coins are the first things drawn under the site header.
+    const header = (await page.getByRole('banner').first().boundingBox())!
+    const stats = (await page.locator('[data-home-stats]').boundingBox())!
+    const coinsBox = (await page.locator('[data-home-coins]').boundingBox())!
+    const firstDrawn = await page.locator('main').evaluate((main) => {
+      const top = [...main.querySelectorAll('*')].filter((n) => n.checkVisibility() && !n.closest('.sr-only') && n.getBoundingClientRect().height > 1 && n.children.length === 0 && (n.textContent ?? '').trim()).map((n) => n.getBoundingClientRect().top)
+      return Math.min(...top)
+    })
+    expect(Math.min(stats.y, coinsBox.y)).toBeLessThanOrEqual(firstDrawn + 1)
+    expect(stats.y).toBeGreaterThan(header.y + header.height)
     // Every Lab place is reached from where the boards link it: the home links to Runs, New thesis, the Feature Lab (HomeMap) and Models.
     for (const href of ['/lab/runs', '/lab/new', '/lab/features', '/lab/models']) await expect(page.locator(`main a[href^="${href}"]`).first()).toBeVisible()
     await page.locator('[data-feature-lab-link]').click()
@@ -62,7 +79,6 @@ test.describe('the Lab frame', () => {
     await expect(page).toHaveURL(/\/lab$/)
     await expect(page.locator('[data-review-link]')).toHaveCount(0)
     await expect(page.locator('[data-lab-home-title]')).toHaveText('Your theses')
-    await expect(page.getByRole('heading', { name: 'Your theses', level: 1 })).toBeVisible()
     // Round-3 Home: the coins block ("Coins", "Renews …", "N of M left") and New thesis head the rail.
     const coins = page.locator('[data-home-coins]')
     await expect(coins.locator('[data-allowance="meter"]').getByRole('img', { name: /^Coins: [\d.]+ of 100 coins left, renews [A-Z][a-z]{2} \d{1,2}/ })).toBeVisible()
@@ -75,7 +91,7 @@ test.describe('the Lab frame', () => {
   })
 
   for (const width of [390, 320]) {
-    test(`at ${width} px the coins and New thesis stay inside the screen, under the title`, async ({ page }) => {
+    test(`at ${width} px the coins and New thesis stay inside the screen, under the counts`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 })
       await page.goto('/lab')
       const coins = page.locator('[data-home-coins]')
@@ -88,11 +104,11 @@ test.describe('the Lab frame', () => {
         expect(box!.x).toBeGreaterThanOrEqual(0)
         expect(box!.x + box!.width).toBeLessThanOrEqual(width)
       }
-      // HomePhone: the title, then the coins, then New thesis across the screen.
-      const h1 = await page.getByRole('heading', { level: 1 }).boundingBox()
+      // HomePhone without its title (FV-44): the counts, then the coins, then New thesis across the screen.
+      const stats = (await page.locator('[data-home-stats]').boundingBox())!
       const m = (await meter.boundingBox())!
       const b = (await button.boundingBox())!
-      expect(m.y).toBeGreaterThan(h1!.y + h1!.height - 1)
+      expect(m.y).toBeGreaterThan(stats.y + stats.height - 1)
       expect(b.y).toBeGreaterThanOrEqual(m.y + m.height - 1)
       expect(b.width).toBeGreaterThan(width - 2 * 24 - 1)
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
@@ -159,8 +175,11 @@ test.describe('the home', () => {
     await expect(winners.locator('[data-thesis-benchmark]')).toHaveText('vs SPY')
     await expect(winners.locator('[data-thesis-runs]')).toHaveText(/^\d+ runs?$/)
     await expect(winners.locator('[data-board-element="home.run-strip"]')).toHaveAttribute('data-strip-marks', /^[1-9]\d*$/)
-    // The 90% range is not in the run index (`not_in_durable_record`): the key says Being built, the strip draws none.
-    await expect(page.locator('[data-legend-range]')).toContainText('Being built')
+    // The beat thesis's latest run is a set: its line serves no 90% range (`test_is_a_set`), so no strip
+    // draws one, and a legend keys marks, not a run's state: no "Chance range" item (the row says "Per variant").
+    await expect(page.locator('[data-board-element="home.legend"]:visible')).toHaveText(/^Latest run\s*Earlier\s*Kept$/, { useInnerText: true })
+    await expect(page.locator('[data-legend-range]')).toHaveCount(0)
+    await expect(page.locator('[data-band]')).toHaveCount(0)
     const row = list.locator('a[href^="/lab/theses/"]').filter({ hasText: 'Cheap, profitable' }).first()
     await expect(row.locator('[data-family]')).toHaveAttribute('data-family', 'value')
     await expect(row.locator('[data-latest-run] time')).toHaveText(/^[A-Z][a-z]{2} \d{1,2}$/)
@@ -354,6 +373,92 @@ test.describe('the home', () => {
 })
 
 test.describe('the run strips and their axis', () => {
+  test('the latest run of a beat thesis draws the 90% range its thesis line serves, capped, inside the scale, and the key names it', async ({ page }) => {
+    await preview(page, 'account=board')
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/lab')
+    await settled(page)
+    const key = page.locator('[data-legend-range]:visible')
+    await expect(key).toHaveAttribute('data-legend-range', 'drawn')
+    await expect(key).toHaveText('Chance range', { useInnerText: true })
+    const band = page.locator('[data-job-group="beat"] [data-band]')
+    await expect(band).toHaveCount(1)
+    // A cap at each end, so it reads as an interval around the latest dot.
+    await expect(band.locator('[data-band-cap]')).toHaveCount(2)
+    const strip = page.locator('[data-job-group="beat"] [data-strip-marks]').filter({ has: page.locator('[data-band]') })
+    // Named with the range, in the measure's words.
+    await expect(strip).toHaveAttribute('aria-label', /with 90% range [+−]\d+\.\d to [+−]\d+\.\d/)
+    // Inside the scale: the served ends lie within the axis's end ticks (the group shares one scale, never clipped).
+    const [low, high] = ((await band.getAttribute('data-band')) ?? '').split(':').map(Number)
+    const scale = (await page.locator('[data-job-group="beat"] [data-board-element="home.strip-axis"] [role="img"]').getAttribute('aria-label')) ?? ''
+    const [, min, max] = scale.replace(/−/g, '-').match(/scale ([+-]?\d+) to ([+-]?\d+)$/) ?? []
+    expect(Number(min)).toBeLessThanOrEqual(low)
+    expect(Number(max)).toBeGreaterThanOrEqual(high)
+    // Other jobs' measures have no such range.
+    await expect(page.locator('[data-job-group]:not([data-job-group="beat"]) [data-band]')).toHaveCount(0)
+  })
+
+  test('at 1440 px the key sits under the counts, level with the foot of the coins; at 820 px it heads the theses', async ({ page }) => {
+    await preview(page, 'account=board')
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/lab')
+    await settled(page)
+    const legend = page.locator('[data-board-element="home.legend"]:visible')
+    await expect(legend).toHaveCount(1)
+    const [stats, key, coins, theses] = await Promise.all([page.locator('[data-home-stats]').boundingBox(), legend.boundingBox(), page.locator('[data-home-coins]').boundingBox(), page.locator('[data-home-theses]').boundingBox()])
+    expect(key!.y).toBeGreaterThanOrEqual(stats!.y + stats!.height - 1)
+    expect(Math.abs(key!.y + key!.height - (coins!.y + coins!.height))).toBeLessThanOrEqual(2)
+    expect(key!.y + key!.height).toBeLessThanOrEqual(theses!.y)
+    await page.setViewportSize({ width: 820, height: 900 })
+    await expect(page.locator('[data-home-theses] [data-board-element="home.legend"]:visible')).toHaveCount(1)
+    await expect(legend).toHaveCount(1)
+  })
+
+  for (const width of [320, 360, 375, 390]) {
+    test(`at ${width} px the key keeps its "Chance range" item, wrapping to a second line, with no overflow`, async ({ page }) => {
+      await preview(page, 'account=board')
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/lab')
+      await settled(page)
+      await expect(page.locator('[data-band]:visible').first()).toBeVisible()
+      await expect(page.locator('[data-legend-range]:visible')).toHaveText('Chance range', { useInnerText: true })
+      const legend = (await page.locator('[data-board-element="home.legend"]:visible').boundingBox())!
+      expect(legend.x + legend.width).toBeLessThanOrEqual(width)
+      expect(await overflow(page)).toBeLessThanOrEqual(0)
+    })
+  }
+
+  test('a free account draws no range; the key says the plan withholds it', async ({ page }) => {
+    await preview(page, 'account=board;plan=free')
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/lab')
+    await settled(page)
+    await expect(page.locator('[data-band]')).toHaveCount(0)
+    await expect(page.locator('[data-legend-range]:visible')).toHaveAttribute('data-legend-range', 'locked')
+    await expect(page.locator('[data-legend-range]:visible')).toContainText('Locked · plan')
+  })
+
+  test('the price stamp reads the research data’s last day, the served reason when there is none, and Being built only on an older platform', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/lab')
+    await settled(page)
+    const stamp = page.locator('[data-board-element="home.price-stamp"]:visible')
+    await expect(stamp).toHaveAttribute('data-prices-to', /^\d{4}-\d{2}-\d{2}$/)
+    await expect(stamp).toHaveText(/^Prices to\s*[A-Z][a-z]{2} \d{1,2}, \d{4}$/, { useInnerText: true })
+    // Plain caption text, not a pill: no border.
+    expect(await stamp.evaluate((n) => getComputedStyle(n).borderTopWidth)).toBe('0px')
+    // `dataset: null` with its top-level reason: "Prices to" and the dashed mark with that reason.
+    await preview(page, 'universes=dataset-not-published')
+    await page.goto('/lab')
+    await settled(page)
+    await expect(stamp).toHaveAttribute('data-prices-to', 'missing')
+    await expect(stamp.getByRole('button', { name: /^Prices to: Not reported/ })).toBeVisible()
+    await preview(page, 'universes=pre-dataset')
+    await page.goto('/lab')
+    await settled(page)
+    await expect(page.locator('[data-being-built="home.price-stamp"]:visible')).toBeVisible()
+  })
+
   // Review B1 (wave 1): on a phone the axis and every strip of a group share one column track, so a
   // dot sits under its tick. Measured on the real boxes: the strip's 0 under the axis's 0, both ends level.
   for (const width of [390, 320]) {
@@ -450,10 +555,12 @@ test('every Lab page opens 16–56 px below the site header, at 1440 and 390 px 
     await page.setViewportSize({ width, height: 900 })
     for (const path of pages) {
       await page.goto(path)
-      const first = page.locator('main').locator('[data-lab-eyebrow], nav[aria-label="Path"]').first()
+      // The home has no eyebrow or title (FV-44): its counts line and the coins open it, whichever is higher
+      // (from 1280 px the counts sit level with the foot of the coins block, which starts the page).
+      const first = page.locator('main').locator(path === '/lab' ? '[data-home-stats]' : '[data-lab-eyebrow], nav[aria-label="Path"]').first()
       await expect(first).toBeVisible()
       const header = await page.getByRole('banner').first().boundingBox()
-      const top = (await first.boundingBox())!.y
+      const top = path === '/lab' ? Math.min((await first.boundingBox())!.y, (await page.locator('[data-home-coins]').boundingBox())!.y) : (await first.boundingBox())!.y
       const gap = top - (header!.y + header!.height)
       expect(gap, `${path} at ${width}`).toBeGreaterThanOrEqual(16)
       expect(gap, `${path} at ${width}`).toBeLessThanOrEqual(56)
