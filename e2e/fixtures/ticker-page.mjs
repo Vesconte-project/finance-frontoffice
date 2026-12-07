@@ -640,21 +640,39 @@ export function cutStatementWindow(payload, years, today = new Date().toISOStrin
 }
 
 /**
- * QAQ: FY2011-FY2025 (years end Sep 30) and FY2026 Q1-Q3, every statement in both
- * periods. Annual flows are the sum of their quarters; Q4 is worked out from the
+ * QAQ's latest full fiscal year, moving with the clock so the plan-window cut (taken from
+ * today's date) always leaves its recent quarters: the next year's Q3 (ending Jun 30) is the
+ * latest quarter that has ended. FY2025 until Jun 30, 2027.
+ */
+export function qaqLastYear(today = new Date().toISOString().slice(0, 10)) {
+  const year = Number(today.slice(0, 4))
+  return today.slice(5) >= '06-30' ? year - 1 : year - 2
+}
+
+/**
+ * QAQ: fifteen fiscal years (FY2011-FY2025 at qaqLastYear 2025; years end Sep 30) and the next
+ * year's Q1-Q3, every statement in both periods. Values are drawn for the FY2011-FY2026 base
+ * and the years shifted by the clock, so the shape never changes. Annual flows are the sum of their quarters; Q4 is worked out from the
  * annual report, cash-flow Q2/Q3 from year-to-date totals. Free cash flow quarters
  * are irregular, a few below zero; FY2020 is negative. No quarterly growth: the
  * feature-store (`financial_ratios.py`) publishes growth for annual periods only. Invented.
  */
 function qaqRows(statementType, periodType) {
   const rows = []
-  const add = (period, statement, lineItemId, value, extra = {}) => rows.push({
-    symbol: 'QAQ', statementType: statement, lineItemId, displayLabel: LINE_LABELS[lineItemId] ?? lineItemId, value,
-    currency: /share_of_revenue|growth_yoy/.test(lineItemId) ? null : 'USD',
-    periodType: period.quarter ? 'quarterly' : 'annual', fiscalYear: period.year, fiscalQuarter: period.quarter ?? null,
-    periodEnd: period.periodEnd, knownAt: `${period.periodEnd}T00:00:00Z`, source: 'fixture', sourceUpdatedAt: null, ingestedAt: null,
+  const shift = qaqLastYear() - 2025
+  // `period` is in base years; the row carries the shifted fiscal year and period end.
+  const endOf = (base) => (base.quarter ? quarterEnd(base.year + shift, base.quarter) : `${base.year + shift}-09-30`)
+  const add = (base, statement, lineItemId, value, extra = {}) => {
+    const year = base.year + shift
+    const periodEnd = endOf(base)
+    rows.push({
+      symbol: 'QAQ', statementType: statement, lineItemId, displayLabel: LINE_LABELS[lineItemId] ?? lineItemId, value,
+      currency: /share_of_revenue|growth_yoy/.test(lineItemId) ? null : 'USD',
+      periodType: base.quarter ? 'quarterly' : 'annual', fiscalYear: year, fiscalQuarter: base.quarter ?? null,
+      periodEnd, knownAt: `${periodEnd}T00:00:00Z`, source: 'fixture', sourceUpdatedAt: null, ingestedAt: null,
     methodologyVersion: 'fixture', dataQualityFlags: { periodCalendar: 'fiscal', ...(extra.flags ?? {}) }, ...(extra.row ?? {}),
-  })
+    })
+  }
   const season = { Q1: 0.23, Q2: 0.24, Q3: 0.25, Q4: 0.28 }
   // Growth in phases (fast, slow, a fall, a rebound, steady) so a steady-rate view has something to show.
   const yearGrowth = { 2012: 0.16, 2013: 0.15, 2014: 0.13, 2015: 0.12, 2016: 0.05, 2017: 0.04, 2018: 0.03, 2019: 0.04, 2020: -0.06, 2021: 0.14, 2022: 0.12, 2023: 0.05, 2024: 0.06, 2025: 0.05, 2026: 0.04 }
@@ -692,7 +710,7 @@ function qaqRows(statementType, periodType) {
         const i = (period.year - 2011) * 4 + Number(period.quarter[1])
         const cash = 20e9 + i * 0.5e9 + (period.quarter === 'Q1' ? -3e9 : 0)
         const debt = 30e9 + i * 0.2e9
-        const known = period.periodEnd
+        const known = endOf(period)
         add(period, statement, 'cash_and_equivalents', cash, { row: { knownAt: known } })
         add(period, statement, 'total_debt', debt, { row: { knownAt: known } })
         add(period, statement, 'net_cash', cash - debt, { flags: { inputValues: { cash_and_equivalents: cash, total_debt: debt }, inputKnownAt: { cash_and_equivalents: known, total_debt: known } }, row: { source: 'derived_reported_statements' } })
@@ -716,7 +734,7 @@ function qaqRows(statementType, periodType) {
         const i = (year - 2011) * 4 + 4
         const cash = 20e9 + i * 0.5e9
         const debt = 30e9 + i * 0.2e9
-        const known = period.periodEnd
+        const known = endOf(period)
         add(period, statement, 'cash_and_equivalents', cash, { row: { knownAt: known } })
         add(period, statement, 'total_debt', debt, { row: { knownAt: known } })
         add(period, statement, 'net_cash', cash - debt, { flags: { inputValues: { cash_and_equivalents: cash, total_debt: debt }, inputKnownAt: { cash_and_equivalents: known, total_debt: known } }, row: { source: 'derived_reported_statements' } })

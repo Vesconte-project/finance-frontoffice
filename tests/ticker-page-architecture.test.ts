@@ -331,8 +331,9 @@ test('Fundamentals and Financials follow the accepted ticker Spec (PRD-78, phase
   assert.doesNotMatch(revenue, /'% growth'|SegmentedControl/)
   assert.match(revenue, /below\?: ReactNode/)
   assert.doesNotMatch(revenue, /Math\.pow|\*\* \(1 \//)
-  // Operating margin: the card is "Since {year}" and the net margin is the chapter's footer.
-  assert.match(fundamentals, /`Since \$\{sinceYear\}`/)
+  // Operating margin: no "since <first year>" horizon (founder, 2026-12-07); the net margin is the chapter's footer.
+  assert.match(fundamentals, /<BeingBuilt label="Margin changes">/)
+  assert.doesNotMatch(fundamentals, /Since \$\{|sinceYear|first year shown/)
   assert.match(fundamentals, /data-net-margin/)
   // Headline figures are built: empty means "not available now" with its reason, never Being built.
   assert.match(fundamentals, /<MissingLead label=\{`Operating profit per \$\{perUnit\} of sales`\} subject="Operating margin"/)

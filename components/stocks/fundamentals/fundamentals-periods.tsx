@@ -50,6 +50,11 @@ export type PeriodInput = {
   windows?: { revenue?: HistoryWindow | null; fcf?: HistoryWindow | null; dividendsPaid?: HistoryWindow | null }
   /** The plan cut the annual history: the first year's growth is "not on your plan", not "first on record". */
   historyLimited: boolean
+  /**
+   * Quarterly reads that failed or were unavailable, by statement: a chapter whose own read
+   * failed keeps its Years drawing without "Years only", which would say no quarters exist.
+   */
+  failed?: { cashFlow?: boolean; balance?: boolean }
 }
 
 export type ChapterOverride = { chart?: ReactNode; actions?: ReactNode; note?: string }
@@ -104,7 +109,9 @@ export function periodViews(input: PeriodInput): PeriodViews {
   }
   if (!q) return years
 
-  // A chapter without quarters of its own keeps its Years drawing and says "Years only".
+  // A chapter without quarters of its own keeps its Years drawing and says "Years only";
+  // when its own quarterly read failed, it says nothing (a failed read is not "no quarters").
+  const yearsOnly = (failed?: boolean) => (failed ? undefined : YEARS_ONLY)
   const cashRows = quarters.cashDebt.slice(-8)
   return {
     top,
@@ -112,8 +119,8 @@ export function periodViews(input: PeriodInput): PeriodViews {
     margin: { actions: YEARS_ONLY },
     cash: cashRows.length
       ? { chart: <CashDebtChart points={cashRows} />, note: cashRows.length === 1 ? 'The row is the latest quarter end.' : `Rows are the latest ${cashRows.length} quarter ends.` }
-      : { actions: YEARS_ONLY },
-    fcf: fcfQ.length ? { chart: window(fcfQ, quarters.fcf, 'Free cash flow by fiscal quarter', input.windows?.fcf, true), note: FCF_NOTE } : { ...years.fcf, actions: YEARS_ONLY },
-    dividendsPaid: dividendsQ.length ? { chart: window(dividendsQ, quarters.dividendsPaid, 'Total dividends paid by fiscal quarter', input.windows?.dividendsPaid) } : { ...years.dividendsPaid, actions: YEARS_ONLY },
+      : { actions: yearsOnly(input.failed?.balance) },
+    fcf: fcfQ.length ? { chart: window(fcfQ, quarters.fcf, 'Free cash flow by fiscal quarter', input.windows?.fcf, true), note: FCF_NOTE } : { ...years.fcf, actions: yearsOnly(input.failed?.cashFlow) },
+    dividendsPaid: dividendsQ.length ? { chart: window(dividendsQ, quarters.dividendsPaid, 'Total dividends paid by fiscal quarter', input.windows?.dividendsPaid) } : { ...years.dividendsPaid, actions: yearsOnly(input.failed?.cashFlow) },
   }
 }

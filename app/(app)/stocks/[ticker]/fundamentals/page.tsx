@@ -57,8 +57,9 @@ export default async function FundamentalsPage({ params, searchParams }: { param
   const fund = data.kind === 'fund'
   const statements = (statementType: 'income_statement' | 'balance_sheet' | 'cash_flow', periodType: 'annual' | 'quarterly') =>
     getTickerFinancialStatements(ticker, { statementType, periodType, limit: 500, displayCurrency }).catch(() => null)
-  // Quarterly income and cash flow feed both views (Years splits each year into its quarters);
-  // quarterly balance sheets are read only for the Quarters view.
+  // Quarterly income and cash flow feed both views: Years splits revenue and dividends paid into
+  // their quarters and shows free cash flow's quarters on hover. Quarter-end balance sheets are
+  // drawn only in Quarters, so only Quarters reads them (e2e/fundamentals-periods.spec.ts counts).
   const [balance, cashflow, quarterlyIncome, quarterlyCashflow, quarterlyBalance, tier] = fund
     ? [null, null, null, null, null, 'anonymous' as const]
     : await Promise.all([
@@ -79,7 +80,8 @@ export default async function FundamentalsPage({ params, searchParams }: { param
   // Quarters served, none filed, or not known: a failed or unavailable read is not "no quarters",
   // so the page then shows neither the control nor the "Years only" mark.
   const served = quarterlyRevenue.length > 0 || quarterlyFcf.length > 0 || quarterlyCapital.dividends.length > 0
-  const readFailed = [quarterlyIncome, quarterlyCashflow].some((read: StatementRead) => !read?.available)
+  const failedRead = (read: StatementRead) => !read?.available
+  const readFailed = failedRead(quarterlyIncome) || failedRead(quarterlyCashflow)
   const quarters = served ? 'yes' as const : readFailed ? 'unknown' as const : 'none' as const
   // Where the plan cut each read: served by the backend (`historyWindow`), else the date rule.
   const windows = {
@@ -107,6 +109,7 @@ export default async function FundamentalsPage({ params, searchParams }: { param
     today,
     windows,
     historyLimited,
+    failed: { cashFlow: failedRead(quarterlyCashflow), balance: period === 'quarterly' && failedRead(quarterlyBalance) },
   })
   return (
     <>

@@ -2,7 +2,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { clerk, clerkSetup } from '@clerk/testing/playwright'
 import { createClerkClient } from '@clerk/backend'
 import { randomBytes } from 'node:crypto'
-import { tickerFinancialStatementsFixture } from './fixtures/ticker-page.mjs'
+import { qaqLastYear, tickerFinancialStatementsFixture } from './fixtures/ticker-page.mjs'
 import { windowStart, type HistoryTier } from '../lib/statement-period'
 
 /**
@@ -16,6 +16,8 @@ test.use({ hasTouch: true })
 test.describe.configure({ mode: 'default', timeout: 120_000 })
 
 const stub = `http://127.0.0.1:${process.env.E2E_BACKEND_STUB_PORT || 3101}`
+// QAQ's years move with the clock (fixture), so the plan cut always leaves its recent quarters.
+const LAST = qaqLastYear()
 
 async function statementWindow(ticker: string, years: number, signedInYears = 0, extra = '') {
   const response = await fetch(`${stub}/__qa/statement-window?ticker=${ticker}&years=${years}&signedInYears=${signedInYears}${extra}`, { method: 'POST' })
@@ -69,7 +71,7 @@ test('Years is the default: split-year bars, the Growth block and free cash flow
   const revenue = page.locator('#revenue')
   await expect(revenue.locator('[data-split-years]')).toBeVisible()
   const growth = revenue.locator('[data-block="growth"]')
-  await expect(growth).toContainText('in fiscal 2025')
+  await expect(growth).toContainText(`in fiscal ${LAST}`)
   // No price series is served: no "after inflation", no legend, no tick.
   await expect(growth).not.toContainText('after inflation')
   await expect(growth.locator('[data-key]')).toHaveCount(0)
@@ -79,10 +81,10 @@ test('Years is the default: split-year bars, the Growth block and free cash flow
   await expect(growth.locator('[data-word]')).toHaveCount(0)
   await expect(growth.getByRole('tooltip')).toHaveText('No pace word until inflation data is available.')
   // Hover a worked-out Q4: the same quarter lights in every year; the label names how it was worked out.
-  const q4 = revenue.locator('[data-chart-variant="wide"] [data-split-year="2024"] rect[data-quarter="Q4"]').first()
+  const q4 = revenue.locator(`[data-chart-variant="wide"] [data-split-year="${LAST - 1}"] rect[data-quarter="Q4"]`).first()
   await q4.hover()
   const tag = revenue.locator('[data-chart-variant="wide"] [data-pointer-tag]')
-  await expect(tag).toContainText('Q4 FY2024')
+  await expect(tag).toContainText(`Q4 FY${LAST - 1}`)
   await expect(tag).toContainText('the year less Q1 to Q3')
   await expect(tag).toContainText('on a year earlier')
   await expect(revenue.locator('[data-chart-variant="wide"] rect[data-quarter="Q4"][data-state="lit"]')).toHaveCount(15)
@@ -90,7 +92,7 @@ test('Years is the default: split-year bars, the Growth block and free cash flow
   const fcf = page.locator('[data-fcf-view="totals"]')
   await expect(fcf).toBeVisible()
   await fcf.locator('[data-chart-variant="wide"] rect[class*="pickSlot"]').last().hover()
-  await expect(fcf.locator('[data-chart-variant="wide"] [data-year-tag="2025"]')).toContainText('Q4 worked out')
+  await expect(fcf.locator(`[data-chart-variant="wide"] [data-year-tag="${LAST}"]`)).toContainText('Q4 worked out')
   await expect(page.locator('body')).not.toContainText(/Prototype/i)
   await overflow(page)
   await capture(page, info, 'years-desktop')
@@ -114,23 +116,23 @@ test('Quarters lives in the address, server-rendered, with the window over its s
   // Server-rendered: the address alone opens Quarters.
   await page.goto('/stocks/QAQ/fundamentals?period=quarters')
   const revenue = page.locator('#revenue')
-  const window = revenue.locator('[data-quarters-view="window"]')
+  const window = revenue.locator('[data-quarters-view="window"]:visible')
   await expect(window).toBeVisible()
   await expect(window.locator('[data-chart-variant] rect[class*="qbar"]')).toHaveCount(20)
-  await expect(window).toContainText('Q4 FY2021 to Q3 FY2026')
+  await expect(window).toContainText(`Q4 FY${LAST - 4} to Q3 FY${LAST + 1}`)
   // Full history for this reader here: no lock.
   await expect(window.locator('[data-window-lock]')).toHaveCount(0)
   const strip = window.getByRole('slider', { name: 'Quarters shown' })
   await strip.focus()
   await page.keyboard.press('PageUp')
-  await expect(strip).toHaveAttribute('aria-valuetext', 'Q4 FY2020 to Q3 FY2025')
+  await expect(strip).toHaveAttribute('aria-valuetext', `Q4 FY${LAST - 5} to Q3 FY${LAST}`)
   await page.keyboard.press('End')
-  await expect(strip).toHaveAttribute('aria-valuetext', 'Q4 FY2021 to Q3 FY2026')
+  await expect(strip).toHaveAttribute('aria-valuetext', `Q4 FY${LAST - 4} to Q3 FY${LAST + 1}`)
   // Quarterly growth is not served: the Growth block says Years only, as operating margin does.
   await expect(revenue.locator('[data-block="growth"] [data-annual-only]')).toHaveText('Years only')
   await expect(page.locator('#operating-margin [data-annual-only]')).toHaveText('Years only')
   await expect(page.locator('#cash-and-debt')).toContainText('Rows are the latest 8 quarter ends.')
-  await expect(page.locator('#free-cash-flow [data-quarters-view="window"]')).toBeVisible()
+  await expect(page.locator('#free-cash-flow [data-quarters-view="window"]:visible')).toBeVisible()
   await overflow(page)
   await capture(page, info, 'quarters-desktop')
   await capture(page, info, 'fcf-quarters-desktop', '#free-cash-flow')
@@ -140,19 +142,80 @@ test('Quarters lives in the address, server-rendered, with the window over its s
   await capture(page, info, 'quarters-390')
   await capture(page, info, 'fcf-quarters-390', '#free-cash-flow')
   // Tap a quarter: its amount, the change on a year earlier, and how a worked-out quarter was derived.
-  await window.locator('[data-pick-quarter="Q4 FY2025"]').tap()
+  await window.locator(`[data-pick-quarter="Q4 FY${LAST}"]`).tap()
   const tag = window.locator('[data-pointer-tag]')
-  await expect(tag).toContainText('Q4 FY2025')
+  await expect(tag).toContainText(`Q4 FY${LAST}`)
   await expect(tag).toContainText('on a year earlier')
   await expect(tag).toContainText('the year less Q1 to Q3')
-  await expect(window.locator('[data-quarter-tip]')).toContainText('Q4 FY2025, $')
+  await expect(window.locator('[data-quarter-tip]')).toContainText(`Q4 FY${LAST}, $`)
   await capture(page, info, 'quarters-tapped-390')
-  await window.locator('[data-pick-quarter="Q4 FY2025"]').tap()
+  await window.locator(`[data-pick-quarter="Q4 FY${LAST}"]`).tap()
   await expect(tag).toHaveCount(0)
   // Back to Years drops the parameter.
   await periods(page).getByRole('radio', { name: 'Years', exact: true }).click()
   await expect(page).toHaveURL(/\/stocks\/QAQ\/fundamentals$/)
   expect(errors).toEqual([])
+})
+
+test('a phone paints its own drawings first: before hydration, 8 quarters and the compact growth chart', async ({ page }) => {
+  // The app's scripts never load, so nothing hydrates: what shows is the server's HTML,
+  // and the container query alone picks the drawing.
+  await page.route('**/_next/static/**', (route) => (route.request().resourceType() === 'script' ? route.abort() : route.continue()))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/stocks/QAQ/fundamentals?period=quarters')
+  const window = page.locator('#revenue [data-quarters-view="window"]:visible')
+  await expect(window).toHaveCount(1)
+  await expect(window).toHaveAttribute('data-window-variant', 'compact')
+  await expect(window.locator('rect[class*="qbar"]')).toHaveCount(8)
+  await page.goto('/stocks/QAQ/fundamentals')
+  await expect(page.locator('#revenue [data-growth-variant]:visible')).toHaveAttribute('data-growth-variant', 'compact')
+})
+
+/** The backend reads one page view made for QAQ, as the fixture backend saw them. */
+async function backendCalls(): Promise<string[]> {
+  const response = await fetch(`${stub}/__qa/calls?ticker=QAQ`)
+  expect(response.ok).toBe(true)
+  return response.json()
+}
+
+test('each view reads only the statements it draws, once', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const reads: Record<string, string[]> = {}
+  for (const [view, path] of [['years', '/stocks/QAQ/fundamentals'], ['quarters', '/stocks/QAQ/fundamentals?period=quarters']]) {
+    await backendCalls()
+    await page.goto(path)
+    await expect(page.locator('#revenue [data-chart-frame]').first()).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    const calls = await backendCalls()
+    reads[view] = calls.flatMap((call) => {
+      const url = new URL(call, stub)
+      return url.pathname.endsWith('/financial-statements') ? [`${url.searchParams.get('statementType')}/${url.searchParams.get('periodType')}`] : []
+    })
+    console.log('RESOURCE_MEASUREMENT ' + JSON.stringify({ view, backend: calls.length, statements: reads[view].length, calls: calls.map((call) => call.split('?')[0].replace('/v1/tickers/QAQ/', '')) }))
+    // Every statement read once.
+    expect(new Set(reads[view]).size).toBe(reads[view].length)
+  }
+  // Years splits each year into its quarters (income, cash flow); only Quarters draws quarter-end balances.
+  expect(reads.years.sort()).toEqual(['balance_sheet/annual', 'cash_flow/annual', 'cash_flow/quarterly', 'income_statement/annual', 'income_statement/quarterly'])
+  expect(reads.quarters.sort()).toEqual([...reads.years, 'balance_sheet/quarterly'].sort())
+})
+
+test('a failed quarterly read is not "Years only"', async ({ page }) => {
+  // Revenue's quarters are served, the quarterly cash-flow read fails.
+  await statementWindow('QAQ', 0, 0, '&failQuarterly=cash_flow')
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/stocks/QAQ/fundamentals?period=quarters')
+    await expect(page.locator('#revenue [data-quarters-view="window"]:visible')).toBeVisible()
+    await expect(page.locator('#operating-margin [data-annual-only]')).toHaveText('Years only')
+    // Free cash flow and dividends paid keep their Years drawing and claim nothing about quarters.
+    await expect(page.locator('[data-fcf-view="totals"]')).toBeVisible()
+    await expect(page.locator('#free-cash-flow [data-annual-only]')).toHaveCount(0)
+    await expect(page.locator('#dividends [data-annual-only]')).toHaveCount(0)
+    await expect(page.locator('#free-cash-flow')).not.toContainText(/Not reported/)
+  } finally {
+    await statementWindow('QAQ', 0)
+  }
 })
 
 test('a company with no quarterly rows shows "Years only" instead of the control', async ({ page }) => {
@@ -188,7 +251,7 @@ test.describe('past the plan window', () => {
       await statementWindow('QAQ', 2)
       await page.setViewportSize({ width, height: width > 600 ? 900 : 844 })
       await page.goto('/stocks/QAQ/fundamentals?period=quarters')
-      const window = page.locator('#revenue [data-quarters-view="window"]')
+      const window = page.locator('#revenue [data-quarters-view="window"]:visible')
       await expect(window).toBeVisible()
       const before = requests.length
       // The window measures itself first: a phone's layout keeps its own edge rule.
@@ -230,7 +293,7 @@ test.describe('past the plan window', () => {
     await statementWindow('QAQ', 2, 0, '&earlier=0')
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/stocks/QAQ/fundamentals?period=quarters')
-    const window = page.locator('#revenue [data-quarters-view="window"]')
+    const window = page.locator('#revenue [data-quarters-view="window"]:visible')
     await expect(window.locator('[class*="stripHead"]:not([data-one-line])')).toBeVisible()
     await window.getByRole('slider', { name: 'Quarters shown' }).focus()
     await page.keyboard.press('Home')
@@ -250,7 +313,7 @@ test.describe('past the plan window', () => {
     await statementWindow('QAQ', 2)
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/stocks/QAQ/fundamentals?period=quarters')
-    const window = page.locator('#revenue [data-quarters-view="window"]')
+    const window = page.locator('#revenue [data-quarters-view="window"]:visible')
     await expect(window.locator('[data-one-line]')).toBeVisible()
     await window.getByRole('slider', { name: 'Quarters shown' }).focus()
     await page.keyboard.press('Home')
@@ -290,7 +353,7 @@ test.describe('past the plan window', () => {
         await page.goto('/')
         await clerk.signIn({ page, emailAddress: email })
         await page.goto('/stocks/QAQ/fundamentals?period=quarters')
-        const window = page.locator('#revenue [data-quarters-view="window"]')
+        const window = page.locator('#revenue [data-quarters-view="window"]:visible')
         // The window measures itself first: a phone's layout keeps its own edge rule.
       await expect(window.locator(width > 600 ? '[class*="stripHead"]:not([data-one-line])' : '[data-one-line]')).toBeVisible()
       await window.getByRole('slider', { name: 'Quarters shown' }).focus()

@@ -85,7 +85,14 @@
 
 /* ---------------------------------------------------------------- Quarters: window and strip */
 
+/* Both drawings are in the page; the window's own width shows one (20 quarters from 32.5rem, else 8). */
+.windowViews { container: quarter-window / inline-size; }
 .windowView { display: grid; gap: 0.5rem; }
+.windowView[data-window-variant='wide'] { display: none; }
+@container quarter-window (width >= 32.5rem) {
+  .windowView[data-window-variant='wide'] { display: grid; }
+  .windowView[data-window-variant='compact'] { display: none; }
+}
 .windowView[data-locked-in-view] .drag { min-height: 13rem; }
 .drag { position: relative; touch-action: pan-y; cursor: grab; user-select: none; }
 .windowView[data-dragging='true'] .drag { cursor: grabbing; }
@@ -204,7 +211,14 @@
 .methodGap { display: block; }
 .methodGap:not(:first-child) { margin-top: 0.375rem; }
 
-.growthChart { display: grid; gap: 0.5rem; padding-top: 0.75rem; container-type: inline-size; }
+.growthChart { padding-top: 0.75rem; container: growth-chart / inline-size; }
+/* Both drawings are in the page; the block's own width shows one (wide from 32.5rem). */
+.growthView { display: grid; gap: 0.5rem; }
+.growthView[data-growth-variant='wide'] { display: none; }
+@container growth-chart (width >= 32.5rem) {
+  .growthView[data-growth-variant='wide'] { display: grid; }
+  .growthView[data-growth-variant='compact'] { display: none; }
+}
 /* Labels on the growth chart read over the bars: a halo in the card's colour. */
 .growthChart [data-chart-label] { text-shadow: 0 0 2px var(--surface), 0 0 2px var(--surface), 0 0 3px var(--surface); }
 .gridLine { stroke: var(--line); stroke-width: 1; stroke-dasharray: 1 3; vector-effect: non-scaling-stroke; }
