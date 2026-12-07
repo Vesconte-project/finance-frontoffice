@@ -79,7 +79,7 @@ Short copy focuses the eye; it does not empty the screen. Space should carry inf
 
 - The budgets count words, not information. Axes, legends, scales, units and dates are never cut to meet a budget.
 - Unlabelled encodings are not "less text", they are missing text: the rose needed a key (V P H I M), the alert tone shapes needed a one-line legend.
-- **No legend row, no read-out row (founder, round 1 and again 2026-12-07).** This does not cut the naming: charts on the Fundamentals page name their series by direct labels in the plot, in each series' colour, in free space beside the mark (never over a bar or another label). Values appear only on hover/tap, in the same label the Revenue chart uses, above the column. A row above the plot that names series or repeats values is a legend by another name.
+- **Legends name series, values sit at the mark (founder, 2026-12-07; corrects the round-9 rule).** A names-only legend is allowed when there are several series to name; with one extra series, a direct label beside it names it instead (in free space, never over a bar or the hover label). Values never sit in a legend or a read-out row: they appear only at the hovered or tapped mark, in the label the Revenue chart uses, above the column. A line that carries meaning is drawn over the bars, not behind them, visible end to end (a thin halo keeps it readable over bar and background).
 - Static decoration in our own language is allowed where a box would otherwise be blank: the header menu tiles got a small constellation glyph instead of 190 px of empty space.
 - The budgets themselves (titles, sentences, prose per screen, buttons, PromptPanel slots) and the banned phrases are in `design-system.md`, "Copy". Do not restate them elsewhere.
 

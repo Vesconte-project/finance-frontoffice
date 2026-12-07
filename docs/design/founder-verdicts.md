@@ -493,3 +493,9 @@ The words below reached the builder through the coordinator, translated into Eng
 - **Screen:** round 8, Revenue's Growth block: a row above the plot naming the series at rest and filling in "FY2020 Growth −7.3% · 5-yr +1.6% · Infl. 1.2%" on hover.
 - **Gist:** this repeats the round-1 verdict: no legend; colour names the series and hover shows the value. A read-out row is a legend by another name.
 - **Changed:** round 9 removes the row; the two lines get small direct labels in their colours, and hover/tap uses the Revenue chart's label above the column. The coordinator also set the trend to the 3-year compound rate, with the header word read from the line.
+
+**FV-?? · 2026-12-07 · clarified + decided · legends, values and the trend line on the Growth chart (round 9)**
+- **Words (translated):** "It can have a legend saying what the lines are. What I don't want is the numbers there. I want the numbers to appear where I hover, or where I tap on phones." / "And why is the dashed line behind the bar?" / "Take out the trend line." / "If you take out the trend line, then don't put a legend just for inflation."
+- **Screen:** round 9, Revenue's Growth block: bars, a 3-year trend line and a dashed inflation line drawn behind the bars, each named by a direct label; values in the hover label.
+- **Gist:** a legend that only names series is allowed; values never sit in a legend or a read-out row, only at the hovered or tapped mark. A line that carries meaning is drawn over the bars, not behind. The trend line goes. With a single extra series, no legend: one direct label names it. This corrects the round-9 rule, which banned names-only legends.
+- **Changed:** round 10 removes the trend line, draws inflation over the bars with a halo, names it with one direct label, and reads the header word from average growth (last 3 years against the 3 before; quarters: last 4 against the 4 before).

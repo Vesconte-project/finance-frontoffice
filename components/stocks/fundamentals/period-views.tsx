@@ -19,7 +19,7 @@ import { FcfBridge, FcfGrouped, FcfPlain } from './FcfYears'
 import { GrowthBars, GrowthTrend, InflationChart, LensChart, LensControl, PaceChart, type Lens } from './Lenses'
 import { PROTOTYPE_CPI, prototypeInflation } from '@/lib/prototype-cpi'
 import { GrowthChart } from './GrowthChart'
-import { growthWord, withQuarterTrend, withYearTrend, type CurrencyBreak, type GrowthPeriod, type NoGrowth } from './growth-trend'
+import { growthWord, type CurrencyBreak, type GrowthPeriod, type NoGrowth } from './growth-trend'
 import fundamentalsStyles from './Fundamentals.module.css'
 import { GrowthBlock, GrowthCard, GrowthRatesBlock, InflationCard, PaceCard } from './GrowthBlocks'
 import { FcfTotals } from './FcfTotals'
@@ -387,10 +387,10 @@ function yearPeriods(revenue: ReportedPoint[], growth: ReportedPoint[], transiti
       months: transition?.months, inflation: prototypeInflation(point.currency, point.year), currency: point.currency,
     }
   })
-  return { rows: withYearTrend(rows), breaks }
+  return { rows: rows as GrowthPeriod[], breaks }
 }
 
-/** Quarters: growth on the same quarter a year earlier (fixture), the rolling four-quarter trend. */
+/** Quarters: growth on the same quarter a year earlier (fixture). */
 function quarterPeriods(revenue: QuarterPoint[]) {
   const rows = revenue.map((p, i) => {
     const before = revenue[i - 4]
@@ -401,7 +401,7 @@ function quarterPeriods(revenue: QuarterPoint[]) {
       inflation: null, currency: 'USD',
     }
   })
-  return withQuarterTrend(rows, revenue.map((p) => p.value))
+  return rows as GrowthPeriod[]
 }
 
 function GrowthBlock7({ rows, breaks, quarters }: { rows: GrowthPeriod[]; breaks: CurrencyBreak[]; quarters: boolean }) {
@@ -419,7 +419,7 @@ function GrowthBlock7({ rows, breaks, quarters }: { rows: GrowthPeriod[]; breaks
         </p>
       </div>
       <GrowthChart rows={rows} breaks={breaks} quarters={quarters} />
-      <span className={styles.protoMark}>{quarters ? 'Prototype: quarterly growth not served yet' : 'Prototype: trend worked out here, CPI fixture'}</span>
+      <span className={styles.protoMark}>{quarters ? 'Prototype: quarterly growth not served yet' : 'Prototype: inflation from a fixture'}</span>
     </section>
   )
 }
