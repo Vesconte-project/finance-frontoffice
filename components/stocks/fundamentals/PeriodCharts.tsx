@@ -141,12 +141,12 @@ function SplitPlot({ rows, box, variant, format, active, setActive, locked, grow
               </ChartLabel>
             )
           })}
-          {rows.map((row, index) => (index === last || row === named || (last - index) % labelEvery === 0) ? (
+          {rows.map((row, index) => (index === last || (variant === 'compact' && row === named) || (last - index) % labelEvery === 0) ? (
             <ChartLabel key={`a-${row.year}`} box={box} x={g.centre(index)} y={g.axisY} tone="muted">
               {row.total === null ? (variant === 'wide' ? `${row.year} so far` : yy(row.year)) : variant === 'wide' ? String(row.year) : yy(row.year)}
             </ChartLabel>
           ) : null)}
-          {growthRow ? rows.map((row, index) => (row.growth !== null && row.growth !== undefined && (index === last || row === named || (last - index) % labelEvery === 0)) ? (
+          {growthRow ? rows.map((row, index) => (row.growth !== null && row.growth !== undefined && (index === last || (variant === 'compact' && row === named) || (last - index) % labelEvery === 0)) ? (
             <ChartLabel key={`g-${row.year}`} box={box} x={g.centre(index)} y={g.growthY} tone={row.growth < 0 ? 'down' : 'up'}>
               {signed(row.growth)}
             </ChartLabel>
