@@ -30,7 +30,7 @@
     "components/stocks/CurrencyCompare.tsx": 1,
     "components/stocks/StockBusinessResearch.tsx": 2,
     "components/stocks/StockFundamentalsResearch.tsx": 1,
-    "components/stocks/StockOwnershipResearch.tsx": 3,
+    "components/stocks/StockOwnershipResearch.tsx": 2,
     "components/stocks/fundamentals/CashForOwnersChapter.tsx": 1,
     "components/stocks/ownership/PriceStoryChapters.tsx": 4
   },

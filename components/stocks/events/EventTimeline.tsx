@@ -24,7 +24,7 @@ const WIDE = { width: 1000, height: 330 }
 const COMPACT = { width: 600, height: 460 }
 /** Two markers closer than this many CSS pixels stack instead of overlapping. */
 const MARKER_GAP_PX = 22
-const CATEGORIES: EventMarkerCategory[] = ['earnings', 'dividends', 'guidance', 'company']
+const CATEGORIES: EventMarkerCategory[] = ['earnings', 'dividends', 'company']
 
 function formatDate(date: string, weekday = false): string {
   const day = formatFullDay(date) ?? date

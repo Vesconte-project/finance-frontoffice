@@ -410,7 +410,6 @@ test('Business and Ownership & Capital follow the accepted ticker Spec (PRD-78, 
   const business = readRepoFile('components/stocks/StockBusinessResearch.tsx')
   const ownership = readRepoFile('components/stocks/StockOwnershipResearch.tsx')
   const ownershipPage = readRepoFile('app/(app)/stocks/[ticker]/ownership/page.tsx')
-  const capital = readRepoFile('lib/capital-reading.ts')
 
   // The tab order of the Spec, with Business where Profile was.
   const order = ['Overview', 'Fundamentals', 'Financials', 'Valuation', 'Signals', 'Events', 'Relationships', 'Business', 'Ownership & Capital', 'AI Research', 'Methodology']
@@ -422,18 +421,13 @@ test('Business and Ownership & Capital follow the accepted ticker Spec (PRD-78, 
   // Business: how the business works, then what it depends on.
   assert.ok(business.indexOf('label="How the business works"') < business.indexOf('label="What it depends on"'))
 
-  // Ownership chapters in the Spec's order, with the reported buybacks.
+  // Ownership chapters in the Spec's order, with the buybacks the cash-flow statements report.
   const chapters = ['id="who-owns"', 'id="insiders"', '<BuybacksChapter', '<PricePaysForChapter', '<PriceHistoryChapter'].map((token) => ownership.indexOf(token))
   assert.ok(chapters.every((index) => index > 0))
   assert.deepEqual([...chapters].sort((a, b) => a - b), chapters)
-  assert.match(ownership, /label="Buybacks over time"/)
-  assert.match(ownershipPage, /getTickerEquityCapitalEvents/)
-  assert.match(ownershipPage, /buybackExecutions/)
-  // Years add up the reported executions and value them at today's price
-  // (decision 4), every year from 2016; never across currencies.
-  assert.match(capital, /export function buybackSummary/)
-  assert.match(ownershipPage, /buybackSummary\(buybacks, [^)]*fromYear: firstBuybackYear/)
-  assert.match(ownershipPage, /singleCurrency/)
+  assert.match(ownership, /label="Buybacks"/)
+  // The events pilot's equity capital events are gone (ENG-121): no read, no fallback chart.
+  assert.doesNotMatch(ownershipPage, /EquityCapitalEvents|buyback(Executions|Summary)/)
   // Founder, 2026-10-05: no snapshot strip (it repeated the market cap), no
   // list of each buyback, one legend; the share balance shows what is reported.
   assert.doesNotMatch(ownership, /CurrentSnapshot|snapshotStrip|Each buyback|Not available/)
@@ -485,11 +479,11 @@ test('conformance with the accepted ticker Spec (PRD-78): the items the review f
   assert.match(signals, /'1D': \[50, 200\]/)
   assert.match(signals, /'1W': \[20, 40\]/)
   assert.match(signals, /'1M': \[10, 20\]/)
-  // Events layer: the next day's move on the card, guidance markers, insiders being built.
+  // Events layer: the next day's move on the card, insiders being built; no guidance (ENG-121).
   assert.match(dialog, /nextSessionChange/)
   assert.match(dialog, /data-event-next-day/)
   assert.match(dialog, /Insider trades are being added/)
-  assert.match(readRepoFile('lib/chart-events.ts'), /row\.domain === 'guidance'/)
+  assert.doesNotMatch(readRepoFile('lib/chart-events.ts'), /guidance|getTickerDisclosures/)
   // Screens: 1400px maximum, 20px phone margins (14px below 340px).
   for (const css of [layout, chrome]) {
     assert.match(css, /max-width: 1400px/)

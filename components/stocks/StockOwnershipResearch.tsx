@@ -1,12 +1,11 @@
 import ResearchViewShell, { ResearchAdPlacement } from '@/components/stocks/ResearchViewShell'
 import { PriceHistoryChapter, PricePaysForChapter } from '@/components/stocks/ownership/PriceStoryChapters'
 import BeingBuilt, { BeingBuiltBadge } from '@/components/stocks/research/BeingBuilt'
-import PairedBars from '@/components/stocks/research/PairedBars'
 import ResearchChapter, { ChapterCard, LeadStat } from '@/components/stocks/research/ResearchChapter'
 import type { CapitalHistory, ShareCounts } from '@/lib/capital-statements'
 import { shortYear, type ReportedPoint } from '@/lib/statement-reading'
 import ReportedBars from '@/components/stocks/research/ReportedBars'
-import type { BuybackSummary, PricePeriod } from '@/lib/capital-reading'
+import type { PricePeriod } from '@/lib/capital-reading'
 import { formatCompactMoney } from '@/lib/currency'
 import { currentResearchSnapshot } from '@/lib/research-evidence'
 import { parseOwnershipSnapshot } from '@/lib/ownership-snapshot'
@@ -23,14 +22,14 @@ function formatDay(value: string): string {
 
 /**
  * First reported shares → bought back → issued to staff → shares today (Spec PRD-78).
- * What is reported shows: the shares bought back (a sum of reported counts)
- * and today's count. The starting count, the shares issued to staff and the rings
- * with each share's larger stake come from the backend (ENG-167).
+ * What is reported shows: the first reported count and today's. The shares
+ * bought back and issued to staff, and the rings with each share's larger
+ * stake, come from the backend (ENG-167).
  */
-function ShareBalanceCard({ bought, today, todayAsOf, history = [] }: { bought: number | null; today: number | null; todayAsOf: string | null; history?: ReportedPoint[] }) {
+function ShareBalanceCard({ today, todayAsOf, history = [] }: { today: number | null; todayAsOf: string | null; history?: ReportedPoint[] }) {
   const rows = [
     { key: 'start', label: history.length ? `Shares in ${history[0].year}` : 'Shares at the start', value: history.length ? shareCount.format(history[0].value) : null as string | null },
-    { key: 'bought', label: 'Bought back', value: bought === null ? null : `−${shareCount.format(bought)}` },
+    { key: 'bought', label: 'Bought back', value: null },
     { key: 'issued', label: 'Issued to staff', value: null },
     { key: 'today', label: 'Shares today', value: today === null ? null : shareCount.format(today) },
   ]
@@ -40,7 +39,7 @@ function ShareBalanceCard({ bought, today, todayAsOf, history = [] }: { bought: 
         {rows.map((row) => (
           <div key={row.key} data-share-row={row.key}>
             <dt><span className={styles.shareSwatch} data-row={row.key} aria-hidden="true" />{row.label}</dt>
-            <dd data-tone={row.key === 'bought' && row.value ? 'up' : undefined}>{row.value ?? <BeingBuiltBadge />}</dd>
+            <dd>{row.value ?? <BeingBuiltBadge />}</dd>
           </div>
         ))}
       </dl>
@@ -50,16 +49,10 @@ function ShareBalanceCard({ bought, today, todayAsOf, history = [] }: { bought: 
 }
 
 /**
- * Buybacks over the available history: what was spent each year against what those shares are
- * worth at today's price, from the reported executions (sums and one
- * multiplication, Spec decision 4). Every available year keeps its place; a
- * year with nothing reported stays empty.
+ * Buybacks: the cash spent each year, as the cash-flow statements report it,
+ * beside the shares bought back with it in the same year.
  */
 function BuybacksChapter({
-  summary,
-  mixedCurrencies,
-  currency,
-  sharesBought,
   sharesToday,
   sharesTodayAsOf,
   annual,
@@ -67,92 +60,40 @@ function BuybacksChapter({
 }: {
   annual?: CapitalHistory
   counts?: ShareCounts | null
-  summary: BuybackSummary | null
-  mixedCurrencies: boolean
-  currency: string
-  sharesBought: number | null
   sharesToday: number | null
   sharesTodayAsOf: string | null
 }) {
   const payments=annual?.buybacks ?? []
-  if (payments.length) {
-    const current=payments.at(-1)!
-    // The shares bought back in the same year as the cash shown (spec 3.7), never another year's.
-    const bought=counts?.repurchased.find(point=>point.periodEnd===current.periodEnd) ?? null
-    return <ResearchChapter id="buybacks" label="Buybacks"
-      lead={<LeadStat value={formatCompactMoney(current.value,current.currency!)} context={`cash spent on buybacks · year ended ${formatDay(current.periodEnd)}`} />}
-      aside={<>
-        {bought ? (
-          <ChapterCard title="Shares bought back" meta={`FY${bought.year}`}>
-            <p className={styles.cardFigure} data-shares-repurchased="">
-              <strong>{shareCount.format(bought.value)}</strong>
-              <span>shares bought back that year with that cash, as the company’s filing reports them{counts?.outstandingOnCurrentBasis ? ', on today’s share basis' : ''}.</span>
-            </p>
-          </ChapterCard>
-        ) : null}
-        <ShareBalanceCard bought={sharesBought} today={sharesToday} todayAsOf={sharesTodayAsOf} history={annual?.shares} />
-      </>}>
-      <ReportedBars ariaLabel="Annual cash spent on buybacks" bars={payments.map(point=>({key:point.periodEnd,value:point.value,valueLabel:formatCompactMoney(point.value,point.currency!),axisLabel:String(point.year),axisShort:shortYear(point.year)}))} />
-      <p className={styles.chartNote}><BeingBuiltBadge /> What those shares are worth now is being added.</p>
+  const balance=<ShareBalanceCard today={sharesToday} todayAsOf={sharesTodayAsOf} history={annual?.shares} />
+  if (!payments.length) {
+    return <ResearchChapter id="buybacks" label="Buybacks" aside={balance}>
+      <BeingBuilt size="chart">What the company spent on buybacks each year is being added.</BeingBuilt>
     </ResearchChapter>
   }
-  const recentFrom = summary && summary.recentShare !== null ? summary.years.findIndex((year) => year.year === summary.recentYears[0]) : -1
-  return (
-    <ResearchChapter
-      id="buybacks"
-      label="Buybacks over time"
-      lead={summary ? (
-        <LeadStat
-          value={formatCompactMoney(summary.spent, currency)}
-          context={(
-            <span className={styles.buybackLegend} data-buyback-lead="">
-              <span className={styles.legendSpent}>spent on buybacks</span>
-              {summary.worthToday !== null ? (
-                <span className={styles.legendWorth}><strong>{formatCompactMoney(summary.worthToday, currency)}</strong> worth now</span>
-              ) : (
-                <span className={styles.legendNote}><BeingBuiltBadge /> What those shares are worth now needs every share count.</span>
-              )}
-            </span>
-          )}
-        />
-      ) : (
-        <BeingBuilt size="inline">
-          {mixedCurrencies
-            ? 'Buybacks reported in more than one currency are being added together.'
-            : `What the company has spent on buybacks over the available history, and what those shares are worth today, is being added.`}
-        </BeingBuilt>
-      )}
-      aside={<ShareBalanceCard bought={sharesBought} today={sharesToday} todayAsOf={sharesTodayAsOf} />}
-    >
-      {summary ? (
-        <>
-          <PairedBars
-            ariaLabel={`Spent on buybacks each year from ${summary.years[0].year} to ${summary.years.at(-1)!.year}, beside what those shares are worth at today’s price; years with no buyback reported are empty`}
-            bracket={recentFrom >= 0 ? { from: recentFrom, label: `${Math.round((summary.recentShare as number) * 100)}% of spend` } : null}
-            pairs={summary.years.map((year) => ({
-              key: String(year.year),
-              first: year.spent,
-              second: year.worthToday,
-              label: year.multiple === null ? null : `×${year.multiple.toFixed(1)}`,
-              axisLabel: String(year.year),
-              axisShort: `'${String(year.year).slice(-2)}`,
-            }))}
-          />
-          <p className={styles.chartNote} data-buyback-legend="">× = what $1 spent that year is worth now</p>
-        </>
-      ) : (
-        <BeingBuilt size="chart">What the company spent on buybacks each year, and what those shares are worth now, is being added.</BeingBuilt>
-      )}
-    </ResearchChapter>
-  )
+  const current=payments.at(-1)!
+  // The shares bought back in the same year as the cash shown (spec 3.7), never another year's.
+  const bought=counts?.repurchased.find(point=>point.periodEnd===current.periodEnd) ?? null
+  return <ResearchChapter id="buybacks" label="Buybacks"
+    lead={<LeadStat value={formatCompactMoney(current.value,current.currency!)} context={`cash spent on buybacks · year ended ${formatDay(current.periodEnd)}`} />}
+    aside={<>
+      {bought ? (
+        <ChapterCard title="Shares bought back" meta={`FY${bought.year}`}>
+          <p className={styles.cardFigure} data-shares-repurchased="">
+            <strong>{shareCount.format(bought.value)}</strong>
+            <span>shares bought back that year with that cash, as the company’s filing reports them{counts?.outstandingOnCurrentBasis ? ', on today’s share basis' : ''}.</span>
+          </p>
+        </ChapterCard>
+      ) : null}
+      {balance}
+    </>}>
+    <ReportedBars ariaLabel="Annual cash spent on buybacks" bars={payments.map(point=>({key:point.periodEnd,value:point.value,valueLabel:formatCompactMoney(point.value,point.currency!),axisLabel:String(point.year),axisShort:shortYear(point.year)}))} />
+    <p className={styles.chartNote}><BeingBuiltBadge /> What those shares are worth now is being added.</p>
+  </ResearchChapter>
 }
 
 type OwnershipProps = {
   data: StockResearchData
   annual?: CapitalHistory
-  buybackYears: BuybackSummary | null
-  mixedCurrencies: boolean
-  sharesBought: number | null
   sharesToday: number | null
   sharesTodayAsOf: string | null
   priceByYear: PricePeriod[]
@@ -161,7 +102,7 @@ type OwnershipProps = {
   shareCounts?: ShareCounts | null
 }
 
-function EquityOwnership({ data, annual, buybackYears, mixedCurrencies, sharesBought, sharesToday, sharesTodayAsOf, priceByYear, priceByQuarter, shareCounts = null }: OwnershipProps) {
+function EquityOwnership({ data, annual, sharesToday, sharesTodayAsOf, priceByYear, priceByQuarter, shareCounts = null }: OwnershipProps) {
   const snapshot = currentResearchSnapshot(data)
   const currency = snapshot.currency || data.currency
   const ownership = parseOwnershipSnapshot(data.summary.ownershipSnapshot, data.ticker)
@@ -200,11 +141,7 @@ function EquityOwnership({ data, annual, buybackYears, mixedCurrencies, sharesBo
       </ResearchChapter>
 
       <BuybacksChapter
-        summary={buybackYears}
         annual={annual}
-        mixedCurrencies={mixedCurrencies}
-        currency={currency}
-        sharesBought={sharesBought}
         sharesToday={sharesToday}
         sharesTodayAsOf={sharesTodayAsOf}
         counts={shareCounts}

@@ -23,10 +23,10 @@ test('missing next earnings does not revive a calendar entry for a company', () 
   })
 })
 
-test('funds continue to use their next generic calendar event', () => {
-  const distribution = entry('fundDistributions', '2026-11-02')
-  assert.deepEqual(selectNextResearchEvent(true, '2026-11-10', [distribution], '2026-11-01'), {
-    entry: distribution, date: '2026-11-02',
+test('a fund’s next event is the first upcoming one it is given (its next dividend)', () => {
+  const dividend = entry('corporateActions', '2026-11-02')
+  assert.deepEqual(selectNextResearchEvent(true, '2026-11-10', [dividend], '2026-11-01'), {
+    entry: dividend, date: '2026-11-02',
   })
   assert.deepEqual(selectNextResearchEvent(true, null, [], '2026-11-01'), { entry: null, date: null })
 })

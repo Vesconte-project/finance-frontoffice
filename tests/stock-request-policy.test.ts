@@ -37,7 +37,7 @@ test('chart data is absent from SSR and requested only by the expanded component
   }
 })
 
-test('optional disclosure failure leaves events usable; primary limits preserve HTTP metadata without retry', async () => {
+test('chart events read only the events stream; limits preserve HTTP metadata without retry', async () => {
   const saved = { ...process.env }; const fetcher = globalThis.fetch
   for (const name of ['CLERK_SECRET_KEY', 'NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY', 'VERCEL', 'CF_ACCESS_CLIENT_ID', 'CF_ACCESS_CLIENT_SECRET']) delete process.env[name]
   process.env.BACKEND_BASE_URL = 'https://backend.example.test'
@@ -46,15 +46,14 @@ test('optional disclosure failure leaves events usable; primary limits preserve 
       const calls: string[] = []
       globalThis.fetch = async url => {
         calls.push(String(url))
-        return String(url).includes('/disclosures') ? new Response('{}', { status: 503 }) :
-          Response.json({ available: true, rows: [] }, { status, headers: { 'Retry-After': '17' } })
+        return Response.json({ available: true, rows: [] }, { status, headers: { 'Retry-After': '17' } })
       }
       const response = await chartEventsResponse('QAS')
       assert.equal(response.status, status)
       assert.equal(response.headers.get('cache-control'), 'private, no-store')
       assert.equal(response.headers.get('retry-after'), status === 200 ? null : '17')
       assert.equal(calls.filter(path => path.includes('/events?')).length, 1)
-      assert.equal(calls.filter(path => path.includes('/disclosures?')).length, 1)
+      assert.equal(calls.filter(path => path.includes('/disclosures?')).length, 0)
       if (status === 200) assert.deepEqual(await response.json(), [])
     }
   } finally {

@@ -7,7 +7,7 @@
  */
 import { eventCategory } from './calendar-model'
 
-export type EventMarkerCategory = 'earnings' | 'dividends' | 'guidance' | 'company'
+export type EventMarkerCategory = 'earnings' | 'dividends' | 'company'
 
 export type EventMarker = {
   id: string
@@ -29,18 +29,18 @@ export type EventRowLike = {
 export const EVENT_CATEGORY_LABEL: Record<EventMarkerCategory, string> = {
   earnings: 'Earnings',
   dividends: 'Dividend',
-  guidance: 'Guidance',
   company: 'Company event',
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}/
 
 /**
- * One marker per past company event (results, dividends, guidance and other
- * company events), newest revision first, sorted by date.
+ * One marker per past company event (results, dividends and splits), newest
+ * revision first, sorted by date.
  * Identity is the event's own id; without one, its domain, type and title, so a
  * revision that moved the date replaces the earlier date instead of doubling it.
- * Market-wide releases and events still in the future are left out.
+ * Market-wide releases, events still in the future and domains the site does
+ * not read are left out.
  */
 export function buildEventMarkers(rows: readonly EventRowLike[], today: string): EventMarker[] {
   const latest = new Map<string, EventRowLike>()
@@ -54,9 +54,8 @@ export function buildEventMarkers(rows: readonly EventRowLike[], today: string):
   for (const [key, row] of latest) {
     const date = row.occursAt!.slice(0, 10)
     if (date > today) continue
-    // Guidance comes from the disclosures stream, placed on the day it was observed.
-    const category = row.domain === 'guidance' ? 'guidance' : eventCategory(row.domain, row.eventType, row.title)
-    if (category === 'macro') continue
+    const category = eventCategory(row.domain, row.eventType, row.title)
+    if (category === null || category === 'macro') continue
     markers.push({ id: key, date, category, title: row.title.trim() })
   }
   return markers.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))

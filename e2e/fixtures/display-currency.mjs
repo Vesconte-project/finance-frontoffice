@@ -103,14 +103,5 @@ export function annotateFixture(kind, payload, { listingCurrency, target }) {
     for (const row of copy.rows) for (const field of ['cashAmount', 'adjustedCashAmount']) add(row, field, row.currency, row.exDate, target)
     return copy
   }
-  if (kind === 'equity-capital-events') {
-    for (const row of copy.rows) {
-      const announced = row.announcementDate ?? row.filingDate
-      const executed = row.periodEnd ?? row.filingDate
-      for (const field of ['amountAuthorized', 'amountAnnounced']) add(row, field, row.currency, announced, target)
-      for (const field of ['amountExecuted', 'averagePrice']) add(row, field, row.currency, executed, target)
-    }
-    return copy
-  }
   return copy
 }

@@ -42,7 +42,6 @@ import {
   isFixtureTicker,
   tickerCorporateActionsFixture,
   tickerDisclosuresFixture,
-  tickerEquityCapitalEventsFixture,
   tickerEventsFixture,
   tickerFinancialStatementsFixture,
   tickerHistoryFixture,
@@ -80,7 +79,7 @@ function send(response, status, payload) {
  * names a display currency (`?currency=`), as finance-backend does.
  */
 function sendTickerRead(response, url, kind, ticker, payload) {
-  if (payload && Array.isArray(payload.rows) && ['financial-statements','market-metrics','equity-capital-events','corporate-actions'].includes(kind)) {
+  if (payload && Array.isArray(payload.rows) && ['financial-statements','market-metrics','corporate-actions'].includes(kind)) {
     const page=Number(url.searchParams.get('page')||0)
     const limit=Math.min(500,Number(url.searchParams.get('limit')||500))
     const rows=payload.rows.slice(page*limit,(page+1)*limit)
@@ -341,13 +340,6 @@ const server = createServer((request, response) => {
   if (metricsRoute && isFixtureTicker(decodeURIComponent(metricsRoute[1]))) {
     const ticker = decodeURIComponent(metricsRoute[1])
     sendTickerRead(response, url, 'market-metrics', ticker, tickerMarketMetricsFixture(ticker, url.searchParams.get('metric')))
-    return
-  }
-
-  const capitalRoute = path.match(/^\/v1\/tickers\/([^/]+)\/equity-capital-events$/)
-  if (capitalRoute && isFixtureTicker(decodeURIComponent(capitalRoute[1]))) {
-    const ticker = decodeURIComponent(capitalRoute[1])
-    sendTickerRead(response, url, 'equity-capital-events', ticker, tickerEquityCapitalEventsFixture(ticker))
     return
   }
 
