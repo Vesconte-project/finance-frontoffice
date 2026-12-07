@@ -456,13 +456,6 @@ function WindowLock({ lock, ticker, lockedCount, span, wide }: { lock: QuarterLo
   )
 }
 
-/**
- * The Quarters view: a window you move over a strip of the whole history. Drag the chart, drag
- * or click the strip, scroll sideways (trackpad, or Shift + wheel), or use ←/→, PageUp/PageDown,
- * Home and End on the strip. Hover, tap or (with the chart focused) ←/→ pick a quarter: its
- * label names the amount, the change on a year earlier and how a worked-out quarter was derived.
- * A quarter missing from the record keeps its slot, empty.
- */
 type WindowProps = {
   points: QuarterPoint[]
   currency: string
@@ -473,6 +466,12 @@ type WindowProps = {
 }
 
 /**
+ * The Quarters view: a window you move over a strip of the whole history. Drag the chart, drag
+ * or click the strip, scroll sideways (trackpad, or Shift + wheel), or use ←/→, PageUp/PageDown,
+ * Home and End on the strip. Hover, tap or (with the chart focused) ←/→ pick a quarter: its
+ * label names the amount, the change on a year earlier and how a worked-out quarter was derived.
+ * A quarter missing from the record keeps its slot, empty.
+ *
  * Both drawings are rendered, 20 quarters and 8, and the window's own width picks one with a
  * container query (as ChartFrame does for its plots), so a phone never paints the wide window
  * first. Both share the window's position.

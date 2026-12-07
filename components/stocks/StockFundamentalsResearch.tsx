@@ -81,9 +81,9 @@ function OperatingMarginChapter({ data, history, override }: { data: StockResear
       ) : (
         <MissingLead label={`Operating profit per ${perUnit} of sales`} subject="Operating margin" reason={operatingFigure.state === 'unavailable' ? operatingFigure.reason : null} />
       )}
-      // No "since <first year>" horizon (founder, 2026-12-07): the first year is the plan's cut
-      // or the start of the record, not a horizon the reader chose.
       aside={(
+        // No "since <first year>" horizon (founder, 2026-12-07): the first year is the plan's
+        // cut or the start of the record, not a horizon the reader chose.
         <BeingBuilt label="Margin changes">
           What raised or lowered the margin, in percentage points, is being added.
         </BeingBuilt>
