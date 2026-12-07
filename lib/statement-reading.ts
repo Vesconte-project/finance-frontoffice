@@ -170,6 +170,11 @@ export function annualSeriesEveryCurrency(rows: readonly StatementRowLike[], mea
   return pointsOf(chosenRows(rows, measure, 'annual'), true)
 }
 
+/** The quarterly equivalent: every reported quarter in its own currency (the quarterly Growth block). */
+export function quarterlySeriesEveryCurrency(rows: readonly StatementRowLike[], measure: MeasureKey): ReportedPoint[] {
+  return pointsOf(chosenRows(rows, measure, 'quarterly'), true)
+}
+
 /**
  * Served annual growth rows, values and empty ones, oldest first: an empty growth row carries
  * the backend's `emptyReason` (for example `nonpositive_comparison_base`) and the feature

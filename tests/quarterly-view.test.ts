@@ -8,6 +8,7 @@ import {
   lengthNote,
   priceCase,
   quarterGrowthPeriods,
+  reasonWords,
   realGrowth,
   yearGrowthPeriods,
   type GrowthPeriod,
@@ -29,7 +30,7 @@ import {
   windowStart,
   yearRows,
 } from '../lib/statement-period'
-import { annualGrowthRows, annualSeries, annualSeriesEveryCurrency, periodSeries, quarterlyGrowthRows, type StatementRowLike } from '../lib/statement-reading'
+import { annualGrowthRows, annualSeries, annualSeriesEveryCurrency, periodSeries, quarterlyGrowthRows, quarterlySeriesEveryCurrency, type StatementRowLike } from '../lib/statement-reading'
 import { capitalHistory } from '../lib/capital-statements'
 import { cashForOwners } from '../lib/cash-for-owners'
 import { collectHistoryPages } from '../lib/full-history'
@@ -455,4 +456,75 @@ test('the length note names weeks when both quarters are whole weeks, else days'
 test('the annual reader accepts the feature store\'s named earlier currency', () => {
   const rows: StatementRowLike[] = [{ lineItemId: 'revenue_growth_yoy', displayLabel: null, value: 0.04, currency: null, periodType: 'annual', fiscalYear: 2018, periodEnd: '2018-12-31', source: 'derived_reported_statements', dataQualityFlags: { earlierCurrency: 'USD' } }]
   assert.equal(annualGrowthRows(rows, 'revenueGrowth')[0].earlierCurrency, true)
+})
+
+test('a quarter names its missing growth in quarter words; years keep theirs', () => {
+  assert.equal(reasonWords('transition', true), 'Fiscal calendar changed')
+  assert.equal(reasonWords('after-transition', true), 'Follows a calendar change')
+  assert.equal(reasonWords('negative-base', true), 'Year-ago quarter zero or below')
+  assert.equal(reasonWords('first', true), 'First year of quarters')
+  assert.equal(reasonWords('before-plan', true), 'Year-ago quarter not on your plan')
+  for (const reason of ['definition', 'currency', 'missing'] as const) assert.equal(reasonWords(reason, true), reasonWords(reason, false))
+  assert.equal(reasonWords(undefined, true), 'Not comparable')
+  assert.equal(reasonWords('transition', false), 'Fiscal year not 12 months')
+  assert.equal(reasonWords('after-transition', false), 'Year before was short')
+  assert.equal(reasonWords('negative-base', false), 'Year before zero or below')
+  assert.equal(reasonWords('before-plan', false), 'Year before not on your plan')
+})
+
+test('a served "first" stays first on a plan-cut history; the feature store saw it all', () => {
+  const revenue = [{ periodEnd: '2024-03-31', year: 2024, quarter: 'Q1', currency: 'USD' }, { periodEnd: '2024-06-30', year: 2024, quarter: 'Q2', currency: 'USD' }]
+  const growth = [{ periodEnd: '2024-03-31', year: 2024, value: null, emptyReason: null, growthReason: 'first', quarter: 'Q1' }]
+  assert.deepEqual(quarterGrowthPeriods(revenue, growth, { limited: true })!.rows.map((p) => p.reason), ['first', 'before-plan'])
+})
+
+test('a quarter whose revenue is empty keeps its served growth row and reason', () => {
+  const rows = [
+    qgRow('revenue', 2023, 'Q1', '2023-03-31', 10, {}, 'USD'),
+    qgRow('revenue', 2024, 'Q1', '2024-03-31', null, {}, 'USD'),
+    qgRow('revenue_growth_yoy', 2024, 'Q1', '2024-03-31', null, { growthReason: 'missing', comparedPeriodEnd: '2023-03-31' }),
+    qgRow('revenue', 2024, 'Q2', '2024-06-30', 12, {}, 'USD'),
+    qgRow('revenue_growth_yoy', 2024, 'Q2', '2024-06-30', 0.02, {}),
+  ]
+  const result = quarterGrowthPeriods(quarterlySeriesEveryCurrency(rows, 'revenue'), quarterlyGrowthRows(rows, 'revenueGrowth'))!
+  assert.deepEqual(result.rows.map((p) => [p.key, p.growth, p.reason ?? null]), [['2023-03-31', null, 'first'], ['2024-03-31', null, 'missing'], ['2024-06-30', 0.02, null]])
+})
+
+test('USD quarters 2022-23 then EUR 2024-25: every quarter stays and the change is marked', () => {
+  const rows: StatementRowLike[] = []
+  for (const year of [2022, 2023, 2024, 2025]) for (const quarter of ['Q1', 'Q2', 'Q3', 'Q4']) {
+    const end = `${year}-${ENDS[quarter]}`
+    const currency = year < 2024 ? 'USD' : 'EUR'
+    rows.push(qgRow('revenue', year, quarter, end, 100 + year, {}, currency))
+    rows.push(qgRow('revenue_growth_yoy', year, quarter, end, year === 2022 || year === 2024 ? null : 0.01, year === 2022 ? { growthReason: 'first' } : year === 2024 ? { growthReason: 'currency' } : {}))
+  }
+  // The latest-currency series alone would drop the USD quarters.
+  assert.equal(periodSeries(rows, 'revenue', 'quarterly').length, 8)
+  const result = quarterGrowthPeriods(quarterlySeriesEveryCurrency(rows, 'revenue'), quarterlyGrowthRows(rows, 'revenueGrowth'))!
+  assert.equal(result.rows.length, 16)
+  assert.deepEqual(result.rows.filter((p) => p.growth !== null).map((p) => p.year), [2023, 2023, 2023, 2023, 2025, 2025, 2025, 2025])
+  assert.ok(result.rows.filter((p) => p.year === 2024).every((p) => p.reason === 'currency'))
+  assert.deepEqual(result.breaks, [{ key: '2024-03-31', year: 2024, from: 'USD', to: 'EUR' }])
+})
+
+test('years before a currency change: the earlier currency from its code, or none', () => {
+  const row = (lineItemId: string, year: number, value: number | null, flags: Record<string, unknown>, currency: string | null = null): StatementRowLike => ({
+    lineItemId, displayLabel: lineItemId, value, currency, periodType: 'annual', fiscalYear: year, periodEnd: `${year}-12-31`,
+    source: lineItemId === 'revenue' ? 'fixture' : 'derived_reported_statements', dataQualityFlags: flags,
+  })
+  const rows = (earlier: unknown) => [
+    row('revenue_growth_yoy', 2017, null, { growthReason: 'first', earlierCurrency: earlier }),
+    row('revenue_growth_yoy', 2018, 0.04, { earlierCurrency: earlier }),
+    // No currencyChange marker on the first EUR year: the code alone names the earlier currency.
+    row('revenue', 2019, 1.2e9, { periodMonths: 12 }, 'EUR'),
+    row('revenue_growth_yoy', 2019, null, { growthReason: 'currency' }),
+    row('revenue', 2020, 1.3e9, { periodMonths: 12 }, 'EUR'),
+    row('revenue_growth_yoy', 2020, 0.083, {}),
+  ]
+  const coded = yearGrowthPeriods(annualSeriesEveryCurrency(rows('USD'), 'revenue'), annualGrowthRows(rows('USD'), 'revenueGrowth'))
+  assert.deepEqual(coded.rows.map((p) => [p.year, p.growth, p.reason ?? null, p.currency]), [[2017, null, 'first', 'USD'], [2018, 0.04, null, 'USD'], [2019, null, 'currency', 'EUR'], [2020, 0.083, null, 'EUR']])
+  assert.deepEqual(coded.breaks, [{ key: '2019-12-31', year: 2019, from: 'USD', to: 'EUR' }])
+  const unnamed = yearGrowthPeriods(annualSeriesEveryCurrency(rows(true), 'revenue'), annualGrowthRows(rows(true), 'revenueGrowth'))
+  assert.deepEqual(unnamed.rows.map((p) => [p.year, p.growth, p.reason ?? null, p.currency]), [[2017, null, 'first', null], [2018, 0.04, null, null], [2019, null, 'currency', 'EUR'], [2020, 0.083, null, 'EUR']])
+  assert.deepEqual(unnamed.breaks, [])
 })

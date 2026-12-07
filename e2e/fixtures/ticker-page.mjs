@@ -700,6 +700,13 @@ function qaqRows(statementType, periodType) {
       const q4 = period.quarter === 'Q4' ? { derived: 'annual_minus_q1_q2_q3' } : {}
       if (statement === 'income_statement') {
         add(period, statement, 'revenue', revenueOf(period.year, period.quarter), { flags: q4 })
+        // The other income lines a real quarter carries (about 19 rows per quarter with growth), so a
+        // whole quarterly income read would meet the plan's row cap; the page reads revenue alone.
+        const r = revenueOf(period.year, period.quarter)
+        for (const [id, share] of QAQ_OTHER_INCOME_LINES) {
+          const ratio = /share_of_revenue/.test(id)
+          add(period, statement, id, ratio ? share : share * r, ratio ? { row: { source: 'derived_reported_statements' } } : {})
+        }
         const growth = qaqQuarterGrowth(period, revenueOf)
         if (growth) add(period, statement, 'revenue_growth_yoy', growth.value, { flags: growth.flags, row: { source: 'derived_reported_statements', methodologyVersion: 'financial_ratios.quarterly_growth.v1' } })
       }
@@ -747,6 +754,15 @@ function qaqRows(statementType, periodType) {
   }
   return rows.sort((left, right) => right.periodEnd.localeCompare(left.periodEnd))
 }
+
+const QAQ_OTHER_INCOME_LINES = [
+  ['cost_of_revenue', 0.55], ['gross_profit', 0.45], ['operating_expenses', 0.17], ['operating_income', 0.28],
+  ['research_and_development', 0.08], ['selling_general_and_administrative', 0.09], ['interest_expense', 0.01],
+  ['income_tax_expense', 0.05], ['net_income', 0.22], ['ebitda', 0.33],
+  ['gross_profit_share_of_revenue', 0.45], ['operating_income_share_of_revenue', 0.28], ['net_income_share_of_revenue', 0.22],
+  ['cost_of_revenue_share_of_revenue', 0.55], ['operating_expenses_share_of_revenue', 0.17], ['income_tax_expense_share_of_revenue', 0.05],
+  ['research_and_development_share_of_revenue', 0.08],
+]
 
 /**
  * QAQ's revenue growth per quarter on the same quarter a year earlier, shaped as the feature store
@@ -955,7 +971,7 @@ function growthEdgeRows(statementType) {
     }
     const before = revenue[year - 1]
     const growth = { ...base, lineItemId: 'revenue_growth_yoy', displayLabel: 'Revenue growth', currency: null, source: 'derived_reported_statements' }
-    const era = eur ? {} : { earlierCurrency: true }
+    const era = eur ? {} : { earlierCurrency: 'USD' }
     const empty = (growthReason, emptyReason) => rows.push({ ...growth, value: null, ...(emptyReason ? { emptyReason } : {}), dataQualityFlags: { growthReason, ...era, ...(emptyReason ? { emptyReason } : {}) } })
     if (before === undefined) empty('first')
     else if (year === 2015) empty('transition')

@@ -45,6 +45,8 @@ export type PeriodInput = {
    * none is served, and the Growth block then says "Years only" in Quarters.
    */
   quarterGrowth?: { rows: GrowthPeriod[]; breaks: CurrencyBreak[]; limited: boolean } | null
+  /** The quarterly growth read failed: the block shows nothing rather than "Years only". */
+  quarterGrowthFailed?: boolean
   /** The reader's history tier and today's date: each series' plan edge is worked out from its own first quarter. */
   tier: HistoryTier
   today: string
@@ -124,7 +126,7 @@ export function periodViews(input: PeriodInput): PeriodViews {
       chart: window(revenueQ, quarters.revenue, 'Reported revenue by fiscal quarter', input.windows?.revenue),
       below: input.quarterGrowth?.rows.length
         ? <GrowthBlock rows={input.quarterGrowth.rows} breaks={input.quarterGrowth.breaks} quarters limited={input.quarterGrowth.limited} />
-        : <GrowthYearsOnly />,
+        : input.quarterGrowthFailed ? undefined : <GrowthYearsOnly />,
     } : years.revenue,
     margin: { actions: YEARS_ONLY },
     cash: cashRows.length

@@ -245,15 +245,19 @@ test('each view reads only the statements it draws, once', async ({ page }) => {
     const calls = await backendCalls()
     reads[view] = calls.flatMap((call) => {
       const url = new URL(call, stub)
-      return url.pathname.endsWith('/financial-statements') ? [`${url.searchParams.get('statementType')}/${url.searchParams.get('periodType')}`] : []
+      const item = url.searchParams.get('lineItemId')
+      // One entry per read: a later page of the same read is not another read.
+      if (!url.pathname.endsWith('/financial-statements') || Number(url.searchParams.get('page') || 0) > 0) return []
+      return [`${url.searchParams.get('statementType')}/${url.searchParams.get('periodType')}${item ? `:${item}` : ''}`]
     })
     console.log('RESOURCE_MEASUREMENT ' + JSON.stringify({ view, backend: calls.length, statements: reads[view].length, calls: calls.map((call) => call.split('?')[0].replace('/v1/tickers/QAQ/', '')) }))
     // Every statement read once.
     expect(new Set(reads[view]).size).toBe(reads[view].length)
   }
-  // Years splits each year into its quarters (income, cash flow); only Quarters draws quarter-end balances.
-  expect(reads.years.sort()).toEqual(['balance_sheet/annual', 'cash_flow/annual', 'cash_flow/quarterly', 'income_statement/annual', 'income_statement/quarterly'])
-  expect(reads.quarters.sort()).toEqual([...reads.years, 'balance_sheet/quarterly'].sort())
+  // Years splits each year into its quarters (revenue alone from the quarterly income statement,
+  // cash flow); only Quarters draws quarter-end balances and quarterly growth. Years 5, Quarters 7.
+  expect(reads.years.sort()).toEqual(['balance_sheet/annual', 'cash_flow/annual', 'cash_flow/quarterly', 'income_statement/annual', 'income_statement/quarterly:revenue'])
+  expect(reads.quarters.sort()).toEqual([...reads.years, 'balance_sheet/quarterly', 'income_statement/quarterly:revenue_growth_yoy'].sort())
 })
 
 test('a failed quarterly read is not "Years only"', async ({ page }) => {
@@ -269,6 +273,53 @@ test('a failed quarterly read is not "Years only"', async ({ page }) => {
     await expect(page.locator('#free-cash-flow [data-annual-only]')).toHaveCount(0)
     await expect(page.locator('#dividends [data-annual-only]')).toHaveCount(0)
     await expect(page.locator('#free-cash-flow')).not.toContainText(/Not reported/)
+  } finally {
+    await statementWindow('QAQ', 0)
+  }
+})
+
+/** QAQ's revenue quarters a reader of `years` gets, worked out from the fixture as the backend cuts it. */
+function quartersOnPlan(years: number): number {
+  const today = new Date().toISOString().slice(0, 10)
+  const since = `${Number(today.slice(0, 4)) - years}${today.slice(4, 10)}`
+  const read = tickerFinancialStatementsFixture as unknown as (ticker: string, statement: string, period: string) => { rows: Array<{ periodEnd: string; lineItemId: string }> }
+  return read('QAQ', 'income_statement', 'quarterly').rows.filter((row) => row.lineItemId === 'revenue' && row.periodEnd >= since).length
+}
+
+// The plan's row cap (50 rows signed out, 250 free, newest first) counts every income line; the
+// page reads revenue and its growth alone, so every quarter on the plan arrives in one page each.
+for (const plan of [{ name: 'signed out', years: 2, query: '' }, { name: 'free', years: 5, query: '&tier=free' }]) {
+  test(`under the ${plan.name} row cap every quarter on the plan arrives, one page per read`, async ({ page }) => {
+    await statementWindow('QAQ', plan.name === 'free' ? 0 : plan.years, plan.name === 'free' ? plan.years : 0, plan.query)
+    try {
+      const expected = quartersOnPlan(plan.years)
+      expect(expected).toBeGreaterThan(4)
+      // A whole quarterly income read would not fit in one page under this cap.
+      const whole = await (await fetch(`${stub}/v1/tickers/QAQ/financial-statements?statementType=income_statement&periodType=quarterly&limit=500`)).json()
+      expect(whole.truncated).toBe(true)
+      await backendCalls()
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.goto('/stocks/QAQ/fundamentals?period=quarters')
+      const window = page.locator('#revenue [data-quarters-view="window"]:visible')
+      // The overview strip draws one mark per real quarter served (the window's 20 slots may hold the locked stretch).
+      await expect(window.locator('rect[class*="mini"]')).toHaveCount(expected)
+      await expect(page.locator('#revenue [data-block="growth"] [data-growth-variant="wide"]:visible rect[class*="pickSlot"]')).toHaveCount(expected)
+      const income = (await backendCalls()).filter((call) => call.includes('/financial-statements') && call.includes('statementType=income_statement') && call.includes('periodType=quarterly'))
+      expect(income.filter((call) => /[?&]page=[1-9]/.test(call))).toEqual([])
+      expect(income.map((call) => new URL(call, stub).searchParams.get('lineItemId')).sort()).toEqual(['revenue', 'revenue_growth_yoy'])
+    } finally {
+      await statementWindow('QAQ', 0)
+    }
+  })
+}
+
+test('a failed quarterly growth read is not "Years only"', async ({ page }) => {
+  await statementWindow('QAQ', 0, 0, '&failQuarterly=revenue_growth_yoy')
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/stocks/QAQ/fundamentals?period=quarters')
+    await expect(page.locator('#revenue [data-quarters-view="window"]:visible')).toBeVisible()
+    await expect(page.locator('#revenue [data-block="growth"]')).toHaveCount(0)
   } finally {
     await statementWindow('QAQ', 0)
   }

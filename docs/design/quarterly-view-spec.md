@@ -69,6 +69,17 @@ Sits under Revenue's main chart in both views. The prototype code is in `GrowthC
 - The first year on record draws nothing.
 - On a history cut by the reader's plan, the first year shown uses the served growth value when there is one; otherwise its label reads "Year before not on your plan", and nothing is drawn.
 - Until the pipeline serves the fiscal-year length (`periodMonths`, `growthReason`), a year whose end is outside 350–380 days after the year before is treated as a transition, and the next year as "Year before was short". Served values win.
+- "Definition changed" and "Not comparable" (no single comparable period) complete the list.
+
+On a quarter (Quarters view; coordinator decision, 2026-12-07) the same reasons read:
+- "Year-ago quarter zero or below"
+- "Reporting currency changed"
+- "Fiscal calendar changed" (the feature store's `transition` covers a fiscal year not 12 months and quarters more than 20 days apart)
+- "Follows a calendar change" (`after-transition`)
+- "Definition changed", "Not comparable"
+- "First year of quarters" draws nothing, as the first year does.
+- "Year-ago quarter not on your plan": only a quarter with no served growth row and no quarter a year earlier on the reader's plan. A served `first` stays first: the feature store saw the full history.
+- A value across quarters of different lengths (`periodDaysDiffer`) is drawn, and its label adds "14 weeks vs 13" (or "92 days vs 85").
 
 **Currency change.** A dotted line at the change and the tag "Reports in EUR from 2019" at the top of the plot.
 
@@ -122,8 +133,9 @@ Sits under Revenue's main chart in both views. The prototype code is in `GrowthC
 
 - `?period=quarters` opens Quarters; no parameter is Years. There is no prototype switch.
 - Inflation is not served: the Growth block draws the "no price series" case and shows no pace word.
-- Quarterly growth is served (finance-feature-store `financial_ratios.quarterly_growth.v1`, on the quarterly income read): in Quarters the Growth block draws each quarter on the same quarter a year earlier, with the annual chart's reasons and marks; rows without a fiscal quarter are skipped. A value across quarters of different lengths (`periodDaysDiffer`) adds one line to its hover label, "14 weeks vs 13" (or "92 days vs 85"). A quarter with no growth row is "Not comparable", or draws nothing when no quarter ends a year before it. A company with quarters but no quarterly growth keeps "Years only".
+- Quarterly growth is served (finance-feature-store `financial_ratios.quarterly_growth.v1`, read on its own as `lineItemId=revenue_growth_yoy`): in Quarters the Growth block draws each quarter on the same quarter a year earlier, with the annual chart's reasons and marks; rows without a fiscal quarter are skipped. A value across quarters of different lengths (`periodDaysDiffer`) adds one line to its hover label, "14 weeks vs 13" (or "92 days vs 85"). A quarter with no growth row is "Not comparable", or draws nothing when no quarter ends a year before it. A company with quarters but no quarterly growth keeps "Years only".
 - The plan window is served: `financial-statements` and `corporate-actions` carry `historyWindow` `{tier, years, since, earlierPeriodsExist}` (finance-backend 84ddf72, README "Plan History Window"). The lock is drawn only when `earlierPeriodsExist` is true and the series' own first period ends near `since`; revenue reads the quarterly income window, free cash flow the quarterly cash-flow window, dividends the corporate-actions window. "Year before not on your plan" follows the annual income window. When `historyWindow` is absent or null (an older backend, a failed probe), the date rule on `HISTORY_YEARS` is the fallback. `HISTORY_YEARS` still names the next plan's years in the prompts. Locked bars come from a fixed seed.
+- Statement reads per page view (finance-backend `GET /v1/tickers/{ticker}/financial-statements`, in parallel): Years 5 (income annual, balance annual, cash flow annual, cash flow quarterly, quarterly income `lineItemId=revenue`); Quarters 7 (those, plus quarterly income `lineItemId=revenue_growth_yoy` and balance quarterly). The page uses only revenue and revenue growth from the quarterly income statement, so it reads those line items alone: the backend's plan row cap (`event_rows`: 50 signed out, 250 free, 500 subscription, newest period first) counts every income line, and the frontoffice pages through a truncated read, so a whole quarterly income read cost several requests per view. Filtered, each fits in one page on every plan (8 and 20 quarters). The quarterly cash-flow read is not filtered yet (free cash flow needs its components).
 - Fixture tickers QAQ (quarters, with quarterly growth: a 14-week quarter, a `definition` gap, a quarter with no row), QAS (quarters without quarterly growth) and QAGX (growth reasons, in the feature store's served shape) exist only in the e2e stub.
 
 ## 8. Pipeline fields needed
