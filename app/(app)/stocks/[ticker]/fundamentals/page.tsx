@@ -7,18 +7,18 @@ import { cashForOwners } from '@/lib/cash-for-owners'
 import { annualSeries, dividendHistory, lineItemOrigin, measureOrigin } from '@/lib/statement-reading'
 import { getStockResearchData } from '@/lib/stock-research'
 import { resolveDisplayCurrency } from '@/lib/display-currency-server'
-import { quarterlyOverrides, type SeriesSet } from '@/components/stocks/fundamentals/quarterly-charts'
-import { hasQuarters, quarterlyVariant, rowsOfPeriod, statementPeriod } from '@/lib/statement-period'
+import { periodOverrides, type SeriesSet } from '@/components/stocks/fundamentals/period-views'
+import { hasQuarters, rowsOfPeriod, statementPeriod } from '@/lib/statement-period'
 import type { StatementRowLike } from '@/lib/statement-reading'
 
-export default async function FundamentalsPage({ params, searchParams }: { params: Promise<{ ticker: string }>; searchParams: Promise<{ currency?: string | string[]; qv?: string | string[]; period?: string | string[]; qlock?: string | string[] }> }) {
+export default async function FundamentalsPage({ params, searchParams }: { params: Promise<{ ticker: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { ticker: rawTicker } = await params
   const ticker = rawTicker.toUpperCase()
   // `?currency=`: amounts in that currency, converted by the backend at each value's date (founder, 2026-11-05).
   const query = await searchParams
   const displayCurrency = await resolveDisplayCurrency(query.currency).catch(() => null)
-  // Quarterly design exploration (2026-12-07), PROTOTYPE: `?qv=a|b|c`; without it the page is unchanged.
-  const variant = quarterlyVariant(query.qv)
+  // Quarterly design exploration (2026-12-07), PROTOTYPE: `?qv=1`; without it the page is unchanged.
+  const variant = query.qv === '1'
   // Reported values only (Spec "Página de ticker — leitura em camadas V1",
   // founder decision 2026-10-04): annual revenue from the statements, and the
   // dividends the corporate-actions read model reports. Everything derived is
@@ -42,15 +42,17 @@ export default async function FundamentalsPage({ params, searchParams }: { param
     const history = capitalHistory(balanceRows, cashRows)
     return {
       revenue: annualSeries(incomeRows, 'revenue'),
+      revenueGrowth: annualSeries(incomeRows, 'revenueGrowth'),
       margins: annualSeries(incomeRows, 'operatingIncomeShare'),
       cashDebt: history.cashDebt,
       fcf: cashForOwners(cashRows).points,
       dividendsPaid: history.dividends,
     }
   }
-  const quarterly = variant && quarterlyReads ? quarterlyOverrides({
-    variant,
+  const quarterly = variant && quarterlyReads ? periodOverrides({
     period: statementPeriod(query.period),
+    mode: query.qm === 'focus' || query.qm === 'multiples' ? query.qm : 'window',
+    controls: query.qc === 'annotate' ? 'annotate' : 'bar',
     signedOut: query.qlock === '1',
     hasQuarters: quarterlyReads.some((read) => hasQuarters(rowsOf(read))),
     ticker,

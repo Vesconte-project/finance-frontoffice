@@ -36,7 +36,16 @@ export default function RevenueChapter({
   origin = null,
   amountChart,
   extraActions,
+  growthChart,
+  hideUnits = false,
+  historyLocked = false,
 }: {
+  /** Quarterly exploration: older years are locked for this reader, not being built. */
+  historyLocked?: boolean
+  /** Quarterly exploration: replaces the % growth chart. */
+  growthChart?: ReactNode
+  /** Quarterly exploration: growth is drawn on the amount chart, so no unit toggle. */
+  hideUnits?: boolean
   /** Quarterly exploration (`?qv=`): replaces the amount chart. */
   amountChart?: ReactNode
   /** Quarterly exploration: a control or mark beside the unit toggle. */
@@ -68,7 +77,7 @@ export default function RevenueChapter({
       actions={shown.length > 0 ? (
         <>
           {extraActions}
-          <SegmentedControl options={options} value={view} onChange={setView} ariaLabel="Revenue in" analyticsId="ticker_revenue_unit" />
+          {hideUnits ? null : <SegmentedControl options={options} value={view} onChange={setView} ariaLabel="Revenue in" analyticsId="ticker_revenue_unit" />}
         </>
       ) : null}
       aside={(
@@ -79,7 +88,7 @@ export default function RevenueChapter({
     >
       {shown.length === 0 ? (
         <BeingBuilt size="chart">Ten years of revenue, split by business, is being added.</BeingBuilt>
-      ) : view === amount ? (
+      ) : view === amount || hideUnits ? (
         <div className={styles.chartPanel}>
           {amountChart ?? <ReportedBars
             slim
@@ -95,13 +104,13 @@ export default function RevenueChapter({
           />}
           <p className={styles.chartNote}>
             <BeingBuiltBadge />{' '}
-            {growth.length > 0
+            {historyLocked ? 'The split by business is being added.' : growth.length > 0
               ? (shown.length < 10 ? 'Earlier years and the split by business are being added.' : 'The split by business is being added.')
               : (shown.length < 10 ? 'Growth, earlier years and the split by business are being added.' : 'Growth and the split by business are being added.')}
           </p>
         </div>
       ) : (
-        growth.length > 0 ? <div className={styles.chartPanel}><ReportedBars
+        growthChart ? <div className={styles.chartPanel}>{growthChart}</div> : growth.length > 0 ? <div className={styles.chartPanel}><ReportedBars
           slim
           ariaLabel="Annual revenue growth against the year before"
           bars={growth.map((point) => ({ key: point.periodEnd, value: point.value,

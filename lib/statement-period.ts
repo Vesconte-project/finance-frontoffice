@@ -1,18 +1,11 @@
 /**
  * Years or quarters for the statement charts (quarterly design exploration, 2026-12-07).
  *
- * PROTOTYPE. Three variants are drawn from this module behind `?qv=a|b|c`; the
- * founder picks one, and the chosen one is rebuilt properly (see the report).
+ * PROTOTYPE (round 2 behind `?qv=1`); the chosen design is rebuilt properly.
  */
 import type { ReportedPoint, StatementRowLike } from './statement-reading'
 
 export type StatementPeriod = 'annual' | 'quarterly'
-export type QuarterlyVariant = 'a' | 'b' | 'c'
-
-export function quarterlyVariant(raw: string | string[] | undefined): QuarterlyVariant | null {
-  const value = Array.isArray(raw) ? raw[0] : raw
-  return value === 'a' || value === 'b' || value === 'c' ? value : null
-}
 
 export function statementPeriod(raw: string | string[] | undefined): StatementPeriod {
   const value = Array.isArray(raw) ? raw[0] : raw

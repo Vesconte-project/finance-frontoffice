@@ -23,7 +23,7 @@ import {
   type SeriesOrigin,
 } from '@/lib/statement-reading'
 import type { StockResearchData } from '@/lib/stock-research'
-import type { ChapterOverride, QuarterlyOverrides } from '@/components/stocks/fundamentals/quarterly-charts'
+import type { ChapterOverride, PeriodOverrides } from '@/components/stocks/fundamentals/period-views'
 import { formatFullDay } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
 
@@ -337,7 +337,7 @@ export default function StockFundamentalsResearch({
   quarterly,
 }: {
   /** Quarterly design exploration (`?qv=a|b|c`): chart overrides per chapter. */
-  quarterly?: QuarterlyOverrides
+  quarterly?: PeriodOverrides
   /** Free cash flow and what it is made of (spec 3.2, 3.3). */
   cash?: CashForOwners | null
   data: StockResearchData
@@ -363,7 +363,7 @@ export default function StockFundamentalsResearch({
           <>
             {quarterly?.top}
             {/* A series is labelled in its own rows' currency: converted only when every amount converted. */}
-            <RevenueChapter points={revenue} currency={revenue[0]?.currency ?? data.currency} growth={revenueGrowth} origin={revenueOrigin} amountChart={quarterly?.revenue?.chart} extraActions={quarterly?.revenue?.actions} />
+            <RevenueChapter points={revenue} currency={revenue[0]?.currency ?? data.currency} growth={revenueGrowth} origin={revenueOrigin} amountChart={quarterly?.revenue?.chart} extraActions={quarterly?.revenue?.actions} growthChart={quarterly?.revenue?.growthChart} hideUnits={quarterly?.revenue?.hideUnits} historyLocked={quarterly?.revenue?.historyLocked} />
             <OperatingMarginChapter data={data} sinceYear={revenue.length ? revenue[0].year : null} history={operatingMargins} override={quarterly?.margin} />
             <CashAndDebtChapter data={data} history={capital?.cashDebt ?? []} leases={capital?.leases ?? []} maturities={capital?.maturities ?? null} origin={debtOrigin} override={quarterly?.cash} />
             <CashForOwnersChapter cash={cash} band override={quarterly?.fcf} />

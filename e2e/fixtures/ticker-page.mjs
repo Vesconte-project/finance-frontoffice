@@ -31,6 +31,8 @@ const FIXTURE_TICKERS = {
   QAFAIL: {name:'Qa Failed History Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
   // Quarterly design exploration: a foreign private issuer (20-F) that reports years only.
   QAF: { name: 'Qa Foreign Filer plc', price: 58.2, change: 0.4, changePercent: 0.69, marketCapText: '$62B' },
+  // Quarterly exploration round 2: fifteen fiscal years with quarters, free cash flow negative in some quarters.
+  QAQ: { name: 'Qa Fifteen Years of Quarters Inc.', price: 212.4, change: 1.1, changePercent: 0.52, marketCapText: '$1.2T' },
   QAS: { name: 'Qa Short Inc.', price: 341.07, change: 2.41, changePercent: 0.71, marketCapText: '$4.98T' },
   QAM: { name: 'Quality Assurance Micro Devices, Inc.', price: 630.63, change: -4.12, changePercent: -0.65, marketCapText: '$1.03T' },
   QAL: {
@@ -636,7 +638,91 @@ export function cutStatementWindow(payload, years) {
   return { ...payload, rows, count: rows.length }
 }
 
+/**
+ * QAQ: FY2011-FY2025 (years end Sep 30) and FY2026 Q1-Q3, every statement in both
+ * periods. Annual flows are the sum of their quarters; Q4 is worked out from the
+ * annual report, cash-flow Q2/Q3 from year-to-date totals. Free cash flow is
+ * negative in Q1 of some years. Quarterly `revenue_growth_yoy` stands for the
+ * backend series proposed in round 2 (not served today: feature-store
+ * `financial_ratios.py` publishes growth and shares of revenue for annual
+ * periods only). Invented.
+ */
+function qaqRows(statementType, periodType) {
+  const rows = []
+  const add = (period, statement, lineItemId, value, extra = {}) => rows.push({
+    symbol: 'QAQ', statementType: statement, lineItemId, displayLabel: LINE_LABELS[lineItemId] ?? lineItemId, value,
+    currency: /share_of_revenue|growth_yoy/.test(lineItemId) ? null : 'USD',
+    periodType: period.quarter ? 'quarterly' : 'annual', fiscalYear: period.year, fiscalQuarter: period.quarter ?? null,
+    periodEnd: period.periodEnd, knownAt: `${period.periodEnd}T00:00:00Z`, source: 'fixture', sourceUpdatedAt: null, ingestedAt: null,
+    methodologyVersion: 'fixture', dataQualityFlags: { periodCalendar: 'fiscal', ...(extra.flags ?? {}) }, ...(extra.row ?? {}),
+  })
+  const season = { Q1: 0.23, Q2: 0.24, Q3: 0.25, Q4: 0.28 }
+  const revenueOf = (year, quarter) => 60e9 * 1.08 ** (year - 2011) * season[quarter] * (1 + 0.03 * Math.sin(year * 1.7 + quarter.charCodeAt(1)))
+  const fcfOf = (year, quarter) => {
+    const base = revenueOf(year, quarter) * 0.2
+    return quarter === 'Q1' && year % 3 === 0 ? -base * 0.45 : quarter === 'Q1' ? base * 0.4 : base * (quarter === 'Q4' ? 1.3 : 1)
+  }
+  const quarters = []
+  for (let year = 2011; year <= 2026; year += 1) for (const quarter of ['Q1', 'Q2', 'Q3', 'Q4']) {
+    if (year === 2026 && quarter === 'Q4') continue
+    quarters.push({ year, quarter, periodEnd: quarterEnd(year, quarter) })
+  }
+  const statement = statementType ?? 'income_statement'
+  if (periodType === 'quarterly') {
+    for (const period of quarters) {
+      const q4 = period.quarter === 'Q4' ? { derived: 'annual_minus_q1_q2_q3' } : {}
+      if (statement === 'income_statement') {
+        add(period, statement, 'revenue', revenueOf(period.year, period.quarter), { flags: q4 })
+        if (period.year > 2011) add(period, statement, 'revenue_growth_yoy', revenueOf(period.year, period.quarter) / revenueOf(period.year - 1, period.quarter) - 1, { row: { source: 'derived_reported_statements' } })
+      }
+      if (statement === 'cash_flow') {
+        const flags = { Q2: { derived: 'ytd_q2_minus_q1' }, Q3: { derived: 'ytd_q3_minus_ytd_q2' }, Q4: q4 }[period.quarter] ?? {}
+        add(period, statement, 'free_cash_flow', fcfOf(period.year, period.quarter), { flags, row: { definitionId: 'sec_selection.free_cash_flow.v1' } })
+        add(period, statement, 'dividends_paid_amount', 1e9 + (period.year - 2011) * 0.1e9, { flags, row: { source: 'derived_reported_statements' } })
+      }
+      if (statement === 'balance_sheet') {
+        const i = (period.year - 2011) * 4 + Number(period.quarter[1])
+        const cash = 20e9 + i * 0.5e9 + (period.quarter === 'Q1' ? -3e9 : 0)
+        const debt = 30e9 + i * 0.2e9
+        const known = period.periodEnd
+        add(period, statement, 'cash_and_equivalents', cash, { row: { knownAt: known } })
+        add(period, statement, 'total_debt', debt, { row: { knownAt: known } })
+        add(period, statement, 'net_cash', cash - debt, { flags: { inputValues: { cash_and_equivalents: cash, total_debt: debt }, inputKnownAt: { cash_and_equivalents: known, total_debt: known } }, row: { source: 'derived_reported_statements' } })
+      }
+    }
+  } else {
+    for (let year = 2011; year <= 2025; year += 1) {
+      const period = { year, periodEnd: `${year}-09-30` }
+      const sum = (of) => ['Q1', 'Q2', 'Q3', 'Q4'].reduce((acc, quarter) => acc + of(year, quarter), 0)
+      if (statement === 'income_statement') {
+        add(period, statement, 'revenue', sum(revenueOf))
+        add(period, statement, 'operating_income', sum(revenueOf) * 0.28)
+        add(period, statement, 'operating_income_share_of_revenue', 0.26 + 0.004 * (year - 2011), { row: { source: 'derived_reported_statements' } })
+        if (year > 2011) add(period, statement, 'revenue_growth_yoy', sum(revenueOf) / ['Q1', 'Q2', 'Q3', 'Q4'].reduce((acc, quarter) => acc + revenueOf(year - 1, quarter), 0) - 1, { row: { source: 'derived_reported_statements' } })
+      }
+      if (statement === 'cash_flow') {
+        add(period, statement, 'free_cash_flow', sum(fcfOf), { row: { definitionId: 'sec_selection.free_cash_flow.v1' } })
+        add(period, statement, 'dividends_paid_amount', (1e9 + (year - 2011) * 0.1e9) * 4, { row: { source: 'derived_reported_statements' } })
+      }
+      if (statement === 'balance_sheet') {
+        const i = (year - 2011) * 4 + 4
+        const cash = 20e9 + i * 0.5e9
+        const debt = 30e9 + i * 0.2e9
+        const known = period.periodEnd
+        add(period, statement, 'cash_and_equivalents', cash, { row: { knownAt: known } })
+        add(period, statement, 'total_debt', debt, { row: { knownAt: known } })
+        add(period, statement, 'net_cash', cash - debt, { flags: { inputValues: { cash_and_equivalents: cash, total_debt: debt }, inputKnownAt: { cash_and_equivalents: known, total_debt: known } }, row: { source: 'derived_reported_statements' } })
+      }
+    }
+  }
+  return rows.sort((left, right) => right.periodEnd.localeCompare(left.periodEnd))
+}
+
 export function tickerFinancialStatementsFixture(ticker, statementType, periodType = null) {
+  if (ticker === 'QAQ') {
+    const rows = qaqRows(statementType, periodType === 'quarterly' ? 'quarterly' : 'annual')
+    return { available: true, reason: rows.length ? null : 'no_financial_statement_rows', symbol: ticker, latestOnly: true, limit: 500, truncated: false, count: rows.length, rows }
+  }
   if (periodType === 'quarterly') {
     const rows = quarterlyStatementRows(ticker, statementType)
     return { available: true, reason: rows.length ? null : 'no_financial_statement_rows', symbol: ticker, latestOnly: true, limit: 500, truncated: false, count: rows.length, rows }
