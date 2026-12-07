@@ -20,7 +20,7 @@ export type UniverseKind = (typeof UNIVERSE_KINDS)[number]
 export const CHOSEN_KINDS: readonly UniverseKind[] = ['one', 'list']
 /**
  * The universe kinds the run index can filter on today: no stored run records its rule yet
- * (V22, BE-6), so finance-backend (483d953) answers 422 to any other kind. Widen with BE-6.
+ * (V23, BE-6), so finance-backend (483d953) answers 422 to any other kind. Widen with BE-6.
  */
 export const RUN_FILTER_KINDS = ['one', 'list'] as const
 export type RunFilterKind = (typeof RUN_FILTER_KINDS)[number]
