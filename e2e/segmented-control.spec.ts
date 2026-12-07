@@ -14,6 +14,8 @@ function timeframe(page: Page): Locator {
 
 async function openTicker(page: Page) {
   await page.goto(`/stocks/${TICKER}`)
+  // While the streamed chrome replaces its fallback, two ready sections can exist for a moment.
+  await expect(page.locator('[data-ticker-chrome="ready"]')).toHaveCount(1)
   await expect(page.locator('[data-ticker-chrome="ready"] [data-ticker-price]')).toBeVisible()
   await expect(timeframe(page).locator('[data-segmented-drop][data-placed="true"]')).toBeVisible()
 }

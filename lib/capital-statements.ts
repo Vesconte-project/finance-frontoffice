@@ -1,9 +1,10 @@
 /** Exact canonical annual facts. No cash/profit reconciliation or inferred shares. */
-import type { StatementRowLike, ReportedPoint } from './statement-reading'
+import { quarterOf, type StatementRowLike, type ReportedPoint } from './statement-reading'
+import type { StatementPeriod } from './statement-period'
 
 type Row = StatementRowLike & { statementType?: string; knownAt?: string; dataQualityFlags?: unknown }
 type SelectedPoint = ReportedPoint & { evidence: Row }
-export type CashDebtPoint = { periodEnd: string; year: number; cash: number; debt: number; netCash: number; currency: string }
+export type CashDebtPoint = { periodEnd: string; year: number; cash: number; debt: number; netCash: number; currency: string; quarter?: string }
 export type CapitalHistory = {
   cashDebt: CashDebtPoint[]; dividends: ReportedPoint[]; buybacks: ReportedPoint[]; shares: ReportedPoint[]
   /** Operating-lease liabilities, kept apart from debt (spec "Definições próprias das rubricas V1", 3.8). */
@@ -68,9 +69,10 @@ function annualNewest(rows: readonly Row[], id: string, statement: string): Row[
   })
 }
 
-function annual(rows: readonly Row[], id: string, statement: string, derived = false): SelectedPoint[] {
+function annual(rows: readonly Row[], id: string, statement: string, derived = false, period: StatementPeriod = 'annual'): SelectedPoint[] {
   const seen = new Set<string>()
-  const candidates = rows.filter(row => row.lineItemId === id && row.periodType === 'annual'
+  const candidates = rows.filter(row => row.lineItemId === id && row.periodType === period
+    && (period === 'annual' || Boolean(row.fiscalQuarter))
     && (!row.statementType || row.statementType === statement)
     && (derived ? row.source === 'derived_reported_statements' : row.source !== 'derived_reported_statements')
     && /^\d{4}-\d{2}-\d{2}$/.test(row.periodEnd)
@@ -86,14 +88,15 @@ function annual(rows: readonly Row[], id: string, statement: string, derived = f
   return chosen.filter(row => row.value !== null && Number.isFinite(row.value)
     && (!id.endsWith('_amount') || row.value >= 0)
     && (id === 'shares_outstanding' ? row.value > 0 : Boolean(currency) && row.currency === currency))
-    .map(row=>({periodEnd:row.periodEnd,year:row.fiscalYear ?? Number(row.periodEnd.slice(0,4)),value:row.value as number,currency:row.currency,evidence:row}))
+    .map(row=>({periodEnd:row.periodEnd,year:row.fiscalYear ?? Number(row.periodEnd.slice(0,4)),value:row.value as number,currency:row.currency,...quarterOf(row),evidence:row}))
 }
 
-export function capitalHistory(balance: readonly Row[], cashflow: readonly Row[]): CapitalHistory {
-  const cash=annual(balance,'cash_and_equivalents','balance_sheet')
-  const debt=annual(balance,'total_debt','balance_sheet')
-  const net=annual(balance,'net_cash','balance_sheet',true)
-  const plain=(point:SelectedPoint):ReportedPoint=>({periodEnd:point.periodEnd,year:point.year,value:point.value,currency:point.currency})
+/** Annual by default; `quarterly` reads a quarterly read of the same route the same way. */
+export function capitalHistory(balance: readonly Row[], cashflow: readonly Row[], period: StatementPeriod = 'annual'): CapitalHistory {
+  const cash=annual(balance,'cash_and_equivalents','balance_sheet',false,period)
+  const debt=annual(balance,'total_debt','balance_sheet',false,period)
+  const net=annual(balance,'net_cash','balance_sheet',true,period)
+  const plain=(point:SelectedPoint):ReportedPoint=>({periodEnd:point.periodEnd,year:point.year,value:point.value,currency:point.currency,...(point.quarter?{quarter:point.quarter}:{}),...(point.derived?{derived:point.derived}:{})})
   const cashDebt=net.flatMap(point=>{
     const c=cash.find(row=>row.periodEnd===point.periodEnd)
     const d=debt.find(row=>row.periodEnd===point.periodEnd)
@@ -104,10 +107,10 @@ export function capitalHistory(balance: readonly Row[], cashflow: readonly Row[]
       && typeof c.evidence.knownAt==='string' && typeof d.evidence.knownAt==='string'
       && known?.cash_and_equivalents===c.evidence.knownAt.slice(0,10) && known?.total_debt===d.evidence.knownAt.slice(0,10)
     return coherent && c && d && point.currency && c.currency===point.currency && d.currency===point.currency && c.value>=0 && d.value>=0
-      ? [{periodEnd:point.periodEnd,year:point.year,cash:c.value,debt:d.value,netCash:point.value,currency:point.currency}] : []
+      ? [{periodEnd:point.periodEnd,year:point.year,cash:c.value,debt:d.value,netCash:point.value,currency:point.currency,...(point.quarter?{quarter:point.quarter}:{})}] : []
   })
-  return {cashDebt,dividends:annual(cashflow,'dividends_paid_amount','cash_flow',true).map(plain),
-    buybacks:annual(cashflow,'share_repurchases_amount','cash_flow',true).map(plain),shares:annual(balance,'shares_outstanding','balance_sheet').map(plain),
+  return {cashDebt,dividends:annual(cashflow,'dividends_paid_amount','cash_flow',true,period).map(plain),
+    buybacks:annual(cashflow,'share_repurchases_amount','cash_flow',true,period).map(plain),shares:annual(balance,'shares_outstanding','balance_sheet',false,period).map(plain),
     leases:annual(balance,'operating_lease_liability','balance_sheet').filter(point=>point.value>=0).map(plain),
     maturities:debtMaturities(balance)}
 }

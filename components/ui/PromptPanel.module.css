@@ -675,3 +675,158 @@
     animation: none;
   }
 }
+
+/*
+ * The small form (founder, 2026-12-07: "it always has to use the same format"). When the
+ * panel's own width is under 17.5rem — a chart's locked stretch on a phone, a narrow side
+ * card — every surface draws the same panel smaller: the constellation and glyph reduced,
+ * one short line (`short`, else the status label and title), and the primary action only when
+ * the panel has a short line (otherwise every action, stacked).
+ * Decided here by container width, never by the page. Compact inline lines keep their own form.
+ */
+.short {
+  display: none;
+}
+
+@container (max-width: 17.5rem) {
+  .prompt:not([data-compact])[data-surface] .visual {
+    height: 56px;
+  }
+
+  .prompt:not([data-compact])[data-surface] .badge {
+    top: 50%;
+    width: 34px;
+    height: 34px;
+    margin: -17px 0 0 -17px;
+    border-width: 1.5px;
+  }
+
+  .prompt:not([data-compact])[data-surface] .glyph {
+    width: 15px;
+    height: 15px;
+  }
+
+  .prompt:not([data-compact])[data-surface] .name,
+  .prompt:not([data-compact])[data-surface] .points,
+  .prompt:not([data-compact])[data-surface] .note,
+  .prompt:not([data-compact])[data-surface] .reference {
+    display: none;
+  }
+
+  .prompt:not([data-compact])[data-surface] .body {
+    max-width: none;
+    padding: 12px 14px 14px;
+    align-items: center;
+    text-align: center;
+  }
+
+  .prompt:not([data-compact])[data-surface] .status {
+    align-self: center;
+  }
+
+  .prompt:not([data-compact])[data-surface] .title {
+    margin-top: 6px;
+    padding-right: 0;
+    font-size: 16px;
+  }
+
+  /*
+   * With a short line, the status, title and description stay for screen readers only.
+   * Without one, the title and description stay visible, smaller.
+   */
+  .prompt:not([data-compact])[data-surface] .body:not([data-has-short]) .description {
+    margin-top: 4px;
+    font-size: 13px;
+    line-height: 1.35;
+  }
+
+  .prompt:not([data-compact])[data-surface] .body[data-has-short] .short {
+    display: block;
+    margin: 0;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.3;
+    text-wrap: balance;
+  }
+
+  .prompt:not([data-compact])[data-surface] .body[data-has-short] .status,
+  .prompt:not([data-compact])[data-surface] .body[data-has-short] .title,
+  .prompt:not([data-compact])[data-surface] .body[data-has-short] .description {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    margin: 0;
+  }
+
+  .prompt:not([data-compact])[data-surface] .actions {
+    width: 100%;
+    margin-top: 10px;
+    justify-content: center;
+  }
+
+  .prompt:not([data-compact])[data-surface] .actions > :first-child {
+    flex: 1 1 auto;
+  }
+
+  /*
+   * A panel written for the small form (it has a short line, e.g. a chart's locked stretch)
+   * keeps its primary action only. Any other panel keeps every action, stacked, so a dialog on a
+   * narrow phone never loses its second way out (export's "Sign in").
+   */
+  .prompt:not([data-compact])[data-surface] .body[data-has-short] .actions > :not(:first-child) {
+    display: none;
+  }
+
+  .prompt:not([data-compact])[data-surface] .body:not([data-has-short]) .actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+}
+
+/*
+ * The narrowest small form (founder, 2026-12-07): under 11rem — a locked stretch of a
+ * few quarters on a phone — the visual shrinks again and the primary action may wrap to two
+ * lines, so the panel needs half a phone chart at most. Still decided here, by container width.
+ */
+@container (max-width: 11rem) {
+  .prompt:not([data-compact])[data-surface] .visual {
+    height: 40px;
+  }
+
+  .prompt:not([data-compact])[data-surface] .badge {
+    width: 26px;
+    height: 26px;
+    margin: -13px 0 0 -13px;
+  }
+
+  .prompt:not([data-compact])[data-surface] .glyph {
+    width: 12px;
+    height: 12px;
+  }
+
+  .prompt:not([data-compact])[data-surface] .body {
+    padding: 8px 8px 10px;
+  }
+
+  .prompt:not([data-compact])[data-surface] .body[data-has-short] .short {
+    font-size: 13px;
+  }
+
+  .prompt:not([data-compact])[data-surface] .actions {
+    margin-top: 8px;
+  }
+
+  .prompt:not([data-compact])[data-surface] .actions > :first-child {
+    height: auto;
+    min-height: 32px;
+    padding: 6px 8px;
+    white-space: normal;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+}

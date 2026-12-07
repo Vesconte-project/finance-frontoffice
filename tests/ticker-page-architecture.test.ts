@@ -327,8 +327,9 @@ test('Fundamentals and Financials follow the accepted ticker Spec (PRD-78, phase
   assert.match(fundamentals, /id="operating-margin"/)
   assert.match(fundamentals, /id="cash-and-debt"/)
   assert.match(fundamentals, /id="dividends"/)
-  // Growth is the backend's (ENG-170): the "% growth" view is Being built.
-  assert.match(revenue, /'% growth'/)
+  // Growth is the backend's (ENG-170): its own block under the chart, no $ / % growth switch.
+  assert.doesNotMatch(revenue, /'% growth'|SegmentedControl/)
+  assert.match(revenue, /below\?: ReactNode/)
   assert.doesNotMatch(revenue, /Math\.pow|\*\* \(1 \//)
   // Operating margin: the card is "Since {year}" and the net margin is the chapter's footer.
   assert.match(fundamentals, /`Since \$\{sinceYear\}`/)
@@ -451,9 +452,11 @@ test('Business and Ownership & Capital follow the accepted ticker Spec (PRD-78, 
   assert.match(story, /node === 'debt' \? cashDebt\?\.debt \?\? null : node === 'cash' \? cashDebt\?\.cash \?\? null : null/)
   assert.match(story, /at the end of fiscal \{cashDebt\.year\}/)
   assert.doesNotMatch(story, /marketCap \+|\+ cashDebt|- cashDebt/)
-  // Revenue: the note no longer announces growth as coming when the growth view has data.
+  // Revenue: the note no longer announces growth as coming when growth is served, and a plan's
+  // history window is not "earlier years being added".
   const revenue = readRepoFile('components/stocks/fundamentals/RevenueChapter.tsx')
-  assert.match(revenue, /growth\.length > 0\s*\? \(shown\.length < 10 \? 'Earlier years and the split by business are being added\.' : 'The split by business is being added\.'\)/)
+  assert.match(revenue, /growth\.length > 0\s*\? \(fewYears \? 'Earlier years and the split by business are being added\.' : 'The split by business is being added\.'\)/)
+  assert.match(revenue, /const fewYears = points\.length < 10 && !historyLimited/)
 })
 
 test('conformance with the accepted ticker Spec (PRD-78): the items the review found', () => {
