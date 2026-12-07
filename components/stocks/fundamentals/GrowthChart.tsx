@@ -20,24 +20,13 @@ import { labelPosition, type PlotBox } from '@/lib/chart-labels'
 import { formatFraction } from '@/lib/statement-reading'
 import { Info } from 'lucide-react'
 import MissingValue from '@/components/ui/MissingValue'
-import { clipLimit, formatGrowth, growthWord, growthWordGap, hasPrices, priceCase, realGrowth, type CurrencyBreak, type GrowthPeriod, type NoGrowth } from '@/lib/revenue-growth'
+import { clipLimit, formatGrowth, growthWord, growthWordGap, hasPrices, lengthNote, priceCase, realGrowth, reasonWords, type CurrencyBreak, type GrowthPeriod } from '@/lib/revenue-growth'
 import fundamentalsStyles from './Fundamentals.module.css'
 import styles from './PeriodCharts.module.css'
 
 const signed = formatGrowth
 const plain1 = (value: number) => `${value < 0 ? '-' : ''}${Math.abs(value * 100).toFixed(1)}%`
 const yy = (year: number) => `'${String(year).slice(-2)}`
-
-const REASONS: Record<NoGrowth, string> = {
-  first: 'First year on record',
-  'before-plan': 'Year before not on your plan',
-  currency: 'Reporting currency changed',
-  'negative-base': 'Year before zero or below',
-  transition: 'Fiscal year not 12 months',
-  'after-transition': 'Year before was short',
-  definition: 'Definition changed',
-  missing: 'Not comparable',
-}
 
 function periodName(p: GrowthPeriod, quarters: boolean) {
   return quarters ? `${p.quarter} FY${p.year}` : `FY${p.year}`
@@ -88,7 +77,7 @@ function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, late
     const kind = kindOf(active)
     const edge = activeIndex <= 1 ? 'start' : activeIndex >= rows.length - 2 ? 'end' : 'middle'
     const x = edge === 'start' ? cx(activeIndex) - width / 2 : edge === 'end' ? cx(activeIndex) + width / 2 : cx(activeIndex)
-    const reason = active.growth === null ? (active.reason === 'transition' && active.months ? `${active.months}-month fiscal year` : REASONS[active.reason ?? 'missing']) : null
+    const reason = active.growth === null ? (!quarters && active.reason === 'transition' && active.months ? `${active.months}-month fiscal year` : reasonWords(active.reason, quarters)) : null
     const g = active.growth
     const inf = active.inflation as number
     // Falling prices are said in words; when both fell, one line carries both.
@@ -101,6 +90,8 @@ function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, late
           <strong>{periodName(active, quarters)}</strong>
           {reason ? <em>{reason}</em> : <span className={styles.tagValue} data-negative={(g as number) < 0 ? 'true' : undefined}>{signed(g as number)}</span>}
         </span>
+        {/* A quarter compared with one of another length: published, with the lengths named. */}
+        {active.daysDiffer ? <span className={styles.tagLine} data-note="length">{lengthNote(active.daysDiffer)}</span> : null}
         {prices ? <span className={styles.tagLine} data-series="inflation">{prices}</span> : null}
         {kind === 'high' ? <span className={styles.tagLine} data-series="real">High inflation: not adjusted</span> : null}
         {kind === 'in-line' ? <span className={styles.tagLine} data-series="real">In line with inflation</span> : null}
@@ -326,7 +317,7 @@ export function GrowthBlock({ rows, breaks, quarters = false, limited = false }:
           ) : null}
         </h3>
         <p className={styles.blockFigure}>
-          {latest.growth === null ? <MissingValue variant="label" reason={REASONS[latest.reason ?? 'missing']} subject={`Growth in ${quarters ? `${latest.quarter} FY${latest.year}` : `fiscal ${latest.year}`}`} /> : <strong className={latest.growth < 0 ? styles.down : undefined}>{signed(latest.growth)}</strong>}
+          {latest.growth === null ? <MissingValue variant="label" reason={reasonWords(latest.reason, quarters)} subject={`Growth in ${quarters ? `${latest.quarter} FY${latest.year}` : `fiscal ${latest.year}`}`} /> : <strong className={latest.growth < 0 ? styles.down : undefined}>{signed(latest.growth)}</strong>}
           {/* Two groups; on a narrow block the second wraps whole, so no line ends on a separator. */}
           <span className={styles.figureText}>
             <span className={styles.figureGroup}>{when}</span>
@@ -345,7 +336,7 @@ export function GrowthBlock({ rows, breaks, quarters = false, limited = false }:
   )
 }
 
-/** Quarters: growth on the same quarter a year earlier is not served yet, so the block says "Years only". */
+/** Quarters, when no quarterly growth is served for the company: the block says "Years only". */
 export function GrowthYearsOnly() {
   return (
     <section className={`${fundamentalsStyles.chartPanel} ${styles.block}`} data-block="growth" data-years-only="" aria-label="Growth">

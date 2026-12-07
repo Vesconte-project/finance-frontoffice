@@ -179,6 +179,8 @@ export async function getTickerFinancialStatements(
   options: {
     statementType?: FinancialStatementType
     periodType?: FinancialStatementPeriod
+    /** One line item only (the backend's `lineItemId` filter): fewer rows under the plan's row cap. */
+    lineItemId?: string
     limit?: number
     /** Amounts in this currency when the backend converts every one (`readInCurrency`). */
     displayCurrency?: string | null
@@ -189,6 +191,7 @@ export async function getTickerFinancialStatements(
     `/v1/tickers/${encodeURIComponent(ticker)}/financial-statements${queryString({
       statementType: options.statementType,
       periodType: options.periodType,
+      lineItemId: options.lineItemId,
       limit: options.limit ?? 500,
     })}`,
     `ticker.financial-statements.${ticker}`,

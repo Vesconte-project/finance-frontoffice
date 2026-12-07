@@ -79,10 +79,11 @@ function send(response, status, payload) {
  * A fixture ticker read, annotated with converted amounts when the request
  * names a display currency (`?currency=`), as finance-backend does.
  */
-function sendTickerRead(response, url, kind, ticker, payload) {
+function sendTickerRead(response, url, kind, ticker, payload, rowCap = 500) {
   if (payload && Array.isArray(payload.rows) && ['financial-statements','market-metrics','corporate-actions'].includes(kind)) {
     const page=Number(url.searchParams.get('page')||0)
-    const limit=Math.min(500,Number(url.searchParams.get('limit')||500))
+    // The plan's row cap is the page size (finance-backend `market_row_limit`, `event_rows`).
+    const limit=Math.min(rowCap,Number(url.searchParams.get('limit')||500))
     const rows=payload.rows.slice(page*limit,(page+1)*limit)
     payload={...payload,rows,count:rows.length,...(kind==='financial-statements'?{truncated:(page+1)*limit<payload.rows.length}:{})}
   }
@@ -122,9 +123,13 @@ function handlePersonal(request, response, url, path) {
     // `served=0`: no historyWindow (an older backend); `earlier=0`: it says no earlier rows exist.
     const served = url.searchParams.get('served') !== '0'
     const earlier = url.searchParams.get('earlier') === '0' ? false : undefined
-    // `failQuarterly=cash_flow`: that quarterly read fails (503), as a backend outage would.
+    // `failQuarterly=cash_flow`: that quarterly read fails (503), as a backend outage would;
+    // `failQuarterly=revenue_growth_yoy`: only that line item's quarterly read fails.
     const failQuarterly = url.searchParams.get('failQuarterly') || undefined
-    if (years > 0 || signedInYears > 0 || failQuarterly) statementWindowYears.set(ticker, { years, signedInYears, served, earlier, failQuarterly })
+    // `tier=free`: a request without a session reads as a free account (its years and row cap),
+    // so a spec can check the free plan without creating a Clerk user.
+    const asFree = url.searchParams.get('tier') === 'free'
+    if (years > 0 || signedInYears > 0 || failQuarterly) statementWindowYears.set(ticker, { years, signedInYears, served, earlier, failQuarterly, asFree })
     else statementWindowYears.delete(ticker)
     return send(response, 200, { ticker, years, signedInYears }), true
   }
@@ -368,15 +373,20 @@ const server = createServer((request, response) => {
   const statementsRoute = path.match(/^\/v1\/tickers\/([^/]+)\/financial-statements$/)
   if (statementsRoute && isFixtureTicker(decodeURIComponent(statementsRoute[1]))) {
     const ticker = decodeURIComponent(statementsRoute[1])
-    const fixture = tickerFinancialStatementsFixture(ticker, url.searchParams.get('statementType'), url.searchParams.get('periodType'))
+    const whole = tickerFinancialStatementsFixture(ticker, url.searchParams.get('statementType'), url.searchParams.get('periodType'))
+    // `lineItemId`: one line item only, filtered before the plan cut, as finance-backend does in SQL.
+    const lineItemId = url.searchParams.get('lineItemId')
+    const fixture = lineItemId ? { ...whole, rows: whole.rows.filter((row) => row.lineItemId === lineItemId) } : whole
     // Signed-out window only when a QA run turned it on, and only for a request without a session.
     const window = statementWindowYears.get(ticker.toUpperCase())
-    if (window?.failQuarterly && url.searchParams.get('periodType') === 'quarterly' && url.searchParams.get('statementType') === window.failQuarterly) {
+    if (window?.failQuarterly && url.searchParams.get('periodType') === 'quarterly' && [url.searchParams.get('statementType'), lineItemId].includes(window.failQuarterly)) {
       return send(response, 503, { error: 'fixture_backend_unavailable', path })
     }
-    const signedIn = Boolean(request.headers.authorization)
+    const signedIn = Boolean(request.headers.authorization) || Boolean(window?.asFree)
+    // With a plan window on, the plan's row cap applies too (market_policy.json `event_rows`).
+    const rowCap = window ? (signedIn ? 250 : 50) : 500
     sendTickerRead(response, url, 'financial-statements', ticker, cutStatementWindow(fixture, (signedIn ? window?.signedInYears : window?.years) ?? 0, undefined,
-      { served: window?.served, earlier: window?.earlier, tier: signedIn ? 'free' : 'anonymous' }))
+      { served: window?.served, earlier: window?.earlier, tier: signedIn ? 'free' : 'anonymous' }), rowCap)
     return
   }
 
