@@ -253,6 +253,7 @@ test('the window clamps to the history and names the year once at each Q1', () =
   assert.deepEqual(windowRange(0, 5, 8, 0), { start: 0, end: 4, span: 5 })
   // Past the plan: never wholly locked; on a phone 4 of the 8 quarters stay real.
   assert.deepEqual(windowRange(20, 20, 20, 0), { start: 1, end: 20, span: 20 })
+  assert.deepEqual(windowRange(20, 20, 20, 0, 8), { start: 8, end: 27, span: 20 }, 'desktop: 8 of the 20 stay real')
   assert.deepEqual(windowRange(12, 7, 8, 0, 4), { start: 8, end: 15, span: 8 })
   assert.deepEqual(windowRange(12, 2, 8, 0, 4), { start: 6, end: 13, span: 8 }, 'fewer real quarters than asked: all of them')
   assert.equal(quarterAxis({ quarter: 'Q3', year: 2026 }, true, true, 0), "Q3 '26")

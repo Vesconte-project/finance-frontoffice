@@ -31,7 +31,7 @@ Accepted design from the quarterly exploration of 2026-12-07 (prototype `?qv=7` 
   - `aria-hidden`, and they are inert;
   - a count taken from the plan window, never from the real history.
 - **PromptPanel.** It is the only locked surface, in one format at every size. Its small form is chosen inside the component by container width (`@container` tiers at 17.5rem and 11rem): a reduced constellation and lock, the line "Free account: 5 years", and the Create account button.
-- **Phones.** The panel never takes more room than what it hides; at least 4 of the 8 quarters stay readable.
+- **At the plan edge.** The panel never hides more than it leaves readable: at least 4 of the 8 quarters stay real on phones, 8 of the 20 on desktop.
 
 ## 4. Growth block (Revenue; dividends will reuse it)
 

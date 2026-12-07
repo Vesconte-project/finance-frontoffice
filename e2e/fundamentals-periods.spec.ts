@@ -191,6 +191,8 @@ test.describe('past the plan window', () => {
       const window = page.locator('#revenue [data-quarters-view="window"]')
       await expect(window).toBeVisible()
       const before = requests.length
+      // The window measures itself first: a phone's layout keeps its own edge rule.
+      await expect(window.locator(width > 600 ? '[class*="stripHead"]:not([data-one-line])' : '[data-one-line]')).toBeVisible()
       await window.getByRole('slider', { name: 'Quarters shown' }).focus()
       await page.keyboard.press('Home')
       const lock = window.locator('[data-window-lock="signed-out"]')
@@ -206,6 +208,8 @@ test.describe('past the plan window', () => {
         await expect(preview).toHaveText('')
       }
       await expect(window.locator('[class*="stripLocked"]')).toHaveCount(1)
+      // Desktop keeps at least 8 of its 20 quarters readable at the plan edge.
+      if (width > 600) expect(Number(await window.getAttribute('data-locked-in-view'))).toBeLessThanOrEqual(12)
       if (width <= 600) {
         // Phones: the panel's small form, and at least 4 of the 8 quarters stay readable.
         await expect(lock.locator('[data-prompt-short]')).toBeVisible()
@@ -224,6 +228,7 @@ test.describe('past the plan window', () => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/stocks/QAQ/fundamentals?period=quarters')
     const window = page.locator('#revenue [data-quarters-view="window"]')
+    await expect(window.locator('[data-one-line]')).toBeVisible()
     await window.getByRole('slider', { name: 'Quarters shown' }).focus()
     await page.keyboard.press('Home')
     const link = window.locator('[data-window-lock="signed-out"]').getByRole('link', { name: 'Create account' })
@@ -263,11 +268,14 @@ test.describe('past the plan window', () => {
         await clerk.signIn({ page, emailAddress: email })
         await page.goto('/stocks/QAQ/fundamentals?period=quarters')
         const window = page.locator('#revenue [data-quarters-view="window"]')
-        await window.getByRole('slider', { name: 'Quarters shown' }).focus()
+        // The window measures itself first: a phone's layout keeps its own edge rule.
+      await expect(window.locator(width > 600 ? '[class*="stripHead"]:not([data-one-line])' : '[data-one-line]')).toBeVisible()
+      await window.getByRole('slider', { name: 'Quarters shown' }).focus()
         await page.keyboard.press('Home')
         const lock = window.locator('[data-window-lock="free"]')
         await expect(lock).toBeVisible()
         await expect(lock.getByRole('link', { name: 'See plans' })).toBeVisible()
+        expect(Number(await window.getAttribute('data-locked-in-view'))).toBeLessThanOrEqual(width > 600 ? 12 : 4)
         // Five years served: the first quarter on the plan, not the full history.
         const first = firstPlanQuarter('free')
         await expect(window).toContainText(width > 600 ? `${first} is the first quarter on your plan` : `${first.replace(/FY\d\d/, "'")} to `)

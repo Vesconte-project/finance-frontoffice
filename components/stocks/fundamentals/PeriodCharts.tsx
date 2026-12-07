@@ -476,8 +476,9 @@ export function QuarterWindow({ points, currency, ariaLabel, lock, ticker, yearL
   const [end, setEnd] = useState(total - 1)
   const [dragging, setDragging] = useState(false)
   const [activeKey, setActiveKey] = useState<string | null>(null)
-  // Phones keep at least 4 of their 8 quarters readable; a wide window at least one.
-  const minReal = wide ? 1 : 4
+  // At the plan edge the panel never hides more than it leaves readable: at least 8 of the
+  // 20 quarters stay real on a wide window, 4 of the 8 on a phone.
+  const minReal = wide ? 8 : 4
   const range = (value: number) => windowRange(fake, slots.length, wide ? 20 : 8, value, minReal)
   const clamp = (value: number) => range(value).end
   const { start, end: shownEnd, span } = range(end)
