@@ -10,7 +10,8 @@ import { randomBytes } from 'node:crypto'
  * (`POST /__qa/statement-window`), so other specs keep their full history.
  */
 test.use({ hasTouch: true })
-test.describe.configure({ timeout: 120_000 })
+// One worker, in order: the locked cases cut QAQ's history on the shared fixture backend.
+test.describe.configure({ mode: 'default', timeout: 120_000 })
 
 const stub = `http://127.0.0.1:${process.env.E2E_BACKEND_STUB_PORT || 3101}`
 
@@ -127,9 +128,8 @@ test('a company that files no quarters shows "Reports yearly" instead of the con
   await expect(page.locator('[data-period-bar]')).toContainText('Each fiscal year')
 })
 
-test.describe('signed out, past the plan window', () => {
-  test.describe.configure({ mode: 'serial' })
-  test.beforeAll(async () => { await statementWindow('QAQ', 2) })
+// Each locked case sets the cut it needs; the history is restored after.
+test.describe('past the plan window', () => {
   test.afterAll(async () => { await statementWindow('QAQ', 0) })
 
   for (const width of [1440, 390]) {
@@ -137,6 +137,7 @@ test.describe('signed out, past the plan window', () => {
       const errors = consoleErrors(page)
       const requests: string[] = []
       page.on('request', (request) => requests.push(request.url()))
+      await statementWindow('QAQ', 2)
       await page.setViewportSize({ width, height: width > 600 ? 900 : 844 })
       await page.goto('/stocks/QAQ/fundamentals?period=quarters')
       const window = page.locator('#revenue [data-quarters-view="window"]')
@@ -168,46 +169,46 @@ test.describe('signed out, past the plan window', () => {
       expect(errors).toEqual([])
     })
   }
-})
 
-/*
- * A free account at the edge of its five years. Opt-in, as in account-page.spec.ts: it creates
- * a synthetic `+clerk_test` user on the Clerk Development instance and deletes it after.
- */
-const publishableKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim() ?? ''
-const secretKey = process.env.CLERK_SECRET_KEY?.trim() ?? ''
-const signedInEnabled = process.env.E2E_ACCOUNT_SIGNED_IN === '1' && publishableKey.startsWith('pk_test_') && secretKey.startsWith('sk_test_')
+  /*
+   * A free account at the edge of its five years. Opt-in, as in account-page.spec.ts: it creates
+   * a synthetic `+clerk_test` user on the Clerk Development instance and deletes it after.
+   */
+  const publishableKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim() ?? ''
+  const secretKey = process.env.CLERK_SECRET_KEY?.trim() ?? ''
+  const signedInEnabled = process.env.E2E_ACCOUNT_SIGNED_IN === '1' && publishableKey.startsWith('pk_test_') && secretKey.startsWith('sk_test_')
 
-test.describe('free account, past the plan window', () => {
-  test.skip(!signedInEnabled, 'Opt-in: E2E_ACCOUNT_SIGNED_IN=1 with Clerk Development keys')
-  test.describe.configure({ mode: 'serial' })
-  const email = `vesconte-quarters-${Date.now()}-${randomBytes(3).toString('hex')}+clerk_test@example.com`
-  let userId: string | null = null
+  test.describe('free account', () => {
+    test.skip(!signedInEnabled, 'Opt-in: E2E_ACCOUNT_SIGNED_IN=1 with Clerk Development keys')
+    const email = `vesconte-quarters-${Date.now()}-${randomBytes(3).toString('hex')}+clerk_test@example.com`
+    let userId: string | null = null
 
-  test.beforeAll(async () => {
-    await statementWindow('QAQ', 2, 5)
-    await clerkSetup({ publishableKey, secretKey })
-    userId = (await createClerkClient({ secretKey }).users.createUser({ emailAddress: [email], skipPasswordRequirement: true })).id
-  })
-  test.afterAll(async () => {
-    await statementWindow('QAQ', 0)
-    if (userId) await createClerkClient({ secretKey }).users.deleteUser(userId)
-  })
-
-  for (const width of [1440, 390]) {
-    test(`the Pro prompt at the edge of five years at ${width} px`, async ({ page }, info) => {
-      await page.setViewportSize({ width, height: width > 600 ? 900 : 844 })
-      await page.goto('/')
-      await clerk.signIn({ page, emailAddress: email })
-      await page.goto('/stocks/QAQ/fundamentals?period=quarters')
-      const window = page.locator('#revenue [data-quarters-view="window"]')
-      await window.getByRole('slider', { name: 'Quarters shown' }).focus()
-      await page.keyboard.press('Home')
-      const lock = window.locator('[data-window-lock="free"]')
-      await expect(lock).toBeVisible()
-      await expect(lock.getByRole('link', { name: 'See plans' })).toBeVisible()
-      await overflow(page)
-      await capture(page, info, `locked-free-${width}`)
+    test.beforeAll(async () => {
+      await clerkSetup({ publishableKey, secretKey })
+      userId = (await createClerkClient({ secretKey }).users.createUser({ emailAddress: [email], skipPasswordRequirement: true })).id
     })
-  }
+    test.afterAll(async () => {
+      if (userId) await createClerkClient({ secretKey }).users.deleteUser(userId)
+    })
+
+    for (const width of [1440, 390]) {
+      test(`the Pro prompt at the edge of five years at ${width} px`, async ({ page }, info) => {
+        await statementWindow('QAQ', 2, 5)
+        await page.setViewportSize({ width, height: width > 600 ? 900 : 844 })
+        await page.goto('/')
+        await clerk.signIn({ page, emailAddress: email })
+        await page.goto('/stocks/QAQ/fundamentals?period=quarters')
+        const window = page.locator('#revenue [data-quarters-view="window"]')
+        await window.getByRole('slider', { name: 'Quarters shown' }).focus()
+        await page.keyboard.press('Home')
+        const lock = window.locator('[data-window-lock="free"]')
+        await expect(lock).toBeVisible()
+        await expect(lock.getByRole('link', { name: 'See plans' })).toBeVisible()
+        // Five years served: the first quarter on the plan is in FY2022, not the full history.
+        await expect(window).toContainText(width > 600 ? /FY202[12] is the first quarter on your plan/ : /Q[1-4] '2[12] to /)
+        await overflow(page)
+        await capture(page, info, `locked-free-${width}`)
+      })
+    }
+  })
 })
