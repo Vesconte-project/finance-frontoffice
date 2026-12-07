@@ -640,21 +640,39 @@ export function cutStatementWindow(payload, years, today = new Date().toISOStrin
 }
 
 /**
- * QAQ: FY2011-FY2025 (years end Sep 30) and FY2026 Q1-Q3, every statement in both
- * periods. Annual flows are the sum of their quarters; Q4 is worked out from the
+ * QAQ's latest full fiscal year, moving with the clock so the plan-window cut (taken from
+ * today's date) always leaves its recent quarters: the next year's Q3 (ending Jun 30) is the
+ * latest quarter that has ended. FY2025 until Jun 30, 2027.
+ */
+export function qaqLastYear(today = new Date().toISOString().slice(0, 10)) {
+  const year = Number(today.slice(0, 4))
+  return today.slice(5) >= '06-30' ? year - 1 : year - 2
+}
+
+/**
+ * QAQ: fifteen fiscal years (FY2011-FY2025 at qaqLastYear 2025; years end Sep 30) and the next
+ * year's Q1-Q3, every statement in both periods. Values are drawn for the FY2011-FY2026 base
+ * and the years shifted by the clock, so the shape never changes. Annual flows are the sum of their quarters; Q4 is worked out from the
  * annual report, cash-flow Q2/Q3 from year-to-date totals. Free cash flow quarters
- * are irregular, a few below zero; FY2020 is negative. No quarterly growth: the
- * feature-store (`financial_ratios.py`) publishes growth for annual periods only. Invented.
+ * are irregular, a few below zero; FY2020 is negative. Revenue growth is served per year and per
+ * quarter (`qaqQuarterGrowth`). Invented.
  */
 function qaqRows(statementType, periodType) {
   const rows = []
-  const add = (period, statement, lineItemId, value, extra = {}) => rows.push({
-    symbol: 'QAQ', statementType: statement, lineItemId, displayLabel: LINE_LABELS[lineItemId] ?? lineItemId, value,
-    currency: /share_of_revenue|growth_yoy/.test(lineItemId) ? null : 'USD',
-    periodType: period.quarter ? 'quarterly' : 'annual', fiscalYear: period.year, fiscalQuarter: period.quarter ?? null,
-    periodEnd: period.periodEnd, knownAt: `${period.periodEnd}T00:00:00Z`, source: 'fixture', sourceUpdatedAt: null, ingestedAt: null,
+  const shift = qaqLastYear() - 2025
+  // `period` is in base years; the row carries the shifted fiscal year and period end.
+  const endOf = (base) => (base.quarter ? quarterEnd(base.year + shift, base.quarter) : `${base.year + shift}-09-30`)
+  const add = (base, statement, lineItemId, value, extra = {}) => {
+    const year = base.year + shift
+    const periodEnd = endOf(base)
+    rows.push({
+      symbol: 'QAQ', statementType: statement, lineItemId, displayLabel: LINE_LABELS[lineItemId] ?? lineItemId, value,
+      currency: /share_of_revenue|growth_yoy/.test(lineItemId) ? null : 'USD',
+      periodType: base.quarter ? 'quarterly' : 'annual', fiscalYear: year, fiscalQuarter: base.quarter ?? null,
+      periodEnd, knownAt: `${periodEnd}T00:00:00Z`, source: 'fixture', sourceUpdatedAt: null, ingestedAt: null,
     methodologyVersion: 'fixture', dataQualityFlags: { periodCalendar: 'fiscal', ...(extra.flags ?? {}) }, ...(extra.row ?? {}),
-  })
+    })
+  }
   const season = { Q1: 0.23, Q2: 0.24, Q3: 0.25, Q4: 0.28 }
   // Growth in phases (fast, slow, a fall, a rebound, steady) so a steady-rate view has something to show.
   const yearGrowth = { 2012: 0.16, 2013: 0.15, 2014: 0.13, 2015: 0.12, 2016: 0.05, 2017: 0.04, 2018: 0.03, 2019: 0.04, 2020: -0.06, 2021: 0.14, 2022: 0.12, 2023: 0.05, 2024: 0.06, 2025: 0.05, 2026: 0.04 }
@@ -682,6 +700,15 @@ function qaqRows(statementType, periodType) {
       const q4 = period.quarter === 'Q4' ? { derived: 'annual_minus_q1_q2_q3' } : {}
       if (statement === 'income_statement') {
         add(period, statement, 'revenue', revenueOf(period.year, period.quarter), { flags: q4 })
+        // The other income lines a real quarter carries (about 19 rows per quarter with growth), so a
+        // whole quarterly income read would meet the plan's row cap; the page reads revenue alone.
+        const r = revenueOf(period.year, period.quarter)
+        for (const [id, share] of QAQ_OTHER_INCOME_LINES) {
+          const ratio = /share_of_revenue/.test(id)
+          add(period, statement, id, ratio ? share : share * r, ratio ? { row: { source: 'derived_reported_statements' } } : {})
+        }
+        const growth = qaqQuarterGrowth(period, revenueOf)
+        if (growth) add(period, statement, 'revenue_growth_yoy', growth.value, { flags: growth.flags, row: { source: 'derived_reported_statements', methodologyVersion: 'financial_ratios.quarterly_growth.v1' } })
       }
       if (statement === 'cash_flow') {
         const flags = { Q2: { derived: 'ytd_q2_minus_q1' }, Q3: { derived: 'ytd_q3_minus_ytd_q2' }, Q4: q4 }[period.quarter] ?? {}
@@ -692,12 +719,14 @@ function qaqRows(statementType, periodType) {
         const i = (period.year - 2011) * 4 + Number(period.quarter[1])
         const cash = 20e9 + i * 0.5e9 + (period.quarter === 'Q1' ? -3e9 : 0)
         const debt = 30e9 + i * 0.2e9
-        const known = period.periodEnd
+        const known = endOf(period)
         add(period, statement, 'cash_and_equivalents', cash, { row: { knownAt: known } })
         add(period, statement, 'total_debt', debt, { row: { knownAt: known } })
         add(period, statement, 'net_cash', cash - debt, { flags: { inputValues: { cash_and_equivalents: cash, total_debt: debt }, inputKnownAt: { cash_and_equivalents: known, total_debt: known } }, row: { source: 'derived_reported_statements' } })
       }
     }
+    // An unlabelled quarter's growth row, as the feature store publishes it: the page skips it.
+    if (statement === 'income_statement') add({ year: 2025, periodEnd: '' }, statement, 'revenue_growth_yoy', 0.5, { row: { periodType: 'quarterly', fiscalQuarter: null, periodEnd: `${2025 + shift}-08-15`, source: 'derived_reported_statements' } })
   } else {
     for (let year = 2011; year <= 2025; year += 1) {
       const period = { year, periodEnd: `${year}-09-30` }
@@ -716,7 +745,7 @@ function qaqRows(statementType, periodType) {
         const i = (year - 2011) * 4 + 4
         const cash = 20e9 + i * 0.5e9
         const debt = 30e9 + i * 0.2e9
-        const known = period.periodEnd
+        const known = endOf(period)
         add(period, statement, 'cash_and_equivalents', cash, { row: { knownAt: known } })
         add(period, statement, 'total_debt', debt, { row: { knownAt: known } })
         add(period, statement, 'net_cash', cash - debt, { flags: { inputValues: { cash_and_equivalents: cash, total_debt: debt }, inputKnownAt: { cash_and_equivalents: known, total_debt: known } }, row: { source: 'derived_reported_statements' } })
@@ -724,6 +753,34 @@ function qaqRows(statementType, periodType) {
     }
   }
   return rows.sort((left, right) => right.periodEnd.localeCompare(left.periodEnd))
+}
+
+const QAQ_OTHER_INCOME_LINES = [
+  ['cost_of_revenue', 0.55], ['gross_profit', 0.45], ['operating_expenses', 0.17], ['operating_income', 0.28],
+  ['research_and_development', 0.08], ['selling_general_and_administrative', 0.09], ['interest_expense', 0.01],
+  ['income_tax_expense', 0.05], ['net_income', 0.22], ['ebitda', 0.33],
+  ['gross_profit_share_of_revenue', 0.45], ['operating_income_share_of_revenue', 0.28], ['net_income_share_of_revenue', 0.22],
+  ['cost_of_revenue_share_of_revenue', 0.55], ['operating_expenses_share_of_revenue', 0.17], ['income_tax_expense_share_of_revenue', 0.05],
+  ['research_and_development_share_of_revenue', 0.08],
+]
+
+/**
+ * QAQ's revenue growth per quarter on the same quarter a year earlier, shaped as the feature store
+ * serves it (`financial_ratios.quarterly_growth.v1`, docs/financial-ratios-lot3.md "Quarterly
+ * growth"), in base years: FY2011 has nothing a year back (`first`); base FY2025 Q4 compares a
+ * 14-week quarter with a 13-week one (`periodDaysDiffer`); FY2025 Q2 is a `definition` gap; FY2024
+ * Q3 has no growth row at all. Every other quarter is an ordinary value. Invented.
+ */
+function qaqQuarterGrowth(period, revenueOf) {
+  const prior = { ...period, year: period.year - 1 }
+  const compared = { comparedPeriodEnd: quarterEnd(prior.year + qaqLastYear() - 2025, prior.quarter) }
+  if (period.year === 2011) return { value: null, flags: { growthReason: 'first' } }
+  if (period.year === 2024 && period.quarter === 'Q3') return null
+  if (period.year === 2025 && period.quarter === 'Q2') return { value: null, flags: { ...compared, growthReason: 'definition' } }
+  const value = revenueOf(period.year, period.quarter) / revenueOf(prior.year, prior.quarter) - 1
+  const derived = period.quarter === 'Q4' ? { derivedQuarters: ['annual_minus_q1_q2_q3'] } : {}
+  const longer = period.year === 2025 && period.quarter === 'Q4' ? { periodDaysDiffer: [98, 91] } : {}
+  return { value, flags: { unit: 'fraction', basis: 'quarterly', ...compared, ...derived, ...longer } }
 }
 
 export function tickerFinancialStatementsFixture(ticker, statementType, periodType = null) {
@@ -914,7 +971,7 @@ function growthEdgeRows(statementType) {
     }
     const before = revenue[year - 1]
     const growth = { ...base, lineItemId: 'revenue_growth_yoy', displayLabel: 'Revenue growth', currency: null, source: 'derived_reported_statements' }
-    const era = eur ? {} : { earlierCurrency: true }
+    const era = eur ? {} : { earlierCurrency: 'USD' }
     const empty = (growthReason, emptyReason) => rows.push({ ...growth, value: null, ...(emptyReason ? { emptyReason } : {}), dataQualityFlags: { growthReason, ...era, ...(emptyReason ? { emptyReason } : {}) } })
     if (before === undefined) empty('first')
     else if (year === 2015) empty('transition')

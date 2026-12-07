@@ -7,9 +7,9 @@ import { platformAccess } from '@/lib/platform-server'
 import { getTickerCorporateActions, getTickerFinancialStatements } from '@/lib/canonical-research'
 import { capitalHistory } from '@/lib/capital-statements'
 import { cashForOwners } from '@/lib/cash-for-owners'
-import { yearGrowthPeriods } from '@/lib/revenue-growth'
+import { quarterGrowthPeriods, yearGrowthPeriods } from '@/lib/revenue-growth'
 import { historyCut, historyTier, parseHistoryWindow, statementPeriod, type HistoryTier } from '@/lib/statement-period'
-import { annualGrowthRows, annualSeries, annualSeriesEveryCurrency, dividendHistory, lineItemOrigin, measureOrigin, periodSeries, type StatementRowLike } from '@/lib/statement-reading'
+import { annualGrowthRows, annualSeries, annualSeriesEveryCurrency, dividendHistory, lineItemOrigin, measureOrigin, periodSeries, quarterlyGrowthRows, quarterlySeriesEveryCurrency, type StatementRowLike } from '@/lib/statement-reading'
 import { getStockResearchData } from '@/lib/stock-research'
 import { resolveDisplayCurrency } from '@/lib/display-currency-server'
 
@@ -55,16 +55,21 @@ export default async function FundamentalsPage({ params, searchParams }: { param
   ])
   if (!data) return <ResearchFailed ticker={ticker} />
   const fund = data.kind === 'fund'
-  const statements = (statementType: 'income_statement' | 'balance_sheet' | 'cash_flow', periodType: 'annual' | 'quarterly') =>
-    getTickerFinancialStatements(ticker, { statementType, periodType, limit: 500, displayCurrency }).catch(() => null)
-  // Quarterly income and cash flow feed both views (Years splits each year into its quarters);
-  // quarterly balance sheets are read only for the Quarters view.
-  const [balance, cashflow, quarterlyIncome, quarterlyCashflow, quarterlyBalance, tier] = fund
-    ? [null, null, null, null, null, 'anonymous' as const]
+  const statements = (statementType: 'income_statement' | 'balance_sheet' | 'cash_flow', periodType: 'annual' | 'quarterly', lineItemId?: string) =>
+    getTickerFinancialStatements(ticker, { statementType, periodType, lineItemId, limit: 500, displayCurrency }).catch(() => null)
+  // Quarterly revenue and cash flow feed both views: Years splits revenue and dividends paid into
+  // their quarters and shows free cash flow's quarters on hover. From the quarterly income
+  // statement the page uses revenue only (and, in Quarters, revenue growth), so it reads those
+  // line items alone: the plan's row cap counts every income line, and each line read whole
+  // costs pages. Quarter-end balance sheets and quarterly growth are drawn only in Quarters, so
+  // only Quarters reads them (e2e/fundamentals-periods.spec.ts counts). All in parallel.
+  const [balance, cashflow, quarterlyIncome, quarterlyGrowthRead, quarterlyCashflow, quarterlyBalance, tier] = fund
+    ? [null, null, null, null, null, null, 'anonymous' as const]
     : await Promise.all([
       statements('balance_sheet', 'annual'),
       statements('cash_flow', 'annual'),
-      statements('income_statement', 'quarterly'),
+      statements('income_statement', 'quarterly', 'revenue'),
+      period === 'quarterly' ? statements('income_statement', 'quarterly', 'revenue_growth_yoy') : Promise.resolve(null),
       statements('cash_flow', 'quarterly'),
       period === 'quarterly' ? statements('balance_sheet', 'quarterly') : Promise.resolve(null),
       readerTier(),
@@ -79,7 +84,8 @@ export default async function FundamentalsPage({ params, searchParams }: { param
   // Quarters served, none filed, or not known: a failed or unavailable read is not "no quarters",
   // so the page then shows neither the control nor the "Years only" mark.
   const served = quarterlyRevenue.length > 0 || quarterlyFcf.length > 0 || quarterlyCapital.dividends.length > 0
-  const readFailed = [quarterlyIncome, quarterlyCashflow].some((read: StatementRead) => !read?.available)
+  const failedRead = (read: StatementRead) => !read?.available
+  const readFailed = failedRead(quarterlyIncome) || failedRead(quarterlyCashflow)
   const quarters = served ? 'yes' as const : readFailed ? 'unknown' as const : 'none' as const
   // Where the plan cut each read: served by the backend (`historyWindow`), else the date rule.
   const windows = {
@@ -95,6 +101,12 @@ export default async function FundamentalsPage({ params, searchParams }: { param
   const historyLimited = windows.annual
     ? historyCut(tier, 'annual', revenue[0]?.periodEnd, today, windows.annual)
     : historyCut(tier, 'annual', revenue[0]?.periodEnd, today) && (!firstQuarter || historyCut(tier, 'quarterly', firstQuarter, today))
+  // Quarterly growth (finance-feature-store `financial_ratios.quarterly_growth.v1`), over revenue
+  // quarters in every currency so a change of reporting currency keeps its earlier quarters and
+  // draws its break. Without served rows the Growth block says "Years only" in Quarters; when the
+  // growth read failed it says nothing (a failed read is not "no quarterly growth").
+  const quartersLimited = historyCut(tier, 'quarterly', quarterlyRevenue[0]?.periodEnd, today, windows.revenue)
+  const quarterlyGrowth = quarterGrowthPeriods(quarterlySeriesEveryCurrency(rowsOf(quarterlyIncome), 'revenue'), quarterlyGrowthRows(rowsOf(quarterlyGrowthRead), 'revenueGrowth'), { limited: quartersLimited })
   const periods = fund ? undefined : periodViews({
     period,
     quarters,
@@ -103,10 +115,13 @@ export default async function FundamentalsPage({ params, searchParams }: { param
     annual: { revenue, cashDebt: capital.cashDebt, fcf: cashForOwners(rowsOf(cashflow)).points, dividendsPaid: capital.dividends },
     quarterly: { revenue: quarterlyRevenue, cashDebt: quarterlyCapital.cashDebt, fcf: quarterlyFcf, dividendsPaid: quarterlyCapital.dividends },
     growth: yearGrowthPeriods(annualSeriesEveryCurrency(rowsOf(income), 'revenue'), annualGrowthRows(rowsOf(income), 'revenueGrowth'), { limited: historyLimited }),
+    quarterGrowth: quarterlyGrowth ? { ...quarterlyGrowth, limited: quartersLimited } : null,
+    quarterGrowthFailed: period === 'quarterly' && !fund && failedRead(quarterlyGrowthRead),
     tier,
     today,
     windows,
     historyLimited,
+    failed: { cashFlow: failedRead(quarterlyCashflow), balance: period === 'quarterly' && failedRead(quarterlyBalance) },
   })
   return (
     <>

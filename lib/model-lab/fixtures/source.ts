@@ -53,7 +53,7 @@ import { signalDetail, signalResults, signalTestId } from './signal'
 import { buildResults, expired, resultsId, seedFor, withGaps, withUnprovenBenchmark, withoutBenchmarkSeries } from './sets'
 import { withEnvelope } from './envelope'
 import { intervalsOf } from './intervals'
-import { checkFamiliesOf, stressOf, type ChecksFixture } from './checks'
+import { FAMILY_EXTRA_TRIALS, checkFamiliesOf, stressOf, type ChecksFixture } from './checks'
 import { comparisonOf, withNonfiniteYear, type FixtureSide } from './compare'
 import { lineageOf, pipelineOf } from './admin'
 import { CONSENT, candidateOf, cardOf, fixtureSpec, othersCandidates, othersShared, ownModels, ownModelFacts, type Lineup } from './models'
@@ -126,7 +126,7 @@ export type FixtureState = Readonly<{
   set: 'plain' | 'kept' | 'partial' | 'honest'
   /** Review: `closed` answers 404 for shared theses and candidates, as production does today. */
   review: 'some' | 'closed'
-  /** Run page: claim and stress checks served (B2.5), served on a thesis whose trials raised the bar, or absent (an older backend). */
+  /** Run page: claim and stress checks served (B2.5), served on a thesis whose trials raised the bar, served where the same stocks and rule have more trials than the thesis (they set the bar, founder decision 2026-12-07), or absent (an older backend). */
   checks: ChecksFixture
   /** Run page: the Checks tally (`check_summary`, FV-41) served, absent (the flag off), malformed, or null with a reason. */
   summary: SummaryFixture
@@ -191,7 +191,7 @@ const CHOICES = {
   detail: ['v1', 'v2', 'audit', 'no-lag'],
   set: ['plain', 'kept', 'partial', 'honest'],
   review: ['some', 'closed'],
-  checks: ['served', 'trials', 'absent'],
+  checks: ['served', 'trials', 'family', 'absent'],
   summary: ['served', 'absent', 'malformed', 'expired', 'not-built', 'no-guards'],
   guards: ['as-run', 'one-fails', 'sample', 'not-run'],
   keep: ['ok', 'refuse'],
@@ -867,7 +867,7 @@ export class FixtureSource implements ModelLabSource {
     // The envelope and guards are read with the run, against the thesis's runs as they stand now.
     const spec = this.world.specs.find((sp) => specId(sp.key) === found.thesisId)
     // A bundle v2 exports when each signal was traded (finance-backend #159): the guard is evaluated.
-    const served = withEnvelope(found, this.world.tests.get(found.thesisId) ?? [], spec ? spec.assets.length : null, { signalExecution: this.state.detail !== 'v1' })
+    const served = withEnvelope(found, this.world.tests.get(found.thesisId) ?? [], spec ? spec.assets.length : null, { signalExecution: this.state.detail !== 'v1', familyExtra: this.state.checks === 'family' ? FAMILY_EXTRA_TRIALS : 0 })
     const kept = this.keptFrom(served)
     const out: TestResults = served.status === 'completed' ? { ...served, failedVariants: [], ...(kept ? { kept } : {}) } : served
     const set = this.state.set === 'plain' ? out : withKeep(out, this.state.set === 'partial')

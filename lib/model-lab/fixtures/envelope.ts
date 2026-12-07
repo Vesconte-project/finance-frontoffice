@@ -107,9 +107,10 @@ function guards(env: VariantEnvelope, v: Variant, signalExecution: boolean): Gua
 /**
  * The ledger as the backend counts it: the run's admission index on its thesis (tests,
  * oldest first) and the variants of the thesis's settled tests. The fixture's runs
- * share their thesis's stocks and rule, so the family counts are the thesis's.
+ * share their thesis's stocks and rule, so the family counts are the thesis's, plus
+ * `familyExtra` completed trials other theses ran on them (the `family` checks state).
  */
-function ledgerOf(results: TestResults, tests: readonly TestSummary[]): TestEnvelope {
+function ledgerOf(results: TestResults, tests: readonly TestSummary[], familyExtra = 0): TestEnvelope {
   const oldestFirst = [...tests].reverse()
   const at = oldestFirst.findIndex((t) => t.id === results.id)
   const settled = tests.filter((t) => t.status === 'completed' || t.status === 'expired').reduce((sum, t) => sum + t.variants, 0)
@@ -117,15 +118,15 @@ function ledgerOf(results: TestResults, tests: readonly TestSummary[]): TestEnve
   const counts = { completed: settled, failed }
   return {
     operator: results.variants.length > 1 || results.dimensions.length ? 'sweep' : 'single',
-    ledger: { trialIndexInThesis: at >= 0 ? at + 1 : null, setSize: results.variants.length, thesis: counts, family: counts },
+    ledger: { trialIndexInThesis: at >= 0 ? at + 1 : null, setSize: results.variants.length, thesis: counts, family: familyExtra ? { ...counts, completed: settled + familyExtra } : counts },
     unavailable: at >= 0 ? {} : { 'ledger.trialIndexInThesis': 'trial_index_not_recorded' },
   }
 }
 
 /** The results with the fields of finance-backend #145 and #148; an expired test gets null with `results_expired`. */
-export function withEnvelope(results: TestResults, tests: readonly TestSummary[], entities: number | null, opts: { signalExecution?: boolean } = {}): TestResults {
+export function withEnvelope(results: TestResults, tests: readonly TestSummary[], entities: number | null, opts: { signalExecution?: boolean; familyExtra?: number } = {}): TestResults {
   if (results.status === 'expired') return { ...results, envelope: null, chanceLine: null, unavailable: { ...results.unavailable, envelope: 'results_expired', chanceLine: 'results_expired' } }
-  const envelope = ledgerOf(results, tests)
+  const envelope = ledgerOf(results, tests, opts.familyExtra)
   const withVariants: TestResults = {
     ...results,
     envelope,

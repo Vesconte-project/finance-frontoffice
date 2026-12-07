@@ -16,6 +16,37 @@
 /** Why a period has no growth bar (the pipeline's reason codes, spec section 8, item 5). */
 export type NoGrowth = 'first' | 'before-plan' | 'currency' | 'negative-base' | 'transition' | 'after-transition' | 'definition' | 'missing'
 
+/** Why a year has no bar, in the hover label and the header. */
+export const REASONS: Record<NoGrowth, string> = {
+  first: 'First year on record',
+  'before-plan': 'Year before not on your plan',
+  currency: 'Reporting currency changed',
+  'negative-base': 'Year before zero or below',
+  transition: 'Fiscal year not 12 months',
+  'after-transition': 'Year before was short',
+  definition: 'Definition changed',
+  missing: 'Not comparable',
+}
+
+/**
+ * The same reasons on a quarter (coordinator, 2026-12-07). The feature store sends `transition`
+ * both for a fiscal year that was not 12 months and for quarters more than 20 days apart, so a
+ * quarter says the calendar changed. `definition`, `currency` and `missing` read the same.
+ */
+const QUARTER_REASONS: Record<NoGrowth, string> = {
+  ...REASONS,
+  first: 'First year of quarters',
+  'before-plan': 'Year-ago quarter not on your plan',
+  'negative-base': 'Year-ago quarter zero or below',
+  transition: 'Fiscal calendar changed',
+  'after-transition': 'Follows a calendar change',
+}
+
+/** Why a period has no bar, in the words for years or for quarters. */
+export function reasonWords(reason: NoGrowth | undefined, quarters: boolean): string {
+  return (quarters ? QUARTER_REASONS : REASONS)[reason ?? 'missing']
+}
+
 export type GrowthPeriod = {
   /** Stable key: the period end. */
   key: string
@@ -31,6 +62,8 @@ export type GrowthPeriod = {
   /** Consumer-price inflation over the period in the reporting currency's area; null without a price series. */
   inflation: number | null
   currency: string | null
+  /** Quarters: the growth is published but the two quarters differ in length, [this quarter's days, the compared quarter's days]. */
+  daysDiffer?: [number, number]
 }
 
 export type CurrencyBreak = { key: string; year: number; from: string; to: string }
@@ -137,6 +170,8 @@ type ServedGrowth = {
   growthReason?: string | null
   /** `dataQualityFlags.earlierCurrency`: a year before a currency change, whose amount is not published. */
   earlierCurrency?: boolean
+  /** The earlier currency's code, when `earlierCurrency` names it (the feature store does). */
+  earlierCurrencyCode?: string
 }
 
 /** The backend's empty-growth reasons that mean "the year before was zero or below" (fallback for older rows). */
@@ -199,7 +234,7 @@ export function yearGrowthPeriods(
   const earlier = growth.filter((row) => row.earlierCurrency && !published.has(row.periodEnd) && !revenue.some((point) => point.year === row.year))
   const periods: Array<{ periodEnd: string; year: number; currency: string | null; periodMonths?: number; currencyChange?: { from: string; to: string } }> = [
     ...revenue,
-    ...earlier.map((row) => ({ periodEnd: row.periodEnd, year: row.year, currency: change?.from ?? null })),
+    ...earlier.map((row) => ({ periodEnd: row.periodEnd, year: row.year, currency: change?.from ?? row.earlierCurrencyCode ?? null })),
   ].sort((a, b) => a.periodEnd.localeCompare(b.periodEnd))
   const breaks: CurrencyBreak[] = []
   const lengths = fiscalYearMonths(periods)
@@ -230,6 +265,75 @@ export function yearGrowthPeriods(
       ...(value === null ? { reason: reason ?? 'missing' } : {}),
       ...(months !== undefined && months !== 12 ? { months } : {}),
       inflation: options.inflation?.(point.year, point.currency) ?? null,
+      currency: point.currency,
+    }
+  })
+  return { rows, breaks }
+}
+
+/**
+ * The note on a quarter compared with one of another length (`periodDaysDiffer`): "14 weeks vs 13"
+ * when both are whole weeks, else "92 days vs 85".
+ */
+export function lengthNote([current, prior]: readonly [number, number]): string {
+  return current % 7 === 0 && prior % 7 === 0 ? `${current / 7} weeks vs ${prior / 7}` : `${current} days vs ${prior}`
+}
+
+type QuarterRevenue = { periodEnd: string; year: number; quarter?: string; currency: string | null }
+type ServedQuarterGrowth = ServedGrowth & { quarter?: string; periodDaysDiffer?: [number, number]; earlierCurrencyCode?: string }
+
+const daysBetween = (later: string, earlier: string) =>
+  (Date.parse(`${later.slice(0, 10)}T00:00:00Z`) - Date.parse(`${earlier.slice(0, 10)}T00:00:00Z`)) / DAY
+
+/**
+ * One growth period per fiscal quarter, on the same quarter a year earlier
+ * (finance-feature-store `financial_ratios.quarterly_growth.v1`). Null when no quarterly growth is
+ * served: the block then says "Years only". The quarters are the revenue quarters in every
+ * currency (pass a series that keeps each quarter's own currency, so a change draws its break), plus
+ * every quarter with a served growth row (its revenue empty, or not published before a currency
+ * change, `earlierCurrency`); unlabelled quarters were already skipped by the reader. The served
+ * `growthReason` gives the reason a quarter has none and always stands; a quarter with no growth
+ * row at all is "first" when no quarter ends a year before it (on a plan-cut history,
+ * "before-plan"), else "missing". A value published across quarters of different lengths keeps `daysDiffer`.
+ */
+export function quarterGrowthPeriods(
+  revenue: readonly QuarterRevenue[],
+  growth: readonly ServedQuarterGrowth[],
+  options: { limited?: boolean } = {},
+): { rows: GrowthPeriod[]; breaks: CurrencyBreak[] } | null {
+  const labelled = growth.filter((row) => row.quarter)
+  if (!labelled.length) return null
+  // Every quarter with revenue in any currency, and every quarter with a served growth row (its
+  // revenue may be empty, or not published before a currency change): none is dropped.
+  const published = new Set(revenue.map((point) => point.periodEnd))
+  const periods: QuarterRevenue[] = [
+    ...revenue.filter((point) => point.quarter),
+    ...labelled.filter((row) => !published.has(row.periodEnd)).map((row) => ({ periodEnd: row.periodEnd, year: row.year, quarter: row.quarter, currency: row.earlierCurrencyCode ?? null })),
+  ].sort((a, b) => a.periodEnd.localeCompare(b.periodEnd))
+  const breaks: CurrencyBreak[] = []
+  const rows = periods.map((point, index): GrowthPeriod => {
+    const served = labelled.find((row) => row.periodEnd === point.periodEnd)
+    const before = periods[index - 1]
+    // As the feature store's "first": the shown series reaches back a year from this quarter.
+    const reachesBack = periods.slice(0, index).some((earlier) => daysBetween(point.periodEnd, earlier.periodEnd) >= NORMAL_YEAR_DAYS[0])
+    if (before?.currency && point.currency && before.currency !== point.currency) breaks.push({ key: point.periodEnd, year: point.year, from: before.currency, to: point.currency })
+    const value = served?.value ?? null
+    let reason: NoGrowth | undefined
+    if (value === null) {
+      // A served reason stands: the feature store saw the full history, so a served "first" is first.
+      // Only a quarter with no served row and nothing a year back on a plan-cut history is "before-plan".
+      if (served?.growthReason) reason = SERVED_REASONS[served.growthReason] ?? 'missing'
+      else if (!reachesBack) reason = options.limited ? 'before-plan' : 'first'
+      else reason = 'missing'
+    }
+    return {
+      key: point.periodEnd,
+      year: point.year,
+      quarter: point.quarter,
+      growth: value,
+      ...(reason ? { reason } : {}),
+      ...(value !== null && served?.periodDaysDiffer ? { daysDiffer: served.periodDaysDiffer } : {}),
+      inflation: null,
       currency: point.currency,
     }
   })
