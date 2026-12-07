@@ -1,38 +1,30 @@
 'use client'
 
 /**
- * Quarterly exploration, rounds 6-12 (`?qv=7`): the Growth block. PROTOTYPE.
+ * Revenue's Growth block (docs/design/quarterly-view-spec.md, section 4): one bar per
+ * period, reported growth on the period a year earlier.
  *
- * Round 12, definitions adopted (founder chose round 11's option B; economic advice so that
- * nothing misleads). One rule for every year: the bar is reported growth; a short dark tick
- * marks that year's inflation on every bar; the distance from the tick to the bar's end is the
- * change after inflation.
- * - Above inflation: light up to the tick, full tone above it.
- * - Positive but below inflation: light bar; the gap from its top up to the tick is a quiet
- *   hatched "below inflation" area in the negative colour family.
- * - Negative, inflation positive: red bar below zero and the same hatched area from zero up to
- *   the tick, so bar end to tick reads as the loss after inflation.
- * - Deflation: the tick sits below zero; positive growth is full tone from the tick up;
- *   negative growth is a red bar and the hover label says it in words.
- * - Within half a point of inflation: no sliver; the label says "In line with inflation".
- * - Inflation above 10%: a plain bar with a quiet tick (round 13); no price series: plain, no tick.
- * Quarters show bars only (no quarterly prices), so no legend.
+ * With served inflation (not served yet), each bar splits at a dark tick on that period's
+ * inflation and the gap from tick to bar end is the change after inflation; see the case
+ * table in the spec and `lib/revenue-growth.ts`. Without it (today) the bars are plain, with
+ * no tick and no legend.
  *
- * Round 13: the hover label sits in a band reserved at the top of the plot, with a leader.
- * The legend under the title names series only. Values appear only in the Revenue chart's
- * label above the hovered or tapped column, one decimal always. A period with no bar keeps an
- * open circle and says why there. Only a clipped bar's true value and the currency tag sit
- * inside the plot.
+ * Values appear only in the hover or tap label, which sits in a band reserved at the top of
+ * the plot with a thin leader to its column. Only a clipped bar's true value and the
+ * currency-change tag are drawn inside the plot. A period with no bar keeps an open circle on
+ * zero and says why in its label.
  */
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import ChartFrame, { ChartLabel, ChartPlot } from '@/components/stocks/research/ChartFrame'
 import { labelPosition, type PlotBox } from '@/lib/chart-labels'
 import { formatFraction } from '@/lib/statement-reading'
+import { Info } from 'lucide-react'
+import MissingValue from '@/components/ui/MissingValue'
+import { clipLimit, formatGrowth, growthWord, growthWordGap, hasPrices, priceCase, realGrowth, type CurrencyBreak, type GrowthPeriod, type NoGrowth } from '@/lib/revenue-growth'
+import fundamentalsStyles from './Fundamentals.module.css'
 import styles from './PeriodCharts.module.css'
-import { clipLimit, priceCase, realGrowth, type CurrencyBreak, type GrowthPeriod, type NoGrowth } from './growth-trend'
 
-/** Growth figures: one decimal, always (adopted round 12). */
-const signed = (value: number) => `${value > 0 ? '+' : value < 0 ? '-' : ''}${Math.abs(value * 100).toFixed(1)}%`
+const signed = formatGrowth
 const plain1 = (value: number) => `${value < 0 ? '-' : ''}${Math.abs(value * 100).toFixed(1)}%`
 const yy = (year: number) => `'${String(year).slice(-2)}`
 
@@ -42,7 +34,7 @@ const REASONS: Record<NoGrowth, string> = {
   'negative-base': 'Year before zero or below',
   transition: 'Fiscal year not 12 months',
   'after-transition': 'Year before was short',
-  missing: 'Not reported',
+  missing: 'Not comparable',
 }
 
 function periodName(p: GrowthPeriod, quarters: boolean) {
@@ -61,14 +53,13 @@ function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, late
   const bars = rows.flatMap((r) => (r.growth === null ? [] : [r.growth]))
   const shownBar = (v: number) => (clip === null ? v : Math.max(-clip, Math.min(clip, v)))
   const kindOf = (r: GrowthPeriod) => (quarters ? 'none' : priceCase(r.growth, r.inflation))
-  // Round 13: high inflation keeps a quiet tick at rest, so the inflation is visible there too.
+  // High inflation keeps a quiet tick at rest, so the inflation is visible there too.
   const lineValues = rows.flatMap((r) => (kindOf(r) === 'none' ? [] : [r.inflation as number]))
   const all = [...bars.map(shownBar), ...lineValues]
   const high = Math.max(0.02, ...all) * 1.06
   const low = Math.min(0, ...all) * 1.06
   const left = 30
-  // Round 13: a reserved band at the top of the plot holds the hover label, so it never hides
-  // a bar; a thin leader runs from it down to the column.
+  // A reserved band at the top of the plot holds the hover label, so it never hides a bar.
   const top = compact ? 84 : 62
   const bottom = box.height - 24
   const y = (v: number) => top + ((high - v) / (high - low || 1)) * (bottom - top)
@@ -98,7 +89,7 @@ function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, late
     const reason = active.growth === null ? (active.reason === 'transition' && active.months ? `${active.months}-month fiscal year` : REASONS[active.reason ?? 'missing']) : null
     const g = active.growth
     const inf = active.inflation as number
-    // Round 13: falling prices are said in words; when both fell, one line carries both.
+    // Falling prices are said in words; when both fell, one line carries both.
     const prices = kind === 'none' ? null
       : inf < 0 && g !== null && g < 0 && kind === 'above' ? `Prices fell ${plain1(-inf)}, revenue fell ${plain1(-g)}`
         : inf < 0 ? `Prices fell ${plain1(-inf)}` : `Inflation ${plain1(inf)}`
@@ -204,7 +195,7 @@ function Strip({ rows, start, end, onMove, wide, quarters }: { rows: GrowthPerio
   const ref = useRef<HTMLDivElement>(null)
   const box = { width: wide ? 600 : 320, height: 46 }
   const slot = (box.width - 4) / rows.length
-  // Round 8: the strip clips by the same rule as the plot.
+  // The strip clips by the same rule as the plot.
   const values = rows.flatMap((r) => (r.growth === null ? [] : [r.growth]))
   const cap = clipLimit(values) ?? Math.max(0.01, ...values.map(Math.abs))
   const base = 22
@@ -276,17 +267,82 @@ export function GrowthChart({ rows, breaks, quarters = false }: { rows: GrowthPe
         const below = shown.some((r, i) => kinds[i] === 'below' && (r.inflation as number) > 0)
         return (
           <p className={styles.growthLegend} aria-hidden="true">
-            {/* Round 13: short names on phones so three fit with the normal gutter. */}
+            {/* Short names on phones so three fit with the normal gutter. */}
             <span data-key="below"><span className={styles.long}>Up to inflation</span><span className={styles.short}>Inflation</span></span>
             <span data-key="above"><span className={styles.long}>Above inflation</span><span className={styles.short}>Above</span></span>
             {below ? <span data-key="hatch"><span className={styles.long}>Below inflation</span><span className={styles.short}>Below</span></span> : null}
           </p>
         )
       })()}
-      <ChartFrame ariaLabel={`${quarters ? 'Revenue growth on the same quarter a year earlier' : 'Revenue growth on the year before'}, ${periodName(shown[0], quarters)} to ${periodName(shown.at(-1)!, quarters)}${quarters ? '' : ', split at each year\'s inflation'}`} className={styles.frame}>
+      <ChartFrame ariaLabel={`${quarters ? 'Revenue growth on the same quarter a year earlier' : 'Revenue growth on the year before'}, ${periodName(shown[0], quarters)} to ${periodName(shown.at(-1)!, quarters)}${!quarters && hasPrices(rows) ? ', split at each year\'s inflation' : ''}`} className={styles.frame}>
         <Plot key={wide ? 'wide' : 'compact'} rows={shown} box={box} compact={!wide} quarters={quarters} activeKey={active} setActive={setActive} breaks={breaks} latestKey={latest.key} clip={clip} hatchId={hatchId} />
       </ChartFrame>
       {rows.length > span ? <Strip rows={rows} start={start} end={shownEnd} onMove={(v) => setEnd(clamp(v))} wide={wide} quarters={quarters} /> : null}
     </div>
+  )
+}
+
+const METHOD = 'Inflation is the change in consumer prices in the reporting currency’s area, averaged over the fiscal year. ‘After inflation’ shows whether reported growth beat it; it is not a measure of units sold.'
+
+/**
+ * The block under Revenue's main chart. Header: the latest growth figure and period, growth
+ * after inflation when prices are served, and the pace word. The method sentence and the reason
+ * a pace word is withheld sit behind the ⓘ.
+ */
+export function GrowthBlock({ rows, breaks, quarters = false }: { rows: GrowthPeriod[]; breaks: CurrencyBreak[]; quarters?: boolean }) {
+  const tipId = `growth-method-${useId().replace(/:/g, '')}`
+  if (rows.length < 2) return null
+  const latest = rows.at(-1)!
+  const prices = !quarters && hasPrices(rows)
+  const word = growthWord(rows, quarters)
+  const gap = word ? null : growthWordGap(rows, quarters)
+  const real = prices ? realGrowth(latest.growth, latest.inflation) : null
+  const when = quarters ? `${latest.quarter} FY${latest.year} on a year earlier` : `in fiscal ${latest.year}`
+  return (
+    <section className={`${fundamentalsStyles.chartPanel} ${styles.block}`} data-block="growth" aria-label="Growth">
+      <div className={styles.blockHead}>
+        <h3 className={styles.blockTitle}>
+          Growth
+          {prices || gap ? (
+            <span className={styles.methodInfo}>
+              <button type="button" className={styles.methodButton} aria-label={prices ? 'About growth after inflation' : 'About the pace word'} aria-describedby={tipId}>
+                <Info size={14} strokeWidth={1.5} aria-hidden="true" />
+              </button>
+              <span id={tipId} role="tooltip" className={styles.methodTip}>
+                {prices ? METHOD : null}
+                {gap ? <span className={styles.methodGap}>{gap}</span> : null}
+              </span>
+            </span>
+          ) : null}
+        </h3>
+        <p className={styles.blockFigure}>
+          {latest.growth === null ? <MissingValue variant="label" reason={REASONS[latest.reason ?? 'missing']} subject={`Growth in ${quarters ? `${latest.quarter} FY${latest.year}` : `fiscal ${latest.year}`}`} /> : <strong className={latest.growth < 0 ? styles.down : undefined}>{signed(latest.growth)}</strong>}
+          {/* Two groups; on a narrow block the second wraps whole, so no line ends on a separator. */}
+          <span className={styles.figureText}>
+            <span className={styles.figureGroup}>{when}</span>
+            {real !== null || word ? (
+              <span className={styles.figureGroup} data-second="">
+                {real !== null ? <span className={styles.afterInflation}>{`${signed(real)} after inflation`}</span> : null}
+                {real !== null && word ? ' · ' : null}
+                {word ? <b className={styles.growthWord} data-word={word}>{word}</b> : null}
+              </span>
+            ) : null}
+          </span>
+        </p>
+      </div>
+      <GrowthChart rows={rows} breaks={breaks} quarters={quarters} />
+    </section>
+  )
+}
+
+/** Quarters: growth on the same quarter a year earlier is not served yet, so the block says "Years only". */
+export function GrowthYearsOnly() {
+  return (
+    <section className={`${fundamentalsStyles.chartPanel} ${styles.block}`} data-block="growth" data-years-only="" aria-label="Growth">
+      <div className={styles.blockHead}>
+        <h3 className={styles.blockTitle}>Growth</h3>
+        <span className={styles.mark} data-annual-only="">Years only</span>
+      </div>
+    </section>
   )
 }

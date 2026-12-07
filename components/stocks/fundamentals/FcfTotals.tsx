@@ -1,20 +1,19 @@
 'use client'
 
 /**
- * Quarterly exploration, round 5 (`?qv=5`): free cash flow in Years. PROTOTYPE.
- *
- * Round 4 drew each year as four tonal quarter bars; with Q1 below zero and the rest
- * rising, every year read as a counter that resets (founder, 2026-12-07). A value that
- * can go below zero gets no tonal ramp: one bar per fiscal year in one colour, red when
- * the year is negative. Hovering or tapping a year opens its four quarters in a tag that
- * sits in a band reserved above the bars, so it never covers data. Every figure is
- * reported, or a reported total less reported quarters (flagged "derived").
+ * Free cash flow in Years (docs/design/quarterly-view-spec.md, section 5): one bar per fiscal
+ * year in one colour, red when the year is below zero. A value that can go below zero gets no
+ * tonal ramp inside the year. Hovering or tapping a year opens its four quarters in a label in
+ * a band reserved above the bars, so it never covers data. Only a Q4 worked out from the year
+ * is marked as worked out.
  */
 import { useState, type KeyboardEvent } from 'react'
 import ChartFrame, { ChartLabel, ChartPlot } from '@/components/stocks/research/ChartFrame'
 import { labelPosition, type PlotBox } from '@/lib/chart-labels'
+import MissingValue from '@/components/ui/MissingValue'
 import { formatChartMoney } from '@/lib/currency'
-import type { YearRow } from './PeriodCharts'
+import { MISSING_REASON } from '@/lib/missing-value'
+import type { YearRow } from '@/lib/statement-period'
 import styles from './PeriodCharts.module.css'
 
 const QUARTERS = ['Q1', 'Q2', 'Q3', 'Q4'] as const
@@ -34,13 +33,13 @@ function QuarterTag({ row, currency }: { row: YearRow; currency: string }) {
   const h = 22
   const y = (v: number) => ((high - v) / (high - low || 1)) * h
   const derivedNames = points.flatMap((p) => (p?.derived ? [p.quarter] : []))
-  const derived = derivedNames.length === 0 ? null : derivedNames.length > 2 ? `${derivedNames[0]}–${derivedNames.at(-1)}` : derivedNames.join(', ')
+  const derived = derivedNames.length === 0 ? null : derivedNames.length > 2 ? `${derivedNames[0]} to ${derivedNames.at(-1)}` : derivedNames.join(', ')
   return (
     <>
       <span className={styles.ytHead}>
         <strong>{`FY${row.year}`}</strong>
         <span className={styles.tagValue} data-negative={(row.total ?? 0) < 0 ? 'true' : undefined}>{money(row.total ?? 0, currency)}</span>
-        {derived ? <em className={styles.ytNote}>{`${derived} derived`}</em> : null}
+        {derived ? <em className={styles.ytNote}>{`${derived} worked out`}</em> : null}
       </span>
       <span className={styles.ytQuarters}>
         {points.map((p, i) => (
@@ -50,7 +49,7 @@ function QuarterTag({ row, currency }: { row: YearRow; currency: string }) {
               {p ? <rect data-negative={p.value < 0 ? 'true' : undefined} x={4} width={12} y={Math.min(y(0), y(p.value))} height={Math.max(1, Math.abs(y(p.value) - y(0)))} rx={1} /> : null}
             </svg>
             <span className={styles.ytQ}>{QUARTERS[i]}</span>
-            <span className={styles.tagValue} data-negative={p && p.value < 0 ? 'true' : undefined}>{p ? money(p.value, currency) : '–'}</span>
+            {p ? <span className={styles.tagValue} data-negative={p.value < 0 ? 'true' : undefined}>{money(p.value, currency)}</span> : <MissingValue reason={MISSING_REASON.notReported} subject={`${QUARTERS[i]} free cash flow`} />}
           </span>
         ))}
       </span>

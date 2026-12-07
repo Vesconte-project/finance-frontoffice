@@ -23,7 +23,7 @@ import {
   type SeriesOrigin,
 } from '@/lib/statement-reading'
 import type { StockResearchData } from '@/lib/stock-research'
-import type { ChapterOverride, PeriodOverrides } from '@/components/stocks/fundamentals/period-views'
+import type { ChapterOverride, PeriodViews } from '@/components/stocks/fundamentals/fundamentals-periods'
 import { formatFullDay } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
 
@@ -334,10 +334,13 @@ export default function StockFundamentalsResearch({
   revenueOrigin = null,
   debtOrigin = null,
   cash = null,
-  quarterly,
+  periods,
+  historyLimited = false,
 }: {
-  /** Quarterly design exploration (`?qv=a|b|c`): chart overrides per chapter. */
-  quarterly?: PeriodOverrides
+  /** What each chapter draws in the page's period, years or quarters (quarterly-view-spec.md). */
+  periods?: PeriodViews
+  /** The reader's plan cuts the statement history. */
+  historyLimited?: boolean
   /** Free cash flow and what it is made of (spec 3.2, 3.3). */
   cash?: CashForOwners | null
   data: StockResearchData
@@ -361,13 +364,13 @@ export default function StockFundamentalsResearch({
           <FundChapters data={data} />
         ) : (
           <>
-            {quarterly?.top}
+            {periods?.top}
             {/* A series is labelled in its own rows' currency: converted only when every amount converted. */}
-            <RevenueChapter points={revenue} currency={revenue[0]?.currency ?? data.currency} growth={revenueGrowth} origin={revenueOrigin} amountChart={quarterly?.revenue?.chart} extraActions={quarterly?.revenue?.actions} growthChart={quarterly?.revenue?.growthChart} hideUnits={quarterly?.revenue?.hideUnits} historyLocked={quarterly?.revenue?.historyLocked} asideOverride={quarterly?.revenue?.aside} below={quarterly?.revenue?.below} />
-            <OperatingMarginChapter data={data} sinceYear={revenue.length ? revenue[0].year : null} history={operatingMargins} override={quarterly?.margin} />
-            <CashAndDebtChapter data={data} history={capital?.cashDebt ?? []} leases={capital?.leases ?? []} maturities={capital?.maturities ?? null} origin={debtOrigin} override={quarterly?.cash} />
-            <CashForOwnersChapter cash={cash} band override={quarterly?.fcf} />
-            <DividendsChapter ticker={data.ticker} dividends={dividends} currency={data.currency} annualPayments={capital?.dividends ?? []} paid={quarterly?.dividendsPaid} />
+            <RevenueChapter points={revenue} currency={revenue[0]?.currency ?? data.currency} growth={revenueGrowth} origin={revenueOrigin} chart={periods?.revenue?.chart} below={periods?.revenue?.below} historyLimited={historyLimited} />
+            <OperatingMarginChapter data={data} sinceYear={revenue.length ? revenue[0].year : null} history={operatingMargins} override={periods?.margin} />
+            <CashAndDebtChapter data={data} history={capital?.cashDebt ?? []} leases={capital?.leases ?? []} maturities={capital?.maturities ?? null} origin={debtOrigin} override={periods?.cash} />
+            <CashForOwnersChapter cash={cash} band override={periods?.fcf} />
+            <DividendsChapter ticker={data.ticker} dividends={dividends} currency={data.currency} annualPayments={capital?.dividends ?? []} paid={periods?.dividendsPaid} />
           </>
         )}
       </div>

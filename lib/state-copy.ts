@@ -381,15 +381,15 @@ export const STATE_COPY = {
     where: 'Picks: the rows above the cut, signed out',
   },
 
-  // Quarterly design exploration, round 3 (2026-12-07), PROTOTYPE: the quarters window dragged
-  // past the reader's plan, over made-up bars blurred in the chart (no value, date or count of theirs).
+  // Fundamentals in Quarters (quarterly-view-spec.md, section 3): the window moved past the
+  // reader's plan, over made-up bars blurred in the chart (no value, date or count of theirs).
   // `inline`, not `overlay`: the overlay's header is taller than the chart.
   'statements.quarters.locked.signed-out': {
     status: 'locked',
     surface: 'inline',
     statusLabel: 'Free account',
     title: 'Earlier quarters, free',
-    description: 'A free account opens five years of quarters.',
+    description: 'Sign up to open five years of quarters.',
     short: 'Free account: 5 years',
     primary: 'Create account',
     secondary: 'Sign in',
@@ -404,17 +404,6 @@ export const STATE_COPY = {
     short: 'Pro: every quarter',
     primary: 'See plans',
     where: 'Company Fundamentals, Quarters: the window dragged before a free account’s five years',
-  },
-
-  // Quarterly design exploration (2026-12-07): the history a signed-out reader's window leaves out.
-  'statements.history.signed-out': {
-    status: 'locked',
-    surface: 'inline',
-    statusLabel: 'Free account',
-    title: 'See {name} with a free account',
-    primary: 'Create account',
-    secondary: 'Sign in',
-    where: 'Company Fundamentals: older statements past the signed-out window, years or quarters',
   },
 
   // Inline, continued.
