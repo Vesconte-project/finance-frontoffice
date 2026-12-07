@@ -24,6 +24,8 @@ export type StatementRowLike = {
   accession?: string | null
   composition?: ReadonlyArray<{ lineItemId: string; concept: string | null }> | null
   emptyReason?: string | null
+  fiscalQuarter?: string | null
+  dataQualityFlags?: unknown
 }
 
 export type ReportedPoint = {
@@ -32,6 +34,10 @@ export type ReportedPoint = {
   year: number
   value: number
   currency: string | null
+  /** Quarterly points only: the fiscal quarter ("Q3") as the backend states it. */
+  quarter?: string
+  /** Quarterly points only: how a worked-out quarter was derived (`dataQualityFlags.derived`). */
+  derived?: string
 }
 
 type DetailRatioKey = `${'researchAndDevelopment' | 'sga' | 'interestExpense' | 'nonOperatingInterestExpense'}${'Share' | 'Growth'}`
@@ -155,6 +161,13 @@ function chosenAnnualRows(rows: readonly StatementRowLike[], measure: MeasureKey
   return candidates.sort((left, right) => right[1].length - left[1].length || left[0].length - right[0].length)[0][1]
 }
 
+/** The quarter and derivation of a quarterly row; nothing for an annual one. */
+export function quarterOf(row: StatementRowLike): { quarter?: string; derived?: string } {
+  if (!row.fiscalQuarter) return {}
+  const flags = row.dataQualityFlags as { derived?: unknown } | null | undefined
+  return { quarter: row.fiscalQuarter, ...(typeof flags?.derived === 'string' ? { derived: flags.derived } : {}) }
+}
+
 function pointsOf(chosen: readonly StatementRowLike[], ratio: boolean): ReportedPoint[] {
   const byPeriod = new Map<string, ReportedPoint>()
   const seen = new Set<string>()
@@ -162,7 +175,7 @@ function pointsOf(chosen: readonly StatementRowLike[], ratio: boolean): Reported
     if (seen.has(row.periodEnd)) continue
     seen.add(row.periodEnd)
     if (row.value === null || !Number.isFinite(row.value)) continue
-    byPeriod.set(row.periodEnd, { periodEnd: row.periodEnd, year: yearOf(row), value: row.value, currency: row.currency })
+    byPeriod.set(row.periodEnd, { periodEnd: row.periodEnd, year: yearOf(row), value: row.value, currency: row.currency, ...quarterOf(row) })
   }
   const ordered = [...byPeriod.values()].sort((left, right) => left.periodEnd.localeCompare(right.periodEnd))
   if (ratio) return ordered

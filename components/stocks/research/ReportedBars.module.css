@@ -22,3 +22,27 @@
 .bar[data-highlighted='true'][data-negative='true'] {
   fill: var(--reported-bar-negative-highlight-fill, var(--reported-bar-highlight-fill, var(--text)));
 }
+
+.bar[data-derived='true'] {
+  fill: color-mix(in srgb, var(--reported-bar-highlight-fill, var(--text)) 18%, transparent);
+  stroke: var(--reported-bar-highlight-fill, var(--text));
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+}
+
+.bar[data-derived='true'][data-highlighted='true'] {
+  fill: color-mix(in srgb, var(--reported-bar-highlight-fill, var(--text)) 35%, transparent);
+}
+
+.ghost {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.ghostLabel {
+  fill: var(--text-muted, currentColor);
+  font-size: 11px;
+  font-weight: 500;
+}

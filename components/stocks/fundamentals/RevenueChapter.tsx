@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import BeingBuilt, { BeingBuiltBadge } from '@/components/stocks/research/BeingBuilt'
 import ReportedBars from '@/components/stocks/research/ReportedBars'
 import ResearchChapter, { LeadStat } from '@/components/stocks/research/ResearchChapter'
@@ -34,7 +34,13 @@ export default function RevenueChapter({
   currency,
   growth = [],
   origin = null,
+  amountChart,
+  extraActions,
 }: {
+  /** Quarterly exploration (`?qv=`): replaces the amount chart. */
+  amountChart?: ReactNode
+  /** Quarterly exploration: a control or mark beside the unit toggle. */
+  extraActions?: ReactNode
   /** Reported annual revenue, oldest first. */
   points: ReportedPoint[]
   growth?: ReportedPoint[]
@@ -60,7 +66,10 @@ export default function RevenueChapter({
         />
       ) : null}
       actions={shown.length > 0 ? (
-        <SegmentedControl options={options} value={view} onChange={setView} ariaLabel="Revenue in" analyticsId="ticker_revenue_unit" />
+        <>
+          {extraActions}
+          <SegmentedControl options={options} value={view} onChange={setView} ariaLabel="Revenue in" analyticsId="ticker_revenue_unit" />
+        </>
       ) : null}
       aside={(
         <BeingBuilt label="By business">
@@ -72,7 +81,7 @@ export default function RevenueChapter({
         <BeingBuilt size="chart">Ten years of revenue, split by business, is being added.</BeingBuilt>
       ) : view === amount ? (
         <div className={styles.chartPanel}>
-          <ReportedBars
+          {amountChart ?? <ReportedBars
             slim
             ariaLabel={`Reported revenue by fiscal year, ${shown[0].year} to ${shown.at(-1)!.year}`}
             bars={shown.map((point, index) => ({
@@ -83,7 +92,7 @@ export default function RevenueChapter({
               axisShort: `'${String(point.year).slice(-2)}`,
               highlighted: index === shown.length - 1,
             }))}
-          />
+          />}
           <p className={styles.chartNote}>
             <BeingBuiltBadge />{' '}
             {growth.length > 0

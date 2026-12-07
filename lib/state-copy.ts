@@ -375,6 +375,17 @@ export const STATE_COPY = {
     where: 'Picks: the rows above the cut, signed out',
   },
 
+  // Quarterly design exploration (2026-12-07): the history a signed-out reader's window leaves out.
+  'statements.history.signed-out': {
+    status: 'locked',
+    surface: 'inline',
+    statusLabel: 'Free account',
+    title: 'See {name} with a free account',
+    primary: 'Create account',
+    secondary: 'Sign in',
+    where: 'Company Fundamentals: older statements past the signed-out window, years or quarters',
+  },
+
   // Inline, continued.
   'research.failed': {
     status: 'error',

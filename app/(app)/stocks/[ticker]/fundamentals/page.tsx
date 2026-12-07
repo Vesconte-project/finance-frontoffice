@@ -7,12 +7,18 @@ import { cashForOwners } from '@/lib/cash-for-owners'
 import { annualSeries, dividendHistory, lineItemOrigin, measureOrigin } from '@/lib/statement-reading'
 import { getStockResearchData } from '@/lib/stock-research'
 import { resolveDisplayCurrency } from '@/lib/display-currency-server'
+import { quarterlyOverrides, type SeriesSet } from '@/components/stocks/fundamentals/quarterly-charts'
+import { hasQuarters, quarterlyVariant, rowsOfPeriod, statementPeriod } from '@/lib/statement-period'
+import type { StatementRowLike } from '@/lib/statement-reading'
 
-export default async function FundamentalsPage({ params, searchParams }: { params: Promise<{ ticker: string }>; searchParams: Promise<{ currency?: string | string[] }> }) {
+export default async function FundamentalsPage({ params, searchParams }: { params: Promise<{ ticker: string }>; searchParams: Promise<{ currency?: string | string[]; qv?: string | string[]; period?: string | string[]; qlock?: string | string[] }> }) {
   const { ticker: rawTicker } = await params
   const ticker = rawTicker.toUpperCase()
   // `?currency=`: amounts in that currency, converted by the backend at each value's date (founder, 2026-11-05).
-  const displayCurrency = await resolveDisplayCurrency((await searchParams).currency).catch(() => null)
+  const query = await searchParams
+  const displayCurrency = await resolveDisplayCurrency(query.currency).catch(() => null)
+  // Quarterly design exploration (2026-12-07), PROTOTYPE: `?qv=a|b|c`; without it the page is unchanged.
+  const variant = quarterlyVariant(query.qv)
   // Reported values only (Spec "Página de ticker — leitura em camadas V1",
   // founder decision 2026-10-04): annual revenue from the statements, and the
   // dividends the corporate-actions read model reports. Everything derived is
@@ -27,8 +33,31 @@ export default async function FundamentalsPage({ params, searchParams }: { param
     getTickerFinancialStatements(ticker, { statementType: 'balance_sheet', periodType: 'annual', limit: 500, displayCurrency }).catch(() => null),
     getTickerFinancialStatements(ticker, { statementType: 'cash_flow', periodType: 'annual', limit: 500, displayCurrency }).catch(() => null),
   ])
+  const quarterlyReads = variant && data.kind !== 'fund' ? await Promise.all((['income_statement', 'balance_sheet', 'cash_flow'] as const).map((statementType) =>
+    getTickerFinancialStatements(ticker, { statementType, periodType: 'quarterly', limit: 500, displayCurrency }).catch(() => null))) : null
   const capital=capitalHistory(balance?.available ? balance.rows : [],cashflow?.available ? cashflow.rows : [])
   const today = new Date().toISOString().slice(0, 10)
+  const rowsOf = (read: { available: boolean; rows: StatementRowLike[] } | null | undefined) => (read?.available ? read.rows : [])
+  const seriesOf = (incomeRows: StatementRowLike[], balanceRows: StatementRowLike[], cashRows: StatementRowLike[]): SeriesSet => {
+    const history = capitalHistory(balanceRows, cashRows)
+    return {
+      revenue: annualSeries(incomeRows, 'revenue'),
+      margins: annualSeries(incomeRows, 'operatingIncomeShare'),
+      cashDebt: history.cashDebt,
+      fcf: cashForOwners(cashRows).points,
+      dividendsPaid: history.dividends,
+    }
+  }
+  const quarterly = variant && quarterlyReads ? quarterlyOverrides({
+    variant,
+    period: statementPeriod(query.period),
+    signedOut: query.qlock === '1',
+    hasQuarters: quarterlyReads.some((read) => hasQuarters(rowsOf(read))),
+    ticker,
+    currency: data.currency,
+    annual: seriesOf(rowsOf(income), rowsOf(balance), rowsOf(cashflow)),
+    quarterly: seriesOf(...(quarterlyReads.map((read) => rowsOfPeriod(rowsOf(read), 'quarterly')) as [StatementRowLike[], StatementRowLike[], StatementRowLike[]])),
+  }) : undefined
   return (
     <>
       <CurrencyNotice display={displayCurrency} listing={data.listingCurrency} summaryConverted={data.displayCurrency !== null} kept={keptAsReported([{ label: 'revenue', read: income }, { label: 'cash and debt', read: balance }, { label: 'dividends', read: dividends }, { label: 'free cash flow', read: cashflow }])} />
@@ -42,6 +71,7 @@ export default async function FundamentalsPage({ params, searchParams }: { param
       revenueOrigin={income?.available ? measureOrigin(income.rows, 'revenue') : null}
       debtOrigin={balance?.available ? lineItemOrigin(balance.rows, 'total_debt') : null}
       cash={cashflow?.available ? cashForOwners(cashflow.rows) : null}
+      quarterly={quarterly}
     />
     </>
   )

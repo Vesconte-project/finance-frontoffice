@@ -29,6 +29,8 @@ const FIXTURE_TICKERS = {
   QASLOW: {name:'Qa Slow History Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
   QARECOVER: {name:'Qa Recovered History Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
   QAFAIL: {name:'Qa Failed History Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
+  // Quarterly design exploration: a foreign private issuer (20-F) that reports years only.
+  QAF: { name: 'Qa Foreign Filer plc', price: 58.2, change: 0.4, changePercent: 0.69, marketCapText: '$62B' },
   QAS: { name: 'Qa Short Inc.', price: 341.07, change: 2.41, changePercent: 0.71, marketCapText: '$4.98T' },
   QAM: { name: 'Quality Assurance Micro Devices, Inc.', price: 630.63, change: -4.12, changePercent: -0.65, marketCapText: '$1.03T' },
   QAL: {
@@ -480,6 +482,7 @@ const STATEMENT_FIXTURES = {
   }),
 }
 
+STATEMENT_FIXTURES.QAF = incomeYears(2016, 9e9)
 STATEMENT_FIXTURES.QA30 = Array.from({length:35},(_,i)=>({...STATEMENT_FIXTURES.QAS[i%10],year:1991+i}))
 
 const LINE_LABELS = {
@@ -514,9 +517,9 @@ const LINE_LABELS = {
 
 /** Annual capital facts are invented independently from the income fixture. */
 function capitalStatementRows(ticker,statementType) {
-  if (!['QAS','QAM'].includes(ticker)) return []
+  if (!['QAS','QAM','QAF'].includes(ticker)) return []
   const currency=ticker==='QAM'?'EUR':'USD'
-  const periods=ticker==='QAS'?[2022,2023,2024,2025]:[2025]
+  const periods=ticker==='QAS'?[2022,2023,2024,2025]:ticker==='QAF'?[2021,2022,2023,2024,2025]:[2025]
   return [...periods].reverse().flatMap(year=>{
     const make=(id,value,derived=false)=>({symbol:ticker,statementType,lineItemId:id,displayLabel:id,value,currency,
       periodType:'annual',fiscalYear:year,fiscalQuarter:null,periodEnd:`${year}-09-30`,knownAt:`${year}-11-01`,
@@ -552,7 +555,92 @@ function capitalStatementRows(ticker,statementType) {
   })
 }
 
-export function tickerFinancialStatementsFixture(ticker, statementType) {
+/**
+ * Quarterly statements for the quarterly design exploration (QAS only; QAF files
+ * a 20-F and reports years only). Fiscal years end Sep 30, as the annual rows do:
+ * Q1 ends Dec 31, Q4 Sep 30. Q4 flows are worked out from the annual report
+ * (feature-store `derived: annual_minus_q1_q2_q3`); cash-flow Q2/Q3 from
+ * year-to-date totals (`ytd_q2_minus_q1`, `ytd_q3_minus_ytd_q2`). FY2026 has
+ * Q1-Q3 only: its 10-K is not out. Invented.
+ */
+const QUARTER_ENDS = { Q1: '12-31', Q2: '03-31', Q3: '06-30', Q4: '09-30' }
+const SEASON = { Q1: 0.22, Q2: 0.24, Q3: 0.25, Q4: 0.29 }
+function quarterEnd(fiscalYear, quarter) {
+  return `${quarter === 'Q1' ? fiscalYear - 1 : fiscalYear}-${QUARTER_ENDS[quarter]}`
+}
+function quarterlyPeriods(firstYear) {
+  const out = []
+  for (let year = firstYear; year <= 2026; year += 1) for (const quarter of ['Q1', 'Q2', 'Q3', 'Q4']) {
+    if (year === 2026 && quarter === 'Q4') continue
+    out.push({ year, quarter, periodEnd: quarterEnd(year, quarter) })
+  }
+  return out
+}
+function quarterRow(ticker, statementType, lineItemId, value, period, flags = {}, extra = {}) {
+  return {
+    symbol: ticker, statementType, lineItemId, displayLabel: LINE_LABELS[lineItemId] ?? lineItemId, value,
+    currency: /share_of_revenue/.test(lineItemId) ? null : fixtureCurrency(ticker),
+    periodType: 'quarterly', fiscalYear: period.year, fiscalQuarter: period.quarter, periodEnd: period.periodEnd,
+    knownAt: `${period.periodEnd}T00:00:00Z`, source: 'fixture', sourceUpdatedAt: null, ingestedAt: null,
+    methodologyVersion: 'fixture', dataQualityFlags: { periodCalendar: 'fiscal', ...flags }, ...extra,
+  }
+}
+function quarterlyStatementRows(ticker, statementType) {
+  if (ticker !== 'QAS') return []
+  const rows = []
+  if (!statementType || statementType === 'income_statement') {
+    for (const period of quarterlyPeriods(2016)) {
+      const annualRevenue = 180e9 * 1.09 ** (period.year - 2016)
+      const derived = period.quarter === 'Q4' ? { derived: 'annual_minus_q1_q2_q3' } : {}
+      const revenue = annualRevenue * SEASON[period.quarter]
+      const margin = 0.3 + ({ Q1: -0.03, Q2: -0.01, Q3: 0.01, Q4: 0.03 })[period.quarter]
+      rows.push(quarterRow(ticker, 'income_statement', 'revenue', revenue, period, derived))
+      rows.push(quarterRow(ticker, 'income_statement', 'operating_income', revenue * margin, period, derived))
+      rows.push({ ...quarterRow(ticker, 'income_statement', 'operating_income_share_of_revenue', margin, period), source: 'derived_reported_statements' })
+    }
+  }
+  if (statementType === 'cash_flow') {
+    for (const period of quarterlyPeriods(2022)) {
+      const derived = { Q2: 'ytd_q2_minus_q1', Q3: 'ytd_q3_minus_ytd_q2', Q4: 'annual_minus_q1_q2_q3' }[period.quarter]
+      const flags = derived ? { derived } : {}
+      const fcf = 70e9 * ({ Q1: 0.2, Q2: 0.24, Q3: 0.26, Q4: 0.3 })[period.quarter]
+      rows.push(quarterRow(ticker, 'cash_flow', 'free_cash_flow', fcf, period, flags, { definitionId: 'sec_selection.free_cash_flow.v1' }))
+      rows.push(quarterRow(ticker, 'cash_flow', 'operating_cash_flow', fcf * 1.4, period, flags))
+      rows.push({ ...quarterRow(ticker, 'cash_flow', 'dividends_paid_amount', 3e9, period, flags), source: 'derived_reported_statements' })
+    }
+  }
+  if (statementType === 'balance_sheet') {
+    quarterlyPeriods(2022).forEach((period, index) => {
+      const cash = 40e9 + index * 0.9e9 + (period.quarter === 'Q1' ? -4e9 : 0)
+      const debt = 82e9 - index * 0.35e9
+      const known = period.periodEnd
+      rows.push(quarterRow(ticker, 'balance_sheet', 'cash_and_equivalents', cash, period, {}, { knownAt: known }))
+      rows.push(quarterRow(ticker, 'balance_sheet', 'total_debt', debt, period, {}, { knownAt: known }))
+      rows.push({ ...quarterRow(ticker, 'balance_sheet', 'net_cash', cash - debt, period,
+        { inputValues: { cash_and_equivalents: cash, total_debt: debt }, inputKnownAt: { cash_and_equivalents: known, total_debt: known } }), source: 'derived_reported_statements' })
+    })
+  }
+  return rows.sort((left, right) => right.periodEnd.localeCompare(left.periodEnd))
+}
+
+/**
+ * The plan's statement window, as finance-backend applies it to the
+ * financial-statements route (`market_policy.json`, `tiers.<tier>.event_years`,
+ * cut on `period_end` in SQL). The stub applies it only when a QA run asks for it
+ * (`POST /__qa/statement-window?years=2`), so every other spec keeps full history.
+ */
+export function cutStatementWindow(payload, years) {
+  if (!years || !payload?.rows) return payload
+  const since = `${2026 - years}-09-30`
+  const rows = payload.rows.filter((row) => row.periodEnd >= since)
+  return { ...payload, rows, count: rows.length }
+}
+
+export function tickerFinancialStatementsFixture(ticker, statementType, periodType = null) {
+  if (periodType === 'quarterly') {
+    const rows = quarterlyStatementRows(ticker, statementType)
+    return { available: true, reason: rows.length ? null : 'no_financial_statement_rows', symbol: ticker, latestOnly: true, limit: 500, truncated: false, count: rows.length, rows }
+  }
   const years = STATEMENT_FIXTURES[ticker] ?? []
   const rows = statementType && statementType !== 'income_statement'
     ? capitalStatementRows(ticker,statementType)

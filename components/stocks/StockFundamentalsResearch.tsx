@@ -23,6 +23,7 @@ import {
   type SeriesOrigin,
 } from '@/lib/statement-reading'
 import type { StockResearchData } from '@/lib/stock-research'
+import type { ChapterOverride, QuarterlyOverrides } from '@/components/stocks/fundamentals/quarterly-charts'
 import { formatFullDay } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
 
@@ -53,7 +54,7 @@ function MissingLead({ label, subject, reason }: { label: string; subject: strin
   )
 }
 
-function OperatingMarginChapter({ data, sinceYear, history }: { data: StockResearchData; sinceYear: number | null; history: ReportedPoint[] }) {
+function OperatingMarginChapter({ data, sinceYear, history, override }: { data: StockResearchData; sinceYear: number | null; history: ReportedPoint[]; override?: ChapterOverride }) {
   const rows = data.summary.latestFundamentals
   const operatingFigure = summaryFigure(rows, /operating\s+margin/i, 'percent')
   const netFigure = summaryFigure(rows, /net\s+(profit\s+)?margin/i, 'percent')
@@ -69,6 +70,7 @@ function OperatingMarginChapter({ data, sinceYear, history }: { data: StockResea
       label="Operating margin"
       band
       measure={FUNDAMENTALS_MEASURES.margin}
+      actions={override?.actions}
       lead={operating !== null ? (
         <LeadStat
           label={`Out of every ${perUnit} of sales`}
@@ -86,10 +88,10 @@ function OperatingMarginChapter({ data, sinceYear, history }: { data: StockResea
       )}
     >
       {history.length > 0 ? <div className={styles.chartPanel}>
-        <ReportedBars slim ariaLabel="Annual operating margin" bars={history.map((point, index) => ({
+        {override?.chart ?? <ReportedBars slim ariaLabel="Annual operating margin" bars={history.map((point, index) => ({
           key: point.periodEnd, value: point.value, valueLabel: formatFraction(point.value),
           axisLabel: String(point.year), axisShort: shortYear(point.year), highlighted: index === history.length - 1,
-        }))} />
+        }))} />}
         <p className={styles.chartNote}><BeingBuiltBadge /> The sector comparison is being added.</p>
       </div> : <BeingBuilt size="chart">The operating margin and sector comparison are being added.</BeingBuilt>}
       {/* Spec PRD-78: the net margin is the chapter's footer. */}
@@ -106,12 +108,13 @@ function OperatingMarginChapter({ data, sinceYear, history }: { data: StockResea
           {netFigure.state === 'unavailable' && netFigure.reason ? <span>{netFigure.reason}</span> : null}
         </p>
       )}
-      <ChapterNote>{asOfNote([operatingDate, netDate])}Bars show each fiscal year.</ChapterNote>
+      <ChapterNote>{asOfNote([operatingDate, netDate])}{override?.note ?? 'Bars show each fiscal year.'}</ChapterNote>
     </ResearchChapter>
   )
 }
 
-function CashAndDebtChapter({ data, history, leases, maturities = null, origin }: {
+function CashAndDebtChapter({ data, history, leases, maturities = null, origin, override }: {
+  override?: ChapterOverride
   data: StockResearchData
   history: CapitalHistory['cashDebt']
   leases: CapitalHistory['leases']
@@ -134,6 +137,7 @@ function CashAndDebtChapter({ data, history, leases, maturities = null, origin }
       id="cash-and-debt"
       label="Cash and debt"
       measure={FUNDAMENTALS_MEASURES.cash}
+      actions={override?.actions}
       lead={netCash !== null ? (
         <LeadStat
           label={netCash < 0 ? 'Net debt' : 'Net cash'}
@@ -186,9 +190,9 @@ function CashAndDebtChapter({ data, history, leases, maturities = null, origin }
         </>
       )}
     >
-      {history.length ? <div className={styles.chartPanel}><CashDebtChart points={history} /></div> : <BeingBuilt size="chart">Cash and debt for each year, side by side, are being added.</BeingBuilt>}
+      {history.length ? <div className={styles.chartPanel}>{override?.chart ?? <CashDebtChart points={history} />}</div> : <BeingBuilt size="chart">Cash and debt for each year, side by side, are being added.</BeingBuilt>}
       <ValueOrigin subject="debt" origin={origin} />
-      <ChapterNote>{asOfNote([netCashDate])}{history.length ? 'Yearly rows are at each fiscal year end.' : ''}</ChapterNote>
+      <ChapterNote>{asOfNote([netCashDate])}{history.length ? (override?.note ?? 'Yearly rows are at each fiscal year end.') : ''}</ChapterNote>
     </ResearchChapter>
   )
 }
@@ -198,7 +202,9 @@ function DividendsChapter({
   dividends,
   currency,
   annualPayments,
+  paid,
 }: {
+  paid?: ChapterOverride
   annualPayments: ReportedPoint[]
   ticker: string
   dividends: DividendHistory | null
@@ -240,7 +246,7 @@ function DividendsChapter({
                 <strong>{formatCompactMoney(lastAnnual.value, lastAnnual.currency!)}</strong>
                 <span>paid to shareholders that year</span>
               </p>
-              <ReportedBars
+              {paid?.chart ?? <ReportedBars
                 slim
                 ariaLabel="Total annual dividends paid"
                 bars={annualPayments.map((point, index) => ({
@@ -251,7 +257,7 @@ function DividendsChapter({
                   axisShort: shortYear(point.year),
                   highlighted: index === annualPayments.length - 1,
                 }))}
-              />
+              />}
             </ChapterCard>
           ) : <BeingBuilt label="Total dividends paid">Annual dividend payments are being added.</BeingBuilt>}
           <BeingBuilt label="Each $100 of profit">How each $100 of profit went to buybacks, dividends and what the company kept is being added.</BeingBuilt>
@@ -328,7 +334,10 @@ export default function StockFundamentalsResearch({
   revenueOrigin = null,
   debtOrigin = null,
   cash = null,
+  quarterly,
 }: {
+  /** Quarterly design exploration (`?qv=a|b|c`): chart overrides per chapter. */
+  quarterly?: QuarterlyOverrides
   /** Free cash flow and what it is made of (spec 3.2, 3.3). */
   cash?: CashForOwners | null
   data: StockResearchData
@@ -352,12 +361,13 @@ export default function StockFundamentalsResearch({
           <FundChapters data={data} />
         ) : (
           <>
+            {quarterly?.top}
             {/* A series is labelled in its own rows' currency: converted only when every amount converted. */}
-            <RevenueChapter points={revenue} currency={revenue[0]?.currency ?? data.currency} growth={revenueGrowth} origin={revenueOrigin} />
-            <OperatingMarginChapter data={data} sinceYear={revenue.length ? revenue[0].year : null} history={operatingMargins} />
-            <CashAndDebtChapter data={data} history={capital?.cashDebt ?? []} leases={capital?.leases ?? []} maturities={capital?.maturities ?? null} origin={debtOrigin} />
-            <CashForOwnersChapter cash={cash} band />
-            <DividendsChapter ticker={data.ticker} dividends={dividends} currency={data.currency} annualPayments={capital?.dividends ?? []} />
+            <RevenueChapter points={revenue} currency={revenue[0]?.currency ?? data.currency} growth={revenueGrowth} origin={revenueOrigin} amountChart={quarterly?.revenue?.chart} extraActions={quarterly?.revenue?.actions} />
+            <OperatingMarginChapter data={data} sinceYear={revenue.length ? revenue[0].year : null} history={operatingMargins} override={quarterly?.margin} />
+            <CashAndDebtChapter data={data} history={capital?.cashDebt ?? []} leases={capital?.leases ?? []} maturities={capital?.maturities ?? null} origin={debtOrigin} override={quarterly?.cash} />
+            <CashForOwnersChapter cash={cash} band override={quarterly?.fcf} />
+            <DividendsChapter ticker={data.ticker} dividends={dividends} currency={data.currency} annualPayments={capital?.dividends ?? []} paid={quarterly?.dividendsPaid} />
           </>
         )}
       </div>
