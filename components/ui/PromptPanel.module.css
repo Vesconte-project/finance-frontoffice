@@ -729,7 +729,16 @@
     font-size: 16px;
   }
 
-  /* With a short line, the status, title and description stay for screen readers only. */
+  /*
+   * With a short line, the status, title and description stay for screen readers only.
+   * Without one, the title and description stay visible, smaller.
+   */
+  .prompt:not([data-compact])[data-surface] .body:not([data-has-short]) .description {
+    margin-top: 4px;
+    font-size: 13px;
+    line-height: 1.35;
+  }
+
   .prompt:not([data-compact])[data-surface] .body[data-has-short] .short {
     display: block;
     margin: 0;
@@ -742,7 +751,7 @@
 
   .prompt:not([data-compact])[data-surface] .body[data-has-short] .status,
   .prompt:not([data-compact])[data-surface] .body[data-has-short] .title,
-  .prompt:not([data-compact])[data-surface] .description {
+  .prompt:not([data-compact])[data-surface] .body[data-has-short] .description {
     position: absolute;
     width: 1px;
     height: 1px;

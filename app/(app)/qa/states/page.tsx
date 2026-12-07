@@ -64,6 +64,7 @@ function Panel({ copy, surface, ticker }: { copy: ResolvedStateCopy; surface: Pr
       statusLabel={copy.statusLabel}
       title={copy.title}
       description={copy.description}
+      short={copy.short}
       section={copy.section}
       ticker={ticker}
       note={copy.note}
