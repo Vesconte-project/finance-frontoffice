@@ -2,6 +2,8 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { clerk, clerkSetup } from '@clerk/testing/playwright'
 import { createClerkClient } from '@clerk/backend'
 import { randomBytes } from 'node:crypto'
+import { tickerFinancialStatementsFixture } from './fixtures/ticker-page.mjs'
+import { windowStart, type HistoryTier } from '../lib/statement-period'
 
 /**
  * Fundamentals by year and by quarter (docs/design/quarterly-view-spec.md) on fixture tickers:
@@ -36,6 +38,24 @@ function consoleErrors(page: Page): string[] {
   return errors
 }
 
+/**
+ * The first QAQ quarter the reader's plan opens, worked out from the fixture and the one
+ * plan-window definition at today's date, so the lock checks hold on any date the fixture
+ * still reaches.
+ */
+function firstPlanQuarter(tier: HistoryTier): string {
+  const today = new Date().toISOString().slice(0, 10)
+  const start = windowStart(tier, today) as string
+  const read = tickerFinancialStatementsFixture as unknown as (ticker: string, statement: string, period: string) => { rows: Array<{ periodEnd: string; fiscalYear: number; fiscalQuarter: string }> }
+  const rows = read('QAQ', 'income_statement', 'quarterly').rows
+    .filter((row) => row.periodEnd >= start).sort((a, b) => a.periodEnd.localeCompare(b.periodEnd))
+  expect(rows.length, `QAQ's fixture quarters end before the ${tier} window (${start}); move its years forward`).toBeGreaterThan(4)
+  return `${rows[0].fiscalQuarter} FY${rows[0].fiscalYear}`
+}
+
+// Whatever an earlier run left on the fixture backend, start from QAQ's full history.
+test.beforeAll(async () => { await statementWindow('QAQ', 0) })
+
 const periods = (page: Page) => page.getByRole('radiogroup', { name: 'Statement periods for the whole page' })
 
 test('Years is the default: split-year bars, the Growth block and free cash flow by year', async ({ page }, info) => {
@@ -55,12 +75,16 @@ test('Years is the default: split-year bars, the Growth block and free cash flow
   await expect(growth.locator('[data-key]')).toHaveCount(0)
   await expect(growth.locator('line[class*="inflationTick"]')).toHaveCount(0)
   await expect(growth.getByRole('figure', { name: /^Revenue growth on the year before/ })).toBeVisible()
+  // No price series: no pace word, and the ⓘ says why in one sentence.
+  await expect(growth.locator('[data-word]')).toHaveCount(0)
+  await expect(growth.getByRole('tooltip')).toHaveText('No pace word until inflation data is available.')
   // Hover a worked-out Q4: the same quarter lights in every year; the label names how it was worked out.
   const q4 = revenue.locator('[data-chart-variant="wide"] [data-split-year="2024"] rect[data-quarter="Q4"]').first()
   await q4.hover()
   const tag = revenue.locator('[data-chart-variant="wide"] [data-pointer-tag]')
   await expect(tag).toContainText('Q4 FY2024')
   await expect(tag).toContainText('the year less Q1 to Q3')
+  await expect(tag).toContainText('on a year earlier')
   await expect(revenue.locator('[data-chart-variant="wide"] rect[data-quarter="Q4"][data-state="lit"]')).toHaveCount(15)
   // Free cash flow: one bar per year, the quarters on hover.
   const fcf = page.locator('[data-fcf-view="totals"]')
@@ -115,17 +139,41 @@ test('Quarters lives in the address, server-rendered, with the window over its s
   await overflow(page)
   await capture(page, info, 'quarters-390')
   await capture(page, info, 'fcf-quarters-390', '#free-cash-flow')
+  // Tap a quarter: its amount, the change on a year earlier, and how a worked-out quarter was derived.
+  await window.locator('[data-pick-quarter="Q4 FY2025"]').tap()
+  const tag = window.locator('[data-pointer-tag]')
+  await expect(tag).toContainText('Q4 FY2025')
+  await expect(tag).toContainText('on a year earlier')
+  await expect(tag).toContainText('the year less Q1 to Q3')
+  await expect(window.locator('[data-quarter-tip]')).toContainText('Q4 FY2025, $')
+  await capture(page, info, 'quarters-tapped-390')
+  await window.locator('[data-pick-quarter="Q4 FY2025"]').tap()
+  await expect(tag).toHaveCount(0)
   // Back to Years drops the parameter.
   await periods(page).getByRole('radio', { name: 'Years', exact: true }).click()
   await expect(page).toHaveURL(/\/stocks\/QAQ\/fundamentals$/)
   expect(errors).toEqual([])
 })
 
-test('a company that files no quarters shows "Reports yearly" instead of the control', async ({ page }) => {
+test('a company with no quarterly rows shows "Years only" instead of the control', async ({ page }) => {
   await page.goto('/stocks/QAF/fundamentals?period=quarters')
-  await expect(page.locator('[data-period-switch="none"]')).toHaveText('Reports yearly')
+  await expect(page.locator('[data-period-switch="none"]')).toHaveText('Years only')
   await expect(periods(page)).toHaveCount(0)
   await expect(page.locator('[data-period-bar]')).toContainText('Each fiscal year')
+})
+
+test('a fiscal year that was not twelve months long gets no growth bar, nor does the year after it', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/stocks/QAGX/fundamentals')
+  const growth = page.locator('#revenue [data-block="growth"]')
+  const slots = growth.locator('rect[class*="pickSlot"]')
+  // The wide window shows FY2008 to FY2025: FY2015 (9 months) is the eighth slot, FY2016 the ninth.
+  await slots.nth(7).hover()
+  await expect(growth.locator('[data-pointer-tag]')).toContainText('FY2015')
+  await expect(growth.locator('[data-pointer-tag]')).toContainText('9-month fiscal year')
+  await slots.nth(8).hover()
+  await expect(growth.locator('[data-pointer-tag]')).toContainText('FY2016')
+  await expect(growth.locator('[data-pointer-tag]')).toContainText('Year before was short')
 })
 
 // Each locked case sets the cut it needs; the history is restored after.
@@ -165,10 +213,26 @@ test.describe('past the plan window', () => {
         expect(Number(await window.getAttribute('data-locked-in-view'))).toBeLessThanOrEqual(4)
       }
       await overflow(page)
+      if (width > 600) await expect(window).toContainText(`${firstPlanQuarter('anonymous')} is the first quarter on your plan`)
       await capture(page, info, `locked-signed-out-${width}`)
       expect(errors).toEqual([])
     })
   }
+
+  test('the lock\'s link opens sign-up', async ({ page }, info) => {
+    await statementWindow('QAQ', 2)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/stocks/QAQ/fundamentals?period=quarters')
+    const window = page.locator('#revenue [data-quarters-view="window"]')
+    await window.getByRole('slider', { name: 'Quarters shown' }).focus()
+    await page.keyboard.press('Home')
+    const link = window.locator('[data-window-lock="signed-out"]').getByRole('link', { name: 'Create account' })
+    await link.tap()
+    await page.waitForURL(/\/sign-up\?redirect_url=/)
+    // Clerk's sign-up form, not just the route.
+    await expect(page.locator('.cl-rootBox').first()).toBeVisible({ timeout: 30_000 })
+    await page.screenshot({ path: info.outputPath('lock-link-clicked.png') })
+  })
 
   /*
    * A free account at the edge of its five years. Opt-in, as in account-page.spec.ts: it creates
@@ -204,10 +268,15 @@ test.describe('past the plan window', () => {
         const lock = window.locator('[data-window-lock="free"]')
         await expect(lock).toBeVisible()
         await expect(lock.getByRole('link', { name: 'See plans' })).toBeVisible()
-        // Five years served: the first quarter on the plan is in FY2022, not the full history.
-        await expect(window).toContainText(width > 600 ? /FY202[12] is the first quarter on your plan/ : /Q[1-4] '2[12] to /)
+        // Five years served: the first quarter on the plan, not the full history.
+        const first = firstPlanQuarter('free')
+        await expect(window).toContainText(width > 600 ? `${first} is the first quarter on your plan` : `${first.replace(/FY\d\d/, "'")} to `)
         await overflow(page)
         await capture(page, info, `locked-free-${width}`)
+        if (width > 600) {
+          await lock.getByRole('link', { name: 'See plans' }).click()
+          await page.waitForURL(/\/pricing/)
+        }
       })
     }
   })

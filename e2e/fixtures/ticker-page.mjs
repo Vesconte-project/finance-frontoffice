@@ -879,28 +879,44 @@ export function tickerDisclosuresFixture(ticker) {
 }
 
 /**
- * Revenue growth edge cases (QAGX, FY2004-FY2025, invented), shaped as the pipeline serves
- * them today: revenue zero in FY2008, so FY2009's growth row is empty with
- * `emptyReason: nonpositive_comparison_base`; +180% in FY2011 (an acquisition, clipped);
- * a 9-month FY2015 after a change of year end, which gets no growth row (its year before
- * ended 273 days earlier); reporting currency USD to EUR from FY2020, no growth row across it.
+ * Revenue growth edge cases (QAGX, FY2004-FY2025, invented), shaped as finance-feature-store
+ * serves them since main 1d9e0e8 (docs/financial-ratios-lot3.md "Growth reasons",
+ * docs/statement-sources.md "Period lengths" and "Reporting-currency eras"):
+ * - every annual revenue row carries `periodMonths` (null for the first year); the 9-month
+ *   FY2015, after a change of year end, also carries `fiscalTransition`;
+ * - reporting currency USD to EUR from FY2020: amounts are published only in EUR, so FY2004-FY2019
+ *   revenue is not published; their growth is, flagged `earlierCurrency`; FY2020's revenue row
+ *   carries `currencyChange` and its growth row is empty with `growthReason: currency`;
+ * - revenue zero in FY2008, so FY2009's growth row is empty (`negative-base`);
+ * - +180% in FY2011 (an acquisition, clipped).
+ * Every growth row without a value carries exactly one `growthReason`.
  */
 function growthEdgeRows(statementType) {
   if (statementType !== 'income_statement') return []
   const revenue = { 2004: 1.0, 2005: 1.08, 2006: 1.15, 2007: 1.21, 2008: 0, 2009: 0.9, 2010: 0.97, 2011: 2.72, 2012: 2.9, 2013: 3.05,
     2014: 3.2, 2015: 2.5, 2016: 3.42, 2017: 3.6, 2018: 3.76, 2019: 3.9, 2020: 3.6, 2021: 3.85, 2022: 4.2, 2023: 4.4, 2024: 4.55, 2025: 4.7 }
+  const endOf = (year) => (year === 2015 ? '2015-09-30' : year < 2015 ? `${year}-12-31` : `${year}-09-30`)
   const rows = []
   for (let year = 2004; year <= 2025; year += 1) {
     const eur = year >= 2020
-    const periodEnd = year === 2015 ? '2015-09-30' : year < 2015 ? `${year}-12-31` : `${year}-09-30`
+    const periodEnd = endOf(year)
     const base = { symbol: 'QAGX', statementType: 'income_statement', periodType: 'annual', fiscalYear: year, fiscalQuarter: null, periodEnd,
       knownAt: `${year + 1}-02-15T00:00:00Z`, sourceUpdatedAt: null, ingestedAt: null, methodologyVersion: 'fixture' }
-    rows.push({ ...base, lineItemId: 'revenue', displayLabel: LINE_LABELS.revenue ?? 'Revenue', value: revenue[year] * 1e9, currency: eur ? 'EUR' : 'USD', source: 'fixture', dataQualityFlags: {} })
+    const months = year === 2004 ? null : year === 2015 ? 9 : 12
+    if (eur) {
+      const flags = { periodMonths: months, ...(year === 2020 ? { currencyChange: { from: 'USD', to: 'EUR', firstPeriodEnd: periodEnd, firstFiscalYear: 2020, earlierPeriods: 16 } } : {}) }
+      rows.push({ ...base, lineItemId: 'revenue', displayLabel: LINE_LABELS.revenue ?? 'Revenue', value: revenue[year] * 1e9, currency: 'EUR', source: 'fixture', dataQualityFlags: flags })
+    }
     const before = revenue[year - 1]
     const growth = { ...base, lineItemId: 'revenue_growth_yoy', displayLabel: 'Revenue growth', currency: null, source: 'derived_reported_statements' }
-    // As the pipeline does today: growth needs a positive prior year, the same currency and a prior year end 350-380 days earlier.
-    if (before === 0) rows.push({ ...growth, value: null, emptyReason: 'nonpositive_comparison_base', dataQualityFlags: { emptyReason: 'nonpositive_comparison_base' } })
-    else if (before !== undefined && year !== 2015 && year !== 2020) rows.push({ ...growth, value: revenue[year] / before - 1, dataQualityFlags: {} })
+    const era = eur ? {} : { earlierCurrency: true }
+    const empty = (growthReason, emptyReason) => rows.push({ ...growth, value: null, ...(emptyReason ? { emptyReason } : {}), dataQualityFlags: { growthReason, ...era, ...(emptyReason ? { emptyReason } : {}) } })
+    if (before === undefined) empty('first')
+    else if (year === 2015) empty('transition')
+    else if (year === 2016) empty('after-transition')
+    else if (year === 2020) empty('currency')
+    else if (before === 0) empty('negative-base', 'nonpositive_comparison_base')
+    else rows.push({ ...growth, value: revenue[year] / before - 1, dataQualityFlags: { ...era } })
   }
   return rows.sort((left, right) => right.periodEnd.localeCompare(left.periodEnd))
 }
