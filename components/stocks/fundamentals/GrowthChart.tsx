@@ -9,11 +9,12 @@
  * a thin grey dashed line behind the bars, in the reporting currency's own index (years
  * only). Two light gridlines give the heights a scale.
  *
- * One read-out sits above the plot and doubles as the key: the period, then growth, trend
- * and inflation in that order, for the latest period at rest and for the hovered or tapped
- * one. A period with no bar keeps a small open mark on the zero line and says why in the
- * read-out (a currency change, a base below zero, a fiscal-transition year). A bar far
- * larger than the rest is clipped with a break mark and its true value.
+ * Round 8: no numbers float in the plot. One line above it is the key at rest (marks and
+ * names only; the header carries the latest figure) and fills in the period, growth, trend
+ * and inflation, in that order, for the hovered or tapped period. Only a clipped bar keeps
+ * its true value on the plot. A period with no bar keeps a small open mark on the zero line
+ * and says why in the read-out. The trend is drawn only where two consecutive points exist,
+ * and not where its window holds a clipped year; its end gets a small dot.
  */
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import ChartFrame, { ChartLabel, ChartPlot } from '@/components/stocks/research/ChartFrame'
@@ -44,10 +45,19 @@ function niceStep(span: number): number {
 }
 
 /** The read-out above the plot: also the chart's key (each value beside its mark). */
-function Readout({ period, quarters, active }: { period: GrowthPeriod; quarters: boolean; active: boolean }) {
+function Readout({ period, quarters }: { period: GrowthPeriod | null; quarters: boolean }) {
+  if (!period) {
+    return (
+      <p className={styles.readout} aria-live="polite">
+        <span className={styles.readoutItem} data-key="bars"><span className={styles.readoutName}>Growth</span></span>
+        <span className={styles.readoutItem} data-key="trend"><span className={styles.readoutName}>{quarters ? '4-quarter trend' : '5-year trend'}</span></span>
+        {quarters ? null : <span className={styles.readoutItem} data-key="inflation"><span className={styles.readoutName}>Inflation</span></span>}
+      </p>
+    )
+  }
   const reason = period.growth === null ? (period.reason === 'transition' && period.months ? `${period.months}-month fiscal year` : REASONS[period.reason ?? 'missing']) : null
   return (
-    <p className={styles.readout} data-active={active ? 'true' : undefined} aria-live="polite">
+    <p className={styles.readout} data-values="" aria-live="polite">
       <strong className={styles.readoutPeriod}>{periodName(period, quarters)}</strong>
       <span className={styles.readoutItem} data-key="bars">
         <span className={styles.readoutName}>Growth</span>
@@ -79,12 +89,11 @@ function runs(rows: GrowthPeriod[], pick: (r: GrowthPeriod) => number | null) {
   return out
 }
 
-function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, latestKey }: {
+function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, latestKey, clip }: {
   rows: GrowthPeriod[]; box: PlotBox; compact: boolean; quarters: boolean; activeKey: string | null
-  setActive: (key: string | null) => void; breaks: CurrencyBreak[]; latestKey: string
+  setActive: (key: string | null) => void; breaks: CurrencyBreak[]; latestKey: string; clip: number | null
 }) {
   const bars = rows.flatMap((r) => (r.growth === null ? [] : [r.growth]))
-  const clip = clipLimit(bars)
   const shownBar = (v: number) => (clip === null ? v : Math.max(-clip, Math.min(clip, v)))
   const lineValues = rows.flatMap((r) => [r.trend, r.inflation].filter((v): v is number => v !== null))
   const all = [...bars.map(shownBar), ...lineValues]
@@ -102,37 +111,20 @@ function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, late
   const step = niceStep(Math.max(high, -low))
   const grid = [1, 2, -1, -2].map((k) => k * step).filter((v) => v < high && v > low)
   const path = (run: Array<{ index: number; value: number }>) => run.map((p, i) => `${i ? 'L' : 'M'}${cx(p.index).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ')
-  const trendRuns = runs(rows, (r) => r.trend)
+  // Round 8: the trend is drawn only as a line, where at least two consecutive points exist.
+  const trendRuns = runs(rows, (r) => r.trend).filter((run) => run.length > 1)
   const inflationRuns = quarters ? [] : runs(rows, (r) => r.inflation)
   const lastTrend = trendRuns.at(-1)?.at(-1)
-  const latestIndex = rows.findIndex((r) => r.key === latestKey)
-  const latest = rows[latestIndex]
   // Axis labels: at most 9 (wide) or 5 (compact), always the last; quarters name each fiscal year's Q1.
   const every = Math.max(1, Math.ceil(rows.length / (compact ? 5 : 9)))
   const axis = (r: GrowthPeriod, i: number) => {
-    if (quarters) return i === last ? `${r.quarter} ${yy(r.year)}` : r.quarter === 'Q1' && last - i > 2 && (compact ? r.year % 2 === 0 : true) ? yy(r.year) : null
+    if (quarters) return i === last ? `${r.quarter} ${yy(r.year)}` : r.quarter === 'Q1' && last - i > 2 && (compact && rows.length > 12 ? r.year % 2 === 0 : true) ? yy(r.year) : null
     return (last - i) % every === 0 ? (compact || rows.length > 12 ? yy(r.year) : String(r.year)) : null
   }
   const shownBreaks = breaks.flatMap((b) => {
     const i = rows.findIndex((r) => r.key === b.key)
     return i > 0 ? [{ ...b, i }] : []
   })
-  const latestBarLabel = latest && latest.growth !== null ? { v: latest.growth, shown: shownBar(latest.growth) } : null
-  // The trend's end label ends just left of the trend's last point and sits clear above everything
-  // it spans: the trend line, the bars and the latest bar's own value label.
-  const barLabelTop = latestBarLabel ? y(Math.max(0, latestBarLabel.shown)) - 18 : null
-  const trendLabelY = (() => {
-    if (!lastTrend) return 0
-    const spanSlots = Math.ceil(86 / slot) + 1
-    let highest = y(lastTrend.value)
-    for (let i = Math.max(0, lastTrend.index - spanSlots); i <= lastTrend.index; i += 1) {
-      const r = rows[i]
-      if (r.trend !== null) highest = Math.min(highest, y(r.trend))
-      if (i < lastTrend.index && r.growth !== null) highest = Math.min(highest, y(Math.max(0, shownBar(r.growth))))
-    }
-    if (barLabelTop !== null && Math.abs(latestIndex - lastTrend.index) <= 1) highest = Math.min(highest, barLabelTop + 4)
-    return Math.max(top - 2, highest - 5)
-  })()
   return (
     <ChartPlot box={box} variant={compact ? 'compact' : 'wide'} labels={(
       <>
@@ -142,25 +134,16 @@ function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, late
           const text = axis(r, i)
           return text ? <ChartLabel key={`a-${r.key}`} box={box} x={cx(i)} y={box.height - 6} tone={i === activeIndex ? undefined : 'muted'} strong={i === activeIndex}>{text}</ChartLabel> : null
         })}
-        {latestBarLabel && latestIndex >= 0 ? (
-          <ChartLabel box={box} x={cx(latestIndex)} y={latestBarLabel.v < 0 ? y(latestBarLabel.shown) + 4 : y(latestBarLabel.shown) - 4} baseline={latestBarLabel.v < 0 ? 'start' : 'end'} strong tone={latestBarLabel.v < 0 ? 'down' : undefined}>{signed(latestBarLabel.v)}</ChartLabel>
-        ) : null}
         {rows.map((r, i) => (r.growth !== null && clip !== null && Math.abs(r.growth) > clip ? (
           r.growth > 0
             ? <ChartLabel key={`c-${r.key}`} box={box} x={cx(i)} y={y(clip) - 6} baseline="end" strong>{signed(r.growth)}</ChartLabel>
             : <ChartLabel key={`c-${r.key}`} box={box} x={cx(i) + width / 2 + 4} y={y(-clip) - 2} anchor="start" baseline="end" strong tone="down">{signed(r.growth)}</ChartLabel>
         ) : null))}
-        {lastTrend ? (
-          <span className={styles.trendEnd} style={labelPosition(box, cx(lastTrend.index) - width / 2 - 3, trendLabelY, 'end', 'end')}>
-            {`${quarters ? '4-qtr' : '5-yr'} ${signed(lastTrend.value)}`}
-          </span>
-        ) : null}
         {shownBreaks.map((b) => (
           <span key={`br-${b.key}`} className={styles.breakTag} style={labelPosition(box, left + slot * b.i + 3, top - 14, 'start', 'middle')}>{compact ? `${b.to} from ${yy(b.year)}` : `Reports in ${b.to} from ${b.year}`}</span>
         ))}
       </>
     )}>
-      {activeIndex >= 0 ? <rect className={styles.activeSlot} x={left + slot * activeIndex} y={top - 4} width={slot} height={bottom - top + 8} /> : null}
       {grid.map((g) => <line key={`gl-${g}`} className={styles.gridLine} x1={left} x2={box.width} y1={y(g)} y2={y(g)} />)}
       {inflationRuns.map((run, i) => (run.length > 1
         ? <path key={`inf-${i}`} className={styles.inflationLine} d={path(run)} />
@@ -175,7 +158,7 @@ function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, late
         const h = Math.max(0.5, Math.abs(y(v) - y(0)))
         return (
           <g key={r.key}>
-            <rect className={styles.growthBar} data-negative={r.growth < 0 ? 'true' : undefined} data-latest={r.key === latestKey ? 'true' : undefined} data-active={i === activeIndex ? 'true' : undefined}
+            <rect className={styles.growthBar} data-negative={r.growth < 0 ? 'true' : undefined} data-latest={r.key === latestKey ? 'true' : undefined} data-state={activeIndex < 0 ? undefined : i === activeIndex ? 'lit' : 'dim'}
               x={cx(i) - width / 2} y={yTop} width={width} height={h} rx={1.5} />
             {clipped ? (() => {
               const yb = r.growth > 0 ? yTop + 9 : yTop + h - 9
@@ -185,12 +168,13 @@ function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, late
         )
       })}
       <line className={styles.zero} x1={left} x2={box.width} y1={y(0)} y2={y(0)} />
-      {trendRuns.map((run, i) => (run.length > 1 ? (
+      {trendRuns.map((run, i) => (
         <g key={`tr-${i}`}>
           <path className={styles.trendHalo} d={path(run)} />
           <path className={styles.trendLine} d={path(run)} />
         </g>
-      ) : <circle key={`tr-${i}`} className={styles.trendDot} cx={cx(run[0].index)} cy={y(run[0].value)} r={2.5} />))}
+      ))}
+      {lastTrend ? <circle className={styles.trendDot} cx={cx(lastTrend.index)} cy={y(lastTrend.value)} r={3} /> : null}
       {shownBreaks.map((b) => <line key={`bl-${b.key}`} className={styles.breakLine} x1={left + slot * b.i} x2={left + slot * b.i} y1={top - 6} y2={bottom + 4} />)}
       {rows.map((r, i) => (
         <rect key={`hit-${r.key}`} className={styles.pickSlot} x={left + slot * i} y={0} width={slot} height={box.height}
@@ -204,8 +188,9 @@ function Strip({ rows, start, end, onMove, wide, quarters }: { rows: GrowthPerio
   const ref = useRef<HTMLDivElement>(null)
   const box = { width: wide ? 600 : 320, height: 46 }
   const slot = (box.width - 4) / rows.length
-  const sizes = rows.flatMap((r) => (r.growth === null ? [] : [Math.abs(r.growth)])).sort((a, b) => a - b)
-  const cap = sizes.length ? Math.max(sizes[Math.floor(sizes.length * 0.9)] ?? sizes.at(-1)!, 0.01) : 1
+  // Round 8: the strip clips by the same rule as the plot.
+  const values = rows.flatMap((r) => (r.growth === null ? [] : [r.growth]))
+  const cap = clipLimit(values) ?? Math.max(0.01, ...values.map(Math.abs))
   const base = 22
   const x = (i: number) => 2 + slot * i
   const span = end - start + 1
@@ -258,16 +243,23 @@ export function GrowthChart({ rows, breaks, quarters = false }: { rows: GrowthPe
     observer.observe(node)
     return () => observer.disconnect()
   }, [])
-  const shown = rows.slice(start, shownEnd + 1)
   const latest = rows.at(-1)
+  // Clipping is decided on the shown bars; a trend whose window holds a clipped period is not drawn.
+  const clip = clipLimit(rows.slice(start, shownEnd + 1).flatMap((r) => (r.growth === null ? [] : [r.growth])))
+  const reach = quarters ? 4 : 5
+  const shown = rows.slice(start, shownEnd + 1).map((r, i) => {
+    if (clip === null || r.trend === null) return r
+    const span5 = rows.slice(Math.max(0, start + i - reach + 1), start + i + 1)
+    return span5.some((w) => w.growth !== null && Math.abs(w.growth) > clip) ? { ...r, trend: null } : r
+  })
   if (!latest) return null
-  const reading = shown.find((r) => r.key === active) ?? latest
+  const reading = shown.find((r) => r.key === active) ?? null
   const box: PlotBox = wide ? { width: 600, height: 220 } : { width: 320, height: 220 }
   return (
     <div className={styles.growthChart} ref={root} data-growth-chart="" onPointerLeave={(e) => { if (e.pointerType === 'mouse') setActive(null) }}>
-      <Readout period={reading} quarters={quarters} active={reading !== latest} />
+      <Readout period={reading} quarters={quarters} />
       <ChartFrame ariaLabel={`${quarters ? 'Revenue growth on the same quarter a year earlier' : 'Revenue growth on the year before'}, ${periodName(shown[0], quarters)} to ${periodName(shown.at(-1)!, quarters)}, with the ${quarters ? 'four-quarter' : '5-year'} trend${quarters ? '' : ' and inflation'}`} className={styles.frame}>
-        <Plot key={wide ? 'wide' : 'compact'} rows={shown} box={box} compact={!wide} quarters={quarters} activeKey={active} setActive={setActive} breaks={breaks} latestKey={latest.key} />
+        <Plot key={wide ? 'wide' : 'compact'} rows={shown} box={box} compact={!wide} quarters={quarters} activeKey={active} setActive={setActive} breaks={breaks} latestKey={latest.key} clip={clip} />
       </ChartFrame>
       {rows.length > span ? <Strip rows={rows} start={start} end={shownEnd} onMove={(v) => setEnd(clamp(v))} wide={wide} quarters={quarters} /> : null}
     </div>

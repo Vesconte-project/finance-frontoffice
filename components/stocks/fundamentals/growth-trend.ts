@@ -55,27 +55,37 @@ export function withQuarterTrend(rows: Omit<GrowthPeriod, 'trend'>[], values: nu
 }
 
 /**
- * The header word. With a trend: the trend now against the trend three years earlier
- * (twelve quarters in Quarters mode). Without one (short histories): the latest growth
- * against the average of the two before it. A change smaller than the dead band reads
- * "Steady": 1.5 percentage points for the trend, 3 points for single years, which move more.
+ * The header word (round 8): the recent pace against the longer one.
+ * Years: the 3-year compound rate against the 5-year compound rate (the trend's last value).
+ * Quarters: the rolling four-quarter growth (one year) against its 3-year compound rate
+ * (the four-quarter growths now, 4 and 8 quarters back, chained).
+ * More than 1.5 points below reads "Slowing", more than 1.5 above "Speeding up", else "Steady".
+ * Short histories (no 5-year trend; under 16 quarters): the latest growth against the
+ * average of the two before it, with a 3-point band, since single periods move more.
  */
 export const DEAD_BAND = { trend: 0.015, single: 0.03 }
 
-export function growthWord(rows: GrowthPeriod[], lookback: number): string | null {
+const chain = (values: number[]) => values.reduce((acc, v) => acc * (1 + v), 1) ** (1 / values.length) - 1
+
+export function growthWord(rows: GrowthPeriod[], quarters: boolean): string | null {
   const last = rows.at(-1)
   if (!last) return null
-  const earlier = rows.at(-1 - lookback)
-  if (last.trend !== null && earlier && earlier.trend !== null) {
-    const gap = last.trend - earlier.trend
-    return gap < -DEAD_BAND.trend ? 'Slowing' : gap > DEAD_BAND.trend ? 'Speeding up' : 'Steady'
+  const word = (gap: number, band: number) => (gap < -band ? 'Slowing' : gap > band ? 'Speeding up' : 'Steady')
+  if (last.trend !== null) {
+    if (!quarters) {
+      const three = rows.slice(-3)
+      const ok = three.length === 3 && three.every((r, i) => r.growth !== null && (i === 0 || r.year === three[i - 1].year + 1))
+      if (ok) return word(chain(three.map((r) => r.growth as number)) - last.trend, DEAD_BAND.trend)
+    } else {
+      const back = [rows.at(-5)?.trend, rows.at(-9)?.trend]
+      if (back.every((v) => v !== null && v !== undefined)) return word(last.trend - chain([last.trend, ...(back as number[])]), DEAD_BAND.trend)
+    }
   }
   const valued = rows.filter((r) => r.growth !== null)
   const now = valued.at(-1)
   const before = valued.slice(-3, -1)
   if (!now || now !== last || before.length === 0) return null
-  const gap = (now.growth as number) - before.reduce((a, r) => a + (r.growth as number), 0) / before.length
-  return gap < -DEAD_BAND.single ? 'Slowing' : gap > DEAD_BAND.single ? 'Speeding up' : 'Steady'
+  return word((now.growth as number) - before.reduce((a, r) => a + (r.growth as number), 0) / before.length, DEAD_BAND.single)
 }
 
 /**

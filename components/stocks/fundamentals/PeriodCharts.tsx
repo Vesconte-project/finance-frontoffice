@@ -469,6 +469,9 @@ function LockPrompt({ lock, ticker }: { lock: QuarterLock; ticker: string }) {
 }
 
 /** The plan's edge inside the window: made-up bars, blurred, and the plan's prompt (or its chip while the locked part is small). */
+/** The PromptPanel's smallest width in the window (10.5rem, as in `.lockPanel[data-small]`). */
+const LOCK_PANEL_MIN_PX = 168
+
 function WindowLock({ lock, ticker, lockedCount, span, wide, small = false }: { lock: QuarterLock; ticker: string; lockedCount: number; span: number; wide: boolean; small?: boolean }) {
   const share = lockedCount / span
   // Round 6, phones: the made-up bars are drawn in the chart itself (blurred); the same
@@ -520,18 +523,25 @@ function WindowView({ points, format, ariaLabel, lock, ticker = '', yearLines = 
   const drag = useRef<{ x: number; end: number; width: number } | null>(null)
   const wheel = useRef(0)
   const [wide, setWide] = useState(true)
+  const [plotWidth, setPlotWidth] = useState(0)
   const [end, setEnd] = useState(total - 1)
   const [dragging, setDragging] = useState(false)
   const span = Math.min(total, wide ? 20 : 8)
   const clamp = (value: number) => Math.min(total - 1, Math.max(span - 1, value))
   const shownEnd = clamp(end)
   const start = shownEnd - span + 1
-  const lockedCount = Math.max(0, fake - start)
+  const planLocked = Math.max(0, fake - start)
+  // Round 8: the lock panel never covers a real bar. When the locked stretch is narrower than
+  // the panel's smallest width, it widens to that width and the real bars start after it
+  // (the window shows fewer of them until it moves past the plan's edge).
+  const slotPx = plotWidth > 0 ? plotWidth / span : 0
+  const panelSlots = slotPx > 0 ? Math.ceil((LOCK_PANEL_MIN_PX + 8) / slotPx) : 0
+  const lockedCount = planLocked > 0 ? Math.min(span - 1, Math.max(planLocked, panelSlots)) : 0
 
   useEffect(() => {
     const node = root.current
     if (!node) return
-    const observer = new ResizeObserver(([entry]) => setWide(entry.contentRect.width >= 520))
+    const observer = new ResizeObserver(([entry]) => { setWide(entry.contentRect.width >= 520); setPlotWidth(entry.contentRect.width) })
     observer.observe(node)
     const onWheel = (event: WheelEvent) => {
       const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.shiftKey ? event.deltaY : 0
@@ -552,14 +562,14 @@ function WindowView({ points, format, ariaLabel, lock, ticker = '', yearLines = 
   const box: PlotBox = wide ? { width: 600, height: 200 } : { width: 320, height: 220 }
   const items: BarItem[] = Array.from({ length: span }, (_, i) => {
     const index = start + i
-    if (index < fake) return { key: `none-locked-${i}`, value: null, weight: 1 }
+    if (i < lockedCount) return { key: `none-locked-${i}`, value: null, weight: 1 }
     const point = points[index - fake]
     const last = index === shownEnd
     return {
       key: point.periodEnd, value: point.value, weight: 1, point,
       axis: quarterAxis(point, wide ? 'wide' : 'compact', last, shownEnd - index),
       // Round 6: on a phone the lock panel sits at the edge, so the first real value is not written there.
-      label: (index === Math.max(start, fake) && !(phoneLock && !wide && lockedCount > 0)) || last ? fmt(point.value, format) : null,
+      label: (index === start + lockedCount && !(phoneLock && !wide && lockedCount > 0)) || last ? fmt(point.value, format) : null,
       strong: last,
     }
   })
@@ -577,13 +587,13 @@ function WindowView({ points, format, ariaLabel, lock, ticker = '', yearLines = 
     else return
     event.preventDefault()
   }
-  const firstReal = points[Math.max(0, start - fake)]
+  const firstReal = points[Math.max(0, start + lockedCount - fake)]
   const lastReal = points[shownEnd - fake]
   const name = (p?: QuarterPoint) => (p ? `${p.quarter} FY${p.year}` : '')
   const short = (p?: QuarterPoint) => (p ? `${p.quarter} ${yy(p.year)}` : '')
   // Round 5/6, phones: the locked slots are drawn in the chart itself, blurred, with the chart's own spacing.
   const inChart = phoneLock && !wide && Boolean(lock) && lockedCount > 0
-  const heights = inChart && inBrowser ? seededHeights(fake) : null
+  const heights = inChart && inBrowser ? seededHeights(fake + span) : null
   const fakeHeights = heights ? items.map((_, i) => heights[start + i]) : undefined
   return (
     <div className={styles.windowView} ref={root} data-quarters-view="window" data-dragging={dragging ? 'true' : undefined} data-locked-in-view={lockedCount > 0 ? String(lockedCount) : undefined}>

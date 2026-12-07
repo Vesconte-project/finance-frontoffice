@@ -407,7 +407,7 @@ function quarterPeriods(revenue: QuarterPoint[]) {
 function GrowthBlock7({ rows, breaks, quarters }: { rows: GrowthPeriod[]; breaks: CurrencyBreak[]; quarters: boolean }) {
   if (rows.length < 2) return null
   const latest = rows.at(-1)!
-  const word = growthWord(rows, quarters ? 12 : 3)
+  const word = growthWord(rows, quarters)
   const when = quarters ? `${latest.quarter} FY${latest.year} on a year earlier` : `in fiscal ${latest.year}`
   return (
     <section className={`${fundamentalsStyles.chartPanel} ${styles.block}`} data-block="growth" aria-label="Growth">
