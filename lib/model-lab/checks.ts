@@ -2,7 +2,7 @@ import type { ChanceScopeName, CheckFamilies, CheckFamily, CheckScale, FamilyChe
 
 /*
  * Claim and stress checks (finance-backend B2.5, `check_families` on the variant detail;
- * ia-and-checks §3). Words, numbers on their scale, and the one-line why. The same
+ * docs/features/model-lab-checks.md). Words, numbers on their scale, and the one-line why. The same
  * figures at every depth; no verdict words beyond the four states.
  */
 

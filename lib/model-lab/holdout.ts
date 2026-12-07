@@ -4,8 +4,8 @@ import type { FamilyCheck, FamilyCheckState, HoldOut, HoldOutOpening, HoldOutRef
 import type { ModelLabMode } from './mode'
 
 /*
- * The hold-out on the run page (plan F3.1; finance-backend #162, B3.1; ia-and-checks §3.5;
- * frame §4.1 row O2): the period bar with the reserved stretch hatched, a mark for each
+ * The hold-out on the run page (finance-backend #162, B3.1;
+ * docs/features/model-lab-checks.md §5): the period bar with the reserved stretch hatched, a mark for each
  * opening, "Open hold-out" on the kept variant only, and the claims judged a second time
  * on the sealed numbers. Shown only where the platform offers it: `HOLDOUT_OFFERED` turns
  * on with the backend's `HOLDOUT_ENABLED`; the fixtures show it so it can be reviewed now.

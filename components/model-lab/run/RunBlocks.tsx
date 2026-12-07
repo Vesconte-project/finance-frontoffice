@@ -893,7 +893,7 @@ export function GenericTableView({ block }: { block: ResultBlock }) {
 
 /**
  * A failed guard as an inline PromptPanel warning in the block whose evidence answers it,
- * above its rows (ia-and-checks §3.3). Same words for every reader; the action jumps to the row.
+ * above its rows (model-lab-checks §3). Same words for every reader; the action jumps to the row.
  */
 export function GuardWarning({ guards, checksHref = '' }: { guards: readonly GuardCheck[]; checksHref?: string }) {
   const failing = guards.filter((g) => g.state === 'does_not_hold')

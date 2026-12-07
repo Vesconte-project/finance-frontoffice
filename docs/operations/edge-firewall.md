@@ -136,7 +136,7 @@ Run every command from a scratch directory, with
      one IP in 10 minutes, and it cannot solve a challenge. Replace rule 2 with
      `ops/vercel-firewall/eng-307-search-bypass.json`: the same Applebot and
      meta-webindexer groups, plus Googlebot on AS15169 and bingbot on AS8075.
-     Each one is matched by name and by its own network, as eng196-crawlers.md
+     Each one is matched by name and by its own network, as crawl-policy.md
      requires; rule 1 still denies Google-Agent first.
      On 2026-12-02 Bot Protection challenged 5 `Googlebot` requests from Google
      LLC AS36040 (136.22.x.x), all to `/robots.txt`. The replacement only covers

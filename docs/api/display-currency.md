@@ -18,11 +18,7 @@ These notes describe how the frontoffice consumes them; they are not contract tr
   null; an unavailable block (`symbol_absent`, `provisional_only`, `entity_tables_absent`, …)
   has no items.
 
-## Product rules (founder, 2026-11-05)
-
-These replace the 2026-10-20 rules, which kept every tab in the listing's currency and
-put a separate "Show in {CCY}" toggle under the Overview chart. The founder clarified
-that the header choice is meant to change the ticker's data on every tab.
+## Product rules
 
 - **One control.** The header's "Listings and currency" choice is the only one. Choosing a
   currency shows the ticker page in it; choosing the listing's currency (or none) shows it
@@ -65,7 +61,7 @@ that the header choice is meant to change the ticker's data on every tab.
   - moving averages and Bollinger come converted the same way
     (`technical-series?currency=`, `convertedTechnicalSeries`); RSI and volume do not change;
   - the Overview's technical summary keeps reading reported bars.
-- **Compare currencies** (expanded chart, `CurrencyCompare`; founder, 2026-11-05): the price in
+- **Compare currencies** (expanded chart, `CurrencyCompare`): the price in
   up to four currencies at once, each line the change since the same first day of the chosen
   range (`compareFrom`), so the gap between two lines is how those currencies moved against
   each other:
@@ -102,26 +98,18 @@ Synthetic browser fixtures: `e2e/fixtures/display-currency.mjs` (rates; no KRW r
 2019 nor in June 2026) and `e2e/fixtures/ticker-page.mjs` (`listings`: two for QAK, one
 primary; unavailable for QAS; QAM alone; none for QAL).
 
-## Adjusted prices, availability and rollout (2026-10-25)
+## Adjusted prices and availability
 
-Backend contract `2026-10-25.2` retains `price_basis` on every historical
-point and its `money` entry. The native chart and the optional converted line
+The backend keeps `price_basis` on every historical point and its `money` entry. The native chart and the optional converted line
 use adjusted closes (splits and dividends); the visible label is
 “ajustado a splits e dividendos”. The header quote and daily movement remain raw;
 its additional conversion must carry raw basis too. Missing or mismatched basis
 is refused, never replaced with a raw price under an adjusted label.
 
-Candles and technical overlays stay in the listing currency. Overlays require
+Technical overlays require
 `availability_status: ready`, adjusted series and adjusted points. Stale/invalid
 inputs hide overlays. The history proxy preserves the backend's typed HTTP 409
 `adjusted_price_input_invalid`, instead of returning a raw series. Converted
 history uses `cache: no-store`; native chart cache identity is
 `adjusted-fx-v4`. Missing/stale FX produces null converted points and explicit
 excluded-day counts; no browser-side FX calculation or rate fill occurs.
-
-The latest product decision in this PR supersedes the original page-wide
-conversion proposal: research, statements and indicators remain native.
-(Itself superseded on 2026-11-05: see "Product rules" above.)
-No merge or deploy before the Vercel reopening (ENG-196). Backend #63 must be
-reviewed first; merging it requires regeneration and review of the reopening
-blocks currently pinned to backend `d0bffc1`. Francisco reviews this frontend.

@@ -2,27 +2,16 @@
 
 Start here for any page or UI work in finance-frontoffice, whichever agent or provider you are. This file is the method: how we design, review and learn. The rules and numbers it applies live in [`design-system.md`](design-system.md), which stays the runtime truth together with `app/globals.css` and the rendered components. When this playbook and `design-system.md` disagree, `design-system.md` wins and this file gets fixed.
 
-## Why this exists
-
-Design is the field agents find hardest: the abstract part, what people like to see and feel. The founder said so on 2026-12-01, after the redesign wave shipped (PR #156), and asked that nobody has to start from zero again. The wave took three rounds:
-
-1. **Round 1, rejected (2026-11-30).** Long explanatory copy ("slop website"), internal words on screen, and new empty/error components instead of PromptPanel. It had been reviewed by tests and contrast checks only.
-2. **Round 2, rejected for the watchlist (2026-12-01).** The copy was fixed, but cutting words also cut the sort control and the chart. The founder: "está tao boring". The locked ranking fell back to a plain card.
-3. **Round 3, accepted (2026-12-01).** Independent critics before the founder, reader questions answered with visuals, PromptPanel variants instead of plain cards. "Está bastante bom", then, after testing it, "honestamente está muito fixe".
-
-What changed between round 1 and round 3 was not the model. It was the process below, the founder's verdicts written down as rules, and a critic that is not the builder.
-
 ## Read first, in this order
 
 1. **This playbook.**
-2. [`founder-verdicts.md`](founder-verdicts.md): every visual verdict, dated, with the founder's words. It is the calibration set for taste.
+2. [`founder-verdicts.md`](founder-verdicts.md): the calibration set for taste, and how a founder verdict becomes a rule here.
 3. [`design-system.md`](design-system.md): colours, type, components, states, copy budgets and the scoped exceptions.
 4. [`visual-references.md`](visual-references.md) (our own exemplars in code) and [`reference-board.md`](reference-board.md) (external finance and data products, images on the station only).
-5. The catalog skills in `finance-adaptive-agents`, `team-skills/skills/`: `vesconte-ui-builder`, `vesconte-ui-writer`, `vesconte-ui-critic`, and `vesconte-ui-orchestrator` for whoever runs a wave (being added on 2026-12-01). Load them through the Team Skills selector (`team_skills_find` / `team_skills_read`, or `team-skills context`); temporary context, no installation.
-6. [`research/`](research/README.md): why the rules are what they are. Read the relevant report before proposing to change a rule.
-7. For the page itself: the repo `AGENTS.md`, the backend contracts, `docs/qa/viewport-matrix.md`, `docs/qa/browser-qa.md` and `docs/qa/adaptive-layout-qa.md`.
+5. The catalog skills in `finance-adaptive-agents`, `team-skills/skills/`: `vesconte-ui-builder`, `vesconte-ui-writer`, `vesconte-ui-critic`, and `vesconte-ui-orchestrator` for whoever runs a wave. Load them through the Team Skills selector (`team_skills_find` / `team_skills_read`, or `team-skills context`); temporary context, no installation.
+6. For the page itself: the repo `AGENTS.md`, the backend contracts, `docs/qa/viewport-matrix.md`, `docs/qa/browser-qa.md` and `docs/qa/adaptive-layout-qa.md`.
 
-**Precedence.** Founder verdict → `design-system.md` and runtime → Vesconte catalog skills → generic third-party design skills. The generic skills (`frontend-design`, `make-interfaces-feel-better`, `emil-design-eng`, `web-design-guidelines`) push the wrong way on app screens: "take an aesthetic risk", shadows over borders, Title Case, and nothing on copy or state reuse ([research 01](research/01-skills.md), §2.2). Load `frontend-design` only for a declared Persuade surface (the homepage hero), `emil-design-eng` only for motion work, and `web-design-guidelines` only as the critic's mechanical pass with a sentence-case override.
+**Precedence.** Founder verdict → `design-system.md` and runtime → Vesconte catalog skills → generic third-party design skills. The generic skills (`frontend-design`, `make-interfaces-feel-better`, `emil-design-eng`, `web-design-guidelines`) push the wrong way on app screens: "take an aesthetic risk", shadows over borders, Title Case, and nothing on copy or state reuse. Load `frontend-design` only for a declared Persuade surface (the homepage hero), `emil-design-eng` only for motion work, and `web-design-guidelines` only as the critic's mechanical pass with a sentence-case override.
 
 ## The loop
 
@@ -37,17 +26,22 @@ What changed between round 1 and round 3 was not the model. It was the process b
 | 6 | **Fix rounds** | Builder | One batch of fixes per round, then a new critic with fresh context re-checks. | At most two rounds, then escalate with the open findings. |
 | 7 | **Integrate** | One integrator | Units merged in a declared order, one owner per shared component, critic polish applied, old code deleted, full suites run, the final contact sheet. | All suites green; conflicts resolved toward the owner's version. |
 | 8 | **Founder review** | Founder | A verdict per screen: accept, change or reject, with a reason. | Nothing is published without his OK. |
-| 9 | **Record** | Whoever received the verdict | A dated entry in `founder-verdicts.md` the same day; the rule into `design-system.md`, the copy lint or a test; a calibration example for the critic skill through the catalog. | Done before the next wave starts. |
-| 10 | **Ship** | Integrator | PR, CI followed with one blocking wait, merge on green where the founder has delegated merging (he did on 2026-11-30; docs-only PRs merge without waiting for CI). Merge is not installed: the Vercel production deployment for the commit must succeed. | Station "deliver and stop". |
+| 9 | **Record** | Whoever received the verdict | The verdict in the Decision Register in Notion, in the founder's words, the same day; the rule into `design-system.md`, the copy lint or a test; a calibration example for the critic skill through the catalog. | Done before the next wave starts. |
+| 10 | **Ship** | Integrator | PR, CI followed with one blocking wait, merge on green only where the founder has delegated merging (`AGENTS.md`). Merge is not installed: the Vercel production deployment for the commit must succeed. | Station "deliver and stop". |
 | 11 | **Retro** | Orchestrator | What the critics caught that the skills should have prevented, proposed to the catalog skills (`team-skills propose`). | Skills updated before the next wave. |
 
 Notes from the wave:
 
 - **The founder reviews visually before any PR** (2026-11-30): screenshots or a local run first, then PR and CI. Show screenshots in the conversation as images, not as paths only.
 - **Who decides.** The founder decides direction, taste and acceptance. The orchestrator may decide information-architecture and ambiguity calls he delegated, and records each one as an "orchestrator decision" with its date, reversible. Critics recommend; they never decide.
-- **Critic count.** The research says 2–3 independent critics ([research 04](research/04-product-process.md), §2.1); in the wave we ran one fresh critic per round per unit, a new one for every re-check. Use two or more for a new surface or a new pattern.
-- **Fix-round limit.** Two rounds, matching the station rule. The watchlist needed a third, bounded round for small phones; the orchestrator took that call explicitly and recorded it. Do not drift into a fourth.
+- **Critic count.** One fresh critic per round per unit, a new one for every re-check. Use two or three independent critics for a new surface or a new pattern.
+- **Fix-round limit.** Two rounds, matching the station rule. A third, bounded round only as an explicit orchestrator call recorded in the PR; never a fourth.
 - **Commit often.** A builder hit a usage limit mid-round and lost an uncommitted fix round.
+- **Replace, then delete.** A redesigned screen replaces the old one completely; the old version is deleted, never kept beside it.
+- **A page built from a board** is accepted only when an independent reviewer, who did not build it, compares it side by side with the board and approves it. Rule checks (heights, word counts, hues) and CI do not replace that comparison. Values are checked once against production-shaped data, so a unit error cannot pass on fixtures alone.
+- **Builders do not invent information architecture.** No new tab, page or fold to make content fit. When served content has no place on a board, or the board's place breaks a length limit, the unit stops and asks for a design evaluation; its result becomes a board before it becomes code.
+- **Investigate before asking.** A question of method or layout reaches the founder only after an investigation has answered it with evidence; never a choice between options nobody has researched. When the answer needs the backend to serve something new, that backend work is part of the same unit, built in the shared data model and pipeline other pages can use, never as a route made for one page. A measured limit of the platform is fixed at its source before the interface is designed around it.
+- **Finish before starting.** While units are running, the orchestrator does not start new ones; it brings the running units to merge first. Findings and decisions go to the PR, Linear and Notion as soon as they land, so a later session can continue from the records alone.
 
 ## Roles and what each loads
 
@@ -62,7 +56,7 @@ Notes from the wave:
 
 ## Method: reader questions to visual encodings
 
-This is the step that turned the "boring" watchlist into the accepted one.
+This is the step that turned the "boring" watchlist into the accepted one. New pages start from the company tabs, the homepage and the Rankings header ([`visual-references.md`](visual-references.md)), not from older screens.
 
 1. **Mode and job.** Write the mode in one line: Operate (company tabs, rankings, watchlist, alerts, account, Model Lab), Read (methodology, FAQ) or Persuade (homepage hero only). On Operate and Read surfaces ambition shows as precision and restraint, not novelty. Then the screen's one job, for example "see how my saved companies stand on the five dimensions and open one".
 2. **Reader questions.** List the 5–8 questions the screen must answer, from data a verified contract actually serves. The watchlist's: is every company covered; where is each one strong or weak; who leads and trails on one dimension; is the list balanced; how does one company sit against the rest; how fresh are the scores; where do I go next.
@@ -70,6 +64,8 @@ This is the step that turned the "boring" watchlist into the accepted one.
 4. **Inventory the current screen.** List every fact, chart, meaningful image and control on main, and mark each kept, replaced by something better (name it) or dropped (say why). Anything lost without a better replacement is a regression, however much cleaner the after looks.
 5. **Then write the words.** Labels first, a sentence only where removing it loses a fact.
 6. **Blank-screen test.** In the first viewport, point to the visual that answers each question. A question answered only by text or a plain table, or a large empty region where a visual could answer one, is a finding.
+
+A phone layout may differ from the desktop one (order, stacking, disclosure, paging) but carries the same information: a length limit is met by re-laying the content for that screen, never by dropping content. A board that leaves out served content does not remove it.
 
 A confusing chart gets redesigned until it is legible; it is never deleted. The round-1 dot strips were confusing, round 2 deleted them, and the founder rejected round 2 for exactly that.
 
@@ -81,6 +77,9 @@ Short copy focuses the eye; it does not empty the screen. Space should carry inf
 - Unlabelled encodings are not "less text", they are missing text: the rose needed a key (V P H I M), the alert tone shapes needed a one-line legend.
 - **Legends name series, values sit at the mark (founder, 2026-12-07; corrects the round-9 and round-10 rules).** Series are named by a names-only legend under the block title, never by words inside the plot (only a clipped bar's true value and a break tag such as a currency change may sit in the plot). In the Growth chart and in any chart with a legend, values never sit in the legend or in a read-out row: they appear only at the hovered or tapped mark, in the label the Revenue chart uses, above the column. (The verdict was about the Growth chart and legends; at-rest totals on the split-year and free-cash-flow bars are kept pending a founder call.) A line that carries meaning is drawn over the bars, not behind them, visible end to end (a thin halo keeps it readable over bar and background).
 - **Growth against prices (adopted 2026-12-07, Growth block; dividends will reuse it).** Show reported growth and mark that period's inflation on it; the distance between them is the change after inflation, computed as (1 + g) / (1 + i) − 1, never a subtraction and never called "real growth". Inflation is the reporting currency's own consumer prices; above 10%, or with no price series, nothing is adjusted and the chart says so. A change that cannot be compared (prior period zero or below, a new reporting currency, a fiscal year not 12 months) gets no bar and a reason, not a guess. Growth figures show one decimal. The method sentence sits behind an ⓘ, not as text in the card. Accepted by the founder on 2026-12-07 (round 12). A hover or tap label sits in a band reserved at the top of the plot, with a thin leader to its column, so it never hides a bar; in the Growth chart, the only number drawn inside the plot is the true value above a clipped bar (at-rest totals on split-year and free-cash-flow bars are kept pending a founder call). The full rules are in [`quarterly-view-spec.md`](quarterly-view-spec.md).
+- **One idea per block.** A block reads alone in a few seconds with a headline in words; no tab strips inside a chart and no instructional captions. A derived reading of a series (growth, rate, after inflation) is drawn as a chart, not reduced to numbers beside another chart.
+- **A chart never draws more bars than its width can label.** Long series are windowed (with an overview strip), folded or split.
+- **No tonal ramp inside a period for a value that can go below zero;** quarters are stacked only when they are all on the same side of zero.
 - Static decoration in our own language is allowed where a box would otherwise be blank: the header menu tiles got a small constellation glyph instead of 190 px of empty space.
 - The budgets themselves (titles, sentences, prose per screen, buttons, PromptPanel slots) and the banned phrases are in `design-system.md`, "Copy". Do not restate them elsewhere.
 
@@ -95,7 +94,7 @@ Short copy focuses the eye; it does not empty the screen. Space should carry inf
 - **Every word comes from `lib/state-copy.ts`.** The caller adds behaviour, never words. `/qa/states` (with `STATE_GALLERY=true`) draws every entry for review; `/qa/route-error` exercises the real error boundary.
 - **A prospect's way on.** A signed-out locked ranking offers [See plans] [Sign in] and keeps "Weekly picks stay free."; "Sign in to open them with your plan" was a dead end for someone with no plan.
 - **One owner per variant during a wave.** Three units built three copies of the inline-with-constellation variant in parallel; the integrator had to fold them into one.
-- **`BeingBuilt`** has one use: research data that has not arrived, in its final place on a research tab. It is not a fifth status.
+- **`BeingBuilt`** marks data that has not arrived, in its final place and size: a research block on a ticker tab, or a Model Lab board element the platform does not serve (`design-system.md`, "States"). It is not a fifth status.
 
 ## Locked previews and data safety
 
@@ -104,13 +103,14 @@ The founder wants locked blocks to look rich, with one hard limit: "não podemos
 - **The picture is fake.** Generated client-side from a fixed seed after hydration (`lib/ranking-preview.ts`, `components/picks/RankingPreview.tsx`): placeholder words, symbols with a middle dot that no exchange lists, random-looking numbers, always six rows. It is `aria-hidden` and `inert`; forced colours drop it.
 - **The gated data is never requested for that reader** and never sent to the browser to be hidden. Removing the blur or editing the JavaScript reveals nothing real.
 - **Prove it with canaries.** The fixture backend holds canary rows; `e2e/picks-gate.spec.ts` reads the locked page's HTML, flight data and every response against them, and `tests/locked-preview.test.ts` covers the signed-in free reader. The states critic also put a logging proxy between the app and the fixture backend and confirmed the full ranking was never requested. An entitled account must receive the canaries, which proves the test would catch a leak.
-- **No fake values next to a real ticker.** The company-limit gate did not get a preview: invented prices beside a real symbol would mislead anyone who removed the blur.
+- **No fake values next to a real ticker.** The company-limit gate did not get a preview: invented prices beside a real symbol would mislead anyone who removed the blur. One exception: locked statement history beyond the reader's plan window, with no labels, values, dates or axis, a count taken from the plan window, generated in the browser and never requested (`quarterly-view-spec.md`, section 3).
+- **A lower tier removes detail; it never substitutes invented detail.** Signed out and signed in share one visual language and one geometry, so nothing shown before sign-up moves after it. Fixtures used for captures have realistic shapes, so a contact sheet never shows what production would not.
 - **Design on fixtures** (`e2e/fixtures/`, `scripts/e2e-backend-stub.mjs`). Never put production data in captures.
 - **Never show what the contract does not carry.** The alerts round invented a tone meaning (green/red "Positive/Negative" from an undocumented `ok/warn/bad`) and drew a threshold from the panel's current rule rather than the one in force when the alert fired. Both were removed: show the contract's own words, hide what the backend does not store, and record the gap.
 
 ## Finance presentation
 
-From the behaviour research ([research 03](research/03-behaviour-writing.md), §2.6) and the founder's rules. The critic checks them in its finance pass.
+From the founder's rules and the behaviour research on finance products. The critic checks them in its finance pass.
 
 - Red only for losses and negative changes, always with a sign. The PromptPanel `error` colour is part of the component contract and is exempt.
 - A colour or tone must not read as advice. A green "flagged" alert reads as a buy signal.
@@ -164,26 +164,11 @@ What a unit hands to its critic, and what the critic re-captures where it can:
 - **Scratch-size guard.** A managed task has 2 GiB of scratch. Playwright traces, videos and `.next-playwright` fill it fast; the integration session was stopped by the guard and left for recovery review. Put captures in `$VESCONTE_ARTIFACTS`, keep `test-results/` small, and commit often.
 - **Clerk Development keys only in the process environment.** Export them for the command that needs them; never write a `.env*` file into the checkout, never use Production keys. The QA preflight refuses missing, incomplete or Production keys.
 - **Screenshots with personal data.** Never attach a capture that shows an IP address, a city or a real account to a PR or sheet unredacted.
-- **Artifacts are not durable.** Paths under the station's `artifacts/` and any `/tmp` scratch disappear. Record findings, decisions and verdicts in the PR, this directory or `founder-verdicts.md`; cite artifact paths only as "local evidence".
+- **Artifacts are not durable.** Paths under the station's `artifacts/` and any `/tmp` scratch disappear. Record findings in the PR and decisions and verdicts in the Decision Register in Notion; the rules they produce go in this directory. Cite artifact paths only as "local evidence".
 - **Reserved paths.** Check `vesconte work list` before editing shared chrome. `components/marketing` (including `HeaderBar.tsx`) was reserved by the homepage work during the wave; the backdrop's canvas pause for the homepage was reverted for that reason.
-- **When Linear refuses new issues** (it hit the free-plan limit on 2026-12-01), list the backend gaps in the PR description so they are not lost.
-
-## Known inconsistencies (open)
-
-- **`EmptyState` survives** in `app/(app)/lab/panels/page.tsx`, outside the wave's scope. Do not copy it; migrate it when that page is redesigned.
-- **Founder decisions pending** after the wave: whether the homepage adopts the backdrop's canvas pause, and whether CI gets a signed-in test user with guaranteed cleanup. Account deletion was decided (FV-21): a request to support until a deletion contract exists.
-
-## Future: locale-aware dates and languages (founder 2026-12-01)
-
-Recorded, not planned for now. When he chose one month-first format for the whole site (FV-20), the founder added: "acho que deixa um ponto para o futuro que é a forma como as pessoas à volta do mundo lêem. se calhar deveriamos estar a mudar de acordo onde estás. mas isso também fica uma situação para o futuro. que podemos mudar as linguas e tal". A future initiative may show dates in each reader's own order and language, and translate the site.
-
-- Do not build it, or a per-reader date setting, without a new founder decision.
-- What is ready: every date already goes through `lib/format-date.ts`, so a locale changes one module, not its callers. Words on screen are not centralised yet beyond `lib/state-copy.ts`; translation would need that first.
-- Questions for then: which signal picks the locale (the browser, an account setting, the site's address), whether times stay in UTC or move to the reader's zone, and how a page rendered on the server matches the browser's locale without a flash.
+- **When Linear refuses new issues**, record the gap as a comment on the closest existing issue and list it in the PR description so it is not lost.
 
 ## Cost discipline
-
-Measured from session logs on 2026-12-01 (founder). One redesign thread used 1.91B context tokens in about 27 h. The 12 agents at `xhigh` used 1.19B (about 99M each); the 45 at `high` used 0.72B (about 16M each). One Model Lab "lead" agent ran four builders plus critics as subagents in one process for 7 h: 574M tokens, 1,495 calls at about 384k context each, 178 Monitor polls, 55 background commands, 153 screenshot reads, and nothing the founder could review. Small single-page units at `high` with a fresh critic produced the merged PRs #154–#160 at 5–30M each.
 
 Rules (full text in `vesconte-ui-orchestrator`, "Cost discipline"):
 
@@ -198,7 +183,7 @@ Rules (full text in `vesconte-ui-orchestrator`, "Cost discipline"):
 
 ## Keeping this playbook alive
 
-- A new verdict goes to [`founder-verdicts.md`](founder-verdicts.md) first, the same day; the rule it produces goes to `design-system.md`, the copy lint or a test.
+- A new verdict goes to the Decision Register in Notion first, the same day, in the founder's words; the rule it produces goes to `design-system.md`, this playbook, the copy lint or a test (see [`founder-verdicts.md`](founder-verdicts.md), "How to add").
 - A new lesson about the process (a failure a critic caught, a pitfall) goes into the two tables above, with where it happened.
 - A lesson that changes how agents work goes to the catalog skills through `team-skills propose`, at the end of the wave.
-- Keep design numbers (sizes, budgets) out of this file; the cost evidence above is the exception. Link to the section of `design-system.md` that holds them.
+- Keep design numbers (sizes, budgets) out of this file. Link to the section of `design-system.md` that holds them.
