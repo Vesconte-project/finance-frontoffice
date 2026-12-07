@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
+import { DEFAULT_FIXTURE_STATE, FixtureSource, worldNamed } from '../lib/model-lab/fixtures/source'
 import { streamed } from './fixtures/streaming'
 
 /*
@@ -236,3 +237,26 @@ for (const width of [1440, 390]) {
     await expect(row).toBeInViewport()
   })
 }
+
+/*
+ * Founder decision 2026-12-07: the luck hurdle is judged on the larger of the thesis's and the
+ * same stocks and rule's trial counts. When the family sets it, the luck page marks that row
+ * and draws the family's deflated probability; on a tie (the default fixture) nothing is marked.
+ */
+test('the luck page marks the scope that sets the bar and draws its deflated probability', async ({ page }) => {
+  const world = 'run-report-hurdle'
+  const luck = `${QUIET}?tab=checks&evidence=luck`
+  await open(page, luck, `role=investor;plan=internal;detail=v2;world=${world}`)
+  await expect(page.locator('[data-chance-line]')).toBeVisible()
+  await expect(page.locator('[data-sets-bar]')).toHaveCount(0)
+
+  await open(page, luck, `role=investor;plan=internal;detail=v2;checks=family;world=${world}`)
+  const marked = page.locator('[data-sets-bar]')
+  await expect(marked).toHaveCount(1)
+  await expect(page.locator('[data-chance-row="Same stocks and rule"] [data-sets-bar]')).toHaveCount(1)
+  // The number drawn is the family's, as the platform judged the checks on it.
+  const source = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, plan: 'internal', detail: 'v2', checks: 'family' }, worldNamed(`${world}-expected`))
+  const family = (await source.getTestResults(fixtureId('test:one-2'))).chanceLine!.family.deflatedSharpeProbability
+  expect(family).not.toBeNull()
+  await expect(page.locator('[data-deflated-row] [data-deflated] > span').first()).toHaveText(family!.toFixed(2))
+})
