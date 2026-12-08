@@ -22,7 +22,7 @@ import { MODELS_SHOWN, THESES_SHOWN, jobInfo, stocksLabel, thesisFamily, type Jo
 import { NOT_SERVED, type RunIndexItem, type RunIndexPage } from '@/lib/model-lab/run-index'
 import type { DatasetStamp } from '@/lib/model-lab/dataset'
 import { reasonText, reasonWord } from '@/lib/model-lab/results'
-import { horizonText } from '@/lib/model-lab/thesis-sentence'
+import { horizonShort } from '@/lib/model-lab/thesis-sentence'
 import { benchmarkGroups, benchmarkSymbol, formatMeasure, groupMeasure as measureOfGroup, lineBand, modelShort, lineValue, measureFor, position, runValue, thesisRuns, tickLabel, type Measure, type RangeKey } from '@/lib/model-lab/run-strip'
 import { missingReason, runsHref } from '@/lib/model-lab/runs-view'
 import { stateCopy } from '@/lib/state-copy'
@@ -169,7 +169,7 @@ function ThesisRow({ line, held, read, measure, viewer, info, banded = false }: 
   const latest = lineValue(t, measure)
   // A thesis with no run to draw is faded, the whole line, so it reads as nothing there yet: no colour, and it comes back to full ink under the pointer or focus (FV, 2026-12-08).
   const plotted = runs !== null && runs.marks.length > 0
-  const horizons = (t.sentence?.horizons ?? t.horizons ?? []).map(horizonText).join(', ')
+  const horizons = (t.sentence?.horizons ?? t.horizons ?? []).map(horizonShort).join(', ')
   const first = plotted ? formatDay(runs.marks[0].at) : null
   const last = plotted ? formatDay(runs.marks[runs.marks.length - 1].at) : null
   const idle = t.status === 'draft' || (runs !== null && runs.marks.length === 0)
@@ -535,6 +535,11 @@ const PHONE_RECENT = 3
 function RecentRun({ run, measure, color, named, newest, className }: { run: RunIndexItem; measure: Measure; color: string; /** The first of a thesis's runs in a row: a little air above it. */ named: boolean; newest: boolean; className?: string }) {
   const { value, reason } = runValue(run, measure)
   const why = missingReason(reason)
+  const facts = [
+    run.horizons && run.horizons.length > 0 ? run.horizons.map(horizonShort).join(', ') : null,
+    // Two decimals, as the Runs table writes a run's coins.
+    run.cost !== null ? `${run.cost.toFixed(2)} coins` : null,
+  ].filter((f): f is string => f !== null)
   return (
     <li className={cn(named && 'pt-1 first:pt-0', className)}>
       <Link
@@ -542,7 +547,7 @@ function RecentRun({ run, measure, color, named, newest, className }: { run: Run
         data-recent-run={run.testId}
         data-thesis-ref={run.thesisId}
         data-newest={newest ? '' : undefined}
-        className="relative flex min-h-9 items-center justify-between gap-3 rounded-md px-2.5 hover:brightness-125 focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+        className="relative flex min-h-11 items-center justify-between gap-3 rounded-md px-2.5 py-1 hover:brightness-125 focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
         style={{ backgroundColor: `color-mix(in srgb, ${color} ${newest ? 24 : 13}%, transparent)` }}
       >
         {/* The run's node on the line: a ring, or filled with a halo for the newest run of all, as the latest dot of a strip. */}
@@ -551,17 +556,21 @@ function RecentRun({ run, measure, color, named, newest, className }: { run: Run
           className={cn('absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full', newest ? 'h-3 w-3' : 'h-2.5 w-2.5 border-2 bg-[var(--surface)]')}
           style={{ left: '-17px', ...(newest ? { background: color, boxShadow: `0 0 0 4px color-mix(in srgb, ${color} 24%, transparent)` } : { borderColor: color }) }}
         />
-        <span className="flex min-w-0 items-baseline gap-2 whitespace-nowrap">
+        <span className="min-w-0">
           <span className="sr-only">{run.thesisTitle}: </span>
-          <span className="font-mono text-[13px] text-content-primary">{formatDay(run.at) ?? ''}</span>
-          <span className="truncate font-mono text-[12px] text-content-muted">{runWord(run) === 'Model' ? '' : runWord(run)}</span>
+          <span className="flex items-baseline gap-2 whitespace-nowrap">
+            <span className="text-[14px] font-medium text-content-primary">{run.variants > 1 ? `${run.variants} variants` : runWord(run)}</span>
+            <span className="font-mono text-[12px] text-content-secondary">{formatDay(run.at) ?? ''}</span>
+          </span>
+          {/* What was run, to tell one run from another: its horizon and what it cost, each only where it is served. */}
+          {facts.length > 0 ? <span className="block font-mono text-[12px] leading-snug text-content-muted" data-recent-facts="">{facts.join(' · ')}</span> : null}
         </span>
         <span className="flex shrink-0 items-center gap-2 text-right">
           {value === null ? (
             <NoNumber why={why} subject={measure.title} />
           ) : (
             <span className="whitespace-nowrap">
-              <MeasureValue value={value} kind={measure.kind} className="text-[17px] leading-none" />
+              <MeasureValue value={value} kind={measure.kind} className="text-[14px] leading-none" />
               {measure.kind === 'points' ? <span className="ml-1 font-mono text-[12px] text-content-muted">pts</span> : null}
             </span>
           )}
