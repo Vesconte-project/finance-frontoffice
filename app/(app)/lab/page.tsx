@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Plus } from 'lucide-react'
+import { ArrowRight, Plus } from 'lucide-react'
 import { Suspense } from 'react'
 import AlertsFeed from '@/components/model-lab/AlertsFeed'
 import Allowance from '@/components/model-lab/Allowance'
@@ -77,9 +77,9 @@ async function HomeBody() {
       <LabStage>
         <HomeTitle viewer={viewer} />
         <FirstUse />
-        {catalogue ? <StartByJob jobs={startJobs!} startable={startable} viewer={viewer} /> : null}
-        <HomeLinks admin={admin} />
         <PastDataNote />
+        {catalogue ? <StartByJob jobs={startJobs!} startable={startable} viewer={viewer} /> : null}
+        <div className="sm:max-w-[320px]"><HomeLinks admin={admin} /></div>
       </LabStage>
     )
   }
@@ -165,7 +165,11 @@ async function HomeBody() {
           {first.map(block)}
           {rest.length > 0 ? <MoreJobs count={rest.length}>{rest.map((g, i) => block(g, i + PHONE_JOBS))}</MoreJobs> : null}
           {/* Reference, not news: how to read the marks and the day the prices end close the list. */}
-          <div className="px-1" data-home-foot=""><PriceStamp stamp={dataset} /></div>
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-1" data-home-foot="">
+            <PriceStamp stamp={dataset} />
+            {/* What the numbers above are, said beside them, not at the page's far end (FV, 2026-12-08). */}
+            <PastDataNote />
+          </div>
         </section>
         {/* What else a run can do follows the theses in their own column, beside the rail, not under an empty half-page. */}
         {catalogue ? <div className="min-w-0 xl:col-start-1 xl:row-start-3 max-xl:order-last"><StartByJob jobs={startJobs!} startable={startable} counts={jobCounts} viewer={viewer} notOnPhone /></div> : null}
@@ -186,12 +190,10 @@ async function HomeBody() {
           <div className="order-1 xl:order-2">
             <RecentRuns reads={reads} catalogue={catalogue} measures={measures} families={families} held={held} total={runs} />
           </div>
+          {/* The places the home draws no block for have their own rail panel, never a loose link at the page's end (FV, 2026-12-08). */}
+          <div className="order-3"><HomeLinks admin={admin} /></div>
           <ThesisLight />
         </div>
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <PastDataNote />
-        <HomeLinks admin={admin} />
       </div>
     </LabStage>
   )
@@ -205,14 +207,31 @@ const LATER_ROWS = 2
 const PHONE_JOBS = 4
 
 /** The places the home reaches that its board draws no block for, at the page's foot, never at its head (FV, 2026-12-08): the Feature Lab (HomeMap) and, for admins, Review. */
+/**
+ * The places the home draws no block for, as a rail panel of their own: the Feature Lab (HomeMap
+ * lists it among the home's destinations) and, for an admin, Review, which has no other way in
+ * (the site header does not know the Lab role). HomePhone draws none: on a phone the composer's
+ * Features step leads to the Feature Lab.
+ */
 function HomeLinks({ admin }: { admin: boolean }) {
+  const row = 'group/all flex min-h-11 items-center justify-between gap-3 rounded-md px-3 py-2 hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]'
+  const arrow = <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0 text-content-muted transition-transform group-hover/all:translate-x-0.5 motion-reduce:transition-none" strokeWidth={1.75} />
   return (
-    <p className="hidden flex-wrap gap-x-4 text-label-sm sm:flex" data-home-links="">
-      {/* HomeMap lists the Feature Lab among the home's destinations; HomePhone draws none: on a phone the composer's Features step leads there. */}
-      <Link href={labHref.features()} className="inline-flex min-h-8 items-center text-content-secondary underline underline-offset-2" data-feature-lab-link="">{LAB_NAV.features}</Link>
-      {/* Review has no other way in: the site header does not know the Lab role (HomeMap puts it in the account menu). */}
-      {admin ? <Link href={labHref.review()} className="inline-flex min-h-8 items-center text-content-secondary underline underline-offset-2" data-review-link="">{LAB_NAV.review}</Link> : null}
-    </p>
+    <nav aria-label="More of the Lab" className={cn(RAIL_PANEL, 'hidden !py-2 !pl-1 !pr-2 sm:block')} data-home-links="">
+      <Link href={labHref.features()} className={row} data-feature-lab-link="">
+        <span>
+          <span className="block text-[15px] font-medium text-content-primary">{LAB_NAV.features}</span>
+          <span className="block text-caption text-content-muted">What your models learn from</span>
+        </span>
+        {arrow}
+      </Link>
+      {admin ? (
+        <Link href={labHref.review()} className={row} data-review-link="">
+          <span className="text-[15px] font-medium text-content-primary">{LAB_NAV.review}</span>
+          {arrow}
+        </Link>
+      ) : null}
+    </nav>
   )
 }
 

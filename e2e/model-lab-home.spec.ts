@@ -33,10 +33,11 @@ async function openFolds(page: Page) {
   while ((await shut.count()) > 0) await shut.first().click()
 }
 
-/** The bottom of the past-data note, the page's last block: FV-35's budget is on where the content ends. */
+/** Where the home's content ends: the lowest of its blocks (FV-35's budget is on where the content ends, not on the site footer). */
 const noteBottom = async (page: Page) => {
-  const note = (await page.locator('[data-past-data-note]').boundingBox())!
-  return note.y + note.height
+  const bottoms = await page.locator('[data-past-data-note], [data-start-by-job], [data-kept-models], [data-recent-runs], [data-home-links], [data-home-theses]').evaluateAll((nodes) =>
+    nodes.filter((n) => (n as HTMLElement).checkVisibility()).map((n) => n.getBoundingClientRect().bottom + window.scrollY))
+  return Math.max(...bottoms)
 }
 
 test.beforeEach(async ({ page }) => {
@@ -72,9 +73,9 @@ test.describe('the Lab frame', () => {
     expect(stats.y).toBeGreaterThan(header.y + header.height)
     // Every Lab place is reached from where the boards link it: the home links to Runs, New thesis, the Feature Lab (HomeMap) and Models.
     for (const href of ['/lab/runs', '/lab/new', '/lab/features', '/lab/models']) await expect(page.locator(`main a[href^="${href}"]`).first()).toBeVisible()
-    // The Feature Lab link is at the page's foot, under everything the home draws.
+    // The Feature Lab has its own panel in the rail, under Recent runs.
     const featureLink = page.locator('[data-feature-lab-link]')
-    expect((await featureLink.boundingBox())!.y).toBeGreaterThan((await page.locator('[data-home-theses]').boundingBox())!.y + (await page.locator('[data-home-theses]').boundingBox())!.height)
+    expect((await featureLink.boundingBox())!.y).toBeGreaterThan((await page.locator('[data-recent-runs]').boundingBox())!.y + (await page.locator('[data-recent-runs]').boundingBox())!.height)
     await featureLink.click()
     await expect(page).toHaveURL(/\/lab\/features$/)
     await expect(page.getByRole('heading', { name: 'Feature Lab', level: 1 })).toBeVisible()
