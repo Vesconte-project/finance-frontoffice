@@ -8,6 +8,7 @@ import { ADMIN_REVIEW_SERVED, LAB_NAV, labHref } from '@/lib/model-lab/ia'
 import FirstUse from '@/components/model-lab/FirstUse'
 import Problem from '@/components/model-lab/Problem'
 import LabStage, { LabPivot } from '@/components/model-lab/home/LabStage'
+import ThesisLight from '@/components/model-lab/home/ThesisLight'
 import { HomeLegend, RAIL_PANEL, JobGroupBlock, KeptModels, MoreJobs, PriceStamp, RecentRuns, StartByJob, WorthComparing, groupMeasure, type JobRunsRead, type WorthComparingRead } from '@/components/model-lab/home/LabHome'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { jobsToRead, measureFor, rangeKey, rangeRows, totalRuns, worthComparing } from '@/lib/model-lab/run-strip'
@@ -192,6 +193,7 @@ async function HomeBody() {
           {/* The phone board (HomePhone) has no Worth comparing; every wider width draws it. */}
           <div className="order-3 hidden sm:block">
             <WorthComparing read={compare} families={families} held={held} unread={indexClosed} />
+            <ThesisLight />
           </div>
         </div>
       </div>

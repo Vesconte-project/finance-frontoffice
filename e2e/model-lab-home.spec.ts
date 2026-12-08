@@ -236,7 +236,9 @@ test.describe('the home', () => {
     const kept = page.getByRole('region', { name: 'Kept models' })
     await expect(kept.locator('[data-kept-count]')).toHaveText('3')
     await expect(kept.getByRole('heading', { level: 3 })).toHaveText(['Beat a benchmark', 'Go up'])
-    await expect(kept.getByRole('link', { name: 'Models', exact: true })).toHaveAttribute('href', '/lab/models')
+    // The head's link counts them and opens the Models page.
+    await expect(kept.locator('[data-models-link]')).toHaveAttribute('href', '/lab/models')
+    await expect(kept.locator('[data-models-link]')).toHaveText(/^All 3/)
     const recent = page.getByRole('region', { name: 'Recent runs' })
     // Round-3 Home: one heading per job read, each with its own measure.
     await expect(recent.getByRole('heading', { level: 3 })).toHaveText(['Beat a benchmark', 'Go up'])

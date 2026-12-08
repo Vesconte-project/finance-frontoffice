@@ -4707,6 +4707,14 @@ html[data-universe-orb] [data-stock-ticker-layout] [data-selected-ticker-anchor]
   animation-delay: 80ms;
 }
 
+/* The Lab home's rail names no thesis in words: pointing at one of its items lights the thesis's row (ThesisLight). */
+[data-thesis-row][data-lit] {
+  background-color: color-mix(in srgb, var(--mark) 16%, transparent);
+  box-shadow: inset 3px 0 0 var(--mark);
+  filter: none;
+  opacity: 1;
+}
+
 @keyframes lab-mark-in {
   from {
     opacity: 0;

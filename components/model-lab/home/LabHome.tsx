@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Check, Layers } from 'lucide-react'
+import { ArrowRight, Check, Layers } from 'lucide-react'
 import LabErrorPrompt from '@/components/model-lab/Problem'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
 import FamilyMark from '@/components/model-lab/frame/FamilyMark'
@@ -121,11 +121,12 @@ function StripCell({ thesis, read, measure, color }: { thesis: ThesisSummary; re
  * caption, so the row explains itself without a hover. The longer reason is the tip and the
  * accessible text; the row or run it sits in opens it.
  */
-function NoNumber({ why, subject }: { why: { word: string; detail: string | null }; subject: string }) {
+function NoNumber({ why, subject, words = false }: { why: { word: string; detail: string | null }; subject: string; /** Says "no single number" beside the stack mark, where the row has the room. */ words?: boolean }) {
   const said = why.detail ? `${why.word}. ${why.detail}` : why.word
   return why.word === 'Per variant' ? (
-    <span title={said} className="inline-flex items-center align-middle text-content-secondary" data-missing-value="" data-reason={why.word}>
+    <span title={said} className="inline-flex items-center gap-1.5 align-middle text-content-secondary" data-missing-value="" data-reason={why.word}>
       <Layers aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={1.75} />
+      {words ? <span aria-hidden="true" className="font-sans text-[12px] leading-none">no single number</span> : null}
       <span className="sr-only">{subject}: {said}</span>
     </span>
   ) : (
@@ -173,7 +174,7 @@ function ThesisRow({ line, held, read, measure, viewer, info, banded = false }: 
   const last = plotted ? formatDay(runs.marks[runs.marks.length - 1].at) : null
   const idle = t.status === 'draft' || (runs !== null && runs.marks.length === 0)
   return (
-    <Link href={labHref.thesis(t.id)} data-thesis-idle={idle ? '' : undefined} className={cn(ROW, idle && 'opacity-55 grayscale transition-opacity hover:opacity-100 focus-visible:opacity-100', 'group/row rounded-md py-1.5 sm:-mx-2 sm:px-2 hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] sm:py-3')} data-thesis-row={t.id} data-thesis-run={t.testId ?? undefined}>
+    <Link href={labHref.thesis(t.id)} data-thesis-idle={idle ? '' : undefined} className={cn(ROW, idle && 'opacity-55 grayscale transition-opacity hover:opacity-100 focus-visible:opacity-100', 'group/row rounded-md py-1.5 sm:-mx-2 sm:px-2 hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] sm:py-3')} data-thesis-row={t.id} data-thesis-run={t.testId ?? undefined} style={{ ['--mark' as string]: markColor(family, held) }}>
         <span className="col-span-3 min-w-0 space-y-0.5 sm:col-span-1 sm:space-y-1.5">
           <FamilyMark family={thesisFamily(t)} held={held} className="items-start [&>span:first-child]:mt-1">
             <span className="whitespace-normal text-[15px] font-medium leading-snug" title={t.statement} data-thesis-statement="">{t.statement}</span>
@@ -355,49 +356,82 @@ function KeptValue({ model, read, measure }: { model: ModelGroup['models'][numbe
   const { value, reason } = runValue(run, measure)
   if (value === null) {
     const why = missingReason(reason)
-    return <NoNumber why={why} subject={measure.title} />
+    return <NoNumber why={why} subject={measure.title} words />
   }
-  return <MeasureValue value={value} kind={measure.kind} className="text-[14px]" />
+  return (
+    <span className="whitespace-nowrap">
+      <MeasureValue value={value} kind={measure.kind} className="text-[22px] leading-none" />
+      {measure.kind === 'points' ? <span className="ml-1 font-mono text-[12px] text-content-muted">pts</span> : null}
+    </span>
+  )
 }
 
-/** The kept models: their count, then by job with the job's measure and each model's number. The Models page lists them all. */
+/** The measure's name short enough for a rail: the benchmark is written in the thesis's own row, so the points measure drops it. */
+const railMeasure = (measure: Measure) => (measure.kind === 'points' ? 'Points ahead, after costs' : measure.title)
+
+/** What tells one run of a thesis from another: its model, or that it is a set of variants. */
+function runWord(run: RunIndexItem | undefined): string {
+  if (!run) return 'Model'
+  if (run.variants > 1) return 'Variants'
+  return run.models?.length === 1 ? modelShort(run.models[0]) : 'Model'
+}
+
+/**
+ * The kept models (FV, 2026-12-08): by job with the job's measure, the models kept from one thesis
+ * in one block tinted with that thesis's mark: the model, when it was kept, and its number. No
+ * thesis is written here: each is written once, in its row, and pointing at a model lights that
+ * row. The head's link opens the Models page, which lists them all.
+ */
 export function KeptModels({ groups, total, families, held, reads, measures }: { groups: readonly ModelGroup[]; total: number; families: ReadonlyMap<string, string>; held: ReadonlySet<FamilyHue>; reads: ReadonlyMap<string | null, JobRunsRead>; measures: ReadonlyMap<string | null, Measure> }) {
   return (
-    <section aria-labelledby="kept-models-heading" className={cn(RAIL_PANEL, 'space-y-2 sm:space-y-3')} data-kept-models="" {...boardElement('home.kept-models')}>
+    <section aria-labelledby="kept-models-heading" className={cn(RAIL_PANEL, 'space-y-3')} data-kept-models="" {...boardElement('home.kept-models')}>
       <div className="flex items-baseline justify-between gap-3">
         <h2 id="kept-models-heading" className="text-section-title text-content-primary">Kept models</h2>
-        <span className="font-mono text-2xl tabular-nums text-content-primary" data-kept-count={total}>{total}</span>
+        <Link href={labHref.models()} className="group/all inline-flex min-h-6 items-baseline gap-1.5 text-[13px] font-medium text-content-primary hover:underline hover:underline-offset-2" data-models-link="">
+          <span>All <span className="font-mono tabular-nums" data-kept-count={total}>{total}</span><span className="sr-only"> kept models</span></span>
+          <ArrowRight aria-hidden="true" className="h-3.5 w-3.5 self-center text-content-muted transition-transform group-hover/all:translate-x-0.5 motion-reduce:transition-none" strokeWidth={1.75} />
+        </Link>
       </div>
       {groups.map((g) => {
         const measure = measures.get(g.job) ?? measureFor(g.job, [], [])
+        const read = reads.get(g.job) ?? null
+        const shown = g.models.slice(0, MODELS_SHOWN)
+        const theses = [...new Set(shown.map((m) => m.thesisId))]
         return (
-          <div key={g.job ?? 'none'} className="space-y-1">
-            <div className="flex items-baseline justify-between gap-3 border-b border-[var(--line)] pb-1 text-caption">
-              <h3 className="shrink-0 whitespace-nowrap font-medium text-content-primary">{g.name}</h3>
-              <span className="truncate text-content-muted">{measure.title}</span>
+          <div key={g.job ?? 'none'} className="space-y-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-[var(--line)] pb-1 text-caption">
+              <h3 className="shrink-0 whitespace-nowrap text-[13px] font-medium text-content-primary">{g.name}</h3>
+              <span className="text-content-muted">{railMeasure(measure)}</span>
             </div>
-            <ul>
-              {g.models.slice(0, MODELS_SHOWN).map((m) => (
-                <li key={m.id}>
-                  <Link href={labHref.model(m.id)} className="flex min-h-11 items-center gap-3 rounded-md px-1 py-1 hover:bg-[var(--surface-soft)] -mx-1" data-kept-model={m.id}>
-                    <span className="min-w-0 flex-1">
-                      <FamilyMark family={families.get(m.thesisId) ?? 'Other'} held={held} className="w-full">
-                        <span className="block truncate text-body-sm" title={m.statement}>{m.statement}</span>
-                      </FamilyMark>
-                      <span className="ml-5 block font-mono text-[12px] text-content-muted">Kept {formatDay(m.kept.keptAt) ?? ''}</span>
-                    </span>
-                    <span className="shrink-0 text-right">
-                      <KeptValue model={m} read={reads.get(g.job) ?? null} measure={measure} />
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            {theses.map((thesisId) => {
+              const models = shown.filter((m) => m.thesisId === thesisId)
+              const color = markColor(families.get(thesisId) ?? 'Other', held)
+              return (
+                // The thesis is written once, in its row: here its mark's colour stands for it, and pointing at a model lights that row (ThesisLight).
+                <ul key={thesisId} className="overflow-hidden rounded-md [&>li+li]:border-t [&>li+li]:border-[var(--surface)]" style={{ backgroundColor: `color-mix(in srgb, ${color} 16%, transparent)` }} data-kept-thesis={thesisId}>
+                  {models.map((m) => (
+                    <li key={m.id}>
+                      <Link href={labHref.model(m.id)} className="flex min-h-12 items-center justify-between gap-3 px-3 py-1.5 hover:bg-[color-mix(in_srgb,var(--text)_6%,transparent)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)]" data-kept-model={m.id} data-thesis-ref={m.thesisId}>
+                        <span className="min-w-0">
+                          <FamilyMark family={families.get(m.thesisId) ?? 'Other'} held={held} className="text-[15px] font-medium">
+                            <span className="sr-only">{m.statement}: </span>
+                            {runWord(read?.ok ? read.data.items.find((i) => i.testId === m.testId) : undefined)}
+                          </FamilyMark>
+                          <span className="block pl-5 font-mono text-[12px] text-content-muted">kept {formatDay(m.kept.keptAt) ?? ''}</span>
+                        </span>
+                        <span className="shrink-0 text-right">
+                          <KeptValue model={m} read={read} measure={measure} />
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )
+            })}
             {g.models.length > MODELS_SHOWN ? <p className="px-1 text-caption text-content-muted">+{g.models.length - MODELS_SHOWN} more</p> : null}
           </div>
         )
       })}
-      <Link href={labHref.models()} className="inline-flex min-h-6 items-center text-label-sm text-content-primary underline underline-offset-2" data-models-link="">Models</Link>
     </section>
   )
 }
@@ -449,20 +483,35 @@ export function RecentRuns({ reads, catalogue, measures, families, held, total }
       </section>
     )
   }
+  // The newest run of all the panel lists: its node is the filled one.
+  const newest = pages.flatMap(({ page }, index) => page.items.slice(0, recentFor(index))).reduce<RunIndexItem | null>((best, r) => (best === null || r.at > best.at ? r : best), null)?.testId ?? null
   return (
-    <section aria-labelledby="recent-runs-heading" className={cn(RAIL_PANEL, 'space-y-2')} data-recent-runs={pages.map((p) => p.job).join(' ')} {...boardElement('home.recent-runs')}>
+    <section aria-labelledby="recent-runs-heading" className={cn(RAIL_PANEL, 'space-y-3')} data-recent-runs={pages.map((p) => p.job).join(' ')} {...boardElement('home.recent-runs')}>
       {heading}
       {pages.map(({ job, page }, index) => {
         const info = jobInfo(job, catalogue)
         const measure = measures.get(job) ?? measureFor(job, [], [])
         return (
           // HomePhone draws one job's latest three runs: the others are a tap away on Runs.
-          <div key={job} className={cn('space-y-0.5', index > 0 && 'max-sm:hidden')} data-recent-job={job}>
-            <div className="flex items-baseline justify-between gap-3 border-b border-[var(--line)] pb-1 text-caption">
-              <h3 className="shrink-0 whitespace-nowrap font-medium text-content-primary">{info.name}</h3>
-              <span className="truncate text-content-muted">{measure.title}</span>
+          <div key={job} className={cn('space-y-1.5', index > 0 && 'max-sm:hidden')} data-recent-job={job}>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-[var(--line)] pb-1 text-caption">
+              <h3 className="shrink-0 whitespace-nowrap text-[13px] font-medium text-content-primary">{info.name}</h3>
+              <span className="text-content-muted">{railMeasure(measure)}</span>
             </div>
-            <ul>{page.items.slice(0, recentFor(index)).map((r, i) => <RecentRun key={r.testId} run={r} measure={measure} color={markColor(families.get(r.thesisId) ?? 'Other', held)} className={i >= PHONE_RECENT ? 'max-sm:hidden' : undefined} />)}</ul>
+            {/* A line of time, newest first: each run a node on it, the newest filled; the node's colour is its thesis's, written once in its row. */}
+            <ol className="relative ml-[5px] space-y-1 border-l border-[var(--line-strong)] pb-0.5 pl-4 pt-1">
+              {page.items.slice(0, recentFor(index)).map((r, i, list) => (
+                <RecentRun
+                  key={r.testId}
+                  run={r}
+                  measure={measure}
+                  color={markColor(families.get(r.thesisId) ?? 'Other', held)}
+                  named={i === 0 || list[i - 1].thesisId !== r.thesisId}
+                  newest={r.testId === newest}
+                  className={i >= PHONE_RECENT ? 'max-sm:hidden' : undefined}
+                />
+              ))}
+            </ol>
           </div>
         )
       })}
@@ -478,21 +527,41 @@ export function RecentRuns({ reads, catalogue, measures, families, held, total }
 /** HomePhone's recent runs: the first job's latest three. */
 const PHONE_RECENT = 3
 
-function RecentRun({ run, measure, color, className }: { run: RunIndexItem; measure: Measure; color: string; className?: string }) {
+function RecentRun({ run, measure, color, named, newest, className }: { run: RunIndexItem; measure: Measure; color: string; /** The first of a thesis's runs in a row: a little air above it. */ named: boolean; newest: boolean; className?: string }) {
   const { value, reason } = runValue(run, measure)
   const why = missingReason(reason)
   return (
-    <li className={className}>
-      <Link href={labHref.run(run.testId)} data-recent-run={run.testId} className="grid min-h-8 grid-cols-[3.25rem_minmax(0,1fr)_auto_1rem] sm:min-h-9 items-center gap-x-3 rounded-md px-1 hover:bg-[var(--surface-soft)] -mx-1">
-        <span className="font-mono text-[12px] text-content-muted">{formatDay(run.at) ?? ''}</span>
-        <span className="flex min-w-0 items-center gap-2">
-          <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: color }} />
-          <span className="truncate text-body-sm text-content-primary" title={run.thesisTitle}>{run.thesisTitle}</span>
+    <li className={cn(named && 'pt-1 first:pt-0', className)}>
+      <Link
+        href={labHref.run(run.testId)}
+        data-recent-run={run.testId}
+        data-thesis-ref={run.thesisId}
+        data-newest={newest ? '' : undefined}
+        className="relative flex min-h-9 items-center justify-between gap-3 rounded-md px-2.5 hover:brightness-125 focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+        style={{ backgroundColor: `color-mix(in srgb, ${color} ${newest ? 24 : 13}%, transparent)` }}
+      >
+        {/* The run's node on the line: a ring, or filled with a halo for the newest run of all, as the latest dot of a strip. */}
+        <span
+          aria-hidden="true"
+          className={cn('absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full', newest ? 'h-3 w-3' : 'h-2.5 w-2.5 border-2 bg-[var(--surface)]')}
+          style={{ left: '-17px', ...(newest ? { background: color, boxShadow: `0 0 0 4px color-mix(in srgb, ${color} 24%, transparent)` } : { borderColor: color }) }}
+        />
+        <span className="flex min-w-0 items-baseline gap-2 whitespace-nowrap">
+          <span className="sr-only">{run.thesisTitle}: </span>
+          <span className="font-mono text-[13px] text-content-primary">{formatDay(run.at) ?? ''}</span>
+          <span className="truncate font-mono text-[12px] text-content-muted">{runWord(run) === 'Model' ? '' : runWord(run)}</span>
         </span>
-        <span className="text-right text-[14px]">
-          {value === null ? <NoNumber why={why} subject={measure.title} /> : <MeasureValue value={value} kind={measure.kind} />}
+        <span className="flex shrink-0 items-center gap-2 text-right">
+          {value === null ? (
+            <NoNumber why={why} subject={measure.title} />
+          ) : (
+            <span className="whitespace-nowrap">
+              <MeasureValue value={value} kind={measure.kind} className="text-[17px] leading-none" />
+              {measure.kind === 'points' ? <span className="ml-1 font-mono text-[12px] text-content-muted">pts</span> : null}
+            </span>
+          )}
+          {run.kept ? <Check role="img" aria-label="Kept" className="h-3.5 w-3.5 text-content-primary" strokeWidth={2} /> : null}
         </span>
-        <span>{run.kept ? <Check role="img" aria-label="Kept" className="h-3.5 w-3.5 text-content-primary" strokeWidth={2} /> : null}</span>
       </Link>
     </li>
   )
@@ -678,9 +747,10 @@ export function WorthComparing({ read, families, held, unread }: { read: WorthCo
   return (
     <section aria-labelledby="worth-comparing-heading" className={frame} data-worth-comparing={`${a.testId} ${b.testId}`} {...boardElement('home.worth-comparing')}>
       {heading}
-      <div className="flex min-w-0 items-center gap-2 overflow-hidden">
+      <div className="flex min-w-0 items-center gap-2 overflow-hidden" data-thesis-ref={a.thesisId} tabIndex={-1}>
         <FamilyMark family={family} held={held} className="min-w-0 max-w-full text-body-sm">
-          <span className="block truncate" title={a.thesisTitle}>{a.thesisTitle}</span>
+          <span className="sr-only">{a.thesisTitle}: </span>
+          <span className="block whitespace-nowrap font-medium">Two of its runs</span>
         </FamilyMark>
         <SameJob a={a} b={b} />
       </div>
