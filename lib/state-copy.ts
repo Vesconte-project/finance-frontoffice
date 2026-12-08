@@ -1686,3 +1686,10 @@ export const ACCOUNT_DELETION_COPY = {
   subject: 'Delete my Vesconte account ({id})',
   body: 'Account ID: {id}',
 } as const
+
+/* ---------- Model Lab composer: the wait before Try again is over ----------
+ * Not a state, so no PromptPanel: one sentence for a screen reader, spoken once when
+ * the countdown on a refused run's Try again ends. Never drawn. */
+export const COMPOSER_WAIT_COPY = {
+  over: 'You can try again now.',
+} as const

@@ -190,3 +190,50 @@ test('LabPath roots every Lab breadcrumb at "Model Lab"; the eyebrow is plain te
   // Off the home (Models), the eyebrow is the way back to the Lab home.
   assert.match(render(LabPathModule.LabEyebrow, { href: '/lab' }), /<p class="text-caption text-content-secondary" data-lab-eyebrow=""><a href="\/lab"[^>]*>Model Lab<\/a><\/p>/)
 })
+
+// The composer's wait-over region, with the phase it holds seeded so each step of a wait can be rendered.
+function loadWaitOver(seed, set = () => {}) {
+  return load('components/model-lab/composer/WaitOver.tsx', {
+    react: { ...React, useState: (initial) => [seed ?? initial, set] },
+    'react/jsx-runtime': JSXRuntime,
+    '@/lib/state-copy': { COMPOSER_WAIT_COPY: { over: 'You can try again now.' } },
+  })
+}
+
+test('WaitOver is an empty live region until a counted wait ends, then holds one sentence once', () => {
+  const empty = '<span role="status" aria-atomic="true" class="sr-only" data-wait-over=""></span>'
+  const said = '<span role="status" aria-atomic="true" class="sr-only" data-wait-over="">You can try again now.</span>'
+  const { default: WaitOver, nextWaitPhase, waitOverText } = loadWaitOver()
+
+  // No wait was asked for: the region is there, and silent.
+  assert.equal(render(WaitOver, { left: 0 }), empty)
+  // Counting down: still silent on every tick, so the seconds are never read out.
+  for (const left of [30, 2, 1]) assert.equal(render(loadWaitOver('waiting').default, { left }), empty)
+
+  // The tick that reaches zero puts the sentence in, and records that it was said.
+  const moves = []
+  assert.equal(render(loadWaitOver('waiting', (phase) => moves.push(phase)).default, { left: 0 }), said)
+  assert.deepEqual(moves, ['over'])
+  // Later renders at zero change nothing, so nothing is announced twice.
+  const again = []
+  assert.equal(render(loadWaitOver('over', (phase) => again.push(phase)).default, { left: 0 }), said)
+  assert.deepEqual(again, [])
+  // A new wait empties the region, so its own end is announced in turn.
+  assert.equal(render(loadWaitOver('over').default, { left: 30 }), empty)
+
+  // The whole of one wait, tick by tick: exactly one change of text.
+  let phase = 'idle'
+  const texts = []
+  for (const left of [0, 30, 29, 1, 0, 0, 0]) {
+    phase = nextWaitPhase(phase, left)
+    texts.push(waitOverText(phase))
+  }
+  assert.deepEqual(texts, ['', '', '', '', 'You can try again now.', 'You can try again now.', 'You can try again now.'])
+  // Nothing here can take focus: no tabindex, no control.
+  assert.doesNotMatch(said, /tabindex|<button|<a /)
+})
+
+test('the wait-over sentence comes from the copy catalog', () => {
+  const source = readFileSync('lib/state-copy.ts', 'utf8')
+  assert.match(source, /COMPOSER_WAIT_COPY = \{\n {2}over: 'You can try again now\.',\n\} as const/)
+})
