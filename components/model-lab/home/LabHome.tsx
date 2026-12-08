@@ -376,6 +376,16 @@ function runWord(run: RunIndexItem | undefined): string {
   return run.models?.length === 1 ? modelShort(run.models[0]) : 'Model'
 }
 
+/** A rail panel's way to its whole list, one form for every panel: "All N" and an arrow, at the right of the panel's head. */
+export function RailAll({ href, count, what, ...rest }: { href: string; count: number | null; /** What the list holds, for assistive technology: "kept models", "runs". */ what: string } & Record<`data-${string}`, string>) {
+  return (
+    <Link href={href} className="group/all inline-flex min-h-6 shrink-0 items-baseline gap-1.5 text-[13px] font-medium text-content-primary hover:underline hover:underline-offset-2" {...rest}>
+      <span>All{count !== null ? <> <span className="font-mono tabular-nums" data-all-count={count}>{count}</span></> : null}<span className="sr-only"> {what}</span></span>
+      <ArrowRight aria-hidden="true" className="h-3.5 w-3.5 self-center text-content-muted transition-transform group-hover/all:translate-x-0.5 motion-reduce:transition-none" strokeWidth={1.75} />
+    </Link>
+  )
+}
+
 /**
  * The kept models (FV, 2026-12-08): by job with the job's measure, the models kept from one thesis
  * in one block tinted with that thesis's mark: the model, when it was kept, and its number. No
@@ -387,10 +397,7 @@ export function KeptModels({ groups, total, families, held, reads, measures }: {
     <section aria-labelledby="kept-models-heading" className={cn(RAIL_PANEL, 'space-y-3')} data-kept-models="" {...boardElement('home.kept-models')}>
       <div className="flex items-baseline justify-between gap-3">
         <h2 id="kept-models-heading" className="text-section-title text-content-primary">Kept models</h2>
-        <Link href={labHref.models()} className="group/all inline-flex min-h-6 items-baseline gap-1.5 text-[13px] font-medium text-content-primary hover:underline hover:underline-offset-2" data-models-link="">
-          <span>All <span className="font-mono tabular-nums" data-kept-count={total}>{total}</span><span className="sr-only"> kept models</span></span>
-          <ArrowRight aria-hidden="true" className="h-3.5 w-3.5 self-center text-content-muted transition-transform group-hover/all:translate-x-0.5 motion-reduce:transition-none" strokeWidth={1.75} />
-        </Link>
+        <RailAll href={labHref.models()} count={total} what="kept models" data-models-link="" />
       </div>
       {groups.map((g) => {
         const measure = measures.get(g.job) ?? measureFor(g.job, [], [])
@@ -487,7 +494,10 @@ export function RecentRuns({ reads, catalogue, measures, families, held, total }
   const newest = pages.flatMap(({ page }, index) => page.items.slice(0, recentFor(index))).reduce<RunIndexItem | null>((best, r) => (best === null || r.at > best.at ? r : best), null)?.testId ?? null
   return (
     <section aria-labelledby="recent-runs-heading" className={cn(RAIL_PANEL, 'space-y-3')} data-recent-runs={pages.map((p) => p.job).join(' ')} {...boardElement('home.recent-runs')}>
-      {heading}
+      <div className="flex items-baseline justify-between gap-3">
+        {heading}
+        <RailAll href={runsHref({ job: pages[0].job })} count={total} what="runs" data-runs-link="" />
+      </div>
       {pages.map(({ job, page }, index) => {
         const info = jobInfo(job, catalogue)
         const measure = measures.get(job) ?? measureFor(job, [], [])
@@ -515,11 +525,6 @@ export function RecentRuns({ reads, catalogue, measures, families, held, total }
           </div>
         )
       })}
-      <p className="pt-1 text-label-sm">
-        <Link href={runsHref({ job: pages[0].job })} className="inline-flex min-h-6 items-center text-content-primary underline underline-offset-2" data-runs-link="">
-          Runs{total !== null ? ` · ${total}` : ''}
-        </Link>
-      </p>
     </section>
   )
 }

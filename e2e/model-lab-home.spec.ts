@@ -234,16 +234,16 @@ test.describe('the home', () => {
   test('the kept models are counted and split by job; the recent runs are grouped by job, with a link to Runs', async ({ page }) => {
     await page.goto('/lab')
     const kept = page.getByRole('region', { name: 'Kept models' })
-    await expect(kept.locator('[data-kept-count]')).toHaveText('3')
+    await expect(kept.locator('[data-all-count]')).toHaveText('3')
     await expect(kept.getByRole('heading', { level: 3 })).toHaveText(['Beat a benchmark', 'Go up'])
     // The head's link counts them and opens the Models page.
     await expect(kept.locator('[data-models-link]')).toHaveAttribute('href', '/lab/models')
-    await expect(kept.locator('[data-models-link]')).toHaveText(/^All 3/)
+    await expect(kept.locator('[data-models-link]')).toHaveText(/^All 3 kept models$/)
     const recent = page.getByRole('region', { name: 'Recent runs' })
     // Round-3 Home: one heading per job read, each with its own measure.
     await expect(recent.getByRole('heading', { level: 3 })).toHaveText(['Beat a benchmark', 'Go up'])
     await expect(recent.locator('[data-runs-link]')).toHaveAttribute('href', /^\/lab\/runs\?job=[a-z_]+$/)
-    await expect(recent.locator('[data-runs-link]')).toHaveText(/^Runs · \d+$/)
+    await expect(recent.locator('[data-runs-link]')).toHaveText(/^All \d+ runs$/)
     // Never a list of every run.
     await expect(page.getByRole('link', { name: /^All runs/ })).toHaveCount(0)
   })

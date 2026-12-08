@@ -9,7 +9,7 @@ import FirstUse from '@/components/model-lab/FirstUse'
 import Problem from '@/components/model-lab/Problem'
 import LabStage, { LabPivot } from '@/components/model-lab/home/LabStage'
 import ThesisLight from '@/components/model-lab/home/ThesisLight'
-import { HomeLegend, RAIL_PANEL, JobGroupBlock, KeptModels, MoreJobs, PriceStamp, RecentRuns, StartByJob, WorthComparing, groupMeasure, type JobRunsRead, type WorthComparingRead } from '@/components/model-lab/home/LabHome'
+import { HomeLegend, RAIL_PANEL, JobGroupBlock, KeptModels, MoreJobs, PriceStamp, RailAll, RecentRuns, StartByJob, WorthComparing, groupMeasure, type JobRunsRead, type WorthComparingRead } from '@/components/model-lab/home/LabHome'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { jobsToRead, measureFor, rangeKey, rangeRows, totalRuns, worthComparing } from '@/lib/model-lab/run-strip'
 import type { Measure } from '@/lib/model-lab/run-strip'
@@ -183,7 +183,7 @@ async function HomeBody() {
                 <h2 className="text-section-title text-content-primary">Kept models</h2>
                 {models.ok ? null : <Problem error={models.error} surface="inline" />}
                 {/* The way to Models does not depend on this read. */}
-                <Link href={labHref.models()} className="inline-flex min-h-6 items-center text-label-sm text-content-primary underline underline-offset-2" data-models-link="">{LAB_NAV.models}</Link>
+                <RailAll href={labHref.models()} count={null} what="kept models" data-models-link="" />
               </section>
             )}
           </div>
