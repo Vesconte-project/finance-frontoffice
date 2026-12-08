@@ -12,14 +12,13 @@ import { readRepoFile, ts, walk } from './copy-scan'
  */
 
 const SIZES = {
-  strip: { width: 208, height: 28 }, legend: { width: 310, height: 24 }, stamp: { width: 176, height: 24 }, jobs: { width: 1200, height: 190 },
+  strip: { width: 208, height: 28 }, stamp: { width: 176, height: 24 }, jobs: { width: 1200, height: 190 },
   axis: { width: 208, height: 34 }, coins: { width: 320, height: 56 }, rail: { width: 320, height: 200 },
 }
 const node = (id: string, over: Partial<FoundElement> = {}): FoundElement => ({ id, beingBuilt: false, text: 'x', drawing: false, width: 100, height: 24, row: null, ...over })
 const rowIds = (n: number) => Array.from({ length: n }, (_, i) => `t${i + 1}`)
 const fullHome = (theses: number): FoundElement[] => [
   ...rowIds(theses).map((row) => node('home.run-strip', { beingBuilt: true, text: 'Being built', ...SIZES.strip, row })),
-  node('home.legend', { text: 'Latest run Earlier Kept Chance range', ...SIZES.legend }),
   node('home.price-stamp', { beingBuilt: true, ...SIZES.stamp }),
   node('home.strip-axis', SIZES.axis),
   node('home.coins', SIZES.coins),
@@ -49,9 +48,9 @@ test('the registry names each page’s board elements once, each with its size o
       assert.ok(!('absent' in e.at.desktop) && !('absent' in e.at.tablet), `${e.id} vanishes above the phone`)
     }
   }
-  assert.deepEqual(BOARD_ELEMENTS.home.map((e) => e.name), ['Per-thesis run strip', 'Legend', 'Price stamp', 'Strip axis', 'Coins and New thesis', 'Kept models', 'Recent runs by job', 'Start by job'])
+  assert.deepEqual(BOARD_ELEMENTS.home.map((e) => e.name), ['Per-thesis run strip', 'Price stamp', 'Strip axis', 'Coins and New thesis', 'Kept models', 'Recent runs by job', 'Start by job'])
   // HomePhone: kept models is the second part of the rail's switch (checked in the home's e2e); Start by job is drawn.
-  assert.deepEqual(requiredAt('home', 'phone').map((e) => e.id), ['home.run-strip', 'home.legend', 'home.price-stamp', ...HOME_REST.filter((id) => id !== 'home.kept-models'), 'home.start-by-job'])
+  assert.deepEqual(requiredAt('home', 'phone').map((e) => e.id), ['home.run-strip', 'home.price-stamp', ...HOME_REST.filter((id) => id !== 'home.kept-models'), 'home.start-by-job'])
   // Runs: the group heads and the pick tray are registered, so the guard catches their loss.
   assert.deepEqual(requiredAt('runs', 'phone').map((e) => e.id), ['runs.stats', 'runs.price-stamp', 'runs.group-by', 'runs.measure', 'runs.group-head', 'runs.pick-tray'])
   assert.equal(requiredAt('runs', 'desktop').length, 11)
@@ -60,12 +59,11 @@ test('the registry names each page’s board elements once, each with its size o
 test('a page that draws every element at its board size, as content or Being built, passes', () => {
   const audit = auditBoardElements('home', fullHome(6), { thesis: rowIds(6) })
   assert.deepEqual([audit.missing, audit.blank, audit.wrongSize, audit.unknown, audit.placeholder], [[], [], [], [], []])
-  assert.equal(audit.checked, 8)
-  assert.equal(audit.states['home.legend'], 'content')
+  assert.equal(audit.checked, 7)
   assert.equal(audit.states['home.run-strip'], 'being-built')
   assert.equal(audit.states['home.start-by-job'], 'content')
   // Within the tolerance either way.
-  const near = swap(fullHome(2), 'home.legend', { width: 310 * (1 + SIZE_TOLERANCE) - 1, height: 22 })
+  const near = swap(fullHome(2), 'home.price-stamp', { width: 176 * (1 + SIZE_TOLERANCE) - 1, height: 22 })
   assert.deepEqual(auditBoardElements('home', near, { thesis: rowIds(2) }).wrongSize, [])
 })
 
@@ -74,15 +72,15 @@ test('the guard fails when an element vanishes, is blank, or is not registered',
   const dropped = fullHome(6).filter((f) => f.id !== 'home.kept-models')
   assert.deepEqual(auditBoardElements('home', dropped, { thesis: rowIds(6) }).missing, ['home.kept-models'])
   // A marked element with nothing in it, or with no box, is not "drawn".
-  const blank = swap(swap(fullHome(2), 'home.start-by-job', { text: '' }), 'home.legend', { width: 0 })
-  assert.deepEqual(auditBoardElements('home', blank, { thesis: rowIds(2) }).blank, ['home.legend', 'home.start-by-job'])
+  const blank = swap(swap(fullHome(2), 'home.start-by-job', { text: '' }), 'home.coins', { width: 0 })
+  assert.deepEqual(auditBoardElements('home', blank, { thesis: rowIds(2) }).blank, ['home.coins', 'home.start-by-job'])
   // A drawing with no text counts as content.
   const drawn = swap(fullHome(2), 'home.start-by-job', { text: '', drawing: true })
   assert.deepEqual(auditBoardElements('home', drawn, { thesis: rowIds(2) }).blank, [])
   // An element the page draws under its prefix that nobody registered.
   assert.deepEqual(auditBoardElements('home', [...fullHome(1), node('home.sparkline')], { thesis: rowIds(1) }).unknown, ['home.sparkline'])
   // Nothing found at all fails every element, never passes.
-  assert.equal(auditBoardElements('home', [], { thesis: rowIds(3) }).missing.length, 8)
+  assert.equal(auditBoardElements('home', [], { thesis: rowIds(3) }).missing.length, 7)
   // A per-row element needs the rows: the audit refuses to guess them.
   assert.throws(() => auditBoardElements('home', fullHome(1)), /pass rows\.thesis/)
   // A first-use page with no theses expects no strip.
@@ -90,10 +88,10 @@ test('the guard fails when an element vanishes, is blank, or is not registered',
 })
 
 test('the guard fails when an element is shrunk into a small tag, or a placeholder outgrows its board size', () => {
-  // Mutation B of the review: the price stamp as a 32 × 15 "Not yet" tag, the legend 14 × 24.
-  const tag = swap(swap(fullHome(3), 'home.price-stamp', { beingBuilt: false, text: 'Not yet', width: 32, height: 15 }), 'home.legend', { width: 14 })
+  // Mutation B of the review: the price stamp as a 32 × 15 "Not yet" tag, the coins 14 wide.
+  const tag = swap(swap(fullHome(3), 'home.price-stamp', { beingBuilt: false, text: 'Not yet', width: 32, height: 15 }), 'home.coins', { width: 14 })
   const audit = auditBoardElements('home', tag, { thesis: rowIds(3) })
-  assert.deepEqual(audit.wrongSize, ['home.legend', 'home.price-stamp'])
+  assert.deepEqual(audit.wrongSize, ['home.price-stamp', 'home.coins'])
   assert.ok(audit.notes.some((n) => n === 'home.price-stamp: width 32 under 176 at desktop'), audit.notes.join('; '))
   // A placeholder drawn as a full-width bar is off its board too (a placeholder holds its board size).
   assert.deepEqual(auditBoardElements('home', swap(fullHome(3), 'home.price-stamp', { width: 704 }), { thesis: rowIds(3) }).wrongSize, ['home.price-stamp'])
@@ -105,11 +103,10 @@ test('the guard fails when an element is shrunk into a small tag, or a placehold
   assert.deepEqual(auditBoardElements('home', swap(fullHome(3), 'home.kept-models', { width: 120 }), { thesis: rowIds(3) }).wrongSize, ['home.kept-models'])
 })
 
-test('an element that needs no data fails when drawn as Being built (the legend is fixed words)', () => {
-  const dashed = swap(fullHome(2), 'home.legend', { beingBuilt: true, text: 'Being built' })
-  const audit = auditBoardElements('home', dashed, { thesis: rowIds(2) })
-  assert.deepEqual(audit.placeholder, ['home.legend'])
-  assert.equal(BOARD_ELEMENTS.home.find((e) => e.id === 'home.legend')?.drawn, 'content')
+test('an element that needs no data fails when drawn as Being built (the Models search is fixed words)', () => {
+  const audit = auditBoardElements('models', [node('models.search', { beingBuilt: true, text: 'Being built', width: 280, height: 36 })], { thesis: [], run: [], feature: [] })
+  assert.deepEqual(audit.placeholder, ['models.search'])
+  assert.equal(BOARD_ELEMENTS.models.find((e) => e.id === 'models.search')?.drawn, 'content')
 })
 
 test('a per-row element must sit once in every row: not on some rows, not twice on one', () => {
@@ -129,20 +126,19 @@ test('a per-row element must sit once in every row: not on some rows, not twice 
 
 test('each width has its own board: the phone shows kept models as the second part of its switch; the width between keeps every element', () => {
   const phoneSized = fullHome(3).map((f) =>
-    f.id === 'home.run-strip' ? { ...f, width: 150, height: 24 } : f.id === 'home.legend' ? { ...f, width: 160 } : f.id === 'home.strip-axis' ? { ...f, width: 150 } : f,
+    f.id === 'home.run-strip' ? { ...f, width: 150, height: 24 } : f.id === 'home.strip-axis' ? { ...f, width: 150 } : f,
   )
   const phone = phoneSized.filter((f) => f.id !== 'home.kept-models')
   const audit = auditBoardElements('home', phone, { thesis: rowIds(3) }, 'phone')
   assert.deepEqual([audit.missing, audit.blank, audit.wrongSize, audit.unknown], [[], [], [], []])
-  assert.equal(audit.checked, 7)
+  assert.equal(audit.checked, 6)
   // Start by job is on the phone board now: leaving it out fails there too.
   assert.deepEqual(auditBoardElements('home', phone.filter((f) => f.id !== 'home.start-by-job'), { thesis: rowIds(3) }, 'phone').missing, ['home.start-by-job'])
   // Hidden at a mid width (the review's 640–1023 px gap): the tablet width fails it.
   const tablet = fullHome(3).filter((f) => f.id !== 'home.start-by-job' && f.id !== 'home.run-strip')
   assert.deepEqual(auditBoardElements('home', tablet, { thesis: rowIds(3) }, 'tablet').missing, ['home.run-strip', 'home.start-by-job'])
   // The phone's strip at desktop is shrunk there.
-  assert.deepEqual(auditBoardElements('home', phoneSized, { thesis: rowIds(3) }, 'desktop').wrongSize, ['home.run-strip', 'home.legend', 'home.strip-axis'])
-  assert.deepEqual(auditBoardElements('home', phone.filter((f) => f.id !== 'home.legend'), { thesis: rowIds(3) }, 'phone').missing, ['home.legend'])
+  assert.deepEqual(auditBoardElements('home', phoneSized, { thesis: rowIds(3) }, 'desktop').wrongSize, ['home.run-strip', 'home.strip-axis'])
 })
 
 /* ---------- the reader-facing sentence of every Lab "Being built" ---------- */

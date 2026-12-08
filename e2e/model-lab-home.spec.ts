@@ -195,8 +195,9 @@ test.describe('the home', () => {
     await expect(winners.locator('[data-thesis-runs]')).toHaveText(/^\d+ runs?$/)
     await expect(winners.locator('[data-board-element="home.run-strip"]')).toHaveAttribute('data-strip-marks', /^[1-9]\d*$/)
     // The beat thesis's latest run is a set: its line serves no 90% range (`test_is_a_set`), so no strip
-    // draws one, and a legend keys marks, not a run's state: no "Chance range" item (the row says "Per variant").
-    await expect(page.locator('[data-board-element="home.legend"]:visible')).toHaveText(/^Latest run\s*Earlier\s*Kept$/, { useInnerText: true })
+    // draws one: no "Chance range" key (the row says "Per variant"). The marks have no key at all (FV, 2026-12-08).
+    await expect(page.locator('[data-range-key]')).toHaveCount(0)
+    await expect(page.getByText('Earlier', { exact: true })).toHaveCount(0)
     await expect(page.locator('[data-legend-range]')).toHaveCount(0)
     await expect(page.locator('[data-band]')).toHaveCount(0)
     const row = list.locator('a[href^="/lab/theses/"]').filter({ hasText: 'Cheap, profitable' }).first()
@@ -436,7 +437,7 @@ test.describe('the run strips and their axis', () => {
       await page.setViewportSize({ width, height: 900 })
       await page.goto('/lab')
       await settled(page)
-      const legend = page.locator('[data-board-element="home.legend"]:visible')
+      const legend = page.locator('[data-range-key]:visible')
       await expect(legend).toHaveCount(1)
       const [group, key, stamp, coins, lastGroup, rail] = await Promise.all([
         page.locator('[data-job-group]').first().boundingBox(),
@@ -455,14 +456,14 @@ test.describe('the run strips and their axis', () => {
   })
 
   for (const width of [320, 360, 375, 390]) {
-    test(`at ${width} px the key keeps its "Chance range" item, wrapping to a second line, with no overflow`, async ({ page }) => {
+    test(`at ${width} px the "Chance range" key stays, inside the first job's panel, with no overflow`, async ({ page }) => {
       await preview(page, 'account=board')
       await page.setViewportSize({ width, height: 900 })
       await page.goto('/lab')
       await settled(page)
       await expect(page.locator('[data-band]:visible').first()).toBeVisible()
       await expect(page.locator('[data-legend-range]:visible')).toHaveText('Chance range', { useInnerText: true })
-      const legend = (await page.locator('[data-board-element="home.legend"]:visible').boundingBox())!
+      const legend = (await page.locator('[data-range-key]:visible').boundingBox())!
       expect(legend.x + legend.width).toBeLessThanOrEqual(width)
       expect(await overflow(page)).toBeLessThanOrEqual(0)
     })

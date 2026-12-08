@@ -727,43 +727,26 @@ export function StartByJob({ jobs, startable, counts = new Map(), viewer }: {
 }
 
 /**
- * The key to the run marks (round-3 Home: "● Latest run ○ Earlier ✓ Kept ▨ Chance range";
- * HomePhone: "● Latest ○ Earlier ✓ Kept"). Fixed labels, drawn as content. The "Chance range"
- * item keys the hatched band a strip draws (`rangeKey`): drawn only when a band is, when the plan
- * withholds it ("Locked · plan"), or as "Being built" when nothing serves it; otherwise there is
- * no band to key and no item. On a phone the item wraps to a second line rather than leave.
+ * The key to the hatched band a strip draws (`rangeKey`). The marks themselves carry no key (FV,
+ * 2026-12-08: the legend "Latest run, Earlier, Kept" was removed from every width). This one item
+ * is drawn only when a band is, when the plan withholds it ("Locked · plan"), or as "Being built"
+ * when nothing serves it (FV-34: what is withheld or not built is said); otherwise nothing.
  */
 export function HomeLegend({ range }: { range: RangeKey }) {
-  const item = 'inline-flex items-center gap-1.5 whitespace-nowrap'
+  if (range.state === 'none') return null
   return (
-    <p className="flex min-h-6 w-fit flex-wrap items-center gap-x-4 gap-y-1 text-caption text-content-secondary" aria-label="Key to the run marks" {...boardElement('home.legend')}>
-      <span className={item}>
-        <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-content-secondary" />
-        <span>Latest<span className="hidden sm:inline"> run</span></span>
+    <p className="flex min-h-6 w-fit items-center gap-1.5 whitespace-nowrap text-caption text-content-secondary" data-range-key="" data-legend-range={range.state}>
+      <span aria-hidden="true" className={cn(RANGE_HATCH, 'relative')}>
+        <span className="absolute inset-y-0 left-0 w-px bg-[var(--line-strong)]" />
+        <span className="absolute inset-y-0 right-0 w-px bg-[var(--line-strong)]" />
       </span>
-      <span className={item}>
-        <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full border-2 border-content-secondary" />
-        Earlier
-      </span>
-      <span className={item}>
-        <Check aria-hidden="true" className="h-3 w-3" strokeWidth={2} />
-        Kept
-      </span>
-      {range.state === 'none' ? null : (
-        <span className={item} data-legend-range={range.state}>
-          <span aria-hidden="true" className={cn(RANGE_HATCH, 'relative')}>
-            <span className="absolute inset-y-0 left-0 w-px bg-[var(--line-strong)]" />
-            <span className="absolute inset-y-0 right-0 w-px bg-[var(--line-strong)]" />
-          </span>
-          Chance range
-          {range.state === 'locked' ? (
-            // The plan withholds the range: its reason in the result pages' words ("Locked · plan").
-            <MissingValue variant="label" reason={reasonWord(range.reason)} detail={reasonText(range.reason)} subject="Chance range" className="ml-0.5" />
-          ) : range.state === 'not-served' ? (
-            <BeingBuiltBadge className="ml-0.5" />
-          ) : null}
-        </span>
-      )}
+      Chance range
+      {range.state === 'locked' ? (
+        // The plan withholds the range: its reason in the result pages' words ("Locked · plan").
+        <MissingValue variant="label" reason={reasonWord(range.reason)} detail={reasonText(range.reason)} subject="Chance range" className="ml-0.5" />
+      ) : range.state === 'not-served' ? (
+        <BeingBuiltBadge className="ml-0.5" />
+      ) : null}
     </p>
   )
 }

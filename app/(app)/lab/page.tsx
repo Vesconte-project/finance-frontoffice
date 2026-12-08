@@ -138,12 +138,12 @@ async function HomeBody() {
 
   const first = groups.slice(0, PHONE_JOBS)
   const rest = groups.slice(PHONE_JOBS)
-  const block = (g: (typeof groups)[number], i: number) => <JobGroupBlock key={g.job ?? 'none'} group={g} viewer={viewer} held={held} read={readOf.get(g.job) ?? null} open={i === 0} rows={i === 0 ? THESES_SHOWN : LATER_ROWS} legend={i === 0 ? <HomeLegend range={range} /> : undefined} />
+  const block = (g: (typeof groups)[number], i: number) => <JobGroupBlock key={g.job ?? 'none'} group={g} viewer={viewer} held={held} read={readOf.get(g.job) ?? null} open={i === 0} rows={i === 0 ? THESES_SHOWN : LATER_ROWS} legend={i === 0 && range.state !== 'none' ? <HomeLegend range={range} /> : undefined} />
   return (
     <LabStage>
       {/*
         Round-3 Home, with the Lab's name where its opening line starts (FV, 2026-12-08, after FV-44 had removed the title) and without counts above the work (FV, 2026-12-08):
-        one quiet line (the key to the run marks; the bell, the coins ring and New), then the theses by
+        one quiet line (the Lab's name and New; the bell and the coins ring), then the theses by
         job beside the rail, both starting level. The price date is the theses' foot and Start by job
         follows them in their column. Narrower than 1280 px the rail stacks under the theses.
         The universe turns behind the opening line; each job and each rail block is a solid panel.
@@ -151,13 +151,13 @@ async function HomeBody() {
       <div className="grid gap-x-6 gap-y-4 sm:gap-y-6 xl:grid-cols-[minmax(0,1fr)_21rem] xl:grid-rows-[auto_auto_1fr]">
         {/* The heading stays for screen readers and the compact header; the Lab's name is written in the opening line. */}
         <h1 className="sr-only" data-lab-home-title="">Your theses</h1>
-        {/* One line opens the page: New on the left, where reading starts, then the key to the marks; the coins ring and the bell end it on the right. Both columns start level under it. */}
+        {/* One line opens the page: the Lab’s name, then New, then the chance range key when there is one; the coins ring and the bell end it on the right. Both columns start level under it. */}
         <div className="relative flex min-w-0 flex-wrap items-center gap-x-2 gap-y-3 sm:gap-x-6 xl:col-span-2 xl:row-start-1" data-home-coins="" data-rankings-band="">
           <LabPivot />
           {/* The page says where the reader is, at the start of its opening line (FV, 2026-12-08, replacing FV-44's no title); on a phone New, the ring and the bell end the line. */}
           <p className="text-[18px] font-medium leading-none text-content-primary max-sm:mr-auto min-[360px]:text-[20px] sm:text-[22px]" data-lab-home-name="">{LAB_NAME}</p>
           <Link href={labHref.newThesis()} className={cn(buttonClass({ size: 'sm' }), 'gap-1.5 max-sm:min-h-11 shrink-0')}><Plus aria-hidden="true" className="h-4 w-4" strokeWidth={2} />New<span className="sr-only"> thesis</span></Link>
-          {/* On a phone the key is drawn inside the first job's panel, beside the plots it explains. */}
+          {/* The chance range's key, only when a strip draws, locks or awaits one; on a phone it sits inside the first job's panel. */}
           <div className="max-sm:hidden"><HomeLegend range={range} /></div>
           <div className="flex items-center gap-x-2 sm:ml-auto sm:gap-x-3" {...boardElement('home.coins')}>
             <Allowance viewer={viewer} />
