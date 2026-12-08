@@ -174,11 +174,6 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
       at: { desktop: { width: 176, height: 24 }, tablet: { width: 176, height: 24 }, phone: { width: 176, height: 24 } },
     },
     {
-      // A rail card beside the theses on the board; under them, full width, where the rail stacks.
-      id: 'home.worth-comparing', name: 'Worth comparing', board: '1.1 · Lab home',
-      at: { desktop: { width: 320, height: 330 }, tablet: { height: 330 }, phone: { absent: NOT_ON_HOME_PHONE } },
-    },
-    {
       // The group's axis over the strip column: the measure's name and its ticks (Home 220 × 36; HomePhone the column's width).
       id: 'home.strip-axis', name: 'Strip axis', board: '1.1 · Lab home',
       at: { desktop: { width: 208, height: 34 }, tablet: { width: 208, height: 34 }, phone: { width: 150, height: 34 } },

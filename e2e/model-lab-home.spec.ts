@@ -248,15 +248,6 @@ test.describe('the home', () => {
     await expect(page.getByRole('link', { name: /^All runs/ })).toHaveCount(0)
   })
 
-  test('worth comparing: two runs of one thesis, their gap with its 90% range, and a way into Compare', async ({ page }) => {
-    await page.goto('/lab')
-    const pair = page.getByRole('region', { name: 'Worth comparing' })
-    await expect(pair.locator('[data-pair-side]')).toHaveCount(2)
-    await expect(pair.locator('[data-pair-gap]')).toBeVisible()
-    await expect(pair.locator('[data-pair-compare]')).toHaveAttribute('href', /^\/lab\/compare\?/)
-    await expect(pair).toContainText(/Could be luck|Range clear of 0/)
-  })
-
   test('before the run index is installed, recent runs say so with their tag; a failed read says so in its place', async ({ page }) => {
     await preview(page, 'runIndex=absent')
     await page.goto('/lab')
@@ -556,21 +547,6 @@ test.describe('the run strips and their axis', () => {
     expect(await page.locator('[data-home-theses] details').count()).toBe(0)
     // No fold toggle is drawn at this width but "Show N more"; every row it hides is one press away.
     expect(await page.locator('[data-fold-toggle="job"]:visible, [data-fold-toggle="more"]:visible').count()).toBe(0)
-  })
-
-  test('Worth comparing draws its pair in the job measure, says "same job", and Compare opens A − B as the card', async ({ page }) => {
-    await preview(page, 'account=board')
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await page.goto('/lab')
-    await settled(page)
-    const card = page.getByRole('region', { name: 'Worth comparing' })
-    await expect(card.locator('[data-pair-job="same"]')).toHaveText('· same job')
-    await expect(card.getByText('Gap A − B, 90% range')).toBeVisible()
-    const [a, b] = ((await card.getAttribute('data-worth-comparing')) ?? '').split(' ')
-    const href = (await card.locator('[data-pair-compare]').getAttribute('href')) ?? ''
-    const runs = decodeURIComponent(new URL(href, 'http://x').searchParams.get('runs') ?? '')
-    expect(runs.indexOf(a)).toBeGreaterThanOrEqual(0)
-    expect(runs.indexOf(a)).toBeLessThan(runs.indexOf(b))
   })
 })
 

@@ -266,26 +266,6 @@ export function totalRuns(page: RunIndexPage): number {
 export const MODEL_SHORT: Readonly<Record<string, string>> = { logit: 'Logistic', ridge: 'Ridge', knn: 'Neighbours', svm: 'SVM', forest: 'Forest', gbm: 'Boosting' }
 export const modelShort = (word: string): string => MODEL_SHORT[word] ?? word
 
-/**
- * Two runs of one thesis worth a look side by side (round-3 Home "Worth comparing"): the newest
- * two finished single runs of the same thesis with a value in their job's own measure (points for
- * beat, return for the others), picked from the reads the home already made; A is the older, B
- * the newer. `job` is the read's job, whose measure the card draws. Null when no thesis has two.
- */
-export function worthComparing(pages: readonly RunIndexPage[]): Readonly<{ a: RunIndexItem; b: RunIndexItem; job: Job }> | null {
-  for (const page of pages) {
-    const kind = measureFor(page.job, [], []).kind
-    const seen = new Map<string, RunIndexItem>()
-    for (const item of page.items) {
-      if (item.status !== 'completed' || item.variants !== 1 || runValue(item, { kind }).value === null) continue
-      const newer = seen.get(item.thesisId)
-      if (newer) return { a: item, b: newer, job: page.job }
-      seen.set(item.thesisId, item)
-    }
-  }
-  return null
-}
-
 /** A page's measure: the job's, scaled to every value the page shows in it. */
 export function pageMeasure(job: Job | null, items: readonly RunIndexItem[], symbols: readonly (string | null)[]): Measure {
   const kind = measureFor(job, symbols, []).kind

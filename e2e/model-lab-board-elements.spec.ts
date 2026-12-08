@@ -82,7 +82,6 @@ for (const viewport of Object.keys(BOARD_VIEWPORTS) as BoardViewport[]) {
     expect(audit.states['home.legend']).toBe('content')
     await expect(page.locator('[data-board-element="home.legend"]:visible')).toHaveText(viewport === 'phone' ? /^Latest\s*Earlier\s*Kept$/ : /^Latest run\s*Earlier\s*Kept$/, { useInnerText: true })
     if (viewport !== 'phone') {
-      expect(audit.states['home.worth-comparing']).toBe('content')
       expect(audit.states['home.start-by-job']).toBe('content')
     }
   })

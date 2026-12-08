@@ -320,7 +320,7 @@ function createWorld(): World {
   const single = (key: string, spec: ThesisSpec, seed: number, base: number, values: ParamValues = defaultValues()) =>
     buildResults({ id: testId(key), thesisId: specId(spec.key), statement: spec.statement, values, seed, base, receipt: singleReceipt(spec) })
   // Home unit (round-3 Home): the winners thesis has several single runs, so its run strip has
-  // more than one mark and Worth comparing has two runs of one thesis that differ in model and window.
+  // more than one mark and the Runs page's Compare has two runs of one thesis that differ in model and window.
   const singles = [
     single('one-1', specs[0], 431, 1.4),
     single('one-2', quiet, 457, 2.1),

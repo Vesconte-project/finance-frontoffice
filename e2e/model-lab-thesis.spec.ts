@@ -76,7 +76,7 @@ test('a thesis is the group page of its job: its job and mark, its runs from the
   await expect(page.locator('[data-thesis-job="beat"]')).toContainText('Beat a benchmark')
   const runs = page.locator('[data-thesis-runs="index"]')
   await expect(runs.getByRole('heading', { name: 'Runs', level: 2 })).toBeVisible()
-  // The set, and three single runs (two of them for the home's Worth comparing).
+  // The set, and three single runs (two of them for the Runs page's Compare).
   await expect(runs.locator('[data-run-row]')).toHaveCount(4)
   await expect(runs.getByRole('link', { name: /^Open set of 27 variants/ })).toHaveAttribute('href', /^\/lab\/runs\/[0-9a-f-]{36}$/)
   // A set has one result per variant: its numbers are the dashed mark with that reason.

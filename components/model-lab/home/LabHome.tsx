@@ -3,19 +3,16 @@ import { ArrowRight, Check, Layers } from 'lucide-react'
 import LabErrorPrompt from '@/components/model-lab/Problem'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
 import FamilyMark from '@/components/model-lab/frame/FamilyMark'
-import BeingBuilt, { BeingBuiltBadge, BeingBuiltCell } from '@/components/ui/BeingBuilt'
+import { BeingBuiltBadge, BeingBuiltCell } from '@/components/ui/BeingBuilt'
 import MissingValue from '@/components/ui/MissingValue'
 import PricesStamp from '@/components/model-lab/frame/PricesStamp'
-import PromptPanel from '@/components/ui/PromptPanel'
-import { buttonClass } from '@/components/ui/Button'
 import JobFold, { GroupRows, type GroupItem } from '@/components/model-lab/home/JobFold'
 import { MeasureValue, RANGE_HATCH, RunStrip, StripAxis } from '@/components/model-lab/home/RunStrip'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { formatDay } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { capabilityTag, type CapabilityJob } from '@/lib/model-lab/capabilities'
-import type { ModelLabError, RunComparison, ThesisSummary, Viewer } from '@/lib/model-lab/contract'
-import type { Job } from '@/lib/model-lab/jobs'
+import type { ModelLabError, ThesisSummary, Viewer } from '@/lib/model-lab/contract'
 import { familyColor, heldHue, type FamilyHue } from '@/lib/model-lab/frame'
 import { labHref } from '@/lib/model-lab/ia'
 import { MODELS_SHOWN, THESES_SHOWN, jobInfo, stocksLabel, thesisFamily, type JobGroup, type JobInfo, type ModelGroup, type ThesisLine } from '@/lib/model-lab/lab-home'
@@ -23,9 +20,8 @@ import { NOT_SERVED, type RunIndexItem, type RunIndexPage } from '@/lib/model-la
 import type { DatasetStamp } from '@/lib/model-lab/dataset'
 import { reasonText, reasonWord } from '@/lib/model-lab/results'
 import { horizonShort } from '@/lib/model-lab/thesis-sentence'
-import { benchmarkGroups, benchmarkSymbol, formatMeasure, groupMeasure as measureOfGroup, lineBand, modelShort, lineValue, measureFor, position, runValue, thesisRuns, tickLabel, type Measure, type RangeKey } from '@/lib/model-lab/run-strip'
+import { benchmarkGroups, benchmarkSymbol, formatMeasure, groupMeasure as measureOfGroup, lineBand, modelShort, lineValue, measureFor, position, runValue, thesisRuns, type Measure, type RangeKey } from '@/lib/model-lab/run-strip'
 import { missingReason, runsHref } from '@/lib/model-lab/runs-view'
-import { stateCopy } from '@/lib/state-copy'
 import { cn } from '@/lib/utils'
 
 /*
@@ -645,161 +641,6 @@ export function HomeLegend({ range }: { range: RangeKey }) {
         </span>
       )}
     </p>
-  )
-}
-
-/** A two-run axis in the pair's job measure: each run as a mark, A in ink, B in the accent (FV-35: a named pair, not a family). */
-function PairStrip({ a, b, measure }: { a: number; b: number; measure: Measure }) {
-  const scale = measureFor(measure.kind === 'points' ? 'beat' : null, [], [a, b])
-  const x = (v: number) => position(v, scale) * 100
-  return (
-    <div className="space-y-1">
-      <div role="img" aria-label={`A ${formatMeasure(a, measure.kind)}, B ${formatMeasure(b, measure.kind)}, ${measure.title.toLowerCase()}`} className="relative h-6" data-pair-strip={measure.kind}>
-        <span aria-hidden="true" className="absolute inset-x-0 top-1/2 h-px bg-[var(--line)]" />
-        <span aria-hidden="true" className="absolute top-1 h-4 w-px bg-[var(--line-strong)]" style={{ left: `${x(0)}%` }} />
-        <span aria-hidden="true" className="absolute top-1/2 h-0.5 -translate-y-1/2 bg-content-secondary" style={{ left: `${Math.min(x(a), x(b))}%`, width: `${Math.abs(x(b) - x(a))}%` }} />
-        <span aria-hidden="true" className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--text)]" style={{ left: `${x(a)}%` }} />
-        <span aria-hidden="true" className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--color-accent)]" style={{ left: `${x(b)}%` }} />
-      </div>
-      <div aria-hidden="true" className="flex justify-between font-mono text-[12px] text-content-muted">
-        <span>{tickLabel(scale.min, measure.kind)}</span>
-        <span>{measure.kind === 'points' ? '0' : tickLabel(0, measure.kind)}</span>
-        <span>{tickLabel(scale.max, measure.kind)}</span>
-      </div>
-    </div>
-  )
-}
-
-/** The gap A − B (the compare's total points: the two runs' returns after costs, in percentage points) with its served 90% range, on a symmetric axis. */
-function GapBar({ point, range }: { point: number; range: readonly [number, number] }) {
-  const reach = Math.max(20, ...[point, ...range].map((v) => Math.ceil(Math.abs(v) / 10) * 10))
-  const x = (v: number) => ((v + reach) / (2 * reach)) * 100
-  return (
-    <div className="space-y-1">
-      <div role="img" aria-label={`Gap A − B ${formatMeasure(point, 'points')} points, 90% range ${formatMeasure(range[0], 'points')} to ${formatMeasure(range[1], 'points')}`} className="relative h-5">
-        <span aria-hidden="true" className="absolute top-0.5 h-4 w-px bg-[var(--line-strong)]" style={{ left: `${x(0)}%` }} />
-        <span aria-hidden="true" className="absolute top-1/2 h-px bg-[var(--text)]" style={{ left: `${x(range[0])}%`, width: `${x(range[1]) - x(range[0])}%` }} />
-        <span aria-hidden="true" className="absolute top-1 h-3 w-px bg-[var(--text)]" style={{ left: `${x(range[0])}%` }} />
-        <span aria-hidden="true" className="absolute top-1 h-3 w-px bg-[var(--text)]" style={{ left: `${x(range[1])}%` }} />
-        <span aria-hidden="true" className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 bg-[var(--color-accent)]" style={{ left: `${x(point)}%` }} />
-      </div>
-      <div aria-hidden="true" className="flex justify-between font-mono text-[12px] text-content-muted">
-        <span>{tickLabel(-reach, 'points')}</span>
-        <span>0</span>
-        <span>{tickLabel(reach, 'points')}</span>
-      </div>
-    </div>
-  )
-}
-
-export type WorthComparingRead = Readonly<{
-  pair: Readonly<{ a: RunIndexItem; b: RunIndexItem; job: Job }>
-  /** The pair's job measure (points for beat, return for the others), as its job group draws it. */
-  measure: Measure
-  /** The compare read of A against B, the order Compare opens: its served difference is A − B. */
-  comparison: Readonly<{ ok: true; data: RunComparison } | { ok: false; error: ModelLabError }>
-}> | null
-
-/** "· same job" when both runs serve the same job; until both serve one, in place as Being built. */
-function SameJob({ a, b }: { a: RunIndexItem; b: RunIndexItem }) {
-  if (a.job === null || b.job === null) return <BeingBuiltCell subject="Job" width={80} height={20} />
-  return <span className="shrink-0 font-mono text-[12px] text-content-muted" data-pair-job={a.job === b.job ? 'same' : 'different'}>· {a.job === b.job ? 'same job' : 'different jobs'}</span>
-}
-
-/**
- * Two runs of one thesis side by side (round-3 Home rail): A and B with their values in the job's
- * measure, both on one axis, the gap A − B with its served 90% range, the settings that differ,
- * and Compare, which opens the same order (A, B), so its sign is the card's. The pair is the
- * thesis's newest two finished single runs in the reads the home already made; the gap is one
- * compare read. No pair: the block's empty state, never a made-up pair.
- */
-export function WorthComparing({ read, families, held, unread }: { read: WorthComparingRead; families: ReadonlyMap<string, string>; held: ReadonlySet<FamilyHue>; unread: boolean }) {
-  const heading = <h2 id="worth-comparing-heading" className="text-section-title text-content-primary">Worth comparing</h2>
-  const frame = cn(RAIL_PANEL, 'min-h-[330px] space-y-3')
-  // The index not open: the block in place, at its size, as Being built.
-  if (unread) {
-    return (
-      <BeingBuilt size="rail" height={330} label="Worth comparing" headingLevel="h2" element="home.worth-comparing">
-        Two runs of one thesis, side by side, with the gap between them and its range.
-      </BeingBuilt>
-    )
-  }
-  if (!read) {
-    const copy = stateCopy('lab.home.compare.none')
-    return (
-      <section aria-labelledby="worth-comparing-heading" className={frame} data-worth-comparing="none" {...boardElement('home.worth-comparing')}>
-        {heading}
-        <PromptPanel
-          surface={copy.surface}
-          status={copy.status}
-          statusLabel={copy.statusLabel}
-          title={copy.title}
-          description={copy.description}
-          actions={<Link href={runsHref({})} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</Link>}
-        />
-      </section>
-    )
-  }
-  const { a, b } = read.pair
-  const measure = read.measure
-  // The pair was picked for having a value in this measure on both sides.
-  const av = runValue(a, measure).value as number
-  const bv = runValue(b, measure).value as number
-  const family = families.get(a.thesisId) ?? 'Other'
-  const diff = read.comparison.ok ? read.comparison.data.difference : null
-  const gap = diff?.totalPoints
-  const range = gap?.interval90 ?? null
-  const settings = read.comparison.ok ? (read.comparison.data.configDiff ?? []).slice(0, 2) : []
-  const side = (letter: 'A' | 'B', run: RunIndexItem, value: number) => (
-    <li className="grid grid-cols-[1.25rem_auto_minmax(0,1fr)_auto] items-center gap-x-2.5" data-pair-side={letter}>
-      <span aria-hidden="true" className={cn('inline-flex h-5 w-5 items-center justify-center rounded-[3px] font-mono text-[12px] font-medium', letter === 'A' ? 'bg-[var(--text)] text-[var(--bg)]' : 'bg-[var(--color-accent)] text-[var(--bg)]')}>{letter}</span>
-      <span className="font-mono text-[14px] text-content-primary"><span className="sr-only">{letter}: </span>{formatDay(run.at) ?? ''}</span>
-      <span className="truncate font-mono text-[12px] text-content-muted">{run.models?.length === 1 ? modelShort(run.models[0]) : ''}</span>
-      <MeasureValue value={value} kind={measure.kind} className="text-[14px]" />
-    </li>
-  )
-  return (
-    <section aria-labelledby="worth-comparing-heading" className={frame} data-worth-comparing={`${a.testId} ${b.testId}`} {...boardElement('home.worth-comparing')}>
-      {heading}
-      <div className="flex min-w-0 items-center gap-2 overflow-hidden" data-thesis-ref={a.thesisId} tabIndex={-1}>
-        <FamilyMark family={family} held={held} className="min-w-0 max-w-full text-body-sm">
-          <span className="sr-only">{a.thesisTitle}: </span>
-          <span className="block whitespace-nowrap font-medium">Two of its runs</span>
-        </FamilyMark>
-        <SameJob a={a} b={b} />
-      </div>
-      <ul className="space-y-1.5">
-        {side('A', a, av)}
-        {side('B', b, bv)}
-      </ul>
-      <PairStrip a={av} b={bv} measure={measure} />
-      <div className="space-y-1" data-pair-gap="">
-        <p className="font-mono text-[12px] text-content-secondary">Gap A − B, 90% range</p>
-        {gap && gap.point !== null && range ? (
-          <GapBar point={gap.point} range={range} />
-        ) : read.comparison.ok ? (
-          <MissingValue variant="label" reason={missingReason(read.comparison.data.unavailable.difference ?? gap?.intervalUnavailable ?? undefined).word} subject="Gap A − B" />
-        ) : (
-          <MissingValue variant="label" reason={MISSING_REASON.notLoaded} subject="Gap A − B" />
-        )}
-      </div>
-      {settings.length > 0 ? (
-        <ul className="space-y-0.5 text-caption text-content-secondary" data-pair-settings="">
-          {settings.map((d) => (
-            <li key={d.key}>
-              <span className="text-content-muted">{d.label}</span>{' '}
-              {d.a ?? <MissingValue reason={MISSING_REASON.notRecorded} subject={`${d.label}, A`} />} → {d.b ?? <MissingValue reason={MISSING_REASON.notRecorded} subject={`${d.label}, B`} />}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      <div className="flex items-center justify-between gap-3 pt-1">
-        <span className="font-mono text-[12px] text-content-muted">
-          {range ? `${range[0] <= 0 && range[1] >= 0 ? 'Could be luck' : 'Range clear of 0'} · ${formatMeasure(range[0], 'points')} to ${formatMeasure(range[1], 'points')}` : null}
-        </span>
-        <Link href={labHref.compare({ testId: a.testId, variantId: null }, { testId: b.testId, variantId: null })} className={buttonClass({ variant: 'secondary', size: 'sm' })} data-pair-compare="">Compare</Link>
-      </div>
-    </section>
   )
 }
 

@@ -9,9 +9,9 @@ import FirstUse from '@/components/model-lab/FirstUse'
 import Problem from '@/components/model-lab/Problem'
 import LabStage, { LabPivot } from '@/components/model-lab/home/LabStage'
 import ThesisLight from '@/components/model-lab/home/ThesisLight'
-import { HomeLegend, RAIL_PANEL, JobGroupBlock, KeptModels, MoreJobs, PriceStamp, RailAll, RecentRuns, StartByJob, WorthComparing, groupMeasure, type JobRunsRead, type WorthComparingRead } from '@/components/model-lab/home/LabHome'
+import { HomeLegend, RAIL_PANEL, JobGroupBlock, KeptModels, MoreJobs, PriceStamp, RailAll, RecentRuns, StartByJob, groupMeasure, type JobRunsRead } from '@/components/model-lab/home/LabHome'
 import { boardElement } from '@/lib/model-lab/board-elements'
-import { jobsToRead, measureFor, rangeKey, rangeRows, totalRuns, worthComparing } from '@/lib/model-lab/run-strip'
+import { jobsToRead, rangeKey, rangeRows, totalRuns } from '@/lib/model-lab/run-strip'
 import type { Measure } from '@/lib/model-lab/run-strip'
 import { PastDataNote } from '@/components/model-lab/ui'
 import { stampOfRead } from '@/lib/model-lab/dataset'
@@ -93,7 +93,7 @@ async function HomeBody() {
     ...keptGroups.flatMap((g) => g.models.map((m) => families.get(m.thesisId))),
   ])
   // One read of the run index per job that has a tested thesis (at most four), in parallel:
-  // the strips, the run counts, Recent runs, the kept models' numbers and Worth comparing all
+  // the strips, the run counts, Recent runs, and the kept models' numbers all
   // come from these pages. Never one read per thesis.
   const wanted = jobsToRead(groups)
   const jobs = wanted.length > 0 ? wanted : groups.flatMap((g) => (g.job ? [g.job] : [])).slice(0, 1)
@@ -102,8 +102,6 @@ async function HomeBody() {
   const measures = new Map<string | null, Measure>(groups.map((g) => [g.job, groupMeasure(g, readOf.get(g.job) ?? null)] as const))
   const pages = reads.flatMap((r) => (r.read?.ok ? [r.read.data] : []))
   const runs = pages.length > 0 ? totalRuns(pages[0]) : null
-  const indexClosed = reads.length === 0 || reads.every((r) => r.read && !r.read.ok && r.read.error.code === 'not-found')
-  const pair = worthComparing(pages)
   // The "Chance range" key item: drawn with a band, locked by the plan, Being built, or none (`rangeKey`).
   const range = rangeKey(rangeRows(groups, (job) => {
     const read = readOf.get(job)
@@ -111,15 +109,6 @@ async function HomeBody() {
   }))
   // The day the research data a new run would use ends (capabilities `dataset`), why not, or Being built.
   const dataset = stampOfRead(caps)
-  // The pair's gap is one compare read, A against B: the served difference is A − B, and the
-  // card's Compare opens the same order, so the page it opens shows the card's sign.
-  const compare: WorthComparingRead = pair
-    ? {
-        pair,
-        measure: measures.get(pair.job) ?? measureFor(pair.job, [], []),
-        comparison: await load(() => source.compareRuns({ testId: pair.a.testId, variantId: null }, { testId: pair.b.testId, variantId: null })),
-      }
-    : null
 
   // What changed since the reader last looked, as a link into the site inbox. An inbox
   // that is not served (404) has nothing to say and draws nothing; one that failed says so.
@@ -190,11 +179,7 @@ async function HomeBody() {
           <div className="order-1 xl:order-2">
             <RecentRuns reads={reads} catalogue={catalogue} measures={measures} families={families} held={held} total={runs} />
           </div>
-          {/* The phone board (HomePhone) has no Worth comparing; every wider width draws it. */}
-          <div className="order-3 hidden sm:block">
-            <WorthComparing read={compare} families={families} held={held} unread={indexClosed} />
-            <ThesisLight />
-          </div>
+          <ThesisLight />
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">

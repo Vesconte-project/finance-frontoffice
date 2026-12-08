@@ -127,7 +127,7 @@ test('BeingBuilt keeps the element at its final size and names the board element
   const ticker = render(BeingBuilt, { size: 'inline', children: 'Net cash is being added.' })
   assert.match(ticker, /data-being-built="true"/)
   assert.doesNotMatch(ticker, /data-board-element|data-fixed-height|style=/)
-  const rail = render(BeingBuilt, { size: 'rail', label: 'Worth comparing', headingLevel: 'h2', children: 'Two runs of one job.' })
+  const rail = render(BeingBuilt, { size: 'rail', label: 'Kept models', headingLevel: 'h2', children: 'The models you kept.' })
   assert.match(rail, /data-size="rail"/)
   assert.match(rail, /<h2/)
 })
