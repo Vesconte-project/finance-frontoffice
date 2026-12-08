@@ -26,6 +26,30 @@ export type StatementRowLike = {
   emptyReason?: string | null
   fiscalQuarter?: string | null
   dataQualityFlags?: unknown
+} & Partial<ServedGrowthFields>
+
+/**
+ * Growth, inflation, pace and period marks, typed by the backend (finance-backend #229,
+ * `FinancialStatementLineItemResponse`). A field the stored row does not carry is null, never
+ * zero, and the matching reason says why (`not-published` for a row built before the field).
+ */
+export type ServedGrowthFields = {
+  /** Growth row without a value: first, currency, negative-base, transition, after-transition, missing, definition, not-published. */
+  growthReason: string | null
+  /** A period that is not of the nominal length (a fiscal year-end change). */
+  fiscalTransition: { months: number; previousEnd: string | null } | null
+  /** The first period reported in a new currency. */
+  currencyChange: { fromCurrency: string; toCurrency: string; firstPeriodEnd: string; earlierPeriods: number | null; firstFiscalYear: number | null } | null
+  /** Quarterly growth across quarters of different lengths: [this quarter's days, the compared quarter's days]. */
+  periodDaysDiffer: [number, number] | null
+  inflation: number | null
+  afterInflation: number | null
+  priceCase: 'none' | 'high' | 'in-line' | 'above' | 'below' | null
+  /** Annual growth without `afterInflation`: no-growth, no-series, index-missing, high-inflation, prices-unreadable, not-published. */
+  inflationReason: string | null
+  pace: 'Growing faster' | 'Steady' | 'Growing slower' | 'Shrinking' | null
+  /** Revenue growth without `pace`: too-few, gap, not-comparable, no-prices, high-inflation, plan-window, not-published. */
+  paceReason: string | null
 }
 
 export type ReportedPoint = {
@@ -38,29 +62,6 @@ export type ReportedPoint = {
   quarter?: string
   /** Quarterly points only: how a worked-out quarter was derived (`dataQualityFlags.derived`). */
   derived?: string
-  /** Annual points: the fiscal year's length in months (`dataQualityFlags.periodMonths`), when served. */
-  periodMonths?: number
-  /** Annual points: the first year in a new reporting currency (`dataQualityFlags.currencyChange`). */
-  currencyChange?: CurrencyChangeFlag
-}
-
-/** `dataQualityFlags.currencyChange` (finance-feature-store docs/statement-sources.md, "Reporting-currency eras"). */
-export type CurrencyChangeFlag = { from: string; to: string; firstPeriodEnd: string | null; firstFiscalYear: number | null }
-
-type Flags = Record<string, unknown>
-const flagsOf = (row: StatementRowLike): Flags => (row.dataQualityFlags && typeof row.dataQualityFlags === 'object' && !Array.isArray(row.dataQualityFlags) ? row.dataQualityFlags as Flags : {})
-
-/** Period length and currency change as the feature store flags them on annual rows; absent keys stay absent. */
-function eraOf(row: StatementRowLike): Pick<ReportedPoint, 'periodMonths' | 'currencyChange'> {
-  const flags = flagsOf(row)
-  const months = flags.periodMonths
-  const change = flags.currencyChange as Partial<CurrencyChangeFlag> | null | undefined
-  return {
-    ...(typeof months === 'number' && Number.isFinite(months) ? { periodMonths: months } : {}),
-    ...(change && typeof change === 'object' && typeof change.from === 'string' && typeof change.to === 'string'
-      ? { currencyChange: { from: change.from, to: change.to, firstPeriodEnd: typeof change.firstPeriodEnd === 'string' ? change.firstPeriodEnd : null, firstFiscalYear: typeof change.firstFiscalYear === 'number' ? change.firstFiscalYear : null } }
-      : {}),
-  }
 }
 
 type DetailRatioKey = `${'researchAndDevelopment' | 'sga' | 'interestExpense' | 'nonOperatingInterestExpense'}${'Share' | 'Growth'}`
@@ -139,7 +140,7 @@ const MEASURES: Record<MeasureKey, MeasureMatcher> = {
   },
 }
 
-function yearOf(row: StatementRowLike): number {
+export function yearOf(row: StatementRowLike): number {
   return row.fiscalYear ?? Number(row.periodEnd.slice(0, 4))
 }
 
@@ -162,66 +163,15 @@ export function periodSeries(rows: readonly StatementRowLike[], measure: Measure
 }
 
 /**
- * Every reported year in whatever currency each was reported. `annualSeries` keeps only
- * the latest currency's years; the growth block needs the years on both sides of a change
- * of reporting currency to say why a year has no growth.
+ * The served rows of one line item and period type, one per period end (the newest revision),
+ * oldest first, in every currency and with or without a value: the Growth block reads their
+ * typed fields as served.
  */
-export function annualSeriesEveryCurrency(rows: readonly StatementRowLike[], measure: MeasureKey): ReportedPoint[] {
-  return pointsOf(chosenRows(rows, measure, 'annual'), true)
-}
-
-/** The quarterly equivalent: every reported quarter in its own currency (the quarterly Growth block). */
-export function quarterlySeriesEveryCurrency(rows: readonly StatementRowLike[], measure: MeasureKey): ReportedPoint[] {
-  return pointsOf(chosenRows(rows, measure, 'quarterly'), true)
-}
-
-/**
- * Served annual growth rows, values and empty ones, oldest first: an empty growth row carries
- * the backend's `emptyReason` (for example `nonpositive_comparison_base`) and the feature
- * store's `dataQualityFlags.growthReason`; a year before a reporting-currency change, whose
- * amount is not published, is flagged `earlierCurrency`.
- */
-export type ServedGrowthRow = {
-  periodEnd: string; year: number; value: number | null; emptyReason: string | null; growthReason: string | null; earlierCurrency: boolean
-  /** The earlier currency's code, when the feature store names it in `earlierCurrency`. */
-  earlierCurrencyCode?: string
-  /** Quarterly rows: the fiscal quarter ("Q3"). */
-  quarter?: string
-  /** Quarterly rows: `dataQualityFlags.periodDaysDiffer`, [this quarter's days, the compared quarter's days]. */
-  periodDaysDiffer?: [number, number]
-}
-export function annualGrowthRows(rows: readonly StatementRowLike[], measure: MeasureKey): ServedGrowthRow[] {
-  return growthRows(rows, measure, 'annual')
-}
-
-/**
- * Served quarterly growth rows (finance-feature-store `financial_ratios.quarterly_growth.v1`): each
- * quarter on the same quarter a year earlier. Rows without a fiscal quarter are skipped (the
- * feature store publishes them for unlabelled quarters), as every quarterly read does.
- */
-export function quarterlyGrowthRows(rows: readonly StatementRowLike[], measure: MeasureKey): ServedGrowthRow[] {
-  return growthRows(rows, measure, 'quarterly')
-}
-
-function growthRows(rows: readonly StatementRowLike[], measure: MeasureKey, period: 'annual' | 'quarterly'): ServedGrowthRow[] {
+export function servedRows(rows: readonly StatementRowLike[], measure: MeasureKey, period: 'annual' | 'quarterly'): StatementRowLike[] {
   const seen = new Set<string>()
-  return chosenRows(rows, measure, period).flatMap((row) => {
-    if (seen.has(row.periodEnd)) return []
-    seen.add(row.periodEnd)
-    const value = row.value !== null && Number.isFinite(row.value) ? row.value : null
-    const flags = flagsOf(row)
-    const differ = flags.periodDaysDiffer
-    return [{
-      periodEnd: row.periodEnd, year: yearOf(row), value, emptyReason: row.emptyReason ?? null,
-      growthReason: typeof flags.growthReason === 'string' ? flags.growthReason : null,
-      // The feature store names the earlier currency ("USD"); older fixtures sent `true`.
-      earlierCurrency: flags.earlierCurrency === true || (typeof flags.earlierCurrency === 'string' && flags.earlierCurrency !== ''),
-      ...(typeof flags.earlierCurrency === 'string' && flags.earlierCurrency !== '' ? { earlierCurrencyCode: flags.earlierCurrency } : {}),
-      ...(period === 'quarterly' && row.fiscalQuarter ? { quarter: row.fiscalQuarter } : {}),
-      ...(Array.isArray(differ) && differ.length === 2 && differ.every((d) => typeof d === 'number' && Number.isFinite(d) && d > 0)
-        ? { periodDaysDiffer: [differ[0], differ[1]] as [number, number] } : {}),
-    }]
-  }).sort((left, right) => left.periodEnd.localeCompare(right.periodEnd))
+  return chosenRows(rows, measure, period)
+    .filter((row) => (seen.has(row.periodEnd) ? false : (seen.add(row.periodEnd), true)))
+    .sort((left, right) => left.periodEnd.localeCompare(right.periodEnd))
 }
 
 /** The rows of one period type for the one line item chosen for a measure, newest revision first. */
@@ -271,7 +221,7 @@ function pointsOf(chosen: readonly StatementRowLike[], ratio: boolean): Reported
     if (seen.has(row.periodEnd)) continue
     seen.add(row.periodEnd)
     if (row.value === null || !Number.isFinite(row.value)) continue
-    byPeriod.set(row.periodEnd, { periodEnd: row.periodEnd, year: yearOf(row), value: row.value, currency: row.currency, ...quarterOf(row), ...(row.fiscalQuarter ? {} : eraOf(row)) })
+    byPeriod.set(row.periodEnd, { periodEnd: row.periodEnd, year: yearOf(row), value: row.value, currency: row.currency, ...quarterOf(row) })
   }
   const ordered = [...byPeriod.values()].sort((left, right) => left.periodEnd.localeCompare(right.periodEnd))
   if (ratio) return ordered

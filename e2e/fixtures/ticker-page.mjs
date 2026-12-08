@@ -735,7 +735,11 @@ function qaqRows(statementType, periodType) {
         add(period, statement, 'revenue', sum(revenueOf))
         add(period, statement, 'operating_income', sum(revenueOf) * 0.28)
         add(period, statement, 'operating_income_share_of_revenue', 0.26 + 0.004 * (year - 2011), { row: { source: 'derived_reported_statements' } })
-        if (year > 2011) add(period, statement, 'revenue_growth_yoy', sum(revenueOf) / ['Q1', 'Q2', 'Q3', 'Q4'].reduce((acc, quarter) => acc + revenueOf(year - 1, quarter), 0) - 1, { row: { source: 'derived_reported_statements' } })
+        if (year === 2011) add(period, statement, 'revenue_growth_yoy', null, { flags: { growthReason: 'first', priceCase: 'none', inflationReason: 'no-growth', paceReason: 'too-few' }, row: { source: 'derived_reported_statements' } })
+        else {
+          const growth = sum(revenueOf) / ['Q1', 'Q2', 'Q3', 'Q4'].reduce((acc, quarter) => acc + revenueOf(year - 1, quarter), 0) - 1
+          add(period, statement, 'revenue_growth_yoy', growth, { flags: qaqPrices(year, growth), row: { source: 'derived_reported_statements' } })
+        }
       }
       if (statement === 'cash_flow') {
         add(period, statement, 'free_cash_flow', sum(fcfOf), { row: { definitionId: 'sec_selection.free_cash_flow.v1' } })
@@ -769,21 +773,75 @@ const QAQ_OTHER_INCOME_LINES = [
  * serves it (`financial_ratios.quarterly_growth.v1`, docs/financial-ratios-lot3.md "Quarterly
  * growth"), in base years: FY2011 has nothing a year back (`first`); base FY2025 Q4 compares a
  * 14-week quarter with a 13-week one (`periodDaysDiffer`); FY2025 Q2 is a `definition` gap; FY2024
- * Q3 has no growth row at all. Every other quarter is an ordinary value. Invented.
+ * Q3 has no growth row at all (the page reads it as not published). Every other quarter is an
+ * ordinary value. Invented.
  */
 function qaqQuarterGrowth(period, revenueOf) {
   const prior = { ...period, year: period.year - 1 }
   const compared = { comparedPeriodEnd: quarterEnd(prior.year + qaqLastYear() - 2025, prior.quarter) }
-  if (period.year === 2011) return { value: null, flags: { growthReason: 'first' } }
+  if (period.year === 2011) return { value: null, flags: { growthReason: 'first', paceReason: 'too-few' } }
   if (period.year === 2024 && period.quarter === 'Q3') return null
-  if (period.year === 2025 && period.quarter === 'Q2') return { value: null, flags: { ...compared, growthReason: 'definition' } }
+  if (period.year === 2025 && period.quarter === 'Q2') return { value: null, flags: { ...compared, growthReason: 'definition', paceReason: 'not-comparable' } }
   const value = revenueOf(period.year, period.quarter) / revenueOf(prior.year, prior.quarter) - 1
   const derived = period.quarter === 'Q4' ? { derivedQuarters: ['annual_minus_q1_q2_q3'] } : {}
   const longer = period.year === 2025 && period.quarter === 'Q4' ? { periodDaysDiffer: [98, 91] } : {}
-  return { value, flags: { unit: 'fraction', basis: 'quarterly', ...compared, ...derived, ...longer } }
+  // As the feature store judges it: the base-2025 Q2 gap sits in every later quarter's window of eight.
+  const pace = period.year < 2013 ? { paceReason: 'too-few' } : period.year >= 2025 ? { paceReason: 'not-comparable' } : { pace: 'Steady' }
+  return { value, flags: { unit: 'fraction', basis: 'quarterly', ...compared, ...derived, ...longer, ...pace } }
+}
+
+/**
+ * QAQ's served inflation per base fiscal year (finance-feature-store P6, `financial_ratios.inflation.v1`),
+ * and the flags the feature store derives from it: `afterInflation` = (1 + g) / (1 + i) − 1 and the
+ * price case. FY2018 and FY2020 grow below inflation (FY2020 shrinks); the pace word (P7) is served
+ * from the seventh growth year. Invented.
+ */
+const QAQ_INFLATION = { 2012: 0.021, 2013: 0.015, 2014: 0.016, 2015: 0.001, 2016: 0.013, 2017: 0.021, 2018: 0.045, 2019: 0.018, 2020: 0.012, 2021: 0.047, 2022: 0.08, 2023: 0.041, 2024: 0.029, 2025: 0.027 }
+function qaqPrices(baseYear, growth) {
+  const inflation = QAQ_INFLATION[baseYear]
+  const priceCase = Math.abs(growth - inflation) < 0.005 ? 'in-line' : growth > inflation ? 'above' : 'below'
+  const pace = baseYear < 2018 ? { paceReason: 'too-few' } : { pace: baseYear >= 2023 ? 'Growing slower' : 'Steady' }
+  return { inflation, afterInflation: (1 + growth) / (1 + inflation) - 1, priceCase, ...pace }
+}
+
+/**
+ * The typed growth fields finance-backend serves on every statement row (#229, ENG-395,
+ * `app/financial_statements.py` `_growth_fields`), lifted here from the feature store's
+ * `dataQualityFlags` the same way: an absent field is null; a growth row without a value or
+ * reason, an annual growth row without `afterInflation` or reason, and a revenue growth row
+ * without a pace word or reason get `not-published` (a row built before the field).
+ */
+function servedFields(row) {
+  const flags = row.dataQualityFlags && typeof row.dataQualityFlags === 'object' ? row.dataQualityFlags : {}
+  const growthRow = row.lineItemId.endsWith('_growth_yoy')
+  const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+  const change = flags.currencyChange
+  const out = {
+    growthReason: flags.growthReason ?? null,
+    periodMonths: flags.periodMonths ?? null,
+    fiscalTransition: flags.fiscalTransition ?? null,
+    currencyChange: change ? { fromCurrency: change.from, toCurrency: change.to, firstPeriodEnd: change.firstPeriodEnd, earlierPeriods: change.earlierPeriods ?? null, firstFiscalYear: change.firstFiscalYear ?? null } : null,
+    periodDaysDiffer: flags.periodDaysDiffer ?? null,
+    inflation: num(flags.inflation),
+    afterInflation: num(flags.afterInflation),
+    priceCase: flags.priceCase ?? null,
+    inflationReason: flags.inflationReason ?? null,
+    pace: flags.pace ?? null,
+    paceReason: flags.paceReason ?? null,
+    paceFrom: flags.paceFrom ?? null,
+  }
+  if (growthRow && row.value === null && out.growthReason === null) out.growthReason = 'not-published'
+  if (growthRow && row.periodType === 'annual' && out.afterInflation === null && out.inflationReason === null) out.inflationReason = 'not-published'
+  if (row.lineItemId === 'revenue_growth_yoy' && out.pace === null && out.paceReason === null) out.paceReason = 'not-published'
+  return { ...row, ...out }
 }
 
 export function tickerFinancialStatementsFixture(ticker, statementType, periodType = null) {
+  const payload = statementsPayload(ticker, statementType, periodType)
+  return { ...payload, rows: payload.rows.map(servedFields) }
+}
+
+function statementsPayload(ticker, statementType, periodType) {
   if (ticker === 'QAGX') {
     const rows = periodType === 'quarterly' ? [] : growthEdgeRows(statementType ?? 'income_statement')
     return { available: true, reason: rows.length ? null : 'no_financial_statement_rows', symbol: ticker, latestOnly: true, limit: 500, truncated: false, count: rows.length, rows }
@@ -944,13 +1002,16 @@ export function tickerDisclosuresFixture(ticker) {
  * Revenue growth edge cases (QAGX, FY2004-FY2025, invented), shaped as finance-feature-store
  * serves them since main 1d9e0e8 (docs/financial-ratios-lot3.md "Growth reasons",
  * docs/statement-sources.md "Period lengths" and "Reporting-currency eras"):
- * - every annual revenue row carries `periodMonths` (null for the first year); the 9-month
- *   FY2015, after a change of year end, also carries `fiscalTransition`;
+ * - every published (EUR) revenue row carries `periodMonths`; the 9-month FY2015, after a change
+ *   of year end, is in the earlier currency, so no published row names its length: its growth
+ *   row says `transition` and FY2016's `after-transition`;
  * - reporting currency USD to EUR from FY2020: amounts are published only in EUR, so FY2004-FY2019
  *   revenue is not published; their growth is, flagged `earlierCurrency`; FY2020's revenue row
  *   carries `currencyChange` and its growth row is empty with `growthReason: currency`;
  * - revenue zero in FY2008, so FY2009's growth row is empty (`negative-base`);
  * - +180% in FY2011 (an acquisition, clipped).
+ * - the price index is incomplete (`inflationReason: index-missing`): nothing is adjusted and the
+ *   pace word is withheld (`no-prices`).
  * Every growth row without a value carries exactly one `growthReason`.
  */
 function growthEdgeRows(statementType) {
@@ -972,13 +1033,15 @@ function growthEdgeRows(statementType) {
     const before = revenue[year - 1]
     const growth = { ...base, lineItemId: 'revenue_growth_yoy', displayLabel: 'Revenue growth', currency: null, source: 'derived_reported_statements' }
     const era = eur ? {} : { earlierCurrency: 'USD' }
-    const empty = (growthReason, emptyReason) => rows.push({ ...growth, value: null, ...(emptyReason ? { emptyReason } : {}), dataQualityFlags: { growthReason, ...era, ...(emptyReason ? { emptyReason } : {}) } })
+    // The price index is not complete yet (`index-missing`), so no year is adjusted and no pace word is served.
+    const prices = { priceCase: 'none', paceReason: year < 2010 ? 'too-few' : 'no-prices' }
+    const empty = (growthReason, emptyReason) => rows.push({ ...growth, value: null, ...(emptyReason ? { emptyReason } : {}), dataQualityFlags: { growthReason, ...era, ...prices, inflationReason: 'no-growth', ...(emptyReason ? { emptyReason } : {}) } })
     if (before === undefined) empty('first')
     else if (year === 2015) empty('transition')
     else if (year === 2016) empty('after-transition')
     else if (year === 2020) empty('currency')
     else if (before === 0) empty('negative-base', 'nonpositive_comparison_base')
-    else rows.push({ ...growth, value: revenue[year] / before - 1, dataQualityFlags: { ...era } })
+    else rows.push({ ...growth, value: revenue[year] / before - 1, dataQualityFlags: { ...era, ...prices, inflationReason: 'index-missing' } })
   }
   return rows.sort((left, right) => right.periodEnd.localeCompare(left.periodEnd))
 }

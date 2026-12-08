@@ -7,9 +7,9 @@ import { platformAccess } from '@/lib/platform-server'
 import { getTickerCorporateActions, getTickerFinancialStatements } from '@/lib/canonical-research'
 import { capitalHistory } from '@/lib/capital-statements'
 import { cashForOwners } from '@/lib/cash-for-owners'
-import { quarterGrowthPeriods, yearGrowthPeriods } from '@/lib/revenue-growth'
+import { growthPeriods } from '@/lib/revenue-growth'
 import { historyCut, historyTier, parseHistoryWindow, statementPeriod, type HistoryTier } from '@/lib/statement-period'
-import { annualGrowthRows, annualSeries, annualSeriesEveryCurrency, dividendHistory, lineItemOrigin, measureOrigin, periodSeries, quarterlyGrowthRows, quarterlySeriesEveryCurrency, type StatementRowLike } from '@/lib/statement-reading'
+import { annualSeries, dividendHistory, lineItemOrigin, measureOrigin, periodSeries, type StatementRowLike } from '@/lib/statement-reading'
 import { getStockResearchData } from '@/lib/stock-research'
 import { resolveDisplayCurrency } from '@/lib/display-currency-server'
 
@@ -101,12 +101,11 @@ export default async function FundamentalsPage({ params, searchParams }: { param
   const historyLimited = windows.annual
     ? historyCut(tier, 'annual', revenue[0]?.periodEnd, today, windows.annual)
     : historyCut(tier, 'annual', revenue[0]?.periodEnd, today) && (!firstQuarter || historyCut(tier, 'quarterly', firstQuarter, today))
-  // Quarterly growth (finance-feature-store `financial_ratios.quarterly_growth.v1`), over revenue
-  // quarters in every currency so a change of reporting currency keeps its earlier quarters and
-  // draws its break. Without served rows the Growth block says "Years only" in Quarters; when the
-  // growth read failed it says nothing (a failed read is not "no quarterly growth").
-  const quartersLimited = historyCut(tier, 'quarterly', quarterlyRevenue[0]?.periodEnd, today, windows.revenue)
-  const quarterlyGrowth = quarterGrowthPeriods(quarterlySeriesEveryCurrency(rowsOf(quarterlyIncome), 'revenue'), quarterlyGrowthRows(rowsOf(quarterlyGrowthRead), 'revenueGrowth'), { limited: quartersLimited })
+  // Growth reads only the backend's typed fields (ENG-397): growth rows for the values, reasons,
+  // inflation and pace word; the revenue rows of the same period type for the served currency
+  // change and fiscal-year transition. Without served quarterly growth rows the Growth block says
+  // "Years only" in Quarters; when that read failed it says nothing (a failed read is not "none").
+  const quarterlyGrowth = growthPeriods(rowsOf(quarterlyGrowthRead), rowsOf(quarterlyIncome), 'quarterly')
   const periods = fund ? undefined : periodViews({
     period,
     quarters,
@@ -114,13 +113,12 @@ export default async function FundamentalsPage({ params, searchParams }: { param
     currency: revenue.at(-1)?.currency ?? data.currency,
     annual: { revenue, cashDebt: capital.cashDebt, fcf: cashForOwners(rowsOf(cashflow)).points, dividendsPaid: capital.dividends },
     quarterly: { revenue: quarterlyRevenue, cashDebt: quarterlyCapital.cashDebt, fcf: quarterlyFcf, dividendsPaid: quarterlyCapital.dividends },
-    growth: yearGrowthPeriods(annualSeriesEveryCurrency(rowsOf(income), 'revenue'), annualGrowthRows(rowsOf(income), 'revenueGrowth'), { limited: historyLimited }),
-    quarterGrowth: quarterlyGrowth ? { ...quarterlyGrowth, limited: quartersLimited } : null,
+    growth: growthPeriods(rowsOf(income), rowsOf(income), 'annual'),
+    quarterGrowth: quarterlyGrowth,
     quarterGrowthFailed: period === 'quarterly' && !fund && failedRead(quarterlyGrowthRead),
     tier,
     today,
     windows,
-    historyLimited,
     failed: { cashFlow: failedRead(quarterlyCashflow), balance: period === 'quarterly' && failedRead(quarterlyBalance) },
   })
   return (

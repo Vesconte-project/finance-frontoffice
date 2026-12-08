@@ -4,6 +4,7 @@ import { fetchBackendJson } from './backend'
 import { localizeRows } from './display-currency'
 import { fetchInDisplayCurrency } from './display-currency-server'
 import { collectHistoryPages } from './full-history'
+import type { ServedGrowthFields } from './statement-reading'
 
 export type CanonicalAvailability = {
   available: boolean
@@ -75,7 +76,7 @@ export type FinancialStatementLineItem = {
   accession?: string | null
   composition?: StatementComponent[] | null
   emptyReason?: string | null
-}
+} & Partial<ServedGrowthFields>
 
 /** One reported line a composed value adds, from the same filing and period. */
 export type StatementComponent = { lineItemId: string; concept: string | null }

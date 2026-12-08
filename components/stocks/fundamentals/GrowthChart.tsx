@@ -4,10 +4,10 @@
  * Revenue's Growth block (docs/design/quarterly-view-spec.md, section 4): one bar per
  * period, reported growth on the period a year earlier.
  *
- * With served inflation (not served yet), each bar splits at a dark tick on that period's
- * inflation and the gap from tick to bar end is the change after inflation; see the case
- * table in the spec and `lib/revenue-growth.ts`. Without it (today) the bars are plain, with
- * no tick and no legend.
+ * Every figure, case, word and reason is a typed field the backend serves (ENG-397). With
+ * served inflation each year's bar splits at a dark tick on that year's inflation and the gap
+ * from tick to bar end is the served change after inflation (case table in the spec). Without
+ * it the bars are plain, with no tick and no legend, and the hover label gives the served reason.
  *
  * Values appear only in the hover or tap label, which sits in a band reserved at the top of
  * the plot with a thin leader to its column. Only a clipped bar's true value and the
@@ -20,7 +20,7 @@ import { labelPosition, type PlotBox } from '@/lib/chart-labels'
 import { formatFraction } from '@/lib/statement-reading'
 import { Info } from 'lucide-react'
 import MissingValue from '@/components/ui/MissingValue'
-import { clipLimit, formatGrowth, growthWord, growthWordGap, hasPrices, lengthNote, priceCase, realGrowth, reasonWords, type CurrencyBreak, type GrowthPeriod } from '@/lib/revenue-growth'
+import { clipLimit, formatGrowth, hasPrices, inflationWords, lengthNote, paceWords, reasonWords, type CurrencyBreak, type GrowthPeriod, type Pace } from '@/lib/revenue-growth'
 import fundamentalsStyles from './Fundamentals.module.css'
 import styles from './PeriodCharts.module.css'
 
@@ -43,7 +43,8 @@ function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, late
 }) {
   const bars = rows.flatMap((r) => (r.growth === null ? [] : [r.growth]))
   const shownBar = (v: number) => (clip === null ? v : Math.max(-clip, Math.min(clip, v)))
-  const kindOf = (r: GrowthPeriod) => (quarters ? 'none' : priceCase(r.growth, r.inflation))
+  // The served case; a case without its served inflation draws plain.
+  const kindOf = (r: GrowthPeriod) => (quarters || r.inflation === null ? 'none' : r.priceCase)
   // High inflation keeps a quiet tick at rest, so the inflation is visible there too.
   const lineValues = rows.flatMap((r) => (kindOf(r) === 'none' ? [] : [r.inflation as number]))
   const all = [...bars.map(shownBar), ...lineValues]
@@ -81,6 +82,8 @@ function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, late
     const g = active.growth
     const inf = active.inflation as number
     // Falling prices are said in words; when both fell, one line carries both.
+    // Without an adjustment the label says why, in the served reason's words.
+    const unadjusted = !quarters && g !== null && kind === 'none' ? inflationWords(active.inflationReason) : null
     const prices = kind === 'none' ? null
       : inf < 0 && g !== null && g < 0 && kind === 'above' ? `Prices fell ${plain1(-inf)}, revenue fell ${plain1(-g)}`
         : inf < 0 ? `Prices fell ${plain1(-inf)}` : `Inflation ${plain1(inf)}`
@@ -93,9 +96,10 @@ function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, late
         {/* A quarter compared with one of another length: published, with the lengths named. */}
         {active.daysDiffer ? <span className={styles.tagLine} data-note="length">{lengthNote(active.daysDiffer)}</span> : null}
         {prices ? <span className={styles.tagLine} data-series="inflation">{prices}</span> : null}
+        {unadjusted ? <span className={styles.tagLine} data-series="real" data-reason={active.inflationReason ?? undefined}>{unadjusted}</span> : null}
         {kind === 'high' ? <span className={styles.tagLine} data-series="real">High inflation: not adjusted</span> : null}
         {kind === 'in-line' ? <span className={styles.tagLine} data-series="real">In line with inflation</span> : null}
-        {kind === 'above' || kind === 'below' ? <span className={styles.tagLine} data-series="real" data-tone={kind === 'below' ? 'down' : undefined}>{`After inflation ${signed(realGrowth(g, inf) as number)}`}</span> : null}
+        {(kind === 'above' || kind === 'below') && active.afterInflation !== null ? <span className={styles.tagLine} data-series="real" data-tone={active.afterInflation < 0 ? 'down' : undefined}>{`After inflation ${signed(active.afterInflation)}`}</span> : null}
       </span>
     )
   })() : null
@@ -127,7 +131,7 @@ function Plot({ rows, box, compact, quarters, activeKey, setActive, breaks, late
       {grid.map((g) => <line key={`gl-${g}`} className={styles.gridLine} x1={left} x2={box.width} y1={y(g)} y2={y(g)} />)}
       {rows.map((r, i) => {
         if (r.growth === null) {
-          return r.reason && r.reason !== 'first' && r.reason !== 'before-plan' ? <circle key={r.key} className={styles.noBar} cx={cx(i)} cy={y(0)} r={3} /> : null
+          return r.reason && r.reason !== 'first' ? <circle key={r.key} className={styles.noBar} cx={cx(i)} cy={y(0)} r={3} /> : null
         }
         const v = shownBar(r.growth)
         const clipped = clip !== null && Math.abs(r.growth) > clip
@@ -263,7 +267,7 @@ function GrowthView({ rows, breaks, quarters, wide, end, setEnd }: {
       {/* Names only, under the title, one line at 390 px; only what the window draws. */}
       {(() => {
         if (quarters) return null
-        const kinds = shown.map((r) => priceCase(r.growth, r.inflation))
+        const kinds = shown.map((r) => (r.inflation === null ? 'none' : r.priceCase))
         if (!kinds.some((k) => k === 'above' || k === 'below' || k === 'in-line')) return null
         const below = shown.some((r, i) => kinds[i] === 'below' && (r.inflation as number) > 0)
         return (
@@ -286,18 +290,21 @@ function GrowthView({ rows, breaks, quarters, wide, end, setEnd }: {
 const METHOD = 'Inflation is the change in consumer prices in the reporting currency’s area, averaged over the fiscal year. ‘After inflation’ shows whether reported growth beat it; it is not a measure of units sold.'
 
 /**
- * The block under Revenue's main chart. Header: the latest growth figure and period, growth
- * after inflation when prices are served, and the pace word (Years, only with prices). The
- * method sentence and the reason a pace word is withheld sit behind the ⓘ.
+ * The block under Revenue's main chart. Header: the latest growth figure and period, the served
+ * growth after inflation (Years; a dashed mark with the served reason when it is not served for a
+ * year with growth), and the served pace word. The method sentence and the served reason a pace
+ * word is withheld sit behind the ⓘ.
  */
-export function GrowthBlock({ rows, breaks, quarters = false, limited = false }: { rows: GrowthPeriod[]; breaks: CurrencyBreak[]; quarters?: boolean; limited?: boolean }) {
+export function GrowthBlock({ rows, breaks, pace, quarters = false }: { rows: GrowthPeriod[]; breaks: CurrencyBreak[]; pace: Pace; quarters?: boolean }) {
   const tipId = `growth-method-${useId().replace(/:/g, '')}`
   if (rows.length < 2) return null
   const latest = rows.at(-1)!
   const prices = !quarters && hasPrices(rows)
-  const word = growthWord(rows, quarters)
-  const gap = word ? null : growthWordGap(rows, quarters, limited)
-  const real = prices ? realGrowth(latest.growth, latest.inflation) : null
+  const word = pace.word
+  const gap = word ? null : paceWords(pace.reason, quarters)
+  const real = quarters ? null : latest.afterInflation
+  // A year with growth but no adjustment: the slot keeps a dashed mark with the served reason.
+  const unadjusted = !quarters && real === null && latest.growth !== null ? inflationWords(latest.inflationReason) : null
   const when = quarters ? `${latest.quarter} FY${latest.year} on a year earlier` : `in fiscal ${latest.year}`
   return (
     <section className={`${fundamentalsStyles.chartPanel} ${styles.block}`} data-block="growth" aria-label="Growth">
@@ -321,10 +328,11 @@ export function GrowthBlock({ rows, breaks, quarters = false, limited = false }:
           {/* Two groups; on a narrow block the second wraps whole, so no line ends on a separator. */}
           <span className={styles.figureText}>
             <span className={styles.figureGroup}>{when}</span>
-            {real !== null || word ? (
+            {real !== null || unadjusted || word ? (
               <span className={styles.figureGroup} data-second="">
-                {real !== null ? <span className={styles.afterInflation}>{`${signed(real)} after inflation`}</span> : null}
-                {real !== null && word ? ' · ' : null}
+                {real !== null ? <span className={styles.afterInflation} data-tone={real < 0 ? 'down' : undefined}>{`${signed(real)} after inflation`}</span> : null}
+                {unadjusted ? <span className={styles.afterInflation} data-after-inflation="missing"><MissingValue reason={unadjusted} subject={`Growth after inflation in fiscal ${latest.year}`} />{' after inflation'}</span> : null}
+                {(real !== null || unadjusted) && word ? ' · ' : null}
                 {word ? <b className={styles.growthWord} data-word={word}>{word}</b> : null}
               </span>
             ) : null}

@@ -196,6 +196,7 @@
 .blockFigure span { font-size: 0.8125rem; color: var(--text-small, var(--text-muted)); }
 .growthWord { color: var(--text); font-weight: 600; white-space: nowrap; }
 .afterInflation { white-space: nowrap; }
+.afterInflation[data-tone='down'] { color: var(--down); }
 /* Two groups; the separator belongs to the second, which wraps whole on a phone. */
 .figureGroup[data-second]::before { content: '\00a0·\00a0'; }
 .figureGroup[data-second] { white-space: nowrap; }

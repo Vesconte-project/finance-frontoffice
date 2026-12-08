@@ -35,6 +35,8 @@ switch, the Years and Quarters views, the Growth block and free cash flow.
 ## 4. Growth block (Revenue; dividends will reuse it)
 
 Sits under Revenue's main chart in both views (`components/stocks/fundamentals/GrowthChart.tsx`).
+Every figure, case, word and reason below is a typed field finance-backend serves on the statement
+rows (`lib/revenue-growth.ts`); the browser computes none of them and infers nothing from dates.
 
 **Header.** "+x.x% in fiscal 2025 · +y.y% after inflation · Word".
 - In Quarters: "+x.x% Q3 FY2026 on a year earlier · Word".
@@ -60,15 +62,16 @@ Sits under Revenue's main chart in both views (`components/stocks/fundamentals/G
 | \|i\| > 10% | plain bar, quiet dashed tick | Inflation i% · High inflation: not adjusted |
 | no price series | plain bar, no tick, no legend | (head only) |
 
-**No bar.** An open circle on zero, with the reason in the label:
+**No bar.** An open circle on zero, with the served `growthReason` in the label:
 - "Year before zero or below"
 - "Reporting currency changed"
 - "N-month fiscal year" (or "Fiscal year not 12 months")
 - "Year before was short" (the year after a transition)
 - The first year on record draws nothing.
-- On a history cut by the reader's plan, the first year shown uses the served growth value when there is one; otherwise its label reads "Year before not on your plan", and nothing is drawn.
-- Until the pipeline serves the fiscal-year length (`periodMonths`, `growthReason`), a year whose end is outside 350–380 days after the year before is treated as a transition, and the next year as "Year before was short". Served values win.
+- "N-month fiscal year" only when the year's own revenue row is served with `fiscalTransition`.
 - "Definition changed" and "Not comparable" (no single comparable period) complete the list.
+- "Not published yet" (`not-published`): the row was built before the field, or a period with served revenue after the first growth row has none of its own (its slot stays).
+- On a history cut by the reader's plan the first year shown keeps its served value: the feature store saw the full history.
 
 On a quarter (Quarters view; coordinator decision, 2026-12-07) the same reasons read:
 - "Year-ago quarter zero or below"
@@ -77,10 +80,11 @@ On a quarter (Quarters view; coordinator decision, 2026-12-07) the same reasons 
 - "Follows a calendar change" (`after-transition`)
 - "Definition changed", "Not comparable"
 - "First year of quarters" draws nothing, as the first year does.
-- "Year-ago quarter not on your plan": only a quarter with no served growth row and no quarter a year earlier on the reader's plan. A served `first` stays first: the feature store saw the full history.
 - A value across quarters of different lengths (`periodDaysDiffer`) is drawn, and its label adds "14 weeks vs 13" (or "92 days vs 85").
 
-**Currency change.** A dotted line at the change and the tag "Reports in EUR from 2019" at the top of the plot.
+**Currency change.** A dotted line at the change and the tag "Reports in EUR from 2019" at the top of the plot, from the served `currencyChange` on the revenue row (`fromCurrency`, `toCurrency`, `firstPeriodEnd`).
+
+**Inflation not adjusted.** A year with growth but no served `afterInflation` draws a plain bar; its label adds the served `inflationReason` in a few words ("No price index", "Price index incomplete", "Prices unavailable", "Inflation not published yet"), and the header keeps the after-inflation slot as a dashed missing mark with that reason.
 
 **Legend.** Names only, under the title, and only what the window draws:
 - "Up to inflation", "Above inflation", and "Below inflation" when a hatch is drawn.
@@ -96,17 +100,17 @@ On a quarter (Quarters view; coordinator decision, 2026-12-07) the same reasons 
 
 **Window.** 18 years on desktop and 9 on phones. In Quarters, 20 and 8. Strip as in section 3.
 
-**Pace word.**
+**Pace word.** The served `pace` of the latest period (Years judged after inflation, Quarters on reported growth; finance-feature-store `financial_ratios.growth_pace.v1`). Without it the ⓘ adds one sentence for the served `paceReason`:
 
-| | Years | Quarters |
-|---|---|---|
-| Values | after-inflation growth | reported growth |
-| Medians compared | last 3 vs the 3 before | last 4 vs the 4 before |
-
-- Dead band: max(1.5 points, |earlier median| / 4).
-- Recent median below 0 gives "Shrinking". Otherwise, above the band "Growing faster", below it "Growing slower", else "Steady".
-- No word with fewer than 6 (or 8) periods, or with any period among them non-comparable, high-inflation or without prices.
-- The ⓘ then adds one sentence, e.g. "No pace word: one of the last six years is not comparable." With no price series (today): "No pace word until inflation data is available." On a plan-cut history, "fewer than six years shown", not "on record".
+| `paceReason` | Sentence |
+|---|---|
+| `too-few` | No pace word: fewer than six years (eight quarters) on record. |
+| `gap` | No pace word: one of the last six years (eight quarters) is missing. |
+| `not-comparable` | No pace word: one of the last six years (eight quarters) is not comparable. |
+| `no-prices` | No pace word: no price index for one of the last six years. |
+| `high-inflation` | No pace word: inflation too high to adjust in one of the last six years. |
+| `plan-window` | No pace word: it is judged on years before your plan. |
+| `not-published` | No pace word yet. |
 
 **ⓘ.** Method sentence: "Inflation is the change in consumer prices in the reporting currency's area, averaged over the fiscal year. 'After inflation' shows whether reported growth beat it; it is not a measure of units sold."
 
@@ -131,8 +135,8 @@ On a quarter (Quarters view; coordinator decision, 2026-12-07) the same reasons 
 ## 7. What the page reads today
 
 - `?period=quarters` opens Quarters; no parameter is Years. There is no prototype switch.
-- Inflation is not served: the Growth block draws the "no price series" case and shows no pace word.
-- Quarterly growth is served (finance-feature-store `financial_ratios.quarterly_growth.v1`, read on its own as `lineItemId=revenue_growth_yoy`): in Quarters the Growth block draws each quarter on the same quarter a year earlier, with the annual chart's reasons and marks; rows without a fiscal quarter are skipped. A value across quarters of different lengths (`periodDaysDiffer`) adds one line to its hover label, "14 weeks vs 13" (or "92 days vs 85"). A quarter with no growth row is "Not comparable", or draws nothing when no quarter ends a year before it. A company with quarters but no quarterly growth keeps "Years only".
+- Growth, inflation, after inflation, the price case, the pace word, their reasons, `fiscalTransition`, `currencyChange` and `periodDaysDiffer` are typed fields on the statement rows (finance-backend #229). Annual growth rows carry the inflation fields; the revenue rows carry the transition and currency change.
+- Quarterly growth is served (finance-feature-store `financial_ratios.quarterly_growth.v1`, read on its own as `lineItemId=revenue_growth_yoy`): in Quarters the Growth block draws each quarter on the same quarter a year earlier, with the annual chart's reasons and marks; rows without a fiscal quarter are skipped. A value across quarters of different lengths (`periodDaysDiffer`) adds one line to its hover label, "14 weeks vs 13" (or "92 days vs 85"). A quarter with revenue but no growth row is "Not published yet". A company with quarters but no quarterly growth keeps "Years only".
 - The plan window is served: `financial-statements` and `corporate-actions` carry `historyWindow` `{tier, years, since, earlierPeriodsExist}` (finance-backend 84ddf72, README "Plan History Window"). The lock is drawn only when `earlierPeriodsExist` is true and the series' own first period ends near `since`; revenue reads the quarterly income window, free cash flow the quarterly cash-flow window, dividends the corporate-actions window. "Year before not on your plan" follows the annual income window. When `historyWindow` is absent or null (an older backend, a failed probe), the date rule on `HISTORY_YEARS` is the fallback. `HISTORY_YEARS` still names the next plan's years in the prompts. Locked bars come from a fixed seed.
 - Statement reads per page view (finance-backend `GET /v1/tickers/{ticker}/financial-statements`, in parallel): Years 5 (income annual, balance annual, cash flow annual, cash flow quarterly, quarterly income `lineItemId=revenue`); Quarters 7 (those, plus quarterly income `lineItemId=revenue_growth_yoy` and balance quarterly). The page uses only revenue and revenue growth from the quarterly income statement, so it reads those line items alone: the backend's plan row cap (`event_rows`: 50 signed out, 250 free, 500 subscription, newest period first) counts every income line, and the frontoffice pages through a truncated read, so a whole quarterly income read cost several requests per view. Filtered, each fits in one page on every plan (8 and 20 quarters). The quarterly cash-flow read is not filtered yet (free cash flow needs its components).
-- Fixture tickers QAQ (quarters, with quarterly growth: a 14-week quarter, a `definition` gap, a quarter with no row), QAS (quarters without quarterly growth) and QAGX (growth reasons, in the feature store's served shape) exist only in the e2e stub.
+- Fixture tickers QAQ (served inflation with years below it, a pace word; quarters with quarterly growth: a 14-week quarter, a `definition` gap, a quarter with no row), QAS (rows built before the growth fields: `not-published`; quarters without quarterly growth) and QAGX (growth reasons and an incomplete price index) exist only in the e2e stub, which serves the typed fields as the backend does.
