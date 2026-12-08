@@ -1,4 +1,4 @@
-import type { ThesisSentence } from './thesis-sentence'
+import { BENCHMARK_OPTIONS, type ThesisSentence } from './thesis-sentence'
 import type { Job } from './jobs'
 import type { RunIndexItem, RunIndexPage } from './run-index'
 import type { ThesisSummary } from './contract'
@@ -26,6 +26,36 @@ export const BENCHMARK_SYMBOL: Readonly<Record<string, string>> = { market: 'SPY
 /** "SPY" for a thesis judged against SPY; null against its own list, cash or a choice this site does not know. */
 export function benchmarkSymbol(sentence: Pick<ThesisSentence, 'benchmark'> | null | undefined): string | null {
   return BENCHMARK_SYMBOL[String(sentence?.benchmark ?? '')] ?? null
+}
+
+export type BenchmarkGroup<L> = Readonly<{
+  /** The symbol, or the stored choice when it has none (its own list, cash). */
+  key: string
+  /** "SPY" when the benchmark is a ticker; null otherwise. */
+  symbol: string | null
+  /** "SPY", or the choice in the sentence's words ("the rest of my list"). */
+  label: string
+  /** The group's lines, each with its place in the list it came from. */
+  lines: readonly Readonly<{ line: L; rank: number }>[]
+}>
+
+/**
+ * A points group's theses by the benchmark each is judged against, in the order a benchmark first
+ * appears; a line keeps its place in the original list as `rank`. Points ahead of SPY and points
+ * ahead of QQQ are different measures, so they never share one scale (FV, 2026-12-08).
+ */
+export function benchmarkGroups<L extends Readonly<{ thesis: Pick<ThesisSummary, 'sentence'> }>>(lines: readonly L[]): readonly BenchmarkGroup<L>[] {
+  const groups = new Map<string, { key: string; symbol: string | null; label: string; lines: { line: L; rank: number }[] }>()
+  lines.forEach((line, rank) => {
+    const choice = String(line.thesis.sentence?.benchmark ?? '')
+    const symbol = benchmarkSymbol(line.thesis.sentence)
+    const key = symbol ?? choice
+    const label = symbol ?? BENCHMARK_OPTIONS.find((o) => o.key === choice)?.text ?? 'its benchmark'
+    const group = groups.get(key) ?? { key, symbol, label, lines: [] }
+    group.lines.push({ line, rank })
+    groups.set(key, group)
+  })
+  return [...groups.values()]
 }
 
 export type Measure = Readonly<{
@@ -235,26 +265,6 @@ export function totalRuns(page: RunIndexPage): number {
 /** The model word as the Runs board writes it. */
 export const MODEL_SHORT: Readonly<Record<string, string>> = { logit: 'Logistic', ridge: 'Ridge', knn: 'Neighbours', svm: 'SVM', forest: 'Forest', gbm: 'Boosting' }
 export const modelShort = (word: string): string => MODEL_SHORT[word] ?? word
-
-/**
- * Two runs of one thesis worth a look side by side (round-3 Home "Worth comparing"): the newest
- * two finished single runs of the same thesis with a value in their job's own measure (points for
- * beat, return for the others), picked from the reads the home already made; A is the older, B
- * the newer. `job` is the read's job, whose measure the card draws. Null when no thesis has two.
- */
-export function worthComparing(pages: readonly RunIndexPage[]): Readonly<{ a: RunIndexItem; b: RunIndexItem; job: Job }> | null {
-  for (const page of pages) {
-    const kind = measureFor(page.job, [], []).kind
-    const seen = new Map<string, RunIndexItem>()
-    for (const item of page.items) {
-      if (item.status !== 'completed' || item.variants !== 1 || runValue(item, { kind }).value === null) continue
-      const newer = seen.get(item.thesisId)
-      if (newer) return { a: item, b: newer, job: page.job }
-      seen.set(item.thesisId, item)
-    }
-  }
-  return null
-}
 
 /** A page's measure: the job's, scaled to every value the page shows in it. */
 export function pageMeasure(job: Job | null, items: readonly RunIndexItem[], symbols: readonly (string | null)[]): Measure {

@@ -3,12 +3,17 @@ import MissingValue from '@/components/ui/MissingValue'
 import type { Viewer } from '@/lib/model-lab/contract'
 import { formatDay, formatFullDay } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
+import { cn } from '@/lib/utils'
+import HeadTip from './home/HeadTip'
 
 const round1 = (x: number) => Math.round(x * 10) / 10
+/** The ring's radius in its 44-unit box: a 3-unit stroke inside the edge. */
+const RING_R = 19.5
 
 /**
- * The Lab frame's allowance: what is left of the period's credits (or an admin's
- * budget), drawn as a length on a track, and when it renews. A balance the server
+ * The Lab home's allowance: what is left of the period's credits (or an admin's
+ * budget), drawn as the filled share of a ring with the balance inside it; the exact
+ * balance and when it renews open on hover, focus or a tap. A balance the server
  * cannot read is the missing-value mark, never zero. A free account has no
  * allowance to draw: tests are a Pro feature, so it reads its plan and where to see
  * the plans, and how long earlier Pro results are kept.
@@ -40,22 +45,28 @@ export default function Allowance({ viewer }: { viewer: Viewer }) {
   const share = Math.max(0, Math.min(1, quota.remaining / quota.limit))
   const unit = left === 1 ? quota.unit.one : quota.unit.many
   const label = `${name}: ${left} of ${quota.limit} ${unit} left${renews ? `, renews ${renews}` : ''}`
-  // The board's block: the word and the renewal on one line, the track, then "40 of 60 left" in large figures.
+  // A ring that empties as the period's allowance is spent, what is left written inside it
+  // (whole above 99, so it fits); the exact balance and the renewal day open from it (FV, 2026-12-08).
+  const inside = left >= 100 ? String(Math.round(left)) : String(left)
   return (
-    <div className="w-full min-w-0 space-y-1.5 sm:w-56" data-allowance="meter">
-      <div className="flex items-baseline justify-between gap-3 text-caption">
-        <span className="inline-flex items-center gap-1.5 text-content-secondary">
-          <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full border border-current" />
-          {name}
-        </span>
-        {renews ? <span aria-hidden="true" className="whitespace-nowrap text-content-muted">Renews {renews}</span> : null}
-      </div>
-      <span role="img" aria-label={label} className="relative block h-1.5 w-full overflow-hidden rounded-[2px] border border-[var(--line-strong)]">
-        <i className="absolute inset-y-0 left-0 block bg-[var(--text-small)] forced-colors:bg-[CanvasText]" style={{ width: `${share * 100}%` }} />
-      </span>
-      <p aria-hidden="true" className="whitespace-nowrap font-mono tabular-nums text-content-secondary">
-        <span className="text-[18px] text-content-primary">{left}</span> of {quota.limit} left
-      </p>
-    </div>
+    <span className="inline-flex" data-allowance="meter" data-allowance-share={share.toFixed(3)}>
+      <HeadTip
+        pin
+        tip={
+          <>
+            <span className="font-mono tabular-nums"><span className="font-medium">{left}</span> of {quota.limit} {unit}</span>
+            {renews ? <span className="text-content-secondary">Renews {renews}</span> : null}
+          </>
+        }
+      >
+          <button type="button" className="relative inline-flex h-11 w-11 cursor-help items-center justify-center rounded-full bg-[var(--bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">
+            <svg role="img" aria-label={label} viewBox="0 0 44 44" className="absolute inset-0 h-full w-full -rotate-90">
+              <circle cx="22" cy="22" r={RING_R} fill="none" strokeWidth="3" className="stroke-[var(--line-strong)]" />
+              <circle cx="22" cy="22" r={RING_R} fill="none" strokeWidth="3" strokeLinecap="butt" pathLength={100} strokeDasharray={`${share * 100} 100`} className="stroke-[var(--text)] forced-colors:stroke-[CanvasText]" />
+            </svg>
+            <span aria-hidden="true" className={cn('relative font-mono tabular-nums text-content-primary', inside.length > 3 ? 'text-[12px] tracking-tight' : 'text-[13px]')}>{inside}</span>
+          </button>
+      </HeadTip>
+    </span>
   )
 }

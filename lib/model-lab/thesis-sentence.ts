@@ -102,6 +102,13 @@ export function optionText<K extends string>(options: readonly Option<K>[], key:
 
 const HORIZON_NAMES: Readonly<Record<number, string>> = { 5: 'a week', 10: 'two weeks', 20: 'a month' }
 
+const HORIZON_SHORT: Readonly<Record<number, string>> = { 5: '1 week', 10: '2 weeks', 20: '1 month' }
+
+/** A horizon as a figure, for a line of facts ("2 weeks"); a sentence uses `horizonText` ("two weeks"). */
+export function horizonShort(days: number): string {
+  return HORIZON_SHORT[days] ?? `${days} ${days === 1 ? 'day' : 'days'}`
+}
+
 export function horizonText(days: number): string {
   return HORIZON_NAMES[days] ?? `${days} ${days === 1 ? 'day' : 'days'}`
 }

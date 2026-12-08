@@ -42,7 +42,7 @@ export default function BeingBuilt({
   /** The element's final height in CSS px (`chart`, `block`, `rail`). */
   height?: number
   headingLevel?: 'h2' | 'h3' | 'h4'
-  /** The board element this stands in for, e.g. `home.worth-comparing`. */
+  /** The board element this stands in for, e.g. `home.price-stamp`. */
   element?: string
   className?: string
 }) {

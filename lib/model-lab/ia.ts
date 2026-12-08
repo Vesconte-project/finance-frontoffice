@@ -55,7 +55,8 @@ const q = (params: Record<string, string | null | undefined>): string => {
 export const labHref = {
   home: (): string => LAB_BASE,
   /** The composer for a new thesis. */
-  newThesis: (params: Readonly<{ idea?: string }> = {}): string => `${LAB_BASE}/new${q({ idea: params.idea })}`,
+  /** `job`: the composer opens on that job (a capability job id), when it is one a draft can say. */
+  newThesis: (params: Readonly<{ idea?: string; job?: string }> = {}): string => `${LAB_BASE}/new${q({ idea: params.idea, job: params.job })}`,
   /** The composer for a new run of an existing thesis; `edit` makes a new version, `reuse` keeps a trained model. */
   newRun: (thesisId: string, params: Readonly<{ edit?: boolean; reuse?: string }> = {}): string =>
     `${LAB_BASE}/new${q({ thesis: thesisId, edit: params.edit ? '1' : null, reuse: params.reuse })}`,

@@ -61,15 +61,25 @@ export default function JobFold({
   )
 }
 
+export type GroupItem = Readonly<{
+  node: ReactNode
+  /** A thesis row's place in the job's own order, which decides what the fold hides; a band's is its first row's. */
+  rank: number
+  /** A band over the rows of one benchmark: not a thesis, so "N more" does not count it. */
+  band?: boolean
+}>
+
 /**
  * A job group's thesis rows: the first `shown` (wide) or `phoneShown` (phone) drawn, the rest
- * behind one "Show N more" that counts what that width hides. One list, each row once.
+ * behind one "Show N more" that counts what that width hides. One list, each row once. A band
+ * shows while any row under it does.
  */
-export function GroupRows({ rows, shown, phoneShown }: { rows: readonly ReactNode[]; shown: number; phoneShown: number }) {
+export function GroupRows({ rows, shown, phoneShown }: { rows: readonly GroupItem[]; shown: number; phoneShown: number }) {
   const [open, setOpen] = useState(false)
   const id = useId()
-  const wide = Math.max(0, rows.length - shown)
-  const phone = Math.max(0, rows.length - phoneShown)
+  const theses = rows.filter((r) => !r.band).length
+  const wide = Math.max(0, theses - shown)
+  const phone = Math.max(0, theses - phoneShown)
   const list = 'divide-y divide-[var(--line-soft,var(--line))]'
   const toggle = (count: number, className: string) => (
     <button
@@ -77,25 +87,27 @@ export function GroupRows({ rows, shown, phoneShown }: { rows: readonly ReactNod
       aria-expanded={false}
       aria-controls={id}
       onClick={() => setOpen(true)}
-      className={cn('min-h-8 cursor-pointer items-center px-2 text-label-sm text-content-secondary underline underline-offset-2', className)}
+      className={cn('group/more min-h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md text-[13px] text-content-muted hover:bg-[var(--surface-soft)] hover:text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)]', className)}
       data-fold-toggle="rows"
     >
-      Show {count} more
+      {/* The list's last line, as wide as a row: the count, then a chevron that nudges down on hover (FV, 2026-12-08). */}
+      <span><span className="sr-only">Show </span>{count} more</span>
+      <ChevronDown aria-hidden="true" className="h-4 w-4 transition-transform group-hover/more:translate-y-0.5 motion-reduce:transition-none" strokeWidth={1.75} />
     </button>
   )
   return (
     <>
       <ul id={id} className={cn(list, 'border-t border-[var(--line-soft,var(--line))]')}>
         {rows.map((row, i) => (
-          <li key={i} className={cn(!open && i >= shown && 'hidden', !open && i >= phoneShown && i < shown && 'max-sm:hidden')}>
-            {row}
+          <li key={i} className={cn(!open && row.rank >= shown && 'hidden', !open && row.rank >= phoneShown && row.rank < shown && 'max-sm:hidden')} data-benchmark-band={row.band ? '' : undefined}>
+            {row.node}
           </li>
         ))}
       </ul>
       {open ? null : (
         <>
-          {phone > 0 ? toggle(phone, 'inline-flex sm:hidden') : null}
-          {wide > 0 ? toggle(wide, 'hidden sm:inline-flex') : null}
+          {phone > 0 ? toggle(phone, 'flex sm:hidden') : null}
+          {wide > 0 ? toggle(wide, 'hidden sm:flex') : null}
         </>
       )}
     </>

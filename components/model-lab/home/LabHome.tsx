@@ -1,30 +1,28 @@
 import Link from 'next/link'
-import { Check } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, Layers } from 'lucide-react'
 import LabErrorPrompt from '@/components/model-lab/Problem'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
 import FamilyMark from '@/components/model-lab/frame/FamilyMark'
-import BeingBuilt, { BeingBuiltBadge, BeingBuiltCell } from '@/components/ui/BeingBuilt'
+import { BeingBuiltBadge, BeingBuiltCell } from '@/components/ui/BeingBuilt'
 import MissingValue from '@/components/ui/MissingValue'
+import { PromptMark } from '@/components/ui/PromptPanel'
 import PricesStamp from '@/components/model-lab/frame/PricesStamp'
-import PromptPanel from '@/components/ui/PromptPanel'
-import { buttonClass } from '@/components/ui/Button'
-import JobFold, { GroupRows } from '@/components/model-lab/home/JobFold'
+import JobFold, { GroupRows, type GroupItem } from '@/components/model-lab/home/JobFold'
 import { MeasureValue, RANGE_HATCH, RunStrip, StripAxis } from '@/components/model-lab/home/RunStrip'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { formatDay } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { capabilityTag, type CapabilityJob } from '@/lib/model-lab/capabilities'
-import type { ModelLabError, RunComparison, ThesisSummary, Viewer } from '@/lib/model-lab/contract'
-import type { Job } from '@/lib/model-lab/jobs'
+import type { ModelLabError, ThesisSummary, Viewer } from '@/lib/model-lab/contract'
 import { familyColor, heldHue, type FamilyHue } from '@/lib/model-lab/frame'
 import { labHref } from '@/lib/model-lab/ia'
 import { MODELS_SHOWN, THESES_SHOWN, jobInfo, stocksLabel, thesisFamily, type JobGroup, type JobInfo, type ModelGroup, type ThesisLine } from '@/lib/model-lab/lab-home'
 import { NOT_SERVED, type RunIndexItem, type RunIndexPage } from '@/lib/model-lab/run-index'
 import type { DatasetStamp } from '@/lib/model-lab/dataset'
 import { reasonText, reasonWord } from '@/lib/model-lab/results'
-import { benchmarkSymbol, formatMeasure, groupMeasure as measureOfGroup, lineBand, modelShort, lineValue, measureFor, position, runValue, thesisRuns, tickLabel, type Measure, type RangeKey } from '@/lib/model-lab/run-strip'
+import { horizonShort } from '@/lib/model-lab/thesis-sentence'
+import { benchmarkGroups, benchmarkSymbol, formatMeasure, groupMeasure as measureOfGroup, lineBand, modelShort, lineValue, measureFor, position, runValue, thesisRuns, type Measure, type RangeKey } from '@/lib/model-lab/run-strip'
 import { missingReason, runsHref } from '@/lib/model-lab/runs-view'
-import { stateCopy } from '@/lib/state-copy'
 import { cn } from '@/lib/utils'
 
 /*
@@ -32,6 +30,14 @@ import { cn } from '@/lib/utils'
  * job group names its own measure: two jobs never share a column of numbers (R3-02).
  * Family hue only on the marks of a thesis or model (FV-35).
  */
+
+/** A home block's panel: the solid surface with a hairline border a company page's cards stand on (`ChapterCard`; design-system "Components"). */
+export const PANEL = 'rounded-md border border-[var(--line)] bg-[var(--surface)] px-2.5 py-3 sm:px-4 sm:py-4'
+/** A rail block's panel: the smaller panel beside the main one carries the accent edge, as the Financials tab's side card does (FV, 2026-12-08). */
+export const RAIL_PANEL = cn(PANEL, 'border-l-[3px] border-l-[var(--accent)]')
+/** A job group: on a phone the whole fold is one panel; from 640 px its head is a ruled line over the panel that holds its axis and rows. */
+const JOB_PANEL = 'max-sm:rounded-md max-sm:border max-sm:border-[var(--line)] max-sm:border-l-[3px] max-sm:bg-[var(--surface)] max-sm:px-2.5 max-sm:overflow-hidden'
+const JOB_BODY = 'sm:rounded-md sm:border sm:border-[var(--line)] sm:bg-[var(--surface)] sm:px-4 sm:pb-1.5'
 
 /** One job's read of the run index: its page, or why there is none. Null: the job was not read. */
 export type JobRunsRead = Readonly<{ ok: true; data: RunIndexPage } | { ok: false; error: ModelLabError }> | null
@@ -55,7 +61,10 @@ export function groupMeasure(group: JobGroup, read: JobRunsRead): Measure {
 /** HomePhone: a job's first two theses, the rest one tap away, so the page ends within 1700 px at 320 (review round 2, N1). */
 const PHONE_ROWS = 2
 
-const ROW = 'grid grid-cols-[minmax(0,1fr)_5rem_4.5rem] items-center gap-x-3 gap-y-1.5 sm:gap-y-2 sm:grid-cols-[minmax(0,1fr)_13rem_6rem_6.5rem] sm:gap-x-5'
+/** The axis's cell: on a phone it runs across the row, inset as every strip of the group is, so a mark sits under its tick. */
+const AXIS_CELL = 'max-sm:col-span-3 max-sm:px-3 sm:contents'
+
+const ROW = 'grid grid-cols-[minmax(0,1fr)_5rem_4.5rem] items-center gap-x-2 gap-y-1.5 sm:gap-y-2 sm:grid-cols-[minmax(0,1fr)_7rem_3rem] sm:gap-x-5 lg:grid-cols-[minmax(0,1fr)_16rem_7rem_3rem]'
 
 function JobTag({ info, viewer }: { info: JobInfo; viewer: Viewer }) {
   if (!info.entry || info.entry.availability.state === 'available') return null
@@ -69,7 +78,8 @@ function StripCell({ thesis, read, measure, color }: { thesis: ThesisSummary; re
   if (thesis.status === 'draft') {
     return (
       <span className={frame} {...boardElement('home.run-strip')}>
-        <span className="inline-flex h-[22px] items-center rounded-[3px] border border-dashed border-[var(--line-strong)] bg-[var(--surface)] px-2 text-caption text-content-muted">Not run</span>
+        {/* A draft's state is said once, in the Latest column ("Draft"); here it is for screen readers. */}
+        <span className="sr-only">Not run</span>
       </span>
     )
   }
@@ -94,9 +104,9 @@ function StripCell({ thesis, read, measure, color }: { thesis: ThesisSummary; re
   if (unserved) return <BeingBuiltCell subject="Runs" className="h-6 w-full sm:h-7" element="home.run-strip" />
   return (
     <span className="relative block w-full min-w-0">
-      <RunStrip marks={runs.marks} measure={measure} color={color} name={thesis.statement} band={lineBand(thesis, runs.marks, measure)} className="h-6 sm:h-7" />
+      <RunStrip marks={runs.marks} measure={measure} color={color} name={thesis.statement} band={lineBand(thesis, runs.marks, measure)} track={false} stem className="h-6 sm:h-7" />
       {runs.marks.length === 0 && runs.runs.length > 0 ? (
-        <span className="absolute inset-y-0 left-0 flex items-center bg-[var(--bg)] pr-1">
+        <span className="absolute inset-y-0 left-0 flex items-center bg-[var(--surface)] pr-1">
           <MissingValue variant="label" reason={missingReason(runValue(runs.runs[0], measure).reason).word} subject="Runs" />
         </span>
       ) : null}
@@ -105,7 +115,51 @@ function StripCell({ thesis, read, measure, color }: { thesis: ThesisSummary; re
 }
 
 /** One thesis in its job group: its mark and sentence, its stocks, benchmark and runs, its strip, its latest value and its kept count. */
-function ThesisRow({ line, held, read, measure, viewer, info }: { line: ThesisLine; held: ReadonlySet<FamilyHue>; read: JobRunsRead; measure: Measure; viewer: Viewer; info: JobInfo }) {
+/**
+ * A run with no single number, in that number's place, with no box around it (FV, 2026-12-08):
+ * a set of variants is the stack mark; any other reason is said in quiet words, the size of a
+ * caption, so the row explains itself without a hover. The longer reason is the tip and the
+ * accessible text; the row or run it sits in opens it.
+ */
+function NoNumber({ why, subject, words = false, phoneWords = false }: { why: { word: string; detail: string | null }; subject: string; /** Says "no single number" beside the stack mark, where the row has the room. */ words?: boolean; /** The same words on a phone only, where the row gives the value a line of its own. */ phoneWords?: boolean }) {
+  const said = why.detail ? `${why.word}. ${why.detail}` : why.word
+  return why.word === 'Per variant' ? (
+    <span title={said} className="inline-flex items-center gap-1.5 align-middle text-content-secondary" data-missing-value="" data-reason={why.word}>
+      <Layers aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={1.75} />
+      {words || phoneWords ? <span aria-hidden="true" className={cn('font-sans text-[12px] leading-none', !words && 'sm:hidden')}>no single number</span> : null}
+      <span className="sr-only">{subject}: {said}</span>
+    </span>
+  ) : (
+    <span title={said} className="font-sans text-[13px] leading-tight text-content-muted" data-missing-value="" data-reason={why.word}>
+      <span className="sr-only">{subject}: </span>
+      {why.word === 'Not calculated' ? 'No result' : why.word}
+      {why.detail ? <span className="sr-only">. {why.detail}</span> : null}
+    </span>
+  )
+}
+
+/**
+ * The plot behind a row's strip (FV, 2026-12-08): a rounded tile a shade darker than the panel,
+ * drawn only for a thesis that has a run to place, so a row without one stays empty and the two
+ * kinds never read as one chart. Inside it the axis's ticks are thin hairlines with 0 in stronger
+ * ink, over a faint wash of loss ink left of 0 and gain ink right of it. At every width.
+ */
+function StripGrid({ measure }: { measure: Measure }) {
+  const zero = position(0, measure) * 100
+  return (
+    <span aria-hidden="true" className="pointer-events-none absolute -inset-x-2.5 inset-y-0 overflow-hidden rounded-md border border-[var(--line-soft,var(--line))] bg-[color-mix(in_srgb,var(--bg)_55%,transparent)] max-sm:inset-x-0" data-strip-grid="">
+      <span className="absolute inset-x-2.5 inset-y-0">
+        <span className="absolute inset-y-0 -left-2.5 bg-[linear-gradient(90deg,transparent,color-mix(in_srgb,var(--down)_6%,transparent))]" style={{ right: `${100 - zero}%` }} />
+        <span className="absolute inset-y-0 -right-2.5 bg-[linear-gradient(90deg,color-mix(in_srgb,var(--up)_8%,transparent),transparent)]" style={{ left: `${zero}%` }} />
+        {measure.ticks.map((t) => (
+          <span key={t} className={cn('absolute w-px -translate-x-1/2', t === 0 ? 'inset-y-0 bg-[var(--line-strong)]' : 'inset-y-2 bg-[var(--line)]')} style={{ left: `${position(t, measure) * 100}%` }} />
+        ))}
+      </span>
+    </span>
+  )
+}
+
+function ThesisRow({ line, held, read, measure, viewer, info, banded = false }: { line: ThesisLine; held: ReadonlySet<FamilyHue>; read: JobRunsRead; measure: Measure; viewer: Viewer; info: JobInfo; /** The row sits under its benchmark's band, which names the benchmark for it. */ banded?: boolean }) {
   const t: ThesisSummary = line.thesis
   const stocks = stocksLabel(t.assets)
   const day = formatDay(t.testedAt)
@@ -113,59 +167,90 @@ function ThesisRow({ line, held, read, measure, viewer, info }: { line: ThesisLi
   const symbol = measure.kind === 'points' ? benchmarkSymbol(t.sentence) : null
   const runs = read?.ok && t.status !== 'draft' ? thesisRuns(read.data, t.id, measure) : null
   const latest = lineValue(t, measure)
+  // A thesis with no run to draw is faded, the whole line, so it reads as nothing there yet: no colour, and it comes back to full ink under the pointer or focus (FV, 2026-12-08).
+  const plotted = runs !== null && runs.marks.length > 0
+  const horizons = (t.sentence?.horizons ?? t.horizons ?? []).map(horizonShort).join(', ')
+  const first = plotted ? formatDay(runs.marks[0].at) : null
+  const last = plotted ? formatDay(runs.marks[runs.marks.length - 1].at) : null
+  const idle = t.status === 'draft' || (runs !== null && runs.marks.length === 0)
   return (
-    <Link href={labHref.thesis(t.id)} className={cn(ROW, 'rounded-md px-2 py-1.5 hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] sm:py-3.5')} data-thesis-row={t.id} data-thesis-run={t.testId ?? undefined}>
-        <span className="col-span-3 min-w-0 space-y-0.5 sm:col-span-1 sm:space-y-1.5">
-          <FamilyMark family={thesisFamily(t)} held={held} className="items-start [&>span:first-child]:mt-1">
+    <Link href={labHref.thesis(t.id)} data-thesis-idle={idle ? '' : undefined} className={cn(ROW, idle && 'opacity-55 grayscale transition-opacity hover:opacity-100 hover:grayscale-0 focus-visible:opacity-100 focus-visible:grayscale-0', plotted && 'max-sm:-mx-2.5 max-sm:rounded-none max-sm:bg-[color-mix(in_srgb,var(--mark)_9%,transparent)] max-sm:px-3 max-sm:py-2 max-sm:[box-shadow:inset_3px_0_0_var(--mark)]', 'group/row rounded-md py-1.5 sm:-mx-2 sm:px-2 hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] sm:py-3')} data-thesis-row={t.id} data-thesis-run={t.testId ?? undefined} style={{ ['--mark' as string]: markColor(family, held) }}>
+        {/* Between 640 and 1023 px the sentence runs across the row over its plot; a thesis with nothing to plot keeps one line, its state beside the sentence. */}
+        <span className={cn('col-span-3 min-w-0 space-y-1 max-sm:row-start-1 sm:space-y-1.5 lg:col-span-1', idle && 'sm:max-lg:col-span-1 sm:max-lg:col-start-1 sm:max-lg:row-start-1')}>
+          <FamilyMark family={thesisFamily(t)} held={held} className="items-start sm:max-lg:flex [&>span:first-child]:mt-1">
             <span className="whitespace-normal text-[15px] font-medium leading-snug" title={t.statement} data-thesis-statement="">{t.statement}</span>
           </FamilyMark>
-          <span className="ml-5 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[12px] text-content-muted">
-            {stocks ? <span className="inline-block shrink-0 rounded-[4px] border border-[var(--line)] bg-[var(--surface)] px-1.5 py-px text-content-secondary">{stocks}</span> : null}
-            {symbol ? <span data-thesis-benchmark="">vs {symbol}</span> : null}
+          {/* The thesis's facts as one block tinted with its mark's colour, its parts split by hairlines (FV, 2026-12-08: no boxed chips). */}
+          <span
+            className="ml-5 inline-flex min-w-0 max-w-full flex-wrap items-stretch overflow-hidden rounded-md font-mono text-[12px] leading-5 text-content-secondary [&>*+*]:border-l [&>*+*]:border-[var(--bg)] [&>*]:px-2 [&>*]:py-0.5"
+            style={{ backgroundColor: `color-mix(in srgb, ${markColor(family, held)} 16%, transparent)` }}
+            data-thesis-facts=""
+          >
+            {stocks ? <span className="shrink-0 text-content-primary">{stocks}</span> : null}
+            {symbol && !banded ? <span data-thesis-benchmark="">vs {symbol}</span> : null}
             {runs ? (
               runs.count === null ? (
                 <MissingValue variant="label" reason={MISSING_REASON.notKnown} subject="Runs" />
               ) : (
-                // HomePhone keeps the count for the strip's line only; the wide board writes it here.
-                <span className="max-sm:hidden" data-thesis-runs={runs.count}>{runs.count} {runs.count === 1 ? 'run' : 'runs'}</span>
+                <span data-thesis-runs={runs.count}>{runs.count} {runs.count === 1 ? 'run' : 'runs'}</span>
               )
             ) : null}
           </span>
         </span>
-        <span className="block min-w-0">
-          <StripCell thesis={t} read={read} measure={measure} color={markColor(family, held)} />
+        {/* Phone: the plot is a tile across the row, the latest value and the kept count under it; a thesis with nothing to plot says so on that one line. */}
+        <span className={cn('relative flex min-w-0 flex-col items-stretch max-sm:col-span-3 max-sm:row-start-2 sm:self-stretch', plotted ? 'max-sm:px-2.5' : 'max-sm:px-3', idle && 'sm:max-lg:col-start-1 sm:max-lg:row-start-1 sm:max-lg:self-start')}>
+          {plotted ? <StripGrid measure={measure} /> : null}
+          <span className="flex w-full min-w-0 flex-1 items-center">
+            <StripCell thesis={t} read={read} measure={measure} color={markColor(family, held)} />
+          </span>
+          {/* The plot's foot: how far ahead the thesis looks, and the days its runs were made, so two rows are not read as one period. */}
+          {plotted ? (
+            <span className="relative -mx-[9px] mb-px flex items-baseline justify-between gap-2 rounded-b-[5px] border-t border-[var(--line-soft,var(--line))] bg-[color-mix(in_srgb,var(--bg)_55%,var(--surface))] px-2.5 py-0.5 font-mono text-[12px] leading-5 text-content-muted" data-strip-foot="">
+              <span className="truncate text-content-secondary">{horizons}</span>
+              <span className="shrink-0 whitespace-nowrap">{first && last && first !== last ? `${first} → ${last}` : last}</span>
+            </span>
+          ) : null}
         </span>
-        <span className="block min-w-0 whitespace-nowrap max-sm:[&_*]:whitespace-normal" data-latest-run="">
+        <span className={cn('block min-w-0 whitespace-nowrap max-sm:col-span-2 max-sm:col-start-1 max-sm:[&_*]:whitespace-normal sm:pl-4', idle ? 'max-sm:row-start-2 max-sm:flex max-sm:items-baseline max-sm:gap-2 max-sm:self-center max-sm:pl-5' : 'max-sm:row-start-3 max-sm:flex max-sm:flex-col-reverse max-sm:px-1')} data-latest-run="">
           {t.status === 'draft' ? (
             <span className="block font-mono text-[12px] leading-tight text-content-muted">Draft</span>
           ) : (
             <>
               {latest.value !== null ? (
-                <span className="block text-[17px] leading-tight" data-return="">
+                <span className="block text-[22px] leading-tight" data-return="">
                   <span className="sr-only">Latest, {measure.title}: </span>
                   <MeasureValue value={latest.value} kind={measure.kind} />
+                  {measure.kind === 'points' ? <span className="ml-1.5 font-mono text-[12px] text-content-muted">pts</span> : null}
                 </span>
               ) : (
-                <MissingValue variant="label" reason={missingReason(latest.reason).word} detail={missingReason(latest.reason).detail ?? undefined} subject={measure.title} />
+                <NoNumber why={missingReason(latest.reason)} subject={measure.title} phoneWords />
               )}
-              <span className="block font-mono text-[12px] text-content-muted">
+              {/* What the benchmark itself returned over the run, with its name: the number the points are counted from. */}
+              {measure.kind === 'points' && latest.value !== null && symbol && t.benchmarkReturn !== null ? (
+                <span className="block font-mono text-[12px] leading-5 text-content-muted max-sm:hidden" data-latest-versus="">
+                  vs {symbol}<span className="sr-only">, which returned</span>{' '}<span className="text-content-secondary">{formatMeasure(t.benchmarkReturn, 'return')}</span>
+                </span>
+              ) : null}
+              {/* On a phone the value stands under the plot, so its date says what it is (drawn, not text: the value already says "Latest" to assistive technology). */}
+              <span className={cn('block font-mono text-[12px] text-content-muted', !idle && "max-sm:before:font-sans max-sm:before:content-['Latest_·_']")}>
                 {day ? <time dateTime={t.testedAt ?? undefined}>{day}</time> : <MissingValue variant="label" reason={MISSING_REASON.notKnown} subject="Run date" />}
               </span>
             </>
           )}
         </span>
-        <span className="min-w-0 text-right text-caption text-content-secondary sm:whitespace-nowrap sm:text-left" data-kept={line.kept ?? 'not-loaded'}>
+        <span className={cn('min-w-0 text-right text-caption text-content-secondary max-sm:col-start-3 sm:whitespace-nowrap sm:text-left', idle ? 'max-sm:row-start-2' : 'max-sm:row-start-3 max-sm:self-end max-sm:px-1')} data-kept={line.kept ?? 'not-loaded'}>
           {line.kept === null ? (
             <MissingValue variant="label" reason={MISSING_REASON.notLoaded} subject="Kept" />
           ) : line.kept > 0 ? (
-            <span className="inline-flex items-center gap-1 text-[13px] text-content-primary">
+            // On a phone the count stands under the plot with its word over it (drawn, not text: the count already says "kept" to assistive technology).
+            <span className="inline-flex items-center gap-1 text-[17px] text-content-primary max-sm:relative max-sm:pt-4 max-sm:before:absolute max-sm:before:right-0 max-sm:before:top-0 max-sm:before:font-sans max-sm:before:text-[12px] max-sm:before:leading-4 max-sm:before:text-content-muted max-sm:before:content-['Kept'] sm:text-[13px]">
               <Check aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />
-              {line.kept === 1 ? 'Kept' : `${line.kept} kept`}
+              <span className="font-mono">{line.kept}<span className="sr-only"> kept</span></span>
             </span>
           ) : t.status === 'draft' && info.entry && info.entry.availability.state !== 'available' ? (
             <JobTag info={info} viewer={viewer} />
           ) : (
-            <span className="text-content-muted">None kept</span>
+            <span className="sr-only">None kept</span>
           )}
         </span>
       </Link>
@@ -177,42 +262,75 @@ function ThesisRow({ line, held, read, measure, viewer, info }: { line: ThesisLi
  * `rows` theses, two on a phone (FV-35 length), the rest behind "Show N more"). On a phone each job is a disclosure (HomePhone), only the first one open, so the
  * page keeps one screen plus a fold whatever the count; from 640 px every group shows its rows.
  */
-export function JobGroupBlock({ group, viewer, held, read, open, rows = THESES_SHOWN }: { group: JobGroup; viewer: Viewer; held: ReadonlySet<FamilyHue>; read: JobRunsRead; open: boolean; rows?: number }) {
+export function JobGroupBlock({ group, viewer, held, read, open, rows = THESES_SHOWN, legend }: { group: JobGroup; viewer: Viewer; held: ReadonlySet<FamilyHue>; read: JobRunsRead; open: boolean; rows?: number; /** The key to the marks, drawn on a phone inside the panel whose plots it explains. */ legend?: React.ReactNode }) {
   const id = `job-${group.job ?? 'none'}`
   const measure = groupMeasure(group, read)
   const kept = group.kept === null ? null : `${group.kept} kept`
-  const row = (line: ThesisLine) => <ThesisRow key={line.thesis.id} line={line} held={held} read={read} measure={measure} viewer={viewer} info={group} />
+  // A points group judged against more than one benchmark is split by benchmark, each with its own axis and scale (FV, 2026-12-08).
+  const benchmarks = measure.kind === 'points' ? benchmarkGroups(group.theses) : []
+  const split = benchmarks.length > 1
+  const items: readonly GroupItem[] = split
+    ? benchmarks.flatMap((b) => {
+        const ids = new Set(b.lines.map((l) => l.line.thesis.id))
+        const page = read?.ok ? { ...read.data, items: read.data.items.filter((i) => ids.has(i.thesisId)) } : null
+        const own = measureOfGroup({ job: group.job, theses: b.lines.map((l) => l.line) }, page)
+        return [
+          {
+            band: true,
+            rank: Math.min(...b.lines.map((l) => l.rank)),
+            node: (
+              <div className={cn(ROW, 'items-end bg-[color-mix(in_srgb,var(--bg)_60%,var(--surface))] py-1.5 text-caption text-content-secondary max-sm:-mx-2.5 max-sm:px-2.5 sm:-mx-4 sm:px-4 sm:py-1')} data-benchmark={b.key}>
+                <span className="col-span-3 flex items-baseline gap-x-2 lg:col-span-1">
+                  <span className="font-mono text-[15px] text-content-secondary">vs <span className="font-medium text-content-primary">{b.label}</span></span>
+                  <span className="text-content-muted">{b.lines.length} {b.lines.length === 1 ? 'thesis' : 'theses'}</span>
+                </span>
+                <span className={AXIS_CELL}><StripAxis measure={own} zeroLabel={b.symbol} bare element={null} /></span>
+                <span className="max-sm:hidden" />
+                <span className="max-sm:hidden" />
+              </div>
+            ),
+          },
+          ...b.lines.map((l) => ({ rank: l.rank, node: <ThesisRow key={l.line.thesis.id} line={l.line} held={held} read={read} measure={own} viewer={viewer} info={group} banded /> })),
+        ]
+      })
+    : group.theses.map((line, rank) => ({ rank, node: <ThesisRow key={line.thesis.id} line={line} held={held} read={read} measure={measure} viewer={viewer} info={group} /> }))
   return (
-    <section aria-labelledby={id} className="border-t border-[var(--line)]" data-job-group={group.job ?? 'none'}>
+    <section aria-labelledby={id} className={JOB_PANEL} style={{ borderLeftColor: (group.job && JOB_COLOR[group.job]) || 'var(--line-strong)' }} data-job-group={group.job ?? 'none'}>
       {/* From 640 px the contents always show (the disclosure is a phone fold only). */}
       {/* Phone: a fold, only the first open (HomePhone). From 640 px: plain markup, every group shown. */}
       <JobFold
         kind="job"
         defaultOpen={open}
-        toggleClassName="min-h-11 pb-1.5 pt-3"
+        toggleClassName="min-h-11 items-center py-1.5"
         after={<JobTag info={group} viewer={viewer} />}
         head={
           <>
-            <span className="text-card-title text-content-primary">{group.name}</span>
-            <span className="ml-auto font-mono text-[12px] text-content-secondary">{group.theses.length}{kept ? ` · ${kept}` : ''}</span>
+            <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3">
+              <span className="text-card-title text-content-primary">{group.name}</span>
+              <span className="text-caption text-content-muted" data-job-fold-counts="">{group.theses.length} {group.theses.length === 1 ? 'thesis' : 'theses'}{group.kept ? ` · ${kept}` : ''}</span>
+            </span>
           </>
         }
       >
-        <div className="hidden min-h-12 flex-wrap items-baseline gap-x-3 gap-y-1 pb-2 pt-4 sm:flex" data-job-head="">
-          <h2 id={id} className="text-card-title text-content-primary">{group.name}</h2>
-          {group.question ? <span className="text-caption text-content-muted">{group.question}</span> : null}
-          <JobTag info={group} viewer={viewer} />
-          <span className="ml-auto font-mono text-[12px] text-content-secondary" data-job-counts="">
-            {group.theses.length} {group.theses.length === 1 ? 'thesis' : 'theses'}{kept ? ` · ${kept}` : ''}
+        <div className={JOB_BODY}>
+        {legend ? <div className="pb-2 sm:hidden">{legend}</div> : null}
+        {/* The panel's head is a band of its own: the job's name and question, the measure over its scale, then Latest and Kept with the group's kept count. */}
+        <div className={cn(ROW, 'items-end pb-1.5 text-caption text-content-secondary sm:-mx-4 sm:rounded-t-md sm:border-b sm:border-[var(--line)] sm:bg-[var(--surface-soft)] sm:px-4 sm:pb-3 sm:pt-4')} data-axis-row="">
+          <div className="hidden min-w-0 space-y-1 sm:block sm:max-lg:col-span-3" data-job-head="">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h2 id={id} className="text-[20px] font-medium leading-tight text-content-primary">{group.name}</h2>
+              <JobTag info={group} viewer={viewer} />
+            </div>
+            {group.question ? <p className="text-caption text-content-muted">{group.question}</p> : null}
+          </div>
+          {split ? <span className="text-caption leading-tight text-content-secondary max-sm:col-span-3 sm:text-[13px] sm:font-medium sm:text-content-primary" data-split-measure="">Points ahead, after costs</span> : <span className={AXIS_CELL}><StripAxis measure={measure} /></span>}
+          <span className="max-sm:hidden sm:pl-4">Latest</span>
+          <span className="whitespace-nowrap max-sm:hidden" data-job-counts="">
+            Kept{group.kept ? <span className="ml-1.5 font-mono text-content-primary">{group.kept}</span> : null}
           </span>
         </div>
-        <div className={cn(ROW, 'items-end px-2 pb-1.5 text-caption text-content-secondary')} data-axis-row="">
-          <span className="hidden sm:block" />
-          <StripAxis measure={measure} />
-          <span className="max-sm:invisible">Latest</span>
-          <span className="max-sm:invisible">Kept</span>
+        <GroupRows rows={items} shown={rows} phoneShown={Math.min(rows, PHONE_ROWS)} />
         </div>
-        <GroupRows rows={group.theses.map(row)} shown={rows} phoneShown={Math.min(rows, PHONE_ROWS)} />
       </JobFold>
     </section>
   )
@@ -225,7 +343,7 @@ export function MoreJobs({ count, children }: { count: number; children: React.R
       <JobFold
         kind="more"
         defaultOpen={false}
-        toggleClassName="min-h-11 items-center border-t border-[var(--line)] text-label-sm text-content-secondary underline underline-offset-2"
+        toggleClassName="min-h-11 items-center px-3 text-label-sm text-content-secondary underline underline-offset-2"
         head={<span>{count} more {count === 1 ? 'job' : 'jobs'}</span>}
       >
         {children}
@@ -244,49 +362,89 @@ function KeptValue({ model, read, measure }: { model: ModelGroup['models'][numbe
   const { value, reason } = runValue(run, measure)
   if (value === null) {
     const why = missingReason(reason)
-    return <MissingValue variant="label" reason={why.word} detail={why.detail ?? undefined} subject={measure.title} />
+    return <NoNumber why={why} subject={measure.title} words />
   }
-  return <MeasureValue value={value} kind={measure.kind} className="text-[14px]" />
+  return (
+    <span className="whitespace-nowrap">
+      <MeasureValue value={value} kind={measure.kind} className="text-[22px] leading-none" />
+      {measure.kind === 'points' ? <span className="ml-1 font-mono text-[12px] text-content-muted">pts</span> : null}
+    </span>
+  )
 }
 
-/** The kept models: their count, then by job with the job's measure and each model's number. The Models page lists them all. */
+/** The measure's name short enough for a rail: the benchmark is written in the thesis's own row, so the points measure drops it. */
+const railMeasure = (measure: Measure) => (measure.kind === 'points' ? 'Points ahead, after costs' : measure.title)
+
+/** What tells one run of a thesis from another: its model, or that it is a set of variants. */
+function runWord(run: RunIndexItem | undefined): string {
+  if (!run) return 'Model'
+  if (run.variants > 1) return 'Variants'
+  return run.models?.length === 1 ? modelShort(run.models[0]) : 'Model'
+}
+
+/** A rail panel's way to its whole list, one form for every panel: "All N" and an arrow, at the right of the panel's head. */
+export function RailAll({ href, count, what, ...rest }: { href: string; count: number | null; /** What the list holds, for assistive technology: "kept models", "runs". */ what: string } & Record<`data-${string}`, string>) {
+  return (
+    <Link href={href} className="group/all ml-auto inline-flex min-h-6 shrink-0 items-baseline gap-1.5 text-[13px] font-medium text-content-primary hover:underline hover:underline-offset-2" {...rest}>
+      <span>All{count !== null ? <> <span className="font-mono tabular-nums" data-all-count={count}>{count}</span></> : null}<span className="sr-only"> {what}</span></span>
+      <ArrowRight aria-hidden="true" className="h-3.5 w-3.5 self-center text-content-muted transition-transform group-hover/all:translate-x-0.5 motion-reduce:transition-none" strokeWidth={1.75} />
+    </Link>
+  )
+}
+
+/**
+ * The kept models (FV, 2026-12-08): by job with the job's measure, the models kept from one thesis
+ * in one block tinted with that thesis's mark: the model, when it was kept, and its number. No
+ * thesis is written here: each is written once, in its row, and pointing at a model lights that
+ * row. The head's link opens the Models page, which lists them all.
+ */
 export function KeptModels({ groups, total, families, held, reads, measures }: { groups: readonly ModelGroup[]; total: number; families: ReadonlyMap<string, string>; held: ReadonlySet<FamilyHue>; reads: ReadonlyMap<string | null, JobRunsRead>; measures: ReadonlyMap<string | null, Measure> }) {
   return (
-    <section aria-labelledby="kept-models-heading" className="space-y-2 sm:space-y-3" data-kept-models="" {...boardElement('home.kept-models')}>
+    <section aria-labelledby="kept-models-heading" className={cn(RAIL_PANEL, 'space-y-3')} data-kept-models="" {...boardElement('home.kept-models')}>
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id="kept-models-heading" className="text-section-title text-content-primary">Kept models</h2>
-        <span className="font-mono text-2xl tabular-nums text-content-primary" data-kept-count={total}>{total}</span>
+        <h2 id="kept-models-heading" className="text-section-title text-content-primary max-sm:sr-only">Kept models</h2>
+        <RailAll href={labHref.models()} count={total} what="kept models" data-models-link="" />
       </div>
       {groups.map((g) => {
         const measure = measures.get(g.job) ?? measureFor(g.job, [], [])
+        const read = reads.get(g.job) ?? null
+        const shown = g.models.slice(0, MODELS_SHOWN)
+        const theses = [...new Set(shown.map((m) => m.thesisId))]
         return (
-          <div key={g.job ?? 'none'} className="space-y-1">
-            <div className="flex items-baseline justify-between gap-3 border-b border-[var(--line)] pb-1 text-caption">
-              <h3 className="font-medium text-content-primary">{g.name}</h3>
-              <span className="truncate text-content-muted">{measure.title}</span>
+          <div key={g.job ?? 'none'} className="space-y-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-[var(--line)] pb-1 text-caption">
+              <h3 className="shrink-0 whitespace-nowrap text-[13px] font-medium text-content-primary">{g.name}</h3>
+              <span className="text-content-muted">{railMeasure(measure)}</span>
             </div>
-            <ul>
-              {g.models.slice(0, MODELS_SHOWN).map((m) => (
-                <li key={m.id}>
-                  <Link href={labHref.model(m.id)} className="flex min-h-11 items-center gap-3 rounded-md px-1 py-1 hover:bg-[var(--surface-soft)]" data-kept-model={m.id}>
-                    <span className="min-w-0 flex-1">
-                      <FamilyMark family={families.get(m.thesisId) ?? 'Other'} held={held} className="w-full">
-                        <span className="block truncate text-body-sm" title={m.statement}>{m.statement}</span>
-                      </FamilyMark>
-                      <span className="ml-5 block font-mono text-[12px] text-content-muted">Kept {formatDay(m.kept.keptAt) ?? ''}</span>
-                    </span>
-                    <span className="shrink-0 text-right">
-                      <KeptValue model={m} read={reads.get(g.job) ?? null} measure={measure} />
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            {theses.map((thesisId) => {
+              const models = shown.filter((m) => m.thesisId === thesisId)
+              const color = markColor(families.get(thesisId) ?? 'Other', held)
+              return (
+                // The thesis is written once, in its row: here its mark's colour stands for it, and pointing at a model lights that row (ThesisLight).
+                <ul key={thesisId} className="overflow-hidden rounded-md [&>li+li]:border-t [&>li+li]:border-[var(--surface)]" style={{ backgroundColor: `color-mix(in srgb, ${color} 16%, transparent)` }} data-kept-thesis={thesisId}>
+                  {models.map((m) => (
+                    <li key={m.id}>
+                      <Link href={labHref.model(m.id)} className="flex min-h-12 items-center justify-between gap-3 px-3 py-1.5 hover:bg-[color-mix(in_srgb,var(--text)_6%,transparent)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)]" data-kept-model={m.id} data-thesis-ref={m.thesisId}>
+                        <span className="min-w-0">
+                          <FamilyMark family={families.get(m.thesisId) ?? 'Other'} held={held} className="text-[15px] font-medium">
+                            <span className="sr-only">{m.statement}: </span>
+                            {runWord(read?.ok ? read.data.items.find((i) => i.testId === m.testId) : undefined)}
+                          </FamilyMark>
+                          <span className="block pl-5 font-mono text-[12px] text-content-muted">kept {formatDay(m.kept.keptAt) ?? ''}</span>
+                        </span>
+                        <span className="shrink-0 text-right">
+                          <KeptValue model={m} read={read} measure={measure} />
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )
+            })}
             {g.models.length > MODELS_SHOWN ? <p className="px-1 text-caption text-content-muted">+{g.models.length - MODELS_SHOWN} more</p> : null}
           </div>
         )
       })}
-      <Link href={labHref.models()} className="inline-flex min-h-6 items-center text-label-sm text-content-primary underline underline-offset-2" data-models-link="">Models</Link>
     </section>
   )
 }
@@ -311,7 +469,7 @@ export function RecentRuns({ reads, catalogue, measures, families, held, total }
   const read = reads.map((r) => r.read)
   if (read.length > 0 && read.every((r) => r && !r.ok && r.error.code === 'not-found')) {
     return (
-      <section aria-labelledby="recent-runs-heading" className="space-y-2" data-recent-runs="not-open" {...boardElement('home.recent-runs')}>
+      <section aria-labelledby="recent-runs-heading" className={cn(RAIL_PANEL, 'space-y-2')} data-recent-runs="not-open" {...boardElement('home.recent-runs')}>
         <div className="flex items-center justify-between gap-3">
           {heading}
           <AvailTag tag="Not yet" reason="The runs list isn’t open yet." />
@@ -323,7 +481,7 @@ export function RecentRuns({ reads, catalogue, measures, families, held, total }
   const failed = read.find((r) => r && !r.ok && r.error.code !== 'not-found')
   if (failed && !failed.ok && read.every((r) => !r || !r.ok)) {
     return (
-      <section aria-labelledby="recent-runs-heading" className="space-y-2" data-recent-runs="failed" {...boardElement('home.recent-runs')}>
+      <section aria-labelledby="recent-runs-heading" className={cn(RAIL_PANEL, 'space-y-2')} data-recent-runs="failed" {...boardElement('home.recent-runs')}>
         {heading}
         <LabErrorPrompt error={failed.error} surface="inline" />
       </section>
@@ -332,34 +490,47 @@ export function RecentRuns({ reads, catalogue, measures, families, held, total }
   const pages = reads.flatMap((r) => (r.read?.ok && r.read.data.items.length > 0 ? [{ job: r.job, page: r.read.data }] : []))
   if (pages.length === 0) {
     return (
-      <section aria-labelledby="recent-runs-heading" className="space-y-2" data-recent-runs="none" {...boardElement('home.recent-runs')}>
+      <section aria-labelledby="recent-runs-heading" className={cn(RAIL_PANEL, 'space-y-2')} data-recent-runs="none" {...boardElement('home.recent-runs')}>
         {heading}
         <p className="text-caption text-content-muted">No runs yet.</p>
       </section>
     )
   }
+  // The newest run of all the panel lists: its node is the filled one.
+  const newest = pages.flatMap(({ page }, index) => page.items.slice(0, recentFor(index))).reduce<RunIndexItem | null>((best, r) => (best === null || r.at > best.at ? r : best), null)?.testId ?? null
   return (
-    <section aria-labelledby="recent-runs-heading" className="space-y-2" data-recent-runs={pages.map((p) => p.job).join(' ')} {...boardElement('home.recent-runs')}>
-      {heading}
+    <section aria-labelledby="recent-runs-heading" className={cn(RAIL_PANEL, 'space-y-3 max-sm:!pb-0')} data-recent-runs={pages.map((p) => p.job).join(' ')} {...boardElement('home.recent-runs')}>
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="recent-runs-heading" className="text-section-title text-content-primary max-sm:sr-only">Recent runs</h2>
+        <RailAll href={runsHref({ job: pages[0].job })} count={total} what="runs" data-runs-link="" />
+      </div>
       {pages.map(({ job, page }, index) => {
         const info = jobInfo(job, catalogue)
         const measure = measures.get(job) ?? measureFor(job, [], [])
         return (
           // HomePhone draws one job's latest three runs: the others are a tap away on Runs.
-          <div key={job} className={cn('space-y-0.5', index > 0 && 'max-sm:hidden')} data-recent-job={job}>
-            <div className="flex items-baseline justify-between gap-3 border-b border-[var(--line)] pb-1 text-caption">
-              <h3 className="font-medium text-content-primary">{info.name}</h3>
-              <span className="truncate text-content-muted">{measure.title}</span>
+          <div key={job} className={cn('space-y-1.5', index > 0 && 'max-sm:hidden')} data-recent-job={job}>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-[var(--line)] pb-1 text-caption">
+              <h3 className="shrink-0 whitespace-nowrap text-[13px] font-medium text-content-primary">{info.name}</h3>
+              <span className="text-content-muted">{railMeasure(measure)}</span>
             </div>
-            <ul>{page.items.slice(0, recentFor(index)).map((r, i) => <RecentRun key={r.testId} run={r} measure={measure} color={markColor(families.get(r.thesisId) ?? 'Other', held)} className={i >= PHONE_RECENT ? 'max-sm:hidden' : undefined} />)}</ul>
+            {/* A line of time, newest first: each run a node on it, the newest filled; the node's colour is its thesis's, written once in its row. */}
+            <ol className="relative ml-[5px] space-y-1 border-l border-[var(--line-strong)] pb-0.5 pl-4 pt-1">
+              {page.items.slice(0, recentFor(index)).map((r, i, list) => (
+                <RecentRun
+                  key={r.testId}
+                  run={r}
+                  measure={measure}
+                  color={markColor(families.get(r.thesisId) ?? 'Other', held)}
+                  named={i === 0 || list[i - 1].thesisId !== r.thesisId}
+                  newest={r.testId === newest}
+                  className={i >= PHONE_RECENT ? 'max-sm:hidden' : undefined}
+                />
+              ))}
+            </ol>
           </div>
         )
       })}
-      <p className="pt-1 text-label-sm">
-        <Link href={runsHref({ job: pages[0].job })} className="inline-flex min-h-6 items-center text-content-primary underline underline-offset-2" data-runs-link="">
-          Runs{total !== null ? ` · ${total}` : ''}
-        </Link>
-      </p>
     </section>
   )
 }
@@ -367,244 +538,216 @@ export function RecentRuns({ reads, catalogue, measures, families, held, total }
 /** HomePhone's recent runs: the first job's latest three. */
 const PHONE_RECENT = 3
 
-function RecentRun({ run, measure, color, className }: { run: RunIndexItem; measure: Measure; color: string; className?: string }) {
+function RecentRun({ run, measure, color, named, newest, className }: { run: RunIndexItem; measure: Measure; color: string; /** The first of a thesis's runs in a row: a little air above it. */ named: boolean; newest: boolean; className?: string }) {
   const { value, reason } = runValue(run, measure)
   const why = missingReason(reason)
+  const facts = [
+    run.horizons && run.horizons.length > 0 ? run.horizons.map(horizonShort).join(', ') : null,
+    // Two decimals, as the Runs table writes a run's coins.
+    run.cost !== null ? `${run.cost.toFixed(2)} coins` : null,
+  ].filter((f): f is string => f !== null)
   return (
-    <li className={className}>
-      <Link href={labHref.run(run.testId)} data-recent-run={run.testId} className="grid min-h-8 grid-cols-[3.25rem_minmax(0,1fr)_auto_1rem] sm:min-h-9 items-center gap-x-3 rounded-md px-1 hover:bg-[var(--surface-soft)]">
-        <span className="font-mono text-[12px] text-content-muted">{formatDay(run.at) ?? ''}</span>
-        <span className="flex min-w-0 items-center gap-2">
-          <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: color }} />
-          <span className="truncate text-body-sm text-content-primary" title={run.thesisTitle}>{run.thesisTitle}</span>
+    <li className={cn(named && 'pt-1 first:pt-0', className)}>
+      <Link
+        href={labHref.run(run.testId)}
+        data-recent-run={run.testId}
+        data-thesis-ref={run.thesisId}
+        data-newest={newest ? '' : undefined}
+        className="relative flex min-h-11 items-center justify-between gap-3 rounded-md px-2.5 py-1 hover:brightness-125 focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+        style={{ backgroundColor: `color-mix(in srgb, ${color} ${newest ? 24 : 13}%, transparent)` }}
+      >
+        {/* The run's node on the line: a ring, or filled with a halo for the newest run of all, as the latest dot of a strip. */}
+        <span
+          aria-hidden="true"
+          className={cn('absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full', newest ? 'h-3 w-3' : 'h-2.5 w-2.5 border-2 bg-[var(--surface)]')}
+          style={{ left: '-17px', ...(newest ? { background: color, boxShadow: `0 0 0 4px color-mix(in srgb, ${color} 24%, transparent)` } : { borderColor: color }) }}
+        />
+        <span className="min-w-0">
+          <span className="sr-only">{run.thesisTitle}: </span>
+          <span className="flex items-baseline gap-2 whitespace-nowrap">
+            <span className="text-[14px] font-medium text-content-primary">{run.variants > 1 ? `${run.variants} variants` : runWord(run)}</span>
+            <span className="font-mono text-[12px] text-content-secondary">{formatDay(run.at) ?? ''}</span>
+          </span>
+          {/* What was run, to tell one run from another: its horizon and what it cost, each only where it is served. */}
+          {facts.length > 0 ? <span className="block font-mono text-[12px] leading-snug text-content-muted" data-recent-facts="">{facts.join(' · ')}</span> : null}
         </span>
-        <span className="text-right text-[14px]">
-          {value === null ? <MissingValue variant="label" reason={why.word} detail={why.detail ?? undefined} subject={measure.title} /> : <MeasureValue value={value} kind={measure.kind} />}
+        <span className="flex shrink-0 items-center gap-2 text-right">
+          {value === null ? (
+            <NoNumber why={why} subject={measure.title} />
+          ) : (
+            <span className="whitespace-nowrap">
+              <MeasureValue value={value} kind={measure.kind} className="text-[14px] leading-none" />
+              {measure.kind === 'points' ? <span className="ml-1 font-mono text-[12px] text-content-muted">pts</span> : null}
+            </span>
+          )}
+          {run.kept ? <Check role="img" aria-label="Kept" className="h-3.5 w-3.5 text-content-primary" strokeWidth={2} /> : null}
         </span>
-        <span>{run.kept ? <Check role="img" aria-label="Kept" className="h-3.5 w-3.5 text-content-primary" strokeWidth={2} /> : null}</span>
       </Link>
     </li>
   )
 }
 
-/** The jobs a run can do, each with its tag (round-3 Home, "Start by job"): on first use at every width; under the theses from 640 px up (the phone board has none). */
-export function StartByJob({ jobs, viewer, notOnPhone = false }: { jobs: readonly CapabilityJob[]; viewer: Viewer; notOnPhone?: boolean }) {
+/** A job's colour on its "Start by job" card; a job without one is drawn in the accent. */
+const JOB_COLOR: Readonly<Record<string, string>> = { beat: 'var(--job-beat)', rise: 'var(--job-rise)', barrier: 'var(--job-barrier)' }
+
+/** What a job measures, drawn small: ahead of a benchmark's line, above 0, a gain bar reached before a loss bar. No values: a picture of the question. */
+function JobDiagram({ job, color }: { job: string; color: string }) {
+  const ink = 'var(--text)'
+  const frame = { viewBox: '0 0 150 54', fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true, className: 'block h-10 w-[164px] max-w-full sm:h-[59px]' }
+  if (job === 'beat') {
+    return (
+      <svg {...frame}>
+        <path d="M4 46 L36 40 L68 39 L104 31 L138 28" stroke={ink} strokeOpacity={0.6} strokeWidth={2} />
+        <path d="M138 28V9" stroke={color} strokeWidth={8} strokeOpacity={0.4} strokeLinecap="butt" />
+        <path d="M4 46 L34 34 L64 36 L102 18 L138 9" stroke={color} strokeWidth={3} />
+        <circle cx={138} cy={28} r={3.5} fill={ink} fillOpacity={0.85} />
+        <circle cx={138} cy={9} r={5} fill={color} stroke={ink} strokeWidth={2} />
+      </svg>
+    )
+  }
+  if (job === 'rise') {
+    return (
+      <svg {...frame}>
+        <path d="M40 36 L72 34 L104 19 L132 9 V36 Z" fill={color} fillOpacity={0.3} />
+        <path d="M4 36H146" stroke={ink} strokeOpacity={0.7} strokeWidth={2} />
+        <path d="M4 36 L24 44 L40 36 L72 34 L104 19 L132 9" stroke={color} strokeWidth={3} />
+        <circle cx={132} cy={9} r={5} fill={color} stroke={ink} strokeWidth={2} />
+        <text x={138} y={51} fontFamily="var(--font-mono)" fontSize={12} fill={ink}>0</text>
+      </svg>
+    )
+  }
+  if (job === 'barrier') {
+    return (
+      <svg {...frame}>
+        <rect x={4} y={5} width={118} height={6} rx={3} fill="var(--up)" />
+        <rect x={4} y={43} width={118} height={6} rx={3} fill="var(--down)" />
+        <path d="M6 27 L26 33 L44 23 L62 36 L80 22 L100 9" stroke={ink} strokeWidth={3} />
+        <circle cx={100} cy={8} r={5.5} fill="var(--up)" stroke={ink} strokeWidth={2} />
+        <text x={129} y={13} fontFamily="var(--font-mono)" fontSize={12} fill="var(--up)">+X</text>
+        <text x={129} y={51} fontFamily="var(--font-mono)" fontSize={12} fill="var(--down)">−Y</text>
+      </svg>
+    )
+  }
+  return <span aria-hidden="true" className="block h-[59px]" />
+}
+
+/**
+ * The jobs a run can do (round-3 Home, "Start by job"; FV, 2026-12-08). A job that can be run
+ * today is a card in its own colour, led by a picture of what it measures, and opens a new thesis
+ * on that job. A job that cannot is a block too, on the dark ground of the site's state picture
+ * (`PromptMark`: the constellation and glyph of its status) with the status in words, never a link
+ * (FV-34: what is not built is shown as such). At every width; a phone draws the cards three
+ * across and folds the jobs still coming behind one line.
+ */
+export function StartByJob({ jobs, startable, counts = new Map(), viewer }: {
+  jobs: readonly CapabilityJob[]
+  /** The ids of the jobs a new thesis can start on today (served available, and a draft can say them). */
+  startable: ReadonlySet<string>
+  /** What the reader already has on a job: its theses, and its runs where the run index says. */
+  counts?: ReadonlyMap<string, Readonly<{ theses: number; runs: number | null }>>
+  viewer: Viewer
+}) {
   const shown = jobs.filter((j) => !j.example)
   if (shown.length === 0) return null
+  const open = shown.filter((j) => startable.has(j.id))
+  const coming = shown.filter((j) => !startable.has(j.id))
+  const plural = (n: number, word: string) => `${word}${n === 1 ? '' : 's'}`
   return (
-    <section aria-labelledby="start-by-job-heading" className={cn('space-y-3', notOnPhone && 'hidden sm:block')} data-start-by-job="" {...boardElement('home.start-by-job')}>
+    <section aria-labelledby="start-by-job-heading" className="space-y-3" data-start-by-job="" {...boardElement('home.start-by-job')}>
       <div className="flex flex-wrap items-baseline gap-x-3">
         <h2 id="start-by-job-heading" className="text-section-title text-content-primary">Start by job</h2>
-        <span className="text-caption text-content-muted">Each run does one job</span>
+        <span className="text-caption text-content-muted max-sm:sr-only">Pick the question a new thesis will answer</span>
       </div>
-      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
-        {shown.map((j) => {
-          const tag = capabilityTag(j.availability, viewer)
-          return (
-            <li key={j.id} className="space-y-2 rounded-md border border-[var(--line)] bg-[var(--surface)] p-3" data-job={j.id}>
-              <p className="text-body-sm font-medium text-content-primary">{j.name}</p>
-              <AvailTag tag={tag.tag} reason={tag.reason} />
-            </li>
-          )
-        })}
-      </ul>
-    </section>
-  )
-}
-
-/**
- * The key to the run marks (round-3 Home: "● Latest run ○ Earlier ✓ Kept ▨ Chance range";
- * HomePhone: "● Latest ○ Earlier ✓ Kept"). Fixed labels, drawn as content. The "Chance range"
- * item keys the hatched band a strip draws (`rangeKey`): drawn only when a band is, when the plan
- * withholds it ("Locked · plan"), or as "Being built" when nothing serves it; otherwise there is
- * no band to key and no item. On a phone the item wraps to a second line rather than leave.
- */
-export function HomeLegend({ range }: { range: RangeKey }) {
-  const item = 'inline-flex items-center gap-1.5 whitespace-nowrap'
-  return (
-    <p className="flex min-h-6 w-fit flex-wrap items-center gap-x-4 gap-y-1 text-caption text-content-secondary" aria-label="Key to the run marks" {...boardElement('home.legend')}>
-      <span className={item}>
-        <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-content-secondary" />
-        <span>Latest<span className="hidden sm:inline"> run</span></span>
-      </span>
-      <span className={item}>
-        <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full border-2 border-content-secondary" />
-        Earlier
-      </span>
-      <span className={item}>
-        <Check aria-hidden="true" className="h-3 w-3" strokeWidth={2} />
-        Kept
-      </span>
-      {range.state === 'none' ? null : (
-        <span className={item} data-legend-range={range.state}>
-          <span aria-hidden="true" className={cn(RANGE_HATCH, 'relative')}>
-            <span className="absolute inset-y-0 left-0 w-px bg-[var(--line-strong)]" />
-            <span className="absolute inset-y-0 right-0 w-px bg-[var(--line-strong)]" />
-          </span>
-          Chance range
-          {range.state === 'locked' ? (
-            // The plan withholds the range: its reason in the result pages' words ("Locked · plan").
-            <MissingValue variant="label" reason={reasonWord(range.reason)} detail={reasonText(range.reason)} subject="Chance range" className="ml-0.5" />
-          ) : range.state === 'not-served' ? (
-            <BeingBuiltBadge className="ml-0.5" />
-          ) : null}
-        </span>
-      )}
-    </p>
-  )
-}
-
-/** A two-run axis in the pair's job measure: each run as a mark, A in ink, B in the accent (FV-35: a named pair, not a family). */
-function PairStrip({ a, b, measure }: { a: number; b: number; measure: Measure }) {
-  const scale = measureFor(measure.kind === 'points' ? 'beat' : null, [], [a, b])
-  const x = (v: number) => position(v, scale) * 100
-  return (
-    <div className="space-y-1">
-      <div role="img" aria-label={`A ${formatMeasure(a, measure.kind)}, B ${formatMeasure(b, measure.kind)}, ${measure.title.toLowerCase()}`} className="relative h-6" data-pair-strip={measure.kind}>
-        <span aria-hidden="true" className="absolute inset-x-0 top-1/2 h-px bg-[var(--line)]" />
-        <span aria-hidden="true" className="absolute top-1 h-4 w-px bg-[var(--line-strong)]" style={{ left: `${x(0)}%` }} />
-        <span aria-hidden="true" className="absolute top-1/2 h-0.5 -translate-y-1/2 bg-content-secondary" style={{ left: `${Math.min(x(a), x(b))}%`, width: `${Math.abs(x(b) - x(a))}%` }} />
-        <span aria-hidden="true" className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--text)]" style={{ left: `${x(a)}%` }} />
-        <span aria-hidden="true" className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--color-accent)]" style={{ left: `${x(b)}%` }} />
-      </div>
-      <div aria-hidden="true" className="flex justify-between font-mono text-[12px] text-content-muted">
-        <span>{tickLabel(scale.min, measure.kind)}</span>
-        <span>{measure.kind === 'points' ? '0' : tickLabel(0, measure.kind)}</span>
-        <span>{tickLabel(scale.max, measure.kind)}</span>
-      </div>
-    </div>
-  )
-}
-
-/** The gap A − B (the compare's total points: the two runs' returns after costs, in percentage points) with its served 90% range, on a symmetric axis. */
-function GapBar({ point, range }: { point: number; range: readonly [number, number] }) {
-  const reach = Math.max(20, ...[point, ...range].map((v) => Math.ceil(Math.abs(v) / 10) * 10))
-  const x = (v: number) => ((v + reach) / (2 * reach)) * 100
-  return (
-    <div className="space-y-1">
-      <div role="img" aria-label={`Gap A − B ${formatMeasure(point, 'points')} points, 90% range ${formatMeasure(range[0], 'points')} to ${formatMeasure(range[1], 'points')}`} className="relative h-5">
-        <span aria-hidden="true" className="absolute top-0.5 h-4 w-px bg-[var(--line-strong)]" style={{ left: `${x(0)}%` }} />
-        <span aria-hidden="true" className="absolute top-1/2 h-px bg-[var(--text)]" style={{ left: `${x(range[0])}%`, width: `${x(range[1]) - x(range[0])}%` }} />
-        <span aria-hidden="true" className="absolute top-1 h-3 w-px bg-[var(--text)]" style={{ left: `${x(range[0])}%` }} />
-        <span aria-hidden="true" className="absolute top-1 h-3 w-px bg-[var(--text)]" style={{ left: `${x(range[1])}%` }} />
-        <span aria-hidden="true" className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 bg-[var(--color-accent)]" style={{ left: `${x(point)}%` }} />
-      </div>
-      <div aria-hidden="true" className="flex justify-between font-mono text-[12px] text-content-muted">
-        <span>{tickLabel(-reach, 'points')}</span>
-        <span>0</span>
-        <span>{tickLabel(reach, 'points')}</span>
-      </div>
-    </div>
-  )
-}
-
-export type WorthComparingRead = Readonly<{
-  pair: Readonly<{ a: RunIndexItem; b: RunIndexItem; job: Job }>
-  /** The pair's job measure (points for beat, return for the others), as its job group draws it. */
-  measure: Measure
-  /** The compare read of A against B, the order Compare opens: its served difference is A − B. */
-  comparison: Readonly<{ ok: true; data: RunComparison } | { ok: false; error: ModelLabError }>
-}> | null
-
-/** "· same job" when both runs serve the same job; until both serve one, in place as Being built. */
-function SameJob({ a, b }: { a: RunIndexItem; b: RunIndexItem }) {
-  if (a.job === null || b.job === null) return <BeingBuiltCell subject="Job" width={80} height={20} />
-  return <span className="shrink-0 font-mono text-[12px] text-content-muted" data-pair-job={a.job === b.job ? 'same' : 'different'}>· {a.job === b.job ? 'same job' : 'different jobs'}</span>
-}
-
-/**
- * Two runs of one thesis side by side (round-3 Home rail): A and B with their values in the job's
- * measure, both on one axis, the gap A − B with its served 90% range, the settings that differ,
- * and Compare, which opens the same order (A, B), so its sign is the card's. The pair is the
- * thesis's newest two finished single runs in the reads the home already made; the gap is one
- * compare read. No pair: the block's empty state, never a made-up pair.
- */
-export function WorthComparing({ read, families, held, unread }: { read: WorthComparingRead; families: ReadonlyMap<string, string>; held: ReadonlySet<FamilyHue>; unread: boolean }) {
-  const heading = <h2 id="worth-comparing-heading" className="text-section-title text-content-primary">Worth comparing</h2>
-  const frame = 'min-h-[330px] space-y-3'
-  // The index not open: the block in place, at its size, as Being built.
-  if (unread) {
-    return (
-      <BeingBuilt size="rail" height={330} label="Worth comparing" headingLevel="h2" element="home.worth-comparing">
-        Two runs of one thesis, side by side, with the gap between them and its range.
-      </BeingBuilt>
-    )
-  }
-  if (!read) {
-    const copy = stateCopy('lab.home.compare.none')
-    return (
-      <section aria-labelledby="worth-comparing-heading" className={frame} data-worth-comparing="none" {...boardElement('home.worth-comparing')}>
-        {heading}
-        <PromptPanel
-          surface={copy.surface}
-          status={copy.status}
-          statusLabel={copy.statusLabel}
-          title={copy.title}
-          description={copy.description}
-          actions={<Link href={runsHref({})} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</Link>}
-        />
-      </section>
-    )
-  }
-  const { a, b } = read.pair
-  const measure = read.measure
-  // The pair was picked for having a value in this measure on both sides.
-  const av = runValue(a, measure).value as number
-  const bv = runValue(b, measure).value as number
-  const family = families.get(a.thesisId) ?? 'Other'
-  const diff = read.comparison.ok ? read.comparison.data.difference : null
-  const gap = diff?.totalPoints
-  const range = gap?.interval90 ?? null
-  const settings = read.comparison.ok ? (read.comparison.data.configDiff ?? []).slice(0, 2) : []
-  const side = (letter: 'A' | 'B', run: RunIndexItem, value: number) => (
-    <li className="grid grid-cols-[1.25rem_auto_minmax(0,1fr)_auto] items-center gap-x-2.5" data-pair-side={letter}>
-      <span aria-hidden="true" className={cn('inline-flex h-5 w-5 items-center justify-center rounded-[3px] font-mono text-[12px] font-medium', letter === 'A' ? 'bg-[var(--text)] text-[var(--bg)]' : 'bg-[var(--color-accent)] text-[var(--bg)]')}>{letter}</span>
-      <span className="font-mono text-[14px] text-content-primary"><span className="sr-only">{letter}: </span>{formatDay(run.at) ?? ''}</span>
-      <span className="truncate font-mono text-[12px] text-content-muted">{run.models?.length === 1 ? modelShort(run.models[0]) : ''}</span>
-      <MeasureValue value={value} kind={measure.kind} className="text-[14px]" />
-    </li>
-  )
-  return (
-    <section aria-labelledby="worth-comparing-heading" className={frame} data-worth-comparing={`${a.testId} ${b.testId}`} {...boardElement('home.worth-comparing')}>
-      {heading}
-      <div className="flex min-w-0 items-center gap-2 overflow-hidden">
-        <FamilyMark family={family} held={held} className="min-w-0 max-w-full text-body-sm">
-          <span className="block truncate" title={a.thesisTitle}>{a.thesisTitle}</span>
-        </FamilyMark>
-        <SameJob a={a} b={b} />
-      </div>
-      <ul className="space-y-1.5">
-        {side('A', a, av)}
-        {side('B', b, bv)}
-      </ul>
-      <PairStrip a={av} b={bv} measure={measure} />
-      <div className="space-y-1" data-pair-gap="">
-        <p className="font-mono text-[12px] text-content-secondary">Gap A − B, 90% range</p>
-        {gap && gap.point !== null && range ? (
-          <GapBar point={gap.point} range={range} />
-        ) : read.comparison.ok ? (
-          <MissingValue variant="label" reason={missingReason(read.comparison.data.unavailable.difference ?? gap?.intervalUnavailable ?? undefined).word} subject="Gap A − B" />
-        ) : (
-          <MissingValue variant="label" reason={MISSING_REASON.notLoaded} subject="Gap A − B" />
-        )}
-      </div>
-      {settings.length > 0 ? (
-        <ul className="space-y-0.5 text-caption text-content-secondary" data-pair-settings="">
-          {settings.map((d) => (
-            <li key={d.key}>
-              <span className="text-content-muted">{d.label}</span>{' '}
-              {d.a ?? <MissingValue reason={MISSING_REASON.notRecorded} subject={`${d.label}, A`} />} → {d.b ?? <MissingValue reason={MISSING_REASON.notRecorded} subject={`${d.label}, B`} />}
-            </li>
-          ))}
+      {open.length > 0 ? (
+        <ul className="grid grid-cols-3 gap-2 sm:gap-3">
+          {open.map((j) => {
+            const color = JOB_COLOR[j.id] ?? 'var(--accent)'
+            const has = counts.get(j.id)
+            return (
+              <li key={j.id}>
+                <Link
+                  href={labHref.newThesis({ job: j.id })}
+                  data-job={j.id}
+                  className="group/job relative flex h-full min-h-[120px] flex-col overflow-hidden rounded-lg py-3 pl-3.5 pr-2.5 sm:min-h-[140px] sm:py-3.5 sm:pl-4 sm:pr-3 lg:pl-5 lg:pr-4 transition-[transform,box-shadow] hover:-translate-y-0.5 hover:shadow-[inset_0_0_0_1.5px_var(--accent),0_10px_24px_rgb(0_0_0/0.45)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                  style={{ background: `linear-gradient(115deg, color-mix(in srgb, ${color} 32%, var(--surface)) 0%, color-mix(in srgb, ${color} 16%, var(--surface)) 100%)` }}
+                >
+                  <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 group-hover/job:!bg-[var(--accent)]" style={{ background: color }} />
+                  <span className="flex items-start justify-between gap-2">
+                    <JobDiagram job={j.id} color={color} />
+                    {has ? (
+                      <span className="shrink-0 whitespace-nowrap text-right font-mono text-[12px] leading-normal text-content-secondary max-sm:hidden" data-job-counts="">
+                        {has.theses === 0 ? <>No theses<br />yet</> : <><b className="text-[13px] font-medium text-content-primary">{has.theses}</b> {has.theses === 1 ? 'thesis' : 'theses'}{has.runs !== null ? <><br /><b className="text-[13px] font-medium text-content-primary">{has.runs}</b> {plural(has.runs, 'run')}</> : null}</>}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="mt-auto flex items-center justify-between gap-3 pt-2">
+                    <span className="text-[15px] font-medium leading-tight text-content-primary sm:text-[18px] lg:text-[21px]">{j.name}</span>
+                    <span aria-hidden="true" className="hidden h-[30px] w-[30px] shrink-0 place-items-center sm:grid rounded-full bg-[color-mix(in_srgb,var(--bg)_40%,transparent)] text-content-primary group-hover/job:bg-[var(--accent)] group-hover/job:text-[var(--bg)]">
+                      <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
+                    </span>
+                  </span>
+                  {/* A phone's three cards are too narrow for a sentence each: the count stays, the question is read to assistive technology and written on the composer's first step. */}
+                  <span className="mt-0.5 text-[14px] leading-snug text-content-secondary max-sm:sr-only">{j.question}</span>
+                  {has ? <span aria-hidden="true" className="mt-1 font-mono text-[12px] leading-snug text-content-secondary sm:hidden">{has.theses === 0 ? 'No theses yet' : <>{has.theses} {has.theses === 1 ? 'thesis' : 'theses'}</>}</span> : null}
+                </Link>
+              </li>
+            )
+          })}
         </ul>
       ) : null}
-      <div className="flex items-center justify-between gap-3 pt-1">
-        <span className="font-mono text-[12px] text-content-muted">
-          {range ? `${range[0] <= 0 && range[1] >= 0 ? 'Could be luck' : 'Range clear of 0'} · ${formatMeasure(range[0], 'points')} to ${formatMeasure(range[1], 'points')}` : null}
-        </span>
-        <Link href={labHref.compare({ testId: a.testId, variantId: null }, { testId: b.testId, variantId: null })} className={buttonClass({ variant: 'secondary', size: 'sm' })} data-pair-compare="">Compare</Link>
-      </div>
+      {coming.length > 0 ? (
+        <div data-jobs-coming={coming.length}>
+          {/* A phone folds the jobs that cannot start yet behind one line; from 640 px they always show. */}
+          <JobFold kind="more" defaultOpen={false} toggleClassName="min-h-11 items-center justify-between rounded-md border border-[var(--line)] bg-[var(--bg)] px-3 text-[14px] font-medium text-content-primary" head={<><span>{coming.length} more coming</span><ChevronDown aria-hidden="true" className="h-4 w-4 text-content-muted" strokeWidth={1.75} /></>}>
+          <div className="space-y-2">
+          <h3 className="text-[13px] font-medium text-content-primary">{coming.length} more coming</h3>
+          <ul className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+            {coming.map((j) => {
+              const tag = capabilityTag(j.availability, viewer)
+              // Waiting on a decision is a warning; anything else is nothing yet.
+              const status = tag.tag === 'Needs a decision' ? 'warning' : 'empty'
+              return (
+                // The site's state picture on its own dark ground, which the whole block shares; the state in words beside it.
+                <li key={j.id} data-job={j.id} data-job-state={status} title={tag.reason ?? undefined} className="flex min-h-[52px] items-center gap-1 overflow-hidden rounded-md border border-[var(--line)] bg-[var(--bg)] pr-3">
+                  <PromptMark status={status} />
+                  <span className="min-w-0">
+                    <span className={cn('block whitespace-nowrap font-mono text-[12px] uppercase tracking-[0.08em]', status === 'warning' ? 'text-content-primary' : 'text-content-muted')} data-job-status="">{tag.tag}{tag.reason ? <span className="sr-only">. {tag.reason}</span> : null}</span>
+                    <span className="block text-[14px] font-medium leading-snug text-content-primary">{j.name}</span>
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+          </div>
+          </JobFold>
+        </div>
+      ) : null}
     </section>
+  )
+}
+
+/**
+ * The key to the hatched band a strip draws (`rangeKey`). The marks themselves carry no key (FV,
+ * 2026-12-08: the legend "Latest run, Earlier, Kept" was removed from every width). This one item
+ * is drawn only when a band is, when the plan withholds it ("Locked · plan"), or as "Being built"
+ * when nothing serves it (FV-34: what is withheld or not built is said); otherwise nothing.
+ */
+export function HomeLegend({ range }: { range: RangeKey }) {
+  if (range.state === 'none') return null
+  return (
+    <p className="flex min-h-6 w-fit items-center gap-1.5 whitespace-nowrap text-caption text-content-secondary" data-range-key="" data-legend-range={range.state}>
+      <span aria-hidden="true" className={cn(RANGE_HATCH, 'relative')}>
+        <span className="absolute inset-y-0 left-0 w-px bg-[var(--line-strong)]" />
+        <span className="absolute inset-y-0 right-0 w-px bg-[var(--line-strong)]" />
+      </span>
+      Chance range
+      {range.state === 'locked' ? (
+        // The plan withholds the range: its reason in the result pages' words ("Locked · plan").
+        <MissingValue variant="label" reason={reasonWord(range.reason)} detail={reasonText(range.reason)} subject="Chance range" className="ml-0.5" />
+      ) : range.state === 'not-served' ? (
+        <BeingBuiltBadge className="ml-0.5" />
+      ) : null}
+    </p>
   )
 }
 

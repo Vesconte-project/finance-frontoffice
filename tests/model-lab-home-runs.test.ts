@@ -4,7 +4,7 @@ import { parseCapabilities } from '../lib/model-lab/capabilities'
 import { ModelLabError, type ThesisSummary } from '../lib/model-lab/contract'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, fixtureWorldName, parseFixtureState, resetFixtureWorld, worldNamed, type FixtureState } from '../lib/model-lab/fixtures/source'
-import { benchmarkSymbol, formatMeasure, groupMeasure, jobsToRead, latestPair, lineBand, measureFor, modelShort, position, rangeKey, rangeRows, thesisRuns, tickLabel, totalRuns, worthComparing } from '../lib/model-lab/run-strip'
+import { benchmarkGroups, benchmarkSymbol, formatMeasure, groupMeasure, jobsToRead, latestPair, lineBand, measureFor, modelShort, position, rangeKey, rangeRows, thesisRuns, tickLabel, totalRuns } from '../lib/model-lab/run-strip'
 import { readDatasetStamp, readResolvedDataset } from '../lib/model-lab/dataset'
 import { reasonText, reasonWord } from '../lib/model-lab/results'
 import { RECENT_RUNS, jobInfo, modelsByJob, recentRunsJob, stocksLabel, thesesByJob, thesisFamily } from '../lib/model-lab/lab-home'
@@ -324,17 +324,8 @@ test('a thesis’s strip: runs with a value, oldest first, the newest filled; a 
   assert.equal(totalRuns(page(runs)), 4 + 3 + 2)
 })
 
-test('worth comparing picks the newest two finished single runs of one thesis from reads already made; A the older', () => {
+test('the newest two finished single runs of one thesis make its pair, A the older; the jobs the home reads', () => {
   const runs = [points({ testId: 'b2', thesisId: 'b', variants: 4 }, null), points({ testId: 'a2', thesisId: 'a' }, 3), points({ testId: 'b1', thesisId: 'b' }, 2), points({ testId: 'a1', thesisId: 'a' }, 1)]
-  const pair = worthComparing([page(runs)])!
-  assert.deepEqual([pair.a.testId, pair.b.testId], ['a1', 'a2'])
-  assert.equal(worthComparing([page([points({ testId: 'a1' }, 1)])]), null)
-  assert.equal(pair.job, 'beat')
-  // A job read in return: the pair needs a return on both sides, never points (review: "never a non-points job in points").
-  const rise = (testId: string, ret: number | null): RunIndexItem => item({ testId, thesisId: 'r', job: 'rise', numbers: { returnAfterCosts: ret, benchmarkReturn: null, worstFall: null, excessPoints: null, excessPointsInterval90: null, unavailable: { excessPoints: 'not_served', ...(ret === null ? { returnAfterCosts: 'not_completed' } : {}) } } })
-  const risePair = worthComparing([{ ...page([rise('r2', 4.1), rise('r1', -2.3)]), job: 'rise' }])!
-  assert.deepEqual([risePair.a.testId, risePair.b.testId, risePair.job], ['r1', 'r2', 'rise'])
-  assert.equal(worthComparing([{ ...page([rise('r2', null), rise('r1', -2.3)]), job: 'rise' }]), null)
   assert.deepEqual(Object.values(latestPair(runs.filter((r) => r.thesisId === 'a'))!).map((r) => r.testId), ['a1', 'a2'])
   // The jobs read: tested ones, in group order, at most four; drafts only and no job are not read.
   const t = (status: 'draft' | 'tested') => ({ thesis: { status } as ThesisSummary })
@@ -471,4 +462,16 @@ test('a group’s scale holds a served range beyond its runs, and a very wide on
   assert.deepEqual([groupMeasure({ job: 'beat', theses: [{ thesis: thesis('a', 'beat', { testId: 'y', excessPoints: 3, excessPointsInterval90: [-250, 400] }) }] }, runs).max], [15])
   // Without a read, the lines' values alone.
   assert.equal(groupMeasure(group([-250, 400]), null).max, 15)
+})
+
+test('a points group splits by benchmark: one group per benchmark in first-seen order, each line keeping its place in the job\'s list', () => {
+  const line = (id: string, benchmark: string) => ({ thesis: { id, sentence: { benchmark } } }) as unknown as { thesis: ThesisSummary }
+  const groups = benchmarkGroups([line('a', 'market'), line('b', 'big-tech'), line('c', 'market'), line('d', 'peers')])
+  assert.deepEqual(groups.map((g) => [g.key, g.symbol, g.label, g.lines.map((l) => l.rank)]), [
+    ['SPY', 'SPY', 'SPY', [0, 2]],
+    ['QQQ', 'QQQ', 'QQQ', [1]],
+    ['peers', null, 'the rest of my list', [3]],
+  ])
+  // One benchmark: one group, so the home keeps a single axis.
+  assert.equal(benchmarkGroups([line('a', 'market'), line('b', 'market')]).length, 1)
 })

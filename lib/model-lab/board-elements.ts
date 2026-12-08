@@ -83,7 +83,8 @@ function PRICES_TO(page: BoardPage, board: string): BoardElement {
   return { id: `${page}.prices-to`, name: 'Prices to', board, at: { desktop: { width: 180, height: 32 }, tablet: { width: 180, height: 32 }, phone: { width: 180, height: 32 } } }
 }
 
-const NOT_ON_HOME_PHONE = 'HomePhone: one column of theses, recent runs and kept models, without it'
+/** FV-35 length: on a phone recent runs and kept models share one place, chosen with the segmented control; kept models is checked in e2e/model-lab-home.spec.ts. */
+const KEPT_ON_HOME_PHONE = 'HomePhone: kept models is the second part of the rail switch, one tap away in place'
 const NOT_ON_RUNS_PHONE = 'Runs: no phone board; a phone keeps date, run, value, kept and Open (FV-35 length)'
 
 /** The same size at every width (a fixed cell or stamp). */
@@ -163,20 +164,8 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
       at: { desktop: { width: 208, height: 28 }, tablet: { width: 208, height: 28 }, phone: { width: 150, height: 24 } },
     },
     {
-      // The key's words and marks need no data: drawn as content (FV-37 keeps "Being built" for unserved data).
-      // Its size is the three marks every strip draws (Latest run, Earlier, Kept); the board's 310 px adds the
-      // "Chance range" item, drawn only when there is a band to key, a lock or Being built (`rangeKey`).
-      id: 'home.legend', name: 'Legend', board: '1.1 · Lab home', drawn: 'content',
-      at: { desktop: { width: 200, height: 24 }, tablet: { width: 200, height: 24 }, phone: { width: 160, height: 24 } },
-    },
-    {
       id: 'home.price-stamp', name: 'Price stamp', board: '1.1 · Lab home',
       at: { desktop: { width: 176, height: 24 }, tablet: { width: 176, height: 24 }, phone: { width: 176, height: 24 } },
-    },
-    {
-      // A rail card beside the theses on the board; under them, full width, where the rail stacks.
-      id: 'home.worth-comparing', name: 'Worth comparing', board: '1.1 · Lab home',
-      at: { desktop: { width: 320, height: 330 }, tablet: { height: 330 }, phone: { absent: NOT_ON_HOME_PHONE } },
     },
     {
       // The group's axis over the strip column: the measure's name and its ticks (Home 220 × 36; HomePhone the column's width).
@@ -184,14 +173,15 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
       at: { desktop: { width: 208, height: 34 }, tablet: { width: 208, height: 34 }, phone: { width: 150, height: 34 } },
     },
     {
-      // The coins block and New thesis atop the rail (Home); full width under the counts on a phone (HomePhone).
+      // The coins ring and the alerts bell, at the right end of the home's opening line (New leads it on the left). The board drew a 320 × 56 block with a track and
+      // its words; the founder replaced it with a ring whose facts open on hover (FV, 2026-12-08), so the row is 44 high.
       id: 'home.coins', name: 'Coins and New thesis', board: '1.1 · Lab home',
-      at: { desktop: { width: 320, height: 56 }, tablet: { width: 320, height: 56 }, phone: { width: 340, height: 56 } },
+      at: { desktop: { width: 44, height: 44 }, tablet: { width: 44, height: 44 }, phone: { width: 44, height: 44 } },
     },
     {
       // Heights follow the account's models and runs; the board's width is the rail's.
       id: 'home.kept-models', name: 'Kept models', board: '1.1 · Lab home',
-      at: { desktop: { width: 320 }, tablet: { width: 320 }, phone: { width: 340 } },
+      at: { desktop: { width: 320 }, tablet: { width: 320 }, phone: { absent: KEPT_ON_HOME_PHONE } },
     },
     {
       id: 'home.recent-runs', name: 'Recent runs by job', board: '1.1 · Lab home',
@@ -199,7 +189,7 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
     },
     {
       id: 'home.start-by-job', name: 'Start by job', board: '1.1 · Lab home',
-      at: { desktop: { width: 1100, height: 150 }, tablet: { width: 700, height: 150 }, phone: { absent: NOT_ON_HOME_PHONE } },
+      at: { desktop: { width: 760, height: 150 }, tablet: { width: 700, height: 150 }, phone: { height: 150 } },
     },
   ],
   // Composer boards (round 3, Composer1..7): one page per step, at its `?step=` address. The step

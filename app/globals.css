@@ -4692,3 +4692,52 @@ html[data-universe-orb] [data-stock-ticker-layout] [data-selected-ticker-anchor]
     min-height: 44px;
   }
 }
+
+/*
+ * A strip's marks arrive one after another, each growing from its own place on the scale, so
+ * the eye lands on the latest run last. Nothing moves for a reader who asked for less motion.
+ */
+.lab-mark-in {
+  animation: lab-mark-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 70ms + 120ms);
+}
+
+.lab-band-in {
+  animation: lab-band-in 500ms ease-out both;
+  animation-delay: 80ms;
+}
+
+/* A job's colour on its "Start by job" card (Lab home): the card is about a job, not a stock family, and borrows the Lab's hues. */
+:root {
+  --job-beat: var(--fam-momentum);
+  --job-rise: var(--fam-value);
+  --job-barrier: var(--up);
+}
+
+/* The Lab home's rail names no thesis in words: pointing at one of its items lights the thesis's row (ThesisLight). */
+[data-thesis-row][data-lit] {
+  background-color: color-mix(in srgb, var(--mark) 16%, transparent);
+  box-shadow: inset 3px 0 0 var(--mark);
+  filter: none;
+  opacity: 1;
+}
+
+@keyframes lab-mark-in {
+  from {
+    opacity: 0;
+    scale: 0.2;
+  }
+}
+
+@keyframes lab-band-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lab-mark-in,
+  .lab-band-in {
+    animation: none;
+  }
+}

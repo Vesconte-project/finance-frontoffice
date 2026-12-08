@@ -278,6 +278,23 @@ function Badge({ status }: { status: PromptStatus }) {
   )
 }
 
+/**
+ * A status's picture alone, small (the compact line's constellation and glyph, 56 × 44, on no
+ * ground of its own): for a block that is not a prompt but stands in a state all the same, such
+ * as a job the platform does not run yet. The block writes the state in words beside it; this
+ * draws nothing a reader of the words would miss.
+ */
+export function PromptMark({ status }: { status: PromptStatus }) {
+  return (
+    <span className={styles.prompt} data-status={status} data-surface="inline" data-compact="" data-mark="" aria-hidden="true">
+      <span className={styles.visual}>
+        <Constellation status={status} field={LINE} />
+        <Badge status={status} />
+      </span>
+    </span>
+  )
+}
+
 export default function PromptPanel({
   surface = 'dialog',
   status,

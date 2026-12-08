@@ -77,12 +77,11 @@ for (const viewport of Object.keys(BOARD_VIEWPORTS) as BoardViewport[]) {
     // The capabilities serve the research data's last day: the stamp reads it (Being built without it, below).
     expect(audit.states['home.price-stamp']).toBe('content')
     await expect(page.locator('[data-board-element="home.price-stamp"]:visible')).toHaveText(/^Prices to\s*[A-Z][a-z]{2} \d{1,2}, \d{4}$/, { useInnerText: true })
-    // The key needs no data: real words and marks, as on the board. The default account's beat thesis
-    // ends on a set, so no strip draws a range and there is no "Chance range" item to key.
-    expect(audit.states['home.legend']).toBe('content')
-    await expect(page.locator('[data-board-element="home.legend"]:visible')).toHaveText(viewport === 'phone' ? /^Latest\s*Earlier\s*Kept$/ : /^Latest run\s*Earlier\s*Kept$/, { useInnerText: true })
+    // No key to the marks (FV, 2026-12-08). The default account's beat thesis ends on a set, so no
+    // strip draws a range and there is no "Chance range" key either.
+    await expect(page.locator('[data-range-key]')).toHaveCount(0)
+    await expect(page.getByText('Earlier', { exact: true })).toHaveCount(0)
     if (viewport !== 'phone') {
-      expect(audit.states['home.worth-comparing']).toBe('content')
       expect(audit.states['home.start-by-job']).toBe('content')
     }
   })

@@ -1,4 +1,4 @@
-import { Check, Minus, X } from 'lucide-react'
+import { Check, Minus, X, History } from 'lucide-react'
 import type { CheckState } from '@/lib/model-lab/contract'
 import { cn } from '@/lib/utils'
 import { formatFullDay } from '@/lib/format-date'
@@ -86,9 +86,14 @@ export function PageTitle({ title, actions }: {
 /** The one line every Model Lab result page ends with. */
 export const PAST_DATA_NOTE = 'Past data only. Not a forecast, not advice.'
 
-/** The shared past-data footnote: one quiet line at the foot of a page. */
+/** The shared past-data note: one line beside the results it qualifies, led by the mark of looking back. */
 export function PastDataNote({ className }: { className?: string }) {
-  return <p className={cn('text-caption text-content-muted', className)} data-past-data-note="">{PAST_DATA_NOTE}</p>
+  return (
+    <p className={cn('inline-flex items-center gap-1.5 text-caption text-content-secondary', className)} data-past-data-note="">
+      <History aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-content-muted" strokeWidth={1.75} />
+      {PAST_DATA_NOTE}
+    </p>
+  )
 }
 
 const MINUS = '\u2212'

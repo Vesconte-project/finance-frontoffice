@@ -54,7 +54,8 @@ const missingValue = load('lib/missing-value.ts', {})
 const labHome = load('lib/model-lab/lab-home.ts', { './compare': { jobName: (job) => job }, './jobs': jobs })
 const alertsView = load('lib/model-lab/alerts-view.ts', { '../format-date': formatDate })
 const frame = load('lib/model-lab/frame.ts', {})
-const runStrip = load('lib/model-lab/run-strip.ts', {})
+const thesisSentence = load('lib/model-lab/thesis-sentence.ts', {})
+const runStrip = load('lib/model-lab/run-strip.ts', { './thesis-sentence': thesisSentence })
 const boardElements = { boardElement: (id) => ({ 'data-board-element': id }) }
 
 const common = {
@@ -82,6 +83,7 @@ const Home = load('components/model-lab/home/LabHome.tsx', {
   '@/lib/model-lab/lab-home': labHome,
   '@/lib/model-lab/run-index': runIndex,
   '@/lib/model-lab/run-strip': runStrip,
+  '@/lib/model-lab/thesis-sentence': thesisSentence,
   '@/lib/state-copy': { stateCopy: () => ({}) },
   // FOUNDATION: unserved elements draw Being built (no number inside), and board-element ids are data attributes.
   '@/components/ui/BeingBuilt': { default: Leaf, BeingBuiltCell: Leaf, BeingBuiltBadge: Leaf },
@@ -167,7 +169,8 @@ test('the Lab home thesis row prints its job’s measure as served: points for B
   const [group] = labHome.thesesByJob([parsedLine()], [], null)
   const html = render(Home.JobGroupBlock, groupProps(group, page))
   const latest = (h) => text(h.match(/data-latest-run="">([\s\S]*?)<time/)[1])
-  assert.equal(latest(html), 'Latest, Points ahead of SPY, after costs: +11.8')
+  // The number with its unit, then what SPY itself returned over the run (the figure the points are counted from).
+  assert.equal(latest(html), 'Latest, Points ahead of SPY, after costs: +11.8 pts vs SPY , which returned +39.4%')
   assert.match(text(html), /Points ahead of SPY, after costs/)
   assert.match(text(html), /vs SPY/)
   assert.doesNotMatch(html, /5112|3936|1175/)

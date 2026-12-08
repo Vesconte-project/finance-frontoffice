@@ -1,0 +1,30 @@
+/* The Lab home's stage: the market universe turns behind the site header and the
+   home's head (counts, key, coins), as it does behind a company, a ranking and the
+   calendar. The stage runs up under the fixed header by the space the app shell
+   (72px) and the Lab frame (1rem, 2.5rem from 768px) reserve above it, and out to
+   both edges of the window; its padding puts the content back exactly where the
+   Lab frame had it. The app shell clips the sideways overhang of a scrollbar. */
+.stage {
+  --lab-stage-rise: calc(72px + 1rem);
+  position: relative;
+  isolation: isolate;
+  margin-top: calc(var(--lab-stage-rise) * -1);
+  margin-inline: calc(50% - 50vw);
+  padding-top: var(--lab-stage-rise);
+  padding-inline: calc(50vw - 50%);
+}
+
+@media (min-width: 768px) {
+  .stage {
+    --lab-stage-rise: calc(72px + 2.5rem);
+  }
+}
+
+/* Where the universe pivots: the start of the counts line. Nothing is drawn here. */
+.pivot {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 0;
+  height: 0;
+}
