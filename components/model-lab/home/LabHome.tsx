@@ -241,7 +241,7 @@ function ThesisRow({ line, held, read, measure, viewer, info, banded = false }: 
           ) : line.kept > 0 ? (
             <span className="inline-flex items-center gap-1 text-[13px] text-content-primary">
               <Check aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />
-              {line.kept === 1 ? <span className="sr-only">Kept</span> : <span className="font-mono">{line.kept}<span className="sr-only"> kept</span></span>}
+              <span className="font-mono">{line.kept}<span className="sr-only"> kept</span></span>
             </span>
           ) : t.status === 'draft' && info.entry && info.entry.availability.state !== 'available' ? (
             <JobTag info={info} viewer={viewer} />

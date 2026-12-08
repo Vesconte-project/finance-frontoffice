@@ -196,7 +196,7 @@ test.describe('the home', () => {
     await expect(row.locator('[data-family]')).toHaveAttribute('data-family', 'value')
     await expect(row.locator('[data-latest-run] time')).toHaveText(/^[A-Z][a-z]{2} \d{1,2}$/)
     await expect(row.locator('[data-latest-run] [data-return]')).toHaveText(/[+−]\d+\.\d%/)
-    await expect(row.locator('[data-kept]')).toHaveText('Kept')
+    await expect(row.locator('[data-kept]')).toHaveText('1 kept')
     // No check counts, no lede; one shared footnote at the foot.
     expect(await list.innerText()).not.toMatch(/checks hold|\d+ ?\/ ?5\b/)
     await expect(page.locator('[data-past-data-note]')).toHaveText('Past data only. Not a forecast, not advice.')
