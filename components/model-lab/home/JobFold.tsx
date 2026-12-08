@@ -61,15 +61,25 @@ export default function JobFold({
   )
 }
 
+export type GroupItem = Readonly<{
+  node: ReactNode
+  /** A thesis row's place in the job's own order, which decides what the fold hides; a band's is its first row's. */
+  rank: number
+  /** A band over the rows of one benchmark: not a thesis, so "N more" does not count it. */
+  band?: boolean
+}>
+
 /**
  * A job group's thesis rows: the first `shown` (wide) or `phoneShown` (phone) drawn, the rest
- * behind one "Show N more" that counts what that width hides. One list, each row once.
+ * behind one "Show N more" that counts what that width hides. One list, each row once. A band
+ * shows while any row under it does.
  */
-export function GroupRows({ rows, shown, phoneShown }: { rows: readonly ReactNode[]; shown: number; phoneShown: number }) {
+export function GroupRows({ rows, shown, phoneShown }: { rows: readonly GroupItem[]; shown: number; phoneShown: number }) {
   const [open, setOpen] = useState(false)
   const id = useId()
-  const wide = Math.max(0, rows.length - shown)
-  const phone = Math.max(0, rows.length - phoneShown)
+  const theses = rows.filter((r) => !r.band).length
+  const wide = Math.max(0, theses - shown)
+  const phone = Math.max(0, theses - phoneShown)
   const list = 'divide-y divide-[var(--line-soft,var(--line))]'
   const toggle = (count: number, className: string) => (
     <button
@@ -89,8 +99,8 @@ export function GroupRows({ rows, shown, phoneShown }: { rows: readonly ReactNod
     <>
       <ul id={id} className={cn(list, 'border-t border-[var(--line-soft,var(--line))]')}>
         {rows.map((row, i) => (
-          <li key={i} className={cn(!open && i >= shown && 'hidden', !open && i >= phoneShown && i < shown && 'max-sm:hidden')}>
-            {row}
+          <li key={i} className={cn(!open && row.rank >= shown && 'hidden', !open && row.rank >= phoneShown && row.rank < shown && 'max-sm:hidden')} data-benchmark-band={row.band ? '' : undefined}>
+            {row.node}
           </li>
         ))}
       </ul>

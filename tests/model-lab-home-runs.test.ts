@@ -4,7 +4,7 @@ import { parseCapabilities } from '../lib/model-lab/capabilities'
 import { ModelLabError, type ThesisSummary } from '../lib/model-lab/contract'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, fixtureWorldName, parseFixtureState, resetFixtureWorld, worldNamed, type FixtureState } from '../lib/model-lab/fixtures/source'
-import { benchmarkSymbol, formatMeasure, groupMeasure, jobsToRead, latestPair, lineBand, measureFor, modelShort, position, rangeKey, rangeRows, thesisRuns, tickLabel, totalRuns, worthComparing } from '../lib/model-lab/run-strip'
+import { benchmarkGroups, benchmarkSymbol, formatMeasure, groupMeasure, jobsToRead, latestPair, lineBand, measureFor, modelShort, position, rangeKey, rangeRows, thesisRuns, tickLabel, totalRuns, worthComparing } from '../lib/model-lab/run-strip'
 import { readDatasetStamp, readResolvedDataset } from '../lib/model-lab/dataset'
 import { reasonText, reasonWord } from '../lib/model-lab/results'
 import { RECENT_RUNS, jobInfo, modelsByJob, recentRunsJob, stocksLabel, thesesByJob, thesisFamily } from '../lib/model-lab/lab-home'
@@ -471,4 +471,16 @@ test('a group’s scale holds a served range beyond its runs, and a very wide on
   assert.deepEqual([groupMeasure({ job: 'beat', theses: [{ thesis: thesis('a', 'beat', { testId: 'y', excessPoints: 3, excessPointsInterval90: [-250, 400] }) }] }, runs).max], [15])
   // Without a read, the lines' values alone.
   assert.equal(groupMeasure(group([-250, 400]), null).max, 15)
+})
+
+test('a points group splits by benchmark: one group per benchmark in first-seen order, each line keeping its place in the job\'s list', () => {
+  const line = (id: string, benchmark: string) => ({ thesis: { id, sentence: { benchmark } } }) as unknown as { thesis: ThesisSummary }
+  const groups = benchmarkGroups([line('a', 'market'), line('b', 'big-tech'), line('c', 'market'), line('d', 'peers')])
+  assert.deepEqual(groups.map((g) => [g.key, g.symbol, g.label, g.lines.map((l) => l.rank)]), [
+    ['SPY', 'SPY', 'SPY', [0, 2]],
+    ['QQQ', 'QQQ', 'QQQ', [1]],
+    ['peers', null, 'the rest of my list', [3]],
+  ])
+  // One benchmark: one group, so the home keeps a single axis.
+  assert.equal(benchmarkGroups([line('a', 'market'), line('b', 'market')]).length, 1)
 })

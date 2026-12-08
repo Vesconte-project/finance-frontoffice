@@ -8,7 +8,7 @@ import MissingValue from '@/components/ui/MissingValue'
 import PricesStamp from '@/components/model-lab/frame/PricesStamp'
 import PromptPanel from '@/components/ui/PromptPanel'
 import { buttonClass } from '@/components/ui/Button'
-import JobFold, { GroupRows } from '@/components/model-lab/home/JobFold'
+import JobFold, { GroupRows, type GroupItem } from '@/components/model-lab/home/JobFold'
 import { MeasureValue, RANGE_HATCH, RunStrip, StripAxis } from '@/components/model-lab/home/RunStrip'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { formatDay } from '@/lib/format-date'
@@ -22,7 +22,8 @@ import { MODELS_SHOWN, THESES_SHOWN, jobInfo, stocksLabel, thesisFamily, type Jo
 import { NOT_SERVED, type RunIndexItem, type RunIndexPage } from '@/lib/model-lab/run-index'
 import type { DatasetStamp } from '@/lib/model-lab/dataset'
 import { reasonText, reasonWord } from '@/lib/model-lab/results'
-import { benchmarkSymbol, formatMeasure, groupMeasure as measureOfGroup, lineBand, modelShort, lineValue, measureFor, position, runValue, thesisRuns, tickLabel, type Measure, type RangeKey } from '@/lib/model-lab/run-strip'
+import { horizonText } from '@/lib/model-lab/thesis-sentence'
+import { benchmarkGroups, benchmarkSymbol, formatMeasure, groupMeasure as measureOfGroup, lineBand, modelShort, lineValue, measureFor, position, runValue, thesisRuns, tickLabel, type Measure, type RangeKey } from '@/lib/model-lab/run-strip'
 import { missingReason, runsHref } from '@/lib/model-lab/runs-view'
 import { stateCopy } from '@/lib/state-copy'
 import { cn } from '@/lib/utils'
@@ -103,7 +104,7 @@ function StripCell({ thesis, read, measure, color }: { thesis: ThesisSummary; re
   if (unserved) return <BeingBuiltCell subject="Runs" className="h-6 w-full sm:h-7" element="home.run-strip" />
   return (
     <span className="relative block w-full min-w-0">
-      <RunStrip marks={runs.marks} measure={measure} color={color} name={thesis.statement} band={lineBand(thesis, runs.marks, measure)} track={false} className="h-6 sm:h-7" />
+      <RunStrip marks={runs.marks} measure={measure} color={color} name={thesis.statement} band={lineBand(thesis, runs.marks, measure)} track={false} stem className="h-6 sm:h-7" />
       {runs.marks.length === 0 && runs.runs.length > 0 ? (
         <span className="absolute inset-y-0 left-0 flex items-center bg-[var(--surface)] pr-1">
           <MissingValue variant="label" reason={missingReason(runValue(runs.runs[0], measure).reason).word} subject="Runs" />
@@ -157,7 +158,7 @@ function StripGrid({ measure }: { measure: Measure }) {
   )
 }
 
-function ThesisRow({ line, held, read, measure, viewer, info }: { line: ThesisLine; held: ReadonlySet<FamilyHue>; read: JobRunsRead; measure: Measure; viewer: Viewer; info: JobInfo }) {
+function ThesisRow({ line, held, read, measure, viewer, info, banded = false }: { line: ThesisLine; held: ReadonlySet<FamilyHue>; read: JobRunsRead; measure: Measure; viewer: Viewer; info: JobInfo; /** The row sits under its benchmark's band, which names the benchmark for it. */ banded?: boolean }) {
   const t: ThesisSummary = line.thesis
   const stocks = stocksLabel(t.assets)
   const day = formatDay(t.testedAt)
@@ -166,9 +167,13 @@ function ThesisRow({ line, held, read, measure, viewer, info }: { line: ThesisLi
   const runs = read?.ok && t.status !== 'draft' ? thesisRuns(read.data, t.id, measure) : null
   const latest = lineValue(t, measure)
   // A thesis with no run to draw is faded, the whole line, so it reads as nothing there yet: no colour, and it comes back to full ink under the pointer or focus (FV, 2026-12-08).
+  const plotted = runs !== null && runs.marks.length > 0
+  const horizons = (t.sentence?.horizons ?? t.horizons ?? []).map(horizonText).join(', ')
+  const first = plotted ? formatDay(runs.marks[0].at) : null
+  const last = plotted ? formatDay(runs.marks[runs.marks.length - 1].at) : null
   const idle = t.status === 'draft' || (runs !== null && runs.marks.length === 0)
   return (
-    <Link href={labHref.thesis(t.id)} data-thesis-idle={idle ? '' : undefined} className={cn(ROW, idle && 'opacity-55 grayscale transition-opacity hover:opacity-100 focus-visible:opacity-100', 'group/row rounded-md py-1.5 sm:-mx-2 sm:px-2 hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] sm:py-3.5')} data-thesis-row={t.id} data-thesis-run={t.testId ?? undefined}>
+    <Link href={labHref.thesis(t.id)} data-thesis-idle={idle ? '' : undefined} className={cn(ROW, idle && 'opacity-55 grayscale transition-opacity hover:opacity-100 focus-visible:opacity-100', 'group/row rounded-md py-1.5 sm:-mx-2 sm:px-2 hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] sm:py-3')} data-thesis-row={t.id} data-thesis-run={t.testId ?? undefined}>
         <span className="col-span-3 min-w-0 space-y-0.5 sm:col-span-1 sm:space-y-1.5">
           <FamilyMark family={thesisFamily(t)} held={held} className="items-start [&>span:first-child]:mt-1">
             <span className="whitespace-normal text-[15px] font-medium leading-snug" title={t.statement} data-thesis-statement="">{t.statement}</span>
@@ -180,7 +185,7 @@ function ThesisRow({ line, held, read, measure, viewer, info }: { line: ThesisLi
             data-thesis-facts=""
           >
             {stocks ? <span className="shrink-0 text-content-primary">{stocks}</span> : null}
-            {symbol ? <span data-thesis-benchmark="">vs {symbol}</span> : null}
+            {symbol && !banded ? <span data-thesis-benchmark="">vs {symbol}</span> : null}
             {runs ? (
               runs.count === null ? (
                 <MissingValue variant="label" reason={MISSING_REASON.notKnown} subject="Runs" />
@@ -191,9 +196,18 @@ function ThesisRow({ line, held, read, measure, viewer, info }: { line: ThesisLi
             ) : null}
           </span>
         </span>
-        <span className="relative flex min-w-0 items-center sm:self-stretch">
-          {runs && runs.marks.length > 0 ? <StripGrid measure={measure} /> : null}
-          <StripCell thesis={t} read={read} measure={measure} color={markColor(family, held)} />
+        <span className="relative flex min-w-0 items-center sm:flex-col sm:items-stretch sm:self-stretch">
+          {plotted ? <StripGrid measure={measure} /> : null}
+          <span className="flex w-full min-w-0 flex-1 items-center">
+            <StripCell thesis={t} read={read} measure={measure} color={markColor(family, held)} />
+          </span>
+          {/* The plot's foot: how far ahead the thesis looks, and the days its runs were made, so two rows are not read as one period. */}
+          {plotted ? (
+            <span className="relative -mx-[9px] mb-px hidden items-baseline justify-between gap-2 rounded-b-[5px] border-t border-[var(--line-soft,var(--line))] bg-[color-mix(in_srgb,var(--bg)_55%,var(--surface))] px-2.5 py-0.5 font-mono text-[12px] leading-5 text-content-muted sm:flex" data-strip-foot="">
+              <span className="truncate text-content-secondary">{horizons}</span>
+              <span className="shrink-0 whitespace-nowrap">{first && last && first !== last ? `${first} → ${last}` : last}</span>
+            </span>
+          ) : null}
         </span>
         <span className="block min-w-0 whitespace-nowrap max-sm:[&_*]:whitespace-normal sm:pl-4" data-latest-run="">
           {t.status === 'draft' ? (
@@ -204,10 +218,17 @@ function ThesisRow({ line, held, read, measure, viewer, info }: { line: ThesisLi
                 <span className="block text-[17px] leading-tight sm:text-[22px]" data-return="">
                   <span className="sr-only">Latest, {measure.title}: </span>
                   <MeasureValue value={latest.value} kind={measure.kind} />
+                  {measure.kind === 'points' ? <span className="ml-1.5 font-mono text-[12px] text-content-muted">pts</span> : null}
                 </span>
               ) : (
                 <NoNumber why={missingReason(latest.reason)} subject={measure.title} />
               )}
+              {/* What the benchmark itself returned over the run, with its name: the number the points are counted from. */}
+              {measure.kind === 'points' && latest.value !== null && symbol && t.benchmarkReturn !== null ? (
+                <span className="block font-mono text-[12px] leading-5 text-content-muted max-sm:hidden" data-latest-versus="">
+                  vs {symbol}<span className="sr-only">, which returned</span>{' '}<span className="text-content-secondary">{formatMeasure(t.benchmarkReturn, 'return')}</span>
+                </span>
+              ) : null}
               <span className="block font-mono text-[12px] text-content-muted">
                 {day ? <time dateTime={t.testedAt ?? undefined}>{day}</time> : <MissingValue variant="label" reason={MISSING_REASON.notKnown} subject="Run date" />}
               </span>
@@ -241,7 +262,34 @@ export function JobGroupBlock({ group, viewer, held, read, open, rows = THESES_S
   const id = `job-${group.job ?? 'none'}`
   const measure = groupMeasure(group, read)
   const kept = group.kept === null ? null : `${group.kept} kept`
-  const row = (line: ThesisLine) => <ThesisRow key={line.thesis.id} line={line} held={held} read={read} measure={measure} viewer={viewer} info={group} />
+  // A points group judged against more than one benchmark is split by benchmark, each with its own axis and scale (FV, 2026-12-08).
+  const benchmarks = measure.kind === 'points' ? benchmarkGroups(group.theses) : []
+  const split = benchmarks.length > 1
+  const items: readonly GroupItem[] = split
+    ? benchmarks.flatMap((b) => {
+        const ids = new Set(b.lines.map((l) => l.line.thesis.id))
+        const page = read?.ok ? { ...read.data, items: read.data.items.filter((i) => ids.has(i.thesisId)) } : null
+        const own = measureOfGroup({ job: group.job, theses: b.lines.map((l) => l.line) }, page)
+        return [
+          {
+            band: true,
+            rank: Math.min(...b.lines.map((l) => l.rank)),
+            node: (
+              <div className={cn(ROW, 'items-end py-1.5 text-caption text-content-secondary sm:-mx-4 sm:bg-[color-mix(in_srgb,var(--bg)_60%,var(--surface))] sm:px-4 sm:py-1')} data-benchmark={b.key}>
+                <span className="col-span-3 flex items-baseline gap-x-2 sm:col-span-1">
+                  <span className="font-mono text-[15px] text-content-secondary">vs <span className="font-medium text-content-primary">{b.label}</span></span>
+                  <span className="text-content-muted">{b.lines.length} {b.lines.length === 1 ? 'thesis' : 'theses'}</span>
+                </span>
+                <StripAxis measure={own} zeroLabel={b.symbol} bare element={null} />
+                <span />
+                <span />
+              </div>
+            ),
+          },
+          ...b.lines.map((l) => ({ rank: l.rank, node: <ThesisRow key={l.line.thesis.id} line={l.line} held={held} read={read} measure={own} viewer={viewer} info={group} banded /> })),
+        ]
+      })
+    : group.theses.map((line, rank) => ({ rank, node: <ThesisRow key={line.thesis.id} line={line} held={held} read={read} measure={measure} viewer={viewer} info={group} /> }))
   return (
     <section aria-labelledby={id} className={JOB_PANEL} data-job-group={group.job ?? 'none'}>
       {/* From 640 px the contents always show (the disclosure is a phone fold only). */}
@@ -268,13 +316,13 @@ export function JobGroupBlock({ group, viewer, held, read, open, rows = THESES_S
             </div>
             {group.question ? <p className="text-caption text-content-muted">{group.question}</p> : null}
           </div>
-          <StripAxis measure={measure} />
+          {split ? <span className="text-caption leading-tight text-content-secondary sm:text-[13px] sm:font-medium sm:text-content-primary" data-split-measure="">Points ahead, after costs</span> : <StripAxis measure={measure} />}
           <span className="max-sm:invisible sm:pl-4">Latest</span>
           <span className="whitespace-nowrap max-sm:invisible" data-job-counts="">
             Kept{group.kept ? <span className="ml-1.5 font-mono text-content-primary">{group.kept}</span> : null}
           </span>
         </div>
-        <GroupRows rows={group.theses.map(row)} shown={rows} phoneShown={Math.min(rows, PHONE_ROWS)} />
+        <GroupRows rows={items} shown={rows} phoneShown={Math.min(rows, PHONE_ROWS)} />
         </div>
       </JobFold>
     </section>

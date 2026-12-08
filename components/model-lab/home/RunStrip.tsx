@@ -36,6 +36,7 @@ export function RunStrip({
   band = null,
   element = 'home.run-strip',
   track = true,
+  stem = false,
   className,
 }: {
   marks: readonly StripMark[]
@@ -49,6 +50,8 @@ export function RunStrip({
   element?: string
   /** False where the row draws the scale's gridlines itself: no baseline and no 0 tick of the strip's own. */
   track?: boolean
+  /** A bar from 0 to the latest run, in gain or loss ink, so the result reads from a distance. */
+  stem?: boolean
   className?: string
 }) {
   const zero = position(0, measure) * 100
@@ -56,6 +59,8 @@ export function RunStrip({
   const label = `${name}, ${measure.title.toLowerCase()}: ${marks.length ? marks.map((m) => `${formatDay(m.at) ?? ''} ${formatMeasure(m.value, measure.kind)}${range(m)}${m.kept ? ' kept' : ''}`).join(', ') : 'no run with one number'}`
   const from = band ? position(band[0], measure) * 100 : 0
   const to = band ? position(band[1], measure) * 100 : 0
+  const last = stem ? marks.find((m) => m.latest) ?? null : null
+  const lastAt = last ? position(last.value, measure) * 100 : zero
   return (
     <span role="img" aria-label={label} className={cn('relative block h-7 w-full', className)} data-strip-marks={marks.length} {...boardElement(element)}>
       <svg aria-hidden="true" className={cn('absolute inset-0 h-full w-full overflow-visible', !track && 'sm:hidden')} preserveAspectRatio="none" viewBox="0 0 100 28">
@@ -63,6 +68,14 @@ export function RunStrip({
         <line x1={zero} y1="7" x2={zero} y2="25" stroke="var(--line-strong)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
       </svg>
       <span aria-hidden="true" className="absolute inset-y-0 w-0" style={{ left: `${zero}%` }} data-zero="" />
+      {last && last.value !== 0 ? (
+        <span
+          aria-hidden="true"
+          className="lab-band-in absolute top-4 h-1.5 -translate-y-1/2 rounded-full"
+          style={{ left: `${Math.min(zero, lastAt)}%`, width: `${Math.abs(lastAt - zero)}%`, background: `color-mix(in srgb, var(${last.value > 0 ? '--up' : '--down'}) 55%, transparent)` }}
+          data-stem={last.value > 0 ? 'ahead' : 'behind'}
+        />
+      ) : null}
       {band ? (
         // End caps in the hatch's ink, so the band reads as an interval around the latest dot, not a spread of runs.
         <span aria-hidden="true" className={cn(RANGE_HATCH, 'lab-band-in', 'absolute top-4 w-auto -translate-y-1/2')} style={{ left: `${from}%`, width: `${to - from}%` }} data-band={`${band[0]}:${band[1]}`}>
@@ -86,21 +99,26 @@ export function RunStrip({
   )
 }
 
-/** The group's axis over the strip column: the measure's name, then its ticks with 0 in ink. */
-export function StripAxis({ measure, element = 'home.strip-axis', className }: { measure: Measure; element?: string; className?: string }) {
+/**
+ * The group's axis over the strip column: the measure's name, then its ticks with 0 in ink.
+ * `zeroLabel` writes the benchmark's symbol at 0 ("SPY"): the scale is points ahead of that
+ * benchmark, so its name is the scale's origin. `bare` leaves the name to the band it sits in.
+ */
+export function StripAxis({ measure, element = 'home.strip-axis', zeroLabel, bare = false, className }: { measure: Measure; element?: string | null; zeroLabel?: string | null; bare?: boolean; className?: string }) {
   return (
-    <span className={cn('block w-full', className)} {...boardElement(element)}>
+    <span className={cn('block w-full', className)} {...(element ? boardElement(element) : {})}>
       {/* Never cut. Wide: it wraps over the strip. Phone: one line, running on over the empty Latest and Kept heads of its row. */}
-      <span className="block text-caption leading-tight text-content-secondary max-sm:whitespace-nowrap sm:text-[13px] sm:font-medium sm:text-content-primary">{measure.title}</span>
-      <span role="img" aria-label={`${measure.title}, scale ${tickLabel(measure.min, measure.kind)} to ${tickLabel(measure.max, measure.kind)}`} className="relative mt-0.5 block h-5 w-full">
+      {bare ? null : <span className="block text-caption leading-tight text-content-secondary max-sm:whitespace-nowrap sm:text-[13px] sm:font-medium sm:text-content-primary">{measure.title}</span>}
+      <span role="img" aria-label={`${measure.title}, scale ${tickLabel(measure.min, measure.kind)} to ${tickLabel(measure.max, measure.kind)}`} className={cn('relative block h-5 w-full', !bare && 'mt-0.5')}>
         {measure.ticks.map((t) => {
           const x = position(t, measure) * 100
           // Phones keep the ends and 0, as HomePhone does.
           const end = t === measure.min || t === measure.max || t === 0
+          const origin = t === 0 && zeroLabel
           return (
             <span key={t} aria-hidden="true" className={cn('absolute top-0 flex -translate-x-1/2 flex-col items-center', !end && 'max-sm:hidden')} style={{ left: `${x}%` }}>
-              <span className={cn('font-mono text-[12px] leading-none', t === 0 ? 'text-content-primary' : 'text-content-muted')}>{tickLabel(t, measure.kind)}</span>
-              <span className="mt-0.5 block h-1.5 w-px bg-[var(--line-strong)]" data-zero={t === 0 ? '' : undefined} />
+              <span className={cn('font-mono text-[12px] leading-none', t === 0 ? 'text-content-primary' : 'text-content-muted', origin && 'font-medium')}>{origin ? zeroLabel : tickLabel(t, measure.kind)}</span>
+              <span className={cn('mt-0.5 block h-1.5 bg-[var(--line-strong)]', origin ? 'w-0.5 bg-[var(--text)]' : 'w-px')} data-zero={t === 0 ? '' : undefined} />
             </span>
           )
         })}
