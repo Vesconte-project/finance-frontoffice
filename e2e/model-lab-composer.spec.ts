@@ -471,8 +471,13 @@ test('a refusal with a wait keeps Try again off and counts down, and a retry kee
   await expect(retry).toBeFocused()
   await expect(retry).toHaveAttribute('aria-disabled', 'true')
   await expect(retry).toContainText('0:30')
+  // The live region is there from the start and says nothing while the wait runs.
+  const waitOver = dialog.getByRole('status')
+  await expect(waitOver).toHaveCount(1)
+  await expect(waitOver).toHaveText('')
   await page.clock.runFor(10_000)
   await expect(retry).toContainText('0:20')
+  await expect(waitOver).toHaveText('')
   // Pressed during the wait it does nothing (forced: Playwright would otherwise wait for it to turn on).
   await retry.click({ force: true })
   await expect(dialog).toBeVisible()
@@ -480,6 +485,9 @@ test('a refusal with a wait keeps Try again off and counts down, and a retry kee
   await page.clock.runFor(21_000)
   await expect(retry).not.toHaveAttribute('aria-disabled', 'true')
   await expect(retry).toHaveText('Try again')
+  // The end of the wait is announced once, and focus stays where it was.
+  await expect(waitOver).toHaveText('You can try again now.')
+  await expect(retry).toBeFocused()
 
   // The retry is sent while focus stays on Run, which reads Starting… until the answer.
   let release: () => void = () => {}

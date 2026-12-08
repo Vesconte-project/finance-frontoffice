@@ -32,7 +32,7 @@ import { stageCountsText } from '../lib/model-lab/set-honesty'
  */
 
 const UNIT = { one: 'coin', many: 'coins' }
-const quota = (patch: Partial<Quota> = {}): Quota => ({ kind: 'credits', unit: UNIT, remaining: 78, limit: 100, periodEndsAt: '2026-12-03T00:00:00.000Z', ...patch })
+const quota = (patch: Partial<Quota> = {}): Quota => ({ kind: 'credits', unit: UNIT, remaining: 78, limit: 100, periodEndsAt: '2026-12-03T00:00:00.000Z', status: 'available', reason: null, ...patch })
 const quote = (patch: Partial<Quote> = {}): Quote => ({
   unit: UNIT,
   lines: [

@@ -12,6 +12,7 @@ import StepRail from '@/components/model-lab/frame/StepRail'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
 import { AllowanceBar, DuplicatesPanel, FindingList, FindingMark, FindingStatus, PriceBars, QuoteSkeleton, WhatRuns } from '@/components/model-lab/composer/TestQuote'
 import RunPreview from '@/components/model-lab/composer/RunPreview'
+import WaitOver from '@/components/model-lab/composer/WaitOver'
 import ModelSettings from '@/components/model-lab/composer/ModelSettings'
 import ChecksSection, { type LevelQuotes } from '@/components/model-lab/composer/ChecksSection'
 import { pricesOnFile } from '@/lib/model-lab/price-spans'
@@ -1240,6 +1241,8 @@ function RefusalDialog({
           )
         }
       />
+      {/* Inside the dialog, so a screen reader in it hears the wait end. */}
+      <WaitOver left={left} />
     </Dialog>
   )
 }

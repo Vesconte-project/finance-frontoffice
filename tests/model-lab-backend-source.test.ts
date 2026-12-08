@@ -3,6 +3,7 @@ import test from 'node:test'
 import { BackendSource } from '../lib/model-lab/backend-source'
 import { ModelLabError } from '../lib/model-lab/contract'
 import { percent } from '../lib/model-lab/runs-view'
+import { allowanceMeter, allowanceWords } from '../lib/model-lab/composer-view'
 import { createPlatformClient } from '../lib/platform-client'
 
 /*
@@ -95,4 +96,49 @@ test('POST /theses/{id}/share: the body carries account_id and the answer is rea
   assert.deepEqual(calls, [{ url: `/v1/model-lab/theses/${THESIS}/share`, method: 'POST', body: { account_id: ACCOUNT } }])
   const broken = source({ [`POST /v1/model-lab/theses/${THESIS}/share`]: line({ sparkline: null }) })
   await assert.rejects(broken.src.shareThesis(THESIS), upstream)
+})
+
+/* GET /viewer: the balance's state is the backend's word (`app/model_lab_api.py` `_quota`), in snake_case as served. */
+const UNIT = { one: 'coin', many: 'coins' }
+const viewerBody = (quota: Record<string, unknown>) => ({ role: 'investor', plan: 'pro', quota: { kind: 'credits', unit: UNIT, ...quota }, unread_alerts: 0 })
+const readQuota = async (quota: Record<string, unknown>) => (await source({ 'GET /v1/model-lab/viewer': viewerBody(quota) }).src.viewer()).quota
+
+test('GET /viewer: an available balance keeps its numbers, status and null reason', async () => {
+  const quota = await readQuota({ remaining: 74.9, limit: 100, period_ends_at: '2026-12-31T00:00:00+00:00', status: 'available', reason: null })
+  assert.deepEqual(quota, { kind: 'credits', unit: UNIT, remaining: 74.9, limit: 100, periodEndsAt: '2026-12-31T00:00:00+00:00', status: 'available', reason: null })
+  assert.equal(allowanceWords(quota), null)
+})
+
+test('GET /viewer: an exhausted balance is read as exhausted, with the served numbers', async () => {
+  const quota = await readQuota({ remaining: 0, limit: 100, period_ends_at: '2026-12-31T00:00:00+00:00', status: 'exhausted', reason: null })
+  assert.equal(quota.status, 'exhausted')
+  assert.equal(quota.remaining, 0)
+  assert.equal(quota.reason, null)
+  assert.deepEqual(allowanceWords(quota), { state: 'exhausted', text: 'Used up' })
+})
+
+test('GET /viewer: an unavailable balance keeps null numbers and its reason, and is never worded as used up', async () => {
+  const none = { remaining: null, limit: null, period_ends_at: null, status: 'unavailable' }
+  const policy = await readQuota({ ...none, reason: 'usage_policy_unavailable' })
+  assert.deepEqual(policy, { kind: 'credits', unit: UNIT, remaining: null, limit: null, periodEndsAt: null, status: 'unavailable', reason: 'usage_policy_unavailable' })
+  assert.deepEqual(allowanceWords(policy), { state: 'missing', text: 'Not available now' })
+  assert.equal(allowanceMeter(policy, 3), null)
+  const budget = await readQuota({ ...none, kind: 'budget', reason: 'internal_budget_not_configured' })
+  assert.equal(budget.kind, 'budget')
+  assert.deepEqual(allowanceWords(budget), { state: 'missing', text: 'Not set up yet' })
+  assert.notDeepEqual(allowanceWords(budget), allowanceWords(await readQuota({ remaining: 0, limit: 100, status: 'exhausted', reason: null })))
+})
+
+test('GET /viewer: an unknown or absent status reads as unavailable, and a quota without its unit fails the read', async () => {
+  for (const status of ['paused', undefined, null, 3]) {
+    const quota = await readQuota({ remaining: 12, limit: 100, period_ends_at: null, status, reason: null })
+    assert.equal(quota.status, 'unavailable')
+    // Whatever numbers came with it, no bar is drawn from a state the site cannot name.
+    assert.equal(allowanceMeter(quota, 3), null)
+    assert.deepEqual(allowanceWords(quota), { state: 'missing', text: 'Not available now' })
+  }
+  // Null is not zero: a non-number balance stays null.
+  assert.equal((await readQuota({ remaining: '0', limit: 100, status: 'available', reason: null })).remaining, null)
+  await assert.rejects(source({ 'GET /v1/model-lab/viewer': { role: 'investor', plan: 'pro', quota: { kind: 'credits', status: 'available' } } }).src.viewer(), upstream)
+  await assert.rejects(source({ 'GET /v1/model-lab/viewer': { role: 'investor', plan: 'pro' } }).src.viewer(), upstream)
 })

@@ -20,7 +20,7 @@ Status: **partly served by the backend.** `finance-backend` serves the viewer, t
 
 | Method and path | Purpose | Who |
 |---|---|---|
-| `GET /model-lab/viewer` | Role (`investor` or `admin`), plan, quota (`kind`, `unit`, `remaining`, `limit`, `period_ends_at`; `remaining` and `limit` are null when the balance cannot be read), unread alerts | signed in |
+| `GET /model-lab/viewer` | Role (`investor` or `admin`), plan, quota (`kind`, `unit`, `remaining`, `limit`, `period_ends_at`, `status`, `reason`; `status` is `available`, `exhausted` or `unavailable`, and `remaining` and `limit` are null when the balance cannot be read, with the cause in `reason`; parsed by `lib/model-lab/quota.ts`, where an unknown status reads as `unavailable`), unread alerts | signed in |
 | `GET /model-lab/theses` · `GET /model-lab/theses/{id}` | Summaries; one thesis with notes, versions, tests and (admins only) lineage | owner |
 | `GET /model-lab/theses/{id}/evidence` | Checks, performance, contributions, limits, history, watch settings; `ordering` only for admins | owner |
 | `POST /model-lab/theses/{id}/notes` | Add a note (≤ 4000 chars) | owner |

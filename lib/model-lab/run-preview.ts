@@ -32,4 +32,4 @@ export const PREVIEW_QUOTE: Quote = {
 }
 
 /** The allowance the picture draws the run against, with no renewal date. */
-export const PREVIEW_QUOTA: Quota = { kind: 'credits', unit: PREVIEW_UNIT, remaining: 31, limit: 40, periodEndsAt: null }
+export const PREVIEW_QUOTA: Quota = { kind: 'credits', unit: PREVIEW_UNIT, remaining: 31, limit: 40, periodEndsAt: null, status: 'available', reason: null }

@@ -1,5 +1,6 @@
 import type { ModelLabErrorCode, PreflightFinding, Quota, Quote, QuoteLine, Unit } from './contract'
-import { STATE_COPY, type StateId } from '../state-copy'
+import { QUOTA_COPY, STATE_COPY, type StateId } from '../state-copy'
+import { MISSING_REASON } from '../missing-value'
 import { readQuoteRefusal, readStageCounts } from './results'
 import { copiesIn, groupsText } from './set-honesty'
 
@@ -85,6 +86,19 @@ export function showsReuse(quote: Quote): boolean {
 
 /* ---------- allowance ---------- */
 
+/**
+ * The words for the allowance's state, from the backend's `status` and `reason`: used up,
+ * or why the balance cannot be shown. Null while it is available and readable. A balance
+ * that cannot be read is never worded as used up, and never given a number.
+ */
+export function allowanceWords(quota: Quota): Readonly<{ state: 'exhausted' | 'missing'; text: string }> | null {
+  if (quota.status === 'exhausted') return { state: 'exhausted', text: QUOTA_COPY.exhausted }
+  if (quota.status === 'unavailable') {
+    return { state: 'missing', text: quota.reason === 'internal_budget_not_configured' ? QUOTA_COPY.notSetUp : MISSING_REASON.notAvailableNow }
+  }
+  return quota.remaining === null || quota.limit === null || quota.limit <= 0 ? { state: 'missing', text: MISSING_REASON.notKnown } : null
+}
+
 export type AllowanceMeter = Readonly<{
   remaining: number
   limit: number
@@ -103,6 +117,7 @@ export type AllowanceMeter = Readonly<{
  * says it is not known, never zero.
  */
 export function allowanceMeter(quota: Quota, total: number | null): AllowanceMeter | null {
+  if (quota.status === 'unavailable') return null
   if (quota.remaining === null || quota.limit === null || quota.limit <= 0) return null
   const remaining = Math.max(0, quota.remaining)
   const limit = quota.limit
