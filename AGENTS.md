@@ -81,7 +81,7 @@ Do not manually run a QA server, choose a port, kill processes, or launch Chromi
 
 For visual/interaction work, follow `docs/qa/viewport-matrix.md` and `docs/qa/browser-qa.md`; inspect console errors, overflow, layout shift, focus order, keyboard, touch, bidirectional scroll, and reduced motion. Report infrastructure blockers exactly rather than improvising.
 
-Keep the diff scoped. Inspect every changed file and the final diff. Unless explicitly asked, do not commit, push, or open a PR. Report exact checks/results, pre-existing failures, deviations, unresolved assumptions, risks, and next steps.
+Keep the diff scoped. Inspect every changed file and the final diff. Then publish the branch and open the PR, as in "Deliver and stop". Report only exact checks, results, and deviations; anything still open becomes a new linked issue.
 
 ## Deliver and stop
 
