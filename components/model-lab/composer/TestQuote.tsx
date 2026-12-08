@@ -6,6 +6,7 @@ import {
   STAGE_DOTS_MAX,
   allowanceFigure,
   allowanceMeter,
+  allowanceWords,
   amountFigure,
   amountText,
   duplicateRefusal,
@@ -136,6 +137,9 @@ export function QuoteSkeleton() {
 /** The allowance on its limit, with this run's cost drawn where it would come out of it. */
 export function AllowanceBar({ quota, total }: { quota: Quota; total: number | null }) {
   const meter = allowanceMeter(quota, total)
+  // The backend's own word for the balance: used up and not readable never read alike.
+  const words = allowanceWords(quota)
+  const usedUp = words?.state === 'exhausted' ? words.text : null
   const name = quota.kind === 'budget' ? 'Internal budget' : 'Allowance'
   const resets = formatDay(quota.periodEndsAt)
   return (
@@ -145,15 +149,20 @@ export function AllowanceBar({ quota, total }: { quota: Quota; total: number | n
         {resets ? <span className="text-caption text-content-muted">Renews {resets}</span> : null}
       </div>
       {meter === null ? (
-        <p className="mt-2 text-label-sm text-content-secondary">
-          <MissingValue variant="label" subject={name} reason={MISSING_REASON.notKnown} />
+        <p className="mt-2 text-label-sm text-content-secondary" data-allowance-state={quota.status}>
+          {usedUp ? (
+            <><span className="sr-only">{name}: </span>{usedUp}</>
+          ) : (
+            <MissingValue variant="label" subject={name} reason={words?.text ?? MISSING_REASON.notKnown} />
+          )}
         </p>
       ) : (
         <>
           <span
             role="img"
             className={styles.meter}
-            aria-label={`${allowanceFigure(meter.remaining)} of ${allowanceFigure(meter.limit)} ${quota.unit.many} left${total !== null ? `; this run costs ${amountText(total, quota.unit)}` : ''}${meter.over > 0 ? ', more than is left' : ''}`}
+            data-allowance-state={quota.status}
+            aria-label={`${usedUp ? `${usedUp}: ` : ''}${allowanceFigure(meter.remaining)} of ${allowanceFigure(meter.limit)} ${quota.unit.many} left${total !== null ? `; this run costs ${amountText(total, quota.unit)}` : ''}${meter.over > 0 ? ', more than is left' : ''}`}
           >
             <i data-part="left" style={{ width: `calc(${meter.left * 100}% + 1px)` }} />
             {meter.costTo > meter.costFrom ? (
@@ -162,6 +171,7 @@ export function AllowanceBar({ quota, total }: { quota: Quota; total: number | n
             {meter.over > 0 ? <i data-part="over" style={{ left: `${meter.left * 100}%`, width: `${meter.over * 100}%` }} /> : null}
           </span>
           <p className={styles.key} aria-hidden="true">
+            {usedUp ? <span className={cn(styles.keyItem, 'text-content-primary')}>{usedUp}</span> : null}
             <span className={styles.keyItem}><span className={styles.swatch} data-part="left" /><b>{allowanceFigure(meter.remaining)}</b> of {allowanceFigure(meter.limit)} left</span>
             {total !== null ? (
               <span className={styles.keyItem}>

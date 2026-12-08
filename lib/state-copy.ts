@@ -1693,3 +1693,12 @@ export const ACCOUNT_DELETION_COPY = {
 export const COMPOSER_WAIT_COPY = {
   over: 'You can try again now.',
 } as const
+
+/* ---------- Model Lab composer: the allowance's state ----------
+ * Not a state panel: the words beside the allowance when the backend says it is used up,
+ * or when an admin's internal budget has not been set up. A balance that cannot be read
+ * for any other reason uses the site's one term, `MISSING_REASON.notAvailableNow`. */
+export const QUOTA_COPY = {
+  exhausted: 'Used up',
+  notSetUp: 'Not set up yet',
+} as const

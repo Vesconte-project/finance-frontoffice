@@ -3,6 +3,7 @@ import { camelizeKeys, platformBody } from './case'
 import { isHoldOutOpening, parseHoldOut, parseTestResults, parseVariantDetail } from './results'
 import { parseComparison } from './compare'
 import { withDetailJobs } from './jobs'
+import { parseViewer } from './quota'
 import { parseThesisSummary, parseThesisContext, parseTheses } from './theses'
 import {
   HOLDOUT_REFUSALS,
@@ -35,7 +36,6 @@ import {
   type ThesisEvidence,
   type ThesisSummary,
   type VariantDetail,
-  type Viewer,
   type WatchSettings,
 } from './contract'
 import { PlatformError } from '../platform-client'
@@ -120,7 +120,7 @@ export class BackendSource implements ModelLabSource {
     return value[key] as T[]
   }
 
-  viewer = () => this.read<Viewer>('/model-lab/viewer')
+  viewer = async () => parseViewer(await this.read<unknown>('/model-lab/viewer'))
   /**
    * Read raw: its ids are library names (`n_neighbors`, `C`) that `camelizeKeys` would change.
    * Any failure (an older backend answers 404) leaves the composer without the section.

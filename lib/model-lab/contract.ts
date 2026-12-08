@@ -27,6 +27,9 @@ export type Role = 'investor' | 'admin'
 /** The platform's plans (finance-backend `app/platform_plans.py`); the Lab's statistics are `internal` only. */
 export type Plan = 'free' | 'pro' | 'premium' | 'internal'
 
+/** The balance's state as the backend names it; `unavailable` when it cannot read one. */
+export type QuotaStatus = 'available' | 'exhausted' | 'unavailable'
+
 export type Quota = Readonly<{
   /** `credits` for customers, `budget` for admins (an internal budget). */
   kind: 'credits' | 'budget'
@@ -35,6 +38,10 @@ export type Quota = Readonly<{
   remaining: number | null
   limit: number | null
   periodEndsAt: string | null
+  /** Read from the backend, never worked out from `remaining`: used up and not readable are different states. */
+  status: QuotaStatus
+  /** Why the balance is `unavailable`, as the backend's code (`internal_budget_not_configured`, `usage_policy_unavailable`); null otherwise. */
+  reason: string | null
 }>
 
 export type Viewer = Readonly<{

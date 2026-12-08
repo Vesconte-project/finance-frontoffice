@@ -539,7 +539,7 @@ export class FixtureSource implements ModelLabSource {
       role: this.state.role,
       plan: this.state.plan,
       // The period ends 22 days from today, so the frame always reads a future renewal.
-      quota: { kind: this.isAdmin() ? 'budget' : 'credits', unit: CREDIT_UNIT, remaining: round1(this.remaining()), limit: 100, periodEndsAt: periodEndsAt() },
+      quota: { kind: this.isAdmin() ? 'budget' : 'credits', unit: CREDIT_UNIT, remaining: round1(this.remaining()), limit: 100, periodEndsAt: periodEndsAt(), status: this.remaining() > 0 ? 'available' : 'exhausted', reason: null },
       unreadAlerts: await this.unreadAlerts(),
       premiumDeletedAt: this.state.plan === 'free' ? '2027-01-12T00:00:00.000Z' : null,
     }
