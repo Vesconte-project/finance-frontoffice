@@ -12,6 +12,7 @@ import { LONG_STOCK_LIST } from '@/lib/model-lab/fixtures/quote'
 import { FIXTURE_CONFIDENCE } from '@/lib/model-lab/fixtures/confidence-example'
 import { modelLabMode } from '@/lib/model-lab/mode'
 import { ideaByKey } from '@/lib/model-lab/ideas'
+import { doesOfJob, jobSelectable } from '@/lib/model-lab/composer-steps'
 import { DEFAULT_SENTENCE } from '@/lib/model-lab/thesis-sentence'
 import { isUuid } from '@/lib/model-lab/validate'
 import { labHref } from '@/lib/model-lab/ia'
@@ -19,7 +20,7 @@ import { unreadContext } from '@/lib/model-lab/theses'
 
 export const dynamic = 'force-dynamic'
 
-type Search = { idea?: string; thesis?: string; reuse?: string; edit?: string; step?: string; again?: string }
+type Search = { idea?: string; job?: string; thesis?: string; reuse?: string; edit?: string; step?: string; again?: string }
 
 const BACK = { href: labHref.home(), label: 'All theses' } as const
 
@@ -104,6 +105,13 @@ export default async function NewTestPage({ searchParams }: { searchParams: Prom
       )
     }
     return <Problem error={capabilities.error} back={BACK} />
+  }
+
+  // "Start by job" on the home: a new thesis opens on the job asked for, when the payload serves it as one a draft can say.
+  if (initial.mode === 'new' && initial.thesisId === null && query.idea === undefined && query.job !== undefined) {
+    const asked = capabilities.data.jobs.find((j) => j.id === query.job && jobSelectable(j))
+    const does = asked ? doesOfJob(asked) : null
+    if (does) initial = { ...initial, sentence: { ...initial.sentence, does } }
   }
 
   // B4.8: read on the server; a missing or unreadable catalogue leaves the model settings out.

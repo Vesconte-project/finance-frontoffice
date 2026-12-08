@@ -8,6 +8,7 @@ import { ADMIN_REVIEW_SERVED, LAB_NAV, labHref } from '@/lib/model-lab/ia'
 import FirstUse from '@/components/model-lab/FirstUse'
 import Problem from '@/components/model-lab/Problem'
 import LabStage, { LabPivot } from '@/components/model-lab/home/LabStage'
+import { jobAvailability, jobSelectable } from '@/lib/model-lab/composer-steps'
 import ThesisLight from '@/components/model-lab/home/ThesisLight'
 import { HomeLegend, RAIL_PANEL, JobGroupBlock, KeptModels, MoreJobs, PriceStamp, RailAll, RecentRuns, StartByJob, groupMeasure, type JobRunsRead } from '@/components/model-lab/home/LabHome'
 import { boardElement } from '@/lib/model-lab/board-elements'
@@ -66,6 +67,9 @@ async function HomeBody() {
   ])
   if (!theses.ok) return <Problem error={theses.error} />
   const catalogue = caps.ok ? caps.data.jobs : null
+  // Start by job: a job is a link when it is served available and a draft can say it; one served available without that reads "Not yet" with its reason, as in the composer.
+  const startJobs = catalogue?.map((j) => ({ ...j, availability: jobAvailability(j) })) ?? null
+  const startable = new Set(catalogue?.filter(jobSelectable).map((j) => j.id) ?? [])
   const admin = viewer.role === 'admin' && ADMIN_REVIEW_SERVED
 
   if (theses.data.length === 0) {
@@ -73,7 +77,7 @@ async function HomeBody() {
       <LabStage>
         <HomeTitle viewer={viewer} />
         <FirstUse />
-        {catalogue ? <StartByJob jobs={catalogue} viewer={viewer} /> : null}
+        {catalogue ? <StartByJob jobs={startJobs!} startable={startable} viewer={viewer} /> : null}
         <HomeLinks admin={admin} />
         <PastDataNote />
       </LabStage>
@@ -161,7 +165,7 @@ async function HomeBody() {
           <div className="px-1" data-home-foot=""><PriceStamp stamp={dataset} /></div>
         </section>
         {/* What else a run can do follows the theses in their own column, beside the rail, not under an empty half-page. */}
-        {catalogue ? <div className="min-w-0 xl:col-start-1 xl:row-start-3 max-xl:order-last"><StartByJob jobs={catalogue} viewer={viewer} notOnPhone beside /></div> : null}
+        {catalogue ? <div className="min-w-0 xl:col-start-1 xl:row-start-3 max-xl:order-last"><StartByJob jobs={startJobs!} startable={startable} viewer={viewer} notOnPhone /></div> : null}
         <div className="flex min-w-0 flex-col gap-3 sm:gap-4 xl:col-start-2 xl:row-span-2 xl:row-start-2">
           {aside ? <div className="order-first">{aside}</div> : null}
           <div className="order-2 xl:order-1">

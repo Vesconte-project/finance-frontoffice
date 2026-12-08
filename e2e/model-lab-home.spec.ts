@@ -306,9 +306,15 @@ test.describe('the home', () => {
     await expect(example.getByText('Example', { exact: true })).toBeVisible()
     await expect(page.getByRole('region', { name: 'Start from an idea' }).getByRole('link')).toHaveCount(4)
     const jobs = page.getByRole('region', { name: 'Start by job' })
-    await expect(jobs.locator('[data-job="beat"]')).toContainText('Available')
-    // A job the platform serves as not built yet carries its tag (its reason is for screen readers).
+    // A job that can be run today is a link that opens a new thesis on it.
+    await expect(jobs.locator('a[data-job="beat"]')).toHaveAttribute('href', '/lab/new?job=beat')
+    await expect(jobs.locator('a[data-job]')).toHaveCount(3)
+    // The rest are one line, "N more coming"; opened, each carries its tag (its reason is for screen readers).
+    await jobs.locator('[data-jobs-coming] summary').click()
     await expect(jobs.locator('[data-job="size"]').getByText(/^Not yet\b/).first()).toBeVisible()
+    await jobs.locator('a[data-job="rise"]').click()
+    await expect(page.getByRole('list', { name: 'Jobs' }).locator('[data-job="rise"]')).toHaveAttribute('aria-pressed', 'true')
+    await page.goto('/lab')
     await expect(page.getByRole('link', { name: 'Compare' })).toHaveCount(0)
   })
 

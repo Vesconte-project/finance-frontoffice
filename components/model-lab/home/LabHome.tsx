@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ArrowRight, Check, Layers } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, Layers } from 'lucide-react'
 import LabErrorPrompt from '@/components/model-lab/Problem'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
 import FamilyMark from '@/components/model-lab/frame/FamilyMark'
@@ -577,27 +577,57 @@ function RecentRun({ run, measure, color, named, newest, className }: { run: Run
   )
 }
 
-/** The jobs a run can do, each with its tag (round-3 Home, "Start by job"): on first use at every width; under the theses from 640 px up (the phone board has none). */
-export function StartByJob({ jobs, viewer, notOnPhone = false, beside = false }: { jobs: readonly CapabilityJob[]; viewer: Viewer; notOnPhone?: boolean; beside?: boolean }) {
+/**
+ * The jobs a run can do (round-3 Home, "Start by job"; FV, 2026-12-08): the ones that can be run
+ * today are links that open a new thesis on that job; the rest are one line, "N more coming",
+ * which opens their names with each one's tag (FV-34: what is not built is shown as such). On
+ * first use at every width; under the theses from 640 px up (the phone board has none).
+ */
+export function StartByJob({ jobs, startable, viewer, notOnPhone = false }: { jobs: readonly CapabilityJob[]; /** The ids of the jobs a new thesis can start on today (served available, and a draft can say them). */ startable: ReadonlySet<string>; viewer: Viewer; notOnPhone?: boolean }) {
   const shown = jobs.filter((j) => !j.example)
   if (shown.length === 0) return null
+  const open = shown.filter((j) => startable.has(j.id))
+  const coming = shown.filter((j) => !startable.has(j.id))
   return (
     <section aria-labelledby="start-by-job-heading" className={cn('space-y-3', notOnPhone && 'hidden sm:block')} data-start-by-job="" {...boardElement('home.start-by-job')}>
       <div className="flex flex-wrap items-baseline gap-x-3">
         <h2 id="start-by-job-heading" className="text-section-title text-content-primary">Start by job</h2>
         <span className="text-caption text-content-muted">Each run does one job</span>
       </div>
-      <ul className={cn('grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5', beside ? 'xl:grid-cols-4' : 'xl:grid-cols-6')}>
-        {shown.map((j) => {
-          const tag = capabilityTag(j.availability, viewer)
-          return (
-            <li key={j.id} className="space-y-2 rounded-md border border-[var(--line)] bg-[var(--surface)] p-3" data-job={j.id}>
-              <p className="text-body-sm font-medium text-content-primary">{j.name}</p>
-              <AvailTag tag={tag.tag} reason={tag.reason} />
+      {open.length > 0 ? (
+        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          {open.map((j) => (
+            <li key={j.id}>
+              <Link href={labHref.newThesis({ job: j.id })} className="group/job flex h-full min-h-[72px] items-center justify-between gap-3 rounded-md border border-[var(--line)] bg-[var(--surface)] px-4 py-3 hover:border-[var(--line-strong)] hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]" data-job={j.id}>
+                <span className="min-w-0">
+                  <span className="block text-[15px] font-medium text-content-primary">{j.name}</span>
+                  <span className="block text-caption text-content-muted">{j.question}</span>
+                </span>
+                <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0 text-content-muted transition-transform group-hover/job:translate-x-0.5 motion-reduce:transition-none" strokeWidth={1.75} />
+              </Link>
             </li>
-          )
-        })}
-      </ul>
+          ))}
+        </ul>
+      ) : null}
+      {coming.length > 0 ? (
+        <details className="group/coming" data-jobs-coming={coming.length}>
+          <summary className="inline-flex min-h-8 cursor-pointer list-none items-center gap-1.5 text-[13px] font-medium text-content-secondary hover:text-content-primary [&::-webkit-details-marker]:hidden">
+            {coming.length} more coming
+            <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 transition-transform group-open/coming:rotate-180 motion-reduce:transition-none" strokeWidth={1.75} />
+          </summary>
+          <ul className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1.5 sm:grid-cols-3">
+            {coming.map((j) => {
+              const tag = capabilityTag(j.availability, viewer)
+              return (
+                <li key={j.id} className="flex flex-wrap items-baseline gap-x-2 text-[13px]" data-job={j.id}>
+                  <span className="text-content-primary">{j.name}</span>
+                  <AvailTag tag={tag.tag} reason={tag.reason} className="border-0 px-0" />
+                </li>
+              )
+            })}
+          </ul>
+        </details>
+      ) : null}
     </section>
   )
 }
