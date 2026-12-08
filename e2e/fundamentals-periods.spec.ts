@@ -72,14 +72,24 @@ test('Years is the default: split-year bars, the Growth block and free cash flow
   await expect(revenue.locator('[data-split-years]')).toBeVisible()
   const growth = revenue.locator('[data-block="growth"]')
   await expect(growth).toContainText(`in fiscal ${LAST}`)
-  // No price series is served: no "after inflation", no legend, no tick.
-  await expect(growth).not.toContainText('after inflation')
-  await expect(growth.locator('[data-key]')).toHaveCount(0)
-  await expect(growth.locator('line[class*="inflationTick"]')).toHaveCount(0)
-  await expect(growth.getByRole('figure', { name: /^Revenue growth on the year before/ })).toBeVisible()
-  // No price series: no pace word, and the ⓘ says why in one sentence.
-  await expect(growth.locator('[data-word]')).toHaveCount(0)
-  await expect(growth.getByRole('tooltip')).toHaveText('No pace word until inflation data is available.')
+  // Served inflation (ENG-397): the served after-inflation figure and pace word in the header,
+  // a names-only legend, a tick on every adjusted bar.
+  await expect(growth).toContainText(/[+-]\d+\.\d% after inflation/)
+  await expect(growth.locator('[data-word]')).toHaveText('Growing slower')
+  await expect(growth.locator('[data-growth-variant="wide"] [data-key] > [class*="long"]')).toHaveText(['Up to inflation', 'Above inflation', 'Below inflation'])
+  await expect(growth.locator('[data-growth-variant="wide"] line[class*="inflationTick"]')).toHaveCount(14)
+  await expect(growth.getByRole('figure', { name: /^Revenue growth on the year before, .*split at each year's inflation$/ })).toBeVisible()
+  await expect(growth.getByRole('tooltip')).toHaveText(/^Inflation is the change in consumer prices/)
+  // A year below inflation: the served after-inflation figure, in red; its gap is hatched.
+  const wideGrowth = growth.locator('[data-growth-variant="wide"]')
+  await wideGrowth.locator('rect[class*="pickSlot"]').nth(9).hover()
+  const growthTag = wideGrowth.locator('[data-pointer-tag]')
+  await expect(growthTag).toContainText(`FY${LAST - 5}`)
+  await expect(growthTag).toContainText('Inflation 1.2%')
+  await expect(growthTag.locator('[data-tone="down"]')).toContainText(/^After inflation -\d+\.\d%$/)
+  await expect(wideGrowth.locator('rect[data-part="below"]')).not.toHaveCount(0)
+  await capture(page, info, 'growth-below-inflation-desktop', '#revenue [data-block="growth"]')
+  await page.mouse.move(0, 0)
   // Hover a worked-out Q4: the same quarter lights in every year; the label names how it was worked out.
   const q4 = revenue.locator(`[data-chart-variant="wide"] [data-split-year="${LAST - 1}"] rect[data-quarter="Q4"]`).first()
   await q4.hover()
@@ -186,10 +196,10 @@ test('Quarters: the Growth block draws each quarter on the same quarter a year e
   await expect(tag).toContainText(`Q2 FY${LAST}`)
   await expect(tag).toContainText('Definition changed')
   await expect(wide.locator('circle[class*="noBar"]')).toHaveCount(2)
-  // No growth row at all for a quarter with one a year back: not comparable, never a guess.
+  // No growth row at all for a quarter with revenue: its slot stays, not published, never a guess.
   await slots.nth(11).hover()
   await expect(tag).toContainText(`Q3 FY${LAST - 1}`)
-  await expect(tag).toContainText('Not comparable')
+  await expect(tag).toContainText('Not published yet')
   await overflow(page)
   await capture(page, info, 'growth-quarters-desktop', '#revenue [data-block="growth"]')
   // Phones: the compact drawing, 8 quarters; tap shows the same note.
@@ -340,10 +350,53 @@ test('a fiscal year that was not twelve months long gets no growth bar, nor does
   // The wide window shows FY2008 to FY2025: FY2015 (9 months) is the eighth slot, FY2016 the ninth.
   await slots.nth(7).hover()
   await expect(growth.locator('[data-pointer-tag]')).toContainText('FY2015')
-  await expect(growth.locator('[data-pointer-tag]')).toContainText('9-month fiscal year')
+  // FY2015's revenue is in the earlier currency, so no published row names its length.
+  await expect(growth.locator('[data-pointer-tag]')).toContainText('Fiscal year not 12 months')
   await slots.nth(8).hover()
   await expect(growth.locator('[data-pointer-tag]')).toContainText('FY2016')
   await expect(growth.locator('[data-pointer-tag]')).toContainText('Year before was short')
+})
+
+test('the price index is incomplete: plain bars, the served reason, no pace word', async ({ page }, info) => {
+  const errors = consoleErrors(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/stocks/QAGX/fundamentals')
+  const growth = page.locator('#revenue [data-block="growth"]')
+  // The header keeps the after-inflation slot as a dashed mark with the served reason.
+  await expect(growth.locator('[data-after-inflation="missing"] [data-missing-value]')).toBeVisible()
+  await expect(growth.locator('[data-after-inflation="missing"]').getByRole('button', { name: /Price index incomplete/ })).toBeVisible()
+  await expect(growth.locator('[data-word]')).toHaveCount(0)
+  await expect(growth.getByRole('tooltip')).toHaveText('No pace word: no price index for one of the last six years.')
+  await expect(growth.locator('[data-key]')).toHaveCount(0)
+  await expect(growth.locator('line[class*="inflationTick"]')).toHaveCount(0)
+  const wide = growth.locator('[data-growth-variant="wide"]')
+  await wide.locator('rect[class*="pickSlot"]').last().hover()
+  await expect(wide.locator('[data-pointer-tag]')).toContainText('FY2025')
+  await expect(wide.locator('[data-pointer-tag] [data-reason="index-missing"]')).toHaveText('Price index incomplete')
+  await capture(page, info, 'growth-index-missing-desktop', '#revenue [data-block="growth"]')
+  expect(errors).toEqual([])
+})
+
+test('rows built before the growth fields: every figure kept, the rest says not published', async ({ page }, info) => {
+  const errors = consoleErrors(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/stocks/QAS/fundamentals')
+  const growth = page.locator('#revenue [data-block="growth"]')
+  await expect(growth).toContainText('+9.0%')
+  await expect(growth.locator('[data-after-inflation="missing"]').getByRole('button', { name: /Inflation not published yet/ })).toBeVisible()
+  // The first year has no growth row before the field existed: no slot is invented for it.
+  await expect(growth.locator('[data-growth-variant="wide"] circle[class*="noBar"]')).toHaveCount(0)
+  await expect(growth.getByRole('tooltip')).toHaveText('No pace word yet.')
+  const wide = growth.locator('[data-growth-variant="wide"]')
+  await wide.locator('rect[class*="pickSlot"]').last().hover()
+  await expect(wide.locator('[data-pointer-tag] [data-reason="not-published"]')).toHaveText('Inflation not published yet')
+  await capture(page, info, 'growth-not-published-desktop', '#revenue [data-block="growth"]')
+  await page.setViewportSize({ width: 320, height: 900 })
+  await overflow(page)
+  // The sticky site header would cover an element capture: scroll the block below it, capture the screen.
+  await growth.evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 150))
+  await page.screenshot({ path: info.outputPath('growth-not-published-320.png') })
+  expect(errors).toEqual([])
 })
 
 // Each locked case sets the cut it needs; the history is restored after.

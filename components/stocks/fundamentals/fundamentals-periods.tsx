@@ -14,7 +14,7 @@
 import type { ReactNode } from 'react'
 import CashDebtChart from '@/components/stocks/fundamentals/CashDebtChart'
 import type { CashDebtPoint } from '@/lib/capital-statements'
-import type { CurrencyBreak, GrowthPeriod } from '@/lib/revenue-growth'
+import type { CurrencyBreak, GrowthPeriod, Pace } from '@/lib/revenue-growth'
 import { lockedPeriods, onlyYearDerived, quarterPoints, yearRows, type HistoryTier, type HistoryWindow, type QuarterPoint, type StatementPeriod } from '@/lib/statement-period'
 import type { ReportedPoint } from '@/lib/statement-reading'
 import { FcfTotals } from './FcfTotals'
@@ -38,13 +38,13 @@ export type PeriodInput = {
   currency: string
   annual: SeriesSet
   quarterly: SeriesSet
-  /** Revenue growth per fiscal year, with the reason a year has none. */
-  growth: { rows: GrowthPeriod[]; breaks: CurrencyBreak[] }
+  /** Served revenue growth per fiscal year, with its served reasons, inflation and pace word; null when none is served. */
+  growth: { rows: GrowthPeriod[]; breaks: CurrencyBreak[]; pace: Pace } | null
   /**
    * Revenue growth per fiscal quarter on the same quarter a year earlier; null or absent when
    * none is served, and the Growth block then says "Years only" in Quarters.
    */
-  quarterGrowth?: { rows: GrowthPeriod[]; breaks: CurrencyBreak[]; limited: boolean } | null
+  quarterGrowth?: { rows: GrowthPeriod[]; breaks: CurrencyBreak[]; pace: Pace } | null
   /** The quarterly growth read failed: the block shows nothing rather than "Years only". */
   quarterGrowthFailed?: boolean
   /** The reader's history tier and today's date: each series' plan edge is worked out from its own first quarter. */
@@ -55,8 +55,6 @@ export type PeriodInput = {
    * free cash flow from the quarterly cash-flow read, dividends from the corporate-actions read.
    */
   windows?: { revenue?: HistoryWindow | null; fcf?: HistoryWindow | null; dividendsPaid?: HistoryWindow | null }
-  /** The plan cut the annual history: the first year's growth is "not on your plan", not "first on record". */
-  historyLimited: boolean
   /**
    * Quarterly reads that failed or were unavailable, by statement: a chapter whose own read
    * failed keeps its Years drawing without "Years only", which would say no quarters exist.
@@ -107,7 +105,7 @@ export function periodViews(input: PeriodInput): PeriodViews {
     top,
     revenue: annual.revenue.length ? {
       chart: <SplitYears rows={yearRows(annual.revenue, revenueQ)} currency={own(annual.revenue)} ariaLabel="Reported revenue by fiscal year" />,
-      below: <GrowthBlock rows={input.growth.rows} breaks={input.growth.breaks} limited={input.historyLimited} />,
+      below: input.growth ? <GrowthBlock rows={input.growth.rows} breaks={input.growth.breaks} pace={input.growth.pace} /> : undefined,
     } : undefined,
     fcf: annual.fcf.length ? { chart: <FcfTotals rows={yearRows(annual.fcf, fcfQ)} currency={own(annual.fcf)} />, note: FCF_NOTE } : undefined,
     dividendsPaid: annual.dividendsPaid.length ? {
@@ -125,7 +123,7 @@ export function periodViews(input: PeriodInput): PeriodViews {
     revenue: revenueQ.length ? {
       chart: window(revenueQ, quarters.revenue, 'Reported revenue by fiscal quarter', input.windows?.revenue),
       below: input.quarterGrowth?.rows.length
-        ? <GrowthBlock rows={input.quarterGrowth.rows} breaks={input.quarterGrowth.breaks} quarters limited={input.quarterGrowth.limited} />
+        ? <GrowthBlock rows={input.quarterGrowth.rows} breaks={input.quarterGrowth.breaks} pace={input.quarterGrowth.pace} quarters />
         : input.quarterGrowthFailed ? undefined : <GrowthYearsOnly />,
     } : years.revenue,
     margin: { actions: YEARS_ONLY },
