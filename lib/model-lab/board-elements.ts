@@ -83,7 +83,8 @@ function PRICES_TO(page: BoardPage, board: string): BoardElement {
   return { id: `${page}.prices-to`, name: 'Prices to', board, at: { desktop: { width: 180, height: 32 }, tablet: { width: 180, height: 32 }, phone: { width: 180, height: 32 } } }
 }
 
-const NOT_ON_HOME_PHONE = 'HomePhone: one column of theses, recent runs and kept models, without it'
+/** FV-35 length: on a phone recent runs and kept models share one place, chosen with the segmented control; kept models is checked in e2e/model-lab-home.spec.ts. */
+const KEPT_ON_HOME_PHONE = 'HomePhone: kept models is the second part of the rail switch, one tap away in place'
 const NOT_ON_RUNS_PHONE = 'Runs: no phone board; a phone keeps date, run, value, kept and Open (FV-35 length)'
 
 /** The same size at every width (a fixed cell or stamp). */
@@ -187,7 +188,7 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
     {
       // Heights follow the account's models and runs; the board's width is the rail's.
       id: 'home.kept-models', name: 'Kept models', board: '1.1 · Lab home',
-      at: { desktop: { width: 320 }, tablet: { width: 320 }, phone: { width: 340 } },
+      at: { desktop: { width: 320 }, tablet: { width: 320 }, phone: { absent: KEPT_ON_HOME_PHONE } },
     },
     {
       id: 'home.recent-runs', name: 'Recent runs by job', board: '1.1 · Lab home',
@@ -195,7 +196,7 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
     },
     {
       id: 'home.start-by-job', name: 'Start by job', board: '1.1 · Lab home',
-      at: { desktop: { width: 760, height: 150 }, tablet: { width: 700, height: 150 }, phone: { absent: NOT_ON_HOME_PHONE } },
+      at: { desktop: { width: 760, height: 150 }, tablet: { width: 700, height: 150 }, phone: { height: 150 } },
     },
   ],
   // Composer boards (round 3, Composer1..7): one page per step, at its `?step=` address. The step

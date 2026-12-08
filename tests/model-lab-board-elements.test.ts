@@ -50,7 +50,8 @@ test('the registry names each page’s board elements once, each with its size o
     }
   }
   assert.deepEqual(BOARD_ELEMENTS.home.map((e) => e.name), ['Per-thesis run strip', 'Legend', 'Price stamp', 'Strip axis', 'Coins and New thesis', 'Kept models', 'Recent runs by job', 'Start by job'])
-  assert.deepEqual(requiredAt('home', 'phone').map((e) => e.id), ['home.run-strip', 'home.legend', 'home.price-stamp', ...HOME_REST])
+  // HomePhone: kept models is the second part of the rail's switch (checked in the home's e2e); Start by job is drawn.
+  assert.deepEqual(requiredAt('home', 'phone').map((e) => e.id), ['home.run-strip', 'home.legend', 'home.price-stamp', ...HOME_REST.filter((id) => id !== 'home.kept-models'), 'home.start-by-job'])
   // Runs: the group heads and the pick tray are registered, so the guard catches their loss.
   assert.deepEqual(requiredAt('runs', 'phone').map((e) => e.id), ['runs.stats', 'runs.price-stamp', 'runs.group-by', 'runs.measure', 'runs.group-head', 'runs.pick-tray'])
   assert.equal(requiredAt('runs', 'desktop').length, 11)
@@ -126,14 +127,16 @@ test('a per-row element must sit once in every row: not on some rows, not twice 
   assert.deepEqual(auditBoardElements('home', stray, { thesis: rows }).missing, ['home.run-strip'])
 })
 
-test('each width has its own board: the phone leaves Start by job out; the width between keeps it', () => {
+test('each width has its own board: the phone shows kept models as the second part of its switch; the width between keeps every element', () => {
   const phoneSized = fullHome(3).map((f) =>
     f.id === 'home.run-strip' ? { ...f, width: 150, height: 24 } : f.id === 'home.legend' ? { ...f, width: 160 } : f.id === 'home.strip-axis' ? { ...f, width: 150 } : f,
   )
-  const phone = phoneSized.filter((f) => f.id !== 'home.start-by-job')
+  const phone = phoneSized.filter((f) => f.id !== 'home.kept-models')
   const audit = auditBoardElements('home', phone, { thesis: rowIds(3) }, 'phone')
   assert.deepEqual([audit.missing, audit.blank, audit.wrongSize, audit.unknown], [[], [], [], []])
   assert.equal(audit.checked, 7)
+  // Start by job is on the phone board now: leaving it out fails there too.
+  assert.deepEqual(auditBoardElements('home', phone.filter((f) => f.id !== 'home.start-by-job'), { thesis: rowIds(3) }, 'phone').missing, ['home.start-by-job'])
   // Hidden at a mid width (the review's 640–1023 px gap): the tablet width fails it.
   const tablet = fullHome(3).filter((f) => f.id !== 'home.start-by-job' && f.id !== 'home.run-strip')
   assert.deepEqual(auditBoardElements('home', tablet, { thesis: rowIds(3) }, 'tablet').missing, ['home.run-strip', 'home.start-by-job'])

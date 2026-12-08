@@ -125,8 +125,13 @@ test.describe('the Lab frame', () => {
       const b = (await button.boundingBox())!
       expect(m.y + m.height).toBeLessThanOrEqual(theses.y)
       expect(Math.abs(b.y + b.height / 2 - (m.y + m.height / 2))).toBeLessThanOrEqual(2)
-      // New leads the row on the left and fills what the ring and the bell leave on the right (FV, 2026-12-08).
-      expect(Math.abs(b.x - 16)).toBeLessThanOrEqual(1)
+      // The Lab's name leads the row on the left; New, the ring and the bell end it on the right (FV, 2026-12-08).
+      const name = page.locator('[data-lab-home-name]')
+      await expect(name).toHaveText('Model Lab')
+      const n = (await name.boundingBox())!
+      expect(Math.abs(n.x - 16)).toBeLessThanOrEqual(1)
+      expect(Math.abs(n.y + n.height / 2 - (b.y + b.height / 2))).toBeLessThanOrEqual(3)
+      expect(b.x).toBeGreaterThan(n.x + n.width)
       expect(m.x).toBeGreaterThan(b.x + b.width)
       expect(b.height).toBeGreaterThanOrEqual(44)
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
@@ -319,16 +324,27 @@ test.describe('the home', () => {
     await expect(page.getByRole('link', { name: 'Compare' })).toHaveCount(0)
   })
 
-  test('at 390 px: one column, theses then recent runs then kept models, inside one screen plus a fold', async ({ page }) => {
+  test('at 390 px: one column, theses then recent runs, kept models one tap away in the same place, inside one screen plus a fold', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/lab')
     await settled(page)
     const y = async (name: string, exact = false) => (await page.getByRole('region', { name, exact }).boundingBox())!.y
     const theses = await y('Theses', true)
     const recent = await y('Recent runs')
-    const kept = await y('Kept models')
     expect(theses).toBeLessThan(recent)
-    expect(recent).toBeLessThan(kept)
+    // One list at a time on a phone, chosen with the site's segmented control (FV, 2026-12-08): neither is dropped.
+    await expect(page.getByRole('region', { name: 'Kept models' })).toBeHidden()
+    const choice = page.getByRole('radiogroup', { name: 'Recent runs or kept models' })
+    await expect(choice).toHaveAttribute('data-segmented-control', '')
+    await choice.getByRole('radio', { name: 'Kept models' }).click()
+    await expect(page.getByRole('region', { name: 'Recent runs' })).toBeHidden()
+    const kept = (await page.getByRole('region', { name: 'Kept models' }).boundingBox())!
+    expect(Math.abs(kept.y - recent)).toBeLessThanOrEqual(1)
+    expect(kept.width).toBeGreaterThanOrEqual(340)
+    await choice.getByRole('radio', { name: 'Recent runs' }).click()
+    // Start by job and the Feature Lab are on the phone too.
+    await expect(page.locator('[data-start-by-job] a[data-job]').first()).toBeVisible()
+    await expect(page.locator('[data-feature-lab-link]')).toBeVisible()
     expect(await overflow(page)).toBeLessThanOrEqual(0)
     // HomePhone: each job is a fold, only the first open, so the page keeps its length whatever the count.
     const folds = await page.locator('[data-fold="job"]').evaluateAll((all) => all.map((d) => d.getAttribute('data-open') === 'true'))

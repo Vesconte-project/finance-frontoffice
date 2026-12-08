@@ -9,6 +9,7 @@ import FirstUse from '@/components/model-lab/FirstUse'
 import Problem from '@/components/model-lab/Problem'
 import LabStage, { LabPivot } from '@/components/model-lab/home/LabStage'
 import { jobAvailability, jobSelectable } from '@/lib/model-lab/composer-steps'
+import RailSwitch from '@/components/model-lab/home/RailSwitch'
 import ThesisLight from '@/components/model-lab/home/ThesisLight'
 import { HomeLegend, RAIL_PANEL, JobGroupBlock, KeptModels, MoreJobs, PriceStamp, RailAll, RecentRuns, StartByJob, groupMeasure, type JobRunsRead } from '@/components/model-lab/home/LabHome'
 import { boardElement } from '@/lib/model-lab/board-elements'
@@ -137,7 +138,7 @@ async function HomeBody() {
 
   const first = groups.slice(0, PHONE_JOBS)
   const rest = groups.slice(PHONE_JOBS)
-  const block = (g: (typeof groups)[number], i: number) => <JobGroupBlock key={g.job ?? 'none'} group={g} viewer={viewer} held={held} read={readOf.get(g.job) ?? null} open={i === 0} rows={i === 0 ? THESES_SHOWN : LATER_ROWS} />
+  const block = (g: (typeof groups)[number], i: number) => <JobGroupBlock key={g.job ?? 'none'} group={g} viewer={viewer} held={held} read={readOf.get(g.job) ?? null} open={i === 0} rows={i === 0 ? THESES_SHOWN : LATER_ROWS} legend={i === 0 ? <HomeLegend range={range} /> : undefined} />
   return (
     <LabStage>
       {/*
@@ -151,16 +152,19 @@ async function HomeBody() {
         {/* FV-44: no title announcing the page. The heading stays for screen readers and the compact header. */}
         <h1 className="sr-only" data-lab-home-title="">Your theses</h1>
         {/* One line opens the page: New on the left, where reading starts, then the key to the marks; the coins ring and the bell end it on the right. Both columns start level under it. */}
-        <div className="relative flex min-w-0 flex-wrap items-center gap-x-6 gap-y-3 xl:col-span-2 xl:row-start-1" data-home-coins="" data-rankings-band="">
+        <div className="relative flex min-w-0 flex-wrap items-center gap-x-2 gap-y-3 sm:gap-x-6 xl:col-span-2 xl:row-start-1" data-home-coins="" data-rankings-band="">
           <LabPivot />
-          <Link href={labHref.newThesis()} className={cn(buttonClass({ size: 'sm' }), 'gap-1.5 max-sm:min-h-11 max-sm:min-w-0 max-sm:flex-1 shrink-0')}><Plus aria-hidden="true" className="h-4 w-4" strokeWidth={2} />New<span className="sr-only"> thesis</span></Link>
-          <div className="max-sm:order-last max-sm:w-full"><HomeLegend range={range} /></div>
-          <div className="flex items-center gap-x-3 sm:ml-auto" {...boardElement('home.coins')}>
+          {/* On a phone the page says where the reader is, at the start of its opening line (FV, 2026-12-08); New, the ring and the bell end it. */}
+          <p className="mr-auto text-[18px] font-medium leading-none text-content-primary min-[360px]:text-[20px] sm:hidden" data-lab-home-name="">{LAB_NAME}</p>
+          <Link href={labHref.newThesis()} className={cn(buttonClass({ size: 'sm' }), 'gap-1.5 max-sm:min-h-11 shrink-0')}><Plus aria-hidden="true" className="h-4 w-4" strokeWidth={2} />New<span className="sr-only"> thesis</span></Link>
+          {/* On a phone the key is drawn inside the first job's panel, beside the plots it explains. */}
+          <div className="max-sm:hidden"><HomeLegend range={range} /></div>
+          <div className="flex items-center gap-x-2 sm:ml-auto sm:gap-x-3" {...boardElement('home.coins')}>
             <Allowance viewer={viewer} />
             {bell}
           </div>
         </div>
-        <section aria-label="Theses" className="min-w-0 space-y-3 sm:space-y-5 xl:col-start-1 xl:row-start-2" data-home-theses="">
+        <section aria-label="Theses" className="min-w-0 space-y-2 sm:space-y-5 xl:col-start-1 xl:row-start-2" data-home-theses="">
           <h2 className="sr-only">By job</h2>
           {first.map(block)}
           {rest.length > 0 ? <MoreJobs count={rest.length}>{rest.map((g, i) => block(g, i + PHONE_JOBS))}</MoreJobs> : null}
@@ -172,12 +176,12 @@ async function HomeBody() {
           </div>
         </section>
         {/* What else a run can do follows the theses in their own column, beside the rail, not under an empty half-page. */}
-        {catalogue ? <div className="min-w-0 xl:col-start-1 xl:row-start-3 max-xl:order-last"><StartByJob jobs={startJobs!} startable={startable} counts={jobCounts} viewer={viewer} notOnPhone /></div> : null}
+        {catalogue ? <div className="min-w-0 xl:col-start-1 xl:row-start-3 max-xl:order-last"><StartByJob jobs={startJobs!} startable={startable} counts={jobCounts} viewer={viewer} /></div> : null}
         {/* Beside the theses from 1280 px; under them, where there is room (640 px up), Recent runs and Kept models stand side by side, not one long panel over another. */}
-        <div className="flex min-w-0 flex-col gap-3 sm:gap-4 sm:max-xl:grid sm:max-xl:grid-cols-2 sm:max-xl:items-start xl:col-start-2 xl:row-span-2 xl:row-start-2">
+        <div className="flex min-w-0 flex-col gap-2 sm:gap-4 sm:max-xl:grid sm:max-xl:grid-cols-2 sm:max-xl:items-start xl:col-start-2 xl:row-span-2 xl:row-start-2">
           {aside ? <div className="order-first sm:max-xl:col-span-2">{aside}</div> : null}
-          <div className="order-2 xl:order-1">
-            {kept !== null ? (
+          <RailSwitch
+            kept={kept !== null ? (
               <KeptModels groups={keptGroups} total={kept.length} families={families} held={held} reads={readOf} measures={measures} />
             ) : (
               <section aria-label="Kept models" className={cn(RAIL_PANEL, 'space-y-2')} {...boardElement('home.kept-models')}>
@@ -187,10 +191,8 @@ async function HomeBody() {
                 <RailAll href={labHref.models()} count={null} what="kept models" data-models-link="" />
               </section>
             )}
-          </div>
-          <div className="order-1 xl:order-2">
-            <RecentRuns reads={reads} catalogue={catalogue} measures={measures} families={families} held={held} total={runs} />
-          </div>
+            runs={<RecentRuns reads={reads} catalogue={catalogue} measures={measures} families={families} held={held} total={runs} />}
+          />
           {/* The places the home draws no block for have their own rail panel, never a loose link at the page's end (FV, 2026-12-08). */}
           <div className="order-3 sm:max-xl:col-span-2"><HomeLinks admin={admin} /></div>
           <ThesisLight />
@@ -199,6 +201,9 @@ async function HomeBody() {
     </LabStage>
   )
 }
+
+/** The Lab's name, as the page's metadata writes it. */
+const LAB_NAME = 'Model Lab'
 
 /** One read of the run index per job: the most the platform pages at once (BE-4 `limit` 1 to 100). */
 const RUN_READ = 100
@@ -211,14 +216,14 @@ const PHONE_JOBS = 4
 /**
  * The places the home draws no block for, as a rail panel of their own: the Feature Lab (HomeMap
  * lists it among the home's destinations) and, for an admin, Review, which has no other way in
- * (the site header does not know the Lab role). HomePhone draws none: on a phone the composer's
+ * (the site header does not know the Lab role). At every width (FV, 2026-12-08); the composer’s
  * Features step leads to the Feature Lab.
  */
 function HomeLinks({ admin }: { admin: boolean }) {
   const row = 'group/all flex min-h-11 items-center justify-between gap-3 rounded-md px-3 py-2 hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]'
   const arrow = <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0 text-content-muted transition-transform group-hover/all:translate-x-0.5 motion-reduce:transition-none" strokeWidth={1.75} />
   return (
-    <nav aria-label="More of the Lab" className={cn(RAIL_PANEL, 'hidden !py-2 !pl-1 !pr-2 sm:block')} data-home-links="">
+    <nav aria-label="More of the Lab" className={cn(RAIL_PANEL, '!py-1 !pl-1 !pr-2 sm:!py-2')} data-home-links="">
       <Link href={labHref.features()} className={row} data-feature-lab-link="">
         <span>
           <span className="block text-[15px] font-medium text-content-primary">{LAB_NAV.features}</span>

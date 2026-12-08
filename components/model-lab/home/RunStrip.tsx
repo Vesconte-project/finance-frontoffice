@@ -63,7 +63,7 @@ export function RunStrip({
   const lastAt = last ? position(last.value, measure) * 100 : zero
   return (
     <span role="img" aria-label={label} className={cn('relative block h-7 w-full', className)} data-strip-marks={marks.length} {...boardElement(element)}>
-      <svg aria-hidden="true" className={cn('absolute inset-0 h-full w-full overflow-visible', !track && 'sm:hidden')} preserveAspectRatio="none" viewBox="0 0 100 28">
+      <svg aria-hidden="true" className={cn('absolute inset-0 h-full w-full overflow-visible', !track && 'hidden')} preserveAspectRatio="none" viewBox="0 0 100 28">
         <line x1="0" y1="16" x2="100" y2="16" stroke="var(--line)" vectorEffect="non-scaling-stroke" />
         <line x1={zero} y1="7" x2={zero} y2="25" stroke="var(--line-strong)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
       </svg>
@@ -112,11 +112,11 @@ export function StripAxis({ measure, element = 'home.strip-axis', zeroLabel, bar
       <span role="img" aria-label={`${measure.title}, scale ${tickLabel(measure.min, measure.kind)} to ${tickLabel(measure.max, measure.kind)}`} className={cn('relative block h-5 w-full', !bare && 'mt-0.5')}>
         {measure.ticks.map((t) => {
           const x = position(t, measure) * 100
-          // Phones keep the ends and 0, as HomePhone does.
+          // The narrowest phones keep the ends and 0; from 360 px every tick is written.
           const end = t === measure.min || t === measure.max || t === 0
           const origin = t === 0 && zeroLabel
           return (
-            <span key={t} aria-hidden="true" className={cn('absolute top-0 flex -translate-x-1/2 flex-col items-center', !end && 'max-sm:hidden')} style={{ left: `${x}%` }}>
+            <span key={t} aria-hidden="true" className={cn('absolute top-0 flex -translate-x-1/2 flex-col items-center', !end && 'max-[359px]:hidden')} style={{ left: `${x}%` }}>
               <span className={cn('font-mono text-[12px] leading-none', t === 0 ? 'text-content-primary' : 'text-content-muted', origin && 'font-medium')}>{origin ? zeroLabel : tickLabel(t, measure.kind)}</span>
               <span className={cn('mt-0.5 block h-1.5 bg-[var(--line-strong)]', origin ? 'w-0.5 bg-[var(--text)]' : 'w-px')} data-zero={t === 0 ? '' : undefined} />
             </span>
