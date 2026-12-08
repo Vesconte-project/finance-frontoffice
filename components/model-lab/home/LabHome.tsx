@@ -171,7 +171,7 @@ function ThesisRow({ line, held, read, measure, viewer, info, banded = false }: 
   const last = plotted ? formatDay(runs.marks[runs.marks.length - 1].at) : null
   const idle = t.status === 'draft' || (runs !== null && runs.marks.length === 0)
   return (
-    <Link href={labHref.thesis(t.id)} data-thesis-idle={idle ? '' : undefined} className={cn(ROW, idle && 'opacity-55 grayscale transition-opacity hover:opacity-100 focus-visible:opacity-100', 'group/row rounded-md py-1.5 sm:-mx-2 sm:px-2 hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] sm:py-3')} data-thesis-row={t.id} data-thesis-run={t.testId ?? undefined} style={{ ['--mark' as string]: markColor(family, held) }}>
+    <Link href={labHref.thesis(t.id)} data-thesis-idle={idle ? '' : undefined} className={cn(ROW, idle && 'opacity-55 grayscale transition-opacity hover:opacity-100 hover:grayscale-0 focus-visible:opacity-100 focus-visible:grayscale-0', 'group/row rounded-md py-1.5 sm:-mx-2 sm:px-2 hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] sm:py-3')} data-thesis-row={t.id} data-thesis-run={t.testId ?? undefined} style={{ ['--mark' as string]: markColor(family, held) }}>
         <span className="col-span-3 min-w-0 space-y-0.5 sm:col-span-1 sm:space-y-1.5">
           <FamilyMark family={thesisFamily(t)} held={held} className="items-start [&>span:first-child]:mt-1">
             <span className="whitespace-normal text-[15px] font-medium leading-snug" title={t.statement} data-thesis-statement="">{t.statement}</span>
