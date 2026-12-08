@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Check } from 'lucide-react'
+import { Check, Layers } from 'lucide-react'
 import LabErrorPrompt from '@/components/model-lab/Problem'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
 import FamilyMark from '@/components/model-lab/frame/FamilyMark'
@@ -113,6 +113,28 @@ function StripCell({ thesis, read, measure, color }: { thesis: ThesisSummary; re
 }
 
 /** One thesis in its job group: its mark and sentence, its stocks, benchmark and runs, its strip, its latest value and its kept count. */
+/**
+ * A run with no single number, in that number's place, with no box around it (FV, 2026-12-08):
+ * a set of variants is the stack mark; any other reason is said in quiet words, the size of a
+ * caption, so the row explains itself without a hover. The longer reason is the tip and the
+ * accessible text; the row or run it sits in opens it.
+ */
+function NoNumber({ why, subject }: { why: { word: string; detail: string | null }; subject: string }) {
+  const said = why.detail ? `${why.word}. ${why.detail}` : why.word
+  return why.word === 'Per variant' ? (
+    <span title={said} className="inline-flex items-center align-middle text-content-secondary" data-missing-value="" data-reason={why.word}>
+      <Layers aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={1.75} />
+      <span className="sr-only">{subject}: {said}</span>
+    </span>
+  ) : (
+    <span title={said} className="font-sans text-[13px] leading-tight text-content-muted" data-missing-value="" data-reason={why.word}>
+      <span className="sr-only">{subject}: </span>
+      {why.word === 'Not calculated' ? 'No result' : why.word}
+      {why.detail ? <span className="sr-only">. {why.detail}</span> : null}
+    </span>
+  )
+}
+
 function ThesisRow({ line, held, read, measure, viewer, info }: { line: ThesisLine; held: ReadonlySet<FamilyHue>; read: JobRunsRead; measure: Measure; viewer: Viewer; info: JobInfo }) {
   const t: ThesisSummary = line.thesis
   const stocks = stocksLabel(t.assets)
@@ -159,7 +181,7 @@ function ThesisRow({ line, held, read, measure, viewer, info }: { line: ThesisLi
                   <MeasureValue value={latest.value} kind={measure.kind} />
                 </span>
               ) : (
-                <MissingValue variant="label" reason={missingReason(latest.reason).word} detail={missingReason(latest.reason).detail ?? undefined} subject={measure.title} />
+                <NoNumber why={missingReason(latest.reason)} subject={measure.title} />
               )}
               <span className="block font-mono text-[12px] text-content-muted">
                 {day ? <time dateTime={t.testedAt ?? undefined}>{day}</time> : <MissingValue variant="label" reason={MISSING_REASON.notKnown} subject="Run date" />}
@@ -261,7 +283,7 @@ function KeptValue({ model, read, measure }: { model: ModelGroup['models'][numbe
   const { value, reason } = runValue(run, measure)
   if (value === null) {
     const why = missingReason(reason)
-    return <MissingValue variant="label" reason={why.word} detail={why.detail ?? undefined} subject={measure.title} />
+    return <NoNumber why={why} subject={measure.title} />
   }
   return <MeasureValue value={value} kind={measure.kind} className="text-[14px]" />
 }
@@ -396,7 +418,7 @@ function RecentRun({ run, measure, color, className }: { run: RunIndexItem; meas
           <span className="truncate text-body-sm text-content-primary" title={run.thesisTitle}>{run.thesisTitle}</span>
         </span>
         <span className="text-right text-[14px]">
-          {value === null ? <MissingValue variant="label" reason={why.word} detail={why.detail ?? undefined} subject={measure.title} /> : <MeasureValue value={value} kind={measure.kind} />}
+          {value === null ? <NoNumber why={why} subject={measure.title} /> : <MeasureValue value={value} kind={measure.kind} />}
         </span>
         <span>{run.kept ? <Check role="img" aria-label="Kept" className="h-3.5 w-3.5 text-content-primary" strokeWidth={2} /> : null}</span>
       </Link>

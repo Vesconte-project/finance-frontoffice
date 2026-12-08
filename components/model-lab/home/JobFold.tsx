@@ -77,10 +77,12 @@ export function GroupRows({ rows, shown, phoneShown }: { rows: readonly ReactNod
       aria-expanded={false}
       aria-controls={id}
       onClick={() => setOpen(true)}
-      className={cn('min-h-8 cursor-pointer items-center px-2 text-label-sm text-content-secondary underline underline-offset-2', className)}
+      className={cn('group/more min-h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md text-[13px] text-content-muted hover:bg-[var(--surface-soft)] hover:text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)]', className)}
       data-fold-toggle="rows"
     >
-      Show {count} more
+      {/* The list's last line, as wide as a row: the count, then a chevron that nudges down on hover (FV, 2026-12-08). */}
+      <span><span className="sr-only">Show </span>{count} more</span>
+      <ChevronDown aria-hidden="true" className="h-4 w-4 transition-transform group-hover/more:translate-y-0.5 motion-reduce:transition-none" strokeWidth={1.75} />
     </button>
   )
   return (
@@ -94,8 +96,8 @@ export function GroupRows({ rows, shown, phoneShown }: { rows: readonly ReactNod
       </ul>
       {open ? null : (
         <>
-          {phone > 0 ? toggle(phone, 'inline-flex sm:hidden') : null}
-          {wide > 0 ? toggle(wide, 'hidden sm:inline-flex') : null}
+          {phone > 0 ? toggle(phone, 'flex sm:hidden') : null}
+          {wide > 0 ? toggle(wide, 'hidden sm:flex') : null}
         </>
       )}
     </>
