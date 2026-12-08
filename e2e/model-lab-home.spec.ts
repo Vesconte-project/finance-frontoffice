@@ -118,15 +118,16 @@ test.describe('the Lab frame', () => {
         expect(box!.x).toBeGreaterThanOrEqual(0)
         expect(box!.x + box!.width).toBeLessThanOrEqual(width)
       }
-      // HomePhone without its title (FV-44) or counts: one row with the ring and New thesis filling the rest of it, then the theses.
+      // HomePhone without its title (FV-44) or counts: one row, New thesis then the ring and the bell, then the theses.
       const theses = (await page.locator('[data-home-theses]').boundingBox())!
       const m = (await meter.boundingBox())!
       const b = (await button.boundingBox())!
       expect(m.y + m.height).toBeLessThanOrEqual(theses.y)
       expect(Math.abs(b.y + b.height / 2 - (m.y + m.height / 2))).toBeLessThanOrEqual(2)
-      expect(b.x).toBeGreaterThan(m.x + m.width)
+      // New leads the row on the left and fills what the ring and the bell leave on the right (FV, 2026-12-08).
+      expect(Math.abs(b.x - 16)).toBeLessThanOrEqual(1)
+      expect(m.x).toBeGreaterThan(b.x + b.width)
       expect(b.height).toBeGreaterThanOrEqual(44)
-      expect(Math.abs(b.x + b.width - (width - 16))).toBeLessThanOrEqual(1)
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
     })
   }

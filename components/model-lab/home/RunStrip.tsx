@@ -2,6 +2,7 @@ import { formatDay } from '@/lib/format-date'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { formatMeasure, position, tickLabel, type Measure, type StripMark } from '@/lib/model-lab/run-strip'
 import { cn } from '@/lib/utils'
+import styles from './RunStrip.module.css'
 
 /*
  * The run strip and its axis (round-3 Home, HomePhone and Runs). Lines are drawn in SVG; the
@@ -35,6 +36,7 @@ export function RunStrip({
   name,
   band = null,
   element = 'home.run-strip',
+  track = true,
   className,
 }: {
   marks: readonly StripMark[]
@@ -46,6 +48,8 @@ export function RunStrip({
   /** The latest run's 90% range, low to high, in the measure's unit; null draws none. */
   band?: readonly [number, number] | null
   element?: string
+  /** False where the row draws the scale's gridlines itself: no baseline and no 0 tick of the strip's own. */
+  track?: boolean
   className?: string
 }) {
   const zero = position(0, measure) * 100
@@ -55,25 +59,25 @@ export function RunStrip({
   const to = band ? position(band[1], measure) * 100 : 0
   return (
     <span role="img" aria-label={label} className={cn('relative block h-7 w-full', className)} data-strip-marks={marks.length} {...boardElement(element)}>
-      <svg aria-hidden="true" className="absolute inset-0 h-full w-full overflow-visible" preserveAspectRatio="none" viewBox="0 0 100 28">
+      <svg aria-hidden="true" className={cn('absolute inset-0 h-full w-full overflow-visible', !track && 'sm:hidden')} preserveAspectRatio="none" viewBox="0 0 100 28">
         <line x1="0" y1="16" x2="100" y2="16" stroke="var(--line)" vectorEffect="non-scaling-stroke" />
         <line x1={zero} y1="7" x2={zero} y2="25" stroke="var(--line-strong)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
       </svg>
       <span aria-hidden="true" className="absolute inset-y-0 w-0" style={{ left: `${zero}%` }} data-zero="" />
       {band ? (
         // End caps in the hatch's ink, so the band reads as an interval around the latest dot, not a spread of runs.
-        <span aria-hidden="true" className={cn(RANGE_HATCH, 'absolute top-4 w-auto -translate-y-1/2')} style={{ left: `${from}%`, width: `${to - from}%` }} data-band={`${band[0]}:${band[1]}`}>
+        <span aria-hidden="true" className={cn(RANGE_HATCH, styles.band, 'absolute top-4 w-auto -translate-y-1/2')} style={{ left: `${from}%`, width: `${to - from}%` }} data-band={`${band[0]}:${band[1]}`}>
           <span className="absolute inset-y-0 left-0 w-px bg-[var(--line-strong)]" data-band-cap="low" />
           <span className="absolute inset-y-0 right-0 w-px bg-[var(--line-strong)]" data-band-cap="high" />
         </span>
       ) : null}
-      {marks.map((m) => {
+      {marks.map((m, i) => {
         const x = position(m.value, measure) * 100
         return (
-          <span key={m.testId} aria-hidden="true" className="absolute top-4" style={{ left: `${x}%` }} data-mark={m.latest ? 'latest' : 'earlier'}>
+          <span key={m.testId} aria-hidden="true" className={cn(styles.mark, 'absolute top-4')} style={{ left: `${x}%`, ['--i' as string]: i }} data-mark={m.latest ? 'latest' : 'earlier'}>
             {m.kept ? <KeptTick className="absolute -top-[15px] left-0 -translate-x-1/2" /> : null}
             <span
-              className={cn('absolute left-0 top-0 block -translate-x-1/2 -translate-y-1/2 rounded-full', m.latest ? 'h-3 w-3' : 'h-2 w-2 border-2 bg-[var(--surface)]')}
+              className={cn('absolute left-0 top-0 block -translate-x-1/2 -translate-y-1/2 rounded-full transition-[scale] duration-200 motion-reduce:transition-none', m.latest ? 'h-3 w-3 group-hover/row:scale-125 group-focus-visible/row:scale-125' : 'h-2 w-2 border-2 bg-[var(--surface)]')}
               style={m.latest ? { background: color } : { borderColor: color }}
             />
           </span>
@@ -88,7 +92,7 @@ export function StripAxis({ measure, element = 'home.strip-axis', className }: {
   return (
     <span className={cn('block w-full', className)} {...boardElement(element)}>
       {/* Never cut. Wide: it wraps over the strip. Phone: one line, running on over the empty Latest and Kept heads of its row. */}
-      <span className="block text-caption leading-tight text-content-secondary max-sm:whitespace-nowrap">{measure.title}</span>
+      <span className="block text-caption leading-tight text-content-secondary max-sm:whitespace-nowrap sm:text-[13px] sm:font-medium sm:text-content-primary">{measure.title}</span>
       <span role="img" aria-label={`${measure.title}, scale ${tickLabel(measure.min, measure.kind)} to ${tickLabel(measure.max, measure.kind)}`} className="relative mt-0.5 block h-5 w-full">
         {measure.ticks.map((t) => {
           const x = position(t, measure) * 100

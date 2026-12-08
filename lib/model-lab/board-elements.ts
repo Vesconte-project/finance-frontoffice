@@ -184,10 +184,10 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
       at: { desktop: { width: 208, height: 34 }, tablet: { width: 208, height: 34 }, phone: { width: 150, height: 34 } },
     },
     {
-      // The coins ring, the alerts bell and New thesis atop the rail. The board drew a 320 × 56 block with a track and
+      // The coins ring and the alerts bell, at the right end of the home's opening line (New leads it on the left). The board drew a 320 × 56 block with a track and
       // its words; the founder replaced it with a ring whose facts open on hover (FV, 2026-12-08), so the row is 44 high.
       id: 'home.coins', name: 'Coins and New thesis', board: '1.1 · Lab home',
-      at: { desktop: { width: 160, height: 44 }, tablet: { width: 160, height: 44 }, phone: { width: 300, height: 44 } },
+      at: { desktop: { width: 44, height: 44 }, tablet: { width: 44, height: 44 }, phone: { width: 44, height: 44 } },
     },
     {
       // Heights follow the account's models and runs; the board's width is the rail's.

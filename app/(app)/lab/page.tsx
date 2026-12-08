@@ -153,14 +153,14 @@ async function HomeBody() {
       <div className="grid gap-x-6 gap-y-4 sm:gap-y-6 xl:grid-cols-[minmax(0,1fr)_21rem] xl:grid-rows-[auto_auto_1fr]">
         {/* FV-44: no title announcing the page. The heading stays for screen readers and the compact header. */}
         <h1 className="sr-only" data-lab-home-title="">Your theses</h1>
-        {/* One quiet line opens the page: the key to the marks on the left, the bell, the coins ring and New on the right. Both columns start level under it. */}
-        <div className="relative flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3 xl:col-span-2 xl:row-start-1" data-home-coins="" data-rankings-band="">
+        {/* One line opens the page: New on the left, where reading starts, then the key to the marks; the coins ring and the bell end it on the right. Both columns start level under it. */}
+        <div className="relative flex min-w-0 flex-wrap items-center gap-x-6 gap-y-3 xl:col-span-2 xl:row-start-1" data-home-coins="" data-rankings-band="">
           <LabPivot />
-          <HomeLegend range={range} />
-          <div className="flex items-center gap-x-3 max-sm:order-first max-sm:w-full sm:ml-auto" {...boardElement('home.coins')}>
-            {bell}
+          <Link href={labHref.newThesis()} className={cn(buttonClass({ size: 'sm' }), 'gap-1.5 max-sm:min-h-11 max-sm:min-w-0 max-sm:flex-1 shrink-0')}><Plus aria-hidden="true" className="h-4 w-4" strokeWidth={2} />New<span className="sr-only"> thesis</span></Link>
+          <div className="max-sm:order-last max-sm:w-full"><HomeLegend range={range} /></div>
+          <div className="flex items-center gap-x-3 sm:ml-auto" {...boardElement('home.coins')}>
             <Allowance viewer={viewer} />
-            <Link href={labHref.newThesis()} className={cn(buttonClass({ size: 'sm' }), 'gap-1.5 max-sm:min-h-11 max-sm:min-w-0 max-sm:flex-1 shrink-0')}><Plus aria-hidden="true" className="h-4 w-4" strokeWidth={2} />New<span className="sr-only"> thesis</span></Link>
+            {bell}
           </div>
         </div>
         <section aria-label="Theses" className="min-w-0 space-y-3 sm:space-y-5 xl:col-start-1 xl:row-start-2" data-home-theses="">

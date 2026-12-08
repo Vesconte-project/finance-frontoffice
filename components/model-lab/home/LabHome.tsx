@@ -39,7 +39,7 @@ export const PANEL = 'rounded-md border border-[var(--line)] bg-[var(--surface)]
 export const RAIL_PANEL = cn(PANEL, 'border-l-[3px] border-l-[var(--accent)]')
 /** A job group: on a phone the whole fold is one panel; from 640 px its head is a ruled line over the panel that holds its axis and rows. */
 const JOB_PANEL = 'max-sm:rounded-md max-sm:border max-sm:border-[var(--line)] max-sm:bg-[var(--surface)] max-sm:px-2.5'
-const JOB_BODY = 'sm:rounded-md sm:border sm:border-[var(--line)] sm:bg-[var(--surface)] sm:px-4 sm:pb-1.5 sm:pt-1'
+const JOB_BODY = 'sm:rounded-md sm:border sm:border-[var(--line)] sm:bg-[var(--surface)] sm:px-4 sm:pb-1.5'
 
 /** One job's read of the run index: its page, or why there is none. Null: the job was not read. */
 export type JobRunsRead = Readonly<{ ok: true; data: RunIndexPage } | { ok: false; error: ModelLabError }> | null
@@ -63,7 +63,7 @@ export function groupMeasure(group: JobGroup, read: JobRunsRead): Measure {
 /** HomePhone: a job's first two theses, the rest one tap away, so the page ends within 1700 px at 320 (review round 2, N1). */
 const PHONE_ROWS = 2
 
-const ROW = 'grid grid-cols-[minmax(0,1fr)_5rem_4.5rem] items-center gap-x-2 gap-y-1.5 sm:gap-y-2 sm:grid-cols-[minmax(0,1fr)_13rem_6rem_6.5rem] sm:gap-x-5'
+const ROW = 'grid grid-cols-[minmax(0,1fr)_5rem_4.5rem] items-center gap-x-2 gap-y-1.5 sm:gap-y-2 sm:grid-cols-[minmax(0,1fr)_16rem_7rem_3rem] sm:gap-x-5'
 
 function JobTag({ info, viewer }: { info: JobInfo; viewer: Viewer }) {
   if (!info.entry || info.entry.availability.state === 'available') return null
@@ -77,7 +77,7 @@ function StripCell({ thesis, read, measure, color }: { thesis: ThesisSummary; re
   if (thesis.status === 'draft') {
     return (
       <span className={frame} {...boardElement('home.run-strip')}>
-        <span className="inline-flex h-[22px] items-center rounded-[3px] border border-dashed border-[var(--line-strong)] bg-[var(--bg)] px-2 text-caption text-content-muted">Not run</span>
+        <span className="relative bg-[var(--surface)] pr-2 text-[13px] text-content-muted">Not run</span>
       </span>
     )
   }
@@ -102,7 +102,7 @@ function StripCell({ thesis, read, measure, color }: { thesis: ThesisSummary; re
   if (unserved) return <BeingBuiltCell subject="Runs" className="h-6 w-full sm:h-7" element="home.run-strip" />
   return (
     <span className="relative block w-full min-w-0">
-      <RunStrip marks={runs.marks} measure={measure} color={color} name={thesis.statement} band={lineBand(thesis, runs.marks, measure)} className="h-6 sm:h-7" />
+      <RunStrip marks={runs.marks} measure={measure} color={color} name={thesis.statement} band={lineBand(thesis, runs.marks, measure)} track={false} className="h-6 sm:h-7" />
       {runs.marks.length === 0 && runs.runs.length > 0 ? (
         <span className="absolute inset-y-0 left-0 flex items-center bg-[var(--surface)] pr-1">
           <MissingValue variant="label" reason={missingReason(runValue(runs.runs[0], measure).reason).word} subject="Runs" />
@@ -135,6 +135,21 @@ function NoNumber({ why, subject }: { why: { word: string; detail: string | null
   )
 }
 
+/** The axis's ticks carried down a row as hairlines, 0 in stronger ink, so a dot is read against the scale without looking up (FV, 2026-12-08). Wide screens only. */
+function StripGrid({ measure }: { measure: Measure }) {
+  return (
+    <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 -bottom-3.5 -top-3.5 hidden sm:block" data-strip-grid="">
+      {measure.ticks.map((t) => (
+        <span
+          key={t}
+          className={cn('absolute inset-y-0 w-px -translate-x-1/2', t === 0 ? 'bg-[var(--line-strong)]' : 'bg-[repeating-linear-gradient(to_bottom,var(--line)_0_2px,transparent_2px_6px)]')}
+          style={{ left: `${position(t, measure) * 100}%` }}
+        />
+      ))}
+    </span>
+  )
+}
+
 function ThesisRow({ line, held, read, measure, viewer, info }: { line: ThesisLine; held: ReadonlySet<FamilyHue>; read: JobRunsRead; measure: Measure; viewer: Viewer; info: JobInfo }) {
   const t: ThesisSummary = line.thesis
   const stocks = stocksLabel(t.assets)
@@ -144,7 +159,7 @@ function ThesisRow({ line, held, read, measure, viewer, info }: { line: ThesisLi
   const runs = read?.ok && t.status !== 'draft' ? thesisRuns(read.data, t.id, measure) : null
   const latest = lineValue(t, measure)
   return (
-    <Link href={labHref.thesis(t.id)} className={cn(ROW, 'rounded-md py-1.5 sm:-mx-2 sm:px-2 hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] sm:py-3.5')} data-thesis-row={t.id} data-thesis-run={t.testId ?? undefined}>
+    <Link href={labHref.thesis(t.id)} className={cn(ROW, 'group/row rounded-md py-1.5 sm:-mx-2 sm:px-2 hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] sm:py-3.5')} data-thesis-row={t.id} data-thesis-run={t.testId ?? undefined}>
         <span className="col-span-3 min-w-0 space-y-0.5 sm:col-span-1 sm:space-y-1.5">
           <FamilyMark family={thesisFamily(t)} held={held} className="items-start [&>span:first-child]:mt-1">
             <span className="whitespace-normal text-[15px] font-medium leading-snug" title={t.statement} data-thesis-statement="">{t.statement}</span>
@@ -167,10 +182,11 @@ function ThesisRow({ line, held, read, measure, viewer, info }: { line: ThesisLi
             ) : null}
           </span>
         </span>
-        <span className="block min-w-0">
+        <span className="relative flex min-w-0 items-center sm:self-stretch">
+          <StripGrid measure={measure} />
           <StripCell thesis={t} read={read} measure={measure} color={markColor(family, held)} />
         </span>
-        <span className="block min-w-0 whitespace-nowrap max-sm:[&_*]:whitespace-normal" data-latest-run="">
+        <span className="block min-w-0 whitespace-nowrap max-sm:[&_*]:whitespace-normal sm:pl-4" data-latest-run="">
           {t.status === 'draft' ? (
             <span className="block font-mono text-[12px] leading-tight text-content-muted">Draft</span>
           ) : (
@@ -195,12 +211,12 @@ function ThesisRow({ line, held, read, measure, viewer, info }: { line: ThesisLi
           ) : line.kept > 0 ? (
             <span className="inline-flex items-center gap-1 text-[13px] text-content-primary">
               <Check aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />
-              {line.kept === 1 ? 'Kept' : `${line.kept} kept`}
+              {line.kept === 1 ? <span className="sr-only">Kept</span> : <span className="font-mono">{line.kept}<span className="sr-only"> kept</span></span>}
             </span>
           ) : t.status === 'draft' && info.entry && info.entry.availability.state !== 'available' ? (
             <JobTag info={info} viewer={viewer} />
           ) : (
-            <span className="text-content-muted">None kept</span>
+            <span className="sr-only">None kept</span>
           )}
         </span>
       </Link>
@@ -234,21 +250,20 @@ export function JobGroupBlock({ group, viewer, held, read, open, rows = THESES_S
         }
       >
         <div className={JOB_BODY}>
-        <div className={cn(ROW, 'items-end pb-1.5 text-caption text-content-secondary sm:pb-2.5 sm:pt-3')} data-axis-row="">
-          {/* The job's name, question and counts fill the cell beside its axis: one head line for the panel, no empty corner. */}
-          <div className="hidden min-w-0 space-y-0.5 sm:block" data-job-head="">
+        {/* The panel's head is a band of its own: the job's name and question, the measure over its scale, then Latest and Kept with the group's kept count. */}
+        <div className={cn(ROW, 'items-end pb-1.5 text-caption text-content-secondary sm:-mx-4 sm:rounded-t-md sm:border-b sm:border-[var(--line)] sm:bg-[var(--surface-soft)] sm:px-4 sm:pb-3 sm:pt-4')} data-axis-row="">
+          <div className="hidden min-w-0 space-y-1 sm:block" data-job-head="">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h2 id={id} className="text-[18px] font-medium leading-tight text-content-primary">{group.name}</h2>
+              <h2 id={id} className="text-[20px] font-medium leading-tight text-content-primary">{group.name}</h2>
               <JobTag info={group} viewer={viewer} />
-              <span className="font-mono text-[12px] text-content-muted" data-job-counts="">
-                {group.theses.length} {group.theses.length === 1 ? 'thesis' : 'theses'}{kept ? ` · ${kept}` : ''}
-              </span>
             </div>
             {group.question ? <p className="text-caption text-content-muted">{group.question}</p> : null}
           </div>
           <StripAxis measure={measure} />
-          <span className="max-sm:invisible">Latest</span>
-          <span className="max-sm:invisible">Kept</span>
+          <span className="max-sm:invisible sm:pl-4">Latest</span>
+          <span className="whitespace-nowrap max-sm:invisible" data-job-counts="">
+            Kept{group.kept ? <span className="ml-1.5 font-mono text-content-primary">{group.kept}</span> : null}
+          </span>
         </div>
         <GroupRows rows={group.theses.map(row)} shown={rows} phoneShown={Math.min(rows, PHONE_ROWS)} />
         </div>
