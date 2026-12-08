@@ -165,10 +165,10 @@ function ThesisRow({ line, held, read, measure, viewer, info }: { line: ThesisLi
   const symbol = measure.kind === 'points' ? benchmarkSymbol(t.sentence) : null
   const runs = read?.ok && t.status !== 'draft' ? thesisRuns(read.data, t.id, measure) : null
   const latest = lineValue(t, measure)
-  // A thesis with no run to draw is said in grey, the whole line: its mark, its facts and its number lose their colour (FV, 2026-12-08).
+  // A thesis with no run to draw is said in grey, the whole line: its ground, its mark, its facts and its number lose their colour (FV, 2026-12-08).
   const idle = t.status === 'draft' || (runs !== null && runs.marks.length === 0)
   return (
-    <Link href={labHref.thesis(t.id)} data-thesis-idle={idle ? '' : undefined} className={cn(ROW, idle && 'grayscale [&_[data-thesis-statement]]:text-content-secondary', 'group/row rounded-md py-1.5 sm:-mx-2 sm:px-2 hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] sm:py-3.5')} data-thesis-row={t.id} data-thesis-run={t.testId ?? undefined}>
+    <Link href={labHref.thesis(t.id)} data-thesis-idle={idle ? '' : undefined} className={cn(ROW, idle && 'bg-[color-mix(in_srgb,var(--text-small)_10%,transparent)] grayscale [&_[data-thesis-statement]]:text-content-secondary', 'group/row rounded-md py-1.5 sm:-mx-2 sm:px-2 hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] sm:py-3.5')} data-thesis-row={t.id} data-thesis-run={t.testId ?? undefined}>
         <span className="col-span-3 min-w-0 space-y-0.5 sm:col-span-1 sm:space-y-1.5">
           <FamilyMark family={thesisFamily(t)} held={held} className="items-start [&>span:first-child]:mt-1">
             <span className="whitespace-normal text-[15px] font-medium leading-snug" title={t.statement} data-thesis-statement="">{t.statement}</span>
