@@ -64,7 +64,7 @@ const PHONE_ROWS = 2
 /** The axis's cell: on a phone it runs across the row, inset as every strip of the group is, so a mark sits under its tick. */
 const AXIS_CELL = 'max-sm:col-span-3 max-sm:px-3 sm:contents'
 
-const ROW = 'grid grid-cols-[minmax(0,1fr)_5rem_4.5rem] items-center gap-x-2 gap-y-1.5 sm:gap-y-2 sm:grid-cols-[minmax(0,1fr)_16rem_7rem_3rem] sm:gap-x-5'
+const ROW = 'grid grid-cols-[minmax(0,1fr)_5rem_4.5rem] items-center gap-x-2 gap-y-1.5 sm:gap-y-2 sm:grid-cols-[minmax(0,1fr)_7rem_3rem] sm:gap-x-5 lg:grid-cols-[minmax(0,1fr)_16rem_7rem_3rem]'
 
 function JobTag({ info, viewer }: { info: JobInfo; viewer: Viewer }) {
   if (!info.entry || info.entry.availability.state === 'available') return null
@@ -175,8 +175,9 @@ function ThesisRow({ line, held, read, measure, viewer, info, banded = false }: 
   const idle = t.status === 'draft' || (runs !== null && runs.marks.length === 0)
   return (
     <Link href={labHref.thesis(t.id)} data-thesis-idle={idle ? '' : undefined} className={cn(ROW, idle && 'opacity-55 grayscale transition-opacity hover:opacity-100 hover:grayscale-0 focus-visible:opacity-100 focus-visible:grayscale-0', plotted && 'max-sm:-mx-2.5 max-sm:rounded-none max-sm:bg-[color-mix(in_srgb,var(--mark)_9%,transparent)] max-sm:px-3 max-sm:py-2 max-sm:[box-shadow:inset_3px_0_0_var(--mark)]', 'group/row rounded-md py-1.5 sm:-mx-2 sm:px-2 hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] sm:py-3')} data-thesis-row={t.id} data-thesis-run={t.testId ?? undefined} style={{ ['--mark' as string]: markColor(family, held) }}>
-        <span className="col-span-3 min-w-0 space-y-1 max-sm:row-start-1 sm:col-span-1 sm:space-y-1.5">
-          <FamilyMark family={thesisFamily(t)} held={held} className="items-start [&>span:first-child]:mt-1">
+        {/* Between 640 and 1023 px the sentence runs across the row over its plot; a thesis with nothing to plot keeps one line, its state beside the sentence. */}
+        <span className={cn('col-span-3 min-w-0 space-y-1 max-sm:row-start-1 sm:space-y-1.5 lg:col-span-1', idle && 'sm:max-lg:col-span-1 sm:max-lg:col-start-1 sm:max-lg:row-start-1')}>
+          <FamilyMark family={thesisFamily(t)} held={held} className="items-start sm:max-lg:flex [&>span:first-child]:mt-1">
             <span className="whitespace-normal text-[15px] font-medium leading-snug" title={t.statement} data-thesis-statement="">{t.statement}</span>
           </FamilyMark>
           {/* The thesis's facts as one block tinted with its mark's colour, its parts split by hairlines (FV, 2026-12-08: no boxed chips). */}
@@ -197,7 +198,7 @@ function ThesisRow({ line, held, read, measure, viewer, info, banded = false }: 
           </span>
         </span>
         {/* Phone: the plot is a tile across the row, the latest value and the kept count under it; a thesis with nothing to plot says so on that one line. */}
-        <span className={cn('relative flex min-w-0 flex-col items-stretch max-sm:col-span-3 max-sm:row-start-2 sm:self-stretch', plotted ? 'max-sm:px-2.5' : 'max-sm:px-3')}>
+        <span className={cn('relative flex min-w-0 flex-col items-stretch max-sm:col-span-3 max-sm:row-start-2 sm:self-stretch', plotted ? 'max-sm:px-2.5' : 'max-sm:px-3', idle && 'sm:max-lg:col-start-1 sm:max-lg:row-start-1 sm:max-lg:self-start')}>
           {plotted ? <StripGrid measure={measure} /> : null}
           <span className="flex w-full min-w-0 flex-1 items-center">
             <StripCell thesis={t} read={read} measure={measure} color={markColor(family, held)} />
@@ -279,7 +280,7 @@ export function JobGroupBlock({ group, viewer, held, read, open, rows = THESES_S
             rank: Math.min(...b.lines.map((l) => l.rank)),
             node: (
               <div className={cn(ROW, 'items-end bg-[color-mix(in_srgb,var(--bg)_60%,var(--surface))] py-1.5 text-caption text-content-secondary max-sm:-mx-2.5 max-sm:px-2.5 sm:-mx-4 sm:px-4 sm:py-1')} data-benchmark={b.key}>
-                <span className="col-span-3 flex items-baseline gap-x-2 sm:col-span-1">
+                <span className="col-span-3 flex items-baseline gap-x-2 lg:col-span-1">
                   <span className="font-mono text-[15px] text-content-secondary">vs <span className="font-medium text-content-primary">{b.label}</span></span>
                   <span className="text-content-muted">{b.lines.length} {b.lines.length === 1 ? 'thesis' : 'theses'}</span>
                 </span>
@@ -315,7 +316,7 @@ export function JobGroupBlock({ group, viewer, held, read, open, rows = THESES_S
         {legend ? <div className="pb-2 sm:hidden">{legend}</div> : null}
         {/* The panel's head is a band of its own: the job's name and question, the measure over its scale, then Latest and Kept with the group's kept count. */}
         <div className={cn(ROW, 'items-end pb-1.5 text-caption text-content-secondary sm:-mx-4 sm:rounded-t-md sm:border-b sm:border-[var(--line)] sm:bg-[var(--surface-soft)] sm:px-4 sm:pb-3 sm:pt-4')} data-axis-row="">
-          <div className="hidden min-w-0 space-y-1 sm:block" data-job-head="">
+          <div className="hidden min-w-0 space-y-1 sm:block sm:max-lg:col-span-3" data-job-head="">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <h2 id={id} className="text-[20px] font-medium leading-tight text-content-primary">{group.name}</h2>
               <JobTag info={group} viewer={viewer} />
@@ -667,7 +668,7 @@ export function StartByJob({ jobs, startable, counts = new Map(), viewer }: {
                 <Link
                   href={labHref.newThesis({ job: j.id })}
                   data-job={j.id}
-                  className="group/job relative flex h-full min-h-[120px] flex-col overflow-hidden rounded-lg py-3 pl-3.5 pr-2.5 sm:min-h-[140px] sm:py-3.5 sm:pl-5 sm:pr-4 transition-[transform,box-shadow] hover:-translate-y-0.5 hover:shadow-[inset_0_0_0_1.5px_var(--accent),0_10px_24px_rgb(0_0_0/0.45)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                  className="group/job relative flex h-full min-h-[120px] flex-col overflow-hidden rounded-lg py-3 pl-3.5 pr-2.5 sm:min-h-[140px] sm:py-3.5 sm:pl-4 sm:pr-3 lg:pl-5 lg:pr-4 transition-[transform,box-shadow] hover:-translate-y-0.5 hover:shadow-[inset_0_0_0_1.5px_var(--accent),0_10px_24px_rgb(0_0_0/0.45)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
                   style={{ background: `linear-gradient(115deg, color-mix(in srgb, ${color} 32%, var(--surface)) 0%, color-mix(in srgb, ${color} 16%, var(--surface)) 100%)` }}
                 >
                   <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 group-hover/job:!bg-[var(--accent)]" style={{ background: color }} />
@@ -680,7 +681,7 @@ export function StartByJob({ jobs, startable, counts = new Map(), viewer }: {
                     ) : null}
                   </span>
                   <span className="mt-auto flex items-center justify-between gap-3 pt-2">
-                    <span className="text-[15px] font-medium leading-tight text-content-primary sm:text-[21px]">{j.name}</span>
+                    <span className="text-[15px] font-medium leading-tight text-content-primary sm:text-[18px] lg:text-[21px]">{j.name}</span>
                     <span aria-hidden="true" className="hidden h-[30px] w-[30px] shrink-0 place-items-center sm:grid rounded-full bg-[color-mix(in_srgb,var(--bg)_40%,transparent)] text-content-primary group-hover/job:bg-[var(--accent)] group-hover/job:text-[var(--bg)]">
                       <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
                     </span>

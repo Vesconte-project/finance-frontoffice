@@ -52,7 +52,8 @@ test.describe('the Lab frame', () => {
     // Round-3 HomeMap "1.3" (FV-32): no Lab-wide tab row (FV-29: no bar).
     await expect(page.getByRole('navigation', { name: 'Model Lab' })).toHaveCount(0)
     await expect(page.locator('main nav').filter({ hasText: 'Lab home' })).toHaveCount(0)
-    // FV-44: no eyebrow and no display title; the h1 is for screen readers and the compact header only.
+    // No eyebrow; the h1 is for screen readers and the compact header only, and the Lab's name starts the opening line (FV, 2026-12-08, after FV-44).
+    await expect(page.locator('[data-lab-home-name]')).toHaveText('Model Lab')
     await expect(page.locator('main [data-lab-eyebrow]')).toHaveCount(0)
     const h1 = page.getByRole('heading', { name: 'Your theses', level: 1 })
     await expect(h1).toHaveCount(1)
@@ -119,7 +120,7 @@ test.describe('the Lab frame', () => {
         expect(box!.x).toBeGreaterThanOrEqual(0)
         expect(box!.x + box!.width).toBeLessThanOrEqual(width)
       }
-      // HomePhone without its title (FV-44) or counts: one row, New thesis then the ring and the bell, then the theses.
+      // HomePhone without counts: one row, the Lab's name, New thesis, the ring and the bell, then the theses.
       const theses = (await page.locator('[data-home-theses]').boundingBox())!
       const m = (await meter.boundingBox())!
       const b = (await button.boundingBox())!
@@ -579,7 +580,7 @@ test('every Lab page opens 16–56 px below the site header, at 1440 and 390 px 
     await page.setViewportSize({ width, height: 900 })
     for (const path of pages) {
       await page.goto(path)
-      // The home has no eyebrow or title (FV-44): its first job panel and the coins open it, whichever is higher.
+      // The home has no eyebrow: its first job panel and its opening line (the Lab's name, the coins) open it, whichever is higher.
       const first = page.locator('main').locator(path === '/lab' ? '[data-job-group]' : '[data-lab-eyebrow], nav[aria-label="Path"]').first()
       await expect(first).toBeVisible()
       const header = await page.getByRole('banner').first().boundingBox()
