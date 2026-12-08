@@ -173,8 +173,9 @@ async function HomeBody() {
         </section>
         {/* What else a run can do follows the theses in their own column, beside the rail, not under an empty half-page. */}
         {catalogue ? <div className="min-w-0 xl:col-start-1 xl:row-start-3 max-xl:order-last"><StartByJob jobs={startJobs!} startable={startable} counts={jobCounts} viewer={viewer} notOnPhone /></div> : null}
-        <div className="flex min-w-0 flex-col gap-3 sm:gap-4 xl:col-start-2 xl:row-span-2 xl:row-start-2">
-          {aside ? <div className="order-first">{aside}</div> : null}
+        {/* Beside the theses from 1280 px; under them, where there is room (640 px up), Recent runs and Kept models stand side by side, not one long panel over another. */}
+        <div className="flex min-w-0 flex-col gap-3 sm:gap-4 sm:max-xl:grid sm:max-xl:grid-cols-2 sm:max-xl:items-start xl:col-start-2 xl:row-span-2 xl:row-start-2">
+          {aside ? <div className="order-first sm:max-xl:col-span-2">{aside}</div> : null}
           <div className="order-2 xl:order-1">
             {kept !== null ? (
               <KeptModels groups={keptGroups} total={kept.length} families={families} held={held} reads={readOf} measures={measures} />
@@ -191,7 +192,7 @@ async function HomeBody() {
             <RecentRuns reads={reads} catalogue={catalogue} measures={measures} families={families} held={held} total={runs} />
           </div>
           {/* The places the home draws no block for have their own rail panel, never a loose link at the page's end (FV, 2026-12-08). */}
-          <div className="order-3"><HomeLinks admin={admin} /></div>
+          <div className="order-3 sm:max-xl:col-span-2"><HomeLinks admin={admin} /></div>
           <ThesisLight />
         </div>
       </div>
