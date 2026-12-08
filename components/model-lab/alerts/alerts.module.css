@@ -1,7 +1,8 @@
 /*
- * The alerts inbox: a pulse of the last 30 days, a timeline rail grouped by day,
- * and one card per source. Colour only from the semantic roles in globals.css:
- * ink and muted ink carry every mark, the accent only what is unread or chosen.
+ * The alerts page: one row per source with its 30-day lane and where it stands,
+ * then the unread alerts as cards and the read ones as a list. A thesis's marks
+ * are in its family hue (--mark), a panel's in ink; the accent only for what is
+ * unread or chosen.
  * The gain and loss colours stay out: an alert is not a call to buy or sell.
  */
 
@@ -225,229 +226,159 @@
   font-variant-numeric: tabular-nums;
 }
 
-.pulse[data-variant='strip'] .pulseGrid {
-  height: 22px;
-  border-bottom-color: var(--line);
+/* A source's own lane: its alerts on their days, in the source's colour, on a darker tile. */
+.pulse[data-variant='lane'] .pulseGrid {
+  height: 60px;
+  padding: 0 6px;
+  border: 1px solid var(--line-soft, var(--line));
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  align-items: center;
 }
 
-.pulse[data-variant='strip'] .pulseDay {
-  gap: 1px;
-  padding-bottom: 2px;
+.pulse[data-variant='lane'] .pulseDay {
+  justify-content: center;
+  gap: 6px;
+  padding-bottom: 0;
 }
 
-.pulse[data-variant='strip'] .pulseDay > i {
-  width: min(5px, 80%);
-  aspect-ratio: auto;
-  height: 3px;
-  border-radius: 0;
-}
-
-.pulse[data-variant='strip'] .pulseDay[data-week]::after {
-  bottom: -3px;
-  height: 2px;
-}
-
-.pulse[data-variant='strip'] .pulseDay > b {
-  display: none;
-}
-
-/* ---------- timeline ---------- */
-
-.day + .day {
-  margin-top: 28px;
-}
-
-.dayHead {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  margin: 0 0 8px;
-  padding-left: 38px;
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.dayHead span {
-  font-family: var(--font-mono), monospace;
-  font-weight: 500;
-  letter-spacing: 0.04em;
-}
-
-.rail {
-  position: relative;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* The rail runs through the tone marks, like the edges of the network. */
-.rail::before {
+/* The lane's thread, in the source's colour. */
+.pulse[data-variant='lane'] .pulseDay::before {
   position: absolute;
-  top: 14px;
-  bottom: 14px;
-  left: 10px;
-  width: 1px;
-  background: var(--line-strong);
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: color-mix(in srgb, var(--mark, var(--text-muted)) 45%, transparent);
   content: '';
 }
 
-.item {
-  position: relative;
-  display: grid;
-  grid-template-columns: 22px minmax(0, 1fr);
-  column-gap: 16px;
-  padding: 12px 0;
+.pulse[data-variant='lane'] .pulseDay[data-week]::after {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  height: auto;
+  background: var(--line);
 }
 
-.item > .tone {
+.pulse[data-variant='lane'] .pulseDay > i {
   position: relative;
-  margin-top: 1px;
+  width: min(9px, 80%);
+  border-radius: 2px;
+  background: var(--mark, var(--text-muted));
+  box-shadow: 0 0 0 1.5px var(--surface), 0 0 0 3px var(--accent);
 }
 
-.card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 6px 20px;
-  padding: 14px 16px;
+.pulse[data-variant='lane'] .pulseDay > i[data-read] {
+  box-shadow: none;
+  opacity: 0.55;
+}
+
+.pulse[data-variant='lane'] .pulseDay > b {
+  position: relative;
+}
+
+/* ---------- the opening line ---------- */
+
+.title {
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+/* ---------- sources: one row each, written once ---------- */
+
+.board {
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--surface);
 }
 
-.item[data-unread] .card {
-  border-left: 2px solid var(--accent);
-  padding-left: 15px;
-}
-
-@container (min-width: 34rem) {
-  .card {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-}
-
-.cardMain {
+.boardHead {
   display: grid;
-  gap: 6px;
-  min-width: 0;
+  align-items: end;
+  gap: 12px 24px;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--line);
 }
 
-.headline {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-}
-
-.time {
-  flex-shrink: 0;
+.axis {
+  display: none;
+  justify-content: space-between;
   color: var(--text-muted);
   font-family: var(--font-mono), monospace;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 
-.title {
-  margin: 0;
+.axis > span:last-child {
   color: var(--text);
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 1.35;
 }
 
-.item[data-unread] .title {
-  font-weight: 600;
+.stands {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
 }
 
-.meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 14px;
+.standsHead {
+  display: none;
   color: var(--text-muted);
   font-size: 12px;
 }
 
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--text);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.rule {
-  font-family: var(--font-mono), monospace;
-  font-size: 11px;
-  letter-spacing: 0.01em;
-}
-
-/*
- * Always visible, at most fourteen words (cut upstream). One line where the card
- * is wide; a phone-width card cannot fit fourteen words on one line, so there it
- * takes two rather than lose the end of the fact.
- */
-.why {
-  display: -webkit-box;
+.sources {
   margin: 0;
-  overflow: hidden;
-  color: var(--text-body, var(--text-muted));
-  font-size: 13px;
-  line-height: 1.45;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  padding: 0 6px;
+  list-style: none;
 }
 
-@container (min-width: 34rem) {
-  .why {
-    display: block;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
+.sources > li + li {
+  border-top: 1px solid var(--line);
 }
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-}
-
-@container (min-width: 34rem) {
-  .actions {
-    flex-direction: column;
-    align-items: flex-end;
-    justify-content: flex-start;
-  }
-}
-
-.timelineWrap {
-  container-type: inline-size;
-}
-
-/* ---------- source cards ---------- */
 
 .source {
   display: grid;
-  gap: 10px;
-  padding: 14px 16px 12px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
+  align-items: center;
+  gap: 10px 24px;
+  margin: 0;
+  padding: 12px 10px;
+  border-radius: 4px;
+  transition: background-color 120ms;
+}
+
+.source[data-lit],
+.source[data-active] {
+  background: color-mix(in srgb, var(--mark) 10%, transparent);
 }
 
 .source[data-active] {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+@media (min-width: 64rem) {
+  .boardHead,
+  .source:not([data-quiet]) {
+    grid-template-columns: minmax(0, 21rem) minmax(0, 1fr) 19.5rem;
+  }
+
+  .axis {
+    display: flex;
+    padding: 0 6px;
+  }
+
+  .standsHead {
+    display: block;
+  }
+
+  .boardHead {
+    padding-inline: 16px;
+  }
 }
 
 .sourceToggle {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 4px 12px;
+  display: block;
   width: 100%;
   min-height: 44px;
   padding: 0;
@@ -464,57 +395,65 @@
   border-radius: 2px;
 }
 
-.sourceName {
-  display: -webkit-box;
-  overflow: hidden;
+.sourceLabel {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 10px;
+}
+
+/* A thesis's ring in its family hue; a panel's stack in ink. */
+.sourceMark {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+  align-items: center;
+  justify-content: center;
   color: var(--text);
-  font-size: 14px;
+}
+
+.sourceMark[data-kind='thesis'] {
+  width: 12px;
+  height: 12px;
+  margin: 5px 2px 0;
+  border: 2px solid var(--mark);
+  border-radius: 999px;
+}
+
+.sourceMark svg {
+  width: 16px;
+  height: 16px;
+}
+
+.sourceName {
+  display: block;
+  color: var(--text);
+  font-size: 15px;
   font-weight: 500;
-  line-height: 1.35;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  line-height: 1.4;
+  text-wrap: pretty;
 }
 
 .sourceKind {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 2px;
+  display: block;
+  margin-top: 3px;
   color: var(--text-muted);
+  font-family: var(--font-mono), monospace;
   font-size: 12px;
 }
 
-.sourceCount {
-  color: var(--text);
-  font-family: var(--font-mono), monospace;
-  font-size: 18px;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.1;
-  text-align: right;
-}
-
-.sourceCount small {
-  display: block;
-  margin-top: 2px;
-  color: var(--text-muted);
-  font-size: 11px;
-}
-
-.sourceCount small[data-unread] {
+.sourceKind [data-unread] {
   color: var(--accent);
 }
 
 .facts {
   display: grid;
-  gap: 8px;
+  gap: 5px;
   margin: 0;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
 }
 
 .fact {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 6px 12px;
@@ -537,15 +476,68 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* A thesis's latest run: its path in the family hue, the return large beside it. */
+.run {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.runPlot {
+  display: inline-flex;
+  flex: none;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+}
+
+.runPlot svg path:last-child {
+  stroke: var(--mark);
+}
+
+.runValue {
+  display: block;
+  color: var(--text-muted);
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.runValue b {
+  display: block;
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1.15;
+}
+
+.runWhen {
+  display: block;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+}
+
 .settings {
   display: inline-flex;
   min-height: 24px;
   align-items: center;
-  justify-self: start;
-  margin: -2px 0 -4px;
-  padding: 0 2px;
-  color: var(--accent);
-  font-size: 12px;
+  justify-self: end;
+  gap: 6px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.settings svg {
+  width: 14px;
+  height: 14px;
+  color: var(--text-muted);
+}
+
+.settings:hover {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -556,69 +548,275 @@
   border-radius: 2px;
 }
 
-/* A quiet card: the inbox is not served yet, so the name heads it without a filter. */
+/* A quiet source: the inbox sends nothing, so it is a card of what is watched and where it stands. */
+.watching {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 48rem) {
+  .watching {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.source[data-quiet] {
+  height: 100%;
+  align-content: start;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--mark);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--mark) 7%, var(--surface));
+}
+
+.source[data-quiet][data-kind='panel'] {
+  border-left-color: var(--accent);
+  background: var(--surface);
+}
+
+@media (min-width: 36rem) {
+  .source[data-quiet] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 15rem);
+    align-items: start;
+  }
+}
+
+.source[data-quiet] .run {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.source[data-quiet] .runPlot svg {
+  width: 100%;
+  height: auto;
+}
+
+.source[data-quiet] .runValue b {
+  display: inline;
+  margin-right: 6px;
+}
+
 .sourceHead {
   min-height: 24px;
 }
 
-/* ---------- phone source chips (above the list; the cards sit under it) ---------- */
+/* ---------- alerts: unread as cards, read as a list ---------- */
 
-.sourceChips {
+.timelineWrap {
+  display: grid;
+  gap: 20px;
+}
+
+.listHead {
   display: flex;
+  align-items: baseline;
   gap: 8px;
-  margin-inline: 0;
-  padding: 0 0 2px;
-  overflow-x: auto;
-  list-style: none;
-  scrollbar-width: none;
-}
-
-.sourceChips::-webkit-scrollbar {
-  display: none;
-}
-
-.sourceChips > li {
-  flex: 0 0 auto;
-}
-
-.sourceChip {
-  display: inline-flex;
-  min-height: 36px;
-  max-width: 15rem;
-  align-items: center;
-  gap: 6px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
+  margin: 0 0 10px;
   color: var(--text);
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.sourceChip > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sourceChip > b {
-  color: var(--accent);
-  font-size: 12px;
+  font-size: 18px;
   font-weight: 500;
 }
 
-.sourceChip[aria-pressed='true'] {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
+.listHead span {
+  color: var(--text-muted);
+  font-family: var(--font-mono), monospace;
+  font-variant-numeric: tabular-nums;
 }
 
-.sourceChip:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+.listHead[data-unread] span {
+  color: var(--accent);
 }
 
-/* ---------- tone legend (under the band's counts) ---------- */
+.cards {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 40rem) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 80rem) {
+  .cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.item {
+  min-width: 0;
+}
+
+.card {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px 10px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--mark) 9%, var(--surface));
+}
+
+.item[data-kind='panel'] .card {
+  background: var(--surface);
+}
+
+.cardTop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.time {
+  margin-left: auto;
+  color: var(--text);
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.unreadDot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.why {
+  margin: 0;
+  color: var(--text-small, var(--text-muted));
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.fromMark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: var(--text);
+}
+
+.fromMark[data-kind='thesis'] {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--mark);
+  border-radius: 999px;
+}
+
+.rule {
+  color: var(--text-muted);
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: auto -8px 0;
+  padding-top: 2px;
+}
+
+/* Read alerts: one line each on a wide screen. */
+.rows {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  list-style: none;
+}
+
+.rows > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 14px;
+  padding: 10px 16px;
+}
+
+.rowWhen {
+  display: inline-flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  color: var(--text-muted);
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rowWhen .time {
+  margin-left: 0;
+  color: var(--text-muted);
+}
+
+.rowMain {
+  min-width: 0;
+}
+
+.row .title {
+  font-size: 14px;
+}
+
+.row .rule {
+  flex-basis: 100%;
+}
+
+.row .actions {
+  margin: 0 -8px;
+  justify-content: flex-start;
+}
+
+@media (min-width: 64rem) {
+  .row {
+    grid-template-columns: 9.5rem minmax(0, 1.3fr) minmax(0, 1.2fr) 6.5rem auto;
+  }
+
+  .row .actions {
+    justify-content: flex-end;
+  }
+
+  .rowWhen {
+    flex-direction: row;
+    justify-content: space-between;
+  }
+}
+
+/* ---------- tone counts (beside the unread count) ---------- */
 
 .toneLegend {
   display: flex;
@@ -627,21 +825,23 @@
   gap: 4px 0;
   margin: 0;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .toneLegendItem {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
 }
 
 .toneLegendItem > span:not([aria-hidden]) {
   color: var(--text);
+  font-size: 15px;
 }
 
 .toneLegendDot {
-  padding: 0 8px;
+  padding: 0 10px;
+  visibility: hidden;
 }
 
 /* ---------- active source ---------- */

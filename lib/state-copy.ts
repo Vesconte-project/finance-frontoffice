@@ -244,7 +244,7 @@ export const STATE_COPY = {
     statusLabel: 'Being built',
     title: 'Alerts aren’t open yet',
     primary: 'Open theses',
-    where: '/alerts: the timeline column, when the inbox is not served (404); watched theses and panels show beside it as quiet sources',
+    where: '/alerts: under the page name, when the inbox is not served (404); watched theses and panels show under it as what is watched',
   },
   'alerts.new': {
     status: 'empty',

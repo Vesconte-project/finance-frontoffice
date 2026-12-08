@@ -113,7 +113,7 @@ test.describe('review capture', () => {
         await page.goto('/alerts')
         await page.waitForLoadState('networkidle')
         await page.addStyleTag({ content: '.fixed.bottom-4.right-4 { display: none !important; }' })
-        await page.getByRole('complementary', { name: 'Sources' }).getByRole('button', { name: /Recent strong performers/ }).click()
+        await page.getByRole('region', { name: 'Sources' }).getByRole('button', { name: /Recent strong performers/ }).click()
         await page.getByRole('button', { name: /^Remove filter/ }).waitFor()
         await page.screenshot({ path: `${captureDir}/filter-${viewport}-${colorScheme}.png` })
         await page.getByRole('button', { name: /^Remove filter/ }).click()
@@ -136,10 +136,13 @@ test.describe('the inbox', () => {
   test('says what fired, where, how strong and when', async ({ page }) => {
     await page.goto('/alerts')
     await expect(page.getByRole('heading', { name: 'Alerts', level: 1 })).toBeVisible()
-    await expect(page.getByRole('img', { name: /alerts shown from the last 30 days, \d+ unread/ })).toBeVisible()
+    // Each source has its own 30-day lane; the page draws no second pulse over them.
+    await expect(page.getByRole('img', { name: /^\d+ alerts? shown from the last 30 days$/ }).first()).toBeVisible()
     await expect(page.getByText('Last 30 days shown').first()).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Today', level: 2 })).toBeVisible()
+    // Unread alerts are cards, each with its own day and time; read ones are a list under them.
+    await expect(page.getByRole('heading', { name: /^Unread \d+$/, level: 2 })).toBeVisible()
     const first = page.getByRole('article').first()
+    await expect(first.getByText(/^Today \d\d:\d\d$/)).toBeVisible()
     await expect(first.getByRole('heading', { level: 3 })).toContainText(/^(Unread, )?(OK|Warning|Problem): /)
     await expect(first.getByRole('heading', { level: 3 })).toContainText(/flagged|agreement moved/)
     // The alert carries no threshold of its own: no "needed" on its dots, the rule stays in words.
@@ -149,13 +152,15 @@ test.describe('the inbox', () => {
     // No buy or sell words: the band's legend counts the rail's marks in the contract's own words.
     await expect(page.getByText(/Positive|Negative|Mixed/)).toHaveCount(0)
     await expect(page.locator('[data-tone-legend]')).toHaveText(/^\d+ OK·\d+ Warning·\d+ Problem$/)
-    const sources = page.getByRole('complementary', { name: 'Sources' })
+    // A thesis's sentence is written once, on its source row: its alerts say "Thesis" and keep the sentence for assistive technology.
+    const sentence = 'Recent strong performers among my quality stocks keep outperforming over two weeks'
+    expect(await page.getByRole('main').evaluate((main, text) => [...main.querySelectorAll('*')].filter((el) => !el.closest('.sr-only') && el.children.length === 0 && el.textContent?.includes(text)).length, sentence)).toBe(1)
+    const sources = page.getByRole('region', { name: 'Sources' })
     await expect(sources.getByRole('button', { name: /Core panel/ })).toHaveAttribute('aria-pressed', 'false')
     await expect(sources.getByRole('img', { name: '3 of 4 models needed' })).toBeVisible()
     await expect(sources.getByText('Weekly limit')).toBeVisible()
     // The test's benchmark is not in the summary, so the return names none.
     await expect(sources.getByText(/vs benchmark [+−-]/).first()).toBeVisible()
-    await expect(sources.getByText('Last 30 days shown')).toHaveCount(0)
     const settings = sources.getByRole('link', { name: 'Alert settings' }).first()
     await expect(settings).toHaveAttribute('href', /^\/lab\/panels\/[0-9a-f-]{36}#schedule$/)
     expect((await settings.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(24)
@@ -172,7 +177,7 @@ test.describe('the inbox', () => {
     await expect(page.getByRole('link', { name: 'Open thesis' }).first()).toBeVisible()
 
     // A panel chosen under Theses: the kind filter steps back to All rather than leave nothing.
-    const core = page.getByRole('complementary', { name: 'Sources' }).getByRole('button', { name: /Core panel/ })
+    const core = page.getByRole('region', { name: 'Sources' }).getByRole('button', { name: /Core panel/ })
     await core.click()
     await expect(core).toHaveAttribute('aria-pressed', 'true')
     await expect(show.getByRole('radio', { name: 'All' })).toBeChecked()
@@ -189,22 +194,22 @@ test.describe('the inbox', () => {
     await expect(page.getByRole('link', { name: 'Open panel' }).first()).toBeVisible()
   })
 
-  test('on a phone the sources lead the list as chips, and a chosen one is removed from its chip', async ({ page }) => {
+  test('on a phone the sources lead the list, and a chosen one is removed from its chip', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/alerts')
-    const chips = page.getByRole('list', { name: 'Sources' })
-    await expect(chips).toBeInViewport()
-    const listTop = (await page.getByRole('region', { name: 'Alerts by day' }).locator('[data-alert-id]').first().boundingBox())?.y ?? 0
-    expect((await chips.boundingBox())?.y ?? Infinity).toBeLessThan(listTop)
-    await chips.getByRole('button', { name: /Recent strong performers/ }).click()
-    await expect(chips.getByRole('button', { name: /Recent strong performers/ })).toHaveAttribute('aria-pressed', 'true')
+    const sources = page.getByRole('region', { name: 'Sources' })
+    const listTop = (await page.getByRole('region', { name: 'Alerts', exact: true }).locator('[data-alert-id]').first().boundingBox())?.y ?? 0
+    expect((await sources.boundingBox())?.y ?? Infinity).toBeLessThan(listTop)
+    await sources.getByRole('button', { name: /Recent strong performers/ }).click()
+    await expect(sources.getByRole('button', { name: /Recent strong performers/ })).toHaveAttribute('aria-pressed', 'true')
     const chip = page.getByRole('button', { name: /^Remove filter: Recent strong performers/ })
-    await expect(chip).toBeInViewport()
+    await expect(chip).toBeVisible()
     await expect(page.getByRole('link', { name: 'Open panel' })).toHaveCount(0)
     await chip.click()
     await expect(chip).toHaveCount(0)
-    await expect(page.getByRole('region', { name: 'Alerts by day' })).toBeFocused()
+    await expect(page.getByRole('region', { name: 'Alerts', exact: true })).toBeFocused()
     await expect(page.getByRole('link', { name: 'Open panel' }).first()).toBeAttached()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
   })
 
   test('a busy inbox keeps 30 days in view and the rest one press away, without sideways scroll', async ({ page }) => {
@@ -229,25 +234,27 @@ test.describe('the inbox', () => {
     await expect(page.getByRole('button', { name: 'Mark all read' })).toHaveCount(0)
     // Nothing in 30 days: no band of zeros above the empty state.
     await expect(page.getByText('Last 30 days shown')).toHaveCount(0)
-    await expect(page.getByRole('img', { name: /alerts shown from the last 30 days, \d+ unread/ })).toHaveCount(0)
-    await expect(page.getByRole('complementary', { name: 'Sources' }).getByRole('button', { name: /Core panel/ })).toBeVisible()
+    await expect(page.getByRole('img', { name: /alerts? shown from the last 30 days/ })).toHaveCount(0)
+    // An inbox that holds nothing shows what is watched, with no lane and no filter.
+    await expect(page.getByRole('heading', { name: /^Watching \d+$/, level: 2 })).toBeVisible()
+    await expect(page.locator('[data-quiet]').filter({ hasText: 'Core panel' })).toBeVisible()
 
     await scenario(page, 'fail')
     await page.goto('/alerts')
     await expect(page.getByRole('heading', { name: 'Alerts didn’t load', level: 1 })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Try again' })).toBeEnabled()
 
-    // Not served yet (production today): the page keeps its frame, the timeline holds the
-    // state, and the theses and panels being watched show beside it with no counts or filter.
+    // Not served yet (production today): the page keeps its frame, the page says so,
+    // and the theses and panels being watched show under it with no counts or filter.
     await scenario(page, 'closed')
     await page.goto('/alerts')
     await expect(page.getByRole('heading', { name: 'Alerts', level: 1 })).toBeVisible()
-    const closed = page.getByRole('region', { name: 'Alerts by day' }).locator('[data-prompt-panel]')
+    const closed = page.locator('[data-prompt-panel][data-surface="inline"]')
     await expect(closed).toHaveAttribute('data-surface', 'inline')
     await expect(closed.getByRole('heading', { name: 'Alerts aren’t open yet', level: 3 })).toBeVisible()
     await expect(closed.getByText('Being built')).toBeVisible()
     await expect(closed.getByRole('link', { name: 'Open theses' })).toHaveAttribute('href', '/lab')
-    const quiet = page.getByRole('complementary', { name: 'Sources' })
+    const quiet = page.getByRole('region', { name: /^Watching \d+$/ })
     await expect(quiet.locator('[data-quiet]').first()).toBeVisible()
     await expect(quiet.getByRole('button')).toHaveCount(0)
     await expect(quiet.getByRole('link', { name: 'Alert settings' }).first()).toBeVisible()
@@ -281,7 +288,8 @@ test.describe('the inbox', () => {
     const before = Number(await unread.textContent())
     expect(before).toBeGreaterThan(1)
     const rows = page.locator('[data-alert-id]')
-    const nextRow = rows.nth(1)
+    // A card marked read leaves the unread cards for the read list: the next card is found by its id.
+    const nextRow = page.locator(`[data-alert-id="${await rows.nth(1).getAttribute('data-alert-id')}"]`)
     await rows.first().getByRole('button', { name: 'Mark read' }).click()
     await expect(unread).toHaveText(String(before - 1))
     // The pressed button is gone: focus moves to the next row, not to the page.

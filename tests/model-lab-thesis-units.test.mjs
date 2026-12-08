@@ -100,6 +100,8 @@ const List = load('components/model-lab/ThesisList.tsx', {
 const SourceCard = load('components/model-lab/alerts/SourceCard.tsx', {
   ...common,
   '@/lib/model-lab/alerts-view': alertsView,
+  '@/lib/model-lab/frame': frame,
+  '@/lib/model-lab/lab-home': labHome,
   '../Sparkline': Leaf,
   './AlertsPulse': Leaf,
   './marks': { NeededMark: Leaf, SourceIcon: Leaf },

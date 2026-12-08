@@ -11,10 +11,14 @@ import SegmentedControl from '@/components/ui/SegmentedControl'
 import { stateCopy } from '@/lib/state-copy'
 import type { AlertItem, AlertTone, PanelSummary, ThesisSummary } from '@/lib/model-lab/contract'
 import {
+  PULSE_DAYS,
   applyFilter,
   byDay,
   dayLabel,
+  dayOf,
   pulse,
+  shiftDay,
+  shortDay,
   shortWhy,
   sourceKey,
   sourcesOf,
@@ -25,8 +29,7 @@ import {
 import { labFetch } from '@/lib/model-lab/client'
 import { cn } from '@/lib/utils'
 import { alertHref } from './AlertsFeed'
-import AlertsPulse from './alerts/AlertsPulse'
-import SourceCard from './alerts/SourceCard'
+import SourceCard, { sourceColor } from './alerts/SourceCard'
 import { CountDots, SourceIcon, ToneMark, toneLabel } from './alerts/marks'
 import styles from './alerts/alerts.module.css'
 import MissingValue from '@/components/ui/MissingValue'
@@ -45,7 +48,7 @@ type Props = {
   panels: readonly PanelSummary[] | null
   /** The server's unread count for the whole inbox, from the viewer. */
   unreadTotal: number | null
-  /** The inbox is not served yet (404): the timeline says so and the sources show as quiet. */
+  /** The inbox is not served yet (404): the page says so and the sources show as what is watched. */
   notOpen?: boolean
   /** The filter the address asked for (`?show=unread`). */
   initialFilter?: InboxFilter
@@ -53,65 +56,112 @@ type Props = {
   initialSource?: string | null
 }
 
-function AlertRow({ alert, pending, onRead }: { alert: AlertItem; pending: boolean; onRead: (event: MouseEvent<HTMLButtonElement>) => void }) {
+/** "Today", "Yesterday" or the day, then the time: an alert carries its own date, so no day groups. */
+function When({ alert, todayDay }: { alert: AlertItem; todayDay: string }) {
+  const day = dayOf(alert.at)
+  const time = timeOf(alert.at)
+  if (!day || !time) return <span className={styles.time}><MissingValue reason="No time" subject="Time" /></span>
+  return (
+    <time dateTime={alert.at} className={styles.time}>
+      {dayLabel(day, todayDay)} {time}
+    </time>
+  )
+}
+
+/**
+ * One alert. Unread it is a card; read it is one line of the list. Its source is
+ * not written again: a thesis shows as its mark in the family hue and the word
+ * "Thesis", with the sentence kept for assistive technology, and pointing at the
+ * alert lights the source's row above.
+ */
+function AlertRow({ alert, color, todayDay, pending, onRead, onPoint }: { alert: AlertItem; color: string; todayDay: string; pending: boolean; onRead: (event: MouseEvent<HTMLButtonElement>) => void; onPoint: (key: string | null) => void }) {
   const titleId = useId()
   const counts = alert.before && alert.after ? { before: alert.before, after: alert.after } : alert.after ? { before: null, after: alert.after } : null
   const why = shortWhy(alert.why)
+  const key = sourceKey(alert.kind, alert.sourceId)
+  const point = { onMouseEnter: () => onPoint(key), onMouseLeave: () => onPoint(null), onFocus: () => onPoint(key), onBlur: () => onPoint(null) }
+  const title = (
+    <h3 id={titleId} className={styles.title}>
+      <span className="sr-only">{alert.read ? '' : 'Unread, '}{toneLabel(alert.tone)}: </span>
+      {alert.title}
+    </h3>
+  )
+  const reason = why.text ? (
+    <p className={styles.why} title={why.cut ? alert.why : undefined}>
+      {why.cut ? (
+        <>
+          <span aria-hidden="true">{why.text}</span>
+          <span className="sr-only">{alert.why}</span>
+        </>
+      ) : (
+        why.text
+      )}
+    </p>
+  ) : null
+  const from = (
+    <p className={styles.from}>
+      <span aria-hidden="true" className={styles.fromMark} data-kind={alert.kind}>{alert.kind === 'panel' ? <SourceIcon kind="panel" /> : null}</span>
+      {alert.kind === 'panel' ? (
+        <span><span className="sr-only">Panel </span>{alert.source}</span>
+      ) : (
+        <span>Thesis<span className="sr-only">: {alert.source}</span></span>
+      )}
+      <span className={styles.rule}>{alert.rule}</span>
+    </p>
+  )
+  const dots = counts ? <CountDots before={counts.before} after={counts.after} noun="models agree" /> : null
+  const open = (
+    <Link href={alertHref(alert)} className={cn(buttonClass({ variant: 'ghost', size: 'sm' }), 'gap-1.5 !px-2 text-[var(--text)]')}>
+      {alert.kind === 'panel' ? 'Open panel' : 'Open thesis'}
+      <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+    </Link>
+  )
+  if (alert.read) {
+    return (
+      <li className={styles.item} data-kind={alert.kind} data-alert-id={alert.id} style={{ ['--mark' as string]: color }} {...point}>
+        <article aria-labelledby={titleId} className={styles.row}>
+          <span className={styles.rowWhen}>
+            <When alert={alert} todayDay={todayDay} />
+            <ToneMark tone={alert.tone} size="sm" />
+          </span>
+          <div className={styles.rowMain}>
+            {title}
+            {reason}
+          </div>
+          {from}
+          <span className={styles.count}>{dots}</span>
+          <div className={styles.actions}>{open}</div>
+        </article>
+      </li>
+    )
+  }
   return (
-    <li className={styles.item} data-unread={alert.read ? undefined : ''} data-alert-id={alert.id}>
-      <ToneMark tone={alert.tone} />
+    <li className={styles.item} data-unread="" data-kind={alert.kind} data-alert-id={alert.id} style={{ ['--mark' as string]: color }} {...point}>
       <article aria-labelledby={titleId} className={styles.card}>
-        <div className={styles.cardMain}>
-          <div className={styles.headline}>
-            {timeOf(alert.at) ? <time dateTime={alert.at} className={styles.time}>{timeOf(alert.at)}</time> : <span className={styles.time}><MissingValue reason="No time" subject="Time" /></span>}
-            <h3 id={titleId} className={styles.title}>
-              <span className="sr-only">{alert.read ? '' : 'Unread, '}{toneLabel(alert.tone)}: </span>
-              {alert.title}
-            </h3>
-          </div>
-          <div className={styles.meta}>
-            <span className={styles.chip}>
-              <SourceIcon kind={alert.kind} />
-              <span className="sr-only">{alert.kind === 'panel' ? 'Panel' : 'Thesis'} </span>
-              {alert.source}
-            </span>
-            {counts ? (
-              <CountDots before={counts.before} after={counts.after} noun="models agree" />
-            ) : null}
-            <span className={styles.rule}>{alert.rule}</span>
-          </div>
-          {why.text ? (
-            <p className={styles.why} title={why.cut ? alert.why : undefined}>
-              {why.cut ? (
-                <>
-                  <span aria-hidden="true">{why.text}</span>
-                  <span className="sr-only">{alert.why}</span>
-                </>
-              ) : (
-                why.text
-              )}
-            </p>
-          ) : null}
+        <div className={styles.cardTop}>
+          <span aria-hidden="true"><ToneMark tone={alert.tone} /></span>
+          <span aria-hidden="true">{toneLabel(alert.tone)}</span>
+          <When alert={alert} todayDay={todayDay} />
+          <span aria-hidden="true" className={styles.unreadDot} />
         </div>
+        {title}
+        {dots}
+        {reason}
+        {from}
         <div className={styles.actions}>
-          <Link href={alertHref(alert)} className={cn(buttonClass({ variant: 'ghost', size: 'sm' }), 'gap-1.5 !px-2 text-[var(--text)]')}>
-            {alert.kind === 'panel' ? 'Open panel' : 'Open thesis'}
-            <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
-          </Link>
-          {alert.read ? null : (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="gap-1.5 !px-2"
-              onClick={(event) => { if (!pending) onRead(event) }}
-              aria-disabled={pending || undefined}
-              aria-describedby={titleId}
-              data-mark-read=""
-            >
-              <Check aria-hidden="true" className="h-3.5 w-3.5" />
-              Mark read
-            </Button>
-          )}
+          {open}
+          <Button
+            variant="ghost"
+            size="sm"
+            className="gap-1.5 !px-2"
+            onClick={(event) => { if (!pending) onRead(event) }}
+            aria-disabled={pending || undefined}
+            aria-describedby={titleId}
+            data-mark-read=""
+          >
+            <Check aria-hidden="true" className="h-3.5 w-3.5" />
+            Mark read
+          </Button>
         </div>
       </article>
     </li>
@@ -127,6 +177,8 @@ export default function AlertsInbox({ alerts, todayDay, theses, panels, unreadTo
   const [pending, setPending] = useState<readonly string[] | 'all' | null>(null)
   const [failed, setFailed] = useState<readonly string[] | 'all' | null>(null)
   const [older, setOlder] = useState(false)
+  // The source of the alert pointed at: its row above lights.
+  const [lit, setLit] = useState<string | null>(null)
   // After a row is marked read its button goes: focus moves to the next row.
   const [focusAfter, setFocusAfter] = useState<{ next: string | null } | null>(null)
   const timelineRef = useRef<HTMLElement>(null)
@@ -146,9 +198,7 @@ export default function AlertsInbox({ alerts, todayDay, theses, panels, unreadTo
   const shown = applyFilter(live, filter, source, read)
   const shownRecent = withinDays(shown, todayDay)
   const hidden = shown.length - shownRecent.length
-  const groups = byDay(older ? shown : shownRecent)
-  const order = groups.flatMap((g) => g.items.map((a) => a.id))
-  // A legend for the rail's marks, in the contract's words, counted over what the band counts.
+  // How many of each tone, in the contract's words, counted over what the board counts.
   const tones = TONE_ORDER.map((tone) => ({ tone, count: recent.filter((a) => a.tone === tone).length }))
 
   useEffect(() => {
@@ -182,8 +232,6 @@ export default function AlertsInbox({ alerts, todayDay, theses, panels, unreadTo
     if (source !== key && kind && (filter === 'thesis' || filter === 'panel') && filter !== kind) setFilter('all')
     setSource((current) => (current === key ? null : key))
     setOlder(false)
-    // On a narrow screen the sources sit under the timeline: bring the result and its filter chip into view.
-    if (window.matchMedia('(max-width: 63.99rem)').matches) timelineRef.current?.scrollIntoView({ block: 'start' })
   }
 
   function clearSource() {
@@ -195,53 +243,123 @@ export default function AlertsInbox({ alerts, todayDay, theses, panels, unreadTo
   const none = stateCopy('alerts.filtered')
   const failure = stateCopy('alerts.mark-read.failed')
 
+  const quiet = notOpen || alerts.length === 0
+  const colors = new Map(sources.map((s) => [s.key, sourceColor(s)]))
+  const list = older ? shown : shownRecent
+  const sorted = byDay(list).flatMap((g) => g.items)
+  const unreadShown = sorted.filter((a) => !a.read)
+  const readShown = sorted.filter((a) => a.read)
+  const order = [...unreadShown, ...readShown].map((a) => a.id)
+  const rowOf = (a: AlertItem) => (
+    <AlertRow
+      key={a.id}
+      alert={a}
+      color={colors.get(sourceKey(a.kind, a.sourceId)) ?? 'var(--text-small)'}
+      todayDay={todayDay}
+      pending={pending === 'all' || (Array.isArray(pending) && pending.includes(a.id))}
+      onRead={(event) => void mark([a.id], event.currentTarget)}
+      onPoint={setLit}
+    />
+  )
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 ref={titleRef} tabIndex={-1} className="text-page-title text-content-primary focus:outline-none">Alerts</h1>
+    <div className="space-y-4 sm:space-y-5">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <h1 ref={titleRef} tabIndex={-1} className="text-[20px] font-medium leading-none text-content-primary focus:outline-none sm:text-[22px]">Alerts</h1>
         {alerts.length > 0 ? (
-          <button
-            type="button"
-            className={buttonClass({ variant: 'secondary', size: 'sm' })}
-            onClick={(event) => { if (pending === null) void mark('all', event.currentTarget) }}
-            disabled={unread === 0}
-            aria-disabled={pending !== null || undefined}
-          >
-            Mark all read
-          </button>
+          <>
+            <button
+              type="button"
+              className={cn(buttonClass({ variant: 'primary', size: 'sm' }), 'gap-1.5')}
+              onClick={(event) => { if (pending === null) void mark('all', event.currentTarget) }}
+              disabled={unread === 0}
+              aria-disabled={pending !== null || undefined}
+            >
+              <Check aria-hidden="true" className="h-3.5 w-3.5" />
+              Mark all read
+            </button>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:ml-auto">
+              <SegmentedControl options={FILTERS} optionDetails={FILTER_LABELS} value={filter} onChange={(next) => { setFilter(next); setOlder(false) }} ariaLabel="Show" analyticsId="model-lab-alerts-filter" />
+              <span className="font-mono text-[12px] text-content-muted">Times in UTC</span>
+            </div>
+          </>
         ) : null}
       </div>
 
-      {recent.length > 0 ? (
-        <section aria-labelledby="alerts-month" className="grid gap-x-10 gap-y-4 rounded-md border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5 md:grid-cols-[auto_minmax(0,1fr)] md:items-end">
-          <h2 id="alerts-month" className="sr-only">Last 30 days</h2>
-          <div className="grid gap-3">
-            <dl className="flex gap-8">
-              <div>
-                <dt className="text-caption text-content-muted">Unread</dt>
-                <dd className={cn('mt-1 font-mono text-[1.75rem] leading-none tabular-nums md:text-[2rem]', unread ? 'text-[var(--accent)]' : 'text-content-primary')}>{unread}</dd>
-              </div>
-              <div>
-                <dt className="text-caption text-content-muted">Last 30 days shown</dt>
-                <dd className="mt-1 font-mono text-[1.75rem] leading-none tabular-nums text-content-primary md:text-[2rem]">{recent.length}</dd>
-              </div>
-            </dl>
-            <p className={styles.toneLegend} data-tone-legend="">
-              {tones.map(({ tone, count }, index) => (
-                <span key={tone} className={styles.toneLegendItem}>
-                  {index > 0 ? <span aria-hidden="true" className={styles.toneLegendDot}>·</span> : null}
-                  <span aria-hidden="true"><ToneMark tone={tone} size="sm" /></span>
-                  <span className="font-mono tabular-nums">{count}</span> {toneLabel(tone)}
-                </span>
-              ))}
-            </p>
-          </div>
-          <AlertsPulse days={pulse(live, todayDay)} label={`${recent.length} alerts shown from the last 30 days, ${unread} unread`} />
-        </section>
+      {notOpen ? (
+        <PromptPanel
+          surface="inline"
+          status={empty.status}
+          statusLabel={empty.statusLabel}
+          title={empty.title}
+          description={empty.description}
+          actions={<Link href={labHref.home()} className={buttonClass({ variant: 'secondary', size: 'md' })}>{empty.primary}</Link>}
+        />
       ) : null}
 
-      <div className={cn('grid gap-x-8 gap-y-10', sources.length > 0 && 'lg:grid-cols-[minmax(0,1fr)_20rem]')}>
-        <section ref={timelineRef} tabIndex={-1} aria-label="Alerts by day" className={cn(styles.timelineWrap, 'scroll-mt-24 focus:outline-none')}>
+      {sources.length > 0 ? (
+        quiet ? (
+          <section aria-labelledby="alerts-sources">
+            <h2 id="alerts-sources" className={styles.listHead}>Watching <span>{sources.length}</span></h2>
+            <ul className={styles.watching}>
+              {sources.map((s) => (
+                <li key={s.key}>
+                  <SourceCard source={s} quiet days={[]} active={false} onToggle={() => undefined} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : (
+          <section aria-labelledby="alerts-sources" className={styles.board}>
+            <h2 id="alerts-sources" className="sr-only">Sources</h2>
+            <div className={styles.boardHead}>
+              <dl className="flex items-end gap-7">
+                <div className="flex flex-col-reverse">
+                  <dt className={cn('mt-1 text-[12px]', unread ? 'text-[var(--accent)]' : 'text-content-muted')}>Unread</dt>
+                  <dd className={cn('font-mono text-[2rem] leading-none tabular-nums', unread ? 'text-[var(--accent)]' : 'text-content-primary')}>{unread}</dd>
+                </div>
+                <div className="flex flex-col-reverse">
+                  <dt className="mt-1 text-[12px] text-content-muted">Last 30 days shown</dt>
+                  <dd className="font-mono text-[2rem] leading-none tabular-nums text-content-primary">{recent.length}</dd>
+                </div>
+              </dl>
+              <div className="grid gap-3">
+                <p className={styles.toneLegend} data-tone-legend="">
+                  {tones.map(({ tone, count }, index) => (
+                    <span key={tone} className={styles.toneLegendItem}>
+                      {index > 0 ? <span aria-hidden="true" className={styles.toneLegendDot}>·</span> : null}
+                      <span aria-hidden="true"><ToneMark tone={tone} size="sm" /></span>
+                      <span className="font-mono tabular-nums">{count}</span> {toneLabel(tone)}
+                    </span>
+                  ))}
+                </p>
+                <div aria-hidden="true" className={styles.axis}>
+                  <span>{shortDay(shiftDay(todayDay, -(PULSE_DAYS - 1)))}</span>
+                  <span>{shortDay(shiftDay(todayDay, -Math.floor(PULSE_DAYS / 2)))}</span>
+                  <span>Today</span>
+                </div>
+              </div>
+              <p className={styles.standsHead}>Where it stands</p>
+            </div>
+            <ul className={styles.sources}>
+              {sources.map((s) => (
+                <li key={s.key}>
+                  <SourceCard
+                    source={s}
+                    days={pulse(recent.filter((a) => sourceKey(a.kind, a.sourceId) === s.key), todayDay)}
+                    active={source === s.key}
+                    lit={lit === s.key}
+                    onToggle={() => toggleSource(s.key)}
+                  />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )
+      ) : null}
+
+      {notOpen ? null : (
+        <section ref={timelineRef} tabIndex={-1} aria-label="Alerts" className={cn(styles.timelineWrap, 'scroll-mt-24 focus:outline-none')}>
           {alerts.length === 0 ? (
             <PromptPanel
               surface="inline"
@@ -253,32 +371,16 @@ export default function AlertsInbox({ alerts, todayDay, theses, panels, unreadTo
             />
           ) : (
             <>
-              {sources.length > 1 ? (
-                // On a phone the source cards sit under the list: their names come first as a row of chips.
-                <ul aria-label="Sources" className={cn(styles.sourceChips, 'mb-4 lg:hidden')}>
-                  {sources.map((s) => (
-                    <li key={s.key}>
-                      <button type="button" className={styles.sourceChip} aria-pressed={source === s.key} onClick={() => toggleSource(s.key)}>
-                        <SourceIcon kind={s.kind} />
-                        <span>{s.name}</span>
-                        {s.unread ? <b className="font-mono tabular-nums"><span className="sr-only">, </span>{s.unread}<span className="sr-only"> unread</span></b> : null}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              <div className="mb-5 flex flex-wrap items-center gap-3">
-                <SegmentedControl options={FILTERS} optionDetails={FILTER_LABELS} value={filter} onChange={(next) => { setFilter(next); setOlder(false) }} ariaLabel="Show" analyticsId="model-lab-alerts-filter" />
-                {activeSource ? (
+              {activeSource ? (
+                <div>
                   <button type="button" className={styles.activeSource} onClick={clearSource} aria-label={`Remove filter: ${activeSource.name}`}>
                     <SourceIcon kind={activeSource.kind} />
-                    <span>{activeSource.name}</span>
+                    <span>{activeSource.kind === 'panel' ? activeSource.name : 'One thesis'}</span>
                     <X aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
                   </button>
-                ) : null}
-                <span className="ml-auto text-caption text-content-muted">Times in UTC</span>
-              </div>
-              {groups.length === 0 ? (
+                </div>
+              ) : null}
+              {order.length === 0 ? (
                 <PromptPanel
                   surface="inline"
                   status={none.status}
@@ -286,54 +388,28 @@ export default function AlertsInbox({ alerts, todayDay, theses, panels, unreadTo
                   title={none.title}
                   actions={<Button variant="secondary" onClick={() => { setFilter('all'); setSource(null) }}>{none.primary}</Button>}
                 />
-              ) : (
-                groups.map((group) => (
-                  <section key={group.day} aria-labelledby={`day-${group.day}`} className={styles.day}>
-                    <h2 id={`day-${group.day}`} className={styles.dayHead}>
-                      {dayLabel(group.day, todayDay)}
-                      <span>{group.items.length}</span>
-                    </h2>
-                    <ol className={styles.rail}>
-                      {group.items.map((a) => (
-                        <AlertRow
-                          key={a.id}
-                          alert={a}
-                          pending={pending === 'all' || (Array.isArray(pending) && pending.includes(a.id))}
-                          onRead={(event) => void mark([a.id], event.currentTarget)}
-                        />
-                      ))}
-                    </ol>
-                  </section>
-                ))
-              )}
+              ) : null}
+              {unreadShown.length > 0 ? (
+                <section aria-labelledby="alerts-unread">
+                  <h2 id="alerts-unread" className={styles.listHead} data-unread="">Unread <span>{unreadShown.length}</span></h2>
+                  <ol className={styles.cards}>{unreadShown.map(rowOf)}</ol>
+                </section>
+              ) : null}
+              {readShown.length > 0 ? (
+                <section aria-labelledby="alerts-read">
+                  <h2 id="alerts-read" className={styles.listHead}>Read <span>{readShown.length}</span></h2>
+                  <ol className={styles.rows}>{readShown.map(rowOf)}</ol>
+                </section>
+              ) : null}
               {hidden > 0 && !older ? (
-                <div className="mt-6 pl-[38px]">
+                <div>
                   <Button variant="secondary" size="sm" onClick={() => setOlder(true)}>Show {hidden} older</Button>
                 </div>
               ) : null}
             </>
           )}
         </section>
-
-        {sources.length > 0 ? (
-          <aside aria-labelledby="alerts-sources" className="space-y-3">
-            <h2 id="alerts-sources" className="text-card-title text-content-primary">Sources</h2>
-            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
-              {sources.map((s) => (
-                <li key={s.key}>
-                  <SourceCard
-                    source={s}
-                    quiet={notOpen}
-                    days={pulse(recent.filter((a) => sourceKey(a.kind, a.sourceId) === s.key), todayDay)}
-                    active={source === s.key}
-                    onToggle={() => toggleSource(s.key)}
-                  />
-                </li>
-              ))}
-            </ul>
-          </aside>
-        ) : null}
-      </div>
+      )}
 
       <Dialog
         open={failed !== null}
