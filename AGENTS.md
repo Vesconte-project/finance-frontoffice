@@ -15,7 +15,7 @@ with Francisco unless he explicitly delegates them. The rest of this file applie
 
 ## Where things live
 
-- Work, status and the next step: the Linear issue and the PR description.
+- Work and status: the Linear issue. The next step: the PR description.
 - Decisions: the Decision Register in Notion. Only Francisco confirms a decision.
 - Rules an agent must follow: this file.
 - Investigations, research, plans, round briefs, critiques, session logs and handoffs:
@@ -42,13 +42,13 @@ Main is the Product Lead and may work alone. Classify a task before editing:
 - **Lightweight:** bounded maintenance or engineering work using an established decision and contract. Proceed with a compact scope and proportional validation; the product-change template is optional.
 - **Meaningful:** changes product behavior, user journey, semantics, visual direction, entitlement, or scope. Work must approve the decisions in `.github/ISSUE_TEMPLATE/product-change.md`, then hand Codex the compact `docs/agents/implementation-packet.md`. The packet—not a discovery transcript—is the Work → Codex trigger.
 
-Specialists are conditional, not gates or a mandatory team. Use the smallest set that resolves concrete uncertainty. Technical checks do not grant product, visual, release, or outcome acceptance; the founder records those human decisions separately.
+Specialists are conditional, not gates or a mandatory team. Use the smallest set that resolves concrete uncertainty.
 
 ## Sources of truth
 
 - Stack: Next.js 16.2 App Router, React 19, strict TypeScript, Tailwind CSS 4, Clerk, and server-side access to `finance-backend`.
 - Runtime UI truth is `app/globals.css` and rendered components. `design/` is reference only. Preserve the homepage structure, copy, motion, and identity unless homepage work is explicit.
-- GitHub is durable implementation and technical evidence, not governance or Acceptance authority. Vercel Preview is the frontend human-review surface; deployment ownership is routed by `docs/agents/system-topology.md`.
+- GitHub is durable implementation and technical evidence. Vercel Preview is the frontend human-review surface; deployment ownership is routed by `docs/agents/system-topology.md`.
 - Before visual work, follow `docs/design/playbook.md` and study `docs/design/visual-references.md`. Tokens alone are not a brief.
 
 ## Before editing
@@ -57,7 +57,7 @@ Specialists are conditional, not gates or a mandatory team. Use the smallest set
 2. Use `rg --files` and targeted `rg`; ignore generated output. Preserve unrelated changes and avoid opportunistic cleanup.
 3. Before changing Next.js code, read the relevant guide in `node_modules/next/dist/docs/`.
 4. For backend-dependent work, discover contracts progressively: backend `docs/api-contract.json`, then backend `docs/openapi.json`, owning-repository semantic evidence, local route/helper/types/tests, then frontend `docs/api/` consumption notes. Frontend documentation is not primary backend contract truth.
-5. If support is missing, classify the owning layer using `DATA_SOURCE_POLICY.md` and record an owned gap as a Linear `[Gap] REQ-0NN` issue listed in the Notion index ["Frontoffice — limites semânticos e referências de contratos"](https://app.notion.com/p/3e48c18836c881659b88d3a18c3be269); gap records do not live in this repository. If Linear refuses a new issue, record the gap as a comment on the closest existing issue and say so in the PR. Never invent product intent, semantics, endpoints, fields, authentication, or response shapes; do not derive, fan out, substitute, or use a third party without explicit approval. Cross into another repository only when the classified gap or authoritative evidence requires it.
+5. If support is missing, classify the owning layer using `DATA_SOURCE_POLICY.md` and record an owned gap as a Linear `[Gap] REQ-0NN` issue listed in the Notion index ["Frontoffice — limites semânticos e referências de contratos"](https://app.notion.com/p/3e48c18836c881659b88d3a18c3be269); gap records do not live in this repository. If Linear refuses a new issue, stop and tell the founder. Never invent product intent, semantics, endpoints, fields, authentication, or response shapes; do not derive, fan out, substitute, or use a third party without explicit approval. Cross into another repository only when the classified gap or authoritative evidence requires it.
 
 ## Canonical commands
 
@@ -88,8 +88,12 @@ Keep the diff scoped. Inspect every changed file and the final diff. Unless expl
 An execution ends when its delivery is recorded, not when the change reaches
 production (ENG-248, package P0).
 
-- Once the PR is open and CI has started, write the next action in the PR and in
-  the Linear issue, then end the execution. Another agent resumes the same PR later.
+- Once the PR is open and CI has started, write the next action in the PR, then
+  end the execution. Another agent resumes the same PR later.
+- The PR that completes an issue says `Fixes ENG-123` and its merge closes the
+  issue; earlier PRs say `Related to`. New findings are new linked issues, never
+  comments on an existing one. Never reopen a Done issue. Done means merged, not
+  installed.
 - Do not wait for merges, approvals, reviews, installation or deployment windows.
   Leave no background command, watcher or sleep loop polling for them.
 - Wait for CI only while it may still require your own fixes, for at most two fix
@@ -97,7 +101,7 @@ production (ENG-248, package P0).
   workspace station, `vesconte ci wait --pr <n>`), never with your own sleep or
   polling loops. If a third round would be needed, hand off with the failing
   checks and your diagnosis, and stop.
-- A merge does not mean installed. This repository deploys through the GitHub-connected
+- This repository deploys through the GitHub-connected
   Vercel project, not the self-host release engine. A merge to main is not
   verified until the Vercel production deployment for that commit succeeded.
 - Never copy deployment hours or windows into instructions, PRs or issues as rules.
