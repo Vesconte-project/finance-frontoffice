@@ -77,7 +77,8 @@ function StripCell({ thesis, read, measure, color }: { thesis: ThesisSummary; re
   if (thesis.status === 'draft') {
     return (
       <span className={frame} {...boardElement('home.run-strip')}>
-        <span className="relative bg-[var(--surface)] pr-2 text-[13px] text-content-muted">Not run</span>
+        {/* A draft's state is said once, in the Latest column ("Draft"); here it is for screen readers and the phone. */}
+        <span className="text-[13px] text-content-muted sm:sr-only">Not run</span>
       </span>
     )
   }
@@ -135,17 +136,23 @@ function NoNumber({ why, subject }: { why: { word: string; detail: string | null
   )
 }
 
-/** The axis's ticks carried down a row as hairlines, 0 in stronger ink, so a dot is read against the scale without looking up (FV, 2026-12-08). Wide screens only. */
+/**
+ * The plot behind a row's strip (FV, 2026-12-08): a rounded tile a shade darker than the panel,
+ * drawn only for a thesis that has a run to place, so a row without one stays empty and the two
+ * kinds never read as one chart. Inside it the axis's ticks are thin hairlines with 0 in stronger
+ * ink, over a faint wash of loss ink left of 0 and gain ink right of it. Wide screens only.
+ */
 function StripGrid({ measure }: { measure: Measure }) {
+  const zero = position(0, measure) * 100
   return (
-    <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 -bottom-3.5 -top-3.5 hidden sm:block" data-strip-grid="">
-      {measure.ticks.map((t) => (
-        <span
-          key={t}
-          className={cn('absolute inset-y-0 w-px -translate-x-1/2', t === 0 ? 'bg-[var(--line-strong)]' : 'bg-[repeating-linear-gradient(to_bottom,var(--line)_0_2px,transparent_2px_6px)]')}
-          style={{ left: `${position(t, measure) * 100}%` }}
-        />
-      ))}
+    <span aria-hidden="true" className="pointer-events-none absolute -inset-x-2.5 inset-y-0 hidden overflow-hidden rounded-md border border-[var(--line-soft,var(--line))] bg-[color-mix(in_srgb,var(--bg)_55%,transparent)] sm:block" data-strip-grid="">
+      <span className="absolute inset-x-2.5 inset-y-0">
+        <span className="absolute inset-y-0 -left-2.5 bg-[linear-gradient(90deg,transparent,color-mix(in_srgb,var(--down)_6%,transparent))]" style={{ right: `${100 - zero}%` }} />
+        <span className="absolute inset-y-0 -right-2.5 bg-[linear-gradient(90deg,color-mix(in_srgb,var(--up)_8%,transparent),transparent)]" style={{ left: `${zero}%` }} />
+        {measure.ticks.map((t) => (
+          <span key={t} className={cn('absolute w-px -translate-x-1/2', t === 0 ? 'inset-y-0 bg-[var(--line-strong)]' : 'inset-y-2 bg-[var(--line)]')} style={{ left: `${position(t, measure) * 100}%` }} />
+        ))}
+      </span>
     </span>
   )
 }
@@ -158,8 +165,10 @@ function ThesisRow({ line, held, read, measure, viewer, info }: { line: ThesisLi
   const symbol = measure.kind === 'points' ? benchmarkSymbol(t.sentence) : null
   const runs = read?.ok && t.status !== 'draft' ? thesisRuns(read.data, t.id, measure) : null
   const latest = lineValue(t, measure)
+  // A thesis with no run to draw is said in grey, the whole line: its mark, its facts and its number lose their colour (FV, 2026-12-08).
+  const idle = t.status === 'draft' || (runs !== null && runs.marks.length === 0)
   return (
-    <Link href={labHref.thesis(t.id)} className={cn(ROW, 'group/row rounded-md py-1.5 sm:-mx-2 sm:px-2 hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] sm:py-3.5')} data-thesis-row={t.id} data-thesis-run={t.testId ?? undefined}>
+    <Link href={labHref.thesis(t.id)} data-thesis-idle={idle ? '' : undefined} className={cn(ROW, idle && 'grayscale [&_[data-thesis-statement]]:text-content-secondary', 'group/row rounded-md py-1.5 sm:-mx-2 sm:px-2 hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] sm:py-3.5')} data-thesis-row={t.id} data-thesis-run={t.testId ?? undefined}>
         <span className="col-span-3 min-w-0 space-y-0.5 sm:col-span-1 sm:space-y-1.5">
           <FamilyMark family={thesisFamily(t)} held={held} className="items-start [&>span:first-child]:mt-1">
             <span className="whitespace-normal text-[15px] font-medium leading-snug" title={t.statement} data-thesis-statement="">{t.statement}</span>
@@ -183,7 +192,7 @@ function ThesisRow({ line, held, read, measure, viewer, info }: { line: ThesisLi
           </span>
         </span>
         <span className="relative flex min-w-0 items-center sm:self-stretch">
-          <StripGrid measure={measure} />
+          {runs && runs.marks.length > 0 ? <StripGrid measure={measure} /> : null}
           <StripCell thesis={t} read={read} measure={measure} color={markColor(family, held)} />
         </span>
         <span className="block min-w-0 whitespace-nowrap max-sm:[&_*]:whitespace-normal sm:pl-4" data-latest-run="">

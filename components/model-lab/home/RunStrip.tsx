@@ -2,7 +2,6 @@ import { formatDay } from '@/lib/format-date'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { formatMeasure, position, tickLabel, type Measure, type StripMark } from '@/lib/model-lab/run-strip'
 import { cn } from '@/lib/utils'
-import styles from './RunStrip.module.css'
 
 /*
  * The run strip and its axis (round-3 Home, HomePhone and Runs). Lines are drawn in SVG; the
@@ -66,7 +65,7 @@ export function RunStrip({
       <span aria-hidden="true" className="absolute inset-y-0 w-0" style={{ left: `${zero}%` }} data-zero="" />
       {band ? (
         // End caps in the hatch's ink, so the band reads as an interval around the latest dot, not a spread of runs.
-        <span aria-hidden="true" className={cn(RANGE_HATCH, styles.band, 'absolute top-4 w-auto -translate-y-1/2')} style={{ left: `${from}%`, width: `${to - from}%` }} data-band={`${band[0]}:${band[1]}`}>
+        <span aria-hidden="true" className={cn(RANGE_HATCH, 'lab-band-in', 'absolute top-4 w-auto -translate-y-1/2')} style={{ left: `${from}%`, width: `${to - from}%` }} data-band={`${band[0]}:${band[1]}`}>
           <span className="absolute inset-y-0 left-0 w-px bg-[var(--line-strong)]" data-band-cap="low" />
           <span className="absolute inset-y-0 right-0 w-px bg-[var(--line-strong)]" data-band-cap="high" />
         </span>
@@ -74,11 +73,11 @@ export function RunStrip({
       {marks.map((m, i) => {
         const x = position(m.value, measure) * 100
         return (
-          <span key={m.testId} aria-hidden="true" className={cn(styles.mark, 'absolute top-4')} style={{ left: `${x}%`, ['--i' as string]: i }} data-mark={m.latest ? 'latest' : 'earlier'}>
+          <span key={m.testId} aria-hidden="true" className={cn('lab-mark-in', 'absolute top-4')} style={{ left: `${x}%`, ['--i' as string]: i }} data-mark={m.latest ? 'latest' : 'earlier'}>
             {m.kept ? <KeptTick className="absolute -top-[15px] left-0 -translate-x-1/2" /> : null}
             <span
               className={cn('absolute left-0 top-0 block -translate-x-1/2 -translate-y-1/2 rounded-full transition-[scale] duration-200 motion-reduce:transition-none', m.latest ? 'h-3 w-3 group-hover/row:scale-125 group-focus-visible/row:scale-125' : 'h-2 w-2 border-2 bg-[var(--surface)]')}
-              style={m.latest ? { background: color } : { borderColor: color }}
+              style={m.latest ? { background: color, boxShadow: `0 0 0 4px color-mix(in srgb, ${color} 22%, transparent)` } : { borderColor: color }}
             />
           </span>
         )

@@ -4692,3 +4692,37 @@ html[data-universe-orb] [data-stock-ticker-layout] [data-selected-ticker-anchor]
     min-height: 44px;
   }
 }
+
+/*
+ * A strip's marks arrive one after another, each growing from its own place on the scale, so
+ * the eye lands on the latest run last. Nothing moves for a reader who asked for less motion.
+ */
+.lab-mark-in {
+  animation: lab-mark-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 70ms + 120ms);
+}
+
+.lab-band-in {
+  animation: lab-band-in 500ms ease-out both;
+  animation-delay: 80ms;
+}
+
+@keyframes lab-mark-in {
+  from {
+    opacity: 0;
+    scale: 0.2;
+  }
+}
+
+@keyframes lab-band-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lab-mark-in,
+  .lab-band-in {
+    animation: none;
+  }
+}
