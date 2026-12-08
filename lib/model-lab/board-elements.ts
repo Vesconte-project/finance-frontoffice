@@ -184,9 +184,10 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
       at: { desktop: { width: 208, height: 34 }, tablet: { width: 208, height: 34 }, phone: { width: 150, height: 34 } },
     },
     {
-      // The coins block and New thesis atop the rail (Home); full width under the counts on a phone (HomePhone).
+      // The coins ring, the alerts bell and New thesis atop the rail. The board drew a 320 × 56 block with a track and
+      // its words; the founder replaced it with a ring whose facts open on hover (FV, 2026-12-08), so the row is 44 high.
       id: 'home.coins', name: 'Coins and New thesis', board: '1.1 · Lab home',
-      at: { desktop: { width: 320, height: 56 }, tablet: { width: 320, height: 56 }, phone: { width: 340, height: 56 } },
+      at: { desktop: { width: 160, height: 44 }, tablet: { width: 160, height: 44 }, phone: { width: 300, height: 44 } },
     },
     {
       // Heights follow the account's models and runs; the board's width is the rail's.
@@ -199,7 +200,7 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
     },
     {
       id: 'home.start-by-job', name: 'Start by job', board: '1.1 · Lab home',
-      at: { desktop: { width: 1100, height: 150 }, tablet: { width: 700, height: 150 }, phone: { absent: NOT_ON_HOME_PHONE } },
+      at: { desktop: { width: 760, height: 150 }, tablet: { width: 700, height: 150 }, phone: { absent: NOT_ON_HOME_PHONE } },
     },
   ],
   // Composer boards (round 3, Composer1..7): one page per step, at its `?step=` address. The step

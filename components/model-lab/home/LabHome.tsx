@@ -33,6 +33,14 @@ import { cn } from '@/lib/utils'
  * Family hue only on the marks of a thesis or model (FV-35).
  */
 
+/** A home block's panel: the solid surface with a hairline border a company page's cards stand on (`ChapterCard`; design-system "Components"). */
+export const PANEL = 'rounded-md border border-[var(--line)] bg-[var(--surface)] px-2.5 py-3 sm:px-4 sm:py-4'
+/** A rail block's panel: the smaller panel beside the main one carries the accent edge, as the Financials tab's side card does (FV, 2026-12-08). */
+export const RAIL_PANEL = cn(PANEL, 'border-l-[3px] border-l-[var(--accent)]')
+/** A job group: on a phone the whole fold is one panel; from 640 px its head is a ruled line over the panel that holds its axis and rows. */
+const JOB_PANEL = 'max-sm:rounded-md max-sm:border max-sm:border-[var(--line)] max-sm:bg-[var(--surface)] max-sm:px-2.5'
+const JOB_BODY = 'sm:mt-2 sm:rounded-md sm:border sm:border-[var(--line)] sm:bg-[var(--surface)] sm:px-4 sm:pb-1.5 sm:pt-1'
+
 /** One job's read of the run index: its page, or why there is none. Null: the job was not read. */
 export type JobRunsRead = Readonly<{ ok: true; data: RunIndexPage } | { ok: false; error: ModelLabError }> | null
 
@@ -55,7 +63,7 @@ export function groupMeasure(group: JobGroup, read: JobRunsRead): Measure {
 /** HomePhone: a job's first two theses, the rest one tap away, so the page ends within 1700 px at 320 (review round 2, N1). */
 const PHONE_ROWS = 2
 
-const ROW = 'grid grid-cols-[minmax(0,1fr)_5rem_4.5rem] items-center gap-x-3 gap-y-1.5 sm:gap-y-2 sm:grid-cols-[minmax(0,1fr)_13rem_6rem_6.5rem] sm:gap-x-5'
+const ROW = 'grid grid-cols-[minmax(0,1fr)_5rem_4.5rem] items-center gap-x-2 gap-y-1.5 sm:gap-y-2 sm:grid-cols-[minmax(0,1fr)_13rem_6rem_6.5rem] sm:gap-x-5'
 
 function JobTag({ info, viewer }: { info: JobInfo; viewer: Viewer }) {
   if (!info.entry || info.entry.availability.state === 'available') return null
@@ -69,7 +77,7 @@ function StripCell({ thesis, read, measure, color }: { thesis: ThesisSummary; re
   if (thesis.status === 'draft') {
     return (
       <span className={frame} {...boardElement('home.run-strip')}>
-        <span className="inline-flex h-[22px] items-center rounded-[3px] border border-dashed border-[var(--line-strong)] bg-[var(--surface)] px-2 text-caption text-content-muted">Not run</span>
+        <span className="inline-flex h-[22px] items-center rounded-[3px] border border-dashed border-[var(--line-strong)] bg-[var(--bg)] px-2 text-caption text-content-muted">Not run</span>
       </span>
     )
   }
@@ -96,7 +104,7 @@ function StripCell({ thesis, read, measure, color }: { thesis: ThesisSummary; re
     <span className="relative block w-full min-w-0">
       <RunStrip marks={runs.marks} measure={measure} color={color} name={thesis.statement} band={lineBand(thesis, runs.marks, measure)} className="h-6 sm:h-7" />
       {runs.marks.length === 0 && runs.runs.length > 0 ? (
-        <span className="absolute inset-y-0 left-0 flex items-center bg-[var(--bg)] pr-1">
+        <span className="absolute inset-y-0 left-0 flex items-center bg-[var(--surface)] pr-1">
           <MissingValue variant="label" reason={missingReason(runValue(runs.runs[0], measure).reason).word} subject="Runs" />
         </span>
       ) : null}
@@ -114,13 +122,13 @@ function ThesisRow({ line, held, read, measure, viewer, info }: { line: ThesisLi
   const runs = read?.ok && t.status !== 'draft' ? thesisRuns(read.data, t.id, measure) : null
   const latest = lineValue(t, measure)
   return (
-    <Link href={labHref.thesis(t.id)} className={cn(ROW, 'rounded-md px-2 py-1.5 hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] sm:py-3.5')} data-thesis-row={t.id} data-thesis-run={t.testId ?? undefined}>
+    <Link href={labHref.thesis(t.id)} className={cn(ROW, 'rounded-md py-1.5 sm:-mx-2 sm:px-2 hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] sm:py-3.5')} data-thesis-row={t.id} data-thesis-run={t.testId ?? undefined}>
         <span className="col-span-3 min-w-0 space-y-0.5 sm:col-span-1 sm:space-y-1.5">
           <FamilyMark family={thesisFamily(t)} held={held} className="items-start [&>span:first-child]:mt-1">
             <span className="whitespace-normal text-[15px] font-medium leading-snug" title={t.statement} data-thesis-statement="">{t.statement}</span>
           </FamilyMark>
           <span className="ml-5 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[12px] text-content-muted">
-            {stocks ? <span className="inline-block shrink-0 rounded-[4px] border border-[var(--line)] bg-[var(--surface)] px-1.5 py-px text-content-secondary">{stocks}</span> : null}
+            {stocks ? <span className="inline-block shrink-0 rounded-[4px] border border-[var(--line)] bg-[var(--bg)] px-1.5 py-px text-content-secondary">{stocks}</span> : null}
             {symbol ? <span data-thesis-benchmark="">vs {symbol}</span> : null}
             {runs ? (
               runs.count === null ? (
@@ -141,7 +149,7 @@ function ThesisRow({ line, held, read, measure, viewer, info }: { line: ThesisLi
           ) : (
             <>
               {latest.value !== null ? (
-                <span className="block text-[17px] leading-tight" data-return="">
+                <span className="block text-[17px] leading-tight sm:text-[22px]" data-return="">
                   <span className="sr-only">Latest, {measure.title}: </span>
                   <MeasureValue value={latest.value} kind={measure.kind} />
                 </span>
@@ -183,7 +191,7 @@ export function JobGroupBlock({ group, viewer, held, read, open, rows = THESES_S
   const kept = group.kept === null ? null : `${group.kept} kept`
   const row = (line: ThesisLine) => <ThesisRow key={line.thesis.id} line={line} held={held} read={read} measure={measure} viewer={viewer} info={group} />
   return (
-    <section aria-labelledby={id} className="border-t border-[var(--line)]" data-job-group={group.job ?? 'none'}>
+    <section aria-labelledby={id} className={JOB_PANEL} data-job-group={group.job ?? 'none'}>
       {/* From 640 px the contents always show (the disclosure is a phone fold only). */}
       {/* Phone: a fold, only the first open (HomePhone). From 640 px: plain markup, every group shown. */}
       <JobFold
@@ -198,21 +206,23 @@ export function JobGroupBlock({ group, viewer, held, read, open, rows = THESES_S
           </>
         }
       >
-        <div className="hidden min-h-12 flex-wrap items-baseline gap-x-3 gap-y-1 pb-2 pt-4 sm:flex" data-job-head="">
-          <h2 id={id} className="text-card-title text-content-primary">{group.name}</h2>
+        <div className="hidden flex-wrap items-baseline gap-x-3 gap-y-1 border-b-2 border-[var(--line-strong)] px-1 pb-2 sm:flex" data-job-head="">
+          <h2 id={id} className="text-[16px] font-medium leading-tight text-content-primary">{group.name}</h2>
           {group.question ? <span className="text-caption text-content-muted">{group.question}</span> : null}
           <JobTag info={group} viewer={viewer} />
           <span className="ml-auto font-mono text-[12px] text-content-secondary" data-job-counts="">
             {group.theses.length} {group.theses.length === 1 ? 'thesis' : 'theses'}{kept ? ` · ${kept}` : ''}
           </span>
         </div>
-        <div className={cn(ROW, 'items-end px-2 pb-1.5 text-caption text-content-secondary')} data-axis-row="">
+        <div className={JOB_BODY}>
+        <div className={cn(ROW, 'items-end pb-1.5 text-caption text-content-secondary sm:pt-2')} data-axis-row="">
           <span className="hidden sm:block" />
           <StripAxis measure={measure} />
           <span className="max-sm:invisible">Latest</span>
           <span className="max-sm:invisible">Kept</span>
         </div>
         <GroupRows rows={group.theses.map(row)} shown={rows} phoneShown={Math.min(rows, PHONE_ROWS)} />
+        </div>
       </JobFold>
     </section>
   )
@@ -225,7 +235,7 @@ export function MoreJobs({ count, children }: { count: number; children: React.R
       <JobFold
         kind="more"
         defaultOpen={false}
-        toggleClassName="min-h-11 items-center border-t border-[var(--line)] text-label-sm text-content-secondary underline underline-offset-2"
+        toggleClassName="min-h-11 items-center px-3 text-label-sm text-content-secondary underline underline-offset-2"
         head={<span>{count} more {count === 1 ? 'job' : 'jobs'}</span>}
       >
         {children}
@@ -252,7 +262,7 @@ function KeptValue({ model, read, measure }: { model: ModelGroup['models'][numbe
 /** The kept models: their count, then by job with the job's measure and each model's number. The Models page lists them all. */
 export function KeptModels({ groups, total, families, held, reads, measures }: { groups: readonly ModelGroup[]; total: number; families: ReadonlyMap<string, string>; held: ReadonlySet<FamilyHue>; reads: ReadonlyMap<string | null, JobRunsRead>; measures: ReadonlyMap<string | null, Measure> }) {
   return (
-    <section aria-labelledby="kept-models-heading" className="space-y-2 sm:space-y-3" data-kept-models="" {...boardElement('home.kept-models')}>
+    <section aria-labelledby="kept-models-heading" className={cn(RAIL_PANEL, 'space-y-2 sm:space-y-3')} data-kept-models="" {...boardElement('home.kept-models')}>
       <div className="flex items-baseline justify-between gap-3">
         <h2 id="kept-models-heading" className="text-section-title text-content-primary">Kept models</h2>
         <span className="font-mono text-2xl tabular-nums text-content-primary" data-kept-count={total}>{total}</span>
@@ -262,13 +272,13 @@ export function KeptModels({ groups, total, families, held, reads, measures }: {
         return (
           <div key={g.job ?? 'none'} className="space-y-1">
             <div className="flex items-baseline justify-between gap-3 border-b border-[var(--line)] pb-1 text-caption">
-              <h3 className="font-medium text-content-primary">{g.name}</h3>
+              <h3 className="shrink-0 whitespace-nowrap font-medium text-content-primary">{g.name}</h3>
               <span className="truncate text-content-muted">{measure.title}</span>
             </div>
             <ul>
               {g.models.slice(0, MODELS_SHOWN).map((m) => (
                 <li key={m.id}>
-                  <Link href={labHref.model(m.id)} className="flex min-h-11 items-center gap-3 rounded-md px-1 py-1 hover:bg-[var(--surface-soft)]" data-kept-model={m.id}>
+                  <Link href={labHref.model(m.id)} className="flex min-h-11 items-center gap-3 rounded-md px-1 py-1 hover:bg-[var(--surface-soft)] -mx-1" data-kept-model={m.id}>
                     <span className="min-w-0 flex-1">
                       <FamilyMark family={families.get(m.thesisId) ?? 'Other'} held={held} className="w-full">
                         <span className="block truncate text-body-sm" title={m.statement}>{m.statement}</span>
@@ -311,7 +321,7 @@ export function RecentRuns({ reads, catalogue, measures, families, held, total }
   const read = reads.map((r) => r.read)
   if (read.length > 0 && read.every((r) => r && !r.ok && r.error.code === 'not-found')) {
     return (
-      <section aria-labelledby="recent-runs-heading" className="space-y-2" data-recent-runs="not-open" {...boardElement('home.recent-runs')}>
+      <section aria-labelledby="recent-runs-heading" className={cn(RAIL_PANEL, 'space-y-2')} data-recent-runs="not-open" {...boardElement('home.recent-runs')}>
         <div className="flex items-center justify-between gap-3">
           {heading}
           <AvailTag tag="Not yet" reason="The runs list isn’t open yet." />
@@ -323,7 +333,7 @@ export function RecentRuns({ reads, catalogue, measures, families, held, total }
   const failed = read.find((r) => r && !r.ok && r.error.code !== 'not-found')
   if (failed && !failed.ok && read.every((r) => !r || !r.ok)) {
     return (
-      <section aria-labelledby="recent-runs-heading" className="space-y-2" data-recent-runs="failed" {...boardElement('home.recent-runs')}>
+      <section aria-labelledby="recent-runs-heading" className={cn(RAIL_PANEL, 'space-y-2')} data-recent-runs="failed" {...boardElement('home.recent-runs')}>
         {heading}
         <LabErrorPrompt error={failed.error} surface="inline" />
       </section>
@@ -332,14 +342,14 @@ export function RecentRuns({ reads, catalogue, measures, families, held, total }
   const pages = reads.flatMap((r) => (r.read?.ok && r.read.data.items.length > 0 ? [{ job: r.job, page: r.read.data }] : []))
   if (pages.length === 0) {
     return (
-      <section aria-labelledby="recent-runs-heading" className="space-y-2" data-recent-runs="none" {...boardElement('home.recent-runs')}>
+      <section aria-labelledby="recent-runs-heading" className={cn(RAIL_PANEL, 'space-y-2')} data-recent-runs="none" {...boardElement('home.recent-runs')}>
         {heading}
         <p className="text-caption text-content-muted">No runs yet.</p>
       </section>
     )
   }
   return (
-    <section aria-labelledby="recent-runs-heading" className="space-y-2" data-recent-runs={pages.map((p) => p.job).join(' ')} {...boardElement('home.recent-runs')}>
+    <section aria-labelledby="recent-runs-heading" className={cn(RAIL_PANEL, 'space-y-2')} data-recent-runs={pages.map((p) => p.job).join(' ')} {...boardElement('home.recent-runs')}>
       {heading}
       {pages.map(({ job, page }, index) => {
         const info = jobInfo(job, catalogue)
@@ -348,7 +358,7 @@ export function RecentRuns({ reads, catalogue, measures, families, held, total }
           // HomePhone draws one job's latest three runs: the others are a tap away on Runs.
           <div key={job} className={cn('space-y-0.5', index > 0 && 'max-sm:hidden')} data-recent-job={job}>
             <div className="flex items-baseline justify-between gap-3 border-b border-[var(--line)] pb-1 text-caption">
-              <h3 className="font-medium text-content-primary">{info.name}</h3>
+              <h3 className="shrink-0 whitespace-nowrap font-medium text-content-primary">{info.name}</h3>
               <span className="truncate text-content-muted">{measure.title}</span>
             </div>
             <ul>{page.items.slice(0, recentFor(index)).map((r, i) => <RecentRun key={r.testId} run={r} measure={measure} color={markColor(families.get(r.thesisId) ?? 'Other', held)} className={i >= PHONE_RECENT ? 'max-sm:hidden' : undefined} />)}</ul>
@@ -372,7 +382,7 @@ function RecentRun({ run, measure, color, className }: { run: RunIndexItem; meas
   const why = missingReason(reason)
   return (
     <li className={className}>
-      <Link href={labHref.run(run.testId)} data-recent-run={run.testId} className="grid min-h-8 grid-cols-[3.25rem_minmax(0,1fr)_auto_1rem] sm:min-h-9 items-center gap-x-3 rounded-md px-1 hover:bg-[var(--surface-soft)]">
+      <Link href={labHref.run(run.testId)} data-recent-run={run.testId} className="grid min-h-8 grid-cols-[3.25rem_minmax(0,1fr)_auto_1rem] sm:min-h-9 items-center gap-x-3 rounded-md px-1 hover:bg-[var(--surface-soft)] -mx-1">
         <span className="font-mono text-[12px] text-content-muted">{formatDay(run.at) ?? ''}</span>
         <span className="flex min-w-0 items-center gap-2">
           <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: color }} />
@@ -388,7 +398,7 @@ function RecentRun({ run, measure, color, className }: { run: RunIndexItem; meas
 }
 
 /** The jobs a run can do, each with its tag (round-3 Home, "Start by job"): on first use at every width; under the theses from 640 px up (the phone board has none). */
-export function StartByJob({ jobs, viewer, notOnPhone = false }: { jobs: readonly CapabilityJob[]; viewer: Viewer; notOnPhone?: boolean }) {
+export function StartByJob({ jobs, viewer, notOnPhone = false, beside = false }: { jobs: readonly CapabilityJob[]; viewer: Viewer; notOnPhone?: boolean; beside?: boolean }) {
   const shown = jobs.filter((j) => !j.example)
   if (shown.length === 0) return null
   return (
@@ -397,7 +407,7 @@ export function StartByJob({ jobs, viewer, notOnPhone = false }: { jobs: readonl
         <h2 id="start-by-job-heading" className="text-section-title text-content-primary">Start by job</h2>
         <span className="text-caption text-content-muted">Each run does one job</span>
       </div>
-      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
+      <ul className={cn('grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5', beside ? 'xl:grid-cols-4' : 'xl:grid-cols-6')}>
         {shown.map((j) => {
           const tag = capabilityTag(j.availability, viewer)
           return (
@@ -521,7 +531,7 @@ function SameJob({ a, b }: { a: RunIndexItem; b: RunIndexItem }) {
  */
 export function WorthComparing({ read, families, held, unread }: { read: WorthComparingRead; families: ReadonlyMap<string, string>; held: ReadonlySet<FamilyHue>; unread: boolean }) {
   const heading = <h2 id="worth-comparing-heading" className="text-section-title text-content-primary">Worth comparing</h2>
-  const frame = 'min-h-[330px] space-y-3'
+  const frame = cn(RAIL_PANEL, 'min-h-[330px] space-y-3')
   // The index not open: the block in place, at its size, as Being built.
   if (unread) {
     return (

@@ -58,19 +58,24 @@ test.describe('the Lab frame', () => {
     await expect(h1).toHaveClass(/\bsr-only\b/)
     const h1Box = (await h1.boundingBox())!
     expect(h1Box.width * h1Box.height).toBeLessThanOrEqual(1)
-    // The counts line and the coins are the first things drawn under the site header.
+    // No line of counts, key or links above the work (FV, 2026-12-08): the first job panel and the coins open the page.
+    await expect(page.locator('[data-home-stats]')).toHaveCount(0)
     const header = (await page.getByRole('banner').first().boundingBox())!
-    const stats = (await page.locator('[data-home-stats]').boundingBox())!
+    const stats = (await page.locator('[data-job-group]').first().boundingBox())!
     const coinsBox = (await page.locator('[data-home-coins]').boundingBox())!
     const firstDrawn = await page.locator('main').evaluate((main) => {
       const top = [...main.querySelectorAll('*')].filter((n) => n.checkVisibility() && !n.closest('.sr-only') && n.getBoundingClientRect().height > 1 && n.children.length === 0 && (n.textContent ?? '').trim()).map((n) => n.getBoundingClientRect().top)
       return Math.min(...top)
     })
-    expect(Math.min(stats.y, coinsBox.y)).toBeLessThanOrEqual(firstDrawn + 1)
+    // The bell's count sits on its corner, 4 px above the row.
+    expect(Math.min(stats.y, coinsBox.y)).toBeLessThanOrEqual(firstDrawn + 5)
     expect(stats.y).toBeGreaterThan(header.y + header.height)
     // Every Lab place is reached from where the boards link it: the home links to Runs, New thesis, the Feature Lab (HomeMap) and Models.
     for (const href of ['/lab/runs', '/lab/new', '/lab/features', '/lab/models']) await expect(page.locator(`main a[href^="${href}"]`).first()).toBeVisible()
-    await page.locator('[data-feature-lab-link]').click()
+    // The Feature Lab link is at the page's foot, under everything the home draws.
+    const featureLink = page.locator('[data-feature-lab-link]')
+    expect((await featureLink.boundingBox())!.y).toBeGreaterThan((await page.locator('[data-home-theses]').boundingBox())!.y + (await page.locator('[data-home-theses]').boundingBox())!.height)
+    await featureLink.click()
     await expect(page).toHaveURL(/\/lab\/features$/)
     await expect(page.getByRole('heading', { name: 'Feature Lab', level: 1 })).toBeVisible()
     // Models, whose board opens with the eyebrow, leads back to the home through it.
@@ -79,10 +84,19 @@ test.describe('the Lab frame', () => {
     await expect(page).toHaveURL(/\/lab$/)
     await expect(page.locator('[data-review-link]')).toHaveCount(0)
     await expect(page.locator('[data-lab-home-title]')).toHaveText('Your theses')
-    // Round-3 Home: the coins block ("Coins", "Renews …", "N of M left") and New thesis head the rail.
+    // The coins ring and New thesis head the rail: the balance inside the ring, its limit and renewal one hover away.
     const coins = page.locator('[data-home-coins]')
-    await expect(coins.locator('[data-allowance="meter"]').getByRole('img', { name: /^Coins: [\d.]+ of 100 coins left, renews [A-Z][a-z]{2} \d{1,2}/ })).toBeVisible()
-    await expect(coins.locator('[data-allowance="meter"]')).toContainText(/[\d.]+ of 100 left/)
+    const ring = coins.locator('[data-allowance="meter"]')
+    await expect(ring.getByRole('img', { name: /^Coins: [\d.]+ of 100 coins left, renews [A-Z][a-z]{2} \d{1,2}/ })).toBeVisible()
+    await expect(ring).toHaveText(/^[\d.]+$/)
+    await ring.getByRole('button').hover()
+    await expect(ring.getByRole('tooltip')).toHaveText(/[\d.]+ of 100 coinsRenews [A-Z][a-z]{2} \d{1,2}/)
+    await page.mouse.move(0, 0)
+    await ring.getByRole('button').focus()
+    await page.keyboard.press('Enter')
+    await expect(ring.getByRole('tooltip')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(ring.getByRole('tooltip')).toHaveCount(0)
     await expect(coins.getByRole('link', { name: 'New thesis' })).toHaveAttribute('href', '/lab/new')
     // The coins block's action is the one entry; the places line does not repeat it.
     await expect(page.getByRole('link', { name: 'New thesis' })).toHaveCount(1)
@@ -91,7 +105,7 @@ test.describe('the Lab frame', () => {
   })
 
   for (const width of [390, 320]) {
-    test(`at ${width} px the coins and New thesis stay inside the screen, under the counts`, async ({ page }) => {
+    test(`at ${width} px the coins ring and New thesis stay inside the screen, over the theses`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 })
       await page.goto('/lab')
       const coins = page.locator('[data-home-coins]')
@@ -104,13 +118,15 @@ test.describe('the Lab frame', () => {
         expect(box!.x).toBeGreaterThanOrEqual(0)
         expect(box!.x + box!.width).toBeLessThanOrEqual(width)
       }
-      // HomePhone without its title (FV-44): the counts, then the coins, then New thesis across the screen.
-      const stats = (await page.locator('[data-home-stats]').boundingBox())!
+      // HomePhone without its title (FV-44) or counts: one row with the ring and New thesis filling the rest of it, then the theses.
+      const theses = (await page.locator('[data-home-theses]').boundingBox())!
       const m = (await meter.boundingBox())!
       const b = (await button.boundingBox())!
-      expect(m.y).toBeGreaterThan(stats.y + stats.height - 1)
-      expect(b.y).toBeGreaterThanOrEqual(m.y + m.height - 1)
-      expect(b.width).toBeGreaterThan(width - 2 * 24 - 1)
+      expect(m.y + m.height).toBeLessThanOrEqual(theses.y)
+      expect(Math.abs(b.y + b.height / 2 - (m.y + m.height / 2))).toBeLessThanOrEqual(2)
+      expect(b.x).toBeGreaterThan(m.x + m.width)
+      expect(b.height).toBeGreaterThanOrEqual(44)
+      expect(Math.abs(b.x + b.width - (width - 16))).toBeLessThanOrEqual(1)
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
     })
   }
@@ -145,8 +161,8 @@ test.describe('the Lab frame', () => {
     await preview(page, 'role=admin')
     await page.goto('/lab')
     await expect(page.locator('[data-allowance="meter"]:visible').getByRole('img', { name: /^Budget: / })).toBeVisible()
-    // ADMIN_REVIEW_SERVED since F5.1: with no row of places (FV-32), Review is a link under the coins.
-    const review = page.locator('[data-home-coins]').getByRole('link', { name: 'Review' })
+    // ADMIN_REVIEW_SERVED since F5.1: with no row of places (FV-32), Review is a link at the page's foot.
+    const review = page.locator('[data-home-links]').getByRole('link', { name: 'Review' })
     await expect(review).toHaveAttribute('href', '/lab/review')
     await review.click()
     await expect(page.getByRole('heading', { name: 'Review', level: 1 })).toBeVisible()
@@ -158,11 +174,6 @@ test.describe('the home', () => {
   test('groups theses by job, each with its mark, its run strip, its latest run and its kept count', async ({ page }) => {
     await page.goto('/lab')
     await expect(page.getByRole('heading', { name: 'Your theses', level: 1 })).toBeVisible()
-    // Round-3 Home: "N theses  N runs  ✓N kept".
-    const stats = page.locator('[data-home-stats]')
-    await expect(stats).toContainText(/\d+ theses?/)
-    await expect(stats.locator('[data-home-runs]')).toHaveText(/^\d+ runs?$/)
-    await expect(stats).toContainText(/\d+ kept/)
     const list = page.getByRole('region', { name: 'Theses', exact: true })
     // One group per job, in the catalogue's order; a thesis whose sentence derives no job comes last.
     await expect(list.locator('[data-job-group]').first()).toHaveAttribute('data-job-group', 'beat')
@@ -279,7 +290,10 @@ test.describe('the home', () => {
     const link = page.locator('[data-alerts-link]')
     await expect(link).toHaveAttribute('href', '/alerts?show=unread')
     await expect(link).toContainText(/\d+ unread alerts?/)
-    await expect(link.getByRole('img', { name: /^(OK|Warning|Problem)$/ }).first()).toBeVisible()
+    await expect(link.locator('[data-alerts-count]')).toHaveText(/^\d+\+?$/)
+    // The tones are one hover (or focus) away, in the contract's words.
+    await link.hover()
+    await expect(page.getByRole('tooltip').getByRole('img', { name: /^(OK|Warning|Problem)$/ }).first()).toBeVisible()
     await expect(page.locator('[data-alert-id]')).toHaveCount(0)
     await preview(page, 'alerts=fail')
     await page.reload()
@@ -398,20 +412,28 @@ test.describe('the run strips and their axis', () => {
     await expect(page.locator('[data-job-group]:not([data-job-group="beat"]) [data-band]')).toHaveCount(0)
   })
 
-  test('at 1440 px the key sits under the counts, level with the foot of the coins; at 820 px it heads the theses', async ({ page }) => {
+  test('one line opens the page, the key level with the coins; the theses and the rail start under it and the price date is the theses’ foot', async ({ page }) => {
     await preview(page, 'account=board')
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await page.goto('/lab')
-    await settled(page)
-    const legend = page.locator('[data-board-element="home.legend"]:visible')
-    await expect(legend).toHaveCount(1)
-    const [stats, key, coins, theses] = await Promise.all([page.locator('[data-home-stats]').boundingBox(), legend.boundingBox(), page.locator('[data-home-coins]').boundingBox(), page.locator('[data-home-theses]').boundingBox()])
-    expect(key!.y).toBeGreaterThanOrEqual(stats!.y + stats!.height - 1)
-    expect(Math.abs(key!.y + key!.height - (coins!.y + coins!.height))).toBeLessThanOrEqual(2)
-    expect(key!.y + key!.height).toBeLessThanOrEqual(theses!.y)
-    await page.setViewportSize({ width: 820, height: 900 })
-    await expect(page.locator('[data-home-theses] [data-board-element="home.legend"]:visible')).toHaveCount(1)
-    await expect(legend).toHaveCount(1)
+    for (const width of [1440, 820]) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/lab')
+      await settled(page)
+      const legend = page.locator('[data-board-element="home.legend"]:visible')
+      await expect(legend).toHaveCount(1)
+      const [group, key, stamp, coins, lastGroup, rail] = await Promise.all([
+        page.locator('[data-job-group]').first().boundingBox(),
+        legend.boundingBox(),
+        page.locator('[data-board-element="home.price-stamp"]:visible').boundingBox(),
+        page.locator('[data-board-element="home.coins"]').boundingBox(),
+        page.locator('[data-home-theses] [data-job-group]:visible').last().boundingBox(),
+        page.locator('[data-kept-models]').boundingBox(),
+      ])
+      expect(Math.abs(key!.y + key!.height / 2 - (coins!.y + coins!.height / 2))).toBeLessThanOrEqual(3)
+      expect(key!.x + key!.width).toBeLessThanOrEqual(coins!.x)
+      expect(group!.y).toBeGreaterThanOrEqual(coins!.y + coins!.height)
+      if (width === 1440) expect(Math.abs(group!.y - rail!.y)).toBeLessThanOrEqual(2)
+      expect(stamp!.y).toBeGreaterThanOrEqual(lastGroup!.y + lastGroup!.height)
+    }
   })
 
   for (const width of [320, 360, 375, 390]) {
@@ -555,9 +577,8 @@ test('every Lab page opens 16–56 px below the site header, at 1440 and 390 px 
     await page.setViewportSize({ width, height: 900 })
     for (const path of pages) {
       await page.goto(path)
-      // The home has no eyebrow or title (FV-44): its counts line and the coins open it, whichever is higher
-      // (from 1280 px the counts sit level with the foot of the coins block, which starts the page).
-      const first = page.locator('main').locator(path === '/lab' ? '[data-home-stats]' : '[data-lab-eyebrow], nav[aria-label="Path"]').first()
+      // The home has no eyebrow or title (FV-44): its first job panel and the coins open it, whichever is higher.
+      const first = page.locator('main').locator(path === '/lab' ? '[data-job-group]' : '[data-lab-eyebrow], nav[aria-label="Path"]').first()
       await expect(first).toBeVisible()
       const header = await page.getByRole('banner').first().boundingBox()
       const top = path === '/lab' ? Math.min((await first.boundingBox())!.y, (await page.locator('[data-home-coins]').boundingBox())!.y) : (await first.boundingBox())!.y
