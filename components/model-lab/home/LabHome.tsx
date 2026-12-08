@@ -1,10 +1,11 @@
 import Link from 'next/link'
-import { ArrowRight, Check, ChevronDown, Layers } from 'lucide-react'
+import { ArrowRight, Check, Layers } from 'lucide-react'
 import LabErrorPrompt from '@/components/model-lab/Problem'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
 import FamilyMark from '@/components/model-lab/frame/FamilyMark'
 import { BeingBuiltBadge, BeingBuiltCell } from '@/components/ui/BeingBuilt'
 import MissingValue from '@/components/ui/MissingValue'
+import { PromptMark } from '@/components/ui/PromptPanel'
 import PricesStamp from '@/components/model-lab/frame/PricesStamp'
 import JobFold, { GroupRows, type GroupItem } from '@/components/model-lab/home/JobFold'
 import { MeasureValue, RANGE_HATCH, RunStrip, StripAxis } from '@/components/model-lab/home/RunStrip'
@@ -577,56 +578,134 @@ function RecentRun({ run, measure, color, named, newest, className }: { run: Run
   )
 }
 
+/** A job's colour on its "Start by job" card; a job without one is drawn in the accent. */
+const JOB_COLOR: Readonly<Record<string, string>> = { beat: 'var(--job-beat)', rise: 'var(--job-rise)', barrier: 'var(--job-barrier)' }
+
+/** What a job measures, drawn small: ahead of a benchmark's line, above 0, a gain bar reached before a loss bar. No values: a picture of the question. */
+function JobDiagram({ job, color }: { job: string; color: string }) {
+  const ink = 'var(--text)'
+  const frame = { viewBox: '0 0 150 54', fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true, className: 'block h-[59px] w-[164px] max-w-full' }
+  if (job === 'beat') {
+    return (
+      <svg {...frame}>
+        <path d="M4 46 L36 40 L68 39 L104 31 L138 28" stroke={ink} strokeOpacity={0.6} strokeWidth={2} />
+        <path d="M138 28V9" stroke={color} strokeWidth={8} strokeOpacity={0.4} strokeLinecap="butt" />
+        <path d="M4 46 L34 34 L64 36 L102 18 L138 9" stroke={color} strokeWidth={3} />
+        <circle cx={138} cy={28} r={3.5} fill={ink} fillOpacity={0.85} />
+        <circle cx={138} cy={9} r={5} fill={color} stroke={ink} strokeWidth={2} />
+      </svg>
+    )
+  }
+  if (job === 'rise') {
+    return (
+      <svg {...frame}>
+        <path d="M40 36 L72 34 L104 19 L132 9 V36 Z" fill={color} fillOpacity={0.3} />
+        <path d="M4 36H146" stroke={ink} strokeOpacity={0.7} strokeWidth={2} />
+        <path d="M4 36 L24 44 L40 36 L72 34 L104 19 L132 9" stroke={color} strokeWidth={3} />
+        <circle cx={132} cy={9} r={5} fill={color} stroke={ink} strokeWidth={2} />
+        <text x={138} y={51} fontFamily="var(--font-mono)" fontSize={12} fill={ink}>0</text>
+      </svg>
+    )
+  }
+  if (job === 'barrier') {
+    return (
+      <svg {...frame}>
+        <rect x={4} y={5} width={118} height={6} rx={3} fill="var(--up)" />
+        <rect x={4} y={43} width={118} height={6} rx={3} fill="var(--down)" />
+        <path d="M6 27 L26 33 L44 23 L62 36 L80 22 L100 9" stroke={ink} strokeWidth={3} />
+        <circle cx={100} cy={8} r={5.5} fill="var(--up)" stroke={ink} strokeWidth={2} />
+        <text x={129} y={13} fontFamily="var(--font-mono)" fontSize={12} fill="var(--up)">+X</text>
+        <text x={129} y={51} fontFamily="var(--font-mono)" fontSize={12} fill="var(--down)">−Y</text>
+      </svg>
+    )
+  }
+  return <span aria-hidden="true" className="block h-[59px]" />
+}
+
 /**
- * The jobs a run can do (round-3 Home, "Start by job"; FV, 2026-12-08): the ones that can be run
- * today are links that open a new thesis on that job; the rest are one line, "N more coming",
- * which opens their names with each one's tag (FV-34: what is not built is shown as such). On
- * first use at every width; under the theses from 640 px up (the phone board has none).
+ * The jobs a run can do (round-3 Home, "Start by job"; FV, 2026-12-08). A job that can be run
+ * today is a card in its own colour, led by a picture of what it measures, and opens a new thesis
+ * on that job. A job that cannot is a block too, on the dark ground of the site's state picture
+ * (`PromptMark`: the constellation and glyph of its status) with the status in words, never a link
+ * (FV-34: what is not built is shown as such). On first use at every width; under the theses
+ * from 640 px up (the phone board has none).
  */
-export function StartByJob({ jobs, startable, viewer, notOnPhone = false }: { jobs: readonly CapabilityJob[]; /** The ids of the jobs a new thesis can start on today (served available, and a draft can say them). */ startable: ReadonlySet<string>; viewer: Viewer; notOnPhone?: boolean }) {
+export function StartByJob({ jobs, startable, counts = new Map(), viewer, notOnPhone = false }: {
+  jobs: readonly CapabilityJob[]
+  /** The ids of the jobs a new thesis can start on today (served available, and a draft can say them). */
+  startable: ReadonlySet<string>
+  /** What the reader already has on a job: its theses, and its runs where the run index says. */
+  counts?: ReadonlyMap<string, Readonly<{ theses: number; runs: number | null }>>
+  viewer: Viewer
+  notOnPhone?: boolean
+}) {
   const shown = jobs.filter((j) => !j.example)
   if (shown.length === 0) return null
   const open = shown.filter((j) => startable.has(j.id))
   const coming = shown.filter((j) => !startable.has(j.id))
+  const plural = (n: number, word: string) => `${word}${n === 1 ? '' : 's'}`
   return (
     <section aria-labelledby="start-by-job-heading" className={cn('space-y-3', notOnPhone && 'hidden sm:block')} data-start-by-job="" {...boardElement('home.start-by-job')}>
       <div className="flex flex-wrap items-baseline gap-x-3">
         <h2 id="start-by-job-heading" className="text-section-title text-content-primary">Start by job</h2>
-        <span className="text-caption text-content-muted">Each run does one job</span>
+        <span className="text-caption text-content-muted">Pick the question a new thesis will answer</span>
       </div>
       {open.length > 0 ? (
-        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          {open.map((j) => (
-            <li key={j.id}>
-              <Link href={labHref.newThesis({ job: j.id })} className="group/job flex h-full min-h-[72px] items-center justify-between gap-3 rounded-md border border-[var(--line)] bg-[var(--surface)] px-4 py-3 hover:border-[var(--line-strong)] hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]" data-job={j.id}>
-                <span className="min-w-0">
-                  <span className="block text-[15px] font-medium text-content-primary">{j.name}</span>
-                  <span className="block text-caption text-content-muted">{j.question}</span>
-                </span>
-                <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0 text-content-muted transition-transform group-hover/job:translate-x-0.5 motion-reduce:transition-none" strokeWidth={1.75} />
-              </Link>
-            </li>
-          ))}
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {open.map((j) => {
+            const color = JOB_COLOR[j.id] ?? 'var(--accent)'
+            const has = counts.get(j.id)
+            return (
+              <li key={j.id}>
+                <Link
+                  href={labHref.newThesis({ job: j.id })}
+                  data-job={j.id}
+                  className="group/job relative flex h-full min-h-[140px] flex-col overflow-hidden rounded-lg py-3.5 pl-5 pr-4 transition-[transform,box-shadow] hover:-translate-y-0.5 hover:shadow-[inset_0_0_0_1.5px_var(--accent),0_10px_24px_rgb(0_0_0/0.45)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                  style={{ background: `linear-gradient(115deg, color-mix(in srgb, ${color} 32%, var(--surface)) 0%, color-mix(in srgb, ${color} 16%, var(--surface)) 100%)` }}
+                >
+                  <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 group-hover/job:!bg-[var(--accent)]" style={{ background: color }} />
+                  <span className="flex items-start justify-between gap-2">
+                    <JobDiagram job={j.id} color={color} />
+                    {has ? (
+                      <span className="shrink-0 whitespace-nowrap text-right font-mono text-[12px] leading-normal text-content-secondary" data-job-counts="">
+                        {has.theses === 0 ? <>No theses<br />yet</> : <><b className="text-[13px] font-medium text-content-primary">{has.theses}</b> {has.theses === 1 ? 'thesis' : 'theses'}{has.runs !== null ? <><br /><b className="text-[13px] font-medium text-content-primary">{has.runs}</b> {plural(has.runs, 'run')}</> : null}</>}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="mt-auto flex items-center justify-between gap-3 pt-2">
+                    <span className="text-[21px] font-medium leading-tight text-content-primary">{j.name}</span>
+                    <span aria-hidden="true" className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full bg-[color-mix(in_srgb,var(--bg)_40%,transparent)] text-content-primary group-hover/job:bg-[var(--accent)] group-hover/job:text-[var(--bg)]">
+                      <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
+                    </span>
+                  </span>
+                  <span className="mt-0.5 text-[14px] leading-snug text-content-secondary">{j.question}</span>
+                </Link>
+              </li>
+            )
+          })}
         </ul>
       ) : null}
       {coming.length > 0 ? (
-        <details className="group/coming" data-jobs-coming={coming.length}>
-          <summary className="inline-flex min-h-8 cursor-pointer list-none items-center gap-1.5 text-[13px] font-medium text-content-secondary hover:text-content-primary [&::-webkit-details-marker]:hidden">
-            {coming.length} more coming
-            <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 transition-transform group-open/coming:rotate-180 motion-reduce:transition-none" strokeWidth={1.75} />
-          </summary>
-          <ul className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1.5 sm:grid-cols-3">
+        <div className="space-y-2" data-jobs-coming={coming.length}>
+          <h3 className="text-[13px] font-medium text-content-primary">{coming.length} more coming</h3>
+          <ul className="grid grid-cols-2 gap-2 lg:grid-cols-4">
             {coming.map((j) => {
               const tag = capabilityTag(j.availability, viewer)
+              // Waiting on a decision is a warning; anything else is nothing yet.
+              const status = tag.tag === 'Needs a decision' ? 'warning' : 'empty'
               return (
-                <li key={j.id} className="flex flex-wrap items-baseline gap-x-2 text-[13px]" data-job={j.id}>
-                  <span className="text-content-primary">{j.name}</span>
-                  <AvailTag tag={tag.tag} reason={tag.reason} className="border-0 px-0" />
+                // The site's state picture on its own dark ground, which the whole block shares; the state in words beside it.
+                <li key={j.id} data-job={j.id} data-job-state={status} title={tag.reason ?? undefined} className="flex min-h-[52px] items-center gap-1 overflow-hidden rounded-md border border-[var(--line)] bg-[var(--bg)] pr-3">
+                  <PromptMark status={status} />
+                  <span className="min-w-0">
+                    <span className={cn('block whitespace-nowrap font-mono text-[12px] uppercase tracking-[0.08em]', status === 'warning' ? 'text-content-primary' : 'text-content-muted')} data-job-status="">{tag.tag}{tag.reason ? <span className="sr-only">. {tag.reason}</span> : null}</span>
+                    <span className="block text-[14px] font-medium leading-snug text-content-primary">{j.name}</span>
+                  </span>
                 </li>
               )
             })}
           </ul>
-        </details>
+        </div>
       ) : null}
     </section>
   )

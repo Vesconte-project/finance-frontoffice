@@ -309,9 +309,9 @@ test.describe('the home', () => {
     // A job that can be run today is a link that opens a new thesis on it.
     await expect(jobs.locator('a[data-job="beat"]')).toHaveAttribute('href', '/lab/new?job=beat')
     await expect(jobs.locator('a[data-job]')).toHaveCount(3)
-    // The rest are one line, "N more coming"; opened, each carries its tag (its reason is for screen readers).
-    await jobs.locator('[data-jobs-coming] summary').click()
-    await expect(jobs.locator('[data-job="size"]').getByText(/^Not yet\b/).first()).toBeVisible()
+    // The rest are blocks too, each with the site's state picture and its status in words; none is a link.
+    await expect(jobs.locator('[data-jobs-coming] [data-job="size"] [data-job-status]')).toHaveText(/^Not yet\b/)
+    await expect(jobs.locator('[data-jobs-coming] a')).toHaveCount(0)
     await jobs.locator('a[data-job="rise"]').click()
     await expect(page.getByRole('list', { name: 'Jobs' }).locator('[data-job="rise"]')).toHaveAttribute('aria-pressed', 'true')
     await page.goto('/lab')

@@ -510,6 +510,22 @@
   justify-content: flex-end;
 }
 
+/* The picture alone (`PromptMark`): no frame and no ground of its own; the block it sits in is its ground. */
+.prompt[data-surface='inline'][data-compact][data-mark] {
+  display: block;
+  flex: none;
+  width: 56px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.prompt[data-surface='inline'][data-compact][data-mark] .visual {
+  display: block;
+  border: 0;
+  background: transparent;
+}
+
 @container (min-width: 40rem) {
   .prompt[data-surface='inline'][data-compact] .body {
     grid-template-columns: auto minmax(0, 1fr) auto;

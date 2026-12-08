@@ -106,6 +106,9 @@ async function HomeBody() {
   const measures = new Map<string | null, Measure>(groups.map((g) => [g.job, groupMeasure(g, readOf.get(g.job) ?? null)] as const))
   const pages = reads.flatMap((r) => (r.read?.ok ? [r.read.data] : []))
   const runs = pages.length > 0 ? totalRuns(pages[0]) : null
+  // What the reader already has on each job that can be started: its theses, and its runs where a read of the index says.
+  const byJob = pages.length > 0 ? pages[0].counts.byJob : null
+  const jobCounts = new Map([...startable].map((id) => [id, { theses: groups.find((g) => g.job === id)?.theses.length ?? 0, runs: byJob ? byJob[id] ?? 0 : null }] as const))
   // The "Chance range" key item: drawn with a band, locked by the plan, Being built, or none (`rangeKey`).
   const range = rangeKey(rangeRows(groups, (job) => {
     const read = readOf.get(job)
@@ -165,7 +168,7 @@ async function HomeBody() {
           <div className="px-1" data-home-foot=""><PriceStamp stamp={dataset} /></div>
         </section>
         {/* What else a run can do follows the theses in their own column, beside the rail, not under an empty half-page. */}
-        {catalogue ? <div className="min-w-0 xl:col-start-1 xl:row-start-3 max-xl:order-last"><StartByJob jobs={startJobs!} startable={startable} viewer={viewer} notOnPhone /></div> : null}
+        {catalogue ? <div className="min-w-0 xl:col-start-1 xl:row-start-3 max-xl:order-last"><StartByJob jobs={startJobs!} startable={startable} counts={jobCounts} viewer={viewer} notOnPhone /></div> : null}
         <div className="flex min-w-0 flex-col gap-3 sm:gap-4 xl:col-start-2 xl:row-span-2 xl:row-start-2">
           {aside ? <div className="order-first">{aside}</div> : null}
           <div className="order-2 xl:order-1">

@@ -4707,6 +4707,13 @@ html[data-universe-orb] [data-stock-ticker-layout] [data-selected-ticker-anchor]
   animation-delay: 80ms;
 }
 
+/* A job's colour on its "Start by job" card (Lab home): the card is about a job, not a stock family, and borrows the Lab's hues. */
+:root {
+  --job-beat: var(--fam-momentum);
+  --job-rise: var(--fam-value);
+  --job-barrier: var(--up);
+}
+
 /* The Lab home's rail names no thesis in words: pointing at one of its items lights the thesis's row (ThesisLight). */
 [data-thesis-row][data-lit] {
   background-color: color-mix(in srgb, var(--mark) 16%, transparent);
