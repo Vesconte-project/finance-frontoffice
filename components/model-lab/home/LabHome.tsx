@@ -39,7 +39,7 @@ export const PANEL = 'rounded-md border border-[var(--line)] bg-[var(--surface)]
 export const RAIL_PANEL = cn(PANEL, 'border-l-[3px] border-l-[var(--accent)]')
 /** A job group: on a phone the whole fold is one panel; from 640 px its head is a ruled line over the panel that holds its axis and rows. */
 const JOB_PANEL = 'max-sm:rounded-md max-sm:border max-sm:border-[var(--line)] max-sm:bg-[var(--surface)] max-sm:px-2.5'
-const JOB_BODY = 'sm:mt-2 sm:rounded-md sm:border sm:border-[var(--line)] sm:bg-[var(--surface)] sm:px-4 sm:pb-1.5 sm:pt-1'
+const JOB_BODY = 'sm:rounded-md sm:border sm:border-[var(--line)] sm:bg-[var(--surface)] sm:px-4 sm:pb-1.5 sm:pt-1'
 
 /** One job's read of the run index: its page, or why there is none. Null: the job was not read. */
 export type JobRunsRead = Readonly<{ ok: true; data: RunIndexPage } | { ok: false; error: ModelLabError }> | null
@@ -127,8 +127,13 @@ function ThesisRow({ line, held, read, measure, viewer, info }: { line: ThesisLi
           <FamilyMark family={thesisFamily(t)} held={held} className="items-start [&>span:first-child]:mt-1">
             <span className="whitespace-normal text-[15px] font-medium leading-snug" title={t.statement} data-thesis-statement="">{t.statement}</span>
           </FamilyMark>
-          <span className="ml-5 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[12px] text-content-muted">
-            {stocks ? <span className="inline-block shrink-0 rounded-[4px] border border-[var(--line)] bg-[var(--bg)] px-1.5 py-px text-content-secondary">{stocks}</span> : null}
+          {/* The thesis's facts as one block tinted with its mark's colour, its parts split by hairlines (FV, 2026-12-08: no boxed chips). */}
+          <span
+            className="ml-5 inline-flex min-w-0 max-w-full flex-wrap items-stretch overflow-hidden rounded-md font-mono text-[12px] leading-5 text-content-secondary [&>*+*]:border-l [&>*+*]:border-[var(--bg)] [&>*]:px-2 [&>*]:py-0.5"
+            style={{ backgroundColor: `color-mix(in srgb, ${markColor(family, held)} 16%, transparent)` }}
+            data-thesis-facts=""
+          >
+            {stocks ? <span className="shrink-0 text-content-primary">{stocks}</span> : null}
             {symbol ? <span data-thesis-benchmark="">vs {symbol}</span> : null}
             {runs ? (
               runs.count === null ? (
@@ -206,17 +211,19 @@ export function JobGroupBlock({ group, viewer, held, read, open, rows = THESES_S
           </>
         }
       >
-        <div className="hidden flex-wrap items-baseline gap-x-3 gap-y-1 border-b-2 border-[var(--line-strong)] px-1 pb-2 sm:flex" data-job-head="">
-          <h2 id={id} className="text-[16px] font-medium leading-tight text-content-primary">{group.name}</h2>
-          {group.question ? <span className="text-caption text-content-muted">{group.question}</span> : null}
-          <JobTag info={group} viewer={viewer} />
-          <span className="ml-auto font-mono text-[12px] text-content-secondary" data-job-counts="">
-            {group.theses.length} {group.theses.length === 1 ? 'thesis' : 'theses'}{kept ? ` · ${kept}` : ''}
-          </span>
-        </div>
         <div className={JOB_BODY}>
-        <div className={cn(ROW, 'items-end pb-1.5 text-caption text-content-secondary sm:pt-2')} data-axis-row="">
-          <span className="hidden sm:block" />
+        <div className={cn(ROW, 'items-end pb-1.5 text-caption text-content-secondary sm:pb-2.5 sm:pt-3')} data-axis-row="">
+          {/* The job's name, question and counts fill the cell beside its axis: one head line for the panel, no empty corner. */}
+          <div className="hidden min-w-0 space-y-0.5 sm:block" data-job-head="">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h2 id={id} className="text-[18px] font-medium leading-tight text-content-primary">{group.name}</h2>
+              <JobTag info={group} viewer={viewer} />
+              <span className="font-mono text-[12px] text-content-muted" data-job-counts="">
+                {group.theses.length} {group.theses.length === 1 ? 'thesis' : 'theses'}{kept ? ` · ${kept}` : ''}
+              </span>
+            </div>
+            {group.question ? <p className="text-caption text-content-muted">{group.question}</p> : null}
+          </div>
           <StripAxis measure={measure} />
           <span className="max-sm:invisible">Latest</span>
           <span className="max-sm:invisible">Kept</span>
