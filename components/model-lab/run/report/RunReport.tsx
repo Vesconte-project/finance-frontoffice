@@ -9,6 +9,7 @@ import PageFrame from '../../frame/PageFrame'
 import { Tag, signed } from '../../ui'
 import { Term } from '../../Glossary'
 import KeepVariant from '../KeepVariant'
+import RunWarnings from '../RunWarnings'
 import DeleteAction from '../../DeleteAction'
 import { GenericTableView, runParts } from '../RunBlocks'
 import RunRail from '../../results/RunRail'
@@ -417,6 +418,7 @@ export default function RunReport(props: Props) {
   const variantsPage = tab === 'variants' && isSet
   const body = variantsPage ? (
     <div className="space-y-4" data-report-variants="">
+      <RunWarnings receipt={r.receipt} />
       <KeptCard results={r} variant={v} kept={keptId === v.id} keptAt={r.kept?.keptAt ?? null} pickedAfter={r.setResults ? r.setResults.keptPickedAfterResults : null} />
       <SettingGridView grid={settingGrid(r)} results={r} keptId={keptId} benchmark={benchName} family={family} href={(id) => reportHref(r.id, { variant: id })} />
       <Fold summary="Every variant · What each setting changed · Could the pick be luck?" from="md">
@@ -435,6 +437,8 @@ export default function RunReport(props: Props) {
       {own?.staleDays ? (
         <StatePrompt id="lab.run.stale" params={{ count: `${own.staleDays} ${own.staleDays === 1 ? 'day' : 'days'}` }} actions={(copy) => <Link href={labHref.testAgain(r.id)} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.primary}</Link>} />
       ) : null}
+      {/* The warnings stored with the run qualify every tab, as the stale prices do (ENG-600). */}
+      <RunWarnings receipt={r.receipt} />
       {tab === 'checks' ? checks : blockTab ? blockPage(blockTab.blockId) : overview}
     </div>
   )

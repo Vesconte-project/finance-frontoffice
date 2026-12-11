@@ -6,8 +6,9 @@ import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/
 import { FAMILY_EXTRA_TRIALS } from '../lib/model-lab/fixtures/checks'
 import { CHANCE_HURDLE_CHECKS, hurdleScopeOf, markedHurdleScope, servedHurdleScope, whyLine } from '../lib/model-lab/checks'
 import { resultsId } from '../lib/model-lab/fixtures/sets'
-import { specId } from '../lib/model-lab/fixtures/theses'
-import { chartGroups, noBenchmarkAtAll, parseTestResults, parseVariantDetail, reasonText, reasonWord } from '../lib/model-lab/results'
+import { specId, testId } from '../lib/model-lab/fixtures/theses'
+import { chartGroups, noBenchmarkAtAll, parseTestResults, parseVariantDetail, reasonText, reasonWord, storedWarnings } from '../lib/model-lab/results'
+import { SEVERAL_WARNINGS, SURVIVORSHIP_WARNING } from '../lib/model-lab/fixtures/warnings'
 import { isSignalProgress, isSignalRun, methodFacts, notExercised, notExercisedWords, priceBasisWords, signalDataFacts, signalKeys, signalTickers, signalWhy, stairScale, icScale } from '../lib/model-lab/signal-view'
 import { servedSignalBlock, signalTestId } from '../lib/model-lab/fixtures/signal'
 import { barWords, timeUnitWords, timingClocks, asWritten, auditRan, periodDaysWhy, auditReasonWords, auditScales, decisionWords, lastSession, scaleKey, timingGroups, trackPlaces } from '../lib/model-lab/why-data'
@@ -1801,4 +1802,48 @@ test('Compare reads the served A − B and draws B ahead of A with its sign and 
   // A year where A was 2.1 points ahead reads as B 2.1 points behind.
   assert.equal(pointsText(-c.difference!.calendarYears[0].differencePoints!), '−2.1 pts')
   assert.deepEqual(bAhead(null, null), { point: null, interval: null })
+})
+
+/* ---------- ENG-600: the warnings stored with a run ---------- */
+
+// The receipt as finance-backend serves it (`_finding` in app/model_lab_api.py), through the same camelCase read as the page.
+const BACKEND_SURVIVORSHIP = { severity: 'warn', title: 'Survivorship bias', detail: "The full dataset holds today's listings plus 412 we no longer get prices for. Gaps include companies gone before we tracked them and the move after each one's last price.", fix: null }
+
+test('a receipt with the survivorship warning gives its title and detail as stored', () => {
+  const receipt = camelizeKeys<Record<string, unknown>>({ total: 1.2, findings: [BACKEND_SURVIVORSHIP], run_facts: { years: 20 } })
+  assert.deepEqual(storedWarnings(receipt), [{ severity: 'warn', title: 'Survivorship bias', detail: BACKEND_SURVIVORSHIP.detail, fix: null }])
+})
+
+test('a receipt without warnings gives none: empty findings, no findings key, no receipt, or block findings only', () => {
+  assert.deepEqual(storedWarnings({ findings: [] }), [])
+  assert.deepEqual(storedWarnings({ total: 1 }), [])
+  assert.deepEqual(storedWarnings(null), [])
+  assert.deepEqual(storedWarnings(undefined), [])
+  assert.deepEqual(storedWarnings({ findings: [{ severity: 'block', title: 'Not available yet', detail: 'Off for now.', fix: null }] }), [])
+})
+
+test('several stored warnings keep their order and words; a block or an entry the page cannot read is left out', () => {
+  const findings = [
+    SEVERAL_WARNINGS[0],
+    { severity: 'block', title: 'Not available yet', detail: 'Off for now.', fix: null },
+    SEVERAL_WARNINGS[1],
+    { severity: 'warn', title: '', detail: 'No title.', fix: null },
+    { severity: 'warn', title: 'No detail', fix: null },
+    'not a finding',
+    SEVERAL_WARNINGS[2],
+  ]
+  assert.deepEqual(storedWarnings({ findings }), [...SEVERAL_WARNINGS])
+  // Two of the backend's warnings share one title; both stay.
+  assert.equal(storedWarnings({ findings }).filter((f) => f.title === 'Adjusted to what the data allows').length, 2)
+  // A stored fix is never offered after the run.
+  assert.deepEqual(storedWarnings({ findings: [{ ...BACKEND_SURVIVORSHIP, fix: { key: 'moreHistory', label: 'Use 5 years of history' } }] })[0].fix, null)
+})
+
+test('the fixture run page stores none, the survivorship warning or several, on a single run and a set', async () => {
+  for (const id of [testId('one-1'), resultsId('set-1')]) {
+    const read = async (warnings: 'none' | 'survivorship' | 'several') => storedWarnings((await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, warnings }).getTestResults(id)).receipt)
+    assert.deepEqual(await read('none'), [])
+    assert.deepEqual(await read('survivorship'), [SURVIVORSHIP_WARNING])
+    assert.deepEqual(await read('several'), [...SEVERAL_WARNINGS])
+  }
 })
