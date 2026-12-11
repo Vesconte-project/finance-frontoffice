@@ -229,19 +229,22 @@ export function FindingStatus({
  * Each finding with its mark, title, detail and, when the quote offers one, the fix. `fold` is
  * the class that folds a part on a phone until Details opens (FV-35 length): each detail, and,
  * while something blocks the run, the notes worth a look. A blocking title and its fix stay.
+ * A run's results show the warnings stored with it in the same list (ENG-600): no fix there,
+ * since the run has already run, and `label` names the list for what it is.
  */
-export function FindingList({ findings, onFix, fold }: { findings: readonly PreflightFinding[]; onFix: (key: string) => void; fold?: string }) {
+export function FindingList({ findings, onFix, fold, label = 'Before you run' }: { findings: readonly PreflightFinding[]; onFix?: (key: string) => void; fold?: string; label?: string }) {
   if (findings.length === 0) return null
   const blocked = findings.some((f) => f.severity === 'block')
   return (
-    <ul className={styles.findings} aria-label="Before you run">
-      {sortedFindings(findings).map((f) => (
-        <li key={`${f.severity}:${f.title}`} className={styles.finding} data-severity={f.severity} data-phone-folded={fold && blocked && f.severity !== 'block' ? '' : undefined}>
+    <ul className={styles.findings} aria-label={label}>
+      {/* The backend may give two findings one title ("Adjusted to what the data allows"): the place keeps the key unique. */}
+      {sortedFindings(findings).map((f, k) => (
+        <li key={`${k}:${f.severity}:${f.title}`} className={styles.finding} data-severity={f.severity} data-phone-folded={fold && blocked && f.severity !== 'block' ? '' : undefined}>
           <FindingMark severity={f.severity} />
           {/* The title and its fix share a line where they fit (FV-35 length). */}
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <p className="text-sm font-medium leading-snug text-content-primary">{f.title}</p>
-            {f.fix ? (
+            {f.fix && onFix ? (
               <button type="button" onClick={() => onFix(f.fix!.key)} className={buttonClass({ variant: 'secondary', size: 'sm' })}>
                 {f.fix.label}
               </button>

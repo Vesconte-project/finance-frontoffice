@@ -87,6 +87,7 @@ import type { FeatureStatistics, LensAsk } from '../feature-stats'
 import { madeUpFeatureStatistics } from './feature-stats'
 import { fixtureFeatureUse, withBe40Catalogue, withoutCatalogue } from './feature-use'
 import type { RemovalOutcome, RemovalTarget } from '../removals'
+import { withStoredWarnings, type WarningsFixture } from './warnings'
 
 export type FixtureState = Readonly<{
   role: Role
@@ -175,12 +176,14 @@ export type FixtureState = Readonly<{
    * model, a run or a thesis (`proposed`), the request failing (`fail`), or refused for the session (`signed-out`).
    */
   remove: 'ok' | 'busy' | 'proposed' | 'fail' | 'signed-out'
+  /** Run page (ENG-600): the warnings the receipt stores, as the fixture quote gave them, none, the survivorship notice, or several. */
+  warnings: WarningsFixture
 }>
 
 /** `paged`: served in pages of two when no limit is asked, as a long history pages at 25 (BE-4 cursor and next_cursor). */
 export type RunIndexFixture = 'served' | 'paged' | 'absent' | 'fail' | 'timeout' | 'unauthorized'
 
-export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', set: 'plain', review: 'some', checks: 'served', summary: 'served', guards: 'as-run', keep: 'ok', holdout: 'none', settings: 'on', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served', join: 'on', models: 'served', lineup: 'standard', daily: 'drawn', catalogue: 'off', featureUse: 'served', featureStats: 'made-up', remove: 'ok' }
+export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', set: 'plain', review: 'some', checks: 'served', summary: 'served', guards: 'as-run', keep: 'ok', holdout: 'none', settings: 'on', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served', join: 'on', models: 'served', lineup: 'standard', daily: 'drawn', catalogue: 'off', featureUse: 'served', featureStats: 'made-up', remove: 'ok', warnings: 'as-run' }
 
 const CHOICES = {
   role: ['investor', 'admin'],
@@ -218,6 +221,7 @@ const CHOICES = {
   lineup: ['standard', 'board', 'many'],
   daily: ['drawn', 'off'],
   remove: ['ok', 'busy', 'proposed', 'fail', 'signed-out'],
+  warnings: ['as-run', 'none', 'survivorship', 'several'],
 } as const
 
 export const FIXTURE_STATE_COOKIE = 'model_lab_preview'
@@ -868,7 +872,7 @@ export class FixtureSource implements ModelLabSource {
 
   /** A run's results as main serves them to this plan (ENG-352): the gated parts null, with their reason. */
   async getTestResults(id: string): Promise<TestResults> {
-    const results = await this.ungatedResults(id)
+    const results = withStoredWarnings(await this.ungatedResults(id), this.state.warnings)
     return id === signalTestId() ? results : gateResults(results, this.state.plan)
   }
 

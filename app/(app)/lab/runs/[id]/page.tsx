@@ -7,6 +7,7 @@ import { ExpiredResults, ResultsNotShown } from '@/components/model-lab/ResultSt
 import RunProgress from '@/components/model-lab/RunProgress'
 import RunBlocks, { BLOCKS } from '@/components/model-lab/run/RunBlocks'
 import RunReport from '@/components/model-lab/run/report/RunReport'
+import RunWarnings from '@/components/model-lab/run/RunWarnings'
 import KeepVariant from '@/components/model-lab/run/KeepVariant'
 import DeleteAction from '@/components/model-lab/DeleteAction'
 import { PastDataNote } from '@/components/model-lab/ui'
@@ -132,6 +133,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
             {removalsShown(mode) ? <DeleteAction kind="run" id={r.id} after={labHref.thesis(r.thesisId)} /> : null}
           </div>
         </header>
+        <RunWarnings receipt={r.receipt} />
         <div className="xl:grid xl:grid-cols-[11rem_minmax(0,1fr)] xl:gap-8">
           <nav aria-label="Blocks" className="hidden xl:block">
             <ol className="sticky top-24 space-y-1.5 text-caption">

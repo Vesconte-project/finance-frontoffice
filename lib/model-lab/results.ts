@@ -1,4 +1,4 @@
-import { AUDIT_METRICS, AUDIT_STATUSES, AUDIT_TESTS, CHECK_SCALES, CLAIM_CHECKS, EXECUTION_MODES, STRESS_CHECKS, STRESS_REASONS, ModelLabError, ROW_FILTERS, ROW_FILTER_REASONS, ROW_FILTER_UNAVAILABLE, SIGNAL_BUCKETS, SIGNAL_CONTRACT, SIGNAL_NOT_EXERCISED, SIGNAL_NOT_EXERCISED_REASONS, SIGNAL_UNAVAILABLE, TIMING_AT, TIMING_ROLES, TIMING_PARTS, TIMING_RESOLUTIONS, TIMING_INSTANT_FIELDS, BAR_SESSIONS, BAR_CLOSES, TIME_UNITS, type TimingClock, type AuditTest, type CheckFamilies, type CheckFamily, type DetailRowFilter, type FamilyCheck, type GuardChecks, type HoldOut, type JointBar, type OverfitProbability, type PickedForward, type QuoteRefusal, type SetResults, type StageCounts, type StressBlock, type DetailTiming, type LeakageAudit, type ReturnBasis, type SignalBar, type SignalHorizon, type SignalInterval, type SignalNotExercised, type SignalStair, type SignalTest, type SignalTicker, type TestResults, type TimingInput, type TimingStop, type Variant, type VariantDetail } from './contract'
+import { AUDIT_METRICS, AUDIT_STATUSES, AUDIT_TESTS, CHECK_SCALES, CLAIM_CHECKS, EXECUTION_MODES, STRESS_CHECKS, STRESS_REASONS, ModelLabError, ROW_FILTERS, ROW_FILTER_REASONS, ROW_FILTER_UNAVAILABLE, SIGNAL_BUCKETS, SIGNAL_CONTRACT, SIGNAL_NOT_EXERCISED, SIGNAL_NOT_EXERCISED_REASONS, SIGNAL_UNAVAILABLE, TIMING_AT, TIMING_ROLES, TIMING_PARTS, TIMING_RESOLUTIONS, TIMING_INSTANT_FIELDS, BAR_SESSIONS, BAR_CLOSES, TIME_UNITS, type TimingClock, type AuditTest, type CheckFamilies, type CheckFamily, type DetailRowFilter, type FamilyCheck, type GuardChecks, type HoldOut, type JointBar, type PreflightFinding, type OverfitProbability, type PickedForward, type QuoteRefusal, type SetResults, type StageCounts, type StressBlock, type DetailTiming, type LeakageAudit, type ReturnBasis, type SignalBar, type SignalHorizon, type SignalInterval, type SignalNotExercised, type SignalStair, type SignalTest, type SignalTicker, type TestResults, type TimingInput, type TimingStop, type Variant, type VariantDetail } from './contract'
 import { readCheckSummary } from './check-summary'
 import { MISSING_REASON } from '../missing-value'
 import { readJob } from './jobs'
@@ -254,6 +254,19 @@ const variantGroups = (x: unknown) => listOf(x, (g) => listOf(g, isText))
 export function readStageCounts(value: unknown): StageCounts | null {
   if (!isRecord(value) || value.version !== 1 || !STAGE_COUNT_KEYS.every((k) => isCount(value[k])) || !variantGroups(value.duplicates)) return null
   return value as unknown as StageCounts
+}
+
+/**
+ * The warnings stored with a run (ENG-600): the `warn` findings of its receipt, as the quote
+ * gave them before it ran (finance-backend #238, the survivorship notice among them), in the
+ * stored order and with the stored words. The receipt is read as a record only, so an entry
+ * without a title or a detail is left out, and an older receipt without findings has none.
+ */
+export function storedWarnings(receipt: unknown): PreflightFinding[] {
+  if (!isRecord(receipt) || !Array.isArray(receipt.findings)) return []
+  return receipt.findings
+    .filter((f): f is Json => isRecord(f) && f.severity === 'warn' && isText(f.title) && f.title.trim() !== '' && isText(f.detail))
+    .map((f) => ({ severity: 'warn' as const, title: f.title as string, detail: f.detail as string, fix: null }))
 }
 
 /** The quote's refusal (#166), or null; a reason or group the page cannot read is no refusal. */
