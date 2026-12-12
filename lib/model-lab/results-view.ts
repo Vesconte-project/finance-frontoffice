@@ -1,4 +1,5 @@
-import type { CheckFamilies, FamilyCheck, FamilyCheckId, ParamValue, PredictionReliability, ResultDimension, StressBlock, TestResults, Variant, VariantDetail } from './contract'
+import type { CheckFamilies, FamilyCheck, FamilyCheckId, ParamValue, PredictionReliability, ResultDimension, StressBlock, TestResults, UnscoredTail, Variant, VariantDetail } from './contract'
+import { formatFullDay } from '../format-date'
 import { formatParam, paramById } from './params'
 import { reasonText, reasonWord } from './results'
 import { NOT_SERVED, type RunIndexItem } from './run-index'
@@ -112,6 +113,22 @@ export type BaseRateView =
 export function reliabilityCounts(r: PredictionReliability): Array<[string, number]> {
   const rows: Array<[string, number]> = [['Without a probability', r.rowsWithoutProbability ?? 0], ['No label yet', r.rowsWithoutLabel ?? 0]]
   return rows.filter(([, n]) => n > 0)
+}
+
+/**
+ * The run's last sessions left without a return or a label, and why (ENG-667), for the run panel.
+ * Nothing when no session is left out, the block is unavailable, or the backend is older.
+ */
+export function unscoredTailLine(tail: UnscoredTail | null | undefined): Readonly<{ value: string; why: string }> | null {
+  if (!tail || tail.reason === null) return null
+  const parts = [
+    tail.sessionsWithoutReturn ? `${tail.sessionsWithoutReturn} without a return` : null,
+    tail.sessionsWithoutLabel ? `${tail.sessionsWithoutLabel} without a label` : null,
+  ].filter((p): p is string => p !== null)
+  if (!parts.length) return null
+  const day = formatFullDay(tail.lastSession)
+  const why = tail.reason === 'hold_out_cut' ? `Hold-out sealed after ${day}` : `Data ends ${day}`
+  return { value: parts.join(' · '), why }
 }
 
 export function baseRateView(detail: VariantDetail | null): BaseRateView {
