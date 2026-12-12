@@ -402,6 +402,8 @@ const bin = (row: unknown) => isRecord(row) && unit(row.lower) && unit(row.upper
   // An empty bin has no means; a filled one has both.
   && (row.count === 0) === (row.meanPredicted === null) && (row.meanPredicted === null) === (row.observedFrequency === null)
 const reliability = (r: unknown) => isRecord(r) && listOf(r.bins, bin) && isCount(r.count) && isCount(r.skippedRows) && isCount(r.folds) && unit(r.baseRate)
+  // ENG-664: absent on an older backend.
+  && (r.rowsWithoutProbability === undefined || isCount(r.rowsWithoutProbability)) && (r.rowsWithoutLabel === undefined || isCount(r.rowsWithoutLabel))
 
 /** The prediction block, version 1. Absent (an older backend) is allowed; another version is not. */
 function checkPrediction(value: unknown): void {

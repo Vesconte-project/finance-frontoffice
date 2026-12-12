@@ -1088,7 +1088,11 @@ export type PredictionFold = Readonly<{
 export type PredictionImportanceRange = Readonly<{ feature: string; source: string; foldsReported: number; median: number; min: number; max: number; signKeptFolds: number | null }>
 /** One of ten equal bins of the out-of-fold probability; the means are null in an empty bin. */
 export type ReliabilityBin = Readonly<{ lower: number; upper: number; count: number; meanPredicted: number | null; observedFrequency: number | null }>
-export type PredictionReliability = Readonly<{ bins: readonly ReliabilityBin[]; count: number; skippedRows: number; folds: number; baseRate: number }>
+/**
+ * `skippedRows` is the sum of the two counts after it (ENG-664): rows without a probability,
+ * and scored rows whose label has not matured yet. An older backend serves only the sum.
+ */
+export type PredictionReliability = Readonly<{ bins: readonly ReliabilityBin[]; count: number; skippedRows: number; rowsWithoutProbability?: number; rowsWithoutLabel?: number; folds: number; baseRate: number }>
 export type DetailPrediction = Readonly<{
   version: 1
   folds: readonly PredictionFold[] | null

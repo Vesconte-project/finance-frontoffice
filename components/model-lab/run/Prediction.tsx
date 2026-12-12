@@ -1,7 +1,9 @@
+import { Fragment } from 'react'
 import type { PredictionFold, PredictionImportanceRange, PredictionReliability } from '@/lib/model-lab/contract'
 import MissingValue from '@/components/ui/MissingValue'
 import { formatDayRange } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
+import { reliabilityCounts } from '@/lib/model-lab/results-view'
 import { INK_BAR, Legend, OUTLINE_BAR } from './charts'
 
 /*
@@ -266,7 +268,9 @@ export function Calibration({ data }: { data: PredictionReliability }) {
           <dt className="text-content-muted">Predictions</dt><dd className="font-mono tabular-nums text-content-primary">{count(data.count)}</dd>
           <dt className="text-content-muted">Folds</dt><dd className="font-mono tabular-nums text-content-primary">{data.folds}</dd>
           <dt className="text-content-muted">Base rate</dt><dd className="font-mono tabular-nums text-content-primary">{n2(data.baseRate)}</dd>
-          {data.skippedRows ? (<><dt className="text-content-muted">Without a probability</dt><dd className="font-mono tabular-nums text-content-primary">{count(data.skippedRows)}</dd></>) : null}
+          {reliabilityCounts(data).map(([label, n]) => (
+            <Fragment key={label}><dt className="text-content-muted">{label}</dt><dd className="font-mono tabular-nums text-content-primary">{count(n)}</dd></Fragment>
+          ))}
         </dl>
         <Legend
           items={[
