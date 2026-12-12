@@ -15,7 +15,7 @@ import { barWords, timeUnitWords, timingClocks, asWritten, auditRan, periodDaysW
 import { foldTable, importanceRanges } from '../lib/model-lab/fixtures/detail'
 import { guardThreshold, guardValue } from '../lib/model-lab/guards'
 import { extraDetail, missingName } from '../lib/missing-value'
-import { bAhead, baseRateView, costBar, fallText, pointsCell, servedBenchmarkReturn, shareText, why, headlineBars, holdUpLines, luckLines, percentText, rangeHoldsZero, pointsBySetting, pointsText, settingGrid, stressBars, symmetricScale, worstFall } from '../lib/model-lab/results-view'
+import { bAhead, baseRateView, reliabilityCounts, costBar, fallText, pointsCell, servedBenchmarkReturn, shareText, why, headlineBars, holdUpLines, luckLines, percentText, rangeHoldsZero, pointsBySetting, pointsText, settingGrid, stressBars, symmetricScale, worstFall } from '../lib/model-lab/results-view'
 import { NOT_SERVED, parseRunIndex } from '../lib/model-lab/run-index'
 import { readRepoFile } from './copy-scan'
 import { parseComparison } from '../lib/model-lab/compare'
@@ -744,6 +744,26 @@ test('the prediction block is read as served, with its reasons under prediction.
   const v1 = parseVariantDetail(await detailWith({ ...B27_PREDICTION, folds: null, importance_ranges: null, importance_folds: null }, { 'prediction.folds': 'bundle_v1', 'prediction.importance_ranges': 'bundle_v1' }))
   assert.equal(v1.unavailable['prediction.importanceRanges'], 'bundle_v1')
   assert.equal(reasonWord('bundle_v1'), 'Not recorded')
+})
+
+test('rows without a probability and rows without a label yet are read and named apart (ENG-664)', async () => {
+  const split = { ...B27_PREDICTION, reliability: { ...B27_PREDICTION.reliability, skipped_rows: 3, rows_without_probability: 1, rows_without_label: 2 } }
+  const reliability = parseVariantDetail(await detailWith(split, {})).prediction!.reliability!
+  assert.equal(reliability.rowsWithoutProbability, 1)
+  assert.equal(reliability.rowsWithoutLabel, 2)
+  assert.deepEqual(reliabilityCounts(reliability), [['Without a probability', 1], ['No label yet', 2]])
+  // Zero counts are not shown.
+  assert.deepEqual(reliabilityCounts({ ...reliability, rowsWithoutProbability: 0 }), [['No label yet', 2]])
+  // An older backend serves only the sum: it parses, and the sum is not labelled as either count.
+  const older = parseVariantDetail(await detailWith(B27_PREDICTION, {})).prediction!.reliability!
+  assert.equal(older.rowsWithoutProbability, undefined)
+  assert.deepEqual(reliabilityCounts(older), [])
+  const refused = async (reliability: unknown) => {
+    const body = await detailWith({ ...B27_PREDICTION, reliability }, {})
+    assert.throws(() => parseVariantDetail(body), (error: unknown) => error instanceof ModelLabError && error.code === 'upstream')
+  }
+  await refused({ ...split.reliability, rows_without_probability: -1 })
+  await refused({ ...split.reliability, rows_without_label: 'two' })
 })
 
 test('a prediction block that does not fit is refused instead of drawn', async () => {

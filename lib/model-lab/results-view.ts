@@ -1,4 +1,4 @@
-import type { CheckFamilies, FamilyCheck, FamilyCheckId, ParamValue, ResultDimension, StressBlock, TestResults, Variant, VariantDetail } from './contract'
+import type { CheckFamilies, FamilyCheck, FamilyCheckId, ParamValue, PredictionReliability, ResultDimension, StressBlock, TestResults, Variant, VariantDetail } from './contract'
 import { formatParam, paramById } from './params'
 import { reasonText, reasonWord } from './results'
 import { NOT_SERVED, type RunIndexItem } from './run-index'
@@ -105,6 +105,15 @@ export type BaseRateView =
   | Readonly<{ kind: 'being-built' }>
   | Readonly<{ kind: 'missing'; why: Why }>
   | Readonly<{ kind: 'value'; all: number; folds: readonly BaseRateFold[] }>
+/**
+ * The reliability rows left out of the bins, each under its own name, zero counts hidden (ENG-664).
+ * An older backend serves only their sum, which is neither, so nothing is shown.
+ */
+export function reliabilityCounts(r: PredictionReliability): Array<[string, number]> {
+  const rows: Array<[string, number]> = [['Without a probability', r.rowsWithoutProbability ?? 0], ['No label yet', r.rowsWithoutLabel ?? 0]]
+  return rows.filter(([, n]) => n > 0)
+}
+
 export function baseRateView(detail: VariantDetail | null): BaseRateView {
   if (!detail || detail.prediction === undefined) return { kind: 'being-built' }
   const reliability = detail.prediction?.reliability

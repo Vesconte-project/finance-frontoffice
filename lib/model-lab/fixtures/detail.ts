@@ -331,7 +331,7 @@ function reliabilityOf(seed: number, folds: number): PredictionReliability {
     const observedFrequency = round(Math.min(1, Math.max(0, baseRate + (meanPredicted - baseRate) * 0.6 + (r() - 0.5) * 0.04)), 4)
     return { lower: i / 10, upper: (i + 1) / 10, count, meanPredicted, observedFrequency }
   })
-  return { bins, count: bins.reduce((a, b) => a + b.count, 0), skippedRows: 12, folds, baseRate }
+  return { bins, count: bins.reduce((a, b) => a + b.count, 0), skippedRows: 12, rowsWithoutProbability: 4, rowsWithoutLabel: 8, folds, baseRate }
 }
 
 /** The block and its reasons (camelCase keys, as the frontoffice reads them after `camelizeKeys`). */
