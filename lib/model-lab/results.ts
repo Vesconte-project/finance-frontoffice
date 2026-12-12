@@ -939,6 +939,8 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   importance_unsigned: { word: MISSING_REASON.notRecorded, detail: 'Weights are sizes only; their direction was not kept.' },
   oof_predictions_not_exported: { word: MISSING_REASON.notRecorded, detail: 'No out-of-sample predictions were kept.' },
   probabilities_not_reported: { word: MISSING_REASON.notReported, detail: 'The model gave no probabilities.' },
+  // ENG-696: every scored row still waits for its label (finance-backend `reliability`).
+  labels_not_matured: { word: MISSING_REASON.notCalculated, detail: 'No prediction has a label yet.' },
   not_binary: { word: MISSING_REASON.notCalculated, detail: 'The target is not up or down.' },
   several_model_roles: { word: MISSING_REASON.notCalculated, detail: 'Predictions from more than one model.' },
   predictions_too_large: { word: MISSING_REASON.notCalculated, detail: 'Too many predictions to read here.' },

@@ -744,6 +744,10 @@ test('the prediction block is read as served, with its reasons under prediction.
   const v1 = parseVariantDetail(await detailWith({ ...B27_PREDICTION, folds: null, importance_ranges: null, importance_folds: null }, { 'prediction.folds': 'bundle_v1', 'prediction.importance_ranges': 'bundle_v1' }))
   assert.equal(v1.unavailable['prediction.importanceRanges'], 'bundle_v1')
   assert.equal(reasonWord('bundle_v1'), 'Not recorded')
+  // ENG-696: scored rows with no label yet are not a model that gave no probabilities.
+  assert.equal(reasonText('labels_not_matured'), 'No prediction has a label yet.')
+  assert.equal(reasonWord('labels_not_matured'), 'Not calculated')
+  assert.equal(reasonText('probabilities_not_reported'), 'The model gave no probabilities.')
 })
 
 test('rows without a probability and rows without a label yet are read and named apart (ENG-664)', async () => {
