@@ -1087,6 +1087,22 @@ export type PredictionFold = Readonly<{
 /** One input's importance over the folds that reported it (the engine keeps each fold's top 50). Magnitudes only: `signKeptFolds` is always null. */
 export type PredictionImportanceRange = Readonly<{ feature: string; source: string; foldsReported: number; median: number; min: number; max: number; signKeptFolds: number | null }>
 /** One of ten equal bins of the out-of-fold probability; the means are null in an empty bin. */
+/**
+ * `unscored_tail` v1 (finance-backend #250, `app/model_lab_tail.py`). `reason` is null when no
+ * session is left without a return or a label; `hold_out_cut` when the public pass ends at the
+ * hold-out, `data_end` when the data ends.
+ */
+export type UnscoredTail = Readonly<{
+  version: 1
+  reason: 'hold_out_cut' | 'data_end' | null
+  lastSession: string
+  lastBookedSession: string | null
+  sessionsWithoutReturn: number
+  signalRowsWithoutReturn: number
+  lastLabelledSession: string | null
+  sessionsWithoutLabel: number
+  predictionRowsWithoutLabel: number
+}>
 export type ReliabilityBin = Readonly<{ lower: number; upper: number; count: number; meanPredicted: number | null; observedFrequency: number | null }>
 /**
  * `skippedRows` is the sum of the two counts after it (ENG-664): rows without a probability,
@@ -1225,6 +1241,8 @@ export type VariantDetail = Readonly<{
    * `lib/model-lab/check-summary.ts`: served, unavailable with its reason, or absent. Never thrown.
    */
   checkSummary?: CheckSummaryRead
+  /** The last sessions with signals without a return and predictions without a label, and why (ENG-667). Absent from older backends; null with `unavailable.unscoredTail`. */
+  unscoredTail?: UnscoredTail | null
   /** A signal test's block (kind K1); absent on a strategy run and from every backend today. Null with `unavailable.signalTest`. */
   signalTest?: SignalTest | null
   /* FO-4: four blocks the backend serves on variant detail (`run-context.ts`). Absent from older backends; null with their reason. */

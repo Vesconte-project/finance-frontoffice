@@ -1,4 +1,5 @@
 import type {
+  UnscoredTail,
   DetailCostScenario,
   DetailEpisode,
   DetailFinding,
@@ -420,5 +421,8 @@ export function variantDetailOf(results: TestResults, v: Variant, opts: { bundle
   }
   const p = predictionOf(v2 ? (members as ReturnType<typeof v2Members>) : null, seed)
   Object.assign(unavailable, p.unavailable)
-  return { ...base, dates, series, monthly, calendarYears, drawdownEpisodes: falls.rows, drawdownEpisodeCount: falls.count, findings, ...members, timing, rowsByFilter, leakageAudit, prediction: p.prediction, unavailable }
+  // ENG-667: the data ends; the last session has signals without a return, the last two predictions without a label.
+  const last = dates[dates.length - 1]
+  const unscoredTail: UnscoredTail = { version: 1, reason: 'data_end', lastSession: last, lastBookedSession: dates[dates.length - 2] ?? null, sessionsWithoutReturn: 1, signalRowsWithoutReturn: 3, lastLabelledSession: dates[dates.length - 3] ?? null, sessionsWithoutLabel: 2, predictionRowsWithoutLabel: 6 }
+  return { ...base, dates, series, monthly, calendarYears, drawdownEpisodes: falls.rows, drawdownEpisodeCount: falls.count, findings, ...members, timing, rowsByFilter, leakageAudit, prediction: p.prediction, unscoredTail, unavailable }
 }

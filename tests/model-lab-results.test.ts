@@ -15,7 +15,7 @@ import { barWords, timeUnitWords, timingClocks, asWritten, auditRan, periodDaysW
 import { foldTable, importanceRanges } from '../lib/model-lab/fixtures/detail'
 import { guardThreshold, guardValue } from '../lib/model-lab/guards'
 import { extraDetail, missingName } from '../lib/missing-value'
-import { bAhead, baseRateView, reliabilityCounts, costBar, fallText, pointsCell, servedBenchmarkReturn, shareText, why, headlineBars, holdUpLines, luckLines, percentText, rangeHoldsZero, pointsBySetting, pointsText, settingGrid, stressBars, symmetricScale, worstFall } from '../lib/model-lab/results-view'
+import { bAhead, baseRateView, reliabilityCounts, unscoredTailLine, costBar, fallText, pointsCell, servedBenchmarkReturn, shareText, why, headlineBars, holdUpLines, luckLines, percentText, rangeHoldsZero, pointsBySetting, pointsText, settingGrid, stressBars, symmetricScale, worstFall } from '../lib/model-lab/results-view'
 import { NOT_SERVED, parseRunIndex } from '../lib/model-lab/run-index'
 import { readRepoFile } from './copy-scan'
 import { parseComparison } from '../lib/model-lab/compare'
@@ -764,6 +764,30 @@ test('rows without a probability and rows without a label yet are read and named
   }
   await refused({ ...split.reliability, rows_without_probability: -1 })
   await refused({ ...split.reliability, rows_without_label: 'two' })
+})
+
+test('the last sessions without a return or a label are read and said in a few words, with why (ENG-667)', async () => {
+  const tail = { version: 1, reason: 'data_end', last_session: '2026-01-07', last_booked_session: '2026-01-05', sessions_without_return: 2, signal_rows_without_return: 4, last_labelled_session: '2026-01-06', sessions_without_label: 1, prediction_rows_without_label: 2 }
+  const read = async (unscored_tail: unknown, unavailable: Record<string, string> = {}) => parseVariantDetail(camelizeKeys({ ...(snakeizeKeys(await detailWith(B27_PREDICTION, {})) as Record<string, unknown>), unscored_tail, unavailable }))
+  const d = await read(tail)
+  assert.equal(d.unscoredTail?.sessionsWithoutReturn, 2)
+  assert.equal(d.unscoredTail?.lastSession, '2026-01-07')
+  assert.deepEqual(unscoredTailLine(d.unscoredTail), { value: '2 without a return · 1 without a label', why: 'Data ends Jan 7, 2026' })
+  assert.deepEqual(unscoredTailLine((await read({ ...tail, reason: 'hold_out_cut', sessions_without_label: 0 })).unscoredTail), { value: '2 without a return', why: 'Hold-out sealed after Jan 7, 2026' })
+  assert.deepEqual(unscoredTailLine((await read({ ...tail, sessions_without_return: 0, last_booked_session: '2026-01-07' })).unscoredTail)?.value, '1 without a label')
+  // Nothing is said when no session is left out, when the block is unavailable, or on an older backend.
+  assert.equal(unscoredTailLine((await read({ ...tail, reason: null, sessions_without_return: 0, sessions_without_label: 0 })).unscoredTail), null)
+  const off = await read(null, { unscored_tail: 'daily_series_not_exported' })
+  assert.equal(off.unscoredTail, null)
+  assert.equal(unscoredTailLine(off.unscoredTail), null)
+  const older = (await detailWith(B27_PREDICTION, {})) as Record<string, unknown>
+  delete older.unscoredTail
+  assert.equal(unscoredTailLine(parseVariantDetail(older).unscoredTail), null)
+  // A block that does not fit is unavailable, never a failed page or a guessed line.
+  const bad = await read({ ...tail, reason: 'later' })
+  assert.equal(bad.unscoredTail, null)
+  assert.equal(bad.unavailable.unscoredTail, 'detail_part_unreadable')
+  assert.equal((await read({ ...tail, sessions_without_return: -1 })).unscoredTail, null)
 })
 
 test('a prediction block that does not fit is refused instead of drawn', async () => {
