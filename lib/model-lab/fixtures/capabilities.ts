@@ -35,7 +35,7 @@ export type CapabilitiesFixture = 'v1' | 'rich' | 'absent' | 'fail'
  * `dataset-not-published` and `dataset-unreadable`: the capabilities serve `dataset: null` with
  * that top-level `unavailable.dataset` reason, and a resolution carries no dataset members.
  */
-export type UniversesFixture = 'served' | 'dataset-gaps' | 'pre-dataset' | 'dataset-not-published' | 'dataset-unreadable' | 'needs-data' | 'not-open'
+export type UniversesFixture = 'served' | 'thin-history' | 'dataset-gaps' | 'pre-dataset' | 'dataset-not-published' | 'dataset-unreadable' | 'needs-data' | 'not-open'
 
 /** finance-backend `SOURCE_REASONS` (read, but nothing recorded for the research data), per rule kind. */
 export const NEEDS_DATA_REASON: Readonly<Record<string, string>> = {

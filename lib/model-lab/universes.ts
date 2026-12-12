@@ -1,5 +1,5 @@
 import { CAPABILITY_STATES, UNKNOWN_STATE_REASON, type CapabilityAvailability, type CapabilityState } from './capabilities'
-import { ModelLabError } from './contract'
+import { ModelLabError, type Draft } from './contract'
 import type { UniverseRule } from './read-models'
 import { dayOrNull, readResolvedDataset, reasons, type ResolvedDataset } from './dataset'
 
@@ -11,6 +11,12 @@ import { dayOrNull, readResolvedDataset, reasons, type ResolvedDataset } from '.
  *
  * Decision 2: a rule universe is today's members, resolved once, and always names its limit
  * ("Today's members only"). The reader refuses a `current` resolution without it.
+ *
+ * A resolution made for one test (finance-backend ENG-707): the request carries the composer's
+ * `draft`, and a rule's members are admitted by their prices in that test's period. A member
+ * without a year of them is `dropped` as `thin_history`. Sector, country and market value are
+ * still today's: the answer then carries the limit of a list made for a test
+ * (`test_period_members`), and a list cut to the largest says so in `cap_basis` and in that text.
  *
  * Read raw (snake_case) and rebuilt in camelCase, like the capabilities.
  */
@@ -51,6 +57,11 @@ export type UniverseResolution =
       priceSpans: readonly PriceSpan[] | null
       /** `chosen` for a list the user picked; `current` for a rule resolved to today's members. */
       membership: 'chosen' | 'current'
+      /**
+       * `today` when the list was cut to the largest by today's market value in a resolution made
+       * for one test (ENG-707); null when it was not cut, or the platform does not say.
+       */
+      capBasis: 'today' | null
       dropped: readonly Readonly<{ ticker: string; reason: string }>[]
       /** The run size in stock-years, when the platform measured it. */
       size: Readonly<{ used: number; limit: number }> | null
@@ -135,6 +146,8 @@ export function parseUniverseResolution(body: unknown, rule: UniverseRule): Univ
     universeSha256: textOrNull(resolved.universe_sha256),
     priceSpans: readPriceSpans(resolved.price_spans, tickers, dataset?.cutoff ?? null),
     membership,
+    // Only the word this site knows: another basis is not put into words here.
+    capBasis: resolved.cap_basis === 'today' ? 'today' : null,
     dropped: dropped.map((d) => (isRecord(d) && isText(d.ticker) && isText(d.reason) ? { ticker: d.ticker, reason: d.reason } : fail())),
     size,
     availability,
@@ -145,4 +158,58 @@ export function parseUniverseResolution(body: unknown, rule: UniverseRule): Univ
 /** The words for a dropped ticker's reason. */
 export function droppedReasonText(reason: string): string {
   return DROPPED_REASON[reason] ?? reason.replace(/_/g, ' ')
+}
+
+/** The limit finance-backend serves with a rule list made for one test (a request with `draft`). */
+export const TEST_PERIOD_LIMIT = Object.freeze({ id: 'test_period_members', text: "Today's sector, country and fund type. Each stock has a year of prices in this test's period." })
+
+type Resolved = Extract<UniverseResolution, { outcome: 'resolved' }>
+
+/**
+ * True when the answer carries its own limit words: any limit other than plain `current_members`
+ * (a list made for one test), or one cut by today's market value. The kind's limit is then not
+ * said a second time.
+ */
+export function servesOwnLimit(resolution: Resolved): boolean {
+  return resolution.membership === 'current' && resolution.limit !== null && (resolution.limit.id !== MEMBERS_TODAY_LIMIT.id || resolution.capBasis !== null)
+}
+
+/**
+ * The limit line under a resolved rule list: the platform's own text when the answer carries it
+ * (`servesOwnLimit`), else the constant "Today's members only". Null for a chosen list.
+ */
+export function limitLine(resolution: Resolved): string | null {
+  if (resolution.membership !== 'current' || !resolution.limit) return null
+  return servesOwnLimit(resolution) ? resolution.limit.text : MEMBERS_TODAY
+}
+
+/**
+ * What in a draft moves the period a rule's members are admitted by (finance-backend
+ * `model_lab_universes._Admission`): the history, the hold-out, the learning and test windows
+ * (they place the hold-out) and the benchmark (its symbol's first day can move the start). A
+ * resolved rule list is asked again when this changes, and only then.
+ */
+export function universeWindowKey(draft: Pick<Draft, 'values' | 'holdout'>): string {
+  const of = (id: string) => draft.values[id] ?? null
+  return JSON.stringify([of('history'), of('train'), of('test'), of('bench'), draft.holdout?.months ?? null])
+}
+
+type ResolveBody = Readonly<{ rule: UniverseRule; draft?: Draft }>
+
+/**
+ * Ask for a rule's list for this draft. When the request is refused as invalid (a draft the
+ * platform does not take yet, or a platform that takes none), the rule is asked alone: today's
+ * list, as before. Any other failure is the caller's.
+ */
+export async function resolveForDraft(
+  post: (body: ResolveBody) => Promise<UniverseResolution>,
+  rule: UniverseRule,
+  draft: Draft
+): Promise<UniverseResolution> {
+  try {
+    return await post({ rule, draft })
+  } catch (error) {
+    if (!(error instanceof ModelLabError) || error.code !== 'invalid') throw error
+    return post({ rule })
+  }
 }

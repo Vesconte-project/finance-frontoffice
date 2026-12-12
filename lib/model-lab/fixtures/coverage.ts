@@ -1,7 +1,7 @@
 import { ModelLabError } from '../contract'
 import type { CapabilityAvailability } from '../capabilities'
 import type { UniverseRule } from '../read-models'
-import { MEMBERS_TODAY_LIMIT, parseUniverseResolution, type UniverseResolution } from '../universes'
+import { MEMBERS_TODAY_LIMIT, TEST_PERIOD_LIMIT, parseUniverseResolution, type UniverseResolution } from '../universes'
 import { hash, hex, rng } from './random'
 
 /*
@@ -121,7 +121,19 @@ export type ResolveContext = Readonly<{
    * `absent` (a platform before #207).
    */
   dataset?: 'served' | 'gaps' | 'absent'
+  /**
+   * finance-backend ENG-707: the request carried the test's draft. A rule list cut to the largest
+   * then names its basis (`cap_basis`, the limit's text). `thin` also leaves out, as
+   * `thin_history`, the stocks this fixture marks as short of a year of prices (synthetic).
+   */
+  forTest?: 'full' | 'thin' | null
 }>
+
+/** The sentence finance-backend adds to the limit of a list cut by market value for one test (`CAP_TODAY`). */
+export const CAP_TODAY = "The largest are chosen by today's market value, not their value when the test starts."
+
+/** Stocks the `thin` fixture leaves out of a rule list: about one in seven, from the ticker alone. */
+const thinInFixture = (ticker: string) => hash(`thin:${ticker}`) % 7 === 0
 
 /** The fixture dataset's last day of prices: the day before the rule resolves (a cutoff can be earlier than live prices). */
 function cutoffOf(asOf: string): string {
@@ -171,7 +183,7 @@ export function resolveFixtureUniverse(rule: UniverseRule, tickers: readonly str
   const known = new Map(all.map((s) => [s.ticker, s]))
   const availability = context.availability ?? AVAILABLE
   // Built raw, in the backend's shape, and read by the same reader as a live answer.
-  const done = (chosen: readonly string[], dropped: { ticker: string; reason: string }[], membership: 'chosen' | 'current'): UniverseResolution => {
+  const done = (chosen: readonly string[], dropped: { ticker: string; reason: string }[], membership: 'chosen' | 'current', cut = false): UniverseResolution => {
     const datasetSha = FIXTURE_DATASET_SHA
     return parseUniverseResolution({
       availability: { state: availability.served, reason: availability.reason },
@@ -183,11 +195,12 @@ export function resolveFixtureUniverse(rule: UniverseRule, tickers: readonly str
         universe_sha256: sha(chosen.join(',')),
         membership,
         ...datasetMembers(chosen, context.asOf, context.dataset ?? 'served'),
+        ...(cut ? { cap_basis: 'today' } : {}),
       },
       dropped,
       // The exact run size needs the history; the quote gives it. The meter estimates from `limits`.
       size: null,
-      limit: membership === 'current' ? MEMBERS_TODAY_LIMIT : null,
+      limit: membership !== 'current' ? null : !context.forTest ? MEMBERS_TODAY_LIMIT : cut ? { ...TEST_PERIOD_LIMIT, text: `${TEST_PERIOD_LIMIT.text} ${CAP_TODAY}` } : TEST_PERIOD_LIMIT,
     }, rule)
   }
   if (rule.kind === 'one' || rule.kind === 'list' || rule.kind === 'watchlist') {
@@ -206,7 +219,13 @@ export function resolveFixtureUniverse(rule: UniverseRule, tickers: readonly str
   } else {
     members = [...all]
   }
-  const ranked = [...members].sort(byValue)
+  // As the backend: a thin stock leaves before the cut, so it never takes a place among the largest.
+  const thin = context.forTest === 'thin' ? members.filter((s) => thinInFixture(s.ticker)) : []
+  const ranked = members.filter((s) => !thin.includes(s)).sort(byValue)
   const cap = Math.min(rule.cap?.n ?? MAX_RESOLVED, MAX_RESOLVED)
-  return done(ranked.slice(0, cap).map((s) => s.ticker), ranked.slice(cap).map((s) => ({ ticker: s.ticker, reason: 'over_cap' })), 'current')
+  const dropped = [
+    ...ranked.slice(cap).map((s) => ({ ticker: s.ticker, reason: 'over_cap' })),
+    ...thin.map((s) => ({ ticker: s.ticker, reason: 'thin_history' })),
+  ]
+  return done(ranked.slice(0, cap).map((s) => s.ticker), dropped, 'current', Boolean(context.forTest) && ranked.length > cap)
 }

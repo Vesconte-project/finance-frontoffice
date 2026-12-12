@@ -101,7 +101,7 @@ test('only the latest universe request may land; switching kind drops a late ans
 
 test('the composer checks the gate before applying a resolver answer, and pickKind cancels', () => {
   const composer = read('components/model-lab/Composer.tsx')
-  const resolve = composer.slice(composer.indexOf('async function resolve('), composer.indexOf('function pickKind('))
+  const resolve = composer.slice(composer.indexOf('const resolve = useCallback('), composer.indexOf('function pickKind('))
   assert.match(resolve, /const ticket = resolveGate\.current\.open\(\)/)
   const answered = resolve.indexOf("setUniverseState({ phase: 'answered'")
   const guard = resolve.indexOf('if (!resolveGate.current.current(ticket)) return')

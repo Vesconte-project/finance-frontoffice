@@ -41,7 +41,7 @@ import { BeingBuiltCell } from '@/components/ui/BeingBuilt'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import { BOARD_WORDS, OFF_REASON_FALLBACK, SETTING_PICKS, TRACK_SETTINGS, offReason } from '@/lib/model-lab/composer-board'
 import type { UniverseKind } from '@/lib/model-lab/read-models'
-import { MEMBERS_TODAY, droppedReasonText, type UniverseResolution } from '@/lib/model-lab/universes'
+import { MEMBERS_TODAY, droppedReasonText, limitLine, servesOwnLimit, type UniverseResolution } from '@/lib/model-lab/universes'
 import type { ThesisSentence } from '@/lib/model-lab/thesis-sentence'
 import { formatDay } from '@/lib/format-date'
 import { cn } from '@/lib/utils'
@@ -629,6 +629,8 @@ export function RuleUniverse({
 }) {
   const inputId = useId()
   const needsRef = universe.kind === 'sector' || universe.kind === 'country'
+  // A list made for this test carries the platform's own limit text: it is said once, under the list.
+  const servedLimit = state.phase === 'answered' && state.resolution.outcome === 'resolved' && servesOwnLimit(state.resolution)
   return (
     <div className="space-y-3" data-rule-universe={universe.kind}>
       {needsRef ? (
@@ -653,7 +655,7 @@ export function RuleUniverse({
           <button type="submit" disabled={!reference.trim() || state.phase === 'loading'} className={cn(buttonClass({ variant: 'secondary', size: 'md' }), 'disabled:opacity-50')}>Build list</button>
         </form>
       ) : null}
-      {universe.limit ? (
+      {universe.limit && !servedLimit ? (
         <p className="text-caption text-content-muted" data-universe-limit="">{universe.limit.text}</p>
       ) : null}
       <RuleAnswer state={state} onResolve={onResolve} onUseList={onUseList} viewer={viewer} />
@@ -691,7 +693,7 @@ function RuleAnswer({ state, onResolve, onUseList, viewer }: { state: UniverseSt
         {r.count} {r.count === 1 ? 'stock' : 'stocks'}
         {formatDay(r.asOf) ? <span className="text-content-muted"> · as of {formatDay(r.asOf)}</span> : null}
       </p>
-      {r.membership === 'current' && r.limit ? <p className="text-caption text-content-primary" data-universe-limit="">{MEMBERS_TODAY}</p> : null}
+      {limitLine(r) ? <p className="text-caption text-content-primary" data-universe-limit="" data-cap-basis={r.capBasis ?? undefined}>{limitLine(r)}</p> : null}
       <ul className="flex flex-wrap gap-1.5" aria-label="Stocks in this list">
         {shown.map((t) => (
           <li key={t} className="rounded-sm border border-[var(--line)] px-2 py-0.5 font-mono text-caption text-content-primary">{t}</li>

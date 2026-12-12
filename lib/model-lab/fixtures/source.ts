@@ -208,7 +208,7 @@ const CHOICES = {
   holdout: ['none', 'kept', 'seen', 'other'],
   capabilities: ['v1', 'rich', 'absent', 'fail'],
   scale: ['normal', 'heavy'],
-  universes: ['served', 'dataset-gaps', 'pre-dataset', 'dataset-not-published', 'dataset-unreadable', 'needs-data', 'not-open'],
+  universes: ['served', 'thin-history', 'dataset-gaps', 'pre-dataset', 'dataset-not-published', 'dataset-unreadable', 'needs-data', 'not-open'],
   // FO-5.
   runIndex: ['served', 'paged', 'absent', 'fail', 'timeout', 'unauthorized'],
   // Feature Lab unit.
@@ -582,7 +582,7 @@ export class FixtureSource implements ModelLabSource {
     return parseRunIndex(runIndexPage(rows, this.state.runIndex === 'paged' && query.limit === undefined ? { ...query, limit: 2 } : query))
   }
 
-  async resolveUniverse(rule: UniverseRule, tickers: readonly string[] | null = null): Promise<UniverseResolution> {
+  async resolveUniverse(rule: UniverseRule, tickers: readonly string[] | null = null, draft: Draft | null = null): Promise<UniverseResolution> {
     // An older platform has no resolver: the same honest answer as `BackendSource` on a 404.
     if (this.state.universes === 'not-open') return { outcome: 'not_open', rule }
     const served = this.state.capabilities === 'absent' || this.state.capabilities === 'fail' ? null : (await this.capabilities()).universes.find((u) => u.kind === rule.kind)
@@ -596,6 +596,8 @@ export class FixtureSource implements ModelLabSource {
       asOf: new Date(this.now()).toISOString().slice(0, 10),
       availability: served?.availability ?? null,
       dataset: this.datasetMode(),
+      // ENG-707: a list asked for one test names the basis of a cut; `thin-history` also leaves stocks out.
+      forTest: draft ? (this.state.universes === 'thin-history' ? 'thin' : 'full') : null,
     })
   }
 
