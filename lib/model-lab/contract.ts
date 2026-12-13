@@ -1091,6 +1091,11 @@ export type PredictionImportanceRange = Readonly<{ feature: string; source: stri
  * `unscored_tail` v1 (finance-backend #250, `app/model_lab_tail.py`). `reason` is null when no
  * session is left without a return or a label; `hold_out_cut` when the public pass ends at the
  * hold-out, `data_end` when the data ends.
+ *
+ * The last three (ENG-616, finance-backend #259) come from the run's fold plan: the run's end,
+ * the panel sessions after `lastSession` that no walk-forward fold scores, and why. Absent from
+ * older backends; null when the run recorded none, or with `unavailable["unscoredTail.coverage"]`
+ * (`coverage_mismatch`, `export_invalid`).
  */
 export type UnscoredTail = Readonly<{
   version: 1
@@ -1102,6 +1107,9 @@ export type UnscoredTail = Readonly<{
   lastLabelledSession: string | null
   sessionsWithoutLabel: number
   predictionRowsWithoutLabel: number
+  runEndSession?: string | null
+  sessionsWithoutPrediction?: number | null
+  withoutPredictionReason?: 'test_window_past_run_end' | null
 }>
 export type ReliabilityBin = Readonly<{ lower: number; upper: number; count: number; meanPredicted: number | null; observedFrequency: number | null }>
 /**

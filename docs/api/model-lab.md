@@ -62,6 +62,7 @@ Status: **partly served by the backend.** `finance-backend` serves the viewer, t
 - 500 means the stored results failed verification or a stored object no longer exists. It is permanent: the frontoffice reads it as `failed-verification` on this route only and offers no retry. 503 is temporary and keeps the retry.
 - 409 means the run has not completed (queued, running, failed or cancelled). 404 is a test that is not the caller's, or a platform without this route yet.
 - In the thesis detail a test's `status` can be `expired`, and its `cost` is null when what was charged is not recorded.
+- In a variant's detail, `unscored_tail` feeds the run panel's "Last sessions" row: the sessions without a return, without a label and, when `sessions_without_prediction` is above 0, without a prediction, with the reason under it. `run_end_session`, `sessions_without_prediction` and `without_prediction_reason` are optional: absent or null, the row reads as before and the last scored session dates the end of the data; served, `run_end_session` dates it. With `unavailable["unscored_tail.coverage"]` (`coverage_mismatch`, `export_invalid`) no count is shown. Read by `readUnscoredTail` in `lib/model-lab/results.ts`; a new field that does not fit drops the three, not the row.
 
 ## Errors
 

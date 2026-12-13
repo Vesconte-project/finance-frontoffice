@@ -789,7 +789,24 @@ function readUnscoredTail(value: unknown): UnscoredTail {
   need(value.reason === null || value.reason === 'hold_out_cut' || value.reason === 'data_end')
   need(isDay(value.lastSession) && (value.lastBookedSession === null || isDay(value.lastBookedSession)) && (value.lastLabelledSession === null || isDay(value.lastLabelledSession)))
   need(isCount(value.sessionsWithoutReturn) && isCount(value.signalRowsWithoutReturn) && isCount(value.sessionsWithoutLabel) && isCount(value.predictionRowsWithoutLabel))
-  return value as unknown as UnscoredTail
+  const coverage = readTailCoverage(value)
+  return { ...(value as unknown as UnscoredTail), ...(coverage ?? NO_TAIL_COVERAGE) }
+}
+
+const NO_TAIL_COVERAGE = { runEndSession: null, sessionsWithoutPrediction: null, withoutPredictionReason: null } as const
+
+/**
+ * The fold-plan part of `unscored_tail` (ENG-616), read alone: absent reads as null; null when
+ * one of the three does not fit, so the rest of the block still shows and no count is guessed.
+ */
+function readTailCoverage(v: Json): Pick<UnscoredTail, 'runEndSession' | 'sessionsWithoutPrediction' | 'withoutPredictionReason'> | null {
+  const runEndSession = v.runEndSession ?? null
+  const sessionsWithoutPrediction = v.sessionsWithoutPrediction ?? null
+  const withoutPredictionReason = v.withoutPredictionReason ?? null
+  if (!(runEndSession === null || isDay(runEndSession))) return null
+  if (!(sessionsWithoutPrediction === null || isCount(sessionsWithoutPrediction))) return null
+  if (!(withoutPredictionReason === null || withoutPredictionReason === 'test_window_past_run_end')) return null
+  return { runEndSession, sessionsWithoutPrediction, withoutPredictionReason } as Pick<UnscoredTail, 'runEndSession' | 'sessionsWithoutPrediction' | 'withoutPredictionReason'>
 }
 
 const PHASE4 = [['timing', readTiming], ['rowsByFilter', readRowsByFilter], ['leakageAudit', readLeakageAudit], ['signalTest', readSignalTest], ['stress', readStress], ['checkFamilies', readCheckFamilies], ['unscoredTail', readUnscoredTail]] as const
@@ -802,6 +819,7 @@ function withPhase4(value: Json): Json {
     if (value[key] === null) continue
     try {
       out[key] = read(value[key])
+      if (key === 'unscoredTail' && readTailCoverage(value[key] as Json) === null) unavailable['unscoredTail.coverage'] = 'detail_part_unreadable'
     } catch (error) {
       if (!(error instanceof Unreadable)) throw error
       out[key] = null
