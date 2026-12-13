@@ -1523,7 +1523,7 @@ export const STATE_COPY = {
     status: 'empty',
     surface: 'inline',
     statusLabel: 'Empty',
-    title: 'No stocks chosen yet',
+    title: 'No prices yet',
     description: 'Each stock’s years of prices show here.',
     primary: 'Add a stock',
     where: '/lab/new, Stocks step: Prices on file while the run has no stock, by hand or by rule (ENG-879); drawn with no button, the list beside it offers one',
