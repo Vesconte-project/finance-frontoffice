@@ -78,7 +78,7 @@ const FULL = (height: number) => ({ desktop: { width: 1312, height }, tablet: { 
 /** FV-35 (one screen plus one fold): on a phone the lens opens from one line, the composer's fold (components/model-lab/PhoneFold.tsx). */
 const lensOnAPhone = (board: string) => `${board}: no phone board; on a phone the lens opens from one line`
 
-/** Composer boards: "Prices to Nov 11, 2026" beside the title. No price date is served. */
+/** Composer boards: "Prices to Nov 11, 2026" beside the title (the capabilities' or the resolution's `dataset.cutoff`). */
 function PRICES_TO(page: BoardPage, board: string): BoardElement {
   return { id: `${page}.prices-to`, name: 'Prices to', board, at: { desktop: { width: 180, height: 32 }, tablet: { width: 180, height: 32 }, phone: { width: 180, height: 32 } } }
 }

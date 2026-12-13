@@ -257,8 +257,8 @@ async function buildTechnology(page: Page) {
 test('a resolved list reads its research data\'s last day and each stock\'s prices on file (finance-backend #207)', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   await open(page, 'stocks')
-  // Before any resolution nothing is served: both stand in place as Being built.
-  await expect(page.locator('[data-being-built="composer-stocks.prices-to"]')).toBeVisible()
+  // Before any resolution the stamp reads the capabilities' dataset (ENG-827); with no stock, prices on file stand in place.
+  await expect(page.locator('[data-board-element="composer-stocks.prices-to"]')).toHaveAttribute('data-prices-to', /^\d{4}-\d{2}-\d{2}$/)
   await expect(page.locator('[data-being-built="composer-stocks.prices-on-file"]')).toBeVisible()
   await buildTechnology(page)
   const pricesTo = page.locator('[data-board-element="composer-stocks.prices-to"]')
@@ -273,13 +273,32 @@ test('a resolved list reads its research data\'s last day and each stock\'s pric
   await expect(rows.first().getByRole('img')).toHaveAttribute('aria-label', /: prices from [A-Z][a-z]{2} \d{1,2}(, \d{4})? to [A-Z][a-z]{2} \d{1,2}(, \d{4})?$/)
   await expect(onFile.locator('[data-years-used]')).toBeVisible()
   await expect(onFile).toContainText(/This run uses \d+ years?/)
-  // The stamp follows the step on screen: later steps keep the date; the Job step keeps it Being built.
+  // The stamp follows the step on screen and keeps the date on every step, the Job step too (ENG-827).
   await rail(page).getByRole('button', { name: /Rules/ }).click()
   await expect(page).toHaveURL(/step=rules/)
   await expect(page.locator('[data-board-element="composer-rules.prices-to"]')).toHaveAttribute('data-prices-to', /^\d{4}-\d{2}-\d{2}$/)
   await rail(page).getByRole('button', { name: /Job/ }).click()
   await expect(page).toHaveURL(/step=job/)
-  await expect(page.locator('[data-being-built="composer-job.prices-to"]')).toBeVisible()
+  await expect(page.locator('[data-board-element="composer-job.prices-to"]')).toHaveAttribute('data-prices-to', /^\d{4}-\d{2}-\d{2}$/)
+  await expect(page.locator('[data-being-built="composer-job.prices-to"]')).toHaveCount(0)
+})
+
+test('stocks picked by hand are resolved for their prices on file (ENG-827)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  // A thesis's own list opens as stocks picked by hand: they are asked for their spans, never changed.
+  await preview(page, 'role=investor')
+  const id = await thesisId(page)
+  const asked = page.waitForRequest((request) => request.method() === 'POST' && request.url().includes('universes/resolve'))
+  await page.goto(`/lab/new?thesis=${id}&edit=1&step=stocks`)
+  const body = JSON.parse((await asked).postData() ?? '{}')
+  expect(body.rule).toEqual({ kind: 'list', ref: null, cap: null })
+  expect(body.tickers).toEqual(['AAPL', 'MSFT', 'NVDA', 'COST', 'V', 'LLY'])
+  const onFile = page.locator('[data-prices-on-file]')
+  await expect(onFile).toBeVisible({ timeout: 30_000 })
+  await expect(page.locator('[data-being-built="composer-stocks.prices-on-file"]')).toHaveCount(0)
+  await expect(onFile.locator('[data-price-span]')).toHaveCount(6)
+  await expect(onFile.locator('[data-price-span="AAPL"]').getByRole('img')).toHaveAttribute('aria-label', /^AAPL: prices from /)
+  await expect(rail(page)).toContainText('6 stocks')
 })
 
 test('a null cutoff or day keeps its served reason; a platform before #207 keeps Being built', async ({ page }) => {

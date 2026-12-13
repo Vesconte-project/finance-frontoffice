@@ -5,6 +5,7 @@ import { useId, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import BeingBuilt, { BeingBuiltCell, BeingBuiltHead } from '@/components/ui/BeingBuilt'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
+import PricesStamp from '@/components/model-lab/frame/PricesStamp'
 import FamilyMark from '@/components/model-lab/frame/FamilyMark'
 import { capabilityTag, type CapabilityBlock, type CapabilityJob, type CapabilityOption, type FeatureEntry } from '@/lib/model-lab/capabilities'
 import { catalogueRows, reportChips, walkSchedule, TRADING_DAYS_PER_YEAR, type SelectedFeature } from '@/lib/model-lab/composer-board'
@@ -17,7 +18,7 @@ import { labHref } from '@/lib/model-lab/ia'
 import { formatDay } from '@/lib/format-date'
 import MissingValue from '@/components/ui/MissingValue'
 import type { PricesOnFileView } from '@/lib/model-lab/price-spans'
-import { reasonText, reasonWord } from '@/lib/model-lab/results'
+import { composerStamp, type DatasetStamp } from '@/lib/model-lab/dataset'
 import { useResolvedDataset } from './ResolvedDataset'
 import { cn } from '@/lib/utils'
 import type { ThesisContext } from '@/lib/model-lab/theses'
@@ -42,26 +43,18 @@ function SubHead({ children, aside, id }: { children: React.ReactNode; aside?: R
 
 /**
  * Composer0..7, beside the title: "Prices to Nov 11, 2026", marked for the step on screen
- * (`?step=` changes in place). From the Stocks step on, once the stocks resolve, it reads the
- * research dataset's cutoff (finance-backend #207 `resolved.dataset.cutoff`): the day the data a
- * new run would use ends; a cutoff not recorded says so. Before that, or on a platform that does
- * not serve it, it stands in place as Being built.
+ * (`?step=` changes in place). It reads the research dataset a new run would use from the
+ * capabilities (`stamp`, finance-backend #207 top-level `dataset`) on every step; once the stocks
+ * resolve, the resolution's own `resolved.dataset` takes its place. A cutoff not recorded, or a
+ * dataset served as null, names the served reason in the dashed mark; only a platform that sends
+ * neither key keeps it in place as Being built (ENG-827, as the Lab home's stamp).
  */
-export function PricesTo() {
+export function PricesTo({ stamp }: { stamp: DatasetStamp }) {
   const step = parseStep(useSearchParams().get('step'))
-  const dataset = useResolvedDataset()
+  const shown = composerStamp(useResolvedDataset(), stamp)
   const element = `composer-${step}.prices-to`
-  if (step === 'job' || !dataset) return <BeingBuiltCell subject="Prices to" width={180} height={32} element={element} />
-  return (
-    <span className="inline-flex h-8 min-w-[180px] items-center justify-center gap-1.5 rounded-full border border-[var(--line)] px-3 text-caption text-content-secondary" data-prices-to={dataset.cutoff ?? 'missing'} {...boardElement(element)}>
-      Prices to
-      {dataset.cutoff ? (
-        <span className="font-mono text-content-primary">{formatDay(dataset.cutoff)}</span>
-      ) : (
-        <MissingValue variant="mark" reason={reasonWord(dataset.unavailable.cutoff ?? 'not_recorded')} detail={reasonText(dataset.unavailable.cutoff ?? 'not_recorded')} subject="Prices to" />
-      )}
-    </span>
-  )
+  if (shown.state === 'not-served') return <BeingBuiltCell subject="Prices to" width={180} height={32} element={element} />
+  return <PricesStamp stamp={shown} element={element} width={180} height={32} className="justify-center rounded-full border border-[var(--line)] px-3" />
 }
 
 /* ---------- Composer1: the job ---------- */
@@ -250,8 +243,9 @@ export function ReportShows({ job, blocks }: { job: CapabilityJob | null; blocks
 /**
  * Composer2 "Prices on file": each stock's prices in the research data, first to last day, on one
  * axis, with the years this run uses outlined from the data's last day back (finance-backend #207
- * `resolved.price_spans`). A null day keeps its mark and served reason. With no span served (a
- * hand-picked list is not resolved; an older platform), it stands in place as Being built.
+ * `resolved.price_spans`), for a rule's list and for stocks picked by hand alike (ENG-827). A null
+ * day keeps its mark and served reason. With no span served (no stock yet; an older platform), it
+ * stands in place as Being built.
  */
 export function PricesOnFile({ view }: { view: PricesOnFileView | null }) {
   if (!view) {
