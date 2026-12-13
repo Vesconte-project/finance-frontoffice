@@ -770,6 +770,44 @@ test('rows without a probability and rows without a label yet are read and named
   await refused({ ...split.reliability, rows_without_label: 'two' })
 })
 
+test('the sessions no fold scores before the run ends are counted on the same line, and the data ends when the run does (ENG-616)', async () => {
+  const tail = { version: 1, reason: 'data_end', last_session: '2026-01-07', last_booked_session: '2026-01-05', sessions_without_return: 2, signal_rows_without_return: 4, last_labelled_session: '2026-01-06', sessions_without_label: 1, prediction_rows_without_label: 2 }
+  const covered = { ...tail, run_end_session: '2026-01-12', sessions_without_prediction: 3, without_prediction_reason: 'test_window_past_run_end' }
+  const read = async (unscored_tail: unknown, unavailable: Record<string, string> = {}) => parseVariantDetail(camelizeKeys({ ...(snakeizeKeys(await detailWith(B27_PREDICTION, {})) as Record<string, unknown>), unscored_tail, unavailable }))
+  const d = await read(covered)
+  assert.equal(d.unscoredTail?.runEndSession, '2026-01-12')
+  assert.equal(d.unscoredTail?.sessionsWithoutPrediction, 3)
+  assert.equal(d.unscoredTail?.withoutPredictionReason, 'test_window_past_run_end')
+  // The data ends at the run's end, not at the last scored session.
+  assert.deepEqual(unscoredTailLine(d.unscoredTail), { value: '2 without a return · 1 without a label · 3 without a prediction', why: 'Data ends Jan 12, 2026 · next test window runs past it' })
+  assert.deepEqual(unscoredTailLine((await read({ ...covered, reason: 'hold_out_cut', sessions_without_label: 0 })).unscoredTail), { value: '2 without a return · 3 without a prediction', why: 'Hold-out sealed after Jan 12, 2026 · next test window runs past it' })
+  // Only the fold gap: the line is still drawn, from the run's end.
+  assert.deepEqual(unscoredTailLine((await read({ ...covered, reason: null, sessions_without_return: 0, sessions_without_label: 0 })).unscoredTail), { value: '3 without a prediction', why: 'Run ends Jan 12, 2026 · next test window runs past it' })
+  // The line names no noun, so one session reads the same way.
+  assert.equal(unscoredTailLine((await read({ ...covered, sessions_without_prediction: 1 })).unscoredTail)?.value, '2 without a return · 1 without a label · 1 without a prediction')
+  // Zero says nothing new, but the run's end still dates the data.
+  assert.deepEqual(unscoredTailLine((await read({ ...covered, sessions_without_prediction: 0, without_prediction_reason: null })).unscoredTail), { value: '2 without a return · 1 without a label', why: 'Data ends Jan 12, 2026' })
+  assert.equal(unscoredTailLine((await read({ ...covered, reason: null, sessions_without_return: 0, sessions_without_label: 0, sessions_without_prediction: 0, without_prediction_reason: null })).unscoredTail), null)
+  // Null (a run that recorded nothing) and absent (an older backend) read the same as before.
+  const before = { value: '2 without a return · 1 without a label', why: 'Data ends Jan 7, 2026' }
+  assert.deepEqual(unscoredTailLine((await read({ ...tail, run_end_session: null, sessions_without_prediction: null, without_prediction_reason: null })).unscoredTail), before)
+  assert.deepEqual(unscoredTailLine((await read(tail)).unscoredTail), before)
+  // A plan that does not match what was scored, or a bad export: no number is guessed, and the reason is kept.
+  for (const reason of ['coverage_mismatch', 'export_invalid']) {
+    const off = await read({ ...tail, run_end_session: null, sessions_without_prediction: null, without_prediction_reason: null }, { 'unscored_tail.coverage': reason })
+    assert.deepEqual(unscoredTailLine(off.unscoredTail), before)
+    assert.equal(off.unavailable['unscoredTail.coverage'], reason)
+  }
+  // New fields that do not fit are dropped alone: the rest of the line still shows.
+  for (const wrong of [{ sessions_without_prediction: -1 }, { sessions_without_prediction: 1.5 }, { run_end_session: 'January' }, { without_prediction_reason: 'later' }]) {
+    const bad = await read({ ...covered, ...wrong })
+    assert.equal(bad.unscoredTail?.sessionsWithoutPrediction, null)
+    assert.equal(bad.unscoredTail?.runEndSession, null)
+    assert.equal(bad.unavailable['unscoredTail.coverage'], 'detail_part_unreadable')
+    assert.deepEqual(unscoredTailLine(bad.unscoredTail), before)
+  }
+})
+
 test('the last sessions without a return or a label are read and said in a few words, with why (ENG-667)', async () => {
   const tail = { version: 1, reason: 'data_end', last_session: '2026-01-07', last_booked_session: '2026-01-05', sessions_without_return: 2, signal_rows_without_return: 4, last_labelled_session: '2026-01-06', sessions_without_label: 1, prediction_rows_without_label: 2 }
   const read = async (unscored_tail: unknown, unavailable: Record<string, string> = {}) => parseVariantDetail(camelizeKeys({ ...(snakeizeKeys(await detailWith(B27_PREDICTION, {})) as Record<string, unknown>), unscored_tail, unavailable }))

@@ -116,19 +116,24 @@ export function reliabilityCounts(r: PredictionReliability): Array<[string, numb
 }
 
 /**
- * The run's last sessions left without a return or a label, and why (ENG-667), for the run panel.
- * Nothing when no session is left out, the block is unavailable, or the backend is older.
+ * The run's last sessions left without a return, a label or a prediction, and why (ENG-667,
+ * ENG-616), for the run panel. The data ends at the run's end when the backend serves it; the
+ * last scored session stands in for it on an older backend. Nothing when no session is left
+ * out, the block is unavailable, or the backend is older.
  */
 export function unscoredTailLine(tail: UnscoredTail | null | undefined): Readonly<{ value: string; why: string }> | null {
-  if (!tail || tail.reason === null) return null
+  if (!tail) return null
+  const unpredicted = tail.sessionsWithoutPrediction ?? 0
   const parts = [
-    tail.sessionsWithoutReturn ? `${tail.sessionsWithoutReturn} without a return` : null,
-    tail.sessionsWithoutLabel ? `${tail.sessionsWithoutLabel} without a label` : null,
+    tail.reason !== null && tail.sessionsWithoutReturn ? `${tail.sessionsWithoutReturn} without a return` : null,
+    tail.reason !== null && tail.sessionsWithoutLabel ? `${tail.sessionsWithoutLabel} without a label` : null,
+    unpredicted ? `${unpredicted} without a prediction` : null,
   ].filter((p): p is string => p !== null)
   if (!parts.length) return null
-  const day = formatFullDay(tail.lastSession)
-  const why = tail.reason === 'hold_out_cut' ? `Hold-out sealed after ${day}` : `Data ends ${day}`
-  return { value: parts.join(' · '), why }
+  const day = formatFullDay(tail.runEndSession ?? tail.lastSession)
+  const end = tail.reason === 'hold_out_cut' ? `Hold-out sealed after ${day}` : tail.reason === 'data_end' ? `Data ends ${day}` : `Run ends ${day}`
+  const past = unpredicted && tail.withoutPredictionReason === 'test_window_past_run_end' ? ' · next test window runs past it' : ''
+  return { value: parts.join(' · '), why: `${end}${past}` }
 }
 
 export function baseRateView(detail: VariantDetail | null): BaseRateView {
