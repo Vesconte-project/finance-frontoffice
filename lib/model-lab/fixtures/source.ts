@@ -85,8 +85,9 @@ import { DAILY_NOT_SERVED, PREVIEW_NOT_SERVED, type ModelDaily, type PanelPrevie
 import { parseFeatureUse, type FeatureUse } from '../feature-use'
 import type { FeatureBoard, LensAsk } from '../feature-board'
 import { madeUpFeatureStatistics } from './feature-stats'
-import { parseEvidenceResponse, type EvidenceTarget, type FeatureEvidence } from '../feature-stats'
+import { parseEvidenceResponse, parseMapResponse, type EvidenceTarget, type FeatureEvidence, type FeatureMap } from '../feature-stats'
 import { FEATURE_EVIDENCE_SYNTHETIC } from './feature-evidence'
+import { FEATURE_MAP_SYNTHETIC } from './feature-map'
 import { fixtureFeatureUse, withBe40Catalogue, withoutCatalogue } from './feature-use'
 import type { RemovalOutcome, RemovalTarget } from '../removals'
 import { withStoredWarnings, type WarningsFixture } from './warnings'
@@ -1586,6 +1587,15 @@ export class FixtureSource implements ModelLabSource {
     const evidence = parseEvidenceResponse({ artifact: structuredClone(FEATURE_EVIDENCE_SYNTHETIC), exposure: null }, target)
     if (!evidence) throw new ModelLabError('upstream')
     return evidence
+  }
+
+  /** The engine's label-free map (written on the same synthetic panel), through the backend source's reader. */
+  async featureMap(): Promise<FeatureMap | null> {
+    if (this.state.plan !== 'internal') throw new ModelLabError('forbidden')
+    if (this.state.featureStats !== 'made-up') return null
+    const map = parseMapResponse({ artifact: structuredClone(FEATURE_MAP_SYNTHETIC), exposure: null })
+    if (!map) throw new ModelLabError('upstream')
+    return map
   }
 }
 

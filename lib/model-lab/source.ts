@@ -29,7 +29,7 @@ import type {
 import type { LabReadModels } from './read-models'
 import type { FeatureUse } from './feature-use'
 import type { FeatureBoard, LensAsk } from './feature-board'
-import type { EvidenceTarget, FeatureEvidence } from './feature-stats'
+import type { EvidenceTarget, FeatureEvidence, FeatureMap } from './feature-stats'
 import type { PanelJoin } from './panel-join'
 import type { RatingKey, RatingsComparison, RatingsRead, RatingsWindow } from './ratings'
 import type { ModelDaily, PanelPreview } from './daily'
@@ -148,4 +148,10 @@ export interface ModelLabSource extends LabReadModels {
    * reader refuses, `upstream`.
    */
   featureStatistics(target: EvidenceTarget): Promise<FeatureEvidence | null>
+  /**
+   * The engine's label-free map (`feature-stats.ts`, `GET FEATURE_EVIDENCE_ROUTE` without a target): groups, "Same as",
+   * units, data health and the trust line, no number computed from a return. Null while the route is not served
+   * (404); below the internal plan, `forbidden`; an answer the reader refuses, `upstream`.
+   */
+  featureMap(): Promise<FeatureMap | null>
 }
