@@ -308,7 +308,7 @@ for (const width of [320, 390, 768, 1200, 1265, 1280]) {
     await page.setViewportSize({ width, height: 800 })
     // The run report and compare hold the densest xl: grids, narrowest between 1200 and 1279 px.
     const run = `/lab/runs/${fixtureId('test:one-2')}`
-    const compare = `/lab/compare?runs=${fixtureId('test:one-1')},${fixtureId('test:one-2')}`
+    const compare = `/lab/compare?runs=${fixtureId('test:one-1')},${fixtureId('test:one-4')}`
     for (const path of ['/lab', '/lab/new', '/lab/panels', '/alerts', '/lab/review', '/lab/models', run, compare]) {
       await page.goto(path)
       await streamed(page)
