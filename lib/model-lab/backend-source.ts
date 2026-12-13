@@ -63,7 +63,7 @@ import { removalRefusal, type RemovalOutcome, type RemovalTarget } from './remov
 import { parseRunSettings, runSettingsRefusal, type RunSettingsOutcome } from './run-settings'
 import { parseFeatureUse, type FeatureUse } from './feature-use'
 import type { FeatureBoard } from './feature-board'
-import { FEATURE_EVIDENCE_ROUTE, parseFeatureEvidence, type FeatureEvidence } from './feature-stats'
+import { featureEvidencePath, parseEvidenceResponse, type EvidenceTarget, type FeatureEvidence } from './feature-stats'
 import { JOIN_NOT_SERVED, parsePanelJoin, type PanelJoin } from './panel-join'
 import { COMPARISON_NOT_SERVED, RATINGS_NOT_SERVED, type RatingsComparison, type RatingsRead } from './ratings'
 import { DAILY_NOT_SERVED, PREVIEW_NOT_SERVED, type ModelDaily, type PanelPreview } from './daily'
@@ -340,20 +340,21 @@ export class BackendSource implements ModelLabSource {
   /** The round-3 boards' pictures have no route: nothing is requested, nothing is drawn but "Being built". */
   featureBoard = async (): Promise<FeatureBoard | null> => null
   /**
-   * B1 (ENG-590, not served yet): the engine's evidence artifact, read raw and strict (`feature-stats.ts`):
+   * B1 (ENG-590, not served yet): the engine's evidence artifact for one target, wrapped as `{artifact, exposure}`,
+   * read raw and strict (`feature-stats.ts`):
    * group ids and family names are keys of the artifact that `camelizeKeys` would change. A 404 (no route
    * yet) is "not served", never an error; a 403 (`internal_plan_required`) stays `forbidden`, the lock.
    */
-  async featureStatistics(): Promise<FeatureEvidence | null> {
+  async featureStatistics(target: EvidenceTarget): Promise<FeatureEvidence | null> {
     let body: unknown
     try {
-      const response = await this.session.request(this.scoped(FEATURE_EVIDENCE_ROUTE))
+      const response = await this.session.request(this.scoped(featureEvidencePath(target)))
       body = await response.json()
     } catch (error) {
       if (error instanceof PlatformError && error.status === 404) return null
       throw toModelLabError(error)
     }
-    const evidence = parseFeatureEvidence(body)
+    const evidence = parseEvidenceResponse(body, target)
     if (!evidence) throw new ModelLabError('upstream')
     return evidence
   }

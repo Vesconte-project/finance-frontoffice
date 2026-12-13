@@ -13,7 +13,7 @@ import {
   ALWAYS_IN, OUTSIDE_FAMILIES, PAGE_SIZE, catalogueRows, catalogueTable, catalogueView, compareSets, findFeature, isFeatureId, lagText, modelsText,
   pagerPages, parseCatalogueQuery, pickedSets, sourceTiles, sourceWord, timingCell, timingWord, vesconteSets,
 } from '../lib/model-lab/feature-lab'
-import { FEATURE_EVIDENCE_ROUTE, parseFeatureEvidence, readFeatureEvidence } from '../lib/model-lab/feature-stats'
+import { FEATURE_EVIDENCE_ROUTE, featureEvidencePath, parseEvidenceResponse, parseFeatureEvidence, readFeatureEvidence } from '../lib/model-lab/feature-stats'
 import { FEATURE_EVIDENCE_SYNTHETIC } from '../lib/model-lab/fixtures/feature-evidence'
 import { USE_LOCKED_REASON, modelCount, ordinal, parseFeatureUse, readFeatureUse, usedBy } from '../lib/model-lab/feature-use'
 import { LAB_NAV, PLACE_BUILT, labEntries, labHref } from '../lib/model-lab/ia'
@@ -342,37 +342,106 @@ test('the reader refuses another schema, another version, a missing field or a n
     const f = (a.features as Json[])[0]
     ;((f.horizons as Json[])[0] as Json).interval_90 = { low: 0.1, high: -0.1 }
   }, 'an interval upside down')
+  refuse((a) => { a.kind = 'map' }, 'a served artifact that says it is the map')
+  refuse((a) => { delete (a.shrinkage as Json).left_out }, 'no left_out')
+  refuse((a) => { (a.shrinkage as Json).within_family_cannot_be_told_apart = null }, 'the table mark null without its reason')
+  refuse((a) => { (((a.shrinkage as Json).total_spread as Json)).upper_bound = null }, 'a spread bound null without its reason')
+  refuse((a) => { delete (a.features as Json[])[0].admissibility }, 'a record without admissibility')
+  refuse((a) => {
+    const series = (a.features as Json[])[0].period_series as Json
+    ;(series.links as unknown[])[0] = null
+  }, 'a period link null without its reason')
+  refuse((a) => {
+    const series = (a.features as Json[])[0].period_series as Json
+    ;(series.links as unknown[]).push(0.01)
+  }, 'period links off the period grid')
+  refuse((a) => {
+    const f = (a.features as Json[])[0]
+    f.horizons = (f.horizons as Json[]).filter((h) => h.horizon !== 21)
+  }, 'a record without the display horizon')
+  refuse((a) => { (a.sufficiency as Json).horizon = 5 }, 'a trust line at another horizon')
+  refuse((a) => { (a.groups as Json[])[0].evidence_of = 'rsi_14' }, 'a group whose evidence is not its own')
   assert.equal(parseFeatureEvidence(null), null)
   assert.equal(parseFeatureEvidence([]), null)
 })
 
+test('the reader takes what the engine writes when it refuses: table shrinkage refused, a group with no admissible member, a group left out', () => {
+  // `feature_shrinkage.shrinkage_layer` with too few groups: nothing shrunk, every number null with the reason.
+  const refusedTable = ARTIFACT()
+  const section = refusedTable.shrinkage as Json
+  const why = 'too_few_groups'
+  for (const name of ['model', 'pooled', 'total_spread', 'between_family_spread', 'within_family_spread', 'median_standard_error', 'within_family_cannot_be_told_apart', 'family_values']) section[name] = null
+  section.null_reasons = Object.fromEntries(['model', 'pooled', 'total_spread', 'between_family_spread', 'within_family_spread', 'median_standard_error', 'within_family_cannot_be_told_apart', 'family_values'].map((n) => [n, why]))
+  section.left_out = { 'group:rolling_vol_20': 'zero_standard_error' }
+  for (const g of refusedTable.groups as Json[]) {
+    const record = g.shrinkage as Json
+    for (const name of Object.keys(record)) if (name !== 'null_reasons') record[name] = null
+    record.null_reasons = Object.fromEntries(Object.keys(record).filter((n) => n !== 'null_reasons').map((n) => [n, why]))
+  }
+  const table = parseFeatureEvidence(refusedTable)
+  assert.ok(table)
+  assert.equal(table.shrinkage.pooled, null)
+  assert.equal(table.shrinkage.nullReasons.pooled, why)
+  assert.deepEqual(table.shrinkage.leftOut, { 'group:rolling_vol_20': 'zero_standard_error' })
+  assert.ok(table.groups.every((g) => g.shrinkage.shrunk === null && g.shrinkage.nullReasons.shrunk === why))
+  // A group whose members are all kept out of the composite: no evidence, and the reason.
+  const lonely = ARTIFACT()
+  const g = (lonely.groups as Json[])[0]
+  g.composite = null
+  g.evidence_of = null
+  g.evidence = null
+  g.null_reasons = { composite: 'no_admissible_member', evidence_of: 'no_admissible_member', evidence: 'no_admissible_member' }
+  ;(g.members as Json[])[0].exclusions = ['no_cross_section']
+  const read = parseFeatureEvidence(lonely)
+  assert.ok(read)
+  assert.equal(read.groups[0].evidence, null)
+  assert.equal(read.groups[0].nullReasons.evidence, 'no_admissible_member')
+  assert.deepEqual(read.groups[0].members[0].exclusions, ['no_cross_section'])
+})
+
+test('the route answers for one target, wrapped: the map, another target or a bare artifact is refused', () => {
+  const wrapped = (artifact: unknown, exposure: unknown = { event_id: 'ev-1' }) => ({ artifact, exposure })
+  assert.equal(featureEvidencePath('forward_risk'), `${FEATURE_EVIDENCE_ROUTE}?target=forward_risk`)
+  const read = parseEvidenceResponse(wrapped(ARTIFACT()), 'forward_total_return')
+  assert.ok(read)
+  assert.equal(read.exposureEventId, 'ev-1')
+  assert.equal(parseEvidenceResponse(wrapped(ARTIFACT(), null), 'forward_total_return')?.exposureEventId, null)
+  assert.equal(parseEvidenceResponse(ARTIFACT(), 'forward_total_return'), null, 'a bare artifact')
+  assert.equal(parseEvidenceResponse(wrapped(ARTIFACT()), 'forward_risk'), null, 'another target than asked')
+  assert.equal(parseEvidenceResponse(wrapped(ARTIFACT(), { event_id: '' }), 'forward_total_return'), null, 'an exposure without its event')
+  const map = { schema: 'ml_lab.feature_map', schema_version: 1, kind: 'map', label_free: true, price_free: false }
+  assert.equal(parseEvidenceResponse(wrapped(map), 'forward_total_return'), null, 'the map')
+})
+
 test('BackendSource reads the evidence route: the artifact served, 404 not served, 403 the lock, a bad artifact failed', async () => {
-  const served = backend({ [EVIDENCE]: [200, ARTIFACT()] })
-  const read = await readFeatureEvidence(() => served.src.featureStatistics())
+  const target = 'forward_total_return'
+  const served = backend({ [EVIDENCE]: [200, { artifact: ARTIFACT(), exposure: { event_id: 'ev-1' } }] })
+  const read = await readFeatureEvidence(() => served.src.featureStatistics(target))
   assert.equal(read.kind, 'served')
-  if (read.kind === 'served') assert.deepEqual(read.evidence, parseFeatureEvidence(ARTIFACT()))
-  assert.deepEqual(served.calls, ['/v1/model-lab/features/evidence?account_id=7c9e6679-7425-40de-944b-e07fc1f90ae7'])
+  if (read.kind === 'served') assert.deepEqual(read.evidence, parseFeatureEvidence(ARTIFACT(), 'ev-1'))
+  assert.deepEqual(served.calls, ['/v1/model-lab/features/evidence?target=forward_total_return&account_id=7c9e6679-7425-40de-944b-e07fc1f90ae7'])
   // B1 is not built yet: the route answers 404 and the page stays "Being built".
-  assert.equal(await backend({}).src.featureStatistics(), null)
-  assert.deepEqual(await readFeatureEvidence(() => backend({}).src.featureStatistics()), { kind: 'not-served' })
+  assert.equal(await backend({}).src.featureStatistics(target), null)
+  assert.deepEqual(await readFeatureEvidence(() => backend({}).src.featureStatistics(target)), { kind: 'not-served' })
   // Below the internal plan the backend answers 403 `internal_plan_required`: the lock, worded as "Used by" is.
   const locked = backend({ [EVIDENCE]: [403, { detail: 'internal_plan_required' }] })
-  await assert.rejects(locked.src.featureStatistics(), (e: unknown) => e instanceof ModelLabError && e.code === 'forbidden')
-  assert.deepEqual(await readFeatureEvidence(() => locked.src.featureStatistics()), { kind: 'locked', reason: USE_LOCKED_REASON })
+  await assert.rejects(locked.src.featureStatistics(target), (e: unknown) => e instanceof ModelLabError && e.code === 'forbidden')
+  assert.deepEqual(await readFeatureEvidence(() => locked.src.featureStatistics(target)), { kind: 'locked', reason: USE_LOCKED_REASON })
   const old = ARTIFACT()
   old.schema_version = 2
-  const failed = await readFeatureEvidence(() => backend({ [EVIDENCE]: [200, old] }).src.featureStatistics())
+  const failed = await readFeatureEvidence(() => backend({ [EVIDENCE]: [200, { artifact: old }] }).src.featureStatistics(target))
   assert.equal(failed.kind, 'failed')
   if (failed.kind === 'failed') assert.equal(failed.error.code, 'upstream')
-  assert.equal((await readFeatureEvidence(() => backend({ [EVIDENCE]: [503, {}] }).src.featureStatistics())).kind, 'failed')
+  assert.equal((await readFeatureEvidence(() => backend({ [EVIDENCE]: [503, {}] }).src.featureStatistics(target))).kind, 'failed')
 })
 
 test('the fixture source serves the engine artifact on the internal plan, the lock below it, and none as production', async () => {
   const internal = { ...DEFAULT_FIXTURE_STATE, plan: 'internal' as const }
-  const served = await readFeatureEvidence(() => new FixtureSource(internal).featureStatistics())
+  const served = await readFeatureEvidence(() => new FixtureSource(internal).featureStatistics('forward_total_return'))
   assert.equal(served.kind, 'served')
-  assert.deepEqual(await readFeatureEvidence(() => new FixtureSource({ ...DEFAULT_FIXTURE_STATE }).featureStatistics()), { kind: 'locked', reason: USE_LOCKED_REASON })
-  assert.deepEqual(await readFeatureEvidence(() => new FixtureSource({ ...internal, featureStats: 'none' }).featureStatistics()), { kind: 'not-served' })
+  assert.deepEqual(await readFeatureEvidence(() => new FixtureSource(internal).featureStatistics('forward_risk')), { kind: 'not-served' })
+  assert.deepEqual(await readFeatureEvidence(() => new FixtureSource({ ...DEFAULT_FIXTURE_STATE }).featureStatistics('forward_total_return')), { kind: 'locked', reason: USE_LOCKED_REASON })
+  assert.deepEqual(await readFeatureEvidence(() => new FixtureSource({ ...internal, featureStats: 'none' }).featureStatistics('forward_total_return')), { kind: 'not-served' })
 })
 
 /* ---------- the fixture states ---------- */

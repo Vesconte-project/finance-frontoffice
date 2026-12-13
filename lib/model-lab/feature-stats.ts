@@ -14,6 +14,12 @@
  * artifact unread: the per-date side file, the conditions, the reference models, the pipeline check.
  * Keys are read as served (snake_case) and mapped field by field: feature names, group ids
  * (`group:ret_20d`) and family names are values and keys of the artifact, and stay as they are.
+ *
+ * The route (B1) is not built. What it will answer is recorded in ENG-590 and in the Feature Lab goal
+ * check (station `scripts/goals/feature_lab/README.md`): the artifact under `artifact`, beside
+ * response-level fields such as `exposure` (the exposure event the read wrote); with `target=` the
+ * evidence for that target, without it the label-free map (`ml_lab.feature_map`, stage A), which this
+ * reader does not take.
  */
 
 import { ModelLabError } from './contract'
@@ -21,6 +27,11 @@ import { USE_LOCKED_REASON } from './feature-use'
 
 /** The platform route that serves the artifact (finance-backend B1, ENG-590; not served yet). The one place the path lives. */
 export const FEATURE_EVIDENCE_ROUTE = '/model-lab/features/evidence'
+
+/** The evidence read for one target: the engine writes one artifact per target, and without a target the route serves the map. */
+export function featureEvidencePath(target: EvidenceTarget): string {
+  return `${FEATURE_EVIDENCE_ROUTE}?target=${encodeURIComponent(target)}`
+}
 
 export const EVIDENCE_SCHEMA = 'ml_lab.feature_evidence'
 export const EVIDENCE_SCHEMA_VERSION = 26
@@ -66,9 +77,11 @@ export type EvidenceRecord = Readonly<{
   horizons: readonly HorizonLink[] | null
   featureMemory: FeatureMemory | null
   shiftBand: ShiftBand | null
-  /** The display horizon's link per period, aligned to `periodStarts`; a null is a refused period. */
+  /** The display horizon's link per period, aligned to `periodStarts`; a null is a refused period (reason in `periodLinkNullReasons`). */
   periodLinks: readonly (number | null)[] | null
-  admissibility: Admissibility | null
+  /** A null period link's position, as text, to its reason. */
+  periodLinkNullReasons: NullReasons
+  admissibility: Admissibility
   nullReasons: NullReasons
 }>
 
@@ -141,7 +154,9 @@ export type FeatureEvidence = Readonly<{
   features: readonly EvidenceRecord[]
   groups: readonly EvidenceGroup[]
   periodStarts: readonly string[]
-  shrinkage: TableShrinkage | null
+  shrinkage: TableShrinkage
+  /** The exposure event the read wrote (`exposure.event_id`); null when the response carries none. */
+  exposureEventId: string | null
 }>
 
 /* ---------- the reader ---------- */
@@ -230,15 +245,19 @@ function record(v: unknown, where: string): EvidenceRecord {
   const nulls = reasons(raw.null_reasons, `${where}.null_reasons`)
   const role = raw.role === 'cross_sectional' || raw.role === 'market_series' ? raw.role : fail(`${where}.role`)
   const periodSeries = reasoned(raw, 'period_series', obj, nulls, where)
+  const periodLinkNullReasons = periodSeries === null ? {} : reasons(periodSeries.link_null_reasons, `${where}.period_series.link_null_reasons`)
+  const periodLinks = periodSeries === null ? null : arr(periodSeries.links, `${where}.period_series.links`).map((x, i) =>
+    x === null ? (String(i) in periodLinkNullReasons ? null : fail(`${where}.period_series.links[${i}]: null without a reason`)) : num(x, `${where}.period_series.links[${i}]`))
   return {
     feature: str(raw.feature, `${where}.feature`),
     role,
     horizons: reasoned(raw, 'horizons', (h, w) => arr(h, w).map((x, i) => horizonLink(x, `${w}[${i}]`)), nulls, where),
     featureMemory: reasoned(raw, 'feature_memory', featureMemory, nulls, where),
     shiftBand: reasoned(raw, 'shift_band', shiftBand, nulls, where),
-    periodLinks: periodSeries === null ? null : arr(periodSeries.links, `${where}.period_series.links`).map((x, i) => orNull(num)(x, `${where}.period_series.links[${i}]`)),
-    // A schema 26 record always carries it (schema 25 had none and is refused); null only for a market series.
-    admissibility: raw.admissibility === null ? null : admissibility(raw.admissibility, `${where}.admissibility`),
+    periodLinks,
+    periodLinkNullReasons,
+    // Every schema 26 record carries it, a market series' too (schema 25 had none and is refused).
+    admissibility: admissibility(raw.admissibility, `${where}.admissibility`),
     nullReasons: nulls,
   }
 }
@@ -288,14 +307,14 @@ function group(v: unknown, where: string): EvidenceGroup {
 function tableShrinkage(v: unknown, where: string): TableShrinkage {
   const raw = obj(v, where)
   const nulls = reasons(raw.null_reasons, `${where}.null_reasons`)
-  const pooled = raw.pooled === null || raw.pooled === undefined ? null : obj(raw.pooled, `${where}.pooled`)
-  const spread = raw.total_spread === null || raw.total_spread === undefined ? null : obj(raw.total_spread, `${where}.total_spread`)
-  const leftOut = raw.left_out === undefined ? {} : reasons(raw.left_out, `${where}.left_out`)
+  const pooled = reasoned(raw, 'pooled', obj, nulls, where)
+  const spread = reasoned(raw, 'total_spread', obj, nulls, where)
+  const spreadNulls = spread === null ? {} : reasons(spread.null_reasons, `${where}.total_spread.null_reasons`)
   return {
     pooled: pooled === null ? null : { value: num(pooled.value, `${where}.pooled.value`), low: num(pooled.low, `${where}.pooled.low`), high: num(pooled.high, `${where}.pooled.high`) },
-    leftOut,
-    totalSpreadUpperBound: spread === null ? null : orNull(num)(spread.upper_bound, `${where}.total_spread.upper_bound`),
-    cannotBeToldApart: raw.within_family_cannot_be_told_apart === undefined ? null : orNull(bool)(raw.within_family_cannot_be_told_apart, `${where}.within_family_cannot_be_told_apart`),
+    leftOut: reasons(raw.left_out, `${where}.left_out`),
+    totalSpreadUpperBound: spread === null ? null : reasoned(spread, 'upper_bound', num, spreadNulls, `${where}.total_spread`),
+    cannotBeToldApart: reasoned(raw, 'within_family_cannot_be_told_apart', bool, nulls, where),
     nullReasons: nulls,
   }
 }
@@ -304,10 +323,12 @@ function tableShrinkage(v: unknown, where: string): TableShrinkage {
  * The artifact as served, read strictly: another schema or version, a missing field, or a null
  * without its reason is refused (`null`), so a page never draws half an artifact.
  */
-export function parseFeatureEvidence(body: unknown): FeatureEvidence | null {
+export function parseFeatureEvidence(body: unknown, exposureEventId: string | null = null): FeatureEvidence | null {
   try {
     const raw = obj(body, 'artifact')
     if (raw.schema !== EVIDENCE_SCHEMA || raw.schema_version !== EVIDENCE_SCHEMA_VERSION) return null
+    // The engine writes no `kind` on evidence; the goal check expects the served artifact to say `evidence` (never `map`).
+    if (raw.kind !== undefined && raw.kind !== 'evidence') return null
     const key = obj(raw.key, 'key')
     if (key.schema_version !== EVIDENCE_SCHEMA_VERSION) return null
     const lens = obj(raw.lens, 'lens')
@@ -325,6 +346,21 @@ export function parseFeatureEvidence(body: unknown): FeatureEvidence | null {
     const sufficiency = obj(raw.sufficiency, 'sufficiency')
     const layer = obj(raw.group_layer, 'group_layer')
     const grid = obj(raw.period_grid, 'period_grid')
+    const periodStarts = arr(grid.starts, 'period_grid.starts').map((d, i) => date(d, `period_grid.starts[${i}]`))
+    const features = arr(raw.features, 'features').map((f, i) => record(f, `features[${i}]`))
+    const groups = arr(raw.groups, 'groups').map((g, i) => group(g, `groups[${i}]`))
+    // The alignments a page relies on: period links on the period grid, every scored record at the display horizon,
+    // a group's evidence its own composite or one of its members, the trust line at the display horizon.
+    for (const r of [...features, ...groups.flatMap((g) => (g.evidence ? [g.evidence] : []))]) {
+      if (r.periodLinks && r.periodLinks.length !== periodStarts.length) fail(`${r.feature}: period links off the grid`)
+      if (r.horizons && !r.horizons.some((h) => h.horizon === displayHorizon)) fail(`${r.feature}: no display horizon`)
+      if (r.horizons && r.horizons.some((h) => !horizons.includes(h.horizon))) fail(`${r.feature}: a horizon not scored`)
+    }
+    for (const g of groups) {
+      if (g.evidenceOf !== null && g.evidenceOf !== g.group && !g.members.some((m) => m.feature === g.evidenceOf)) fail(`${g.group}: evidence of an outsider`)
+      if (g.evidence && g.evidence.feature !== g.evidenceOf) fail(`${g.group}: evidence of another series`)
+    }
+    if (int(sufficiency.horizon, 'sufficiency.horizon') !== displayHorizon) fail('sufficiency.horizon')
     return {
       schemaVersion: EVIDENCE_SCHEMA_VERSION,
       keySha256: str(raw.key_sha256, 'key_sha256'),
@@ -351,10 +387,11 @@ export function parseFeatureEvidence(body: unknown): FeatureEvidence | null {
         const entry = obj(n, `group_layer.not_grouped[${i}]`)
         return { feature: str(entry.feature, `group_layer.not_grouped[${i}].feature`), reason: str(entry.reason, `group_layer.not_grouped[${i}].reason`) }
       }),
-      features: arr(raw.features, 'features').map((f, i) => record(f, `features[${i}]`)),
-      groups: arr(raw.groups, 'groups').map((g, i) => group(g, `groups[${i}]`)),
-      periodStarts: arr(grid.starts, 'period_grid.starts').map((d, i) => date(d, `period_grid.starts[${i}]`)),
-      shrinkage: raw.shrinkage === null ? null : tableShrinkage(raw.shrinkage, 'shrinkage'),
+      features,
+      groups,
+      periodStarts,
+      shrinkage: tableShrinkage(raw.shrinkage, 'shrinkage'),
+      exposureEventId,
     }
   } catch (error) {
     if (error instanceof Malformed) return null
@@ -380,4 +417,16 @@ export async function readFeatureEvidence(read: () => Promise<FeatureEvidence | 
     if (e.code === 'forbidden') return { kind: 'locked', reason: USE_LOCKED_REASON }
     return { kind: 'failed', error: e }
   }
+}
+
+/**
+ * The route's answer for one target: `{artifact, exposure, ...}` (ENG-590, goal check). The artifact must be the
+ * evidence for the target asked; a map, another target or a bare artifact is refused (`null`).
+ */
+export function parseEvidenceResponse(body: unknown, target: EvidenceTarget): FeatureEvidence | null {
+  if (!isRaw(body) || !isRaw(body.artifact)) return null
+  const exposure = body.exposure
+  if (exposure !== undefined && exposure !== null && !(isRaw(exposure) && typeof exposure.event_id === 'string' && exposure.event_id !== '')) return null
+  const evidence = parseFeatureEvidence(body.artifact, isRaw(exposure) ? (exposure.event_id as string) : null)
+  return evidence && evidence.target === target ? evidence : null
 }

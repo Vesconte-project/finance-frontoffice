@@ -29,7 +29,7 @@ import type {
 import type { LabReadModels } from './read-models'
 import type { FeatureUse } from './feature-use'
 import type { FeatureBoard, LensAsk } from './feature-board'
-import type { FeatureEvidence } from './feature-stats'
+import type { EvidenceTarget, FeatureEvidence } from './feature-stats'
 import type { PanelJoin } from './panel-join'
 import type { RatingKey, RatingsComparison, RatingsRead, RatingsWindow } from './ratings'
 import type { ModelDaily, PanelPreview } from './daily'
@@ -143,9 +143,9 @@ export interface ModelLabSource extends LabReadModels {
    */
   featureBoard(ask: LensAsk): Promise<FeatureBoard | null>
   /**
-   * The engine's evidence artifact (`feature-stats.ts`, `GET FEATURE_EVIDENCE_ROUTE`): null while
-   * the route is not served (404); below the internal plan, `forbidden`; an artifact the reader
-   * refuses, `upstream`.
+   * The engine's evidence artifact for one target (`feature-stats.ts`, `GET FEATURE_EVIDENCE_ROUTE?target=`):
+   * null while the route is not served (404); below the internal plan, `forbidden`; an answer the
+   * reader refuses, `upstream`.
    */
-  featureStatistics(): Promise<FeatureEvidence | null>
+  featureStatistics(target: EvidenceTarget): Promise<FeatureEvidence | null>
 }
