@@ -536,6 +536,16 @@ test('the map reader holds the engine contract: allowlist, no link field, nulls 
     group.leader = ' Close '
   })
   assert.equal(parseFeatureMap(priceAsInput), null, 'a price column as an input, matched as the engine folds it')
+  // Python's strip() as the engine folds: U+001C and U+0085 are stripped, U+FEFF is not.
+  const named = (name: string) => mapWith((m) => {
+    const group = (m.groups as Json[]).find((g) => g.leader === 'relative_volume_20')!
+    ;(m.features as Json[]).find((f) => f.feature === 'relative_volume_20')!.feature = name
+    ;(group.members as Json[])[0].feature = name
+    group.leader = name
+  })
+  assert.equal(parseFeatureMap(named('\x1cclose')), null, 'U+001C stripped: the close')
+  assert.equal(parseFeatureMap(named('\x85close')), null, 'U+0085 stripped: the close')
+  assert.ok(parseFeatureMap(named('\uFEFFclose')), 'U+FEFF kept: another input')
   assert.equal(parseFeatureMap(mapWith((m) => { ((m.groups as Json[])[0].members as Json[])[0].same_as = ['close'] })), null, '"Same as" an outsider')
   assert.equal(parseFeatureMap(mapWith((m) => { (m.feature_selection as Json).label_columns = ['rsi_14'] })), null, 'a declared label as an input')
   assert.equal(parseFeatureMap(mapWith((m) => { (m.lens as Json).evidence_period = [{ start: '2016-01-04', end: '2017-01-04' }] })), null, 'a lens period off the key')

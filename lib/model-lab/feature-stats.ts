@@ -726,8 +726,8 @@ function mapGroup(v: unknown, where: string): MapGroup {
   }
 }
 
-/** A column name as the engine matches a declaration (`_fold`): Python's `strip()` (no U+FEFF, but the separators U+001C to U+001F) and a case fold. */
-const fold = (name: string) => name.replace(/^(?:[^\S\uFEFF]|[\x1c-\x1f])+|(?:[^\S\uFEFF]|[\x1c-\x1f])+$/g, '').toLowerCase()
+/** A column name as the engine matches a declaration (`_fold`): Python's `strip()` (no U+FEFF, but U+001C to U+001F and U+0085) and a case fold. */
+const fold = (name: string) => name.replace(/^(?:[^\S\uFEFF]|[\x1c-\x1f\x85])+|(?:[^\S\uFEFF]|[\x1c-\x1f\x85])+$/g, '').toLowerCase()
 
 /**
  * The map as served, read strictly: another schema or version, evidence, a field off the engine's allowlist, a link
