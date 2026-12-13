@@ -11,10 +11,11 @@ import {
   type ConstraintChoices,
   type Scalar,
 } from './capabilities'
-import type { ParamValue } from './contract'
+import type { Draft, ParamValue } from './contract'
 import type { Job } from './jobs'
 import { FAMILIES, PARAMS, defaultValues, type ChoiceParam, type NumParam, type ParamDef, type ParamValues } from './params'
 import type { UniverseKind } from './read-models'
+import { SERVED_OPTION, VALUES_KEY } from './validate'
 import {
   BENCHMARK_OPTIONS,
   CONDITION_OPTIONS,
@@ -33,11 +34,13 @@ import {
  * size in stock-years. The draft itself keeps today's shape (`contract.ts` `Draft`,
  * `validate.ts` `parseDraft`): nothing here adds a key to it.
  *
- * Where the payload does not carry something yet, the composer's own catalogue fills the gap,
- * and only that gap (each case is named where it is used):
- * - number tracks: `params.ts` gives the step, scale, presets and hint (the payload has min,
- *   max, unit and label only), and its bounds clamp the served ones, since `parseDraft` checks
- *   against them;
+ * Every served `number` or `choice` setting with a `values.<id>` draft is sendable, whether or not
+ * `params.ts` lists it: a new backend setting works with no change here. Where the payload does not
+ * carry something yet, the composer's own catalogue fills the gap, and only that gap (each case is
+ * named where it is used):
+ * - number tracks: `params.ts` gives the scale, presets and hint of the settings it lists, and its
+ *   bounds clamp the served ones, since `parseDraft` checks against them; a setting it does not list
+ *   takes its bounds, step and unit from the payload alone;
  * - option words for the sentence (`thesis-sentence.ts`): the payload's option labels are
  *   setting labels ("Beats the benchmark"), not sentence phrases, and `who` has none;
  * - which settings open under "Every setting": `params.ts` `depth` ('lab' = every setting),
@@ -102,16 +105,14 @@ const SENTENCE_FIELDS: readonly SentenceField[] = ['does', 'who', 'benchmark', '
 export type Binding =
   /** Set on the sentence; the draft's mirrored `values` entry is derived from it, as today. */
   | Readonly<{ kind: 'sentence'; field: SentenceField; param: string | null }>
-  /** A `values.<id>` entry the composer knows (`params.ts`), so `parseDraft` accepts it. */
+  /** A served `values.<id>` entry; `parseDraft` checks it against `params.ts` when listed there, else by shape. */
   | Readonly<{ kind: 'values'; param: string }>
   /** Drawn by its own control (universe, families, rigor, hold-out, the settings catalogue), or not sendable. */
   | Readonly<{ kind: 'other' }>
 
-const PARAM_IDS = new Set(PARAMS.map((p) => p.id))
-
 export function bindingOf(setting: CapabilitySetting): Binding {
   const valuesId = setting.draft?.startsWith('values.') ? setting.draft.slice('values.'.length) : null
-  const param = valuesId !== null && PARAM_IDS.has(valuesId) ? valuesId : null
+  const param = valuesId !== null && VALUES_KEY.test(valuesId) ? valuesId : null
   const mirror = setting.mirrors?.startsWith('sentence.') ? setting.mirrors.slice('sentence.'.length) : setting.draft?.startsWith('sentence.') ? setting.draft.slice('sentence.'.length) : null
   if (mirror !== null && (SENTENCE_FIELDS as readonly string[]).includes(mirror)) return { kind: 'sentence', field: mirror as SentenceField, param }
   if (param !== null) return { kind: 'values', param }
@@ -143,11 +144,16 @@ export function unsendableAvailability(setting: CapabilitySetting): CapabilityAv
   return { state: 'not_yet', reason: UNKNOWN_KIND_REASON, served: setting.availability.served }
 }
 
-/** Behind "Every setting": what the composer's catalogue put at its deepest level (`params.ts` depth 'lab'). */
+/**
+ * Behind "Every setting": what the composer's catalogue put at its deepest level (`params.ts` depth
+ * 'lab'), and a served values setting it does not list, until a board gives it a place (ENG-890 U3).
+ */
 export function isExpert(setting: CapabilitySetting): boolean {
   const binding = bindingOf(setting)
   const id = binding.kind === 'values' ? binding.param : binding.kind === 'sentence' ? binding.param : null
-  return id !== null && PARAMS.find((p) => p.id === id)?.depth === 'lab'
+  if (id === null) return false
+  const base = PARAMS.find((p) => p.id === id)
+  return base ? base.depth === 'lab' : binding.kind === 'values'
 }
 
 /** At most this many settings open in a step body; the rest go under "Every setting" (FV-35: one screen plus one fold). */
@@ -186,12 +192,18 @@ const SENTENCE_OPTIONS: Readonly<Partial<Record<SentenceField, readonly Option<s
   condition: CONDITION_OPTIONS,
 }
 
-/** Option ids the composer can put in a draft for this setting (`parseDraft` refuses others). */
+/**
+ * Option ids the composer can put in a draft for this setting (`parseDraft` refuses others): the
+ * sentence's words for a mirrored setting, `params.ts` options for a setting it lists, else every
+ * served option id.
+ */
 export function knownOptionIds(setting: CapabilitySetting): ReadonlySet<string> {
   const binding = bindingOf(setting)
   if (binding.kind === 'sentence' && SENTENCE_OPTIONS[binding.field]) return new Set(SENTENCE_OPTIONS[binding.field]!.map((o) => o.key))
-  const param = binding.kind === 'other' ? null : PARAMS.find((p) => p.id === binding.param)
-  return new Set(param && param.kind === 'choice' ? param.options.map((o) => o[0]) : [])
+  if (binding.kind === 'other' || binding.param === null) return new Set()
+  const param = PARAMS.find((p) => p.id === binding.param)
+  if (param) return new Set(param.kind === 'choice' ? param.options.map((o) => o[0]) : [])
+  return new Set(binding.kind === 'values' ? (setting.options ?? []).map((o) => String(o.id)).filter((id) => SERVED_OPTION.test(id)) : [])
 }
 
 /**
@@ -207,7 +219,8 @@ export function paramFromSetting(setting: CapabilitySetting): ParamDef | null {
   const label = setting.label ?? base?.label ?? setting.id
   const hint = setting.note ?? base?.hint ?? ''
   // A mirrored sentence choice is one value (`parseDraft`); a values entry sweeps only when both allow it.
-  const sweep = setting.sweep && setting.maxValues > 1 && (binding.kind === 'values' ? base?.sweep === true : binding.kind === 'sentence' && (binding.field === 'horizons' || binding.field === 'gains' || binding.field === 'losses'))
+  const sweep = setting.sweep && setting.maxValues > 1 && (binding.kind === 'values' ? (base ? base.sweep : true) : binding.kind === 'sentence' && (binding.field === 'horizons' || binding.field === 'gains' || binding.field === 'losses'))
+  if (setting.kind === 'number' && !base && binding.kind === 'values') return servedNumber(setting, binding.param, label, hint, sweep)
   if (setting.kind === 'number') {
     if (!base || base.kind !== 'num') return null
     const min = Math.max(setting.min ?? base.min, base.min)
@@ -236,12 +249,41 @@ export function paramFromSetting(setting: CapabilitySetting): ParamDef | null {
     layer: base?.layer ?? 'model',
     label,
     hint,
-    depth: base?.depth ?? 'guided',
+    depth: base?.depth ?? (binding.kind === 'values' ? 'lab' : 'guided'),
     sweep,
     options,
     def: def.length ? def : base?.kind === 'choice' ? base.def : [options[0][0]],
   }
   return choice
+}
+
+/**
+ * A number setting `params.ts` does not list, from the payload alone: served bounds, step, unit
+ * and default. Null when the payload gives no bounds or a default outside them.
+ */
+function servedNumber(setting: CapabilitySetting, id: string, label: string, hint: string, sweep: boolean): NumParam | null {
+  const { min, max } = setting
+  if (min === null || max === null || !Number.isFinite(min) || !Number.isFinite(max) || min > max) return null
+  const def = scalarList(setting.default).filter((v): v is number => typeof v === 'number' && v >= min && v <= max)
+  if (def.length === 0) return null
+  const step = setting.step ?? 1
+  return {
+    kind: 'num',
+    id,
+    layer: 'model',
+    label,
+    hint,
+    depth: 'lab',
+    sweep,
+    unit: setting.unit ? UNIT[setting.unit] ?? '' : '',
+    presets: [],
+    min,
+    max,
+    step,
+    scale: 'linear',
+    typical: null,
+    def,
+  }
 }
 
 /** One option's availability: as served, and "Not yet" for an id the composer cannot send. */
@@ -255,6 +297,32 @@ export function optionAvailability(setting: CapabilitySetting, id: string): Capa
 function scalarList(value: Scalar | readonly Scalar[] | null): Scalar[] {
   if (value === null) return []
   return Array.isArray(value) ? [...value] : [value as Scalar]
+}
+
+/**
+ * The draft as the platform takes it: a served setting `params.ts` does not list is dropped when its
+ * `applies_when` does not hold for the draft's choices (`topn` without `portfolio: top_n`, `margin`
+ * without the `outperform` label). The platform fills its default, and refuses a value it would
+ * ignore. Settings `params.ts` lists keep today's behaviour.
+ */
+export function withoutOffSettings(draft: Draft, capabilities: Capabilities): Draft {
+  const listed = new Set(PARAMS.map((p) => p.id))
+  const choices = constraintChoices(draft.values, draft.rigor, 1)
+  const off = new Set<string>()
+  for (const section of capabilities.sections) {
+    for (const setting of section.settings) {
+      const binding = bindingOf(setting)
+      if (binding.kind !== 'values' || listed.has(binding.param) || !(binding.param in draft.values)) continue
+      if (!settingApplies(setting, choices)) off.add(binding.param)
+    }
+  }
+  if (off.size === 0) return draft
+  return { ...draft, values: Object.fromEntries(Object.entries(draft.values).filter(([id]) => !off.has(id))) }
+}
+
+/** Whether a draft holds a `values` key `params.ts` does not list (only then can `withoutOffSettings` change it). */
+export function hasServedValues(draft: Draft): boolean {
+  return Object.keys(draft.values).some((id) => !PARAMS.some((p) => p.id === id))
 }
 
 /* ---------- starting values ---------- */

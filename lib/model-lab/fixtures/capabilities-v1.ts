@@ -1,6 +1,6 @@
 /**
- * finance-backend `docs/model-lab-capabilities.v1.json` at commit 233e339 (finance-backend main, PR #277: per-job `measure`, `classes`,
- * `benchmark_role`; `FEATURE_CATALOGUE_ENABLED` on: `features.catalogue` and `catalogue_sources` served), copied as served:
+ * finance-backend `docs/model-lab-capabilities.v1.json` at commit e09562f (finance-backend main, PR #284: the D1 settings `direction`, `portfolio`, `topn`,
+ * `window`, `margin` and the `ticker` benchmark served available; per-job `measure`, `classes` and `benchmark_role`), copied as served:
  * the served payload for a viewer on the `internal` plan.
  * The backend file is the source of truth; this copy is never sent. Re-copy it whenever the export changes:
  *   git -C <finance-backend> show <commit>:docs/model-lab-capabilities.v1.json, pasted after `= ` below.
@@ -108,6 +108,21 @@ export const CAPABILITIES_V1: unknown = {
         {
           "variants_above": [
             1
+          ]
+        }
+      ]
+    },
+    {
+      "availability": null,
+      "effect": "block",
+      "message": "Ridge predicts a return, so a margin does not change what it learns.",
+      "reason_code": "invalid",
+      "setting": "margin",
+      "values": null,
+      "when": [
+        {
+          "model": [
+            "ridge"
           ]
         }
       ]
@@ -3249,6 +3264,55 @@ export const CAPABILITIES_V1: unknown = {
     }
   ],
   "schema": "vesconte.model-lab.capabilities",
+  "search": {
+    "budgets": [
+      10,
+      20,
+      40
+    ],
+    "catalogue": 1,
+    "conflict": "Search settings for me picks values for you; it cannot also try several values of the same setting. Search it, or try its values one by one.",
+    "default_budget": 20,
+    "draft": "search",
+    "enabled": false,
+    "inner_fraction": 0.2,
+    "score": {
+      "classification": "log_loss",
+      "regression": "mse"
+    },
+    "searchable": {
+      "forest": [
+        "min_samples_leaf",
+        "min_samples_split",
+        "max_features",
+        "max_samples",
+        "criterion",
+        "class_weight",
+        "ccp_alpha"
+      ],
+      "gbm": [
+        "max_depth",
+        "learning_rate",
+        "subsample",
+        "colsample_bytree",
+        "min_child_weight",
+        "gamma",
+        "reg_lambda",
+        "reg_alpha",
+        "scale_pos_weight"
+      ],
+      "knn": [
+        "n_neighbors",
+        "weights",
+        "p"
+      ],
+      "svm": [
+        "C",
+        "kernel",
+        "class_weight"
+      ]
+    }
+  },
   "sections": [
     {
       "availability": {
@@ -3314,6 +3378,7 @@ export const CAPABILITIES_V1: unknown = {
               "note": null
             }
           ],
+          "step": null,
           "sweep": false,
           "unit": null
         }
@@ -3345,6 +3410,7 @@ export const CAPABILITIES_V1: unknown = {
           "note": null,
           "options": null,
           "ref": "universes",
+          "step": null,
           "sweep": false,
           "unit": null
         },
@@ -3367,6 +3433,7 @@ export const CAPABILITIES_V1: unknown = {
           "mirrors": null,
           "note": null,
           "options": null,
+          "step": null,
           "sweep": false,
           "unit": "years"
         }
@@ -3399,6 +3466,7 @@ export const CAPABILITIES_V1: unknown = {
           "mirrors": "sentence.horizons",
           "note": null,
           "options": null,
+          "step": null,
           "sweep": true,
           "unit": "days"
         },
@@ -3427,6 +3495,7 @@ export const CAPABILITIES_V1: unknown = {
           "mirrors": "sentence.gains",
           "note": null,
           "options": null,
+          "step": null,
           "sweep": true,
           "unit": "%"
         },
@@ -3455,6 +3524,36 @@ export const CAPABILITIES_V1: unknown = {
           "mirrors": "sentence.losses",
           "note": null,
           "options": null,
+          "step": null,
+          "sweep": true,
+          "unit": "%"
+        },
+        {
+          "applies_when": [
+            {
+              "label": [
+                "outperform"
+              ]
+            }
+          ],
+          "availability": {
+            "reason": null,
+            "state": "available"
+          },
+          "default": [
+            0
+          ],
+          "draft": "values.margin",
+          "id": "margin",
+          "kind": "number",
+          "label": "Beats by at least",
+          "max": 5,
+          "max_values": 8,
+          "min": 0,
+          "mirrors": null,
+          "note": null,
+          "options": null,
+          "step": 0.25,
           "sweep": true,
           "unit": "%"
         },
@@ -3530,8 +3629,45 @@ export const CAPABILITIES_V1: unknown = {
               "id": "cash",
               "label": "Cash",
               "note": null
+            },
+            {
+              "availability": {
+                "reason": null,
+                "state": "available"
+              },
+              "id": "ticker",
+              "label": "A ticker",
+              "note": null
             }
           ],
+          "step": null,
+          "sweep": false,
+          "unit": null
+        },
+        {
+          "applies_when": [
+            {
+              "bench": [
+                "ticker"
+              ]
+            }
+          ],
+          "availability": {
+            "reason": null,
+            "state": "available"
+          },
+          "default": null,
+          "draft": "benchmark_symbol",
+          "id": "benchmark_symbol",
+          "kind": "symbol",
+          "label": null,
+          "max": null,
+          "max_values": 1,
+          "min": null,
+          "mirrors": null,
+          "note": null,
+          "options": null,
+          "step": null,
           "sweep": false,
           "unit": null
         }
@@ -3626,6 +3762,7 @@ export const CAPABILITIES_V1: unknown = {
               "note": null
             }
           ],
+          "step": null,
           "sweep": false,
           "unit": null
         },
@@ -3702,6 +3839,7 @@ export const CAPABILITIES_V1: unknown = {
             }
           ],
           "ref": "features",
+          "step": null,
           "sweep": false,
           "unit": null
         },
@@ -3724,6 +3862,7 @@ export const CAPABILITIES_V1: unknown = {
           "mirrors": null,
           "note": null,
           "options": null,
+          "step": null,
           "sweep": false,
           "unit": "days"
         }
@@ -3811,6 +3950,7 @@ export const CAPABILITIES_V1: unknown = {
               "note": null
             }
           ],
+          "step": null,
           "sweep": true,
           "unit": null
         },
@@ -3833,6 +3973,7 @@ export const CAPABILITIES_V1: unknown = {
           "mirrors": null,
           "note": null,
           "options": null,
+          "step": null,
           "sweep": true,
           "unit": "days"
         },
@@ -3855,8 +3996,51 @@ export const CAPABILITIES_V1: unknown = {
           "mirrors": null,
           "note": null,
           "options": null,
+          "step": null,
           "sweep": true,
           "unit": "days"
+        },
+        {
+          "applies_when": null,
+          "availability": {
+            "reason": null,
+            "state": "available"
+          },
+          "default": [
+            "rolling"
+          ],
+          "draft": "values.window",
+          "id": "window",
+          "kind": "choice",
+          "label": "Window",
+          "max": null,
+          "max_values": 8,
+          "min": null,
+          "mirrors": null,
+          "note": null,
+          "options": [
+            {
+              "availability": {
+                "reason": null,
+                "state": "available"
+              },
+              "id": "rolling",
+              "label": "Rolling",
+              "note": null
+            },
+            {
+              "availability": {
+                "reason": null,
+                "state": "available"
+              },
+              "id": "expanding",
+              "label": "All history",
+              "note": null
+            }
+          ],
+          "step": null,
+          "sweep": true,
+          "unit": null
         },
         {
           "applies_when": null,
@@ -3877,6 +4061,7 @@ export const CAPABILITIES_V1: unknown = {
           "mirrors": null,
           "note": null,
           "options": null,
+          "step": null,
           "sweep": true,
           "unit": "days"
         },
@@ -3899,6 +4084,7 @@ export const CAPABILITIES_V1: unknown = {
           "mirrors": null,
           "note": null,
           "options": null,
+          "step": null,
           "sweep": true,
           "unit": ""
         },
@@ -3921,6 +4107,7 @@ export const CAPABILITIES_V1: unknown = {
           "mirrors": null,
           "note": null,
           "options": null,
+          "step": null,
           "sweep": true,
           "unit": ""
         },
@@ -3971,6 +4158,7 @@ export const CAPABILITIES_V1: unknown = {
               "note": null
             }
           ],
+          "step": null,
           "sweep": false,
           "unit": null
         },
@@ -3992,6 +4180,29 @@ export const CAPABILITIES_V1: unknown = {
           "note": null,
           "options": null,
           "ref": "settings_catalogue",
+          "step": null,
+          "sweep": false,
+          "unit": null
+        },
+        {
+          "applies_when": null,
+          "availability": {
+            "reason": "Search settings for me is not available yet.",
+            "state": "not_yet"
+          },
+          "default": null,
+          "draft": "search",
+          "id": "search",
+          "kind": "search",
+          "label": null,
+          "max": null,
+          "max_values": 1,
+          "min": null,
+          "mirrors": null,
+          "note": null,
+          "options": null,
+          "ref": "search",
+          "step": null,
           "sweep": false,
           "unit": null
         }
@@ -4079,6 +4290,7 @@ export const CAPABILITIES_V1: unknown = {
               "note": null
             }
           ],
+          "step": null,
           "sweep": false,
           "unit": null
         },
@@ -4101,6 +4313,7 @@ export const CAPABILITIES_V1: unknown = {
           "mirrors": null,
           "note": null,
           "options": null,
+          "step": null,
           "sweep": true,
           "unit": "%"
         },
@@ -4123,6 +4336,7 @@ export const CAPABILITIES_V1: unknown = {
           "mirrors": null,
           "note": null,
           "options": null,
+          "step": null,
           "sweep": true,
           "unit": "%"
         },
@@ -4145,6 +4359,7 @@ export const CAPABILITIES_V1: unknown = {
           "mirrors": null,
           "note": null,
           "options": null,
+          "step": null,
           "sweep": true,
           "unit": "days"
         },
@@ -4167,6 +4382,7 @@ export const CAPABILITIES_V1: unknown = {
           "mirrors": null,
           "note": null,
           "options": null,
+          "step": null,
           "sweep": true,
           "unit": "days"
         },
@@ -4189,6 +4405,7 @@ export const CAPABILITIES_V1: unknown = {
           "mirrors": null,
           "note": null,
           "options": null,
+          "step": null,
           "sweep": true,
           "unit": "days"
         },
@@ -4239,8 +4456,122 @@ export const CAPABILITIES_V1: unknown = {
               "note": null
             }
           ],
+          "step": null,
           "sweep": true,
           "unit": null
+        },
+        {
+          "applies_when": null,
+          "availability": {
+            "reason": null,
+            "state": "available"
+          },
+          "default": [
+            "long_only"
+          ],
+          "draft": "values.direction",
+          "id": "direction",
+          "kind": "choice",
+          "label": "Direction",
+          "max": null,
+          "max_values": 8,
+          "min": null,
+          "mirrors": null,
+          "note": null,
+          "options": [
+            {
+              "availability": {
+                "reason": null,
+                "state": "available"
+              },
+              "id": "long_only",
+              "label": "Long only",
+              "note": null
+            },
+            {
+              "availability": {
+                "reason": "Short costs are not modelled yet.",
+                "state": "not_yet"
+              },
+              "id": "long_short",
+              "label": "Long and short",
+              "note": null
+            }
+          ],
+          "step": null,
+          "sweep": true,
+          "unit": null
+        },
+        {
+          "applies_when": null,
+          "availability": {
+            "reason": null,
+            "state": "available"
+          },
+          "default": [
+            "every_signal"
+          ],
+          "draft": "values.portfolio",
+          "id": "portfolio",
+          "kind": "choice",
+          "label": "Portfolio",
+          "max": null,
+          "max_values": 8,
+          "min": null,
+          "mirrors": null,
+          "note": null,
+          "options": [
+            {
+              "availability": {
+                "reason": null,
+                "state": "available"
+              },
+              "id": "every_signal",
+              "label": "Every signal",
+              "note": null
+            },
+            {
+              "availability": {
+                "reason": null,
+                "state": "available"
+              },
+              "id": "top_n",
+              "label": "The best few",
+              "note": null
+            }
+          ],
+          "step": null,
+          "sweep": true,
+          "unit": null
+        },
+        {
+          "applies_when": [
+            {
+              "portfolio": [
+                "top_n"
+              ]
+            }
+          ],
+          "availability": {
+            "reason": null,
+            "state": "available"
+          },
+          "default": [
+            5
+          ],
+          "draft": "values.topn",
+          "id": "topn",
+          "kind": "number",
+          "label": "How many to hold",
+          "max": 99,
+          "max_values": 8,
+          "min": 1,
+          "mirrors": null,
+          "note": null,
+          "options": null,
+          "step": null,
+          "sweep": true,
+          "unit": ""
         },
         {
           "applies_when": null,
@@ -4280,6 +4611,7 @@ export const CAPABILITIES_V1: unknown = {
               "note": null
             }
           ],
+          "step": null,
           "sweep": false,
           "unit": null
         },
@@ -4302,6 +4634,7 @@ export const CAPABILITIES_V1: unknown = {
           "mirrors": null,
           "note": null,
           "options": null,
+          "step": null,
           "sweep": true,
           "unit": "%"
         },
@@ -4343,6 +4676,7 @@ export const CAPABILITIES_V1: unknown = {
               "note": null
             }
           ],
+          "step": null,
           "sweep": true,
           "unit": null
         },
@@ -4365,6 +4699,7 @@ export const CAPABILITIES_V1: unknown = {
           "mirrors": null,
           "note": null,
           "options": null,
+          "step": null,
           "sweep": true,
           "unit": "bps"
         },
@@ -4387,6 +4722,7 @@ export const CAPABILITIES_V1: unknown = {
           "mirrors": null,
           "note": null,
           "options": null,
+          "step": null,
           "sweep": true,
           "unit": "bps"
         },
@@ -4437,6 +4773,7 @@ export const CAPABILITIES_V1: unknown = {
               "note": null
             }
           ],
+          "step": null,
           "sweep": true,
           "unit": null
         },
@@ -4487,6 +4824,7 @@ export const CAPABILITIES_V1: unknown = {
               "note": null
             }
           ],
+          "step": null,
           "sweep": false,
           "unit": null
         }
@@ -4545,6 +4883,7 @@ export const CAPABILITIES_V1: unknown = {
               "note": null
             }
           ],
+          "step": null,
           "sweep": false,
           "unit": null
         },
@@ -4565,6 +4904,7 @@ export const CAPABILITIES_V1: unknown = {
           "mirrors": null,
           "note": null,
           "options": null,
+          "step": null,
           "sweep": false,
           "unit": "months"
         },
@@ -4622,6 +4962,7 @@ export const CAPABILITIES_V1: unknown = {
               "note": null
             }
           ],
+          "step": null,
           "sweep": false,
           "unit": null
         },
@@ -4642,6 +4983,7 @@ export const CAPABILITIES_V1: unknown = {
           "mirrors": null,
           "note": null,
           "options": null,
+          "step": null,
           "sweep": false,
           "unit": null
         },
@@ -4662,6 +5004,7 @@ export const CAPABILITIES_V1: unknown = {
           "mirrors": null,
           "note": null,
           "options": null,
+          "step": null,
           "sweep": false,
           "unit": null
         }

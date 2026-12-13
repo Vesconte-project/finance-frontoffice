@@ -26,7 +26,10 @@ import {
   stepIndex,
   stepSearch,
   universePhrase,
+  hasServedValues,
+  withoutOffSettings,
 } from '../lib/model-lab/composer-steps'
+import type { Draft, ParamValue } from '../lib/model-lab/contract'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
 import { defaultValues } from '../lib/model-lab/params'
 
@@ -36,6 +39,20 @@ import { defaultValues } from '../lib/model-lab/params'
  */
 
 const caps = (): Capabilities => parseCapabilities(structuredClone(CAPABILITIES_V1))
+
+function testDraft(values: Record<string, ParamValue[]>): Draft {
+  return {
+    sentence: { who: 'momentum', universe: 'picks', does: 'rise', benchmark: 'market', condition: 'any', horizons: [10], gains: [5], losses: [3] },
+    assets: ['AAPL'],
+    rigor: 'standard',
+    values,
+    families: ['Momentum'],
+    diagnostics: { scout: false, decay: false, robust: false, lookahead: false },
+    reuseTestId: null,
+    thesisId: null,
+    registerCandidate: false,
+  }
+}
 
 function setting(c: Capabilities, id: string): CapabilitySetting {
   for (const section of c.sections) {
@@ -82,7 +99,9 @@ test('a mirrored setting binds to the sentence; a values setting to today\'s val
   assert.deepEqual(bindingOf(setting(c, 'horizon')), { kind: 'sentence', field: 'horizons', param: 'horizon' })
   assert.deepEqual(bindingOf(setting(c, 'model')), { kind: 'values', param: 'model' })
   assert.deepEqual(bindingOf(setting(c, 'history')), { kind: 'values', param: 'history' })
-  assert.equal(bindingOf({ ...setting(c, 'model'), draft: 'values.nothing_known', mirrors: null }).kind, 'other')
+  // ENG-890 U2: any served values key binds, listed in params.ts or not; a key the draft cannot carry does not.
+  assert.deepEqual(bindingOf({ ...setting(c, 'model'), draft: 'values.nothing_known', mirrors: null }), { kind: 'values', param: 'nothing_known' })
+  assert.equal(bindingOf({ ...setting(c, 'model'), draft: 'values.Not A Key', mirrors: null }).kind, 'other')
   assert.equal(bindingOf({ ...setting(c, 'model'), draft: null, mirrors: null }).kind, 'other')
 })
 
@@ -153,12 +172,76 @@ test('at most six settings open; the rest go under "Every setting"', () => {
   for (const s of open) assert.ok(!more.includes(s))
 })
 
+/* ---------- served settings params.ts does not list (ENG-890 U2) ---------- */
+
+test('every served D1 setting is a real control: sendable, with its served bounds, step and options', () => {
+  const c = caps()
+  for (const id of ['margin', 'direction', 'portfolio', 'topn', 'window']) {
+    assert.equal(sendable(setting(c, id)), true, id)
+    assert.ok(paramFromSetting(setting(c, id)), id)
+  }
+  const margin = paramFromSetting(setting(c, 'margin'))
+  assert.ok(margin && margin.kind === 'num')
+  assert.deepEqual([margin.label, margin.unit, margin.min, margin.max, margin.step, margin.def], ['Beats by at least', '%', 0, 5, 0.25, [0]])
+  const topn = paramFromSetting(setting(c, 'topn'))
+  assert.ok(topn && topn.kind === 'num')
+  assert.deepEqual([topn.label, topn.min, topn.max, topn.step, topn.def, topn.sweep], ['How many to hold', 1, 99, 1, [5], true])
+  const window = paramFromSetting(setting(c, 'window'))
+  assert.ok(window && window.kind === 'choice')
+  assert.deepEqual(window.options, [['rolling', 'Rolling'], ['expanding', 'All history']])
+  assert.equal(optionAvailability(setting(c, 'window'), 'expanding').state, 'available')
+  assert.equal(optionAvailability(setting(c, 'portfolio'), 'top_n').state, 'available')
+})
+
+test('long and short keeps its served tag and reason, never the generic "Not yet"', () => {
+  const direction = setting(caps(), 'direction')
+  const short = optionAvailability(direction, 'long_short')
+  assert.equal(short.state, 'not_yet')
+  assert.equal(short.reason, 'Short costs are not modelled yet.')
+  assert.equal(optionAvailability(direction, 'long_only').state, 'available')
+})
+
+test('the served D1 settings stay under "Every setting" until a board places them', () => {
+  const c = caps()
+  for (const step of ['target', 'model', 'rules'] as const) {
+    const { open, more } = splitSettings(editorSettings(sectionOf(c, step)))
+    for (const id of ['margin', 'direction', 'portfolio', 'topn', 'window']) assert.ok(!open.some((s) => s.id === id), `${step} ${id}`)
+    for (const s of more) if (['margin', 'direction', 'portfolio', 'topn', 'window'].includes(s.id)) assert.ok(paramFromSetting(s), s.id)
+  }
+})
+
+test('a new served setting works with no change here', () => {
+  const base = setting(caps(), 'topn')
+  const fresh: CapabilitySetting = { ...base, id: 'lookback', draft: 'values.lookback', label: 'Look back', min: 2, max: 30, step: 2, default: [10] }
+  assert.equal(sendable(fresh), true)
+  const def = paramFromSetting(fresh)
+  assert.ok(def && def.kind === 'num')
+  assert.deepEqual([def.id, def.min, def.max, def.step, def.def], ['lookback', 2, 30, 2, [10]])
+  // A served number without bounds cannot be drawn: it reads as not sendable here, not as a guess.
+  assert.equal(paramFromSetting({ ...fresh, min: null }), null)
+})
+
+test('a served setting that is off for the draft\'s choices is dropped before the quote', () => {
+  const c = caps()
+  const draft = testDraft({ ...initialValues(c), topn: [7], margin: [1], label: ['rise'] })
+  const out = withoutOffSettings(draft, c)
+  assert.equal('topn' in out.values, false)
+  assert.equal('margin' in out.values, false)
+  assert.deepEqual(out.values.window, ['rolling'])
+  const on = testDraft({ ...initialValues(c), portfolio: ['top_n'], topn: [5], window: ['expanding'], label: ['outperform'], margin: [0.5] })
+  assert.deepEqual(withoutOffSettings(on, c).values, on.values)
+  assert.equal(hasServedValues(testDraft(defaultValues())), false)
+  assert.equal(hasServedValues(on), true)
+})
+
 /* ---------- starting values ---------- */
 
 test('the starting values are today\'s defaults with the served defaults applied', () => {
   const values = initialValues(caps())
   const defaults = defaultValues()
-  assert.deepEqual(Object.keys(values).sort(), Object.keys(defaults).sort())
+  // The served D1 settings params.ts does not list start at their served defaults (ENG-890 U2).
+  assert.deepEqual(Object.keys(values).sort(), [...Object.keys(defaults), 'direction', 'margin', 'portfolio', 'topn', 'window'].sort())
+  assert.deepEqual([values.direction, values.portfolio, values.topn, values.window, values.margin], [['long_only'], ['every_signal'], [5], ['rolling'], [0]])
   assert.deepEqual(values.model, ['gbm'])
   assert.deepEqual(values.history, [3])
 })

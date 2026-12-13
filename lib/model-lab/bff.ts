@@ -1,4 +1,5 @@
-import { ModelLabError, statusFromError } from './contract'
+import { ModelLabError, statusFromError, type Draft } from './contract'
+import { hasServedValues, withoutOffSettings } from './composer-steps'
 import type { ModelLabSource } from './source'
 import { parseAlertsRead, parseDraft, parseNote, parsePanelDraft, parsePanelPatch, parseWatch, isUuid } from './validate'
 import type { PipelineKind } from './contract'
@@ -84,16 +85,30 @@ async function get(source: BffSource, p: readonly string[], query: URLSearchPara
   throw new ModelLabError('not-found')
 }
 
+/**
+ * A draft with a served setting `params.ts` does not list goes without the ones that are off for its
+ * choices (`composer-steps.ts` `withoutOffSettings`). The served catalogue decides; when it cannot be
+ * read the draft goes as checked and the platform answers for it.
+ */
+async function applied(source: BffSource, draft: Draft): Promise<Draft> {
+  if (!hasServedValues(draft)) return draft
+  try {
+    return withoutOffSettings(draft, await source.capabilities())
+  } catch {
+    return draft
+  }
+}
+
 async function post(source: BffSource, p: readonly string[], body: unknown, key: string | null): Promise<unknown> {
   const [a, b, c] = p
   if (a === 'universes' && b === 'resolve' && p.length === 2) {
     const { rule, tickers, draft } = parseUniverseResolveBody(body, parseDraft)
     return source.resolveUniverse(rule, tickers, draft)
   }
-  if (p.length === 1 && a === 'quotes') return source.quote(parseDraft(body))
+  if (p.length === 1 && a === 'quotes') return source.quote(await applied(source, parseDraft(body)))
   if (p.length === 1 && a === 'runs') {
     if (!key || !IDEMPOTENCY_KEY.test(key)) throw new ModelLabError('invalid')
-    return source.submitRun(parseDraft(body), key)
+    return source.submitRun(await applied(source, parseDraft(body)), key)
   }
   if (a === 'runs' && p.length === 3 && c === 'cancel') return source.cancelRun(id(b))
   if (p.length === 1 && a === 'panels') return source.createPanel(parsePanelDraft(body))

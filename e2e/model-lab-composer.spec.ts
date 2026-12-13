@@ -181,6 +181,36 @@ test('long steps keep the rest of their settings under Every setting', async ({ 
   await expect(more).toHaveAttribute('open', '')
 })
 
+/*
+ * ENG-833 / ENG-890 U2: the served D1 settings are real controls under "Every setting" (U3 gives
+ * them their board places). Holding the best 5 with an expanding window reaches the quote as sent.
+ */
+test('the best 5 stocks on an expanding window reach the quote', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const bodies = quoteBodies(page)
+  await open(page, 'stocks')
+  await addStocks(page, ['FXA1', 'FXA2', 'FXA3', 'FXA4', 'FXA5', 'FXA6'])
+  await priced(page)
+  await rail(page).getByRole('button', { name: /Rules/ }).click()
+  const rules = page.locator('[data-composer-step="rules"]')
+  await rules.locator('[data-every-setting] summary').click()
+  const portfolio = rules.locator('[data-param="portfolio"]')
+  await portfolio.getByRole('radio', { name: 'The best few' }).click()
+  // "How many to hold" applies once the best few is chosen, and starts at the served 5.
+  await expect(rules.locator('[data-param="topn"]')).toBeVisible()
+  await expect(rules.locator('[data-param="topn"][data-unsendable]')).toHaveCount(0)
+  await rail(page).getByRole('button', { name: /Model/ }).click()
+  const model = page.locator('[data-composer-step="model"]')
+  await model.locator('[data-every-setting] summary').click()
+  const answered = page.waitForResponse((r) => r.url().includes('/api/model-lab/quotes') && (r.request().postData() ?? '').includes('expanding'))
+  await model.locator('[data-param="window"]').getByRole('radio', { name: 'All history' }).click()
+  // The BFF checks the draft and the quote prices it: no "invalid" on the way.
+  expect((await answered).status()).toBe(200)
+  const last = bodies[bodies.length - 1]?.values as Record<string, unknown>
+  expect([last.portfolio, last.topn, last.window]).toEqual([['top_n'], [5], ['expanding']])
+  await priced(page)
+})
+
 for (const width of [320, 390, 768]) {
   test(`nothing overflows sideways at ${width}px with a line open`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })

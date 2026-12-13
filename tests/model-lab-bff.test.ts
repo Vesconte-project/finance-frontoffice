@@ -88,7 +88,8 @@ test('a draft is checked field by field', () => {
     'unknown who': (d) => ({ ...d, sentence: { ...d.sentence, who: 'nobody' } }),
     'horizon out of range': (d) => ({ ...d, sentence: { ...d.sentence, horizons: [500] }, values: { ...d.values, horizon: [500] } }),
     'sentence and values disagree': (d) => ({ ...d, values: { ...d.values, horizon: [20] } }),
-    'unknown parameter': (d) => ({ ...d, values: { ...d.values, hack: [1] } }),
+    'parameter key the platform cannot name': (d) => ({ ...d, values: { ...d.values, 'hack-it': [1] } }),
+    'served parameter with a non-scalar value': (d) => ({ ...d, values: { ...d.values, hack: [{}] } }),
     'several values for a fixed setting': (d) => ({ ...d, values: { ...d.values, lag: [1, 2] } }),
     'bad ticker': (d) => ({ ...d, assets: ['aapl; drop'] }),
     'duplicate tickers': (d) => ({ ...d, assets: ['AAPL', 'AAPL'] }),
@@ -107,6 +108,14 @@ test('settings the reader can compare accept several values, in range and withou
   assert.throws(() => parseDraft({ ...d, values: { ...d.values, conf: [50, 50] } }))
   assert.throws(() => parseDraft({ ...d, values: { ...d.values, conf: [10] } }))
   assert.throws(() => parseDraft({ ...d, values: { ...d.values, model: ['alchemy'] } }))
+  // ENG-890 U2: a served setting params.ts does not list is checked by shape; the platform checks the rest.
+  assert.deepEqual(parseDraft({ ...d, values: { ...d.values, portfolio: ['top_n'], topn: [5], window: ['expanding'] } }).values.topn, [5])
+  assert.throws(() => parseDraft({ ...d, values: { ...d.values, topn: [] } }))
+  assert.throws(() => parseDraft({ ...d, values: { ...d.values, topn: [5, 5] } }))
+  assert.throws(() => parseDraft({ ...d, values: { ...d.values, topn: [5, 'top_n'] } }))
+  assert.throws(() => parseDraft({ ...d, values: { ...d.values, window: ['<script>'] } }))
+  assert.throws(() => parseDraft({ ...d, values: { ...d.values, 'Bad Key': [1] } }))
+  assert.throws(() => parseDraft({ ...d, values: { ...d.values, ...Object.fromEntries(Array.from({ length: 17 }, (_, i) => [`k${i}`, [1]])) } }))
 })
 
 test('watch settings and panel changes reject anything outside their options', () => {
