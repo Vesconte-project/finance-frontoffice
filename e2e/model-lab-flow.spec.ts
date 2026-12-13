@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
+import { fixtureId } from '../lib/model-lab/fixtures/random'
+import { streamed } from './fixtures/streaming'
 
 /*
  * The Model Lab end to end on its synthetic fixtures: pages, states and the
@@ -304,8 +306,12 @@ for (const [width, beside] of [[1200, true], [1265, true], [1180, false]] as con
 for (const width of [320, 390, 768, 1200, 1265, 1280]) {
   test(`pages do not overflow sideways at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
-    for (const path of ['/lab', '/lab/new', '/lab/panels', '/alerts', '/lab/review', '/lab/models']) {
+    // The run report and compare hold the densest xl: grids, narrowest between 1200 and 1279 px.
+    const run = `/lab/runs/${fixtureId('test:one-2')}`
+    const compare = `/lab/compare?runs=${fixtureId('test:one-1')},${fixtureId('test:one-2')}`
+    for (const path of ['/lab', '/lab/new', '/lab/panels', '/alerts', '/lab/review', '/lab/models', run, compare]) {
       await page.goto(path)
+      await streamed(page)
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
       expect(overflow, path).toBeLessThanOrEqual(0)
     }
