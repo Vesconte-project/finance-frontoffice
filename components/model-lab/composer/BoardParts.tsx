@@ -274,7 +274,8 @@ export function ReportShows({ job, blocks }: { job: CapabilityJob | null; blocks
  * `resolved.price_spans`), for a rule's list and for stocks picked by hand alike (ENG-827). A null
  * day keeps its mark and served reason. With no stock chosen yet it asks for stocks in a
  * PromptPanel in the chart's place, with no button: the list beside it and This run already offer
- * one (ENG-879). With stocks but no span served (an older platform) it stands in place as Being built.
+ * one (ENG-879). With stocks but no span to place it stands in place as Being built (see
+ * `pricesOnFileState`).
  */
 export function PricesOnFile({ read }: { read: PricesOnFileState }) {
   if (read.state === 'not-served') {

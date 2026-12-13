@@ -1523,10 +1523,10 @@ export const STATE_COPY = {
     status: 'empty',
     surface: 'inline',
     statusLabel: 'Empty',
-    title: 'No stocks yet',
-    description: 'Add stocks to see their prices.',
+    title: 'No stocks chosen yet',
+    description: 'Each stock’s years of prices show here.',
     primary: 'Add a stock',
-    where: '/lab/new, Stocks step: Prices on file before the run has any stock (ENG-879); drawn with no button, the list beside it offers one',
+    where: '/lab/new, Stocks step: Prices on file while the run has no stock, by hand or by rule (ENG-879); drawn with no button, the list beside it offers one',
   },
   'lab.composer.quote.failed': {
     status: 'error',

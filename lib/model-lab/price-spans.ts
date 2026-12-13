@@ -26,10 +26,11 @@ const minusYears = (day: string, years: number) => `${String(Number(day.slice(0,
 
 /**
  * What "Prices on file" draws (ENG-879), told apart from the run and the served data:
- * - `no-stocks`: the run has no stock yet, so there is nothing to ask prices for: an empty state
- *   that asks for stocks, not "Being built";
- * - `not-served`: stocks are chosen but no span can be placed (an older platform serves no
- *   `resolved.price_spans`, or no chosen stock has a served first day): "Being built";
+ * - `no-stocks`: the run has no stock (none picked by hand, or a rule not built yet), so there is
+ *   nothing to ask prices for: an empty state, not "Being built";
+ * - `not-served`: the run has stocks but no span to place: "Being built". That is an older
+ *   platform that serves no `resolved.price_spans`, and also, for now, the wait for the
+ *   resolver's answer, its failure, and chosen stocks with no served first day (ENG-888);
  * - `drawn`: the rows on one axis.
  */
 export type PricesOnFileState = Readonly<{ state: 'drawn'; view: PricesOnFileView } | { state: 'no-stocks' } | { state: 'not-served' }>
