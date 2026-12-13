@@ -694,6 +694,8 @@ for (const state of LENGTH_STATES) {
         await open(page, step)
         await expect(page.locator('[data-composer-step]')).toHaveAttribute('data-composer-step', step)
         if (state.priced) await priced(page)
+        // The Rules chart reads the last run after the step opens: measure what it draws, not the skeleton.
+        if (step === 'rules') await expect(page.locator('[data-rules-chart="loading"]')).toHaveCount(0)
         expect(await frameBottom(page), `${step}`).toBeLessThanOrEqual(limit)
       }
     })

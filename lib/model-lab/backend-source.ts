@@ -56,6 +56,7 @@ import {
 import { parseSettings, type SettingsCatalogue } from './settings'
 import { parseCapabilities, type Capabilities } from './capabilities'
 import { parseRunIndex, type RunIndexPage } from './run-index'
+import { parsePredictionSeries, type PredictionSeries } from './confidence'
 import { runsQueryString, type RunsQuery, type UniverseRule } from './read-models'
 import { parseUniverseResolution, type UniverseResolution } from './universes'
 import { platformSession } from '../platform-server'
@@ -198,6 +199,16 @@ export class BackendSource implements ModelLabSource {
   getTestResults = async (id: string): Promise<TestResults> => parseTestResults(await this.read(`/model-lab/tests/${id}/results`, toResultsError))
   getVariantDetail = async (id: string, variant: string): Promise<VariantDetail> =>
     parseVariantDetail(await this.read(`/model-lab/tests/${id}/variants/${encodeURIComponent(variant)}`, toResultsError))
+  /** ENG-365. Read raw: the parser reads the served snake_case keys. */
+  async predictionSeries(testId: string, variantId: string, symbol: string | null = null): Promise<PredictionSeries> {
+    const query = symbol ? `?symbol=${encodeURIComponent(symbol)}` : ''
+    try {
+      const response = await this.session.request(this.scoped(`/model-lab/tests/${testId}/variants/${encodeURIComponent(variantId)}/predictions${query}`))
+      return parsePredictionSeries(await response.json())
+    } catch (error) {
+      throw toResultsError(error)
+    }
+  }
   compareRuns = async (a: CompareRef, b: CompareRef): Promise<RunComparison> => {
     const query = new URLSearchParams({ a: a.testId, b: b.testId })
     if (a.variantId) query.set('a_variant', a.variantId)

@@ -180,6 +180,8 @@ for (const viewport of Object.keys(BOARD_VIEWPORTS) as BoardViewport[]) {
       const more = page.locator('[data-board-more][aria-expanded="false"]')
       if (viewport === 'phone') while (await more.count()) await more.first().click()
       else expect(await more.evaluateAll((nodes) => nodes.filter((n) => (n as HTMLElement).checkVisibility()).length)).toBe(0)
+      // ENG-365: the Rules chart reads the reader's last run when the step opens; audit it once drawn.
+      if (step === 'rules') await expect(page.locator('[data-rules-chart="series"]')).toBeVisible()
       const audit = await expectComposerBoard(page, step, viewport)
       // The capabilities serve the research data's last day: the stamp draws it on every step (ENG-827).
       expect(audit.states[`composer-${step}.prices-to`]).toBe('content')
@@ -194,7 +196,7 @@ for (const viewport of Object.keys(BOARD_VIEWPORTS) as BoardViewport[]) {
       if (step === 'model') expect(audit.states['composer-model.model-cards']).toBe('content')
       if (step === 'rules') expect(audit.states['composer-rules.positions']).toBe('content')
       if (step === 'review') expect(audit.states['composer-review.run-context']).toBe('content')
-      // Fixtures draw the explainer's made-up series (FV-37); production draws Being built.
+      // Fixtures serve a made-up last run (FV-37); production draws the reader's own (ENG-365).
       if (step === 'rules') expect(audit.states['composer-rules.rules-chart']).toBe('content')
     }
   })

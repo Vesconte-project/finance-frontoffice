@@ -9,8 +9,6 @@ import { buttonClass } from '@/components/ui/Button'
 import { labContext, load } from '@/lib/model-lab/context'
 import { ModelLabError } from '@/lib/model-lab/contract'
 import { LONG_STOCK_LIST } from '@/lib/model-lab/fixtures/quote'
-import { FIXTURE_CONFIDENCE } from '@/lib/model-lab/fixtures/confidence-example'
-import { modelLabMode } from '@/lib/model-lab/mode'
 import { ideaByKey } from '@/lib/model-lab/ideas'
 import { doesOfJob, jobSelectable } from '@/lib/model-lab/composer-steps'
 import { DEFAULT_SENTENCE } from '@/lib/model-lab/thesis-sentence'
@@ -125,7 +123,7 @@ export default async function NewTestPage({ searchParams }: { searchParams: Prom
         // Composer boards: "Prices to Nov 11, 2026", the capabilities' research dataset cutoff (finance-backend #207) on every step, the resolution's once the stocks resolve (ENG-827).
         actions={<PricesTo stamp={capabilities.data.dataset} />}
       >
-        <Composer initial={initial} capabilities={capabilities.data} plan={viewer.plan} quota={viewer.quota} settings={settings} example={modelLabMode() === 'fixtures' ? FIXTURE_CONFIDENCE : null} />
+        <Composer initial={initial} capabilities={capabilities.data} plan={viewer.plan} quota={viewer.quota} settings={settings} />
       </PageFrame>
     </ResolvedDatasetProvider>
   )

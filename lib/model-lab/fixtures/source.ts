@@ -90,6 +90,8 @@ import { FEATURE_EVIDENCE_SYNTHETIC } from './feature-evidence'
 import { FEATURE_MAP_SYNTHETIC } from './feature-map'
 import { fixtureFeatureUse, withBe40Catalogue, withoutCatalogue } from './feature-use'
 import type { RemovalOutcome, RemovalTarget } from '../removals'
+import { parsePredictionSeries, type PredictionSeries } from '../confidence'
+import { fixturePredictionSeries } from './confidence-example'
 import { withStoredWarnings, type WarningsFixture } from './warnings'
 
 export type FixtureState = Readonly<{
@@ -1045,6 +1047,16 @@ export class FixtureSource implements ModelLabSource {
     return { outcome: 'kept', created: true, keep }
   }
 
+  /** ENG-365: made-up daily calls for a completed run of this account (fixtures only). */
+  async predictionSeries(testId: string, variantId: string, symbol: string | null = null): Promise<PredictionSeries> {
+    const results = await this.ungatedResults(testId)
+    if (results.status !== 'completed') {
+      return parsePredictionSeries({ version: 1, id: testId, variant_id: variantId, status: 'expired', symbol: null, symbols: null, rows: null, rows_without_probability: null, unavailable: { rows: 'results_expired' } })
+    }
+    if (!results.variants.some((v) => v.id === variantId)) throw new ModelLabError('not-found')
+    const stock = symbol ?? this.world.specs.find((sp) => specId(sp.key) === results.thesisId)?.assets[0] ?? 'ACME'
+    return fixturePredictionSeries(testId, variantId, stock, this.now())
+  }
   async getVariantDetail(id: string, variantId: string): Promise<VariantDetail> {
     const detail = await this.ungatedDetail(id, variantId)
     if (id === signalTestId()) return detail
