@@ -729,6 +729,7 @@ test('ENG-890: the benchmark block follows the served benchmark_role', async ({ 
     const block = page.locator(`[data-benchmark-role="${role}"]`)
     await expect(block).toContainText('Compared with')
     await expect(block).toContainText('For the report. A hit stays the same.')
+    await expect(block.locator('[data-option="cash"]')).toContainText('Nothing')
     await expect(page.locator('[data-benchmark-role="defines_target"]')).toHaveCount(0)
   }
 })

@@ -320,7 +320,8 @@ function SettingEditor({ setting, param, binding, words, cards, findings, ctx }:
 /**
  * The settings of one step: the common ones, then "Every setting" for the rest. A setting that
  * does not apply to the current choices (served `applies_when`) stays in place, dashed, as
- * "Off for this setup" with its reason (Composer0). `split`: `open` draws every setting open,
+ * "Off for this setup" with its reason (Composer0), unless it belongs to another job or has no
+ * name to show (ENG-890). `split`: `open` draws every setting open,
  * `every` puts them all under "Every setting" (Composer6 keeps its rules and positions open).
  */
 export function SettingsList({ settings, ctx, phoneOpen = PHONE_OPEN_SETTINGS, split = 'auto', wide, elements }: { settings: readonly CapabilitySetting[]; ctx: SettingsContext; phoneOpen?: number; split?: 'auto' | 'open' | 'every'; wide?: ReadonlySet<string>; elements?: Readonly<Record<string, string>> }) {
@@ -381,17 +382,16 @@ export function SettingsList({ settings, ctx, phoneOpen = PHONE_OPEN_SETTINGS, s
 /** FV-35 length: on a phone the settings that are off sit behind "Show N more", under their heading. */
 const PHONE_OPEN_OFF = 0
 
-/**
- * Composer0 "Off for this setup": settings the current choices leave unused, drawn dashed with
- * the choice that turns them on (from the served `applies_when`) and their own tag. They cannot
- * be picked now and are not in the sentence.
- */
-
 /** The name an Off row shows: the board's words, else the served label; never the setting's id. */
 function offName(setting: CapabilitySetting, ctx: SettingsContext): string | null {
   return ctx.words?.[setting.id]?.label ?? BOARD_WORDS[setting.id]?.label ?? setting.label ?? null
 }
 
+/**
+ * Composer0 "Off for this setup": settings the current choices leave unused, drawn dashed with
+ * the choice that turns them on (from the served `applies_when`) and their own tag. They cannot
+ * be picked now and are not in the sentence.
+ */
 function OffForSetup({ settings, ctx }: { settings: readonly CapabilitySetting[]; ctx: SettingsContext }) {
   const [more, setMore] = useState(false)
   const listId = useId()
