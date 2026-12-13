@@ -15,7 +15,7 @@ import { parseRunIndex, type RunIndexPage } from '../lib/model-lab/run-index'
 import { MEMBERS_TODAY, TEST_PERIOD_LIMIT, droppedReasonText, kindLimitLine, limitLine, servesOwnLimit, parseUniverseResolution, resolveForDraft, universeWindowKey, type UniverseResolution } from '../lib/model-lab/universes'
 import { defaultValues } from '../lib/model-lab/params'
 import { DEFAULT_SENTENCE } from '../lib/model-lab/thesis-sentence'
-import { pricesOnFile, type SpanEnd } from '../lib/model-lab/price-spans'
+import { pricesOnFile, pricesOnFileState, type SpanEnd } from '../lib/model-lab/price-spans'
 import { reasonText, reasonWord } from '../lib/model-lab/results'
 
 /*
@@ -523,6 +523,18 @@ test('prices on file: served days on one axis, the years used outlined, null day
   assert.equal(pricesOnFile(null, ['AAPL'], '2026-11-11', 5), null)
   assert.equal(pricesOnFile([span('AAPL', null, '2026-11-11', { first_day: 'first_day_not_recorded' })], ['AAPL'], '2026-11-11', 5), null)
   assert.equal(pricesOnFile(spans, ['TSLA'], '2026-11-11', 5), null)
+})
+
+test('prices on file state: no stock yet asks for stocks; Being built only for stocks with no span served (ENG-879)', () => {
+  const spans = [{ ticker: 'AAPL', firstDay: '2016-11-11', lastDay: '2026-11-11', unavailable: {} }]
+  // No stock chosen: an empty state, whether or not the platform serves spans.
+  assert.deepEqual(pricesOnFileState(null, [], '2026-11-11', 5), { state: 'no-stocks' })
+  assert.deepEqual(pricesOnFileState(spans, [], '2026-11-11', 5), { state: 'no-stocks' })
+  // Stocks chosen and no span served (an older platform): Being built.
+  assert.deepEqual(pricesOnFileState(null, ['AAPL'], '2026-11-11', 5), { state: 'not-served' })
+  const drawn = pricesOnFileState(spans, ['AAPL'], '2026-11-11', 5)
+  assert.equal(drawn.state, 'drawn')
+  assert.deepEqual(drawn.state === 'drawn' ? drawn.view : null, pricesOnFile(spans, ['AAPL'], '2026-11-11', 5))
 })
 
 test('the resolve body: tickers for a chosen list, a ref for sector and country, nothing else', () => {

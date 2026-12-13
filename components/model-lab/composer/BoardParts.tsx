@@ -17,7 +17,7 @@ import { IDEAS } from '@/lib/model-lab/ideas'
 import { labHref } from '@/lib/model-lab/ia'
 import { formatDay, formatFullDay, formatMonth } from '@/lib/format-date'
 import MissingValue from '@/components/ui/MissingValue'
-import type { PricesOnFileView } from '@/lib/model-lab/price-spans'
+import type { PricesOnFileState } from '@/lib/model-lab/price-spans'
 import { composerStamp, type DatasetStamp } from '@/lib/model-lab/dataset'
 import { useResolvedDataset } from './ResolvedDataset'
 import { cn } from '@/lib/utils'
@@ -272,17 +272,31 @@ export function ReportShows({ job, blocks }: { job: CapabilityJob | null; blocks
  * Composer2 "Prices on file": each stock's prices in the research data, first to last day, on one
  * axis, with the years this run uses outlined from the data's last day back (finance-backend #207
  * `resolved.price_spans`), for a rule's list and for stocks picked by hand alike (ENG-827). A null
- * day keeps its mark and served reason. With no span served (no stock yet; an older platform), it
- * stands in place as Being built.
+ * day keeps its mark and served reason. With no stock chosen yet it shows an empty
+ * PromptPanel in the chart's place, with no button: the list beside it and This run already offer
+ * one (ENG-879). With stocks but no span to place it stands in place as Being built (see
+ * `pricesOnFileState`).
  */
-export function PricesOnFile({ view }: { view: PricesOnFileView | null }) {
-  if (!view) {
+export function PricesOnFile({ read }: { read: PricesOnFileState }) {
+  if (read.state === 'not-served') {
     return (
       <BeingBuilt size="chart" height={190} label="Prices on file" element="composer-stocks.prices-on-file">
         Each stock’s years of prices, with the years this run uses outlined.
       </BeingBuilt>
     )
   }
+  if (read.state === 'no-stocks') {
+    return (
+      <div className="flex min-w-0 flex-col gap-2" data-prices-on-file-empty="" {...boardElement('composer-stocks.prices-on-file')}>
+        <SubHead>Prices on file</SubHead>
+        <StatePrompt
+          id="lab.composer.prices.no-stocks"
+          actions={() => null}
+        />
+      </div>
+    )
+  }
+  const { view } = read
   const pct = (at: number) => `${at * 100}%`
   return (
     <div className="flex h-[190px] min-w-0 flex-col gap-2" data-prices-on-file="" {...boardElement('composer-stocks.prices-on-file')}>
