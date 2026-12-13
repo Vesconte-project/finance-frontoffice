@@ -292,6 +292,8 @@ for (const [width, beside] of [[1200, true], [1265, true], [1180, false]] as con
   test(`home rail ${beside ? 'sits beside' : 'stacks under'} the theses at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
     await page.goto('/lab')
+    await streamed(page)
+    await expect(page.locator('[data-home-theses]')).toBeVisible()
     const theses = await page.locator('[data-home-theses]').boundingBox()
     const kept = await page.locator('[data-rail-part="kept"]').boundingBox()
     expect(theses && kept).toBeTruthy()
