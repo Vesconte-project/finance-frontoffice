@@ -217,9 +217,9 @@ async function featurePreview(page: Page, state: string) {
   await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(state), url }])
 }
 
-// Production today: catalogue off, "Used by" locked below the internal plan, no statistics. The full design: the internal plan with both BE-40 flags on, statistics made up (fixtures only).
-// And the state right after the catalogue flag flips: Timing served, statistics not (the block spans four columns).
-const FEATURE_STATES = { production: 'featureStats=none', served: 'plan=internal;catalogue=on', flipped: 'catalogue=on;featureStats=none' } as const
+// Production today: the evidence route is not built (404), so neither the map nor the evidence is served. Stage A: the
+// label-free map alone. The full design: the internal plan with both BE-40 flags on, the map and the raw-return evidence.
+const FEATURE_STATES = { production: 'plan=internal;featureStats=none', map: 'plan=internal;catalogue=on;featureStats=map', served: 'plan=internal;catalogue=on' } as const
 
 for (const [name, state] of Object.entries(FEATURE_STATES)) {
   for (const viewport of Object.keys(BOARD_VIEWPORTS) as BoardViewport[]) {
@@ -227,17 +227,13 @@ for (const [name, state] of Object.entries(FEATURE_STATES)) {
       await featurePreview(page, state)
       await page.setViewportSize({ width: BOARD_VIEWPORTS[viewport], height: 900 })
 
-      await page.goto('/lab/features')
+      await page.goto(name === 'served' ? '/lab/features?basis=total' : '/lab/features')
       await expect(page.getByRole('heading', { name: 'Feature Lab', level: 1 })).toBeVisible()
       const catalogue = await expectFeatureBoard(page, 'catalogue', viewport)
-      if (viewport !== 'phone') expect(catalogue.states['catalogue.lens']).toBe(name === 'served' ? 'content' : 'being-built')
-      expect(catalogue.states['catalogue.sources']).toBe(name === 'production' ? 'being-built' : 'content')
-      // Unserved, the statistics are one block at the board's size; served, they are the five columns.
-      if (viewport !== 'phone') {
-        expect(catalogue.states['catalogue.statistics']).toBe(name === 'served' ? 'served-as-parts' : 'being-built')
-        if (name === 'flipped') await expect(page.locator('[data-catalogue-table] [data-board-element="catalogue.stat-cell"]').first()).toBeVisible()
-        if (name === 'served') await expect(page.getByRole('columnheader', { name: 'Link to target (IC)' })).toBeVisible()
-      }
+      expect(catalogue.states['catalogue.trust']).toBe(name === 'production' ? 'being-built' : 'content')
+      expect(catalogue.states['catalogue.groups']).toBe(name === 'production' ? 'being-built' : 'served-as-parts')
+      if (viewport !== 'phone' && name === 'served') await expect(page.getByRole('columnheader', { name: 'Corrected' })).toBeVisible()
+      if (viewport !== 'phone' && name === 'map') await expect(page.locator('[data-catalogue-table] [data-being-built][data-size="block"]')).toBeVisible()
 
       await page.goto('/lab/features/ret_20d')
       await expect(page.getByRole('heading', { name: 'ret_20d', level: 1 })).toBeVisible()

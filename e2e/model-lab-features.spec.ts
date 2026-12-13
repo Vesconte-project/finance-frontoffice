@@ -14,8 +14,14 @@ async function preview(page: Page, state: string) {
   await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(state), url }])
 }
 
-const PRODUCTION = 'featureStats=none'
+/** Today: the evidence route is not built (404), so neither the map nor the evidence is served. */
+const PRODUCTION = 'plan=internal;featureStats=none'
+/** Stage A: the label-free map alone. */
+const MAP = 'plan=internal;catalogue=on;featureStats=map'
+/** The full design on fixtures: the map and the raw-return evidence (`?basis=total`). */
 const SERVED = 'plan=internal;catalogue=on'
+/** Below the internal plan the route answers 403. */
+const LOCKED = 'featureStats=made-up'
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
 // The page's length as the other Lab specs measure it (FV-35, model-lab-composer and -thesis specs): the bottom of the page frame's content, without the site footer.
 const pageHeight = (page: Page) => page.evaluate(() => Math.round(document.querySelector('main > div > div')!.getBoundingClientRect().bottom + window.scrollY))
@@ -24,180 +30,113 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
 })
 
-test('production: the served columns, 14 features, and every statistic Being built in place', async ({ page }) => {
+test('production today: nothing served, so the trust line and the groups are Being built in place', async ({ page }) => {
   await preview(page, PRODUCTION)
   await page.goto('/lab/features')
   await expect(page.getByRole('heading', { name: 'Feature Lab', level: 1 })).toBeVisible()
   const path = page.getByRole('navigation', { name: 'Path' })
   await expect(path.getByRole('link', { name: 'Model Lab' })).toHaveAttribute('href', '/lab')
-  await expect(page.locator('[data-board-element="catalogue.count"]')).toHaveText('14 features · 14 in runs today')
-  await expect(page.locator('[data-board-element="catalogue.lens"]')).toHaveAttribute('data-being-built', 'catalogue.lens')
-  await expect(page.locator('[data-board-element="catalogue.sources"]')).toHaveAttribute('data-being-built', 'catalogue.sources')
-  await expect(page.locator('[data-feature-row]')).toHaveCount(12)
-  await expect(page.locator('[data-catalogue-range]')).toHaveText('1–12 of 14')
-  const table = page.locator('[data-catalogue-table]')
-  await expect(table.locator('[data-being-built]').first()).toBeVisible()
-  // No number from the board: the served count only.
-  await expect(page.locator('main')).not.toContainText('140 features')
-  // Unserved filters stay visible and say why they are off.
-  await expect(page.getByRole('combobox', { name: 'Verdict' })).toBeDisabled()
+  await expect(page.locator('[data-board-element="catalogue.count"]')).toHaveText('14 inputs')
+  await expect(page.locator('[data-board-element="catalogue.trust"]')).toHaveAttribute('data-being-built', 'catalogue.trust')
+  await expect(page.locator('[data-board-element="catalogue.groups"]')).toHaveAttribute('data-being-built', 'catalogue.groups')
+  await expect(page.locator('[data-feature-row]')).toHaveCount(0)
+  // Nothing invented reaches the page: no source tiles, no verdicts, no regime tag.
+  for (const word of ['Regime judging', 'Needs a decision', 'Verdict', 'Price extras', 'Fundamentals']) await expect(page.locator('main')).not.toContainText(word)
 })
 
-test('served: the 151 features of the catalogue, its sources, the lens and made-up statistics; the pager walks them', async ({ page }) => {
+test('stage A, the map alone: groups in family order, trust line, health and checks; links Being built', async ({ page }) => {
+  await preview(page, MAP)
+  await page.goto('/lab/features')
+  await expect(page.locator('[data-board-element="catalogue.count"]')).toHaveText('5 groups · 5 inputs')
+  const trust = page.locator('[data-board-element="catalogue.trust"]')
+  await expect(trust).toContainText('Stocks per date')
+  await expect(trust).toContainText('25 months')
+  await expect(trust).toContainText('close · volume')
+  await expect(page.locator('[data-family-row]')).toHaveText([/Momentum/, /Volatility/, /Liquidity/])
+  await expect(page.locator('[data-feature-row]').first()).toHaveAttribute('data-feature-row', 'group:ret_10d')
+  await expect(page.locator('[data-catalogue-table]')).toHaveAttribute('data-links', 'built')
+  await expect(page.locator('[data-catalogue-table] [data-being-built][data-size="block"]')).toContainText('Link to returns')
+  await expect(page.locator('[data-market-series]')).toContainText('vix')
+  await expect(page.getByText('Thin sample')).toBeVisible()
+  // The price caveat opens under its column.
+  await page.locator('[aria-label="Prices read"] summary').first().click()
+  await expect(page.locator('[data-price-caveat="close"]')).toBeVisible()
+})
+
+test('evidence served: measured beside corrected, a range per row, blind below and the key; Risk not served stays Being built', async ({ page }) => {
   await preview(page, SERVED)
-  await page.goto('/lab/features')
-  await expect(page.locator('[data-board-element="catalogue.count"]')).toContainText('151 features')
-  await expect(page.locator('[data-board-element="catalogue.lens"]')).not.toHaveAttribute('data-being-built', /.*/)
-  await expect(page.locator('[data-source-tile]').first()).toBeVisible()
-  await expect(page.locator('[data-catalogue-range]')).toHaveText('1–12 of 151')
-  await page.getByRole('link', { name: 'Next page' }).click()
-  await expect(page).toHaveURL(/page=2/)
-  await expect(page.locator('[data-catalogue-range]')).toHaveText('13–24 of 151')
+  await page.goto('/lab/features?basis=total')
+  await expect(page.locator('[data-catalogue-table]')).toHaveAttribute('data-links', 'served')
+  for (const name of ['Measured', 'Corrected', 'Blind below']) await expect(page.getByRole('columnheader', { name })).toBeVisible()
+  await expect(page.locator('[data-feature-row] [data-link-chart]:visible')).toHaveCount(5)
+  await expect(page.locator('[data-feature-row="group:ret_10d"]')).toContainText('−0.030')
+  await expect(page.locator('[data-feature-row="group:ret_10d"]')).toContainText('−0.007')
+  await expect(page.locator('[data-link-key]')).toContainText('Noise around zero')
+  // The default basis (market removed) and Risk are not served by the fixture: Being built.
+  await page.getByRole('radiogroup', { name: 'Target' }).getByRole('radio', { name: 'Risk' }).click()
+  await expect(page).toHaveURL(/target=risk/)
+  await expect(page.locator('[data-catalogue-table]')).toHaveAttribute('data-links', 'built')
+  await expect(page.locator('[data-catalogue-table] [data-being-built][data-size="block"]')).toContainText('Link to risk')
 })
 
-test('at 1440 the filter row is one line, as on the board, in both states', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  for (const state of [PRODUCTION, SERVED]) {
-    await preview(page, state)
-    await page.goto('/lab/features')
-    await streamed(page)
-    const filters = page.locator('[data-board-element="catalogue.filters"]')
-    await expect(filters).toBeVisible()
-    const row = await filters.boundingBox()
-    expect(row!.height, state).toBeLessThanOrEqual(44)
-    // Every control stays: search, scope, four selects (each named with its value), and the board's three sorts.
-    await expect(page.getByRole('searchbox', { name: 'Search features' })).toBeVisible()
-    for (const name of ['Source', 'Family', 'Timing', 'Verdict']) await expect(page.getByRole('combobox', { name: `${name}: All` })).toBeVisible()
-    const sort = page.getByRole('radiogroup', { name: 'Sort by' })
-    await expect(sort, state).toBeVisible()
-    for (const name of ['Link', 'Name', 'Used by']) await expect(sort.getByRole('radio', { name })).toBeVisible()
-    // A value is never cut short while the row has room: each select's text fits its box.
-    for (const name of ['Source', 'Family', 'Timing', 'Verdict']) {
-      const fits = await page.getByRole('combobox', { name }).evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
-      expect(fits, `${state}: ${name}`).toBe(true)
-    }
-  }
-  // Production sorts by name only: Link and Used by stay in place, disabled, each saying why.
-  await preview(page, PRODUCTION)
+test('locked below the internal plan: one locked panel in the block, no groups', async ({ page }) => {
+  await preview(page, LOCKED)
   await page.goto('/lab/features')
-  await streamed(page)
-  const sort = page.getByRole('radiogroup', { name: 'Sort by' })
-  await expect(sort.getByRole('radio', { name: 'Name' })).toHaveAttribute('aria-checked', 'true')
-  await expect(sort.getByRole('radio', { name: 'Link' })).toHaveAttribute('aria-disabled', 'true')
-  await expect(sort.getByRole('radio', { name: 'Link' })).toHaveAttribute('title', 'Link to target is being built.')
-  await expect(sort.getByRole('radio', { name: 'Used by' })).toHaveAttribute('aria-disabled', 'true')
-  await expect(sort.getByRole('radio', { name: 'Used by' })).toHaveAttribute('title', /.+/)
-  // Pressed anyway (Playwright waits for an enabled control, so force it): the address does not move.
-  await sort.getByRole('radio', { name: 'Link' }).click({ force: true })
-  await sort.getByRole('radio', { name: 'Link' }).press('ArrowLeft')
-  await expect(page).not.toHaveURL(/sort=/)
-  // A disabled filter's reason is its description, not only a tip.
-  await expect(page.getByRole('combobox', { name: 'Verdict' })).toHaveAccessibleDescription('Verdicts are being built.')
+  await expect(page.getByText('Feature groups stay internal')).toBeVisible()
+  await expect(page.locator('[data-feature-row]')).toHaveCount(0)
 })
 
-test('at 1440 the filter row shows every chosen value in full and fits its frame, the longest values included', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await preview(page, SERVED)
-  // The longest word of each select; and the reviewer's set (Ranks for the source).
-  const sets = [
-    { source: 'return_metric', family: 'Outside the families', timing: 'macro_asof_t', verdict: 'not_admissible' },
-    { source: 'cross_sectional', family: 'Outside the families', timing: 'macro_asof_t', verdict: 'not_admissible' },
-  ]
-  const words = { source: { return_metric: 'Return measures', cross_sectional: 'Ranks' }, timing: { macro_asof_t: 'Market close' }, verdict: { not_admissible: 'Not admissible' } } as const
-  for (const chosen of sets) {
-    await page.goto(`/lab/features?${new URLSearchParams(chosen)}`)
-    await streamed(page)
-    const frame = page.locator('[data-board-element="catalogue.filters"]')
-    const row = frame.getByRole('search', { name: 'Filter features' })
-    await expect(row).toBeVisible()
-    const expected = { Source: words.source[chosen.source as keyof typeof words.source], Family: chosen.family, Timing: words.timing.macro_asof_t, Verdict: words.verdict.not_admissible }
-    for (const [label, value] of Object.entries(expected)) {
-      const select = page.getByRole('combobox', { name: `${label}: ${value}` })
-      await expect(select).toBeVisible()
-      // The visible text is the whole value: the box that sizes it is not cut short, and the select spans it.
-      const seen = await select.evaluate((el) => {
-        const copy = el.parentElement!.querySelector('[data-filter-value]') as HTMLElement
-        const option = (el as HTMLSelectElement).selectedOptions[0]?.textContent ?? ''
-        return { text: copy.textContent, option, cut: copy.scrollWidth > copy.clientWidth + 0.5 }
-      })
-      expect(seen, `${label}`).toEqual({ text: value, option: value, cut: false })
-    }
-    // No overflow: the row fits its frame (it may wrap, Sort to a second line), Sort ends inside it.
-    expect(await row.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
-    const right = (await frame.boundingBox())!
-    const sort = (await page.getByRole('radiogroup', { name: 'Sort by' }).boundingBox())!
-    expect(sort.x + sort.width).toBeLessThanOrEqual(right.x + right.width + 0.5)
-    for (const box of await row.locator(':scope > *').evaluateAll((all) => all.map((n) => n.getBoundingClientRect().right))) expect(box).toBeLessThanOrEqual(right.x + right.width + 0.5)
-  }
+test('the filters narrow the table and keep the address; nothing matching shows the way back', async ({ page }) => {
+  await preview(page, MAP)
+  await page.goto('/lab/features')
+  await page.getByRole('searchbox', { name: 'Find an input' }).fill('rsi')
+  await expect(page).toHaveURL(/q=rsi/)
+  await expect(page.locator('[data-feature-row]')).toHaveCount(1)
+  await page.goto('/lab/features?q=no_such_feature')
+  await expect(page.getByText('No groups match')).toBeVisible()
+  await page.getByRole('link', { name: 'Clear filters' }).click()
+  await expect(page.locator('[data-feature-row]')).toHaveCount(5)
 })
 
-test('at 820 the table scrolls sideways in a named region the keyboard reaches and scrolls', async ({ page }) => {
-  await page.setViewportSize({ width: 820, height: 900 })
-  await preview(page, PRODUCTION)
+test('the search keeps focus and what is typed while the address follows; Clear filters empties it', async ({ page }) => {
+  await preview(page, MAP)
   await page.goto('/lab/features')
-  await streamed(page)
-  const region = page.getByRole('region', { name: 'Catalogue table' })
-  await expect(region).toHaveAttribute('tabindex', '0')
-  const wide = await region.evaluate((el) => el.scrollWidth - el.clientWidth)
-  expect(wide).toBeGreaterThan(0)
-  // Reached by Tab from the last control before it (the sort), then scrolled to its end with the arrow keys.
-  await page.getByRole('radiogroup', { name: 'Sort by' }).getByRole('radio', { name: 'Name' }).focus()
-  for (let i = 0; i < 4 && !(await region.evaluate((el) => el === document.activeElement)); i += 1) await page.keyboard.press('Tab')
-  await expect(region).toBeFocused()
-  await page.keyboard.press('ArrowRight')
-  await expect.poll(() => region.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0)
-  for (let i = 0; i < 30; i += 1) await page.keyboard.press('ArrowRight')
-  await expect.poll(() => region.evaluate((el) => Math.ceil(el.scrollLeft + el.clientWidth) >= el.scrollWidth)).toBe(true)
-  // Scrolled to its end, Status is in view.
-  const status = (await page.getByRole('columnheader', { name: 'Status' }).boundingBox())!
-  expect(status.x + status.width).toBeLessThanOrEqual(820)
+  const box = page.getByRole('searchbox', { name: 'Find an input' })
+  await box.pressSequentially('RS')
+  await expect(page).toHaveURL(/q=RS/)
+  await box.pressSequentially('I ')
+  await expect(page).toHaveURL(/q=RSI/)
+  await expect(box).toBeFocused()
+  await expect(box).toHaveValue('RSI ')
+  await box.pressSequentially('zzz')
+  await expect(page.getByText('No groups match')).toBeVisible()
+  await page.getByRole('link', { name: 'Clear filters' }).click()
+  await expect(page.locator('[data-feature-row]')).toHaveCount(5)
+  await expect(box).toHaveValue('')
 })
 
 for (const width of [1440, 820]) {
-  test(`production at ${width}: the table's header cells do not overlap (the locked Models tag sits above the table)`, async ({ page }) => {
+  test(`at ${width} the table's header cells do not overlap, and at 1440 it fits its frame`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
-    await preview(page, PRODUCTION)
-    await page.goto('/lab/features')
-    await streamed(page)
-    const heads = page.locator('[data-catalogue-table] thead th')
-    await expect(heads.first()).toBeVisible()
-    const boxes = (await heads.evaluateAll((all) => all.map((th) => {
-      const r = th.getBoundingClientRect()
-      // The cell's content, not only its box: a tag wider than its column spills past the cell.
-      const inner = [...th.querySelectorAll('*')].map((n) => n.getBoundingClientRect()).filter((b) => b.width > 0)
-      const right = Math.max(r.right, ...inner.map((b) => b.right))
-      return { text: (th.textContent ?? '').trim(), left: r.left, right, width: r.width, shown: r.width > 0 && r.height > 0 }
-    }))).filter((b) => b.shown)
-    expect(boxes.length).toBeGreaterThan(2)
-    for (let i = 1; i < boxes.length; i += 1) expect(boxes[i].left, `${boxes[i - 1].text} runs into ${boxes[i].text}`).toBeGreaterThanOrEqual(boxes[i - 1].right - 0.5)
-    // At the board's width the table fits its frame: nothing scrolls sideways or is cut at the edge.
-    if (width === 1440) expect(await page.locator('[data-catalogue-table]').evaluate((t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth)).toBeLessThanOrEqual(0)
-    // Locked below the internal plan: said once, above the table, with its reason.
-    await expect(page.locator('[data-catalogue-table] caption')).toContainText('Locked · plan')
-    // The unserved statistics fill the rows they stand beside, as on the board.
-    const block = await page.locator('[data-board-element="catalogue.statistics"]').boundingBox()
-    const rows = await page.locator('[data-feature-row]').evaluateAll((all) => all.reduce((h, r) => h + r.getBoundingClientRect().height, 0))
-    expect(block!.height).toBeGreaterThan(rows - 20)
+    for (const [state, url] of [[MAP, '/lab/features'], [SERVED, '/lab/features?basis=total']] as const) {
+      await preview(page, state)
+      await page.goto(url)
+      await streamed(page)
+      const boxes = (await page.locator('[data-catalogue-table] thead th').evaluateAll((all) => all.map((th) => {
+        const r = th.getBoundingClientRect()
+        return { text: (th.textContent ?? '').trim(), left: r.left, right: r.right, shown: r.width > 0 && r.height > 0 }
+      }))).filter((b) => b.shown)
+      expect(boxes.length).toBeGreaterThan(2)
+      for (let i = 1; i < boxes.length; i += 1) expect(boxes[i].left, `${boxes[i - 1].text} runs into ${boxes[i].text}`).toBeGreaterThanOrEqual(boxes[i - 1].right - 0.5)
+      if (width === 1440) expect(await page.locator('[data-catalogue-table]').evaluate((t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth)).toBeLessThanOrEqual(0)
+    }
   })
 }
-
-test('the filters narrow the table and keep the address; nothing matching shows the way back', async ({ page }) => {
-  await preview(page, SERVED)
-  await page.goto('/lab/features')
-  await page.getByRole('searchbox', { name: 'Search features' }).fill('ret_20d')
-  await expect(page).toHaveURL(/q=ret_20d/)
-  await expect(page.locator('[data-feature-row="ret_20d"]')).toBeVisible()
-  await page.goto('/lab/features?q=no_such_feature')
-  await expect(page.getByText('No features match')).toBeVisible()
-  await page.getByRole('link', { name: 'Clear filters' }).click()
-  await expect(page.locator('[data-catalogue-range]')).toHaveText('1–12 of 151')
-})
 
 test('a row opens the dossier; Used by lists the kept models with their share', async ({ page }) => {
   await preview(page, SERVED)
   await page.goto('/lab/features?q=ret_20d')
-  await page.locator('[data-feature-row="ret_20d"] a').first().click()
+  await page.locator('[data-feature-row="group:ret_20d"] a').first().click()
   await expect(page).toHaveURL(/\/lab\/features\/ret_20d/)
   await expect(page.getByRole('heading', { name: 'ret_20d', level: 1 })).toBeVisible()
   await streamed(page)
@@ -208,7 +147,7 @@ test('a row opens the dossier; Used by lists the kept models with their share', 
 })
 
 test('Used by: locked below the internal plan, Being built when off, a lower bound when a model was not read', async ({ page }) => {
-  await preview(page, PRODUCTION)
+  await preview(page, LOCKED)
   await page.goto('/lab/features/ret_20d')
   await expect(page.locator('[data-board-element="dossier.used-by"]')).toContainText('Shown on the internal research plan only.')
   await preview(page, 'plan=internal;featureUse=off;featureStats=none')
@@ -223,8 +162,7 @@ test('Used by: locked below the internal plan, Being built when off, a lower bou
   await preview(page, 'plan=internal;featureUse=partial;catalogue=on')
   await page.goto('/lab/features/atr_14')
   await expect(page.locator('[data-board-element="dossier.facts"]')).toContainText('≥0')
-  await page.goto('/lab/features?q=atr_14')
-  await expect(page.locator('[data-feature-row="atr_14"] [data-models-count]')).toHaveText('≥0')
+  await page.goto('/lab/features')
   for (const cell of await page.locator('[data-models-count]').all()) await expect(cell).toHaveText(/^≥\d+$/)
 })
 
@@ -267,7 +205,7 @@ test('capabilities fail: an error with a retry, inside the frame', async ({ page
 
 for (const width of [390, 320]) {
   test(`at ${width} px the Feature Lab pages do not overflow`, async ({ page }) => {
-    for (const state of [PRODUCTION, SERVED]) {
+    for (const state of [PRODUCTION, MAP, SERVED]) {
       await preview(page, state)
       await page.setViewportSize({ width, height: 844 })
       for (const url of ['/lab/features', '/lab/features/ret_20d', '/lab/features/sets']) {
@@ -280,16 +218,14 @@ for (const width of [390, 320]) {
   })
 }
 
-test('on a phone the lens and the last six rows open from one line each; nothing is dropped', async ({ page }) => {
+test('on a phone the first three groups open, the rest from one line; each row keeps its numbers', async ({ page }) => {
   await preview(page, SERVED)
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/lab/features')
-  await expect(page.locator('[data-board-element="catalogue.lens"]')).toBeHidden()
-  await page.locator('[data-phone-line="lens"] > button').click()
-  await expect(page.locator('[data-board-element="catalogue.lens"]')).toBeVisible()
-  await expect(page.locator('[data-feature-row]:visible')).toHaveCount(6)
-  await page.getByRole('button', { name: 'Show 6 more' }).click()
-  await expect(page.locator('[data-feature-row]:visible')).toHaveCount(12)
+  await page.goto('/lab/features?basis=total')
+  await expect(page.locator('[data-feature-row]:visible')).toHaveCount(3)
+  await expect(page.locator('[data-feature-row]:visible [data-phone-facts]').first()).toContainText('→')
+  await page.getByRole('button', { name: 'Show 2 more' }).click()
+  await expect(page.locator('[data-feature-row]:visible')).toHaveCount(5)
 })
 
 test('page lengths stay within FV-35: 1800 px at 1440, 1700 px on a phone', async ({ page }) => {

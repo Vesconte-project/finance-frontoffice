@@ -21,6 +21,8 @@ type StatePromptProps = {
    * (`components/picks/RankingPreview.tsx`); never the gated data.
    */
   preview?: ReactNode
+  /** `inline` only: the one-line compact band (a warning beside a table that still renders). */
+  compact?: boolean
 }
 
 /**

@@ -1,333 +1,341 @@
 import Link from 'next/link'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
-import AvailTag from '@/components/model-lab/frame/AvailTag'
-import BeingBuilt, { BeingBuiltBadge, BeingBuiltCell } from '@/components/ui/BeingBuilt'
+import { ChevronRight } from 'lucide-react'
+import BeingBuilt, { BeingBuiltCell } from '@/components/ui/BeingBuilt'
 import MissingValue from '@/components/ui/MissingValue'
 import { boardElement } from '@/lib/model-lab/board-elements'
-import { modelsText, pagerPages, rowFamily, timingCell, type CatalogueQuery, type FeatureRow, type SourceTile, PHONE_OPEN_FEATURES } from '@/lib/model-lab/feature-lab'
-import { modelCount, type FeatureUseRead } from '@/lib/model-lab/feature-use'
-import { VERDICT_WORDS, type FeatureStat, type FeatureBoard, type Verdict } from '@/lib/model-lab/feature-board'
+import { formatMonth } from '@/lib/format-date'
+import { groupModels, linkText, reasonWords, type FamilyBlock, type GroupLink, type GroupRow } from '@/lib/model-lab/feature-catalogue'
+import { modelsText } from '@/lib/model-lab/feature-lab'
+import type { FeatureUseRead } from '@/lib/model-lab/feature-use'
+import type { FeatureMap, Interval } from '@/lib/model-lab/feature-stats'
 import type { FamilyHue } from '@/lib/model-lab/frame'
 import { labHref } from '@/lib/model-lab/ia'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { cn } from '@/lib/utils'
 import { phoneFoldAttr } from '@/lib/model-lab/phone-fold'
-import { FamilyGlyph, ServedTag, hueOf, type Viewer } from './FeatureLabParts'
-import { LinkBar } from './FeatureCharts'
+import { FamilyGlyph, hueOf } from './FeatureLabParts'
+
+/** Groups a phone opens; the rest sit behind "Show N more" (FV-35). */
+export const PHONE_OPEN_GROUPS = 3
 
 /*
- * The round-3 FeaturesCatalogue board's body: the source tiles with one dot per feature, their
- * key, the catalogue table and its footer. Served (BE-40 catalogue, "Used by") as served;
- * statistics and anything else not served stay in place as "Being built".
+ * The catalogue as a group table (design v2 §3.1, F0 board, ENG-585): the trust line, one row per
+ * look-alike group in a fixed family order, and, when the evidence for a target is served, the
+ * measured link beside the corrected one with its range, the smallest detectable effect and the two
+ * noise references. A number the platform does not serve is "Being built" or the engine's reason.
  */
 
-/* ---------- source tiles ---------- */
+/* ---------- trust line ---------- */
 
-function Dots({ features, held }: { features: readonly FeatureRow[]; held: ReadonlySet<FamilyHue> }) {
+function Tile({ label, value, sub }: { label: string; value: React.ReactNode; sub: React.ReactNode }) {
   return (
-    <span aria-hidden="true" className="flex flex-wrap gap-[3px]" data-dots={features.length}>
-      {features.map((f) => (
-        <span
-          key={f.id}
-          title={f.id}
-          className={cn('inline-block h-[7px] w-[7px] rounded-full', f.inRuns ? null : 'border border-[var(--text-small)]')}
-          style={f.inRuns ? { background: f.base ? 'var(--text)' : hueOf(f.family, held) } : undefined}
-        />
-      ))}
-    </span>
-  )
-}
-
-const TILE = 'flex w-40 shrink-0 snap-start flex-col gap-2 rounded-md border bg-[var(--surface)] p-3.5 xl:w-auto'
-
-/** The served sources, each a tile of dots; the board's sources the store has no definitions for stay "Being built". */
-export function SourceTiles({ tiles, held, viewer, unstored }: { tiles: readonly SourceTile[] | null; held: ReadonlySet<FamilyHue>; viewer: Viewer; unstored: readonly Readonly<{ name: string; what: string }>[] }) {
-  if (!tiles) {
-    return (
-      <BeingBuilt size="block" height={169} label="Sources" headingLevel="h2" element="catalogue.sources">
-        Every data source, with one dot for each feature it holds.
-      </BeingBuilt>
-    )
-  }
-  // Where runs draw from first, then by size as served; the small sources share one tile.
-  const ordered = [...tiles].sort((a, b) => Number(b.inRuns > 0) - Number(a.inRuns > 0))
-  const big = ordered.filter((t) => t.definitions >= 10)
-  const small = ordered.filter((t) => t.definitions < 10)
-  return (
-    <section aria-label="Sources" className="flex snap-x gap-2 overflow-x-auto pb-1 xl:grid xl:grid-cols-8 xl:overflow-visible xl:pb-0" {...boardElement('catalogue.sources')}>
-      {big.map((t) => {
-        const notYet = t.features.filter((f) => !f.inRuns)
-        const states = [...new Map(t.features.map((f) => [f.availability.state, f.availability])).values()]
-        return (
-          <div key={t.id} className={cn(TILE, 'border-[var(--line)]')} data-source-tile={t.id}>
-            <span className="flex items-baseline justify-between gap-2">
-              <span className="text-sm text-content-primary">{t.name}</span>
-              <span className="font-mono text-xl tabular-nums text-content-primary">{t.definitions}</span>
-            </span>
-            <Dots features={t.features} held={held} />
-            <span className="text-xs text-content-muted">{t.inRuns} in runs · {notYet.length} not yet</span>
-            <span className="mt-auto flex flex-wrap gap-1">{states.map((s) => <ServedTag key={s.state} availability={s} viewer={viewer} />)}</span>
-          </div>
-        )
-      })}
-      {small.length > 0 ? (
-        <div className={cn(TILE, 'border-[var(--line)]')} data-source-tile="more">
-          <span className="text-sm text-content-primary">More</span>
-          <ul className="space-y-1">
-            {small.map((t) => (
-              <li key={t.id} className="flex items-center justify-between gap-2 text-xs text-content-secondary">
-                <span className="truncate">{t.name}</span>
-                <span className="font-mono tabular-nums text-content-primary">{t.definitions}</span>
-              </li>
-            ))}
-          </ul>
-          <span className="mt-auto"><Dots features={small.flatMap((t) => t.features)} held={held} /></span>
-        </div>
-      ) : null}
-      {unstored.map((u) => (
-        <div key={u.name} className={cn(TILE, 'border-dashed border-[var(--line-strong)]')} data-source-tile={u.name} data-being-built="">
-          <span className="text-sm text-content-primary">{u.name}</span>
-          <span className="text-xs text-content-muted">{u.what}</span>
-          <span className="mt-auto"><BeingBuiltBadge /></span>
-        </div>
-      ))}
-    </section>
-  )
-}
-
-/** The key to the dots and glyphs, in one line, and what the catalogue leaves out. */
-export function DotKey({ families, held, stats }: { families: readonly string[]; held: ReadonlySet<FamilyHue>; stats: boolean }) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs text-content-secondary" aria-label="Key to the dots" {...boardElement('catalogue.key')}>
-      <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <span>One dot per feature</span>
-        {[...families, 'Macro'].map((f) => (
-          <span key={f} className="inline-flex items-center gap-1.5"><FamilyGlyph family={f} held={held} />{f}</span>
-        ))}
-        <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-[7px] w-[7px] rounded-full bg-[var(--text)]" />In runs now</span>
-        <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-[7px] w-[7px] rounded-full border border-[var(--text-small)]" />Not in runs</span>
-        {stats ? <span className="inline-flex items-center gap-1.5"><span aria-hidden="true">○</span>Weak link</span> : null}
-      </span>
-      <span className="inline-flex items-center gap-2">
-        Left out: estimates, ownership
-        <span className="rounded-md border border-dashed border-[var(--line-strong)] px-2 py-0.5 text-content-muted">Not point-in-time</span>
-      </span>
+    <div className="flex min-w-0 flex-col gap-1 px-4 py-3">
+      <span className="text-xs text-content-muted">{label}</span>
+      <span className="truncate font-mono text-lg tabular-nums text-content-primary">{value}</span>
+      <span className="truncate text-xs text-content-secondary">{sub}</span>
     </div>
   )
 }
 
-/* ---------- the table ---------- */
-
-const VERDICT_MARK: Readonly<Record<Verdict, string>> = { candidate: '●', watch: '◐', weak: '○', not_admissible: '✕' }
-export function VerdictMark({ verdict }: { verdict: Verdict }) {
-  return (
-    <span className="inline-flex items-center gap-2 text-sm text-content-primary">
-      <span aria-hidden="true" className="w-3 text-center">{VERDICT_MARK[verdict]}</span>
-      {VERDICT_WORDS[verdict]}
-    </span>
-  )
-}
-
-function HoldsUp({ ok }: { ok: boolean }) {
-  return (
-    <span className="inline-flex items-center gap-2 text-sm text-content-primary">
-      <span aria-hidden="true" className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-[var(--text-small)] text-xs leading-none">{ok ? '✓' : '✕'}</span>
-      {ok ? 'OK' : 'No'}
-    </span>
-  )
-}
-
-function LookAlike({ stat }: { stat: FeatureStat }) {
-  if (stat.lookAlike.kind === 'leads') {
-    return <span className="inline-flex items-center gap-2 text-sm text-content-primary"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full border-2 border-[var(--text)]" />Leads {stat.lookAlike.size}</span>
+/** The trust line: stocks per date, the months read, the groups, the unseen months and the prices read. */
+export function TrustLine({ map }: { map: FeatureMap | null }) {
+  if (!map) {
+    return (
+      <BeingBuilt size="block" height={86} label="Trust line" headingLevel="h2" element="catalogue.trust">
+        Stocks per date, months read and what stays unseen.
+      </BeingBuilt>
+    )
   }
+  const t = map.trustLine
+  const inputs = new Set(map.groups.flatMap((g) => g.members.map((m) => m.feature))).size
+  const from = formatMonth(t.firstSessionUsed)
+  const to = formatMonth(t.lastSessionUsed)
   return (
-    <span className="flex min-w-0 flex-col text-sm leading-tight text-content-secondary">
-      With
-      <Link href={labHref.feature(stat.lookAlike.leader)} className="relative z-10 block truncate font-mono text-content-primary underline underline-offset-2" title={stat.lookAlike.leader}>{stat.lookAlike.leader}</Link>
+    <section aria-label="Trust line" className="grid grid-cols-2 divide-[var(--line-soft)] rounded-md border border-[var(--line)] bg-[var(--surface)] sm:grid-cols-3 lg:grid-cols-5 lg:divide-x" {...boardElement('catalogue.trust')}>
+      <Tile label="Stocks per date" value={t.medianStocksPerDate ?? <MissingValue reason={MISSING_REASON.notKnown} subject="Stocks per date" />} sub="median" />
+      <Tile label="Evidence" value={`${t.nMonthsUsed} months`} sub={from && to ? `${from} – ${to}` : `${t.nSessionsUsed} dates`} />
+      <Tile label="Groups" value={map.groups.length} sub={`from ${inputs} inputs`} />
+      <Tile label="Unseen" value={`${map.darkWindowMonths} months`} sub="kept for testing models" />
+      <Tile label="Prices read" value={map.priceReads.map((p) => p.column).join(' · ') || 'None'} sub={map.priceReads.length > 0 ? 'basis not verified' : 'label-free'} />
+    </section>
+  )
+}
+
+/* ---------- the link chart ---------- */
+
+export const CHART_WIDTH = 200
+
+/** The symmetric scale the rows share: their ranges and bands, rounded up to 0.02, never under 0.04. */
+export function chartScale(links: readonly (GroupLink | null)[]): number {
+  const ends = links.flatMap((l) => (l ? [l.interval, l.zeroBand, l.shiftBand].flatMap((iv) => (iv ? [iv.low, iv.high] : [])).concat([l.measured, l.corrected].filter((v): v is number => v !== null)) : []))
+  const max = ends.reduce((m, v) => Math.max(m, Math.abs(v)), 0)
+  return Math.max(0.04, Math.ceil(max / 0.02) * 0.02)
+}
+
+/** One row's link on the shared scale: the shift band shaded, the zero band as dotted ticks, the range, the corrected dot and the measured ring. */
+export function LinkChart({ link, scale, color, subject, width = CHART_WIDTH }: { link: GroupLink; scale: number; color: string; subject: string; width?: number }) {
+  const h = 24
+  const x = (v: number) => Math.max(2, Math.min(width - 2, ((v + scale) / (2 * scale)) * width))
+  const band = (iv: Interval | null) => (iv ? { x: x(iv.low), w: Math.max(1, x(iv.high) - x(iv.low)) } : null)
+  const shift = band(link.shiftBand)
+  const range = link.interval
+  const label = [
+    `${subject}:`,
+    link.corrected !== null ? `corrected ${linkText(link.corrected)}` : 'corrected not served',
+    range ? `range ${linkText(range.low)} to ${linkText(range.high)}` : null,
+    link.measured !== null ? `measured ${linkText(link.measured)}` : null,
+  ].filter(Boolean).join(' ')
+  return (
+    <svg role="img" aria-label={label} width={width} height={h} viewBox={`0 0 ${width} ${h}`} className="block max-w-full overflow-visible" data-link-chart="">
+      {shift ? <rect x={shift.x} y={3} width={shift.w} height={h - 6} rx={2} fill="var(--line-strong)" opacity={0.45} data-shift-band="" /> : null}
+      <line x1={x(0)} x2={x(0)} y1={1} y2={h - 1} stroke="var(--text-small)" strokeWidth={1} />
+      {link.zeroBand ? [link.zeroBand.low, link.zeroBand.high].map((v, i) => <line key={i} x1={x(v)} x2={x(v)} y1={4} y2={h - 4} stroke="var(--text-muted)" strokeWidth={1.5} strokeDasharray="1.5 2.5" data-zero-band="" />) : null}
+      {range ? <line x1={x(range.low)} x2={x(range.high)} y1={h / 2} y2={h / 2} stroke={color} strokeWidth={2.5} strokeLinecap="round" /> : null}
+      {link.corrected !== null ? <circle cx={x(link.corrected)} cy={h / 2} r={3.5} fill={color} /> : null}
+      {link.measured !== null ? <circle cx={x(link.measured)} cy={h / 2} r={3.5} fill="var(--surface)" stroke="var(--text)" strokeWidth={1.5} data-measured="" /> : null}
+    </svg>
+  )
+}
+
+/** The chart's scale, as its column header draws it: both ends and zero, inside the column. */
+function ScaleHead({ scale }: { scale: number }) {
+  const end = linkText(scale).replace(/0+$/, '').replace(/\.$/, '')
+  return (
+    <span aria-hidden="true" className="mt-1 flex justify-between font-mono text-xs text-content-muted" style={{ width: CHART_WIDTH }}>
+      <span>{end.replace('+', '−')}</span><span>0</span><span>{end}</span>
     </span>
   )
 }
 
-function ModelsCell({ read, id }: { read: FeatureUseRead; id: string }) {
-  if (read.kind === 'served') {
-    const { count, atLeast } = modelCount(read.use, id)
-    const unread = read.use.counts?.unread ?? 0
-    // A lower bound stays one, zero included: "≥0" when models were not read, never a plain 0.
-    const tip = atLeast ? `At least ${count}: ${unread} kept ${unread === 1 ? 'model was' : 'models were'} not read` : undefined
-    return <span className="font-mono text-sm tabular-nums text-content-primary" title={tip} aria-label={tip ? `${id}: ${tip}` : undefined} data-models-count={count} data-at-least={atLeast || undefined}>{modelsText({ count, atLeast })}</span>
-  }
-  if (read.kind === 'failed') return <MissingValue reason={MISSING_REASON.notLoaded} subject={`${id} models`} />
-  if (read.kind === 'locked') return <span aria-label={`${id} models: locked`} className="inline-block h-4 w-8 rounded-sm bg-[var(--surface-soft)]" />
-  return <BeingBuiltCell subject={`${id} models`} width={84} height={22} />
+/** The key to the chart's marks, said once above the table. */
+export function LinkKey({ shifts, horizon }: { shifts: number | null; horizon: number }) {
+  const item = 'inline-flex items-center gap-1.5'
+  return (
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-content-secondary" aria-label="Key to the link chart" data-link-key="">
+      <span className={item}><span aria-hidden="true" className="inline-flex items-center"><span className="h-0.5 w-3 bg-[var(--text)]" /><span className="h-2 w-2 rounded-full bg-[var(--text)]" /><span className="h-0.5 w-3 bg-[var(--text)]" /></span>Corrected, range about 80–90%</span>
+      <span className={item}><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full border-[1.5px] border-[var(--text)]" />Measured</span>
+      {shifts ? <span className={item}><span aria-hidden="true" className="h-3 w-4 rounded-sm bg-[var(--line-strong)] opacity-60" />Timing scrambled, about {shifts} shifts</span> : null}
+      <span className={item}><span aria-hidden="true" className="font-mono leading-none text-content-muted">⋮ ⋮</span>Noise around zero</span>
+      <span className="font-mono text-content-muted">{horizon} days ahead</span>
+    </div>
+  )
 }
 
-const TH = 'px-2 pb-2 pt-1 text-left text-xs font-normal text-content-muted'
-/** A served statistics cell: the parts the unserved `catalogue.statistics` block stands for. */
-const STAT_CELL = boardElement('catalogue.stat-cell')
+/* ---------- the group table ---------- */
+
+const TH = 'px-2 pb-2 pt-1 text-left align-bottom text-xs font-normal text-content-muted'
 const TD = 'px-2 py-2 align-middle'
+const NUM = 'font-mono text-sm tabular-nums text-content-primary'
 
-export type TableColumns = Readonly<{ stats: FeatureBoard | null; timing: boolean; use: FeatureUseRead }>
+const pct = (v: number) => `${Math.round(v * 100)}%`
+const two = (v: number) => v.toFixed(2)
+/** The smallest detectable effect is a size: no sign. */
+const blind = (v: number) => Math.abs(v).toFixed(3)
+
+function ModelsCell({ read, row }: { read: FeatureUseRead; row: GroupRow }) {
+  const subject = `${row.leader} models`
+  if (read.kind === 'served') {
+    const used = groupModels(read.use, row.inputs.map((i) => i.feature))
+    return <span className={NUM} data-models-count={used.count} data-at-least={used.atLeast || undefined}>{modelsText(used)}</span>
+  }
+  if (read.kind === 'failed') return <MissingValue reason={MISSING_REASON.notLoaded} subject={subject} />
+  if (read.kind === 'locked') return <span aria-label={`${subject}: locked`} className="inline-block h-4 w-8 rounded-sm bg-[var(--surface-soft)]" />
+  return <BeingBuiltCell subject={subject} width={40} height={18} />
+}
+
+/** A group's name, its other inputs ("with …") and its marks; the leader opens the dossier. */
+function GroupCell({ row, held }: { row: GroupRow; held: ReadonlySet<FamilyHue> }) {
+  const others = row.inputs.filter((i) => !i.leader)
+  const same = row.inputs.flatMap((i) => i.sameAs.map((s) => [i.feature, s] as const))
+  return (
+    <span className="flex min-w-0 items-start gap-2.5">
+      <span className="mt-1"><FamilyGlyph family={row.family} held={held} /></span>
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="flex min-w-0 items-center gap-2">
+          <Link href={labHref.feature(row.leader)} className="truncate font-mono text-sm text-content-primary after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-[var(--accent)]">{row.leader}</Link>
+          {row.link?.standsApart ? <span className="shrink-0 rounded-sm border border-[var(--line)] px-1.5 text-xs text-content-secondary">Stands apart</span> : null}
+        </span>
+        {others.length > 0 ? <span className="truncate font-mono text-xs text-content-muted" title={others.map((i) => i.feature).join(', ')}>with {others.map((i) => i.feature).join(', ')}</span> : null}
+        {same.length > 0 ? <span className="truncate text-xs text-content-muted" title={same.map(([a, b]) => `${a} = ${b}`).join(', ')}>Same as: <span className="font-mono">{same.map(([a, b]) => `${a} = ${b}`).join(', ')}</span></span> : null}
+      </span>
+    </span>
+  )
+}
+
+function ChecksCell({ row }: { row: GroupRow }) {
+  if (row.checks.evaluated === 0) return <MissingValue reason={MISSING_REASON.notTested} subject={`${row.leader} checks`} />
+  const failed = row.checks.failed.length > 0
+  return (
+    <span className="inline-flex items-center gap-1.5 text-sm text-content-primary" title={failed ? `Failed: ${row.checks.failed.join(', ')}` : 'Return-free checks'}>
+      <span aria-hidden="true" className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-[var(--text-small)] text-xs leading-none">{failed ? '✕' : '✓'}</span>
+      <span className="font-mono tabular-nums">{row.checks.passed} of {row.checks.evaluated}</span>
+    </span>
+  )
+}
+
+/** A link value, or the engine's reason it is missing. */
+function Value({ v, subject, reason }: { v: number | null; subject: string; reason: string | null }) {
+  return v !== null ? <span className={NUM}>{linkText(v)}</span> : <MissingValue reason={MISSING_REASON.notCalculated} subject={subject} detail={reasonWords(reason)} />
+}
+
+/** The four link cells of a row with its evidence served; "Not admissible" or the engine's reason otherwise. */
+function linkCells(row: GroupRow, scale: number, color: string): React.ReactNode[] {
+  const link = row.link
+  if (!link) {
+    return [<td key="links" colSpan={4} className={cn(TD, 'hidden md:table-cell')}><MissingValue reason={MISSING_REASON.notCalculated} subject={`${row.leader} link`} detail="Not in this target's evidence" /></td>]
+  }
+  if (link.notAdmissible.length > 0) {
+    return [<td key="links" colSpan={4} className={cn(TD, 'hidden text-sm text-content-primary md:table-cell')}>Not admissible <span className="text-content-muted">· {link.notAdmissible.join(', ')}</span></td>]
+  }
+  return [
+    <td key="measured" className={cn(TD, 'hidden text-right md:table-cell')}><Value v={link.measured} subject={`${row.leader} measured`} reason={link.reasons.measured} /></td>,
+    <td key="corrected" className={cn(TD, 'hidden text-right md:table-cell')}><Value v={link.corrected} subject={`${row.leader} corrected`} reason={link.reasons.corrected} /></td>,
+    <td key="chart" className={cn(TD, 'hidden md:table-cell')}><LinkChart link={link} scale={scale} color={color} subject={row.leader} /></td>,
+    <td key="blind" className={cn(TD, 'hidden text-right md:table-cell')}>{link.detectable !== null ? <span className={NUM}>{blind(link.detectable)}</span> : <Value v={null} subject={`${row.leader} blind below`} reason={link.reasons.detectable} />}</td>,
+  ]
+}
+
+/** A phone's re-laid row: the same facts under the name, never dropped. */
+function PhoneFacts({ row, scale, color, links }: { row: GroupRow; scale: number; color: string; links: LinkState }) {
+  const link = row.link
+  return (
+    <span className="mt-1.5 flex flex-col gap-1.5 pl-6 md:hidden" data-phone-facts="">
+      <span className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-xs tabular-nums text-content-secondary">
+        <span>Alike {row.leastAlike !== null ? two(row.leastAlike) : 'alone'}</span>
+        <span>Health {row.health !== null ? pct(row.health) : '…'}</span>
+        <span>Checks {row.checks.passed}/{row.checks.evaluated}</span>
+      </span>
+      {links === 'served' && link && link.notAdmissible.length === 0 ? (
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-xs tabular-nums text-content-secondary">
+          <span>{link.measured !== null ? linkText(link.measured) : reasonWords(link.reasons.measured)} → <span className="text-content-primary">{link.corrected !== null ? linkText(link.corrected) : reasonWords(link.reasons.corrected)}</span></span>
+          <LinkChart link={link} scale={scale} color={color} subject={row.leader} width={120} />
+          <span>Blind {link.detectable !== null ? blind(link.detectable) : reasonWords(link.reasons.detectable)}</span>
+        </span>
+      ) : links === 'served' && link ? <span className="text-xs text-content-primary">Not admissible · {link.notAdmissible.join(', ')}</span> : links === 'built' ? <BeingBuiltCell subject={`${row.leader} link`} width={160} height={18} /> : null}
+    </span>
+  )
+}
+
+/** Where the link columns stand: served, being built, or a refused or failed read (whose PromptPanel the page draws). */
+export type LinkState = 'served' | 'built' | 'locked' | 'failed'
+export type LinkColumns =
+  | Readonly<{ kind: 'served'; scale: number; horizon: number }>
+  | Readonly<{ kind: 'built'; state: Exclude<LinkState, 'served'>; block: React.ReactNode }>
 
 /**
- * The catalogue table: Feature, Link to target (IC), Holds up, Look-alikes, Verdict, Timing,
- * Models, Status. Each row opens the dossier. Columns with nothing served share one "Being built"
- * block down the page's rows, at their final width.
+ * The group table. Group and its inputs, least alike, data health and checks come from the map;
+ * Measured, Corrected, the link chart and Blind below from the target's evidence, or one "Being built"
+ * block down the rows while it is not served.
  */
-export function CatalogueTable({ rows, cols, held, viewer }: { rows: readonly FeatureRow[]; cols: TableColumns; held: ReadonlySet<FamilyHue>; viewer: Viewer }) {
-  const { stats, timing, use } = cols
-  // The unserved run of columns, Link to target through Timing: one block, spanning them.
-  const span = (stats ? 0 : 4) + (timing ? 0 : 1)
-  const spanStart = stats ? 4 : 0
-  // The block fills its cell, which the rows size: absolute inside a relative cell, so it is
-  // as tall as the rows it stands beside (round-3 board: 12 rows, 720 px).
-  const builtClass = 'absolute inset-x-2 inset-y-1.5'
-  const built = !stats && !timing
-    ? <BeingBuilt size="block" label="Statistics" element="catalogue.statistics" className={builtClass}>How strongly each feature leads returns, if it holds up, its look-alikes, verdict and timing.</BeingBuilt>
-    : !stats
-      ? <BeingBuilt size="block" label="Statistics" element="catalogue.statistics" className={builtClass}>How strongly each feature leads returns, if it holds up, its look-alikes and verdict.</BeingBuilt>
-      : <BeingBuilt size="block" label="Timing" className={builtClass}>When each feature is known, and how many days it waits.</BeingBuilt>
-  const heads = ['Link to target (IC)', 'Holds up', 'Look-alikes', 'Verdict', 'Timing']
+export function GroupTable({ blocks, links, use, held, target }: { blocks: readonly FamilyBlock[]; links: LinkColumns; use: FeatureUseRead; held: ReadonlySet<FamilyHue>; target: string }) {
+  const total = blocks.reduce((n, b) => n + b.rows.length + (b.family ? 1 : 0), 0)
+  // The block sits in the first row drawn and spans every row below it; the phone folds rows past the first few.
+  const firstKey = blocks[0] ? (blocks[0].family ? `family-${blocks[0].family}` : blocks[0].rows[0]?.id) : null
+  const offsets = blocks.map((_, i) => blocks.slice(0, i).reduce((n, b) => n + b.rows.length, 0))
+  const builtCell = (key: string) => (links.kind === 'built' && key === firstKey
+    ? <td key="built" rowSpan={total} colSpan={4} className={cn(TD, 'relative hidden min-h-24 align-top md:table-cell')}>{links.block}</td>
+    : null)
+  const served = links.kind === 'served'
   return (
-    <table className="w-full table-fixed border-collapse" data-catalogue-table="">
-      {use.kind === 'locked' ? (
-        // The Models column is locked below the internal plan: said once, above the table, where
-        // the tag has room, not squeezed into the narrow column's heading (it collided with Status).
-        <caption className="hidden caption-top pb-2 text-right md:table-caption">
-          <span className="inline-flex items-center gap-2 whitespace-nowrap text-xs text-content-muted">Models <AvailTag tag="Locked · plan" reason={use.reason} className="whitespace-nowrap" /></span>
-        </caption>
-      ) : null}
+    <table className="w-full border-collapse md:table-fixed" data-catalogue-table="" data-links={links.kind}>
       <colgroup>
-        <col className="md:w-[15rem]" />
-        <col className="hidden w-[9.5rem] md:table-column" />
-        <col className="hidden w-[7.5rem] md:table-column" />
-        <col className="hidden w-[9.5rem] md:table-column" />
-        <col className="hidden w-[8rem] md:table-column" />
-        <col className="hidden w-[10rem] md:table-column" />
+        <col className="md:w-[17rem]" />
         <col className="hidden w-[4.5rem] md:table-column" />
-        <col className="w-[6.5rem] sm:w-[8.5rem]" />
+        <col className="hidden w-[4.5rem] md:table-column" />
+        <col className="hidden w-[5.5rem] md:table-column" />
+        <col className="hidden w-[5.5rem] md:table-column" />
+        <col className="hidden w-[5.5rem] md:table-column" />
+        <col className="hidden md:table-column" style={{ width: CHART_WIDTH + 16 }} />
+        <col className="hidden w-[5.5rem] md:table-column" />
+        <col className="w-[4rem]" />
         <col className="w-6" />
       </colgroup>
       <thead>
         <tr className="border-b border-[var(--line-soft)]">
-          <th scope="col" className={TH}>Feature</th>
-          {heads.map((h) => (
-            <th key={h} scope="col" className={cn(TH, 'hidden md:table-cell')}>{h}</th>
-          ))}
-          <th scope="col" className={cn(TH, 'hidden text-right md:table-cell')}>
-            Models
-          </th>
-          <th scope="col" className={TH}>Status</th>
+          <th scope="col" className={TH}>Group and its inputs</th>
+          <th scope="col" className={cn(TH, 'hidden text-right md:table-cell')}>Least alike</th>
+          <th scope="col" className={cn(TH, 'hidden text-right md:table-cell')}>Health</th>
+          <th scope="col" className={cn(TH, 'hidden md:table-cell')}>Checks</th>
+          {served ? (
+            <>
+              <th scope="col" className={cn(TH, 'hidden text-right md:table-cell')}>Measured</th>
+              <th scope="col" className={cn(TH, 'hidden text-right md:table-cell')}>Corrected</th>
+              <th scope="col" className={cn(TH, 'hidden md:table-cell')}>Link to {target}<ScaleHead scale={links.scale} /></th>
+              <th scope="col" className={cn(TH, 'hidden text-right md:table-cell')}>Blind below</th>
+            </>
+          ) : <th scope="col" colSpan={4} className={cn(TH, 'hidden md:table-cell')}>Link to {target}</th>}
+          <th scope="col" className={cn(TH, 'text-right')}>Models</th>
           <th scope="col" className={TH}><span className="sr-only">Open</span></th>
         </tr>
       </thead>
       <tbody>
-        {rows.map((r, index) => {
-          const stat = stats?.features[r.id] ?? null
-          const t = timingCell(r.entry)
-          const family = rowFamily(r)
-          const cells: React.ReactNode[] = [
-            <td key="link" className={cn(TD, 'hidden md:table-cell')} {...STAT_CELL}>{stat ? <LinkBar value={stat.link} color={hueOf(r.family, held)} subject={r.id} /> : <MissingValue reason={MISSING_REASON.notScored} subject={`${r.id} link`} />}</td>,
-            <td key="holds" className={cn(TD, 'hidden md:table-cell')} {...STAT_CELL}>{stat ? <HoldsUp ok={stat.holdsUp} /> : null}</td>,
-            <td key="alike" className={cn(TD, 'hidden md:table-cell')} {...STAT_CELL}>{stat ? <LookAlike stat={stat} /> : null}</td>,
-            <td key="verdict" className={cn(TD, 'hidden md:table-cell')} {...STAT_CELL}>{stat ? <VerdictMark verdict={stat.verdict} /> : null}</td>,
-            <td key="timing" className={cn(TD, 'hidden md:table-cell')} {...STAT_CELL}>
-              {t ? <span className="inline-flex items-center gap-2 whitespace-nowrap text-sm text-content-primary"><span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[var(--text-small)]" />{t.when}{t.lag ? <span className="font-mono text-content-secondary">{t.lag}</span> : null}</span> : null}
-            </td>,
-          ]
-          const shown = span > 0
-            ? [...cells.slice(0, spanStart), index === 0 ? (
-                <td key="built" rowSpan={rows.length} colSpan={span} className={cn(TD, 'relative hidden align-top md:table-cell')}>
-                  {built}
-                </td>
-              ) : null, ...cells.slice(spanStart + span)]
-            : cells
-          return (
-            <tr key={r.id} className="relative h-[3.75rem] border-b border-[var(--line-soft)] hover:bg-[var(--surface-soft)]" data-feature-row={r.id} {...phoneFoldAttr(index >= PHONE_OPEN_FEATURES)}>
-              <td className={TD}>
-                <span className="flex min-w-0 items-start gap-2.5">
-                  <span className="mt-1"><FamilyGlyph family={family === 'Always in' ? null : r.family ?? (r.entry?.source === 'macro' ? 'Macro' : null)} held={held} /></span>
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <Link href={labHref.feature(r.id)} className="truncate font-mono text-sm text-content-primary after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-[var(--accent)]">{r.id}</Link>
-                    {r.entry?.description
-                      ? <span className="line-clamp-1 text-xs text-content-muted" title={r.entry.description}>{r.entry.description}</span>
-                      : <BeingBuiltCell subject={`${r.id} description`} height={18} className="max-w-[13rem]" />}
-                  </span>
+        {blocks.map((b, bi) => [
+          b.family ? (
+            <tr key={`family-${b.family}`} className="border-b border-[var(--line-soft)]" data-family-row={b.family} {...phoneFoldAttr(offsets[bi] >= PHONE_OPEN_GROUPS)}>
+              <td colSpan={4} className={cn(TD, 'pt-3')}>
+                <span className="inline-flex items-center gap-2 text-sm text-content-primary">
+                  <FamilyGlyph family={b.family} held={held} />{b.family}
+                  <span className="font-mono text-xs text-content-muted">{b.rows.length} {b.rows.length === 1 ? 'group' : 'groups'} · A to Z</span>
                 </span>
               </td>
-              {shown}
-              <td className={cn(TD, 'hidden text-right md:table-cell')}><ModelsCell read={use} id={r.id} /></td>
-              <td className={TD}><ServedTag availability={r.availability} viewer={viewer} /></td>
-              <td className={cn(TD, 'pl-0 text-content-muted')}><ChevronRight aria-hidden="true" className="h-4 w-4" /></td>
+              {links.kind === 'built' ? builtCell(`family-${b.family}`) : <td colSpan={4} className="hidden md:table-cell" />}
+              <td colSpan={2} />
             </tr>
-          )
-        })}
+          ) : null,
+          ...b.rows.map((r, ri) => {
+            const color = hueOf(r.family, held)
+            return (
+              <tr key={r.id} className="relative border-b border-[var(--line-soft)] hover:bg-[var(--surface-soft)]" data-feature-row={r.id} {...phoneFoldAttr(offsets[bi] + ri >= PHONE_OPEN_GROUPS)} {...boardElement('catalogue.group-row')}>
+                <td className={TD}>
+                  <GroupCell row={r} held={held} />
+                  <PhoneFacts row={r} scale={served ? links.scale : 0.04} color={color} links={links.kind === 'served' ? 'served' : links.state} />
+                </td>
+                <td className={cn(TD, 'hidden text-right md:table-cell')}><span className={NUM}>{r.leastAlike !== null ? two(r.leastAlike) : <span className="text-content-muted">alone</span>}</span></td>
+                <td className={cn(TD, 'hidden text-right md:table-cell')}>{r.health !== null ? <span className={NUM}>{pct(r.health)}</span> : <MissingValue reason={MISSING_REASON.notKnown} subject={`${r.leader} health`} />}</td>
+                <td className={cn(TD, 'hidden md:table-cell')}><ChecksCell row={r} /></td>
+                {served ? linkCells(r, links.scale, color) : builtCell(r.id)}
+                <td className={cn(TD, 'text-right')}><ModelsCell read={use} row={r} /></td>
+                <td className={cn(TD, 'pl-0 text-content-muted')}><ChevronRight aria-hidden="true" className="h-4 w-4" /></td>
+              </tr>
+            )
+          }),
+        ])}
       </tbody>
     </table>
   )
 }
 
-/* ---------- pager and footer ---------- */
+/* ---------- footer ---------- */
 
-/** The address of a page of the table, keeping the reader's filters. */
-export function pageHref(query: CatalogueQuery, raw: Readonly<Record<string, string | string[] | undefined>>, page: number): string {
-  const next = new URLSearchParams()
-  for (const [k, v] of Object.entries(raw)) if (typeof v === 'string' && k !== 'page') next.set(k, v)
-  if (page > 1) next.set('page', String(page))
-  const q = next.toString()
-  return `${labHref.features()}${q ? `?${q}` : ''}`
-}
-
-export function Pager({ page, pages, first, last, total, href }: { page: number; pages: number; first: number; last: number; total: number; href: (page: number) => string }) {
-  const link = 'inline-flex h-8 min-w-8 items-center justify-center rounded-md px-2 font-mono text-sm tabular-nums text-content-secondary hover:bg-[var(--surface-soft)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]'
+/** Market series, what the catalogue leaves out, and the price columns the map reads with their caveat. */
+export function CatalogueFooter({ map }: { map: FeatureMap | null }) {
+  const market = map ? map.features.filter((f) => f.role === 'market_series').map((f) => f.feature) : []
   return (
-    <nav aria-label="Catalogue pages" className="flex flex-wrap items-center gap-4">
-      <span className="font-mono text-sm tabular-nums text-content-secondary" data-catalogue-range="">{`${first}–${last} of ${total}`}</span>
-      {pages > 1 ? (
-        <span className="flex items-center gap-1">
-          {page > 1 ? <Link href={href(page - 1)} className={link} aria-label="Previous page"><ChevronLeft aria-hidden="true" className="h-4 w-4" /></Link> : null}
-          {pagerPages(page, pages).map((p, i) => p === 'gap'
-            ? <span key={`gap-${i}`} aria-hidden="true" className="px-1 text-content-muted">…</span>
-            : <Link key={p} href={href(p)} aria-current={p === page ? 'page' : undefined} className={cn(link, p === page ? 'border border-[var(--text)] text-content-primary' : null)}>{p}</Link>)}
-          {page < pages ? <Link href={href(page + 1)} className={link} aria-label="Next page"><ChevronRight aria-hidden="true" className="h-4 w-4" /></Link> : null}
-        </span>
+    <div className="space-y-2 border-t border-[var(--line-soft)] pt-3 text-xs text-content-secondary" {...boardElement('catalogue.footer')}>
+      {market.length > 0 ? (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1" data-market-series="">
+          <span className="text-content-primary">Market series {market.length}</span>
+          <span className="font-mono text-content-muted">{market.join(', ')}</span>
+          <span>Same for every stock: no link to measure</span>
+        </p>
       ) : null}
-    </nav>
-  )
-}
-
-const TIMING_MARK: Readonly<Record<string, string>> = { 'At close': '●', 'Market close': '□', Fixed: '△' }
-
-/** The verdict key (with statistics), the timing key (as served), the verdict rule, regime judging and the data's health. */
-export function CatalogueFooter({ stats, timings }: { stats: FeatureBoard | null; timings: readonly string[] }) {
-  return (
-    <div className="space-y-3 text-xs text-content-secondary" {...boardElement('catalogue.footer')}>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-        {stats ? (
-          <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span className="text-content-muted">Verdict</span>
-            {(Object.keys(VERDICT_WORDS) as Verdict[]).map((v) => <span key={v} className="inline-flex items-center gap-1.5"><span aria-hidden="true">{VERDICT_MARK[v]}</span>{VERDICT_WORDS[v]}</span>)}
-          </span>
-        ) : null}
-        {timings.length > 0 ? (
-          <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span className="text-content-muted">Timing</span>
-            {timings.map((t) => <span key={t} className="inline-flex items-center gap-1.5"><span aria-hidden="true">{TIMING_MARK[t] ?? '·'}</span>{t}</span>)}
-          </span>
-        ) : null}
-      </div>
-      <div className="flex min-h-[3.75rem] flex-wrap items-center gap-x-6 gap-y-2 border-t border-[var(--line-soft)] pt-3">
-        {stats ? (
-          <span className="flex items-center gap-3">
-            Verdicts judge return prediction
-            <span className="font-mono">|link| ≥ {stats.rule.link} · p ≤ {stats.rule.p} · sign ≥ {stats.rule.sign}%</span>
-          </span>
-        ) : <BeingBuiltCell subject="Verdict rule" width={360} height={24} />}
-        <span className="flex items-center gap-2">Regime judging <AvailTag tag="Needs a decision" reason="When a feature works, by market regime." /></span>
-        {stats ? (
-          <span className="ml-auto font-mono text-content-muted">{stats.health.labelledDays.toLocaleString('en-US')} labelled days · {stats.health.notStationary} not stationary · {stats.health.lookAheadFlags} look-ahead flags</span>
-        ) : <span className="ml-auto"><BeingBuiltCell subject="Data health" width={300} height={24} /></span>}
-      </div>
+      <p className="flex flex-wrap items-center gap-2">
+        Left out: estimates, ownership
+        <span className="rounded-md border border-dashed border-[var(--line-strong)] px-2 py-0.5 text-content-muted">Not point-in-time</span>
+      </p>
+      {map && map.priceReads.length > 0 ? (
+        <ul className="space-y-1" aria-label="Prices read">
+          {map.priceReads.map((p) => (
+            <li key={p.column}>
+              <details className="group">
+                <summary className="cursor-pointer list-none text-content-secondary"><span className="font-mono text-content-primary">{p.column}</span> read for {p.readFor.join(', ').replace(/_/g, ' ')} <span className="underline underline-offset-2">Caveat</span></summary>
+                <p className="mt-1 max-w-3xl text-content-muted" data-price-caveat={p.column}>{p.caveat}</p>
+              </details>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   )
 }
+

@@ -469,7 +469,7 @@ export const MAP_SCHEMA = 'ml_lab.feature_map'
 export const MAP_SCHEMA_VERSION = 1
 
 const MAP_KEY_FIELDS = ['dataset_id', 'universe_hash', 'evidence_period', 'method_version', 'schema_version'] as const
-const MAP_ADMISSIBILITY_CHECKS = ['same_on_cut_data', 'unit_free', 'has_cross_section', 'point_in_time_source'] as const
+export const MAP_ADMISSIBILITY_CHECKS = ['same_on_cut_data', 'unit_free', 'has_cross_section', 'point_in_time_source'] as const
 const DECLARED_CHECK_FIELDS = ['blocking', 'passed', 'failures', 'declared', 'null_reasons'] as const
 /** The engine's `MAP_FIELDS`: every field a map record carries, no more and no fewer (the lens blocks from `MAP_LENS_SETTINGS`). */
 const MAP_FIELDS: Readonly<Record<string, readonly string[]>> = {

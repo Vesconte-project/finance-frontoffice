@@ -11,7 +11,7 @@ import StatePrompt from '@/components/ui/StatePrompt'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { lagText, modelsText, timingWord, type FeatureRow } from '@/lib/model-lab/feature-lab'
 import { modelCount, modelName, ordinal, reasonWord, usedBy, type FeatureUseRead, type UsingModel } from '@/lib/model-lab/feature-use'
-import { VERDICT_WORDS, horizonWords, type FeatureStat, type FeatureBoard } from '@/lib/model-lab/feature-board'
+import { VERDICT_WORDS, horizonWords, type FeatureStat, type FeatureBoard, type Verdict } from '@/lib/model-lab/feature-board'
 import { formatDay } from '@/lib/format-date'
 import type { FamilyHue } from '@/lib/model-lab/frame'
 import { labHref } from '@/lib/model-lab/ia'
@@ -19,13 +19,23 @@ import { MISSING_REASON } from '@/lib/missing-value'
 import { cn } from '@/lib/utils'
 import { PhoneLine } from '@/components/model-lab/PhoneFold'
 import { LinkOverTime, Staircase, signed } from './FeatureCharts'
-import { VerdictMark } from './CatalogueParts'
 import { hueOf } from './FeatureLabParts'
 
 /*
  * The round-3 FeaturesDossier board's body: five headline facts, the Signal block with its
  * staircase and link over time, "Used by" (BE-40) and the sections that wait on a decision.
  */
+
+/* The dossier's verdict mark: version 1, until the dossier moves onto the evidence (F3, ENG-587). */
+const VERDICT_MARK: Readonly<Record<Verdict, string>> = { candidate: '●', watch: '◐', weak: '○', not_admissible: '✕' }
+function VerdictMark({ verdict }: { verdict: Verdict }) {
+  return (
+    <span className="inline-flex items-center gap-2 text-sm text-content-primary">
+      <span aria-hidden="true" className="w-3 text-center">{VERDICT_MARK[verdict]}</span>
+      {VERDICT_WORDS[verdict]}
+    </span>
+  )
+}
 
 /* ---------- the five facts ---------- */
 

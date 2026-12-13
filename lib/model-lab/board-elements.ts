@@ -396,23 +396,18 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
   catalogue: [
     { id: 'catalogue.count', name: 'Feature count', board: 'FeaturesCatalogue', drawn: 'content', at: { desktop: { height: 18 }, tablet: { height: 18 }, phone: { height: 18 } } },
     { id: 'catalogue.new-set', name: 'New set', board: 'FeaturesCatalogue', drawn: 'content', at: { desktop: { width: 84, height: 40 }, tablet: { width: 84, height: 40 }, phone: { width: 84, height: 40 } } },
-    { id: 'catalogue.lens', name: 'Lens', board: 'FeaturesCatalogue', at: { ...FULL(93), phone: { absent: lensOnAPhone('FeaturesCatalogue') } } },
-    { id: 'catalogue.sources', name: 'Source tiles', board: 'FeaturesCatalogue', at: FULL(169) },
-    { id: 'catalogue.key', name: 'Dot key', board: 'FeaturesCatalogue', drawn: 'content', at: FULL(24) },
-    { id: 'catalogue.filters', name: 'Filter row', board: 'FeaturesCatalogue', drawn: 'content', at: FULL(40) },
+    { id: 'catalogue.trust', name: 'Trust line', board: 'F0 board (ENG-575)', at: { desktop: { width: 1312, height: 86 }, tablet: { height: 86 }, phone: { height: 113 } } },
+    { id: 'catalogue.filters', name: 'Filter row', board: 'F0 board (ENG-575)', drawn: 'content', at: { desktop: { width: 1270, height: 80 }, tablet: { height: 80 }, phone: { height: 80 } } },
     {
-      id: 'catalogue.statistics',
-      name: 'Statistics columns, unserved',
-      board: 'FeaturesCatalogue',
-      // Served, the five columns' cells, each marked `catalogue.stat-cell` in its feature row. With
-      // the catalogue on and no statistics, Timing is served and the block spans the other four
-      // (150 + 118 + 150 + 130 px, three 10 px gaps).
-      servedAs: { part: 'catalogue.stat-cell', each: 'feature', words: 'the Link to target, Holds up, Look-alikes, Verdict and Timing cells of each feature row', partly: { desktop: { width: 578, height: 720 }, tablet: { height: 720 } } },
-      // Board: the five columns (150 + 118 + 150 + 130 + 170 px, four 10 px gaps) beside the 12 rows of 60 px.
-      at: { desktop: { width: 758, height: 720 }, tablet: { height: 720 }, phone: { absent: 'FeaturesCatalogue: on a phone the table keeps Feature and Status; each dossier holds the statistics' } },
+      id: 'catalogue.groups',
+      name: 'Group rows, unserved',
+      board: 'F0 board (ENG-575)',
+      // Served (the label-free map), one row per look-alike group, each marked `catalogue.group-row`.
+      servedAs: { part: 'catalogue.group-row', each: 'feature', words: 'one row per look-alike group of the label-free map', partly: {} },
+      at: { desktop: { width: 1270, height: 480 }, tablet: { height: 480 }, phone: { height: 480 } },
     },
-    { id: 'catalogue.table', name: 'Catalogue table', board: 'FeaturesCatalogue', at: { desktop: { width: 1312, height: 894 }, tablet: { height: 894 }, phone: { height: 700 } } },
-    { id: 'catalogue.footer', name: 'Keys, verdict rule and data health', board: 'FeaturesCatalogue', at: { desktop: { width: 1270, height: 60 }, tablet: { height: 60 }, phone: { height: 60 } } },
+    { id: 'catalogue.table', name: 'Catalogue block', board: 'F0 board (ENG-575)', at: { desktop: { width: 1312, height: 200 }, tablet: { height: 200 }, phone: { height: 200 } } },
+    { id: 'catalogue.footer', name: 'Market series, left out and prices read', board: 'F0 board (ENG-575)', at: { desktop: { width: 1270, height: 20 }, tablet: { height: 20 }, phone: { height: 20 } } },
   ],
   dossier: [
     { id: 'dossier.head', name: 'Family, source, definition and formula', board: 'FeaturesDossier', at: FULL(50) },
