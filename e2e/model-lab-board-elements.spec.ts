@@ -181,8 +181,8 @@ for (const viewport of Object.keys(BOARD_VIEWPORTS) as BoardViewport[]) {
       if (viewport === 'phone') while (await more.count()) await more.first().click()
       else expect(await more.evaluateAll((nodes) => nodes.filter((n) => (n as HTMLElement).checkVisibility()).length)).toBe(0)
       const audit = await expectComposerBoard(page, step, viewport)
-      // No price date is served: the stamp stays in place as Being built.
-      expect(audit.states[`composer-${step}.prices-to`]).toBe('being-built')
+      // The capabilities serve the research data's last day: the stamp draws it on every step (ENG-827).
+      expect(audit.states[`composer-${step}.prices-to`]).toBe('content')
       if (step === 'job') expect(audit.states['composer-job.job-decides']).toBe('content')
       if (step === 'target') expect(audit.states['composer-target.past-hit-rate']).toBe('being-built')
       // v1 serves no catalogue: the bars stand in place as Being built.

@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils'
  * #207, the capabilities' `dataset.cutoff`), as plain caption text in the board element's slot.
  * A dataset served without a cutoff, or served as null with its reason, names the reason in the
  * dashed mark; a platform that sends neither keeps the element in place as Being built. The Lab
- * home's stamp and the Runs page's are this one; the composer keeps its own.
+ * home's stamp and the Runs page's are this one; the composer's draws it in its pill (ENG-827).
  */
 export default function PricesStamp({ stamp, element, width, height, className }: { stamp: DatasetStamp; element: string; width: number; height: number; className?: string }) {
   if (stamp.state === 'not-served') return <BeingBuiltCell subject="Prices to" width={width} height={height} element={element} className={className} />
