@@ -272,7 +272,7 @@ export function ReportShows({ job, blocks }: { job: CapabilityJob | null; blocks
  * Composer2 "Prices on file": each stock's prices in the research data, first to last day, on one
  * axis, with the years this run uses outlined from the data's last day back (finance-backend #207
  * `resolved.price_spans`), for a rule's list and for stocks picked by hand alike (ENG-827). A null
- * day keeps its mark and served reason. With no stock chosen yet it asks for stocks in a
+ * day keeps its mark and served reason. With no stock chosen yet it shows an empty
  * PromptPanel in the chart's place, with no button: the list beside it and This run already offer
  * one (ENG-879). With stocks but no span to place it stands in place as Being built (see
  * `pricesOnFileState`).
