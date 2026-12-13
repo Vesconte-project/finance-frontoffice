@@ -52,6 +52,24 @@ export type Scalar = string | number | boolean
 /** Alternatives (any one is enough); each maps a setting id, as served, to the values that meet it. */
 export type Conditions = readonly Readonly<Record<string, readonly Scalar[]>>[]
 
+export const BENCHMARK_ROLES = ['defines_target', 'judges', 'none'] as const
+export type BenchmarkRole = (typeof BENCHMARK_ROLES)[number]
+/** The reason code this site gives a benchmark role word it does not know (read as missing). */
+export const UNKNOWN_ROLE = 'unknown_role'
+
+/**
+ * What a job is judged on, how many answers its model picks between and what the benchmark does
+ * in it (REQ-044, finance-backend #277). Each value is null when the job has none, with its reason
+ * code in `unavailable` (`job_not_built`, `no_model_trained`, `measure_not_named`).
+ */
+export type JobFacts = Readonly<{
+  measure: Readonly<{ id: string; name: string }> | null
+  classes: number | null
+  benchmarkRole: BenchmarkRole | null
+  /** Field (`measure`, `classes`, `benchmark_role`) -> reason code, for each null value. */
+  unavailable: Readonly<Record<string, string>>
+}>
+
 export type CapabilityJob = Readonly<{
   id: Job
   name: string
@@ -61,6 +79,8 @@ export type CapabilityJob = Readonly<{
   derivedFrom: Readonly<{ field: string; value: string }> | null
   /** Result block ids, in report order. */
   resultBlocks: readonly string[]
+  /** Null from a backend that does not serve them yet (before #277): the board keeps Being built. */
+  facts: JobFacts | null
   /** Only in the rich layout example: not a capability. */
   example: boolean
 }>
@@ -268,6 +288,26 @@ function readDefault(value: unknown): Scalar | readonly Scalar[] | null {
   return fail()
 }
 
+const FACT_KEYS = ['measure', 'classes', 'benchmark_role'] as const
+
+function readJobFacts(raw: Json): JobFacts | null {
+  if (FACT_KEYS.every((key) => !(key in raw))) return null
+  const measure = raw.measure === null || raw.measure === undefined ? null
+    : isRecord(raw.measure) ? { id: text(raw.measure.id), name: text(raw.measure.name) } : fail()
+  const classes = countOrNull(raw.classes)
+  if (classes !== null && classes < 2) fail()
+  const unavailable: Record<string, string> = {}
+  if (raw.unavailable !== null && raw.unavailable !== undefined) {
+    if (!isRecord(raw.unavailable)) fail()
+    for (const [field, reason] of Object.entries(raw.unavailable)) unavailable[field] = text(reason)
+  }
+  const role = textOrNull(raw.benchmark_role)
+  // A role word this site does not know reads as missing, never as one it does know.
+  const known = role !== null && (BENCHMARK_ROLES as readonly string[]).includes(role)
+  if (role !== null && !known) unavailable.benchmark_role = UNKNOWN_ROLE
+  return { measure, classes, benchmarkRole: known ? (role as BenchmarkRole) : null, unavailable }
+}
+
 function readJobEntry(raw: Json): CapabilityJob | typeof RETIRED {
   const id = readJob(raw.id) ?? fail()
   const state = readAvailability(raw.availability)
@@ -282,6 +322,7 @@ function readJobEntry(raw: Json): CapabilityJob | typeof RETIRED {
     availability: state,
     derivedFrom: isRecord(from) ? { field: from.field as string, value: from.value as string } : null,
     resultBlocks: texts(raw.result_blocks),
+    facts: readJobFacts(raw),
     example: example(raw),
   }
 }

@@ -827,7 +827,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                   {/* FV-35 length: one phone fold for the classes, the margin and the past hit rate; on wider screens its blocks sit in the grid. */}
                   <PhoneFold count={3} className="md:contents">
                     <div className="min-w-0 space-y-4 md:col-start-1 md:row-start-1">
-                      <ClassesRow />
+                      <ClassesRow job={job} />
                       <BeatsByRow />
                     </div>
                     <div className="min-w-0 md:col-span-2 md:row-start-3 md:pt-2">

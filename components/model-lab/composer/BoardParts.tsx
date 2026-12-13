@@ -7,7 +7,7 @@ import BeingBuilt, { BeingBuiltCell, BeingBuiltHead } from '@/components/ui/Bein
 import AvailTag from '@/components/model-lab/frame/AvailTag'
 import FamilyMark from '@/components/model-lab/frame/FamilyMark'
 import { capabilityTag, type CapabilityBlock, type CapabilityJob, type CapabilityOption, type FeatureEntry } from '@/lib/model-lab/capabilities'
-import { catalogueRows, reportChips, walkSchedule, TRADING_DAYS_PER_YEAR, type SelectedFeature } from '@/lib/model-lab/composer-board'
+import { catalogueRows, classesGloss, jobFactCell, reportChips, walkSchedule, TRADING_DAYS_PER_YEAR, type SelectedFeature } from '@/lib/model-lab/composer-board'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { parseStep } from '@/lib/model-lab/composer-steps'
 import type { Plan } from '@/lib/model-lab/contract'
@@ -126,10 +126,33 @@ export function JobGlyph({ job }: { job: string }) {
   )
 }
 
+/** One job fact in its table cell: the served value, the dashed mark with its reason, or Being built at the cell's size. */
+function JobFactTd({ job, field, subject, width }: { job: CapabilityJob; field: 'measure' | 'classes' | 'benchmark_role'; subject: string; width: number }) {
+  const cell = jobFactCell(job, field)
+  // Served rows are a little taller: the heads lose their badge line, and the table keeps its board size.
+  return (
+    <td className={cn('pr-3', cell.kind === 'being-built' ? 'py-1.5' : 'py-2.5')} data-job-fact={field}>
+      {cell.kind === 'being-built' ? <BeingBuiltCell subject={`${job.name} ${subject}`} width={width} height={20} /> : (
+        // The value keeps the Being built slot's height, so the table keeps its board size once served.
+        <span className="inline-flex min-h-[26px] items-center">
+          {cell.kind === 'value' ? <span className={cn('text-caption text-content-primary', field === 'classes' && 'font-mono', field !== 'measure' && 'whitespace-nowrap')}>{cell.text}</span>
+            : <MissingValue variant="mark" reason={cell.word} detail={cell.detail} subject={`${job.name} ${subject}`} />}
+        </span>
+      )}
+    </td>
+  )
+}
+
+/** A fact column's head: plain once any job serves its facts, else with the Being built badge. */
+function FactHead({ served, children }: { served: boolean; children: string }) {
+  return <th scope="col" className="py-2 pr-3 font-normal">{served ? children : <BeingBuiltHead>{children}</BeingBuiltHead>}</th>
+}
+
 /**
- * Composer1 "What the job decides": each job's row with the report blocks it shows (served
- * `result_blocks`, each with its served availability). What it measures, its classes and its
- * benchmark role are not served by job: those columns stand in place as Being built.
+ * Composer1 "What the job decides": each job's row with what it is judged on, its classes and
+ * the benchmark's part (served `measure`, `classes`, `benchmark_role`), then the report blocks it
+ * shows (served `result_blocks`, each with its served availability). A backend that does not
+ * serve the facts yet leaves those columns Being built.
  */
 export function JobDecides({ jobs, chosen, blocks }: { jobs: readonly CapabilityJob[]; chosen: CapabilityJob | null; blocks: readonly CapabilityBlock[] }) {
   const [more, setMore] = useState(false)
@@ -138,6 +161,7 @@ export function JobDecides({ jobs, chosen, blocks }: { jobs: readonly Capability
   // FV-35 length: the jobs that run today (and the chosen one) stay open; the rest fold.
   const open = (job: CapabilityJob) => more || job.availability.state === 'available' || job.id === chosen?.id
   const folded = rows.filter((j) => !open(j)).length
+  const served = rows.some((j) => j.facts !== null)
   return (
     <div className="space-y-2" {...boardElement('composer-job.job-decides')}>
       <SubHead aside="Measure · benchmark · report">What the job decides</SubHead>
@@ -146,9 +170,9 @@ export function JobDecides({ jobs, chosen, blocks }: { jobs: readonly Capability
           <thead>
             <tr className="border-b border-[var(--line)] font-mono text-caption uppercase tracking-wide text-content-muted">
               <th scope="col" className="py-2 pr-3 font-normal">Job</th>
-              <th scope="col" className="py-2 pr-3 font-normal"><BeingBuiltHead>Measure</BeingBuiltHead></th>
-              <th scope="col" className="py-2 pr-3 font-normal"><BeingBuiltHead>Classes</BeingBuiltHead></th>
-              <th scope="col" className="py-2 pr-3 font-normal"><BeingBuiltHead>Benchmark</BeingBuiltHead></th>
+              <FactHead served={served}>Measure</FactHead>
+              <FactHead served={served}>Classes</FactHead>
+              <FactHead served={served}>Benchmark</FactHead>
               <th scope="col" className="py-2 font-normal">Result blocks</th>
             </tr>
           </thead>
@@ -158,14 +182,14 @@ export function JobDecides({ jobs, chosen, blocks }: { jobs: readonly Capability
               const on = chosen?.id === job.id
               return (
                 <tr key={job.id} hidden={!open(job)} className="border-b border-[var(--line)] align-top" data-job-row={job.id} aria-current={on ? 'true' : undefined}>
-                  <th scope="row" className={cn('whitespace-nowrap py-1.5 pr-3 font-normal', on ? 'font-medium text-content-primary' : 'text-content-secondary')}>
+                  <th scope="row" className={cn('whitespace-nowrap pr-3 font-normal', served ? 'py-2.5' : 'py-1.5', on ? 'font-medium text-content-primary' : 'text-content-secondary')}>
                     {on ? <span aria-hidden="true" className="mr-1 text-[var(--accent)]">▸</span> : null}
                     {job.name}
                   </th>
-                  <td className="py-1.5 pr-3"><BeingBuiltCell subject={`${job.name} measure`} width={150} height={20} /></td>
-                  <td className="py-1.5 pr-3"><BeingBuiltCell subject={`${job.name} classes`} width={64} height={20} /></td>
-                  <td className="py-1.5 pr-3"><BeingBuiltCell subject={`${job.name} benchmark`} width={80} height={20} /></td>
-                  <td className="py-1.5">
+                  <JobFactTd job={job} field="measure" subject="measure" width={150} />
+                  <JobFactTd job={job} field="classes" subject="classes" width={64} />
+                  <JobFactTd job={job} field="benchmark_role" subject="benchmark" width={80} />
+                  <td className={served ? 'py-2.5' : 'py-1.5'}>
                     {chips.length === 0 ? (
                       <span className="inline-flex rounded-sm border border-dashed border-[var(--line-strong)] px-2 py-0.5 text-caption text-content-muted">Not defined yet</span>
                     ) : (
@@ -323,12 +347,36 @@ export function StoredWithRun({ rule, tickers, resolved }: { rule: string; ticke
 
 /* ---------- Composer3: the target ---------- */
 
-/** Composer3 "Classes": how many answers the model gives. Not served per job, so it stands as Being built. */
-export function ClassesRow() {
+/**
+ * Composer3 "Classes": how many answers the chosen job's model picks between (served `classes`).
+ * No job chosen, or a backend that does not serve it yet: Being built in place.
+ */
+export function ClassesRow({ job }: { job: CapabilityJob | null }) {
+  const cell = job ? jobFactCell(job, 'classes') : ({ kind: 'being-built' } as const)
+  if (!job || cell.kind === 'being-built') {
+    return (
+      <BeingBuilt size="inline" label="Classes" element="composer-target.classes">
+        How many answers the model picks between, set by the job.
+      </BeingBuilt>
+    )
+  }
+  const gloss = cell.kind === 'value' && job.facts?.classes != null ? classesGloss(job, job.facts.classes) : null
   return (
-    <BeingBuilt size="inline" label="Classes" element="composer-target.classes">
-      How many answers the model picks between, set by the job.
-    </BeingBuilt>
+    // The board's size for this row (97 px to the tablet width, 76 px on desktop), served or not.
+    <div className="min-h-[97px] space-y-1 lg:min-h-[76px]" {...boardElement('composer-target.classes')}>
+      <SubHead>Classes</SubHead>
+      <p className="text-caption text-content-muted">Set by the job.</p>
+      <p className="flex flex-wrap items-baseline gap-3 text-sm text-content-primary">
+        {cell.kind === 'value' ? (
+          <>
+            <span className="font-mono">{cell.text}</span>
+            {gloss ? <span>{gloss}</span> : null}
+          </>
+        ) : (
+          <MissingValue variant="label" reason={cell.word} detail={cell.detail} subject="Classes" />
+        )}
+      </p>
+    </div>
   )
 }
 
