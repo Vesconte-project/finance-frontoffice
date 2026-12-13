@@ -28,7 +28,8 @@ import type {
 } from './contract'
 import type { LabReadModels } from './read-models'
 import type { FeatureUse } from './feature-use'
-import type { FeatureStatistics, LensAsk } from './feature-stats'
+import type { FeatureBoard, LensAsk } from './feature-board'
+import type { EvidenceTarget, FeatureEvidence } from './feature-stats'
 import type { PanelJoin } from './panel-join'
 import type { RatingKey, RatingsComparison, RatingsRead, RatingsWindow } from './ratings'
 import type { ModelDaily, PanelPreview } from './daily'
@@ -137,8 +138,14 @@ export interface ModelLabSource extends LabReadModels {
    */
   featureUse(feature: string | null): Promise<FeatureUse>
   /**
-   * The Feature Lab's statistics (`feature-stats.ts`). No platform route serves them: the
+   * The round-3 boards' pictures (`feature-board.ts`). No platform route serves them: the
    * backend source answers null without a request; only fixtures fill them, with made-up values.
    */
-  featureStatistics(ask: LensAsk): Promise<FeatureStatistics | null>
+  featureBoard(ask: LensAsk): Promise<FeatureBoard | null>
+  /**
+   * The engine's evidence artifact for one target (`feature-stats.ts`, `GET FEATURE_EVIDENCE_ROUTE?target=`):
+   * null while the route is not served (404); below the internal plan, `forbidden`; an answer the
+   * reader refuses, `upstream`.
+   */
+  featureStatistics(target: EvidenceTarget): Promise<FeatureEvidence | null>
 }

@@ -13,6 +13,8 @@ import {
   ALWAYS_IN, OUTSIDE_FAMILIES, PAGE_SIZE, catalogueRows, catalogueTable, catalogueView, compareSets, findFeature, isFeatureId, lagText, modelsText,
   pagerPages, parseCatalogueQuery, pickedSets, sourceTiles, sourceWord, timingCell, timingWord, vesconteSets,
 } from '../lib/model-lab/feature-lab'
+import { FEATURE_EVIDENCE_ROUTE, featureEvidencePath, parseEvidenceResponse, parseFeatureEvidence, readFeatureEvidence } from '../lib/model-lab/feature-stats'
+import { FEATURE_EVIDENCE_SYNTHETIC } from '../lib/model-lab/fixtures/feature-evidence'
 import { USE_LOCKED_REASON, modelCount, ordinal, parseFeatureUse, readFeatureUse, usedBy } from '../lib/model-lab/feature-use'
 import { LAB_NAV, PLACE_BUILT, labEntries, labHref } from '../lib/model-lab/ia'
 import { createPlatformClient } from '../lib/platform-client'
@@ -267,10 +269,193 @@ test('BackendSource reads Used by through the reader: served, off, 404, 403 belo
   assert.equal(failed.kind, 'failed')
 })
 
-test('no platform route serves feature statistics: BackendSource asks for nothing and returns none', async () => {
+test('the round-3 board pictures have no route: BackendSource asks for nothing and returns none', async () => {
   const { src, calls } = backend({})
-  assert.equal(await src.featureStatistics(), null)
+  assert.equal(await src.featureBoard(), null)
   assert.deepEqual(calls, [])
+})
+
+/* ---------- the evidence artifact (engine schema 26) ---------- */
+
+const ARTIFACT = () => structuredClone(FEATURE_EVIDENCE_SYNTHETIC) as Json
+const EVIDENCE = `GET /v1${FEATURE_EVIDENCE_ROUTE}`
+
+test('the reader takes the artifact the engine wrote: no classes, every number with its interval or its reason', () => {
+  const evidence = parseFeatureEvidence(ARTIFACT())
+  assert.ok(evidence)
+  assert.equal(evidence.schemaVersion, 26)
+  assert.equal(evidence.target, 'forward_total_return')
+  assert.equal(evidence.displayHorizon, 21)
+  assert.deepEqual(evidence.horizons, [5, 21])
+  assert.deepEqual(evidence.evidencePeriod, [{ start: '2016-01-04', end: '2018-12-14' }])
+  assert.deepEqual(evidence.sufficiency.shortfalls, ['too_few_stocks', 'too_little_history'])
+  assert.deepEqual(evidence.familyOrder, ['Momentum', 'Quality', 'Value', 'Volatility', 'Liquidity', 'Growth', 'Unassigned'])
+  assert.deepEqual(evidence.notGrouped, [{ feature: 'vix', reason: 'no_cross_section' }])
+  // Group ids, family names and feature names stay as served (never camelized).
+  assert.ok(evidence.groups.every((g) => g.group === `group:${g.leader}`))
+  assert.ok(evidence.groups.some((g) => g.leader === 'rolling_vol_20' && g.family === 'Volatility'))
+  // The groups come in the family table's order.
+  const order = evidence.groups.map((g) => evidence.familyOrder.indexOf(g.family))
+  assert.deepEqual(order, [...order].sort((a, b) => a - b))
+  // A shrunk group: raw beside shrunk, an interval and a rank range; a lone one in its family: no family value, and why.
+  const momentum = evidence.groups.find((g) => g.group === 'group:ret_10d')!
+  assert.ok(momentum.shrinkage.raw !== null && momentum.shrinkage.shrunk !== null && momentum.shrinkage.interval && momentum.shrinkage.rankRange)
+  const vol = evidence.groups.find((g) => g.group === 'group:rolling_vol_20')!
+  assert.equal(vol.shrinkage.familyValue, null)
+  assert.equal(vol.shrinkage.nullReasons.family_value, 'alone_in_family')
+  // A display-horizon link with its batch-means interval and smallest detectable effect.
+  const link = momentum.evidence!.horizons!.find((h) => h.horizon === 21)!
+  assert.ok(link.interval90 && link.interval90.low <= link.interval90.high && link.smallestDetectableEffect! > 0 && link.nBatches! >= 5)
+  // A refused shift band says why instead of drawing a band.
+  const refused = evidence.features.find((f) => f.shiftBand?.band === null)!
+  assert.equal(refused.shiftBand!.nullReasons.band, 'too_few_shifts')
+  // A market series has no link, ever, and the record says why.
+  const vix = evidence.features.find((f) => f.feature === 'vix')!
+  assert.equal(vix.role, 'market_series')
+  assert.equal(vix.horizons, null)
+  assert.equal(vix.nullReasons.horizons, 'no_cross_section')
+  assert.ok(evidence.features.every((f) => f.periodLinks === null || f.periodLinks.length === evidence.periodStarts.length))
+  // No class, verdict, adjusted p or benchmark anywhere in what the reader keeps.
+  assert.doesNotMatch(JSON.stringify(evidence), /verdict|adjusted|against|benchmark|candidate|class_gate/i)
+  assert.doesNotMatch(readRepoFile('lib/model-lab/feature-stats.ts'), /\bverdict|adjustedP|\bagainst\b/i)
+})
+
+test('the reader refuses another schema, another version, a missing field or a null without its reason', () => {
+  const refuse = (change: (a: Json) => void, why: string) => {
+    const a = ARTIFACT()
+    change(a)
+    assert.equal(parseFeatureEvidence(a), null, why)
+  }
+  refuse((a) => { a.schema = 'ml_lab.feature_map' }, 'the label-free map is not evidence')
+  refuse((a) => { a.schema_version = 25 }, 'schema 25')
+  refuse((a) => { a.schema_version = 1; (a.key as Json).schema_version = 1 }, 'the design\'s schema 1')
+  refuse((a) => { (a.key as Json).schema_version = 25 }, 'a key of another version')
+  refuse((a) => { (a.key as Json).target = 'beat_spy' }, 'an unknown target')
+  refuse((a) => { (a.lens as Json).display_horizon = 63 }, 'a display horizon not scored')
+  refuse((a) => { (a.key as Json).evidence_period = [] }, 'no evidence period')
+  refuse((a) => { delete a.groups }, 'no groups')
+  refuse((a) => {
+    const g = (a.groups as Json[])[0]
+    ;(g.shrinkage as Json).shrunk = null
+  }, 'a shrunk value null without its reason')
+  refuse((a) => {
+    const f = (a.features as Json[])[0]
+    ;((f.horizons as Json[])[0] as Json).interval_90 = { low: 0.1, high: -0.1 }
+  }, 'an interval upside down')
+  refuse((a) => { a.kind = 'map' }, 'a served artifact that says it is the map')
+  refuse((a) => { delete (a.shrinkage as Json).left_out }, 'no left_out')
+  refuse((a) => { (a.shrinkage as Json).within_family_cannot_be_told_apart = null }, 'the table mark null without its reason')
+  refuse((a) => { (((a.shrinkage as Json).total_spread as Json)).upper_bound = null }, 'a spread bound null without its reason')
+  refuse((a) => { delete (a.features as Json[])[0].admissibility }, 'a record without admissibility')
+  refuse((a) => {
+    const series = (a.features as Json[])[0].period_series as Json
+    ;(series.links as unknown[])[0] = null
+  }, 'a period link null without its reason')
+  refuse((a) => {
+    const series = (a.features as Json[])[0].period_series as Json
+    ;(series.links as unknown[]).push(0.01)
+  }, 'period links off the period grid')
+  refuse((a) => {
+    const f = (a.features as Json[])[0]
+    f.horizons = (f.horizons as Json[]).filter((h) => h.horizon !== 21)
+  }, 'a record without the display horizon')
+  refuse((a) => { (a.sufficiency as Json).horizon = 5 }, 'a trust line at another horizon')
+  refuse((a) => { (a.groups as Json[])[0].evidence_of = 'rsi_14' }, 'a group whose evidence is not its own')
+  assert.equal(parseFeatureEvidence(null), null)
+  assert.equal(parseFeatureEvidence([]), null)
+})
+
+test('the reader takes what the engine writes when it refuses: table shrinkage refused, a group with no admissible member, a group left out', () => {
+  // `feature_shrinkage.shrinkage_layer` with too few groups: nothing shrunk, every number null with the reason.
+  const refusedTable = ARTIFACT()
+  const section = refusedTable.shrinkage as Json
+  const why = 'too_few_groups'
+  for (const name of ['model', 'pooled', 'total_spread', 'between_family_spread', 'within_family_spread', 'median_standard_error', 'within_family_cannot_be_told_apart', 'family_values']) section[name] = null
+  section.null_reasons = Object.fromEntries(['model', 'pooled', 'total_spread', 'between_family_spread', 'within_family_spread', 'median_standard_error', 'within_family_cannot_be_told_apart', 'family_values'].map((n) => [n, why]))
+  section.left_out = { 'group:rolling_vol_20': 'zero_standard_error' }
+  for (const g of refusedTable.groups as Json[]) {
+    const record = g.shrinkage as Json
+    for (const name of Object.keys(record)) if (name !== 'null_reasons') record[name] = null
+    record.null_reasons = Object.fromEntries(Object.keys(record).filter((n) => n !== 'null_reasons').map((n) => [n, why]))
+  }
+  const table = parseFeatureEvidence(refusedTable)
+  assert.ok(table)
+  assert.equal(table.shrinkage.pooled, null)
+  assert.equal(table.shrinkage.nullReasons.pooled, why)
+  assert.deepEqual(table.shrinkage.leftOut, { 'group:rolling_vol_20': 'zero_standard_error' })
+  assert.ok(table.groups.every((g) => g.shrinkage.shrunk === null && g.shrinkage.nullReasons.shrunk === why))
+  // A group whose members are all kept out of the composite: no evidence, and the reason.
+  const lonely = ARTIFACT()
+  const g = (lonely.groups as Json[])[0]
+  g.composite = null
+  g.evidence_of = null
+  g.evidence = null
+  g.null_reasons = { composite: 'no_admissible_member', evidence_of: 'no_admissible_member', evidence: 'no_admissible_member' }
+  ;(g.members as Json[])[0].exclusions = ['no_cross_section']
+  const read = parseFeatureEvidence(lonely)
+  assert.ok(read)
+  assert.equal(read.groups[0].evidence, null)
+  assert.equal(read.groups[0].nullReasons.evidence, 'no_admissible_member')
+  assert.deepEqual(read.groups[0].members[0].exclusions, ['no_cross_section'])
+  // A cross-sectional feature refused at every horizon: every number null with `insufficient_dates`, no period series.
+  const thin = ARTIFACT()
+  const record = (thin.features as Json[]).find((f) => f.feature === 'relative_volume_20')!
+  const nulled = ['link', 'batch_estimate', 'standard_error', 'interval_90', 'smallest_detectable_effect']
+  for (const h of record.horizons as Json[]) {
+    for (const name of nulled) h[name] = null
+    h.null_reasons = Object.fromEntries(nulled.map((n) => [n, 'insufficient_dates']))
+  }
+  record.period_series = null
+  record.null_reasons = { ...(record.null_reasons as Json), period_series: 'insufficient_dates' }
+  const refusedEverywhere = parseFeatureEvidence(thin)?.features.find((f) => f.feature === 'relative_volume_20')
+  assert.ok(refusedEverywhere)
+  assert.ok(refusedEverywhere.horizons!.every((h) => h.link === null && h.interval90 === null && h.nullReasons.link === 'insufficient_dates'))
+  assert.equal(refusedEverywhere.periodLinks, null)
+})
+
+test('the route answers for one target, wrapped: the map, another target or a bare artifact is refused', () => {
+  const wrapped = (artifact: unknown, exposure: unknown = { event_id: 'ev-1' }) => ({ artifact, exposure })
+  assert.equal(featureEvidencePath('forward_risk'), `${FEATURE_EVIDENCE_ROUTE}?target=forward_risk`)
+  const read = parseEvidenceResponse(wrapped(ARTIFACT()), 'forward_total_return')
+  assert.ok(read)
+  assert.equal(read.exposureEventId, 'ev-1')
+  assert.equal(parseEvidenceResponse(wrapped(ARTIFACT(), null), 'forward_total_return')?.exposureEventId, null)
+  assert.equal(parseEvidenceResponse(ARTIFACT(), 'forward_total_return'), null, 'a bare artifact')
+  assert.equal(parseEvidenceResponse(wrapped(ARTIFACT()), 'forward_risk'), null, 'another target than asked')
+  assert.equal(parseEvidenceResponse(wrapped(ARTIFACT(), { event_id: '' }), 'forward_total_return'), null, 'an exposure without its event')
+  const map = { schema: 'ml_lab.feature_map', schema_version: 1, kind: 'map', label_free: true, price_free: false }
+  assert.equal(parseEvidenceResponse(wrapped(map), 'forward_total_return'), null, 'the map')
+})
+
+test('BackendSource reads the evidence route: the artifact served, 404 not served, 403 the lock, a bad artifact failed', async () => {
+  const target = 'forward_total_return'
+  const served = backend({ [EVIDENCE]: [200, { artifact: ARTIFACT(), exposure: { event_id: 'ev-1' } }] })
+  const read = await readFeatureEvidence(() => served.src.featureStatistics(target))
+  assert.equal(read.kind, 'served')
+  if (read.kind === 'served') assert.deepEqual(read.evidence, parseFeatureEvidence(ARTIFACT(), 'ev-1'))
+  assert.deepEqual(served.calls, ['/v1/model-lab/features/evidence?target=forward_total_return&account_id=7c9e6679-7425-40de-944b-e07fc1f90ae7'])
+  // B1 is not built yet: the route answers 404 and the page stays "Being built".
+  assert.equal(await backend({}).src.featureStatistics(target), null)
+  assert.deepEqual(await readFeatureEvidence(() => backend({}).src.featureStatistics(target)), { kind: 'not-served' })
+  // Below the internal plan the backend answers 403 `internal_plan_required`: the lock, worded as "Used by" is.
+  const locked = backend({ [EVIDENCE]: [403, { detail: 'internal_plan_required' }] })
+  await assert.rejects(locked.src.featureStatistics(target), (e: unknown) => e instanceof ModelLabError && e.code === 'forbidden')
+  assert.deepEqual(await readFeatureEvidence(() => locked.src.featureStatistics(target)), { kind: 'locked', reason: USE_LOCKED_REASON })
+  const old = ARTIFACT()
+  old.schema_version = 2
+  const failed = await readFeatureEvidence(() => backend({ [EVIDENCE]: [200, { artifact: old }] }).src.featureStatistics(target))
+  assert.equal(failed.kind, 'failed')
+  if (failed.kind === 'failed') assert.equal(failed.error.code, 'upstream')
+  assert.equal((await readFeatureEvidence(() => backend({ [EVIDENCE]: [503, {}] }).src.featureStatistics(target))).kind, 'failed')
+})
+
+test('the fixture source serves the engine artifact on the internal plan, the lock below it, and none as production', async () => {
+  const internal = { ...DEFAULT_FIXTURE_STATE, plan: 'internal' as const }
+  const served = await readFeatureEvidence(() => new FixtureSource(internal).featureStatistics('forward_total_return'))
+  assert.equal(served.kind, 'served')
+  assert.deepEqual(await readFeatureEvidence(() => new FixtureSource(internal).featureStatistics('forward_risk')), { kind: 'not-served' })
+  assert.deepEqual(await readFeatureEvidence(() => new FixtureSource({ ...DEFAULT_FIXTURE_STATE }).featureStatistics('forward_total_return')), { kind: 'locked', reason: USE_LOCKED_REASON })
+  assert.deepEqual(await readFeatureEvidence(() => new FixtureSource({ ...internal, featureStats: 'none' }).featureStatistics('forward_total_return')), { kind: 'not-served' })
 })
 
 /* ---------- the fixture states ---------- */
@@ -299,9 +484,9 @@ test('the fixture serves the catalogue off or on, Used by in each state, and sta
   // Below the internal plan the backend answers 403.
   assert.deepEqual(await readFeatureUse(() => new FixtureSource({ ...DEFAULT_FIXTURE_STATE }).featureUse(null)), { kind: 'locked', reason: USE_LOCKED_REASON })
 
-  const stats = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, catalogue: 'on' }).featureStatistics({ over: null, against: null })
+  const stats = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, catalogue: 'on' }).featureBoard({ over: null, against: null })
   assert.equal(Object.keys(stats!.features).length, 151)
-  assert.equal(await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, featureStats: 'none' }).featureStatistics({ over: null, against: null }), null)
+  assert.equal(await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, featureStats: 'none' }).featureBoard({ over: null, against: null }), null)
 })
 
 /* ---------- sets ---------- */
@@ -343,9 +528,9 @@ test('the pages never draw a statistic production does not serve, and every stat
   const catalogue = readRepoFile('app/(app)/lab/features/page.tsx')
   assert.match(catalogue, /\{rows\.length\} features/)
   assert.doesNotMatch(catalogue, /\b140\b/)
-  // Statistics come only from the source's featureStatistics, which production answers with none.
+  // Statistics come only from the source's featureBoard, which production answers with none.
   for (const file of ['app/(app)/lab/features/page.tsx', 'app/(app)/lab/features/[id]/page.tsx', 'app/(app)/lab/features/sets/page.tsx']) {
-    assert.match(readRepoFile(file), /featureStatistics\(/, file)
+    assert.match(readRepoFile(file), /featureBoard\(/, file)
     assert.doesNotMatch(readRepoFile(file), /madeUp|fixtures\//, file)
   }
   for (const id of ['lab.features.unpublished', 'lab.features.filtered', 'lab.features.used-by.empty']) assert.ok(id in STATE_COPY, id)

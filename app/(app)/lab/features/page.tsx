@@ -23,7 +23,7 @@ import {
   type CatalogueSort,
 } from '@/lib/model-lab/feature-lab'
 import { modelCount, readFeatureUse } from '@/lib/model-lab/feature-use'
-import { VERDICTS, VERDICT_WORDS } from '@/lib/model-lab/feature-stats'
+import { VERDICTS, VERDICT_WORDS } from '@/lib/model-lab/feature-board'
 import { LAB_NAV, labHref } from '@/lib/model-lab/ia'
 import { MISSING_REASON } from '@/lib/missing-value'
 
@@ -47,7 +47,7 @@ export default async function FeaturesPage({ searchParams }: { searchParams: Pro
   const [caps, use, statsRead] = await Promise.all([
     load(() => source.capabilities()),
     readFeatureUse(() => source.featureUse(null)),
-    load(() => source.featureStatistics(ask)),
+    load(() => source.featureBoard(ask)),
   ])
   if (!caps.ok) {
     return (

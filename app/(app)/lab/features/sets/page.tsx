@@ -23,7 +23,7 @@ type Search = Record<string, string | string[] | undefined>
 export default async function FeatureSetsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const params = await searchParams
   const { source, viewer } = await labContext()
-  const [caps, statsRead] = await Promise.all([load(() => source.capabilities()), load(() => source.featureStatistics({ over: null, against: null }))])
+  const [caps, statsRead] = await Promise.all([load(() => source.capabilities()), load(() => source.featureBoard({ over: null, against: null }))])
   const frame = { title: LAB_NAV.features, path: { steps: [{ label: LAB_NAV.features }] }, actions: <NewSetButton />, tabs: <FeatureLabTabs active="sets" /> }
   if (!caps.ok) {
     return (

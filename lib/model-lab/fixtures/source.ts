@@ -83,8 +83,10 @@ import { fixtureComparison, fixtureRatings } from './ratings'
 import { fixtureDaily, fixturePreview } from './daily'
 import { DAILY_NOT_SERVED, PREVIEW_NOT_SERVED, type ModelDaily, type PanelPreview } from '../daily'
 import { parseFeatureUse, type FeatureUse } from '../feature-use'
-import type { FeatureStatistics, LensAsk } from '../feature-stats'
+import type { FeatureBoard, LensAsk } from '../feature-board'
 import { madeUpFeatureStatistics } from './feature-stats'
+import { parseEvidenceResponse, type EvidenceTarget, type FeatureEvidence } from '../feature-stats'
+import { FEATURE_EVIDENCE_SYNTHETIC } from './feature-evidence'
 import { fixtureFeatureUse, withBe40Catalogue, withoutCatalogue } from './feature-use'
 import type { RemovalOutcome, RemovalTarget } from '../removals'
 import { withStoredWarnings, type WarningsFixture } from './warnings'
@@ -1566,13 +1568,24 @@ export class FixtureSource implements ModelLabSource {
     return parseFeatureUse(camelizeKeys(raw))
   }
 
-  async featureStatistics(ask: LensAsk): Promise<FeatureStatistics | null> {
+  async featureBoard(ask: LensAsk): Promise<FeatureBoard | null> {
     if (this.state.featureStats !== 'made-up') return null
     const caps = this.state.capabilities === 'absent' || this.state.capabilities === 'fail' ? null : await this.capabilities()
     if (!caps) return null
     const ids = caps.features.catalogue ? caps.features.catalogue.map((e) => e.id) : [...caps.features.baseColumns, ...caps.features.families.flatMap((f) => f.columns)]
     const sets = Object.fromEntries(caps.features.families.filter((f) => f.columns.length > 0).map((f) => [f.id, f.columns]))
     return madeUpFeatureStatistics(ids, sets, ask)
+  }
+
+  /** The engine's evidence (an artifact the engine wrote on a synthetic panel), through the backend source's reader. */
+  async featureStatistics(target: EvidenceTarget): Promise<FeatureEvidence | null> {
+    // The backend's `_lab_context`: 403 `internal_plan_required` below the internal plan.
+    if (this.state.plan !== 'internal') throw new ModelLabError('forbidden')
+    // The engine wrote the fixture for the raw return only: other targets are not served, as production today.
+    if (this.state.featureStats !== 'made-up' || target !== 'forward_total_return') return null
+    const evidence = parseEvidenceResponse({ artifact: structuredClone(FEATURE_EVIDENCE_SYNTHETIC), exposure: null }, target)
+    if (!evidence) throw new ModelLabError('upstream')
+    return evidence
   }
 }
 
