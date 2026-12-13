@@ -54,7 +54,6 @@ overrides = {
 }
 lens = resolve_lens(load_preset(), overrides)
 features = ["ret_10d", "ret_20d", "rolling_vol_20", "relative_volume_20", "rsi_14", "vix"]
-artifact, daily = run_feature_evidence_with_daily_series(frame, lens=lens, dataset_id="sha256:" + "0" * 64, feature_columns=features)
 artifact, _daily = run_feature_evidence_with_daily_series(frame, lens=lens, dataset_id="sha256:" + "0" * 64, feature_columns=features)
 commit = sys.argv[1]
 print(f"""/*

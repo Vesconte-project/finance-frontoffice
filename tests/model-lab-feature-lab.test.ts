@@ -397,6 +397,20 @@ test('the reader takes what the engine writes when it refuses: table shrinkage r
   assert.equal(read.groups[0].evidence, null)
   assert.equal(read.groups[0].nullReasons.evidence, 'no_admissible_member')
   assert.deepEqual(read.groups[0].members[0].exclusions, ['no_cross_section'])
+  // A cross-sectional feature refused at every horizon: every number null with `insufficient_dates`, no period series.
+  const thin = ARTIFACT()
+  const record = (thin.features as Json[]).find((f) => f.feature === 'relative_volume_20')!
+  const nulled = ['link', 'batch_estimate', 'standard_error', 'interval_90', 'smallest_detectable_effect']
+  for (const h of record.horizons as Json[]) {
+    for (const name of nulled) h[name] = null
+    h.null_reasons = Object.fromEntries(nulled.map((n) => [n, 'insufficient_dates']))
+  }
+  record.period_series = null
+  record.null_reasons = { ...(record.null_reasons as Json), period_series: 'insufficient_dates' }
+  const refusedEverywhere = parseFeatureEvidence(thin)?.features.find((f) => f.feature === 'relative_volume_20')
+  assert.ok(refusedEverywhere)
+  assert.ok(refusedEverywhere.horizons!.every((h) => h.link === null && h.interval90 === null && h.nullReasons.link === 'insufficient_dates'))
+  assert.equal(refusedEverywhere.periodLinks, null)
 })
 
 test('the route answers for one target, wrapped: the map, another target or a bare artifact is refused', () => {

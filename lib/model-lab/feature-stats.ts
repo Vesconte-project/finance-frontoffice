@@ -425,6 +425,9 @@ export async function readFeatureEvidence(read: () => Promise<FeatureEvidence | 
  */
 export function parseEvidenceResponse(body: unknown, target: EvidenceTarget): FeatureEvidence | null {
   if (!isRaw(body) || !isRaw(body.artifact)) return null
+  // ENG-590: every response writes one exposure event, but B1 serves fixtures before the X3 tables exist, and an event
+  // is the backend's record, not something the page draws. So a missing event is read as null, never as a refusal;
+  // the goal check, not this reader, holds the route to it (`A1.exposure_event`). A malformed one is refused.
   const exposure = body.exposure
   if (exposure !== undefined && exposure !== null && !(isRaw(exposure) && typeof exposure.event_id === 'string' && exposure.event_id !== '')) return null
   const evidence = parseFeatureEvidence(body.artifact, isRaw(exposure) ? (exposure.event_id as string) : null)
