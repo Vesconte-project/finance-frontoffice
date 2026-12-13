@@ -63,7 +63,7 @@ import { removalRefusal, type RemovalOutcome, type RemovalTarget } from './remov
 import { parseRunSettings, runSettingsRefusal, type RunSettingsOutcome } from './run-settings'
 import { parseFeatureUse, type FeatureUse } from './feature-use'
 import type { FeatureBoard } from './feature-board'
-import { featureEvidencePath, parseEvidenceResponse, type EvidenceTarget, type FeatureEvidence } from './feature-stats'
+import { featureEvidencePath, featureMapPath, parseEvidenceResponse, parseMapResponse, type EvidenceTarget, type FeatureEvidence, type FeatureMap } from './feature-stats'
 import { JOIN_NOT_SERVED, parsePanelJoin, type PanelJoin } from './panel-join'
 import { COMPARISON_NOT_SERVED, RATINGS_NOT_SERVED, type RatingsComparison, type RatingsRead } from './ratings'
 import { DAILY_NOT_SERVED, PREVIEW_NOT_SERVED, type ModelDaily, type PanelPreview } from './daily'
@@ -346,17 +346,27 @@ export class BackendSource implements ModelLabSource {
    * yet) is "not served", never an error; a 403 (`internal_plan_required`) stays `forbidden`, the lock.
    */
   async featureStatistics(target: EvidenceTarget): Promise<FeatureEvidence | null> {
+    return this.readEvidenceRoute(featureEvidencePath(target), (body) => parseEvidenceResponse(body, target))
+  }
+  /**
+   * B1 (ENG-590, not served yet): the same route without `target`, the engine's label-free map (stage A), wrapped as
+   * `{artifact, exposure}` and read raw and strict (`feature-stats.ts`, `parseMapResponse`); 404 and 403 as above.
+   */
+  async featureMap(): Promise<FeatureMap | null> {
+    return this.readEvidenceRoute(featureMapPath(), parseMapResponse)
+  }
+  private async readEvidenceRoute<T>(path: string, parse: (body: unknown) => T | null): Promise<T | null> {
     let body: unknown
     try {
-      const response = await this.session.request(this.scoped(featureEvidencePath(target)))
+      const response = await this.session.request(this.scoped(path))
       body = await response.json()
     } catch (error) {
       if (error instanceof PlatformError && error.status === 404) return null
       throw toModelLabError(error)
     }
-    const evidence = parseEvidenceResponse(body, target)
-    if (!evidence) throw new ModelLabError('upstream')
-    return evidence
+    const read = parse(body)
+    if (!read) throw new ModelLabError('upstream')
+    return read
   }
   adminPipeline = (kind: PipelineKind) => this.read<PipelineView>(`/model-lab/admin/pipeline/${kind}`)
 }

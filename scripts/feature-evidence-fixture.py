@@ -1,17 +1,20 @@
-"""Writes lib/model-lab/fixtures/feature-evidence.ts: a feature evidence artifact the engine itself writes.
+"""Writes the Feature Lab fixtures the engine itself writes: lib/model-lab/fixtures/feature-evidence.ts (a feature
+evidence artifact, job "evidence", the default) and lib/model-lab/fixtures/feature-map.ts (the label-free map, job "map").
 
 Run with finance-ml-lab importable (its dependencies installed, PYTHONPATH at a finance-ml-lab checkout):
 
     PYTHONPATH=<finance-ml-lab> python scripts/feature-evidence-fixture.py <finance-ml-lab commit> > lib/model-lab/fixtures/feature-evidence.ts
+    PYTHONPATH=<finance-ml-lab> python scripts/feature-evidence-fixture.py <finance-ml-lab commit> map > lib/model-lab/fixtures/feature-map.ts
 
-The panel is synthetic (seed 583) and every number made up: the fixture shows the shape the platform serves.
+Both read the same synthetic panel (seed 583) and lens; every number is made up: the fixtures show the shape the
+platform serves.
 """
 import json
 import sys
 
 import numpy as np
 import pandas as pd
-from ml_lab.research.feature_evidence import load_preset, resolve_lens, run_feature_evidence_with_daily_series
+from ml_lab.research.feature_evidence import load_preset, resolve_lens, run_feature_evidence_with_daily_series, run_feature_map
 
 TARGET = "forward_total_return"
 
@@ -54,8 +57,27 @@ overrides = {
 }
 lens = resolve_lens(load_preset(), overrides)
 features = ["ret_10d", "ret_20d", "rolling_vol_20", "relative_volume_20", "rsi_14", "vix"]
-artifact, _daily = run_feature_evidence_with_daily_series(frame, lens=lens, dataset_id="sha256:" + "0" * 64, feature_columns=features)
 commit = sys.argv[1]
+job = sys.argv[2] if len(sys.argv) > 2 else "evidence"
+if job == "map":
+    # The publication declares its label columns and the map never reads them as inputs: one declared label column,
+    # the 21-session forward return, so `feature_selection` shows an explicit list beside a declared label.
+    labelled = frame.assign(fwd_ret_21d=frame.groupby("entity")["close"].transform(lambda s: s.shift(-21) / s - 1))
+    artifact = run_feature_map(labelled, lens=lens, dataset_id="sha256:" + "0" * 64, feature_columns=features,
+                               label_columns=["fwd_ret_21d"])
+    print(f"""/*
+ * The label-free map as the engine writes it: finance-ml-lab main {commit}, `run_feature_map`, schema
+ * `{artifact["schema"]}` {artifact["schema_version"]} (kind "{artifact["kind"]}"), on the synthetic panel of the evidence
+ * fixture (seed 583: 60 stocks, 900 sessions, a market entity SPY, the same six inputs and lens) with one declared label
+ * column, `fwd_ret_21d`, that the map never reads. Not edited by hand: `scripts/feature-evidence-fixture.py` writes it.
+ * Every number is made up: it shows the shape the platform serves, never what the real data holds.
+ */
+
+export const FEATURE_MAP_SYNTHETIC: unknown = {json.dumps(artifact, separators=(",", ":"))}""")
+    sys.exit(0)
+if job != "evidence":
+    sys.exit(f"unknown job {job!r}: evidence or map")
+artifact, _daily = run_feature_evidence_with_daily_series(frame, lens=lens, dataset_id="sha256:" + "0" * 64, feature_columns=features)
 print(f"""/*
  * A feature evidence artifact as the engine writes it: finance-ml-lab main {commit},
  * `run_feature_evidence_with_daily_series`, schema `{artifact["schema"]}` {artifact["schema_version"]}, run on a synthetic

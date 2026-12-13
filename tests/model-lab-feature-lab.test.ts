@@ -13,8 +13,11 @@ import {
   ALWAYS_IN, OUTSIDE_FAMILIES, PAGE_SIZE, catalogueRows, catalogueTable, catalogueView, compareSets, findFeature, isFeatureId, lagText, modelsText,
   pagerPages, parseCatalogueQuery, pickedSets, sourceTiles, sourceWord, timingCell, timingWord, vesconteSets,
 } from '../lib/model-lab/feature-lab'
-import { FEATURE_EVIDENCE_ROUTE, featureEvidencePath, parseEvidenceResponse, parseFeatureEvidence, readFeatureEvidence } from '../lib/model-lab/feature-stats'
+import {
+  FEATURE_EVIDENCE_ROUTE, featureEvidencePath, featureMapPath, parseEvidenceResponse, parseFeatureEvidence, parseFeatureMap, parseMapResponse, readFeatureEvidence, readFeatureMap,
+} from '../lib/model-lab/feature-stats'
 import { FEATURE_EVIDENCE_SYNTHETIC } from '../lib/model-lab/fixtures/feature-evidence'
+import { FEATURE_MAP_SYNTHETIC } from '../lib/model-lab/fixtures/feature-map'
 import { USE_LOCKED_REASON, modelCount, ordinal, parseFeatureUse, readFeatureUse, usedBy } from '../lib/model-lab/feature-use'
 import { LAB_NAV, PLACE_BUILT, labEntries, labHref } from '../lib/model-lab/ia'
 import { createPlatformClient } from '../lib/platform-client'
@@ -456,6 +459,157 @@ test('the fixture source serves the engine artifact on the internal plan, the lo
   assert.deepEqual(await readFeatureEvidence(() => new FixtureSource(internal).featureStatistics('forward_risk')), { kind: 'not-served' })
   assert.deepEqual(await readFeatureEvidence(() => new FixtureSource({ ...DEFAULT_FIXTURE_STATE }).featureStatistics('forward_total_return')), { kind: 'locked', reason: USE_LOCKED_REASON })
   assert.deepEqual(await readFeatureEvidence(() => new FixtureSource({ ...internal, featureStats: 'none' }).featureStatistics('forward_total_return')), { kind: 'not-served' })
+})
+
+/* ---------- the label-free map (engine `ml_lab.feature_map` 1) ---------- */
+
+const MAP = () => structuredClone(FEATURE_MAP_SYNTHETIC) as Json
+const mapWith = (change: (map: Json) => void) => { const map = MAP(); change(map); return map }
+
+test('the map reader takes the map the engine wrote: groups, units, health, trust line and the price caveat, no return', () => {
+  const map = parseFeatureMap(MAP())
+  assert.ok(map)
+  assert.equal(map.schemaVersion, 1)
+  assert.deepEqual(map.evidencePeriod, [{ start: '2016-01-04', end: '2018-12-14' }])
+  assert.equal(map.darkWindowMonths, 6)
+  assert.deepEqual(map.featureSelection, { mode: 'explicit', labelColumns: ['fwd_ret_21d'], excludedAsLabels: [] })
+  assert.deepEqual(map.trustLine.shortfalls, ['too_few_stocks', 'too_little_history'])
+  assert.equal(map.trustLine.medianStocksPerDate, 48)
+  assert.ok(map.trustLine.nSessionsUsed > 0 && map.trustLine.nSessionsUsed <= map.universe.nSessionsWithMembers)
+  assert.deepEqual(map.features.map((f) => f.feature).sort(), ['relative_volume_20', 'ret_10d', 'ret_20d', 'rolling_vol_20', 'rsi_14', 'vix'])
+  assert.ok(map.features.every((f) => f.health.shareWithValue === 1))
+  assert.equal(map.features.find((f) => f.feature === 'vix')?.role, 'market_series')
+  assert.deepEqual(map.notGrouped, [{ feature: 'vix', reason: 'no_cross_section' }])
+  // Group ids, family names and feature names stay as served (never camelized); leaders are members.
+  assert.ok(map.groups.every((g) => g.group === `group:${g.leader}` && g.members.some((m) => m.feature === g.leader)))
+  assert.ok(map.groups.some((g) => g.leader === 'rolling_vol_20' && g.family === 'Volatility'))
+  assert.deepEqual(map.familyOrder, ['Momentum', 'Quality', 'Value', 'Volatility', 'Liquidity', 'Growth', 'Unassigned'])
+  // Label-free, not price-free: the close and the volume, each with the words a page shows.
+  assert.deepEqual(map.priceReads.map((p) => p.column), ['close', 'volume'])
+  assert.match(map.priceReads[0].caveat, /price basis/)
+  assert.ok(map.units.share_with_value && map.units.stocks)
+  assert.ok(map.notInMap.includes('links') && map.notInMap.includes('intervals'))
+  // "Not admissible" undecided in the map: a blocking check reads returns, and the reason says so.
+  assert.ok(map.features.every((f) => f.admissibility.notAdmissible === null && f.admissibility.nullReasons.not_admissible === 'reads_returns'))
+})
+
+test('the map reader holds the engine contract: allowlist, no link field, nulls with reasons, groups that partition the inputs', () => {
+  assert.equal(parseFeatureMap(mapWith((m) => { m.schema_version = 2 })), null, 'another version')
+  assert.equal(parseFeatureMap(mapWith((m) => { delete m.kind })), null, 'no kind')
+  assert.equal(parseFeatureMap(mapWith((m) => { m.label_free = false })), null, 'not label-free')
+  assert.equal(parseFeatureMap(ARTIFACT()), null, 'evidence is not a map')
+  assert.equal(parseFeatureMap(mapWith((m) => { m.extra = 1 })), null, 'a field off the allowlist')
+  assert.equal(parseFeatureMap(mapWith((m) => { delete (m.trust_line as Json).shortfalls })), null, 'a missing field')
+  assert.equal(parseFeatureMap(mapWith((m) => { (m.key as Json).target = 'forward_total_return' })), null, 'a target in the key')
+  assert.equal(parseFeatureMap(mapWith((m) => { (m.units as Json).link = 'a link' })), null, 'a link field in an open part')
+  assert.equal(parseFeatureMap(mapWith((m) => { ((m.lens as Json).groups as Json).interval_90 = [0, 1] })), null, 'a link field deep in the lens')
+  assert.equal(parseFeatureMap(mapWith((m) => { ((m.groups as Json[])[0].members as Json[])[0].link = 0.1 })), null, 'a link on a member')
+  assert.equal(parseFeatureMap(mapWith((m) => { (m.trust_line as Json).median_stocks_per_date = null })), null, 'a null without its reason')
+  const reasoned = parseFeatureMap(mapWith((m) => {
+    const t = m.trust_line as Json
+    t.median_stocks_per_date = null
+    t.null_reasons = { median_stocks_per_date: 'insufficient_dates' }
+  }))
+  assert.equal(reasoned?.trustLine.medianStocksPerDate, null)
+  assert.equal(parseFeatureMap(mapWith((m) => { (m.groups as Json[]).pop() })), null, 'an input in no group and not left out')
+  assert.equal(parseFeatureMap(mapWith((m) => { (m.groups as Json[])[0].leader = 'vix' })), null, 'a leader not among its members')
+  assert.equal(parseFeatureMap(mapWith((m) => { (m.groups as Json[])[1].leader = (m.groups as Json[])[0].leader })), null, 'a leader twice')
+  assert.equal(parseFeatureMap(mapWith((m) => { ((m.groups as Json[])[0].members as Json[])[0].relation_early = null })), null, 'a half relation null without its reason')
+  assert.equal(parseFeatureMap(mapWith((m) => { ((m.groups as Json[])[0].members as Json[])[0].sign_to_leader = 0 })), null, 'a sign that is not 1 or -1')
+  const noSign = parseFeatureMap(mapWith((m) => {
+    const member = ((m.groups as Json[])[0].members as Json[])[0]
+    member.sign_to_leader = null
+    member.null_reasons = { sign_to_leader: 'no_sign_to_leader' }
+  }))
+  assert.equal(noSign?.groups[0].members[0].signToLeader, null)
+  const twoRanges = (second: string) => mapWith((m) => {
+    const period = [{ start: '2016-01-04', end: '2016-12-30' }, { start: second, end: '2018-12-14' }]
+    ;(m.key as Json).evidence_period = period
+    ;(m.lens as Json).evidence_period = structuredClone(period)
+  })
+  assert.equal(parseFeatureMap(twoRanges('2016-12-31')), null, 'a period not in its canonical form')
+  assert.equal(parseFeatureMap(twoRanges('2017-01-01'))?.evidencePeriod.length, 2)
+  const priceAsInput = mapWith((m) => {
+    const group = (m.groups as Json[]).find((g) => g.leader === 'relative_volume_20')!
+    ;(m.features as Json[]).find((f) => f.feature === 'relative_volume_20')!.feature = ' Close '
+    ;(group.members as Json[])[0].feature = ' Close '
+    group.leader = ' Close '
+  })
+  assert.equal(parseFeatureMap(priceAsInput), null, 'a price column as an input, matched as the engine folds it')
+  // Python's strip() as the engine folds: U+001C and U+0085 are stripped, U+FEFF is not.
+  const named = (name: string) => mapWith((m) => {
+    const group = (m.groups as Json[]).find((g) => g.leader === 'relative_volume_20')!
+    ;(m.features as Json[]).find((f) => f.feature === 'relative_volume_20')!.feature = name
+    ;(group.members as Json[])[0].feature = name
+    group.leader = name
+  })
+  assert.equal(parseFeatureMap(named('\x1cclose')), null, 'U+001C stripped: the close')
+  assert.equal(parseFeatureMap(named('\x85close')), null, 'U+0085 stripped: the close')
+  assert.ok(parseFeatureMap(named('\uFEFFclose')), 'U+FEFF kept: another input')
+  assert.equal(parseFeatureMap(mapWith((m) => { ((m.groups as Json[])[0].members as Json[])[0].same_as = ['close'] })), null, '"Same as" an outsider')
+  assert.equal(parseFeatureMap(mapWith((m) => { (m.feature_selection as Json).label_columns = ['rsi_14'] })), null, 'a declared label as an input')
+  assert.equal(parseFeatureMap(mapWith((m) => { (m.lens as Json).evidence_period = [{ start: '2016-01-04', end: '2017-01-04' }] })), null, 'a lens period off the key')
+  assert.equal(parseFeatureMap(mapWith((m) => { (m.universe as Json).universe_hash = 'other' })), null, 'another universe')
+  // A group none of whose members can enter a composite: null composite members, with the engine's reason.
+  const lone = parseFeatureMap(mapWith((m) => {
+    const g = (m.groups as Json[])[0]
+    g.composite_members = null
+    g.null_reasons = { composite_members: 'no_admissible_member' }
+  }))
+  assert.equal(lone?.groups[0].compositeMembers, null)
+  // Two members in one group, each "Same as" the other: read as served.
+  const merged = parseFeatureMap(mapWith((m) => {
+    const groups = m.groups as Json[]
+    const second = groups.findIndex((g) => g.leader === 'ret_20d')
+    const member = (groups[second].members as Json[])[0]
+    const first = groups.find((g) => g.leader === 'ret_10d')!
+    ;(first.members as Json[]).push(member)
+    ;(first.members as Json[])[0].same_as = ['ret_20d']
+    member.same_as = ['ret_10d']
+    groups.splice(second, 1)
+  }))
+  assert.deepEqual(merged?.groups.find((g) => g.leader === 'ret_10d')?.members.map((m) => [m.feature, m.sameAs]), [['ret_10d', ['ret_20d']], ['ret_20d', ['ret_10d']]])
+})
+
+test('the route answers the map without a target, wrapped: evidence or a bare map is refused', () => {
+  assert.equal(featureMapPath(), FEATURE_EVIDENCE_ROUTE)
+  assert.equal(parseMapResponse({ artifact: MAP(), exposure: { event_id: 'ev-2' } })?.exposureEventId, 'ev-2')
+  assert.equal(parseMapResponse({ artifact: MAP(), exposure: null })?.exposureEventId, null)
+  assert.equal(parseMapResponse(MAP()), null, 'a bare map')
+  assert.equal(parseMapResponse({ artifact: MAP(), exposure: { event_id: '' } }), null, 'an exposure without its event')
+  assert.equal(parseMapResponse({ artifact: ARTIFACT(), exposure: { event_id: 'ev-2' } }), null, 'the evidence')
+  assert.equal(parseEvidenceResponse({ artifact: MAP(), exposure: { event_id: 'ev-2' } }, 'forward_total_return'), null, 'the map is never evidence')
+})
+
+test('BackendSource reads the map route: 200 the map, 404 not served, 403 the lock, a bad map failed', async () => {
+  const served = backend({ [EVIDENCE]: [200, { artifact: MAP(), exposure: { event_id: 'ev-2' } }] })
+  const read = await readFeatureMap(() => served.src.featureMap())
+  assert.equal(read.kind, 'served')
+  if (read.kind === 'served') assert.deepEqual(read.map, parseFeatureMap(MAP(), 'ev-2'))
+  // No `target`: the same route, scoped to the account only.
+  assert.deepEqual(served.calls, ['/v1/model-lab/features/evidence?account_id=7c9e6679-7425-40de-944b-e07fc1f90ae7'])
+  // B1 is not built yet: the route answers 404 and the page stays "Being built".
+  assert.equal(await backend({}).src.featureMap(), null)
+  assert.deepEqual(await readFeatureMap(() => backend({}).src.featureMap()), { kind: 'not-served' })
+  // Below the internal plan the backend answers 403 `internal_plan_required`: the lock, worded as "Used by" is.
+  const locked = backend({ [EVIDENCE]: [403, { detail: 'internal_plan_required' }] })
+  await assert.rejects(locked.src.featureMap(), (e: unknown) => e instanceof ModelLabError && e.code === 'forbidden')
+  assert.deepEqual(await readFeatureMap(() => locked.src.featureMap()), { kind: 'locked', reason: USE_LOCKED_REASON })
+  // Evidence where the map should be, or a map off its contract: the read failed, never half drawn.
+  const evidence = await readFeatureMap(() => backend({ [EVIDENCE]: [200, { artifact: ARTIFACT() }] }).src.featureMap())
+  assert.equal(evidence.kind, 'failed')
+  if (evidence.kind === 'failed') assert.equal(evidence.error.code, 'upstream')
+  const linked = await readFeatureMap(() => backend({ [EVIDENCE]: [200, { artifact: mapWith((m) => { (m.units as Json).link = 'y' }) }] }).src.featureMap())
+  assert.equal(linked.kind, 'failed')
+  assert.equal((await readFeatureMap(() => backend({ [EVIDENCE]: [503, {}] }).src.featureMap())).kind, 'failed')
+})
+
+test('the fixture source serves the engine map on the internal plan, the lock below it, and none as production', async () => {
+  const internal = { ...DEFAULT_FIXTURE_STATE, plan: 'internal' as const }
+  const served = await readFeatureMap(() => new FixtureSource(internal).featureMap())
+  assert.equal(served.kind, 'served')
+  assert.deepEqual(await readFeatureMap(() => new FixtureSource({ ...DEFAULT_FIXTURE_STATE }).featureMap()), { kind: 'locked', reason: USE_LOCKED_REASON })
+  assert.deepEqual(await readFeatureMap(() => new FixtureSource({ ...internal, featureStats: 'none' }).featureMap()), { kind: 'not-served' })
 })
 
 /* ---------- the fixture states ---------- */
