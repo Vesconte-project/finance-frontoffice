@@ -1,6 +1,6 @@
 /**
- * finance-backend `docs/model-lab-capabilities.v1.json` at commit f88a894 (finance-backend PR #208, on main d86fa70, with
- * `FEATURE_CATALOGUE_ENABLED` on: `features.catalogue` and `catalogue_sources` served), copied as served:
+ * finance-backend `docs/model-lab-capabilities.v1.json` at commit 233e339 (finance-backend main, PR #277: per-job `measure`, `classes`,
+ * `benchmark_role`; `FEATURE_CATALOGUE_ENABLED` on: `features.catalogue` and `catalogue_sources` served), copied as served:
  * the served payload for a viewer on the `internal` plan.
  * The backend file is the source of truth; this copy is never sent. Re-copy it whenever the export changes:
  *   git -C <finance-backend> show <commit>:docs/model-lab-capabilities.v1.json, pasted after `= ` below.
@@ -2521,11 +2521,17 @@ export const CAPABILITIES_V1: unknown = {
         "reason": null,
         "state": "available"
       },
+      "benchmark_role": "defines_target",
+      "classes": 2,
       "derived_from": {
         "field": "sentence.does",
         "value": "outperform"
       },
       "id": "beat",
+      "measure": {
+        "id": "excess_points",
+        "name": "Points ahead of the benchmark, after costs"
+      },
       "name": "Beat a benchmark",
       "question": "Will it do better than the benchmark?",
       "result_blocks": [
@@ -2551,18 +2557,25 @@ export const CAPABILITIES_V1: unknown = {
         "honesty.check_families",
         "honesty.set_results"
       ],
-      "task_type": "direction"
+      "task_type": "direction",
+      "unavailable": {}
     },
     {
       "availability": {
         "reason": null,
         "state": "available"
       },
+      "benchmark_role": "judges",
+      "classes": 2,
       "derived_from": {
         "field": "sentence.does",
         "value": "rise"
       },
       "id": "rise",
+      "measure": {
+        "id": "net_return",
+        "name": "Return after costs"
+      },
       "name": "Go up",
       "question": "Will it rise?",
       "result_blocks": [
@@ -2589,18 +2602,25 @@ export const CAPABILITIES_V1: unknown = {
         "honesty.check_families",
         "honesty.set_results"
       ],
-      "task_type": "direction"
+      "task_type": "direction",
+      "unavailable": {}
     },
     {
       "availability": {
         "reason": null,
         "state": "available"
       },
+      "benchmark_role": "judges",
+      "classes": 3,
       "derived_from": {
         "field": "sentence.does",
         "value": "barrier"
       },
       "id": "barrier",
+      "measure": {
+        "id": "net_return",
+        "name": "Return after costs"
+      },
       "name": "Gain before loss",
       "question": "Will it gain X before losing Y?",
       "result_blocks": [
@@ -2628,30 +2648,42 @@ export const CAPABILITIES_V1: unknown = {
         "honesty.check_families",
         "honesty.set_results"
       ],
-      "task_type": "direction"
+      "task_type": "direction",
+      "unavailable": {}
     },
     {
       "availability": {
         "reason": "Its own report (predicted against actual) is not built yet. Ridge runs today as a model choice inside Beat a benchmark and Go up.",
         "state": "not_yet"
       },
+      "benchmark_role": null,
+      "classes": null,
       "derived_from": null,
       "id": "size",
+      "measure": null,
       "name": "How much it moves",
       "question": "How far will it move?",
       "result_blocks": [
         "prediction.predicted_vs_actual",
         "prediction.error_by_size"
       ],
-      "task_type": "expected_return"
+      "task_type": "expected_return",
+      "unavailable": {
+        "benchmark_role": "job_not_built",
+        "classes": "job_not_built",
+        "measure": "job_not_built"
+      }
     },
     {
       "availability": {
         "reason": "The severe-fall target and its report are not built yet.",
         "state": "not_yet"
       },
+      "benchmark_role": null,
+      "classes": null,
       "derived_from": null,
       "id": "crash",
+      "measure": null,
       "name": "Warn of severe falls",
       "question": "Will it fall 20% or more?",
       "result_blocks": [
@@ -2659,29 +2691,45 @@ export const CAPABILITIES_V1: unknown = {
         "risk_event.false_alarms",
         "risk_event.warning_time"
       ],
-      "task_type": "risk_event"
+      "task_type": "risk_event",
+      "unavailable": {
+        "benchmark_role": "job_not_built",
+        "classes": "job_not_built",
+        "measure": "job_not_built"
+      }
     },
     {
       "availability": {
         "reason": "The swing target and its report are not built yet.",
         "state": "not_yet"
       },
+      "benchmark_role": null,
+      "classes": null,
       "derived_from": null,
       "id": "risk",
+      "measure": null,
       "name": "Measure risk",
       "question": "Will it swing more than usual?",
       "result_blocks": [
         "risk_event.calibration"
       ],
-      "task_type": "risk_event"
+      "task_type": "risk_event",
+      "unavailable": {
+        "benchmark_role": "job_not_built",
+        "classes": "job_not_built",
+        "measure": "job_not_built"
+      }
     },
     {
       "availability": {
         "reason": "Ranking targets and their report are not built yet. Holding the top N (rotation) is a rule of this job and waits for a decision.",
         "state": "not_yet"
       },
+      "benchmark_role": null,
+      "classes": null,
       "derived_from": null,
       "id": "rank",
+      "measure": null,
       "name": "Rank stocks",
       "question": "Which stocks lead?",
       "result_blocks": [
@@ -2689,60 +2737,96 @@ export const CAPABILITIES_V1: unknown = {
         "ranking.rank_ic",
         "ranking.turnover"
       ],
-      "task_type": "ranking"
+      "task_type": "ranking",
+      "unavailable": {
+        "benchmark_role": "job_not_built",
+        "classes": "job_not_built",
+        "measure": "job_not_built"
+      }
     },
     {
       "availability": {
         "reason": "Built, and switched off until it is approved.",
         "state": "not_yet"
       },
+      "benchmark_role": "none",
+      "classes": null,
       "derived_from": {
         "field": "kind",
         "value": "signal_test"
       },
       "id": "signal",
+      "measure": null,
       "name": "Test one signal",
       "question": "Does this feature come before returns?",
       "result_blocks": [
         "signal.result"
       ],
-      "task_type": null
+      "task_type": null,
+      "unavailable": {
+        "classes": "no_model_trained",
+        "measure": "measure_not_named"
+      }
     },
     {
       "availability": {
         "reason": "Our scores are not in the research data with their dated history.",
         "state": "needs_data"
       },
+      "benchmark_role": null,
+      "classes": null,
       "derived_from": null,
       "id": "rating",
+      "measure": null,
       "name": "Test our ratings",
       "question": "Do our scores predict returns?",
       "result_blocks": [],
-      "task_type": null
+      "task_type": null,
+      "unavailable": {
+        "benchmark_role": "job_not_built",
+        "classes": "job_not_built",
+        "measure": "job_not_built"
+      }
     },
     {
       "availability": {
         "reason": "Needs a definition of the fall and the bounce.",
         "state": "needs_decision"
       },
+      "benchmark_role": null,
+      "classes": null,
       "derived_from": null,
       "id": "rebound",
+      "measure": null,
       "name": "Catch rebounds",
       "question": "Will it bounce after a fall?",
       "result_blocks": [],
-      "task_type": "direction"
+      "task_type": "direction",
+      "unavailable": {
+        "benchmark_role": "job_not_built",
+        "classes": "job_not_built",
+        "measure": "job_not_built"
+      }
     },
     {
       "availability": {
         "reason": "No definition of fair value yet, and no dated fundamentals.",
         "state": "needs_decision"
       },
+      "benchmark_role": null,
+      "classes": null,
       "derived_from": null,
       "id": "fair",
+      "measure": null,
       "name": "Fair value",
       "question": "Is the price above fair value?",
       "result_blocks": [],
-      "task_type": null
+      "task_type": null,
+      "unavailable": {
+        "benchmark_role": "job_not_built",
+        "classes": "job_not_built",
+        "measure": "job_not_built"
+      }
     }
   ],
   "limits": {
@@ -2941,7 +3025,7 @@ export const CAPABILITIES_V1: unknown = {
         "leakage_audit"
       ],
       "id": "honesty.leakage_audit",
-      "plan": null,
+      "plan": "pro",
       "surface": "variant"
     },
     {

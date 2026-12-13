@@ -17,6 +17,10 @@ export const MISSING_REASON = {
   notLoaded: 'Not loaded',
   /** A built figure the source publishes empty for now (stale or incomplete quarters); not `BeingBuilt`. */
   notAvailableNow: 'Not available now',
+  /** A Model Lab job that trains no model, so it has no classes (a signal test). */
+  noModel: 'No model',
+  /** A figure the platform has not named yet (a Model Lab job's measure). */
+  notNamed: 'Not named yet',
 } as const
 
 export type MissingReason = (typeof MISSING_REASON)[keyof typeof MISSING_REASON] | (string & {})

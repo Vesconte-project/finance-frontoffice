@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { parseCapabilities, type Capabilities } from '../lib/model-lab/capabilities'
-import { BENCH_SUB, BOARD_WORDS, CHECK_BOARD_WORDS, BOARD_CLAIM_ROWS, BOARD_STRESS_ROWS, hitRule, OFF_REASON_FALLBACK, POSITION_SETTINGS, RULE_SETTINGS, catalogueRows, offReason, reportChips, selectedFeatures, walkSchedule, TRADING_DAYS_PER_YEAR } from '../lib/model-lab/composer-board'
+import { ModelLabError } from '../lib/model-lab/contract'
+import { BENCH_SUB, BOARD_WORDS, CHECK_BOARD_WORDS, BOARD_CLAIM_ROWS, BOARD_STRESS_ROWS, classesGloss, hitRule, jobFactCell, OFF_REASON_FALLBACK, POSITION_SETTINGS, RULE_SETTINGS, catalogueRows, offReason, reportChips, selectedFeatures, walkSchedule, TRADING_DAYS_PER_YEAR } from '../lib/model-lab/composer-board'
 import { railValues, settingApplies } from '../lib/model-lab/composer-steps'
 import { DEFAULT_SENTENCE } from '../lib/model-lab/thesis-sentence'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
@@ -66,6 +67,55 @@ test('catalogue on: selected rows carry the served description', () => {
   const described = new Map(BE40_CATALOGUE.map((e) => [String(e.id), e.description] as const))
   for (const r of rows) assert.equal(r.measures, described.has(r.id) ? described.get(r.id) : null)
   assert.ok(rows.some((r) => r.measures !== null))
+})
+
+test('job facts: the served measure, classes and benchmark role, a reasoned mark when null, Being built from an older backend', () => {
+  const jobs = Object.fromEntries(v1().jobs.map((j) => [j.id, j]))
+  const row = (id: string) => (['measure', 'classes', 'benchmark_role'] as const).map((f) => jobFactCell(jobs[id], f))
+  assert.deepEqual(row('beat'), [
+    { kind: 'value', text: 'Points ahead of the benchmark, after costs' },
+    { kind: 'value', text: '2' },
+    { kind: 'value', text: 'Sets the target' },
+  ])
+  assert.deepEqual(row('rise').map((c) => (c.kind === 'value' ? c.text : c.kind)), ['Return after costs', '2', 'Judges the result'])
+  assert.deepEqual(row('barrier').map((c) => (c.kind === 'value' ? c.text : c.kind)), ['Return after costs', '3', 'Judges the result'])
+  assert.equal(classesGloss(jobs.barrier, 3), 'Gain, loss or neither')
+  assert.equal(classesGloss(jobs.rise, 2), 'Yes or no')
+  // Signal: no benchmark, and no model, so no classes; never a guessed value.
+  const [measure, classes, role] = row('signal')
+  assert.equal(role.kind === 'value' && role.text, 'Not used')
+  assert.equal(measure.kind, 'missing')
+  assert.equal(classes.kind === 'missing' && classes.word, 'No model')
+  for (const cell of row('size')) assert.equal(cell.kind === 'missing' && cell.word, 'Not built yet')
+  // A backend before #277 serves none of the three: every cell stays Being built.
+  const raw = structuredClone(CAPABILITIES_V1) as { jobs: Record<string, unknown>[] }
+  for (const job of raw.jobs) for (const key of ['measure', 'classes', 'benchmark_role', 'unavailable']) delete job[key]
+  const old = parseCapabilities(raw)
+  for (const job of old.jobs) {
+    assert.equal(job.facts, null)
+    for (const f of ['measure', 'classes', 'benchmark_role'] as const) assert.deepEqual(jobFactCell(job, f), { kind: 'being-built' })
+  }
+})
+
+test('job facts: an unknown benchmark role reads as missing, a malformed fact is upstream', () => {
+  const raw = structuredClone(CAPABILITIES_V1) as { jobs: Record<string, unknown>[] }
+  raw.jobs[0].benchmark_role = 'some_new_role'
+  const beat = parseCapabilities(raw).jobs[0]
+  assert.equal(beat.facts?.benchmarkRole, null)
+  assert.equal(jobFactCell(beat, 'benchmark_role').kind, 'missing')
+  // A reason code this site does not know still reads as a reasoned missing value.
+  const odd = structuredClone(CAPABILITIES_V1) as { jobs: Record<string, unknown>[] }
+  odd.jobs[0].measure = null
+  odd.jobs[0].unavailable = { measure: 'ranking_has_no_classes' }
+  const cell = jobFactCell(parseCapabilities(odd).jobs[0], 'measure')
+  assert.equal(cell.kind === 'missing' && cell.word, 'Not known')
+  // A malformed fact is an upstream error, as every value the reader reads strictly.
+  const upstream = (e: unknown) => e instanceof ModelLabError && e.code === 'upstream'
+  for (const [key, value] of [['classes', 'two'], ['classes', 1], ['measure', 'excess_points'], ['unavailable', ['measure']]] as const) {
+    const bad = structuredClone(CAPABILITIES_V1) as { jobs: Record<string, unknown>[] }
+    bad.jobs[0][key] = value
+    assert.throws(() => parseCapabilities(bad), upstream, `${key}: ${JSON.stringify(value)}`)
+  }
 })
 
 test('report chips: the served result blocks the board names, with one Checks chip', () => {
