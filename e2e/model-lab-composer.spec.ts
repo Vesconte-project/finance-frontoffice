@@ -707,22 +707,36 @@ for (const state of LENGTH_STATES) {
   }
 }
 
-test('a setting the choices leave unused stays in place as Off for this setup, with the choice that turns it on', async ({ page }) => {
+test('ENG-890: a setting of another job is not drawn on Target, not even as Off for this setup', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, 'target')
-  // Beat a benchmark: the target gain and the stop-loss apply only to Gains before it loses (served applies_when).
-  const off = page.locator('[data-off-for-setup]')
-  await expect(off).toContainText('Off for this setup')
-  for (const id of ['gain', 'loss']) {
-    const row = off.locator(`[data-param="${id}"]`)
-    await expect(row).toHaveAttribute('data-off-setting', '')
-    await expect(row).toContainText('Only with Gains before it loses')
-  }
+  // Beat a benchmark: the target gain and the stop-loss belong to Gains before it loses (served applies_when names only the job).
+  for (const id of ['gain', 'loss']) await expect(page.locator(`[data-param="${id}"]`)).toHaveCount(0)
   await rail(page).getByRole('button', { name: /Job/ }).click()
   await page.getByRole('list', { name: 'Jobs' }).locator('[data-job="barrier"]').click()
   await rail(page).getByRole('button', { name: /Target/ }).click()
   await expect(page.locator('[data-off-for-setup] [data-param="gain"]')).toHaveCount(0)
   await expect(page.locator('[data-setting-row="gain"]')).toBeVisible()
+})
+
+test('ENG-890: the benchmark block follows the served benchmark_role', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, 'target')
+  // Beat a benchmark (defines_target): inside What is a hit, as "Beat".
+  const beat = page.locator('[data-benchmark-role="defines_target"]')
+  await expect(beat).toContainText('Beat')
+  await expect(beat).toContainText('Sets what counts as a hit.')
+  await expect(page.getByText('Judge against')).toHaveCount(0)
+  for (const [job, role] of [['rise', 'judges'], ['barrier', 'judges']] as const) {
+    await rail(page).getByRole('button', { name: /Job/ }).click()
+    await page.getByRole('list', { name: 'Jobs' }).locator(`[data-job="${job}"]`).click()
+    await rail(page).getByRole('button', { name: /Target/ }).click()
+    const block = page.locator(`[data-benchmark-role="${role}"]`)
+    await expect(block).toContainText('Compared with')
+    await expect(block).toContainText('For the report. A hit stays the same.')
+    await expect(block.locator('[data-option="cash"]')).toContainText('Nothing')
+    await expect(page.locator('[data-benchmark-role="defines_target"]')).toHaveCount(0)
+  }
 })
 
 test('Model draws one card per served model, with its tag and Being built where nothing is served', async ({ page }) => {

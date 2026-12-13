@@ -222,7 +222,7 @@ export const BOARD_WORDS: Readonly<Record<string, BoardWords>> = {
   // Composer2 · Stocks
   history: { label: 'History', hint: 'Years of prices it learns and tests on.' },
   horizon: { label: 'Trading days ahead', hint: 'How far ahead each answer looks.' },
-  bench: { label: 'Judge against', hint: 'One per run.', options: { market: 'SPY', 'big-tech': 'QQQ', 'total-market': 'VTI', 'small-caps': 'IWM', peers: 'My other stocks', cash: 'None' } },
+  benchmark_symbol: { label: 'Ticker', hint: 'Any listed symbol.' },
   lag: { label: 'Features delayed by', hint: 'Reads features this old.' },
   // Composer5 · Model
   train: { label: 'Learns from', hint: 'Trading days each step learns on.' },
@@ -289,7 +289,32 @@ export function offReason(when: Conditions, labelOf: (setting: string, value: Sc
 /** When `offReason` cannot name the choices: the plain reason, never an id. */
 export const OFF_REASON_FALLBACK = 'Not used with these choices.'
 
-/** Composer3 "Judge against": each benchmark card's line under its ticker (board words). */
+/** The benchmark cards' names; the benchmark's own label and hint come from its role (`benchmarkBlock`). */
+const BENCH_OPTIONS = { market: 'SPY', 'big-tech': 'QQQ', 'total-market': 'VTI', 'small-caps': 'IWM', peers: 'My other stocks' } as const
+
+/**
+ * Composer3: where the benchmark sits and what it is called, from the job's served
+ * `benchmark_role` only. `defines_target`: inside "What is a hit" ("Beat"). `judges`: its own
+ * quieter block after Hit means ("Compared with"). `none`, or no role served: no benchmark block.
+ */
+export type BenchmarkBlock = Readonly<{ role: 'defines_target' | 'judges'; place: 'hit' | 'after'; words: BoardWords }>
+
+export function benchmarkBlock(job: CapabilityJob | null): BenchmarkBlock | null {
+  const role = job?.facts?.benchmarkRole ?? null
+  if (role === 'defines_target') return { role, place: 'hit', words: { label: 'Beat', hint: 'Sets what counts as a hit.', options: { ...BENCH_OPTIONS, cash: 'None' } } }
+  if (role === 'judges') return { role, place: 'after', words: { label: 'Compared with', hint: 'For the report. A hit stays the same.', options: { ...BENCH_OPTIONS, cash: 'Nothing' } } }
+  return null
+}
+
+/**
+ * A setting whose served `applies_when` names only the job (`label`) belongs to another job's
+ * composer: it is not drawn, not even as "Off for this setup" (ENG-890).
+ */
+export function onlyForOtherJob(when: Conditions | null): boolean {
+  return when !== null && when.length > 0 && when.every((alt) => Object.keys(alt).length > 0 && Object.keys(alt).every((key) => key === 'label'))
+}
+
+/** Composer3 benchmark cards: each card's line under its ticker (board words). */
 export const BENCH_SUB: Readonly<Record<string, string>> = {
   market: 'US market',
   'big-tech': 'Big tech',
@@ -302,10 +327,11 @@ export const BENCH_SUB: Readonly<Record<string, string>> = {
 /**
  * Composer3 "Hit means": the rule a job is compiled to (finance-backend `model_lab_compiler`:
  * `binary_forward_return` above 0; `outperform` measures it as the stock's return minus the
- * benchmark's; `barrier` reaches the gain before the loss). Null for a job without a known rule.
+ * benchmark's, above the margin when one above 0 is set; `barrier` reaches the gain before the
+ * loss). Null for a job without a known rule.
  */
-export function hitRule(does: string, benchmark: string | null, gain: number | null, loss: number | null): string | null {
-  if (does === 'outperform') return benchmark ? `Return minus ${benchmark}’s is above 0%` : null
+export function hitRule(does: string, benchmark: string | null, gain: number | null, loss: number | null, margin: number | null = null): string | null {
+  if (does === 'outperform') return benchmark ? `Return minus ${benchmark}’s is above ${margin !== null && margin > 0 ? margin : 0}%` : null
   if (does === 'rise') return 'Return over the hold is above 0%'
   if (does === 'barrier' && gain !== null && loss !== null) return `Gains ${gain}% before it loses ${loss}%`
   return null

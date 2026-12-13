@@ -39,7 +39,7 @@ import {
 import type { ConstraintChoices, Scalar } from '@/lib/model-lab/capabilities'
 import { BeingBuiltCell } from '@/components/ui/BeingBuilt'
 import SegmentedControl from '@/components/ui/SegmentedControl'
-import { BOARD_WORDS, OFF_REASON_FALLBACK, SETTING_PICKS, TRACK_SETTINGS, offReason } from '@/lib/model-lab/composer-board'
+import { BOARD_WORDS, OFF_REASON_FALLBACK, SETTING_PICKS, TRACK_SETTINGS, offReason, onlyForOtherJob, type BoardWords } from '@/lib/model-lab/composer-board'
 import type { UniverseKind } from '@/lib/model-lab/read-models'
 import { MEMBERS_TODAY, droppedReasonText, kindLimitLine, limitLine, type UniverseResolution } from '@/lib/model-lab/universes'
 import type { ThesisSentence } from '@/lib/model-lab/thesis-sentence'
@@ -242,6 +242,8 @@ export type SettingsContext = Readonly<{
   labelOf?: (setting: string, value: Scalar) => string | null
   /** What a setting's option card shows under its name (Composer5 model cards); null keeps tiles. */
   optionBody?: (setting: string, key: string) => React.ReactNode | null
+  /** Words that replace the board's for a setting here (Composer3: the benchmark's, from its served role). */
+  words?: Readonly<Record<string, BoardWords>>
 }>
 
 function valuesFor(setting: CapabilitySetting, ctx: SettingsContext): readonly ParamValue[] {
@@ -269,7 +271,7 @@ export function SettingRow({ setting, ctx }: { setting: CapabilitySetting; ctx: 
     )
   }
   const binding = bindingOf(setting)
-  const words = BOARD_WORDS[setting.id]
+  const words = ctx.words?.[setting.id] ?? BOARD_WORDS[setting.id]
   const cards = Boolean(ctx.optionBody && setting.options?.some((o) => ctx.optionBody!(setting.id, String(o.id)) !== null))
   // A track spans the served range with its ends marked (Composer2 History "1–10 years"), not only the composer's presets.
   const drawn = param.kind === 'num' && TRACK_SETTINGS.has(setting.id) ? { ...param, presets: [...new Set([param.min, ...param.presets, param.max])].sort((x, y) => x - y) } : param
@@ -297,7 +299,7 @@ function SettingEditor({ setting, param, binding, words, cards, findings, ctx }:
       optionClass={cards ? (key) => foldClass(folded, keys.indexOf(key), more) : undefined}
       optionsId={cards ? listId : undefined}
       afterOptions={cards ? <PhoneMore folded={folded.size + (bench ? 1 : 0)} open={more} onToggle={() => setMore((m) => !m)} controls={listId} /> : undefined}
-      // Composer3 "Judge against": four tickers a row, and "Any ticker" (not served) Being built in the grid.
+      // Composer3 benchmark: four tickers a row, and "Any ticker" (not served) Being built in the grid.
       extraOptions={bench ? <li className={more ? undefined : 'max-md:hidden'}><AnyTickerCard /></li> : undefined}
       optionsClass={bench ? 'grid-cols-2 xl:grid-cols-4' : undefined}
       picks={SETTING_PICKS[setting.id]}
@@ -318,12 +320,14 @@ function SettingEditor({ setting, param, binding, words, cards, findings, ctx }:
 /**
  * The settings of one step: the common ones, then "Every setting" for the rest. A setting that
  * does not apply to the current choices (served `applies_when`) stays in place, dashed, as
- * "Off for this setup" with its reason (Composer0). `split`: `open` draws every setting open,
+ * "Off for this setup" with its reason (Composer0), unless it belongs to another job or has no
+ * name to show (ENG-890). `split`: `open` draws every setting open,
  * `every` puts them all under "Every setting" (Composer6 keeps its rules and positions open).
  */
 export function SettingsList({ settings, ctx, phoneOpen = PHONE_OPEN_SETTINGS, split = 'auto', wide, elements }: { settings: readonly CapabilitySetting[]; ctx: SettingsContext; phoneOpen?: number; split?: 'auto' | 'open' | 'every'; wide?: ReadonlySet<string>; elements?: Readonly<Record<string, string>> }) {
   const shown = settings.filter((s) => settingApplies(s, ctx.choices))
-  const off = settings.filter((s) => !settingApplies(s, ctx.choices))
+  // Off for this setup: never a setting of another job, nor one with no name to show (ENG-890).
+  const off = settings.filter((s) => !settingApplies(s, ctx.choices) && !onlyForOtherJob(s.appliesWhen) && offName(s, ctx) !== null)
   const parts = split === 'open' ? { open: shown, more: [] } : split === 'every' ? { open: [], more: shown } : splitSettings(shown)
   const { open: basic, more: expert } = parts
   const [more, setMore] = useState(false)
@@ -378,12 +382,16 @@ export function SettingsList({ settings, ctx, phoneOpen = PHONE_OPEN_SETTINGS, s
 /** FV-35 length: on a phone the settings that are off sit behind "Show N more", under their heading. */
 const PHONE_OPEN_OFF = 0
 
+/** The name an Off row shows: the board's words, else the served label; never the setting's id. */
+function offName(setting: CapabilitySetting, ctx: SettingsContext): string | null {
+  return ctx.words?.[setting.id]?.label ?? BOARD_WORDS[setting.id]?.label ?? setting.label ?? null
+}
+
 /**
  * Composer0 "Off for this setup": settings the current choices leave unused, drawn dashed with
  * the choice that turns them on (from the served `applies_when`) and their own tag. They cannot
  * be picked now and are not in the sentence.
  */
-
 function OffForSetup({ settings, ctx }: { settings: readonly CapabilitySetting[]; ctx: SettingsContext }) {
   const [more, setMore] = useState(false)
   const listId = useId()
@@ -402,7 +410,7 @@ function OffForSetup({ settings, ctx }: { settings: readonly CapabilitySetting[]
               data-off-setting=""
             >
               <span className="text-content-muted">
-                {BOARD_WORDS[s.id]?.label ?? s.label ?? s.id}
+                {offName(s, ctx)}
                 <span className="sr-only">: off for this setup.</span>
               </span>
               <span className="inline-flex items-center gap-1.5 text-caption text-content-primary">

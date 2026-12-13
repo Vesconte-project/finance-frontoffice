@@ -20,7 +20,7 @@ import { chosenSpans } from '@/lib/model-lab/chosen-spans'
 import { useShareResolvedDataset } from '@/components/model-lab/composer/ResolvedDataset'
 import { BeatsByRow, CatalogueBars, ClassesRow, ConfidenceChart, HitMeans, IdeaChips, BenchCardBody, JobDecides, ModelCardBody, PastHitRate, PricesOnFile, ReportShows, RoundTrip, RunContext, SelectedFeatures, StartFromSet, StoredWithRun, TestingChart } from '@/components/model-lab/composer/BoardParts'
 import type { ConfidenceRead } from '@/lib/model-lab/confidence'
-import { BENCH_SUB, LUCK_BLOCK, LUCK_ROWS, MODEL_SHORT, POSITION_SETTINGS, RULE_SETTINGS, hitRule, selectedFeatures } from '@/lib/model-lab/composer-board'
+import { BENCH_SUB, LUCK_BLOCK, LUCK_ROWS, MODEL_SHORT, POSITION_SETTINGS, RULE_SETTINGS, benchmarkBlock, hitRule, selectedFeatures } from '@/lib/model-lab/composer-board'
 import { screenHues } from '@/lib/model-lab/frame'
 import {
   ChosenUniverse,
@@ -567,6 +567,14 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
     main: editorSettings(sectionOf(capabilities, 'target')).filter((s) => s.id !== 'bench'),
     bench: editorSettings(sectionOf(capabilities, 'target')).filter((s) => s.id === 'bench'),
   }
+  // Composer3: the benchmark's words and place come from the job's served `benchmark_role` (ENG-890).
+  const bench = benchmarkBlock(job)
+  const benchList = bench ? (
+    <div className="min-w-0" data-benchmark-role={bench.role}>
+      <SettingsList settings={targetSettings.bench} ctx={{ ...ctx, words: { bench: bench.words } }} split="open" wide={BENCH_WIDE} />
+    </div>
+  ) : null
+  const margin = Number(draft.values.margin?.[0])
   const ruleSettings = splitRules(editorSettings(sectionOf(capabilities, 'rules')))
   // Composer5 draws the feature delay among the testing fields; Features keeps the rest.
   const featureSettings = editorSettings(sectionOf(capabilities, 'features')).filter((s) => !TESTING_SETTINGS.includes(s.id))
@@ -846,7 +854,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
               </>
             ) : step === 'target' ? (
               <>
-                {/* Composer3: classes and the margin on the left; the horizon and what a hit means on the right; then the base rate and the benchmark. */}
+                {/* Composer3: classes and the margin on the left; the horizon and what a hit means on the right; a benchmark that sets the hit under it; then the base rate. */}
                 <div className="grid gap-x-8 gap-y-4 md:grid-cols-2">
                   <div className="min-w-0 space-y-4 md:col-start-2 md:row-start-1">
                     <SettingsList settings={targetSettings.main} ctx={ctx} split="open" wide={new Set(targetSettings.main.map((t) => t.id))} />
@@ -854,21 +862,23 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                   {/* "Hit means" runs the width of the step, under both columns. */}
                   {job ? (
                     <div className="min-w-0 md:col-span-2 md:row-start-2">
-                      <HitMeans text={hitRule(sentence.does, benchmarkWord(sentence.benchmark), sentence.gains[0] ?? null, sentence.losses[0] ?? null) ?? job.question} onChangeJob={() => go('job')} />
+                      <HitMeans text={hitRule(sentence.does, benchmarkWord(sentence.benchmark), sentence.gains[0] ?? null, sentence.losses[0] ?? null, Number.isFinite(margin) ? margin : null) ?? job.question} onChangeJob={() => go('job')} />
                     </div>
                   ) : null}
+                  {bench?.place === 'hit' ? <div className="min-w-0 md:col-span-2 md:row-start-3">{benchList}</div> : null}
                   {/* FV-35 length: one phone fold for the classes, the margin and the past hit rate; on wider screens its blocks sit in the grid. */}
                   <PhoneFold count={3} className="md:contents">
                     <div className="min-w-0 space-y-4 md:col-start-1 md:row-start-1">
                       <ClassesRow job={job} />
                       <BeatsByRow />
                     </div>
-                    <div className="min-w-0 md:col-span-2 md:row-start-3 md:pt-2">
+                    <div className={cn('min-w-0 md:col-span-2 md:pt-2', bench?.place === 'hit' ? 'md:row-start-4' : 'md:row-start-3')}>
                       <PastHitRate />
                     </div>
                   </PhoneFold>
                 </div>
-                <SettingsList settings={targetSettings.bench} ctx={ctx} split="open" wide={BENCH_WIDE} />
+                {/* A benchmark that only judges the result: its own quieter block, after a rule. */}
+                {bench?.place === 'after' ? <div className="border-t border-[var(--line)] pt-6">{benchList}</div> : null}
               </>
             ) : step === 'rules' ? (
               <>
@@ -1037,7 +1047,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
 /** Settings served under Rules that Composer7 draws on Review, next to the price. */
 const COST_SETTINGS: ReadonlySet<string> = new Set(['cost', 'slip', 'exec'])
 
-/** Composer3: the benchmark cards run the full width of the step. */
+/** Composer3: the benchmark cards run the full width of their block. */
 const BENCH_WIDE: ReadonlySet<string> = new Set(['bench'])
 
 /** Composer5: the model's choice spans the step as cards. */
