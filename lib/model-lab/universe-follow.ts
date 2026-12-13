@@ -33,6 +33,12 @@ export function ruleListFollower(deps: {
   post: (body: Readonly<{ rule: UniverseRule; draft?: Draft }>) => Promise<UniverseResolution>
   show: (state: RuleListState) => void
   setAssets: (tickers: string[]) => void
+  /**
+   * True from the moment the period moved until the list for the new period lands or fails,
+   * the wait before the request included. The list on screen is then for another period: a
+   * quote of it must not start a run (`runAllowed`).
+   */
+  updating?: (updating: boolean) => void
   delayMs: number
   timers?: Timers
 }): RuleListFollower {
@@ -45,6 +51,12 @@ export function ruleListFollower(deps: {
   const gate = requestGate()
   let pending: unknown = null
   let draft: Draft | null = null
+  let stale = false
+  const mark = (next: boolean) => {
+    if (stale === next) return
+    stale = next
+    deps.updating?.(next)
+  }
   const drop = () => {
     if (pending !== null) timers.clear(pending)
     pending = null
@@ -59,6 +71,7 @@ export function ruleListFollower(deps: {
     asked = { kind, reference, follows: again ? 'period' : 'asking' }
     if (!again) {
       // Asked again for a moved period, the list on screen stays until the new one lands.
+      mark(false)
       deps.show({ phase: 'loading' })
       deps.setAssets([])
     }
@@ -71,11 +84,14 @@ export function ruleListFollower(deps: {
       asked = { kind, reference, follows: resolution.outcome === 'resolved' && resolution.membership === 'current' ? 'period' : 'own' }
       deps.show({ phase: 'answered', resolution })
       deps.setAssets(resolution.outcome === 'resolved' ? [...resolution.tickers] : [])
+      // A first answer that came while the period moved is for the period before: the wait goes on.
+      if (pending === null || asked.follows === 'own') mark(false)
     } catch {
       if (!gate.current(ticket)) return
       // A list for another period is not kept: the reader builds it again.
       deps.show({ phase: 'failed' })
       deps.setAssets([])
+      mark(false)
     }
   }
 
@@ -87,17 +103,30 @@ export function ruleListFollower(deps: {
     periodMoved() {
       drop()
       if (!asked || asked.follows === 'own') return
+      mark(true)
       pending = timers.set(() => {
         pending = null
         // Read when it fires: the rule may have changed, or been left, while it waited.
         const now = asked
         if (now && now.follows !== 'own') void ask(now.kind, now.reference, true)
+        else mark(false)
       }, deps.delayMs)
     },
     leave() {
       drop()
       gate.cancel()
       asked = null
+      mark(false)
     },
   }
+}
+
+/**
+ * Whether Run may send the draft. The quote must be ready, of this draft and without a block,
+ * and the stocks must be the list for the test's period: while a rule list is being asked again
+ * (`listUpdating`) the quote on screen priced the list of the period before, and the run sends
+ * its stocks, not the rule.
+ */
+export function runAllowed(state: Readonly<{ quoteNeeded: boolean; quoteReady: boolean; blocked: boolean; sending: boolean; listUpdating: boolean }>): boolean {
+  return state.quoteNeeded && state.quoteReady && !state.blocked && !state.sending && !state.listUpdating
 }

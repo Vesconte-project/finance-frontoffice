@@ -613,6 +613,7 @@ export function UniversePicker({
 export function RuleUniverse({
   universe,
   state,
+  updating = false,
   reference,
   onRef,
   onResolve,
@@ -621,6 +622,8 @@ export function RuleUniverse({
 }: {
   universe: CapabilityUniverse
   state: UniverseState
+  /** The list is being asked again for a moved period: the one shown is for the period before. */
+  updating?: boolean
   reference: string
   onRef: (next: string) => void
   onResolve: () => void
@@ -658,12 +661,12 @@ export function RuleUniverse({
       {kindLimit ? (
         <p className="text-caption text-content-muted" data-universe-limit="">{kindLimit}</p>
       ) : null}
-      <RuleAnswer state={state} onResolve={onResolve} onUseList={onUseList} viewer={viewer} />
+      <RuleAnswer state={state} updating={updating} onResolve={onResolve} onUseList={onUseList} viewer={viewer} />
     </div>
   )
 }
 
-function RuleAnswer({ state, onResolve, onUseList, viewer }: { state: UniverseState; onResolve: () => void; onUseList: () => void; viewer: Viewer }) {
+function RuleAnswer({ state, updating, onResolve, onUseList, viewer }: { state: UniverseState; updating: boolean; onResolve: () => void; onUseList: () => void; viewer: Viewer }) {
   const [all, setAll] = useState(false)
   if (state.phase === 'idle') return null
   if (state.phase === 'loading') return <p className="text-caption text-content-muted" role="status" aria-busy="true">Building the list…</p>
@@ -688,7 +691,8 @@ function RuleAnswer({ state, onResolve, onUseList, viewer }: { state: UniverseSt
   }
   const shown = all ? r.tickers : r.tickers.slice(0, 12)
   return (
-    <div className="space-y-2" data-universe-answer="resolved">
+    <div className={cn('space-y-2', updating && 'opacity-60')} data-universe-answer="resolved" aria-busy={updating || undefined}>
+      {updating ? <p className="text-caption text-content-muted" role="status">Updating the list…</p> : null}
       <p className="font-mono text-label-sm tabular-nums text-content-primary">
         {r.count} {r.count === 1 ? 'stock' : 'stocks'}
         {formatDay(r.asOf) ? <span className="text-content-muted"> · as of {formatDay(r.asOf)}</span> : null}

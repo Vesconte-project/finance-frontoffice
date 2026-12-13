@@ -79,7 +79,7 @@ import {
 } from '@/lib/model-lab/composer-steps'
 import type { UniverseKind } from '@/lib/model-lab/read-models'
 import { universeWindowKey, type UniverseResolution } from '@/lib/model-lab/universes'
-import { ruleListFollower } from '@/lib/model-lab/universe-follow'
+import { ruleListFollower, runAllowed } from '@/lib/model-lab/universe-follow'
 import { describeThesis, type ThesisSentence } from '@/lib/model-lab/thesis-sentence'
 import type { ThesisContext } from '@/lib/model-lab/theses'
 import { labHref, RUN } from '@/lib/model-lab/ia'
@@ -152,6 +152,8 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   const [kind, setKind] = useState<UniverseKind>(() => (initial.assets.length > 0 ? kindOfAssets(initial.assets) : 'list'))
   const [ruleRef, setRuleRef] = useState('')
   const [universeState, setUniverseState] = useState<UniverseState>({ phase: 'idle' })
+  // A rule list being asked again for a moved period: the one on screen is for the period before.
+  const [listUpdating, setListUpdating] = useState(false)
   const again = initial.settings ?? null
   const [rigor, setRigor] = useState<Rigor>(again?.rigor ?? 'standard')
   const [values, setValues] = useState<Record<string, ParamValue[]>>(() => (again ? copyValues(again.values) : initialValues(capabilities)))
@@ -358,6 +360,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
       post: (body) => labFetch<UniverseResolution>('universes/resolve', { method: 'POST', body }),
       show: setUniverseState,
       setAssets,
+      updating: setListUpdating,
       delayMs: QUOTE_DELAY_MS,
     })
   )
@@ -424,7 +427,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   }
 
   async function submit() {
-    if (!quote || quoteState !== 'ready' || quote.findings.some((f) => f.severity === 'block') || noStocks || free || sending) return
+    if (!quote || !canSubmit) return
     // Run waits out the server's Retry-After as the dialog's Try again does.
     if (wait !== null && Date.now() < wait.at) return
     if (!keyRef.current || keyRef.current.draft !== draftJson) keyRef.current = { draft: draftJson, key: newIdempotencyKey() }
@@ -468,7 +471,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   }
 
   const blocked = quote?.findings.some((f) => f.severity === 'block') ?? false
-  const canSubmit = quoteNeeded && quoteState === 'ready' && quote !== null && !blocked && !sending
+  const canSubmit = runAllowed({ quoteNeeded, quoteReady: quoteState === 'ready' && quote !== null, blocked, sending, listUpdating })
   // Ready, but inside the server's wait: Run stays focusable and counts down instead of sending.
   const holding = canSubmit && waitLeft > 0
   const shownQuote = quoteNeeded && quoteState !== 'failed' ? quote : null
@@ -629,6 +632,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                   <RuleUniverse
                     universe={universe}
                     state={universeState}
+                    updating={listUpdating}
                     reference={ruleRef}
                     onRef={setRuleRef}
                     onResolve={() => void follower.resolve(kind, ruleRef)}
@@ -922,7 +926,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
             ) : quoteState === 'failed' ? (
               <QuoteFailed onRetry={() => setQuoteAttempt((n) => n + 1)} />
             ) : (
-              <div className={cn('space-y-3', quoteState === 'loading' && shownQuote && 'opacity-60')} aria-busy={quoteState !== 'ready'}>
+              <div className={cn('space-y-3', (quoteState === 'loading' || listUpdating) && shownQuote && 'opacity-60')} aria-busy={quoteState !== 'ready' || listUpdating}>
                 {shownQuote ? (
                   <div className="space-y-3" aria-live="polite">
                     <FindingStatus findings={shownQuote.findings} statusRef={statusRef} id={statusId} />

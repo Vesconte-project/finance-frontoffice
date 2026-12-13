@@ -4,7 +4,7 @@ import { ModelLabError, type Draft } from '../lib/model-lab/contract'
 import { defaultValues } from '../lib/model-lab/params'
 import type { UniverseRule } from '../lib/model-lab/read-models'
 import { DEFAULT_SENTENCE } from '../lib/model-lab/thesis-sentence'
-import { ruleListFollower, type RuleListState } from '../lib/model-lab/universe-follow'
+import { ruleListFollower, runAllowed, type RuleListState } from '../lib/model-lab/universe-follow'
 import { TEST_PERIOD_LIMIT, parseUniverseResolution, type UniverseResolution } from '../lib/model-lab/universes'
 
 /* ENG-707: how the composer's rule list follows the test it is for. */
@@ -29,6 +29,7 @@ function bench() {
   const sent: Body[] = []
   const waiting: { body: Body; answer: (r: UniverseResolution) => void; refuse: (e: unknown) => void }[] = []
   const shown: RuleListState['phase'][] = []
+  const updating: boolean[] = []
   let assets: string[] = ['HELD']
   let timers: { run: () => void; at: number; id: number }[] = []
   let now = 0
@@ -40,6 +41,7 @@ function bench() {
     }),
     show: (state) => void shown.push(state.phase),
     setAssets: (tickers) => void (assets = tickers),
+    updating: (next) => void updating.push(next),
     delayMs: DELAY,
     timers: {
       set: (run, ms) => { ids += 1; timers.push({ run, at: now + ms, id: ids }); return ids },
@@ -49,7 +51,9 @@ function bench() {
   follower.drafted(draft)
   const settle = () => new Promise((done) => setImmediate(done))
   return {
-    follower, sent, shown, draft,
+    follower, sent, shown, draft, updating,
+    /** Whether the list on screen is being asked again for a moved period. */
+    stale: () => updating.at(-1) ?? false,
     assets: () => assets,
     pendingTimers: () => timers.length,
     async wait(ms: number) {
@@ -224,4 +228,79 @@ test('only the latest request lands', async () => {
   await b.answer(['XOM'])
   await Promise.all([first, second])
   assert.deepEqual(b.assets(), ['XOM'])
+})
+
+/* ---------- the list on screen is for another period until the new one lands ---------- */
+
+test('the list is marked as updating from the moment the period moves until the new list lands', async () => {
+  const b = bench()
+  await sector(b)
+  assert.equal(b.stale(), false)
+  b.follower.periodMoved()
+  assert.equal(b.stale(), true, 'during the wait before the request as well')
+  await b.wait(DELAY)
+  assert.equal(b.stale(), true, 'and while the request is on its way')
+  // Moved again while the request is out: still updating, through the second request.
+  b.follower.periodMoved()
+  await b.answer(['AAPL'])
+  assert.equal(b.stale(), true, 'the answer that landed was for the period before')
+  await b.wait(DELAY)
+  await b.answer(['MSFT'])
+  assert.deepEqual([b.stale(), b.assets()], [false, ['MSFT']])
+  assert.deepEqual(b.updating, [true, false], 'said once each way')
+})
+
+test('updating ends when the new list fails, when the reader leaves, and when another list is built', async () => {
+  const failed = bench()
+  await sector(failed)
+  failed.follower.periodMoved()
+  await failed.wait(DELAY)
+  await failed.refuse(new ModelLabError('upstream'))
+  assert.deepEqual([failed.stale(), failed.assets()], [false, []])
+
+  const left = bench()
+  await sector(left)
+  left.follower.periodMoved()
+  left.follower.leave()
+  assert.equal(left.stale(), false)
+
+  const built = bench()
+  await sector(built)
+  built.follower.periodMoved()
+  const asked = built.follower.resolve('sector', 'Energy')
+  assert.deepEqual([built.stale(), built.assets()], [false, []], 'a list being built is empty, not stale')
+  await built.answer(['XOM'])
+  await asked
+  assert.equal(built.stale(), false)
+})
+
+test('a list that does not follow the period is never marked as updating', async () => {
+  const b = bench()
+  b.follower.periodMoved()
+  const asked = b.follower.resolve('watchlist', '')
+  await b.answer(['AAPL'])
+  await asked
+  b.follower.periodMoved()
+  await b.wait(10 * DELAY)
+  assert.deepEqual(b.updating, [])
+  // A first answer on its way when the period moved, which turns out to be the reader's own.
+  const own = bench()
+  const first = own.follower.resolve('watchlist', '')
+  own.follower.periodMoved()
+  assert.equal(own.stale(), true)
+  await own.answer(['AAPL'])
+  await first
+  assert.equal(own.stale(), false)
+  await own.wait(10 * DELAY)
+  assert.deepEqual([own.stale(), own.sent.length], [false, 1])
+})
+
+test('Run is not allowed while the list is updating, whatever the quote says', () => {
+  const ready = { quoteNeeded: true, quoteReady: true, blocked: false, sending: false, listUpdating: false }
+  assert.equal(runAllowed(ready), true)
+  // The quote on screen priced the list of the period before.
+  assert.equal(runAllowed({ ...ready, listUpdating: true }), false)
+  for (const off of [{ quoteNeeded: false }, { quoteReady: false }, { blocked: true }, { sending: true }]) {
+    assert.equal(runAllowed({ ...ready, ...off }), false, JSON.stringify(off))
+  }
 })
