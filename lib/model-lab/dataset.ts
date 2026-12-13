@@ -70,3 +70,11 @@ export function readDatasetStamp(dataset: unknown, unavailable: unknown): Datase
   const read = readResolvedDataset(dataset)
   return read ? { state: 'served', dataset: read } : { state: 'missing', reason: why }
 }
+
+/**
+ * The composer's "Prices to" stamp (ENG-827): on every step the capabilities' dataset; once the
+ * stocks resolve, the resolution's own dataset takes its place. The step on screen never changes it.
+ */
+export function composerStamp(resolved: ResolvedDataset | null, capabilities: DatasetStamp): DatasetStamp {
+  return resolved ? { state: 'served', dataset: resolved } : capabilities
+}

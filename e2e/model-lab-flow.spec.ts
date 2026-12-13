@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
+import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { openByAddress, RUN_ADDRESS, THESIS_ADDRESS } from './fixtures/open-by-address'
+import { streamed } from './fixtures/streaming'
 
 /*
  * The Model Lab end to end on its synthetic fixtures: pages, states and the
@@ -284,11 +286,35 @@ test('a free account sees the upgrade path, not an empty promise', async ({ page
   await expect(page.locator('[data-allowance="free"]').getByRole('link', { name: 'See plans' })).toBeVisible()
 })
 
-for (const width of [320, 390, 768, 1280]) {
+// ENG-825: a 1920 × 1200 laptop at 150% Windows scaling gives about 1265–1280 CSS px; it gets the
+// desktop layout (rail beside the theses). A landscape tablet (1180 px) keeps the stacked one.
+for (const [width, beside] of [[1200, true], [1265, true], [1180, false]] as const) {
+  test(`home rail ${beside ? 'sits beside' : 'stacks under'} the theses at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/lab')
+    await streamed(page)
+    await expect(page.locator('[data-home-theses]')).toBeVisible()
+    const theses = await page.locator('[data-home-theses]').boundingBox()
+    const kept = await page.locator('[data-rail-part="kept"]').boundingBox()
+    expect(theses && kept).toBeTruthy()
+    if (beside) {
+      expect(kept!.x).toBeGreaterThanOrEqual(theses!.x + theses!.width)
+      expect(Math.abs(kept!.y - theses!.y)).toBeLessThan(8)
+    } else {
+      expect(kept!.y).toBeGreaterThanOrEqual(theses!.y + theses!.height)
+    }
+  })
+}
+
+for (const width of [320, 390, 768, 1200, 1265, 1280]) {
   test(`pages do not overflow sideways at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
-    for (const path of ['/lab', '/lab/new', '/lab/panels', '/alerts', '/lab/review', '/lab/models']) {
+    // The run report and compare hold the densest xl: grids, narrowest between 1200 and 1279 px.
+    const run = `/lab/runs/${fixtureId('test:one-2')}`
+    const compare = `/lab/compare?runs=${fixtureId('test:one-1')},${fixtureId('test:one-4')}`
+    for (const path of ['/lab', '/lab/new', '/lab/panels', '/alerts', '/lab/review', '/lab/models', run, compare]) {
       await page.goto(path)
+      await streamed(page)
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
       expect(overflow, path).toBeLessThanOrEqual(0)
     }

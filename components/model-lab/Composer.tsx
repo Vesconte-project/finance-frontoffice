@@ -16,6 +16,7 @@ import WaitOver from '@/components/model-lab/composer/WaitOver'
 import ModelSettings from '@/components/model-lab/composer/ModelSettings'
 import ChecksSection, { type LevelQuotes } from '@/components/model-lab/composer/ChecksSection'
 import { pricesOnFile } from '@/lib/model-lab/price-spans'
+import { chosenSpans } from '@/lib/model-lab/chosen-spans'
 import { useShareResolvedDataset } from '@/components/model-lab/composer/ResolvedDataset'
 import { BeatsByRow, CatalogueBars, ClassesRow, ConfidenceChart, HitMeans, IdeaChips, BenchCardBody, JobDecides, ModelCardBody, PastHitRate, PricesOnFile, ReportShows, RoundTrip, RunContext, SelectedFeatures, StartFromSet, StoredWithRun, TestingChart } from '@/components/model-lab/composer/BoardParts'
 import type { ConfidenceRead } from '@/lib/model-lab/confidence'
@@ -92,6 +93,7 @@ import { labHref, RUN } from '@/lib/model-lab/ia'
  */
 const DIAGNOSTICS = { scout: false, decay: true, robust: true, lookahead: true } as const
 const QUOTE_DELAY_MS = 400
+type ResolvedList = Extract<UniverseResolution, { outcome: 'resolved' }>
 /** Quotes kept for this page, by draft: switching the level shows a price already in hand. */
 const QUOTE_CACHE_MAX = 60
 /** The run block's heading and its one primary action, in the Lab's noun (`lib/model-lab/ia.ts`). */
@@ -209,8 +211,11 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   const reuse = initial.reuse
   const free = plan === 'free'
   const noStocks = assets.length === 0
-  // finance-backend #207: the latest rule resolution's research dataset and price spans; none for a hand-picked list.
-  const resolved = universeState.phase === 'answered' && universeState.resolution.outcome === 'resolved' ? universeState.resolution : null
+  // finance-backend #207: the latest resolution's research dataset and price spans: the rule's list,
+  // or the stocks picked by hand (ENG-827, asked for their spans alone).
+  const [chosenList, setChosenList] = useState<ResolvedList | null>(null)
+  const ruleList = universeState.phase === 'answered' && universeState.resolution.outcome === 'resolved' ? universeState.resolution : null
+  const resolved = ruleList ?? (isChosenKind(kind) ? chosenList : null)
   useShareResolvedDataset(resolved?.dataset ?? null)
   const quoteNeeded = !free && !noStocks && !hyperHeld
 
@@ -391,6 +396,15 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
     follower.periodMoved()
   }, [windowKey, follower])
   useEffect(() => () => follower.leave(), [follower])
+  const [spans] = useState(() =>
+    chosenSpans({
+      post: (body) => labFetch<UniverseResolution>('universes/resolve', { method: 'POST', body }),
+      show: setChosenList,
+      delayMs: QUOTE_DELAY_MS,
+    })
+  )
+  useEffect(() => spans.chosen(kind, assets), [spans, kind, assets])
+  useEffect(() => () => spans.leave(), [spans])
 
   function pickKind(next: UniverseKind) {
     if (next === kind) return
@@ -846,7 +860,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                   {/* FV-35 length: one phone fold for the classes, the margin and the past hit rate; on wider screens its blocks sit in the grid. */}
                   <PhoneFold count={3} className="md:contents">
                     <div className="min-w-0 space-y-4 md:col-start-1 md:row-start-1">
-                      <ClassesRow />
+                      <ClassesRow job={job} />
                       <BeatsByRow />
                     </div>
                     <div className="min-w-0 md:col-span-2 md:row-start-3 md:pt-2">

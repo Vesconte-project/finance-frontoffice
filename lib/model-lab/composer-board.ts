@@ -1,5 +1,6 @@
-import type { CapabilityAvailability, CapabilityBlock, CapabilityJob, Conditions, FeatureEntry, FeatureFamily, Scalar } from './capabilities'
+import type { BenchmarkRole, CapabilityAvailability, CapabilityBlock, CapabilityJob, Conditions, FeatureEntry, FeatureFamily, Scalar } from './capabilities'
 import { REPORT_BLOCKS } from './run-report'
+import { MISSING_REASON } from '../missing-value'
 
 /*
  * The pure part of the round-3 composer boards (Composer1..7) that `composer-steps.ts` does
@@ -8,6 +9,49 @@ import { REPORT_BLOCKS } from './run-report'
  * Everything here reads served fields; where the platform serves nothing the caller draws
  * "Being built" in place.
  */
+
+/* ---------- Job: what it is judged on, its classes, the benchmark's part ---------- */
+
+/** One served job fact as the board draws it: Being built (an older backend), a value, or a missing value with its reason. */
+export type JobFactCell =
+  | Readonly<{ kind: 'being-built' }>
+  | Readonly<{ kind: 'value'; text: string }>
+  | Readonly<{ kind: 'missing'; word: string; detail: string }>
+
+/** What the benchmark does in a job (`benchmark_role`), in the board's words. */
+export const BENCHMARK_ROLE_WORDS: Readonly<Record<BenchmarkRole, string>> = {
+  defines_target: 'Sets the target',
+  judges: 'Judges the result',
+  none: 'Not used',
+}
+
+/** Why a job fact is null (`jobs[].unavailable`): the mark's word and its longer reason. */
+const JOB_FACT_REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }>>> = {
+  job_not_built: { word: MISSING_REASON.notBuilt, detail: 'This job is not built yet.' },
+  no_model_trained: { word: MISSING_REASON.noModel, detail: 'A signal test trains no model.' },
+  measure_not_named: { word: MISSING_REASON.notNamed, detail: 'The figure this job is judged on is not named yet.' },
+}
+const UNKNOWN_FACT_REASON = { word: MISSING_REASON.notKnown, detail: 'Not known on this page yet.' }
+
+/** The words a count of classes reads as; null when the count has none of its own. */
+export function classesGloss(job: CapabilityJob, classes: number): string | null {
+  if (classes === 2) return 'Yes or no'
+  if (classes === 3 && job.derivedFrom?.field === 'sentence.does' && job.derivedFrom.value === 'barrier') return 'Gain, loss or neither'
+  return null
+}
+
+/** The job's `measure`, `classes` or `benchmark_role` cell, from the served facts only. */
+export function jobFactCell(job: CapabilityJob, field: 'measure' | 'classes' | 'benchmark_role'): JobFactCell {
+  const facts = job.facts
+  if (!facts) return { kind: 'being-built' }
+  const value = field === 'measure' ? facts.measure?.name ?? null
+    : field === 'classes' ? (facts.classes === null ? null : String(facts.classes))
+    : facts.benchmarkRole === null ? null : BENCHMARK_ROLE_WORDS[facts.benchmarkRole]
+  if (value !== null) return { kind: 'value', text: value }
+  const reason = JOB_FACT_REASONS[facts.unavailable[field] ?? ''] ?? UNKNOWN_FACT_REASON
+  return { kind: 'missing', ...reason }
+}
+
 
 /* ---------- Job: the report a job shows ---------- */
 

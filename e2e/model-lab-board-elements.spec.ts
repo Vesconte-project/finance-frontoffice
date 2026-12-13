@@ -183,10 +183,12 @@ for (const viewport of Object.keys(BOARD_VIEWPORTS) as BoardViewport[]) {
       // ENG-365: the Rules chart reads the reader's last run when the step opens; audit it once drawn.
       if (step === 'rules') await expect(page.locator('[data-rules-chart="series"]')).toBeVisible()
       const audit = await expectComposerBoard(page, step, viewport)
-      // No price date is served: the stamp stays in place as Being built.
-      expect(audit.states[`composer-${step}.prices-to`]).toBe('being-built')
+      // The capabilities serve the research data's last day: the stamp draws it on every step (ENG-827).
+      expect(audit.states[`composer-${step}.prices-to`]).toBe('content')
       if (step === 'job') expect(audit.states['composer-job.job-decides']).toBe('content')
       if (step === 'target') expect(audit.states['composer-target.past-hit-rate']).toBe('being-built')
+      // The default draft's job serves its classes (finance-backend #277): the row is content at its board size.
+      if (step === 'target') expect(audit.states['composer-target.classes']).toBe('content')
       // v1 serves no catalogue: the bars stand in place as Being built.
       if (step === 'features') expect(audit.states['composer-features.catalogue']).toBe('being-built')
       if (step === 'model') expect(audit.states['composer-model.how-tested']).toBe('content')

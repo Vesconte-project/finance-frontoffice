@@ -1,5 +1,5 @@
 /**
- * finance-backend `docs/model-lab-capabilities.rich-example.json` at commit de9d824 (main, ENG-352),
+ * finance-backend `docs/model-lab-capabilities.rich-example.json` at commit 233e339 (main, PR #277),
  * copied as served: the layout example (`"example": true`), never served; for layout tests only.
  * The backend file is the source of truth; this copy is never sent. Re-copy it whenever the export changes:
  *   git -C <finance-backend> show <commit>:docs/model-lab-capabilities.rich-example.json, pasted after `= ` below.
@@ -129,8 +129,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Simple close-to-close return using data available through close(T).",
         "group": "technical",
         "id": "daily_return",
+        "in_runs": true,
         "lookback_days": 1,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -142,8 +144,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Log close-to-close return using data available through close(T).",
         "group": "technical",
         "id": "log_return",
+        "in_runs": true,
         "lookback_days": 1,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -155,8 +159,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "20-day simple moving average of close.",
         "group": "technical",
         "id": "sma_20",
+        "in_runs": true,
         "lookback_days": 20,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -168,8 +174,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "50-day simple moving average of close.",
         "group": "technical",
         "id": "sma_50",
+        "in_runs": true,
         "lookback_days": 50,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -181,8 +189,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "100-day simple moving average of close.",
         "group": "technical",
         "id": "sma_100",
+        "in_runs": true,
         "lookback_days": 100,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -194,8 +204,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "200-day simple moving average of close.",
         "group": "technical",
         "id": "sma_200",
+        "in_runs": true,
         "lookback_days": 200,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -207,8 +219,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "12-day exponential moving average of close.",
         "group": "technical",
         "id": "ema_12",
+        "in_runs": true,
         "lookback_days": 12,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -220,8 +234,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "26-day exponential moving average of close.",
         "group": "technical",
         "id": "ema_26",
+        "in_runs": true,
         "lookback_days": 26,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -233,8 +249,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "14-day EWM-style RSI computed from close-only returns, matching the original Finance helper.",
         "group": "technical",
         "id": "rsi_14",
+        "in_runs": true,
         "lookback_days": 14,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -246,8 +264,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Annualized rolling volatility of log returns over 20 trading days.",
         "group": "technical",
         "id": "rolling_vol_20",
+        "in_runs": true,
         "lookback_days": 20,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -259,8 +279,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Annualized rolling volatility of log returns over 60 trading days.",
         "group": "technical",
         "id": "rolling_vol_60",
+        "in_runs": true,
         "lookback_days": 60,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -272,8 +294,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Binary indicator that close(T) is above SMA 100.",
         "group": "technical",
         "id": "price_above_sma_100",
+        "in_runs": true,
         "lookback_days": 100,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -285,8 +309,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Binary indicator that close(T) is above SMA 200.",
         "group": "technical",
         "id": "price_above_sma_200",
+        "in_runs": true,
         "lookback_days": 200,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -298,8 +324,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Binary indicator that SMA 100 is above SMA 200.",
         "group": "technical",
         "id": "sma_100_above_sma_200",
+        "in_runs": true,
         "lookback_days": 200,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -311,8 +339,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Relative distance from close(T) to SMA 100.",
         "group": "technical",
         "id": "dist_sma_100",
+        "in_runs": true,
         "lookback_days": 100,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -324,8 +354,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Relative distance from close(T) to SMA 200.",
         "group": "technical",
         "id": "dist_sma_200",
+        "in_runs": true,
         "lookback_days": 200,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -337,8 +369,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "20-day rolling linear-regression slope of SMA 200; raw slope is stored rather than the monolith's normalized ratio.",
         "group": "technical",
         "id": "slope_sma_200_20",
+        "in_runs": true,
         "lookback_days": 220,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -350,8 +384,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Binary indicator that the 20-day slope of SMA 200 is positive.",
         "group": "technical",
         "id": "sma_200_is_rising_20",
+        "in_runs": true,
         "lookback_days": 220,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -363,8 +399,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "14-day Wilder-smoothed average true range using OHLC inputs through T.",
         "group": "technical",
         "id": "atr_14",
+        "in_runs": true,
         "lookback_days": 14,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -376,8 +414,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Wilder-smoothed ATR 14 normalized by close(T).",
         "group": "technical",
         "id": "atr_norm_14",
+        "in_runs": true,
         "lookback_days": 14,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -389,8 +429,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Fast MACD line built from EMA 3 and EMA 9.",
         "group": "technical",
         "id": "macd_line_3_9",
+        "in_runs": true,
         "lookback_days": 9,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -402,8 +444,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Signal line for MACD 3/9 using EMA 5 of the MACD line.",
         "group": "technical",
         "id": "macd_signal_3_9_5",
+        "in_runs": true,
         "lookback_days": 14,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -415,8 +459,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Histogram of MACD line minus MACD signal.",
         "group": "technical",
         "id": "macd_hist_3_9_5",
+        "in_runs": true,
         "lookback_days": 14,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -428,8 +474,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Binary indicator that MACD line is above signal.",
         "group": "technical",
         "id": "macd_line_gt_signal_3_9_5",
+        "in_runs": true,
         "lookback_days": 14,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -441,8 +489,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Binary indicator that MACD line is below signal.",
         "group": "technical",
         "id": "macd_line_lt_signal_3_9_5",
+        "in_runs": true,
         "lookback_days": 14,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -454,8 +504,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Binary indicator that MACD line crossed above signal on T.",
         "group": "technical",
         "id": "macd_cross_above_signal_3_9_5",
+        "in_runs": true,
         "lookback_days": 14,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -467,8 +519,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Binary indicator that MACD line crossed below signal on T.",
         "group": "technical",
         "id": "macd_cross_below_signal_3_9_5",
+        "in_runs": true,
         "lookback_days": 14,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -480,8 +534,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Binary indicator that MACD histogram is positive.",
         "group": "technical",
         "id": "macd_hist_positive_3_9_5",
+        "in_runs": true,
         "lookback_days": 14,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -493,8 +549,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Binary indicator that MACD histogram turned positive on T.",
         "group": "technical",
         "id": "macd_hist_turn_bull_3_9_5",
+        "in_runs": true,
         "lookback_days": 14,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -506,8 +564,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Binary indicator that MACD histogram turned negative on T.",
         "group": "technical",
         "id": "macd_hist_turn_bear_3_9_5",
+        "in_runs": true,
         "lookback_days": 14,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -519,8 +579,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "20-day average daily volume with half-window warmup availability, matching the original Finance builder.",
         "group": "technical",
         "id": "adv_20",
+        "in_runs": true,
         "lookback_days": 20,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -532,8 +594,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Current volume relative to a 20-day rolling average volume with half-window warmup availability.",
         "group": "technical",
         "id": "relative_volume_20",
+        "in_runs": true,
         "lookback_days": 20,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -545,8 +609,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Upper Bollinger Band with 20-day mean and 2 standard deviations.",
         "group": "technical",
         "id": "bb_upper_20_2",
+        "in_runs": true,
         "lookback_days": 20,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -558,8 +624,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Lower Bollinger Band with 20-day mean and 2 standard deviations.",
         "group": "technical",
         "id": "bb_lower_20_2",
+        "in_runs": true,
         "lookback_days": 20,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -571,8 +639,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Bollinger z-score using 20-day mean and standard deviation.",
         "group": "technical",
         "id": "bb_zscore_20_2",
+        "in_runs": true,
         "lookback_days": 20,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -584,8 +654,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Relative Bollinger band width scaled by close(T), matching the original Finance helper.",
         "group": "technical",
         "id": "bb_width_20_2",
+        "in_runs": true,
         "lookback_days": 20,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -597,8 +669,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "2-day trailing close return.",
         "group": "technical",
         "id": "ret_2d",
+        "in_runs": true,
         "lookback_days": 2,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -610,8 +684,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "5-day trailing close return.",
         "group": "technical",
         "id": "ret_5d",
+        "in_runs": true,
         "lookback_days": 5,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -623,8 +699,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "10-day trailing close return.",
         "group": "technical",
         "id": "ret_10d",
+        "in_runs": true,
         "lookback_days": 10,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -636,8 +714,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "20-day trailing close return.",
         "group": "technical",
         "id": "ret_20d",
+        "in_runs": true,
         "lookback_days": 20,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -649,8 +729,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "252-day rolling z-score of ret_5d.",
         "group": "technical",
         "id": "z_ret_5d_252",
+        "in_runs": true,
         "lookback_days": 252,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -662,8 +744,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "252-day rolling z-score of ret_10d.",
         "group": "technical",
         "id": "z_ret_10d_252",
+        "in_runs": true,
         "lookback_days": 252,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -675,8 +759,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "252-day rolling z-score of ret_20d.",
         "group": "technical",
         "id": "z_ret_20d_252",
+        "in_runs": true,
         "lookback_days": 252,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -688,8 +774,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "252-day rolling z-score of distance to SMA 200.",
         "group": "technical",
         "id": "price_dist_z200",
+        "in_runs": true,
         "lookback_days": 252,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -701,8 +789,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "20-day Kaufman efficiency ratio computed from close using absolute net change over absolute path length.",
         "group": "technical",
         "id": "kaufman_efficiency",
+        "in_runs": true,
         "lookback_days": 20,
         "minimum_lag_days": 1,
+        "source": "technical",
         "table": "feature_store.technical_features_daily"
       },
       {
@@ -714,8 +804,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Date-level cross-sectional percentile rank of daily_return across the requested universe.",
         "group": "cross_sectional",
         "id": "cs_rank_daily_return",
+        "in_runs": true,
         "lookback_days": 1,
         "minimum_lag_days": 1,
+        "source": "cross_sectional",
         "table": "feature_store.cross_sectional_features_daily"
       },
       {
@@ -727,8 +819,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Date-level cross-sectional percentile rank of ret_5d across the requested universe.",
         "group": "cross_sectional",
         "id": "cs_rank_ret_5d",
+        "in_runs": true,
         "lookback_days": 5,
         "minimum_lag_days": 1,
+        "source": "cross_sectional",
         "table": "feature_store.cross_sectional_features_daily"
       },
       {
@@ -740,8 +834,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Date-level cross-sectional percentile rank of ret_20d across the requested universe.",
         "group": "cross_sectional",
         "id": "cs_rank_ret_20d",
+        "in_runs": true,
         "lookback_days": 20,
         "minimum_lag_days": 1,
+        "source": "cross_sectional",
         "table": "feature_store.cross_sectional_features_daily"
       },
       {
@@ -753,8 +849,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Date-level cross-sectional percentile rank of rolling_vol_20 across the requested universe.",
         "group": "cross_sectional",
         "id": "cs_rank_rolling_vol_20",
+        "in_runs": true,
         "lookback_days": 20,
         "minimum_lag_days": 1,
+        "source": "cross_sectional",
         "table": "feature_store.cross_sectional_features_daily"
       },
       {
@@ -766,8 +864,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Date-level cross-sectional percentile rank of rsi_14 across the requested universe.",
         "group": "cross_sectional",
         "id": "cs_rank_rsi_14",
+        "in_runs": true,
         "lookback_days": 14,
         "minimum_lag_days": 1,
+        "source": "cross_sectional",
         "table": "feature_store.cross_sectional_features_daily"
       },
       {
@@ -779,8 +879,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Date-level cross-sectional percentile rank of dist_sma_200 across the requested universe.",
         "group": "cross_sectional",
         "id": "cs_rank_dist_sma_200",
+        "in_runs": true,
         "lookback_days": 200,
         "minimum_lag_days": 1,
+        "source": "cross_sectional",
         "table": "feature_store.cross_sectional_features_daily"
       },
       {
@@ -792,8 +894,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Date-level cross-sectional percentile rank of price_dist_z200 across the requested universe.",
         "group": "cross_sectional",
         "id": "cs_rank_price_dist_z200",
+        "in_runs": true,
         "lookback_days": 252,
         "minimum_lag_days": 1,
+        "source": "cross_sectional",
         "table": "feature_store.cross_sectional_features_daily"
       },
       {
@@ -805,8 +909,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Date-level cross-sectional percentile rank of kaufman_efficiency across the requested universe.",
         "group": "cross_sectional",
         "id": "cs_rank_kaufman_efficiency",
+        "in_runs": true,
         "lookback_days": 20,
         "minimum_lag_days": 1,
+        "source": "cross_sectional",
         "table": "feature_store.cross_sectional_features_daily"
       },
       {
@@ -818,8 +924,10 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Date-level cross-sectional percentile rank of vol_macro_stress_mean across the requested universe.",
         "group": "cross_sectional",
         "id": "cs_rank_vol_macro_stress_mean",
+        "in_runs": true,
         "lookback_days": 252,
         "minimum_lag_days": 1,
+        "source": "cross_sectional",
         "table": "feature_store.cross_sectional_features_daily"
       },
       {
@@ -831,9 +939,23 @@ export const CAPABILITIES_RICH: unknown = {
         "description": "Date-level cross-sectional percentile rank of vol_macro_stress_max across the requested universe.",
         "group": "cross_sectional",
         "id": "cs_rank_vol_macro_stress_max",
+        "in_runs": true,
         "lookback_days": 252,
         "minimum_lag_days": 1,
+        "source": "cross_sectional",
         "table": "feature_store.cross_sectional_features_daily"
+      }
+    ],
+    "catalogue_sources": [
+      {
+        "definitions": 45,
+        "id": "technical",
+        "in_runs": 45
+      },
+      {
+        "definitions": 10,
+        "id": "cross_sectional",
+        "in_runs": 10
       }
     ],
     "choose_columns": {
@@ -976,11 +1098,17 @@ export const CAPABILITIES_RICH: unknown = {
         "reason": null,
         "state": "available"
       },
+      "benchmark_role": "defines_target",
+      "classes": 2,
       "derived_from": {
         "field": "sentence.does",
         "value": "outperform"
       },
       "id": "beat",
+      "measure": {
+        "id": "excess_points",
+        "name": "Points ahead of the benchmark, after costs"
+      },
       "name": "Beat a benchmark",
       "question": "Will it do better than the benchmark?",
       "result_blocks": [
@@ -1007,18 +1135,25 @@ export const CAPABILITIES_RICH: unknown = {
         "honesty.check_families",
         "honesty.set_results"
       ],
-      "task_type": "direction"
+      "task_type": "direction",
+      "unavailable": {}
     },
     {
       "availability": {
         "reason": null,
         "state": "available"
       },
+      "benchmark_role": "judges",
+      "classes": 2,
       "derived_from": {
         "field": "sentence.does",
         "value": "rise"
       },
       "id": "rise",
+      "measure": {
+        "id": "net_return",
+        "name": "Return after costs"
+      },
       "name": "Go up",
       "question": "Will it rise?",
       "result_blocks": [
@@ -1046,18 +1181,25 @@ export const CAPABILITIES_RICH: unknown = {
         "honesty.check_families",
         "honesty.set_results"
       ],
-      "task_type": "direction"
+      "task_type": "direction",
+      "unavailable": {}
     },
     {
       "availability": {
         "reason": null,
         "state": "available"
       },
+      "benchmark_role": "judges",
+      "classes": 3,
       "derived_from": {
         "field": "sentence.does",
         "value": "barrier"
       },
       "id": "barrier",
+      "measure": {
+        "id": "net_return",
+        "name": "Return after costs"
+      },
       "name": "Gain before loss",
       "question": "Will it gain X before losing Y?",
       "result_blocks": [
@@ -1085,30 +1227,42 @@ export const CAPABILITIES_RICH: unknown = {
         "honesty.check_families",
         "honesty.set_results"
       ],
-      "task_type": "direction"
+      "task_type": "direction",
+      "unavailable": {}
     },
     {
       "availability": {
         "reason": "Its own report (predicted against actual) is not built yet. Ridge runs today as a model choice inside Beat a benchmark and Go up.",
         "state": "not_yet"
       },
+      "benchmark_role": null,
+      "classes": null,
       "derived_from": null,
       "id": "size",
+      "measure": null,
       "name": "How much it moves",
       "question": "How far will it move?",
       "result_blocks": [
         "prediction.predicted_vs_actual",
         "prediction.error_by_size"
       ],
-      "task_type": "expected_return"
+      "task_type": "expected_return",
+      "unavailable": {
+        "benchmark_role": "job_not_built",
+        "classes": "job_not_built",
+        "measure": "job_not_built"
+      }
     },
     {
       "availability": {
         "reason": "The severe-fall target and its report are not built yet.",
         "state": "not_yet"
       },
+      "benchmark_role": null,
+      "classes": null,
       "derived_from": null,
       "id": "crash",
+      "measure": null,
       "name": "Warn of severe falls",
       "question": "Will it fall 20% or more?",
       "result_blocks": [
@@ -1116,33 +1270,52 @@ export const CAPABILITIES_RICH: unknown = {
         "risk_event.false_alarms",
         "risk_event.warning_time"
       ],
-      "task_type": "risk_event"
+      "task_type": "risk_event",
+      "unavailable": {
+        "benchmark_role": "job_not_built",
+        "classes": "job_not_built",
+        "measure": "job_not_built"
+      }
     },
     {
       "availability": {
         "reason": "The swing target and its report are not built yet.",
         "state": "not_yet"
       },
+      "benchmark_role": null,
+      "classes": null,
       "derived_from": null,
       "id": "risk",
+      "measure": null,
       "name": "Measure risk",
       "question": "Will it swing more than usual?",
       "result_blocks": [
         "risk_event.calibration"
       ],
-      "task_type": "risk_event"
+      "task_type": "risk_event",
+      "unavailable": {
+        "benchmark_role": "job_not_built",
+        "classes": "job_not_built",
+        "measure": "job_not_built"
+      }
     },
     {
       "availability": {
         "reason": null,
         "state": "available"
       },
+      "benchmark_role": "none",
+      "classes": null,
       "derived_from": {
         "field": "target",
         "value": "ranking"
       },
       "example": true,
       "id": "rank",
+      "measure": {
+        "id": "top_minus_bottom",
+        "name": "Top stocks ahead of the bottom"
+      },
       "name": "Rank stocks",
       "question": "Which stocks lead?",
       "result_blocks": [
@@ -1150,60 +1323,94 @@ export const CAPABILITIES_RICH: unknown = {
         "ranking.rank_ic",
         "ranking.turnover"
       ],
-      "task_type": "ranking"
+      "task_type": "ranking",
+      "unavailable": {
+        "classes": "ranking_has_no_classes"
+      }
     },
     {
       "availability": {
         "reason": "Built, and switched off until it is approved.",
         "state": "not_yet"
       },
+      "benchmark_role": "none",
+      "classes": null,
       "derived_from": {
         "field": "kind",
         "value": "signal_test"
       },
       "id": "signal",
+      "measure": null,
       "name": "Test one signal",
       "question": "Does this feature come before returns?",
       "result_blocks": [
         "signal.result"
       ],
-      "task_type": null
+      "task_type": null,
+      "unavailable": {
+        "classes": "no_model_trained",
+        "measure": "measure_not_named"
+      }
     },
     {
       "availability": {
         "reason": "Our scores are not in the research data with their dated history.",
         "state": "needs_data"
       },
+      "benchmark_role": null,
+      "classes": null,
       "derived_from": null,
       "id": "rating",
+      "measure": null,
       "name": "Test our ratings",
       "question": "Do our scores predict returns?",
       "result_blocks": [],
-      "task_type": null
+      "task_type": null,
+      "unavailable": {
+        "benchmark_role": "job_not_built",
+        "classes": "job_not_built",
+        "measure": "job_not_built"
+      }
     },
     {
       "availability": {
         "reason": "Needs a definition of the fall and the bounce.",
         "state": "needs_decision"
       },
+      "benchmark_role": null,
+      "classes": null,
       "derived_from": null,
       "id": "rebound",
+      "measure": null,
       "name": "Catch rebounds",
       "question": "Will it bounce after a fall?",
       "result_blocks": [],
-      "task_type": "direction"
+      "task_type": "direction",
+      "unavailable": {
+        "benchmark_role": "job_not_built",
+        "classes": "job_not_built",
+        "measure": "job_not_built"
+      }
     },
     {
       "availability": {
         "reason": "No definition of fair value yet, and no dated fundamentals.",
         "state": "needs_decision"
       },
+      "benchmark_role": null,
+      "classes": null,
       "derived_from": null,
       "id": "fair",
+      "measure": null,
       "name": "Fair value",
       "question": "Is the price above fair value?",
       "result_blocks": [],
-      "task_type": null
+      "task_type": null,
+      "unavailable": {
+        "benchmark_role": "job_not_built",
+        "classes": "job_not_built",
+        "measure": "job_not_built"
+      }
     }
   ],
   "limits": {

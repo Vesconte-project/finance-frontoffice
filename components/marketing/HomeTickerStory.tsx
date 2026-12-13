@@ -559,7 +559,7 @@ function DesktopSourceRail({
 
       <div ref={trackViewportRef} className="relative mr-36 overflow-hidden">
         <div
-          className="marketing-ticker-track flex w-max items-center gap-2.5 whitespace-nowrap px-5 py-1 text-sm xl:text-base"
+          className="marketing-ticker-track flex w-max items-center gap-2.5 whitespace-nowrap px-5 py-1 text-sm min-[80rem]:text-base"
           style={{
             animationPlayState: isFrozen ? 'paused' : 'running',
           }}

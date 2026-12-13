@@ -145,7 +145,7 @@ async function HomeBody() {
         Round-3 Home, with the Lab's name where its opening line starts (FV, 2026-12-08, after FV-44 had removed the title) and without counts above the work (FV, 2026-12-08):
         one quiet line (the Lab's name and New; the bell and the coins ring), then the theses by
         job beside the rail, both starting level. The price date is the theses' foot and Start by job
-        follows them in their column. Narrower than 1280 px the rail stacks under the theses.
+        follows them in their column. Narrower than 1200 px (`xl`) the rail stacks under the theses.
         The universe turns behind the opening line; each job and each rail block is a solid panel.
       */}
       <div className="grid gap-x-6 gap-y-4 sm:gap-y-6 xl:grid-cols-[minmax(0,1fr)_21rem] xl:grid-rows-[auto_auto_1fr]">
@@ -177,7 +177,7 @@ async function HomeBody() {
         </section>
         {/* What else a run can do follows the theses in their own column, beside the rail, not under an empty half-page. */}
         {catalogue ? <div className="min-w-0 xl:col-start-1 xl:row-start-3 max-xl:order-last"><StartByJob jobs={startJobs!} startable={startable} counts={jobCounts} viewer={viewer} /></div> : null}
-        {/* Beside the theses from 1280 px; under them, where there is room (640 px up), Recent runs and Kept models stand side by side, not one long panel over another. */}
+        {/* Beside the theses from 1200 px (`xl`); under them, where there is room (640 px up), Recent runs and Kept models stand side by side, not one long panel over another. */}
         <div className="flex min-w-0 flex-col gap-2 sm:gap-4 sm:max-xl:grid sm:max-xl:grid-cols-2 sm:max-xl:items-start xl:col-start-2 xl:row-span-2 xl:row-start-2">
           {aside ? <div className="order-first sm:max-xl:col-span-2">{aside}</div> : null}
           <RailSwitch

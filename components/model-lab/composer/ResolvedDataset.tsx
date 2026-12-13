@@ -6,7 +6,7 @@ import type { ResolvedDataset } from '@/lib/model-lab/universes'
 /*
  * The research dataset the composer's stocks were resolved against (finance-backend #207,
  * `resolved.dataset`), shared from the Stocks step with the "Prices to" stamp beside the page
- * title. Null until a resolution serves it: the stamp then stays "Being built".
+ * title. Null until a resolution serves it: the stamp then reads the capabilities' dataset.
  */
 const Ctx = createContext<Readonly<{ dataset: ResolvedDataset | null; setDataset: (d: ResolvedDataset | null) => void }> | null>(null)
 

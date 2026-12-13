@@ -120,8 +120,8 @@ export default async function NewTestPage({ searchParams }: { searchParams: Prom
       <PageFrame
         title={TITLE[initial.mode]}
         path={{ steps: [{ label: TITLE[initial.mode] }] }}
-        // Composer boards: "Prices to Nov 11, 2026", from the resolved research dataset's cutoff (finance-backend #207) once the stocks resolve; Being built until then.
-        actions={<PricesTo />}
+        // Composer boards: "Prices to Nov 11, 2026", the capabilities' research dataset cutoff (finance-backend #207) on every step, the resolution's once the stocks resolve (ENG-827).
+        actions={<PricesTo stamp={capabilities.data.dataset} />}
       >
         <Composer initial={initial} capabilities={capabilities.data} plan={viewer.plan} quota={viewer.quota} settings={settings} />
       </PageFrame>
