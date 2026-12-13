@@ -257,10 +257,15 @@ async function buildTechnology(page: Page) {
 test('a resolved list reads its research data\'s last day and each stock\'s prices on file (finance-backend #207)', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   await open(page, 'stocks')
-  // Before any resolution the stamp reads the capabilities' dataset (ENG-827); with no stock, prices on file stand in place.
+  // Before any resolution the stamp reads the capabilities' dataset (ENG-827); with no stock, prices on file ask for stocks, not Being built (ENG-879).
   await expect(page.locator('[data-board-element="composer-stocks.prices-to"]')).toHaveAttribute('data-prices-to', /^\d{4}-\d{2}-\d{2}$/)
-  await expect(page.locator('[data-being-built="composer-stocks.prices-on-file"]')).toBeVisible()
+  const empty = page.locator('[data-prices-on-file-empty]')
+  await expect(empty).toBeVisible()
+  await expect(empty.locator('[data-prompt-panel][data-status="empty"]')).toBeVisible()
+  await expect(empty.getByRole('button')).toHaveCount(0)
+  await expect(page.locator('[data-being-built="composer-stocks.prices-on-file"]')).toHaveCount(0)
   await buildTechnology(page)
+  await expect(empty).toHaveCount(0)
   const pricesTo = page.locator('[data-board-element="composer-stocks.prices-to"]')
   await expect(pricesTo).toHaveAttribute('data-prices-to', /^\d{4}-\d{2}-\d{2}$/)
   await expect(pricesTo).toContainText(/Prices to\s*[A-Z][a-z]{2} \d{1,2}(, \d{4})?$/)

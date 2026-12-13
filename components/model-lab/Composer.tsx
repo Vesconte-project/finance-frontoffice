@@ -15,7 +15,7 @@ import RunPreview from '@/components/model-lab/composer/RunPreview'
 import WaitOver from '@/components/model-lab/composer/WaitOver'
 import ModelSettings from '@/components/model-lab/composer/ModelSettings'
 import ChecksSection, { type LevelQuotes } from '@/components/model-lab/composer/ChecksSection'
-import { pricesOnFile } from '@/lib/model-lab/price-spans'
+import { pricesOnFileState } from '@/lib/model-lab/price-spans'
 import { chosenSpans } from '@/lib/model-lab/chosen-spans'
 import { useShareResolvedDataset } from '@/components/model-lab/composer/ResolvedDataset'
 import { BeatsByRow, CatalogueBars, ClassesRow, ConfidenceChart, HitMeans, IdeaChips, BenchCardBody, JobDecides, ModelCardBody, PastHitRate, PricesOnFile, ReportShows, RoundTrip, RunContext, SelectedFeatures, StartFromSet, StoredWithRun, TestingChart } from '@/components/model-lab/composer/BoardParts'
@@ -685,7 +685,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                     </div>
                     {/* Composer2: prices on file and what is stored with the run, side by side. */}
                     <div className="grid gap-6 md:col-span-2 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-                      <PricesOnFile view={pricesOnFile(resolved?.priceSpans ?? null, assets, resolved?.dataset?.cutoff ?? null, Number(draft.values.history?.[0] ?? capabilities.limits.historyYears.min))} />
+                      <PricesOnFile read={pricesOnFileState(resolved?.priceSpans ?? null, assets, resolved?.dataset?.cutoff ?? null, Number(draft.values.history?.[0] ?? capabilities.limits.historyYears.min))} />
                       <StoredWithRun
                         rule={kind === 'sector' || kind === 'country' ? `${UNIVERSE_WORDS[kind]} · ${ruleRef.trim() || 'none chosen'}` : UNIVERSE_WORDS[kind]}
                         tickers={assets}

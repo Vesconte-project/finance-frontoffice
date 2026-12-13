@@ -25,8 +25,24 @@ const ms = (day: string) => Date.parse(`${day}T00:00:00Z`)
 const minusYears = (day: string, years: number) => `${String(Number(day.slice(0, 4)) - years).padStart(4, '0')}${day.slice(4)}`
 
 /**
+ * What "Prices on file" draws (ENG-879), told apart from the run and the served data:
+ * - `no-stocks`: the run has no stock yet, so there is nothing to ask prices for: an empty state
+ *   that asks for stocks, not "Being built";
+ * - `not-served`: stocks are chosen but no span can be placed (an older platform serves no
+ *   `resolved.price_spans`, or no chosen stock has a served first day): "Being built";
+ * - `drawn`: the rows on one axis.
+ */
+export type PricesOnFileState = Readonly<{ state: 'drawn'; view: PricesOnFileView } | { state: 'no-stocks' } | { state: 'not-served' }>
+
+export function pricesOnFileState(spans: readonly PriceSpan[] | null, assets: readonly string[], cutoff: string | null, historyYears: number | null): PricesOnFileState {
+  if (assets.length === 0) return { state: 'no-stocks' }
+  const view = pricesOnFile(spans, assets, cutoff, historyYears)
+  return view ? { state: 'drawn', view } : { state: 'not-served' }
+}
+
+/**
  * The rows for the stocks in the run (in its order), on one axis; null when no stock has a
- * served day to place (the block keeps its place as "Being built").
+ * served day to place.
  */
 export function pricesOnFile(spans: readonly PriceSpan[] | null, assets: readonly string[], cutoff: string | null, historyYears: number | null): PricesOnFileView | null {
   if (!spans) return null
