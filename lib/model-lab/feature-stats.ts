@@ -638,13 +638,17 @@ export type FeatureMap = Readonly<{
   exposureEventId: string | null
 }>
 
+const DAY_MS = 86_400_000
+/** The engine's `check_evidence_period`: a non-empty list of ranges, each starting more than a day after the last ends. */
 const dateRanges = (v: unknown, where: string): DateRange[] => {
   const ranges = arr(v, where).map((r, i) => {
     const range = obj(r, `${where}[${i}]`)
+    if (Object.keys(range).length !== 2) fail(`${where}[${i}]`)
     const start = date(range.start, `${where}[${i}].start`)
     const end = date(range.end, `${where}[${i}].end`)
     return start <= end ? { start, end } : fail(`${where}[${i}]`)
   })
+  ranges.forEach((r, i) => { if (i > 0 && Date.parse(r.start) <= Date.parse(ranges[i - 1].end) + DAY_MS) fail(`${where}[${i}]: not canonical`) })
   return ranges.length > 0 ? ranges : fail(where)
 }
 
@@ -685,20 +689,23 @@ function mapFeature(v: unknown, where: string): MapFeature {
 
 function mapMember(v: unknown, where: string): MapMember {
   const raw = obj(v, where)
-  const sign = raw.sign_to_leader
+  const nulls = reasons(raw.null_reasons, `${where}.null_reasons`)
+  // The engine gives a reason for a null sign (`no_sign_to_leader`) and a null half (`insufficient_dates`); the other
+  // relations are written as they are computed, so a null there carries no reason.
+  const sign = reasoned(raw, 'sign_to_leader', (s, w) => (s === 1 || s === -1 ? s : fail(w)), nulls, where)
   return {
     feature: str(raw.feature, `${where}.feature`),
     alikenessToLeader: orNull(num)(raw.alikeness_to_leader, `${where}.alikeness_to_leader`),
     relationToLeader: orNull(num)(raw.relation_to_leader, `${where}.relation_to_leader`),
-    signToLeader: sign === 1 ? 1 : sign === -1 ? -1 : sign === null ? null : fail(`${where}.sign_to_leader`),
+    signToLeader: sign,
     signAgreement: orNull(num)(raw.sign_agreement, `${where}.sign_agreement`),
-    relationEarly: orNull(num)(raw.relation_early, `${where}.relation_early`),
-    relationLate: orNull(num)(raw.relation_late, `${where}.relation_late`),
+    relationEarly: reasoned(raw, 'relation_early', num, nulls, where),
+    relationLate: reasoned(raw, 'relation_late', num, nulls, where),
     nDatesEarly: int(raw.n_dates_early, `${where}.n_dates_early`),
     nDatesLate: int(raw.n_dates_late, `${where}.n_dates_late`),
     exclusions: strs(raw.exclusions, `${where}.exclusions`),
     sameAs: strs(raw.same_as, `${where}.same_as`),
-    nullReasons: reasons(raw.null_reasons, `${where}.null_reasons`),
+    nullReasons: nulls,
   }
 }
 
@@ -719,7 +726,8 @@ function mapGroup(v: unknown, where: string): MapGroup {
   }
 }
 
-const fold = (name: string) => name.trim().toLowerCase()
+/** A column name as the engine matches a declaration (`_fold`): Python's `strip()` (no U+FEFF, but the separators U+001C to U+001F) and a case fold. */
+const fold = (name: string) => name.replace(/^(?:[^\S\uFEFF]|[\x1c-\x1f])+|(?:[^\S\uFEFF]|[\x1c-\x1f])+$/g, '').toLowerCase()
 
 /**
  * The map as served, read strictly: another schema or version, evidence, a field off the engine's allowlist, a link

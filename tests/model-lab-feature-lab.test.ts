@@ -512,7 +512,30 @@ test('the map reader holds the engine contract: allowlist, no link field, nulls 
   }))
   assert.equal(reasoned?.trustLine.medianStocksPerDate, null)
   assert.equal(parseFeatureMap(mapWith((m) => { (m.groups as Json[]).pop() })), null, 'an input in no group and not left out')
-  assert.equal(parseFeatureMap(mapWith((m) => { (m.groups as Json[])[0].leader = 'ret_20d' })), null, 'a leader not among its members')
+  assert.equal(parseFeatureMap(mapWith((m) => { (m.groups as Json[])[0].leader = 'vix' })), null, 'a leader not among its members')
+  assert.equal(parseFeatureMap(mapWith((m) => { (m.groups as Json[])[1].leader = (m.groups as Json[])[0].leader })), null, 'a leader twice')
+  assert.equal(parseFeatureMap(mapWith((m) => { ((m.groups as Json[])[0].members as Json[])[0].relation_early = null })), null, 'a half relation null without its reason')
+  assert.equal(parseFeatureMap(mapWith((m) => { ((m.groups as Json[])[0].members as Json[])[0].sign_to_leader = 0 })), null, 'a sign that is not 1 or -1')
+  const noSign = parseFeatureMap(mapWith((m) => {
+    const member = ((m.groups as Json[])[0].members as Json[])[0]
+    member.sign_to_leader = null
+    member.null_reasons = { sign_to_leader: 'no_sign_to_leader' }
+  }))
+  assert.equal(noSign?.groups[0].members[0].signToLeader, null)
+  const twoRanges = (second: string) => mapWith((m) => {
+    const period = [{ start: '2016-01-04', end: '2016-12-30' }, { start: second, end: '2018-12-14' }]
+    ;(m.key as Json).evidence_period = period
+    ;(m.lens as Json).evidence_period = structuredClone(period)
+  })
+  assert.equal(parseFeatureMap(twoRanges('2016-12-31')), null, 'a period not in its canonical form')
+  assert.equal(parseFeatureMap(twoRanges('2017-01-01'))?.evidencePeriod.length, 2)
+  const priceAsInput = mapWith((m) => {
+    const group = (m.groups as Json[]).find((g) => g.leader === 'relative_volume_20')!
+    ;(m.features as Json[]).find((f) => f.feature === 'relative_volume_20')!.feature = ' Close '
+    ;(group.members as Json[])[0].feature = ' Close '
+    group.leader = ' Close '
+  })
+  assert.equal(parseFeatureMap(priceAsInput), null, 'a price column as an input, matched as the engine folds it')
   assert.equal(parseFeatureMap(mapWith((m) => { ((m.groups as Json[])[0].members as Json[])[0].same_as = ['close'] })), null, '"Same as" an outsider')
   assert.equal(parseFeatureMap(mapWith((m) => { (m.feature_selection as Json).label_columns = ['rsi_14'] })), null, 'a declared label as an input')
   assert.equal(parseFeatureMap(mapWith((m) => { (m.lens as Json).evidence_period = [{ start: '2016-01-04', end: '2017-01-04' }] })), null, 'a lens period off the key')
