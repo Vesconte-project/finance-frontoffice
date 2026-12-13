@@ -13,6 +13,8 @@ import {
   ALWAYS_IN, OUTSIDE_FAMILIES, PAGE_SIZE, catalogueRows, catalogueTable, catalogueView, compareSets, findFeature, isFeatureId, lagText, modelsText,
   pagerPages, parseCatalogueQuery, pickedSets, sourceTiles, sourceWord, timingCell, timingWord, vesconteSets,
 } from '../lib/model-lab/feature-lab'
+import { FEATURE_EVIDENCE_ROUTE, parseFeatureEvidence, readFeatureEvidence } from '../lib/model-lab/feature-stats'
+import { FEATURE_EVIDENCE_SYNTHETIC } from '../lib/model-lab/fixtures/feature-evidence'
 import { USE_LOCKED_REASON, modelCount, ordinal, parseFeatureUse, readFeatureUse, usedBy } from '../lib/model-lab/feature-use'
 import { LAB_NAV, PLACE_BUILT, labEntries, labHref } from '../lib/model-lab/ia'
 import { createPlatformClient } from '../lib/platform-client'
@@ -267,10 +269,110 @@ test('BackendSource reads Used by through the reader: served, off, 404, 403 belo
   assert.equal(failed.kind, 'failed')
 })
 
-test('no platform route serves feature statistics: BackendSource asks for nothing and returns none', async () => {
+test('the round-3 board pictures have no route: BackendSource asks for nothing and returns none', async () => {
   const { src, calls } = backend({})
-  assert.equal(await src.featureStatistics(), null)
+  assert.equal(await src.featureBoard(), null)
   assert.deepEqual(calls, [])
+})
+
+/* ---------- the evidence artifact (engine schema 26) ---------- */
+
+const ARTIFACT = () => structuredClone(FEATURE_EVIDENCE_SYNTHETIC) as Json
+const EVIDENCE = `GET /v1${FEATURE_EVIDENCE_ROUTE}`
+
+test('the reader takes the artifact the engine wrote: no classes, every number with its interval or its reason', () => {
+  const evidence = parseFeatureEvidence(ARTIFACT())
+  assert.ok(evidence)
+  assert.equal(evidence.schemaVersion, 26)
+  assert.equal(evidence.target, 'forward_total_return')
+  assert.equal(evidence.displayHorizon, 21)
+  assert.deepEqual(evidence.horizons, [5, 21])
+  assert.deepEqual(evidence.evidencePeriod, [{ start: '2016-01-04', end: '2018-12-14' }])
+  assert.deepEqual(evidence.sufficiency.shortfalls, ['too_few_stocks', 'too_little_history'])
+  assert.deepEqual(evidence.familyOrder, ['Momentum', 'Quality', 'Value', 'Volatility', 'Liquidity', 'Growth', 'Unassigned'])
+  assert.deepEqual(evidence.notGrouped, [{ feature: 'vix', reason: 'no_cross_section' }])
+  // Group ids, family names and feature names stay as served (never camelized).
+  assert.ok(evidence.groups.every((g) => g.group === `group:${g.leader}`))
+  assert.ok(evidence.groups.some((g) => g.leader === 'rolling_vol_20' && g.family === 'Volatility'))
+  // The groups come in the family table's order.
+  const order = evidence.groups.map((g) => evidence.familyOrder.indexOf(g.family))
+  assert.deepEqual(order, [...order].sort((a, b) => a - b))
+  // A shrunk group: raw beside shrunk, an interval and a rank range; a lone one in its family: no family value, and why.
+  const momentum = evidence.groups.find((g) => g.group === 'group:ret_10d')!
+  assert.ok(momentum.shrinkage.raw !== null && momentum.shrinkage.shrunk !== null && momentum.shrinkage.interval && momentum.shrinkage.rankRange)
+  const vol = evidence.groups.find((g) => g.group === 'group:rolling_vol_20')!
+  assert.equal(vol.shrinkage.familyValue, null)
+  assert.equal(vol.shrinkage.nullReasons.family_value, 'alone_in_family')
+  // A display-horizon link with its batch-means interval and smallest detectable effect.
+  const link = momentum.evidence!.horizons!.find((h) => h.horizon === 21)!
+  assert.ok(link.interval90 && link.interval90.low <= link.interval90.high && link.smallestDetectableEffect! > 0 && link.nBatches! >= 5)
+  // A refused shift band says why instead of drawing a band.
+  const refused = evidence.features.find((f) => f.shiftBand?.band === null)!
+  assert.equal(refused.shiftBand!.nullReasons.band, 'too_few_shifts')
+  // A market series has no link, ever, and the record says why.
+  const vix = evidence.features.find((f) => f.feature === 'vix')!
+  assert.equal(vix.role, 'market_series')
+  assert.equal(vix.horizons, null)
+  assert.equal(vix.nullReasons.horizons, 'no_cross_section')
+  assert.ok(evidence.features.every((f) => f.periodLinks === null || f.periodLinks.length === evidence.periodStarts.length))
+  // No class, verdict, adjusted p or benchmark anywhere in what the reader keeps.
+  assert.doesNotMatch(JSON.stringify(evidence), /verdict|adjusted|against|benchmark|candidate|class_gate/i)
+  assert.doesNotMatch(readRepoFile('lib/model-lab/feature-stats.ts'), /\bverdict|adjustedP|\bagainst\b/i)
+})
+
+test('the reader refuses another schema, another version, a missing field or a null without its reason', () => {
+  const refuse = (change: (a: Json) => void, why: string) => {
+    const a = ARTIFACT()
+    change(a)
+    assert.equal(parseFeatureEvidence(a), null, why)
+  }
+  refuse((a) => { a.schema = 'ml_lab.feature_map' }, 'the label-free map is not evidence')
+  refuse((a) => { a.schema_version = 25 }, 'schema 25')
+  refuse((a) => { a.schema_version = 1; (a.key as Json).schema_version = 1 }, 'the design\'s schema 1')
+  refuse((a) => { (a.key as Json).schema_version = 25 }, 'a key of another version')
+  refuse((a) => { (a.key as Json).target = 'beat_spy' }, 'an unknown target')
+  refuse((a) => { (a.lens as Json).display_horizon = 63 }, 'a display horizon not scored')
+  refuse((a) => { (a.key as Json).evidence_period = [] }, 'no evidence period')
+  refuse((a) => { delete a.groups }, 'no groups')
+  refuse((a) => {
+    const g = (a.groups as Json[])[0]
+    ;(g.shrinkage as Json).shrunk = null
+  }, 'a shrunk value null without its reason')
+  refuse((a) => {
+    const f = (a.features as Json[])[0]
+    ;((f.horizons as Json[])[0] as Json).interval_90 = { low: 0.1, high: -0.1 }
+  }, 'an interval upside down')
+  assert.equal(parseFeatureEvidence(null), null)
+  assert.equal(parseFeatureEvidence([]), null)
+})
+
+test('BackendSource reads the evidence route: the artifact served, 404 not served, 403 the lock, a bad artifact failed', async () => {
+  const served = backend({ [EVIDENCE]: [200, ARTIFACT()] })
+  const read = await readFeatureEvidence(() => served.src.featureStatistics())
+  assert.equal(read.kind, 'served')
+  if (read.kind === 'served') assert.deepEqual(read.evidence, parseFeatureEvidence(ARTIFACT()))
+  assert.deepEqual(served.calls, ['/v1/model-lab/features/evidence?account_id=7c9e6679-7425-40de-944b-e07fc1f90ae7'])
+  // B1 is not built yet: the route answers 404 and the page stays "Being built".
+  assert.equal(await backend({}).src.featureStatistics(), null)
+  assert.deepEqual(await readFeatureEvidence(() => backend({}).src.featureStatistics()), { kind: 'not-served' })
+  // Below the internal plan the backend answers 403 `internal_plan_required`: the lock, worded as "Used by" is.
+  const locked = backend({ [EVIDENCE]: [403, { detail: 'internal_plan_required' }] })
+  await assert.rejects(locked.src.featureStatistics(), (e: unknown) => e instanceof ModelLabError && e.code === 'forbidden')
+  assert.deepEqual(await readFeatureEvidence(() => locked.src.featureStatistics()), { kind: 'locked', reason: USE_LOCKED_REASON })
+  const old = ARTIFACT()
+  old.schema_version = 2
+  const failed = await readFeatureEvidence(() => backend({ [EVIDENCE]: [200, old] }).src.featureStatistics())
+  assert.equal(failed.kind, 'failed')
+  if (failed.kind === 'failed') assert.equal(failed.error.code, 'upstream')
+  assert.equal((await readFeatureEvidence(() => backend({ [EVIDENCE]: [503, {}] }).src.featureStatistics())).kind, 'failed')
+})
+
+test('the fixture source serves the engine artifact on the internal plan, the lock below it, and none as production', async () => {
+  const internal = { ...DEFAULT_FIXTURE_STATE, plan: 'internal' as const }
+  const served = await readFeatureEvidence(() => new FixtureSource(internal).featureStatistics())
+  assert.equal(served.kind, 'served')
+  assert.deepEqual(await readFeatureEvidence(() => new FixtureSource({ ...DEFAULT_FIXTURE_STATE }).featureStatistics()), { kind: 'locked', reason: USE_LOCKED_REASON })
+  assert.deepEqual(await readFeatureEvidence(() => new FixtureSource({ ...internal, featureStats: 'none' }).featureStatistics()), { kind: 'not-served' })
 })
 
 /* ---------- the fixture states ---------- */
@@ -299,9 +401,9 @@ test('the fixture serves the catalogue off or on, Used by in each state, and sta
   // Below the internal plan the backend answers 403.
   assert.deepEqual(await readFeatureUse(() => new FixtureSource({ ...DEFAULT_FIXTURE_STATE }).featureUse(null)), { kind: 'locked', reason: USE_LOCKED_REASON })
 
-  const stats = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, catalogue: 'on' }).featureStatistics({ over: null, against: null })
+  const stats = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, catalogue: 'on' }).featureBoard({ over: null, against: null })
   assert.equal(Object.keys(stats!.features).length, 151)
-  assert.equal(await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, featureStats: 'none' }).featureStatistics({ over: null, against: null }), null)
+  assert.equal(await new FixtureSource({ ...DEFAULT_FIXTURE_STATE, featureStats: 'none' }).featureBoard({ over: null, against: null }), null)
 })
 
 /* ---------- sets ---------- */
@@ -343,9 +445,9 @@ test('the pages never draw a statistic production does not serve, and every stat
   const catalogue = readRepoFile('app/(app)/lab/features/page.tsx')
   assert.match(catalogue, /\{rows\.length\} features/)
   assert.doesNotMatch(catalogue, /\b140\b/)
-  // Statistics come only from the source's featureStatistics, which production answers with none.
+  // Statistics come only from the source's featureBoard, which production answers with none.
   for (const file of ['app/(app)/lab/features/page.tsx', 'app/(app)/lab/features/[id]/page.tsx', 'app/(app)/lab/features/sets/page.tsx']) {
-    assert.match(readRepoFile(file), /featureStatistics\(/, file)
+    assert.match(readRepoFile(file), /featureBoard\(/, file)
     assert.doesNotMatch(readRepoFile(file), /madeUp|fixtures\//, file)
   }
   for (const id of ['lab.features.unpublished', 'lab.features.filtered', 'lab.features.used-by.empty']) assert.ok(id in STATE_COPY, id)

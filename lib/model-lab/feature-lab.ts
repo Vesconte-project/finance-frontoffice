@@ -1,5 +1,5 @@
 import type { Capabilities, CapabilityAvailability, FeatureEntry } from './capabilities'
-import { VERDICTS, type FeatureStatistics, type Verdict } from './feature-stats'
+import { VERDICTS, type FeatureBoard, type Verdict } from './feature-board'
 
 /*
  * The Feature Lab, version one (N-decisions §6): Catalogue, Dossier and Sets, read-only, at
@@ -220,7 +220,7 @@ export const rowFamily = (row: FeatureRow): string => (row.base ? ALWAYS_IN : ro
 export function catalogueTable(
   rows: readonly FeatureRow[],
   query: CatalogueQuery,
-  stats: FeatureStatistics | null,
+  stats: FeatureBoard | null,
   count: ((id: string) => number) | null,
 ): Readonly<{ rows: readonly FeatureRow[]; total: number; page: number; pages: number; first: number; last: number }> {
   const kept = rows.filter((r) =>

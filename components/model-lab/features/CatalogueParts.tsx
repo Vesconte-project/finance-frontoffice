@@ -6,7 +6,7 @@ import MissingValue from '@/components/ui/MissingValue'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { modelsText, pagerPages, rowFamily, timingCell, type CatalogueQuery, type FeatureRow, type SourceTile, PHONE_OPEN_FEATURES } from '@/lib/model-lab/feature-lab'
 import { modelCount, type FeatureUseRead } from '@/lib/model-lab/feature-use'
-import { VERDICT_WORDS, type FeatureStat, type FeatureStatistics, type Verdict } from '@/lib/model-lab/feature-stats'
+import { VERDICT_WORDS, type FeatureStat, type FeatureBoard, type Verdict } from '@/lib/model-lab/feature-board'
 import type { FamilyHue } from '@/lib/model-lab/frame'
 import { labHref } from '@/lib/model-lab/ia'
 import { MISSING_REASON } from '@/lib/missing-value'
@@ -167,7 +167,7 @@ const TH = 'px-2 pb-2 pt-1 text-left text-xs font-normal text-content-muted'
 const STAT_CELL = boardElement('catalogue.stat-cell')
 const TD = 'px-2 py-2 align-middle'
 
-export type TableColumns = Readonly<{ stats: FeatureStatistics | null; timing: boolean; use: FeatureUseRead }>
+export type TableColumns = Readonly<{ stats: FeatureBoard | null; timing: boolean; use: FeatureUseRead }>
 
 /**
  * The catalogue table: Feature, Link to target (IC), Holds up, Look-alikes, Verdict, Timing,
@@ -299,7 +299,7 @@ export function Pager({ page, pages, first, last, total, href }: { page: number;
 const TIMING_MARK: Readonly<Record<string, string>> = { 'At close': '●', 'Market close': '□', Fixed: '△' }
 
 /** The verdict key (with statistics), the timing key (as served), the verdict rule, regime judging and the data's health. */
-export function CatalogueFooter({ stats, timings }: { stats: FeatureStatistics | null; timings: readonly string[] }) {
+export function CatalogueFooter({ stats, timings }: { stats: FeatureBoard | null; timings: readonly string[] }) {
   return (
     <div className="space-y-3 text-xs text-content-secondary" {...boardElement('catalogue.footer')}>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">

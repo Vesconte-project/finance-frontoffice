@@ -4,7 +4,7 @@ import BeingBuilt, { BeingBuiltCell } from '@/components/ui/BeingBuilt'
 import { buttonClass } from '@/components/ui/Button'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { compareSets, type FeatureGroup } from '@/lib/model-lab/feature-lab'
-import type { FeatureStatistics, SetStat } from '@/lib/model-lab/feature-stats'
+import type { FeatureBoard, SetStat } from '@/lib/model-lab/feature-board'
 import { formatFullDay } from '@/lib/format-date'
 import type { FamilyHue } from '@/lib/model-lab/frame'
 import { labHref } from '@/lib/model-lab/ia'
@@ -52,7 +52,7 @@ function MemberDots({ set, held }: { set: FeatureGroup; held: ReadonlySet<Family
 const TH = 'px-2 pb-2 text-left text-xs font-normal text-content-muted'
 const TD = 'whitespace-nowrap px-2 py-3 align-middle text-sm'
 
-export function SetsTable({ sets, all, q, stats, a, b, held, viewer }: { sets: readonly FeatureGroup[]; all: number; q: string; stats: FeatureStatistics | null; a: string; b: string; held: ReadonlySet<FamilyHue>; viewer: Viewer }) {
+export function SetsTable({ sets, all, q, stats, a, b, held, viewer }: { sets: readonly FeatureGroup[]; all: number; q: string; stats: FeatureBoard | null; a: string; b: string; held: ReadonlySet<FamilyHue>; viewer: Viewer }) {
   const families = sets.map((s) => s.id)
   return (
     <section aria-label="Sets" className="space-y-3 rounded-md border border-[var(--line)] bg-[var(--surface)] px-3 py-4 sm:px-5" {...boardElement('featuresets.table')}>
@@ -187,7 +187,7 @@ function difference(a: FeatureGroup, b: FeatureGroup, c: ReturnType<typeof compa
 }
 
 /** A and B side by side: their members, four measures on one scale each, and their families. */
-export function ComparePanel({ a, b, stats, held, swapHref }: { a: FeatureGroup; b: FeatureGroup; stats: FeatureStatistics | null; held: ReadonlySet<FamilyHue>; swapHref: string }) {
+export function ComparePanel({ a, b, stats, held, swapHref }: { a: FeatureGroup; b: FeatureGroup; stats: FeatureBoard | null; held: ReadonlySet<FamilyHue>; swapHref: string }) {
   const c = compareSets(a, b)
   const sa = stats?.sets[a.id] ?? null
   const sb = stats?.sets[b.id] ?? null

@@ -1,4 +1,4 @@
-import type { FeatureLens, FeatureStat, FeatureStatistics, LensAsk, SetStat, Verdict } from '../feature-stats'
+import type { FeatureLens, FeatureStat, FeatureBoard, LensAsk, SetStat, Verdict } from '../feature-board'
 import { gauss, hash, rng } from './random'
 
 /*
@@ -72,7 +72,7 @@ function setStat(id: string, members: readonly string[]): SetStat {
 }
 
 /** Made-up statistics for every listed feature and every family set, on the asked lens. */
-export function madeUpFeatureStatistics(features: readonly string[], sets: Readonly<Record<string, readonly string[]>>, ask: LensAsk): FeatureStatistics {
+export function madeUpFeatureStatistics(features: readonly string[], sets: Readonly<Record<string, readonly string[]>>, ask: LensAsk): FeatureBoard {
   const lens = madeUpLens(ask)
   const leaders = features.filter((id) => hash(id) % 4 === 0)
   return {

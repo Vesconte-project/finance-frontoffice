@@ -37,7 +37,7 @@ export default async function FeaturePage({ params, searchParams }: { params: Pr
   const [caps, use, statsRead] = await Promise.all([
     load(() => source.capabilities()),
     readFeatureUse(() => source.featureUse(id)),
-    load(() => source.featureStatistics(ask)),
+    load(() => source.featureBoard(ask)),
   ])
   if (!caps.ok) {
     return (

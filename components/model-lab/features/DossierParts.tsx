@@ -11,7 +11,7 @@ import StatePrompt from '@/components/ui/StatePrompt'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { lagText, modelsText, timingWord, type FeatureRow } from '@/lib/model-lab/feature-lab'
 import { modelCount, modelName, ordinal, reasonWord, usedBy, type FeatureUseRead, type UsingModel } from '@/lib/model-lab/feature-use'
-import { VERDICT_WORDS, horizonWords, type FeatureStat, type FeatureStatistics } from '@/lib/model-lab/feature-stats'
+import { VERDICT_WORDS, horizonWords, type FeatureStat, type FeatureBoard } from '@/lib/model-lab/feature-board'
 import { formatDay } from '@/lib/format-date'
 import type { FamilyHue } from '@/lib/model-lab/frame'
 import { labHref } from '@/lib/model-lab/ia'
@@ -39,7 +39,7 @@ function Fact({ label, value, sub, element, wide = false }: { label: string; val
   )
 }
 
-export function FactStrip({ feature, stat, stats, rank, use }: { feature: FeatureRow; stat: FeatureStat | null; stats: FeatureStatistics | null; rank: number | null; use: FeatureUseRead }) {
+export function FactStrip({ feature, stat, stats, rank, use }: { feature: FeatureRow; stat: FeatureStat | null; stats: FeatureBoard | null; rank: number | null; use: FeatureUseRead }) {
   const id = feature.id
   const when = timingWord(feature.entry?.asofTiming ?? null)
   const lag = feature.entry?.minimumLagDays
@@ -103,7 +103,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   )
 }
 
-export function SignalBlock({ feature, tab, stat, stats, held, href }: { feature: FeatureRow; tab: DossierTab; stat: FeatureStat | null; stats: FeatureStatistics | null; held: ReadonlySet<FamilyHue>; href: (tab: DossierTab) => string }) {
+export function SignalBlock({ feature, tab, stat, stats, held, href }: { feature: FeatureRow; tab: DossierTab; stat: FeatureStat | null; stats: FeatureBoard | null; held: ReadonlySet<FamilyHue>; href: (tab: DossierTab) => string }) {
   const color = hueOf(feature.family, held)
   const entry = feature.entry
   return (
