@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openByAddress, RUN_ADDRESS, THESIS_ADDRESS } from './fixtures/open-by-address'
 
 /*
  * The thesis, results and run screens of the Model Lab on their synthetic fixtures:
@@ -38,7 +39,7 @@ async function openThesis(page: Page, name: RegExp) {
   await expect(page.locator('[data-thesis-row]').first()).toBeVisible()
   const shut = page.locator('[data-fold-toggle][aria-expanded="false"]:visible')
   while ((await shut.count()) > 0) await shut.first().click()
-  await link.click()
+  await openByAddress(page, link, THESIS_ADDRESS)
   await expect(page.getByRole('navigation', { name: 'Path' })).toBeVisible()
 }
 
@@ -177,8 +178,7 @@ test('a note lands at the top of the list with focus on it', async ({ page }) =>
 test('a set run: no colour for magnitude, the variants as a grid of cells', async ({ page }) => {
   await preview(page, 'role=investor')
   await openThesis(page, /Recent strong performers/)
-  await page.getByRole('link', { name: 'Open set of 27 variants' }).click()
-  await expect(page).toHaveURL(/\/lab\/runs\//)
+  await openByAddress(page, page.getByRole('link', { name: 'Open set of 27 variants' }), RUN_ADDRESS)
   await expect(page.getByRole('heading', { name: /^([A-Z][a-z]{2} \d{1,2} run|Run)$/, level: 1 })).toBeVisible()
   await expect(page.locator('[data-run-kind]')).toContainText('Set of 27 variants')
   await expect(page.locator('[data-run-kind]')).toContainText('Price return')
@@ -206,8 +206,7 @@ test('a single run opens at the same kind of address, with its path back to the 
   await expect(marks).toHaveCount(6)
   await expect(marks.first()).toHaveAttribute('href', /^\/lab\/runs\/[0-9a-f-]{36}\?tab=checks#check-inputs_known_before_use$/)
   await expect(page.getByRole('region', { name: 'Latest run' }).locator('[data-check-family="claim"]')).toHaveCount(0)
-  await page.getByRole('region', { name: 'Latest run' }).getByRole('link', { name: 'Open run' }).click()
-  await expect(page).toHaveURL(/\/lab\/runs\/[0-9a-f-]{36}$/)
+  await openByAddress(page, page.getByRole('region', { name: 'Latest run' }).getByRole('link', { name: 'Open run' }), RUN_ADDRESS)
   await expect(page.locator('[data-run-kind]')).toContainText('Single run')
   // One variant is not a set: no set view and no Variants tab; its report opens on the Overview (FO-4).
   await expect(page.locator('[data-set-view]')).toHaveCount(0)
@@ -273,7 +272,7 @@ test('a thesis has no detail switch: everyone reads How it was calculated, and t
   await expect(manifest).toBeVisible()
   // No row of places for an admin either (FV-32): Review is on the Lab home.
   await expect(page.getByRole('navigation', { name: 'Model Lab' })).toHaveCount(0)
-  await latest.getByRole('link', { name: 'Open run' }).click()
+  await openByAddress(page, latest.getByRole('link', { name: 'Open run' }), RUN_ADDRESS)
   // The run report has no depth modes (FV-32, FV-38): no switch, and a stale depth cookie changes nothing.
   const report = page.locator('[data-run-report]')
   await expect(report).toBeVisible()
