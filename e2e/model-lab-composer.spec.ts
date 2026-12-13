@@ -227,14 +227,22 @@ test('without the capabilities payload there is no form, only an honest prompt',
   await expect(page.getByRole('button', { name: 'Run test', exact: true })).toHaveCount(0)
 })
 
-test('a sector list is built by the resolver, with today\'s members only', async ({ page }) => {
+test('a sector list is built by the resolver for this test, and says its limit once', async ({ page }) => {
   await open(page, 'stocks')
   await page.locator('[data-universe="sector"]').click()
+  // Before a list is built, the kind's own limit: today's members.
+  const limit = page.locator('[data-universe-limit]')
+  await expect(limit).toHaveCount(1)
+  await expect(limit).toContainText(/Today.s members only/)
   await page.getByLabel('Sector').fill('Technology')
   await page.getByRole('button', { name: 'Build list' }).click()
   const answer = page.locator('[data-universe-answer="resolved"]')
   await expect(answer).toBeVisible({ timeout: 30_000 })
-  await expect(answer).toContainText(/Today.s members only/)
+  // The list is made for this test's period (ENG-707): the platform's words for it stand under
+  // the list, in place of the kind's limit, which no longer says stopped listings are missing.
+  await expect(answer.locator('[data-universe-limit]')).toContainText(/a year of prices in this test.s period/)
+  await expect(limit).toHaveCount(1)
+  await expect(page.locator('[data-rule-universe="sector"]')).not.toContainText(/delisted are missing/)
   await expect(rail(page)).toContainText('A sector')
 })
 
