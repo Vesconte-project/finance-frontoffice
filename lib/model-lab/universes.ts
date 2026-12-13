@@ -167,11 +167,18 @@ type Resolved = Extract<UniverseResolution, { outcome: 'resolved' }>
 
 /**
  * True when the answer carries its own limit words: any limit other than plain `current_members`
- * (a list made for one test), or one cut by today's market value. The kind's limit is then not
- * said a second time.
+ * (a list made for one test). The kind's limit is then not said a second time.
  */
 export function servesOwnLimit(resolution: Resolved): boolean {
-  return resolution.membership === 'current' && resolution.limit !== null && (resolution.limit.id !== MEMBERS_TODAY_LIMIT.id || resolution.capBasis !== null)
+  return resolution.membership === 'current' && resolution.limit !== null && resolution.limit.id !== MEMBERS_TODAY_LIMIT.id
+}
+
+/**
+ * The kind's own limit, said above the answer: not when the answer under it carries the
+ * platform's words for this list (`servesOwnLimit`), so the limit is said once.
+ */
+export function kindLimitLine(kindLimit: string | null, answer: UniverseResolution | null): string | null {
+  return answer?.outcome === 'resolved' && servesOwnLimit(answer) ? null : kindLimit
 }
 
 /**

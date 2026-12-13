@@ -12,7 +12,7 @@ import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld, parseFixtureSt
 import { parseDraft } from '../lib/model-lab/validate'
 import { parseRunsQuery, parseUniverseResolveBody, runsQueryString, type RunsQuery } from '../lib/model-lab/read-models'
 import { parseRunIndex, type RunIndexPage } from '../lib/model-lab/run-index'
-import { MEMBERS_TODAY, TEST_PERIOD_LIMIT, droppedReasonText, limitLine, servesOwnLimit, parseUniverseResolution, resolveForDraft, universeWindowKey, type UniverseResolution } from '../lib/model-lab/universes'
+import { MEMBERS_TODAY, TEST_PERIOD_LIMIT, droppedReasonText, kindLimitLine, limitLine, servesOwnLimit, parseUniverseResolution, resolveForDraft, universeWindowKey, type UniverseResolution } from '../lib/model-lab/universes'
 import { defaultValues } from '../lib/model-lab/params'
 import { DEFAULT_SENTENCE } from '../lib/model-lab/thesis-sentence'
 import { pricesOnFile, type SpanEnd } from '../lib/model-lab/price-spans'
@@ -603,23 +603,30 @@ test('ENG-707: the answer reads the basis of a cut, and only the word this site 
     dropped: [{ ticker: 'NEWBIG', reason: 'thin_history' }, { ticker: 'SMALL', reason: 'over_cap' }], size: null,
     availability: { state: 'available', reason: null }, limit: { id: 'current_members', text: OLD_TEXT }, ...patch,
   })
-  const cut = resolved(parseUniverseResolution(body({ cap_basis: 'today' }), rule))
+  // A list made for a test and cut to the largest, as the platform serves it: its own words,
+  // which name the basis; the stocks that left have their words.
+  const cut = resolved(parseUniverseResolution(body({ cap_basis: 'today' }, { limit: { id: TEST_PERIOD_LIMIT.id, text: CAP_TEXT } }), rule))
   assert.equal(cut.capBasis, 'today')
-  // The platform's own words, which name the basis; the stocks that left have their words.
-  assert.equal(limitLine(cut), OLD_TEXT)
+  assert.equal(limitLine(cut), CAP_TEXT)
+  assert.equal(kindLimitLine(OLD_TEXT, cut), null, 'the kind\'s limit is not said above it as well')
   assert.deepEqual(cut.dropped.map((d) => droppedReasonText(d.reason)), ['Too little price history', 'Outside the largest by market value'])
-  // Without the field (no draft sent, no cut, an older platform) the line is today's constant.
+  // Without a draft (or an older platform) the limit is `current_members`: the line is today's
+  // constant and the kind's limit stays above it. Only the word `today` is read as a basis.
   for (const absent of [{}, { cap_basis: null }, { cap_basis: 'at_start' }, { cap_basis: 7 }]) {
     const plain = resolved(parseUniverseResolution(body(absent), rule))
     assert.equal(plain.capBasis, null)
     assert.equal(limitLine(plain), MEMBERS_TODAY)
+    assert.equal(kindLimitLine(OLD_TEXT, plain), OLD_TEXT)
   }
+  // Before any answer, and for an answer that is not a list, the kind's limit is shown.
+  assert.equal(kindLimitLine(OLD_TEXT, null), OLD_TEXT)
+  assert.equal(kindLimitLine(null, null), null)
   // A list made for a test and not cut (finance-backend `test_period_members`): its own words.
   const made = resolved(parseUniverseResolution(body({}, { limit: TEST_PERIOD_LIMIT }), rule))
-  assert.deepEqual([made.capBasis, servesOwnLimit(made), limitLine(made)], [null, true, TEST_PERIOD_LIMIT.text])
+  assert.deepEqual([made.capBasis, servesOwnLimit(made), limitLine(made), kindLimitLine(OLD_TEXT, made)], [null, true, TEST_PERIOD_LIMIT.text, null])
   assert.doesNotMatch(TEST_PERIOD_LIMIT.text, /missing|delisted/)
   assert.equal(servesOwnLimit(resolved(parseUniverseResolution(body(), rule))), false)
-  // A chosen list has no limit line, cut or not.
+  // A watchlist cut to the largest for a test: a basis, and no limit line (the list is the reader's).
   const own = resolved(parseUniverseResolution(body({ membership: 'chosen', cap_basis: 'today' }, { limit: null }), { kind: 'watchlist', ref: null, cap: null }))
   assert.deepEqual([own.capBasis, limitLine(own)], ['today', null])
   // Every stock left out: an empty list is still an answer, with its reasons.

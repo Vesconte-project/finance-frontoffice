@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Card from '@/components/ui/Card'
 import Dialog from '@/components/ui/Dialog'
@@ -68,7 +68,6 @@ import {
   optionAvailability,
   parseStep,
   railValues,
-  requestGate,
   runSize,
   sectionOf,
   stepIndex,
@@ -78,8 +77,9 @@ import {
   type ComposerStep,
   type SentenceField,
 } from '@/lib/model-lab/composer-steps'
-import type { UniverseKind, UniverseRule } from '@/lib/model-lab/read-models'
-import { resolveForDraft, universeWindowKey, type UniverseResolution } from '@/lib/model-lab/universes'
+import type { UniverseKind } from '@/lib/model-lab/read-models'
+import { universeWindowKey, type UniverseResolution } from '@/lib/model-lab/universes'
+import { ruleListFollower } from '@/lib/model-lab/universe-follow'
 import { describeThesis, type ThesisSentence } from '@/lib/model-lab/thesis-sentence'
 import type { ThesisContext } from '@/lib/model-lab/theses'
 import { labHref, RUN } from '@/lib/model-lab/ia'
@@ -190,12 +190,6 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   const stockInputRef = useRef<HTMLInputElement>(null)
   const statusRef = useRef<HTMLParagraphElement>(null)
   const summaryHeadingRef = useRef<HTMLHeadingElement>(null)
-  const resolveGate = useRef(requestGate())
-  /**
-   * The rule last asked. Its list follows the test's period when it is a rule's members (`period`),
-   * never when it is the reader's own list (`own`); `asking` is a first answer still on its way.
-   */
-  const askedRule = useRef<{ kind: UniverseKind; reference: string; follows: 'asking' | 'period' | 'own' } | null>(null)
   const [runOpen, setRunOpen] = useState(false)
   const runDetailsId = useId()
   const [checksOpen, setChecksOpen] = useState(false)
@@ -245,11 +239,6 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
     [sentence, assets, rigor, values, families, diagnostics, again, reuse, initial.mode, initial.thesisId, holdout, offered, settings, hyper, hyperAsRun]
   )
   const draftJson = JSON.stringify(draft)
-  // The latest draft, for a request made after this render (a rule list asked again).
-  const draftRef = useRef(draftJson)
-  useEffect(() => {
-    draftRef.current = draftJson
-  }, [draftJson])
   const windowKey = universeWindowKey(draft)
   const levelsKey = `${quoteAttempt}:${JSON.stringify({ ...draft, rigor: null })}`
 
@@ -362,53 +351,28 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
     if (does) setSentence((current) => ({ ...current, does }))
   }
 
-  /**
-   * Build a rule's list for this draft (finance-backend ENG-707): its members are admitted by
-   * their prices in the test's own period. `again` is the same rule asked again because that
-   * period moved: the list on screen stays until the new one lands.
-   */
-  const resolve = useCallback(async (nextKind: UniverseKind, reference: string, again = false) => {
-    const rule: UniverseRule = { kind: nextKind, ref: nextKind === 'sector' || nextKind === 'country' ? reference.trim() : null, cap: null }
-    // Only the latest request's answer lands: a late list never fills a kind picked since.
-    const ticket = resolveGate.current.open()
-    askedRule.current = { kind: nextKind, reference, follows: again ? 'period' : 'asking' }
-    if (!again) {
-      setUniverseState({ phase: 'loading' })
-      setAssets([])
-    }
-    try {
-      // The list is the answer, so the draft goes without the stocks it holds now.
-      const asked = { ...(JSON.parse(draftRef.current) as Draft), assets: [] }
-      const resolution = await resolveForDraft((body) => labFetch<UniverseResolution>('universes/resolve', { method: 'POST', body }), rule, asked)
-      if (!resolveGate.current.current(ticket)) return
-      // Only a rule's members follow the test's period; a chosen list is the reader's own.
-      askedRule.current = { kind: nextKind, reference, follows: resolution.outcome === 'resolved' && resolution.membership === 'current' ? 'period' : 'own' }
-      setUniverseState({ phase: 'answered', resolution })
-      setAssets(resolution.outcome === 'resolved' ? [...resolution.tickers] : [])
-    } catch {
-      if (!resolveGate.current.current(ticket)) return
-      // A list for another period is not kept: the reader builds it again.
-      setUniverseState({ phase: 'failed' })
-      setAssets([])
-    }
-  }, [])
-
-  // The period a rule's members are admitted by moved (history, hold-out, learning or test window,
-  // benchmark): ask the same rule again, once the reader has stopped changing it.
+  // The rule list follows the test's period (finance-backend ENG-707): asked with the draft, and
+  // again when history, hold-out, learning or test window, or benchmark move.
+  const [follower] = useState(() =>
+    ruleListFollower({
+      post: (body) => labFetch<UniverseResolution>('universes/resolve', { method: 'POST', body }),
+      show: setUniverseState,
+      setAssets,
+      delayMs: QUOTE_DELAY_MS,
+    })
+  )
+  useEffect(() => follower.drafted(draft), [follower, draft])
   const resolvedWindow = useRef(windowKey)
   useEffect(() => {
     if (resolvedWindow.current === windowKey) return
     resolvedWindow.current = windowKey
-    const rule = askedRule.current
-    if (!rule || rule.follows === 'own') return
-    const timer = setTimeout(() => void resolve(rule.kind, rule.reference, true), QUOTE_DELAY_MS)
-    return () => clearTimeout(timer)
-  }, [windowKey, resolve])
+    follower.periodMoved()
+  }, [windowKey, follower])
+  useEffect(() => () => follower.leave(), [follower])
 
   function pickKind(next: UniverseKind) {
     if (next === kind) return
-    resolveGate.current.cancel()
-    askedRule.current = null
+    follower.leave()
     setKind(next)
     setUniverseState({ phase: 'idle' })
     setRuleRef('')
@@ -417,7 +381,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
       setAssets((current) => (isChosenKind(kind) ? (next === 'one' ? current.slice(0, 1) : current) : []))
     } else {
       setAssets([])
-      if (next !== 'sector' && next !== 'country') void resolve(next, '')
+      if (next !== 'sector' && next !== 'country') void follower.resolve(next, '')
     }
   }
 
@@ -667,7 +631,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                     state={universeState}
                     reference={ruleRef}
                     onRef={setRuleRef}
-                    onResolve={() => void resolve(kind, ruleRef)}
+                    onResolve={() => void follower.resolve(kind, ruleRef)}
                     onUseList={() => pickKind('list')}
                     viewer={viewer}
                   />
