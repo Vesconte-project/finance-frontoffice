@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { streamed } from './fixtures/streaming'
+import { openByAddress, RUN_ADDRESS, THESIS_ADDRESS } from './fixtures/open-by-address'
 
 /*
  * A set's variants page (round-3 board RunSet; FO-4): the kept variant's card, "By setting" with
@@ -26,9 +27,8 @@ async function openSet(page: Page, state: string) {
     ...(placeholder ? [{ name: '__clerk_db_jwt', value: 'dvb_placeholder', url: BASE }, { name: '__client_uat', value: '0', url: BASE }] : []),
   ])
   await page.goto('/lab')
-  await page.getByRole('region', { name: 'Theses', exact: true }).getByRole('link', { name: /Recent strong performers/ }).first().click()
-  await page.getByRole('link', { name: 'Open set of 27 variants' }).click()
-  await expect(page).toHaveURL(/\/lab\/runs\/[0-9a-f-]{36}$/)
+  await openByAddress(page, page.getByRole('region', { name: 'Theses', exact: true }).getByRole('link', { name: /Recent strong performers/ }).first(), THESIS_ADDRESS)
+  await openByAddress(page, page.getByRole('link', { name: 'Open set of 27 variants' }), RUN_ADDRESS)
   await expect(page.locator('[data-run-report="overview"]')).toBeVisible()
   await page.locator('[data-variants-link]').click()
   await expect(page).toHaveURL(/\/lab\/runs\/[0-9a-f-]{36}\?tab=variants$/)

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { streamed } from './fixtures/streaming'
+import { openByAddress, RUN_ADDRESS, THESIS_ADDRESS } from './fixtures/open-by-address'
 
 /*
  * Compare (FO-6) on the synthetic fixtures. Two runs of ONE job: "What changed" first,
@@ -23,8 +24,8 @@ test.beforeEach(async ({ page }) => {
 
 async function runOf(page: Page, thesis: RegExp) {
   await page.goto('/lab')
-  await page.getByRole('region', { name: 'Theses', exact: true }).getByRole('link', { name: thesis }).first().click()
-  await page.getByRole('link', { name: /^Open single run/ }).first().click()
+  await openByAddress(page, page.getByRole('region', { name: 'Theses', exact: true }).getByRole('link', { name: thesis }).first(), THESIS_ADDRESS)
+  await openByAddress(page, page.getByRole('link', { name: /^Open single run/ }).first(), RUN_ADDRESS)
   await expect(page.getByRole('heading', { level: 1, name: /^[A-Z][a-z]{2} \d{1,2} run$/ })).toBeVisible()
 }
 
@@ -36,10 +37,8 @@ const QUIET = /Quiet, low-volatility/
 async function compareWith(page: Page, thesis: RegExp) {
   const run = new URL(page.url()).pathname.split('/').pop()
   await page.goto('/lab')
-  await page.getByRole('region', { name: 'Theses', exact: true }).getByRole('link', { name: thesis }).first().click()
-  await page.getByRole('link', { name: /^Open single run/ }).first().click()
-  // The click navigates on the client: read the id once the address is the run's, not the thesis's.
-  await expect(page).toHaveURL(/\/lab\/runs\/[0-9a-f-]{36}$/)
+  await openByAddress(page, page.getByRole('region', { name: 'Theses', exact: true }).getByRole('link', { name: thesis }).first(), THESIS_ADDRESS)
+  await openByAddress(page, page.getByRole('link', { name: /^Open single run/ }).first(), RUN_ADDRESS)
   const other = new URL(page.url()).pathname.split('/').pop()
   await page.goto(`/lab/compare?runs=${run},${other}`)
   await streamed(page)
@@ -254,8 +253,8 @@ for (const plan of ['free', 'pro', 'internal'] as const) {
 test('a side card with no points ahead says the variant\'s served reason, as the variants grid does', async ({ page }) => {
   // Quiet's set of 6 serves no points ahead for some variants (a cash benchmark): the grid says "Not calculated".
   await page.goto('/lab')
-  await page.getByRole('region', { name: 'Theses', exact: true }).getByRole('link', { name: QUIET }).first().click()
-  await page.getByRole('link', { name: 'Open set of 6 variants' }).click()
+  await openByAddress(page, page.getByRole('region', { name: 'Theses', exact: true }).getByRole('link', { name: QUIET }).first(), THESIS_ADDRESS)
+  await openByAddress(page, page.getByRole('link', { name: 'Open set of 6 variants' }), RUN_ADDRESS)
   await expect(page.locator('[data-run-report="overview"]')).toBeVisible()
   const testId = new URL(page.url()).pathname.split('/').pop()
   await page.locator('[data-variants-link]').click()
