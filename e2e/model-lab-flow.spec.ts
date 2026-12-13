@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openByAddress, RUN_ADDRESS, THESIS_ADDRESS } from './fixtures/open-by-address'
 
 /*
  * The Model Lab end to end on its synthetic fixtures: pages, states and the
@@ -105,7 +106,7 @@ const GAP_REASON_4 = 'Not known'
 async function openQuietTests(page: Page) {
   await preview(page, 'role=investor')
   await page.goto('/lab')
-  await page.getByRole('link', { name: /Quiet, low-volatility stocks/ }).first().click()
+  await openByAddress(page, page.getByRole('link', { name: /Quiet, low-volatility stocks/ }).first(), THESIS_ADDRESS)
   // The runs are a block of the thesis page, not a tab.
   await expect(page.getByRole('heading', { name: 'Runs', level: 2 })).toBeVisible()
 }
@@ -116,7 +117,7 @@ async function openQuietTests(page: Page) {
  * charts, measure switch) stood on the Details tab, which no board draws (FV-36).
  */
 async function openSetVariants(page: Page, link: string) {
-  await page.getByRole('link', { name: link }).click()
+  await openByAddress(page, page.getByRole('link', { name: link }), RUN_ADDRESS)
   await expect(page.locator('[data-run-report="overview"]')).toBeVisible()
   await page.locator('[data-variants-link]').click()
   await expect(page).toHaveURL(/\?tab=variants$/)
@@ -157,7 +158,7 @@ test('a result without proof of every benchmark day says so in each cell it cann
 
 test('results that failed verification say so and offer no retry', async ({ page }) => {
   await openQuietTests(page)
-  await page.getByRole('link', { name: 'Open set of 5 variants' }).click()
+  await openByAddress(page, page.getByRole('link', { name: 'Open set of 5 variants' }), RUN_ADDRESS)
   const panel = page.locator('[data-prompt-panel][data-status="error"]')
   await expect(panel.getByRole('heading', { name: 'These results failed verification', level: 1 })).toBeVisible()
   await expect(panel).toContainText('Trying again won’t change them.')
@@ -170,7 +171,7 @@ test('an expired run has its own state and shows no numbers', async ({ page }) =
   const row = page.getByRole('listitem').filter({ hasText: 'Set of 3 variants' })
   await expect(row).toContainText('Expired')
   await expect(row).toContainText('Not recorded')
-  await row.getByRole('link', { name: 'Open set of 3 variants' }).click()
+  await openByAddress(page, row.getByRole('link', { name: 'Open set of 3 variants' }), RUN_ADDRESS)
   await expect(page.getByRole('heading', { name: 'These results were removed' })).toBeVisible()
   await expect(page.getByText('Removed after its retention period.')).toBeVisible()
   await expect(page.getByRole('table')).toHaveCount(0)
