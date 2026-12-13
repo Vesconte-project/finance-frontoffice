@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { parseCapabilities, type Capabilities } from '../lib/model-lab/capabilities'
 import { ModelLabError } from '../lib/model-lab/contract'
-import { BENCH_SUB, BOARD_WORDS, CHECK_BOARD_WORDS, BOARD_CLAIM_ROWS, BOARD_STRESS_ROWS, classesGloss, hitRule, jobFactCell, OFF_REASON_FALLBACK, POSITION_SETTINGS, RULE_SETTINGS, catalogueRows, offReason, reportChips, selectedFeatures, walkSchedule, TRADING_DAYS_PER_YEAR } from '../lib/model-lab/composer-board'
+import { BENCH_SUB, BOARD_WORDS, CHECK_BOARD_WORDS, BOARD_CLAIM_ROWS, BOARD_STRESS_ROWS, benchmarkBlock, classesGloss, hitRule, onlyForOtherJob, jobFactCell, OFF_REASON_FALLBACK, POSITION_SETTINGS, RULE_SETTINGS, catalogueRows, offReason, reportChips, selectedFeatures, walkSchedule, TRADING_DAYS_PER_YEAR } from '../lib/model-lab/composer-board'
 import { railValues, settingApplies } from '../lib/model-lab/composer-steps'
 import { DEFAULT_SENTENCE } from '../lib/model-lab/thesis-sentence'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
@@ -214,10 +214,53 @@ test('Hit means reads the rule the platform compiles the job to, and nothing for
   assert.equal(hitRule('barrier', null, 8, 4), 'Gains 8% before it loses 4%')
   assert.equal(hitRule('barrier', null, null, 4), null)
   assert.equal(hitRule('fall-less', 'SPY', null, null), null)
+  // ENG-890: the margin joins the rule only when above 0.
+  assert.equal(hitRule('outperform', 'SPY', null, null, 0.5), 'Return minus SPY\u2019s is above 0.5%')
+  assert.equal(hitRule('outperform', 'SPY', null, null, 0), 'Return minus SPY\u2019s is above 0%')
+  assert.equal(hitRule('rise', null, null, null, 2), 'Return over the hold is above 0%')
+})
+
+test('ENG-890: the benchmark block takes its words and place from the served benchmark_role only', () => {
+  const jobs = Object.fromEntries(v1().jobs.map((j) => [j.id, j]))
+  const beat = benchmarkBlock(jobs.beat)
+  assert.equal(beat?.role, 'defines_target')
+  assert.equal(beat?.place, 'hit')
+  assert.deepEqual([beat?.words.label, beat?.words.hint], ['Beat', 'Sets what counts as a hit.'])
+  for (const id of ['rise', 'barrier']) {
+    const block = benchmarkBlock(jobs[id])
+    assert.equal(block?.place, 'after')
+    assert.deepEqual([block?.words.label, block?.words.hint], ['Compared with', 'For the report. A hit stays the same.'])
+    assert.equal(block?.words.options?.cash, 'Nothing')
+  }
+  assert.equal(benchmarkBlock(jobs.signal), null)
+  assert.equal(benchmarkBlock(null), null)
+  // The role decides, not the job id: Go up served as defines_target reads "Beat".
+  const raw = structuredClone(CAPABILITIES_V1) as { jobs: Record<string, unknown>[] }
+  const rise = raw.jobs.find((j) => j.id === 'rise')!
+  rise.benchmark_role = 'defines_target'
+  assert.equal(benchmarkBlock(parseCapabilities(raw).jobs.find((j) => j.id === 'rise')!)?.words.label, 'Beat')
+  // An older backend (no facts) or an unknown role: no block, never a guess.
+  rise.benchmark_role = 'some_new_role'
+  assert.equal(benchmarkBlock(parseCapabilities(raw).jobs.find((j) => j.id === 'rise')!), null)
+  // "Judge against" is retired.
+  assert.equal(BOARD_WORDS.bench, undefined)
+})
+
+test('ENG-890: a setting whose applies_when names only the job belongs to another job; one naming another setting does not', () => {
+  const target = v1().sections.find((s) => s.id === 'target')!
+  assert.equal(onlyForOtherJob(target.settings.find((s) => s.id === 'gain')!.appliesWhen), true)
+  assert.equal(onlyForOtherJob([{ label: ['outperform'] }, { label: ['barrier'] }]), true)
+  assert.equal(onlyForOtherJob([{ bench: ['ticker'] }]), false)
+  assert.equal(onlyForOtherJob([{ label: ['barrier'], bench: ['market'] }]), false)
+  assert.equal(onlyForOtherJob(null), false)
+  assert.equal(onlyForOtherJob([]), false)
 })
 
 test('the benchmark cards and the check matrix use board words for every row they draw', () => {
-  for (const key of Object.keys(BOARD_WORDS.bench.options ?? {})) assert.ok(BENCH_SUB[key], `${key} has a card line`)
+  for (const role of ['beat', 'rise'] as const) {
+    const job = v1().jobs.find((j) => j.id === role)!
+    for (const key of Object.keys(benchmarkBlock(job)?.words.options ?? {})) assert.ok(BENCH_SUB[key], `${key} has a card line`)
+  }
   for (const id of [...BOARD_CLAIM_ROWS, ...BOARD_STRESS_ROWS, 'placebo']) {
     assert.ok(CHECK_BOARD_WORDS[id], `${id} has board words`)
     assert.doesNotMatch(CHECK_BOARD_WORDS[id], /Deflated|hash|Criteria/)
