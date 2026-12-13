@@ -730,7 +730,8 @@ export function StartByJob({ jobs, startable, counts = new Map(), viewer }: {
  * The key to the hatched band a strip draws (`rangeKey`). The marks themselves carry no key (FV,
  * 2026-12-08: the legend "Latest run, Earlier, Kept" was removed from every width). This one item
  * is drawn only when a band is, when the plan withholds it ("Locked · plan"), or as "Being built"
- * when nothing serves it (FV-34: what is withheld or not built is said); otherwise nothing.
+ * when points lines exist and none is served (FV-34: what is withheld or not built is said);
+ * otherwise nothing (also when no line is in points, ENG-826).
  */
 export function HomeLegend({ range }: { range: RangeKey }) {
   if (range.state === 'none') return null
