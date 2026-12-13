@@ -79,8 +79,8 @@ async function get(source: BffSource, p: readonly string[], query: URLSearchPara
 async function post(source: BffSource, p: readonly string[], body: unknown, key: string | null): Promise<unknown> {
   const [a, b, c] = p
   if (a === 'universes' && b === 'resolve' && p.length === 2) {
-    const { rule, tickers } = parseUniverseResolveBody(body)
-    return source.resolveUniverse(rule, tickers)
+    const { rule, tickers, draft } = parseUniverseResolveBody(body, parseDraft)
+    return source.resolveUniverse(rule, tickers, draft)
   }
   if (p.length === 1 && a === 'quotes') return source.quote(parseDraft(body))
   if (p.length === 1 && a === 'runs') {

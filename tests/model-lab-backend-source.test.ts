@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { BackendSource } from '../lib/model-lab/backend-source'
-import { ModelLabError } from '../lib/model-lab/contract'
+import { ModelLabError, type Draft } from '../lib/model-lab/contract'
+import { defaultValues } from '../lib/model-lab/params'
+import { DEFAULT_SENTENCE } from '../lib/model-lab/thesis-sentence'
 import { percent } from '../lib/model-lab/runs-view'
 import { allowanceMeter, allowanceWords } from '../lib/model-lab/composer-view'
 import { createPlatformClient } from '../lib/platform-client'
@@ -141,4 +143,40 @@ test('GET /viewer: an unknown or absent status reads as unavailable, and a quota
   assert.equal((await readQuota({ remaining: '0', limit: 100, status: 'available', reason: null })).remaining, null)
   await assert.rejects(source({ 'GET /v1/model-lab/viewer': { role: 'investor', plan: 'pro', quota: { kind: 'credits', status: 'available' } } }).src.viewer(), upstream)
   await assert.rejects(source({ 'GET /v1/model-lab/viewer': { role: 'investor', plan: 'pro' } }).src.viewer(), upstream)
+})
+
+
+test('ENG-707: the resolve request carries the draft as the quote sends it, and leaves it out when there is none', async () => {
+  const rule = { kind: 'sector', ref: 'Technology', cap: null } as const
+  const answer = {
+    rule, resolved: { tickers: ['AAPL'], count: 1, as_of: '2026-12-05', dataset_sha256: 'a', universe_sha256: 'b', membership: 'current', cap_basis: 'today' },
+    dropped: [{ ticker: 'NEWBIG', reason: 'thin_history' }], size: null, availability: { state: 'available', reason: null },
+    limit: { id: 'current_members', text: "Today's members only. Stocks that left or were delisted are missing." }, unavailable: { size: 'needs_history' },
+  }
+  const { src, calls } = source({ 'POST /v1/model-lab/universes/resolve': answer })
+  const draft: Draft = {
+    sentence: { ...DEFAULT_SENTENCE }, assets: [], rigor: 'standard', values: defaultValues(), families: ['Momentum'],
+    diagnostics: { scout: true, decay: true, robust: true, lookahead: true }, reuseTestId: null, thesisId: null, registerCandidate: false,
+    holdout: { months: 12 },
+  }
+  const read = await src.resolveUniverse(rule, null, draft)
+  assert.equal(read.outcome === 'resolved' && read.capBasis, 'today')
+  const sent = calls[0].body as { account_id: string; rule: unknown; draft: Record<string, unknown> }
+  assert.deepEqual(Object.keys(sent).sort(), ['account_id', 'draft', 'rule'])
+  // The platform's spelling, as `POST /quotes` sends the same draft; no account id inside it.
+  assert.deepEqual(Object.keys(sent.draft).sort(), ['assets', 'diagnostics', 'families', 'holdout', 'register_candidate', 'reuse_test_id', 'rigor', 'sentence', 'thesis_id', 'values'])
+  assert.deepEqual([sent.draft.assets, sent.draft.holdout, sent.draft.register_candidate], [[], { months: 12 }, false])
+  await src.quote(draft).catch(() => undefined)
+  const quoted = calls.find((c) => c.url.startsWith('/v1/model-lab/quotes'))?.body as Record<string, unknown>
+  assert.deepEqual(sent.draft, Object.fromEntries(Object.entries(quoted).filter(([key]) => key !== 'account_id')))
+  await src.resolveUniverse(rule)
+  assert.deepEqual(Object.keys(calls.at(-1)?.body as object).sort(), ['account_id', 'rule'])
+})
+
+test('ENG-707: a platform that refuses the body answers invalid, which the composer asks again without the draft', async () => {
+  const fetcher = (async () => new Response('{"detail":"x"}', { status: 422 })) as typeof fetch
+  const request = createPlatformClient({ baseUrl: 'http://localhost', getToken: async () => 'token', fetcher })
+  const Ctor = BackendSource as unknown as new (s: unknown) => BackendSource
+  const src = new Ctor({ request, account: { id: ACCOUNT }, clerkUserId: 'user_x', userId: ACCOUNT })
+  await assert.rejects(src.resolveUniverse({ kind: 'etf', ref: null, cap: null }), (e: unknown) => e instanceof ModelLabError && e.code === 'invalid')
 })

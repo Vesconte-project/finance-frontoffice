@@ -153,11 +153,17 @@ export class BackendSource implements ModelLabSource {
   }
   /**
    * BE-5 is not served yet: a 404 is the honest "not open" answer, as the panels read a 404,
-   * never a list invented in its place. The body is the one the BFF checked, rebuilt.
+   * never a list invented in its place. The body is the one the BFF checked, rebuilt. `draft`
+   * (ENG-707) goes as the quote sends it, so the list is resolved for that test's period.
    */
-  async resolveUniverse(rule: UniverseRule, tickers: readonly string[] | null = null): Promise<UniverseResolution> {
+  async resolveUniverse(rule: UniverseRule, tickers: readonly string[] | null = null, draft: Draft | null = null): Promise<UniverseResolution> {
     try {
-      const body = { account_id: this.session.account.id, rule: { kind: rule.kind, ref: rule.ref, cap: rule.cap }, ...(tickers ? { tickers: [...tickers] } : {}) }
+      const body = {
+        account_id: this.session.account.id,
+        rule: { kind: rule.kind, ref: rule.ref, cap: rule.cap },
+        ...(tickers ? { tickers: [...tickers] } : {}),
+        ...(draft ? { draft: platformBody({ ...draft }) } : {}),
+      }
       const response = await this.session.request('/model-lab/universes/resolve', { method: 'POST', body })
       return parseUniverseResolution(await response.json(), rule)
     } catch (error) {

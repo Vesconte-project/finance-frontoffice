@@ -68,7 +68,6 @@ import {
   optionAvailability,
   parseStep,
   railValues,
-  requestGate,
   runSize,
   sectionOf,
   stepIndex,
@@ -78,8 +77,9 @@ import {
   type ComposerStep,
   type SentenceField,
 } from '@/lib/model-lab/composer-steps'
-import type { UniverseKind, UniverseRule } from '@/lib/model-lab/read-models'
-import type { UniverseResolution } from '@/lib/model-lab/universes'
+import type { UniverseKind } from '@/lib/model-lab/read-models'
+import { universeWindowKey, type UniverseResolution } from '@/lib/model-lab/universes'
+import { ruleListFollower, runAllowed } from '@/lib/model-lab/universe-follow'
 import { describeThesis, type ThesisSentence } from '@/lib/model-lab/thesis-sentence'
 import type { ThesisContext } from '@/lib/model-lab/theses'
 import { labHref, RUN } from '@/lib/model-lab/ia'
@@ -152,6 +152,8 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   const [kind, setKind] = useState<UniverseKind>(() => (initial.assets.length > 0 ? kindOfAssets(initial.assets) : 'list'))
   const [ruleRef, setRuleRef] = useState('')
   const [universeState, setUniverseState] = useState<UniverseState>({ phase: 'idle' })
+  // A rule list being asked again for a moved period: the one on screen is for the period before.
+  const [listUpdating, setListUpdating] = useState(false)
   const again = initial.settings ?? null
   const [rigor, setRigor] = useState<Rigor>(again?.rigor ?? 'standard')
   const [values, setValues] = useState<Record<string, ParamValue[]>>(() => (again ? copyValues(again.values) : initialValues(capabilities)))
@@ -190,7 +192,6 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   const stockInputRef = useRef<HTMLInputElement>(null)
   const statusRef = useRef<HTMLParagraphElement>(null)
   const summaryHeadingRef = useRef<HTMLHeadingElement>(null)
-  const resolveGate = useRef(requestGate())
   const [runOpen, setRunOpen] = useState(false)
   const runDetailsId = useId()
   const [checksOpen, setChecksOpen] = useState(false)
@@ -240,6 +241,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
     [sentence, assets, rigor, values, families, diagnostics, again, reuse, initial.mode, initial.thesisId, holdout, offered, settings, hyper, hyperAsRun]
   )
   const draftJson = JSON.stringify(draft)
+  const windowKey = universeWindowKey(draft)
   const levelsKey = `${quoteAttempt}:${JSON.stringify({ ...draft, rigor: null })}`
 
   useEffect(() => {
@@ -351,26 +353,29 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
     if (does) setSentence((current) => ({ ...current, does }))
   }
 
-  async function resolve(nextKind: UniverseKind, reference: string) {
-    const rule: UniverseRule = { kind: nextKind, ref: nextKind === 'sector' || nextKind === 'country' ? reference.trim() : null, cap: null }
-    // Only the latest request's answer lands: a late list never fills a kind picked since.
-    const ticket = resolveGate.current.open()
-    setUniverseState({ phase: 'loading' })
-    setAssets([])
-    try {
-      const resolution = await labFetch<UniverseResolution>('universes/resolve', { method: 'POST', body: { rule } })
-      if (!resolveGate.current.current(ticket)) return
-      setUniverseState({ phase: 'answered', resolution })
-      if (resolution.outcome === 'resolved') setAssets([...resolution.tickers])
-    } catch {
-      if (!resolveGate.current.current(ticket)) return
-      setUniverseState({ phase: 'failed' })
-    }
-  }
+  // The rule list follows the test's period (finance-backend ENG-707): asked with the draft, and
+  // again when history, hold-out, learning or test window, or benchmark move.
+  const [follower] = useState(() =>
+    ruleListFollower({
+      post: (body) => labFetch<UniverseResolution>('universes/resolve', { method: 'POST', body }),
+      show: setUniverseState,
+      setAssets,
+      updating: setListUpdating,
+      delayMs: QUOTE_DELAY_MS,
+    })
+  )
+  useEffect(() => follower.drafted(draft), [follower, draft])
+  const resolvedWindow = useRef(windowKey)
+  useEffect(() => {
+    if (resolvedWindow.current === windowKey) return
+    resolvedWindow.current = windowKey
+    follower.periodMoved()
+  }, [windowKey, follower])
+  useEffect(() => () => follower.leave(), [follower])
 
   function pickKind(next: UniverseKind) {
     if (next === kind) return
-    resolveGate.current.cancel()
+    follower.leave()
     setKind(next)
     setUniverseState({ phase: 'idle' })
     setRuleRef('')
@@ -379,7 +384,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
       setAssets((current) => (isChosenKind(kind) ? (next === 'one' ? current.slice(0, 1) : current) : []))
     } else {
       setAssets([])
-      if (next !== 'sector' && next !== 'country') void resolve(next, '')
+      if (next !== 'sector' && next !== 'country') void follower.resolve(next, '')
     }
   }
 
@@ -422,7 +427,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   }
 
   async function submit() {
-    if (!quote || quoteState !== 'ready' || quote.findings.some((f) => f.severity === 'block') || noStocks || free || sending) return
+    if (!quote || !canSubmit) return
     // Run waits out the server's Retry-After as the dialog's Try again does.
     if (wait !== null && Date.now() < wait.at) return
     if (!keyRef.current || keyRef.current.draft !== draftJson) keyRef.current = { draft: draftJson, key: newIdempotencyKey() }
@@ -466,7 +471,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   }
 
   const blocked = quote?.findings.some((f) => f.severity === 'block') ?? false
-  const canSubmit = quoteNeeded && quoteState === 'ready' && quote !== null && !blocked && !sending
+  const canSubmit = runAllowed({ quoteNeeded, quoteReady: quoteState === 'ready' && quote !== null, blocked, sending, listUpdating })
   // Ready, but inside the server's wait: Run stays focusable and counts down instead of sending.
   const holding = canSubmit && waitLeft > 0
   const shownQuote = quoteNeeded && quoteState !== 'failed' ? quote : null
@@ -627,9 +632,10 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                   <RuleUniverse
                     universe={universe}
                     state={universeState}
+                    updating={listUpdating}
                     reference={ruleRef}
                     onRef={setRuleRef}
-                    onResolve={() => void resolve(kind, ruleRef)}
+                    onResolve={() => void follower.resolve(kind, ruleRef)}
                     onUseList={() => pickKind('list')}
                     viewer={viewer}
                   />
@@ -920,7 +926,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
             ) : quoteState === 'failed' ? (
               <QuoteFailed onRetry={() => setQuoteAttempt((n) => n + 1)} />
             ) : (
-              <div className={cn('space-y-3', quoteState === 'loading' && shownQuote && 'opacity-60')} aria-busy={quoteState !== 'ready'}>
+              <div className={cn('space-y-3', (quoteState === 'loading' || listUpdating) && shownQuote && 'opacity-60')} aria-busy={quoteState !== 'ready' || listUpdating}>
                 {shownQuote ? (
                   <div className="space-y-3" aria-live="polite">
                     <FindingStatus findings={shownQuote.findings} statusRef={statusRef} id={statusId} />

@@ -1,4 +1,4 @@
-import { ModelLabError } from './contract'
+import { ModelLabError, type Draft } from './contract'
 import { readJob, type Job } from './jobs'
 import type { Capabilities } from './capabilities'
 import type { RunIndexPage } from './run-index'
@@ -51,7 +51,7 @@ export type LabReadModels = {
    * A rule resolved to today's tickers. `tickers` carries a chosen list (`one`, `list`) and is
    * null for every rule kind. A platform without the route answers `not_open`, never an error.
    */
-  resolveUniverse(rule: UniverseRule, tickers?: readonly string[] | null): Promise<UniverseResolution>
+  resolveUniverse(rule: UniverseRule, tickers?: readonly string[] | null, draft?: Draft | null): Promise<UniverseResolution>
 }
 
 const invalid = (): never => {
@@ -129,17 +129,20 @@ export function runsQueryString(query: RunsQuery): string {
  *
  * `tickers` is a frontoffice assumption (FO-1): N-decisions fixes no body for a chosen list.
  */
-export function parseUniverseResolveBody(body: unknown): Readonly<{ rule: UniverseRule; tickers: readonly string[] | null }> {
-  if (!isRecord(body) || Object.keys(body).some((k) => k !== 'rule' && k !== 'tickers')) return invalid()
+export function parseUniverseResolveBody(body: unknown, readDraft: (raw: unknown) => Draft = invalid): Readonly<{ rule: UniverseRule; tickers: readonly string[] | null; draft: Draft | null }> {
+  if (!isRecord(body) || Object.keys(body).some((k) => k !== 'rule' && k !== 'tickers' && k !== 'draft')) return invalid()
   const rule = parseRule(body.rule)
   const chosen = CHOSEN_KINDS.includes(rule.kind)
   if ((rule.ref !== null) !== REF_KINDS.includes(rule.kind)) invalid()
   if (chosen && rule.cap !== null) invalid()
-  if (!chosen) return body.tickers === undefined ? { rule, tickers: null } : invalid()
+  // ENG-707: the test the list is for, checked by the caller's reader (the BFF passes the one the
+  // quote uses; this module does not import it); absent as before.
+  const draft = body.draft === undefined ? null : readDraft(body.draft)
+  if (!chosen) return body.tickers === undefined ? { rule, tickers: null, draft } : invalid()
   const tickers = body.tickers
   if (!Array.isArray(tickers) || tickers.length < 1 || tickers.length > (rule.kind === 'one' ? 1 : 100)) return invalid()
   if (!tickers.every((t) => typeof t === 'string' && TICKER.test(t)) || new Set(tickers).size !== tickers.length) invalid()
-  return { rule, tickers: tickers as string[] }
+  return { rule, tickers: tickers as string[], draft }
 }
 
 /** The rule alone, as FO-0 read it: `{ "rule": { kind, ref?, cap? } }`. */

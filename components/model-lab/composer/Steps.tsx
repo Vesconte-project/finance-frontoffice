@@ -41,7 +41,7 @@ import { BeingBuiltCell } from '@/components/ui/BeingBuilt'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import { BOARD_WORDS, OFF_REASON_FALLBACK, SETTING_PICKS, TRACK_SETTINGS, offReason } from '@/lib/model-lab/composer-board'
 import type { UniverseKind } from '@/lib/model-lab/read-models'
-import { MEMBERS_TODAY, droppedReasonText, type UniverseResolution } from '@/lib/model-lab/universes'
+import { MEMBERS_TODAY, droppedReasonText, kindLimitLine, limitLine, type UniverseResolution } from '@/lib/model-lab/universes'
 import type { ThesisSentence } from '@/lib/model-lab/thesis-sentence'
 import { formatDay } from '@/lib/format-date'
 import { cn } from '@/lib/utils'
@@ -613,6 +613,7 @@ export function UniversePicker({
 export function RuleUniverse({
   universe,
   state,
+  updating = false,
   reference,
   onRef,
   onResolve,
@@ -621,6 +622,8 @@ export function RuleUniverse({
 }: {
   universe: CapabilityUniverse
   state: UniverseState
+  /** The list is being asked again for a moved period: the one shown is for the period before. */
+  updating?: boolean
   reference: string
   onRef: (next: string) => void
   onResolve: () => void
@@ -629,6 +632,8 @@ export function RuleUniverse({
 }) {
   const inputId = useId()
   const needsRef = universe.kind === 'sector' || universe.kind === 'country'
+  // A list made for this test carries the platform's own limit text: it is said once, under the list.
+  const kindLimit = kindLimitLine(universe.limit?.text ?? null, state.phase === 'answered' ? state.resolution : null)
   return (
     <div className="space-y-3" data-rule-universe={universe.kind}>
       {needsRef ? (
@@ -653,15 +658,15 @@ export function RuleUniverse({
           <button type="submit" disabled={!reference.trim() || state.phase === 'loading'} className={cn(buttonClass({ variant: 'secondary', size: 'md' }), 'disabled:opacity-50')}>Build list</button>
         </form>
       ) : null}
-      {universe.limit ? (
-        <p className="text-caption text-content-muted" data-universe-limit="">{universe.limit.text}</p>
+      {kindLimit ? (
+        <p className="text-caption text-content-muted" data-universe-limit="">{kindLimit}</p>
       ) : null}
-      <RuleAnswer state={state} onResolve={onResolve} onUseList={onUseList} viewer={viewer} />
+      <RuleAnswer state={state} updating={updating} onResolve={onResolve} onUseList={onUseList} viewer={viewer} />
     </div>
   )
 }
 
-function RuleAnswer({ state, onResolve, onUseList, viewer }: { state: UniverseState; onResolve: () => void; onUseList: () => void; viewer: Viewer }) {
+function RuleAnswer({ state, updating, onResolve, onUseList, viewer }: { state: UniverseState; updating: boolean; onResolve: () => void; onUseList: () => void; viewer: Viewer }) {
   const [all, setAll] = useState(false)
   if (state.phase === 'idle') return null
   if (state.phase === 'loading') return <p className="text-caption text-content-muted" role="status" aria-busy="true">Building the list…</p>
@@ -686,12 +691,13 @@ function RuleAnswer({ state, onResolve, onUseList, viewer }: { state: UniverseSt
   }
   const shown = all ? r.tickers : r.tickers.slice(0, 12)
   return (
-    <div className="space-y-2" data-universe-answer="resolved">
+    <div className={cn('space-y-2', updating && 'opacity-60')} data-universe-answer="resolved" aria-busy={updating || undefined}>
+      {updating ? <p className="text-caption text-content-muted" role="status">Updating the list…</p> : null}
       <p className="font-mono text-label-sm tabular-nums text-content-primary">
         {r.count} {r.count === 1 ? 'stock' : 'stocks'}
         {formatDay(r.asOf) ? <span className="text-content-muted"> · as of {formatDay(r.asOf)}</span> : null}
       </p>
-      {r.membership === 'current' && r.limit ? <p className="text-caption text-content-primary" data-universe-limit="">{MEMBERS_TODAY}</p> : null}
+      {limitLine(r) ? <p className="text-caption text-content-primary" data-universe-limit="" data-cap-basis={r.capBasis ?? undefined}>{limitLine(r)}</p> : null}
       <ul className="flex flex-wrap gap-1.5" aria-label="Stocks in this list">
         {shown.map((t) => (
           <li key={t} className="rounded-sm border border-[var(--line)] px-2 py-0.5 font-mono text-caption text-content-primary">{t}</li>

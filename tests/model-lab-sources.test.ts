@@ -2,16 +2,19 @@ import assert from 'node:assert/strict'
 import test, { beforeEach } from 'node:test'
 import { handleModelLabRequest, type BffRequest } from '../lib/model-lab/bff'
 import { CAPABILITY_STATES, UNKNOWN_KIND_REASON, UNKNOWN_STATE_REASON, capabilityTag, exitgapBelowConf, parseCapabilities, whenHolds } from '../lib/model-lab/capabilities'
-import { ModelLabError } from '../lib/model-lab/contract'
+import { ModelLabError, type Draft } from '../lib/model-lab/contract'
 import { CAPABILITIES_RICH } from '../lib/model-lab/fixtures/capabilities-rich'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
 import { LOCKED_PLAN_REASONS } from '../lib/model-lab/fixtures/capabilities'
 import { coverage, COVERAGE_NON_US, COVERAGE_SYMBOLS } from '../lib/model-lab/fixtures/coverage'
 import { HEAVY_THESES, decodeRunCursor, encodeRunCursor } from '../lib/model-lab/fixtures/run-index'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld, parseFixtureState, type FixtureState } from '../lib/model-lab/fixtures/source'
+import { parseDraft } from '../lib/model-lab/validate'
 import { parseRunsQuery, parseUniverseResolveBody, runsQueryString, type RunsQuery } from '../lib/model-lab/read-models'
 import { parseRunIndex, type RunIndexPage } from '../lib/model-lab/run-index'
-import { MEMBERS_TODAY, parseUniverseResolution, type UniverseResolution } from '../lib/model-lab/universes'
+import { MEMBERS_TODAY, TEST_PERIOD_LIMIT, droppedReasonText, kindLimitLine, limitLine, servesOwnLimit, parseUniverseResolution, resolveForDraft, universeWindowKey, type UniverseResolution } from '../lib/model-lab/universes'
+import { defaultValues } from '../lib/model-lab/params'
+import { DEFAULT_SENTENCE } from '../lib/model-lab/thesis-sentence'
 import { pricesOnFile, type SpanEnd } from '../lib/model-lab/price-spans'
 import { reasonText, reasonWord } from '../lib/model-lab/results'
 
@@ -523,8 +526,8 @@ test('prices on file: served days on one axis, the years used outlined, null day
 })
 
 test('the resolve body: tickers for a chosen list, a ref for sector and country, nothing else', () => {
-  assert.deepEqual(parseUniverseResolveBody({ rule: { kind: 'list' }, tickers: ['AAPL', 'MSFT'] }), { rule: { kind: 'list', ref: null, cap: null }, tickers: ['AAPL', 'MSFT'] })
-  assert.deepEqual(parseUniverseResolveBody({ rule: { kind: 'country', ref: 'PT' } }), { rule: { kind: 'country', ref: 'PT', cap: null }, tickers: null })
+  assert.deepEqual(parseUniverseResolveBody({ rule: { kind: 'list' }, tickers: ['AAPL', 'MSFT'] }), { rule: { kind: 'list', ref: null, cap: null }, tickers: ['AAPL', 'MSFT'], draft: null })
+  assert.deepEqual(parseUniverseResolveBody({ rule: { kind: 'country', ref: 'PT' } }), { rule: { kind: 'country', ref: 'PT', cap: null }, tickers: null, draft: null })
   for (const body of [
     { rule: { kind: 'list' } },
     { rule: { kind: 'one' }, tickers: ['AAPL', 'MSFT'] },
@@ -559,4 +562,150 @@ test('the BFF serves the three routes through the source', async () => {
   assert.equal(refused.status, 422)
   const absent = await call(new FixtureSource({ ...DEFAULT_FIXTURE_STATE, capabilities: 'absent' }), { method: 'GET', parts: ['capabilities'] })
   assert.equal(absent.status, 404)
+})
+
+/* ---------- ENG-707: a rule list resolved for one test's period ---------- */
+
+const testDraft = (patch: Partial<Draft> = {}): Draft => ({
+  sentence: { ...DEFAULT_SENTENCE },
+  assets: [],
+  rigor: 'standard',
+  values: defaultValues(),
+  families: ['Momentum'],
+  diagnostics: { scout: true, decay: true, robust: true, lookahead: true },
+  reuseTestId: null,
+  thesisId: null,
+  registerCandidate: false,
+  ...patch,
+})
+const CAP_TEXT = "Today's sector, country and fund type. Each stock has a year of prices in this test's period. The largest are chosen by today's market value, not their value when the test starts."
+
+test('ENG-707: the resolve body may carry the draft, checked as the quote checks it', () => {
+  const rule = { kind: 'sector', ref: 'Technology', cap: null } as const
+  assert.equal(parseUniverseResolveBody({ rule }).draft, null)
+  const read = parseUniverseResolveBody({ rule, draft: testDraft({ holdout: { months: 12 } }) }, parseDraft)
+  assert.deepEqual([read.draft?.assets, read.draft?.holdout], [[], { months: 12 }])
+  // A chosen list takes it too; the platform does not filter that list.
+  assert.deepEqual(parseUniverseResolveBody({ rule: { kind: 'list' }, tickers: ['AAPL'], draft: testDraft() }, parseDraft).tickers, ['AAPL'])
+  invalid(() => parseUniverseResolveBody({ rule, draft: {} }, parseDraft))
+  invalid(() => parseUniverseResolveBody({ rule, draft: { ...testDraft(), rigor: 'wild' } }, parseDraft))
+  invalid(() => parseUniverseResolveBody({ rule, draft: null }, parseDraft))
+  invalid(() => parseUniverseResolveBody({ rule, draft: testDraft(), extra: 1 }, parseDraft))
+  // Without a reader a draft is refused, never passed on unchecked.
+  invalid(() => parseUniverseResolveBody({ rule, draft: testDraft() }))
+})
+
+test('ENG-707: the answer reads the basis of a cut, and only the word this site knows', () => {
+  const OLD_TEXT = "Today's members only. Stocks that left or were delisted are missing."
+  const rule = { kind: 'sector', ref: 'Technology', cap: null } as const
+  const body = (resolvedPatch: Json = {}, patch: Json = {}): Json => ({
+    rule, resolved: { tickers: ['AAPL', 'MSFT'], count: 2, as_of: '2026-12-05', dataset_sha256: 'a', universe_sha256: 'b', membership: 'current', ...resolvedPatch },
+    dropped: [{ ticker: 'NEWBIG', reason: 'thin_history' }, { ticker: 'SMALL', reason: 'over_cap' }], size: null,
+    availability: { state: 'available', reason: null }, limit: { id: 'current_members', text: OLD_TEXT }, ...patch,
+  })
+  // A list made for a test and cut to the largest, as the platform serves it: its own words,
+  // which name the basis; the stocks that left have their words.
+  const cut = resolved(parseUniverseResolution(body({ cap_basis: 'today' }, { limit: { id: TEST_PERIOD_LIMIT.id, text: CAP_TEXT } }), rule))
+  assert.equal(cut.capBasis, 'today')
+  assert.equal(limitLine(cut), CAP_TEXT)
+  assert.equal(kindLimitLine(OLD_TEXT, cut), null, 'the kind\'s limit is not said above it as well')
+  assert.deepEqual(cut.dropped.map((d) => droppedReasonText(d.reason)), ['Too little price history', 'Outside the largest by market value'])
+  // Without a draft (or an older platform) the limit is `current_members`: the line is today's
+  // constant and the kind's limit stays above it. Only the word `today` is read as a basis.
+  for (const absent of [{}, { cap_basis: null }, { cap_basis: 'at_start' }, { cap_basis: 7 }]) {
+    const plain = resolved(parseUniverseResolution(body(absent), rule))
+    assert.equal(plain.capBasis, null)
+    assert.equal(limitLine(plain), MEMBERS_TODAY)
+    assert.equal(kindLimitLine(OLD_TEXT, plain), OLD_TEXT)
+  }
+  // Before any answer, and for an answer that is not a list, the kind's limit is shown.
+  assert.equal(kindLimitLine(OLD_TEXT, null), OLD_TEXT)
+  assert.equal(kindLimitLine(null, null), null)
+  // A list made for a test and not cut (finance-backend `test_period_members`): its own words.
+  const made = resolved(parseUniverseResolution(body({}, { limit: TEST_PERIOD_LIMIT }), rule))
+  assert.deepEqual([made.capBasis, servesOwnLimit(made), limitLine(made), kindLimitLine(OLD_TEXT, made)], [null, true, TEST_PERIOD_LIMIT.text, null])
+  assert.doesNotMatch(TEST_PERIOD_LIMIT.text, /missing|delisted/)
+  assert.equal(servesOwnLimit(resolved(parseUniverseResolution(body(), rule))), false)
+  // A watchlist cut to the largest for a test: a basis, and no limit line (the list is the reader's).
+  const own = resolved(parseUniverseResolution(body({ membership: 'chosen', cap_basis: 'today' }, { limit: null }), { kind: 'watchlist', ref: null, cap: null }))
+  assert.deepEqual([own.capBasis, limitLine(own)], ['today', null])
+  // Every stock left out: an empty list is still an answer, with its reasons.
+  const none = resolved(parseUniverseResolution(body({ tickers: [], count: 0 }), rule))
+  assert.deepEqual([none.count, none.dropped.length, limitLine(none)], [0, 2, MEMBERS_TODAY])
+})
+
+test('ENG-707: the window key moves with what places the test period, and with nothing else', () => {
+  const base = testDraft()
+  const key = universeWindowKey(base)
+  const moved: Partial<Draft>[] = [
+    { values: { ...base.values, history: [8] } },
+    { values: { ...base.values, train: [252] } },
+    { values: { ...base.values, test: [21] } },
+    { values: { ...base.values, bench: ['small-caps'] } },
+    { holdout: { months: 12 } },
+  ]
+  for (const patch of moved) assert.notEqual(universeWindowKey(testDraft(patch)), key, JSON.stringify(patch))
+  assert.notEqual(universeWindowKey(testDraft({ holdout: { months: 12 } })), universeWindowKey(testDraft({ holdout: { months: 18 } })))
+  const same: Partial<Draft>[] = [
+    { assets: ['AAPL'] },
+    { rigor: 'thorough' },
+    { families: ['Value'] },
+    { values: { ...base.values, conf: [70] } },
+    { values: { ...base.values, model: ['logit'] } },
+  ]
+  for (const patch of same) assert.equal(universeWindowKey(testDraft(patch)), key, JSON.stringify(patch))
+})
+
+test('ENG-707: a request refused as invalid is asked again without the draft; another failure is not', async () => {
+  const rule = { kind: 'sector', ref: 'Technology', cap: null } as const
+  const answer = await wired().resolveUniverse(rule)
+  const asked: boolean[] = []
+  const post = (fail: ModelLabError | null) => async (body: { draft?: Draft }) => {
+    asked.push(body.draft !== undefined)
+    if (fail && body.draft) throw fail
+    return answer
+  }
+  assert.equal(await resolveForDraft(post(null), rule, testDraft()), answer)
+  assert.deepEqual(asked.splice(0), [true])
+  // A platform that takes no draft, or a draft it does not take yet: today's list, as before.
+  assert.equal(await resolveForDraft(post(new ModelLabError('invalid')), rule, testDraft()), answer)
+  assert.deepEqual(asked.splice(0), [true, false])
+  for (const code of ['upstream', 'unauthenticated', 'rate-limited'] as const) {
+    await assert.rejects(resolveForDraft(post(new ModelLabError(code)), rule, testDraft()), (e: unknown) => e instanceof ModelLabError && e.code === code)
+    assert.deepEqual(asked.splice(0), [true], code)
+  }
+  // Refused without the draft as well: the failure is the reader's to see.
+  const always = async () => { throw new ModelLabError('invalid') }
+  await assert.rejects(resolveForDraft(always, rule, testDraft()), (e: unknown) => e instanceof ModelLabError && e.code === 'invalid')
+})
+
+test('ENG-707: the fixture answers a draft as the platform does, and without one as before', async () => {
+  const us = { kind: 'country', ref: 'US', cap: null } as const
+  const tech = { kind: 'sector', ref: 'Technology', cap: null } as const
+  const before = resolved(await wired().resolveUniverse(us))
+  assert.deepEqual([before.count, before.capBasis, limitLine(before)], [100, null, MEMBERS_TODAY])
+  // The same list, now saying what the cut was made by.
+  const cut = resolved(await wired().resolveUniverse(us, null, testDraft()))
+  assert.deepEqual(cut.tickers, before.tickers)
+  assert.deepEqual([cut.capBasis, limitLine(cut)], ['today', CAP_TEXT])
+  // No cut, no basis: the same list, under the limit of a list made for a test.
+  const whole = resolved(await wired().resolveUniverse(tech, null, testDraft()))
+  const plain = resolved(await wired().resolveUniverse(tech))
+  assert.deepEqual({ ...whole, limit: plain.limit }, plain)
+  assert.deepEqual([whole.capBasis, limitLine(whole), limitLine(plain)], [null, TEST_PERIOD_LIMIT.text, MEMBERS_TODAY])
+  // `thin-history`: stocks short of a year leave the list, never a place among the largest.
+  const thin = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, universes: 'thin-history' }, undefined, () => NOW)
+  assert.deepEqual(resolved(await thin.resolveUniverse(tech)), resolved(await wired().resolveUniverse(tech)))
+  const left = resolved(await thin.resolveUniverse(us, null, testDraft({ holdout: { months: 12 } })))
+  const out = left.dropped.filter((d) => d.reason === 'thin_history').map((d) => d.ticker)
+  assert.ok(out.length > 0 && out.every((t) => !left.tickers.includes(t)))
+  assert.deepEqual([left.count, left.capBasis], [100, 'today'])
+  assert.ok(before.tickers.some((t) => out.includes(t)), 'a stock among today\'s largest left, and the next took its place')
+  // Through the BFF, as the composer asks.
+  const ask = (body: unknown): BffRequest => ({ method: 'POST', parts: ['universes', 'resolve'], body, idempotencyKey: null })
+  const viaBff = await handleModelLabRequest(thin, ask({ rule: us, draft: testDraft({ holdout: { months: 12 } }) }))
+  assert.deepEqual([viaBff.status, viaBff.body], [200, left])
+  // A draft this site could not send is refused before the platform is asked: the composer then asks without it.
+  const refused = await handleModelLabRequest(thin, ask({ rule: us, draft: { ...testDraft(), rigor: 'wild' } }))
+  assert.deepEqual([refused.status, (refused.body as { error: string }).error], [422, 'invalid'])
 })

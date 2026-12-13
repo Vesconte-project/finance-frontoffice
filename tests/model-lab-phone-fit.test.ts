@@ -99,16 +99,11 @@ test('only the latest universe request may land; switching kind drops a late ans
   assert.equal(gate.current(again), true)
 })
 
-test('the composer checks the gate before applying a resolver answer, and pickKind cancels', () => {
+test('the composer asks rule lists through the follower, and pickKind leaves the rule', () => {
+  // What the follower does with the gate is tested on the follower itself (model-lab-universe-follow).
   const composer = read('components/model-lab/Composer.tsx')
-  const resolve = composer.slice(composer.indexOf('async function resolve('), composer.indexOf('function pickKind('))
-  assert.match(resolve, /const ticket = resolveGate\.current\.open\(\)/)
-  const answered = resolve.indexOf("setUniverseState({ phase: 'answered'")
-  const guard = resolve.indexOf('if (!resolveGate.current.current(ticket)) return')
-  assert.ok(guard > 0 && guard < answered, 'the guard comes before the answer is applied')
-  assert.equal(resolve.match(/if \(!resolveGate\.current\.current\(ticket\)\) return/g)?.length, 2, 'the failure path is guarded too')
   const pick = composer.slice(composer.indexOf('function pickKind('), composer.indexOf('function applyFix('))
-  assert.match(pick, /resolveGate\.current\.cancel\(\)/)
+  assert.match(pick, /follower\.leave\(\)/)
 })
 
 /* ---------- "Change values" reaches a setting on another step ---------- */
