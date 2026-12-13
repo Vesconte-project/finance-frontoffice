@@ -159,7 +159,8 @@ export type FixtureState = Readonly<{
   /** BE-40 "Used by": served, served with a model not read, off (`not_yet`), not installed (404) or failing. Below the internal plan it answers 403, as the backend does. */
   featureUse: 'served' | 'partial' | 'off' | 'absent' | 'fail'
   /** The Feature Lab's statistics: made up (fixtures only, FV-37) or none (as production). */
-  featureStats: 'made-up' | 'none'
+  /** `made-up`: board statistics, the map and the raw-return evidence; `map`: the label-free map only (stage A); `none`: nothing served. */
+  featureStats: 'made-up' | 'map' | 'none'
   // Feature Lab unit: end
   /** Models unit, BE-42: who can join a panel served (`on`), the flag off (`off`, production today), the route absent (404), or failing. */
   join: 'on' | 'off' | 'absent' | 'fail'
@@ -217,7 +218,7 @@ const CHOICES = {
   // Feature Lab unit.
   catalogue: ['off', 'on'],
   featureUse: ['served', 'partial', 'off', 'absent', 'fail'],
-  featureStats: ['made-up', 'none'],
+  featureStats: ['made-up', 'map', 'none'],
   // Models unit.
   join: ['on', 'off', 'absent', 'fail'],
   models: ['served', 'locked'],
@@ -1592,7 +1593,7 @@ export class FixtureSource implements ModelLabSource {
   /** The engine's label-free map (written on the same synthetic panel), through the backend source's reader. */
   async featureMap(): Promise<FeatureMap | null> {
     if (this.state.plan !== 'internal') throw new ModelLabError('forbidden')
-    if (this.state.featureStats !== 'made-up') return null
+    if (this.state.featureStats === 'none') return null
     const map = parseMapResponse({ artifact: structuredClone(FEATURE_MAP_SYNTHETIC), exposure: null })
     if (!map) throw new ModelLabError('upstream')
     return map

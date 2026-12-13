@@ -10,9 +10,10 @@ import { BE40_CATALOGUE } from '../lib/model-lab/fixtures/feature-catalogue'
 import { withBe40Catalogue, withoutCatalogue } from '../lib/model-lab/fixtures/feature-use'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/model-lab/fixtures/source'
 import {
-  ALWAYS_IN, OUTSIDE_FAMILIES, PAGE_SIZE, catalogueRows, catalogueTable, catalogueView, compareSets, findFeature, isFeatureId, lagText, modelsText,
-  pagerPages, parseCatalogueQuery, pickedSets, sourceTiles, sourceWord, timingCell, timingWord, vesconteSets,
+  ALWAYS_IN, OUTSIDE_FAMILIES, catalogueView, compareSets, findFeature, isFeatureId, lagText, modelsText,
+  pickedSets, sourceWord, timingWord, vesconteSets,
 } from '../lib/model-lab/feature-lab'
+import { evidenceTarget, groupLink, groupModels, groupRows, groupTable, linkText, marketSeries, parseGroupQuery, samePublication } from '../lib/model-lab/feature-catalogue'
 import {
   FEATURE_EVIDENCE_ROUTE, featureEvidencePath, featureMapPath, parseEvidenceResponse, parseFeatureEvidence, parseFeatureMap, parseMapResponse, readFeatureEvidence, readFeatureMap,
 } from '../lib/model-lab/feature-stats'
@@ -89,10 +90,9 @@ test('catalogue off (the backend flag off): the families’ columns, 14 in runs,
   assert.deepEqual(view.groups.map((g) => g.features.length), [2, 6, 0, 0, 4, 2, 0])
   assert.equal(view.inRuns, 14)
   assert.equal(view.definitionsServed, false)
-  assert.equal(catalogueRows(view).length, 14)
-  for (const r of catalogueRows(view)) assert.equal(r.entry, null, r.id)
-  // No sources without the catalogue: the tiles stay "Being built".
-  assert.equal(sourceTiles(off(), view), null)
+  const flat = view.groups.flatMap((g) => g.features)
+  assert.equal(flat.length, 14)
+  for (const r of flat) assert.equal(r.entry, null, r.id)
   assert.equal(off().features.catalogueSources, null)
   const value = view.groups.find((g) => g.id === 'Value')!
   assert.equal(value.availability.state, 'needs_data')
@@ -104,7 +104,7 @@ test('catalogue on: the served count is 151, never the board’s 140, each with 
   assert.equal(BE40_CATALOGUE.length, 151)
   const view = catalogueView(caps)
   assert.equal(view.definitionsServed, true)
-  const rows = catalogueRows(view)
+  const rows = view.groups.flatMap((g) => g.features)
   assert.equal(rows.length, 151)
   assert.equal(new Set(rows.map((r) => r.id)).size, 151)
   // `in_runs` as served: the runnable columns.
@@ -115,9 +115,7 @@ test('catalogue on: the served count is 151, never the board’s 140, each with 
   const sources = caps.features.catalogueSources!
   assert.equal(sources.reduce((n, s) => n + s.definitions, 0), 151)
   for (const s of sources) assert.ok(s.inRuns <= s.definitions, s.id)
-  const tiles = sourceTiles(caps, view)!
-  assert.deepEqual(tiles.map((t) => t.id), sources.map((s) => s.id))
-  for (const t of tiles) assert.equal(t.features.length, t.definitions, t.id)
+  for (const s of sources) assert.equal(rows.filter((r) => r.entry?.source === s.id).length, s.definitions, s.id)
   assert.equal(sourceWord('cross_sectional'), 'Ranks')
   assert.equal(sourceWord('new_source'), 'new_source')
   assert.equal(sourceWord(null), null)
@@ -137,42 +135,92 @@ test('rich catalogue: definitions, timing and lag come from it; entries outside 
   assert.equal(sma.entry?.description, '20-day simple moving average of close.')
   assert.equal(timingWord(sma.entry!.asofTiming), 'At close')
   assert.equal(lagText(sma.entry), 'lag 1d · 20d back')
-  assert.deepEqual(timingCell(sma.entry), { when: 'At close', lag: 'lag 1d' })
-  assert.equal(timingCell(null), null)
   assert.equal(view.groups.find((g) => g.id === OUTSIDE_FAMILIES)?.kind, 'outside')
   assert.equal(timingWord('on_release'), 'on_release')
   assert.equal(timingWord(null), null)
 })
 
-test('the table filters, sorts and pages by twelve; an unknown query falls back to its defaults', () => {
-  const view = catalogueView(catalogueOn())
-  const rows = catalogueRows(view)
-  const q = (p: Record<string, string>, sorts = ['name', 'used'] as const) => parseCatalogueQuery(p, sorts)
-  const first = catalogueTable(rows, q({}), null, null)
-  assert.deepEqual([first.total, first.pages, first.page, first.first, first.last, first.rows.length], [151, Math.ceil(151 / PAGE_SIZE), 1, 1, 12, 12])
-  const last = catalogueTable(rows, q({ page: '99' }), null, null)
-  assert.deepEqual([last.page, last.first, last.last], [13, 145, 151])
-  // In runs only.
-  const runs = catalogueTable(rows, q({ scope: 'runs' }), null, null)
-  assert.equal(runs.total, rows.filter((r) => r.inRuns).length)
-  // By source and by search.
-  const tech = catalogueTable(rows, q({ source: 'technical' }), null, null)
-  assert.ok(tech.total > 0 && tech.total < 151)
-  assert.ok(catalogueTable(rows, q({ q: 'RET_20D' }), null, null).rows.some((r) => r.id === 'ret_20d'))
-  assert.equal(catalogueTable(rows, q({ q: 'no such feature anywhere' }), null, null).total, 0)
-  // Sorted by name; by "Used by" with the counts.
-  const named = catalogueTable(rows, q({ sort: 'name' }), null, null).rows.map((r) => r.id)
-  assert.deepEqual(named, [...named].sort((a, b) => a.localeCompare(b)))
-  const counts: Record<string, number> = { rsi_14: 3, ret_20d: 5 }
-  const used = catalogueTable(rows, q({ sort: 'used' }), null, (id) => counts[id] ?? 0)
-  assert.deepEqual(used.rows.slice(0, 2).map((r) => r.id), ['ret_20d', 'rsi_14'])
-  // A sort that is not offered (no statistics: no "link") falls back to the first offered.
-  assert.equal(q({ sort: 'link' }).sort, 'name')
-  assert.equal(q({ verdict: 'great' }).verdict, null)
-  assert.equal(q({ page: '-2' }).page, 1)
-  assert.deepEqual(pagerPages(1, 13), [1, 2, 'gap', 13])
-  assert.deepEqual(pagerPages(7, 13), [1, 'gap', 6, 7, 8, 'gap', 13])
-  assert.deepEqual(pagerPages(1, 1), [1])
+/* ---------- the group table (ENG-585) ---------- */
+
+const fixtureMap = () => parseMapResponse({ artifact: structuredClone(FEATURE_MAP_SYNTHETIC) })!
+const fixtureEvidence = () => parseEvidenceResponse({ artifact: structuredClone(FEATURE_EVIDENCE_SYNTHETIC) }, 'forward_total_return')!
+
+test('the group table: one row per map group, in the map family order and A to Z inside each, never by a value', () => {
+  const map = fixtureMap()
+  const rows = groupRows(map, catalogueView(catalogueOn()), null)
+  assert.equal(rows.length, map.groups.length)
+  const blocks = groupTable(map, rows, parseGroupQuery({}))
+  assert.deepEqual(blocks.map((b) => b.family), ['Momentum', 'Volatility', 'Liquidity'])
+  assert.deepEqual(blocks[0].rows.map((r) => r.leader), ['ret_10d', 'ret_20d', 'rsi_14'])
+  // Map only: no link anywhere, and the map's own facts are there.
+  for (const r of rows) {
+    assert.equal(r.link, null, r.id)
+    assert.equal(r.health, 1, r.id)
+    assert.ok(r.checks.evaluated > 0 && r.checks.passed <= r.checks.evaluated, r.id)
+  }
+  // The same order whatever the evidence says.
+  const linked = groupRows(map, catalogueView(catalogueOn()), fixtureEvidence())
+  assert.deepEqual(groupTable(map, linked, parseGroupQuery({})).flatMap((b) => b.rows.map((r) => r.id)), blocks.flatMap((b) => b.rows.map((r) => r.id)))
+  // Filters and the other orders.
+  assert.deepEqual(groupTable(map, rows, parseGroupQuery({ family: 'Liquidity' })).flatMap((b) => b.rows.map((r) => r.leader)), ['relative_volume_20'])
+  assert.deepEqual(groupTable(map, rows, parseGroupQuery({ q: 'RSI' })).flatMap((b) => b.rows.map((r) => r.leader)), ['rsi_14'])
+  assert.deepEqual(groupTable(map, rows, parseGroupQuery({ q: 'nothing like it' })), [])
+  const named = groupTable(map, rows, parseGroupQuery({ order: 'name' }))
+  assert.equal(named.length, 1)
+  assert.deepEqual(named[0].rows.map((r) => r.leader), [...named[0].rows.map((r) => r.leader)].sort())
+  assert.deepEqual(marketSeries(map), ['vix'])
+})
+
+test('the query: targets and bases map to the engine targets; anything unknown falls back to its default', () => {
+  assert.equal(evidenceTarget(parseGroupQuery({})), 'market_removed_return')
+  assert.equal(evidenceTarget(parseGroupQuery({ basis: 'total' })), 'forward_total_return')
+  assert.equal(evidenceTarget(parseGroupQuery({ target: 'risk', basis: 'total' })), 'forward_risk')
+  const q = parseGroupQuery({ order: 'ic', target: 'x', scope: 'z', sort: 'link' })
+  assert.deepEqual([q.order, q.target, q.scope], ['family', 'return', 'all'])
+})
+
+test('a served target gives each group its measured and corrected link, range, smallest effect and the noise around zero, as served', () => {
+  const evidence = fixtureEvidence()
+  const rows = groupRows(fixtureMap(), null, evidence)
+  for (const r of rows) {
+    const g = evidence.groups.find((x) => x.group === r.id)!
+    assert.ok(r.link, r.id)
+    assert.equal(r.link!.measured, g.shrinkage.raw)
+    assert.equal(r.link!.corrected, g.shrinkage.shrunk)
+    assert.deepEqual(r.link!.interval, g.shrinkage.interval)
+    const at = g.evidence!.horizons!.find((h) => h.horizon === evidence.displayHorizon)!
+    assert.equal(r.link!.detectable, at.smallestDetectableEffect)
+    // The zero band is the measured interval moved to sit around zero: the same width.
+    const w = at.interval90!.high - at.interval90!.low
+    assert.ok(Math.abs((r.link!.zeroBand!.high - r.link!.zeroBand!.low) - w) < 1e-12, r.id)
+    // ...centred where the estimate sat: zero takes the estimate's place.
+    assert.ok(Math.abs(r.link!.zeroBand!.low - (at.interval90!.low - at.estimate!)) < 1e-12, r.id)
+  }
+  // Evidence of another publication is never joined to the map: no links at all.
+  const other = { ...evidence, datasetId: 'sha256:other' }
+  assert.equal(samePublication(fixtureMap(), evidence), true)
+  assert.equal(samePublication(fixtureMap(), other), false)
+  for (const r of groupRows(fixtureMap(), null, other)) assert.equal(r.link, null, r.id)
+  // A null value carries its own field's reason, not the first reason found elsewhere.
+  const g = evidence.groups[0]
+  const at = g.evidence!.horizons!.find((h) => h.horizon === evidence.displayHorizon)!
+  const refused = {
+    ...g,
+    shrinkage: { ...g.shrinkage, shrunk: null, nullReasons: { rank_range: 'too_few_batches', shrunk: 'no_admissible_member' } },
+    evidence: { ...g.evidence!, horizons: [{ ...at, smallestDetectableEffect: null, estimate: null, nullReasons: { smallest_detectable_effect: 'insufficient_dates' } }] },
+  }
+  const link = groupLink(evidence, refused)
+  assert.deepEqual(link.reasons, { measured: null, corrected: 'no_admissible_member', detectable: 'insufficient_dates' })
+  assert.equal(link.zeroBand, null)
+  assert.equal(linkText(-0.0296), '−0.030')
+  assert.equal(linkText(0.0004), '0.000')
+  assert.equal(linkText(0.012), '+0.012')
+})
+
+test('models per group: distinct kept models using any input, a lower bound when some were not read', () => {
+  const use = { features: [{ feature: 'a', usedBy: [{ modelId: 'm1' }, { modelId: 'm2' }] }, { feature: 'b', usedBy: [{ modelId: 'm2' }] }], counts: { unread: 0 } }
+  assert.deepEqual(groupModels(use, ['a', 'b']), { count: 2, atLeast: false })
+  assert.deepEqual(groupModels({ ...use, counts: { unread: 1 } }, ['c']), { count: 0, atLeast: true })
 })
 
 /* ---------- "Used by" (BE-40) ---------- */
@@ -610,6 +658,9 @@ test('the fixture source serves the engine map on the internal plan, the lock be
   assert.equal(served.kind, 'served')
   assert.deepEqual(await readFeatureMap(() => new FixtureSource({ ...DEFAULT_FIXTURE_STATE }).featureMap()), { kind: 'locked', reason: USE_LOCKED_REASON })
   assert.deepEqual(await readFeatureMap(() => new FixtureSource({ ...internal, featureStats: 'none' }).featureMap()), { kind: 'not-served' })
+  // Stage A: the map alone, no evidence.
+  assert.equal((await readFeatureMap(() => new FixtureSource({ ...internal, featureStats: 'map' }).featureMap())).kind, 'served')
+  assert.deepEqual(await readFeatureEvidence(() => new FixtureSource({ ...internal, featureStats: 'map' }).featureStatistics('forward_total_return')), { kind: 'not-served' })
 })
 
 /* ---------- the fixture states ---------- */
@@ -678,14 +729,19 @@ test('Feature Lab is a built place: the nav lists it', () => {
 })
 
 test('the pages never draw a statistic production does not serve, and every state has its words', () => {
-  // The catalogue's count is the served rows, never a number from the board.
+  // The catalogue draws only the map and the evidence: no board statistics, no hard-coded sources, no regime tag.
   const catalogue = readRepoFile('app/(app)/lab/features/page.tsx')
-  assert.match(catalogue, /\{rows\.length\} features/)
-  assert.doesNotMatch(catalogue, /\b140\b/)
-  // Statistics come only from the source's featureBoard, which production answers with none.
-  for (const file of ['app/(app)/lab/features/page.tsx', 'app/(app)/lab/features/[id]/page.tsx', 'app/(app)/lab/features/sets/page.tsx']) {
+  const parts = readRepoFile('components/model-lab/features/CatalogueParts.tsx')
+  for (const [name, text] of [['page', catalogue], ['parts', parts]] as const) {
+    assert.doesNotMatch(text, /featureBoard|feature-board|UNSTORED_SOURCES|Regime judging|Needs a decision|madeUp|fixtures\//, name)
+  }
+  assert.match(catalogue, /source\.featureMap\(\)/)
+  assert.match(catalogue, /source\.featureStatistics\(/)
+  assert.doesNotMatch(readRepoFile('lib/model-lab/feature-lab.ts'), /UNSTORED_SOURCES/)
+  // The dossier and sets still read the version-one pictures until F3 (ENG-587); production answers none.
+  for (const file of ['app/(app)/lab/features/[id]/page.tsx', 'app/(app)/lab/features/sets/page.tsx']) {
     assert.match(readRepoFile(file), /featureBoard\(/, file)
     assert.doesNotMatch(readRepoFile(file), /madeUp|fixtures\//, file)
   }
-  for (const id of ['lab.features.unpublished', 'lab.features.filtered', 'lab.features.used-by.empty']) assert.ok(id in STATE_COPY, id)
+  for (const id of ['lab.features.unpublished', 'lab.features.filtered', 'lab.features.used-by.empty', 'lab.features.map.locked', 'lab.features.map.failed', 'lab.features.links.locked', 'lab.features.links.failed', 'lab.features.thin']) assert.ok(id in STATE_COPY, id)
 })

@@ -161,50 +161,30 @@ function beingBuiltSentences(file: string): Array<{ text: string; line: number }
 }
 
 test('a block drawn only while unserved is served as its parts, and the guard counts those parts in every row', () => {
-  const stats = BOARD_ELEMENTS.catalogue.find((e) => e.id === 'catalogue.statistics')
-  assert.ok(stats?.servedAs, 'catalogue.statistics names the parts it is served as')
-  assert.equal(stats.servedAs.part, 'catalogue.stat-cell')
-  const rows = rowIds(12)
-  const others = requiredAt('catalogue', 'desktop').filter((e) => e.id !== 'catalogue.statistics').map((e) => node(e.id, { width: e.size.width ?? 100, height: e.size.height ?? 24 }))
-  // Served: five cells per row (board widths 150, 118, 150, 130, 170).
-  const cells = (ids: readonly string[], widths = [152, 120, 152, 128, 160]) => ids.flatMap((row) => widths.map((width) => node('catalogue.stat-cell', { row, width, height: 60 })))
-  const served = auditBoardElements('catalogue', [...others, ...cells(rows)], { feature: rows })
+  const groups = BOARD_ELEMENTS.catalogue.find((e) => e.id === 'catalogue.groups')
+  assert.ok(groups?.servedAs, 'catalogue.groups names the parts it is served as')
+  assert.equal(groups.servedAs.part, 'catalogue.group-row')
+  const rows = rowIds(5)
+  const others = requiredAt('catalogue', 'desktop').filter((e) => e.id !== 'catalogue.groups').map((e) => node(e.id, { width: e.size.width ?? 100, height: e.size.height ?? 24 }))
+  // Served: one group row per row of the map.
+  const parts = (ids: readonly string[], width = 1270) => ids.map((row) => node('catalogue.group-row', { row, width, height: 48 }))
+  const served = auditBoardElements('catalogue', [...others, ...parts(rows)], { feature: rows })
   assert.deepEqual([served.missing, served.wrongSize, served.unknown], [[], [], []])
-  assert.equal(served.states['catalogue.statistics'], 'served-as-parts')
-
-  // No block and no parts: missing (the reviewer's probe, cells deleted, headers kept).
-  const none = auditBoardElements('catalogue', others, { feature: rows })
-  assert.deepEqual(none.missing, ['catalogue.statistics'])
-  assert.equal(none.states['catalogue.statistics'], 'missing')
-  // Production with the block removed: no parts either, so missing.
-  assert.deepEqual(auditBoardElements('catalogue', others, { feature: rows }).missing, ['catalogue.statistics'])
-  // Parts on some rows only, or a part outside any row: missing.
-  assert.deepEqual(auditBoardElements('catalogue', [...others, ...cells(rows.slice(0, 11))], { feature: rows }).missing, ['catalogue.statistics'])
-  assert.deepEqual(auditBoardElements('catalogue', [...others, ...cells(rows), node('catalogue.stat-cell')], { feature: rows }).missing, ['catalogue.statistics'])
-  // Parts too narrow together (two columns gone): wrong size.
-  assert.deepEqual(auditBoardElements('catalogue', [...others, ...cells(rows, [152, 120, 152])], { feature: rows }).wrongSize, ['catalogue.statistics'])
+  assert.equal(served.states['catalogue.groups'], 'served-as-parts')
+  // No block and no parts: missing; parts on some rows only, or outside any row: missing.
+  assert.deepEqual(auditBoardElements('catalogue', others, { feature: rows }).missing, ['catalogue.groups'])
+  assert.deepEqual(auditBoardElements('catalogue', [...others, ...parts(rows.slice(0, 4))], { feature: rows }).missing, ['catalogue.groups'])
+  assert.deepEqual(auditBoardElements('catalogue', [...others, ...parts(rows), node('catalogue.group-row')], { feature: rows }).missing, ['catalogue.groups'])
   // No rows at all is not a served table.
-  assert.deepEqual(auditBoardElements('catalogue', others, { feature: [] }).missing, ['catalogue.statistics'])
+  assert.deepEqual(auditBoardElements('catalogue', others, { feature: [] }).missing, ['catalogue.groups'])
   assert.throws(() => auditBoardElements('catalogue', others), /pass rows.feature/)
-
-  // Production: the block alone, at its board size both ways.
-  const built = auditBoardElements('catalogue', [...others, node('catalogue.statistics', { beingBuilt: true, width: 700, height: 743 })], { feature: rows })
-  assert.equal(built.states['catalogue.statistics'], 'being-built')
+  // Not served: the block alone, at its board size both ways.
+  const built = auditBoardElements('catalogue', [...others, node('catalogue.groups', { beingBuilt: true, width: 1270, height: 480 })], { feature: [] })
+  assert.equal(built.states['catalogue.groups'], 'being-built')
   assert.deepEqual([built.missing, built.wrongSize], [[], []])
-  assert.deepEqual(auditBoardElements('catalogue', [...others, node('catalogue.statistics', { beingBuilt: true, width: 648, height: 120 })], { feature: rows }).wrongSize, ['catalogue.statistics'])
-
-  // Catalogue on, statistics not: Timing served beside a four-column block, checked at its own size.
-  const timing = rows.map((row) => node('catalogue.stat-cell', { row, width: 160, height: 60 }))
-  const flipped = auditBoardElements('catalogue', [...others, ...timing, node('catalogue.statistics', { beingBuilt: true, width: 539, height: 708 })], { feature: rows })
-  assert.deepEqual([flipped.missing, flipped.wrongSize], [[], []])
-  assert.equal(flipped.states['catalogue.statistics'], 'being-built')
-  // ...where the full five-column size would wrongly fail it, and a block too small still fails.
-  assert.deepEqual(auditBoardElements('catalogue', [...others, ...timing, node('catalogue.statistics', { beingBuilt: true, width: 400, height: 708 })], { feature: rows }).wrongSize, ['catalogue.statistics'])
-  // ...and a Timing cell missing from a row is caught.
-  assert.deepEqual(auditBoardElements('catalogue', [...others, ...timing.slice(1), node('catalogue.statistics', { beingBuilt: true, width: 539, height: 708 })], { feature: rows }).missing, ['catalogue.statistics'])
-
+  assert.deepEqual(auditBoardElements('catalogue', [...others, node('catalogue.groups', { beingBuilt: true, width: 1270, height: 120 })], { feature: [] }).wrongSize, ['catalogue.groups'])
   // Any other element still goes missing when it is not drawn.
-  assert.deepEqual(auditBoardElements('catalogue', [...others.filter((f) => f.id !== 'catalogue.table'), ...cells(rows)], { feature: rows }).missing, ['catalogue.table'])
+  assert.deepEqual(auditBoardElements('catalogue', [...others.filter((f) => f.id !== 'catalogue.table'), ...parts(rows)], { feature: rows }).missing, ['catalogue.table'])
 })
 
 test('every Lab "Being built" tells the reader what will appear, in one sentence of 20 words or fewer', () => {
