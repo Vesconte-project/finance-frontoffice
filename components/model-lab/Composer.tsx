@@ -17,7 +17,8 @@ import ModelSettings from '@/components/model-lab/composer/ModelSettings'
 import ChecksSection, { type LevelQuotes } from '@/components/model-lab/composer/ChecksSection'
 import { pricesOnFile } from '@/lib/model-lab/price-spans'
 import { useShareResolvedDataset } from '@/components/model-lab/composer/ResolvedDataset'
-import { BeatsByRow, CatalogueBars, ClassesRow, ConfidenceChart, HitMeans, IdeaChips, BenchCardBody, JobDecides, ModelCardBody, PastHitRate, PricesOnFile, ReportShows, RoundTrip, RunContext, SelectedFeatures, StartFromSet, StoredWithRun, TestingChart, type ConfidenceExample } from '@/components/model-lab/composer/BoardParts'
+import { BeatsByRow, CatalogueBars, ClassesRow, ConfidenceChart, HitMeans, IdeaChips, BenchCardBody, JobDecides, ModelCardBody, PastHitRate, PricesOnFile, ReportShows, RoundTrip, RunContext, SelectedFeatures, StartFromSet, StoredWithRun, TestingChart } from '@/components/model-lab/composer/BoardParts'
+import type { ConfidenceRead } from '@/lib/model-lab/confidence'
 import { BENCH_SUB, LUCK_BLOCK, LUCK_ROWS, MODEL_SHORT, POSITION_SETTINGS, RULE_SETTINGS, hitRule, selectedFeatures } from '@/lib/model-lab/composer-board'
 import { screenHues } from '@/lib/model-lab/frame'
 import {
@@ -126,8 +127,6 @@ type ComposerProps = {
   quota: Quota
   /** B4.8: the platform's model settings catalogue; null (not served or unreadable) leaves the section and the draft's `hyper` out. */
   settings?: SettingsCatalogue | null
-  /** Composer6's explainer series: fixtures only (FV-37); null in production, where the chart is Being built. */
-  example?: ConfidenceExample | null
 }
 
 type QuoteState = 'idle' | 'loading' | 'ready' | 'failed'
@@ -141,7 +140,7 @@ type QuoteState = 'idle' | 'loading' | 'ready' | 'failed'
  * and Start run) stays beside the steps. The draft sent is today's, unchanged: no key is
  * added (`validate.ts` `parseDraft` rebuilds it key by key).
  */
-export default function Composer({ initial, capabilities, plan, quota, settings = null, example = null }: ComposerProps) {
+export default function Composer({ initial, capabilities, plan, quota, settings = null }: ComposerProps) {
   const router = useRouter()
   const search = useSearchParams()
   const step = parseStep(search.get('step'))
@@ -316,6 +315,26 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   const choices = useMemo(() => constraintChoices(draft.values, rigor, variants), [draft.values, rigor, variants])
   const findings = useMemo(() => inlineFindings(capabilities.constraints, choices), [capabilities.constraints, choices])
   const job = jobOfDoes(capabilities.jobs, sentence.does)
+  // ENG-365: Composer6 "Rules on confidence" draws the reader's own last run of this job, read once
+  // per job when the Rules step opens (BFF `confidence?job=`), never on the other steps.
+  const [confidence, setConfidence] = useState<Readonly<Record<string, ConfidenceRead>>>({})
+  const confidenceJob = step === 'rules' && job ? job.id : null
+  const confidenceRead = confidenceJob ? confidence[confidenceJob] : undefined
+  useEffect(() => {
+    if (!confidenceJob || confidenceRead) return
+    const controller = new AbortController()
+    labFetch<ConfidenceRead>(`confidence?job=${encodeURIComponent(confidenceJob)}`, { signal: controller.signal })
+      .then((read) => setConfidence((known) => ({ ...known, [confidenceJob]: read })))
+      .catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === 'AbortError') return
+        setConfidence((known) => ({ ...known, [confidenceJob]: { state: 'failed' } }))
+      })
+    return () => controller.abort()
+  }, [confidenceJob, confidenceRead])
+  const retryConfidence = () => {
+    if (!confidenceJob) return
+    setConfidence((known) => Object.fromEntries(Object.entries(known).filter(([key]) => key !== confidenceJob)))
+  }
   const universe = universeOf(capabilities, kind)
   const size = runSize(assets.length, draft.values.history ?? [], capabilities.limits.symbolYears)
 
@@ -842,7 +861,18 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                 {/* Composer6: the chart first, then the rules on confidence, the positions, and every other setting. */}
                 <PhoneFold count={1}>
                   <ConfidenceChart
-                    example={example}
+                    read={job ? confidenceRead ?? 'loading' : null}
+                    onRetry={retryConfidence}
+                    rules={{
+                      minHold: Number(draft.values.minhold?.[0] ?? 0),
+                      cooldown: Number(draft.values.cool?.[0] ?? 0),
+                      // The engine's hysteresis needs a probability (finance-backend `model_lab_compiler.py`).
+                      probability: String(draft.values.model?.[0] ?? '') !== 'ridge' && String(draft.values.label?.[0] ?? '') !== 'barrier',
+                      ridge: String(draft.values.model?.[0] ?? '') === 'ridge',
+                      barrier: String(draft.values.label?.[0] ?? '') === 'barrier',
+                      decay: String(draft.values.decay?.[0] ?? 'ignore'),
+                      regime: String(draft.values.regime?.[0] ?? 'any'),
+                    }}
                     buyAt={(draft.values.conf ?? []).map(Number)}
                     sellBelow={Number(draft.values.exitgap?.[0] ?? 50)}
                     smooth={Number(draft.values.smooth?.[0] ?? 1)}

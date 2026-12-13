@@ -6,9 +6,11 @@ import { isModelId, parseProposeBody } from './models'
 import { parseRunsQuery, parseUniverseResolveBody } from './read-models'
 import { isFeatureId } from './feature-lab'
 import { parseRemovalBody } from './removals'
+import { lastRunConfidence } from './confidence'
+import { readJob } from './jobs'
 
 export type BffMethod = 'GET' | 'POST' | 'PATCH'
-/** `query` is read only by the run index and who-can-join (`model_id`); every other route ignores it. */
+/** `query` is read only by the run index, who-can-join (`model_id`), `features/used-by` and `confidence` (`job`); every other route ignores it. */
 export type BffRequest = Readonly<{ method: BffMethod; parts: readonly string[]; body: unknown; idempotencyKey: string | null; query?: URLSearchParams | null }>
 /** Every source serves the read models (N-decisions §10.3, FO-1): capabilities, run index, universe resolve. */
 export type BffSource = ModelLabSource
@@ -38,6 +40,12 @@ async function get(source: BffSource, p: readonly string[], query: URLSearchPara
     if (a === 'capabilities') return source.capabilities()
     // The run index needs a job; the query is checked before the source is asked.
     if (a === 'runs') return source.listRuns(parseRunsQuery(query))
+    // ENG-365: Composer6 "Rules on confidence", the reader's own last run of one job (`lib/model-lab/confidence.ts`).
+    if (a === 'confidence') {
+      const job = readJob(query?.get('job'))
+      if (!job) throw new ModelLabError('invalid')
+      return lastRunConfidence(source, job)
+    }
     if (a === 'theses') return { theses: await source.listTheses() }
     if (a === 'panels') return { panels: await source.listPanels() }
     if (a === 'library') return { models: await source.libraryModels() }

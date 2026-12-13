@@ -27,6 +27,7 @@ import type {
   WatchSettings,
 } from './contract'
 import type { LabReadModels } from './read-models'
+import type { PredictionSeries } from './confidence'
 import type { FeatureUse } from './feature-use'
 import type { FeatureBoard, LensAsk } from './feature-board'
 import type { EvidenceTarget, FeatureEvidence, FeatureMap } from './feature-stats'
@@ -70,6 +71,8 @@ export interface ModelLabSource extends LabReadModels {
   runSettings(testId: string): Promise<RunSettingsOutcome>
   /** One variant's stored bundle in full: daily series, months, years, falls and the optional engine exports. */
   getVariantDetail(testId: string, variantId: string): Promise<VariantDetail>
+  /** ENG-365: one stock's stored daily calls from a variant's predictions; without `symbol`, the stock with the most rows. */
+  predictionSeries(testId: string, variantId: string, symbol?: string | null): Promise<PredictionSeries>
   /** Two of this account's runs: four comparability facts, the settings that differ, and A − B only when comparable. */
   compareRuns(a: CompareRef, b: CompareRef): Promise<RunComparison>
   addNote(thesisId: string, text: string): Promise<Note>

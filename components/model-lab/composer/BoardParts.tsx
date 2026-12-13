@@ -14,12 +14,16 @@ import type { Plan } from '@/lib/model-lab/contract'
 import type { FamilyHue } from '@/lib/model-lab/frame'
 import { IDEAS } from '@/lib/model-lab/ideas'
 import { labHref } from '@/lib/model-lab/ia'
-import { formatDay } from '@/lib/format-date'
+import { formatDay, formatFullDay, formatMonth } from '@/lib/format-date'
 import MissingValue from '@/components/ui/MissingValue'
 import type { PricesOnFileView } from '@/lib/model-lab/price-spans'
 import { reasonText, reasonWord } from '@/lib/model-lab/results'
 import { useResolvedDataset } from './ResolvedDataset'
 import { cn } from '@/lib/utils'
+import StatePrompt from '@/components/ui/StatePrompt'
+import { buttonClass } from '@/components/ui/Button'
+import Skeleton from '@/components/ui/Skeleton'
+import { confidenceScale, emaSmooth, heldDays, heldSpans, rulesNotDrawn, type ConfidenceRead, type ConfidenceRuleSettings } from '@/lib/model-lab/confidence'
 import type { ThesisContext } from '@/lib/model-lab/theses'
 import { runContextView, type ContextPart } from '@/lib/model-lab/thesis-context-view'
 
@@ -569,76 +573,92 @@ export function TestingChart({ historyYears, train, test, embargo, holdoutMonths
 
 /* ---------- Composer6: rules on confidence ---------- */
 
-export type ConfidenceExample = Readonly<{ daily: readonly number[] }>
-
-/** Daily confidence smoothed over `days` (trailing mean). */
-function smoothed(series: readonly number[], days: number): number[] {
-  const n = Math.max(1, Math.round(days))
-  return series.map((_, i) => {
-    const from = Math.max(0, i - n + 1)
-    const slice = series.slice(from, i + 1)
-    return slice.reduce((a, b) => a + b, 0) / slice.length
-  })
-}
 
 /**
- * Composer6 "Rules on confidence": an explainer of the buy, sell and smoothing rules on one
- * stock's confidence. The platform serves no such series, so production shows Being built in
- * its place; fixtures and tests pass a made-up `example` (FV-37: made-up facts in fixtures only).
+ * Composer6 "Rules on confidence": the buy, sell and smoothing rules drawn on one stock's daily
+ * confidence from the reader's own last run of this job (ENG-365; finance-backend
+ * `GET /v1/model-lab/tests/{id}/variants/{variant}/predictions`, read by `lib/model-lab/confidence.ts`
+ * through the BFF when the Rules step opens). The smoothing and the held days follow the engine
+ * (`emaSmooth`, `heldDays`). Nothing is made up: with no run, or a run whose series is not served,
+ * the block says so in a PromptPanel; a platform that does not serve the route keeps Being built.
  */
-export function ConfidenceChart({ example, buyAt, sellBelow, smooth }: { example: ConfidenceExample | null; buyAt: readonly number[]; sellBelow: number; smooth: number }) {
-  if (!example) {
+export function ConfidenceChart({ read, onRetry, buyAt, sellBelow, smooth, rules }: { read: ConfidenceRead | 'loading' | null; onRetry: () => void; buyAt: readonly number[]; sellBelow: number; smooth: number; rules: ConfidenceRuleSettings }) {
+  if (!read || (read !== 'loading' && read.state === 'not-served')) {
     return (
       <BeingBuilt size="chart" height={300} label="Rules on confidence" element="composer-rules.rules-chart">
         One stock’s daily confidence, with your buy and sell lines and the days held.
       </BeingBuilt>
     )
   }
-  const daily = example.daily
-  const line = smoothed(daily, smooth)
-  const lo = 35
-  const hi = 80
+  if (read === 'loading') {
+    return (
+      <div className="space-y-2" {...boardElement('composer-rules.rules-chart')} data-rules-chart="loading" aria-busy="true">
+        <SubHead>Rules on confidence</SubHead>
+        <Skeleton className="h-[240px] w-full max-sm:h-[210px]" />
+      </div>
+    )
+  }
+  if (read.state !== 'series') {
+    const id = read.state === 'no-run' ? 'lab.composer.rules.no-run' : read.state === 'expired' ? 'lab.composer.rules.expired' : read.state === 'no-series' ? 'lab.composer.rules.no-series' : 'lab.composer.rules.failed'
+    return (
+      <div className="space-y-2" {...boardElement('composer-rules.rules-chart')} data-rules-chart={read.state} data-rules-reason={read.state === 'no-series' ? read.reason : undefined}>
+        <SubHead>Rules on confidence</SubHead>
+        <StatePrompt
+          id={id}
+          actions={(copy) =>
+            read.state === 'failed' ? (
+              <button type="button" onClick={onRetry} className={buttonClass({ size: 'sm' })}>{copy.primary}</button>
+            ) : (
+              <Link href={labHref.runs()} className={buttonClass({ size: 'sm', variant: 'secondary' })}>{copy.primary}</Link>
+            )
+          }
+        />
+      </div>
+    )
+  }
+  const { daily, dates } = read
+  const line = emaSmooth(daily, smooth)
+  // The engine's hysteresis is on for a buy line only when the sell line is below it.
+  const lines = rules.ridge ? [] : buyAt
+  const sells = lines.some((buy) => rules.probability && sellBelow < buy)
+  const notDrawn = rulesNotDrawn(rules)
+  const { lo, hi, ticks } = confidenceScale([...daily, ...lines, ...(sells ? [sellBelow] : [])])
   // Percent of the plot box (the SVG stretches; labels are HTML, so text stays 12 px at every width).
   const x = (i: number) => (i / Math.max(1, daily.length - 1)) * 100
   const y = (v: number) => (1 - (v - lo) / (hi - lo)) * 100
   const path = (s: readonly number[]) => s.map((v, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(2)} ${y(v).toFixed(2)}`).join(' ')
-  // Held days: in once the smoothed line reaches the buy line, out once it falls below the sell line.
-  const held = buyAt.map((buy) => {
-    const spans: [number, number][] = []
-    let start: number | null = null
-    line.forEach((v, i) => {
-      if (start === null && v >= buy) start = i
-      else if (start !== null && v < sellBelow) {
-        spans.push([start, i])
-        start = null
-      }
-    })
-    if (start !== null) spans.push([start, line.length - 1])
-    return { buy, spans }
-  })
+  const held = lines.map((buy) => ({
+    buy,
+    spans: heldSpans(heldDays(line, { enter: buy, exit: sellBelow, hysteresis: rules.probability && sellBelow < buy, minHold: rules.minHold, cooldown: rules.cooldown })),
+  }))
   const label = 'absolute right-0 left-2 -translate-y-1/2 text-caption text-content-primary'
+  const first = formatFullDay(dates[0] ?? null)
+  const last = formatFullDay(dates[dates.length - 1] ?? null)
+  const firstMonth = formatMonth(dates[0] ?? null)
+  const lastMonth = formatMonth(dates[dates.length - 1] ?? null)
+  const runOn = formatDay(read.runAt)
   return (
-    <div className="space-y-2" {...boardElement('composer-rules.rules-chart')} data-rules-chart="example">
-      <SubHead aside="Example stock, made-up days">Rules on confidence</SubHead>
+    <div className="space-y-2" {...boardElement('composer-rules.rules-chart')} data-rules-chart="series">
+      <SubHead aside={runOn ? `${read.symbol} · your run of ${runOn}` : read.symbol}>Rules on confidence</SubHead>
       <p className="flex flex-wrap gap-4 text-caption text-content-muted" aria-hidden="true">
         <span className="inline-flex items-center gap-1.5"><i className="inline-block h-px w-4 bg-[var(--text-small)]" />Daily confidence</span>
-        <span className="inline-flex items-center gap-1.5"><i className="inline-block h-0.5 w-4 bg-[var(--text)]" />Smoothed over {smooth} days</span>
+        <span className="inline-flex items-center gap-1.5"><i className="inline-block h-0.5 w-4 bg-[var(--text)]" />{Math.round(smooth) > 1 ? `Smoothed over ${smooth} days` : 'Not smoothed'}</span>
       </p>
-      <div className="grid grid-cols-[2.5rem_minmax(0,1fr)_7.5rem]" role="img" aria-label={`Example: buy at ${buyAt.join(' or ')}%, sell below ${sellBelow}%, smoothed over ${smooth} days, ${daily.length} trading days`}>
+      <div className="grid grid-cols-[2.5rem_minmax(0,1fr)_7.5rem]" role="img" aria-label={`${read.symbol}, your last run: ${lines.length ? `buy at ${lines.join(' or ')}%` : 'no buy line'}${sells ? `, sell at or below ${sellBelow}%` : ''}, smoothed over ${smooth} days, ${daily.length} trading days${first && last ? ` from ${first} to ${last}` : ''}`}>
         <div aria-hidden="true" className="relative h-[176px] font-mono text-caption text-content-muted max-sm:h-[150px]">
-          {[40, 50, 60, 70].map((v) => <span key={v} className="absolute left-0 -translate-y-1/2" style={{ top: `${y(v)}%` }}>{v}%</span>)}
+          {ticks.map((v) => <span key={v} className="absolute left-0 -translate-y-1/2" style={{ top: `${y(v)}%` }}>{v}%</span>)}
         </div>
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="block h-[176px] w-full max-sm:h-[150px]" aria-hidden="true">
           <path d={path(daily)} fill="none" stroke="var(--text-small)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
           <path d={path(line)} fill="none" stroke="var(--text)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
-          {buyAt.map((b, i) => (
+          {lines.map((b, i) => (
             <line key={b} x1="0" x2="100" y1={y(b)} y2={y(b)} stroke="var(--accent)" strokeWidth="1.5" strokeDasharray={i === 0 ? undefined : '6 4'} vectorEffect="non-scaling-stroke" />
           ))}
-          <line x1="0" x2="100" y1={y(sellBelow)} y2={y(sellBelow)} stroke="var(--accent)" strokeWidth="1.5" strokeDasharray="2 3" vectorEffect="non-scaling-stroke" />
+          {sells ? <line x1="0" x2="100" y1={y(sellBelow)} y2={y(sellBelow)} stroke="var(--accent)" strokeWidth="1.5" strokeDasharray="2 3" vectorEffect="non-scaling-stroke" /> : null}
         </svg>
         <div aria-hidden="true" className="relative h-[176px] max-sm:h-[150px]">
-          {buyAt.map((b, i) => <span key={b} className={label} style={{ top: `${y(b) - 5}%` }}>{i === 0 ? `Buy at ${b}%` : `or at ${b}%`}</span>)}
-          <span className={label} style={{ top: `${y(sellBelow) + 5}%` }}>Sell below {sellBelow}%</span>
+          {lines.map((b, i) => <span key={b} className={label} style={{ top: `${y(b) - 5}%` }}>{i === 0 ? `Buy at ${b}%` : `or at ${b}%`}</span>)}
+          {sells ? <span className={label} style={{ top: `${y(sellBelow) + 5}%` }}>Sell at {sellBelow}%</span> : null}
         </div>
         {held.map((h) => (
           <div key={h.buy} className="col-span-3 grid grid-cols-subgrid items-center pt-2" aria-hidden="true">
@@ -649,7 +669,13 @@ export function ConfidenceChart({ example, buyAt, sellBelow, smooth }: { example
             <span className="pl-2 text-caption text-content-primary">Held · {h.buy}%</span>
           </div>
         ))}
-        <span className="col-start-2 pt-2 font-mono text-caption text-content-muted" aria-hidden="true">{daily.length} trading days</span>
+        {/* Phones keep the months at the ends; the count is in the chart's label. */}
+        <span className="col-start-2 flex justify-between gap-2 whitespace-nowrap pt-2 font-mono text-caption text-content-muted" aria-hidden="true">
+          <span><span className="max-sm:hidden">{first}</span><span className="sm:hidden">{firstMonth}</span></span>
+          <span className="max-sm:hidden">{daily.length} trading days</span>
+          <span><span className="max-sm:hidden">{last}</span><span className="sm:hidden">{lastMonth}</span></span>
+        </span>
+        {notDrawn.length ? <span className="col-span-3 pt-1 text-caption text-content-muted" data-rules-not-drawn>Not drawn: {notDrawn.join(', ')}</span> : null}
       </div>
     </div>
   )

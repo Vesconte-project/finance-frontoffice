@@ -277,7 +277,7 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
   'composer-rules': [
     PRICES_TO('composer-rules', 'Composer6 · Rules'),
     {
-      // The chart scales with its width; production draws Being built at the desktop height.
+      // The chart scales with its width (ENG-365: the reader's own last run of the job); Being built at the desktop height on a platform without the route.
       id: 'composer-rules.rules-chart', name: 'Rules on confidence', board: 'Composer6 · Rules',
       at: { desktop: { width: 910, height: 300 }, tablet: { width: 714 }, phone: { width: 324 } },
     },
