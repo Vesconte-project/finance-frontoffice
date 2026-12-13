@@ -220,6 +220,10 @@
 }
 
 @theme {
+  /* Desktop starts at 1200 px (ENG-825). A 1920 × 1200 laptop at the recommended 150% Windows
+     scaling gives the browser about 1265–1280 CSS px (1918 × 1198 physical in Edge is 1278.7), just
+     under Tailwind's 1280 px `xl`, so it fell into the tablet layout. Landscape tablets (1180 px and narrower) stay below. */
+  --breakpoint-xl: 75rem;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-page-bg: var(--page-bg);
