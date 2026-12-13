@@ -204,10 +204,12 @@ export function lineBand(t: ThesisSummary, marks: readonly StripMark[], measure:
  * marks; it does not carry one run's state (the rows say "Per variant" and the like):
  * - `drawn`: a strip draws the range its thesis line serves: the hatch and "Chance range";
  * - `locked`: none does, and the plan withholds a range a line has a point for ("Locked · plan");
- * - `not-served`: nothing is served at all (no row, or every line's range is `not_served` or
- *   `not_in_durable_record`): "Being built", as before the range was served (FV-36);
- * - `none`: any other case (a set, results expired, too few days, or a served range that is not
- *   on its strip's latest mark): no key item at all.
+ * - `not-served`: there are rows, and every line's range is `not_served` or `not_in_durable_record`:
+ *   "Being built", as before the range was served (FV-36);
+ * - `none`: any other case: no row at all (every tested thesis is in a return job like "Go up",
+ *   whose strips never draw a range (ENG-826); the points job's runs could not be read, and its
+ *   strips say so; or its only theses are drafts), a set, results expired, too few days, or a
+ *   served range that is not on its strip's latest mark: no key item at all.
  */
 export type RangeKey = Readonly<{ state: 'drawn' | 'not-served' | 'none' } | { state: 'locked'; reason: string }>
 
@@ -230,6 +232,8 @@ export function rangeRows(
 }
 
 export function rangeKey(rows: readonly Readonly<{ thesis: ThesisSummary; marks: readonly StripMark[] }>[]): RangeKey {
+  // No points row: no strip on the page can draw a range, so there is nothing to key or build.
+  if (rows.length === 0) return { state: 'none' }
   if (rows.some((r) => lineBand(r.thesis, r.marks, { kind: 'points' }) !== null)) return { state: 'drawn' }
   const why = (t: ThesisSummary) => (t.excessPointsInterval90 ? null : t.unavailable?.excessPointsInterval90 ?? null)
   const locked = rows.map((r) => r.thesis).find((t) => lineValue(t, { kind: 'points' }).value !== null && PLAN_REASON.test(why(t) ?? ''))

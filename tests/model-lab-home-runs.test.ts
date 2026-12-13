@@ -386,9 +386,20 @@ test('the "Chance range" key item: with a drawn band, locked by the plan, Being 
   for (const reason of ['test_is_a_set', 'results_expired', 'too_few_trading_days', 'something_new']) assert.deepEqual(rangeKey([missing(reason)]), { state: 'none' }, reason)
   // Every row serves a range, but none is on its strip's latest mark: nothing to key, and not Being built.
   assert.deepEqual(rangeKey([row({ excessPointsInterval90: [-1, 5], testId: 'older' })]), { state: 'none' })
-  // An older platform (absent field), the run index's own reason, or no row at all: Being built.
+  // An older platform (absent field) or the run index's own reason on every row: Being built.
   assert.deepEqual(rangeKey([missing('not_served'), missing('not_in_durable_record')]), { state: 'not-served' })
-  assert.deepEqual(rangeKey([]), { state: 'not-served' })
+  // No row at all: no strip can draw a range, so no key item, not Being built (ENG-826).
+  assert.deepEqual(rangeKey([]), { state: 'none' })
+  // A home with only "Go up" theses, its job's runs read: no points row, no key item (ENG-826).
+  const riseOnly = [{ job: 'rise' as const, theses: [{ thesis: thesis('r', 'rise', { testId: 'x' }) }] }]
+  const riseRead: RunIndexPage = { ...beatRuns([]), job: 'rise', counts: { total: 0, byJob: { rise: 0 }, jobNotRecorded: 0 } }
+  assert.deepEqual(rangeRows(riseOnly, () => riseRead), [])
+  assert.deepEqual(rangeKey(rangeRows(riseOnly, () => riseRead)), { state: 'none' })
+  // A points job whose runs could not be read, or whose only theses are drafts: no row, no key item.
+  const beatOnly = [{ job: 'beat' as const, theses: [{ thesis: thesis('a', 'beat', { testId: 'x' }) }] }]
+  assert.deepEqual(rangeKey(rangeRows(beatOnly, () => null)), { state: 'none' })
+  const draftsOnly = [{ job: 'beat' as const, theses: [{ thesis: thesis('d', 'beat', { status: 'draft' }) }] }]
+  assert.deepEqual(rangeKey(rangeRows(draftsOnly, () => beatRuns([]))), { state: 'none' })
   // Only tested theses of the points measure, from the job's read, speak for the key.
   const groups = [{ job: 'beat' as const, theses: [{ thesis: thesis('a', 'beat', { testId: 'x' }) }, { thesis: thesis('d', 'beat', { status: 'draft' }) }] }, { job: 'rise' as const, theses: [{ thesis: thesis('r', 'rise') }] }]
   const rows = rangeRows(groups, (job) => (job === 'beat' ? beatRuns([points({ testId: 'x', thesisId: 'a' }, 2)]) : null))
