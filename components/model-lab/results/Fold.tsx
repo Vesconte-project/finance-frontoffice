@@ -9,7 +9,7 @@ export const FOLD_OPEN_EVENT = 'lab:fold-open'
 
 /**
  * A block that folds behind one line on a phone and is plain content from `from` up (md 768 px,
- * xl 1280 px): the board's layout at its widths, a short page on a phone (FV-35). Not a
+ * xl 1200 px): the board's layout at its widths, a short page on a phone (FV-35). Not a
  * disclosure element: from `from` up the content is an ordinary block (or, with `contents`, leaves no
  * box so each child is an item of the parent's grid), drawn by plain CSS in every browser; only
  * the phone's one-line button is hidden there. The button says whether it is open.
