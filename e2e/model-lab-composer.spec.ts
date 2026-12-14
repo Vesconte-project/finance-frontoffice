@@ -376,6 +376,8 @@ test('stocks picked by hand: their prices load in place, a failed ask offers Try
   const none = page.locator('[data-prices-on-file-none]')
   await expect(none.locator('[data-prompt-panel][data-status="empty"]')).toBeVisible({ timeout: 30_000 })
   await expect(page.locator('[data-prices-on-file-failed]')).toHaveCount(0)
+  // Focus went with Try again to the block, not to the page.
+  await expect(page.locator('[data-prices-on-file-block]')).toBeFocused()
   await expect(page.locator('[data-being-built="composer-stocks.prices-on-file"]')).toHaveCount(0)
   expect(Math.abs((await none.boundingBox())!.height - emptyHeight)).toBeLessThanOrEqual(1)
   await page.unroute('**/api/model-lab/universes/resolve')

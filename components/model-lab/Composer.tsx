@@ -297,6 +297,8 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
         },
         () => {
           if (!live) return
+          // The quote on screen priced another draft: it must not come back while this one is asked again (ENG-903).
+          setQuote(null)
           setQuotedDraft(draftJson)
           setQuoteState('failed')
         }

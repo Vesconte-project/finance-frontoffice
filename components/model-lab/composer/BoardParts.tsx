@@ -298,6 +298,15 @@ export function PricesOnFile({ read, onRetry }: { read: PricesOnFileState; onRet
 const PRICES_ON_FILE_HEIGHT = 222
 
 function PricesOnFileServed({ read, onRetry }: { read: PricesOnFileState; onRetry: () => void }) {
+  // Try again goes with the error: focus stays on the block, whichever state replaces it, not on the page.
+  const retry = (event: React.MouseEvent<HTMLElement>) => {
+    event.currentTarget.closest<HTMLElement>('[data-prices-on-file-block]')?.focus()
+    onRetry()
+  }
+  return <div tabIndex={-1} className="min-w-0 outline-none" data-prices-on-file-block="">{pricesOnFileBody(read, retry)}</div>
+}
+
+function pricesOnFileBody(read: PricesOnFileState, retry: (event: React.MouseEvent<HTMLElement>) => void) {
   if (read.state === 'no-stocks' || read.state === 'not-served') {
     return (
       <div className="flex min-h-[222px] min-w-0 flex-col gap-2" data-prices-on-file-empty="" {...boardElement('composer-stocks.prices-on-file')}>
@@ -319,7 +328,7 @@ function PricesOnFileServed({ read, onRetry }: { read: PricesOnFileState; onRetr
   }
   if (read.state === 'loading') {
     return (
-      <div className="flex h-[222px] min-w-0 flex-col gap-2" data-prices-on-file-loading="" aria-busy="true" {...boardElement('composer-stocks.prices-on-file')}>
+      <div className="flex h-[222px] min-w-0 flex-col gap-2" data-prices-on-file-loading="" aria-busy="true" role="status" aria-label="Loading prices on file" {...boardElement('composer-stocks.prices-on-file')}>
         <SubHead>Prices on file</SubHead>
         <Skeleton className="min-h-0 w-full flex-1" />
       </div>
@@ -331,7 +340,7 @@ function PricesOnFileServed({ read, onRetry }: { read: PricesOnFileState; onRetr
         <SubHead>Prices on file</SubHead>
         <StatePrompt
           id="lab.composer.prices.failed"
-          actions={(copy) => <button type="button" onClick={onRetry} className={buttonClass({ size: 'sm' })}>{copy.primary}</button>}
+          actions={(copy) => <button type="button" onClick={retry} className={buttonClass({ size: 'sm' })}>{copy.primary}</button>}
         />
       </div>
     )

@@ -212,7 +212,7 @@ test('the list on screen says where it stands: waiting, answered, failed; Try ag
   // Try again with nothing failed asks nothing.
   b.spans.retry()
   assert.equal(b.pending(), 0)
-  // A stock already answered, removed and added back: answered at once, nothing asked.
+  // Clearing the list drops the answer on screen, so the stock added back is asked again.
   b.spans.chosen('list', [])
   assert.equal(b.phases.at(-1), 'idle')
   b.spans.chosen('list', ['AAPL'])
