@@ -4,12 +4,14 @@ import { parseCapabilities } from '../lib/model-lab/capabilities'
 import { ModelLabError, type ThesisSummary } from '../lib/model-lab/contract'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, fixtureWorldName, parseFixtureState, resetFixtureWorld, worldNamed, type FixtureState } from '../lib/model-lab/fixtures/source'
-import { benchmarkGroups, benchmarkSymbol, formatMeasure, groupMeasure, jobsToRead, latestPair, lineBand, measureFor, modelShort, position, rangeKey, rangeRows, thesisRuns, tickLabel, totalRuns } from '../lib/model-lab/run-strip'
+import { MISSING_BENCHMARK, benchmarkGroups, benchmarkSymbol, formatMeasure, groupMeasure, jobsToRead, latestPair, lineBand, lineBenchmark, measureFor, modelShort, position, rangeKey, rangeRows, runsByBenchmark, thesisRuns, tickLabel, totalRuns } from '../lib/model-lab/run-strip'
 import { readDatasetStamp, readResolvedDataset } from '../lib/model-lab/dataset'
 import { reasonText, reasonWord } from '../lib/model-lab/results'
 import { RECENT_RUNS, jobInfo, modelsByJob, recentRunsJob, stocksLabel, thesesByJob, thesisFamily } from '../lib/model-lab/lab-home'
 import type { ModelSummary } from '../lib/model-lab/models'
-import type { RunIndexItem, RunIndexPage } from '../lib/model-lab/run-index'
+import { parseRunIndex, type RunIndexItem, type RunIndexPage } from '../lib/model-lab/run-index'
+import { parseThesisSummary } from '../lib/model-lab/theses'
+import { MISSING_REASON } from '../lib/missing-value'
 import {
   EMPTY_VIEW,
   MAX_JOB_SEGMENTS,
@@ -103,7 +105,7 @@ test('it opens on the largest job; the switcher lists jobs with runs, a select p
 
 const item = (over: Partial<RunIndexItem>): RunIndexItem => ({
   testId: 't', runId: 'r', thesisId: 'a', thesisTitle: 'A', statement: 'A', job: 'beat', universe: { kind: 'list', count: 8 }, at: '2026-12-03T10:00:00Z', finishedAt: null,
-  status: 'completed', failureCode: null, variants: 1, kept: false, cost: 1, numbers: { returnAfterCosts: 1, benchmarkReturn: 1, worstFall: -1, excessPoints: 0, excessPointsInterval90: null, unavailable: { excessPointsInterval90: 'not_in_durable_record' } }, models: ['logit'], horizons: [10], unavailable: {}, ...over,
+  status: 'completed', failureCode: null, variants: 1, kept: false, cost: 1, numbers: { returnAfterCosts: 1, benchmarkReturn: 1, worstFall: -1, excessPoints: 0, excessPointsInterval90: null, unavailable: { excessPointsInterval90: 'not_in_durable_record' } }, models: ['logit'], horizons: [10], benchmark: null, unavailable: { benchmark: 'not_served' }, ...over,
 })
 
 test('runs group by thesis in served order; rows read the served words and reasons', () => {
@@ -479,8 +481,8 @@ test('a points group splits by benchmark: one group per benchmark in first-seen 
   const line = (id: string, benchmark: string) => ({ thesis: { id, sentence: { benchmark } } }) as unknown as { thesis: ThesisSummary }
   const groups = benchmarkGroups([line('a', 'market'), line('b', 'big-tech'), line('c', 'market'), line('d', 'peers')])
   assert.deepEqual(groups.map((g) => [g.key, g.symbol, g.label, g.lines.map((l) => l.rank)]), [
-    ['SPY', 'SPY', 'SPY', [0, 2]],
-    ['QQQ', 'QQQ', 'QQQ', [1]],
+    ['market:SPY', 'SPY', 'SPY', [0, 2]],
+    ['big-tech:QQQ', 'QQQ', 'QQQ', [1]],
     ['peers:d', null, 'the rest of my list', [3]],
   ])
   // One benchmark: one group, so the home keeps a single axis.
@@ -493,7 +495,7 @@ test('ENG-956: a thesis against its own ticker, its own list or an unknown choic
   const groups = benchmarkGroups([line('aapl', 'ticker'), line('spy', 'market'), line('msft', 'ticker'), line('p1', 'peers'), line('p2', 'peers'), line('c1', 'cash'), line('c2', 'cash'), line('u1', 'sector'), line('u2', 'sector')])
   assert.deepEqual(groups.map((g) => [g.key, g.symbol, g.label, g.lines.map((l) => l.rank)]), [
     ['ticker:aapl', null, 'a ticker', [0]],
-    ['SPY', 'SPY', 'SPY', [1]],
+    ['market:SPY', 'SPY', 'SPY', [1]],
     ['ticker:msft', null, 'a ticker', [2]],
     ['peers:p1', null, 'the rest of my list', [3]],
     ['peers:p2', null, 'the rest of my list', [4]],
@@ -512,4 +514,156 @@ test('ENG-956: a thesis against its own ticker, its own list or an unknown choic
   const scale = (g: typeof aapl) => groupMeasure({ job: 'beat', theses: g.lines.map((l) => l.line) }, null)
   assert.deepEqual([scale(aapl).min, scale(aapl).max], [-15, 15])
   assert.ok(scale(msft).max >= 60)
+})
+
+/* ---------- ENG-966/967/968: the served benchmark (finance-backend #289) ---------- */
+
+const served = (kind: string, symbol: string | null) => ({ benchmark: { kind, symbol }, unavailable: {} })
+/** A thesis line from a backend that serves the benchmark, judged against `kind`/`symbol` with every run on one benchmark unless `mixed`. */
+const servedLine = (id: string, kind: string, symbol: string | null, over: Partial<ThesisSummary> = {}): ThesisSummary =>
+  thesis(id, 'beat', { sentence: { ...thesis(id, 'beat').sentence, benchmark: kind as never }, benchmark: { kind, symbol }, benchmarksMixed: false, unavailable: {}, ...over })
+
+test('the run index and the thesis line read the served benchmark; absent on an older backend it is not served, never guessed', () => {
+  const wire = (patch: Record<string, unknown>) => ({
+    job: 'beat', next_cursor: null, counts: { total: 1, by_job: { beat: 1 }, job_not_recorded: 0 },
+    items: [{ test_id: 't1', run_id: 'j1', thesis_id: 'th1', thesis_title: 'A', statement: 'A', job: 'beat', universe: { kind: 'one', count: 1 }, at: '2026-12-04T10:00:00+00:00', finished_at: null, status: 'completed', failure_code: null, variants: 1, kept: false, cost: 1, models: ['logit'], horizons: [10], numbers: { return_after_costs: 1, benchmark_return: 1, worst_fall: -1, excess_points: 0, excess_points_interval_90: null, unavailable: { excess_points_interval_90: 'not_in_durable_record' } }, unavailable: {}, ...patch }],
+  })
+  assert.deepEqual(parseRunIndex(wire({ benchmark: { kind: 'ticker', symbol: 'AAPL' } })).items[0].benchmark, { kind: 'ticker', symbol: 'AAPL' })
+  const old = parseRunIndex(wire({})).items[0]
+  assert.deepEqual([old.benchmark, old.unavailable.benchmark], [null, 'not_served'])
+  const unrecorded = parseRunIndex(wire({ benchmark: null, unavailable: { benchmark: 'not_recorded' } })).items[0]
+  assert.deepEqual([unrecorded.benchmark, unrecorded.unavailable.benchmark], [null, 'not_recorded'])
+  // A null without its reason, or a shape that does not fit, fails the read.
+  assert.throws(() => parseRunIndex(wire({ benchmark: null })))
+  assert.throws(() => parseRunIndex(wire({ benchmark: { kind: 'ticker' } })))
+  const line = (patch: Record<string, unknown>) => parseThesisSummary({
+    id: 'th1', statement: 'A', sentence: { benchmark: 'ticker' }, assets: ['AAPL'], status: 'tested', checks_holding: 0, checks_total: 0, tested_at: null,
+    return_after_costs: 1, benchmark_return: 1, sparkline: null, shared_at: null, unavailable: { sparkline: 'not_recorded' }, ...patch,
+  })
+  const mixed = line({ benchmark: { kind: 'ticker', symbol: 'MSFT' }, benchmarks_mixed: true })
+  assert.deepEqual([mixed.benchmark, mixed.benchmarksMixed], [{ kind: 'ticker', symbol: 'MSFT' }, true])
+  const older = line({})
+  assert.deepEqual([older.benchmark, older.benchmarksMixed, older.unavailable?.benchmark, older.unavailable?.benchmarksMixed], [null, null, 'not_served', 'not_served'])
+  const unknown = line({ benchmark: null, benchmarks_mixed: null, unavailable: { sparkline: 'not_recorded', benchmark: 'not_recorded', benchmarks_mixed: 'not_recorded' } })
+  assert.deepEqual([unknown.benchmark, unknown.benchmarksMixed], [null, null])
+  assert.throws(() => line({ benchmarks_mixed: 'yes' }))
+})
+
+test('ENG-956/967: theses share a band only when every run of each used the same served benchmark, kind and symbol together', () => {
+  const lines = [
+    servedLine('aapl1', 'ticker', 'AAPL'),
+    servedLine('spy', 'market', 'SPY'),
+    servedLine('aapl2', 'ticker', 'AAPL'),
+    servedLine('msft', 'ticker', 'MSFT'),
+    servedLine('p1', 'peers', null),
+    servedLine('p2', 'peers', null),
+    servedLine('mixed', 'ticker', 'AAPL', { benchmarksMixed: true }),
+    servedLine('unknown', 'ticker', 'AAPL', { benchmarksMixed: null, unavailable: { benchmarksMixed: 'not_recorded' } }),
+  ].map((t) => ({ thesis: t }))
+  assert.deepEqual(benchmarkGroups(lines).map((g) => [g.key, g.label, g.lines.map((l) => l.rank)]), [
+    // Two theses against AAPL, served: one band, one scale.
+    ['ticker:AAPL', 'AAPL', [0, 2]],
+    ['market:SPY', 'SPY', [1]],
+    ['ticker:MSFT', 'MSFT', [3]],
+    // Each list is the thesis's own.
+    ['peers:p1', 'the rest of my list', [4]],
+    ['peers:p2', 'the rest of my list', [5]],
+    // Mixed or not recorded: never on another thesis's scale, even when its latest benchmark matches; without its own run read, none is named.
+    ['own:mixed', null, [6]],
+    ['own:unknown', null, [7]],
+  ])
+  // A thesis without runs yet (benchmark null, mixed false) reads its sentence; an older backend too (ENG-956 fallback).
+  assert.deepEqual(lineBenchmark(servedLine('new', 'market', null, { benchmark: null, unavailable: { benchmark: 'no_runs' } }), null), { key: 'market:SPY', symbol: 'SPY', label: 'SPY', missing: null, shared: true, runs: null, sure: true })
+  assert.equal(lineBenchmark(thesis('old', 'beat', { sentence: { ...thesis('x', 'beat').sentence, benchmark: 'ticker' } }), null).key, 'ticker:old')
+})
+
+test('ENG-967: a mixed thesis\'s strip draws only the runs against its own run\'s benchmark; the others are counted off the scale', () => {
+  const t = servedLine('t', 'ticker', 'MSFT', { benchmarksMixed: true, testId: 'aapl-new', excessPoints: 5 })
+  const runs = beatRuns([
+    points({ testId: 'msft-run', thesisId: 't', at: '2026-12-05T00:00:00Z', benchmark: { kind: 'ticker', symbol: 'MSFT' }, unavailable: {} }, 60),
+    points({ testId: 'aapl-new', thesisId: 't', at: '2026-12-04T00:00:00Z', ...served('ticker', 'AAPL') }, 5),
+    points({ testId: 'aapl-old', thesisId: 't', at: '2026-12-03T00:00:00Z', ...served('ticker', 'AAPL') }, -2),
+    points({ testId: 'legacy', thesisId: 't', at: '2026-12-01T00:00:00Z', benchmark: null, unavailable: { benchmark: 'not_recorded' } }, 9),
+  ])
+  // The line's number is the AAPL run's, so the row is judged against AAPL even though the newest run is against MSFT.
+  const b = lineBenchmark(t, runs)
+  assert.deepEqual([b.key, b.label, b.shared, b.runs, b.sure], ['own:t', 'AAPL', false, 'ticker:AAPL', true])
+  const strip = thesisRuns(runs, 't', { kind: 'points' }, t)!
+  assert.deepEqual(strip.marks.map((m) => m.testId), ['aapl-old', 'aapl-new'])
+  assert.deepEqual([strip.count, strip.others], [4, 2])
+  // Its own run with no recorded benchmark: that run alone, never beside another run not recorded.
+  const legacy = beatRuns([
+    points({ testId: 'l2', thesisId: 'l', benchmark: null, unavailable: { benchmark: 'not_recorded' } }, 4),
+    points({ testId: 'l1', thesisId: 'l', benchmark: null, unavailable: { benchmark: 'not_recorded' } }, 40),
+  ])
+  const old = servedLine('l', 'market', null, { benchmark: null, benchmarksMixed: null, testId: 'l2', unavailable: { benchmark: 'not_recorded', benchmarksMixed: 'not_recorded' } })
+  assert.deepEqual(thesisRuns(legacy, 'l', { kind: 'points' }, old)!.marks.map((m) => m.testId), ['l2'])
+  assert.deepEqual([lineBenchmark(old, legacy).label, lineBenchmark(old, legacy).missing], [null, 'Not recorded'])
+  // MSFT's +60 never widens the AAPL scale.
+  assert.deepEqual([groupMeasure({ job: 'beat', theses: [{ thesis: t }] }, runs).max, groupMeasure({ job: 'beat', theses: [{ thesis: t }] }, runs).title], [15, 'Points ahead of AAPL, after costs'])
+  // Its own run not in the read: nothing says what its number is against, so no benchmark is named and no run is drawn.
+  const elsewhere = lineBenchmark({ ...t, testId: 'gone' }, runs)
+  assert.deepEqual([elsewhere.label, elsewhere.missing, elsewhere.symbol, elsewhere.sure], [null, 'Not known', null, false])
+  const blind = thesisRuns(runs, 't', { kind: 'points' }, { ...t, testId: 'gone' })!
+  assert.deepEqual([blind.marks.length, blind.others], [0, 4])
+  assert.equal(groupMeasure({ job: 'beat', theses: [{ thesis: { ...t, testId: 'gone' } }] }, runs).title, 'Points ahead of benchmark, after costs')
+  // Not mixed: every run of the thesis is drawn.
+  const one = servedLine('o', 'ticker', 'AAPL', { testId: 'a2' })
+  const same = beatRuns([points({ testId: 'a2', thesisId: 'o', ...served('ticker', 'AAPL') }, 1), points({ testId: 'a1', thesisId: 'o', ...served('ticker', 'AAPL') }, 2)])
+  assert.deepEqual([thesisRuns(same, 'o', { kind: 'points' }, one)!.marks.length, thesisRuns(same, 'o', { kind: 'points' }, one)!.others], [2, 0])
+})
+
+test('ENG-968: a lone thesis names its benchmark, and the group\'s axis says it', () => {
+  const lone = servedLine('aapl', 'ticker', 'AAPL', { testId: 'x', excessPoints: 3 })
+  const runs = beatRuns([points({ testId: 'x', thesisId: 'aapl', ...served('ticker', 'AAPL') }, 3)])
+  assert.equal(benchmarkGroups([{ thesis: lone }], runs).length, 1)
+  assert.equal(lineBenchmark(lone, runs).label, 'AAPL')
+  assert.equal(groupMeasure({ job: 'beat', theses: [{ thesis: lone }] }, runs).title, 'Points ahead of AAPL, after costs')
+  // A list has no symbol: its words, never a guessed one.
+  assert.equal(lineBenchmark(servedLine('p', 'peers', null), null).label, 'the rest of my list')
+  // An older backend: the sentence's words for a ticker ("a ticker"), as ENG-956 left it.
+  assert.equal(lineBenchmark(thesis('t', 'beat', { sentence: { ...thesis('x', 'beat').sentence, benchmark: 'ticker' } }), null).label, 'a ticker')
+  const home = read('components/model-lab/home/LabHome.tsx')
+  assert.match(home, /benchmark && !banded \? \(\s*<span data-thesis-benchmark="">vs \{benchmark\.label/)
+})
+
+test('ENG-966: the Runs page splits one job\'s runs by served benchmark, each part with its own scale', () => {
+  const thesisOf = (id: string) => ({ a: servedLine('a', 'market', 'SPY'), b: servedLine('b', 'big-tech', 'QQQ'), m: servedLine('m', 'ticker', 'AAPL', { benchmarksMixed: true }) } as Record<string, ThesisSummary>)[id]
+  const parts = runsByBenchmark([
+    points({ testId: '1', thesisId: 'a', ...served('market', 'SPY') }, 3),
+    points({ testId: '2', thesisId: 'b', ...served('big-tech', 'QQQ') }, 12),
+    points({ testId: '3', thesisId: 'm', ...served('ticker', 'AAPL') }, 1),
+    points({ testId: '4', thesisId: 'm', ...served('ticker', 'MSFT') }, -4),
+    points({ testId: '5', thesisId: 'a', ...served('market', 'SPY') }, -1),
+    points({ testId: '6', thesisId: 'm', benchmark: null, unavailable: { benchmark: 'not_recorded' } }, 2),
+  ], thesisOf)
+  assert.deepEqual(parts.map((p) => [p.key, p.label, p.items.map((i) => i.testId)]), [
+    ['market:SPY', 'SPY', ['1', '5']],
+    ['big-tech:QQQ', 'QQQ', ['2']],
+    ['ticker:AAPL', 'AAPL', ['3']],
+    ['ticker:MSFT', 'MSFT', ['4']],
+    ['unknown:Not recorded', null, ['6']],
+  ])
+  // Runs whose benchmark is not known are listed, but on no scale.
+  assert.deepEqual(parts.map((p) => p.scaled), [true, true, true, true, false])
+  // A run with no benchmark says why, in the reader's words, never "not recorded" for every reason.
+  const why = runsByBenchmark([
+    points({ testId: 's', thesisId: 'a', benchmark: null, unavailable: { benchmark: 'no_positions_simulated' } }, null, 'no_positions_simulated'),
+    points({ testId: 'w', thesisId: 'a', benchmark: null, unavailable: { benchmark: 'several_benchmarks_compared' } }, 1),
+    points({ testId: 'o', thesisId: 'a', benchmark: null, unavailable: { benchmark: 'not_served' } }, 1),
+  ], () => undefined)
+  assert.deepEqual(why.map((p) => [p.missing, p.items.length, p.scaled]), [['No positions', 1, false], ['Not known', 2, false]])
+  // The words are the site's (one term per reason, FV-19).
+  assert.deepEqual([MISSING_BENCHMARK.not_recorded, MISSING_BENCHMARK.several_benchmarks_compared], [MISSING_REASON.notRecorded, MISSING_REASON.notKnown])
+  assert.equal(MISSING_BENCHMARK.no_positions_simulated, missingReason('no_positions_simulated').word)
+  // Two lists of a mixed thesis, or of a thesis not read, are two benchmarks; one thesis's own list otherwise.
+  assert.deepEqual(runsByBenchmark([points({ testId: 'p1', thesisId: 'z', ...served('peers', null) }, 1), points({ testId: 'p2', thesisId: 'z', ...served('peers', null) }, 1)], () => undefined).map((p) => p.key), ['peers:p1', 'peers:p2'])
+  const peers = runsByBenchmark([points({ testId: 'p1', thesisId: 'm', ...served('peers', null) }, 1), points({ testId: 'p2', thesisId: 'm', ...served('peers', null) }, 1)], thesisOf)
+  assert.deepEqual(peers.map((p) => p.key), ['peers:p1', 'peers:p2'])
+  assert.deepEqual(runsByBenchmark([points({ testId: 'p1', thesisId: 'a', ...served('peers', null) }, 1), points({ testId: 'p2', thesisId: 'a', ...served('peers', null) }, 1)], thesisOf).map((p) => p.key), ['peers:a'])
+  // An older backend: the sentence, as the Lab home's bands (ENG-956).
+  assert.deepEqual(runsByBenchmark([points({ testId: '1', thesisId: 'x' }, 1), points({ testId: '2', thesisId: 'y' }, 1)], (id) => thesis(id, 'beat')).map((p) => p.key), ['market:SPY'])
+  const page = read('app/(app)/lab/runs/page.tsx')
+  assert.match(page, /<RunsByBenchmark job=\{job\} items=\{items\}/)
+  assert.doesNotMatch(page, /<RunsTable /)
 })

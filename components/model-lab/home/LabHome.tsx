@@ -21,7 +21,7 @@ import { NOT_SERVED, type RunIndexItem, type RunIndexPage } from '@/lib/model-la
 import type { DatasetStamp } from '@/lib/model-lab/dataset'
 import { reasonText, reasonWord } from '@/lib/model-lab/results'
 import { horizonShort } from '@/lib/model-lab/thesis-sentence'
-import { benchmarkGroups, benchmarkSymbol, formatMeasure, groupMeasure as measureOfGroup, lineBand, modelShort, lineValue, measureFor, position, runValue, thesisRuns, type Measure, type RangeKey } from '@/lib/model-lab/run-strip'
+import { benchmarkGroups, formatMeasure, lineBenchmark, groupMeasure as measureOfGroup, lineBand, modelShort, lineValue, measureFor, position, runValue, thesisRuns, type Measure, type RangeKey } from '@/lib/model-lab/run-strip'
 import { missingReason, runsHref } from '@/lib/model-lab/runs-view'
 import { cn } from '@/lib/utils'
 
@@ -98,7 +98,7 @@ function StripCell({ thesis, read, measure, color }: { thesis: ThesisSummary; re
       </span>
     )
   }
-  const runs = read?.ok ? thesisRuns(read.data, thesis.id, measure) : null
+  const runs = read?.ok ? thesisRuns(read.data, thesis.id, measure, thesis) : null
   // The index not open (404), or an older one without points: in place, at its size, as Being built.
   const unserved = !runs || (measure.kind === 'points' && runs.runs.length > 0 && runs.runs.every((r) => r.numbers.unavailable.excessPoints === NOT_SERVED))
   if (unserved) return <BeingBuiltCell subject="Runs" className="h-6 w-full sm:h-7" element="home.run-strip" />
@@ -164,8 +164,10 @@ function ThesisRow({ line, held, read, measure, viewer, info, banded = false }: 
   const stocks = stocksLabel(t.assets)
   const day = formatDay(t.testedAt)
   const family = thesisFamily(t)
-  const symbol = measure.kind === 'points' ? benchmarkSymbol(t.sentence) : null
-  const runs = read?.ok && t.status !== 'draft' ? thesisRuns(read.data, t.id, measure) : null
+  const page = read?.ok ? read.data : null
+  // What the row's points are counted from: named on the row when no band names it (ENG-968).
+  const benchmark = measure.kind === 'points' ? lineBenchmark(t, page) : null
+  const runs = page && t.status !== 'draft' ? thesisRuns(page, t.id, measure, t) : null
   const latest = lineValue(t, measure)
   // A thesis with no run to draw is faded, the whole line, so it reads as nothing there yet: no colour, and it comes back to full ink under the pointer or focus (FV, 2026-12-08).
   const plotted = runs !== null && runs.marks.length > 0
@@ -187,7 +189,9 @@ function ThesisRow({ line, held, read, measure, viewer, info, banded = false }: 
             data-thesis-facts=""
           >
             {stocks ? <span className="shrink-0 text-content-primary">{stocks}</span> : null}
-            {symbol && !banded ? <span data-thesis-benchmark="">vs {symbol}</span> : null}
+            {benchmark && !banded ? (
+              <span data-thesis-benchmark="">vs {benchmark.label ?? <MissingValue variant="label" reason={benchmark.missing ?? MISSING_REASON.notKnown} subject="Benchmark" />}</span>
+            ) : null}
             {runs ? (
               runs.count === null ? (
                 <MissingValue variant="label" reason={MISSING_REASON.notKnown} subject="Runs" />
@@ -195,6 +199,8 @@ function ThesisRow({ line, held, read, measure, viewer, info, banded = false }: 
                 <span data-thesis-runs={runs.count}>{runs.count} {runs.count === 1 ? 'run' : 'runs'}</span>
               )
             ) : null}
+            {/* Runs against another benchmark, or one not recorded, are never drawn on this scale (ENG-967). */}
+            {runs && runs.others > 0 ? <span className="text-content-muted" data-thesis-others={runs.others}>{runs.others} not on this scale</span> : null}
           </span>
         </span>
         {/* Phone: the plot is a tile across the row, the latest value and the kept count under it; a thesis with nothing to plot says so on that one line. */}
@@ -226,9 +232,9 @@ function ThesisRow({ line, held, read, measure, viewer, info, banded = false }: 
                 <NoNumber why={missingReason(latest.reason)} subject={measure.title} phoneWords />
               )}
               {/* What the benchmark itself returned over the run, with its name: the number the points are counted from. */}
-              {measure.kind === 'points' && latest.value !== null && symbol && t.benchmarkReturn !== null ? (
+              {measure.kind === 'points' && latest.value !== null && benchmark?.symbol && benchmark.sure && t.benchmarkReturn !== null ? (
                 <span className="block font-mono text-[12px] leading-5 text-content-muted max-sm:hidden" data-latest-versus="">
-                  vs {symbol}<span className="sr-only">, which returned</span>{' '}<span className="text-content-secondary">{formatMeasure(t.benchmarkReturn, 'return')}</span>
+                  vs {benchmark.symbol}<span className="sr-only">, which returned</span>{' '}<span className="text-content-secondary">{formatMeasure(t.benchmarkReturn, 'return')}</span>
                 </span>
               ) : null}
               {/* On a phone the value stands under the plot, so its date says what it is (drawn, not text: the value already says "Latest" to assistive technology). */}
@@ -267,7 +273,7 @@ export function JobGroupBlock({ group, viewer, held, read, open, rows = THESES_S
   const measure = groupMeasure(group, read)
   const kept = group.kept === null ? null : `${group.kept} kept`
   // A points group judged against more than one benchmark is split by benchmark, each with its own axis and scale (FV, 2026-12-08).
-  const benchmarks = measure.kind === 'points' ? benchmarkGroups(group.theses) : []
+  const benchmarks = measure.kind === 'points' ? benchmarkGroups(group.theses, read?.ok ? read.data : null) : []
   const split = benchmarks.length > 1
   const items: readonly GroupItem[] = split
     ? benchmarks.flatMap((b) => {
@@ -281,7 +287,7 @@ export function JobGroupBlock({ group, viewer, held, read, open, rows = THESES_S
             node: (
               <div className={cn(ROW, 'items-end bg-[color-mix(in_srgb,var(--bg)_60%,var(--surface))] py-1.5 text-caption text-content-secondary max-sm:-mx-2.5 max-sm:px-2.5 sm:-mx-4 sm:px-4 sm:py-1')} data-benchmark={b.key}>
                 <span className="col-span-3 flex items-baseline gap-x-2 lg:col-span-1">
-                  <span className="font-mono text-[15px] text-content-secondary">vs <span className="font-medium text-content-primary">{b.label}</span></span>
+                  <span className="font-mono text-[15px] text-content-secondary">vs <span className="font-medium text-content-primary">{b.label ?? <MissingValue variant="label" reason={b.missing ?? MISSING_REASON.notKnown} subject="Benchmark" />}</span></span>
                   <span className="text-content-muted">{b.lines.length} {b.lines.length === 1 ? 'thesis' : 'theses'}</span>
                 </span>
                 <span className={AXIS_CELL}><StripAxis measure={own} zeroLabel={b.symbol} bare element={null} /></span>

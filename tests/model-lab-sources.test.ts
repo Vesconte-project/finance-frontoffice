@@ -196,6 +196,8 @@ const runItem = (patch: Json = {}): Json => ({
   status: 'completed', failure_code: null, variants: 1, kept: false, cost: 1.4,
   // BE-38 (finance-backend 419741c `RunNumbers`): points ahead after costs; the 90% range is never in the index.
   models: ['logit'], horizons: [10],
+  // finance-backend #289: the benchmark the run is judged against.
+  benchmark: { kind: 'market', symbol: 'SPY' },
   numbers: { return_after_costs: 3.2, benchmark_return: 1.1, worst_fall: -12.5, excess_points: 2.1, excess_points_interval_90: null, unavailable: { excess_points_interval_90: 'not_in_durable_record' } },
   unavailable: {}, ...patch,
 })
@@ -211,16 +213,17 @@ test('the run index reads the BE-4 shape, raw, into camelCase', () => {
   const [item] = page.items
   assert.deepEqual([item.testId, item.runId, item.thesisTitle, item.universe, item.kept, item.cost], ['t1', 'j1', 'A thesis', { kind: 'list', count: 8 }, false, 1.4])
   assert.deepEqual(item.numbers, { returnAfterCosts: 3.2, benchmarkReturn: 1.1, worstFall: -12.5, excessPoints: 2.1, excessPointsInterval90: null, unavailable: { excessPointsInterval90: 'not_in_durable_record' } })
-  assert.deepEqual([item.models, item.horizons], [['logit'], [10]])
+  assert.deepEqual([item.models, item.horizons, item.benchmark], [['logit'], [10], { kind: 'market', symbol: 'SPY' }])
   // A backend before BE-38 sends none of them: each is null and marked not served, never 0.
   const before = runItem()
   delete before.models
   delete before.horizons
+  delete before.benchmark
   before.numbers = { return_after_costs: 3.2, benchmark_return: 1.1, worst_fall: -12.5, unavailable: {} }
   const old = parseRunIndex(runPage({ items: [before] })).items[0]
   assert.deepEqual([old.numbers.excessPoints, old.numbers.excessPointsInterval90, old.models, old.horizons], [null, null, null, null])
   assert.deepEqual(old.numbers.unavailable, { excessPoints: 'not_served', excessPointsInterval90: 'not_served' })
-  assert.deepEqual(old.unavailable, { models: 'not_served', horizons: 'not_served' })
+  assert.deepEqual(old.unavailable, { models: 'not_served', horizons: 'not_served', benchmark: 'not_served' })
   // A null without its reason is malformed.
   assert.throws(() => parseRunIndex(runPage({ items: [runItem({ numbers: { return_after_costs: 3.2, benchmark_return: 1.1, worst_fall: -12.5, excess_points: null, excess_points_interval_90: null, unavailable: {} } })] })))
   // A set has no headline: each number is null with its reason.

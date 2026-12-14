@@ -2,7 +2,7 @@ import { camelKey, camelizeKeys } from './case'
 import { ModelLabError, type Sparkline, type ThesisStatus, type ThesisSummary } from './contract'
 import { readJob } from './jobs'
 import type { ThesisSentence } from './thesis-sentence'
-import { numbers as runNumbers, type RunNumbers } from './run-index'
+import { isServedBenchmark, numbers as runNumbers, type RunNumbers } from './run-index'
 
 /*
  * The thesis line, as finance-backend serves it in `GET /v1/model-lab/theses` (`theses[]`),
@@ -92,11 +92,16 @@ export function parseThesisSummary(raw: unknown): ThesisSummary {
   const interval = served(raw.excess_points_interval_90, 'excessPointsInterval90', unavailable, isRange)
   const models = served(raw.models, 'models', unavailable, (x): x is string[] => Array.isArray(x) && x.length > 0 && x.every(isText))
   const horizons = served(raw.horizons, 'horizons', unavailable, (x): x is number[] => Array.isArray(x) && x.length > 0 && x.every((h) => isCount(h) && h > 0))
+  // finance-backend #289, additive: absent on an older backend, read as not served (the pages fall back to the sentence).
+  const benchmark = served(raw.benchmark, 'benchmark', unavailable, isServedBenchmark)
+  const benchmarksMixed = served(raw.benchmarks_mixed, 'benchmarksMixed', unavailable, (x): x is boolean => typeof x === 'boolean')
   return {
     excessPoints,
     excessPointsInterval90: interval ? [interval[0], interval[1]] : null,
     models,
     horizons,
+    benchmark: benchmark ? { kind: benchmark.kind, symbol: benchmark.symbol } : null,
+    benchmarksMixed,
     id: raw.id,
     statement: raw.statement,
     sentence: camelizeKeys<ThesisSentence>(raw.sentence),

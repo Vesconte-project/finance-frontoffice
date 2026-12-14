@@ -6,7 +6,8 @@ import AvailTag from '@/components/model-lab/frame/AvailTag'
 import PageFrame from '@/components/model-lab/frame/PageFrame'
 import { ComparePickProvider, PickTray } from '@/components/model-lab/runs/ComparePick'
 import { JobSwitch, KeptSwitch, LinkSwitch } from '@/components/model-lab/runs/RunsControls'
-import RunsTable, { type ThesisFacts } from '@/components/model-lab/runs/RunsTable'
+import RunsByBenchmark from '@/components/model-lab/runs/RunsByBenchmark'
+import type { ThesisFacts } from '@/components/model-lab/runs/RunsTable'
 import { PastDataNote } from '@/components/model-lab/ui'
 import { buttonClass } from '@/components/ui/Button'
 import FilterChip from '@/components/ui/FilterChip'
@@ -24,7 +25,7 @@ import { cn } from '@/lib/utils'
 import PricesStamp from '@/components/model-lab/frame/PricesStamp'
 import { stampOfRead } from '@/lib/model-lab/dataset'
 import { boardElement } from '@/lib/model-lab/board-elements'
-import { benchmarkSymbol, latestPair, pageMeasure, totalRuns } from '@/lib/model-lab/run-strip'
+import { latestPair, totalRuns } from '@/lib/model-lab/run-strip'
 
 export const metadata = { title: 'Runs' }
 export const dynamic = 'force-dynamic'
@@ -140,7 +141,6 @@ async function RunsBody({ view }: { view: RunsView }) {
       ]
     })
   )
-  const measure = pageMeasure(job, items, [...new Set(items.map((i) => benchmarkSymbol(thesisById.get(i.thesisId)?.sentence)))])
   const jobTheses = theses.ok ? theses.data.filter((t) => t.job === job).length : null
   const jobKept = keptPage.ok ? keptPage.data.counts.byJob[job] ?? 0 : null
   const notOpen = catalogue ? catalogue.filter((j) => !j.example && j.availability.state !== 'available') : []
@@ -251,7 +251,7 @@ async function RunsBody({ view }: { view: RunsView }) {
           )
         ) : (
           <ComparePickProvider>
-            <RunsTable groups={groupByThesis(items)} facts={facts} caption={`${info.name}: runs ${shown.flat ? 'newest first' : 'grouped by thesis, newest first'}`} measure={measure} grouped={!shown.flat} />
+            <RunsByBenchmark job={job} items={items} thesisOf={(id) => thesisById.get(id)} facts={facts} caption={`${info.name}: runs ${shown.flat ? 'newest first' : 'grouped by thesis, newest first'}`} grouped={!shown.flat} />
             <PickTray jobName={info.name} />
           </ComparePickProvider>
         )}

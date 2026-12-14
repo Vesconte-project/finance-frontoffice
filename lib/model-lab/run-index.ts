@@ -1,5 +1,5 @@
 import { camelKey } from './case'
-import { ModelLabError } from './contract'
+import { ModelLabError, type ServedBenchmark } from './contract'
 import { readJob, type Job } from './jobs'
 import { UNIVERSE_KINDS, type UniverseKind } from './read-models'
 
@@ -73,6 +73,12 @@ export type RunIndexItem = Readonly<{
   models: readonly ModelWord[] | null
   /** The label horizons the run compared, in sessions (trading days). Null with `unavailable.horizons`. */
   horizons: readonly number[] | null
+  /**
+   * The benchmark the run is judged against, from its stored draft (finance-backend #289). Null
+   * with `unavailable.benchmark`: `not_recorded`, `several_benchmarks_compared`,
+   * `no_positions_simulated`, or `not_served` from an older backend.
+   */
+  benchmark: ServedBenchmark | null
   unavailable: Readonly<Record<string, string>>
 }>
 
@@ -158,6 +164,19 @@ function choices<T>(value: unknown, key: string, unavailable: Record<string, str
 const isModelWord = (x: unknown): x is string => typeof x === 'string' && MODEL_WORD.test(x)
 const isHorizon = (x: unknown): x is number => isCount(x) && x > 0
 
+/** finance-backend #289 `RunBenchmark`, on the run index and the thesis line: a kind word and a symbol or null. */
+export const isServedBenchmark = (x: unknown): x is ServedBenchmark => isRecord(x) && isText(x.kind) && (x.symbol === null || isText(x.symbol))
+
+/** `benchmark` (finance-backend #289): `{kind, symbol}`, or null with its reason; absent (older backend) is not served. */
+function benchmark(value: unknown, unavailable: Record<string, string>): ServedBenchmark | null {
+  if (value === undefined) {
+    unavailable.benchmark ??= NOT_SERVED
+    return null
+  }
+  if (value === null) return unavailable.benchmark ? null : fail()
+  return isServedBenchmark(value) ? { kind: value.kind, symbol: value.symbol } : fail()
+}
+
 function item(raw: unknown): RunIndexItem {
   if (!isRecord(raw)) fail()
   const universe = raw.universe
@@ -171,6 +190,7 @@ function item(raw: unknown): RunIndexItem {
   const unavailable = reasons(raw.unavailable)
   const models = choices(raw.models, 'models', unavailable, isModelWord)
   const horizons = choices(raw.horizons, 'horizons', unavailable, isHorizon)
+  const served = benchmark(raw.benchmark, unavailable)
   return {
     testId: text(raw.test_id),
     runId: textOrNull(raw.run_id),
@@ -191,6 +211,7 @@ function item(raw: unknown): RunIndexItem {
     numbers: numbers(raw.numbers),
     models,
     horizons,
+    benchmark: served,
     unavailable,
   }
 }
