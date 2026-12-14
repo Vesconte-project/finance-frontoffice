@@ -26,7 +26,7 @@ Start here for any page or UI work in finance-frontoffice, whichever agent or pr
 | 6 | **Fix rounds** | Builder | One batch of fixes per round, then a new critic with fresh context re-checks. | At most two rounds, then escalate with the open findings. |
 | 7 | **Integrate** | One integrator | Units merged in a declared order, one owner per shared component, critic polish applied, old code deleted, full suites run, the final contact sheet. | All suites green; conflicts resolved toward the owner's version. |
 | 8 | **Founder review** | Founder | A verdict per screen: accept, change or reject, with a reason. | Nothing is published without his OK. |
-| 9 | **Record** | Whoever received the verdict | The verdict in the Decision Register in Notion, in the founder's words, the same day; the rule into `design-system.md`, the copy lint or a test; a calibration example for the critic skill through the catalog. | Done before the next wave starts. |
+| 9 | **Record** | Whoever received the verdict | The verdict in the Decisões database in Notion, in the founder's words, the same day; the rule into `design-system.md`, the copy lint or a test; a calibration example for the critic skill through the catalog. | Done before the next wave starts. |
 | 10 | **Ship** | Integrator | PR, CI followed with one blocking wait, merge on green only where the founder has delegated merging (`AGENTS.md`). Merge is not installed: the Vercel production deployment for the commit must succeed. | Station "deliver and stop". |
 | 11 | **Retro** | Orchestrator | What the critics caught that the skills should have prevented, proposed to the catalog skills (`team-skills propose`). | Skills updated before the next wave. |
 
@@ -164,7 +164,7 @@ What a unit hands to its critic, and what the critic re-captures where it can:
 - **Scratch-size guard.** A managed task has 2 GiB of scratch. Playwright traces, videos and `.next-playwright` fill it fast; the integration session was stopped by the guard and left for recovery review. Put captures in `$VESCONTE_ARTIFACTS`, keep `test-results/` small, and commit often.
 - **Clerk Development keys only in the process environment.** Export them for the command that needs them; never write a `.env*` file into the checkout, never use Production keys. The QA preflight refuses missing, incomplete or Production keys.
 - **Screenshots with personal data.** Never attach a capture that shows an IP address, a city or a real account to a PR or sheet unredacted.
-- **Artifacts are not durable.** Paths under the station's `artifacts/` and any `/tmp` scratch disappear. Record findings in the PR and decisions and verdicts in the Decision Register in Notion; the rules they produce go in this directory. Cite artifact paths only as "local evidence".
+- **Artifacts are not durable.** Paths under the station's `artifacts/` and any `/tmp` scratch disappear. Record findings in the PR and decisions and verdicts in the Decisões database in Notion; the rules they produce go in this directory. Cite artifact paths only as "local evidence".
 - **Reserved paths.** Check `vesconte work list` before editing shared chrome. `components/marketing` (including `HeaderBar.tsx`) was reserved by the homepage work during the wave; the backdrop's canvas pause for the homepage was reverted for that reason.
 - **When Linear refuses new issues**, record the gap as a comment on the closest existing issue and list it in the PR description so it is not lost.
 
@@ -183,7 +183,7 @@ Rules (full text in `vesconte-ui-orchestrator`, "Cost discipline"):
 
 ## Keeping this playbook alive
 
-- A new verdict goes to the Decision Register in Notion first, the same day, in the founder's words; the rule it produces goes to `design-system.md`, this playbook, the copy lint or a test (see [`founder-verdicts.md`](founder-verdicts.md), "How to add").
+- A new verdict goes to the Decisões database in Notion first, the same day, in the founder's words; the rule it produces goes to `design-system.md`, this playbook, the copy lint or a test (see [`founder-verdicts.md`](founder-verdicts.md), "How to add").
 - A new lesson about the process (a failure a critic caught, a pitfall) goes into the two tables above, with where it happened.
 - A lesson that changes how agents work goes to the catalog skills through `team-skills propose`, at the end of the wave.
 - Keep design numbers (sizes, budgets) out of this file. Link to the section of `design-system.md` that holds them.

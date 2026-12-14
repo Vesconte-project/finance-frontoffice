@@ -1,19 +1,19 @@
 # Founder verdicts
 
-How a founder verdict on visual work becomes a rule, and the calibration set critics compare new screens against. The verdicts themselves, in the founder's words, are in the Decision Register in Notion, numbered FV-NN; code and docs cite those numbers. The rules they produced live in [`design-system.md`](design-system.md) and [`playbook.md`](playbook.md). Process: [`playbook.md`](playbook.md).
+How a founder verdict on visual work becomes a rule, and the calibration set critics compare new screens against. The verdicts themselves, in the founder's words, are in the Decisões database in Notion, numbered FV-NN; code and docs cite those numbers. The rules they produced live in [`design-system.md`](design-system.md) and [`playbook.md`](playbook.md). Process: [`playbook.md`](playbook.md).
 
 ## How to add a verdict
 
 Required for every agent that receives one. Do it the same day.
 
-1. Record the verdict in the Decision Register in Notion: the founder's words **verbatim, in the original language** (Portuguese), typos included, a one-line English gist, the screen, what changed, and the evidence (PR, commit). Take the next FV number there; never rewrite an old entry, and when a later verdict reverses one, say so in the new entry.
+1. Record the verdict in the Decisões database in Notion: the founder's words **verbatim, in the original language** (Portuguese), typos included, a one-line English gist, the screen, what changed, and the evidence (PR, commit). Take the next FV number there; never rewrite an old entry, and when a later verdict reverses one, say so in the new entry.
 2. Here, add only the rule or the test: turn the rule into `design-system.md`, `playbook.md`, the copy lint or a test wherever code can check it, in the same PR when you can. Cite the FV number beside the rule. No dated history in this repository.
 3. Add the screen as a calibration example to the `vesconte-ui-critic` skill (`references/calibration.md` in `finance-adaptive-agents`) through the Team Skills workflow, and to the table below when it is a reference screen.
 4. Calls the orchestrator took on the founder's delegation are recorded in Notion as the orchestrator's, not as verdicts. They are reversible until he confirms them.
 
 ## Calibration set
 
-For critics: compare a new screen with these before judging it. The captures are local station evidence under `artifacts/` and may be gone; the PRs and the verdicts in the Decision Register in Notion (by FV number) are the durable record.
+For critics: compare a new screen with these before judging it. The captures are local station evidence under `artifacts/` and may be gone; the PRs and the verdicts in the Decisões database in Notion (by FV number) are the durable record.
 
 | Kind | Screen | Founder's reason | Local evidence |
 | --- | --- | --- | --- |
