@@ -1,6 +1,6 @@
 import type { Draft, PreflightFinding, Quote, QuoteLine, Unit } from '../contract'
 import { PARAMS, isSetOfTests, type Layer } from '../params'
-import { CLAIM_CHECKS, RIGOR_STRESS_V1 } from '../check-policy'
+import { POLICY_FALLBACK } from '../check-policy'
 import { hyperCombinations } from '../settings'
 import { draftSearch, isSearchable, parseSearchCapability, type SearchDraft } from '../search'
 import { CAPABILITIES_V1 } from './capabilities-v1'
@@ -27,15 +27,15 @@ const SEARCH = parseSearchCapability((CAPABILITIES_V1 as { search?: unknown }).s
 
 /**
  * The quote's `check_policy` as the platform serves it after the edge camelizes its
- * keys (B2.5 v1 thresholds). The hash is a fixed stand-in per level, not a real digest.
+ * keys (policy v2, B2.12). The hash is a fixed stand-in per level, not a real digest.
  */
 export function fixturePolicy(rigor: Draft['rigor']): Record<string, unknown> {
   return {
-    version: 1,
+    version: 2,
     rigor,
-    claimChecks: [...CLAIM_CHECKS],
-    stressChecks: [...RIGOR_STRESS_V1[rigor]],
-    thresholds: { excessAfterCosts: 0, sharpeAboveChance: 0, deflatedSharpe: 0.95, costsX2: 0, oneDayLate: 0, breakEvenCost: 3, eachSubPeriod: 3, otherSeedsAgree: 0.5 },
+    claimChecks: [...POLICY_FALLBACK.claimChecks],
+    stressChecks: [...POLICY_FALLBACK.stress[rigor]],
+    thresholds: Object.fromEntries(Object.entries(POLICY_FALLBACK.thresholds).map(([id, value]) => [id.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase()), value])),
     seedMetric: 'mean_fold_roc_auc',
     seedMinimum: 4,
     sha256: { quick: '1a'.repeat(32), standard: '2b'.repeat(32), thorough: '3c'.repeat(32) }[rigor],

@@ -1,0 +1,94 @@
+{
+  "source": "finance-backend app/model_lab_checks.py at origin/main 9177a3f: check_policy(rigor) lists and thresholds, CHECK_POLICY_VERSION = 2",
+  "version": 2,
+  "levels": {
+    "quick": {
+      "version": 2,
+      "rigor": "quick",
+      "claim_checks": [
+        "excess_after_costs",
+        "sharpe_above_chance",
+        "deflated_sharpe",
+        "skill_above_base_rate",
+        "calibrated"
+      ],
+      "stress_checks": [],
+      "thresholds": {
+        "excess_after_costs": 0.0,
+        "sharpe_above_chance": 0.0,
+        "deflated_sharpe": 0.95,
+        "costs_x2": 0.0,
+        "one_day_late": 0.0,
+        "break_even_cost": 3.0,
+        "each_sub_period": 3,
+        "other_seeds_agree": 0.5,
+        "skill_above_base_rate": 0.0,
+        "calibrated": 0.05,
+        "skill_positive_per_fold": 0.75
+      }
+    },
+    "standard": {
+      "version": 2,
+      "rigor": "standard",
+      "claim_checks": [
+        "excess_after_costs",
+        "sharpe_above_chance",
+        "deflated_sharpe",
+        "skill_above_base_rate",
+        "calibrated"
+      ],
+      "stress_checks": [
+        "costs_x2",
+        "one_day_late",
+        "break_even_cost",
+        "each_sub_period",
+        "skill_positive_per_fold"
+      ],
+      "thresholds": {
+        "excess_after_costs": 0.0,
+        "sharpe_above_chance": 0.0,
+        "deflated_sharpe": 0.95,
+        "costs_x2": 0.0,
+        "one_day_late": 0.0,
+        "break_even_cost": 3.0,
+        "each_sub_period": 3,
+        "other_seeds_agree": 0.5,
+        "skill_above_base_rate": 0.0,
+        "calibrated": 0.05,
+        "skill_positive_per_fold": 0.75
+      }
+    },
+    "thorough": {
+      "version": 2,
+      "rigor": "thorough",
+      "claim_checks": [
+        "excess_after_costs",
+        "sharpe_above_chance",
+        "deflated_sharpe",
+        "skill_above_base_rate",
+        "calibrated"
+      ],
+      "stress_checks": [
+        "costs_x2",
+        "one_day_late",
+        "break_even_cost",
+        "each_sub_period",
+        "other_seeds_agree",
+        "skill_positive_per_fold"
+      ],
+      "thresholds": {
+        "excess_after_costs": 0.0,
+        "sharpe_above_chance": 0.0,
+        "deflated_sharpe": 0.95,
+        "costs_x2": 0.0,
+        "one_day_late": 0.0,
+        "break_even_cost": 3.0,
+        "each_sub_period": 3,
+        "other_seeds_agree": 0.5,
+        "skill_above_base_rate": 0.0,
+        "calibrated": 0.05,
+        "skill_positive_per_fold": 0.75
+      }
+    }
+  }
+}

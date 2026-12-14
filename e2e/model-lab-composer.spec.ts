@@ -539,7 +539,7 @@ test('Check depth: three level cards with their served price, and the checks eac
 
   const checks = checksSection(page)
   const levels = checks.getByRole('radiogroup', { name: 'Check depth' })
-  await expect(levels.getByRole('radio')).toHaveText([/Quick.*Claims only/, /Standard.*Adds 4 stress tests/, /Thorough.*Adds shuffled answers/])
+  await expect(levels.getByRole('radio')).toHaveText([/Quick.*Claims only/, /Standard.*Adds 5 stress tests/, /Thorough.*Adds 1 stress test and shuffled answers/])
   await expect(levels.getByRole('radio', { name: /Standard/ })).toHaveAttribute('aria-checked', 'true')
   await expect(levels.locator('[data-level-price]')).toHaveCount(3)
   await expect(levels.locator('[data-level="standard"] [data-level-price]')).toHaveText(/^\d/, { timeout: 30_000 })
@@ -552,14 +552,18 @@ test('Check depth: three level cards with their served price, and the checks eac
   await expect(checks).toHaveAttribute('data-check-policy', /^2b2b2b2b/)
   // Board words only: no statistics' names, hashes or criteria stamps before a run.
   await expect(checks).not.toContainText(/Deflated Sharpe|content hash|Criteria v/)
-  // A board check the quote's policy does not price stays in its row, Being built.
-  await expect(matrix.locator('[data-check="calibrated"][data-check-pending] [data-being-built]')).toHaveCount(1)
+  // Policy v2's prediction checks are rows like the others, never Being built (ENG-1058).
+  await expect(matrix.locator('[data-being-built]')).toHaveCount(0)
+  await expect(matrix.locator('[data-check="calibrated"]')).toContainText('Confidence means what it says')
+  await expect(matrix.locator('[data-check="calibrated"] [data-threshold]')).toHaveText(/< 0.05 probability gap/)
+  await expect(matrix.locator('[data-check="skill_positive_per_fold"] [data-runs]')).toHaveCount(2)
+  await expect(matrix.locator('[data-check="other_seeds_agree"] [data-check-note]')).toHaveText('Forest and SVM only')
 
-  // Standard runs four stress tests and the claims; Thorough adds other seeds and shuffled answers.
-  await expect(matrix.locator('tr[data-check] td[data-chosen] [data-runs]')).toHaveCount(3 + 4)
+  // Standard runs five stress tests and the five claims; Thorough adds other seeds and shuffled answers.
+  await expect(matrix.locator('tr[data-check] td[data-chosen] [data-runs]')).toHaveCount(5 + 5)
   await levels.getByRole('radio', { name: /Thorough/ }).click()
   await expect(levels.getByRole('radio', { name: /Thorough/ })).toHaveAttribute('aria-checked', 'true')
-  await expect(matrix.locator('tr[data-check] td[data-chosen] [data-runs]')).toHaveCount(3 + 5 + 1)
+  await expect(matrix.locator('tr[data-check] td[data-chosen] [data-runs]')).toHaveCount(5 + 6 + 1)
   await expect(checks).toHaveAttribute('data-check-policy', /^3c3c3c3c/)
   const thorough = await levels.locator('[data-level="thorough"] [data-level-price]').textContent()
   // The chosen level's price is the run's total in This run (Composer0).
@@ -574,6 +578,10 @@ test('on Free the Checks section shows the criteria and no price rows', async ({
   await expect(checks.locator('[data-stress-matrix]')).toBeVisible()
   await expect(checks.locator('[data-price-row]')).toHaveCount(0)
   await expect(checks.locator('[data-level-price]')).toHaveCount(0)
+  // No quote: the declared fallback (backend policy v2) draws the levels, never Being built (ENG-1058).
+  await expect(checks.getByRole('radiogroup', { name: 'Check depth' }).getByRole('radio')).toHaveText([/Claims only/, /Adds 5 stress tests/, /Adds 1 stress test and shuffled answers/])
+  await expect(checks.locator('[data-being-built]')).toHaveCount(0)
+  await expect(checks.locator('[data-check="skill_above_base_rate"] [data-threshold]')).toHaveText(/> 0 skill score, and above what the best of all trials reaches by chance/)
 })
 
 test('an admin has no Register as a candidate, and the old check toggles are gone', async ({ page }) => {
