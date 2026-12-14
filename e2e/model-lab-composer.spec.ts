@@ -344,7 +344,7 @@ test('stocks picked by hand are resolved for their prices on file (ENG-827)', as
   await expect(rail(page)).toContainText('6 stocks')
 })
 
-test('stocks picked by hand: their prices load in place and a failed ask offers Try again, never Being built (ENG-888, ENG-889)', async ({ page }) => {
+test('stocks picked by hand: their prices load in place, a failed ask offers Try again, and stocks with no prices say so; never Being built (ENG-888, ENG-889)', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   let release = () => {}
   let hold: Promise<void> | null = new Promise((done) => { release = done })
@@ -372,10 +372,12 @@ test('stocks picked by hand: their prices load in place and a failed ask offers 
   failing = false
   hold = null
   await failed.getByRole('button', { name: 'Try again' }).click()
-  // Asked again: the stock's prices, drawn at the same height as the empty state.
-  const onFile = page.locator('[data-prices-on-file]')
-  await expect(onFile.locator('[data-price-span="FXA1"]')).toBeVisible({ timeout: 30_000 })
-  expect(Math.abs((await onFile.boundingBox())!.height - emptyHeight)).toBeLessThanOrEqual(1)
+  // Asked again and answered: the fixture's research data has no FXA1, so it says so, at the empty state's height.
+  const none = page.locator('[data-prices-on-file-none]')
+  await expect(none.locator('[data-prompt-panel][data-status="empty"]')).toBeVisible({ timeout: 30_000 })
+  await expect(page.locator('[data-prices-on-file-failed]')).toHaveCount(0)
+  await expect(page.locator('[data-being-built="composer-stocks.prices-on-file"]')).toHaveCount(0)
+  expect(Math.abs((await none.boundingBox())!.height - emptyHeight)).toBeLessThanOrEqual(1)
   await page.unroute('**/api/model-lab/universes/resolve')
 })
 

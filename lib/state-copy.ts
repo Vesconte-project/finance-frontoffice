@@ -1528,6 +1528,15 @@ export const STATE_COPY = {
     primary: 'Add a stock',
     where: '/lab/new, Stocks step: Prices on file while the run has no stock, by hand or by rule (ENG-879); drawn with no button, the list beside it offers one',
   },
+  'lab.composer.prices.none': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No prices on file',
+    description: 'These stocks aren’t in the research data.',
+    primary: 'Change stocks',
+    where: '/lab/new, Stocks step: Prices on file when the answer has no span for any chosen stock (ENG-888); drawn with no button, the list beside it changes them',
+  },
   'lab.composer.prices.failed': {
     status: 'error',
     surface: 'inline',

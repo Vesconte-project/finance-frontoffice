@@ -39,12 +39,13 @@ export type SpansAnswer = Readonly<{ phase: 'waiting' } | { phase: 'failed' } | 
  * - `no-stocks`: the run has no stock (none picked by hand, or a rule not built yet), so there is
  *   nothing to ask prices for: an empty state;
  * - `loading`: the stocks' spans are still asked;
- * - `failed`: the ask failed, or its answer left the chosen stocks out: an error with Try again;
+ * - `failed`: the ask failed: an error with Try again;
+ * - `none-on-file`: answered, and none of the chosen stocks is in the research data: an empty state;
  * - `not-served`: answered by a platform that serves no `resolved.price_spans`: "Being built";
  * - `drawn`: the rows, on one axis when a first day is served, else in words with their reasons.
  * An answer on screen for stocks still chosen is drawn while the next one is asked.
  */
-export type PricesOnFileState = Readonly<{ state: 'drawn'; view: PricesOnFileView } | { state: 'no-stocks' } | { state: 'loading' } | { state: 'failed' } | { state: 'not-served' }>
+export type PricesOnFileState = Readonly<{ state: 'drawn'; view: PricesOnFileView } | { state: 'no-stocks' } | { state: 'loading' } | { state: 'failed' } | { state: 'none-on-file' } | { state: 'not-served' }>
 
 export function pricesOnFileState(answer: SpansAnswer, spans: readonly PriceSpan[] | null, assets: readonly string[], cutoff: string | null, historyYears: number | null): PricesOnFileState {
   if (assets.length === 0) return { state: 'no-stocks' }
@@ -52,7 +53,7 @@ export function pricesOnFileState(answer: SpansAnswer, spans: readonly PriceSpan
   if (view) return { state: 'drawn', view }
   if (answer.phase === 'waiting') return { state: 'loading' }
   if (answer.phase === 'failed') return { state: 'failed' }
-  return answer.spans === null ? { state: 'not-served' } : { state: 'failed' }
+  return answer.spans === null ? { state: 'not-served' } : { state: 'none-on-file' }
 }
 
 /**

@@ -539,8 +539,8 @@ test('prices on file state: no stock asks for stocks; the wait loads, a failure 
   // The stocks' spans still asked, or the ask failed: loading, then an error with Try again; never Being built.
   assert.deepEqual(pricesOnFileState({ phase: 'waiting' }, null, ['AAPL'], '2026-11-11', 5), { state: 'loading' })
   assert.deepEqual(pricesOnFileState({ phase: 'failed' }, null, ['AAPL'], '2026-11-11', 5), { state: 'failed' })
-  // An answer that leaves the chosen stocks out is a failure to retry, not Being built.
-  assert.deepEqual(pricesOnFileState(answered, spans, ['TSLA'], '2026-11-11', 5), { state: 'failed' })
+  // An answer with no span for any chosen stock (not in the research data): an empty state, neither an error nor Being built.
+  assert.deepEqual(pricesOnFileState(answered, spans, ['TSLA'], '2026-11-11', 5), { state: 'none-on-file' })
   // Answered by a platform that serves no spans (before #207): Being built.
   assert.deepEqual(pricesOnFileState({ phase: 'answered', spans: null }, null, ['AAPL'], '2026-11-11', 5), { state: 'not-served' })
   const drawn = pricesOnFileState(answered, spans, ['AAPL'], '2026-11-11', 5)

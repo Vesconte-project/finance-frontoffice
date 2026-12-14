@@ -203,6 +203,9 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   const runRef = useRef<HTMLButtonElement>(null)
   const stockInputRef = useRef<HTMLInputElement>(null)
   const statusRef = useRef<HTMLParagraphElement>(null)
+  /** A fix was applied: focus the status when the new draft's quote is on screen. */
+  const focusStatusOnQuote = useRef(false)
+  const [fixTick, setFixTick] = useState(0)
   const summaryHeadingRef = useRef<HTMLHeadingElement>(null)
   const [runOpen, setRunOpen] = useState(false)
   const runDetailsId = useId()
@@ -449,8 +452,9 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
     if (key === 'dropGrowth') setFamilies((current) => current.filter((f) => f !== 'Growth'))
     else if (key === 'moreHistory') setParam('history', [5])
     else if (key === 'quick') setRigor('quick')
-    // The fix button goes with its finding; the reader lands on the new status.
-    requestAnimationFrame(() => statusRef.current?.focus())
+    // The fix button goes with its finding; the reader lands on the new status once the fixed draft's quote is drawn (ENG-903).
+    focusStatusOnQuote.current = true
+    setFixTick((n) => n + 1)
   }
 
   /** The copies' action: the first setting compared over several values, where a value that changes nothing is removed. */
@@ -546,6 +550,14 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   // Ready, but inside the server's wait: Run stays focusable and counts down instead of sending.
   const holding = canSubmit && waitLeft > 0
   const shownQuote = quoteNeeded && quoteFresh && quoteState !== 'failed' ? quote : null
+  useEffect(() => {
+    if (!focusStatusOnQuote.current) return
+    if (shownState === 'failed' || !quoteNeeded) focusStatusOnQuote.current = false
+    else if (shownQuote && statusRef.current) {
+      focusStatusOnQuote.current = false
+      statusRef.current.focus()
+    }
+  }, [shownQuote, shownState, quoteNeeded, fixTick])
   // The criteria shown are the quote's own, and only once it prices the level on screen.
   const policy = shownQuote ? parseCheckPolicy(shownQuote.checkPolicy) : null
   const shownPolicy = policy && policy.rigor === rigor ? policy : null

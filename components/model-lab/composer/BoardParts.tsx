@@ -309,6 +309,14 @@ function PricesOnFileServed({ read, onRetry }: { read: PricesOnFileState; onRetr
       </div>
     )
   }
+  if (read.state === 'none-on-file') {
+    return (
+      <div className="flex min-h-[222px] min-w-0 flex-col gap-2" data-prices-on-file-none="" {...boardElement('composer-stocks.prices-on-file')}>
+        <SubHead>Prices on file</SubHead>
+        <StatePrompt id="lab.composer.prices.none" actions={() => null} />
+      </div>
+    )
+  }
   if (read.state === 'loading') {
     return (
       <div className="flex h-[222px] min-w-0 flex-col gap-2" data-prices-on-file-loading="" aria-busy="true" {...boardElement('composer-stocks.prices-on-file')}>
@@ -917,7 +925,7 @@ export function RunContext({ variants, newThesis, context = null, thesisTitle = 
   const served = newThesis || (view !== null && view.nextRun.kind !== 'being-built')
   return (
     <ul className="space-y-2 text-caption text-content-primary" aria-label="Run context" {...boardElement('composer-review.run-context')} data-run-context={served ? 'served' : 'being-built'}>
-      <li className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+      <li className="flex min-h-[22px] flex-wrap items-center gap-x-1.5 gap-y-1">
         <Info />
         {newThesis ? (
           <span>This thesis is new; {makes}</span>
@@ -932,7 +940,7 @@ export function RunContext({ variants, newThesis, context = null, thesisTitle = 
           </>
         )}
       </li>
-      <li className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+      <li className="flex min-h-[22px] flex-wrap items-center gap-x-1.5 gap-y-1">
         <Info />
         {newThesis ? (
           <span data-context-value="Next run number">Lands in a new thesis as run 1.</span>

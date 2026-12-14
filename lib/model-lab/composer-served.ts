@@ -60,7 +60,8 @@ export function composerServed(input: ComposerServedInput): ServedPayload {
     if (option.whatItDoes !== undefined) fields.push(`model.what_it_does:${option.id}`)
     if (option.flexibility !== undefined) fields.push(`model.flexibility:${option.id}`)
   }
-  if (input.quote && input.quote.perModel !== undefined) fields.push('quote.per_model')
+  // No quote yet is a served answer ("Not calculated"); only a quote without per_model owes it.
+  if (!input.quote || input.quote.perModel !== undefined) fields.push('quote.per_model')
   if (input.priceSpans) fields.push('resolved.price_spans')
   if (input.newThesis) fields.push('thesis.context')
   else if (input.context) {
