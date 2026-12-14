@@ -999,6 +999,9 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   bundle_unavailable: { word: MISSING_REASON.notKnown, detail: 'The stored results were not read when recorded.' },
   // ENG-367: the thesis read for the composer's run context failed.
   thesis_unread: { word: MISSING_REASON.notLoaded, detail: 'The thesis did not load.' },
+  // ENG-892: the model cards' facts and one-variant price (finance-backend `model_lab_model_facts`, `per_model`).
+  not_described: { word: MISSING_REASON.notKnown, detail: 'This model is not described yet.' },
+  not_for_this_draft: { word: MISSING_REASON.notCalculated, detail: 'This model cannot run with this draft.' },
   // ENG-374: why a variant's worst fall is not in its durable record.
   series_invalid: { word: MISSING_REASON.notKnown, detail: 'The daily series cannot be read.' },
   durable_record_missing: { word: MISSING_REASON.notRecorded, detail: 'This run’s durable record has no figure for it.' },

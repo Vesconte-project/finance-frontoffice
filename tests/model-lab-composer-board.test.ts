@@ -8,6 +8,9 @@ import { DEFAULT_SENTENCE } from '../lib/model-lab/thesis-sentence'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
 import { BE40_CATALOGUE, BE40_CATALOGUE_SOURCES } from '../lib/model-lab/fixtures/feature-catalogue'
 import { withoutCatalogue } from '../lib/model-lab/fixtures/feature-use'
+import { CREDIT_UNIT } from '../lib/model-lab/fixtures/quote'
+import { modelCardPrice, modelCardView } from '../lib/model-lab/model-card'
+import type { Quote } from '../lib/model-lab/contract'
 
 /*
  * The round-3 composer boards' pure part (lib/model-lab/composer-board.ts), fed the
@@ -265,4 +268,59 @@ test('the benchmark cards and the check matrix use board words for every row the
     assert.ok(CHECK_BOARD_WORDS[id], `${id} has board words`)
     assert.doesNotMatch(CHECK_BOARD_WORDS[id], /Deflated|hash|Criteria/)
   }
+})
+
+/* ---------- ENG-892: the model cards' served facts and one-variant price ---------- */
+
+/** The v1 payload with finance-backend #285's facts on each `model` option, as `model_lab_model_facts` serves them. */
+function withModelFacts(facts: Record<string, unknown>): Capabilities {
+  const raw = structuredClone(CAPABILITIES_V1) as { sections: { id: string; settings: { id: string; options: Record<string, unknown>[] | null }[] }[] }
+  for (const section of raw.sections) for (const setting of section.settings) {
+    if (setting.id !== 'model' || !setting.options) continue
+    setting.options = setting.options.map((o) => ({ ...o, ...((facts[String(o.id)] as object | undefined) ?? { what_it_does: null, flexibility: null, facts_reason: 'not_described' }) }))
+  }
+  return parseCapabilities(raw)
+}
+const modelOptions = (c: Capabilities) => c.sections.flatMap((s) => s.settings).find((s) => s.id === 'model')!.options!
+const quote = (extra: Partial<Quote>): Quote => ({ unit: CREDIT_UNIT, lines: [], total: 3, naiveTotal: 3, variants: 1, trainings: 1, ruleSets: 1, simulations: 1, findings: [], ...extra })
+
+test('ENG-892: an older payload keeps every model fact Being built; a served one reads as served', () => {
+  for (const option of modelOptions(v1())) {
+    assert.equal(option.whatItDoes, undefined)
+    const view = modelCardView(option, { kind: 'loading' })
+    assert.equal(view.whatItDoes.kind, 'being-built')
+    assert.equal(view.flexibility.kind, 'being-built')
+  }
+  const served = modelOptions(withModelFacts({ gbm: { what_it_does: 'Adds small trees.', flexibility: { level: 5, max: 5 }, facts_reason: null } }))
+  const gbm = served.find((o) => o.id === 'gbm')!
+  assert.deepEqual(modelCardView(gbm, { kind: 'loading' }).whatItDoes, { kind: 'value', value: 'Adds small trees.' })
+  assert.deepEqual(modelCardView(gbm, { kind: 'loading' }).flexibility, { kind: 'value', value: { level: 5, max: 5 } })
+  // A model the backend does not describe: both null with its closed reason, never Being built.
+  const logit = modelCardView(served.find((o) => o.id === 'logit')!, { kind: 'loading' })
+  assert.deepEqual(logit.whatItDoes, { kind: 'missing', word: 'Not known', detail: 'This model is not described yet.' })
+  assert.equal(logit.flexibility.kind, 'missing')
+})
+
+test('ENG-892: a flexibility off its own scale reads as not known, never fails the catalogue', () => {
+  for (const flexibility of [{ level: 6, max: 5 }, { level: 0, max: 5 }, { level: 2.5, max: 5 }, 'high']) {
+    const gbm = modelOptions(withModelFacts({ gbm: { what_it_does: 'x', flexibility, facts_reason: null } })).find((o) => o.id === 'gbm')!
+    assert.equal(gbm.flexibility, null)
+    assert.deepEqual(modelCardView(gbm, { kind: 'loading' }).flexibility, { kind: 'missing', word: 'Not known', detail: 'No reason given.' })
+  }
+})
+
+test('ENG-892: the price of one variant comes from the quote per model, with its reason when null', () => {
+  const perModel = [{ model: 'gbm', amount: 6.9, reason: null }, { model: 'ridge', amount: null, reason: 'not_for_this_draft' }]
+  assert.deepEqual(modelCardPrice('gbm', quote({ perModel, perModelUnavailable: null }), 'ready'), { kind: 'value', value: '6.9 coins' })
+  assert.deepEqual(modelCardPrice('ridge', quote({ perModel }), 'ready'), { kind: 'missing', word: 'Not calculated', detail: 'This model cannot run with this draft.' })
+  // An older quote has no `per_model`: Being built in place.
+  assert.deepEqual(modelCardPrice('gbm', quote({}), 'ready'), { kind: 'being-built' })
+  // A signal test trains no model.
+  assert.deepEqual(modelCardPrice('gbm', quote({ perModel: null, perModelUnavailable: 'no_model_trained' }), 'ready'), { kind: 'missing', word: 'Not calculated', detail: 'No model was trained in this run.' })
+  // A model the quote does not list is not known, never 0.
+  assert.equal(modelCardPrice('knn', quote({ perModel }), 'ready').kind, 'missing')
+  // No quote on screen: on its way, failed, or not asked for.
+  assert.deepEqual(modelCardPrice('gbm', null, 'loading'), { kind: 'loading' })
+  assert.deepEqual(modelCardPrice('gbm', null, 'failed'), { kind: 'missing', word: 'Not loaded', detail: 'The price did not load.' })
+  assert.equal(modelCardPrice('gbm', null, 'idle').kind, 'missing')
 })

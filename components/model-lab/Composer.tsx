@@ -18,6 +18,7 @@ import ChecksSection, { type LevelQuotes } from '@/components/model-lab/composer
 import { pricesOnFileState } from '@/lib/model-lab/price-spans'
 import { chosenSpans } from '@/lib/model-lab/chosen-spans'
 import { useShareResolvedDataset } from '@/components/model-lab/composer/ResolvedDataset'
+import { modelCardPrice } from '@/lib/model-lab/model-card'
 import { BeatsByRow, CatalogueBars, ClassesRow, ConfidenceChart, HitMeans, IdeaChips, BenchCardBody, JobDecides, ModelCardBody, PastHitRate, PricesOnFile, ReportShows, RoundTrip, RunContext, SelectedFeatures, StartFromSet, StoredWithRun, TestingChart } from '@/components/model-lab/composer/BoardParts'
 import type { ConfidenceRead } from '@/lib/model-lab/confidence'
 import { BENCH_SUB, LUCK_BLOCK, LUCK_ROWS, MODEL_SHORT, POSITION_SETTINGS, RULE_SETTINGS, benchmarkBlock, hitRule, selectedFeatures } from '@/lib/model-lab/composer-board'
@@ -546,7 +547,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
       if (id !== 'model' && id !== 'bench') return null
       const option = settingById.get(id)?.options?.find((o) => String(o.id) === key)
       if (!option) return null
-      return id === 'model' ? <ModelCardBody option={option} viewer={viewer} /> : <BenchCardBody option={option} sub={BENCH_SUB[key] ?? null} viewer={viewer} />
+      return id === 'model' ? <ModelCardBody option={option} viewer={viewer} price={modelCardPrice(key, shownQuote, quoteState)} /> : <BenchCardBody option={option} sub={BENCH_SUB[key] ?? null} viewer={viewer} />
     },
   }
   // Phone only: what Details folds away (lg and up always shows it).

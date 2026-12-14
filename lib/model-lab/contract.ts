@@ -353,6 +353,8 @@ export type StageCounts = Readonly<{
 }>
 /** A draft the platform refuses before it runs (finance-backend #166, R5 D5); `duplicate_variants` only for now. */
 export type QuoteRefusal = Readonly<{ reason: string; groups: readonly (readonly string[])[] }>
+/** ENG-892: what one variant of `model` costs for this draft; `amount` null with its closed `reason`. */
+export type ModelVariantPrice = Readonly<{ model: string; amount: number | null; reason: string | null }>
 export type Quote = Readonly<{
   unit: Unit
   lines: readonly QuoteLine[]
@@ -368,6 +370,9 @@ export type Quote = Readonly<{
   stageCountsUnavailable?: string | null
   /** #166: null unless the draft is refused as a whole. */
   refusal?: QuoteRefusal | null
+  /** ENG-892: one variant of each model, priced as `total` is; absent from older quotes, null with `perModelUnavailable`. */
+  perModel?: readonly ModelVariantPrice[] | null
+  perModelUnavailable?: string | null
   /** B2.5: served raw and read with `parseCheckPolicy`; older quotes omit it. Never fails the quote. */
   checkPolicy?: unknown
 }>
