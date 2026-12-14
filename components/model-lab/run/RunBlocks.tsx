@@ -24,7 +24,7 @@ import type { CheckFamily, DetailFinding, FamilyCheckId, GuardCheck, Quote, Stag
 import { formatParam, paramById } from '@/lib/model-lab/params'
 import { RUN } from '@/lib/model-lab/ia'
 import { GUARD_WORDS, guardAnchor, guardsIn } from '@/lib/model-lab/guards'
-import { basisLabel, readStageCounts, reasonText, reasonWord } from '@/lib/model-lab/results'
+import { basisLabel, readStageCounts, reasonText, reasonWord, sameExposureWithheld } from '@/lib/model-lab/results'
 import { horizonWords, isSignalRun, layerWords, notExercised, notExercisedWords, priceBasisWords, signalDataFacts } from '@/lib/model-lab/signal-view'
 import { periodDaysWhy } from '@/lib/model-lab/why-data'
 import { distinctText, searchedText, searchTrialsOf } from '@/lib/model-lab/set-honesty'
@@ -417,8 +417,8 @@ export function runParts({ results, variant: v, detail, evidence, ledger, holdOu
     ),
     outcomeChecks: <FamilyCheckRows checks={familyChecksIn(families, 'outcome')} pickedAfter={!!families?.claim.pickedAfterResults} />,
     // ENG-1000: a long-short run serves no same-exposure line, with its reason; it is not a part still to build.
-    outcomeNotBuilt: why('series.sameExposureBenchmarkEquity') === 'long_short_not_comparable'
-      ? <Part name={`${benchmark} at the same exposure`} absent="long_short_not_comparable" />
+    outcomeNotBuilt: d && sameExposureWithheld(d.unavailable)
+      ? <Part name={`${benchmark} at the same exposure`} absent={sameExposureWithheld(d.unavailable)} />
       : <NotBuilt names={[`${benchmark} at the same exposure`]} />,
     ledger: (
       <dl className="flex flex-wrap gap-x-10 gap-y-4" data-ledger="">

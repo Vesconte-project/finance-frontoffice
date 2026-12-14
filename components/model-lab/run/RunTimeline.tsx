@@ -63,8 +63,8 @@ function niceStep(span: number): number {
  * A run's path on one time axis (frame §4.1, P1/P3/P4/D1/D2): growth after costs
  * against the benchmark with the before-costs line, the fall below the last high
  * as an area under it (the benchmark's own fall as an outline), and gross
- * exposure (longs plus shorts) as a strip at the foot. Every panel reads the same day under the
- * crosshair, by pointer, touch or arrow keys.
+ * exposure (longs plus shorts) as a strip at the foot. Every panel reads the
+ * same day under the crosshair, by pointer, touch or arrow keys.
  *
  * Growth sits on a log axis, so equal moves read as equal heights over a long run.
  * Each line is rebased once, at the first day all of them share, so they start

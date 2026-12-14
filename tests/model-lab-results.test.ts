@@ -7,7 +7,7 @@ import { FAMILY_EXTRA_TRIALS } from '../lib/model-lab/fixtures/checks'
 import { CHANCE_HURDLE_CHECKS, hurdleScopeOf, markedHurdleScope, servedHurdleScope, whyLine } from '../lib/model-lab/checks'
 import { resultsId } from '../lib/model-lab/fixtures/sets'
 import { specId, testId } from '../lib/model-lab/fixtures/theses'
-import { chartGroups, noBenchmarkAtAll, parseTestResults, parseVariantDetail, reasonText, reasonWord, storedWarnings } from '../lib/model-lab/results'
+import { chartGroups, noBenchmarkAtAll, parseTestResults, parseVariantDetail, reasonText, reasonWord, sameExposureWithheld, storedWarnings } from '../lib/model-lab/results'
 import { SEVERAL_WARNINGS, SURVIVORSHIP_WARNING } from '../lib/model-lab/fixtures/warnings'
 import { isSignalProgress, isSignalRun, methodFacts, notExercised, notExercisedWords, priceBasisWords, signalDataFacts, signalKeys, signalTickers, signalWhy, stairScale, icScale } from '../lib/model-lab/signal-view'
 import { servedSignalBlock, signalTestId } from '../lib/model-lab/fixtures/signal'
@@ -739,6 +739,10 @@ test('ENG-1005: a long-short detail without the same-exposure line still reads, 
   })
   const d = parseVariantDetail(body)
   assert.equal(d.unavailable['series.sameExposureBenchmarkEquity'], 'long_short_not_comparable')
+  assert.equal(sameExposureWithheld(d.unavailable), 'long_short_not_comparable')
+  // A long-only run, or any other reason, keeps the not-built line.
+  assert.equal(sameExposureWithheld({ 'series.sameExposureBenchmarkEquity': 'not_exported' }), null)
+  assert.equal(sameExposureWithheld({}), null)
   assert.notEqual(reasonText('long_short_not_comparable'), reasonText(undefined))
   assert.ok(d.series?.netEquity)
 })
