@@ -57,6 +57,7 @@ import {
   STEP_LABEL,
   STEP_TITLE,
   constraintChoices,
+  appliedValues,
   doesOfJob,
   editorSettings,
   familySelectable,
@@ -224,15 +225,20 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
       sentence,
       assets,
       rigor,
-      values: {
-        ...values,
-        horizon: [...sentence.horizons],
-        label: [sentence.does],
-        gain: [...sentence.gains],
-        loss: [...sentence.losses],
-        regime: [sentence.condition],
-        bench: [sentence.benchmark],
-      },
+      // A served setting off for these choices is left out (`appliedValues`): the platform refuses it.
+      values: appliedValues(
+        {
+          ...values,
+          horizon: [...sentence.horizons],
+          label: [sentence.does],
+          gain: [...sentence.gains],
+          loss: [...sentence.losses],
+          regime: [sentence.condition],
+          bench: [sentence.benchmark],
+        },
+        capabilities,
+        rigor
+      ),
       families,
       diagnostics,
       reuseTestId: reuse?.testId ?? null,
@@ -242,7 +248,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
       ...((HOLDOUT_OFFERED || again?.holdout) && holdout !== null ? { holdout: { months: holdout } } : {}),
       ...(hyperAsRun ? withHyper(asRunHyper(again, values.model ?? [])) : offered ? withHyper(hyperBlock(settings, hyper, values.model ?? [])) : {}),
     }),
-    [sentence, assets, rigor, values, families, diagnostics, again, reuse, initial.mode, initial.thesisId, holdout, offered, settings, hyper, hyperAsRun]
+    [sentence, assets, rigor, values, capabilities, families, diagnostics, again, reuse, initial.mode, initial.thesisId, holdout, offered, settings, hyper, hyperAsRun]
   )
   const draftJson = JSON.stringify(draft)
   const windowKey = universeWindowKey(draft)

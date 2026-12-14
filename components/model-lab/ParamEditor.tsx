@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 import type { ParamValue } from '@/lib/model-lab/contract'
 import type { Availability } from '@/lib/model-lab/availability'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
-import { formatParam, trackSpecOf, type ParamDef } from '@/lib/model-lab/params'
+import { formatValue, trackSpecOf, type ParamDef } from '@/lib/model-lab/params'
 
 const SHORT_UNIT = { '': '', '%': '%', days: 'd', years: 'y', bps: '' } as const
 
@@ -16,7 +16,7 @@ type ParamEditorProps = {
   several: boolean
   onChange: (values: ParamValue[]) => void
   onSeveral: (on: boolean) => void
-  /** A value as the reader reads it; defaults to the composer's own settings (`formatParam`). B4.8's catalogue settings bring their own. */
+  /** A value as the reader reads it; defaults to the setting's own options and unit (`formatValue`). B4.8's catalogue settings bring their own. */
   format?: (value: ParamValue) => string
   /** The served availability of each option (the composer's capabilities); an option that is not selectable is shown with its tag and cannot be picked. */
   optionTag?: (key: string) => Availability | null
@@ -134,7 +134,7 @@ export default function ParamEditor({ param, values, several, onChange, onSevera
             spec={trackSpecOf(param)}
             values={values.map(Number)}
             onChange={onChange}
-            format={(v) => (format ? format(v) : formatParam(param.id, v))}
+            format={(v) => (format ? format(v) : formatValue(param, v))}
             tickLabel={(v) => (format ? format(v) : `${v}${SHORT_UNIT[param.unit]}`)}
             multi={multi}
             unit={param.unit || 'value'}
@@ -148,7 +148,7 @@ export default function ParamEditor({ param, values, several, onChange, onSevera
           spec={trackSpecOf(param)}
           values={values.map(Number)}
           onChange={onChange}
-          format={(v) => (format ? format(v) : formatParam(param.id, v))}
+          format={(v) => (format ? format(v) : formatValue(param, v))}
           tickLabel={(v) => (format ? format(v) : `${v}${SHORT_UNIT[param.unit]}`)}
           multi={multi}
           unit={param.unit || 'value'}
@@ -211,7 +211,7 @@ export default function ParamEditor({ param, values, several, onChange, onSevera
             <span className="flex flex-wrap items-center gap-1.5 font-mono text-caption tabular-nums" data-trying="">
               <span className="text-content-muted">Trying</span>
               {values.map((v) => (
-                <span key={String(v)} className="rounded-sm border border-[var(--accent)] px-1.5 py-0.5 text-content-primary">{format ? format(v) : formatParam(param.id, v)}</span>
+                <span key={String(v)} className="rounded-sm border border-[var(--accent)] px-1.5 py-0.5 text-content-primary">{format ? format(v) : formatValue(param, v)}</span>
               ))}
               <span className="text-[var(--accent)]">×{values.length}</span>
             </span>

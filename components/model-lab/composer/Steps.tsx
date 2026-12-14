@@ -25,6 +25,7 @@ import {
   optionAvailability,
   paramFromSetting,
   settingApplies,
+  shownValues,
   splitJobs,
   universeSelectable,
   unsendableAvailability,
@@ -252,7 +253,7 @@ function valuesFor(setting: CapabilitySetting, ctx: SettingsContext): readonly P
     const v = ctx.sentence[binding.field]
     return Array.isArray(v) ? (v as readonly ParamValue[]) : [v as ParamValue]
   }
-  if (binding.kind === 'values') return ctx.values[binding.param] ?? []
+  if (binding.kind === 'values') return shownValues(setting, ctx.values)
   return []
 }
 
