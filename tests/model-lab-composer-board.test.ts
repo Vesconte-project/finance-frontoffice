@@ -150,6 +150,17 @@ test('walk schedule: rolling windows from the served settings, newest kept, hold
   assert.ok(many && many.count > 24 && many.steps.length === 24)
 })
 
+test('walk schedule: "All history" keeps the same steps, each learning from the first day (ENG-890 U3)', () => {
+  const args = { historyYears: 5, train: 504, test: 63, embargo: 5, holdoutMonths: null }
+  const rolling = walkSchedule(args)!
+  const expanding = walkSchedule({ ...args, expanding: true })!
+  assert.equal(expanding.expanding, true)
+  assert.equal(rolling.expanding, false)
+  assert.deepEqual(expanding.steps.map((s) => [s.learnTo, s.testTo]), rolling.steps.map((s) => [s.learnTo, s.testTo]))
+  for (const s of expanding.steps) assert.equal(s.learnFrom, 0)
+  assert.ok(rolling.steps.some((s) => s.learnFrom > 0))
+})
+
 /* ---------- Composer0 "Off for this setup", Composer6's words, the rail ---------- */
 
 const labelIn = (caps: Capabilities) => (setting: string, value: string | number | boolean) =>
@@ -221,6 +232,9 @@ test('Hit means reads the rule the platform compiles the job to, and nothing for
   assert.equal(hitRule('outperform', 'SPY', null, null, 0.5), 'Return minus SPY\u2019s is above 0.5%')
   assert.equal(hitRule('outperform', 'SPY', null, null, 0), 'Return minus SPY\u2019s is above 0%')
   assert.equal(hitRule('rise', null, null, null, 2), 'Return over the hold is above 0%')
+  // Compared margins: each one, in order (ENG-890 U3 review F5).
+  assert.equal(hitRule('outperform', 'SPY', null, null, [0.5, 1]), 'Return minus SPY\u2019s is above 0.5% or 1%')
+  assert.equal(hitRule('outperform', 'SPY', null, null, []), 'Return minus SPY\u2019s is above 0%')
 })
 
 test('ENG-890: the benchmark block takes its words and place from the served benchmark_role only', () => {

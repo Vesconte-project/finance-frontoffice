@@ -1,5 +1,6 @@
 'use client'
 
+import { Fragment } from 'react'
 import ValueTrack from '@/components/model-lab/ValueTrack'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import { cn } from '@/lib/utils'
@@ -47,13 +48,15 @@ type ParamEditorProps = {
   /** Cards only: items drawn after the options inside the same grid (Composer3 "Any ticker", Being built), and the grid's columns. */
   extraOptions?: React.ReactNode
   optionsClass?: string
+  /** A child setting drawn with its option, in a full-width row right under it (ENG-890: "How many to hold" with "The best few"); null when none. Draws the options as tiles. */
+  optionChild?: (key: string) => React.ReactNode | null
 }
 
 /** A short single choice is a segmented control (AGENTS.md invariant, Composer0 "Type decides the control"). */
 export const SEGMENTED_MAX = 4
 
 /** One setting: a value line for numbers, a short list for choices, and an optional "compare several". */
-export default function ParamEditor({ param, values, several, onChange, onSeveral, format, optionTag, children, shortLabel, shortHint, tag, density = 'full', optionLabel, optionBody, optionClass, optionsId, afterOptions, picks, extraOptions, optionsClass }: ParamEditorProps) {
+export default function ParamEditor({ param, values, several, onChange, onSeveral, format, optionTag, children, shortLabel, shortHint, tag, density = 'full', optionLabel, optionBody, optionClass, optionsId, afterOptions, picks, extraOptions, optionsClass, optionChild }: ParamEditorProps) {
   const multi = several || values.length > 1
 
   function setSeveral(on: boolean) {
@@ -155,7 +158,7 @@ export default function ParamEditor({ param, values, several, onChange, onSevera
           help="described"
           density={density === 'track' ? 'compact' : density === 'box' ? 'box' : 'full'}
         />
-      ) : !multi && segmentedOptions(param, optionTag) ? (
+      ) : !multi && !optionChild && segmentedOptions(param, optionTag) ? (
         <SegmentedChoice param={param} value={String(values[0] ?? '')} onChange={(key) => onChange([key])} optionTag={optionTag} optionLabel={optionLabel} />
       ) : (
         <ul id={optionsId} className={cn('grid gap-2', optionBody ? (optionsClass ?? 'grid-cols-2 xl:grid-cols-3') : 'grid-cols-2')} aria-label={param.label}>
@@ -163,8 +166,10 @@ export default function ParamEditor({ param, values, several, onChange, onSevera
             const selected = values.includes(key)
             const tag = optionTag?.(key) ?? null
             const off = tag !== null && !tag.selectable
+            const child = optionChild?.(key) ?? null
             return (
-              <li key={key} className={optionClass?.(key)}>
+              <Fragment key={key}>
+              <li className={optionClass?.(key)}>
                 <button
                   type="button"
                   aria-pressed={selected}
@@ -193,9 +198,13 @@ export default function ParamEditor({ param, values, several, onChange, onSevera
                     <span className="min-w-0">{optionLabel?.(key) ?? text}</span>
                   )}
                   {optionBody ? optionBody(key) : null}
-                  {tag && off && !optionBody ? <AvailTag tag={tag.tag} reason={tag.reason} /> : null}
+                  {/* The served reason written whole beside its tag (a disabled button shows no tip). */}
+                  {tag && off && !optionBody ? <AvailTag tag={tag.tag} reason={null} /> : null}
+                  {tag && off && !optionBody && tag.reason ? <span className="w-full text-caption text-content-muted">{tag.reason}</span> : null}
                 </button>
               </li>
+              {child ? <li className="col-span-full" data-option-child={key}>{child}</li> : null}
+              </Fragment>
             )
           })}
           {optionBody ? extraOptions : null}

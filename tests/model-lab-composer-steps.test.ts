@@ -27,8 +27,10 @@ import {
   stepSearch,
   universePhrase,
   appliedValues,
+  childSettings,
   shownValues,
 } from '../lib/model-lab/composer-steps'
+import { POSITION_SETTINGS } from '../lib/model-lab/composer-board'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
 import { countCombinations, defaultValues, formatParam, formatValue } from '../lib/model-lab/params'
 
@@ -187,13 +189,16 @@ test('long and short keeps its served tag and reason, never the generic "Not yet
   assert.equal(optionAvailability(direction, 'long_only').state, 'available')
 })
 
-test('the served D1 settings stay under "Every setting" until a board places them', () => {
-  const c = caps()
-  for (const step of ['target', 'model', 'rules'] as const) {
-    const { open, more } = splitSettings(editorSettings(sectionOf(c, step)))
-    for (const id of ['margin', 'direction', 'portfolio', 'topn', 'window']) assert.ok(!open.some((s) => s.id === id), `${step} ${id}`)
-    for (const s of more) if (['margin', 'direction', 'portfolio', 'topn', 'window'].includes(s.id)) assert.ok(paramFromSetting(s), s.id)
-  }
+test('ENG-890 U3: Positions places Direction and Portfolio, and How many to hold sits inside The best few', () => {
+  const rules = editorSettings(sectionOf(caps(), 'rules'))
+  for (const id of ['direction', 'portfolio', 'topn']) assert.ok((POSITION_SETTINGS as readonly string[]).includes(id), id)
+  const children = childSettings(rules.find((s) => s.id === 'portfolio')!, rules)
+  assert.deepEqual([...children.keys()], ['top_n'])
+  assert.deepEqual(children.get('top_n')!.map((s) => s.id), ['topn'])
+  // A setting with no child option, or a sibling that also names another setting, has none.
+  assert.equal(childSettings(rules.find((s) => s.id === 'direction')!, rules).size, 0)
+  const both = { ...setting(caps(), 'topn'), appliesWhen: [{ portfolio: ['top_n'], model: ['gbm'] }] }
+  assert.equal(childSettings(rules.find((s) => s.id === 'portfolio')!, [both]).size, 0)
 })
 
 test('a new served setting works with no change here', () => {

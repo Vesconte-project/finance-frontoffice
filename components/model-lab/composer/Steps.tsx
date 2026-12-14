@@ -16,6 +16,7 @@ import type { ParamValue, Plan } from '@/lib/model-lab/contract'
 import {
   UNIVERSE_WORDS,
   bindingOf,
+  childSettings,
   doesOfJob,
   familySelectable,
   isChosenKind,
@@ -40,7 +41,7 @@ import {
 import type { ConstraintChoices, Scalar } from '@/lib/model-lab/capabilities'
 import { BeingBuiltCell } from '@/components/ui/BeingBuilt'
 import SegmentedControl from '@/components/ui/SegmentedControl'
-import { BOARD_WORDS, OFF_REASON_FALLBACK, SETTING_PICKS, TRACK_SETTINGS, offReason, onlyForOtherJob, type BoardWords } from '@/lib/model-lab/composer-board'
+import { BOARD_WORDS, OFF_REASON_FALLBACK, POSITION_SETTINGS, SETTING_PICKS, TRACK_SETTINGS, offReason, onlyForOtherJob, type BoardWords } from '@/lib/model-lab/composer-board'
 import type { UniverseKind } from '@/lib/model-lab/read-models'
 import { MEMBERS_TODAY, droppedReasonText, kindLimitLine, limitLine, type UniverseResolution } from '@/lib/model-lab/universes'
 import type { ThesisSentence } from '@/lib/model-lab/thesis-sentence'
@@ -257,7 +258,7 @@ function valuesFor(setting: CapabilitySetting, ctx: SettingsContext): readonly P
   return []
 }
 
-export function SettingRow({ setting, ctx }: { setting: CapabilitySetting; ctx: SettingsContext }) {
+export function SettingRow({ setting, ctx, nested }: { setting: CapabilitySetting; ctx: SettingsContext; nested?: ReadonlyMap<string, readonly CapabilitySetting[]> }) {
   const param = paramFromSetting(setting)
   const findings = ctx.findings.filter((f) => f.setting === setting.id)
   if (!param) {
@@ -276,13 +277,13 @@ export function SettingRow({ setting, ctx }: { setting: CapabilitySetting; ctx: 
   const cards = Boolean(ctx.optionBody && setting.options?.some((o) => ctx.optionBody!(setting.id, String(o.id)) !== null))
   // A track spans the served range with its ends marked (Composer2 History "1–10 years"), not only the composer's presets.
   const drawn = param.kind === 'num' && TRACK_SETTINGS.has(setting.id) ? { ...param, presets: [...new Set([param.min, ...param.presets, param.max])].sort((x, y) => x - y) } : param
-  return <SettingEditor setting={setting} param={drawn} binding={binding} words={words} cards={cards} findings={findings} ctx={ctx} />
+  return <SettingEditor setting={setting} param={drawn} binding={binding} words={words} cards={cards} findings={findings} ctx={ctx} nested={nested} />
 }
 
 /** Composer5: on a phone only the chosen cards stay open; the others sit behind "Show N more" (FV-35). */
 const PHONE_OPEN_CARDS = 0
 
-function SettingEditor({ setting, param, binding, words, cards, findings, ctx }: { setting: CapabilitySetting; param: NonNullable<ReturnType<typeof paramFromSetting>>; binding: ReturnType<typeof bindingOf>; words: (typeof BOARD_WORDS)[string] | undefined; cards: boolean; findings: readonly InlineFinding[]; ctx: SettingsContext }) {
+function SettingEditor({ setting, param, binding, words, cards, findings, ctx, nested }: { setting: CapabilitySetting; param: NonNullable<ReturnType<typeof paramFromSetting>>; binding: ReturnType<typeof bindingOf>; words: (typeof BOARD_WORDS)[string] | undefined; cards: boolean; findings: readonly InlineFinding[]; ctx: SettingsContext; nested?: ReadonlyMap<string, readonly CapabilitySetting[]> }) {
   const [more, setMore] = useState(false)
   const listId = useId()
   const keys = (setting.options ?? []).map((o) => String(o.id))
@@ -312,9 +313,22 @@ function SettingEditor({ setting, param, binding, words, cards, findings, ctx }:
       }}
       onSeveral={(on) => ctx.onSeveral(param.id, on)}
       optionTag={setting.options ? (key) => tagOf(optionAvailability(setting, key), ctx.viewer) : undefined}
+      // ENG-890: a child setting sits with its option while that option is chosen and the child applies.
+      optionChild={nested && nested.size > 0 ? (key) => optionChild(nested.get(key) ?? [], ctx) : undefined}
     >
       <InlineFindings findings={findings} viewer={ctx.viewer} />
     </ParamEditor>
+  )
+}
+
+/** The child settings drawn with a chosen option (ENG-890), each with its own served control; null when none applies. */
+function optionChild(settings: readonly CapabilitySetting[], ctx: SettingsContext): React.ReactNode | null {
+  const shown = settings.filter((s) => settingApplies(s, ctx.choices))
+  if (shown.length === 0) return null
+  return (
+    <div className="border-l border-[var(--line-strong)] pl-3">
+      {shown.map((s) => <SettingRow key={s.id} setting={s} ctx={ctx} />)}
+    </div>
   )
 }
 
@@ -430,25 +444,20 @@ function OffForSetup({ settings, ctx }: { settings: readonly CapabilitySetting[]
 }
 
 /**
- * Composer6 "Positions": what a buy turns into. Direction and Portfolio are not served, so they
- * stay in place as Being built; the served position settings draw with the boards' words.
+ * Composer6 "Positions": what a buy turns into, each served setting once in its board place.
+ * A child of an option ("How many to hold" in "The best few") is drawn inside that option (ENG-890).
  */
 export function PositionsGroup({ settings, ctx }: { settings: readonly CapabilitySetting[]; ctx: SettingsContext }) {
   const byId = new Map(settings.map((s) => [s.id, s] as const))
+  const childrenOf = new Map(settings.map((s) => [s.id, childSettings(s, settings)] as const))
+  const inside = new Set<string>([...childrenOf.values()].flatMap((m) => [...m.values()].flat().map((c) => c.id)))
   const cell = (id: string) => {
     const s = byId.get(id)
     if (!s) return null
     if (!settingApplies(s, ctx.choices)) return <OffForSetup settings={[s]} ctx={ctx} />
-    return <SettingRow setting={s} ctx={ctx} />
+    return <SettingRow setting={s} ctx={ctx} nested={childrenOf.get(id)} />
   }
-  const slots: readonly (readonly [string, React.ReactNode])[] = [
-    ['direction', <PendingSetting key="direction" label="Direction" hint="What a sell means." subject="Long only, or long and short" />],
-    ['sizing', cell('sizing')],
-    ['portfolio', <PendingSetting key="portfolio" label="Portfolio" hint="Which signals become positions." subject="Every signal, or the best few" />],
-    ['pmode', cell('pmode')],
-    ['maxexp', cell('maxexp')],
-    ['regime', cell('regime')],
-  ]
+  const slots: readonly (readonly [string, React.ReactNode])[] = POSITION_SETTINGS.filter((id) => !inside.has(id)).map((id) => [id, cell(id)] as const)
   return (
     <section aria-labelledby="composer-positions" className="space-y-1" data-board-element="composer-rules.positions">
       <h3 id="composer-positions" className="text-card-title text-content-primary">Positions</h3>
@@ -462,9 +471,8 @@ export function PositionsGroup({ settings, ctx }: { settings: readonly Capabilit
 }
 
 /**
- * Composer5's six testing fields, open: the served learning window, test length, embargo and
- * feature delay, the window kind (not served: Being built in place) and the sealed final year
- * (the hold-out the platform takes, as months).
+ * Composer5's six testing fields, open: the served learning window, test length, embargo,
+ * feature delay and window kind, and the sealed final year (the hold-out the platform takes, as months).
  */
 export function TestingFields({ settings, ctx, holdout, onHoldout, holdoutMonths }: { settings: readonly CapabilitySetting[]; ctx: SettingsContext; holdout: number | null; onHoldout: ((months: number | null) => void) | null; holdoutMonths: readonly number[] }) {
   return (
@@ -474,9 +482,6 @@ export function TestingFields({ settings, ctx, holdout, onHoldout, holdoutMonths
           <SettingRow setting={s} ctx={ctx} />
         </div>
       ))}
-      <div className="min-w-0" data-setting-row="window">
-        <PendingSetting label="Window" hint="Rolling forgets old years." subject="Window" />
-      </div>
       <div className="min-w-0 space-y-2 py-3" data-setting-row="holdout">
         <div>
           <h3 className="text-card-title text-content-primary">Sealed final year</h3>
@@ -495,19 +500,6 @@ export function TestingFields({ settings, ctx, holdout, onHoldout, holdoutMonths
           <BeingBuiltCell subject="Sealed final year" height={36} className="w-full max-w-[16rem]" />
         )}
       </div>
-    </div>
-  )
-}
-
-/** A board setting the platform does not take yet: its label and hint, and its control's place as Being built. */
-export function PendingSetting({ label, hint, subject }: { label: string; hint: string; subject: string }) {
-  return (
-    <div className="space-y-2 py-3">
-      <div>
-        <h3 className="text-card-title text-content-primary">{label}</h3>
-        <p className="text-body-sm text-content-muted">{hint}</p>
-      </div>
-      <BeingBuiltCell subject={subject} height={36} className="w-full max-w-[16rem]" />
     </div>
   )
 }

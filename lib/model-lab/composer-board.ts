@@ -184,6 +184,8 @@ export type WalkSchedule = Readonly<{
   learn: number
   test: number
   embargo: number
+  /** Each step learns from the first day ("All history"), not only its last `learn` days. */
+  expanding: boolean
 }>
 
 /** Trading days in a year, as the platform counts its windows (`train` 1260 = 5 years). */
@@ -193,21 +195,22 @@ export const TRADING_DAYS_PER_YEAR = 252
  * Composer5 "How it is tested": the walk-forward windows the served settings describe
  * (history years, learning window, test length, embargo, hold-out months). This is the
  * schedule those settings define, drawn before the run; the run's own folds are served after
- * it (`data.folds`). Rolling window, as the platform runs today. At most `cap` steps drawn.
+ * it (`data.folds`). `expanding` (served `window`): the same steps, each learning from the first
+ * day, as finance-backend compiles it. At most `cap` steps drawn.
  */
-export function walkSchedule(args: Readonly<{ historyYears: number; train: number; test: number; embargo: number; holdoutMonths: number | null; cap?: number }>): WalkSchedule | null {
-  const { historyYears, train, test, embargo, holdoutMonths, cap = 24 } = args
+export function walkSchedule(args: Readonly<{ historyYears: number; train: number; test: number; embargo: number; holdoutMonths: number | null; expanding?: boolean; cap?: number }>): WalkSchedule | null {
+  const { historyYears, train, test, embargo, holdoutMonths, expanding = false, cap = 24 } = args
   if (![historyYears, train, test, embargo].every((n) => Number.isFinite(n) && n >= 0) || test <= 0 || train <= 0) return null
   const total = Math.round(historyYears * TRADING_DAYS_PER_YEAR)
   const sealed = holdoutMonths ? Math.round((holdoutMonths / 12) * TRADING_DAYS_PER_YEAR) : 0
   const days = total - sealed
   const steps: WalkStep[] = []
   for (let start = 0; start + train + embargo + test <= days; start += test) {
-    steps.push({ learnFrom: start, learnTo: start + train, testTo: start + train + embargo + test })
+    steps.push({ learnFrom: expanding ? 0 : start, learnTo: start + train, testTo: start + train + embargo + test })
   }
-  if (steps.length === 0) return { days, sealed, steps, count: 0, learn: train, test, embargo }
+  if (steps.length === 0) return { days, sealed, steps, count: 0, learn: train, test, embargo, expanding }
   // Too many to read: keep the last `cap`, which end at the newest data.
-  return { days, sealed, steps: steps.slice(-cap), count: steps.length, learn: train, test, embargo }
+  return { days, sealed, steps: steps.slice(-cap), count: steps.length, learn: train, test, embargo, expanding }
 }
 
 /* ---------- the boards' words for served settings (Composer5..7) ---------- */
@@ -223,11 +226,13 @@ export const BOARD_WORDS: Readonly<Record<string, BoardWords>> = {
   history: { label: 'History', hint: 'Years of prices it learns and tests on.' },
   horizon: { label: 'Trading days ahead', hint: 'How far ahead each answer looks.' },
   benchmark_symbol: { label: 'Ticker', hint: 'Any listed symbol.' },
+  margin: { label: 'Beats by at least', hint: 'Smaller wins count as misses.' },
   lag: { label: 'Features delayed by', hint: 'Reads features this old.' },
   // Composer5 · Model
   train: { label: 'Learns from', hint: 'Trading days each step learns on.' },
   test: { label: 'Tests on', hint: 'Unseen days per step.' },
   embargo: { label: 'Embargo', hint: 'Days skipped after learning.' },
+  window: { label: 'Window', hint: 'Rolling forgets old years.' },
   // Composer6 · Rules
   conf: { label: 'Buy at', hint: 'Enters when at least this sure.' },
   exitgap: { label: 'Sell below', hint: 'Goes to cash below this.' },
@@ -235,6 +240,9 @@ export const BOARD_WORDS: Readonly<Record<string, BoardWords>> = {
   minhold: { label: 'Hold at least', hint: 'Stops very short trades.' },
   cool: { label: 'Wait after selling', hint: 'Before buying it again.' },
   decay: { label: 'If the model fades', hint: 'When recent accuracy drops.', options: { ignore: 'Ignore', reduce: 'Halve', suppress: 'Stand aside' } },
+  direction: { label: 'Direction', hint: 'What a sell means.' },
+  portfolio: { label: 'Portfolio', hint: 'Which signals become positions.' },
+  topn: { label: 'How many to hold', hint: 'Stocks held at once.' },
   sizing: { label: 'Size', hint: 'How much each buy gets.', options: { constant: 'Same each time', conviction: 'Bigger when surer' } },
   pmode: { label: 'Split money', hint: 'Between stocks held together.', options: { target: 'By signal', equal: 'Equal' } },
   maxexp: { label: 'Max invested', hint: 'Cap on the share in stocks.' },
@@ -252,9 +260,12 @@ export const BOARD_WORDS: Readonly<Record<string, BoardWords>> = {
 /** Numbers the boards draw as a line with its box (Composer0 "Track and box": buy at, history); the rest are a box and its range. */
 export const TRACK_SETTINGS: ReadonlySet<string> = new Set(['conf', 'exitgap', 'history'])
 
-/** Composer6: the rules on confidence, in board order; the Positions group; Composer7's costs. */
+/**
+ * Composer6: the rules on confidence, in board order; the Positions group in board order (`topn`
+ * is drawn inside Portfolio's "The best few", ENG-890); Composer7's costs.
+ */
 export const RULE_SETTINGS = ['conf', 'exitgap', 'smooth', 'minhold', 'cool', 'decay'] as const
-export const POSITION_SETTINGS = ['sizing', 'pmode', 'maxexp', 'regime'] as const
+export const POSITION_SETTINGS = ['direction', 'sizing', 'portfolio', 'topn', 'pmode', 'maxexp', 'regime'] as const
 
 /** The model as the rail says it (Composer1..7: "Boosting · sealed year"). */
 export const MODEL_SHORT: Readonly<Record<string, string>> = {
@@ -328,10 +339,14 @@ export const BENCH_SUB: Readonly<Record<string, string>> = {
  * Composer3 "Hit means": the rule a job is compiled to (finance-backend `model_lab_compiler`:
  * `binary_forward_return` above 0; `outperform` measures it as the stock's return minus the
  * benchmark's, above the margin when one above 0 is set; `barrier` reaches the gain before the
- * loss). Null for a job without a known rule.
+ * loss). `margin`: one value, or every compared one ("above 0.5% or 1%"). Null for a job without a known rule.
  */
-export function hitRule(does: string, benchmark: string | null, gain: number | null, loss: number | null, margin: number | null = null): string | null {
-  if (does === 'outperform') return benchmark ? `Return minus ${benchmark}’s is above ${margin !== null && margin > 0 ? margin : 0}%` : null
+export function hitRule(does: string, benchmark: string | null, gain: number | null, loss: number | null, margin: number | readonly number[] | null = null): string | null {
+  if (does === 'outperform') {
+    if (!benchmark) return null
+    const margins = [...new Set((margin === null ? [] : typeof margin === 'number' ? [margin] : margin).filter(Number.isFinite).map((m) => (m > 0 ? m : 0)))]
+    return `Return minus ${benchmark}’s is above ${(margins.length > 0 ? margins : [0]).map((m) => `${m}%`).join(' or ')}`
+  }
   if (does === 'rise') return 'Return over the hold is above 0%'
   if (does === 'barrier' && gain !== null && loss !== null) return `Gains ${gain}% before it loses ${loss}%`
   return null

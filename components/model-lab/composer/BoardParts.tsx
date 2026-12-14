@@ -393,15 +393,6 @@ export function ClassesRow({ job }: { job: CapabilityJob | null }) {
   )
 }
 
-/** Composer3 "Beats by at least": a margin under which a win counts as a miss. Not a setting the platform takes. */
-export function BeatsByRow() {
-  return (
-    <BeingBuilt size="inline" label="Beats by at least" element="composer-target.beats-by">
-      A margin under which a small win counts as a miss.
-    </BeingBuilt>
-  )
-}
-
 /** Composer3 "Hit means": the job's own definition, read from the served setting label, with the way back to the job. */
 export function HitMeans({ text, onChangeJob }: { text: string; onChangeJob: () => void }) {
   // `text`: the hit rule as the platform compiles the job (`hitRule`), else the job's question.
@@ -580,8 +571,8 @@ export function SelectedFeatures({ rows, held }: { rows: readonly SelectedFeatur
  * learn then test, step by step, with the sealed final months hatched. Drawn from the served
  * settings (history, learning window, test length, embargo, hold-out), before any run.
  */
-export function TestingChart({ historyYears, train, test, embargo, holdoutMonths }: { historyYears: number; train: number; test: number; embargo: number; holdoutMonths: number | null }) {
-  const plan = walkSchedule({ historyYears, train, test, embargo, holdoutMonths })
+export function TestingChart({ historyYears, train, test, embargo, holdoutMonths, expanding = false }: { historyYears: number; train: number; test: number; embargo: number; holdoutMonths: number | null; expanding?: boolean }) {
+  const plan = walkSchedule({ historyYears, train, test, embargo, holdoutMonths, expanding })
   const rowH = 8
   const total = plan ? plan.days + plan.sealed : 1
   // Drawn in percent of the width (the SVG stretches; labels are HTML, so text stays 12 px at every width).
@@ -594,7 +585,7 @@ export function TestingChart({ historyYears, train, test, embargo, holdoutMonths
       <SubHead aside={`${years} ${years === 1 ? 'year' : 'years'} of prices`}>How it is tested</SubHead>
       {plan && rows.length > 0 ? (
         <>
-          <svg viewBox={`0 0 100 ${H}`} preserveAspectRatio="none" className="block w-full" style={{ height: H }} role="img" aria-label={`${plan.count} steps: learns ${plan.learn} trading days, tests ${plan.test}, embargo ${plan.embargo}${plan.sealed ? `, final ${holdoutMonths} months sealed` : ''}`}>
+          <svg viewBox={`0 0 100 ${H}`} preserveAspectRatio="none" className="block w-full" style={{ height: H }} role="img" aria-label={`${plan.count} steps: learns ${plan.expanding ? 'from the first day' : `${plan.learn} trading days`}, tests ${plan.test}, embargo ${plan.embargo}${plan.sealed ? `, final ${holdoutMonths} months sealed` : ''}`}>
             {rows.map((s, i) => (
               <g key={i}>
                 <rect x={x(s.learnFrom)} y={i * rowH} width={Math.max(0.1, x(s.learnTo) - x(s.learnFrom))} height={rowH - 3} fill="var(--line-strong)" />
@@ -613,7 +604,7 @@ export function TestingChart({ historyYears, train, test, embargo, holdoutMonths
             ))}
           </div>
           <p className="flex flex-wrap gap-x-5 gap-y-1 text-caption text-content-muted">
-            <span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="inline-block h-1.5 w-4 bg-[var(--line-strong)]" />Learns {plan.learn} trading days</span>
+            <span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="inline-block h-1.5 w-4 bg-[var(--line-strong)]" />{plan.expanding ? 'Learns from the first day' : `Learns ${plan.learn} trading days`}</span>
             <span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="inline-block h-1.5 w-4 bg-[var(--accent)]" />Tests {plan.test}, unseen</span>
             <span>{plan.count} steps · embargo of {plan.embargo} trading days</span>
             {plan.sealed > 0 ? <span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="inline-block h-3 w-3 border border-dashed border-[var(--line-strong)]" />Sealed final {holdoutMonths} months</span> : null}
