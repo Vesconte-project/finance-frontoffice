@@ -9,9 +9,9 @@ import { expect, test, type Page } from '@playwright/test'
 const BASE = process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100'
 const SHOTS = process.env.MODEL_LAB_SHOTS?.trim()
 
-async function open(page: Page, settings: 'on' | 'off' | 'absent') {
+async function open(page: Page, settings: 'on' | 'off' | 'absent', extra = '') {
   await page.context().addCookies([
-    { name: 'model_lab_preview', value: encodeURIComponent(`settings=${settings}`), url: BASE },
+    { name: 'model_lab_preview', value: encodeURIComponent(`settings=${settings}${extra}`), url: BASE },
   ])
   await page.goto('/lab/new?step=stocks')
   await expect(page.getByRole('heading', { name: 'New thesis', level: 1 })).toBeVisible()
@@ -86,3 +86,78 @@ for (const state of ['off', 'absent'] as const) {
     await expect(summary(page)).toContainText('1 variant')
   })
 }
+
+/*
+ * ENG-836: "Search settings for me". Served as today (finance-backend `SEARCH_ENABLED` off) it keeps its
+ * served tag and reason; served on (`search=on`) the switch draws, the quote gains its `search` line and
+ * the draft sends `search`.
+ */
+const quoteBody = (page: Page, match: (body: Record<string, unknown>) => boolean) =>
+  page.waitForRequest((r) => r.method() === 'POST' && r.url().includes('/api/model-lab/quotes') && match(r.postDataJSON() as Record<string, unknown>))
+
+test('search served off: the served Not yet tag and reason, no switch, and no search in the draft', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await open(page, 'on')
+  const search = page.locator('[data-model-search]')
+  await expect(search).toContainText('Search settings for me')
+  await expect(search).toContainText('Not yet')
+  await expect(search.getByText('Search settings for me is not available yet.')).toHaveCount(1)
+  await expect(search.getByRole('switch')).toHaveCount(0)
+  await expect(page.locator('[data-model-settings]')).not.toContainText('Being built')
+})
+
+test('search served on: turning it on adds the search line to the quote and sends search in the draft', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await open(page, 'on', ';search=on')
+  const section = page.locator('[data-model-settings]')
+  const toggle = section.getByRole('switch', { name: 'Search settings for me' })
+  await expect(toggle).not.toBeChecked()
+  const sent = quoteBody(page, (b) => !!b.search)
+  await toggle.check()
+  const body = (await sent).postDataJSON() as { search: unknown }
+  expect(body.search).toEqual({ catalogue: 1, budget: 20, space: {} })
+  // The served budgets, 20 first picked, and the served default ranges on the searched rows.
+  await expect(section.getByRole('radiogroup', { name: 'Settings tried per window' }).getByRole('radio', { name: '20' })).toBeChecked()
+  const depth = section.locator('[data-hyper-row="gbm.max_depth"]')
+  await expect(depth.locator('[data-search-row="range"] input[data-hyper-value]')).toHaveValue('3–9')
+  await expect(section.locator('[data-hyper-row="gbm.scale_pos_weight"] [data-search-row="kept"]')).toHaveCount(1)
+  await shot(page, 'settings-search-on')
+
+  // A narrowed range and another budget go in the draft as the catalogue spells them.
+  const narrowed = quoteBody(page, (b) => JSON.stringify(b.search ?? null).includes('"gbm.max_depth":{"min":4,"max":6}') && (b.search as { budget: number }).budget === 40)
+  const input = depth.locator('input[data-hyper-value]')
+  await input.fill('4-6')
+  await input.press('Enter')
+  await section.getByRole('radiogroup', { name: 'Settings tried per window' }).getByRole('radio', { name: '40' }).click()
+  await narrowed
+  await expect(input).toHaveValue('4–6')
+
+  // The quote draws its search line.
+  await page.getByRole('navigation', { name: 'New thesis steps' }).getByRole('button', { name: /Review/ }).click()
+  const line = page.locator('[data-quote-line="search"]').first()
+  await expect(line).toContainText('Search · 40 settings per window', { timeout: 30_000 })
+  await expect(line).toContainText('Each configuration tried counts as a trial')
+
+  // Off again: the quote on screen has no search line (the draft without it was already priced).
+  await page.getByRole('navigation', { name: 'New thesis steps' }).getByRole('button', { name: /Model/ }).click()
+  await section.getByRole('switch', { name: 'Search settings for me' }).uncheck()
+  await expect(section.locator('[data-search-budget]')).toHaveCount(0)
+  await page.getByRole('navigation', { name: 'New thesis steps' }).getByRole('button', { name: /Review/ }).click()
+  await expect(page.getByText('Price by step')).toBeVisible()
+  await expect(page.locator('[data-quote-line="search"]')).toHaveCount(0, { timeout: 30_000 })
+})
+
+test('search on and several values of a searched setting: the served conflict reason, and the quote refuses', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await open(page, 'on', ';search=on')
+  const section = page.locator('[data-model-settings]')
+  await section.getByRole('switch', { name: 'Search settings for me' }).check()
+  await section.getByRole('button', { name: '+ Try several' }).click()
+  const depth = section.locator('[data-hyper-row="gbm.max_depth"] input[data-hyper-value]')
+  await depth.fill('3, 6')
+  await depth.press('Enter')
+  await expect(section.locator('[data-search-conflict]')).toContainText('Search settings for me picks values for you; it cannot also try several values of the same setting.')
+  await expect(section.locator('[data-hyper-row="gbm.max_depth"] [data-search-row="conflict"]')).toHaveCount(1)
+  await expect(summary(page).getByText(/cannot also try several values/).first()).toBeVisible({ timeout: 30_000 })
+  await shot(page, 'settings-search-conflict')
+})
