@@ -5,7 +5,7 @@ import { buttonClass } from '@/components/ui/Button'
 import PromptPanel from '@/components/ui/PromptPanel'
 import { filterTickerIndexItems, type CachedTickerIndex } from '@/lib/ticker-search'
 import { loadTickerIndex } from '@/lib/model-lab/ticker-index-client'
-import { stateCopy } from '@/lib/state-copy'
+import { stateCopy, type StateId } from '@/lib/state-copy'
 import { cn } from '@/lib/utils'
 
 /** Most stocks one thesis takes. */
@@ -22,13 +22,17 @@ type StockPickerProps = {
   max?: number
   /** Phone (FV-35 length): chosen chips open before "Show N more"; defaults to `PHONE_OPEN_CHIPS`. */
   phoneOpenChips?: number
+  /** The field's name; defaults to "One stock" or "My list". */
+  label?: string
+  /** With nothing chosen, these words replace the no-stocks panel's (the benchmark ticker). */
+  emptyCopy?: StateId
 }
 
 /**
  * Choose the stocks a thesis is about. Suggestions come from the ticker index,
  * loaded once and filtered here; nothing is looked up per keystroke.
  */
-export default function StockPicker({ value, onChange, inputRef, onAddRequest, max = MAX_STOCKS, phoneOpenChips = PHONE_OPEN_CHIPS }: StockPickerProps) {
+export default function StockPicker({ value, onChange, inputRef, onAddRequest, max = MAX_STOCKS, phoneOpenChips = PHONE_OPEN_CHIPS, label, emptyCopy }: StockPickerProps) {
   const [index, setIndex] = useState<CachedTickerIndex | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [query, setQuery] = useState('')
@@ -111,7 +115,7 @@ export default function StockPicker({ value, onChange, inputRef, onAddRequest, m
   return (
     <div className="space-y-3">
       <div className="flex items-baseline justify-between gap-3">
-        <label htmlFor={inputId} className="block text-card-title text-content-primary">{max === 1 ? 'One stock' : 'My list'}</label>
+        <label htmlFor={inputId} className="block text-card-title text-content-primary">{label ?? (max === 1 ? 'One stock' : 'My list')}</label>
         <span id={countId} className="font-mono text-label-sm tabular-nums text-content-muted" data-stock-count="">
           {value.length} of {max}
         </span>
@@ -129,7 +133,7 @@ export default function StockPicker({ value, onChange, inputRef, onAddRequest, m
         aria-describedby={countId}
         autoComplete="off"
         placeholder={index ? `Search ${index.items.length} symbols` : 'Ticker or company'}
-        aria-label="Add a stock"
+        aria-label={label ? `Search ${label.toLowerCase()}` : 'Add a stock'}
         aria-controls={listId}
         className="h-11 w-full rounded-md border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-body-sm text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)] disabled:opacity-60"
       />
@@ -185,14 +189,14 @@ export default function StockPicker({ value, onChange, inputRef, onAddRequest, m
       {value.length > 0 ? (
         <Chosen value={value} onChange={onChange} countId={countId} phoneOpen={phoneOpenChips} />
       ) : (
-        <NoStocks onAdd={onAddRequest} one={max === 1} />
+        <NoStocks onAdd={onAddRequest} copyId={emptyCopy ?? (max === 1 ? 'lab.composer.no-stock' : 'lab.composer.no-stocks')} />
       )}
     </div>
   )
 }
 
-function NoStocks({ onAdd, one }: { onAdd?: () => void; one: boolean }) {
-  const copy = stateCopy(one ? 'lab.composer.no-stock' : 'lab.composer.no-stocks')
+function NoStocks({ onAdd, copyId }: { onAdd?: () => void; copyId: StateId }) {
+  const copy = stateCopy(copyId)
   return (
     <PromptPanel
       surface={copy.surface}

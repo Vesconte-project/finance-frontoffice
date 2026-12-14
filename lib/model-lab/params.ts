@@ -120,7 +120,7 @@ export const PARAMS: readonly ParamDef[] = [
   num('cost', 'backtest', 'Trading cost', 'Charged whenever a position changes. 1 bps is 0.01%.', 'advanced', true, 'bps', [1, 5, 10], 0, 100, 0.5, [5], 'sqrt', [1, 10]),
   num('slip', 'backtest', 'Slippage', 'The price moving against you while you trade.', 'advanced', true, 'bps', [0, 2, 5], 0, 100, 0.5, [2], 'sqrt', [0, 5]),
   choice('exec', 'backtest', 'When trades happen', 'Trading at the same close the signal used is optimistic.', 'advanced', true, [['signal_close', 'Same close'], ['next_close', 'Next close'], ['next_open', 'Next open']], ['next_close']),
-  choice('bench', 'backtest', 'Benchmark', 'What the thesis has to beat.', 'guided', true, [['market', 'The market'], ['big-tech', 'Big tech'], ['total-market', 'The total market'], ['small-caps', 'Small caps'], ['peers', 'The rest of my list'], ['cash', 'Cash']], ['market']),
+  choice('bench', 'backtest', 'Benchmark', 'What the thesis has to beat.', 'guided', true, [['market', 'The market'], ['big-tech', 'Big tech'], ['total-market', 'The total market'], ['small-caps', 'Small caps'], ['peers', 'The rest of my list'], ['cash', 'Cash'], ['ticker', 'A ticker']], ['market']),
   choice('pmode', 'backtest', 'How stocks share the portfolio', 'Follow the signal sizes, or split equally.', 'lab', true, [['target', 'Follow signal sizes'], ['equal', 'Equal weight']], ['target']),
   choice('cash', 'backtest', 'If cash runs short', 'When positions need more cash than there is.', 'lab', false, [['scale', 'Scale positions down'], ['reject', 'Fail the run'], ['margin', 'Allow margin']], ['scale']),
 ]

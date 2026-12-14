@@ -836,17 +836,6 @@ export function BenchCardBody({ option, sub, viewer }: { option: CapabilityOptio
   )
 }
 
-/** Composer3 "Any ticker": not served (which symbols to allow is open), so the card is Being built in place. */
-export function AnyTickerCard() {
-  return (
-    <span className="flex h-full flex-col gap-1.5 rounded-md border border-dashed border-[var(--line)] px-3 py-2 sm:px-4 sm:py-3" data-bench-card="any-ticker">
-      <span className="text-sm font-medium text-content-muted">Any ticker</span>
-      <span className="text-caption text-content-muted">Pick any symbol</span>
-      <BeingBuiltCell subject="Any ticker" height={22} className="w-24 max-w-full" />
-    </span>
-  )
-}
-
 /* ---------- Composer7: the run context ---------- */
 
 /** One served value of the run context, its reason in place, or Being built at its size. */

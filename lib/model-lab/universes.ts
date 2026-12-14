@@ -193,12 +193,13 @@ export function limitLine(resolution: Resolved): string | null {
 /**
  * What in a draft moves the period a rule's members are admitted by (finance-backend
  * `model_lab_universes._Admission`): the history, the hold-out, the learning and test windows
- * (they place the hold-out) and the benchmark (its symbol's first day can move the start). A
- * resolved rule list is asked again when this changes, and only then.
+ * (they place the hold-out) and the benchmark (its symbol's first day can move the start; with
+ * "A ticker", the symbol picked, ENG-833). A resolved rule list is asked again when this changes,
+ * and only then.
  */
-export function universeWindowKey(draft: Pick<Draft, 'values' | 'holdout'>): string {
+export function universeWindowKey(draft: Pick<Draft, 'values' | 'holdout' | 'benchmarkSymbol'>): string {
   const of = (id: string) => draft.values[id] ?? null
-  return JSON.stringify([of('history'), of('train'), of('test'), of('bench'), draft.holdout?.months ?? null])
+  return JSON.stringify([of('history'), of('train'), of('test'), of('bench'), draft.holdout?.months ?? null, draft.benchmarkSymbol ?? null])
 }
 
 type ResolveBody = Readonly<{ rule: UniverseRule; draft?: Draft }>

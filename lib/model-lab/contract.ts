@@ -295,6 +295,8 @@ export type Draft = Readonly<{
   registerCandidate: boolean
   /** B3.1: months kept apart at the end of the period (12–36). Left out of the draft when no hold-out is asked for. */
   holdout?: Readonly<{ months: number }>
+  /** finance-backend ENG-831: the symbol of the benchmark `ticker`; sent with that benchmark only, and always with it. */
+  benchmarkSymbol?: string
   /** B4.8: a preset and the model settings changed from it (`lib/model-lab/settings.ts`). Left out unless the platform's settings route says `enabled`. */
   hyper?: HyperBlock
 }>

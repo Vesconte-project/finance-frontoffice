@@ -152,6 +152,10 @@ export function parseDraft(body: unknown): Draft {
   // B4.8: optional; its shape only, the platform checks it against its catalogue.
   const hyper = body.hyper
   if (hyper !== undefined && !isHyperBlock(hyper)) bad()
+  // ENG-831: the benchmark `ticker` comes with its symbol (the platform's ticker form), and only it; a served draft may carry null.
+  const symbol = body.benchmarkSymbol ?? undefined
+  if (symbol !== undefined && !(typeof symbol === 'string' && TICKER.test(symbol))) bad()
+  if ((sentence.benchmark === 'ticker') !== (symbol !== undefined)) bad()
   return {
     sentence,
     assets: assetsOf(body.assets),
@@ -164,6 +168,7 @@ export function parseDraft(body: unknown): Draft {
     registerCandidate: bool(body.registerCandidate),
     ...(holdout !== undefined ? { holdout: { months: (holdout as { months: number }).months } } : {}),
     ...(hyper !== undefined ? { hyper: hyper as HyperBlock } : {}),
+    ...(symbol !== undefined ? { benchmarkSymbol: symbol as string } : {}),
   }
 }
 

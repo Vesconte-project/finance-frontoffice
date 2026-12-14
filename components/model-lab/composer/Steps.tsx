@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { buttonClass } from '@/components/ui/Button'
 import StatePrompt from '@/components/ui/StatePrompt'
 import ParamEditor from '@/components/model-lab/ParamEditor'
@@ -9,7 +9,7 @@ import AvailTag from '@/components/model-lab/frame/AvailTag'
 import FamilyMark from '@/components/model-lab/frame/FamilyMark'
 import { screenHues } from '@/lib/model-lab/frame'
 import { FindingMark } from '@/components/model-lab/composer/TestQuote'
-import { AnyTickerCard, JobGlyph } from '@/components/model-lab/composer/BoardParts'
+import { JobGlyph } from '@/components/model-lab/composer/BoardParts'
 import { capabilityTag, type Capabilities, type CapabilityAvailability, type CapabilityJob, type CapabilitySetting, type CapabilityUniverse } from '@/lib/model-lab/capabilities'
 import type { Availability } from '@/lib/model-lab/availability'
 import type { ParamValue, Plan } from '@/lib/model-lab/contract'
@@ -246,6 +246,8 @@ export type SettingsContext = Readonly<{
   optionBody?: (setting: string, key: string) => React.ReactNode | null
   /** Words that replace the board's for a setting here (Composer3: the benchmark's, from its served role). */
   words?: Readonly<Record<string, BoardWords>>
+  /** The benchmark ticker's symbol (served `benchmark_symbol`, kind `symbol`): picked with the stock search. */
+  symbol?: Readonly<{ value: string | null; onChange: (next: string | null) => void }>
 }>
 
 function valuesFor(setting: CapabilitySetting, ctx: SettingsContext): readonly ParamValue[] {
@@ -261,12 +263,15 @@ function valuesFor(setting: CapabilitySetting, ctx: SettingsContext): readonly P
 export function SettingRow({ setting, ctx, nested }: { setting: CapabilitySetting; ctx: SettingsContext; nested?: ReadonlyMap<string, readonly CapabilitySetting[]> }) {
   const param = paramFromSetting(setting)
   const findings = ctx.findings.filter((f) => f.setting === setting.id)
+  if (setting.kind === 'symbol' && setting.draft === 'benchmark_symbol' && setting.availability.state === 'available' && ctx.symbol) {
+    return <SymbolSetting setting={setting} symbol={ctx.symbol} words={ctx.words?.[setting.id] ?? BOARD_WORDS[setting.id]} findings={findings} viewer={ctx.viewer} />
+  }
   if (!param) {
     const availability = unsendableAvailability(setting)
     const tag = tagOf(availability, ctx.viewer)
     return (
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] py-4 first:border-t-0" data-param={setting.id} data-unsendable="">
-        <h3 className="text-card-title text-content-primary">{setting.label ?? setting.id}</h3>
+        <h3 className="text-card-title text-content-primary">{setting.label ?? BOARD_WORDS[setting.id]?.label ?? setting.id}</h3>
         <AvailTag tag={tag.tag} reason={tag.reason} />
         {tag.reason ? <p className="w-full text-caption text-content-muted">{tag.reason}</p> : null}
       </div>
@@ -280,6 +285,21 @@ export function SettingRow({ setting, ctx, nested }: { setting: CapabilitySettin
   return <SettingEditor setting={setting} param={drawn} binding={binding} words={words} cards={cards} findings={findings} ctx={ctx} nested={nested} />
 }
 
+/**
+ * The benchmark ticker (ENG-833): one symbol from the stock search, drawn under "A ticker". With
+ * none picked an inline empty PromptPanel asks for one; the quote waits for it.
+ */
+function SymbolSetting({ setting, symbol, words, findings, viewer }: { setting: CapabilitySetting; symbol: NonNullable<SettingsContext['symbol']>; words: BoardWords | undefined; findings: readonly InlineFinding[]; viewer: Viewer }) {
+  const input = useRef<HTMLInputElement>(null)
+  return (
+    <div className="space-y-3 py-4" data-param={setting.id} data-symbol-setting="">
+      {words?.hint ? <p className="text-caption text-content-muted">{words.hint}</p> : null}
+      <StockPicker value={symbol.value ? [symbol.value] : []} onChange={(next) => symbol.onChange(next[0] ?? null)} max={1} label={words?.label ?? 'Ticker'} emptyCopy="lab.composer.no-benchmark-symbol" inputRef={input} onAddRequest={() => input.current?.focus()} />
+      <InlineFindings findings={findings} viewer={viewer} />
+    </div>
+  )
+}
+
 /** Composer5: on a phone only the chosen cards stay open; the others sit behind "Show N more" (FV-35). */
 const PHONE_OPEN_CARDS = 0
 
@@ -289,7 +309,6 @@ function SettingEditor({ setting, param, binding, words, cards, findings, ctx, n
   const keys = (setting.options ?? []).map((o) => String(o.id))
   const chosen = valuesFor(setting, ctx).map(String)
   const folded = cards ? phoneFolded(keys.length, PHONE_OPEN_CARDS, keys.flatMap((k, i) => (chosen.includes(k) ? [i] : []))) : new Set<number>()
-  const bench = cards && setting.id === 'bench'
   return (
     <ParamEditor
       param={param}
@@ -300,10 +319,9 @@ function SettingEditor({ setting, param, binding, words, cards, findings, ctx, n
       optionBody={cards ? (key) => ctx.optionBody!(setting.id, key) : undefined}
       optionClass={cards ? (key) => foldClass(folded, keys.indexOf(key), more) : undefined}
       optionsId={cards ? listId : undefined}
-      afterOptions={cards ? <PhoneMore folded={folded.size + (bench ? 1 : 0)} open={more} onToggle={() => setMore((m) => !m)} controls={listId} /> : undefined}
-      // Composer3 benchmark: four tickers a row, and "Any ticker" (not served) Being built in the grid.
-      extraOptions={bench ? <li className={more ? undefined : 'max-md:hidden'}><AnyTickerCard /></li> : undefined}
-      optionsClass={bench ? 'grid-cols-2 xl:grid-cols-4' : undefined}
+      afterOptions={cards ? <PhoneMore folded={folded.size} open={more} onToggle={() => setMore((m) => !m)} controls={listId} /> : undefined}
+      // Composer3 benchmark: four tickers a row; "A ticker" holds its symbol in the row under it (ENG-833).
+      optionsClass={cards && setting.id === 'bench' ? 'grid-cols-2 xl:grid-cols-4' : undefined}
       picks={SETTING_PICKS[setting.id]}
       values={valuesFor(setting, ctx)}
       several={ctx.several.has(param.id)}
@@ -339,10 +357,14 @@ function optionChild(settings: readonly CapabilitySetting[], ctx: SettingsContex
  * name to show (ENG-890). `split`: `open` draws every setting open,
  * `every` puts them all under "Every setting" (Composer6 keeps its rules and positions open).
  */
-export function SettingsList({ settings, ctx, phoneOpen = PHONE_OPEN_SETTINGS, split = 'auto', wide, elements }: { settings: readonly CapabilitySetting[]; ctx: SettingsContext; phoneOpen?: number; split?: 'auto' | 'open' | 'every'; wide?: ReadonlySet<string>; elements?: Readonly<Record<string, string>> }) {
-  const shown = settings.filter((s) => settingApplies(s, ctx.choices))
+export function SettingsList({ settings, ctx, phoneOpen = PHONE_OPEN_SETTINGS, split = 'auto', wide, elements, nest = false }: { settings: readonly CapabilitySetting[]; ctx: SettingsContext; phoneOpen?: number; split?: 'auto' | 'open' | 'every'; wide?: ReadonlySet<string>; elements?: Readonly<Record<string, string>>; nest?: boolean }) {
+  // `nest`: a child of a sibling's option ("A ticker" holds `benchmark_symbol`) is drawn only inside that option, never as its own row or under Off (ENG-890).
+  const childrenOf = new Map(nest ? settings.map((s) => [s.id, childSettings(s, settings)] as const) : [])
+  const inside = new Set([...childrenOf.values()].flatMap((m) => [...m.values()].flat().map((c) => c.id)))
+  const own = settings.filter((s) => !inside.has(s.id))
+  const shown = own.filter((s) => settingApplies(s, ctx.choices))
   // Off for this setup: never a setting of another job, nor one with no name to show (ENG-890).
-  const off = settings.filter((s) => !settingApplies(s, ctx.choices) && !onlyForOtherJob(s.appliesWhen) && offName(s, ctx) !== null)
+  const off = own.filter((s) => !settingApplies(s, ctx.choices) && !onlyForOtherJob(s.appliesWhen) && offName(s, ctx) !== null)
   const parts = split === 'open' ? { open: shown, more: [] } : split === 'every' ? { open: [], more: shown } : splitSettings(shown)
   const { open: basic, more: expert } = parts
   const [more, setMore] = useState(false)
@@ -364,7 +386,7 @@ export function SettingsList({ settings, ctx, phoneOpen = PHONE_OPEN_SETTINGS, s
         <div id={listId} className="grid gap-x-8 md:grid-cols-2 [&>*]:border-t [&>*]:border-[var(--line)] [&>*:first-child]:border-t-0 md:[&>*:nth-child(2)]:border-t-0">
           {basic.map((s, index) => (
             <div key={s.id} className={cn('min-w-0', wide?.has(s.id) && 'md:col-span-2', foldClass(folded, index, more))} data-setting-row={s.id} data-board-element={elements?.[s.id]}>
-              <SettingRow setting={s} ctx={ctx} />
+              <SettingRow setting={s} ctx={ctx} nested={childrenOf.get(s.id)} />
             </div>
           ))}
         </div>
