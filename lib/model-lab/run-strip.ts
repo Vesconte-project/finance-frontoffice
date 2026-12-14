@@ -28,8 +28,16 @@ export function benchmarkSymbol(sentence: Pick<ThesisSentence, 'benchmark'> | nu
   return BENCHMARK_SYMBOL[String(sentence?.benchmark ?? '')] ?? null
 }
 
+/**
+ * The one stored choice two theses can share without a symbol: cash. Every other choice without a
+ * known symbol is the thesis's own: `ticker` (the draft's `benchmark_symbol`, which neither the
+ * thesis line nor the run index serves, ENG-956), `peers` (the rest of the thesis's own list), or
+ * a choice this site does not know. Such a thesis gets a group of its own; no symbol is guessed.
+ */
+const SHARED_WITHOUT_SYMBOL = 'cash'
+
 export type BenchmarkGroup<L> = Readonly<{
-  /** The symbol, or the stored choice when it has none (its own list, cash). */
+  /** The symbol; `cash`; or `<choice>:<thesis id>` for every other choice (all but `SHARED_WITHOUT_SYMBOL`). */
   key: string
   /** "SPY" when the benchmark is a ticker; null otherwise. */
   symbol: string | null
@@ -42,14 +50,17 @@ export type BenchmarkGroup<L> = Readonly<{
 /**
  * A points group's theses by the benchmark each is judged against, in the order a benchmark first
  * appears; a line keeps its place in the original list as `rank`. Points ahead of SPY and points
- * ahead of QQQ are different measures, so they never share one scale (FV, 2026-12-08).
+ * ahead of QQQ are different measures, so they never share one scale (FV, 2026-12-08). A thesis
+ * judged against its own ticker, its own list or a choice this site does not know is alone in its
+ * group: AAPL and MSFT both read "a ticker", and the served data does not say which is which (ENG-956).
  */
-export function benchmarkGroups<L extends Readonly<{ thesis: Pick<ThesisSummary, 'sentence'> }>>(lines: readonly L[]): readonly BenchmarkGroup<L>[] {
+export function benchmarkGroups<L extends Readonly<{ thesis: Pick<ThesisSummary, 'id' | 'sentence'> }>>(lines: readonly L[]): readonly BenchmarkGroup<L>[] {
   const groups = new Map<string, { key: string; symbol: string | null; label: string; lines: { line: L; rank: number }[] }>()
   lines.forEach((line, rank) => {
     const choice = String(line.thesis.sentence?.benchmark ?? '')
     const symbol = benchmarkSymbol(line.thesis.sentence)
-    const key = symbol ?? choice
+    const key = symbol ?? (choice === SHARED_WITHOUT_SYMBOL ? choice : `${choice}:${line.thesis.id}`)
+    // The sentence's own words ("a ticker"): each such band holds one thesis, so it names no shared symbol.
     const label = symbol ?? BENCHMARK_OPTIONS.find((o) => o.key === choice)?.text ?? 'its benchmark'
     const group = groups.get(key) ?? { key, symbol, label, lines: [] }
     group.lines.push({ line, rank })
