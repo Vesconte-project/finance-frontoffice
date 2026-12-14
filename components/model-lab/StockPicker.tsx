@@ -5,7 +5,7 @@ import { buttonClass } from '@/components/ui/Button'
 import PromptPanel from '@/components/ui/PromptPanel'
 import { filterTickerIndexItems, type CachedTickerIndex } from '@/lib/ticker-search'
 import { loadTickerIndex } from '@/lib/model-lab/ticker-index-client'
-import { stateCopy } from '@/lib/state-copy'
+import { stateCopy, type StateId } from '@/lib/state-copy'
 import { cn } from '@/lib/utils'
 
 /** Most stocks one thesis takes. */
@@ -24,15 +24,15 @@ type StockPickerProps = {
   phoneOpenChips?: number
   /** The field's name; defaults to "One stock" or "My list". */
   label?: string
-  /** With nothing chosen, this one line asks for a symbol in place of the no-stocks panel (the benchmark ticker). */
-  prompt?: string
+  /** With nothing chosen, these words replace the no-stocks panel's (the benchmark ticker). */
+  emptyCopy?: StateId
 }
 
 /**
  * Choose the stocks a thesis is about. Suggestions come from the ticker index,
  * loaded once and filtered here; nothing is looked up per keystroke.
  */
-export default function StockPicker({ value, onChange, inputRef, onAddRequest, max = MAX_STOCKS, phoneOpenChips = PHONE_OPEN_CHIPS, label, prompt }: StockPickerProps) {
+export default function StockPicker({ value, onChange, inputRef, onAddRequest, max = MAX_STOCKS, phoneOpenChips = PHONE_OPEN_CHIPS, label, emptyCopy }: StockPickerProps) {
   const [index, setIndex] = useState<CachedTickerIndex | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [query, setQuery] = useState('')
@@ -188,17 +188,15 @@ export default function StockPicker({ value, onChange, inputRef, onAddRequest, m
       </ul>
       {value.length > 0 ? (
         <Chosen value={value} onChange={onChange} countId={countId} phoneOpen={phoneOpenChips} />
-      ) : prompt ? (
-        <p className="text-caption text-content-muted" data-picker-prompt="">{prompt}</p>
       ) : (
-        <NoStocks onAdd={onAddRequest} one={max === 1} />
+        <NoStocks onAdd={onAddRequest} copyId={emptyCopy ?? (max === 1 ? 'lab.composer.no-stock' : 'lab.composer.no-stocks')} />
       )}
     </div>
   )
 }
 
-function NoStocks({ onAdd, one }: { onAdd?: () => void; one: boolean }) {
-  const copy = stateCopy(one ? 'lab.composer.no-stock' : 'lab.composer.no-stocks')
+function NoStocks({ onAdd, copyId }: { onAdd?: () => void; copyId: StateId }) {
+  const copy = stateCopy(copyId)
   return (
     <PromptPanel
       surface={copy.surface}

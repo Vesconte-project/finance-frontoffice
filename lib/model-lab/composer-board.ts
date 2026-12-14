@@ -225,7 +225,7 @@ export const BOARD_WORDS: Readonly<Record<string, BoardWords>> = {
   // Composer2 · Stocks
   history: { label: 'History', hint: 'Years of prices it learns and tests on.' },
   horizon: { label: 'Trading days ahead', hint: 'How far ahead each answer looks.' },
-  benchmark_symbol: { label: 'Ticker', hint: 'Pick a symbol from the research dataset.' },
+  benchmark_symbol: { label: 'Ticker', hint: 'From the research dataset.' },
   margin: { label: 'Beats by at least', hint: 'Smaller wins count as misses.' },
   lag: { label: 'Features delayed by', hint: 'Reads features this old.' },
   // Composer5 · Model

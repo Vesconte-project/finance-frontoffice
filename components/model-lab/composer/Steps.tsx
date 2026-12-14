@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { buttonClass } from '@/components/ui/Button'
 import StatePrompt from '@/components/ui/StatePrompt'
 import ParamEditor from '@/components/model-lab/ParamEditor'
@@ -263,7 +263,7 @@ function valuesFor(setting: CapabilitySetting, ctx: SettingsContext): readonly P
 export function SettingRow({ setting, ctx, nested }: { setting: CapabilitySetting; ctx: SettingsContext; nested?: ReadonlyMap<string, readonly CapabilitySetting[]> }) {
   const param = paramFromSetting(setting)
   const findings = ctx.findings.filter((f) => f.setting === setting.id)
-  if (setting.servedKind === 'symbol' && setting.draft === 'benchmark_symbol' && setting.availability.state === 'available' && ctx.symbol) {
+  if (setting.kind === 'symbol' && setting.draft === 'benchmark_symbol' && setting.availability.state === 'available' && ctx.symbol) {
     return <SymbolSetting setting={setting} symbol={ctx.symbol} words={ctx.words?.[setting.id] ?? BOARD_WORDS[setting.id]} findings={findings} viewer={ctx.viewer} />
   }
   if (!param) {
@@ -271,7 +271,7 @@ export function SettingRow({ setting, ctx, nested }: { setting: CapabilitySettin
     const tag = tagOf(availability, ctx.viewer)
     return (
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] py-4 first:border-t-0" data-param={setting.id} data-unsendable="">
-        <h3 className="text-card-title text-content-primary">{setting.label ?? setting.id}</h3>
+        <h3 className="text-card-title text-content-primary">{setting.label ?? BOARD_WORDS[setting.id]?.label ?? setting.id}</h3>
         <AvailTag tag={tag.tag} reason={tag.reason} />
         {tag.reason ? <p className="w-full text-caption text-content-muted">{tag.reason}</p> : null}
       </div>
@@ -287,12 +287,14 @@ export function SettingRow({ setting, ctx, nested }: { setting: CapabilitySettin
 
 /**
  * The benchmark ticker (ENG-833): one symbol from the stock search, drawn under "A ticker". With
- * none picked the row asks for one in a line; the quote waits for it.
+ * none picked an inline empty PromptPanel asks for one; the quote waits for it.
  */
 function SymbolSetting({ setting, symbol, words, findings, viewer }: { setting: CapabilitySetting; symbol: NonNullable<SettingsContext['symbol']>; words: BoardWords | undefined; findings: readonly InlineFinding[]; viewer: Viewer }) {
+  const input = useRef<HTMLInputElement>(null)
   return (
     <div className="space-y-3 py-4" data-param={setting.id} data-symbol-setting="">
-      <StockPicker value={symbol.value ? [symbol.value] : []} onChange={(next) => symbol.onChange(next[0] ?? null)} max={1} label={words?.label ?? 'Ticker'} prompt={words?.hint ?? 'Pick a symbol.'} />
+      {words?.hint ? <p className="text-caption text-content-muted">{words.hint}</p> : null}
+      <StockPicker value={symbol.value ? [symbol.value] : []} onChange={(next) => symbol.onChange(next[0] ?? null)} max={1} label={words?.label ?? 'Ticker'} emptyCopy="lab.composer.no-benchmark-symbol" inputRef={input} onAddRequest={() => input.current?.focus()} />
       <InlineFindings findings={findings} viewer={viewer} />
     </div>
   )

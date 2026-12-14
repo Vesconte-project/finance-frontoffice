@@ -794,8 +794,8 @@ test('ENG-833: picking a ticker as the benchmark sends it with its symbol, and t
   const symbol = block.locator('[data-option-child="ticker"] [data-param="benchmark_symbol"]')
   await expect(symbol).toBeVisible()
   await expect(page.locator('[data-param="benchmark_symbol"]')).toHaveCount(1)
-  // No symbol yet: a short line asks for one, and nothing is priced.
-  await expect(symbol.locator('[data-picker-prompt]')).toBeVisible()
+  // No symbol yet: an empty inline panel asks for one, and nothing is priced.
+  await expect(symbol.getByText('No ticker picked yet')).toBeVisible()
   await expect(page.locator('[data-composer-status="symbol-needed"]').first()).toBeVisible()
   expect(bodies.some((b) => (b.values as Record<string, unknown>).bench?.toString() === 'ticker')).toBe(false)
   const answered = page.waitForResponse((r) => r.url().includes('/api/model-lab/quotes') && (r.request().postData() ?? '').includes('"benchmarkSymbol":"FXA3"'))

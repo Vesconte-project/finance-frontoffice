@@ -1647,6 +1647,14 @@ export const STATE_COPY = {
     primary: 'Add a stock',
     where: '/lab/new, Stocks step, "One stock" with none chosen',
   },
+  'lab.composer.no-benchmark-symbol': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No ticker picked yet',
+    primary: 'Pick a ticker',
+    where: '/lab/new, Target step, benchmark "A ticker" with no symbol picked (ENG-833)',
+  },
   'lab.composer.unavailable': {
     status: 'error',
     surface: 'page',

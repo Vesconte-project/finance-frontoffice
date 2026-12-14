@@ -95,7 +95,8 @@ export type CapabilityUniverse = Readonly<{
   draftUniverse: string
 }>
 
-export const SETTING_KINDS = ['number', 'choice', 'list', 'flags', 'boolean', 'reference', 'universe', 'settings_catalogue'] as const
+/** `symbol`: one ticker (finance-backend `benchmark_symbol`, ENG-831), picked with the stock search (ENG-833). */
+export const SETTING_KINDS = ['number', 'choice', 'list', 'flags', 'boolean', 'reference', 'universe', 'settings_catalogue', 'symbol'] as const
 export type SettingKind = (typeof SETTING_KINDS)[number]
 
 /** A model's flexibility on the served ordinal scale (finance-backend ENG-892): 1 stiff up to `max`. */
