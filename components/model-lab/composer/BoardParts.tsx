@@ -156,9 +156,14 @@ function FactHead({ children }: { children: string }) {
  * Composer1 "What the job decides": each job's row with what it is judged on, its classes and
  * the benchmark's part (served `measure`, `classes`, `benchmark_role`), then the report blocks it
  * shows (served `result_blocks`, each with its served availability). A backend that does not
- * serve the facts yet leaves those columns Being built.
+ * serve the facts yet stands as Being built in place (ENG-975); a job without its own facts keeps
+ * those cells Being built.
  */
-export function JobDecides({ jobs, chosen, blocks }: { jobs: readonly CapabilityJob[]; chosen: CapabilityJob | null; blocks: readonly CapabilityBlock[] }) {
+export function JobDecides(props: { jobs: readonly CapabilityJob[]; chosen: CapabilityJob | null; blocks: readonly CapabilityBlock[] }) {
+  return <BoardSlot element="composer-job.job-decides" placeholder={{ kind: 'block', height: 300, label: 'What the job decides', text: 'Each job’s measure, classes, benchmark and report, side by side.' }}>{() => <JobDecidesServed {...props} />}</BoardSlot>
+}
+
+function JobDecidesServed({ jobs, chosen, blocks }: { jobs: readonly CapabilityJob[]; chosen: CapabilityJob | null; blocks: readonly CapabilityBlock[] }) {
   const [more, setMore] = useState(false)
   const bodyId = useId()
   const rows = jobs.filter((j) => j.availability.state !== 'needs_decision' && !j.example)
@@ -252,8 +257,13 @@ export function IdeaChips({ jobs }: { jobs: readonly CapabilityJob[] }) {
   )
 }
 
-/** Composer7 "Report shows": the chosen job's report, as chips. */
-export function ReportShows({ job, blocks }: { job: CapabilityJob | null; blocks: readonly CapabilityBlock[] }) {
+/** Composer7 "Report shows": the chosen job's report, as chips; Being built while the report blocks are not served (ENG-975). */
+export function ReportShows(props: { job: CapabilityJob | null; blocks: readonly CapabilityBlock[] }) {
+  if (!props.job) return null
+  return <BoardSlot element="composer-review.report-shows" placeholder={{ kind: 'block', height: 60, label: 'Report shows', text: 'The blocks this job’s report shows.' }}>{() => <ReportShowsServed {...props} />}</BoardSlot>
+}
+
+function ReportShowsServed({ job, blocks }: { job: CapabilityJob | null; blocks: readonly CapabilityBlock[] }) {
   if (!job) return null
   const { chips } = reportChips(job, blocks)
   return (
@@ -282,14 +292,15 @@ export function ReportShows({ job, blocks }: { job: CapabilityJob | null; blocks
  * day keeps its mark and served reason. With no stock chosen yet it shows an empty
  * PromptPanel in the chart's place, with no button: the list beside it and This run already offer
  * one (ENG-879). While the stocks' spans are asked it shows a loading block, and a failed ask the
- * error state with Try again (ENG-888). Being built only on a platform that serves no
+ * error state with Try again (ENG-888). A list kind the platform answers as not available shows
+ * its served tag and reason (ENG-974). Being built only on a platform that serves no
  * `resolved.price_spans` (see `pricesOnFileState`). Every state takes the empty state's height,
  * so nothing moves when the chart lands (ENG-889).
  */
-export function PricesOnFile({ read, onRetry }: { read: PricesOnFileState; onRetry: () => void }) {
+export function PricesOnFile({ read, viewer, onRetry }: { read: PricesOnFileState; viewer: Viewer; onRetry: () => void }) {
   return (
     <BoardSlot element="composer-stocks.prices-on-file" placeholder={{ kind: 'chart', height: PRICES_ON_FILE_HEIGHT, label: 'Prices on file', text: 'Each stock’s years of prices, with the years this run uses outlined.' }}>
-      {() => <PricesOnFileServed read={read} onRetry={onRetry} />}
+      {() => <PricesOnFileServed read={read} viewer={viewer} onRetry={onRetry} />}
     </BoardSlot>
   )
 }
@@ -297,16 +308,16 @@ export function PricesOnFile({ read, onRetry }: { read: PricesOnFileState; onRet
 /** The empty state's height (heading and inline panel, measured at 1440 px): every state of the block takes it (ENG-889). */
 const PRICES_ON_FILE_HEIGHT = 222
 
-function PricesOnFileServed({ read, onRetry }: { read: PricesOnFileState; onRetry: () => void }) {
+function PricesOnFileServed({ read, viewer, onRetry }: { read: PricesOnFileState; viewer: Viewer; onRetry: () => void }) {
   // Try again goes with the error: focus stays on the block, whichever state replaces it, not on the page.
   const retry = (event: React.MouseEvent<HTMLElement>) => {
     event.currentTarget.closest<HTMLElement>('[data-prices-on-file-block]')?.focus()
     onRetry()
   }
-  return <div tabIndex={-1} className="min-w-0 outline-none" data-prices-on-file-block="">{pricesOnFileBody(read, retry)}</div>
+  return <div tabIndex={-1} className="min-w-0 outline-none" data-prices-on-file-block="">{pricesOnFileBody(read, viewer, retry)}</div>
 }
 
-function pricesOnFileBody(read: PricesOnFileState, retry: (event: React.MouseEvent<HTMLElement>) => void) {
+function pricesOnFileBody(read: PricesOnFileState, viewer: Viewer, retry: (event: React.MouseEvent<HTMLElement>) => void) {
   if (read.state === 'no-stocks' || read.state === 'not-served') {
     return (
       <div className="flex min-h-[222px] min-w-0 flex-col gap-2" data-prices-on-file-empty="" {...boardElement('composer-stocks.prices-on-file')}>
@@ -315,6 +326,21 @@ function pricesOnFileBody(read: PricesOnFileState, retry: (event: React.MouseEve
           id="lab.composer.prices.no-stocks"
           actions={() => null}
         />
+      </div>
+    )
+  }
+  if (read.state === 'unavailable') {
+    // ENG-974: the list kind is not offered; the spans are. Its served tag, and the reason written beside it.
+    const tag = capabilityTag(read.availability, viewer)
+    return (
+      <div className="flex min-h-[222px] min-w-0 flex-col gap-2" data-prices-on-file-unavailable="" {...boardElement('composer-stocks.prices-on-file')}>
+        <SubHead>Prices on file</SubHead>
+        <div className="flex min-h-0 flex-1 items-center justify-center rounded-md border border-dashed border-[var(--line-strong)] px-4 py-6">
+          <p className="flex flex-wrap items-center justify-center gap-2 text-caption text-content-muted">
+            <AvailTag tag={tag.tag} />
+            {tag.reason ? <span>{tag.reason}</span> : null}
+          </p>
+        </div>
       </div>
     )
   }
@@ -573,7 +599,11 @@ function CatalogueServed({ catalogue, inRun, families, viewer }: Omit<CatalogueP
  */
 const OPEN_FEATURES = { described: 7, plain: 9 } as const
 
-export function SelectedFeatures({ rows, held }: { rows: readonly SelectedFeature[]; held: ReadonlySet<FamilyHue> }) {
+export function SelectedFeatures(props: { rows: readonly SelectedFeature[]; held: ReadonlySet<FamilyHue> }) {
+  return <BoardSlot element="composer-features.selected-features" placeholder={{ kind: 'block', height: 400, label: 'Selected features', text: 'Each feature this run learns from, with what it measures.' }}>{() => <SelectedFeaturesServed {...props} />}</BoardSlot>
+}
+
+function SelectedFeaturesServed({ rows, held }: { rows: readonly SelectedFeature[]; held: ReadonlySet<FamilyHue> }) {
   const [more, setMore] = useState(false)
   const bodyId = useId()
   const openRows = rows.some((r) => r.measures !== null) ? OPEN_FEATURES.described : OPEN_FEATURES.plain
@@ -624,7 +654,11 @@ export function SelectedFeatures({ rows, held }: { rows: readonly SelectedFeatur
  * learn then test, step by step, with the sealed final months hatched. Drawn from the served
  * settings (history, learning window, test length, embargo, hold-out), before any run.
  */
-export function TestingChart({ historyYears, train, test, embargo, holdoutMonths, expanding = false }: { historyYears: number; train: number; test: number; embargo: number; holdoutMonths: number | null; expanding?: boolean }) {
+export function TestingChart(props: { historyYears: number; train: number; test: number; embargo: number; holdoutMonths: number | null; expanding?: boolean }) {
+  return <BoardSlot element="composer-model.how-tested" placeholder={{ kind: 'block', height: 90, label: 'How it is tested', text: 'Each learn-then-test step of this run, with the sealed months.' }}>{() => <TestingChartServed {...props} />}</BoardSlot>
+}
+
+function TestingChartServed({ historyYears, train, test, embargo, holdoutMonths, expanding = false }: { historyYears: number; train: number; test: number; embargo: number; holdoutMonths: number | null; expanding?: boolean }) {
   const plan = walkSchedule({ historyYears, train, test, embargo, holdoutMonths, expanding })
   const rowH = 8
   const total = plan ? plan.days + plan.sealed : 1
@@ -799,7 +833,11 @@ function ConfidenceServed({ read, onRetry, onChooseJob, buyAt, sellBelow, smooth
 /* ---------- Composer7: costs and the variant grid ---------- */
 
 /** Composer7 round trip: a buy and a sell each pay the cost and the slippage. */
-export function RoundTrip({ cost, slip }: { cost: number; slip: number }) {
+export function RoundTrip(props: { cost: number; slip: number }) {
+  return <BoardSlot element="composer-review.round-trip" placeholder={{ kind: 'block', height: 50, label: 'Round trip', text: 'What a buy and a sell pay together.' }}>{() => <RoundTripServed {...props} />}</BoardSlot>
+}
+
+function RoundTripServed({ cost, slip }: { cost: number; slip: number }) {
   const total = 2 * (cost + slip)
   const share = (n: number) => `${total > 0 ? (n / total) * 100 : 25}%`
   return (

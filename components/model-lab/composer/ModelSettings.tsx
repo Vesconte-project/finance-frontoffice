@@ -54,8 +54,13 @@ type ModelSettingsProps = {
  * One compact row per setting: its value, a line with the library default marked, and its range.
  * A changed value turns the preset into "Custom"; picking a preset clears the changes.
  * The presets' served reasons are process notes (dates, tickets) and are not drawn (writer rules).
+ * Drawn only through its slot, once the settings route answered (ENG-975).
  */
-export default function ModelSettings({ catalogue, state, models, onChange, asRun = null, search = null, searchCapability = null, searchState = null, onSearch, viewer }: ModelSettingsProps) {
+export default function ModelSettings(props: ModelSettingsProps) {
+  return <BoardSlot element="composer-model.settings" placeholder={{ kind: 'block', label: 'Model settings', text: 'The chosen model’s preset and every setting it takes.' }}>{() => <ModelSettingsServed {...props} />}</BoardSlot>
+}
+
+function ModelSettingsServed({ catalogue, state, models, onChange, asRun = null, search = null, searchCapability = null, searchState = null, onSearch, viewer }: ModelSettingsProps) {
   const [several, setSeveral] = useState(false)
   const [more, setMore] = useState(false)
   const listId = useId()

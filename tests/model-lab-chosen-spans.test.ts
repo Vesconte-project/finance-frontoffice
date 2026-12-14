@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { chosenSpans, type ChosenSpansBody, type ChosenSpansPhase } from '../lib/model-lab/chosen-spans'
+import { chosenSpans, type ChosenSpansBody, type ChosenSpansPhase, type ChosenUnavailable } from '../lib/model-lab/chosen-spans'
 import { composerStamp, readDatasetStamp, NOT_SERVED_DATASET, type DatasetStamp } from '../lib/model-lab/dataset'
 import { DEFAULT_FIXTURE_STATE, FixtureSource } from '../lib/model-lab/fixtures/source'
-import { pricesOnFile } from '../lib/model-lab/price-spans'
+import { pricesOnFile, pricesOnFileState } from '../lib/model-lab/price-spans'
 import type { UniverseResolution } from '../lib/model-lab/universes'
 
 /* ENG-827: the composer's "Prices to" reads the capabilities on every step; stocks picked by hand are resolved for "Prices on file". */
@@ -33,7 +33,7 @@ test('Prices to on the Job step reads the capabilities\' dataset; a resolution t
 function bench() {
   const sent: ChosenSpansBody[] = []
   const waiting: { answer: (r: UniverseResolution) => void; refuse: (e: unknown) => void }[] = []
-  const shown: (Resolved | null)[] = []
+  const shown: (Resolved | ChosenUnavailable | null)[] = []
   const phases: ChosenSpansPhase[] = []
   let timers: { run: () => void; id: number }[] = []
   let ids = 0
@@ -78,7 +78,7 @@ test('Prices on file: a hand-picked list is resolved after the wait and draws it
   b.waiting[0].answer(answer)
   await b.settle()
   const shown = b.shown.at(-1)
-  assert.ok(shown && shown.membership === 'chosen' && shown.priceSpans)
+  assert.ok(shown && shown.outcome === 'resolved' && shown.membership === 'chosen' && shown.priceSpans)
   const view = pricesOnFile(shown.priceSpans, ['AAPL', 'MSFT'], shown.dataset?.cutoff ?? null, 5)
   assert.ok(view)
   assert.deepEqual(view.rows.map((r) => r.ticker), ['AAPL', 'MSFT'])
@@ -179,7 +179,7 @@ test('a list skipped because its spans are on screen drops an answer still on it
   b.waiting[1].answer(await source.resolveUniverse({ kind: 'one', ref: null, cap: null }, ['NVDA']))
   await b.settle()
   const shown = b.shown.at(-1)
-  assert.ok(shown?.priceSpans?.some((s) => s.ticker === 'AAPL'))
+  assert.ok(shown?.outcome === 'resolved' && shown.priceSpans?.some((s) => s.ticker === 'AAPL'))
   // An older list answered without a list (`not_open`) while the next waits clears nothing.
   b.spans.chosen('list', ['AAPL', 'TSLA'])
   await b.fire()
@@ -217,4 +217,22 @@ test('the list on screen says where it stands: waiting, answered, failed; Try ag
   assert.equal(b.phases.at(-1), 'idle')
   b.spans.chosen('list', ['AAPL'])
   assert.equal(b.phases.at(-1), 'waiting')
+})
+
+test('a hand-picked list answered "unavailable" keeps its served reason, never Being built (ENG-974)', async () => {
+  const b = bench()
+  b.spans.chosen('list', ['AAPL'])
+  await b.fire()
+  const refused: ChosenUnavailable = { outcome: 'unavailable', rule: { kind: 'list', ref: null, cap: null }, availability: { state: 'not_yet', reason: 'Lists are not offered yet.', served: 'not_yet' } }
+  b.waiting[0].answer(refused)
+  await b.settle()
+  assert.deepEqual(b.shown.at(-1), refused)
+  assert.equal(b.phases.at(-1), 'answered')
+  // The state Prices on file draws: the served tag and reason, not Being built (`not-served`).
+  const state = pricesOnFileState({ phase: 'unavailable', availability: refused.availability }, null, ['AAPL'], '2026-11-11', 5)
+  assert.deepEqual(state, { state: 'unavailable', availability: refused.availability })
+  // The same list is not asked again; Try again does nothing for an answer.
+  b.spans.chosen('list', ['AAPL'])
+  b.spans.retry()
+  assert.equal(b.pending(), 0)
 })

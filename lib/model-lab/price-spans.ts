@@ -1,3 +1,4 @@
+import type { CapabilityAvailability } from './capabilities'
 import type { PriceSpan } from './universes'
 import { reasonText, reasonWord } from './results'
 
@@ -29,10 +30,13 @@ const ms = (day: string) => Date.parse(`${day}T00:00:00Z`)
 const minusYears = (day: string, years: number) => `${String(Number(day.slice(0, 4)) - years).padStart(4, '0')}${day.slice(4)}`
 
 /**
- * Where the answer for the stocks on screen stands: still asked (`waiting`), failed, or answered
- * with the resolution's `resolved.price_spans` (null when the platform sends none).
+ * Where the answer for the stocks on screen stands: still asked (`waiting`), failed, answered
+ * with the resolution's `resolved.price_spans` (null when the platform sends none), or answered
+ * without a list because the kind is not available, with its served reason (`unavailable`).
  */
-export type SpansAnswer = Readonly<{ phase: 'waiting' } | { phase: 'failed' } | { phase: 'answered'; spans: readonly PriceSpan[] | null }>
+export type SpansAnswer = Readonly<
+  { phase: 'waiting' } | { phase: 'failed' } | { phase: 'answered'; spans: readonly PriceSpan[] | null } | { phase: 'unavailable'; availability: CapabilityAvailability }
+>
 
 /**
  * What "Prices on file" draws (ENG-879, ENG-888), told apart from the run and the served data:
@@ -41,11 +45,13 @@ export type SpansAnswer = Readonly<{ phase: 'waiting' } | { phase: 'failed' } | 
  * - `loading`: the stocks' spans are still asked;
  * - `failed`: the ask failed: an error with Try again;
  * - `none-on-file`: answered, and none of the chosen stocks is in the research data: an empty state;
+ * - `unavailable`: answered without a list, the kind not available: its served tag and reason. Never
+ *   Being built: the platform serves the spans, the list kind is what it does not offer (ENG-974);
  * - `not-served`: answered by a platform that serves no `resolved.price_spans`: "Being built";
  * - `drawn`: the rows, on one axis when a first day is served, else in words with their reasons.
  * An answer on screen for stocks still chosen is drawn while the next one is asked.
  */
-export type PricesOnFileState = Readonly<{ state: 'drawn'; view: PricesOnFileView } | { state: 'no-stocks' } | { state: 'loading' } | { state: 'failed' } | { state: 'none-on-file' } | { state: 'not-served' }>
+export type PricesOnFileState = Readonly<{ state: 'drawn'; view: PricesOnFileView } | { state: 'no-stocks' } | { state: 'loading' } | { state: 'failed' } | { state: 'none-on-file' } | { state: 'unavailable'; availability: CapabilityAvailability } | { state: 'not-served' }>
 
 export function pricesOnFileState(answer: SpansAnswer, spans: readonly PriceSpan[] | null, assets: readonly string[], cutoff: string | null, historyYears: number | null): PricesOnFileState {
   if (assets.length === 0) return { state: 'no-stocks' }
@@ -53,6 +59,7 @@ export function pricesOnFileState(answer: SpansAnswer, spans: readonly PriceSpan
   if (view) return { state: 'drawn', view }
   if (answer.phase === 'waiting') return { state: 'loading' }
   if (answer.phase === 'failed') return { state: 'failed' }
+  if (answer.phase === 'unavailable') return { state: 'unavailable', availability: answer.availability }
   return answer.spans === null ? { state: 'not-served' } : { state: 'none-on-file' }
 }
 

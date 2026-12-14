@@ -383,6 +383,27 @@ test('stocks picked by hand: their prices load in place, a failed ask offers Try
   await page.unroute('**/api/model-lab/universes/resolve')
 })
 
+test('stocks picked by hand answered "unavailable": prices on file shows the served tag and reason, never Being built (ENG-974)', async ({ page }, info) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  const reason = 'Lists are not offered yet.'
+  await page.route('**/api/model-lab/universes/resolve', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ outcome: 'unavailable', rule: { kind: 'list', ref: null, cap: null }, availability: { state: 'not_yet', reason, served: 'not_yet' } }),
+  }))
+  await open(page, 'stocks')
+  const emptyHeight = (await page.locator('[data-prices-on-file-empty]').boundingBox())!.height
+  await addStocks(page, ['FXA1'])
+  const unavailable = page.locator('[data-prices-on-file-unavailable]')
+  await expect(unavailable).toBeVisible({ timeout: 30_000 })
+  await expect(unavailable).toContainText('Not yet')
+  await expect(unavailable).toContainText(reason)
+  await expect(page.locator('[data-being-built="composer-stocks.prices-on-file"]')).toHaveCount(0)
+  expect(Math.abs((await unavailable.boundingBox())!.height - emptyHeight)).toBeLessThanOrEqual(1)
+  if (process.env.PLAYWRIGHT_CAPTURE === '1') await unavailable.screenshot({ path: info.outputPath('prices-on-file-unavailable.png') })
+  await page.unroute('**/api/model-lab/universes/resolve')
+})
+
 test('after a draft change the total waits for that draft\'s own price, never showing the last one (ENG-903)', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   await open(page, 'stocks')

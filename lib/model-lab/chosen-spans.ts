@@ -12,6 +12,8 @@ import type { UniverseResolution } from './universes'
  */
 
 type Resolved = Extract<UniverseResolution, { outcome: 'resolved' }>
+/** The platform answered without a list: the hand-picked kind is not available, with its served reason (ENG-974). */
+export type ChosenUnavailable = Extract<UniverseResolution, { outcome: 'unavailable' }>
 type Timers = Readonly<{ set(run: () => void, ms: number): unknown; clear(handle: unknown): void }>
 export type ChosenSpansBody = Readonly<{ rule: UniverseRule; tickers: readonly string[] }>
 
@@ -33,10 +35,11 @@ export type ChosenSpans = Readonly<{
 export function chosenSpans(deps: {
   post: (body: ChosenSpansBody) => Promise<UniverseResolution>
   /**
-   * The latest answer, or null (no hand-picked list, not resolved, failed). An answer for the list
-   * before can land while the next one waits: the chart draws only the stocks still chosen.
+   * The latest answer, or null (no hand-picked list, no resolver, failed). An answer for the list
+   * before can land while the next one waits: the chart draws only the stocks still chosen. An
+   * `unavailable` answer carries the served reason drawn in place of the chart (ENG-974).
    */
-  show: (resolution: Resolved | null) => void
+  show: (resolution: Resolved | ChosenUnavailable | null) => void
   /** Where the list on screen stands; called on every change. */
   phase?: (phase: ChosenSpansPhase) => void
   delayMs: number
@@ -56,8 +59,8 @@ export function chosenSpans(deps: {
     if (pending !== null) timers.clear(pending)
     pending = null
   }
-  const show = (resolution: Resolved | null) => {
-    have = new Set(resolution?.priceSpans?.map((s) => s.ticker) ?? [])
+  const show = (resolution: Resolved | ChosenUnavailable | null) => {
+    have = new Set(resolution?.outcome === 'resolved' ? resolution.priceSpans?.map((s) => s.ticker) ?? [] : [])
     deps.show(resolution)
   }
 
@@ -68,8 +71,9 @@ export function chosenSpans(deps: {
       if (!gate.current(ticket)) return
       // A list answered with spans is drawn even when the reader has moved on (its stocks still
       // chosen keep their rows); no answer for a list since changed leaves the screen to the next one.
+      // An `unavailable` answer keeps its served reason; `not_open` (no resolver) shows nothing.
       if (resolution.outcome === 'resolved') show(resolution)
-      else if (asked === key) show(null)
+      else if (asked === key) show(resolution.outcome === 'unavailable' ? resolution : null)
       if (asked === key) phase('answered')
     } catch {
       // A failure for a list the reader has since changed leaves the answer on screen to the next one.

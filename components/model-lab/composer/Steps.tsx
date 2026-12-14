@@ -384,11 +384,24 @@ export function SettingsList({ settings, ctx, phoneOpen = PHONE_OPEN_SETTINGS, s
     <div className="space-y-4">
       {basic.length > 0 ? (
         <div id={listId} className="grid gap-x-8 md:grid-cols-2 [&>*]:border-t [&>*]:border-[var(--line)] [&>*:first-child]:border-t-0 md:[&>*:nth-child(2)]:border-t-0">
-          {basic.map((s, index) => (
-            <div key={s.id} className={cn('min-w-0', wide?.has(s.id) && 'md:col-span-2', foldClass(folded, index, more))} data-setting-row={s.id} data-board-element={elements?.[s.id]}>
-              <SettingRow setting={s} ctx={ctx} nested={childrenOf.get(s.id)} />
-            </div>
-          ))}
+          {basic.map((s, index) => {
+            const element = elements?.[s.id]
+            const rowClass = cn('min-w-0', wide?.has(s.id) && 'md:col-span-2', foldClass(folded, index, more))
+            // A row that is a board element (the model cards) is drawn only through its slot (ENG-975).
+            return element ? (
+              <BoardSlot key={s.id} element={element} placeholder={{ kind: 'block', label: 'Choices', text: 'Each choice as a card, with its tag and reason.' }}>
+                {() => (
+                  <div className={rowClass} data-setting-row={s.id} data-board-element={element}>
+                    <SettingRow setting={s} ctx={ctx} nested={childrenOf.get(s.id)} />
+                  </div>
+                )}
+              </BoardSlot>
+            ) : (
+              <div key={s.id} className={rowClass} data-setting-row={s.id}>
+                <SettingRow setting={s} ctx={ctx} nested={childrenOf.get(s.id)} />
+              </div>
+            )
+          })}
         </div>
       ) : null}
       {/* FV-35 length: on wide screens "Off for this setup" and "Every setting" share one line. */}
@@ -469,7 +482,11 @@ function OffForSetup({ settings, ctx }: { settings: readonly CapabilitySetting[]
  * Composer6 "Positions": what a buy turns into, each served setting once in its board place.
  * A child of an option ("How many to hold" in "The best few") is drawn inside that option (ENG-890).
  */
-export function PositionsGroup({ settings, ctx }: { settings: readonly CapabilitySetting[]; ctx: SettingsContext }) {
+export function PositionsGroup(props: { settings: readonly CapabilitySetting[]; ctx: SettingsContext }) {
+  return <BoardSlot element="composer-rules.positions" placeholder={{ kind: 'block', height: 300, label: 'Positions', text: 'What a buy turns into: direction, size, portfolio and limits.' }}>{() => <PositionsGroupServed {...props} />}</BoardSlot>
+}
+
+function PositionsGroupServed({ settings, ctx }: { settings: readonly CapabilitySetting[]; ctx: SettingsContext }) {
   const byId = new Map(settings.map((s) => [s.id, s] as const))
   const childrenOf = new Map(settings.map((s) => [s.id, childSettings(s, settings)] as const))
   const inside = new Set<string>([...childrenOf.values()].flatMap((m) => [...m.values()].flat().map((c) => c.id)))
@@ -496,7 +513,11 @@ export function PositionsGroup({ settings, ctx }: { settings: readonly Capabilit
  * Composer5's six testing fields, open: the served learning window, test length, embargo,
  * feature delay and window kind, and the sealed final year (the hold-out the platform takes, as months).
  */
-export function TestingFields({ settings, ctx, holdout, onHoldout, holdoutMonths }: { settings: readonly CapabilitySetting[]; ctx: SettingsContext; holdout: number | null; onHoldout: ((months: number | null) => void) | null; holdoutMonths: readonly number[] }) {
+export function TestingFields(props: { settings: readonly CapabilitySetting[]; ctx: SettingsContext; holdout: number | null; onHoldout: ((months: number | null) => void) | null; holdoutMonths: readonly number[] }) {
+  return <BoardSlot element="composer-model.testing-fields" placeholder={{ kind: 'block', label: 'Testing fields', text: 'How much each step learns from and tests on.' }}>{() => <TestingFieldsServed {...props} />}</BoardSlot>
+}
+
+function TestingFieldsServed({ settings, ctx, holdout, onHoldout, holdoutMonths }: { settings: readonly CapabilitySetting[]; ctx: SettingsContext; holdout: number | null; onHoldout: ((months: number | null) => void) | null; holdoutMonths: readonly number[] }) {
   return (
     <div className="grid gap-x-8 md:grid-cols-2 xl:grid-cols-3 [&>*]:border-t [&>*]:border-[var(--line)]" data-board-element="composer-model.testing-fields" data-testing-fields="">
       {settings.map((s) => (
