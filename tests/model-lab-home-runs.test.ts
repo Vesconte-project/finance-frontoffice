@@ -481,8 +481,35 @@ test('a points group splits by benchmark: one group per benchmark in first-seen 
   assert.deepEqual(groups.map((g) => [g.key, g.symbol, g.label, g.lines.map((l) => l.rank)]), [
     ['SPY', 'SPY', 'SPY', [0, 2]],
     ['QQQ', 'QQQ', 'QQQ', [1]],
-    ['peers', null, 'the rest of my list', [3]],
+    ['peers:d', null, 'the rest of my list', [3]],
   ])
   // One benchmark: one group, so the home keeps a single axis.
   assert.equal(benchmarkGroups([line('a', 'market'), line('b', 'market')]).length, 1)
+})
+
+test('ENG-956: a thesis against its own ticker, its own list or an unknown choice is alone in its group, its own axis and scale', () => {
+  // AAPL and MSFT both read `benchmark: ticker`; neither the thesis line nor the run index serves the symbol.
+  const line = (id: string, benchmark: string) => ({ thesis: { id, sentence: { benchmark } } }) as unknown as { thesis: ThesisSummary }
+  const groups = benchmarkGroups([line('aapl', 'ticker'), line('spy', 'market'), line('msft', 'ticker'), line('p1', 'peers'), line('p2', 'peers'), line('c1', 'cash'), line('c2', 'cash'), line('u1', 'sector'), line('u2', 'sector')])
+  assert.deepEqual(groups.map((g) => [g.key, g.symbol, g.label, g.lines.map((l) => l.rank)]), [
+    ['ticker:aapl', null, 'a ticker', [0]],
+    ['SPY', 'SPY', 'SPY', [1]],
+    ['ticker:msft', null, 'a ticker', [2]],
+    ['peers:p1', null, 'the rest of my list', [3]],
+    ['peers:p2', null, 'the rest of my list', [4]],
+    ['cash', null, 'cash', [5, 6]],
+    ['sector:u1', null, 'its benchmark', [7]],
+    ['sector:u2', null, 'its benchmark', [8]],
+  ])
+  // Every thesis of the job against a ticker: still split, never one band "a ticker" over both.
+  assert.equal(benchmarkGroups([line('aapl', 'ticker'), line('msft', 'ticker')]).length, 2)
+  // One ticker thesis alone: one group, one axis, and no symbol is guessed for its title.
+  assert.equal(benchmarkGroups([line('aapl', 'ticker')]).length, 1)
+  assert.equal(measureFor('beat', [benchmarkSymbol({ benchmark: 'ticker' } as never)], []).title, 'Points ahead of benchmark, after costs')
+  // Each band is scaled to its own runs only: MSFT's +60 never widens AAPL's ±15.
+  const thesis = (id: string, excessPoints: number) => ({ thesis: { id, status: 'tested', sentence: { benchmark: 'ticker' }, excessPoints, returnAfterCosts: null, unavailable: {} } }) as unknown as { thesis: ThesisSummary }
+  const [aapl, msft] = benchmarkGroups([thesis('aapl', 5), thesis('msft', 60)])
+  const scale = (g: typeof aapl) => groupMeasure({ job: 'beat', theses: g.lines.map((l) => l.line) }, null)
+  assert.deepEqual([scale(aapl).min, scale(aapl).max], [-15, 15])
+  assert.ok(scale(msft).max >= 60)
 })
