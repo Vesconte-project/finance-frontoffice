@@ -18,8 +18,8 @@ import ModelSettings from '@/components/model-lab/composer/ModelSettings'
 import ChecksSection, { type LevelQuotes } from '@/components/model-lab/composer/ChecksSection'
 import { pricesOnFileState, type SpansAnswer } from '@/lib/model-lab/price-spans'
 import { composerServed } from '@/lib/model-lab/composer-served'
-import { ServedProvider } from '@/components/model-lab/composer/BoardSlot'
-import { chosenSpans, type ChosenSpansPhase } from '@/lib/model-lab/chosen-spans'
+import BoardSlot, { ServedProvider } from '@/components/model-lab/composer/BoardSlot'
+import { chosenSpans, type ChosenSpansPhase, type ChosenUnavailable } from '@/lib/model-lab/chosen-spans'
 import { useShareResolvedDataset } from '@/components/model-lab/composer/ResolvedDataset'
 import { modelCardPrice } from '@/lib/model-lab/model-card'
 import { CatalogueBars, ClassesRow, ConfidenceChart, HitMeans, IdeaChips, BenchCardBody, JobDecides, ModelCardBody, PastHitRate, PricesOnFile, ReportShows, RoundTrip, RunContext, SelectedFeatures, StartFromSet, StoredWithRun, TestingChart } from '@/components/model-lab/composer/BoardParts'
@@ -237,7 +237,8 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   const noStocks = assets.length === 0
   // finance-backend #207: the latest resolution's research dataset and price spans: the rule's list,
   // or the stocks picked by hand (ENG-827, asked for their spans alone).
-  const [chosenList, setChosenList] = useState<ResolvedList | null>(null)
+  const [chosenAnswer, setChosenList] = useState<ResolvedList | ChosenUnavailable | null>(null)
+  const chosenList = chosenAnswer?.outcome === 'resolved' ? chosenAnswer : null
   const ruleList = universeState.phase === 'answered' && universeState.resolution.outcome === 'resolved' ? universeState.resolution : null
   const resolved = ruleList ?? (isChosenKind(kind) ? chosenList : null)
   useShareResolvedDataset(resolved?.dataset ?? null)
@@ -676,7 +677,8 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   const spansAnswer: SpansAnswer = !isChosenKind(kind)
     ? { phase: 'answered', spans: ruleList?.priceSpans ?? null }
     : spansPhase === 'failed' ? { phase: 'failed' }
-      : spansPhase === 'answered' ? { phase: 'answered', spans: chosenList?.priceSpans ?? null }
+      : spansPhase === 'answered'
+        ? chosenAnswer?.outcome === 'unavailable' ? { phase: 'unavailable', availability: chosenAnswer.availability } : { phase: 'answered', spans: chosenList?.priceSpans ?? null }
         : { phase: 'waiting' }
   const pricesRead = pricesOnFileState(spansAnswer, resolved?.priceSpans ?? null, assets, resolved?.dataset?.cutoff ?? null, Number(draft.values.history?.[0] ?? capabilities.limits.historyYears.min))
   // ENG-890 U5: what the platform serves this composer; every "Being built" below is a BoardSlot reading it.
@@ -782,7 +784,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                     </div>
                     {/* Composer2: prices on file and what is stored with the run, side by side. */}
                     <div className="grid gap-6 md:col-span-2 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-                      <PricesOnFile read={pricesRead} onRetry={() => spans.retry()} />
+                      <PricesOnFile read={pricesRead} viewer={viewer} onRetry={() => spans.retry()} />
                       <StoredWithRun
                         rule={kind === 'sector' || kind === 'country' ? `${UNIVERSE_WORDS[kind]} · ${ruleRef.trim() || 'none chosen'}` : UNIVERSE_WORDS[kind]}
                         tickers={assets}
@@ -966,9 +968,13 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                     <div className="min-w-0 space-y-4 md:col-start-1 md:row-start-1">
                       <ClassesRow job={job} onChooseJob={() => go('job')} />
                       {marginSetting ? (
-                        <div className="min-h-[97px] lg:min-h-[76px]" data-board-element="composer-target.beats-by" data-setting-row="margin">
-                          <SettingRow setting={marginSetting} ctx={ctx} />
-                        </div>
+                        <BoardSlot element="composer-target.beats-by" placeholder={{ kind: 'block', height: 76, label: 'Beats by at least', text: 'How far above the benchmark a hit must land.' }}>
+                          {() => (
+                            <div className="min-h-[97px] lg:min-h-[76px]" data-board-element="composer-target.beats-by" data-setting-row="margin">
+                              <SettingRow setting={marginSetting} ctx={ctx} />
+                            </div>
+                          )}
+                        </BoardSlot>
                       ) : null}
                     </div>
                     <div className={cn('min-w-0 md:col-span-2 md:pt-2', bench?.place === 'hit' ? 'md:row-start-4' : 'md:row-start-3')}>
