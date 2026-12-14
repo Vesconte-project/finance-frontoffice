@@ -315,7 +315,7 @@ export function readSetResults(value: unknown): SetResults | null {
 /** The ledger's counted trials (#173) when each is a count; otherwise they are left out and the old counts stand. */
 function ledgerScope(value: unknown): unknown {
   if (!isRecord(value)) return value
-  const extra = ['distinctServedResults', 'unservedCompletedSlots', 'countedTrials'] as const
+  const extra = ['distinctServedResults', 'unservedCompletedSlots', 'searchTrials', 'countedTrials'] as const
   if (extra.every((k) => value[k] === undefined || countOrNull(value[k]))) return value
   return Object.fromEntries(Object.entries(value).filter(([k]) => !(extra as readonly string[]).includes(k)))
 }

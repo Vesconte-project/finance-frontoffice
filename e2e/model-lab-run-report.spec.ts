@@ -260,3 +260,18 @@ test('the luck page marks the scope that sets the bar and draws its deflated pro
   expect(family).not.toBeNull()
   await expect(page.locator('[data-deflated-row] [data-deflated] > span').first()).toHaveText(family!.toFixed(2))
 })
+
+test('ENG-836: a run whose thesis searched settings counts the search in its chance line', async ({ page }) => {
+  const luck = `${QUIET}?tab=checks&evidence=luck`
+  const world = 'run-report-search'
+  await open(page, luck, `role=investor;plan=internal;detail=v2;search=on;world=${world}`)
+  await expect(page.locator('[data-chance-row="On this thesis"] [data-chance-searched]')).toHaveText(/^ · [\d,]+ from the search$/)
+  await expect(page.locator('[data-chance-row="Same stocks and rule"] [data-chance-searched]')).toHaveText(/^ · [\d,]+ from the search$/)
+  // The searched trials are part of N: the line never counts fewer trials than the search alone.
+  const words = await page.locator('[data-chance-row="On this thesis"] [data-chance-words]').textContent()
+  const [, n, searched] = /best of ([\d,]+) by chance.* · ([\d,]+) from the search/.exec(words ?? '') ?? []
+  expect(Number(n?.replaceAll(',', ''))).toBeGreaterThan(Number(searched?.replaceAll(',', '')))
+  await open(page, luck, `role=investor;plan=internal;detail=v2;world=${world}`)
+  await expect(page.locator('[data-chance-words]').first()).toBeVisible()
+  await expect(page.locator('[data-chance-searched]')).toHaveCount(0)
+})

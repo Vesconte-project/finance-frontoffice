@@ -150,7 +150,7 @@ export function RangeRows({ intervals, rows }: { intervals: PerformanceIntervals
  * One scope of the chance line: this run's Sharpe (point and range) against the level
  * the best of `completedTrials` reaches by chance, on one Sharpe scale with zero.
  */
-export function ChanceRow({ scope, name, sharpe, line, setsBar = false }: { scope: ChanceScope; name: string; sharpe: IntervalEstimate | null; line: ChanceLine; setsBar?: boolean }) {
+export function ChanceRow({ scope, name, sharpe, line, setsBar = false, searched = null }: { scope: ChanceScope; name: string; sharpe: IntervalEstimate | null; line: ChanceLine; setsBar?: boolean; searched?: number | null }) {
   const m = scope.completedTrials
   const chance = scope.expectedBestSharpe
   const point = sharpe?.point ?? null
@@ -166,6 +166,8 @@ export function ChanceRow({ scope, name, sharpe, line, setsBar = false }: { scop
         {chance !== null && words ? (
           <span className="text-content-primary" data-chance-words="">
             {words} ≈ <span className="font-mono tabular-nums">{signed(chance, 2)}</span>
+            {/* ENG-828: the trials "Search settings for me" tried are part of N; the ledger says how many. */}
+            {searched ? <span className="text-content-muted" data-chance-searched=""> · {searched.toLocaleString('en-US')} from the search</span> : null}
             <span className="text-content-muted"> ({line.assumption})</span>
           </span>
         ) : (

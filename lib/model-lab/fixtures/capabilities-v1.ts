@@ -1,5 +1,5 @@
 /**
- * finance-backend `docs/model-lab-capabilities.v1.json` at commit f29e1d7 (finance-backend main, PR #285: each `model` option's `what_it_does`, `flexibility` and `facts_reason`; PR #284: the D1 settings `direction`, `portfolio`, `topn`,
+ * finance-backend `docs/model-lab-capabilities.v1.json` at commit c296a3b (finance-backend main, PR #286: the default search ranges `search.space`; PR #285: each `model` option's `what_it_does`, `flexibility` and `facts_reason`; PR #284: the D1 settings `direction`, `portfolio`, `topn`,
  * `window`, `margin` and the `ticker` benchmark served available; per-job `measure`, `classes` and `benchmark_role`), copied as served:
  * the served payload for a viewer on the `internal` plan.
  * The backend file is the source of truth; this copy is never sent. Re-copy it whenever the export changes:
@@ -3311,6 +3311,94 @@ export const CAPABILITIES_V1: unknown = {
         "kernel",
         "class_weight"
       ]
+    },
+    "space": {
+      "defaults": {
+        "forest": {
+          "ccp_alpha": {
+            "fixed": true
+          },
+          "max_samples": {
+            "fixed": true
+          },
+          "min_samples_leaf": {
+            "max": 20,
+            "min": 1,
+            "scale": "linear"
+          },
+          "min_samples_split": {
+            "max": 20,
+            "min": 2,
+            "scale": "linear"
+          }
+        },
+        "gbm": {
+          "colsample_bytree": {
+            "max": 1,
+            "min": 0.2,
+            "scale": "linear"
+          },
+          "gamma": {
+            "max": 1,
+            "min": 1e-08,
+            "scale": "log"
+          },
+          "learning_rate": {
+            "max": 1,
+            "min": 0.001,
+            "scale": "log"
+          },
+          "max_depth": {
+            "max": 9,
+            "min": 3,
+            "scale": "linear"
+          },
+          "min_child_weight": {
+            "max": 10,
+            "min": 2,
+            "scale": "linear"
+          },
+          "reg_alpha": {
+            "max": 1,
+            "min": 1e-08,
+            "scale": "log"
+          },
+          "reg_lambda": {
+            "max": 1,
+            "min": 1e-08,
+            "scale": "log"
+          },
+          "scale_pos_weight": {
+            "fixed": true
+          },
+          "subsample": {
+            "max": 1,
+            "min": 0.2,
+            "scale": "linear"
+          }
+        },
+        "knn": {
+          "n_neighbors": {
+            "max": 100,
+            "min": 1,
+            "scale": "log"
+          },
+          "p": {
+            "max": 2,
+            "min": 1,
+            "scale": "linear"
+          }
+        },
+        "svm": {
+          "C": {
+            "max": 1000,
+            "min": 0.03125,
+            "scale": "log"
+          }
+        }
+      },
+      "sha256": "3b074196607474439cdcd3e26b0a3318b32b8aeb59dabaa95deaad624c8e11d1",
+      "version": 1
     }
   },
   "sections": [

@@ -120,11 +120,12 @@ export function bindingOf(setting: CapabilitySetting): Binding {
 }
 
 /**
- * Settings each step draws with its own control rather than the generic editor. `who` (the
+ * Settings each step draws with its own control rather than the generic editor (`search`: the model
+ * settings' switch, ENG-836). `who` (the
  * sentence's stock style) is served without labels and drawn on no board: it keeps its value
  * and is never shown as a raw id.
  */
-const OWN_CONTROL = new Set(['label', 'universe', 'families', 'hyper', 'rigor', 'holdout', 'diagnostics', 'reuse_test_id', 'register_candidate', 'who'])
+const OWN_CONTROL = new Set(['label', 'universe', 'families', 'hyper', 'search', 'rigor', 'holdout', 'diagnostics', 'reuse_test_id', 'register_candidate', 'who'])
 
 /** The settings a step draws with the generic editor, in served order. */
 export function editorSettings(section: CapabilitySection | null): readonly CapabilitySetting[] {

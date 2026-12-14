@@ -2,6 +2,8 @@ import type { Draft, PreflightFinding, Quote, QuoteLine, Unit } from '../contrac
 import { PARAMS, isSetOfTests, type Layer } from '../params'
 import { CLAIM_CHECKS, RIGOR_STRESS_V1 } from '../check-policy'
 import { hyperCombinations } from '../settings'
+import { draftSearch, isSearchable, parseSearchCapability, type SearchDraft } from '../search'
+import { CAPABILITIES_V1 } from './capabilities-v1'
 
 export const CREDIT_UNIT: Unit = { one: 'coin', many: 'coins' }
 
@@ -19,6 +21,9 @@ const MODEL_BASE: Readonly<Record<string, number>> = { logit: 1, ridge: 1, knn: 
 const RIGOR_FACTOR = { quick: 0.5, standard: 1, thorough: 2 } as const
 const CHECK_COST = { quick: 0, standard: 0.03, thorough: 0.08 } as const
 const HOLDOUT_FACTOR = 1
+/** finance-backend `SEARCH_TRAINING_SHARE`: the share of each window the inner validation trains on (ENG-828). */
+const SEARCH_TRAINING_SHARE = 0.8
+const SEARCH = parseSearchCapability((CAPABILITIES_V1 as { search?: unknown }).search)
 
 /**
  * The quote's `check_policy` as the platform serves it after the edge camelizes its
@@ -54,7 +59,7 @@ function layerCount(values: Draft['values'], layer: Layer, skip?: string): numbe
 }
 
 /** The synthetic price list. A real quote comes from the platform. */
-export function quoteDraft(draft: Draft, remaining: number, data: 'ok' | 'stale' | 'partial', resetsOn: string): Quote {
+export function quoteDraft(draft: SearchDraft, remaining: number, data: 'ok' | 'stale' | 'partial', resetsOn: string): Quote {
   const v = draft.values
   const assets = assetCount(draft)
   const reuse = draft.reuseTestId !== null
@@ -75,13 +80,18 @@ export function quoteDraft(draft: Draft, remaining: number, data: 'ok' | 'stale'
   const rules = builds * 0.05
   const trade = sims * 0.02
   const checks = sims * chk
-  const sealed = draft.holdout ? HOLDOUT_FACTOR * (train + rules + trade) : 0
-  const total = Math.max(0.1, train + rules + trade + checks + sealed)
+  // ENG-828: the search is part of the training, priced at budget × 0.8 × the training charged.
+  const searched = draftSearch(draft)
+  const budget = searched && !reuse ? searched.budget : 0
+  const search = budget * SEARCH_TRAINING_SHARE * train
+  const sealed = draft.holdout ? HOLDOUT_FACTOR * (train + search + rules + trade) : 0
+  const total = Math.max(0.1, train + search + rules + trade + checks + sealed)
   const naive = Math.max(total, sims * ((baseSum / models.length) * rf * sf + 0.07 + chk))
 
   const lines: QuoteLine[] = [
     { key: 'data', label: 'Data', amount: 0, note: 'Today’s snapshot' },
     { key: 'training', label: trainings === 1 ? 'Training · 1 model' : `Training · ${trainings} models`, amount: train, note: reuse ? 'Reused, not charged' : null },
+    ...(budget ? [{ key: 'search', label: `Search · ${budget} settings per window`, amount: search, note: 'Each configuration tried counts as a trial' }] : []),
     { key: 'rules', label: `Rules · ${builds} ${builds === 1 ? 'set' : 'sets'}`, amount: rules, note: null },
     { key: 'simulations', label: `Simulations · ${sims}`, amount: trade, note: null },
     { key: 'checks', label: 'Checks', amount: checks, note: draft.rigor === 'quick' ? 'Quick runs skip the extra checks' : null },
@@ -93,6 +103,10 @@ export function quoteDraft(draft: Draft, remaining: number, data: 'ok' | 'stale'
   const train_ = Math.max(...(v.train ?? [504]).map(Number))
   const testLen = Number((v.test ?? [63])[0])
   const folds = Math.floor((hist * 252 - train_) / testLen)
+  // ENG-828: a searched setting also compared with several values is refused with the served reason (`invalid`).
+  if (searched && SEARCH && Object.entries(draft.hyper?.values ?? {}).some(([key, list]) => list.length > 1 && isSearchable(SEARCH, key.split('.')[0], key.split('.')[1]))) {
+    findings.push({ severity: 'block', title: 'Check this choice', detail: SEARCH.conflict, fix: null })
+  }
   if (data === 'partial' && draft.families.includes('Growth')) {
     findings.push({ severity: 'block', title: 'Growth signals are out of date', detail: 'The latest Growth data is 4 days old; a run needs the last 3 days.', fix: { key: 'dropGrowth', label: 'Leave Growth out' } })
   }

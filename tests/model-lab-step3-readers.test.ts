@@ -295,7 +295,7 @@ test('GET /theses/{id}: the Pro context fills both lines of the Review cell from
   const { src } = source((path) => (path === `/v1/model-lab/theses/${THESIS}` ? detail(PRO_CONTEXT) : undefined))
   const page = await src.getThesis(THESIS)
   assert.deepEqual(page.context, {
-    variantsTried: { completed: 4, failed: 2, distinctServedResults: 0, unservedCompletedSlots: 4, countedTrials: 4 },
+    variantsTried: { completed: 4, failed: 2, distinctServedResults: 0, unservedCompletedSlots: 4, searchTrials: 0, countedTrials: 4 },
     runs: 2, nextRunNumber: 3, lastRun: { testId: TEST, at: '2026-12-04T10:00:00+00:00' },
     lastRunNumbers: { returnAfterCosts: 35.7, benchmarkReturn: 24, worstFall: -18.8, excessPoints: 11.7, excessPointsInterval90: null, unavailable: { excessPointsInterval90: 'not_in_durable_record' } },
     unavailable: {},
@@ -315,6 +315,19 @@ test('on Free the variants tried are locked by plan, and the runs still show', a
   assert.deepEqual(view.nextRun, { kind: 'value', value: 3 })
   const unknown = { ...PRO_CONTEXT, variants_tried: null, unavailable: { variants_tried: 'historical_outcome_not_recorded' } }
   assert.deepEqual(runContextView(parseThesisContext(unknown, tests)).tried, { kind: 'missing', word: 'Not recorded', detail: 'An older run has no recorded outcome.' })
+})
+
+test('ENG-836: the search\'s configurations count in the variants tried, and a sum without them is unreadable', () => {
+  // finance-backend ENG-828: counted_trials = distinct served + unserved completed slots + search_trials.
+  const searched = { ...PRO_CONTEXT, variants_tried: { completed: 4, failed: 2, distinct_served_results: 2, unserved_completed_slots: 2, search_trials: 38, counted_trials: 42 } }
+  const context = parseThesisContext(searched, tests)
+  assert.deepEqual(context.variantsTried, { completed: 4, failed: 2, distinctServedResults: 2, unservedCompletedSlots: 2, searchTrials: 38, countedTrials: 42 })
+  assert.deepEqual(runContextView(context).tried, { kind: 'value', value: 42 })
+  // The sum must hold with the search, and the count must be a count.
+  const short = { ...searched, variants_tried: { ...searched.variants_tried, counted_trials: 4 } }
+  assert.equal(parseThesisContext(short, tests).unavailable.variantsTried, 'detail_part_unreadable')
+  const word = { ...searched, variants_tried: { ...searched.variants_tried, search_trials: 'many' } }
+  assert.equal(parseThesisContext(word, tests).unavailable.variantsTried, 'detail_part_unreadable')
 })
 
 test('a thesis with no run: zeros are real counts, run 1, and no last run', () => {

@@ -27,7 +27,7 @@ import { GUARD_WORDS, guardAnchor, guardsIn } from '@/lib/model-lab/guards'
 import { basisLabel, readStageCounts, reasonText, reasonWord } from '@/lib/model-lab/results'
 import { horizonWords, isSignalRun, layerWords, notExercised, notExercisedWords, priceBasisWords, signalDataFacts } from '@/lib/model-lab/signal-view'
 import { periodDaysWhy } from '@/lib/model-lab/why-data'
-import { distinctText } from '@/lib/model-lab/set-honesty'
+import { distinctText, searchedText, searchTrialsOf } from '@/lib/model-lab/set-honesty'
 import { formatDayRange, formatFullDay } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { cn } from '@/lib/utils'
@@ -432,12 +432,12 @@ export function runParts({ results, variant: v, detail, evidence, ledger, holdOu
           <>
             <Fact label="Variants on this thesis">
               {trial.thesis ? (
-                <span className="font-mono text-[13px]" data-trials-thesis="">{distinctText(trial.thesis) ?? `${trial.thesis.completed} completed`}{trial.thesis.failed ? <span className="text-content-muted"> · {trial.thesis.failed} failed</span> : null}</span>
+                <span className="font-mono text-[13px]" data-trials-thesis="">{distinctText(trial.thesis) ?? `${trial.thesis.completed} completed`}{searchedText(trial.thesis) ? <span data-trials-searched=""> · {searchedText(trial.thesis)}</span> : null}{trial.thesis.failed ? <span className="text-content-muted"> · {trial.thesis.failed} failed</span> : null}</span>
               ) : <MissingValue variant="label" reason={reasonWord(trialWhy('ledger.thesis'))} detail={reasonText(trialWhy('ledger.thesis'))} subject="Variants on this thesis" />}
             </Fact>
             <Fact label="Same stocks and rule">
               {trial.family ? (
-                <span className="font-mono text-[13px]" data-trials-family="">{distinctText(trial.family) ?? `${trial.family.completed} completed`}{trial.family.failed ? <span className="text-content-muted"> · {trial.family.failed} failed</span> : null}</span>
+                <span className="font-mono text-[13px]" data-trials-family="">{distinctText(trial.family) ?? `${trial.family.completed} completed`}{searchedText(trial.family) ? <span data-trials-searched=""> · {searchedText(trial.family)}</span> : null}{trial.family.failed ? <span className="text-content-muted"> · {trial.family.failed} failed</span> : null}</span>
               ) : <MissingValue variant="label" reason={reasonWord(trialWhy('ledger.family'))} detail={reasonText(trialWhy('ledger.family'))} subject="Same stocks and rule" />}
             </Fact>
           </>
@@ -462,8 +462,8 @@ export function runParts({ results, variant: v, detail, evidence, ledger, holdOu
     chance: chance ? (
       <Part name="Best by chance">
         <div className="space-y-4" data-chance-line="">
-          <ChanceRow scope={chance.thesis} name="On this thesis" sharpe={iv?.sharpe ?? null} line={chance} setsBar={markedScope === 'thesis'} />
-          <ChanceRow scope={chance.family} name="Same stocks and rule" sharpe={iv?.sharpe ?? null} line={chance} setsBar={markedScope === 'family'} />
+          <ChanceRow scope={chance.thesis} name="On this thesis" sharpe={iv?.sharpe ?? null} line={chance} setsBar={markedScope === 'thesis'} searched={searchTrialsOf(trial?.thesis)} />
+          <ChanceRow scope={chance.family} name="Same stocks and rule" sharpe={iv?.sharpe ?? null} line={chance} setsBar={markedScope === 'family'} searched={searchTrialsOf(trial?.family)} />
         </div>
       </Part>
     ) : (

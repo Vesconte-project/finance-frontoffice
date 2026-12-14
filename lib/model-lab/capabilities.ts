@@ -1,4 +1,5 @@
 import { availability, type Availability } from './availability'
+import { parseSearchCapability, type SearchCapability } from './search'
 import { ModelLabError, type Plan } from './contract'
 import { readJob, type Job } from './jobs'
 import { UNIVERSE_KINDS, type UniverseKind } from './read-models'
@@ -95,8 +96,8 @@ export type CapabilityUniverse = Readonly<{
   draftUniverse: string
 }>
 
-/** `symbol`: one ticker (finance-backend `benchmark_symbol`, ENG-831), picked with the stock search (ENG-833). */
-export const SETTING_KINDS = ['number', 'choice', 'list', 'flags', 'boolean', 'reference', 'universe', 'settings_catalogue', 'symbol'] as const
+/** `symbol`: one ticker (finance-backend `benchmark_symbol`, ENG-831), picked with the stock search (ENG-833). `search`: "Search settings for me" (ENG-828), drawn by the model settings (ENG-836). */
+export const SETTING_KINDS = ['number', 'choice', 'list', 'flags', 'boolean', 'reference', 'universe', 'settings_catalogue', 'symbol', 'search'] as const
 export type SettingKind = (typeof SETTING_KINDS)[number]
 
 /** A model's flexibility on the served ordinal scale (finance-backend ENG-892): 1 stiff up to `max`. */
@@ -231,6 +232,11 @@ export type Capabilities = Readonly<{
    * platform), never a failed read.
    */
   dataset: DatasetStamp
+  /**
+   * "Search settings for me" (ENG-828, ENG-875): budgets, searchable settings, default ranges and the
+   * conflict reason. Null when not served (an older platform) or unreadable: the switch keeps its tag.
+   */
+  search?: SearchCapability | null
 }>
 
 type Json = Record<string, unknown>
@@ -539,6 +545,7 @@ export function parseCapabilities(body: unknown): Capabilities {
     limits: readLimits(body.limits),
     settingsCatalogue: { version: count(catalogue.version), sha256: text(catalogue.sha256), enabled: bool(catalogue.enabled), route: text(catalogue.route) },
     dataset: readDatasetStamp(body.dataset, body.unavailable),
+    search: parseSearchCapability(body.search),
   }
 }
 

@@ -44,6 +44,7 @@ import {
   type UniverseState,
 } from '@/components/model-lab/composer/Steps'
 import { hyperBlock, initialHyper, type HyperState, type SettingsCatalogue } from '@/lib/model-lab/settings'
+import { draftSearch, initialSearch, searchBlock, type SearchDraft, type SearchState } from '@/lib/model-lab/search'
 import { HOLDOUT_MONTHS, HOLDOUT_OFFERED, RIGORS, parseCheckPolicy } from '@/lib/model-lab/check-policy'
 import { Tag } from '@/components/model-lab/ui'
 import { waitText } from '@/components/model-lab/Problem'
@@ -185,6 +186,15 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   // when the catalogue could not be read here.
   const settingsOff = settings ? !settings.enabled : !capabilities.settingsCatalogue.enabled
   const hyperHeld = again?.hyper !== undefined && again?.hyper !== null && settingsOff
+  // ENG-836: "Search settings for me", off until the reader turns it on; a Test again of a searched run starts on.
+  const [searchState, setSearchState] = useState<SearchState>(() => initialSearch(capabilities.search ?? null, draftSearch(again)))
+  // The search goes in the draft only when the switch can be used: settings offered, the search served
+  // enabled and its setting selectable for this viewer (the same test ModelSettings draws the switch on).
+  // A searched run that cannot search now is held like `hyperHeld`, rather than run without it.
+  const searchSetting = capabilities.sections.flatMap((s) => s.settings).find((x) => x.id === 'search') ?? null
+  const searchOpen = offered && !!capabilities.search?.enabled && !!searchSetting && capabilityTag(searchSetting.availability, viewer).selectable
+  const searchHeld = draftSearch(again) !== null && !searchOpen
+  const held = hyperHeld || searchHeld
 
   const [quote, setQuote] = useState<Quote | null>(null)
   const [quoteState, setQuoteState] = useState<QuoteState>('idle')
@@ -233,9 +243,9 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   useShareResolvedDataset(resolved?.dataset ?? null)
   // "A ticker" with no symbol yet: the platform refuses the draft, so nothing is priced until one is picked.
   const symbolNeeded = sentence.benchmark === 'ticker' && benchmarkSymbol === null
-  const quoteNeeded = !free && !noStocks && !hyperHeld && !symbolNeeded
+  const quoteNeeded = !free && !noStocks && !held && !symbolNeeded
 
-  const draft: Draft = useMemo(
+  const draft: SearchDraft = useMemo(
     () => ({
       sentence,
       assets,
@@ -263,8 +273,9 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
       ...((HOLDOUT_OFFERED || again?.holdout) && holdout !== null ? { holdout: { months: holdout } } : {}),
       ...(sentence.benchmark === 'ticker' && benchmarkSymbol !== null ? { benchmarkSymbol } : {}),
       ...(hyperAsRun ? withHyper(asRunHyper(again, values.model ?? [])) : offered ? withHyper(hyperBlock(settings, hyper, values.model ?? [])) : {}),
+      ...withSearch(searchOpen ? searchBlock(capabilities.search ?? null, searchState, hyper, settings, values.model ?? []) : null),
     }),
-    [sentence, assets, rigor, values, capabilities, families, diagnostics, again, reuse, initial.mode, initial.thesisId, holdout, benchmarkSymbol, offered, settings, hyper, hyperAsRun]
+    [sentence, assets, rigor, values, capabilities, families, diagnostics, again, reuse, initial.mode, initial.thesisId, holdout, benchmarkSymbol, offered, settings, hyper, hyperAsRun, searchState, searchOpen]
   )
   const draftJson = JSON.stringify(draft)
   const windowKey = universeWindowKey(draft)
@@ -822,9 +833,9 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                 <AsTrained />
               ) : (
                 <>
-                  {hyperHeld ? <HeldSettings againOf={initial.againOf ?? null} /> : null}
+                  {held ? <HeldSettings againOf={initial.againOf ?? null} /> : null}
                   {/* The platform takes settings but their catalogue was not read here: the run's own go back as run, said once. */}
-                  {!hyperHeld && !offered && hyperAsRun && again?.hyper ? (
+                  {!held && !offered && hyperAsRun && again?.hyper ? (
                     <p className="text-body-sm text-content-muted" data-model-as-run="unread">As this run: its own model settings are sent back unchanged. Their list could not be read here, so they can&rsquo;t be changed now.</p>
                   ) : null}
                   {/* Composer5: the model cards, the model's own settings open, how it is tested, the six testing fields, then every other setting. */}
@@ -841,6 +852,9 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                       }}
                       asRun={hyperAsRun ? (again?.hyper ? 'own' : 'none') : null}
                       search={settingById.get('search') ?? null}
+                      searchCapability={capabilities.search ?? null}
+                      searchState={searchState}
+                      onSearch={setSearchState}
                       viewer={viewer}
                     />
                   ) : null}
@@ -867,7 +881,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
               <>
               <div className="grid gap-6 xl:grid-cols-2 xl:gap-8">
               <div className="min-w-0 space-y-6">
-                {hyperHeld ? <HeldSettings againOf={initial.againOf ?? null} /> : null}
+                {held ? <HeldSettings againOf={initial.againOf ?? null} /> : null}
                 <YourChoices steps={steps} onEdit={(key) => go(key)} />
                 {/* Costs and the trading moment sit under the choices, so the two columns end together (FV-35).
                     On a phone the report and the costs open from one "Show N more". */}
@@ -1057,7 +1071,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                   <ProGate />
                 </div>
               </>
-            ) : hyperHeld ? (
+            ) : held ? (
               <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-content-primary" id={statusId} data-composer-status="settings-held">
                 <FindingMark severity="block" size="sm" />
                 {HELD_TITLE}
@@ -1241,6 +1255,11 @@ function asRunHyper(again: Draft | null, models: readonly ParamValue[]): ReturnT
 
 function withHyper(block: ReturnType<typeof hyperBlock>): Pick<Draft, 'hyper'> {
   return block ? { hyper: block } : {}
+}
+
+/** ENG-828: the `search` block only while it is on and the platform serves it enabled. */
+function withSearch(block: ReturnType<typeof searchBlock>): Pick<SearchDraft, 'search'> {
+  return block ? { search: block } : {}
 }
 
 /** On Free: the run block a Pro reader sees, made up and blurred, under the prompt that opens it. */
