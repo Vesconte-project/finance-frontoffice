@@ -323,22 +323,21 @@ export type Draft = Readonly<{
   hyper?: HyperBlock
 }>
 
-/** The check ids of policy v1 (finance-backend B2.5, `app/model_lab_checks.py`). */
-export type ClaimCheckId = 'excess_after_costs' | 'sharpe_above_chance' | 'deflated_sharpe'
-export type StressCheckId = 'costs_x2' | 'one_day_late' | 'break_even_cost' | 'each_sub_period' | 'other_seeds_agree'
-export type PolicyCheckId = ClaimCheckId | StressCheckId
+/** A claim or stress check id the site has words for: the v2 lists below (`CLAIM_CHECKS`, `STRESS_CHECKS`). */
+export type PolicyCheckId = (typeof CLAIM_CHECKS)[number] | (typeof STRESS_CHECKS)[number]
 
 /**
  * The quote's `check_policy` (B2.5, #163): the criteria a run is judged by, fixed at
  * quote time and kept at admission. `sha256` hashes the rest. Read by
- * `parseCheckPolicy` (`lib/model-lab/check-policy.ts`), which keeps known ids only.
+ * `parseCheckPolicy` (`lib/model-lab/check-policy.ts`), which keeps every served id:
+ * the lists are the backend's, never filtered through a copy here (ENG-1058).
  */
 export type CheckPolicy = Readonly<{
-  /** 2 adds the prediction checks (B2.12); ids this site does not know are dropped by the parser. */
+  /** 2 adds the prediction checks (B2.12). */
   version: 1 | 2
   rigor: Rigor
-  claimChecks: readonly ClaimCheckId[]
-  stressChecks: readonly StressCheckId[]
+  claimChecks: readonly string[]
+  stressChecks: readonly string[]
   thresholds: Readonly<Partial<Record<PolicyCheckId, number>>>
   seedMetric: string | null
   seedMinimum: number | null

@@ -1,11 +1,9 @@
 import MissingValue from '@/components/ui/MissingValue'
-import BoardSlot from './BoardSlot'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
 import type { Availability } from '@/lib/model-lab/availability'
-import type { CheckPolicy, PolicyCheckId, Quote, Rigor } from '@/lib/model-lab/contract'
-import { CLAIM_CHECKS, PLACEBO_OFFERED, RIGORS, RIGOR_WORDS, STRESS_CHECKS, stressFor, thresholdText } from '@/lib/model-lab/check-policy'
+import type { CheckPolicy, Quote, Rigor } from '@/lib/model-lab/contract'
+import { PLACEBO_OFFERED, RIGORS, RIGOR_WORDS, claimsFor, levelPolicy, stressFor, thresholdText, type LevelPolicies } from '@/lib/model-lab/check-policy'
 import { BOARD_CLAIM_ROWS, BOARD_STRESS_ROWS, CHECK_BOARD_WORDS } from '@/lib/model-lab/composer-board'
-import { servedPayload, type ServedPayload } from '@/lib/model-lab/board-elements'
 import { amountFigure } from '@/lib/model-lab/composer-view'
 import { planName } from '@/lib/model-lab/frame'
 import { MISSING_REASON } from '@/lib/missing-value'
@@ -30,23 +28,34 @@ type Props = {
 
 export type LockedRows = Readonly<{ rows: ReadonlySet<string>; plan: string | null; reason: string | null }>
 
-const LEVEL_SUB: Readonly<Record<Rigor, (stress: number) => string>> = {
-  quick: () => 'Claims only',
-  standard: (n) => `Adds ${n} stress tests`,
-  thorough: () => 'Adds shuffled answers',
+const stressTests = (n: number) => `${n} stress test${n === 1 ? '' : 's'}`
+
+/** What a level adds to the one before it, from the stress lists each level runs. */
+function levelSub(level: Rigor, policies: LevelPolicies): string {
+  if (level === 'quick') return 'Claims only'
+  if (level === 'standard') return `Adds ${stressTests(stressFor('standard', policies).length)}`
+  const more = stressFor('thorough', policies).length - stressFor('standard', policies).length
+  return more > 0 ? `Adds ${stressTests(more)} and shuffled answers` : 'Adds shuffled answers'
+}
+
+/** The matrix rows in the board's order, then any served id the board has no row for (never hidden). */
+function rowsOf(board: readonly string[], served: ReadonlySet<string>): string[] {
+  return [...board.filter((id) => served.has(id)), ...[...served].filter((id) => !board.includes(id))]
 }
 
 /**
  * Composer7 "Check depth" and its matrix: three level cards (what each adds, its served price
- * and tag), then which checks each level runs, claims first, in the board's words. Thresholds
- * are the quote's `check_policy`; they stay in each row's description. A board check the
- * quote's policy does not price is Being built in its row. Nothing has run yet: no verdicts.
+ * and tag), then which checks each level runs, claims first, in the board's words. Each level's
+ * column is its own quote's `check_policy`; a level with no quote on screen reads the declared
+ * fallback (`POLICY_FALLBACK`, backend policy v2). Thresholds stay in each row's description.
+ * Nothing has run yet: no verdicts.
  */
 export default function ChecksSection({ rigor, onRigor, policy, levels, levelTag, locked = null }: Props) {
-  const claims = policy?.claimChecks ?? CLAIM_CHECKS
-  const priced = (id: string): id is PolicyCheckId => (claims as readonly string[]).includes(id) || (STRESS_CHECKS as readonly string[]).includes(id)
-  // The checks the quote's policy prices (`check:<id>`): a row it does not price stays Being built.
-  const served = servedPayload({ fields: [...[...BOARD_CLAIM_ROWS, ...BOARD_STRESS_ROWS].filter(priced), ...(PLACEBO_OFFERED ? ['placebo'] : [])].map((id) => `check:${id}`) })
+  const policies = Object.fromEntries(RIGORS.map((level) => [level, level === rigor && policy ? policy : levelPolicy(level, levels?.[level])])) as Record<Rigor, CheckPolicy | null>
+  const claims = claimsFor(rigor, policies)
+  const claimRows = rowsOf(BOARD_CLAIM_ROWS, new Set(claims))
+  const stressRows = rowsOf(BOARD_STRESS_ROWS, new Set(RIGORS.flatMap((level) => stressFor(level, policies))))
+  const shownPolicy = policies[rigor]
   return (
     <section aria-labelledby="check-depth" className="space-y-3" data-checks="" data-check-policy={policy?.sha256}>
       <h3 id="check-depth" className="text-card-title text-content-primary">Check depth</h3>
@@ -75,7 +84,7 @@ export default function ChecksSection({ rigor, onRigor, policy, levels, levelTag
                 <span aria-hidden="true" className={cn('inline-block h-3.5 w-3.5 shrink-0 rounded-full border', chosen ? 'border-[var(--accent)] bg-[radial-gradient(var(--accent)_45%,transparent_50%)]' : 'border-[var(--line-strong)]')} />
                 {RIGOR_WORDS[level].label}
               </span>
-              <span className="text-caption text-content-muted">{LEVEL_SUB[level](stressFor(level, policy).length)}</span>
+              <span className="text-caption text-content-muted">{levelSub(level, policies)}</span>
               {levels ? (
                 <span className="font-mono text-sm tabular-nums text-content-primary" data-level-price="">
                   {quote === null || quote === undefined ? (
@@ -108,14 +117,14 @@ export default function ChecksSection({ rigor, onRigor, policy, levels, levelTag
         </thead>
         <tbody>
           <GroupRow label="Claims" />
-          {BOARD_CLAIM_ROWS.map((id) =>
-            priced(id) ? <CheckRow key={id} id={id} rigor={rigor} policy={policy} runs={() => true} locked={locked?.rows.has(id) ?? false} /> : <PendingRow key={id} id={id} served={served} />
-          )}
+          {claimRows.map((id) => (
+            <CheckRow key={id} id={id} rigor={rigor} policy={shownPolicy} runs={() => true} locked={locked?.rows.has(id) ?? false} />
+          ))}
           <GroupRow label="Stress tests" />
-          {BOARD_STRESS_ROWS.map((id) =>
-            priced(id) ? <CheckRow key={id} id={id} rigor={rigor} policy={policy} runs={(level) => stressFor(level, policy).includes(id as never)} locked={locked?.rows.has(id) ?? false} /> : <PendingRow key={id} id={id} served={served} />
-          )}
-          {PLACEBO_OFFERED ? <CheckRow id="placebo" rigor={rigor} policy={policy} runs={(level) => level === 'thorough'} locked={locked?.rows.has('placebo') ?? false} /> : <PendingRow id="placebo" served={served} />}
+          {stressRows.map((id) => (
+            <CheckRow key={id} id={id} rigor={rigor} policy={shownPolicy} runs={(level) => stressFor(level, policies).includes(id)} locked={locked?.rows.has(id) ?? false} />
+          ))}
+          {PLACEBO_OFFERED ? <CheckRow id="placebo" rigor={rigor} policy={shownPolicy} runs={(level) => level === 'thorough'} locked={locked?.rows.has('placebo') ?? false} /> : null}
         </tbody>
       </table>
       <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-content-muted" data-check-legend="">
@@ -144,11 +153,19 @@ function GroupRow({ label }: { label: string }) {
 }
 
 function CheckRow({ id, rigor, policy, runs, locked = false }: { id: string; rigor: Rigor; policy: CheckPolicy | null; runs: (level: Rigor) => boolean; locked?: boolean }) {
-  const threshold = id === 'placebo' ? null : thresholdText(id as PolicyCheckId, policy) ?? thresholdText(id as PolicyCheckId, null)
+  const threshold = thresholdText(id, policy)
+  const words = Object.hasOwn(CHECK_BOARD_WORDS, id) ? CHECK_BOARD_WORDS[id] : null
+  // Other seeds runs on forest and SVM only; other models skip it (backend `SEED_MODELS`).
+  const note = id === 'other_seeds_agree' ? 'Forest and SVM only' : null
   return (
     <tr data-check={id} data-check-locked-row={locked ? '' : undefined}>
       <th scope="row" title={threshold ?? undefined}>
-        <span className={styles.question}>{CHECK_BOARD_WORDS[id]}</span>
+        {words ? (
+          <span className={styles.question}>{words}</span>
+        ) : (
+          <MissingValue variant="label" reason={MISSING_REASON.notNamed} subject="A check" detail="This check runs; it has no name on this page yet." />
+        )}
+        {note ? <span className="block text-caption text-content-muted" data-check-note="">{note}</span> : null}
         {threshold ? <span className="sr-only" data-threshold="">{`, passes at ${threshold}`}</span> : null}
       </th>
       {RIGORS.map((level) => {
@@ -159,16 +176,6 @@ function CheckRow({ id, rigor, policy, runs, locked = false }: { id: string; rig
           </td>
         )
       })}
-    </tr>
-  )
-}
-
-/** A board check the quote's policy does not price yet: its row stays, Being built across the levels. */
-function PendingRow({ id, served }: { id: string; served: ServedPayload }) {
-  return (
-    <tr data-check={id} data-check-pending="">
-      <th scope="row"><span className={cn(styles.question, 'text-content-muted')}>{CHECK_BOARD_WORDS[id]}</span></th>
-      <td colSpan={3}><BoardSlot link={{ field: `check:${id}` }} payload={served} placeholder={{ kind: 'cell', subject: CHECK_BOARD_WORDS[id], height: 20 }}>{() => null}</BoardSlot></td>
     </tr>
   )
 }
