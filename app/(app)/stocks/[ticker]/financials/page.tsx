@@ -26,8 +26,8 @@ export default async function FinancialsPage({ params, searchParams }: { params:
   if (!data) return <ResearchFailed ticker={ticker} />
   // Only the years each read received under the reader's plan reach the client, cut again at the
   // read's own `historyWindow` (ENG-404). The page counts the years it holds; it draws no lock and
-  // says nothing of years it did not receive. A truncated read never arrives here: the paging in
-  // `collectHistoryPages` fails it instead.
+  // says nothing of years it did not receive. A truncated page is followed by the next one in
+  // `collectHistoryPages` until the read is whole, or the read fails; nothing is filled in.
   const allowed = (read: typeof income) => (read?.available ? withinHistoryWindow(read.rows, parseHistoryWindow(read.historyWindow)) : [])
   const series = {
     ...incomeSeries(allowed(income)),

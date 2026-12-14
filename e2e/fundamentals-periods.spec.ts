@@ -539,13 +539,15 @@ test.describe('past the plan window', () => {
 
 /**
  * Financials under each plan (ENG-404): the fiscal years offered are exactly the years the plan's
- * read served, nothing marks or counts years it held back, and no held period's date reaches the
- * browser. The fixture backend models Pro as no plan window (every year served).
+ * window opens, nothing marks or counts years it held back, and no held period's date reaches the
+ * browser, even when the backend serves the window without cutting the rows (`cut=0`).
  */
 for (const plan of [
   { name: 'signed out', years: 2, set: () => statementWindow('QAQ', 2) },
+  { name: 'signed out, rows not cut', years: 2, set: () => statementWindow('QAQ', 2, 0, '&cut=0') },
   { name: 'free account', years: 5, set: () => statementWindow('QAQ', 0, 5, '&tier=free') },
-  { name: 'Pro', years: null, set: () => statementWindow('QAQ', 0) },
+  { name: 'free account, rows not cut', years: 5, set: () => statementWindow('QAQ', 0, 5, '&tier=free&cut=0') },
+  { name: 'Pro', years: null, set: () => statementWindow('QAQ', 0, 0, '&tier=pro') },
 ] as const) {
   test(`Financials offers only the years the ${plan.name} plan serves`, async ({ page }) => {
     await plan.set()

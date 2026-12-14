@@ -636,7 +636,9 @@ export function cutStatementWindow(payload, years, today = new Date().toISOStrin
   // states that no earlier rows exist (a probe on another filter), `served: false` leaves it out.
   const earlierPeriodsExist = options.earlier === false ? false : payload.rows.some((row) => row.periodEnd < since)
   const historyWindow = options.served === false ? {} : { historyWindow: { tier: options.tier ?? 'anonymous', years, since, earlierPeriodsExist } }
-  return { ...payload, rows, count: rows.length, ...historyWindow }
+  // `cut: false`: says where the cut is but sends every row, as a backend that failed to cut would.
+  const sent = options.cut === false ? payload.rows : rows
+  return { ...payload, rows: sent, count: sent.length, ...historyWindow }
 }
 
 /**

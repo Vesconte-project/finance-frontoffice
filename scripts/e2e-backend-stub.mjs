@@ -129,7 +129,11 @@ function handlePersonal(request, response, url, path) {
     // `tier=free`: a request without a session reads as a free account (its years and row cap),
     // so a spec can check the free plan without creating a Clerk user.
     const asFree = url.searchParams.get('tier') === 'free'
-    if (years > 0 || signedInYears > 0 || failQuarterly) statementWindowYears.set(ticker, { years, signedInYears, served, earlier, failQuarterly, asFree })
+    // `tier=pro`: the subscription's answer, every row with an unlimited historyWindow.
+    const asPro = url.searchParams.get('tier') === 'pro'
+    // `cut=0`: the window is served but the rows are not cut (a backend that failed to cut).
+    const uncut = url.searchParams.get('cut') === '0'
+    if (years > 0 || signedInYears > 0 || failQuarterly || asPro) statementWindowYears.set(ticker, { years, signedInYears, served, earlier, failQuarterly, asFree, asPro, uncut })
     else statementWindowYears.delete(ticker)
     return send(response, 200, { ticker, years, signedInYears }), true
   }
@@ -385,8 +389,12 @@ const server = createServer((request, response) => {
     const signedIn = Boolean(request.headers.authorization) || Boolean(window?.asFree)
     // With a plan window on, the plan's row cap applies too (market_policy.json `event_rows`).
     const rowCap = window ? (signedIn ? 250 : 50) : 500
+    if (window?.asPro) {
+      sendTickerRead(response, url, 'financial-statements', ticker, { ...fixture, historyWindow: { tier: 'subscription', years: null, since: null, earlierPeriodsExist: false } }, 500)
+      return
+    }
     sendTickerRead(response, url, 'financial-statements', ticker, cutStatementWindow(fixture, (signedIn ? window?.signedInYears : window?.years) ?? 0, undefined,
-      { served: window?.served, earlier: window?.earlier, tier: signedIn ? 'free' : 'anonymous' }), rowCap)
+      { served: window?.served, earlier: window?.earlier, tier: signedIn ? 'free' : 'anonymous', cut: !window?.uncut }), rowCap)
     return
   }
 
