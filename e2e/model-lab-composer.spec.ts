@@ -797,7 +797,7 @@ test('ENG-833: picking a ticker as the benchmark sends it with its symbol, and t
   // No symbol yet: an empty inline panel asks for one, and nothing is priced.
   await expect(symbol.getByText('No ticker picked yet')).toBeVisible()
   await expect(page.locator('[data-composer-status="symbol-needed"]').first()).toBeVisible()
-  expect(bodies.some((b) => (b.values as Record<string, unknown>).bench?.toString() === 'ticker')).toBe(false)
+  await expect(summary(page).getByRole('button', { name: 'Run test', exact: true })).toBeDisabled()
   const answered = page.waitForResponse((r) => r.url().includes('/api/model-lab/quotes') && (r.request().postData() ?? '').includes('"benchmarkSymbol":"FXA3"'))
   await symbol.getByLabel('Search ticker').fill('FXA3')
   await symbol.getByRole('list', { name: 'Suggestions' }).getByRole('button').first().click()
@@ -806,6 +806,8 @@ test('ENG-833: picking a ticker as the benchmark sends it with its symbol, and t
   expect([(last.values as Record<string, unknown>).bench, last.benchmarkSymbol]).toEqual([['ticker'], 'FXA3'])
   await priced(page)
   await expect(block.locator('[data-option="ticker"]')).toContainText('FXA3')
+  // No quote ever went out with the ticker and no symbol.
+  expect(bodies.filter((b) => (b.values as Record<string, unknown>).bench?.toString() === 'ticker').every((b) => b.benchmarkSymbol === 'FXA3')).toBe(true)
 })
 
 test('ENG-890 U3: Window is a served choice among the testing fields, drawn once', async ({ page }) => {

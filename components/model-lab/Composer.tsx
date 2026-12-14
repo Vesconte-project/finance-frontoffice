@@ -463,6 +463,16 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
     else requestAnimationFrame(focus)
   }
 
+  /** "Pick a ticker": the Target step, with the benchmark ticker's search in view and focused (ENG-833). */
+  function focusSymbol() {
+    go('target', () => {
+      const input = document.querySelector<HTMLInputElement>('[data-symbol-setting] input[type="search"]')
+      if (!input) return
+      input.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      focusWhenEnabled(input)
+    })
+  }
+
   function focusStocks() {
     if (!isChosenKind(kind)) pickKind('list')
     go('stocks', () => {
@@ -1004,7 +1014,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
             ) : symbolNeeded ? (
               <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-content-primary" id={statusId} data-composer-status="symbol-needed">
                 Pick the benchmark ticker
-                <button type="button" onClick={() => go('target')} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'ml-auto')}>Pick a ticker</button>
+                <button type="button" onClick={focusSymbol} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'ml-auto')}>Pick a ticker</button>
               </p>
             ) : quoteState === 'failed' ? (
               <QuoteFailed onRetry={() => setQuoteAttempt((n) => n + 1)} />

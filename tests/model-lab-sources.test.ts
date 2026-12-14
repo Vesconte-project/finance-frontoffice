@@ -656,9 +656,13 @@ test('ENG-707: the window key moves with what places the test period, and with n
     { values: { ...base.values, test: [21] } },
     { values: { ...base.values, bench: ['small-caps'] } },
     { holdout: { months: 12 } },
+    // ENG-833: the benchmark ticker's symbol places the start as the named benchmarks do.
+    { values: { ...base.values, bench: ['ticker'] }, benchmarkSymbol: 'FXA3' },
   ]
   for (const patch of moved) assert.notEqual(universeWindowKey(testDraft(patch)), key, JSON.stringify(patch))
   assert.notEqual(universeWindowKey(testDraft({ holdout: { months: 12 } })), universeWindowKey(testDraft({ holdout: { months: 18 } })))
+  const ticker = { values: { ...base.values, bench: ['ticker'] } }
+  assert.notEqual(universeWindowKey(testDraft({ ...ticker, benchmarkSymbol: 'FXA3' })), universeWindowKey(testDraft({ ...ticker, benchmarkSymbol: 'FXA4' })))
   const same: Partial<Draft>[] = [
     { assets: ['AAPL'] },
     { rigor: 'thorough' },
