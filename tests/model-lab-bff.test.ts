@@ -102,6 +102,17 @@ test('a draft is checked field by field', () => {
   for (const [name, mutate] of Object.entries(cases)) assert.throws(() => parseDraft(mutate(goodDraft())), undefined, name)
 })
 
+test('ENG-833: the benchmark ticker comes with its symbol, and only it', () => {
+  const d = goodDraft()
+  const ticker = { ...d, sentence: { ...d.sentence, benchmark: 'ticker' }, values: { ...d.values, bench: ['ticker'] } }
+  assert.equal(parseDraft({ ...ticker, benchmarkSymbol: 'BRK.B' }).benchmarkSymbol, 'BRK.B')
+  assert.throws(() => parseDraft(ticker), undefined, 'ticker without a symbol')
+  assert.throws(() => parseDraft({ ...ticker, benchmarkSymbol: 'brk b' }), undefined, 'not the platform symbol form')
+  assert.throws(() => parseDraft({ ...d, benchmarkSymbol: 'SPY' }), undefined, 'a symbol with another benchmark')
+  // A served draft carries null when no ticker is the benchmark.
+  assert.equal('benchmarkSymbol' in parseDraft({ ...d, benchmarkSymbol: null }), false)
+})
+
 test('settings the reader can compare accept several values, in range and without repeats', () => {
   const d = goodDraft()
   assert.doesNotThrow(() => parseDraft({ ...d, values: { ...d.values, conf: [50, 55, 60], model: ['logit', 'gbm'] } }))
