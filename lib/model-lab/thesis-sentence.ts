@@ -41,6 +41,8 @@ export const BENCHMARK_OPTIONS = [
   { key: 'small-caps', text: 'small caps', hint: 'Russell 2000 (IWM)' },
   { key: 'peers', text: 'the rest of my list', hint: 'The other stocks in this test' },
   { key: 'cash', text: 'cash', hint: 'No benchmark, just an absolute result' },
+  // finance-backend ENG-831: one symbol the reader picks, sent as the draft's `benchmark_symbol`.
+  { key: 'ticker', text: 'a ticker', hint: 'A symbol you pick' },
 ] as const satisfies readonly Option<string>[]
 
 export const CONDITION_OPTIONS = [

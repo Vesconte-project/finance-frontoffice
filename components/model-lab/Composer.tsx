@@ -165,6 +165,8 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   const [several, setSeveral] = useState<ReadonlySet<string>>(() => new Set(again ? Object.keys(again.values).filter((id) => (again.values[id]?.length ?? 0) > 1) : []))
   const [families, setFamilies] = useState<string[]>(() => (again ? [...again.families] : initialFamilies(capabilities)))
   const [holdout, setHoldout] = useState<number | null>(again?.holdout?.months ?? null)
+  /** ENG-833: the benchmark ticker's symbol; kept while another benchmark is chosen, sent only with `ticker`. */
+  const [benchmarkSymbol, setBenchmarkSymbol] = useState<string | null>(again?.benchmarkSymbol ?? null)
   const diagnostics = again?.diagnostics ?? DIAGNOSTICS
   // B4.8: only while the platform takes settings (`enabled`); off, the section is left out and nothing is sent.
   const offered = settings !== null && settings.enabled && initial.reuse === null
@@ -221,7 +223,9 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   const ruleList = universeState.phase === 'answered' && universeState.resolution.outcome === 'resolved' ? universeState.resolution : null
   const resolved = ruleList ?? (isChosenKind(kind) ? chosenList : null)
   useShareResolvedDataset(resolved?.dataset ?? null)
-  const quoteNeeded = !free && !noStocks && !hyperHeld
+  // "A ticker" with no symbol yet: the platform refuses the draft, so nothing is priced until one is picked.
+  const symbolNeeded = sentence.benchmark === 'ticker' && benchmarkSymbol === null
+  const quoteNeeded = !free && !noStocks && !hyperHeld && !symbolNeeded
 
   const draft: Draft = useMemo(
     () => ({
@@ -249,9 +253,10 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
       // The installed worker requires the key; the backend refuses `true` (K increment 0), so it is never asked.
       registerCandidate: false,
       ...((HOLDOUT_OFFERED || again?.holdout) && holdout !== null ? { holdout: { months: holdout } } : {}),
+      ...(sentence.benchmark === 'ticker' && benchmarkSymbol !== null ? { benchmarkSymbol } : {}),
       ...(hyperAsRun ? withHyper(asRunHyper(again, values.model ?? [])) : offered ? withHyper(hyperBlock(settings, hyper, values.model ?? [])) : {}),
     }),
-    [sentence, assets, rigor, values, capabilities, families, diagnostics, again, reuse, initial.mode, initial.thesisId, holdout, offered, settings, hyper, hyperAsRun]
+    [sentence, assets, rigor, values, capabilities, families, diagnostics, again, reuse, initial.mode, initial.thesisId, holdout, benchmarkSymbol, offered, settings, hyper, hyperAsRun]
   )
   const draftJson = JSON.stringify(draft)
   const windowKey = universeWindowKey(draft)
@@ -555,8 +560,9 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
       if (id !== 'model' && id !== 'bench') return null
       const option = settingById.get(id)?.options?.find((o) => String(o.id) === key)
       if (!option) return null
-      return id === 'model' ? <ModelCardBody option={option} viewer={viewer} price={modelCardPrice(key, shownQuote, quoteNeeded ? quoteState : 'idle')} /> : <BenchCardBody option={option} sub={BENCH_SUB[key] ?? null} viewer={viewer} />
+      return id === 'model' ? <ModelCardBody option={option} viewer={viewer} price={modelCardPrice(key, shownQuote, quoteNeeded ? quoteState : 'idle')} /> : <BenchCardBody option={option} sub={key === 'ticker' ? benchmarkSymbol : BENCH_SUB[key] ?? null} viewer={viewer} />
     },
+    symbol: { value: benchmarkSymbol, onChange: setBenchmarkSymbol },
   }
   // Phone only: what Details folds away (lg and up always shows it).
   const runFolded = runOpen ? undefined : 'max-lg:hidden'
@@ -573,15 +579,16 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   // Composer7 draws costs, slippage and the trading moment on Review; they stay served under Rules.
   const costSettings = editorSettings(sectionOf(capabilities, 'rules')).filter((s) => COST_SETTINGS.has(s.id))
   const targetSettings = {
-    main: editorSettings(sectionOf(capabilities, 'target')).filter((s) => s.id !== 'bench' && s.id !== 'margin'),
-    bench: editorSettings(sectionOf(capabilities, 'target')).filter((s) => s.id === 'bench'),
+    main: editorSettings(sectionOf(capabilities, 'target')).filter((s) => !BENCH_SETTINGS.has(s.id) && s.id !== 'margin'),
+    // The benchmark and its ticker's symbol, drawn inside "A ticker" (ENG-833).
+    bench: editorSettings(sectionOf(capabilities, 'target')).filter((s) => BENCH_SETTINGS.has(s.id)),
     margin: editorSettings(sectionOf(capabilities, 'target')).find((s) => s.id === 'margin') ?? null,
   }
   // Composer3: the benchmark's words and place come from the job's served `benchmark_role` (ENG-890).
   const bench = benchmarkBlock(job)
   const benchList = bench ? (
     <div className="min-w-0" data-benchmark-role={bench.role}>
-      <SettingsList settings={targetSettings.bench} ctx={{ ...ctx, words: { bench: bench.words } }} split="open" wide={BENCH_WIDE} />
+      <SettingsList settings={targetSettings.bench} ctx={{ ...ctx, words: { bench: bench.words } }} split="open" wide={BENCH_WIDE} nest />
     </div>
   ) : null
   const margins = (draft.values.margin ?? []).map(Number)
@@ -875,7 +882,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                   {/* "Hit means" runs the width of the step, under both columns. */}
                   {job ? (
                     <div className="min-w-0 md:col-span-2 md:row-start-2">
-                      <HitMeans text={hitRule(sentence.does, benchmarkWord(sentence.benchmark), sentence.gains[0] ?? null, sentence.losses[0] ?? null, margins) ?? job.question} onChangeJob={() => go('job')} />
+                      <HitMeans text={hitRule(sentence.does, sentence.benchmark === 'ticker' ? benchmarkSymbol ?? 'the ticker' : benchmarkWord(sentence.benchmark), sentence.gains[0] ?? null, sentence.losses[0] ?? null, margins) ?? job.question} onChangeJob={() => go('job')} />
                     </div>
                   ) : null}
                   {bench?.place === 'hit' ? <div className="min-w-0 md:col-span-2 md:row-start-3">{benchList}</div> : null}
@@ -994,6 +1001,11 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                 Stocks needed
                 <button type="button" onClick={focusStocks} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'ml-auto')}>Add a stock</button>
               </p>
+            ) : symbolNeeded ? (
+              <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-content-primary" id={statusId} data-composer-status="symbol-needed">
+                Pick the benchmark ticker
+                <button type="button" onClick={() => go('target')} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'ml-auto')}>Pick a ticker</button>
+              </p>
             ) : quoteState === 'failed' ? (
               <QuoteFailed onRetry={() => setQuoteAttempt((n) => n + 1)} />
             ) : (
@@ -1066,6 +1078,8 @@ const COST_SETTINGS: ReadonlySet<string> = new Set(['cost', 'slip', 'exec'])
 
 /** Composer3: the benchmark cards run the full width of their block. */
 const BENCH_WIDE: ReadonlySet<string> = new Set(['bench'])
+/** The benchmark and the symbol of its "A ticker" option (ENG-833): drawn together, the symbol inside the option. */
+const BENCH_SETTINGS: ReadonlySet<string> = new Set(['bench', 'benchmark_symbol'])
 
 /** Composer5: the model's choice spans the step as cards. */
 const WIDE_SETTINGS: ReadonlySet<string> = new Set(['model'])

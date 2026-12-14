@@ -773,6 +773,41 @@ test('ENG-890 U3: Beats by at least is the served margin in its slot, only when 
   await expect(page.locator('[data-board-element="composer-target.beats-by"]')).toHaveCount(0)
 })
 
+/**
+ * ENG-833 / ENG-890 U4: "A ticker" is one of the benchmark cards, and its symbol (served
+ * `benchmark_symbol`) is picked inside it. No quote is asked until a symbol is picked; then the
+ * draft sends `bench: ticker` with the symbol, and the quote prices it.
+ */
+test('ENG-833: picking a ticker as the benchmark sends it with its symbol, and the quote answers', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const bodies = quoteBodies(page)
+  await open(page, 'stocks')
+  await addStocks(page, ['FXA1', 'FXA2'])
+  await priced(page)
+  await rail(page).getByRole('button', { name: /Target/ }).click()
+  const block = page.locator('[data-benchmark-role]')
+  // One card per served setting: no separate "Any ticker" card, no symbol row until "A ticker" is chosen.
+  await expect(page.locator('[data-bench-card="any-ticker"]')).toHaveCount(0)
+  await expect(page.locator('[data-param="benchmark_symbol"]')).toHaveCount(0)
+  await expect(block.locator('[data-option="ticker"]')).toBeEnabled()
+  await block.locator('[data-option="ticker"]').click()
+  const symbol = block.locator('[data-option-child="ticker"] [data-param="benchmark_symbol"]')
+  await expect(symbol).toBeVisible()
+  await expect(page.locator('[data-param="benchmark_symbol"]')).toHaveCount(1)
+  // No symbol yet: a short line asks for one, and nothing is priced.
+  await expect(symbol.locator('[data-picker-prompt]')).toBeVisible()
+  await expect(page.locator('[data-composer-status="symbol-needed"]').first()).toBeVisible()
+  expect(bodies.some((b) => (b.values as Record<string, unknown>).bench?.toString() === 'ticker')).toBe(false)
+  const answered = page.waitForResponse((r) => r.url().includes('/api/model-lab/quotes') && (r.request().postData() ?? '').includes('"benchmarkSymbol":"FXA3"'))
+  await symbol.getByLabel('Search ticker').fill('FXA3')
+  await symbol.getByRole('list', { name: 'Suggestions' }).getByRole('button').first().click()
+  expect((await answered).status()).toBe(200)
+  const last = bodies[bodies.length - 1]
+  expect([(last.values as Record<string, unknown>).bench, last.benchmarkSymbol]).toEqual([['ticker'], 'FXA3'])
+  await priced(page)
+  await expect(block.locator('[data-option="ticker"]')).toContainText('FXA3')
+})
+
 test('ENG-890 U3: Window is a served choice among the testing fields, drawn once', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, 'model')

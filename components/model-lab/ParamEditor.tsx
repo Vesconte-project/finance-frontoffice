@@ -45,8 +45,7 @@ type ParamEditorProps = {
   afterOptions?: React.ReactNode
   /** Numbers only: the board's quick values as a segmented control beside the box (Composer3 "5 · 10 · 21 · 63"). */
   picks?: readonly number[]
-  /** Cards only: items drawn after the options inside the same grid (Composer3 "Any ticker", Being built), and the grid's columns. */
-  extraOptions?: React.ReactNode
+  /** Cards only: the options grid's columns. */
   optionsClass?: string
   /** A child setting drawn with its option, in a full-width row right under it (ENG-890: "How many to hold" with "The best few"); null when none. Draws the options as tiles. */
   optionChild?: (key: string) => React.ReactNode | null
@@ -56,7 +55,7 @@ type ParamEditorProps = {
 export const SEGMENTED_MAX = 4
 
 /** One setting: a value line for numbers, a short list for choices, and an optional "compare several". */
-export default function ParamEditor({ param, values, several, onChange, onSeveral, format, optionTag, children, shortLabel, shortHint, tag, density = 'full', optionLabel, optionBody, optionClass, optionsId, afterOptions, picks, extraOptions, optionsClass, optionChild }: ParamEditorProps) {
+export default function ParamEditor({ param, values, several, onChange, onSeveral, format, optionTag, children, shortLabel, shortHint, tag, density = 'full', optionLabel, optionBody, optionClass, optionsId, afterOptions, picks, optionsClass, optionChild }: ParamEditorProps) {
   const multi = several || values.length > 1
 
   function setSeveral(on: boolean) {
@@ -207,7 +206,6 @@ export default function ParamEditor({ param, values, several, onChange, onSevera
               </Fragment>
             )
           })}
-          {optionBody ? extraOptions : null}
         </ul>
       )}
       {afterOptions}
