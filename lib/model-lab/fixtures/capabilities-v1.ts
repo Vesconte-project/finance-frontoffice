@@ -1,5 +1,5 @@
 /**
- * finance-backend `docs/model-lab-capabilities.v1.json` at commit e09562f (finance-backend main, PR #284: the D1 settings `direction`, `portfolio`, `topn`,
+ * finance-backend `docs/model-lab-capabilities.v1.json` at commit f29e1d7 (finance-backend main, PR #285: each `model` option's `what_it_does`, `flexibility` and `facts_reason`; PR #284: the D1 settings `direction`, `portfolio`, `topn`,
  * `window`, `margin` and the `ticker` benchmark served available; per-job `measure`, `classes` and `benchmark_role`), copied as served:
  * the served payload for a viewer on the `internal` plan.
  * The backend file is the source of truth; this copy is never sent. Re-copy it whenever the export changes:
@@ -3900,54 +3900,90 @@ export const CAPABILITIES_V1: unknown = {
                 "reason": null,
                 "state": "available"
               },
+              "facts_reason": null,
+              "flexibility": {
+                "level": 1,
+                "max": 5
+              },
               "id": "logit",
               "label": "Logistic regression",
-              "note": null
+              "note": null,
+              "what_it_does": "Weighs each feature and adds them up to a chance."
             },
             {
               "availability": {
                 "reason": null,
                 "state": "available"
+              },
+              "facts_reason": null,
+              "flexibility": {
+                "level": 1,
+                "max": 5
               },
               "id": "ridge",
               "label": "Ridge regression",
-              "note": null
+              "note": null,
+              "what_it_does": "Weighs each feature and adds them up to a return."
             },
             {
               "availability": {
                 "reason": null,
                 "state": "available"
+              },
+              "facts_reason": null,
+              "flexibility": {
+                "level": 3,
+                "max": 5
               },
               "id": "knn",
               "label": "Nearest neighbours",
-              "note": null
+              "note": null,
+              "what_it_does": "Follows what happened in the most similar past cases."
             },
             {
               "availability": {
                 "reason": null,
                 "state": "available"
+              },
+              "facts_reason": null,
+              "flexibility": {
+                "level": 3,
+                "max": 5
               },
               "id": "svm",
               "label": "Support vector machine",
-              "note": null
+              "note": null,
+              "what_it_does": "Draws the widest gap between hits and misses."
             },
             {
               "availability": {
                 "reason": null,
                 "state": "available"
+              },
+              "facts_reason": null,
+              "flexibility": {
+                "level": 4,
+                "max": 5
               },
               "id": "forest",
               "label": "Random forest",
-              "note": null
+              "note": null,
+              "what_it_does": "Takes the vote of many decision trees."
             },
             {
               "availability": {
                 "reason": null,
                 "state": "available"
               },
+              "facts_reason": null,
+              "flexibility": {
+                "level": 5,
+                "max": 5
+              },
               "id": "gbm",
               "label": "Gradient boosting",
-              "note": null
+              "note": null,
+              "what_it_does": "Adds small trees, each fixing the last ones' mistakes."
             }
           ],
           "step": null,
