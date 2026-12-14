@@ -365,6 +365,49 @@ function unslottedMarks(file: string, code: string = readRepoFile(file)): Array<
     return false
   }
   const marks: Array<{ id: string; line: number }> = []
+  // A function a slot reaches is reached only through it: no other caller in the file, and not exported.
+  const references = (name: string): TypeScript.Node[] => {
+    const out: TypeScript.Node[] = []
+    const visit = (m: TypeScript.Node) => {
+      if ((ts.isJsxOpeningElement(m) || ts.isJsxSelfClosingElement(m)) && ts.isIdentifier(m.tagName) && m.tagName.text === name) out.push(m)
+      if (ts.isCallExpression(m) && ts.isIdentifier(m.expression) && m.expression.text === name) out.push(m)
+      ts.forEachChild(m, visit)
+    }
+    visit(source)
+    return out
+  }
+  const exported = (name: string) => {
+    const node = functions.get(name)
+    const statement = node && (ts.isFunctionDeclaration(node) ? node : node.parent?.parent?.parent)
+    return !!statement && ts.canHaveModifiers(statement) && (ts.getModifiers(statement) ?? []).some((m) => m.kind === ts.SyntaxKind.ExportKeyword)
+  }
+  const marksIn = (n: TypeScript.Node, id: string): boolean => {
+    let found = false
+    const visit = (m: TypeScript.Node) => {
+      if (ts.isCallExpression(m) && ts.isIdentifier(m.expression) && m.expression.text === 'boardElement' && m.arguments[0] && ts.isStringLiteralLike(m.arguments[0]) && m.arguments[0].text === id) found = true
+      if (ts.isJsxAttribute(m) && m.name.getText() === 'data-board-element' && m.initializer && ts.isStringLiteral(m.initializer) && m.initializer.text === id) found = true
+      if (!found) ts.forEachChild(m, visit)
+    }
+    visit(n)
+    return found
+  }
+  for (const [id, names] of reach) {
+    // The reached functions that lead to a mark of this element (shared helpers such as a heading do not).
+    const carrying = new Set([...names].filter((name) => marksIn(functions.get(name)!, id)))
+    for (let grew = true; grew; ) {
+      grew = false
+      for (const name of names) {
+        if (!carrying.has(name) && [...used(functions.get(name)!)].some((u) => carrying.has(u))) {
+          carrying.add(name)
+          grew = true
+        }
+      }
+    }
+    for (const name of carrying) {
+      const stray = references(name).filter((ref) => !insideSlot(ref, id) && !names.has(topFunction(ref) ?? ''))
+      if (exported(name) || stray.length > 0) marks.push({ id: `${id} via ${name}`, line: source.getLineAndCharacterOfPosition((stray[0] ?? functions.get(name)!).getStart()).line + 1 })
+    }
+  }
   const visit = (n: TypeScript.Node) => {
     let id: string | null = null
     if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'boardElement' && n.arguments[0]) {
@@ -392,11 +435,12 @@ test('a composer element with a served link draws its content only through its B
   const WAITING: Readonly<Record<string, string>> = {
     'composer-target.classes': 'no job chosen: an empty state asking for one (ENG-890 U6)',
     'composer-review.run-context': 'the quote\'s "this run makes N"; tried and lands-in are each slotted (context.tried, context.next_run)',
+    'composer-job.job-decides': 'the served job names and report chips; each fact cell and head is slotted (job.facts:<job>, job.facts)',
   }
   const found = files.flatMap((file) => unslottedMarks(file).map((m) => ({ ...m, file })))
   for (const { id, line, file } of found) {
     // A mark whose id is an expression (a settings row) must sit inside a slot for that same expression.
-    assert.ok(!linked.has(id) || id in WAITING, `${file}:${line}: ${id} draws content outside its BoardSlot`)
+    assert.ok(!linked.has(id.split(' via ')[0]) || id in WAITING, `${file}:${line}: ${id} draws content outside its BoardSlot`)
     assert.ok(!id.startsWith('{'), `${file}:${line}: ${id} marks an element outside a BoardSlot for it`)
   }
   // Every element listed in ENG-975 is now drawn through its slot, and each id is in the sources.
@@ -411,4 +455,8 @@ test('a composer element with a served link draws its content only through its B
   assert.deepEqual(bite(`export function A() { return <BoardSlot element="composer-review.round-trip" placeholder={p}>{() => <B />}</BoardSlot> }\nfunction B() { return <C /> }\nfunction C() { return <div {...boardElement('composer-review.round-trip')} /> }`), [])
   assert.deepEqual(bite(`export function A() { return <BoardSlot element="composer-review.report-shows" placeholder={p}>{() => <B />}</BoardSlot> }\nfunction B() { return <div data-board-element="composer-review.round-trip" /> }`).map((m) => m.id), ['composer-review.round-trip'])
   assert.deepEqual(bite(`export function A({ e }) { return <div data-board-element={e} /> }`).map((m) => m.id), ['{e}'])
+  // A second way in to the slotted content (another caller, or an export) is refused too.
+  const slotted = `export function A() { return <BoardSlot element="composer-review.round-trip" placeholder={p}>{() => <B />}</BoardSlot> }\nfunction B() { return <div {...boardElement('composer-review.round-trip')} /> }`
+  assert.deepEqual(bite(`${slotted}\nexport function D() { return <B /> }`).map((m) => m.id), ['composer-review.round-trip via B'])
+  assert.deepEqual(bite(slotted.replace('function B', 'export function B')).map((m) => m.id), ['composer-review.round-trip via B'])
 })

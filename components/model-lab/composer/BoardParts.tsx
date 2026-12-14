@@ -156,14 +156,10 @@ function FactHead({ children }: { children: string }) {
  * Composer1 "What the job decides": each job's row with what it is judged on, its classes and
  * the benchmark's part (served `measure`, `classes`, `benchmark_role`), then the report blocks it
  * shows (served `result_blocks`, each with its served availability). A backend that does not
- * serve the facts yet stands as Being built in place (ENG-975); a job without its own facts keeps
- * those cells Being built.
+ * serve the facts yet leaves those columns Being built: each fact cell and head is its own slot
+ * (ENG-975), so the served job names and report blocks stay drawn.
  */
-export function JobDecides(props: { jobs: readonly CapabilityJob[]; chosen: CapabilityJob | null; blocks: readonly CapabilityBlock[] }) {
-  return <BoardSlot element="composer-job.job-decides" placeholder={{ kind: 'block', height: 300, label: 'What the job decides', text: 'Each job’s measure, classes, benchmark and report, side by side.' }}>{() => <JobDecidesServed {...props} />}</BoardSlot>
-}
-
-function JobDecidesServed({ jobs, chosen, blocks }: { jobs: readonly CapabilityJob[]; chosen: CapabilityJob | null; blocks: readonly CapabilityBlock[] }) {
+export function JobDecides({ jobs, chosen, blocks }: { jobs: readonly CapabilityJob[]; chosen: CapabilityJob | null; blocks: readonly CapabilityBlock[] }) {
   const [more, setMore] = useState(false)
   const bodyId = useId()
   const rows = jobs.filter((j) => j.availability.state !== 'needs_decision' && !j.example)
