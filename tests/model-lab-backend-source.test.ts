@@ -60,7 +60,7 @@ test('GET /theses: the line keeps the served percent, 51.125 is 51.125 and print
   assert.equal(percent(t.returnAfterCosts!), '+51.1%')
   assert.equal(t.testId, TEST)
   assert.equal(t.checksHolding, 0)
-  assert.deepEqual(t.unavailable, { checks: 'not_built', excessPointsInterval90: 'internal_plan_required' })
+  assert.deepEqual(t.unavailable, { checks: 'not_built', excessPointsInterval90: 'internal_plan_required', benchmark: 'not_served', benchmarksMixed: 'not_served' })
   // BE-38 points ahead after costs are points, never scaled; the Free range stays null with its reason.
   assert.equal(t.excessPoints, 11.758)
   assert.equal(t.excessPointsInterval90, null)

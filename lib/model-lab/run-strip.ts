@@ -1,6 +1,6 @@
 import { BENCHMARK_OPTIONS, type ThesisSentence } from './thesis-sentence'
 import type { Job } from './jobs'
-import { NOT_SERVED, type RunIndexItem, type RunIndexPage } from './run-index'
+import type { RunIndexItem, RunIndexPage } from './run-index'
 import type { ServedBenchmark, ThesisSummary } from './contract'
 
 /*
@@ -70,6 +70,9 @@ export function sentenceIdentity(sentence: Pick<ThesisSentence, 'benchmark'> | n
   if (choice === SHARED_WITHOUT_SYMBOL) return { key: choice, symbol: null, label: choiceWords(choice) }
   return { key: `${choice}:${thesisId}`, symbol: null, label: choiceWords(choice) ?? 'its benchmark' }
 }
+
+/** `NOT_SERVED` (`run-index.ts`, `theses.ts`): a field an older backend does not send. Kept here so this module stays types-only on its imports. */
+const NOT_SERVED = 'not_served'
 
 type LineOf = Pick<ThesisSummary, 'id' | 'sentence' | 'testId' | 'benchmark' | 'benchmarksMixed' | 'unavailable'>
 

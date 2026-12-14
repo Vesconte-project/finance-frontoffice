@@ -119,7 +119,7 @@ const line = (over = {}) => ({
   return_after_costs: 51.125, benchmark_return: 39.367, sparkline: { thesis: [1, 1.2, 1.51125], benchmark: [1, 1.1, 1.39367] },
   // BE-38 (finance-backend 419741c `ThesisLine`): points ahead after costs, the 90% range (Pro and up;
   // Free gets null with `internal_plan_required`), and the model and horizon of the accepted variant.
-  excess_points: 11.758, excess_points_interval_90: [-2.4, 25.1], models: ['logit'], horizons: [10],
+  excess_points: 11.758, excess_points_interval_90: [-2.4, 25.1], models: ['logit'], horizons: [10], benchmark: { kind: 'market', symbol: 'SPY' }, benchmarks_mixed: false,
   test_id: TEST, unavailable: { checks: 'not_built' }, shared_at: null, ...over,
 })
 /** `RunIndexResponse`: `numbers` in percent and points, from the durable record (`durable_numbers`); the range is never in it. */
@@ -128,7 +128,7 @@ const runPage = (numbers, job = 'beat') => ({
   items: [{
     test_id: TEST, run_id: 'job-1', thesis_id: THESIS, thesis_title: 'Recent winners', statement: 'Recent winners', job,
     universe: { kind: 'list', count: 2 }, at: '2026-12-01T10:00:00+00:00', finished_at: '2026-12-01T10:05:00+00:00', status: 'completed',
-    failure_code: null, variants: 1, kept: false, cost: 1, models: ['logit'], horizons: [10],
+    failure_code: null, variants: 1, kept: false, cost: 1, models: ['logit'], horizons: [10], benchmark: { kind: 'market', symbol: 'SPY' },
     numbers: { excess_points_interval_90: null, ...numbers, unavailable: { excess_points_interval_90: 'not_in_durable_record', ...numbers.unavailable } }, unavailable: {},
   }],
 })
