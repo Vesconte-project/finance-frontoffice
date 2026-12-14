@@ -583,7 +583,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
       <SettingsList settings={targetSettings.bench} ctx={{ ...ctx, words: { bench: bench.words } }} split="open" wide={BENCH_WIDE} />
     </div>
   ) : null
-  const margin = Number(draft.values.margin?.[0])
+  const margins = (draft.values.margin ?? []).map(Number)
   // Composer3 "Beats by at least": the served margin, in its slot, only where the benchmark sets the hit (ENG-890).
   const marginSetting = bench?.role === 'defines_target' && targetSettings.margin && settingApplies(targetSettings.margin, choices) ? targetSettings.margin : null
   const ruleSettings = splitRules(editorSettings(sectionOf(capabilities, 'rules')))
@@ -874,7 +874,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                   {/* "Hit means" runs the width of the step, under both columns. */}
                   {job ? (
                     <div className="min-w-0 md:col-span-2 md:row-start-2">
-                      <HitMeans text={hitRule(sentence.does, benchmarkWord(sentence.benchmark), sentence.gains[0] ?? null, sentence.losses[0] ?? null, Number.isFinite(margin) ? margin : null) ?? job.question} onChangeJob={() => go('job')} />
+                      <HitMeans text={hitRule(sentence.does, benchmarkWord(sentence.benchmark), sentence.gains[0] ?? null, sentence.losses[0] ?? null, margins) ?? job.question} onChangeJob={() => go('job')} />
                     </div>
                   ) : null}
                   {bench?.place === 'hit' ? <div className="min-w-0 md:col-span-2 md:row-start-3">{benchList}</div> : null}

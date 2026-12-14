@@ -339,10 +339,14 @@ export const BENCH_SUB: Readonly<Record<string, string>> = {
  * Composer3 "Hit means": the rule a job is compiled to (finance-backend `model_lab_compiler`:
  * `binary_forward_return` above 0; `outperform` measures it as the stock's return minus the
  * benchmark's, above the margin when one above 0 is set; `barrier` reaches the gain before the
- * loss). Null for a job without a known rule.
+ * loss). `margin`: one value, or every compared one ("above 0.5% or 1%"). Null for a job without a known rule.
  */
-export function hitRule(does: string, benchmark: string | null, gain: number | null, loss: number | null, margin: number | null = null): string | null {
-  if (does === 'outperform') return benchmark ? `Return minus ${benchmark}’s is above ${margin !== null && margin > 0 ? margin : 0}%` : null
+export function hitRule(does: string, benchmark: string | null, gain: number | null, loss: number | null, margin: number | readonly number[] | null = null): string | null {
+  if (does === 'outperform') {
+    if (!benchmark) return null
+    const margins = [...new Set((margin === null ? [] : typeof margin === 'number' ? [margin] : margin).filter(Number.isFinite).map((m) => (m > 0 ? m : 0)))]
+    return `Return minus ${benchmark}’s is above ${(margins.length > 0 ? margins : [0]).map((m) => `${m}%`).join(' or ')}`
+  }
   if (does === 'rise') return 'Return over the hold is above 0%'
   if (does === 'barrier' && gain !== null && loss !== null) return `Gains ${gain}% before it loses ${loss}%`
   return null

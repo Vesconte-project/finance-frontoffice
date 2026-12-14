@@ -194,7 +194,7 @@ test('the best 5 stocks on an expanding window reach the quote', async ({ page }
   await rail(page).getByRole('button', { name: /Rules/ }).click()
   const rules = page.locator('[data-composer-step="rules"]')
   const portfolio = rules.locator('[data-position-slot="portfolio"] [data-param="portfolio"]')
-  // "How many to hold" is drawn only inside "The best few", once it is chosen.
+  // "How many to hold" is drawn only with "The best few", in its own row once it is chosen.
   await expect(rules.locator('[data-param="topn"]')).toHaveCount(0)
   await portfolio.locator('[data-option="top_n"]').click()
   const topn = portfolio.locator('[data-option-child="top_n"] [data-param="topn"]')
