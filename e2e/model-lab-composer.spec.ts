@@ -197,7 +197,7 @@ test('the best 5 stocks on an expanding window reach the quote', async ({ page }
   // "How many to hold" is drawn only inside "The best few", once it is chosen.
   await expect(rules.locator('[data-param="topn"]')).toHaveCount(0)
   await portfolio.locator('[data-option="top_n"]').click()
-  const topn = portfolio.locator('[data-option-child] [data-param="topn"]')
+  const topn = portfolio.locator('[data-option-child="top_n"] [data-param="topn"]')
   await expect(topn).toBeVisible()
   await expect(rules.locator('[data-param="topn"]')).toHaveCount(1)
   await expect(rules.locator('[data-param="topn"][data-unsendable]')).toHaveCount(0)

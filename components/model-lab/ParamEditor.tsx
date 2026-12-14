@@ -1,5 +1,6 @@
 'use client'
 
+import { Fragment } from 'react'
 import ValueTrack from '@/components/model-lab/ValueTrack'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import { cn } from '@/lib/utils'
@@ -47,7 +48,7 @@ type ParamEditorProps = {
   /** Cards only: items drawn after the options inside the same grid (Composer3 "Any ticker", Being built), and the grid's columns. */
   extraOptions?: React.ReactNode
   optionsClass?: string
-  /** A child setting drawn inside its option, under the option's button (ENG-890: "How many to hold" in "The best few"); null when none. Draws the options as tiles. */
+  /** A child setting drawn with its option, in a full-width row right under it (ENG-890: "How many to hold" with "The best few"); null when none. Draws the options as tiles. */
   optionChild?: (key: string) => React.ReactNode | null
 }
 
@@ -165,8 +166,10 @@ export default function ParamEditor({ param, values, several, onChange, onSevera
             const selected = values.includes(key)
             const tag = optionTag?.(key) ?? null
             const off = tag !== null && !tag.selectable
+            const child = optionChild?.(key) ?? null
             return (
-              <li key={key} className={optionClass?.(key)}>
+              <Fragment key={key}>
+              <li className={optionClass?.(key)}>
                 <button
                   type="button"
                   aria-pressed={selected}
@@ -199,8 +202,9 @@ export default function ParamEditor({ param, values, several, onChange, onSevera
                   {tag && off && !optionBody ? <AvailTag tag={tag.tag} reason={null} /> : null}
                   {tag && off && !optionBody && tag.reason ? <span className="w-full text-caption text-content-muted">{tag.reason}</span> : null}
                 </button>
-                {optionChild?.(key) ?? null}
               </li>
+              {child ? <li className="col-span-full" data-option-child={key}>{child}</li> : null}
+              </Fragment>
             )
           })}
           {optionBody ? extraOptions : null}

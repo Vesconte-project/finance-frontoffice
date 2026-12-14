@@ -313,20 +313,20 @@ function SettingEditor({ setting, param, binding, words, cards, findings, ctx, n
       }}
       onSeveral={(on) => ctx.onSeveral(param.id, on)}
       optionTag={setting.options ? (key) => tagOf(optionAvailability(setting, key), ctx.viewer) : undefined}
-      // ENG-890: a child setting sits inside its option while that option is chosen and the child applies.
-      optionChild={nested && nested.size > 0 ? (key) => <OptionChild settings={nested.get(key) ?? []} ctx={ctx} /> : undefined}
+      // ENG-890: a child setting sits with its option while that option is chosen and the child applies.
+      optionChild={nested && nested.size > 0 ? (key) => optionChild(nested.get(key) ?? [], ctx) : undefined}
     >
       <InlineFindings findings={findings} viewer={ctx.viewer} />
     </ParamEditor>
   )
 }
 
-/** The child settings drawn inside a chosen option (ENG-890), each with its own served control; nothing when none applies. */
-function OptionChild({ settings, ctx }: { settings: readonly CapabilitySetting[]; ctx: SettingsContext }) {
+/** The child settings drawn with a chosen option (ENG-890), each with its own served control; null when none applies. */
+function optionChild(settings: readonly CapabilitySetting[], ctx: SettingsContext): React.ReactNode | null {
   const shown = settings.filter((s) => settingApplies(s, ctx.choices))
   if (shown.length === 0) return null
   return (
-    <div className="mt-1 border-l border-[var(--line-strong)] pl-3" data-option-child="">
+    <div className="border-l border-[var(--line-strong)] pl-3">
       {shown.map((s) => <SettingRow key={s.id} setting={s} ctx={ctx} />)}
     </div>
   )
