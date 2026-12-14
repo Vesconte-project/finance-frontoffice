@@ -10,7 +10,7 @@ Use this compact inbound packet after a meaningful change has approved its scope
 ## Approved decisions
 - Product/experience decisions:
 - Data/contract decisions:
-- Decision-register links:
+- Links to the Decisões database (Notion):
 
 ## Execution boundary
 - Owned files/area:

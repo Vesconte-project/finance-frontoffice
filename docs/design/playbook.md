@@ -27,7 +27,7 @@ Start here for any page or UI work in finance-frontoffice, whichever agent or pr
 | 7 | **Integrate** | One integrator | Units merged in a declared order, one owner per shared component, critic polish applied, old code deleted, full suites run, the final contact sheet. | All suites green; conflicts resolved toward the owner's version. |
 | 8 | **Founder review** | Founder | A verdict per screen: accept, change or reject, with a reason. | Nothing is published without his OK. |
 | 9 | **Record** | Whoever received the verdict | The verdict in the Decisões database in Notion, in the founder's words, the same day; the rule into `design-system.md`, the copy lint or a test; a calibration example for the critic skill through the catalog. | Done before the next wave starts. |
-| 10 | **Ship** | Integrator | PR, CI followed with one blocking wait, merge on green only where the founder has delegated merging (`AGENTS.md`). Merge is not installed: the Vercel production deployment for the commit must succeed. | Station "deliver and stop". |
+| 10 | **Ship** | Integrator | PR, CI followed with one blocking wait, merge on green (`AGENTS.md`). Merge is not installed: the Vercel production deployment for the commit must succeed. | Station "deliver and stop". |
 | 11 | **Retro** | Orchestrator | What the critics caught that the skills should have prevented, proposed to the catalog skills (`team-skills propose`). | Skills updated before the next wave. |
 
 Notes from the wave:
