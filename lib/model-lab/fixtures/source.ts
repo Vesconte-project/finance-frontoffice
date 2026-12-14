@@ -52,6 +52,7 @@ import { variantDetailOf, type DetailFixture } from './detail'
 import { signalDetail, signalResults, signalTestId } from './signal'
 import { buildResults, expired, resultsId, seedFor, withGaps, withUnprovenBenchmark, withoutBenchmarkSeries } from './sets'
 import { withEnvelope } from './envelope'
+import { draftSearch } from '../search'
 import { intervalsOf } from './intervals'
 import { FAMILY_EXTRA_TRIALS, checkFamiliesOf, stressOf, type ChecksFixture } from './checks'
 import { comparisonOf, withNonfiniteYear, type FixtureSide } from './compare'
@@ -906,7 +907,8 @@ export class FixtureSource implements ModelLabSource {
     const kept = this.keptFrom(served)
     const out: TestResults = served.status === 'completed' ? { ...served, failedVariants: [], ...(kept ? { kept } : {}) } : served
     const set = this.state.set === 'plain' ? out : withKeep(out, this.state.set === 'partial')
-    return withGuards(withRunJob(this.withHoldOut(this.state.set === 'honest' ? withHonestSet(set) : set), spec ? JOB_OF_DOES[spec.sentence.does] ?? null : null), this.state.guards)
+    const runResults = withGuards(withRunJob(this.withHoldOut(this.state.set === 'honest' ? withHonestSet(set) : set), spec ? JOB_OF_DOES[spec.sentence.does] ?? null : null), this.state.guards)
+    return this.state.search === 'on' ? withSearchTrials(runResults) : runResults
   }
 
   /** The hold-out as finance-backend #162 serves it, for the `holdout` scenario. */
@@ -1165,7 +1167,7 @@ export class FixtureSource implements ModelLabSource {
     // B4.8: as the platform does while its flag is off.
     if (draft.hyper && this.state.settings === 'off') throw new ModelLabError('invalid')
     // ENG-828: the composer never sends `search` while the platform serves it off.
-    if (draft.search && this.state.search === 'off') throw new ModelLabError('invalid')
+    if (draftSearch(draft) && this.state.search === 'off') throw new ModelLabError('invalid')
     // composer unit: the quote failing; the renewal day month first (FV-20).
     if (this.state.composer === 'quote-fail') throw new ModelLabError('unavailable')
     // The finding names the same renewal day the allowance meter reads (viewer `periodEndsAt`).
@@ -1762,4 +1764,21 @@ function withSearchOn(body: Record<string, unknown>): void {
       ),
     }
   })
+}
+
+/**
+ * ENG-828 with the search on: the thesis's runs searched 20 settings per window, so the ledger adds
+ * (20 − 1) configurations per completed variant to `searchTrials` and to the counted trials.
+ */
+function withSearchTrials(results: TestResults): TestResults {
+  const ledger = results.envelope?.ledger
+  if (!results.envelope || !ledger) return results
+  const searched = (c: TrialCounts | null) => {
+    if (!c) return c
+    const search = 19 * c.completed
+    const distinct = c.distinctServedResults ?? c.completed
+    const unserved = c.unservedCompletedSlots ?? 0
+    return { ...c, distinctServedResults: distinct, unservedCompletedSlots: unserved, searchTrials: search, countedTrials: distinct + unserved + search }
+  }
+  return { ...results, envelope: { ...results.envelope, ledger: { ...ledger, thesis: searched(ledger.thesis), family: searched(ledger.family) } } }
 }

@@ -36,8 +36,14 @@ export function distinctText(scope: TrialCounts | null | undefined): string | nu
 
 /** "38 from the search": the configurations "Search settings for me" tried, counted as trials (ENG-828). Null when it searched nothing or an older backend. */
 export function searchedText(scope: TrialCounts | null | undefined): string | null {
-  const n = scope?.searchTrials
+  const n = searchTrialsOf(scope)
   return n ? `${n.toLocaleString('en-US')} from the search` : null
+}
+
+/** The ledger scope's `searchTrials` (ENG-828), counted in `countedTrials`; null when not served (an older backend). */
+export function searchTrialsOf(scope: TrialCounts | null | undefined): number | null {
+  const n = (scope as (TrialCounts & { searchTrials?: unknown }) | null | undefined)?.searchTrials
+  return typeof n === 'number' && Number.isInteger(n) && n >= 0 ? n : null
 }
 
 /** "34%": a probability on its own, never a verdict. */

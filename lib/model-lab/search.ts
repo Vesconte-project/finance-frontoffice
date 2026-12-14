@@ -1,4 +1,4 @@
-import type { ParamValue } from './contract'
+import type { Draft, ParamValue } from './contract'
 import { settingKey, type HyperState, type Setting, type SettingsCatalogue } from './settings'
 
 /**
@@ -33,6 +33,14 @@ export type SearchCapability = Readonly<{
 export type SearchNarrow = SearchRange | Readonly<{ options: readonly string[] }>
 /** The draft's block (finance-backend `Search`). */
 export type SearchBlock = Readonly<{ catalogue: number; budget: number; space: Readonly<Record<string, SearchNarrow>> }>
+/** A draft that may carry the block; left out unless the reader turns it on and the platform serves it enabled. */
+export type SearchDraft = Draft & Readonly<{ search?: SearchBlock }>
+
+/** A draft's `search` block, or null when it has none. */
+export function draftSearch(draft: Draft | null | undefined): SearchBlock | null {
+  return (draft as SearchDraft | null | undefined)?.search ?? null
+}
+
 /** What the composer keeps: the switch, the budget and the ranges the reader narrowed. */
 export type SearchState = Readonly<{ on: boolean; budget: number; space: Readonly<Record<string, SearchNarrow>> }>
 

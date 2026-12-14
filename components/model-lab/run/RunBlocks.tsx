@@ -27,7 +27,7 @@ import { GUARD_WORDS, guardAnchor, guardsIn } from '@/lib/model-lab/guards'
 import { basisLabel, readStageCounts, reasonText, reasonWord } from '@/lib/model-lab/results'
 import { horizonWords, isSignalRun, layerWords, notExercised, notExercisedWords, priceBasisWords, signalDataFacts } from '@/lib/model-lab/signal-view'
 import { periodDaysWhy } from '@/lib/model-lab/why-data'
-import { distinctText, searchedText } from '@/lib/model-lab/set-honesty'
+import { distinctText, searchedText, searchTrialsOf } from '@/lib/model-lab/set-honesty'
 import { formatDayRange, formatFullDay } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { cn } from '@/lib/utils'
@@ -462,8 +462,8 @@ export function runParts({ results, variant: v, detail, evidence, ledger, holdOu
     chance: chance ? (
       <Part name="Best by chance">
         <div className="space-y-4" data-chance-line="">
-          <ChanceRow scope={chance.thesis} name="On this thesis" sharpe={iv?.sharpe ?? null} line={chance} setsBar={markedScope === 'thesis'} searched={trial?.thesis?.searchTrials ?? null} />
-          <ChanceRow scope={chance.family} name="Same stocks and rule" sharpe={iv?.sharpe ?? null} line={chance} setsBar={markedScope === 'family'} searched={trial?.family?.searchTrials ?? null} />
+          <ChanceRow scope={chance.thesis} name="On this thesis" sharpe={iv?.sharpe ?? null} line={chance} setsBar={markedScope === 'thesis'} searched={searchTrialsOf(trial?.thesis)} />
+          <ChanceRow scope={chance.family} name="Same stocks and rule" sharpe={iv?.sharpe ?? null} line={chance} setsBar={markedScope === 'family'} searched={searchTrialsOf(trial?.family)} />
         </div>
       </Part>
     ) : (

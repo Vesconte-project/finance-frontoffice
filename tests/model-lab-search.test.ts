@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { platformBody } from '../lib/model-lab/case'
-import type { Draft } from '../lib/model-lab/contract'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
 import { quoteDraft } from '../lib/model-lab/fixtures/quote'
 import { DEFAULT_FIXTURE_STATE, FixtureSource } from '../lib/model-lab/fixtures/source'
@@ -17,6 +16,7 @@ import {
   searchRow,
   typedRange,
   type SearchCapability,
+  type SearchDraft,
   type SearchState,
 } from '../lib/model-lab/search'
 import { initialHyper, modelSpec, parseSettings, type HyperState, type Setting, type SettingsCatalogue } from '../lib/model-lab/settings'
@@ -133,7 +133,7 @@ test('the BFF takes the block by shape and sends its keys as the catalogue spell
   assert.ok(!isSearchBlock({ ...block, space: { 'svm.kernel': { options: [] } } }))
   assert.ok(!isSearchBlock({ ...block, space: { C: { min: 1, max: 2 } } }))
   assert.ok(!isSearchBlock({ ...block, space: { 'svm.C': { min: 1, max: 2, options: ['x'] } } }))
-  const draft: Draft = {
+  const draft: SearchDraft = {
     sentence: DEFAULT_SENTENCE, assets: ['AAPL', 'MSFT'], rigor: 'standard',
     values: { ...defaultValues(), horizon: [...DEFAULT_SENTENCE.horizons], label: [DEFAULT_SENTENCE.does], gain: [...DEFAULT_SENTENCE.gains], loss: [...DEFAULT_SENTENCE.losses], regime: [DEFAULT_SENTENCE.condition], bench: [DEFAULT_SENTENCE.benchmark] },
     families: [], diagnostics: { scout: false, decay: false, robust: false, lookahead: false }, reuseTestId: null, thesisId: null, registerCandidate: false,
@@ -147,7 +147,7 @@ test('the BFF takes the block by shape and sends its keys as the catalogue spell
 })
 
 test('the fixture quote prices the search line as budget × 0.8 × training, and refuses a compared searched setting', () => {
-  const base: Draft = {
+  const base: SearchDraft = {
     sentence: DEFAULT_SENTENCE, assets: ['AAPL', 'MSFT', 'NVDA', 'COST', 'V'], rigor: 'standard',
     values: { ...defaultValues(), horizon: [...DEFAULT_SENTENCE.horizons], label: [DEFAULT_SENTENCE.does], gain: [...DEFAULT_SENTENCE.gains], loss: [...DEFAULT_SENTENCE.losses], regime: [DEFAULT_SENTENCE.condition], bench: [DEFAULT_SENTENCE.benchmark], model: ['gbm'] },
     families: [], diagnostics: { scout: false, decay: false, robust: false, lookahead: false }, reuseTestId: null, thesisId: null, registerCandidate: false,

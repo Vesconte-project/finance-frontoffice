@@ -2,7 +2,7 @@ import { ModelLabError, type Draft, type PanelDraft, type Rigor, type WatchSetti
 import { FAMILIES, PARAMS, defaultValues, type ParamValues } from './params'
 import type { PanelPatch } from './source'
 import { isHyperBlock, type HyperBlock } from './settings'
-import { isSearchBlock, type SearchBlock } from './search'
+import { isSearchBlock, type SearchBlock, type SearchDraft } from './search'
 import {
   BENCHMARK_OPTIONS,
   CONDITION_OPTIONS,
@@ -128,7 +128,7 @@ function valuesOf(value: unknown): ParamValues {
   return out
 }
 
-export function parseDraft(body: unknown): Draft {
+export function parseDraft(body: unknown): SearchDraft {
   if (!isObject(body)) bad()
   const sentence = sentenceOf(body.sentence)
   const values = valuesOf(body.values)

@@ -44,7 +44,7 @@ import {
   type UniverseState,
 } from '@/components/model-lab/composer/Steps'
 import { hyperBlock, initialHyper, type HyperState, type SettingsCatalogue } from '@/lib/model-lab/settings'
-import { initialSearch, searchBlock, type SearchState } from '@/lib/model-lab/search'
+import { draftSearch, initialSearch, searchBlock, type SearchDraft, type SearchState } from '@/lib/model-lab/search'
 import { HOLDOUT_MONTHS, HOLDOUT_OFFERED, RIGORS, parseCheckPolicy } from '@/lib/model-lab/check-policy'
 import { Tag } from '@/components/model-lab/ui'
 import { waitText } from '@/components/model-lab/Problem'
@@ -187,7 +187,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   const settingsOff = settings ? !settings.enabled : !capabilities.settingsCatalogue.enabled
   const hyperHeld = again?.hyper !== undefined && again?.hyper !== null && settingsOff
   // ENG-836: "Search settings for me", off until the reader turns it on; a Test again of a searched run starts on.
-  const [searchState, setSearchState] = useState<SearchState>(() => initialSearch(capabilities.search ?? null, again?.search ?? null))
+  const [searchState, setSearchState] = useState<SearchState>(() => initialSearch(capabilities.search ?? null, draftSearch(again)))
 
   const [quote, setQuote] = useState<Quote | null>(null)
   const [quoteState, setQuoteState] = useState<QuoteState>('idle')
@@ -238,7 +238,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   const symbolNeeded = sentence.benchmark === 'ticker' && benchmarkSymbol === null
   const quoteNeeded = !free && !noStocks && !hyperHeld && !symbolNeeded
 
-  const draft: Draft = useMemo(
+  const draft: SearchDraft = useMemo(
     () => ({
       sentence,
       assets,
@@ -1251,7 +1251,7 @@ function withHyper(block: ReturnType<typeof hyperBlock>): Pick<Draft, 'hyper'> {
 }
 
 /** ENG-828: the `search` block only while it is on and the platform serves it enabled. */
-function withSearch(block: ReturnType<typeof searchBlock>): Pick<Draft, 'search'> {
+function withSearch(block: ReturnType<typeof searchBlock>): Pick<SearchDraft, 'search'> {
   return block ? { search: block } : {}
 }
 

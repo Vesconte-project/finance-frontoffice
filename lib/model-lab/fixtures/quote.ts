@@ -2,7 +2,7 @@ import type { Draft, PreflightFinding, Quote, QuoteLine, Unit } from '../contrac
 import { PARAMS, isSetOfTests, type Layer } from '../params'
 import { CLAIM_CHECKS, RIGOR_STRESS_V1 } from '../check-policy'
 import { hyperCombinations } from '../settings'
-import { isSearchable, parseSearchCapability } from '../search'
+import { draftSearch, isSearchable, parseSearchCapability, type SearchDraft } from '../search'
 import { CAPABILITIES_V1 } from './capabilities-v1'
 
 export const CREDIT_UNIT: Unit = { one: 'coin', many: 'coins' }
@@ -59,7 +59,7 @@ function layerCount(values: Draft['values'], layer: Layer, skip?: string): numbe
 }
 
 /** The synthetic price list. A real quote comes from the platform. */
-export function quoteDraft(draft: Draft, remaining: number, data: 'ok' | 'stale' | 'partial', resetsOn: string): Quote {
+export function quoteDraft(draft: SearchDraft, remaining: number, data: 'ok' | 'stale' | 'partial', resetsOn: string): Quote {
   const v = draft.values
   const assets = assetCount(draft)
   const reuse = draft.reuseTestId !== null
@@ -81,7 +81,8 @@ export function quoteDraft(draft: Draft, remaining: number, data: 'ok' | 'stale'
   const trade = sims * 0.02
   const checks = sims * chk
   // ENG-828: the search is part of the training, priced at budget × 0.8 × the training charged.
-  const budget = draft.search && !reuse ? draft.search.budget : 0
+  const searched = draftSearch(draft)
+  const budget = searched && !reuse ? searched.budget : 0
   const search = budget * SEARCH_TRAINING_SHARE * train
   const sealed = draft.holdout ? HOLDOUT_FACTOR * (train + search + rules + trade) : 0
   const total = Math.max(0.1, train + search + rules + trade + checks + sealed)
@@ -103,7 +104,7 @@ export function quoteDraft(draft: Draft, remaining: number, data: 'ok' | 'stale'
   const testLen = Number((v.test ?? [63])[0])
   const folds = Math.floor((hist * 252 - train_) / testLen)
   // ENG-828: a searched setting also compared with several values is refused with the served reason (`invalid`).
-  if (draft.search && SEARCH && Object.entries(draft.hyper?.values ?? {}).some(([key, list]) => list.length > 1 && isSearchable(SEARCH, key.split('.')[0], key.split('.')[1]))) {
+  if (searched && SEARCH && Object.entries(draft.hyper?.values ?? {}).some(([key, list]) => list.length > 1 && isSearchable(SEARCH, key.split('.')[0], key.split('.')[1]))) {
     findings.push({ severity: 'block', title: 'Check this choice', detail: SEARCH.conflict, fix: null })
   }
   if (data === 'partial' && draft.families.includes('Growth')) {
