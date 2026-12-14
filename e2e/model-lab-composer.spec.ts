@@ -776,7 +776,7 @@ test('ENG-890: the benchmark block follows the served benchmark_role', async ({ 
   }
 })
 
-test('Model draws one card per served model, with its tag and Being built where nothing is served', async ({ page }) => {
+test('Model draws one card per served model, with its tag, its served facts and the price of one variant', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, 'model')
   const cards = page.locator('[data-board-element="composer-model.model-cards"]')
@@ -785,7 +785,11 @@ test('Model draws one card per served model, with its tag and Being built where 
   await expect(gbm).toHaveAttribute('aria-pressed', 'true')
   await expect(gbm).toContainText('Gradient boosting')
   await expect(gbm).toContainText('Available')
-  await expect(gbm.locator('[data-being-built]')).toHaveCount(3)
+  // ENG-892: what it does and the flexibility from the capabilities, the price from the quote's per_model.
+  await expect(gbm.locator('[data-model-fact="what"]')).toContainText('Adds small trees')
+  await expect(gbm.getByRole('img', { name: 'Flexibility 5 of 5' })).toBeVisible()
+  await expect(gbm.locator('[data-model-price]')).toContainText(/coins? a variant/)
+  await expect(cards.locator('[data-being-built]')).toHaveCount(0)
   await cards.locator('[data-option="forest"]').click()
   await expect(cards.locator('[data-option="forest"]')).toHaveAttribute('aria-pressed', 'true')
   await expect(rail(page)).toContainText('Forest')

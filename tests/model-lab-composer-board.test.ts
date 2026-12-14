@@ -272,20 +272,25 @@ test('the benchmark cards and the check matrix use board words for every row the
 
 /* ---------- ENG-892: the model cards' served facts and one-variant price ---------- */
 
-/** The v1 payload with finance-backend #285's facts on each `model` option, as `model_lab_model_facts` serves them. */
-function withModelFacts(facts: Record<string, unknown>): Capabilities {
-  const raw = structuredClone(CAPABILITIES_V1) as { sections: { id: string; settings: { id: string; options: Record<string, unknown>[] | null }[] }[] }
+type RawOption = Record<string, unknown>
+/** The v1 payload with each `model` option rewritten; the fixture is finance-backend's export after #285. */
+function withModelOptions(rewrite: (o: RawOption) => RawOption): Capabilities {
+  const raw = structuredClone(CAPABILITIES_V1) as { sections: { id: string; settings: { id: string; options: RawOption[] | null }[] }[] }
   for (const section of raw.sections) for (const setting of section.settings) {
-    if (setting.id !== 'model' || !setting.options) continue
-    setting.options = setting.options.map((o) => ({ ...o, ...((facts[String(o.id)] as object | undefined) ?? { what_it_does: null, flexibility: null, facts_reason: 'not_described' }) }))
+    if (setting.id === 'model' && setting.options) setting.options = setting.options.map(rewrite)
   }
   return parseCapabilities(raw)
 }
+/** The facts finance-backend `model_lab_model_facts` serves; a model left out is not described. */
+const withModelFacts = (facts: Record<string, unknown>) =>
+  withModelOptions((o) => ({ ...o, ...((facts[String(o.id)] as object | undefined) ?? { what_it_does: null, flexibility: null, facts_reason: 'not_described' }) }))
+/** A backend before #285: the options carry no facts at all. */
+const beforeFacts = () => withModelOptions((o) => Object.fromEntries(Object.entries(o).filter(([k]) => !['what_it_does', 'flexibility', 'facts_reason'].includes(k))))
 const modelOptions = (c: Capabilities) => c.sections.flatMap((s) => s.settings).find((s) => s.id === 'model')!.options!
 const quote = (extra: Partial<Quote>): Quote => ({ unit: CREDIT_UNIT, lines: [], total: 3, naiveTotal: 3, variants: 1, trainings: 1, ruleSets: 1, simulations: 1, findings: [], ...extra })
 
 test('ENG-892: an older payload keeps every model fact Being built; a served one reads as served', () => {
-  for (const option of modelOptions(v1())) {
+  for (const option of modelOptions(beforeFacts())) {
     assert.equal(option.whatItDoes, undefined)
     const view = modelCardView(option, { kind: 'loading' })
     assert.equal(view.whatItDoes.kind, 'being-built')
@@ -295,6 +300,11 @@ test('ENG-892: an older payload keeps every model fact Being built; a served one
   const gbm = served.find((o) => o.id === 'gbm')!
   assert.deepEqual(modelCardView(gbm, { kind: 'loading' }).whatItDoes, { kind: 'value', value: 'Adds small trees.' })
   assert.deepEqual(modelCardView(gbm, { kind: 'loading' }).flexibility, { kind: 'value', value: { level: 5, max: 5 } })
+  // The fixture is the served export: every model is described on the 1 to 5 scale.
+  for (const option of modelOptions(v1())) {
+    assert.ok(option.whatItDoes)
+    assert.equal(option.flexibility?.max, 5)
+  }
   // A model the backend does not describe: both null with its closed reason, never Being built.
   const logit = modelCardView(served.find((o) => o.id === 'logit')!, { kind: 'loading' })
   assert.deepEqual(logit.whatItDoes, { kind: 'missing', word: 'Not known', detail: 'This model is not described yet.' })
