@@ -19,6 +19,7 @@ import { bAhead, baseRateView, reliabilityCounts, unscoredTailLine, costBar, fal
 import { NOT_SERVED, parseRunIndex } from '../lib/model-lab/run-index'
 import { readRepoFile } from './copy-scan'
 import { parseComparison } from '../lib/model-lab/compare'
+import { searchedText } from '../lib/model-lab/set-honesty'
 
 /*
  * The shapes below follow finance-backend `GET /v1/model-lab/tests/{id}/results`
@@ -1654,6 +1655,11 @@ test('the ledger reads its counted trials, and drops them alone when they do not
   const ledger = (thesis: Record<string, unknown>) => ({ operator: 'sweep', ledger: { trial_index_in_thesis: 2, set_size: 27, thesis, family: null }, unavailable: {} })
   const r = parse(payload({ envelope: ledger({ completed: 30, failed: 1, distinct_served_results: 26, unserved_completed_slots: 2, counted_trials: 28 }) }))
   assert.equal(r.envelope?.ledger.thesis?.distinctServedResults, 26)
+  // ENG-828: the search's configurations, counted in counted_trials; drawn as "38 from the search".
+  const searched = parse(payload({ envelope: ledger({ completed: 30, failed: 1, distinct_served_results: 26, unserved_completed_slots: 2, search_trials: 38, counted_trials: 66 }) }))
+  assert.equal(searched.envelope?.ledger.thesis?.searchTrials, 38)
+  assert.equal(searchedText(searched.envelope?.ledger.thesis), '38 from the search')
+  assert.equal(searchedText(r.envelope?.ledger.thesis), null)
   const off = parse(payload({ envelope: ledger({ completed: 30, failed: 1, distinct_served_results: 'many' }) }))
   assert.equal(off.envelope?.ledger.thesis?.completed, 30)
   assert.equal(off.envelope?.ledger.thesis?.distinctServedResults, undefined)

@@ -6,7 +6,7 @@ import AvailTag from '@/components/model-lab/frame/AvailTag'
 import { capabilityTag, type CapabilitySetting } from '@/lib/model-lab/capabilities'
 import type { Plan } from '@/lib/model-lab/contract'
 import BoardSlot from './BoardSlot'
-import { PhoneMore } from '@/components/model-lab/composer/Steps'
+import { InlineFindings, PhoneMore } from '@/components/model-lab/composer/Steps'
 import { cn } from '@/lib/utils'
 import type { ParamValue } from '@/lib/model-lab/contract'
 import {
@@ -23,6 +23,7 @@ import {
   type Setting,
   type SettingsCatalogue,
 } from '@/lib/model-lab/settings'
+import { rangeText, searchConflicts, searchRow, typedRange, type SearchCapability, type SearchNarrow, type SearchRow, type SearchState } from '@/lib/model-lab/search'
 
 const CUSTOM = 'custom'
 /** No preset: a Test again of a run that sent no `hyper` (the libraries' defaults). */
@@ -38,8 +39,12 @@ type ModelSettingsProps = {
   onChange: (next: HyperState) => void
   /** Test again, before any change: the run's own settings (`own`) or none (`none`, the libraries' defaults). */
   asRun?: 'own' | 'none' | null
-  /** The served `search` setting ("Search settings for me", ENG-828), drawn with its served tag and reason; the switch is ENG-836. */
+  /** The served `search` setting ("Search settings for me", ENG-828): its tag and reason until the platform serves it available. */
   search?: CapabilitySetting | null
+  /** The capabilities' `search` (budgets, searchable settings, default ranges, the conflict reason); null when not served. */
+  searchCapability?: SearchCapability | null
+  searchState?: SearchState | null
+  onSearch?: (next: SearchState) => void
   viewer: Readonly<{ plan: Plan }>
 }
 
@@ -50,7 +55,7 @@ type ModelSettingsProps = {
  * A changed value turns the preset into "Custom"; picking a preset clears the changes.
  * The presets' served reasons are process notes (dates, tickets) and are not drawn (writer rules).
  */
-export default function ModelSettings({ catalogue, state, models, onChange, asRun = null, search = null, viewer }: ModelSettingsProps) {
+export default function ModelSettings({ catalogue, state, models, onChange, asRun = null, search = null, searchCapability = null, searchState = null, onSearch, viewer }: ModelSettingsProps) {
   const [several, setSeveral] = useState(false)
   const [more, setMore] = useState(false)
   const listId = useId()
@@ -63,6 +68,20 @@ export default function ModelSettings({ catalogue, state, models, onChange, asRu
 
   function setValues(key: string, next: ParamValue[]) {
     onChange({ preset: state.preset, values: { ...state.values, [key]: next } })
+  }
+
+  // ENG-836: the switch works only once the platform serves the setting available and the search enabled.
+  const searchTag = search ? capabilityTag(search.availability, viewer) : null
+  const canSearch = !!(searchCapability?.enabled && searchTag?.selectable && searchState && onSearch)
+  const searching = canSearch && !!searchState?.on && !none
+  const conflicts = searching ? searchConflicts(searchCapability, state, searchState, models) : []
+
+  /** A typed range narrows the search (and frees a value the reader had fixed); null clears the narrowing. */
+  function narrow(key: string, next: SearchNarrow | null) {
+    if (!searchState || !onSearch) return
+    const space = Object.fromEntries(Object.entries(searchState.space).filter(([k]) => k !== key))
+    onSearch({ ...searchState, space: next ? { ...space, [key]: next } : space })
+    if (state.values[key]) onChange({ preset: state.preset, values: Object.fromEntries(Object.entries(state.values).filter(([k]) => k !== key)) })
   }
 
   return (
@@ -99,14 +118,25 @@ export default function ModelSettings({ catalogue, state, models, onChange, asRu
                 </button>
               ) : null}
               {specIndex === 0 ? (
-                <span className="flex items-center gap-2 sm:ml-auto" data-model-search="">
-                  <span className="font-mono text-caption text-content-muted">Search settings for me</span>
-                  <BoardSlot link={{ setting: 'search' }} placeholder={{ kind: 'cell', subject: 'Search settings for me', width: 110 }}>
-                    {() => (search ? <SearchTag search={search} viewer={viewer} /> : null)}
-                  </BoardSlot>
+                <span className="flex flex-wrap items-center gap-2 sm:ml-auto" data-model-search="">
+                  {canSearch && searchCapability && searchState && onSearch ? (
+                    <SearchSwitch capability={searchCapability} state={searchState} disabled={none} onChange={onSearch} />
+                  ) : (
+                    <>
+                      <span className="font-mono text-caption text-content-muted">Search settings for me</span>
+                      <BoardSlot link={{ setting: 'search' }} placeholder={{ kind: 'cell', subject: 'Search settings for me', width: 110 }}>
+                        {() => (search ? <SearchTag search={search} viewer={viewer} /> : null)}
+                      </BoardSlot>
+                    </>
+                  )}
                 </span>
               ) : null}
             </div>
+            {specIndex === 0 && conflicts.length > 0 && searchCapability ? (
+              <div data-search-conflict="">
+                <InlineFindings findings={[{ setting: 'search', effect: 'block', reasonCode: 'invalid', message: searchCapability.conflict, availability: null }]} viewer={viewer} />
+              </div>
+            ) : null}
             {specIndex === 0 && asRun === 'none' ? (
               <p className="text-body-sm text-content-muted" data-model-as-run="none">As this run: no preset, the libraries&rsquo; defaults. Pick a preset to change them.</p>
             ) : specIndex === 0 && asRun === 'own' ? (
@@ -118,6 +148,7 @@ export default function ModelSettings({ catalogue, state, models, onChange, asRu
               {rows.map((setting, index) => {
                 const key = settingKey(spec.id, setting.id)
                 const applies = settingApplies(catalogue, state, spec.id, setting)
+                const row: SearchRow = searching && searchCapability && searchState ? searchRow(searchCapability, state, searchState, spec.id, setting) : { mode: 'none' }
                 return (
                   <li key={key} className={cn('min-w-0 border-t border-[var(--line)] first:border-t-0 md:[&:nth-child(2)]:border-t-0', index >= PHONE_OPEN_ROWS && !more && 'max-md:hidden')} data-hyper-row={key}>
                     <HyperRow
@@ -129,6 +160,8 @@ export default function ModelSettings({ catalogue, state, models, onChange, asRu
                       off={!applies}
                       readOnly={none}
                       onChange={(next) => setValues(key, next)}
+                      search={row}
+                      onNarrow={(next) => narrow(key, next)}
                     />
                   </li>
                 )
@@ -141,6 +174,7 @@ export default function ModelSettings({ catalogue, state, models, onChange, asRu
       <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-content-muted" data-hyper-legend="">
         <span className="flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-full border-2 border-[var(--accent)]" />Your value</span>
         <span className="flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-3 w-px bg-[var(--line-strong)]" />Library default</span>
+        {searching ? <span className="flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-1.5 w-4 rounded-full bg-[var(--accent)] opacity-40" />Searched range</span> : null}
         <span>Each can try several</span>
       </p>
     </div>
@@ -148,13 +182,41 @@ export default function ModelSettings({ catalogue, state, models, onChange, asRu
 }
 
 /** One catalogue setting on one line: name, value box, its line (library default marked) and range. */
-function HyperRow({ catalogue, model, setting, values, several, off, readOnly, onChange }: { catalogue: SettingsCatalogue; model: string; setting: Setting; values: readonly ParamValue[]; several: boolean; off: boolean; readOnly: boolean; onChange: (next: ParamValue[]) => void }) {
+function HyperRow({ catalogue, model, setting, values, several, off, readOnly, onChange, search = { mode: 'none' }, onNarrow }: { catalogue: SettingsCatalogue; model: string; setting: Setting; values: readonly ParamValue[]; several: boolean; off: boolean; readOnly: boolean; onChange: (next: ParamValue[]) => void; search?: SearchRow; onNarrow?: (next: SearchNarrow | null) => void }) {
   const name = <span className="min-w-0 text-sm leading-tight text-content-primary" title={setting.hint ?? undefined}>{setting.label}</span>
   if (off) {
     return (
       <div className="grid min-h-9 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-1 text-content-muted" data-off-setting={setting.id}>
         {name}
         <span className="rounded border border-dashed border-[var(--line-strong)] px-2 font-mono text-caption">Off for this setup</span>
+      </div>
+    )
+  }
+  if (setting.kind === 'choice' && search.mode === 'options') {
+    const picked = search.options
+    return (
+      <div className="grid min-h-9 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-1" data-search-row="options">
+        {name}
+        <span className="flex flex-wrap gap-1">
+          {setting.options.map((o) => {
+            const on = picked.includes(o.id)
+            return (
+              <button
+                key={o.id}
+                type="button"
+                aria-pressed={on}
+                disabled={readOnly || (on && picked.length === 1)}
+                onClick={() => {
+                  const next = on ? picked.filter((id) => id !== o.id) : setting.options.map((x) => x.id).filter((id) => id === o.id || picked.includes(id))
+                  onNarrow?.(next.length === setting.options.length ? null : { options: next })
+                }}
+                className={cn('min-h-8 rounded border px-2 text-caption text-content-primary', on ? 'border-[var(--accent)]' : 'border-[var(--line)]')}
+              >
+                {o.label}
+              </button>
+            )
+          })}
+        </span>
       </div>
     )
   }
@@ -190,10 +252,10 @@ function HyperRow({ catalogue, model, setting, values, several, off, readOnly, o
     )
   }
   const track = settingTrackSpec(catalogue, model, setting)
-  return <NumberRow name={name} setting={setting} track={track} values={values.map(Number)} several={several} maxValues={catalogue.maxValues} readOnly={readOnly} onChange={onChange} />
+  return <NumberRow name={name} setting={setting} track={track} values={values.map(Number)} several={several} maxValues={catalogue.maxValues} readOnly={readOnly} onChange={onChange} search={search} onNarrow={onNarrow} />
 }
 
-function NumberRow({ name, setting, track, values, several, maxValues, readOnly, onChange }: { name: React.ReactNode; setting: Setting; track: ReturnType<typeof settingTrackSpec>; values: readonly number[]; several: boolean; maxValues: number; readOnly: boolean; onChange: (next: ParamValue[]) => void }) {
+function NumberRow({ name, setting, track, values, several, maxValues, readOnly, onChange, search, onNarrow }: { name: React.ReactNode; setting: Setting; track: ReturnType<typeof settingTrackSpec>; values: readonly number[]; several: boolean; maxValues: number; readOnly: boolean; onChange: (next: ParamValue[]) => void; search: SearchRow; onNarrow?: (next: SearchNarrow | null) => void }) {
   const [draft, setDraft] = useState<string | null>(null)
   const log = track.scale === 'log' && track.min > 0
   const toPos = (v: number) => {
@@ -208,7 +270,10 @@ function NumberRow({ name, setting, track, values, several, maxValues, readOnly,
     return Number(Math.min(track.max, Math.max(track.min, snapped)).toFixed(6))
   }
   const libraryDefault = Number(setting.default)
-  const shown = draft ?? values.join(', ')
+  // ENG-836: while the search is on, a searched setting shows its range; a range typed into any searchable row narrows it.
+  const range = search.mode === 'range' ? search : null
+  const searchable = search.mode !== 'none'
+  const shown = draft ?? (range ? rangeText(range) : values.join(', '))
 
   // Only a real edit commits: tabbing through a box (or a read-only one) must not mark the settings as changed,
   // or Test again would send a `hyper` block the run never had.
@@ -216,18 +281,23 @@ function NumberRow({ name, setting, track, values, several, maxValues, readOnly,
     const edited = draft !== null
     setDraft(null)
     if (readOnly || !edited) return
+    const ranged = searchable ? typedRange(text, setting) : null
+    if (ranged) {
+      if (!range || ranged.min !== range.min || ranged.max !== range.max) onNarrow?.(ranged)
+      return
+    }
     const next = typedSettingValues(text, setting, track, several ? maxValues : 1)
     if (next === null || (next.length === values.length && next.every((v, i) => v === values[i]))) return
     onChange(next)
   }
 
   return (
-    <div className="grid min-h-9 grid-cols-[minmax(0,1fr)_4.5rem] items-center gap-x-3 py-1 sm:grid-cols-[minmax(7rem,1fr)_4.5rem_minmax(6rem,1.2fr)_4.5rem]">
+    <div className="grid min-h-9 grid-cols-[minmax(0,1fr)_4.5rem] items-center gap-x-3 py-1 sm:grid-cols-[minmax(7rem,1fr)_4.5rem_minmax(6rem,1.2fr)_4.5rem]" data-search-row={search.mode === 'none' ? undefined : search.mode}>
       {name}
       <input
         type="text"
         inputMode="decimal"
-        aria-label={`${setting.label}${several ? ', values separated by commas' : ''}`}
+        aria-label={`${setting.label}${range ? ', searched range' : several ? ', values separated by commas' : ''}`}
         readOnly={readOnly}
         value={shown}
         onChange={(e) => setDraft(e.target.value)}
@@ -242,11 +312,13 @@ function NumberRow({ name, setting, track, values, several, maxValues, readOnly,
       <span className="relative hidden h-8 sm:block">
         <span aria-hidden="true" className="absolute inset-x-0 top-1/2 h-px bg-[var(--line-strong)]" />
         <span aria-hidden="true" className="absolute top-1/2 h-3 w-px -translate-y-1/2 bg-content-muted" style={{ left: `${toPos(libraryDefault) * 100}%` }} data-library-default="" />
-        {values.map((v) => (
+        {range ? (
+          <span aria-hidden="true" className="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-[var(--accent)] opacity-40" style={{ left: `${toPos(range.min) * 100}%`, width: `${Math.max(0.01, toPos(range.max) - toPos(range.min)) * 100}%` }} data-search-range="" />
+        ) : values.map((v) => (
           <span key={v} aria-hidden="true" className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--accent)] bg-[var(--surface)]" style={{ left: `${toPos(v) * 100}%` }} />
         ))}
         {/* The line is also a slider for pointer use; the box beside it is the exact, keyboard route. */}
-        {!readOnly && !several ? (
+        {!readOnly && !several && !range ? (
           <input
             type="range"
             min={0}
@@ -264,7 +336,44 @@ function NumberRow({ name, setting, track, values, several, maxValues, readOnly,
   )
 }
 
-/** "Search settings for me": the served tag and its served reason ("Not yet" until ENG-836 adds the switch). */
+/**
+ * "Search settings for me" on: the switch and the configurations each window tries (the served
+ * budgets, the served default first picked). Drawn only once the platform serves it available.
+ */
+function SearchSwitch({ capability, state, disabled, onChange }: { capability: SearchCapability; state: SearchState; disabled: boolean; onChange: (next: SearchState) => void }) {
+  const budgets = capability.budgets.map(String)
+  return (
+    <>
+      <label className="flex min-h-6 cursor-pointer items-center gap-2 font-mono text-caption text-content-primary has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
+        <input
+          type="checkbox"
+          role="switch"
+          checked={state.on && !disabled}
+          disabled={disabled}
+          onChange={(e) => onChange({ ...state, on: e.target.checked })}
+          className="h-4 w-4 accent-[var(--accent)]"
+          data-search-switch=""
+        />
+        Search settings for me
+      </label>
+      {state.on && !disabled ? (
+        <span className="flex items-center gap-2" data-search-budget="">
+          <SegmentedControl
+            options={budgets}
+            optionDetails={Object.fromEntries(budgets.map((b) => [b, { label: b }]))}
+            value={String(state.budget)}
+            onChange={(next) => onChange({ ...state, budget: Number(next) })}
+            ariaLabel="Settings tried per window"
+            analyticsId="model-lab-search-budget"
+          />
+          <span className="text-caption text-content-muted">per window</span>
+        </span>
+      ) : null}
+    </>
+  )
+}
+
+/** "Search settings for me": the served tag and its served reason, while the platform does not serve it available. */
 function SearchTag({ search, viewer }: { search: CapabilitySetting; viewer: Readonly<{ plan: Plan }> }) {
   const tag = capabilityTag(search.availability, viewer)
   return <AvailTag tag={tag.tag} reason={tag.reason} />

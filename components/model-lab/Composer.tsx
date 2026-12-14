@@ -44,6 +44,7 @@ import {
   type UniverseState,
 } from '@/components/model-lab/composer/Steps'
 import { hyperBlock, initialHyper, type HyperState, type SettingsCatalogue } from '@/lib/model-lab/settings'
+import { initialSearch, searchBlock, type SearchState } from '@/lib/model-lab/search'
 import { HOLDOUT_MONTHS, HOLDOUT_OFFERED, RIGORS, parseCheckPolicy } from '@/lib/model-lab/check-policy'
 import { Tag } from '@/components/model-lab/ui'
 import { waitText } from '@/components/model-lab/Problem'
@@ -185,6 +186,8 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   // when the catalogue could not be read here.
   const settingsOff = settings ? !settings.enabled : !capabilities.settingsCatalogue.enabled
   const hyperHeld = again?.hyper !== undefined && again?.hyper !== null && settingsOff
+  // ENG-836: "Search settings for me", off until the reader turns it on; a Test again of a searched run starts on.
+  const [searchState, setSearchState] = useState<SearchState>(() => initialSearch(capabilities.search ?? null, again?.search ?? null))
 
   const [quote, setQuote] = useState<Quote | null>(null)
   const [quoteState, setQuoteState] = useState<QuoteState>('idle')
@@ -263,8 +266,9 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
       ...((HOLDOUT_OFFERED || again?.holdout) && holdout !== null ? { holdout: { months: holdout } } : {}),
       ...(sentence.benchmark === 'ticker' && benchmarkSymbol !== null ? { benchmarkSymbol } : {}),
       ...(hyperAsRun ? withHyper(asRunHyper(again, values.model ?? [])) : offered ? withHyper(hyperBlock(settings, hyper, values.model ?? [])) : {}),
+      ...withSearch(offered ? searchBlock(capabilities.search ?? null, searchState, hyper, settings, values.model ?? []) : null),
     }),
-    [sentence, assets, rigor, values, capabilities, families, diagnostics, again, reuse, initial.mode, initial.thesisId, holdout, benchmarkSymbol, offered, settings, hyper, hyperAsRun]
+    [sentence, assets, rigor, values, capabilities, families, diagnostics, again, reuse, initial.mode, initial.thesisId, holdout, benchmarkSymbol, offered, settings, hyper, hyperAsRun, searchState]
   )
   const draftJson = JSON.stringify(draft)
   const windowKey = universeWindowKey(draft)
@@ -841,6 +845,9 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                       }}
                       asRun={hyperAsRun ? (again?.hyper ? 'own' : 'none') : null}
                       search={settingById.get('search') ?? null}
+                      searchCapability={capabilities.search ?? null}
+                      searchState={searchState}
+                      onSearch={setSearchState}
                       viewer={viewer}
                     />
                   ) : null}
@@ -1241,6 +1248,11 @@ function asRunHyper(again: Draft | null, models: readonly ParamValue[]): ReturnT
 
 function withHyper(block: ReturnType<typeof hyperBlock>): Pick<Draft, 'hyper'> {
   return block ? { hyper: block } : {}
+}
+
+/** ENG-828: the `search` block only while it is on and the platform serves it enabled. */
+function withSearch(block: ReturnType<typeof searchBlock>): Pick<Draft, 'search'> {
+  return block ? { search: block } : {}
 }
 
 /** On Free: the run block a Pro reader sees, made up and blurred, under the prompt that opens it. */

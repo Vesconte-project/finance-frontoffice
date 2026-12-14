@@ -124,6 +124,11 @@ export type FixtureState = Readonly<{
    * failed read) while the platform takes settings.
    */
   settings: 'on' | 'off' | 'absent'
+  /**
+   * ENG-828: "Search settings for me" as served today (`off`: finance-backend `SEARCH_ENABLED = False`,
+   * the setting "Not yet" and a draft with `search` refused) or once the platform turns it on (`on`).
+   */
+  search: 'off' | 'on'
   /** Panels unit: the panels screens (`fixtures/panels.ts`, "review scenarios"). */
   panels: PanelsScenario
   /** Run page: what a variant's bundle holds; `v2` adds the optional engine exports (folds, drivers, cost grid…), `audit` the leakage audit of a thorough run, `no-lag` a v1 bundle whose feature lag was not recorded. */
@@ -189,7 +194,7 @@ export type FixtureState = Readonly<{
 /** `paged`: served in pages of two when no limit is asked, as a long history pages at 25 (BE-4 cursor and next_cursor). */
 export type RunIndexFixture = 'served' | 'paged' | 'absent' | 'fail' | 'timeout' | 'unauthorized'
 
-export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', set: 'plain', review: 'some', checks: 'served', summary: 'served', guards: 'as-run', keep: 'ok', holdout: 'none', settings: 'on', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served', join: 'on', models: 'served', lineup: 'standard', daily: 'drawn', catalogue: 'off', featureUse: 'served', featureStats: 'made-up', remove: 'ok', warnings: 'as-run' }
+export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', set: 'plain', review: 'some', checks: 'served', summary: 'served', guards: 'as-run', keep: 'ok', holdout: 'none', settings: 'on', search: 'off', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served', join: 'on', models: 'served', lineup: 'standard', daily: 'drawn', catalogue: 'off', featureUse: 'served', featureStats: 'made-up', remove: 'ok', warnings: 'as-run' }
 
 const CHOICES = {
   role: ['investor', 'admin'],
@@ -202,6 +207,7 @@ const CHOICES = {
   thesis: ['full', 'new', 'busy', 'failing'],
   composer: ['ok', 'long-list', 'quote-fail', 'refuse-quota', 'refuse-forbidden', 'refuse-unavailable', 'duplicates', 'again-refused', 'again-hyper'],
   settings: ['on', 'off', 'absent'],
+  search: ['off', 'on'],
   // Panels unit.
   panels: ['some', 'many', 'long', 'none', 'empty-library', 'fail', 'tabs-fail', 'few-days'],
   detail: ['v1', 'v2', 'audit', 'no-lag'],
@@ -564,6 +570,7 @@ export class FixtureSource implements ModelLabSource {
     // One switch serves both (backend `compiler.MODEL_SETTINGS_ENABLED`): the route's `enabled` and the catalogue entry's.
     const catalogue = body.settings_catalogue
     if (this.state.settings === 'off' && catalogue && typeof catalogue === 'object' && !Array.isArray(catalogue)) body.settings_catalogue = { ...catalogue, enabled: false }
+    if (this.state.search === 'on') withSearchOn(body)
     // BE-40 with `FEATURE_CATALOGUE_ENABLED` on: the catalogue and its sources, as the backend builds them
     // (the served export carries them since the flag went on); off, the backend's null and no sources.
     if (this.state.capabilities === 'v1') (this.state.catalogue === 'on' ? withBe40Catalogue : withoutCatalogue)(body)
@@ -1157,6 +1164,8 @@ export class FixtureSource implements ModelLabSource {
   async quote(draft: Draft): Promise<Quote> {
     // B4.8: as the platform does while its flag is off.
     if (draft.hyper && this.state.settings === 'off') throw new ModelLabError('invalid')
+    // ENG-828: the composer never sends `search` while the platform serves it off.
+    if (draft.search && this.state.search === 'off') throw new ModelLabError('invalid')
     // composer unit: the quote failing; the renewal day month first (FV-20).
     if (this.state.composer === 'quote-fail') throw new ModelLabError('unavailable')
     // The finding names the same renewal day the allowance meter reads (viewer `periodEndsAt`).
@@ -1733,4 +1742,24 @@ function withGuards(results: TestResults, mode: FixtureState['guards']): TestRes
       }) },
     } : v)),
   }
+}
+
+/**
+ * ENG-828 with `SEARCH_ENABLED` on: the capabilities' `search.enabled` and the Model step's `search`
+ * setting served available, as the backend serves them once the worker rebuilds the block.
+ */
+function withSearchOn(body: Record<string, unknown>): void {
+  const search = body.search
+  if (search && typeof search === 'object' && !Array.isArray(search)) body.search = { ...search, enabled: true }
+  const sections = Array.isArray(body.sections) ? (body.sections as unknown[]) : []
+  body.sections = sections.map((section) => {
+    if (!section || typeof section !== 'object' || !Array.isArray((section as { settings?: unknown }).settings)) return section
+    const s = section as { settings: unknown[] }
+    return {
+      ...s,
+      settings: s.settings.map((setting) =>
+        setting && typeof setting === 'object' && (setting as { id?: unknown }).id === 'search' ? { ...setting, availability: { reason: null, state: 'available' } } : setting
+      ),
+    }
+  })
 }

@@ -129,6 +129,8 @@ export type VariantsTried = Readonly<{
   failed: number
   distinctServedResults: number
   unservedCompletedSlots: number
+  /** ENG-828: configurations tried by "Search settings for me", (budget − 1) per searched variant; 0 from an older backend. */
+  searchTrials: number
   countedTrials: number
 }>
 
@@ -163,9 +165,12 @@ function variantsTried(value: unknown): VariantsTried {
   const keys = ['completed', 'failed', 'distinct_served_results', 'unserved_completed_slots', 'counted_trials'] as const
   if (!keys.every((k) => isCount(value[k]))) fail()
   const n = value as Record<(typeof keys)[number], number>
-  // The contract's sum: distinct results served plus completed slots never served.
-  if (n.counted_trials !== n.distinct_served_results + n.unserved_completed_slots) fail()
-  return { completed: n.completed, failed: n.failed, distinctServedResults: n.distinct_served_results, unservedCompletedSlots: n.unserved_completed_slots, countedTrials: n.counted_trials }
+  // ENG-828: absent from a backend before the search, which counted none.
+  if (value.search_trials !== undefined && !isCount(value.search_trials)) fail()
+  const search = (value.search_trials as number | undefined) ?? 0
+  // The contract's sum: distinct results served, completed slots never served and the search's configurations.
+  if (n.counted_trials !== n.distinct_served_results + n.unserved_completed_slots + search) fail()
+  return { completed: n.completed, failed: n.failed, distinctServedResults: n.distinct_served_results, unservedCompletedSlots: n.unserved_completed_slots, searchTrials: search, countedTrials: n.counted_trials }
 }
 
 const UNREADABLE = 'detail_part_unreadable'

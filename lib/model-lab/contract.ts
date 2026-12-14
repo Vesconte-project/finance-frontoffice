@@ -1,4 +1,5 @@
 import type { HyperBlock } from './settings'
+import type { SearchBlock } from './search'
 import type { CheckSummaryRead } from './check-summary'
 import type { ThesisSentence } from './thesis-sentence'
 import type { Job } from './jobs'
@@ -299,6 +300,8 @@ export type Draft = Readonly<{
   benchmarkSymbol?: string
   /** B4.8: a preset and the model settings changed from it (`lib/model-lab/settings.ts`). Left out unless the platform's settings route says `enabled`. */
   hyper?: HyperBlock
+  /** ENG-828: "Search settings for me" (`lib/model-lab/search.ts`). Left out unless the reader turns it on and the platform serves it as enabled. */
+  search?: SearchBlock
 }>
 
 /** The check ids of policy v1 (finance-backend B2.5, `app/model_lab_checks.py`). */
@@ -591,6 +594,8 @@ export type TrialCounts = Readonly<{
   failed: number
   distinctServedResults?: number | null
   unservedCompletedSlots?: number | null
+  /** ENG-828: configurations tried by "Search settings for me", counted in `countedTrials`; absent from older backends. */
+  searchTrials?: number | null
   countedTrials?: number | null
 }>
 /** Counted at admission. `trialIndexInThesis` counts tests; `thesis` and `family` count variants. */

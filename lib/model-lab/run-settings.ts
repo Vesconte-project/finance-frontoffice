@@ -39,8 +39,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * block, whose keys are the settings catalogue's own (`gbm.max_depth`) and stay as served.
  */
 function draftOf(raw: Record<string, unknown>): unknown {
-  const { hyper, ...rest } = raw
-  return { ...camelizeKeys<Record<string, unknown>>(rest), ...(hyper !== undefined ? { hyper } : {}) }
+  const { hyper, search, ...rest } = raw
+  return { ...camelizeKeys<Record<string, unknown>>(rest), ...(hyper !== undefined ? { hyper } : {}), ...(search !== undefined && search !== null ? { search } : {}) }
 }
 
 /**

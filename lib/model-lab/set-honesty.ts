@@ -34,6 +34,12 @@ export function distinctText(scope: TrialCounts | null | undefined): string | nu
   return `${scope.distinctServedResults.toLocaleString('en-US')} of ${scope.completed.toLocaleString('en-US')} distinct results`
 }
 
+/** "38 from the search": the configurations "Search settings for me" tried, counted as trials (ENG-828). Null when it searched nothing or an older backend. */
+export function searchedText(scope: TrialCounts | null | undefined): string | null {
+  const n = scope?.searchTrials
+  return n ? `${n.toLocaleString('en-US')} from the search` : null
+}
+
 /** "34%": a probability on its own, never a verdict. */
 export const percentText = (p: number) => `${Math.round(p * 100)}%`
 
