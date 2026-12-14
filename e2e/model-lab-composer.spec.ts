@@ -788,8 +788,14 @@ test('Model draws one card per served model, with its tag, its served facts and 
   // ENG-892: what it does and the flexibility from the capabilities, the price from the quote's per_model.
   await expect(gbm.locator('[data-model-fact="what"]')).toContainText('Adds small trees')
   await expect(gbm.getByRole('img', { name: 'Flexibility 5 of 5' })).toBeVisible()
-  await expect(gbm.locator('[data-model-price]')).toContainText(/coins? a variant/)
   await expect(cards.locator('[data-being-built]')).toHaveCount(0)
+  // No stocks yet, so no quote: the price says so in place, never 0.
+  await expect(gbm.locator('[data-model-missing="Price a variant"]')).toContainText('Not calculated')
+  await rail(page).getByRole('button', { name: /Stocks/ }).click()
+  await addStocks(page, ['FXA1', 'FXA2'])
+  await priced(page)
+  await rail(page).getByRole('button', { name: /Model/ }).click()
+  await expect(gbm.locator('[data-model-price]')).toContainText(/\d coins? a variant/)
   await cards.locator('[data-option="forest"]').click()
   await expect(cards.locator('[data-option="forest"]')).toHaveAttribute('aria-pressed', 'true')
   await expect(rail(page)).toContainText('Forest')
