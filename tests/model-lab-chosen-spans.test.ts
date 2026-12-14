@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { chosenSpans, type ChosenSpansBody } from '../lib/model-lab/chosen-spans'
+import { chosenSpans, type ChosenSpansBody, type ChosenSpansPhase } from '../lib/model-lab/chosen-spans'
 import { composerStamp, readDatasetStamp, NOT_SERVED_DATASET, type DatasetStamp } from '../lib/model-lab/dataset'
 import { DEFAULT_FIXTURE_STATE, FixtureSource } from '../lib/model-lab/fixtures/source'
 import { pricesOnFile } from '../lib/model-lab/price-spans'
@@ -34,6 +34,7 @@ function bench() {
   const sent: ChosenSpansBody[] = []
   const waiting: { answer: (r: UniverseResolution) => void; refuse: (e: unknown) => void }[] = []
   const shown: (Resolved | null)[] = []
+  const phases: ChosenSpansPhase[] = []
   let timers: { run: () => void; id: number }[] = []
   let ids = 0
   const spans = chosenSpans({
@@ -42,6 +43,7 @@ function bench() {
       waiting.push({ answer, refuse })
     }),
     show: (r) => void shown.push(r),
+    phase: (p) => void phases.push(p),
     delayMs: DELAY,
     timers: {
       set: (run) => { ids += 1; timers.push({ run, id: ids }); return ids },
@@ -50,7 +52,7 @@ function bench() {
   })
   const settle = () => new Promise((done) => setImmediate(done))
   return {
-    spans, sent, shown, waiting,
+    spans, sent, shown, waiting, phases,
     pending: () => timers.length,
     async fire() {
       const due = timers
@@ -186,4 +188,33 @@ test('a list skipped because its spans are on screen drops an answer still on it
   b.waiting[2].answer({ outcome: 'not_open', rule: { kind: 'list', ref: null, cap: null } })
   await b.settle()
   assert.equal(b.shown.length, before)
+})
+
+test('the list on screen says where it stands: waiting, answered, failed; Try again asks it again (ENG-888)', async () => {
+  const source = new FixtureSource({ ...DEFAULT_FIXTURE_STATE })
+  const b = bench()
+  // Picked: waiting from the moment it changes, through the request, until the answer.
+  b.spans.chosen('list', ['AAPL'])
+  assert.equal(b.phases.at(-1), 'waiting')
+  await b.fire()
+  assert.equal(b.phases.at(-1), 'waiting')
+  b.waiting[0].refuse(new Error('down'))
+  await b.settle()
+  assert.equal(b.phases.at(-1), 'failed')
+  // Try again: the same list is asked again, without the reader changing it.
+  b.spans.retry()
+  assert.equal(b.phases.at(-1), 'waiting')
+  await b.fire()
+  assert.deepEqual(b.sent.map((body) => body.tickers), [['AAPL'], ['AAPL']])
+  b.waiting[1].answer(await source.resolveUniverse({ kind: 'list', ref: null, cap: null }, ['AAPL']))
+  await b.settle()
+  assert.equal(b.phases.at(-1), 'answered')
+  // Try again with nothing failed asks nothing.
+  b.spans.retry()
+  assert.equal(b.pending(), 0)
+  // A stock already answered, removed and added back: answered at once, nothing asked.
+  b.spans.chosen('list', [])
+  assert.equal(b.phases.at(-1), 'idle')
+  b.spans.chosen('list', ['AAPL'])
+  assert.equal(b.phases.at(-1), 'waiting')
 })

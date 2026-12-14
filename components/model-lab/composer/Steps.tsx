@@ -39,7 +39,7 @@ import {
   type SentenceField,
 } from '@/lib/model-lab/composer-steps'
 import type { ConstraintChoices, Scalar } from '@/lib/model-lab/capabilities'
-import { BeingBuiltCell } from '@/components/ui/BeingBuilt'
+import BoardSlot from './BoardSlot'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import { BOARD_WORDS, OFF_REASON_FALLBACK, POSITION_SETTINGS, SETTING_PICKS, TRACK_SETTINGS, offReason, onlyForOtherJob, type BoardWords } from '@/lib/model-lab/composer-board'
 import type { UniverseKind } from '@/lib/model-lab/read-models'
@@ -509,18 +509,18 @@ export function TestingFields({ settings, ctx, holdout, onHoldout, holdoutMonths
           <h3 className="text-card-title text-content-primary">Sealed final year</h3>
           <p className="text-body-sm text-content-muted">Unseen until opened once.</p>
         </div>
-        {onHoldout ? (
-          <SegmentedControl
-            options={['off', ...holdoutMonths.map(String)]}
-            optionDetails={Object.fromEntries([['off', { label: 'Off' }], ...holdoutMonths.map((m) => [String(m), { label: `${m} mo` }])])}
-            value={holdout === null ? 'off' : String(holdout)}
-            onChange={(next) => onHoldout(next === 'off' ? null : Number(next))}
-            ariaLabel="Sealed final year"
-            analyticsId="model-lab-sealed-year"
-          />
-        ) : (
-          <BeingBuiltCell subject="Sealed final year" height={36} className="w-full max-w-[16rem]" />
-        )}
+        <BoardSlot link={{ field: 'holdout' }} placeholder={{ kind: 'cell', subject: 'Sealed final year', height: 36, className: 'w-full max-w-[16rem]' }}>
+          {() => onHoldout ? (
+            <SegmentedControl
+              options={['off', ...holdoutMonths.map(String)]}
+              optionDetails={Object.fromEntries([['off', { label: 'Off' }], ...holdoutMonths.map((m) => [String(m), { label: `${m} mo` }])])}
+              value={holdout === null ? 'off' : String(holdout)}
+              onChange={(next) => onHoldout(next === 'off' ? null : Number(next))}
+              ariaLabel="Sealed final year"
+              analyticsId="model-lab-sealed-year"
+            />
+          ) : null}
+        </BoardSlot>
       </div>
     </div>
   )

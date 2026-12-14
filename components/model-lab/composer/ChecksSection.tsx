@@ -1,10 +1,11 @@
 import MissingValue from '@/components/ui/MissingValue'
-import { BeingBuiltCell } from '@/components/ui/BeingBuilt'
+import BoardSlot from './BoardSlot'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
 import type { Availability } from '@/lib/model-lab/availability'
 import type { CheckPolicy, PolicyCheckId, Quote, Rigor } from '@/lib/model-lab/contract'
 import { CLAIM_CHECKS, PLACEBO_OFFERED, RIGORS, RIGOR_WORDS, STRESS_CHECKS, stressFor, thresholdText } from '@/lib/model-lab/check-policy'
 import { BOARD_CLAIM_ROWS, BOARD_STRESS_ROWS, CHECK_BOARD_WORDS } from '@/lib/model-lab/composer-board'
+import { servedPayload, type ServedPayload } from '@/lib/model-lab/board-elements'
 import { amountFigure } from '@/lib/model-lab/composer-view'
 import { planName } from '@/lib/model-lab/frame'
 import { MISSING_REASON } from '@/lib/missing-value'
@@ -44,6 +45,8 @@ const LEVEL_SUB: Readonly<Record<Rigor, (stress: number) => string>> = {
 export default function ChecksSection({ rigor, onRigor, policy, levels, levelTag, locked = null }: Props) {
   const claims = policy?.claimChecks ?? CLAIM_CHECKS
   const priced = (id: string): id is PolicyCheckId => (claims as readonly string[]).includes(id) || (STRESS_CHECKS as readonly string[]).includes(id)
+  // The checks the quote's policy prices (`check:<id>`): a row it does not price stays Being built.
+  const served = servedPayload({ fields: [...[...BOARD_CLAIM_ROWS, ...BOARD_STRESS_ROWS].filter(priced), ...(PLACEBO_OFFERED ? ['placebo'] : [])].map((id) => `check:${id}`) })
   return (
     <section aria-labelledby="check-depth" className="space-y-3" data-checks="" data-check-policy={policy?.sha256}>
       <h3 id="check-depth" className="text-card-title text-content-primary">Check depth</h3>
@@ -106,13 +109,13 @@ export default function ChecksSection({ rigor, onRigor, policy, levels, levelTag
         <tbody>
           <GroupRow label="Claims" />
           {BOARD_CLAIM_ROWS.map((id) =>
-            priced(id) ? <CheckRow key={id} id={id} rigor={rigor} policy={policy} runs={() => true} locked={locked?.rows.has(id) ?? false} /> : <PendingRow key={id} id={id} />
+            priced(id) ? <CheckRow key={id} id={id} rigor={rigor} policy={policy} runs={() => true} locked={locked?.rows.has(id) ?? false} /> : <PendingRow key={id} id={id} served={served} />
           )}
           <GroupRow label="Stress tests" />
           {BOARD_STRESS_ROWS.map((id) =>
-            priced(id) ? <CheckRow key={id} id={id} rigor={rigor} policy={policy} runs={(level) => stressFor(level, policy).includes(id as never)} locked={locked?.rows.has(id) ?? false} /> : <PendingRow key={id} id={id} />
+            priced(id) ? <CheckRow key={id} id={id} rigor={rigor} policy={policy} runs={(level) => stressFor(level, policy).includes(id as never)} locked={locked?.rows.has(id) ?? false} /> : <PendingRow key={id} id={id} served={served} />
           )}
-          {PLACEBO_OFFERED ? <CheckRow id="placebo" rigor={rigor} policy={policy} runs={(level) => level === 'thorough'} locked={locked?.rows.has('placebo') ?? false} /> : <PendingRow id="placebo" />}
+          {PLACEBO_OFFERED ? <CheckRow id="placebo" rigor={rigor} policy={policy} runs={(level) => level === 'thorough'} locked={locked?.rows.has('placebo') ?? false} /> : <PendingRow id="placebo" served={served} />}
         </tbody>
       </table>
       <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-content-muted" data-check-legend="">
@@ -161,11 +164,11 @@ function CheckRow({ id, rigor, policy, runs, locked = false }: { id: string; rig
 }
 
 /** A board check the quote's policy does not price yet: its row stays, Being built across the levels. */
-function PendingRow({ id }: { id: string }) {
+function PendingRow({ id, served }: { id: string; served: ServedPayload }) {
   return (
     <tr data-check={id} data-check-pending="">
       <th scope="row"><span className={cn(styles.question, 'text-content-muted')}>{CHECK_BOARD_WORDS[id]}</span></th>
-      <td colSpan={3}><BeingBuiltCell subject={CHECK_BOARD_WORDS[id]} height={20} /></td>
+      <td colSpan={3}><BoardSlot link={{ field: `check:${id}` }} payload={served} placeholder={{ kind: 'cell', subject: CHECK_BOARD_WORDS[id], height: 20 }}>{() => null}</BoardSlot></td>
     </tr>
   )
 }

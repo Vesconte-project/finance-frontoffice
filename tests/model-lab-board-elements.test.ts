@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type * as TypeScript from 'typescript'
-import { BOARD_ELEMENTS, BOARD_PAGES, BOARD_VIEWPORTS, SIZE_TOLERANCE, auditBoardElements, requiredAt, type BoardViewport, type FoundElement } from '../lib/model-lab/board-elements'
+import { BOARD_ELEMENTS, BOARD_PAGES, BOARD_VIEWPORTS, SIZE_TOLERANCE, auditBoardElements, isServed, requiredAt, servedLinkOf, servedPayload, type BoardViewport, type FoundElement } from '../lib/model-lab/board-elements'
+import { composerServed } from '../lib/model-lab/composer-served'
+import { DEFAULT_FIXTURE_STATE, FixtureSource } from '../lib/model-lab/fixtures/source'
 import { readRepoFile, ts, walk } from './copy-scan'
 
 /*
@@ -154,6 +156,15 @@ function beingBuiltSentences(file: string): Array<{ text: string; line: number }
       const text = n.children.map((c) => (ts.isJsxText(c) ? c.text : ts.isJsxExpression(c) && c.expression && ts.isStringLiteralLike(c.expression) ? c.expression.text : '{…}')).join('').replace(/\s+/g, ' ').trim()
       out.push({ text, line: source.getLineAndCharacterOfPosition(n.getStart()).line + 1 })
     }
+    // The composer's BoardSlot (ENG-890 U5): a block placeholder's `text`.
+    if (ts.isJsxAttribute(n) && n.name.getText() === 'placeholder' && n.initializer && ts.isJsxExpression(n.initializer) && n.initializer.expression && ts.isObjectLiteralExpression(n.initializer.expression)) {
+      const props = new Map(n.initializer.expression.properties.filter(ts.isPropertyAssignment).map((p) => [p.name.getText(), p.initializer]))
+      const kind = props.get('kind')
+      const text = props.get('text')
+      if (kind && ts.isStringLiteralLike(kind) && ['chart', 'block', 'inline'].includes(kind.text)) {
+        out.push({ text: text && ts.isStringLiteralLike(text) ? text.text : '', line: source.getLineAndCharacterOfPosition(n.getStart()).line + 1 })
+      }
+    }
     ts.forEachChild(n, visit)
   }
   visit(source)
@@ -188,7 +199,8 @@ test('a block drawn only while unserved is served as its parts, and the guard co
 })
 
 test('every Lab "Being built" tells the reader what will appear, in one sentence of 20 words or fewer', () => {
-  const files = [...walk('components/model-lab', /\.tsx$/), ...walk('app/(app)/lab', /\.tsx$/)]
+  // BoardSlot draws its callers' placeholder text; the scan reads that text where it is written.
+  const files = [...walk('components/model-lab', /\.tsx$/), ...walk('app/(app)/lab', /\.tsx$/)].filter((f) => !f.endsWith('/BoardSlot.tsx'))
   const found = files.flatMap((file) => beingBuiltSentences(file).map((s) => ({ ...s, file })))
   // The words it forbids are the ones a team writes; the scan must see the Home's placeholders, or it checks nothing.
   assert.ok(TEAM_WORDS.test('The backend does not serve runs yet.') && !TEAM_WORDS.test('Two runs of one job, side by side.'))
@@ -200,4 +212,82 @@ test('every Lab "Being built" tells the reader what will appear, in one sentence
     assert.ok(text.split(/\s+/).length <= 20, `${where}: over 20 words`)
     assert.equal((text.match(/[.!?](\s|$)/g) ?? []).length, 1, `${where}: one sentence`)
   }
+})
+
+/* ---------- ENG-890 U5: Being built in the composer only where nothing serves the element ---------- */
+
+const COMPOSER_PAGES = BOARD_PAGES.filter((p) => p.startsWith('composer-'))
+
+test('every composer element names what serves it, or is drawn from fixed words', () => {
+  const elements = COMPOSER_PAGES.flatMap((page) => BOARD_ELEMENTS[page])
+  assert.ok(elements.length >= 20, `found ${elements.length}`)
+  for (const e of elements) {
+    assert.ok(e.served || e.drawn === 'content', `${e.id}: no served link`)
+    if (e.served && 'none' in e.served) assert.match(e.served.none, /ENG-\d+/, `${e.id}: a none link names the issue that will serve it`)
+    if (e.served) assert.deepEqual(servedLinkOf(e.id), e.served)
+  }
+  assert.equal(servedLinkOf('composer-job.ideas'), null)
+  assert.equal(servedLinkOf('nowhere.at-all'), null)
+})
+
+test('a fully served composer serves every element with a served link: none of them may be drawn as Being built', async () => {
+  const capabilities = await new FixtureSource({ ...DEFAULT_FIXTURE_STATE }).capabilities()
+  // The default fixture keeps the feature catalogue off (BE-40); a platform with it on serves it.
+  const entry = { id: 'ret_21d' } as unknown as NonNullable<typeof capabilities.features.catalogue>[number]
+  const served = composerServed({
+    capabilities: { ...capabilities, features: { ...capabilities.features, catalogue: [entry] } },
+    settingsRoute: true,
+    describedColumns: [],
+    priceSpans: true,
+    quote: null,
+    newThesis: true,
+    context: null,
+    holdout: true,
+    confidence: 'loading',
+  })
+  const linked = COMPOSER_PAGES.flatMap((page) => BOARD_ELEMENTS[page]).filter((e) => e.served && !('none' in e.served))
+  assert.ok(linked.length >= 15, `found ${linked.length}`)
+  for (const e of linked) assert.ok(isServed(e.served!, served), `${e.id}: served link ${JSON.stringify(e.served)} is not in a fully served payload`)
+  // "Search settings for me" is a served setting (ENG-828): its tag and reason, never Being built.
+  assert.ok(isServed({ setting: 'search' }, served))
+  // A platform without the route, a job without facts, no spans: those links are absent.
+  const older = composerServed({ capabilities: { ...capabilities, jobs: capabilities.jobs.map((j) => ({ ...j, facts: null })) }, settingsRoute: false, describedColumns: [], priceSpans: false, quote: null, newThesis: false, context: null, holdout: false, confidence: { state: 'not-served' } })
+  for (const link of [{ field: 'job.facts' }, { field: 'resolved.price_spans' }, { field: 'thesis.context' }, { field: 'holdout' }, { route: 'settings' }, { route: 'predictions' }]) {
+    assert.equal(isServed(link, older), false, JSON.stringify(link))
+  }
+  // A none link is never served.
+  assert.equal(isServed({ none: 'ENG-364' }, servedPayload({ fields: ['ENG-364'] })), false)
+})
+
+test('nothing in the composer draws Being built except BoardSlot', () => {
+  const files = [...walk('components/model-lab/composer', /\.tsx?$/), 'components/model-lab/Composer.tsx']
+  assert.ok(files.length >= 8, `found ${files.length}`)
+  const FORBIDDEN = /@\/components\/ui\/BeingBuilt|<\s*(BeingBuilt\w*|PendingSetting)\b|\bfunction\s+PendingSetting\b/
+  for (const file of files) {
+    if (file.endsWith('/BoardSlot.tsx')) {
+      assert.match(readRepoFile(file), /@\/components\/ui\/BeingBuilt/, 'BoardSlot draws the placeholders')
+      continue
+    }
+    readRepoFile(file).split('\n').forEach((line, i) => {
+      assert.doesNotMatch(line, FORBIDDEN, `${file}:${i + 1}: Being built outside BoardSlot`)
+    })
+  }
+  // The rule bites: the line it exists to refuse.
+  assert.match("import { BeingBuiltCell } from '@/components/ui/BeingBuilt'", FORBIDDEN)
+  assert.match('<PendingSetting id="window" />', FORBIDDEN)
+})
+
+test('an element drawn only for some jobs is not required on a draft of another job (ENG-906)', () => {
+  const size = (id: string) => requiredAt('composer-target', 'desktop').find((e) => e.id === id)!.size
+  const draw = (ids: readonly string[]) => ids.map((id) => node(id, { width: size(id).width ?? 100, height: size(id).height ?? 24 }))
+  const all = requiredAt('composer-target', 'desktop').map((e) => e.id)
+  assert.ok(all.includes('composer-target.beats-by'))
+  const withoutBeats = draw(all.filter((id) => id !== 'composer-target.beats-by'))
+  // Go up (`judges`): no Beats by at least, and nothing missing.
+  const goUp = auditBoardElements('composer-target', withoutBeats, {}, 'desktop', { benchmarkRole: 'judges' })
+  assert.deepEqual(goUp.missing, [])
+  assert.equal(goUp.states['composer-target.beats-by'], undefined)
+  // Beat a benchmark (`defines_target`), or a role not told: required as before.
+  assert.deepEqual(auditBoardElements('composer-target', withoutBeats, {}, 'desktop', { benchmarkRole: 'defines_target' }).missing, ['composer-target.beats-by'])
+  assert.deepEqual(auditBoardElements('composer-target', withoutBeats).missing, ['composer-target.beats-by'])
 })

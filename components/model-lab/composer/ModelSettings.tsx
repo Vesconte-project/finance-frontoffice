@@ -2,7 +2,10 @@
 
 import { useId, useState } from 'react'
 import SegmentedControl from '@/components/ui/SegmentedControl'
-import { BeingBuiltCell } from '@/components/ui/BeingBuilt'
+import AvailTag from '@/components/model-lab/frame/AvailTag'
+import { capabilityTag, type CapabilitySetting } from '@/lib/model-lab/capabilities'
+import type { Plan } from '@/lib/model-lab/contract'
+import BoardSlot from './BoardSlot'
 import { PhoneMore } from '@/components/model-lab/composer/Steps'
 import { cn } from '@/lib/utils'
 import type { ParamValue } from '@/lib/model-lab/contract'
@@ -35,6 +38,9 @@ type ModelSettingsProps = {
   onChange: (next: HyperState) => void
   /** Test again, before any change: the run's own settings (`own`) or none (`none`, the libraries' defaults). */
   asRun?: 'own' | 'none' | null
+  /** The served `search` setting ("Search settings for me", ENG-828), drawn with its served tag and reason; the switch is ENG-836. */
+  search?: CapabilitySetting | null
+  viewer: Readonly<{ plan: Plan }>
 }
 
 /**
@@ -44,7 +50,7 @@ type ModelSettingsProps = {
  * A changed value turns the preset into "Custom"; picking a preset clears the changes.
  * The presets' served reasons are process notes (dates, tickets) and are not drawn (writer rules).
  */
-export default function ModelSettings({ catalogue, state, models, onChange, asRun = null }: ModelSettingsProps) {
+export default function ModelSettings({ catalogue, state, models, onChange, asRun = null, search = null, viewer }: ModelSettingsProps) {
   const [several, setSeveral] = useState(false)
   const [more, setMore] = useState(false)
   const listId = useId()
@@ -93,9 +99,11 @@ export default function ModelSettings({ catalogue, state, models, onChange, asRu
                 </button>
               ) : null}
               {specIndex === 0 ? (
-                <span className="flex items-center gap-2 sm:ml-auto">
+                <span className="flex items-center gap-2 sm:ml-auto" data-model-search="">
                   <span className="font-mono text-caption text-content-muted">Search settings for me</span>
-                  <BeingBuiltCell subject="Search settings for me" width={110} />
+                  <BoardSlot link={{ setting: 'search' }} placeholder={{ kind: 'cell', subject: 'Search settings for me', width: 110 }}>
+                    {() => (search ? <SearchTag search={search} viewer={viewer} /> : null)}
+                  </BoardSlot>
                 </span>
               ) : null}
             </div>
@@ -254,4 +262,10 @@ function NumberRow({ name, setting, track, values, several, maxValues, readOnly,
       <span className="hidden font-mono text-caption tabular-nums text-content-muted sm:block">{`${track.min}–${track.max}`}</span>
     </div>
   )
+}
+
+/** "Search settings for me": the served tag and its served reason ("Not yet" until ENG-836 adds the switch). */
+function SearchTag({ search, viewer }: { search: CapabilitySetting; viewer: Readonly<{ plan: Plan }> }) {
+  const tag = capabilityTag(search.availability, viewer)
+  return <AvailTag tag={tag.tag} reason={tag.reason} />
 }

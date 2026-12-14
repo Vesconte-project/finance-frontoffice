@@ -15,9 +15,17 @@ type Resolved = Extract<UniverseResolution, { outcome: 'resolved' }>
 type Timers = Readonly<{ set(run: () => void, ms: number): unknown; clear(handle: unknown): void }>
 export type ChosenSpansBody = Readonly<{ rule: UniverseRule; tickers: readonly string[] }>
 
+/**
+ * Where the list on screen stands (ENG-888): nothing to ask (`idle`), asked or about to be
+ * (`waiting`), its answer in (`answered`, spans or none), or the ask failed (`failed`).
+ */
+export type ChosenSpansPhase = 'idle' | 'waiting' | 'answered' | 'failed'
+
 export type ChosenSpans = Readonly<{
   /** The kind and stocks on screen now: a hand-picked list is asked after the wait; anything else clears. */
   chosen(kind: UniverseKind, tickers: readonly string[]): void
+  /** Ask the list on screen again, after a failure. */
+  retry(): void
   /** The composer left: nothing asked lands. */
   leave(): void
 }>
@@ -29,6 +37,8 @@ export function chosenSpans(deps: {
    * before can land while the next one waits: the chart draws only the stocks still chosen.
    */
   show: (resolution: Resolved | null) => void
+  /** Where the list on screen stands; called on every change. */
+  phase?: (phase: ChosenSpansPhase) => void
   delayMs: number
   timers?: Timers
 }): ChosenSpans {
@@ -39,6 +49,9 @@ export function chosenSpans(deps: {
   let asked: string | null = null
   /** The stocks the answer on screen has a span for: a list made only of them asks nothing. */
   let have: ReadonlySet<string> = new Set()
+  /** The last kind and stocks on screen, for Try again. */
+  let last: Readonly<{ kind: UniverseKind; tickers: readonly string[] }> | null = null
+  const phase = (next: ChosenSpansPhase) => deps.phase?.(next)
   const drop = () => {
     if (pending !== null) timers.clear(pending)
     pending = null
@@ -57,16 +70,19 @@ export function chosenSpans(deps: {
       // chosen keep their rows); no answer for a list since changed leaves the screen to the next one.
       if (resolution.outcome === 'resolved') show(resolution)
       else if (asked === key) show(null)
+      if (asked === key) phase('answered')
     } catch {
       // A failure for a list the reader has since changed leaves the answer on screen to the next one.
       if (!gate.current(ticket) || asked !== key) return
       asked = null
       show(null)
+      phase('failed')
     }
   }
 
-  return {
+  const api: ChosenSpans = {
     chosen(kind, tickers) {
+      last = { kind, tickers }
       const key = CHOSEN_KINDS.includes(kind) && tickers.length > 0 ? JSON.stringify([kind, tickers]) : null
       if (key === asked) return
       drop()
@@ -74,20 +90,27 @@ export function chosenSpans(deps: {
       if (key === null) {
         gate.cancel()
         show(null)
+        phase('idle')
         return
       }
       // Stocks removed from a list already answered: their spans are on screen, nothing to ask.
       // An answer still on its way would replace them, so it is dropped.
       if (tickers.every((t) => have.has(t))) {
         gate.cancel()
+        phase('answered')
         return
       }
       // The answer on screen stays until the new one lands: rows of stocks still chosen keep their spans.
       const list = [...tickers]
+      phase('waiting')
       pending = timers.set(() => {
         pending = null
         void ask(key, kind, list)
       }, deps.delayMs)
+    },
+    retry() {
+      if (asked !== null || !last) return
+      api.chosen(last.kind, last.tickers)
     },
     leave() {
       drop()
@@ -96,4 +119,5 @@ export function chosenSpans(deps: {
       have = new Set()
     },
   }
+  return api
 }
