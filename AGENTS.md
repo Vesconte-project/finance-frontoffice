@@ -4,19 +4,22 @@
 
 The Company OS preflight, its pinned bootstrap, and Airtable governance have
 been retired. Use Linear issues and Francisco's requests as the sources of work.
-Plans and architecture are in [Agents OS on Notion](https://app.notion.com/p/4268c18836c881c0b3bcdf755dc13ff0).
+Knowledge lives in Notion, starting at the [Início](https://app.notion.com/p/3c18c18836c881a89630ff71059d1a4a) page.
 
 "Company OS" now names only the governance layer kept in the `company-os` repository
 (agent profiles and mandate templates). Its preflight, pinned bootstrap and Airtable
 governance are retired. No rule in this repository requires reading `company-os`.
 
-Merges to `main`, production operations, credential changes, and spending remain
-with Francisco unless he explicitly delegates them. The rest of this file applies.
+Agents merge their own PRs to `main` once CI is green. Other production
+operations, credential changes, and spending remain with Francisco unless he
+explicitly delegates them. The rest of this file applies.
 
 ## Where things live
 
 - Work and status: the Linear issue. The next step: the PR description.
-- Decisions: the Decision Register in Notion. Only Francisco confirms a decision.
+- Decisions: the Decisões database in Notion, with levels 1–3. Level 1 follows a
+  fixed rule, level 2 belongs to the domain's responsible agent, and level 3 to
+  Francisco. Level 0 is what an agent decides in its own work; it stays in the PR.
 - Rules an agent must follow: this file.
 - Investigations, research, plans, round briefs, critiques, session logs and handoffs:
   Notion, never this repository.
@@ -32,7 +35,7 @@ Before any UI, page or visual change, read `docs/design/playbook.md` and
 `docs/design/founder-verdicts.md`, and load the catalog skills `vesconte-ui-builder`,
 `vesconte-ui-writer` and `vesconte-ui-critic` (plus `vesconte-ui-orchestrator` when you
 run a wave). After any founder verdict on a visual result, record it the same day in the
-Decision Register in Notion, in his own words, and turn it into a rule or test in this
+Decisões database in Notion, in his own words, and turn it into a rule or test in this
 repository (`docs/design/founder-verdicts.md`, "How to add a verdict").
 
 ## Route the work first

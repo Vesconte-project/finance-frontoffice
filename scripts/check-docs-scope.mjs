@@ -61,7 +61,7 @@ export function findDisallowed(files) {
 export const GUIDANCE = [
   'Only documentation that describes the code as it is belongs here (AGENTS.md, "Where things live").',
   'Work, status and next steps: the Linear issue or the PR description.',
-  'Decisions: the Decision Register in Notion.',
+  'Decisions: the Decisões database in Notion.',
   'Research, plans, briefs, critiques, logs and handoffs: the Notion archive.',
   'A new design doc or docs folder needs the allowlist in scripts/check-docs-scope.mjs changed in review.',
 ].join('\n')
