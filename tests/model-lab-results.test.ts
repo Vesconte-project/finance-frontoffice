@@ -151,7 +151,7 @@ test('every reason code of the platform has words, and an unknown code is not pr
     'benchmark_is_cash', 'benchmark_completeness_unknown', 'benchmark_days_missing', 'benchmark_series_invalid',
     'undefined_no_volatility', 'no_activity', 'benchmark_incomplete', 'daily_series_incomplete', 'variants_use_different_periods',
     'variants_use_different_benchmarks_or_periods', 'daily_series_not_exported', 'daily_series_invalid', 'no_active_positions',
-    'symbol_summary_invalid', 'test_purged', 'not_recorded', 'not_built',
+    'symbol_summary_invalid', 'test_purged', 'not_recorded', 'not_built', 'long_short_not_comparable',
   ]
   const unknown = reasonText(undefined)
   for (const code of codes) assert.notEqual(reasonText(code), unknown, code)

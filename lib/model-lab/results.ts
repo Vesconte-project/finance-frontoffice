@@ -864,6 +864,8 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   benchmark_series_unavailable: { word: MISSING_REASON.notReported, detail: 'No benchmark line for this run.' },
   daily_gross_unavailable: { word: MISSING_REASON.notRecorded, detail: 'Returns before costs were not kept.' },
   daily_costs_unavailable: { word: MISSING_REASON.notRecorded, detail: 'Daily costs were not kept.' },
+  // ENG-1000: gross exposure counts shorts, so a long-short run has no fair same-exposure benchmark.
+  long_short_not_comparable: { word: MISSING_REASON.notCalculated, detail: 'Gross exposure counts shorts, so a long-short run has no fair match.' },
   // FO-4: why a run context block is absent (finance-backend regimes, seed variance, benchmarks).
   no_market_context: { word: MISSING_REASON.notCalculated, detail: 'This run had no market condition to label.' },
   model_has_no_seed: { word: MISSING_REASON.notCalculated, detail: 'This model has no seed to change.' },

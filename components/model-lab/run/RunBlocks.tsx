@@ -403,7 +403,7 @@ export function runParts({ results, variant: v, detail, evidence, ledger, holdOu
         drawdown={series?.drawdown ?? null}
         benchmarkDrawdown={benchLine ? { name: benchmark, series: fallFromHigh(benchLine) } : null}
         exposure={series?.grossExposure ?? null}
-        label={`Growth after costs, before costs and of ${benchmark}, the fall below each high and the share invested${range ? `, ${range}` : ''}`}
+        label={`Growth after costs, before costs and of ${benchmark}, the fall below each high and gross exposure${range ? `, ${range}` : ''}`}
       />
     ) : (
       <Part name="Daily path" absent={v.unavailable.series ?? why('series.netEquity') ?? 'not_recorded'} />
@@ -412,11 +412,14 @@ export function runParts({ results, variant: v, detail, evidence, ledger, holdOu
       <div className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
         {series?.grossEquity ? null : <Part name="Before costs line" absent={why('series.grossEquity') ?? 'not_recorded'} />}
         {series?.drawdown ? null : <Part name="Below its last high" absent={why('series.drawdown') ?? 'not_recorded'} />}
-        {series?.grossExposure ? null : <Part name="Share invested" absent={why('series.grossExposure') ?? 'not_recorded'} />}
+        {series?.grossExposure ? null : <Part name="Gross exposure" absent={why('series.grossExposure') ?? 'not_recorded'} />}
       </div>
     ),
     outcomeChecks: <FamilyCheckRows checks={familyChecksIn(families, 'outcome')} pickedAfter={!!families?.claim.pickedAfterResults} />,
-    outcomeNotBuilt: <NotBuilt names={[`${benchmark} at the same share invested`]} />,
+    // ENG-1000: a long-short run serves no same-exposure line, with its reason; it is not a part still to build.
+    outcomeNotBuilt: why('series.sameExposureBenchmarkEquity') === 'long_short_not_comparable'
+      ? <Part name={`${benchmark} at the same exposure`} absent="long_short_not_comparable" />
+      : <NotBuilt names={[`${benchmark} at the same exposure`]} />,
     ledger: (
       <dl className="flex flex-wrap gap-x-10 gap-y-4" data-ledger="">
         <Fact label={`This ${RUN.one}`}>

@@ -116,7 +116,7 @@ export const PARAMS: readonly ParamDef[] = [
   num('cool', 'signal', 'Cool-off after selling', 'Days to wait before buying the same stock again.', 'lab', true, 'days', [0, 2, 5], 0, 30, 1, [0], 'sqrt'),
   choice('decay', 'signal', 'If the model is fading', 'What to do when the model starts to fade.', 'advanced', true, [['ignore', 'Ignore it'], ['reduce', 'Halve the position'], ['suppress', 'Stand aside']], ['ignore']),
   choice('sizing', 'signal', 'Position size', 'Fixed, or larger when the model is more sure.', 'advanced', false, [['constant', 'Fixed'], ['conviction', 'Scale with confidence']], ['constant']),
-  num('maxexp', 'signal', 'Maximum invested', 'The most of the portfolio that can be in positions.', 'advanced', true, '%', [50, 100], 10, 100, 1, [100]),
+  num('maxexp', 'signal', 'Maximum gross exposure', 'Longs plus shorts, as a share of the portfolio.', 'advanced', true, '%', [50, 100], 10, 100, 1, [100]),
   num('cost', 'backtest', 'Trading cost', 'Charged whenever a position changes. 1 bps is 0.01%.', 'advanced', true, 'bps', [1, 5, 10], 0, 100, 0.5, [5], 'sqrt', [1, 10]),
   num('slip', 'backtest', 'Slippage', 'The price moving against you while you trade.', 'advanced', true, 'bps', [0, 2, 5], 0, 100, 0.5, [2], 'sqrt', [0, 5]),
   choice('exec', 'backtest', 'When trades happen', 'Trading at the same close the signal used is optimistic.', 'advanced', true, [['signal_close', 'Same close'], ['next_close', 'Next close'], ['next_open', 'Next open']], ['next_close']),
