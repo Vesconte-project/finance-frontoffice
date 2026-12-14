@@ -27,6 +27,7 @@ import Skeleton from '@/components/ui/Skeleton'
 import { confidenceScale, emaSmooth, heldDays, heldSpans, rulesNotDrawn, type ConfidenceRead, type ConfidenceRuleSettings } from '@/lib/model-lab/confidence'
 import type { ThesisContext } from '@/lib/model-lab/theses'
 import { runContextView, type ContextPart } from '@/lib/model-lab/thesis-context-view'
+import { modelCardView, type ModelCardPrice } from '@/lib/model-lab/model-card'
 
 /*
  * The round-3 composer boards' blocks (Composer1..7) beyond the settings themselves. Each
@@ -760,17 +761,27 @@ export function RoundTrip({ cost, slip }: { cost: number; slip: number }) {
 
 /**
  * Composer5: what one model's card holds under its name. The served option gives the name, its
- * note and its tag; what it does, how flexible it is and its price per variant are not served,
- * so each keeps its slot as Being built.
+ * note, its tag, what it does and how flexible it is; the quote's `per_model` gives the price of
+ * one variant (finance-backend ENG-892). A null shows its served reason; a field an older backend
+ * does not send keeps its slot as Being built.
  */
-export function ModelCardBody({ option, viewer }: { option: CapabilityOption; viewer: Viewer }) {
+export function ModelCardBody({ option, viewer, price }: { option: CapabilityOption; viewer: Viewer; price: ModelCardPrice }) {
   const tag = capabilityTag(option.availability, viewer)
+  const view = modelCardView(option, price)
   return (
     <span className="flex flex-col gap-1.5 text-left" data-model-card={String(option.id)}>
-      <BeingBuiltCell subject="What it does" height={22} className="w-full" />
+      {view.whatItDoes.kind === 'value' ? (
+        <span className="text-caption text-content-muted" data-model-fact="what">{view.whatItDoes.value}</span>
+      ) : (
+        <CardFactGap part={view.whatItDoes} subject="What it does" className="w-full" />
+      )}
       <span className="inline-flex max-w-full min-w-0 items-center gap-2 font-mono text-caption text-content-muted">
         Flexible
-        <BeingBuiltCell subject="Flexibility" height={22} className="w-24 max-w-full" />
+        {view.flexibility.kind === 'value' ? (
+          <FlexibilityMark level={view.flexibility.value.level} max={view.flexibility.value.max} />
+        ) : (
+          <CardFactGap part={view.flexibility} subject="Flexibility" className="w-24 max-w-full" />
+        )}
       </span>
       {option.note ? (
         <span className="flex items-start gap-1.5 text-caption text-content-primary" data-model-note="">
@@ -781,10 +792,36 @@ export function ModelCardBody({ option, viewer }: { option: CapabilityOption; vi
       {/* FV-35 length: the price cell shares its line with the tag; narrow cards (phone) wrap them. */}
       <span className="flex min-w-0 flex-wrap items-center justify-between gap-1.5">
         <AvailTag tag={tag.tag} reason={tag.reason} />
-        <BeingBuiltCell subject="Price a variant" width={96} height={22} className="max-w-full" />
+        {view.price.kind === 'value' ? (
+          <span className="font-mono text-caption tabular-nums text-content-primary" data-model-price="">{view.price.value} a variant</span>
+        ) : view.price.kind === 'loading' ? (
+          <Skeleton className="h-[22px] w-24 max-w-full" />
+        ) : (
+          <CardFactGap part={view.price} subject="Price a variant" width={96} className="max-w-full" />
+        )}
       </span>
     </span>
   )
+}
+
+/** Composer5 flexibility: the served level as filled squares on its served scale, 1 stiff to `max`. */
+function FlexibilityMark({ level, max }: { level: number; max: number }) {
+  return (
+    <span role="img" aria-label={`Flexibility ${level} of ${max}`} className="inline-flex items-center gap-1.5" data-model-flex={level}>
+      <span aria-hidden="true" className="inline-flex items-center gap-0.5">
+        {Array.from({ length: max }, (_, i) => (
+          <i key={i} className={cn('block h-2.5 w-2.5 rounded-[1px] border', i < level ? 'border-[var(--text)] bg-[var(--text)]' : 'border-[var(--line-strong)]')} />
+        ))}
+      </span>
+      <span aria-hidden="true" className="tabular-nums">{level}/{max}</span>
+    </span>
+  )
+}
+
+/** A model-card fact that is not a value: its served reason in place, or Being built at its size. */
+function CardFactGap({ part, subject, width, className }: { part: Exclude<ModelCardPrice, { kind: 'value' | 'loading' }>; subject: string; width?: number; className?: string }) {
+  if (part.kind === 'missing') return <span className="inline-flex items-center" data-model-missing={subject}><MissingValue variant="label" reason={part.word} detail={part.detail} subject={subject} /></span>
+  return <BeingBuiltCell subject={subject} width={width} height={22} className={className} />
 }
 
 /** Composer3 "Judge against": a benchmark card's line under its ticker, and the served tag. */

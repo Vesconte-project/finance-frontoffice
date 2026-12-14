@@ -98,7 +98,23 @@ export type CapabilityUniverse = Readonly<{
 export const SETTING_KINDS = ['number', 'choice', 'list', 'flags', 'boolean', 'reference', 'universe', 'settings_catalogue'] as const
 export type SettingKind = (typeof SETTING_KINDS)[number]
 
-export type CapabilityOption = Readonly<{ id: string | number; label: string | null; availability: CapabilityAvailability; note: string | null }>
+/** A model's flexibility on the served ordinal scale (finance-backend ENG-892): 1 stiff up to `max`. */
+export type ModelFlexibility = Readonly<{ level: number; max: number }>
+
+/**
+ * A served option. The three model facts (finance-backend ENG-892, `model` options only) are absent
+ * from an older payload (undefined: the card keeps Being built), and null with `factsReason` when the
+ * backend does not describe the model.
+ */
+export type CapabilityOption = Readonly<{
+  id: string | number
+  label: string | null
+  availability: CapabilityAvailability
+  note: string | null
+  whatItDoes?: string | null
+  flexibility?: ModelFlexibility | null
+  factsReason?: string | null
+}>
 
 export type CapabilitySetting = Readonly<{
   id: string
@@ -348,7 +364,21 @@ function readOption(raw: Json): CapabilityOption | typeof RETIRED {
   if (!isText(raw.id) && !isNumber(raw.id)) fail()
   const state = readAvailability(raw.availability)
   if (state === RETIRED) return RETIRED
-  return { id: raw.id, label: textOrNull(raw.label), availability: state, note: textOrNull(raw.note) }
+  const option: CapabilityOption = { id: raw.id, label: textOrNull(raw.label), availability: state, note: textOrNull(raw.note) }
+  return raw.what_it_does === undefined && raw.flexibility === undefined && raw.facts_reason === undefined ? option : { ...option, ...readModelFacts(raw) }
+}
+
+/**
+ * ENG-892: what a model does and how far it bends. A fact that does not read is null, never a
+ * failed catalogue: the card then shows the served reason, or "Not known" without one.
+ */
+function readModelFacts(raw: Json): Pick<CapabilityOption, 'whatItDoes' | 'flexibility' | 'factsReason'> {
+  const whatItDoes = typeof raw.what_it_does === 'string' && raw.what_it_does.trim() ? raw.what_it_does : null
+  const flex = raw.flexibility
+  const flexibility = isRecord(flex) && Number.isInteger(flex.max) && Number.isInteger(flex.level) && (flex.max as number) >= 1 && (flex.level as number) >= 1 && (flex.level as number) <= (flex.max as number)
+    ? { level: flex.level as number, max: flex.max as number }
+    : null
+  return { whatItDoes, flexibility, factsReason: typeof raw.facts_reason === 'string' ? raw.facts_reason : null }
 }
 
 /** A served step is a positive number; anything else reads as none. */
