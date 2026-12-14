@@ -1,5 +1,5 @@
 import { camelKey, camelizeKeys } from './case'
-import { ModelLabError, type Sparkline, type ThesisStatus, type ThesisSummary } from './contract'
+import { ModelLabError, type ServedBenchmark, type Sparkline, type ThesisStatus, type ThesisSummary } from './contract'
 import { readJob } from './jobs'
 import type { ThesisSentence } from './thesis-sentence'
 import { numbers as runNumbers, type RunNumbers } from './run-index'
@@ -57,6 +57,10 @@ function sparkline(value: unknown): Sparkline | null {
 /** The reason a field an older backend does not send carries: the page draws it "Being built". */
 export const LINE_NOT_SERVED = 'not_served'
 
+/** finance-backend #289 `RunBenchmark`: a kind word and a symbol or null. */
+export const isServedBenchmark = (x: unknown): x is ServedBenchmark =>
+  isRecord(x) && isText(x.kind) && (x.symbol === null || isText(x.symbol))
+
 const isRange = (x: unknown): x is [number, number] => Array.isArray(x) && x.length === 2 && isNumber(x[0]) && isNumber(x[1]) && x[0] <= x[1]
 
 /** A BE-38 field: its value, or null with its reason (a null without one fails); absent is not served. */
@@ -92,11 +96,16 @@ export function parseThesisSummary(raw: unknown): ThesisSummary {
   const interval = served(raw.excess_points_interval_90, 'excessPointsInterval90', unavailable, isRange)
   const models = served(raw.models, 'models', unavailable, (x): x is string[] => Array.isArray(x) && x.length > 0 && x.every(isText))
   const horizons = served(raw.horizons, 'horizons', unavailable, (x): x is number[] => Array.isArray(x) && x.length > 0 && x.every((h) => isCount(h) && h > 0))
+  // finance-backend #289, additive: absent on an older backend, read as not served (the pages fall back to the sentence).
+  const benchmark = served(raw.benchmark, 'benchmark', unavailable, isServedBenchmark)
+  const benchmarksMixed = served(raw.benchmarks_mixed, 'benchmarksMixed', unavailable, (x): x is boolean => typeof x === 'boolean')
   return {
     excessPoints,
     excessPointsInterval90: interval ? [interval[0], interval[1]] : null,
     models,
     horizons,
+    benchmark: benchmark ? { kind: benchmark.kind, symbol: benchmark.symbol } : null,
+    benchmarksMixed,
     id: raw.id,
     statement: raw.statement,
     sentence: camelizeKeys<ThesisSentence>(raw.sentence),

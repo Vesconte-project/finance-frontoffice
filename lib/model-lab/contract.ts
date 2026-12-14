@@ -61,6 +61,16 @@ export type CheckState = 'holds' | 'partly' | 'fails'
 
 export type Sparkline = Readonly<{ thesis: readonly number[]; benchmark: readonly number[] }>
 
+/**
+ * The benchmark a run or a thesis line is judged against, from the stored draft (finance-backend
+ * #289, `RunBenchmark`; ENG-967). `kind` is the draft's choice (`market`, `big-tech`,
+ * `total-market`, `small-caps`, `ticker`, `peers`, `cash`; one a newer backend adds reads as
+ * itself); `symbol` the catalogue ETF or the chosen ticker, null for `peers` and `cash`. Two
+ * results compare only when kind and symbol are both equal, and two `peers` results only within
+ * one thesis with one list.
+ */
+export type ServedBenchmark = Readonly<{ kind: string; symbol: string | null }>
+
 export type ThesisSummary = Readonly<{
   id: string
   statement: string
@@ -100,6 +110,18 @@ export type ThesisSummary = Readonly<{
   models?: readonly string[] | null
   /** The line's run's label horizon in sessions, one entry (BE-38). */
   horizons?: readonly number[] | null
+  /**
+   * The benchmark of the thesis's latest visible run that is not a signal test (finance-backend
+   * #289). Null with `unavailable.benchmark`; `not_served` from an older backend; absent in hand-made rows.
+   */
+  benchmark?: ServedBenchmark | null
+  /**
+   * Whether the thesis's visible runs were judged against more than one benchmark. Only `false`
+   * lets the line share a scale with other theses, and only then is `benchmark` also the
+   * benchmark of the run `testId` names. Null with `unavailable.benchmarksMixed`
+   * (`not_recorded`, or `not_served` from an older backend); absent in hand-made rows.
+   */
+  benchmarksMixed?: boolean | null
 }>
 
 export type EvidenceCheck = Readonly<{
