@@ -87,7 +87,7 @@ function Value({ item, measure }: { item: RunIndexItem; measure: Measure }) {
   return <MeasureValue value={value} kind={measure.kind} />
 }
 
-function RunRow({ item, pick, measure, color, folded = false }: { item: RunIndexItem; pick: boolean; measure: Measure; color: string; folded?: boolean }) {
+function RunRow({ item, pick, measure, color, folded = false, scaled = true }: { item: RunIndexItem; pick: boolean; measure: Measure; color: string; folded?: boolean; scaled?: boolean }) {
   const day = formatDay(item.at)
   const name = runName(item)
   const label = `${name}${day ? `, ${day}` : ''}`
@@ -103,7 +103,7 @@ function RunRow({ item, pick, measure, color, folded = false }: { item: RunIndex
       </td>
       <td className={cn(CELL, 'text-body-sm text-content-primary', WIDE)}><Compared item={item} field="models" subject="Model" element="runs.model" /></td>
       <td className={cn(CELL, 'font-mono text-[13px] text-content-primary', WIDE)}><Compared item={item} field="horizons" subject="Horizon" element="runs.horizon" /></td>
-      <td className={cn(CELL, 'w-36 min-w-36', WIDE)}><Points item={item} measure={measure} color={color} /></td>
+      <td className={cn(CELL, 'w-36 min-w-36', WIDE)}>{scaled ? <Points item={item} measure={measure} color={color} /> : null}</td>
       <td className={cn(CELL, 'text-left font-mono text-[13px] tabular-nums')} data-run-value=""><Value item={item} measure={measure} /></td>
       <td className={cn(NUMBER, WIDE)}>{item.cost === null ? <MissingValue reason={MISSING_REASON.notRecorded} subject="Coins" /> : item.cost.toFixed(2)}</td>
       <td className={`${CELL} text-center`}>{item.kept ? <Check role="img" aria-label="Kept" className="mx-auto h-4 w-4 text-content-primary" strokeWidth={2} /> : <span className="sr-only">Not kept</span>}</td>
@@ -147,6 +147,7 @@ export default function RunsTable({
   phoneOpen,
   phoneHeads = true,
   grouped = true,
+  scaled = true,
 }: {
   groups: readonly ThesisRuns[]
   facts: ReadonlyMap<string, ThesisFacts>
@@ -161,6 +162,8 @@ export default function RunsTable({
   phoneHeads?: boolean
   /** Group by thesis (the board's default); false: one list, newest first, each row naming its thesis's mark. */
   grouped?: boolean
+  /** False: the runs' benchmarks are not known, so none is placed on a scale with another; their numbers stay (ENG-967). */
+  scaled?: boolean
 }) {
   const columns = (pick ? 1 : 0) + 9
   // At most three family hues on the screen (FV-35): the first three groups' families, top down.
@@ -185,7 +188,7 @@ export default function RunsTable({
               {groups.some((g) => g.runs.some((r) => r.unavailable.models === NOT_SERVED)) ? <BeingBuiltHead element="runs.model-head">Model</BeingBuiltHead> : 'Model'}
             </th>
             <th scope="col" className={cn('px-2 sm:px-3 py-2 text-left font-normal', WIDE)}>Horizon</th>
-            <th scope="col" className={cn('px-3 py-1 font-normal', WIDE)}><AxisHead measure={measure} /></th>
+            <th scope="col" className={cn('px-3 py-1 font-normal', WIDE)}>{scaled ? <AxisHead measure={measure} /> : <span className="sr-only">No scale</span>}</th>
             <th scope="col" className="whitespace-nowrap px-2 sm:px-3 py-2 text-left font-normal" {...boardElement('runs.measure')}>
               {/* A phone has no room for the measure's whole name: its first word, the whole name for assistive technology. */}
               <span className="sm:hidden" aria-hidden="true">{measure.kind === 'points' ? 'Points' : 'Return'}</span>
@@ -198,7 +201,7 @@ export default function RunsTable({
         </thead>
         {flat ? (
           <tbody data-thesis-group="all">
-            {flat.map((item, i) => <RunRow key={item.testId} item={item} pick={pick} measure={measure} color={colorOf(item.thesisId)} folded={phoneOpen !== undefined && i >= phoneOpen} />)}
+            {flat.map((item, i) => <RunRow key={item.testId} item={item} pick={pick} measure={measure} color={colorOf(item.thesisId)} folded={phoneOpen !== undefined && i >= phoneOpen} scaled={scaled} />)}
           </tbody>
         ) : (
           groups.map((group, g) => {
@@ -233,7 +236,7 @@ export default function RunsTable({
                     </span>
                   </th>
                 </tr>
-                {group.runs.map((item, i) => <RunRow key={item.testId} item={item} pick={pick} measure={measure} color={colorOf(group.thesisId)} folded={phoneOpen !== undefined && before[g] + i >= phoneOpen} />)}
+                {group.runs.map((item, i) => <RunRow key={item.testId} item={item} pick={pick} measure={measure} color={colorOf(group.thesisId)} folded={phoneOpen !== undefined && before[g] + i >= phoneOpen} scaled={scaled} />)}
               </tbody>
             )
           })

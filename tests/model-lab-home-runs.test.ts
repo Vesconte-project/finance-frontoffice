@@ -4,13 +4,14 @@ import { parseCapabilities } from '../lib/model-lab/capabilities'
 import { ModelLabError, type ThesisSummary } from '../lib/model-lab/contract'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, fixtureWorldName, parseFixtureState, resetFixtureWorld, worldNamed, type FixtureState } from '../lib/model-lab/fixtures/source'
-import { benchmarkGroups, benchmarkSymbol, formatMeasure, groupMeasure, jobsToRead, latestPair, lineBand, lineBenchmark, measureFor, modelShort, position, rangeKey, rangeRows, runsByBenchmark, thesisRuns, tickLabel, totalRuns } from '../lib/model-lab/run-strip'
+import { MISSING_BENCHMARK, benchmarkGroups, benchmarkSymbol, formatMeasure, groupMeasure, jobsToRead, latestPair, lineBand, lineBenchmark, measureFor, modelShort, position, rangeKey, rangeRows, runsByBenchmark, thesisRuns, tickLabel, totalRuns } from '../lib/model-lab/run-strip'
 import { readDatasetStamp, readResolvedDataset } from '../lib/model-lab/dataset'
 import { reasonText, reasonWord } from '../lib/model-lab/results'
 import { RECENT_RUNS, jobInfo, modelsByJob, recentRunsJob, stocksLabel, thesesByJob, thesisFamily } from '../lib/model-lab/lab-home'
 import type { ModelSummary } from '../lib/model-lab/models'
 import { parseRunIndex, type RunIndexItem, type RunIndexPage } from '../lib/model-lab/run-index'
 import { parseThesisSummary } from '../lib/model-lab/theses'
+import { MISSING_REASON } from '../lib/missing-value'
 import {
   EMPTY_VIEW,
   MAX_JOB_SEGMENTS,
@@ -590,6 +591,14 @@ test('ENG-967: a mixed thesis\'s strip draws only the runs against its own run\'
   const strip = thesisRuns(runs, 't', { kind: 'points' }, t)!
   assert.deepEqual(strip.marks.map((m) => m.testId), ['aapl-old', 'aapl-new'])
   assert.deepEqual([strip.count, strip.others], [4, 2])
+  // Its own run with no recorded benchmark: that run alone, never beside another run not recorded.
+  const legacy = beatRuns([
+    points({ testId: 'l2', thesisId: 'l', benchmark: null, unavailable: { benchmark: 'not_recorded' } }, 4),
+    points({ testId: 'l1', thesisId: 'l', benchmark: null, unavailable: { benchmark: 'not_recorded' } }, 40),
+  ])
+  const old = servedLine('l', 'market', null, { benchmark: null, benchmarksMixed: null, testId: 'l2', unavailable: { benchmark: 'not_recorded', benchmarksMixed: 'not_recorded' } })
+  assert.deepEqual(thesisRuns(legacy, 'l', { kind: 'points' }, old)!.marks.map((m) => m.testId), ['l2'])
+  assert.deepEqual([lineBenchmark(old, legacy).label, lineBenchmark(old, legacy).missing], [null, 'Not recorded'])
   // MSFT's +60 never widens the AAPL scale.
   assert.deepEqual([groupMeasure({ job: 'beat', theses: [{ thesis: t }] }, runs).max, groupMeasure({ job: 'beat', theses: [{ thesis: t }] }, runs).title], [15, 'Points ahead of AAPL, after costs'])
   // Its own run not in the read: nothing says what its number is against, so no benchmark is named and no run is drawn.
@@ -633,15 +642,20 @@ test('ENG-966: the Runs page splits one job\'s runs by served benchmark, each pa
     ['big-tech:QQQ', 'QQQ', ['2']],
     ['ticker:AAPL', 'AAPL', ['3']],
     ['ticker:MSFT', 'MSFT', ['4']],
-    ['unknown:not_recorded:m', null, ['6']],
+    ['unknown:Not recorded', null, ['6']],
   ])
+  // Runs whose benchmark is not known are listed, but on no scale.
+  assert.deepEqual(parts.map((p) => p.scaled), [true, true, true, true, false])
   // A run with no benchmark says why, in the reader's words, never "not recorded" for every reason.
   const why = runsByBenchmark([
     points({ testId: 's', thesisId: 'a', benchmark: null, unavailable: { benchmark: 'no_positions_simulated' } }, null, 'no_positions_simulated'),
     points({ testId: 'w', thesisId: 'a', benchmark: null, unavailable: { benchmark: 'several_benchmarks_compared' } }, 1),
     points({ testId: 'o', thesisId: 'a', benchmark: null, unavailable: { benchmark: 'not_served' } }, 1),
   ], () => undefined)
-  assert.deepEqual(why.map((p) => p.missing), ['No positions', 'Several compared', 'Not known'])
+  assert.deepEqual(why.map((p) => [p.missing, p.items.length, p.scaled]), [['No positions', 1, false], ['Not known', 2, false]])
+  // The words are the site's (one term per reason, FV-19).
+  assert.deepEqual([MISSING_BENCHMARK.not_recorded, MISSING_BENCHMARK.several_benchmarks_compared], [MISSING_REASON.notRecorded, MISSING_REASON.notKnown])
+  assert.equal(MISSING_BENCHMARK.no_positions_simulated, missingReason('no_positions_simulated').word)
   // Two lists of a mixed thesis, or of a thesis not read, are two benchmarks; one thesis's own list otherwise.
   assert.deepEqual(runsByBenchmark([points({ testId: 'p1', thesisId: 'z', ...served('peers', null) }, 1), points({ testId: 'p2', thesisId: 'z', ...served('peers', null) }, 1)], () => undefined).map((p) => p.key), ['peers:p1', 'peers:p2'])
   const peers = runsByBenchmark([points({ testId: 'p1', thesisId: 'm', ...served('peers', null) }, 1), points({ testId: 'p2', thesisId: 'm', ...served('peers', null) }, 1)], thesisOf)

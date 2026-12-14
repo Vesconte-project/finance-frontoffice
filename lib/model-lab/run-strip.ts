@@ -53,10 +53,12 @@ export type BenchmarkIdentity = Readonly<{
  * Why a run has no benchmark, in the reader's words (`lib/missing-value.ts` terms; finance-backend
  * #289 `BENCHMARK_REASONS`). A reason this site does not know is "Not known".
  */
-const MISSING_BENCHMARK: Readonly<Record<string, string>> = {
+export const MISSING_BENCHMARK: Readonly<Record<string, string>> = {
   not_recorded: 'Not recorded',
+  // `runs-view.ts` `missingReason`: the run index's word for a signal test.
   no_positions_simulated: 'No positions',
-  several_benchmarks_compared: 'Several compared',
+  // Defensive in the backend: no admitted draft compares two, and which one applies is not known.
+  several_benchmarks_compared: 'Not known',
 }
 const NOT_KNOWN = 'Not known'
 
@@ -103,9 +105,9 @@ export function runIdentity(item: RunIndexItem, thesis: LineOf | null | undefine
     return servedIdentity(item.benchmark, own)
   }
   if (item.unavailable.benchmark === NOT_SERVED && thesis) return sentenceIdentity(thesis.sentence, item.thesisId)
-  // Not known for this run: apart from every known benchmark, with the served reason.
+  // Not known for this run: on a scale with no other run, not even another unknown one, with the served reason.
   const why = item.unavailable.benchmark
-  return { key: `unknown:${why ?? ''}:${item.thesisId}`, symbol: null, label: null, missing: (why && MISSING_BENCHMARK[why]) || NOT_KNOWN }
+  return { key: `unknown:${item.testId}`, symbol: null, label: null, missing: (why && MISSING_BENCHMARK[why]) || NOT_KNOWN }
 }
 
 /** A thesis line's benchmark, and which of its runs its strip may draw. */
@@ -181,13 +183,15 @@ export function benchmarkGroups<L extends Readonly<{ thesis: LineOf }>>(lines: r
  * appears (newest first, as served): each part gets its own scale (ENG-966). `thesisOf` gives a
  * run's thesis line, for the sentence on an older backend.
  */
-export function runsByBenchmark(items: readonly RunIndexItem[], thesisOf: (thesisId: string) => LineOf | null | undefined): readonly Readonly<BenchmarkIdentity & { items: readonly RunIndexItem[] }>[] {
-  const parts = new Map<string, BenchmarkIdentity & { items: RunIndexItem[] }>()
+export function runsByBenchmark(items: readonly RunIndexItem[], thesisOf: (thesisId: string) => LineOf | null | undefined): readonly Readonly<BenchmarkIdentity & { items: readonly RunIndexItem[]; scaled: boolean }>[] {
+  const parts = new Map<string, BenchmarkIdentity & { items: RunIndexItem[]; scaled: boolean }>()
   for (const item of items) {
     const b = runIdentity(item, thesisOf(item.thesisId))
-    const part = parts.get(b.key) ?? { ...b, items: [] }
+    // Runs whose benchmark is not known are listed together by reason, with their numbers but on no scale: none is comparable with another.
+    const key = b.label === null ? `unknown:${b.missing}` : b.key
+    const part = parts.get(key) ?? { ...b, key, scaled: b.label !== null, items: [] }
     part.items.push(item)
-    parts.set(b.key, part)
+    parts.set(key, part)
   }
   return [...parts.values()]
 }
