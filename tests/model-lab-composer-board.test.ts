@@ -300,6 +300,12 @@ test('ENG-892: an older payload keeps every model fact Being built; a served one
   const gbm = served.find((o) => o.id === 'gbm')!
   assert.deepEqual(modelCardView(gbm, { kind: 'loading' }).whatItDoes, { kind: 'value', value: 'Adds small trees.' })
   assert.deepEqual(modelCardView(gbm, { kind: 'loading' }).flexibility, { kind: 'value', value: { level: 5, max: 5 } })
+  // A payload with one fact and not the other: the missing one reads as not known, not Being built.
+  const partial = modelCardView(modelOptions(withModelOptions((o) => ({ ...o, what_it_does: 'x' }))).find((o) => o.id === 'gbm')!, { kind: 'loading' })
+  assert.equal(partial.whatItDoes.kind, 'value')
+  assert.equal(partial.flexibility.kind, 'value')
+  const onlyLine = modelCardView(modelOptions(withModelOptions((o) => ({ id: o.id, label: o.label, availability: o.availability, note: o.note, what_it_does: 'x' }))).find((o) => o.id === 'gbm')!, { kind: 'loading' })
+  assert.deepEqual(onlyLine.flexibility, { kind: 'missing', word: 'Not known', detail: 'No reason given.' })
   // The fixture is the served export: every model is described on the 1 to 5 scale.
   for (const option of modelOptions(v1())) {
     assert.ok(option.whatItDoes)
@@ -329,6 +335,10 @@ test('ENG-892: the price of one variant comes from the quote per model, with its
   assert.deepEqual(modelCardPrice('gbm', quote({ perModel: null, perModelUnavailable: 'no_model_trained' }), 'ready'), { kind: 'missing', word: 'Not calculated', detail: 'No model was trained in this run.' })
   // A model the quote does not list is not known, never 0.
   assert.equal(modelCardPrice('knn', quote({ perModel }), 'ready').kind, 'missing')
+  // A quote on its way: the previous draft's figure is not shown as this one's.
+  assert.deepEqual(modelCardPrice('gbm', quote({ perModel }), 'loading'), { kind: 'loading' })
+  // A per_model that is not a list reads as not known, never a crash.
+  assert.equal(modelCardPrice('gbm', quote({ perModel: {} as never }), 'ready').kind, 'missing')
   // No quote on screen: on its way, failed, or not asked for.
   assert.deepEqual(modelCardPrice('gbm', null, 'loading'), { kind: 'loading' })
   assert.deepEqual(modelCardPrice('gbm', null, 'failed'), { kind: 'missing', word: 'Not loaded', detail: 'The price did not load.' })

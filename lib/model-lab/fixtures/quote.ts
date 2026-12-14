@@ -120,6 +120,8 @@ export function quoteDraft(draft: Draft, remaining: number, data: 'ok' | 'stale'
   const stageCounts = { version: 1 as const, variants: sims, data: 1, features: 1, labels: 1, trainings, predictions: trainings, ruleSets: builds, simulations: sims, evaluations: sims, distinctVariants: sims, duplicates: [] }
   // ENG-892: one variant of each model, priced by the same formula as a one-model, one-variant draft.
   const perModel = Object.keys(MODEL_BASE).map((model) => {
+    // finance-backend preflight blocks ridge with a gain-before-loss label: it cannot run, so no price.
+    if (model === 'ridge' && (v.label ?? []).includes('barrier')) return { model, amount: null, reason: 'not_for_this_draft' }
     const one = (reuse ? 0 : MODEL_BASE[model] * rf * sf) + 0.05 + 0.02 + chk
     return { model, amount: Math.max(0.1, one + (draft.holdout ? HOLDOUT_FACTOR * (one - chk) : 0)), reason: null }
   })

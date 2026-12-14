@@ -553,7 +553,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
       if (id !== 'model' && id !== 'bench') return null
       const option = settingById.get(id)?.options?.find((o) => String(o.id) === key)
       if (!option) return null
-      return id === 'model' ? <ModelCardBody option={option} viewer={viewer} price={modelCardPrice(key, shownQuote, quoteState)} /> : <BenchCardBody option={option} sub={BENCH_SUB[key] ?? null} viewer={viewer} />
+      return id === 'model' ? <ModelCardBody option={option} viewer={viewer} price={modelCardPrice(key, shownQuote, quoteNeeded ? quoteState : 'idle')} /> : <BenchCardBody option={option} sub={BENCH_SUB[key] ?? null} viewer={viewer} />
     },
   }
   // Phone only: what Details folds away (lg and up always shows it).

@@ -33,17 +33,18 @@ function fact<T>(value: T | null | undefined, reason: string | null | undefined)
 
 /**
  * One variant of this model, for the draft the composer shows. `quote` is the quote on screen
- * (null when there is none to show); `state` says why: on its way, failed, or not asked for (no
- * stocks yet, or a viewer who cannot run).
+ * (null when there is none to show); `state` is the quote's state, `idle` when no quote is asked
+ * for (no stocks yet, or a viewer who cannot run).
  */
 export function modelCardPrice(model: string, quote: Quote | null, state: CardQuoteState): ModelCardPrice {
+  // A quote on its way: the one on screen priced the previous draft, so its figure is not shown as this one's.
+  if (state === 'loading') return { kind: 'loading' }
   if (!quote) {
-    if (state === 'loading') return { kind: 'loading' }
     if (state === 'failed') return { kind: 'missing', word: MISSING_REASON.notLoaded, detail: 'The price did not load.' }
     return { kind: 'missing', word: MISSING_REASON.notCalculated, detail: 'No price for this draft yet.' }
   }
   if (quote.perModel === undefined) return { kind: 'being-built' }
-  if (quote.perModel === null) return missing(quote.perModelUnavailable)
+  if (quote.perModel === null || !Array.isArray(quote.perModel)) return missing(quote.perModelUnavailable)
   const entry = quote.perModel.find((p) => p.model === model)
   if (!entry) return missing(null)
   if (entry.amount === null || !Number.isFinite(entry.amount)) return missing(entry.reason)
