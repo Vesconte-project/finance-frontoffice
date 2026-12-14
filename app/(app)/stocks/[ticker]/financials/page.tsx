@@ -2,6 +2,7 @@ import CurrencyNotice, { keptAsReported } from '@/components/stocks/CurrencyNoti
 import StockFinancialsResearch from '@/components/stocks/StockFinancialsResearch'
 import ResearchFailed from '@/components/stocks/ResearchFailed'
 import { getTickerFinancialStatements } from '@/lib/canonical-research'
+import { parseHistoryWindow, withinHistoryWindow } from '@/lib/statement-period'
 import { annualSeries, incomeSeries, reportedYears } from '@/lib/statement-reading'
 import { getStockResearchIdentity } from '@/lib/stock-research'
 import { resolveDisplayCurrency } from '@/lib/display-currency-server'
@@ -23,9 +24,14 @@ export default async function FinancialsPage({ params, searchParams }: { params:
     getTickerFinancialStatements(ticker, { statementType: 'cash_flow', periodType: 'annual', limit: 500, displayCurrency }).catch(() => null),
   ])
   if (!data) return <ResearchFailed ticker={ticker} />
+  // Only the years each read received under the reader's plan reach the client, cut again at the
+  // read's own `historyWindow` (ENG-404). The page counts the years it holds; it draws no lock and
+  // says nothing of years it did not receive. A truncated page is followed by the next one in
+  // `collectHistoryPages` until the read is whole, or the read fails; nothing is filled in.
+  const allowed = (read: typeof income) => (read?.available ? withinHistoryWindow(read.rows, parseHistoryWindow(read.historyWindow)) : [])
   const series = {
-    ...incomeSeries(income?.available ? income.rows : []),
-    interestPaid: cashflow?.available ? annualSeries(cashflow.rows, 'interestPaid') : [],
+    ...incomeSeries(allowed(income)),
+    interestPaid: annualSeries(allowed(cashflow), 'interestPaid'),
   }
   return (
     <>

@@ -16,6 +16,7 @@ import {
   windowPeriods,
   windowRange,
   windowStart,
+  withinHistoryWindow,
   yearRows,
 } from '../lib/statement-period'
 import { annualSeries, periodSeries, type StatementRowLike } from '../lib/statement-reading'
@@ -332,4 +333,18 @@ test('the length note names weeks when both quarters are whole weeks, else days'
   assert.equal(lengthNote([98, 91]), '14 weeks vs 13')
   assert.equal(lengthNote([91, 98]), '13 weeks vs 14')
   assert.equal(lengthNote([92, 85]), '92 days vs 85')
+})
+
+test('a page keeps only the rows its plan window serves, and never adds any (ENG-404)', () => {
+  const rows = [{ periodEnd: '2021-09-30', value: 1 }, { periodEnd: '2024-09-30', value: 2 }, { periodEnd: '2025-09-30T00:00:00Z', value: 3 }]
+  const anonymous = parseHistoryWindow({ tier: 'anonymous', years: 2, since: '2024-12-14', earlierPeriodsExist: true })
+  const free = parseHistoryWindow({ tier: 'free', years: 5, since: '2021-12-14', earlierPeriodsExist: true })
+  const subscription = parseHistoryWindow({ tier: 'subscription', years: null, since: null, earlierPeriodsExist: false })
+  // A backend that did not cut: the served window still holds back the earlier periods.
+  assert.deepEqual(withinHistoryWindow(rows, anonymous).map((row) => row.value), [3])
+  assert.deepEqual(withinHistoryWindow(rows, free).map((row) => row.value), [2, 3])
+  // Unlimited, absent or malformed: the rows as received, none invented.
+  assert.deepEqual(withinHistoryWindow(rows, subscription).map((row) => row.value), [1, 2, 3])
+  assert.deepEqual(withinHistoryWindow(rows, null).map((row) => row.value), [1, 2, 3])
+  assert.deepEqual(withinHistoryWindow([], anonymous), [])
 })
