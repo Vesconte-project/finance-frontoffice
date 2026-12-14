@@ -265,8 +265,9 @@ test('each view reads only the statements it draws, once', async ({ page }) => {
     expect(new Set(reads[view]).size).toBe(reads[view].length)
   }
   // Years splits each year into its quarters (revenue alone from the quarterly income statement,
-  // cash flow); only Quarters draws quarter-end balances and quarterly growth. Years 5, Quarters 7.
-  expect(reads.years.sort()).toEqual(['balance_sheet/annual', 'cash_flow/annual', 'cash_flow/quarterly', 'income_statement/annual', 'income_statement/quarterly:revenue'])
+  // free cash flow and dividends paid alone from the quarterly cash flow, ENG-404); only Quarters
+  // draws quarter-end balances and quarterly growth. Years 6, Quarters 8.
+  expect(reads.years.sort()).toEqual(['balance_sheet/annual', 'cash_flow/annual', 'cash_flow/quarterly:dividends_paid_amount', 'cash_flow/quarterly:free_cash_flow', 'income_statement/annual', 'income_statement/quarterly:revenue'])
   expect(reads.quarters.sort()).toEqual([...reads.years, 'balance_sheet/quarterly', 'income_statement/quarterly:revenue_growth_yoy'].sort())
 })
 
@@ -535,3 +536,51 @@ test.describe('past the plan window', () => {
     }
   })
 })
+
+/**
+ * Financials under each plan (ENG-404): the fiscal years offered are exactly the years the plan's
+ * read served, nothing marks or counts years it held back, and no held period's date reaches the
+ * browser. The fixture backend models Pro as no plan window (every year served).
+ */
+for (const plan of [
+  { name: 'signed out', years: 2, set: () => statementWindow('QAQ', 2) },
+  { name: 'free account', years: 5, set: () => statementWindow('QAQ', 0, 5, '&tier=free') },
+  { name: 'Pro', years: null, set: () => statementWindow('QAQ', 0) },
+] as const) {
+  test(`Financials offers only the years the ${plan.name} plan serves`, async ({ page }) => {
+    await plan.set()
+    try {
+      const today = new Date().toISOString().slice(0, 10)
+      const since = plan.years === null ? '' : `${Number(today.slice(0, 4)) - plan.years}${today.slice(4, 10)}`
+      const read = tickerFinancialStatementsFixture as unknown as (ticker: string, statement: string, period: string) => { rows: Array<{ periodEnd: string; fiscalYear: number; lineItemId: string; value: number | null }> }
+      const revenue = read('QAQ', 'income_statement', 'annual').rows.filter((row) => row.lineItemId === 'revenue' && row.value !== null)
+      const served = [...new Set(revenue.filter((row) => row.periodEnd >= since).map((row) => row.fiscalYear))].sort((a, b) => a - b).map(String)
+      const held = [...new Set(read('QAQ', 'income_statement', 'annual').rows.filter((row) => row.periodEnd < since).map((row) => row.periodEnd.slice(0, 10)))]
+      expect(served.length).toBeGreaterThan(0)
+      if (plan.years !== null) expect(held.length).toBeGreaterThan(0)
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.goto('/stocks/QAQ/financials')
+      const flow = page.locator('#sales-flow')
+      await expect(flow.locator('[data-sales-flow]')).toBeVisible()
+      // One year: no choice to make, the flow names that year. More: the choice lists exactly them.
+      if (served.length === 1) {
+        await expect(flow.getByRole('group', { name: `Where each dollar of sales went in FY${served[0]}` })).toBeVisible()
+        await expect(flow.getByRole('radiogroup', { name: 'Fiscal year' })).toHaveCount(0)
+        await expect(flow.getByRole('combobox', { name: 'Fiscal year' })).toHaveCount(0)
+      } else {
+        const choice = served.length > 5
+          ? flow.getByRole('combobox', { name: 'Fiscal year' }).locator('option')
+          : flow.getByRole('radiogroup', { name: 'Fiscal year' }).getByRole('radio')
+        await expect(choice).toHaveText(served)
+      }
+      // No lock, no prompt, no count of held years.
+      await expect(page.locator('[data-window-lock], [data-locked-preview]')).toHaveCount(0)
+      await expect(flow).not.toContainText(/earlier (years|quarters)|Create account|Free account/i)
+      // The held periods' dates are nowhere in what the browser received.
+      const html = await page.content()
+      for (const periodEnd of held) expect(html, `held period ${periodEnd}`).not.toContain(periodEnd)
+    } finally {
+      await statementWindow('QAQ', 0)
+    }
+  })
+}

@@ -76,6 +76,18 @@ export function parseHistoryWindow(raw: unknown): HistoryWindow | null {
 }
 
 /**
+ * The rows a page may draw from one statement read under the reader's plan (ENG-404): the rows
+ * it received, never fewer and never more. With a served `historyWindow` that names a first date,
+ * a row dated before it is dropped, so the browser never gets a period the plan holds back even
+ * from a backend that did not cut. Without one the rows stay as received: the backend cut them.
+ * Nothing here counts the held periods or reads the response's `count`.
+ */
+export function withinHistoryWindow<T extends { periodEnd: string }>(rows: readonly T[], served: HistoryWindow | null): T[] {
+  const since = served && served.tier !== 'subscription' && served.years !== null ? served.since : null
+  return since ? rows.filter((row) => row.periodEnd.slice(0, 10) >= since) : [...rows]
+}
+
+/**
  * A period's span plus slack: a first period ending this close to the window start was cut by
  * it (a quarter for quarters, a year for years).
  */

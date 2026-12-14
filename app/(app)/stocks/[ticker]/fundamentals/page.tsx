@@ -61,19 +61,26 @@ export default async function FundamentalsPage({ params, searchParams }: { param
   // their quarters and shows free cash flow's quarters on hover. From the quarterly income
   // statement the page uses revenue only (and, in Quarters, revenue growth), so it reads those
   // line items alone: the plan's row cap counts every income line, and each line read whole
-  // costs pages. Quarter-end balance sheets and quarterly growth are drawn only in Quarters, so
+  // costs pages. The quarterly cash flow likewise reads only free cash flow and dividends paid
+  // (ENG-404). Quarter-end balance sheets and quarterly growth are drawn only in Quarters, so
   // only Quarters reads them (e2e/fundamentals-periods.spec.ts counts). All in parallel.
-  const [balance, cashflow, quarterlyIncome, quarterlyGrowthRead, quarterlyCashflow, quarterlyBalance, tier] = fund
-    ? [null, null, null, null, null, null, 'anonymous' as const]
+  const [balance, cashflow, quarterlyIncome, quarterlyGrowthRead, quarterlyFcfRead, quarterlyDividendsRead, quarterlyBalance, tier] = fund
+    ? [null, null, null, null, null, null, null, 'anonymous' as const]
     : await Promise.all([
       statements('balance_sheet', 'annual'),
       statements('cash_flow', 'annual'),
       statements('income_statement', 'quarterly', 'revenue'),
       period === 'quarterly' ? statements('income_statement', 'quarterly', 'revenue_growth_yoy') : Promise.resolve(null),
-      statements('cash_flow', 'quarterly'),
+      statements('cash_flow', 'quarterly', 'free_cash_flow'),
+      statements('cash_flow', 'quarterly', 'dividends_paid_amount'),
       period === 'quarterly' ? statements('balance_sheet', 'quarterly') : Promise.resolve(null),
       readerTier(),
     ])
+  // The two quarterly cash-flow line items as one read: served only when both were, with free
+  // cash flow's plan window (the same cut on the same statement).
+  const quarterlyCashflow = quarterlyFcfRead?.available && quarterlyDividendsRead?.available
+    ? { ...quarterlyFcfRead, rows: [...quarterlyFcfRead.rows, ...quarterlyDividendsRead.rows] }
+    : (quarterlyFcfRead?.available ? quarterlyDividendsRead : quarterlyFcfRead) ?? null
   const capital=capitalHistory(rowsOf(balance),rowsOf(cashflow))
   const today = new Date().toISOString().slice(0, 10)
   const revenue = annualSeries(rowsOf(income), 'revenue')
