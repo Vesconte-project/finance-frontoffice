@@ -344,6 +344,65 @@ test('stocks picked by hand are resolved for their prices on file (ENG-827)', as
   await expect(rail(page)).toContainText('6 stocks')
 })
 
+test('stocks picked by hand: their prices load in place, a failed ask offers Try again, and stocks with no prices say so; never Being built (ENG-888, ENG-889)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  let release = () => {}
+  let hold: Promise<void> | null = new Promise((done) => { release = done })
+  let failing = true
+  await page.route('**/api/model-lab/universes/resolve', async (route) => {
+    if (hold) await hold
+    if (failing) return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { code: 'unavailable', message: 'down' } }) })
+    return route.fallback()
+  })
+  await open(page, 'stocks')
+  const empty = page.locator('[data-prices-on-file-empty]')
+  await expect(empty).toBeVisible()
+  const emptyHeight = (await empty.boundingBox())!.height
+  await addStocks(page, ['FXA1'])
+  // Asked: a loading block in the chart's place, at the empty state's height (ENG-889).
+  const loading = page.locator('[data-prices-on-file-loading]')
+  await expect(loading).toBeVisible()
+  await expect(page.locator('[data-being-built="composer-stocks.prices-on-file"]')).toHaveCount(0)
+  expect(Math.abs((await loading.boundingBox())!.height - emptyHeight)).toBeLessThanOrEqual(1)
+  // The ask fails: the error state with Try again.
+  release()
+  const failed = page.locator('[data-prices-on-file-failed]')
+  await expect(failed.locator('[data-prompt-panel][data-status="error"]')).toBeVisible({ timeout: 30_000 })
+  await expect(page.locator('[data-being-built="composer-stocks.prices-on-file"]')).toHaveCount(0)
+  failing = false
+  hold = null
+  await failed.getByRole('button', { name: 'Try again' }).click()
+  // Asked again and answered: the fixture's research data has no FXA1, so it says so, at the empty state's height.
+  const none = page.locator('[data-prices-on-file-none]')
+  await expect(none.locator('[data-prompt-panel][data-status="empty"]')).toBeVisible({ timeout: 30_000 })
+  await expect(page.locator('[data-prices-on-file-failed]')).toHaveCount(0)
+  // Focus went with Try again to the block, not to the page.
+  await expect(page.locator('[data-prices-on-file-block]')).toBeFocused()
+  await expect(page.locator('[data-being-built="composer-stocks.prices-on-file"]')).toHaveCount(0)
+  expect(Math.abs((await none.boundingBox())!.height - emptyHeight)).toBeLessThanOrEqual(1)
+  await page.unroute('**/api/model-lab/universes/resolve')
+})
+
+test('after a draft change the total waits for that draft\'s own price, never showing the last one (ENG-903)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await open(page, 'stocks')
+  await addStocks(page, ['FXA1', 'FXA2'])
+  const total = page.locator('[data-composer-total]')
+  await expect(total).toHaveAttribute('data-composer-total', '', { timeout: 30_000 })
+  // The next quote is held: from the change on, the line waits instead of showing the two-stock price.
+  let release = () => {}
+  const hold = new Promise<void>((done) => { release = done })
+  await page.route('**/api/model-lab/quotes', async (route) => {
+    await hold
+    await route.fallback()
+  })
+  await addStocks(page, ['FXA3'])
+  await expect(total).toHaveAttribute('data-composer-total', 'loading')
+  release()
+  await expect(total).toHaveAttribute('data-composer-total', '', { timeout: 30_000 })
+  await page.unroute('**/api/model-lab/quotes')
+})
+
 test('a null cutoff or day keeps its served reason; a platform before #207 keeps Being built', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   await preview(page, 'universes=dataset-gaps')
@@ -907,9 +966,11 @@ test('Review: Run test is the step\'s own action, and This run keeps Save draft'
   await expect(summary(page).locator('[data-composer-save-draft]')).toBeVisible()
   const context = page.locator('[data-board-element="composer-review.run-context"]')
   await expect(context).toContainText(/this run makes \d+/, { timeout: 30_000 })
-  // A new thesis has tried nothing yet; where the run lands is not served.
+  // A new thesis has tried nothing yet and lands as run 1: both are known, nothing is Being built (ENG-890).
   await expect(context).toContainText('This thesis is new; this run makes')
-  await expect(context.locator('[data-being-built]')).toHaveCount(1)
+  await expect(context).toContainText('Lands in a new thesis as run 1.')
+  await expect(context).toHaveAttribute('data-run-context', 'served')
+  await expect(context.locator('[data-being-built]')).toHaveCount(0)
   await rail(page).getByRole('button', { name: /Rules/ }).click()
   await expect(summary(page).getByRole('button', { name: 'Run test', exact: true })).toBeVisible()
 })

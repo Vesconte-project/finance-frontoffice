@@ -3,13 +3,13 @@
 import Link from 'next/link'
 import { useId, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import BeingBuilt, { BeingBuiltCell, BeingBuiltHead } from '@/components/ui/BeingBuilt'
+import BoardSlot from './BoardSlot'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
 import PricesStamp from '@/components/model-lab/frame/PricesStamp'
 import FamilyMark from '@/components/model-lab/frame/FamilyMark'
 import { capabilityTag, type CapabilityBlock, type CapabilityJob, type CapabilityOption, type FeatureEntry } from '@/lib/model-lab/capabilities'
 import { catalogueRows, classesGloss, jobFactCell, reportChips, walkSchedule, TRADING_DAYS_PER_YEAR, type SelectedFeature } from '@/lib/model-lab/composer-board'
-import { boardElement } from '@/lib/model-lab/board-elements'
+import { UNSERVED_PARTS, boardElement, servedPayload } from '@/lib/model-lab/board-elements'
 import { parseStep } from '@/lib/model-lab/composer-steps'
 import type { Plan } from '@/lib/model-lab/contract'
 import type { FamilyHue } from '@/lib/model-lab/frame'
@@ -26,7 +26,7 @@ import { buttonClass } from '@/components/ui/Button'
 import Skeleton from '@/components/ui/Skeleton'
 import { confidenceScale, emaSmooth, heldDays, heldSpans, rulesNotDrawn, type ConfidenceRead, type ConfidenceRuleSettings } from '@/lib/model-lab/confidence'
 import type { ThesisContext } from '@/lib/model-lab/theses'
-import { runContextView, type ContextPart } from '@/lib/model-lab/thesis-context-view'
+import { runContextView, type ContextPart, type RunContextView } from '@/lib/model-lab/thesis-context-view'
 import { modelCardView, type ModelCardPrice } from '@/lib/model-lab/model-card'
 
 /*
@@ -58,8 +58,12 @@ export function PricesTo({ stamp }: { stamp: DatasetStamp }) {
   const step = parseStep(useSearchParams().get('step'))
   const shown = composerStamp(useResolvedDataset(), stamp)
   const element = `composer-${step}.prices-to`
-  if (shown.state === 'not-served') return <BeingBuiltCell subject="Prices to" width={180} height={32} element={element} />
-  return <PricesStamp stamp={shown} element={element} width={180} height={32} className="justify-center rounded-full border border-[var(--line)] px-3" />
+  // Drawn beside the title, outside the composer's provider: its payload is the stamp it reads.
+  return (
+    <BoardSlot element={element} payload={servedPayload({ fields: shown.state === 'not-served' ? [] : ['dataset'] })} placeholder={{ kind: 'cell', subject: 'Prices to', width: 180, height: 32 }}>
+      {() => <PricesStamp stamp={shown} element={element} width={180} height={32} className="justify-center rounded-full border border-[var(--line)] px-3" />}
+    </BoardSlot>
+  )
 }
 
 /* ---------- Composer1: the job ---------- */
@@ -130,20 +134,22 @@ function JobFactTd({ job, field, subject, width }: { job: CapabilityJob; field: 
   // Served rows are a little taller: the heads lose their badge line, and the table keeps its board size.
   return (
     <td className={cn('pr-3', cell.kind === 'being-built' ? 'py-1.5' : 'py-2.5')} data-job-fact={field}>
-      {cell.kind === 'being-built' ? <BeingBuiltCell subject={`${job.name} ${subject}`} width={width} height={20} /> : (
-        // The value keeps the Being built slot's height, so the table keeps its board size once served.
-        <span className="inline-flex min-h-[26px] items-center">
-          {cell.kind === 'value' ? <span className={cn('text-caption text-content-primary', field === 'classes' && 'font-mono', field !== 'measure' && 'whitespace-nowrap')}>{cell.text}</span>
-            : <MissingValue variant="mark" reason={cell.word} detail={cell.detail} subject={`${job.name} ${subject}`} />}
-        </span>
-      )}
+      <BoardSlot link={{ field: `job.facts:${job.id}` }} placeholder={{ kind: 'cell', subject: `${job.name} ${subject}`, width, height: 20 }}>
+        {() => (
+          // The value keeps the Being built slot's height, so the table keeps its board size once served.
+          <span className="inline-flex min-h-[26px] items-center">
+            {cell.kind === 'value' ? <span className={cn('text-caption text-content-primary', field === 'classes' && 'font-mono', field !== 'measure' && 'whitespace-nowrap')}>{cell.text}</span>
+              : cell.kind === 'missing' ? <MissingValue variant="mark" reason={cell.word} detail={cell.detail} subject={`${job.name} ${subject}`} /> : null}
+          </span>
+        )}
+      </BoardSlot>
     </td>
   )
 }
 
 /** A fact column's head: plain once any job serves its facts, else with the Being built badge. */
-function FactHead({ served, children }: { served: boolean; children: string }) {
-  return <th scope="col" className="py-2 pr-3 font-normal">{served ? children : <BeingBuiltHead>{children}</BeingBuiltHead>}</th>
+function FactHead({ children }: { children: string }) {
+  return <th scope="col" className="py-2 pr-3 font-normal"><BoardSlot link={{ field: 'job.facts' }} placeholder={{ kind: 'head', text: children }}>{() => children}</BoardSlot></th>
 }
 
 /**
@@ -168,9 +174,9 @@ export function JobDecides({ jobs, chosen, blocks }: { jobs: readonly Capability
           <thead>
             <tr className="border-b border-[var(--line)] font-mono text-caption uppercase tracking-wide text-content-muted">
               <th scope="col" className="py-2 pr-3 font-normal">Job</th>
-              <FactHead served={served}>Measure</FactHead>
-              <FactHead served={served}>Classes</FactHead>
-              <FactHead served={served}>Benchmark</FactHead>
+              <FactHead>Measure</FactHead>
+              <FactHead>Classes</FactHead>
+              <FactHead>Benchmark</FactHead>
               <th scope="col" className="py-2 font-normal">Result blocks</th>
             </tr>
           </thead>
@@ -275,20 +281,35 @@ export function ReportShows({ job, blocks }: { job: CapabilityJob | null; blocks
  * `resolved.price_spans`), for a rule's list and for stocks picked by hand alike (ENG-827). A null
  * day keeps its mark and served reason. With no stock chosen yet it shows an empty
  * PromptPanel in the chart's place, with no button: the list beside it and This run already offer
- * one (ENG-879). With stocks but no span to place it stands in place as Being built (see
- * `pricesOnFileState`).
+ * one (ENG-879). While the stocks' spans are asked it shows a loading block, and a failed ask the
+ * error state with Try again (ENG-888). Being built only on a platform that serves no
+ * `resolved.price_spans` (see `pricesOnFileState`). Every state takes the empty state's height,
+ * so nothing moves when the chart lands (ENG-889).
  */
-export function PricesOnFile({ read }: { read: PricesOnFileState }) {
-  if (read.state === 'not-served') {
-    return (
-      <BeingBuilt size="chart" height={190} label="Prices on file" element="composer-stocks.prices-on-file">
-        Each stock’s years of prices, with the years this run uses outlined.
-      </BeingBuilt>
-    )
+export function PricesOnFile({ read, onRetry }: { read: PricesOnFileState; onRetry: () => void }) {
+  return (
+    <BoardSlot element="composer-stocks.prices-on-file" placeholder={{ kind: 'chart', height: PRICES_ON_FILE_HEIGHT, label: 'Prices on file', text: 'Each stock’s years of prices, with the years this run uses outlined.' }}>
+      {() => <PricesOnFileServed read={read} onRetry={onRetry} />}
+    </BoardSlot>
+  )
+}
+
+/** The empty state's height (heading and inline panel, measured at 1440 px): every state of the block takes it (ENG-889). */
+const PRICES_ON_FILE_HEIGHT = 222
+
+function PricesOnFileServed({ read, onRetry }: { read: PricesOnFileState; onRetry: () => void }) {
+  // Try again goes with the error: focus stays on the block, whichever state replaces it, not on the page.
+  const retry = (event: React.MouseEvent<HTMLElement>) => {
+    event.currentTarget.closest<HTMLElement>('[data-prices-on-file-block]')?.focus()
+    onRetry()
   }
-  if (read.state === 'no-stocks') {
+  return <div tabIndex={-1} className="min-w-0 outline-none" data-prices-on-file-block="">{pricesOnFileBody(read, retry)}</div>
+}
+
+function pricesOnFileBody(read: PricesOnFileState, retry: (event: React.MouseEvent<HTMLElement>) => void) {
+  if (read.state === 'no-stocks' || read.state === 'not-served') {
     return (
-      <div className="flex min-w-0 flex-col gap-2" data-prices-on-file-empty="" {...boardElement('composer-stocks.prices-on-file')}>
+      <div className="flex min-h-[222px] min-w-0 flex-col gap-2" data-prices-on-file-empty="" {...boardElement('composer-stocks.prices-on-file')}>
         <SubHead>Prices on file</SubHead>
         <StatePrompt
           id="lab.composer.prices.no-stocks"
@@ -297,16 +318,43 @@ export function PricesOnFile({ read }: { read: PricesOnFileState }) {
       </div>
     )
   }
+  if (read.state === 'none-on-file') {
+    return (
+      <div className="flex min-h-[222px] min-w-0 flex-col gap-2" data-prices-on-file-none="" {...boardElement('composer-stocks.prices-on-file')}>
+        <SubHead>Prices on file</SubHead>
+        <StatePrompt id="lab.composer.prices.none" actions={() => null} />
+      </div>
+    )
+  }
+  if (read.state === 'loading') {
+    return (
+      <div className="flex h-[222px] min-w-0 flex-col gap-2" data-prices-on-file-loading="" aria-busy="true" role="status" aria-label="Loading prices on file" {...boardElement('composer-stocks.prices-on-file')}>
+        <SubHead>Prices on file</SubHead>
+        <Skeleton className="min-h-0 w-full flex-1" />
+      </div>
+    )
+  }
+  if (read.state === 'failed') {
+    return (
+      <div className="flex min-h-[222px] min-w-0 flex-col gap-2" data-prices-on-file-failed="" {...boardElement('composer-stocks.prices-on-file')}>
+        <SubHead>Prices on file</SubHead>
+        <StatePrompt
+          id="lab.composer.prices.failed"
+          actions={(copy) => <button type="button" onClick={retry} className={buttonClass({ size: 'sm' })}>{copy.primary}</button>}
+        />
+      </div>
+    )
+  }
   const { view } = read
   const pct = (at: number) => `${at * 100}%`
   return (
-    <div className="flex h-[190px] min-w-0 flex-col gap-2" data-prices-on-file="" {...boardElement('composer-stocks.prices-on-file')}>
-      <SubHead aside={`${formatDay(view.start)} – ${formatDay(view.end)}`}>Prices on file</SubHead>
+    <div className="flex h-[222px] min-w-0 flex-col gap-2" data-prices-on-file="" {...boardElement('composer-stocks.prices-on-file')}>
+      <SubHead aside={view.start && view.end ? `${formatDay(view.start)} – ${formatDay(view.end)}` : undefined}>Prices on file</SubHead>
       <ul className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1" aria-label="Prices on file, each stock" tabIndex={0}>
         {view.rows.map((row) => (
           <li key={row.ticker} className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-2 text-caption" data-price-span={row.ticker}>
             <span className="font-mono text-content-primary">{row.ticker}</span>
-            {row.first.day !== null && row.last.day !== null ? (
+            {row.first.day !== null && row.last.day !== null && view.start !== null ? (
               <span className="relative block h-3" role="img" aria-label={`${row.ticker}: prices from ${formatDay(row.first.day)} to ${formatDay(row.last.day)}`}>
                 <span aria-hidden="true" className="absolute inset-x-0 top-1/2 border-t border-[var(--line)]" />
                 <span aria-hidden="true" className="absolute top-0.5 block h-2 rounded-[1px] bg-[var(--text)]" style={{ left: pct(row.first.at), width: `max(2px, ${pct(row.last.at - row.first.at)})` }} />
@@ -362,17 +410,27 @@ export function StoredWithRun({ rule, tickers, resolved }: { rule: string; ticke
 
 /**
  * Composer3 "Classes": how many answers the chosen job's model picks between (served `classes`).
- * No job chosen, or a backend that does not serve it yet: Being built in place.
+ * No job chosen yet: an empty state asking for one. A backend that does not serve the job's facts:
+ * Being built in place.
  */
-export function ClassesRow({ job }: { job: CapabilityJob | null }) {
-  const cell = job ? jobFactCell(job, 'classes') : ({ kind: 'being-built' } as const)
-  if (!job || cell.kind === 'being-built') {
+export function ClassesRow({ job, onChooseJob }: { job: CapabilityJob | null; onChooseJob: () => void }) {
+  if (!job) {
     return (
-      <BeingBuilt size="inline" label="Classes" element="composer-target.classes">
-        How many answers the model picks between, set by the job.
-      </BeingBuilt>
+      <div className="space-y-2" data-classes-no-job="" {...boardElement('composer-target.classes')}>
+        <SubHead>Classes</SubHead>
+        <StatePrompt id="lab.composer.no-job" actions={(copy) => <button type="button" onClick={onChooseJob} className={buttonClass({ size: 'sm', variant: 'secondary' })}>{copy.primary}</button>} />
+      </div>
     )
   }
+  return (
+    <BoardSlot link={{ field: `job.facts:${job.id}` }} element="composer-target.classes" placeholder={{ kind: 'inline', label: 'Classes', text: 'How many answers the model picks between, set by the job.' }}>
+      {() => <ClassesServed job={job} />}
+    </BoardSlot>
+  )
+}
+
+function ClassesServed({ job }: { job: CapabilityJob }) {
+  const cell = jobFactCell(job, 'classes')
   const gloss = cell.kind === 'value' && job.facts?.classes != null ? classesGloss(job, job.facts.classes) : null
   return (
     // The board's size for this row (97 px to the tablet width, 76 px on desktop), served or not.
@@ -385,9 +443,9 @@ export function ClassesRow({ job }: { job: CapabilityJob | null }) {
             <span className="font-mono">{cell.text}</span>
             {gloss ? <span>{gloss}</span> : null}
           </>
-        ) : (
+        ) : cell.kind === 'missing' ? (
           <MissingValue variant="label" reason={cell.word} detail={cell.detail} subject="Classes" />
-        )}
+        ) : null}
       </p>
     </div>
   )
@@ -410,22 +468,14 @@ export function HitMeans({ text, onChangeJob }: { text: string; onChangeJob: () 
 
 /** Composer3 "Past hit rate": how often these stocks beat the benchmark before any model. No base rate is served. */
 export function PastHitRate() {
-  return (
-    <BeingBuilt size="chart" height={270} label="Past hit rate" element="composer-target.past-hit-rate">
-      How often your stocks met the target in the past, before any model.
-    </BeingBuilt>
-  )
+  return <BoardSlot element="composer-target.past-hit-rate" placeholder={{ kind: 'chart', height: 270, label: 'Past hit rate', text: 'How often your stocks met the target in the past, before any model.' }}>{() => null}</BoardSlot>
 }
 
 /* ---------- Composer4: the features ---------- */
 
 /** Composer4 "Start from a set": saved sets and the set of an earlier run. No sets route is served. */
 export function StartFromSet() {
-  return (
-    <BeingBuilt size="block" height={190} label="Start from a set" element="composer-features.feature-sets">
-      Your saved feature sets and those of earlier runs, ready to start from.
-    </BeingBuilt>
-  )
+  return <BoardSlot element="composer-features.feature-sets" placeholder={{ kind: 'block', height: 190, label: 'Start from a set', text: 'Your saved feature sets and those of earlier runs, ready to start from.' }}>{() => null}</BoardSlot>
 }
 
 /**
@@ -451,16 +501,19 @@ function FoldSwitch({ open, onToggle, controls, more, fewer, data }: { open: boo
   )
 }
 
-export function CatalogueBars({ catalogue, inRun, families, viewer }: { catalogue: readonly FeatureEntry[] | null; inRun: ReadonlySet<string>; families: readonly { id: string; availability: CapabilityBlock['availability'] }[]; viewer: Viewer }) {
+type CatalogueProps = { catalogue: readonly FeatureEntry[] | null; inRun: ReadonlySet<string>; families: readonly { id: string; availability: CapabilityBlock['availability'] }[]; viewer: Viewer }
+
+export function CatalogueBars({ catalogue, ...rest }: CatalogueProps) {
+  return (
+    <BoardSlot element="composer-features.catalogue" placeholder={{ kind: 'chart', height: 210, label: 'Catalogue', text: 'Every feature on file, one tick each, grouped by where it comes from.' }}>
+      {() => (catalogue && catalogue.length > 0 ? <CatalogueServed catalogue={catalogue} {...rest} /> : null)}
+    </BoardSlot>
+  )
+}
+
+function CatalogueServed({ catalogue, inRun, families, viewer }: Omit<CatalogueProps, 'catalogue'> & { catalogue: readonly FeatureEntry[] }) {
   const [more, setMore] = useState(false)
   const listId = useId()
-  if (!catalogue || catalogue.length === 0) {
-    return (
-      <BeingBuilt size="chart" height={210} label="Catalogue" element="composer-features.catalogue">
-        Every feature on file, one tick each, grouped by where it comes from.
-      </BeingBuilt>
-    )
-  }
   const rows = catalogueRows(catalogue, inRun)
   const max = Math.max(...rows.map((r) => r.ticks.length))
   const fundamentals = families.filter((f) => f.availability.state !== 'available')
@@ -533,9 +586,9 @@ export function SelectedFeatures({ rows, held }: { rows: readonly SelectedFeatur
             <tr className="border-b border-[var(--line)] font-mono text-caption uppercase tracking-wide text-content-muted">
               <th scope="col" className="py-2 pr-3 font-normal">Family</th>
               <th scope="col" className="py-2 pr-3 font-normal">Feature</th>
-              <th scope="col" className="py-2 pr-3 font-normal">{rows.some((r) => r.measures !== null) ? 'Measures' : <BeingBuiltHead>Measures</BeingBuiltHead>}</th>
-              <th scope="col" className="py-2 pr-3 font-normal"><BeingBuiltHead>Latest value</BeingBuiltHead></th>
-              <th scope="col" className="py-2 font-normal"><BeingBuiltHead>Link to the move ahead</BeingBuiltHead></th>
+              <th scope="col" className="py-2 pr-3 font-normal"><BoardSlot link={{ field: 'features.catalogue' }} placeholder={{ kind: 'head', text: 'Measures' }}>{() => 'Measures'}</BoardSlot></th>
+              <th scope="col" className="py-2 pr-3 font-normal"><BoardSlot link={UNSERVED_PARTS.latestValue} placeholder={{ kind: 'head', text: 'Latest value' }}>{() => 'Latest value'}</BoardSlot></th>
+              <th scope="col" className="py-2 font-normal"><BoardSlot link={UNSERVED_PARTS.featureLink} placeholder={{ kind: 'head', text: 'Link to the move ahead' }}>{() => 'Link to the move ahead'}</BoardSlot></th>
             </tr>
           </thead>
           <tbody id={bodyId}>
@@ -549,9 +602,9 @@ export function SelectedFeatures({ rows, held }: { rows: readonly SelectedFeatur
                   )}
                 </td>
                 <td className="py-1 pr-3 font-mono text-content-primary">{r.id}</td>
-                <td className="max-w-[22rem] py-1 pr-3 text-content-secondary">{r.measures ? <span>{r.measures}</span> : <BeingBuiltCell subject={`${r.id} measures`} width={160} height={18} />}</td>
-                <td className="py-1 pr-3"><BeingBuiltCell subject={`${r.id} latest value`} width={72} height={18} /></td>
-                <td className="py-1"><BeingBuiltCell subject={`${r.id} link to the move ahead`} width={150} height={18} /></td>
+                <td className="max-w-[22rem] py-1 pr-3 text-content-secondary"><BoardSlot link={{ field: `feature.measures:${r.id}` }} placeholder={{ kind: 'cell', subject: `${r.id} measures`, width: 160, height: 18 }}>{() => <span>{r.measures}</span>}</BoardSlot></td>
+                <td className="py-1 pr-3"><BoardSlot link={UNSERVED_PARTS.latestValue} placeholder={{ kind: 'cell', subject: `${r.id} latest value`, width: 72, height: 18 }}>{() => null}</BoardSlot></td>
+                <td className="py-1"><BoardSlot link={UNSERVED_PARTS.featureLink} placeholder={{ kind: 'cell', subject: `${r.id} link to the move ahead`, width: 150, height: 18 }}>{() => null}</BoardSlot></td>
               </tr>
             ))}
           </tbody>
@@ -628,16 +681,30 @@ export function TestingChart({ historyYears, train, test, embargo, holdoutMonths
  * `GET /v1/model-lab/tests/{id}/variants/{variant}/predictions`, read by `lib/model-lab/confidence.ts`
  * through the BFF when the Rules step opens). The smoothing and the held days follow the engine
  * (`emaSmooth`, `heldDays`). Nothing is made up: with no run, or a run whose series is not served,
- * the block says so in a PromptPanel; a platform that does not serve the route keeps Being built.
+ * the block says so in a PromptPanel, and with no job yet it asks for one; a platform that does not
+ * serve the route keeps Being built.
  */
-export function ConfidenceChart({ read, onRetry, buyAt, sellBelow, smooth, rules }: { read: ConfidenceRead | 'loading' | null; onRetry: () => void; buyAt: readonly number[]; sellBelow: number; smooth: number; rules: ConfidenceRuleSettings }) {
-  if (!read || (read !== 'loading' && read.state === 'not-served')) {
+type ConfidenceChartProps = { read: ConfidenceRead | 'loading' | null; onRetry: () => void; onChooseJob: () => void; buyAt: readonly number[]; sellBelow: number; smooth: number; rules: ConfidenceRuleSettings }
+
+export function ConfidenceChart(props: ConfidenceChartProps) {
+  return (
+    <BoardSlot element="composer-rules.rules-chart" placeholder={{ kind: 'chart', height: 300, label: 'Rules on confidence', text: 'One stock’s daily confidence, with your buy and sell lines and the days held.' }}>
+      {() => <ConfidenceServed {...props} />}
+    </BoardSlot>
+  )
+}
+
+function ConfidenceServed({ read, onRetry, onChooseJob, buyAt, sellBelow, smooth, rules }: ConfidenceChartProps) {
+  if (!read) {
+    // No job chosen yet: the chart reads the last run of a job, so it asks for one.
     return (
-      <BeingBuilt size="chart" height={300} label="Rules on confidence" element="composer-rules.rules-chart">
-        One stock’s daily confidence, with your buy and sell lines and the days held.
-      </BeingBuilt>
+      <div className="space-y-2" {...boardElement('composer-rules.rules-chart')} data-rules-chart="no-job">
+        <SubHead>Rules on confidence</SubHead>
+        <StatePrompt id="lab.composer.no-job" actions={(copy) => <button type="button" onClick={onChooseJob} className={buttonClass({ size: 'sm', variant: 'secondary' })}>{copy.primary}</button>} />
+      </div>
     )
   }
+  if (read !== 'loading' && read.state === 'not-served') return null
   if (read === 'loading') {
     return (
       <div className="space-y-2" {...boardElement('composer-rules.rules-chart')} data-rules-chart="loading" aria-busy="true">
@@ -773,14 +840,14 @@ export function ModelCardBody({ option, viewer, price }: { option: CapabilityOpt
       {view.whatItDoes.kind === 'value' ? (
         <span className="text-caption text-content-muted" data-model-fact="what">{view.whatItDoes.value}</span>
       ) : (
-        <CardFactGap part={view.whatItDoes} subject="What it does" className="w-full" />
+        <CardFactGap part={view.whatItDoes} field={`model.what_it_does:${option.id}`} subject="What it does" className="w-full" />
       )}
       <span className="inline-flex max-w-full min-w-0 items-center gap-2 font-mono text-caption text-content-muted">
         Flexible
         {view.flexibility.kind === 'value' ? (
           <FlexibilityMark level={view.flexibility.value.level} max={view.flexibility.value.max} />
         ) : (
-          <CardFactGap part={view.flexibility} subject="Flexibility" className="w-24 max-w-full" />
+          <CardFactGap part={view.flexibility} field={`model.flexibility:${option.id}`} subject="Flexibility" className="w-24 max-w-full" />
         )}
       </span>
       {option.note ? (
@@ -797,7 +864,7 @@ export function ModelCardBody({ option, viewer, price }: { option: CapabilityOpt
         ) : view.price.kind === 'loading' ? (
           <Skeleton className="h-[22px] w-24 max-w-full" />
         ) : (
-          <CardFactGap part={view.price} subject="Price a variant" width={96} className="max-w-full" />
+          <CardFactGap part={view.price} field="quote.per_model" subject="Price a variant" width={96} className="max-w-full" />
         )}
       </span>
     </span>
@@ -818,10 +885,13 @@ function FlexibilityMark({ level, max }: { level: number; max: number }) {
   )
 }
 
-/** A model-card fact that is not a value: its served reason in place, or Being built at its size. */
-function CardFactGap({ part, subject, width, className }: { part: Exclude<ModelCardPrice, { kind: 'value' | 'loading' }>; subject: string; width?: number; className?: string }) {
-  if (part.kind === 'missing') return <span className="inline-flex items-center" data-model-missing={subject}><MissingValue variant="label" reason={part.word} detail={part.detail} subject={subject} /></span>
-  return <BeingBuiltCell subject={subject} width={width} height={22} className={className} />
+/** A model-card fact that is not a value: its served reason in place, or Being built at its size while its field is not served. */
+function CardFactGap({ part, field, subject, width, className }: { part: Exclude<ModelCardPrice, { kind: 'value' | 'loading' }>; field: string; subject: string; width?: number; className?: string }) {
+  return (
+    <BoardSlot link={{ field }} placeholder={{ kind: 'cell', subject, width, height: 22, className }}>
+      {() => (part.kind === 'missing' ? <span className="inline-flex items-center" data-model-missing={subject}><MissingValue variant="label" reason={part.word} detail={part.detail} subject={subject} /></span> : null)}
+    </BoardSlot>
+  )
 }
 
 /** Composer3 "Judge against": a benchmark card's line under its ticker, and the served tag. */
@@ -838,85 +908,90 @@ export function BenchCardBody({ option, sub, viewer }: { option: CapabilityOptio
 
 /* ---------- Composer7: the run context ---------- */
 
-/** One served value of the run context, its reason in place, or Being built at its size. */
-function ContextValue({ part, subject, width, children }: { part: ContextPart<unknown>; subject: string; width: number; children?: React.ReactNode }) {
-  if (part.kind === 'value') return <span className="font-mono tabular-nums" data-context-value={subject}>{children}</span>
-  if (part.kind === 'missing') return <span className="inline-flex items-center" data-context-missing={subject}><MissingValue variant="label" reason={part.word} detail={part.detail} subject={subject} /></span>
-  return <BeingBuiltCell subject={subject} width={width} height={22} />
+/** One served value of the run context, its reason in place, or Being built at its size while its field is not served. */
+function ContextValue({ part, field, subject, width, children }: { part: ContextPart<unknown>; field: string; subject: string; width: number; children?: React.ReactNode }) {
+  return (
+    <BoardSlot link={{ field }} placeholder={{ kind: 'cell', subject, width, height: 22 }}>
+      {() => part.kind === 'value' ? <span className="font-mono tabular-nums" data-context-value={subject}>{children}</span>
+        : part.kind === 'missing' ? <span className="inline-flex items-center" data-context-missing={subject}><MissingValue variant="label" reason={part.word} detail={part.detail} subject={subject} /></span>
+        : null}
+    </BoardSlot>
+  )
 }
 
 /**
  * Composer7, under the price: where this run lands. "This run makes N variants" is the quote's;
- * for an existing thesis, the variants it has tried, the number this run will take and the last
- * run come from the thesis's served `context` (ENG-367, `thesis-context-view.ts`). Without a
- * served context (an older backend) each keeps its place as Being built.
+ * a new thesis has tried nothing and lands as run 1, which is known. For an existing thesis, the
+ * variants it has tried, the number this run will take and the last run come from the thesis's
+ * served `context` (ENG-367, `thesis-context-view.ts`); a part the backend does not send keeps its
+ * place as Being built.
  */
 export function RunContext({ variants, newThesis, context = null, thesisTitle = null }: { variants: number | null; newThesis: boolean; context?: ThesisContext | null; thesisTitle?: string | null }) {
   const makes = variants !== null ? <span>this run makes <span className="font-mono tabular-nums">{variants}</span>.</span> : <span>this run is priced once stocks are chosen.</span>
   const view = !newThesis && context ? runContextView(context) : null
   // The board names the thesis ("Lands in Recent winners as run 5"): its served title, the statement.
   const title = thesisTitle?.trim() || null
-  const served = view !== null && view.nextRun.kind !== 'being-built'
+  const served = newThesis || (view !== null && view.nextRun.kind !== 'being-built')
   return (
     <ul className="space-y-2 text-caption text-content-primary" aria-label="Run context" {...boardElement('composer-review.run-context')} data-run-context={served ? 'served' : 'being-built'}>
-      <li className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+      <li className="flex min-h-[22px] flex-wrap items-center gap-x-1.5 gap-y-1">
         <Info />
-        {/* A new thesis has tried nothing yet: that count is known, not unserved. */}
         {newThesis ? (
           <span>This thesis is new; {makes}</span>
-        ) : view && view.tried.kind !== 'being-built' ? (
-          <>
-            <span>This thesis has tried</span>
-            {view.tried.kind === 'value' ? (
-              <span className="inline-flex items-center gap-1">
-                <ContextValue part={view.tried} subject="Variants tried before" width={96}>{view.tried.value}</ContextValue>
-                {`${view.tried.value === 1 ? 'variant' : 'variants'};`}
-              </span>
-            ) : (
-              <span className="inline-flex items-center"><ContextValue part={view.tried} subject="Variants tried before" width={96} />;</span>
-            )}
-            {makes}
-          </>
         ) : (
           <>
             <span>This thesis has tried</span>
-            <span className="inline-flex items-center"><BeingBuiltCell subject="Variants tried before" width={96} height={22} />;</span>
+            <span className="inline-flex items-center gap-1">
+              <ContextValue part={view?.tried ?? NOT_SENT} field="context.tried" subject="Variants tried before" width={96}>{view?.tried.kind === 'value' ? view.tried.value : null}</ContextValue>
+              {view?.tried.kind === 'value' ? `${view.tried.value === 1 ? 'variant' : 'variants'};` : ';'}
+            </span>
             {makes}
           </>
         )}
       </li>
-      <li className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+      <li className="flex min-h-[22px] flex-wrap items-center gap-x-1.5 gap-y-1">
         <Info />
-        {served && view ? (
-          <>
-            {title ? (
-              <>
-                <span className="whitespace-nowrap">Lands in</span>
-                <span className="min-w-0 max-w-full truncate font-medium" title={title} data-context-thesis="">{title.length > 48 ? `${title.slice(0, 47)}…` : title}</span>
-                <span className="whitespace-nowrap">as run</span>
-              </>
-            ) : (
-              <span>Lands in this thesis as run</span>
-            )}
-            <span className="inline-flex items-center"><ContextValue part={view.nextRun} subject="Next run number" width={32}>{view.nextRun.kind === 'value' ? view.nextRun.value : null}</ContextValue>.</span>
-            {view.lastRun.kind === 'none' ? (
-              <span data-context-value="No earlier run">No earlier run.</span>
-            ) : (
-              <>
-                <span>Last run,</span>
-                <span className="inline-flex items-center"><ContextValue part={view.lastRun} subject="Last run" width={56}>{view.lastRun.kind === 'value' ? view.lastRun.value : null}</ContextValue>:</span>
-                <span className="inline-flex items-center"><ContextValue part={view.lastResult} subject="Last run result" width={140}>{view.lastResult.kind === 'value' ? view.lastResult.value : null}</ContextValue>{view.lastResult.kind === 'value' ? '.' : null}</span>
-              </>
-            )}
-          </>
+        {newThesis ? (
+          <span data-context-value="Next run number">Lands in a new thesis as run 1.</span>
         ) : (
           <>
-            Lands in
-            <BeingBuiltCell subject="Where the run lands, and the last run" width={200} height={22} />
+            <span className="whitespace-nowrap">Lands in</span>
+            <BoardSlot link={{ field: 'context.next_run' }} placeholder={{ kind: 'cell', subject: 'Where the run lands, and the last run', width: 200, height: 22 }}>
+              {() => (view ? <LandsIn view={view} title={title} /> : null)}
+            </BoardSlot>
           </>
         )}
       </li>
     </ul>
+  )
+}
+
+/** A part no context was sent for: its slot stands as Being built. */
+const NOT_SENT: ContextPart<never> = { kind: 'being-built' }
+
+/** "Recent winners as run 5. Last run, Dec 4: +35.7% vs benchmark +24.0%", after "Lands in". */
+function LandsIn({ view, title }: { view: RunContextView; title: string | null }) {
+  return (
+    <>
+      {title ? (
+        <>
+          <span className="min-w-0 max-w-full truncate font-medium" title={title} data-context-thesis="">{title.length > 48 ? `${title.slice(0, 47)}…` : title}</span>
+          <span className="whitespace-nowrap">as run</span>
+        </>
+      ) : (
+        <span>this thesis as run</span>
+      )}
+      <span className="inline-flex items-center"><ContextValue part={view.nextRun} field="context.next_run" subject="Next run number" width={32}>{view.nextRun.kind === 'value' ? view.nextRun.value : null}</ContextValue>.</span>
+      {view.lastRun.kind === 'none' ? (
+        <span data-context-value="No earlier run">No earlier run.</span>
+      ) : (
+        <>
+          <span>Last run,</span>
+          <span className="inline-flex items-center"><ContextValue part={view.lastRun} field="context.last_run" subject="Last run" width={56}>{view.lastRun.kind === 'value' ? view.lastRun.value : null}</ContextValue>:</span>
+          <span className="inline-flex items-center"><ContextValue part={view.lastResult} field="context.last_result" subject="Last run result" width={140}>{view.lastResult.kind === 'value' ? view.lastResult.value : null}</ContextValue>{view.lastResult.kind === 'value' ? '.' : null}</span>
+        </>
+      )}
+    </>
   )
 }
 

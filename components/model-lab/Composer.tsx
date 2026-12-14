@@ -10,13 +10,16 @@ import { buttonClass } from '@/components/ui/Button'
 import SentenceBuilder, { benchmarkWord, orText, type SentenceOptionTag } from '@/components/model-lab/SentenceBuilder'
 import StepRail from '@/components/model-lab/frame/StepRail'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
+import Skeleton from '@/components/ui/Skeleton'
 import { AllowanceBar, DuplicatesPanel, FindingList, FindingMark, FindingStatus, PriceBars, QuoteSkeleton, WhatRuns } from '@/components/model-lab/composer/TestQuote'
 import RunPreview from '@/components/model-lab/composer/RunPreview'
 import WaitOver from '@/components/model-lab/composer/WaitOver'
 import ModelSettings from '@/components/model-lab/composer/ModelSettings'
 import ChecksSection, { type LevelQuotes } from '@/components/model-lab/composer/ChecksSection'
-import { pricesOnFileState } from '@/lib/model-lab/price-spans'
-import { chosenSpans } from '@/lib/model-lab/chosen-spans'
+import { pricesOnFileState, type SpansAnswer } from '@/lib/model-lab/price-spans'
+import { composerServed } from '@/lib/model-lab/composer-served'
+import { ServedProvider } from '@/components/model-lab/composer/BoardSlot'
+import { chosenSpans, type ChosenSpansPhase } from '@/lib/model-lab/chosen-spans'
 import { useShareResolvedDataset } from '@/components/model-lab/composer/ResolvedDataset'
 import { modelCardPrice } from '@/lib/model-lab/model-card'
 import { CatalogueBars, ClassesRow, ConfidenceChart, HitMeans, IdeaChips, BenchCardBody, JobDecides, ModelCardBody, PastHitRate, PricesOnFile, ReportShows, RoundTrip, RunContext, SelectedFeatures, StartFromSet, StoredWithRun, TestingChart } from '@/components/model-lab/composer/BoardParts'
@@ -185,6 +188,8 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
 
   const [quote, setQuote] = useState<Quote | null>(null)
   const [quoteState, setQuoteState] = useState<QuoteState>('idle')
+  /** The draft the quote and its state on screen are for (ENG-903): any other draft waits for its own. */
+  const [quotedDraft, setQuotedDraft] = useState<string | null>(null)
   const [quoteAttempt, setQuoteAttempt] = useState(0)
   /** The three levels' quotes for one draft (`key`: the draft without its level, and the attempt). */
   const [levels, setLevels] = useState<{ key: string; quotes: LevelQuotes } | null>(null)
@@ -198,6 +203,9 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   const runRef = useRef<HTMLButtonElement>(null)
   const stockInputRef = useRef<HTMLInputElement>(null)
   const statusRef = useRef<HTMLParagraphElement>(null)
+  /** A fix was applied: focus the status when the new draft's quote is on screen. */
+  const focusStatusOnQuote = useRef(false)
+  const [fixTick, setFixTick] = useState(0)
   const summaryHeadingRef = useRef<HTMLHeadingElement>(null)
   const [runOpen, setRunOpen] = useState(false)
   const runDetailsId = useId()
@@ -284,10 +292,15 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
         (next) => {
           if (!live) return
           setQuote(next)
+          setQuotedDraft(draftJson)
           setQuoteState('ready')
         },
         () => {
-          if (live) setQuoteState('failed')
+          if (!live) return
+          // The quote on screen priced another draft: it must not come back while this one is asked again (ENG-903).
+          setQuote(null)
+          setQuotedDraft(draftJson)
+          setQuoteState('failed')
         }
       )
       // Each level for the same draft, for the Checks section's price rows.
@@ -410,10 +423,12 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
     follower.periodMoved()
   }, [windowKey, follower])
   useEffect(() => () => follower.leave(), [follower])
+  const [spansPhase, setSpansPhase] = useState<ChosenSpansPhase>('idle')
   const [spans] = useState(() =>
     chosenSpans({
       post: (body) => labFetch<UniverseResolution>('universes/resolve', { method: 'POST', body }),
       show: setChosenList,
+      phase: setSpansPhase,
       delayMs: QUOTE_DELAY_MS,
     })
   )
@@ -439,8 +454,9 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
     if (key === 'dropGrowth') setFamilies((current) => current.filter((f) => f !== 'Growth'))
     else if (key === 'moreHistory') setParam('history', [5])
     else if (key === 'quick') setRigor('quick')
-    // The fix button goes with its finding; the reader lands on the new status.
-    requestAnimationFrame(() => statusRef.current?.focus())
+    // The fix button goes with its finding; the reader lands on the new status once the fixed draft's quote is drawn (ENG-903).
+    focusStatusOnQuote.current = true
+    setFixTick((n) => n + 1)
   }
 
   /** The copies' action: the first setting compared over several values, where a value that changes nothing is removed. */
@@ -527,11 +543,23 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
     else if (action === 'review') requestAnimationFrame(() => statusRef.current?.focus())
   }
 
+  // ENG-903: from the moment the draft changes, the quote on screen priced another draft. It is not
+  // shown (the total, the card prices, the findings) and its state reads loading until this draft's lands.
+  const quoteFresh = quotedDraft === draftJson
+  const shownState: QuoteState = !quoteNeeded ? 'idle' : quoteFresh ? quoteState : 'loading'
   const blocked = quote?.findings.some((f) => f.severity === 'block') ?? false
-  const canSubmit = runAllowed({ quoteNeeded, quoteReady: quoteState === 'ready' && quote !== null, blocked, sending, listUpdating })
+  const canSubmit = runAllowed({ quoteNeeded, quoteReady: shownState === 'ready' && quote !== null, blocked, sending, listUpdating })
   // Ready, but inside the server's wait: Run stays focusable and counts down instead of sending.
   const holding = canSubmit && waitLeft > 0
-  const shownQuote = quoteNeeded && quoteState !== 'failed' ? quote : null
+  const shownQuote = quoteNeeded && quoteFresh && quoteState !== 'failed' ? quote : null
+  useEffect(() => {
+    if (!focusStatusOnQuote.current) return
+    if (shownState === 'failed' || !quoteNeeded) focusStatusOnQuote.current = false
+    else if (shownQuote && statusRef.current) {
+      focusStatusOnQuote.current = false
+      statusRef.current.focus()
+    }
+  }, [shownQuote, shownState, quoteNeeded, fixTick])
   // The criteria shown are the quote's own, and only once it prices the level on screen.
   const policy = shownQuote ? parseCheckPolicy(shownQuote.checkPolicy) : null
   const shownPolicy = policy && policy.rigor === rigor ? policy : null
@@ -570,7 +598,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
       if (id !== 'model' && id !== 'bench') return null
       const option = settingById.get(id)?.options?.find((o) => String(o.id) === key)
       if (!option) return null
-      return id === 'model' ? <ModelCardBody option={option} viewer={viewer} price={modelCardPrice(key, shownQuote, quoteNeeded ? quoteState : 'idle')} /> : <BenchCardBody option={option} sub={key === 'ticker' ? benchmarkSymbol : BENCH_SUB[key] ?? null} viewer={viewer} />
+      return id === 'model' ? <ModelCardBody option={option} viewer={viewer} price={modelCardPrice(key, shownQuote, shownState)} /> : <BenchCardBody option={option} sub={key === 'ticker' ? benchmarkSymbol : BENCH_SUB[key] ?? null} viewer={viewer} />
     },
     symbol: { value: benchmarkSymbol, onChange: setBenchmarkSymbol },
   }
@@ -633,7 +661,28 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
     )
   }
 
+  // ENG-888: where the answer for the stocks on screen stands; a rule's list comes with its spans.
+  const spansAnswer: SpansAnswer = !isChosenKind(kind)
+    ? { phase: 'answered', spans: ruleList?.priceSpans ?? null }
+    : spansPhase === 'failed' ? { phase: 'failed' }
+      : spansPhase === 'answered' ? { phase: 'answered', spans: chosenList?.priceSpans ?? null }
+        : { phase: 'waiting' }
+  const pricesRead = pricesOnFileState(spansAnswer, resolved?.priceSpans ?? null, assets, resolved?.dataset?.cutoff ?? null, Number(draft.values.history?.[0] ?? capabilities.limits.historyYears.min))
+  // ENG-890 U5: what the platform serves this composer; every "Being built" below is a BoardSlot reading it.
+  const served = composerServed({
+    capabilities,
+    settingsRoute: settings !== null,
+    describedColumns: chosenFeatures.filter((f) => f.measures !== null).map((f) => f.id),
+    priceSpans: pricesRead.state !== 'not-served',
+    quote: shownQuote,
+    newThesis: initial.thesisId === null,
+    context: initial.context ?? null,
+    holdout: HOLDOUT_OFFERED || Boolean(again?.holdout),
+    confidence: job ? confidenceRead ?? 'loading' : null,
+  })
+
   return (
+    <ServedProvider value={served}>
     <div className="space-y-6">
       <section aria-label="Your thesis" className="rounded-md border border-[var(--line)] bg-[var(--surface)] px-5 py-4 sm:px-7" data-composer-sentence="">
         {reuse ? (
@@ -722,7 +771,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                     </div>
                     {/* Composer2: prices on file and what is stored with the run, side by side. */}
                     <div className="grid gap-6 md:col-span-2 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-                      <PricesOnFile read={pricesOnFileState(resolved?.priceSpans ?? null, assets, resolved?.dataset?.cutoff ?? null, Number(draft.values.history?.[0] ?? capabilities.limits.historyYears.min))} />
+                      <PricesOnFile read={pricesRead} onRetry={() => spans.retry()} />
                       <StoredWithRun
                         rule={kind === 'sector' || kind === 'country' ? `${UNIVERSE_WORDS[kind]} · ${ruleRef.trim() || 'none chosen'}` : UNIVERSE_WORDS[kind]}
                         tickers={assets}
@@ -791,6 +840,8 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                         setHyperChanged(true)
                       }}
                       asRun={hyperAsRun ? (again?.hyper ? 'own' : 'none') : null}
+                      search={settingById.get('search') ?? null}
+                      viewer={viewer}
                     />
                   ) : null}
                   <TestingChart
@@ -899,7 +950,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                   {/* FV-35 length: one phone fold for the classes, the margin and the past hit rate; on wider screens its blocks sit in the grid. */}
                   <PhoneFold count={marginSetting ? 3 : 2} className="md:contents" keepOpen={(draft.values.margin?.length ?? 0) > 1}>
                     <div className="min-w-0 space-y-4 md:col-start-1 md:row-start-1">
-                      <ClassesRow job={job} />
+                      <ClassesRow job={job} onChooseJob={() => go('job')} />
                       {marginSetting ? (
                         <div className="min-h-[97px] lg:min-h-[76px]" data-board-element="composer-target.beats-by" data-setting-row="margin">
                           <SettingRow setting={marginSetting} ctx={ctx} />
@@ -921,6 +972,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                   <ConfidenceChart
                     read={job ? confidenceRead ?? 'loading' : null}
                     onRetry={retryConfidence}
+                    onChooseJob={() => go('job')}
                     rules={{
                       minHold: Number(draft.values.minhold?.[0] ?? 0),
                       cooldown: Number(draft.values.cool?.[0] ?? 0),
@@ -984,9 +1036,14 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
             </div>
 
             {!free && shownQuote ? (
-              <p className={cn('flex items-baseline gap-2 text-content-primary', quoteState === 'loading' && 'opacity-60')} data-composer-total="">
+              <p className={cn('flex items-baseline gap-2 text-content-primary', shownState === 'loading' && 'opacity-60')} data-composer-total="">
                 <span className="font-mono text-[1.75rem] leading-none tabular-nums">{amountFigure(shownQuote.total)}</span>
                 <span className="text-sm text-content-muted">{shownQuote.total === 1 ? shownQuote.unit.one : shownQuote.unit.many}</span>
+              </p>
+            ) : !free && quote && shownState === 'loading' ? (
+              // A price was on screen for the draft before: its line keeps its place while this draft's is asked.
+              <p className="flex items-baseline gap-2" data-composer-total="loading" aria-hidden="true">
+                <Skeleton className="h-7 w-28" />
               </p>
             ) : null}
             {free ? (
@@ -1016,10 +1073,10 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                 Pick the benchmark ticker
                 <button type="button" onClick={focusSymbol} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'ml-auto')}>Pick a ticker</button>
               </p>
-            ) : quoteState === 'failed' ? (
+            ) : shownState === 'failed' ? (
               <QuoteFailed onRetry={() => setQuoteAttempt((n) => n + 1)} />
             ) : (
-              <div className={cn('space-y-3', (quoteState === 'loading' || listUpdating) && shownQuote && 'opacity-60')} aria-busy={quoteState !== 'ready' || listUpdating}>
+              <div className={cn('space-y-3', (shownState === 'loading' || listUpdating) && shownQuote && 'opacity-60')} aria-busy={shownState !== 'ready' || listUpdating}>
                 {shownQuote ? (
                   <div className="space-y-3" aria-live="polite">
                     <FindingStatus findings={shownQuote.findings} statusRef={statusRef} id={statusId} />
@@ -1080,6 +1137,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
         onAction={onRefusalAction}
       />
     </div>
+    </ServedProvider>
   )
 }
 

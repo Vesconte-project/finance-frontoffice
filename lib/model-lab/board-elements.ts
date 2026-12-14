@@ -32,6 +32,44 @@ export const SIZE_TOLERANCE = 0.1
 /** The kinds of row a page marks (`data-thesis-row`, `data-run-row`, `data-feature-row`). */
 export type BoardRowKind = 'thesis' | 'run' | 'feature'
 
+/**
+ * What serves an element (ENG-890 U5): a capabilities setting id, a platform route, a served field
+ * (`lib/model-lab/composer-served.ts` names them), or `none` with the issue that will serve it.
+ * `components/model-lab/composer/BoardSlot.tsx` draws "Being built" only when this link is absent
+ * from the served payload; nothing else in the composer may draw it.
+ */
+export type ServedLink =
+  | Readonly<{ setting: string }>
+  | Readonly<{ route: string }>
+  | Readonly<{ field: string }>
+  | Readonly<{ none: string }>
+
+/** What the platform serves for the page on screen: setting ids, routes and served fields. */
+export type ServedPayload = Readonly<{ settings: ReadonlySet<string>; routes: ReadonlySet<string>; fields: ReadonlySet<string> }>
+
+export function servedPayload(parts: Readonly<{ settings?: Iterable<string>; routes?: Iterable<string>; fields?: Iterable<string> }> = {}): ServedPayload {
+  return { settings: new Set(parts.settings ?? []), routes: new Set(parts.routes ?? []), fields: new Set(parts.fields ?? []) }
+}
+
+/** The link is in the payload. A `none` link is never served. */
+export function isServed(link: ServedLink, payload: ServedPayload): boolean {
+  if ('setting' in link) return payload.settings.has(link.setting)
+  if ('route' in link) return payload.routes.has(link.route)
+  if ('field' in link) return payload.fields.has(link.field)
+  return false
+}
+
+/** Parts of a composer element that nothing serves yet, with the issue that will serve them. */
+export const UNSERVED_PARTS = {
+  /** Composer4 Selected features: a feature's latest value (ENG-364 decision D9). */
+  latestValue: { none: 'ENG-364 D9: latest value' },
+  /** Composer4 Selected features: a feature's link to the move ahead (ENG-364). */
+  featureLink: { none: 'ENG-364: link to the move ahead' },
+} as const satisfies Readonly<Record<string, ServedLink>>
+
+/** The choices an element can depend on (ENG-906): today the job's served `benchmark_role`. */
+export type BoardChoices = Readonly<{ benchmarkRole?: string | null }>
+
 export type BoardElement = Readonly<{
   /** `<page>.<element>`, the attribute's value. */
   id: string
@@ -61,6 +99,13 @@ export type BoardElement = Readonly<{
     /** The block's board size while some of its parts are served. */
     partly: Readonly<Partial<Record<BoardViewport, BoardSize>>>
   }>
+  /** What serves it (ENG-890 U5). Every composer element has one, or is `drawn: 'content'`. */
+  served?: ServedLink
+  /**
+   * Drawn only for some choices (ENG-906): the job's served `benchmark_role` must be one of these.
+   * An audit told the draft's role leaves the element out when it is not; told nothing, it requires it.
+   */
+  only?: Readonly<{ benchmarkRole: readonly string[] }>
   /**
    * Every width, explicitly: its size there, or why that width's board leaves it out. No
    * element can vanish at a width by omission; the tablet width has no board, so an element
@@ -80,7 +125,7 @@ const lensOnAPhone = (board: string) => `${board}: no phone board; on a phone th
 
 /** Composer boards: "Prices to Nov 11, 2026" beside the title (the capabilities' or the resolution's `dataset.cutoff`). */
 function PRICES_TO(page: BoardPage, board: string): BoardElement {
-  return { id: `${page}.prices-to`, name: 'Prices to', board, at: { desktop: { width: 180, height: 32 }, tablet: { width: 180, height: 32 }, phone: { width: 180, height: 32 } } }
+  return { id: `${page}.prices-to`, name: 'Prices to', board, served: { field: 'dataset' }, at: { desktop: { width: 180, height: 32 }, tablet: { width: 180, height: 32 }, phone: { width: 180, height: 32 } } }
 }
 
 /** FV-35 length: on a phone recent runs and kept models share one place, chosen with the segmented control; kept models is checked in e2e/model-lab-home.spec.ts. */
@@ -197,60 +242,61 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
   'composer-job': [
     PRICES_TO('composer-job', 'Composer1 · Job'),
     {
-      id: 'composer-job.job-decides', name: 'What the job decides', board: 'Composer1 · Job',
+      id: 'composer-job.job-decides', name: 'What the job decides', board: 'Composer1 · Job', served: { field: 'job.facts' },
       at: { desktop: { width: 910, height: 300 }, tablet: { width: 714, height: 300 }, phone: { width: 324, height: 300 } },
     },
     {
-      id: 'composer-job.ideas', name: 'From a thesis', board: 'Composer1 · Job',
+      id: 'composer-job.ideas', name: 'From a thesis', board: 'Composer1 · Job', drawn: 'content',
       at: { desktop: { width: 910, height: 36 }, tablet: { width: 714, height: 36 }, phone: { width: 324, height: 36 } },
     },
   ],
   'composer-stocks': [
     PRICES_TO('composer-stocks', 'Composer2 · Stocks'),
     {
-      // Composer2 draws it beside "Stored with the run" at desktop width.
-      id: 'composer-stocks.prices-on-file', name: 'Prices on file', board: 'Composer2 · Stocks',
-      at: { desktop: { width: 474, height: 190 }, tablet: { width: 714, height: 190 }, phone: { width: 324, height: 190 } },
+      // Composer2 draws it beside "Stored with the run" at desktop width. Every state (empty, loading,
+      // failed, Being built, the chart) takes the empty state's height, so nothing moves (ENG-889).
+      id: 'composer-stocks.prices-on-file', name: 'Prices on file', board: 'Composer2 · Stocks', served: { field: 'resolved.price_spans' },
+      at: { desktop: { width: 474, height: 222 }, tablet: { width: 714, height: 222 }, phone: { width: 324, height: 222 } },
     },
     {
-      id: 'composer-stocks.stored-with-run', name: 'Stored with the run', board: 'Composer2 · Stocks',
+      id: 'composer-stocks.stored-with-run', name: 'Stored with the run', board: 'Composer2 · Stocks', drawn: 'content',
       at: { desktop: { width: 412, height: 110 }, tablet: { width: 714, height: 110 }, phone: { width: 324, height: 110 } },
     },
   ],
   'composer-target': [
     PRICES_TO('composer-target', 'Composer3 · Target'),
     {
-      id: 'composer-target.hit-means', name: 'Hit means', board: 'Composer3 · Target',
+      id: 'composer-target.hit-means', name: 'Hit means', board: 'Composer3 · Target', drawn: 'content',
       at: { desktop: { width: 910, height: 60 }, tablet: { width: 714, height: 60 }, phone: { width: 324, height: 60 } },
     },
     {
-      id: 'composer-target.classes', name: 'Classes', board: 'Composer3 · Target',
+      id: 'composer-target.classes', name: 'Classes', board: 'Composer3 · Target', served: { field: 'job.facts' },
       at: { desktop: { width: 443, height: 76 }, tablet: { width: 345, height: 97 }, phone: { width: 324, height: 97 } },
     },
     {
       // The served margin (ENG-890 U3). Drawn only where the job's benchmark sets the hit
       // (`benchmark_role` defines_target, Beat a benchmark), which is the default draft's job.
-      id: 'composer-target.beats-by', name: 'Beats by at least', board: 'Composer3 · Target',
+      id: 'composer-target.beats-by', name: 'Beats by at least', board: 'Composer3 · Target', served: { setting: 'margin' }, only: { benchmarkRole: ['defines_target'] },
       at: { desktop: { width: 443, height: 76 }, tablet: { width: 345, height: 97 }, phone: { width: 324, height: 97 } },
     },
     {
-      id: 'composer-target.past-hit-rate', name: 'Past hit rate', board: 'Composer3 · Target',
+      id: 'composer-target.past-hit-rate', name: 'Past hit rate', board: 'Composer3 · Target', served: { none: 'ENG-364 item 5: stored hit counts per stock' },
       at: { desktop: { width: 910, height: 270 }, tablet: { width: 714, height: 270 }, phone: { width: 324, height: 270 } },
     },
   ],
   'composer-features': [
     PRICES_TO('composer-features', 'Composer4 · Features'),
     {
-      id: 'composer-features.feature-sets', name: 'Start from a set', board: 'Composer4 · Features',
+      id: 'composer-features.feature-sets', name: 'Start from a set', board: 'Composer4 · Features', served: { none: 'ENG-361: saved feature sets' },
       at: { desktop: { width: 910, height: 190 }, tablet: { width: 714, height: 190 }, phone: { width: 324, height: 190 } },
     },
     {
       // Being built at 210 px while the catalogue is not served; one bar per source once it is.
-      id: 'composer-features.catalogue', name: 'Catalogue', board: 'Composer4 · Features',
+      id: 'composer-features.catalogue', name: 'Catalogue', board: 'Composer4 · Features', served: { field: 'features.catalogue' },
       at: { desktop: { width: 910, height: 210 }, tablet: { width: 714, height: 210 }, phone: { width: 324, height: 210 } },
     },
     {
-      id: 'composer-features.selected-features', name: 'Selected features', board: 'Composer4 · Features',
+      id: 'composer-features.selected-features', name: 'Selected features', board: 'Composer4 · Features', served: { field: 'features' },
       at: { desktop: { width: 910, height: 400 }, tablet: { width: 714, height: 400 }, phone: { width: 324, height: 400 } },
     },
   ],
@@ -258,21 +304,21 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
     PRICES_TO('composer-model', 'Composer5 · Model'),
     {
       // Served names, notes and tags; what each model does, its flexibility and its price stay Being built in each card.
-      id: 'composer-model.model-cards', name: 'Model cards', board: 'Composer5 · Model',
+      id: 'composer-model.model-cards', name: 'Model cards', board: 'Composer5 · Model', served: { setting: 'model' },
       at: { desktop: { width: 910, height: 280 }, tablet: { width: 714 }, phone: { width: 324 } },
     },
     {
       // B4.8, served: the preset and every hyperparameter of the chosen model, open (round 3).
-      id: 'composer-model.settings', name: 'Model settings', board: 'Composer5 · Model',
+      id: 'composer-model.settings', name: 'Model settings', board: 'Composer5 · Model', served: { route: 'settings' },
       at: { desktop: { width: 910 }, tablet: { width: 714 }, phone: { width: 324 } },
     },
     {
-      id: 'composer-model.how-tested', name: 'How it is tested', board: 'Composer5 · Model',
+      id: 'composer-model.how-tested', name: 'How it is tested', board: 'Composer5 · Model', served: { setting: 'train' },
       at: { desktop: { width: 910, height: 90 }, tablet: { width: 714, height: 90 }, phone: { width: 324, height: 90 } },
     },
     {
       // Learns from, Tests on, Embargo, Features delayed by, Window (served); Sealed final year (round 3).
-      id: 'composer-model.testing-fields', name: 'Testing fields', board: 'Composer5 · Model',
+      id: 'composer-model.testing-fields', name: 'Testing fields', board: 'Composer5 · Model', served: { setting: 'train' },
       at: { desktop: { width: 910 }, tablet: { width: 714 }, phone: { width: 324 } },
     },
   ],
@@ -280,28 +326,28 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
     PRICES_TO('composer-rules', 'Composer6 · Rules'),
     {
       // The chart scales with its width (ENG-365: the reader's own last run of the job); Being built at the desktop height on a platform without the route.
-      id: 'composer-rules.rules-chart', name: 'Rules on confidence', board: 'Composer6 · Rules',
+      id: 'composer-rules.rules-chart', name: 'Rules on confidence', board: 'Composer6 · Rules', served: { route: 'predictions' },
       at: { desktop: { width: 910, height: 300 }, tablet: { width: 714 }, phone: { width: 324 } },
     },
     {
       // Served: Direction, Size, Portfolio (How many to hold inside The best few), Split money, Max invested, Market condition.
-      id: 'composer-rules.positions', name: 'Positions', board: 'Composer6 · Rules',
+      id: 'composer-rules.positions', name: 'Positions', board: 'Composer6 · Rules', served: { setting: 'direction' },
       at: { desktop: { width: 910, height: 300 }, tablet: { width: 714 }, phone: { width: 324 } },
     },
   ],
   'composer-review': [
     PRICES_TO('composer-review', 'Composer7 · Review'),
     {
-      id: 'composer-review.report-shows', name: 'Report shows', board: 'Composer7 · Review',
+      id: 'composer-review.report-shows', name: 'Report shows', board: 'Composer7 · Review', served: { field: 'result_blocks' },
       at: { desktop: { width: 439, height: 60 }, tablet: { width: 714, height: 60 }, phone: { width: 324, height: 60 } },
     },
     {
-      id: 'composer-review.round-trip', name: 'Round trip', board: 'Composer7 · Review',
+      id: 'composer-review.round-trip', name: 'Round trip', board: 'Composer7 · Review', served: { setting: 'cost' },
       at: { desktop: { width: 439, height: 50 }, tablet: { width: 714, height: 50 }, phone: { width: 324, height: 50 } },
     },
     {
       // "This run makes N" is the quote's; the tries so far and where the run lands stay Being built in the lines.
-      id: 'composer-review.run-context', name: 'Run context', board: 'Composer7 · Review',
+      id: 'composer-review.run-context', name: 'Run context', board: 'Composer7 · Review', served: { field: 'thesis.context' },
       at: { desktop: { width: 439, height: 50 }, tablet: { width: 714, height: 50 }, phone: { width: 324, height: 50 } },
     },
   ],
@@ -430,11 +476,24 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
 }
 
 /** The elements of `page` the board of `viewport` draws, each with its size there. */
-export function requiredAt(page: BoardPage, viewport: BoardViewport): ReadonlyArray<BoardElement & { size: BoardSize }> {
+export function requiredAt(page: BoardPage, viewport: BoardViewport, choices: BoardChoices = {}): ReadonlyArray<BoardElement & { size: BoardSize }> {
   return (BOARD_ELEMENTS[page] ?? []).flatMap((e) => {
     const at = e.at[viewport]
-    return 'absent' in at ? [] : [{ ...e, size: at }]
+    if ('absent' in at) return []
+    // ENG-906: an element drawn only for some jobs is not required when the draft's role is known and not one of them.
+    const role = choices.benchmarkRole
+    if (e.only && role !== undefined && (role === null || !e.only.benchmarkRole.includes(role))) return []
+    return [{ ...e, size: at }]
   })
+}
+
+/** The element's served link, or null when it has none (or no such element). */
+export function servedLinkOf(id: string): ServedLink | null {
+  for (const page of BOARD_PAGES) {
+    const element = BOARD_ELEMENTS[page]?.find((e) => e.id === id)
+    if (element) return element.served ?? null
+  }
+  return null
 }
 
 /** The attribute that marks an element's real content: `<section {...boardElement('home.start-by-job')}>`. */
@@ -501,8 +560,9 @@ export function auditBoardElements(
   found: readonly FoundElement[],
   rows: Readonly<Partial<Record<BoardRowKind, readonly string[]>>> = {},
   viewport: BoardViewport = 'desktop',
+  choices: BoardChoices = {},
 ): BoardAudit {
-  const registry = requiredAt(page, viewport)
+  const registry = requiredAt(page, viewport, choices)
   if (registry.length === 0) throw new Error(`No board elements registered for ${page} at ${viewport}`)
   const known = new Set((BOARD_ELEMENTS[page] ?? []).flatMap((e) => (e.servedAs ? [e.id, e.servedAs.part] : [e.id])))
   const missing: string[] = []

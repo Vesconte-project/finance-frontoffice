@@ -522,20 +522,35 @@ test('prices on file: served days on one axis, the years used outlined, null day
   assert.equal(pricesOnFile(spans, ['AAPL'], null, null)?.end, '2026-11-11')
   assert.equal(pricesOnFile(spans, ['AAPL'], null, null)?.used, null)
   assert.equal(pricesOnFile(null, ['AAPL'], '2026-11-11', 5), null)
-  assert.equal(pricesOnFile([span('AAPL', null, '2026-11-11', { first_day: 'first_day_not_recorded' })], ['AAPL'], '2026-11-11', 5), null)
   assert.equal(pricesOnFile(spans, ['TSLA'], '2026-11-11', 5), null)
+  // ENG-888: no served first day among the chosen stocks: their rows, in words with the served reasons, on no axis.
+  const words = pricesOnFile([span('AAPL', null, '2026-11-11', { first_day: 'first_day_not_recorded' })], ['AAPL'], '2026-11-11', 5)!
+  assert.deepEqual([words.start, words.end, words.used, words.years], [null, null, null, []])
+  assert.deepEqual(words.rows[0].first, { day: null, word: reasonWord('first_day_not_recorded'), detail: reasonText('first_day_not_recorded') })
+  assert.equal(words.rows[0].last.day, '2026-11-11')
 })
 
-test('prices on file state: no stock yet asks for stocks; Being built only for stocks with no span served (ENG-879)', () => {
+test('prices on file state: no stock asks for stocks; the wait loads, a failure retries; Being built only with no spans served (ENG-879, ENG-888)', () => {
   const spans = [{ ticker: 'AAPL', firstDay: '2016-11-11', lastDay: '2026-11-11', unavailable: {} }]
+  const answered = { phase: 'answered', spans } as const
   // No stock chosen: an empty state, whether or not the platform serves spans.
-  assert.deepEqual(pricesOnFileState(null, [], '2026-11-11', 5), { state: 'no-stocks' })
-  assert.deepEqual(pricesOnFileState(spans, [], '2026-11-11', 5), { state: 'no-stocks' })
-  // Stocks chosen and no span served (an older platform): Being built.
-  assert.deepEqual(pricesOnFileState(null, ['AAPL'], '2026-11-11', 5), { state: 'not-served' })
-  const drawn = pricesOnFileState(spans, ['AAPL'], '2026-11-11', 5)
+  assert.deepEqual(pricesOnFileState({ phase: 'answered', spans: null }, null, [], '2026-11-11', 5), { state: 'no-stocks' })
+  assert.deepEqual(pricesOnFileState(answered, spans, [], '2026-11-11', 5), { state: 'no-stocks' })
+  // The stocks' spans still asked, or the ask failed: loading, then an error with Try again; never Being built.
+  assert.deepEqual(pricesOnFileState({ phase: 'waiting' }, null, ['AAPL'], '2026-11-11', 5), { state: 'loading' })
+  assert.deepEqual(pricesOnFileState({ phase: 'failed' }, null, ['AAPL'], '2026-11-11', 5), { state: 'failed' })
+  // An answer with no span for any chosen stock (not in the research data): an empty state, neither an error nor Being built.
+  assert.deepEqual(pricesOnFileState(answered, spans, ['TSLA'], '2026-11-11', 5), { state: 'none-on-file' })
+  // Answered by a platform that serves no spans (before #207): Being built.
+  assert.deepEqual(pricesOnFileState({ phase: 'answered', spans: null }, null, ['AAPL'], '2026-11-11', 5), { state: 'not-served' })
+  const drawn = pricesOnFileState(answered, spans, ['AAPL'], '2026-11-11', 5)
   assert.equal(drawn.state, 'drawn')
   assert.deepEqual(drawn.state === 'drawn' ? drawn.view : null, pricesOnFile(spans, ['AAPL'], '2026-11-11', 5))
+  // An answer on screen for stocks still chosen is drawn while the next list is asked.
+  assert.equal(pricesOnFileState({ phase: 'waiting' }, spans, ['AAPL', 'MSFT'], '2026-11-11', 5).state, 'drawn')
+  // Chosen stocks whose first days are all null: their rows with the served reasons.
+  const nullFirst = [{ ticker: 'AAPL', firstDay: null, lastDay: '2026-11-11', unavailable: { first_day: 'first_day_not_recorded' } }]
+  assert.equal(pricesOnFileState({ phase: 'answered', spans: nullFirst }, nullFirst, ['AAPL'], '2026-11-11', 5).state, 'drawn')
 })
 
 test('the resolve body: tickers for a chosen list, a ref for sector and country, nothing else', () => {
