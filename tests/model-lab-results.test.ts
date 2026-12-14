@@ -728,6 +728,21 @@ async function detailWith(prediction: unknown, unavailable: Record<string, strin
   return camelizeKeys({ ...raw, prediction, unavailable })
 }
 
+test('ENG-1005: a long-short detail without the same-exposure line still reads, with its reason under the key the run view reads', async () => {
+  const source = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, detail: 'v2' })
+  const results = await source.getTestResults(resultsId('set-1'))
+  const raw = snakeizeKeys(await source.getVariantDetail(results.id, results.variants[0].id)) as Record<string, Record<string, unknown>>
+  const body = camelizeKeys({
+    ...raw,
+    series: { ...raw.series, same_exposure_benchmark_equity: null },
+    unavailable: { ...raw.unavailable, 'series.same_exposure_benchmark_equity': 'long_short_not_comparable' },
+  })
+  const d = parseVariantDetail(body)
+  assert.equal(d.unavailable['series.sameExposureBenchmarkEquity'], 'long_short_not_comparable')
+  assert.notEqual(reasonText('long_short_not_comparable'), reasonText(undefined))
+  assert.ok(d.series?.netEquity)
+})
+
 test('the prediction block is read as served, with its reasons under prediction.<part>', async () => {
   const body = await detailWith(B27_PREDICTION, { 'prediction.importance_sign': 'importance_unsigned' })
   const d = parseVariantDetail(body)
