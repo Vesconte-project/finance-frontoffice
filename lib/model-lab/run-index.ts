@@ -164,6 +164,9 @@ function choices<T>(value: unknown, key: string, unavailable: Record<string, str
 const isModelWord = (x: unknown): x is string => typeof x === 'string' && MODEL_WORD.test(x)
 const isHorizon = (x: unknown): x is number => isCount(x) && x > 0
 
+/** finance-backend #289 `RunBenchmark`, on the run index and the thesis line: a kind word and a symbol or null. */
+export const isServedBenchmark = (x: unknown): x is ServedBenchmark => isRecord(x) && isText(x.kind) && (x.symbol === null || isText(x.symbol))
+
 /** `benchmark` (finance-backend #289): `{kind, symbol}`, or null with its reason; absent (older backend) is not served. */
 function benchmark(value: unknown, unavailable: Record<string, string>): ServedBenchmark | null {
   if (value === undefined) {
@@ -171,8 +174,7 @@ function benchmark(value: unknown, unavailable: Record<string, string>): ServedB
     return null
   }
   if (value === null) return unavailable.benchmark ? null : fail()
-  if (!isRecord(value) || !isText(value.kind) || !(value.symbol === null || isText(value.symbol))) fail()
-  return { kind: value.kind, symbol: value.symbol as string | null }
+  return isServedBenchmark(value) ? { kind: value.kind, symbol: value.symbol } : fail()
 }
 
 function item(raw: unknown): RunIndexItem {

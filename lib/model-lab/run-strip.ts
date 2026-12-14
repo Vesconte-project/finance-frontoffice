@@ -45,7 +45,20 @@ export type BenchmarkIdentity = Readonly<{
   symbol: string | null
   /** "AAPL", or the choice in the sentence's words ("the rest of my list"); null when not known. */
   label: string | null
+  /** Why the label is null, in `MissingValue`'s words ("Not recorded", "No positions"); null with a label. */
+  missing: string | null
 }>
+
+/**
+ * Why a run has no benchmark, in the reader's words (`lib/missing-value.ts` terms; finance-backend
+ * #289 `BENCHMARK_REASONS`). A reason this site does not know is "Not known".
+ */
+const MISSING_BENCHMARK: Readonly<Record<string, string>> = {
+  not_recorded: 'Not recorded',
+  no_positions_simulated: 'No positions',
+  several_benchmarks_compared: 'Several compared',
+}
+const NOT_KNOWN = 'Not known'
 
 /**
  * A served benchmark (finance-backend #289): kind and symbol together, as the backend compares
@@ -53,9 +66,9 @@ export type BenchmarkIdentity = Readonly<{
  * that run's) alone.
  */
 export function servedIdentity(b: ServedBenchmark, own: string): BenchmarkIdentity {
-  if (b.symbol) return { key: `${b.kind}:${b.symbol}`, symbol: b.symbol, label: b.symbol }
-  if (b.kind === SHARED_WITHOUT_SYMBOL) return { key: b.kind, symbol: null, label: choiceWords(b.kind) }
-  return { key: `${b.kind}:${own}`, symbol: null, label: choiceWords(b.kind) ?? 'its benchmark' }
+  if (b.symbol) return { key: `${b.kind}:${b.symbol}`, symbol: b.symbol, label: b.symbol, missing: null }
+  if (b.kind === SHARED_WITHOUT_SYMBOL) return { key: b.kind, symbol: null, label: choiceWords(b.kind) ?? b.kind, missing: null }
+  return { key: `${b.kind}:${own}`, symbol: null, label: choiceWords(b.kind) ?? 'its benchmark', missing: null }
 }
 
 /**
@@ -66,9 +79,9 @@ export function servedIdentity(b: ServedBenchmark, own: string): BenchmarkIdenti
 export function sentenceIdentity(sentence: Pick<ThesisSentence, 'benchmark'> | null | undefined, thesisId: string): BenchmarkIdentity {
   const choice = String(sentence?.benchmark ?? '')
   const symbol = benchmarkSymbol(sentence)
-  if (symbol) return { key: `${choice}:${symbol}`, symbol, label: symbol }
-  if (choice === SHARED_WITHOUT_SYMBOL) return { key: choice, symbol: null, label: choiceWords(choice) }
-  return { key: `${choice}:${thesisId}`, symbol: null, label: choiceWords(choice) ?? 'its benchmark' }
+  if (symbol) return { key: `${choice}:${symbol}`, symbol, label: symbol, missing: null }
+  if (choice === SHARED_WITHOUT_SYMBOL) return { key: choice, symbol: null, label: choiceWords(choice) ?? choice, missing: null }
+  return { key: `${choice}:${thesisId}`, symbol: null, label: choiceWords(choice) ?? 'its benchmark', missing: null }
 }
 
 /** `NOT_SERVED` (`run-index.ts`, `theses.ts`): a field an older backend does not send. Kept here so this module stays types-only on its imports. */
@@ -85,12 +98,14 @@ const lineServes = (t: LineOf): boolean => t.benchmarksMixed !== undefined && t.
  */
 export function runIdentity(item: RunIndexItem, thesis: LineOf | null | undefined): BenchmarkIdentity {
   if (item.benchmark) {
-    // Two lists of one thesis are two benchmarks; a mixed thesis's `peers` runs stay apart.
-    const own = item.benchmark.kind === 'peers' && thesis?.benchmarksMixed === true ? item.testId : item.thesisId
+    // Two lists of one thesis are two benchmarks: `peers` runs share a key only within a thesis read as unmixed.
+    const own = item.benchmark.kind === 'peers' && thesis?.benchmarksMixed !== false ? item.testId : item.thesisId
     return servedIdentity(item.benchmark, own)
   }
   if (item.unavailable.benchmark === NOT_SERVED && thesis) return sentenceIdentity(thesis.sentence, item.thesisId)
-  return { key: `unknown:${item.thesisId}`, symbol: null, label: null }
+  // Not known for this run: apart from every known benchmark, with the served reason.
+  const why = item.unavailable.benchmark
+  return { key: `unknown:${why ?? ''}:${item.thesisId}`, symbol: null, label: null, missing: (why && MISSING_BENCHMARK[why]) || NOT_KNOWN }
 }
 
 /** A thesis line's benchmark, and which of its runs its strip may draw. */
@@ -117,15 +132,17 @@ export function lineBenchmark(t: LineOf, page: RunIndexPage | null): LineBenchma
     const id = t.benchmark ? servedIdentity(t.benchmark, t.id) : sentenceIdentity(t.sentence, t.id)
     return { ...id, shared: true, runs: null, sure: true }
   }
+  // Only the line's own run says what its number is against; without it in the read, nothing is named or drawn.
   const own = page?.items.find((i) => i.thesisId === t.id && i.testId === t.testId) ?? null
-  const anchor = own ? runIdentity(own, t) : t.benchmark ? servedIdentity(t.benchmark, t.id) : null
+  const anchor = own ? runIdentity(own, t) : null
   return {
     key: `own:${t.id}`,
     symbol: anchor?.symbol ?? null,
     label: anchor?.label ?? null,
+    missing: anchor ? anchor.missing : NOT_KNOWN,
     shared: false,
     runs: anchor?.key ?? `none:${t.id}`,
-    sure: own !== null && anchor?.label !== null,
+    sure: anchor !== null && anchor.label !== null,
   }
 }
 
@@ -136,6 +153,8 @@ export type BenchmarkGroup<L> = Readonly<{
   symbol: string | null
   /** "SPY", or the choice in the sentence's words ("the rest of my list"); null when not known. */
   label: string | null
+  /** Why the label is null, in `MissingValue`'s words. */
+  missing: string | null
   /** The group's lines, each with its place in the list it came from. */
   lines: readonly Readonly<{ line: L; rank: number }>[]
 }>
@@ -147,10 +166,10 @@ export type BenchmarkGroup<L> = Readonly<{
  * benchmark decides (`lineBenchmark`); a backend without it falls back to the sentence (ENG-956).
  */
 export function benchmarkGroups<L extends Readonly<{ thesis: LineOf }>>(lines: readonly L[], page: RunIndexPage | null = null): readonly BenchmarkGroup<L>[] {
-  const groups = new Map<string, { key: string; symbol: string | null; label: string | null; lines: { line: L; rank: number }[] }>()
+  const groups = new Map<string, { key: string; symbol: string | null; label: string | null; missing: string | null; lines: { line: L; rank: number }[] }>()
   lines.forEach((line, rank) => {
     const b = lineBenchmark(line.thesis, page)
-    const group = groups.get(b.key) ?? { key: b.key, symbol: b.symbol, label: b.label, lines: [] }
+    const group = groups.get(b.key) ?? { key: b.key, symbol: b.symbol, label: b.label, missing: b.missing, lines: [] }
     group.lines.push({ line, rank })
     groups.set(b.key, group)
   })
@@ -347,7 +366,7 @@ export function rangeRows(
   return groups.flatMap((g) => {
     const page = pageOf(g.job)
     if (!page || measureFor(g.job, [], []).kind !== 'points') return []
-    return g.theses.flatMap((l) => (l.thesis.status === 'draft' ? [] : [{ thesis: l.thesis, marks: thesisRuns(page, l.thesis.id, { kind: 'points' })?.marks ?? [] }]))
+    return g.theses.flatMap((l) => (l.thesis.status === 'draft' ? [] : [{ thesis: l.thesis, marks: thesisRuns(page, l.thesis.id, { kind: 'points' }, l.thesis)?.marks ?? [] }]))
   })
 }
 

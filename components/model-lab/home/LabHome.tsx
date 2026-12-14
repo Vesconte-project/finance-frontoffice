@@ -190,7 +190,7 @@ function ThesisRow({ line, held, read, measure, viewer, info, banded = false }: 
           >
             {stocks ? <span className="shrink-0 text-content-primary">{stocks}</span> : null}
             {benchmark && !banded ? (
-              <span data-thesis-benchmark="">vs {benchmark.label ?? <MissingValue variant="label" reason={MISSING_REASON.notRecorded} subject="Benchmark" />}</span>
+              <span data-thesis-benchmark="">vs {benchmark.label ?? <MissingValue variant="label" reason={benchmark.missing ?? MISSING_REASON.notKnown} subject="Benchmark" />}</span>
             ) : null}
             {runs ? (
               runs.count === null ? (
@@ -287,7 +287,7 @@ export function JobGroupBlock({ group, viewer, held, read, open, rows = THESES_S
             node: (
               <div className={cn(ROW, 'items-end bg-[color-mix(in_srgb,var(--bg)_60%,var(--surface))] py-1.5 text-caption text-content-secondary max-sm:-mx-2.5 max-sm:px-2.5 sm:-mx-4 sm:px-4 sm:py-1')} data-benchmark={b.key}>
                 <span className="col-span-3 flex items-baseline gap-x-2 lg:col-span-1">
-                  <span className="font-mono text-[15px] text-content-secondary">vs <span className="font-medium text-content-primary">{b.label ?? <MissingValue variant="label" reason={MISSING_REASON.notRecorded} subject="Benchmark" />}</span></span>
+                  <span className="font-mono text-[15px] text-content-secondary">vs <span className="font-medium text-content-primary">{b.label ?? <MissingValue variant="label" reason={b.missing ?? MISSING_REASON.notKnown} subject="Benchmark" />}</span></span>
                   <span className="text-content-muted">{b.lines.length} {b.lines.length === 1 ? 'thesis' : 'theses'}</span>
                 </span>
                 <span className={AXIS_CELL}><StripAxis measure={own} zeroLabel={b.symbol} bare element={null} /></span>

@@ -1,8 +1,8 @@
 import { camelKey, camelizeKeys } from './case'
-import { ModelLabError, type ServedBenchmark, type Sparkline, type ThesisStatus, type ThesisSummary } from './contract'
+import { ModelLabError, type Sparkline, type ThesisStatus, type ThesisSummary } from './contract'
 import { readJob } from './jobs'
 import type { ThesisSentence } from './thesis-sentence'
-import { numbers as runNumbers, type RunNumbers } from './run-index'
+import { isServedBenchmark, numbers as runNumbers, type RunNumbers } from './run-index'
 
 /*
  * The thesis line, as finance-backend serves it in `GET /v1/model-lab/theses` (`theses[]`),
@@ -56,10 +56,6 @@ function sparkline(value: unknown): Sparkline | null {
 
 /** The reason a field an older backend does not send carries: the page draws it "Being built". */
 export const LINE_NOT_SERVED = 'not_served'
-
-/** finance-backend #289 `RunBenchmark`: a kind word and a symbol or null. */
-export const isServedBenchmark = (x: unknown): x is ServedBenchmark =>
-  isRecord(x) && isText(x.kind) && (x.symbol === null || isText(x.symbol))
 
 const isRange = (x: unknown): x is [number, number] => Array.isArray(x) && x.length === 2 && isNumber(x[0]) && isNumber(x[1]) && x[0] <= x[1]
 

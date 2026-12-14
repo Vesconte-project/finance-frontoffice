@@ -567,12 +567,12 @@ test('ENG-956/967: theses share a band only when every run of each used the same
     // Each list is the thesis's own.
     ['peers:p1', 'the rest of my list', [4]],
     ['peers:p2', 'the rest of my list', [5]],
-    // Mixed or not recorded: never on another thesis's scale, even when its latest benchmark matches.
-    ['own:mixed', 'AAPL', [6]],
-    ['own:unknown', 'AAPL', [7]],
+    // Mixed or not recorded: never on another thesis's scale, even when its latest benchmark matches; without its own run read, none is named.
+    ['own:mixed', null, [6]],
+    ['own:unknown', null, [7]],
   ])
   // A thesis without runs yet (benchmark null, mixed false) reads its sentence; an older backend too (ENG-956 fallback).
-  assert.deepEqual(lineBenchmark(servedLine('new', 'market', null, { benchmark: null, unavailable: { benchmark: 'no_runs' } }), null), { key: 'market:SPY', symbol: 'SPY', label: 'SPY', shared: true, runs: null, sure: true })
+  assert.deepEqual(lineBenchmark(servedLine('new', 'market', null, { benchmark: null, unavailable: { benchmark: 'no_runs' } }), null), { key: 'market:SPY', symbol: 'SPY', label: 'SPY', missing: null, shared: true, runs: null, sure: true })
   assert.equal(lineBenchmark(thesis('old', 'beat', { sentence: { ...thesis('x', 'beat').sentence, benchmark: 'ticker' } }), null).key, 'ticker:old')
 })
 
@@ -592,9 +592,12 @@ test('ENG-967: a mixed thesis\'s strip draws only the runs against its own run\'
   assert.deepEqual([strip.count, strip.others], [4, 2])
   // MSFT's +60 never widens the AAPL scale.
   assert.deepEqual([groupMeasure({ job: 'beat', theses: [{ thesis: t }] }, runs).max, groupMeasure({ job: 'beat', theses: [{ thesis: t }] }, runs).title], [15, 'Points ahead of AAPL, after costs'])
-  // Its own run not in the read: the served latest benchmark decides the strip, and the row does not claim it for the number.
+  // Its own run not in the read: nothing says what its number is against, so no benchmark is named and no run is drawn.
   const elsewhere = lineBenchmark({ ...t, testId: 'gone' }, runs)
-  assert.deepEqual([elsewhere.runs, elsewhere.label, elsewhere.sure], ['ticker:MSFT', 'MSFT', false])
+  assert.deepEqual([elsewhere.label, elsewhere.missing, elsewhere.symbol, elsewhere.sure], [null, 'Not known', null, false])
+  const blind = thesisRuns(runs, 't', { kind: 'points' }, { ...t, testId: 'gone' })!
+  assert.deepEqual([blind.marks.length, blind.others], [0, 4])
+  assert.equal(groupMeasure({ job: 'beat', theses: [{ thesis: { ...t, testId: 'gone' } }] }, runs).title, 'Points ahead of benchmark, after costs')
   // Not mixed: every run of the thesis is drawn.
   const one = servedLine('o', 'ticker', 'AAPL', { testId: 'a2' })
   const same = beatRuns([points({ testId: 'a2', thesisId: 'o', ...served('ticker', 'AAPL') }, 1), points({ testId: 'a1', thesisId: 'o', ...served('ticker', 'AAPL') }, 2)])
@@ -630,9 +633,17 @@ test('ENG-966: the Runs page splits one job\'s runs by served benchmark, each pa
     ['big-tech:QQQ', 'QQQ', ['2']],
     ['ticker:AAPL', 'AAPL', ['3']],
     ['ticker:MSFT', 'MSFT', ['4']],
-    ['unknown:m', null, ['6']],
+    ['unknown:not_recorded:m', null, ['6']],
   ])
-  // Two lists of a mixed thesis are two benchmarks; one thesis's own list otherwise.
+  // A run with no benchmark says why, in the reader's words, never "not recorded" for every reason.
+  const why = runsByBenchmark([
+    points({ testId: 's', thesisId: 'a', benchmark: null, unavailable: { benchmark: 'no_positions_simulated' } }, null, 'no_positions_simulated'),
+    points({ testId: 'w', thesisId: 'a', benchmark: null, unavailable: { benchmark: 'several_benchmarks_compared' } }, 1),
+    points({ testId: 'o', thesisId: 'a', benchmark: null, unavailable: { benchmark: 'not_served' } }, 1),
+  ], () => undefined)
+  assert.deepEqual(why.map((p) => p.missing), ['No positions', 'Several compared', 'Not known'])
+  // Two lists of a mixed thesis, or of a thesis not read, are two benchmarks; one thesis's own list otherwise.
+  assert.deepEqual(runsByBenchmark([points({ testId: 'p1', thesisId: 'z', ...served('peers', null) }, 1), points({ testId: 'p2', thesisId: 'z', ...served('peers', null) }, 1)], () => undefined).map((p) => p.key), ['peers:p1', 'peers:p2'])
   const peers = runsByBenchmark([points({ testId: 'p1', thesisId: 'm', ...served('peers', null) }, 1), points({ testId: 'p2', thesisId: 'm', ...served('peers', null) }, 1)], thesisOf)
   assert.deepEqual(peers.map((p) => p.key), ['peers:p1', 'peers:p2'])
   assert.deepEqual(runsByBenchmark([points({ testId: 'p1', thesisId: 'a', ...served('peers', null) }, 1), points({ testId: 'p2', thesisId: 'a', ...served('peers', null) }, 1)], thesisOf).map((p) => p.key), ['peers:a'])
