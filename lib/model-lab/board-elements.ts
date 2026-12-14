@@ -228,6 +228,8 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
       at: { desktop: { width: 443, height: 76 }, tablet: { width: 345, height: 97 }, phone: { width: 324, height: 97 } },
     },
     {
+      // The served margin (ENG-890 U3). Drawn only where the job's benchmark sets the hit
+      // (`benchmark_role` defines_target, Beat a benchmark), which is the default draft's job.
       id: 'composer-target.beats-by', name: 'Beats by at least', board: 'Composer3 · Target',
       at: { desktop: { width: 443, height: 76 }, tablet: { width: 345, height: 97 }, phone: { width: 324, height: 97 } },
     },
@@ -269,7 +271,7 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
       at: { desktop: { width: 910, height: 90 }, tablet: { width: 714, height: 90 }, phone: { width: 324, height: 90 } },
     },
     {
-      // Learns from, Tests on, Embargo, Features delayed by (served); Window Being built; Sealed final year (round 3).
+      // Learns from, Tests on, Embargo, Features delayed by, Window (served); Sealed final year (round 3).
       id: 'composer-model.testing-fields', name: 'Testing fields', board: 'Composer5 · Model',
       at: { desktop: { width: 910 }, tablet: { width: 714 }, phone: { width: 324 } },
     },
@@ -282,7 +284,7 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
       at: { desktop: { width: 910, height: 300 }, tablet: { width: 714 }, phone: { width: 324 } },
     },
     {
-      // Direction and Portfolio are not served: their places stay Being built inside the group.
+      // Served: Direction, Size, Portfolio (How many to hold inside The best few), Split money, Max invested, Market condition.
       id: 'composer-rules.positions', name: 'Positions', board: 'Composer6 · Rules',
       at: { desktop: { width: 910, height: 300 }, tablet: { width: 714 }, phone: { width: 324 } },
     },

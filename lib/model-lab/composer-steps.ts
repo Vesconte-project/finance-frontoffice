@@ -478,6 +478,26 @@ export function settingApplies(setting: CapabilitySetting, choices: ConstraintCh
   return setting.appliesWhen === null || whenHolds(setting.appliesWhen, choices)
 }
 
+/**
+ * The child settings of `parent`'s options among `siblings` (ENG-890): a sibling whose served
+ * `applies_when` names only `parent`, with one of its options, is drawn inside that option
+ * ("How many to hold" inside "The best few"), never as its own row. Keyed by option id.
+ */
+export function childSettings(parent: CapabilitySetting, siblings: readonly CapabilitySetting[]): ReadonlyMap<string, readonly CapabilitySetting[]> {
+  const options = new Set((parent.options ?? []).map((o) => String(o.id)))
+  const children = new Map<string, CapabilitySetting[]>()
+  for (const s of siblings) {
+    const when = s.appliesWhen
+    if (s.id === parent.id || !when || when.length !== 1) continue
+    const keys = Object.keys(when[0])
+    const allowed = when[0][parent.id]
+    if (keys.length !== 1 || !allowed || allowed.length !== 1 || !options.has(String(allowed[0]))) continue
+    const key = String(allowed[0])
+    children.set(key, [...(children.get(key) ?? []), s])
+  }
+  return children
+}
+
 /* ---------- stocks ---------- */
 
 /** Universe kind words: the payload names kinds, not their labels. */

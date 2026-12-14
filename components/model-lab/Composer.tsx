@@ -18,7 +18,7 @@ import ChecksSection, { type LevelQuotes } from '@/components/model-lab/composer
 import { pricesOnFileState } from '@/lib/model-lab/price-spans'
 import { chosenSpans } from '@/lib/model-lab/chosen-spans'
 import { useShareResolvedDataset } from '@/components/model-lab/composer/ResolvedDataset'
-import { BeatsByRow, CatalogueBars, ClassesRow, ConfidenceChart, HitMeans, IdeaChips, BenchCardBody, JobDecides, ModelCardBody, PastHitRate, PricesOnFile, ReportShows, RoundTrip, RunContext, SelectedFeatures, StartFromSet, StoredWithRun, TestingChart } from '@/components/model-lab/composer/BoardParts'
+import { CatalogueBars, ClassesRow, ConfidenceChart, HitMeans, IdeaChips, BenchCardBody, JobDecides, ModelCardBody, PastHitRate, PricesOnFile, ReportShows, RoundTrip, RunContext, SelectedFeatures, StartFromSet, StoredWithRun, TestingChart } from '@/components/model-lab/composer/BoardParts'
 import type { ConfidenceRead } from '@/lib/model-lab/confidence'
 import { BENCH_SUB, LUCK_BLOCK, LUCK_ROWS, MODEL_SHORT, POSITION_SETTINGS, RULE_SETTINGS, benchmarkBlock, hitRule, selectedFeatures } from '@/lib/model-lab/composer-board'
 import { screenHues } from '@/lib/model-lab/frame'
@@ -32,6 +32,7 @@ import {
   TestingFields,
   RuleUniverse,
   RunSizeMeter,
+  SettingRow,
   SettingsList,
   UniversePicker,
   universeOf,
@@ -58,6 +59,7 @@ import {
   STEP_TITLE,
   constraintChoices,
   appliedValues,
+  settingApplies,
   doesOfJob,
   editorSettings,
   familySelectable,
@@ -570,8 +572,9 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   // Composer7 draws costs, slippage and the trading moment on Review; they stay served under Rules.
   const costSettings = editorSettings(sectionOf(capabilities, 'rules')).filter((s) => COST_SETTINGS.has(s.id))
   const targetSettings = {
-    main: editorSettings(sectionOf(capabilities, 'target')).filter((s) => s.id !== 'bench'),
+    main: editorSettings(sectionOf(capabilities, 'target')).filter((s) => s.id !== 'bench' && s.id !== 'margin'),
     bench: editorSettings(sectionOf(capabilities, 'target')).filter((s) => s.id === 'bench'),
+    margin: editorSettings(sectionOf(capabilities, 'target')).find((s) => s.id === 'margin') ?? null,
   }
   // Composer3: the benchmark's words and place come from the job's served `benchmark_role` (ENG-890).
   const bench = benchmarkBlock(job)
@@ -581,6 +584,8 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
     </div>
   ) : null
   const margin = Number(draft.values.margin?.[0])
+  // Composer3 "Beats by at least": the served margin, in its slot, only where the benchmark sets the hit (ENG-890).
+  const marginSetting = bench?.role === 'defines_target' && targetSettings.margin && settingApplies(targetSettings.margin, choices) ? targetSettings.margin : null
   const ruleSettings = splitRules(editorSettings(sectionOf(capabilities, 'rules')))
   // Composer5 draws the feature delay among the testing fields; Features keeps the rest.
   const featureSettings = editorSettings(sectionOf(capabilities, 'features')).filter((s) => !TESTING_SETTINGS.includes(s.id))
@@ -873,10 +878,14 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                   ) : null}
                   {bench?.place === 'hit' ? <div className="min-w-0 md:col-span-2 md:row-start-3">{benchList}</div> : null}
                   {/* FV-35 length: one phone fold for the classes, the margin and the past hit rate; on wider screens its blocks sit in the grid. */}
-                  <PhoneFold count={3} className="md:contents">
+                  <PhoneFold count={marginSetting ? 3 : 2} className="md:contents">
                     <div className="min-w-0 space-y-4 md:col-start-1 md:row-start-1">
                       <ClassesRow job={job} />
-                      <BeatsByRow />
+                      {marginSetting ? (
+                        <div className="min-h-[97px] lg:min-h-[76px]" data-board-element="composer-target.beats-by" data-setting-row="margin">
+                          <SettingRow setting={marginSetting} ctx={ctx} />
+                        </div>
+                      ) : null}
                     </div>
                     <div className={cn('min-w-0 md:col-span-2 md:pt-2', bench?.place === 'hit' ? 'md:row-start-4' : 'md:row-start-3')}>
                       <PastHitRate />
@@ -1059,7 +1068,7 @@ const BENCH_WIDE: ReadonlySet<string> = new Set(['bench'])
 /** Composer5: the model's choice spans the step as cards. */
 const WIDE_SETTINGS: ReadonlySet<string> = new Set(['model'])
 /** Composer5's testing fields, in the board's order (served ids). */
-const TESTING_SETTINGS: readonly string[] = ['train', 'test', 'embargo', 'lag']
+const TESTING_SETTINGS: readonly string[] = ['train', 'test', 'embargo', 'lag', 'window']
 
 /** Composer5: the model choice (cards), the testing fields (with Features' delay), and every other model setting. */
 function splitModel(model: readonly CapabilitySetting[], features: readonly CapabilitySetting[]) {

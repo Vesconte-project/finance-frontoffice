@@ -182,8 +182,8 @@ test('long steps keep the rest of their settings under Every setting', async ({ 
 })
 
 /*
- * ENG-833 / ENG-890 U2: the served D1 settings are real controls under "Every setting" (U3 gives
- * them their board places). Holding the best 5 with an expanding window reaches the quote as sent.
+ * ENG-833 / ENG-890: the served D1 settings are real controls in their board places (U3).
+ * Holding the best 5 with an expanding window reaches the quote as sent.
  */
 test('the best 5 stocks on an expanding window reach the quote', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -193,15 +193,16 @@ test('the best 5 stocks on an expanding window reach the quote', async ({ page }
   await priced(page)
   await rail(page).getByRole('button', { name: /Rules/ }).click()
   const rules = page.locator('[data-composer-step="rules"]')
-  await rules.locator('[data-every-setting] summary').click()
-  const portfolio = rules.locator('[data-param="portfolio"]')
-  await portfolio.getByRole('radio', { name: 'The best few' }).click()
-  // "How many to hold" applies once the best few is chosen, and starts at the served 5.
-  await expect(rules.locator('[data-param="topn"]')).toBeVisible()
+  const portfolio = rules.locator('[data-position-slot="portfolio"] [data-param="portfolio"]')
+  // "How many to hold" is drawn only inside "The best few", once it is chosen.
+  await expect(rules.locator('[data-param="topn"]')).toHaveCount(0)
+  await portfolio.locator('[data-option="top_n"]').click()
+  const topn = portfolio.locator('[data-option-child] [data-param="topn"]')
+  await expect(topn).toBeVisible()
+  await expect(rules.locator('[data-param="topn"]')).toHaveCount(1)
   await expect(rules.locator('[data-param="topn"][data-unsendable]')).toHaveCount(0)
   await rail(page).getByRole('button', { name: /Model/ }).click()
-  const model = page.locator('[data-composer-step="model"]')
-  await model.locator('[data-every-setting] summary').click()
+  const model = page.locator('[data-composer-step="model"] [data-testing-fields]')
   const answered = page.waitForResponse((r) => r.url().includes('/api/model-lab/quotes') && (r.request().postData() ?? '').includes('expanding'))
   await model.locator('[data-param="window"]').getByRole('radio', { name: 'All history' }).click()
   // The BFF checks the draft and the quote prices it: no "invalid" on the way.
@@ -756,6 +757,31 @@ test('ENG-890: a setting of another job is not drawn on Target, not even as Off 
   await expect(page.locator('[data-setting-row="gain"]')).toBeVisible()
 })
 
+test('ENG-890 U3: Beats by at least is the served margin in its slot, only when the benchmark sets the hit', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, 'target')
+  const slot = page.locator('[data-board-element="composer-target.beats-by"]')
+  await expect(slot.locator('[data-param="margin"]')).toBeVisible()
+  await expect(slot.locator('[data-being-built]')).toHaveCount(0)
+  await expect(page.locator('[data-param="margin"]')).toHaveCount(1)
+  // Go up: the benchmark only judges, so the margin is not drawn at all (not Being built, not Off).
+  await rail(page).getByRole('button', { name: /Job/ }).click()
+  await page.getByRole('list', { name: 'Jobs' }).locator('[data-job="rise"]').click()
+  await rail(page).getByRole('button', { name: /Target/ }).click()
+  await expect(page.locator('[data-benchmark-role="judges"]')).toBeVisible()
+  await expect(page.locator('[data-param="margin"]')).toHaveCount(0)
+  await expect(page.locator('[data-board-element="composer-target.beats-by"]')).toHaveCount(0)
+})
+
+test('ENG-890 U3: Window is a served choice among the testing fields, drawn once', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, 'model')
+  const step = page.locator('[data-composer-step="model"]')
+  await expect(step.locator('[data-testing-fields] [data-param="window"]')).toBeVisible()
+  await expect(step.locator('[data-param="window"]')).toHaveCount(1)
+  await expect(step.locator('[data-testing-fields] [data-being-built]')).toHaveCount(0)
+})
+
 test('ENG-890: the benchmark block follows the served benchmark_role', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, 'target')
@@ -803,9 +829,17 @@ test('Rules keep the rules on confidence and the Positions group open, in the bo
   for (const label of ['Direction', 'Size', 'Portfolio', 'Split money', 'Max invested', 'Market condition']) {
     await expect(positions.getByRole('heading', { name: label, exact: true })).toBeVisible()
   }
-  // Direction and Portfolio are not served: their controls stay in place as Being built.
-  await expect(positions.locator('[data-position-slot="direction"] [data-being-built]')).toBeVisible()
-  await expect(positions.locator('[data-position-slot="portfolio"] [data-being-built]')).toBeVisible()
+  // ENG-890 U3: Direction and Portfolio are served choices in their slots, each drawn once.
+  await expect(positions.locator('[data-being-built]')).toHaveCount(0)
+  for (const id of ['direction', 'portfolio']) await expect(step.locator(`[data-param="${id}"]`)).toHaveCount(1)
+  const direction = positions.locator('[data-position-slot="direction"]')
+  await expect(direction.locator('[data-option="long_only"]')).toHaveAttribute('aria-pressed', 'true')
+  // Long and short stays disabled with its served tag and reason.
+  const short = direction.locator('[data-option="long_short"]')
+  await expect(short).toBeDisabled()
+  await expect(short).toContainText('Not yet')
+  await expect(short).toContainText('Short costs are not modelled yet.')
+  await expect(step.locator('[data-every-setting] [data-param="direction"], [data-every-setting] [data-param="portfolio"], [data-every-setting] [data-param="topn"]')).toHaveCount(0)
   await expect(positions.getByRole('radiogroup', { name: 'Position size' }).getByRole('radio', { name: 'Same each time' })).toBeChecked()
   // A number drawn as a box takes a typed value.
   const smooth = step.locator('[data-param="smooth"] [data-value-box-input]')

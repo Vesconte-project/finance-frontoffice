@@ -223,11 +223,13 @@ export const BOARD_WORDS: Readonly<Record<string, BoardWords>> = {
   history: { label: 'History', hint: 'Years of prices it learns and tests on.' },
   horizon: { label: 'Trading days ahead', hint: 'How far ahead each answer looks.' },
   benchmark_symbol: { label: 'Ticker', hint: 'Any listed symbol.' },
+  margin: { label: 'Beats by at least', hint: 'Smaller wins count as misses.' },
   lag: { label: 'Features delayed by', hint: 'Reads features this old.' },
   // Composer5 · Model
   train: { label: 'Learns from', hint: 'Trading days each step learns on.' },
   test: { label: 'Tests on', hint: 'Unseen days per step.' },
   embargo: { label: 'Embargo', hint: 'Days skipped after learning.' },
+  window: { label: 'Window', hint: 'Rolling forgets old years.' },
   // Composer6 · Rules
   conf: { label: 'Buy at', hint: 'Enters when at least this sure.' },
   exitgap: { label: 'Sell below', hint: 'Goes to cash below this.' },
@@ -235,6 +237,9 @@ export const BOARD_WORDS: Readonly<Record<string, BoardWords>> = {
   minhold: { label: 'Hold at least', hint: 'Stops very short trades.' },
   cool: { label: 'Wait after selling', hint: 'Before buying it again.' },
   decay: { label: 'If the model fades', hint: 'When recent accuracy drops.', options: { ignore: 'Ignore', reduce: 'Halve', suppress: 'Stand aside' } },
+  direction: { label: 'Direction', hint: 'What a sell means.' },
+  portfolio: { label: 'Portfolio', hint: 'Which signals become positions.' },
+  topn: { label: 'How many to hold', hint: 'Stocks held at once.' },
   sizing: { label: 'Size', hint: 'How much each buy gets.', options: { constant: 'Same each time', conviction: 'Bigger when surer' } },
   pmode: { label: 'Split money', hint: 'Between stocks held together.', options: { target: 'By signal', equal: 'Equal' } },
   maxexp: { label: 'Max invested', hint: 'Cap on the share in stocks.' },
@@ -252,9 +257,12 @@ export const BOARD_WORDS: Readonly<Record<string, BoardWords>> = {
 /** Numbers the boards draw as a line with its box (Composer0 "Track and box": buy at, history); the rest are a box and its range. */
 export const TRACK_SETTINGS: ReadonlySet<string> = new Set(['conf', 'exitgap', 'history'])
 
-/** Composer6: the rules on confidence, in board order; the Positions group; Composer7's costs. */
+/**
+ * Composer6: the rules on confidence, in board order; the Positions group in board order (`topn`
+ * is drawn inside Portfolio's "The best few", ENG-890); Composer7's costs.
+ */
 export const RULE_SETTINGS = ['conf', 'exitgap', 'smooth', 'minhold', 'cool', 'decay'] as const
-export const POSITION_SETTINGS = ['sizing', 'pmode', 'maxexp', 'regime'] as const
+export const POSITION_SETTINGS = ['direction', 'sizing', 'portfolio', 'topn', 'pmode', 'maxexp', 'regime'] as const
 
 /** The model as the rail says it (Composer1..7: "Boosting · sealed year"). */
 export const MODEL_SHORT: Readonly<Record<string, string>> = {

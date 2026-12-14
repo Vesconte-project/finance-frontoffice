@@ -392,15 +392,6 @@ export function ClassesRow({ job }: { job: CapabilityJob | null }) {
   )
 }
 
-/** Composer3 "Beats by at least": a margin under which a win counts as a miss. Not a setting the platform takes. */
-export function BeatsByRow() {
-  return (
-    <BeingBuilt size="inline" label="Beats by at least" element="composer-target.beats-by">
-      A margin under which a small win counts as a miss.
-    </BeingBuilt>
-  )
-}
-
 /** Composer3 "Hit means": the job's own definition, read from the served setting label, with the way back to the job. */
 export function HitMeans({ text, onChangeJob }: { text: string; onChangeJob: () => void }) {
   // `text`: the hit rule as the platform compiles the job (`hitRule`), else the job's question.

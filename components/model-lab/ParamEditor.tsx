@@ -47,13 +47,15 @@ type ParamEditorProps = {
   /** Cards only: items drawn after the options inside the same grid (Composer3 "Any ticker", Being built), and the grid's columns. */
   extraOptions?: React.ReactNode
   optionsClass?: string
+  /** A child setting drawn inside its option, under the option's button (ENG-890: "How many to hold" in "The best few"); null when none. Draws the options as tiles. */
+  optionChild?: (key: string) => React.ReactNode | null
 }
 
 /** A short single choice is a segmented control (AGENTS.md invariant, Composer0 "Type decides the control"). */
 export const SEGMENTED_MAX = 4
 
 /** One setting: a value line for numbers, a short list for choices, and an optional "compare several". */
-export default function ParamEditor({ param, values, several, onChange, onSeveral, format, optionTag, children, shortLabel, shortHint, tag, density = 'full', optionLabel, optionBody, optionClass, optionsId, afterOptions, picks, extraOptions, optionsClass }: ParamEditorProps) {
+export default function ParamEditor({ param, values, several, onChange, onSeveral, format, optionTag, children, shortLabel, shortHint, tag, density = 'full', optionLabel, optionBody, optionClass, optionsId, afterOptions, picks, extraOptions, optionsClass, optionChild }: ParamEditorProps) {
   const multi = several || values.length > 1
 
   function setSeveral(on: boolean) {
@@ -155,7 +157,7 @@ export default function ParamEditor({ param, values, several, onChange, onSevera
           help="described"
           density={density === 'track' ? 'compact' : density === 'box' ? 'box' : 'full'}
         />
-      ) : !multi && segmentedOptions(param, optionTag) ? (
+      ) : !multi && !optionChild && segmentedOptions(param, optionTag) ? (
         <SegmentedChoice param={param} value={String(values[0] ?? '')} onChange={(key) => onChange([key])} optionTag={optionTag} optionLabel={optionLabel} />
       ) : (
         <ul id={optionsId} className={cn('grid gap-2', optionBody ? (optionsClass ?? 'grid-cols-2 xl:grid-cols-3') : 'grid-cols-2')} aria-label={param.label}>
@@ -195,6 +197,7 @@ export default function ParamEditor({ param, values, several, onChange, onSevera
                   {optionBody ? optionBody(key) : null}
                   {tag && off && !optionBody ? <AvailTag tag={tag.tag} reason={tag.reason} /> : null}
                 </button>
+                {optionChild?.(key) ?? null}
               </li>
             )
           })}
