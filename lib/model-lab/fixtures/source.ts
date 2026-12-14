@@ -53,7 +53,7 @@ import { signalDetail, signalResults, signalTestId } from './signal'
 import { buildResults, expired, resultsId, seedFor, withGaps, withUnprovenBenchmark, withoutBenchmarkSeries } from './sets'
 import { withEnvelope } from './envelope'
 import { draftSearch } from '../search'
-import { intervalsOf } from './intervals'
+import { chanceLineOf, intervalsOf } from './intervals'
 import { FAMILY_EXTRA_TRIALS, checkFamiliesOf, stressOf, type ChecksFixture } from './checks'
 import { comparisonOf, withNonfiniteYear, type FixtureSide } from './compare'
 import { lineageOf, pipelineOf } from './admin'
@@ -116,8 +116,8 @@ export type FixtureState = Readonly<{
   thesis: ThesisDetailScenario
   // thesis unit: end
   /* composer unit (lab.composer.*): a long list of chosen stocks, a failing quote, or a Run the platform refuses. */
-  /** `duplicates`: the quote refuses exact copies (finance-backend #166, R5 D5). `again-refused`: "Test again" answers 409 `draft_not_resubmittable` (BE-41). `again-hyper`: the run Test again reads carries its own model settings (`hyper`). */
-  composer: 'ok' | 'long-list' | 'quote-fail' | 'refuse-quota' | 'refuse-forbidden' | 'refuse-unavailable' | 'duplicates' | 'again-refused' | 'again-hyper'
+  /** `duplicates`: the quote refuses exact copies (finance-backend #166, R5 D5). `again-refused`: "Test again" answers 409 `draft_not_resubmittable` (BE-41). `again-hyper`: the run Test again reads carries its own model settings (`hyper`). `again-search`: it carried a search (ENG-836), dumped back as the platform does (null fields kept). */
+  composer: 'ok' | 'long-list' | 'quote-fail' | 'refuse-quota' | 'refuse-forbidden' | 'refuse-unavailable' | 'duplicates' | 'again-refused' | 'again-hyper' | 'again-search'
   /**
    * B4.8: the settings catalogue served and on (production: finance-backend main has
    * `MODEL_SETTINGS_ENABLED = True`), served with `enabled: false` (the platform switched off:
@@ -206,7 +206,7 @@ const CHOICES = {
   data: ['fresh', 'partial', 'stale'],
   alerts: ['some', 'many', 'none', 'fail', 'closed'],
   thesis: ['full', 'new', 'busy', 'failing'],
-  composer: ['ok', 'long-list', 'quote-fail', 'refuse-quota', 'refuse-forbidden', 'refuse-unavailable', 'duplicates', 'again-refused', 'again-hyper'],
+  composer: ['ok', 'long-list', 'quote-fail', 'refuse-quota', 'refuse-forbidden', 'refuse-unavailable', 'duplicates', 'again-refused', 'again-hyper', 'again-search'],
   settings: ['on', 'off', 'absent'],
   search: ['off', 'on'],
   // Panels unit.
@@ -882,8 +882,10 @@ export class FixtureSource implements ModelLabSource {
     }
     // A run that carried its own model settings (B4.8): Test again must send them back unchanged.
     if (this.state.composer === 'again-hyper') draft = { ...draft, hyper: { catalogue: SETTINGS_V1.version, preset: 'prudent', values: { 'gbm.max_depth': [4] } } }
+    const body = platformBody({ ...draft, thesisId: results.thesisId, reuseTestId: null })
+    if (this.state.composer === 'again-search') body.search = { catalogue: SETTINGS_V1.version, budget: 40, space: { 'gbm.max_depth': { min: 4, max: 6, options: null } } }
     const job = draft.sentence.does === 'outperform' ? 'beat' : draft.sentence.does === 'rise' ? 'rise' : draft.sentence.does === 'barrier' ? 'barrier' : null
-    return parseRunSettings({ test_id: id, thesis_id: results.thesisId, job, draft: platformBody({ ...draft, thesisId: results.thesisId, reuseTestId: null }) })
+    return parseRunSettings({ test_id: id, thesis_id: results.thesisId, job, draft: body })
   }
 
   /** A run's results as main serves them to this plan (ENG-352): the gated parts null, with their reason. */
@@ -1780,5 +1782,9 @@ function withSearchTrials(results: TestResults): TestResults {
     const unserved = c.unservedCompletedSlots ?? 0
     return { ...c, distinctServedResults: distinct, unservedCompletedSlots: unserved, searchTrials: search, countedTrials: distinct + unserved + search }
   }
-  return { ...results, envelope: { ...results.envelope, ledger: { ...ledger, thesis: searched(ledger.thesis), family: searched(ledger.family) } } }
+  const envelope = { ...results.envelope, ledger: { ...ledger, thesis: searched(ledger.thesis), family: searched(ledger.family) } }
+  // The served chance line counts N with the search's trials (finance-backend `counted_trials`).
+  const asCounted = (c: TrialCounts | null) => (c ? { ...c, completed: c.countedTrials ?? c.completed } : c)
+  const chanceLine = results.chanceLine ? chanceLineOf(results, { ...envelope, ledger: { ...envelope.ledger, thesis: asCounted(envelope.ledger.thesis), family: asCounted(envelope.ledger.family) } }) : results.chanceLine
+  return { ...results, envelope, chanceLine }
 }

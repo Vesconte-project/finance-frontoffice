@@ -9,6 +9,7 @@ import { defaultValues } from '../lib/model-lab/params'
 import {
   initialSearch,
   isSearchBlock,
+  searchBlockOf,
   parseSearchCapability,
   rangeText,
   searchBlock,
@@ -22,6 +23,7 @@ import {
 import { initialHyper, modelSpec, parseSettings, type HyperState, type Setting, type SettingsCatalogue } from '../lib/model-lab/settings'
 import { DEFAULT_SENTENCE } from '../lib/model-lab/thesis-sentence'
 import { parseDraft } from '../lib/model-lab/validate'
+import { parseRunSettings } from '../lib/model-lab/run-settings'
 
 /*
  * ENG-836: "Search settings for me" reads the capabilities' `search` (finance-backend ENG-828,
@@ -162,4 +164,23 @@ test('the fixture quote prices the search line as budget × 0.8 × training, and
   assert.ok(searched.total > plain.total)
   const compared = quoteDraft({ ...base, hyper: { catalogue: 1, preset: 'prudent', values: { 'gbm.max_depth': [3, 6] } }, search: { catalogue: 1, budget: 20, space: {} } }, 1000, 'ok', 'Jan 1')
   assert.ok(compared.findings.some((f) => f.severity === 'block' && f.detail === served().conflict))
+})
+
+const THESIS = '0f0e0d0c-0b0a-4908-8706-050403020100'
+
+test('Test again reads the block as the platform dumps it back: null fields of each narrowed setting dropped', () => {
+  const served = { catalogue: 1, budget: 40, space: { 'gbm.max_depth': { min: 3, max: 6, options: null }, 'svm.kernel': { min: null, max: null, options: ['rbf'] } } }
+  const block = { catalogue: 1, budget: 40, space: { 'gbm.max_depth': { min: 3, max: 6 }, 'svm.kernel': { options: ['rbf'] } } }
+  assert.deepEqual(searchBlockOf(served), block)
+  assert.equal(searchBlockOf({ ...served, space: { 'gbm.max_depth': { min: null, max: null, options: null } } }), null)
+  const draft: SearchDraft = {
+    sentence: DEFAULT_SENTENCE, assets: ['AAPL', 'MSFT'], rigor: 'standard',
+    values: { ...defaultValues(), horizon: [...DEFAULT_SENTENCE.horizons], label: [DEFAULT_SENTENCE.does], gain: [...DEFAULT_SENTENCE.gains], loss: [...DEFAULT_SENTENCE.losses], regime: [DEFAULT_SENTENCE.condition], bench: [DEFAULT_SENTENCE.benchmark] },
+    families: [], diagnostics: { scout: false, decay: false, robust: false, lookahead: false }, reuseTestId: null, thesisId: THESIS, registerCandidate: false,
+  }
+  const raw = { ...platformBody(clone(draft) as unknown as Record<string, unknown>), search: served }
+  const out = parseRunSettings({ test_id: 'r1', thesis_id: THESIS, job: null, draft: raw })
+  assert.equal(out.outcome, 'ready')
+  assert.deepEqual(out.outcome === 'ready' ? (out.draft as SearchDraft).search : null, block)
+  assert.equal(parseRunSettings({ test_id: 'r1', thesis_id: THESIS, job: null, draft: { ...raw, search: null } }).outcome, 'ready')
 })

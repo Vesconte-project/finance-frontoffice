@@ -191,6 +191,21 @@ export function typedRange(text: string, setting: Pick<Setting, 'kind' | 'min' |
   return Number.isFinite(min) && Number.isFinite(max) && min <= max ? { min, max } : null
 }
 
+/**
+ * A served draft's `search` block as the composer keeps it: the platform dumps each narrowed setting
+ * with every field (`{"min": 3, "max": 9, "options": null}`), so the null ones are dropped first.
+ * Null when the block does not fit (`isSearchBlock`).
+ */
+export function searchBlockOf(value: unknown): SearchBlock | null {
+  if (!isRecord(value) || !isRecord(value.space)) return isSearchBlock(value) ? value : null
+  const space = Object.fromEntries(Object.entries(value.space).map(([key, narrowed]) => [
+    key,
+    isRecord(narrowed) ? Object.fromEntries(Object.entries(narrowed).filter(([, v]) => v !== null)) : narrowed,
+  ]))
+  const block = { ...value, space }
+  return isSearchBlock(block) ? block : null
+}
+
 /** The BFF's check of a draft's `search` block: shape only; the platform checks it against its catalogue. */
 export function isSearchBlock(value: unknown): value is SearchBlock {
   if (!isRecord(value) || !isWhole(value.catalogue) || !isWhole(value.budget) || !isRecord(value.space)) return false

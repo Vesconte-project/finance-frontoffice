@@ -73,7 +73,7 @@ export default function ModelSettings({ catalogue, state, models, onChange, asRu
   // ENG-836: the switch works only once the platform serves the setting available and the search enabled.
   const searchTag = search ? capabilityTag(search.availability, viewer) : null
   const canSearch = !!(searchCapability?.enabled && searchTag?.selectable && searchState && onSearch)
-  const searching = canSearch && !!searchState?.on && !none
+  const searching = canSearch && !!searchState?.on
   const conflicts = searching ? searchConflicts(searchCapability, state, searchState, models) : []
 
   /** A typed range narrows the search (and frees a value the reader had fixed); null clears the narrowing. */
@@ -120,7 +120,7 @@ export default function ModelSettings({ catalogue, state, models, onChange, asRu
               {specIndex === 0 ? (
                 <span className="flex flex-wrap items-center gap-2 sm:ml-auto" data-model-search="">
                   {canSearch && searchCapability && searchState && onSearch ? (
-                    <SearchSwitch capability={searchCapability} state={searchState} disabled={none} onChange={onSearch} />
+                    <SearchSwitch capability={searchCapability} state={searchState} onChange={onSearch} />
                   ) : (
                     <>
                       <span className="font-mono text-caption text-content-muted">Search settings for me</span>
@@ -287,7 +287,8 @@ function NumberRow({ name, setting, track, values, several, maxValues, readOnly,
       return
     }
     const next = typedSettingValues(text, setting, track, several ? maxValues : 1)
-    if (next === null || (next.length === values.length && next.every((v, i) => v === values[i]))) return
+    // A searched row fixes nothing yet: even the preset's own value fixes it.
+    if (next === null || (!range && next.length === values.length && next.every((v, i) => v === values[i]))) return
     onChange(next)
   }
 
@@ -296,7 +297,7 @@ function NumberRow({ name, setting, track, values, several, maxValues, readOnly,
       {name}
       <input
         type="text"
-        inputMode="decimal"
+        inputMode={searchable ? 'text' : 'decimal'}
         aria-label={`${setting.label}${range ? ', searched range' : several ? ', values separated by commas' : ''}`}
         readOnly={readOnly}
         value={shown}
@@ -340,23 +341,23 @@ function NumberRow({ name, setting, track, values, several, maxValues, readOnly,
  * "Search settings for me" on: the switch and the configurations each window tries (the served
  * budgets, the served default first picked). Drawn only once the platform serves it available.
  */
-function SearchSwitch({ capability, state, disabled, onChange }: { capability: SearchCapability; state: SearchState; disabled: boolean; onChange: (next: SearchState) => void }) {
-  const budgets = capability.budgets.map(String)
+function SearchSwitch({ capability, state, onChange }: { capability: SearchCapability; state: SearchState; onChange: (next: SearchState) => void }) {
+  // A Test again budget the platform no longer serves stays shown, so the quote's finding explains it.
+  const budgets = (capability.budgets.includes(state.budget) ? capability.budgets : [...capability.budgets, state.budget]).map(String)
   return (
     <>
-      <label className="flex min-h-6 cursor-pointer items-center gap-2 font-mono text-caption text-content-primary has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
+      <label className="flex min-h-6 cursor-pointer items-center gap-2 font-mono text-caption text-content-primary">
         <input
           type="checkbox"
           role="switch"
-          checked={state.on && !disabled}
-          disabled={disabled}
+          checked={state.on}
           onChange={(e) => onChange({ ...state, on: e.target.checked })}
           className="h-4 w-4 accent-[var(--accent)]"
           data-search-switch=""
         />
         Search settings for me
       </label>
-      {state.on && !disabled ? (
+      {state.on ? (
         <span className="flex items-center gap-2" data-search-budget="">
           <SegmentedControl
             options={budgets}
