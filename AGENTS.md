@@ -21,6 +21,9 @@ explicitly delegates them. The rest of this file applies.
   fixed rule, level 2 belongs to the domain's responsible agent, and level 3 to
   Francisco. Level 0 is what an agent decides in its own work; it stays in the PR.
 - Rules an agent must follow: this file.
+- Current truth of each system: its live page in Notion (listed on Início). Each
+  PR updates the live page of the system it changes (content, «Verificado em»,
+  evidence) and names it; otherwise the PR says «sem impacto nas páginas vivas».
 - Investigations, research, plans, round briefs, critiques, session logs and handoffs:
   Notion, never this repository.
 - This repository: code, and documentation that describes the code as it is.
