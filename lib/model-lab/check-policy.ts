@@ -60,7 +60,7 @@ export const CHECK_WORDS: Readonly<Record<PolicyCheckId, Words>> = {
   excess_after_costs: { question: 'Ahead of the benchmark after costs', comparison: 'gt', scale: 'points' },
   sharpe_above_chance: { question: 'Sharpe above chance', comparison: 'gt', scale: 'Sharpe', note: 'and above what the best of all trials reaches by chance' },
   deflated_sharpe: { question: 'Deflated Sharpe', comparison: 'gte', scale: 'probability' },
-  skill_above_base_rate: { question: 'Better than the base rate', comparison: 'gt', scale: 'skill score' },
+  skill_above_base_rate: { question: 'Better than the base rate', comparison: 'gt', scale: 'skill score', note: 'and above what the best of all trials reaches by chance' },
   calibrated: { question: 'Calibrated', comparison: 'lt', scale: 'probability gap' },
   costs_x2: { question: 'Costs ×2', comparison: 'gt', scale: 'points' },
   one_day_late: { question: 'One day late', comparison: 'gt', scale: 'points' },
@@ -138,14 +138,15 @@ const ids = (list: readonly unknown[]): string[] => [...new Set(list.filter((id)
 
 const n = (x: number) => x.toLocaleString('en-US', { maximumFractionDigits: 3 })
 
-/** "> 0 points", "≥ 0.95 probability", "< 0.05 probability gap", "3 of 3 thirds"; null without a threshold. */
+/** "> 0 points", "≥ 0.95 probability", "< 0.05 probability gap", "3 of 3 thirds", then its note; null without a threshold. */
 export function thresholdText(id: string, policy: CheckPolicy | null): string | null {
   if (!isPolicyCheck(id)) return null
   const value = policy ? policy.thresholds[id] : POLICY_FALLBACK.thresholds[id]
   if (value === undefined) return null
   const words = CHECK_WORDS[id]
-  if (id === 'each_sub_period') return `${n(value)} ${words.scale}`
-  return `${COMPARISON[words.comparison]} ${n(value)} ${words.scale}`
+  const bar = id === 'each_sub_period' ? `${n(value)} ${words.scale}` : `${COMPARISON[words.comparison]} ${n(value)} ${words.scale}`
+  // A note says when the bar is higher than the number alone (the luck hurdle) or who it applies to.
+  return words.note ? `${bar}, ${words.note}` : bar
 }
 
 const COMPARISON = { gt: '>', gte: '≥', lt: '<' } as const

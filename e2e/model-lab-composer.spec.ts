@@ -581,7 +581,7 @@ test('on Free the Checks section shows the criteria and no price rows', async ({
   // No quote: the declared fallback (backend policy v2) draws the levels, never Being built (ENG-1058).
   await expect(checks.getByRole('radiogroup', { name: 'Check depth' }).getByRole('radio')).toHaveText([/Claims only/, /Adds 5 stress tests/, /Adds 1 stress test and shuffled answers/])
   await expect(checks.locator('[data-being-built]')).toHaveCount(0)
-  await expect(checks.locator('[data-check="skill_above_base_rate"] [data-threshold]')).toHaveText(/> 0 skill score/)
+  await expect(checks.locator('[data-check="skill_above_base_rate"] [data-threshold]')).toHaveText(/> 0 skill score, and above what the best of all trials reaches by chance/)
 })
 
 test('an admin has no Register as a candidate, and the old check toggles are gone', async ({ page }) => {

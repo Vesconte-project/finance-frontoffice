@@ -232,11 +232,13 @@ test('the served policy reads back with every id, its thresholds and hash', () =
 test('thresholds print as numbers with their scale, never as a verdict', () => {
   const policy = parseCheckPolicy(camelizeKeys(served))
   assert.equal(thresholdText('excess_after_costs', policy), '> 0 points')
+  // The luck hurdles rise with the trials: the bar is never the number alone (review of ENG-1058).
+  assert.equal(thresholdText('sharpe_above_chance', policy), '> 0 Sharpe, and above what the best of all trials reaches by chance')
   assert.equal(thresholdText('deflated_sharpe', policy), '≥ 0.95 probability')
   assert.equal(thresholdText('break_even_cost', policy), '≥ 3 × the assumed cost')
   assert.equal(thresholdText('each_sub_period', policy), '3 of 3 thirds')
-  assert.equal(thresholdText('other_seeds_agree', policy), '> 0.5 ROC AUC, every seed')
-  assert.equal(thresholdText('skill_above_base_rate', policy), '> 0 skill score')
+  assert.equal(thresholdText('other_seeds_agree', policy), '> 0.5 ROC AUC, every seed, forest and SVM only')
+  assert.equal(thresholdText('skill_above_base_rate', policy), '> 0 skill score, and above what the best of all trials reaches by chance')
   // The backend judges calibration as a gap below its threshold ('lt').
   assert.equal(thresholdText('calibrated', policy), '< 0.05 probability gap')
   assert.equal(thresholdText('skill_positive_per_fold', policy), '≥ 0.75 share of folds')

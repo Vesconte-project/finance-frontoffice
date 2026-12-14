@@ -2,7 +2,7 @@ import MissingValue from '@/components/ui/MissingValue'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
 import type { Availability } from '@/lib/model-lab/availability'
 import type { CheckPolicy, Quote, Rigor } from '@/lib/model-lab/contract'
-import { PLACEBO_OFFERED, RIGORS, RIGOR_WORDS, claimsFor, levelPolicy, stressFor, thresholdText, type LevelPolicies } from '@/lib/model-lab/check-policy'
+import { CHECK_WORDS, PLACEBO_OFFERED, RIGORS, RIGOR_WORDS, claimsFor, levelPolicy, stressFor, thresholdText, type LevelPolicies } from '@/lib/model-lab/check-policy'
 import { BOARD_CLAIM_ROWS, BOARD_STRESS_ROWS, CHECK_BOARD_WORDS } from '@/lib/model-lab/composer-board'
 import { amountFigure } from '@/lib/model-lab/composer-view'
 import { planName } from '@/lib/model-lab/frame'
@@ -156,7 +156,7 @@ function CheckRow({ id, rigor, policy, runs, locked = false }: { id: string; rig
   const threshold = thresholdText(id, policy)
   const words = Object.hasOwn(CHECK_BOARD_WORDS, id) ? CHECK_BOARD_WORDS[id] : null
   // Other seeds runs on forest and SVM only; other models skip it (backend `SEED_MODELS`).
-  const note = id === 'other_seeds_agree' ? 'Forest and SVM only' : null
+  const note = id === 'other_seeds_agree' ? capitalize(CHECK_WORDS.other_seeds_agree.note ?? '') : null
   return (
     <tr data-check={id} data-check-locked-row={locked ? '' : undefined}>
       <th scope="row" title={threshold ?? undefined}>
@@ -179,6 +179,8 @@ function CheckRow({ id, rigor, policy, runs, locked = false }: { id: string; rig
     </tr>
   )
 }
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 /** "the internal plan" from the served block plan; "a higher plan" when it is not known. */
 function lockedPlan(plan: string | null): string {
