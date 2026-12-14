@@ -62,9 +62,9 @@ function niceStep(span: number): number {
 /**
  * A run's path on one time axis (frame §4.1, P1/P3/P4/D1/D2): growth after costs
  * against the benchmark with the before-costs line, the fall below the last high
- * as an area under it (the benchmark's own fall as an outline), and the share
- * invested as a strip at the foot. Every panel reads the same day under the
- * crosshair, by pointer, touch or arrow keys.
+ * as an area under it (the benchmark's own fall as an outline), and gross
+ * exposure (longs plus shorts) as a strip at the foot. Every panel reads the
+ * same day under the crosshair, by pointer, touch or arrow keys.
  *
  * Growth sits on a log axis, so equal moves read as equal heights over a long run.
  * Each line is rebased once, at the first day all of them share, so they start
@@ -171,7 +171,7 @@ export default function RunTimeline({ dates, lines: served, drawdown, benchmarkD
         {exposure ? (
           <li className="inline-flex items-center gap-2">
             <svg width="14" height="12" aria-hidden="true" className="shrink-0"><rect x="0" y="2" width="14" height="8" fill="var(--text-muted)" fillOpacity="0.28" stroke="var(--text-muted)" strokeWidth="1" /></svg>
-            Invested
+            Gross exposure
           </li>
         ) : null}
       </ul>
@@ -263,7 +263,7 @@ export default function RunTimeline({ dates, lines: served, drawdown, benchmarkD
               <div className="flex justify-between gap-4 tabular-nums"><span>Below its last high</span><span className="font-mono">{pctText(drawdown[hover])}</span></div>
             ) : null}
             {exposure ? (
-              <div className="flex justify-between gap-4 tabular-nums"><span>Invested</span><span className="font-mono">{pctText(exposure[hover], 0)}</span></div>
+              <div className="flex justify-between gap-4 tabular-nums"><span>Gross exposure</span><span className="font-mono">{pctText(exposure[hover], 0)}</span></div>
             ) : null}
           </div>
         ) : null}

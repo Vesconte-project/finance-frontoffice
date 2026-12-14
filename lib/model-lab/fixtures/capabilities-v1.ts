@@ -4751,7 +4751,7 @@ export const CAPABILITIES_V1: unknown = {
           "draft": "values.maxexp",
           "id": "maxexp",
           "kind": "number",
-          "label": "Maximum invested",
+          "label": "Maximum gross exposure",
           "max": 100,
           "max_values": 8,
           "min": 10,

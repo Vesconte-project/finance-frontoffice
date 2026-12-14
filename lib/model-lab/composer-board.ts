@@ -219,7 +219,7 @@ export function walkSchedule(args: Readonly<{ historyYears: number; train: numbe
  * A served setting as its board names it: a short label, a one-line hint and short option words.
  * The served label stays the accessible description (`title`); the value sent is unchanged.
  */
-export type BoardWords = Readonly<{ label: string; hint: string; options?: Readonly<Record<string, string>> }>
+export type BoardWords = Readonly<{ label?: string; hint: string; options?: Readonly<Record<string, string>> }>
 
 export const BOARD_WORDS: Readonly<Record<string, BoardWords>> = {
   // Composer2 · Stocks
@@ -245,7 +245,8 @@ export const BOARD_WORDS: Readonly<Record<string, BoardWords>> = {
   topn: { label: 'How many to hold', hint: 'Stocks held at once.' },
   sizing: { label: 'Size', hint: 'How much each buy gets.', options: { constant: 'Same each time', conviction: 'Bigger when surer' } },
   pmode: { label: 'Split money', hint: 'Between stocks held together.', options: { target: 'By signal', equal: 'Equal' } },
-  maxexp: { label: 'Max invested', hint: 'Cap on the share in stocks.' },
+  // The served label ("Maximum gross exposure", ENG-1000) names it; the cap counts shorts too.
+  maxexp: { hint: 'Cap on longs plus shorts.' },
   regime: {
     label: 'Market condition',
     hint: 'Holds only on matching days.',

@@ -7,7 +7,7 @@ import { FAMILY_EXTRA_TRIALS } from '../lib/model-lab/fixtures/checks'
 import { CHANCE_HURDLE_CHECKS, hurdleScopeOf, markedHurdleScope, servedHurdleScope, whyLine } from '../lib/model-lab/checks'
 import { resultsId } from '../lib/model-lab/fixtures/sets'
 import { specId, testId } from '../lib/model-lab/fixtures/theses'
-import { chartGroups, noBenchmarkAtAll, parseTestResults, parseVariantDetail, reasonText, reasonWord, storedWarnings } from '../lib/model-lab/results'
+import { chartGroups, noBenchmarkAtAll, parseTestResults, parseVariantDetail, reasonText, reasonWord, sameExposureWithheld, storedWarnings } from '../lib/model-lab/results'
 import { SEVERAL_WARNINGS, SURVIVORSHIP_WARNING } from '../lib/model-lab/fixtures/warnings'
 import { isSignalProgress, isSignalRun, methodFacts, notExercised, notExercisedWords, priceBasisWords, signalDataFacts, signalKeys, signalTickers, signalWhy, stairScale, icScale } from '../lib/model-lab/signal-view'
 import { servedSignalBlock, signalTestId } from '../lib/model-lab/fixtures/signal'
@@ -151,7 +151,7 @@ test('every reason code of the platform has words, and an unknown code is not pr
     'benchmark_is_cash', 'benchmark_completeness_unknown', 'benchmark_days_missing', 'benchmark_series_invalid',
     'undefined_no_volatility', 'no_activity', 'benchmark_incomplete', 'daily_series_incomplete', 'variants_use_different_periods',
     'variants_use_different_benchmarks_or_periods', 'daily_series_not_exported', 'daily_series_invalid', 'no_active_positions',
-    'symbol_summary_invalid', 'test_purged', 'not_recorded', 'not_built',
+    'symbol_summary_invalid', 'test_purged', 'not_recorded', 'not_built', 'long_short_not_comparable',
   ]
   const unknown = reasonText(undefined)
   for (const code of codes) assert.notEqual(reasonText(code), unknown, code)
@@ -727,6 +727,25 @@ async function detailWith(prediction: unknown, unavailable: Record<string, strin
   const raw = snakeizeKeys(await source.getVariantDetail(results.id, results.variants[0].id)) as Record<string, unknown>
   return camelizeKeys({ ...raw, prediction, unavailable })
 }
+
+test('ENG-1005: a long-short detail without the same-exposure line still reads, with its reason under the key the run view reads', async () => {
+  const source = new FixtureSource({ ...DEFAULT_FIXTURE_STATE, detail: 'v2' })
+  const results = await source.getTestResults(resultsId('set-1'))
+  const raw = snakeizeKeys(await source.getVariantDetail(results.id, results.variants[0].id)) as Record<string, Record<string, unknown>>
+  const body = camelizeKeys({
+    ...raw,
+    series: { ...raw.series, same_exposure_benchmark_equity: null },
+    unavailable: { ...raw.unavailable, 'series.same_exposure_benchmark_equity': 'long_short_not_comparable' },
+  })
+  const d = parseVariantDetail(body)
+  assert.equal(d.unavailable['series.sameExposureBenchmarkEquity'], 'long_short_not_comparable')
+  assert.equal(sameExposureWithheld(d.unavailable), 'long_short_not_comparable')
+  // A long-only run, or any other reason, keeps the not-built line.
+  assert.equal(sameExposureWithheld({ 'series.sameExposureBenchmarkEquity': 'not_exported' }), null)
+  assert.equal(sameExposureWithheld({}), null)
+  assert.notEqual(reasonText('long_short_not_comparable'), reasonText(undefined))
+  assert.ok(d.series?.netEquity)
+})
 
 test('the prediction block is read as served, with its reasons under prediction.<part>', async () => {
   const body = await detailWith(B27_PREDICTION, { 'prediction.importance_sign': 'importance_unsigned' })

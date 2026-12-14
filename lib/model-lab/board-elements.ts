@@ -330,7 +330,7 @@ export const BOARD_ELEMENTS: Readonly<Record<BoardPage, readonly BoardElement[]>
       at: { desktop: { width: 910, height: 300 }, tablet: { width: 714 }, phone: { width: 324 } },
     },
     {
-      // Served: Direction, Size, Portfolio (How many to hold inside The best few), Split money, Max invested, Market condition.
+      // Served: Direction, Size, Portfolio (How many to hold inside The best few), Split money, Maximum gross exposure, Market condition.
       id: 'composer-rules.positions', name: 'Positions', board: 'Composer6 · Rules', served: { setting: 'direction' },
       at: { desktop: { width: 910, height: 300 }, tablet: { width: 714 }, phone: { width: 324 } },
     },

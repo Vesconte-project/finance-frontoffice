@@ -263,6 +263,13 @@ test('ENG-890: the benchmark block takes its words and place from the served ben
   assert.equal(BOARD_WORDS.bench, undefined)
 })
 
+test('ENG-1005: maxexp shows its served label, gross exposure, and its hint counts shorts', () => {
+  const maxexp = v1().sections.flatMap((s) => s.settings).find((s) => s.id === 'maxexp')!
+  assert.equal(maxexp.label, 'Maximum gross exposure')
+  assert.equal(BOARD_WORDS.maxexp.label, undefined)
+  assert.match(BOARD_WORDS.maxexp.hint, /longs plus shorts/)
+})
+
 test('ENG-890: a setting whose applies_when names only the job belongs to another job; one naming another setting does not', () => {
   const target = v1().sections.find((s) => s.id === 'target')!
   assert.equal(onlyForOtherJob(target.settings.find((s) => s.id === 'gain')!.appliesWhen), true)

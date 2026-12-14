@@ -864,6 +864,8 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   benchmark_series_unavailable: { word: MISSING_REASON.notReported, detail: 'No benchmark line for this run.' },
   daily_gross_unavailable: { word: MISSING_REASON.notRecorded, detail: 'Returns before costs were not kept.' },
   daily_costs_unavailable: { word: MISSING_REASON.notRecorded, detail: 'Daily costs were not kept.' },
+  // ENG-1000: gross exposure counts shorts, so a long-short run has no fair same-exposure benchmark.
+  long_short_not_comparable: { word: MISSING_REASON.notCalculated, detail: 'A long-short run has no like-for-like benchmark.' },
   // FO-4: why a run context block is absent (finance-backend regimes, seed variance, benchmarks).
   no_market_context: { word: MISSING_REASON.notCalculated, detail: 'This run had no market condition to label.' },
   model_has_no_seed: { word: MISSING_REASON.notCalculated, detail: 'This model has no seed to change.' },
@@ -1021,6 +1023,12 @@ export function reasonText(reason: string | undefined, days?: BenchmarkDays): st
     return `The benchmark had no price on ${days.benchmarkDaysMissing} of ${days.benchmarkDaysTotal} days.`
   }
   return ((reason && REASONS[reason]) || UNKNOWN).detail
+}
+
+/** ENG-1000: the reason a long-short run serves no same-exposure benchmark line, else null (the line is still a part to build). */
+export function sameExposureWithheld(unavailable: Readonly<Record<string, string>>): string | null {
+  const reason = unavailable['series.sameExposureBenchmarkEquity']
+  return reason === 'long_short_not_comparable' ? reason : null
 }
 
 /** The one to three words the dashed mark carries for a reason code (`lib/missing-value.ts`). */

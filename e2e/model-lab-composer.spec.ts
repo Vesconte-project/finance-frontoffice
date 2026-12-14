@@ -953,7 +953,7 @@ test('Rules keep the rules on confidence and the Positions group open, in the bo
   }
   const positions = step.locator('[data-board-element="composer-rules.positions"]')
   await expect(positions.getByRole('heading', { name: 'Positions' })).toBeVisible()
-  for (const label of ['Direction', 'Size', 'Portfolio', 'Split money', 'Max invested', 'Market condition']) {
+  for (const label of ['Direction', 'Size', 'Portfolio', 'Split money', 'Maximum gross exposure', 'Market condition']) {
     await expect(positions.getByRole('heading', { name: label, exact: true })).toBeVisible()
   }
   // ENG-890 U3: Direction and Portfolio are served choices in their slots, each drawn once.
