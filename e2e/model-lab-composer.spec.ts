@@ -209,6 +209,13 @@ test('the best 5 stocks on an expanding window reach the quote', async ({ page }
   const last = bodies[bodies.length - 1]?.values as Record<string, unknown>
   expect([last.portfolio, last.topn, last.window]).toEqual([['top_n'], [5], ['expanding']])
   await priced(page)
+  // Comparing both windows reads with the served words and reaches the quote as two values.
+  const window = model.locator('[data-param="window"]')
+  const both = page.waitForResponse((r) => r.url().includes('/api/model-lab/quotes') && /"window":\["expanding","rolling"\]/.test(r.request().postData() ?? ''))
+  await window.getByRole('button', { name: '+ Try several' }).click()
+  await window.getByRole('button', { name: 'Rolling' }).click()
+  expect((await both).status()).toBe(200)
+  await expect(window).toContainText('All history')
 })
 
 for (const width of [320, 390, 768]) {

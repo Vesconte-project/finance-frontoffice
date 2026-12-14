@@ -1,5 +1,5 @@
 import type { ParamValue, Quote, ResultDimension, TestResults, Variant, VariantValues } from '../contract'
-import { PARAMS, comparedParams, formatParam, paramById, type ParamValues } from '../params'
+import { PARAMS, comparedParams, formatParam, type ParamValues } from '../params'
 import { BENCH, BENCH_STATS, DATES, shaped } from './world'
 import { fixtureId, gauss, hash, rng, round } from './random'
 
@@ -43,8 +43,10 @@ export function dimensionsOf(values: ParamValues): ResultDimension[] {
   return comparedParams(values)
     .sort((a, b) => order.indexOf(a) - order.indexOf(b))
     .map((id) => {
-      const p = paramById(id)
+      const p = PARAMS.find((q) => q.id === id)
       const vals = [...(values[id] ?? [])]
+      // A served setting params.ts does not list (ENG-890 U2): the fixture has no words for it.
+      if (!p) return { id, label: id, values: vals, labels: vals.map(String) }
       if (p.kind === 'num') vals.sort((a, b) => Number(a) - Number(b))
       return { id, label: p.label, values: vals, labels: vals.map((v) => formatParam(id, v)) }
     })

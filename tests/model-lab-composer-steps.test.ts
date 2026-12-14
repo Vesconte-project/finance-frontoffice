@@ -26,12 +26,11 @@ import {
   stepIndex,
   stepSearch,
   universePhrase,
-  hasServedValues,
-  withoutOffSettings,
+  appliedValues,
+  shownValues,
 } from '../lib/model-lab/composer-steps'
-import type { Draft, ParamValue } from '../lib/model-lab/contract'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
-import { defaultValues } from '../lib/model-lab/params'
+import { countCombinations, defaultValues, formatParam, formatValue } from '../lib/model-lab/params'
 
 /*
  * FO-3 (N-decisions §10.3): the composer as a stepper, drawn from the capabilities payload.
@@ -40,19 +39,6 @@ import { defaultValues } from '../lib/model-lab/params'
 
 const caps = (): Capabilities => parseCapabilities(structuredClone(CAPABILITIES_V1))
 
-function testDraft(values: Record<string, ParamValue[]>): Draft {
-  return {
-    sentence: { who: 'momentum', universe: 'picks', does: 'rise', benchmark: 'market', condition: 'any', horizons: [10], gains: [5], losses: [3] },
-    assets: ['AAPL'],
-    rigor: 'standard',
-    values,
-    families: ['Momentum'],
-    diagnostics: { scout: false, decay: false, robust: false, lookahead: false },
-    reuseTestId: null,
-    thesisId: null,
-    registerCandidate: false,
-  }
-}
 
 function setting(c: Capabilities, id: string): CapabilitySetting {
   for (const section of c.sections) {
@@ -221,17 +207,37 @@ test('a new served setting works with no change here', () => {
   assert.equal(paramFromSetting({ ...fresh, min: null }), null)
 })
 
-test('a served setting that is off for the draft\'s choices is dropped before the quote', () => {
+test('a served setting that is off for the other choices is left out of the draft', () => {
   const c = caps()
-  const draft = testDraft({ ...initialValues(c), topn: [7], margin: [1], label: ['rise'] })
-  const out = withoutOffSettings(draft, c)
-  assert.equal('topn' in out.values, false)
-  assert.equal('margin' in out.values, false)
-  assert.deepEqual(out.values.window, ['rolling'])
-  const on = testDraft({ ...initialValues(c), portfolio: ['top_n'], topn: [5], window: ['expanding'], label: ['outperform'], margin: [0.5] })
-  assert.deepEqual(withoutOffSettings(on, c).values, on.values)
-  assert.equal(hasServedValues(testDraft(defaultValues())), false)
-  assert.equal(hasServedValues(on), true)
+  const out = appliedValues({ ...initialValues(c), topn: [7, 10], margin: [1], label: ['rise'] }, c, 'standard')
+  assert.equal('topn' in out, false)
+  assert.equal('margin' in out, false)
+  assert.deepEqual(out.window, ['rolling'])
+  // Its compared values no longer count as variants once it is left out.
+  assert.equal(countCombinations(out), 1)
+  const on = { ...initialValues(c), portfolio: ['top_n'], topn: [5, 10], window: ['expanding'], label: ['outperform'], margin: [0.5] }
+  assert.deepEqual(appliedValues(on, c, 'standard'), on)
+  // Settings params.ts lists keep today's behaviour: gain and loss stay (the sentence mirrors them).
+  assert.deepEqual(appliedValues(defaultValues(), c, 'standard'), defaultValues())
+})
+
+test('a "Test again" draft without a D1 setting shows its served default, without sending it', () => {
+  const c = caps()
+  const stored = { ...defaultValues() }
+  assert.deepEqual(shownValues(setting(c, 'window'), stored), ['rolling'])
+  assert.deepEqual(shownValues(setting(c, 'margin'), stored), [0])
+  assert.deepEqual(shownValues(setting(c, 'window'), { ...stored, window: ['expanding'] }), ['expanding'])
+  assert.equal('window' in stored, false)
+})
+
+test('a compared value of a served setting reads with its served label and unit', () => {
+  const c = caps()
+  const window = paramFromSetting(setting(c, 'window'))!
+  assert.equal(formatValue(window, 'expanding'), 'All history')
+  const margin = paramFromSetting(setting(c, 'margin'))!
+  assert.equal(formatValue(margin, 0.25), '0.25%')
+  assert.equal(formatParam('window', 'expanding'), 'expanding')
+  assert.equal(formatParam('horizon', 10), '10 days')
 })
 
 /* ---------- starting values ---------- */

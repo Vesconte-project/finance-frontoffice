@@ -141,8 +141,14 @@ export function defaultValues(): Record<string, ParamValue[]> {
   return out
 }
 
+/** A value of a setting listed here, as the reader reads it; a served setting not listed here reads as written. */
 export function formatParam(id: string, value: ParamValue): string {
-  const p = paramById(id)
+  const p = PARAMS.find((q) => q.id === id)
+  return p ? formatValue(p, value) : String(value)
+}
+
+/** A value as the reader reads it, from the setting's own definition (a served one included: its option labels and unit). */
+export function formatValue(p: ParamDef, value: ParamValue): string {
   if (p.kind === 'choice') return p.options.find((o) => o[0] === value)?.[1] ?? String(value)
   const n = Number(value)
   if (p.unit === '%') return `${n}%`

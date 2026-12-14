@@ -11,9 +11,9 @@ import {
   type ConstraintChoices,
   type Scalar,
 } from './capabilities'
-import type { Draft, ParamValue } from './contract'
+import type { ParamValue } from './contract'
 import type { Job } from './jobs'
-import { FAMILIES, PARAMS, defaultValues, type ChoiceParam, type NumParam, type ParamDef, type ParamValues } from './params'
+import { FAMILIES, PARAMS, countCombinations, defaultValues, type ChoiceParam, type NumParam, type ParamDef, type ParamValues } from './params'
 import type { UniverseKind } from './read-models'
 import { SERVED_OPTION, VALUES_KEY } from './validate'
 import {
@@ -300,29 +300,36 @@ function scalarList(value: Scalar | readonly Scalar[] | null): Scalar[] {
 }
 
 /**
- * The draft as the platform takes it: a served setting `params.ts` does not list is dropped when its
- * `applies_when` does not hold for the draft's choices (`topn` without `portfolio: top_n`, `margin`
- * without the `outperform` label). The platform fills its default, and refuses a value it would
- * ignore. Settings `params.ts` lists keep today's behaviour.
+ * The draft's values as the platform takes them: a served setting `params.ts` does not list is left
+ * out when its `applies_when` does not hold for the other choices (`topn` without `portfolio: top_n`,
+ * `margin` without the `outperform` label). The platform then fills its default; a value it would
+ * ignore is refused. Settings `params.ts` lists keep today's behaviour. The variant count in the
+ * choices is the one before anything is left out.
  */
-export function withoutOffSettings(draft: Draft, capabilities: Capabilities): Draft {
+export function appliedValues(values: ParamValues, capabilities: Capabilities, rigor: string): Record<string, ParamValue[]> {
   const listed = new Set(PARAMS.map((p) => p.id))
-  const choices = constraintChoices(draft.values, draft.rigor, 1)
+  const choices = constraintChoices(values, rigor, countCombinations(values))
   const off = new Set<string>()
   for (const section of capabilities.sections) {
     for (const setting of section.settings) {
       const binding = bindingOf(setting)
-      if (binding.kind !== 'values' || listed.has(binding.param) || !(binding.param in draft.values)) continue
+      if (binding.kind !== 'values' || listed.has(binding.param) || !(binding.param in values)) continue
       if (!settingApplies(setting, choices)) off.add(binding.param)
     }
   }
-  if (off.size === 0) return draft
-  return { ...draft, values: Object.fromEntries(Object.entries(draft.values).filter(([id]) => !off.has(id))) }
+  return Object.fromEntries(Object.entries(values).filter(([id]) => !off.has(id)).map(([id, list]) => [id, [...list]]))
 }
 
-/** Whether a draft holds a `values` key `params.ts` does not list (only then can `withoutOffSettings` change it). */
-export function hasServedValues(draft: Draft): boolean {
-  return Object.keys(draft.values).some((id) => !PARAMS.some((p) => p.id === id))
+/**
+ * What a values setting shows when the draft does not carry it: its served default. A "Test again"
+ * draft leaves out a D1 setting kept at its default (finance-backend `OPTIONAL_PARAMS`).
+ */
+export function shownValues(setting: CapabilitySetting, values: ParamValues): readonly ParamValue[] {
+  const binding = bindingOf(setting)
+  if (binding.kind !== 'values') return []
+  const own = values[binding.param]
+  if (own !== undefined) return own
+  return PARAMS.some((p) => p.id === binding.param) ? [] : scalarList(setting.default).filter((v): v is ParamValue => typeof v === 'number' || typeof v === 'string')
 }
 
 /* ---------- starting values ---------- */
