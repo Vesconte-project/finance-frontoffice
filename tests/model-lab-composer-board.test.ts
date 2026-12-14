@@ -147,6 +147,17 @@ test('walk schedule: rolling windows from the served settings, newest kept, hold
   assert.ok(many && many.count > 24 && many.steps.length === 24)
 })
 
+test('walk schedule: "All history" keeps the same steps, each learning from the first day (ENG-890 U3)', () => {
+  const args = { historyYears: 5, train: 504, test: 63, embargo: 5, holdoutMonths: null }
+  const rolling = walkSchedule(args)!
+  const expanding = walkSchedule({ ...args, expanding: true })!
+  assert.equal(expanding.expanding, true)
+  assert.equal(rolling.expanding, false)
+  assert.deepEqual(expanding.steps.map((s) => [s.learnTo, s.testTo]), rolling.steps.map((s) => [s.learnTo, s.testTo]))
+  for (const s of expanding.steps) assert.equal(s.learnFrom, 0)
+  assert.ok(rolling.steps.some((s) => s.learnFrom > 0))
+})
+
 /* ---------- Composer0 "Off for this setup", Composer6's words, the rail ---------- */
 
 const labelIn = (caps: Capabilities) => (setting: string, value: string | number | boolean) =>

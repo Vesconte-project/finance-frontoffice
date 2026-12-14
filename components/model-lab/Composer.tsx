@@ -781,6 +781,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                     test={Number(draft.values.test?.[0] ?? 0)}
                     embargo={Number(draft.values.embargo?.[0] ?? 0)}
                     holdoutMonths={holdout}
+                    expanding={String(draft.values.window?.[0] ?? '') === 'expanding'}
                   />
                   <TestingFields
                     settings={modelSettings.testing}
@@ -878,7 +879,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                   ) : null}
                   {bench?.place === 'hit' ? <div className="min-w-0 md:col-span-2 md:row-start-3">{benchList}</div> : null}
                   {/* FV-35 length: one phone fold for the classes, the margin and the past hit rate; on wider screens its blocks sit in the grid. */}
-                  <PhoneFold count={marginSetting ? 3 : 2} className="md:contents">
+                  <PhoneFold count={marginSetting ? 3 : 2} className="md:contents" keepOpen={(draft.values.margin?.length ?? 0) > 1}>
                     <div className="min-w-0 space-y-4 md:col-start-1 md:row-start-1">
                       <ClassesRow job={job} />
                       {marginSetting ? (

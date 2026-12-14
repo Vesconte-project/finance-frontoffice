@@ -195,7 +195,9 @@ export default function ParamEditor({ param, values, several, onChange, onSevera
                     <span className="min-w-0">{optionLabel?.(key) ?? text}</span>
                   )}
                   {optionBody ? optionBody(key) : null}
-                  {tag && off && !optionBody ? <AvailTag tag={tag.tag} reason={tag.reason} /> : null}
+                  {/* The served reason written whole beside its tag (a disabled button shows no tip). */}
+                  {tag && off && !optionBody ? <AvailTag tag={tag.tag} reason={null} /> : null}
+                  {tag && off && !optionBody && tag.reason ? <span className="w-full text-caption text-content-muted">{tag.reason}</span> : null}
                 </button>
                 {optionChild?.(key) ?? null}
               </li>

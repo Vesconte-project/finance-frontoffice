@@ -184,6 +184,8 @@ export type WalkSchedule = Readonly<{
   learn: number
   test: number
   embargo: number
+  /** Each step learns from the first day ("All history"), not only its last `learn` days. */
+  expanding: boolean
 }>
 
 /** Trading days in a year, as the platform counts its windows (`train` 1260 = 5 years). */
@@ -193,21 +195,22 @@ export const TRADING_DAYS_PER_YEAR = 252
  * Composer5 "How it is tested": the walk-forward windows the served settings describe
  * (history years, learning window, test length, embargo, hold-out months). This is the
  * schedule those settings define, drawn before the run; the run's own folds are served after
- * it (`data.folds`). Rolling window, as the platform runs today. At most `cap` steps drawn.
+ * it (`data.folds`). `expanding` (served `window`): the same steps, each learning from the first
+ * day, as finance-backend compiles it. At most `cap` steps drawn.
  */
-export function walkSchedule(args: Readonly<{ historyYears: number; train: number; test: number; embargo: number; holdoutMonths: number | null; cap?: number }>): WalkSchedule | null {
-  const { historyYears, train, test, embargo, holdoutMonths, cap = 24 } = args
+export function walkSchedule(args: Readonly<{ historyYears: number; train: number; test: number; embargo: number; holdoutMonths: number | null; expanding?: boolean; cap?: number }>): WalkSchedule | null {
+  const { historyYears, train, test, embargo, holdoutMonths, expanding = false, cap = 24 } = args
   if (![historyYears, train, test, embargo].every((n) => Number.isFinite(n) && n >= 0) || test <= 0 || train <= 0) return null
   const total = Math.round(historyYears * TRADING_DAYS_PER_YEAR)
   const sealed = holdoutMonths ? Math.round((holdoutMonths / 12) * TRADING_DAYS_PER_YEAR) : 0
   const days = total - sealed
   const steps: WalkStep[] = []
   for (let start = 0; start + train + embargo + test <= days; start += test) {
-    steps.push({ learnFrom: start, learnTo: start + train, testTo: start + train + embargo + test })
+    steps.push({ learnFrom: expanding ? 0 : start, learnTo: start + train, testTo: start + train + embargo + test })
   }
-  if (steps.length === 0) return { days, sealed, steps, count: 0, learn: train, test, embargo }
+  if (steps.length === 0) return { days, sealed, steps, count: 0, learn: train, test, embargo, expanding }
   // Too many to read: keep the last `cap`, which end at the newest data.
-  return { days, sealed, steps: steps.slice(-cap), count: steps.length, learn: train, test, embargo }
+  return { days, sealed, steps: steps.slice(-cap), count: steps.length, learn: train, test, embargo, expanding }
 }
 
 /* ---------- the boards' words for served settings (Composer5..7) ---------- */
