@@ -42,7 +42,8 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 
 A produção permanece desligada até concluir o manifesto
 `finance-infra/docs/eng196/ATIVACAO.md`. Não usar promoção automática durante o corte.
-Só Francisco faz merges e promove os deployments Production verificados.
+Os agentes fazem merge com a CI verde (`AGENTS.md`); o deploy Production da Vercel tem de
+terminar com sucesso para o commit. Outras operações de produção ficam com o Francisco.
 `.env.example` contém apenas nomes; Clerk produção é `https://clerk.vesconte.com`.
 Nenhum cron de alertas fica instalado. Consultar o manifesto para chaves novas,
 controlo de aliases, verificação, rollback e remoção final das variáveis antigas.
