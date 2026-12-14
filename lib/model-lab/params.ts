@@ -141,8 +141,14 @@ export function defaultValues(): Record<string, ParamValue[]> {
   return out
 }
 
+/** A value of a setting listed here, as the reader reads it; a served setting not listed here reads as written. */
 export function formatParam(id: string, value: ParamValue): string {
-  const p = paramById(id)
+  const p = PARAMS.find((q) => q.id === id)
+  return p ? formatValue(p, value) : String(value)
+}
+
+/** A value as the reader reads it, from the setting's own definition (a served one included: its option labels and unit). */
+export function formatValue(p: ParamDef, value: ParamValue): string {
   if (p.kind === 'choice') return p.options.find((o) => o[0] === value)?.[1] ?? String(value)
   const n = Number(value)
   if (p.unit === '%') return `${n}%`
@@ -168,9 +174,15 @@ export function shownParams(layer: Layer, depth: Depth, values: ParamValues): Pa
   return PARAMS.filter((p) => p.layer === layer && isParamShown(p, depth, values))
 }
 
+/** Every setting a draft names: the ones listed here, then any served one it carries (ENG-890 U2). */
+function settingIds(values: ParamValues): string[] {
+  const listed = PARAMS.map((p) => p.id)
+  return [...listed, ...Object.keys(values).filter((id) => !listed.includes(id))]
+}
+
 /** Settings with more than one value: the dimensions of a set of tests. */
 export function comparedParams(values: ParamValues): string[] {
-  return PARAMS.filter((p) => (values[p.id] ?? []).length > 1).map((p) => p.id)
+  return settingIds(values).filter((id) => (values[id] ?? []).length > 1)
 }
 
 export function isSetOfTests(values: ParamValues): boolean {
@@ -179,9 +191,9 @@ export function isSetOfTests(values: ParamValues): boolean {
 
 export function countCombinations(values: ParamValues): number {
   let count = 1
-  for (const p of PARAMS) {
-    if ((p.id === 'gain' || p.id === 'loss') && !(values.label ?? []).includes('barrier')) continue
-    count *= Math.max(1, (values[p.id] ?? []).length)
+  for (const id of settingIds(values)) {
+    if ((id === 'gain' || id === 'loss') && !(values.label ?? []).includes('barrier')) continue
+    count *= Math.max(1, (values[id] ?? []).length)
   }
   return count
 }

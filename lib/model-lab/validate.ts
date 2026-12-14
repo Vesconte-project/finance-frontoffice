@@ -81,13 +81,38 @@ function assetsOf(value: unknown): string[] {
   return out
 }
 
+/**
+ * A `values` key `params.ts` does not list: a setting the capabilities serve (ENG-890 U2). The site
+ * has no catalogue of its own for it, so only its shape is checked here; the platform checks its
+ * bounds and options against the same catalogue it served.
+ */
+export const VALUES_KEY = /^[a-z][a-z0-9_]{0,31}$/
+export const SERVED_OPTION = /^[a-z0-9][a-z0-9_-]{0,31}$/
+/** At most this many keys beyond `params.ts`, so a body cannot grow without bound. */
+const SERVED_KEYS_MAX = 16
+
+function servedItems(raw: unknown): (string | number)[] {
+  if (!Array.isArray(raw) || raw.length < 1 || raw.length > TRACK_MAX_VALUES) bad()
+  const numbersOnly = raw.every((v) => typeof v === 'number' && Number.isFinite(v))
+  const optionsOnly = raw.every((v) => typeof v === 'string' && SERVED_OPTION.test(v))
+  if (!numbersOnly && !optionsOnly) bad()
+  if (new Set(raw).size !== raw.length) bad()
+  return [...(raw as (string | number)[])]
+}
+
 function valuesOf(value: unknown): ParamValues {
   const out: Record<string, (string | number)[]> = defaultValues()
   if (value === undefined) return out
   if (!isObject(value)) bad()
+  let served = 0
   for (const [id, raw] of Object.entries(value)) {
     const param = PARAMS.find((p) => p.id === id)
-    if (!param || !Array.isArray(raw) || raw.length < 1 || raw.length > TRACK_MAX_VALUES || (raw.length > 1 && !param.sweep)) bad()
+    if (!param) {
+      if (!VALUES_KEY.test(id) || ++served > SERVED_KEYS_MAX) bad()
+      out[id] = servedItems(raw)
+      continue
+    }
+    if (!Array.isArray(raw) || raw.length < 1 || raw.length > TRACK_MAX_VALUES || (raw.length > 1 && !param.sweep)) bad()
     const items = raw.map((v) => {
       if (param.kind === 'num') {
         if (typeof v !== 'number' || !Number.isFinite(v) || v < param.min || v > param.max) bad()

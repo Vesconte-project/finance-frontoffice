@@ -127,6 +127,8 @@ export type CapabilitySetting = Readonly<{
   servedKind: string
   min: number | null
   max: number | null
+  /** The served step of a number (finance-backend `NumParam.step`); null when none is served. */
+  step?: number | null
   options: readonly CapabilityOption[] | null
   default: Scalar | readonly Scalar[] | null
   sweep: boolean
@@ -379,6 +381,11 @@ function readModelFacts(raw: Json): Pick<CapabilityOption, 'whatItDoes' | 'flexi
   return { whatItDoes, flexibility, factsReason: typeof raw.facts_reason === 'string' ? raw.facts_reason : null }
 }
 
+/** A served step is a positive number; anything else reads as none. */
+function readStep(raw: unknown): number | null {
+  return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : null
+}
+
 function readSetting(raw: Json): CapabilitySetting | typeof RETIRED {
   const servedKind = text(raw.kind)
   let state = readAvailability(raw.availability)
@@ -403,6 +410,7 @@ function readSetting(raw: Json): CapabilitySetting | typeof RETIRED {
     servedKind,
     min,
     max,
+    step: readStep(raw.step),
     options,
     default: readDefault(raw.default),
     sweep: raw.sweep === undefined ? false : bool(raw.sweep),
