@@ -40,7 +40,7 @@ function mixTone(from: string, to: string, k: number) {
   return from.split(',').map((v, j) => Math.round(lerp(Number(v), Number(end[j]), k))).join(',')
 }
 
-export type Palette = { accent: string; line: string; bg: string; surface: string; muted: string; text: string }
+export type Palette = { accent: string; symbolLink: string; line: string; bg: string; surface: string; muted: string; text: string }
 
 /** 'r,g,b' for any CSS colour the canvas understands. */
 export function rgbOf(g: CanvasRenderingContext2D, value: string) {
@@ -57,6 +57,7 @@ export function readPalette(g: CanvasRenderingContext2D): Palette {
   const token = (name: string) => theme.getPropertyValue(name).trim()
   return {
     accent: rgbOf(g, token('--accent')),
+    symbolLink: rgbOf(g, token('--vesconte-link')),
     line: rgbOf(g, token('--network-node')),
     bg: token('--bg'),
     surface: token('--surface'),
@@ -110,7 +111,7 @@ type FrameInput = {
   height: number
   bandBottom: number
   palette: Palette
-  /** In the mobile company bar, only links from the symbol carry the accent. */
+  /** In the mobile company bar, only links from the symbol carry colour. */
   symbolAnchor?: boolean
 }
 
@@ -207,20 +208,21 @@ export function drawUniverseFrame(g: CanvasRenderingContext2D, input: FrameInput
     g.fillRect(0, 0, width, height); g.globalAlpha = 1
   }
 
-  // The ticker's own links leave the node in the accent, fading outward.
-  // A searched node's links start plain and light up on the way.
+  // In the mobile company bar the links settle into the blue of the symbol's
+  // connections (FV-87). The active tab keeps the interface accent.
+  const linkTone = symbolAnchor ? mixTone(accent, palette.symbolLink, k) : accent
   const litLinks = handoff ? handoff.focusLinks : 1
   for (let p = 0; p < pairs.length; p += 2) {
     if (pairs[p] !== focus && pairs[p + 1] !== focus) continue
     const o = projected[pairs[p] === focus ? pairs[p + 1] : pairs[p]]
     const gained = p >= ownLinksFrom && handoff && !done ? k : 1
     const gradient = g.createLinearGradient(f.sx, f.sy, o.sx, o.sy)
-    gradient.addColorStop(0, 'rgba(' + accent + ',' + lerp(0.82 * litLinks, symbolAnchor ? 0.52 : 0.34, k) * gained + ')')
+    gradient.addColorStop(0, 'rgba(' + linkTone + ',' + lerp(0.82 * litLinks, symbolAnchor ? 0.52 : 0.34, k) * gained + ')')
     if (symbolAnchor) {
       // Keep the strongest colour at the logo, away from the quote and tabs.
-      gradient.addColorStop(0.35, 'rgba(' + accent + ',' + lerp(0.82 * litLinks, 0.14, k) * gained + ')')
+      gradient.addColorStop(0.35, 'rgba(' + linkTone + ',' + lerp(0.82 * litLinks, 0.14, k) * gained + ')')
     }
-    gradient.addColorStop(1, 'rgba(' + accent + ',' + lerp(0.82 * litLinks, 0.04, k) * gained + ')')
+    gradient.addColorStop(1, 'rgba(' + linkTone + ',' + lerp(0.82 * litLinks, 0.04, k) * gained + ')')
     g.strokeStyle = gradient
     g.lineWidth = lerp(1 + 2.4 * litLinks, 1.2, k)
     g.beginPath(); g.moveTo(f.sx, f.sy); g.lineTo(o.sx, o.sy); g.stroke()

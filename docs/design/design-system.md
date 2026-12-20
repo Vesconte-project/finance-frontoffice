@@ -12,6 +12,7 @@
 | `--text` | `#0B1220` | `#ECE6DA` | Primary text |
 | `--text-muted` | `#566173` | `#A9B0BB` | Cool text base and low emphasis metadata; derived roles adjust reading hierarchy |
 | `--accent` | `#2557D6` | `#C99A48` | Focus, selection, active indicator, small ETF nodes in the homepage network |
+| `--vesconte-link` | `--accent` | `#5488CE` | Connections from the symbol in the mobile company bar |
 | `--up` | `#0F7B55` | `#6FAF86` | Positive data and chart marks |
 | `--down` | `#C2362B` | `#D07565` | Negative data and chart marks |
 | `--btn-primary-bg` / `--btn-primary-fg` | Blue / white | Paper / ink | Primary actions |
@@ -30,7 +31,7 @@ The base palette above remains the only set of literal colours. `globals.css` de
 
 No serif face is loaded. `--font-display` is Plex Sans everywhere, including the PromptPanel title and the Fundamentals card figures; a `serif` fallback in a stylesheet is never reached. The atlas headings use `--font-display` like every other page.
 
-Use `VesconteMark` inside a home link with an accessible name. The Option A SVGs in `public/vesconte/` include the lettering. Show the full logo wherever it fits, including the footer and account pages. Use the symbol alone in compact spaces. On the mobile company bar, the symbol replaces the graph node beside the company name and links home. Omit the wordmark even in landscape (FV-85). Keep the company name and quote clear of the network. On this bar only the links from the symbol use the theme accent. Secondary nodes and links stay neutral (FV-86). Keep the original blue symbol in both themes (FV-83). On light surfaces the name is graphite. On dark surfaces, draw the cutouts in `#CBD3DF` over a full-size blue disc and use the same grey for the name (FV-84). A pale disc underneath the blue leaves a visible fringe along the curved edge. Next.js serves the supplied tab and touch icons from `app/`.
+Use `VesconteMark` inside a home link with an accessible name. The Option A SVGs in `public/vesconte/` include the lettering. Show the full logo wherever it fits, including the footer and account pages. Use the symbol alone in compact spaces. On the mobile company bar, the symbol replaces the graph node beside the company name and links home. Omit the wordmark even in landscape (FV-85). Keep the company name and quote clear of the network. Secondary nodes and links stay neutral (FV-86). The lines from the symbol use `--vesconte-link` in both themes. The active tab keeps the interface accent (FV-87). Keep the original blue symbol in both themes (FV-83). On light surfaces the name is graphite. On dark surfaces, draw the cutouts in `#CBD3DF` over a full-size blue disc and use the same grey for the name (FV-84). A pale disc underneath the blue leaves a visible fringe along the curved edge. Next.js serves the supplied tab and touch icons from `app/`.
 
 ## Components
 

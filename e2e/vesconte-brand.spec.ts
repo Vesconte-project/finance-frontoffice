@@ -93,6 +93,21 @@ test('the mobile network follows the theme and keeps the home link hidden during
 
   const network = page.locator('[data-ticker-universe]')
   const pixels = () => network.evaluate((node: HTMLCanvasElement) => node.toDataURL())
+  // At rest every mobile network pixel is blue or slate. The active tab
+  // still uses gold in the dark theme (FV-87).
+  await expect(band.locator('[data-ticker-navigation] [data-ready="true"]')).toHaveCSS('background-color', 'rgb(201, 154, 72)')
+  const links = await network.evaluate((node: HTMLCanvasElement) => {
+    const { data } = node.getContext('2d')!.getImageData(0, 0, node.width, node.height)
+    let blue = false
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 32) continue
+      const difference = data[i + 2] - data[i]
+      if (difference < -50) return 'gold'
+      if (difference > 80) blue = true
+    }
+    return blue ? 'blue' : 'missing'
+  })
+  expect(links).toBe('blue')
   const dark = await pixels()
   await page.evaluate(() => { document.documentElement.dataset.theme = 'light' })
   await expectMark(link, 'simbolo', 'light')

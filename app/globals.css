@@ -4183,6 +4183,7 @@ html.chrome-scrolled .dock-search {
   --bg: #F2F3F5;
   --vesconte-logo: url('/vesconte/vesconte-logo-light.svg');
   --vesconte-symbol: url('/vesconte/vesconte-simbolo-light.svg');
+  --vesconte-link: var(--accent);
   --surface: #FFFFFF;
   --surface-soft: color-mix(in srgb, var(--surface) 55%, var(--bg));
   --surface-raised: var(--surface);
@@ -4219,6 +4220,7 @@ html.chrome-scrolled .dock-search {
     --bg: #0F1620;
     --vesconte-logo: url('/vesconte/vesconte-logo-dark.svg');
     --vesconte-symbol: url('/vesconte/vesconte-simbolo-dark.svg');
+    --vesconte-link: #5488CE;
     --surface: #172130;
     --surface-raised: color-mix(in srgb, var(--surface) 96%, var(--text));
     --line: #2A3444;
@@ -4247,6 +4249,7 @@ html.chrome-scrolled .dock-search {
   --bg: #0F1620;
   --vesconte-logo: url('/vesconte/vesconte-logo-dark.svg');
   --vesconte-symbol: url('/vesconte/vesconte-simbolo-dark.svg');
+  --vesconte-link: #5488CE;
   --surface: #172130;
   --logo-tile: color-mix(in srgb, var(--text) 80%, var(--surface));
   --surface-raised: color-mix(in srgb, var(--surface) 96%, var(--text));
