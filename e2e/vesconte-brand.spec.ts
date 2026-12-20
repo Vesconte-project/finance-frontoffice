@@ -78,6 +78,33 @@ test('account pages show the name and the mobile company bar uses the symbol as 
   await expect(page).toHaveURL('/')
 })
 
+test('the mobile network follows the theme and keeps the home link hidden during arrival', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 640, height: 360 })
+  await page.goto('/stocks/QAS')
+  const band = page.locator('[data-ticker-chrome="ready"]')
+  const link = band.getByRole('link', { name: 'Vesconte home' })
+  await expect(link).toBeVisible()
+  const paper = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+  const name = band.locator('[data-ticker-name]')
+  const quote = band.locator('[data-ticker-price]').locator('..')
+  await expect(name).toHaveCSS('background-color', await paper())
+  await expect(quote).toHaveCSS('background-color', await paper())
+
+  const network = page.locator('[data-ticker-universe]')
+  const pixels = () => network.evaluate((node: HTMLCanvasElement) => node.toDataURL())
+  const dark = await pixels()
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'light' })
+  await expectMark(link, 'simbolo', 'light')
+  await expect(name).toHaveCSS('background-color', await paper())
+  await expect.poll(async () => (await pixels()) !== dark).toBe(true)
+
+  await page.evaluate(() => { document.documentElement.dataset.universeOrb = '' })
+  await expect(band.locator('[data-ticker-brand]')).toBeHidden()
+  await page.evaluate(() => { delete document.documentElement.dataset.universeOrb })
+  await expect(link).toBeVisible()
+})
+
 test('dark artwork has no pale fringe above the blue arc', async ({ page }) => {
   await page.goto('/faq')
   for (const format of ['logo', 'simbolo']) {

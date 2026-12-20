@@ -346,6 +346,23 @@
     column-gap: 8px;
   }
 
+  /* Give the quote its own row so the name can cover exactly its text.
+     Keep the moving network visible between and beyond the labels. */
+  .name {
+    flex-basis: auto;
+  }
+
+  .line {
+    flex-basis: 100%;
+  }
+
+  .name,
+  .quoteLead,
+  .converted,
+  .delta {
+    background-color: var(--page-bg);
+  }
+
   .nodeRail {
     padding-top: 0;
   }
