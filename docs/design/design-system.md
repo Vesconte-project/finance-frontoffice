@@ -30,7 +30,7 @@ The base palette above remains the only set of literal colours. `globals.css` de
 
 No serif face is loaded. `--font-display` is Plex Sans everywhere, including the PromptPanel title and the Fundamentals card figures; a `serif` fallback in a stylesheet is never reached. The atlas headings use `--font-display` like every other page.
 
-Use `VesconteMark` inside a home link with an accessible name. The Option A SVGs in `public/vesconte/` include the lettering. Show the full logo wherever it fits, including the footer and account pages. Use the symbol alone in compact spaces such as the mobile company bar. Keep the original blue symbol in both themes (FV-83). On light surfaces the name is graphite. On dark surfaces the cutouts and name use a light blue-grey. Keep the symbol at full size without an outer rim. Next.js serves the supplied tab and touch icons from `app/`.
+Use `VesconteMark` inside a home link with an accessible name. The Option A SVGs in `public/vesconte/` include the lettering. Show the full logo wherever it fits, including the footer and account pages. Use the symbol alone in compact spaces such as the mobile company bar. Keep the original blue symbol in both themes (FV-83). On light surfaces the name is graphite. On dark surfaces, draw the cutouts in `#CBD3DF` over a full-size blue disc and use the same grey for the name (FV-84). A pale disc underneath the blue leaves a visible fringe along the curved edge. Next.js serves the supplied tab and touch icons from `app/`.
 
 ## Components
 

@@ -66,3 +66,28 @@ test('account pages and landscape ticker bars show the name, narrow ticker bars 
     await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeInViewport()
   }
 })
+
+test('dark artwork has no pale fringe above the blue arc', async ({ page }) => {
+  await page.goto('/faq')
+  for (const format of ['logo', 'simbolo']) {
+    const samples = await page.evaluate(async (variant) => {
+      const image = new Image()
+      image.src = `/vesconte/vesconte-${variant}-dark.svg`
+      await image.decode()
+      const canvas = document.createElement('canvas')
+      const context = canvas.getContext('2d')!
+      return [30, 140].map((size) => {
+        canvas.width = variant === 'logo' ? Math.round(size * 2477 / 528) : size
+        canvas.height = size
+        context.fillStyle = '#0F1620'
+        context.fillRect(0, 0, canvas.width, size)
+        context.drawImage(image, 0, 0, canvas.width, size)
+        // The middle of the top arc contains only blue and the page background.
+        const pixels = context.getImageData(Math.floor(size * 0.45), 0, Math.ceil(size * 0.1), Math.ceil(size * 0.1))
+        return Math.max(...pixels.data.filter((_, i) => i % 4 === 1))
+      })
+    }, format)
+    // The highest green channel in either colour is 0x43 from #1B437B.
+    expect(samples).toEqual([0x43, 0x43])
+  }
+})
