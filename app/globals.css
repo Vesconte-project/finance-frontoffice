@@ -2446,6 +2446,9 @@ html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-men
     gap: 6px !important;
     min-height: 56px !important;
     padding: 0 20px !important;
+    /* A phone has no collapsing pill. Apply its gaps and padding immediately
+       so the account control stays in view during a resize. */
+    transition: none;
   }
   .site-header .site-header__brand {
     padding-left: 0;
