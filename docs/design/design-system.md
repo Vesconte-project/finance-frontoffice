@@ -9,9 +9,10 @@
 | `--bg` | `#F2F3F5` | `#0F1620` | Page and footer background; a neutral grey so white panels separate from it |
 | `--surface` | `#FFFFFF` | `#172130` | Solid panels, cards, menus, inputs |
 | `--line` | `#D3D8DF` | `#2A3444` | Borders and dividers |
-| `--text` | `#0B1220` | `#ECE6DA` | Primary text and wordmark |
+| `--text` | `#0B1220` | `#ECE6DA` | Primary text |
 | `--text-muted` | `#566173` | `#A9B0BB` | Cool text base and low emphasis metadata; derived roles adjust reading hierarchy |
 | `--accent` | `#2557D6` | `#C99A48` | Focus, selection, active indicator, small ETF nodes in the homepage network |
+| `--vesconte-link` | `--accent` | `#5488CE` | Connections from the symbol in the mobile company bar |
 | `--up` | `#0F7B55` | `#6FAF86` | Positive data and chart marks |
 | `--down` | `#C2362B` | `#D07565` | Negative data and chart marks |
 | `--btn-primary-bg` / `--btn-primary-fg` | Blue / white | Paper / ink | Primary actions |
@@ -26,11 +27,11 @@ The base palette above remains the only set of literal colours. `globals.css` de
 
 ## Type and logo
 
-`app/layout.tsx` loads the vendored official IBM Plex Sans and IBM Plex Mono files through `next/font/local`, each at 400 and 500. `--font-display` resolves to Plex Sans: page and section headings, FAQ questions, the company name at the top of a company page, and the wordmark use it with slightly tight tracking (`-0.01em`). Interface copy and controls use Plex Sans. Tickers, prices, scores, and dates use Plex Mono. Numbers use tabular figures.
+`app/layout.tsx` loads the vendored official IBM Plex Sans and IBM Plex Mono files through `next/font/local`, each at 400 and 500. `--font-display` resolves to Plex Sans: page and section headings, FAQ questions and the company name at the top of a company page use it with slightly tight tracking (`-0.01em`). Interface copy and controls use Plex Sans. Tickers, prices, scores, and dates use Plex Mono. Numbers use tabular figures.
 
 No serif face is loaded. `--font-display` is Plex Sans everywhere, including the PromptPanel title and the Fundamentals card figures; a `serif` fallback in a stylesheet is never reached. The atlas headings use `--font-display` like every other page.
 
-The only logo is “VESCONTE” in Plex Sans 500 uppercase, about 15 px, with `0.2em` letter spacing and `--text`. There is no separate symbol. Do not add the old initials or footer slash mark.
+Use `VesconteMark` inside a home link with an accessible name. The Option A SVGs in `public/vesconte/` include the lettering. Show the full logo wherever it fits, including the footer and account pages. Use the symbol alone in compact spaces. On the mobile company bar, the symbol replaces the graph node beside the company name and links home. Omit the wordmark even in landscape (FV-85). Keep the company name and quote clear of the network. Secondary nodes and links stay neutral (FV-86). The lines from the symbol use `--vesconte-link` in both themes. The active tab keeps the interface accent (FV-87). Keep the original blue symbol in both themes (FV-83). On light surfaces the name is graphite. On dark surfaces, draw the cutouts in `#CBD3DF` over a full-size blue disc and use the same grey for the name (FV-84). A pale disc underneath the blue leaves a visible fringe along the curved edge. Next.js serves the supplied tab and touch icons from `app/`.
 
 ## Components
 

@@ -46,7 +46,7 @@ export default function TickerUniverse() {
     const g = canvas?.getContext('2d')
     if (!canvas || !g || !ticker) return
     const html = document.documentElement
-    const palette = readPalette(g)
+    let palette = readPalette(g)
 
     const flight = adoptFlight(ticker)
     const handoff = flight?.handoff ?? null
@@ -125,7 +125,7 @@ export default function TickerUniverse() {
       g!.setTransform(dpr, 0, 0, dpr, 0, 0)
       g!.globalCompositeOperation = 'source-over'
       g!.clearRect(0, 0, width, height)
-      const { labels } = drawUniverseFrame(g!, { universe, handoff, ownLinksFrom, projected, k, done, width, height, bandBottom, palette })
+      const { labels } = drawUniverseFrame(g!, { universe, handoff, ownLinksFrom, projected, k, done, width, height, bandBottom, palette, symbolAnchor: width < 768 })
 
       // The flying node rides above the page, which rises around it.
       if (flight && handoff && !done) {
@@ -167,6 +167,17 @@ export default function TickerUniverse() {
     const onVisibility = () => { if (!document.hidden) schedule() }
     const stopMenuWatch = onHeaderMenuChange((open) => { if (!open) schedule() })
     const onResize = () => { remembered = false; if (!rafId) frame(performance.now()) }
+    // A reduced-motion page has no idle frames to repaint a theme change.
+    const refreshTheme = () => {
+      const next = readPalette(g)
+      if (next.accent === palette.accent && next.bg === palette.bg) return
+      palette = next
+      if (!rafId) frame(performance.now())
+    }
+    const scheme = window.matchMedia('(prefers-color-scheme: dark)')
+    const themeObserver = new MutationObserver(refreshTheme)
+    themeObserver.observe(html, { attributes: true, attributeFilter: ['class', 'data-theme'] })
+    scheme.addEventListener('change', refreshTheme)
     document.addEventListener('visibilitychange', onVisibility)
     window.addEventListener('resize', onResize)
     // Draw the first frame before the browser paints, so the flight's last
@@ -176,6 +187,8 @@ export default function TickerUniverse() {
     return () => {
       if (rafId) cancelAnimationFrame(rafId)
       observer.disconnect()
+      themeObserver.disconnect()
+      scheme.removeEventListener('change', refreshTheme)
       stopMenuWatch()
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('resize', onResize)

@@ -33,7 +33,14 @@ const ABANDON_MS = 12_000
 export const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
 export const lerp = (a: number, b: number, k: number) => a + (b - a) * k
 
-export type Palette = { accent: string; line: string; bg: string; surface: string; muted: string; text: string }
+function mixTone(from: string, to: string, k: number) {
+  if (k === 0) return from
+  if (k === 1) return to
+  const end = to.split(',')
+  return from.split(',').map((v, j) => Math.round(lerp(Number(v), Number(end[j]), k))).join(',')
+}
+
+export type Palette = { accent: string; symbolLink: string; line: string; bg: string; surface: string; muted: string; text: string }
 
 /** 'r,g,b' for any CSS colour the canvas understands. */
 export function rgbOf(g: CanvasRenderingContext2D, value: string) {
@@ -50,6 +57,7 @@ export function readPalette(g: CanvasRenderingContext2D): Palette {
   const token = (name: string) => theme.getPropertyValue(name).trim()
   return {
     accent: rgbOf(g, token('--accent')),
+    symbolLink: rgbOf(g, token('--vesconte-link')),
     line: rgbOf(g, token('--network-node')),
     bg: token('--bg'),
     surface: token('--surface'),
@@ -103,6 +111,8 @@ type FrameInput = {
   height: number
   bandBottom: number
   palette: Palette
+  /** In the mobile company bar, only links from the symbol carry colour. */
+  symbolAnchor?: boolean
 }
 
 /**
@@ -111,7 +121,7 @@ type FrameInput = {
  * for the orb drawn above it.
  */
 export function drawUniverseFrame(g: CanvasRenderingContext2D, input: FrameInput) {
-  const { universe, handoff, ownLinksFrom, projected, k, done, width, height, bandBottom, palette } = input
+  const { universe, handoff, ownLinksFrom, projected, k, done, width, height, bandBottom, palette, symbolAnchor } = input
   const { nodes, pairs, pairLengths, lightReach, focus } = universe
   const { accent, line, bg, muted } = palette
   const lineScale = lerp(handoff?.lineScale ?? 1, 1, k)
@@ -130,9 +140,9 @@ export function drawUniverseFrame(g: CanvasRenderingContext2D, input: FrameInput
     g.lineWidth = lineScale
     g.beginPath(); g.moveTo(pa.sx, pa.sy); g.lineTo(pb.sx, pb.sy); g.stroke()
     const peak = Math.max(a.light, b.light)
-    if (peak > 0.08) {
+    if (peak > 0.08 && (!symbolAnchor || k < 1)) {
       const length = pairLengths[p / 2]
-      const strength = lerp(0.85 * (0.06 + 0.94 * clar), 0.16, k)
+      const strength = lerp(0.85 * (0.06 + 0.94 * clar), symbolAnchor ? 0 : 0.16, k)
       const gradient = g.createLinearGradient(pa.sx, pa.sy, pb.sx, pb.sy)
       for (const s of [0, 0.25, 0.5, 0.75, 1]) {
         const along = Math.max(a.light * Math.exp(-s * length / lightReach), b.light * Math.exp(-(1 - s) * length / lightReach))
@@ -145,14 +155,17 @@ export function drawUniverseFrame(g: CanvasRenderingContext2D, input: FrameInput
   }
   // Nodes. Labels belong to the homepage and leave with it.
   const labels = 1 - Math.min(1, k / 0.35)
+  // In the mobile company bar the secondary nodes lose their accent with
+  // the labels. Only the links coming from the symbol keep it.
+  const signalTone = symbolAnchor ? mixTone(line, accent, labels) : accent
   for (let i = 0; i < nodes.length; i++) {
     if (i === focus) continue
     const n = nodes[i], pn = projected[i]
     const homeAlpha = pn.depth * (0.10 + 0.90 * n.clar)
-    const restAlpha = n.signal ? 0.3 : 0.14 + 0.26 * pn.depth
+    const restAlpha = symbolAnchor ? 0.1 : (n.signal ? 0.3 : 0.14 + 0.26 * pn.depth)
     const r = Math.min(15 * lineScale, Math.max(0.5, n.r * pn.s))
     g.globalAlpha = Math.min(1, lerp(homeAlpha, restAlpha, k))
-    g.fillStyle = n.signal ? 'rgb(' + accent + ')' : 'rgb(' + line + ')'
+    g.fillStyle = 'rgb(' + (n.signal ? signalTone : line) + ')'
     g.beginPath(); g.arc(pn.sx, pn.sy, r, 0, 6.283); g.fill()
     if (labels > 0 && n.label && pn.depth > 0.4) {
       g.globalAlpha = labels
@@ -195,16 +208,21 @@ export function drawUniverseFrame(g: CanvasRenderingContext2D, input: FrameInput
     g.fillRect(0, 0, width, height); g.globalAlpha = 1
   }
 
-  // The ticker's own links leave the node in the accent, fading outward.
-  // A searched node's links start plain and light up on the way.
+  // In the mobile company bar the links settle into the blue of the symbol's
+  // connections (FV-87). The active tab keeps the interface accent.
+  const linkTone = symbolAnchor ? mixTone(accent, palette.symbolLink, k) : accent
   const litLinks = handoff ? handoff.focusLinks : 1
   for (let p = 0; p < pairs.length; p += 2) {
     if (pairs[p] !== focus && pairs[p + 1] !== focus) continue
     const o = projected[pairs[p] === focus ? pairs[p + 1] : pairs[p]]
     const gained = p >= ownLinksFrom && handoff && !done ? k : 1
     const gradient = g.createLinearGradient(f.sx, f.sy, o.sx, o.sy)
-    gradient.addColorStop(0, 'rgba(' + accent + ',' + lerp(0.82 * litLinks, 0.34, k) * gained + ')')
-    gradient.addColorStop(1, 'rgba(' + accent + ',' + lerp(0.82 * litLinks, 0.04, k) * gained + ')')
+    gradient.addColorStop(0, 'rgba(' + linkTone + ',' + lerp(0.82 * litLinks, symbolAnchor ? 0.52 : 0.34, k) * gained + ')')
+    if (symbolAnchor) {
+      // Keep the strongest colour at the logo, away from the quote and tabs.
+      gradient.addColorStop(0.35, 'rgba(' + linkTone + ',' + lerp(0.82 * litLinks, 0.14, k) * gained + ')')
+    }
+    gradient.addColorStop(1, 'rgba(' + linkTone + ',' + lerp(0.82 * litLinks, 0.04, k) * gained + ')')
     g.strokeStyle = gradient
     g.lineWidth = lerp(1 + 2.4 * litLinks, 1.2, k)
     g.beginPath(); g.moveTo(f.sx, f.sy); g.lineTo(o.sx, o.sy); g.stroke()
@@ -227,7 +245,7 @@ export function placeOrb(
   // A searched node starts as the plain node it was; the focus card's orb
   // starts in the accent.
   const startTone = from.label ? palette.accent : palette.line
-  const toneMix = startTone.split(',').map((v, j) => Math.round(lerp(Number(v), Number(rest.tone.split(',')[j]), k))).join(',')
+  const toneMix = mixTone(startTone, rest.tone, k)
   const outer = lerp(from.outer, rest.outer, k)
   Object.assign(orb.style, {
     left: x - outer + 'px', top: y - outer + 'px',

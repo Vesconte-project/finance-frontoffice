@@ -1,4 +1,7 @@
 import type { ReactNode } from 'react'
+import Link from 'next/link'
+import VesconteMark from '@/components/brand/VesconteMark'
+import { BRAND_NAME } from '@/components/marketing/site-config'
 import { Hourglass } from 'lucide-react'
 import LoadingPulse from '@/components/ui/LoadingPulse'
 import type { AssetMetadataParts } from '@/lib/asset-metadata'
@@ -91,9 +94,12 @@ export default function StockTickerIdentity({
           className={styles.nodeRail}
           data-selected-ticker-node=""
           style={{ ['--selected-node-tone' as never]: identityColor }}
-          aria-hidden="true"
         >
-          <span className={styles.node} data-selected-ticker-anchor="" />
+          <span className={styles.node} data-selected-ticker-anchor="">
+            <Link prefetch={false} href="/" className={styles.brand} aria-label={`${BRAND_NAME} home`} data-ticker-brand="">
+              <VesconteMark />
+            </Link>
+          </span>
         </span>
         <div className={styles.body} data-arrival-part="identity">
           <div className={styles.main} data-ticker-identity="">

@@ -49,6 +49,10 @@
   box-shadow: none;
 }
 
+.brand {
+  display: none;
+}
+
 .body {
   display: flex;
   flex-wrap: wrap;
@@ -330,6 +334,59 @@
      20px phone margins (PRD-78) down to 360px. */
   .line {
     column-gap: 8px;
+  }
+}
+
+/* On the phone bar the home link is the graph node (FV-85). The canvas
+   follows the anchor's centre, independent of the larger touch target. */
+@media (max-width: 767.98px) {
+  .identity {
+    --selected-node-column: 26px;
+    --selected-node-size: 26px;
+    column-gap: 8px;
+  }
+
+  /* Give the quote its own row so the name can cover exactly its text.
+     Keep the moving network visible between and beyond the labels. */
+  .name {
+    flex-basis: auto;
+  }
+
+  .line {
+    flex-basis: 100%;
+  }
+
+  .name,
+  .quoteLead,
+  .converted,
+  .delta {
+    background-color: var(--page-bg);
+  }
+
+  .nodeRail {
+    padding-top: 0;
+  }
+
+  :global(html.chrome-scrolled) .nodeRail {
+    padding-top: 9px;
+  }
+
+  .node {
+    border-width: 0;
+  }
+
+  .brand {
+    position: absolute;
+    /* The bar has 6px above the node. Keep the 40px target inside it. */
+    inset: -6px -7px -8px;
+    display: block;
+    padding: 6px 7px 8px;
+    container: vesconte / inline-size;
+    border-radius: 50%;
+  }
+
+  .brand:focus-visible {
+    outline-offset: -2px;
   }
 }
 
