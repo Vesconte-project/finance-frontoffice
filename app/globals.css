@@ -29,17 +29,14 @@
 }
 
 .auth-page__brand {
-  color: var(--text);
-  font-family: var(--font-auth-display), sans-serif;
-  font-size: 1.35rem;
-  font-weight: 500;
-  letter-spacing: normal;
-  line-height: 1;
-  text-decoration: none;
+  container: vesconte / inline-size;
+  width: 168px;
+  min-width: 32px;
 }
 
 .auth-page__home-link {
   display: inline-flex;
+  flex-shrink: 0;
   min-height: 44px;
   align-items: center;
   gap: 8px;
@@ -1699,20 +1696,40 @@ html.chrome-collision .site-header:focus-within {
     padding var(--chrome-dur) var(--chrome-ease);
 }
 
-.site-header__brand {
-  font-size: 19px;
-  line-height: 1;
-  transition: font-size var(--chrome-dur) var(--chrome-ease);
-}
-/* The mark scales with the brand font-size, so the condensed and small-screen
-   sizes below shrink it too. */
-.site-header__brand-mark {
+/* Both SVG formats include their own spacing. Keep the link stable when the
+   artwork changes, including while the account controls are loading. */
+[data-vesconte-mark] {
   display: block;
-  height: 1.85em;
-  width: auto;
+  width: 168px;
+  max-width: 100%;
+  aspect-ratio: 2477 / 528;
+  background: var(--vesconte-logo) left center / contain no-repeat;
 }
-html.chrome-scrolled .site-header__row:not([data-menu-open]) .site-header__brand {
-  font-size: 16px;
+
+.site-header__brand {
+  container: vesconte / inline-size;
+  width: 172px;
+  min-width: 32px;
+  flex-shrink: 1;
+  min-height: 40px;
+}
+
+/* The compact bar shares its space with search and the current page. */
+@media (min-width: 768px) {
+  html.chrome-scrolled .site-header__row:not([data-menu-open]) .site-header__brand {
+    width: 34px;
+    min-height: 32px;
+  }
+}
+
+/* Below 114px the full mark would be less than 24px high. This also covers
+   the 32px link in the phone ticker bar. */
+@container vesconte (width < 114px) {
+  [data-vesconte-mark] {
+    width: 30px;
+    aspect-ratio: 1;
+    background-image: var(--vesconte-symbol);
+  }
 }
 
 /* Internal marketing pages keep a visible chrome boundary from the first
@@ -2432,7 +2449,7 @@ html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-men
   }
   .site-header .site-header__brand {
     padding-left: 0;
-    font-size: 18px !important;
+    width: 150px;
   }
   .site-header .site-header__cluster {
     gap: 2px;
@@ -2478,8 +2495,10 @@ html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-men
     outline: 2px solid var(--accent);
     outline-offset: -2px;
   }
-  /* At the top of the homepage the hero's own search is the search. */
-  html:not(.chrome-scrolled) .site-header__row[data-home] .site-header__search-trigger {
+  /* At the top of the homepage, give the hidden search button's space to
+     the logo. Restore the button for keyboard focus as well as on scroll. */
+  html:not(.chrome-scrolled) .site-header__row[data-home] .site-header__search-trigger:not(:focus-visible) {
+    position: absolute;
     opacity: 0;
     pointer-events: none;
   }
@@ -2576,16 +2595,13 @@ html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-men
    left after the bar's edges. */
 @media (max-width: 389px) {
   .site-header .site-header__bar {
-    padding: 0 16px !important;
+    padding: 0 clamp(6px, 50vw - 134px, 16px) !important;
   }
   .site-header .site-header__navlink {
     padding-inline: 6px;
   }
 }
 @media (max-width: 359px) {
-  .site-header .site-header__brand {
-    font-size: 16px !important;
-  }
   .site-header .site-header__navlink {
     padding-inline: 5px;
   }
@@ -3478,18 +3494,6 @@ html.chrome-scrolled .site-header__join {
   height: 30px;
 }
 
-/* Brand wordmark ↔ logo: full name at the top / when a menu is open, short "lb"
-   only when condensed to the pill. */
-.site-header__brand-short {
-  display: none;
-}
-html.chrome-scrolled .site-header__row:not([data-menu-open]) .site-header__brand-full {
-  display: none;
-}
-html.chrome-scrolled .site-header__row:not([data-menu-open]) .site-header__brand-short {
-  display: inline;
-}
-
 /* Homepage condensed pill = a tight, centred cluster: brand + a small in-flow
    search + nav, hugged by the glass. The nav cluster's auto margin absorbs the
    free space, so as the pill's max-width shrinks the whole thing gathers in
@@ -4175,6 +4179,8 @@ html.chrome-scrolled .dock-search {
    data-theme override on html. */
 :root {
   --bg: #F2F3F5;
+  --vesconte-logo: url('/vesconte/vesconte-logo-light.svg');
+  --vesconte-symbol: url('/vesconte/vesconte-simbolo-light.svg');
   --surface: #FFFFFF;
   --surface-soft: color-mix(in srgb, var(--surface) 55%, var(--bg));
   --surface-raised: var(--surface);
@@ -4209,6 +4215,8 @@ html.chrome-scrolled .dock-search {
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']):not(.light) {
     --bg: #0F1620;
+    --vesconte-logo: url('/vesconte/vesconte-logo-dark.svg');
+    --vesconte-symbol: url('/vesconte/vesconte-simbolo-dark.svg');
     --surface: #172130;
     --surface-raised: color-mix(in srgb, var(--surface) 96%, var(--text));
     --line: #2A3444;
@@ -4235,6 +4243,8 @@ html.chrome-scrolled .dock-search {
 
 :root[data-theme='dark'], :root.dark {
   --bg: #0F1620;
+  --vesconte-logo: url('/vesconte/vesconte-logo-dark.svg');
+  --vesconte-symbol: url('/vesconte/vesconte-simbolo-dark.svg');
   --surface: #172130;
   --logo-tile: color-mix(in srgb, var(--text) 80%, var(--surface));
   --surface-raised: color-mix(in srgb, var(--surface) 96%, var(--text));
@@ -4367,9 +4377,9 @@ html.chrome-scrolled .dock-search {
 
 html, body { background: var(--bg); color: var(--text); font-family: var(--font-body), sans-serif; }
 body { font-weight: 400; font-variant-numeric: tabular-nums; }
-h1, h2, h3, .marketing-logo-type, .auth-page__brand { font-family: var(--font-display), sans-serif; letter-spacing: -0.01em !important; }
+h1, h2, h3, .marketing-logo-type { font-family: var(--font-display), sans-serif; letter-spacing: -0.01em !important; }
 :is(h1, h2, h3, h4, h5, h6, b, strong, .font-semibold, .font-bold, .font-extrabold, .font-black) { font-weight: 500; }
-.marketing-logo-type, .auth-page__brand { font-size: 0.9375rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.2em !important; color: var(--text); }
+.marketing-logo-type { font-size: 0.9375rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.2em !important; color: var(--text); }
 :is(button, input, select, textarea, nav, label) { font-family: var(--font-body), sans-serif; }
 :is(input, textarea)::placeholder { color: var(--text-muted); opacity: 1; }
 :is(a, button, input, select, textarea, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -4558,12 +4568,10 @@ h1, h2, h3, .marketing-logo-type, .auth-page__brand { font-family: var(--font-di
 button, [role='button'], .surface-primary, .surface-secondary, .surface-tertiary { border-radius: 6px; box-shadow: none; }
 input, [role='combobox'], .ticker-search__root { border-radius: 8px; }
 svg.lucide { stroke-width: 1.5px; }
-.site-header__brand-full { display: inline !important; }
-.site-header__brand-short { display: none !important; }
 html.atlas-immersive .site-header__brand { visibility: hidden !important; pointer-events: none !important; }
 .app-shell { background: var(--bg); }
 .app-shell__atmosphere { display: none; }
-.site-header__brand, .site-header__brand-full, [data-ticker-identity], [data-ticker-identity] :is(h1, p, span, strong):not([data-ticker-metadata], [data-ticker-metadata] *, [data-ticker-actions] *) { color: var(--text) !important; }
+[data-ticker-identity], [data-ticker-identity] :is(h1, p, span, strong):not([data-ticker-metadata], [data-ticker-metadata] *, [data-ticker-actions] *) { color: var(--text) !important; }
 .auth-page, main.marketing-home, main.marketing-pricing, .app-shell, input { color-scheme: inherit; }
 
 /* ── Flying from the homepage into a ticker page ────────────────────────────

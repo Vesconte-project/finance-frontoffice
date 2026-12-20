@@ -2,6 +2,7 @@
 
 import { use, useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
+import VesconteMark from '@/components/brand/VesconteMark'
 import DisplayCurrencySelect from '@/components/stocks/DisplayCurrencySelect'
 import StockResearchNav from '@/components/stocks/StockResearchNav'
 import StockTickerIdentity, { type ConvertedPrice } from '@/components/stocks/StockTickerIdentity'
@@ -27,7 +28,7 @@ function TickerBar({ identity, controls }: { identity: ReactNode; controls: Reac
   return (
     <div className={styles.bar}>
       <Link prefetch={false} href="/" className={styles.brand} aria-label={`${BRAND_NAME} home`} data-ticker-brand="">
-        <span aria-hidden="true">V</span>
+        <VesconteMark />
       </Link>
       <div className={styles.identity}>{identity}</div>
       {controls}

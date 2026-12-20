@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import VesconteMark from '@/components/brand/VesconteMark'
 import { ArrowLeft } from 'lucide-react'
 import { BRAND_DESCRIPTION, BRAND_NAME } from '@/components/marketing/site-config'
 
@@ -13,7 +14,7 @@ export default function AuthLayout({ children }: AuthLayoutProps) {
       <main className="auth-page__shell">
         <nav className="auth-page__nav" aria-label="Account navigation">
           <Link href="/" className="auth-page__brand" aria-label={`${BRAND_NAME} home`}>
-            {BRAND_NAME}
+            <VesconteMark />
           </Link>
           <Link href="/" className="auth-page__home-link">
             <ArrowLeft aria-hidden="true" size={16} strokeWidth={1.8} />
