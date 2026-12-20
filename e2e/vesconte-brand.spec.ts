@@ -51,11 +51,18 @@ test('the phone homepage gives the idle search space to the name', async ({ page
   await expect(page.getByRole('button', { name: 'Search tickers or companies' })).toHaveCSS('opacity', '1')
 })
 
-test('account pages use the full logo, the narrow ticker bar uses the symbol', async ({ page }) => {
+test('account pages and landscape ticker bars show the name, narrow ticker bars use the symbol', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 })
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.goto('/sign-in')
   await expectMark(page.locator('.auth-page__brand'), 'logo', 'dark')
   await page.goto('/stocks/QAS')
-  await expectMark(page.locator('[data-ticker-chrome="ready"] [data-ticker-brand]'), 'simbolo', 'dark')
+  const brand = page.locator('[data-ticker-chrome="ready"] [data-ticker-brand]')
+  await expectMark(brand, 'simbolo', 'dark')
+  for (const width of [480, 640, 767]) {
+    await page.setViewportSize({ width, height: 360 })
+    await expectMark(brand, 'logo', 'dark')
+    await expect(page.locator('[data-ticker-price]')).toBeInViewport()
+    await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeInViewport()
+  }
 })

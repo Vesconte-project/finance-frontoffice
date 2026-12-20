@@ -97,6 +97,7 @@
   }
 
   .bar {
+    container-type: inline-size;
     display: flex;
     align-items: center;
     gap: 2px;
@@ -110,6 +111,14 @@
     align-items: center;
     justify-content: flex-start;
     container: vesconte / inline-size;
+  }
+
+  /* Reserve the 258px quote area of a 390px phone, two 40px controls and
+     two 2px gaps. The remaining 114px can show the full mark. */
+  @container (min-width: 456px) {
+    .brand {
+      width: min(168px, 100cqi - 342px);
+    }
   }
 
   .brand:focus-visible {
