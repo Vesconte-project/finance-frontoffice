@@ -56,10 +56,6 @@
   min-width: 0;
 }
 
-.brand {
-  display: none;
-}
-
 .identity {
   min-width: 0;
 }
@@ -97,33 +93,9 @@
   }
 
   .bar {
-    container-type: inline-size;
     display: flex;
     align-items: center;
     gap: 2px;
-  }
-
-  .brand {
-    display: inline-flex;
-    flex: none;
-    width: 32px;
-    height: 44px;
-    align-items: center;
-    justify-content: flex-start;
-    container: vesconte / inline-size;
-  }
-
-  /* Reserve the 258px quote area of a 390px phone, two 40px controls and
-     two 2px gaps. The remaining 114px can show the full mark. */
-  @container (min-width: 456px) {
-    .brand {
-      width: min(168px, 100cqi - 342px);
-    }
-  }
-
-  .brand:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
   }
 
   .identity {
@@ -165,10 +137,6 @@
 }
 
 @media (max-width: 339.98px) {
-  .brand {
-    width: 24px;
-  }
-
   .content {
     padding-left: max(10px, env(safe-area-inset-left, 0px));
   }

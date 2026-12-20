@@ -1,15 +1,12 @@
 'use client'
 
 import { use, useEffect, useState, type ReactNode } from 'react'
-import Link from 'next/link'
-import VesconteMark from '@/components/brand/VesconteMark'
 import DisplayCurrencySelect from '@/components/stocks/DisplayCurrencySelect'
 import StockResearchNav from '@/components/stocks/StockResearchNav'
 import StockTickerIdentity, { type ConvertedPrice } from '@/components/stocks/StockTickerIdentity'
 import WatchlistButton from '@/components/WatchlistButton'
 import StockDataExportButton from '@/components/stocks/StockDataExportButton'
 import TickerMobileControls from '@/components/stocks/TickerMobileControls'
-import { BRAND_NAME } from '@/components/marketing/site-config'
 import { useDisplayCurrencyParam } from '@/hooks/useDisplayCurrency'
 import { formatMoney } from '@/lib/currency'
 import { isoCurrency } from '@/lib/display-currency'
@@ -20,16 +17,13 @@ import { formatFullDay } from '@/lib/format-date'
 
 /**
  * On a phone the site header steps aside on ticker pages and this band carries
- * it: the brand mark, the ticker's identity and the watchlist star, search and
- * the menu, with the tabs beneath (PRD-84). From tablet width up the mark and
- * the controls are hidden and the site header stays as before.
+ * the identity, watchlist star, search and menu above the tabs (PRD-84).
+ * The graph node links home. From tablet width up the site header handles
+ * home, search and the menu.
  */
 function TickerBar({ identity, controls }: { identity: ReactNode; controls: ReactNode }) {
   return (
     <div className={styles.bar}>
-      <Link prefetch={false} href="/" className={styles.brand} aria-label={`${BRAND_NAME} home`} data-ticker-brand="">
-        <VesconteMark />
-      </Link>
       <div className={styles.identity}>{identity}</div>
       {controls}
     </div>

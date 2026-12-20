@@ -1722,8 +1722,7 @@ html.chrome-collision .site-header:focus-within {
   }
 }
 
-/* Below 114px the full mark would be less than 24px high. This also covers
-   the 32px link in the phone ticker bar. */
+/* Below 114px the full mark would be less than 24px high. */
 @container vesconte (width < 114px) {
   [data-vesconte-mark] {
     width: 30px;
