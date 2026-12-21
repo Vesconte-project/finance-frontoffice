@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test, type Locator } from '@playwright/test'
 
 async function expectMark(link: Locator, format: 'logo' | 'simbolo', theme: 'light' | 'dark') {
@@ -142,5 +143,74 @@ test('dark artwork has no pale fringe above the blue arc', async ({ page }) => {
     }, format)
     // The highest green channel in either colour is 0x43 from #1B437B.
     expect(samples).toEqual([0x43, 0x43])
+  }
+})
+
+// Straight-alpha RGBA frames of a 32-bit BMP icon, top row first.
+function icoFrames(file: string) {
+  const ico = readFileSync(file)
+  return Array.from({ length: ico.readUInt16LE(4) }, (_, i) => {
+    const entry = 6 + i * 16
+    const size = ico[entry]
+    const bitmap = ico.readUInt32LE(entry + 12)
+    expect([ico.readUInt32LE(bitmap), ico.readUInt16LE(bitmap + 14)]).toEqual([40, 32])
+    const pixels: number[] = []
+    for (let y = size - 1; y >= 0; y -= 1) {
+      for (let x = 0; x < size; x += 1) {
+        const at = bitmap + 40 + (y * size + x) * 4
+        pixels.push(ico[at + 2], ico[at + 1], ico[at], ico[at + 3])
+      }
+    }
+    return { size, pixels }
+  })
+}
+
+// How far the rim strays from plain brand blue once painted on a tab, in
+// colour levels. Only the arc without cutouts counts (10 to 205 degrees,
+// clockwise from the right).
+function rimExcess({ size, pixels }: { size: number; pixels: number[] }, tab: number[]) {
+  const blue = [0x1b, 0x43, 0x7b]
+  let excess = 0
+  for (let i = 0; i < pixels.length; i += 4) {
+    const x = ((i / 4) % size) + 0.5 - size / 2
+    const y = Math.floor(i / 4 / size) + 0.5 - size / 2
+    const angle = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360
+    if (angle < 10 || angle > 205 || Math.hypot(x, y) < size / 2 - 2) continue
+    const alpha = pixels[i + 3] / 255
+    blue.forEach((channel, c) => {
+      const painted = pixels[i + c] * alpha + tab[c] * (1 - alpha)
+      const expected = channel * alpha + tab[c] * (1 - alpha)
+      excess = Math.max(excess, Math.abs(painted - expected))
+    })
+  }
+  return excess
+}
+
+test('the tab icon has no pale rim on dark or light tabs', async ({ page }) => {
+  await page.goto('/faq')
+  const href = await page.locator('link[rel="icon"][type="image/svg+xml"]').getAttribute('href')
+  const vector = await page.evaluate(async (src) => {
+    const image = new Image()
+    image.src = src
+    await image.decode()
+    return [16, 32, 48].map((size) => {
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = size
+      const context = canvas.getContext('2d')!
+      context.drawImage(image, 0, 0, size, size)
+      return { size, pixels: Array.from(context.getImageData(0, 0, size, size).data) }
+    })
+  }, href!)
+  const bitmap = icoFrames('app/favicon.ico')
+  expect(bitmap.map(({ size }) => size)).toEqual([16, 32, 48])
+
+  for (const [source, frames] of Object.entries({ svg: vector, ico: bitmap })) {
+    for (const frame of frames) {
+      for (const tab of [[0x0f, 0x16, 0x20], [0xff, 0xff, 0xff]]) {
+        expect(rimExcess(frame, tab), `${source} ${frame.size}px on ${tab}`).toBeLessThanOrEqual(2)
+      }
+      // The V is still cut out in white.
+      expect(frame.pixels.some((value, i) => i % 4 === 0 && value > 0xf0 && frame.pixels[i + 3] === 255)).toBe(true)
+    }
   }
 })
