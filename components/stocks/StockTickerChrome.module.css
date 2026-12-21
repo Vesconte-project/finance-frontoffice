@@ -76,7 +76,7 @@
     position: sticky;
     top: 0;
     z-index: 60;
-    padding-top: calc(6px + env(safe-area-inset-top, 0px));
+    padding-top: calc(12px + env(safe-area-inset-top, 0px));
     border: 0;
     border-bottom: 1px solid color-mix(in srgb, var(--color-border) 64%, transparent);
     border-radius: 0;
@@ -84,18 +84,23 @@
   }
 
   :global(html.chrome-scrolled) .chrome {
+    padding-top: calc(4px + env(safe-area-inset-top, 0px));
     background: var(--page-bg);
   }
 
+  /* The symbol and the tabs start on the page's margin. On the right, the
+     menu's 20px glyph ends on it, inside a wider button. */
   .content {
-    padding-right: 4px;
-    padding-left: max(12px, env(safe-area-inset-left, 0px));
+    --band-margin: 20px;
+    --band-button: 40px;
+    --band-button-inset: calc((var(--band-button) - 20px) / 2);
+    padding-right: max(calc(var(--band-margin) - var(--band-button-inset)), env(safe-area-inset-right, 0px));
+    padding-left: max(var(--band-margin), env(safe-area-inset-left, 0px));
   }
 
   .bar {
     display: flex;
     align-items: center;
-    gap: 2px;
   }
 
   .identity {
@@ -113,8 +118,35 @@
     margin-left: auto;
   }
 
+  /* The star is one of three equal controls: the size of search and menu, and
+     like them without a box. */
+  .identity :global([data-ticker-actions] > div > button) {
+    width: var(--band-button);
+    height: 44px;
+    border-color: transparent;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text);
+  }
+
+  .identity :global([data-ticker-actions] > div > button svg) {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* The unavailable note wraps under the star instead of taking the name's room. */
+  .identity :global([data-ticker-actions] > div) {
+    align-items: center;
+  }
+
+  .identity :global([data-ticker-actions] > div > [role='status']:not(.sr-only)) {
+    max-width: 4rem;
+    line-height: 1.15;
+    text-align: center;
+  }
+
   .identity :global([data-ticker-name]) {
-    max-height: 1.4em;
+    max-height: 2.6em;
     transition:
       max-height var(--motion-base, 200ms) var(--motion-ease-standard, ease),
       opacity var(--motion-fast, 120ms) ease;
@@ -131,14 +163,24 @@
     display: none;
   }
 
+  /* The tabs scroll sideways to the edge of the screen. */
   .navigation {
-    margin-top: 0;
+    margin-top: 2px;
+    margin-right: calc(var(--band-button-inset) - var(--band-margin));
+  }
+}
+
+/* Narrower controls leave the ticker, price and daily change on one line. */
+@media (max-width: 389.98px) {
+  .content {
+    --band-button: 36px;
   }
 }
 
 @media (max-width: 339.98px) {
   .content {
-    padding-left: max(10px, env(safe-area-inset-left, 0px));
+    --band-margin: 14px;
+    --band-button: 32px;
   }
 }
 

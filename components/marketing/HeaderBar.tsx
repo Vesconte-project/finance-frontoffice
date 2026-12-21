@@ -87,7 +87,8 @@ export default function HeaderBar({ isHome }: { isHome: boolean }) {
           href="/"
           aria-label={BRAND_NAME}
           data-analytics-id="header_brand_home"
-          className="site-header__brand inline-flex shrink-0 items-center pl-1 text-content-primary transition-opacity hover:opacity-80 md:justify-self-start"
+          data-field-obstacle=""
+          className="site-header__brand inline-flex shrink-0 items-center text-content-primary transition-opacity hover:opacity-80 md:justify-self-start"
         >
           <VesconteMark className="site-header__brand-mark" />
         </Link>
@@ -107,6 +108,7 @@ export default function HeaderBar({ isHome }: { isHome: boolean }) {
         )}
 
         <div
+          data-field-obstacle=""
           className={cn(
             'flex shrink-0 items-center gap-1.5',
             'site-header__cluster md:justify-self-end'

@@ -48,3 +48,46 @@ for (const width of [820, 1920]) {
     expect(fits).toBe(true)
   })
 }
+
+test('the header sits on the edges of the page content at every width', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  // What marks the content's left and right edge on each page.
+  const pages = {
+    '/': ['#hc-caption', '#hc-readings'],
+    '/stocks/QAS': ['[data-ticker-chrome="ready"] [data-ticker-navigation]', '[data-ticker-chrome="ready"] [data-ticker-actions]'],
+    '/picks/weekly': ['main h1', null],
+    '/calendar': ['[data-calendar-stage] nav', null],
+  } as const
+  const problems: string[] = []
+  for (const [route, [start, end]] of Object.entries(pages)) {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto(route)
+    await expect(page.locator(start).first()).toBeVisible()
+    await expect(page.locator('.site-header__join')).toBeVisible()
+    for (const width of [768, 820, 1024, 1135, 1280, 1440, 1536, 1920]) {
+      await page.setViewportSize({ width, height: 900 })
+      const gaps = await page.evaluate(([from, to]) => {
+        const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()
+        return {
+          left: box('.site-header__brand [data-vesconte-mark]').left - box(from!).left,
+          right: to ? box('.site-header__join').right - box(to).right : 0,
+        }
+      }, [start, end])
+      if (Math.abs(gaps.left) > 2 || Math.abs(gaps.right) > 2) problems.push(`${route} ${width}px: ${JSON.stringify(gaps)}`)
+    }
+  }
+  expect(problems).toEqual([])
+})
+
+test('the company name is larger than the wordmark and starts under it', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/stocks/QAS')
+  const name = page.locator('[data-ticker-chrome="ready"] [data-ticker-name]')
+  await expect(name).toBeVisible()
+  const mark = (await page.locator('.site-header__brand [data-vesconte-mark]').boundingBox())!
+  // In the artwork the name starts 342 units into 1280.5, and its capital is 150 of 264 units high.
+  expect(Math.abs((await name.boundingBox())!.x - (mark.x + mark.width * 342 / 1280.5))).toBeLessThanOrEqual(2)
+  const size = await name.evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize))
+  expect(size).toBeGreaterThan(mark.height * 150 / 264)
+})
