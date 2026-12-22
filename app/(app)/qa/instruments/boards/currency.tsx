@@ -80,7 +80,7 @@ function Overview({ view }: { view: BoardView }) {
               title="When shares fall"
               meta="One dot a month"
               measure={MEASURES.dividends}
-              choices={[{ key: 'years', label: 'Years', defaultValue: '10', options: options(['5', '5Y'], ['10', '10Y'], ['all', 'All']) }]}
+              choices={[{ key: 'years', label: 'Years', defaultValue: '5', options: options(['5', '5Y'], ['10', '10Y'], ['all', 'All']) }]}
               views={views(Object.keys(page.withShares), (years) => (
                 <ScatterPath
                   ariaLabel="World shares and the euro, month by month"
@@ -97,27 +97,20 @@ function Overview({ view }: { view: BoardView }) {
         </div>
       </ResearchChapter>
       <ResearchChapter id="reached-you" label="What reached you" measure={MEASURES.cash}>
-        <div className={styles.pair}>
-          <SwitchPanel
-            title="One euro fund"
-            meta={`Return in ${reader}`}
-            choices={[
-              { key: 'fund', label: 'Fund', as: 'list', options: page.funds.map((fund) => ({ value: fund.key, label: fund.name })) },
-              { key: 'period', label: 'Period', defaultValue: '5Y', options: options(['1Y', '1Y'], ['5Y', '5Y'], ['10Y', '10Y']) },
-            ]}
-            views={Object.fromEntries(page.funds.flatMap((fund) => Object.entries(fund.periods).map(([period, reached]) => [`${fund.key}/${period}`, (
-              <Waterfall key={period} ariaLabel={`${fund.name}: what reached you`} unit={PERCENT} tone="price" parts={reached.parts} total={reached.total} />
-            )])))}
-          />
-          <SwitchPanel
-            title="Year by year"
-            meta={`Return in ${reader}`}
-            choices={[{ key: 'fund', label: 'Fund', as: 'list', options: page.funds.map((fund) => ({ value: fund.key, label: fund.name })) }]}
-            views={Object.fromEntries(page.funds.map((fund) => [fund.key, (
-              <PeriodBars key={fund.key} ariaLabel={`${fund.name}, year by year`} itemName="Year" unit={PERCENT} signed series={['Fund, in euros', 'Currency']} items={fund.years} totalLabel="What reached you" />
-            )]))}
-          />
-        </div>
+        <SwitchPanel
+          meta={`A fund held from ${reader}`}
+          choices={[
+            { key: 'fund', label: 'Fund', as: 'list', options: page.funds.map((fund) => ({ value: fund.key, label: fund.name })) },
+            { key: 'period', label: 'Period', defaultValue: '5Y', options: options(['1Y', '1Y'], ['5Y', '5Y'], ['10Y', '10Y']) },
+          ]}
+          views={Object.fromEntries(page.funds.flatMap((fund) => Object.entries(fund.periods).map(([period, reached]) => [`${fund.key}/${period}`, (
+            <div className={styles.parts} key="parts">
+              <Waterfall ariaLabel={`${fund.name}: what reached you`} unit={PERCENT} tone="price" parts={reached.parts} total={reached.total} />
+              <h3 className={styles.part}>Year by year</h3>
+              <PeriodBars ariaLabel={`${fund.name}, year by year`} itemName="Year" unit={PERCENT} signed series={['Fund, in euros', 'Currency']} items={fund.years} totalLabel="What reached you" />
+            </div>
+          )])))}
+        />
       </ResearchChapter>
     </InstrumentPage>
   )
@@ -197,27 +190,29 @@ function Companies() {
         />
       )}
     >
-      <ResearchChapter id="stated-effect" label="Their stated effect" measure={MEASURES.dividends}>
-        <SwitchPanel
-          meta="Each company's own move and filing"
-          choices={[
-            { key: 'measure', label: 'Effect on', options: options(['profit', 'Profit'], ['equity', 'Equity']) },
-            { key: 'year', label: 'Year', options: options(['2025', '2025'], ['2024', '2024']) },
-          ]}
-          views={views(Object.keys(page.stated), (key) => (
-            <DotRows ariaLabel={`Stated effect on ${key.split('/')[0]}`} unit={PERCENT} signed zero rowName="Company" endName="Effect" domain={[-10, 5]} rows={page.stated[key]} legend={[{ look: 'own', label: `Effect on ${key.split('/')[0]}` }]} />
-          ))}
-        />
-      </ResearchChapter>
-      <ResearchChapter id="growth" label="Sales without currency" measure={MEASURES.revenue}>
-        <SwitchPanel
-          meta="Growth in a year, by quarter"
-          choices={[{ key: 'company', label: 'Company', as: 'list', options: page.growth.map((company) => ({ value: company.key, label: company.name })) }]}
-          views={Object.fromEntries(page.growth.map((company) => [company.key, (
-            <PeriodBars key={company.key} ariaLabel={`${company.name}: sales growth`} layout="grouped" itemName="Quarter" unit={PERCENT} signed height="18rem" series={['As reported', 'Without currency']} items={company.quarters} />
-          )]))}
-        />
-      </ResearchChapter>
+      <ChapterPair>
+        <ResearchChapter id="stated-effect" label="Their stated effect" measure={MEASURES.dividends}>
+          <SwitchPanel
+            meta="Each company's own move and filing"
+            choices={[
+              { key: 'measure', label: 'Effect on', options: options(['profit', 'Profit'], ['equity', 'Equity']) },
+              { key: 'year', label: 'Year', options: options(['2025', '2025'], ['2024', '2024']) },
+            ]}
+            views={views(Object.keys(page.stated), (key) => (
+              <DotRows ariaLabel={`Stated effect on ${key.split('/')[0]}`} unit={PERCENT} signed zero rowName="Company" endName="Effect" domain={[-10, 5]} rows={page.stated[key]} legend={[{ look: 'own', label: `Effect on ${key.split('/')[0]}` }]} />
+            ))}
+          />
+        </ResearchChapter>
+        <ResearchChapter id="growth" label="Sales without currency" measure={MEASURES.revenue}>
+          <SwitchPanel
+            meta="Growth in a year, by quarter"
+            choices={[{ key: 'company', label: 'Company', as: 'list', options: page.growth.map((company) => ({ value: company.key, label: company.name })) }]}
+            views={Object.fromEntries(page.growth.map((company) => [company.key, (
+              <PeriodBars key={company.key} ariaLabel={`${company.name}: sales growth`} layout="grouped" itemName="Quarter" unit={PERCENT} signed series={['As reported', 'Without currency']} items={company.quarters} />
+            )]))}
+          />
+        </ResearchChapter>
+      </ChapterPair>
       <ResearchChapter id="sells-where" label="Where they sell" measure={MEASURES.cash}>
         <InstrumentPanel meta="Sales of companies that report in EUR">
           <River ariaLabel="Sales by home, company and place" unit={{ kind: 'money-compact', currency: 'EUR' }} stages={page.sellsWhere.stages} nodes={page.sellsWhere.nodes} flows={page.sellsWhere.flows} />

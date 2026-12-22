@@ -10,6 +10,11 @@
   grid-auto-rows: auto;
 }
 
+/* The heading keeps its own height: only the chart grows. */
+.panel:has(> :is([data-series-chart], [data-fills])):has(> .head) {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
 @media (max-width: 767.98px) {
   .panel {
     gap: 0.625rem;

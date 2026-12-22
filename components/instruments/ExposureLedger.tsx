@@ -9,6 +9,8 @@ import type { MirrorSeries } from '@/lib/instruments/charts'
 import type { Exposure } from '@/lib/instruments/currency'
 import styles from './SwitchPanel.module.css'
 
+const SIDES = { all: 'All', producers: 'Producers', users: 'Users' } as const
+type Side = keyof typeof SIDES
 type Sort = 'revenue' | 'cost' | 'debt' | 'net'
 const SORTS: Record<Sort, string> = { revenue: 'Revenue', cost: 'Costs', debt: 'Debt', net: 'Net' }
 
@@ -19,9 +21,12 @@ const SORTS: Record<Sort, string> = { revenue: 'Revenue', cost: 'Costs', debt: '
  *
  * Usage: `<ExposureLedger ariaLabel="Share in euros" rows={exposures} sorts={['revenue', 'debt', 'net']} withDebt />`
  */
-export default function ExposureLedger({ rows, sorts, withDebt = false, ariaLabel, homeLabel = 'Home' }: {
+export default function ExposureLedger({ rows, sorts, withDebt = false, bySide = false, ariaLabel, homeLabel = 'Home' }: {
   rows: readonly Exposure[]
+  /** The first one is the order at first. */
   sorts: readonly Sort[]
+  /** The reader keeps the producers or the users, in place of an order. */
+  bySide?: boolean
   withDebt?: boolean
   ariaLabel: string
   /** What `home` parts the companies by. */
@@ -30,14 +35,17 @@ export default function ExposureLedger({ rows, sorts, withDebt = false, ariaLabe
   const id = useId()
   const [sort, setSort] = useState<Sort>(sorts[0])
   const [home, setHome] = useState('All')
-  const homes = ['All', ...new Set(rows.map((row) => row.home))]
+  const [side, setSide] = useState<Side>('all')
+  const homes = ['All', ...new Set(rows.filter((row) => side === 'all' || (side === 'producers') === Boolean(row.revenue)).map((row) => row.home))]
   const series: MirrorSeries[] = [
     { key: 'cost', name: 'Costs', side: 'left' },
     ...(withDebt ? [{ key: 'debt', name: 'Debt', side: 'left' as const }] : []),
     { key: 'revenue', name: 'Revenue', side: 'right' },
   ]
-  const shown = rows.filter((row) => home === 'All' || row.home === home)
-    .sort((a, b) => (b[sort] ?? -Infinity) - (a[sort] ?? -Infinity))
+  // Those who sell it first, by revenue; then those who buy it, by cost.
+  const place = (row: Exposure) => (bySide ? row.revenue || -(100 - (row.cost ?? 0)) : row[sort] ?? -Infinity)
+  const shown = rows.filter((row) => (home === 'All' || row.home === home) && (side === 'all' || (side === 'producers') === Boolean(row.revenue)))
+    .sort((a, b) => place(b) - place(a))
   return (
     <>
       <div className={styles.bar}>
@@ -47,7 +55,9 @@ export default function ExposureLedger({ rows, sorts, withDebt = false, ariaLabe
             {homes.map((option) => <option key={option} value={option}>{option}</option>)}
           </Select>
         </label>
-        {offersChoice(sorts) ? (
+        {bySide ? (
+          <SegmentedControl options={Object.keys(SIDES) as Side[]} optionDetails={Object.fromEntries(Object.entries(SIDES).map(([key, label]) => [key, { label }]))} value={side} onChange={(next) => { setSide(next); setHome('All') }} ariaLabel="Show" analyticsId="instrument_ledger_side" className={styles.segments} />
+        ) : offersChoice(sorts) ? (
           <SegmentedControl options={sorts} optionDetails={Object.fromEntries(sorts.map((key) => [key, { label: SORTS[key] }]))} value={sort} onChange={setSort} ariaLabel="Sort by" analyticsId="instrument_ledger_sort" className={styles.segments} />
         ) : null}
       </div>

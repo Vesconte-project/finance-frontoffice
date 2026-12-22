@@ -177,7 +177,8 @@ const yearItem = (year: number) => ({ key: String(year), label: String(year), na
 
 /* ---------- Prices ---------- */
 
-const homeInflation = monthlySeries('2010-01', {
+/** Euro area inflation over 12 months. */
+export const homeInflation = monthlySeries('2010-01', {
   seed: 907, noise: 0.18, absolute: true, decimals: 1,
   through: [['2010-01', 0.9], ['2011-10', 3], ['2014-12', -0.2], ['2016-05', -0.1], ['2018-10', 2.2], ['2020-12', -0.3], ['2022-10', 10.6], ['2023-10', 2.9], ['2024-09', 1.8], ['2025-06', 2], [LAST_MONTH, 2.1]],
 })
@@ -323,7 +324,7 @@ export function euroRates(reader: Reader): CurrencyRates {
   const rate = euroIn(reader)
   const lines = (tenor: Tenor): RateView => {
     const series: InstrumentSeries[] = [{ key: 'eur', label: 'EUR', points: yieldOf('EUR', tenor) }, { key: 'other', label: reader, points: yieldOf(reader, tenor) }]
-    return { series, ranges: rangesFor(series, ['1Y', '5Y', '10Y'], RATE_CHANGE).map((range) => ({ ...range, changes: [] })) }
+    return { series, ranges: rangesFor(series, ['1Y', '5Y', '10Y'], RATE_CHANGE) }
   }
   const inYear = (money: Money, tenor: '1M' | '3M', year: number) => (tenor === '3M'
     ? mean(yearsOf(yieldOf(money, '3M'), year))
@@ -333,7 +334,7 @@ export function euroRates(reader: Reader): CurrencyRates {
   }))
   const prices = (points: readonly SeriesPoint[], label: string): RateView => {
     const series: InstrumentSeries[] = [{ key: 'policy', label: 'ECB rate', points: policyMonths, draw: 'steps' }, { key: 'prices', label, points }]
-    return { series, ranges: rangesFor(series, ['5Y', '10Y', 'All'], STATISTIC_CHANGE).map((range) => ({ ...range, changes: [] })) }
+    return { series, ranges: rangesFor(series, ['5Y', '10Y', 'All'], STATISTIC_CHANGE) }
   }
   return {
     banks: [pathOf('EUR', 0), pathOf(reader, MONEY.indexOf(reader))],

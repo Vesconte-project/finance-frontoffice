@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState, type ReactNode } from 'react'
+import { Fragment, useId, useState, type ReactNode } from 'react'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import MissingValue from '@/components/ui/MissingValue'
 import SegmentedControl from '@/components/ui/SegmentedControl'
@@ -78,7 +78,7 @@ export default function SwitchPanel({ title, meta, metas, note, measure, choices
   ) : null)
   return (
     <InstrumentPanel title={title} meta={metas?.[at] ?? meta} measure={measure} note={note} actions={controls('head')}>
-      {views[at] ?? <MissingValue variant="label" reason="Not reported" />}
+      <Fragment key="view">{views[at] ?? <MissingValue variant="label" reason="Not reported" />}</Fragment>
       {lead ? controls('foot') : null}
     </InstrumentPanel>
   )
