@@ -115,7 +115,7 @@ function pathOf(money: Money, index: number): CurrencyRates['banks'][number] {
     const now = policyOn(money, asOf)
     const lean = (random() - 0.5) * 0.35, seen = 0.25 + random() * 0.35
     return {
-      key: asOf, label: 'Markets then', asOf,
+      key: asOf, label: 'Then', asOf,
       points: Array.from({ length: 8 }, (_, step) => {
         const date = quarterAfter(asOf, step + 1)
         return { date, value: round(now + (later(money, date) - now) * seen + lean * ((step + 1) / 8)) }
@@ -124,7 +124,7 @@ function pathOf(money: Money, index: number): CurrencyRates['banks'][number] {
   })
   return {
     key: money, name: BANKS[money].name,
-    path: { actual: { label: 'Policy rate', points: actual }, expected: [{ key: 'now', label: 'Markets now', asOf: LAST_DAY, points: PRICED[money].map((value, step) => ({ date: quarterAfter('2027-03-15', step), value })) }], earlier },
+    path: { actual: { label: 'Policy rate', points: actual }, expected: [{ key: 'now', label: 'Now', asOf: LAST_DAY, points: PRICED[money].map((value, step) => ({ date: quarterAfter('2027-03-15', step), value })) }], earlier },
   }
 }
 
@@ -258,7 +258,7 @@ const said = (code: Reader): Pick<InstrumentIdentity, 'value' | 'change'> => ({
   change: changeOver(euroIn(code), '1D', PRICE_CHANGE),
 })
 export const EURO_IDENTITY: InstrumentIdentity = {
-  kind: 'currency', name: 'Euro', code: 'EUR', line: 'Currency · euro area', ...said('USD'),
+  kind: 'currency', name: 'Euro', code: 'EUR', line: 'Currency', lineEnd: 'euro area', ...said('USD'),
   views: { currency: Object.fromEntries(READERS.map((code) => [code, said(code)])) },
 }
 

@@ -193,7 +193,7 @@
 
   /* The drawing keeps its own space above the highest value. */
   .plot {
-    margin-top: -0.5rem;
+    margin-top: -0.75rem;
   }
 
   .changes > .period {
