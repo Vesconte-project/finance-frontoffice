@@ -103,7 +103,7 @@ function Overview({ view }: { view: BoardView }) {
           />
         </ResearchChapter>
       </ChapterPair>
-      <Related name="Oil" line={page.lastYear} connections={page.connections} />
+      <Related label="Related companies" name="Oil" said="oil" line={page.lastYear} connections={page.connections} />
     </InstrumentPage>
   )
 }

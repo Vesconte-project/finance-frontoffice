@@ -235,99 +235,100 @@
   font-weight: 600;
 }
 
-/* ---- The readings: the rows of Valuation's "All four", each with its place ---- */
+/* ---- The readings: the places of the ranking card, one line each ---- */
 
 .readings {
   display: grid;
-  margin: 0 -0.5rem;
+  margin: -0.25rem -0.625rem;
   padding: 0;
   list-style: none;
 }
 
-.readings li + li {
-  border-top: 1px solid var(--line-soft);
-}
-
 .reading {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 0.5rem 0.75rem;
+  grid-template-columns: 6rem minmax(0, 1fr) 3.5rem;
+  align-items: center;
+  gap: 1rem;
   width: 100%;
-  min-height: 44px;
-  padding: 0.625rem 0.5rem 0.75rem;
-  border: 1px solid transparent;
-  border-radius: 6px;
+  min-height: 46px;
+  padding: 0 0.625rem;
+  border: 0;
+  border-radius: 8px;
   background: transparent;
-  color: var(--text);
+  color: var(--text-body);
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition: color var(--motion-fast, 120ms) ease, background-color var(--motion-fast, 120ms) ease;
 }
 
 .reading:hover {
-  background: var(--surface-soft);
+  color: var(--text);
 }
 
 .reading[aria-pressed='true'] {
-  border-color: var(--line-strong);
-  background: var(--surface-soft);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  color: var(--text);
 }
 
 .reading:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
 .reading strong {
-  font-size: 0.9375rem;
-  font-weight: 600;
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
 }
 
 .value {
   font-family: var(--font-mono);
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
+  text-align: right;
   white-space: nowrap;
+}
+
+.reading[aria-pressed='true'] .value {
+  color: var(--accent);
 }
 
 .place {
   position: relative;
-  grid-column: 1 / -1;
-  height: 6px;
-  margin-inline: 4px;
+  height: 12px;
 }
 
 .place::before {
   position: absolute;
-  inset: 2.5px -4px;
+  inset: 5px 0;
   border-radius: 1px;
-  background: var(--line-strong);
+  background: color-mix(in srgb, var(--text) 13%, transparent);
   content: '';
 }
 
 .place i {
   position: absolute;
-  inset: 0 calc(100% - var(--to)) 0 var(--from);
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--accent) 48%, var(--surface));
+  inset: 0 calc(100% - var(--to) - 6px) 0 calc(var(--from) - 6px);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 26%, var(--surface));
 }
 
 .place b {
   position: absolute;
   top: 50%;
   left: var(--now);
-  width: 10px;
-  height: 10px;
-  border: 2px solid var(--surface);
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--text);
   transform: translate(-50%, -50%);
+  transition: background-color var(--motion-fast, 120ms) ease, box-shadow var(--motion-fast, 120ms) ease;
 }
 
 .reading[aria-pressed='true'] .place b {
-  border-color: var(--surface-soft);
   background: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 34%, transparent);
 }
 
 .key {
@@ -340,10 +341,10 @@
 }
 
 .key i {
-  width: 18px;
-  height: 6px;
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--accent) 48%, var(--surface));
+  width: 22px;
+  height: 10px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--accent) 26%, var(--surface));
 }
 
 @media (max-width: 767.98px) {

@@ -24,6 +24,7 @@ import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import RankedBars from '@/components/instruments/RankedBars'
+import MarketMap from '@/components/instruments/MarketMap'
 import Related from '@/components/instruments/Related'
 import TopRanked from '@/components/instruments/TopRanked'
 import { FUNDAMENTALS_MEASURES as COLOURS } from '@/components/stocks/fundamentals/measures'
@@ -33,7 +34,7 @@ import { everyOption } from '@/lib/choice'
 import type { CompanySet, CompanySort } from '@/lib/instruments/country'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import {
-  biggestDays, companyList, countryCalendar, countryCompanies, countryOverview, countryRanking, countryStudy, marketFrame, outsideEarners, RELEASE_MEASURES,
+  biggestDays, companyList, countryCalendar, countryCompanies, countryOverview, countryMap, countryRanking, countryStudy, marketFrame, outsideEarners, RELEASE_MEASURES,
   releaseMoves, RETURN_PERIODS, returnDates, returnWindow, WINDOWS, windowStart, type CountrySlug, type ReleaseMeasureKey, type WindowKey,
 } from '@/lib/qa/instruments/country'
 import { countryFigures } from '@/lib/qa/instruments/countries'
@@ -70,7 +71,7 @@ export function CountryOverviewTab({ slug }: { slug: CountrySlug }) {
   const highest = pairs[0]
   const story = returnWindow(slug, choice, from, to), onDates = (bought: string, sold: string) => setChosen({ from: bought, to: sold })
   // The new first chapter is being tried on Portugal; Japan keeps the one before.
-  const study = slug === 'portugal' ? countryStudy(slug, choice) : null, ranking = countryRanking(slug, choice.currency)
+  const study = slug === 'portugal' ? countryStudy(slug, choice) : null, ranking = countryRanking(slug, choice.currency), map = countryMap(slug, choice)
   return (
     <InstrumentPage
       facts={study ? undefined : view.facts}
@@ -81,6 +82,7 @@ export function CountryOverviewTab({ slug }: { slug: CountrySlug }) {
     >
       {study ? (
         <>
+          <MarketMap label="Market map" name={countryFigures(slug).name} value={map.value} industries={map.industries} line={view.lastYear} />
           <ResearchChapter id="sources" label="Return by source">
             <ReturnParts view={story} dates={dates} onChange={onDates} />
           </ResearchChapter>
@@ -122,7 +124,7 @@ export function CountryOverviewTab({ slug }: { slug: CountrySlug }) {
           <RecentChanges recent={view.recent} />
         </InstrumentPanel>
       </ResearchChapter>
-      {study ? <Related name={countryFigures(slug).name} line={view.lastYear} connections={view.connections} /> : null}
+      {study ? <Related label="Related countries" name={countryFigures(slug).name} line={view.lastYear} connections={view.connections} /> : null}
     </InstrumentPage>
   )
 }

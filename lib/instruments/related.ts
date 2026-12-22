@@ -1,18 +1,15 @@
-import type { InstrumentKind } from './kinds'
 import type { Connection } from './view'
 
-/** The side of the orbit for what moves the other way: one sector, whatever the kind. */
-export const AGAINST = 'against'
-export type RelatedSector = { key: InstrumentKind | typeof AGAINST; items: readonly Connection[] }
-
-const strongest = (items: readonly Connection[]) => [...items].sort((a, b) => Math.abs(b.tie!) - Math.abs(a.tie!))
+export type RelatedGroup = { key: string; items: readonly Connection[] }
 
 /**
- * The sectors of a "Related" orbit: what moves with the instrument by kind, the fullest first,
- * and what moves against it last. A connection whose tie is not measured is left out.
+ * The sectors of a "Related" orbit: one kind of thing by its `group` (countries by part of the
+ * world, companies by industry). The groups that move with the instrument come first and those that move
+ * against it last, so each has its own side. What has no measured tie is left out.
  */
-export function relatedSectors(connections: readonly Connection[]): readonly RelatedSector[] {
-  const tied = connections.filter((item) => item.tie), together = tied.filter((item) => item.tie! > 0), against = tied.filter((item) => item.tie! < 0)
-  const kinds = [...new Set(together.map((item) => item.kind))].map((key): RelatedSector => ({ key, items: strongest(together.filter((item) => item.kind === key)) }))
-  return [...kinds.sort((a, b) => b.items.length - a.items.length || b.items[0].tie! - a.items[0].tie!), ...(against.length ? [{ key: AGAINST, items: strongest(against) } as const] : [])]
+export function relatedGroups(connections: readonly Connection[]): readonly RelatedGroup[] {
+  const tied = connections.filter((item) => item.tie && item.group), side = (items: readonly Connection[]) => items.reduce((sum, item) => sum + item.tie!, 0) / items.length
+  return [...new Set(tied.map((item) => item.group!))]
+    .map((key): RelatedGroup => ({ key, items: tied.filter((item) => item.group === key).sort((a, b) => Math.abs(b.tie!) - Math.abs(a.tie!)) }))
+    .sort((a, b) => side(b.items) - side(a.items) || a.key.localeCompare(b.key))
 }

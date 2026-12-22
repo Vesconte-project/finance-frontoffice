@@ -129,8 +129,8 @@ export default function InstrumentHero({ label, view, context, defaultRange, onR
               <li key={item.key}>
                 <button type="button" className={styles.reading} aria-pressed={item === measure} onClick={() => choose(item.key)} data-analytics-id="instrument_reading">
                   <strong>{item.label}</strong>
-                  <span className={styles.value}>{formatInstrumentValue(item.points[item.points.length - 1].value, item.unit)}</span>
                   <Place measure={item} />
+                  <span className={styles.value}>{formatInstrumentValue(item.points[item.points.length - 1].value, item.unit)}</span>
                 </button>
               </li>
             ))}
@@ -170,11 +170,11 @@ export default function InstrumentHero({ label, view, context, defaultRange, onR
 /** Where today's value stands: the whole reach as a line, the usual range on it, today as a dot. */
 function Place({ measure: { place, points, unit } }: { measure: StudyMeasure }) {
   const now = points[points.length - 1].value, at = (value: number) => Math.max(0, Math.min(100, ((value - place.low) / (place.high - place.low || 1)) * 100))
-  const [low, high] = place.usual, state = now < low ? 'Below' : now > high ? 'Above' : 'Within'
+  const [low, high] = place.usual, state = now < low ? 'below' : now > high ? 'above' : 'within'
   return (
     <span className={styles.place} style={{ '--from': `${at(low)}%`, '--to': `${at(high)}%`, '--now': `${at(now)}%` } as CSSProperties}>
       <i /><b />
-      <span className="sr-only">. {state} its usual range, {formatInstrumentValue(low, unit)} to {formatInstrumentValue(high, unit)}</span>
+      <span className="sr-only">, {state} its usual range of {formatInstrumentValue(low, unit)} to {formatInstrumentValue(high, unit)}: </span>
     </span>
   )
 }

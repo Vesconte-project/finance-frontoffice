@@ -113,6 +113,13 @@
   pointer-events: none;
 }
 
+/* What moves against the centre: a hollow ball. */
+.tie[data-opposite] .ball {
+  fill: var(--bg);
+  stroke: var(--zone);
+  stroke-width: 3;
+}
+
 .tie[data-state='off'] {
   opacity: 0.32;
 }
@@ -124,6 +131,11 @@
 
 .tie[data-state='on'] .ball {
   fill: var(--accent);
+}
+
+.tie[data-opposite][data-state='on'] .ball {
+  fill: var(--bg);
+  stroke: var(--accent);
 }
 
 .tie,

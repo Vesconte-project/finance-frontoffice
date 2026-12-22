@@ -10,13 +10,13 @@ import type { StudyMeasure, StudyView } from '../../instruments/study'
 import type { ViewChoice } from '../../view-params'
 import { boardHref } from './board'
 import { priceOf } from './companies'
-import { marketIn, tieOf } from './country'
-import { beside, changeFact, changeOver, datesOf, fallsOf, fewerDays, latest, PRICE_CHANGE, PRICE_ONLY, rangeFact, rangesFor, standing, trendOver, usualMove } from './derive'
+import { marketFrame } from './country'
+import { beside, changeFact, changeOver, datesOf, fallsOf, fewerDays, latest, PRICE_CHANGE, rangeFact, rangesFor, standing, trendOver, usualMove } from './derive'
 import { EURO_INFLATION, INFLATION_12M as INFLATION, PRICE_INDEX } from './economy'
 import { sharesWhenMoved } from './moved'
 import { DOLLAR_PRICE, GOLD_PRICE, OIL_PRICE as wti } from './prices'
 import { dailySeries, LAST_DAY, LAST_MONTH, monthlySeries, seeded, weeklySeries } from './seed'
-import { FUND, OIL } from './shell'
+import { FUND } from './shell'
 import { average, monthEnds, monthsAfter, round } from './sums'
 
 /**
@@ -173,24 +173,17 @@ function quarterDots(points: readonly SeriesPoint[], other: readonly SeriesPoint
   }))
 }
 
-/** The link with oil's price over one year, by weekly changes. Portugal's is on its own page. */
-const OIL_LINKS: readonly Connection[] = [
-  { key: 'qano', kind: 'company', name: 'Qa Northern Oil plc', short: 'QANO', href: '/stocks/QANO', basis: 'oil is 78% of its revenue', tie: 0.8, ...beside(wti, 0.8, changeOver(priceOf('QANO'), '1Y', PRICE_CHANGE)!.value, 41) },
-  { key: 'qado', kind: 'company', name: 'Qa Delta Offshore', short: 'QADO', href: '/stocks/QADO', basis: 'oil is 84% of its revenue', tie: 0.7, ...beside(wti, 0.7, 14.2, 42) },
-  { key: 'qarf', kind: 'company', name: 'Qa Gulf Refining', short: 'QARF', href: '/stocks/QARF', basis: 'turns oil into fuel', tie: 0.4, ...beside(wti, 0.4, 5.1, 43) },
-  { key: 'qaof', kind: 'fund', name: 'Qa Oil Producers ETF', short: 'QAOF', href: '/stocks/QAOF', basis: 'holds 41 oil producers', tie: 0.7, ...beside(wti, 0.7, 9.6, 44) },
-  { ...OIL.connections[0], short: 'QAWLD', tie: 0.3 },
-  { key: 'nok', kind: 'currency', name: 'Norwegian krone', short: 'Krone', href: boardHref('currency', 'norwegian-krone'), basis: 'oil is half of its exports', tie: 0.6, ...beside(wti, 0.6, 3.4, 45) },
-  { key: 'cad', kind: 'currency', name: 'Canadian dollar', short: 'Canada $', href: boardHref('currency', 'canadian-dollar'), basis: 'oil is its largest export', tie: 0.4, ...beside(wti, 0.4, 1.7, 46) },
-  { key: 'no', kind: 'country', name: 'Norway', href: boardHref('country', 'norway'), basis: 'net oil exports are 13.4% of GDP', tie: 0.5, ...beside(wti, 0.5, 11.8, 47) },
-  { ...OIL.connections[1], tie: tieOf('portugal', 'oil'), ...trendOver(marketIn('portugal', 'EUR'), '1Y', PRICE_ONLY) },
-  { key: 'gas', kind: 'commodity', name: 'Natural gas', short: 'Gas', href: boardHref('commodity', 'natural-gas'), basis: 'often comes from the same wells', tie: 0.3, ...beside(wti, 0.3, -8.3, 48) },
-  { key: 'gold', kind: 'commodity', name: 'Gold', href: boardHref('commodity', 'gold', 'supply-demand'), basis: 'also priced in US dollars', tie: 0.2, ...trendOver(GOLD_PRICE, '1Y', PRICE_CHANGE) },
-  { ...OIL.connections[2], short: 'US inflation', tie: 0.4 },
-  { key: 'qawj', kind: 'company', name: 'Qa West Airlines', short: 'QAWJ', href: '/stocks/QAWJ', basis: 'fuel is 31% of its costs', tie: -0.5, ...beside(wti, -0.5, -7.9, 49) },
-  { key: 'qaaf', kind: 'company', name: 'Qa Air Freight', short: 'QAAF', href: '/stocks/QAAF', basis: 'fuel is 27% of its costs', tie: -0.3, ...beside(wti, -0.3, changeOver(priceOf('QAAF'), '1Y', PRICE_CHANGE)!.value, 50) },
-  { key: 'usd', kind: 'currency', name: 'US dollar', short: 'Dollar', href: boardHref('currency', 'us-dollar'), basis: 'oil is priced in it', tie: -0.3, ...trendOver(DOLLAR_PRICE, '1Y', PRICE_CHANGE) },
-]
+/** What each did in a year is on its own page, or on its country's. */
+const yearOf = (code: string) => (code === 'QAG' ? marketFrame('portugal', 'EUR', LAST_DAY, '1Y').groups.flatMap((group) => group.members).find((member) => member.key === code)!.change! : changeOver(priceOf(code), '1Y', PRICE_CHANGE)!.value)
+/** Companies by industry: how their shares moved with oil's price over one year, by weekly changes. */
+const OIL_LINKS: readonly Connection[] = ([
+  ['QANO', 'Qa Northern Oil plc', 'Producers', 'oil is 78% of its revenue', 0.8, null], ['QADO', 'Qa Delta Offshore', 'Producers', 'oil is 84% of its revenue', 0.7, 14.2], ['QASD', 'Qa Sands Petroleum', 'Producers', 'oil is 91% of its revenue', 0.7, 17.3],
+  ['QAHP', 'Qa Shale Partners', 'Producers', 'oil is 82% of its revenue', 0.6, 8.8], ['QAG', 'Qa Gás e Petróleo', 'Producers', 'oil is 58% of its revenue', 0.5, null],
+  ['QAWV', 'Qa Well Services', 'Oil services', 'drills for producers', 0.6, 10.4], ['QARG', 'Qa Rigs and Vessels', 'Oil services', 'rents out rigs', 0.5, 6.1], ['QAPL', 'Qa Pipelines', 'Pipelines', 'oil is 14% of its revenue', 0.4, 5.7],
+  ['QARF', 'Qa Gulf Refining', 'Refiners', 'turns oil into fuel', 0.4, 5.1], ['QACH', 'Qa Chemicals Rhein', 'Chemicals', 'oil is 36% of its costs', -0.2, -3.6],
+  ['QAWJ', 'Qa West Airlines', 'Airlines', 'fuel is 31% of its costs', -0.5, -7.9], ['QAIA', 'Qa Iberia Airways', 'Airlines', 'fuel is 28% of its costs', -0.4, -4.4],
+  ['QAAF', 'Qa Air Freight', 'Freight', 'fuel is 27% of its costs', -0.3, null], ['QAHL', 'Qa Shipping Lines', 'Freight', 'fuel is 19% of its costs', -0.2, 2.3],
+] as const).map(([code, name, group, basis, tie, change], index) => ({ key: code.toLowerCase(), kind: 'company', name, short: code, group, href: `/stocks/${code}`, basis, tie, ...beside(wti, tie, change ?? yearOf(code), 41 + index) }))
 
 const overviews = new Map<Grade, CommodityOverview>()
 export function oilOverview(grade: Grade): CommodityOverview {

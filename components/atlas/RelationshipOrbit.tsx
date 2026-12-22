@@ -206,12 +206,14 @@ function Drawing({ geometry, shared, patternId }: PartProps & { patternId: strin
 }
 
 function Tie({ node, index, origin, shared }: { node: OrbitNode; index: number; origin: CSSProperties; shared: Shared }) {
+  const opposite = shared.ties.some((tie) => tie.symbol === node.symbol && tie.opposite)
   const state = shared.active === null ? undefined : shared.active === node.symbol ? 'on' : 'off'
   return (
     <g
       className={`${styles.tie} ${styles.zoned}`}
       style={{ ...origin, ...hueStyle(shared.zones, node.zoneId), '--i': index } as CSSProperties}
       data-state={state}
+      data-opposite={opposite || undefined}
       onPointerEnter={(event) => shared.enter(node.symbol, event)}
       onPointerLeave={shared.leave}
     >
@@ -225,7 +227,7 @@ function Tie({ node, index, origin, shared }: { node: OrbitNode; index: number; 
       />
       <circle cx={node.x} cy={node.y + node.radius * 0.35} r={node.radius} className={styles.shadow} />
       <circle cx={node.x} cy={node.y} r={node.radius} className={styles.ball} />
-      <circle cx={node.x - node.radius * 0.32} cy={node.y - node.radius * 0.36} r={node.radius * 0.36} className={styles.shine} />
+      {opposite ? null : <circle cx={node.x - node.radius * 0.32} cy={node.y - node.radius * 0.36} r={node.radius * 0.36} className={styles.shine} />}
     </g>
   )
 }

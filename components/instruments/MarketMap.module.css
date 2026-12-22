@@ -1,0 +1,270 @@
+/* A market in the atlas's language: tinted territories with paper borders and a coastline,
+   shaded balls in the territory's colour, names in spaced capitals. The colours are those of
+   RelationshipOrbit.module.css (`.zoned`). */
+
+.map {
+  --shade: 0.26;
+
+  min-width: 0;
+}
+
+.lines {
+  fill: none;
+  stroke: var(--line);
+  opacity: 0.6;
+}
+
+.territory {
+  transition: opacity var(--motion-normal, 180ms) ease;
+}
+
+.territory[data-state='off'] {
+  opacity: 0.45;
+}
+
+.under {
+  fill: var(--bg);
+}
+
+.coast {
+  fill: none;
+  stroke: color-mix(in srgb, var(--zone) 55%, var(--bg));
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+
+.ground {
+  fill: color-mix(in srgb, var(--zone) 14%, var(--bg));
+}
+
+.territory[data-state='on'] .coast {
+  stroke: var(--zone);
+  stroke-width: 2;
+}
+
+/* The balls: marbles lit from the upper left. */
+.shade {
+  stop-color: #000;
+  stop-opacity: var(--shade);
+}
+
+.gone {
+  stop-color: #000;
+  stop-opacity: 0;
+}
+
+.shine {
+  stop-color: #fff;
+  stop-opacity: 0.34;
+}
+
+.unlit {
+  stop-color: #fff;
+  stop-opacity: 0;
+}
+
+.rimLit {
+  stop-color: #fff;
+  stop-opacity: 0.32;
+}
+
+.rimBack {
+  stop-color: #fff;
+  stop-opacity: 0.1;
+}
+
+/* The land is lighter around its companies, as on the market map. */
+.glow {
+  stop-color: hsl(var(--h) 40% 58%);
+  stop-opacity: 0.3;
+}
+
+.dim {
+  stop-color: hsl(var(--h) 40% 58%);
+  stop-opacity: 0;
+}
+
+.light {
+  stop-color: hsl(var(--h) 46% 77%);
+}
+
+.plain {
+  stop-color: hsl(var(--h) 39% 65%);
+}
+
+.deep {
+  stop-color: hsl(var(--h) 34% 51%);
+}
+
+.deepest {
+  stop-color: hsl(var(--h) 36% 36%);
+}
+
+.ball,
+.ring {
+  pointer-events: none;
+}
+
+.ring {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  opacity: 0;
+  transition: opacity var(--motion-fast, 120ms) ease;
+}
+
+.ball[data-current] .ring {
+  opacity: 1;
+}
+
+/* ---- Names ---- */
+
+.names {
+  transition: opacity var(--motion-normal, 180ms) ease;
+}
+
+.names[data-state='off'] {
+  opacity: 0.45;
+}
+
+.industry {
+  position: absolute;
+  color: var(--text-body);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  text-align: center;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.industry span {
+  display: block;
+}
+
+.company {
+  position: absolute;
+  display: grid;
+  width: var(--size);
+  min-width: 24px;
+  aspect-ratio: 1;
+  align-content: center;
+  justify-items: center;
+  gap: 1px;
+  border-radius: 50%;
+  outline: none;
+  color: #0b1220;
+  text-align: center;
+  text-decoration: none;
+  pointer-events: auto;
+}
+
+.company:focus-visible {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+}
+
+.company b {
+  font-family: var(--font-mono);
+  font-size: min(0.8125rem, calc(var(--r) * 0.55px));
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.company span {
+  max-width: 78%;
+  font-size: 0.6875rem;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+/* ---- The industries, from the largest ---- */
+
+.rows {
+  display: grid;
+  margin: 0 -0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.rows button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  min-height: 34px;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rows button:hover,
+.rows button[aria-pressed='true'] {
+  background: var(--surface-soft);
+}
+
+.rows button:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.rows strong {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.worth {
+  margin: 0;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+}
+
+.worth strong {
+  margin-right: 0.25rem;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (pointer: coarse) {
+  .rows button {
+    min-height: 44px;
+  }
+}
+
+/* The compact drawing, as in ChartFrame. */
+@container research-chapter (width < 32.5rem) {
+  .industry {
+    font-size: 0.5625rem;
+    letter-spacing: 0.06em;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)) .map {
+    --shade: 0.42;
+  }
+}
+
+:global(:root[data-theme='dark']) .map,
+:global(:root.dark) .map {
+  --shade: 0.42;
+}
+
+@media (forced-colors: active) {
+  .company {
+    color: CanvasText;
+    background: Canvas;
+    border: 1px solid CanvasText;
+  }
+}

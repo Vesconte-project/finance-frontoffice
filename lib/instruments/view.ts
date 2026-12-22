@@ -205,4 +205,6 @@ export type Connection = {
   change?: InstrumentChange
   /** How closely it moved with this instrument over one year, by weekly changes: 1 together, -1 opposite. `Related` draws only those that have it. */
   tie?: number
+  /** Its sector on the orbit: a part of the world for a country, an industry for a company. */
+  group?: string
 }

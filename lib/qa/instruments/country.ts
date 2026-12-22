@@ -6,20 +6,21 @@ import type {
 } from '../../instruments/country'
 import { formatInstrumentDate, formatInstrumentRange, formatInstrumentValue, formatSignedInstrumentValue } from '../../instruments/format'
 import { fallWords } from '../../instruments/falls'
+import type { MapIndustry } from '../../instruments/market-map'
 import type { StudyMeasure, StudyView } from '../../instruments/study'
 import { asKnownOn, released } from '../../instruments/known'
 import { timeOf } from '../../instruments/series'
 import type { Connection, InstrumentChange, InstrumentDate, InstrumentFact, InstrumentIdentity, InstrumentSeries, InstrumentUnit, InstrumentValue, RankedRow, SeriesPoint } from '../../instruments/view'
 import { bankOf, decisionDays, POLICY_RATE, policyMonths, policyOn, stepsOf } from './banks'
 import { boardHref } from './board'
-import { FUND_NAMES, weightIn, weightOfCompany } from './companies'
+import { FUND_NAMES, weightIn } from './companies'
 import { countryFigures, countryHref, inflationPath, WORLD_VALUE, type DollarYears, type OwnMarket } from './countries'
 import { beside as movesWith, changeOver, commonStart, fallsOf, latest, PRICE_CHANGE, PRICE_ONLY, RATE_CHANGE, rangesFor, standing, trendOver as trend, WITH_DIVIDENDS } from './derive'
 import { rankedCompanies, type RankedCompanies } from './ranking'
 import { MONEY_NAMES, readerQuote } from './reader-money'
 import { EXPECTED_INFLATION, INFLATION_12M, jobsDay, PRICES_DAY, releaseDay } from './economy'
 import { inflationAsOf, RELEASES } from './macro'
-import { EURO_PRICE, FUND_PRICE, OIL_PRICE, rateBetween } from './prices'
+import { FUND_PRICE, OIL_PRICE, rateBetween } from './prices'
 import { dailySeries, LAST_DAY, monthlySeries, seeded } from './seed'
 import { lastDays, monthsAfter, round, valueOn } from './sums'
 
@@ -728,16 +729,31 @@ const CHANGED: Record<CountrySlug, { now: readonly Omit<LineMark, 'key'>[]; befo
   },
 }
 
-/** The link with Portugal's market over one year, for what `TIES` does not list. */
-const PORTUGAL_TIES = { QAE: 0.8, QAD: 0.7, QATS: 0.6, QAB: 0.5, QAG: 0.4, yields: -0.4 } as const
 export const tieOf = (slug: CountrySlug, key: string, known: string | null = null): number => TIES[slug].find((tie) => tie[0] === key)![known ? 5 : 4]
-/** The market's largest companies, as the page's own map has them. */
-function largestOf(slug: CountrySlug, currency: string): Connection[] {
-  return marketFrame(slug, currency, LAST_DAY, '1Y').groups.flatMap((group) => group.members).filter((member) => member.key in PORTUGAL_TIES).map((member, index): Connection => {
-    const tie = PORTUGAL_TIES[member.key as keyof typeof PORTUGAL_TIES]
-    return { key: member.key, kind: 'company', name: member.name, short: member.key, href: member.href, basis: `${member.weight}% of the market`, tie, ...movesWith(marketIn(slug, currency), tie, member.change!, 61 + index, PRICE_ONLY) }
-  })
-}
+/** The countries around Portugal: what ties them, the link of the two markets over one year, and the market's last 12 months now and at the end of 2024, in its own money. Null where the site holds the market itself. */
+const AROUND_PORTUGAL: readonly (readonly [slug: string, name: string, group: string, basis: string, tie: number, year: readonly [now: number, before: number] | null])[] = [
+  ['italy', 'Italy', 'Europe', 'buys 4% of its exports', 0.8, [18.1, 12.4]], ['france', 'France', 'Europe', 'buys 13% of its exports', 0.7, [9.7, -2.6]], ['germany', 'Germany', 'Europe', 'buys 11% of its exports', 0.6, [15.2, 17.9]],
+  ['united-kingdom', 'United Kingdom', 'Europe', 'buys 5% of its exports', 0.6, [11.4, 5.3]], ['greece', 'Greece', 'Europe', 'its yields move together', 0.5, [24.6, 12.8]], ['netherlands', 'Netherlands', 'Europe', 'sells it 5% of its imports', 0.5, [7.9, 10.6]],
+  ['united-states', 'United States', 'Americas', 'buys 7% of its exports', 0.5, null], ['brazil', 'Brazil', 'Americas', 'sells it crude oil', 0.4, [6.3, -9.8]], ['canada', 'Canada', 'Americas', 'trades little with it', 0.4, [10.8, 16.7]],
+  ['japan', 'Japan', 'Asia and Pacific', 'trades little with it', 0.3, null], ['china', 'China', 'Asia and Pacific', 'sells it 5% of its imports', 0.2, null], ['india', 'India', 'Asia and Pacific', 'trades little with it', 0.2, [8.8, 11.2]],
+]
+
+/** Each company and industry of the market with its last 12 months, for the market's map. */
+export const countryMap = remember((slug: CountrySlug, { currency, known }: CountryChoice): { value: string; industries: MapIndustry[] } => {
+  const whole = marketValue(slug, currency, known), worth = (weight: number) => formatInstrumentValue((whole * weight) / 100, { kind: 'money-compact', currency })
+  const market = marketIn(slug, currency), year = (value: number | null | undefined) => (value === null || value === undefined ? undefined : { value, period: 'in 1 year', ...PRICE_ONLY })
+  return {
+    value: worth(100),
+    industries: marketFrame(slug, currency, known ? '2024-12-31' : LAST_DAY, '1Y').groups.map((group, index): MapIndustry => ({
+      key: group.key, name: group.name, weight: group.weight, value: worth(group.weight), change: year(group.change),
+      smaller: group.members.reduce((sum, member) => sum + (member.kind ? member.count ?? 0 : 0), 0),
+      companies: group.members.filter((member) => !member.kind).map((member, at) => ({
+        key: member.key, name: member.name, href: member.href, weight: member.weight, value: worth(member.weight), change: year(member.change),
+        mini: member.change === null || member.change === undefined ? undefined : movesWith(market, 0.5, member.change, 300 + index * 20 + at, PRICE_ONLY).mini,
+      })),
+    })),
+  }
+})
 
 const HREF = { euro: boardHref('currency', 'euro'), oil: boardHref('commodity', 'crude-oil'), fund: boardHref('fund', 'qawld') }
 
@@ -750,19 +766,12 @@ function connectionsOf(slug: CountrySlug, { currency, known }: CountryChoice): C
   const fund = { key: 'fund', kind: 'fund' as const, name: FUND_NAMES.QAWLD, href: HREF.fund, ...trendOver(FUND_PRICE, '1Y', PRICE_CHANGE) }
   const yields = { key: 'yields', kind: 'yields' as const, name: `${spec.short} yields`, href: boardHref('yields', slug), basis: 'what its state pays to borrow', ...trendOver(tenYear, '1Y', RATE_CHANGE) }
   if (slug === 'portugal') {
-    const spain = besideMarket('spain', 'EUR'), moves = (tie: number, change: number, seed: number) => movesWith(marketIn(slug, currency), tie, change, seed)
     return [
-      ...largestOf(slug, currency),
-      { ...fund, short: 'QAWLD', basis: `${weightOfCompany('QAB')}% in Qa Banco do Atlântico`, tie: tieOf(slug, 'world', known) },
-      { key: 'qaeur', kind: 'fund', name: FUND_NAMES.QAEUR, short: 'QAEUR', href: '/stocks/QAEUR', basis: '0.4% of its weight is here', tie: 0.7, ...moves(0.7, 13.8, 71) },
-      { key: 'euro', kind: 'currency', name: 'Euro', href: HREF.euro, basis: itsMoney, ...trendOver(against === 'USD' ? EURO_PRICE : rateBetween('EUR', against), '1Y', PRICE_CHANGE), /** The other side of the dollar's own link. */ tie: -tieOf(slug, 'dollar', known) },
-      { ...yields, short: 'Yields', tie: PORTUGAL_TIES.yields },
-      { key: 'spain', kind: 'country', name: 'Spain', href: boardHref('country', 'spain'), basis: 'buys 26% of its exports', ...trendOver(spain, '1Y', PRICE_CHANGE), tie: tieOf(slug, 'spain', known) },
-      { key: 'france', kind: 'country', name: 'France', href: boardHref('country', 'france'), basis: 'buys 13% of its exports', tie: 0.7, ...moves(0.7, 9.7, 72) },
-      { key: 'germany', kind: 'country', name: 'Germany', href: boardHref('country', 'germany'), basis: 'buys 11% of its exports', tie: 0.6, ...moves(0.6, 15.2, 73) },
-      { ...oil, short: 'Oil', basis: 'largest import, 7% of the total', tie: tieOf(slug, 'oil', known) },
-      { key: 'copper', kind: 'commodity', name: 'Copper', href: boardHref('commodity', 'copper'), basis: 'its largest mine sells it', tie: tieOf(slug, 'copper', known), ...moves(0.3, 21.4, 74) },
-      { key: 'gas', kind: 'commodity', name: 'Natural gas', short: 'Gas', href: boardHref('commodity', 'natural-gas'), basis: 'its power stations burn it', tie: -0.3, ...moves(-0.3, -8.3, 75) },
+      { key: 'spain', kind: 'country', name: 'Spain', group: 'Europe', href: boardHref('country', 'spain'), basis: 'buys 26% of its exports', ...trendOver(besideMarket('spain', 'EUR'), '1Y', PRICE_CHANGE), tie: tieOf(slug, 'spain', known) },
+      ...AROUND_PORTUGAL.map(([key, name, group, basis, tie, year], index): Connection => ({
+        key, kind: 'country', name, group, href: boardHref('country', key), basis, tie,
+        ...(year ? movesWith(upTo(marketIn(slug, MARKETS[slug].currency), known), tie, year[known ? 1 : 0], 72 + index) : trendOver(key in MARKETS ? localMarket(key as CountrySlug) : besideMarket(key, BESIDE[key].currency), '1Y', PRICE_CHANGE)),
+      })),
     ]
   }
   return [
