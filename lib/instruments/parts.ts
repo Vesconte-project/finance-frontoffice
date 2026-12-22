@@ -76,11 +76,15 @@ export function wrappedLines(text: string, room: number): number {
  */
 export const fallOf = (strong: number): number => (strong < 50 ? strong : Math.round(100 - 100 / (1 + strong / 100)))
 
-/** Which of five steps a signed value falls in, −2 to 2: `strong` or more up, `fallOf(strong)` or more down, is a full step; a value written as zero is 0. */
-export function signedStep(value: number, strong: number): -2 | -1 | 0 | 1 | 2 {
+/**
+ * The step of shade a signed value takes, −4 to 4. A full step is `strong` or more up,
+ * `fallOf(strong)` or more down; three equal ones lead to it, so 4% and 10% of a full 10 are
+ * told apart. A value written as zero is 0.
+ */
+export function signedStep(value: number, strong: number): number {
   if (Math.abs(value) < 0.05) return 0
-  const full = value > 0 ? value >= strong : -value >= fallOf(strong)
-  return value > 0 ? (full ? 2 : 1) : full ? -2 : -1
+  const reached = Math.min(4, 1 + Math.floor((Math.abs(value) / (value > 0 ? strong : fallOf(strong))) * 3 + 1e-9))
+  return value > 0 ? reached : -reached
 }
 
 /** Places labels of known widths on one line, as near as possible to where they point, without touching. */

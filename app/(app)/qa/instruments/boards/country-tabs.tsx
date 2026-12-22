@@ -140,7 +140,7 @@ export function CountryCompaniesTab({ slug }: { slug: CountrySlug }) {
     <InstrumentPage
       lead={(
         <InstrumentPanel title="Market by company" meta={`Return ${period.period}`} note="Area: share of market value. Colour: return.">
-          <Treemap ariaLabel="Market by sector and company" groups={frame.groups} date={date} period={period.period} strong={period.strong} periodInTitle />
+          <Treemap ariaLabel="Market by sector and company" groups={frame.groups} smaller={frame.smaller} date={date} period={period.period} strong={period.strong} periodInTitle />
           <div className={styles.when}>
             <DateSlider dates={view.dates} date={date} onChange={setAsked} label="Date" />
             <ChoiceControl label="Period" value={years} onChange={setYears} options={RETURN_PERIODS.map((item) => ({ key: item.key as string, label: item.key }))} />

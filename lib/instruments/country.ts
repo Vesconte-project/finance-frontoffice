@@ -164,7 +164,8 @@ export type OutsideCompany = {
 /** Most sales here first. */
 export type OutsideEarners = { rows: readonly OutsideCompany[]; sectors: readonly string[] }
 
-export type MarketFrame = { date: InstrumentDate; groups: readonly TreemapGroup[] }
+/** `smaller`: the smallest sectors as one, two of them and up, for a map without room for their names. */
+export type MarketFrame = { date: InstrumentDate; groups: readonly TreemapGroup[]; smaller: readonly TreemapGroup[] }
 
 export type CountryCompanies = {
   /** Dates the market can be drawn on, oldest first. */

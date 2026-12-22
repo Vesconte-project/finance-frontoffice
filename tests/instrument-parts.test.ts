@@ -28,7 +28,7 @@ test('a tile writes its name, else its code, else nothing, and a figure only whe
 })
 
 test('return steps: full at the strong value, none for a value written as zero', () => {
-  assert.deepEqual([12, 10, 3, 0.04, -0.04, -3, -10].map((value) => signedStep(value, 10)), [2, 2, 1, 0, 0, -1, -2])
+  assert.deepEqual([12, 10, 9.9, 4, 3, 0.04, -0.04, -3, -4, -10].map((value) => signedStep(value, 10)), [4, 4, 3, 2, 1, 0, 0, -1, -2, -4])
 })
 
 test('labels keep their order, their distance and the edges', () => {
@@ -106,9 +106,9 @@ test('a full fall undoes a full gain, so no key asks for a fall of everything', 
   assert.equal(fallOf(30), 30)
   assert.equal(fallOf(100), 50)
   for (const strong of [50, 100, 200, 1000]) assert.ok(fallOf(strong) < 100)
-  assert.equal(signedStep(-49, 100), -1)
-  assert.equal(signedStep(-50, 100), -2)
-  assert.equal(signedStep(99, 100), 1)
+  assert.equal(signedStep(-49, 100), -3)
+  assert.equal(signedStep(-50, 100), -4)
+  assert.equal(signedStep(99, 100), 3)
 })
 
 test('the rest is read last, and ordered parts run from light to strong', () => {

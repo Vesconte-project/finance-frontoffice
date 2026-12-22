@@ -13,6 +13,8 @@ import styles from './HeatStrip.module.css'
 
 /** Past this many columns a cell has no room for its number. */
 const WRITTEN = 14
+/** The cells' width on the narrowest phone, what the rows' names take beside them, and a digit of 12 px. */
+const NARROW = 272, NAMES = 48, DIGIT = 7
 
 /**
  * A condition through time: one line for each year, country or part, one cell for each
@@ -21,8 +23,8 @@ const WRITTEN = 14
  *
  * A single long history is given as one row a year, so a season reads down and a year
  * across. Narrow (under 32rem): the names of the rows move above their cells, which take
- * the whole width; short names (a year) stay beside them. Past seven columns the numbers
- * give way to the shade, with a shorter mark below zero, and a tap reads them.
+ * the whole width; short names (a year) stay beside them. Numbers that do not fit there
+ * give way to a stronger shade, in the key too, with a shorter mark below zero, and a tap reads them.
  *
  * Reading: hover, tap or drag; arrow keys with one tab stop. A row's name can be a link.
  *
@@ -69,6 +71,8 @@ export default function HeatStrip({ rows, columns, scale, ariaLabel, valueLabel,
     const side = value < 0 ? 'below' : value > 0 ? 'above' : 'zero'
     return { sign: `${scale.tone}-${side}`, strength: strengthOf(value, scale.full) }
   }
+  const longest = written ? Math.max(0, ...rows.flatMap((row) => row.cells.map((cell) => (cell?.value === undefined ? 0 : brief(cell.value).length)))) : 0
+  const tight = columns.length > 7 && (!written || (NARROW - (short ? NAMES : 0)) / columns.length < longest * DIGIT + 3)
   // A cell that carries a number stays light enough to read it on: 4.5:1 in both themes.
   const tint = (strength: number) => ({ '--tint': `${Math.round(8 + strength * (written ? 38 : 82))}%` }) as CSSProperties
   const titleOf = (row: HeatRow, c: number) => {
@@ -79,11 +83,11 @@ export default function HeatStrip({ rows, columns, scale, ariaLabel, valueLabel,
   const named = (row: HeatRow, c: number) => (short ? titleOf(row, c) : `${row.label}, ${titleOf(row, c)}`)
 
   return (
-    <div className={styles.root} data-spread-path="" data-names={short ? 'beside' : 'above'} data-long-names={short && rows.some((row) => row.label.length === 5) ? 'true' : undefined}>
+    <div className={styles.root} data-spread-path="" data-tight={tight ? 'true' : undefined} data-written={written ? 'true' : undefined} data-names={short ? 'beside' : 'above'} data-long-names={short && rows.some((row) => row.label.length === 5) ? 'true' : undefined}>
       <Key scale={scale} tint={tint} />
       <div ref={ref} className={styles.frame} data-spread-path="" {...handlers}>
         <ShowAll late={late} onFewer={home}>
-          <table role="grid" aria-label={ariaLabel} className={styles.grid} data-spreads="" data-written={written ? 'true' : undefined} data-tight={columns.length > 7 ? 'true' : undefined} style={{ '--columns': columns.length, '--rows': rows.length + 1 } as CSSProperties}>
+          <table role="grid" aria-label={ariaLabel} className={styles.grid} data-spreads="" data-written={written ? 'true' : undefined} style={{ '--columns': columns.length, '--rows': rows.length + 1 } as CSSProperties}>
             <thead>
               <tr>
                 <td className={styles.nameCell} />

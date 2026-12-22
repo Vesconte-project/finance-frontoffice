@@ -254,17 +254,22 @@ p.key {
     width: 3rem;
   }
 
-  .grid[data-tight='true'] .cell > span {
+  .root[data-tight='true'] .cell > span {
     display: none;
   }
 
-  .grid[data-tight='true'] .cell[data-sign$='-below'] {
+  .root[data-tight='true'] .cell[data-sign$='-below'] {
     background-clip: content-box;
     padding-block: 0.4375rem;
   }
 
-  .grid[data-tight='true'] .cell {
+  /* A cell that lost its number takes a stronger shade, and so does the key it is read by. */
+  .root[data-tight='true'][data-written='true'] :is(.cell, .rampStep) {
     --shade: calc(var(--tint) * 1.6);
+  }
+
+  .root[data-written='true']:not([data-tight='true']) .cell {
+    font-size: 0.75rem;
   }
 
   .mark[data-mark='up'],
@@ -301,6 +306,10 @@ p.key {
     display: grid;
     grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
     gap: 0 1px;
+  }
+
+  .root[data-names='above'] .cell {
+    align-content: center;
   }
 
   .root[data-names='above'] .nameCell {

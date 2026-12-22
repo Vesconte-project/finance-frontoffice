@@ -410,7 +410,16 @@ export const marketFrame = remember((slug: CountrySlug, currency: string, date: 
     })).sort((a, b) => b.weight - a.weight)
     return { key: sector, name: sector, weight: round(members.reduce((sum, member) => sum + member.weight, 0), 2), change: gain(alive.filter((item) => item.sector === sector)), members }
   }).sort((a, b) => b.weight - a.weight)
-  return { date, groups }
+  // The two smallest sectors as one, the three smallest, and so on: the map takes the first whose names all fit.
+  const upward = [...groups].reverse()
+  const smaller = upward.slice(0, 5).slice(1).map((_, index): TreemapGroup => {
+    const few = upward.slice(0, index + 2)
+    return {
+      key: 'smaller', name: 'Smaller sectors', weight: round(few.reduce((sum, group) => sum + group.weight, 0), 2),
+      change: gain(alive.filter((item) => few.some((group) => group.key === item.sector))), members: few.flatMap((group) => group.members).sort((a, b) => b.weight - a.weight),
+    }
+  })
+  return { date, groups, smaller }
 })
 
 /** The market's value in the reader's money. */
