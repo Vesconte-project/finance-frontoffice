@@ -194,13 +194,30 @@
 }
 
 @media (max-width: 480px) {
+  /* Tight enough for "This week FREE" to show whole at 390 px. */
   .navLink {
-    padding-inline: 0.5rem;
+    padding-inline: 0.375rem;
   }
 
   .navLink::after {
-    right: 0.5rem;
-    left: 0.5rem;
+    right: 0.375rem;
+    left: 0.375rem;
+  }
+
+  .navLink:first-child {
+    padding-left: 0;
+  }
+
+  .navLink:first-child::after {
+    left: 0;
+  }
+
+  .navLink:last-child {
+    padding-right: 0;
+  }
+
+  .navLink:last-child::after {
+    right: 0;
   }
 }
 

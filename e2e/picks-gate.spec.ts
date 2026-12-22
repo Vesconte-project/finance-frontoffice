@@ -229,16 +229,20 @@ test(`the free weekly ranking opens signed out, under the sector and week the ba
     // The page does not know which list it is, so it names no sector.
     await expect(page.getByRole('heading', { level: 1, name: 'Weekly ranking' })).toBeVisible()
     const panel = page.locator('[data-prompt-panel][data-surface="inline"][data-status="error"]')
-    await expect(panel.getByRole('heading', { name: 'Weekly ranking didn’t load' })).toBeVisible()
+    await expect(panel.getByRole('heading', { level: 2, name: 'Weekly ranking didn’t load' })).toBeVisible()
     await expect(panel.getByRole('button', { name: 'Try again' })).toBeVisible()
     return
   }
 
   await expect(page.getByRole('heading', { level: 1, name: WEEKLY_SECTOR })).toBeVisible()
   await expect(page.locator('main')).toContainText('Week of Dec 21, 2026')
+  // The disclosure rests on the criteria described on this page, so they are on it.
+  const method = page.getByRole('complementary', { name: /How it.s read/ })
+  await expect(method).toContainText('Yield')
+  await expect(page.locator('[data-pick-disclosure]')).toContainText('the criteria described on this page')
   if (WEEKLY === 'empty') {
     const panel = page.locator('[data-prompt-panel][data-surface="inline"][data-status="empty"]')
-    await expect(panel.getByRole('heading', { name: 'No companies qualified' })).toBeVisible()
+    await expect(panel.getByRole('heading', { level: 2, name: 'No companies qualified' })).toBeVisible()
     await expectWayOut(panel, false)
     return
   }

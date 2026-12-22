@@ -2,6 +2,7 @@ import Link from 'next/link'
 import RetryButton from '@/components/ui/RetryButton'
 import PickCard from '@/components/picks/PickCard'
 import PickDisclosure from '@/components/picks/PickDisclosure'
+import PickReadingRail from '@/components/picks/PickReadingRail'
 import { RankingsHeader, RankingsStage } from '@/components/picks/RankingsChrome'
 import StatePrompt from '@/components/ui/StatePrompt'
 import HeaderSearchButton from '@/components/ui/HeaderSearchButton'
@@ -60,11 +61,46 @@ export default async function WeeklyCutPage() {
         active="weekly"
       />
 
-      {state === 'unavailable' ? (
+      {week && content ? (
+        <>
+          {/* The disclosure rests on "the criteria described on this page": the method sits beside the list. */}
+          <div className={styles.body}>
+            <div className={styles.main}>
+              {state === 'ok' ? (
+                <>
+                  <ol className={styles.list} aria-label={`${week.sector} on ${content.label.toLowerCase()}`}>
+                    {items.map((item, index) => (
+                      <PickCard key={item.symbol} item={item} rank={index + 1} index={index} showCapital={week.reading === 'income'} showSector={false} />
+                    ))}
+                  </ol>
+                  <p className={styles.caveat}>
+                    {PICK_SCORE_CAVEAT} Ranks are within {week.sector} only.
+                  </p>
+                </>
+              ) : (
+                <div className={styles.state} data-analytics-id="picks_weekly_empty">
+                  <StatePrompt
+                    id="picks.weekly.empty"
+                    headingLevel="h2"
+                    actions={(copy) => (
+                      <HeaderSearchButton size="sm" analyticsId="picks_weekly_search">
+                        {copy.primary}
+                      </HeaderSearchButton>
+                    )}
+                  />
+                </div>
+              )}
+            </div>
+            <PickReadingRail reading={week.reading} filters={week.ranking.filters} />
+          </div>
+          <PickDisclosure asOfLabel={asOfLabel} />
+        </>
+      ) : (
         <div data-analytics-id="picks_weekly_unavailable">
           <StatePrompt
             id="picks.failed"
             params={{ list: 'Weekly' }}
+            headingLevel="h2"
             actions={(copy) => (
               <RetryButton feedback={false} variant="primary" size="sm" analyticsId="picks_weekly_retry">
                 {copy.primary}
@@ -72,34 +108,7 @@ export default async function WeeklyCutPage() {
             )}
           />
         </div>
-      ) : null}
-
-      {state === 'empty' ? (
-        <div data-analytics-id="picks_weekly_empty">
-          <StatePrompt
-            id="picks.weekly.empty"
-            actions={(copy) => (
-              <HeaderSearchButton size="sm" analyticsId="picks_weekly_search">
-                {copy.primary}
-              </HeaderSearchButton>
-            )}
-          />
-        </div>
-      ) : null}
-
-      {week && content && state === 'ok' ? (
-        <div className={styles.main}>
-          <ol className={styles.list} aria-label={`${week.sector} on ${content.label.toLowerCase()}`}>
-            {items.map((item, index) => (
-              <PickCard key={item.symbol} item={item} rank={index + 1} index={index} showCapital={week.reading === 'income'} showSector={false} />
-            ))}
-          </ol>
-          <p className={styles.caveat}>
-            {PICK_SCORE_CAVEAT} Ranks are within {week.sector} only.
-          </p>
-          <PickDisclosure asOfLabel={asOfLabel} />
-        </div>
-      ) : null}
+      )}
     </RankingsStage>
   )
 }
