@@ -1,16 +1,14 @@
 import type { ExpectedLine, HeatCell, HeatColumn, HeatRow, OverlayLine } from '../../instruments/charts-time'
-import type { BankOverview, BankPath, Choices, LineRange, MeetingOutcome, RateCycle } from '../../instruments/economy'
+import type { BankOverview, BankPath, MeetingOutcome, RateCycle } from '../../instruments/economy'
 import { formatInstrumentDate, formatInstrumentRange, formatInstrumentValue } from '../../instruments/format'
-import type { Connection, InstrumentFact, InstrumentIdentity, InstrumentSeries, InstrumentUnit, SeriesPoint } from '../../instruments/view'
-import { BANKS, decisionDays, expectedOn, expectedPath, policyMonths } from './banks'
+import type { StudyView } from '../../instruments/study'
+import type { Connection, InstrumentIdentity, InstrumentSeries, InstrumentUnit, SeriesPoint } from '../../instruments/view'
+import { BANKS, decisionDays, expectedOn, expectedPath, policyMonths, stepsOf } from './banks'
 import { boardHref } from './board'
-import { US } from './bonds'
-import { changeOver, PRICE_CHANGE, RATE_CHANGE, rangesFor, STATISTIC_CHANGE, trendOver } from './derive'
-import { bell, INFLATION_12M, LAST_DAY, monthlySeries, POLICY_MIDDLE, POLICY_RATE, quantile, RATE_CHANGED, RATE_MONTH, seeded, WORLD_SHARES } from './economy'
-import { FUND_NAMES, weightIn } from './companies'
-import { FUND_PRICE } from './markets'
-import { DOLLAR_PRICE, GOLD_PRICE } from './prices'
-import { dailySeries } from './seed'
+import { TEN_YEAR, US } from './bonds'
+import { changeOver, RATE_CHANGE, rangesFor, standing, trendOver } from './derive'
+import { bell, INFLATION_12M, LAST_DAY, monthlySeries, POLICY_MIDDLE, POLICY_RATE, quantile, RATE_CHANGED, RATE_MONTH, seeded, UNEMPLOYMENT, WORLD_SHARES } from './economy'
+import { dailySeries, weeklySeries } from './seed'
 import { average, byDate, monthsAfter, round } from './sums'
 
 /** Example data for the Federal Reserve. Every number is invented; what follows from another number is worked out from it. */
@@ -24,7 +22,6 @@ const monthsBetween = (from: string, to: string) => (Number(to.slice(0, 4)) - Nu
 
 /* ---------- Other banks ---------- */
 
-const EURO = policyMonths('EUR', '1999-01'), BRITAIN = policyMonths('GBP', '1975-01')
 const HEAT_MONTHS = Array.from({ length: 36 }, (_, index) => monthsAfter(RATE_MONTH, index - 35))
 
 function moves(rate: readonly SeriesPoint[]): HeatCell[] {
@@ -39,19 +36,14 @@ const bankRow = (key: string, label: string, region: string, slug: string, rate:
 
 /* ---------- Overview ---------- */
 
-const rate: InstrumentSeries = { key: 'rate', label: 'Policy rate', points: POLICY_RATE, draw: 'steps' }
-const inflation: InstrumentSeries = { key: 'inflation', label: 'US inflation', points: INFLATION_12M }
-const real: InstrumentSeries = { key: 'real', label: 'After inflation', points: INFLATION_12M.map((point) => ({ date: point.date, value: round(MIDDLE.get(point.date)! - point.value) })) }
-const others: Choices<InstrumentSeries> = {
-  ecb: { key: 'ecb', label: 'European Central Bank', points: EURO, draw: 'steps' },
-  boe: { key: 'boe', label: 'Bank of England', points: BRITAIN, draw: 'steps' },
-}
-const rangesOf = (lines: readonly InstrumentSeries[]): LineRange[] => {
-  const sets = lines.map((line) => rangesFor([line], RANGES, RATE_CHANGE))
-  // The whole line is read with its last year: what a rate did "since 1954" says nothing.
-  const changes = (key: string, at: number) => (key === 'All' ? 0 : at)
-  return RANGES.map((key, at) => ({ key, from: sets[0][at].from, changes: Object.fromEntries(sets.flatMap((set) => set[changes(key, at)].changes.map(({ series, ...change }) => [series, change]))) }))
-}
+const real: SeriesPoint[] = INFLATION_12M.map((point) => ({ date: point.date, value: round(MIDDLE.get(point.date)! - point.value) }))
+/** The middle of the target, held level between moves: a value a month, and one on the eve of each move. */
+const RATE_DAYS: SeriesPoint[] = (() => {
+  const steps = stepsOf('USD'), eve = (date: string) => new Date(Date.parse(date) - 86_400_000).toISOString().slice(0, 10)
+  const dates = [...steps.flatMap(([date]) => (date === steps[0][0] ? [date] : [eve(date), date])), ...POLICY_MIDDLE.map((point) => `${point.date}-01`).filter((date) => date > steps[0][0]), ...steps.at(-1)![0] < LAST_DAY ? [LAST_DAY] : []]
+  let at = 0
+  return [...new Set(dates)].sort().map((date) => { while (steps[at + 1]?.[0] <= date) at += 1; return { date, value: steps[at][1] } })
+})()
 
 /** The month of the first cut (or rise) of each turn of a point or more. */
 function turns(kind: 'cuts' | 'rises'): string[] {
@@ -186,10 +178,50 @@ const missOf = (editions: readonly ExpectedLine[], months: number) => {
   return { value: round(average(sizes)), count: sizes.length }
 }
 
+/* ---------- The first chapter ---------- */
+
+/** What the market expected of the rate 12 months on: from its past paths, then from the price of each coming meeting. */
+const EXPECTED_YEAR: SeriesPoint[] = (() => {
+  const YEAR = 365 * 86_400_000, first = meetingLines[0][0].date
+  const before = POLICY_MIDDLE.filter(({ date }) => date >= '1995-01' && date < '2014-12').map(({ date, value }) => [date, Math.max(0.1, value + (MIDDLE.get(monthsAfter(date, 12))! - value) * 0.35 - 0.14)] as const)
+  const editions = past[0].editions.filter(({ asOf }) => asOf < '2025-12').map((path) => [path.asOf, ahead(path, 12)] as const)
+  const priced = meetingLines[0].map(({ date }, day): SeriesPoint => {
+    const target = Date.parse(date) + YEAR, next = Math.max(1, MEETINGS.findIndex((meeting, index) => Date.parse(meeting) >= target || index === MEETINGS.length - 1))
+    const [from, to] = [Date.parse(MEETINGS[next - 1]), Date.parse(MEETINGS[next])], part = Math.min(1, Math.max(0, (target - from) / (to - from)))
+    return { date, value: round(meetingLines[next - 1][day].value * (1 - part) + meetingLines[next][day].value * part) }
+  })
+  return [...weeklySeries('1995-01-06', { seed: 1307, noise: 0.05, absolute: true, memory: 0.8, through: [...before, ...editions, [first, priced[0].value]] }, '2025-12-12').map((point) => ({ ...point, value: Math.max(0.05, point.value) })), ...priced]
+})()
+/** Everything the bank holds, each Wednesday. */
+const ASSETS = weeklySeries('2003-01-01', { seed: 1319, noise: 0.006, decimals: 0, memory: 0.9, through: ([['2003-01-01', 0.73], ['2008-08-27', 0.91], ['2008-12-17', 2.24], ['2010-06-30', 2.33], ['2011-07-06', 2.87], ['2012-12-05', 2.86], ['2014-11-05', 4.49], ['2017-10-04', 4.46], ['2019-08-28', 3.76], ['2020-02-26', 4.16], ['2020-06-10', 7.17], ['2022-04-13', 8.96], ['2024-06-12', 7.25], ['2025-10-29', 6.59], ['2026-12-16', 6.48]] as const).map(([date, value]) => [date, value * 1e12] as const) }, '2026-12-16')
+  .map((point) => (point.date === '2026-12-16' ? { ...point, value: 6.48e12 } : { ...point, value: Math.round(point.value / 1e9) * 1e9 }))
+const TEN_DAYS = [...TEN_YEAR.filter((point) => point.date < US['10y'][0].date.slice(0, 7)), ...US['10y']]
+
+const HAPPENED = [
+  ['1979-10-06', 'Rates left free to rise'], ['1987-10-19', 'Shares crash'], ['2001-09-17', 'Cut after the attacks'], ['2008-09-15', 'Banking crisis'], ['2008-12-16', 'Rate near zero'], ['2015-12-16', 'First rise in 9 years'], ['2020-03-16', 'Rate near zero'], ['2022-03-16', 'First rise since 2018'], ['2024-09-18', 'First cut since 2020'],
+  ['2026-06-17', 'Last cut'],
+] as const
+/** The rate, and the readings it is studied by. */
+const FED_STUDY: StudyView = (() => {
+  const series: InstrumentSeries[] = [{ key: 'rate', label: 'Policy rate', points: RATE_DAYS }], ranges = rangesFor(series, RANGES, RATE_CHANGE), year = ranges.find((range) => range.key === '1Y')!
+  return {
+    // The whole line is read with its last year: what a rate did "since 1954" says nothing.
+    series, unit: RATE, ranges: ranges.map((range) => (range.key === 'All' ? { ...range, changes: year.changes } : range)), usualLabel: 'Usual range, 20 years',
+    marks: HAPPENED.map(([date, label]) => ({ key: date, date, label })), next: { label: 'Minutes', date: '2026-12-30' },
+    measures: [
+      { key: 'inflation', label: 'Inflation', name: 'US consumer prices over 12 months', href: boardHref('macro', 'us-inflation'), unit: PERCENT, points: INFLATION_12M, ...standing(INFLATION_12M) },
+      { key: 'unemployment', label: 'Unemployment', name: 'US unemployment', href: boardHref('macro', 'us-unemployment'), unit: PERCENT, points: UNEMPLOYMENT, ...standing(UNEMPLOYMENT) },
+      { key: 'expected', label: 'Expected rate', name: 'Policy rate the market expects in 12 months', href: boardHref('central-bank', 'federal-reserve', 'path'), unit: RATE, points: EXPECTED_YEAR, ...standing(EXPECTED_YEAR) },
+      { key: 'tenYear', label: '10-year yield', name: 'US 10-year government bond yield', href: boardHref('yields', 'united-states'), unit: RATE, points: TEN_DAYS, ...standing(TEN_DAYS) },
+      { key: 'real', label: 'Real rate', name: 'Policy rate less inflation', unit: RATE, points: real, ...standing(real) },
+      { key: 'assets', label: 'Assets held', name: 'Bonds and other assets held', unit: { kind: 'money-compact', currency: 'USD' }, points: ASSETS, ...standing(ASSETS) },
+    ],
+  }
+})()
+
 export const FED_OVERVIEW: BankOverview = {
-  rate, real, inflation, others,
-  target: { value: 2, label: '2% inflation target' },
-  ranges: { rate: rangesOf([rate, inflation, others.ecb, others.boe]), real: rangesOf([real]) },
+  study: FED_STUDY,
+  lastYear: trendOver(policyMonths('USD', '2025-12'), '1Y', RATE_CHANGE).mini,
   meeting: { date: MEETINGS[0], asOf: LAST_DAY, before: '2026-11-18', outcomes: OUTCOMES },
   months: HEAT_MONTHS.map((month): HeatColumn => ({ key: month, label: month.endsWith('-01') || month === HEAT_MONTHS[0] ? month.slice(0, 4) : '', date: month })),
   banks: [
@@ -216,26 +248,19 @@ export const FED_PATH: BankPath = {
   },
 }
 
-export const FED_FACTS: InstrumentFact[] = [
-  { key: 'real', label: 'After inflation', value: { number: real.points[real.points.length - 1].value, unit: RATE }, note: formatInstrumentDate(real.points[real.points.length - 1].date) },
-  { key: 'priced', label: 'Market forecast', value: { number: PRICED[7], unit: RATE }, note: 'in 1 year' },
-  { key: 'officials', label: 'Fed officials’ forecast', value: { number: officials.points[0].value!, unit: RATE }, note: 'end 2027, middle' },
-  { key: 'vote', label: 'Last vote', value: { text: '10 to 2' }, note: 'Dec 9, 2026' },
-  { key: 'assets', label: 'Assets held', value: { number: 6.48e12, unit: { kind: 'money-compact', currency: 'USD' } }, note: 'Dec 16, 2026' },
-  { key: 'minutes', label: 'Next minutes', value: { date: '2026-12-30' } },
-]
-
 export const FED_IDENTITY: InstrumentIdentity = {
   kind: 'central-bank', name: 'Federal Reserve', code: null, line: 'Policy rate', lineEnd: `next meeting ${formatInstrumentDate(MEETINGS[0])}`,
   value: { value: NOW.value, to: NOW.to, unit: PERCENT, dateLabel: 'Since', date: RATE_CHANGED },
   change: changeOver(POLICY_RATE, '1Y', RATE_CHANGE),
 }
 
-export const FED_CONNECTIONS: Connection[] = [
-  { key: 'us', kind: 'country', name: 'United States', href: boardHref('country', 'united-states'), basis: 'sets its interest rate' },
-  { key: 'inflation', kind: 'macro', name: 'US inflation', href: boardHref('macro', 'us-inflation'), basis: 'aims for 2% a year', ...trendOver(INFLATION_12M, '1Y', STATISTIC_CHANGE) },
-  { key: 'yields', kind: 'yields', name: 'US government bonds', href: boardHref('yields', 'united-states'), basis: 'the 10-year yield', ...trendOver(US['10y'], '1Y', RATE_CHANGE) },
-  { key: 'usd', kind: 'currency', name: 'US dollar', href: boardHref('currency', 'us-dollar'), basis: 'issues it', ...trendOver(DOLLAR_PRICE, '1Y', PRICE_CHANGE) },
-  { key: 'gold', kind: 'commodity', name: 'Gold', href: boardHref('commodity', 'gold'), basis: 'priced in dollars', ...trendOver(GOLD_PRICE, '1Y', PRICE_CHANGE) },
-  { key: 'fund', kind: 'fund', name: FUND_NAMES.QAWLD, href: boardHref('fund', 'qawld'), basis: `${Math.round(weightIn('us'))}% of its weight is in the US`, ...trendOver(FUND_PRICE, '1Y', PRICE_CHANGE) },
-]
+const SHORT: Readonly<Record<string, string>> = { EUR: 'Euro area', GBP: 'UK', CAD: 'Canada', BRL: 'Brazil', MXN: 'Mexico', CHF: 'Switzerland', SEK: 'Sweden', NOK: 'Norway', PLN: 'Poland', JPY: 'Japan', AUD: 'Australia', INR: 'India', KRW: 'South Korea' }
+/** The other banks: why each stands beside the Fed, and how closely their rates moved over one year. */
+const TIES: Readonly<Record<string, readonly [basis: string, tie: number]>> = {
+  CAD: ['trades mostly with the US', 0.71], MXN: ['follows the Fed closely', 0.78], BRL: ['cuts from a high rate', 0.52],
+  EUR: ['sets the rate for the euro area', 0.46], GBP: ['cuts at the same pace', 0.74], CHF: ['keeps its rate near zero', 0.12], SEK: ['trades mostly with the euro area', -0.21], NOK: ['weighs oil income', 0.38], PLN: ['cuts as inflation falls', 0.49],
+  JPY: ['raises while others cut', -0.44], AUD: ['raises again since 2026', -0.4], INR: ['weighs growth against food prices', 0.17], KRW: ['weighs the won against the dollar', 0.29],
+}
+export const FED_CONNECTIONS: Connection[] = BANKS.filter((bank) => bank.currency !== 'USD').map(({ currency, name, slug, region }) => ({
+  key: slug, kind: 'central-bank', name, short: SHORT[currency], group: region, href: boardHref('central-bank', slug), basis: TIES[currency][0], tie: TIES[currency][1], ...trendOver(policyMonths(currency, '2025-12'), '1Y', RATE_CHANGE),
+}))

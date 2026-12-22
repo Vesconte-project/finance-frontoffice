@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { WHEAT_SUPPLY, GOLD_SUPPLY, OIL_COMPANIES, OIL_ECONOMY, OIL_IDENTITY, OIL_SUPPLY, US_CRUDE, GRADES, oilOverview } from '../lib/qa/instruments/commodity'
-import { EURO_COMPANIES, EURO_SALES_TOTAL, READERS, euroOverview, euroRates, otherOf } from '../lib/qa/instruments/currency'
+import { EURO_COMPANIES, EURO_SALES_TOTAL, READERS, euroOverview, euroRates } from '../lib/qa/instruments/currency'
 import { INFLATION } from '../lib/qa/instruments/shell'
-import { stepsOf } from '../lib/qa/instruments/banks'
 import { euroIn, rateBetween } from '../lib/qa/instruments/prices'
 import { LAST_DAY } from '../lib/qa/instruments/seed'
 import { QAWLD_EXPOSURE } from '../lib/qa/instruments/fund'
@@ -18,22 +17,17 @@ const known = (values: readonly (number | null)[]) => values.map((value) => valu
 test('the euro page agrees with itself in every currency it can be read in', () => {
   for (const reader of READERS) {
     const page = euroOverview(reader)
-    const { series, ranges } = page.rate.pair ?? page.rate.basket
+    const { series, ranges, measures } = page.study, now = (key: string) => measures.find((item) => item.key === key)!.points.at(-1)!.value
     // Someone who counts in euros opens on the trade basket, never on dollars in silence.
-    assert.equal(page.rate.pair === undefined, reader === 'EUR')
+    assert.equal(series[0].label === 'Trade basket', reader === 'EUR')
     assert.equal(page.identity.value!.unit.kind, reader === 'EUR' ? 'index' : 'rate')
-    // Facts about the basket and the pair are held against their own lines below.
     assert.deepEqual(disagreements({ identity: page.identity, series, ranges, connections: page.connections }), [])
     const year = page.others['1Y']
-    const fact = (key: string) => {
-      const value = page.facts.find((item) => item.key === key)!.value
-      return 'number' in value ? value.number : NaN
-    }
-    near(fact('basket'), year.basket, 0.011, `${reader}: basket fact and ranking`)
-    near(fact('pair'), year.rows.find((row) => row.key === otherOf(reader))!.value!, 0.011, `${reader}: pair fact and ranking`)
+    const drawn = ranges.find((range) => range.key === '1Y')!.changes[0].value
+    near(drawn, reader === 'EUR' ? year.basket : year.rows.find((row) => row.key === reader)!.value!, 0.011, `${reader}: first chapter and ranking`)
     const twoYears = euroRates(reader).yields['2Y'], two = twoYears.series.map((line) => line.points[line.points.length - 1].value)
-    near(fact('gap'), two[0] - two[1], 0.006, `${reader}: yield gap and lines`)
-    assert.equal(twoYears.gap!.value, fact('gap'))
+    near(now('yields'), two[0] - two[1], 0.006, `${reader}: yield gap and lines`)
+    assert.equal(twoYears.gap!.value, now('yields'))
     assert.equal(page.levels.value, page.identity.value!.value)
   }
 })
@@ -68,12 +62,6 @@ test('protection costs the difference between two short rates, whoever holds wha
   near(inDollars.protection.by['3M'].today, usd - eur, 0.051, 'today')
 })
 
-test('the rate moves are shaded, and the years without one are not', () => {
-  const spans = euroOverview('USD').policy
-  for (const [date] of stepsOf('EUR').slice(1)) assert.equal(spans.filter((span) => span.from <= date && date <= span.to).length, 1, date)
-  for (const still of ['2013-06-01', '2015-06-01', '2018-01-01', '2021-01-01', '2026-01-15']) assert.ok(!spans.some((span) => span.from <= still && still <= span.to), still)
-})
-
 test('stated effects stand in order inside each stated move, in every year', () => {
   for (const [name, stated] of [...Object.entries(EURO_COMPANIES.stated), ...Object.entries(OIL_COMPANIES.stated)]) {
     for (const group of new Set(stated.map((row) => row.group))) {
@@ -103,18 +91,16 @@ test('the oil page agrees with itself in both grades and both kinds of money', (
   for (const grade of GRADES) {
     const page = oilOverview(grade)
     const identity = { ...OIL_IDENTITY, ...identityView(OIL_IDENTITY, new URLSearchParams({ grade })) }
-    assert.deepEqual(disagreements({ identity, facts: page.facts.filter((fact) => !fact.range), ...page.price.asTraded, connections: page.connections }), [])
-    assert.deepEqual(disagreements({ identity: { ...identity, change: null }, facts: page.facts.filter((fact) => fact.range), ...page.price.afterInflation }), [])
+    assert.deepEqual(disagreements({ identity, ...page.price.asTraded, connections: page.connections }), [])
+    assert.deepEqual(disagreements({ identity: { ...identity, change: null }, ...page.price.afterInflation }), [])
     for (const falls of Object.values(page.falls)) for (const fall of falls.falls) assert.equal(falls.points.find((point) => point.date === fall.low)!.value, fall.depth)
   }
 })
 
 test('returns by period are the changes of the price', () => {
   for (const grade of GRADES) {
-    const { returns, price, facts } = oilOverview(grade)
-    const year = facts.find((fact) => fact.key === 'change-1Y')!.value as { number: number }
-    assert.equal(returns.at(-1)!.value, year.number)
-    for (const [key, range] of [['1M', '1M'], ['3M', '3M']]) assert.equal(returns.find((row) => row.key === key)!.value, price.asTraded.ranges.find((item) => item.key === range)!.changes[0].value)
+    const { returns, price } = oilOverview(grade)
+    for (const [key, range] of [['1M', '1M'], ['3M', '3M'], [returns.at(-1)!.key, '1Y']]) assert.equal(returns.find((row) => row.key === key)!.value, price.asTraded.ranges.find((item) => item.key === range)!.changes[0].value)
   }
 })
 
@@ -191,14 +177,15 @@ test('the lanes of one start all say how low they went, or all how high', () => 
 })
 
 test('one period, one change of the euro: the chart, the ranking and the fund’s return start on one day', () => {
+  const basket = euroOverview('EUR').study.ranges
   for (const reader of READERS) {
-    const page = euroOverview(reader)
-    const shown = page.rate.pair ?? { ranges: rangesFor([{ key: 'rate', label: 'Rate', points: rateBetween('USD', 'EUR') }], ['1Y', '5Y', '10Y'], PRICE_CHANGE) }
+    const page = euroOverview(reader), pair = reader !== 'EUR'
+    const shown = pair ? page.study : { ranges: rangesFor([{ key: 'rate', label: 'Rate', points: rateBetween('USD', 'EUR') }], ['1Y', '5Y', '10Y'], PRICE_CHANGE) }
     for (const period of ['1Y', '5Y', '10Y']) {
       const change = shown.ranges.find((range) => range.key === period)!.changes[0].value
       for (const fund of page.funds) near(fund.periods[period].currency, change, 0.051, `${fund.name} in ${reader}, ${period}`)
-      if (page.rate.pair && page.others[period]) near(page.others[period].rows.find((row) => row.key === reader)!.value!, change, 0.011, `ranking in ${reader}, ${period}`)
-      if (page.others[period]) near(page.others[period].basket, page.rate.basket.ranges.find((range) => range.key === period)!.changes[0].value, 0.011, `basket, ${period}`)
+      if (pair && page.others[period]) near(page.others[period].rows.find((row) => row.key === reader)!.value!, change, 0.011, `ranking in ${reader}, ${period}`)
+      if (page.others[period]) near(page.others[period].basket, basket.find((range) => range.key === period)!.changes[0].value, 0.011, `basket, ${period}`)
     }
   }
 })

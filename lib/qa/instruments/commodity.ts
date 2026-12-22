@@ -11,7 +11,7 @@ import type { ViewChoice } from '../../view-params'
 import { boardHref } from './board'
 import { priceOf } from './companies'
 import { marketFrame } from './country'
-import { beside, changeFact, changeOver, datesOf, fallsOf, fewerDays, latest, PRICE_CHANGE, rangeFact, rangesFor, standing, trendOver, usualMove } from './derive'
+import { beside, changeOver, datesOf, fallsOf, fewerDays, latest, PRICE_CHANGE, rangesFor, standing, trendOver } from './derive'
 import { EURO_INFLATION, INFLATION_12M as INFLATION, PRICE_INDEX } from './economy'
 import { sharesWhenMoved } from './moved'
 import { DOLLAR_PRICE, GOLD_PRICE, OIL_PRICE as wti } from './prices'
@@ -125,7 +125,6 @@ function stocksView(points: readonly SeriesPoint[]): StocksView {
 }
 const allStocks = (Object.keys(PRODUCTS) as (keyof typeof PRODUCTS)[]).map((product, order) => [product, stocksOf(product, order)] as const)
 export const US_CRUDE = allStocks[0][1].us
-const usualStocks = average(sameWeek(US_CRUDE, latest(US_CRUDE).date).map((item) => item.value))
 
 /* ---------- Overview ---------- */
 
@@ -182,14 +181,6 @@ export function oilOverview(grade: Grade): CommodityOverview {
   const RANGES = ['1M', '3M', '1Y', '5Y', '10Y', 'All'] as const, SHORT = ['1Y', '3Y', '5Y'] as const
   const recent = (points: readonly SeriesPoint[]) => points.filter((point) => point.date >= '2021-12-01')
   const view: CommodityOverview = {
-    facts: [
-      { ...changeFact(price, '1Y', PRICE_CHANGE), note: 'as traded' },
-      { ...rangeFact(real, '10Y', USD), note: 'after inflation' },
-      { key: 'move', label: 'Usual daily move', value: { number: usualMove(price, '1Y'), unit: PERCENT }, note: 'in 1 year' },
-      { key: 'stocks', label: 'US storage against usual', value: { number: round((latest(US_CRUDE).value / usualStocks - 1) * 100, 1), unit: PERCENT, signed: 'neutral' }, note: `week to ${formatInstrumentDate(latest(US_CRUDE).date).replace(/, \d+$/, '')}` },
-      { key: 'roll', label: 'Rolling futures return', value: { number: grade === 'WTI' ? 2.3 : 3.1, unit: PERCENT, signed: 'neutral' }, note: 'in 12 months' },
-      { key: 'next', label: 'Next storage report', value: { date: stocksOut(LAST_DAY) } },
-    ],
     price: { asTraded: lines(price, grade, RANGES), afterInflation: lines(real, grade, RANGES) },
     shocks: [
       { key: 'kuwait', date: '1990-08-02', label: 'Iraq invades Kuwait' },

@@ -3,21 +3,20 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import Columns from '@/components/charts/Columns'
-import DateSlider from '@/components/charts/DateSlider'
 import DotSwarm from '@/components/charts/DotSwarm'
 import SeriesChart from '@/components/charts/SeriesChart'
 import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
-import ConnectedTo from '@/components/instruments/ConnectedTo'
+import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
 import PanelPair from '@/components/instruments/PanelPair'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
-import MiniLine from '@/components/instruments/MiniLine'
+import Related from '@/components/instruments/Related'
 import styles from '@/components/instruments/economy/Blocks.module.css'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import { FUNDAMENTALS_MEASURES } from '@/components/stocks/fundamentals/measures'
 import { useViewValue } from '@/hooks/useViewValue'
 import type { Choices, IndicatorKnown, IndicatorOverview as Overview, IndicatorShares } from '@/lib/instruments/economy'
-import { formatInstrumentChange, formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
+import { formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import type { Connection, InstrumentSeries, InstrumentUnit } from '@/lib/instruments/view'
 import type { ViewChoice } from '@/lib/view-params'
 
@@ -39,92 +38,13 @@ export default function IndicatorOverview({ overviews, known, shares, connection
   const day = useViewValue(knownChoice)
   const view = known[day], data = overviews[day]
   return (
-    <InstrumentPage facts={view.facts} lead={<Level data={data} view={view} />} rail={<ConnectedTo connections={connections[day]} miniPeriod="12 months" />}>
-      <PanelPair>
-        <Pace data={data} />
-        <Next view={view} shares={shares[day]} />
-      </PanelPair>
+    <InstrumentPage lead={<InstrumentHero label="Inflation rate" view={view.study} context={view.knownOn ? `as known on ${formatInstrumentDate(view.knownOn)}` : 'prices over 12 months'} defaultRange="10Y" />}>
+      <Next view={view} shares={shares[day]} />
       <Shares data={shares[day]} />
       <Money data={data} />
       <Countries data={data} own={own} />
-      {data.companions.length ? <ResearchChapter id="companions" label="Related measures" measure={FUNDAMENTALS_MEASURES.revenue}>
-        <ul className={styles.small}>
-          {data.companions.map((item) => {
-            const { points } = item
-            const latest = points[points.length - 1]
-            return (
-              <li key={item.key} className={styles.smallItem}>
-                <h3>{item.name}</h3>
-                <p>{item.timing}</p>
-                <MiniLine values={points.map((point) => point.value)} ariaLabel={`${item.name} since ${formatInstrumentDate(points[0].date)}`} className={styles.smallLine} />
-                <span className={styles.ends}><span>{formatInstrumentDate(points[0].date)}</span><span>{formatInstrumentDate(latest.date)}</span></span>
-                <p><strong>{formatInstrumentValue(latest.value, PERCENT)}</strong> {item.change ? `${formatInstrumentChange(item.change)} ${item.change.period}` : null}</p>
-              </li>
-            )
-          })}
-        </ul>
-      </ResearchChapter> : null}
+      <Related label="Related US figures" name="US inflation" line={view.lastYear} connections={connections[day]} />
     </InstrumentPage>
-  )
-}
-
-/** The long line, as published by the page's date. */
-function Level({ data, view }: { data: Overview; view: IndicatorKnown }) {
-  const [beside, setBeside] = useState('none')
-  const [shown, setShown] = useState<'both' | 'headline' | 'core'>('both')
-  const [form, setForm] = useState<'change' | 'index'>('change')
-  const lines = data.lines[form]
-  const { headline, core } = lines
-  const added = form === 'change' ? data.beside[beside] : undefined
-  const series = [...(shown === 'core' ? [] : [headline]), ...(shown === 'headline' ? [] : [core]), ...(added ? [added] : [])]
-  const ranges = view.ranges[form].map((range) => ({
-    key: range.key, from: range.from,
-    changes: series.flatMap((item) => (range.changes[item.key] ? [{ ...range.changes[item.key], series: item.key }] : [])),
-  }))
-  return (
-    <InstrumentPanel
-      title={form === 'change' ? 'Inflation rate' : 'Price index'}
-      meta={[form === 'index' ? data.indexBase : 'Change over 12 months', view.knownOn ? `As known on ${formatInstrumentDate(view.knownOn)}` : null].filter(Boolean).join('. ') || undefined}
-    >
-      <SeriesChart
-        ariaLabel={form === 'change' ? 'Inflation rate, change over 12 months' : 'Price index'}
-        headline="level"
-        unit={form === 'change' ? PERCENT : { kind: 'index' }}
-        series={series}
-        ranges={ranges}
-        defaultRange="All"
-        reference={form === 'change' ? data.target : undefined}
-        band={form === 'change' && shown !== 'core' ? { ...view.usual, label: `Usual range since ${headline.points[0].date.slice(0, 4)}` } : undefined}
-      />
-      <ChoiceRow>
-        <ChoiceControl label="Lines" options={[{ key: 'both', label: 'Both' }, { key: 'headline', label: 'All prices' }, { key: 'core', label: 'Core' }]} value={shown} onChange={setShown} />
-        <ChoiceControl label="Form" options={[{ key: 'change', label: 'Rate' }, { key: 'index', label: 'Index' }]} value={form} onChange={setForm} />
-        {form === 'change' ? <ChoiceControl listed label="Compare" options={[{ key: 'none', label: 'None' }, ...Object.entries(data.beside).map(([key, line]) => ({ key, label: line.label }))]} value={beside} onChange={setBeside} /> : null}
-      </ChoiceRow>
-    </InstrumentPanel>
-  )
-}
-
-/** Four yearly paces on one axis: the shorter ones above the longer mean it is speeding up. */
-function Pace({ data }: { data: Overview }) {
-  const months = data.pace
-  const [month, setMonth] = useState<string | null>(null)
-  const chosen = months.find((item) => item.month === month) ?? months[months.length - 1]
-  if (!chosen) return null
-  return (
-    <InstrumentPanel title="Inflation pace" meta="As a yearly rate">
-      <Columns
-        ariaLabel={`Inflation pace in ${formatInstrumentDate(chosen.month)}`}
-        unit={PERCENT}
-        series={['All prices']}
-        items={chosen.pace.map((item) => ({ key: String(item.months), label: item.months === 1 ? '1 month' : `${item.months} months`, values: [item.value], quiet: item.months === 12 }))}
-        reference={data.target}
-        height="13rem"
-        fills
-        itemName="Over"
-      />
-      <DateSlider label="Month" dates={months.map((item) => item.month)} date={chosen.month} onChange={setMonth} />
-    </InstrumentPanel>
   )
 }
 

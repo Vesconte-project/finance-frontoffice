@@ -6,6 +6,10 @@ import type { StudyView } from '../lib/instruments/study'
 import type { Connection } from '../lib/instruments/view'
 import { GRADES, oilOverview, oilStudy } from '../lib/qa/instruments/commodity'
 import { COUNTRY_CHOICES, countryMap, countryOverview, countryRanking, countryStudy, marketFrame, type CountryChoice } from '../lib/qa/instruments/country'
+import { FED_CONNECTIONS, FED_OVERVIEW } from '../lib/qa/instruments/central-bank'
+import { BITCOIN_CONNECTIONS, BITCOIN_OVERVIEW, COIN_CURRENCIES } from '../lib/qa/instruments/crypto'
+import { euroOverview, READERS } from '../lib/qa/instruments/currency'
+import { INFLATION_CONNECTIONS, INFLATION_KNOWN, KNOWN_DATES } from '../lib/qa/instruments/macro'
 import { PRICE_ONLY } from '../lib/qa/instruments/derive'
 import { LAST_DAY } from '../lib/qa/instruments/seed'
 
@@ -37,11 +41,21 @@ test('Portugal: the readings of the first chapter hold in every currency and on 
   for (const key of ['inflation', 'growth', 'tenYear']) assert.equal(now(key), state.find((row) => row.key === key)!.value, key)
 })
 
+test('the euro, bitcoin, the Fed and US inflation: the readings hold in every currency and on every past day', () => {
+  for (const reader of READERS) check(`euro in ${reader}`, euroOverview(reader).study, LAST_DAY)
+  for (const code of COIN_CURRENCIES) check(`bitcoin in ${code}`, BITCOIN_OVERVIEW.currencies[code].study, LAST_DAY)
+  check('Federal Reserve', FED_OVERVIEW.study, LAST_DAY)
+  for (const day of ['today', ...KNOWN_DATES]) check(`US inflation ${day}`, INFLATION_KNOWN[day].study, day === 'today' ? LAST_DAY : day)
+})
+
 test('oil: the readings of the first chapter hold for both grades', () => {
   for (const grade of GRADES) check(grade, oilStudy(grade), LAST_DAY)
 })
 
-const PAGES: [string, readonly Connection[]][] = [['Portugal', countryOverview('portugal', own).connections], ['oil', oilOverview('WTI').connections]]
+const PAGES: [string, readonly Connection[]][] = [['Portugal', countryOverview('portugal', own).connections], ['oil', oilOverview('WTI').connections],
+  ...READERS.map((reader): [string, readonly Connection[]] => [`euro in ${reader}`, euroOverview(reader).connections]), ...COIN_CURRENCIES.map((code): [string, readonly Connection[]] => [`bitcoin in ${code}`, BITCOIN_CONNECTIONS[code]]),
+  ['Federal Reserve', FED_CONNECTIONS], ...['today', ...KNOWN_DATES].map((day): [string, readonly Connection[]] => [`US inflation ${day}`, INFLATION_CONNECTIONS[day]]),
+]
 for (const [name, connections] of PAGES) {
   test(`${name}: the wheel holds one kind of thing, each once and in one sector`, () => {
     const groups = relatedGroups(connections), drawn = groups.flatMap(({ items }) => items)

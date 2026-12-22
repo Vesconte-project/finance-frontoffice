@@ -3,7 +3,8 @@ import type { RiverFlow, RiverNode, RiverStage } from './charts'
 import type { ColumnItem, DotRow } from './charts-rows'
 import type { ExpectedData, ScatterItem } from './charts-time'
 import type { HeadlineGap } from './headline'
-import type { Connection, InstrumentDate, InstrumentFact, InstrumentIdentity, InstrumentSeries, RankedRow, SeriesPoint, SeriesRange, SeriesSpan } from './view'
+import type { StudyView } from './study'
+import type { Connection, InstrumentDate, InstrumentIdentity, InstrumentSeries, RankedRow, SeriesPoint, SeriesRange } from './view'
 
 /**
  * What a currency's page is drawn from: the proposal for the backend. One answer is made for
@@ -43,17 +44,17 @@ export type ForeignFund = {
 
 export type CurrencyOverview = {
   identity: InstrumentIdentity
-  facts: readonly InstrumentFact[]
-  /** `pair` against the reader's currency, none when that is the euro itself; `basket` trade-weighted (index, 100 on a named date). */
-  rate: { pair?: RateView; basket: RateView }
-  /** Stretches in which its central bank kept raising or cutting; a time without moves is in none. */
-  policy: readonly SeriesSpan[]
+  /** The rate against the reader's currency, or against the trade basket (index, 100 on a named date) when that is the currency itself. */
+  study: StudyView
   /** Its change against each currency, by period, and against the basket. */
   others: Readonly<Record<string, { rows: readonly RankedRow[]; basket: number }>>
   funds: readonly ForeignFund[]
   levels: { value: number; date: InstrumentDate; rows: readonly DensityRow[] }
   /** One dot a month; the ten worst share months of the window are `filled`. */
   withShares: Readonly<Record<string, readonly ScatterItem[]>>
+  /** Its own last 12 months, behind those of each currency around it. */
+  lastYear: Connection['mini']
+  /** Other currencies, in the reader's. */
   connections: readonly Connection[]
 }
 

@@ -45,6 +45,13 @@ const overYear = (index: readonly SeriesPoint[]): SeriesPoint[] =>
 export const INFLATION_12M = overYear(PRICE_INDEX)
 export const CORE_12M = overYear(CORE_INDEX)
 
+/** People looking for work, as a share of all who work or look: the one home of US unemployment. */
+export const UNEMPLOYMENT = monthlySeries('1960-01', {
+  seed: 1301, noise: 0.09, absolute: true, decimals: 1,
+  through: [['1960-01', 5.2], ['1961-05', 7.1], ['1969-02', 3.4], ['1971-08', 6.1], ['1973-10', 4.6], ['1975-05', 9], ['1979-05', 5.6], ['1980-07', 7.8], ['1982-11', 10.8], ['1989-03', 5], ['1992-06', 7.8], ['2000-04', 3.8], ['2003-06', 6.3], ['2007-03', 4.4], ['2009-10', 10],
+    ['2015-10', 5], ['2020-02', 3.5], ['2020-04', 14.7], ['2020-08', 8.4], ['2021-12', 3.9], ['2023-04', 3.4], ['2024-11', 4.2], ['2025-11', 4.6], [LAST_MONTH, 4.4]],
+}).map((point) => ({ ...point, value: ({ '2024-11': 4.2, [LAST_MONTH]: 4.4 } as Record<string, number>)[point.date] ?? point.value }))
+
 /** Euro area prices over 12 months, in percent. */
 export const EURO_INFLATION = monthlySeries('1990-01', {
   seed: 907, noise: 0.18, absolute: true, decimals: 1,

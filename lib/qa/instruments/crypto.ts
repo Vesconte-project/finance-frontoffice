@@ -1,21 +1,23 @@
-import type { DeepFall, DotRow } from '../../instruments/charts-rows'
+import type { DotRow } from '../../instruments/charts-rows'
 import type { EntryExitData } from '../../instruments/charts-time'
 import type { CoinFunds, CoinInCurrency, CoinOverview, HoldingCompany, HoldingRecord, RouteSet, SliceRecord } from '../../instruments/crypto'
 import type { Choices } from '../../instruments/economy'
-import { formatInstrumentDate, formatInstrumentValue } from '../../instruments/format'
-import type { Connection, InstrumentFact, InstrumentIdentity, InstrumentSeries, RankedRow, SeriesPoint } from '../../instruments/view'
+import { formatInstrumentValue } from '../../instruments/format'
+import type { StudyView } from '../../instruments/study'
+import type { Connection, InstrumentIdentity, InstrumentSeries, InstrumentUnit, RankedRow, SeriesPoint } from '../../instruments/view'
 import { boardHref } from './board'
-import { US } from './bonds'
-import { changeFact, datesOf, fallsOf, fewerDays, PRICE_CHANGE, rangesFor, RATE_CHANGE, trendOver, usualMove } from './derive'
+import { nextDecision } from './banks'
+import { beside, changeOver, datesOf, fallsOf, fewerDays, PRICE_CHANGE, rangesFor, standing, trendOver, usualMove, usualMoves } from './derive'
 import { MONEY_NAMES, readerQuote } from './reader-money'
 import { bell, LAST_DAY, quantile, seeded, WORLD_SHARES } from './economy'
 import { rateBetween } from './prices'
-import { weeklySeries } from './seed'
+import { LAST_MONTH, monthlySeries, weeklySeries } from './seed'
 import { average, byDate, monthsAfter, round } from './sums'
 
 /** Example data for bitcoin. Every number is invented; what follows from another number is worked out from it. */
 
 const DAY = 86_400_000
+const PERCENT: InstrumentUnit = { kind: 'percent' }
 const isoDay = (time: number) => new Date(time).toISOString().slice(0, 10)
 const last = <T,>(items: readonly T[]) => items[items.length - 1]
 
@@ -47,12 +49,49 @@ const everyDay = (code: string): ((date: string) => number) => {
 }
 const EUR = everyDay('EUR'), GBP = everyDay('GBP')
 
-function inCurrency(points: readonly SeriesPoint[]): CoinInCurrency {
-  const { points: below, falls: found } = fallsOf(points)
-  const falls = found.map((fall): DeepFall => ({
-    key: fall.key, label: fall.label, depth: fall.depth, from: fall.from, low: fall.low, recovered: fall.recovered, monthsDown: fall.monthsDown, monthsBack: fall.monthsBack, now: fall.now,
-  }))
-  const keep = [...datesOf(found), ...rangesFor([{ key: 'price', label: 'Close', points }], ['1Y', '3Y', '5Y', '10Y', 'All'], PRICE_CHANGE).map((range) => range.from)]
+/** What does not depend on the reader's money. */
+const ISSUED = 20.05e6, HALVED = ['2016-07', '2020-05', '2024-04']
+/** Coins made in a year at each month's pace, as a share of those already issued: the pace halves every four years. */
+const NEW_COINS = (() => {
+  const months = monthlySeries('2013-01', { seed: 1, noise: 0, through: [['2013-01', 1], [LAST_MONTH, 1]] }).map((point) => point.date)
+  const pace = (month: string) => (25 / 2 ** HALVED.filter((halved) => halved <= month).length) * 144 * 365.25
+  let issued = ISSUED
+  return [...months].reverse().map((date) => { const share = (pace(date) / issued) * 100; issued -= pace(date) / 12; return { date, value: round(share) } }).reverse()
+})()
+/** Coins held by funds and listed companies, as a share of those issued. */
+const HELD = weeklySeries('2017-01-06', { seed: 2203, noise: 0.05, absolute: true, memory: 0.9, decimals: 1, through: [['2017-01-06', 0.9], ['2019-06-07', 1.5], ['2020-09-04', 2.6], ['2021-06-04', 5.8], ['2022-12-02', 5.1], ['2023-12-01', 5.9], ['2024-12-13', 10.2], ['2025-10-03', 13.2], ['2026-06-05', 13.3], [LAST_DAY, 13.1]] })
+/** The price of all coins together over what their holders paid, taken from the day each last moved. */
+const OVER_COST = (() => {
+  let paid = DAILY[0].value
+  return DAILY.flatMap(({ date, value }, index) => { paid += (value - paid) * 0.0045; return index >= 180 && (DAILY.length - 1 - index) % 7 === 0 ? [{ date, value: round(value / paid) }] : [] })
+})()
+const MARKET_SHARE = weeklySeries('2013-05-03', { seed: 2207, noise: 1.1, absolute: true, memory: 0.92, decimals: 1, through: [['2013-05-03', 94], ['2015-01-02', 81], ['2017-02-24', 86], ['2017-06-16', 40], ['2017-12-08', 62], ['2018-01-12', 34], ['2019-09-06', 70], ['2021-05-14', 41], ['2022-09-09', 39], ['2024-11-15', 58], ['2025-06-27', 64], ['2025-10-03', 58], [LAST_DAY, 59.4]] })
+
+const HAPPENED = [
+  ['2014-02-24', 'Largest exchange closes'], ['2016-07-09', 'New coins halved'], ['2017-12-17', 'First US futures'], ['2020-03-12', 'Lockdowns'], ['2020-05-11', 'New coins halved'], ['2022-11-11', 'Large exchange fails'], ['2024-01-11', 'First US funds that hold coins'],
+  ['2024-04-20', 'New coins halved'], ['2025-04-03', 'US tariffs'],
+] as const
+
+const KEYS = ['1M', '3M', '1Y', '5Y', '10Y', 'All'] as const
+/** The first chapter: the price in one currency, and the readings the coin is studied by. */
+function studyIn(points: readonly SeriesPoint[], currency: string): StudyView {
+  const { points: below, falls } = fallsOf(points), daily: InstrumentSeries[] = [{ key: 'price', label: 'Close', points }], ranges = rangesFor(daily, KEYS, PRICE_CHANGE)
+  const keep = [...datesOf(falls), ...ranges.map((range) => range.from), ...HAPPENED.map(([date]) => date)], fallen = fewerDays(below, keep), swing = usualMoves(points, '1Y')
+  return {
+    series: [{ ...daily[0], points: fewerDays(points, keep) }], unit: { kind: 'money', currency }, ranges, usualLabel: 'Usual range, since 2013',
+    marks: HAPPENED.map(([date, label]) => ({ key: date, date, label })), next: { label: 'Fed decision', date: nextDecision('USD', LAST_DAY) },
+    measures: [
+      { key: 'fall', label: 'From peak', name: 'Below the last high', unit: PERCENT, points: fallen, ...standing(fallen) },
+      { key: 'swing', label: 'Volatility', name: 'Usual daily move over 1 year', unit: { kind: 'percent', decimals: 2 }, points: swing, ...standing(swing) },
+      { key: 'cost', label: 'Price to cost', name: 'Price over the average price paid by holders', unit: { kind: 'index', decimals: 2 }, points: OVER_COST, ...standing(OVER_COST) },
+      { key: 'held', label: 'Fund holdings', name: 'Held by funds and companies, share of coins issued', href: boardHref('crypto', 'bitcoin', 'funds-companies'), unit: PERCENT, points: HELD, ...standing(HELD) },
+      { key: 'issued', label: 'New coins', name: 'New coins a year, share of coins issued', unit: { kind: 'percent', decimals: 2 }, draw: 'steps', points: NEW_COINS, ...standing(NEW_COINS) },
+      { key: 'share', label: 'Market share', name: 'Share of the value of all coins', unit: PERCENT, points: MARKET_SHARE, ...standing(MARKET_SHARE) },
+    ],
+  }
+}
+
+function inCurrency(points: readonly SeriesPoint[], currency: string): CoinInCurrency {
   const ends = new Map(points.map((point) => [Number(point.date.slice(0, 4)), point.value]))
   const entry: EntryExitData = {
     from: 2013, to: 2026, lastDate: LAST_DAY,
@@ -62,21 +101,14 @@ function inCurrency(points: readonly SeriesPoint[]): CoinInCurrency {
     })),
   }
   return {
-    price: { price: fewerDays(points, keep), below: fewerDays(below, keep), falls, ranges: rangesFor([{ key: 'price', label: 'Close', points }], ['1Y', '3Y', '5Y', '10Y', 'All'], PRICE_CHANGE) },
+    study: studyIn(points, currency),
+    lastYear: trendOver(points, '1Y', PRICE_CHANGE).mini,
     entry,
-    facts: [
-      { key: 'fall', label: 'From peak', value: { number: last(below).value, unit: { kind: 'percent' }, signed: 'price' }, note: formatInstrumentDate(falls.find((fall) => fall.recovered === null)?.from ?? last(points).date) },
-      changeFact(points, '1Y', PRICE_CHANGE),
-      { key: 'swing', label: 'Usual daily move', value: { number: usualMove(points, '1Y'), unit: { kind: 'percent' } }, note: 'tech shares 0.9%' },
-      { key: 'issued', label: 'Issued', value: { number: round((20.05 / 21) * 100, 1), unit: { kind: 'percent' } }, note: 'of 21 million' },
-      { key: 'held', label: 'Funds and companies', value: { number: round((2.63 / 20.05) * 100, 1), unit: { kind: 'percent' } }, note: 'of those issued' },
-      { key: 'flow', label: 'Funds, 30 days', value: { number: -18_400, unit: { kind: 'count' }, signed: 'neutral' }, note: 'coins' },
-    ] satisfies InstrumentFact[],
   }
 }
-const inDollars = inCurrency(DAILY)
+const inDollars = inCurrency(DAILY, 'USD')
 const convert = (points: readonly SeriesPoint[], currency: string) => points.map(({ date, value }) => ({ date, value: round(value / (currency === 'EUR' ? EUR : GBP)(date)) }))
-const converted = { EUR: inCurrency(convert(DAILY, 'EUR')), GBP: inCurrency(convert(DAILY, 'GBP')) }
+const converted = { EUR: inCurrency(convert(DAILY, 'EUR'), 'EUR'), GBP: inCurrency(convert(DAILY, 'GBP'), 'GBP') }
 export const COIN_CURRENCIES = ['USD', 'EUR', 'GBP'] as const
 
 const quoted = (reader: string) => readerQuote({ counts: 'price', points: DAILY, own: 'USD', reader, convert, period: '1D', style: PRICE_CHANGE, dateLabel: 'Close, 00:00 UTC,' })
@@ -153,7 +185,7 @@ const SWINGS: Choices<readonly DotRow[]> = Object.fromEntries(([['1M', [1, 0.6, 
 }))
 
 export const BITCOIN_OVERVIEW: CoinOverview = {
-  currencies: Object.fromEntries([['USD', inDollars], ...Object.entries(converted)].map(([code, view]) => { const { price, entry, facts } = view as typeof inDollars; return [code as string, { price, entry, facts }] })),
+  currencies: { USD: inDollars, ...converted },
   slice: {
     slices: SLICES.filter((slice) => slice > 0), starts: STARTS,
     alone: Object.fromEntries(STARTS.map((start) => { const { yearly, worst, wait } = sliceOf(start, 0, true); return [String(start), { yearly, worst, wait }] })),
@@ -218,8 +250,7 @@ const holders = HOLDERS.map((holder, index) => {
     const cap = value * worth - held.debt
     return { date, share: cap / held.shares, with: round(value), without: round(cap / worth) }
   }
-  const { at, part } = weekBefore(YEAR_AGO)
-  return { ...holder, weeks: premium.map(({ date, value }) => closeOn(date, value)), yearAgo: closeOn(YEAR_AGO, premium[at].value + (premium[at + 1].value - premium[at].value) * part), book: books[index] }
+  return { ...holder, weeks: premium.map(({ date, value }) => closeOn(date, value)), book: books[index] }
 })
 const exchange = (() => {
   const random = seeded(94)
@@ -293,21 +324,21 @@ export const BITCOIN_FUNDS: CoinFunds = {
   costs: { cash: costs('cash'), all: costs('all') },
 }
 
-/** A price a week, with the day the year starts. */
-const withYearAgo = (weeks: readonly SeriesPoint[], then: number): SeriesPoint[] => [...weeks, { date: YEAR_AGO, value: round(then) }].sort((a, b) => a.date.localeCompare(b.date))
-const TRUST = withYearAgo(ROUTE_WEEKS.map((date, index) => ({ date, value: round(fundLines[0].price[index] * 26.4) })), spotOn(YEAR_AGO) * 26.4)
-const shareOf = (index: number) => withYearAgo(holders[index].weeks.map((week) => ({ date: week.date, value: round(week.share) })), holders[index].yearAgo.share)
-const EXCHANGE = (() => { const { at } = weekBefore(YEAR_AGO); return withYearAgo(ROUTE_WEEKS.map((date, index) => ({ date, value: round(exchange[index] * 148) })), exchange[at] * 148 * (weekly(YEAR_AGO) / weekly(ROUTE_WEEKS[at])) ** 1.05) })()
-/** A year of a price, in the reader's money: what stands beside bitcoin moves with the page's currency. */
-const yearIn = (points: readonly SeriesPoint[], currency: string) => (currency === 'USD' ? trendOver(points, '1Y', PRICE_CHANGE) : trendOver(convert(points, currency), '1Y', { ...PRICE_CHANGE, basis: `price, in ${MONEY_NAMES[currency]}` }))
-const connectionsIn = (currency: string): Connection[] => [
-  { key: 'trust', kind: 'fund', name: 'Qa Bitcoin Trust', href: fundHref('QABT'), basis: 'holds 612,000 coins', ...yearIn(TRUST, currency) },
-  { key: 'holder', kind: 'company', name: 'Qa Coin Holdings', href: '/stocks/QAHC', basis: 'owns 709,000 coins', ...yearIn(shareOf(0), currency) },
-  { key: 'miner', kind: 'company', name: 'Qa Mining', href: '/stocks/QAMG', basis: 'mines it, owns 49,400', ...yearIn(shareOf(2), currency) },
-  { key: 'exchange', kind: 'company', name: 'Qa Coin Exchange', href: '/stocks/QACX', basis: '61% of sales from trading', ...yearIn(EXCHANGE, currency) },
-  { key: 'hotels', kind: 'company', name: 'Qa Harbour Treasury', href: '/stocks/QAHY', basis: 'owns 31,600 coins', ...yearIn(shareOf(1), currency) },
-  { key: 'usd', kind: 'currency', name: 'US dollar', href: boardHref('currency', 'us-dollar'), basis: 'quoted in it' },
-  { key: 'yields', kind: 'yields', name: 'US government bonds', href: boardHref('yields', 'united-states'), basis: 'the 10-year yield', ...trendOver(US['10y'], '1Y', RATE_CHANGE) },
+/** Other coins by what they are for, with how closely each moved with bitcoin and its own last 12 months in dollars. */
+const COINS: readonly (readonly [code: string, name: string, group: string, basis: string, tie: number, year: number])[] = [
+  ['ETH', 'Ether', 'Apps', 'runs the most apps', 0.86, -41.6], ['SOL', 'Solana', 'Apps', 'runs fast, cheap apps', 0.77, -48.3], ['ADA', 'Cardano', 'Apps', 'runs apps', 0.71, -57.1], ['AVAX', 'Avalanche', 'Apps', 'runs apps for firms', 0.69, -54.4],
+  ['LTC', 'Litecoin', 'Payments', 'copied from bitcoin in 2011', 0.79, -33.8], ['BCH', 'Bitcoin Cash', 'Payments', 'split from bitcoin in 2017', 0.74, -21.7], ['XRP', 'XRP', 'Payments', 'moves money between banks', 0.61, -29.5], ['XLM', 'Stellar', 'Payments', 'sends money abroad', 0.57, -36.2],
+  ['UNI', 'Uniswap', 'Trading and lending', 'swaps coins without a broker', 0.64, -46.9], ['AAVE', 'Aave', 'Trading and lending', 'lends coins', 0.6, -24.8],
+  ['LINK', 'Chainlink', 'Data and storage', 'brings prices to apps', 0.67, -38.4], ['FIL', 'Filecoin', 'Data and storage', 'pays for file storage', 0.53, -62.3],
+  ['DOGE', 'Dogecoin', 'Memes', 'began as a joke', 0.63, -52.6], ['SHIB', 'Shiba Inu', 'Memes', 'copied from Dogecoin', 0.5, -58.7],
 ]
+/** The other coins in the reader's money, as bitcoin itself. */
+const connectionsIn = (currency: string): Connection[] => {
+  const own = currency === 'USD' ? DAILY : convert(DAILY, currency), yearOfCoin = (points: readonly SeriesPoint[]) => 1 + changeOver(points, '1Y', PRICE_CHANGE)!.value / 100, rate = yearOfCoin(own) / yearOfCoin(DAILY)
+  return COINS.map(([code, name, group, basis, tie, year], index) => ({
+    key: code.toLowerCase(), kind: 'crypto', name, short: code, group, href: boardHref('crypto', name.toLowerCase().replace(' ', '-')), basis, tie,
+    ...beside(own, tie, currency === 'USD' ? year : round(((1 + year / 100) * rate - 1) * 100, 1), 2301 + index, currency === 'USD' ? PRICE_CHANGE : { ...PRICE_CHANGE, basis: `price, in ${MONEY_NAMES[currency]}` }),
+  }))
+}
 /** By the reader's currency. */
 export const BITCOIN_CONNECTIONS: Choices<readonly Connection[]> = Object.fromEntries(COIN_CURRENCIES.map((currency) => [currency, connectionsIn(currency)]))

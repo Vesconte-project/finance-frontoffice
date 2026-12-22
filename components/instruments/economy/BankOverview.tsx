@@ -1,59 +1,35 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import Columns from '@/components/charts/Columns'
 import HeatStrip from '@/components/charts/HeatStrip'
 import OverlayChart from '@/components/charts/OverlayChart'
-import SeriesChart from '@/components/charts/SeriesChart'
-import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
+import { ChoiceControl } from '@/components/instruments/Choice'
+import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
 import PanelPair from '@/components/instruments/PanelPair'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
+import Related from '@/components/instruments/Related'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import { FUNDAMENTALS_MEASURES } from '@/components/stocks/fundamentals/measures'
 import type { BankOverview as Overview } from '@/lib/instruments/economy'
 import { formatInstrumentDate } from '@/lib/instruments/format'
-import type { InstrumentFact, InstrumentUnit } from '@/lib/instruments/view'
+import type { Connection, InstrumentUnit } from '@/lib/instruments/view'
 
-const RATE: InstrumentUnit = { kind: 'percent', decimals: 2 }
 const CHANCE: InstrumentUnit = { kind: 'percent', decimals: 0 }
 const MOVES = { kind: 'states', states: [{ key: 'raise', label: 'Raised', mark: 'up' }, { key: 'hold', label: 'Held', mark: 'flat' }, { key: 'cut', label: 'Cut', mark: 'down' }] } as const
 
 /** Where the rate is, what the next meeting may do, who moves with it and how past turns went. */
-export default function BankOverview({ data, facts, rail }: { data: Overview; facts: readonly InstrumentFact[]; rail: ReactNode }) {
+export default function BankOverview({ data, connections }: { data: Overview; /** Other central banks. */ connections: readonly Connection[] }) {
   return (
-    <InstrumentPage facts={facts} lead={<Rate data={data} />} rail={rail}>
+    <InstrumentPage lead={<InstrumentHero label="Policy rate" view={data.study} context="middle of the target" defaultRange="10Y" />}>
       <PanelPair wide="last">
         <Meeting data={data} />
         <Banks data={data} />
       </PanelPair>
       <Turns data={data} />
+      <Related label="Related central banks" name="Federal Reserve" said="the Fed" line={data.lastYear} connections={connections} />
     </InstrumentPage>
-  )
-}
-
-function Rate({ data }: { data: Overview }) {
-  const [beside, setBeside] = useState('none')
-  const [form, setForm] = useState<'rate' | 'real'>('rate')
-  const other = data.others[beside]
-  const series = form === 'real' ? [data.real] : [data.rate, data.inflation, ...(other ? [other] : [])]
-  return (
-    <InstrumentPanel title={form === 'rate' ? 'Policy rate' : 'Policy rate after inflation'} meta={form === 'rate' ? 'Target range since 2008' : 'Policy rate less inflation'}>
-      <SeriesChart
-        key={form}
-        ariaLabel={form === 'rate' ? 'Policy rate and inflation' : 'Policy rate after inflation'} headline="level"
-        unit={RATE}
-        series={series}
-        fill={form === 'real' ? 'zero' : 'none'}
-        ranges={data.ranges[form].map((range) => ({ key: range.key, from: range.from, changes: series.flatMap((line) => (range.changes[line.key] ? [{ ...range.changes[line.key], series: line.key }] : [])) }))}
-        defaultRange="All"
-        reference={form === 'rate' ? data.target : undefined}
-      />
-      <ChoiceRow>
-        <ChoiceControl label="Form" options={[{ key: 'rate', label: 'As set' }, { key: 'real', label: 'After inflation' }]} value={form} onChange={setForm} />
-        {form === 'rate' ? <ChoiceControl listed label="Compare" options={[{ key: 'none', label: 'None' }, ...Object.entries(data.others).map(([key, line]) => ({ key, label: line.label }))]} value={beside} onChange={setBeside} /> : null}
-      </ChoiceRow>
-    </InstrumentPanel>
   )
 }
 

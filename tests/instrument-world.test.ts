@@ -210,19 +210,19 @@ const agree = (what: string, said: readonly Said[]) => {
 const last = (page: string, points: readonly { date: string; value: number }[]): Said => [page, points[points.length - 1].date, points[points.length - 1].value]
 const every = (page: string, points: readonly { date: string; value: number }[]): Said[] => points.map((point) => [page, point.date, point.value])
 const factOf = (page: { facts?: readonly { key: string; value: unknown }[] }, key: string) => (page.facts?.find((fact) => fact.key === key)?.value as { number?: number } | undefined)?.number
-const linesIn = (page: string, label: string) => NODES.filter((entry) => entry.page === page && entry.node.label === label && Array.isArray(entry.node.points)).map((entry) => entry.node.points as { date: string; value: number }[])
+const fedReading = (key: string) => centralBank.FED_OVERVIEW.study.measures.find((measure) => measure.key === key)!.points
 
 test('inflation, policy rates and yields agree', () => {
   agree('US inflation', [
     ['inflation', macro.INFLATION_IDENTITY.value!.date, macro.INFLATION_IDENTITY.value!.value], ['gallery', gallery.INFLATION.identity.value.date, gallery.INFLATION.identity.value.value],
-    ...every('central bank', centralBank.FED_OVERVIEW.inflation.points), ...every('yields', yields.OVERVIEW.inflation.points), ...every('gallery', gallery.INFLATION.series[0].points), ['countries', '2026-11', countryFigures('united-states').inflation],
+    ...every('central bank', fedReading('inflation')), ...every('yields', yields.OVERVIEW.inflation.points), ...every('gallery', gallery.INFLATION.series[0].points), ['countries', '2026-11', countryFigures('united-states').inflation],
   ])
   const day = '2026-12-18', pathOf = (key: string) => rates.banks.find((bank) => bank.key === key)!.path.actual.points
-  agree('the US policy rate', [last('euro', pathOf('USD')), last('yields', yields.OVERVIEW.policy.points), ['central bank', day, centralBank.FED_PATH.actual.points.at(-1)!.value], ['band', day, (centralBank.FED_IDENTITY.value!.value! + centralBank.FED_IDENTITY.value!.to!) / 2], ['countries', day, countryFigures('united-states').policy]])
-  agree('the euro area policy rate', [last('euro', pathOf('EUR')), ['central bank', day, centralBank.FED_OVERVIEW.others.ecb.points.at(-1)!.value], ['portugal', day, factOf(country.countryOverview('portugal', inMoney('EUR')), 'policy')], ['countries', day, countryFigures('portugal').policy]])
+  agree('the US policy rate', [last('euro', pathOf('USD')), last('yields', yields.OVERVIEW.policy.points), ['central bank', day, centralBank.FED_PATH.actual.points.at(-1)!.value], last('first chapter', centralBank.FED_OVERVIEW.study.series[0].points), ['band', day, (centralBank.FED_IDENTITY.value!.value! + centralBank.FED_IDENTITY.value!.to!) / 2], ['countries', day, countryFigures('united-states').policy]])
+  agree('the euro area policy rate', [last('euro', pathOf('EUR')), ['central bank', day, Number.parseFloat(centralBank.FED_OVERVIEW.banks.find((bank) => bank.key === 'european-central-bank')!.end!)], ['portugal', day, factOf(country.countryOverview('portugal', inMoney('EUR')), 'policy')], ['countries', day, countryFigures('portugal').policy]])
   agree('the US 10-year yield', [
     last('yields', yields.OVERVIEW.maturities.find((item) => item.key === '10y')!.series.points), ['countries', day, countryFigures('united-states').tenYear], ['yields fact', day, factOf({ facts: yields.OVERVIEW.facts['2y'] }, 'beside')],
-    ...linesIn('inflation', '10-year yield').flatMap((points) => every('inflation', points)), ...every('yields by month', yields.STOCKS.nominal.points),
+    last('central bank', fedReading('tenYear')), ...every('yields by month', yields.STOCKS.nominal.points),
   ])
 })
 
@@ -233,7 +233,7 @@ test('every page prices the same path of a policy rate', () => {
   agree('the expected US policy rate', [...every('euro', pathOf('USD') as Point[]), ...every('central bank', priced as Point[])])
   assert.equal(market.filter(({ date }) => pathOf('USD').some((point) => point.date === date)).length, market.length)
   assert.equal(centralBank.PRICED_MEETING, market[0].value, 'the chances of the next meeting come to the first point of the path')
-  assert.equal(factOf({ facts: centralBank.FED_FACTS }, 'priced'), pathOf('USD').find(({ date }) => date === '2027-12-15')!.value)
+  assert.equal(fedReading('expected').at(-1)!.value, pathOf('USD').find(({ date }) => date === '2027-12-15')!.value)
   for (const { key, path } of READERS.flatMap((reader) => currency.euroRates(reader).banks)) assert.deepEqual(path.expected[0].points, expectedPath(key))
 })
 

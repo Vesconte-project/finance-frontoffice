@@ -115,6 +115,21 @@ export function usualMove(points: readonly SeriesPoint[], key: PeriodKey): numbe
   return round(moves[Math.floor(moves.length / 2)] ?? 0)
 }
 
+/** The usual move of the period that ended on each week, up to today's `usualMove`: `usualMoves(euro, '3M')`. */
+export function usualMoves(points: readonly SeriesPoint[], key: SpanKey): SeriesPoint[] {
+  const moves = points.map((point, index) => (index ? Math.abs(point.value / points[index - 1].value - 1) * 100 : 0)), found: SeriesPoint[] = []
+  const days = (Date.parse(lastOf(points).date) - Date.parse(points[0].date)) / 86_400_000, week = Math.round((7 * (points.length - 1)) / days)
+  let first = 0
+  for (let index = (points.length - 1) % week; index < points.length; index += week) {
+    const from = monthsBefore(points[index].date, MONTHS[key])
+    if (points[0].date > from) continue
+    while (points[first].date < from) first += 1
+    const shown = moves.slice(first + 1, index + 1).sort((a, b) => a - b)
+    found.push({ date: points[index].date, value: round(shown[Math.floor(shown.length / 2)]) })
+  }
+  return found
+}
+
 /** What a holder was paid over a period, in percent of the latest price: `paidOver(fund.payouts, fund.price, '1Y')`. */
 export function paidOver(payouts: readonly SeriesPoint[], price: readonly SeriesPoint[], key: PeriodKey): number {
   const from = within(price, key)[0].date

@@ -162,15 +162,14 @@ test('US inflation: every block of every tab holds only what was out on the page
   for (const [key, day] of [['today', LAST_DAY], ...macro.KNOWN_DATES.map((date) => [date, date])]) {
     const view = macro.INFLATION_KNOWN[key], overview = macro.INFLATION_OVERVIEWS[key]
     const blocks = {
-      facts: view.facts, known: { ...view }, overview, connections: macro.INFLATION_CONNECTIONS[key], releases: macro.INFLATION_RELEASES[key], markets: macro.INFLATION_MARKETS[key], shares: macro.INFLATION_SHARES[key],
+      known: { ...view }, overview, connections: macro.INFLATION_CONNECTIONS[key], releases: macro.INFLATION_RELEASES[key], markets: macro.INFLATION_MARKETS[key], shares: macro.INFLATION_SHARES[key],
       mentions: macro.INFLATION_MENTIONS[key], climates: macro.INFLATION_CLIMATES[key], calendar: macro.INFLATION_CALENDARS[key],
     }
     for (const [name, block] of Object.entries(blocks)) assert.deepEqual(later(block, day).slice(0, 3), [], `${name} on ${day}`)
     // One figure for the last month, wherever it stands.
-    const now = last(view.recent)
-    assert.equal(last(overview.lines.change.headline.points).value, now.value)
+    const now = last(view.study.series[0].points)
     assert.equal(last(overview.countries.find((item) => item.key === 'us')!.points).value, now.value)
-    if (overview.pace.length) assert.equal(last(overview.pace).pace.find((item) => item.months === 12)!.value, now.value)
+    assert.equal(last(view.study.measures.find((item) => item.key === 'three')!.points).date, now.date)
     assert.equal(macro.INFLATION_CALENDARS[key].today, day)
     assert.ok(macro.INFLATION_CALENDARS[key].events.some((event) => event.lane === 'fed'), `no decisions after ${day}`)
     for (const asset of Object.values(macro.INFLATION_MARKETS[key].assets)) for (const { period } of asset.after) {
@@ -196,8 +195,7 @@ test('countries: a past date holds nothing learned later, on every tab', () => {
 test('a weekly figure appears once it has been published', () => {
   for (const view of Object.values(commodity.OIL_SUPPLY.stocks)) for (const point of view.series[0].points) assert.ok(point.releasedOn && point.releasedOn <= LAST_DAY, point.date)
   assert.equal(last(commodity.US_CRUDE).date, '2026-12-11')
-  const next = commodity.oilOverview('WTI').facts.find((fact) => fact.key === 'next')!.value as { date: string }
-  assert.ok(next.date > LAST_DAY)
+  assert.ok(commodity.oilStudy('WTI').next!.date > LAST_DAY)
 })
 
 test('a fall ends the day its own high is seen again, on every page', () => {
@@ -220,7 +218,8 @@ test('a fall ends the day its own high is seen again, on every page', () => {
   check('oil page', OIL_PRICE, falls)
   assert.deepEqual(falls, fallsOf(OIL_PRICE).falls)
   assert.ok(falls.some((fall) => fall.low === '2020-04-20' && fall.depth < -100))
-  for (const [code, { price }] of Object.entries(crypto.BITCOIN_OVERVIEW.currencies)) check(`bitcoin in ${code}`, price.price, price.falls)
+  // Bitcoin's page draws fewer days, and never leaves out the start or the end of a deep fall.
+  for (const [code, { study }] of Object.entries(crypto.BITCOIN_OVERVIEW.currencies)) check(`bitcoin in ${code}`, study.series[0].points, fallsOf(study.series[0].points).falls)
 })
 
 test('the coloured bars add up to the count said beside them', () => {

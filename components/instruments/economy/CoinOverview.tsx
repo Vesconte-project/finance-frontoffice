@@ -4,13 +4,13 @@ import { useState } from 'react'
 import Columns from '@/components/charts/Columns'
 import DotRows from '@/components/charts/DotRows'
 import EntryExitGrid from '@/components/charts/EntryExitGrid'
-import PriceWithFalls from '@/components/charts/PriceWithFalls'
 import SeriesChart from '@/components/charts/SeriesChart'
 import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
-import ConnectedTo from '@/components/instruments/ConnectedTo'
+import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
 import PanelPair from '@/components/instruments/PanelPair'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
+import Related from '@/components/instruments/Related'
 import styles from '@/components/instruments/economy/Blocks.module.css'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import { FUNDAMENTALS_MEASURES } from '@/components/stocks/fundamentals/measures'
@@ -21,21 +21,14 @@ import type { Choices } from '@/lib/instruments/economy'
 import type { Connection, InstrumentUnit } from '@/lib/instruments/view'
 
 const PERCENT: InstrumentUnit = { kind: 'percent' }
+const MONEY: Choices<string> = { USD: 'dollars', EUR: 'euros', GBP: 'pounds' }
 
 /** What a coin has done, what it cost to hold and what a slice of it did to a world fund. */
 export default function CoinOverview({ data, name, own, connections }: { data: Overview; name: string; /** The currency it is quoted in. */ own: string; /** By the reader's currency. */ connections: Choices<readonly Connection[]> }) {
   const currency = useReaderCurrency(own, Object.keys(data.currencies))
   const view = data.currencies[currency]
   return (
-    <InstrumentPage
-      facts={view.facts}
-      lead={(
-        <InstrumentPanel title="Price and falls" meta={`${currency}, close at 00:00 UTC`}>
-          <PriceWithFalls ariaLabel={`${name} in ${currency} and falls`} headline="return" unit={{ kind: 'money', currency }} data={view.price} defaultRange="5Y" />
-        </InstrumentPanel>
-      )}
-      rail={<ConnectedTo connections={connections[currency]} miniPeriod="12 months" />}
-    >
+    <InstrumentPage lead={<InstrumentHero label="Price" view={view.study} context={`in ${MONEY[currency] ?? currency}`} defaultRange="5Y" />}>
       <Slice data={data.slice} name={name} />
       <ResearchChapter id="entry" label="Returns by holding period" measure={FUNDAMENTALS_MEASURES.revenue}>
         <InstrumentPanel title="Return per year" meta={`In ${currency}`}>
@@ -46,6 +39,7 @@ export default function CoinOverview({ data, name, own, connections }: { data: O
         <Links data={data} name={name} />
         <Swings data={data} />
       </PanelPair>
+      <Related label="Related coins" name={name} said={name.toLowerCase()} line={view.lastYear} connections={connections[currency]} />
     </InstrumentPage>
   )
 }
